@@ -1,0 +1,12 @@
+.devenv*
+.direnv
+devenv.local.nix
+
+# original game files, never commit
+*.apk
+*.obb
+data/
+lib/
+
+# build outputs
+build/

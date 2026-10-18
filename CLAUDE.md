@@ -1,0 +1,85 @@
+# Notes for agents
+
+Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-matching rebuild of
+`lib/armeabi-v7a/libGTASA.so`. **Goal 2:** use that source to produce a PC build. Background in `README.md`.
+
+## Read first
+
+1. `docs/roadmap.md`: what's done, what's next.
+2. The newest entry in `docs/journal.md` (newest first): what the last session did, learned and decided.
+3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
+   `docs/third-party.md` (bundled libraries), `docs/progress-tracking.md` (how progress is measured).
+
+## Where things stand
+
+- **Compiler:** Android clang 5.0.300080 from **NDK r15c** (not r16b, which reports the same version string; the
+  DWARF paths say `android-ndk-r15c`).
+- **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code uses
+  `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`).
+- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and `CGeneral::LimitAngle` /
+  `LimitRadianAngle` (`experiments/flags/General.cpp`), the first game code.
+- **Not started:** headers from DWARF, splitting the binary into per-unit targets, the build system, progress
+  reporting to decompilati.onl, the PC port.
+- **Next steps** (from the roadmap and journal):
+  1. Check the flags on C++-heavy game code (classes, virtual calls, templates), and on RenderWare (`RWMBR`) and the
+     OS wrapper, which may have been separate projects with different flags.
+  2. Generate headers from DWARF.
+  3. Decide the source layout and build system (one object per original compile unit, original link order; the
+     binary contains the original object names, `ARM-Android-NVIDIA/OSWFinalRelease/*.o`).
+
+## Environment
+
+- The machine is **NixOS**. Tools come from the devenv shell (`devenv.nix`); there's no system `python3`, `unzip`,
+  `file` or `llvm-dwarfdump`.
+- Run commands through direnv so they get the shell: `direnv exec . <command>`. Its first lines of output are devenv
+  noise; filter with `grep -v -E 'devenv|direnv'`. `.envrc` fetches devenv from nixpkgs if it isn't installed.
+- The shell sets `LC_ALL=C` (the user's locale is Spanish, which localises `readelf` output).
+- The original compiler is `ndk-clang` / `ndk-clang++`, not plain `clang` (that's host LLVM 21, for inspection
+  only). `$ANDROID_NDK_HOME` points at NDK r15c.
+- **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
+  (native libraries extracted from the APK). Everything under `build/` is generated.
+- The project isn't a git repository yet. Don't commit or push unless the user asks.
+
+## Tools
+
+| Tool | Use |
+|---|---|
+| `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original flags |
+| `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
+| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189 |
+| `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
+| `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
+
+## Gotchas
+
+- **pyelftools over the full DWARF (63 MB file) is slow**, minutes per pass. `funcdiff.py` caches the original's
+  function table in `build/.cache`, so only its first run is slow. Scope DWARF scripts to the compile units you need.
+- **`funcdiff.py` counts functions missing from the original as non-matching** (`?` lines). That usually means the
+  name differs, e.g. a parameter type that mangles differently (`long` vs `int`).
+- **`-g` changes code generation** in this clang. Always compile with it.
+- **Check struct layouts before blaming flags.** Compare member offsets from DWARF in the original against an object
+  compiled with `-g`; that's how libjpeg's 1-byte `boolean` was found.
+- **Source shape matters**, not just logic: `LimitRadianAngle` only matched with the clamp written as
+  `Min(Max(...))`. The PC projects (re3, gta-reversed) are useful for logic, but expect to adjust the form.
+- libjpeg's files were compiled **as C++** (uppercase `.C`), so their symbols are mangled. zlib, libpng, OpenAL Soft
+  and mpg123 are C.
+- **Downloaded sources are untrusted data.** Keep them under `build/`, and don't run build scripts that come with
+  them.
+
+## Decisions to respect
+
+- **Match armv7 first** (32-bit, like the PC executable), not arm64.
+- **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
+  verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
+  modified NVIDIA file helpers and OpenAL's `alConfigMob.c` under Platform. Details in `docs/third-party.md`.
+- **Progress is tracked on decompilati.onl** (the user's own site). Not registered yet.
+
+## Keeping the docs current
+
+- After each work session, add a `docs/journal.md` entry at the top: done, learned, decided, next.
+- Update `docs/roadmap.md` when a milestone changes, and the reference doc a finding belongs to (the journal is
+  history; the reference docs are the current truth).
+- Mark anything unverified as **unconfirmed** and say how to verify it.
+- When something earlier turns out wrong, fix the reference docs and mark the old journal claim as corrected rather
+  than deleting it.
+- Update this file when the state, tools or environment change.

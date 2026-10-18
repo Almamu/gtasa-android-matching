@@ -1,0 +1,119 @@
+# Toolchain
+
+## Original compiler
+
+| | |
+|---|---|
+| Compiler | `Android clang version 5.0.300080 (based on LLVM 5.0.300080)` |
+| NDK | **r15c** (`15.2.4203891`), confirmed |
+| Linker / assembler | GCC 4.9 binutils from the same NDK (`GCC: (GNU) 4.9.x 20150123 (prerelease)` in `.comment`) |
+| C++ runtime | system `libstdc++` (not libc++) |
+| IDE | Visual Studio with NVIDIA Nsight Tegra (`AndNSight` in the compile directory) |
+
+How the NDK was confirmed:
+
+- The DWARF include paths point at `C:/NVPACK/android-ndk-r15c/...` (thousands of references, in both the armv7 and arm64 builds), so it was the NDK that shipped with NVIDIA's NVPACK, on Windows.
+- NDK r15c's `toolchains/llvm/prebuilt/linux-x86_64/AndroidVersion.txt` reports `5.0.300080`.
+- `ndk-clang --version` prints the same string as the binaries' `.comment` section.
+- An object compiled with it has an identical `.comment` string.
+
+The version string alone doesn't identify the NDK: r16b's clang reports the same `5.0.300080` (it's the LLVM revision
+both are based on). An earlier version of these docs wrongly named r16b for that reason.
+
+The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`); we use the Linux-hosted one from the
+same release. Both should be the same compiler build, so code generation should be identical. That's an assumption
+until the first functions match.
+
+## Development environment
+
+Managed with [devenv](https://devenv.sh) (`devenv.nix`, `devenv.yaml`), loaded by direnv through `.envrc`. If
+`devenv` isn't installed, `.envrc` builds it from nixpkgs.
+
+| Tool | Purpose |
+|---|---|
+| `ndk-clang`, `ndk-clang++` | Original compiler, NDK r15c. Prefixed so it doesn't shadow the host LLVM |
+| `arm-linux-androideabi-*`, `aarch64-linux-android-*` | NDK GCC 4.9 binutils, on `PATH` |
+| `$ANDROID_NDK_HOME`, `$ANDROID_NDK_ROOT` | NDK root |
+| LLVM 21 (`llvm-dwarfdump`, `llvm-objdump`, `llvm-readelf`, ...) | Inspecting ARM/AArch64 ELF and DWARF |
+| GNU binutils | `readelf`, `nm`, `objdump`, ... |
+| Ghidra, jadx, apktool | Disassembly, decompilation, APK/DEX inspection |
+| Python with `pyelftools`, `capstone` | Scripting DWARF parsing and disassembly |
+
+`LC_ALL=C` is set in the shell so tool output isn't localised.
+
+The NDK is packaged in `nix/android-ndk-r15c.nix`: the official zip, with prebuilt binaries patched by
+`autoPatchelfHook` (they need `libncurses.so.5` / `libtinfo.so.5`).
+
+## Compile flags
+
+Recovered by compiling known source and diffing it against the original with `tools/funcdiff.py` (see
+[Checking a match](#checking-a-match)). clang 5 doesn't record command-line flags in DWARF.
+
+### Confirmed
+
+These flags reproduce **zlib 1.1.3 exactly (75/75 functions)**, libjpeg 6b to 185/189 (the rest are local source
+changes, see [third-party.md](third-party.md)), and the first game functions.
+
+| Flag | Applies to | Evidence |
+|---|---|---|
+| `-target armv7-none-linux-androideabi -mthumb` | all | 35,706 Thumb functions; the only 37 ARM-mode functions are CRT stubs and libgcc |
+| `-march=armv7-a -mfpu=neon -mfloat-abi=softfp` | all | `.ARM.attributes` (Cortex-A8, VFPv3, NEON). `-mcpu=cortex-a8` gives identical code. `vfpv3-d16` loses 5 zlib functions; `cortex-a9`/`a15` scheduling matches almost nothing |
+| `-O2` | all | libjpeg: 129 functions match at `-O2`, 107 at `-O3`, 75 at `-Os` (same other flags) |
+| `-g` | all | Changes code generation in this clang: without it, zlib's `fill_window`, `huft_build`, `inflate_blocks`, `deflate_fast`, `deflate_slow` use `cbz` where the original has `cmp` + `beq` |
+| `-fno-strict-aliasing` | all | libjpeg's `ERREXIT` macro: the original reloads `cinfo->err` after storing an `int` through it (64 → 129 libjpeg functions) |
+| `-fstack-protector` (not `-strong` / `-all`) | all | zlib's `gz_open`, `gzdopen`, `gzprintf` (char buffers) have checks; `-strong` adds checks to functions the original doesn't protect |
+| `-fpic` | all | Shared library, GOT-indirect accesses |
+| `-fno-exceptions -fno-rtti` | C++ | No personality routine (`__gxx_personality_v0`) or `__cxa_*` imports; no typeinfo symbols at all |
+| `-funwind-tables` | all | `.ARM.exidx` / `.ARM.extab` and `__aeabi_unwind_cpp_pr0/1` imports despite no exceptions |
+| No `-ffunction-sections` | all | With it, zlib drops to 68/75: same-section tail calls (`gzopen`, `gztell`, ...) get longer branches |
+| `-ffinite-math-only` (or `-fno-honor-nans`) | **game code only** | `CGeneral::LimitAngle` uses NaN-unaware `bge`/`blt`; `LimitRadianAngle` clamps with NEON `vmax`/`vmin`. Full `-ffast-math` doesn't match. libjpeg's float DCT matches only *without* it (7/7 vs 2/7), so the libraries were built differently |
+
+`-ffinite-math-only` and `-fno-honor-nans` produce the same code for everything tested so far. Telling them apart
+needs a function that depends on infinities.
+
+### Language
+
+| | |
+|---|---|
+| Game code | C++ (`.cpp`) |
+| libjpeg | C++: the `.C` files (uppercase extension) were compiled as C++, so their symbols are mangled |
+| zlib, libpng, OpenAL Soft, mpg123 | C |
+| C++ standard | Unknown. clang 5 defaults to `-std=gnu++14`; nothing tested so far depends on it |
+
+### Still unknown
+
+- The exact C++ standard, and preprocessor defines (`NDEBUG`, the game's own configuration macros, `__ANDROID_API__`).
+- Whether any files have per-file overrides.
+- Whether `-ffinite-math-only` covers all game code, or only some projects (RenderWare, OS wrapper).
+
+### Command line
+
+```sh
+ndk-clang++ -target armv7-none-linux-androideabi \
+  -gcc-toolchain $ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64 \
+  --sysroot=$ANDROID_NDK_HOME/sysroot -isystem $ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi \
+  -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp \
+  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables \
+  -fno-exceptions -fno-rtti \
+  -ffinite-math-only \
+  -c file.cpp -o file.o
+```
+
+Drop `-ffinite-math-only` for third-party libraries, and use `ndk-clang` for C files.
+
+`tools/cc.sh` wraps all of this: `tools/cc.sh [--lib] [--c|--c++] <source> <output.o>`.
+
+## Checking a match
+
+`tools/funcdiff.py` compares every function in one or more of our objects with the same-named function in the
+original:
+
+```sh
+python tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/General.o        # OK / XX per function
+python tools/funcdiff.py -q lib/armeabi-v7a/libGTASA.so build/*.o           # only mismatches and the total
+python tools/funcdiff.py -v lib/armeabi-v7a/libGTASA.so build/General.o \
+    -f _ZN8CGeneral10LimitAngleEf                                          # side-by-side disassembly
+```
+
+Bytes covered by relocations in our object (call targets, literal pool entries) are ignored, since the linker fills
+them in. Everything else must be identical. The original's function table is cached in `build/.cache`.

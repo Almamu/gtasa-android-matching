@@ -1,0 +1,41 @@
+# Roadmap
+
+Status: ✅ done · 🚧 in progress · ⬜ not started
+
+## Phase 0: Investigation and setup
+
+| | Milestone | Notes |
+|---|---|---|
+| ✅ | Identify the compiler | Android clang 5.0.300080, NDK r15c. See [toolchain.md](toolchain.md) |
+| ✅ | Check for debug info and symbols | Full DWARF v4 and symtab in both `libGTASA.so` builds. See [binaries.md](binaries.md) |
+| ✅ | Development environment | devenv with NDK r15c, LLVM, Ghidra, jadx, apktool, Python |
+| ✅ | Project and docs structure | `README.md`, `docs/` |
+| ✅ | Inventory third-party code | OpenAL Soft, libpng, zlib, mpg123, libjpeg, NVIDIA samples. See [third-party.md](third-party.md) |
+| ⬜ | Register the project on decompilati.onl | See [progress-tracking.md](progress-tracking.md) |
+
+## Phase 1: Matching build of `libGTASA.so` (armv7)
+
+| | Milestone | Notes |
+|---|---|---|
+| ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 185/189, first game functions match. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
+| 🚧 | Source and verify third-party libraries | Versions confirmed except the NVIDIA pack; next: build from upstream and record local patches. Not counted in progress. See [third-party.md](third-party.md#verifying-a-library) |
+| ⬜ | Generate headers from DWARF | Structs, classes, enums, vtables, prototypes. Script-generated, not hand-written |
+| ⬜ | Split the original binary into per-unit objects | One target object per original source file, using the DWARF compile units |
+| 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
+| ⬜ | Build system | Reproduces the original translation units, compile flags and link order |
+| ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |
+| ⬜ | Decompile game code | Ongoing; tracked per area on decompilati.onl |
+| ⬜ | Fully matching `libGTASA.so` | |
+
+Why armv7 first: it's 32-bit like the PC executable, so struct layouts, pointer sizes and padding carry over to phase 2.
+arm64 may be matched later from the same source.
+
+## Phase 2: PC build
+
+| | Milestone | Notes |
+|---|---|---|
+| ⬜ | Compare the matched source against the PC executable | Identify shared code and PC-specific behaviour |
+| ⬜ | Plan the platform layer | Renderer (RWMBR on desktop GL vs RW 3.6 D3D9), input, audio, OS wrapper |
+| ⬜ | Working PC build | |
+
+See the [PC port notes](../README.md#notes-on-the-pc-port) in the main README.

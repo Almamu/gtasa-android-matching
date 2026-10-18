@@ -1,0 +1,149 @@
+# Journal
+
+Newest entries first. Each entry: what was done, what was learned, what was decided and why.
+
+## 2026-10-18 (later): Compile flags recovered
+
+**Done**
+
+- Wrote `tools/funcdiff.py`: compares each function in our objects with the original, ignoring bytes the linker
+  fills in (relocations). Caches the original's function table in `build/.cache`.
+- Recovered the compile flags by building zlib 1.1.3, libjpeg 6b and two game functions and diffing them. Results
+  in [toolchain.md](toolchain.md#compile-flags).
+- Recovered libjpeg's configuration (`jconfig.h` / `jmorecfg.h`) with a greedy search over its feature switches.
+  Results in [third-party.md](third-party.md#libjpeg-6b-configuration).
+- Made the experiments reproducible from the repo: `tools/cc.sh` (original flags), `tools/fetch-thirdparty.sh` and
+  `tools/verify-thirdparty.sh` (zlib and libjpeg, with the libjpeg configuration in `thirdparty/jpeg-6b/`), and
+  `experiments/flags/General.cpp` (the two matching game functions).
+- Wrote `CLAUDE.md` as a handoff for future agents.
+
+**Learned**
+
+- **Flags:** `-O2 -g -mthumb -march=armv7-a -mfpu=neon -mfloat-abi=softfp -fpic -fno-strict-aliasing
+  -fstack-protector -funwind-tables -fno-exceptions -fno-rtti`, no `-ffunction-sections`. **Game code additionally
+  uses `-ffinite-math-only`** (or `-fno-honor-nans`); the libraries don't.
+- **`-g` changes code generation** in this clang: without it some branches become `cbz` where the original has
+  `cmp` + `beq`. Debug info is required for matching.
+- **zlib 1.1.3 matches completely** (75/75 functions), unmodified.
+- **libjpeg 6b matches 185/189** with a customised configuration: 1-byte `boolean`, `INT32` as `int`,
+  `MAX_COMPONENTS` 4, `RGB_PIXELSIZE` 4, and most optional features disabled. The rest are source changes (a cut-down
+  message table, something in `jchuff.c`).
+- **First game code matches:** `CGeneral::LimitAngle` and `CGeneral::LimitRadianAngle` (`Core/General.cpp`),
+  written from the logic known from the PC reverse-engineering projects. `LimitRadianAngle` only matched with the
+  clamp written as `Min(Max(angle, -25.0f), 25.0f)`, not as `if`/`else`.
+- Struct layouts can be checked against DWARF before diffing code: that's how the 1-byte `boolean` was found.
+
+**Decided**
+
+- Use the flags above as the project's baseline, with `-ffinite-math-only` for game code only.
+
+**Next**
+
+- Check the flags on more game code, especially C++-heavy code (classes, virtual calls, templates), and the
+  RenderWare and OS wrapper code, which may have been separate projects with different flags.
+- Generate headers from DWARF.
+
+## 2026-10-18 (later): Third-party library versions
+
+**Done**
+
+- Confirmed the versions of the remaining third-party libraries and updated [third-party.md](third-party.md).
+- Applied the policy for third-party code with no available source: it's counted, under the Platform area.
+- Updated the progress baseline in [binaries.md](binaries.md) and [progress-tracking.md](progress-tracking.md).
+
+**Learned**
+
+- **OpenAL Soft is upstream 1.15.1**, from the `1.1 ALSOFT 1.15.1` string. It isn't Apportable's fork, which is
+  based on 1.12.854. The game has every 1.15.1 file it uses, plus Apportable's AudioTrack backend (`android.c`,
+  `audiotrack.c`) and a custom `alConfigMob.c`.
+- **libjpeg is 6b.** The struct layout is pre-v7, and 6b-only functions (`jpeg_write_m_header`) are present. It was
+  built with a customised `jmorecfg.h` (no `jpeg_save_markers`, no progressive JPEG), and its `.C` files were compiled
+  as C++.
+- **libpng 1.6.34 and zlib 1.1.3** are confirmed by their internals as well as their version strings.
+- **NVIDIA code is from an old Tegra samples pack** built around NvEvent (`com.nvidia.devtech.NvEventQueueActivity`).
+  The math, DDS, image, shader, log and thread helpers match a later pack by function names. NvEvent itself
+  (`nv_event`, `nv_syscaps`, `nv_util`) has no public source we could find: NVIDIA rewrote it incompatibly, and the
+  copies on GitHub are in SA-MP mods of this game. `nv_file` / `nv_apk_file` have functions no public copy has.
+- The binary contains the original object file names (`ARM-Android-NVIDIA/OSWFinalRelease/*.o`), which should help
+  reconstruct the build configuration and link order.
+
+**Decided**
+
+- **RenderWare is counted, as its own area.**
+- Third-party code with no available source (NvEvent, the modified NVIDIA file helpers, `alConfigMob.c`: 82
+  functions, 20,494 bytes) is decompiled and counted in the Platform area.
+- Progress baseline: **15,721 functions, 3,987,406 bytes.** Excluded third-party: 1,477 functions, 491,788 bytes.
+
+**Next**
+
+- Recover the compile flags, starting with the libraries whose source and version are now known.
+
+## 2026-10-18 (later): Third-party code and NDK correction
+
+**Done**
+
+- Wrote `tools/cu_coverage.py`, which assigns every function symbol to the DWARF compile unit covering its address.
+- Inventoried the third-party code in `libGTASA.so`. Documented in the new [third-party.md](third-party.md).
+- Switched the devenv from NDK r16b to **r15c** (`nix/android-ndk-r15c.nix`).
+- Corrected the code size figures in [binaries.md](binaries.md) and [progress-tracking.md](progress-tracking.md).
+
+**Learned**
+
+- **The NDK is r15c, not r16b.** The DWARF include paths reference `C:/NVPACK/android-ndk-r15c` thousands of times,
+  in both builds. r15c and r16b both report clang `5.0.300080`, so the version string couldn't tell them apart.
+- All code except 3 CRT stubs has a compile unit: the third-party libraries were compiled from source with the game,
+  not linked in prebuilt.
+- Third-party libraries identified: OpenAL Soft (Apportable fork, built as a unity build), libpng 1.6.34 and
+  zlib 1.1.3 (inside the RenderWare SDK tree), mpg123 1.13.3 (unity build), IJG libjpeg (probably 6b), and NVIDIA
+  Tegra samples code (`nv_*`) compiled into the OS wrapper's unity build. 1,559 functions, 512,282 bytes.
+- The earlier function count (29,645 functions, 4,250,150 bytes) was wrong: `nm` missed weak symbols and counted some
+  addresses twice. The correct total is 17,201 functions, 4,479,254 bytes.
+
+**Decided**
+
+- **Third-party code we can source is not decompiled and not counted in progress.** It's built from upstream source
+  and verified to match once.
+- RenderWare (`RWMBR`) and War Drum's OS wrapper can't be sourced, so they're decompiled and counted, each as its own
+  area. Whether RenderWare should count as game progress is still open.
+- Progress baseline: 15,639 functions, 3,966,912 bytes.
+
+**Next**
+
+- Recover the compile flags by matching small leaf functions. Third-party libraries built from known source are a
+  good way to do this: the source is given, so only the flags vary.
+
+## 2026-10-18: Initial investigation and setup
+
+**Done**
+
+- Extracted the native libraries from `gtasa-v2.10.apk` into `lib/`.
+- Analysed the binaries: compiler, debug info, symbols, types. Details in [binaries.md](binaries.md).
+- Set up a devenv shell (`devenv.nix`, `.envrc`) with LLVM, GNU binutils, Ghidra, jadx, apktool and Python
+  (`pyelftools`, `capstone`).
+- Packaged Android NDK r16b, exposed as `ndk-clang` / `ndk-clang++`. **Corrected later the same day: the NDK is r15c.**
+- Wrote the project `README.md` and this `docs/` folder.
+- Measured the baseline size of the armv7 target for progress tracking.
+
+**Learned**
+
+- Both `libGTASA.so` builds ship full DWARF v4 and an unstripped symbol table: function names and signatures,
+  class layouts with member offsets, enums, source file paths and line tables.
+- The compiler is `Android clang version 5.0.300080`. NDK r16b's `AndroidVersion.txt` reports `5.0.300080`, and an
+  object compiled with it has an identical `.comment` string, so NDK r16b was taken as confirmed. **Wrong: it was r15c, see the entry above.**
+- 715 compile units: 537 game files under `C:\Projects\GTASANew\Code`, 174 from the mobile RenderWare SDK
+  (`RWMBR`), plus the OS wrapper and audio glue.
+- The armv7 target has ~29.6k functions totalling ~4.25 MB of code. **Wrong count, corrected in the entry above: 17,201 functions, 4,479,254 bytes.**
+- Compile flags are not recorded in the binary (clang 5 doesn't store them by default).
+- The NDK's prebuilt binaries need `libncurses.so.5` / `libtinfo.so.5`; patched with `autoPatchelfHook`.
+
+**Decided**
+
+- **Match armv7 first**, not arm64: its 32-bit layouts match the PC executable, which is what phase 2 needs.
+- **Track progress on [decompilati.onl](https://decompilati.onl)**, with areas mirroring the original source
+  directories. See [progress-tracking.md](progress-tracking.md).
+- **Game files stay out of version control** (`*.apk`, `*.obb`, `data/`, `lib/` in `.gitignore`).
+- Expose the NDK clang under an `ndk-` prefix so it doesn't shadow the host LLVM 21 tools.
+
+**Next**
+
+- Recover the compile flags by matching small leaf functions.

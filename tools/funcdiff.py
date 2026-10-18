@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Compare the functions in a compiled object against the same functions in the original binary.
+
+Bytes covered by relocations in the object (call targets, literal pool entries, ...) are masked, since they're only
+filled in at link time. Everything else must be identical for a function to match.
+
+    funcdiff.py lib/armeabi-v7a/libGTASA.so build/foo.o [build/bar.o ...] [-f name ...] [-v] [-q]
+
+The original's function table is cached in build/.cache, since parsing it takes a while.
+"""
+import argparse
+import os
+import pickle
+import sys
+
+from capstone import CS_ARCH_ARM, CS_MODE_THUMB, Cs
+from elftools.elf.elffile import ELFFile
+from elftools.elf.relocation import RelocationSection
+from elftools.elf.sections import SymbolTableSection
+
+# ARM relocation types that only patch 2 bytes; everything else we see in code patches 4
+NARROW_RELOCS = {102, 103}  # R_ARM_THM_JUMP11, R_ARM_THM_JUMP8
+
+
+def symbols(elf):
+    for section in elf.iter_sections():
+        if isinstance(section, SymbolTableSection):
+            yield from section.iter_symbols()
+
+
+def original_functions(elf):
+    """name -> list of bytes for every sized function symbol in the linked binary."""
+    sections = [s for s in elf.iter_sections() if s["sh_addr"] and s["sh_type"] == "SHT_PROGBITS"]
+    funcs = {}
+    seen = set()
+    for sym in symbols(elf):
+        if sym["st_info"]["type"] != "STT_FUNC" or sym["st_size"] == 0 or sym["st_shndx"] == "SHN_UNDEF":
+            continue
+        addr = sym["st_value"] & ~1
+        if (sym.name, addr) in seen:
+            continue
+        seen.add((sym.name, addr))
+        for s in sections:
+            if s["sh_addr"] <= addr < s["sh_addr"] + s["sh_size"]:
+                start = addr - s["sh_addr"]
+                funcs.setdefault(sym.name, []).append(s.data()[start:start + sym["st_size"]])
+                break
+    return funcs
+
+
+def load_original(path):
+    st = os.stat(path)
+    cache = os.path.join("build", ".cache", f"{os.path.basename(path)}-{st.st_size}-{int(st.st_mtime)}.pickle")
+    try:
+        with open(cache, "rb") as f:
+            return pickle.load(f)
+    except (OSError, pickle.PickleError, EOFError):
+        pass
+    with open(path, "rb") as f:
+        funcs = original_functions(ELFFile(f))
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    with open(cache, "wb") as f:
+        pickle.dump(funcs, f)
+    return funcs
+
+
+def object_functions(elf):
+    """name -> (bytes, mask) for every sized function symbol in a relocatable object."""
+    relocs = {}
+    for section in elf.iter_sections():
+        if isinstance(section, RelocationSection):
+            target = section["sh_info"]
+            for r in section.iter_relocations():
+                width = 2 if r["r_info_type"] in NARROW_RELOCS else 4
+                relocs.setdefault(target, []).append((r["r_offset"], width))
+
+    funcs = {}
+    for sym in symbols(elf):
+        if sym["st_info"]["type"] != "STT_FUNC" or sym["st_size"] == 0 or not isinstance(sym["st_shndx"], int):
+            continue
+        data = elf.get_section(sym["st_shndx"]).data()
+        start = sym["st_value"] & ~1
+        size = sym["st_size"]
+        mask = bytearray(size)
+        for offset, width in relocs.get(sym["st_shndx"], []):
+            for i in range(offset, offset + width):
+                if start <= i < start + size:
+                    mask[i - start] = 1
+        funcs[sym.name] = (data[start:start + size], mask)
+    return funcs
+
+
+def first_difference(ours, mask, theirs):
+    for i in range(min(len(ours), len(theirs))):
+        if not mask[i] and ours[i] != theirs[i]:
+            return i
+    return None if len(ours) == len(theirs) else min(len(ours), len(theirs))
+
+
+def disassemble(code):
+    cs = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+    return [f"{i.address:5x}: {i.bytes.hex():<9} {i.mnemonic} {i.op_str}" for i in cs.disasm(bytes(code), 0)]
+
+
+def show_diff(ours, theirs, width=60):
+    a, b = disassemble(ours), disassemble(theirs)
+    print(f"    {'ours':<{width}} original")
+    for i in range(max(len(a), len(b))):
+        left = a[i] if i < len(a) else ""
+        right = b[i] if i < len(b) else ""
+        marker = " " if left.split(" ", 2)[1:] == right.split(" ", 2)[1:] else "!"
+        print(f"  {marker} {left:<{width}} {right}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("original", help="original linked binary (libGTASA.so)")
+    parser.add_argument("objects", nargs="+", help="our compiled objects")
+    parser.add_argument("-f", "--function", action="append", help="only compare these functions (mangled names)")
+    parser.add_argument("-v", "--verbose", action="store_true", help="show a disassembly diff for mismatches")
+    parser.add_argument("-q", "--quiet", action="store_true", help="only print mismatches and the summary")
+    args = parser.parse_args()
+
+    theirs = load_original(args.original)
+    ours = {}
+    for path in args.objects:
+        with open(path, "rb") as f:
+            ours.update(object_functions(ELFFile(f)))
+
+    names = args.function or sorted(ours)
+    matched = 0
+    matched_bytes = total_bytes = 0
+    for name in names:
+        if name not in ours:
+            print(f"?  {name}: not in object")
+            continue
+        code, mask = ours[name]
+        total_bytes += len(code)
+        candidates = theirs.get(name)
+        if not candidates:
+            print(f"?  {name}: not in original")
+            continue
+        diffs = [first_difference(code, mask, c) for c in candidates]
+        if None in diffs:
+            matched += 1
+            matched_bytes += len(code)
+            if not args.quiet:
+                print(f"OK {name} ({len(code)} bytes)")
+            continue
+        best = max(range(len(candidates)), key=lambda i: diffs[i])
+        print(f"XX {name}: ours {len(code)} bytes, original {len(candidates[best])} bytes, "
+              f"first difference at +{diffs[best]:#x}")
+        if args.verbose:
+            show_diff(code, candidates[best])
+
+    print(f"\n{matched}/{len(names)} functions match ({matched_bytes}/{total_bytes} bytes)")
+    return 0 if matched == len(names) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
