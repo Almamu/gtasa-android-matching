@@ -41,7 +41,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   groups, so inline copies are discarded as in the original). Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. More units. Then chunks as GitHub issues (ask the user before creating them).
+  1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 
