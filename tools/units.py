@@ -251,7 +251,7 @@ def main():
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["order", "object", "source", "language", "area", "text_ranges", "text_bytes", "flags"])
         for r in rows:
             w.writerow([r["order"], r["object"], r["source"], r["language"], r["area"],

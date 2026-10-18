@@ -10,3 +10,4 @@ lib/
 
 # build outputs
 build/
+__pycache__/
