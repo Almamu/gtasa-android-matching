@@ -38,7 +38,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   only). `$ANDROID_NDK_HOME` points at NDK r15c.
 - **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
   (native libraries extracted from the APK). Everything under `build/` is generated.
-- The project isn't a git repository yet. Don't commit or push unless the user asks.
+- Git repo: `git@github.com:Almamu/gtasa-android-matching.git` (private), branch `main`. Commit or push only when the user asks. The user's global gitignore excludes `.envrc`; it's force-added here, keep it tracked.
 
 ## Tools
 
