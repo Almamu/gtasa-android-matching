@@ -213,4 +213,4 @@ when the file doesn't match.
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.
-- `make` reporting which units differ (funcdiff per decompiled unit) when the file doesn't match.
+

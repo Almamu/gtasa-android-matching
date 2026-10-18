@@ -68,6 +68,10 @@ def main():
             "DECOMPILED := \\\n" + "".join(f"  {o} \\\n" for o in decompiled) + "\n",
             *rules]
     write_if_changed(args.out, "\n".join(text))
+    # the compiled objects, for tools/funcdiff.py --list when the library doesn't match
+    write_if_changed(os.path.join(os.path.dirname(args.out), "decompiled.txt"),
+                     "".join(f"{BUILD}/cc/{u['object']}\n" for u in units
+                             if u["source"] and os.path.isfile(f"{SRC}/{u['source']}")))
     print(f"{args.out}: {len(objs)} units, {len(decompiled)} from source")
 
 

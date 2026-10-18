@@ -1,0 +1,23 @@
+// Partial: declarations are added as decompiled units need them.
+#pragma once
+
+#include "dma.h"
+
+typedef unsigned char u_char;
+
+class CPCKeyboard
+{
+public:
+    uint8 CurrentKeyboardMode;
+
+    static bool8 ms_bDebugOn;
+
+    u_char KeyToAscii(u_char keyboardKey, int shift, int numLock);
+    bool8 GetKeyJustDown(uint16 key_code, uint8 use_mode, char *usage);
+    bool8 GetKeyDown(uint16 key_code, uint8 use_mode, char *usage);
+    bool8 GetKeyJustUp(uint16, uint8, char *);
+    bool8 GetKeyUp(uint16, uint8, char *);
+    u_char GetCurrentKeyPressed(uint8 use_mode);
+};
+
+extern CPCKeyboard PS2Keyboard;

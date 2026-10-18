@@ -36,13 +36,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units:** `src/Code/Collision/ColLine.cpp` and `src/Code/Audio/AEStreamingDecoder.cpp` build into the
-  byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
+- **Decompiled units (6):** `Collision/ColLine`, `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`,
+  `Renderer/rubbish`, `Vehicles/cranes` (under `src/Code/`) build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
   groups, so inline copies are discarded as in the original). Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. More units; `make` naming the units that differ when the library doesn't match. Then chunks as GitHub issues
-     (ask the user before creating them).
+  1. More units. Then chunks as GitHub issues (ask the user before creating them).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 
@@ -68,7 +67,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
-| `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original. `make split`, `make clean` |
+| `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
 | `tools/graft.py compiled.o piece.o out.o` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |

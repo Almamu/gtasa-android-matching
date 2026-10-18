@@ -112,16 +112,46 @@ def show_diff(ours, theirs, width=60):
         print(f"  {marker} {left:<{width}} {right}")
 
 
+def compare_function(code, mask, candidates):
+    """None if the code matches one of the original's functions of that name, else (best candidate, difference)."""
+    diffs = [first_difference(code, mask, c) for c in candidates]
+    if None in diffs:
+        return None
+    best = max(range(len(candidates)), key=lambda i: diffs[i])
+    return candidates[best], diffs[best]
+
+
+def per_object(theirs, paths):
+    """One line per object: OK, or which of its functions differ."""
+    bad = 0
+    for path in paths:
+        with open(path, "rb") as f:
+            ours = object_functions(ELFFile(f))
+        wrong = [n for n, (code, mask) in sorted(ours.items())
+                 if not theirs.get(n) or compare_function(code, mask, theirs[n]) is not None]
+        if wrong:
+            bad += 1
+            print(f"XX {path}: {len(ours) - len(wrong)}/{len(ours)} functions match; differ: {' '.join(wrong[:8])}"
+                  + (" ..." if len(wrong) > 8 else ""))
+        else:
+            print(f"OK {path}: {len(ours)} functions")
+    print(f"\n{len(paths) - bad}/{len(paths)} objects match")
+    return 1 if bad else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("original", help="original linked binary (libGTASA.so)")
-    parser.add_argument("objects", nargs="+", help="our compiled objects")
+    parser.add_argument("objects", nargs="*", help="our compiled objects")
+    parser.add_argument("--list", help="a file naming one object per line: report per object (used by make)")
     parser.add_argument("-f", "--function", action="append", help="only compare these functions (mangled names)")
     parser.add_argument("-v", "--verbose", action="store_true", help="show a disassembly diff for mismatches")
     parser.add_argument("-q", "--quiet", action="store_true", help="only print mismatches and the summary")
     args = parser.parse_args()
 
     theirs = load_original(args.original)
+    if args.list:
+        return per_object(theirs, [x for x in open(args.list).read().splitlines() if x] + args.objects)
     ours = {}
     for path in args.objects:
         with open(path, "rb") as f:

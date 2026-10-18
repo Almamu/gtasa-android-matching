@@ -2,6 +2,7 @@
 # piece (the original's bytes, split by tools/split.py) otherwise, linked as the original was and compared with it.
 #
 #   make            build build/libGTASA.so and compare it with the original
+#   make diff       check the decompiled units' functions against the original's
 #   make split      (re)write the pieces into build/split
 #   make clean      remove the build's objects and output (not the pieces)
 #
@@ -13,7 +14,7 @@ SPLIT := build/split
 SPLIT_STAMP := $(SPLIT)/.stamp
 OUT   := build/libGTASA.so
 
-.PHONY: all compare split clean FORCE
+.PHONY: all compare diff split clean FORCE
 .DELETE_ON_ERROR:
 
 all: compare
@@ -39,7 +40,12 @@ $(OUT): $(OBJS) $(SPLIT_STAMP)
 
 compare: $(OUT)
 	@if cmp -s $(BIN) $(OUT); then echo "$(OUT): identical to the original"; \
-	else $(PY) tools/split.py $(BIN) --diff $(OUT); exit 1; fi
+	else $(PY) tools/split.py $(BIN) --diff $(OUT); echo; \
+	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt; exit 1; fi
+
+# the decompiled units' functions against the original's
+diff: build/units.mk $(DECOMPILED)
+	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt
 
 clean:
-	rm -rf build/obj build/cc build/units build/units.mk build/.sources $(OUT) $(OUT).map
+	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/.sources $(OUT) $(OUT).map
