@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Split the original libGTASA.so into one assembly file per original object, and relink them.
+"""Split the original libGTASA.so into one ELF object per original object, and relink them into the same file.
 
     split.py lib/armeabi-v7a/libGTASA.so [-o build/split] [--link] [--compare]
 
-Each game object becomes build/split/src/NNN_<name>.s: its bytes in every section, the global symbols it defines,
-and only the relocations the linker needs to rebuild what it generates (PLT entries, GOT slots, dynamic relocations,
-unwind tables). Addends are chosen so the linker writes back the original bytes; everything else (direct branches,
-PC-relative data references) is already final, because every piece lands at its original address. The NDK's own
-objects (crtbegin_so, libandroid_support, libgcc, crtend_so) are linked from the NDK itself.
+Each game object becomes build/split/obj/<its original name> (ARM-Android-NVIDIA/OSWFinalRelease/General.o): its
+bytes in every section, its slice of every debug section, its original local symbols in order, the global symbols
+it defines and mentions, and only the relocations the linker needs to rebuild what it generates (PLT entries, GOT
+slots, dynamic relocations, unwind tables). Addends are chosen so the linker writes back the original bytes;
+everything else (branches, PC-relative references, debug info) is already final, because every piece lands where
+its object did. Each piece is split into the original object's input sections, recovered from the $d mapping symbols
+ld added at the start of each (elf32-arm.c), so .symtab comes out the same too. The NDK's own objects (crtbegin_so,
+libandroid_support, libgcc, crtend_so) are linked from the NDK; libgcc.a from the Windows NDK, as the original was
+(tools/fetch-thirdparty.sh). With it, the relinked file is byte-identical to the original.
 
 See docs/source-layout.md for why this reproduces the original, and the model in tools/elfmodel.py.
 """
@@ -17,19 +21,29 @@ import collections
 import concurrent.futures
 import os
 import re
+import struct
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dwarflayout  # noqa: E402
 import elfmodel  # noqa: E402
+import elfwriter  # noqa: E402
+import units as units_mod  # noqa: E402
 
 NDK = os.environ.get("ANDROID_NDK_HOME", "")
 TC = f"{NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
 PLAT = f"{NDK}/platforms/android-24/arch-arm/usr/lib"
-AS = f"{TC}/bin/arm-linux-androideabi-as"
 LD = f"{TC}/bin/arm-linux-androideabi-ld.bfd"
 SUPPORT = f"{NDK}/sources/cxx-stl/llvm-libc++/libs/armeabi-v7a/libandroid_support.a"
 LIBGCC = f"{TC}/lib/gcc/arm-linux-androideabi/4.9.x/armv7-a/libgcc.a"
+# The original was linked on Windows: its libgcc.a has the same code as the Linux NDK's, but its debug info names
+# other build directories and flags. tools/fetch-thirdparty.sh fetches it from the Windows NDK; without it the
+# relink still matches everything but libgcc's debug info (and the .debug_str offsets after it).
+WINDOWS_LIBGCC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "thirdparty",
+                              "ndk-r15c-windows", "libgcc.a")
+if os.path.exists(WINDOWS_LIBGCC):
+    LIBGCC = os.path.abspath(WINDOWS_LIBGCC)
 # The original link line after the objects, from where each library's name and its members' symbols sit in
 # .dynstr (ld adds a library's name when it loads it): libandroid_support.a after -lSCAnd, libgcc.a between -llog
 # and -lEGL. Then the NDK driver's own -lgcc -ldl -lc -lgcc -ldl and crtend_so.o.
@@ -46,7 +60,7 @@ PATCHED_LIBS = {"libOpenAL32.so": {".bss": 4}}
 # places it last, 8-aligned, after a gap). Its object still references it, which records its name where it was.
 LATE_COMMONS = {"DisabledEffects"}
 
-# output section -> (input section name, assembler flags and type)
+# output section -> (input section name, assembler flags and type; only the name is used now)
 DATA_SECTIONS = {
     ".rodata": ('.rodata', '"a",%progbits'),
     ".ARM.extab": ('.ARM.extab', '"a",%progbits'),
@@ -56,6 +70,24 @@ DATA_SECTIONS = {
     ".data": ('.data', '"aw",%progbits'),
     ".bss": ('.bss', '"aw",%nobits'),
 }
+
+
+INPUT_ORDER = [".text.startup", ".text", ".rodata", ".ARM.extab", ".init_array", ".fini_array", ".data.rel.ro",
+               ".data", ".bss"]
+INPUT_SECTIONS = {  # input section -> (type, flags)
+    ".text.startup": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_EXECINSTR),
+    ".text": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_EXECINSTR),
+    ".rodata": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC),
+    ".ARM.extab": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC),
+    ".init_array": (elfwriter.SHT_INIT_ARRAY, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
+    ".fini_array": (elfwriter.SHT_FINI_ARRAY, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
+    ".data.rel.ro": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
+    ".data": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
+    ".bss": (elfwriter.SHT_NOBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
+}
+SPLIT_SECTIONS = {".ARM.exidx", ".ARM.extab", ".rodata", ".data.rel.ro", ".data", ".init_array", ".fini_array"}
+DEBUG_SECTIONS = [".debug_info", ".debug_abbrev", ".debug_line", ".debug_frame", ".debug_loc", ".debug_macinfo",
+                  ".debug_pubnames", ".debug_pubtypes", ".debug_ranges"]
 
 
 def align_of(addr, cap=64):
@@ -98,10 +130,17 @@ class Splitter:
             for r in p.unit["text_ranges"].split():
                 a, b = (int(x, 16) for x in r.split("-"))
                 p.ranges[".text.startup" if a < self.main_start else ".text"] = (a, b)
+        # each object's local symbols, in order, and section names by index
+        self.locals = collections.defaultdict(list)
+        for s in m.symtab:
+            if s.obj:
+                self.locals[s.obj].append(s)
+        self.section_name = {x.index: x.name for x in m.sections}
         self._ndk_bounds()
         self._commons()
         self._data_ranges()
         self._exidx()
+        self._input_sections()
         self._index_ranges()
 
     # -- where the NDK's objects sit ---------------------------------------------------------------------------------
@@ -182,9 +221,18 @@ class Splitter:
             need[sec.name] = a
         # The read-write segment's start isn't reached by aligning the section before (it's in another segment):
         # ld puts it where RELRO ends on a page boundary, then rounds it down to the relro sections' largest
-        # alignment, which in the original was 16 (0x6604ac -> 0x6604a0). The first section there carries it.
+        # alignment, 16 in the original (0x6604ac -> 0x6604a0): .data.rel.ro's, which the input sections give it.
         rw = min((s for s in alloc if "W" in s.flags), key=lambda s: s.addr)
-        need[rw.name] = RELRO_ALIGN
+        need.pop(rw.name, None)
+        # An output section's alignment is its inputs' largest. Each input section gets the largest its address
+        # allows up to the original output section's (more would change nothing but that).
+        self.out_align = {}
+        for line in elfmodel.run("readelf", "-S", "-W", self.m.binary).splitlines():
+            f = re.match(r"\s*\[\s*\d+\]\s+(\S+)\s+(?:\S+\s+){6}.*?(\d+)\s*$", line)
+            if f:
+                self.out_align[f.group(1)] = int(f.group(2))
+        if self.out_align.get(".data.rel.ro") != RELRO_ALIGN:
+            self.problems.append(f".data.rel.ro: alignment {self.out_align.get('.data.rel.ro')}, not {RELRO_ALIGN}")
         self.section_align = {}  # piece range start -> alignment
         for name, a in need.items():
             starts = [p.ranges[k][0] for p in self.pieces.values() for k in p.ranges
@@ -201,11 +249,17 @@ class Splitter:
         self.intervals = sorted((a, b, p.order) for p in self.pieces.values() for a, b in p.ranges.values() if b > a)
         self.interval_starts = [a for a, _, _ in self.intervals]
 
+    def input_align(self, name, start):
+        out = ".text" if name.startswith(".text") else name
+        cap = self.out_align.get(out, 1)
+        return align_of(start, cap)
+
     # -- data ranges -------------------------------------------------------------------------------------------------
 
     def _data_ranges(self):
-        """Each object's range in each data section, from the ownership anchors. Objects are laid out in link order,
-        so owners must not go backwards; where they would, the address goes to the earlier object."""
+        """Each object's range in each data section, from the ownership anchors (a first guess: _input_sections
+        replaces it where the original's input sections are known). Objects are laid out in link order, so owners
+        must not go backwards; where they would, the address goes to the earlier object."""
         m = self.m
         for name in DATA_SECTIONS:
             sec = m.sec.get(name)
@@ -274,6 +328,117 @@ class Splitter:
         finally:
             DATA_SECTIONS.clear()
             DATA_SECTIONS.update(saved)
+
+    # -- the original's input sections -------------------------------------------------------------------------------
+
+    def _input_sections(self):
+        """The original objects' input sections in the data sections, and their owners. ld put a $d at the start of
+        each (see linker_mapping_points), walking the objects in link order, so the $d sequence is in link order,
+        and within an output section (but .ARM.exidx, sorted by function) so are the addresses. An input section is
+        pinned to the owner of an anchor inside it; the others take the earliest owner both orders allow. Pins that
+        contradict the orders (a wrong anchor) are dropped, most contradicted first. Sets self.input_sections
+        [(output section, start, end, owner)] in ld's order and replaces the pieces' ranges with whole sections."""
+        m = self.m
+        exidx_owner = {a: o for o, lst in self.exidx.items() for a, _, _ in lst}
+        seq = [(self.section_name[s.shndx], s.value) for s in m.symtab
+               if s.obj == "" and s.name == "$d" and self.section_name.get(s.shndx) in SPLIT_SECTIONS]
+        starts = collections.defaultdict(list)
+        for n, v in seq:
+            starts[n].append(v)
+        ends = {}
+        for n, vs in starts.items():
+            vs.sort()
+            for v, nxt in zip(vs, vs[1:] + [m.sec[n].end]):
+                ends[(n, v)] = nxt
+        last = max(int(u["order"]) for u in m.units)
+        extab = sorted(self.extab_owner)
+
+        def pin(n, v):
+            end = ends[(n, v)]
+            if v < self.head.get(n, m.sec[n].addr):
+                return 0
+            if v >= self.tail.get(n, m.sec[n].end):
+                return last
+            if n == ".ARM.exidx":  # a merged-away section's $d is at the next entry's address, maybe another's
+                return exidx_owner.get(v) if exidx_count[v] == 1 else None
+            if n == ".ARM.extab":
+                i = bisect.bisect_left(extab, v)
+                return self.extab_owner[extab[i]] if i < len(extab) and extab[i] < end else None
+            if n in (".init_array", ".fini_array"):
+                return m.owner(m.u32(v) & ~1)
+            addrs, objs = m.anchors.get(n, ([], []))
+            i = bisect.bisect_left(addrs, v)
+            return objs[i] if i < len(addrs) and addrs[i] < end else None
+
+        exidx_count = collections.Counter(v for n, v in seq if n == ".ARM.exidx")
+        pins = [pin(n, v) for n, v in seq]
+        # the orders: the sequence, and each output section's addresses
+        chains = [list(range(len(seq)))]
+        for n in starts:
+            if n != ".ARM.exidx":
+                chains.append(sorted((i for i, (nn, _) in enumerate(seq) if nn == n), key=lambda i: seq[i][1]))
+
+        def bounds():
+            lo, hi = [0] * len(seq), [last] * len(seq)
+            for chain in chains:
+                cur = 0
+                for i in chain:
+                    lo[i] = max(lo[i], cur)
+                    if pins[i] is not None:
+                        cur = max(cur, pins[i])
+                cur = last
+                for i in reversed(chain):
+                    hi[i] = min(hi[i], cur)
+                    if pins[i] is not None:
+                        cur = min(cur, pins[i])
+            return lo, hi
+
+        while True:
+            lo, hi = bounds()  # from the others' pins
+            bad = [i for i, o in enumerate(pins) if o is not None and not lo[i] <= o <= hi[i]]
+            if not bad:
+                break
+            pos = [{i: k for k, i in enumerate(chain)} for chain in chains]
+
+            def against(i):
+                count = 0
+                for chain, at in zip(chains, pos):
+                    if i in at:
+                        k = at[i]
+                        count += sum(1 for j in chain[:k] if pins[j] is not None and pins[j] > pins[i])
+                        count += sum(1 for j in chain[k + 1:] if pins[j] is not None and pins[j] < pins[i])
+                return count
+            worst = max(bad, key=against)
+            n, v = seq[worst]
+            self.problems.append(f"{n} {v:#x}: anchor owner {pins[worst]} contradicts ld's order, dropped")
+            pins[worst] = None
+        owners = [o if o is not None else lo[i] for i, o in enumerate(pins)]
+        for i, o in enumerate(owners):
+            if pins[i] is None and lo[i] != hi[i] and o in self.pieces:
+                n, v = seq[i]
+                self.problems.append(f"{n} {v:#x}: owner {lo[i]}..{hi[i]}, took {o}") if hi[i] - lo[i] > 1 else None
+        self.input_sections = [(n, v, ends[(n, v)], o) for (n, v), o in zip(seq, owners)]
+        # whole input sections for the pieces' ranges
+        for n in starts:
+            if n == ".ARM.exidx":
+                continue
+            mine = collections.defaultdict(list)
+            for nn, a, b, o in self.input_sections:
+                if nn == n and o in self.pieces:
+                    mine[o].append((a, b))
+            for o, rs in mine.items():
+                a, b = min(r[0] for r in rs), max(r[1] for r in rs)
+                b = min(b, self.tail.get(n, b))
+                self.pieces[o].ranges[DATA_SECTIONS[n][0]] = (a, b)
+            for p in self.pieces.values():  # whatever the anchors gave an object with no input section here
+                r = p.ranges.get(DATA_SECTIONS[n][0])
+                if r and p.order not in mine and r[1] > r[0]:
+                    self.problems.append(f"{piece_name(p)} {n}: anchors gave {r[0]:#x}-{r[1]:#x}, no input section")
+                    del p.ranges[DATA_SECTIONS[n][0]]
+            spans = sorted((a, b, o) for o, rs in mine.items() for a, b in [self.pieces[o].ranges[DATA_SECTIONS[n][0]]])
+            for x, y in zip(spans, spans[1:]):
+                if y[0] < x[1]:
+                    self.problems.append(f"{n}: objects {x[2]} and {y[2]} interleave at {y[0]:#x}")
 
     # -- symbols and relocations -------------------------------------------------------------------------------------
 
@@ -359,245 +524,378 @@ class Splitter:
             else:
                 self.problems.append(f"unexpected {typ} at {off:#x}")
 
-    # -- emitting ----------------------------------------------------------------------------------------------------
+    # -- debug info -------------------------------------------------------------------------------------------------
 
-    def emit(self, p):
+    def debug_slices(self, lay):
+        """Each game object's slice of each debug section: {order: {section: (start, end)}} (section offsets).
+        Game objects' compile units come first in .debug_info, in link order; the NDK's follow."""
         m = self.m
-        out = [f"@ {p.unit['object']} ({p.unit['source']})", ".syntax unified", ".thumb"]
-        defs = {s.name: s for s in p.defs}
-        for a, fn, w1 in self.exidx.get(p.order, ()):  # personality routines, referenced by the unwind entries
-            word = w1 if w1 & 0x80000000 else m.u32((a + 4 + ((w1 & 0x7FFFFFFF) ^ 0x40000000) - 0x40000000)
-                                                    & 0xFFFFFFFF) if w1 != 1 else 0
-            if word & 0x80000000:
-                p.mentions.add(f"__aeabi_unwind_cpp_pr{(word >> 24) & 0xF}")
-        for name in sorted(p.mentions):  # LLVM writes global symbols sorted by name; the linker reads them in order
-            s = defs.get(name)
-            out.append(f".weak {name}" if s is not None and s.bind == "WEAK" else f".globl {name}")
-        at = collections.defaultdict(list)
-        for s in p.defs:
-            at[s.addr].append(s)
-        exidx_by_fn = {}
-        for a, fn, w1 in list(self.exidx.get(p.order, ())) + [e for k in (".text.startup", ".text")
-                                                         for e in self.exidx_entries(p, k) if e[0] is None]:
-            exidx_by_fn.setdefault(fn, []).append((a, fn, w1))
-            p.label(fn)
-            if a is None:
-                continue
-            if w1 != 1 and not w1 & 0x80000000:
-                p.label((a + 4 + ((w1 & 0x7FFFFFFF) ^ 0x40000000) - 0x40000000) & 0xFFFFFFFF)
-        order = [".text.startup", ".text", ".rodata", ".ARM.extab", ".init_array", ".fini_array", ".data.rel.ro",
-                 ".data", ".bss"]
-        base_label = None
-        content_name = {}  # section -> the input section its bytes went into
-        for sec in order:
-            if sec not in p.ranges:
-                continue
-            start, end = p.ranges[sec]
-            if end <= start:
-                continue
-            flags = '"ax",%progbits' if sec.startswith(".text") else \
-                DATA_SECTIONS[[k for k, v in DATA_SECTIONS.items() if v[0] == sec][0]][1]
-            if start in self.section_align:
-                # Pieces follow each other without gaps, so only a section's first one needs aligning, to put the
-                # output section where the original's starts. The assembler pads a section's end to its alignment,
-                # so the alignment goes on an empty section of its own just before (".rodata.align" still lands in
-                # .rodata).
-                out.append(f".section {sec}.align,{flags}")
-                out.append(f".balign {self.section_align[start]}")
-                # GAS creates .text, .data and .bss up front, so content there would come before .align: use a new
-                # section after it (".bss.p" still goes into .bss)
-                out.append(f".section {sec}.p,{flags}")
-                content_name[sec] = f"{sec}.p"
-            else:
-                out.append(f".section {sec},{flags}")
-            here = f".Lbase{p.order}_{sec.replace('.', '_')}"
-            out.append(f"{here}:")
-            if base_label is None:
-                base_label = (here, start)
-            out += self._bytes(p, sec, start, end, at, base_label)
-        # unwind index entries, one section per text section
-        for sec in (".text.startup", ".text"):
-            if sec not in p.ranges:
-                continue
-            # named after the text section it indexes, so link_exidx can point it there
-            name = ".ARM.exidx" + content_name.get(sec, sec)
-            lo, hi = p.ranges[sec]
-            entries = self.exidx_entries(p, sec)
-            if not entries:
-                continue
-            out.append(f'.section {name},"a",%exidx')  # the ARM backend links it to {sec} by name
-            for a, fn, w1 in entries:
-                out.append(f".reloc ., R_ARM_PREL31, {p.labels[fn]}")
-                out.append(".word 0")
-                if w1 == 1 or w1 & 0x80000000:
-                    pr = (w1 >> 24) & 0xF if w1 & 0x80000000 else None
-                    if pr is not None:
-                        out.append(f".reloc ., R_ARM_NONE, __aeabi_unwind_cpp_pr{pr}")
-                    out.append(f".word {w1:#x}")
-                else:
-                    tab = (a + 4 + ((w1 & 0x7FFFFFFF) ^ 0x40000000) - 0x40000000) & 0xFFFFFFFF
-                    first = m.u32(tab)
-                    if first & 0x80000000:
-                        out.append(f".reloc ., R_ARM_NONE, __aeabi_unwind_cpp_pr{(first >> 24) & 0xF}")
-                    out.append(f".reloc ., R_ARM_PREL31, {p.labels[tab]}")
-                    out.append(".word 0")
-        for s, align in p.comms:
-            out.append(f".comm {s.name}, {s.size}, {align}")
-        return "\n".join(out) + "\n", base_label
+        by_source = {p.unit["source"]: o for o, p in self.pieces.items()}
+        cus = lay["cus"]
+        owner = [by_source.get(units_mod.tree_path(c["name"] or "")) for c in cus]
+        self.cu_strings = {o: c["strp"] for c, o in zip(cus, owner) if o is not None}
+        slices = collections.defaultdict(dict)
+        sizes = {name: size for name, (_, size) in lay["sections"].items()}
 
-    def exidx_entries(self, p, sec):
-        """The unwind index entries for one of a piece's text sections: (entry address or None, function, word 1)."""
-        if sec not in p.ranges:
-            return []
-        lo, hi = p.ranges[sec]
-        entries = [e for e in self.exidx.get(p.order, ()) if lo <= e[1] < hi]
-        if entries or hi <= lo:
-            return entries
-        # ld adds an EXIDX_CANTUNWIND for a text section without unwind entries, unless the entry before is one. In
-        # the original, this object's entries matched the one before and ld merged them away; a copy of that entry
-        # gets merged away again.
+        def cut(section, starts):
+            """starts: [(offset, owner or None for the NDK)] in order; consecutive pieces get [start, next)."""
+            starts = sorted(starts)
+            for (a, o), nxt in zip(starts, starts[1:] + [(sizes.get(section, 0), None)]):
+                if o is not None and nxt[0] > a:
+                    if section in slices[o]:
+                        self.problems.append(f"{section}: object {o} has two slices")
+                    slices[o][section] = (a, nxt[0])
+
+        for key, section in (("info", ".debug_info"), ("abbrev", ".debug_abbrev"), ("line", ".debug_line"),
+                             ("loc", ".debug_loc"), ("ranges", ".debug_ranges")):
+            cut(section, [(c[key], o) for c, o in zip(cus, owner) if c[key] is not None])
+        # clang writes a one-byte, empty .debug_macinfo per unit, and no DW_AT_macro_info pointing at it; the game's
+        # units come first
+        k = 0
+        for c, o in zip(cus, owner):
+            if o is not None:
+                slices[o][".debug_macinfo"] = (k, k + 1)
+                k += 1
+        info_owner = {c["info"]: o for c, o in zip(cus, owner)}
+        for section in (".debug_pubnames", ".debug_pubtypes"):
+            cut(section, [(off, info_owner.get(info)) for off, info in lay.get(section, ())])
+        # .debug_frame: each object's starts with its CIE. A run belongs to the object most of its FDEs describe (an
+        # FDE for an inline function whose kept copy is another object's points at that object's code)
+        entries = lay.get(".debug_frame", ())
+        runs = []
+        for off, what in entries:
+            if what == "cie":
+                runs.append([off, collections.Counter()])
+            elif isinstance(what, int) and runs:
+                o = self.owner(what & ~1)
+                if o is not None:  # FDEs for discarded duplicate copies have address 0
+                    runs[-1][1][o] += 1
+        owners_seen = set()
+        fixed = []
+        for off, votes in runs:
+            o = votes.most_common(1)[0][0] if votes else None
+            if o is not None and o in owners_seen:
+                self.problems.append(f".debug_frame: object {o} has two CIEs")
+            owners_seen.add(o)
+            fixed.append((off, o))
+        runs = fixed
+        cut(".debug_frame", runs)
+        self.debug = slices
+
+    # -- objects -----------------------------------------------------------------------------------------------------
+
+    def linker_mapping_points(self):
+        """Each object's input sections ld put a $d at, in ld's order: {order: [(output section, address)]}."""
+        out = collections.defaultdict(list)
+        for n, v, _, o in self.input_sections:
+            if o in self.pieces:
+                out[o].append((n, v))
+        self.ld_points = out
+
+    def subsections(self, p):
+        """The piece's input sections, as the original object's: [(input name, start, end)], text and data, split
+        where the original's were (see linker_mapping_points), plus the unwind index groups: [(text sub, entries)]."""
+        points = self.ld_points.get(p.order, [])
+        pts = collections.defaultdict(set)
+        for name, v in points:
+            pts[name].add(v)
+        entries = sorted(self.exidx.get(p.order, ()), key=lambda e: e[0])
+        groups = []
+        for e in entries:
+            if not groups or e[0] in pts[".ARM.exidx"]:
+                groups.append([])
+            groups[-1].append(e)
+        # A text section starts with a mapping symbol: where a group's first surviving entry isn't its section's
+        # first function (the ones before were merged away), the section starts at the mapping symbol before it
+        marks = self.m.mark_addrs
+        text_cuts = set()
+        for g in groups:
+            i = bisect.bisect_right(marks, g[0][1]) - 1
+            text_cuts.add(marks[i] if i >= 0 else g[0][1])
+        subs = []
+        for name in INPUT_ORDER:
+            if name not in p.ranges or p.ranges[name][1] <= p.ranges[name][0]:
+                continue
+            start, end = p.ranges[name]
+            if name.startswith(".text"):
+                cuts = {c for c in text_cuts if start < c < end}
+            else:
+                cuts = {v for v in pts.get(name, ()) if start < v < end}
+                if name in SPLIT_SECTIONS and start not in pts.get(name, ()) and name != ".ARM.extab" \
+                        and INPUT_SECTIONS[name][0] != elfwriter.SHT_NOBITS:
+                    self.problems.append(f"{piece_name(p)} {name}: starts at {start:#x}, where the original had no "
+                                         f"input section (ownership?)")
+            bounds = sorted({start, end} | cuts)
+            subs += [(name, a, b) for a, b in zip(bounds, bounds[1:])]
+        # each unwind group indexes the text section holding its first function; text sections with no surviving
+        # entries get a copy of the entry before (see exidx_entries)
+        text_subs = [s for s in subs if s[0].startswith(".text")]
+        indexed = []
+        for t in text_subs:
+            own = [g for g in groups if t[1] <= g[0][1] < t[2]]
+            if own:
+                indexed.append((t, [e for g in own for e in g]))
+            else:
+                dup = self.duplicate_entry(p, t[1])
+                if dup:
+                    indexed.append((t, [dup]))
+        return subs, indexed, points
+
+    def duplicate_entry(self, p, lo):
+        """ld adds an EXIDX_CANTUNWIND to a text section without unwind entries, unless the entry before is one. In
+        the original, such a section's entries matched the one before and ld merged them away; a copy of that entry
+        gets merged away again."""
         i = bisect.bisect_left(self.exidx_fns, lo) - 1
         if i < 0 or self.exidx_words[i] == 1:
-            return []
+            return None
         if not self.exidx_words[i] & 0x80000000:
-            self.problems.append(f"{piece_name(p)} {sec}: no unwind entries, after an out-of-line one")
-            return []
-        return [(None, lo, self.exidx_words[i])]
+            self.problems.append(f"{piece_name(p)} {lo:#x}: no unwind entries, after an out-of-line one")
+            return None
+        return (None, lo, self.exidx_words[i])
 
-    def _bytes(self, p, sec, start, end, at, base_label):
+    def build_object(self, p, comment, attributes, e_flags, debug_data, debug_str):
+        """The piece as an ELF object."""
         m = self.m
-        out = []
-        if sec == ".bss":
-            cuts = sorted(a for a in set(at) | set(p.labels) if start <= a < end)
-            pos = start
-            for c in cuts:
-                if c > pos:
-                    out.append(f".space {c - pos}")
-                    pos = c
-                out += self._symbols_at(p, c, at, code=False)
-            if end > pos:
-                out.append(f".space {end - pos}")
-            return out
-        code = sec.startswith(".text")
+        w = elfwriter.ObjectWriter(e_flags)
+        subs, indexed, points = self.subsections(p)
+        made = {}  # (input name, start) -> (Section, start, end)
+
+        def make(sub):
+            name, start, end = sub
+            if (name, start) in made:
+                return
+            typ, flags = INPUT_SECTIONS[name]
+            data = b"" if typ == elfwriter.SHT_NOBITS else self._patched(p, start, end)
+            align = max(self.section_align.get(start, 1), self.input_align(name, start))
+            sec = w.section(name, typ, flags, data, size=end - start, align=align)
+            made[(name, start)] = (sec, start, end)
+
+        def make_exidx(t, entries):
+            text, tstart, _ = made[(t[0], t[1])]
+            data = bytearray()
+            relocs = []
+            for a, fn, w1 in entries:
+                relocs.append((len(data), elfwriter.R_ARM_PREL31, text))
+                data += struct.pack("<I", (fn - tstart) & 0x7FFFFFFF)
+                word = w1
+                if w1 != 1 and not w1 & 0x80000000:
+                    tab = (a + 4 + ((w1 & 0x7FFFFFFF) ^ 0x40000000) - 0x40000000) & 0xFFFFFFFF
+                    word = m.u32(tab)
+                if word != 1 and word & 0x80000000:
+                    relocs.append((len(data) - 4, elfwriter.R_ARM_NONE, f"__aeabi_unwind_cpp_pr{(word >> 24) & 0xF}"))
+                if w1 == 1 or w1 & 0x80000000:
+                    data += struct.pack("<I", w1)
+                else:  # against the .ARM.extab section holding the entry, which may not be made yet
+                    tstart2 = next(a for n, a, b in subs if n == ".ARM.extab" and a <= tab < b)
+                    relocs.append((len(data), elfwriter.R_ARM_PREL31, (".ARM.extab", tstart2)))
+                    data += struct.pack("<I", (tab - tstart2) & 0x7FFFFFFF)
+            sec = w.section(".ARM.exidx" + t[0], elfwriter.SHT_ARM_EXIDX,
+                            elfwriter.SHF_ALLOC | elfwriter.SHF_LINK_ORDER, data, align=4, link=text)
+            exidx_secs.append((sec, relocs, entries[0][0]))
+
+        # sections in the original's order: text first, then data in the order ld met them (its $d symbols), each
+        # preceded by its lower-addressed siblings
+        exidx_secs = []
+        for sub in subs:
+            if sub[0].startswith(".text"):
+                make(sub)
+        if not any(n == ".text" for n, _ in made):
+            # every clang object has a .text, even an empty one; ld writes an object's local symbols when it first
+            # meets one of its sections walking the output sections, so this decides where they go in .symtab
+            w.section(".text", elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_EXECINSTR, b"")
+        # unwind index sections go where ld met them: a group at its first entry's $d; a duplicate entry's (merged
+        # away, its $d at the next entry's address, possibly another object's) at the next $d that isn't a group's
+        by_first_entry = {g[1][0][0]: g for g in indexed if g[1][0][0] is not None}
+        pending_exidx = list(indexed)
+        duplicates = [g for g in indexed if g[1][0][0] is None]
+        for name, v in points:
+            if name == ".ARM.exidx":
+                g = by_first_entry.get(v)
+                if g is None or g not in pending_exidx:
+                    g = duplicates.pop(0) if duplicates else None
+                if g is not None:
+                    make_exidx(*g)
+                    pending_exidx.remove(g)
+                continue
+            for s in subs:
+                if s[0] == name and s[1] <= v:
+                    make(s)
+        for s in subs:
+            make(s)
+        for h in pending_exidx:
+            make_exidx(*h)
+
+        w.section(".comment", elfwriter.SHT_PROGBITS, elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS, comment, entsize=1)
+        debug = {}
+        for name in DEBUG_SECTIONS:
+            if name in self.debug.get(p.order, {}):
+                a, b = self.debug[p.order][name]
+                debug[name] = (w.section(name, elfwriter.SHT_PROGBITS, 0, debug_data[name][a:b],
+                                         align=4 if name == ".debug_frame" else 1), a)
+        # .debug_str: the strings this object's debug info uses (directly or through its unnamed local symbols), in
+        # the order they're in the original; ld merges every object's into one table, in link order
+        strings, string_at = bytearray(), {}
+        locals_ = self.locals.get(p.unit["object"], [])
+        used = set(self.cu_strings.get(p.order, ()))
+        used.update(s.value for s in locals_ if self.section_name.get(s.shndx) == ".debug_str")
+        for off in sorted(used):
+            end = debug_str.index(b"\0", off)
+            string_at[off] = len(strings)
+            strings += debug_str[off:end + 1]
+        if strings:
+            debug[".debug_str"] = (w.section(".debug_str", elfwriter.SHT_PROGBITS,
+                                             elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS, strings, entsize=1), None)
+        w.section(".ARM.attributes", elfwriter.SHT_ARM_ATTRIBUTES, 0, attributes)
+
+        # the original's local symbols, in its order
+        for s in locals_:
+            if s.type == "FILE":
+                continue
+            where = self._local_place(s, made, debug, string_at)
+            if where is None:
+                self.problems.append(f"{piece_name(p)}: local {s.name or '(unnamed)'} at {s.value:#x} "
+                                     f"({self.section_name.get(s.shndx, s.shndx)}) isn't in the piece")
+                continue
+            sec, value = where
+            w.symbol(s.name, value, s.size, elfwriter.TYPES[s.type], elfwriter.STB_LOCAL,
+                     {"DEFAULT": 0, "HIDDEN": 2}.get(s.vis, 0), sec)
+        for sec, _, _ in made.values():
+            w.section_symbol(sec)
+        # globals, in the order clang writes them (sorted by name)
+        defs = {s.name: s for s in p.defs}
+        comms = {s.name: (s, a) for s, a in p.comms}
+        mentions = set(p.mentions)
+        for _, relocs, _ in exidx_secs:
+            mentions.update(r[2] for r in relocs if isinstance(r[2], str))
+        for name in sorted(mentions):
+            s = defs.get(name)
+            if s is not None:
+                sec, start, _ = self._find(made, None, s.addr)
+                w.symbol(name, (s.addr - start) | (s.value & 1 if s.type == "FUNC" else 0), s.size,
+                         elfwriter.TYPES[s.type], elfwriter.BINDS[s.bind], 0, sec)
+            elif name in comms:
+                c, align = comms[name]
+                w.symbol(name, align, c.size, elfwriter.STT_OBJECT, elfwriter.STB_GLOBAL, 0, elfwriter.SHN_COMMON)
+            else:
+                w.symbol(name)
+        # relocations
+        types = {"R_ARM_THM_CALL": elfwriter.R_ARM_THM_CALL, "R_ARM_THM_JUMP24": elfwriter.R_ARM_THM_JUMP24,
+                 "R_ARM_GOT_PREL": elfwriter.R_ARM_GOT_PREL, "R_ARM_ABS32": elfwriter.R_ARM_ABS32}
+        for addr in sorted(p.relocs):
+            sec, start, _ = self._find(made, None, addr)
+            for typ, target, _ in p.relocs[addr]:
+                sym = w.by_name[target] if target is not None else sec.symbol
+                w.reloc(sec, addr - start, types[typ], sym)
+        for sec, relocs, _ in exidx_secs:
+            for off, typ, target in relocs:
+                if isinstance(target, elfwriter.Section):
+                    sym = target.symbol
+                elif isinstance(target, tuple):
+                    sym = made[target][0].symbol
+                else:
+                    sym = w.by_name[target]
+                w.reloc(sec, off, typ, sym)
+        return w
+
+    @staticmethod
+    def _find(made, name, addr):
+        """The made section holding addr (of the given input section name, or any but unwind index ones)."""
+        for (n, _), (sec, start, end) in made.items():
+            if (name is None or n == name) and start <= addr < end:
+                return sec, start, end
+        raise ValueError(f"{addr:#x} isn't in the piece")
+
+    def _local_place(self, s, made, debug, string_at):
+        """(section, value) for one of the original's local symbols in the piece, or None."""
+        name = self.section_name.get(s.shndx)
+        if s.shndx == "ABS":
+            return elfwriter.SHN_ABS, s.value
+        if name is None:
+            return None
+        if name == ".debug_str":
+            return (debug[".debug_str"][0], string_at[s.value]) if ".debug_str" in debug else None
+        if name in debug:
+            sec, start = debug[name]
+            return sec, s.value - start
+        addr = s.value & ~1 if s.type == "FUNC" else s.value
+        best = None
+        for (iname, _), (sec, start, end) in made.items():
+            if iname.startswith(".text") != (name == ".text") or (name != ".text" and iname != name):
+                continue
+            if start <= addr < end:
+                return sec, s.value - start
+            if addr == end:
+                best = (sec, s.value - start)
+        return best
+
+
+    def _patched(self, p, start, end):
+        """The original bytes of [start, end), with relocated places holding the addends."""
+        m = self.m
         data = bytearray(m.read(start, end - start))
-        relocs = {a: r for a, r in p.relocs.items() if start <= a < end}
-        for a, rs in relocs.items():
+        for a, rs in p.relocs.items():
+            if not start <= a < end:
+                continue
+            o = a - start
             for typ, target, addend in rs:
-                o = a - start
                 if typ == "R_ARM_THM_CALL":
-                    data[o:o + 4] = bytes.fromhex("fff7feff")  # bl .-4+4: addend -4
+                    data[o:o + 4] = bytes.fromhex("fff7feff")  # bl with addend -4
                 elif typ == "R_ARM_THM_JUMP24":
                     data[o:o + 4] = bytes.fromhex("fff7febf")  # b.w with addend -4
                 elif typ == "R_ARM_GOT_PREL":
                     data[o:o + 4] = addend.to_bytes(4, "little")
-                elif typ == "R_ARM_ABS32" and target is None:
-                    data[o:o + 4] = ((addend - base_label[1]) & 0xFFFFFFFF).to_bytes(4, "little")
+                elif typ == "R_ARM_ABS32" and target is None:  # against this section: the target, from its start
+                    data[o:o + 4] = ((addend - start) & 0xFFFFFFFF).to_bytes(4, "little")
                 elif typ == "R_ARM_ABS32":
                     data[o:o + 4] = addend.to_bytes(4, "little")
-        cuts = sorted(set(a for a in set(at) | set(p.labels) | set(relocs) if start <= a < end))
-        pos = start
-        for c in cuts + [end]:
-            if c > pos:
-                chunk = data[pos - start:c - start]
-                for i in range(0, len(chunk), 16):
-                    out.append(".byte " + ",".join(str(b) for b in chunk[i:i + 16]))
-                pos = c
-            if c == end:
-                break
-            out += self._symbols_at(p, c, at, code)
-            for typ, target, addend in relocs.get(c, ()):
-                sym = target if target is not None else base_label[0]
-                out.append(f".reloc ., {typ}, {sym}")
-        return out
+        return data
 
-    def _symbols_at(self, p, a, at, code):
-        out = []
-        if a in p.labels:
-            out.append(f"{p.labels[a]}:")
-        for s in at.get(a, ()):
-            if s.type == "FUNC":
-                out.append(f".type {s.name}, %function")
-                if s.value & 1:
-                    out.append(".thumb_func")
-            elif s.type == "OBJECT":
-                out.append(f".type {s.name}, %object")
-            out.append(f".size {s.name}, {s.size}")
-            out.append(f"{s.name}:")
-        return out
+
 
 
 def compare(original, relinked):
-    """Compare the loadable images: program headers, then every allocated section's address, size and bytes.
-    Returns the number of differing sections."""
-    a, b = elfmodel.Model.__new__(elfmodel.Model), elfmodel.Model.__new__(elfmodel.Model)
-    out = 0
-    phdr = [elfmodel.run("readelf", "-l", "-W", f).split("Program Headers:")[1].split("Section to Segment")[0]
-            for f in (original, relinked)]
-    if phdr[0] != phdr[1]:
-        print("program headers differ:")
-        print(phdr[0])
-        print(phdr[1])
-        out += 1
+    """Compare the whole files, section by section (allocated and not), then byte for byte. Returns 0 if identical."""
     secs = []
     for f in (original, relinked):
         with open(f, "rb") as fh:
             data = fh.read()
         lst = {}
         for line in elfmodel.run("readelf", "-S", "-W", f).splitlines():
-            mm = re.match(r"\s*\[\s*(\d+)\]\s+(\S+)\s+(\S+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+\S+\s+(\S*)", line)
-            if mm and "A" in mm.group(7):
+            mm = re.match(r"\s*\[\s*(\d+)\]\s+(\S+)\s+(\S+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", line)
+            if mm and mm.group(2) != "NULL":
                 lst[mm.group(2)] = (int(mm.group(4), 16), int(mm.group(5), 16), int(mm.group(6), 16), mm.group(3))
         secs.append((lst, data))
     (sa, da), (sb, db) = secs
-    total = same = 0
+    bad = 0
     for name, (addr, off, size, typ) in sa.items():
         if name not in sb:
             print(f"{name}: missing")
-            out += 1
+            bad += 1
             continue
         addr2, off2, size2, typ2 = sb[name]
         x = da[off:off + size] if typ != "NOBITS" else b""
         y = db[off2:off2 + size2] if typ2 != "NOBITS" else b""
-        total += size
         if (addr, size, off) != (addr2, size2, off2) or x != y:
-            out += 1
+            bad += 1
             diff = next((i for i in range(min(len(x), len(y))) if x[i] != y[i]), min(len(x), len(y)))
             nd = sum(1 for i in range(min(len(x), len(y))) if x[i] != y[i])
             print(f"{name}: original {addr:#x}+{size:#x} @{off:#x}, relinked {addr2:#x}+{size2:#x} @{off2:#x}; "
-                  f"first byte difference at {addr + diff:#x}, {nd} bytes differ")
-        else:
-            same += size
+                  f"first difference at +{diff:#x}, {nd} bytes differ")
     for name in sb:
         if name not in sa:
             print(f"{name}: extra")
-            out += 1
-    print(f"{len(sa) - out if out <= len(sa) else 0}/{len(sa)} allocated sections identical "
-          f"({same}/{total} bytes in identical sections)")
-    # The loadable image: the file bytes every PT_LOAD maps. The first segment starts at offset 0, so it includes
-    # the ELF header, whose e_shoff (0x20) points past the non-loadable sections (DWARF, .symtab): outside the goal.
-    import struct
-
-    def loads(d):
-        phoff, = struct.unpack_from("<I", d, 0x1C)
-        phentsize, phnum = struct.unpack_from("<HH", d, 0x2A)
-        segs = [struct.unpack_from("<8I", d, phoff + i * phentsize) for i in range(phnum)]
-        return [(off, fsz) for t, off, _, _, fsz, _, _, _ in segs if t == 1]
-
-    image = True
-    for (o1, n1), (o2, n2) in zip(loads(da), loads(db)):
-        x, y = bytearray(da[o1:o1 + n1]), bytearray(db[o2:o2 + n2])
-        if o1 == 0 and o2 == 0:
-            x[0x20:0x24] = y[0x20:0x24] = b"\0\0\0\0"
-        if (o1, n1) != (o2, n2) or x != y:
-            image = False
-    print("loadable image identical (except e_shoff)" if image and len(loads(da)) == len(loads(db))
-          else "loadable image differs")
-    return out if not image else 0
+            bad += 1
+    print(f"{len(sa) - bad}/{len(sa)} sections identical")
+    if da == db:
+        print("the files are identical")
+        return 0
+    diff = next((i for i in range(min(len(da), len(db))) if da[i] != db[i]), min(len(da), len(db)))
+    print(f"the files differ ({len(da)} vs {len(db)} bytes, first difference at offset {diff:#x})")
+    return 1
 
 
 def patch_section_align(src, dst, aligns):
     """Copy an ELF32 file, changing the sh_addralign of the named sections."""
-    import struct
     with open(src, "rb") as f:
         data = bytearray(f.read())
     shoff, = struct.unpack_from("<I", data, 0x20)
@@ -613,120 +911,95 @@ def patch_section_align(src, dst, aligns):
         f.write(data)
 
 
-def link_exidx(path):
-    """GAS 2.25 links every .ARM.exidx* section to .text; point .ARM.exidx.X at X, as the linker sorts unwind entries
-    by their text section's address. Patches the ELF32 section headers in place."""
-    import struct
-    with open(path, "r+b") as f:
-        data = bytearray(f.read())
-        shoff, = struct.unpack_from("<I", data, 0x20)
-        shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x2E)
-        hdrs = [list(struct.unpack_from("<10I", data, shoff + i * shentsize)) for i in range(shnum)]
-        strtab = hdrs[shstrndx]
-        names = []
-        for h in hdrs:
-            o = strtab[4] + h[0]
-            names.append(data[o:data.index(0, o)].decode())
-        index = {n: i for i, n in enumerate(names)}
-        changed = False
-        for i, (n, h) in enumerate(zip(names, hdrs)):
-            if n.startswith(".ARM.exidx.") and n[len(".ARM.exidx"):] in index:
-                target = index[n[len(".ARM.exidx"):]]
-                if h[6] != target:
-                    h[6] = target
-                    struct.pack_into("<10I", data, shoff + i * shentsize, *h)
-                    changed = True
-        if changed:
-            f.seek(0)
-            f.write(data)
-
-
 def piece_name(p):
     return f"{p.order:03d}_{re.sub(r'[^A-Za-z0-9_]+', '_', os.path.splitext(os.path.basename(p.unit['object']))[0])}"
+
+
+def clang_object_parts():
+    """.comment, .ARM.attributes and e_flags of an object this toolchain compiles with the game's flags."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    tmp = os.path.join("build", "split", "probe")
+    os.makedirs(tmp, exist_ok=True)
+    src, obj = os.path.join(tmp, "probe.cpp"), os.path.join(tmp, "probe.o")
+    with open(src, "w") as f:
+        f.write("int probe(int x) { return x + 1; }\n")
+    subprocess.run([os.path.join(tools, "cc.sh"), src, obj], check=True)
+    with open(obj, "rb") as f:
+        data = f.read()
+    e_flags, = struct.unpack_from("<I", data, 0x24)
+    shoff, = struct.unpack_from("<I", data, 0x20)
+    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x2E)
+    hdrs = [struct.unpack_from("<10I", data, shoff + i * shentsize) for i in range(shnum)]
+    out = {}
+    for h in hdrs:
+        o = hdrs[shstrndx][4] + h[0]
+        name = data[o:data.index(0, o)].decode()
+        if name in (".comment", ".ARM.attributes"):
+            out[name] = data[h[4]:h[4] + h[5]]
+    return out[".comment"], out[".ARM.attributes"], e_flags
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("binary")
     ap.add_argument("-o", "--out", default="build/split")
-    ap.add_argument("--link", action="store_true", help="assemble the pieces and link them")
+    ap.add_argument("--link", action="store_true", help="link the pieces")
     ap.add_argument("--compare", action="store_true", help="compare the relinked library with the original")
     ap.add_argument("--ld-option", action="append", default=[], help="extra linker option (for experiments)")
-    ap.add_argument("--no-split", action="store_true", help="relink the existing objects without regenerating")
-    ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count())
     args = ap.parse_args()
 
-    src = os.path.join(args.out, "src")
-    if args.no_split:
-        files = sorted(os.path.join(src, f) for f in os.listdir(src) if f.endswith(".s"))
-    else:
-        m = elfmodel.load(args.binary)
-        sp = Splitter(m)
-        sp.collect()
-        os.makedirs(src, exist_ok=True)
-        for old in os.listdir(src):  # piece names follow the link order, which can change
-            if old.endswith(".s"):
-                os.remove(os.path.join(src, old))
-        files = []
-        for o in sorted(sp.pieces):
-            p = sp.pieces[o]
-            text, _ = sp.emit(p)
-            path = os.path.join(src, piece_name(p) + ".s")
-            with open(path, "w") as f:
-                f.write(text)
-            files.append(path)
-        late = os.path.join(src, "late_commons.s.late")  # not a piece: linked after the libraries
-        with open(late, "w") as f:
-            f.write("@ common symbols that came after the shared libraries on the original link line\n")
-            for s, align in sp.late_commons:
-                f.write(f".comm {s.name}, {s.size}, {align}\n")
-        print(f"wrote {len(files)} pieces to {src}")
-        for prob in sp.problems[:30]:
-            print("  " + prob)
-        if len(sp.problems) > 30:
-            print(f"  ... {len(sp.problems) - 30} more problems")
-    if not args.link:
-        return
+    m = elfmodel.load(args.binary)
+    sp = Splitter(m)
+    sp.collect()
+    lay = dwarflayout.layout(args.binary)
+    sp.debug_slices(lay)
+    sp.linker_mapping_points()
+    with open(args.binary, "rb") as f:
+        whole = f.read()
+    debug_data = {name: whole[off:off + size] for name, (off, size) in lay["sections"].items()
+                  if name.startswith(".debug")}
+    comment, attributes, e_flags = clang_object_parts()
 
-    objdir = os.path.join(args.out, "obj")
-    os.makedirs(objdir, exist_ok=True)
-
-    def assemble(path):
-        obj = os.path.join(objdir, os.path.basename(path)[:-2] + ".o")
-        r = subprocess.run([AS, "-march=armv7-a", "-mfloat-abi=softfp", "-o", obj, path], capture_output=True,
-                           text=True)
-        if r.returncode == 0:
-            link_exidx(obj)
-        return obj, r.returncode, r.stderr
-
+    # the objects keep their original names (ld names a FILE symbol after the object when it has none of its own)
+    objdir = os.path.abspath(os.path.join(args.out, "obj"))
+    for root, dirs, files in os.walk(objdir):
+        for f in files:
+            if f.endswith((".o", ".obj")):
+                os.remove(os.path.join(root, f))
     objs = []
-    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        for obj, rc, err in pool.map(assemble, files):
-            if rc:
-                print(f"assembling {obj} failed:\n{err[:2000]}")
-                return 1
-            objs.append(obj)
-    late_obj = os.path.join(objdir, "late_commons.o")
-    r = subprocess.run([AS, "-o", late_obj, "-"], input=open(os.path.join(src, "late_commons.s.late")).read(),
-                       capture_output=True, text=True)
-    if r.returncode:
-        print(r.stderr)
-        return 1
-    libdir = os.path.join(args.out, "libs")
+    for o in sorted(sp.pieces):
+        p = sp.pieces[o]
+        w = sp.build_object(p, comment, attributes, e_flags, debug_data, debug_data[".debug_str"])
+        rel = p.unit["object"]
+        os.makedirs(os.path.join(objdir, os.path.dirname(rel)), exist_ok=True)
+        w.write(os.path.join(objdir, rel))
+        objs.append(rel)
+    late = elfwriter.ObjectWriter(e_flags)
+    for s, align in sp.late_commons:
+        late.symbol(s.name, align, s.size, elfwriter.STT_OBJECT, elfwriter.STB_GLOBAL, 0, elfwriter.SHN_COMMON)
+    late.write(os.path.join(objdir, "late_commons.o"))
+    print(f"wrote {len(objs)} objects to {objdir}")
+    for prob in sp.problems[:30]:
+        print("  " + prob)
+    if len(sp.problems) > 30:
+        print(f"  ... {len(sp.problems) - 30} more problems")
+    if not args.link:
+        return 0
+
+    libdir = os.path.abspath(os.path.join(args.out, "libs"))
     os.makedirs(libdir, exist_ok=True)
     for name, aligns in PATCHED_LIBS.items():
         patch_section_align(os.path.join(os.path.dirname(args.binary), name), os.path.join(libdir, name), aligns)
-    out = os.path.join(args.out, "libGTASA.so")
+    out = os.path.abspath(os.path.join(args.out, "libGTASA.so"))
     cmd = [LD, *args.ld_option, f"--sysroot={NDK}/platforms/android-24/arch-arm", "-X", "-m", "armelf_linux_eabi",
-           "-shared",
-           "--hash-style=sysv", "-z", "now", "-z", "relro", "-z", "noexecstack", "-soname", "libGTASA.so",
+           "-shared", "--hash-style=sysv", "-z", "now", "-z", "relro", "-z", "noexecstack", "-soname", "libGTASA.so",
            "--exclude-libs", "libandroid_support.a", "-Map", out + ".map", "-o", out, f"{PLAT}/crtbegin_so.o", *objs,
-           f"-L{libdir}", f"-L{os.path.dirname(args.binary)}", f"-L{PLAT}", *LINK_LIBS, late_obj,
-           LIBGCC, "-ldl", "-lc", LIBGCC, "-ldl", f"{PLAT}/crtend_so.o"]
+           f"-L{libdir}", f"-L{os.path.abspath(os.path.dirname(args.binary))}", f"-L{PLAT}", *LINK_LIBS,
+           "late_commons.o", LIBGCC, "-ldl", "-lc", LIBGCC, "-ldl", f"{PLAT}/crtend_so.o"]
     import shlex
     with open(os.path.join(args.out, "link.sh"), "w") as f:  # to rerun or vary the link by hand
-        f.write("#!/bin/sh\n" + " ".join(shlex.quote(c) for c in cmd) + "\n")
-    r = subprocess.run(cmd, capture_output=True, text=True)
+        f.write(f"#!/bin/sh\ncd {shlex.quote(objdir)} &&\n" + " ".join(shlex.quote(c) for c in cmd) + "\n")
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=objdir)
     if r.returncode:
         print("link failed:\n" + r.stderr[:4000])
         return 1
@@ -734,7 +1007,8 @@ def main():
         print(r.stderr[:2000])
     print(f"linked {out}")
     if args.compare:
-        return 1 if compare(args.binary, out) else 0
+        return compare(args.binary, out)
+    return 0
 
 
 if __name__ == "__main__":

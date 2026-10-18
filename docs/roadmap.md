@@ -20,7 +20,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 185/189; game C++ (classes, vtables), RenderWare and OS wrapper samples match 47/49. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
 | 🚧 | Source and verify third-party libraries | Versions confirmed except the NVIDIA pack; next: build from upstream and record local patches. Not counted in progress. See [third-party.md](third-party.md#verifying-a-library) |
 | ✅ | Generate headers from DWARF | `tools/dwarf2h.py`: 1,167/1,179 headers compile on their own (all game headers but one), 13,878 layout asserts pass, all 12 templates rebuilt and their 101 instances match. Missing: inline bodies, macros. A reference for hand-written headers, not the source. See [headers.md](headers.md) |
-| ✅ | Split the original binary into per-unit objects | `tools/split.py`: 715 pieces relink into a library whose loadable image is identical to the original's. See [source-layout.md](source-layout.md#the-relink) |
+| ✅ | Split the original binary into per-unit objects | `tools/split.py`: 715 pieces (ELF objects with their original input sections, symbols and DWARF slices) relink into a **byte-identical** `libGTASA.so`, the whole file. See [source-layout.md](source-layout.md#the-relink) |
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
 | 🚧 | Build system | Makefile; full split and relink, always byte-identical (decided). The relink works (`build/split/link.sh`); the Makefile is next. See [source-layout.md](source-layout.md) |
 | ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |

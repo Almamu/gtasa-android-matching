@@ -6,9 +6,9 @@
    `src/OSWrapper/...`). Files keep their original paths and names, rooted the same way as the generated headers ([headers.md](headers.md)): `Code/...` (game, `C:/Projects/GTASANew/Code/`), `RWMBR/...`
    (RenderWare), `OSWrapper/...` (War Drum's OS wrapper, OpenAL Soft, mpg123). File boundaries matter for matching
    (static functions, inlining, literal pools), and the mirror keeps every file one-to-one with an original object.
-2. **Full split and relink**, byte-identical in the **loadable image** (what the loader maps; not the DWARF or
-   `.symtab`).   The original `libGTASA.so` is split into one piece per original object (see
-   [Units](#units)); undecompiled pieces are assembled from the original's bytes, decompiled ones are compiled from
+2. **Full split and relink**, byte-identical in the **loadable image** (what the loader maps), extended to the whole
+   file by decision 4. The original `libGTASA.so` is split into one piece per original object (see
+   [Units](#units)); undecompiled pieces are written from the original's bytes, decompiled ones are compiled from
    source, and everything is linked into a complete library that must stay byte-identical. This is how GBA
    decompilations (Sonic Advance 2, Klonoa) work: always a matching build, with C replacing assembly over time.
 3. **A Makefile drives the build.** A unit is built from source when its file exists under `src/`, and from its
@@ -106,43 +106,66 @@ through the PLT), GOT references (`ldr rX, [pc, #imm]` … `add rX, pc`), and dy
 
 ## The relink
 
-**Done (2026-10-19): `tools/split.py` splits the original into its 715 game objects and relinks them into a
-library whose loadable image is identical to the original's**: all 19 allocated sections (11,095,340 bytes), the
-program headers, and both `PT_LOAD` segments byte for byte, except the ELF header's `e_shoff` (where the section
-headers start, after the non-loadable DWARF). About 11 seconds.
+**Done (2026-10-19): `tools/split.py` splits the original into its 715 game objects and relinks them into a file
+that is byte-identical to the original**: all 62,578,488 bytes, debug info, symbol tables and section headers
+included (SHA-256 `798751ae…53adb7`). The loadable image was identical first; the rest followed with an ELF writer
+and the original's DWARF copied per object, which the user chose over accurate debug info for now. About a minute.
 
 ```sh
-python tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare   # build/split/{src,obj}, libGTASA.so, link.sh
+tools/fetch-thirdparty.sh                                              # once: the Windows NDK's libgcc.a
+python tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare   # build/split/obj, libGTASA.so, link.sh
 ```
 
-Each game object becomes an assembly file `build/split/src/NNN_<name>.s` holding:
+Each game object becomes `build/split/obj/ARM-Android-NVIDIA/OSWFinalRelease/<name>.o`, written directly by
+`tools/elfwriter.py` (an assembler adds mapping symbols, padding and sections of its own). It holds:
 
-- **Its bytes** in each section (`.text.startup`, `.text`, `.rodata`, `.ARM.extab`, `.init_array`, `.fini_array`,
-  `.data.rel.ro`, `.data`, `.bss`), as `.byte` data. Every piece lands exactly where its object did, so branches
-  and PC-relative references between objects are already right.
+- **Its bytes**, split into **the original object's input sections**. ld put a `$d` mapping symbol at the start of
+  every input section that had none of its own (`elf32_arm_output_arch_local_syms` in binutils' `elf32-arm.c`),
+  walking the objects in link order, and clang emits none in data sections. So the `$d` symbols in `.symtab`'s last,
+  unnamed group give every input section of the game objects in the data sections and unwind tables (5,110 of
+  them), and the order ld met them in. Every piece lands exactly where its object did, so branches and PC-relative
+  references between objects are already right.
+- **Its unwind index**, one `.ARM.exidx` section per text section (linked to it with `SHF_LINK_ORDER`), with
+  `R_ARM_PREL31` to the code and `.ARM.extab` and `R_ARM_NONE __aeabi_unwind_cpp_prN`.
+- **Its slice of each debug section** (`tools/dwarflayout.py`): ld concatenates them in link order, so each compile
+  unit owns a contiguous run of `.debug_info`, `abbrev`, `line`, `loc`, `ranges`, `macinfo`, `pubnames`,
+  `pubtypes` and `.debug_frame` (by CIE runs; FDEs for discarded COMDAT copies have address 0). `.debug_str` is
+  merged by ld: each object gets the strings its DIEs use (`llvm-dwarfdump -v` shows the offsets) and its unnamed
+  local symbols point at, in their original order.
+- **The original's local symbols**, in order, and its `.comment` and `.ARM.attributes` (taken from a probe compiled
+  with `tools/cc.sh`).
 - **The global symbols it defines**, with their original type, size and Thumb bit, and **every symbol it mentions**,
-  declared first in sorted order (clang sorts an object's global symbols by name, and ld records names in that order).
+  in sorted order (clang sorts an object's global symbols by name, and ld records names in that order).
 - **Only the relocations the linker needs** to generate its tables, with addends that make it write back the
   original bytes: `R_ARM_THM_CALL`/`R_ARM_THM_JUMP24` for calls through the PLT, `R_ARM_GOT_PREL` for GOT
-  references, `R_ARM_ABS32` for pointers in data (against the symbol, or the piece itself for what became
-  `R_ARM_RELATIVE`), and `R_ARM_PREL31` plus `R_ARM_NONE __aeabi_unwind_cpp_prN` for unwind index entries.
-- **Common symbols** as `.comm`, with the smallest alignment that reproduces their address.
+  references, `R_ARM_ABS32` for pointers in data (against the symbol, or the section itself for what became
+  `R_ARM_RELATIVE`).
+- **Common symbols** as `SHN_COMMON`, with the smallest alignment that reproduces their address.
 
-The NDK's own objects are linked from the NDK. What it took, beyond the link line above:
+ld writes a `FILE` symbol named after the path it was given, so the objects are linked from `build/split/obj` by
+their original relative paths. The NDK's own objects are linked from the NDK. What else it took, beyond the link
+line above:
 
 | Detail | Why |
 |---|---|
-| Pieces have no alignment of their own | GAS pads a section's end to its alignment. Pieces are contiguous, so only the first piece in an output section carries the alignment that puts the section where the original's is, on an empty section of its own (`.rodata.align`, then `.rodata.p` for the content, since GAS creates `.text`/`.data`/`.bss` up front) |
-| The RW segment's first piece is 16-aligned | ld puts the RW start where RELRO ends on a page boundary, then rounds it down to the relro sections' largest alignment: 16 in the original (`0x6604ac` → `0x6604a0`) |
-| `.ARM.exidx.<section>` gets its `sh_link` patched | GAS 2.25 links every unwind section to `.text`; ld sorts entries by their text section's address |
-| A piece with no surviving unwind entries gets a copy of the entry before it | ld adds `EXIDX_CANTUNWIND` to a text section without entries. In the original the object's entries matched the previous one and were merged away, as the copy is |
+| Input sections get the largest alignment their address allows, up to the original output section's | An output section's alignment is its inputs' largest. Placement doesn't change (every input already sits at its address) |
+| No input section carries the RW segment's alignment | ld puts the RW start where RELRO ends on a page boundary, then rounds it down to the relro sections' largest alignment: `.data.rel.ro`'s 16 in the original (`0x6604ac` → `0x6604a0`) |
+| Input sections are emitted in the order ld met their `$d` | ld writes an object's `$d` symbols walking its sections in section-header order |
+| Every object has a `.text`, empty if need be | ld writes an object's local symbols when it first meets one of its sections, so this decides where they land in `.symtab` |
+| A text section whose unwind entries were all merged away gets a copy of the entry before | ld adds `EXIDX_CANTUNWIND` to a text section without entries, unless the entry before is one. The copy is merged away again, but its section still gets a `$d`, at the next entry's address (which can be another object's) |
+| Text sections start at the mapping symbol before their first unwind entry | When a section's first entries were merged away, its first surviving entry isn't its first function |
 | Common symbols are per object, in `.dynsym` order, without `--sort-common` | ld gives each object a `COMMON` block, in link order, walking its hash table |
-| A patched copy of `libOpenAL32.so` (`.bss` alignment lowered), and `DisabledEffects`'s common in an object linked after the libraries | `DisabledEffects` is 8-aligned and the only defined symbol with version index 0. Per ld.bfd 2.25's `elflink.c`, a common keeps version 0, and takes the library section's alignment, only if the library's definition came first; with the APK's library that alignment is 16. **Inferred**: the library on the original link line differed from the APK's (as its libgcc exports suggest too), and the common followed it |
+| A patched copy of `libOpenAL32.so` (`.bss` alignment lowered), and `DisabledEffects`'s common in an object linked after the libraries | `DisabledEffects` is 8-aligned and the only defined symbol with version index 0. Per ld.bfd 2.25's `elflink.c`, a common keeps version 0, and takes the library section's alignment, only if the library's definition came first; with the APK's library that alignment is 16. **Inferred**: the library on the original link line differed from the APK's, and the common followed it |
+| `libgcc.a` from the **Windows** NDK r15c | Same code as the Linux NDK's, but other debug info (its build directory and flags). The original was linked on Windows. `tools/fetch-thirdparty.sh` fetches just that member with HTTP range reads (`tools/zipmember.py`); without it, everything but libgcc's debug info and the `.debug_str` offsets after it matches |
 
-**Ownership matters**: which object first mentions a symbol decides `.dynstr` order, so the relink also checks the
-data ownership in `tools/elfmodel.py`. It took vtables owned by the object that defines the class's own functions,
-data owned by the object whose code addresses it PC-relatively (3,095 anchors), weak data owned by its first user,
-and objects without code placed in link order where `.dynstr` has their names (`config/units.csv`).
+**Ownership matters**: which object first mentions a symbol decides `.dynstr` order, and the `$d` order decides
+`.symtab`. In the data sections and unwind tables, ownership is now **by input section**: one goes to the object of
+an ownership anchor inside it (`tools/elfmodel.py`: vtables to the object defining the class's own functions, data
+to the object whose code addresses it PC-relatively, weak data to its first user, unwind entries to their
+function's object). Input sections without an anchor take the earliest owner that both ld's `$d` order and their
+address order allow; an anchor that contradicts those orders is dropped (one in the original: `.rodata`
+`0x618e38`). Two choices remain ambiguous, and match: `.rodata` `0x61d304` (objects 554–558) and any input section
+right between two objects. `.bss` has no `$d`, so its ranges still run from anchor to anchor.
 
 ## Next
 
@@ -151,5 +174,9 @@ and objects without code placed in link order where `.dynstr` has their names (`
   the same order; its relocations replace the piece's. **Open**: string literals go to merged `.rodata.str1.1`
   sections, while the pieces hold the original's merged strings as plain bytes (inside the first object that had
   any), so the first decompiled object with strings will need the pieces' string data to merge with it.
-- Data ownership is right wherever it decides the output; elsewhere (unreferenced bytes between objects) it's
-  approximate. That matters once an object is decompiled, since its piece's data range must be exactly its own.
+- Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
+  cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
+  piece's data must be exactly its own.
+- **Debug info for decompiled objects** (decision 4): the compiled object's own debug sections are replaced with its
+  piece's slices. How (strip and merge, or have `split.py` write the compiled object's code into a piece) is
+  **open**.
