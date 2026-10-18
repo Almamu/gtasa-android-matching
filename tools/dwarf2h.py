@@ -14,12 +14,13 @@ original file, mirroring the original tree:
 Declarations that were in a source file (types local to a .cpp, functions and globals defined there) go to
 `<file>.cpp.h`. Types from the NDK become #includes. Within a header, declarations are in original line order.
 
-Not recoverable from DWARF: macros, inline function bodies, default arguments, template definitions (each instance
-becomes an explicit specialization in <template header>.inst/), and the original #include structure (includes are
-derived from what each header uses). See docs/headers.md.
+Not recoverable from DWARF: macros, inline function bodies, default arguments, and the original #include structure
+(includes are derived from what each header uses). Template definitions are rebuilt by comparing their instances.
+See docs/headers.md.
 
 --check compiles every header on its own and a layout check (sizeof/offsetof static_asserts against the DWARF) for
-every complete type, and prints a summary.
+every complete type, instantiates each rebuilt template with every argument list in the DWARF and checks that
+instance's layout, and prints a summary.
 
 The merged model is cached in build/.cache.
 """
@@ -183,13 +184,56 @@ class Ctx:
 
     def __init__(self, cu, index, lang):
         self.cu, self.index, self.lang = cu, index, lang
+        # While rendering a template instance generically: {"types": {die offset: param}, "args": {arg text: param}}
+        self.subst = None
         # typedef struct { ... } Name: references to the anonymous struct are spelled with the typedef's name
         self.typedef_names = {}
         for die in index.values():
             if die.tag == "DW_TAG_typedef" and isinstance(die.get("DW_AT_type"), int):
                 t = index.get(die.get("DW_AT_type"))
                 if t is not None and t.tag in KEYWORD and t.get("DW_AT_name") is None:
-                    self.typedef_names.setdefault(t.off, die)
+                    old = self.typedef_names.get(t.off)
+                    # the struct's own name is its namespace-scope typedef, not a member typedef like ReturnType
+                    if old is None or (old.parent.tag in RECORD_TAGS and die.parent.tag not in RECORD_TAGS):
+                        self.typedef_names[t.off] = die
+
+    def subst_text(self, s):
+        return subst_template_args(s, self.subst["args"]) if self.subst else s
+
+    def size_of(self, t):
+        """sizeof a type DIE, or None."""
+        while t is not None and t.tag in ("DW_TAG_typedef", "DW_TAG_const_type", "DW_TAG_volatile_type"):
+            t = self.ref(t)
+        if t is None:
+            return None
+        if t.tag in ("DW_TAG_pointer_type", "DW_TAG_reference_type"):
+            return 4
+        if t.tag == "DW_TAG_array_type":
+            n = 1
+            for sub in t.children:
+                if sub.tag == "DW_TAG_subrange_type":
+                    c = sub.get("DW_AT_count")
+                    if not isinstance(c, int):
+                        return None
+                    n *= c
+            e = self.size_of(self.ref(t))
+            return n * e if e is not None else None
+        return t.get("DW_AT_byte_size")
+
+    def is_const(self, t):
+        while t is not None and t.tag in ("DW_TAG_typedef", "DW_TAG_array_type", "DW_TAG_volatile_type"):
+            t = self.ref(t)
+        return t is not None and t.tag == "DW_TAG_const_type"
+
+    def is_safe_arg(self, t):
+        """Whether a template argument's type can be told apart from unrelated uses (not int, float, ...)."""
+        while t is not None and t.tag in ("DW_TAG_const_type", "DW_TAG_volatile_type"):
+            t = self.ref(t)
+        if t is None or t.tag == "DW_TAG_base_type":
+            return False
+        if t.tag == "DW_TAG_typedef":
+            return self.is_safe_arg(self.ref(t))
+        return True
 
     def ref(self, die, attr="DW_AT_type"):
         off = die.get(attr)
@@ -217,6 +261,8 @@ class Ctx:
 
         if t is None:
             return j(cv, "void", inner)
+        if self.subst and t.off in self.subst["types"]:
+            return j(cv, self.subst["types"][t.off], inner)
         tag = t.tag
         if tag in ("DW_TAG_const_type", "DW_TAG_volatile_type", "DW_TAG_restrict_type"):
             q = {"DW_TAG_const_type": "const", "DW_TAG_volatile_type": "volatile",
@@ -229,7 +275,12 @@ class Ctx:
                 cls = self.ref(t, "DW_AT_containing_type")
                 if deps is not None and cls is not None:
                     deps.append((self.qualname(cls), False, cls))
-                sym = (self.qualname(cls) if cls is not None else "?") + "::*"
+                if cls is None:
+                    sym = "?::*"
+                elif self.subst and cls.off in self.subst["types"]:
+                    sym = self.subst["types"][cls.off] + "::*"
+                else:
+                    sym = self.subst_text(self.qualname(cls)) + "::*"
             else:
                 sym = {"DW_TAG_pointer_type": "*", "DW_TAG_reference_type": "&",
                        "DW_TAG_rvalue_reference_type": "&&"}[tag]
@@ -245,7 +296,12 @@ class Ctx:
                     n = sub.get("DW_AT_count")
                     if n is None and "DW_AT_upper_bound" in sub.attrs:
                         n = sub.get("DW_AT_upper_bound") + 1
-                    dims += f"[{n}]" if isinstance(n, int) else "[]"
+                    if not isinstance(n, int):
+                        dims += "[]"
+                    elif self.subst:
+                        dims += f"[{MARK}{n}{MARK}]"  # resolved to a parameter later, by comparing instances
+                    else:
+                        dims += f"[{n}]"
             return self.decl(self.ref(t), inner + dims, deps, complete, cv)
         if tag == "DW_TAG_subroutine_type":
             params = []
@@ -272,9 +328,9 @@ class Ctx:
     def leaf_name(self, t):
         if t.get("DW_AT_name") is None and t.tag in KEYWORD:
             if t.off in self.typedef_names:
-                return self.qualname(self.typedef_names[t.off])
+                return self.subst_text(self.qualname(self.typedef_names[t.off]))
             return f"/* anonymous {KEYWORD[t.tag]} @{t.off:#x} */ int"
-        name = self.qualname(t)
+        name = self.subst_text(self.qualname(t))
         if self.lang == "c" and t.tag in KEYWORD:
             return KEYWORD[t.tag] + " " + name
         return name
@@ -332,7 +388,9 @@ class Extractor:
             start, nitems = len(deps), len(items)
             if c.tag == "DW_TAG_inheritance":
                 deps.append((ctx.qualname(ctx.ref(c)), True)) if ctx.ref(c) is not None else None
-                bases.append({"name": ctx.qualname(ctx.ref(c)) if ctx.ref(c) is not None else "?",
+                bt = ctx.ref(c)
+                bases.append({"name": (ctx.subst["types"][bt.off] if ctx.subst and bt is not None and bt.off in ctx.subst["types"]
+                                       else ctx.subst_text(ctx.qualname(bt))) if bt is not None else "?",
                               "access": ACCESS.get(c.get("DW_AT_accessibility"),
                                                    "private" if kind == "class" else "public"),
                               "virtual": c.get("DW_AT_virtuality") is not None,
@@ -437,6 +495,44 @@ class Extractor:
         memo[rec.off] = result
         return result
 
+    def generic_passes(self, die, d, body):
+        """Render a template instance again with its arguments replaced by the parameters (see zip_generic)."""
+        ctx = self.ctx
+        targs = []
+        for c in die.children:
+            if c.tag == "DW_TAG_template_type_parameter":
+                t = ctx.ref(c)
+                offs = []
+                while t is not None and t.tag == "DW_TAG_typedef" and t.parent is not None \
+                        and ctx.qualname(t.parent) == ctx.qualname(die):
+                    offs.append(t.off)  # CPool<TxdDef, TxdDef>'s argument is spelled as its own ReturnType
+                    t = ctx.ref(t)
+                targs.append({"name": c.get("DW_AT_name") or "T", "kind": "type", "arg": ctx.decl(t),
+                              "safe": ctx.is_safe_arg(t), "size": ctx.size_of(t), "off": t.off if t else None,
+                              "alias_offs": offs})
+            elif c.tag == "DW_TAG_template_value_parameter":
+                v = c.get("DW_AT_const_value")
+                targs.append({"name": c.get("DW_AT_name") or "N", "kind": "value", "arg": str(v), "value": v})
+        # spell the arguments as the instance's name does (CPool<TxdDef, TxdDef>, not an anonymous struct)
+        spelled = split_template_args(d["qualname"]) if "<" in d["qualname"] else []
+        if len(spelled) == len(targs):
+            for a, sp in zip(targs, spelled):
+                a["arg"] = sp
+        d["targs"] = targs
+        saved = ctx.subst
+        bodies = {}
+        for mode in ("all", "safe"):
+            use = [a for a in targs if mode == "all" or a["kind"] == "value" or a["safe"]]
+            types = {a["off"]: a["name"] for a in use if a["kind"] == "type" and a["off"] is not None}
+            types.update({o: a["name"] for a in use if a["kind"] == "type" for o in a.get("alias_offs", ())})
+            ctx.subst = {"types": types,
+                         "args": {a["arg"]: a["name"] for a in use}}
+            bodies[mode] = self.record(die)
+        ctx.subst = saved
+        zip_generic(body, bodies["all"], bodies["safe"])
+        for b, ba in zip(d["bases"], body["bases"]):
+            b["g"] = ba.get("g")
+
     def type_body(self, die):
         if die.tag == "DW_TAG_enumeration_type":
             return {"kw": "enum", "enum": self.enum_values(die), "deps": [], "size": die.get("DW_AT_byte_size")}
@@ -491,17 +587,27 @@ class Extractor:
         if die.tag == "DW_TAG_typedef":
             t = ctx.ref(die)
             d["kind"] = "typedef"
-            if t is not None and t.tag in RECORD_TAGS | {"DW_TAG_enumeration_type"} and t.get("DW_AT_name") is None:
+            if t is not None and t.tag in RECORD_TAGS | {"DW_TAG_enumeration_type"} and t.get("DW_AT_name") is None \
+                    and ctx.typedef_names.get(t.off, die) is die:  # not a second typedef of a typedef-named struct
                 d["inline"] = self.type_body(t)  # typedef struct { ... } Name;
                 d["type"] = "{}"
                 d["line"] = min(line, t.get("DW_AT_decl_line") or line)
                 d["deps"].extend(d["inline"]["deps"])
+            elif t is not None and ctx.subst and t.off in ctx.subst["types"]:
+                d["type"] = ctx.subst["types"][t.off] + " {}"
             elif t is not None and t.tag in RECORD_TAGS:
                 # typedef struct X Y; the elaborated specifier also declares X, so X needn't be complete
-                d["type"] = KEYWORD[t.tag] + " " + ctx.qualname(t) + " {}"
+                d["type"] = KEYWORD[t.tag] + " " + ctx.subst_text(ctx.qualname(t)) + " {}"
+                if ctx.lang == "c++":  # in C (libpng, zlib) the struct's header often includes this one back
+                    d["target"] = ctx.qualname(t)
                 d["deps"].append((ctx.qualname(t), False))
             else:
                 d["type"] = render(ctx, t, d["deps"], False)
+                u = t
+                while u is not None and u.tag in ("DW_TAG_typedef", "DW_TAG_const_type", "DW_TAG_volatile_type"):
+                    u = ctx.ref(u)
+                if u is not None and u.tag in RECORD_TAGS and u.get("DW_AT_name"):
+                    d["target"] = ctx.qualname(u)  # typedef CVector CollisionVector
         elif die.tag == "DW_TAG_enumeration_type":
             d["kind"] = "enum"
             d["enum"] = self.enum_values(die)
@@ -523,6 +629,8 @@ class Extractor:
                     d["tparams"].append((ctx.decl(ctx.ref(c)), c.get("DW_AT_name") or "N"))
             body = self.record(die)
             d.update(bases=body["bases"], items=body["items"], pack=body["pack"])
+            if d["tparams"] and d.get("scope") is not None:
+                self.generic_passes(die, d, body)
             d["deps"].extend(body["deps"])
         d["key"] = ("type", qn, file.lower(), line)
         return d
@@ -579,7 +687,7 @@ class Extractor:
         return {"kind": "variable", "name": die.get("DW_AT_name"), "qualname": ctx.qualname(die), "file": file,
                 "line": line, "scope": self.scope_of(die),
                 "type": render(ctx, ctx.ref(die), deps, not external),  # a static variable is a definition
-                "align": die.get("DW_AT_alignment"),
+                "align": die.get("DW_AT_alignment"), "const": ctx.is_const(ctx.ref(die)),
                 "static": not external, "c_linkage": ctx.lang == "c" or (external and not die.get("DW_AT_linkage_name")),
                 "lang": ctx.lang, "deps": deps, "key": ("var", ctx.qualname(die), file.lower(), line)}
 
@@ -603,6 +711,8 @@ class Extractor:
         for c in die.children:
             tag = c.tag
             if tag in RECORD_TAGS or tag in ("DW_TAG_enumeration_type", "DW_TAG_typedef"):
+                if (c.get("DW_AT_name") or "").startswith("__builtin_"):
+                    continue  # typedefs the compiler predefines (__builtin_va_list)
                 if c.get("DW_AT_declaration") and c.get("DW_AT_name") and tag in RECORD_TAGS:
                     self.declared.setdefault(self.ctx.qualname(c), KEYWORD[tag])
                 if c.get("DW_AT_declaration") or c.get("DW_AT_name") is None:
@@ -699,7 +809,390 @@ def merge(old, new):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Template definitions, reconstructed by comparing a template's instances
+#
+# Each instance was rendered three ways (zip_generic): concrete, with every parameter substituted ("all"), and with
+# only the parameters whose arguments can't be confused with unrelated types substituted ("safe"). A member whose
+# concrete type differs between instances depends on the parameters, so it takes the "all" rendering; otherwise the
+# "safe" one. Array sizes are resolved to a value parameter, or to sizeof(T) when that holds for every instance.
+
+
+class NotGeneric(Exception):
+    pass
+
+
+def size_candidates(n, targs, varies):
+    out = [a["name"] for a in targs if a["kind"] == "value" and a.get("value") == n]
+    if varies:  # sizeof only when instances disagree; one instance can't tell sizeof(T) from a coincidence
+        out += [f"sizeof({a['name']})" for a in targs if a["kind"] == "type" and a.get("size") == n]
+    return out
+
+
+def resolve_marks(versions):
+    """versions: [(generic text with size marks, targs)]. The single text they agree on, or raise NotGeneric."""
+    marks = [MARK_RE.findall(g) for g, _ in versions]
+    if len({len(m) for m in marks}) != 1:
+        raise NotGeneric("array dimensions differ")
+    chosen = []
+    for k in range(len(marks[0])):
+        vals = [int(m[k]) for m in marks]
+        varies = len(set(vals)) > 1
+        common = None
+        for (_, targs), v in zip(versions, vals):
+            c = size_candidates(v, targs, varies)
+            common = c if common is None else [x for x in common if x in c]
+        if common:
+            chosen.append(common[0])
+        elif not varies:
+            chosen.append(str(vals[0]))
+        else:
+            raise NotGeneric(f"array size {vals} matches no parameter")
+    texts = []
+    for g, targs in versions:
+        it = iter(chosen)
+        texts.append((MARK_RE.sub(lambda m: next(it), g), targs))
+    if len({t for t, _ in texts}) != 1:
+        # CPool<CPed, CPed>: with T and S the same type, which parameter a use belongs to is ambiguous; trust the
+        # instances whose type arguments are all different
+        distinct = {t for t, targs in texts
+                    if len({a["arg"] for a in targs if a["kind"] == "type"}) == sum(a["kind"] == "type" for a in targs)}
+        if len(distinct) == 1:
+            return distinct.pop()
+        raise NotGeneric(f"instances disagree: {sorted({t for t, _ in texts})}")
+    return texts[0][0]
+
+
+def all_safe(targs):
+    """Whether every type argument of an instance can be told apart: none int-like, no two the same."""
+    types = [a for a in targs if a["kind"] == "type"]
+    return all(a["safe"] for a in types) and len({a["arg"] for a in types}) == len(types)
+
+
+def pick(versions):
+    """versions: [(concrete, generic_all, generic_safe, targs)] for one type across the instances that have it.
+
+    If the concrete types differ, the use depends on the parameters. If not, instances whose arguments can't be
+    mistaken for other types (all_safe) say whether a use is a parameter; only without any does the substitution
+    of an int-like argument have to be taken on trust.
+    """
+    if len({c for c, _, _, _ in versions}) > 1:
+        return resolve_marks([(ga, t) for _, ga, _, t in versions])
+    safe = [v for v in versions if all_safe(v[3])] or versions
+    try:
+        return resolve_marks([(ga, t) for _, ga, _, t in safe])
+    except NotGeneric:
+        return versions[0][0]
+
+
+def generic_item_key(i):
+    w = i["what"]
+    if w == "method":
+        (ret, params), _ = i["g"]
+        return ("method", i["name"], i["const"], i["static"], MARK_RE.sub("", ret or ""),
+                tuple(MARK_RE.sub("", p) for p in params))
+    if w == "nested":
+        return ("nested", i["decl"]["name"])
+    return (w, i.get("name"))
+
+
+def normalise(text):
+    return " ".join(re.sub(r"([*&(),\[\]<>])", r" \1 ", text).split())
+
+
+def instantiate(text, targs):
+    """A resolved generic type with an instance's arguments put back, for comparing with its concrete type."""
+    for a in targs:
+        if a["kind"] == "type" and a.get("size") is not None:
+            text = text.replace(f"sizeof({a['name']})", str(a["size"]))
+        text = re.sub(rf"\b{re.escape(a['name'])}\b", a["arg"], text)
+    return normalise(text)
+
+
+def generic_body(bodies, param_names, self_base=""):
+    """bodies: [(body with zipped generic renderings, targs)] -> a body with resolved types.
+
+    The definition is built from the instances whose arguments can't be confused with other types. The others only
+    add members it doesn't explain (instantiated with their arguments, it must give their concrete types)."""
+    safe = [(b, t) for b, t in bodies if all_safe(t)]
+    if not safe or len(safe) == len(bodies):
+        return generic_body_of(bodies, param_names)
+    fields = [[i.get("name") for i in b.get("items", ()) if i["what"] == "field"] for b, _ in bodies]
+    if any(f != fields[0] for f in fields):
+        raise NotGeneric("data members differ")
+    out = generic_body_of(safe, param_names)
+    for b, t in bodies:
+        if all_safe(t):
+            continue
+        for u in b.get("items", ()):
+            if u["what"] != "method":
+                continue
+            try:  # this instance's own generic rendering, put back to concrete with its arguments
+                (ret_a, params_a) = u["g"][0]
+                sig = [instantiate(strip_self(resolve_marks([(ret_a or "", t)]), self_base), t)] + \
+                    [instantiate(strip_self(resolve_marks([(p, t)]), self_base), t) for p in params_a]
+            except NotGeneric:
+                sig = None
+            covered = any(i["what"] == "method" and i["name"] == u["name"] and i["const"] == u["const"]
+                          and len(i["params"]) == len(u["params"])
+                          and [instantiate(strip_self(i["ret"] or "", self_base), t)] +
+                          [instantiate(strip_self(p, self_base), t) for p in i["params"]] == sig
+                          for i in out["items"])
+            if not covered:  # a member only this instance shows: no evidence of what's a parameter
+                item = dict(u)
+                (ret_s, params_s) = u["g"][1]
+                item["ret"] = resolve_marks([(ret_s, t)]) if u["ret"] is not None else None
+                item["params"] = [resolve_marks([(p, t)]) for p in params_s]
+                out["items"].append(item)
+    out["items"] = dedupe_items(out["items"])
+    return out
+
+
+def dedupe_items(items):
+    seen, unique = set(), []
+    for i in items:
+        if i["what"] == "method":
+            k = ("method", i["name"], i["const"], i["static"], tuple(i["params"]))
+        elif i["what"] == "nested":
+            k = ("nested", i["decl"]["name"])
+        else:
+            k = (i["what"], i.get("name"))
+        if k not in seen:
+            seen.add(k)
+            unique.append(i)
+    unique.sort(key=lambda i: i["line"])
+    return unique
+
+
+def generic_body_of(bodies, param_names):
+    first = bodies[0][0]
+    out = {"kw": first.get("kw"), "size": None, "pack": first.get("pack")}
+    if any(b.get("pack") != first.get("pack") for b, _ in bodies):
+        raise NotGeneric("packing differs")
+    nb = {len(b.get("bases", ())) for b, _ in bodies}
+    if len(nb) != 1:
+        raise NotGeneric("bases differ")
+    out["bases"] = []
+    for k, base in enumerate(first.get("bases", ())):
+        vs = [(b["bases"][k]["name"], *b["bases"][k]["g"], t) for b, t in bodies]
+        out["bases"].append(dict(base, name=pick(vs)))
+    groups, order = {}, []
+    for b, t in bodies:
+        for i in b.get("items", ()):
+            k = generic_item_key(i)
+            if k not in groups:
+                groups[k] = []
+                order.append(k)
+            groups[k].append((i, t))
+    fields = [[i.get("name") for i in b.get("items", ()) if i["what"] == "field"] for b, _ in bodies]
+    if any(f != fields[0] for f in fields):
+        raise NotGeneric("data members differ")
+    items = []
+    for k in order:
+        group = groups[k]
+        i0 = group[0][0]
+        w = i0["what"]
+        item = dict(i0)
+        if w == "field":
+            if "inline" in i0:
+                item["inline"] = generic_body([(i["inline"], t) for i, t in group], param_names)
+            else:
+                item["type"] = pick([(i["type"], *i["g"], t) for i, t in group])
+            if len({i["offset"] for i, _ in group}) > 1:
+                item["offset"] = None
+        elif w == "method":
+            if i0["ret"] is not None:
+                item["ret"] = pick([(i["ret"], i["g"][0][0], i["g"][1][0], t) for i, t in group])
+            item["params"] = [pick([(i["params"][n], i["g"][0][1][n], i["g"][1][1][n], t) for i, t in group])
+                              for n in range(len(i0["params"]))]
+            for i, _ in group:
+                names = param_names.get(i["linkage"]) if i["linkage"] else None
+                if names and any(names):
+                    item["pnames"] = names
+                    break
+        elif w == "nested":
+            d0 = i0["decl"]
+            nd = dict(d0)
+            if d0["kind"] == "record":
+                nd.update(generic_body([(i["decl"], t) for i, t in group], param_names))
+                nd["size"] = None
+            elif d0["kind"] == "typedef":
+                plain = [(i, t) for i, t in group if "inline" not in i["decl"] and "g" in i["decl"]]
+                if plain:  # typedef T Name; where some instances' T was an anonymous struct
+                    nd.pop("inline", None)
+                    nd["type"] = pick([(i["decl"]["type"], *i["decl"]["g"], t) for i, t in plain])
+                elif all("inline" in i["decl"] for i, _ in group):
+                    nd["inline"] = generic_body([(i["decl"]["inline"], t) for i, t in group], param_names)
+                else:
+                    raise NotGeneric(f"nested typedef {d0['name']} can't be compared")
+            item["decl"] = nd
+        items.append(item)
+    out["items"] = dedupe_items(items)
+    return out
+
+
+def strip_self(text, base):
+    """'CPool<anything>::ReturnType' inside CPool's own definition is just 'ReturnType'."""
+    out, i = [], 0
+    while True:
+        k = text.find(base + "<", i)
+        if k < 0 or (k > 0 and (text[k - 1].isalnum() or text[k - 1] in "_:")):
+            if k < 0:
+                out.append(text[i:])
+                return "".join(out)
+            out.append(text[i:k + 1])
+            i = k + 1
+            continue
+        depth, j = 0, k + len(base)
+        while j < len(text):
+            depth += {"<": 1, ">": -1}.get(text[j], 0)
+            j += 1
+            if depth == 0:
+                break
+        if text.startswith("::", j):
+            out.append(text[i:k])
+            i = j + 2
+        else:
+            out.append(text[i:j])
+            i = j
+
+
+def tidy_dependent_names(body, self_id, params):
+    """Inside the template, 'CPool<T, S>::StorageType' is just 'StorageType'; other dependent qualified names need
+    'typename'."""
+    dep = re.compile(r"(?<![\w:])((?:const )?)([A-Za-z_]\w*<[^;{}]*?\b(?:" + "|".join(map(re.escape, params)) +
+                     r")\b[^;{}]*?>::\w+)")
+
+    base = self_id.split("<")[0]
+
+    def fix(text):
+        if text is None:
+            return None
+        text = strip_self(text, base)
+        return dep.sub(lambda m: m.group(1) + "typename " + m.group(2), text)
+
+    for b in body.get("bases", ()):
+        b["name"] = fix(b["name"])
+    for i in body.get("items", ()):
+        if i["what"] == "field":
+            if "inline" in i:
+                tidy_dependent_names(i["inline"], self_id, params)
+            else:
+                i["type"] = fix(i["type"])
+        elif i["what"] == "method":
+            i["ret"] = fix(i["ret"])
+            i["params"] = [fix(p) for p in i["params"]]
+        elif i["what"] == "nested":
+            d = i["decl"]
+            if d["kind"] == "record":
+                tidy_dependent_names(d, self_id, params)
+            elif "inline" in d:
+                tidy_dependent_names(d["inline"], self_id, params)
+            elif "type" in d:
+                d["type"] = fix(d["type"])
+
+
+def body_text(body):
+    """Every type spelled in a resolved body, for working out what it depends on."""
+    parts = [b["name"] for b in body.get("bases", ())]
+    for i in body.get("items", ()):
+        if i["what"] == "field":
+            parts.append(body_text(i["inline"]) if "inline" in i else i["type"])
+        elif i["what"] == "method":
+            parts += [i["ret"] or ""] + list(i["params"])
+        elif i["what"] == "nested":
+            d = i["decl"]
+            parts.append(body_text(d) if d["kind"] == "record" else
+                         body_text(d["inline"]) if "inline" in d else d.get("type", ""))
+    return " ".join(parts)
+
+
+def build_generic(insts, param_names, sizes):
+    """A template definition from its instances, or raise NotGeneric. sizes: qualname -> sizeof, for arguments the
+    instance's compile unit only declared."""
+    for d in insts:
+        for a in d["targs"]:
+            if a["kind"] == "type" and a.get("size") is None:
+                a["size"] = sizes.get(re.sub(r"\b(const|volatile)\b", "", a["arg"]).strip())
+    first = insts[0]
+    if any(d["tparams"] != first["tparams"] for d in insts):
+        raise NotGeneric("parameter lists differ")
+    body = generic_body([(d, d["targs"]) for d in insts], param_names, first["name"].split("<")[0])
+    base = first["name"].split("<")[0]
+    plist = ", ".join(f"{k} {n}" for k, n in first["tparams"])
+    g = {"kind": "record", "kw": first["kw"], "name": base, "qualname": first["qualname"].split("<")[0],
+         "file": first["file"], "line": min(d["line"] for d in insts), "scope": first["scope"],
+         "template_head": f"template <{plist}>", "instances": [d["qualname"] for d in insts]}
+    g.update(body)
+    names = [n for _, n in first["tparams"]]
+    tidy_dependent_names(g, f"{base}<{', '.join(names)}>", names)
+    g["items"] = dedupe_items(g["items"])
+    # dependencies: what the instances use that the definition still spells out (not the arguments); template-ids
+    # only need their template
+    text = body_text(g)
+    words = set(re.findall(r"[A-Za-z_][\w:]*", text))
+    deps = []
+    for d in insts:
+        for q, c in d["deps"]:
+            name = q.split("<")[0]
+            if name == base or name not in words:
+                continue
+            deps.append((q, c) if "<" not in q else (q, False))
+    g["deps"] = list(dict.fromkeys(deps))
+    return g
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Emitting
+
+
+MARK = "\x01"
+MARK_RE = re.compile(MARK + r"(\d+)" + MARK)
+
+
+def subst_template_args(s, amap):
+    """Replace template arguments equal to a key of amap, in every template-id in s."""
+    if "<" not in s or not amap:
+        return s
+    out, i = [], 0
+    while i < len(s):
+        ch = s[i]
+        if ch == "<" and i > 0 and (s[i - 1].isalnum() or s[i - 1] == "_"):
+            depth, j = 1, i + 1
+            while j < len(s) and depth:
+                depth += {"<": 1, ">": -1}.get(s[j], 0)
+                j += 1
+            args = split_template_args("x" + s[i:j])
+            args = [amap.get(a, subst_template_args(a, amap)) for a in args]
+            out.append("<" + ", ".join(args) + ">")
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def zip_generic(c, a, s):
+    """Attach the generic renderings (all parameters substituted, safe ones only) of a body to its concrete items."""
+    for b, ba, bs in zip(c.get("bases", ()), a.get("bases", ()), s.get("bases", ())):
+        b["g"] = (ba["name"], bs["name"])
+    for i, ia, is_ in zip(c.get("items", ()), a.get("items", ()), s.get("items", ())):
+        w = i["what"]
+        if w == "field":
+            if "inline" in i:
+                zip_generic(i["inline"], ia["inline"], is_["inline"])
+            else:
+                i["g"] = (ia["type"], is_["type"])
+        elif w == "method":
+            i["g"] = ((ia["ret"], tuple(ia["params"])), (is_["ret"], tuple(is_["params"])))
+        elif w == "nested":
+            dc, da, ds = i["decl"], ia["decl"], is_["decl"]
+            if dc["kind"] == "record":
+                zip_generic(dc, da, ds)
+            elif dc["kind"] == "typedef":
+                if "inline" in dc:
+                    zip_generic(dc["inline"], da["inline"], ds["inline"])
+                else:
+                    dc["g"] = (da["type"], ds["type"])
 
 
 def hoist_nested(items):
@@ -783,8 +1276,32 @@ class Emitter:
         canonical = {low: c.most_common(1)[0][0] for low, c in spellings.items()}
         for d in self.decls.values():
             d["file"] = canonical[d["file"].lower()]
+        # template definitions rebuilt from their instances; families that can't be fall back to specializations
+        families = collections.defaultdict(list)
+        for d in self.decls.values():
+            if d["kind"] == "record" and d.get("template") and d.get("tparams") and d.get("scope") is not None \
+                    and "targs" in d:
+                families[(d["file"], d["qualname"].split("<")[0])].append(d)
+        self.generics, self.generic_failures = [], {}
+        sizes = {d["qualname"]: d["size"] for d in self.decls.values() if d["kind"] == "record" and d.get("size")}
+        for (home, base), insts in sorted(families.items()):
+            insts.sort(key=lambda d: d["qualname"])
+            try:
+                g = build_generic(insts, self.param_names, sizes)
+            except NotGeneric as e:
+                self.generic_failures[base] = str(e)
+                continue
+            self.generics.append((g, insts))
+            self.by_file[home].append(g)
+            self.defs[base].append({"kind": "template", "file": home, "qualname": base})
+            for d in insts:
+                d["generic_ok"] = True
+                self.defs[d["qualname"]].append({"kind": "template", "file": home, "qualname": d["qualname"]})
+                self.collect_nested(dict(d, file=home))
         self.primaries = collections.defaultdict(dict)  # template header -> {template name: declaration}
         for d in self.decls.values():
+            if d.get("generic_ok"):
+                continue
             if d["kind"] == "record" and d.get("template") and d.get("scope") is not None:
                 base = d["qualname"].split("<")[0]
                 home = d["file"]
@@ -803,7 +1320,7 @@ class Emitter:
                     d["file"] = instance_path(home, d["qualname"])
                     d["deps"] = d["deps"] + [(base, False)]
         for d in self.decls.values():
-            if d["kind"] == "record" and d.get("template") and not d.get("tparams"):
+            if d["kind"] == "record" and d.get("template") and (not d.get("tparams") or d.get("generic_ok")):
                 continue
             self.by_file[d["file"]].append(d)
             if d["kind"] in ("record", "enum", "typedef"):
@@ -847,9 +1364,15 @@ class Emitter:
         for d in decls:
             deps = list(d["deps"])
             for q, complete in d["deps"]:
-                if "<" in q:
+                if "<" in q and not d.get("template_head"):  # a template definition doesn't need its arguments
                     deps += template_arg_deps(q, complete)
             for q, complete in deps:
+                target = next((c.get("target") for c in self.defs.get(q, ()) if c["kind"] == "typedef"), None) \
+                    if complete else None
+                if target:  # a typedef used by value needs the struct behind it (typedef struct X X, too)
+                    rec = next((c for c in self.defs.get(target, ()) if c["kind"] == "record"), None)
+                    if rec is not None and rec["file"] != path and not rec.get("nested_in"):
+                        includes.add(rec["file"])
                 if q.startswith("(") or "(anonymous" in q or q in ("void", "bool", "int"):
                     continue
                 if q in defined_here:
@@ -894,6 +1417,9 @@ class Emitter:
         # before the includes: instance headers include this one back, and need the primary declared
         if primaries:
             out += list(primaries.values()) + [""]
+        if any(inc.startswith(("asm/", "asm-generic/", "linux/", "bits/")) for inc in sys_includes):
+            out.append("#include <stddef.h>")  # the NDK's internal headers expect size_t already
+            sys_includes.discard("stddef.h")
         for inc in sorted(sys_includes):
             out.append(f"#include <{inc}>")
         for inc in sorted(includes):
@@ -946,8 +1472,8 @@ class Emitter:
             pre = "static " if d["static"] else "extern "
             if d["c_linkage"] and d["lang"] == "c++":
                 pre = 'extern "C" '
-            if d["static"] and d["type"].lstrip().startswith("const ") and d["lang"] == "c++":
-                pre = "// (initialiser not in the DWARF) static "  # a const definition needs its value
+            if d["static"] and d["lang"] == "c++":
+                pre = "// static "  # a definition local to its source file (and a const one needs its value)
             s = indent + pre + fmt(d["type"], d["name"]) + \
                 (f" __attribute__((aligned({d['align']})))" if d.get("align") else "") + ";"
         return self.wrap_scope(d, s) if s else s
@@ -1003,7 +1529,9 @@ class Emitter:
 
     def emit_record(self, d, indent):
         head = d["kw"] + " " + d["name"]
-        if d.get("template"):
+        if d.get("template_head"):
+            head = d["template_head"] + " " + head
+        elif d.get("template"):
             head = "template <> " + head
         s = indent + self.emit_body(d, head, indent, d["qualname"]) + ";"
         if d.get("pack"):
@@ -1058,7 +1586,7 @@ class Emitter:
         return "\n".join(lines)
 
     def emit_method(self, m, qualname):
-        names = self.param_names.get(m["linkage"], []) if m["linkage"] else []
+        names = m.get("pnames") or (self.param_names.get(m["linkage"], []) if m["linkage"] else [])
         params = []
         for i, p in enumerate(m["params"]):
             n = names[i] if i < len(names) and names[i] else ""
@@ -1150,6 +1678,28 @@ def build_model(binary):
     return model
 
 
+def instance_checks(emitter, outdir):
+    """[(instance, source)]: each rebuilt template instantiated with the DWARF's arguments, its layout asserted."""
+    out = []
+    for g, insts in emitter.generics:
+        home = g["file"]
+        for d in insts:
+            if not d.get("size"):
+                continue
+            incs = [home]
+            for q, _ in template_arg_deps(d["qualname"], True):
+                own = emitter.owner_file(q, home)
+                if isinstance(own, str) and own not in incs:
+                    incs.append(own)
+            lines = []
+            add_record_checks(lines, d["qualname"], d)
+            src = "#include <stddef.h>\n#define private public\n#define protected public\n#define class struct\n"
+            src += "".join(f'#include "{os.path.abspath(os.path.join(outdir, i))}"\n' for i in incs)
+            src += "\n".join(lines) + "\n"
+            out.append((d["qualname"], src, sum(1 for l in lines if l.startswith("static_assert"))))
+    return out
+
+
 def check(outdir, paths, emitter, jobs):
     """Compile each header on its own, then its layout checks. Returns {path: (header_ok, checks_ok, n_checks)}."""
     import concurrent.futures
@@ -1184,11 +1734,22 @@ def check(outdir, paths, emitter, jobs):
                 err = r.stderr
         return path, ok, cok, len(checks), err
 
-    results = {}
+    def inst(i, name, src, n):
+        path = os.path.join(tmp, f"t{i}.cpp")
+        with open(path, "w") as f:
+            f.write(src)
+        r = subprocess.run([cc, path, os.devnull, "-fsyntax-only", "-w", "-ferror-limit=5"],
+                           capture_output=True, text=True)
+        return name, r.returncode == 0, n, r.stderr
+
+    results, instances = {}, {}
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         for path, ok, cok, n, err in pool.map(lambda a: one(*a), enumerate(paths)):
             results[path] = (ok, cok, n, err)
-    return results
+        jobs_ = [(i, *x) for i, x in enumerate(instance_checks(emitter, outdir))]
+        for name, ok, n, err in pool.map(lambda a: inst(*a), jobs_):
+            instances[name] = (ok, n, err)
+    return results, instances
 
 
 def main():
@@ -1209,9 +1770,11 @@ def main():
         with open(dst, "w") as f:
             f.write(em.header(p))
     print(f"wrote {len(paths)} headers to {args.out}")
+    print(f"{len(em.generics)}/{len(em.generics) + len(em.generic_failures)} templates rebuilt from their instances"
+          + "".join(f"\n  not rebuilt: {b}: {why}" for b, why in sorted(em.generic_failures.items())))
 
     if args.check:
-        res = check(args.out, paths, em, args.jobs)
+        res, inst = check(args.out, paths, em, args.jobs)
         hdr_ok = sum(1 for r in res.values() if r[0])
         with_checks = [r for r in res.values() if r[1] is not None]
         lay_ok = sum(1 for r in with_checks if r[1])
@@ -1223,8 +1786,14 @@ def main():
                 f.write(f"{status}\t{p}\n")
                 if err:
                     f.write("".join("\t" + l + "\n" for l in err.splitlines()[:20]))
+            for name, (ok, n, err) in sorted(inst.items()):
+                f.write(f"{'OK' if ok else 'INSTANCE'}\t{name}\n")
+                if err:
+                    f.write("".join("\t" + l + "\n" for l in err.splitlines()[:20]))
         print(f"{hdr_ok}/{len(res)} headers compile on their own")
         print(f"{lay_ok}/{len(with_checks)} layout checks pass ({nchk} asserts in passing files); details in {log}")
+        iok = [v for v in inst.values() if v[0]]
+        print(f"{len(iok)}/{len(inst)} template instances match the DWARF layout ({sum(v[1] for v in iok)} asserts)")
 
 
 if __name__ == "__main__":

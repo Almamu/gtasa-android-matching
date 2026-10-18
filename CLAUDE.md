@@ -21,16 +21,18 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and flag samples in `experiments/flags/`:
   `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
   mutexes/semaphores/files (47/49 game-side functions).
-- **Headers from DWARF:** `tools/dwarf2h.py` generates them into `build/dwarf-headers/` (not committed); 97.5% compile
-  on their own and all but one layout check passes. Template definitions, inline bodies and macros aren't in DWARF.
+- **Headers from DWARF:** `tools/dwarf2h.py` generates them into `build/dwarf-headers/` (not committed); 99% compile
+  on their own, all but one layout check passes, and template definitions are rebuilt from their instances (all 101
+  instances match). Inline bodies and macros aren't in DWARF.
+  **They're a reference for hand-curated source headers**, not the source headers themselves (user decision).
 - **Not started:** splitting the binary into per-unit targets, the build system, progress reporting to
   decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. Reconstruct template definitions from their instances (`docs/headers.md#next`).
+  1. Decide the source layout and build system (below), then start writing curated headers and source.
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
-  3. Decide the source layout and build system (one object per original compile unit, original link order; the
-     binary contains the original object names, `ARM-Android-NVIDIA/OSWFinalRelease/*.o`).
+  3. The source layout and build system: one object per original compile unit, original link order; the binary
+     contains the original object names (`ARM-Android-NVIDIA/OSWFinalRelease/*.o`).
 
 ## Environment
 

@@ -2,8 +2,10 @@
 
 `tools/dwarf2h.py` generates C/C++ headers for every type, global and function the game declares, from the DWARF in
 `libGTASA.so`. They're **generated, not committed**: they live in `build/dwarf-headers/` and are rebuilt from the
-binary. Whether they become the project's source headers (and how they're cleaned up) is part of the source-layout
-decision, still open.
+binary.
+
+**Decided (2026-10-18): the generated headers are a reference, not the source.** The project's headers are written by
+hand, using the generated ones for layouts, declarations and names, and checked against the DWARF the same way.
 
 ```sh
 python tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so            # writes build/dwarf-headers (~25 s, cached after)
@@ -28,8 +30,8 @@ are one file; the most common spelling wins).
 | `C:/Projects/GTASANew/SC/...` | `SC/...` |
 | `C:/NVPACK/android-ndk-r15c/...` | not generated; becomes `#include <...>` |
 | A source file, e.g. `Code/Core/General.cpp` | `Code/Core/General.cpp.h`: types local to that file, and the functions and globals defined there |
-| Template instance `CPool<CPed, CCopPed>` | `Code/Templates/Pool.h.inst/CPool_CPed_CCopPed.h`, an explicit specialization |
-| Primary template declarations | `<template header>.inst/templates.h` |
+| A template | Its definition, rebuilt from its instances, in its own header (see [Templates](#templates)) |
+| A template that can't be rebuilt (none at the moment) | Explicit specializations in `<template header>.inst/`, primary declarations in `.inst/templates.h` |
 
 Within a header, declarations are in original line order. Classes keep `class`/`struct`, member order (data and
 methods interleaved by line), access, `virtual` with the vtable slot as a comment, `static`, `const`, `explicit`,
@@ -42,16 +44,19 @@ through a pointer or reference gets a forward declaration, except nested types, 
 ## Checking
 
 `--check` compiles every header on its own (`tools/cc.sh -fsyntax-only`), then, for each header that compiles, a file
-with `static_assert`s of `sizeof` and every non-bitfield member `offsetof` against the DWARF. Results go to
-`build/dwarf-headers/check.log`.
+with `static_assert`s of `sizeof` and every non-bitfield member `offsetof` against the DWARF. Each rebuilt template is
+also instantiated with every argument list the DWARF has, and that instance's layout asserted the same way. Results go
+to `build/dwarf-headers/check.log`.
 
 Current result (2026-10-18):
 
 | | |
 |---|---|
-| Headers generated | 1,284 (1,183 original files, 101 template instances) |
-| Compile on their own | **1,252 / 1,284** (97.5%) |
-| Layout checks pass | **752 / 753** headers with complete types, **14,241** asserts |
+| Headers generated | 1,179 |
+| Compile on their own | **1,167 / 1,179** (99.0%). All game (`Code/`) headers but one |
+| Layout checks pass | **666 / 667** headers with complete types, **13,878** asserts |
+| Templates rebuilt | **12 / 12** |
+| Template instances matching the DWARF | **101 / 101**, 588 asserts |
 
 Compiling `experiments/flags/Matrix.cpp`'s functions against the generated `Maths/matrix.h` instead of its hand-written
 class gives the same 20/22 matches, so the headers are usable for matching.
@@ -63,30 +68,50 @@ class gives the same 20/22 matches, so the headers are usable for matching.
 | Macros (no `-g3`) | Nothing. Constants that were `#define`s are gone |
 | Inline function bodies (`CVector::MagnitudeSqr`, `CMatrix::GetRight`, ...) | Declared, not defined. They have to be written |
 | Default arguments | Not emitted |
-| Template definitions | Only instances exist. Each instance becomes an explicit specialization (exact layout, compiles), with the primary declared from the instance's parameter names. Member function template instances (`Get<unsigned int>`) become comments. One template that's used but never defined (`SArray`) gets a guessed primary |
+| Template definitions | Only instances exist; definitions are rebuilt from them (see [Templates](#templates)). Member function template instances (`Get<unsigned int>`) become comments. Templates used but never defined (`SArray`, `EndianValue`) get a primary declaration guessed from an instance |
 | Access of nested types | clang doesn't record it; nested types are emitted `public` |
 | The original `#include` structure | Derived from use instead |
-| Initialisers of `static const` variables | Emitted as comments |
+| Variables local to a source file (`static`) | Emitted as comments: they're definitions, and a `const` one needs its initialiser, which isn't in the DWARF |
 | `#pragma pack` | **Inferred**: a record whose member offsets or size don't fit natural alignment gets the largest `#pragma pack(N)` that reproduces them. Three records need it: `CObjectSaveStructure` (pack 2), `TextureListingContainer` and `TextureDatabaseEntry` (pack 1) |
+
+## Templates
+
+DWARF only has template instances, each with its arguments (`DW_TAG_template_type_parameter`). The generator renders
+every instance three ways: concretely; with every argument replaced by its parameter name; and with only the
+arguments that can't be confused with unrelated types replaced (classes, pointers, enums; not `int` or `unsigned
+int`). Then, member by member:
+
+- If the concrete type differs between instances, the member depends on the parameters.
+- Otherwise, the instances whose arguments are unambiguous decide. An instance is ambiguous if an argument is
+  `int`-like or two arguments are the same type (`CPool<CBuilding, CBuilding>` can't tell `T` from `S`). Ambiguous
+  instances only add members the definition doesn't explain; that's checked by instantiating the definition with
+  their arguments and comparing.
+- Array sizes become a value parameter (`T m_storeArray[SIZE]`), or `sizeof(T)` when that holds for every instance and
+  the sizes vary (`typedef uint8 StorageType[sizeof(S)]` in `CPool`).
+- Inside the template, `CPool<T, S>::ReturnType` is written `ReturnType`. Other dependent qualified names get
+  `typename`.
+
+The rebuilt templates: `CPool`, `CStore`, `CStack`, `CLink`, `CLinkList`, `OSArray`, `TDBArray`, `SArray`,
+`EndianPointer`, `ButtonContainer`, `CTaskComplexSeekEntity`, `CTaskComplexSeekEntityAnyMeans`.
+
+A family whose instances can't be reconciled falls back to explicit specializations. That doesn't happen at the moment.
+
+**Limits:** a template with one instance whose arguments are all `int`-like (`EndianPointer<unsigned int>`) can't
+show which `unsigned int`s are the parameter; every one is taken as the parameter. Method signatures only seen in an
+ambiguous instance keep that instance's types. Bodies of inline member functions are, as everywhere, missing.
 
 ## Known failures
 
-The 32 headers that don't compile, by cause:
+The 12 headers that don't compile:
 
-- **A class holding a template instance of its own nested type**, e.g. `ZIPFile` with `OSArray<ZIPFile::ZipEntry>`,
-  `SelectScreen`, `FlowScreen`, `CAEMP3BankLoader`. An explicit specialization can't be placed between the nested type
-  and the member; this needs real template definitions.
-- **Types defined in RenderWare platform sources** used by value in headers (`SkinPlatformData`, `SkinGlobalPlatform`,
-  `MatFXDualData`, `MatFXBumpMapData`): the defining file is a `.cpp.h` that includes the header back.
-- **zlib's two `struct internal_state`s** (deflate and inflate each define their own). zlib is built from upstream, so
-  this doesn't matter.
-- A handful of NDK internal headers (`asm/signal.h` without `size_t`) and `va_list` redefinitions.
+- **11 are third-party libraries built from upstream** (zlib 1.1.3's two different `struct internal_state`s, mpg123,
+  OpenAL Soft), so they don't matter.
+- **`Code/RwStuff/ClumpLoad.cpp.h`**: `ClumpLoad.cpp` defines its own copy of RenderWare's `rpGeometryList`, which
+  clashes with `baclump.cpp.h` when both are included. A genuine duplicate in the original source.
 
 The one layout failure is OpenAL Soft's `ALsource` (`Hrtf` and later members are at the wrong offsets). OpenAL Soft is
 built from upstream with its own headers. Cause **unconfirmed**; probably how its `ALIGN(16)` members were declared.
 
 ## Next
 
-- Reconstruct template definitions (compare instances to find which member types depend on the parameters), which
-  would also fix the nested-instance cycles.
-- Decide whether these headers become the project's source headers, and how to curate them (the source layout step).
+- Check hand-written headers against the DWARF with the same layout checks.
