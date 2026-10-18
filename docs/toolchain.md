@@ -80,11 +80,13 @@ needs a function that depends on infinities.
 | Game code | C++ (`.cpp`) |
 | libjpeg | C++: the `.C` files (uppercase extension) were compiled as C++, so their symbols are mangled |
 | zlib, libpng, OpenAL Soft, mpg123 | C |
-| C++ standard | Unknown. This NDK's clang defaults to **`gnu++98`** (`__cplusplus` is `199711L`, so `nullptr` isn't available); `c++98` to `gnu++14` give identical code for every sample so far |
+| C++ standard | **C++11 or later**, in every C++ compile unit including libjpeg. libc++ defines `std::nullptr_t` as `decltype(nullptr)` (the DWARF has it in all 684 C++ units); in C++03 mode it would be a struct. Implicit move-assignment operators (`_ZN8ItemDataaSEOS_`) confirm it. C++11 vs 14, and `gnu++` vs `c++`, are **unconfirmed**: no C++14 library names appear, and every sample gives identical code from `c++98` to `gnu++14`. `tools/cc.sh` uses `-std=gnu++11`. Note this NDK's clang defaults to `gnu++98`, so the flag is needed |
+| C standard | The 46 C units say `DW_LANG_C99` (clang reports that for C99 and later); the one `C89` unit is the prebuilt libgcc |
+| C++ library | **libc++** (`sources/cxx-stl/llvm-libc++`), not gnustl |
 
 ### Still unknown
 
-- The exact C++ standard, and preprocessor defines (`NDEBUG`, the game's own configuration macros, `__ANDROID_API__`).
+- C++11 vs C++14 and `gnu++` vs `c++`, and preprocessor defines (`NDEBUG`, the game's own configuration macros, `__ANDROID_API__`).
 - Whether any files have per-file overrides.
 - Whether the OS wrapper uses `-ffinite-math-only` (needs an OS function with float comparisons), and whether the
   libraries use `-fno-math-errno` (needs OpenAL Soft or mpg123 code that calls `sqrtf` or similar).
@@ -97,7 +99,7 @@ ndk-clang++ -target armv7-none-linux-androideabi \
   --sysroot=$ANDROID_NDK_HOME/sysroot -isystem $ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi \
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp \
   -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno \
-  -fno-exceptions -fno-rtti \
+  -std=gnu++11 -fno-exceptions -fno-rtti \
   -ffinite-math-only \
   -c file.cpp -o file.o
 ```

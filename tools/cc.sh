@@ -32,7 +32,7 @@ flags=(
 )
 if [[ $lang == c++ ]]; then
   compiler=ndk-clang++
-  flags+=(-x c++ -fno-exceptions -fno-rtti)
+  flags+=(-x c++ -std=gnu++11 -fno-exceptions -fno-rtti)
 else
   compiler=ndk-clang
 fi

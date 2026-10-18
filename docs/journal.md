@@ -26,8 +26,10 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
   is unconfirmed there.
 - **RenderWare is compiled as C++** (mangled names such as `_Z14RwBBoxAddPointP6RwBBoxPK5RwV3d`).
 - **Correction:** this NDK's clang defaults to `gnu++98` (`__cplusplus` is `199711L`), not `gnu++14`. `nullptr`
-  doesn't compile without `-std=c++11`. No sample's code changes between `c++98` and `gnu++14`, so the game's
-  standard is still unknown.
+  doesn't compile without `-std=c++11`. No sample's code changes between `c++98` and `gnu++14`.
+- **The game is C++11 or later**, found right after: libc++'s `std::nullptr_t` is `decltype(nullptr)` in every C++
+  compile unit, which only happens in C++11 mode. `tools/cc.sh` now passes `-std=gnu++11` (C++11 vs 14 and `gnu`
+  vs strict are unconfirmed). The C++ library is libc++.
 - C++ codegen matches without extra flags: vtable stores, deleting destructors (an abstract class's `D0` is a `trap`),
   tail calls to class `operator delete`, and NEON `vld1`/`vst1` for 64-byte copies.
 - Source-shape notes: `CMatrix::CopyOnlyMatrix` is a `memcpy` of 64 bytes, but the inlined copy in `CMatrix(const
