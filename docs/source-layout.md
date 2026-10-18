@@ -167,9 +167,32 @@ address order allow; an anchor that contradicts those orders is dropped (one in 
 `0x618e38`). Two choices remain ambiguous, and match: `.rodata` `0x61d304` (objects 554–558) and any input section
 right between two objects. `.bss` has no `$d`, so its ranges still run from anchor to anchor.
 
+## The build
+
+**Done (2026-10-19).** The `Makefile` builds `build/libGTASA.so` from `build/obj/<original object path>` and
+compares it with the original:
+
+```sh
+tools/fetch-thirdparty.sh   # once
+make                        # -> "build/libGTASA.so: identical to the original", or a per-section diff and an error
+```
+
+- `make split` (also run by `make` when needed) runs `tools/split.py`, which writes the pieces into `build/split/obj`
+  and the original's link as `build/split/link.sh [OBJDIR [OUTPUT]]`. It reruns when the original, `units.csv` or the
+  split tools change (about a minute).
+- `tools/configure.py` writes `build/units.mk`: per unit, a rule that compiles `src/<source>` with `tools/cc.sh`
+  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies) when that file exists, and copies the
+  piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
+  changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
+  set of files under `src/` changes.
+- One original file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`. The rules escape it.
+- With every unit from its piece, a rebuild is about 3 seconds.
+
+A unit compiled from source has its own input sections, symbols and DWARF, so the file won't match until the
+object is matched and given the original's debug info (below). `tools/funcdiff.py` checks the code meanwhile.
+
 ## Next
 
-- **The Makefile**: build each unit from its piece, or from its source once decompiled, and link as `link.sh` does.
 - **Replacing a piece with compiled code**: the compiled object must produce the same bytes and the same symbols in
   the same order; its relocations replace the piece's. **Open**: string literals go to merged `.rodata.str1.1`
   sections, while the pieces hold the original's merged strings as plain bytes (inside the first object that had

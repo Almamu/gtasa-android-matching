@@ -1,0 +1,45 @@
+# The matching build: every unit of the original link, from its source under src/ when there is one and from its
+# piece (the original's bytes, split by tools/split.py) otherwise, linked as the original was and compared with it.
+#
+#   make            build build/libGTASA.so and compare it with the original
+#   make split      (re)write the pieces into build/split
+#   make clean      remove the build's objects and output (not the pieces)
+#
+# Run inside the devenv shell (direnv exec . make). See docs/source-layout.md.
+
+BIN   := lib/armeabi-v7a/libGTASA.so
+PY    := python -B
+SPLIT := build/split
+SPLIT_STAMP := $(SPLIT)/.stamp
+OUT   := build/libGTASA.so
+
+.PHONY: all compare split clean FORCE
+.DELETE_ON_ERROR:
+
+all: compare
+
+# per-unit rules; regenerated when the units or the set of source files change
+SOURCES := $(shell find src -type f 2>/dev/null | sort)
+build/.sources: FORCE
+	@mkdir -p $(@D)
+	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
+build/units.mk: config/units.csv tools/configure.py build/.sources
+	$(PY) tools/configure.py config/units.csv -o $@
+	@touch $@
+include build/units.mk
+-include $(DECOMPILED:=.d)
+
+split: $(SPLIT_STAMP)
+$(SPLIT_STAMP): $(BIN) config/units.csv tools/split.py tools/elfmodel.py tools/elfwriter.py tools/dwarflayout.py
+	$(PY) tools/split.py $(BIN) -o $(SPLIT)
+	@touch $@
+
+$(OUT): $(OBJS) $(SPLIT_STAMP)
+	$(SPLIT)/link.sh build/obj $@
+
+compare: $(OUT)
+	@if cmp -s $(BIN) $(OUT); then echo "$(OUT): identical to the original"; \
+	else $(PY) tools/split.py $(BIN) --diff $(OUT); exit 1; fi
+
+clean:
+	rm -rf build/obj build/units build/units.mk build/.sources $(OUT) $(OUT).map

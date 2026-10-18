@@ -2,6 +2,29 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
+## 2026-10-19 (evening): The Makefile
+
+**Done**
+
+- Pushed the byte-identical relink.
+- `Makefile` and `tools/configure.py`: each unit from `src/<source>` when it exists (compiled with `tools/cc.sh`),
+  from its piece otherwise; linked with `build/split/link.sh` (now takes the object directory and output) and
+  compared. All pieces: identical, about 3 s once the pieces exist. Tested with the partial `General.cpp` from
+  `experiments/flags`: it compiles, links and reports the per-section diff; removing it rebuilds just that unit.
+  Details in [source-layout.md](source-layout.md#the-build).
+- `split.py --diff LIB` compares a library with the original without splitting.
+
+**Learned**
+
+- One original source file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`.
+
+**Next**
+
+- Decompiled units in the matching build: the compiled object must have the original's input sections, symbol
+  order and the piece's debug slices (strip its own DWARF and merge the piece's in, or have `split.py` emit the
+  compiled code into the piece). Then a first real unit.
+- GitHub issues per chunk once that works (ask the user first).
+
 ## 2026-10-19 (later): The whole file is byte-identical
 
 **Done**

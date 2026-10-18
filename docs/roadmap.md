@@ -22,7 +22,8 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Generate headers from DWARF | `tools/dwarf2h.py`: 1,167/1,179 headers compile on their own (all game headers but one), 13,878 layout asserts pass, all 12 templates rebuilt and their 101 instances match. Missing: inline bodies, macros. A reference for hand-written headers, not the source. See [headers.md](headers.md) |
 | ✅ | Split the original binary into per-unit objects | `tools/split.py`: 715 pieces (ELF objects with their original input sections, symbols and DWARF slices) relink into a **byte-identical** `libGTASA.so`, the whole file. See [source-layout.md](source-layout.md#the-relink) |
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
-| 🚧 | Build system | Makefile; full split and relink, always byte-identical (decided). The relink works (`build/split/link.sh`); the Makefile is next. See [source-layout.md](source-layout.md) |
+| ✅ | Build system | `make`: every unit from its source under `src/` or from its piece, linked as the original was and compared; byte-identical with all pieces. See [source-layout.md](source-layout.md#the-build) |
+| ⬜ | Decompiled units in the matching build | A compiled object must come out with the original's input sections, symbols and debug info. See [source-layout.md](source-layout.md#next) |
 | ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |
 | ⬜ | Decompile game code | Ongoing; tracked per area on decompilati.onl |
 | ⬜ | Fully matching `libGTASA.so` | |

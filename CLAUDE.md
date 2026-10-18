@@ -34,11 +34,13 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   original object, split into its original input sections, with its DWARF slices and symbols) and relinks them with
   ld.bfd into a `libGTASA.so` identical to the original, DWARF and `.symtab` included
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
-- **Not started:** the Makefile, decompiled units replacing pieces, progress reporting to decompilati.onl, the PC port.
+- **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
+  from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
+- **Not started:** decompiled units in the matching build, progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. The Makefile: build each unit from its piece (or source), link like `build/split/link.sh`, compare.
-  2. How a decompiled unit's object takes its piece's debug slices instead of its own DWARF.
-  3. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
+  1. Decompiled units in the matching build: a compiled object must come out with the original's input sections,
+     symbol order and debug info (its piece's slices).
+  2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 
 ## Environment
@@ -63,7 +65,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
-| `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`), relink with ld.bfd, compare every section and the whole file (~1 min) |
+| `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original. `make split`, `make clean` |
+| `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
+| `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
 | `tools/zipmember.py URL MEMBER OUT` | Fetch one file from a remote zip with HTTP range reads |
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
