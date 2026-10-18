@@ -52,7 +52,8 @@ Recovered by compiling known source and diffing it against the original with `to
 ### Confirmed
 
 These flags reproduce **zlib 1.1.3 exactly (75/75 functions)**, libjpeg 6b to 185/189 (the rest are local source
-changes, see [third-party.md](third-party.md)), and the first game functions.
+changes, see [third-party.md](third-party.md)), and 47 of 49 game, RenderWare and OS wrapper sample functions in
+`experiments/flags/` (the two misses are load scheduling in an inlined 64-byte copy, a source-shape issue).
 
 | Flag | Applies to | Evidence |
 |---|---|---|
@@ -66,7 +67,8 @@ changes, see [third-party.md](third-party.md)), and the first game functions.
 | `-fno-exceptions -fno-rtti` | C++ | No personality routine (`__gxx_personality_v0`) or `__cxa_*` imports; no typeinfo symbols at all |
 | `-funwind-tables` | all | `.ARM.exidx` / `.ARM.extab` and `__aeabi_unwind_cpp_pr0/1` imports despite no exceptions |
 | No `-ffunction-sections` | all | With it, zlib drops to 68/75: same-section tail calls (`gzopen`, `gztell`, ...) get longer branches |
-| `-ffinite-math-only` (or `-fno-honor-nans`) | **game code only** | `CGeneral::LimitAngle` uses NaN-unaware `bge`/`blt`; `LimitRadianAngle` clamps with NEON `vmax`/`vmin`. Full `-ffast-math` doesn't match. libjpeg's float DCT matches only *without* it (7/7 vs 2/7), so the libraries were built differently |
+| `-ffinite-math-only` (or `-fno-honor-nans`) | **game code and RenderWare**, not the libraries | `CGeneral::LimitAngle` uses NaN-unaware `bge`/`blt`; `LimitRadianAngle` clamps with NEON `vmax`/`vmin`. RenderWare's `RwBBoxAddPoint` and `RwBBoxContainsPoint` match only with it. Full `-ffast-math` and `-funsafe-math-optimizations` don't match (`CMatrix::SetRotateZ`, `CVector::Normalise`, `LimitAngle`). libjpeg's float DCT matches only *without* it (7/7 vs 2/7), so the libraries were built differently. **Unconfirmed for the OS wrapper**: the matched OS functions have no float code |
+| `-fno-math-errno` | game code; **unconfirmed for the libraries** | `CVector::Normalise` uses a bare `vsqrt.f32` with no `sqrtf` fallback call; with math-errno, clang adds a NaN check and a call. `CMatrix::SetRotateZOnly`/`SetRotateZ` only schedule stores between the `sinf` and `cosf` calls without errno. zlib and libjpeg don't call libm, so they can't tell; OpenAL Soft or mpg123 could |
 
 `-ffinite-math-only` and `-fno-honor-nans` produce the same code for everything tested so far. Telling them apart
 needs a function that depends on infinities.
@@ -78,13 +80,14 @@ needs a function that depends on infinities.
 | Game code | C++ (`.cpp`) |
 | libjpeg | C++: the `.C` files (uppercase extension) were compiled as C++, so their symbols are mangled |
 | zlib, libpng, OpenAL Soft, mpg123 | C |
-| C++ standard | Unknown. clang 5 defaults to `-std=gnu++14`; nothing tested so far depends on it |
+| C++ standard | Unknown. This NDK's clang defaults to **`gnu++98`** (`__cplusplus` is `199711L`, so `nullptr` isn't available); `c++98` to `gnu++14` give identical code for every sample so far |
 
 ### Still unknown
 
 - The exact C++ standard, and preprocessor defines (`NDEBUG`, the game's own configuration macros, `__ANDROID_API__`).
 - Whether any files have per-file overrides.
-- Whether `-ffinite-math-only` covers all game code, or only some projects (RenderWare, OS wrapper).
+- Whether the OS wrapper uses `-ffinite-math-only` (needs an OS function with float comparisons), and whether the
+  libraries use `-fno-math-errno` (needs OpenAL Soft or mpg123 code that calls `sqrtf` or similar).
 
 ### Command line
 
@@ -93,7 +96,7 @@ ndk-clang++ -target armv7-none-linux-androideabi \
   -gcc-toolchain $ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64 \
   --sysroot=$ANDROID_NDK_HOME/sysroot -isystem $ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi \
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp \
-  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables \
+  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno \
   -fno-exceptions -fno-rtti \
   -ffinite-math-only \
   -c file.cpp -o file.o

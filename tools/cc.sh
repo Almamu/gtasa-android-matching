@@ -28,7 +28,7 @@ flags=(
   -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
   -D__ANDROID_API__=14
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
-  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables
+  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
 )
 if [[ $lang == c++ ]]; then
   compiler=ndk-clang++

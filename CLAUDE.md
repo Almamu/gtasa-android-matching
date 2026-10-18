@@ -14,16 +14,18 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 
 - **Compiler:** Android clang 5.0.300080 from **NDK r15c** (not r16b, which reports the same version string; the
   DWARF paths say `android-ndk-r15c`).
-- **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code uses
-  `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`).
-- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and `CGeneral::LimitAngle` /
-  `LimitRadianAngle` (`experiments/flags/General.cpp`), the first game code.
+- **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code and
+  RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). Everything gets
+  `-fno-math-errno` (unconfirmed for the libraries).
+- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and flag samples in `experiments/flags/`:
+  `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
+  mutexes/semaphores/files (47/49 game-side functions).
 - **Not started:** headers from DWARF, splitting the binary into per-unit targets, the build system, progress
   reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. Check the flags on C++-heavy game code (classes, virtual calls, templates), and on RenderWare (`RWMBR`) and the
-     OS wrapper, which may have been separate projects with different flags.
-  2. Generate headers from DWARF.
+  1. Generate headers from DWARF.
+  2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
+     `-ffinite-math-only` on OS wrapper float code, a virtual call site, the C++ standard.
   3. Decide the source layout and build system (one object per original compile unit, original link order; the
      binary contains the original object names, `ARM-Android-NVIDIA/OSWFinalRelease/*.o`).
 
@@ -57,6 +59,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **`funcdiff.py` counts functions missing from the original as non-matching** (`?` lines). That usually means the
   name differs, e.g. a parameter type that mangles differently (`long` vs `int`).
 - **`-g` changes code generation** in this clang. Always compile with it.
+- **The compiler defaults to `gnu++98`**: no `nullptr`, `auto` or other C++11. Use `NULL`.
 - **Check struct layouts before blaming flags.** Compare member offsets from DWARF in the original against an object
   compiled with `-g`; that's how libjpeg's 1-byte `boolean` was found.
 - **Source shape matters**, not just logic: `LimitRadianAngle` only matched with the clamp written as

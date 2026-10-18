@@ -17,7 +17,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 
 | | Milestone | Notes |
 |---|---|---|
-| ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 185/189, first game functions match. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
+| ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 185/189; game C++ (classes, vtables), RenderWare and OS wrapper samples match 47/49. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
 | 🚧 | Source and verify third-party libraries | Versions confirmed except the NVIDIA pack; next: build from upstream and record local patches. Not counted in progress. See [third-party.md](third-party.md#verifying-a-library) |
 | ⬜ | Generate headers from DWARF | Structs, classes, enums, vtables, prototypes. Script-generated, not hand-written |
 | ⬜ | Split the original binary into per-unit objects | One target object per original source file, using the DWARF compile units |
