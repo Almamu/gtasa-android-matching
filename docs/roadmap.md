@@ -19,7 +19,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 |---|---|---|
 | ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 185/189; game C++ (classes, vtables), RenderWare and OS wrapper samples match 47/49. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
 | 🚧 | Source and verify third-party libraries | Versions confirmed except the NVIDIA pack; next: build from upstream and record local patches. Not counted in progress. See [third-party.md](third-party.md#verifying-a-library) |
-| ⬜ | Generate headers from DWARF | Structs, classes, enums, vtables, prototypes. Script-generated, not hand-written |
+| 🚧 | Generate headers from DWARF | `tools/dwarf2h.py`: 1,252/1,284 headers compile on their own, 14,241 layout asserts pass. Missing: template definitions, inline bodies, macros. See [headers.md](headers.md) |
 | ⬜ | Split the original binary into per-unit objects | One target object per original source file, using the DWARF compile units |
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
 | ⬜ | Build system | Reproduces the original translation units, compile flags and link order |

@@ -8,7 +8,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 1. `docs/roadmap.md`: what's done, what's next.
 2. The newest entry in `docs/journal.md` (newest first): what the last session did, learned and decided.
 3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
-   `docs/third-party.md` (bundled libraries), `docs/progress-tracking.md` (how progress is measured).
+   `docs/third-party.md` (bundled libraries), `docs/headers.md` (headers generated from DWARF),
+   `docs/progress-tracking.md` (how progress is measured).
 
 ## Where things stand
 
@@ -20,10 +21,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and flag samples in `experiments/flags/`:
   `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
   mutexes/semaphores/files (47/49 game-side functions).
-- **Not started:** headers from DWARF, splitting the binary into per-unit targets, the build system, progress
-  reporting to decompilati.onl, the PC port.
+- **Headers from DWARF:** `tools/dwarf2h.py` generates them into `build/dwarf-headers/` (not committed); 97.5% compile
+  on their own and all but one layout check passes. Template definitions, inline bodies and macros aren't in DWARF.
+- **Not started:** splitting the binary into per-unit targets, the build system, progress reporting to
+  decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. Generate headers from DWARF.
+  1. Reconstruct template definitions from their instances (`docs/headers.md#next`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
   3. Decide the source layout and build system (one object per original compile unit, original link order; the
@@ -50,12 +53,15 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189 |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
+| `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. See `docs/headers.md` |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
 ## Gotchas
 
 - **pyelftools over the full DWARF (63 MB file) is slow**, minutes per pass. `funcdiff.py` caches the original's
-  function table in `build/.cache`, so only its first run is slow. Scope DWARF scripts to the compile units you need.
+  function table in `build/.cache`, so only its first run is slow. For whole-DWARF work, stream
+  `llvm-dwarfdump --debug-info` instead (5 s; `tools/dwarf2h.py` has a parser). Delete `build/.cache/dwarf2h-*`
+  after changing `dwarf2h.py`'s extractor.
 - **`funcdiff.py` counts functions missing from the original as non-matching** (`?` lines). That usually means the
   name differs, e.g. a parameter type that mangles differently (`long` vs `int`).
 - **`-g` changes code generation** in this clang. Always compile with it.
