@@ -2,8 +2,8 @@
 
 ## Decisions (2026-10-18)
 
-1. **The source tree mirrors the original.** Files keep their original paths and names, rooted the same way as the
-   generated headers ([headers.md](headers.md)): `Code/...` (game, `C:/Projects/GTASANew/Code/`), `RWMBR/...`
+1. **The source tree mirrors the original, under `src/`** (`src/Code/Core/General.cpp`, `src/RWMBR/...`,
+   `src/OSWrapper/...`). Files keep their original paths and names, rooted the same way as the generated headers ([headers.md](headers.md)): `Code/...` (game, `C:/Projects/GTASANew/Code/`), `RWMBR/...`
    (RenderWare), `OSWrapper/...` (War Drum's OS wrapper, OpenAL Soft, mpg123). File boundaries matter for matching
    (static functions, inlining, literal pools), and the mirror keeps every file one-to-one with an original object.
 2. **Full split and relink**, byte-identical in the **loadable image** (what the loader maps; not the DWARF or
