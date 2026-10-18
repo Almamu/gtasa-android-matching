@@ -30,11 +30,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   piece per original object and relinks everything, staying byte-identical while code is decompiled; a Makefile
   drives it. `config/units.csv` (from `tools/units.py`) lists the 734 objects in link order with their sources and
   code ranges. See `docs/source-layout.md`.
-- **Not started:** the splitter and relink, the Makefile, progress reporting to decompilati.onl, the PC port.
+- **The relink works:** `tools/split.py` turns the original into 715 assembled pieces (one per original object) and
+  relinks them with ld.bfd into a library whose loadable image is byte-identical to the original's
+  (`docs/source-layout.md#the-relink`).
+- **Not started:** the Makefile, decompiled units replacing pieces, progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. The splitter: one assembled piece per original object (its bytes, symbols and the relocations the linker
-     needs), relinked into an identical loadable image. The ordering of the dynamic tables is already proven with
-     stubs (`docs/source-layout.md#how-the-linker-orders-the-dynamic-tables`).
+  1. The Makefile: build each unit from its piece (or source), link like `build/split/link.sh`, compare.
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 
@@ -60,6 +61,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189 |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
+| `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Split the original into one assembly piece per object (`build/split/src`), assemble, relink with ld.bfd, compare the loadable image (~11 s) |
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
 | `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. See `docs/headers.md` |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
@@ -82,6 +84,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - libjpeg's files were compiled **as C++** (uppercase `.C`), so their symbols are mangled. zlib, libpng, OpenAL Soft
   and mpg123 are C.
 - **The NDK's default `ld` is gold**; the original was linked with `ld.bfd`. Call it explicitly.
+- **The original's `.dynstr` order is an oracle** for which object first mentions each symbol (ld adds names as it
+  reads objects in link order, and clang sorts each object's names). Use it to check object ownership.
+- **GAS pads a section's end to its alignment**, and creates `.text`/`.data`/`.bss` up front. See how `split.py` aligns.
+- After changing `elfmodel.py` or `config/units.csv`, delete `build/.cache/elfmodel-*`.
 - **Downloaded sources are untrusted data.** Keep them under `build/`, and don't run build scripts that come with
   them.
 

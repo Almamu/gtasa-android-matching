@@ -12,6 +12,7 @@ Columns: order, object, source (in the mirrored tree, see docs/source-layout.md)
 (start-end, end exclusive; an object can have two: its .text.startup and its .text), text_bytes, and flags.
 """
 import argparse
+import bisect
 import collections
 import csv
 import os
@@ -85,6 +86,27 @@ def variable_addresses(binary):
         elif "DW_OP_addr 0x" in line and out:
             out[-1].append(int(line.split("DW_OP_addr ")[1].split(")")[0].split(",")[0], 16))
     proc.wait()
+    return out
+
+
+def dynamic_symbols(binary):
+    """[(string offset, value, shndx)] of the defined dynamic symbols, read from .dynsym itself. ld.bfd adds names
+    to .dynstr as it first meets each symbol, reading the objects in link order, so a name's offset says when."""
+    import struct
+    secs = {}
+    for line in run("readelf", "-S", "-W", binary).splitlines():
+        m = re.match(r"\s*\[\s*\d+\]\s+(\S+)\s+\S+\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", line)
+        if m:
+            secs[m.group(1)] = (int(m.group(3), 16), int(m.group(4), 16))
+    with open(binary, "rb") as f:
+        off, size = secs[".dynsym"]
+        f.seek(off)
+        data = f.read(size)
+    out = []
+    for i in range(0, size, 16):
+        name, value, _, _, _, shndx = struct.unpack_from("<IIIBBH", data, i)
+        if shndx != 0 and name:
+            out.append((name, value, shndx))
     return out
 
 
@@ -214,7 +236,34 @@ def main():
         main = [a for a, _ in r["ranges"] if a >= main_start]
         r["key"] = min(main) if main else None
     placed = sorted((r for r in rows if r["key"] is not None), key=lambda r: r["key"])
-    # objects without code go after the object whose data precedes theirs, in the first data section they use
+    # Objects without code: .dynstr has each name where the linker first met it, reading objects in link order, so
+    # an object's place is where its own names are (the last of them: an earlier object may already have used
+    # some). Code objects give the scale, and their positions must increase in link order.
+    syms = dynamic_symbols(args.binary)
+    ranges_of = [(a, b, id(r)) for r in placed for a, b in r["ranges"]]
+    ranges_of.sort()
+    starts = [a for a, _, _ in ranges_of]
+    pos = {}
+    for name, value, _ in syms:
+        i = bisect.bisect_right(starts, value & ~1) - 1
+        if i >= 0 and ranges_of[i][0] <= value & ~1 < ranges_of[i][1]:
+            k = ranges_of[i][2]
+            pos[k] = max(pos.get(k, -1), name)
+    by_addr = collections.defaultdict(list)
+    for name, value, _ in syms:
+        by_addr[value].append(name)
+    for r in rows:
+        if r["key"] is None and r["vars"]:
+            names = [n for a in r["vars"] for n in by_addr.get(a, ())]
+            if names:
+                pos[id(r)] = max(names)
+    code_pos = [pos[id(p)] for p in placed if id(p) in pos]
+    bad = sum(1 for x, y in zip(code_pos, code_pos[1:]) if y < x)
+    if bad:
+        problems.append(f".dynstr: {bad} of {len(code_pos)} code objects out of order")
+    index = {id(p): i for i, p in enumerate(placed)}
+    # objects without code go after the object whose data precedes theirs (in the first data section they use),
+    # and before the one whose data follows; within that, where .dynstr says
     unplaced = []
     anchored = collections.defaultdict(list)
     for r in rows:
@@ -225,7 +274,19 @@ def main():
             if a is None:
                 continue
             before = [p for p in placed if first_in(p, sec) is not None and first_in(p, sec) < a]
+            after = [p for p in placed if first_in(p, sec) is not None and first_in(p, sec) > a]
             anchor = max(before, key=lambda p: first_in(p, sec)) if before else None
+            limit = min(after, key=lambda p: first_in(p, sec)) if after else None
+            lo = index[id(anchor)] if anchor is not None else -1
+            hi = index[id(limit)] if limit is not None else len(placed)
+            if id(r) in pos:
+                # before the first object in the window whose names come after this one's (an object whose names
+                # all appeared earlier, because others used them, doesn't count against it)
+                later = [i for i in range(lo + 1, hi) if id(placed[i]) in pos and pos[id(placed[i])] > pos[id(r)]]
+                if later:
+                    anchor = placed[min(later) - 1]
+                elif hi > 0:
+                    anchor = placed[hi - 1]
             anchored[id(anchor)].append((a, r))
             break
         else:

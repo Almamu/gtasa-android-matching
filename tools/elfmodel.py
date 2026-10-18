@@ -243,17 +243,45 @@ class Model:
             return sec, i < len(addrs) and addrs[i] == s.addr
 
         self.refined = collections.Counter()
+        # data the code addresses PC-relatively is the code's object's own (statics, string tables, ...)
+        own = collections.defaultdict(set)
+        for lit, target, _ in pc_refs(self):
+            sec = self.section_of(target)
+            if sec is not None and sec.name in (".rodata", ".data.rel.ro", ".data", ".bss"):
+                own[target].add(self.owner(lit))
+        for target, objs in sorted(own.items()):
+            if len(objs) != 1:
+                continue
+            o = next(iter(objs))
+            sec = self.section_of(target).name
+            addrs, owners = self.anchors.get(sec, ([], []))
+            i = bisect.bisect_right(addrs, target)
+            lo = owners[i - 1] if i > 0 else 0
+            hi = owners[i] if i < len(owners) else len(self.units)
+            if (i > 0 and addrs[i - 1] == target) or not lo <= o <= hi:
+                continue  # already known, or would break link order
+            self._add_anchor(sec, target, o)
+            self.refined["code reference"] += 1
         for s in data:  # strong vtables first: they're good anchors
             sec, done = anchored(s)
             if done or sec is None or not s.name.startswith("_ZTV") or s.bind != "GLOBAL":
                 continue
-            for a in range(s.addr, s.addr + s.size, 4):
-                for t in slot_targets.get(a, ()):
+            # the class's own functions first: a derived class's vtable also points at inherited ones
+            cls = s.name[4:]
+            own = (f"_ZN{cls}", f"_ZNK{cls}")
+            slots_in_order = [t for a in range(s.addr, s.addr + s.size, 4) for t in slot_targets.get(a, ())]
+            slots_in_order.sort(key=lambda t: not (isinstance(t, str) and t.startswith(own)))
+            for a in (None,):
+                for t in slots_in_order:
                     f = by_name.get(t) if isinstance(t, str) else None
                     addr = f.addr if f is not None and f.bind == "GLOBAL" else (t & ~1 if isinstance(t, int) else None)
                     if addr and self.sec[".text"].addr <= addr < self.sec[".text"].end:
                         o = self.owner(addr)
-                        if o is not None:
+                        addrs, owners = self.anchors[sec.name]
+                        i = bisect.bisect_right(addrs, s.addr)
+                        lo = owners[i - 1] if i > 0 else 0
+                        hi = owners[i] if i < len(owners) else len(self.units)
+                        if o is not None and lo <= o <= hi:  # the class's functions may be in another object
                             self._add_anchor(sec.name, s.addr, o)
                             self.refined["vtable"] += 1
                             break
@@ -373,6 +401,33 @@ def _got_slots(m):
     """{GOT slot address: (relocation type, symbol or None)}."""
     got = m.sec[".got"]
     return {off: (typ, name) for off, typ, name, _ in m.relocs[".rel.dyn"] if got.addr <= off < got.end}
+
+
+def pc_refs(m):
+    """[(literal address, target, add pc address)] for every ldr rX, [pc, #imm] ... add rX, pc pair: the code's
+    PC-relative references (GOT slots, and the object's own data)."""
+    out = []
+    for start, end, mode in m.code_runs():
+        if mode != "t":
+            continue
+        regs = {}
+        a = start
+        while a + 2 <= end:
+            hw = m.u16(a)
+            size = 4 if hw >> 11 in (0x1D, 0x1E, 0x1F) else 2
+            if hw & 0xF800 == 0x4800:  # ldr rt, [pc, #imm8*4]
+                regs[(hw >> 8) & 7] = ((a + 4) & ~3) + (hw & 0xFF) * 4
+            elif size == 4 and hw in (0xF8DF, 0xF85F) and a + 4 <= end:  # ldr.w rt, [pc, #+-imm12]
+                hw2 = m.u16(a + 2)
+                imm = hw2 & 0xFFF
+                regs[hw2 >> 12] = ((a + 4) & ~3) + (imm if hw == 0xF8DF else -imm)
+            elif hw & 0xFF78 == 0x4478:  # add rd, pc
+                rd = (hw & 7) | ((hw >> 4) & 8)
+                lit = regs.pop(rd, None)
+                if lit is not None:
+                    out.append((lit, (m.u32(lit) + a + 4) & 0xFFFFFFFF, a))
+            a += size
+    return out
 
 
 def got_refs(m):
