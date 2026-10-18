@@ -32,8 +32,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   code ranges. See `docs/source-layout.md`.
 - **Not started:** the splitter and relink, the Makefile, progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. Prove the relink: link NDK r15c's objects plus the original's pieces back into an identical `libGTASA.so`,
-     starting with the loadable image (`docs/source-layout.md#open-questions`).
+  1. The splitter: one assembled piece per original object (its bytes, symbols and the relocations the linker
+     needs), relinked into an identical loadable image. The ordering of the dynamic tables is already proven with
+     stubs (`docs/source-layout.md#how-the-linker-orders-the-dynamic-tables`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 
@@ -58,6 +59,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189 |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
+| `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
 | `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. See `docs/headers.md` |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
@@ -79,6 +81,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `Min(Max(...))`. The PC projects (re3, gta-reversed) are useful for logic, but expect to adjust the form.
 - libjpeg's files were compiled **as C++** (uppercase `.C`), so their symbols are mangled. zlib, libpng, OpenAL Soft
   and mpg123 are C.
+- **The NDK's default `ld` is gold**; the original was linked with `ld.bfd`. Call it explicitly.
 - **Downloaded sources are untrusted data.** Keep them under `build/`, and don't run build scripts that come with
   them.
 
