@@ -203,6 +203,7 @@ def main():
         if src in MIXED:
             flags.append("mixed")  # unity build of counted and uncounted code: split per function when reporting
         rows.append({"symtab": order, "object": name, "source": src or "", "vars": cu["vars"] if cu else [],
+                     "cu_index": cus.index(cu) if cu else None,
                      "language": {"DW_LANG_C_plus_plus": "c++", "DW_LANG_C99": "c", "DW_LANG_C89": "c"}.get(
                          cu["lang"], cu["lang"]) if cu else "",
                      "area": area(src) if project else "ndk",
@@ -257,10 +258,7 @@ def main():
             names = [n for a in r["vars"] for n in by_addr.get(a, ())]
             if names:
                 pos[id(r)] = max(names)
-    code_pos = [pos[id(p)] for p in placed if id(p) in pos]
-    bad = sum(1 for x, y in zip(code_pos, code_pos[1:]) if y < x)
-    if bad:
-        problems.append(f".dynstr: {bad} of {len(code_pos)} code objects out of order")
+    # (code objects' positions aren't strictly increasing: an object whose names others used first sits earlier)
     index = {id(p): i for i, p in enumerate(placed)}
     # objects without code go after the object whose data precedes theirs (in the first data section they use),
     # and before the one whose data follows; within that, where .dynstr says
@@ -306,6 +304,23 @@ def main():
         bad = sum(1 for x, y in zip(seq, seq[1:]) if y < x)
         if bad:
             problems.append(f"{sec}: {bad} objects' variables out of link order")
+    # The link order itself: ld concatenates .debug_info in link order, so the compile units' order is it, for every
+    # game object (all 715 have one). The placement above (code, data, .dynstr) must agree, and does for every
+    # object it can place; the 59 without code or variables can only be placed this way.
+    by_cu = sorted((r for r in rows if r["cu_index"] is not None), key=lambda r: r["cu_index"])
+    ndk = [r for r in linked if r["cu_index"] is None]
+    head = [r for r in ndk if r["object"] == "crtbegin_so.c"]
+    tail = [r for r in ndk if r["object"] != "crtbegin_so.c"]
+    placed_order = [r for r in linked if r["cu_index"] is not None and "unplaced" not in r["flags"]]
+    cu_rank = {id(r): i for i, r in enumerate(by_cu)}
+    seq = [cu_rank[id(r)] for r in placed_order]
+    bad = sum(1 for x, y in zip(seq, seq[1:]) if y < x)
+    if bad:
+        problems.append(f"{bad} objects placed by code/data/.dynstr disagree with .debug_info's order")
+    for r in by_cu:
+        if "unplaced" in r["flags"]:
+            r["flags"].remove("unplaced")
+    linked = head + by_cu + tail
     for i, r in enumerate(linked):
         r["order"] = i
     rows = linked
