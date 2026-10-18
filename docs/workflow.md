@@ -1,0 +1,42 @@
+# Workflow
+
+The decompilation is split into chunks, one GitHub issue each, for people and agents alike.
+
+## Chunks
+
+`tools/chunks.py` builds the plan from `config/units.csv` into `config/chunks.csv`, with each chunk's issue number:
+
+- **Header chunks** (`H1`…, label `headers`) come first: the shared classes most units need (maths, RenderWare
+  types, the entity hierarchy, core systems, tasks and events, audio). They let unit pull requests add to headers
+  instead of all writing the same ones.
+- **Unit chunks** (label `decomp`, plus the area): units of one directory, in link order, up to about 20 KB of code
+  each, so one fits a pull request. A unit bigger than that is a chunk of its own. Chunks under 2 KB are labelled
+  `good first issue`.
+
+Third-party code with upstream source isn't in the plan, and neither are the NDK's objects ([third-party.md](third-party.md)).
+
+```sh
+python tools/chunks.py             # rewrite config/chunks.csv from units.csv (keeps recorded issue numbers)
+python tools/chunks.py --show 12   # an issue's title and body
+python tools/chunks.py --create    # create the missing issues with gh (asks nothing: check the plan first)
+```
+
+## Taking a chunk
+
+1. **Claim it** with a comment on its issue, so nobody else starts it. If you stop, say so there.
+2. **Branch** from `main` (`chunk-<issue>-<short-name>`).
+3. **Decompile** each unit into `src/<its source path>` (`config/units.csv`, e.g. `src/Code/Core/General.cpp`), with
+   hand-written headers at the original paths. The generated headers (`tools/dwarf2h.py`, [headers.md](headers.md))
+   are the reference, not the source.
+4. **Check** with `make`: it builds the library with your units from source and compares it with the original.
+   `make diff` lists each decompiled unit's functions that differ, and `tools/funcdiff.py -v` shows them side by side.
+5. **Open a pull request** that references the issue (`Closes #N` once the whole chunk is done, `Part of #N`
+   otherwise). Draft PRs are welcome for work in progress.
+
+## Done
+
+- A unit goes under `src/` only once it matches: with it, `make` must still report `build/libGTASA.so` identical
+  to the original. Work in progress stays in a draft PR or outside `src/`.
+- Headers stay partial but right: member layouts and virtual function order as in the original, inline functions in
+  the shape that matches.
+- The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).

@@ -9,7 +9,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 2. The newest entry in `docs/journal.md` (newest first): what the last session did, learned and decided.
 3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
    `docs/third-party.md` (bundled libraries), `docs/headers.md` (headers generated from DWARF),
-   `docs/source-layout.md` (source tree, units, the original link),
+   `docs/source-layout.md` (source tree, units, the original link), `docs/workflow.md` (chunks, issues, PRs),
    `docs/progress-tracking.md` (how progress is measured).
 
 ## Where things stand
@@ -68,6 +68,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
+| `tools/chunks.py [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. See `docs/workflow.md` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
 | `tools/graft.py compiled.o piece.o out.o` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
@@ -113,8 +114,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Mirrored source tree under `src/`, full split and relink, Makefile** (`docs/source-layout.md`).
 - **The goal is the whole `.so` 1:1**, with the original's DWARF and symbol table carried over (also for decompiled
   units). Pieces are written as ELF objects directly.
-- **Work is tracked as GitHub issues, one per chunk**: claim it with a comment, deliver a PR. Ask the user before
-  creating issues.
+- **Work is tracked as GitHub issues, one per chunk** (`docs/workflow.md`): claim it with a comment, deliver a PR.
+  Chunks are size-capped (~20 KB of code), with header chunks first (user decision). Ask the user before creating
+  issues.
 - **Generated headers are a reference** for hand-written ones, not the source.
 - **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
   verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
