@@ -151,6 +151,7 @@ line above:
 | Input sections get the largest alignment their address allows, up to the original output section's | An output section's alignment is its inputs' largest. Placement doesn't change (every input already sits at its address) |
 | No input section carries the RW segment's alignment | ld puts the RW start where RELRO ends on a page boundary, then rounds it down to the relro sections' largest alignment: `.data.rel.ro`'s 16 in the original (`0x6604ac` → `0x6604a0`) |
 | Input sections are emitted in the order ld met their `$d` | ld writes an object's `$d` symbols walking its sections in section-header order |
+| Weak symbols' sections are COMDAT groups, signed with the symbol's name | Inline functions, vtables without a key function and static locals of inline functions were emitted in groups by every object using them, and ld kept the first copy in link order. All 2,317 weak symbols (2,191 functions, 126 data) get a section of their own (a function's runs to the next function; `.bss` is cut for them too) in a group, with the function's unwind section. A decompiled unit's copy is then discarded, as it was in the original. No weak symbol shares its address with another symbol, so clang's own signatures are the symbols' names |
 | Every object has a `.text`, empty if need be | ld writes an object's local symbols when it first meets one of its sections, so this decides where they land in `.symtab` |
 | A text section whose unwind entries were all merged away gets a copy of the entry before | ld adds `EXIDX_CANTUNWIND` to a text section without entries, unless the entry before is one. The copy is merged away again, but its section still gets a `$d`, at the next entry's address (which can be another object's) |
 | Text sections start at the mapping symbol before their first unwind entry | When a section's first entries were merged away, its first surviving entry isn't its first function |
@@ -193,8 +194,10 @@ debug info (decision 4): it keeps the compiled object's code and data sections, 
 and replaces its debug sections with the piece's DWARF slices and `.debug_str`, with the piece's unnamed local
 symbols into them first (every game object of the original lists those before its other locals). It also takes the
 piece's `.comment` and `.ARM.attributes`, and drops the compiled object's `FILE` symbol (the original objects had
-none) and `.note.GNU-stack`. Once the code and data match, the file is byte-identical again: the first unit,
-`src/Code/Collision/ColLine.cpp`, is.
+none) and `.note.GNU-stack`. Section groups stay, ahead of their members. Once the code and data match, the file is
+byte-identical again. The first units: `src/Code/Collision/ColLine.cpp`, and `src/Code/Audio/AEStreamingDecoder.cpp`,
+whose inline `GetHeader()` copy ld discards in favour of an earlier piece's group, as in the original (a unit's
+discarded copies show in its piece's `.debug_frame` as FDEs at address 0, and in the link map).
 
 The headers under `src/` are hand-written at the original paths and partial: declarations are added as units need
 them, with the generated ones ([headers.md](headers.md)) as the reference. What's inline matters: `CVector()` had to
@@ -210,9 +213,4 @@ when the file doesn't match.
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.
-- **COMDAT groups**: an inline function (or template instance, vtable) emitted by several objects was kept from the
-  first one in link order; the pieces hold that copy as plain bytes, without its group. A decompiled unit that
-  emits a group the original discarded from it would keep a second copy. The pieces will need the kept copies in
-  groups with their signatures (the discarded copies show as `.debug_frame` FDEs at address 0). **Open**; `ColLine`
-  emits none.
 - `make` reporting which units differ (funcdiff per decompiled unit) when the file doesn't match.

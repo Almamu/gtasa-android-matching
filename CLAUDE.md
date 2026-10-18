@@ -36,12 +36,13 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **First decompiled unit:** `src/Code/Collision/ColLine.cpp` builds into the byte-identical library (compiled, then
-  given its piece's debug info by `tools/graft.py`). Headers under `src/` are hand-written and partial.
+- **Decompiled units:** `src/Code/Collision/ColLine.cpp` and `src/Code/Audio/AEStreamingDecoder.cpp` build into the
+  byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
+  groups, so inline copies are discarded as in the original). Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. COMDAT groups in the pieces (needed once a decompiled unit emits inline functions or template instances that
-     another object kept; `docs/source-layout.md#next`), then more units.
+  1. More units; `make` naming the units that differ when the library doesn't match. Then chunks as GitHub issues
+     (ask the user before creating them).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 

@@ -34,11 +34,16 @@ def graft(compiled, piece, out):
             and sec.name not in FROM_PIECE + DROPPED
 
     # the compiled object's own sections, in its order; then the piece's debug info and the rest
-    made = {}
+    made, groups = {}, []
     for sec in c_secs:
-        if keep(sec) and sec.type != ew.SHT_GROUP:
-            made[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size, align=sec.align,
-                                        entsize=sec.entsize, info=sec.info)
+        if not keep(sec):
+            continue
+        if sec.type == ew.SHT_GROUP:  # before its members, as the ELF spec wants; filled in below
+            words = [int.from_bytes(sec.data[i:i + 4], "little") for i in range(0, len(sec.data), 4)]
+            groups.append((w.group_section(None, words[0], [], sec.name), sec, words[1:]))
+            continue
+        made[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size, align=sec.align,
+                                    entsize=sec.entsize, info=sec.info)
     for sec in c_secs:  # links between kept sections (SHF_LINK_ORDER unwind tables)
         if sec.index in made and sec.link:
             made[sec.index].link = made[sec.link]
@@ -68,12 +73,9 @@ def graft(compiled, piece, out):
         else:
             syms[s.index] = w.symbol(s.name, s.value, s.size, s.type, s.bind, s.other, sec)
 
-    # section groups (COMDAT), with their members
-    for sec in c_secs:
-        if sec.type == ew.SHT_GROUP:
-            words = [int.from_bytes(sec.data[i:i + 4], "little") for i in range(0, len(sec.data), 4)]
-            members = [made[i] for i in words[1:] if i in made]
-            w.group_section(syms[sec.info], words[0], members, sec.name)
+    # section groups (COMDAT): their signatures and members (relocation sections join when written)
+    for group, sec, members in groups:
+        group.group = (syms[sec.info], group.group[1], [made[i] for i in members if i in made])
 
     for target, relocs in c_relocs.items():
         if target not in made:

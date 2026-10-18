@@ -85,6 +85,7 @@ INPUT_SECTIONS = {  # input section -> (type, flags)
     ".data": (elfwriter.SHT_PROGBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
     ".bss": (elfwriter.SHT_NOBITS, elfwriter.SHF_ALLOC | elfwriter.SHF_WRITE),
 }
+GRP_COMDAT = 1
 SPLIT_SECTIONS = {".ARM.exidx", ".ARM.extab", ".rodata", ".data.rel.ro", ".data", ".init_array", ".fini_array"}
 DEBUG_SECTIONS = [".debug_info", ".debug_abbrev", ".debug_line", ".debug_frame", ".debug_loc", ".debug_macinfo",
                   ".debug_pubnames", ".debug_pubtypes", ".debug_ranges"]
@@ -418,6 +419,7 @@ class Splitter:
                 n, v = seq[i]
                 self.problems.append(f"{n} {v:#x}: owner {lo[i]}..{hi[i]}, took {o}") if hi[i] - lo[i] > 1 else None
         self.input_sections = [(n, v, ends[(n, v)], o) for (n, v), o in zip(seq, owners)]
+        self.input_starts_by_name = {n: sorted(vs) for n, vs in starts.items()}
         # whole input sections for the pieces' ranges
         for n in starts:
             if n == ".ARM.exidx":
@@ -592,6 +594,36 @@ class Splitter:
                 out[o].append((n, v))
         self.ld_points = out
 
+    def _weak_sections(self):
+        """Inline functions, vtables and the like were emitted in COMDAT groups, one section each, and ld kept the
+        first copy in link order. Their symbols are weak: {(input kind, start): (end, signature)}. A function's
+        section runs to the next function; data's, to the next input section (or, in .bss, the next object)."""
+        m = self.m
+        fns, bss = [], []
+        for s in m.symtab:
+            sec = self.section_name.get(s.shndx)
+            if s.type == "FUNC" and sec == ".text":
+                fns.append(s.value & ~1)
+            elif s.type == "OBJECT" and sec == ".bss":
+                bss.append(s.value)
+        fns, bss = sorted(set(fns)), sorted(set(bss))
+        self.weak = {}
+        for s in m.symtab:
+            if s.bind != "WEAK" or not isinstance(s.shndx, int):
+                continue
+            sec = self.section_name.get(s.shndx)
+            if s.type == "FUNC" and sec == ".text":
+                a = s.value & ~1
+                i = bisect.bisect_left(fns, a + max(s.size, 1))
+                self.weak[(".text", a)] = (fns[i] if i < len(fns) else a + s.size, s.name)
+            elif s.type == "OBJECT" and sec == ".bss":
+                i = bisect.bisect_left(bss, s.value + max(s.size, 1))
+                self.weak[(".bss", s.value)] = (bss[i] if i < len(bss) else s.value + s.size, s.name)
+            elif s.type == "OBJECT" and sec in SPLIT_SECTIONS:
+                starts = self.input_starts_by_name[sec]
+                i = bisect.bisect_right(starts, s.value)
+                self.weak[(sec, s.value)] = (starts[i] if i < len(starts) else s.value + s.size, s.name)
+
     def subsections(self, p):
         """The piece's input sections, as the original object's: [(input name, start, end)], text and data, split
         where the original's were (see linker_mapping_points), plus the unwind index groups: [(text sub, entries)]."""
@@ -612,15 +644,22 @@ class Splitter:
         for g in groups:
             i = bisect.bisect_right(marks, g[0][1]) - 1
             text_cuts.add(marks[i] if i >= 0 else g[0][1])
+        if not hasattr(self, "weak"):
+            self._weak_sections()
         subs = []
         for name in INPUT_ORDER:
             if name not in p.ranges or p.ranges[name][1] <= p.ranges[name][0]:
                 continue
             start, end = p.ranges[name]
-            if name.startswith(".text"):
-                cuts = {c for c in text_cuts if start < c < end}
+            kind = ".text" if name.startswith(".text") else name
+            weak = {c for (k, a), (b, _) in self.weak.items() if k == kind and start <= a < end for c in (a, b)}
+            if name.startswith(".text") or name == ".bss":
+                cuts = {c for c in (text_cuts if name.startswith(".text") else set()) | weak if start < c < end}
             else:
                 cuts = {v for v in pts.get(name, ()) if start < v < end}
+                for c in weak - cuts - {start, end}:
+                    self.problems.append(f"{piece_name(p)} {name}: a COMDAT section's bound {c:#x} isn't an input "
+                                         f"section's")
                 if name in SPLIT_SECTIONS and start not in pts.get(name, ()) and name != ".ARM.extab" \
                         and INPUT_SECTIONS[name][0] != elfwriter.SHT_NOBITS:
                     self.problems.append(f"{piece_name(p)} {name}: starts at {start:#x}, where the original had no "
@@ -659,6 +698,7 @@ class Splitter:
         w = elfwriter.ObjectWriter(e_flags)
         subs, indexed, points = self.subsections(p)
         made = {}  # (input name, start) -> (Section, start, end)
+        comdat = {}  # Section -> (its group Section, signature)
 
         def make(sub):
             name, start, end = sub
@@ -667,7 +707,15 @@ class Splitter:
             typ, flags = INPUT_SECTIONS[name]
             data = b"" if typ == elfwriter.SHT_NOBITS else self._patched(p, start, end)
             align = max(self.section_align.get(start, 1), self.input_align(name, start))
+            weak = self.weak.get((".text" if name.startswith(".text") else name, start))
+            group = None
+            if weak and weak[0] == end:  # a COMDAT section: its group comes first, as the ELF spec wants
+                group = w.group_section(None, GRP_COMDAT, [])
+                flags |= elfwriter.SHF_GROUP
             sec = w.section(name, typ, flags, data, size=end - start, align=align)
+            if group:
+                group.group[2].append(sec)
+                comdat[sec] = (group, weak[1])
             made[(name, start)] = (sec, start, end)
 
         def make_exidx(t, entries):
@@ -689,8 +737,11 @@ class Splitter:
                     tstart2 = next(a for n, a, b in subs if n == ".ARM.extab" and a <= tab < b)
                     relocs.append((len(data), elfwriter.R_ARM_PREL31, (".ARM.extab", tstart2)))
                     data += struct.pack("<I", (tab - tstart2) & 0x7FFFFFFF)
-            sec = w.section(".ARM.exidx" + t[0], elfwriter.SHT_ARM_EXIDX,
-                            elfwriter.SHF_ALLOC | elfwriter.SHF_LINK_ORDER, data, align=4, link=text)
+            group = comdat.get(text)
+            sec = w.section(".ARM.exidx" + t[0], elfwriter.SHT_ARM_EXIDX, elfwriter.SHF_ALLOC |
+                            elfwriter.SHF_LINK_ORDER | (elfwriter.SHF_GROUP if group else 0), data, align=4, link=text)
+            if group:  # in its function's group
+                group[0].group[2].append(sec)
             exidx_secs.append((sec, relocs, entries[0][0]))
 
         # sections in the original's order: text first, then data in the order ld met them (its $d symbols), each
@@ -778,6 +829,8 @@ class Splitter:
                 w.symbol(name, align, c.size, elfwriter.STT_OBJECT, elfwriter.STB_GLOBAL, 0, elfwriter.SHN_COMMON)
             else:
                 w.symbol(name)
+        for group, signature in comdat.values():
+            group.group = (w.by_name[signature], GRP_COMDAT, group.group[2])
         # relocations
         types = {"R_ARM_THM_CALL": elfwriter.R_ARM_THM_CALL, "R_ARM_THM_JUMP24": elfwriter.R_ARM_THM_JUMP24,
                  "R_ARM_GOT_PREL": elfwriter.R_ARM_GOT_PREL, "R_ARM_ABS32": elfwriter.R_ARM_ABS32}
