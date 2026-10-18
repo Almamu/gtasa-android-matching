@@ -11,7 +11,16 @@
    [Units](#units)); undecompiled pieces are assembled from the original's bytes, decompiled ones are compiled from
    source, and everything is linked into a complete library that must stay byte-identical. This is how GBA
    decompilations (Sonic Advance 2, Klonoa) work: always a matching build, with C replacing assembly over time.
-3. **A Makefile drives the build.**
+3. **A Makefile drives the build.** A unit is built from source when its file exists under `src/`, and from its
+   piece otherwise.
+4. **(2026-10-19) The goal is the whole file, 1:1**, not just the loadable image. The debug info (DWARF) and the
+   symbol table come from the original: each piece carries its object's slice, and a decompiled unit keeps the
+   original's slice instead of its own (accurate debug info for our source isn't a goal; matching it would mean
+   reproducing the original's line layout). The pieces are written as ELF objects directly, not through GAS, to
+   control every symbol and section.
+5. **Work is split into chunks tracked as GitHub issues**: one issue per chunk of code; whoever takes it (a person or
+   an agent) says so in a comment, and the changes come in as a pull request. Issues are created once the build can
+   check a unit.
 
 ## Units
 

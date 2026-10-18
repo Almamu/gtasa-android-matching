@@ -94,7 +94,11 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 ## Decisions to respect
 
 - **Match armv7 first** (32-bit, like the PC executable), not arm64.
-- **Mirrored source tree, full split and relink, Makefile** (`docs/source-layout.md`).
+- **Mirrored source tree under `src/`, full split and relink, Makefile** (`docs/source-layout.md`).
+- **The goal is the whole `.so` 1:1**, with the original's DWARF and symbol table carried over (also for decompiled
+  units). Pieces are written as ELF objects directly.
+- **Work is tracked as GitHub issues, one per chunk**: claim it with a comment, deliver a PR. Ask the user before
+  creating issues.
 - **Generated headers are a reference** for hand-written ones, not the source.
 - **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
   verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
