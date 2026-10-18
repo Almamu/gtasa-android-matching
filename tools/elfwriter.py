@@ -34,6 +34,7 @@ class Section:
         self.link, self.info = link, info  # link may be a Section (resolved at write time)
         self.relocs = []
         self.symbol = None  # its section symbol, if a relocation needed one
+        self.group = None  # SHT_GROUP: (signature Symbol, flag word, [member Sections])
 
 
 class Symbol:
@@ -85,6 +86,12 @@ class ObjectWriter:
     def reloc(self, sec, offset, type_, symbol):
         sec.relocs.append((offset, type_, symbol))
 
+    def group_section(self, signature, flag, members, name=".group"):
+        """A section group (COMDAT): its members' relocation sections join it when they're written."""
+        s = self.section(name, SHT_GROUP, 0, b"", align=4, entsize=4, link="symtab")
+        s.group = (signature, flag, members)
+        return s
+
     # -- output --------------------------------------------------------------------------------------------------
 
     def write(self, path):
@@ -114,8 +121,17 @@ class ObjectWriter:
                 data = bytearray()
                 for off, typ, sym in sec.relocs:
                     data += struct.pack("<II", off, (sym.index << 8) | typ)
-                rel_secs.append(self.section(".rel" + sec.name, SHT_REL, SHF_INFO_LINK, data, align=4, entsize=8,
-                                             link="symtab", info=sec.index))
+                rel = self.section(".rel" + sec.name, SHT_REL, SHF_INFO_LINK | (sec.flags & SHF_GROUP), data,
+                                   align=4, entsize=8, link="symtab", info=sec.index)
+                rel_secs.append(rel)
+                sec.rel = rel
+        for sec in self.sections:
+            if sec.group:
+                signature, flag, members = sec.group
+                indices = [m.index for m in members] + [m.rel.index for m in members if getattr(m, "rel", None)]
+                sec.data = struct.pack(f"<{1 + len(indices)}I", flag, *indices)
+                sec.size = len(sec.data)
+                sec.info = signature.index
         symsec = self.section(".symtab", SHT_SYMTAB, 0, symtab, align=4, entsize=16, link="strtab",
                               info=len(self.locals) + 1)
         strsec = self.section(".strtab", SHT_STRTAB, 0, strtab)
@@ -155,3 +171,58 @@ class ObjectWriter:
                          self.e_flags, 52, 0, 0, 40, len(self.sections), shstrsec.index)
         with open(path, "wb") as f:
             f.write(out)
+
+
+# -- reading ---------------------------------------------------------------------------------------------------------
+
+SHT_GROUP = 17
+SHF_GROUP = 0x200
+
+
+class InputSection:
+    def __init__(self, index, name, type_, flags, data, size, link, info, align, entsize):
+        self.index, self.name, self.type, self.flags, self.data, self.size = index, name, type_, flags, data, size
+        self.link, self.info, self.align, self.entsize = link, info, align, entsize
+
+
+class InputSymbol:
+    def __init__(self, index, name, value, size, type_, bind, other, shndx):
+        self.index, self.name, self.value, self.size = index, name, value, size
+        self.type, self.bind, self.other, self.shndx = type_, bind, other, shndx
+
+
+def read_object(path):
+    """(e_flags, sections, symbols, relocs) of an ELF32 little-endian relocatable object; relocs maps a section index
+    to [(offset, type, symbol index)] from its SHT_REL section."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
+        raise ValueError(f"{path}: not an ELF32 little-endian file")
+    e_type, = struct.unpack_from("<H", data, 16)
+    if e_type != 1:
+        raise ValueError(f"{path}: not a relocatable object")
+    e_flags, = struct.unpack_from("<I", data, 36)
+    shoff, = struct.unpack_from("<I", data, 32)
+    shnum, shstrndx = struct.unpack_from("<HH", data, 48)
+    raw = [struct.unpack_from("<10I", data, shoff + 40 * i) for i in range(shnum)]
+    shstr = raw[shstrndx]
+
+    def cstr(table_off, off):
+        end = data.index(b"\0", table_off + off)
+        return data[table_off + off:end].decode()
+
+    sections = []
+    for i, (name, typ, flags, _, off, size, link, info, align, entsize) in enumerate(raw):
+        body = b"" if typ == SHT_NOBITS else data[off:off + size]
+        sections.append(InputSection(i, cstr(shstr[4], name), typ, flags, body, size, link, info, align, entsize))
+    symbols, relocs = [], {}
+    for sec in sections:
+        if sec.type == SHT_SYMTAB:
+            strtab = raw[sec.link][4]
+            for i in range(sec.size // 16):
+                name, value, size, info, other, shndx = struct.unpack_from("<IIIBBH", sec.data, 16 * i)
+                symbols.append(InputSymbol(i, cstr(strtab, name), value, size, info & 0xF, info >> 4, other, shndx))
+        elif sec.type == SHT_REL:
+            relocs[sec.info] = [(off, rinfo & 0xFF, rinfo >> 8)
+                                for off, rinfo in struct.iter_unpack("<II", sec.data)]
+    return e_flags, sections, symbols, relocs

@@ -36,10 +36,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Not started:** decompiled units in the matching build, progress reporting to decompilati.onl, the PC port.
+- **First decompiled unit:** `src/Code/Collision/ColLine.cpp` builds into the byte-identical library (compiled, then
+  given its piece's debug info by `tools/graft.py`). Headers under `src/` are hand-written and partial.
+- **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. Decompiled units in the matching build: a compiled object must come out with the original's input sections,
-     symbol order and debug info (its piece's slices).
+  1. COMDAT groups in the pieces (needed once a decompiled unit emits inline functions or template instances that
+     another object kept; `docs/source-layout.md#next`), then more units.
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
 
@@ -67,6 +69,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original. `make split`, `make clean` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
+| `tools/graft.py compiled.o piece.o out.o` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
 | `tools/zipmember.py URL MEMBER OUT` | Fetch one file from a remote zip with HTTP range reads |
@@ -94,6 +97,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **The NDK's default `ld` is gold**; the original was linked with `ld.bfd`. Call it explicitly.
 - **The original's `.dynstr` order is an oracle** for which object first mentions each symbol (ld adds names as it
   reads objects in link order, and clang sorts each object's names). Use it to check object ownership.
+- **What's inline in a header changes the code**: `CVector()` must be an empty inline constructor, or callers call
+  it. Check a unit with `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/cc/<object>` when the build differs.
 - **The original was linked on Windows**, against the Windows NDK r15c's `libgcc.a` (same code as Linux's, other
   debug info).
 - **ld's `$d` symbols in `.symtab`'s last (unnamed) group mark every game input section** in the data sections and

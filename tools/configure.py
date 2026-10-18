@@ -5,7 +5,8 @@
 
 Every game object of the original link becomes build/obj/<its original path>
 (ARM-Android-NVIDIA/OSWFinalRelease/General.o): compiled with tools/cc.sh when its source exists under src/
-(src/Code/Core/General.cpp), copied from its piece in build/split/obj otherwise. Each object depends on a mode file
+(src/Code/Core/General.cpp) into build/cc and given its piece's debug info by tools/graft.py, copied from its piece in
+build/split/obj otherwise. Each object depends on a mode file
 (build/units/<object>.mode, "src" or "piece") that's only rewritten when the mode changes, so adding or removing a
 source rebuilds just that object.
 """
@@ -52,8 +53,10 @@ def main():
             decompiled.append(esc(obj))
             write_if_changed(mode_file, "src\n")
             opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
-            rules.append(f"{esc(obj)}: {esc(src)} {esc(mode_file)} tools/cc.sh\n"
-                         f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -I{SRC} -MMD -MP -MF '$@.d'\n")
+            compiled = f"{BUILD}/cc/{u['object']}"
+            rules.append(f"{esc(obj)}: {esc(src)} {esc(mode_file)} tools/cc.sh tools/graft.py $(SPLIT_STAMP)\n"
+                         f"\ttools/cc.sh {' '.join(opts)} '$<' '{compiled}' -I{SRC} -MMD -MP -MF '$@.d' -MQ '$@'\n"
+                         f"\t$(PY) tools/graft.py '{compiled}' '$(SPLIT)/obj/{u['object']}' '$@'\n")
         else:
             write_if_changed(mode_file, "piece\n")
             rules.append(f"{esc(obj)}: $(SPLIT_STAMP) {esc(mode_file)}\n\t@mkdir -p '$(@D)'\n"

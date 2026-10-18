@@ -23,7 +23,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Split the original binary into per-unit objects | `tools/split.py`: 715 pieces (ELF objects with their original input sections, symbols and DWARF slices) relink into a **byte-identical** `libGTASA.so`, the whole file. See [source-layout.md](source-layout.md#the-relink) |
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
 | ✅ | Build system | `make`: every unit from its source under `src/` or from its piece, linked as the original was and compared; byte-identical with all pieces. See [source-layout.md](source-layout.md#the-build) |
-| ⬜ | Decompiled units in the matching build | A compiled object must come out with the original's input sections, symbols and debug info. See [source-layout.md](source-layout.md#next) |
+| 🚧 | Decompiled units in the matching build | `tools/graft.py` gives a compiled object its piece's debug info; the first unit (`Collision/ColLine.cpp`) builds byte-identical. COMDAT groups still open. See [source-layout.md](source-layout.md#the-build) |
 | ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |
 | ⬜ | Decompile game code | Ongoing; tracked per area on decompilati.onl |
 | ⬜ | Fully matching `libGTASA.so` | |

@@ -2,7 +2,7 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-19 (evening): The Makefile
+## 2026-10-19 (evening): The Makefile and the first decompiled unit
 
 **Done**
 
@@ -14,15 +14,23 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
   Details in [source-layout.md](source-layout.md#the-build).
 - `split.py --diff LIB` compares a library with the original without splitting.
 
+- **The first decompiled unit in the matching build**: `src/Code/Collision/ColLine.cpp` (with partial hand-written
+  headers at the original paths). `tools/graft.py` swaps a compiled object's debug info for its piece's;
+  `elfwriter.py` gained an object reader and section groups. The library stays byte-identical.
+
 **Learned**
 
 - One original source file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`.
 
+- The original objects had no `FILE` symbol, but clang writes one; the graft drops it. Every game object lists its
+  unnamed `.debug_str` locals before its other locals.
+- Declaring `CVector()` without an inline body made `CColLine`'s constructor call it: header shape matters as much
+  as source shape.
+
 **Next**
 
-- Decompiled units in the matching build: the compiled object must have the original's input sections, symbol
-  order and the piece's debug slices (strip its own DWARF and merge the piece's in, or have `split.py` emit the
-  compiled code into the piece). Then a first real unit.
+- COMDAT groups in the pieces, before units with inline functions or templates (source-layout.md#next).
+- More small units (`ColPoint.cpp`, `Maths.cpp`, ...); `make` reporting which units differ.
 - GitHub issues per chunk once that works (ask the user first).
 
 ## 2026-10-19 (later): The whole file is byte-identical

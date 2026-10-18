@@ -42,4 +42,4 @@ compare: $(OUT)
 	else $(PY) tools/split.py $(BIN) --diff $(OUT); exit 1; fi
 
 clean:
-	rm -rf build/obj build/units build/units.mk build/.sources $(OUT) $(OUT).map
+	rm -rf build/obj build/cc build/units build/units.mk build/.sources $(OUT) $(OUT).map

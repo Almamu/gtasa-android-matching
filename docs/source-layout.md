@@ -181,15 +181,25 @@ make                        # -> "build/libGTASA.so: identical to the original",
   and the original's link as `build/split/link.sh [OBJDIR [OUTPUT]]`. It reruns when the original, `units.csv` or the
   split tools change (about a minute).
 - `tools/configure.py` writes `build/units.mk`: per unit, a rule that compiles `src/<source>` with `tools/cc.sh`
-  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies) when that file exists, and copies the
-  piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
+  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies) into `build/cc/` and grafts it (below)
+  when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
   changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
   set of files under `src/` changes.
 - One original file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`. The rules escape it.
 - With every unit from its piece, a rebuild is about 3 seconds.
 
-A unit compiled from source has its own input sections, symbols and DWARF, so the file won't match until the
-object is matched and given the original's debug info (below). `tools/funcdiff.py` checks the code meanwhile.
+**Decompiled units (2026-10-19).** `tools/graft.py compiled.o piece.o out.o` gives a compiled object its piece's
+debug info (decision 4): it keeps the compiled object's code and data sections, their relocations and its symbols,
+and replaces its debug sections with the piece's DWARF slices and `.debug_str`, with the piece's unnamed local
+symbols into them first (every game object of the original lists those before its other locals). It also takes the
+piece's `.comment` and `.ARM.attributes`, and drops the compiled object's `FILE` symbol (the original objects had
+none) and `.note.GNU-stack`. Once the code and data match, the file is byte-identical again: the first unit,
+`src/Code/Collision/ColLine.cpp`, is.
+
+The headers under `src/` are hand-written at the original paths and partial: declarations are added as units need
+them, with the generated ones ([headers.md](headers.md)) as the reference. What's inline matters: `CVector()` had to
+be an empty inline constructor, or `CColLine`'s constructor calls it. `tools/funcdiff.py` checks a unit's code
+when the file doesn't match.
 
 ## Next
 
@@ -200,6 +210,9 @@ object is matched and given the original's debug info (below). `tools/funcdiff.p
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.
-- **Debug info for decompiled objects** (decision 4): the compiled object's own debug sections are replaced with its
-  piece's slices. How (strip and merge, or have `split.py` write the compiled object's code into a piece) is
-  **open**.
+- **COMDAT groups**: an inline function (or template instance, vtable) emitted by several objects was kept from the
+  first one in link order; the pieces hold that copy as plain bytes, without its group. A decompiled unit that
+  emits a group the original discarded from it would keep a second copy. The pieces will need the kept copies in
+  groups with their signatures (the discarded copies show as `.debug_frame` FDEs at address 0). **Open**; `ColLine`
+  emits none.
+- `make` reporting which units differ (funcdiff per decompiled unit) when the file doesn't match.
