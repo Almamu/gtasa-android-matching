@@ -9,6 +9,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 2. The newest entry in `docs/journal.md` (newest first): what the last session did, learned and decided.
 3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
    `docs/third-party.md` (bundled libraries), `docs/headers.md` (headers generated from DWARF),
+   `docs/source-layout.md` (source tree, units, the original link),
    `docs/progress-tracking.md` (how progress is measured).
 
 ## Where things stand
@@ -25,14 +26,16 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   on their own, all but one layout check passes, and template definitions are rebuilt from their instances (all 101
   instances match). Inline bodies and macros aren't in DWARF.
   **They're a reference for hand-curated source headers**, not the source headers themselves (user decision).
-- **Not started:** splitting the binary into per-unit targets, the build system, progress reporting to
-  decompilati.onl, the PC port.
+- **Source layout and build (decided):** the source tree mirrors the original; the build splits the original into one
+  piece per original object and relinks everything, staying byte-identical while code is decompiled; a Makefile
+  drives it. `config/units.csv` (from `tools/units.py`) lists the 734 objects in link order with their sources and
+  code ranges. See `docs/source-layout.md`.
+- **Not started:** the splitter and relink, the Makefile, progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
-  1. Decide the source layout and build system (below), then start writing curated headers and source.
+  1. Prove the relink: link NDK r15c's objects plus the original's pieces back into an identical `libGTASA.so`,
+     starting with the loadable image (`docs/source-layout.md#open-questions`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
      `-ffinite-math-only` on OS wrapper float code, a virtual call site, C++11 vs 14.
-  3. The source layout and build system: one object per original compile unit, original link order; the binary
-     contains the original object names (`ARM-Android-NVIDIA/OSWFinalRelease/*.o`).
 
 ## Environment
 
@@ -55,6 +58,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189 |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
+| `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
 | `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. See `docs/headers.md` |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
@@ -81,6 +85,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 ## Decisions to respect
 
 - **Match armv7 first** (32-bit, like the PC executable), not arm64.
+- **Mirrored source tree, full split and relink, Makefile** (`docs/source-layout.md`).
+- **Generated headers are a reference** for hand-written ones, not the source.
 - **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
   verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
   modified NVIDIA file helpers and OpenAL's `alConfigMob.c` under Platform. Details in `docs/third-party.md`.

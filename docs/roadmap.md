@@ -20,9 +20,9 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 185/189; game C++ (classes, vtables), RenderWare and OS wrapper samples match 47/49. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
 | 🚧 | Source and verify third-party libraries | Versions confirmed except the NVIDIA pack; next: build from upstream and record local patches. Not counted in progress. See [third-party.md](third-party.md#verifying-a-library) |
 | ✅ | Generate headers from DWARF | `tools/dwarf2h.py`: 1,167/1,179 headers compile on their own (all game headers but one), 13,878 layout asserts pass, all 12 templates rebuilt and their 101 instances match. Missing: inline bodies, macros. A reference for hand-written headers, not the source. See [headers.md](headers.md) |
-| ⬜ | Split the original binary into per-unit objects | One target object per original source file, using the DWARF compile units |
+| 🚧 | Split the original binary into per-unit objects | Unit list done: 734 objects in link order with sources and code ranges (`config/units.csv`). Next: the splitter. See [source-layout.md](source-layout.md) |
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
-| ⬜ | Build system | Reproduces the original translation units, compile flags and link order |
+| ⬜ | Build system | Makefile; full split and relink, always byte-identical (decided). See [source-layout.md](source-layout.md) |
 | ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |
 | ⬜ | Decompile game code | Ongoing; tracked per area on decompilati.onl |
 | ⬜ | Fully matching `libGTASA.so` | |
