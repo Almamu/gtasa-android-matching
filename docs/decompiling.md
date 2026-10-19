@@ -131,6 +131,10 @@ In rough order of likelihood:
 | A `select` of two shifts where ours shifts by a computed amount (`rsb` then `lsl r, r`) | Separate `return` statements per branch: InstCombine folds `cond ? x << 1 : x << 2` but not two returns (`_rpMeshSize`) |
 | `cmp #-1; ble` where ours has `cmp #0; blt` | Which block comes first in IR: `if (x < 0) { B } else { A }` instead of `if (x >= 0) { A } else { B }` (`_rpMaterialListStreamRead`) |
 | Two type tests on the same field compiled as a switch in ours (cases in value order) | Nest them: an outer `if` with the combined condition, the specific test inside (`_rpMeshWrite`) |
+| `funcdiff` says OK but `make` differs by a few bytes in a function's literal pool | The literals point at the right kind of object but the wrong one: `funcdiff` ignores relocation targets. Statics laid out in `.bss` by first reference (`gPhoneInfo` defined after the functions that use the statics, `phones.cpp`), or two stores to statics in the other order (`CPhoneInfo::Initialise`). Compare the relocations (`llvm-objdump -dr`) of ours and the piece |
+| A float field kept in a core register (`ldr`, later `vmov s, r`) where ours uses `vldr`, or the reverse | The IR loads it as `i32` when it reaches a phi before its first float use; how the field is reached decides it. `pEntity->GetMatrix().xy` matched where `GetMatrix().GetForward().x` didn't (`CPedPath::AddBlockade`) |
+| A float constant one ULP off (`0x41be6667` against `23.8f`'s `0x41be6666`) | A folded product: `28.0f * 0.85f` (`CPedPath::CalcPedRoute`). Search small products of round numbers |
+| A loop whose first pass reloads a value the code just stored (`aDistList[0].pNext`) where the original uses it directly | A `for` over the list inside the outer loop, with `break` out on success and the give-up test before the increment (`CPedPath::CalcPedRoute`); a `Done` flag tested in the inner loop's condition stops the forwarding |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
