@@ -1,6 +1,45 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include <stddef.h>
+
+class CBugstarNetwork;
+
+class CBug
+{
+protected:
+    void *m_buff;
+    unsigned int m_buff_size;
+
+public:
+    CBug()
+    {
+        m_buff = NULL;
+        m_buff_size = 0;
+    }
+    ~CBug()
+    {
+        ClearBugBuffer();
+    }
+    void SetField(int id, void *data, unsigned int size);
+    void AppendData(void *data, unsigned int size);
+    void ClearBugBuffer();
+    void *GetMessage();
+    unsigned int GetMessageSize();
+    void SetOwner(const char *val);
+    void SetSeverity(const char *val);
+    void SetSummary(const char *val, ...);
+    void SetProduct(const char *val);
+    void SetPlatform(unsigned int val);
+    void SetVersion(unsigned int val);
+    void SetComponent(unsigned int val);
+    void BeginField(const char *name, const char *dtype);
+    void EndField();
+    void BeginCustomFieldData();
+    void EndCustomFieldData();
+    void AddCustomFieldData(void *data, unsigned int size);
+};
+
 class CBugstarNetwork
 {
 public:
@@ -10,4 +49,30 @@ public:
     virtual unsigned int Disconnect(int) = 0;
     virtual int SendBytes(int, void *, long unsigned int) = 0;
     virtual int RecvBytes(int, void *, long unsigned int) = 0;
+};
+
+class CBugstarInterface
+{
+protected:
+    CBugstarNetwork *m_network;
+    unsigned int m_port;
+    unsigned int m_socket;
+    char m_method[10];
+    char m_user_name[64];
+    char m_target_name[64];
+    char m_target_ip[64];
+
+public:
+    CBugstarInterface(CBugstarNetwork *);
+    virtual ~CBugstarInterface();
+    int SendMsg(unsigned int msg_id, void *data, unsigned int data_size);
+    void CreateBug(float x, float y, float z, char *grid, char *owner, void *screen, unsigned int screen_size);
+
+protected:
+    virtual void Init();
+    virtual void Term();
+    virtual void ReadConfigData() = 0;
+    virtual void ParseParameterLine(char *param);
+    void SendData(void *data, unsigned int size);
+    void RecvData(void **data, unsigned int *size);
 };
