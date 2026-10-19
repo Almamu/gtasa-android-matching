@@ -126,8 +126,8 @@ class CAEPhysicallyPlayingSound
 {
 public:
     tSoundReference m_SoundReference;
-    CAEPhysicallyPlayingSound();
-    ~CAEPhysicallyPlayingSound();
+    CAEPhysicallyPlayingSound() {}
+    ~CAEPhysicallyPlayingSound() {}
     tSoundReference GetSoundReference() { return m_SoundReference; }
     void SetSoundReference(tSoundReference sr) { m_SoundReference = sr; }
 };
@@ -164,3 +164,5 @@ public:
     void CancelSoundsOwnedByAudioEntity(CAEAudioEntity *pAudioEntity, Bool8 Forget);
     tSoundReference GetVirtualChannelForPhysicalChannel(tSoundReference PhysicalChannel);
 };
+
+extern CAESoundManager AESoundManager;
