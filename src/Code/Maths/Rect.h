@@ -70,9 +70,10 @@ public:
         return v.x + radius >= left && v.x - radius <= right && v.y + radius >= bottom && v.y - radius <= top;
     }
     bool DoesIntersect(const CVector2D &, float, float) const;
+    // the body is from its inlined copies (CQuadTreeNode::InSector)
     bool DoesIntersect(const CRect &r) const
     {
-        return r.right >= left && r.left <= right && r.top >= bottom && r.bottom <= top;
+        return left <= r.right && right >= r.left && bottom <= r.top && top >= r.bottom;
     }
 
     void GetCentre(float &x, float &y) const
