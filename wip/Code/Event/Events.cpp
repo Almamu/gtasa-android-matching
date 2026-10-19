@@ -1979,16 +1979,18 @@ bool CEventDeadPed::AffectsPed(CPed *pPed) const
         return false;
     if (m_pDeadPed->m_nPhysicalFlags.bIsInWater)
         return false;
-    CVector vDiff = m_pDeadPed->GetPosition() - pPed->GetPosition();
-    float fDistSqr = vDiff.MagnitudeSqr();
+    CVector vDiff;
+    vDiff.FromSubtract(m_pDeadPed->GetPosition(), pPed->GetPosition());
+    const float f2 = vDiff.MagnitudeSqr();
     if (m_pDeadPed->m_nPedFlags.bKilledByStealth)
     {
-        if (fDistSqr > 64.0f)
+        if (f2 > 64.0f)
             return false;
-        if (DotProduct(vDiff, pPed->m_pMat->GetForward()) < 0.0f)
+        const float fDot = DotProduct(vDiff, pPed->GetMatrix().GetForward());
+        if (fDot < 0.0f)
             return false;
     }
-    return fDistSqr < 400.0f;
+    return f2 < 400.0f;
 }
 
 CEventGroupEvent::CEventGroupEvent(CPed *pDistressedPed, CEvent *pEvent)
@@ -2490,14 +2492,17 @@ bool CEventVehicleToSteal::AffectsPed(CPed *pPed) const
         if (CPad::GetPad(0)->DisablePlayerControls & 0x20)
             return false;
     }
+    bool bAffects = false;
     switch (pPed->GetPedType())
     {
     case PEDTYPE_COP:
-        return pPed->m_pMyVehicle == m_pVehicle;
+        if (m_pVehicle == pPed->m_pMyVehicle)
+            bAffects = true;
+        break;
     case PEDTYPE_CRIMINAL:
         return pPed->m_pMyVehicle != m_pVehicle;
     }
-    return false;
+    return bAffects;
 }
 
 CEventAcquaintancePed::CEventAcquaintancePed(CPed *pAcquaintancePed)
@@ -2671,17 +2676,14 @@ bool CEventKnockOffBike::AffectsPed(CPed *pPed) const
         return false;
     if (!m_pVehicle)
         return false;
-    if (m_pVehicle->pDriver == pPed)
+    if (m_pVehicle->pDriver != pPed)
     {
+        if (!(m_pVehicle->pPassengers[0] == pPed || m_pVehicle->pPassengers[1] == pPed || m_pVehicle->pPassengers[2] == pPed))
+            return false;
+    }
+    else
         m_bWasDriver = true;
-        return true;
-    }
-    for (int i = 0; i < 3; i++)
-    {
-        if (m_pVehicle->pPassengers[i] == pPed)
-            return true;
-    }
-    return false;
+    return true;
 }
 
 void CEventKnockOffBike::SetPedOutCar(CPed *pPed)
@@ -3195,9 +3197,9 @@ bool CEventVehicleOnFire::AffectsPed(CPed *pPed) const
     CPedGroup *pGroup = CPedGroups::GetPedsGroup(pPed);
     if (pGroup && !pGroup->GetGroupMembership()->IsLeader(pPed) && pPed->m_nPedFlags.bInVehicle)
         return false;
-    if (pPed->m_nPedFlags.bInVehicle)
-        return true;
-    return (pPed->GetPosition() - m_pVehicleOnFire->GetPosition()).MagnitudeSqr() <= 100.0f;
+    if (!pPed->m_nPedFlags.bInVehicle && (pPed->GetPosition() - m_pVehicleOnFire->GetPosition()).MagnitudeSqr() > 100.0f)
+        return false;
+    return true;
 }
 
 bool CEventPotentialWalkIntoBuilding::AffectsPed(CPed *pPed) const
