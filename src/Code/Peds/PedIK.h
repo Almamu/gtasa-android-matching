@@ -51,19 +51,19 @@ public:
     CPedIK(CPed *);
     static RwMatrix *GetWorldMatrix(RwFrame *pFrame, RwMatrix *pMatrix);
     void ExtractYawAndPitchWorld(RwMatrix *pMatrix, float &yaw, float &pitch);
-    void SetFlag(uint32 flag);
-    void ClearFlag(uint32 flag);
-    bool IsFlagSet(uint32 flag);
+    void SetFlag(uint32 flag) { m_flags |= flag; }
+    void ClearFlag(uint32 flag) { m_flags &= ~flag; }
+    bool IsFlagSet(uint32 flag) { return (m_flags & flag) != 0; }
     bool PointGunAtPosition(const CVector &pos, float fBlendAmount);
     bool PointGunInDirection(float yaw, float pitch, bool bRollPitch, float fBlendAmount);
     void RotateTorso(AnimBlendFrameData *pFrameData, LimbOrientation &torso, bool bCancelRoll);
     void StopUsingTorso();
     void RotateTorsoForArm(const CVector &vecTarget);
     void PitchForSlope();
-    float GetSlopeAngle();
-    void SetSlopeAngle(float fPitch);
-    float GetSlopeRollAngle();
-    void SetSlopeRollAngle(float fRoll);
-    float GetBodyRollAngle();
-    void SetBodyRollAngle(float fRoll);
+    float GetSlopeAngle() { return m_fSlopePitch; }
+    void SetSlopeAngle(float fPitch) { m_fSlopePitch = fPitch; }
+    float GetSlopeRollAngle() { return m_fSlopeRoll; }
+    void SetSlopeRollAngle(float fRoll) { m_fSlopeRoll = fRoll; }
+    float GetBodyRollAngle() { return m_fBodyRoll; }
+    void SetBodyRollAngle(float fRoll) { m_fBodyRoll = fRoll; }
 };

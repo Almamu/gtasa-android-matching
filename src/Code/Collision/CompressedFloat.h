@@ -26,17 +26,29 @@ struct CompressedQuat
     CompressedFloat w;
 };
 
-CompressedFloat CompressNormalFloat(const float f);
+inline CompressedFloat CompressNormalFloat(const float f) { return f * 4096.0f; }
 
-float DecompressNormalFloat(const CompressedFloat i);
+inline float DecompressNormalFloat(const CompressedFloat i) { return i / 4096.0f; }
 
-void CompressQuaternion(CompressedQuat &cq, const QuaternionData &q);
+inline void CompressQuaternion(CompressedQuat &cq, const QuaternionData &q)
+{
+    cq.x = CompressNormalFloat(q.v[0]);
+    cq.y = CompressNormalFloat(q.v[1]);
+    cq.z = CompressNormalFloat(q.v[2]);
+    cq.w = CompressNormalFloat(q.v[3]);
+}
 
-void DecompressQuaternion(QuaternionData &q, const CompressedQuat &cq);
+inline void DecompressQuaternion(QuaternionData &q, const CompressedQuat &cq)
+{
+    q.v[0] = DecompressNormalFloat(cq.x);
+    q.v[1] = DecompressNormalFloat(cq.y);
+    q.v[2] = DecompressNormalFloat(cq.z);
+    q.v[3] = DecompressNormalFloat(cq.w);
+}
 
-CompressedFloat8 CompressTranslationFloat8(const float f);
+inline CompressedFloat8 CompressTranslationFloat8(const float f) { return f * 8.0f; }
 
-float DecompressTranslationFloat8(const CompressedFloat8 i);
+inline float DecompressTranslationFloat8(const CompressedFloat8 i) { return i / 8.0f; }
 
 typedef class CVector CollisionVector;
 
