@@ -27,6 +27,8 @@ class CVehicle;
 
 class CTaskSimpleGoTo : public CTaskSimple
 {
+    // CEventPotentialWalkIntoVehicle::AffectsPed reads m_vTarget without an inline getter (guessed)
+    friend class CEventPotentialWalkIntoVehicle;
 public:
     static const float ms_fTargetRadius;
 protected:

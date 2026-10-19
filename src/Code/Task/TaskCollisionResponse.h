@@ -379,3 +379,13 @@ public:
 private:
     void ComputeDetourTarget(const CPed &ped, CVector &vDetourTarget);
 };
+
+inline const CVehicle *CTaskComplexWalkRoundCar::GetVehicle() const
+{
+    return m_pVehicle;
+}
+
+inline const int CTaskComplexWalkRoundCar::GetDirectionGoingRoundCar()
+{
+    return m_iDirectionGoingRoundCar;
+}
