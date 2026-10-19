@@ -578,6 +578,76 @@ bool CEventVehicleCollision::TakesPriorityOver(const CEvent &otherEvent) const
     return true;
 }
 
+bool CEventVehicleCollision::AffectsPed(CPed *pPed) const
+{
+    if (!pPed->IsAlive())
+        return false;
+    if (m_nForceReaction)
+        return true;
+    if (!m_pVehicle)
+        return false;
+    if (pPed->m_nPedFlags.bInVehicle)
+        return false;
+    if (m_pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+        return false;
+    const float fDot = DotProduct(m_vNormal, pPed->GetMatrix().GetForward());
+    if (fDot > -0.35f)
+        return false;
+    CTask *pTaskActiveSimplest = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
+    if (pTaskActiveSimplest && CTask::IsGoToTask(pTaskActiveSimplest))
+    {
+        CTaskSimpleGoTo *pTaskGoTo = (CTaskSimpleGoTo *)pTaskActiveSimplest;
+        const CVector &vTargetPos = pTaskGoTo->GetTarget();
+        const int iSide = CPedGeometryAnalyser::ComputeEntityHitSide(*pPed, *m_pVehicle);
+        const int iTargetSide = CPedGeometryAnalyser::ComputeEntityHitSide(vTargetPos, *m_pVehicle);
+        if (iSide == iTargetSide)
+        {
+            if (!m_pVehicle->m_pTowingVehicle && !m_pVehicle->m_pVehicleBeingTowed)
+                return false;
+            CVector normals[4];
+            float dists[4];
+            CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(pPed->GetPosition().z, *m_pVehicle, normals, dists);
+            int s;
+            int p1 = 0, t1 = 0;
+            for (s = 0; s < 4; s++)
+            {
+                if (DotProduct(normals[s], pPed->GetPosition()) + dists[s] < 0.0f)
+                    p1++;
+            }
+            for (s = 0; s < 4; s++)
+            {
+                if (DotProduct(vTargetPos, normals[s]) + dists[s] < 0.0f)
+                    t1++;
+            }
+            if (p1 != 4 && t1 != 4)
+                return false;
+        }
+    }
+    CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
+    if (pTaskActive)
+    {
+        if (pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR)
+        {
+            CTaskComplexWalkRoundCar *pTaskComplexWalkRoundCar = (CTaskComplexWalkRoundCar *)pTaskActive;
+            if (pTaskComplexWalkRoundCar->GetVehicle() == m_pVehicle)
+                return false;
+            if ((m_pVehicle->m_pVehicleBeingTowed && m_pVehicle->m_pVehicleBeingTowed == pTaskComplexWalkRoundCar->GetVehicle()) ||
+                (m_pVehicle->m_pTowingVehicle && m_pVehicle->m_pTowingVehicle == pTaskComplexWalkRoundCar->GetVehicle()))
+            {
+                const int dir = pTaskComplexWalkRoundCar->GetDirectionGoingRoundCar();
+                pTaskComplexWalkRoundCar->SetNewVehicle(m_pVehicle, dir);
+            }
+        }
+        else if (pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_HIT_PED_WITH_CAR)
+        {
+            CTaskComplexHitPedWithCar *pTaskComplexHitPedWithCar = (CTaskComplexHitPedWithCar *)pTaskActive;
+            if (pTaskComplexHitPedWithCar->GetVehicle() == m_pVehicle)
+                return false;
+        }
+    }
+    return true;
+}
+
 const float CEventPedCollisionWithPed::ms_fPedBrushKnockdown = 1.5f;
 
 CEventPedCollisionWithPed::CEventPedCollisionWithPed(const uint16 nPieceType, const float fImpulseMagnitude, const CPed *pPed, const CVector &vNormal, const CVector &vPos, const int iPedMoveState, const int iOtherPedMoveState)
@@ -604,6 +674,50 @@ bool CEventPedCollisionWithPed::TakesPriorityOver(const CEvent &otherEvent) cons
     if (CEventHandler::IsTemporaryEvent(otherEvent))
         return true;
     return CEvent::TakesPriorityOver(otherEvent);
+}
+
+bool CEventPedCollisionWithPed::AffectsPed(CPed *pPed) const
+{
+    if (!pPed->IsAlive() || pPed->m_pAttachToEntity)
+        return false;
+    if (!m_pOtherPed)
+        return false;
+    if (pPed->m_nPedFlags.bInVehicle || m_pOtherPed->m_nPedFlags.bInVehicle)
+        return false;
+    if (m_pOtherPed->GetPedIntelligence()->GetStaticCounter() > CPedIntelligence::ms_iStaticCounterStuckCount)
+        return false;
+    if (pPed->GetPedIntelligence()->IsThreatenedBy(*m_pOtherPed))
+        return false;
+    const int moveState = m_iPedMoveState;
+    if (moveState < PEDMOVE_WALK)
+    {
+        CPedGroup *pGroup = CPedGroups::GetPedsGroup(m_pOtherPed);
+        if (!pGroup || !pGroup->GetGroupMembership()->IsLeader(m_pOtherPed))
+            return false;
+    }
+    if (DotProduct(m_vNormal, pPed->GetMatrix().GetForward()) > -0.5f)
+        return false;
+    CTask *pTask = pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_DEAL);
+    if (!pTask)
+        pTask = pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
+    if (pTask)
+    {
+        CTask *pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_DEAL);
+        if (!pTask2)
+            pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
+        if (pTask2 && pTask->GetTaskType() == pTask2->GetTaskType())
+            return false;
+    }
+    if (pPed->GetPedIntelligence()->GetTaskActive() && pPed->GetPedIntelligence()->GetTaskActive()->GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING)
+    {
+        CTaskComplexAvoidOtherPedWhileWandering *p = (CTaskComplexAvoidOtherPedWhileWandering *)pPed->GetPedIntelligence()->GetTaskActive();
+        if (p->GetOtherPed() == m_pOtherPed)
+            return false;
+    }
+    CTaskComplexKillPedOnFoot *pTaskKill = (CTaskComplexKillPedOnFoot *)pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+    if (pTaskKill && pTaskKill->GetTargetPed() == m_pOtherPed && pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_FIGHT_CTRL))
+        return false;
+    return true;
 }
 
 const float CEventObjectCollision::ms_fStraightAheadDotProduct = 0.9397f;

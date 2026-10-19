@@ -380,6 +380,11 @@ private:
     void ComputeDetourTarget(const CPed &ped, CVector &vDetourTarget);
 };
 
+inline CVehicle *CTaskComplexHitPedWithCar::GetVehicle() const
+{
+    return m_pVehicle;
+}
+
 inline const CVehicle *CTaskComplexWalkRoundCar::GetVehicle() const
 {
     return m_pVehicle;
