@@ -199,6 +199,18 @@ only inline functions in this set: `RwRGBA()` (empty; it has no symbol) and `RQV
 unconfirmed. First user: `src/Code/Renderer/color.cpp` (`CRGBA`). RenderWare's own units will need more of its
 headers (`gl2toes2`, `rq`, `pipe`), with their inline functions.
 
+**Entity hierarchy (issue #3, in progress).** `CPlaceable`, `CEntity`, `CPhysical`, `CBuilding`, `CObject`, `CPed`,
+`CVehicle`, `CAutomobile`, `CBike` and the 44 game headers they need (model infos, audio entities, weapons, path
+finding, templates...), from the reference headers. Game headers don't get the `X.cpp.h` declarations (its data
+definitions and free functions need headers that would include them back); units add those as they need them. All
+105 headers in `src/` pass `--check-src`, and **all 21 vtables match the original's** (`tools/vtables.py`: clang's
+`-fdump-vtable-layouts` against the original's `_ZTV` symbols, slot by slot). The set defines 549 inline
+functions; **confirmed so far**: `CPlaceable::GetPosition`, `GetMatrix`, `SetPosition`, `SetHeading`,
+`GetHeading`, `GetRight`/`GetForward` and the `CSimpleTransform` accessors they use (from their users' code;
+`GetMatrix` through a reproduced `CTrafficLights::FindOrientationForTrafficLightType`). The rest are declared only:
+a unit that uses one still compiles (to a call) and must add the body.
+
 ## Next
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
+- The entity hierarchy's inline bodies, most-used first (`CEntity` 69, `CVehicle` 61, `CPhysical` 30, ...).
