@@ -2,6 +2,36 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
+## 2026-10-19 (latest): Task and event headers (#5)
+
+**Done**
+
+- #5's headers: the task base classes, timers and manager, the event handler and group, and the ~120 event classes
+  with their inline bodies, plus what those bodies reach (`CPedIntelligence`, `CPedGroup`, `CPlayerPed`, `CWanted`,
+  `CPad`, `CTheScripts`, several task headers' getters). 160 headers pass `--check-src`, 253/253 vtables match, the
+  library is identical.
+- The events' in-class virtuals checked against their out-of-line copies: 368 match, 8 differ only in register
+  allocation or block layout, 8 large ones are left for the `Events.cpp` unit. Details in
+  [headers.md](headers.md#hand-written-headers).
+- `tools/vtables.py` reaches classes with only protected virtuals and no virtual destructor.
+
+**Learned**
+
+- A getter's inlined copy may load through the containing object; check the base register before mapping an offset
+  to a field (one generated getter was wrong that way and is fixed).
+- Two calls that differ in one argument, in an if/else, compile to one call with a select; `if (c) return true;
+  return false;` keeps a call's result normalised where `return c;` tail-calls. More in headers.md.
+- `extern "C"` on globals in the generated `.cpp.h` files is an artifact (no linkage name for C++ globals).
+
+**Decided**
+
+- The eight largest event virtuals wait for the `Events.cpp` unit, where they can be checked in their real context;
+  the eight near misses keep their (correct) logic and are listed in headers.md.
+
+**Next**
+
+- PRs #210, #211 and #5's for review; then #6 (audio headers) and the unit chunks.
+
 ## 2026-10-22 (later): Core system headers (#4)
 
 **Done**

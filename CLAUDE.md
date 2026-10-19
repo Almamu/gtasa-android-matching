@@ -39,9 +39,11 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
 - **Decompiled units (14):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
   `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes` (under `src/Code/`)
-  build into the byte-identical library. Header chunks done: maths (#1), RenderWare types (#2); the entity hierarchy (#3, PR #210) and core systems (#4) have all their
-  inline bodies, most confirmed through reproduced users (`docs/headers.md`) (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
-  groups, so inline copies are discarded as in the original). Headers under `src/` are hand-written and partial.
+  build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces
+  carry COMDAT groups, so inline copies are discarded as in the original). Header chunks: maths (#1) and RenderWare
+  types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks and events (#5) have all
+  their inline bodies but eight large event virtuals, most confirmed through reproduced users or out-of-line copies
+  (`docs/headers.md`). Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).

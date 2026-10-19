@@ -277,6 +277,56 @@ the entry info lists through `CPhysical::CheckCollision_SimpleCar`; the pointer 
 `GetLodPtrList` doesn't. Friends the DWARF doesn't record are added where the inlines reach protected members
 (`CEntryInfoNode`/`CEntryInfoList`, the pointer lists and nodes, `EndianPointer`/`EndianBuffer`).
 
+**Tasks and events (issue #5, PR stacked on #4's).** `CTask`/`CTaskSimple`/`CTaskComplex`, `CTaskTimer`/
+`CTickCounter`, `CTaskManager`, `CEventHandler`, `CEventGroup`, `SArray` and the ~120 event classes of
+`Event/Events.h`, plus what their inline bodies reach: `CPedIntelligence` and its scanners, `CPedGroup`,
+`CPlayerPed`, `CWanted`/`CCrime`, `CPad`, `CTheScripts`, `CPedGeometryAnalyser`, `IKChainManager_c`, and the task
+headers the events cast to (`TaskAnims`, `TaskGoTo`, `TaskCar`, `TaskAttack`, `TaskPolice`, `TaskSeekEntity`,
+`TaskCollisionResponse`; these only have the getters the events use). 160 headers pass `--check-src`, 253/253
+vtables match, the library is identical.
+
+**The events' in-class virtuals are checked against their out-of-line copies** (a probe that emits every event
+class's vtable, compared with `funcdiff.py`): **368 match**. Eight differ in register allocation or block layout
+only, with the logic confirmed by reading: `CEventAcquaintancePed::TakesPriorityOver` and
+`CEventGunShot::TakesPriorityOver` (the same shape: the inlined `CEvent::TakesPriorityOver` tail allocates `r0`/`r1`
+the other way round), `AffectsPed` of `CEventKnockOffBike`, `CEventVehicleToSteal`,
+`CEventAcquaintancePedHateBadlyLit`, `CEventVehicleOnFire`, `CEventDeadPed` and `CEventSoundQuiet` (early-return
+blocks laid out differently). Eight are **not written yet**, the largest (130-500 bytes, with loops,
+line-of-sight tests and attractor scans): `AffectsPed` of `CEventDamage`, `CEventBuildingCollision`,
+`CEventPotentialWalkIntoVehicle`, `CEventPedCollisionWithPed`, `CEventGunShot`, `CEventAttractor`,
+`CEventVehicleCollision`, and `CEventDamage::AffectsPedGroup`; they belong with the `Events.cpp` unit. The `Clone`s
+can't match in a probe: the original inlines the event constructors, which are out of line in `Events.cpp`.
+The `CPedIntelligence` and `CPedGroup` forwarders those bodies inline (`GetTaskActive`, `FindTaskActiveByType`,
+`GetCurrentEventType`, `GetNumEventsInQueue`, `GetTaskSecondaryPartialAnim`, `IsPedStuckInAir`, `GetCurrentEvent`,
+`GetGroupMembership`...) are **confirmed** through them; the rest are written from their inlined copies
+(unconfirmed).
+
+Guessed, since the DWARF doesn't have them: the task slot enums' names in `TaskManager.h` (the values are in the
+code), the name of `Core/ModelIndices.h` (the `MI_*` globals are defined in `ModelIndices.cpp`), a ped creator
+type of 2 (a mission char) and an entity status of 12 used as literals, and where `player.cpp`'s free functions
+(`FindPlayerPed`...) were declared. Two event members are `mutable` because `AffectsPed` (const) sets them
+(`CEventVehicleDied::m_bLeavingVehicle`, `CEventKnockOffBike::m_bWasDriver`); the DWARF doesn't record `mutable`.
+Learned on the way:
+
+- **Check a getter's load against its base register**: an inlined getter's copy can load through the object that
+  contains the getter's class (`CPedGroupIntelligence::GetGroupDecisionMakerType` reads offset 8 of the group
+  intelligence, but its copy loads `0x2c8` from the group). Matching field types catches most of these.
+- **A 2D distance leaves `+ 0.0` in the code**: `vDiff.z = 0.0f; vDiff.MagnitudeSqr()` adds the zero literal (no
+  fast-math to fold it), which is how the original's 2D checks look (`CEventDanger::AffectsPed`).
+- **Two calls that differ in one argument compile to one call with a select**: `if (cop) RegisterCrime(A, ...);
+  else RegisterCrime(B, ...);` matched `CEventVehicleHitAndRun::ReportCriminalEvent` (the condition's load comes
+  before the call), where a ternary argument didn't.
+- **`if (c) return true; return false;` and `return c;` differ** when `c` ends with a call: the first normalises
+  the call's result (`cmp`, `movne #1`), the second tail-calls (`IsCriminalEvent`s).
+- Bit-field positions: count bits, not fields; `CPedFlags` has a 2-bit `CantBeKnockedOffBike`. Compiling a
+  one-line accessor (`return p->m_nPedFlags.bX;`) shows a flag's byte and bit.
+- In the generated `X.cpp.h`, globals print as `extern "C"`: a C++ global has no linkage name in the DWARF, so the
+  generator can't tell. They're plain C++ globals.
+- `llvm-objdump` labels a branch into the PLT with the previous symbol; resolve the target with
+  `elfmodel.plt_symbols()`.
+- `tools/vtables.py` now also reaches a class whose only virtuals are protected and whose destructor isn't virtual
+  (`CEntityScanner`), through a derived class.
+
 ## Next
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
