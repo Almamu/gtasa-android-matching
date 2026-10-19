@@ -82,6 +82,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3]` | The smallest original functions that inlined each inline function: test cases for its body |
+| `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
+| `tools/refheader.py Code/X/Y.h` | Copy a reference header (and what it includes) into `src/` to start a hand-written one |
+| `tools/gotrefs.py lib/armeabi-v7a/libGTASA.so MANGLED` | The globals a function of the original loads, in order |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
 ## Gotchas

@@ -120,7 +120,9 @@ the generated ones as the reference. Tools for them:
 ```sh
 python tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so --check-src src [--only Maths]   # compile + layout checks
 python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]              # where functions were defined
-python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3]                # smallest users of inlines
+python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3] [--code]       # smallest users of inlines
+python tools/refheader.py Code/ModelInfo/ModelInfo.h                                 # start a header from the reference
+python tools/gotrefs.py lib/armeabi-v7a/libGTASA.so _ZN17CEntryExitManager4InitEv     # globals a function loads
 ```
 
 - `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
@@ -200,17 +202,47 @@ unconfirmed. First user: `src/Code/Renderer/color.cpp` (`CRGBA`). RenderWare's o
 headers (`gl2toes2`, `rq`, `pipe`), with their inline functions.
 
 **Entity hierarchy (issue #3, in progress).** `CPlaceable`, `CEntity`, `CPhysical`, `CBuilding`, `CObject`, `CPed`,
-`CVehicle`, `CAutomobile`, `CBike` and the 44 game headers they need (model infos, audio entities, weapons, path
+`CVehicle`, `CAutomobile`, `CBike` and the game headers they need (model infos, audio entities, weapons, path
 finding, templates...), from the reference headers. Game headers don't get the `X.cpp.h` declarations (its data
 definitions and free functions need headers that would include them back); units add those as they need them. All
-105 headers in `src/` pass `--check-src`, and **all 21 vtables match the original's** (`tools/vtables.py`: clang's
-`-fdump-vtable-layouts` against the original's `_ZTV` symbols, slot by slot). The set defines 549 inline
-functions; **confirmed so far**: `CPlaceable::GetPosition`, `GetMatrix`, `SetPosition`, `SetHeading`,
-`GetHeading`, `GetRight`/`GetForward` and the `CSimpleTransform` accessors they use (from their users' code;
-`GetMatrix` through a reproduced `CTrafficLights::FindOrientationForTrafficLightType`). The rest are declared only:
-a unit that uses one still compiles (to a call) and must add the body.
+115 headers in `src/` pass `--check-src`, and **all 25 vtables match the original's** (`tools/vtables.py`: clang's
+`-fdump-vtable-layouts` against the original's `_ZTV` symbols, slot by slot).
+
+Inline bodies written so far, all from their users' code, **confirmed** where a reproduced user matches:
+
+| Header | Bodies | Confirmed through |
+|---|---|---|
+| `Core/Placeable.h` | position, matrix, heading, right/forward | `CTrafficLights::FindOrientationForTrafficLightType` |
+| `Core/Entity.h` | type/status bitfields, flags, LOD counters, virtual defaults, `GetRwMatrix`, `UpdateRwMatrix`, `IsInCurrentArea`, `GetBoundRadius` | `CWorld::Remove` |
+| `Core/Physical.h` | speeds, masses, flags, force overloads, record flushes | `CPhysical::SkipPhysics` |
+| `Vehicles/Vehicle.h` | virtual defaults, pedals, steering, flags, `UsesTandemSeating`, `SetMatrixForOrientation` | `CCarEnterExit::IsDriverDoorFlag` (the inline part), `CHeli::GenerateHeli`'s inlined copy |
+| `Peds/Ped.h` | fields, flags, headings, `GetWeapon`, `GetPlayerWanted` | `CPed::PreRender` |
+| `ModelInfo/BaseModelInfo.h` | all (`m_flags` bits from `SetBaseModelInfoFlags`) | `ScaleLODDistance`, `SetBaseModelInfoFlags`, `CAtomicModelInfo::GetAtomicFromDistance` |
+| `Templates/LinkList.h` | all | `CCollision::Init`/`Shutdown`/`RemoveTrianglePlanes`, two `CVisibilityPlugins` functions |
+| `Templates/Pool.h` | all (free/used counts unconfirmed) | nine pool users, the out-of-line `~CPool` and `COctTree`'s static initializer |
+
+Constants the DWARF lacks (entity types and statuses, `MI_*` model info flags) are defined next to their users
+with where they come from; values taken from re3 are marked unconfirmed. The rest of the set's inlines are declared
+only: a unit that uses one still compiles (to a call) and must add the body. Learned on the way:
+
+- **In-class virtual functions have out-of-line copies** (weak, for the vtable), so their bodies can be read
+  straight from the original: most of `CVehicle`'s and `CBaseModelInfo`'s defaults are `bx lr` or `movs r0, #0`.
+- **An inline's own code inside a big user** is in the DWARF: its `DW_TAG_inlined_subroutine` has `DW_AT_low_pc`/
+  `high_pc` or `DW_AT_ranges` (stream `llvm-dwarfdump --debug-info` and grep for the inline's linkage name). That's
+  how `CVehicle::SetMatrixForOrientation`'s store order (`xz, yz, zx, zy, zz`, then cos before sin) and
+  `CPool::New` were read.
+- **The DWARF of an inlined call names its locals and lines**, which gives the shape: `CLinkList::InsertSorted`
+  has `pLink` and `pNewLink` and calls a free `operator>=` (from `VisibilityPlugins.h`) before `CLink::Remove`, so
+  it finds the position first and takes a free link after.
+- **A file-static global is addressed PC-relative, not through the GOT**: `COctTree`'s pool is `static
+  gOctTreePool` (`_ZL` in the symbol table, LOCAL); declared as a class member it costs an extra load.
+- **Where a loop bound comes from matters**: `CPool(int32 nSize, ...)` loops to the parameter; looping to `m_nSize`
+  reloads it after every flag store (a byte store may alias it). In a small probe the compiler turns the same
+  loop into a `memset`, so judge such code in its real context.
+- `CLink::Remove` relinks the next link before the previous one; the opposite order compiles differently.
 
 ## Next
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
-- The entity hierarchy's inline bodies, most-used first (`CEntity` 69, `CVehicle` 61, `CPhysical` 30, ...).
+- The entity hierarchy's remaining inline bodies, most-used first: `VehicleModelInfo.h`, `Store.h`, `AESoundManager.h`,
+  `WeaponInfo.h`, `AEPedSpeechAudioEntity.h`, `AtomicModelInfo.h`, `pathfind.h`, ...
