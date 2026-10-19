@@ -26,7 +26,7 @@ flags=(
   -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
   --sysroot="$ANDROID_NDK_HOME/sysroot"
   -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
-  -D__ANDROID_API__=14
+  -D__ANDROID_API__=24
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
   -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
 )

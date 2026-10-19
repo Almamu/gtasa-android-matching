@@ -86,6 +86,11 @@ In rough order of likelihood:
 | A loop compared as `i < 15` (the old value) in two latches, not strength-reduced | The increment is in the middle of the body: `while (i < 16) { CAccident &a = m_accidents[i]; i++; ... }`; the line table (`tools/lines.py`) shows the `i++` on its own line (`CAccidentManager`) |
 | `cmp #C; bls` where ours has `cmp #C+1; blo` (or `bhi`/`bhs`) | The `if` body wasn't the next block when the compare was selected (block placement inverted the branch later): a one-shot `while (x > C) {...}` instead of `if` did it (`CClock::NormaliseGameClock`) |
 | A string in a plain `.rodata` (16-byte aligned, not `.rodata.str*`) passed to `puts` | `printf("...\n")`: LLVM turns it into `puts` with a new, unmergeable string (`CDirectory::AddItem`); a mergeable string section moves the string at link time |
+| `__aeabi_memcpy4` where the original calls `__aeabi_memcpy` | The arguments' alignment: an explicit cast (`(void *)p`) drops it, the implicit conversion keeps the pointee's (`CPools::MakeSureSlotInObjectPoolIsEmpty`) |
+| A loop's counter and pointer increments in the other order (`add.w` vs `adds`) | The address form: `&a[i] + 1` vs `&a[i + 1]` (`CReferences::Init`) |
+| Dead stores of a member's default values before the copy | The member is initialised in the constructor's initializer list (`m_rect(bb)`), not assigned in the body; the line table shows which members are (`CQuadTreeNode`) |
+| A switch's cases recompute from the object where the original uses the local copy's registers (or the reverse) | Compute from the copy (`newBB.left + newBB.right`), not the member it was copied from (`CQuadTreeNode::InSector`) |
+| A compare's operands the other way round (`vcmpe a, b` vs `vcmpe b, a`) | `a <= b` vs `b >= a`: write the comparison in the original's direction (`CRect::DoesIntersect`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

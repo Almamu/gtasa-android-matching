@@ -19,8 +19,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   DWARF paths say `android-ndk-r15c`).
 - **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code and
   RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). Everything gets
-  `-fno-math-errno` (unconfirmed for the libraries).
-- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and flag samples in `experiments/flags/`:
+  `-fno-math-errno` (unconfirmed for the libraries) and API 24's headers (`-D__ANDROID_API__=24`).
+- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 186/189, and flag samples in `experiments/flags/`:
   `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
   mutexes/semaphores/files (47/49 game-side functions).
 - **Headers from DWARF:** `tools/dwarf2h.py` generates them into `build/dwarf-headers/` (not committed); 99% compile
@@ -37,11 +37,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (30):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
+- **Decompiled units (36):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
   `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes`, `Event/EventGroup`,
   `Event/EventSources`, `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`,
   `Peds/Gangs`, `Core/accident`, `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`,
-  `Core/Directory`, `Core/Dummy` (under `src/Code/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
+  `Core/Directory`, `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`, `Core/Range2D`, `Core/Range3D`,
+  `Core/references` (under `src/Code/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
   build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces
   carry COMDAT groups, so inline copies are discarded as in the original). Header chunks: maths (#1) and RenderWare
   types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks and events (#5) have all
@@ -73,7 +74,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 |---|---|
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original flags |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
-| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
+| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
