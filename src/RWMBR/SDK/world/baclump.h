@@ -1,0 +1,372 @@
+#pragma once
+
+#include "../os/mbr/ostypes.h"
+#include "../src/batypehf.h"
+#include "../src/pipe/p2/p2core.h"
+#include "../src/plcore/bamemory.h"
+#include "../src/plcore/baresour.h"
+#include "../src/plcore/batype.h"
+#include "../src/plcore/batypes.h"
+#include "bageomet.h"
+#include "basector.h"
+#include "../src/babinfrm.h"
+#include "../src/bacamera.h"
+#include "../src/baframe.h"
+#include "../src/plcore/bastream.h"
+#include "../src/plcore/batkreg.h"
+#include "balight.h"
+
+enum RpInterpolatorFlag
+{
+    rpINTERPOLATORDIRTYINSTANCE = 1,
+    rpINTERPOLATORDIRTYSPHERE,
+    rpINTERPOLATORNOFRAMEDIRTY = 4,
+    rpINTERPOLATORFLAGFORCEENUMSIZEINT = 2147483647,
+};
+
+enum RpAtomicFlag
+{
+    rpATOMICCOLLISIONTEST = 1,
+    rpATOMICRENDER = 4,
+    rpATOMICFLAGFORCEENUMSIZEINT = 2147483647,
+};
+
+enum RpAtomicSetGeomFlag
+{
+    rpATOMICSAMEBOUNDINGSPHERE = 1,
+    rpATOMICSETGEOMFLAGFORCEENUMSIZEINT = 2147483647,
+};
+
+enum RpAtomicPrivateFlag
+{
+    rpATOMICPRIVATEWORLDBOUNDDIRTY = 1,
+    rpATOMICPRIVATEFLAGFORCEENUMSIZEINT = 2147483647,
+};
+
+typedef struct rpClumpGlobals rpClumpGlobals;
+
+struct rpClumpGlobals
+{
+    RwFreeList *atomicFreeList;
+    RwFreeList *clumpFreeList;
+};
+
+typedef struct RpAtomic RpAtomic;
+
+typedef struct RpInterpolator RpInterpolator;
+
+struct RpInterpolator
+{
+    RwInt32 flags;
+    RwInt16 startMorphTarget;
+    RwInt16 endMorphTarget;
+    RwReal time;
+    RwReal recipTime;
+    RwReal position;
+};
+
+typedef struct RpClump RpClump;
+
+typedef RpClump *(*RpClumpCallBack)(RpClump *, void *);
+
+struct RpClump
+{
+    RwObject object;
+    RwLinkList atomicList;
+    RwLinkList lightList;
+    RwLinkList cameraList;
+    RwLLLink inWorldLink;
+    RpClumpCallBack callback;
+    RwUInt16 renderFrame;
+    RwUInt16 pad;
+};
+
+typedef RpAtomic *(*RpAtomicCallBackRender)(RpAtomic *);
+
+struct RpAtomic
+{
+    RwObjectHasFrame object;
+    RwResEntry *repEntry;
+    RpGeometry *geometry;
+    RwSphere boundingSphere;
+    RwSphere worldBoundingSphere;
+    RpClump *clump;
+    RwLLLink inClumpLink;
+    RpAtomicCallBackRender renderCallBack;
+    RpInterpolator interpolator;
+    RwUInt16 renderFrame;
+    RwUInt16 pad;
+    RwLinkList llWorldSectorsInAtomic;
+    RxPipeline *pipeline;
+};
+
+typedef RpAtomic *(*RpAtomicCallBack)(RpAtomic *, void *);
+
+typedef struct RpTie RpTie;
+
+struct RpTie
+{
+    RwLLLink lAtomicInWorldSector;
+    RpAtomic *apAtom;
+    RwLLLink lWorldSectorInAtomic;
+    RpWorldSector *worldSector;
+};
+
+typedef struct RpClumpChunkInfo RpClumpChunkInfo;
+
+typedef struct RpClumpChunkInfo _rpClump;
+
+struct RpClumpChunkInfo
+{
+    RwInt32 numAtomics;
+    RwInt32 numLights;
+    RwInt32 numCameras;
+};
+
+// functions (defined in baclump.cpp)
+struct rpAtomicBinary;
+
+typedef struct RpClumpCameraExt RpClumpCameraExt;
+
+struct RpClumpCameraExt
+{
+    RpClump *clump;
+    RwLLLink inClumpLink;
+};
+
+typedef struct RpClumpLightExt RpClumpLightExt;
+
+struct RpClumpLightExt
+{
+    RpClump *clump;
+    RwLLLink inClumpLink;
+};
+
+typedef struct rpGeometryList rpGeometryList;
+
+struct rpGeometryList
+{
+    RpGeometry **geometries;
+    RwInt32 numGeoms;
+};
+
+typedef struct RpClumpCloneStatus RpClumpCloneStatus;
+
+struct RpClumpCloneStatus
+{
+    RpClump *oldClump;
+    RpClump *newClump;
+    RwBool success;
+};
+
+typedef struct RpClumpStreamWriteStatus RpClumpStreamWriteStatus;
+
+struct RpClumpStreamWriteStatus
+{
+    RwStream *stream;
+    rwFrameList fl;
+    rpGeometryList gl;
+    RwBool success;
+};
+
+typedef struct rpAtomicBinary _rpAtomicBinary;
+
+struct rpAtomicBinary
+{
+    RwInt32 frameIndex;
+    RwInt32 geomIndex;
+    RwInt32 flags;
+    RwInt32 unused;
+};
+
+// static RwPluginRegistry atomicTKList;
+
+// static RwPluginRegistry clumpTKList;
+
+// static RwInt32 _rpClumpCameraExtOffset;
+
+// static RwInt32 _rpClumpLightExtOffset;
+
+static void ClumpTidyDestroyClump(void *object, void *data);
+
+static void ClumpTidyDestroyAtomic(void *object, void *data);
+
+// static RwUInt32 lastSeenRightsPluginId;
+
+// static RwUInt32 lastSeenExtraData;
+
+RwStream *_rpReadAtomicRights(RwStream *s, RwInt32 len, void *obj, RwInt32 off, RwInt32 size);
+
+RwStream *_rpWriteAtomicRights(RwStream *s, RwInt32 len, const void *obj, RwInt32 off, RwInt32 size);
+
+RwInt32 _rpSizeAtomicRights(const void *obj, RwInt32 off, RwInt32 size);
+
+static RpLight *CountLight(RpLight *light, void *pData);
+
+static RwCamera *CountCamera(RwCamera *camera, void *pData);
+
+static RwObjectHasFrame *AtomicSync(RwObjectHasFrame *object);
+
+RpAtomic *AtomicDefaultRenderCallBack(RpAtomic *atomic);
+
+static RpAtomic *ClumpAtomicCloneAndAttach(RpAtomic *atomic, void *pData);
+
+static rpGeometryList *GeometryListDeinitialize(rpGeometryList *geomList);
+
+static RwBool GeometryListFindGeometry(const rpGeometryList *geomList, const RpGeometry *geom, RwInt32 *npIndex);
+
+static RwUInt32 GeometryListStreamGetSize(const rpGeometryList *geomList);
+
+static rpGeometryList *GeometryListInitialize(rpGeometryList *geomList, RpClump *clump);
+
+static const rpGeometryList *GeometryListStreamWrite(const rpGeometryList *geomList, RwStream *stream);
+
+static rpGeometryList *GeometryListStreamRead(RwStream *stream, rpGeometryList *geomList);
+
+static void *ClumpInitCameraExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
+
+static void *ClumpDeInitCameraExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
+
+static void *ClumpInitLightExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
+
+static void *ClumpDeInitLightExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
+
+static RpLight *DestroyClumpLight(RpLight *light, void *data);
+
+static RwCamera *DestroyClumpCamera(RwCamera *camera, void *data);
+
+static RpLight *ClumpLightStreamWrite(RpLight *light, void *pData);
+
+static RwCamera *ClumpCameraStreamWrite(RwCamera *camera, void *pData);
+
+static RpLight *ClumpLightAddSize(RpLight *light, void *pData);
+
+static RwCamera *ClumpCameraAddSize(RwCamera *camera, void *pData);
+
+static RpClump *ClumpCallBack(RpClump *clump, void *data);
+
+static RpAtomic *DestroyClumpAtomic(RpAtomic *atomic, void *pData);
+
+static RpAtomic *ClumpAtomicAddSize(RpAtomic *atomic, void *pData);
+
+static RwUInt32 ClumpAtomicStreamGetSize(RpAtomic *atomic);
+
+static RpAtomic *ClumpAtomicStreamWrite(RpAtomic *atomic, void *pData);
+
+static RpAtomic *ClumpAtomicStreamRead(RwStream *stream, rwFrameList *fl, rpGeometryList *gl);
+
+void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic);
+
+const RwSphere *RpAtomicGetWorldBoundingSphere(RpAtomic *atomic);
+
+void *_rpClumpClose(void *instance, RwInt32 offset, RwInt32 size);
+
+// static RwInt32 _rpAtomicFreeListBlockSize;
+
+// static RwInt32 _rpAtomicFreeListPreallocBlocks;
+
+// static RwFreeList _rpAtomicFreeList;
+
+void RpAtomicSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
+
+// static RwInt32 _rpClumpFreeListBlockSize;
+
+// static RwInt32 _rpClumpFreeListPreallocBlocks;
+
+// static RwFreeList _rpClumpFreeList;
+
+void RpClumpSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
+
+void *_rpClumpOpen(void *instance, RwInt32 offset, RwInt32 size);
+
+RwBool _rpClumpRegisterExtensions();
+
+RwInt32 RpClumpGetNumAtomics(RpClump *clump);
+
+RwInt32 RpClumpGetNumLights(RpClump *clump);
+
+RwInt32 RpClumpGetNumCameras(RpClump *clump);
+
+RpClump *RpClumpCreateSpace(const RwV3d *position, RwReal radius);
+
+RpClump *RpClumpRender(RpClump *clump);
+
+RpClump *RpClumpForAllAtomics(RpClump *clump, RpAtomicCallBack callback, void *pData);
+
+RpClump *RpClumpForAllCameras(RpClump *clump, RwCameraCallBack callback, void *pData);
+
+RpClump *RpClumpForAllLights(RpClump *clump, RpLightCallBack callback, void *pData);
+
+RpAtomic *RpAtomicCreate();
+
+RpAtomic *RpAtomicSetGeometry(RpAtomic *atomic, RpGeometry *geometry, RwUInt32 flags);
+
+RwBool RpAtomicDestroy(RpAtomic *atomic);
+
+RpClump *RpLightGetClump(const RpLight *light);
+
+RpClump *RwCameraGetClump(const RwCamera *camera);
+
+RpAtomic *RpAtomicClone(RpAtomic *atomic);
+
+RpClump *RpClumpClone(RpClump *clump);
+
+RpClump *RpClumpSetCallBack(RpClump *clump, RpClumpCallBack callback);
+
+RpClumpCallBack RpClumpGetCallBack(const RpClump *clump);
+
+RpClump *RpClumpCreate();
+
+RwBool RpClumpDestroy(RpClump *clump);
+
+RpClump *RpClumpAddAtomic(RpClump *clump, RpAtomic *atomic);
+
+RpClump *RpClumpRemoveAtomic(RpClump *clump, RpAtomic *atomic);
+
+RpClump *RpClumpAddLight(RpClump *clump, RpLight *light);
+
+RpClump *RpClumpRemoveLight(RpClump *clump, RpLight *light);
+
+RpClump *RpClumpAddCamera(RpClump *clump, RwCamera *camera);
+
+RpClump *RpClumpRemoveCamera(RpClump *clump, RwCamera *camera);
+
+RwUInt32 RpAtomicStreamGetSize(RpAtomic *atomic);
+
+RwUInt32 RpClumpStreamGetSize(RpClump *clump);
+
+RpAtomic *RpAtomicStreamWrite(RpAtomic *atomic, RwStream *stream);
+
+RpClump *RpClumpStreamWrite(RpClump *clump, RwStream *stream);
+
+RpAtomic *RpAtomicStreamRead(RwStream *stream);
+
+RpClump *RpClumpStreamRead(RwStream *stream);
+
+RpClumpChunkInfo *_rpClumpChunkInfoRead(RwStream *stream, RpClumpChunkInfo *clumpChunkInfo, RwInt32 *bytesRead);
+
+RwInt32 RpAtomicRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+
+RwInt32 RpClumpRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+
+RwInt32 RpAtomicRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
+
+RwInt32 RpAtomicSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
+
+RwInt32 RpAtomicSetStreamRightsCallBack(RwUInt32 pluginID, RwPluginDataChunkRightsCallBack rightsCB);
+
+RwInt32 RpClumpRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
+
+RwInt32 RpClumpSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
+
+RwInt32 RpAtomicGetPluginOffset(RwUInt32 pluginID);
+
+RwInt32 RpClumpGetPluginOffset(RwUInt32 pluginID);
+
+RwBool RpAtomicValidatePlugins(const RpAtomic *atomic);
+
+RwBool RpClumpValidatePlugins(const RpClump *clump);
+
+RpAtomic *RpAtomicSetFrame(RpAtomic *atomic, RwFrame *frame);
+
+RwBool RpAtomicInstance(RpAtomic *atomic);

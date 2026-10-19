@@ -1,0 +1,49 @@
+#pragma once
+
+#include "../../os/mbr/ostypes.h"
+#include "badevice.h"
+#include "bafsys.h"
+#include "bamemory.h"
+#include "batypes.h"
+#include "rwstring.h"
+
+enum RwEngineStatus
+{
+    rwENGINESTATUSIDLE,
+    rwENGINESTATUSINITED,
+    rwENGINESTATUSOPENED,
+    rwENGINESTATUSSTARTED,
+    rwENGINESTATUSFORCEENUMSIZEINT = 2147483647,
+};
+
+typedef RwEngineStatus RwEngineStatus;
+
+typedef struct RwGlobals RwGlobals;
+
+struct RwGlobals
+{
+    void *curCamera;
+    void *curWorld;
+    RwUInt16 renderFrame;
+    RwUInt16 lightFrame;
+    RwUInt16 pad[2];
+    RwDevice dOpenDevice;
+    RwStandardFunc stdFunc[29];
+    RwLinkList dirtyFrameList;
+    RwFileFunctions fileFuncs;
+    RwStringFunctions stringFuncs;
+    RwMemoryFunctions memoryFuncs;
+    RwMemoryAllocFn memoryAlloc;
+    RwMemoryFreeFn memoryFree;
+    RwMetrics *metrics;
+    RwEngineStatus engineStatus;
+    RwUInt32 resArenaInitSize;
+};
+
+typedef struct RwModuleInfo RwModuleInfo;
+
+struct RwModuleInfo
+{
+    RwInt32 globalsOffset;
+    RwInt32 numInstances;
+};

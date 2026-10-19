@@ -189,6 +189,16 @@ Learned on the way (they apply to all units):
 - `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
   `EulSafe`/`EulNext` string macros and all.
 
+**RenderWare headers (issue #2).** The 44 RenderWare headers the game's headers include, closed over their own
+includes (one `OSWrapper` header comes along), under `src/RWMBR/SDK/`; all pass `--check-src`. RenderWare is C
+(compiled as C++), so these are the reference headers with the generator's comments removed, plus each file's API:
+the prototypes the generator put in `X.cpp.h` (the functions defined in `X.cpp`) go at the end of `X.h`, the way
+the SDK declares them. One global moved by hand to avoid an include cycle (`_rpSkinGlobals`, into `skin.h`). The
+only inline functions in this set: `RwRGBA()` (empty; it has no symbol) and `RQVector`'s six; `RQVector::Set`
+(returns whether anything changed) and `normalizeXYZ` (no zero check) are **confirmed** from their users, the rest
+unconfirmed. First user: `src/Code/Renderer/color.cpp` (`CRGBA`). RenderWare's own units will need more of its
+headers (`gl2toes2`, `rq`, `pipe`), with their inline functions.
+
 ## Next
 
-- Confirm the maths inlines through the `Code/Maths` units (#143).
+- Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
