@@ -6,6 +6,11 @@
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 #include "../../RWMBR/SDK/src/plcore/bacolor.h"
 #include "../../RWMBR/SDK/src/batextur.h"
+#include "../../RWMBR/SDK/world/baclump.h"
+#include "../../RWMBR/SDK/world/bageomet.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../RwStuff/handy.h"
+#include "../Core/Endianness.h"
 
 enum e2dEffectType
 {
@@ -56,6 +61,11 @@ struct CLightAttr
     RwTexture *m_pShadowTex;
 };
 
+struct CParticleAttr
+{
+    char m_name[24];
+};
+
 struct CPedQueueAttr
 {
     RwV3d m_queueDir;
@@ -68,6 +78,102 @@ struct CPedQueueAttr
     char m_scriptName[8];
 };
 
+struct CInteriorAttr
+{
+    uint8 m_type;
+    int8 m_group;
+    uint8 m_width;
+    uint8 m_depth;
+    uint8 m_height;
+    int8 m_door;
+    int8 m_lDoorStart;
+    int8 m_lDoorEnd;
+    int8 m_rDoorStart;
+    int8 m_rDoorEnd;
+    int8 m_tDoorStart;
+    int8 m_tDoorEnd;
+    int8 m_lWindowStart;
+    int8 m_lWindowEnd;
+    int8 m_rWindowStart;
+    int8 m_rWindowEnd;
+    int8 m_tWindowStart;
+    int8 m_tWindowEnd;
+    int8 m_noGoLeft[3];
+    int8 m_noGoBottom[3];
+    int8 m_noGoWidth[3];
+    int8 m_noGoDepth[3];
+    uint8 m_seed;
+    uint8 m_status;
+    float m_rot;
+};
+
+struct CEntryExitAttr
+{
+    float prot;
+    float wx;
+    float wy;
+    float spawnx;
+    float spawny;
+    float spawnz;
+    float spawnrot;
+    int16 areacode;
+    uint8 flags;
+    uint8 extracol;
+    char cTitle[8];
+    uint8 openTime;
+    uint8 shutTime;
+    uint8 extraFlags;
+};
+
+struct CRoadsignAttrFlags
+{
+    uint16 nNumLines : 2;
+    uint16 nNumLetters : 2;
+    uint16 nPaletteID : 2;
+};
+
+struct CRoadsignAttr
+{
+    float width;
+    float height;
+    float rotX;
+    float rotY;
+    float rotZ;
+    union
+    {
+        uint16 flags;
+        CRoadsignAttrFlags rsFlags;
+    };
+    char *textTabPtr;
+    RpAtomic *m_rsAtomic;
+};
+
+struct CTriggerPointAttr
+{
+    Int32 Index;
+};
+
+struct CCoverPointAttr
+{
+    float DirOfCoverX;
+    float DirOfCoverY;
+    Int8 Usage;
+};
+
+struct CEscalatorAttr
+{
+    float Coors1X;
+    float Coors1Y;
+    float Coors1Z;
+    float Coors2X;
+    float Coors2Y;
+    float Coors2Z;
+    float Coors3X;
+    float Coors3Y;
+    float Coors3Z;
+    bool bGoingUp;
+};
+
 class C2dEffect
 {
 public:
@@ -75,9 +181,132 @@ public:
     uint8 m_type;
     union
     {
-        // the other attributes (CLightAttr, the largest, CParticleAttr, ...) aren't written yet
         CLightAttr l;
+        CParticleAttr p;
         CPedQueueAttr q;
-        uint8 m_size[0x30];
+        CInteriorAttr i;
+        CEntryExitAttr e;
+        CRoadsignAttr rs;
+        CTriggerPointAttr t;
+        CCoverPointAttr c;
+        CEscalatorAttr es;
     } attr;
+    void Shutdown();
+    static bool PluginAttach();
+    static uint16 Roadsign_GetNumLinesFromFlags(CRoadsignAttrFlags rsFlags);
+    static uint16 Roadsign_GetNumLettersFromFlags(CRoadsignAttrFlags rsFlags);
+    static uint16 Roadsign_GetPaletteIDFromFlags(CRoadsignAttrFlags rsFlags);
 };
+
+class CEffectUserList
+{
+public:
+    int m_userTypes[4];
+    int m_userTypesByPedType[4];
+    bool m_bUseList;
+    CEffectUserList() { Flush(); }
+    ~CEffectUserList() {}
+    void Flush();
+};
+
+class CScriptedEffectPair
+{
+public:
+    int m_iEffect1;
+    int m_iWaitingTask1;
+    int m_iPartnerTask1;
+    int m_iPartnerUseMode1;
+    int m_iEffect2;
+    int m_iWaitingTask2;
+    int m_iPartnerTask2;
+    int m_iPartnerUseMode2;
+    bool m_bUsePartnerImmediately;
+    CScriptedEffectPair();
+    ~CScriptedEffectPair();
+    void Flush();
+};
+
+class CScriptedEffectPairs
+{
+public:
+    int m_iNoOfPairs;
+    CScriptedEffectPair m_pairs[4];
+    CScriptedEffectPairs();
+    ~CScriptedEffectPairs();
+    void AddPair(const CScriptedEffectPair &a);
+    void Flush();
+};
+
+class CScripted2dEffects
+{
+public:
+    static bool ms_activated[64];
+    static UInt16 ScriptReferenceIndex[64];
+    static int ms_effectSequenceTaskIDs[64];
+    static CEffectUserList ms_userLists[64];
+    static C2dEffect ms_effects[64];
+    static CScriptedEffectPairs ms_effectPairs[64];
+    static bool ms_useAgainFlags[64];
+    static float ms_radii[64];
+    static const CScriptedEffectPairs &GetEffectPairs(const C2dEffect *pEffect);
+    static int32 AddScripted2DEffect(const float fRadius);
+    static void ReturnScripted2DEffect(int32 id);
+    static int GetIndex(const C2dEffect *pEffect);
+    static void Init();
+};
+
+inline void C2dEffect::Shutdown()
+{
+    if (m_type == ET_LIGHT)
+    {
+        if (attr.l.m_pCoronaTex)
+        {
+            RwTextureDestroy(attr.l.m_pCoronaTex);
+            attr.l.m_pCoronaTex = NULL;
+        }
+
+        if (attr.l.m_pShadowTex)
+        {
+            RwTextureDestroy(attr.l.m_pShadowTex);
+            attr.l.m_pShadowTex = NULL;
+        }
+    }
+    else if (m_type == ET_ROADSIGN)
+    {
+        if (attr.rs.textTabPtr)
+        {
+            CMemoryMgr::Free(attr.rs.textTabPtr);
+            attr.rs.textTabPtr = NULL;
+        }
+
+        if (attr.rs.m_rsAtomic)
+        {
+            DESTROYATOMIC(attr.rs.m_rsAtomic);
+            attr.rs.m_rsAtomic = NULL;
+        }
+    }
+}
+
+inline void CEffectUserList::Flush()
+{
+    for (int i = 0; i < 4; i++)
+    {
+        m_userTypes[i] = -1;
+        m_userTypesByPedType[i] = -1;
+    }
+    m_bUseList = false;
+}
+
+extern RwInt32 g2dEffectPluginOffset;
+
+inline uint32 RpGeometryGetNum2dEffects(RpGeometry *pGeom)
+{
+    uint32 *pData = *RWPLUGINOFFSET(uint32 *, pGeom, g2dEffectPluginOffset);
+    return pData ? *pData : 0;
+}
+
+inline C2dEffect *RpGeometryGet2dEffect(RpGeometry *pGeom, uint32 index)
+{
+    uint8 *pData = *RWPLUGINOFFSET(uint8 *, pGeom, g2dEffectPluginOffset);
+    return &((C2dEffect *)(pData + 4))[index];
+}

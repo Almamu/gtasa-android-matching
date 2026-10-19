@@ -12,3 +12,13 @@ typedef struct
 } VertexBuffer;
 
 extern VertexBuffer TempVertexBuffer;
+// defined in Sprite.cpp
+extern RwImVertexIndex TempBufferRenderIndexList[4096];
+extern Int32 TempBufferIndicesStored;
+extern Int32 TempBufferVerticesStored;
+
+class CSprite
+{
+public:
+    static bool CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, float *pScaleY, bool ClipFarPlane, bool ClipNearPlane);
+};

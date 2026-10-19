@@ -24,4 +24,4 @@ first for the environment (NixOS: run everything through `direnv exec .`).
    `config/nonmatching.csv`.
 7. **Done**: `make` prints `build/libGTASA.so: identical to the original`; header checks pass; general findings in
    `docs/headers.md` (or the doc they belong to) and a `docs/journal.md` entry; commit (with the attribution lines
-   the session requires), push, open the PR referencing the issue. Don't merge unless the user says so.
+   the session requires), push, open the PR referencing the issue, then merge it with a merge commit (`docs/workflow.md`).

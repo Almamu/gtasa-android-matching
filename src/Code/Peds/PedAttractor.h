@@ -312,6 +312,9 @@ private:
     const CPedAttractor *GetRelevantAttractor(const CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity, const SArray<CPedAttractor *> &attractors) const;
     CPedAttractorManager();
 };
+// defined in PedAttractor.cpp
+CPedAttractorManager *GetPedAttractorManager();
+
 
 class CPedAttractorPedPlacer
 {

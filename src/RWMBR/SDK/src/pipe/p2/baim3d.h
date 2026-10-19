@@ -41,3 +41,6 @@ RwBool RwIm3DRenderIndexedPrimitive(RwPrimitiveType primType, RwImVertexIndex *i
         tempV3d.z = (imz);                       \
         (vert)->position = tempV3d;              \
     } while (0)
+
+#define RwIm3DVertexSetU(vert, imu) ((vert)->texCoords.u = (imu))
+#define RwIm3DVertexSetV(vert, imv) ((vert)->texCoords.v = (imv))

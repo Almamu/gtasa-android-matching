@@ -1,0 +1,67 @@
+#include "mblur.h"
+#include "color.h"
+#include "../Core/Timer.h"
+
+bool CMBlur::BlurOn = true;
+RwRaster *CMBlur::pFrontBuffer;
+float CMBlur::Drunkness;
+bool CMBlur::ms_bJustInitialised;
+int32 CMBlur::pBufVertCount;
+
+static CRGBA drunkColor(128, 128, 128, 255);
+
+CMBlur::CMBlur()
+{
+    pFrontBuffer = NULL;
+}
+
+CMBlur::~CMBlur()
+{
+    MotionBlurClose();
+}
+
+void CMBlur::CreateImmediateModeData(RwCamera *camera, RwRect *rect)
+{
+}
+
+void CMBlur::CreateImmediateModeData(RwCamera *camera, RwRect *rect, RwIm2DVertex *vertex, RwRGBA col, float du, float dv, float dU, float dV, float ZValue, RwBool Mask)
+{
+}
+
+void CMBlur::OverlayRender(RwCamera *camera, RwRaster *ras, RwRGBA col, int Type, int ExtraAlpha)
+{
+}
+
+void CMBlur::OverlayRenderFx(RwCamera *camera, RwRaster *ras)
+{
+}
+
+void CMBlur::MotionBlurRender(RwCamera *camera, RwUInt32 m_BlurRed, RwUInt32 m_BlurGreen, RwUInt32 m_BlurBlue, RwUInt32 alpha, int BlurType, RwUInt32 AddAlpha)
+{
+}
+
+RwBool CMBlur::MotionBlurOpen(RwCamera *camera)
+{
+    return TRUE;
+}
+
+RwBool CMBlur::MotionBlurClose()
+{
+    return TRUE;
+}
+
+void CMBlur::SetDrunkBlur(float value)
+{
+    if (value > 1.0f)
+        value = 1.0f;
+    if (value < 0.0f)
+        value = 0.0f;
+
+    Drunkness = value;
+}
+
+void CMBlur::ClearDrunkBlur()
+{
+    CTimer::SetTimeScale(1.0f);
+    Drunkness = 0.0f;
+}
