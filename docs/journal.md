@@ -24,6 +24,8 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
   `lib/armeabi-v7a`.
 - Out-of-line copies of inline functions reach their file through `DW_AT_abstract_origin`, not
   `DW_AT_specification`.
+- decompilati.onl's GitHub App only parses objdiff's report format from artifacts, and only imports into projects
+  whose dashboard artifact setting names the artifact (or is `*`). The report is now objdiff's format by default.
 
 **Decided**
 

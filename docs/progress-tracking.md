@@ -62,7 +62,11 @@ function is declared in, and sourceable third-party files are excluded.
 
 ## Reporting
 
-`tools/report.py` writes the report in decompilati.onl's own JSON format (not objdiff's):
+`tools/report.py` writes the report in **objdiff's report format** by default, because that's the only format
+decompilati.onl's GitHub App reads from an artifact (`src/github_app.rs` in its source parses `objdiff::Report`). It
+has one category per top-level area (Game, RenderWare, Platform) and one unit per file, named by its path in the area
+(`Renderer/birds.cpp`). The site turns that into two levels of areas. `--format native` writes decompilati.onl's own
+format instead, with the full three-level tree, for the API. What it counts:
 
 - **Functions:** every function symbol of the original by its size, one per address. Each is assigned to the
   original object whose code ranges hold it (`config/units.csv`), and through it to an area.
@@ -74,8 +78,10 @@ function is declared in, and sourceable third-party files are excluded.
 - **Linked:** `code.linked` counts the units built entirely from `src/`, with nothing taken from the original.
 - **Not counted yet:** units in `wip/` (they aren't built, so nothing checks them) and `data`.
 
-Areas: Game by directory, then file; RenderWare by SDK directory, then file; Platform as OSWrapper, NVIDIA and
-OpenAL. That's three levels and ~635 areas, within the site's limits (4 levels, 2000 areas).
+In the native format the areas go Game by directory, then file; RenderWare by SDK directory, then file; Platform as
+OSWrapper, NVIDIA and OpenAL. That's three levels and ~635 areas, within the site's limits (4 levels, 2000 areas). In
+objdiff's format, `non_matching` travels as `fuzzy_match_percent` (matched plus non-matching bytes over the total),
+which the site turns back into bytes exactly.
 
 **Sending it: the GitHub App, no API key** (user decision). decompilati.onl's GitHub App imports every
 `<version>_report` artifact of each successful workflow run on the default branch, at the run's commit.
@@ -102,4 +108,5 @@ Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([report format]
   and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` repository secrets. The first CI run built identical
 - [ ] Register the project on decompilati.onl (needs a cover image); the repository is private, so it's added by
   name once the GitHub App is installed on it
-- [ ] Install the GitHub App on the repository and check that the first run on `main` gets imported
+- [ ] Install the GitHub App on the repository, set the project's artifact setting on the dashboard to
+  `armv7_report` (or `*`; empty imports nothing), and check that a run on `main` gets imported
