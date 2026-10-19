@@ -1087,15 +1087,17 @@ bool CPedDamageResponseCalculator::ComputeWillForceDeath(CPed *pVictim, CPedDama
         else
             nExpHitChance = CGeneral::GetRandomNumber() & 7;
         if (pVictim->m_nPedFlags.bInVehicle && pVictim->m_pMyVehicle && !pVictim->IsPlayer() && !pVictim->m_nPedFlags.bNoCriticalHits)
-            bWillForceDeath = m_eHitZone == PED_SPHERE_HEAD;
+            return m_eHitZone == PED_SPHERE_HEAD;
         else if (!pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
         {
             CPlayerPedData *pPlayerData = ((CPed *)m_pInflictor)->GetPlayerData();
-            if (pPlayerData->m_nTargetBone == 5 || nExpHitChance == 0 || pPlayerData->m_bFreeAiming)
-                bWillForceDeath = m_eHitZone == PED_SPHERE_HEAD;
+            if (pPlayerData->m_nTargetBone == 5 || nExpHitChance == 0)
+                return m_eHitZone == PED_SPHERE_HEAD;
+            else if (pPlayerData->m_bFreeAiming)
+                return m_eHitZone == PED_SPHERE_HEAD;
         }
         else if (nExpHitChance == 0)
-            bWillForceDeath = m_eHitZone == PED_SPHERE_HEAD;
+            return m_eHitZone == PED_SPHERE_HEAD;
         break;
     }
     case WEAPONTYPE_GRENADE:
@@ -1104,7 +1106,7 @@ bool CPedDamageResponseCalculator::ComputeWillForceDeath(CPed *pVictim, CPedDama
     case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
     case WEAPONTYPE_EXPLOSION:
         if (CLocalisation::KillPeds() && !pVictim->IsPlayer() && !pVictim->m_nPedFlags.bInVehicle && m_fRawDamage + 1.0f > pVictim->m_nHealth)
-            bWillForceDeath = true;
+            return true;
         break;
     case WEAPONTYPE_KATANA:
         if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
@@ -1113,9 +1115,9 @@ bool CPedDamageResponseCalculator::ComputeWillForceDeath(CPed *pVictim, CPedDama
             if (pPed->GetPedIntelligence()->GetTaskFighting() && pPed->GetPedIntelligence()->GetTaskFighting()->GetCurrentCombo() == 11)
             {
                 if (pPed->GetPedIntelligence()->GetTaskFighting()->GetCurrentMove() == 2 && (CGeneral::GetRandomNumber() & 1))
-                    bWillForceDeath = true;
+                    return true;
                 else if (!(CGeneral::GetRandomNumber() & 7))
-                    bWillForceDeath = true;
+                    return true;
             }
         }
         break;
