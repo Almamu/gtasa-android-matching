@@ -4,6 +4,8 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
+#include "../../RWMBR/SDK/src/plcore/bacolor.h"
+#include "../../RWMBR/SDK/src/batextur.h"
 
 enum e2dEffectType
 {
@@ -34,6 +36,26 @@ enum ePedQueueType
     MAX_NUM_QUEUE_TYPES,
 };
 
+struct CLightAttr
+{
+    RwRGBA_Base m_colour;
+    float m_lodDistance;
+    float m_size;
+    float m_coronaSize;
+    float m_shadowSize;
+    uint16 m_flags;
+    uint8 m_flashiness;
+    uint8 m_reflectionType;
+    uint8 m_lensFlareType;
+    uint8 m_shadowAlpha;
+    uint8 m_shadowDepth;
+    int8 m_lightDirX;
+    int8 m_lightDirY;
+    int8 m_lightDirZ;
+    RwTexture *m_pCoronaTex;
+    RwTexture *m_pShadowTex;
+};
+
 struct CPedQueueAttr
 {
     RwV3d m_queueDir;
@@ -54,6 +76,7 @@ public:
     union
     {
         // the other attributes (CLightAttr, the largest, CParticleAttr, ...) aren't written yet
+        CLightAttr l;
         CPedQueueAttr q;
         uint8 m_size[0x30];
     } attr;

@@ -1,0 +1,80 @@
+// Partial: from the DWARF; declarations are added as decompiled units need them.
+#pragma once
+
+#include "../Core/dma.h"
+#include "../Maths/Vector.h"
+#include "../../OSWrapper/arch64define.h"
+#include "../../RWMBR/SDK/src/batextur.h"
+
+class CEntity;
+class CRegisteredCorona;
+class CVector;
+
+struct CFlareDefinition
+{
+    float Position;
+    float Size;
+    Int16 RedMult;
+    Int16 GreenMult;
+    Int16 BlueMult;
+    Int16 IntensityMult;
+    Int16 Sprite;
+};
+
+class CRegisteredCorona
+{
+public:
+    CVector Coordinates;
+    u_native Identifier;
+    RwTexture *pTex;
+    float Size;
+    float NormalAngle;
+    float Range;
+    float PullTowardsCam;
+    float HeightAboveGround;
+    float FadeSpeed;
+    UInt8 Red;
+    UInt8 Green;
+    UInt8 Blue;
+    UInt8 Intensity;
+    UInt8 FadedIntensity;
+    UInt8 RegisteredThisFrame;
+    UInt8 FlareType;
+    UInt8 ReflectionType;
+    UInt8 LOSCheck : 1;
+    UInt8 OffScreen : 1;
+    UInt8 JustCreated;
+    UInt8 NeonFade : 1;
+    UInt8 OnlyFromBelow : 1;
+    UInt8 bHasValidHeightAboveGround : 1;
+    UInt8 WhiteCore : 1;
+    UInt8 bIsAttachedToEntity : 1;
+    CEntity *pEntityAttachedTo;
+    void Update();
+};
+
+class CCoronas
+{
+public:
+    static float LightsMult;
+    static float ScreenMult;
+    static float SunScreenX;
+    static float SunScreenY;
+    static bool SunBlockedByClouds;
+    static Int32 bChangeBrightnessImmediately;
+    static UInt32 MoonSize;
+    static Int32 NumCoronas;
+    static CRegisteredCorona aCoronas[64];
+    static void Update();
+    static void Render();
+    static void RenderReflections();
+    static void RenderOutGeometryBufferForReflections();
+    static void RenderSunReflection();
+    static void Init();
+    static void Shutdown();
+    static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity, const CVector &Coors, float Size, float Range, UInt8 CoronaType, UInt8 FlareType, UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade, float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow, bool bWhiteCore);
+    static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity, const CVector &Coors, float Size, float Range, RwTexture *pCoronaTex, UInt8 FlareType, UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade, float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow, bool bWhiteCore);
+    static void UpdateCoronaCoors(UInt32 ID, const CVector &Coors, float Range, float fNormalAngle);
+    static void DoSunAndMoon();
+    static Int32 NumFreeCoronas();
+};

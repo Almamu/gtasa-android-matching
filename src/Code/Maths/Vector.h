@@ -47,11 +47,13 @@ public:
         z *= f;
         return *this;
     }
+    // the DWARF records a local oof in its inlined copies (CTrafficLights::DisplayActualLight)
     CVector &operator/=(float f)
     {
-        x /= f;
-        y /= f;
-        z /= f;
+        float oof = 1.0f / f;
+        x *= oof;
+        y *= oof;
+        z *= oof;
         return *this;
     }
 

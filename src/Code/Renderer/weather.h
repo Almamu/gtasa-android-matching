@@ -7,6 +7,7 @@ class CWeather
 {
 public:
     static float Rain;
+    static float TrafficLightsBrightness;
     // the body is from its inlined copies (CEventAttractor::AffectsPed)
     static bool IsRaining() { return Rain >= 0.2f; }
 };
