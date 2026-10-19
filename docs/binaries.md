@@ -106,10 +106,11 @@ Split by origin, from `tools/cu_coverage.py` (which assigns every function to th
 
 | Origin | Functions | Bytes | Counted in progress |
 |---|---|---|---|
-| Game (`C:/Projects/GTASANew/Code`) | 13,357 | 3,561,674 | Yes |
+| Game (`C:/Projects/GTASANew/Code`) | 13,318 | 3,553,956 | Yes |
 | RenderWare mobile (`RWMBR`, without libpng/zlib) | 1,905 | 355,236 | Yes, as its own area |
 | Platform: War Drum OS wrapper, plus third-party code with no available source (NVIDIA NvEvent, modified NVIDIA file helpers, OpenAL `alConfigMob.c`) | 459 | 70,496 | Yes |
 | Third-party libraries with available source | 1,477 | 491,788 | No, built from source. See [third-party.md](third-party.md) |
+| NDK libraries: libandroid_support (musl stdio and multibyte) and libgcc's `_arm_cmpdf2` | 39 | 7,718 | No, the NDK's own code. Counted as Game until 2026-10-20 (`tools/report.py` found it) |
 | CRT stubs (no compile unit) | 3 | 60 | No |
 | **Total** | **17,201** | **4,479,254** | |
 

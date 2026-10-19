@@ -3,7 +3,9 @@
 Progress is published on [decompilati.onl](https://decompilati.onl). This document describes what we measure and
 how it gets reported.
 
-**Status:** not set up yet. The project isn't registered, and there's no report generator yet.
+**Status:** the report generator (`tools/report.py`, `make report`) and the CI workflow
+(`.github/workflows/build.yml`) are written; a clean run of both was tested locally. Not live yet: the APK isn't hosted
+for CI, the project isn't registered and the GitHub App isn't installed (see the checklist at the end).
 
 ## What we measure
 
@@ -11,7 +13,7 @@ Primary target: `lib/armeabi-v7a/libGTASA.so`. Measured in **bytes of code**, us
 
 | Field | Meaning for this project |
 |---|---|
-| `code.total` | Size of all functions we decompile. Baseline: **3,987,406 bytes** in 15,721 functions (see [binaries.md](binaries.md#code-size-armv7)) |
+| `code.total` | Size of all functions we decompile. Baseline: **3,979,688 bytes** in 15,682 functions (see [binaries.md](binaries.md#code-size-armv7)); the first figure, 3,987,406 bytes in 15,721, wrongly counted 39 NDK library functions |
 | `code.matching` | Size of functions whose compiled code is identical to the original |
 | `code.non_matching` | Size of functions that are decompiled and functionally equivalent, but don't match yet |
 | `code.linked` | Size of compile units that are fully matching and linked from our source alone |
@@ -60,30 +62,43 @@ function is declared in, and sourceable third-party files are excluded.
 
 ## Reporting
 
-Two options, depending on the diffing tool we pick:
+`tools/report.py` writes the report in decompilati.onl's own JSON format (not objdiff's):
 
-1. **objdiff report.** If we use objdiff, send its `report.json` unchanged (`progress_categories` become areas), or
-   let the decompilati.onl GitHub App import a `<version>_report` workflow artifact.
-2. **Custom report.** A script builds the JSON directly, from the DWARF compile units and our diff results.
+- **Functions:** every function symbol of the original by its size, one per address. Each is assigned to the
+  original object whose code ranges hold it (`config/units.csv`), and through it to an area.
+- **The two unity builds:** `OSWrapperInt.cpp` and `OpenALSoftInt.c` are split by the file the DWARF says each
+  function was defined in. The DWARF pass takes ~15 s.
+- **Matching:** a function is `matching` when its unit builds from `src/` and it isn't listed in
+  `config/nonmatching.csv`. The listed ones are `non_matching`: decompiled, same size, taken from the original.
+  This is only true after `make` reported the library identical, so `make report` depends on the compare.
+- **Linked:** `code.linked` counts the units built entirely from `src/`, with nothing taken from the original.
+- **Not counted yet:** units in `wip/` (they aren't built, so nothing checks them) and `data`.
 
-Either way, CI sends it from the main branch only:
+Areas: Game by directory, then file; RenderWare by SDK directory, then file; Platform as OSWrapper, NVIDIA and
+OpenAL. That's three levels and ~635 areas, within the site's limits (4 levels, 2000 areas).
 
-```sh
-curl -X POST "https://decompilati.onl/api/v1/progress?commit=$GITHUB_SHA" \
-  -H "Authorization: Bearer $DECOMP_API_KEY" \
-  -H "Content-Type: application/json" \
-  --data @report.json
-```
+**Sending it: the GitHub App, no API key** (user decision). decompilati.onl's GitHub App imports every
+`<version>_report` artifact of each successful workflow run on the default branch, at the run's commit.
+`.github/workflows/build.yml` does this:
 
-The API key is shown once when the project is registered. Store it as the `DECOMP_API_KEY` CI secret.
+1. It downloads the APK from a password-protected location (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`).
+2. It keeps only `lib/armeabi-v7a/*.so`; the relink needs `libOpenAL32.so` and `libImmEmulatorJ.so` too.
+3. It runs `make report` in `nix/ci-shell.nix`: devenv's tools without Ghidra and the like, on devenv's pinned
+   nixpkgs.
+4. On a push to `main`, it uploads `build/report.json` as the `armv7_report` artifact.
 
-Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([getting started](https://decompilati.onl/docs/getting-started),
-[report format](https://decompilati.onl/docs/report-format), [objdiff](https://decompilati.onl/docs/objdiff)).
+Pull requests run the same build and compare but upload nothing. A run whose library differs fails before the report
+step, so a broken `main` reports nothing. Past runs can be imported from the project dashboard ("Import history from
+GitHub Actions") while GitHub keeps their artifacts (90 days).
+
+Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([report format](https://decompilati.onl/docs/report-format),
+[objdiff & GitHub App](https://decompilati.onl/docs/objdiff)).
 
 ## Setup checklist
 
-- [ ] Create a public GitHub repository for the project (needed for the GitHub App, history import and commit lists)
-- [ ] Register the project on decompilati.onl (needs a cover image) and save the API key as a CI secret
-- [ ] Write the report generator
-- [ ] Add the CI step
-- [ ] Send a first report (0% matching) to establish the baseline
+- [x] Write the report generator (`tools/report.py`, `make report`)
+- [x] Add the CI workflow (`.github/workflows/build.yml`)
+- [ ] Host the APK behind a password and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` repository secrets
+- [ ] Register the project on decompilati.onl (needs a cover image); the repository is private, so it's added by
+  name once the GitHub App is installed on it
+- [ ] Install the GitHub App on the repository and check that the first run on `main` gets imported

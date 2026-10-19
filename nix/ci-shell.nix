@@ -1,0 +1,36 @@
+# The build's tools without the reverse-engineering ones (Ghidra, jadx...): what CI needs to run `make` and
+# tools/report.py. Mirrors devenv.nix, on the nixpkgs devenv.lock pins; keep the two in step.
+#
+#   nix-shell nix/ci-shell.nix --run make
+{ pkgs ? import (builtins.fetchTarball {
+    url = "https://github.com/cachix/devenv-nixpkgs/archive/760b85220489f69855e6df78a6d1dad5873f8bf6.tar.gz";
+    sha256 = "sha256-4AdYH2HoD21mys5lk9NoDcM2Z7iPeEUjxJeGE3Pw278=";
+  }) { } }:
+
+let
+  ndk = pkgs.callPackage ./android-ndk-r15c.nix { };
+  ndkRoot = "${ndk}/share/android-ndk";
+  ndkLlvm = "${ndkRoot}/toolchains/llvm/prebuilt/linux-x86_64/bin";
+  ndkClang = pkgs.writeShellScriptBin "ndk-clang" ''exec ${ndkLlvm}/clang "$@"'';
+  ndkClangxx = pkgs.writeShellScriptBin "ndk-clang++" ''exec ${ndkLlvm}/clang++ "$@"'';
+in
+pkgs.mkShell {
+  packages = with pkgs; [
+    ndkClang
+    ndkClangxx
+    unzip
+    binutils
+    gnumake
+    curl
+    llvmPackages.llvm
+    (python3.withPackages (ps: with ps; [ pyelftools capstone ]))
+  ];
+
+  LC_ALL = "C";
+  ANDROID_NDK_HOME = ndkRoot;
+  ANDROID_NDK_ROOT = ndkRoot;
+
+  shellHook = ''
+    export PATH="$PATH:${ndkRoot}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin"
+  '';
+}

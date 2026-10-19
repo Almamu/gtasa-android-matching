@@ -61,7 +61,11 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
   users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
   `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`. Headers under `src/` are hand-written and partial.
-- **Not started:** progress reporting to decompilati.onl, the PC port.
+- **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`). CI
+  (`.github/workflows/build.yml`) builds, compares and, on `main`, uploads it as the `armv7_report` artifact for
+  decompilati.onl's GitHub App. Waiting on the user: hosting the APK for CI (secrets `APK_URL`, `APK_USER`,
+  `APK_PASSWORD`), registering the project, installing the app (`docs/progress-tracking.md`).
+- **Not started:** the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),
@@ -78,6 +82,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   only). `$ANDROID_NDK_HOME` points at NDK r15c.
 - **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
   (native libraries extracted from the APK). Everything under `build/` is generated.
+- **CI** uses `nix/ci-shell.nix` (devenv's build tools without Ghidra and the like, same nixpkgs pin): `nix-shell
+  nix/ci-shell.nix --run make`. Keep it in step with `devenv.nix`.
 - Git repo: `git@github.com:Almamu/gtasa-android-matching.git` (private), branch `main`. Commit or push only when the user asks. The user's global gitignore excludes `.envrc`; it's force-added here, keep it tracked.
 
 ## Tools
@@ -91,6 +97,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
 | `tools/chunks.py [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. See `docs/workflow.md` |
+| `make report` / `tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json --summary` | The decompilati.onl progress report: functions by size, per area, matching when their unit builds from `src/` (only valid after `make` is identical) |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
 | `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
@@ -157,7 +164,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
   verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
   modified NVIDIA file helpers and OpenAL's `alConfigMob.c` under Platform. Details in `docs/third-party.md`.
-- **Progress is tracked on decompilati.onl** (the user's own site). Not registered yet.
+- **Progress is tracked on decompilati.onl** (the user's own site), through its GitHub App importing the CI's
+  `armv7_report` artifact, not with an API key (user decision). Not registered yet.
 
 ## Keeping the docs current
 
