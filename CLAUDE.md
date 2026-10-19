@@ -37,8 +37,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (6):** `Collision/ColLine`, `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`,
-  `Renderer/rubbish`, `Vehicles/cranes` (under `src/Code/`) build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
+- **Decompiled units (13):** the six `Code/Maths` units, `Collision/ColLine`, `Audio/AEStreamingDecoder`,
+  `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes` (under `src/Code/`)
+  build into the byte-identical library. Header chunks done: maths (#1), RenderWare types (#2) (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
   groups, so inline copies are discarded as in the original). Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):

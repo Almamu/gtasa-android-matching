@@ -1,0 +1,79 @@
+#pragma once
+
+#include <stdarg.h>
+#include <stddef.h>
+#include "../../os/mbr/ostypes.h"
+
+typedef int (*vecSprintfFunc)(RwChar *, const RwChar *, ...);
+
+typedef int (*vecVsprintfFunc)(RwChar *, const RwChar *, va_list);
+
+typedef RwChar *(*vecStrcpyFunc)(RwChar *, const RwChar *);
+
+typedef RwChar *(*vecStrncpyFunc)(RwChar *, const RwChar *, size_t);
+
+typedef RwChar *(*vecStrcatFunc)(RwChar *, const RwChar *);
+
+typedef RwChar *(*vecStrncatFunc)(RwChar *, const RwChar *, size_t);
+
+typedef RwChar *(*vecStrrchrFunc)(const RwChar *, int);
+
+typedef RwChar *(*vecStrchrFunc)(const RwChar *, int);
+
+typedef int (*vecStrcmpFunc)(const RwChar *, const RwChar *);
+
+typedef int (*vecStricmpFunc)(const RwChar *, const RwChar *);
+
+typedef size_t (*vecStrlenFunc)(const RwChar *);
+
+typedef RwChar *(*vecStruprFunc)(RwChar *);
+
+typedef RwChar *(*vecStrlwrFunc)(RwChar *);
+
+typedef RwChar *(*vecStrtokFunc)(RwChar *, const RwChar *);
+
+typedef int (*vecSscanfFunc)(const RwChar *, const RwChar *, ...);
+
+typedef struct RwStringFunctions RwStringFunctions;
+
+struct RwStringFunctions
+{
+    vecSprintfFunc vecSprintf;
+    vecVsprintfFunc vecVsprintf;
+    vecStrcpyFunc vecStrcpy;
+    vecStrncpyFunc vecStrncpy;
+    vecStrcatFunc vecStrcat;
+    vecStrncatFunc vecStrncat;
+    vecStrrchrFunc vecStrrchr;
+    vecStrchrFunc vecStrchr;
+    vecStrcmpFunc vecStrcmp;
+    vecStricmpFunc vecStricmp;
+    vecStrlenFunc vecStrlen;
+    vecStruprFunc vecStrupr;
+    vecStrlwrFunc vecStrlwr;
+    vecStrtokFunc vecStrtok;
+    vecSscanfFunc vecSscanf;
+};
+
+// functions (defined in rwstring.cpp)
+typedef union RwPtrChar RwPtrChar;
+
+union RwPtrChar
+{
+    RwChar *ptrChar;
+    const RwChar *constptrChar;
+};
+
+static int StrICmp(const RwChar *s1, const RwChar *s2);
+
+static RwChar *StrUpr(RwChar *s);
+
+static RwChar *StrLwr(RwChar *s);
+
+static RwChar *StrChr(const RwChar *s, int c);
+
+static RwChar *StrRChr(const RwChar *s, int c);
+
+RwBool _rwStringOpen();
+
+void _rwStringClose();
