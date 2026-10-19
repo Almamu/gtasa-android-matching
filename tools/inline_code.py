@@ -29,6 +29,7 @@ def copies(binary, names):
     def flush():
         if cur and cur[0] == "DW_TAG_inlined_subroutine" and cur[2].get("origin") in out:
             r = cur[2].get("ranges") or ([cur[2]["lo"]] if "lo" in cur[2] else [])
+            r = [(lo, hi) for lo, hi in r if lo and hi > lo]  # drop empty ranges (code optimized away)
             if r:
                 out[cur[2]["origin"]].append((func, r))
 

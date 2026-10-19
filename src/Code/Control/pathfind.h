@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+#include "../Maths/Vector.h"
 #include "../Core/dma.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 
@@ -28,21 +30,35 @@ struct CNodesSwitchedOnOrOff
     bool bCars;
 };
 
+#define EMPTY_NODE_REGION 0xffff
+#define EMPTY_LINK_ADDRESS 0xffff
+
 class CNodeAddress
 {
     UInt16 Region;
     UInt16 Index;
 public:
-    CNodeAddress();
-    UInt32 GetRegion() const;
-    UInt32 GetIndex() const;
-    void Set(UInt32 ArgRegion, UInt32 ArgIndex);
-    void SetEmpty();
-    bool IsEmpty() const;
+    CNodeAddress() { SetEmpty(); }
+    UInt32 GetRegion() const { return Region; }
+    UInt32 GetIndex() const { return Index; }
+    void Set(UInt32 ArgRegion, UInt32 ArgIndex)
+    {
+        Region = ArgRegion;
+        Index = ArgIndex;
+    }
+    void SetEmpty() { Region = EMPTY_NODE_REGION; }
+    bool IsEmpty() const { return Region == EMPTY_NODE_REGION; }
     bool IsInterior();
-    bool operator==(const CNodeAddress &Other) const;
-    bool operator!=(const CNodeAddress &Other) const;
-    bool operator<(const CNodeAddress &Other) const;
+    bool operator==(const CNodeAddress &Other) const { return Region == Other.Region && Index == Other.Index; }
+    bool operator!=(const CNodeAddress &Other) const { return Region != Other.Region || Index != Other.Index; }
+    bool operator<(const CNodeAddress &Other) const
+    {
+        if (Region < Other.Region)
+            return true;
+        if (Region == Other.Region)
+            return Index < Other.Index;
+        return false;
+    }
     bool operator<=(const CNodeAddress &) const;
     bool operator>(const CNodeAddress &) const;
     bool operator>=(const CNodeAddress &) const;
@@ -52,14 +68,14 @@ class CLinkAddress
 {
     UInt16 Address;
 public:
-    CLinkAddress();
-    UInt32 GetRegion() const;
-    UInt32 GetIndex() const;
+    CLinkAddress() { SetEmpty(); }
+    UInt32 GetRegion() const { return Address >> 10; }
+    UInt32 GetIndex() const { return Address & 0x3ff; }
     void Set(UInt32, UInt32);
-    void SetEmpty();
-    bool IsEmpty() const;
-    bool operator==(const CLinkAddress &Other);
-    bool operator!=(const CLinkAddress &Other);
+    void SetEmpty() { Address = EMPTY_LINK_ADDRESS; }
+    bool IsEmpty() const { return Address == EMPTY_LINK_ADDRESS; }
+    bool operator==(const CLinkAddress &Other) { return Address == Other.Address; }
+    bool operator!=(const CLinkAddress &Other) { return Address != Other.Address; }
 };
 
 class CPathNode
@@ -89,14 +105,24 @@ public:
     UInt8 Density : 4;
     UInt8 SpecialFunction : 4;
     CPathNode();
-    CPathNode *GetPrevious();
-    CPathNode *GetNext();
-    void SetPrevious(CPathNode *pPtr);
-    void SetNext(CPathNode *pPtr);
-    void SetCoors(float X, float Y, float Z);
+    CPathNode *GetPrevious() { return pPrevious; }
+    CPathNode *GetNext() { return pNext; }
+    void SetPrevious(CPathNode *pPtr) { pPrevious = pPtr; }
+    void SetNext(CPathNode *pPtr) { pNext = pPtr; }
+    void SetCoors(float X, float Y, float Z)
+    {
+        CoorsX = X * 8.0f;
+        CoorsY = Y * 8.0f;
+        CoorsZ = Z * 8.0f;
+    }
     void SetCoors(CVector);
-    CVector GetCoors();
-    void GetCoors(CVector &v) const;
+    CVector GetCoors() { return CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
+    void GetCoors(CVector &v) const
+    {
+        v.x = CoorsX / 8.0f;
+        v.y = CoorsY / 8.0f;
+        v.z = CoorsZ / 8.0f;
+    }
 };
 
 class CCarPathLink
@@ -117,9 +143,9 @@ public:
     float OneWayLaneOffset();
     void SetCoorsX(float);
     void SetCoorsY(float);
-    float GetCoorsX();
-    float GetCoorsY();
-    CVector GetCoors();
+    float GetCoorsX() { return CoorsX / 8.0f; }
+    float GetCoorsY() { return CoorsY / 8.0f; }
+    CVector GetCoors() { return CVector(GetCoorsX(), GetCoorsY(), 0.0f); }
 };
 
 class CPathFind
@@ -179,7 +205,7 @@ public:
     Int32 FindNodeNearCoors(CVector, UInt8, float, float);
     float FindNodeOrientationForCarPlacement(CNodeAddress CarNode);
     float FindNodeOrientationForCarPlacementFacingDestination(CNodeAddress CarNode, float DestX, float DestY, bool bTowardsDest);
-    Int16 FindHashValue(Int32 Dist);
+    Int16 FindHashValue(Int32 Dist) { return Dist & 511; }
     void FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNodeAddress *pCurrentNode, CNodeAddress *pResultNode, UInt8 Direction, UInt8 *pDirectionFound);
     UInt8 GenerateCarCreationCoors(float, float, float, float, float, float, bool, CVector *, CNodeAddress *, CNodeAddress *, float *, bool);
     UInt8 GeneratePedCreationCoors(float CentreX, float CentreY, float MinRad, float MaxRad, float MinRadClose, float MaxRadClose, CVector *pResult, CNodeAddress *pFromNode, CNodeAddress *pToNode, float *pFraction, bool bIncludeSwitchedOffs, CMatrix *pInvCam);
@@ -224,10 +250,10 @@ public:
     bool Load();
     CVector TakeWidthIntoAccountForWandering(CNodeAddress Node, UInt16 RandomSeed);
     void TakeWidthIntoAccountForCoors(CNodeAddress Node1, CNodeAddress Node2, UInt16 RandomSeed, float *pX, float *pY);
-    bool IsRegionLoaded(CNodeAddress Node);
-    bool IsRegionLoaded(CLinkAddress Link);
-    CPathNode *FindNodePointer(CNodeAddress Node);
-    CCarPathLink *FindLinkPointer(CLinkAddress Link);
+    bool IsRegionLoaded(CNodeAddress Node) { return pNodes[Node.GetRegion()] != NULL; }
+    bool IsRegionLoaded(CLinkAddress Link) { return pNodes[Link.GetRegion()] != NULL; }
+    CPathNode *FindNodePointer(CNodeAddress Node) { return &pNodes[Node.GetRegion()][Node.GetIndex()]; }
+    CCarPathLink *FindLinkPointer(CLinkAddress Link) { return &pLinks[Link.GetRegion()][Link.GetIndex()]; }
     void MarkRegionsForCoors(CVector Coors, float Range);
     void SetPathsNeededAtPosition(const CVector &posn);
     void UpdateStreaming(bool bForceLoad);
