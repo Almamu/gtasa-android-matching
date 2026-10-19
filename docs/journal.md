@@ -2,7 +2,539 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-19 (latest, later): Audio headers (#6)
+## 2026-10-19 (latest, unit): Building.cpp and IplStore.cpp (#43)
+
+**Done**
+
+- `Code/Buildings/Building.cpp` (20 functions with the vtables' inline copies) and `IplStore.cpp` (33) build from
+  source; the library is identical with 90 units from source. gta-reversed's `IplStore.cpp` gave the logic, with
+  differences:
+  - `SetIplsRequired` passes `SetIfInteriorIplIsRequired` for high interiors and `SetIfIplIsRequired` for the current
+    area (the other way round in gta-reversed).
+  - `LoadIpls` only takes mission vehicles that are SIMPLE, PHYSICS or ABANDONED.
+  - `LoadIplBoundingBox` only records entities that have a LOD in `ppEntityArrayToUpdate`.
+- Header fixes:
+  - `CRect::IsInvalid` is `left > right || bottom > top`, and `CRect::DoesIntersect(v, r)` is
+    `v.x >= left - r && ...`. Their compare forms come from the code; no other decompiled unit uses them.
+  - `CEntity` befriends `CIplStore`, which reads `m_iplIndex` directly.
+  - The streaming flags (`STREAMING_GAME_REQUIRED` and so on) and the cleanup types (`CLEANUP_CAR`, `CLEANUP_CHAR`)
+    are defines with values from the code.
+- New partial headers: `Buildings/IplStore.h`, `Core/FileLoader.h`, `Collision/ColAccel.h`, `Vehicles/cargen.h`,
+  `Objects/DummyObject.h`; `CMissionCleanup::GetMissionEntities`, `CMenuManager::MessageScreen`.
+
+**Learned**
+
+- Five symptom rows. Two are worth repeating here:
+  - The null path of an inlined `CPool::New()` survives or not depending on the statement order after it.
+  - `bb += call()` and a local copy compile differently.
+
+**Next**
+
+- More unit chunks.
+
+## 2026-10-19 (unit): Transmission, VehicleAnimGroupData, WaterCreatures (#194)
+
+**Done**
+
+- `Code/Vehicles/Transmission.cpp` (6 functions), `VehicleAnimGroupData.cpp` (5) and `WaterCreatures.cpp` (20) build
+  from source. All 31 functions match, and the library is identical with 88 units from source. Two FAKEMATCHes with
+  cleanup issues: #238 (a clamp in `CalculateDriveAcceleration`), #239 (the speed-burst reset in
+  `WaterCreature_c::Update`).
+- New partial headers: `Animation/AnimBlendSequence.h`, `AnimBlendHierarchy.h` and `AnimBlendKeyFrame.h`;
+  `CAnimBlendStaticAssociation` in `AnimBlendAssociation.h`; `Vehicles/VehicleAnimGroupData.h`, `WaterCreatures.h`
+  and `WaterLevel.h`.
+
+**Learned**
+
+- `CEntity::CFlags::bdummy` is a full-width bitfield (`uint32 bdummy : 32`). Clang writes its DWARF exactly like a
+  plain member's. Only as a bitfield do writes to `m_nFlags` become the original's 64-bit `ldrd`/`strd`. The other
+  decompiled units are unaffected. `tools/dwarf2h.py --check-src` skips its `offsetof` (`FULL_WIDTH_BITFIELDS`).
+- `CGeneral::GetRandomNumberInRange(int, int)` has no `+ 1`; `General.h` had one (no decompiled unit used it yet).
+- `CalculateDriveAcceleration` is self-recursive in the source. The compiler turned the recursion into the loop.
+- Symptom rows for those, for `MIN`'s double evaluation and for the order of case groups in a jump table.
+
+**Next**
+
+- More unit chunks.
+
+## 2026-10-19 (unit): BoneNode.cpp and IKChain.cpp (#163)
+
+**Done**
+
+- `Code/Ragdoll/BoneNode.cpp` (30 functions: the bone nodes, Euler/quaternion conversion, limits, slerp blending) and
+  `IKChain.cpp` (46: the IK chains, the CCD solve in `MoveBonesToTarget` and the look-at and point-arm manager) build
+  from source; the library is identical with 85 units from source. gta-reversed's `BoneNode.cpp`, `IKChain.cpp` and
+  `IKChainManager.cpp` gave the logic; the mobile build skips the task-type checks and has the limit clamps compiled
+  out (`ClampLimits*` are empty).
+- RenderWare macros reproduced from RenderWare 3.7 (`rtquat.h`, new `tool/slerp/rtslerp.h`):
+  `RtQuatConvertToMatrix`, `RtQuatModulusSquared`, `RtQuatReciprocal`, `RtQuatSlerp` and its sine
+  (`RwSinMinusPiToPiMacro`, FreeBSD's `__kernel_sin` polynomial in float; its locals `z`, `v`, `r` are in the DWARF).
+  Their bodies match the code term by term; which headers define them is unconfirmed.
+- Header changes: `CEntity::GetRwMatrix` checks `m_pRwObject` (Entity.h lines 528 to 530); `List_c::GetHead` and
+  `GetNext` are inline (fxList.h lines 122 and 123); the IK tasks in `TaskBasic.h`; `AnimBlendClumpData.h`,
+  `RwStuff/handy.h`, `Effects/fxManager.h`; `RWPLUGINOFFSET`, `RwV3dAdd`, `RwV3dCrossProduct`.
+
+**Learned**
+
+- Reassociate canonicalises commutative operands by rank even without fast-math, ranking loads and calls by source
+  position. `EulerToQuat` only matched once the cosines were all computed before the sines; the constraints on the
+  call order could be solved by brute force from the original's operand orders.
+- Four more symptom rows (that one, `180.0f / PI`, a `bool8` passed through a ternary, inline list accessors).
+
+**Next**
+
+- More unit chunks.
+
+## 2026-10-19 (unit): PC_PlantsMgr.cpp and its overlay (#64)
+
+**Done**
+
+- `Code/Pipes/PC_PlantsMgr.cpp` (33 functions: the plant and procedural-object triangle cache) and
+  `PC_PlantsMgr_overlay.cpp` (6: the mobile `Initialise`, `ReloadConfig` and `CPlantSurfPropMgr::Initialise`) build
+  from source; the library is identical with 83 units from source. gta-reversed's `PlantMgr.cpp`,
+  `PlantLocTri.cpp` and `PlantColEntEntry.cpp` gave the logic. The mobile build drops the rendering (`Render` is
+  empty, the `Dbg*` functions return true) and the texture and model loading in `Initialise`.
+- New headers: `Pipes/PC_PlantsMgr.h`, `Pipes/PC_GrassRenderer.h`, `Objects/ProcObjects.h`, `Core/SurfaceTable.h`,
+  `Collision/Collision.h`, `Collision/ColTriangle.h`, `RwStuff/TxdStore.h`; `RpAtomicGetFrame`, `CWeather::Wind`
+  and the `CMatrix` overload of `TransformPoints`.
+- `CEntity::IsInCurrentArea` compares `CGame::currArea` first: the code tests 13 first, but only that source order
+  gives the original's block layout and hoisted loads.
+
+**Learned**
+
+- Four more symptom rows: constant-argument calls for partial inlining, short-circuit operand order, list unlinks
+  that test the stored head, and component zeroing for vector stores.
+- The global `CRGBA m_AmbientColor` registers no destructor although `~CRGBA() {}` is user-provided: GlobalOpt drops
+  `__cxa_atexit` calls to empty destructors, so an inline empty destructor is consistent with the original.
+
+**Next**
+
+- More unit chunks.
+
+## 2026-10-19 (unit): pedpath.cpp and phones.cpp (#92)
+
+**Done**
+
+- `Code/Control/pedpath.cpp` (5 functions, the grid route search with its blockades) and `phones.cpp` (21) build
+  from source; the library is identical with 81 units from source. Neither has a reference source (re3 is taken
+  down, gta-reversed doesn't have them); both were written from the disassembly, the line table and the DWARF's
+  locals.
+- New headers: `Control/pedpath.h`, `Animation/AnimManager.h`, `Animation/List.h`; `CAnimBlendAssociation`'s
+  layout and flag, blend and callback members; `CPhoneInfo` and `CPhone` in `phones.h`. `CPad::EnableControlsPhones`
+  and `DisableControlsPhones` are inline (`Pad.h` lines 818 and 819 in the DWARF).
+- Two cleanup issues for the FAKEMATCHes in `phones.cpp`: `CPhoneInfo::Update`'s case order (#233) and
+  `FindNearestFreePhone`'s declaration order (#234).
+
+**Learned**
+
+- `funcdiff.py` ignores where relocations point, so a function can be OK while its literals name the wrong static.
+  `make` caught two: the statics' `.bss` order (first reference, so `gPhoneInfo` is defined after the callbacks)
+  and `CPhoneInfo::Initialise`'s store order. Compare `llvm-objdump -dr` of ours and the piece.
+- Four more symptom rows: the relocation targets above, a float field in a core register (how the field is reached),
+  a constant one ULP off (`28.0f * 0.85f`), and a search loop's first pass forwarding a stored value.
+
+**Next**
+
+- More unit chunks: `Pipes (2/2)` (#64) and the remaining `Code/Control` chunks.
+
+## 2026-10-19 (unit): RenderWare materials and meshes (#28)
+
+**Done**
+
+- `RWMBR/SDK/world/bamateri.cpp` (18 functions), `bamatlst.cpp` (11) and `bamesh.cpp` (15, with the mobile index
+  buffers through `emu_Arrays*`) build from source; the library is identical with 79 units from source.
+- New headers: `src/plcore/baerr.h` (with RenderWare's `RWERROR` macro: the core plugin ID and `_rwerror`),
+  `src/babintex.h`; `RwMalloc`/`RwFree`/`RwRealloc` macros in `balibtyp.h`, the stream helpers in `babinary.h`, the
+  plugin stream functions in `batkreg.h`, the `emu_Arrays*` declarations in `gl2toes2/emuinternal.h`.
+
+**Learned**
+
+- Four more symptom rows (a duplicated tail with a store each, two returns against a select of shifts, block order
+  and `cmp #-1`, nested type tests against switch formation).
+- RenderWare's own idioms help: the material list searches are `while (j--)`, `RpMaterialCreate` sets its colour
+  through a local `RwRGBA color` (in the DWARF), and `RpMaterialDestroy` clears the texture with
+  `RpMaterialSetTexture(material, NULL)`. The material free list's block size is 256 here (RenderWare's default is
+  smaller): `.data` showed it after `make`.
+
+**Next**
+
+- More unit chunks: `Control (10/27)` (#92: `pedpath.cpp`, `phones.cpp`), `Pipes (2/2)` (#64).
+
+## 2026-10-19 (unit): fluff.cpp (#70)
+
+**Done**
+
+- `Code/Renderer/fluff.cpp` builds from source (30 functions: plane trails, escalators, the empty plane banners and
+  moving things); the library is identical with 76 units from source.
+- Header bodies from the DWARF's inlined copies: `CPool::GetNoOfFreeSpaces` is `m_nSize - GetNoOfUsedSpaces()`,
+  `CEntity::UpdateRwMatrix` takes `GetRwMatrix()` into a `pRwMatrix` local first, `CTimeCycle::GetSkyBottom*` are
+  inline. New partial headers: `Renderer/fluff.h` (with `CEscalator`'s inline constructor/destructor), `Sprite.h`
+  (`TempVertexBuffer`), `RWMBR/SDK/src/pipe/p2/baim3d.h` (Im3D, with RenderWare's vertex macros and the `tempRGBA`/
+  `tempV3d` temporaries the DWARF records).
+
+**Learned**
+
+- Four more symptom rows (a 2-byte tail call to the next function, `MIN`/`MAX` double evaluation, shrink-wrapping
+  and local declarations, header bodies from inlined locals).
+- Reading branch targets wrong cost an hour on `CPlaneTrail::RegisterPoint`: its zero-time path joins the shift
+  path's tail (the time is set when the slot was empty too, as in gta-reversed). Check where each branch lands
+  before searching for scheduling causes.
+
+**Next**
+
+- More unit chunks: `RWMBR/SDK/world` (2/5) (#28), `Control (10/27)` (#92), `Pipes (2/2)` (#64).
+
+## 2026-10-19 (unit): trafficlights.cpp (#109)
+
+**Done**
+
+- `Code/Control/trafficlights.cpp` builds from source (14 functions, 5.8 KB, gta-reversed as the guide); the library
+  is identical with 75 units from source.
+- New partial headers from the DWARF: `Core/TimeCycle.h` (with the inline `GetSpriteSize`/`GetSpriteBrightness`/
+  `GetLightsOnGroundBrightness`), `Renderer/Coronas.h`, `pointlights.h`, `Shadows.h`, `Control/gamelogic.h`,
+  `trafficlights.h`, `FrontEnd/MobileSettings.h` (`Get` inline); `CLightAttr`, `CBrightLights`, `CShinyTexts`,
+  `ThePaths`. `CVector::operator/=` now multiplies by `oof = 1.0f / f`, the local the DWARF records.
+
+**Learned**
+
+- Four more symptom rows: literal pool order follows phi (variable) order, a `switch` keeps a select-chain value,
+  `MAX(50, x)` vs `MAX(x, 50)` changes InstCombine's select folding, and `return a && b` vs `if (...) return true`.
+- `DisplayActualLight`'s pedestrian light corners: the original's `V1` is gta-reversed's `vecCorner2`.
+
+**Next**
+
+- More unit chunks: `fluff.cpp` (#70), `RWMBR/SDK/world` (2/5) (#28).
+
+## 2026-10-19 (unit): AudioEngineInit_overlay.cpp (#42)
+
+**Done**
+
+- `Code/Audio/AudioEngineInit_overlay.cpp` builds from source (19 functions: `CAudioEngine::Initialise` and the
+  initialisers it inlines, from the radio track manager to the audio entities' static ones); the library is identical
+  with 74 units from source.
+- New partial headers from the DWARF (layouts checked): the audio engine, hardware, track managers, frontend, script,
+  collision, door, explosion, fire, weather and water cannon entities, `IOPAudioRPC.h`, `AEStreamThread.h`, OpenAL's
+  `alc.h`, `FrontEnd/loadingscreen.h`, `Audio/PC/ModelToVoice.h`. `CAEPhysicallyPlayingSound`'s constructor and
+  destructor are inline and empty (no symbols for them anywhere; the `new[]` has an array cookie).
+
+**Learned**
+
+- `CAEAudioUtility::StaticInitialise` writes `m_sfLogLookup[1][1]` in its loop, not `[i][1]` (gta-reversed has the same
+  bug): LLVM sinks the store out of the loop, so only the last `log10f` is left.
+- The symptom table has four new rows: a `char` store blocks SLP vectorisation of the int stores around it, an inlined
+  helper's early `return` versus `break` changes jump threading in its callers, and store orders can be brute-forced.
+- `CWeaponEffects::Render` (3.7 KB, #198) has no reference source: gta-reversed leaves it unreversed, and the mobile
+  version adds coop crosshairs and triangle markers. Parked; `WeaponEffects.cpp`'s other ten functions are simple.
+
+**Next**
+
+- `WeaponEffects.cpp`'s `Render` when there's time for a long one; the unclaimed chunks are now all 5.5 KB or more
+  (`trafficlights.cpp` #109, `fluff.cpp` #70, `RWMBR/SDK/world` (2/5) #28 are the smallest).
+
+## 2026-10-19 (unit): string literals merge again; uvanim, WeaponInfo (#18, #198 1/2)
+
+**Done**
+
+- `tools/split.py` writes a piece's string literal sections as mergeable `.rodata.str1.1` sections again, so ld
+  merges a compiled unit's literals with them as the original link did (`docs/source-layout.md#next`): the relink
+  stays identical, 85 pieces have one, and `CIniFile::LoadIniFile` builds from source (its tail-merged `""`), which
+  empties `config/nonmatching.csv`.
+- `Code/Weapons/WeaponInfo.cpp` (its weapon names table shares 16 strings with earlier objects) and
+  `RWMBR/SDK/plugin/uvanim/rpuvanim.cpp` and `stdkey.cpp` (RenderWare's UV animation plugin) build from source; the
+  library is identical with 73 units from source. #18 is done; #198 still has `WeaponEffects.cpp`.
+- New partial headers: `uvanim/rpuvanim.h`, `tool/dict/rtdict.h`, `plugin/matfx/rpmatfx.h`, `plcore/babinary.h`, and
+  RenderWare macros (`RwFreeListAlloc`/`Free`, `RwMatrixSetIdentityMacro`, `RwStreamWriteChunkHeader`).
+
+**Learned**
+
+- ld.bfd merges string sections in place: each object's surviving strings stay at its position (45 separate string
+  runs in `.rodata`), dropping only duplicates of earlier ones and suffixes of others. A section that isn't plain
+  `.rodata.str1.1` shows itself by padding before it (`OSWrapperInt.o`'s 16-aligned `"AppThread"`).
+- `RwMatrixSetIdentityMacro` on an uninitialised local `RwMatrix` stores flags of -1 (`undef | flags` folds to all
+  ones): `CreateDummyAnim`.
+- A static function with two call sites stays out of line where one call site gets inlined: `CreateDummyAnim` is
+  called from both branches of the dictionary lookup, and the calls merge after inlining was decided.
+
+**Next**
+
+- `WeaponEffects.cpp` (its 3.7 KB `Render`), `AudioEngineInit_overlay.cpp` (#42); more small chunks.
+
+## 2026-10-19 (unit): skeleton.cpp, Code/Bugstar, OctTree.cpp (#164, #121, #148)
+
+**Done**
+
+- `Code/skeleton/skeleton.cpp` (34 functions, RenderWare's sample skeleton with the preset views), the three
+  `Code/Bugstar` units (`BugstarInterface.cpp`, `BugstarPC.cpp`, the code-less `BugstarPS2.cpp`) and
+  `Code/Clothes/OctTree.cpp` (24 functions) build from source; the library is identical with 69 units from source.
+  Stacked on #226.
+- `tools/cc.sh` adds libc++'s include paths for C++ (`docs/toolchain.md`): `skeleton.cpp` calls `acos(float)`,
+  which needs libc++'s `<math.h>` overloads. No unit changed, libjpeg stays at 186/189. `dwarf2h.py`'s layout check
+  now includes `<math.h>` before its `#define class struct`, which broke libc++'s templates.
+- New partial headers: `skeleton/skeleton.h` (all its types), `skeleton/platform.h` (the `ps*` layer; the name is
+  RenderWare's convention, **unconfirmed** here), `RwStuff/setup.h`, `RwStuff/MemoryMgr.h`,
+  `OSWrapper/OS_BASE/OS/OSSystem.h`, `Bugstar/BugstarPC.h`, `Clothes/OctTree.h`; RenderWare macros
+  (`RwCameraGetFrame`, `RwMatrixGetAt`/`Pos`, `RwV3dDotProduct`/`Scale`/`Sub`, `rwPI`, `rwsprintf`, `rwstrcat`,
+  `rwsscanf`, `rwObjectGetParent`) and the `RwEngine*` declarations.
+
+**Learned**
+
+- `funcdiff.py` can't see a literal pool's entries swapped between two globals (they're relocated bytes): `make`
+  caught it twice (`RsDestroyPresetViews`, `COctTree::ReduceTree`), both fixed by swapping two stores.
+- `COctTree` lives in a `CPool<COctTree, COctTree>` through class `operator new`/`delete`; the pool's inline
+  `GetSlot` check survives where the result is passed to a call and folds away where it's dereferenced.
+- Playbook rows for the rest: `memcpy` into a `char` buffer, `new char[int]`'s length check, copy-loop counters,
+  `if (x < 0)` first, an empty `if` branch, reading a matrix's position before the calls, one exit for a shared
+  result, RenderWare's `RsSetDebug`.
+
+**Next**
+
+- More small chunks (`RWMBR/SDK/plugin` 3/3, `Code/Weapons` 3/3, `RWMBR/SDK/world` 2/5, ...); `TimeCycle.cpp`,
+  `Game.cpp`, `Main.cpp`; FAKEMATCH cleanups #217 and #219.
+
+## 2026-10-19 (unit): Code/Network, gl2toes2 (1/4), eecdstream_osw, jpeg.cpp (#144, #11, #61, #149)
+
+**Done**
+
+- `Code/Network` (6 units: `NetMessages`, `NetworkPC`, `network` and the code-less `GameNet`, `NetGames` and
+  `netload`), `RWMBR/SDK/gl2toes2/EmuBufferReading.cpp`, `EmuCustomShader.cpp` and `EmuDebug.cpp`,
+  `Code/IOP/cdstream/eecdstream_osw.cpp` (17 functions) and `Code/jpeg/jpeg.cpp` (18 functions) build from
+  source; the library is identical with 64 units from source. One PR for the four chunks, stacked on #225.
+- `NetMessages.cpp`'s callback table (`CBArray`) names 42 callbacks, which needed the task classes they belong to:
+  `TaskBasic.h`, `TaskJumpFall.h`, `TaskEmergencyServices.h`, `TaskSecondary.h` (vtables checked) and additions
+  to `TaskCarAccessories.h`.
+- New partial headers: `rq/RenderQueue.h` (its inline `QueueCommand`/`QueueData`/`ApplyQueued`), `rq/RQMatrix.h`,
+  `rq/RQShader.h`, `gl2toes2/emushader.h`, `gl2toes2/emuinternal.h`, and `OSWrapper/OS_BASE/OS/OSMutex.h`,
+  `OSSemaphore.h`, `OSThread.h`, more of `OSFile.h`.
+- `jpeg.cpp` includes libjpeg's own `jpeglib.h`, configured for the game, from `build/thirdparty/jpeg-6b`:
+  `tools/configure.py` has a per-directory `INCLUDES` table for that.
+- `tools/locals.py` prints each parameter's and local's type.
+
+**Learned**
+
+- `eecdstream_osw.cpp`'s `pReadInfo` locals are `volatile CdStreamReadInfo *`, although neither the struct nor the
+  global is volatile: that's why `CdStreamGetStatus` reads `error` twice and `CdStreamRemoveImages` keeps the inlined
+  `CdStreamSync`'s unused return-value load. Hence the type in `locals.py`.
+- Where a local is declared changes the code: `JPegCompressScreenToBuffer` matched only with `dest_mgr` declared
+  after the three global assignments (its DWARF line, 100), not at the top.
+- The order of an `||`'s operands decided the load order in `CdStreamInitThread`, and the statement order of two
+  stores to unrelated globals in `emu_DebugDrawWhenBlendEnabled` (the line table had it).
+- `ApplyPanelDamageToCar`'s seven nibble updates are one form, `(m & Mask) != (v & Mask)` and
+  `(m & ~Mask) | (((v >> s) & 0xf) << s)`: `eor`/`tst`/`bfi`, and `and`/`bic`/`orr` for the first nibble.
+- The `CdStream` thread is launched with priority 3, one past `OSTP_HIGH` (how the source spelled it is
+  **unconfirmed**).
+
+**Next**
+
+- `gl2toes2` (2/4 to 4/4), the rest of the small chunks; `TimeCycle.cpp`, `Game.cpp`, `Main.cpp`; FAKEMATCH
+  cleanups #217 and #219.
+
+## 2026-10-19 (unit): five tiny chunks (#7, #15, #62, #195, #200)
+
+**Done**
+
+- `RWMBR/SDK/os/mbr/osintf.cpp` (2 functions), `Code/VU/CustomGrassPipe/PlantSurfPropMgr.cpp` (5 functions and its
+  static initializer), and the code-less `OSWrapper/OALWin8/Soft/xaudio2.cpp`, `Code/MSVC PC files/XboxHelper.cpp`
+  and `Code/HASP4/CHasp.cpp` build from source; the library is identical with 53 units from source. One PR for the
+  five, as each is a few lines. Stacked on #224.
+- RenderWare's `TRUE`/`FALSE` (`batypes.h`), `RwEngineInstance` and `RWSRCGLOBAL` (`balibtyp.h`), and the
+  `rwstrcpy`/`rwstrlen` wrappers (`rwstring.h`), as macros (none of them is in the DWARF).
+
+**Learned**
+
+- `CPlantSurfPropMgr::m_SurfPropTab` is declared with an unknown bound and defined as `[57] = {}`: that's what makes
+  clang zero it in a static initializer (`__aeabi_memclr4`) although it's in `.bss`.
+- `_rwpathisabsolute` is one return expression (the line table has only two lines), not a chain of `if`s.
+
+## 2026-10-19 (unit, wip): Code/Core (14/18), all but TimeCycle (#135)
+
+**Done**
+
+- `Code/Core/Timer.cpp` (17 functions), `user.cpp` (14) and `VarConsole.cpp` (no code) build from source; the
+  library is identical with 48 units from source. Left: `TimeCycle.cpp` (a 4.5 KB static initializer and the
+  5.5 KB `CalcColoursForPoint`). Stacked on #223.
+- New partial headers: `Renderer/specialfx.h` (the four `COLMISSION*` colours every including unit constructs),
+  `Control/onsctime.h`, `Control/entryexits.h`, `Core/zones.h`, `FrontEnd/hud.h`, `Core/user.h`,
+  `skeleton/skeleton.h` (`RsTimer`), `OSWrapper/OS_BASE/OS/OSTime.h` (`OS_TimeAccurate`).
+
+**Learned**
+
+- `tools/defsites.py`'s "inline" for a function in a `.cpp` means it was also inlined somewhere, not that it was
+  declared `inline`: adding the keyword put `GetOSWPerformanceTime` in a COMDAT section and broke the relink.
+- `specialfx.h` defines `static const CRGBA COLMISSIONMARKER(255, 0, 0, 255)` and three more, so every unit that
+  includes it has four 4-byte statics and a static initializer calling `CRGBA`'s out-of-line constructor.
+- `CTimer` on Android keeps PC's logic under other names: `timerDef.GetTime`/`millisecondRatio`, and statics
+  `gSuspendDepth`, `gTimerRunning`, `oldTimerValue`, `suspendTimerValue`.
+- The line table showed `Initialise`'s chained assignments (four "previous time" fields on one line).
+
+**Next**
+
+- `TimeCycle.cpp`, `Game.cpp`, `Main.cpp`; chunks with smaller units.
+
+## 2026-10-19 (unit, wip): Code/Core (8/18), all but Game and Main (#129)
+
+**Done**
+
+- `Code/Core/General.cpp`, `Globals.cpp`, `inifile.cpp`, `KeyGen.cpp`, `LoadMonitor.cpp`, `localisation.cpp`,
+  `MapStats.cpp` (no code), `ModelIndices.cpp` and `obrstr.cpp` build from source (47 functions, plus
+  `CIniFile::LoadIniFile` taken from its piece, see below); the library is identical with 45 units from source.
+  Left in the chunk: `Game.cpp` and `Main.cpp`, which call into about a hundred classes (several, like `CCamera`,
+  needing full layouts). Stacked on #222.
+- `tools/graft.py` drops mergeable string sections nothing references.
+- New headers: `Core/inifile.h`, `Core/LoadMonitor.h`, `Core/obrstr.h`, `Core/controllerconfig.h`,
+  `FrontEnd/Frontend.h` (`CMenuManager`'s full layout), `Renderer/sprite2d.h`; `ABS`/`MIN`/`MAX` macros in
+  `Maths.h`; declarations in `fileMgr.h`, `carctrl.h`, `population.h`.
+
+**Learned**
+
+- `CGeneral`'s clamps and `ABS` leave no inlined-call record in the DWARF: macros, not `CMaths` functions.
+  `GetRadianAngleBetweenPoints` keeps its odd `π/2` arithmetic literally (`π/2 − t + π/2`), as there's no
+  fast-math to fold it.
+- `CIniFile::LoadIniFile`'s `SetDir("")` points into `Init_overlay.o`'s strings: the original link tail-merged the
+  empty string there. The relink can't reproduce that while the pieces' strings aren't mergeable, so the function
+  (which matches) comes from its piece (`config/nonmatching.csv`; `docs/source-layout.md`, Next).
+- `strcat(s, "  ")` is folded into two stores, but the `"  "` constant stays in a mergeable string section that
+  would have moved `Profile`'s strings in the relink; the original had merged it away, hence the graft change.
+- The line table placed the clamps (`MAX` then `MIN` on two lines) and the store orders of `CLocalisation`'s
+  setters, and showed `CLoadMonitor::EndFrame` multiplying in both branches.
+
+**Next**
+
+- `Game.cpp` and `Main.cpp` to finish #129; the remaining `Code/Core` chunks; cleanups #217 and #219.
+
+## 2026-10-19 (unit): Code/Core (10/18) decompiled (#131); API 24 headers
+
+**Done**
+
+- `Code/Core/Pools.cpp`, `Profile.cpp`, `QuadTree.cpp`, `Range2D.cpp`, `Range3D.cpp` and `references.cpp` build from
+  source (53 functions); with `ps2keyboard` and `PtrList` (done before) the chunk is complete, and the library is
+  identical with 36 units from source. Stacked on #220.
+- `tools/cc.sh` compiles with `-D__ANDROID_API__=24` (was 14): the original imports `rand`, `srand`, `atof`,
+  `strtof` and `sigemptyset`, which the headers only declare as functions from API 21 on (`CRange2D` calls `rand`;
+  below 21 it's an inline `lrand48` call). Every decompiled unit still matches, and libjpeg goes from 185 to 186 of
+  189 (`output_message` writes to `stderr`, a symbol from API 23 on). See `docs/toolchain.md`.
+- New headers: `Core/Profile.h`, `Core/QuadTree.h`, `Core/Range2D.h`, `Core/Range3D.h`, `Core/references.h`,
+  `Control/Route.h`, `Task/TaskAllocator/taskallocator.h`, `Vehicles/Heli.h`, `Objects/CutsceneObject.h`,
+  `Weapons/ProjectileInfo.h` (partial, with their layouts); `CPtrList()` and `~CPtrListSingleLink()` inline in
+  `PtrList.h`; `CRect::DoesIntersect`'s comparisons turned round (its first test case); `GAME_OBJECT`/
+  `MISSION_OBJECT`/`TEMP_OBJECT` defines in `Object.h`.
+
+**Learned**
+
+- An explicit cast on `memcpy`'s arguments drops their alignment (`__aeabi_memcpy` instead of `memcpy4`).
+- `&aRefs[C] + 1` and `&aRefs[C + 1]` schedule a loop's increments differently.
+- A member in the constructor's initializer list (`m_rect(bb)`) avoids the default constructor's dead stores; the
+  line table tells which members were initialised there.
+- `QuadTree`'s sector rectangles are computed from the local copy, and its point lookup returns directly from each
+  branch rather than through `ChildIndex`.
+- The piece for `references.cpp` has two `.text` sections (`Init` alone in an 8-aligned one); one compiled `.text`
+  relinks identically, so it's how the split records an aligned start, nothing in the source.
+- The original also imports `__sF` (pre-API-23 `stdio`), so something was built with older headers: **open**.
+
+**Next**
+
+- The remaining `Code/Core` chunks; FAKEMATCH cleanups #217 and #219; the `Events.cpp` near misses.
+
+## 2026-10-19 (unit): Code/Core (3/18) decompiled (#124)
+
+**Done**
+
+- `Code/Core/accident.cpp`, `Clock.cpp`, `Crime.cpp`, `Debug.cpp`, `Directory.cpp` and `Dummy.cpp` build from source,
+  and `animViewer.cpp` and `DebugBugVisualiser.cpp` (no code) as comment-only sources (58 functions); the library is
+  identical with 30 units from source. Stacked on #218 for `Core/Dummy.h`.
+- New headers: `Core/Accident.h`, `Core/Clock.h`, `Core/Directory.h`, partial `Core/fileMgr.h` (with
+  `ReadEndian`'s body, unconfirmed), `Text/text.h` and `Text/messages.h`; additions to `Core/Debug.h`,
+  `Core/Dummy.h`, `Core/Stats.h`, `Peds/Ped.h` (`IsPedPointerValid`), `Peds/PlayerPed.h` (`GetWantedLevel`'s body) and
+  `OSWrapper/OS_BASE/OS/OSFile.h`.
+- FAKEMATCH cleanup #219: `GetNearestFreeAccidentExceptThisOne`'s locals declared against the DWARF's order.
+
+**Learned**
+
+- The line table (`tools/lines.py`) found two shapes no permutation would have: `CAccidentManager`'s loops increment
+  `i` mid-body in a `while` (line 93 between the element on 92 and the test on 94), and `CClock`'s rollovers are
+  ordered days-then-hours inside the loop.
+- A `cmp #31; bls` against our `cmp #32; blo` isn't the operand or its type: the `if` body wasn't the next block when
+  the branch was selected. `CClock::NormaliseGameClock` writes its day and month rollovers as one-shot `while` loops.
+- `printf("...\n")` becomes `puts` with a fresh string in an unmergeable `.rodata`; a literal passed to `puts` lands in
+  `.rodata.str1.1`, which ld moves at link time (`CDirectory::AddItem`).
+- `CAccident` declares constructors and a destructor in the DWARF that no unit defines; declaring them makes
+  `CAccidentManager` call them, so `Accident.h` leaves them out (with a comment).
+- `CClock::Update` tests cheat 18, `FASTWEATHER_CHEAT` in the DWARF's `CCheat::eCheat` (gta-reversed calls it the faster
+  clock); the source uses the DWARF's names.
+
+**Next**
+
+- FAKEMATCH cleanups #217 and #219; the remaining `Code/Core` chunks; the `Events.cpp` near misses.
+
+## 2026-10-19 (unit): Code/Peds (2/9) decompiled (#155)
+
+**Done**
+
+- `Code/Peds/CivilianPed.cpp`, `CopPed.cpp`, `DummyPed.cpp`, `EmergencyPed.cpp` and `Gangs.cpp` build from source
+  (50 functions); the library is identical with 22 units from source. Stacked on #216 for its headers.
+- New headers: `Peds/CivilianPed.h`, `Peds/DummyPed.h`, `Peds/EmergencyPed.h`, `Peds/Gangs.h`, partial
+  `Core/Dummy.h` and `Control/carctrl.h`; `CPopulation`'s group tables and two inline lookups.
+- `tools/lines.py`: an original function's instructions grouped by the source line they came from.
+
+**Learned**
+
+- A class whose destructor is implicit in the original must not declare one: a declared-but-undefined virtual keeps
+  the vtable out of the unit and stops the constructor's calls from being devirtualised (`CEmergencyPed`).
+- `if (!f()) A; else B;` and `if (f()) B; else A;` test the bool differently (`cmp #0; beq` vs `cmp #1; bne`).
+- The line table (`tools/lines.py`) shows the original's statement order and where each return or branch belongs.
+
+**Next**
+
+- FAKEMATCH cleanup #217 (`AddCriminalToKill`'s store order); the remaining `Code/Peds` chunks.
+
+## 2026-10-19 (unit, wip): Code/Event (1/2), Events.cpp (#114)
+
+**Done**
+
+- Every function of `Events.cpp` is written in `wip/Code/Event/Events.cpp` (777 in the compiled unit, including the
+  inline copies it emits): 760 match. The 17 that don't are same-size or a few bytes off; the unit stays in `wip/`
+  until they do, as `config/nonmatching.csv` takes only one or two.
+- Headers the unit needed: partial `Renderer/2DEffect.h`, `Renderer/weather.h`, `Peds/population.h`,
+  `Task/TaskCarAccessories.h`, `Task/TaskCarUtils.h`, `Core/Stats.h`, `Core/Haptics.h` (with the TouchSense
+  wrappers), `Core/localisation.h`, `Animation/RpAnimBlend.h`; inline bodies for `CMatrix::GetRight/GetUp`, the fight
+  and use-gun tasks' accessors, `CTaskComplexWalkRoundCar`'s getters; defines for `MISSION_CHAR` and the abort
+  priorities (not in the DWARF).
+- `tools/locals.py`: an original function's parameters, locals and inlined calls from the DWARF.
+
+**Learned**
+
+- The DWARF drops an inlined call whose instructions all fold away (an accessor turned into an address, a
+  `GetMatrix` CSE'd with an earlier one): its absence from `locals.py`'s list proves nothing.
+- More shapes, now in the playbook's symptom table: inline bodies for accessors (an out-of-line one blocks CSE),
+  `case` order for the literal pool, `+=` over a fall-through, where a guard sits relative to an inline call, one
+  loop vs two, unrolled `||` conditions.
+- gta-reversed's reconstruction (PC) gave `ComputeDamageAnim`'s structure; the Android code differs in places
+  (random choices through `GetRandomNumberInRange`, a constant knock-down health).
+
+**Next**
+
+- The 17 near misses (most are block layout or register allocation), then move the unit to `src/` and open the PR.
+- FAKEMATCH cleanup issue #215 (`InformRespectedFriends`'s index through a second variable).
+
+## 2026-10-19 (unit): Code/Event (2/2) decompiled (#115)
+
+**Done**
+
+- `Code/Event/EventGroup.cpp` (25 functions), `EventSources.cpp` (1) and the code-less `EventCounter.cpp` build from
+  source; the library is identical with 17 units from source. Branched from #5's PR for its headers.
+- `tools/graft.py` puts the mapping symbols before a function's static (a named local symbol), as the original
+  does; the first unit with one (`GetEventGlobalGroup`'s `pEventGlobalGroup`).
+
+**Learned**
+
+- Shapes that mattered (now in the playbook's symptom table): a pointer kept in a local before a loop, an array
+  element written again instead of the local, flags declared in reverse order, a separate `n++`, and
+  `if (!a && !b) x = false;` over a default.
+
+**Next**
+
+- More `Code/Event`-related units: `Events.cpp` (#114) has 102 of its 149 functions in `wip/`.
+
+## 2026-10-19 (later): Audio headers (#6)
 
 **Done**
 

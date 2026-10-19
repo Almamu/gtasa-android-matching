@@ -1,0 +1,81 @@
+#include "Gangs.h"
+#include "population.h"
+#include "../Control/carctrl.h"
+#include "../Renderer/Streaming.h"
+
+UInt8 gaGangColoursR[10] = {200, 70, 255, 0, 255, 200, 240, 0, 255, 255};
+UInt8 gaGangColoursG[10] = {0, 200, 200, 0, 220, 200, 140, 200, 255, 255};
+UInt8 gaGangColoursB[10] = {200, 0, 0, 200, 190, 200, 240, 255, 255, 255};
+
+CGangInfo CGangs::Gang[10];
+bool CGangs::GangAttackWithCops[10];
+
+void CGangs::SetWillAttackPlayerWithCops(ePedType pedType, bool b)
+{
+    if (pedType >= PEDTYPE_GANG1 && pedType <= PEDTYPE_GANG10)
+        GangAttackWithCops[pedType - PEDTYPE_GANG1] = b;
+}
+
+bool CGangs::GetWillAttackPlayerWithCops(ePedType pedType)
+{
+    if (pedType >= PEDTYPE_GANG1 && pedType <= PEDTYPE_GANG10)
+        return GangAttackWithCops[pedType - PEDTYPE_GANG1];
+    return false;
+}
+
+CGangInfo::CGangInfo()
+{
+    PedModelOverride = -1;
+    FirstWeapon = WEAPONTYPE_UNARMED;
+    SecondWeapon = WEAPONTYPE_UNARMED;
+    ThirdWeapon = WEAPONTYPE_UNARMED;
+}
+
+CGangInfo::~CGangInfo()
+{
+}
+
+void CGangs::Initialise()
+{
+    SetGangWeapons(0, WEAPONTYPE_PISTOL, WEAPONTYPE_MICRO_UZI, WEAPONTYPE_UNARMED);
+    SetGangWeapons(1, WEAPONTYPE_PISTOL, WEAPONTYPE_UNARMED, WEAPONTYPE_UNARMED);
+    SetGangWeapons(2, WEAPONTYPE_PISTOL, WEAPONTYPE_UNARMED, WEAPONTYPE_UNARMED);
+    SetGangWeapons(4, WEAPONTYPE_PISTOL, WEAPONTYPE_MICRO_UZI, WEAPONTYPE_UNARMED);
+    SetGangWeapons(5, WEAPONTYPE_DESERT_EAGLE, WEAPONTYPE_UNARMED, WEAPONTYPE_UNARMED);
+    SetGangWeapons(6, WEAPONTYPE_PISTOL, WEAPONTYPE_AK47, WEAPONTYPE_UNARMED);
+    SetGangWeapons(7, WEAPONTYPE_PISTOL, WEAPONTYPE_MICRO_UZI, WEAPONTYPE_UNARMED);
+}
+
+void CGangs::SetGangWeapons(Int16 GangIndex, Int32 FirstWeap, Int32 SecondWeap, Int32 ThirdWeap)
+{
+    CGangInfo *pGang = &Gang[GangIndex];
+    if (FirstWeap >= 0)
+        pGang->FirstWeapon = (eWeaponType)FirstWeap;
+    if (SecondWeap >= 0)
+        pGang->SecondWeapon = (eWeaponType)SecondWeap;
+    if (ThirdWeap >= 0)
+        pGang->ThirdWeapon = (eWeaponType)ThirdWeap;
+}
+
+void CGangs::SetGangPedModelOverride(Int16 GangIndex, int8 PedModOverride)
+{
+    Gang[GangIndex].PedModelOverride = PedModOverride;
+}
+
+// the gangs' ped groups start at group 18 (a name isn't in the DWARF)
+uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
+{
+    CGangInfo *pGang = &Gang[GangIndex];
+    int8 override = pGang->PedModelOverride;
+    if (override != -1)
+        return CPopulation::GetPedGroupPed(GangIndex + 18, 0, CPopulation::CurrentWorldZone);
+    CCarCtrl::InitSequence(CPopulation::GetNumPedsInGroup(GangIndex + 18, 0));
+    for (Int32 i = 0; i < CPopulation::GetNumPedsInGroup(GangIndex + 18, 0); i++)
+    {
+        Int32 ModelInArray = CCarCtrl::FindSequenceElement(i);
+        Int32 MI = CPopulation::GetPedGroupPed(GangIndex + 18, ModelInArray, CPopulation::CurrentWorldZone);
+        if (CStreaming::HasModelLoaded(MI))
+            return MI;
+    }
+    return -1;
+}

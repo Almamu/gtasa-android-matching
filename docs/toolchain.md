@@ -51,7 +51,7 @@ Recovered by compiling known source and diffing it against the original with `to
 
 ### Confirmed
 
-These flags reproduce **zlib 1.1.3 exactly (75/75 functions)**, libjpeg 6b to 185/189 (the rest are local source
+These flags reproduce **zlib 1.1.3 exactly (75/75 functions)**, libjpeg 6b to 186/189 (the rest are local source
 changes, see [third-party.md](third-party.md)), and 47 of 49 game, RenderWare and OS wrapper sample functions in
 `experiments/flags/` (the two misses are load scheduling in an inlined 64-byte copy, a source-shape issue).
 
@@ -68,6 +68,7 @@ changes, see [third-party.md](third-party.md)), and 47 of 49 game, RenderWare an
 | `-funwind-tables` | all | `.ARM.exidx` / `.ARM.extab` and `__aeabi_unwind_cpp_pr0/1` imports despite no exceptions |
 | No `-ffunction-sections` | all | With it, zlib drops to 68/75: same-section tail calls (`gzopen`, `gztell`, ...) get longer branches |
 | `-ffinite-math-only` (or `-fno-honor-nans`) | **game code and RenderWare**, not the libraries | `CGeneral::LimitAngle` uses NaN-unaware `bge`/`blt`; `LimitRadianAngle` clamps with NEON `vmax`/`vmin`. RenderWare's `RwBBoxAddPoint` and `RwBBoxContainsPoint` match only with it. Full `-ffast-math` and `-funsafe-math-optimizations` don't match (`CMatrix::SetRotateZ`, `CVector::Normalise`, `LimitAngle`). libjpeg's float DCT matches only *without* it (7/7 vs 2/7), so the libraries were built differently. **Unconfirmed for the OS wrapper**: the matched OS functions have no float code |
+| `-D__ANDROID_API__=24` (headers) | game code and libjpeg | The original imports `rand`, `srand`, `atof`, `strtof` and `sigemptyset`, which the NDK's headers declare as functions only from API 21 on (below that they're inline wrappers: `rand` calls `lrand48`); `CRange2D::GetRandomPointInRange` calls `rand`. libjpeg's `output_message` matches only from API 23 on (`stderr` is a symbol there, `__sF[2]` before). It was linked against android-24 too. **Open:** the original also imports `__sF`, so something was compiled with older headers (a library?) |
 | `-fno-math-errno` | game code; **unconfirmed for the libraries** | `CVector::Normalise` uses a bare `vsqrt.f32` with no `sqrtf` fallback call; with math-errno, clang adds a NaN check and a call. `CMatrix::SetRotateZOnly`/`SetRotateZ` only schedule stores between the `sinf` and `cosf` calls without errno. zlib and libjpeg don't call libm, so they can't tell; OpenAL Soft or mpg123 could |
 
 `-ffinite-math-only` and `-fno-honor-nans` produce the same code for everything tested so far. Telling them apart
@@ -82,11 +83,11 @@ needs a function that depends on infinities.
 | zlib, libpng, OpenAL Soft, mpg123 | C |
 | C++ standard | **C++11 or later**, in every C++ compile unit including libjpeg. libc++ defines `std::nullptr_t` as `decltype(nullptr)` (the DWARF has it in all 684 C++ units); in C++03 mode it would be a struct. Implicit move-assignment operators (`_ZN8ItemDataaSEOS_`) confirm it. C++11 vs 14, and `gnu++` vs `c++`, are **unconfirmed**: no C++14 library names appear, and every sample gives identical code from `c++98` to `gnu++14`. `tools/cc.sh` uses `-std=gnu++11`. Note this NDK's clang defaults to `gnu++98`, so the flag is needed |
 | C standard | The 46 C units say `DW_LANG_C99` (clang reports that for C99 and later); the one `C89` unit is the prebuilt libgcc |
-| C++ library | **libc++** (`sources/cxx-stl/llvm-libc++`), not gnustl |
+| C++ library | **libc++** (`sources/cxx-stl/llvm-libc++`), not gnustl. `tools/cc.sh` adds its include paths (with `sources/android/support/include` and `llvm-libc++abi/include`, as ndk-build does for `c++_static`) to every C++ compile: its `<math.h>` has the `float` overloads the game calls (`acos(float)` inlines to `acosf` in `skeleton.cpp`, the DWARF's `_Z4acosf`). Adding them changed no unit that matched before, and libjpeg stays at 186/189 |
 
 ### Still unknown
 
-- C++11 vs C++14 and `gnu++` vs `c++`, and preprocessor defines (`NDEBUG`, the game's own configuration macros, `__ANDROID_API__`).
+- C++11 vs C++14 and `gnu++` vs `c++`, and preprocessor defines (`NDEBUG`, the game's own configuration macros).
 - Whether any files have per-file overrides.
 - Whether the OS wrapper uses `-ffinite-math-only` (needs an OS function with float comparisons), and whether the
   libraries use `-fno-math-errno` (needs OpenAL Soft or mpg123 code that calls `sqrtf` or similar).
@@ -97,6 +98,7 @@ needs a function that depends on infinities.
 ndk-clang++ -target armv7-none-linux-androideabi \
   -gcc-toolchain $ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64 \
   --sysroot=$ANDROID_NDK_HOME/sysroot -isystem $ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi \
+  -D__ANDROID_API__=24 \
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp \
   -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno \
   -std=gnu++11 -fno-exceptions -fno-rtti \

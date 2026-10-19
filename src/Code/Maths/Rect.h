@@ -67,12 +67,13 @@ public:
 
     bool DoesIntersect(const CVector2D &v, float radius) const
     {
-        return v.x + radius >= left && v.x - radius <= right && v.y + radius >= bottom && v.y - radius <= top;
+        return v.x >= left - radius && v.x <= right + radius && v.y >= bottom - radius && v.y <= top + radius;
     }
     bool DoesIntersect(const CVector2D &, float, float) const;
+    // the body is from its inlined copies (CQuadTreeNode::InSector)
     bool DoesIntersect(const CRect &r) const
     {
-        return r.right >= left && r.left <= right && r.top >= bottom && r.bottom <= top;
+        return left <= r.right && right >= r.left && bottom <= r.top && top >= r.bottom;
     }
 
     void GetCentre(float &x, float &y) const
@@ -81,7 +82,7 @@ public:
         y = (top + bottom) * 0.5f;
     }
     CVector2D GetCenter() const { return CVector2D((left + right) * 0.5f, (top + bottom) * 0.5f); }
-    bool IsInvalid() const { return right < left || top < bottom; }
+    bool IsInvalid() const { return left > right || bottom > top; }
 
     float Width() { return right - left; }
     float Height() { return top - bottom; }

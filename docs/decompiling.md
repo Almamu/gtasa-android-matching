@@ -16,7 +16,10 @@ python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/Vector.cpp   # i
 ```
 
 The piece's DWARF (`llvm-dwarfdump`, on the original binary) has the unit's types, the parameter names and every
-function's source line. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
+function's source line. `tools/locals.py` prints one function's parameters, locals (with their declaration lines and
+blocks) and inlined calls: the names and block structure to write it with. `tools/lines.py` shows which source
+line each of its instructions came from: the statement order, which line a branch or a shared return belongs to,
+and how far apart the statements were. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
 (PC), adjusted to what the code says.
 
 ## 2. Headers
@@ -47,6 +50,9 @@ python tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/cc/<object> -v -f MAN
 ```
 
 Iterate on one function in a scratch file with `tools/cc.sh` and `funcdiff.py`; when it's right, put it back.
+`funcdiff.py` skips the bytes the linker fills in, so a literal pool whose entries point at two globals the other way
+round still shows as matching: only `make` catches that (two stores to globals written in the other order,
+`RsDestroyPresetViews`, `COctTree::ReduceTree`).
 
 ## 4. When a function won't match
 
@@ -64,6 +70,90 @@ In rough order of likelihood:
 | A call to a function the original inlined | The function must be inline in the header (`CVector()`) |
 | Loads scheduled elsewhere; `volatile` puts them right but unmerged | An ordering constraint is missing: try a construct that orders memory there |
 | A function at a different address | Definition order (step 3) |
+| A value loaded once before a loop (or before calls) where ours reloads it | The source kept it in a local: `CPedIntelligence *p = pPed->GetPedIntelligence();` before the loop (`CEventGlobalGroup::AddEventsToPed`) |
+| A value reloaded from memory after a call where ours keeps it in a register | The source wrote the expression again (`m_events[i]`), not the local (`CEventGroup::Flush`) |
+| Two registers swapped for a few locals | Their declaration order: three flags matched declared in the reverse of their use (`CEventGroup::Add`) |
+| Two counters zeroed in the other order | Where the loop variable is declared, and `a[n++] = x` vs a separate `n++` (`CEventGroup::Reorganise`) |
+| A `uxtb` before a bool's last test | The flag is a `Bool8`/`unsigned char`, not a `bool` (`CAESoundManager::AreSoundsPlayingInBankSlot`) |
+| `x = a \|\| b` gives the right logic but the wrong size | Try it as `if (!a && !b) x = false;` over a default (`CEventGroup::Add`) |
+| A pointer reloaded where the original loads it once (or the reverse) | An accessor declared without a body is a call that blocks CSE: give it its inline body (`CMatrix::GetRight`, `CEventKnockOffBike::CalcForcesAndAnims`) |
+| The literal pool's entries in another order | They're created in IR block order: reorder the `case`s of a switch (`CalcForcesAndAnims` needed `FALL` first) |
+| A small constant materialised before a switch and copied in a case | A `+=` over a fall-through (`x = 1; case B: x += 1;`): LLVM folds it into a phi of constants (`CEventDamage::ComputeDeathAnim`) |
+| A clamp `max(x - 4, 0)` kept where ours folds it to `x - 4` | The guard (`x >= 4`) comes after the clamped value's use in the source, e.g. tested by the caller after an inline call (`GetHitFallFlagSet`) |
+| Multiply operands swapped in an unrolled loop | One loop vs two loops over the same range changes the load order (`CEventVehicleCollision::AffectsPed`) |
+| Early returns laid out differently around a passenger/loop test | Try the loop unrolled as one `\|\|` condition, and `if (a != b) { if (!c) return false; } else ...; return true;` (`CEventKnockOffBike::AffectsPed`) |
+| A bool call tested with `cmp r0, #1; bne` where the original has `cmp r0, #0; beq` (or the reverse) | The `if`/`else` the other way round: `if (!f()) A; else B;` vs `if (f()) B; else A;` (`CCopPed::ProcessControl`) |
+| A call through the vtable in a constructor where the original calls directly | The class's vtable isn't emitted in this unit (a virtual declared but not defined, e.g. an implicit destructor declared): the call can't be devirtualised (`CEmergencyPed`) |
+| A call's bool result compared with 1 (`cmp r0, #1` before use) where ours uses it directly | The header may declare it returning a byte type (`Bool8`) while the definition, which is what the DWARF records, says `bool`; compare with `== true` (`CWorld::GetIsLineOfSightClear` in `CEventGunShot::AffectsPed`) |
+| A load before a call that ours puts after it | The source reads it first; but check the DWARF's inlined-call list with care: an inlined call whose instructions all fold away (`GetForward`, a `GetMatrix` CSE'd with an earlier one) leaves no record, so its absence proves nothing |
+| A loop compared as `i < 15` (the old value) in two latches, not strength-reduced | The increment is in the middle of the body: `while (i < 16) { CAccident &a = m_accidents[i]; i++; ... }`; the line table (`tools/lines.py`) shows the `i++` on its own line (`CAccidentManager`) |
+| `cmp #C; bls` where ours has `cmp #C+1; blo` (or `bhi`/`bhs`) | The `if` body wasn't the next block when the compare was selected (block placement inverted the branch later): a one-shot `while (x > C) {...}` instead of `if` did it (`CClock::NormaliseGameClock`) |
+| A string in a plain `.rodata` (16-byte aligned, not `.rodata.str*`) passed to `puts` | `printf("...\n")`: LLVM turns it into `puts` with a new, unmergeable string (`CDirectory::AddItem`); a mergeable string section moves the string at link time |
+| `__aeabi_memcpy4` where the original calls `__aeabi_memcpy` | The arguments' alignment: an explicit cast (`(void *)p`) drops it, the implicit conversion keeps the pointee's (`CPools::MakeSureSlotInObjectPoolIsEmpty`) |
+| A loop's counter and pointer increments in the other order (`add.w` vs `adds`) | The address form: `&a[i] + 1` vs `&a[i + 1]` (`CReferences::Init`) |
+| Dead stores of a member's default values before the copy | The member is initialised in the constructor's initializer list (`m_rect(bb)`), not assigned in the body; the line table shows which members are (`CQuadTreeNode`) |
+| A switch's cases recompute from the object where the original uses the local copy's registers (or the reverse) | Compute from the copy (`newBB.left + newBB.right`), not the member it was copied from (`CQuadTreeNode::InSector`) |
+| A compare's operands the other way round (`vcmpe a, b` vs `vcmpe b, a`) | `a <= b` vs `b >= a`: write the comparison in the original's direction (`CRect::DoesIntersect`) |
+| `vneg`s hoisted to the top where ours computes `vabs` alone | An `ABS(x)` macro (`x < 0 ? -x : x`) instead of `fabsf`: the negations are shared with later uses (`CGeneral::GetATanOfXY`) |
+| A guard `n < 1` then a counter from `n + 1` down to 1 | `while (len-- > 0)` (`CKeyGen::GetKey`) |
+| A `uint16` trip count and a decrementing pointer where ours indexes | Count up and index from the end: `for (i = 0; i < n; i++) p[n - 1 - i] = ...` (`IntToStr`) |
+| Two components' loads in the other order after an if/else that picks the source | The following statement (`v *= 50.0f`) repeated inside each branch (`CLoadMonitor::EndFrame`) |
+| A `bool8` getter that compares with 0 | `return flag != false;` (the flag is a byte, the result a 0/1 value) (`CLocalisation`) |
+| A function in its own COMDAT section (`.text._Z...`, group) where the original has it in `.text` | Drop the `inline` keyword: `tools/defsites.py` reports "inline" for a `.cpp` function whenever it was also inlined, not because it was declared inline (`GetOSWPerformanceTime`, `CTimer::UpdateVariables`) |
+| A field read twice where one load would do, or a dead load kept (an unused return value of an inlined call) | The pointer is `volatile`-qualified: `tools/locals.py` prints each local's type (`volatile CdStreamReadInfo *pReadInfo` in `eecdstream_osw.cpp`). Reads through it keep their source order: read a field through it, not through the global it points into (`CdStreamThread`) |
+| Loads or stores scheduled differently, though the statements are in the original's line order | Where a local is declared: `jpeg_destination_mgr dest_mgr;` after the global assignments (the DWARF's declaration line, 100), not at the top of the function, changed the scheduling (`JPegCompressScreenToBuffer`) |
+| Two loads before a call in the other order, both tested after it | The order of an `\|\|` condition's operands, even when the branches come out in the original's order (`a == NULL \|\| b == NULL` vs the reverse in `CdStreamInitThread`) |
+| A 4-bit field updated with `eor`/`tst` and `lsrs`/`bfi` (or `and`/`and`/`cmp` and `bic`/`orr`) | `if ((m & Mask) != (v & Mask)) m = (m & ~Mask) \| (((v >> s) & 0xf) << s);` with `Mask = 0xf << s`; at `s = 0` it gives the `and`/`bic` form (`ApplyPanelDamageToCar`) |
+| Two `str` where ours has one `strd` (or the reverse) for two ints written into a `char` buffer | `memcpy(buf, &value, sizeof(value))`: the unaligned stores aren't merged (`CBug::SetField`) |
+| `cmn`/`movlt #-1` before `operator new[]` that the original doesn't have | The length is unsigned in the original: `new char[int]` checks for a negative length (`CBug::BeginField`) |
+| A copy loop indexed with two counters where ours walks pointers (or the reverse) | `while (src[i] != c) { dst[j] = src[i]; j++; i++; }` vs `dst[j++] = src[i++]` (`ParseParameterLine`) |
+| A compare against an immediate where ours uses a register holding the same constant | The `if`/`else` the other way round: `if (x < 0) { create } else { get }` (`COctTree::InsertTree`) |
+| `cmp #2; blt` where ours has `cmp #1; ble` for a count | An empty first branch: `if (n < 2) {} else {...}` matched where lines in between left no code (`COctTree::ReduceTree`) |
+| Values kept in callee-saved registers across calls where ours reloads them later (or the reverse) | The source reads them before the calls: copy the result (`*pos = *RwMatrixGetPos(m)`) first; and an arithmetic result stored after a call was computed after it in the source (`CameraElAzPosFromLTM`) |
+| Separate exits that set the same result where the original shares one | Nested `if`s around one `return result;`, with `result = FALSE` up front (`RsSavePresetView`) |
+| A `switch` that keeps the default result in a register before the jump table where ours materialises the cases' | A static helper returning `TRUE` (RenderWare's `RsSetDebug`) instead of the constant in one case: it leaves no DWARF trace once inlined (`RsEventHandler`) |
+| A static helper inlined where the original calls it out of line | It has two call sites in the original (merged later): `if (dict) { ... if (!x) x = Create(); } else x = Create();` (`CreateDummyAnim`) |
+| One more callee-saved register; a global read before a call where the original reads it after | Read it after the call: `t = GetTime(); dt = t - old; old = t;` rather than saving `old` first (`CTimer::Update`) |
+| An 8-byte field compared with two `ldrd`/`eor` where ours calls `memcmp` | Compare it as the 64-bit integer it is (`CZone::TextLabel`) |
+| A shared tail call where the original makes one per branch (or the reverse) | `if (p) f(g(p)); else f(NULL);` vs `x = p ? g(p) : NULL; f(x);` (`CCurrentVehicle::Display` vs `CPlaceName::Display`) |
+| A run of zeroed members stored as one vector (`vmov.i32 q`, `vst1`) where the original has `strd` pairs | A `char`-typed store (a `Bool8` member, a static `Int8`) sits between them in the source: it may alias, so SLP can't bundle across it. Follow the line table (`CAERadioTrackManager::Initialise`) |
+| An inlined helper's failure path merged into a phi where the original jumps straight to the caller's error path | The helper's shape: an early `return Channel;` from the loop instead of `result = Channel; break;` lets jump threading see the constant (`CAEAudioHardware::AllocateChannels` inlined in `CAESoundManager::Initialise`) |
+| `movw #0xffff` where ours has `mov.w #-1` for a value returned as `Int16` | The same shape question; one form of the helper gave each (`AllocateChannels`) |
+| Stores of a short run of members in another order, all to the same object | A brute-force over the statements' orders is cheap for up to ~6 statements (the order that matched `CAEAmbienceTrackManager::Initialise` wasn't the line order) |
+| Float constants in the literal pool in another order, feeding values that meet after an `if`/`else` chain | Their order is the merge block's phi order, which follows the variables, not the statements: swap which variable holds which value (`V1`/`V2` in `CTrafficLights::DisplayActualLight`). Statement order inside the branches changed nothing |
+| A `0/1/2` value materialised with selects and compared, where ours folds the comparisons into ranges of its input | A `switch` on the inline call's result, with the remaining case as `default:` falling through into another (`switch (LightForPeds())` in `DisplayActualLight`; an explicit `case` adds a compare) |
+| One of several `MAX(x, 50)` → float conversions turned into a float select (`vmovlo`), the others into integer `movls`/`movhi` | The operand order of that one: `MAX(50, x)` (InstCombine folds the conversion into the select only when it's not a recognised max pattern) |
+| A branchy tail (`movs r0, #0; bge; ...; movs r0, #1`) where ours has selects, or the reverse | `return a && b;` vs `if (a && b) return true;`; mixing them per branch matched `ShouldCarStopForLight`'s last block. Where a local is declared mattered too: brute-force small sets of variants with a script |
+| A 2-byte function that differs from ours (`bx lr`) | A tail call (`b.n`) to the next function in the object: `Render_BeforeClouds() { CPlaneTrails::Render(); }`. Its callee is also placed right after it (first reference) |
+| A `min`/`max` result recomputed in one branch of a select (`cmp; it hi; movhi` twice) | `MIN`/`MAX` macros with their double evaluation, not `CMaths::Min` (`CPlaneTrails::Render`) |
+| The early-return test after the prologue where the original returns before it (`bxlt lr` up front) | Declare the locals after the early return, so shrink-wrapping can move the prologue (`CVector Coors;` in `CPlaneTrails::Update`) |
+| An inlined header helper that gives the right logic but other code (a count of free slots, a matrix update) | Its body: the DWARF's locals inside the inlined copy show the shape (`GetNoOfFreeSpaces` inlines `GetNoOfUsedSpaces`, `UpdateRwMatrix` has a `pRwMatrix` local) |
+| A store duplicated into both branches where ours shares one after the `if` (tail-merged in ours) | The original repeats the whole tail with a `return` in each branch; codegen tail-merges what's identical and keeps the differing stores (`_rpMaterialListAppendMaterial`) |
+| A `select` of two shifts where ours shifts by a computed amount (`rsb` then `lsl r, r`) | Separate `return` statements per branch: InstCombine folds `cond ? x << 1 : x << 2` but not two returns (`_rpMeshSize`) |
+| `cmp #-1; ble` where ours has `cmp #0; blt` | Which block comes first in IR: `if (x < 0) { B } else { A }` instead of `if (x >= 0) { A } else { B }` (`_rpMaterialListStreamRead`) |
+| Two type tests on the same field compiled as a switch in ours (cases in value order) | Nest them: an outer `if` with the combined condition, the specific test inside (`_rpMeshWrite`) |
+| `funcdiff` says OK but `make` differs by a few bytes in a function's literal pool | The literals point at the right kind of object but the wrong one: `funcdiff` ignores relocation targets. Statics laid out in `.bss` by first reference (`gPhoneInfo` defined after the functions that use the statics, `phones.cpp`), or two stores to statics in the other order (`CPhoneInfo::Initialise`). Compare the relocations (`llvm-objdump -dr`) of ours and the piece |
+| A float field kept in a core register (`ldr`, later `vmov s, r`) where ours uses `vldr`, or the reverse | The IR loads it as `i32` when it reaches a phi before its first float use; how the field is reached decides it. `pEntity->GetMatrix().xy` matched where `GetMatrix().GetForward().x` didn't (`CPedPath::AddBlockade`) |
+| A float constant one ULP off (`0x41be6667` against `23.8f`'s `0x41be6666`) | A folded product: `28.0f * 0.85f` (`CPedPath::CalcPedRoute`). Search small products of round numbers |
+| A loop whose first pass reloads a value the code just stored (`aDistList[0].pNext`) where the original uses it directly | A `for` over the list inside the outer loop, with `break` out on success and the give-up test before the increment (`CPedPath::CalcPedRoute`); a `Done` flag tested in the inner loop's condition stops the forwarding |
+| A call the original inlines only for one constant argument (a quick-update loop inlined, the full update called with `false`) | Two calls with literal arguments in an `if`/`else`, not one call with a computed `bool`: the inliner sees the constant (`CPlantMgr::Update`) |
+| A short-circuit test whose blocks or hoisted loads come out in another order though the tests are the same | The operands may be the other way round in the source: the compiler moves the cheap test (`== 13`) ahead of the load (`== CGame::currArea`), but the branch layout keeps the source's order (`CEntity::IsInCurrentArea`, PC_PlantsMgr.cpp) |
+| A list unlink that re-reads `pTri->m_pNextTri` after storing it to `*ppCurrentList`, where the original reuses the register | Test the stored value: `*pp = p->next; if (*pp) (*pp)->prev = NULL;` (the store forwards to the load); and an explicit `else prev->next = NULL` (`CPlantMgr::MoveLocTriToList`) |
+| Four `CVector`s zeroed with three `vst1` (16-byte) stores where ours stores each float | Assign the components (`v.x = v.y = v.z = 0.0f;` per vector), not `CVector(0, 0, 0)`; the DWARF lists no inlined constructor there (`CPlantMgr::ReloadConfig`) |
+| Commutative float operands in the other order (`ss * sy` where the source says `sy * ss`), or values in other callee-saved registers around calls | LLVM's Reassociate puts the lower-ranked operand first even without fast-math, and ranks loads and calls by their position in the source (an `fmul`'s rank is its operands' highest plus one). Reorder the loads or calls, not the expression: `EulerToQuat` matched with all three cosines before all three sines. Calls to `sinf`/`cosf` are `readnone` and may come out in another order than written (`BoneNode_c::EulerToQuat`) |
+| A float constant one ULP off a degrees/radians factor (`0x42652ee0` against `57.29578f`) | `180.0f / PI` folded by the compiler (`IKChain_c::MoveBonesToTarget`) |
+| `movne r, #1` normalising a `bool8` argument the original passes through (`it eq; moveq r2, r1`) | `cond ? flag : false` instead of `flag && cond` for `bool8` (unsigned char) values (`IKChainManager_c::LookAt`) |
+| A `GetHead()`/`GetNext()` call where the original reads the list's members directly | The accessors are inline in the header (`fxList.h` lines 122 and 123 in the DWARF); check `tools/defsites.py` before assuming a call |
+| `ldrd`/`strd` around a single bit set in a flags word (`CEntity::m_nFlags`), where ours reads and writes 32 bits | The bitfield's storage unit is 64 bits: a full-width bitfield after it (`uint32 bdummy : 32`), which the DWARF shows like a plain member. See [headers.md](headers.md#what-dwarf-cant-give) |
+| A loop that resets arguments to `NULL`/`0` and jumps back to the top of the function | Tail recursion, eliminated: the original calls itself (`cTransmission::CalculateDriveAcceleration` calls itself with `fVelocity`, a static, after changing gear) |
+| A getter called twice around a compare (`GetNumItems()` again when it's the smaller one) | The `MIN`/`MAX` macros evaluate their arguments twice; the argument order decides which one is re-evaluated |
+| `CGeneral::GetRandomNumberInRange(int, int)` scaled by `max - min` | The original has no `+ 1`: `(0, 100)` multiplies by 100. Fixed in `General.h` |
+| A switch lowered to a jump table whose shared block preloads another case's value | The order of the case groups decides which value is preloaded; permute them (`CVehicleAnimGroup::ComputeCriticalBlendTime`) |
+| An inlined `CPool::New()` loses its "reached the top twice" exit (ours loops on) where the original keeps it | SimplifyCFG deletes the path returning `NULL` when the first use of the result is a store through it. Order the statements as the original does: in `CIplStore::AddIplSlot` the `bb` initialisation goes just before the `strcpy`, after the field stores |
+| A loop's blocks in another order (a check block placed before the loop head instead of after the body) | `while ((p = Next()) != NULL)` and `for (p = Next(); p; p = Next())` lay out differently (`CIplStore::LoadIpl`) |
+| Fields of a returned struct loaded one by one between stores, where ours loads them all first | The original applies the operator to the call's result (`bb += pEntity->GetBoundRect()`), so the return slot escapes; copying into a local first lets SROA split it |
+| A store that the no-`else` path skips, which ours does on both paths | It's inside the branch in the original (`ppEntityArrayToUpdate` only updated for entities with a LOD in `CIplStore::LoadIplBoundingBox`) |
+| A boolean set by a chain of `\|\|` compiled to a select on the last test | `bInterior = false; if (...) bInterior = true;` keeps the branches (`CIplStore::SetupRelatedIpls`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

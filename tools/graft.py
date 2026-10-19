@@ -145,9 +145,16 @@ def graft(compiled, piece, out, from_piece=()):
         take_from_piece(name, c_secs, c_syms, c_relocs, p_secs, p_syms, p_relocs)
     w = ew.ObjectWriter(p_flags)
 
+    # sections the code and data refer to (the debug info is replaced, so its references don't count)
+    referenced = {c_syms[sym].shndx for target, relocs in c_relocs.items() if not is_debug(c_secs[target].name)
+                  for _, _, sym in relocs}
+    unused_strings = {sec.index for sec in c_secs
+                      if sec.flags & ew.SHF_ALLOC and sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS
+                      and sec.index not in referenced}
+
     def keep(sec):
         return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_REL) and not is_debug(sec.name) \
-            and sec.name not in FROM_PIECE + DROPPED
+            and sec.name not in FROM_PIECE + DROPPED and sec.index not in unused_strings
 
     # the compiled object's own sections, in its order; then the piece's debug info and the rest
     made, groups = {}, []
@@ -184,7 +191,8 @@ def graft(compiled, piece, out, from_piece=()):
     for s in c_syms[1:]:
         if s.type == ew.STT_FILE or (maps is not None and s.bind == ew.STB_LOCAL and s.name.startswith("$")):
             continue
-        if s.bind != ew.STB_LOCAL and maps is not None:  # the mapping symbols come before the first global
+        # the mapping symbols come before the first named symbol, local (a function's static) or global
+        if maps is not None and (s.bind != ew.STB_LOCAL or (s.type != ew.STT_SECTION and s.name)):
             for m, mname in maps:
                 if section_of(m) is not None:
                     w.symbol(mname, m.value, m.size, m.type, m.bind, m.other, section_of(m))

@@ -173,8 +173,8 @@ public:
     int8 m_nCombosAvailable;
     static char *ms_aWeaponNames[];
     static tAnimAimOffsets ms_aWeaponAimOffsets[21];
-    CWeaponInfo();
-    ~CWeaponInfo();
+    CWeaponInfo() {}
+    ~CWeaponInfo() {}
     static void Initialise();
     static void Shutdown();
     static void LoadWeaponData();

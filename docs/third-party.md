@@ -52,7 +52,9 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
   compiled as C++, so their symbols are C++-mangled.
 - **mpg123 configuration:** built with a custom `Mobile/mpg123.h.in`.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
-  are game and RenderWare code around the libraries, so they're decompiled and counted.
+  are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
+  since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `build/thirdparty/jpeg-6b`
+  (`tools/configure.py`'s `INCLUDES`), so the build needs `tools/fetch-thirdparty.sh` for it too.
 - **Mixed unity build:** the NVIDIA helpers are compiled into the OS wrapper's unity build
   (`../Android/OSWrapperInt.cpp`) together with War Drum's code. Functions are split by the source file they're
   declared in.
@@ -75,7 +77,8 @@ If a source turns up for any of these (for example the old NVIDIA pack), move it
 ## libjpeg 6b configuration
 
 Recovered by building with every combination of the `jmorecfg.h` switches and keeping whatever matched more code
-(the source files missing from the binary gave the starting point). With these settings 185 of 189 functions match.
+(the source files missing from the binary gave the starting point). With these settings (and `__ANDROID_API__=24`, see [toolchain.md](toolchain.md#confirmed)) 186 of 189 functions
+match.
 
 `jconfig.h`:
 
@@ -112,9 +115,10 @@ Files compiled: all of 6b's library files except `jcphuff.c`, `jdphuff.c`, `jdme
 `jfdctint.c`, `jfdctfst.c`, `jidctint.c`, `jidctfst.c`, `jidctred.c` and the memory managers other than
 `jmemnobs.c`.
 
-Remaining 4 mismatches, which look like source changes rather than configuration:
+Remaining 3 mismatches, which look like source changes rather than configuration (`output_message` matched once the
+headers were API 24's, where `stderr` is a symbol):
 
-- `jpeg_std_error`, `output_message`: the message table was cut down. `last_jpeg_message` is 1 instead of 123, and
+- `jpeg_std_error`: the message table was cut down. `last_jpeg_message` is 1 instead of 123, and
   none of libjpeg's message strings are in the binary.
 - `encode_mcu_huff`, `start_pass_huff` (`jchuff.c`): not investigated yet.
 
@@ -138,5 +142,5 @@ Status:
 | libpng 1.6.34 | ✅ | ⬜ | ⬜ |
 | zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream |
 | mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
-| libjpeg 6b | ✅ | ✅ | 🚧 185/189, with the configuration above |
+| libjpeg 6b | ✅ | ✅ | 🚧 186/189, with the configuration above |
 | NVIDIA helpers (math, DDS, images, shaders, log, threads) | ⬜ pack version unknown | ⬜ | ⬜ |

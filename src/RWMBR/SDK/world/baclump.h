@@ -308,6 +308,9 @@ RpAtomic *RpAtomicSetGeometry(RpAtomic *atomic, RpGeometry *geometry, RwUInt32 f
 
 RwBool RpAtomicDestroy(RpAtomic *atomic);
 
+#define RpAtomicGetFrameMacro(_atomic) ((RwFrame *)rwObjectGetParent(_atomic))
+#define RpAtomicGetFrame(_atomic) RpAtomicGetFrameMacro(_atomic)
+
 RpClump *RpLightGetClump(const RpLight *light);
 
 RpClump *RwCameraGetClump(const RwCamera *camera);

@@ -26,13 +26,18 @@ flags=(
   -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
   --sysroot="$ANDROID_NDK_HOME/sysroot"
   -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
-  -D__ANDROID_API__=14
+  -D__ANDROID_API__=24
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
   -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
 )
 if [[ $lang == c++ ]]; then
   compiler=ndk-clang++
-  flags+=(-x c++ -std=gnu++11 -fno-exceptions -fno-rtti)
+  # libc++ (docs/toolchain.md), as ndk-build adds it for APP_STL := c++_static: its <math.h> has the float overloads
+  # the game calls (acos(float) inlines to acosf)
+  flags+=(-x c++ -std=gnu++11 -fno-exceptions -fno-rtti
+    -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++/include"
+    -isystem "$ANDROID_NDK_HOME/sources/android/support/include"
+    -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++abi/include")
 else
   compiler=ndk-clang
 fi

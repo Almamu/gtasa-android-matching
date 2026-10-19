@@ -19,6 +19,12 @@ class CPhysical;
 class CPtrNodeDoubleLink;
 class CVector;
 
+// ObjectCreatedBy values: not in the DWARF (defines?); TEMP_OBJECT from the code (CPools::MakeSureSlotInObjectPoolIsEmpty),
+// the names are the PC game's
+#define GAME_OBJECT 1
+#define MISSION_OBJECT 2
+#define TEMP_OBJECT 3
+
 class CObject : public CPhysical
 {
 public:

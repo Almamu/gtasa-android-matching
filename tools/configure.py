@@ -16,6 +16,9 @@ import os
 
 SRC = "src"
 BUILD = "build"
+# third-party headers the game's own sources include, by source directory: the upstream trees that
+# tools/fetch-thirdparty.sh sets up with the game's configuration (Code/jpeg/jpeg.cpp includes libjpeg's jpeglib.h)
+INCLUDES = {"Code/jpeg/": [f"{BUILD}/thirdparty/jpeg-6b"]}
 
 
 def esc(path):
@@ -58,11 +61,12 @@ def main():
             decompiled.append(esc(obj))
             write_if_changed(mode_file, "src\n")
             opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
+            incs = "".join(f" -I{d}" for prefix, dirs in INCLUDES.items() if u["source"].startswith(prefix) for d in dirs)
             compiled = f"{BUILD}/cc/{u['object']}"
             taken = "".join(f" --from-piece {f}" for f in nonmatching.get(u["object"], ()))
             rules.append(f"{esc(obj)}: {esc(src)} {esc(mode_file)} tools/cc.sh tools/graft.py config/nonmatching.csv "
                          f"$(SPLIT_STAMP)\n"
-                         f"\ttools/cc.sh {' '.join(opts)} '$<' '{compiled}' -I{SRC} -MMD -MP -MF '$@.d' -MQ '$@'\n"
+                         f"\ttools/cc.sh {' '.join(opts)} '$<' '{compiled}' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n"
                          f"\t$(PY) tools/graft.py '{compiled}' '$(SPLIT)/obj/{u['object']}' '$@'{taken}\n")
         else:
             write_if_changed(mode_file, "piece\n")

@@ -1,3 +1,4 @@
+// Partial: from the DWARF; declarations are added as decompiled units need them.
 #pragma once
 
 #include "AEStreamThread.h"
@@ -112,3 +113,5 @@ private:
     void UpdateReverbEnvironment();
     void InitOpenALListener();
 };
+
+extern CAEAudioHardware AEAudioHardware;

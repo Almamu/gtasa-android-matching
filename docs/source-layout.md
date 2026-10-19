@@ -182,7 +182,9 @@ make                        # -> "build/libGTASA.so: identical to the original",
   and the original's link as `build/split/link.sh [OBJDIR [OUTPUT]]`. It reruns when the original, `units.csv` or the
   split tools change (about a minute).
 - `tools/configure.py` writes `build/units.mk`: per unit, a rule that compiles `src/<source>` with `tools/cc.sh`
-  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies) into `build/cc/` and grafts it (below)
+  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies; the game sources that include a
+  third-party library's headers also get its configured tree under `build/thirdparty`, from `INCLUDES` in
+  `configure.py`: `Code/jpeg/` gets libjpeg's) into `build/cc/` and grafts it (below)
   when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
   changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
   set of files under `src/` changes.
@@ -192,7 +194,9 @@ make                        # -> "build/libGTASA.so: identical to the original",
 **Decompiled units (2026-10-19).** `tools/graft.py compiled.o piece.o out.o` gives a compiled object its piece's
 debug info (decision 4): it keeps the compiled object's code and data sections, their relocations and its symbols,
 and replaces its debug sections with the piece's DWARF slices and `.debug_str`, with the piece's unnamed local
-symbols into them first (every game object of the original lists those before its other locals). It also takes the
+symbols into them first (every game object of the original lists those before its other locals). The mapping
+symbols (`$t`, `$d`) go before the first named symbol, local or global: a function's static
+(`_ZZ19GetEventGlobalGroupvE17pEventGlobalGroup`, `Code/Event/EventGroup.cpp`) is listed after them. It also takes the
 piece's `.comment` and `.ARM.attributes`, and drops the compiled object's `FILE` symbol (the original objects had
 none) and `.note.GNU-stack`. Section groups stay, ahead of their members. Once the code and data match, the file is
 byte-identical again. The first units: `src/Code/Collision/ColLine.cpp`, and `src/Code/Audio/AEStreamingDecoder.cpp`,
@@ -215,9 +219,16 @@ when the file doesn't match.
 ## Next
 
 - **Replacing a piece with compiled code**: the compiled object must produce the same bytes and the same symbols in
-  the same order; its relocations replace the piece's. **Open**: string literals go to merged `.rodata.str1.1`
-  sections, while the pieces hold the original's merged strings as plain bytes (inside the first object that had
-  any), so the first decompiled object with strings will need the pieces' string data to merge with it.
+  the same order; its relocations replace the piece's. String literals: ld.bfd merges the `.rodata.str1.1`
+  sections in place (each object's surviving strings stay at its position; a string an earlier object had, or a
+  suffix of another, is dropped), so `tools/split.py` writes a piece's string literal sections as mergeable
+  `.rodata.str1.1` sections again (2026-10-19), and a compiled unit's literals merge with them as the original's
+  did: `WeaponInfo.cpp`'s names that earlier objects have, `CIniFile::LoadIniFile`'s `""` (tail-merged into
+  `Init_overlay.o`'s strings). A section counts as string literals when it is only non-empty NUL-terminated ASCII
+  strings, no symbol points into it, and nothing but its own content can be before it (no `\0\0` just before:
+  a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned `"AppThread"`); the zeros after its last
+  string are dropped when the next section's alignment puts them back. 85 pieces have one. `tools/graft.py`
+  still drops string sections nothing references (constants folded into stores, like `obrstr`'s `"  "`).
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.

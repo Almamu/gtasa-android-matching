@@ -84,7 +84,7 @@ public:
         uint32 bUnimportantStream : 1;
         uint32 bTunnel : 1;
         uint32 bTunnelTransition : 1;
-        uint32 bdummy;
+        uint32 bdummy : 32;  // a full-width bitfield: CFlags then is one 64-bit unit, as the original's writes show
     };
     CEntity::CFlags m_nFlags;
     uint16 RandomSeed;
@@ -154,6 +154,8 @@ public:
     void SetAreaCode(uint8 areaCode) { m_areaCode = areaCode; }
     uint8 GetAreaCode() const { return m_areaCode; }
     void SetIplIndex(uint8 index) { m_iplIndex = index; }
+    // CIplStore reads m_iplIndex directly (no inline accessor in its DWARF)
+    friend class CIplStore;
     uint8 GetIplIndex() { return m_iplIndex; }
     virtual void SetModelIndex(uint32 index);  // vtable 6
     virtual void SetModelIndexNoCreate(uint32 index);  // vtable 7
@@ -163,15 +165,22 @@ public:
     void AttachToRwObject(RwObject *pObj, bool bUpdateMatrix);
     void DetachFromRwObject();
     virtual void DeleteRwObject();  // vtable 9
-    RwMatrix *GetRwMatrix() { return &((RwFrame *)m_pRwObject->parent)->modelling; }
+    RwMatrix *GetRwMatrix()
+    {
+        if (m_pRwObject)
+            return &((RwFrame *)m_pRwObject->parent)->modelling;
+        return NULL;
+    }
+    // the DWARF records a local pRwMatrix in its inlined copies (CEscalator::Update)
     void UpdateRwMatrix()
     {
         if (m_pRwObject)
         {
+            RwMatrix *pRwMatrix = GetRwMatrix();
             if (m_pMat)
-                m_pMat->UpdateRwMatrix(GetRwMatrix());
+                m_pMat->UpdateRwMatrix(pRwMatrix);
             else
-                m_transform.UpdateRwMatrix(GetRwMatrix());
+                m_transform.UpdateRwMatrix(pRwMatrix);
         }
     }
     CVector GetBoundCentre() const;
@@ -184,7 +193,8 @@ public:
     bool GetIsOnScreen();
     bool GetIsBoundingBoxOnScreen();
     bool IsEntityOccluded();
-    bool IsInCurrentArea() { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == CGame::currArea; }
+    // Body: currArea compared first, the reverse of the test order in the code (_ColEntityCache_Update in PC_PlantsMgr.cpp)
+    bool IsInCurrentArea() { return m_areaCode == CGame::currArea || m_areaCode == AREA_CODE_ALL; }
     bool IsInArea(int32 area) { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == area; }
     bool IsVisible();
     bool IsVisibleComplex();

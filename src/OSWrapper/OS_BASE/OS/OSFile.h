@@ -2,3 +2,37 @@
 #pragma once
 
 typedef void *OSFile;
+
+typedef enum
+{
+    OSFAT_Read,
+    OSFAT_Write,
+    OSFAT_ReadWrite,
+    OSFAT_ReadAsync,
+    OSFAT_MAX,
+} OSFileAccessType;
+
+typedef enum
+{
+    OSFDA_Storage,
+    OSFDA_User,
+    OSFDA_MAX,
+} OSFileDataArea;
+
+typedef enum
+{
+    OSFE_NoError,
+    OSFE_FileNotFound,
+    OSFE_EndOfFile,
+    OSFE_UnknownError,
+    OSFE_IOPending,
+    OSFE_IOStillInProgress,
+    OSFE_MAX,
+} OSFileError;
+
+// defined in OS_AND/ANDFile.cpp
+OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType access);
+OSFileError OS_FileClose(OSFile file);
+OSFileError OS_FileRead(OSFile file, void *buffer, int numBytes);
+int OS_FileSize(OSFile file);
+OSFileError OS_FileSetPosition(OSFile file, int position);

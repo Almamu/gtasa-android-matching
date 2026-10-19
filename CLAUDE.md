@@ -18,9 +18,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Compiler:** Android clang 5.0.300080 from **NDK r15c** (not r16b, which reports the same version string; the
   DWARF paths say `android-ndk-r15c`).
 - **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code and
-  RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). Everything gets
-  `-fno-math-errno` (unconfirmed for the libraries).
-- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 185/189, and flag samples in `experiments/flags/`:
+  RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). C++ compiles get libc++'s
+  include paths (`docs/toolchain.md`). Everything gets
+  `-fno-math-errno` (unconfirmed for the libraries) and API 24's headers (`-D__ANDROID_API__=24`).
+- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 186/189, and flag samples in `experiments/flags/`:
   `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
   mutexes/semaphores/files (47/49 game-side functions).
 - **Headers from DWARF:** `tools/dwarf2h.py` generates them into `build/dwarf-headers/` (not committed); 99% compile
@@ -37,15 +38,28 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (14):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
-  `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes` (under `src/Code/`)
-  build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces
-  carry COMDAT groups, so inline copies are discarded as in the original). Header chunks: maths (#1) and RenderWare
-  types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211), tasks and events (#5, PR #212)
-  and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through
-  reproduced users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not
-  built): `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`. Headers under `src/` are hand-written and
-  partial.
+- **Decompiled units (90):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
+  `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
+  `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Ragdoll/BoneNode`, `Ragdoll/IKChain`,
+  `Vehicles/cranes`, `Vehicles/Transmission`, `Vehicles/VehicleAnimGroupData`, `Vehicles/WaterCreatures`,
+  `Buildings/Building`, `Buildings/IplStore`, `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`,
+  `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`, `Peds/Gangs`, `Core/accident`,
+  `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`, `Core/Directory`,
+  `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`, `Core/Range2D`, `Core/Range3D`, `Core/references`,
+  `Core/General`, `Core/Globals`, `Core/inifile`, `Core/KeyGen`, `Core/LoadMonitor`, `Core/localisation`,
+  `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`, `Core/user`, `Core/VarConsole`,
+  `VU/CustomGrassPipe/PlantSurfPropMgr`, `HASP4/CHasp`, `MSVC PC files/XboxHelper` (under `src/Code/`), the six
+  `Code/Network` units, `IOP/cdstream/eecdstream_osw`, `jpeg/jpeg`, `RWMBR/SDK/os/mbr/osintf`, `RWMBR/SDK/world`
+  `bamateri`/`bamatlst`/`bamesh`, `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`,
+  `skeleton/skeleton`, the three `Code/Bugstar` units, `Clothes/OctTree`, `Weapons/WeaponInfo`,
+  `Audio/AudioEngineInit_overlay`, `Control/trafficlights`, `Renderer/fluff`, `RWMBR/SDK/plugin/uvanim`
+  `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
+  functions matching) build into the byte-identical library (compiled, then given their pieces' debug info by
+  `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are discarded as in the original). Header chunks:
+  maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3), core systems (#4), tasks and events (#5)
+  and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
+  users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
+  `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`. Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
@@ -71,7 +85,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 |---|---|
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original flags |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
-| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 185/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
+| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
@@ -87,6 +101,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/virtcheck.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Compare a header's in-class virtual bodies with the original's copies, and flag bodies for functions the original defines in a `.cpp` |
 | `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
+| `tools/locals.py lib/armeabi-v7a/libGTASA.so MANGLED...` | An original function's parameters, locals (types, declaration lines, blocks) and inlined calls from the DWARF. Inlined calls that left no instructions aren't listed |
+| `tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c]` | An original function's instructions grouped by source line (the DWARF line table): the source's statement order and layout; `--obj` shows ours the same way |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |
 | `tools/refheader.py Code/X/Y.h` | Copy a reference header (and what it includes) into `src/` to start a hand-written one |

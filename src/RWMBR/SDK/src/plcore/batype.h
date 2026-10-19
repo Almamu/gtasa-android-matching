@@ -128,4 +128,8 @@ struct RwObject
     void *parent;
 };
 
+// RenderWare's (a macro, not in the DWARF)
+#define rwObjectGetParent(object) (((const RwObject *)(object))->parent)
+#define RWPLUGINOFFSET(_type, _base, _offset) ((_type *)((RwUInt8 *)(_base) + (_offset)))
+
 typedef RwObject *(*RwObjectCallBack)(RwObject *, void *);

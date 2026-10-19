@@ -23,7 +23,11 @@ public:
     static int32 GetRandomNumber16() { return rand() & 0xffff; }
     static int32 GetRandomNumber() { return rand(); }
     static float GetRandomNumberInRange(float min, float max) { return min + (max - min) * (GetRandomNumber() / 2147483648.0f); }
-    static int32 GetRandomNumberInRange(int32 min, int32 max) { return min + (int32)(GetRandomNumber16() / 65536.0f * (max - min + 1)); }
+    static int32 GetRandomNumberInRange(int32 min, int32 max)
+    {
+        float num = GetRandomNumber16() / 65536.0f;
+        return min + (int32)(num * (max - min));
+    }
     static bool GetRandomTrueFalse() { return GetRandomNumber() & 1; }
     static int faststrcmp(const char *pString1, const char *pString2) { return strcmp(pString1, pString2); }
     static int faststricmp(const char *pString1, const char *pString2) { return strcasecmp(pString1, pString2); }

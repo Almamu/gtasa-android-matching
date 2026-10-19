@@ -27,6 +27,8 @@ class CVehicle;
 
 class CTaskSimpleGoTo : public CTaskSimple
 {
+    // CEventPotentialWalkIntoVehicle::AffectsPed reads m_vTarget without an inline getter (guessed)
+    friend class CEventPotentialWalkIntoVehicle;
 public:
     static const float ms_fTargetRadius;
 protected:
@@ -406,7 +408,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    CPed *GetOtherPed() const;
+    CPed *GetOtherPed() const { return m_pOtherPed; }
     void SetMovingTarget();
     void SetQuitFlag();
     virtual void Serialize();  // vtable 8

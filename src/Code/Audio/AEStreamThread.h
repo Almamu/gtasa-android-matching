@@ -1,3 +1,4 @@
+// Partial: from the DWARF; declarations are added as decompiled units need them.
 #pragma once
 
 #include "../../OSWrapper/OS_BASE/OS/OSMutex.h"

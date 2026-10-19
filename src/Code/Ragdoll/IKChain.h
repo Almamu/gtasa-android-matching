@@ -53,11 +53,14 @@ public:
     void UpdateTarget(bool8 update);
     bool8 IsFacingTarget();
     bool8 IsAtTarget(float range, float *dist);
-    CPed *GetParentPed();
+    CPed *GetParentPed() { return m_pPed; }
 private:
     void SetupBones(int32 effectorBoneTag, RwV3d effectorVec, int32 pivotBoneTag, AnimBlendFrameData *frameData);
     void MoveBonesToTarget();
     BoneNode_c *GetBoneNodeFromTag(int32 boneTag);
+
+    // IKChainManager_c reads m_slotId (not in the DWARF)
+    friend class IKChainManager_c;
 };
 
 class IKChainManager_c
@@ -80,7 +83,8 @@ public:
     bool8 IsLooking(CPed *pPed);
     CEntity *GetLookAtEntity(CPed *pPed);
     void GetLookAtOffset(CPed *pPed, CVector *pOffset);
-    void AbortLookAt(CPed *pPed, int32 blendTime);
+    // The default blend time is from the calls that leave it out (CanAcceptLookAt, LookAt)
+    void AbortLookAt(CPed *pPed, int32 blendTime = 250);
     void PointArm(char *idString, int32 armId, CPed *pPed, CEntity *pEntity, int32 offsetBoneTag, RwV3d *pOffsetPos, float speed, int32 blendTime, float cullDist);
     bool8 IsArmPointing(int32 armId, CPed *pPed);
     void AbortPointArm(int32 armId, CPed *pPed, int32 blendTime);

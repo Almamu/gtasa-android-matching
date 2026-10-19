@@ -680,6 +680,25 @@ class Splitter:
                     indexed.append((t, [dup]))
         return subs, indexed, points
 
+    def is_string_section(self, start, end, data):
+        """Whether an input section of .rodata held only string literals: non-empty NUL-terminated ASCII strings,
+        with no symbol inside (a named char array has one)."""
+        if not hasattr(self, "rodata_symbols"):
+            self.rodata_symbols = sorted(s.value for s in self.m.symtab if isinstance(s.shndx, int)
+                                         and self.section_name.get(s.shndx) == ".rodata" and not s.name.startswith("$"))
+        i = bisect.bisect_left(self.rodata_symbols, start)
+        if i < len(self.rodata_symbols) and self.rodata_symbols[i] < end:
+            return False
+        if not data or data[-1] != 0:
+            return False
+        # an alignment-1 section starts right after what's before it: zeros there (padding, or a string's NUL and
+        # padding) mean this section had a larger alignment, and wasn't clang's .rodata.str1.1
+        before = self.m.read(start - 2, 2)
+        if before == b"\0\0":
+            return False
+        return all(part and all(0x20 <= c < 0x7f or c in (9, 10, 13) for c in part)
+                   for part in data[:-1].split(b"\0"))
+
     def duplicate_entry(self, p, lo):
         """ld adds an EXIDX_CANTUNWIND to a text section without unwind entries, unless the entry before is one. In
         the original, such a section's entries matched the one before and ld merged them away; a copy of that entry
@@ -712,7 +731,19 @@ class Splitter:
             if weak and weak[0] == end:  # a COMDAT section: its group comes first, as the ELF spec wants
                 group = w.group_section(None, GRP_COMDAT, [])
                 flags |= elfwriter.SHF_GROUP
-            sec = w.section(name, typ, flags, data, size=end - start, align=align)
+            secname, entsize, size = name, 0, end - start
+            strings = data.rstrip(b"\0") + b"\0" if name == ".rodata" and data else b""
+            # the zeros after the last string can go only if the next section's alignment puts them back
+            nxt = max(self.section_align.get(end, 1), self.input_align(".rodata", end))
+            if strings and -(start + len(strings)) % nxt != end - start - len(strings):
+                strings = b""
+            if strings and not group and self.is_string_section(start, start + len(strings), strings):
+                # a string literal section (clang's .rodata.str1.1): ld merged these, dropping strings an earlier
+                # object had and tail-merging suffixes; as mergeable sections again, a compiled unit's literals
+                # merge with them the same way. The zeros after the last string are the next section's padding.
+                secname, flags = ".rodata.str1.1", flags | elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS
+                data, size, entsize, align = strings, len(strings), 1, 1
+            sec = w.section(secname, typ, flags, data, size=size, align=align, entsize=entsize)
             if group:
                 group.group[2].append(sec)
                 comdat[sec] = (group, weak[1])

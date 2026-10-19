@@ -277,3 +277,5 @@ public:
     bool AreNodesLoadedForArea(float MinX, float MaxX, float MinY, float MaxY);
     bool IsWaterNodeNearby(CVector Coors, float Range);
 };
+
+extern CPathFind ThePaths;

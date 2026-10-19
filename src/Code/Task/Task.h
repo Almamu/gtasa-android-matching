@@ -5,6 +5,12 @@
 
 class CEvent;
 class CPed;
+// MakeAbortable's priorities: not in the DWARF (defines?); URGENT = 1 from the code (CEventDamage::ComputeDeathAnim),
+// the names and the others from re3, unconfirmed
+#define ABORT_PRIORITY_LEISURE 0
+#define ABORT_PRIORITY_URGENT 1
+#define ABORT_PRIORITY_IMMEDIATE 2
+
 class CTask;
 
 class CTask

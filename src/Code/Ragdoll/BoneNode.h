@@ -51,6 +51,9 @@ private:
     static void QuatToEuler(RtQuat *quat, RwV3d *euler);
     static void EulerToQuat(RwV3d *euler, RtQuat *quat);
     static int32 GetIdFromBoneTag(int32 boneTag);
+
+    // IKChain_c reads the nodes' members and GetIdFromBoneTag (not in the DWARF)
+    friend class IKChain_c;
 };
 
 class BoneNodeManager_c
@@ -67,4 +70,11 @@ public:
     BoneNode_c *GetBoneNode();
     void ReturnBoneNode(BoneNode_c *pBoneNode);
     int32 GetNumBoneNodesLeft();
+
+    // BoneNode_c and IKChain_c read ms_boneInfos (not in the DWARF)
+    friend class BoneNode_c;
+    friend class IKChain_c;
 };
+
+// Defined in BoneNode.cpp
+extern BoneNodeManager_c g_boneNodeMan;

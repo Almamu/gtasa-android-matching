@@ -42,6 +42,8 @@ public:
 RwV3d TransformPoint(const CSimpleTransform &t, const RwV3d &v);
 void TransformPoint(RwV3d &result, const CSimpleTransform &t, const RwV3d &v);
 void TransformPoints(RwV3d *pResult, int32 num, const CSimpleTransform &t, const RwV3d *pSource);
+// Defined in Placeable.cpp; that this header declares it is unconfirmed
+void TransformPoints(RwV3d *pResult, int32 num, const CMatrix &m, const RwV3d *pSource);
 
 class CPlaceable
 {

@@ -1,0 +1,36 @@
+// Partial: declarations are added as decompiled units need them.
+#pragma once
+
+#include "Endianness.h"
+#include "dma.h"
+
+enum eStatModAbilities
+{
+    STAT_MODIFIER_CLIMB_HEIGHT,
+    STAT_MODIFIER_CLIMB_SPEED,
+    STAT_MODIFIER_JUMP_SPEED,
+    STAT_MODIFIER_FIGHT_SPEED,
+    STAT_MODIFIER_FIGHT_DAMAGE,
+    STAT_MODIFIER_BMX_SPRINT_SPEED,
+    STAT_MODIFIER_BMX_BUNNYHOP,
+    STAT_MODIFIER_SPRINT_ENERGY,
+    STAT_MODIFIER_BREATH_UNDERWATER,
+    STAT_MODIFIER_MAX_HEALTH,
+    STAT_MODIFIER_MAX_HEALTH_LIMIT,
+    STAT_MODIFIER_BIKE_WHEELIE_MULT,
+    STAT_MODIFIER_BIKE_BALANCE_FORCE,
+    STAT_MODIFIER_BIKE_BALANCE_DAMPING,
+    STAT_MODIFIER_CAR_INAIR_BALANCE,
+    STAT_MODIFIER_TAKE_DAMAGE_MULT,
+};
+
+// Stat indices: their names aren't in the DWARF (defines, or an enum no unit uses); these are gta-reversed's
+#define STAT_DAYS_PASSED_IN_GAME 134
+
+class CStats
+{
+public:
+    static void IncrementStat(UInt16 index, float amount);
+    static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
+    static Int32 *GetFullFavoriteRadioStationList();
+};

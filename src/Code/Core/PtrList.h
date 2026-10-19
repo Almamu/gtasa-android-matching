@@ -56,7 +56,7 @@ protected:
     friend class CPtrNodeSingleLink;
     friend class CPtrNodeDoubleLink;
     CPtrNode *m_pHead;
-    CPtrList();
+    CPtrList() { m_pHead = NULL; }
 public:
     CPtrNode *GetHeadPtr() { return m_pHead; }
     Int32 CountElements();
@@ -66,7 +66,7 @@ public:
 class CPtrListSingleLink : public CPtrList
 {
 public:
-    ~CPtrListSingleLink();
+    ~CPtrListSingleLink() { Flush(); }
     void Flush();
     CPtrNodeSingleLink *GetHeadPtr() { return (CPtrNodeSingleLink *)m_pHead; }
     void SetHeadPtr(CPtrNodeSingleLink *);
