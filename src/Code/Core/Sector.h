@@ -11,8 +11,8 @@ protected:
     CPtrListSingleLink m_buildingPtrListArray;
     CPtrListDoubleLink m_dummyPtrListArray;
 public:
-    CPtrListSingleLink &GetOverlapBuildingPtrList();
-    CPtrListDoubleLink &GetOverlapDummyPtrList();
+    CPtrListSingleLink &GetOverlapBuildingPtrList() { return m_buildingPtrListArray; }
+    CPtrListDoubleLink &GetOverlapDummyPtrList() { return m_dummyPtrListArray; }
 };
 
 class CRepeatSector
@@ -20,8 +20,8 @@ class CRepeatSector
 protected:
     CPtrListDoubleLink m_ptrListArray[3];
 public:
-    CPtrListDoubleLink *GetPtrListArray();
-    CPtrListDoubleLink &GetOverlapVehiclePtrList();
-    CPtrListDoubleLink &GetOverlapPedPtrList();
-    CPtrListDoubleLink &GetOverlapObjectPtrList();
+    CPtrListDoubleLink *GetPtrListArray() { return m_ptrListArray; }
+    CPtrListDoubleLink &GetOverlapVehiclePtrList() { return m_ptrListArray[0]; }
+    CPtrListDoubleLink &GetOverlapPedPtrList() { return m_ptrListArray[1]; }
+    CPtrListDoubleLink &GetOverlapObjectPtrList() { return m_ptrListArray[2]; }
 };
