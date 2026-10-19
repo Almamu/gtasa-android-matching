@@ -37,6 +37,11 @@ enum
 enum
 {
     STATUS_PLAYER,
+    STATUS_PLAYER_PLAYBACKFROMBUFFER,
+    STATUS_SIMPLE,  // 2 confirmed by CPhysical::SkipPhysics; the rest from re3, unconfirmed
+    STATUS_PHYSICS,
+    STATUS_ABANDONED,
+    STATUS_WRECKED,
 };
 #define AREA_CODE_ALL 13              // visible in every area
 #define LOD_CHILD_CANNOT_RENDER -128  // numLodChildrenRendered

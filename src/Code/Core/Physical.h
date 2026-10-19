@@ -99,56 +99,63 @@ public:
     void RemoveFromMovingList();
     CPhysical();
     virtual ~CPhysical();  // vtable 0
-    CMatrix &GetMatrix();
-    const CMatrix &GetMatrix() const;
+    CMatrix &GetMatrix() { return *m_pMat; }
+    const CMatrix &GetMatrix() const { return *m_pMat; }
     virtual CRect GetBoundRect() const;  // vtable 10
-    void SetMoveSpeed(float x, float y, float z);
-    void SetMoveSpeed(const CVector &vecMoveSpeed);
-    const CVector &GetMoveSpeed() const;
-    void SetTurnSpeed(float x, float y, float z);
-    void SetTurnSpeed(const CVector &vecTurnSpeed);
-    const CVector &GetTurnSpeed() const;
-    void SetMass(float fMass);
-    float GetMass();
-    void SetTurnMass(float fTurnMass);
-    float GetTurnMass();
-    void SetAirResistance(float fAirResistance);
+    void SetMoveSpeed(float x, float y, float z) { m_vecMoveSpeed.x = x; m_vecMoveSpeed.y = y; m_vecMoveSpeed.z = z; }
+    void SetMoveSpeed(const CVector &vecMoveSpeed) { m_vecMoveSpeed = vecMoveSpeed; }
+    const CVector &GetMoveSpeed() const { return m_vecMoveSpeed; }
+    void SetTurnSpeed(float x, float y, float z) { m_vecTurnSpeed.x = x; m_vecTurnSpeed.y = y; m_vecTurnSpeed.z = z; }
+    void SetTurnSpeed(const CVector &vecTurnSpeed) { m_vecTurnSpeed = vecTurnSpeed; }
+    const CVector &GetTurnSpeed() const { return m_vecTurnSpeed; }
+    void SetMass(float fMass) { m_fMass = fMass; }
+    float GetMass() { return m_fMass; }
+    void SetTurnMass(float fTurnMass) { m_fTurnMass = fTurnMass; }
+    float GetTurnMass() { return m_fTurnMass; }
+    void SetAirResistance(float fAirResistance) { m_fAirResistance = fAirResistance; }
     float GetAirResistance();
-    void SetElasticity(float fElasticity);
+    void SetElasticity(float fElasticity) { m_fElasticity = fElasticity; }
     float GetElasticity();
-    void SetBuoyancyConstant(float fBuoyancyConstant);
+    void SetBuoyancyConstant(float fBuoyancyConstant) { m_fBuoyancyConstant = fBuoyancyConstant; }
     float GetBuoyancyConstant();
-    void SetCentreOfMass(float x, float y, float z);
+    void SetCentreOfMass(float x, float y, float z) { m_vecCOM.x = x; m_vecCOM.y = y; m_vecCOM.z = z; }
     void SetCentreOfMass(const CVector &);
-    void SetIgnoresExplosions(bool bIgnore);
-    bool GetIgnoresExplosions() const;
-    void SetNeverGoStatic(bool bArg);
-    bool GetNeverGoStatic() const;
-    void SetUsesCollisionRecords(bool bUsesCollRecords);
+    void SetIgnoresExplosions(bool bIgnore) { m_nPhysicalFlags.bIgnoresExplosions = bIgnore; }
+    bool GetIgnoresExplosions() const { return m_nPhysicalFlags.bIgnoresExplosions; }
+    void SetNeverGoStatic(bool bArg) { m_nPhysicalFlags.bNeverGoStatic = bArg; }
+    bool GetNeverGoStatic() const { return m_nPhysicalFlags.bNeverGoStatic; }
+    void SetUsesCollisionRecords(bool bUsesCollRecords) { m_nPhysicalFlags.bUsesCollisionRecords = bUsesCollRecords; }
     bool GetUsesCollisionRecords() const;
     virtual void ProcessControl();  // vtable 11
     void SkipPhysics();
     virtual void ProcessCollision();  // vtable 12
     virtual void ProcessShift();  // vtable 13
     virtual bool TestCollision(bool bApplySpeed);  // vtable 14
-    void FlushCollisionRecords();
+    void FlushCollisionRecords() { m_nNoOfCollisionRecords = 0; }
     void AddCollisionRecord(CEntity *pEntity);
     bool GetHasCollidedWith(CEntity *pEntity);
     bool GetHasCollidedWithAnyObject();
-    void FlushDamagedPieceRecord();
+    void FlushDamagedPieceRecord()
+    {
+        m_nDamagedPieceType = 0;
+        m_fDamageImpulseMagnitude = 0.0f;
+        if (m_pDamageEntity)
+            m_pDamageEntity->CleanUpOldReference(&m_pDamageEntity);
+        m_pDamageEntity = NULL;
+    }
     void SetDamagedPieceRecord(float fImpulseMagnitude, CEntity *pEntity, CColPoint &colPoint, float fReverseNormal);
-    uint16 GetDamagedPieceType() const;
-    float GetDamageImpulseMagnitude() const;
-    CEntity *GetDamageEntity() const;
-    void ApplyMoveForce(float xd, float yd, float zd);
+    uint16 GetDamagedPieceType() const { return m_nDamagedPieceType; }
+    float GetDamageImpulseMagnitude() const { return m_fDamageImpulseMagnitude; }
+    CEntity *GetDamageEntity() const { return m_pDamageEntity; }
+    void ApplyMoveForce(float xd, float yd, float zd) { ApplyMoveForce(CVector(xd, yd, zd)); }
     void ApplyMoveForce(CVector vecForce);
-    void ApplyTurnForce(float xd, float yd, float zd, float xo, float yo, float zo);
+    void ApplyTurnForce(float xd, float yd, float zd, float xo, float yo, float zo) { ApplyTurnForce(CVector(xd, yd, zd), CVector(xo, yo, zo)); }
     void ApplyTurnForce(CVector vecForce, CVector vecOffset);
     void ApplyForce(float, float, float, float, float, float);
     void ApplyForce(CVector vecForce, CVector vecOffset, bool bValidTorque);
-    CVector GetSpeed(float xo, float yo, float zo);
+    CVector GetSpeed(float xo, float yo, float zo) { return GetSpeed(CVector(xo, yo, zo)); }
     CVector GetSpeed(CVector vecOffset);
-    float GetDistanceTravelled();
+    float GetDistanceTravelled() { return m_fTrueDistanceTravelled; }
     void RemoveRefsToEntity(CEntity *pEntity);
     static void PlacePhysicalRelativeToOtherPhysical(CPhysical *pBasePhysical, CPhysical *pToBePlacedPhysical, CVector Offset);
     float ApplyScriptCollision(CVector vecColNormal, float fElasticity, float fAdhesiveLimit, CVector *pVecColPos);
