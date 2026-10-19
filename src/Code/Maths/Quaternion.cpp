@@ -44,6 +44,7 @@ void CQuaternion::Set(const RwMatrix &mat)
 
 void CQuaternion::Set(float ax, float ay, float az)
 {
+    // FAKEMATCH: statement order found with tools/permuter.py (w first, crsp late); likely Shoemake's Eul_ToQuat shape
     float cr = CMaths::Cos(ax * 0.5f);
     float cp = CMaths::Cos(ay * 0.5f);
     float cy = CMaths::Cos(az * 0.5f);

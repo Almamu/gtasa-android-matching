@@ -42,6 +42,10 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   mangled name, why). The build takes that function's bytes, relocations, mapping symbols and unwind entry from the
   original (`tools/graft.py --from-piece`); the source keeps the best attempt, which must compile to the original's
   size. `make diff` reports these functions as taken from the original, and they don't count as decompiled.
+- **Workarounds are marked**: code that matches but probably isn't what the original said (an order found with
+  `tools/permuter.py`, an empty `__asm__` barrier, an odd copy) gets a `// FAKEMATCH: <why>` comment, and an issue
+  labelled `cleanup` to find the natural form. `make fakematches` lists them. They're fine to merge: the unit counts
+  as matching, the issue keeps the debt visible.
 - Headers stay partial but right: member layouts and virtual function order as in the original, inline functions in
   the shape that matches.
 - The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).

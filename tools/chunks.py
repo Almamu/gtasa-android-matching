@@ -109,6 +109,9 @@ Each one goes to `src/<source>`, with the headers it needs (hand-written, at the
 `make` reports `build/libGTASA.so` identical to the original with it built from source; `make diff` shows which of
 its functions differ. Units already done are ticked.
 
+Code that matches but probably isn't the original's (a permuter-found order, an empty `__asm__` barrier...) gets a
+`// FAKEMATCH: <why>` comment and a `cleanup` issue (`docs/workflow.md`).
+
 {WORKFLOW}"""
 
 
