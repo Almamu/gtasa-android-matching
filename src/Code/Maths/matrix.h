@@ -55,7 +55,7 @@ public:
     void UpdateMatrix(RwMatrix *pMatrix);
 
     const CVector &GetRight() const;
-    const CVector &GetForward() const;
+    const CVector &GetForward() const { return *(const CVector *)&xy; }
     const CVector &GetUp() const;
     const CVector &GetTranslate() const;
     CVector &GetRight();
