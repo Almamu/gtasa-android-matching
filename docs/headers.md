@@ -123,6 +123,7 @@ python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]        
 python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3] [--code]       # smallest users of inlines
 python tools/refheader.py Code/ModelInfo/ModelInfo.h                                 # start a header from the reference
 python tools/gotrefs.py lib/armeabi-v7a/libGTASA.so _ZN17CEntryExitManager4InitEv     # globals a function loads
+python tools/inline_code.py lib/armeabi-v7a/libGTASA.so _ZN9CPathNode8GetCoorsEv [-n 3]  # an inline's code in its users
 ```
 
 - `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
@@ -205,23 +206,30 @@ headers (`gl2toes2`, `rq`, `pipe`), with their inline functions.
 `CVehicle`, `CAutomobile`, `CBike` and the game headers they need (model infos, audio entities, weapons, path
 finding, templates...), from the reference headers. Game headers don't get the `X.cpp.h` declarations (its data
 definitions and free functions need headers that would include them back); units add those as they need them. All
-115 headers in `src/` pass `--check-src`, and **all 25 vtables match the original's** (`tools/vtables.py`: clang's
+117 headers in `src/` pass `--check-src`, and **all 25 vtables match the original's** (`tools/vtables.py`: clang's
 `-fdump-vtable-layouts` against the original's `_ZTV` symbols, slot by slot).
 
-Inline bodies written so far, all from their users' code, **confirmed** where a reproduced user matches:
+**All the set's inline functions have bodies now** (about 600, templates counted per instance), written from their
+users' code: the in-class virtuals from their out-of-line copies, the rest from their inlined copies
+(`tools/inline_code.py`) and checked, where one is small enough, by reproducing a user. **Confirmed** (a reproduced
+function or an out-of-line copy matches):
 
-| Header | Bodies | Confirmed through |
-|---|---|---|
-| `Core/Placeable.h` | position, matrix, heading, right/forward | `CTrafficLights::FindOrientationForTrafficLightType` |
-| `Core/Entity.h` | type/status bitfields, flags, LOD counters, virtual defaults, `GetRwMatrix`, `UpdateRwMatrix`, `IsInCurrentArea`, `GetBoundRadius` | `CWorld::Remove` |
-| `Core/Physical.h` | speeds, masses, flags, force overloads, record flushes | `CPhysical::SkipPhysics` |
-| `Vehicles/Vehicle.h` | virtual defaults, pedals, steering, flags, `UsesTandemSeating`, `SetMatrixForOrientation` | `CCarEnterExit::IsDriverDoorFlag` (the inline part), `CHeli::GenerateHeli`'s inlined copy |
-| `Peds/Ped.h` | fields, flags, headings, `GetWeapon`, `GetPlayerWanted` | `CPed::PreRender` |
-| `ModelInfo/BaseModelInfo.h` | all (`m_flags` bits from `SetBaseModelInfoFlags`) | `ScaleLODDistance`, `SetBaseModelInfoFlags`, `CAtomicModelInfo::GetAtomicFromDistance` |
-| `Templates/LinkList.h` | all | `CCollision::Init`/`Shutdown`/`RemoveTrianglePlanes`, two `CVisibilityPlugins` functions |
-| `Templates/Pool.h` | all (free/used counts unconfirmed) | nine pool users, the out-of-line `~CPool` and `COctTree`'s static initializer |
+| Header | Confirmed through |
+|---|---|
+| `Core/Placeable.h` | `CTrafficLights::FindOrientationForTrafficLightType`, `_CalcDistanceSqrToEntity` (`TransformIntoWorldSpace`) |
+| `Core/Entity.h`, `Core/Physical.h` | `CWorld::Remove`, `CPhysical::SkipPhysics` |
+| `Vehicles/Vehicle.h`, `Automobile.h`, `Bike.h` | the virtual defaults' and overrides' out-of-line copies; `CCarEnterExit::IsDriverDoorFlag`; `CHeli::GenerateHeli`'s inlined `SetMatrixForOrientation` |
+| `Peds/Ped.h` | `CPed::PreRender`, `CPed::GetWeaponSkill` (`CWeaponInfo::GetRequiredSkillStat`) |
+| `ModelInfo/BaseModelInfo.h`, `AtomicModelInfo.h`, `ClumpModelInfo.h` | `SetBaseModelInfoFlags`, `SetAtomicModelInfoFlags`, `SetClumpModelInfoFlags`, `ScaleLODDistance`, `CAtomicModelInfo::GetAtomicFromDistance`, the virtuals' copies |
+| `ModelInfo/VehicleModelInfo.h`, `PedModelInfo.h` | the virtuals' copies; `CModelInfo::AddPedModel`, the ped model store's destructor |
+| `Templates/LinkList.h`, `Pool.h`, `Store.h` | `CCollision::Init`/`Shutdown`/`RemoveTrianglePlanes`, `CVisibilityPlugins` (2), nine pool users, `COctTree::InitPool`/`ShutdownPool`, `CEntryExitManager::Init` |
+| `Control/pathfind.h` | `CPathFind::AddNodeToList`, `RemoveNodeFromList`, `MarkRoadNodeAsDontWander` |
+| `Collision/ColPoint.h` | `CColPoint::operator=` |
+| `Core/Camera.h` | `CCamera::IsSphereVisible`'s 624-byte out-of-line copy |
+| `Audio/AEPedSpeechAudioEntity.h`, `Buildings/Building.h` | the virtuals' copies |
 
-Constants the DWARF lacks (entity types and statuses, `MI_*` model info flags) are defined next to their users
+The rest follow their inlined copies but no reproduced user covers them yet (**unconfirmed**; plain accessors
+mostly). Constants the DWARF lacks (entity types and statuses, `MI_*` model info flags) are defined next to their users
 with where they come from; values taken from re3 are marked unconfirmed. The rest of the set's inlines are declared
 only: a unit that uses one still compiles (to a call) and must add the body. Learned on the way:
 
@@ -240,9 +248,25 @@ only: a unit that uses one still compiles (to a call) and must add the body. Lea
   reloads it after every flag store (a byte store may alias it). In a small probe the compiler turns the same
   loop into a `memset`, so judge such code in its real context.
 - `CLink::Remove` relinks the next link before the previous one; the opposite order compiles differently.
+- **An explicit `inline` on an in-class definition changes inlining**: clang gives a function the inline-hint
+  threshold (325 instead of 225) only when `inline` is written, and in-class definitions don't get it implicitly.
+  `CCamera::IsSphereVisible(posn, radius, pMat)` is only inlined twice into `IsSphereVisible(posn, radius)`, as in the
+  original, when declared `inline bool IsSphereVisible(...)` in the class. When a reproduced user calls a small
+  inline the original inlined, try the keyword.
+- **`CVector(const RwV3d &v)` initialises its base** (`: RwV3d(v)`), a memberwise copy (8+4 bytes): copying the
+  components gives three integer moves instead (`_CalcDistanceSqrToEntity`). The maths units don't use it.
+- **A switch with a default value through a variable** (`bool bResult = false; switch ... case X: bResult = true;
+  break; ... return bResult;`) compiles differently from `default: return false;`: the original sets the register
+  before the jump table (`CAutomobile::IsDoorReady(uint32)`).
+- **Stores to independent fields can come out in the reverse of source order** (`CVehicleModelInfo::Init`,
+  `SetMatrixForOrientation`'s zeros): the order to write is the one that reproduces the original, not its order.
+- **A static (internal) function that returns a float returns it in `s0`**, since nothing outside sees its calling
+  convention; a reproduction that takes its address (to keep it) returns in `r0`. That last move is the only
+  difference to expect.
+- Constants the code uses aren't always the macros: `CSimpleTransform::GetReverseHeading` adds `3.14159f`, not
+  `PI` (3.1415927f); vehicle missions 57-59 can't be replaced; bike handling ids start at 162.
 
 ## Next
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
-- The entity hierarchy's remaining inline bodies, most-used first: `VehicleModelInfo.h`, `Store.h`, `AESoundManager.h`,
-  `WeaponInfo.h`, `AEPedSpeechAudioEntity.h`, `AtomicModelInfo.h`, `pathfind.h`, ...
+- Confirm the entity hierarchy's unconfirmed inlines as units use them.
