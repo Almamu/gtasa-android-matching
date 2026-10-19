@@ -4,6 +4,7 @@
 #include "../../os/mbr/ostypes.h"
 #include "../../src/plcore/bamatrix.h"
 #include "../../tool/anim/rtanim.h"
+#include "../../src/plcore/balibtyp.h"
 
 typedef struct RpUVAnimMaterialGlobalVars RpUVAnimMaterialGlobalVars;
 
@@ -97,3 +98,30 @@ extern RtAnimInterpolatorInfo _rpUVAnimParamInterpolatorInfo;
 _rpUVAnimCustomData *_rpUVAnimCustomDataStreamRead(RwStream *stream);
 const _rpUVAnimCustomData *_rpUVAnimCustomDataStreamWrite(const _rpUVAnimCustomData *customData, RwStream *stream);
 RwUInt32 _rpUVAnimCustomDataStreamGetSize(const _rpUVAnimCustomData *customData);
+extern RwModuleInfo rpUVAnimModule;
+extern RpUVAnimMaterialGlobalVars RpUVAnimMaterialGlobals;
+extern const RwV3d rpUVAnimPivot;
+extern const RwV3d rpUVAnimInvPivot;
+
+RwBool RpUVAnimPluginAttach();
+void RpUVAnimSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
+RpUVAnim *RpUVAnimCreate(const RwChar *name, RwUInt32 numNodes, RwUInt32 numFrames, RwReal duration,
+                         RwUInt32 *nodeIndexToUVChannelMap, RpUVAnimKeyFrameType keyframeType);
+RwBool RpUVAnimDestroy(RpUVAnim *anim);
+RpUVAnim *RpUVAnimAddRef(RpUVAnim *anim);
+const RwChar *RpUVAnimGetName(const RpUVAnim *anim);
+RpUVAnimKeyFrame *RpUVAnimKeyFrameInit(const RtAnimAnimation *animation, RpUVAnimKeyFrame *keyFrame,
+                                       RpUVAnimKeyFrame *prevFrame, RwReal time, const RwMatrix *matrix);
+RtAnimAnimation *RpUVAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *pAnimation);
+RwBool RpUVAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation, RwStream *stream);
+RwInt32 RpUVAnimKeyFrameStreamGetSize(const RtAnimAnimation *animation);
+void RpUVAnimLinearKeyFrameApply(void *pMatrix, void *pVoidIFrame);
+void RpUVAnimLinearKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal time, void *customData);
+void RpUVAnimLinearKeyFrameBlend(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal fAlpha);
+void RpUVAnimLinearKeyFrameMulRecip(void *pVoidFrame, void *pVoidStart);
+void RpUVAnimLinearKeyFrameAdd(void *pVoidOut, void *pVoidIn1, void *pVoidIn2);
+void RpUVAnimParamKeyFrameApply(void *pMatrix, void *pVoidIFrame);
+void RpUVAnimParamKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal time, void *customData);
+void RpUVAnimParamKeyFrameBlend(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal fAlpha);
+void RpUVAnimParamKeyFrameMulRecip(void *pVoidFrame, void *pVoidStart);
+void RpUVAnimParamKeyFrameAdd(void *pVoidOut, void *pVoidIn1, void *pVoidIn2);
