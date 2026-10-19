@@ -17,3 +17,6 @@ struct RwMatrixTag
 };
 
 typedef struct RwMatrixTag RwMatrix;
+
+RwMatrix *RwMatrixUpdate(RwMatrix *matrix);
+RwBool RwMatrixDestroy(RwMatrix *matrix);

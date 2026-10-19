@@ -140,8 +140,25 @@ RenderWare types they use (`ostypes.h`, `batypes.h`, `bamatrix.h`, `rtquat.h`); 
 bodies **confirmed** from their users' code: `CRect::Init` (left/bottom `1e6`, top/right `-1e6`),
 `CMaths::SinTabel`/`CosTabel` (`ms_SinTable[(UInt8)(a * 256 / TWOPI [+ 64])]`), `Abs` (`fabsf`), `Max` (`vmax`
 from `a > b ? a : b`), `MultNorm` (`a * b`), `RecipSqrt(f)` calling `RecipSqrt(1, f)` = `n / Sqrt(d)`; and
-`CVector()` empty (`ColLine`). The rest are **unconfirmed**: the usual shapes, to be checked as units use them
-(the `Code/Maths` units, #143, first).
+`CVector()` empty (`ColLine`). Then through the `Code/Maths` units (#143): `CMatrix()` is inline (clears
+`m_pRwMat`/`m_owner`), `InitSlerp` tests `*pTheta != 0.0f` (with `== 0` the compiler merges it with `Slerp`'s test),
+`CQuaternion::Copy`, `DotProduct`s, `CMaths::Min`, `RecipSqrt`, `MagnitudeSqr`, `GetForward`/`GetUp`/`GetTranslate`.
+The rest are **unconfirmed**: the usual shapes, to be checked as units use them.
+
+Learned on the way (they apply to all units):
+
+- `DW_AT_inline` on a function defined in a `.cpp` means only that it was inlined somewhere in that unit, not
+  that it was declared `inline`: such functions are ordinary global symbols too (`CMatrix::Attach`).
+- **Without fast-math the compiler keeps the source's order of floating-point operations**, so `tx + a + b + c`
+  and `a + b + c + tx` differ, and whether a value goes through a local (`CVector r; r.x = ...; return r;`) changes
+  the schedule. Loads and stores through pointers that may alias also stay in source order, which gives the
+  statement order away.
+- The order of a commutative operation's operands in the output doesn't follow the source's: don't chase it, change
+  the structure around it.
+- A `memcpy` and a `memmove` of the same 64 bytes compile differently when inlined after other stores; `CMatrix`'s
+  assignment copies with `memmove`.
+- `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
+  `EulSafe`/`EulNext` string macros and all.
 
 ## Next
 

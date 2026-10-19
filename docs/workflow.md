@@ -36,7 +36,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 ## Done
 
 - A unit goes under `src/` only once it matches: with it, `make` must still report `build/libGTASA.so` identical
-  to the original. Work in progress stays in a draft PR or outside `src/`.
+  to the original. Work in progress stays in a draft PR, in `wip/` (same layout as `src/`, not built): copy a file
+  to `src/` to test it, and say in its PR which functions are left.
 - Headers stay partial but right: member layouts and virtual function order as in the original, inline functions in
   the shape that matches.
 - The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).

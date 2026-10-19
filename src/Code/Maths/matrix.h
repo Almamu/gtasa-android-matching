@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include "../Core/dma.h"
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 #include "Vector.h"
@@ -33,7 +34,11 @@ public:
     RwMatrix *m_pRwMat;
     uint32 m_owner;
 
-    CMatrix();
+    CMatrix()
+    {
+        m_pRwMat = NULL;
+        m_owner = false;
+    }
     CMatrix(const CMatrix &);
     CMatrix(const CMatrixSerialize &);
     CMatrix(float, float, float);

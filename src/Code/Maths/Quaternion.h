@@ -113,4 +113,8 @@ inline float DotProduct(const CQuaternion &quat1, const CQuaternion &quat2)
     return quat1.x * quat2.x + quat1.y * quat2.y + quat1.z * quat2.z + quat1.w * quat2.w;
 }
 
-void InitSlerp(const CQuaternion &quatStart, const CQuaternion &quatEnd, float *pTheta, float *pOOSinTheta);
+inline void InitSlerp(const CQuaternion &quatStart, const CQuaternion &quatEnd, float *pTheta, float *pOOSinTheta)
+{
+    *pTheta = CMaths::ACos(CMaths::Min(DotProduct(quatStart, quatEnd), 1.0f));
+    *pOOSinTheta = *pTheta != 0.0f ? 1.0f / CMaths::Sin(*pTheta) : 0.0f;
+}
