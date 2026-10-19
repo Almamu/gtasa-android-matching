@@ -323,7 +323,7 @@ public:
     virtual bool IsComponentPresent(int32 component) const { return false; }  // vtable 27
     virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample) {}  // vtable 28
     virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId, uint32 nAnimId, float fCurrTime);  // vtable 29
-    virtual float GetDooorAngleOpenRatio(const eDoors doorId) const { return 0.0f; }  // vtable 30
+    virtual float GetDooorAngleOpenRatio(const eDoors doorId) const;  // vtable 30
     virtual bool IsDoorReady(eDoors DoorID) const { return false; }  // vtable 31
     virtual bool IsDoorFullyOpen(eDoors DoorID) const { return false; }  // vtable 32
     virtual bool IsDoorClosed(eDoors DoorID) const { return false; }  // vtable 33
