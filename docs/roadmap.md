@@ -24,7 +24,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
 | ✅ | Build system | `make`: every unit from its source under `src/` or from its piece, linked as the original was and compared; byte-identical with all pieces. See [source-layout.md](source-layout.md#the-build) |
 | ✅ | Decompiled units in the matching build | `tools/graft.py` gives a compiled object its piece's debug info; pieces carry their COMDAT groups, so a unit's inline copies are discarded as in the original. Six units build byte-identical. See [source-layout.md](source-layout.md#the-build) |
-| ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |
+| 🚧 | Progress reporting | `tools/report.py` and the CI workflow are done; waiting on APK hosting for CI, project registration and the GitHub App ([progress-tracking.md](progress-tracking.md)) |
 | 🚧 | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6), 194 unit chunks (#7–#200) of up to ~20 KB of code; 95 units done (two functions taken from the original, `config/nonmatching.csv`) (`Events.cpp` in `wip/`, 763 of 777 functions); all six header chunks (#1–#6) merged. See [workflow.md](workflow.md). Progress to be reported on decompilati.onl |
 | ⬜ | Fully matching `libGTASA.so` | |
 

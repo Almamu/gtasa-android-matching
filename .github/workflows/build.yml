@@ -1,0 +1,75 @@
+# Build libGTASA.so from src/ and the original's pieces, check it's byte-identical, and on main publish the progress
+# report for decompilati.onl: its GitHub App imports the armv7_report artifact of every successful run on the
+# default branch (docs/progress-tracking.md).
+#
+# The game's files aren't in the repository. The APK is downloaded from a password-protected location given by
+# three secrets (APK_URL, APK_USER, APK_PASSWORD); only its native libraries are kept, and only for the run.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v30
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+
+      - name: Cache third-party sources
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/thirdparty/*.tar.gz
+            build/thirdparty/ndk-r15c-windows
+          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh') }}
+
+      - name: Fetch the original's libraries
+        env:
+          APK_URL: ${{ secrets.APK_URL }}
+          APK_USER: ${{ secrets.APK_USER }}
+          APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
+        run: |
+          if [ -z "$APK_URL" ]; then echo "::error::the APK_URL, APK_USER and APK_PASSWORD secrets aren't set"; exit 1; fi
+          mkdir -p build lib/armeabi-v7a
+          curl -fsSL --retry 3 -u "$APK_USER:$APK_PASSWORD" -o build/game.apk "$APK_URL"
+          unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a
+          rm build/game.apk
+          ls -l lib/armeabi-v7a
+
+      - name: Build and compare
+        run: nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" report'
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f build/report.json ]; then
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          r = json.load(open("build/report.json"))
+          c, f = r["code"], r["functions"]
+          print(f"**{c['matching'] / c['total']:.2%}** matching: {c['matching']:,} of {c['total']:,} bytes, "
+                f"{f['matching']:,} of {f['total']:,} functions ({c['non_matching']:,} bytes non-matching)\n")
+          print("| Area | Matching | Total |\n|---|---|---|")
+          for a in r["areas"]:
+              print(f"| {a['name']} | {a['code']['matching']:,} | {a['code']['total']:,} |")
+          PY
+          fi
+
+      - name: Upload the progress report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: armv7_report
+          path: build/report.json
