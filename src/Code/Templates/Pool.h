@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 
@@ -16,39 +17,160 @@ protected:
     bool m_bOwnsArrays;
     bool m_bDealWithNoMemory;
 public:
-    CPool(const char *);
-    CPool(int32, const char *);
+    CPool(const char *)
+    {
+        m_aStorage = NULL;
+        m_aFlags = NULL;
+        m_nSize = 0;
+        m_nFreeIndex = 0;
+    }
+    CPool(int32 nSize, const char *)
+    {
+        m_aStorage = new StorageType[nSize];
+        m_aFlags = new uint8[nSize];
+        m_bOwnsArrays = true;
+        m_nSize = nSize;
+        m_nFreeIndex = -1;
+        for (int32 i = 0; i < nSize; i++)
+        {
+            SetIsFree(i, true);
+            SetReference(i, 0);
+        }
+    }
     CPool(int32, ReturnType *, uint8 *, const char *);
-    ~CPool();
+    ~CPool() { Flush(); }
     void SavePool();
     void LoadPool();
     static int32 GetStorageSize();
-    int32 GetSize();
+    int32 GetSize() { return m_nSize; }
     int32 GetFreeIndex();
-    int32 GetNoOfUsedSpaces();
-    int32 GetNoOfFreeSpaces();
-    void Init(int32, ReturnType *, uint8 *);
-    void Flush();
-    void Empty();
-    T *New();
-    T *New(int32 index);
-    void Delete(T *pT);
-    T *GetAt(int32 index);
-    void SetNotFreeAt(int32 index);
-    int32 GetIndex(T *pT);
-    int32 GetJustIndex(T *);
-    int32 GetJustIndex_NoFreeAssert(T *pT);
+    int32 GetNoOfUsedSpaces()
+    {
+        int32 count = 0;
+        for (int32 i = 0; i < m_nSize; i++)
+        {
+            if (!GetIsFree(i))
+                count++;
+        }
+        return count;
+    }
+    int32 GetNoOfFreeSpaces()
+    {
+        int32 count = 0;
+        for (int32 i = 0; i < m_nSize; i++)
+        {
+            if (GetIsFree(i))
+                count++;
+        }
+        return count;
+    }
+    void Init(int32 size, ReturnType *pStorage, uint8 *pFlags)
+    {
+        m_aStorage = (StorageType *)pStorage;
+        m_aFlags = pFlags;
+        m_nSize = size;
+        m_nFreeIndex = -1;
+        m_bOwnsArrays = false;
+        for (int32 i = 0; i < size; i++)
+        {
+            SetIsFree(i, true);
+            SetReference(i, 0);
+        }
+    }
+    void Flush()
+    {
+        if (m_nSize > 0)
+        {
+            if (m_bOwnsArrays)
+            {
+                delete[] m_aStorage;
+                delete[] m_aFlags;
+            }
+            m_aStorage = NULL;
+            m_aFlags = NULL;
+            m_nSize = 0;
+            m_nFreeIndex = 0;
+        }
+    }
+    void Empty()
+    {
+        for (int32 i = 0; i < m_nSize; i++)
+        {
+            SetIsFree(i, true);
+            SetReference(i, 0);
+        }
+    }
+    T *New()
+    {
+        bool bReachedTop = false;
+        do
+        {
+            if (++m_nFreeIndex == m_nSize)
+            {
+                m_nFreeIndex = 0;
+                if (bReachedTop)
+                    return NULL;
+                bReachedTop = true;
+            }
+        } while (!GetIsFree(m_nFreeIndex));
+        SetIsFree(m_nFreeIndex, false);
+        SetReference(m_nFreeIndex, GetReference(m_nFreeIndex) + 1);
+        return (T *)&m_aStorage[m_nFreeIndex];
+    }
+    T *New(int32 index)
+    {
+        T *pT = (T *)&m_aStorage[index >> 8];
+        SetNotFreeAt(index);
+        return pT;
+    }
+    void Delete(T *pT)
+    {
+        int32 index = GetJustIndex(pT);
+        SetIsFree(index, true);
+        if (index < m_nFreeIndex)
+            m_nFreeIndex = index;
+    }
+    T *GetAt(int32 index)
+    {
+        if (index < 0)
+            return NULL;
+        int32 slot = index >> 8;
+        return m_aFlags[slot] == (index & 0xff) ? (T *)&m_aStorage[slot] : NULL;
+    }
+    void SetNotFreeAt(int32 index)
+    {
+        int32 slot = index >> 8;
+        SetIsFree(slot, false);
+        SetReference(slot, index & 0x7f);
+        for (m_nFreeIndex = 0; !GetIsFree(m_nFreeIndex); m_nFreeIndex++)
+            ;
+    }
+    int32 GetIndex(T *pT) { return (GetJustIndex_NoFreeAssert(pT) << 8) | m_aFlags[GetJustIndex_NoFreeAssert(pT)]; }
+    int32 GetJustIndex(T *pT) { return (StorageType *)pT - m_aStorage; }
+    int32 GetJustIndex_NoFreeAssert(T *pT) { return (StorageType *)pT - m_aStorage; }
     void SetFlagsValue(Int32, UInt8);
     void StoreInMem(UInt8 **, UInt8 **);
     void CopyBackFromMem(UInt8 **, UInt8 **);
     void RemoveTempMem(UInt8 **, UInt8 **);
-    T *GetSlot(int32 index);
-    bool GetIsFree(int32 index);
-    int32 GetReference(int32 index);
+    T *GetSlot(int32 index) { return GetIsFree(index) ? NULL : (T *)&m_aStorage[index]; }
+    bool GetIsFree(int32 index) { return (m_aFlags[index] & 0x80) != 0; }
+    int32 GetReference(int32 index) { return m_aFlags[index] & 0x7f; }
     UInt8 GetFlags(int32);
-    bool IsValidPtr(T *pPtr);
-    void SetCanDealWithNoMemory(bool b);
+    bool IsValidPtr(T *pPtr)
+    {
+        int32 index = (StorageType *)pPtr - m_aStorage;
+        if (index < 0 || index >= m_nSize)
+            return false;
+        return !GetIsFree(index);
+    }
+    void SetCanDealWithNoMemory(bool b) { m_bDealWithNoMemory = b; }
 protected:
-    void SetIsFree(int32 index, bool bIsFree);
-    void SetReference(int32 index, int32 nReference);
+    void SetIsFree(int32 index, bool bIsFree)
+    {
+        if (bIsFree)
+            m_aFlags[index] |= 0x80;
+        else
+            m_aFlags[index] &= ~0x80;
+    }
+    void SetReference(int32 index, int32 nReference) { m_aFlags[index] = (m_aFlags[index] & 0x80) | (nReference & 0x7f); }
 };
