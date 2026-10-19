@@ -7,6 +7,8 @@
 #include "../Maths/matrix.h"
 #include "../../OSWrapper/arch64define.h"
 #include "../../RWMBR/SDK/src/bacamera.h"
+#include "../../RWMBR/SDK/src/plcore/bavector.h"
+#include "../Renderer/Draw.h"
 
 class CAutomobile;
 class CColSphere;
@@ -185,7 +187,7 @@ public:
     void Process_Cam_TwoPlayer_Separate_Cars();
     void Process_Cam_TwoPlayer_Separate_Cars_TopDown();
     CEntity *Get_TwoPlayer_AimVector(CVector &vecFront);
-    void SetPlayerVelocityFor1stPerson(float ThePlayersVel);
+    void SetPlayerVelocityFor1stPerson(float ThePlayersVel) { m_fPlayerVelocity = ThePlayersVel; }
     void SaveRoutine(UInt8 **, UInt32 *);
     void WorkOutCamHeightWeeCar(const CVector &, float);
     CVector WorkOutHeadDisplacement1rstPerson(float);
@@ -514,9 +516,13 @@ public:
     bool m_bInitLockOnCam;
     CCamera();
     virtual ~CCamera();  // vtable 0
-    CMatrix &GetMatrix();
+    CMatrix &GetMatrix() { return m_cameraMatrix; }
     const CMatrix &GetMatrix() const;
-    void SetCamDirectlyBehind(bool bCamBehind);
+    void SetCamDirectlyBehind(bool bCamBehind)
+    {
+        m_bCamDirectlyBehind = bCamBehind;
+        m_bCamDirectlyInFront = false;
+    }
     bool GetCamDirectlyBehind();
     void AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTargetPos, CVector &ResultantCameraPos, float fFOV);
     bool CanWeBeInIdleMode();
@@ -525,13 +531,13 @@ public:
     Bool8 GetFading();
     bool GetLookingLRBFirstPerson();
     bool GetLookingForwardFirstPerson();
-    float GetGaitSway();
+    float GetGaitSway() { return m_fGaitSwayBuffer; }
     void SetGaitSway(float);
     bool TryToStartNewCamMode(Int32 MovieCamMode);
     void DeleteCutSceneCamDataMemory();
     int GetFadingDirection();
     int GetScreenFadeStatus();
-    int GetBlurType();
+    int GetBlurType() { return m_BlurType; }
     int GetMotionBlur();
     int GetLookDirection();
     bool GetArrPosForVehicleType(int eTypeOfVehicle, int &ArrPosResult);
@@ -540,13 +546,13 @@ public:
     Int8 ShouldPedControlsBeRelative();
     bool GetIsSurfaceTypeSteepHill(int);
     float GetPositionAlongSpline();
-    float GetAverageCameraSpeed();
+    float GetAverageCameraSpeed() { return m_CameraAverageSpeed; }
     float FindCamOrientation();
     float FindCamFOV();
     bool Find3rdPersonCamTargetVector(float fRange, CVector vecGunMuzzle, CVector &vecSource, CVector &vecTarget);
     float Find3rdPersonQuickAimPitch();
-    const CMatrix &GetInverseMatrix() const;
-    const CMatrix &GetMirrorInverseMatrix() const;
+    const CMatrix &GetInverseMatrix() const { return m_matInverse; }
+    const CMatrix &GetMirrorInverseMatrix() const { return m_matMirrorInverse; }
     const CMatrix &GetViewMatrix() const;
     const CMatrix &GetOldMatrix() const;
     const CVector &GetLeftFrustumNormal() const;
@@ -576,12 +582,12 @@ public:
     void RestoreCameraAfterMirror();
     void DealWithMirrorBeforeConstructRenderList(bool bMirrorActive, CVector MirrorNormal, float MirrorV, CMatrix *pMatrix);
     void SetToSphereMap(float radius);
-    void UpdateViewMatrix();
+    void UpdateViewMatrix() { m_viewMatrix.Update(); }
     void StartCooperativeCamMode();
     void StopCooperativeCamMode();
     void AllowShootingWith2PlayersInCar(bool bArg);
     void StoreValuesDuringInterPol(CVector &TheSource, CVector &TheTarget, CVector &TheUp, float &TheFOV);
-    void ResetCamShakeForce();
+    void ResetCamShakeForce() { m_fCamShakeForce = 0.0f; }
     void CamControl();
     void SetWideScreenOn();
     void SetWideScreenOff();
@@ -613,7 +619,7 @@ public:
     void CalculateFrustumPlanes(bool bMirrored);
     void ProcessFade();
     void ProcessMusicFade();
-    void SetIgnoreFadingForMusic(bool IgnoreTrueOrFalse);
+    void SetIgnoreFadingForMusic(bool IgnoreTrueOrFalse) { m_bIgnoreFadingStuffForMusic = IgnoreTrueOrFalse; }
     void Process_Train_Camera_Control();
     void LoadTrainCamNodes(const char *);
     void NoTrainNodeFoundDefaults();
@@ -633,11 +639,39 @@ public:
     void DontProcessObbeCinemaCamera();
     CVector FindCamFrontVector();
     CVector *GetGameCamPosition();
-    operator RwCamera *();
-    bool IsSphereVisible(const CVector &posn, float radius, const CMatrix *pMat);
-    bool IsSphereVisible(const CVector &posn, float radius);
+    operator RwCamera *() { return m_pRwCamera; }
+    // explicitly inline: an in-class definition only gets clang's higher inline-hint threshold with the keyword,
+    // which the original needed to inline this into IsSphereVisible(posn, radius) twice
+    inline bool IsSphereVisible(const CVector &posn, float radius, const CMatrix *pMat)
+    {
+        CVector centre(posn.x, posn.y, posn.z);
+        RwV3dTransformPoints(&centre, &centre, 1, (const RwMatrix *)pMat);
+        if (centre.y + radius < CDraw::GetNearClipZ())
+            return false;
+        if (centre.y - radius > CDraw::GetFarClipZ())
+            return false;
+        if (centre.x * m_vecFrustumNormals[0].x + centre.y * m_vecFrustumNormals[0].y > radius)
+            return false;
+        if (centre.x * m_vecFrustumNormals[1].x + centre.y * m_vecFrustumNormals[1].y > radius)
+            return false;
+        if (centre.y * m_vecFrustumNormals[2].y + centre.z * m_vecFrustumNormals[2].z > radius)
+            return false;
+        if (centre.y * m_vecFrustumNormals[3].y + centre.z * m_vecFrustumNormals[3].z > radius)
+            return false;
+        return true;
+    }
+    bool IsSphereVisible(const CVector &posn, float radius)
+    {
+        if (m_sphereMapRadius != 0.0f)
+            return (posn - GetPosition()).MagnitudeSqr() < radius * radius + m_sphereMapRadius;
+        if (IsSphereVisible(posn, radius, &m_matInverse))
+            return true;
+        if (m_bMirrorActive)
+            return IsSphereVisible(posn, radius, &m_matMirrorInverse);
+        return false;
+    }
     bool IsSphereVisible2d(const CVector &, float, const CMatrix *);
-    bool IsSphereVisible2d(const CVector &posn, float radius);
+    bool IsSphereVisible2d(const CVector &posn, float radius) { return IsSphereVisible(posn, radius, &m_matInverse); }
     int32 GetFadeTimeLeftMS();
 protected:
     void UpdateTargetEntity();
@@ -682,7 +716,7 @@ public:
     void ProcessTestBed();
     void InitialiseScriptableComponents();
     void ProcessScriptedCommands();
-    void ForceCinemaCam(bool bSet);
+    void ForceCinemaCam(bool bSet) { m_bForceCinemaCam = bSet; }
     void InitCameraVehicleTweaks();
     void ApplyVehicleCameraTweaks(CVehicle *pVehicle);
     void ImproveNearClip(CVehicle *pVehicle, CPed *pPed, CVector *pSource, CVector *pTarget);
