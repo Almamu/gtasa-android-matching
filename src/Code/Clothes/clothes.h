@@ -1,0 +1,105 @@
+#pragma once
+
+#include "../Animation/AnimManagerData.h"
+#include "../Core/dma.h"
+
+class CPedClothesDesc;
+class CPlayerPed;
+
+enum ePlayerClothesModels
+{
+    CLOTHES_SHIRT,
+    CLOTHES_HEAD,
+    CLOTHES_HANDS,
+    CLOTHES_TROUSERS,
+    CLOTHES_SHOES,
+    CLOTHES_NECKLACE,
+    CLOTHES_WATCH,
+    CLOTHES_GLASSES,
+    CLOTHES_HAT,
+    CLOTHES_EXTRA1,
+    CLOTHES_MAX_MODELS,
+};
+
+enum ePlayerClothesTextures
+{
+    CLOTHES_TEX_SHIRT,
+    CLOTHES_TEX_HEAD,
+    CLOTHES_TEX_TROUSERS,
+    CLOTHES_TEX_SHOES,
+    CLOTHES_TEX_TATTOOS1,
+    CLOTHES_TEX_TATTOOS2,
+    CLOTHES_TEX_TATTOOS3,
+    CLOTHES_TEX_TATTOOS4,
+    CLOTHES_TEX_TATTOOS5,
+    CLOTHES_TEX_TATTOOS6,
+    CLOTHES_TEX_TATTOOS7,
+    CLOTHES_TEX_TATTOOS8,
+    CLOTHES_TEX_TATTOOS9,
+    CLOTHES_TEX_NECKLACE,
+    CLOTHES_TEX_WATCH,
+    CLOTHES_TEX_GLASSES,
+    CLOTHES_TEX_HAT,
+    CLOTHES_TEX_EXTRA1,
+    CLOTHES_MAX_TEXTURES,
+};
+
+enum ePlayerClothesRules
+{
+    CUTSCENE_REPLACE,
+    CLOTHES_REPLACE,
+    CLOTHES_TEXTURE,
+    HIDE_CLOTHES,
+    IGNORE_REMOVE,
+    IGNORE_ADD,
+    EXCLUSIVE_REMOVE,
+    EXCLUSIVE_ADD,
+};
+
+class CPedClothesDesc
+{
+    uint32 modelsKeyArray[10];
+    uint32 texturesKeyArray[18];
+    float m_fatStat;
+    float m_strengthStat;
+public:
+    CPedClothesDesc();
+    void Initialise();
+    void SetTextureAndModel(uint32 tex, uint32 model, int32 texType);
+    void SetTextureAndModel(const char *pTex, const char *pModel, int32 texType);
+    void SetModel(uint32 model, int32 modelType);
+    void SetModel(const char *pModel, int32 modelType);
+    uint32 GetModel(int32 model) const;
+    uint32 GetTexture(int32 tex) const;
+    uint32 *GetModelKeyArray();
+    uint32 *GetTextureKeyArray();
+    void SetFatStat(float value);
+    float GetFatStat() const;
+    void SetStrengthStat(float value);
+    float GetStrengthStat() const;
+    bool GetIsWearingBalaclava();
+    bool HasVisibleNewHairCut(int nType);
+    bool HasVisibleTattoo();
+    bool operator!=(const CPedClothesDesc &) const;
+};
+
+class CClothes
+{
+    static uint32 ms_clothesRules[600];
+    static uint32 ms_numRuleTags;
+    static int32 ms_clothesImageId;
+public:
+    static void RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay);
+    static void RebuildCutscenePlayer(CPlayerPed *pPlayer, int32 modelId);
+    static void ConstructPedModel(uint32 modelId, CPedClothesDesc &clothesDesc, const CPedClothesDesc *pOldClothesDesc, bool bCutsceneVersion);
+    static void Test();
+    static void RenderTest();
+    static void RebuildPlayerIfNeeded(CPlayerPed *pPlayer);
+    static void Init();
+    static AssocGroupId GetDefaultPlayerMotionGroup();
+    static AssocGroupId GetPlayerMotionGroupToLoad();
+    static void RequestMotionGroupAnims();
+    static ePlayerClothesModels GetTextureDependency(int32 tex);
+    static ePlayerClothesTextures GetDependentTexture(int32 model);
+    static void LoadClothesFile();
+};

@@ -351,7 +351,7 @@ public:
     UInt8 GetPedRadioCategory(UInt32);
     void SetRadioStation();
     void SetCharCreatedBy(const UInt8 a);
-    UInt8 GetCharCreatedBy() const;
+    UInt8 GetCharCreatedBy() const { return CharCreatedBy; }
     Bool8 GetPedTalking();
     void DisablePedSpeech(Int16 Curtail);
     void EnablePedSpeech();
@@ -396,12 +396,12 @@ public:
     void UpdatePosition();
     void CalculateNewOrientation();
     void ProcessBuoyancy();
-    CWeapon *GetWeapon();
-    void SetShootingAccuracy(uint8 nShotAcc);
+    CWeapon *GetWeapon() { return &m_WeaponSlots[m_nCurrentWeapon]; }
+    void SetShootingAccuracy(uint8 nShotAcc) { m_nShootingAccuracy = nShotAcc; }
     bool UseFreeAimMagnetize();
-    CEntity *GetMagnetizeTarget();
+    CEntity *GetMagnetizeTarget() { return m_pEntMagnetizeTarget; }
     void SetWeaponLockOnTarget(CEntity *pEntLockOnTarget);
-    CEntity *GetWeaponLockOnTarget() const;
+    CEntity *GetWeaponLockOnTarget() const { return m_pEntLockOnTarget; }
     void GetHeadAndFootPositions(CVector &vecPedHead, CVector &vecPedFeet, bool bOffset);
     void AddWeaponModel(int32 weaponId);
     void RemoveWeaponModel(int32 weaponId);
@@ -409,7 +409,7 @@ public:
     void RemoveGogglesModel();
     void PutOnGoggles();
     void TakeOffGoggles();
-    bool IsWearingGoggles();
+    bool IsWearingGoggles() { return m_pGogglesClump != NULL; }
     void SetCurrentWeapon(int weaponSlot);
     void SetCurrentWeapon(eWeaponType weaponType);
     int32 GiveWeapon(eWeaponType weaponType, UInt32 ammoQuantity, bool GenerateOldWeaponPickup);
@@ -432,7 +432,7 @@ public:
     int8 GetWeaponSkill(eWeaponType weaponType);
     void SetWeaponSkill(eWeaponType weaponType, int8 weaponSkill);
     float GetBikeRidingSkill();
-    int32 GetPedState() const;
+    int32 GetPedState() const { return m_nPedState; }
     const char *GetPedStateString();
     void SetPedState(const ePedState pedState);
     void SetIdle();
@@ -455,13 +455,13 @@ public:
     void SetMoveAnimSpeed(CAnimBlendAssociation *pAnim);
     void StopNonPartialAnims();
     void RestartNonPartialAnims();
-    eMoveState GetMoveState() const;
-    void SetPedType(int32 PedType);
-    int32 GetPedType() const;
-    void SetIsStanding(bool bIsStanding);
-    bool GetIsStanding() const;
-    void SetWasStanding(bool bWasStanding);
-    bool GetWasStanding() const;
+    eMoveState GetMoveState() const { return m_eMoveState; }
+    void SetPedType(int32 PedType) { m_nPedType = PedType; }
+    int32 GetPedType() const { return m_nPedType; }
+    void SetIsStanding(bool bIsStanding) { m_nPedFlags.bIsStanding = bIsStanding; }
+    bool GetIsStanding() const { return m_nPedFlags.bIsStanding; }
+    void SetWasStanding(bool bWasStanding) { m_nPedFlags.bWasStanding = bWasStanding; }
+    bool GetWasStanding() const { return m_nPedFlags.bWasStanding; }
     virtual void ProcessControl();  // vtable 11
     virtual void PreRender();  // vtable 18
     void PreRenderAfterTest();
@@ -479,13 +479,13 @@ public:
     void CreateDeadPedPickupCoors(float *pResultX, float *pResultY, float *pResultZ);
     void SetPedPositionInCar();
     void SetPedPositionInTrain();
-    void SetStayInSamePlaceFlag(bool bValue);
-    void SetKindaStayInSamePlaceFlag(bool bValue);
+    void SetStayInSamePlaceFlag(bool bValue) { m_nPedFlags.bStayInSamePlace = bValue; }
+    void SetKindaStayInSamePlaceFlag(bool bValue) { m_nPedFlags.bKindaStayInSamePlace = bValue; }
     void RemoveBodyPart(int32 index, int8 dirn);
     void SpawnFlyingComponent(int32 index, int8 dirn);
     uint8 DoesLOSBulletHitPed(CColPoint &colPoint);
     uint8 IsPedHeadAbovePos(float fTestHeight);
-    void SetHeadingRate(float fRate);
+    void SetHeadingRate(float fRate) { m_fHeadingChangeRate = fRate; }
     void RestoreHeadingRate();
     static void RestoreHeadingRateCB(CAnimBlendAssociation *pAnim, void *pData);
     void CreateDeadPedMoney();
@@ -509,7 +509,7 @@ public:
     CEntity *GetEntityThatThisPedIsHolding();
     void DropEntityThatThisPedIsHolding(bool8 deleteObj);
     bool8 CanThrowEntityThatThisPedIsHolding();
-    bool DoesRenderAndPreRenderThroughVehicle();
+    bool DoesRenderAndPreRenderThroughVehicle() { return m_nPedState == PED_DRIVING; }
     bool PedIsInvolvedInConversation();
     bool PedIsReadyForConversation(bool bRandomConversation);
     bool PedCanPickUpPickUp();
@@ -517,18 +517,18 @@ public:
 protected:
     virtual int32 ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints);  // vtable 23
 public:
-    CPlayerPedData *GetPlayerData() const;
-    CWanted *GetPlayerWanted() const;
-    CPedIntelligence *GetPedIntelligence() const;
+    CPlayerPedData *GetPlayerData() const { return m_pPlayerData; }
+    CWanted *GetPlayerWanted() const;  // defined after the class: needs CPlayerPedData
+    CPedIntelligence *GetPedIntelligence() const { return m_pPedIntelligence; }
     bool IsAlive() const;
-    void SetDesiredHeading(const float fDesiredHeading);
-    float GetDesireadHeading() const;
-    void SetCurrentHeading(const float fCurrentHeading);
-    float GetCurrentHeading() const;
-    void SetHeadingChangeRate(const float fRate);
-    float GetHeadingChangeRate() const;
+    void SetDesiredHeading(const float fDesiredHeading) { m_fDesiredHeading = fDesiredHeading; }
+    float GetDesireadHeading() const { return m_fDesiredHeading; }
+    void SetCurrentHeading(const float fCurrentHeading) { m_fCurrentHeading = fCurrentHeading; }
+    float GetCurrentHeading() const { return m_fCurrentHeading; }
+    void SetHeadingChangeRate(const float fRate) { m_fHeadingChangeRate = fRate; }
+    float GetHeadingChangeRate() const { return m_fHeadingChangeRate; }
     void SetHealth(const float);
-    float GetHealth() const;
+    float GetHealth() const { return m_nHealth; }
     void SetArmour(const float);
     float GetArmour() const;
     void ApplyDamageResponse(const CPedDamageResponse &);
@@ -564,3 +564,10 @@ public:
     void Construct(CPed *pPed);
     void Extract(CPed *pPed);
 };
+
+#include "../Core/player.h"
+
+inline CWanted *CPed::GetPlayerWanted() const
+{
+    return m_pPlayerData->m_Wanted;
+}
