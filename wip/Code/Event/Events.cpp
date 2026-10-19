@@ -950,7 +950,7 @@ void CPedDamageResponseCalculator::ComputeDamageResponse(CPed *pVictim, CPedDama
         if (m_pInflictor)
         {
             pVictim->pLastDamageEntity = (CEntity *)m_pInflictor;
-            ((CEntity *)m_pInflictor)->RegisterReference(&pVictim->pLastDamageEntity);
+            pVictim->pLastDamageEntity->RegisterReference(&pVictim->pLastDamageEntity);
             pVictim->LastDamagedTime = CTimer::GetTimeInMilliseconds();
             if (m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
                 CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(pVictim);
