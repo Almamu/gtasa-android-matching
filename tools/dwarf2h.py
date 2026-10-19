@@ -1740,7 +1740,9 @@ def check(outdir, paths, emitter, jobs, partial=False):
         if ok and checks and not is_c:
             src2 = os.path.join(tmp, f"l{i}.cpp")
             with open(src2, "w") as f:
-                f.write("#include <stddef.h>\n#define private public\n#define protected public\n#define class struct\n")
+                # libc++'s <math.h> first (it brings <type_traits>): the macros below would break its templates
+                f.write("#include <stddef.h>\n#include <math.h>\n"
+                        "#define private public\n#define protected public\n#define class struct\n")
                 f.write(f'#include "{os.path.abspath(os.path.join(outdir, path))}"\n')
                 f.write("\n".join(checks) + "\n")
             r = subprocess.run([cc, src2, os.devnull, "-fsyntax-only", "-w", "-ferror-limit=0"],
