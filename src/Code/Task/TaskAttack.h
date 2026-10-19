@@ -144,8 +144,8 @@ public:
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     bool ControlFight(CEntity *pTargetEntity, int8 nCommand);
     CEntity *GetTargetEntity() const;
-    int8 GetCurrentCombo() const;
-    int8 GetCurrentMove() const;
+    int8 GetCurrentCombo() const { return m_nComboSet; }
+    int8 GetCurrentMove() const { return m_nCurrentMove; }
     int8 GetCurrentCommand() const;
     float GetAttackRange() const;
     AssocGroupId GetAnimGroup();

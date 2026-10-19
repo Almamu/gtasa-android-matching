@@ -7,8 +7,11 @@
 #include "../Control/cheat.h"
 #include "../Control/script.h"
 #include "../Core/General.h"
+#include "../Core/Haptics.h"
+#include "../Core/localisation.h"
 #include "../Core/Pools.h"
 #include "../Core/Timer.h"
+#include "../Core/World.h"
 #include "../Peds/PedGroup.h"
 #include "../Peds/PedIntelligence.h"
 
@@ -711,12 +714,211 @@ CPedDamageResponseCalculator::~CPedDamageResponseCalculator()
 {
 }
 
+void CPedDamageResponseCalculator::ComputeDamageResponse(CPed *pVictim, CPedDamageResponse &damageResponse, const bool bTriggerPainAudio)
+{
+    if (damageResponse.m_bDamageCalculated)
+        return;
+    damageResponse.m_fHealthLost = 0.0f;
+    damageResponse.m_fArmourLost = 0.0f;
+    damageResponse.m_bKilled = false;
+    damageResponse.m_bInstantKill = false;
+    damageResponse.m_bDamageCalculated = true;
+    damageResponse.m_bAffectsPed = true;
+    if (pVictim->IsPlayer() && CPlayerPed::bDebugPlayerInvincible)
+        return;
+    AccountForPedDamageStats(pVictim, damageResponse);
+    AccountForPedArmour(pVictim, damageResponse);
+    ComputeWillKillPed(pVictim, damageResponse, bTriggerPainAudio);
+    if (m_pInflictor && (m_pInflictor == FindPlayerPed(-1) || m_pInflictor == FindPlayerVehicle(-1, false)) && m_pInflictor != pVictim && damageResponse.m_fHealthLost + damageResponse.m_fArmourLost > 3.0f)
+        CWorld::Players[CWorld::PlayerInFocus].HavocCaused++;
+    if (pVictim == FindPlayerPed(-1))
+        FindPlayerPed(-1)->AnnoyPlayerPed(false);
+    if (pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed())
+    {
+        CEventDamage eventDamage((CEntity *)m_pInflictor, 0, m_eWeaponUsed, m_eHitZone, 0, false, pVictim->m_nPedFlags.bInVehicle);
+        ((CPlayerPed *)pVictim)->MakeGroupRespondToPlayerTakingDamage(eventDamage);
+    }
+    if (damageResponse.m_fHealthLost + damageResponse.m_fArmourLost > 0.0f)
+    {
+        if (IsBleedingWeapon(pVictim))
+            pVictim->BleedingFrames = 200;
+        if (pVictim == FindPlayerPed(-1))
+            CWorld::Players[CWorld::PlayerInFocus].LastTimeEnergyLost = CTimer::GetTimeInMilliseconds();
+        pVictim->LastDamagedWeaponType = m_eWeaponUsed;
+        if (m_pInflictor)
+        {
+            pVictim->pLastDamageEntity = (CEntity *)m_pInflictor;
+            ((CEntity *)m_pInflictor)->RegisterReference(&pVictim->pLastDamageEntity);
+            pVictim->LastDamagedTime = CTimer::GetTimeInMilliseconds();
+            if (m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
+                CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(pVictim);
+        }
+    }
+}
+
+void CPedDamageResponseCalculator::AccountForPedDamageStats(CPed *pVictim, CPedDamageResponse &damageResponse)
+{
+    bool bStealthKill = m_fRawDamage == ms_fStealthKillDamage;
+    if (pVictim->IsPlayer())
+        m_fRawDamage = 0.33f * m_fRawDamage;
+    else
+        m_fRawDamage = pVictim->m_pPedStats->m_fDefendMult * m_fRawDamage;
+    if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
+    {
+        if (CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER && m_eWeaponUsed != WEAPONTYPE_EXPLOSION && !bStealthKill)
+            m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
+    }
+    else if ((pVictim && pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() && CPedIntelligence::AreFriends(*pVictim, *(CPed *)m_pInflictor))
+          || (m_pInflictor && m_pInflictor->GetIsTypePed() && pVictim->GetCharCreatedBy() == 2 && CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER && m_eWeaponUsed != WEAPONTYPE_EXPLOSION))
+        m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
+}
+
+void CPedDamageResponseCalculator::AccountForPedArmour(CPed *pVictim, CPedDamageResponse &damageResponse)
+{
+    if (pVictim->m_nArmour == 0.0f)
+        return;
+    if (m_eWeaponUsed == WEAPONTYPE_DROWNING || m_eWeaponUsed == WEAPONTYPE_FALL)
+        return;
+    if (pVictim == FindPlayerPed(-1))
+        CWorld::Players[CWorld::PlayerInFocus].LastTimeArmourLost = CTimer::GetTimeInMilliseconds();
+    if (m_fRawDamage > pVictim->m_nArmour)
+    {
+        m_fRawDamage -= pVictim->m_nArmour;
+        damageResponse.m_fArmourLost = pVictim->m_nArmour;
+        pVictim->m_nArmour = 0.0f;
+    }
+    else
+    {
+        damageResponse.m_fArmourLost = m_fRawDamage;
+        pVictim->m_nArmour -= m_fRawDamage;
+        m_fRawDamage = 0.0f;
+    }
+}
+
 void CPedDamageResponseCalculator::AdjustPedDamage(CPed *pVictim)
 {
     if (CCheat::IsCheatActive(CCheat::SUPERPUNCH_CHEAT) && (m_eWeaponUsed == WEAPONTYPE_UNARMED || m_eWeaponUsed == WEAPONTYPE_BRASSKNUCKLE || m_eWeaponUsed == WEAPONTYPE_PARACHUTE))
         m_fRawDamage = pVictim->m_nHealth;
     if (pVictim && pVictim == FindPlayerPed(-1) && CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "intro1"))
         m_fRawDamage *= 0.77f;
+}
+
+void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageResponse &damageResponse, const bool bTriggerPainAudio)
+{
+    if (pVictim->IsPlayer() && CCheat::IsCheatActive(CCheat::BULLETPROOF_CHEAT) && m_eWeaponUsed < WEAPONTYPE_LAST_WEAPONTYPE)
+        return;
+    const float fOldHealth = pVictim->m_nHealth;
+    damageResponse.m_bInstantKill = ComputeWillForceDeath(pVictim, damageResponse);
+    AdjustPedDamage(pVictim);
+    if (damageResponse.m_bInstantKill)
+    {
+        damageResponse.m_bKilled = true;
+        damageResponse.m_fHealthLost = pVictim->m_nHealth;
+        pVictim->m_nHealth = 0.0f;
+    }
+    else if (m_eWeaponUsed == WEAPONTYPE_FALL && m_bJumpedOutOfMovingCar)
+    {
+        damageResponse.m_bKilled = false;
+        pVictim->m_nHealth = CMaths::Max(pVictim->m_nHealth - m_fRawDamage, 5.0f);
+        damageResponse.m_fHealthLost = fOldHealth - pVictim->m_nHealth;
+        if (bTriggerPainAudio)
+            pVictim->Say(345, 0, 1.0f, 0, 0, 0);
+    }
+    else if (pVictim->m_nHealth - m_fRawDamage < 1.0f)
+    {
+        damageResponse.m_bKilled = true;
+        damageResponse.m_fHealthLost = pVictim->m_nHealth;
+        pVictim->m_nHealth = 0.0f;
+    }
+    else
+    {
+        damageResponse.m_bKilled = false;
+        damageResponse.m_fHealthLost = m_fRawDamage;
+        pVictim->m_nHealth = pVictim->m_nHealth - m_fRawDamage;
+        if (bTriggerPainAudio)
+        {
+            if (m_eWeaponUsed == WEAPONTYPE_DROWNING)
+                pVictim->Say(357, 0, 1.0f, 0, 0, 0);
+            else
+            {
+                if (pVictim == FindPlayerPed(-1))
+                    CHaptics::PlayEffect(20, 101);
+                if (m_fRawDamage < 5.0f && pVictim->m_nHealth > 10.0f)
+                    pVictim->Say(345, 0, 1.0f, 0, 0, 0);
+                else
+                    pVictim->Say(344, 0, 1.0f, 0, 0, 0);
+            }
+        }
+    }
+}
+
+bool CPedDamageResponseCalculator::ComputeWillForceDeath(CPed *pVictim, CPedDamageResponse &damageResponse)
+{
+    bool bWillForceDeath = false;
+    if (pVictim->m_nPedFlags.bNoCriticalHits)
+        return false;
+    switch (m_eWeaponUsed)
+    {
+    case WEAPONTYPE_PISTOL:
+    case WEAPONTYPE_PISTOL_SILENCED:
+    case WEAPONTYPE_DESERT_EAGLE:
+    case WEAPONTYPE_SHOTGUN:
+    case WEAPONTYPE_SAWNOFF_SHOTGUN:
+    case WEAPONTYPE_SPAS12_SHOTGUN:
+    case WEAPONTYPE_MICRO_UZI:
+    case WEAPONTYPE_MP5:
+    case WEAPONTYPE_AK47:
+    case WEAPONTYPE_M4:
+    case WEAPONTYPE_TEC9:
+    case WEAPONTYPE_COUNTRYRIFLE:
+    case WEAPONTYPE_SNIPERRIFLE:
+    case WEAPONTYPE_MINIGUN:
+    case WEAPONTYPE_UZI_DRIVEBY:
+    {
+        int nExpHitChance;
+        if (pVictim->IsPlayer() || pVictim->m_nPedFlags.bNoCriticalHits)
+            nExpHitChance = 1;
+        else if (m_eWeaponUsed == WEAPONTYPE_COUNTRYRIFLE || m_eWeaponUsed == WEAPONTYPE_SNIPERRIFLE)
+            nExpHitChance = 0;
+        else
+            nExpHitChance = CGeneral::GetRandomNumber() & 7;
+        if (pVictim->m_nPedFlags.bInVehicle && pVictim->m_pMyVehicle && !pVictim->IsPlayer() && !pVictim->m_nPedFlags.bNoCriticalHits)
+            bWillForceDeath = m_eHitZone == PED_SPHERE_HEAD;
+        else if (!pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
+        {
+            CPlayerPedData *pPlayerData = ((CPed *)m_pInflictor)->GetPlayerData();
+            if (pPlayerData->m_nTargetBone == 5 || nExpHitChance == 0 || pPlayerData->m_bFreeAiming)
+                bWillForceDeath = m_eHitZone == PED_SPHERE_HEAD;
+        }
+        else if (nExpHitChance == 0)
+            bWillForceDeath = m_eHitZone == PED_SPHERE_HEAD;
+        break;
+    }
+    case WEAPONTYPE_GRENADE:
+    case WEAPONTYPE_ROCKETLAUNCHER:
+    case WEAPONTYPE_ROCKETLAUNCHER_HS:
+    case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
+    case WEAPONTYPE_EXPLOSION:
+        if (CLocalisation::KillPeds() && !pVictim->IsPlayer() && !pVictim->m_nPedFlags.bInVehicle && m_fRawDamage + 1.0f > pVictim->m_nHealth)
+            bWillForceDeath = true;
+        break;
+    case WEAPONTYPE_KATANA:
+        if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer())
+        {
+            CPed *pPed = (CPed *)m_pInflictor;
+            if (pPed->GetPedIntelligence()->GetTaskFighting() && pPed->GetPedIntelligence()->GetTaskFighting()->GetCurrentCombo() == 11)
+            {
+                if (pPed->GetPedIntelligence()->GetTaskFighting()->GetCurrentMove() == 2 && (CGeneral::GetRandomNumber() & 1))
+                    bWillForceDeath = true;
+                else if (!(CGeneral::GetRandomNumber() & 7))
+                    bWillForceDeath = true;
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    return bWillForceDeath;
 }
 
 bool CPedDamageResponseCalculator::IsBleedingWeapon(CPed *pVictim)
@@ -856,6 +1058,86 @@ bool CEventDamage::DoInformVehicleOccupants(CPed *pPed) const
     return GetSourceEntity() && m_eWeaponUsed != WEAPONTYPE_DROWNING;
 }
 
+bool CEventDamage::AffectsPed(CPed *pPed) const
+{
+    if (m_pedDamageResponse.m_bDamageCalculated && !m_pedDamageResponse.m_bAffectsPed)
+        return true;
+    if (!pPed->IsAlive())
+        return false;
+    if (FindPlayerPed(-1) == pPed && !FindPlayerPed(-1)->GetPlayerData()->bCanBeDamaged)
+        return false;
+    if (m_eWeaponUsed == WEAPONTYPE_DROWNING && !pPed->m_nPedFlags.bDrownsInWater)
+        return false;
+    if (pPed == FindPlayerPed(-1) && m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->GetPedType() == PEDTYPE_GANG2 && m_eWeaponUsed >= WEAPONTYPE_GRENADE)
+    {
+        CTaskComplexKillPedOnFoot *pTask = (CTaskComplexKillPedOnFoot *)((CPed *)m_pInflictor)->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+        if (!pTask || pTask->GetTargetPed() != pPed)
+            return false;
+    }
+    if (pPed == FindPlayerPed(-1) && CWorld::Players[CWorld::PlayerInFocus].FireProof && (m_eWeaponUsed == WEAPONTYPE_MOLOTOV || m_eWeaponUsed == WEAPONTYPE_FLAMETHROWER))
+        return false;
+    if (pPed->m_nPhysicalFlags.bOnlyDamagedByPlayer && GetSourceEntity() != FindPlayerPed(-1) && m_eWeaponUsed != WEAPONTYPE_EXPLOSION && m_eWeaponUsed != WEAPONTYPE_DROWNING && pPed->m_nHealth > 0.0f)
+        return false;
+    if (pPed->m_nPedFlags.bHasBulletProofVest && CWeaponInfo::GetWeaponInfo(m_eWeaponUsed, 1)->GetWeaponFireType() == FIRETYPE_INSTANT_HIT && (m_eHitZone == PED_SPHERE_CHEST || m_eHitZone == PED_SPHERE_MIDSECTION))
+        return false;
+    if (!m_bWitnessedFirstHand)
+    {
+        if (m_eWeaponUsed == WEAPONTYPE_PISTOL_SILENCED && !(m_pInflictor && m_pInflictor->GetIsTypePed() && m_bWitnessedInVehicle && pPed->m_nPedFlags.bInVehicle))
+            return false;
+        if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskActive() && ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskActive()->GetTaskType() == CTaskTypes::TASK_SIMPLE_STEALTH_KILL)
+        {
+            CVector vDiff;
+            vDiff.FromSubtract(((CEntity *)m_pInflictor)->GetPosition(), pPed->GetPosition());
+            vDiff.Normalise();
+            const float fLightLevel = pPed->GetPedIntelligence()->CanSeeEntityWithLights(m_pInflictor, false);
+            if (fLightLevel <= 0.0f)
+                return false;
+            const float fDist = DotProduct(pPed->GetMatrix().GetForward(), vDiff);
+            if (fDist < CPedAcquaintanceScanner::ms_fThresholdDotProduct)
+                return false;
+        }
+    }
+    if (m_pInflictor && m_pInflictor->GetIsTypePed() && !((CPed *)m_pInflictor)->IsPlayer() && CPedGroups::AreInSameGroup(pPed, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_EXPLOSION)
+        return false;
+    bool bRespondsToWeapon = pPed->CanPhysicalBeDamaged(m_eWeaponUsed, NULL);
+    if (m_eWeaponUsed == WEAPONTYPE_FALL)
+    {
+        if (pPed->m_nPhysicalFlags.bNotDamagedByCollisions || pPed->m_pAttachToEntity)
+            return false;
+        if (pPed->m_nHealth > 0.0f && pPed->GetPedIntelligence()->GetTaskJetPack())
+            bRespondsToWeapon = false;
+    }
+    return bRespondsToWeapon;
+}
+
+bool CEventDamage::AffectsPedGroup(CPedGroup *pPedGroup) const
+{
+    if (m_eWeaponUsed == WEAPONTYPE_PISTOL_SILENCED)
+        return false;
+    if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskActive() && ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskActive()->GetTaskType() == CTaskTypes::TASK_SIMPLE_STEALTH_KILL)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            CPed *pPed = pPedGroup->GetGroupMembership()->GetMember(i);
+            if (pPed)
+            {
+                CVector vDiff;
+                vDiff.FromSubtract(((CEntity *)m_pInflictor)->GetPosition(), pPed->GetPosition());
+                vDiff.Normalise();
+                const float fLightLevel = pPed->GetPedIntelligence()->CanSeeEntityWithLights(m_pInflictor, false);
+                if (fLightLevel > 0.0f)
+                {
+                    const float fDist = DotProduct(pPed->GetMatrix().GetForward(), vDiff);
+                    if (fDist > CPedAcquaintanceScanner::ms_fThresholdDotProduct)
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
 bool CEventDamage::TakesPriorityOver(const CEvent &otherEvent) const
 {
     if (otherEvent.GetEventType() == CEventTypes::EVENT_IN_WATER && HasKilledPed() && m_bWitnessedFirstHand)
@@ -881,6 +1163,87 @@ bool CEventDamage::IsSameEventForAI(CEventDamage *pOther)
     if (m_pInflictor == pOther->m_pInflictor && m_eWeaponUsed == pOther->m_eWeaponUsed)
         return true;
     return false;
+}
+
+void CEventDamage::ProcessDamage(CPed *pPed) const
+{
+    int iBodyPartToRemove;
+    ComputeBodyPartToRemove(iBodyPartToRemove);
+    if (iBodyPartToRemove)
+        pPed->RemoveBodyPart(iBodyPartToRemove, m_iPedHitDir);
+}
+
+void CEventDamage::ComputeBodyPartToRemove(int &iBodyPartToRemove) const
+{
+    iBodyPartToRemove = 0;
+    switch (m_eWeaponUsed)
+    {
+    case WEAPONTYPE_UNARMED:
+    case WEAPONTYPE_BRASSKNUCKLE:
+    case WEAPONTYPE_GOLFCLUB:
+    case WEAPONTYPE_NIGHTSTICK:
+    case WEAPONTYPE_KNIFE:
+    case WEAPONTYPE_BASEBALLBAT:
+    case WEAPONTYPE_SHOVEL:
+    case WEAPONTYPE_POOL_CUE:
+    case WEAPONTYPE_KATANA:
+    case WEAPONTYPE_CHAINSAW:
+    case WEAPONTYPE_DILDO1:
+    case WEAPONTYPE_DILDO2:
+    case WEAPONTYPE_VIBE1:
+    case WEAPONTYPE_VIBE2:
+    case WEAPONTYPE_FLOWERS:
+    case WEAPONTYPE_CANE:
+    case WEAPONTYPE_PARACHUTE:
+        if (m_pedDamageResponse.m_bInstantKill)
+            iBodyPartToRemove = 2;
+        break;
+    case WEAPONTYPE_DESERT_EAGLE:
+    case WEAPONTYPE_SHOTGUN:
+    case WEAPONTYPE_SAWNOFF_SHOTGUN:
+    case WEAPONTYPE_SPAS12_SHOTGUN:
+    case WEAPONTYPE_AK47:
+    case WEAPONTYPE_M4:
+    case WEAPONTYPE_COUNTRYRIFLE:
+    case WEAPONTYPE_SNIPERRIFLE:
+    case WEAPONTYPE_MINIGUN:
+        if (m_pedDamageResponse.m_bInstantKill)
+        {
+            switch (m_eHitZone)
+            {
+            case PED_SPHERE_UPPERARM_L:
+                iBodyPartToRemove = 3;
+                break;
+            case PED_SPHERE_UPPERARM_R:
+                iBodyPartToRemove = 4;
+                break;
+            case PED_SPHERE_LEG_L:
+                iBodyPartToRemove = 7;
+                break;
+            case PED_SPHERE_LEG_R:
+                iBodyPartToRemove = 8;
+                break;
+            case PED_SPHERE_HEAD:
+                iBodyPartToRemove = 2;
+                break;
+            default:
+                break;
+            }
+        }
+        break;
+    case WEAPONTYPE_GRENADE:
+    case WEAPONTYPE_ROCKETLAUNCHER:
+    case WEAPONTYPE_ROCKETLAUNCHER_HS:
+    case WEAPONTYPE_EXPLOSION:
+        if (m_pedDamageResponse.m_bInstantKill)
+        {
+            int bodyParts[5] = {3, 8, 2, 4, 7};
+            iBodyPartToRemove = bodyParts[CGeneral::GetRandomNumberInRange(0, 4)];
+        }
+        break;
+    default:
+        break;
+    }
 }
 
 void CEventDamage::ComputeHeadShot(bool &bHeadShot) const
