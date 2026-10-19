@@ -1,0 +1,15 @@
+// Partial: from the DWARF; declarations are added as decompiled units need them.
+#pragma once
+
+#include "../Core/dma.h"
+#include "../Maths/Vector.h"
+#include "../../OSWrapper/arch64define.h"
+#include "../../RWMBR/SDK/src/batextur.h"
+
+class CShadows
+{
+public:
+    static bool StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX, float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green, UInt8 Blue, float ShadowDepth, float TextureScale, float MaxDist, bool bFromTree, float Margin);
+};
+
+extern RwTexture *gpShadowExplosionTex;
