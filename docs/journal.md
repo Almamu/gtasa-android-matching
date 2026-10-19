@@ -14,7 +14,6 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 **Learned**
 
 - Friends aren't in the DWARF; inlines that reach protected members need them.
-- A loop with a `python3 -` and no input hangs a command; don't.
 
 **Next**
 
