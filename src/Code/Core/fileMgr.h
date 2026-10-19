@@ -1,0 +1,21 @@
+// Partial: declarations are added as decompiled units need them.
+#pragma once
+
+#include "dma.h"
+#include "../../OSWrapper/OS_BASE/OS/OSFile.h"
+#include "../../OSWrapper/arch64define.h"
+
+class CFileMgr
+{
+public:
+    static u_native OpenFile(const char *pFilename, const char *pReadString);
+    static u_native OpenFileForWriting(const char *pFilename);
+    static int32 ReadBytes(u_native id, char *pData, int32 size);
+    // the body is unconfirmed: CDirectory::ReadDirFile shows only the OS_FileRead call with sizeof(T) * count bytes
+    template <typename T> static int32 ReadEndian(u_native id, T *pData, int32 count)
+    {
+        return OS_FileRead((OSFile)id, pData, sizeof(T) * count);
+    }
+    static int32 Write(u_native id, char *pData, int32 size);
+    static int32 CloseFile(u_native id);
+};

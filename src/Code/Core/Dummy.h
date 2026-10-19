@@ -12,3 +12,7 @@ public:
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
 };
+
+// defined in Dummy.cpp; which header declares them isn't in the DWARF (this one, unconfirmed)
+bool IsDummyPointerValid(CDummy *pDummy);
+bool IsDummyPointerValid_NotInWorld(CDummy *pDummy);
