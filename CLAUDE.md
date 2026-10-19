@@ -63,8 +63,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`. Headers under `src/` are hand-written and partial.
 - **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`). CI
   (`.github/workflows/build.yml`) builds, compares and, on `main`, uploads it as the `armv7_report` artifact for
-  decompilati.onl's GitHub App. Waiting on the user: hosting the APK for CI (secrets `APK_URL`, `APK_USER`,
-  `APK_PASSWORD`), registering the project, installing the app (`docs/progress-tracking.md`).
+  decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
+  `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Waiting on the user: registering the project and
+  installing the app (`docs/progress-tracking.md`).
 - **Not started:** the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).

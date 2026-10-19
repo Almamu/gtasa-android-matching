@@ -68,7 +68,7 @@ jobs:
           fi
 
       - name: Upload the progress report
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: armv7_report

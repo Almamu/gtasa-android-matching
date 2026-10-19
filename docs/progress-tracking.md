@@ -4,8 +4,8 @@ Progress is published on [decompilati.onl](https://decompilati.onl). This docume
 how it gets reported.
 
 **Status:** the report generator (`tools/report.py`, `make report`) and the CI workflow
-(`.github/workflows/build.yml`) are written; a clean run of both was tested locally. Not live yet: the APK isn't hosted
-for CI, the project isn't registered and the GitHub App isn't installed (see the checklist at the end).
+(`.github/workflows/build.yml`) run on GitHub Actions, with the APK fetched from a password-protected copy. Not live
+yet: the project isn't registered and the GitHub App isn't installed (see the checklist at the end).
 
 ## What we measure
 
@@ -85,7 +85,7 @@ OpenAL. That's three levels and ~635 areas, within the site's limits (4 levels, 
 2. It keeps only `lib/armeabi-v7a/*.so`; the relink needs `libOpenAL32.so` and `libImmEmulatorJ.so` too.
 3. It runs `make report` in `nix/ci-shell.nix`: devenv's tools without Ghidra and the like, on devenv's pinned
    nixpkgs.
-4. On a push to `main`, it uploads `build/report.json` as the `armv7_report` artifact.
+4. On `main` (a push or a manual run), it uploads `build/report.json` as the `armv7_report` artifact.
 
 Pull requests run the same build and compare but upload nothing. A run whose library differs fails before the report
 step, so a broken `main` reports nothing. Past runs can be imported from the project dashboard ("Import history from
@@ -98,7 +98,8 @@ Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([report format]
 
 - [x] Write the report generator (`tools/report.py`, `make report`)
 - [x] Add the CI workflow (`.github/workflows/build.yml`)
-- [ ] Host the APK behind a password and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` repository secrets
+- [x] Host the APK behind a password (`https://gtasa.alma.mu/gtasa-v2.10.apk`, nginx basic auth on alexis.loading.es)
+  and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` repository secrets. The first CI run built identical
 - [ ] Register the project on decompilati.onl (needs a cover image); the repository is private, so it's added by
   name once the GitHub App is installed on it
 - [ ] Install the GitHub App on the repository and check that the first run on `main` gets imported
