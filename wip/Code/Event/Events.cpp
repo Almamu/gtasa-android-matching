@@ -1539,11 +1539,11 @@ void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage)
             m_nAnimId = ANIM_STD_HIT_FLOOR;
         return;
     }
-    if (m_iPedHitDir == 0 && pTaskFight && pTaskFight->GetHitFallFlagSet())
+    if (m_iPedHitDir == 0 && pTaskFight && pTaskFight->GetHitFallFlagSet() && pTaskFight->m_nComboSet >= MCOMBO_UNARMED_1 && pTaskFight->m_nCurrentMove < 3)
     {
         m_nAnimGroup = pTaskFight->GetAnimGroup();
-        m_fAnimBlendSpeed = 16.0f;
         m_nAnimId = (AnimationId)(ANIM_MELEE_HIT_1 + pTaskFight->m_nCurrentMove);
+        m_fAnimBlendSpeed = 16.0f;
         fKnockDownForce = 1.0f;
     }
     else
@@ -1615,7 +1615,8 @@ void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage)
         case WEAPONTYPE_SPAS12_SHOTGUN:
         case WEAPONTYPE_MINIGUN:
             fKnockDownForce = 1.0f;
-            // fall through
+            // fall through: the original's shotgun block falls into the Desert Eagle's, which adds 1 to a value that is
+            // 1 coming from the switch and 2 coming from the shotguns
         case WEAPONTYPE_DESERT_EAGLE:
             fKnockDownForce += 1.0f;
             goto Gun;

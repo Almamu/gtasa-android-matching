@@ -150,7 +150,7 @@ public:
     float GetAttackRange() const;
     // GetAnimGroup and GetHitFallFlagSet: bodies from their inlined copies (CEventDamage::ComputeDeathAnim)
     AssocGroupId GetAnimGroup() { return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup; }
-    bool GetHitFallFlagSet() { return m_nCurrentMove < 3 && m_nComboSet >= MCOMBO_UNARMED_1 && (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x10 << m_nCurrentMove)); }
+    bool GetHitFallFlagSet() { return (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x10 << m_nCurrentMove)) != 0; }
     bool GetNoHitFallFlagSet();
     tMeleeComboSet &GetMeleeComboData();
     float GetStrikeDamage(CPed *pPed);
