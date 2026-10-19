@@ -96,6 +96,10 @@ In rough order of likelihood:
 | A `uint16` trip count and a decrementing pointer where ours indexes | Count up and index from the end: `for (i = 0; i < n; i++) p[n - 1 - i] = ...` (`IntToStr`) |
 | Two components' loads in the other order after an if/else that picks the source | The following statement (`v *= 50.0f`) repeated inside each branch (`CLoadMonitor::EndFrame`) |
 | A `bool8` getter that compares with 0 | `return flag != false;` (the flag is a byte, the result a 0/1 value) (`CLocalisation`) |
+| A function in its own COMDAT section (`.text._Z...`, group) where the original has it in `.text` | Drop the `inline` keyword: `tools/defsites.py` reports "inline" for a `.cpp` function whenever it was also inlined, not because it was declared inline (`GetOSWPerformanceTime`, `CTimer::UpdateVariables`) |
+| One more callee-saved register; a global read before a call where the original reads it after | Read it after the call: `t = GetTime(); dt = t - old; old = t;` rather than saving `old` first (`CTimer::Update`) |
+| An 8-byte field compared with two `ldrd`/`eor` where ours calls `memcmp` | Compare it as the 64-bit integer it is (`CZone::TextLabel`) |
+| A shared tail call where the original makes one per branch (or the reverse) | `if (p) f(g(p)); else f(NULL);` vs `x = p ? g(p) : NULL; f(x);` (`CCurrentVehicle::Display` vs `CPlaceName::Display`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
