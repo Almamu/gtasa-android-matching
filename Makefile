@@ -3,6 +3,7 @@
 #
 #   make            build build/libGTASA.so and compare it with the original
 #   make diff       check the decompiled units' functions against the original's
+#   make fakematches  list the workarounds marked FAKEMATCH in src/
 #   make split      (re)write the pieces into build/split
 #   make clean      remove the build's objects and output (not the pieces)
 #
@@ -14,7 +15,7 @@ SPLIT := build/split
 SPLIT_STAMP := $(SPLIT)/.stamp
 OUT   := build/libGTASA.so
 
-.PHONY: all compare diff split clean FORCE
+.PHONY: all compare diff fakematches split clean FORCE
 .DELETE_ON_ERROR:
 
 all: compare
@@ -42,6 +43,10 @@ compare: $(OUT)
 	@if cmp -s $(BIN) $(OUT); then echo "$(OUT): identical to the original"; \
 	else $(PY) tools/split.py $(BIN) --diff $(OUT); echo; \
 	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt; exit 1; fi
+
+# workarounds that match but probably aren't the original's code (docs/workflow.md)
+fakematches:
+	@grep -rn "FAKEMATCH" src || echo "none"
 
 # the decompiled units' functions against the original's
 diff: build/units.mk $(DECOMPILED)

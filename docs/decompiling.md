@@ -1,0 +1,84 @@
+# Decompiling a unit
+
+The playbook for taking a chunk issue to a merged pull request, for people and agents alike. The process around it
+(claiming, branches, PRs) is in [workflow.md](workflow.md); why the techniques work is in
+[headers.md](headers.md#hand-written-headers). Agents: the `decompile-unit` skill (`.claude/skills/`) follows this.
+
+## 1. Know the unit
+
+```sh
+grep ",Code/Maths/Vector.cpp," config/units.csv          # object, link order, code size
+P=build/split/obj/ARM-Android-NVIDIA/OSWFinalRelease/Vector.o
+readelf -s -W $P | awk '$5!="LOCAL"'                      # what it defines and uses
+llvm-objdump -dr --no-show-raw-insn $P                    # its code, with the relocations the linker needs
+readelf -x .rodata -x .data $P                            # its data (.bss has no bytes)
+python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/Vector.cpp   # its functions, in source order
+```
+
+The piece's DWARF (`llvm-dwarfdump`, on the original binary) has the unit's types, the parameter names and every
+function's source line. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
+(PC), adjusted to what the code says.
+
+## 2. Headers
+
+Hand-write what the unit needs under `src/`, at the original paths, from the reference headers: member layouts,
+virtual function order, and inline functions where the DWARF says they were defined (`tools/defsites.py`: in the
+class body, further down the header, or not inline at all). Check with:
+
+```sh
+python tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so --check-src src --only Code/Maths
+```
+
+An inline body can only be checked through a function that uses it: `tools/inline_users.py` lists the smallest.
+
+## 3. Source
+
+- **Define the functions in the original's source order** (DWARF line numbers): LLVM lays functions out in the
+  order it first references them, and a function used before its definition lands right after its first user.
+- Globals are laid out in definition order; static data in `.rodata` in order of first use.
+- Write the obvious version first, then compile and compare:
+
+```sh
+make diff                                       # each decompiled unit: which functions differ
+python tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/cc/<object> -v -f MANGLED   # side by side
+```
+
+Iterate on one function in a scratch file with `tools/cc.sh` and `funcdiff.py`; when it's right, put it back.
+
+## 4. When a function won't match
+
+In rough order of likelihood:
+
+| Symptom | Try |
+|---|---|
+| Different float results order (`a+b+c` vs `c+a+b`) | Without fast-math the source order of operations is kept: follow the original's |
+| Same instructions, multiply/add operands swapped | Operand order follows where loads and calls are in the function (LLVM Reassociate's ranks, lowest first). Move the statements that load or call: `tools/permuter.py` searches orders between `// PERMUTE BEGIN`/`END` |
+| `vnmul` vs `vmul` + `vsub` | `-(a * b)` vs `-a * b` |
+| Branches merged or not | `x != 0` vs `x == 0` in an inline helper |
+| A copy as 8+4 bytes (`vldr d16`) vs words (`ldm`/`ldr`) | Struct/`memcpy` copies vs component-wise ones |
+| A copy's registers differ only when inlined | `memcpy` vs `memmove` |
+| Stores in a different order | Pointers that may alias keep source order: reorder the statements |
+| A call to a function the original inlined | The function must be inline in the header (`CVector()`) |
+| Loads scheduled elsewhere; `volatile` puts them right but unmerged | An ordering constraint is missing: try a construct that orders memory there |
+| A function at a different address | Definition order (step 3) |
+
+Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
+IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
+
+## 5. Workarounds and exceptions
+
+- **FAKEMATCH**: code that matches but probably isn't what the original said (a permuter-found order, an empty
+  `__asm__` barrier, an odd copy) gets `// FAKEMATCH: <why>` and an issue labelled `cleanup`. `make fakematches`
+  lists them.
+- **Not matching at all**: put the unit in `wip/` (not built) and say in the PR what's left. Or, if only one or two
+  same-size functions resist, list them in `config/nonmatching.csv`: the build takes those from the original, and
+  they don't count as decompiled.
+
+## 6. Done
+
+- `make` reports `build/libGTASA.so` identical to the original, with the unit under `src/`.
+- `python tools/dwarf2h.py ... --check-src src` passes.
+- Findings that apply beyond the unit go in the docs ([headers.md](headers.md), [toolchain.md](toolchain.md)), and a
+  `docs/journal.md` entry records the session.
+- The PR references the chunk issue (`Closes #N` when the chunk is complete), lists any FAKEMATCH cleanup issues and
+  `nonmatching.csv` entries.
