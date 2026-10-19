@@ -1559,16 +1559,8 @@ public:
     virtual int GetEventPriority() const { return 56; }  // vtable 3
     virtual int GetLifeTime() const { return 0; }  // vtable 4
     virtual CEvent *Clone() const { return new CEventEscalator(); }  // vtable 5
-    virtual bool AffectsPed(CPed *pPed) const  // vtable 6
-    {
-        if (pPed->IsAlive() && !pPed->IsPlayer() && pPed->m_pEntityStandingOn)
-        {
-            int16 modelIndex = pPed->m_pEntityStandingOn->m_nModelIndex;
-            return modelIndex == MI_ESCALATORSTEP || modelIndex == MI_ESCALATORSTEP8;
-        }
-        return false;
-    }
-    virtual bool TakesPriorityOver(const CEvent &otherEvent) const { return otherEvent.GetEventType() != GetEventType(); }  // vtable 12
+    virtual bool AffectsPed(CPed *pPed) const;  // vtable 6
+    virtual bool TakesPriorityOver(const CEvent &otherEvent) const;  // vtable 12
 };
 
 class CEventDanger : public CEventEditableResponse

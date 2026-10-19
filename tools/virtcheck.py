@@ -29,6 +29,8 @@ def probe_source(header):
     """The probe's source and the names (Class::method) of the functions it defines."""
     text = open(header).read()
     lines, stubs = ['#include "%s"' % os.path.abspath(header)], set()
+    global unreached
+    unreached = []
     for c in re.finditer(r"^(?:class|struct) (\w+)(?: : public [\w:<>]+)?\n\{\n(.*?)^\};", text, re.M | re.S):
         cls, body = c.group(1), c.group(2)
         if "virtual" not in body:
@@ -53,6 +55,11 @@ def probe_source(header):
         if ctor:
             lines.append(f"{cls}::{cls}({ctor.group(1)}) {{}}")
             stubs.add(f"{cls}::{cls}")
+        elif not re.search(r"^    (?:explicit )?" + cls + r"\(", body, re.M):
+            # every virtual has a body and no constructor is declared: create one to emit the vtable
+            lines.append(f"void probe_{cls}() {{ delete new {cls}; }}")
+        else:
+            unreached.append(cls)
     return "\n".join(lines) + "\n", stubs
 
 
@@ -77,6 +84,8 @@ def main():
         for header in args.headers:
             rel = os.path.relpath(os.path.abspath(header), os.path.join(ROOT, "src"))
             src, stubs = probe_source(header)
+            for cls in unreached:
+                print(f"?? {rel}: {cls}'s vtable can't be emitted by the probe (its constructors are defined inline)")
             cpp, obj = os.path.join(tmp, "probe.cpp"), os.path.join(tmp, "probe.o")
             open(cpp, "w").write(src)
             r = subprocess.run([os.path.join(HERE, "cc.sh"), cpp, obj, "-I" + os.path.join(ROOT, "src")],
