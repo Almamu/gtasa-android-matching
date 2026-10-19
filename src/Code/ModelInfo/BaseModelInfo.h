@@ -79,7 +79,7 @@ public:
     void SetOwnsColModel(uint32 coll);
     bool HasColModel();
     bool DoesItOwnTheColModel();
-    CColModel &GetColModel();
+    CColModel &GetColModel() { return *m_pColModel; }
     CBoundingBox &GetBoundingBox();
     void SetColModel(CColModel *pColModel, bool bOwnColModel);
     void DeleteCollisionModel();

@@ -2,11 +2,13 @@
 
 #include "Endianness.h"
 #include "Placeable.h"
+#include "Game.h"
 #include "dma.h"
 #include "../Templates/LinkList.h"
 #include "../../OSWrapper/arch64define.h"
 #include "../../RWMBR/SDK/src/plcore/bamatrix.h"
 #include "../../RWMBR/SDK/src/plcore/batype.h"
+#include "../../RWMBR/SDK/src/baframe.h"
 
 class C2dEffect;
 class CColModel;
@@ -21,6 +23,23 @@ typedef const float TweakFloat;
 typedef const uint32 TweakUInt32;
 
 typedef const int32 TweakInt32;
+
+// entity types (m_info.nType) and statuses (m_info.nStatus): not in the DWARF (defines?); values from the code
+enum
+{
+    ENTITY_TYPE_NOTHING,
+    ENTITY_TYPE_BUILDING,
+    ENTITY_TYPE_VEHICLE,
+    ENTITY_TYPE_PED,
+    ENTITY_TYPE_OBJECT,
+    ENTITY_TYPE_DUMMY,
+};
+enum
+{
+    STATUS_PLAYER,
+};
+#define AREA_CODE_ALL 13              // visible in every area
+#define LOD_CHILD_CANNOT_RENDER -128  // numLodChildrenRendered
 
 class CEntity : public CPlaceable
 {
@@ -88,62 +107,71 @@ public:
     virtual void Add();  // vtable 2
     virtual void Add(const CRect &unclippedRect);  // vtable 3
     virtual void Remove();  // vtable 4
-    void SetTypeBuilding();
-    void SetTypeVehicle();
-    void SetTypePed();
-    void SetTypeObject();
-    void SetTypeDummy();
-    bool GetIsTypeBuilding() const;
-    bool GetIsTypeVehicle() const;
-    bool GetIsTypePed() const;
-    bool GetIsTypeObject() const;
-    bool GetIsTypeDummy() const;
-    bool GetIsPhysical() const;
-    void SetType(int32 nType);
-    int32 GetType() const;
-    void SetStatus(int32 nStatus);
-    int32 GetStatus() const;
-    bool TreatAsPlayerForCollisions();
-    void SetUsesCollision(bool bUsesCollision);
-    bool GetUsesCollision() const;
-    void SetCollisionProcessed(bool bCollisionProcessed);
+    void SetTypeBuilding() { m_info.nType = ENTITY_TYPE_BUILDING; }
+    void SetTypeVehicle() { m_info.nType = ENTITY_TYPE_VEHICLE; }
+    void SetTypePed() { m_info.nType = ENTITY_TYPE_PED; }
+    void SetTypeObject() { m_info.nType = ENTITY_TYPE_OBJECT; }
+    void SetTypeDummy() { m_info.nType = ENTITY_TYPE_DUMMY; }
+    bool GetIsTypeBuilding() const { return m_info.nType == ENTITY_TYPE_BUILDING; }
+    bool GetIsTypeVehicle() const { return m_info.nType == ENTITY_TYPE_VEHICLE; }
+    bool GetIsTypePed() const { return m_info.nType == ENTITY_TYPE_PED; }
+    bool GetIsTypeObject() const { return m_info.nType == ENTITY_TYPE_OBJECT; }
+    bool GetIsTypeDummy() const { return m_info.nType == ENTITY_TYPE_DUMMY; }
+    bool GetIsPhysical() const { return GetIsTypeVehicle() || GetIsTypePed() || GetIsTypeObject(); }
+    void SetType(int32 nType) { m_info.nType = nType; }
+    int32 GetType() const { return m_info.nType; }
+    void SetStatus(int32 nStatus) { m_info.nStatus = nStatus; }
+    int32 GetStatus() const { return m_info.nStatus; }
+    bool TreatAsPlayerForCollisions() { return GetStatus() == STATUS_PLAYER; }
+    void SetUsesCollision(bool bUsesCollision) { m_nFlags.bUsesCollision = bUsesCollision; }
+    bool GetUsesCollision() const { return m_nFlags.bUsesCollision; }
+    void SetCollisionProcessed(bool bCollisionProcessed) { m_nFlags.bCollisionProcessed = bCollisionProcessed; }
     bool GetCollisionProcessed() const;
-    virtual void SetIsStatic(bool bIsStatic);  // vtable 5
-    bool GetIsStatic() const;
-    void SetHasContacted(bool bHasContacted);
-    bool GetHasContacted() const;
-    void SetIsStuck(bool bIsStuck);
-    bool GetIsStuck() const;
-    void SetIsInSafePosition(bool bIsInSafePosition);
-    bool GetIsInSafePosition() const;
-    void SetWasPostponed(bool bWasPostponed);
-    bool GetWasPostponed() const;
-    void SetIsVisible(bool bIsVisible);
-    bool GetIsVisible() const;
-    void SetHasHitWall(bool bHitWall);
-    bool GetHasHitWall() const;
-    void SetIsBackfaceCulled(bool bBackfaceCulled);
+    virtual void SetIsStatic(bool bIsStatic) { m_nFlags.bIsStatic = bIsStatic; }  // vtable 5
+    bool GetIsStatic() const { return m_nFlags.bIsStatic; }
+    void SetHasContacted(bool bHasContacted) { m_nFlags.bHasContacted = bHasContacted; }
+    bool GetHasContacted() const { return m_nFlags.bHasContacted; }
+    void SetIsStuck(bool bIsStuck) { m_nFlags.bIsStuck = bIsStuck; }
+    bool GetIsStuck() const { return m_nFlags.bIsStuck; }
+    void SetIsInSafePosition(bool bIsInSafePosition) { m_nFlags.bIsInSafePosition = bIsInSafePosition; }
+    bool GetIsInSafePosition() const { return m_nFlags.bIsInSafePosition; }
+    void SetWasPostponed(bool bWasPostponed) { m_nFlags.bWasPostponed = bWasPostponed; }
+    bool GetWasPostponed() const { return m_nFlags.bWasPostponed; }
+    void SetIsVisible(bool bIsVisible) { m_nFlags.bIsVisible = bIsVisible; }
+    bool GetIsVisible() const { return m_nFlags.bIsVisible; }
+    void SetHasHitWall(bool bHitWall) { m_nFlags.bHasHitWall = bHitWall; }
+    bool GetHasHitWall() const { return m_nFlags.bHasHitWall; }
+    void SetIsBackfaceCulled(bool bBackfaceCulled) { m_nFlags.bBackfaceCulled = bBackfaceCulled; }
     bool GetIsBackfaceCulled() const;
-    void SetIsUnimportantStream(bool bUnimportantStream);
-    void SetScanCode(uint16 nScanCode);
-    uint16 GetScanCode() const;
-    void SetAreaCode(uint8 areaCode);
-    uint8 GetAreaCode() const;
-    void SetIplIndex(uint8 index);
-    uint8 GetIplIndex();
+    void SetIsUnimportantStream(bool bUnimportantStream) { m_nFlags.bUnimportantStream = bUnimportantStream; }
+    void SetScanCode(uint16 nScanCode) { m_nScanCode = nScanCode; }
+    uint16 GetScanCode() const { return m_nScanCode; }
+    void SetAreaCode(uint8 areaCode) { m_areaCode = areaCode; }
+    uint8 GetAreaCode() const { return m_areaCode; }
+    void SetIplIndex(uint8 index) { m_iplIndex = index; }
+    uint8 GetIplIndex() { return m_iplIndex; }
     virtual void SetModelIndex(uint32 index);  // vtable 6
     virtual void SetModelIndexNoCreate(uint32 index);  // vtable 7
-    uint32 GetModelIndex() const;
-    RwObject *GetRwObject() const;
+    uint32 GetModelIndex() const { return m_nModelIndex; }
+    RwObject *GetRwObject() const { return m_pRwObject; }
     virtual void CreateRwObject();  // vtable 8
     void AttachToRwObject(RwObject *pObj, bool bUpdateMatrix);
     void DetachFromRwObject();
     virtual void DeleteRwObject();  // vtable 9
-    RwMatrix *GetRwMatrix();
-    void UpdateRwMatrix();
+    RwMatrix *GetRwMatrix() { return &((RwFrame *)m_pRwObject->parent)->modelling; }
+    void UpdateRwMatrix()
+    {
+        if (m_pRwObject)
+        {
+            if (m_pMat)
+                m_pMat->UpdateRwMatrix(GetRwMatrix());
+            else
+                m_transform.UpdateRwMatrix(GetRwMatrix());
+        }
+    }
     CVector GetBoundCentre() const;
     void GetBoundCentre(CVector &centre) const;
-    float GetBoundRadius() const;
+    float GetBoundRadius() const;  // defined after the class: needs CModelInfo
     virtual CRect GetBoundRect() const;  // vtable 10
     CColModel &GetColModel();
     bool GetIsTouching(CEntity *pEntity) const;
@@ -151,17 +179,18 @@ public:
     bool GetIsOnScreen();
     bool GetIsBoundingBoxOnScreen();
     bool IsEntityOccluded();
-    bool IsInCurrentArea();
+    bool IsInCurrentArea() { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == CGame::currArea; }
     bool IsInArea(int32 area);
     bool IsVisible();
     bool IsVisibleComplex();
-    virtual void ProcessControl();  // vtable 11
-    virtual void ProcessCollision();  // vtable 12
-    virtual void ProcessShift();  // vtable 13
-    virtual bool TestCollision(bool bApplySpeed);  // vtable 14
-    virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation);  // vtable 15
-    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol, bool &bForceBuildingCol, bool &bForceSoftCol);  // vtable 16
-    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed);  // vtable 17
+    virtual void ProcessControl() {}  // vtable 11
+    virtual void ProcessCollision() {}  // vtable 12
+    virtual void ProcessShift() {}  // vtable 13
+    virtual bool TestCollision(bool bApplySpeed) { return false; }  // vtable 14
+    virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation) {}  // vtable 15
+    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol,
+                                                bool &bForceBuildingCol, bool &bForceSoftCol) {}  // vtable 16
+    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed) { return 1; }  // vtable 17
     void UpdateRwFrame();
     void UpdateRpHAnim();
     bool HasPreRenderEffects();
@@ -185,25 +214,34 @@ public:
     void ModifyMatrixForBannerInWind();
     void ModifyMatrixForCrane();
     void PreRenderForGlassWindow();
-    virtual void FlagToDestroyWhenNextProcessed();  // vtable 22
+    virtual void FlagToDestroyWhenNextProcessed() {}  // vtable 22
     void SetRwObjectAlpha(int32 nAlpha);
     void CreateEffects();
     void DestroyEffects();
     void RenderEffects();
-    void SetLodIndex(u_native index);
-    u_native GetLodIndex();
-    void SetLod(CEntity *pEntity);
-    CEntity *GetLod();
-    void AddLodChild();
-    void RemoveLodChild();
-    int32 GetNumLodChildren();
-    void AddLodChildRendered();
-    void ResetLodRenderedCounter();
-    bool HasLodChildBeenRendered();
-    int32 GetNumLodChildrenRendered();
-    void SetLodChildCannotRender();
-    bool CanLodChildRender();
+    void SetLodIndex(u_native index) { m_pLod = (CEntity *)index; }
+    u_native GetLodIndex() { return (u_native)m_pLod; }
+    void SetLod(CEntity *pEntity) { m_pLod = pEntity; }
+    CEntity *GetLod() { return m_pLod; }
+    void AddLodChild() { numLodChildren++; }
+    void RemoveLodChild() { numLodChildren--; }
+    int32 GetNumLodChildren() { return numLodChildren; }
+    void AddLodChildRendered() { numLodChildrenRendered++; }
+    void ResetLodRenderedCounter() { numLodChildrenRendered = 0; }
+    bool HasLodChildBeenRendered() { return numLodChildrenRendered > 0; }
+    int32 GetNumLodChildrenRendered() { return numLodChildrenRendered; }
+    void SetLodChildCannotRender() { numLodChildrenRendered = LOD_CHILD_CANNOT_RENDER; }
+    bool CanLodChildRender() { return numLodChildrenRendered != LOD_CHILD_CANNOT_RENDER; }
     CVector FindTriggerPointCoors(Int32 ArgIndex);
     void CalculateBBProjection(CVector *pPoint1, CVector *pPoint2, CVector *pPoint3, CVector *pPoint4);
     C2dEffect *GetRandom2dEffect(int32 effectType, bool8 mustBeFree);
 };
+
+#include "../ModelInfo/ModelInfo.h"
+#include "../ModelInfo/BaseModelInfo.h"
+#include "../Collision/ColModel.h"
+
+inline float CEntity::GetBoundRadius() const
+{
+    return CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundRadius();
+}

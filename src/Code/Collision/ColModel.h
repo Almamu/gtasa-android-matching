@@ -31,7 +31,7 @@ public:
     const CSphere &GetBoundSphere() const;
     CSphere &GetBoundSphere();
     void SetBoundRadius(float r);
-    float GetBoundRadius() const;
+    float GetBoundRadius() const { return m_sphereBound.m_fRadius; }
     void SetBoundOffset(const CVector &v);
     const CVector &GetBoundOffset() const;
     const CBox &GetBoundBox() const;

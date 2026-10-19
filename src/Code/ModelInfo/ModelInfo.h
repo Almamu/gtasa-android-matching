@@ -1,0 +1,65 @@
+#pragma once
+
+#include "../Core/dma.h"
+#include "../Templates/Store.h"
+
+class C2dEffect;
+class CAtomicModelInfo;
+class CBaseModelInfo;
+class CBoundingBox;
+class CClumpModelInfo;
+class CColModel;
+class CDamageAtomicModelInfo;
+class CLodAtomicModelInfo;
+class CLodTimeModelInfo;
+class CModelInfoAccelerator;
+class CPedModelInfo;
+class CTimeModelInfo;
+class CVehicleModelInfo;
+class CWeaponModelInfo;
+
+class CModelInfo
+{
+    static CBaseModelInfo *ms_modelInfoPtrs[20000];
+    static int32 ms_lastPositionSearched;
+public:
+    static void Initialise();
+    static void ReInit2dEffects();
+    static void ShutDown();
+    static CBaseModelInfo *GetModelInfo(int32 index) { return ms_modelInfoPtrs[index]; }
+    static CBaseModelInfo *GetModelInfoUInt16(const char *pName, UInt16 *pIndex);
+    static CBaseModelInfo *GetModelInfo(const char *pName, int32 *pIndex);
+    static CBaseModelInfo *GetModelInfo(const char *pName, int32 start, int32 end);
+    static CBaseModelInfo *GetModelInfoFromHashKey(uint32 key, int32 *pIndex);
+    static CBaseModelInfo *GetModelInfoFast(CModelInfoAccelerator *pAccel, const char *pName, int32 *pIndex);
+    static void ResetModelInfoSearch();
+    static CAtomicModelInfo *AddAtomicModel(int32 index);
+    static CDamageAtomicModelInfo *AddDamageAtomicModel(int32 index);
+    static CLodAtomicModelInfo *AddLodAtomicModel(int32 index);
+    static CTimeModelInfo *AddTimeModel(int32 index);
+    static CLodTimeModelInfo *AddLodTimeModel(int32 index);
+    static CWeaponModelInfo *AddWeaponModel(int32 index);
+    static CClumpModelInfo *AddClumpModel(int32 index);
+    static CVehicleModelInfo *AddVehicleModel(int32 index);
+    static CPedModelInfo *AddPedModel(int32 index);
+    static void PrintModelInfoStoreUsage();
+    static void ConstructMloClumps();
+    static CStore<C2dEffect, 100> &Get2dEffectStore();
+    static CColModel &GetColModel(int32 i);
+    static CBoundingBox &GetBoundingBox(int32 i);
+    static Bool8 IsCarModel(int32 index);
+    static Bool8 IsHeliModel(int32 index);
+    static Bool8 IsPlaneModel(int32 index);
+    static Bool8 IsBoatModel(int32 index);
+    static Bool8 IsTrainModel(int32 index);
+    static Bool8 IsBikeModel(int32 index);
+    static Bool8 IsFakePlaneModel(int32 index);
+    static Bool8 IsMonsterTruckModel(int32 index);
+    static Bool8 IsQuadBikeModel(int32 index);
+    static Bool8 IsBmxModel(int32 index);
+    static Bool8 IsTrailerModel(int32 index);
+    static int32 IsVehicleModelType(int32 index);
+private:
+    static void SetModelInfo(int32 index, CBaseModelInfo *pModelInfo);
+    static void RemoveModelInfo(int32);
+};
