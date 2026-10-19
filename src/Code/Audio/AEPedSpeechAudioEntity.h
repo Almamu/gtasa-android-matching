@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include "AEAudioEntity.h"
 #include "AEBasicDefinitions.h"
 #include "../Core/dma.h"
@@ -26,29 +27,42 @@ class CAEPedSpeechSlot
 public:
     CAEPedSpeechSlot();
     ~CAEPedSpeechSlot();
-    void Initialise();
-    Int16 GetInUse();
-    void SetInUse(Int16 iu);
-    CAEPedSpeechAudioEntity *GetAudioEntity();
-    void SetAudioEntity(CAEPedSpeechAudioEntity *ae);
-    CAESound *GetSound();
-    void SetSound(CAESound *s);
-    Int16 GetSoundID();
-    void SetSoundID(Int16 sid);
-    Int16 GetBankID();
-    void SetBankID(Int16 bid);
-    UInt32 GetStartPlaybackTime();
-    void SetStartPlaybackTime(UInt32 spt);
-    Int16 GetGlobalSpeechContext();
-    void SetGlobalSpeechContext(Int16 sc);
-    Int16 GetPedType();
-    void SetPedType(Int16 pt);
-    Bool8 GetForceAudible();
-    void SetForceAudible(Bool8 fa);
-    Int16 GetReservedForPedConversation();
-    void SetReservedForPedConversation(Bool8 c);
-    Int16 GetReservedForPlayerConversation();
-    void SetReservedForPlayerConversation(Bool8 c);
+    void Initialise()
+    {
+        m_InUse = 0;
+        m_pAudioEntity = NULL;
+        m_pSound = NULL;
+        m_SoundID = -1;
+        m_BankID = -1;
+        m_StartPlaybackTime = 0;
+        m_GlobalSpeechContext = -1;
+        m_PedType = -1;
+        m_bForceAudible = false;
+        m_ReservedForPedConversation = false;
+        m_ReservedForPlayerConversation = false;
+    }
+    Int16 GetInUse() { return m_InUse; }
+    void SetInUse(Int16 iu) { m_InUse = iu; }
+    CAEPedSpeechAudioEntity *GetAudioEntity() { return m_pAudioEntity; }
+    void SetAudioEntity(CAEPedSpeechAudioEntity *ae) { m_pAudioEntity = ae; }
+    CAESound *GetSound() { return m_pSound; }
+    void SetSound(CAESound *s) { m_pSound = s; }
+    Int16 GetSoundID() { return m_SoundID; }
+    void SetSoundID(Int16 sid) { m_SoundID = sid; }
+    Int16 GetBankID() { return m_BankID; }
+    void SetBankID(Int16 bid) { m_BankID = bid; }
+    UInt32 GetStartPlaybackTime() { return m_StartPlaybackTime; }
+    void SetStartPlaybackTime(UInt32 spt) { m_StartPlaybackTime = spt; }
+    Int16 GetGlobalSpeechContext() { return m_GlobalSpeechContext; }
+    void SetGlobalSpeechContext(Int16 sc) { m_GlobalSpeechContext = sc; }
+    Int16 GetPedType() { return m_PedType; }
+    void SetPedType(Int16 pt) { m_PedType = pt; }
+    Bool8 GetForceAudible() { return m_bForceAudible; }
+    void SetForceAudible(Bool8 fa) { m_bForceAudible = fa; }
+    Int16 GetReservedForPedConversation() { return m_ReservedForPedConversation; }
+    void SetReservedForPedConversation(Bool8 c) { m_ReservedForPedConversation = c; }
+    Int16 GetReservedForPlayerConversation() { return m_ReservedForPlayerConversation; }
+    void SetReservedForPlayerConversation(Bool8 c) { m_ReservedForPlayerConversation = c; }
 };
 
 class CAEPedSpeechAudioEntity : public CAEAudioEntity
@@ -124,8 +138,8 @@ public:
     void EnablePedSpeechForScriptSpeech();
     Bool8 CanPedHoldConversation();
     virtual Int16 GetAllocatedVoice();  // vtable 4
-    Bool8 IsSpeechDisabled();
-    Bool8 IsSpeechDisabledForScriptedSpeech();
+    Bool8 IsSpeechDisabled() { return m_bSpeechDisabled; }
+    Bool8 IsSpeechDisabledForScriptedSpeech() { return m_bSpeechDisabledForScriptSpeech; }
     virtual Bool8 WillPedChatAboutTopic(Int16 ConversationTopic);  // vtable 5
     virtual Int16 GetPedType();  // vtable 6
     Int16 GetLastUsedGlobalSpeechContext();
@@ -164,15 +178,15 @@ public:
     CAEPedlessSpeechAudioEntity();
     ~CAEPedlessSpeechAudioEntity();
     Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, CEntity *pEntityAttachedTo, UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
-    virtual void AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEvent ScriptID, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);  // vtable 1
+    virtual void AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEvent ScriptID, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd) {}  // vtable 1
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayTime);  // vtable 0
     void Initialise();
     virtual void Terminate();  // vtable 2
     virtual void PlayLoadedSound();  // vtable 3
-    virtual Int16 GetAllocatedVoice();  // vtable 4
-    virtual Bool8 WillPedChatAboutTopic(Int16 ConversationTopic);  // vtable 5
-    virtual Int16 GetPedType();  // vtable 6
-    virtual Bool8 IsPedFemaleForAudio();  // vtable 7
+    virtual Int16 GetAllocatedVoice() { return -1; }  // vtable 4
+    virtual Bool8 WillPedChatAboutTopic(Int16 ConversationTopic) { return false; }  // vtable 5
+    virtual Int16 GetPedType() { return -1; }  // vtable 6
+    virtual Bool8 IsPedFemaleForAudio() { return false; }  // vtable 7
 private:
     void StopCurrentSpeech();
 };
