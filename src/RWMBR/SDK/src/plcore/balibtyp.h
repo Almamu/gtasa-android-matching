@@ -56,3 +56,6 @@ extern void *RwEngineInstance;
 // RenderWare's free list wrappers (macros: not in the DWARF)
 #define RwFreeListAlloc(_f, _h) (RWSRCGLOBAL(memoryAlloc)(_f))
 #define RwFreeListFree(_f, _p) (RWSRCGLOBAL(memoryFree)(_f, _p))
+#define RwMalloc(_s, _h) (RWSRCGLOBAL(memoryFuncs).rwmalloc(_s))
+#define RwFree(_p) (RWSRCGLOBAL(memoryFuncs).rwfree(_p))
+#define RwRealloc(_p, _s, _h) (RWSRCGLOBAL(memoryFuncs).rwrealloc(_p, _s))
