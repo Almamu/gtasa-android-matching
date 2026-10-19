@@ -79,6 +79,7 @@ In rough order of likelihood:
 | A clamp `max(x - 4, 0)` kept where ours folds it to `x - 4` | The guard (`x >= 4`) comes after the clamped value's use in the source, e.g. tested by the caller after an inline call (`GetHitFallFlagSet`) |
 | Multiply operands swapped in an unrolled loop | One loop vs two loops over the same range changes the load order (`CEventVehicleCollision::AffectsPed`) |
 | Early returns laid out differently around a passenger/loop test | Try the loop unrolled as one `\|\|` condition, and `if (a != b) { if (!c) return false; } else ...; return true;` (`CEventKnockOffBike::AffectsPed`) |
+| A call's bool result compared with 1 (`cmp r0, #1` before use) where ours uses it directly | The header may declare it returning a byte type (`Bool8`) while the definition, which is what the DWARF records, says `bool`; compare with `== true` (`CWorld::GetIsLineOfSightClear` in `CEventGunShot::AffectsPed`) |
 | A load before a call that ours puts after it | The source reads it first; but check the DWARF's inlined-call list with care: an inlined call whose instructions all fold away (`GetForward`, a `GetMatrix` CSE'd with an earlier one) leaves no record, so its absence proves nothing |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
