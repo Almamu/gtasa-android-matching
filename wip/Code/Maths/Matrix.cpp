@@ -538,6 +538,9 @@ CMatrix operator+(const CMatrix &m1, const CMatrix &m2)
     return out;
 }
 
+// Not matching yet: 22 instructions differ. The copies must be component-wise (a 12-byte memcpy is lowered 8+4 with
+// NEON, the original copies 4 bytes at a time, as in CVehicleRecording::RestoreInfoForMatrix); what's left is the DAG
+// scheduler putting the up vector's ldm after Reorthogonalise's first loads instead of before them.
 void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
 {
     Matrix.xx = Matrix_xx / 127.0f;
@@ -546,8 +549,13 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
     Matrix.xy = Matrix_xy / 127.0f;
     Matrix.yy = Matrix_yy / 127.0f;
     Matrix.zy = Matrix_zy / 127.0f;
-    Matrix.GetUp() = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
-    Matrix.GetTranslate() = *(CVector *)&CoorX;
+    CVector up = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
+    Matrix.xz = up.x;
+    Matrix.yz = up.y;
+    Matrix.zz = up.z;
+    Matrix.tx = CoorX;
+    Matrix.ty = CoorY;
+    Matrix.tz = CoorZ;
     Matrix.Reorthogonalise();
 }
 

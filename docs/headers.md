@@ -164,10 +164,14 @@ Learned on the way (they apply to all units):
 - `-(a * b)` and `-a * b` differ: the first folds into a subtraction where it's added, the second gives `vnmul`.
 - A `memcpy` and a `memmove` of the same 64 bytes compile differently when inlined after other stores; `CMatrix`'s
   assignment copies with `memmove`.
-- **Open:** a 12-byte copy out of a temporary (`CCompressedMatrixNotAligned::DecompressIntoFullMatrix`'s up vector)
-  is `ldm`/`stm` from `sp+4` in the original, but every `memcpy`-style source we tried gets its temporary 8-aligned
-  (on ARM, CodeGenPrepare raises a `memcpy` argument's stack alignment) and copied as 8+4 bytes; component-wise
-  copies keep 4-byte alignment but are scheduled differently.
+- **A 12-byte struct copy is never `ldm`/`stm`**: with NEON, `memcpy` of 12 bytes is lowered as 8+4 (`vldr d16`),
+  and CodeGenPrepare raises a stack temporary's alignment to 8 for it. Where the original copies 3 words with
+  `ldm`/`stm` (7 places after a `CrossProduct` call, e.g. `CVehicleRecording::RestoreInfoForMatrix`), the source
+  copied component by component (`m.xz = up.x; ...`), which InstCombine turns into integer moves and the
+  load/store optimizer merges. **Open:** in `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` that shape
+  leaves 22 instructions different: the DAG scheduler puts the `ldm` after the inlined `Reorthogonalise`'s first
+  loads; no statement order, copy spelling or writing `Reorthogonalise` out changes it (`-mllvm -enable-misched=false`
+  doesn't either; it's the instruction-selection scheduler).
 - `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
   `EulSafe`/`EulNext` string macros and all.
 
