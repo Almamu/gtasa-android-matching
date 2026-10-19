@@ -47,3 +47,8 @@ struct RwModuleInfo
     RwInt32 globalsOffset;
     RwInt32 numInstances;
 };
+
+// defined in badevice.cpp
+extern void *RwEngineInstance;
+
+#define RWSRCGLOBAL(variable) (((RwGlobals *)RwEngineInstance)->variable)
