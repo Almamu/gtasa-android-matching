@@ -154,6 +154,8 @@ public:
     void SetAreaCode(uint8 areaCode) { m_areaCode = areaCode; }
     uint8 GetAreaCode() const { return m_areaCode; }
     void SetIplIndex(uint8 index) { m_iplIndex = index; }
+    // CIplStore reads m_iplIndex directly (no inline accessor in its DWARF)
+    friend class CIplStore;
     uint8 GetIplIndex() { return m_iplIndex; }
     virtual void SetModelIndex(uint32 index);  // vtable 6
     virtual void SetModelIndexNoCreate(uint32 index);  // vtable 7

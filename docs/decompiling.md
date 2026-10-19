@@ -149,6 +149,11 @@ In rough order of likelihood:
 | A getter called twice around a compare (`GetNumItems()` again when it's the smaller one) | The `MIN`/`MAX` macros evaluate their arguments twice; the argument order decides which one is re-evaluated |
 | `CGeneral::GetRandomNumberInRange(int, int)` scaled by `max - min` | The original has no `+ 1`: `(0, 100)` multiplies by 100. Fixed in `General.h` |
 | A switch lowered to a jump table whose shared block preloads another case's value | The order of the case groups decides which value is preloaded; permute them (`CVehicleAnimGroup::ComputeCriticalBlendTime`) |
+| An inlined `CPool::New()` loses its "reached the top twice" exit (ours loops on) where the original keeps it | SimplifyCFG deletes the path returning `NULL` when the first use of the result is a store through it. Order the statements as the original does: in `CIplStore::AddIplSlot` the `bb` initialisation goes just before the `strcpy`, after the field stores |
+| A loop's blocks in another order (a check block placed before the loop head instead of after the body) | `while ((p = Next()) != NULL)` and `for (p = Next(); p; p = Next())` lay out differently (`CIplStore::LoadIpl`) |
+| Fields of a returned struct loaded one by one between stores, where ours loads them all first | The original applies the operator to the call's result (`bb += pEntity->GetBoundRect()`), so the return slot escapes; copying into a local first lets SROA split it |
+| A store that the no-`else` path skips, which ours does on both paths | It's inside the branch in the original (`ppEntityArrayToUpdate` only updated for entities with a LOD in `CIplStore::LoadIplBoundingBox`) |
+| A boolean set by a chain of `\|\|` compiled to a select on the last test | `bInterior = false; if (...) bInterior = true;` keeps the branches (`CIplStore::SetupRelatedIpls`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

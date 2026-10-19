@@ -38,27 +38,28 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (88):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
+- **Decompiled units (90):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
   `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
   `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Ragdoll/BoneNode`, `Ragdoll/IKChain`,
   `Vehicles/cranes`, `Vehicles/Transmission`, `Vehicles/VehicleAnimGroupData`, `Vehicles/WaterCreatures`,
-  `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`,
-  `Peds/EmergencyPed`, `Peds/Gangs`, `Core/accident`, `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`,
-  `Core/DebugBugVisualiser`, `Core/Directory`, `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`,
-  `Core/Range2D`, `Core/Range3D`, `Core/references`, `Core/General`, `Core/Globals`, `Core/inifile`, `Core/KeyGen`,
-  `Core/LoadMonitor`, `Core/localisation`, `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`,
-  `Core/user`, `Core/VarConsole`, `VU/CustomGrassPipe/PlantSurfPropMgr`, `HASP4/CHasp`, `MSVC PC files/XboxHelper`
-  (under `src/Code/`), the six `Code/Network` units, `IOP/cdstream/eecdstream_osw`, `jpeg/jpeg`,
-  `RWMBR/SDK/os/mbr/osintf`, `RWMBR/SDK/world` `bamateri`/`bamatlst`/`bamesh`, `RWMBR/SDK/gl2toes2`
-  `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`, `skeleton/skeleton`, the three `Code/Bugstar` units,
-  `Clothes/OctTree`, `Weapons/WeaponInfo`, `Audio/AudioEngineInit_overlay`, `Control/trafficlights`, `Renderer/fluff`,
-  `RWMBR/SDK/plugin/uvanim` `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is
-  in `wip/`, 763 of 777 functions matching) build into the byte-identical library (compiled, then given their pieces'
-  debug info by `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are discarded as in the original).
-  Header chunks: maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR
-  #211) and tasks and events (#5) have all their inline bodies (the headers #5 pulled in only partly), most confirmed
-  through reproduced users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/`
-  (not built): `Code/Event/Events.cpp`. Headers under `src/` are hand-written and partial.
+  `Buildings/Building`, `Buildings/IplStore`, `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`,
+  `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`, `Peds/Gangs`, `Core/accident`,
+  `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`, `Core/Directory`,
+  `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`, `Core/Range2D`, `Core/Range3D`, `Core/references`,
+  `Core/General`, `Core/Globals`, `Core/inifile`, `Core/KeyGen`, `Core/LoadMonitor`, `Core/localisation`,
+  `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`, `Core/user`, `Core/VarConsole`,
+  `VU/CustomGrassPipe/PlantSurfPropMgr`, `HASP4/CHasp`, `MSVC PC files/XboxHelper` (under `src/Code/`), the six
+  `Code/Network` units, `IOP/cdstream/eecdstream_osw`, `jpeg/jpeg`, `RWMBR/SDK/os/mbr/osintf`, `RWMBR/SDK/world`
+  `bamateri`/`bamatlst`/`bamesh`, `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`,
+  `skeleton/skeleton`, the three `Code/Bugstar` units, `Clothes/OctTree`, `Weapons/WeaponInfo`,
+  `Audio/AudioEngineInit_overlay`, `Control/trafficlights`, `Renderer/fluff`, `RWMBR/SDK/plugin/uvanim`
+  `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
+  functions matching) build into the byte-identical library (compiled, then given their pieces' debug info by
+  `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are discarded as in the original). Header chunks:
+  maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks
+  and events (#5) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
+  users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
+  `Code/Event/Events.cpp`. Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).

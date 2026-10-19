@@ -1,0 +1,14 @@
+// Partial: declarations are added as decompiled units need them.
+#pragma once
+
+#include "../Core/Dummy.h"
+
+class CObject;
+
+class CDummyObject : public CDummy
+{
+public:
+    CDummyObject();
+    CDummyObject(CObject *);
+    virtual ~CDummyObject();  // vtable 0
+};
