@@ -3,5 +3,9 @@
 
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 
-// defined in skeleton.cpp; this header declaring it is unconfirmed
+struct RwCamera;
+struct RwImage;
+
+// defined in skeleton.cpp; this header declaring them is unconfirmed
 RwUInt32 RsTimer();
+RwImage *RsGrabScreen(RwCamera *camera);
