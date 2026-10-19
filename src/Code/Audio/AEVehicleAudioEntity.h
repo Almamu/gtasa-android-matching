@@ -158,9 +158,9 @@ public:
     Int16 GetVehicleTypeForAudio();
     UInt8 GetAudioGear();
     Int16 GetPlayerEngineBank();
-    UInt32 GetTimeACStopped();
+    UInt32 GetTimeACStopped() { return m_TimeACStopped; }
     Int16 GetACPlayPositionWhenStopped();
-    Int16 GetACPlayPercentWhenStopped();
+    Int16 GetACPlayPercentWhenStopped() { return m_ACPlayPercentWhenStopped; }
     void PlayerAboutToExitVehicleAsDriver();
     void DisableHelicoptor();
     void EnableHelicoptor();

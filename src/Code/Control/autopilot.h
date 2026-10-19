@@ -69,5 +69,10 @@ public:
     ~CAutoPilot();
     void ModifySpeed(float NewSpeed);
     void RemoveOnePathNode();
-    void SetMission(Int8 NewMission);
+    void SetMission(Int8 NewMission)
+    {
+        // missions 57-59 can't be replaced (the code compares (uint8)(Mission - 57) > 2)
+        if (Mission < 57 || Mission > 59)
+            Mission = NewMission;
+    }
 };

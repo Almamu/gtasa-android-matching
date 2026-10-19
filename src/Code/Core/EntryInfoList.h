@@ -10,5 +10,5 @@ public:
     CEntryInfoList();
     ~CEntryInfoList();
     void Flush();
-    CEntryInfoNode *GetHeadPtr();
+    CEntryInfoNode *GetHeadPtr() { return m_pHead; }
 };

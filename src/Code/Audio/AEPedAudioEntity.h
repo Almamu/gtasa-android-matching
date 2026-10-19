@@ -41,7 +41,7 @@ public:
     static void StaticInitialise();
     void Initialise(CEntity *pPed);
     void Terminate();
-    Bool8 IsInitialised();
+    Bool8 IsInitialised() { return m_bInitialised; }
 private:
     void HandleFootstepEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency, UInt8 ForcedSurfaceType);
     void HandleSkateEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency);

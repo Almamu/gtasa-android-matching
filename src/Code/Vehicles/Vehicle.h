@@ -512,7 +512,7 @@ public:
     virtual bool Save();  // vtable 65
     virtual bool Load();  // vtable 66
     CVector GetGasTankPosition();
-    static CEntity *GetTappedGasTankVehicle();
+    static CEntity *GetTappedGasTankVehicle() { return m_pTappedGasTankVehicle; }
     static void SetTappedGasTankVehicle(CEntity *pTappedGasTankVehicle);
     uint8 GetBodyDirtLevelUInt8() { return (uint8)nBodyDirtLevel; }
     float GetBodyDirtLevel() { return nBodyDirtLevel; }

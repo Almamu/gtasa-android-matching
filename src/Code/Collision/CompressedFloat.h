@@ -54,6 +54,6 @@ typedef class CVector CollisionVector;
 
 typedef float CollisionFloat;
 
-void CompressTranslationVector(CollisionVector &cv, const CVector &v);
+inline void CompressTranslationVector(CollisionVector &cv, const CVector &v) { cv = v; }  // collision vectors aren't compressed here
 
-void DecompressTranslationVector(CVector &v, const CollisionVector &cv);
+inline void DecompressTranslationVector(CVector &v, const CollisionVector &cv) { v = cv; }

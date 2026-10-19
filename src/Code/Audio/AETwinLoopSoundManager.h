@@ -34,7 +34,7 @@ public:
     Int16 GetFirstSoundID();
     Int16 GetSecondSoundID();
     Int16 GetBankSlotID();
-    Bool16 GetCurrentlyInUse();
+    Bool16 GetCurrentlyInUse() { return m_bCurrentlyInUse; }
     void SetCurrentlyInUse(Bool16);
     Bool8 IsTwinLoopPlaying();
     void SetEmittedVolume(float ev);

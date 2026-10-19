@@ -115,7 +115,7 @@ public:
     float TargetX;
     float TargetY;
     void SwitchCrossHairOn();
-    void SwitchCrossHairOff();
+    void SwitchCrossHairOff() { bActivated = false; }
     void Update(Int32 PlayerIndex, CPad *pPad);
     void Render(Int32 PlayerIndex);
 };
@@ -213,7 +213,7 @@ public:
     Int32 ReturnHavocCaused();
     void AddHealth(Int32 Amount);
     void SetLastTargetVehicle(CVehicle *pTargetVehicle);
-    CVehicle *GetLastTargetVehicle() const;
+    CVehicle *GetLastTargetVehicle() const { return pLastTargetVehicle; }
     void StreamParachuteWeapon(bool bAllowParachute);
     void GivePlayerParachute();
 };

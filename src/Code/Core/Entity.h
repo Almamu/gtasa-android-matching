@@ -185,7 +185,7 @@ public:
     bool GetIsBoundingBoxOnScreen();
     bool IsEntityOccluded();
     bool IsInCurrentArea() { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == CGame::currArea; }
-    bool IsInArea(int32 area);
+    bool IsInArea(int32 area) { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == area; }
     bool IsVisible();
     bool IsVisibleComplex();
     virtual void ProcessControl() {}  // vtable 11
