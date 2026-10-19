@@ -38,11 +38,11 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (81):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
+- **Decompiled units (83):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
   `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
-  `Control/pedpath`, `Control/phones`, `Vehicles/cranes`, `Event/EventGroup`, `Event/EventSources`,
-  `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`, `Peds/Gangs`,
-  `Core/accident`, `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`,
+  `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Vehicles/cranes`, `Event/EventGroup`,
+  `Event/EventSources`, `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`,
+  `Peds/Gangs`, `Core/accident`, `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`,
   `Core/Directory`, `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`, `Core/Range2D`, `Core/Range3D`,
   `Core/references`, `Core/General`, `Core/Globals`, `Core/inifile`, `Core/KeyGen`, `Core/LoadMonitor`,
   `Core/localisation`, `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`, `Core/user`,

@@ -7,6 +7,7 @@ class CWeather
 {
 public:
     static float Rain;
+    static float Wind;
     static float TrafficLightsBrightness;
     static float CloudCoverage;
     static float Foggyness;

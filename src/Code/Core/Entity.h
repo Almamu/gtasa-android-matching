@@ -186,7 +186,8 @@ public:
     bool GetIsOnScreen();
     bool GetIsBoundingBoxOnScreen();
     bool IsEntityOccluded();
-    bool IsInCurrentArea() { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == CGame::currArea; }
+    // Body: currArea compared first, the reverse of the test order in the code (_ColEntityCache_Update in PC_PlantsMgr.cpp)
+    bool IsInCurrentArea() { return m_areaCode == CGame::currArea || m_areaCode == AREA_CODE_ALL; }
     bool IsInArea(int32 area) { return GetAreaCode() == AREA_CODE_ALL || GetAreaCode() == area; }
     bool IsVisible();
     bool IsVisibleComplex();
