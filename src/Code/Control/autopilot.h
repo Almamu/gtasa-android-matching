@@ -1,0 +1,78 @@
+#pragma once
+
+#include "pathfind.h"
+#include "../Core/dma.h"
+#include "../Maths/Vector.h"
+
+class CEntity;
+
+class CAutoPilot
+{
+public:
+    CNodeAddress OldNode;
+    CNodeAddress NewNode;
+    CNodeAddress VeryOldNode;
+    Int32 TimeToLeaveLink;
+    Int32 TimeToGetToNextLink;
+    CLinkAddress OldLink;
+    CLinkAddress NewLink;
+    CLinkAddress VeryOldLink;
+    UInt32 LastTimeNotStuck;
+    UInt32 LastTimeMoving;
+    Int8 InvertDirVeryOldLink;
+    Int8 InvertDirOldLink;
+    Int8 InvertDirNewLink;
+    Int8 OldLane;
+    Int8 NewLane;
+    Int8 DrivingMode;
+    Int8 Mission;
+    Int8 TempAction;
+    UInt32 TempActionFinish;
+    UInt32 LastTimeWeStartedTempActReverse;
+    UInt8 WhatToTryForReverse;
+    UInt8 NumTimesWantingToChangeNodes;
+    float ActualSpeed;
+    float MaxSpeedBuffer;
+    UInt8 CruiseSpeed;
+    Int8 SpeedFromNodes;
+    float SpeedMultiplier;
+    UInt8 HooverDistFromTarget;
+    Int8 SpeedCheat;
+    Int8 AimAheadOfTarget;
+    UInt8 SlowingDownForCar : 1;
+    UInt8 SlowingDownForPed : 1;
+    UInt8 AvoidLevelTransitions : 1;
+    UInt8 bAlwaysInFastLane : 1;
+    UInt8 bAlwaysInSlowLane : 1;
+    UInt8 bWarnTargetEntity : 1;
+    UInt8 bDontGoAgainstTraffic : 1;
+    UInt8 bLeaveAfterAWhile : 1;
+    UInt8 bWaitForValidNodes : 1;
+    UInt8 bCarHasToReverseFirst : 1;
+    UInt8 AISwitchToStraightLineDistance;
+    UInt8 FollowCarDistance;
+    UInt8 TargetReachedDist;
+    Int8 LaneChangeCounter;
+    Int8 FramesFloating;
+    Int16 ConstrainAreaMinX;
+    Int16 ConstrainAreaMaxX;
+    Int16 ConstrainAreaMinY;
+    Int16 ConstrainAreaMaxY;
+    CVector TargetCoors;
+    CNodeAddress aPathNodeList[8];
+    Int16 NumPathNodes;
+    CEntity *pTargetEntity;
+    CEntity *pObstructingEntity;
+    Int8 RecordingNumber;
+    Int8 Diversion;
+    CAutoPilot();
+    ~CAutoPilot();
+    void ModifySpeed(float NewSpeed);
+    void RemoveOnePathNode();
+    void SetMission(Int8 NewMission)
+    {
+        // missions 57-59 can't be replaced (the code compares (uint8)(Mission - 57) > 2)
+        if (Mission < 57 || Mission > 59)
+            Mission = NewMission;
+    }
+};

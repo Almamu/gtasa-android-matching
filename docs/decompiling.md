@@ -29,6 +29,9 @@ class body, further down the header, or not inline at all). Check with:
 python tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so --check-src src --only Code/Maths
 ```
 
+For classes with virtual functions, `python tools/vtables.py lib/armeabi-v7a/libGTASA.so src/Code/Core/Entity.h`
+checks the vtable against the original's, slot by slot.
+
 An inline body can only be checked through a function that uses it: `tools/inline_users.py` lists the smallest.
 
 ## 3. Source

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """For each inline function, the smallest original functions it was inlined into: test cases for its shape.
 
-    python tools/inline_users.py lib/armeabi-v7a/libGTASA.so [filter] [-n 3]
+    python tools/inline_users.py lib/armeabi-v7a/libGTASA.so [filter] [-n 3] [--code [LINES]]
 
 An inline function leaves no code of its own, so its source can only be checked through a function that inlined it.
 The smallest such functions (by code size, fewest other inlines first) are the cheapest to reproduce: write one,
@@ -81,7 +81,14 @@ def main():
     ap.add_argument("binary")
     ap.add_argument("filter", nargs="?", default="")
     ap.add_argument("-n", type=int, default=3, help="users to list per inline function")
+    ap.add_argument("--code", type=int, nargs="?", const=40, default=0, metavar="LINES",
+                    help="disassemble the smallest user (first LINES instructions)")
     args = ap.parse_args()
+    funcs = {}
+    if args.code:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import elfmodel
+        funcs = {s.name: (s.value & ~1, s.size) for s in elfmodel.load(args.binary).symtab if s.type == "FUNC"}
     users, n_inlines = scan(args.binary)
     names = sorted(n for n in users if args.filter in n)
     dem = subprocess.run(["llvm-cxxfilt"], input="\n".join(names + [f for n in names for f, _ in users[n]]),
@@ -92,6 +99,12 @@ def main():
         print(pretty.get(n, n))
         for f, size in best:
             print(f"    {size:5d} bytes, {n_inlines.get(f, 0)} inlines: {pretty.get(f, f)}  [{f}]")
+        if args.code and best and best[0][0] in funcs:
+            start, size = funcs[best[0][0]]
+            out = subprocess.run(["llvm-objdump", "-d", "--no-show-raw-insn", f"--start-address={start}",
+                                  f"--stop-address={start + size}", args.binary], capture_output=True, text=True)
+            for line in [l for l in out.stdout.splitlines()[6:] if l.strip()][:args.code]:
+                print("        " + line.strip())
 
 
 if __name__ == "__main__":

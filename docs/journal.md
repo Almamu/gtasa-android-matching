@@ -2,6 +2,50 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
+## 2026-10-22: The entity hierarchy's inline bodies (#3, part 2)
+
+**Done**
+
+- Every inline function the #3 headers define now has a body (about 600 counting template instances; 117 headers,
+  all passing `--check-src`, 25/25 vtables, the library still identical). Confirmed through ~40 reproduced users and
+  the out-of-line copies of the in-class virtuals; table in [headers.md](headers.md#hand-written-headers).
+- New tools: `tools/inline_code.py` (an inline's code inside its users, from the DWARF's inlined-subroutine
+  ranges), `tools/refheader.py` (start a header from the reference), `tools/gotrefs.py` (the globals a function
+  loads), `inline_users.py --code`.
+
+**Learned**
+
+- In-class virtuals have out-of-line copies: emitting the class's vtable in a probe (defining its key function)
+  compares them all at once with `funcdiff.py`.
+- An explicit `inline` keyword on an in-class definition raises clang's inlining threshold; the original relied on
+  it (`CCamera::IsSphereVisible`).
+- `CVector(const RwV3d &)` initialises its base; a file-static global is addressed PC-relative; a loop's bound
+  being a parameter or a member changes the code; a switch's default through a variable differs from a return.
+  Details in headers.md.
+
+**Next**
+
+- PR #210 for review; then #4 (core systems), and the `cleanup` issues.
+
+## 2026-10-21 (later): Entity hierarchy headers (#3, part 1)
+
+**Done**
+
+- Merged #208 (FAKEMATCH, playbook, skill) and #209 (RenderWare headers); #2 closed.
+- #3: the entity hierarchy's 44 headers (the classes and what they include), all passing `--check-src`;
+  `tools/vtables.py` checks vtables against the original's, and all 21 match. `CPlaceable`'s most-used inline bodies
+  written from their users' code.
+
+**Learned**
+
+- A derived class's trivial destructor is an alias of its base's (constructor aliases), so the original's vtable
+  slot carries the base's name.
+- Game headers shouldn't take the generator's `X.cpp.h` declarations wholesale (data definitions, include cycles).
+
+**Next**
+
+- The remaining 549 inline bodies of #3, most-used first; then #4 (core systems).
+
 ## 2026-10-21: Cleanup tracking, a playbook, RenderWare headers (#2)
 
 **Done**

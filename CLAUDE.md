@@ -39,7 +39,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
 - **Decompiled units (13):** the six `Code/Maths` units, `Collision/ColLine`, `Audio/AEStreamingDecoder`,
   `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes` (under `src/Code/`)
-  build into the byte-identical library. Header chunks done: maths (#1), RenderWare types (#2) (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
+  build into the byte-identical library. Header chunks done: maths (#1), RenderWare types (#2); the entity hierarchy (#3, PR #210) has all its
+  inline bodies, most confirmed through reproduced users (`docs/headers.md`) (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT
   groups, so inline copies are discarded as in the original). Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
@@ -79,8 +80,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
 | `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. `--check-src src` checks the hand-written headers instead. See `docs/headers.md` |
 | `tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]` | Where each function was defined: inline in a header (and the line) or out of line in a `.cpp` |
+| `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
-| `tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3]` | The smallest original functions that inlined each inline function: test cases for its body |
+| `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
+| `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |
+| `tools/refheader.py Code/X/Y.h` | Copy a reference header (and what it includes) into `src/` to start a hand-written one |
+| `tools/gotrefs.py lib/armeabi-v7a/libGTASA.so MANGLED` | The globals a function of the original loads, in order |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
 ## Gotchas
@@ -105,6 +110,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   reads objects in link order, and clang sorts each object's names). Use it to check object ownership.
 - **What's inline in a header changes the code**: `CVector()` must be an empty inline constructor, or callers call
   it. Check a unit with `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/cc/<object>` when the build differs.
+  An explicit `inline` on an in-class definition also matters (it raises clang's inline threshold).
+- **An inline's body is in its users' code**: `tools/inline_code.py` shows it from the DWARF's inlined-subroutine
+  ranges; an in-class virtual also has an out-of-line copy (define the class's key function in a probe to emit
+  the vtable and compare them all with `funcdiff.py`).
 - **The original was linked on Windows**, against the Windows NDK r15c's `libgcc.a` (same code as Linux's, other
   debug info).
 - **ld's `$d` symbols in `.symtab`'s last (unnamed) group mark every game input section** in the data sections and
