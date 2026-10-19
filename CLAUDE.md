@@ -10,6 +10,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
    `docs/third-party.md` (bundled libraries), `docs/headers.md` (headers generated from DWARF),
    `docs/source-layout.md` (source tree, units, the original link), `docs/workflow.md` (chunks, issues, PRs),
+   `docs/decompiling.md` (the playbook for decompiling a unit; the `decompile-unit` skill in `.claude/skills/`),
    `docs/progress-tracking.md` (how progress is measured).
 
 ## Where things stand

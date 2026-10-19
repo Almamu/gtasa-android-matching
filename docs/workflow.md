@@ -25,7 +25,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 
 1. **Claim it** with a comment on its issue, so nobody else starts it. If you stop, say so there.
 2. **Branch** from `main` (`chunk-<issue>-<short-name>`).
-3. **Decompile** each unit into `src/<its source path>` (`config/units.csv`, e.g. `src/Code/Core/General.cpp`), with
+3. **Decompile** each unit (step by step in [decompiling.md](decompiling.md); agents can use the `decompile-unit`
+   skill) into `src/<its source path>` (`config/units.csv`, e.g. `src/Code/Core/General.cpp`), with
    hand-written headers at the original paths. The generated headers (`tools/dwarf2h.py`, [headers.md](headers.md))
    are the reference, not the source.
 4. **Check** with `make`: it builds the library with your units from source and compares it with the original.
