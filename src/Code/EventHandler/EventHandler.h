@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+
 #include "../Core/SArray.h"
 #include "../Task/TaskTimer.h"
 #include "../Weapons/WeaponInfo.h"
@@ -23,7 +25,7 @@ public:
     ~CEventHandlerHistory();
     void Flush();
     CTask *GetAbortedTask() const;
-    void RecordAbortedTask(CTask *pAbortedTask);
+    void RecordAbortedTask(CTask *pAbortedTask) { m_pAbortedTask = pAbortedTask; }
     CEvent *GetCurrentEventActive() const;
     CEvent *GetCurrentEventPassive() const;
     void RecordCurrentEvent(CPed *pPed, const CEvent &rCurrentEvent);
@@ -54,15 +56,22 @@ public:
     CEventHandler(CPed *);
     ~CEventHandler();
     int GetCurrentEventType() const;
-    CEvent *GetCurrentEvent() const;
+    CEvent *GetCurrentEvent() const { return m_history.GetCurrentEvent(); }
     void Flush();
     void FlushImmediately();
     void HandleEvents();
     static CTask *ComputeEventResponseTask(const CPed &ped, const CEvent &rEvent);
-    bool IsRespondingToEvent(const int iEventType) const;
+    bool IsRespondingToEvent(const int iEventType) const { return m_history.IsRespondingToEvent(iEventType); }
     static bool IsTemporaryEvent(const CEvent &event);
-    void ResetResponse();
-    void ResetHistory();
+    void ResetResponse()
+    {
+        m_pTaskPhysResponse = NULL;
+        m_pTaskEventResponse = NULL;
+        m_pTaskSecondaryAim = NULL;
+        m_pTaskSecondarySay = NULL;
+        m_pTaskSecondaryPartialAnim = NULL;
+    }
+    void ResetHistory() { m_history.ClearAllEvents(); }
     int CountTasks(SArray<CTask *> &) const;
     int CountEvents() const;
 private:

@@ -15,7 +15,7 @@ public:
     CTaskManager(CPed *);
     ~CTaskManager();
     void SetTask(CTask *pTask, const int iPriority, const bool bForceNewTask);
-    CTask *GetTask(const int iTaskPriority) const;
+    CTask *GetTask(const int iTaskPriority) const { return m_tasks[iTaskPriority]; }
     CTask *GetActiveTask() const;
     CTask *GetSimplestActiveTask() const;
     CTask *GetSimplestTask(const int iPriority) const;

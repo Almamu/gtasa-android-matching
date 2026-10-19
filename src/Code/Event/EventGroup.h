@@ -27,12 +27,12 @@ public:
     void Reorganise();
     void RemoveInvalidEvents(bool bEverythingButScriptEvents);
     CEvent *GetHighestPriorityEvent() const;
-    int GetNumEventsInQueue() const;
+    int GetNumEventsInQueue() const { return m_iNoOfEvents; }
     void Flush(const bool bKeepJoinGroupScriptCommands);
     int CountTasks(SArray<CTask *> &) const;
     int CountEvents() const;
     bool HasScriptCommandOfTaskType(const int iTaskType) const;
-    CEvent *GetEvent(int i);
+    CEvent *GetEvent(int i) { return m_events[i]; }
 };
 
 class CEventGlobalGroup : public CEventGroup
