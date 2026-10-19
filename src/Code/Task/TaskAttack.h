@@ -148,8 +148,9 @@ public:
     int8 GetCurrentMove() const { return m_nCurrentMove; }
     int8 GetCurrentCommand() const;
     float GetAttackRange() const;
-    AssocGroupId GetAnimGroup();
-    bool GetHitFallFlagSet();
+    // GetAnimGroup and GetHitFallFlagSet: bodies from their inlined copies (CEventDamage::ComputeDeathAnim)
+    AssocGroupId GetAnimGroup() { return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup; }
+    bool GetHitFallFlagSet() { return m_nCurrentMove < 3 && m_nComboSet >= MCOMBO_UNARMED_1 && (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x10 << m_nCurrentMove)); }
     bool GetNoHitFallFlagSet();
     tMeleeComboSet &GetMeleeComboData();
     float GetStrikeDamage(CPed *pPed);

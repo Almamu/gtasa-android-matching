@@ -3,6 +3,7 @@
 #include <math.h>
 #include "Events.h"
 #include "EventSources.h"
+#include "../Animation/RpAnimBlend.h"
 #include "../Buildings/Building.h"
 #include "../Control/cheat.h"
 #include "../Control/script.h"
@@ -10,6 +11,7 @@
 #include "../Core/Haptics.h"
 #include "../Core/localisation.h"
 #include "../Core/Pools.h"
+#include "../Core/Stats.h"
 #include "../Core/Timer.h"
 #include "../Core/World.h"
 #include "../ModelInfo/ModelInfo.h"
@@ -1491,6 +1493,206 @@ void CEventDamage::ComputeHeadShot(bool &bHeadShot) const
         break;
     default:
         break;
+    }
+}
+
+void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage)
+{
+    float fKnockDownForce = 0.0f;
+    m_nAnimGroup = ANIM_STD_PED;
+    m_nAnimId = ANIM_STD_KO_FRONT;
+    m_fAnimBlendSpeed = 4.0f;
+    m_fAnimPlaySpeed = 1.0f;
+    if (pPed->m_nPedFlags.bInVehicle)
+    {
+        m_nAnimId = ANIM_STD_NUM;
+        return;
+    }
+    if (bAtGenerateEventStage == true && pPed->GetPedIntelligence()->GetTaskActive() && !pPed->GetPedIntelligence()->GetTaskActive()->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, this))
+    {
+        m_nAnimId = ANIM_STD_NUM;
+        return;
+    }
+    if (m_eWeaponUsed == WEAPONTYPE_DROWNING)
+    {
+        m_nAnimId = ANIM_STD_DROWN;
+        return;
+    }
+    if (pPed->m_nPhysicalFlags.bIsInWater && !pPed->GetIsStanding())
+    {
+        m_nAnimId = ANIM_STD_DROWN;
+        return;
+    }
+    CTaskSimpleFight *pTaskFight = NULL;
+    if (m_pInflictor && m_pInflictor->GetIsTypePed())
+        pTaskFight = ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskFighting();
+    CVector vecHeadPos(0.0f, 0.0f, 0.0f);
+    pPed->GetBonePosition(vecHeadPos, 5, false);  // the head bone (BONE_HEAD, not in the DWARF)
+    if (vecHeadPos.z < pPed->GetPosition().z - 0.2f && pPed->GetPedIntelligence()->GetTaskActiveSimplest() &&
+        (pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_FALL ||
+         pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP))
+    {
+        m_bFallDown = true;
+        if (RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject, 0x800))
+            m_nAnimId = ANIM_STD_HIT_FLOOR_FRONT;
+        else
+            m_nAnimId = ANIM_STD_HIT_FLOOR;
+        return;
+    }
+    if (m_iPedHitDir == 0 && pTaskFight && pTaskFight->GetHitFallFlagSet())
+    {
+        m_nAnimGroup = pTaskFight->GetAnimGroup();
+        m_fAnimBlendSpeed = 16.0f;
+        m_nAnimId = (AnimationId)(ANIM_MELEE_HIT_1 + pTaskFight->m_nCurrentMove);
+        fKnockDownForce = 1.0f;
+    }
+    else
+    {
+        switch (m_eWeaponUsed)
+        {
+        case WEAPONTYPE_UNARMED:
+        case WEAPONTYPE_BRASSKNUCKLE:
+        case WEAPONTYPE_NIGHTSTICK:
+        case WEAPONTYPE_CHAINSAW:
+        case WEAPONTYPE_PARACHUTE:
+            fKnockDownForce = 0.5f;
+            goto Melee;
+        case WEAPONTYPE_GOLFCLUB:
+        case WEAPONTYPE_BASEBALLBAT:
+        case WEAPONTYPE_SHOVEL:
+        case WEAPONTYPE_POOL_CUE:
+        case WEAPONTYPE_KATANA:
+        case WEAPONTYPE_DILDO1:
+            fKnockDownForce = 1.5f;
+            goto Melee;
+        case WEAPONTYPE_KNIFE:
+        case WEAPONTYPE_DILDO2:
+        case WEAPONTYPE_VIBE1:
+        case WEAPONTYPE_VIBE2:
+        case WEAPONTYPE_FLOWERS:
+        case WEAPONTYPE_CANE:
+        Melee:
+            if (m_pedDamageResponse.m_bInstantKill)
+            {
+                m_nAnimId = ANIM_STD_KO_SHOT_FACE;
+                fKnockDownForce = 0.0f;
+            }
+            else
+            {
+                switch (m_iPedHitDir)
+                {
+                case 0: m_nAnimId = ANIM_STD_HIGHIMPACT_FRONT; break;
+                case 1: m_nAnimId = ANIM_STD_HIGHIMPACT_LEFT; break;
+                case 2: m_nAnimId = ANIM_STD_HIGHIMPACT_BACK; break;
+                case 3: m_nAnimId = ANIM_STD_HIGHIMPACT_RIGHT; break;
+                }
+            }
+            if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->GetPlayerData())
+            {
+                if (((CPed *)m_pInflictor)->GetPlayerData()->m_bAdrenaline)
+                    fKnockDownForce *= 5.0f;
+                else
+                    fKnockDownForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_FIGHT_DAMAGE);
+            }
+            break;
+        case WEAPONTYPE_GRENADE:
+        case WEAPONTYPE_ROCKETLAUNCHER:
+        case WEAPONTYPE_ROCKETLAUNCHER_HS:
+        case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
+        case WEAPONTYPE_EXPLOSION:
+            if (m_iPedHitDir <= 3)
+                m_nAnimId = (AnimationId)(ANIM_STD_HIGHIMPACT_FRONT + m_iPedHitDir);
+            break;
+        case WEAPONTYPE_TEARGAS:
+        case WEAPONTYPE_MOLOTOV:
+        case WEAPONTYPE_FLAMETHROWER:
+        case WEAPONTYPE_SPRAYCAN:
+        case WEAPONTYPE_EXTINGUISHER:
+            m_nAnimId = ANIM_STD_KO_FRONT;
+            break;
+        case WEAPONTYPE_SHOTGUN:
+        case WEAPONTYPE_SAWNOFF_SHOTGUN:
+        case WEAPONTYPE_SPAS12_SHOTGUN:
+        case WEAPONTYPE_MINIGUN:
+            fKnockDownForce = 1.0f;
+            // fall through
+        case WEAPONTYPE_DESERT_EAGLE:
+            fKnockDownForce += 1.0f;
+            goto Gun;
+        case WEAPONTYPE_AK47:
+        case WEAPONTYPE_M4:
+            fKnockDownForce = 0.5f;
+            goto Gun;
+        case WEAPONTYPE_PISTOL:
+        case WEAPONTYPE_PISTOL_SILENCED:
+        case WEAPONTYPE_MICRO_UZI:
+        case WEAPONTYPE_MP5:
+        case WEAPONTYPE_TEC9:
+        case WEAPONTYPE_COUNTRYRIFLE:
+        case WEAPONTYPE_SNIPERRIFLE:
+        case WEAPONTYPE_UZI_DRIVEBY:
+        Gun:
+            if (m_pedDamageResponse.m_bInstantKill)
+            {
+                m_nAnimId = ANIM_STD_KO_FRONT;
+                fKnockDownForce = 0.0f;
+            }
+            else if (fKnockDownForce > 0.0f)
+            {
+                if (m_iPedHitDir <= 3)
+                    m_nAnimId = (AnimationId)(ANIM_STD_HIGHIMPACT_FRONT + m_iPedHitDir);
+            }
+            else
+                m_nAnimId = ANIM_STD_KO_FRONT;
+            break;
+        case WEAPONTYPE_RAMMEDBYCAR:
+        case WEAPONTYPE_RUNOVERBYCAR:
+            switch (m_iPedHitDir)
+            {
+            case 0:
+                if (m_eHitZone == PED_SPHERE_UPPERARM_L)
+                    m_nAnimId = ANIM_STD_SPINFORWARD_LEFT;
+                else if (m_eHitZone == PED_SPHERE_UPPERARM_R)
+                    m_nAnimId = ANIM_STD_SPINFORWARD_RIGHT;
+                else
+                    m_nAnimId = ANIM_STD_HIGHIMPACT_BACK;
+                break;
+            case 1:
+                m_nAnimId = ANIM_STD_HIGHIMPACT_LEFT;
+                break;
+            case 2:
+                if (m_eHitZone == PED_SPHERE_UPPERARM_L)
+                    m_nAnimId = ANIM_STD_SPINFORWARD_LEFT;
+                else if (m_eHitZone == PED_SPHERE_UPPERARM_R)
+                    m_nAnimId = ANIM_STD_SPINFORWARD_RIGHT;
+                else
+                    m_nAnimId = ANIM_STD_HIGHIMPACT_FRONT;
+                break;
+            case 3:
+                m_nAnimId = ANIM_STD_HIGHIMPACT_RIGHT;
+                break;
+            }
+            break;
+        case WEAPONTYPE_DROWNING:
+            m_nAnimId = ANIM_STD_DROWN;
+            break;
+        case WEAPONTYPE_FALL:
+            m_nAnimId = ANIM_STD_KO_BACK;
+            break;
+        default:
+            break;
+        }
+    }
+    if (CCheat::IsCheatActive(75) && (m_eWeaponUsed == WEAPONTYPE_UNARMED || m_eWeaponUsed == WEAPONTYPE_BRASSKNUCKLE || m_eWeaponUsed == WEAPONTYPE_PARACHUTE))
+        fKnockDownForce *= 20.0f;
+    if (fKnockDownForce > 0.0f && m_pInflictor)
+    {
+        CVector2D vec2DPedDist = m_pInflictor->GetPosition() - pPed->GetPosition();
+        vec2DPedDist.Normalise();
+        pPed->SetIsStanding(false);
+        pPed->SetWasStanding(false);
+        vec2DPedDist *= -5.0f * fKnockDownForce;
+        pPed->ApplyMoveForce(CVector(vec2DPedDist.x, vec2DPedDist.y, 5.0f));
     }
 }
 
