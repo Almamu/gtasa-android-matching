@@ -16,7 +16,8 @@ python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/Vector.cpp   # i
 ```
 
 The piece's DWARF (`llvm-dwarfdump`, on the original binary) has the unit's types, the parameter names and every
-function's source line. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
+function's source line. `tools/locals.py` prints one function's parameters, locals (with their declaration lines and
+blocks) and inlined calls: the names and block structure to write it with. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
 (PC), adjusted to what the code says.
 
 ## 2. Headers
@@ -70,6 +71,13 @@ In rough order of likelihood:
 | Two counters zeroed in the other order | Where the loop variable is declared, and `a[n++] = x` vs a separate `n++` (`CEventGroup::Reorganise`) |
 | A `uxtb` before a bool's last test | The flag is a `Bool8`/`unsigned char`, not a `bool` (`CAESoundManager::AreSoundsPlayingInBankSlot`) |
 | `x = a \|\| b` gives the right logic but the wrong size | Try it as `if (!a && !b) x = false;` over a default (`CEventGroup::Add`) |
+| A pointer reloaded where the original loads it once (or the reverse) | An accessor declared without a body is a call that blocks CSE: give it its inline body (`CMatrix::GetRight`, `CEventKnockOffBike::CalcForcesAndAnims`) |
+| The literal pool's entries in another order | They're created in IR block order: reorder the `case`s of a switch (`CalcForcesAndAnims` needed `FALL` first) |
+| A small constant materialised before a switch and copied in a case | A `+=` over a fall-through (`x = 1; case B: x += 1;`): LLVM folds it into a phi of constants (`CEventDamage::ComputeDeathAnim`) |
+| A clamp `max(x - 4, 0)` kept where ours folds it to `x - 4` | The guard (`x >= 4`) comes after the clamped value's use in the source, e.g. tested by the caller after an inline call (`GetHitFallFlagSet`) |
+| Multiply operands swapped in an unrolled loop | One loop vs two loops over the same range changes the load order (`CEventVehicleCollision::AffectsPed`) |
+| Early returns laid out differently around a passenger/loop test | Try the loop unrolled as one `\|\|` condition, and `if (a != b) { if (!c) return false; } else ...; return true;` (`CEventKnockOffBike::AffectsPed`) |
+| A load before a call that ours puts after it | The source reads it first; but check the DWARF's inlined-call list with care: an inlined call whose instructions all fold away (`GetForward`, a `GetMatrix` CSE'd with an earlier one) leaves no record, so its absence proves nothing |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
