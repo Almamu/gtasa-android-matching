@@ -19,6 +19,9 @@
 #include "../Ragdoll/IKChain.h"
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/weather.h"
+#include "../Task/TaskCarAccessories.h"
+#include "../Vehicles/Bike.h"
+#include "../Task/TaskCarUtils.h"
 
 float CEvent::GetSoundLevel(const CEntity *pSourceEnt, const CVector &vecMicPos) const
 {
@@ -2242,6 +2245,96 @@ bool CEventKnockOffBike::AffectsPed(CPed *pPed) const
             return true;
     }
     return false;
+}
+
+void CEventKnockOffBike::SetPedOutCar(CPed *pPed)
+{
+    // door node ids (not in the DWARF): 8 front right, 9 rear right, 10 front left, 11 rear left (unconfirmed names)
+    m_nExitDoor = 10;
+    if (m_pVehicle->pDriver == pPed)
+        m_nExitDoor = 10;
+    else if (m_pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+        m_nExitDoor = 11;
+    else if (m_pVehicle->pPassengers[0] == pPed)
+        m_nExitDoor = 8;
+    else if (m_pVehicle->pPassengers[1] == pPed)
+        m_nExitDoor = 11;
+    else if (m_pVehicle->pPassengers[2] == pPed)
+        m_nExitDoor = 9;
+    CTaskSimpleCarSetPedOut taskSetPedOut(m_pVehicle, m_nExitDoor, true);
+    taskSetPedOut.SetKnockedOffBike();
+    taskSetPedOut.ProcessPed(pPed);
+    CCarEnterExit::RemoveCarSitAnim(*pPed);
+}
+
+bool CEventKnockOffBike::SetPedSafePosition(CPed *pPed)
+{
+    if (m_pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+    {
+        ((CBike *)m_pVehicle)->RideAnimData.m_fLeanAngle = 0.0f;
+        ((CBike *)m_pVehicle)->m_bLeanMatrix = false;
+        pPed->SetPedPositionInCar();
+    }
+    const float fUpZ = m_pVehicle->GetMatrix().zz;
+    float fHeading = m_pVehicle->GetHeading();
+    if (fUpZ < 0.0f)
+        fHeading = CGeneral::LimitRadianAngle(fHeading + PI);
+    pPed->m_fDesiredHeading = fHeading;
+    pPed->m_fCurrentHeading = fHeading;
+    pPed->SetHeading(fHeading);
+    if (m_pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE && !m_bWasDriver)
+    {
+        const float fDotProd = DotProduct(m_pVehicle->GetMatrix().GetForward(), pPed->GetMatrix().GetForward());
+        const float fMovePassenger = (1.0f - CMaths::Abs(fDotProd)) * 0.8f;
+        pPed->SetPosition(pPed->GetPosition() - fMovePassenger * pPed->GetMatrix().GetForward());
+    }
+    bool bFoundSafePos = false;
+    bool bAllowNodes = false;
+    if (pPed->GetHealth() <= 0.0f || m_pDraggingPed)
+        bAllowNodes = true;
+    CWorld::pIgnoreEntity = m_pVehicle;
+    pPed->m_pNOCollisionVehicle = m_pVehicle;
+    CVector vecOriginalPos = pPed->GetPosition();
+    if (!pPed->TestCollision(false) && CWorld::GetIsLineOfSightClear(m_pVehicle->GetPosition(), pPed->GetPosition(), true, false, false, true, false, false, false))
+    {
+        bFoundSafePos = true;
+        if (m_eWeaponUsed == WEAPONTYPE_RAMMEDBYCAR)
+        {
+            pPed->GetMatrix().tz += 0.5f;
+            if (pPed->TestCollision(false) || !CWorld::GetIsLineOfSightClear(m_pVehicle->GetPosition(), pPed->GetPosition(), true, false, false, true, false, false, false))
+                pPed->SetPosition(vecOriginalPos);
+        }
+    }
+    else
+    {
+        pPed->GetMatrix().tz += 0.6f;
+        if (!pPed->TestCollision(false) && CWorld::GetIsLineOfSightClear(m_pVehicle->GetPosition(), pPed->GetPosition(), true, false, false, true, false, false, false))
+            bFoundSafePos = true;
+        else
+        {
+            pPed->SetPosition(vecOriginalPos);
+            pPed->GetMatrix().tz -= 0.6f;
+            if (!pPed->TestCollision(false) && CWorld::GetIsLineOfSightClear(m_pVehicle->GetPosition(), pPed->GetPosition(), true, false, false, true, false, false, false))
+                bFoundSafePos = true;
+            else if (pPed->PositionPedOutOfCollision(m_nExitDoor, m_pVehicle, bAllowNodes))
+                bFoundSafePos = true;
+        }
+        if (bFoundSafePos)
+            pPed->m_pNOCollisionVehicle = m_pVehicle;
+    }
+    if (bFoundSafePos)
+    {
+        pPed->m_nPedFlags.bKnockedOffBike = true;
+        if (pPed->m_pGroundPhysical)
+        {
+            pPed->m_pGroundPhysical->CleanUpOldReference((CEntity **)&pPed->m_pGroundPhysical);
+            pPed->m_pGroundPhysical = NULL;
+        }
+        pPed->m_nPedFlags.bIsStanding = false;
+        pPed->SetWasStanding(false);
+    }
+    CWorld::pIgnoreEntity = NULL;
+    return bFoundSafePos;
 }
 
 bool CEventKnockOffBike::IsCriminalEvent() const
