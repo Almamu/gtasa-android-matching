@@ -13,6 +13,7 @@ public:
 class CBrightLights
 {
 public:
+    static void RenderOutGeometryBuffer();
     static void RegisterOne(CVector Coors, CVector Up, CVector Side, CVector Front, UInt8 Type, UInt8 Red, UInt8 Green, UInt8 Blue);
 };
 

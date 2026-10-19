@@ -33,6 +33,9 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    `make diff` lists each decompiled unit's functions that differ, and `tools/funcdiff.py -v` shows them side by side.
 5. **Open a pull request** that references the issue (`Closes #N` once the whole chunk is done, `Part of #N`
    otherwise). Draft PRs are welcome for work in progress.
+6. **Merge it** once `make` reports the library identical (user decision, 2026-10-20: agents merge their own PRs).
+   Use a merge commit, not a squash: squashing breaks PRs stacked on it. Merge a stack bottom-up, retargeting each
+   next PR to `main` first; if one conflicts, merge `main` into its branch, check `make` again, and push.
 
 ## Done
 

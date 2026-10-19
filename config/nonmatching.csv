@@ -1,1 +1,3 @@
 object,function,note
+ARM-Android-NVIDIA/OSWFinalRelease/2dEffect.o,_ZN18CScripted2dEffects8GetIndexEPK9C2dEffect,"Same size; the out-of-line copy merges its two exits into a select on the last compare, while the inlined copy in GetEffectPairs (which matches) does not"
+ARM-Android-NVIDIA/OSWFinalRelease/birds.o,_ZN6CBirds6UpdateEv,"Same size; one vmul in the speed blend has its operands commuted (Speed.z * (1 - SpeedChange)): clang canonicalises only the z product the other way round, whatever the blend's form or where SpeedChange is computed"
