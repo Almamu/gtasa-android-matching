@@ -32,4 +32,5 @@ class CStats
 public:
     static void IncrementStat(UInt16 index, float amount);
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
+    static Int32 *GetFullFavoriteRadioStationList();
 };

@@ -38,8 +38,8 @@ public:
         m_GlobalSpeechContext = -1;
         m_PedType = -1;
         m_bForceAudible = false;
-        m_ReservedForPedConversation = false;
         m_ReservedForPlayerConversation = false;
+        m_ReservedForPedConversation = false;
     }
     Int16 GetInUse() { return m_InUse; }
     void SetInUse(Int16 iu) { m_InUse = iu; }

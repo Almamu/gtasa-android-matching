@@ -116,6 +116,10 @@ In rough order of likelihood:
 | One more callee-saved register; a global read before a call where the original reads it after | Read it after the call: `t = GetTime(); dt = t - old; old = t;` rather than saving `old` first (`CTimer::Update`) |
 | An 8-byte field compared with two `ldrd`/`eor` where ours calls `memcmp` | Compare it as the 64-bit integer it is (`CZone::TextLabel`) |
 | A shared tail call where the original makes one per branch (or the reverse) | `if (p) f(g(p)); else f(NULL);` vs `x = p ? g(p) : NULL; f(x);` (`CCurrentVehicle::Display` vs `CPlaceName::Display`) |
+| A run of zeroed members stored as one vector (`vmov.i32 q`, `vst1`) where the original has `strd` pairs | A `char`-typed store (a `Bool8` member, a static `Int8`) sits between them in the source: it may alias, so SLP can't bundle across it. Follow the line table (`CAERadioTrackManager::Initialise`) |
+| An inlined helper's failure path merged into a phi where the original jumps straight to the caller's error path | The helper's shape: an early `return Channel;` from the loop instead of `result = Channel; break;` lets jump threading see the constant (`CAEAudioHardware::AllocateChannels` inlined in `CAESoundManager::Initialise`) |
+| `movw #0xffff` where ours has `mov.w #-1` for a value returned as `Int16` | The same shape question; one form of the helper gave each (`AllocateChannels`) |
+| Stores of a short run of members in another order, all to the same object | A brute-force over the statements' orders is cheap for up to ~6 statements (the order that matched `CAEAmbienceTrackManager::Initialise` wasn't the line order) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
