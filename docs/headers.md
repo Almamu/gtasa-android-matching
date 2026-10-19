@@ -124,6 +124,7 @@ python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3] [--code] 
 python tools/refheader.py Code/ModelInfo/ModelInfo.h                                 # start a header from the reference
 python tools/gotrefs.py lib/armeabi-v7a/libGTASA.so _ZN17CEntryExitManager4InitEv     # globals a function loads
 python tools/inline_code.py lib/armeabi-v7a/libGTASA.so _ZN9CPathNode8GetCoorsEv [-n 3]  # an inline's code in its users
+python tools/virtcheck.py lib/armeabi-v7a/libGTASA.so src/Code/Event/Events.h          # in-class virtuals vs the original
 ```
 
 - `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
@@ -235,6 +236,8 @@ only: a unit that uses one still compiles (to a call) and must add the body. Lea
 
 - **In-class virtual functions have out-of-line copies** (weak, for the vtable), so their bodies can be read
   straight from the original: most of `CVehicle`'s and `CBaseModelInfo`'s defaults are `bx lr` or `movs r0, #0`.
+  **But virtuals defined in a `.cpp` have copies too** (strong ones): check `defsites.py` before giving a virtual
+  a body in the header (corrected in #5, see below).
 - **An inline's own code inside a big user** is in the DWARF: its `DW_TAG_inlined_subroutine` has `DW_AT_low_pc`/
   `high_pc` or `DW_AT_ranges` (stream `llvm-dwarfdump --debug-info` and grep for the inline's linkage name). That's
   how `CVehicle::SetMatrixForOrientation`'s store order (`xz, yz, zx, zy, zz`, then cos before sin) and
@@ -276,6 +279,67 @@ the entry info lists through `CPhysical::CheckCollision_SimpleCar`; the pointer 
 `Core/PtrList.cpp`, which matches and builds from source** (part of #131). `CWorld::GetSector` clamps to the grid,
 `GetLodPtrList` doesn't. Friends the DWARF doesn't record are added where the inlines reach protected members
 (`CEntryInfoNode`/`CEntryInfoList`, the pointer lists and nodes, `EndianPointer`/`EndianBuffer`).
+
+**Tasks and events (issue #5, PR stacked on #4's).** `CTask`/`CTaskSimple`/`CTaskComplex`, `CTaskTimer`/
+`CTickCounter`, `CTaskManager`, `CEventHandler`, `CEventGroup`, `SArray` and the ~120 event classes of
+`Event/Events.h`, plus what their inline bodies reach: `CPedIntelligence` and its scanners, `CPedGroup`,
+`CPlayerPed`, `CWanted`/`CCrime`, `CPad`, `CTheScripts`, `CPedGeometryAnalyser`, `IKChainManager_c`, and the task
+headers the events cast to (`TaskAnims`, `TaskGoTo`, `TaskCar`, `TaskAttack`, `TaskPolice`, `TaskSeekEntity`,
+`TaskCollisionResponse`; these only have the getters the events use, and most of their other inlines are declared
+only). 160 headers pass `--check-src`, 253/253 vtables match, the library is identical.
+
+**All the events' in-class virtuals have bodies and match their out-of-line copies** (277, through a probe that
+emits every event class's vtable, compared with `funcdiff.py`). The `Clone`s can't match in a probe: the original
+inlines the event constructors, which are out of line in `Events.cpp`.
+
+**A first pass wrongly put 102 of `Events.cpp`'s functions in the header** (`AffectsPed`, `TakesPriorityOver`,
+`IsCriminalEvent`... of most events): virtuals defined in a `.cpp` have out-of-line copies too, so a copy doesn't
+make a virtual in-class. `tools/defsites.py` decides it. Those bodies are now in `wip/Code/Event/Events.cpp`, in
+the original's line order, for the `Events.cpp` unit: 92 match (compiled with `-Isrc -Isrc/Code/Event`). The other
+ten: two `Clone`s that need the constructors, and eight that differ in register allocation or block layout only
+(the logic is confirmed by reading):
+
+- `CEventAcquaintancePed::TakesPriorityOver` and `CEventGunShot::TakesPriorityOver` share a shape: the tail of the
+  inlined `CEvent::TakesPriorityOver` allocates `r0` and `r1` the other way round.
+- `AffectsPed` of `CEventKnockOffBike`, `CEventVehicleToSteal`, `CEventAcquaintancePedHateBadlyLit`,
+  `CEventVehicleOnFire`, `CEventDeadPed` and `CEventSoundQuiet` lay out their early-return blocks differently.
+
+47 of the unit's 149 functions aren't written: the event constructors and the largest `AffectsPed`s. The
+`CPedIntelligence` and `CPedGroup` forwarders those bodies inline (`GetTaskActive`, `FindTaskActiveByType`,
+`GetCurrentEventType`, `GetNumEventsInQueue`, `GetTaskSecondaryPartialAnim`, `IsPedStuckInAir`, `GetCurrentEvent`,
+`GetGroupMembership`...) are **confirmed** through them. The rest are written from their inlined copies
+(**unconfirmed**).
+
+`tools/virtcheck.py` now does that check (emit a header's vtables, intersect with `defsites.py`'s out-of-line
+functions) and compares the in-class virtuals with the original's copies: over every header in `src/`, 471 match
+and only `Clone`s differ. It found one more misplaced body, from #3: `CVehicle::GetDooorAngleOpenRatio(eDoors)`,
+which is defined in `Vehicle.cpp` (now declared only).
+
+Guessed, since the DWARF doesn't have them: the task slot enums' names in `TaskManager.h` (the values are in the
+code), the name of `Core/ModelIndices.h` (the `MI_*` globals are defined in `ModelIndices.cpp`), a ped creator
+type of 2 (a mission char) and an entity status of 12 used as literals, and where `player.cpp`'s free functions
+(`FindPlayerPed`...) were declared. Two event members are `mutable` because `AffectsPed` (const) sets them
+(`CEventVehicleDied::m_bLeavingVehicle`, `CEventKnockOffBike::m_bWasDriver`); the DWARF doesn't record `mutable`.
+Learned on the way:
+
+- **Check a getter's load against its base register**: an inlined getter's copy can load through the object that
+  contains the getter's class (`CPedGroupIntelligence::GetGroupDecisionMakerType` reads offset 8 of the group
+  intelligence, but its copy loads `0x2c8` from the group). Matching field types catches most of these.
+- **A 2D distance leaves `+ 0.0` in the code**: `vDiff.z = 0.0f; vDiff.MagnitudeSqr()` adds the zero literal (no
+  fast-math to fold it), which is how the original's 2D checks look (`CEventDanger::AffectsPed`).
+- **Two calls that differ in one argument compile to one call with a select**: `if (cop) RegisterCrime(A, ...);
+  else RegisterCrime(B, ...);` matched `CEventVehicleHitAndRun::ReportCriminalEvent` (the condition's load comes
+  before the call), where a ternary argument didn't.
+- **`if (c) return true; return false;` and `return c;` differ** when `c` ends with a call: the first normalises
+  the call's result (`cmp`, `movne #1`), the second tail-calls (`IsCriminalEvent`s).
+- Bit-field positions: count bits, not fields; `CPedFlags` has a 2-bit `CantBeKnockedOffBike`. Compiling a
+  one-line accessor (`return p->m_nPedFlags.bX;`) shows a flag's byte and bit.
+- In the generated `X.cpp.h`, globals print as `extern "C"`: a C++ global has no linkage name in the DWARF, so the
+  generator can't tell. They're plain C++ globals.
+- `llvm-objdump` labels a branch into the PLT with the previous symbol; resolve the target with
+  `elfmodel.plt_symbols()`.
+- `tools/vtables.py` now also reaches a class whose only virtuals are protected and whose destructor isn't virtual
+  (`CEntityScanner`), through a derived class.
 
 ## Next
 

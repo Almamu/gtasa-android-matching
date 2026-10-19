@@ -1,0 +1,70 @@
+#pragma once
+
+#include <stdlib.h>
+#include <string.h>
+
+template <typename Type> struct SArray
+{
+    unsigned int numAlloced;
+    unsigned int numEntries;
+    Type *dataPtr;
+    SArray();
+    SArray(const SArray<Type> &);
+    SArray(unsigned int);
+    SArray<Type> &operator=(const SArray<Type> &);
+    ~SArray() { Dealloc(); }
+    void Preallocate(unsigned int);
+    void Reserve(unsigned int);
+    unsigned int Add(const Type &Item)
+    {
+        CheckSize(numEntries + 1);
+        dataPtr[numEntries] = Item;
+        return numEntries++;
+    }
+    unsigned int AddZeroed(unsigned int);
+    unsigned int AddNeg(unsigned int);
+    unsigned int AddUninit(unsigned int);
+    unsigned int AddArray(const Type *, unsigned int);
+    void Remove(unsigned int index)
+    {
+        memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - index - 1) * sizeof(Type));
+        numEntries--;
+    }
+    void Remove(unsigned int, unsigned int);
+    void RemoveUnordered(unsigned int);
+    Type Pop();
+    void Clear() { numEntries = 0; }
+    void Dealloc()
+    {
+        Clear();
+        if (dataPtr)
+        {
+            free(dataPtr);
+            dataPtr = NULL;
+        }
+        numAlloced = 0;
+    }
+    int Find(const Type &);
+    unsigned int n() const { return numEntries; }
+    const Type &operator[](unsigned int index) const { return dataPtr[index]; }
+    Type &operator[](unsigned int index) { return dataPtr[index]; }
+    const Type &Last() const;
+    Type &Last();
+protected:
+    void CheckSize(unsigned int neededSize)
+    {
+        if (neededSize > numAlloced)
+            Realloc(neededSize * 4 / 3 + 3);
+    }
+    void Realloc(unsigned int newSize)
+    {
+        Type *pNew = (Type *)malloc(newSize * sizeof(Type));
+        if (dataPtr)
+        {
+            memmove(pNew, dataPtr, numEntries * sizeof(Type));
+            free(dataPtr);
+        }
+        dataPtr = pNew;
+        numAlloced = newSize;
+    }
+};

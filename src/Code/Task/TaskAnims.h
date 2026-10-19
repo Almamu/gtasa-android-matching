@@ -1,0 +1,401 @@
+#pragma once
+
+#include "../Animation/AnimManagerData.h"
+#include "../Core/Endianness.h"
+#include "../Core/dma.h"
+#include "../Maths/Vector.h"
+#include "Task.h"
+#include "TaskTimer.h"
+
+class CAnimBlendAssociation;
+class CAnimBlendHierarchy;
+class CAnimNameDescriptor;
+class CEvent;
+class CHandObject;
+class CPed;
+class CTask;
+
+class CAnimNameDescriptor
+{
+    char m_animName[24];
+    char m_animGroupName[16];
+public:
+    CAnimNameDescriptor();
+    CAnimNameDescriptor(const char *, const char *);
+    CAnimNameDescriptor(const CAnimNameDescriptor &);
+    ~CAnimNameDescriptor();
+    CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src);
+    bool operator==(const CAnimNameDescriptor &src) const;
+    bool operator!=(const CAnimNameDescriptor &src) const;
+    void Clear();
+    bool IsEmpty() const;
+    const char *GetName() const;
+    const char *GetGroupName() const;
+private:
+    void From(const CAnimNameDescriptor &src);
+};
+
+class CDefaultAnimCallback
+{
+public:
+    CDefaultAnimCallback();
+    ~CDefaultAnimCallback();
+    static void DefaultAnimCB(CAnimBlendAssociation *pAnim, void *pData);
+};
+
+class CTaskSimpleAnim : public CTaskSimple
+{
+protected:
+    CAnimBlendAssociation *m_pAnim;
+    uint8 m_bIsFinished : 1;
+    uint8 m_bDontInterrupt : 1;
+    uint8 m_bHoldLastFrame : 1;
+    uint8 m_bDontBlendOut : 1;
+    uint8 m_bRunInSequence : 1;
+    uint8 m_bOffsetAtEnd : 1;
+    uint8 m_bOffsetAvailable : 1;
+public:
+    CTaskSimpleAnim(const bool);
+    virtual ~CTaskSimpleAnim();  // vtable 0
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    static void FinishRunAnimCB(CAnimBlendAssociation *pAnim, void *pData);
+};
+
+class CTaskSimpleRunAnim : public CTaskSimpleAnim
+{
+protected:
+    AssocGroupId m_animGroup;
+    AnimationId m_animID;
+    float m_fBlendDelta;
+    uint16 m_iTaskType;
+public:
+    CTaskSimpleRunAnim(const AssocGroupId, const AnimationId, const float, const bool);
+    CTaskSimpleRunAnim(const AssocGroupId, const AnimationId, const float, const int, const char *, const bool);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+protected:
+    void StartAnim(CPed *pPed);
+};
+
+class CTaskSimpleRunNamedAnim : public CTaskSimpleAnim
+{
+protected:
+    char m_animName[24];
+    char m_animGroupName[16];
+    float m_fBlendDelta;
+    CAnimBlendHierarchy *m_pAnimHierarchy;
+    int m_iTime;
+    CTaskTimer m_timer;
+    CVector m_offsetAtEnd;
+    int32 m_flags;
+    int16 m_animID;
+public:
+    CTaskSimpleRunNamedAnim(const char *, const char *, const int32, const float, const int, const bool, const bool, const bool, const bool);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    bool GetIsDontInterrupt() { return m_bDontInterrupt; }
+    float GetBlendDelta();
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+protected:
+    void StartAnim(CPed *pPed);
+    void OffsetPedPosition(CPed *pPed);
+    static void FinishRunAnimMovePedCB(CAnimBlendAssociation *pAnim, void *pData);
+    CTaskSimpleRunNamedAnim();
+};
+
+class CTaskSimpleRunTimedAnim : public CTaskSimpleAnim
+{
+protected:
+    AssocGroupId m_animGroup;
+    AnimationId m_animID;
+    float m_fBlendDelta;
+    float m_fBlendOutDelta;
+    int m_iDuration;
+    CTaskTimer m_timer;
+    uint16 m_iTaskType;
+public:
+    CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const bool);
+    CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const int, const char *, const bool);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+protected:
+    void StartAnim(CPed *pPed);
+};
+
+class CTaskSimpleRunAnimLoopedMiddle : public CTaskSimpleAnim
+{
+protected:
+    AssocGroupId m_animGroup;
+    AnimationId m_animID;
+    int32 m_flags;
+    char m_animName[24];
+    char m_animGroupName[16];
+    CAnimBlendHierarchy *m_pAnimHierarchy;
+    float m_fBlendDelta;
+    float m_loopStartRatio;
+    float m_loopEndRatio;
+    float m_loopStartTime;
+    float m_loopEndTime;
+    int32 m_loopTime;
+    CTaskTimer m_timer;
+    uint16 m_iTaskType;
+public:
+    CTaskSimpleRunAnimLoopedMiddle(const AssocGroupId, const AnimationId, const float, float, float, int32, const bool);
+    CTaskSimpleRunAnimLoopedMiddle(const char *, const char *, const int32, const float, float, float, int32, const bool);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+protected:
+    void StartAnim(CPed *pPed);
+};
+
+class CTaskSimpleHitFromFront : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitFromFront();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitFromBack : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitFromBack();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitFromBehind : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitFromBehind();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitFromLeft : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitFromLeft();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitFromRight : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitFromRight();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitByGunFromFront : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitByGunFromFront();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitByGunFromRear : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitByGunFromRear();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitByGunFromLeft : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitByGunFromLeft();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitByGunFromRight : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitByGunFromRight();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHitWall : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHitWall();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleCower : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleCower();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHailTaxi : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleHailTaxi();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleScratchHead : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleScratchHead();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleUseAtm : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleUseAtm();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleAbseil : public CTaskSimpleRunAnim
+{
+public:
+    CTaskSimpleAbseil();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHandsUp : public CTaskSimpleRunTimedAnim
+{
+public:
+    CTaskSimpleHandsUp(const int);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleChat : public CTaskSimpleRunTimedAnim
+{
+public:
+    CTaskSimpleChat(const int);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleHailTaxiAndPause : public CTaskSimpleRunTimedAnim
+{
+public:
+    CTaskSimpleHailTaxiAndPause(const int);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleLookAbout : public CTaskSimpleRunTimedAnim
+{
+public:
+    CTaskSimpleLookAbout(const int);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleDetonate : public CTaskSimpleRunTimedAnim
+{
+public:
+    CTaskSimpleDetonate(const int);
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimplePlayHandSignalAnim : public CTaskSimpleAnim
+{
+    AnimationId m_animId;
+    float m_fBlendDelta;
+    bool m_useFatHands;
+    CHandObject *m_pLeftHand;
+    CHandObject *m_pRightHand;
+public:
+    CTaskSimplePlayHandSignalAnim(const AnimationId, const float, bool8, const bool);
+    virtual ~CTaskSimplePlayHandSignalAnim();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    void StartAnim(CPed *pPed);
+};
+
+class CTaskComplexPlayHandSignalAnim : public CTaskComplex
+{
+    AnimationId m_animId;
+    float m_fBlendDelta;
+    uint8 m_referencedLeft : 1;
+    uint8 m_referencedRight : 1;
+    uint8 m_referencedAnims : 1;
+    uint8 m_useFatHands : 1;
+    static int32 ms_animBlock;
+public:
+    CTaskComplexPlayHandSignalAnim(const AnimationId, const float);
+    virtual ~CTaskComplexPlayHandSignalAnim();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType);
+    AnimationId GetAnimIdForPed(CPed *pPed);
+    bool8 UseFatHands(CPed *pPed);
+};

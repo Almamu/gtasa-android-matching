@@ -1,0 +1,149 @@
+#pragma once
+
+#include "../Core/Endianness.h"
+#include "../Core/dma.h"
+#include "Task.h"
+#include "TaskGoTo.h"
+#include "TaskTimer.h"
+
+class CAnimBlendAssociation;
+class CCopPed;
+class CEvent;
+class CPed;
+class CPlayerPed;
+class CTask;
+class CVehicle;
+
+class CTaskSimpleArrestPed : public CTaskSimple
+{
+    CPed *m_pArrestedPed;
+    bool m_bIsFinished;
+    CAnimBlendAssociation *m_pAnim;
+public:
+    CTaskSimpleArrestPed(CPed *);
+    virtual ~CTaskSimpleArrestPed();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    static void FinishAnimArrestPedCB(CAnimBlendAssociation *pAnim, void *pData);
+    const CPed *GetTargetPed() const;
+private:
+    void StartAnim(CPed *pPed);
+};
+
+class CTaskComplexArrestPed : public CTaskComplex
+{
+public:
+    static const float ms_fArrestRange;
+    static const float ms_fArrestAssistRange;
+private:
+    bool m_bNewTarget;
+    CPed *m_pTargetPed;
+    float m_fDistanceToTarget;
+    float m_fAttackRange;
+    float m_fArriveRange;
+    const CVehicle *m_pVehicleAttemptedWithLockedDoor;
+public:
+    CTaskComplexArrestPed(CPed *);
+    virtual ~CTaskComplexArrestPed();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    CPed *GetTargetPed() { return m_pTargetPed; }
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
+};
+
+class CTaskComplexPolicePursuit : public CTaskComplex
+{
+    uint8 m_bRoadBlockCop : 1;
+    uint8 m_bPlayerInCullZone : 1;
+    uint8 m_bCouldJoinPursuit : 1;
+    CPed *m_pCopPed;
+    CPlayerPed *m_pClosestPlayer;
+public:
+    CTaskComplexPolicePursuit();
+    virtual ~CTaskComplexPolicePursuit();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    bool CouldJoinPursuit();
+private:
+    bool SetPursuit(CPed *pPed);
+    void ClearPursuit(CPed *pPed);
+    bool PersistPursuit(CPed *pPed);
+    void SetWeapon(CPed *pPed);
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
+};
+
+class CTaskComplexBeCop : public CTaskComplexWanderCop
+{
+public:
+    CTaskComplexBeCop(const int, const int, CTask *);
+    virtual ~CTaskComplexBeCop();  // vtable 0
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const;  // vtable 2
+};
+
+class CTaskComplexKillCriminal : public CTaskComplex
+{
+    CPed *m_pCriminal;
+    CCopPed *m_pCopPed;
+    float m_timeToGetOutOfCar;
+    bool m_bRandomise;
+    bool m_bIAmFinished;
+    bool m_bCantGetInCar;
+    Int8 m_origDrivingMode;
+    Int8 m_origMission;
+    UInt8 m_origCruiseSpeed;
+    bool m_bSetUp;
+public:
+    CTaskComplexKillCriminal(CPed *, bool);
+    virtual ~CTaskComplexKillCriminal();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    CPed *GetCriminal();
+    bool AddCriminalToKill(CPed *);
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed, bool bForce) const;
+    CPed *FindNextCriminalToKill(CPed *pPed, bool bAny);
+    bool ChangeTarget(CPed *pPed);
+};
+
+class CTaskComplexCopInCar : public CTaskComplex
+{
+    CVehicle *m_pCopVehicle;
+    CPed *m_pColleague;
+    CPed *m_pTargetPed;
+    CTaskTimer m_DriverGetOutTimer;
+    CTaskTimer m_NextPursuitAttemptTimer;
+    uint8 m_bIsDriver : 1;
+    uint8 m_bArrivedAtDestination : 1;
+    uint8 m_bFirstTimeStoppedVehicle : 1;
+    uint8 m_bTargetInVehicleAtDriveMissionStart : 1;
+public:
+    CTaskComplexCopInCar(CVehicle *, CPed *, CPed *, bool);
+    virtual ~CTaskComplexCopInCar();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    CPed *GetTargetPed();
+    CVehicle *GetCopVehicle();
+    void SetArrivedAtDestination();
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
+};

@@ -68,6 +68,9 @@ def dump_layout(header, cls, tmp, virtuals=()):
     """clang's layout of cls's vtable: computed for a delete through a pointer (a virtual destructor) or, failing
     that, for the address of one of its virtual functions."""
     probes = [f"void probe({cls} *p) {{ delete p; }}"] + [f"void probe() {{ (void)&{cls}::{v}; }}" for v in virtuals]
+    # a protected virtual's address can only be taken through a derived class
+    probes += [f"struct Probe : {cls} {{ void probe() {{ (void)&Probe::{v}; }} }};\nvoid use(Probe *p) {{ p->probe(); }}"
+               for v in virtuals[:1]]
     m = None
     for probe in probes:
         src = os.path.join(tmp, "p.cpp")

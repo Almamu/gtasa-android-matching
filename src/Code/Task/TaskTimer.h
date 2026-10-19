@@ -1,0 +1,71 @@
+#pragma once
+
+#include "../Core/Endianness.h"
+#include "../Core/dma.h"
+#include "../Core/Timer.h"
+
+class CTaskTimer
+{
+    int m_iStartTime;
+    int m_iDuration;
+    uint8 m_bIsActive;
+    uint8 m_bIsStopped;
+public:
+    CTaskTimer()
+    {
+        m_iStartTime = 0;
+        m_iDuration = 0;
+        m_bIsActive = false;
+        m_bIsStopped = false;
+    }
+    CTaskTimer(const int, const int);
+    void Set(const int iStartTime, const int iDuration)
+    {
+        m_iStartTime = iStartTime;
+        m_iDuration = iDuration;
+        m_bIsActive = true;
+    }
+    void AddTime(const int iExtraTime) { m_iDuration += iExtraTime; }
+    void Unset() { m_bIsActive = false; }
+    bool IsSet() const { return m_bIsActive; }
+    bool IsOutOfTime() const
+    {
+        // a stopped timer restarts when asked (const, but it writes)
+        if (m_bIsStopped)
+        {
+            const_cast<CTaskTimer *>(this)->m_iStartTime = CTimer::GetTimeInMilliseconds();
+            const_cast<CTaskTimer *>(this)->m_bIsStopped = false;
+        }
+        return (uint32)(m_iStartTime + m_iDuration) <= CTimer::GetTimeInMilliseconds();
+    }
+    int32 GetTimeLeft() const { return m_iStartTime + m_iDuration - CTimer::GetTimeInMilliseconds(); }
+    int32 GetTimeElapsed() const { return CTimer::GetTimeInMilliseconds() - m_iStartTime; }
+    void Stop()
+    {
+        if (m_bIsActive)
+        {
+            m_bIsStopped = true;
+            m_iDuration = m_iDuration - CTimer::GetTimeInMilliseconds() + m_iStartTime;
+        }
+    }
+};
+
+class CTickCounter
+{
+    int m_iCount;
+    int m_iPeriod;
+public:
+    CTickCounter();
+    ~CTickCounter();
+    void SetPeriod(const int iPeriod) { m_iPeriod = iPeriod; }
+    bool Tick()
+    {
+        bool bTicked = m_iCount == 0;
+        m_iCount++;
+        if (m_iCount > m_iPeriod)
+            m_iCount = 0;
+        return bTicked;
+    }
+    int GetPeriod() { return m_iPeriod; }
+    void SetCount(int c) { m_iCount = c; }
+};

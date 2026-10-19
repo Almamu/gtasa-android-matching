@@ -242,3 +242,18 @@ public:
     void Construct(CPlayerInfo *pPlayerInfo);
     void Extract(CPlayerInfo *pPlayerInfo);
 };
+
+// Defined in player.cpp. Where the original declared them isn't in the DWARF; default arguments unknown.
+CVector FindPlayerCoors(Int32 Player);
+const CVector &FindPlayerSpeed(Int32 Player);
+CVehicle *FindPlayerVehicle(Int32 Player, bool bReturnRemoteVehicle);
+bool IsPlayerRemotePlane();
+CEntity *FindPlayerEntity(Int32 Player);
+CVehicle *FindPlayerTrain(Int32 Player);
+CPlayerPed *FindPlayerPed(Int32 Player);
+CWanted *FindPlayerWanted(Int32 Player);
+const CVector &FindPlayerCentreOfWorld(Int32 Player);
+const CVector &FindPlayerCentreOfWorld_NoSniperShift(Int32 Player);
+CVector FindPlayerCentreOfWorldForMap(Int32 Player);
+float FindPlayerHeading(Int32 Player);
+float FindPlayerHeight();
