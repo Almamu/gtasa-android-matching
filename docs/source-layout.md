@@ -220,6 +220,10 @@ when the file doesn't match.
   the same order; its relocations replace the piece's. **Open**: string literals go to merged `.rodata.str1.1`
   sections, while the pieces hold the original's merged strings as plain bytes (inside the first object that had
   any), so the first decompiled object with strings will need the pieces' string data to merge with it.
+  So far: strings a unit owns stay in its own range and link right (`Profile`); `tools/graft.py` drops string
+  sections nothing references (constants folded into stores, like `obrstr`'s `"  "`); and a string the original
+  tail-merged into another object's (`CIniFile::LoadIniFile`'s `""`, into `Init_overlay.o`'s strings) can't be
+  reproduced yet, so that function comes from its piece (`config/nonmatching.csv`).
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.
