@@ -79,7 +79,7 @@ public:
     void SetWantedLevelNoDrop(Int32 NewLev);
     void ClearWantedLevelAndGoOnParole();
     static void SetMaximumWantedLevel(Int32 NewMaxLev);
-    eWantedLevel GetWantedLevel();
+    eWantedLevel GetWantedLevel() { return m_WantedLevel; }
     void SetSwatRequired(bool);
     void SetFbiRequired(bool);
     void SetArmyRequired(bool);

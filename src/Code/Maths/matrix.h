@@ -54,11 +54,12 @@ public:
     void UpdateRwMatrix(RwMatrix *pRwMatrix) const;
     void UpdateMatrix(RwMatrix *pMatrix);
 
-    const CVector &GetRight() const;
-    const CVector &GetForward() const;
-    const CVector &GetUp() const;
+    // GetRight's bodies: not in the DWARF (an inlined accessor leaves no record once folded into the loads); from the layout
+    const CVector &GetRight() const { return *(const CVector *)&xx; }
+    const CVector &GetForward() const { return *(const CVector *)&xy; }
+    const CVector &GetUp() const { return *(const CVector *)&xz; }
     const CVector &GetTranslate() const;
-    CVector &GetRight();
+    CVector &GetRight() { return *(CVector *)&xx; }
     CVector &GetForward() { return *(CVector *)&xy; }
     CVector &GetUp() { return *(CVector *)&xz; }
     CVector &GetTranslate() { return *(CVector *)&tx; }

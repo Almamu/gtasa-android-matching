@@ -87,6 +87,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/virtcheck.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Compare a header's in-class virtual bodies with the original's copies, and flag bodies for functions the original defines in a `.cpp` |
 | `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
+| `tools/locals.py lib/armeabi-v7a/libGTASA.so MANGLED...` | An original function's parameters, locals (declaration lines, blocks) and inlined calls from the DWARF. Inlined calls that left no instructions aren't listed |
+| `tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c]` | An original function's instructions grouped by source line (the DWARF line table): the source's statement order and layout; `--obj` shows ours the same way |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |
 | `tools/refheader.py Code/X/Y.h` | Copy a reference header (and what it includes) into `src/` to start a hand-written one |
