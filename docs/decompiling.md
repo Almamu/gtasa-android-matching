@@ -91,6 +91,11 @@ In rough order of likelihood:
 | Dead stores of a member's default values before the copy | The member is initialised in the constructor's initializer list (`m_rect(bb)`), not assigned in the body; the line table shows which members are (`CQuadTreeNode`) |
 | A switch's cases recompute from the object where the original uses the local copy's registers (or the reverse) | Compute from the copy (`newBB.left + newBB.right`), not the member it was copied from (`CQuadTreeNode::InSector`) |
 | A compare's operands the other way round (`vcmpe a, b` vs `vcmpe b, a`) | `a <= b` vs `b >= a`: write the comparison in the original's direction (`CRect::DoesIntersect`) |
+| `vneg`s hoisted to the top where ours computes `vabs` alone | An `ABS(x)` macro (`x < 0 ? -x : x`) instead of `fabsf`: the negations are shared with later uses (`CGeneral::GetATanOfXY`) |
+| A guard `n < 1` then a counter from `n + 1` down to 1 | `while (len-- > 0)` (`CKeyGen::GetKey`) |
+| A `uint16` trip count and a decrementing pointer where ours indexes | Count up and index from the end: `for (i = 0; i < n; i++) p[n - 1 - i] = ...` (`IntToStr`) |
+| Two components' loads in the other order after an if/else that picks the source | The following statement (`v *= 50.0f`) repeated inside each branch (`CLoadMonitor::EndFrame`) |
+| A `bool8` getter that compares with 0 | `return flag != false;` (the flag is a byte, the result a 0/1 value) (`CLocalisation`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

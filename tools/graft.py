@@ -145,9 +145,16 @@ def graft(compiled, piece, out, from_piece=()):
         take_from_piece(name, c_secs, c_syms, c_relocs, p_secs, p_syms, p_relocs)
     w = ew.ObjectWriter(p_flags)
 
+    # sections the code and data refer to (the debug info is replaced, so its references don't count)
+    referenced = {c_syms[sym].shndx for target, relocs in c_relocs.items() if not is_debug(c_secs[target].name)
+                  for _, _, sym in relocs}
+    unused_strings = {sec.index for sec in c_secs
+                      if sec.flags & ew.SHF_ALLOC and sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS
+                      and sec.index not in referenced}
+
     def keep(sec):
         return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_REL) and not is_debug(sec.name) \
-            and sec.name not in FROM_PIECE + DROPPED
+            and sec.name not in FROM_PIECE + DROPPED and sec.index not in unused_strings
 
     # the compiled object's own sections, in its order; then the piece's debug info and the rest
     made, groups = {}, []

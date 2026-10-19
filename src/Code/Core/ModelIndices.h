@@ -176,3 +176,4 @@ extern UInt16 MI_BASKETBALL;
 extern UInt16 MI_POOL_CUE_BALL;
 extern UInt16 MI_PUNCHBAG;
 extern UInt16 MI_IMY_GRAY_CRATE;
+void TestModelIndices();
