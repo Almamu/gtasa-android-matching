@@ -1,4 +1,3 @@
-// Partial: declarations are added as decompiled units need them.
 #pragma once
 
 #include "AEDataStream.h"
@@ -20,4 +19,5 @@ public:
     virtual ~CAEStreamingDecoder();
     virtual int GetStreamID() = 0;
     virtual void *GetHeader() { return m_pStream ? m_pStream->GetHeader() : NULL; }
+    unsigned int GetDataSize() { return m_pStream->GetSize(); }
 };

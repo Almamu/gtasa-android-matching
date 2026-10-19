@@ -56,10 +56,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
   functions matching) build into the byte-identical library (compiled, then given their pieces' debug info by
   `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are discarded as in the original). Header chunks:
-  maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks
-  and events (#5) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
+  maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3), core systems (#4), tasks and events (#5)
+  and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
   users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
-  `Code/Event/Events.cpp`. Headers under `src/` are hand-written and partial.
+  `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`. Headers under `src/` are hand-written and partial.
 - **Not started:** progress reporting to decompilati.onl, the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
