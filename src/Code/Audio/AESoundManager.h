@@ -53,30 +53,30 @@ public:
     void UpdateParameters(Int16 PlayTime);
     void StopSound();
     void StopSoundAndForget();
-    Int16 GetSoundID();
-    Int16 GetBankSlotID();
-    CAEAudioEntity *GetpAudioEntity();
-    CEntity *GetpPhysicalEntity();
+    Int16 GetSoundID() { return m_SoundID; }
+    Int16 GetBankSlotID() { return m_BankSlotID; }
+    CAEAudioEntity *GetpAudioEntity() { return m_pAudioEntity; }
+    CEntity *GetpPhysicalEntity() { return m_pPhysicalEntity; }
     void RegisterWithPhysicalEntity(CEntity *pPhysicalEntity);
     void UnregisterWithPhysicalEntity();
-    float GetEmittedVolume();
-    void SetEmittedVolume(float ev);
-    float GetRollOffFactor();
-    void SetRollOffFactor(float rof);
-    CVector *GetpPosition();
+    float GetEmittedVolume() { return m_EmittedVolume; }
+    void SetEmittedVolume(float ev) { m_EmittedVolume = ev; }
+    float GetRollOffFactor() { return m_RollOffFactor; }
+    void SetRollOffFactor(float rof) { m_RollOffFactor = rof; }
+    CVector *GetpPosition() { return &m_Position; }
     void SetPosition(CVector position);
-    CVector *GetpPositionLastFrame();
-    float GetDistanceFromCamera();
-    float GetDistanceFromCameraLastFrame();
-    float GetDoppler();
-    void SetDoppler(float doppler);
-    UInt8 GetFrameDelay();
-    void SetFrameDelay(UInt8 frameDelay);
-    float GetRelativeFrequency();
-    void SetRelativeFrequency(float rf);
-    float GetFrequencyVariance();
-    void SetFrequencyVariance(float fv);
-    float GetRelativePlaybackFrequency();
+    CVector *GetpPositionLastFrame() { return &m_PositionLastFrame; }
+    float GetDistanceFromCamera() { return m_fDistanceFromCamera; }
+    float GetDistanceFromCameraLastFrame() { return m_fDistanceFromCameraLastFrame; }
+    float GetDoppler() { return m_Doppler; }
+    void SetDoppler(float doppler) { m_Doppler = doppler; }
+    UInt8 GetFrameDelay() { return m_FrameDelay; }
+    void SetFrameDelay(UInt8 frameDelay) { m_FrameDelay = frameDelay; }
+    float GetRelativeFrequency() { return m_RelativeFrequency; }
+    void SetRelativeFrequency(float rf) { m_RelativeFrequency = rf; }
+    float GetFrequencyVariance() { return m_FrequencyVariance; }
+    void SetFrequencyVariance(float fv) { m_FrequencyVariance = fv; }
+    float GetRelativePlaybackFrequency() { return m_RelativePlaybackFrequency; }
     float GetRelativePlaybackFrequencyWithDoppler();
     float GetSlowMoFrequencyScalingFactor();
     Bool16 GetUncancellable();
@@ -92,8 +92,8 @@ public:
     Bool16 GetRolledOff();
     Bool16 GetSmoothDucking();
     Bool16 GetForcedFront();
-    UInt16 GetEnvironment();
-    void SetEnvironment(UInt16 environment);
+    UInt16 GetEnvironment() { return m_Environment; }
+    void SetEnvironment(UInt16 environment) { m_Environment = environment; }
     void SetIndividualEnvironment(UInt16 environment, Bool16 tf);
     void SoundHasFinished();
     void CalculateVolume();
@@ -101,25 +101,25 @@ public:
     void UpdateFrequency();
     void UpdatePlayTime(Int16 VirtualChannelSoundLength, Int16 VirtualChannelSoundLoopStartTime, Int16 TimeElapsed);
     void GetRelativePosition(CVector *pRelativePosition);
-    Bool16 GetCurrentlyInUse();
-    void SetCurrentlyInUse(Bool16 ciu);
-    Bool16 GetAudioHardwareAware();
-    void SetAudioHardwareAware(Bool16 aha);
-    Int16 GetPlayTime();
-    void SetPlayTime(Int16 pp);
-    Bool16 GetPhysicallyPlaying();
-    void SetPhysicallyPlaying(Bool16 pp);
-    float GetListenerVolume();
-    Bool16 GetRequestedStopped();
-    void SetRequestedStopped(Bool16 rs);
-    float GetHeadroom();
+    Bool16 GetCurrentlyInUse() { return m_bCurrentlyInUse; }
+    void SetCurrentlyInUse(Bool16 ciu) { m_bCurrentlyInUse = ciu; }
+    Bool16 GetAudioHardwareAware() { return m_bAudioHardwareAware; }
+    void SetAudioHardwareAware(Bool16 aha) { m_bAudioHardwareAware = aha; }
+    Int16 GetPlayTime() { return m_nPlayTime; }
+    void SetPlayTime(Int16 pp) { m_nPlayTime = pp; }
+    Bool16 GetPhysicallyPlaying() { return m_bPhysicallyPlaying; }
+    void SetPhysicallyPlaying(Bool16 pp) { m_bPhysicallyPlaying = pp; }
+    float GetListenerVolume() { return m_ListenerVolume; }
+    Bool16 GetRequestedStopped() { return m_bRequestedStopped; }
+    void SetRequestedStopped(Bool16 rs) { m_bRequestedStopped = rs; }
+    float GetHeadroom() { return m_fHeadroom; }
     void SetHeadroom(float);
-    Int16 GetLength();
-    void SetLength(Int16 l);
-    tAudioEvent GetAudioEvent();
-    void SetAudioEvent(tAudioEvent ae);
-    float GetClientVariable();
-    void SetClientVariable(float cv);
+    Int16 GetLength() { return m_nLength; }
+    void SetLength(Int16 l) { m_nLength = l; }
+    tAudioEvent GetAudioEvent() { return m_AudioEvent; }
+    void SetAudioEvent(tAudioEvent ae) { m_AudioEvent = ae; }
+    float GetClientVariable() { return m_ClientVariable; }
+    void SetClientVariable(float cv) { m_ClientVariable = cv; }
 };
 
 class CAEPhysicallyPlayingSound
@@ -128,8 +128,8 @@ public:
     tSoundReference m_SoundReference;
     CAEPhysicallyPlayingSound();
     ~CAEPhysicallyPlayingSound();
-    tSoundReference GetSoundReference();
-    void SetSoundReference(tSoundReference sr);
+    tSoundReference GetSoundReference() { return m_SoundReference; }
+    void SetSoundReference(tSoundReference sr) { m_SoundReference = sr; }
 };
 
 class CAESoundManager
