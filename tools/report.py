@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the progress report for decompilati.onl (docs/progress-tracking.md).
 
-    python tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--summary]
+    python tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format objdiff|native] [--summary]
 
 Counts every function of the original by its symbol size (unique addresses, Thumb bit cleared) and assigns it to
 the original object whose code ranges hold it (config/units.csv). A function is matching when its unit builds from
@@ -13,6 +13,11 @@ Areas follow the source tree: Game (by directory, then file), RenderWare (by SDK
 (OSWrapper, NVIDIA, OpenAL). Third-party code with available source and the CRT stubs are left out, as are the
 sourceable NVIDIA helpers compiled into the OS wrapper's unity build (OSWrapperInt.cpp) and everything in
 OpenALSoftInt.c but alConfigMob.c: those two are split by the file each function was defined in (the DWARF).
+
+Two formats. "objdiff" (the default) is objdiff's report JSON, the only one decompilati.onl's GitHub App reads from a
+workflow artifact: one category per top-level area, one unit per file (named by its path in the area), and the
+non-matching bytes as the fuzzy-match percentage above the matched code. "native" is decompilati.onl's own format, for
+its API: the full area tree (area, directory, file).
 """
 import argparse
 import bisect
@@ -144,6 +149,40 @@ def area_path(unit, file):
     return None  # thirdparty, ndk
 
 
+def measures(c, linked):
+    """objdiff's measures for these totals: decompilati.onl reads non-matching as fuzzy_match_percent of the total
+    minus the matched code."""
+    total = c["total"]
+    return {
+        "fuzzy_match_percent": 100.0 * (c["matching"] + c["non_matching"]) / total if total else 0.0,
+        "total_code": total,
+        "matched_code": c["matching"],
+        "complete_code": linked,
+        "total_functions": c["functions"],
+        "matched_functions": c["functions_matching"],
+    }
+
+
+def objdiff_report(leaf, linked, order):
+    """The report as objdiff writes it: units (one per file) tagged with their top-level area's category."""
+    units, per_area, per_area_linked = [], collections.defaultdict(collections.Counter), collections.Counter()
+    for path in sorted(leaf, key=lambda p: (order.index(p[0]), p[1:])):
+        c = leaf[path]
+        units.append({"name": "/".join(path[1:]), "measures": measures(c, linked[path]),
+                      "metadata": {"progress_categories": [path[0].lower()]}})
+        per_area[path[0]].update(c)
+        per_area_linked[path[0]] += linked[path]
+    total = collections.Counter()
+    for c in per_area.values():
+        total.update(c)
+    return {
+        "measures": measures(total, sum(per_area_linked.values())),
+        "units": units,
+        "categories": [{"id": a.lower(), "name": a, "measures": measures(per_area[a], per_area_linked[a])}
+                       for a in order if a in per_area],
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("binary")
@@ -152,6 +191,8 @@ def main():
     ap.add_argument("--nonmatching", default="config/nonmatching.csv")
     ap.add_argument("--src", default="src")
     ap.add_argument("--summary", action="store_true", help="also print the totals per top-level area")
+    ap.add_argument("--format", choices=("objdiff", "native"), default="objdiff",
+                    help="objdiff's report (what the GitHub App imports) or decompilati.onl's own (default: objdiff)")
     args = ap.parse_args()
 
     with open(args.units) as f:
@@ -236,7 +277,7 @@ def main():
         report["commit"] = os.environ["GITHUB_SHA"]
     os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     with open(args.output, "w") as f:
-        json.dump(report, f, indent=1)
+        json.dump(report if args.format == "native" else objdiff_report(leaf, linked, order), f, indent=1)
     if args.summary:
         print(f"total\t{report['functions']['matching']}/{report['functions']['total']} functions\t"
               f"{total['matching']:,}/{total['total']:,} bytes matching, {total['non_matching']:,} non-matching, "
