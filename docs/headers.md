@@ -341,6 +341,19 @@ Learned on the way:
 - `tools/vtables.py` now also reaches a class whose only virtuals are protected and whose destructor isn't virtual
   (`CEntityScanner`), through a derived class.
 
+**Audio (issue #6, PR stacked on #5's).** Most of it came with #3: `CAESound`, `CAESoundManager`, `CAEAudioEntity`
+and the audio entities (`AESoundManager.h`, `AEAudioEntity.h`, `AEWeaponAudioEntity.h`...), with all their inline
+bodies. #6 adds `CAEAudioHardware` (`AEAudioHardware.h`, with what it includes: the stream thread, the IOP RPC
+types, the OS thread/mutex/semaphore wrappers, and the few OpenAL Soft `alc.h` types it uses, a subset of the
+upstream header) and completes the two partial headers of the `AEStreamingDecoder` unit (`AEDataStream.h`,
+`AEStreamingDecoder.h`). 167 headers pass `--check-src`; 9/9 audio vtables match; `tools/virtcheck.py` finds the
+6 in-class audio virtuals matching and no misplaced bodies; the library is identical. **Confirmed**: `CAESound`'s
+`GetCurrentlyInUse`, `GetBankSlotID`, `GetPhysicallyPlaying`, `GetAudioEvent` and `GetpAudioEntity`, through
+`CAESoundManager::AreSoundsPlayingInBankSlot` and `AreSoundsOfThisEventPlayingForThisEntity`. Both match, and wait in
+`wip/Code/Audio/AESoundManager.cpp`; their found-flag is a `Bool8`, since a `bool` gives another loop shape. The rest
+of the accessors are plain field reads and writes (**unconfirmed**). `CAESound::GetFrontEnd` and
+`CAEDataStream::Seek`/`Close` are inline functions defined in their `.cpp` files, so the headers only declare them.
+
 ## Next
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.

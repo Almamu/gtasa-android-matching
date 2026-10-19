@@ -1,4 +1,3 @@
-// Partial: declarations are added as decompiled units need them.
 #pragma once
 
 #include <stddef.h>
@@ -22,6 +21,15 @@ class CAEDataStream
 public:
     CAEDataStream(int, char *, int, int, bool);
     ~CAEDataStream();
+    size_t FillBuffer(void *dest, size_t destSize);
+    long GetCurrentPosition();
+    int Seek(long pos, int whence);  // inline in AEDataStream.cpp
+    int Close();  // inline in AEDataStream.cpp
     bool Initialise();
+    int GetID() { return m_ID; }
+    void SetHeader(tTrackHeader *pHeader) { m_pHeader = pHeader; }
     tTrackHeader *GetHeader() { return m_pHeader; }
+    void SetStartOffset(unsigned long);
+    void SetSize(unsigned long);
+    unsigned long GetSize() { return m_size; }
 };
