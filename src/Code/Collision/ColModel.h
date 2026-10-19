@@ -36,8 +36,8 @@ public:
     const CVector &GetBoundOffset() const;
     const CBox &GetBoundBox() const;
     CBox &GetBoundBox();
-    const CVector &GetBoundBoxMin() const;
-    const CVector &GetBoundBoxMax() const;
+    const CVector &GetBoundBoxMin() const { return m_boxBound.m_vecMin; }
+    const CVector &GetBoundBoxMax() const { return m_boxBound.m_vecMax; }
     void SetBoundBoxMin(const CVector &vec);
     void SetBoundBoxMax(const CVector &vec);
     void SetBoundBoxMinZ(float fMinZ);

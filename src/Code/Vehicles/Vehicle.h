@@ -9,6 +9,7 @@
 #include "../Core/Physical.h"
 #include "../Core/dma.h"
 #include "../Maths/matrix.h"
+#include "../ModelInfo/VehicleModelInfo.h"
 #include "DamageMgr.h"
 #include "handlingMgr.h"
 #include "../Weapons/WeaponInfo.h"
@@ -315,66 +316,66 @@ public:
     virtual void DeleteRwObject();  // vtable 9
     virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol, bool &bForceBuildingCol, bool &bForceSoftCol);  // vtable 16
     virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed);  // vtable 17
-    virtual void ProcessControlCollisionCheck(bool bDoMovement);  // vtable 24
+    virtual void ProcessControlCollisionCheck(bool bDoMovement) {}  // vtable 24
     Bool8 CanBeDeleted() const;
-    virtual void ProcessControlInputs(uint8 CtrlNum);  // vtable 25
-    virtual void GetComponentWorldPosition(int32 component, CVector &posn);  // vtable 26
-    virtual bool IsComponentPresent(int32 component) const;  // vtable 27
-    virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample);  // vtable 28
+    virtual void ProcessControlInputs(uint8 CtrlNum) {}  // vtable 25
+    virtual void GetComponentWorldPosition(int32 component, CVector &posn) {}  // vtable 26
+    virtual bool IsComponentPresent(int32 component) const { return false; }  // vtable 27
+    virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample) {}  // vtable 28
     virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId, uint32 nAnimId, float fCurrTime);  // vtable 29
-    virtual float GetDooorAngleOpenRatio(const eDoors doorId) const;  // vtable 30
-    virtual bool IsDoorReady(eDoors DoorID) const;  // vtable 31
-    virtual bool IsDoorFullyOpen(eDoors DoorID) const;  // vtable 32
-    virtual bool IsDoorClosed(eDoors DoorID) const;  // vtable 33
-    virtual bool IsDoorMissing(eDoors DoorID) const;  // vtable 34
-    virtual float GetDooorAngleOpenRatio(uint32 iDoorID) const;  // vtable 35
-    virtual bool IsDoorReady(uint32 iDoorID) const;  // vtable 36
-    virtual bool IsDoorFullyOpen(uint32 iDoorID) const;  // vtable 37
-    virtual bool IsDoorClosed(uint32 DoorID) const;  // vtable 38
-    virtual bool IsDoorMissing(uint32 iDoorID) const;  // vtable 39
+    virtual float GetDooorAngleOpenRatio(const eDoors doorId) const { return 0.0f; }  // vtable 30
+    virtual bool IsDoorReady(eDoors DoorID) const { return false; }  // vtable 31
+    virtual bool IsDoorFullyOpen(eDoors DoorID) const { return false; }  // vtable 32
+    virtual bool IsDoorClosed(eDoors DoorID) const { return false; }  // vtable 33
+    virtual bool IsDoorMissing(eDoors DoorID) const { return false; }  // vtable 34
+    virtual float GetDooorAngleOpenRatio(uint32 iDoorID) const { return 0.0f; }  // vtable 35
+    virtual bool IsDoorReady(uint32 iDoorID) const { return false; }  // vtable 36
+    virtual bool IsDoorFullyOpen(uint32 iDoorID) const { return false; }  // vtable 37
+    virtual bool IsDoorClosed(uint32 DoorID) const { return false; }  // vtable 38
+    virtual bool IsDoorMissing(uint32 iDoorID) const { return false; }  // vtable 39
     void SetRemapTexDictionary(const char *name);
     int32 GetRemapIndex();
     void SetRemap(int32 index);
-    virtual bool IsOpenTopCar() const;  // vtable 40
-    virtual void RemoveRefsToVehicle(CEntity *pEntity);  // vtable 41
-    virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene);  // vtable 42
-    virtual void BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnStuff, bool bNoExplosion, bool bMakeSound);  // vtable 43
-    virtual bool SetUpWheelColModel(CColModel *pColModel);  // vtable 44
-    virtual bool BurstTyre(uint8 nWheelPieceType, bool bApplyForce);  // vtable 45
-    virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset);  // vtable 46
+    virtual bool IsOpenTopCar() const { return false; }  // vtable 40
+    virtual void RemoveRefsToVehicle(CEntity *pEntity) {}  // vtable 41
+    virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {}  // vtable 42
+    virtual void BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnStuff, bool bNoExplosion, bool bMakeSound) {}  // vtable 43
+    virtual bool SetUpWheelColModel(CColModel *pColModel) { return false; }  // vtable 44
+    virtual bool BurstTyre(uint8 nWheelPieceType, bool bApplyForce) { return false; }  // vtable 45
+    virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset) { return false; }  // vtable 46
     virtual void ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim);  // vtable 47
-    virtual CRideAnimData *GetRideAnimData();  // vtable 48
+    virtual CRideAnimData *GetRideAnimData() { return NULL; }  // vtable 48
     void DoDriveByShootings();
-    virtual void SetupSuspensionLines();  // vtable 49
-    virtual CVector AddMovingCollisionSpeed(CVector &vecOffset);  // vtable 50
+    virtual void SetupSuspensionLines() {}  // vtable 49
+    virtual CVector AddMovingCollisionSpeed(CVector &vecOffset) { return CVector(0.0f, 0.0f, 0.0f); }  // vtable 50
     void UpdateClumpAlpha();
     void KillPedsInVehicle();
     void KillPedsGettingInVehicle();
     void ActivateBomb();
     void ActivateBombWhenEntered();
-    virtual void Fix();  // vtable 51
-    virtual void SetupDamageAfterLoad();  // vtable 52
-    virtual void DoBurstAndSoftGroundRatios();  // vtable 53
-    virtual float GetHeightAboveRoad() const;  // vtable 54
-    virtual void PlayCarHorn();  // vtable 55
-    virtual int GetNumContactWheels();  // vtable 56
+    virtual void Fix() {}  // vtable 51
+    virtual void SetupDamageAfterLoad() {}  // vtable 52
+    virtual void DoBurstAndSoftGroundRatios() {}  // vtable 53
+    virtual float GetHeightAboveRoad() const { return -CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().z; }  // vtable 54
+    virtual void PlayCarHorn() {}  // vtable 55
+    virtual int GetNumContactWheels() { return 4; }  // vtable 56
     void ProcessDelayedExplosion();
     void SetGettingInFlags(uint8 nGettingIn);
     void SetGettingOutFlags(uint8 nGettingOut);
     void ClearGettingInFlags(uint8 nGettingIn);
     void ClearGettingOutFlags(uint8 nGettingOut);
-    void SetIsHandbrakeOn(bool bNewIsHandbrakeOn);
-    bool GetIsHandbrakeOn() const;
-    uint8 GetCurrentGear() const;
+    void SetIsHandbrakeOn(bool bNewIsHandbrakeOn) { m_nVehicleFlags.bIsHandbrakeOn = bNewIsHandbrakeOn; }
+    bool GetIsHandbrakeOn() const { return m_nVehicleFlags.bIsHandbrakeOn; }
+    uint8 GetCurrentGear() const { return m_nCurrentGear; }
     bool ClutchDisengaged() const;
-    void SetSteerAngle(float fAngle);
-    float GetSteerAngle() const;
-    void Set2ndSteerAngle(float fAngle);
-    float Get2ndSteerAngle() const;
-    void SetGasPedal(float fPedal);
-    float GetGasPedal() const;
-    void SetBrakePedal(float fPedal);
-    float GetBrakePedal() const;
+    void SetSteerAngle(float fAngle) { m_fSteerAngle = fAngle; }
+    float GetSteerAngle() const { return m_fSteerAngle; }
+    void Set2ndSteerAngle(float fAngle) { m_f2ndSteerAngle = fAngle; }
+    float Get2ndSteerAngle() const { return m_f2ndSteerAngle; }
+    void SetGasPedal(float fPedal) { m_fGasPedal = fPedal; }
+    float GetGasPedal() const { return m_fGasPedal; }
+    void SetBrakePedal(float fPedal) { m_fBrakePedal = fPedal; }
+    float GetBrakePedal() const { return m_fBrakePedal; }
     bool AddPassenger(CPed *pPed);
     bool AddPassenger(CPed *pPed, uint8 nSeat);
     void RemovePassenger(CPed *pPed);
@@ -394,34 +395,34 @@ public:
     void UpdateLightingFromStoredPolys();
     void CalculateLightingFromCollision();
     UInt32 FindTyreNearestPoint(float PointX, float PointY);
-    int32 GetVehicleType() const;
-    int32 GetBaseVehicleType() const;
+    int32 GetVehicleType() const { return m_vehicleType; }
+    int32 GetBaseVehicleType() const { return m_baseVehicleType; }
     void ReduceVehicleDamage(float &fDamage);
     bool CanUseCameraHeightSetting();
     Bool8 CanVehicleBeDamaged(CEntity *pInflictor, eWeaponType WeaponUsed, Bool8 *pBeingShotAt);
     void InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float damage, CVector Pos);
-    virtual void VehicleDamage(float fWeaponHitImpulse, uint16 nWeaponHitPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos, CVector *pVecDamageNormal, eWeaponType weaponType);  // vtable 57
+    virtual void VehicleDamage(float fWeaponHitImpulse, uint16 nWeaponHitPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos, CVector *pVecDamageNormal, eWeaponType weaponType) {}  // vtable 57
     Bool8 IsUpsideDown() const;
     Bool8 IsOnItsSide() const;
     Bool8 UsesSiren() const;
     bool8 CarHasRoof() const;
-    bool UsesTandemSeating() const;
-    void SetCarDoorLocks(eCarLockState NewLockState);
+    bool UsesTandemSeating() const { return GetBaseVehicleType() == VEHICLE_TYPE_BIKE || (pHandling->mFlags & MF_TANDEM_SEATING); }
+    void SetCarDoorLocks(eCarLockState NewLockState) { m_eDoorLockState = NewLockState; }
     Bool8 CanPedOpenLocks(const CPed *pEnteringPed) const;
     Bool8 CanDoorsBeDamaged() const;
     bool CanPedEnterCar() const;
     virtual bool CanPedStepOutCar(bool bIgnoreSpeedCheck) const;  // vtable 58
     virtual bool CanPedJumpOutCar(CPed *pPed) const;  // vtable 59
     bool IsSphereTouchingVehicle(float CenterX, float CenterY, float CenterZ, float Radius);
-    bool IsAlarmActivated() const;
+    bool IsAlarmActivated() const { return CarAlarmState != 0 && CarAlarmState != 0xffff && GetStatus() != STATUS_WRECKED; }
     void ProcessCarAlarm();
     void DoFixedMachineGuns();
     bool IsVehicleNormal() const;
-    virtual void FlagToDestroyWhenNextProcessed();  // vtable 22
+    virtual void FlagToDestroyWhenNextProcessed() {}  // vtable 22
     void ChangeLawEnforcerState(Bool8 NewState);
     Bool8 IsLawEnforcementVehicle() const;
     bool ShufflePassengersToMakeSpace();
-    void SetCanBeDamaged(bool DamageFlag);
+    void SetCanBeDamaged(bool DamageFlag) { m_nVehicleFlags.bCanBeDamaged = DamageFlag; }
     void ExtinguishCarFire();
     void FlyingControl(eFlightModel nType, float fYawControl, float fPitchControl, float fRollControl, float fThrottleControl);
     float HeightAboveCeiling(float Height, eFlightModel nType);
@@ -434,7 +435,7 @@ public:
     void ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrevVolume, bool bBoatHasHitWall, bool bBoatGrounded);
     void ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float fVolumeUnderWater);
     void DoBoatSplashes(float fForceMag);
-    void SetEngineOn(bool bValue);
+    void SetEngineOn(bool bValue) { m_nVehicleFlags.bEngineOn = bValue && !m_nVehicleFlags.bEngineBroken; }
     void FireFixedMachineGuns();
     static void HeliDustGenerate(CEntity *, float, float, int32);
     void DoSunGlare();
@@ -476,11 +477,11 @@ public:
     void SetRopeHeightForHeli(float RopeHeight);
     void RenderDriverAndPassengers();
     void PreRenderDriverAndPassengers();
-    CVehicle *GetVehicleTowedByThisOne();
+    CVehicle *GetVehicleTowedByThisOne() { return m_pVehicleBeingTowed; }
     virtual bool GetTowHitchPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pVeh);  // vtable 60
     virtual bool GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pVeh);  // vtable 61
-    virtual bool SetTowLink(CVehicle *pTractor, bool bWarpPosition);  // vtable 62
-    virtual bool BreakTowLink();  // vtable 63
+    virtual bool SetTowLink(CVehicle *pTractor, bool bWarpPosition) { return false; }  // vtable 62
+    virtual bool BreakTowLink() { return false; }  // vtable 63
     virtual float FindWheelWidth(bool bRear);  // vtable 64
     void ProcessWeapons();
     CEntity *GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFireOrdnance);
@@ -504,19 +505,31 @@ public:
     void UpdateTractorLink(bool bApplyFullVelocityAtHookUp, bool bApplyDistToSpeed);
     void ReactToVehicleDamage(CPed *pInflictor);
     void ProcessSirenAndHorn(bool bHornAvailable);
-    Int32 GetVehicleCreatedBy() const;
+    Int32 GetVehicleCreatedBy() const { return VehicleCreatedBy; }
     void SetVehicleCreatedBy(Int32 NewVehicleCreatedBy, bool DontAdd);
-    bool GetIsLawEnforcer() const;
+    bool GetIsLawEnforcer() const { return m_nVehicleFlags.bIsLawEnforcer; }
     bool CanPedLeanOut(CPed *pPed) const;
     virtual bool Save();  // vtable 65
     virtual bool Load();  // vtable 66
     CVector GetGasTankPosition();
     static CEntity *GetTappedGasTankVehicle();
     static void SetTappedGasTankVehicle(CEntity *pTappedGasTankVehicle);
-    uint8 GetBodyDirtLevelUInt8();
-    float GetBodyDirtLevel();
-    void SetBodyDirtLevel(float dirtLevel);
-    void SetMatrixForOrientation(float Orientation);
+    uint8 GetBodyDirtLevelUInt8() { return (uint8)nBodyDirtLevel; }
+    float GetBodyDirtLevel() { return nBodyDirtLevel; }
+    void SetBodyDirtLevel(float dirtLevel) { nBodyDirtLevel = dirtLevel; }
+    void SetMatrixForOrientation(float Orientation)
+    {
+        CMatrix &mat = GetMatrix();
+        mat.xz = 0.0f;
+        mat.yz = 0.0f;
+        mat.zx = 0.0f;
+        mat.zy = 0.0f;
+        mat.zz = 1.0f;
+        mat.yx = -CMaths::Cos(Orientation);
+        mat.xx = CMaths::Sin(Orientation);
+        mat.xy = CMaths::Cos(Orientation);
+        mat.yy = CMaths::Sin(Orientation);
+    }
 protected:
     bool8 CustomCarPlate_TextureCreate(CVehicleModelInfo *pModelInfo);
     void CustomCarPlate_TextureDestroy();
