@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include "ColBox.h"
+#include "ColLine.h"
 #include "ColSphere.h"
 #include "CompressedFloat.h"
 #include "../Core/Endianness.h"
@@ -28,20 +29,20 @@ class CBoundingBox
     CSphere m_sphereBound;
 public:
     CBoundingBox();
-    const CSphere &GetBoundSphere() const;
-    CSphere &GetBoundSphere();
-    void SetBoundRadius(float r);
+    const CSphere &GetBoundSphere() const { return m_sphereBound; }
+    CSphere &GetBoundSphere() { return m_sphereBound; }
+    void SetBoundRadius(float r) { m_sphereBound.m_fRadius = r; }
     float GetBoundRadius() const { return m_sphereBound.m_fRadius; }
-    void SetBoundOffset(const CVector &v);
-    const CVector &GetBoundOffset() const;
-    const CBox &GetBoundBox() const;
-    CBox &GetBoundBox();
+    void SetBoundOffset(const CVector &v) { m_sphereBound.m_vecCentre = v; }
+    const CVector &GetBoundOffset() const { return m_sphereBound.m_vecCentre; }
+    const CBox &GetBoundBox() const { return m_boxBound; }
+    CBox &GetBoundBox() { return m_boxBound; }
     const CVector &GetBoundBoxMin() const { return m_boxBound.m_vecMin; }
     const CVector &GetBoundBoxMax() const { return m_boxBound.m_vecMax; }
-    void SetBoundBoxMin(const CVector &vec);
-    void SetBoundBoxMax(const CVector &vec);
-    void SetBoundBoxMinZ(float fMinZ);
-    void SetBoundBoxMaxZ(float fMaxZ);
+    void SetBoundBoxMin(const CVector &vec) { m_boxBound.m_vecMin = vec; }
+    void SetBoundBoxMax(const CVector &vec) { m_boxBound.m_vecMax = vec; }
+    void SetBoundBoxMinZ(float fMinZ) { m_boxBound.m_vecMin.z = fMinZ; }
+    void SetBoundBoxMaxZ(float fMaxZ) { m_boxBound.m_vecMax.z = fMaxZ; }
 };
 
 struct CColModelSection
@@ -83,20 +84,20 @@ public:
     CCollisionData();
     CCollisionData &Copy(const CCollisionData &cCol);
     void RemoveCollisionVolumes();
-    int32 GetNoOfLines();
-    CColLine &GetLine(int32 index);
-    int32 GetNoOfDisks();
-    CColDisk &GetDisk(int32 index);
-    int32 GetNoOfSpheres();
-    CColSphere &GetSphere(int32 index);
+    int32 GetNoOfLines() { return m_useDisksNotLines ? 0 : m_nNoOfLines; }
+    CColLine &GetLine(int32 index) { return m_pLineArray[index]; }
+    int32 GetNoOfDisks() { return m_useDisksNotLines ? m_nNoOfDisks : 0; }
+    CColDisk &GetDisk(int32 index) { return m_pDiskArray[index]; }
+    int32 GetNoOfSpheres() { return m_nNoOfSpheres; }
+    CColSphere &GetSphere(int32 index) { return m_pSphereArray[index]; }
     void GetTrianglePoint(CVector &pt, int32 index) const;
     void GetShadTrianglePoint(CVector &pt, int32 index) const;
     void CalculateTrianglePlanes();
     void RemoveTrianglePlanes();
     void SetLinkPtr(CLink<CCollisionData *> *pLink);
     CLink<CCollisionData *> *GetLinkPtr();
-    int32 GetNoOfColModelSections();
-    const CColModelSection &GetColModelSection(int32 i);
+    int32 GetNoOfColModelSections() { return m_useColModelSections ? m_modelSec[0] : 0; }
+    const CColModelSection &GetColModelSection(int32 i) { return ((const CColModelSection *)m_modelSec)[-1 - i]; }  // the sections are stored before the count
     int32 GetNoVectors() const;
     int32 GetNoShadVectors() const;
 };
@@ -118,11 +119,11 @@ public:
     void AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines, int32 numVertices, int32 numTriangles, bool bUseDisksNotLines);
     void AllocateData(int32 size);
     void RemoveCollisionVolumes();
-    CCollisionData *GetCollisionData();
-    const CCollisionData *GetCollisionData() const;
+    CCollisionData *GetCollisionData() { return m_pColData; }
+    const CCollisionData *GetCollisionData() const { return m_pColData; }
     void CalculateTrianglePlanes();
     void RemoveTrianglePlanes();
-    void SetLevel(uint8 level);
-    uint8 GetLevel();
+    void SetLevel(uint8 level) { m_level = level; }
+    uint8 GetLevel() { return m_level; }
     void MakeMultipleAlloc();
 };

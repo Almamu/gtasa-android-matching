@@ -32,7 +32,7 @@ public:
     static CBaseModelInfo *GetModelInfo(const char *pName, int32 start, int32 end);
     static CBaseModelInfo *GetModelInfoFromHashKey(uint32 key, int32 *pIndex);
     static CBaseModelInfo *GetModelInfoFast(CModelInfoAccelerator *pAccel, const char *pName, int32 *pIndex);
-    static void ResetModelInfoSearch();
+    static void ResetModelInfoSearch() { ms_lastPositionSearched = 0; }
     static CAtomicModelInfo *AddAtomicModel(int32 index);
     static CDamageAtomicModelInfo *AddDamageAtomicModel(int32 index);
     static CLodAtomicModelInfo *AddLodAtomicModel(int32 index);
@@ -45,8 +45,8 @@ public:
     static void PrintModelInfoStoreUsage();
     static void ConstructMloClumps();
     static CStore<C2dEffect, 100> &Get2dEffectStore();
-    static CColModel &GetColModel(int32 i);
-    static CBoundingBox &GetBoundingBox(int32 i);
+    static CColModel &GetColModel(int32 i);  // defined after the class: needs CBaseModelInfo
+    static CBoundingBox &GetBoundingBox(int32 i);  // defined after the class: needs CBaseModelInfo
     static Bool8 IsCarModel(int32 index);
     static Bool8 IsHeliModel(int32 index);
     static Bool8 IsPlaneModel(int32 index);
@@ -60,6 +60,18 @@ public:
     static Bool8 IsTrailerModel(int32 index);
     static int32 IsVehicleModelType(int32 index);
 private:
-    static void SetModelInfo(int32 index, CBaseModelInfo *pModelInfo);
+    static void SetModelInfo(int32 index, CBaseModelInfo *pModelInfo) { ms_modelInfoPtrs[index] = pModelInfo; }
     static void RemoveModelInfo(int32);
 };
+
+#include "BaseModelInfo.h"
+
+inline CColModel &CModelInfo::GetColModel(int32 i)
+{
+    return GetModelInfo(i)->GetColModel();
+}
+
+inline CBoundingBox &CModelInfo::GetBoundingBox(int32 i)
+{
+    return GetModelInfo(i)->GetBoundingBox();
+}
