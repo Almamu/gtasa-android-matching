@@ -20,6 +20,7 @@
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/weather.h"
 #include "../Task/TaskCarAccessories.h"
+#include "../Vehicles/Automobile.h"
 #include "../Vehicles/Bike.h"
 #include "../Task/TaskCarUtils.h"
 
@@ -2265,6 +2266,116 @@ void CEventKnockOffBike::SetPedOutCar(CPed *pPed)
     taskSetPedOut.SetKnockedOffBike();
     taskSetPedOut.ProcessPed(pPed);
     CCarEnterExit::RemoveCarSitAnim(*pPed);
+}
+
+AnimationId CEventKnockOffBike::CalcForcesAndAnims(CPed *pPed)
+{
+    AnimationId nAnim = ANIM_STD_KO_FRONT;
+    const float fColForceMult = pPed->m_fMass / m_pVehicle->m_fMass;
+    int nContactWheels = 0;
+    switch (m_pVehicle->GetBaseVehicleType())
+    {
+    case VEHICLE_TYPE_BIKE:
+        nContactWheels = ((CBike *)m_pVehicle)->nNoOfContactWheels;
+        break;
+    case VEHICLE_TYPE_CAR:
+        nContactWheels = ((CAutomobile *)m_pVehicle)->nNoOfContactWheels;
+        break;
+    default:
+        break;
+    }
+    switch (m_eWeaponUsed)
+    {
+    case WEAPONTYPE_FALL:
+        pPed->SetMoveSpeed(m_vecColSpeed);
+        pPed->ApplyMoveForce(-0.3f * fColForceMult * m_fCollisionImpulse * m_vecColNormal.x, -0.3f * fColForceMult * m_fCollisionImpulse * m_vecColNormal.y, CGeneral::GetRandomNumberInRange(3.0f, 5.0f));
+        pPed->m_pNOCollisionVehicle = m_pVehicle;
+        switch (m_nDirn)
+        {
+        case 0: nAnim = ANIM_STD_HIGHIMPACT_BACK; break;
+        case 1: nAnim = ANIM_STD_SPINFORWARD_RIGHT; break;
+        case 2: nAnim = ANIM_STD_BIKE_FALLBACK; break;
+        case 3: nAnim = ANIM_STD_SPINFORWARD_LEFT; break;
+        }
+        if (nContactWheels == 0)
+            pPed->m_nPedFlags.bKnockedOffBike = true;
+        break;
+    case WEAPONTYPE_RAMMEDBYCAR:
+    {
+        pPed->SetMoveSpeed(m_vecColSpeed);
+        const float fForceMult = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? -0.2f : -0.3f;
+        pPed->ApplyMoveForce(fForceMult * fColForceMult * m_fCollisionImpulse * m_vecColNormal.x, fForceMult * fColForceMult * m_fCollisionImpulse * m_vecColNormal.y, 0.0f);
+        const float fZMin = 3.0f;
+        const float fZMax = m_pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX ? 6.0f : 5.0f;
+        pPed->m_vecMoveSpeed.z += CGeneral::GetRandomNumberInRange(fZMin, fZMax) / 70.0f;
+        pPed->m_pNOCollisionVehicle = m_pVehicle;
+        switch (m_nDirn)
+        {
+        case 0: nAnim = ANIM_STD_HIGHIMPACT_BACK; break;
+        case 1: nAnim = ANIM_STD_SPINFORWARD_RIGHT; break;
+        case 2: nAnim = ANIM_STD_HIGHIMPACT_FRONT; break;
+        case 3: nAnim = ANIM_STD_SPINFORWARD_LEFT; break;
+        }
+        pPed->m_nPedFlags.bKnockedOffBike = true;
+        // the original calls IsPlayer here and ignores the result: whatever the body did compiles to nothing
+        if (pPed->IsPlayer())
+        {
+        }
+        break;
+    }
+    case WEAPONTYPE_UNARMED:
+    case WEAPONTYPE_UNIDENTIFIED:
+        pPed->SetMoveSpeed(m_vecColSpeed);
+        nAnim = ANIM_STD_NUM;
+        pPed->m_pNOCollisionVehicle = m_pVehicle;
+        break;
+    case WEAPONTYPE_DROWNING:
+        pPed->SetMoveSpeed(CVector(0.2f * m_pVehicle->m_vecMoveSpeed.x, 0.2f * m_pVehicle->m_vecMoveSpeed.y, 0.0f));
+        nAnim = ANIM_STD_FALL;
+        pPed->m_pNOCollisionVehicle = m_pVehicle;
+        break;
+    default:
+        switch (m_nDirn)
+        {
+        case 0:
+            if (m_pVehicle->m_vecMoveSpeed.MagnitudeSqr() < 0.09f)
+                pPed->ApplyMoveForce(-6.0f * m_pVehicle->GetMatrix().GetForward() + 5.0f * m_pVehicle->GetMatrix().GetUp());
+            pPed->m_pNOCollisionVehicle = m_pVehicle;
+            nAnim = ANIM_STD_BIKE_FALLBACK;
+            break;
+        case 1:
+        case 2:
+            if (m_pVehicle->m_vecMoveSpeed.MagnitudeSqr() > 0.09f)
+            {
+                pPed->SetMoveSpeed(m_pVehicle->m_vecMoveSpeed * 0.3f);
+                pPed->ApplyMoveForce(6.0f * m_pVehicle->GetMatrix().GetRight() + 5.0f * m_pVehicle->GetMatrix().GetUp());
+                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
+            }
+            else
+            {
+                pPed->SetMoveSpeed(m_pVehicle->m_vecMoveSpeed);
+                pPed->ApplyMoveForce(8.0f * m_pVehicle->GetMatrix().GetRight() + 4.0f * m_pVehicle->GetMatrix().GetUp());
+                nAnim = ANIM_STD_SPINFORWARD_LEFT;
+            }
+            break;
+        case 3:
+            if (m_pVehicle->m_vecMoveSpeed.MagnitudeSqr() > 0.09f)
+            {
+                pPed->SetMoveSpeed(m_pVehicle->m_vecMoveSpeed * 0.3f);
+                pPed->ApplyMoveForce(-6.0f * m_pVehicle->GetMatrix().GetRight() + 5.0f * m_pVehicle->GetMatrix().GetUp());
+                nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
+            }
+            else
+            {
+                pPed->SetMoveSpeed(m_pVehicle->m_vecMoveSpeed);
+                pPed->ApplyMoveForce(-8.0f * m_pVehicle->GetMatrix().GetRight() + 4.0f * m_pVehicle->GetMatrix().GetUp());
+                nAnim = ANIM_STD_SPINFORWARD_RIGHT;
+            }
+            break;
+        }
+        break;
+    }
+    return nAnim;
 }
 
 bool CEventKnockOffBike::SetPedSafePosition(CPed *pPed)
