@@ -1,2 +1,1 @@
 object,function,note
-ARM-Android-NVIDIA/OSWFinalRelease/Matrix.o,_ZN27CCompressedMatrixNotAligned24DecompressIntoFullMatrixER7CMatrix,DAG scheduler places the up vector's ldm after Reorthogonalise's first loads (22 instructions)

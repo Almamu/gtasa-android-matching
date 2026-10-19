@@ -181,8 +181,11 @@ Learned on the way (they apply to all units):
   confirms it: right after instruction selection the six float loads already follow the call and the copy's loads
   come much later; the later passes keep that order. Reordering the IR changes nothing, nor does dropping the
   `llvm.dbg.value` calls; making the copy's loads `volatile` puts them where the original has them (but as three
-  `ldr`s), so the original's loads probably had an ordering constraint ours lack. Taken from the original for now
-  (`config/nonmatching.csv`).
+  `ldr`s), so the original's loads probably had an ordering constraint ours lack. **Solved**: an empty memory barrier
+  (`__asm__ volatile("" ::: "memory")`) right after reading the vector's components reproduces the function exactly.
+  It emits no code; it only stops the compiler moving memory accesses across it. What the original had there is
+  unknown, so the source marks it as a stand-in. When `volatile` puts something in the right place but in the wrong
+  form, try a barrier.
 - `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
   `EulSafe`/`EulNext` string macros and all.
 

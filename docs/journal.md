@@ -22,9 +22,13 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
   land where the original's are. A way to look at a function's machine code after every pass: compile its IR with
   `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=NAME`.
 
+- **`DecompressIntoFullMatrix` matches** with an empty memory barrier after reading the cross product's components
+  (a stand-in for whatever the original had there; it emits no code). All 48 functions of `Matrix.cpp` and all six
+  `Code/Maths` units now match from source; `config/nonmatching.csv` is empty again.
+
 **Next**
 
-- Header chunk #2 (RenderWare types); `DecompressIntoFullMatrix` stays in `nonmatching.csv`.
+- Merge #201 and #202, close #1 and #143; header chunk #2 (RenderWare types).
 
 ## 2026-10-20 (evening): Operand order, and a permuter
 

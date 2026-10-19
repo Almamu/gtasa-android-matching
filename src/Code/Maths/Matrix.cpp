@@ -541,9 +541,6 @@ CMatrix operator+(const CMatrix &m1, const CMatrix &m2)
     return out;
 }
 
-// Not matching yet: 22 instructions differ. The copies must be component-wise (a 12-byte memcpy is lowered 8+4 with
-// NEON, the original copies 4 bytes at a time, as in CVehicleRecording::RestoreInfoForMatrix); what's left is the DAG
-// scheduler putting the up vector's ldm after Reorthogonalise's first loads instead of before them.
 void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
 {
     Matrix.xx = Matrix_xx / 127.0f;
@@ -554,6 +551,9 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
     Matrix.zy = Matrix_zy / 127.0f;
     CVector up = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
     float ux = up.x, uy = up.y, uz = up.z;
+    // A stand-in: the original kept these loads ahead of Reorthogonalise's (as volatile loads would), and an empty
+    // memory barrier here reproduces that exactly. It emits no code; what the original had here is unknown.
+    __asm__ volatile("" ::: "memory");
     Matrix.xz = ux;
     Matrix.yz = uy;
     Matrix.zz = uz;
