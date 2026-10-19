@@ -153,10 +153,21 @@ Learned on the way (they apply to all units):
   and `a + b + c + tx` differ, and whether a value goes through a local (`CVector r; r.x = ...; return r;`) changes
   the schedule. Loads and stores through pointers that may alias also stay in source order, which gives the
   statement order away.
-- The order of a commutative operation's operands in the output doesn't follow the source's: don't chase it, change
-  the structure around it.
+- **Operand order comes from LLVM's Reassociate pass**, even without fast-math: it orders the operands of every
+  commutative operation by rank, lowest first, ties keeping the source order. A load's or call's rank is its
+  position in the function; an arithmetic result ranks one above its highest operand. So the order of the operands
+  in the original's code says where its loads and calls were: `CMatrix::RotateY` matched once `cos` came first,
+  then the x components were read, then `sin`, then the z components. `tools/permuter.py` searches such orders
+  automatically (statements between `// PERMUTE BEGIN`/`END` lines, scored by differing instructions); it found
+  `CMatrix::Rotate` and `CQuaternion::Set(float, float, float)` in minutes. The orders it finds compile identically
+  but aren't necessarily the original's.
+- `-(a * b)` and `-a * b` differ: the first folds into a subtraction where it's added, the second gives `vnmul`.
 - A `memcpy` and a `memmove` of the same 64 bytes compile differently when inlined after other stores; `CMatrix`'s
   assignment copies with `memmove`.
+- **Open:** a 12-byte copy out of a temporary (`CCompressedMatrixNotAligned::DecompressIntoFullMatrix`'s up vector)
+  is `ldm`/`stm` from `sp+4` in the original, but every `memcpy`-style source we tried gets its temporary 8-aligned
+  (on ARM, CodeGenPrepare raises a `memcpy` argument's stack alignment) and copied as 8+4 bytes; component-wise
+  copies keep 4-byte alignment but are scheduled differently.
 - `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
   `EulSafe`/`EulNext` string macros and all.
 

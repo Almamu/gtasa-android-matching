@@ -46,18 +46,18 @@ void CQuaternion::Set(float ax, float ay, float az)
 {
     float cr = CMaths::Cos(ax * 0.5f);
     float cp = CMaths::Cos(ay * 0.5f);
+    float cy = CMaths::Cos(az * 0.5f);
     float sr = CMaths::Sin(ax * 0.5f);
     float sp = CMaths::Sin(ay * 0.5f);
-    float cy = CMaths::Cos(az * 0.5f);
     float sy = CMaths::Sin(az * 0.5f);
     float srsp = sr * sp;
     float crcp = cr * cp;
-    float crsp = cr * sp;
     float cpsr = cp * sr;
+    w = cy * crcp + sy * srsp;
     x = crcp * sy - cy * srsp;
+    float crsp = cr * sp;
     y = cy * cpsr + sy * crsp;
     z = cy * crsp - cpsr * sy;
-    w = cy * crcp + sy * srsp;
 }
 
 void CQuaternion::Set(RwV3d *pVec, float fRotation)

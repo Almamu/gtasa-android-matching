@@ -278,16 +278,18 @@ void CMatrix::SetRotateZ(float a)
 void CMatrix::SetRotate(float ax, float ay, float az)
 {
     float sX = CMaths::Sin(ax), cX = CMaths::Cos(ax);
-    float sY = CMaths::Sin(ay), cY = CMaths::Cos(ay);
+    float cY = CMaths::Cos(ay), sY = CMaths::Sin(ay);
     float sZ = CMaths::Sin(az), cZ = CMaths::Cos(az);
-    xx = cZ * cY - (sZ * sX) * sY;
-    yx = (cZ * sX) * sY + sZ * cY;
+    float sXsZ = sX * sZ;
+    float sXcZ = sX * cZ;
+    xx = cY * cZ - sY * sXsZ;
+    yx = cY * sZ + sY * sXcZ;
     zx = -cX * sY;
-    xy = -sZ * cX;
-    yy = cZ * cX;
+    xy = -cX * sZ;
+    yy = cX * cZ;
     zy = sX;
-    xz = (sZ * sX) * cY + cZ * sY;
-    yz = sZ * sY - (cZ * sX) * cY;
+    xz = sY * cZ + cY * sXsZ;
+    yz = sY * sZ - cY * sXcZ;
     zz = cX * cY;
     tx = 0.0f;
     ty = 0.0f;
@@ -313,88 +315,152 @@ void CMatrix::SetRotate(const CQuaternion &q)
 
 void CMatrix::RotateX(float a)
 {
-    float s = CMaths::Sin(a);
     float c = CMaths::Cos(a);
-    float y, z;
-    y = yx; z = zx;
-    yx = c * y - s * z;
-    zx = s * y + c * z;
-    y = yy; z = zy;
-    yy = c * y - s * z;
-    zy = s * y + c * z;
-    y = yz; z = zz;
-    yz = c * y - s * z;
-    zz = s * y + c * z;
-    y = ty; z = tz;
-    ty = c * y - s * z;
-    tz = s * y + c * z;
+    float s = CMaths::Sin(a);
+    float oyx = yx;
+    float oyy = yy;
+    float oyz = yz;
+    float oty = ty;
+    float ozx = zx;
+    float ozy = zy;
+    float ozz = zz;
+    float otz = tz;
+    yx = c * oyx - s * ozx;
+    zx = c * ozx + s * oyx;
+    yy = c * oyy - s * ozy;
+    zy = c * ozy + s * oyy;
+    yz = c * oyz - s * ozz;
+    zz = c * ozz + s * oyz;
+    ty = c * oty - s * otz;
+    tz = c * otz + s * oty;
 }
 
 void CMatrix::RotateY(float a)
 {
     float c = CMaths::Cos(a);
+    float oxx = xx;
+    float oxy = xy;
+    float oxz = xz;
+    float otx = tx;
     float s = CMaths::Sin(a);
-    float x, z;
-    x = xx; z = zx;
-    xx = c * x + s * z;
-    zx = c * z - s * x;
-    x = xy; z = zy;
-    xy = c * x + s * z;
-    zy = c * z - s * x;
-    x = xz; z = zz;
-    xz = c * x + s * z;
-    zz = c * z - s * x;
-    x = tx; z = tz;
-    tx = c * x + s * z;
-    tz = c * z - s * x;
+    float ozx = zx;
+    float ozy = zy;
+    float ozz = zz;
+    float otz = tz;
+    xx = c * oxx + s * ozx;
+    zx = c * ozx - s * oxx;
+    xy = c * oxy + s * ozy;
+    zy = c * ozy - s * oxy;
+    xz = c * oxz + s * ozz;
+    zz = c * ozz - s * oxz;
+    tx = c * otx + s * otz;
+    tz = c * otz - s * otx;
 }
 
 void CMatrix::RotateZ(float a)
 {
-    float s = CMaths::Sin(a);
     float c = CMaths::Cos(a);
-    float x, y;
-    x = xx; y = yx;
-    xx = c * x - s * y;
-    yx = s * x + c * y;
-    x = xy; y = yy;
-    xy = c * x - s * y;
-    yy = s * x + c * y;
-    x = xz; y = yz;
-    xz = c * x - s * y;
-    yz = s * x + c * y;
-    x = tx; y = ty;
-    tx = c * x - s * y;
-    ty = s * x + c * y;
+    float s = CMaths::Sin(a);
+    float oxx = xx;
+    float oxy = xy;
+    float oxz = xz;
+    float otx = tx;
+    float oyx = yx;
+    float oyy = yy;
+    float oyz = yz;
+    float oty = ty;
+    xx = c * oxx - s * oyx;
+    yx = c * oyx + s * oxx;
+    xy = c * oxy - s * oyy;
+    yy = c * oyy + s * oxy;
+    xz = c * oxz - s * oyz;
+    yz = c * oyz + s * oxz;
+    tx = c * otx - s * oty;
+    ty = c * oty + s * otx;
 }
 
 void CMatrix::Rotate(float ax, float ay, float az)
 {
-    CMatrix rot;
-    rot.SetRotate(ax, ay, az);
-    *this = rot * *this;
+    // this * the rotation SetRotate(ax, ay, az) builds. The statement order was found with tools/permuter.py:
+    // it decides the order of the operands (see docs/headers.md), not the result
+    float sX = CMaths::Sin(ax);
+    float cX = CMaths::Cos(ax);
+    float cY = CMaths::Cos(ay);
+    float sY = CMaths::Sin(ay);
+    float cZ = CMaths::Cos(az);
+    float sZ = CMaths::Sin(az);
+    float y3 = sX;
+    float rx = xx;
+    float z3 = cX * cY;
+    float x3 = -(cX * sY);
+    float ry = yx;
+    float sXsZ = sX * sZ;
+    float rz = zx;
+    float ux = xz;
+    float fx = xy;
+    float uy = yz;
+    float y2 = cX * cZ;
+    float px = tx;
+    float sXcZ = sX * cZ;
+    float uz = zz;
+    float py = ty;
+    float fy = yy;
+    float fz = zy;
+    float pz = tz;
+    float x1 = cY * cZ - sY * sXsZ;
+    float z1 = sY * cZ + cY * sXsZ;
+    float x2 = cY * sZ + sY * sXcZ;
+    float y1 = -(cX * sZ);
+    float z2 = sY * sZ - cY * sXcZ;
+    xx = x1 * rx + y1 * ry + z1 * rz;
+    yx = x2 * rx + y2 * ry + z2 * rz;
+    zx = x3 * rx + y3 * ry + z3 * rz;
+    xy = x1 * fx + y1 * fy + z1 * fz;
+    yy = x2 * fx + y2 * fy + z2 * fz;
+    zy = x3 * fx + y3 * fy + z3 * fz;
+    xz = x1 * ux + y1 * uy + z1 * uz;
+    yz = x2 * ux + y2 * uy + z2 * uz;
+    zz = x3 * ux + y3 * uy + z3 * uz;
+    tx = x1 * px + y1 * py + z1 * pz;
+    ty = x2 * px + y2 * py + z2 * pz;
+    tz = x3 * px + y3 * py + z3 * pz;
 }
 
 void CMatrix::Reorthogonalise()
 {
-    CVector &r = *(CVector *)&xx;
-    CVector &f = GetForward();
-    CVector &u = GetUp();
-    u = CrossProduct(r, f);
-    u.Normalise();
-    r = CrossProduct(f, u);
-    r.Normalise();
-    f = CrossProduct(u, r);
+    CVector up, right, forward;
+    up.x = yx * zy - zx * yy;
+    up.y = zx * xy - xx * zy;
+    up.z = xx * yy - yx * xy;
+    up *= CMaths::RecipSqrt(up.MagnitudeSqr());
+    xz = up.x;
+    yz = up.y;
+    zz = up.z;
+    right.x = yy * up.z - zy * up.y;
+    right.y = zy * up.x - xy * up.z;
+    right.z = xy * up.y - yy * up.x;
+    right *= CMaths::RecipSqrt(right.MagnitudeSqr());
+    xx = right.x;
+    yx = right.y;
+    zx = right.z;
+    xy = up.y * right.z - up.z * right.y;
+    yy = up.z * right.x - up.x * right.z;
+    zy = up.x * right.y - up.y * right.x;
 }
 
 void CMatrix::ForceUpVector(CVector NewUp)
 {
-    CVector &r = *(CVector *)&xx;
-    CVector &f = GetForward();
-    CVector &u = GetUp();
-    r = CrossProduct(f, NewUp);
-    f = CrossProduct(NewUp, r);
-    u = NewUp;
+    GetUp() = NewUp;
+    CVector right;
+    right.x = yy * NewUp.z - zy * NewUp.y;
+    right.y = zy * NewUp.x - xy * NewUp.z;
+    right.z = xy * NewUp.y - yy * NewUp.x;
+    xx = right.x;
+    yx = right.y;
+    zx = right.z;
+    xy = NewUp.y * right.z - NewUp.z * right.y;
+    yy = NewUp.z * right.x - NewUp.x * right.z;
+    zy = NewUp.x * right.y - NewUp.y * right.x;
 }
 
 void CMatrix::CheckIntegrity()
@@ -480,13 +546,8 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
     Matrix.xy = Matrix_xy / 127.0f;
     Matrix.yy = Matrix_yy / 127.0f;
     Matrix.zy = Matrix_zy / 127.0f;
-    CVector up = CrossProduct(Matrix.GetRight(), Matrix.GetForward());
-    Matrix.xz = up.x;
-    Matrix.yz = up.y;
-    Matrix.zz = up.z;
-    Matrix.tx = CoorX;
-    Matrix.ty = CoorY;
-    Matrix.tz = CoorZ;
+    Matrix.GetUp() = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
+    Matrix.GetTranslate() = *(CVector *)&CoorX;
     Matrix.Reorthogonalise();
 }
 
