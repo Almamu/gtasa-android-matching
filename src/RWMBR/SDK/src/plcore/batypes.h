@@ -2,6 +2,14 @@
 
 #include "../../os/mbr/ostypes.h"
 
+// RenderWare's (macros, not in the DWARF)
+#ifndef FALSE
+#define FALSE 0
+#endif
+#ifndef TRUE
+#define TRUE !FALSE
+#endif
+
 typedef union RwSplitBits RwSplitBits;
 
 union RwSplitBits
