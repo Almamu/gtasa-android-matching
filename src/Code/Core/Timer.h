@@ -31,30 +31,30 @@ public:
     static void UpdateVariables(float timeElapsed);
     static void Suspend();
     static void Resume();
-    static uint32 GetTimeInMilliseconds();
-    static uint32 GetTimeInMillisecondsNonClipped();
-    static uint32 GetPreviousTimeInMilliseconds();
-    static uint32 GetPPreviousTimeInMilliseconds();
-    static uint32 GetPPPreviousTimeInMilliseconds();
-    static uint32 GetPPPPreviousTimeInMilliseconds();
-    static uint32 GetPreviousTimeInMillisecondsNonClipped();
-    static uint32 GetTimeElapsedInMilliseconds();
-    static float GetTimeElapsedInSeconds();
-    static uint32 GetTimeElapsedInMillisecondsNonClipped();
-    static void SetTimeScale(float fTimeScale);
-    static float GetTimeScale();
-    static float GetTimeStep();
-    static void SetTimeStep(float timeStep);
-    static float GetTimeStepNonClipped();
-    static float GetTimeStepInSeconds();
-    static float GetTimeStepInSecondsNonClipped();
-    static float GetOldTimeStep();
+    static uint32 GetTimeInMilliseconds() { return m_snTimeInMilliseconds; }
+    static uint32 GetTimeInMillisecondsNonClipped() { return m_snTimeInMillisecondsNonClipped; }
+    static uint32 GetPreviousTimeInMilliseconds() { return m_snPreviousTimeInMilliseconds; }
+    static uint32 GetPPreviousTimeInMilliseconds() { return m_snPPreviousTimeInMilliseconds; }
+    static uint32 GetPPPreviousTimeInMilliseconds() { return m_snPPPreviousTimeInMilliseconds; }
+    static uint32 GetPPPPreviousTimeInMilliseconds() { return m_snPPPPreviousTimeInMilliseconds; }
+    static uint32 GetPreviousTimeInMillisecondsNonClipped() { return m_snPreviousTimeInMillisecondsNonClipped; }
+    static uint32 GetTimeElapsedInMilliseconds() { return ms_fTimeStep / 50.0f * 1000.0f; }
+    static float GetTimeElapsedInSeconds() { return GetTimeElapsedInMilliseconds() / 1000.0f; }
+    static uint32 GetTimeElapsedInMillisecondsNonClipped() { return ms_fTimeStepNonClipped / 50.0f * 1000.0f; }
+    static void SetTimeScale(float fTimeScale) { ms_fTimeScale = fTimeScale; }
+    static float GetTimeScale() { return ms_fTimeScale; }
+    static float GetTimeStep() { return ms_fTimeStep; }
+    static void SetTimeStep(float timeStep) { ms_fTimeStep = timeStep; }
+    static float GetTimeStepNonClipped() { return ms_fTimeStepNonClipped; }
+    static float GetTimeStepInSeconds() { return ms_fTimeStep / 50.0f; }
+    static float GetTimeStepInSecondsNonClipped() { return ms_fTimeStepNonClipped / 50.0f; }
+    static float GetOldTimeStep() { return ms_fOldTimeStep; }
     static uint32 GetDebugTimer();
     static uint32 GetCyclesPerMillisecond();
     static uint32 GetCyclesPerFrame();
     static uint32 GetCurrentTimeInCycles();
-    static uint32 GetCurrentTimeInMilleseconds();
-    static uint32 GetCurrentTimeInPauseMode();
+    static uint32 GetCurrentTimeInMilleseconds() { return GetCurrentTimeInCycles() / GetCyclesPerMillisecond(); }
+    static uint32 GetCurrentTimeInPauseMode() { return m_snTimeInMillisecondsPauseMode; }
     static bool GetIsSlowMotionActive();
     static void StartUserPause();
     static void EndUserPause();

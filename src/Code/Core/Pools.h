@@ -96,23 +96,23 @@ public:
     static void Initialise();
     static void ShutDown();
     static void CheckPoolsEmpty();
-    static CPtrNodeSingleLinkPool &GetPtrNodeSingleLinkPool();
-    static CPtrNodeDoubleLinkPool &GetPtrNodeDoubleLinkPool();
-    static CEntryInfoNodePool &GetEntryInfoNodePool();
-    static CPedPool &GetPedPool();
-    static CVehiclePool &GetVehiclePool();
-    static CBuildingPool &GetBuildingPool();
-    static CObjectPool &GetObjectPool();
-    static CDummyPool &GetDummyPool();
-    static CColModelPool &GetColModelPool();
-    static CTaskPool &GetTaskPool();
-    static CEventPool &GetEventPool();
-    static CPointRoutePool &GetPointRoutePool();
-    static CPatrolRoutePool &GetPatrolRoutePool();
-    static CNodeRoutePool &GetNodeRoutePool();
-    static CTaskAllocatorPool &GetTaskAllocatorPool();
-    static CPedIntelligencePool &GetPedIntelligencePool();
-    static CPedAttractorPool &GetPedAttractorPool();
+    static CPtrNodeSingleLinkPool &GetPtrNodeSingleLinkPool() { return *ms_pPtrNodeSingleLinkPool; }
+    static CPtrNodeDoubleLinkPool &GetPtrNodeDoubleLinkPool() { return *ms_pPtrNodeDoubleLinkPool; }
+    static CEntryInfoNodePool &GetEntryInfoNodePool() { return *ms_pEntryInfoNodePool; }
+    static CPedPool &GetPedPool() { return *ms_pPedPool; }
+    static CVehiclePool &GetVehiclePool() { return *ms_pVehiclePool; }
+    static CBuildingPool &GetBuildingPool() { return *ms_pBuildingPool; }
+    static CObjectPool &GetObjectPool() { return *ms_pObjectPool; }
+    static CDummyPool &GetDummyPool() { return *ms_pDummyPool; }
+    static CColModelPool &GetColModelPool() { return *ms_pColModelPool; }
+    static CTaskPool &GetTaskPool() { return *ms_pTaskPool; }
+    static CEventPool &GetEventPool() { return *ms_pEventPool; }
+    static CPointRoutePool &GetPointRoutePool() { return *ms_pPointRoutePool; }
+    static CPatrolRoutePool &GetPatrolRoutePool() { return *ms_pPatrolRoutePool; }
+    static CNodeRoutePool &GetNodeRoutePool() { return *ms_pNodeRoutePool; }
+    static CTaskAllocatorPool &GetTaskAllocatorPool() { return *ms_pTaskAllocatorPool; }
+    static CPedIntelligencePool &GetPedIntelligencePool() { return *ms_pPedIntelligencePool; }
+    static CPedAttractorPool &GetPedAttractorPool() { return *ms_pPedAttractorPool; }
     static int32 GetPedRef(CPed *pPed);
     static CPed *GetPed(int32 nRef);
     static int32 GetVehicleRef(CVehicle *pVehicle);

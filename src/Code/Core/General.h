@@ -1,9 +1,12 @@
 #pragma once
 
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 #include "Endianness.h"
 #include "dma.h"
 
-int32 align4bytes(int32 value);
+inline int32 align4bytes(int32 value) { return (value + 3) & ~3; }
 
 class CGeneral
 {
@@ -16,14 +19,14 @@ public:
     static float LimitRadianAngle(float fLimitAngle);
     static float GetATanOfXY(float X, float Y);
     static uint16 GetNodeHeadingFromVector(float x, float y);
-    static void SetRandomSeed(uint32 seed);
-    static int32 GetRandomNumber16();
-    static int32 GetRandomNumber();
-    static float GetRandomNumberInRange(float min, float max);
-    static int32 GetRandomNumberInRange(int32 min, int32 max);
-    static bool GetRandomTrueFalse();
-    static int faststrcmp(const char *pString1, const char *pString2);
-    static int faststricmp(const char *pString1, const char *pString2);
-    static int faststrncmp(const char *pString1, const char *pString2, UInt32 Num);
+    static void SetRandomSeed(uint32 seed) { srand(seed); }
+    static int32 GetRandomNumber16() { return rand() & 0xffff; }
+    static int32 GetRandomNumber() { return rand(); }
+    static float GetRandomNumberInRange(float min, float max) { return min + (max - min) * (GetRandomNumber() / 2147483648.0f); }
+    static int32 GetRandomNumberInRange(int32 min, int32 max) { return min + (int32)(GetRandomNumber16() / 65536.0f * (max - min + 1)); }
+    static bool GetRandomTrueFalse() { return GetRandomNumber() & 1; }
+    static int faststrcmp(const char *pString1, const char *pString2) { return strcmp(pString1, pString2); }
+    static int faststricmp(const char *pString1, const char *pString2) { return strcasecmp(pString1, pString2); }
+    static int faststrncmp(const char *pString1, const char *pString2, UInt32 Num) { return strncmp(pString1, pString2, Num); }
     static bool SolveQuadratic(const float a, const float b, const float c, float &xminus, float &xplus);
 };
