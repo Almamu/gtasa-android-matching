@@ -7,8 +7,8 @@ Compiles a probe that makes clang emit each class's vtable (by defining the clas
 first virtual declared without a body, or else a constructor), and with it every virtual the header defines in the
 class body. Then:
 
-- a body for a function the original defines out of line in a `.cpp` (`tools/defsites.py`) is reported as an
-  error: the original's copy of it is that definition, not a weak copy of an in-class virtual;
+- a body for a function the original defines in a `.cpp` (`tools/defsites.py`: out of line, or inline at a `.cpp`
+  line) is reported as an error: the original's copy of it is that definition, not a weak copy of an in-class virtual;
 - the other virtuals are compared with the original's copies (`tools/funcdiff.py`). A `Clone` that calls a
   constructor the original defined out of line can't match here: the original inlined it in the `.cpp`.
 
@@ -102,10 +102,11 @@ def main():
                     if qualified(d) not in stubs and "::" in d and not re.search(r"D[012]Ev$", n)}
             sites = subprocess.run([sys.executable, "-B", os.path.join(HERE, "defsites.py"), args.binary, rel],
                                    capture_output=True, text=True).stdout
+            # defined in a .cpp: "out-of-line", or "inline" at a .cpp line (inlined in that unit too)
             out_of_line = {f[2] for f in (l.split("\t") for l in sites.splitlines())
-                           if len(f) >= 3 and f[1] == "out-of-line"}
+                           if len(f) >= 3 and re.search(r"\.(cpp|c):\d+$", f[0])}
             for n in sorted(ours & out_of_line):
-                print(f"!! {rel}: {dem[n]} is defined out of line in the original; declare it only")
+                print(f"!! {rel}: {dem[n]} is defined in a .cpp in the original; declare it only")
                 errors += 1
             diff = subprocess.run([sys.executable, "-B", os.path.join(HERE, "funcdiff.py"), args.binary, obj],
                                   capture_output=True, text=True).stdout
