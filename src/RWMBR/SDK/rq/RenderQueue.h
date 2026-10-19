@@ -1,0 +1,112 @@
+// Partial: declarations are added as decompiled units need them.
+#pragma once
+
+#include <string.h>
+#include "../../../OSWrapper/OS_BASE/OS/OSMutex.h"
+
+enum RQCommand
+{
+    rqVertexBufferSelect,
+    rqVertexBufferCreate,
+    rqVertexBufferUpdate,
+    rqVertexBufferCPU,
+    rqVertexBufferDelete,
+    rqIndexBufferSelect,
+    rqIndexBufferCreate,
+    rqIndexBufferUpdate,
+    rqIndexBufferCPU,
+    rqIndexBufferDelete,
+    rqVertexStateCreate,
+    rqVertexStateApply,
+    rqVertexStateDelete,
+    rqSetVertexDescription,
+    rqDrawIndexed,
+    rqDrawNonIndexed,
+    rqBuildShader,
+    rqSelectShader,
+    rqDeleteShader,
+    rqInitTexture,
+    rqTextureMipMode,
+    rqTextureWrap,
+    rqTextureMip,
+    rqTextureAniso,
+    rqSelectTexture,
+    rqDeleteTexture,
+    rqTargetCreate,
+    rqTargetSelect,
+    rqTargetDelete,
+    rqTargetViewport,
+    rqTargetClear,
+    rqTargetScissor,
+    rqEnableDepthRead,
+    rqEnableDepthWrite,
+    rqEnableBlend,
+    rqBlendFunc,
+    rqDepthFunc,
+    rqSetCull,
+    rqDisableCull,
+    rqSetAlphaTest,
+    rqSetZBias,
+    rqSetWindingOrder,
+    rqFree,
+    rqCopy,
+    rqInit,
+    rqReadPixels,
+    rqSwapBuffers,
+    rqDebugMarker,
+    rqShutdown,
+    rqCleanup,
+    RQC_MAX,
+};
+
+typedef void (*RQCommandFunction)(char *&);
+
+struct RenderQueue
+{
+    RQCommandFunction commands[50];
+    int commandSizes[50];
+    const char *commandNames[50];
+    bool multiThread;
+    bool useMutex;
+    OSMutex commandMutex;
+    char *queueStart;
+    char *queueEnd;
+    char *renderPointer;
+    bool flushQueue;
+    bool finishQueue;
+    char *mainPointer;
+    char *mainWorkPointer;
+    RQCommand curQueueingCommand;
+    bool Process();
+    void Flush();
+    void ApplyQueued()
+    {
+        if (useMutex)
+            OS_MutexObtain(commandMutex);
+
+        __sync_fetch_and_add((int *)&mainPointer, mainWorkPointer - mainPointer);
+
+        if (useMutex)
+            OS_MutexRelease(commandMutex);
+
+        if (!multiThread)
+            Process();
+
+        if (mainPointer + 1024 > queueEnd)
+            Flush();
+    }
+    void QueueCommand(RQCommand cmd)
+    {
+        curQueueingCommand = cmd;
+        *(RQCommand *)mainWorkPointer = cmd;
+        mainWorkPointer += sizeof(RQCommand);
+    }
+    void QueueData(const void *data, unsigned int bytes)
+    {
+        memcpy(mainWorkPointer, data, bytes);
+        mainWorkPointer += bytes;
+    }
+};
+
+// defined in RenderQueue.cpp
+extern RenderQueue *renderQueue;
