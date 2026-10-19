@@ -17,6 +17,7 @@ class CEntity;
 class CPed;
 class CTaskUtilityLineUpPedWithCar;
 class CVehicle;
+class IKChain_c;
 
 class CTaskSimpleDie : public CTaskSimple
 {
@@ -99,4 +100,83 @@ public:
     static CTask *CreateTask();
 private:
     void StartAnim(CPed *pPed);
+};
+
+class CTaskSimpleIKChain : public CTaskSimple
+{
+protected:
+    int32 m_time;
+    int32 m_blendTime;
+    IKChain_c *m_pIKChain;
+    int16 m_slotID;
+    int16 m_pivotBoneTag;
+    int16 m_effectorBoneTag;
+    RwV3d m_effectorVec;
+    CEntity *m_pEntity;
+    int32 m_offsetBoneTag;
+    RwV3d m_offsetPos;
+    float m_speed;
+    bool8 m_nonNullEntity;
+    float m_blend;
+    int32 m_endTime;
+    float m_targetBlend;
+    int32 m_targetTime;
+    int32 m_isBlendingOut;
+public:
+    CTaskSimpleIKChain();
+    CTaskSimpleIKChain(char *, int32, RwV3d, int32, CEntity *, int32, RwV3d, float, int32, int32);
+    virtual ~CTaskSimpleIKChain();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+    virtual bool8 CreateIKChain(CPed *pPed);
+    void BlendOut(int32 blendOutTime);
+    IKChain_c *GetIKChain();
+};
+
+class CTaskSimpleIKLookAt : public CTaskSimpleIKChain
+{
+public:
+    bool8 m_useTorso;
+    int8 m_priority;
+    CTaskSimpleIKLookAt(char *, CEntity *, int32, int32, RwV3d, bool8, float, int32, int32);
+    virtual ~CTaskSimpleIKLookAt();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool8 CreateIKChain(CPed *pPed);
+    void UpdateLookAtInfo(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag, RwV3d offsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority);
+    CEntity *GetLookAtEntity();
+    CVector GetLookAtOffset();
+};
+
+class CTaskSimpleIKPointArm : public CTaskSimpleIKChain
+{
+    int32 m_armId;
+public:
+    CTaskSimpleIKPointArm(char *, int32, CEntity *, int32, RwV3d, float, int32);
+    virtual ~CTaskSimpleIKPointArm();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool8 CreateIKChain(CPed *pPed);
+    void UpdatePointArmInfo(char *idString, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 blendTime);
+    CEntity *GetPointAtEntity();
+};
+
+class CTaskSimpleIKManager : public CTaskSimple
+{
+    CTaskSimpleIKChain *m_pIKChainTasks[4];
+    bool8 m_aborting;
+public:
+    CTaskSimpleIKManager();
+    virtual ~CTaskSimpleIKManager();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+    int32 AddIKChainTask(CTaskSimpleIKChain *pIKChainTask, int32 slotID);
+    void RemoveIKChainTask(int32 slotID);
+    void BlendOut(int32 slotID, int32 blendOutTime);
+    bool8 IsSlotEmpty(int32 slotID);
+    CTaskSimpleIKChain *GetTaskAtSlot(int32 slotID);
 };
