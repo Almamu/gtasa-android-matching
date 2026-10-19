@@ -11,8 +11,8 @@ class CWeaponModelInfo : public CClumpModelInfo
 public:
     CWeaponModelInfo();
     virtual void Init();  // vtable 7
-    virtual uint8 GetModelType();  // vtable 5
+    virtual uint8 GetModelType() { return MI_TYPE_WEAPON; }  // vtable 5
     virtual void SetClump(RpClump *pClump);  // vtable 17
-    void SetWeaponInfo(int weapon);
-    int GetWeaponInfo();
+    void SetWeaponInfo(int weapon) { m_weaponInfo = weapon; }
+    int GetWeaponInfo() { return m_weaponInfo; }
 };

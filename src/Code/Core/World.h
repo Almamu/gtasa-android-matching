@@ -2,6 +2,8 @@
 
 #include "Endianness.h"
 #include "Game.h"
+#include "PtrList.h"
+#include "Sector.h"
 #include "dma.h"
 
 class CBox;
@@ -50,13 +52,29 @@ public:
     static void Initialise();
     static void ShutDown();
     static void ClearForRestart();
-    static CSector &GetSector(int32 x, int32 y);
-    static CRepeatSector &GetRepeatSector(int32 x, int32 y);
-    static CPtrListSingleLink &GetLodPtrList(int32 x, int32 y);
+    static CSector &GetSector(int32 x, int32 y)
+    {
+        x = x > 0 ? x : 0;
+        x = x < 119 ? x : 119;
+        y = y > 0 ? y : 0;
+        y = y < 119 ? y : 119;
+        return ms_aSectors[y * 120 + x];
+    }
+    static CRepeatSector &GetRepeatSector(int32 x, int32 y) { return ms_aRepeatSectors[(y & 15) * 16 + (x & 15)]; }
+    static CPtrListSingleLink &GetLodPtrList(int32 x, int32 y) { return ms_aLodPtrLists[y * 30 + x]; }
     static CPtrListDoubleLink &GetMovingEntityPtrList();
     static CPtrListDoubleLink &GetObjectsWithControlCodePtrList();
-    static void AdvanceCurrentScanCode();
-    static uint16 GetCurrentScanCode();
+    static void AdvanceCurrentScanCode()
+    {
+        if (ms_nCurrentScanCode == 0xffff)
+        {
+            ClearScanCodes();
+            ms_nCurrentScanCode = 1;
+        }
+        else
+            ms_nCurrentScanCode++;
+    }
+    static uint16 GetCurrentScanCode() { return ms_nCurrentScanCode; }
     static void Add(CEntity *pEntity);
     static void Remove(CEntity *pEntity);
     static bool GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEnd, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects, bool bCheckDummies, bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera);
