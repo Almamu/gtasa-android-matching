@@ -17,7 +17,9 @@ python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/Vector.cpp   # i
 
 The piece's DWARF (`llvm-dwarfdump`, on the original binary) has the unit's types, the parameter names and every
 function's source line. `tools/locals.py` prints one function's parameters, locals (with their declaration lines and
-blocks) and inlined calls: the names and block structure to write it with. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
+blocks) and inlined calls: the names and block structure to write it with. `tools/lines.py` shows which source
+line each of its instructions came from: the statement order, which line a branch or a shared return belongs to,
+and how far apart the statements were. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
 (PC), adjusted to what the code says.
 
 ## 2. Headers
