@@ -983,18 +983,20 @@ void CPedDamageResponseCalculator::AccountForPedArmour(CPed *pVictim, CPedDamage
         return;
     if (pVictim == FindPlayerPed(-1))
         CWorld::Players[CWorld::PlayerInFocus].LastTimeArmourLost = CTimer::GetTimeInMilliseconds();
+    float *pfToZero;
     if (m_fRawDamage > pVictim->m_nArmour)
     {
         m_fRawDamage -= pVictim->m_nArmour;
         damageResponse.m_fArmourLost = pVictim->m_nArmour;
-        pVictim->m_nArmour = 0.0f;
+        pfToZero = &pVictim->m_nArmour;
     }
     else
     {
         damageResponse.m_fArmourLost = m_fRawDamage;
         pVictim->m_nArmour -= m_fRawDamage;
-        m_fRawDamage = 0.0f;
+        pfToZero = &m_fRawDamage;
     }
+    *pfToZero = 0.0f;
 }
 
 void CPedDamageResponseCalculator::AdjustPedDamage(CPed *pVictim)
@@ -2557,17 +2559,24 @@ bool CEventAcquaintancePed::AffectsPed(CPed *pPed) const
 
 bool CEventAcquaintancePedHateBadlyLit::AffectsPed(CPed *pPed) const
 {
-    if (m_pAcquaintancePed && !pPed->m_pFire && pPed->IsAlive() && m_pAcquaintancePed->IsAlive() && !CPedGroups::AreInSameGroup(pPed, m_pAcquaintancePed))
+    bool b = CEventAcquaintancePed::AffectsPed(pPed);
+    if (b)
     {
-        CEvent *pEvent = pPed->GetPedIntelligence()->GetCurrentEvent();
-        if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE_BADLY_LIT && pEvent->GetSourceEntity() == GetSourceEntity())
+        CEvent *pCurrentEvent = pPed->GetPedIntelligence()->GetCurrentEvent();
+        if (pCurrentEvent && pCurrentEvent->GetEventType() == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE_BADLY_LIT && pCurrentEvent->GetSourceEntity() == GetSourceEntity())
         {
-            const CEventAcquaintancePedHateBadlyLit *pOther = (const CEventAcquaintancePedHateBadlyLit *)pEvent;
-            return m_iTimeSpotted - pOther->m_iTimeSpotted >= 2000 && (m_vTargetPosAtSpotTime - pOther->m_vTargetPosAtSpotTime).MagnitudeSqr() >= 1.0f;
+            const CEventAcquaintancePedHateBadlyLit *pCurrentEventBadlyLit = (const CEventAcquaintancePedHateBadlyLit *)pCurrentEvent;
+            {
+                const int dt = m_iTimeSpotted - pCurrentEventBadlyLit->m_iTimeSpotted;
+                CVector w;
+                w.FromSubtract(m_vTargetPosAtSpotTime, pCurrentEventBadlyLit->m_vTargetPosAtSpotTime);
+                const float f2 = w.MagnitudeSqr();
+                if (dt < 2000 || f2 < 1.0f)
+                    return false;
+            }
         }
-        return true;
     }
-    return false;
+    return b;
 }
 
 bool CEventSeenCop::AffectsPed(CPed *pPed) const
@@ -3555,15 +3564,21 @@ bool CEventSoundQuiet::AffectsPed(CPed *pPed) const
 {
     if (pPed->IsPlayer() || !pPed->IsAlive() || !GetSourceEntity())
         return false;
-    float fSoundLevel = GetSoundLevel(NULL, pPed->GetPosition());
-    if (fSoundLevel < 30.0f)
+    const float fNewSoundLevel = GetSoundLevel(NULL, pPed->GetPosition());
+    if (fNewSoundLevel < 30.0f)
         return false;
-    CEvent *pEvent = pPed->GetPedIntelligence()->GetCurrentEvent();
-    if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_SOUND_QUIET && pEvent->GetSourceEntity() == GetSourceEntity())
+    CEvent *pCurrentEvent = pPed->GetPedIntelligence()->GetCurrentEvent();
+    if (pCurrentEvent && pCurrentEvent->GetEventType() == CEventTypes::EVENT_SOUND_QUIET && pCurrentEvent->GetSourceEntity() == GetSourceEntity())
     {
-        const CEventSoundQuiet *pOther = (const CEventSoundQuiet *)pEvent;
-        if (m_iTimeHeard - pOther->m_iTimeHeard < 2000 || (m_vTargetPosAtHeardTime - pOther->m_vTargetPosAtHeardTime).MagnitudeSqr() < 1.0f)
-            return fSoundLevel - pOther->GetSoundLevel(NULL, pPed->GetPosition()) >= 3.0f;
+        const CEventSoundQuiet *pCurrentEventSoundQuiet = (const CEventSoundQuiet *)pCurrentEvent;
+        {
+            const int dt = m_iTimeHeard - pCurrentEventSoundQuiet->m_iTimeHeard;
+            CVector w;
+            w.FromSubtract(m_vTargetPosAtHeardTime, pCurrentEventSoundQuiet->m_vTargetPosAtHeardTime);
+            const float f2 = w.MagnitudeSqr();
+            if (dt < 2000 || f2 < 1.0f)
+                return fNewSoundLevel - pCurrentEventSoundQuiet->GetSoundLevel(NULL, pPed->GetPosition()) >= 3.0f;
+        }
     }
     return true;
 }
