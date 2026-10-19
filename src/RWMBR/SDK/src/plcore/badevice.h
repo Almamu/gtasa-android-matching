@@ -131,3 +131,8 @@ RwBool RwEngineStart();
 RwBool RwEngineStop();
 RwBool RwEngineClose();
 RwBool RwEngineTerm();
+
+#include "batkreg.h"
+
+RwInt32 RwEngineRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor initCB,
+                               RwPluginObjectDestructor termCB);

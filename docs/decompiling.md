@@ -112,6 +112,7 @@ In rough order of likelihood:
 | Values kept in callee-saved registers across calls where ours reloads them later (or the reverse) | The source reads them before the calls: copy the result (`*pos = *RwMatrixGetPos(m)`) first; and an arithmetic result stored after a call was computed after it in the source (`CameraElAzPosFromLTM`) |
 | Separate exits that set the same result where the original shares one | Nested `if`s around one `return result;`, with `result = FALSE` up front (`RsSavePresetView`) |
 | A `switch` that keeps the default result in a register before the jump table where ours materialises the cases' | A static helper returning `TRUE` (RenderWare's `RsSetDebug`) instead of the constant in one case: it leaves no DWARF trace once inlined (`RsEventHandler`) |
+| A static helper inlined where the original calls it out of line | It has two call sites in the original (merged later): `if (dict) { ... if (!x) x = Create(); } else x = Create();` (`CreateDummyAnim`) |
 | One more callee-saved register; a global read before a call where the original reads it after | Read it after the call: `t = GetTime(); dt = t - old; old = t;` rather than saving `old` first (`CTimer::Update`) |
 | An 8-byte field compared with two `ldrd`/`eor` where ours calls `memcmp` | Compare it as the 64-bit integer it is (`CZone::TextLabel`) |
 | A shared tail call where the original makes one per branch (or the reverse) | `if (p) f(g(p)); else f(NULL);` vs `x = p ? g(p) : NULL; f(x);` (`CCurrentVehicle::Display` vs `CPlaceName::Display`) |

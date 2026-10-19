@@ -52,3 +52,7 @@ struct RwModuleInfo
 extern void *RwEngineInstance;
 
 #define RWSRCGLOBAL(variable) (((RwGlobals *)RwEngineInstance)->variable)
+
+// RenderWare's free list wrappers (macros: not in the DWARF)
+#define RwFreeListAlloc(_f, _h) (RWSRCGLOBAL(memoryAlloc)(_f))
+#define RwFreeListFree(_f, _p) (RWSRCGLOBAL(memoryFree)(_f, _p))
