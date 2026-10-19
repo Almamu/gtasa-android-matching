@@ -37,9 +37,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (17):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
+- **Decompiled units (22):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
   `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes`, `Event/EventGroup`,
-  `Event/EventSources`, `Event/EventCounter` (under `src/Code/`)
+  `Event/EventSources`, `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`,
+  `Peds/Gangs` (under `src/Code/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
   build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces
   carry COMDAT groups, so inline copies are discarded as in the original). Header chunks: maths (#1) and RenderWare
   types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks and events (#5) have all
