@@ -219,13 +219,16 @@ when the file doesn't match.
 ## Next
 
 - **Replacing a piece with compiled code**: the compiled object must produce the same bytes and the same symbols in
-  the same order; its relocations replace the piece's. **Open**: string literals go to merged `.rodata.str1.1`
-  sections, while the pieces hold the original's merged strings as plain bytes (inside the first object that had
-  any), so the first decompiled object with strings will need the pieces' string data to merge with it.
-  So far: strings a unit owns stay in its own range and link right (`Profile`); `tools/graft.py` drops string
-  sections nothing references (constants folded into stores, like `obrstr`'s `"  "`); and a string the original
-  tail-merged into another object's (`CIniFile::LoadIniFile`'s `""`, into `Init_overlay.o`'s strings) can't be
-  reproduced yet, so that function comes from its piece (`config/nonmatching.csv`).
+  the same order; its relocations replace the piece's. String literals: ld.bfd merges the `.rodata.str1.1`
+  sections in place (each object's surviving strings stay at its position; a string an earlier object had, or a
+  suffix of another, is dropped), so `tools/split.py` writes a piece's string literal sections as mergeable
+  `.rodata.str1.1` sections again (2026-10-19), and a compiled unit's literals merge with them as the original's
+  did: `WeaponInfo.cpp`'s names that earlier objects have, `CIniFile::LoadIniFile`'s `""` (tail-merged into
+  `Init_overlay.o`'s strings). A section counts as string literals when it is only non-empty NUL-terminated ASCII
+  strings, no symbol points into it, and nothing but its own content can be before it (no `\0\0` just before:
+  a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned `"AppThread"`); the zeros after its last
+  string are dropped when the next section's alignment puts them back. 85 pieces have one. `tools/graft.py`
+  still drops string sections nothing references (constants folded into stores, like `obrstr`'s `"  "`).
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.

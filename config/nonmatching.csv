@@ -1,2 +1,1 @@
 object,function,note
-ARM-Android-NVIDIA/OSWFinalRelease/inifile.o,_ZN8CIniFile11LoadIniFileEv,"Matches, but the original link tail-merged its SetDir("""") string into Init_overlay.o's strings, which the relink can't reproduce while the pieces' strings aren't mergeable (docs/source-layout.md, Next)"
