@@ -18,7 +18,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Compiler:** Android clang 5.0.300080 from **NDK r15c** (not r16b, which reports the same version string; the
   DWARF paths say `android-ndk-r15c`).
 - **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code and
-  RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). Everything gets
+  RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). C++ compiles get libc++'s
+  include paths (`docs/toolchain.md`). Everything gets
   `-fno-math-errno` (unconfirmed for the libraries) and API 24's headers (`-D__ANDROID_API__=24`).
 - **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 186/189, and flag samples in `experiments/flags/`:
   `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
@@ -37,7 +38,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (64):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
+- **Decompiled units (69):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
   `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes`, `Event/EventGroup`,
   `Event/EventSources`, `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`,
   `Peds/Gangs`, `Core/accident`, `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`,
@@ -46,7 +47,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `Core/localisation`, `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`, `Core/user`,
   `Core/VarConsole`, `VU/CustomGrassPipe/PlantSurfPropMgr`, `HASP4/CHasp`, `MSVC PC files/XboxHelper` (under
   `src/Code/`), the six `Code/Network` units, `IOP/cdstream/eecdstream_osw`, `jpeg/jpeg`, `RWMBR/SDK/os/mbr/osintf`,
-  `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
+  `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`, `skeleton/skeleton`, the three `Code/Bugstar`
+  units, `Clothes/OctTree`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
   build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces
   carry COMDAT groups, so inline copies are discarded as in the original). Header chunks: maths (#1) and RenderWare
   types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks and events (#5) have all

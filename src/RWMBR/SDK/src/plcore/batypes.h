@@ -8,6 +8,8 @@
 #endif
 #ifndef TRUE
 #define TRUE !FALSE
+
+#define rwPI ((RwReal)(3.1415926535f))
 #endif
 
 typedef union RwSplitBits RwSplitBits;
@@ -35,6 +37,13 @@ struct RwV3d
     RwReal y;
     RwReal z;
 };
+
+// RenderWare's (macros, not in the DWARF)
+#define RwV3dSub(o, a, b) \
+    { (o)->x = (((a)->x) - ((b)->x)); (o)->y = (((a)->y) - ((b)->y)); (o)->z = (((a)->z) - ((b)->z)); }
+#define RwV3dScale(o, a, s) \
+    { (o)->x = (((a)->x) * ((s))); (o)->y = (((a)->y) * ((s))); (o)->z = (((a)->z) * ((s))); }
+#define RwV3dDotProduct(a, b) ((((((((a)->x) * ((b)->x))) + ((((a)->y) * ((b)->y))))) + ((((a)->z) * ((b)->z)))))
 
 struct RwV4d
 {

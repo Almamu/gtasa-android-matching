@@ -83,7 +83,7 @@ needs a function that depends on infinities.
 | zlib, libpng, OpenAL Soft, mpg123 | C |
 | C++ standard | **C++11 or later**, in every C++ compile unit including libjpeg. libc++ defines `std::nullptr_t` as `decltype(nullptr)` (the DWARF has it in all 684 C++ units); in C++03 mode it would be a struct. Implicit move-assignment operators (`_ZN8ItemDataaSEOS_`) confirm it. C++11 vs 14, and `gnu++` vs `c++`, are **unconfirmed**: no C++14 library names appear, and every sample gives identical code from `c++98` to `gnu++14`. `tools/cc.sh` uses `-std=gnu++11`. Note this NDK's clang defaults to `gnu++98`, so the flag is needed |
 | C standard | The 46 C units say `DW_LANG_C99` (clang reports that for C99 and later); the one `C89` unit is the prebuilt libgcc |
-| C++ library | **libc++** (`sources/cxx-stl/llvm-libc++`), not gnustl |
+| C++ library | **libc++** (`sources/cxx-stl/llvm-libc++`), not gnustl. `tools/cc.sh` adds its include paths (with `sources/android/support/include` and `llvm-libc++abi/include`, as ndk-build does for `c++_static`) to every C++ compile: its `<math.h>` has the `float` overloads the game calls (`acos(float)` inlines to `acosf` in `skeleton.cpp`, the DWARF's `_Z4acosf`). Adding them changed no unit that matched before, and libjpeg stays at 186/189 |
 
 ### Still unknown
 

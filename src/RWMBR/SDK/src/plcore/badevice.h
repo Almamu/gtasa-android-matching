@@ -121,3 +121,13 @@ enum RwEngineInitFlag
     rwENGINEINITNOFREELISTS,
     rwENGINEINITFLAGFORCEENUMSIZEINT = 2147483647,
 };
+
+struct RwMemoryFunctions;
+
+// defined in badevice.cpp
+RwBool RwEngineInit(const RwMemoryFunctions *memFuncs, RwUInt32 openFlags, RwUInt32 resArenaSize);
+RwBool RwEngineOpen(RwEngineOpenParams *initParams);
+RwBool RwEngineStart();
+RwBool RwEngineStop();
+RwBool RwEngineClose();
+RwBool RwEngineTerm();

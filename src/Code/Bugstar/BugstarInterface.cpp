@@ -1,0 +1,340 @@
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include "bugstarinterface.h"
+
+void CBug::AppendData(void *data, unsigned int size)
+{
+    char *tmp = new char[m_buff_size + size];
+    memset(tmp, 0, m_buff_size + size);
+    memcpy(tmp, m_buff, m_buff_size);
+    memcpy(tmp + m_buff_size, data, size);
+
+    if (m_buff)
+        delete[] (char *)m_buff;
+
+    m_buff = tmp;
+    m_buff_size += size;
+}
+
+void CBug::SetField(int id, void *data, unsigned int size)
+{
+    unsigned int new_size = size + 8;
+    char *tmp = new char[new_size];
+
+    memcpy(tmp, &id, sizeof(id));
+    memcpy(tmp + 4, &size, sizeof(size));
+    memcpy(tmp + 8, data, size);
+
+    AppendData(tmp, new_size);
+
+    delete[] tmp;
+}
+
+void CBug::ClearBugBuffer()
+{
+    if (m_buff)
+    {
+        delete[] (char *)m_buff;
+        m_buff = NULL;
+        m_buff_size = 0;
+    }
+}
+
+void *CBug::GetMessage()
+{
+    return m_buff;
+}
+
+unsigned int CBug::GetMessageSize()
+{
+    return m_buff_size;
+}
+
+void CBug::SetOwner(const char *val)
+{
+    SetField(0, (void *)val, strlen(val));
+}
+
+void CBug::SetSeverity(const char *val)
+{
+    SetField(6, (void *)val, strlen(val));
+}
+
+void CBug::SetSummary(const char *val, ...)
+{
+    char value[2048];
+
+    va_list argptr;
+    va_start(argptr, val);
+    vsprintf(value, val, argptr);
+    va_end(argptr);
+
+    SetField(9, value, strlen(value));
+}
+
+void CBug::SetProduct(const char *val)
+{
+    SetField(10, (void *)val, strlen(val));
+}
+
+void CBug::SetPlatform(unsigned int val)
+{
+    char value[2048];
+
+    sprintf(value, "%d", val);
+    SetField(11, value, strlen(value));
+}
+
+void CBug::SetVersion(unsigned int val)
+{
+    char value[2048];
+
+    sprintf(value, "%d", val);
+    SetField(12, value, strlen(value));
+}
+
+void CBug::SetComponent(unsigned int val)
+{
+    char value[2048];
+
+    sprintf(value, "%d", val);
+    SetField(14, value, strlen(value));
+}
+
+void CBug::BeginField(const char *name, const char *dtype)
+{
+    int name_len = strlen(name);
+    int type_len = strlen(dtype);
+    int offset;
+
+    int size = name_len + type_len + 8;
+    // the allocation's length is unsigned (no check for a negative one); how the source made it so is unconfirmed
+    char *tmp = new char[(unsigned int)size];
+
+    offset = 0;
+    memcpy(tmp + offset, &name_len, sizeof(name_len));
+    offset += sizeof(name_len);
+    memcpy(tmp + offset, name, name_len);
+    offset += name_len;
+    memcpy(tmp + offset, &type_len, sizeof(type_len));
+    offset += sizeof(type_len);
+    memcpy(tmp + offset, dtype, type_len);
+
+    SetField(17, tmp, size);
+
+    delete[] tmp;
+}
+
+void CBug::EndField()
+{
+}
+
+void CBug::BeginCustomFieldData()
+{
+}
+
+void CBug::EndCustomFieldData()
+{
+    unsigned int tmp = 0;
+
+    AppendData(&tmp, sizeof(tmp));
+}
+
+void CBug::AddCustomFieldData(void *data, unsigned int size)
+{
+    char *tmp = new char[size + 4];
+
+    memcpy(tmp, &size, sizeof(size));
+    memcpy(tmp + 4, data, size);
+
+    AppendData(tmp, size + 4);
+
+    delete[] tmp;
+}
+
+CBugstarInterface::CBugstarInterface(CBugstarNetwork *network)
+{
+    m_network = network;
+}
+
+CBugstarInterface::~CBugstarInterface()
+{
+}
+
+int CBugstarInterface::SendMsg(unsigned int msg_id, void *data, unsigned int data_size)
+{
+    m_socket = m_network->Connect(m_port, m_target_ip);
+    if (m_socket)
+    {
+        SendData(&msg_id, sizeof(msg_id));
+        SendData(data, data_size);
+
+        m_network->Disconnect(m_socket);
+        m_socket = 0;
+    }
+
+    return 0;
+}
+
+void CBugstarInterface::CreateBug(float x, float y, float z, char *grid, char *owner, void *screen,
+                                  unsigned int screen_size)
+{
+    char tmp[64];
+
+    CBug bug;
+
+    bug.SetOwner(owner);
+    bug.SetPlatform(1);
+    bug.SetProduct("SA");
+
+    sprintf(tmp, "%f", x);
+    bug.BeginField("XCoord", "text");
+    bug.BeginCustomFieldData();
+    bug.AddCustomFieldData(tmp, strlen(tmp));
+    bug.EndCustomFieldData();
+    bug.EndField();
+
+    sprintf(tmp, "%f", y);
+    bug.BeginField("YCoord", "text");
+    bug.BeginCustomFieldData();
+    bug.AddCustomFieldData(tmp, strlen(tmp));
+    bug.EndCustomFieldData();
+    bug.EndField();
+
+    sprintf(tmp, "%f", z);
+    bug.BeginField("ZCoord", "text");
+    bug.BeginCustomFieldData();
+    bug.AddCustomFieldData(tmp, strlen(tmp));
+    bug.EndCustomFieldData();
+    bug.EndField();
+
+    bug.BeginField("grid", "text");
+    bug.BeginCustomFieldData();
+    bug.AddCustomFieldData(grid, strlen(grid));
+    bug.EndCustomFieldData();
+    bug.EndField();
+
+    bug.BeginField("ScreenShot", "image");
+    bug.BeginCustomFieldData();
+    bug.AddCustomFieldData(screen, screen_size);
+    bug.EndCustomFieldData();
+    bug.EndField();
+
+    SendMsg(0, bug.GetMessage(), bug.GetMessageSize());
+}
+
+void CBugstarInterface::Init()
+{
+}
+
+void CBugstarInterface::Term()
+{
+}
+
+void CBugstarInterface::SendData(void *data, unsigned int size)
+{
+    unsigned int zero;
+
+    m_network->SendBytes(m_socket, &size, sizeof(size));
+    m_network->SendBytes(m_socket, data, size);
+
+    zero = 0;
+    m_network->SendBytes(m_socket, &zero, sizeof(zero));
+}
+
+void CBugstarInterface::RecvData(void **data, unsigned int *size)
+{
+    unsigned int tmp_data = 0;
+
+    m_network->RecvBytes(m_socket, &tmp_data, sizeof(tmp_data));
+    if (tmp_data)
+    {
+        *data = new char[tmp_data];
+        *size = tmp_data;
+
+        m_network->RecvBytes(m_socket, data, tmp_data);
+        m_network->RecvBytes(m_socket, &tmp_data, sizeof(tmp_data));
+
+        if (tmp_data)
+        {
+            if (*data)
+                delete (char *)*data;
+            *data = NULL;
+            *size = 0;
+        }
+    }
+}
+
+void CBugstarInterface::ParseParameterLine(char *param)
+{
+    int i;
+    char buff[100];
+    int ti;
+
+    printf("%s\n", param);
+
+    i = 0;
+    while (param[i] != ':')
+    {
+        buff[i] = param[i];
+        i++;
+    }
+    buff[i] = '\0';
+    i++;
+
+    if (!strcmp(buff, "target_ip"))
+    {
+        while (param[i] == ' ')
+            i++;
+        ti = 0;
+        while (param[i] != '\n')
+        {
+            m_target_ip[ti] = param[i];
+            ti++;
+            i++;
+        }
+        m_target_ip[ti] = '\0';
+    }
+    else if (!strcmp(buff, "target_name"))
+    {
+        while (param[i] == ' ')
+            i++;
+        ti = 0;
+        while (param[i] != '\n')
+        {
+            m_target_name[ti] = param[i];
+            ti++;
+            i++;
+        }
+        m_target_name[ti] = '\0';
+    }
+    else if (!strcmp(buff, "user_name"))
+    {
+        while (param[i] == ' ')
+            i++;
+        ti = 0;
+        while (param[i] != '\n')
+        {
+            m_user_name[ti] = param[i];
+            ti++;
+            i++;
+        }
+        m_user_name[ti] = '\0';
+    }
+    else if (!strcmp(buff, "method"))
+    {
+        while (param[i] == ' ')
+            i++;
+        ti = 0;
+        while (param[i] != '\n')
+        {
+            m_method[ti] = param[i];
+            ti++;
+            i++;
+        }
+        m_method[ti] = '\0';
+    }
+
+    printf("%s\n", param);
+}

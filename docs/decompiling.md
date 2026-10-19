@@ -50,6 +50,9 @@ python tools/funcdiff.py lib/armeabi-v7a/libGTASA.so build/cc/<object> -v -f MAN
 ```
 
 Iterate on one function in a scratch file with `tools/cc.sh` and `funcdiff.py`; when it's right, put it back.
+`funcdiff.py` skips the bytes the linker fills in, so a literal pool whose entries point at two globals the other way
+round still shows as matching: only `make` catches that (two stores to globals written in the other order,
+`RsDestroyPresetViews`, `COctTree::ReduceTree`).
 
 ## 4. When a function won't match
 
@@ -101,6 +104,14 @@ In rough order of likelihood:
 | Loads or stores scheduled differently, though the statements are in the original's line order | Where a local is declared: `jpeg_destination_mgr dest_mgr;` after the global assignments (the DWARF's declaration line, 100), not at the top of the function, changed the scheduling (`JPegCompressScreenToBuffer`) |
 | Two loads before a call in the other order, both tested after it | The order of an `\|\|` condition's operands, even when the branches come out in the original's order (`a == NULL \|\| b == NULL` vs the reverse in `CdStreamInitThread`) |
 | A 4-bit field updated with `eor`/`tst` and `lsrs`/`bfi` (or `and`/`and`/`cmp` and `bic`/`orr`) | `if ((m & Mask) != (v & Mask)) m = (m & ~Mask) \| (((v >> s) & 0xf) << s);` with `Mask = 0xf << s`; at `s = 0` it gives the `and`/`bic` form (`ApplyPanelDamageToCar`) |
+| Two `str` where ours has one `strd` (or the reverse) for two ints written into a `char` buffer | `memcpy(buf, &value, sizeof(value))`: the unaligned stores aren't merged (`CBug::SetField`) |
+| `cmn`/`movlt #-1` before `operator new[]` that the original doesn't have | The length is unsigned in the original: `new char[int]` checks for a negative length (`CBug::BeginField`) |
+| A copy loop indexed with two counters where ours walks pointers (or the reverse) | `while (src[i] != c) { dst[j] = src[i]; j++; i++; }` vs `dst[j++] = src[i++]` (`ParseParameterLine`) |
+| A compare against an immediate where ours uses a register holding the same constant | The `if`/`else` the other way round: `if (x < 0) { create } else { get }` (`COctTree::InsertTree`) |
+| `cmp #2; blt` where ours has `cmp #1; ble` for a count | An empty first branch: `if (n < 2) {} else {...}` matched where lines in between left no code (`COctTree::ReduceTree`) |
+| Values kept in callee-saved registers across calls where ours reloads them later (or the reverse) | The source reads them before the calls: copy the result (`*pos = *RwMatrixGetPos(m)`) first; and an arithmetic result stored after a call was computed after it in the source (`CameraElAzPosFromLTM`) |
+| Separate exits that set the same result where the original shares one | Nested `if`s around one `return result;`, with `result = FALSE` up front (`RsSavePresetView`) |
+| A `switch` that keeps the default result in a register before the jump table where ours materialises the cases' | A static helper returning `TRUE` (RenderWare's `RsSetDebug`) instead of the constant in one case: it leaves no DWARF trace once inlined (`RsEventHandler`) |
 | One more callee-saved register; a global read before a call where the original reads it after | Read it after the call: `t = GetTime(); dt = t - old; old = t;` rather than saving `old` first (`CTimer::Update`) |
 | An 8-byte field compared with two `ldrd`/`eor` where ours calls `memcmp` | Compare it as the 64-bit integer it is (`CZone::TextLabel`) |
 | A shared tail call where the original makes one per branch (or the reverse) | `if (p) f(g(p)); else f(NULL);` vs `x = p ? g(p) : NULL; f(x);` (`CCurrentVehicle::Display` vs `CPlaceName::Display`) |
