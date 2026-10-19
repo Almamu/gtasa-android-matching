@@ -998,6 +998,21 @@ bool CEventPlayerCommandToGroupAttack::AffectsPedGroup(CPedGroup *pPedGroup) con
     return false;
 }
 
+bool CEventEscalator::AffectsPed(CPed *pPed) const
+{
+    if (pPed->IsAlive() && !pPed->IsPlayer() && pPed->m_pEntityStandingOn)
+    {
+        int16 modelIndex = pPed->m_pEntityStandingOn->m_nModelIndex;
+        return modelIndex == MI_ESCALATORSTEP || modelIndex == MI_ESCALATORSTEP8;
+    }
+    return false;
+}
+
+bool CEventEscalator::TakesPriorityOver(const CEvent &otherEvent) const
+{
+    return otherEvent.GetEventType() != GetEventType();
+}
+
 bool CEventDanger::AffectsPed(CPed *pPed) const
 {
     if (m_pDangerousEntity && m_pDangerousEntity != pPed->m_pMyVehicle)
