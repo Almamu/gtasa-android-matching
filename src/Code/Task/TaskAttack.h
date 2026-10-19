@@ -151,7 +151,8 @@ public:
     // GetAnimGroup and GetHitFallFlagSet: bodies from their inlined copies (CEventDamage::ComputeDeathAnim)
     AssocGroupId GetAnimGroup() { return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup; }
     bool GetHitFallFlagSet() { return (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x10 << m_nCurrentMove)) != 0; }
-    bool GetNoHitFallFlagSet();
+    // the body is from its inlined copy (CEventDamage::ComputeDamageAnim)
+    bool GetNoHitFallFlagSet() { return m_nCurrentMove < 3 && (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x1000 << m_nCurrentMove)) != 0; }
     tMeleeComboSet &GetMeleeComboData();
     float GetStrikeDamage(CPed *pPed);
     float GetRange() const;
@@ -252,7 +253,7 @@ public:
     virtual bool SetPedPosition(CPed *pPed);  // vtable 10
     CEntity *GetTargetEntity() const;
     CWeaponInfo *GetWeaponInfo();
-    int8 GetCurrentCommand() const;
+    int8 GetCurrentCommand() const { return m_nLastCommand; }
     bool GetDoneFiring() const;
     bool GetIsFiring() const;
     bool GetIsAiming() const;
