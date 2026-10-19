@@ -7,6 +7,7 @@
 #include "../Peds/PedType.h"
 #include "../../RWMBR/SDK/src/batextur.h"
 #include "../../RWMBR/SDK/world/baclump.h"
+#include "../Collision/ColModel.h"
 
 class CColModel;
 
@@ -60,40 +61,44 @@ protected:
     Int16 m_NextVoice;
 public:
     CPedModelInfo();
-    virtual ~CPedModelInfo();  // vtable 0
-    virtual uint8 GetModelType();  // vtable 5
+    virtual ~CPedModelInfo() { delete m_pHitColModel; }  // vtable 0
+    virtual uint8 GetModelType() { return MI_TYPE_PED; }  // vtable 5
     virtual void SetClump(RpClump *pClump);  // vtable 17
     void SetLowDetailClump(RpClump *);
     virtual void DeleteRwObject();  // vtable 9
-    void SetMotionAnimGroup(AssocGroupId grp);
-    AssocGroupId GetMotionAnimGroup();
-    void SetDefaultPedType(ePedType type);
-    ePedType GetDefaultPedType();
-    void SetDefaultPedStats(ePedStats nType);
-    ePedStats GetDefaultPedStats();
+    void SetMotionAnimGroup(AssocGroupId grp) { m_motionAnimGroup = grp; }
+    AssocGroupId GetMotionAnimGroup() { return m_motionAnimGroup; }
+    void SetDefaultPedType(ePedType type) { m_defaultPedType = type; }
+    ePedType GetDefaultPedType() { return m_defaultPedType; }
+    void SetDefaultPedStats(ePedStats nType) { m_defaultPedStats = nType; }
+    ePedStats GetDefaultPedStats() { return m_defaultPedStats; }
     void AddXtraAtomics(RpClump *pClump);
-    void SetCanDriveCars(uint32 drives);
-    bool CanPedDriveCars(uint32 type);
-    void SetRace(UInt8 Race);
-    UInt8 GetRace();
-    void SetFlags(uint32 flags);
-    bool GetFlag(uint32 type);
+    void SetCanDriveCars(uint32 drives) { m_drivesWhichCars = drives; }
+    bool CanPedDriveCars(uint32 type) { return (m_drivesWhichCars & type) != 0; }
+    void SetRace(UInt8 Race) { m_Race = Race; }
+    UInt8 GetRace() { return m_Race; }
+    void SetFlags(uint32 flags) { m_flags = flags; }
+    bool GetFlag(uint32 type) { return (m_flags & type) != 0; }
     static RwTexture *GetLastFaceTexture();
     void SetFaceTexture(RwTexture *pTexture);
-    CColModel *GetHitColModel();
-    void SetRadioStations(int32 radio1, int32 radio2);
-    int32 GetFirstRadioStation();
-    int32 GetSecondRadioStation();
+    CColModel *GetHitColModel() { return m_pHitColModel; }
+    void SetRadioStations(int32 radio1, int32 radio2)
+    {
+        m_radio1 = radio1;
+        m_radio2 = radio2;
+    }
+    int32 GetFirstRadioStation() { return m_radio1; }
+    int32 GetSecondRadioStation() { return m_radio2; }
     void CreateHitColModelSkinned(RpClump *pClump);
     CColModel *AnimatePedColModelSkinned(RpClump *pClump);
     CColModel *AnimatePedColModelSkinnedWorld(RpClump *pClump);
-    void SetAudioPedType(Int16 apt);
-    Int16 GetAudioPedType();
-    void SetFirstVoice(Int16 fv);
-    Int16 GetFirstVoice();
-    void SetLastVoice(Int16 lv);
-    Int16 GetLastVoice();
-    void SetNextVoice(Int16 nv);
-    Int16 GetNextVoice();
+    void SetAudioPedType(Int16 apt) { m_AudioPedType = apt; }
+    Int16 GetAudioPedType() { return m_AudioPedType; }
+    void SetFirstVoice(Int16 fv) { m_FirstVoice = fv; }
+    Int16 GetFirstVoice() { return m_FirstVoice; }
+    void SetLastVoice(Int16 lv) { m_LastVoice = lv; }
+    Int16 GetLastVoice() { return m_LastVoice; }
+    void SetNextVoice(Int16 nv) { m_NextVoice = nv; }
+    Int16 GetNextVoice() { return m_NextVoice; }
     void IncrementVoice();
 };
