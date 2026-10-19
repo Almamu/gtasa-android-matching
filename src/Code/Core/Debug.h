@@ -39,3 +39,11 @@ public:
     static void Close();
     static void DumpGameInfo();
 };
+
+// defined in Debug.cpp; which header declares them isn't in the DWARF (this one, unconfirmed)
+extern char gString[352];
+extern char gString2[352];
+extern bool skipDebugLog;
+void SetupExceptionHandler();
+uint32 *GetReturnAddress();
+uint32 *GetStackPointer();

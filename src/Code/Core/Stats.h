@@ -24,8 +24,12 @@ enum eStatModAbilities
     STAT_MODIFIER_TAKE_DAMAGE_MULT,
 };
 
+// Stat indices: their names aren't in the DWARF (defines, or an enum no unit uses); these are gta-reversed's
+#define STAT_DAYS_PASSED_IN_GAME 134
+
 class CStats
 {
 public:
+    static void IncrementStat(UInt16 index, float amount);
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
 };

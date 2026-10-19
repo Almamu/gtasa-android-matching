@@ -82,6 +82,9 @@ In rough order of likelihood:
 | A bool call tested with `cmp r0, #1; bne` where the original has `cmp r0, #0; beq` (or the reverse) | The `if`/`else` the other way round: `if (!f()) A; else B;` vs `if (f()) B; else A;` (`CCopPed::ProcessControl`) |
 | A call through the vtable in a constructor where the original calls directly | The class's vtable isn't emitted in this unit (a virtual declared but not defined, e.g. an implicit destructor declared): the call can't be devirtualised (`CEmergencyPed`) |
 | A load before a call that ours puts after it | The source reads it first; but check the DWARF's inlined-call list with care: an inlined call whose instructions all fold away (`GetForward`, a `GetMatrix` CSE'd with an earlier one) leaves no record, so its absence proves nothing |
+| A loop compared as `i < 15` (the old value) in two latches, not strength-reduced | The increment is in the middle of the body: `while (i < 16) { CAccident &a = m_accidents[i]; i++; ... }`; the line table (`tools/lines.py`) shows the `i++` on its own line (`CAccidentManager`) |
+| `cmp #C; bls` where ours has `cmp #C+1; blo` (or `bhi`/`bhs`) | The `if` body wasn't the next block when the compare was selected (block placement inverted the branch later): a one-shot `while (x > C) {...}` instead of `if` did it (`CClock::NormaliseGameClock`) |
+| A string in a plain `.rodata` (16-byte aligned, not `.rodata.str*`) passed to `puts` | `printf("...\n")`: LLVM turns it into `puts` with a new, unmergeable string (`CDirectory::AddItem`); a mergeable string section moves the string at link time |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

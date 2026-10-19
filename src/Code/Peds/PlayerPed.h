@@ -3,6 +3,7 @@
 #include "../Core/dma.h"
 #include "Ped.h"
 #include "../Weapons/WeaponInfo.h"
+#include "../Core/Wanted.h"
 
 class CEntity;
 class CEventDamage;
@@ -77,7 +78,8 @@ public:
     void SetWantedLevel(Int32 NewLevel);
     void CheatWantedLevel(Int32 NewLevel);
     void SetWantedLevelNoDrop(Int32 NewLevel);
-    Int32 GetWantedLevel();
+    // the body is from its inlined copies (CCrime::ReportCrime)
+    Int32 GetWantedLevel() { return GetPlayerWanted()->GetWantedLevel(); }
     void DebugMarkVisiblePeds();
     bool DoesTargetHaveToBeBroken(CEntity *pTargetEnt, CWeapon *pWeapon);
     bool CanIKReachThisTarget(CVector Target, CWeapon *pWeapon, bool bTestYaw);
