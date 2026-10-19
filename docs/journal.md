@@ -33,8 +33,8 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 
 **Next**
 
-- The user: host the APK and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` secrets. Uploading it was refused by
-  the session's permission checks.
+- Done the same day: the APK is served from `gtasa.alma.mu` (nginx basic auth on alexis.loading.es, set up by the
+  user with a script; the session's permission checks refused the SSH hop). The first CI run built identical.
 - The user: register the project and install the GitHub App.
 - Later: count `data`, and maybe report `wip/` units as non-matching.
 
