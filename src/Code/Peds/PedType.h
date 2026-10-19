@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string.h>
+
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 
@@ -61,16 +63,30 @@ public:
     CAcquaintance();
     CAcquaintance(const CAcquaintance &);
     ~CAcquaintance();
-    CAcquaintance &operator=(const CAcquaintance &src);
-    void Initialise();
+    CAcquaintance &operator=(const CAcquaintance &src)
+    {
+        From(src);
+        return *this;
+    }
+    void Initialise()
+    {
+        for (int32 i = 0; i < 5; i++)
+            m_nAcquaintances[i] = 0;
+    }
     void SetAcquaintances(int32 AcquaintanceType, uint32 acquaintances);
     uint32 GetAcquaintances(int32 AcquaintanceType) const;
     void SetAsAcquaintance(int32 AcquaintanceType, uint32 AcquaintancePedTypeFlag);
     void ClearAsAcquaintance(int32 AcquaintanceType, uint32 AcquaintancePedTypeFlag);
     void ClearAcquaintances(int32 AcquaintanceType);
 private:
-    void From(const CAcquaintance &src);
+    void From(const CAcquaintance &src)
+    {
+        for (int32 i = 0; i < 5; i++)
+            m_nAcquaintances[i] = src.m_nAcquaintances[i];
+    }
 };
+
+extern const char *const aPedTypeNames[32];  // in .data.rel.ro: a constant table of pointers
 
 class CPedType
 {
@@ -81,15 +97,28 @@ public:
     static void Shutdown();
     static void LoadPedData();
     static ePedType FindPedType(char *pString);
-    static uint32 FindPedFlag(char *pString);
+    static uint32 FindPedFlag(char *pString)
+    {
+        int32 i;
+        for (i = 0; i < 32; i++)
+        {
+            if (!strcmp(pString, aPedTypeNames[i]))
+                return 1 << i;
+        }
+        if (!strcmp(pString, "PLAYER_NETWORK"))
+            i = PEDTYPE_PLAYER_NETWORK;
+        else if (!strcmp(pString, "PLAYER_UNUSED"))
+            i = PEDTYPE_PLAYER_UNUSED;
+        return 1 << i;  // i is 32 for an unknown name
+    }
     static uint32 GetPedFlag(int32 nPedType);
     static const CAcquaintance &GetPedTypeAcquaintances(int32 PedType);
     static uint32 GetPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType);
     static void SetPedTypeAsAcquaintance(int32 AcquaintanceType, int32 PedType, uint32 AcquaintancePedTypeFlag);
     static void ClearPedTypeAsAcquaintance(int32 AcquaintanceType, int32 PedType, uint32 AcquaintancePedTypeFlag);
     static void ClearPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType);
-    static bool IsFemaleType(const int32 PedTypeIndex);
-    static bool IsGangType(const int32 PedTypeIndex);
+    static bool IsFemaleType(const int32 PedTypeIndex) { return PedTypeIndex == PEDTYPE_CIVFEMALE || PedTypeIndex == PEDTYPE_PROSTITUTE; }
+    static bool IsGangType(const int32 PedTypeIndex) { return PedTypeIndex >= PEDTYPE_GANG1 && PedTypeIndex <= PEDTYPE_GANG10; }
     static bool Save();
     static bool Load();
     static bool PoliceDontCareAboutCrimesAgainstPedType(Int32 PedType);
@@ -163,7 +192,7 @@ public:
     static void Shutdown();
     static void LoadPedStats();
     static CPedStats *GetPedStatInfo(char *pString);
-    static CPedStats *GetPedStatInfo(int32 nStatType);
+    static CPedStats *GetPedStatInfo(int32 nStatType) { return &ms_apPedStats[nStatType]; }
     static ePedStats GetPedStatType(char *pString);
     static Int32 FindIndexWithPedStat(CPedStats *pTestPointer);
 };

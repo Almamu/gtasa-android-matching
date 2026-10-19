@@ -389,6 +389,8 @@ typedef struct
     CVector vecTurnResistance;
 } tBoatHandlingData;
 
+#define FIRST_BIKE_HANDLING 162  // the bikes' handling ids follow the cars' (from GetBikePointer's code)
+
 class cHandlingDataMgr
 {
 public:
@@ -407,13 +409,13 @@ private:
 public:
     cHandlingDataMgr();
     void Initialise();
-    tHandlingData *GetPointer(uint8 vehicle);
-    tBikeHandlingData *GetBikePointer(uint8 bike);
+    tHandlingData *GetPointer(uint8 vehicle) { return &m_aHandlingData[vehicle]; }
+    tBikeHandlingData *GetBikePointer(uint8 bike) { return &m_aBikeHandlingData[bike - FIRST_BIKE_HANDLING]; }
     void ConvertBikeDataToWorldUnits(tBikeHandlingData *pBikeHand);
     void ConvertBikeDataToGameUnits(tBikeHandlingData *pBikeHand);
     tFlyingHandlingData *GetFlyingPointer(uint8 plane);
     tBoatHandlingData *GetBoatPointer(uint8 boat);
-    bool IsFrontWheelDrive(uint8 vehicle);
-    bool IsRearWheelDrive(uint8 vehicle);
+    bool IsFrontWheelDrive(uint8 vehicle) { return GetPointer(vehicle)->Transmission.m_nDriveType != 'R'; }
+    bool IsRearWheelDrive(uint8 vehicle) { return GetPointer(vehicle)->Transmission.m_nDriveType != 'F'; }
     int32 GetHandlingId(const char *pName);
 };

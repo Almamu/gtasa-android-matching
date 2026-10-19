@@ -69,14 +69,14 @@ public:
     void SetTextureAndModel(const char *pTex, const char *pModel, int32 texType);
     void SetModel(uint32 model, int32 modelType);
     void SetModel(const char *pModel, int32 modelType);
-    uint32 GetModel(int32 model) const;
-    uint32 GetTexture(int32 tex) const;
-    uint32 *GetModelKeyArray();
-    uint32 *GetTextureKeyArray();
-    void SetFatStat(float value);
-    float GetFatStat() const;
-    void SetStrengthStat(float value);
-    float GetStrengthStat() const;
+    uint32 GetModel(int32 model) const { return modelsKeyArray[model]; }
+    uint32 GetTexture(int32 tex) const { return texturesKeyArray[tex]; }
+    uint32 *GetModelKeyArray() { return modelsKeyArray; }
+    uint32 *GetTextureKeyArray() { return texturesKeyArray; }
+    void SetFatStat(float value) { m_fatStat = value; }
+    float GetFatStat() const { return m_fatStat; }
+    void SetStrengthStat(float value) { m_strengthStat = value; }
+    float GetStrengthStat() const { return m_strengthStat; }
     bool GetIsWearingBalaclava();
     bool HasVisibleNewHairCut(int nType);
     bool HasVisibleTattoo();

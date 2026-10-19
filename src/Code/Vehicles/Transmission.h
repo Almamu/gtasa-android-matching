@@ -28,8 +28,8 @@ public:
     void InitGearRatios();
     float CalculateDriveAcceleration(const float &fThrottleSetting, uint8 &nCurrentGear, float &fGearChangeCount, const float &v, float *pEngineRevs, float *pEngineForce, uint8 nDriveWheelsOnGround, uint8 nFasterCheat);
     void CalculateGearForSimpleCar(float CurrentVel, uint8 &nCurrentGear);
-    float GetGearMaxVel(uint8 Gear);
-    float GetGearChangeUpVel(uint8 Gear);
-    float GetGearChangeDownVel(uint8 Gear);
+    float GetGearMaxVel(uint8 Gear) { return m_GearRatio[Gear].fMaxVelocity; }
+    float GetGearChangeUpVel(uint8 Gear) { return m_GearRatio[Gear].fChangeUpVelocity; }
+    float GetGearChangeDownVel(uint8 Gear) { return m_GearRatio[Gear].fChangeDownVelocity; }
     void DisplayGearRatios();
 };

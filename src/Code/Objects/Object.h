@@ -99,9 +99,9 @@ public:
     virtual void CreateRwObject();  // vtable 8
     void Init();
     Bool8 CanBeDeleted();
-    CDummyObject *GetRelatedDummy();
+    CDummyObject *GetRelatedDummy() { return m_pRelatedDummy; }
     void SetRelatedDummy(CDummyObject *pDummy);
-    void SetDamageEffect(int nEffect);
+    void SetDamageEffect(int nEffect) { m_nCollisionDamageEffect = nEffect; }
     virtual void ProcessControl();  // vtable 11
     void ProcessControlLogic();
     virtual void PreRender();  // vtable 18
@@ -118,7 +118,7 @@ public:
     void GetLightingFromCollisionBelow();
     bool8 TryToExplode();
     void Explode();
-    bool8 IsObjectDamaged();
+    bool8 IsObjectDamaged() { return m_nFlags.bRenderDamaged || !m_nFlags.bIsVisible; }
     void SetObjectTargettable(Bool8 bTargettable);
     Bool8 CanBeTargetted();
     virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation);  // vtable 15
@@ -130,7 +130,7 @@ public:
     void SetRemapTexture(RwTexture *pTexture, const char *txdName);
     void AddToControlCodeList();
     void RemoveFromControlCodeList();
-    void SetObjectScale(float scale);
+    void SetObjectScale(float scale) { m_fScale = scale; }
     float GetRopeHeight();
     void SetRopeHeight(float Val);
     CPhysical *GetObjectCarriedWithRope();
