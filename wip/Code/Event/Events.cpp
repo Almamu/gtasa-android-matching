@@ -970,8 +970,9 @@ void CPedDamageResponseCalculator::AccountForPedDamageStats(CPed *pVictim, CPedD
         if (CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER && m_eWeaponUsed != WEAPONTYPE_EXPLOSION && !bStealthKill)
             m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
     }
-    else if ((pVictim && pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() && CPedIntelligence::AreFriends(*pVictim, *(CPed *)m_pInflictor))
-          || (m_pInflictor && m_pInflictor->GetIsTypePed() && pVictim->GetCharCreatedBy() == 2 && CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER && m_eWeaponUsed != WEAPONTYPE_EXPLOSION))
+    else if (pVictim && pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed() && CPedIntelligence::AreFriends(*pVictim, *(CPed *)m_pInflictor))
+        m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
+    else if (m_pInflictor && m_pInflictor->GetIsTypePed() && pVictim->GetCharCreatedBy() == 2 && CPedGroups::AreInSameGroup(pVictim, (CPed *)m_pInflictor) && m_eWeaponUsed != WEAPONTYPE_FLAMETHROWER && m_eWeaponUsed != WEAPONTYPE_EXPLOSION)
         m_fRawDamage = CMaths::Min(m_fRawDamage * 0.1f, 12.5f);
 }
 
