@@ -70,12 +70,15 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
 | `tools/chunks.py [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. See `docs/workflow.md` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
-| `tools/graft.py compiled.o piece.o out.o` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`) |
+| `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
 | `tools/zipmember.py URL MEMBER OUT` | Fetch one file from a remote zip with HTTP range reads |
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
-| `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. See `docs/headers.md` |
+| `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. `--check-src src` checks the hand-written headers instead. See `docs/headers.md` |
+| `tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]` | Where each function was defined: inline in a header (and the line) or out of line in a `.cpp` |
+| `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
+| `tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3]` | The smallest original functions that inlined each inline function: test cases for its body |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
 ## Gotchas

@@ -2,6 +2,82 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
+## 2026-10-20 (night): Functions taken from the original
+
+**Done**
+
+- `config/nonmatching.csv` + `graft.py --from-piece`: a decompiled unit can go under `src/` with a same-size function
+  that doesn't match yet; the build takes that function from the piece (bytes, relocations, mapping symbols, unwind
+  entry). `make diff` reports such functions separately. Validated with `Code/Maths/Matrix.cpp` (47/48 from source,
+  `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` from the original): the library is identical. All six
+  `Code/Maths` units now build from `src/`.
+
+**Learned**
+
+- Function order in an object is LLVM's creation order (first reference or definition), so definitions must follow
+  the original's source order (DWARF line numbers) for the layout to match; `funcdiff.py` can't see layout.
+
+- Digging into `DecompressIntoFullMatrix` (headers.md, the open item): the instruction-selection scheduler places
+  the up vector's copy after `Reorthogonalise`'s loads; IR order and debug intrinsics don't matter; volatile loads
+  land where the original's are. A way to look at a function's machine code after every pass: compile its IR with
+  `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=NAME`.
+
+- **`DecompressIntoFullMatrix` matches** with an empty memory barrier after reading the cross product's components
+  (a stand-in for whatever the original had there; it emits no code). All 48 functions of `Matrix.cpp` and all six
+  `Code/Maths` units now match from source; `config/nonmatching.csv` is empty again.
+
+**Next**
+
+- Merge #201 and #202, close #1 and #143; header chunk #2 (RenderWare types).
+
+## 2026-10-20 (evening): Operand order, and a permuter
+
+**Done**
+
+- `Quaternion.cpp` matches (9/9) and builds from source; `Matrix.cpp` is at 47/48 in `wip/` (left:
+  `CCompressedMatrixNotAligned::DecompressIntoFullMatrix`). Five of the six `Code/Maths` units now build the identical
+  library.
+- `tools/permuter.py`: hill-climbs the order of a block of statements against the original.
+
+**Learned**
+
+- The order of a commutative operation's operands comes from Reassociate's ranks, i.e. from where loads and calls
+  are in the function: that's what the earlier brute force over operand orders couldn't move. Details in
+  [headers.md](headers.md#hand-written-headers).
+- `-(a * b)` vs `-a * b`; the 12-byte copy alignment question is open (headers.md).
+
+**Next**
+
+- `DecompressIntoFullMatrix`, then close #143; header chunk #2 (RenderWare types).
+
+## 2026-10-20 (later): Maths headers (#1) and the maths units (#143)
+
+**Done**
+
+- **#1, PR #201:** hand-written maths headers (`Maths.h`, `Vector.h`, `Vector2D.h`, `Rect.h`, `matrix.h`,
+  `Quaternion.h`) and the RenderWare types they need; all pass the new `dwarf2h.py --check-src`. New tools:
+  `defsites.py` (where each function was defined: inline in a header, or out of line) and `inline_users.py` (the
+  smallest functions that inlined each inline, to test its shape). See [headers.md](headers.md#hand-written-headers).
+- **#143 (stacked on #1):** `Maths.cpp`, `Rect.cpp`, `Vector.cpp` and `EulerAng.cpp` match and build into the
+  identical library. `Quaternion.cpp` matches 8/9 functions (not `Set(float, float, float)`), `Matrix.cpp` 40/48
+  (not `RotateX/Y/Z`, `SetRotate(float, float, float)`, `Rotate`, `Reorthogonalise`, `ForceUpVector`,
+  `DecompressIntoFullMatrix`); both wait in `wip/Code/Maths/`.
+- Header fixes found through them: `CMatrix()` inline, `InitSlerp` inline (and its `!= 0` test), `<stddef.h>` in
+  `matrix.h`, `RwMatrixUpdate`/`RwMatrixDestroy` declared in `bamatrix.h`.
+
+**Learned**
+
+- See [headers.md](headers.md#hand-written-headers): `DW_AT_inline` isn't the `inline` keyword; float operation
+  order follows the source; commutative operand order doesn't; `memmove` vs `memcpy`; Shoemake's Euler code.
+- Brute force over statement orders and operand orders (thousands of compiles, minutes each) didn't crack
+  `CQuaternion::Set(float, float, float)` or `CMatrix::RotateY`: the difference is in some other structure. The
+  Rotate functions are the re3 shape up to the order of four multiplies' operands.
+
+**Next**
+
+- The open functions in `wip/` (a different approach: compare the LLVM IR shapes that give each schedule).
+- The other header chunks (#2 RenderWare types, #3 entities, ...).
+
 ## 2026-10-20: The chunk issues
 
 **Done**

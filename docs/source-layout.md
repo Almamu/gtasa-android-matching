@@ -199,6 +199,14 @@ byte-identical again. The first units: `src/Code/Collision/ColLine.cpp`, and `sr
 whose inline `GetHeader()` copy ld discards in favour of an earlier piece's group, as in the original (a unit's
 discarded copies show in its piece's `.debug_frame` as FDEs at address 0, and in the link map).
 
+**Functions that don't match yet** can be taken from the piece: `config/nonmatching.csv` lists them, and
+`tools/graft.py --from-piece` replaces the compiled function's bytes, relocations (mapped by symbol name), mapping
+symbols (and renames the unit's other mapping symbols after the original's, so their numbering stays the same) and
+inline unwind entry with the piece's. The compiled function must have the original's size; the unit's other
+functions must match, and be defined in an order that lays them out as the original (see
+[headers.md](headers.md#hand-written-headers)). First use: `CCompressedMatrixNotAligned::DecompressIntoFullMatrix`
+in `Code/Maths/Matrix.cpp`.
+
 The headers under `src/` are hand-written at the original paths and partial: declarations are added as units need
 them, with the generated ones ([headers.md](headers.md)) as the reference. What's inline matters: `CVector()` had to
 be an empty inline constructor, or `CColLine`'s constructor calls it. `tools/funcdiff.py` checks a unit's code

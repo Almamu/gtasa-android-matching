@@ -1,0 +1,163 @@
+#pragma once
+
+#include <stddef.h>
+#include "../Core/dma.h"
+#include "../../RWMBR/SDK/src/plcore/bamatrix.h"
+#include "Vector.h"
+
+class CMatrix;
+class CQuaternion;
+
+typedef uint32 fakePtr;
+
+// CMatrix as saved: the pointer stored as a plain 32-bit value
+struct CMatrixSerialize
+{
+    float xx, yx, zx, wx;
+    float xy, yy, zy, wy;
+    float xz, yz, zz, wz;
+    float tx, ty, tz, tw;
+    fakePtr m_pRwMat;
+    bool m_owner;
+
+    const CVector &GetTranslate();
+    CMatrixSerialize &operator=(const CMatrix &m);
+};
+
+class CMatrix
+{
+public:
+    float xx, yx, zx, pad1;  // right
+    float xy, yy, zy, pad2;  // forward
+    float xz, yz, zz, pad3;  // up
+    float tx, ty, tz, pad4;  // translation
+    RwMatrix *m_pRwMat;
+    uint32 m_owner;
+
+    CMatrix()
+    {
+        m_pRwMat = NULL;
+        m_owner = false;
+    }
+    CMatrix(const CMatrix &);
+    CMatrix(const CMatrixSerialize &);
+    CMatrix(float, float, float);
+    CMatrix(RwMatrix *, bool);
+    explicit CMatrix(float);
+    ~CMatrix();
+
+    void Attach(RwMatrix *pRwMat, bool owner);
+    void AttachRW(RwMatrix *pRwMat, bool owner);
+    void Detach();
+    void UpdateRW() const;
+    void Update();
+    void UpdateRwMatrix(RwMatrix *pRwMatrix) const;
+    void UpdateMatrix(RwMatrix *pMatrix);
+
+    const CVector &GetRight() const;
+    const CVector &GetForward() const;
+    const CVector &GetUp() const;
+    const CVector &GetTranslate() const;
+    CVector &GetRight();
+    CVector &GetForward() { return *(CVector *)&xy; }
+    CVector &GetUp() { return *(CVector *)&xz; }
+    CVector &GetTranslate() { return *(CVector *)&tx; }
+
+    void CopyOnlyMatrix(const CMatrix &m);
+    void SetUnity();
+    void ResetOrientation();
+    void SetScale(float s);
+    void SetScale(float sx, float sy, float sz);
+    void SetScale(const CVector &);
+    void SetTranslate(float tx, float ty, float tz);
+    void SetTranslate(const CVector &v) { SetTranslate(v.x, v.y, v.z); }
+    void SetTranslateOnly(float tx, float ty, float tz);
+    void SetTranslateOnly(const CVector &v) { SetTranslateOnly(v.x, v.y, v.z); }
+    void SetRotateXOnly(float a);
+    void SetRotateYOnly(float a);
+    void SetRotateZOnly(float a);
+    void SetRotateX(float a);
+    void SetRotateY(float a);
+    void SetRotateZ(float a);
+    void SetRotate(float ax, float ay, float az);
+    void SetRotate(const CVector &);
+    void SetRotate(const CQuaternion &q);
+
+    void Scale(float s) { Scale(s, s, s); }
+    void Scale(float sx, float sy, float sz)
+    {
+        xx *= sx;
+        yx *= sx;
+        zx *= sx;
+        xy *= sy;
+        yy *= sy;
+        zy *= sy;
+        xz *= sz;
+        yz *= sz;
+        zz *= sz;
+    }
+    void Scale(const CVector &);
+    void ScaleAll(float);
+    void Translate(float x, float y, float z)
+    {
+        tx += x;
+        ty += y;
+        tz += z;
+    }
+    void Translate(const CVector &v) { Translate(v.x, v.y, v.z); }
+    void RotateX(float a);
+    void RotateY(float a);
+    void RotateZ(float a);
+    void Rotate(float ax, float ay, float az);
+    void Rotate(const CVector &v) { Rotate(v.x, v.y, v.z); }
+
+    void Reorthogonalise();
+    void ForceUpVector(CVector NewUp);
+    void CheckIntegrity();
+    void ConvertToEulerAngles(float &x, float &y, float &z, int32 order);
+    void ConvertFromEulerAngles(float x, float y, float z, int32 order);
+
+    RwMatrix *GetRwMatrix() const { return m_pRwMat; }
+    RwMatrix *CopyToRwMatrix(RwMatrix *pMatrix) const;
+
+    CMatrix &operator=(const CMatrix &m);
+    CMatrix &operator=(const CMatrixSerialize &m);
+    CMatrix &operator*=(const CMatrix &m);
+    CMatrix &operator+=(const CMatrix &m);
+};
+
+// defined in Matrix.cpp
+CMatrix Invert(const CMatrix &m);
+CMatrix &Invert(const CMatrix &m, CMatrix &output);
+CMatrix operator*(const CMatrix &m1, const CMatrix &m2);
+CMatrix operator+(const CMatrix &m1, const CMatrix &m2);
+
+inline CMatrix &CMatrix::operator*=(const CMatrix &m)
+{
+    *this = *this * m;
+    return *this;
+}
+
+class CCompressedMatrixNotAligned
+{
+public:
+    float CoorX;
+    float CoorY;
+    float CoorZ;
+    Int8 Matrix_xx;
+    Int8 Matrix_yx;
+    Int8 Matrix_zx;
+    Int8 Matrix_xy;
+    Int8 Matrix_yy;
+    Int8 Matrix_zy;
+
+    void DecompressIntoFullMatrix(CMatrix &Matrix);
+    void CompressFromFullMatrix(CMatrix &Matrix);
+};
+
+class CCompressedMatrix : public CCompressedMatrixNotAligned
+{
+public:
+    Int8 Pad1;
+    Int8 Pad2;
+};

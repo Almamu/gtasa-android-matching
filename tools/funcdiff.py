@@ -122,20 +122,28 @@ def compare_function(code, mask, candidates):
 
 
 def per_object(theirs, paths):
-    """One line per object: OK, or which of its functions differ."""
+    """One line per object: OK, or which of its functions differ. A line "path<TAB>names" lists functions the
+    build takes from the original (config/nonmatching.csv): they're reported, not counted as matching."""
     bad = 0
-    for path in paths:
+    taken_total = 0
+    for line in paths:
+        path, _, taken = line.partition("\t")
+        taken = taken.split()
         with open(path, "rb") as f:
             ours = object_functions(ELFFile(f))
         wrong = [n for n, (code, mask) in sorted(ours.items())
-                 if not theirs.get(n) or compare_function(code, mask, theirs[n]) is not None]
+                 if n not in taken and (not theirs.get(n) or compare_function(code, mask, theirs[n]) is not None)]
+        taken_total += len(taken)
+        if taken:
+            print(f"   {path}: {', '.join(taken)} taken from the original (config/nonmatching.csv)")
         if wrong:
             bad += 1
             print(f"XX {path}: {len(ours) - len(wrong)}/{len(ours)} functions match; differ: {' '.join(wrong[:8])}"
                   + (" ..." if len(wrong) > 8 else ""))
         else:
-            print(f"OK {path}: {len(ours)} functions")
-    print(f"\n{len(paths) - bad}/{len(paths)} objects match")
+            print(f"OK {path}: {len(ours) - len(taken)} functions" + (f" (+{len(taken)} from the original)" if taken else ""))
+    print(f"\n{len(paths) - bad}/{len(paths)} objects match" +
+          (f"; {taken_total} functions taken from the original" if taken_total else ""))
     return 1 if bad else 0
 
 

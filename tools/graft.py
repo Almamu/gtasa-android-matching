@@ -11,6 +11,11 @@ pointing into them, first, as every game object of the original has them. Also f
 symbol (the original's objects had none: ld named them after their paths) and .note.GNU-stack.
 
 Nothing here checks that the code matches: the build's compare and tools/funcdiff.py do.
+
+--from-piece MANGLED (repeatable; config/nonmatching.csv via the Makefile) takes a function the source doesn't match
+yet from the piece instead: its bytes, its relocations, the mapping symbols inside it and its unwind entry. The
+compiled function must have the original's size, so nothing around it moves (calls between the unit's functions
+are already resolved); its source stays in the unit, as the best attempt so far.
 """
 import sys
 
@@ -24,9 +29,120 @@ def is_debug(name):
     return name.startswith(".debug")
 
 
-def graft(compiled, piece, out):
+def functions(secs, syms):
+    """[(section index, start, end, name)] of the defined functions."""
+    return sorted((s.shndx, s.value & ~1, (s.value & ~1) + s.size, s.name) for s in syms
+                  if s.type == ew.STT_FUNC and 0 < s.shndx < ew.SHN_ABS and s.size)
+
+
+def place(funcs, shndx, value):
+    """(function name, offset in it) of a code address, or None."""
+    for sec, a, b, name in funcs:
+        if sec == shndx and a <= value < b:
+            return name, value - a
+    return None
+
+
+def prel31(word):
+    return ((word & 0x7FFFFFFF) ^ 0x40000000) - 0x40000000
+
+
+def unwind_entries(secs, relocs, text):
+    """{function offset in text: (exidx section, entry offset)} of the unwind index sections linked to text."""
+    out = {}
+    for sec in secs:
+        if sec.type != ew.SHT_ARM_EXIDX or sec.link != text:
+            continue
+        for off, typ, _ in relocs.get(sec.index, ()):
+            if typ == ew.R_ARM_PREL31 and off % 8 == 0:
+                word = int.from_bytes(sec.data[off:off + 4], "little")
+                out[prel31(word)] = (sec, off)
+    return out
+
+
+def take_from_piece(name, c_secs, c_syms, c_relocs, p_secs, p_syms, p_relocs):
+    """Put the piece's copy of function `name` in place of the compiled one (see the module docstring)."""
+    def func(syms):
+        return next((s for s in syms if s.name == name and s.type == ew.STT_FUNC and 0 < s.shndx < ew.SHN_ABS), None)
+    cf, pf = func(c_syms), func(p_syms)
+    if cf is None or pf is None:
+        raise ValueError(f"{name}: not defined in both the compiled object and the piece")
+    if cf.size != pf.size:
+        raise ValueError(f"{name}: compiled {cf.size} bytes, original {pf.size}: only a same-size function can be "
+                         f"taken from the piece")
+    c_off, p_off, size = cf.value & ~1, pf.value & ~1, cf.size
+    csec, psec = c_secs[cf.shndx], p_secs[pf.shndx]
+    csec.data = bytearray(csec.data)
+    csec.data[c_off:c_off + size] = psec.data[p_off:p_off + size]
+    # relocations: the piece's, against the compiled object's symbols of the same names
+    by_name = {s.name: s.index for s in c_syms if s.bind != ew.STB_LOCAL and s.name}
+    kept = [r for r in c_relocs.get(csec.index, []) if not c_off <= r[0] < c_off + size]
+    for off, typ, sym in p_relocs.get(psec.index, []):
+        if not p_off <= off < p_off + size:
+            continue
+        ps = p_syms[sym]
+        if ps.bind == ew.STB_LOCAL or not ps.name:
+            raise ValueError(f"{name}: a relocation against a local symbol, not supported")
+        if ps.name not in by_name:
+            new = ew.InputSymbol(len(c_syms), ps.name, 0, 0, ew.STT_NOTYPE, ps.bind, 0, ew.SHN_UNDEF)
+            c_syms.append(new)
+            by_name[ps.name] = new.index
+        kept.append((off - p_off + c_off, typ, by_name[ps.name]))
+    c_relocs[csec.index] = sorted(kept)
+    # unwind entry: the original's, if it differs (inline entries only)
+    c_entry = unwind_entries(c_secs, c_relocs, csec.index).get(c_off)
+    p_entry = unwind_entries(p_secs, p_relocs, psec.index).get(p_off)
+    if c_entry and p_entry:
+        (cs, co), (ps_, po) = c_entry, p_entry
+        cw, pw = cs.data[co + 4:co + 8], ps_.data[po + 4:po + 8]
+        if cw != pw:
+            pv = int.from_bytes(pw, "little")
+            if pv != 1 and not pv & 0x80000000:
+                raise ValueError(f"{name}: its unwind entry is in .ARM.extab, not supported")
+            cs.data = bytearray(cs.data)
+            cs.data[co + 4:co + 8] = pw
+            c_relocs[cs.index] = [r for r in c_relocs.get(cs.index, []) if r[0] != co + 4]
+    return csec.index, c_off, size, psec.index, p_off
+
+
+def mapping_symbols(c_secs, c_syms, p_syms, taken):
+    """The compiled object's locals other than mapping symbols, then mapping symbols named and placed as the
+    piece's: a function taken from the piece gets the piece's, and the others are renamed after the piece's at the
+    same place, so the numbering in the names stays the original's. Returns [(InputSymbol, name)] in the piece's
+    order, for the locals in code sections."""
+    c_funcs, p_funcs = functions(c_secs, c_syms), functions(None, p_syms)
+    p_maps = {}
+    for s in p_syms:
+        if s.bind == ew.STB_LOCAL and s.name.startswith("$"):
+            where = place(p_funcs, s.shndx, s.value)
+            if where:
+                p_maps[where] = s
+    order = {s.name: i for i, s in enumerate(p_syms)}
+    out = []
+    for s in c_syms[1:]:
+        if s.bind != ew.STB_LOCAL or not s.name.startswith("$"):
+            continue
+        where = place(c_funcs, s.shndx, s.value)
+        if where is None:
+            out.append((s, s.name))
+            continue
+        if any(where[0] == t for t in taken):
+            continue  # replaced by the piece's below
+        p = p_maps.get(where)
+        out.append((s, p.name if p else s.name))
+    c_start = {n: (sec, a) for sec, a, _, n in c_funcs}
+    for (fname, rel), p in p_maps.items():
+        if fname in taken:
+            sec, a = c_start[fname]
+            out.append((ew.InputSymbol(None, p.name, a + rel, 0, p.type, ew.STB_LOCAL, p.other, sec), p.name))
+    return sorted(out, key=lambda x: order.get(x[1], len(order)))
+
+
+def graft(compiled, piece, out, from_piece=()):
     c_flags, c_secs, c_syms, c_relocs = ew.read_object(compiled)
-    p_flags, p_secs, p_syms, _ = ew.read_object(piece)
+    p_flags, p_secs, p_syms, p_relocs = ew.read_object(piece)
+    for name in from_piece:
+        take_from_piece(name, c_secs, c_syms, c_relocs, p_secs, p_syms, p_relocs)
     w = ew.ObjectWriter(p_flags)
 
     def keep(sec):
@@ -59,15 +175,23 @@ def graft(compiled, piece, out):
         if s.bind == ew.STB_LOCAL and s.type != ew.STT_SECTION and s.shndx in from_piece \
                 and is_debug(p_secs[s.shndx].name):
             w.symbol(s.name, s.value, s.size, s.type, s.bind, s.other, from_piece[s.shndx])
-    for s in c_syms[1:]:
-        if s.type == ew.STT_FILE:
-            continue
+    def section_of(s):
         if s.shndx in (ew.SHN_UNDEF, ew.SHN_ABS, ew.SHN_COMMON):
-            sec = s.shndx
-        elif s.shndx in made:
-            sec = made[s.shndx]
-        else:
-            continue  # in a debug or dropped section
+            return s.shndx
+        return made.get(s.shndx)  # None: in a debug or dropped section
+
+    maps = mapping_symbols(c_secs, c_syms, p_syms, set(from_piece)) if from_piece else None
+    for s in c_syms[1:]:
+        if s.type == ew.STT_FILE or (maps is not None and s.bind == ew.STB_LOCAL and s.name.startswith("$")):
+            continue
+        if s.bind != ew.STB_LOCAL and maps is not None:  # the mapping symbols come before the first global
+            for m, mname in maps:
+                if section_of(m) is not None:
+                    w.symbol(mname, m.value, m.size, m.type, m.bind, m.other, section_of(m))
+            maps = None
+        sec = section_of(s)
+        if sec is None:
+            continue
         if s.type == ew.STT_SECTION:
             syms[s.index] = w.section_symbol(sec)
         else:
@@ -88,6 +212,11 @@ def graft(compiled, piece, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        sys.exit(__doc__.split("\n\n")[1])
-    graft(*sys.argv[1:4])
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("compiled")
+    ap.add_argument("piece")
+    ap.add_argument("out")
+    ap.add_argument("--from-piece", action="append", default=[], metavar="MANGLED")
+    args = ap.parse_args()
+    graft(args.compiled, args.piece, args.out, args.from_piece)

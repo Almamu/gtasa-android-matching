@@ -112,6 +112,83 @@ The 12 headers that don't compile:
 The one layout failure is OpenAL Soft's `ALsource` (`Hrtf` and later members are at the wrong offsets). OpenAL Soft is
 built from upstream with its own headers. Cause **unconfirmed**; probably how its `ALIGN(16)` members were declared.
 
+## Hand-written headers
+
+The source headers under `src/` are written by hand at the original paths, partial (what units need so far), with
+the generated ones as the reference. Tools for them:
+
+```sh
+python tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so --check-src src [--only Maths]   # compile + layout checks
+python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]              # where functions were defined
+python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3]                # smallest users of inlines
+```
+
+- `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
+  types it defines.
+- **Where a function was defined** is in the DWARF: a definition DIE that points at its declaration
+  (`DW_AT_specification`) carries its own file and line when they differ, and none when it was defined in the class
+  body. So `defsites.py` tells inline-in-the-header (and the line) from out-of-line in a `.cpp`, which decides what
+  a header must define. Functions no unit defines were never used and don't matter for matching.
+- **Inline bodies can only be checked through their users**: none of the maths inlines exists out of line in the
+  original. `inline_users.py` lists the smallest functions that inlined each one; reproducing one checks the inline's
+  shape, and reading its disassembly often settles it (constants, operand order).
+- File names keep the original case even where the original's own `#include`s disagree (it was built on Windows):
+  `matrix.h` is lower case, `Quaternion.h` is not (`quaternion.h` in some units' DWARF).
+
+**Maths headers (issue #1).** `Maths.h`, `Vector.h`, `Vector2D.h`, `Rect.h`, `matrix.h`, `Quaternion.h`, and the
+RenderWare types they use (`ostypes.h`, `batypes.h`, `bamatrix.h`, `rtquat.h`); all pass `--check-src`. Inline
+bodies **confirmed** from their users' code: `CRect::Init` (left/bottom `1e6`, top/right `-1e6`),
+`CMaths::SinTabel`/`CosTabel` (`ms_SinTable[(UInt8)(a * 256 / TWOPI [+ 64])]`), `Abs` (`fabsf`), `Max` (`vmax`
+from `a > b ? a : b`), `MultNorm` (`a * b`), `RecipSqrt(f)` calling `RecipSqrt(1, f)` = `n / Sqrt(d)`; and
+`CVector()` empty (`ColLine`). Then through the `Code/Maths` units (#143): `CMatrix()` is inline (clears
+`m_pRwMat`/`m_owner`), `InitSlerp` tests `*pTheta != 0.0f` (with `== 0` the compiler merges it with `Slerp`'s test),
+`CQuaternion::Copy`, `DotProduct`s, `CMaths::Min`, `RecipSqrt`, `MagnitudeSqr`, `GetForward`/`GetUp`/`GetTranslate`.
+The rest are **unconfirmed**: the usual shapes, to be checked as units use them.
+
+Learned on the way (they apply to all units):
+
+- `DW_AT_inline` on a function defined in a `.cpp` means only that it was inlined somewhere in that unit, not
+  that it was declared `inline`: such functions are ordinary global symbols too (`CMatrix::Attach`).
+- **Without fast-math the compiler keeps the source's order of floating-point operations**, so `tx + a + b + c`
+  and `a + b + c + tx` differ, and whether a value goes through a local (`CVector r; r.x = ...; return r;`) changes
+  the schedule. Loads and stores through pointers that may alias also stay in source order, which gives the
+  statement order away.
+- **Operand order comes from LLVM's Reassociate pass**, even without fast-math: it orders the operands of every
+  commutative operation by rank, lowest first, ties keeping the source order. A load's or call's rank is its
+  position in the function; an arithmetic result ranks one above its highest operand. So the order of the operands
+  in the original's code says where its loads and calls were: `CMatrix::RotateY` matched once `cos` came first,
+  then the x components were read, then `sin`, then the z components. `tools/permuter.py` searches such orders
+  automatically (statements between `// PERMUTE BEGIN`/`END` lines, scored by differing instructions); it found
+  `CMatrix::Rotate` and `CQuaternion::Set(float, float, float)` in minutes. The orders it finds compile identically
+  but aren't necessarily the original's.
+- **Function order in the object is LLVM's creation order**: a function is created when it's first referenced (a
+  call, even one that gets inlined) or defined, so one used before its definition lands right after its first user.
+  A unit's functions must therefore be defined in the original's source order (its DWARF line numbers, from
+  `tools/defsites.py`) to get the original's layout: `funcdiff.py` compares functions one by one and can't see it,
+  but `make` does.
+- `-(a * b)` and `-a * b` differ: the first folds into a subtraction where it's added, the second gives `vnmul`.
+- A `memcpy` and a `memmove` of the same 64 bytes compile differently when inlined after other stores; `CMatrix`'s
+  assignment copies with `memmove`.
+- **A 12-byte struct copy is never `ldm`/`stm`**: with NEON, `memcpy` of 12 bytes is lowered as 8+4 (`vldr d16`),
+  and CodeGenPrepare raises a stack temporary's alignment to 8 for it. Where the original copies 3 words with
+  `ldm`/`stm` (7 places after a `CrossProduct` call, e.g. `CVehicleRecording::RestoreInfoForMatrix`), the source
+  copied component by component (`m.xz = up.x; ...`), which InstCombine turns into integer moves and the
+  load/store optimizer merges. **Open:** in `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` that shape
+  leaves 22 instructions different: the DAG scheduler puts the `ldm` after the inlined `Reorthogonalise`'s first
+  loads; no statement order, copy spelling or writing `Reorthogonalise` out changes it (`-mllvm -enable-misched=false`
+  doesn't either; it's the instruction-selection scheduler). Dumping the machine code after each pass
+  (`-mllvm -print-after-all -mllvm -filter-print-funcs=...`, on IR compiled with `-Xclang -disable-llvm-passes`)
+  confirms it: right after instruction selection the six float loads already follow the call and the copy's loads
+  come much later; the later passes keep that order. Reordering the IR changes nothing, nor does dropping the
+  `llvm.dbg.value` calls; making the copy's loads `volatile` puts them where the original has them (but as three
+  `ldr`s), so the original's loads probably had an ordering constraint ours lack. **Solved**: an empty memory barrier
+  (`__asm__ volatile("" ::: "memory")`) right after reading the vector's components reproduces the function exactly.
+  It emits no code; it only stops the compiler moving memory accesses across it. What the original had there is
+  unknown, so the source marks it as a stand-in. When `volatile` puts something in the right place but in the wrong
+  form, try a barrier.
+- `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
+  `EulSafe`/`EulNext` string macros and all.
+
 ## Next
 
-- Check hand-written headers against the DWARF with the same layout checks.
+- Confirm the maths inlines through the `Code/Maths` units (#143).
