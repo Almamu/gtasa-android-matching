@@ -5,6 +5,7 @@ class CEntryInfoNode;
 class CEntryInfoList
 {
 protected:
+    friend class CEntryInfoNode;
     CEntryInfoNode *m_pHead;
 public:
     CEntryInfoList();

@@ -266,6 +266,17 @@ only: a unit that uses one still compiles (to a call) and must add the body. Lea
 - Constants the code uses aren't always the macros: `CSimpleTransform::GetReverseHeading` adds `3.14159f`, not
   `PI` (3.1415927f); vehicle missions 57-59 can't be replaced; bike handling ids start at 162.
 
+**Core systems (issue #4, PR stacked on #210).** `CPools`, `CTimer`, `CGeneral`, `CWorld`, `CStreaming`, the time,
+weapon and LOD model infos, and what they need (`Sector.h`, `PtrList.h`, `EntryInfoNode.h`, `copped.h`); 130
+headers pass `--check-src`, 30/30 vtables match, and every inline function they define has a body. **Confirmed**:
+`CPools::GetPed`/`GetPedRef`; `CGeneral`'s random ranges through `CAEAudioUtility`'s wrappers (the float range
+scales `rand()` by 2^-31, the int range a 16-bit number by 2^-16, `min + (max - min) * ...`); `CStreaming`'s
+resource bases (collision 25000, IPL 25255, animations 25575, scripts 26230) in their users; `CWorld`'s scan code and
+the entry info lists through `CPhysical::CheckCollision_SimpleCar`; the pointer lists through **all of
+`Core/PtrList.cpp`, which matches and builds from source** (part of #131). `CWorld::GetSector` clamps to the grid,
+`GetLodPtrList` doesn't. Friends the DWARF doesn't record are added where the inlines reach protected members
+(`CEntryInfoNode`/`CEntryInfoList`, the pointer lists and nodes, `EndianPointer`/`EndianBuffer`).
+
 ## Next
 
 - Confirm the remaining inlines as units use them; the RenderWare-internal headers with RenderWare's units.
