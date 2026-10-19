@@ -683,6 +683,33 @@ CEvent *CEventDamage::CloneEditable() const
     return new CEventDamage(*this);
 }
 
+CEventDamage &CEventDamage::operator=(const CEventDamage &src)
+{
+    From(src);
+    return *this;
+}
+
+void CEventDamage::From(const CEventDamage &src)
+{
+    m_pInflictor = src.m_pInflictor;
+    if (m_pInflictor)
+        m_pInflictor->RegisterReference(&m_pInflictor);
+    m_nDamageTime = src.m_nDamageTime;
+    m_eWeaponUsed = src.m_eWeaponUsed;
+    m_eHitZone = src.m_eHitZone;
+    m_iPedHitDir = src.m_iPedHitDir;
+    m_bJumpedOutOfMovingCar = src.m_bJumpedOutOfMovingCar;
+    m_pedDamageResponse = src.m_pedDamageResponse;
+    m_nAnimGroup = src.m_nAnimGroup;
+    m_nAnimId = src.m_nAnimId;
+    m_fAnimBlendSpeed = src.m_fAnimBlendSpeed;
+    m_fAnimPlaySpeed = src.m_fAnimPlaySpeed;
+    m_bAnimAdded = src.m_bAnimAdded;
+    m_bFallDown = src.m_bFallDown;
+    m_bWitnessedInVehicle = src.m_bWitnessedInVehicle;
+    m_bStealthMode = src.m_bStealthMode;
+}
+
 CEntity *CEventDamage::GetSourceEntity() const
 {
     if (!m_pInflictor)
@@ -927,6 +954,14 @@ bool CEventPotentialWalkIntoObject::TakesPriorityOver(const CEvent &otherEvent) 
     return true;
 }
 
+CEventPotentialWalkIntoPed::CEventPotentialWalkIntoPed(CPed *pOtherPed, const CVector &vTarget, const int iMoveState)
+{
+    m_vTarget = vTarget;
+    m_pOtherPed = pOtherPed;
+    m_iMoveState = iMoveState;
+    m_pOtherPed->RegisterReference((CEntity **)&m_pOtherPed);
+}
+
 CEventPotentialWalkIntoPed::~CEventPotentialWalkIntoPed()
 {
     if (m_pOtherPed)
@@ -973,12 +1008,29 @@ bool CEventPotentialWalkIntoPed::TakesPriorityOver(const CEvent &otherEvent) con
     return CEvent::TakesPriorityOver(otherEvent);
 }
 
+CEventVehicleHitAndRun::CEventVehicleHitAndRun(CPed *pKnockedDownPed, CVehicle *pInflictor)
+{
+    m_pKnockedDownPed = pKnockedDownPed;
+    m_pInflictor = pInflictor;
+    m_pInflictor->RegisterReference((CEntity **)&m_pInflictor);
+    m_pKnockedDownPed->RegisterReference((CEntity **)&m_pKnockedDownPed);
+}
+
 CEventVehicleHitAndRun::~CEventVehicleHitAndRun()
 {
     if (m_pInflictor)
         m_pInflictor->CleanUpOldReference((CEntity **)&m_pInflictor);
     if (m_pKnockedDownPed)
         m_pKnockedDownPed->CleanUpOldReference((CEntity **)&m_pKnockedDownPed);
+}
+
+CEventPedEnteredMyVehicle::CEventPedEnteredMyVehicle(const CPed *pPedThatEnteredVehicle, const CVehicle *pVehicle, const int iTargetDoor)
+{
+    m_pPedThatEnteredVehicle = (CPed *)pPedThatEnteredVehicle;
+    m_pVehicle = (CVehicle *)pVehicle;
+    m_iTargetDoor = iTargetDoor;
+    m_pPedThatEnteredVehicle->RegisterReference((CEntity **)&m_pPedThatEnteredVehicle);
+    m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
 }
 
 CEventPedEnteredMyVehicle::~CEventPedEnteredMyVehicle()
@@ -996,6 +1048,10 @@ bool CEventPedEnteredMyVehicle::AffectsPed(CPed *pPed) const
     return false;
 }
 
+CEventRevived::CEventRevived()
+{
+}
+
 CEventRevived::~CEventRevived()
 {
 }
@@ -1007,6 +1063,14 @@ bool CEventRevived::AffectsPed(CPed *pPed) const
     return !pPed->IsAlive();
 }
 
+CEventChatPartner::CEventChatPartner(const bool bIsLeader, CPed *pOtherPed)
+{
+    m_bIsLeader = bIsLeader;
+    m_pOtherPed = pOtherPed;
+    if (m_pOtherPed)
+        m_pOtherPed->RegisterReference((CEntity **)&m_pOtherPed);
+}
+
 CEventChatPartner::~CEventChatPartner()
 {
     if (m_pOtherPed)
@@ -1016,6 +1080,13 @@ CEventChatPartner::~CEventChatPartner()
 bool CEventChatPartner::AffectsPed(CPed *pPed) const
 {
     return pPed->IsAlive() && m_pOtherPed;
+}
+
+CEventSexyPed::CEventSexyPed(CPed *pSexyPed)
+{
+    m_pSexyPed = pSexyPed;
+    if (m_pSexyPed)
+        m_pSexyPed->RegisterReference((CEntity **)&m_pSexyPed);
 }
 
 CEventSexyPed::~CEventSexyPed()
@@ -1048,6 +1119,13 @@ bool CEventSexyPed::AffectsPed(CPed *pPed) const
     return true;
 }
 
+CEventSexyVehicle::CEventSexyVehicle(CVehicle *pSexyVehicle)
+{
+    m_pSexyVehicle = pSexyVehicle;
+    if (m_pSexyVehicle)
+        m_pSexyVehicle->RegisterReference((CEntity **)&m_pSexyVehicle);
+}
+
 CEventSexyVehicle::~CEventSexyVehicle()
 {
     if (m_pSexyVehicle)
@@ -1057,6 +1135,13 @@ CEventSexyVehicle::~CEventSexyVehicle()
 bool CEventSexyVehicle::AffectsPed(CPed *pPed) const
 {
     return pPed->IsAlive() && m_pSexyVehicle;
+}
+
+CEventPedToChase::CEventPedToChase(CPed *pPedToChase)
+{
+    m_pPedToChase = pPedToChase;
+    if (m_pPedToChase)
+        m_pPedToChase->RegisterReference((CEntity **)&m_pPedToChase);
 }
 
 CEventPedToChase::~CEventPedToChase()
@@ -1070,6 +1155,13 @@ bool CEventPedToChase::AffectsPed(CPed *pPed) const
     return pPed->IsAlive();
 }
 
+CEventPedToFlee::CEventPedToFlee(CPed *pPedToFlee)
+{
+    m_pPedToFlee = pPedToFlee;
+    if (m_pPedToFlee)
+        m_pPedToFlee->RegisterReference((CEntity **)&m_pPedToFlee);
+}
+
 CEventPedToFlee::~CEventPedToFlee()
 {
     if (m_pPedToFlee)
@@ -1081,10 +1173,26 @@ bool CEventPedToFlee::AffectsPed(CPed *pPed) const
     return pPed->IsAlive();
 }
 
+CEventAttractor::CEventAttractor(C2dEffect *pEffect, CEntity *pEntity, const bool8 forceUse)
+{
+    m_pEffect = pEffect;
+    m_pEntity = pEntity;
+    m_forceUse = forceUse;
+    if (m_pEntity)
+        m_pEntity->RegisterReference(&m_pEntity);
+}
+
 CEventAttractor::~CEventAttractor()
 {
     if (m_pEntity)
         m_pEntity->CleanUpOldReference(&m_pEntity);
+}
+
+CEventVehicleToSteal::CEventVehicleToSteal(CVehicle *pVehicle)
+{
+    m_pVehicle = pVehicle;
+    if (m_pVehicle)
+        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
 }
 
 CEventVehicleToSteal::~CEventVehicleToSteal()
@@ -1115,6 +1223,13 @@ bool CEventVehicleToSteal::AffectsPed(CPed *pPed) const
         return pPed->m_pMyVehicle != m_pVehicle;
     }
     return false;
+}
+
+CEventAcquaintancePed::CEventAcquaintancePed(CPed *pAcquaintancePed)
+{
+    m_pAcquaintancePed = pAcquaintancePed;
+    if (m_pAcquaintancePed)
+        m_pAcquaintancePed->RegisterReference((CEntity **)&m_pAcquaintancePed);
 }
 
 CEventAcquaintancePed::~CEventAcquaintancePed()
@@ -1182,6 +1297,13 @@ bool CEventSeenCop::AffectsPed(CPed *pPed) const
     return false;
 }
 
+CEventVehicleThreat::CEventVehicleThreat(CVehicle *pThreatVehicle)
+{
+    m_pThreatVehicle = pThreatVehicle;
+    if (m_pThreatVehicle)
+        m_pThreatVehicle->RegisterReference((CEntity **)&m_pThreatVehicle);
+}
+
 CEventVehicleThreat::~CEventVehicleThreat()
 {
     if (m_pThreatVehicle)
@@ -1191,6 +1313,69 @@ CEventVehicleThreat::~CEventVehicleThreat()
 bool CEventVehicleThreat::AffectsPed(CPed *pPed) const
 {
     return pPed->IsAlive();
+}
+
+CEventKnockOffBike::CEventKnockOffBike()
+{
+    m_fCollisionImpulse = 0.0f;
+    m_fPedDamage = 0.0f;
+    m_nDownTime = 0;
+    m_pDraggingPed = NULL;
+    m_nDirn = 0;
+    m_bWasDriver = false;
+    m_eWeaponUsed = 0;
+    m_nExitDoor = 0;
+    m_pVehicle = NULL;
+}
+
+CEventKnockOffBike::CEventKnockOffBike(CVehicle *pVehicle, const CVector &vecSpeed, const CVector &vecNorm, const float fImpulse, const float fPedDamage, const eWeaponType nWeaponType, const int8 nDirn, const int nDownTime, CPed *pDraggingPed, const bool bWasDriver, const bool bForce)
+{
+    m_vecColSpeed = vecSpeed;
+    m_vecColNormal = vecNorm;
+    m_fCollisionImpulse = fImpulse;
+    m_fPedDamage = fPedDamage;
+    m_nDownTime = nDownTime;
+    m_pDraggingPed = pDraggingPed;
+    m_nDirn = nDirn;
+    m_bWasDriver = bWasDriver;
+    m_bForce = bForce;
+    m_eWeaponUsed = nWeaponType;
+    m_nExitDoor = 0;
+    m_pVehicle = pVehicle;
+    if (m_pVehicle)
+        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
+    if (m_pDraggingPed)
+        m_pDraggingPed->RegisterReference((CEntity **)&m_pDraggingPed);
+}
+
+CEventKnockOffBike::CEventKnockOffBike(const CEventKnockOffBike &src)
+{
+    From(src);
+}
+
+CEventKnockOffBike &CEventKnockOffBike::operator=(const CEventKnockOffBike &src)
+{
+    From(src);
+    return *this;
+}
+
+void CEventKnockOffBike::From(const CEventKnockOffBike &src)
+{
+    m_pVehicle = src.m_pVehicle;
+    m_vecColSpeed = src.m_vecColSpeed;
+    m_vecColNormal = src.m_vecColNormal;
+    m_fCollisionImpulse = src.m_fCollisionImpulse;
+    m_fPedDamage = src.m_fPedDamage;
+    m_eWeaponUsed = src.m_eWeaponUsed;
+    m_nDirn = src.m_nDirn;
+    m_nDownTime = src.m_nDownTime;
+    m_pDraggingPed = src.m_pDraggingPed;
+    m_bWasDriver = src.m_bWasDriver;
+    m_nExitDoor = src.m_nExitDoor;
+    if (m_pVehicle)
+        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
+    if (m_pDraggingPed)
+        m_pDraggingPed->RegisterReference((CEntity **)&m_pDraggingPed);
 }
 
 CEventKnockOffBike::~CEventKnockOffBike()
@@ -1233,6 +1418,13 @@ void CEventKnockOffBike::ReportCriminalEvent(CPed *pPed) const
 {
     if (IsCriminalEvent() && pPed->GetPedType() == PEDTYPE_COP && m_pDraggingPed && m_pDraggingPed->IsPlayer())
         FindPlayerWanted(-1)->RegisterCrime(CRIME_SHOOT_COP, pPed->GetPosition(), (u_native)pPed, false);
+}
+
+CEventGunAimedAt::CEventGunAimedAt(CPed *pAggressorPed)
+{
+    m_pAggressorPed = pAggressorPed;
+    if (m_pAggressorPed)
+        m_pAggressorPed->RegisterReference((CEntity **)&m_pAggressorPed);
 }
 
 CEventGunAimedAt::~CEventGunAimedAt()
@@ -1288,6 +1480,13 @@ void CEventGunAimedAt::ReportCriminalEvent(CPed *pPed) const
 {
     if (IsCriminalEvent())
         CPedType::PoliceDontCareAboutCrimesAgainstPedType(pPed->GetPedType());
+}
+
+CEventScriptCommand::CEventScriptCommand(const int iTaskPriority, CTask *pTask, const bool bAcceptWhenDead)
+{
+    m_iTaskPriority = iTaskPriority;
+    m_pTask = pTask;
+    m_bAcceptWhenDead = bAcceptWhenDead;
 }
 
 CEventScriptCommand::~CEventScriptCommand()
@@ -1355,8 +1554,19 @@ bool CEventInAir::AffectsPed(CPed *pPed) const
     return pPed->IsAlive();
 }
 
+CEventInAir::CEventInAir()
+{
+}
+
 CEventInAir::~CEventInAir()
 {
+}
+
+CEventVehicleDied::CEventVehicleDied(CVehicle *pDeadVehicle)
+{
+    m_pDeadVehicle = pDeadVehicle;
+    m_bLeavingVehicle = false;
+    m_pDeadVehicle->RegisterReference((CEntity **)&m_pDeadVehicle);
 }
 
 CEventVehicleDied::~CEventVehicleDied()
@@ -1467,6 +1677,13 @@ bool CEventOnFire::AffectsPed(CPed *pPed) const
     return pPed->IsAlive();
 }
 
+CEventVehicleOnFire::CEventVehicleOnFire(CVehicle *pVehicleOnFire)
+{
+    m_pVehicleOnFire = pVehicleOnFire;
+    if (m_pVehicleOnFire)
+        m_pVehicleOnFire->RegisterReference((CEntity **)&m_pVehicleOnFire);
+}
+
 CEventVehicleOnFire::~CEventVehicleOnFire()
 {
     if (m_pVehicleOnFire)
@@ -1507,6 +1724,12 @@ bool CEventPotentialWalkIntoBuilding::AffectsPed(CPed *pPed) const
     return true;
 }
 
+CEventHitByWaterCannon::CEventHitByWaterCannon(const CVector &vPos, const CVector &vVel)
+{
+    m_vPos = vPos;
+    m_vVel = vVel;
+}
+
 CEventHitByWaterCannon::~CEventHitByWaterCannon()
 {
 }
@@ -1519,6 +1742,11 @@ bool CEventHitByWaterCannon::AffectsPed(CPed *pPed) const
     if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP)
         return false;
     return true;
+}
+
+CEventInWater::CEventInWater(const float fBuoyancyFraction)
+{
+    m_fBuoyancyFraction = fBuoyancyFraction;
 }
 
 CEventInWater::~CEventInWater()
@@ -1539,6 +1767,13 @@ bool CEventInWater::TakesPriorityOver(const CEvent &otherEvent) const
     if (otherEvent.GetEventType() == CEventTypes::EVENT_KNOCK_OFF_BIKE || otherEvent.GetEventType() == CEventTypes::EVENT_DAMAGE || (otherEvent.GetEventType() == CEventTypes::EVENT_STUCK_IN_AIR && m_fBuoyancyFraction > 1.0f))
         return true;
     return CEvent::TakesPriorityOver(otherEvent);
+}
+
+CEventStuckInAir::CEventStuckInAir(CPed *pPed)
+{
+    m_pPed = pPed;
+    if (m_pPed)
+        m_pPed->RegisterReference((CEntity **)&m_pPed);
 }
 
 CEventStuckInAir::~CEventStuckInAir()
@@ -1596,6 +1831,16 @@ bool CEventPassObject::IsValid(CPed *pPed) const
     return CEvent::IsValid(pPed);
 }
 
+CEventCopCarBeingStolen::CEventCopCarBeingStolen(CPed *pCriminal, CVehicle *pTargetVehicle)
+{
+    m_pCriminal = pCriminal;
+    m_pTargetVehicle = pTargetVehicle;
+    if (m_pCriminal)
+        m_pCriminal->RegisterReference((CEntity **)&m_pCriminal);
+    if (m_pTargetVehicle)
+        m_pTargetVehicle->RegisterReference((CEntity **)&m_pTargetVehicle);
+}
+
 CEventCopCarBeingStolen::~CEventCopCarBeingStolen()
 {
     if (m_pCriminal)
@@ -1609,6 +1854,17 @@ bool CEventCopCarBeingStolen::AffectsPed(CPed *pPed) const
     if (m_pCriminal && m_pTargetVehicle && m_pCriminal->IsAlive() && pPed->IsAlive() && pPed->GetPedType() == PEDTYPE_COP && m_pTargetVehicle == pPed->m_pMyVehicle)
         return pPed->m_nPedFlags.bInVehicle;
     return false;
+}
+
+CEventVehicleDamage::CEventVehicleDamage(CVehicle *pVehicle, CEntity *pInflictor, const eWeaponType weaponUsed)
+{
+    m_pVehicle = pVehicle;
+    m_pInflictor = pInflictor;
+    m_eWeaponUsed = weaponUsed;
+    if (m_pVehicle)
+        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
+    if (m_pInflictor)
+        m_pInflictor->RegisterReference(&m_pInflictor);
 }
 
 CEventVehicleDamage::~CEventVehicleDamage()
@@ -1659,8 +1915,19 @@ void CEventVehicleDamage::ReportCriminalEvent(CPed *pPed) const
     }
 }
 
+CEventSpecial::CEventSpecial()
+{
+}
+
 CEventSpecial::~CEventSpecial()
 {
+}
+
+CEventGotKnockedOverByCar::CEventGotKnockedOverByCar(CVehicle *pVehicle)
+{
+    m_pVehicle = pVehicle;
+    if (m_pVehicle)
+        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
 }
 
 CEventGotKnockedOverByCar::~CEventGotKnockedOverByCar()
@@ -1681,6 +1948,13 @@ CEntity *CEventGotKnockedOverByCar::GetSourceEntity() const
     return m_pVehicle ? m_pVehicle->pDriver : NULL;
 }
 
+CEventCarUpsideDown::CEventCarUpsideDown(CVehicle *pVehicle)
+{
+    m_pVehicle = pVehicle;
+    if (m_pVehicle)
+        m_pVehicle->RegisterReference((CEntity **)&m_pVehicle);
+}
+
 CEventCarUpsideDown::~CEventCarUpsideDown()
 {
     if (m_pVehicle)
@@ -1698,6 +1972,19 @@ bool CEventCarUpsideDown::AffectsPed(CPed *pPed) const
     if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_QUADBIKE || pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
         return false;
     return pPed->IsAlive();
+}
+
+CEventPotentialWalkIntoFire::CEventPotentialWalkIntoFire(const CVector &vFirePos, const float fStrength, const int iMoveState)
+{
+    m_vFirePos = vFirePos;
+    m_fStrength = fStrength;
+    m_iMoveState = iMoveState;
+    if (m_fStrength < 1.0f)
+        m_fFireRadius = 1.05f;
+    else if (m_fStrength < 2.0f)
+        m_fFireRadius = 1.35f;
+    else
+        m_fFireRadius = 1.85f;
 }
 
 CEventPotentialWalkIntoFire::~CEventPotentialWalkIntoFire()
@@ -1720,6 +2007,11 @@ bool CEventPotentialWalkIntoFire::AffectsPed(CPed *pPed) const
     return false;
 }
 
+CEventFireNearby::CEventFireNearby(const CVector &vFirePos)
+{
+    m_vFirePos = vFirePos;
+}
+
 CEventFireNearby::~CEventFireNearby()
 {
 }
@@ -1734,6 +2026,11 @@ bool CEventFireNearby::AffectsPed(CPed *pPed) const
 bool CEventFireNearby::TakesPriorityOver(const CEvent &otherEvent) const
 {
     return true;
+}
+
+CEventGunShotWhizzedBy::CEventGunShotWhizzedBy(CEntity *pFiringEntity, const CVector &vShotOrigin, const CVector &vShotTarget, const bool bIsSilent)
+    : CEventGunShot(pFiringEntity, vShotOrigin, vShotTarget, bIsSilent)
+{
 }
 
 CEventGunShotWhizzedBy::~CEventGunShotWhizzedBy()
@@ -1782,6 +2079,13 @@ bool CEventSoundLoud::AffectsPed(CPed *pPed) const
     return GetSoundLevel(NULL, pPed->GetPosition()) >= 70.0f;
 }
 
+CEventSeenPanickedPed::CEventSeenPanickedPed(CPed *pPanickedPed)
+{
+    m_pPanickedPed = pPanickedPed;
+    if (m_pPanickedPed)
+        m_pPanickedPed->RegisterReference((CEntity **)&m_pPanickedPed);
+}
+
 CEventSeenPanickedPed::~CEventSeenPanickedPed()
 {
     if (m_pPanickedPed)
@@ -1800,6 +2104,13 @@ bool CEventSeenPanickedPed::AffectsPed(CPed *pPed) const
     if (!pEvent->GetSourceEntity())
         return false;
     return (pPed->GetPosition() - m_pPanickedPed->GetPosition()).MagnitudeSqr() < 100.0f;
+}
+
+CEventAreaCodes::CEventAreaCodes(CPed *pTargetPed)
+{
+    m_pTargetPed = pTargetPed;
+    if (m_pTargetPed)
+        m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
 }
 
 CEventAreaCodes::~CEventAreaCodes()
@@ -1856,6 +2167,14 @@ bool CEventLeaderEntryExit::AffectsPedGroup(CPedGroup *pPedGroup) const
     return m_pTargetPed && pPedGroup->GetGroupMembership()->GetLeader() == m_pTargetPed;
 }
 
+CEventPlayerCommandToGroup::CEventPlayerCommandToGroup(const int iType, CPed *pPed)
+{
+    m_iType = iType;
+    m_pPed = pPed;
+    if (m_pPed)
+        m_pPed->RegisterReference((CEntity **)&m_pPed);
+}
+
 CEventPlayerCommandToGroup::~CEventPlayerCommandToGroup()
 {
     if (m_pPed)
@@ -1908,6 +2227,14 @@ bool CEventEscalator::AffectsPed(CPed *pPed) const
 bool CEventEscalator::TakesPriorityOver(const CEvent &otherEvent) const
 {
     return otherEvent.GetEventType() != GetEventType();
+}
+
+CEventDanger::CEventDanger(CEntity *pDangerousEntity, const float dangerRadius)
+{
+    m_pDangerousEntity = pDangerousEntity;
+    if (m_pDangerousEntity)
+        m_pDangerousEntity->RegisterReference(&m_pDangerousEntity);
+    m_dangerRadius = dangerRadius;
 }
 
 CEventDanger::~CEventDanger()
