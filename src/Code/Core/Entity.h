@@ -164,14 +164,16 @@ public:
     void DetachFromRwObject();
     virtual void DeleteRwObject();  // vtable 9
     RwMatrix *GetRwMatrix() { return &((RwFrame *)m_pRwObject->parent)->modelling; }
+    // the DWARF records a local pRwMatrix in its inlined copies (CEscalator::Update)
     void UpdateRwMatrix()
     {
         if (m_pRwObject)
         {
+            RwMatrix *pRwMatrix = GetRwMatrix();
             if (m_pMat)
-                m_pMat->UpdateRwMatrix(GetRwMatrix());
+                m_pMat->UpdateRwMatrix(pRwMatrix);
             else
-                m_transform.UpdateRwMatrix(GetRwMatrix());
+                m_transform.UpdateRwMatrix(pRwMatrix);
         }
     }
     CVector GetBoundCentre() const;

@@ -54,16 +54,8 @@ public:
         }
         return count;
     }
-    int32 GetNoOfFreeSpaces()
-    {
-        int32 count = 0;
-        for (int32 i = 0; i < m_nSize; i++)
-        {
-            if (GetIsFree(i))
-                count++;
-        }
-        return count;
-    }
+    // the DWARF records GetNoOfUsedSpaces inlined in it (CEscalator::Update)
+    int32 GetNoOfFreeSpaces() { return m_nSize - GetNoOfUsedSpaces(); }
     void Init(int32 size, ReturnType *pStorage, uint8 *pFlags)
     {
         m_aStorage = (StorageType *)pStorage;

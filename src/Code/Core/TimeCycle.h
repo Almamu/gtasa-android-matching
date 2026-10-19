@@ -187,9 +187,9 @@ public:
     static uint16 GetSkyTopRed();
     static uint16 GetSkyTopGreen();
     static uint16 GetSkyTopBlue();
-    static uint16 GetSkyBottomRed();
-    static uint16 GetSkyBottomGreen();
-    static uint16 GetSkyBottomBlue();
+    static uint16 GetSkyBottomRed() { return m_CurrentColours.m_nSkyBottomRed; }
+    static uint16 GetSkyBottomGreen() { return m_CurrentColours.m_nSkyBottomGreen; }
+    static uint16 GetSkyBottomBlue() { return m_CurrentColours.m_nSkyBottomBlue; }
     static uint16 GetFogRed();
     static uint16 GetFogGreen();
     static uint16 GetFogBlue();
