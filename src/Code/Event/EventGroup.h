@@ -1,0 +1,47 @@
+#pragma once
+
+#include "../Core/SArray.h"
+
+class CEntity;
+class CEvent;
+class CPed;
+class CPedGroup;
+class CTask;
+class CVector;
+
+class CEventGroup
+{
+protected:
+    CPed *m_pPed;
+    int m_iNoOfEvents;
+    CEvent *m_events[16];
+public:
+    CEventGroup(CPed *);
+    virtual ~CEventGroup();  // vtable 0
+    CEvent *Add(CEvent &rEvent, const bool bForcePersistence);
+    void Remove(CEvent *pEvent);
+    bool HasEventOfType(const CEvent *pEvent) const;
+    CEvent *GetEventOfType(const int iEventType) const;
+    bool HasEvent(const CEvent *pEvent) const;
+    void TickEvents();
+    void Reorganise();
+    void RemoveInvalidEvents(bool bEverythingButScriptEvents);
+    CEvent *GetHighestPriorityEvent() const;
+    int GetNumEventsInQueue() const;
+    void Flush(const bool bKeepJoinGroupScriptCommands);
+    int CountTasks(SArray<CTask *> &) const;
+    int CountEvents() const;
+    bool HasScriptCommandOfTaskType(const int iTaskType) const;
+    CEvent *GetEvent(int i);
+};
+
+class CEventGlobalGroup : public CEventGroup
+{
+public:
+    virtual ~CEventGlobalGroup();  // vtable 0
+    void AddEventsToPed(CPed *pPed);
+    void AddEventsToGroup(CPedGroup *pPedGroup);
+    float GetSoundLevel(CEntity *pCause, CVector &vecPos);
+private:
+    CEventGlobalGroup();
+};
