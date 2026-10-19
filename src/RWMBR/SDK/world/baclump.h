@@ -16,6 +16,11 @@
 #include "../src/plcore/batkreg.h"
 #include "balight.h"
 
+
+/* RwObject types (macros in the SDK, so not in the DWARF) */
+#define rpATOMIC 1
+#define rpCLUMP 2
+
 enum RpInterpolatorFlag
 {
     rpINTERPOLATORDIRTYINSTANCE = 1,
