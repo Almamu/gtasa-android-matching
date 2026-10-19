@@ -2,7 +2,7 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-19 (latest, unit): Code/Core (10/18) decompiled (#125); API 24 headers
+## 2026-10-19 (latest, unit): Code/Core (10/18) decompiled (#131); API 24 headers
 
 **Done**
 
