@@ -124,6 +124,10 @@ In rough order of likelihood:
 | A `0/1/2` value materialised with selects and compared, where ours folds the comparisons into ranges of its input | A `switch` on the inline call's result, with the remaining case as `default:` falling through into another (`switch (LightForPeds())` in `DisplayActualLight`; an explicit `case` adds a compare) |
 | One of several `MAX(x, 50)` → float conversions turned into a float select (`vmovlo`), the others into integer `movls`/`movhi` | The operand order of that one: `MAX(50, x)` (InstCombine folds the conversion into the select only when it's not a recognised max pattern) |
 | A branchy tail (`movs r0, #0; bge; ...; movs r0, #1`) where ours has selects, or the reverse | `return a && b;` vs `if (a && b) return true;`; mixing them per branch matched `ShouldCarStopForLight`'s last block. Where a local is declared mattered too: brute-force small sets of variants with a script |
+| A 2-byte function that differs from ours (`bx lr`) | A tail call (`b.n`) to the next function in the object: `Render_BeforeClouds() { CPlaneTrails::Render(); }`. Its callee is also placed right after it (first reference) |
+| A `min`/`max` result recomputed in one branch of a select (`cmp; it hi; movhi` twice) | `MIN`/`MAX` macros with their double evaluation, not `CMaths::Min` (`CPlaneTrails::Render`) |
+| The early-return test after the prologue where the original returns before it (`bxlt lr` up front) | Declare the locals after the early return, so shrink-wrapping can move the prologue (`CVector Coors;` in `CPlaneTrails::Update`) |
+| An inlined header helper that gives the right logic but other code (a count of free slots, a matrix update) | Its body: the DWARF's locals inside the inlined copy show the shape (`GetNoOfFreeSpaces` inlines `GetNoOfUsedSpaces`, `UpdateRwMatrix` has a `pRwMatrix` local) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
