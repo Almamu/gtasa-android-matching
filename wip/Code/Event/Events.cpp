@@ -1,10 +1,461 @@
 // Work in progress, not built: the functions of Code/Event/Events.cpp written so far, in the original's order.
 // Compile with -Isrc/Code/Event to check them (docs/headers.md).
+#include <math.h>
 #include "Events.h"
+#include "EventSources.h"
+#include "../Core/General.h"
+#include "../Core/Pools.h"
+#include "../Core/Timer.h"
+#include "../Peds/PedGroup.h"
+#include "../Peds/PedIntelligence.h"
+
+float CEvent::GetSoundLevel(const CEntity *pSourceEnt, const CVector &vecMicPos) const
+{
+    if ((pSourceEnt && GetSourceEntity() != pSourceEnt) || GetLocalSoundLevel() == 0.0f)
+        return 0.0f;
+    float fDistance;
+    if (GetEventType() == CEventTypes::EVENT_SOUND_QUIET)
+        fDistance = (vecMicPos - ((CEventSoundQuiet *)this)->m_vTargetPosAtHeardTime).Magnitude();
+    else if (GetSourceEntity())
+        fDistance = (vecMicPos - GetSourceEntity()->GetPosition()).Magnitude();
+    else
+        fDistance = 1000.0f;
+    fDistance = CMaths::Max(fDistance, 1.0f);
+    return GetLocalSoundLevel() - 10.0f * log10f(fDistance * fDistance) - fDistance / 100.0f;
+}
+
+CEvent::CEvent()
+{
+    m_iAccumulatedTime = 0;
+    m_bIsPersistent = false;
+}
+
+CEvent::~CEvent()
+{
+}
+
+void *CEvent::operator new(size_t nSize)
+{
+    return CPools::GetEventPool().New();
+}
+
+void CEvent::operator delete(void *pVoid)
+{
+    CPools::GetEventPool().Delete((CEvent *)pVoid);
+}
 
 bool CEvent::IsValid(CPed *pPed) const
 {
     return m_bIsPersistent || m_iAccumulatedTime <= GetLifeTime();
+}
+
+float CEvent::CalcSoundLevelIncrement(float fOrig, float fAdd)
+{
+    if (fAdd == 0.0f)
+        return 0.0f;
+    if (fOrig == 0.0f)
+        return fAdd;
+    float fOrigPower = powf(10.0f, fOrig * 0.1f);
+    float fAddPower = powf(10.0f, fAdd * 0.1f);
+    return 10.0f * log10f((fOrigPower + fAddPower) / fOrigPower);
+}
+
+CInformFriendsEvent::CInformFriendsEvent()
+{
+    m_pPedToInform = NULL;
+    m_pEvent = NULL;
+    m_informTime = -1;
+}
+
+CInformFriendsEvent::~CInformFriendsEvent()
+{
+    Flush();
+}
+
+void CInformFriendsEvent::Flush()
+{
+    if (m_pPedToInform)
+    {
+        m_pPedToInform->CleanUpOldReference((CEntity **)&m_pPedToInform);
+        m_pPedToInform = NULL;
+    }
+    if (m_pEvent)
+    {
+        delete m_pEvent;
+        m_pEvent = NULL;
+    }
+    m_informTime = -1;
+}
+
+void CInformFriendsEvent::Set(CPed *pPed, CEvent *pEvent, const int iTime)
+{
+    m_pPedToInform = pPed;
+    if (pPed)
+        pPed->RegisterReference((CEntity **)&m_pPedToInform);
+    m_pEvent = pEvent;
+    m_informTime = CTimer::GetTimeInMilliseconds() + iTime;
+}
+
+void CInformFriendsEvent::Process()
+{
+    if (m_pPedToInform)
+    {
+        if ((uint32)m_informTime < CTimer::GetTimeInMilliseconds())
+        {
+            m_pPedToInform->GetPedIntelligence()->AddEvent(*m_pEvent, false);
+            Flush();
+        }
+    }
+    else
+        Flush();
+}
+
+CInformFriendsEvent CInformFriendsEventQueue::ms_informFriendsEvents[8];
+
+CInformFriendsEventQueue::CInformFriendsEventQueue()
+{
+}
+
+CInformFriendsEventQueue::~CInformFriendsEventQueue()
+{
+}
+
+void CInformFriendsEventQueue::Init()
+{
+    for (int i = 0; i < 8; i++)
+        ms_informFriendsEvents[i].Flush();
+}
+
+bool CInformFriendsEventQueue::Add(CPed *pPedToInform, CEvent *pEvent)
+{
+    int iFreeSlot = -1;
+    for (int i = 0; i < 8; i++)
+    {
+        if (ms_informFriendsEvents[i].m_pPedToInform == pPedToInform)
+        {
+            if (pEvent->GetEventType() == ms_informFriendsEvents[i].m_pEvent->GetEventType())
+                return false;
+        }
+        else if (iFreeSlot == -1 && !ms_informFriendsEvents[i].m_pEvent)
+            iFreeSlot = i;
+    }
+    if (iFreeSlot == -1)
+        return false;
+    ms_informFriendsEvents[iFreeSlot].Set(pPedToInform, pEvent, CGeneral::GetRandomNumberInRange(300, 799));
+    return true;
+}
+
+void CInformFriendsEventQueue::Flush()
+{
+    for (int i = 0; i < 8; i++)
+        ms_informFriendsEvents[i].Flush();
+}
+
+void CInformFriendsEventQueue::Process()
+{
+    for (int i = 0; i < 8; i++)
+        ms_informFriendsEvents[i].Process();
+}
+
+CInformGroupEvent::CInformGroupEvent()
+{
+    m_pPedWhoInformed = NULL;
+    m_pEvent = NULL;
+    m_informTime = -1;
+}
+
+CInformGroupEvent::~CInformGroupEvent()
+{
+    Flush();
+}
+
+void CInformGroupEvent::Flush()
+{
+    if (m_pPedWhoInformed)
+    {
+        m_pPedWhoInformed->CleanUpOldReference((CEntity **)&m_pPedWhoInformed);
+        m_pPedWhoInformed = NULL;
+    }
+    if (m_pEvent)
+    {
+        delete m_pEvent;
+        m_pEvent = NULL;
+    }
+    m_informTime = -1;
+}
+
+void CInformGroupEvent::Set(CPed *pPed, CPedGroup *pGroup, CEvent *pEvent, const int iTime)
+{
+    m_pPedWhoInformed = pPed;
+    if (pPed)
+        pPed->RegisterReference((CEntity **)&m_pPedWhoInformed);
+    m_pPedWhoInformedGroup = pGroup;
+    m_pEvent = pEvent;
+    m_informTime = CTimer::GetTimeInMilliseconds() + iTime;
+}
+
+void CInformGroupEvent::Process()
+{
+    if (m_pPedWhoInformed)
+    {
+        if ((uint32)m_informTime < CTimer::GetTimeInMilliseconds())
+        {
+            CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(m_pPedWhoInformed);
+            if (pPedGroup)
+            {
+                int iGroupId = CPedGroups::GetGroupId(pPedGroup);
+                if (iGroupId >= 0 && CPedGroups::ms_activeGroups[iGroupId])
+                {
+                    CEventGroupEvent event(m_pPedWhoInformed, m_pEvent->Clone());
+                    pPedGroup->GetGroupIntelligence()->AddEvent(event);
+                }
+            }
+            Flush();
+        }
+    }
+    else
+        Flush();
+}
+
+CInformGroupEvent CInformGroupEventQueue::ms_informGroupEvents[8];
+
+CInformGroupEventQueue::CInformGroupEventQueue()
+{
+}
+
+CInformGroupEventQueue::~CInformGroupEventQueue()
+{
+}
+
+void CInformGroupEventQueue::Init()
+{
+    for (int i = 0; i < 8; i++)
+        ms_informGroupEvents[i].Flush();
+}
+
+bool CInformGroupEventQueue::Add(CPed *pPedWhoInformed, CPedGroup *pPedGroup, CEvent *pEvent)
+{
+    int iFreeSlot = -1;
+    for (int i = 0; i < 8; i++)
+    {
+        if (ms_informGroupEvents[i].m_pPedWhoInformed == pPedWhoInformed)
+        {
+            if (pEvent->GetEventType() == ms_informGroupEvents[i].m_pEvent->GetEventType())
+                return false;
+        }
+        else if (iFreeSlot == -1 && !ms_informGroupEvents[i].m_pEvent)
+            iFreeSlot = i;
+    }
+    if (iFreeSlot == -1)
+        return false;
+    int iTime = 0;
+    if (pEvent->GetEventType() == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE || pEvent->GetEventType() == CEventTypes::EVENT_ACQUAINTANCE_PED_DISLIKE)
+    {
+        CEventAcquaintancePed *pAcquaintanceEvent = (CEventAcquaintancePed *)pEvent;
+        pAcquaintanceEvent->ComputeResponseTaskType(pPedGroup);
+        if (!CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(pPedWhoInformed))
+        {
+            if (pPedWhoInformed->GetCharCreatedBy() != 2 && pAcquaintanceEvent->GetAcquaintancePed()->m_nPedFlags.bInVehicle && pAcquaintanceEvent->GetResponseTaskType() != CTaskTypes::TASK_NONE)
+                iTime = 5000;
+            else
+                iTime = 0;
+        }
+    }
+    ms_informGroupEvents[iFreeSlot].Set(pPedWhoInformed, pPedGroup, pEvent, iTime);
+    return true;
+}
+
+void CInformGroupEventQueue::Flush()
+{
+    for (int i = 0; i < 8; i++)
+        ms_informGroupEvents[i].Flush();
+}
+
+void CInformGroupEventQueue::Process()
+{
+    for (int i = 0; i < 8; i++)
+        ms_informGroupEvents[i].Process();
+}
+
+CEventEditableResponse::CEventEditableResponse()
+{
+    m_bWitnessedFirstHand = true;
+    m_iTaskType = CTaskTypes::TASK_NONE;
+    m_iFacialTaskType = -1;
+}
+
+CEventEditableResponse::~CEventEditableResponse()
+{
+}
+
+void CEventEditableResponse::ComputeResponseTaskType(CPed *pPed, const bool bUseInGroupDecisionMaker)
+{
+    if (m_iTaskType == CTaskTypes::TASK_NONE)
+    {
+        int iEventType = GetEventType();
+        int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
+        bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+        CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(*pPed, iEventType, iEventSourceType, bInVehicle, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS, CTaskTypes::TASK_SIMPLE_INFORM_GROUP, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD, -1, bUseInGroupDecisionMaker, m_iTaskType, m_iFacialTaskType);
+    }
+}
+
+bool CEventEditableResponse::ComputeResponseTaskOfType(CPed *pPed, const int iTaskTypeToSeek) const
+{
+    int iEventType = GetEventType();
+    int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
+    bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+    int16 iTaskType, iFacialTaskType;
+    CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(*pPed, iEventType, iEventSourceType, bInVehicle, -1, -1, -1, iTaskTypeToSeek, false, iTaskType, iFacialTaskType);
+    return iTaskType == iTaskTypeToSeek;
+}
+
+void CEventEditableResponse::ComputeResponseTaskType(CPedGroup *pPedGroup)
+{
+    if (m_iTaskType == CTaskTypes::TASK_NONE)
+    {
+        int iEventType = GetEventType();
+        CPedGroupMembership *pMembership = pPedGroup->GetGroupMembership();
+        CPed *pPed = pMembership->GetLeader();
+        if (!pPed || pPed->IsPlayer())
+        {
+            pPed = NULL;
+            for (int i = 0; i < 7 && !pPed; i++)
+                pPed = pMembership->GetMember(i);
+        }
+        if (pPed)
+        {
+            int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
+            bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+            m_iTaskType = CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(*pPedGroup, iEventType, iEventSourceType, bInVehicle, CTaskTypes::TASK_SIMPLE_INFORM_GROUP, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD, -1);
+        }
+        else
+            m_iTaskType = CTaskTypes::TASK_NONE;
+        if (m_iTaskType == CTaskTypes::TASK_NONE && pMembership->GetLeader() && pMembership->GetLeader()->IsPlayer())
+        {
+            CPed *pLeader = pMembership->GetLeader();
+            int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pLeader);
+            bool bInVehicle = pLeader->m_nPedFlags.bInVehicle;
+            m_iTaskType = CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(*pPedGroup, iEventType, iEventSourceType, bInVehicle, CTaskTypes::TASK_SIMPLE_INFORM_GROUP, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD, -1);
+        }
+    }
+}
+
+bool CEventEditableResponse::WillRespond() const
+{
+    return m_iTaskType != CTaskTypes::TASK_NONE;
+}
+
+bool CEventEditableResponse::InformGroup(CPed *pPed) const
+{
+    CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
+    bool bInformed = false;
+    if (pPedGroup)
+    {
+        CEventEditableResponse *pClone = (CEventEditableResponse *)Clone();
+        pClone->m_iTaskType = CTaskTypes::TASK_NONE;
+        pClone->m_bWitnessedFirstHand = false;
+        if (!CInformGroupEventQueue::Add(pPed, pPedGroup, pClone))
+            delete pClone;
+        bInformed = true;
+    }
+    return bInformed;
+}
+
+bool CEventEditableResponse::InformRespectedFriends(CPed *pPed) const
+{
+    if (!m_bWitnessedFirstHand)
+        return false;
+    int iMaxNumToInform = pPed->GetPedIntelligence()->GetMaxNumRespectedFriendsToInform();
+    if (!iMaxNumToInform)
+        return false;
+    float fMaxDist = pPed->GetPedIntelligence()->GetMaxInformRespectedFriendDistance();
+    const uint32 nRespected = pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
+    int iNumInformed = 0;
+    CEntity **ppNearbyPeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+    int i = 0;
+    while (iNumInformed < iMaxNumToInform && i < 16)
+    {
+        // FAKEMATCH: the index through a second variable; the DWARF has no such local (i, N, ppNearbyPeds, pNextPed)
+        int iSlot = i++;
+        CPed *pNextPed = (CPed *)ppNearbyPeds[iSlot];
+        if (!pNextPed)
+            continue;
+        if (pPed->GetPedType() == PEDTYPE_COP)
+        {
+            if (pNextPed->GetPedType() != PEDTYPE_COP || FindPlayerPed(0)->GetPlayerData()->m_Wanted->GetWantedLevel())
+                continue;
+        }
+        else
+        {
+            uint32 acquaintances;
+            int32 iPedType;
+            if (pPed->IsPlayer())
+            {
+                acquaintances = pNextPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
+                iPedType = pPed->GetPedType();
+            }
+            else
+            {
+                acquaintances = nRespected;
+                iPedType = pNextPed->GetPedType();
+            }
+            if (!(CPedType::GetPedFlag(iPedType) & acquaintances))
+                continue;
+        }
+        if ((pPed->GetPosition() - pNextPed->GetPosition()).MagnitudeSqr() >= fMaxDist * fMaxDist)
+            continue;
+        CEventEditableResponse *pClone = (CEventEditableResponse *)Clone();
+        pClone->m_iTaskType = CTaskTypes::TASK_NONE;
+        pClone->m_bWitnessedFirstHand = false;
+        if (CInformFriendsEventQueue::Add(pNextPed, pClone))
+            iNumInformed++;
+        else
+            delete pClone;
+    }
+    return iNumInformed != 0;
+}
+
+bool CEventEditableResponse::InformVehicleOccupants(CPed *pPed) const
+{
+    if (pPed->m_nPedFlags.bInVehicle && DoInformVehicleOccupants(pPed) && m_bWitnessedFirstHand)
+    {
+        CVehicle *pVehicle = pPed->m_pMyVehicle;
+        CPed *pDriver = pVehicle->pDriver;
+        if (pDriver && pDriver != pPed)
+        {
+            CEventEditableResponse *pClone = (CEventEditableResponse *)Clone();
+            pClone->m_iTaskType = CTaskTypes::TASK_NONE;
+            pClone->m_bWitnessedFirstHand = false;
+            pDriver->GetPedIntelligence()->AddEvent(*pClone, false);
+            delete pClone;
+        }
+        for (int i = 0; i < pVehicle->m_nMaxPassengers; i++)
+        {
+            CPed *pPassenger = pVehicle->pPassengers[i];
+            if (pPassenger && pPassenger != pPed)
+            {
+                CEventEditableResponse *pClone = (CEventEditableResponse *)Clone();
+                pClone->m_iTaskType = CTaskTypes::TASK_NONE;
+                pClone->m_bWitnessedFirstHand = false;
+                pPassenger->GetPedIntelligence()->AddEvent(*pClone, false);
+                delete pClone;
+            }
+        }
+    }
+    return true;
+}
+
+bool CEventEditableResponse::TriggerLookAt(CPed *pPed) const
+{
+    CEntity *pSource = GetSourceEntity();
+    if (pSource)
+    {
+        if (pSource->GetIsTypePed())
+            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSource, 2000, 5, NULL, true, 0.25f, 500, 3, false);
+        else
+            g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSource, 2000, -1, NULL, true, 0.25f, 500, 3, false);
+    }
+    return true;
 }
 
 bool CEventGunShot::TakesPriorityOver(const CEvent &otherEvent) const

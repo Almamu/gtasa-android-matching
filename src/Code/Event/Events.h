@@ -87,6 +87,7 @@ public:
 
 class CInformFriendsEvent
 {
+    friend class CInformFriendsEventQueue;
     CPed *m_pPedToInform;
     CEvent *m_pEvent;
     int m_informTime;
@@ -115,6 +116,7 @@ public:
 
 class CInformGroupEvent
 {
+    friend class CInformGroupEventQueue;
     CPed *m_pPedWhoInformed;
     CPedGroup *m_pPedWhoInformedGroup;
     CEvent *m_pEvent;
@@ -1446,6 +1448,7 @@ public:
 
 class CEventSoundQuiet : public CEventEditableResponse
 {
+    friend class CEvent;  // GetSoundLevel reads m_vTargetPosAtHeardTime
     CEntity *m_pEntityMakingSound;
     float m_Volume;
     int m_iTimeHeard;

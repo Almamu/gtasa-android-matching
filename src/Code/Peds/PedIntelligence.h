@@ -421,7 +421,12 @@ private:
     CDecisionMaker m_defaultMissionPedGroupDecisionMaker;
     static CDecisionMakerTypes *m_pPedDecisionTypes;
 public:
-    static CDecisionMakerTypes *GetDecisionMakerTypes();
+    static CDecisionMakerTypes *GetDecisionMakerTypes()
+    {
+        if (!m_pPedDecisionTypes)
+            m_pPedDecisionTypes = new CDecisionMakerTypes;
+        return m_pPedDecisionTypes;
+    }
     ~CDecisionMakerTypes();
     void Init();
     void Flush();
