@@ -8,6 +8,7 @@
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
 class CAnimBlendNode;
+class CAnimBlendSequence;
 
 enum AnimBlendCallbackType
 {
@@ -17,6 +18,21 @@ enum AnimBlendCallbackType
 };
 
 typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
+
+class CAnimBlendStaticAssociation
+{
+    int16 m_iNumAnimBlendNodes;
+    int16 m_animId;
+    int16 m_animGrp;
+    uint16 m_bitsFlag;
+    CAnimBlendSequence **m_pAnimBlendSequences;
+    CAnimBlendHierarchy *m_pAnimBlendHierarchy;
+
+public:
+    CAnimBlendStaticAssociation();
+    virtual ~CAnimBlendStaticAssociation();
+    CAnimBlendHierarchy *GetAnimHierarchy() { return m_pAnimBlendHierarchy; }
+};
 
 class CAnimBlendAssociation
 {

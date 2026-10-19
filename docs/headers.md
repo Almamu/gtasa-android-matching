@@ -72,6 +72,7 @@ class gives the same 20/22 matches, so the headers are usable for matching.
 | Access of nested types | clang doesn't record it; nested types are emitted `public` |
 | The original `#include` structure | Derived from use instead |
 | Variables local to a source file (`static`) | Emitted as comments: they're definitions, and a `const` one needs its initialiser, which isn't in the DWARF |
+| Full-width bitfields (`uint32 bdummy : 32`) | clang writes them like plain members (no bit size), so they come out as plain members. It matters: `CEntity::CFlags` only gets the original's 64-bit read-modify-writes (`ldrd`/`strd` at `m_nFlags`) with `bdummy` a bitfield, which puts all of CFlags in one storage unit. The layout check skips `offsetof` for the ones listed in `FULL_WIDTH_BITFIELDS` |
 | `#pragma pack` | **Inferred**: a record whose member offsets or size don't fit natural alignment gets the largest `#pragma pack(N)` that reproduces them. Three records need it: `CObjectSaveStructure` (pack 2), `TextureListingContainer` and `TextureDatabaseEntry` (pack 1) |
 
 ## Templates

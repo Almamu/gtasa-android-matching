@@ -84,7 +84,7 @@ public:
         uint32 bUnimportantStream : 1;
         uint32 bTunnel : 1;
         uint32 bTunnelTransition : 1;
-        uint32 bdummy;
+        uint32 bdummy : 32;  // a full-width bitfield: CFlags then is one 64-bit unit, as the original's writes show
     };
     CEntity::CFlags m_nFlags;
     uint16 RandomSeed;

@@ -143,6 +143,11 @@ In rough order of likelihood:
 | A float constant one ULP off a degrees/radians factor (`0x42652ee0` against `57.29578f`) | `180.0f / PI` folded by the compiler (`IKChain_c::MoveBonesToTarget`) |
 | `movne r, #1` normalising a `bool8` argument the original passes through (`it eq; moveq r2, r1`) | `cond ? flag : false` instead of `flag && cond` for `bool8` (unsigned char) values (`IKChainManager_c::LookAt`) |
 | A `GetHead()`/`GetNext()` call where the original reads the list's members directly | The accessors are inline in the header (`fxList.h` lines 122 and 123 in the DWARF); check `tools/defsites.py` before assuming a call |
+| `ldrd`/`strd` around a single bit set in a flags word (`CEntity::m_nFlags`), where ours reads and writes 32 bits | The bitfield's storage unit is 64 bits: a full-width bitfield after it (`uint32 bdummy : 32`), which the DWARF shows like a plain member. See [headers.md](headers.md#what-dwarf-cant-give) |
+| A loop that resets arguments to `NULL`/`0` and jumps back to the top of the function | Tail recursion, eliminated: the original calls itself (`cTransmission::CalculateDriveAcceleration` calls itself with `fVelocity`, a static, after changing gear) |
+| A getter called twice around a compare (`GetNumItems()` again when it's the smaller one) | The `MIN`/`MAX` macros evaluate their arguments twice; the argument order decides which one is re-evaluated |
+| `CGeneral::GetRandomNumberInRange(int, int)` scaled by `max - min` | The original has no `+ 1`: `(0, 100)` multiplies by 100. Fixed in `General.h` |
+| A switch lowered to a jump table whose shared block preloads another case's value | The order of the case groups decides which value is preloaded; permute them (`CVehicleAnimGroup::ComputeCriticalBlendTime`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
