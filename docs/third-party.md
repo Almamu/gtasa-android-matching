@@ -52,7 +52,9 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
   compiled as C++, so their symbols are C++-mangled.
 - **mpg123 configuration:** built with a custom `Mobile/mpg123.h.in`.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
-  are game and RenderWare code around the libraries, so they're decompiled and counted.
+  are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
+  since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `build/thirdparty/jpeg-6b`
+  (`tools/configure.py`'s `INCLUDES`), so the build needs `tools/fetch-thirdparty.sh` for it too.
 - **Mixed unity build:** the NVIDIA helpers are compiled into the OS wrapper's unity build
   (`../Android/OSWrapperInt.cpp`) together with War Drum's code. Functions are split by the source file they're
   declared in.

@@ -17,7 +17,9 @@ public:
     {
         return OS_FileRead((OSFile)id, pData, sizeof(T) * count);
     }
+    static int32 Read_old(u_native id, char *pData, int32 size);
     static int32 Write(u_native id, char *pData, int32 size);
     static bool ReadLine(u_native id, char *pLine, int32 maxLen);
+    static bool Seek(u_native id, int32 offset, int32 origin);
     static int32 CloseFile(u_native id);
 };

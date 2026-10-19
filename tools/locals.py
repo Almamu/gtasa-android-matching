@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Print an original function's parameters and locals from the DWARF, with their declaration lines and blocks.
+"""Print an original function's parameters and locals from the DWARF, with their types, lines and blocks.
 
     python tools/locals.py lib/armeabi-v7a/libGTASA.so MANGLED_NAME...
 
 The original's DWARF keeps every function's parameters and local variables (`DW_TAG_formal_parameter`,
 `DW_TAG_variable`) with the line each was declared on, nested in `DW_TAG_lexical_block`s: the names, the order
-of the declarations and the block structure of the source. Inlined calls are shown by name.
+of the declarations and the block structure of the source. Each variable's type is printed too (qualifiers such as
+`volatile` change the code). Inlined calls are shown by name.
 """
 import argparse
 import re
@@ -33,12 +34,15 @@ def summarise(text):
         if m:
             if cur:
                 lines.append(cur)
-            cur = {"depth": len(m.group(1)) // 2, "tag": m.group(2)[7:], "name": "", "line": ""}
+            cur = {"depth": len(m.group(1)) // 2, "tag": m.group(2)[7:], "name": "", "line": "", "type": ""}
             continue
         a = re.match(r"^\s+(DW_AT_\w+)\s+\((.*)\)\s*$", l)
         if cur and a:
             if a.group(1) == "DW_AT_name":
                 cur["name"] = a.group(2).strip('"')
+            elif a.group(1) == "DW_AT_type":
+                t = re.search(r'"(.*)"', a.group(2))
+                cur["type"] = t.group(1) if t else ""
             elif a.group(1) == "DW_AT_decl_line":
                 cur["line"] = a.group(2)
             elif a.group(1) == "DW_AT_abstract_origin" and not cur["name"]:
@@ -60,7 +64,8 @@ def summarise(text):
             out.append(f"{ind}function, line {e['line']}")
         else:
             kind = "param" if e["tag"] == "formal_parameter" else "local"
-            out.append(f"{ind}{kind} {e['name']}" + (f"  (line {e['line']})" if e["line"] else ""))
+            out.append(f"{ind}{kind} {e['name']}" + (f": {e['type']}" if e["type"] else "")
+                       + (f"  (line {e['line']})" if e["line"] else ""))
     return "\n".join(out)
 
 

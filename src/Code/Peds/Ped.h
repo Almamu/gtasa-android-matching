@@ -581,3 +581,8 @@ inline CWanted *CPed::GetPlayerWanted() const
 // defined in Ped.cpp; which header declares them isn't in the DWARF (this one, unconfirmed)
 bool IsPedPointerValid(CPed *pPed);
 bool IsPedPointerValid_NotInWorld(CPed *pPed);
+
+// defined at the end of the header in the original (ped.h:1064): an out-of-line copy lands where its address is taken
+inline void CPed::FinishJumpCB(CAnimBlendAssociation *pAnim, void *pData)
+{
+}

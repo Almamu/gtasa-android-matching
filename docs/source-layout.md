@@ -182,7 +182,9 @@ make                        # -> "build/libGTASA.so: identical to the original",
   and the original's link as `build/split/link.sh [OBJDIR [OUTPUT]]`. It reruns when the original, `units.csv` or the
   split tools change (about a minute).
 - `tools/configure.py` writes `build/units.mk`: per unit, a rule that compiles `src/<source>` with `tools/cc.sh`
-  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies) into `build/cc/` and grafts it (below)
+  (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies; the game sources that include a
+  third-party library's headers also get its configured tree under `build/thirdparty`, from `INCLUDES` in
+  `configure.py`: `Code/jpeg/` gets libjpeg's) into `build/cc/` and grafts it (below)
   when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
   changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
   set of files under `src/` changes.

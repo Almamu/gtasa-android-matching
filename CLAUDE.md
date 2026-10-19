@@ -37,7 +37,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (53):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
+- **Decompiled units (64):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`, `Audio/AEStreamingDecoder`,
   `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`, `Vehicles/cranes`, `Event/EventGroup`,
   `Event/EventSources`, `Event/EventCounter`, `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`,
   `Peds/Gangs`, `Core/accident`, `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`,
@@ -45,7 +45,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `Core/references`, `Core/General`, `Core/Globals`, `Core/inifile`, `Core/KeyGen`, `Core/LoadMonitor`,
   `Core/localisation`, `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`, `Core/user`,
   `Core/VarConsole`, `VU/CustomGrassPipe/PlantSurfPropMgr`, `HASP4/CHasp`, `MSVC PC files/XboxHelper` (under
-  `src/Code/`), `RWMBR/SDK/os/mbr/osintf`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
+  `src/Code/`), the six `Code/Network` units, `IOP/cdstream/eecdstream_osw`, `jpeg/jpeg`, `RWMBR/SDK/os/mbr/osintf`,
+  `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777 functions matching)
   build into the byte-identical library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces
   carry COMDAT groups, so inline copies are discarded as in the original). Header chunks: maths (#1) and RenderWare
   types (#2) done; the entity hierarchy (#3, PR #210), core systems (#4, PR #211) and tasks and events (#5) have all
@@ -93,7 +94,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/virtcheck.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Compare a header's in-class virtual bodies with the original's copies, and flag bodies for functions the original defines in a `.cpp` |
 | `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
-| `tools/locals.py lib/armeabi-v7a/libGTASA.so MANGLED...` | An original function's parameters, locals (declaration lines, blocks) and inlined calls from the DWARF. Inlined calls that left no instructions aren't listed |
+| `tools/locals.py lib/armeabi-v7a/libGTASA.so MANGLED...` | An original function's parameters, locals (types, declaration lines, blocks) and inlined calls from the DWARF. Inlined calls that left no instructions aren't listed |
 | `tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c]` | An original function's instructions grouped by source line (the DWARF line table): the source's statement order and layout; `--obj` shows ours the same way |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |
