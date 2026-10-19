@@ -15,12 +15,7 @@ public:
         y = Y;
         z = Z;
     }
-    CVector(const RwV3d &v)
-    {
-        x = v.x;
-        y = v.y;
-        z = v.z;
-    }
+    CVector(const RwV3d &v) : RwV3d(v) {}
 
     void Normalise();
     float NormaliseAndMag();

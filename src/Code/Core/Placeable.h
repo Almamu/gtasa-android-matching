@@ -29,7 +29,7 @@ public:
     }
     void SetTranslate(const CVector &);
     float GetHeading() const { return m_heading; }
-    float GetReverseHeading() const;
+    float GetReverseHeading() const { return m_heading + 3.14159f; }  // not PI (3.1415927f)
     void SetHeading(float heading) { m_heading = heading; }
     void Invert(const CSimpleTransform &orig);
     void UpdateMatrix(CMatrix *pMatrix) const;
@@ -38,6 +38,10 @@ public:
     CVector GetForward() const { return CVector(-CMaths::Sin(m_heading), CMaths::Cos(m_heading), 0.0f); }
     CVector GetUp() const;
 };
+
+RwV3d TransformPoint(const CSimpleTransform &t, const RwV3d &v);
+void TransformPoint(RwV3d &result, const CSimpleTransform &t, const RwV3d &v);
+void TransformPoints(RwV3d *pResult, int32 num, const CSimpleTransform &t, const RwV3d *pSource);
 
 class CPlaceable
 {
@@ -56,7 +60,7 @@ public:
         }
         return *m_pMat;
     }
-    bool HasFullTransform() const;
+    bool HasFullTransform() const { return m_pMat != NULL; }
     void SetPosition(float x, float y, float z)
     {
         if (m_pMat)
@@ -71,11 +75,29 @@ public:
     void SetPosition(const CVector &vec) { SetPosition(vec.x, vec.y, vec.z); }
     const CVector &GetPosition() const { return m_pMat ? m_pMat->GetTranslate() : m_transform.GetTranslate(); }
     CVector &GetPosition() { return m_pMat ? m_pMat->GetTranslate() : m_transform.GetTranslate(); }
-    void SetOrientation(float ax, float ay, float az);
+    void SetOrientation(float ax, float ay, float az)
+    {
+        if (m_pMat)
+        {
+            CVector pos = m_pMat->GetTranslate();
+            m_pMat->SetRotate(ax, ay, az);
+            m_pMat->GetTranslate() += pos;
+        }
+        else
+            m_transform.SetHeading(az);
+    }
     void SetOrientation(const CVector &);
-    float GetRoll() const;
+    float GetRoll() const
+    {
+        if (!m_pMat)
+            return 0.0f;
+        float len = CMaths::Sqrt(m_pMat->xx * m_pMat->xx + m_pMat->yx * m_pMat->yx);
+        if (m_pMat->zz < 0.0f)
+            len = -len;
+        return CMaths::ATan2(m_pMat->zx, len);
+    }
     float GetHeading() const { return m_pMat ? CMaths::ATan2(-m_pMat->xy, m_pMat->yy) : m_transform.GetHeading(); }
-    float GetReverseHeading() const;
+    float GetReverseHeading() const { return m_pMat ? CMaths::ATan2(m_pMat->xy, -m_pMat->yy) : m_transform.GetReverseHeading(); }
     void SetHeading(float new_heading)
     {
         if (m_pMat)
@@ -86,11 +108,22 @@ public:
     void SetPitch(float);
     CVector GetRight() const { return m_pMat ? *(CVector *)&m_pMat->xx : m_transform.GetRight(); }
     CVector GetForward() const { return m_pMat ? m_pMat->GetForward() : m_transform.GetForward(); }
-    CVector GetUp() const;
+    CVector GetUp() const { return m_pMat ? m_pMat->GetUp() : CVector(0.0f, 0.0f, 1.0f); }
     Bool8 IsWithinArea(float x1, float y1, float x2, float y2) const;
     Bool8 IsWithinArea(float x1, float y1, float z1, float x2, float y2, float z2) const;
-    void TransformIntoWorldSpace(RwV3d &result, const RwV3d &vec) const;
-    RwV3d TransformIntoWorldSpace(const RwV3d &vec) const;
+    void TransformIntoWorldSpace(RwV3d &result, const RwV3d &vec) const
+    {
+        if (m_pMat)
+            result = *m_pMat * vec;
+        else
+            TransformPoint(result, m_transform, vec);
+    }
+    RwV3d TransformIntoWorldSpace(const RwV3d &vec) const
+    {
+        RwV3d result;
+        TransformIntoWorldSpace(result, vec);
+        return result;
+    }
     static void InitMatrixArray();
     static void ShutdownMatrixArray();
     void AllocateStaticMatrix();
@@ -110,8 +143,8 @@ private:
 public:
     void Insert(CMatrixLink *pLink);
     void Remove();
-    CMatrixLink *GetPrevious() const;
-    CMatrixLink *GetNext() const;
+    CMatrixLink *GetPrevious() const { return m_pPrev; }
+    CMatrixLink *GetNext() const { return m_pNext; }
 };
 
 class CMatrixLinkList

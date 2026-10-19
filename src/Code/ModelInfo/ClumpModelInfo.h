@@ -30,6 +30,13 @@ typedef struct
     RwObject *pObject;
 } RwObjectIdAssoc;
 
+// CBaseModelInfo::m_flags above the base bits, for clumps: not in the DWARF; values from SetClumpModelInfoFlags,
+// CFileLoader::LoadAnimatedClumpObject, CClothesBuilder::RequestGeometry and ClumpCollisionStreamRead
+#define MI_CLUMP_IS_ANIMATED 0x100
+#define MI_CLUMP_HAS_COMPLEX_HIERARCHY 0x200
+#define MI_CLUMP_IS_DOOR 0x400
+#define MI_CLUMP_COLLISION_STREAMED_WITH_MODEL 0x800
+
 class CClumpModelInfo : public CBaseModelInfo
 {
 protected:
@@ -38,25 +45,49 @@ public:
     CClumpModelInfo();
     virtual void Init();  // vtable 7
     virtual void Shutdown();  // vtable 8
-    virtual CBoundingBox &GetBoundingBox();  // vtable 16
-    virtual uint8 GetModelType();  // vtable 5
-    virtual int32 GetRwModelType();  // vtable 10
+    virtual CBoundingBox &GetBoundingBox() { return *m_pColModel; }  // vtable 16
+    virtual uint8 GetModelType() { return MI_TYPE_CLUMP; }  // vtable 5
+    virtual int32 GetRwModelType() { return rpCLUMP; }  // vtable 10
     virtual RwObject *CreateInstance();  // vtable 11
     virtual RwObject *CreateInstance(RwMatrix *pMatrix);  // vtable 12
     virtual void DeleteRwObject();  // vtable 9
     virtual void SetClump(RpClump *pClump);  // vtable 17
-    RpClump *GetClump();
+    RpClump *GetClump() { return (RpClump *)m_pRwObject; }
     virtual void SetAnimFile(const char *pName);  // vtable 13
     virtual void ConvertAnimFileIndex();  // vtable 14
-    virtual u_native GetAnimFileIndex();  // vtable 15
-    uint32 GetIsAnimated() const;
-    void SetIsAnimated(uint32 bIsAnimated);
-    uint32 GetHasComplexHierarchy() const;
-    void SetHasComplexHierarchy(uint32 bIsComplex);
-    uint32 GetIsDoor() const;
-    void SetIsDoor(uint32 isDoor);
-    uint32 GetWasCollisionStreamedWithModel();
-    void SetCollisionWasStreamedWithModel(uint32 coll);
+    virtual u_native GetAnimFileIndex() { return m_animFileIndex; }  // vtable 15
+    uint32 GetIsAnimated() const { return m_flags & MI_CLUMP_IS_ANIMATED; }
+    void SetIsAnimated(uint32 bIsAnimated)
+    {
+        if (bIsAnimated)
+            m_flags |= MI_CLUMP_IS_ANIMATED;
+        else
+            m_flags &= ~MI_CLUMP_IS_ANIMATED;
+    }
+    uint32 GetHasComplexHierarchy() const { return m_flags & MI_CLUMP_HAS_COMPLEX_HIERARCHY; }
+    void SetHasComplexHierarchy(uint32 bIsComplex)
+    {
+        if (bIsComplex)
+            m_flags |= MI_CLUMP_HAS_COMPLEX_HIERARCHY;
+        else
+            m_flags &= ~MI_CLUMP_HAS_COMPLEX_HIERARCHY;
+    }
+    uint32 GetIsDoor() const { return m_flags & MI_CLUMP_IS_DOOR; }
+    void SetIsDoor(uint32 isDoor)
+    {
+        if (isDoor)
+            m_flags |= MI_CLUMP_IS_DOOR;
+        else
+            m_flags &= ~MI_CLUMP_IS_DOOR;
+    }
+    uint32 GetWasCollisionStreamedWithModel() { return m_flags & MI_CLUMP_COLLISION_STREAMED_WITH_MODEL; }
+    void SetCollisionWasStreamedWithModel(uint32 coll)
+    {
+        if (coll)
+            m_flags |= MI_CLUMP_COLLISION_STREAMED_WITH_MODEL;
+        else
+            m_flags &= ~MI_CLUMP_COLLISION_STREAMED_WITH_MODEL;
+    }
     static RwFrame *GetFrameFromId(RpClump *pClump, int32 id);
     static RwFrame *GetFrameFromName(RpClump *pClump, const char *pName);
     static void FillFrameArray(RpClump *pClump, RwFrame **ppFrame);

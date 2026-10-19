@@ -66,22 +66,22 @@ public:
     void Initialise(eWeaponType WeaponType, int32 nAmmoTotal, CPed *pOwnerPed);
     void Shutdown();
     void SetWeaponType(eWeaponType);
-    eWeaponType GetWeaponType();
+    eWeaponType GetWeaponType() { return m_eWeaponType; }
     bool IsTypeMelee() const;
     bool IsType2Handed();
     bool IsTypeProjectile();
     bool CanBeUsedFor2Player();
     static bool CanBeUsedFor2Player(eWeaponType WeaponType);
     void SetWeaponState(eWeaponState);
-    eWeaponState GetWeaponState();
-    void SetWeaponAmmoInClip(int32 nAmmoInClip);
-    int32 GetWeaponAmmoInClip();
-    void SetWeaponAmmoTotal(int32 nAmmoTotal);
-    int32 GetWeaponAmmoTotal();
+    eWeaponState GetWeaponState() { return m_eState; }
+    void SetWeaponAmmoInClip(int32 nAmmoInClip) { m_nAmmoInClip = nAmmoInClip; }
+    int32 GetWeaponAmmoInClip() { return m_nAmmoInClip; }
+    void SetWeaponAmmoTotal(int32 nAmmoTotal) { m_nAmmoTotal = nAmmoTotal; }
+    int32 GetWeaponAmmoTotal() { return m_nAmmoTotal; }
     void SetTimer(uint32);
     uint32 GetTimer();
-    void SetFirstPersonWeaponMode(bool OnOrOff);
-    bool GetFirstPersonWeaponMode();
+    void SetFirstPersonWeaponMode(bool OnOrOff) { m_bFirstPersonWeaponModeSelected = OnOrOff; }
+    bool GetFirstPersonWeaponMode() { return m_bFirstPersonWeaponModeSelected; }
     bool Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt, CVector *pTargetPosn, CVector *pAltPosn);
     bool FireFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight, bool RightIsTrue_ForceForBikes);
     void Reload(CPed *pOwnerPed);
@@ -107,7 +107,7 @@ public:
     static bool ProcessLineOfSight(const CVector &vecShotOrigin, const CVector &vecShotVector, CColPoint &colPoint, CEntity *&pHitEntity, eWeaponType WeaponType, CEntity *pOwner, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects, bool bCheckDummies, bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera);
     static void ProcessGunShotMessage(CMsgGunShotFired *);
     bool LaserScopeDot(CVector *ScreenCoords, float *fScale);
-    static bool WeaponGroupSharesAmmo(Int32 nSlot);
+    static bool WeaponGroupSharesAmmo(Int32 nSlot) { return nSlot >= 3 && nSlot <= 5; }  // the shotgun, SMG and rifle slots
     static bool WeaponGroupDontCreatePickUpsWithoutAmmo(Int32);
     static bool8 GenerateDamageEvent(CPed *pHitPed, CEntity *pEntity, eWeaponType WeaponType, Int32 WeaponDamage, ePedPieceTypes PieceType, Int32 dir);
     static CEntity *FindNearestTargetEntityWithScreenCoors(float ScreenX, float ScreenY, float fRange, CVector vecSource, float *pTargetScreenX, float *pTargetScreenY);
