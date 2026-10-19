@@ -109,6 +109,8 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const
 
 CMatrix &CMatrix::operator=(const CMatrix &m)
 {
+    // FAKEMATCH: memmove reproduces how the copy is scheduled when inlined (the copy constructor); the original was
+    // more likely CopyOnlyMatrix(m) or a memcpy in another shape
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -116,6 +118,7 @@ CMatrix &CMatrix::operator=(const CMatrix &m)
 
 CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
 {
+    // FAKEMATCH: as operator=(const CMatrix &)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -340,6 +343,8 @@ void CMatrix::RotateX(float a)
 
 void CMatrix::RotateY(float a)
 {
+    // FAKEMATCH: reading the x components between the Cos and Sin calls gives the original's operand order (see
+    // docs/headers.md, Reassociate ranks); RotateX and RotateZ read everything after both calls
     float c = CMaths::Cos(a);
     float oxx = xx;
     float oxy = xy;
@@ -384,8 +389,9 @@ void CMatrix::RotateZ(float a)
 
 void CMatrix::Rotate(float ax, float ay, float az)
 {
-    // this * the rotation SetRotate(ax, ay, az) builds. The statement order was found with tools/permuter.py:
-    // it decides the order of the operands (see docs/headers.md), not the result
+    // this * the rotation SetRotate(ax, ay, az) builds.
+    // FAKEMATCH: the statement order was found with tools/permuter.py; it decides the order of the operands (see
+    // docs/headers.md), not the result. The original was surely written in a natural order with another shape.
     float sX = CMaths::Sin(ax);
     float cX = CMaths::Cos(ax);
     float cY = CMaths::Cos(ay);
@@ -551,7 +557,7 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
     Matrix.zy = Matrix_zy / 127.0f;
     CVector up = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
     float ux = up.x, uy = up.y, uz = up.z;
-    // A stand-in: the original kept these loads ahead of Reorthogonalise's (as volatile loads would), and an empty
+    // FAKEMATCH: the original kept these loads ahead of Reorthogonalise's (as volatile loads would), and an empty
     // memory barrier here reproduces that exactly. It emits no code; what the original had here is unknown.
     __asm__ volatile("" ::: "memory");
     Matrix.xz = ux;
