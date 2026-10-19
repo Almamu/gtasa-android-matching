@@ -86,6 +86,11 @@ struct RwCamera
     RwV3d frustumCorners[8];
 };
 
+// RenderWare's (macros, not in the DWARF)
+#define RwCameraGetFrame(_camera) ((RwFrame *)rwObjectGetParent((_camera)))
+#define RwCameraGetNearClipPlane(_camera) ((_camera)->nearPlane)
+#define RwCameraGetFarClipPlane(_camera) ((_camera)->farPlane)
+
 typedef RwCamera *(*RwCameraCallBack)(RwCamera *, void *);
 
 // functions (defined in bacamera.cpp)

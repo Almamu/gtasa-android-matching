@@ -51,6 +51,10 @@ struct RwMatrixTag
 
 typedef struct RwMatrixTag RwMatrix;
 
+// RenderWare's (macros, not in the DWARF)
+#define RwMatrixGetAt(matrix) (&(matrix)->at)
+#define RwMatrixGetPos(matrix) (&(matrix)->pos)
+
 typedef void (*rwMatrixMultFn)(RwMatrix *, const RwMatrix *, const RwMatrix *);
 
 typedef struct RwMatrixTolerance RwMatrixTolerance;

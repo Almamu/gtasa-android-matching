@@ -58,6 +58,9 @@ struct RwStringFunctions
 // RenderWare's string wrappers (macros: they leave no trace in the DWARF; the names are RenderWare's)
 #define rwstrcpy(_dst, _src) RWSRCGLOBAL(stringFuncs).vecStrcpy(_dst, _src)
 #define rwstrlen(_str) RWSRCGLOBAL(stringFuncs).vecStrlen(_str)
+#define rwstrcat(_dst, _src) RWSRCGLOBAL(stringFuncs).vecStrcat(_dst, _src)
+#define rwsprintf RWSRCGLOBAL(stringFuncs).vecSprintf
+#define rwsscanf RWSRCGLOBAL(stringFuncs).vecSscanf
 
 // functions (defined in rwstring.cpp)
 typedef union RwPtrChar RwPtrChar;

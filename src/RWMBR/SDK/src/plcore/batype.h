@@ -128,4 +128,7 @@ struct RwObject
     void *parent;
 };
 
+// RenderWare's (a macro, not in the DWARF)
+#define rwObjectGetParent(object) (((const RwObject *)(object))->parent)
+
 typedef RwObject *(*RwObjectCallBack)(RwObject *, void *);
