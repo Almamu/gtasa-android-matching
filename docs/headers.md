@@ -235,6 +235,8 @@ only: a unit that uses one still compiles (to a call) and must add the body. Lea
 
 - **In-class virtual functions have out-of-line copies** (weak, for the vtable), so their bodies can be read
   straight from the original: most of `CVehicle`'s and `CBaseModelInfo`'s defaults are `bx lr` or `movs r0, #0`.
+  **But virtuals defined in a `.cpp` have copies too** (strong ones): check `defsites.py` before giving a virtual
+  a body in the header (corrected in #5, see below).
 - **An inline's own code inside a big user** is in the DWARF: its `DW_TAG_inlined_subroutine` has `DW_AT_low_pc`/
   `high_pc` or `DW_AT_ranges` (stream `llvm-dwarfdump --debug-info` and grep for the inline's linkage name). That's
   how `CVehicle::SetMatrixForOrientation`'s store order (`xz, yz, zx, zy, zz`, then cos before sin) and
@@ -282,24 +284,34 @@ the entry info lists through `CPhysical::CheckCollision_SimpleCar`; the pointer 
 `Event/Events.h`, plus what their inline bodies reach: `CPedIntelligence` and its scanners, `CPedGroup`,
 `CPlayerPed`, `CWanted`/`CCrime`, `CPad`, `CTheScripts`, `CPedGeometryAnalyser`, `IKChainManager_c`, and the task
 headers the events cast to (`TaskAnims`, `TaskGoTo`, `TaskCar`, `TaskAttack`, `TaskPolice`, `TaskSeekEntity`,
-`TaskCollisionResponse`; these only have the getters the events use). 160 headers pass `--check-src`, 253/253
-vtables match, the library is identical.
+`TaskCollisionResponse`; these only have the getters the events use, and most of their other inlines are declared
+only). 160 headers pass `--check-src`, 253/253 vtables match, the library is identical.
 
-**The events' in-class virtuals are checked against their out-of-line copies** (a probe that emits every event
-class's vtable, compared with `funcdiff.py`): **368 match**. Eight differ in register allocation or block layout
-only, with the logic confirmed by reading: `CEventAcquaintancePed::TakesPriorityOver` and
-`CEventGunShot::TakesPriorityOver` (the same shape: the inlined `CEvent::TakesPriorityOver` tail allocates `r0`/`r1`
-the other way round), `AffectsPed` of `CEventKnockOffBike`, `CEventVehicleToSteal`,
-`CEventAcquaintancePedHateBadlyLit`, `CEventVehicleOnFire`, `CEventDeadPed` and `CEventSoundQuiet` (early-return
-blocks laid out differently). Eight are **not written yet**, the largest (130-500 bytes, with loops,
-line-of-sight tests and attractor scans): `AffectsPed` of `CEventDamage`, `CEventBuildingCollision`,
-`CEventPotentialWalkIntoVehicle`, `CEventPedCollisionWithPed`, `CEventGunShot`, `CEventAttractor`,
-`CEventVehicleCollision`, and `CEventDamage::AffectsPedGroup`; they belong with the `Events.cpp` unit. The `Clone`s
-can't match in a probe: the original inlines the event constructors, which are out of line in `Events.cpp`.
-The `CPedIntelligence` and `CPedGroup` forwarders those bodies inline (`GetTaskActive`, `FindTaskActiveByType`,
+**All the events' in-class virtuals have bodies and match their out-of-line copies** (277, through a probe that
+emits every event class's vtable, compared with `funcdiff.py`). The `Clone`s can't match in a probe: the original
+inlines the event constructors, which are out of line in `Events.cpp`.
+
+**A first pass wrongly put 102 of `Events.cpp`'s functions in the header** (`AffectsPed`, `TakesPriorityOver`,
+`IsCriminalEvent`... of most events): virtuals defined in a `.cpp` have out-of-line copies too, so a copy doesn't
+make a virtual in-class. `tools/defsites.py` decides it. Those bodies are now in `wip/Code/Event/Events.cpp`, in
+the original's line order, for the `Events.cpp` unit: 92 match (compiled with `-Isrc -Isrc/Code/Event`). The other
+ten: two `Clone`s that need the constructors, and eight that differ in register allocation or block layout only
+(the logic is confirmed by reading):
+
+- `CEventAcquaintancePed::TakesPriorityOver` and `CEventGunShot::TakesPriorityOver` share a shape: the tail of the
+  inlined `CEvent::TakesPriorityOver` allocates `r0` and `r1` the other way round.
+- `AffectsPed` of `CEventKnockOffBike`, `CEventVehicleToSteal`, `CEventAcquaintancePedHateBadlyLit`,
+  `CEventVehicleOnFire`, `CEventDeadPed` and `CEventSoundQuiet` lay out their early-return blocks differently.
+
+47 of the unit's 149 functions aren't written: the event constructors and the largest `AffectsPed`s. The
+`CPedIntelligence` and `CPedGroup` forwarders those bodies inline (`GetTaskActive`, `FindTaskActiveByType`,
 `GetCurrentEventType`, `GetNumEventsInQueue`, `GetTaskSecondaryPartialAnim`, `IsPedStuckInAir`, `GetCurrentEvent`,
-`GetGroupMembership`...) are **confirmed** through them; the rest are written from their inlined copies
-(unconfirmed).
+`GetGroupMembership`...) are **confirmed** through them. The rest are written from their inlined copies
+(**unconfirmed**).
+
+The same check over every header in `src/` (emit each header's vtables, intersect with `defsites.py`'s
+out-of-line functions) found one more such body, from #3: `CVehicle::GetDooorAngleOpenRatio(eDoors)`, which is
+defined in `Vehicle.cpp` (now declared only).
 
 Guessed, since the DWARF doesn't have them: the task slot enums' names in `TaskManager.h` (the values are in the
 code), the name of `Core/ModelIndices.h` (the `MI_*` globals are defined in `ModelIndices.cpp`), a ped creator

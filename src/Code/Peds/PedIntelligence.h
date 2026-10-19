@@ -326,7 +326,7 @@ public:
     CCollisionEventScanner();
     ~CCollisionEventScanner();
     void ScanForCollisionEvents(CPed &ped, CEventGroup *pEventGroup);
-    void SetHitByCar();
+    void SetHitByCar() { m_bAlreadyHitByCar = true; }
 };
 
 class CEventScanner
