@@ -1,0 +1,47 @@
+#pragma once
+
+#include <math.h>
+#include "../Core/dma.h"
+
+#define PI 3.1415927f
+#define TWOPI (PI * 2.0f)
+
+class CMaths
+{
+    static float ms_SinTable[256];
+
+public:
+    static void InitMathsTables();
+
+    static float Sin(float f) { return sinf(f); }
+    static float Cos(float f) { return cosf(f); }
+    static float Tan(float f) { return tanf(f); }
+    static float ASin(float f) { return asinf(f); }
+    static float ACos(float f) { return acosf(f); }
+    static float ATan(float x) { return atanf(x); }
+    static float ATan2(float y, float x) { return atan2f(y, x); }
+
+    static float Sqr(float f) { return f * f; }
+    static float Sqrt(float f) { return sqrtf(f); }
+    static float RecipSqrt(float f) { return RecipSqrt(1.0f, f); }
+    static float RecipSqrt(float n, float d) { return n / Sqrt(d); }
+    static float Pow(float x, float y) { return powf(x, y); }
+    static float Log10(float x) { return log10f(x); }
+    static float Ceil(float f) { return ceilf(f); }
+    static float Floor(float f) { return floorf(f); }
+    static float Abs(float f) { return fabsf(f); }
+    static float Min(float v1, float v2) { return v1 < v2 ? v1 : v2; }
+    static float Max(float v1, float v2) { return v1 > v2 ? v1 : v2; }
+    static float Clamp(float val, const float minval, const float maxval)
+    {
+        return val < minval ? minval : (val > maxval ? maxval : val);
+    }
+    static bool Eq(const float val1, const float val2, const float epsilon) { return Abs(val1 - val2) < epsilon; }
+
+    static float MultNorm(float a, float b) { return a * b; }
+    static float NormalizeMultErr(float);
+
+    // a table lookup, with the angle (radians) turned into 256ths of a turn
+    static float SinTabel(float Arg) { return ms_SinTable[(UInt8)(Arg * 256.0f / TWOPI)]; }
+    static float CosTabel(float Arg) { return ms_SinTable[(UInt8)(Arg * 256.0f / TWOPI + 64.0f)]; }
+};

@@ -1,0 +1,94 @@
+#pragma once
+
+#include "Vector2D.h"
+
+class CRect
+{
+public:
+    float left;
+    float top;
+    float right;
+    float bottom;
+
+    CRect() { Init(); }
+    CRect(float l, float t, float r, float b)
+    {
+        left = l;
+        top = t;
+        right = r;
+        bottom = b;
+    }
+    CRect(const CVector2D, float);
+    CRect(const CVector2D, float, float);
+
+    // empty: any point grows it
+    void Init()
+    {
+        left = 1000000.0f;
+        top = -1000000.0f;
+        right = -1000000.0f;
+        bottom = 1000000.0f;
+    }
+    CRect &Add(float x, float y)
+    {
+        if (x < left)
+            left = x;
+        if (x > right)
+            right = x;
+        if (y < bottom)
+            bottom = y;
+        if (y > top)
+            top = y;
+        return *this;
+    }
+    CRect &operator+=(const CVector2D &);
+    CRect &operator+=(const CRect &r)
+    {
+        if (r.left < left)
+            left = r.left;
+        if (r.right > right)
+            right = r.right;
+        if (r.bottom < bottom)
+            bottom = r.bottom;
+        if (r.top > top)
+            top = r.top;
+        return *this;
+    }
+
+    void Grow(float x, float y)
+    {
+        left -= x;
+        right += x;
+        bottom -= y;
+        top += y;
+    }
+    bool IsInside(const CVector2D &v) const { return v.x >= left && v.x <= right && v.y >= bottom && v.y <= top; }
+    bool IsInside(const CRect &) const;
+
+    bool DoesIntersect(const CVector2D &v, float radius) const
+    {
+        return v.x + radius >= left && v.x - radius <= right && v.y + radius >= bottom && v.y - radius <= top;
+    }
+    bool DoesIntersect(const CVector2D &, float, float) const;
+    bool DoesIntersect(const CRect &r) const
+    {
+        return r.right >= left && r.left <= right && r.top >= bottom && r.bottom <= top;
+    }
+
+    void GetCentre(float &x, float &y) const
+    {
+        x = (left + right) * 0.5f;
+        y = (top + bottom) * 0.5f;
+    }
+    CVector2D GetCenter() const { return CVector2D((left + right) * 0.5f, (top + bottom) * 0.5f); }
+    bool IsInvalid() const { return right < left || top < bottom; }
+
+    float Width() { return right - left; }
+    float Height() { return top - bottom; }
+};
+
+inline bool operator==(const CRect &r1, const CRect &r2)
+{
+    return r1.left == r2.left && r1.top == r2.top && r1.right == r2.right && r1.bottom == r2.bottom;
+}
+inline bool operator!=(const CRect &r1, const CRect &r2) { return !(r1 == r2); }

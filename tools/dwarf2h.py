@@ -1621,17 +1621,22 @@ class Emitter:
 # Layout checks
 
 
-def layout_checks(emitter, path):
-    """static_asserts for sizeof/offsetof of every complete, named, non-template type in a header."""
+def layout_checks(emitter, path, wanted=None):
+    """static_asserts for sizeof/offsetof of every complete, named, non-template type in a header (only those
+    wanted(qualname) accepts, if given)."""
     lines = []
     for d in sorted(emitter.by_file[path], key=lambda d: d["line"]):
         if d["kind"] != "record" or not d.get("size") or d.get("scope") is None or \
                 (d.get("template") and not d.get("tparams")):
             continue
+        if wanted and not wanted(d["qualname"]):
+            continue
         if "(anonymous" in d["qualname"]:
             continue
         add_record_checks(lines, d["qualname"], d)
     for d in emitter.by_file[path]:
+        if wanted and not wanted(d.get("qualname") or ""):
+            continue
         if d["kind"] == "typedef" and "inline" in d and d["inline"]["kw"] != "enum" and d["inline"].get("size") \
                 and d.get("scope") is not None:
             add_record_checks(lines, d["qualname"], d["inline"])
@@ -1700,8 +1705,19 @@ def instance_checks(emitter, outdir):
     return out
 
 
-def check(outdir, paths, emitter, jobs):
-    """Compile each header on its own, then its layout checks. Returns {path: (header_ok, checks_ok, n_checks)}."""
+def defined_in(path):
+    """wanted() for a hand-written header: the types it defines (a class, struct or union with a body, or a
+    typedef), by their outermost name."""
+    with open(path) as f:
+        text = f.read()
+    names = set(re.findall(r"\b(?:class|struct|union)\s+(\w+)[^;{(]*\{", text))
+    names |= set(re.findall(r"\btypedef\b[^;]*?(\w+)\s*;", text))
+    return lambda qn: qn.split("<")[0].split("::")[0] in names
+
+
+def check(outdir, paths, emitter, jobs, partial=False):
+    """Compile each header on its own, then its layout checks. Returns {path: (header_ok, checks_ok, n_checks)}.
+    partial: the headers are hand-written (src/), so only the types each one defines are checked."""
     import concurrent.futures
     import tempfile
 
@@ -1719,7 +1735,7 @@ def check(outdir, paths, emitter, jobs):
                            capture_output=True, text=True)
         ok = r.returncode == 0
         err = r.stderr if not ok else ""
-        checks = layout_checks(emitter, path)
+        checks = layout_checks(emitter, path, defined_in(os.path.join(outdir, path)) if partial else None)
         cok = None
         if ok and checks and not is_c:
             src2 = os.path.join(tmp, f"l{i}.cpp")
@@ -1758,11 +1774,15 @@ def main():
     ap.add_argument("-o", "--out", default="build/dwarf-headers")
     ap.add_argument("--check", action="store_true", help="compile every header and its layout checks")
     ap.add_argument("--only", help="only write/check headers whose path contains this")
+    ap.add_argument("--check-src", metavar="DIR", help="check the hand-written headers in DIR (src) instead: each "
+                    "compiles on its own and the types it defines have the DWARF's layout")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count())
     args = ap.parse_args()
 
     model = build_model(args.binary)
     em = Emitter(model)
+    if args.check_src:
+        return check_src(args, em)
     paths = sorted(p for p in em.by_file if not args.only or args.only in p)
     for p in paths:
         dst = os.path.join(args.out, p)
@@ -1796,5 +1816,20 @@ def main():
         print(f"{len(iok)}/{len(inst)} template instances match the DWARF layout ({sum(v[1] for v in iok)} asserts)")
 
 
+def check_src(args, em):
+    paths = sorted(p for p in em.by_file if (not args.only or args.only in p)
+                   and os.path.isfile(os.path.join(args.check_src, p)))
+    res, _ = check(args.check_src, paths, em, args.jobs, partial=True)
+    bad = 0
+    for p, (ok, cok, n, err) in sorted(res.items()):
+        status = "OK" if ok and cok in (None, True) else "HEADER" if not ok else "LAYOUT"
+        bad += status != "OK"
+        print(f"{status}\t{p}\t({n} asserts)")
+        if err:
+            print("".join("\t" + l + "\n" for l in err.splitlines()[:12]), end="")
+    print(f"{len(res) - bad}/{len(res)} headers in {args.check_src} compile and match the DWARF's layouts")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

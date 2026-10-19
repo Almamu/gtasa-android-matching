@@ -1,0 +1,90 @@
+#pragma once
+
+#include "Maths.h"
+#include "Vector.h"
+
+class CVector2D
+{
+public:
+    float x;
+    float y;
+
+    CVector2D() {}
+    CVector2D(float X, float Y)
+    {
+        x = X;
+        y = Y;
+    }
+    CVector2D(const CVector &v)
+    {
+        x = v.x;
+        y = v.y;
+    }
+
+    void Normalise()
+    {
+        float sq = MagnitudeSqr();
+        if (sq > 0.0f)
+        {
+            float invsqrt = CMaths::RecipSqrt(sq);
+            x *= invsqrt;
+            y *= invsqrt;
+        }
+        else
+            x = 1.0f;
+    }
+    CVector2D Normal() const { return CVector2D(-y, x); }
+    float Magnitude() const { return CMaths::Sqrt(x * x + y * y); }
+    float MagnitudeSqr() const { return x * x + y * y; }
+
+    static CVector2D ConvertTo2D(const CVector &v) { return CVector2D(v.x, v.y); }
+
+    CVector2D &operator=(const CVector2D &v)
+    {
+        x = v.x;
+        y = v.y;
+        return *this;
+    }
+    CVector2D &operator=(const CVector &v)
+    {
+        x = v.x;
+        y = v.y;
+        return *this;
+    }
+    CVector2D &operator+=(const CVector2D &v)
+    {
+        x += v.x;
+        y += v.y;
+        return *this;
+    }
+    CVector2D &operator-=(const CVector2D &);
+    CVector2D &operator*=(float f)
+    {
+        x *= f;
+        y *= f;
+        return *this;
+    }
+    CVector2D &operator/=(float f)
+    {
+        x /= f;
+        y /= f;
+        return *this;
+    }
+
+    void Set(float withX, float withY)
+    {
+        x = withX;
+        y = withY;
+    }
+};
+
+inline float DotProduct(const CVector2D &v1, const CVector2D &v2) { return v1.x * v2.x + v1.y * v2.y; }
+
+inline CVector2D operator-(const CVector2D &v) { return CVector2D(-v.x, -v.y); }
+inline CVector2D operator+(const CVector2D &v1, const CVector2D &v2) { return CVector2D(v1.x + v2.x, v1.y + v2.y); }
+inline CVector2D operator-(const CVector2D &v1, const CVector2D &v2) { return CVector2D(v1.x - v2.x, v1.y - v2.y); }
+inline CVector2D operator*(float f, const CVector2D &v) { return CVector2D(f * v.x, f * v.y); }
+inline CVector2D operator*(const CVector2D &v, float f) { return CVector2D(v.x * f, v.y * f); }
+inline CVector2D operator/(const CVector2D &v, float f) { return CVector2D(v.x / f, v.y / f); }
+inline bool operator==(const CVector2D &v1, const CVector2D &v2) { return v1.x == v2.x && v1.y == v2.y; }
+inline bool operator!=(const CVector2D &v1, const CVector2D &v2) { return v1.x != v2.x || v1.y != v2.y; }

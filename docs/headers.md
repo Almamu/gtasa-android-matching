@@ -112,6 +112,37 @@ The 12 headers that don't compile:
 The one layout failure is OpenAL Soft's `ALsource` (`Hrtf` and later members are at the wrong offsets). OpenAL Soft is
 built from upstream with its own headers. Cause **unconfirmed**; probably how its `ALIGN(16)` members were declared.
 
+## Hand-written headers
+
+The source headers under `src/` are written by hand at the original paths, partial (what units need so far), with
+the generated ones as the reference. Tools for them:
+
+```sh
+python tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so --check-src src [--only Maths]   # compile + layout checks
+python tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]              # where functions were defined
+python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3]                # smallest users of inlines
+```
+
+- `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
+  types it defines.
+- **Where a function was defined** is in the DWARF: a definition DIE that points at its declaration
+  (`DW_AT_specification`) carries its own file and line when they differ, and none when it was defined in the class
+  body. So `defsites.py` tells inline-in-the-header (and the line) from out-of-line in a `.cpp`, which decides what
+  a header must define. Functions no unit defines were never used and don't matter for matching.
+- **Inline bodies can only be checked through their users**: none of the maths inlines exists out of line in the
+  original. `inline_users.py` lists the smallest functions that inlined each one; reproducing one checks the inline's
+  shape, and reading its disassembly often settles it (constants, operand order).
+- File names keep the original case even where the original's own `#include`s disagree (it was built on Windows):
+  `matrix.h` is lower case, `Quaternion.h` is not (`quaternion.h` in some units' DWARF).
+
+**Maths headers (issue #1).** `Maths.h`, `Vector.h`, `Vector2D.h`, `Rect.h`, `matrix.h`, `Quaternion.h`, and the
+RenderWare types they use (`ostypes.h`, `batypes.h`, `bamatrix.h`, `rtquat.h`); all pass `--check-src`. Inline
+bodies **confirmed** from their users' code: `CRect::Init` (left/bottom `1e6`, top/right `-1e6`),
+`CMaths::SinTabel`/`CosTabel` (`ms_SinTable[(UInt8)(a * 256 / TWOPI [+ 64])]`), `Abs` (`fabsf`), `Max` (`vmax`
+from `a > b ? a : b`), `MultNorm` (`a * b`), `RecipSqrt(f)` calling `RecipSqrt(1, f)` = `n / Sqrt(d)`; and
+`CVector()` empty (`ColLine`). The rest are **unconfirmed**: the usual shapes, to be checked as units use them
+(the `Code/Maths` units, #143, first).
+
 ## Next
 
-- Check hand-written headers against the DWARF with the same layout checks.
+- Confirm the maths inlines through the `Code/Maths` units (#143).
