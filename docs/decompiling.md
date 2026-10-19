@@ -64,6 +64,12 @@ In rough order of likelihood:
 | A call to a function the original inlined | The function must be inline in the header (`CVector()`) |
 | Loads scheduled elsewhere; `volatile` puts them right but unmerged | An ordering constraint is missing: try a construct that orders memory there |
 | A function at a different address | Definition order (step 3) |
+| A value loaded once before a loop (or before calls) where ours reloads it | The source kept it in a local: `CPedIntelligence *p = pPed->GetPedIntelligence();` before the loop (`CEventGlobalGroup::AddEventsToPed`) |
+| A value reloaded from memory after a call where ours keeps it in a register | The source wrote the expression again (`m_events[i]`), not the local (`CEventGroup::Flush`) |
+| Two registers swapped for a few locals | Their declaration order: three flags matched declared in the reverse of their use (`CEventGroup::Add`) |
+| Two counters zeroed in the other order | Where the loop variable is declared, and `a[n++] = x` vs a separate `n++` (`CEventGroup::Reorganise`) |
+| A `uxtb` before a bool's last test | The flag is a `Bool8`/`unsigned char`, not a `bool` (`CAESoundManager::AreSoundsPlayingInBankSlot`) |
+| `x = a \|\| b` gives the right logic but the wrong size | Try it as `if (!a && !b) x = false;` over a default (`CEventGroup::Add`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
