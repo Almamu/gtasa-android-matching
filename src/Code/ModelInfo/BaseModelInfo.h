@@ -59,7 +59,7 @@ protected:
     RwObject *m_pRwObject;
 public:
     CBaseModelInfo();
-    virtual ~CBaseModelInfo();  // vtable 0
+    virtual ~CBaseModelInfo() {}  // vtable 0
     virtual CAtomicModelInfo *AsAtomicModelInfoPtr() { return NULL; }  // vtable 2
     virtual CDamageAtomicModelInfo *AsDamageAtomicModelInfoPtr() { return NULL; }  // vtable 3
     virtual CLodAtomicModelInfo *AsLodAtomicModelInfoPtr() { return NULL; }  // vtable 4

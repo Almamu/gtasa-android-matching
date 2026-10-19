@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <string.h>
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 #include "../Maths/Quaternion.h"
@@ -166,8 +167,8 @@ public:
         static CPool<CVehicleModelInfo::CVehicleStructure, CVehicleModelInfo::CVehicleStructure> *m_pInfoPool;
         CVehicleStructure();
         ~CVehicleStructure();
-        static void *operator new(size_t nSize);
-        static void operator delete(void *pVoid);
+        static void *operator new(size_t nSize) { return m_pInfoPool->New(); }
+        static void operator delete(void *pVoid) { m_pInfoPool->Delete((CVehicleModelInfo::CVehicleStructure *)pVoid); }
     };
 private:
     CVehicleModelInfo::CVehicleStructure *m_pStructure;
@@ -212,79 +213,103 @@ public:
     CVehicleModelInfo();
     static void SetupCommonData();
     static void ShutdownLightTexture();
-    virtual void Init();  // vtable 7
-    virtual uint8 GetModelType();  // vtable 5
+    virtual void Init()  // vtable 7
+    {
+        CClumpModelInfo::Init();
+        m_vehicleType = VEHICLE_TYPE_NONE;
+        m_wheelId = -1;
+        m_steerAngle = 999.99f;
+    }
+    virtual uint8 GetModelType() { return MI_TYPE_VEHICLE; }  // vtable 5
     virtual void SetClump(RpClump *pClump);  // vtable 17
     virtual void DeleteRwObject();  // vtable 9
     virtual RwObject *CreateInstance();  // vtable 11
-    void SetGameName(const char *pName);
-    const char *GetGameName();
+    void SetGameName(const char *pName) { strcpy(m_gameName, pName); }
+    const char *GetGameName() { return m_gameName; }
     virtual void SetAnimFile(const char *pName);  // vtable 13
     virtual void ConvertAnimFileIndex();  // vtable 14
-    virtual u_native GetAnimFileIndex();  // vtable 15
-    void SetVehicleClass(VehicleType type);
-    VehicleType GetVehicleClass();
-    void SetWheels(int32 id, float scale, float scaleRear);
+    virtual u_native GetAnimFileIndex() { return m_animFileIndex; }  // vtable 15
+    void SetVehicleClass(VehicleType type) { m_vehicleType = type; }
+    VehicleType GetVehicleClass() { return m_vehicleType; }
+    void SetWheels(int32 id, float scale, float scaleRear)
+    {
+        m_wheelId = id;
+        m_wheelScale = scale;
+        m_wheelScaleRear = scaleRear;
+    }
     void GetWheelPosn(int32 num, CVector &posn, bool bSkipTransforms);
-    float GetWheelScale(bool bFrontWheel);
-    int32 GetWheelModelId();
+    float GetWheelScale(bool bFrontWheel) { return bFrontWheel ? m_wheelScale : m_wheelScaleRear; }
+    int32 GetWheelModelId() { return m_wheelId; }
     bool GetOriginalCompPosition(CVector &posn, int32 nId);
-    void SetBikeVars(int32 nAngle, float scale, float scaleRear);
-    float GetSteerAngle();
-    int32 GetNumberOfDoors();
-    void SetNumberOfDoors(const int32 numDoors);
-    const CVector &GetPosnOnVehicle(VehiclePartPosn posn);
-    const CVector &GetFrontSeatPosn();
-    const CVector &GetBackSeatPosn();
-    void SetHandlingId(int32 id);
-    int32 GetHandlingId();
-    void SetVehicleList(int32 id);
-    int32 GetVehicleList();
-    void SetVehicleFreq(int32 freq);
-    int32 GetVehicleFreq();
-    void SetFlags(int32 flags);
+    void SetBikeVars(int32 nAngle, float scale, float scaleRear)
+    {
+        m_steerAngle = nAngle;
+        m_wheelScale = scale;
+        m_wheelScaleRear = scaleRear;
+    }
+    float GetSteerAngle() { return m_steerAngle; }
+    int32 GetNumberOfDoors() { return m_numDoors; }
+    void SetNumberOfDoors(const int32 numDoors) { m_numDoors = numDoors; }
+    const CVector &GetPosnOnVehicle(VehiclePartPosn posn) { return m_pStructure->m_positions[posn]; }
+    const CVector &GetFrontSeatPosn() { return GetPosnOnVehicle(VEHICLE_FRONTSEAT_POSN); }
+    const CVector &GetBackSeatPosn() { return GetPosnOnVehicle(VEHICLE_BACKSEAT_POSN); }
+    void SetHandlingId(int32 id) { m_handlingId = id; }
+    int32 GetHandlingId() { return m_handlingId; }
+    void SetVehicleList(int32 id) { m_inList = id; }
+    int32 GetVehicleList() { return m_inList; }
+    void SetVehicleFreq(int32 freq) { m_freq = freq; }
+    int32 GetVehicleFreq() { return m_freq; }
+    void SetFlags(int32 flags) { m_flags = flags; }
     void SetFlag(int32);
     void ClearFlag(int32);
-    bool GetFlag(int32 flag);
-    void SetComponentRulesMask(uint32 rules);
+    bool GetFlag(int32 flag) { return (m_flags & flag) != 0; }
+    void SetComponentRulesMask(uint32 rules) { m_compRules = rules; }
     int32 ChooseComponent();
     int32 ChooseSecondComponent();
     static int32 GetMaximumNumberOfPassengersFromNumberOfDoors(int32 model_index);
-    bool IsCompDamageModelAvailable(uint32 nCompIndex);
+    bool IsCompDamageModelAvailable(uint32 nCompIndex) { return (m_pStructure->m_nFlagDamageModelsAvailable & (1 << nCompIndex)) != 0; }
     static void LoadVehicleColours();
     static void DeleteVehicleColourTextures();
-    static RwRGBA &GetVehicleColour(int32 col);
+    static RwRGBA &GetVehicleColour(int32 col) { return ms_vehicleColourTable[col]; }
     void FindEditableMaterialList();
     void SetVehicleColour(uint8 col1, uint8 col2, uint8 col3, uint8 col4);
-    uint8 GetNumPossibleColours();
+    uint8 GetNumPossibleColours() { return m_numPossibleColours; }
     void ChooseVehicleColour(uint8 &col1, uint8 &col2, uint8 &col3, uint8 &col4, int32 inc);
     void AvoidSameVehicleColour(UInt8 *, UInt8 *, UInt8 *, UInt8 *);
     static void UpdateVehicleColour(RpClump *, CVehicleModelInfo *);
     void DisableEnvMap();
     void SetEnvMapCoeff(float coeff);
-    RpMaterial *GetDirtMaterial(UInt32 idx);
+    RpMaterial *GetDirtMaterial(UInt32 idx) { return m_aDirtMaterials[idx]; }
     int32 GetNumRemaps();
     void AddRemap(const char *textureName);
-    const char *GetRemapTxdIndex(int16 index);
-    static void SetRemapTexture(RwTexture *pRemap);
+    const char *GetRemapTxdIndex(int16 index) { return m_remaps[index]; }
+    static void SetRemapTexture(RwTexture *pRemap) { ms_pRemapTexture = pRemap; }
     static void LoadEnvironmentMaps();
     void SetRenderPipelines();
     void SetCarCustomPlate();
     static void ShutdownEnvironmentMaps();
     static RpAtomic *SetRenderPipelinesCB(RpAtomic *pAtomic, void *pData);
-    static void SetComponentsToUse(int8 comp1, int8 comp2);
-    static void GetComponentsUsed(int8 &comp1, int8 &comp2);
+    static void SetComponentsToUse(int8 comp1, int8 comp2)
+    {
+        ms_compsToUse[0] = comp1;
+        ms_compsToUse[1] = comp2;
+    }
+    static void GetComponentsUsed(int8 &comp1, int8 &comp2)
+    {
+        comp1 = ms_compsUsed[0];
+        comp2 = ms_compsUsed[1];
+    }
     bool IsUpgradeAvailable(VehicleUpgradePosn upgrade);
-    UpgradePosnDesc &GetUpgradeDescriptor(VehicleUpgradePosn upgrade);
-    int32 GetVehicleUpgrade(int32 index);
-    void SetVehicleUpgrade(int32 index, int32 modelId);
+    UpgradePosnDesc &GetUpgradeDescriptor(VehicleUpgradePosn upgrade) { return m_pStructure->m_upgrades[upgrade]; }
+    int32 GetVehicleUpgrade(int32 index) { return m_upgradeModels[index]; }
+    void SetVehicleUpgrade(int32 index, int32 modelId) { m_upgradeModels[index] = modelId; }
     static void LoadVehicleUpgrades();
     static const CVehicleModelInfo::CLinkedUpgradeList &GetLinkedUpgradeList();
     static void AddWheelUpgrade(int32 wheelClass, int32 model);
     static int32 GetNumWheelUpgrades(int32 wheelClass);
     static int32 GetWheelUpgrade(int32 wheelClass, int32 index);
-    void SetWheelUpgradeClass(int8 wheelClass);
-    int32 GetWheelUpgradeClass();
+    void SetWheelUpgradeClass(int8 wheelClass) { m_wheelUpgradeClass = wheelClass; }
+    int32 GetWheelUpgradeClass() { return m_wheelUpgradeClass; }
     static RwObject *SetAtomicFlagCB(RwObject *pObj, void *pData);
     static RwObject *ClearAtomicFlagCB(RwObject *pObj, void *pData);
     static RpAtomic *HideAllComponentsAtomicCB(RpAtomic *pAtomic, void *pData);
@@ -293,13 +318,17 @@ public:
     static void SetupLightFlags(CVehicle *pVehicle);
     void SetCustomCarPlateText(char *pText);
     char *GetCustomCarPlateText();
-    void SetCustomCarPlateDesign(uint8 carplateDesign);
-    uint8 GetCustomCarPlateDesign();
-    bool8 CustomCarPlatingAvailable();
-    RpMaterial *GetCustomPlateMaterial();
-    Int32 GetNumTimesUsed();
-    void ResetNumTimesUsed();
-    void IncreaseNumTimesUsed();
+    void SetCustomCarPlateDesign(uint8 carplateDesign) { nCarplateDesign = carplateDesign; }
+    uint8 GetCustomCarPlateDesign() { return nCarplateDesign; }
+    bool8 CustomCarPlatingAvailable() { return pCustomPlateMaterial != NULL; }
+    RpMaterial *GetCustomPlateMaterial() { return pCustomPlateMaterial; }
+    Int32 GetNumTimesUsed() { return m_NumTimesUsed; }
+    void ResetNumTimesUsed() { m_NumTimesUsed = 0; }
+    void IncreaseNumTimesUsed()
+    {
+        if (m_NumTimesUsed < 127)
+            m_NumTimesUsed++;
+    }
     static RpMaterial *HasAlphaMaterialCB(RpMaterial *pMaterial, void *pData);
     static void SetEditableMaterials(RpClump *pClump);
     static RpAtomic *SetEditableMaterialsCB(RpAtomic *pAtomic, void *pData);
