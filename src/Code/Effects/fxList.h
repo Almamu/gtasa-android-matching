@@ -11,6 +11,9 @@ class ListItem_c
 public:
     ListItem_c();
     ~ListItem_c();
+
+    // List_c's inline accessors read m_next (not in the DWARF)
+    friend class List_c;
 };
 
 class List_c
@@ -26,8 +29,9 @@ public:
     ListItem_c *RemoveHead();
     int32 RemoveAll();
     int32 GetNumItems();
-    ListItem_c *GetHead();
-    ListItem_c *GetNext(ListItem_c *item);
+    // Inline (fxList.h lines 122 and 123 in the DWARF); the bodies are from their users (BoneNode_c::CalcWldMat)
+    ListItem_c *GetHead() { return m_head; }
+    ListItem_c *GetNext(ListItem_c *item) { return item->m_next; }
     int32 AppendItem(ListItem_c *item);
     int32 InsertAfterItem(ListItem_c *item, ListItem_c *here);
     int32 InsertBeforeItem(ListItem_c *item, ListItem_c *here);

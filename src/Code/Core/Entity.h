@@ -163,7 +163,12 @@ public:
     void AttachToRwObject(RwObject *pObj, bool bUpdateMatrix);
     void DetachFromRwObject();
     virtual void DeleteRwObject();  // vtable 9
-    RwMatrix *GetRwMatrix() { return &((RwFrame *)m_pRwObject->parent)->modelling; }
+    RwMatrix *GetRwMatrix()
+    {
+        if (m_pRwObject)
+            return &((RwFrame *)m_pRwObject->parent)->modelling;
+        return NULL;
+    }
     // the DWARF records a local pRwMatrix in its inlined copies (CEscalator::Update)
     void UpdateRwMatrix()
     {
