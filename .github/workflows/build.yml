@@ -53,17 +53,18 @@ jobs:
 
       - name: Summary
         if: always()
+        continue-on-error: true  # cosmetic: never block the report upload
         run: |
           if [ -f build/report.json ]; then
             python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
-          r = json.load(open("build/report.json"))
-          c, f = r["code"], r["functions"]
-          print(f"**{c['matching'] / c['total']:.2%}** matching: {c['matching']:,} of {c['total']:,} bytes, "
-                f"{f['matching']:,} of {f['total']:,} functions ({c['non_matching']:,} bytes non-matching)\n")
+          r = json.load(open("build/report.json"))  # objdiff's format
+          m = r["measures"]
+          print(f"**{m['matched_code'] / m['total_code']:.2%}** matching: {m['matched_code']:,} of {m['total_code']:,} "
+                f"bytes, {m['matched_functions']:,} of {m['total_functions']:,} functions\n")
           print("| Area | Matching | Total |\n|---|---|---|")
-          for a in r["areas"]:
-              print(f"| {a['name']} | {a['code']['matching']:,} | {a['code']['total']:,} |")
+          for c in r["categories"]:
+              print(f"| {c['name']} | {c['measures']['matched_code']:,} | {c['measures']['total_code']:,} |")
           PY
           fi
 
