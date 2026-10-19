@@ -2,6 +2,25 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
+## 2026-10-20 (night): Functions taken from the original
+
+**Done**
+
+- `config/nonmatching.csv` + `graft.py --from-piece`: a decompiled unit can go under `src/` with a same-size function
+  that doesn't match yet; the build takes that function from the piece (bytes, relocations, mapping symbols, unwind
+  entry). `make diff` reports such functions separately. Validated with `Code/Maths/Matrix.cpp` (47/48 from source,
+  `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` from the original): the library is identical. All six
+  `Code/Maths` units now build from `src/`.
+
+**Learned**
+
+- Function order in an object is LLVM's creation order (first reference or definition), so definitions must follow
+  the original's source order (DWARF line numbers) for the layout to match; `funcdiff.py` can't see layout.
+
+**Next**
+
+- Dig into `DecompressIntoFullMatrix`'s scheduling, then remove it from `nonmatching.csv`.
+
 ## 2026-10-20 (evening): Operand order, and a permuter
 
 **Done**

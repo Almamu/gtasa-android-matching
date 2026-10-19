@@ -2,6 +2,9 @@
 #include "matrix.h"
 #include "Quaternion.h"
 
+// Definitions are in the original's source order (its DWARF line numbers): LLVM keeps functions in the order
+// they're first referenced, so the order decides the layout.
+
 CMatrix::CMatrix(const CMatrix &m)
 {
     m_pRwMat = NULL;
@@ -9,25 +12,11 @@ CMatrix::CMatrix(const CMatrix &m)
     *this = m;
 }
 
-CMatrix &CMatrix::operator=(const CMatrix &m)
-{
-    memmove(this, &m, 64);
-    UpdateRW();
-    return *this;
-}
-
 CMatrix::CMatrix(const CMatrixSerialize &m)
 {
     m_pRwMat = NULL;
     m_owner = false;
     *this = m;
-}
-
-CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
-{
-    memmove(this, &m, 64);
-    UpdateRW();
-    return *this;
 }
 
 CMatrixSerialize &CMatrixSerialize::operator=(const CMatrix &m)
@@ -116,6 +105,20 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const
     pRwMatrix->pos.y = ty;
     pRwMatrix->pos.z = tz;
     RwMatrixUpdate(pRwMatrix);
+}
+
+CMatrix &CMatrix::operator=(const CMatrix &m)
+{
+    memmove(this, &m, 64);
+    UpdateRW();
+    return *this;
+}
+
+CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
+{
+    memmove(this, &m, 64);
+    UpdateRW();
+    return *this;
 }
 
 void CMatrix::CopyOnlyMatrix(const CMatrix &m)

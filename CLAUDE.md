@@ -70,7 +70,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
 | `tools/chunks.py [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. See `docs/workflow.md` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`) |
-| `tools/graft.py compiled.o piece.o out.o` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`) |
+| `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
 | `tools/zipmember.py URL MEMBER OUT` | Fetch one file from a remote zip with HTTP range reads |

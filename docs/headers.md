@@ -161,6 +161,11 @@ Learned on the way (they apply to all units):
   automatically (statements between `// PERMUTE BEGIN`/`END` lines, scored by differing instructions); it found
   `CMatrix::Rotate` and `CQuaternion::Set(float, float, float)` in minutes. The orders it finds compile identically
   but aren't necessarily the original's.
+- **Function order in the object is LLVM's creation order**: a function is created when it's first referenced (a
+  call, even one that gets inlined) or defined, so one used before its definition lands right after its first user.
+  A unit's functions must therefore be defined in the original's source order (its DWARF line numbers, from
+  `tools/defsites.py`) to get the original's layout: `funcdiff.py` compares functions one by one and can't see it,
+  but `make` does.
 - `-(a * b)` and `-a * b` differ: the first folds into a subtraction where it's added, the second gives `vnmul`.
 - A `memcpy` and a `memmove` of the same 64 bytes compile differently when inlined after other stores; `CMatrix`'s
   assignment copies with `memmove`.

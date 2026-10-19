@@ -43,6 +43,11 @@ def main():
 
     with open(args.units) as f:
         units = [u for u in csv.DictReader(f) if u["area"] != "ndk"]
+    # functions of decompiled units that don't match yet, taken from their pieces (tools/graft.py --from-piece)
+    nonmatching = {}
+    with open(os.path.join(os.path.dirname(args.units), "nonmatching.csv")) as f:
+        for r in csv.DictReader(f):
+            nonmatching.setdefault(r["object"], []).append(r["function"])
     objs, rules, decompiled = [], [], []
     for u in units:
         obj = f"{BUILD}/obj/{u['object']}"
@@ -54,9 +59,11 @@ def main():
             write_if_changed(mode_file, "src\n")
             opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
             compiled = f"{BUILD}/cc/{u['object']}"
-            rules.append(f"{esc(obj)}: {esc(src)} {esc(mode_file)} tools/cc.sh tools/graft.py $(SPLIT_STAMP)\n"
+            taken = "".join(f" --from-piece {f}" for f in nonmatching.get(u["object"], ()))
+            rules.append(f"{esc(obj)}: {esc(src)} {esc(mode_file)} tools/cc.sh tools/graft.py config/nonmatching.csv "
+                         f"$(SPLIT_STAMP)\n"
                          f"\ttools/cc.sh {' '.join(opts)} '$<' '{compiled}' -I{SRC} -MMD -MP -MF '$@.d' -MQ '$@'\n"
-                         f"\t$(PY) tools/graft.py '{compiled}' '$(SPLIT)/obj/{u['object']}' '$@'\n")
+                         f"\t$(PY) tools/graft.py '{compiled}' '$(SPLIT)/obj/{u['object']}' '$@'{taken}\n")
         else:
             write_if_changed(mode_file, "piece\n")
             rules.append(f"{esc(obj)}: $(SPLIT_STAMP) {esc(mode_file)}\n\t@mkdir -p '$(@D)'\n"
@@ -70,8 +77,8 @@ def main():
     write_if_changed(args.out, "\n".join(text))
     # the compiled objects, for tools/funcdiff.py --list when the library doesn't match
     write_if_changed(os.path.join(os.path.dirname(args.out), "decompiled.txt"),
-                     "".join(f"{BUILD}/cc/{u['object']}\n" for u in units
-                             if u["source"] and os.path.isfile(f"{SRC}/{u['source']}")))
+                     "".join(f"{BUILD}/cc/{u['object']}\t{' '.join(nonmatching.get(u['object'], ()))}\n"
+                             for u in units if u["source"] and os.path.isfile(f"{SRC}/{u['source']}")))
     print(f"{args.out}: {len(objs)} units, {len(decompiled)} from source")
 
 

@@ -24,7 +24,7 @@ SOURCES := $(shell find src -type f 2>/dev/null | sort)
 build/.sources: FORCE
 	@mkdir -p $(@D)
 	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
-build/units.mk: config/units.csv tools/configure.py build/.sources
+build/units.mk: config/units.csv config/nonmatching.csv tools/configure.py build/.sources
 	$(PY) tools/configure.py config/units.csv -o $@
 	@touch $@
 include build/units.mk
