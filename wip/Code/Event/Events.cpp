@@ -680,7 +680,10 @@ CEventDamage::CEventDamage(const CEventDamage &src)
 
 CEvent *CEventDamage::CloneEditable() const
 {
-    return new CEventDamage(*this);
+    CEventDamage *pClone = new CEventDamage(*this);
+    pClone->m_nAnimId = m_nAnimId;
+    pClone->m_bStealthMode = m_bStealthMode;
+    return pClone;
 }
 
 CEventDamage &CEventDamage::operator=(const CEventDamage &src)
@@ -1496,7 +1499,8 @@ CEventScriptCommand::~CEventScriptCommand()
 
 CEvent *CEventScriptCommand::Clone() const
 {
-    return new CEventScriptCommand(m_iTaskPriority, m_pTask, m_bAcceptWhenDead);
+    CTask *pTask = CloneScriptTask();
+    return new CEventScriptCommand(m_iTaskPriority, pTask, m_bAcceptWhenDead);
 }
 
 CTask *CEventScriptCommand::CloneScriptTask() const
