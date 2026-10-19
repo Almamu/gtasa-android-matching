@@ -8,6 +8,7 @@
 class CFileMgr
 {
 public:
+    static void SetDir(const char *pDirName);
     static u_native OpenFile(const char *pFilename, const char *pReadString);
     static u_native OpenFileForWriting(const char *pFilename);
     static int32 ReadBytes(u_native id, char *pData, int32 size);
@@ -17,5 +18,6 @@ public:
         return OS_FileRead((OSFile)id, pData, sizeof(T) * count);
     }
     static int32 Write(u_native id, char *pData, int32 size);
+    static bool ReadLine(u_native id, char *pLine, int32 maxLen);
     static int32 CloseFile(u_native id);
 };
