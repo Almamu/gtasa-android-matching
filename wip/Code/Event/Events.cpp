@@ -2,6 +2,11 @@
 // Compile with -Isrc/Code/Event to check them (docs/headers.md).
 #include "Events.h"
 
+bool CEvent::IsValid(CPed *pPed) const
+{
+    return m_bIsPersistent || m_iAccumulatedTime <= GetLifeTime();
+}
+
 bool CEventGunShot::TakesPriorityOver(const CEvent &otherEvent) const
 {
     if (otherEvent.GetEventType() == GetEventType())
@@ -378,6 +383,13 @@ bool CEventAcquaintancePed::AffectsPedGroup(CPedGroup *pPedGroup) const
             return false;
     }
     return true;
+}
+
+bool CEventAcquaintancePed::AffectsPed(CPed *pPed) const
+{
+    if (m_pAcquaintancePed && !pPed->m_pFire && pPed->IsAlive() && m_pAcquaintancePed->IsAlive())
+        return !CPedGroups::AreInSameGroup(pPed, m_pAcquaintancePed);
+    return false;
 }
 
 bool CEventAcquaintancePedHateBadlyLit::AffectsPed(CPed *pPed) const

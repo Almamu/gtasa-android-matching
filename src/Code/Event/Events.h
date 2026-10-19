@@ -81,7 +81,7 @@ public:
     static float CalcSoundLevelIncrement(float fOrig, float fAdd);
     void Tick() { m_iAccumulatedTime++; }
     void UnTick() { m_iAccumulatedTime--; }
-    virtual bool IsValid(CPed *pPed) const { return m_bIsPersistent || m_iAccumulatedTime <= GetLifeTime(); }  // vtable 15
+    virtual bool IsValid(CPed *pPed) const;  // vtable 15
     virtual bool CanBeInterruptedBySameEvent() const { return false; }  // vtable 16
 };
 
@@ -798,12 +798,7 @@ public:
     virtual int GetEventPriority() const = 0;  // vtable 3
     virtual int GetLifeTime() const { return 0; }  // vtable 4
     virtual CEvent *CloneEditable() const = 0;  // vtable 17
-    virtual bool AffectsPed(CPed *pPed) const  // vtable 6
-    {
-        if (m_pAcquaintancePed && !pPed->m_pFire && pPed->IsAlive() && m_pAcquaintancePed->IsAlive())
-            return !CPedGroups::AreInSameGroup(pPed, m_pAcquaintancePed);
-        return false;
-    }
+    virtual bool AffectsPed(CPed *pPed) const;  // vtable 6
     virtual bool AffectsPedGroup(CPedGroup *pPedGroup) const;  // vtable 7
     virtual CEntity *GetSourceEntity() const { return m_pAcquaintancePed; }  // vtable 11
     virtual bool CanBeInterruptedBySameEvent() const { return true; }  // vtable 16
