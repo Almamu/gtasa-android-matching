@@ -537,7 +537,7 @@ bool CEventGunShot::AffectsPed(CPed *pPed) const
     {
         CVector VecToGunShot = m_vShotOrigin - pPed->GetPosition();
         if (DotProduct(VecToGunShot, pPed->GetMatrix().GetForward()) > 0.0f)
-            return CWorld::GetIsLineOfSightClear(m_vShotOrigin, pPed->GetPosition(), true, true, true, true, true, false, false);
+            return CWorld::GetIsLineOfSightClear(m_vShotOrigin, pPed->GetPosition(), true, true, true, true, true, false, false) == true;
         return false;
     }
     return true;

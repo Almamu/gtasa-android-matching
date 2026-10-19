@@ -81,6 +81,7 @@ In rough order of likelihood:
 | Early returns laid out differently around a passenger/loop test | Try the loop unrolled as one `\|\|` condition, and `if (a != b) { if (!c) return false; } else ...; return true;` (`CEventKnockOffBike::AffectsPed`) |
 | A bool call tested with `cmp r0, #1; bne` where the original has `cmp r0, #0; beq` (or the reverse) | The `if`/`else` the other way round: `if (!f()) A; else B;` vs `if (f()) B; else A;` (`CCopPed::ProcessControl`) |
 | A call through the vtable in a constructor where the original calls directly | The class's vtable isn't emitted in this unit (a virtual declared but not defined, e.g. an implicit destructor declared): the call can't be devirtualised (`CEmergencyPed`) |
+| A call's bool result compared with 1 (`cmp r0, #1` before use) where ours uses it directly | The header may declare it returning a byte type (`Bool8`) while the definition, which is what the DWARF records, says `bool`; compare with `== true` (`CWorld::GetIsLineOfSightClear` in `CEventGunShot::AffectsPed`) |
 | A load before a call that ours puts after it | The source reads it first; but check the DWARF's inlined-call list with care: an inlined call whose instructions all fold away (`GetForward`, a `GetMatrix` CSE'd with an earlier one) leaves no record, so its absence proves nothing |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
