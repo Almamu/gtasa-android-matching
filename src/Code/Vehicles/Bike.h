@@ -85,11 +85,11 @@ public:
     void ReduceHornCounter();
     void PlayHornIfNecessary();
     virtual void PlayCarHorn();  // vtable 55
-    virtual int GetNumContactWheels();  // vtable 56
+    virtual int GetNumContactWheels() { return nNoOfContactWheels; }  // vtable 56
     CBike(int, UInt8);
     virtual ~CBike();  // vtable 0
     virtual void SetupSuspensionLines();  // vtable 49
-    virtual float GetHeightAboveRoad() const;  // vtable 54
+    virtual float GetHeightAboveRoad() const { return m_fHeightAboveRoad; }  // vtable 54
     void ProcessBuoyancy();
     virtual void ProcessControl();  // vtable 11
     virtual bool ProcessAI(uint32 &nProcContFlags);  // vtable 67
@@ -109,18 +109,18 @@ public:
     void DoSoftGroundResistance(uint32 &nProcContFlags);
     virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset);  // vtable 46
     virtual void ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim);  // vtable 47
-    virtual CRideAnimData *GetRideAnimData();  // vtable 48
+    virtual CRideAnimData *GetRideAnimData() { return &RideAnimData; }  // vtable 48
     static void ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRideData, tBikeHandlingData *pBikeHandData, int16 nFlags);
     void FixHandsToBars(CPed *pPed);
-    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nimGroupId, uint32 nAnimId, float fCurrTime);  // vtable 29
-    virtual bool IsDoorReady(eDoors DoorID) const;  // vtable 31
-    virtual bool IsDoorFullyOpen(eDoors DoorID) const;  // vtable 32
-    virtual bool IsDoorClosed(eDoors DoorID) const;  // vtable 33
-    virtual bool IsDoorMissing(eDoors DoorID) const;  // vtable 34
-    virtual bool IsDoorReady(uint32 iDoorID) const;  // vtable 36
-    virtual bool IsDoorFullyOpen(uint32 iDoorID) const;  // vtable 37
-    virtual bool IsDoorClosed(uint32 DoorID) const;  // vtable 38
-    virtual bool IsDoorMissing(uint32 iDoorID) const;  // vtable 39
+    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nimGroupId, uint32 nAnimId, float fCurrTime) {}  // vtable 29
+    virtual bool IsDoorReady(eDoors DoorID) const { return true; }  // vtable 31
+    virtual bool IsDoorFullyOpen(eDoors DoorID) const { return false; }  // vtable 32
+    virtual bool IsDoorClosed(eDoors DoorID) const { return false; }  // vtable 33
+    virtual bool IsDoorMissing(eDoors DoorID) const { return true; }  // vtable 34
+    virtual bool IsDoorReady(uint32 iDoorID) const { return true; }  // vtable 36
+    virtual bool IsDoorFullyOpen(uint32 iDoorID) const { return false; }  // vtable 37
+    virtual bool IsDoorClosed(uint32 DoorID) const { return false; }  // vtable 38
+    virtual bool IsDoorMissing(uint32 iDoorID) const { return true; }  // vtable 39
     virtual void Fix();  // vtable 51
     virtual void SetupDamageAfterLoad();  // vtable 52
     void CalculateLeanMatrix();

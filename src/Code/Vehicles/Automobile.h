@@ -25,6 +25,13 @@ class CVehicle;
 class CVehicleModelInfo;
 class FxSystem_c;
 
+// car frame nodes (component ids): not in the DWARF; values from CAutomobile's door functions, names from re3
+#define CAR_DOOR_RF 8
+#define CAR_DOOR_RR 9
+#define CAR_DOOR_LF 10
+#define CAR_DOOR_LR 11
+#define CAR_WINDSCREEN 18
+
 class CAutomobile : public CVehicle
 {
 public:
@@ -108,7 +115,7 @@ public:
     void ReduceHornCounter();
     void PlayHornIfNecessary();
     virtual void PlayCarHorn();  // vtable 55
-    virtual int GetNumContactWheels();  // vtable 56
+    virtual int GetNumContactWheels() { return nNoOfContactWheels; }  // vtable 56
     bool16 RcbanditCheckHitWheels() const;
     bool16 RcbanditCheck1CarWheels(CPtrList &list) const;
     CAutomobile(int, UInt8, UInt8);
@@ -116,8 +123,8 @@ public:
     static const TweakInt32 GetJackedCounter();
     void HydraulicControl();
     virtual void SetupSuspensionLines();  // vtable 49
-    virtual float GetHeightAboveRoad() const;  // vtable 54
-    float GetRearHeightAboveRoad() const;
+    virtual float GetHeightAboveRoad() const { return m_fHeightAboveRoad; }  // vtable 54
+    float GetRearHeightAboveRoad() const { return m_fRearHeightAboveRoad; }
     bool UpdateMovingCollision(float fScriptControl);
     virtual CVector AddMovingCollisionSpeed(CVector &vecOffset);  // vtable 50
     float GetMovingCollisionOffset();
@@ -154,11 +161,94 @@ public:
     virtual bool IsDoorFullyOpen(eDoors DoorID) const;  // vtable 32
     virtual bool IsDoorClosed(eDoors DoorID) const;  // vtable 33
     virtual bool IsDoorMissing(eDoors DoorID) const;  // vtable 34
-    virtual float GetDooorAngleOpenRatio(uint32 iDoorIndex) const;  // vtable 35
-    virtual bool IsDoorReady(uint32 iDoorIndex) const;  // vtable 36
-    virtual bool IsDoorFullyOpen(uint32 iDoorIndex) const;  // vtable 37
-    virtual bool IsDoorClosed(uint32 iDoorIndex) const;  // vtable 38
-    virtual bool IsDoorMissing(uint32 iDoorIndex) const;  // vtable 39
+    // vtable 35
+    virtual float GetDooorAngleOpenRatio(uint32 iDoorIndex) const
+    {
+        switch (iDoorIndex)
+        {
+        case CAR_DOOR_RF:
+            return GetDooorAngleOpenRatio(FRONT_RIGHT_DOOR);
+        case CAR_DOOR_RR:
+            return GetDooorAngleOpenRatio(REAR_RIGHT_DOOR);
+        case CAR_DOOR_LF:
+            return GetDooorAngleOpenRatio(FRONT_LEFT_DOOR);
+        case CAR_DOOR_LR:
+            return GetDooorAngleOpenRatio(REAR_LEFT_DOOR);
+        }
+        return 0.0f;
+    }
+    // vtable 36
+    virtual bool IsDoorReady(uint32 iDoorIndex) const
+    {
+        bool bResult = false;
+        switch (iDoorIndex)
+        {
+        case CAR_DOOR_RF:
+            return IsDoorReady(FRONT_RIGHT_DOOR);
+        case CAR_DOOR_RR:
+            return IsDoorReady(REAR_RIGHT_DOOR);
+        case CAR_DOOR_LF:
+            return IsDoorReady(FRONT_LEFT_DOOR);
+        case CAR_DOOR_LR:
+            return IsDoorReady(REAR_LEFT_DOOR);
+        case CAR_WINDSCREEN:
+            bResult = true;
+            break;
+        }
+        return bResult;
+    }
+    // vtable 37
+    virtual bool IsDoorFullyOpen(uint32 iDoorIndex) const
+    {
+        switch (iDoorIndex)
+        {
+        case CAR_DOOR_RF:
+            return IsDoorFullyOpen(FRONT_RIGHT_DOOR);
+        case CAR_DOOR_RR:
+            return IsDoorFullyOpen(REAR_RIGHT_DOOR);
+        case CAR_DOOR_LF:
+            return IsDoorFullyOpen(FRONT_LEFT_DOOR);
+        case CAR_DOOR_LR:
+            return IsDoorFullyOpen(REAR_LEFT_DOOR);
+        }
+        return false;
+    }
+    // vtable 38
+    virtual bool IsDoorClosed(uint32 iDoorIndex) const
+    {
+        switch (iDoorIndex)
+        {
+        case CAR_DOOR_RF:
+            return IsDoorClosed(FRONT_RIGHT_DOOR);
+        case CAR_DOOR_RR:
+            return IsDoorClosed(REAR_RIGHT_DOOR);
+        case CAR_DOOR_LF:
+            return IsDoorClosed(FRONT_LEFT_DOOR);
+        case CAR_DOOR_LR:
+            return IsDoorClosed(REAR_LEFT_DOOR);
+        }
+        return false;
+    }
+    // vtable 39
+    virtual bool IsDoorMissing(uint32 iDoorIndex) const
+    {
+        bool bResult = false;
+        switch (iDoorIndex)
+        {
+        case CAR_DOOR_RF:
+            return IsDoorMissing(FRONT_RIGHT_DOOR);
+        case CAR_DOOR_RR:
+            return IsDoorMissing(REAR_RIGHT_DOOR);
+        case CAR_DOOR_LF:
+            return IsDoorMissing(FRONT_LEFT_DOOR);
+        case CAR_DOOR_LR:
+            return IsDoorMissing(REAR_LEFT_DOOR);
+        case CAR_WINDSCREEN:
+            bResult = true;
+            break;
+        }
+        return bResult;
+    }
     virtual bool IsOpenTopCar() const;  // vtable 40
     virtual void RemoveRefsToVehicle(CEntity *pEntity);  // vtable 41
     virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene);  // vtable 42
