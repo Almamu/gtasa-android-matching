@@ -13,7 +13,8 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 - All 277 in-class event virtuals have bodies that match their out-of-line copies.
 - 102 functions of `Events.cpp` that had gone into the header by mistake (see Learned) moved to
   `wip/Code/Event/Events.cpp`, the first file under `wip/`: 92 match, 8 are near misses, 2 need the constructors.
-- `tools/vtables.py` reaches classes with only protected virtuals and no virtual destructor.
+- `tools/vtables.py` reaches classes with only protected virtuals and no virtual destructor; new `tools/virtcheck.py`
+  compares in-class virtuals with the original's copies and flags bodies that belong in a `.cpp`.
 
 **Learned**
 

@@ -124,6 +124,7 @@ python tools/inline_users.py lib/armeabi-v7a/libGTASA.so 5CRect [-n 3] [--code] 
 python tools/refheader.py Code/ModelInfo/ModelInfo.h                                 # start a header from the reference
 python tools/gotrefs.py lib/armeabi-v7a/libGTASA.so _ZN17CEntryExitManager4InitEv     # globals a function loads
 python tools/inline_code.py lib/armeabi-v7a/libGTASA.so _ZN9CPathNode8GetCoorsEv [-n 3]  # an inline's code in its users
+python tools/virtcheck.py lib/armeabi-v7a/libGTASA.so src/Code/Event/Events.h          # in-class virtuals vs the original
 ```
 
 - `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
@@ -309,9 +310,10 @@ ten: two `Clone`s that need the constructors, and eight that differ in register 
 `GetGroupMembership`...) are **confirmed** through them. The rest are written from their inlined copies
 (**unconfirmed**).
 
-The same check over every header in `src/` (emit each header's vtables, intersect with `defsites.py`'s
-out-of-line functions) found one more such body, from #3: `CVehicle::GetDooorAngleOpenRatio(eDoors)`, which is
-defined in `Vehicle.cpp` (now declared only).
+`tools/virtcheck.py` now does that check (emit a header's vtables, intersect with `defsites.py`'s out-of-line
+functions) and compares the in-class virtuals with the original's copies: over every header in `src/`, 471 match
+and only `Clone`s differ. It found one more misplaced body, from #3: `CVehicle::GetDooorAngleOpenRatio(eDoors)`,
+which is defined in `Vehicle.cpp` (now declared only).
 
 Guessed, since the DWARF doesn't have them: the task slot enums' names in `TaskManager.h` (the values are in the
 code), the name of `Core/ModelIndices.h` (the `MI_*` globals are defined in `ModelIndices.cpp`), a ped creator
