@@ -192,7 +192,9 @@ make                        # -> "build/libGTASA.so: identical to the original",
 **Decompiled units (2026-10-19).** `tools/graft.py compiled.o piece.o out.o` gives a compiled object its piece's
 debug info (decision 4): it keeps the compiled object's code and data sections, their relocations and its symbols,
 and replaces its debug sections with the piece's DWARF slices and `.debug_str`, with the piece's unnamed local
-symbols into them first (every game object of the original lists those before its other locals). It also takes the
+symbols into them first (every game object of the original lists those before its other locals). The mapping
+symbols (`$t`, `$d`) go before the first named symbol, local or global: a function's static
+(`_ZZ19GetEventGlobalGroupvE17pEventGlobalGroup`, `Code/Event/EventGroup.cpp`) is listed after them. It also takes the
 piece's `.comment` and `.ARM.attributes`, and drops the compiled object's `FILE` symbol (the original objects had
 none) and `.note.GNU-stack`. Section groups stay, ahead of their members. Once the code and data match, the file is
 byte-identical again. The first units: `src/Code/Collision/ColLine.cpp`, and `src/Code/Audio/AEStreamingDecoder.cpp`,

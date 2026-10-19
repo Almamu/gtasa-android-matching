@@ -44,4 +44,7 @@ public:
     float GetSoundLevel(CEntity *pCause, CVector &vecPos);
 private:
     CEventGlobalGroup();
+    friend CEventGlobalGroup *GetEventGlobalGroup();
 };
+
+CEventGlobalGroup *GetEventGlobalGroup();

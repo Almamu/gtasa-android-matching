@@ -184,7 +184,8 @@ def graft(compiled, piece, out, from_piece=()):
     for s in c_syms[1:]:
         if s.type == ew.STT_FILE or (maps is not None and s.bind == ew.STB_LOCAL and s.name.startswith("$")):
             continue
-        if s.bind != ew.STB_LOCAL and maps is not None:  # the mapping symbols come before the first global
+        # the mapping symbols come before the first named symbol, local (a function's static) or global
+        if maps is not None and (s.bind != ew.STB_LOCAL or (s.type != ew.STT_SECTION and s.name)):
             for m, mname in maps:
                 if section_of(m) is not None:
                     w.symbol(mname, m.value, m.size, m.type, m.bind, m.other, section_of(m))
