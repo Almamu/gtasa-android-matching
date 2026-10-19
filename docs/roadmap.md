@@ -25,7 +25,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Build system | `make`: every unit from its source under `src/` or from its piece, linked as the original was and compared; byte-identical with all pieces. See [source-layout.md](source-layout.md#the-build) |
 | ✅ | Decompiled units in the matching build | `tools/graft.py` gives a compiled object its piece's debug info; pieces carry their COMDAT groups, so a unit's inline copies are discarded as in the original. Six units build byte-identical. See [source-layout.md](source-layout.md#the-build) |
 | ⬜ | Progress reporting | Generate a report and send it to decompilati.onl from CI |
-| 🚧 | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6), 194 unit chunks (#7–#200) of up to ~20 KB of code; 53 units done (`Events.cpp` in `wip/`, 763 of 777 functions); header chunks #1–#2 merged, #3–#5 in review. See [workflow.md](workflow.md). Progress to be reported on decompilati.onl |
+| 🚧 | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6), 194 unit chunks (#7–#200) of up to ~20 KB of code; 64 units done (`Events.cpp` in `wip/`, 763 of 777 functions); header chunks #1–#2 merged, #3–#5 in review. See [workflow.md](workflow.md). Progress to be reported on decompilati.onl |
 | ⬜ | Fully matching `libGTASA.so` | |
 
 Why armv7 first: it's 32-bit like the PC executable, so struct layouts, pointer sizes and padding carry over to phase 2.
