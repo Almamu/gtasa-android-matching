@@ -176,7 +176,13 @@ Learned on the way (they apply to all units):
   load/store optimizer merges. **Open:** in `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` that shape
   leaves 22 instructions different: the DAG scheduler puts the `ldm` after the inlined `Reorthogonalise`'s first
   loads; no statement order, copy spelling or writing `Reorthogonalise` out changes it (`-mllvm -enable-misched=false`
-  doesn't either; it's the instruction-selection scheduler).
+  doesn't either; it's the instruction-selection scheduler). Dumping the machine code after each pass
+  (`-mllvm -print-after-all -mllvm -filter-print-funcs=...`, on IR compiled with `-Xclang -disable-llvm-passes`)
+  confirms it: right after instruction selection the six float loads already follow the call and the copy's loads
+  come much later; the later passes keep that order. Reordering the IR changes nothing, nor does dropping the
+  `llvm.dbg.value` calls; making the copy's loads `volatile` puts them where the original has them (but as three
+  `ldr`s), so the original's loads probably had an ordering constraint ours lack. Taken from the original for now
+  (`config/nonmatching.csv`).
 - `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
   `EulSafe`/`EulNext` string macros and all.
 

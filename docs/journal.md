@@ -17,9 +17,14 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 - Function order in an object is LLVM's creation order (first reference or definition), so definitions must follow
   the original's source order (DWARF line numbers) for the layout to match; `funcdiff.py` can't see layout.
 
+- Digging into `DecompressIntoFullMatrix` (headers.md, the open item): the instruction-selection scheduler places
+  the up vector's copy after `Reorthogonalise`'s loads; IR order and debug intrinsics don't matter; volatile loads
+  land where the original's are. A way to look at a function's machine code after every pass: compile its IR with
+  `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=NAME`.
+
 **Next**
 
-- Dig into `DecompressIntoFullMatrix`'s scheduling, then remove it from `nonmatching.csv`.
+- Header chunk #2 (RenderWare types); `DecompressIntoFullMatrix` stays in `nonmatching.csv`.
 
 ## 2026-10-20 (evening): Operand order, and a permuter
 

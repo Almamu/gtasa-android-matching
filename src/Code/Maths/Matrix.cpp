@@ -553,9 +553,10 @@ void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
     Matrix.yy = Matrix_yy / 127.0f;
     Matrix.zy = Matrix_zy / 127.0f;
     CVector up = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
-    Matrix.xz = up.x;
-    Matrix.yz = up.y;
-    Matrix.zz = up.z;
+    float ux = up.x, uy = up.y, uz = up.z;
+    Matrix.xz = ux;
+    Matrix.yz = uy;
+    Matrix.zz = uz;
     Matrix.tx = CoorX;
     Matrix.ty = CoorY;
     Matrix.tz = CoorZ;
