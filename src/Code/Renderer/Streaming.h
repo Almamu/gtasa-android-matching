@@ -14,6 +14,12 @@ class CVector;
 
 // where each kind of resource starts in the model ids (macros, not in the DWARF; values from the code, names from
 // gta-reversed): textures, collision, IPLs, path regions, animations, car recordings, scripts
+// model flags (CStreamingInfo::m_flags): not in the DWARF (defines?); values from the code, names from gta-reversed
+#define STREAMING_GAME_REQUIRED 0x2
+#define STREAMING_MISSION_REQUIRED 0x4
+#define STREAMING_KEEP_IN_MEMORY 0x8
+#define STREAMING_PRIORITY_REQUEST 0x10
+
 #define RESOURCE_ID_TXD 20000
 #define RESOURCE_ID_COL 25000
 #define RESOURCE_ID_IPL 25255

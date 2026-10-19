@@ -54,6 +54,10 @@ enum eSaveTypes
     eNormalSave,
 };
 
+// cleanup_entity_struct::Type values: not in the DWARF (defines?); values from the code (CIplStore::LoadIpls)
+#define CLEANUP_CAR 1
+#define CLEANUP_CHAR 2
+
 struct cleanup_entity_struct
 {
     UInt8 Type;
@@ -79,7 +83,7 @@ public:
     void CheckIfCollisionHasLoadedForMissionObjects();
     void AddEntityToList(Int32 Id, UInt8 Type);
     void RemoveEntityFromList(Int32 Id, UInt8 Type);
-    cleanup_entity_struct *GetMissionEntities();
+    cleanup_entity_struct *GetMissionEntities() { return cleanup_entities; }
     void DoFadeScrewUpCheck();
 };
 

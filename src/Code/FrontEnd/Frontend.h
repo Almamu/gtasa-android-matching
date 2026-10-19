@@ -132,6 +132,7 @@ private:
     int CurrentHelperMessage;
     uint32 TimeToStopPadShaking;
 public:
+    void MessageScreen(char *pMsg, bool bClearScreen, bool bLoadingScreen);
 };
 
 // defined in Frontend.cpp
