@@ -200,6 +200,7 @@ In rough order of likelihood:
 | A run of `if (call()) flags \|= K;` where the original ORs without branching (`ldr`, `it ne; orrne`, `str` after each call) | Write `flags \|= call() ? K : 0;` (and `flags \|= call();` for bit 1). The `if` form only stores when the test passes, and clang can't make that store unconditional across the calls (`CapturePad`) |
 | A `switch` that sets an `int8` field per case becomes a lookup table in ours, or the value stored to a wider field is the `uxtb`'d one | Set every field the original stores in each case (`InitialiseLanguage` sets both `m_PrefsLanguage` and `m_PrefsKeyboardLanguage` per case): each gets its own phi, and the stores follow |
 | An inline accessor's loads (e.g. `ms_running \|\| IntroTextIsActiveHack`) don't line up with the original | Check which line each load belongs to with `tools/lines.py`: `IsCutsceneRunning()` reads only `ms_running` (`CutsceneMgr.h:82`); the caller tests `IntroTextIsActiveHack` itself |
+| A function being compared is far smaller than the original, while functions it calls are still stubs | A stub that does nothing is inlined, or its calls are deleted, or its arguments go uncomputed. Keep stubs `noinline`, with side effects, using their arguments: `__attribute__((noinline))` and `asm volatile("" :: "r"(&arg) : "memory")` |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
