@@ -71,12 +71,12 @@ public:
         top += y;
     }
     // an if and two returns, not one boolean expression: the shape decides how its users' else-if chains fold
-    // (CWidgetRegionSteeringSelection::OnInitialTouch); the columns of its line in the DWARF fit this condition
+    // (CWidgetRegionSteeringSelection::OnInitialTouch, CWidget::CoordsAreInsideWidget)
     bool IsInside(const CVector2D &v) const
     {
-        if (v.x < left || v.x > right || v.y < bottom || v.y > top)
-            return false;
-        return true;
+        if (v.x >= left && v.x <= right && v.y >= bottom && v.y <= top)
+            return true;
+        return false;
     }
     bool IsInside(const CRect &) const;
 
