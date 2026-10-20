@@ -51,6 +51,9 @@ struct RpWorldSector
     RwUInt16 pad;
 };
 
+// RenderWare's (macros, not in the DWARF)
+#define rwSECTORATOMIC -1
+
 typedef RpWorldSector *(*RpWorldSectorCallBack)(RpWorldSector *, void *);
 
 typedef struct RpSector RpSector;

@@ -232,6 +232,9 @@ struct RxPipelineNodeParam
     RxHeap *heap;
 };
 
+// RenderWare's (macros, not in the DWARF)
+#define RxPipelineNodeParamGetData(_param) ((_param)->dataParam)
+
 enum rxEmbeddedPacketState
 {
     rxPKST_PACKETLESS,

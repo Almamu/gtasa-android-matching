@@ -89,3 +89,4 @@ RpMaterial *RpMaterialStreamRead(RwStream *stream);
 RwUInt32 RpMaterialStreamGetSize(const RpMaterial *material);
 
 const RpMaterial *RpMaterialStreamWrite(const RpMaterial *material, RwStream *stream);
+#define RpMaterialGetColor(_material) (&((_material)->color))
