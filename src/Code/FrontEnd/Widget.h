@@ -99,12 +99,12 @@ public:
     CRGBA GetGradientColor(float fLevel, int nAlpha);
     HIDMapping GetHIDMapping();
     CHoldEffect *GetHoldEffect();
-    float GetHoldEffectPeriod();
+    float GetHoldEffectPeriod() { return m_fHoldEffectPeriod; }
     int GetNumTapsInTime(float fSeconds);
     CRect GetScreenRect() { return m_RectScreen; }
     CSprite2d &GetSprite();
     const char *GetSpriteTextureName();
-    float GetTapHoldTime();
+    float GetTapHoldTime() { return m_fTapHoldTime; }
     int GetTouchIndex();
     void ManageAlpha();
     void SetAlpha(int);

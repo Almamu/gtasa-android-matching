@@ -27,7 +27,7 @@ public:
     ~CHoldEffect();
     static void UpdateAll();
     static void DrawAll();
-    void ExplicitRender();
+    void ExplicitRender() { Draw(); }
     void SetScreenCoords(const CRect &RectScreen) { m_RectScreen = RectScreen; }
     void SetProgress(float fProgress) { m_fProgress = fProgress; }
     void SetVertices(int32 number, float *pVert, float *pTc, const CRGBA &rgba);
