@@ -4,6 +4,7 @@
 #include "fxList.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
+#include "../../RWMBR/SDK/src/plcore/bacolor.h"
 
 class FxSystem_c;
 
@@ -41,6 +42,7 @@ private:
     FxQuality_e m_fxQuality;
 public:
     void AddSparks(CVector &pos, CVector &dir, float speed, int32 num, CVector vecMoveSpeed, bool8 useGravity, float sparkSpread, float lifeMult);
+    void AddGlass(CVector &pos, RwRGBA &col, float sizeScale, int32 num);
 };
 
 // defined in fx.cpp

@@ -203,6 +203,11 @@ In rough order of likelihood:
 | A function being compared is far smaller than the original, while functions it calls are still stubs | A stub that does nothing is inlined, or its calls are deleted, or its arguments go uncomputed. Keep stubs `noinline`, with side effects, using their arguments: `__attribute__((noinline))` and `asm volatile("" :: "r"(&arg) : "memory")` |
 | The frame is 8 bytes bigger and a `CVector` local sits on an 8-byte boundary; vectors are copied with `vldr`/`vstr` of a `d` register where the original uses `ldm`/`ldrd` and `str` | A struct copy (`m.GetForward() = v`) is a `memcpy`, which clang lowers with NEON and which raises the locals' alignment to 8. Copy element-wise (`m.GetForward().x = v.x; ...`) |
 | Bytes packed from float conversions are masked in the original (`vcvt.u32` then `uxtb`/`uxtb16`/`uxth`) but not in ours | The value goes through a 32-bit integer before its byte: `(RwUInt8)(RwUInt32)(f)` (`RwIm3DVertexSetRGBA`'s casts). A direct `(RwUInt8)f` is UB out of range, so clang drops the masks |
+| `.text` is smaller after a unit builds from source, funcdiff reports every function matching, and the piece has global (`T`) symbols ours lacks | The functions `defsites.py` calls "inline" were inlined into their callers but also kept global out-of-line copies: define them in the `.cpp` without `inline` |
+| A load in the original sits before an early `return` that should guard it | The source computed the value before the check, e.g. a local initialised at its declaration (`Int32 i = Pool.GetSize();`) |
+| A bitfield flag is loaded as a word (`ldr` + `ands #1`) where other users load a byte | The source tested that condition before the one the original tests first: reorder the `&&` operands |
+| The temporaries of `Matrix * CVector(...)` are stored with the zero between the two coordinates | The vector is `CVector(a, 0.0f, b)`, not `CVector(a, b, 0.0f)` |
+| `make` differs by one literal-pool word in a function funcdiff reports as matching | Two loads of globals (often two stores) are in the other order: the pool keeps the order of first use |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
