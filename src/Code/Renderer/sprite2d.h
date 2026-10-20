@@ -20,6 +20,7 @@ public:
     void DrawRotated(CRect &rect, float fRadians, const CRGBA &rgba);
     void Draw(const CRect &Rectangle, const CRGBA &rgba, float u1, float v1, float u2, float v2, float u3, float v3,
               float u4, float v4);
+    static void InitPerFrame();
     static void DrawRect(const CRect &Rectangle, const CRGBA &rgba);
     static void DrawRect(const CRect &Rectangle, const CRGBA &topleftrgba, const CRGBA &toprightrgba,
                          const CRGBA &bottomleftrgba, const CRGBA &bottomrightrgba);
