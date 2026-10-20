@@ -8,7 +8,19 @@
   }) { } }:
 
 let
-  ndk = pkgs.callPackage ./android-ndk-r15c.nix { };
+  # only the parts the build uses (tools/cc.sh, tools/split.py)
+  ndk = pkgs.callPackage ./android-ndk-r15c.nix {
+    components = [
+      "toolchains/llvm/prebuilt/linux-x86_64"
+      "toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
+      "sysroot"
+      "platforms/android-24/arch-arm"
+      "sources/cxx-stl/llvm-libc++/include"
+      "sources/cxx-stl/llvm-libc++/libs/armeabi-v7a"
+      "sources/cxx-stl/llvm-libc++abi/include"
+      "sources/android/support/include"
+    ];
+  };
   ndkRoot = "${ndk}/share/android-ndk";
   ndkLlvm = "${ndkRoot}/toolchains/llvm/prebuilt/linux-x86_64/bin";
   ndkClang = pkgs.writeShellScriptBin "ndk-clang" ''exec ${ndkLlvm}/clang "$@"'';

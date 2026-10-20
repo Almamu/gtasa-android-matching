@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the Makefile's per-unit rules (build/units.mk) from config/units.csv.
 
-    python tools/configure.py [config/units.csv] [-o build/units.mk] [--prebuilt DIR]
+    python tools/configure.py [config/units.csv] [-o build/units.mk]
 
 Every game object of the original link becomes build/obj/<its original path>
 (ARM-Android-NVIDIA/OSWFinalRelease/General.o): compiled with tools/cc.sh when its source exists under src/
@@ -11,9 +11,8 @@ build/split/obj otherwise. Each object depends on a mode file
 source rebuilds just that object.
 
 Compiling (build/cc, `make compile`) needs only src/ and the NDK; grafting and linking need the original's pieces.
-With --prebuilt DIR the compiled objects are taken from DIR/<object> instead of compiled, for CI's trusted half,
-which links objects a pull request's untrusted half compiled (docs/workflow.md#ci). config/nonmatching.csv may
-come from that pull request too, so its rows are checked before they reach a recipe.
+CI compiles a pull request's src/ before the original is on the runner (docs/workflow.md#ci).
+config/nonmatching.csv may come from a pull request too, so its rows are checked before they reach a recipe.
 """
 import argparse
 import csv
@@ -49,7 +48,6 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("units", nargs="?", default="config/units.csv")
     ap.add_argument("-o", "--out", default=f"{BUILD}/units.mk")
-    ap.add_argument("--prebuilt", metavar="DIR", help="take the compiled objects from DIR/<object>")
     args = ap.parse_args()
 
     with open(args.units) as f:
@@ -78,13 +76,8 @@ def main():
             compiled = f"{BUILD}/cc/{u['object']}"
             ccobjs.append(esc(compiled))
             taken = "".join(f" --from-piece {f}" for f in nonmatching.get(u["object"], ()))
-            if args.prebuilt:
-                prebuilt = esc(os.path.join(args.prebuilt, u["object"]))
-                rules.append(f"{esc(compiled)}: {prebuilt} {esc(mode_file)}\n"
-                             f"\t@mkdir -p '$(@D)'\n\tcp '$<' '$@'\n")
-            else:
-                rules.append(f"{esc(compiled)}: {esc(src)} {esc(mode_file)} tools/cc.sh\n"
-                             f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n")
+            rules.append(f"{esc(compiled)}: {esc(src)} {esc(mode_file)} tools/cc.sh\n"
+                         f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n")
             rules.append(f"{esc(obj)}: {esc(compiled)} tools/graft.py config/nonmatching.csv $(SPLIT_STAMP)\n"
                          f"\t$(PY) tools/graft.py '$<' '$(SPLIT)/obj/{u['object']}' '$@'{taken}\n")
         else:

@@ -70,9 +70,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
   `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Waiting on the user: registering the project and
   installing the app (`docs/progress-tracking.md`).
-- **Pull request CI is split** so it can take outside contributions (`docs/workflow.md#ci`): `compile.yml` compiles a
-  pull request with no secrets; `verify.yml` (`workflow_run`, main's copy) compiles its `src/` with main's tools on a
-  runner without secrets, links the objects with the original (`make PREBUILT=...`) and posts `verify / match`.
+- **Pull request CI** is ready for outside contributions (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
+  (`workflow_run`, main's copy), which compiles the pull request's `src/` with main's tools before the original is on
+  the runner, then fetches it, links, compares and posts `verify / match`. `.github/CODEOWNERS` covers everything else.
 - **Not started:** the PC port.
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
@@ -106,7 +106,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
 | `tools/chunks.py [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. See `docs/workflow.md` |
 | `make report` / `tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format native] --summary` | The decompilati.onl progress report, in objdiff's format (what its GitHub App imports) or the site's own: functions by size, per area, matching when their unit builds from `src/` (only valid after `make` is identical) |
-| `tools/configure.py [--prebuilt DIR]` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`; `make compile` only compiles, `make PREBUILT=DIR` links objects compiled elsewhere) |
+| `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`; `make compile` only compiles, without the original) |
 | `tools/ci-pr-files.sh SHA` | CI: take a pull request's `src/` and `config/nonmatching.csv` as data (`verify.yml`) |
 | `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
