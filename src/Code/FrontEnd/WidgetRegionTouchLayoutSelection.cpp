@@ -1,8 +1,3 @@
-// wip: 28 of 29 functions match. OnInitialTouch is 188 bytes where the original's is 172: here clang folds the
-// 1/-1 choice after the advanced-selection test into a select (ite), while the original keeps a -1 block that the
-// failed IsInside tests fall into and branches out to small 0 and 1 blocks that join the single store. Tried:
-// presetting -1, a ternary, early returns, do/while with breaks, a local, inverted and == true/false tests
-// (174-188 bytes, none at 172). Update's identical-looking chain matches.
 #include "WidgetRegionTouchLayoutSelection.h"
 #include "HID.h"
 #include "TouchInterface.h"
