@@ -30,6 +30,9 @@ struct rwFrameGlobals
     RwFreeList *frames;
 };
 
+// RenderWare's (a macro, not in the DWARF)
+#define RwFrameGetMatrix(_frame) (&(_frame)->modelling)
+
 // functions (defined in baframe.cpp)
 extern "C" RwPluginRegistry frameTKList;
 

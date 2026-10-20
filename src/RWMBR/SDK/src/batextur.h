@@ -193,3 +193,13 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size);
 
 // RenderWare's (a macro in this build: no inlined copy in the DWARF)
 #define RwTextureGetRaster(_tex) ((_tex)->raster)
+#define rwTEXTUREFILTERMODEMASK 0x000000FF
+#define rwTEXTUREADDRESSINGUMASK 0x00000F00
+#define rwTEXTUREADDRESSINGVMASK 0x0000F000
+#define rwTEXTUREADDRESSINGMASK (rwTEXTUREADDRESSINGUMASK | rwTEXTUREADDRESSINGVMASK)
+#define RwTextureSetFilterMode(_tex, _filtering) \
+    (((_tex)->filterAddressing = ((_tex)->filterAddressing & ~rwTEXTUREFILTERMODEMASK) | (((RwUInt32)(_filtering)) & rwTEXTUREFILTERMODEMASK)), (_tex))
+#define RwTextureSetAddressing(_tex, _addressing) \
+    (((_tex)->filterAddressing = ((_tex)->filterAddressing & ~rwTEXTUREADDRESSINGMASK) | \
+                                 (((((RwUInt32)(_addressing)) << 8) & rwTEXTUREADDRESSINGUMASK) | \
+                                  ((((RwUInt32)(_addressing)) << 12) & rwTEXTUREADDRESSINGVMASK))), (_tex))

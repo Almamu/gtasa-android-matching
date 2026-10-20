@@ -85,6 +85,10 @@ struct RpLightTie
     RpWorldSector *sect;
 };
 
+// RenderWare's (macros, not in the DWARF)
+#define RpLightGetFrame(_light) ((RwFrame *)rwObjectGetParent((_light)))
+#define RpLightSetFrame(_light, _frame) (_rwObjectHasFrameSetFrame((_light), (_frame)), (_light))
+
 // functions (defined in balight.cpp)
 // static RwPluginRegistry lightTKList;
 

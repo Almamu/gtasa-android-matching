@@ -163,3 +163,7 @@ void *_rwRasterClose(void *instance, RwInt32 offset, RwInt32 size);
 void RwRasterSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
 
 void *_rwRasterOpen(void *instance, RwInt32 offset, RwInt32 size);
+
+// RenderWare's (macros, not in the DWARF)
+#define RwRasterGetWidth(_raster) ((_raster)->width)
+#define RwRasterGetHeight(_raster) ((_raster)->height)

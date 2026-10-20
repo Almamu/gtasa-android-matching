@@ -32,7 +32,9 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 4. **Check** with `make`: it builds the library with your units from source and compares it with the original.
    `make diff` lists each decompiled unit's functions that differ, and `tools/funcdiff.py -v` shows them side by side.
 5. **Open a pull request** that references the issue (`Closes #N` once the whole chunk is done, `Part of #N`
-   otherwise). Draft PRs are welcome for work in progress.
+   otherwise). Draft PRs are welcome for work in progress. **Start the title with the issue number**
+   (`#142: Code/Interiors InteriorOffice and InteriorInit_overlay from source`) so the PR list shows which issue each
+   change belongs to (user decision, 2026-10-20).
 6. **Merge it** once `make` reports the library identical (user decision, 2026-10-20: agents merge their own PRs).
    Use a merge commit, not a squash: squashing breaks PRs stacked on it. Merge a stack bottom-up, retargeting each
    next PR to `main` first; if one conflicts, merge `main` into its branch, check `make` again, and push.

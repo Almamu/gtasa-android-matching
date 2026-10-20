@@ -10,5 +10,13 @@ public:
     CRGBA() {}
     CRGBA(UInt8 r, UInt8 g, UInt8 b, UInt8 a);
     ~CRGBA() {}
-    CRGBA &operator=(const CRGBA &r);
+    // inline (color.h line 24 in the DWARF, its body on lines 35-38); the body is from its users (CSkidmarks::Render)
+    CRGBA &operator=(const CRGBA &r)
+    {
+        red = r.red;
+        green = r.green;
+        blue = r.blue;
+        alpha = r.alpha;
+        return *this;
+    }
 };

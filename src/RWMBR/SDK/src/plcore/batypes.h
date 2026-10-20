@@ -137,3 +137,4 @@ struct RwPlane
     RwV3d normal;
     RwReal distance;
 };
+#define RwV3dIncrementScaled(o, a, s) RwV3dIncrementScaledMacro(o, a, s)

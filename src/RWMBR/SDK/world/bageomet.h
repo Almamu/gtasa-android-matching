@@ -193,3 +193,5 @@ RpGeometryChunkInfo *_rpGeometryChunkInfoRead(RwStream *stream, RpGeometryChunkI
 
 // RenderWare's macro form (no inlined copy in the DWARF)
 #define RpGeometryGetMaterial(_geometry, _num) (((_geometry)->matList.materials)[(_num)])
+#define RpGeometryGetFlags(_geometry) ((_geometry)->flags)
+#define RpGeometrySetFlags(_geometry, _flags) (((_geometry)->flags = (_flags)), (_geometry))
