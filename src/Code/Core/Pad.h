@@ -330,7 +330,7 @@ public:
     UInt32 GetButtonJustDown();
     UInt32 GetButtonJustUp();
     bool8 GetLeftMouseButtonOn() { return NewMouseControllerState.m_bLeftButton; }
-    bool8 GetRightMouseButtonOn();
+    bool8 GetRightMouseButtonOn() { return NewMouseControllerState.m_bRightButton; }
     bool8 GetFirstXButtonMouseButtonOn();
     bool8 GetSecondXButtonMouseButtonOn();
     bool8 GetMsWheelBackward();

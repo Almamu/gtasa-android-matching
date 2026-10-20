@@ -12,6 +12,7 @@ public:
 
     CSprite2d();
     ~CSprite2d();
+    void Delete();
     void SetTexture(char *pszName);
     void SetTexture(char *pszName, char *pszMaskName);
     void Draw(const CRect &Rectangle, const CRGBA &rgba);
