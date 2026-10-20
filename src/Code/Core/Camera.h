@@ -265,6 +265,8 @@ class CCamera : public CPlaceable
 {
     // CGlass::CalcAlphaWithNormal reads m_cameraMatrix (protected in the DWARF); the DWARF records no friends
     friend class CGlass;
+    // CSprite::CalcScreenCoors and CalcHorizonCoors read m_viewMatrix (protected in the DWARF)
+    friend class CSprite;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
