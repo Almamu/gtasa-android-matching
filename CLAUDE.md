@@ -38,12 +38,12 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (102):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
+- **Decompiled units (104):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
   `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
   `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Ragdoll/BoneNode`, `Ragdoll/IKChain`,
   `Vehicles/cranes`, `Vehicles/Transmission`, `Vehicles/VehicleAnimGroupData`, `Vehicles/WaterCreatures`,
   `Buildings/Building`, `Buildings/IplStore`, `Renderer/mblur`, `Renderer/streamingdebug`, `Renderer/2dEffect`,
-  `Renderer/antennas`, `Renderer/birds`, `Objects/BreakObject`/`DummyObject`/`HandObject`, the four `SaveLoad` units (`GenericGameStorage`,
+  `Renderer/antennas`, `Renderer/birds`, `Objects/BreakObject`/`DummyObject`/`HandObject`, `Interiors/InteriorOffice`/`InteriorInit_overlay`, the four `SaveLoad` units (`GenericGameStorage`,
   `GenericGameStorage_overlap`, `MemoryCardFileMgr`, `PCSave`), `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`,
   `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`, `Peds/Gangs`, `Core/accident`,
   `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`, `Core/Directory`,
@@ -56,8 +56,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `skeleton/skeleton`, the three `Code/Bugstar` units, `Clothes/OctTree`, `Weapons/WeaponInfo`,
   `Audio/AudioEngineInit_overlay`, `Control/trafficlights`, `Renderer/fluff`, `RWMBR/SDK/plugin/uvanim`
   `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
-  functions matching) build into the byte-identical library (compiled, then given their pieces' debug info by
-  `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are discarded as in the original). Header chunks:
+  functions matching, and `Interiors/InteriorShop.cpp`, 9 of 10) build into the byte-identical library (compiled,
+  then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are
+  discarded as in the original). Header chunks:
   maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3), core systems (#4), tasks and events (#5)
   and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
   users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
