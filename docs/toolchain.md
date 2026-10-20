@@ -24,6 +24,20 @@ The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`); 
 same release. Both should be the same compiler build, so code generation should be identical. That's an assumption
 until the first functions match.
 
+## The PC version's compiler (phase 2)
+
+The PC version 1.0 executable was built with **Visual Studio .NET 2002 RTM**, with no service pack
+installed:
+
+| Tool | Version |
+|---|---|
+| Compiler | `cl` 13.00.9466 |
+| Linker | `link` 7.00.9466 |
+
+Source: the user (2026-10-21). **Unconfirmed** here (the executable isn't in the workspace): its PE Rich header lists
+the tool builds that produced it (build 9466 for each) and would confirm it. That's the toolchain a byte-matching PC build would
+need; flags aren't recovered yet. Phase 2 is in [roadmap.md](roadmap.md#phase-2-pc-build).
+
 ## Development environment
 
 Managed with [devenv](https://devenv.sh) (`devenv.nix`, `devenv.yaml`), loaded by direnv through `.envrc`. If

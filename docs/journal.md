@@ -2,7 +2,15 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-21 (latest, unit): Code/FrontEnd SteeringSelection and TouchLayoutSelection (#55, 9 of 9)
+## 2026-10-21 (latest): the PC version's compiler
+
+**Done**
+
+- Recorded from the user: the PC version 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
+  `link` 7.00.9466, no service pack). In `docs/toolchain.md`, for phase 2. **Unconfirmed** here: the executable's
+  Rich header would show the tool builds.
+
+## 2026-10-21 (unit): Code/FrontEnd SteeringSelection and TouchLayoutSelection (#55, 9 of 9)
 
 **Done**
 
