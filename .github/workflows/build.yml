@@ -1,7 +1,7 @@
 # Build libGTASA.so from src/ and the original's pieces, check it's byte-identical, and publish the progress report
 # for decompilati.onl: its GitHub App imports the armv7_report artifact of every successful run on the default
-# branch (docs/progress-tracking.md). Runs on main only: pull requests are compiled by compile.yml and checked by
-# verify.yml, which never run a pull request's own scripts where the secrets are (docs/workflow.md#ci).
+# branch (docs/progress-tracking.md). Runs on main only: pull requests are checked by verify.yml, which never runs a
+# pull request's own scripts where the secrets are (docs/workflow.md#ci).
 #
 # The game's files aren't in the repository. The APK is downloaded from a password-protected location given by
 # three secrets (APK_URL, APK_USER, APK_PASSWORD); only its native libraries are kept, and only for the run.
@@ -27,14 +27,6 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: cachix/install-nix-action@v30
-
-      # the CI shell's store paths (the trimmed NDK, Python...), so a run doesn't rebuild them; caches saved on main
-      # are readable from pull requests, never the other way round
-      - name: Cache the Nix store
-        uses: nix-community/cache-nix-action@v6
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('nix/*.nix') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
 
       - name: Cache third-party sources
         uses: actions/cache@v4

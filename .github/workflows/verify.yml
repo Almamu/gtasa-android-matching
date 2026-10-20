@@ -1,19 +1,20 @@
-# CI's trusted half (docs/workflow.md#ci): check a pull request's decompiled units against the original and report
-# the result on it as the "verify / match" commit status. It starts when compile.yml finishes and runs main's copy of
-# this workflow, the Makefile and the tools; from the pull request it takes only src/ and config/nonmatching.csv, as
-# data (tools/ci-pr-files.sh). Nothing the pull request brings runs where the original or the secrets are:
+# Check a pull request's decompiled units against the original and report the result on it as the "verify / match"
+# commit status (docs/workflow.md#ci). It starts when pr.yml finishes and runs main's copy of this workflow, the
+# Makefile and the tools; from the pull request it takes only src/ and config/nonmatching.csv, as data
+# (tools/ci-pr-files.sh). Nothing from the pull request runs here, and the order keeps its files away from what's
+# worth protecting:
 #
-#   compile  main's Makefile compiles the pull request's src/, on a runner with no secrets and no original (the
-#            compiler only reads the sources), and hands the objects on as an artifact
-#   match    main's Makefile links those objects with the original's pieces (make PREBUILT=...) and compares
-#   status   posts the result on the pull request's head commit
+#   1. main's Makefile compiles the pull request's src/ while the runner has no original and no secrets, and the
+#      checkout's token is gone (the compiler only reads the sources)
+#   2. only then are the original's libraries fetched, and main's Makefile links the compiled objects with its pieces
+#      and compares (nothing is compiled any more)
 #
 # workflow_run only uses the copy of this file on the default branch: changes to it take effect once merged.
 name: verify
 
 on:
   workflow_run:
-    workflows: [compile]
+    workflows: [pr]
     types: [completed]
 
 permissions: {}
@@ -25,13 +26,14 @@ concurrency:
 env:
   NIX_BUILD_SHELL: bash  # else nix-shell fetches a whole nixpkgs channel for bashInteractive
   HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
-  compile:
-    # a cancelled compile was superseded by a newer push, which gets its own run
+  match:
+    # a cancelled trigger was superseded by a newer push, which gets its own run
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
       statuses: write
@@ -41,8 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=pending -f context="verify / match" \
-            -f description="compiling and comparing" \
-            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            -f description="compiling and comparing" -f target_url="$RUN_URL"
 
       - uses: actions/checkout@v4  # the default branch: main's Makefile and tools
 
@@ -53,16 +54,7 @@ jobs:
       - name: Drop the checkout's credentials
         run: git config --local --unset-all http.https://github.com/.extraheader || true
 
-
       - uses: cachix/install-nix-action@v30
-
-      # the CI shell's store paths (the trimmed NDK, Python...), so a run doesn't rebuild them; caches saved on main
-      # are readable from pull requests, never the other way round
-      - name: Cache the Nix store
-        uses: nix-community/cache-nix-action@v6
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('nix/*.nix') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
 
       - name: Cache third-party sources
         uses: actions/cache@v4
@@ -72,55 +64,13 @@ jobs:
             build/thirdparty/ndk-r15c-windows
           key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh') }}
 
+      # before the original and the secrets are anywhere on the runner. The header dependency files are Makefile
+      # fragments written from the pull request's sources: removed, so nothing of it is read by make from here on
       - name: Compile
-        run: nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" compile'
-
-      - name: Collect the objects
-        run: mkdir -p build/pr && (cd build/cc && find . -type f ! -name '*.d' -print0 | xargs -0 -r cp --parents -t ../pr)
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: objects
-          path: build/pr
-          retention-days: 3
-
-  match:
-    needs: compile
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      # data only: configure.py decides which units are decompiled from what exists under src/, and checks the
-      # nonmatching.csv rows before they reach a recipe
-      - name: Take the pull request's sources
-        run: tools/ci-pr-files.sh "$HEAD_SHA"
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: objects
-          path: build/pr
-
-
-      - uses: cachix/install-nix-action@v30
-
-      # the CI shell's store paths (the trimmed NDK, Python...), so a run doesn't rebuild them; caches saved on main
-      # are readable from pull requests, never the other way round
-      - name: Cache the Nix store
-        uses: nix-community/cache-nix-action@v6
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('nix/*.nix') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-
-      - name: Cache third-party sources
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/thirdparty/*.tar.gz
-            build/thirdparty/ndk-r15c-windows
-          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh') }}
+        run: |
+          nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" compile'
+          find build/cc -name '*.d' -delete
+          nix-shell nix/ci-shell.nix --run 'make -q compile' || { echo "::error::compiling isn't finished"; exit 1; }
 
       - name: Fetch the original's libraries
         env:
@@ -134,31 +84,22 @@ jobs:
           unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a
           rm build/game.apk
 
+      # the objects are up to date (checked above), so this only splits the original, grafts, links and compares
       - name: Link and compare
-        run: nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" PREBUILT=build/pr report'
+        run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report'
 
       - name: Summary
         if: always()
         continue-on-error: true
         run: if [ -f build/report.json ]; then python3 tools/ci-summary.py >> "$GITHUB_STEP_SUMMARY"; fi
 
-  status:
-    needs: [compile, match]
-    # not when this run was cancelled: a newer one owns the status by then
-    if: ${{ !cancelled() && needs.compile.result != 'skipped' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      statuses: write
-    steps:
       - name: Report the result
+        if: ${{ !cancelled() }}  # a cancelled run was superseded; the newer one owns the status
         env:
           GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ needs.match.result }}
+          RESULT: ${{ job.status }}
         run: |
-          case $RESULT in
-            success) state=success desc="byte-identical to the original" ;;
-            *) state=failure desc="doesn't build or doesn't match; see the run" ;;
-          esac
+          if [ "$RESULT" = success ]; then state=success desc="byte-identical to the original"
+          else state=failure desc="doesn't build or doesn't match; see the run"; fi
           gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=$state -f context="verify / match" \
-            -f description="$desc" \
-            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            -f description="$desc" -f target_url="$RUN_URL"

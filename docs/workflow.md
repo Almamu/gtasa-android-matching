@@ -61,33 +61,31 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 
 The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
 `APK_PASSWORD`). Pull requests may come from anyone once the repository is public, so nothing a pull request brings
-runs where those secrets or the original are. CI is split in two:
+may run where those secrets or the original are.
 
-- **`compile.yml`, the untrusted half.** On every pull request: `make compile` with the pull request's own tree. No
-  secrets, no original; it only tells the author early whether `src/` compiles. Compiling needs just `src/`, the NDK
-  and the public third-party sources (`tools/fetch-thirdparty.sh`).
-- **`verify.yml`, the trusted half.** Started by `compile.yml` finishing (`workflow_run`), it runs the default
-  branch's copy of itself, the Makefile and every tool, and takes from the pull request only `src/` and
-  `config/nonmatching.csv`, as data (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file
-  names). Its jobs:
-  1. `compile`: `make compile` on a runner with no secrets and no original. The compiler only reads the pull
-     request's files; the checkout's token is dropped before it runs. The objects go on as an artifact.
-  2. `match`: fetches the original, links those objects with its pieces (`make PREBUILT=build/pr report`: graft,
-     link, compare; `tools/configure.py` checks `nonmatching.csv`'s rows, which end up in recipes) and writes the
-     progress summary.
-  3. `status`: posts the result on the pull request's head commit as the **`verify / match`** commit status, with a
-     link to the run.
+- **`pr.yml`** runs on every pull request with the pull request's own copy and no secrets, and does nothing but finish:
+  it's the trigger.
+- **`verify.yml`** starts when `pr.yml` finishes (`workflow_run`, which always uses the default branch's copy of
+  `verify.yml`). One job:
+  1. checks out `main` (the Makefile, the tools, `config/units.csv`) and takes from the pull request only `src/` and
+     `config/nonmatching.csv`, as data (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file
+     names; `tools/configure.py` checks `nonmatching.csv`'s rows, which end up in recipes);
+  2. drops the checkout's token and runs `make compile` while the runner has no original and no secrets: the
+     compiler only reads the pull request's files. It then deletes the compiler's dependency files (Makefile
+     fragments written from those sources) and checks with `make -q compile` that nothing is left to compile;
+  3. fetches the original and runs `make report`, which only splits, grafts, links and compares;
+  4. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link to
+     the run and the progress summary.
 - **`build.yml`** builds and compares `main` itself (pushes and manual runs) and uploads the progress report
   (`docs/progress-tracking.md`).
 
-Because `verify.yml` compiles the objects itself, a pull request can't hand it objects that weren't built from its
-`src/`. Changes to `verify.yml` only take effect once merged (`workflow_run` uses the default branch's copy).
+A pull request can change `pr.yml` but not what `verify.yml` does; if it removes the trigger, `verify / match` never
+arrives and it can't merge. Changes to `verify.yml` only take effect once merged.
 
 **Speed.** CI's Nix shell (`nix/ci-shell.nix`) unpacks only the NDK parts the build uses (577 MB of 3 GB;
 `components` in `nix/android-ndk-r15c.nix`), and the workflows set `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't
-fetch a nixpkgs channel for its shell. Every job caches the Nix store (`nix-community/cache-nix-action`, keyed on
-`nix/*.nix`), so the shell is restored rather than rebuilt; caches saved on `main` are readable from pull requests,
-not the other way round. devenv keeps the whole NDK.
+fetch a nixpkgs channel for its shell: about a minute of setup, then `make`. devenv keeps the whole NDK. (Caching
+the Nix store with `nix-community/cache-nix-action` was tried and didn't save anything: the NDK was rebuilt anyway.)
 
 **Ownership.** `.github/CODEOWNERS` makes the maintainer the owner of everything but `src/`, `wip/`, `docs/` and
 `config/nonmatching.csv`: CI runs `main`'s copy of the rest, so a change to it (the Makefile, `tools/`, the workflows,
