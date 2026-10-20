@@ -188,6 +188,9 @@ make                        # -> "build/libGTASA.so: identical to the original",
   when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
   changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
   set of files under `src/` changes.
+- Compiling and grafting are separate rules: `make compile` builds only `build/cc/` and needs neither the original nor
+  the pieces. `make PREBUILT=DIR` takes the compiled objects from `DIR/<object>` instead of compiling (CI's trusted
+  half, [workflow.md](workflow.md#ci)); header dependency files are only read for local compiles.
 - One original file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`. The rules escape it.
 - With every unit from its piece, a rebuild is about 3 seconds.
 

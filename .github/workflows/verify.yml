@@ -1,0 +1,159 @@
+# CI's trusted half (docs/workflow.md#ci): check a pull request's decompiled units against the original and report
+# the result on it as the "verify / match" commit status. It starts when compile.yml finishes and runs main's copy of
+# this workflow, the Makefile and the tools; from the pull request it takes only src/ and config/nonmatching.csv, as
+# data (tools/ci-pr-files.sh). Nothing the pull request brings runs where the original or the secrets are:
+#
+#   compile  main's Makefile compiles the pull request's src/, on a runner with no secrets and no original (the
+#            compiler only reads the sources), and hands the objects on as an artifact
+#   match    main's Makefile links those objects with the original's pieces (make PREBUILT=...) and compares
+#   status   posts the result on the pull request's head commit
+#
+# workflow_run only uses the copy of this file on the default branch: changes to it take effect once merged.
+name: verify
+
+on:
+  workflow_run:
+    workflows: [compile]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: verify-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+env:
+  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  compile:
+    # a cancelled compile was superseded by a newer push, which gets its own run
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Mark the check pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=pending -f context="verify / match" \
+            -f description="compiling and comparing" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - uses: actions/checkout@v4  # the default branch: main's Makefile and tools
+
+      - name: Take the pull request's sources
+        run: tools/ci-pr-files.sh "$HEAD_SHA"
+
+      # the compiler reads the pull request's files: leave it no credentials to read
+      - name: Drop the checkout's credentials
+        run: git config --local --unset-all http.https://github.com/.extraheader || true
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/share/powershell /usr/share/swift
+
+      - uses: cachix/install-nix-action@v30
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+
+      - name: Cache third-party sources
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/thirdparty/*.tar.gz
+            build/thirdparty/ndk-r15c-windows
+          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh') }}
+
+      - name: Compile
+        run: nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" compile'
+
+      - name: Collect the objects
+        run: mkdir -p build/pr && (cd build/cc && find . -type f ! -name '*.d' -print0 | xargs -0 -r cp --parents -t ../pr)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: objects
+          path: build/pr
+          retention-days: 3
+
+  match:
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # data only: configure.py decides which units are decompiled from what exists under src/, and checks the
+      # nonmatching.csv rows before they reach a recipe
+      - name: Take the pull request's sources
+        run: tools/ci-pr-files.sh "$HEAD_SHA"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: objects
+          path: build/pr
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/share/powershell /usr/share/swift
+
+      - uses: cachix/install-nix-action@v30
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+
+      - name: Cache third-party sources
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/thirdparty/*.tar.gz
+            build/thirdparty/ndk-r15c-windows
+          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh') }}
+
+      - name: Fetch the original's libraries
+        env:
+          APK_URL: ${{ secrets.APK_URL }}
+          APK_USER: ${{ secrets.APK_USER }}
+          APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
+        run: |
+          if [ -z "$APK_URL" ]; then echo "::error::the APK_URL, APK_USER and APK_PASSWORD secrets aren't set"; exit 1; fi
+          mkdir -p build lib/armeabi-v7a
+          curl -fsSL --retry 3 -u "$APK_USER:$APK_PASSWORD" -o build/game.apk "$APK_URL"
+          unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a
+          rm build/game.apk
+
+      - name: Link and compare
+        run: nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" PREBUILT=build/pr report'
+
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        run: if [ -f build/report.json ]; then python3 tools/ci-summary.py >> "$GITHUB_STEP_SUMMARY"; fi
+
+  status:
+    needs: [compile, match]
+    # not when this run was cancelled: a newer one owns the status by then
+    if: ${{ !cancelled() && needs.compile.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - name: Report the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.match.result }}
+        run: |
+          case $RESULT in
+            success) state=success desc="byte-identical to the original" ;;
+            *) state=failure desc="doesn't build or doesn't match; see the run" ;;
+          esac
+          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=$state -f context="verify / match" \
+            -f description="$desc" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
