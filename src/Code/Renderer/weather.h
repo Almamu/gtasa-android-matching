@@ -12,6 +12,7 @@ public:
     static float TrafficLightsBrightness;
     static float CloudCoverage;
     static float Foggyness;
+    static bool LightningFlash;
     // the body is from its inlined copies (CEventAttractor::AffectsPed)
     static bool IsRaining() { return Rain >= 0.2f; }
 };

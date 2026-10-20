@@ -386,6 +386,7 @@ void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic);
 #define RpAtomicGetBoundingSphere(_atomic) \
     ((((_atomic)->interpolator.flags & rpINTERPOLATORDIRTYSPHERE) ? _rpAtomicResyncInterpolatedSphere(_atomic), 0 : 0), &((_atomic)->boundingSphere))
 #define RpClumpGetFrame(_clump) ((RwFrame *)rwObjectGetParent((_clump)))
+#define RpClumpSetFrame(_clump, _frame) (rwObjectSetParent((_clump), (_frame)), (_clump))
 #define RpAtomicGetFlags(_atomic) (((const RwObject *)(_atomic))->flags)
 #define RpAtomicGetRenderCallBack(_atomic) ((_atomic)->renderCallBack)
 #define RpAtomicRender(_atomic) ((_atomic)->renderCallBack(_atomic))

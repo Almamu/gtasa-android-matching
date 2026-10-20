@@ -6,10 +6,13 @@
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 #include "../../RWMBR/SDK/src/baraster.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+#include "../../RWMBR/SDK/src/plcore/bacolor.h"
 
 class CPostEffects
 {
 public:
+    static RwRGBAReal m_fInfraredVisionHeatObjectCol;
+
     struct imf
     {
         RwReal screenZ;

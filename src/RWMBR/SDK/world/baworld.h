@@ -199,3 +199,7 @@ RwInt32 RpWorldGetPluginOffset(RwUInt32 pluginID);
 RwBool RpWorldValidatePlugins(RpWorld *world);
 
 RwBool RpWorldPluginAttach();
+
+// defined in RWMBR/SDK/world/baworobj.cpp
+struct RpLight;
+RpWorld *RpWorldRemoveLight(RpWorld *world, RpLight *light);

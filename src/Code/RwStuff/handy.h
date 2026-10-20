@@ -6,6 +6,7 @@
 #include "../../RWMBR/SDK/src/baframe.h"
 #include "../../RWMBR/SDK/driver/mbr/drvmodel.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+#include "../../RWMBR/SDK/include/mbr/rpskin.h"
 
 // Defined in handy.cpp; that this header declares it is unconfirmed
 RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump);
@@ -27,3 +28,23 @@ RpClump *RpClumpGetBoundingSphere(RpClump *pClump, RwSphere *pSphere, bool bUseL
 RwBool RwIm2DRenderPrimitive_BUGFIX(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices);
 RwBool RwIm2DRenderIndexedPrimitive_BUGFIX(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices, RwImVertexIndex *indices, RwInt32 numIndices);
 RwBool RwIm2DRenderLine_BUGFIX(RwIm2DVertex *vertices, RwInt32 numVertices, RwInt32 vert1, RwInt32 vert2);
+
+inline RpAtomic *GETATOMICFROMCLUMP(RpClump *pClump)
+{
+    return GetFirstAtomic(pClump);
+}
+
+inline RpSkin *GETSKINFROMATOMIC(RpAtomic *pAtomic)
+{
+    return RpSkinGeometryGetSkin(RpAtomicGetGeometry(pAtomic));
+}
+
+inline RpHAnimHierarchy *GETANIMHIERARCHYFROMATOMIC(RpAtomic *pAtomic)
+{
+    return RpSkinAtomicGetHAnimHierarchy(pAtomic);
+}
+
+inline RpHAnimHierarchy *GETANIMHIERARCHYFROMSKINCLUMP(RpClump *pClump)
+{
+    return GetAnimHierarchyFromSkinClump(pClump);
+}

@@ -37,3 +37,14 @@ enum RpSkinOpenGLPipeline
 };
 
 typedef RpSkinOpenGLPipeline RpSkinOpenGLPipeline;
+
+struct RpAtomic;
+struct RpGeometry;
+struct RpHAnimHierarchy;
+struct RwMatrixTag;
+
+// defined in RWMBR/SDK/plugin/skin2/rpskin.cpp, with C linkage
+extern "C" RpHAnimHierarchy *RpSkinAtomicGetHAnimHierarchy(const RpAtomic *atomic);
+extern "C" RpSkin *RpSkinGeometryGetSkin(RpGeometry *geometry);
+extern "C" RwUInt32 RpSkinGetNumBones(RpSkin *skin);
+extern "C" const RwMatrixTag *RpSkinGetSkinToBoneMatrices(RpSkin *skin);
