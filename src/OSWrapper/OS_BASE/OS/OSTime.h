@@ -3,3 +3,4 @@
 
 // defined in OS_AND/ANDTiming.cpp; this header declaring it is unconfirmed
 double OS_TimeAccurate();
+unsigned int OS_TimeMS();

@@ -38,7 +38,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (139):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
+- **Decompiled units (145):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
   `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
   `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Ragdoll/BoneNode`, `Ragdoll/IKChain`,
   `Vehicles/cranes`, `Vehicles/QuadBike`, `Vehicles/Trailer`, `Vehicles/Transmission`, `Vehicles/VehicleAnimGroupData`, `Vehicles/WaterCreatures`,
@@ -56,7 +56,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `nodeOpenGL*AllInOne` nodes), `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`,
   `skeleton/skeleton`, the three `Code/Bugstar` units, `Clothes/OctTree`, `Weapons/WeaponInfo`,
   `Audio/AudioEngineInit_overlay`, `Control/trafficlights`, `Renderer/fluff`, `RWMBR/SDK/plugin/uvanim`
-  `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2`, `win/protCheck`, `win/osw_input`, `win/GameState`, `win/osw`, `win/event`, `Control/Route`, `Renderer/gridref`, `Renderer/lightning`, `Renderer/Lines`, `Renderer/glass`, `Renderer/windmodifiers`, `Renderer/zonecull`, `RwStuff` `NodeNamePlugin`/`PipelinePlugin`/`RwCam`/`MemoryMgr`/`TexturePool`/`TxdLoad`/`TxdStore`/`ClumpLoad`/`handy`/`lights`, `Animation` `AnimBlendAssocGroup`/`AnimBlendAssociation`/`AnimBlendClumpData`/`AnimBlendHierarchy`/`AnimBlendNode`/`AnimBlendSequence` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
+  `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2`, `win/protCheck`, `win/osw_input`, `win/GameState`, `win/osw`, `win/event`, `Control/Route`, `Renderer/gridref`, `Renderer/lightning`, `Renderer/Lines`, `Renderer/glass`, `Renderer/windmodifiers`, `Renderer/zonecull`, `RwStuff` `NodeNamePlugin`/`PipelinePlugin`/`RwCam`/`MemoryMgr`/`TexturePool`/`TxdLoad`/`TxdStore`/`ClumpLoad`/`handy`/`lights`, `Animation` `AnimBlendAssocGroup`/`AnimBlendAssociation`/`AnimBlendClumpData`/`AnimBlendHierarchy`/`AnimBlendNode`/`AnimBlendSequence`, `Audio` `AEAudioChannel`/`AEAudioEntity`/`AEBankLoader`/`AEMP3Decoder`/`AEMP3TrackLoader`/`OALManagement` (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
   functions matching, `Interiors/InteriorShop.cpp`, 9 of 10, and `RWMBR/SDK/world/pipe/p2/mbr/openglpipe.cpp`, 19
   of 20) build into the byte-identical library (compiled,
   then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are

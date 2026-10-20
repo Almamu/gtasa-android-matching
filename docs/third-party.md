@@ -51,6 +51,11 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 - **libjpeg configuration:** see [libjpeg 6b configuration](#libjpeg-6b-configuration) below. The `.C` files were
   compiled as C++, so their symbols are C++-mangled.
 - **mpg123 configuration:** built with a custom `Mobile/mpg123.h.in`.
+- **Headers game code includes:** until OpenAL Soft and mpg123 are fetched and built, the game's audio units include
+  hand-written, partial copies at the original paths: `src/OSWrapper/OAL/Soft/AL/al.h` and
+  `src/OSWrapper/MPG123/mpg123/Mobile/mpg123.h.in`. Their types and enums are from the DWARF; the constants and
+  prototypes are from the libraries' public APIs (OpenAL 1.1, mpg123 1.13.3). Replace them with the real headers
+  once the libraries are built from upstream.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
   are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
   since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `build/thirdparty/jpeg-6b`
