@@ -247,6 +247,9 @@ public:
 
 class CCamera : public CPlaceable
 {
+    // CGlass::CalcAlphaWithNormal reads m_cameraMatrix (protected in the DWARF); the DWARF records no friends
+    friend class CGlass;
+
 public:
     bool m_bAboveGroundTrainNodesLoaded;
     bool m_bBelowGroundTrainNodesLoaded;

@@ -10,11 +10,16 @@ class CColPoint;
 class CMatrix;
 class CColSphere;
 class CSphere;
+class CColTriangle;
+class CColTrianglePlane;
+class CVector;
 
 class CCollision
 {
 public:
     static bool TestSphereBox(const CSphere &sphere, const CBox &box);
+    static void CalculateTrianglePlanes(CColModel *pModel);
+    static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle, const CColTrianglePlane &plane);
     static bool TestLineSphere(const CColLine &line, const CColSphere &sphere);
     static void SortOutCollisionAfterLoad();
     static int32 ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB, CColPoint *aColPoints, CColPoint *aLineColPoints, float *aLineRatios, bool bReturnAllCollisions);

@@ -38,3 +38,6 @@ struct RwRGBA : public RwRGBA_Base
 void *_rwColorOpen(void *instance, RwInt32 offset, RwInt32 size);
 
 void *_rwColorClose(void *instance, RwInt32 offset, RwInt32 size);
+
+// RenderWare's packed-colour macro (not in the DWARF)
+#define RWRGBALONG(r, g, b, a) ((RwUInt32)(((a) << 24) | ((r) << 16) | ((g) << 8) | (b)))
