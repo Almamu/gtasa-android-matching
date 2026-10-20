@@ -1,5 +1,10 @@
 # gtasa-android
 
+[![Decompiled](https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10.svg)](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10)
+[![Matching](https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10/matching.svg)](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10)
+[![Functions](https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10/functions.svg)](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10)
+[![Linked](https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10/linked.svg)](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10)
+
 A reverse engineering project for the Android version of Grand Theft Auto: San Andreas (v2.10).
 
 ## Goals

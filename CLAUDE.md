@@ -50,8 +50,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`). CI
   (`.github/workflows/build.yml`) builds `main`, compares and uploads it as the `armv7_report` artifact for
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
-  `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Waiting on the user: registering the project and
-  installing the app (`docs/progress-tracking.md`).
+  `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Live on decompilati.onl as
+  `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`).
 - **Pull request CI** is ready for outside contributions (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
   (`workflow_run`, main's copy), which compiles the pull request's `src/` with main's tools before the original is on
   the runner, then fetches it, links, compares and posts `verify / match`. `.github/CODEOWNERS` covers everything else.
@@ -159,7 +159,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
   modified NVIDIA file helpers and OpenAL's `alConfigMob.c` under Platform. Details in `docs/third-party.md`.
 - **Progress is tracked on decompilati.onl** (the user's own site), through its GitHub App importing the CI's
-  `armv7_report` artifact, not with an API key (user decision). Not registered yet.
+  `armv7_report` artifact, not with an API key (user decision).
 
 ## Keeping the docs current
 
