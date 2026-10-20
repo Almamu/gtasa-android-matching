@@ -378,3 +378,6 @@ RwBool RpClumpValidatePlugins(const RpClump *clump);
 RpAtomic *RpAtomicSetFrame(RpAtomic *atomic, RwFrame *frame);
 
 RwBool RpAtomicInstance(RpAtomic *atomic);
+
+// RenderWare's macro form (no inlined copy in the DWARF)
+#define RpAtomicGetGeometry(_atomic) ((_atomic)->geometry)

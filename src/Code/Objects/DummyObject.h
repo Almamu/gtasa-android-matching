@@ -11,4 +11,6 @@ public:
     CDummyObject();
     CDummyObject(CObject *);
     virtual ~CDummyObject();  // vtable 0
+    CObject *CreateObject();
+    void UpdateFromObject(CObject *pObject);
 };

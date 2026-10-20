@@ -54,3 +54,9 @@ public:
     static bool LoadUser3dMarkers();
     static bool SaveUser3dMarkers();
 };
+
+class CMirrors
+{
+public:
+    static Int32 TypeOfMirror;
+};

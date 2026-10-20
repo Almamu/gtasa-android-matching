@@ -156,3 +156,7 @@ RwInt32 RpHAnimIDGetIndex(RpHAnimHierarchy *hierarchy, RwInt32 ID);
 static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy);
 
 RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy);
+
+// RenderWare's node flags (defines, not in the DWARF); the values are the ones CHandObject::PreRender tests
+#define rpHANIMPOPPARENTMATRIX 0x01
+#define rpHANIMPUSHPARENTMATRIX 0x02

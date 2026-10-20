@@ -40,4 +40,5 @@ public:
     };
     static void Save();
     static void Load();
+    static bool IsVisionFXActive();
 };

@@ -84,3 +84,5 @@ static RwChar *StrRChr(const RwChar *s, int c);
 RwBool _rwStringOpen();
 
 void _rwStringClose();
+
+#define rwstrlwr(_str) RWSRCGLOBAL(stringFuncs).vecStrlwr(_str)
