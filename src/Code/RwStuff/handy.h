@@ -4,6 +4,8 @@
 #include "../../RWMBR/SDK/world/baclump.h"
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 #include "../../RWMBR/SDK/src/baframe.h"
+#include "../../RWMBR/SDK/driver/mbr/drvmodel.h"
+#include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 
 // Defined in handy.cpp; that this header declares it is unconfirmed
 RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump);
@@ -19,3 +21,9 @@ inline void DESTROYATOMIC(RpAtomic *pAtomic)
     }
     RpAtomicDestroy(pAtomic);
 }
+
+// defined in handy.cpp; that this header declares them is unconfirmed
+RpClump *RpClumpGetBoundingSphere(RpClump *pClump, RwSphere *pSphere, bool bUseLTM);
+RwBool RwIm2DRenderPrimitive_BUGFIX(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices);
+RwBool RwIm2DRenderIndexedPrimitive_BUGFIX(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices, RwImVertexIndex *indices, RwInt32 numIndices);
+RwBool RwIm2DRenderLine_BUGFIX(RwIm2DVertex *vertices, RwInt32 numVertices, RwInt32 vert1, RwInt32 vert2);

@@ -17,6 +17,11 @@ class CEntity;
 class CPed;
 class CTaskUtilityLineUpPedWithCar;
 class CVehicle;
+class CEvent;
+class CPlayerPed;
+class CTask;
+class FxSystem_c;
+struct RpClump;
 
 class CTaskSimpleFall : public CTaskSimple
 {
@@ -160,4 +165,68 @@ public:
     static CTask *CreateTask();
 private:
     CTaskSimpleLand(const AnimationId);
+};
+
+class CTaskSimpleJetPack : public CTaskSimple
+{
+    bool8 m_bIsFinished;
+    bool8 m_bAddedIdleAnim;
+    bool8 m_bAnimsReferenced;
+    bool8 m_bAttackButtonPressed;
+    bool8 m_bSwitchedWeapons;
+    int8 m_nThrustStop;
+    int8 m_nThrustFwd;
+    float m_fThrustStrafe;
+    float m_fThrustAngle;
+    float m_fLegSwingFwd;
+    float m_fLegSwingSide;
+    float m_fLegTwist;
+    float m_fLegSwingFwdSpeed;
+    float m_fLegSwingSideSpeed;
+    float m_fLegTwistSpeed;
+    CVector m_vecOldSpeed;
+    float m_fOldHeading;
+    RpClump *m_pJetPackClump;
+    CAnimBlendAssociation *m_pAnim;
+    CVector m_vecTargetPos;
+    float m_fCruiseHeight;
+    int32 m_nHoverTime;
+    uint32 m_nStartHover;
+    CEntity *m_pTargetEnt;
+    FxSystem_c *m_pFxSysL;
+    FxSystem_c *m_pFxSysR;
+    float m_fxKeyTime;
+    static float THRUST_NOMINAL;
+    static float THRUST_FULL;
+    static float THRUST_STRAFE;
+    static float THRUST_STOP;
+    static float THRUST_MAX_ANGLE;
+    static float THRUST_MOVE_DAMPING;
+    static float JETPACK_TURN_RATE;
+    static float JETPACK_ANGLE_RATE;
+    static float LEG_SWING_MAX_ANGLE;
+    static float LEG_SWING_DELTA_V_MULT;
+    static float LEG_SWING_GRAVITY_MULT;
+    static float LEG_SWING_DAMP_FRAC;
+public:
+    CTaskSimpleJetPack(const CVector *, float, int32, CEntity *);
+    virtual ~CTaskSimpleJetPack();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+    static void DeleteAnimJetPackCB(CAnimBlendAssociation *, void *);
+    void ApplyRollAndPitch(CPed *pPed);
+    void RenderJetPack(CPed *pPed);
+    int8 GetThrust();
+    void DropJetPack(CPed *pPed);
+    virtual void Serialize();
+    static CTask *CreateTask();
+private:
+    void ProcessControlInput(CPlayerPed *pPlayerPed);
+    void ProcessControlAI(CPed *pPed);
+    bool ProcessAnims(CPed *pPed);
+    void ProcessThrust(CPed *pPed);
+    void DoJetPackEffect(CPed *pPed);
+    void StopJetPackEffect();
 };

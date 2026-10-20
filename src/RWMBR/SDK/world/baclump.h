@@ -381,3 +381,18 @@ RwBool RpAtomicInstance(RpAtomic *atomic);
 
 // RenderWare's macro form (no inlined copy in the DWARF)
 #define RpAtomicGetGeometry(_atomic) ((_atomic)->geometry)
+#define rpINTERPOLATORDIRTYSPHERE 0x02
+void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic);
+#define RpAtomicGetBoundingSphere(_atomic) \
+    ((((_atomic)->interpolator.flags & rpINTERPOLATORDIRTYSPHERE) ? _rpAtomicResyncInterpolatedSphere(_atomic), 0 : 0), &((_atomic)->boundingSphere))
+#define RpClumpGetFrame(_clump) ((RwFrame *)rwObjectGetParent((_clump)))
+#define RpAtomicGetFlags(_atomic) (((const RwObject *)(_atomic))->flags)
+#define RpAtomicGetRenderCallBack(_atomic) ((_atomic)->renderCallBack)
+#define RpAtomicRender(_atomic) ((_atomic)->renderCallBack(_atomic))
+#define RpAtomicSetRenderCallBack(_atomic, _callback)              \
+    do                                                             \
+    {                                                              \
+        (_atomic)->renderCallBack = (_callback);                   \
+        if (!(_atomic)->renderCallBack)                            \
+            (_atomic)->renderCallBack = AtomicDefaultRenderCallBack; \
+    } while (0)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "plcore/balibtyp.h"
+
 #include "../os/mbr/ostypes.h"
 #include "babbox.h"
 #include "baraster.h"
@@ -90,6 +92,10 @@ struct RwCamera
 #define RwCameraGetFrame(_camera) ((RwFrame *)rwObjectGetParent((_camera)))
 #define RwCameraGetNearClipPlane(_camera) ((_camera)->nearPlane)
 #define RwCameraGetFarClipPlane(_camera) ((_camera)->farPlane)
+#define RwCameraGetRaster(_camera) ((_camera)->frameBuffer)
+#define RwCameraSetRaster(_camera, _raster) (((_camera)->frameBuffer = (_raster)), (_camera))
+#define RwCameraSetFrame(_camera, _frame) (_rwObjectHasFrameSetFrame((_camera), (_frame)), (_camera))
+#define RwCameraGetCurrentCamera() ((RwCamera *)RWSRCGLOBAL(curCamera))
 
 typedef RwCamera *(*RwCameraCallBack)(RwCamera *, void *);
 
