@@ -28,6 +28,14 @@ jobs:
 
       - uses: cachix/install-nix-action@v30
 
+      # the CI shell's store paths (the trimmed NDK, Python...), so a run doesn't rebuild them; caches saved on main
+      # are readable from pull requests, never the other way round
+      - name: Cache the Nix store
+        uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('nix/*.nix') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+
       - name: Cache third-party sources
         uses: actions/cache@v4
         with:

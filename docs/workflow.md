@@ -85,8 +85,9 @@ Because `verify.yml` compiles the objects itself, a pull request can't hand it o
 
 **Speed.** CI's Nix shell (`nix/ci-shell.nix`) unpacks only the NDK parts the build uses (577 MB of 3 GB;
 `components` in `nix/android-ndk-r15c.nix`), and the workflows set `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't
-fetch a nixpkgs channel for its shell. A run is then a couple of minutes of setup and about 30 s of `make`. devenv
-keeps the whole NDK.
+fetch a nixpkgs channel for its shell. Every job caches the Nix store (`nix-community/cache-nix-action`, keyed on
+`nix/*.nix`), so the shell is restored rather than rebuilt; caches saved on `main` are readable from pull requests,
+not the other way round. devenv keeps the whole NDK.
 
 **Ownership.** `.github/CODEOWNERS` makes the maintainer the owner of everything but `src/`, `wip/`, `docs/` and
 `config/nonmatching.csv`: CI runs `main`'s copy of the rest, so a change to it (the Makefile, `tools/`, the workflows,
