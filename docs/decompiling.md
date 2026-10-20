@@ -215,6 +215,10 @@ In rough order of likelihood:
 | `.rodata` comes out 16 bytes (or a multiple) longer with a unit built from source | A local array's 16-byte initializer went to a mergeable `.rodata.cst16` that the original merged into another object's constant. `tools/split.py` writes such pieces as mergeable; check that the other object's piece qualifies |
 | The original passes a call's size argument and compares the result with the same register; ours reloads it after the call | The source reads it first: `size != RwStreamRead(stream, buf, size)` |
 | The original tests a stored call result directly; ours reloads the element (and the array pointer) after the store | The assignment is inside the condition: `if (!(list[i] = Read()))` |
+| An add's operands swapped whatever order the source writes them in (one of them a phi) | Reassociate orders by rank. Write the other operand again where it's used (`GetFadeDistMult() * 22.0f` in `CalculateFadingAtomicAlpha`): it then ranks from the later block, and GVN merges the copies afterwards |
+| The original keeps a masked value (`and r0, r2, #0x300`) in a register for two tests where ours has two `tst` | A variable holds the masked bits; declare it where the original computes it (`doorFlags` in `GetDotProductWithCameraVector`) |
+| A stack local realigned to 16 (`bfc` on `sp`, `vst1.64 [r:128]`) for a struct copy | memcpy lowering only raises a local to 8. `__attribute__((aligned(16)))` on the local reproduces it (FAKEMATCH, `FrustumSphereCB`) |
+| `cond1 && cond2` tested in the other order, `cond2` the compare of a call made before `cond1`'s loads | The first SimplifyCFG folds them into one `and`, and Reassociate puts the call's compare first. Unsolved: the original tests the loads first and predicates the call's compare (`...HiDetailAlphaCB` in `wip/`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
