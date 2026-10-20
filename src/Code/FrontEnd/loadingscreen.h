@@ -6,6 +6,8 @@
 class CLoadingScreen
 {
 public:
+    static void Shutdown(bool bForce);
+    static void NewChunkLoaded();
     static void Pause();
     static void Continue();
 };

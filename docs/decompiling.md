@@ -19,8 +19,9 @@ The piece's DWARF (`llvm-dwarfdump`, on the original binary) has the unit's type
 function's source line. `tools/locals.py` prints one function's parameters, locals (with their declaration lines and
 blocks) and inlined calls: the names and block structure to write it with. `tools/lines.py` shows which source
 line each of its instructions came from: the statement order, which line a branch or a shared return belongs to,
-and how far apart the statements were. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: re3 / gta-reversed
-(PC), adjusted to what the code says.
+and how far apart the statements were. Reference headers: `build/dwarf-headers` (`tools/dwarf2h.py`). Logic: from the code itself.
+**Don't use re3 or gta-reversed as a source** (user decision, 2026-10-20): nothing checks them against the binary,
+and their constants and statement order are often wrong (`CBirds::Render`'s fade and index list were).
 
 ## 2. Headers
 
@@ -157,6 +158,11 @@ In rough order of likelihood:
 | Bytes packed into a word (`orr` of `lsl #8`/`#16`) in another order, e.g. an `RwRGBA` built from three `UInt8` locals | The order of the locals' declaration: it decides the merge block's phi order, which the `or` chain follows. The DWARF lists variables declared on one line in reverse: `VertR, VertG, VertB` there means `UInt8 VertB, VertG, VertR;` (`CBirds::Render`) |
 | `make` differs only in `.symtab`/`.strtab`: a few `_ZZ<function>E<name>` symbols missing | Local arrays the original declared `static const`: clang promotes them into the function's literal pool, with a local symbol each. A plain local array gives the same code but no symbols (`YCoors`/`UCoors`/`VCoors` in `CBirds::Render`) |
 | A function 16 bytes short with a member reloaded around calls where ours keeps it in a register | The source reads the member every time (`Cos(o) * pBird->Scale`, `zz = pBird->Scale`), not a local copy: the original loads it as an `i32` before the calls (`CBirds::Render`) |
+| A store to a global and the stack guard's store in the other order at the start of a function | Where the locals are declared: the line table had the store (line 448) before the declarations (450-453); declaring the array after the statement fixed it (`C_PcSave::DeleteSlot`) |
+| An unrolled loop selects its return value after the compare (`it eq; moveq`) where ours sets it before | A call result kept in an unused local: `uint32 val = CKeyGen::GetKey(s);` (the DWARF lists `val`), then the same call compared (`CGenericGameStorage::GetSavedVersionNumber`) |
+| A fixed-count loop over the last bytes of a buffer stays a loop in ours, or loads them in another order | Give it a constant trip count, in the original's direction: `for (i = 1; i <= 4; i++) sum -= buf[size - i];` unrolled and subtracted last byte first (`CGenericGameStorage::CheckDataNotCorrupt`) |
+| Promoted string constants in the literal pool in another order, each `adr` reaching the wrong string | Resolve each `adr` in both builds and print the string it points at before reordering anything: `ReportError`'s save and sync messages are swapped in the original. The pool follows instruction selection's reverse post-order, so a switch's last case's constant comes first |
+| `make` differs only in `.rodata` growing a few bytes, all functions matching | A string section's padding: ld merges `.rodata.str1.8` (8-aligned strings) per class, and a compiled unit alone in its class got its last string padded. `tools/split.py` now writes 8-aligned string pieces as `.rodata.str1.8` too (`GenericGameStorage_overlap`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

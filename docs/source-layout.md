@@ -227,7 +227,10 @@ when the file doesn't match.
   `Init_overlay.o`'s strings). A section counts as string literals when it is only non-empty NUL-terminated ASCII
   strings, no symbol points into it, and nothing but its own content can be before it (no `\0\0` just before:
   a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned `"AppThread"`); the zeros after its last
-  string are dropped when the next section's alignment puts them back. 85 pieces have one. `tools/graft.py`
+  string are dropped when the next section's alignment puts them back. 85 pieces have one. Sections of 8-aligned strings (clang's `.rodata.str1.8`: ARM aligns memcpy sources of 8 bytes or more), each string
+  starting on an 8-byte boundary with only zeros between, are written as mergeable `.rodata.str1.8` the same way
+  (2026-10-20, 20 pieces): ld merges and pads them per class, and a compiled unit's `.rodata.str1.8` alone in its class
+  came out 4 bytes longer. `tools/graft.py`
   still drops string sections nothing references (constants folded into stores, like `obrstr`'s `"  "`).
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its

@@ -33,6 +33,7 @@ typedef enum
 // defined in OS_AND/ANDFile.cpp
 OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType access);
 OSFileError OS_FileClose(OSFile file);
+OSFileError OS_FileDelete(OSFileDataArea area, const char *filename);
 OSFileError OS_FileRead(OSFile file, void *buffer, int numBytes);
 int OS_FileSize(OSFile file);
 OSFileError OS_FileSetPosition(OSFile file, int position);

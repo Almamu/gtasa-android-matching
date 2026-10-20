@@ -38,12 +38,13 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (95):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
+- **Decompiled units (99):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
   `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
   `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Ragdoll/BoneNode`, `Ragdoll/IKChain`,
   `Vehicles/cranes`, `Vehicles/Transmission`, `Vehicles/VehicleAnimGroupData`, `Vehicles/WaterCreatures`,
   `Buildings/Building`, `Buildings/IplStore`, `Renderer/mblur`, `Renderer/streamingdebug`, `Renderer/2dEffect`,
-  `Renderer/antennas`, `Renderer/birds`, `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`,
+  `Renderer/antennas`, `Renderer/birds`, the four `SaveLoad` units (`GenericGameStorage`,
+  `GenericGameStorage_overlap`, `MemoryCardFileMgr`, `PCSave`), `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`,
   `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`, `Peds/Gangs`, `Core/accident`,
   `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`, `Core/Directory`,
   `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`, `Core/Range2D`, `Core/Range3D`, `Core/references`,
@@ -132,7 +133,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Check struct layouts before blaming flags.** Compare member offsets from DWARF in the original against an object
   compiled with `-g`; that's how libjpeg's 1-byte `boolean` was found.
 - **Source shape matters**, not just logic: `LimitRadianAngle` only matched with the clamp written as
-  `Min(Max(...))`. The PC projects (re3, gta-reversed) are useful for logic, but expect to adjust the form.
+  `Min(Max(...))`.
+- **Decompile from the binary, not from re3 or gta-reversed** (user decision): nothing checks those against the
+  original, so they aren't a source for logic or constants either.
 - libjpeg's files were compiled **as C++** (uppercase `.C`), so their symbols are mangled. zlib, libpng, OpenAL Soft
   and mpg123 are C.
 - **The NDK's default `ld` is gold**; the original was linked with `ld.bfd`. Call it explicitly.

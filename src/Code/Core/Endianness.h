@@ -28,7 +28,9 @@ class EndianBuffer
     uint8 *data;
     size_t size;
 public:
-    EndianBuffer();
+    // inline: the original has no out-of-line copy, and CGenericGameStorage::ms_WorkBuffer needs no static
+    // initialiser; that it zeroes both members is unconfirmed
+    EndianBuffer() : data(NULL), size(0) {}
     void Reset()
     {
         data = NULL;

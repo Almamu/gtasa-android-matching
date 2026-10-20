@@ -11,4 +11,5 @@ class CCollision
 public:
     static bool TestSphereBox(const CSphere &sphere, const CBox &box);
     static bool TestLineSphere(const CColLine &line, const CColSphere &sphere);
+    static void SortOutCollisionAfterLoad();
 };
