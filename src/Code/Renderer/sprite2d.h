@@ -16,6 +16,7 @@ public:
     void SetTexture(char *pszName);
     void SetTexture(char *pszName, char *pszMaskName);
     void Draw(const CRect &Rectangle, const CRGBA &rgba);
+    void Draw(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, const CRGBA &rgba);
     void DrawRotated(CRect &rect, float fRadians, const CRGBA &rgba);
     void Draw(const CRect &Rectangle, const CRGBA &rgba, float u1, float v1, float u2, float v2, float u3, float v3,
               float u4, float v4);

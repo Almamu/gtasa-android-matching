@@ -98,13 +98,13 @@ public:
     void CreateHoldEffect(const char *pszSprite, bool bSquare, CRGBA Color, bool bExplicitRender);
     void DecrementFrameCount();
     bool AndroidBackEnabled();
-    int GetAlpha();
+    int GetAlpha() { return m_Color.alpha; }
     const bool GetCachedEnabled() { return m_bCachedEnabled; }
     const bool GetEnabled();
     unsigned int GetFlags();
     CRGBA GetGradientColor(float fLevel, int nAlpha);
     HIDMapping GetHIDMapping();
-    CHoldEffect *GetHoldEffect();
+    CHoldEffect *GetHoldEffect() { return m_pHoldEffect; }
     float GetHoldEffectPeriod() { return m_fHoldEffectPeriod; }
     int GetNumTapsInTime(float fSeconds);
     CRect GetScreenRect() { return m_RectScreen; }

@@ -273,7 +273,7 @@ public:
     bool GetIsAiming() const;
     bool GetIsReloading() const;
     bool GetIsFinished() const;
-    bool GetSkipAim() const;
+    bool GetSkipAim() const { return m_bSkipAim; }
     bool IsLineOfSightBlocked();
     void SetLineOfSightBlocked(bool);
     void StartCountDown(uint8 nNumIdleFrames, bool bMax);
