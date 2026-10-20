@@ -12,9 +12,12 @@ public:
 
     CSprite2d();
     ~CSprite2d();
+    void SetTexture(char *pszName);
     void Draw(const CRect &Rectangle, const CRGBA &rgba);
     void DrawRotated(CRect &rect, float fRadians, const CRGBA &rgba);
     void Draw(const CRect &Rectangle, const CRGBA &rgba, float u1, float v1, float u2, float v2, float u3, float v3,
               float u4, float v4);
     static void DrawRect(const CRect &Rectangle, const CRGBA &rgba);
+    static void DrawCircleAtNearClip(const CVector2D &CenterOfCircle, float Radius, const CRGBA &rgba,
+                                     int NumOfSectionsToCircle);
 };

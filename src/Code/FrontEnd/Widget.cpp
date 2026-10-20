@@ -1,0 +1,565 @@
+#include "Widget.h"
+#include "HoldEffect.h"
+#include "HID.h"
+#include "TouchInterface.h"
+#include "WidgetHelpText.h"
+#include "../Renderer/font.h"
+#include "../skeleton/skeleton.h"
+#include "../../OSWrapper/OS_BASE/OS/OSKeyboard.h"
+#include "../../OSWrapper/OS_BASE/OS/OSPointer.h"
+#include "../../OSWrapper/OS_BASE/OS/OSTime.h"
+#include "../../RWMBR/SDK/rq/RenderQueue.h"
+#include <string.h>
+
+// defined elsewhere in the game (no header of theirs is known)
+extern "C" int skipFrame;
+OSPointerState LIB_KeyboardState(OSKeyboardKey key);
+unsigned int OS_ScreenGetWidth();
+void CorrectAspect(float &x, float &y, float &width, float &height);
+
+#define RQ_QUEUE4(cmd, a, b, c, d) \
+    renderQueue->QueueCommand(cmd); \
+    { auto send = a; renderQueue->QueueData(&send, sizeof(send)); } \
+    { auto send = b; renderQueue->QueueData(&send, sizeof(send)); } \
+    { auto send = c; renderQueue->QueueData(&send, sizeof(send)); } \
+    { auto send = d; renderQueue->QueueData(&send, sizeof(send)); } \
+    renderQueue->ApplyQueued();
+
+double CWidget::m_fTime;
+double CWidget::m_fElapsedTime;
+bool CWidget::m_bInsidePause;
+CWidget *CWidget::m_pInitialTouchWidget[4];
+CWidget *CWidget::m_pReleasedWidget[4];
+CWidget *CWidget::m_pSwipedWidget[4];
+CWidget *CWidget::m_pPinchZoomWidget;
+CVector2D CWidget::m_vecTouchAnchor[4] = { CVector2D(0.0f, 0.0f) };
+float CWidget::SWIPE_DISTANCE = RsGlobal.screenWidth * 0.015f;
+
+CWidget::CWidget(const char *pszSprite, const WidgetPosition &WidgetPos, unsigned int nFlags, HIDMapping Mapping)
+    : m_HIDMapping(Mapping), m_fOriginX(WidgetPos.m_fOriginX), m_fOriginY(WidgetPos.m_fOriginY),
+      m_fScaleX(WidgetPos.m_fScaleX), m_fScaleY(WidgetPos.m_fScaleY), m_fFadeRate(768.0f), m_fExtraPaddingScale(1.0f),
+      m_fTapHoldTime(0.0f), m_bTaphold(true), m_Color(255, 255, 255, 0), m_bEnabled(false), m_bCachedEnabled(false),
+      m_nTouchIndex(0), m_nFrameCount(0), m_nFlags(nFlags), m_fUserData(0.0f), m_pHoldEffect(NULL),
+      m_fHoldEffectPeriod(1.2f)
+{
+    if (pszSprite)
+        SetTexture(m_Sprite, (char *)pszSprite, true);
+
+    ClearTapHistory();
+}
+
+CWidget::~CWidget()
+{
+    for (int ndx = 0; ndx < 4; ndx++)
+    {
+        if (m_pInitialTouchWidget[ndx] == this)
+            m_pInitialTouchWidget[ndx] = NULL;
+
+        if (m_pReleasedWidget[ndx] == this)
+            m_pReleasedWidget[ndx] = NULL;
+
+        if (m_pSwipedWidget[ndx] == this)
+            m_pSwipedWidget[ndx] = NULL;
+    }
+
+    if (m_pPinchZoomWidget == this)
+        m_pPinchZoomWidget = NULL;
+
+    if (m_pHoldEffect)
+    {
+        delete m_pHoldEffect;
+        m_pHoldEffect = NULL;
+    }
+}
+
+void CWidget::Update()
+{
+    if (m_bTaphold && GetInitialTouchWidget(m_nTouchIndex) == this &&
+        CMaths::Abs(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - m_vecTouchAnchor[m_nTouchIndex].x) < 10.0f &&
+        CMaths::Abs(CTouchInterface::GetTouchPosition(m_nTouchIndex).y - m_vecTouchAnchor[m_nTouchIndex].y) < 10.0f)
+    {
+        m_fTapHoldTime += m_fElapsedTime;
+    }
+    else if (CHID::Implements(m_HIDMapping) == true && CHID::IsPressed(m_HIDMapping, NULL) == true)
+    {
+        m_bTaphold = true;
+        m_fTapHoldTime += m_fElapsedTime;
+    }
+    else
+    {
+        m_bTaphold = false;
+        m_fTapHoldTime = 0.0f;
+    }
+
+    if (m_nFlags & 0x1000)
+    {
+        float fScaleX = m_fScaleX;
+        float fScaleY = m_fScaleY;
+        float fOriginX = m_fOriginX;
+        float fOriginY = m_fOriginY;
+
+        CorrectAspect(fOriginX, fOriginY, fScaleX, fScaleY);
+
+        m_RectScreen = CRect(fOriginX - fScaleX,
+                             fOriginY - fScaleY,
+                             fOriginX + fScaleX,
+                             fOriginY + fScaleY);
+
+        m_RectPaddedScreen = CRect(fOriginX - fScaleX * m_fExtraPaddingScale,
+                                   fOriginY - fScaleY * m_fExtraPaddingScale,
+                                   fOriginX + fScaleX * m_fExtraPaddingScale,
+                                   fOriginY + fScaleY * m_fExtraPaddingScale);
+    }
+    else
+    {
+        float fScaleX = m_fScaleX * (RsGlobal.screenWidth / 640.0f);
+        float fScaleY = m_fScaleY * ((m_nFlags & 2) ? RsGlobal.screenWidth / 640.0f : RsGlobal.screenHeight / 448.0f);
+
+        m_RectScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - fScaleX,
+                             m_fOriginY * (RsGlobal.screenHeight / 448.0f) - fScaleY,
+                             m_fOriginX * (RsGlobal.screenWidth / 640.0f) + fScaleX,
+                             m_fOriginY * (RsGlobal.screenHeight / 448.0f) + fScaleY);
+
+        m_RectPaddedScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - fScaleX * m_fExtraPaddingScale,
+                                   m_fOriginY * (RsGlobal.screenHeight / 448.0f) - fScaleY * m_fExtraPaddingScale,
+                                   m_fOriginX * (RsGlobal.screenWidth / 640.0f) + fScaleX * m_fExtraPaddingScale,
+                                   m_fOriginY * (RsGlobal.screenHeight / 448.0f) + fScaleY * m_fExtraPaddingScale);
+    }
+
+    if (m_nFlags & 0x40)
+    {
+        for (int ndx = 0; ndx < 4; ndx++)
+        {
+            if (CTouchInterface::IsTouchDown(ndx) == true &&
+                CoordsAreInsideWidget(CTouchInterface::GetTouchPosition(ndx), true) == true)
+                m_nTouchIndex = ndx;
+        }
+    }
+
+    if (m_nFlags & 0x80)
+        Pulsate();
+
+    if (m_pHoldEffect)
+    {
+        float fProgress = CMaths::Min(
+            CMaths::Max(m_fTapHoldTime - m_fHoldEffectPeriod * 0.25f, 0.0f) / (m_fHoldEffectPeriod * 0.625f), 1.0f);
+
+        if (!m_bEnabled)
+            fProgress = 0.0f;
+
+        m_pHoldEffect->SetProgress(fProgress);
+
+        m_pHoldEffect->SetScreenCoords(m_RectScreen);
+    }
+}
+
+void CWidget::Visualize()
+{
+    if (m_nFlags & 1)
+    {
+        if (m_fExtraPaddingScale > 1.0f)
+        {
+            CSprite2d::DrawCircleAtNearClip(CVector2D(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y),
+                                            m_fExtraPaddingScale * ((RsGlobal.screenWidth / 640.0f - m_fScaleX) * 2.0f),
+                                            CRGBA(255, 255, 0, 128), 15);
+        }
+
+        CSprite2d::DrawCircleAtNearClip(CVector2D(m_RectScreen.GetCenter().x, m_RectScreen.GetCenter().y),
+                                        (RsGlobal.screenWidth / 640.0f - m_fScaleX) * 2.0f,
+                                        m_bEnabled ? CRGBA(0, 255, 0, 128) : CRGBA(255, 0, 0, 128), 15);
+    }
+    else
+    {
+        if (m_fExtraPaddingScale > 1.0f)
+            CSprite2d::DrawRect(CRect(m_RectPaddedScreen.left, m_RectPaddedScreen.bottom, m_RectPaddedScreen.right,
+                                      m_RectPaddedScreen.top),
+                                CRGBA(255, 255, 0, 128));
+
+        CSprite2d::DrawRect(m_RectScreen, CRGBA(255, 255, 255, 128));
+        CSprite2d::DrawRect(CRect(m_RectScreen.left + 2.0f, m_RectScreen.bottom + 2.0f, m_RectScreen.right - 2.0f,
+                                  m_RectScreen.top - 2.0f),
+                            m_bEnabled ? CRGBA(0, 255, 0, 128) : CRGBA(255, 0, 0, 128));
+    }
+
+    CFont::SetFontStyle(3);
+    CFont::SetBackground(false, false);
+    CFont::SetWrapx(RsGlobal.screenWidth);
+    CFont::SetScale(0.75f);
+    CFont::SetOrientation(0);
+    CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * RsGlobal.screenWidth);
+    CFont::SetProportional(true);
+    CFont::SetColor(CRGBA(0, 0, 0, 255));
+    CFont::SetDropColor(CRGBA(255, 255, 255, 255));
+    CFont::SetEdge(0);
+
+    GxtChar strGxt[256];
+    AsciiToGxtChar(GetName(), strGxt);
+    CFont::PrintString(m_fOriginX * (RsGlobal.screenWidth / 640.0f), m_fOriginY * (RsGlobal.screenHeight / 448.0f),
+                       strGxt);
+}
+
+bool CWidget::AndroidBackEnabled()
+{
+    CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
+    return GetEnabled() && (m_nFlags & 0x2000) && (pWidgetRadar == NULL || !pWidgetRadar->GetEnabled());
+}
+
+bool CWidget::IsTouched(CVector2D *pVecOut)
+{
+    if (AndroidBackEnabled() &&
+        (LIB_KeyboardState(KK_ESCAPE) == OSPS_ButtonPressed || LIB_KeyboardState(KK_ESCAPE) == OSPS_ButtonDown) &&
+        !skipFrame)
+        return true;
+
+    if (CHID::Replaces(m_HIDMapping) == true)
+        return CHID::IsPressed(m_HIDMapping, NULL);
+
+    if (CHID::Implements(m_HIDMapping) == true && CHID::IsPressed(m_HIDMapping, NULL))
+        return true;
+
+    if (m_nFlags & 0x40)
+    {
+        if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true &&
+            CoordsAreInsideWidget(CTouchInterface::GetTouchPosition(m_nTouchIndex), true))
+            return true;
+    }
+
+    if (m_nFlags & 0x20)
+    {
+        if (GetInitialTouchWidget(m_nTouchIndex) && GetInitialTouchWidget(m_nTouchIndex)->IsButton())
+            return false;
+
+        if (GetInitialTouchWidget(m_nTouchIndex) == this)
+            return true;
+
+        if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true &&
+            CoordsAreInsideWidget(m_vecTouchAnchor[m_nTouchIndex], true))
+            return true;
+    }
+    else if (GetInitialTouchWidget(m_nTouchIndex) == this && CTouchInterface::IsTouchDown(m_nTouchIndex) == true &&
+             CoordsAreInsideWidget(CTouchInterface::GetTouchPosition(m_nTouchIndex), true))
+        return true;
+
+    return false;
+}
+
+bool CWidget::IsReleased(CVector2D *pVecOut)
+{
+    bool bReturn = false;
+
+    if (AndroidBackEnabled() && LIB_KeyboardState(KK_ESCAPE) == OSPS_ButtonReleased && !skipFrame)
+        bReturn = true;
+    else if (CHID::Replaces(m_HIDMapping) == true)
+        bReturn = CHID::IsReleased(m_HIDMapping);
+    else if (CHID::Implements(m_HIDMapping) == true && CHID::IsReleased(m_HIDMapping))
+        bReturn = true;
+    else if (m_pReleasedWidget[m_nTouchIndex] == this)
+        bReturn = true;
+
+    if (bReturn)
+    {
+        if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_PHONE) == this)
+            CWidgetHelpText::ConditionSatisfied(0x80);
+        else if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_ATTACK) == this)
+            CWidgetHelpText::ConditionSatisfied(0x100);
+        else if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_GRAB) == this)
+            CWidgetHelpText::ConditionSatisfied(0x2000);
+    }
+
+    return bReturn;
+}
+
+bool CWidget::IsPinchZooming(CVector2D *pVecOut)
+{
+    return m_pPinchZoomWidget == this;
+}
+
+bool CWidget::IsSwipedLeft()
+{
+    return m_pSwipedWidget[m_nTouchIndex] == this &&
+           CTouchInterface::GetTouchPosition(m_nTouchIndex).x < m_vecTouchAnchor[m_nTouchIndex].x - SWIPE_DISTANCE;
+}
+
+bool CWidget::IsSwipedRight()
+{
+    return m_pSwipedWidget[m_nTouchIndex] == this &&
+           CTouchInterface::GetTouchPosition(m_nTouchIndex).x > m_vecTouchAnchor[m_nTouchIndex].x + SWIPE_DISTANCE;
+}
+
+bool CWidget::IsSwipedDown()
+{
+    return m_pSwipedWidget[m_nTouchIndex] == this &&
+           CTouchInterface::GetTouchPosition(m_nTouchIndex).y > m_vecTouchAnchor[m_nTouchIndex].y + SWIPE_DISTANCE;
+}
+
+bool CWidget::IsSwipedUp()
+{
+    return m_pSwipedWidget[m_nTouchIndex] == this &&
+           CTouchInterface::GetTouchPosition(m_nTouchIndex).y < m_vecTouchAnchor[m_nTouchIndex].y - SWIPE_DISTANCE;
+}
+
+bool CWidget::CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPaddingScale)
+{
+    bool bInside = false;
+
+    if (m_nFlags & 1)
+    {
+        CVector2D vecClickDistance = CVector2D(m_fOriginX * (RsGlobal.screenWidth / 640.0f),
+                                               m_fOriginY * (RsGlobal.screenHeight / 448.0f)) -
+                                     vecCoords;
+
+        if (vecClickDistance.Magnitude() <
+            (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) * (RsGlobal.screenWidth / 640.0f))
+            bInside = true;
+    }
+    // FAKEMATCH: the copies of vecCoords make both coordinates load before the branch, as in the original (#275)
+    else if (bUseExtraPaddingScale == true)
+    {
+        if (m_RectPaddedScreen.IsInside(CVector2D(vecCoords.x, vecCoords.y)))
+            bInside = true;
+    }
+    else if (m_RectScreen.IsInside(CVector2D(vecCoords.x, vecCoords.y)))
+        bInside = true;
+
+    return bInside;
+}
+
+void CWidget::SetInitialTouchWidget(int nTouchIndex, CWidget *pInitialTouchWidget)
+{
+    m_pInitialTouchWidget[nTouchIndex] = pInitialTouchWidget;
+
+    if (pInitialTouchWidget)
+    {
+        pInitialTouchWidget->m_nTouchIndex = nTouchIndex;
+        m_pInitialTouchWidget[nTouchIndex]->OnInitialTouch();
+    }
+}
+
+void CWidget::SetReleasedWidget(int nTouchIndex, CWidget *pReleasedWidget)
+{
+    m_pReleasedWidget[nTouchIndex] = pReleasedWidget;
+
+    if (pReleasedWidget)
+        pReleasedWidget->OnReleasedTouch();
+}
+
+void CWidget::SetPinchZoomWidget(CWidget *pPinchZoomWidget)
+{
+    int nTotal = 0;
+    for (unsigned int i = 0; i < 4; i++)
+    {
+        if (m_pInitialTouchWidget[i] == pPinchZoomWidget)
+            nTotal++;
+    }
+
+    if (nTotal != 2)
+        pPinchZoomWidget = NULL;
+
+    m_pPinchZoomWidget = pPinchZoomWidget;
+
+    if (m_pPinchZoomWidget)
+        m_pPinchZoomWidget->OnPinchZoomStart();
+}
+
+void CWidget::SetSwipedWidget(int nTouchIndex, CWidget *pSwipedWidget)
+{
+    m_pSwipedWidget[nTouchIndex] = pSwipedWidget;
+
+    if (pSwipedWidget)
+        pSwipedWidget->OnSwipeTouch();
+}
+
+void CWidget::OnInitialTouch()
+{
+    m_bTaphold = true;
+    m_fTapHoldTime = 0.0f;
+
+    for (int ndx = 9; ndx > 0; ndx--)
+        m_fTapHistory[ndx] = m_fTapHistory[ndx - 1];
+
+    m_fTapHistory[0] = m_fTime;
+}
+
+float CWidget::GetPinchDistance()
+{
+    CWidget *pWidget = m_pPinchZoomWidget;
+    int nActiveTouches[2] = { -1, -1 };
+
+    for (unsigned int i = 0; i < 4; i++)
+    {
+        if (pWidget == m_pInitialTouchWidget[i])
+        {
+            if (nActiveTouches[0] == -1)
+                nActiveTouches[0] = i;
+            else if (nActiveTouches[1] == -1)
+                nActiveTouches[1] = i;
+        }
+    }
+
+    float fCurrentMag = 0.0f;
+    if (nActiveTouches[0] != -1 && nActiveTouches[1] != -1)
+        fCurrentMag = (CTouchInterface::GetTouchPosition(nActiveTouches[0]) -
+                       CTouchInterface::GetTouchPosition(nActiveTouches[1]))
+                          .Magnitude();
+
+    return fCurrentMag;
+}
+
+int CWidget::GetNumTapsInTime(float fSeconds)
+{
+    int nTaps = 0;
+
+    for (int ndx = 0; ndx < 10; ndx++)
+    {
+        if (m_fTapHistory[ndx] > 0.0f && m_fTime - m_fTapHistory[ndx] > 0.0 && m_fTime - m_fTapHistory[ndx] < fSeconds)
+            nTaps++;
+        else
+            break;
+    }
+
+    return nTaps;
+}
+
+void CWidget::DrawHelpIcon(const char *pszCharacters, float fX, float fY, float fHeight, int nAlpha)
+{
+    if (CHID::Implements(m_HIDMapping) == true)
+        CHID::DrawHelpIcon(pszCharacters, m_HIDMapping, fX, fY, fHeight, nAlpha, false);
+}
+
+bool CWidget::IsDoubleTapped()
+{
+    if (CHID::Replaces(m_HIDMapping) == true)
+        return CHID::IsDoubleTapped(m_HIDMapping);
+
+    if (CHID::Implements(m_HIDMapping) == true && CHID::IsDoubleTapped(m_HIDMapping))
+        return true;
+
+    return GetNumTapsInTime(0.33f) > 1;
+}
+
+void CWidget::DecrementFrameCount()
+{
+    m_nFrameCount = CMaths::Max(m_nFrameCount - 1, 0.0f);
+
+    if (m_nFrameCount == 0)
+        SetEnabled(false);
+}
+
+unsigned int CWidget::GetScreenWidth()
+{
+    return OS_ScreenGetWidth();
+}
+
+CRGBA CWidget::GetGradientColor(float fLevel, int nAlpha)
+{
+    return CRGBA((1.0f - CMaths::Max(fLevel - 0.5f, 0.0f)) * 255.0f, CMaths::Min(fLevel * 2.0f, 1.0f) * 255.0f, 0,
+                 nAlpha);
+}
+
+void CWidget::SetScreenRect(const CRect &Rect)
+{
+    m_RectScreen = Rect;
+
+    m_fOriginX = m_RectScreen.GetCenter().x / (RsGlobal.screenWidth / 640.0f);
+    m_fOriginY = m_RectScreen.GetCenter().y / (RsGlobal.screenHeight / 448.0f);
+    m_fScaleX = m_RectScreen.Width() / (RsGlobal.screenWidth / 640.0f) * 0.5f;
+    m_fScaleY = m_RectScreen.Height() / (RsGlobal.screenHeight / 448.0f) * 0.5f;
+
+    if (m_nFlags & 2)
+        m_fScaleY = m_fScaleX;
+
+    m_RectPaddedScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - m_fScaleX * m_fExtraPaddingScale,
+                               m_fOriginY * (RsGlobal.screenHeight / 448.0f) - m_fExtraPaddingScale * m_fScaleY,
+                               m_fOriginX * (RsGlobal.screenWidth / 640.0f) + m_fScaleX * m_fExtraPaddingScale,
+                               m_fOriginY * (RsGlobal.screenHeight / 448.0f) + m_fExtraPaddingScale * m_fScaleY);
+}
+
+void CWidget::ClearTapHistory()
+{
+    for (int ndx = 0; ndx < 10; ndx++)
+        m_fTapHistory[ndx] = 0.0f;
+}
+
+void CWidget::ManageAlpha()
+{
+    if (m_bEnabled)
+        m_Color.alpha = CMaths::Min(m_Color.alpha + m_fFadeRate * m_fElapsedTime, 255.0f);
+    else
+        m_Color.alpha = CMaths::Max(m_Color.alpha - m_fFadeRate * m_fElapsedTime, 0.0f);
+}
+
+void CWidget::UpdateTiming()
+{
+    SWIPE_DISTANCE = RsGlobal.screenWidth * 0.015f;
+
+    m_fElapsedTime = OS_TimeAccurate() - m_fTime;
+    m_fTime = OS_TimeAccurate();
+}
+
+void CWidget::SetScissor(CRect &rectScissor)
+{
+    RQ_QUEUE4(rqTargetScissor, (unsigned int)rectScissor.left, (unsigned int)rectScissor.bottom,
+              (unsigned int)rectScissor.Width(), (unsigned int)rectScissor.Height())
+}
+
+void CWidget::SetTexture(CSprite2d &Sprite, char *pszSprite, bool bForce)
+{
+    if (!m_bEnabled && bForce != true)
+        return;
+
+    if (pszSprite == NULL)
+    {
+        Sprite.SetTexture(NULL);
+        return;
+    }
+
+    if (Sprite.mpTexture && strcasecmp(Sprite.mpTexture->name, pszSprite) == 0)
+        return;
+
+    TextureDatabaseRuntime *pMobileDB = CTouchInterface::LoadTextureDB();
+    Sprite.SetTexture(pszSprite);
+    CTouchInterface::UnloadTextureDB(pMobileDB);
+}
+
+void CWidget::SetTextureStatic(CSprite2d &Sprite, char *pszSprite)
+{
+    TextureDatabaseRuntime *pMobileDB = CTouchInterface::LoadTextureDB();
+    Sprite.SetTexture(pszSprite);
+    CTouchInterface::UnloadTextureDB(pMobileDB);
+}
+
+void CWidget::CreateHoldEffect(const char *pszSprite, bool bSquare, CRGBA Color, bool bExplicitRender)
+{
+    if (m_pHoldEffect)
+    {
+        delete m_pHoldEffect;
+        m_pHoldEffect = NULL;
+    }
+
+    m_pHoldEffect = new CHoldEffect(pszSprite, bSquare, Color, bExplicitRender);
+}
+
+void CWidget::SetEnabled(bool bEnabled)
+{
+    m_bEnabled = bEnabled;
+}
+
+const bool CWidget::GetEnabled()
+{
+    return m_bEnabled;
+}
+
+bool CWidget::IsInsideRect(CVector2D vecTouch, CRect RectBox)
+{
+    return vecTouch.x > RectBox.left && vecTouch.x < RectBox.right && vecTouch.y > RectBox.bottom &&
+           vecTouch.y < RectBox.top;
+}
+
+bool CWidget::IsInsideCircle(CVector2D vecTouch, CRect RectBox)
+{
+    return (vecTouch - RectBox.GetCenter()).Magnitude() < RectBox.Width() * 0.5f;
+}
+
+void CWidget::DrawTitleSafeArea()
+{
+}

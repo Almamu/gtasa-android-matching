@@ -235,6 +235,8 @@ In rough order of likelihood:
 | The stack frame is smaller than the original's around two inline-constructed temporaries | The original names them as locals (check `tools/locals.py`); each keeps its own slot |
 | A switch's jump table is right but its case blocks are in another order, and several cases share a block with no line of its own | Give every case its own statement, duplicates included; the backend tail-merges them |
 | Every function matches but the relink differs in a literal pointing at a file-static variable | File statics are laid out in order of first use; reorder the statements that first touch them |
+| A `CRect` temporary is copied with NEON into a 16-byte-aligned stack slot (`bfc` on `sp`) where ours passes the member directly | The original built a new rect from the member's fields with the four-float constructor, `CRect(r.left, r.bottom, r.right, r.top)` (`CWidget::Visualize`); no FAKEMATCH needed |
+| A pointer equality test has its `cmp` operands the other way round | Swap the `==`'s operands (`pWidget == m_pInitialTouchWidget[i]`, `CWidget::GetPinchDistance`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
