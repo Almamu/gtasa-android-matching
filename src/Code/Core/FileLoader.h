@@ -3,6 +3,7 @@
 
 #include "Endianness.h"
 #include "dma.h"
+#include "../../OSWrapper/arch64define.h"
 
 class CEntity;
 
@@ -77,6 +78,7 @@ struct CIPLFileBinaryHeader
 class CFileLoader
 {
 public:
+    static char *LoadLine(u_native fid);
     static char *LoadLine(uint8 **ppData, int32 &size);
     static CEntity *LoadObjectInstance(const char *pLine);
     static CEntity *LoadObjectInstance(CFileObjectInstance *pObject, const char *pName);
