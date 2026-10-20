@@ -48,6 +48,6 @@ public:
     static float NormalizeMultErr(float);
 
     // a table lookup, with the angle (radians) turned into 256ths of a turn
-    static float SinTabel(float Arg) { return ms_SinTable[(UInt8)(Arg * 256.0f / TWOPI)]; }
-    static float CosTabel(float Arg) { return ms_SinTable[(UInt8)(Arg * 256.0f / TWOPI + 64.0f)]; }
+    static float SinTabel(float Arg) { return ms_SinTable[(UInt8)(UInt32)(Arg * 256.0f / TWOPI)]; }
+    static float CosTabel(float Arg) { return ms_SinTable[(UInt8)(UInt32)(Arg * 256.0f / TWOPI + 64.0f)]; }
 };
