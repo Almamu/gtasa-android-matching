@@ -20,7 +20,13 @@ public:
         right = rightArg;
         top = topArg;
     }
-    CRect(const CVector2D, float);
+    CRect(const CVector2D vecCentre, float fSize)
+    {
+        left = vecCentre.x - fSize;
+        bottom = vecCentre.y - fSize;
+        right = vecCentre.x + fSize;
+        top = vecCentre.y + fSize;
+    }
     CRect(const CVector2D, float, float);
 
     // empty: any point grows it
