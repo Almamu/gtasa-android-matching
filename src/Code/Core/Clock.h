@@ -30,9 +30,9 @@ public:
     static uint32 GetMillisecondsPerGameMinute();
     static uint8 GetGameClockMonths();
     static uint8 GetGameClockDays();
-    static uint8 GetGameClockHours();
-    static uint8 GetGameClockMinutes();
-    static uint8 GetGameClockSeconds();
+    static uint8 GetGameClockHours() { return ms_nGameClockHours; }
+    static uint8 GetGameClockMinutes() { return ms_nGameClockMinutes; }
+    static uint8 GetGameClockSeconds() { return ms_nGameClockSeconds; }
     static bool GetIsTimeInRange(uint8 nStartHour, uint8 nEndHour);
     static float GetMinutesSinceMidnight();
     static void StoreClock();

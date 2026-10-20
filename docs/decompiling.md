@@ -219,6 +219,9 @@ In rough order of likelihood:
 | The original keeps a masked value (`and r0, r2, #0x300`) in a register for two tests where ours has two `tst` | A variable holds the masked bits; declare it where the original computes it (`doorFlags` in `GetDotProductWithCameraVector`) |
 | A stack local realigned to 16 (`bfc` on `sp`, `vst1.64 [r:128]`) for a struct copy | memcpy lowering only raises a local to 8. `__attribute__((aligned(16)))` on the local reproduces it (FAKEMATCH, `FrustumSphereCB`) |
 | `cond1 && cond2` tested in the other order, `cond2` the compare of a call made before `cond1`'s loads | The first SimplifyCFG folds them into one `and`, and Reassociate puts the call's compare first. Unsolved: the original tests the loads first and predicates the call's compare (`...HiDetailAlphaCB` in `wip/`) |
+| Local `NOTYPE` symbols named after a function's static (`_ZZN...E13WindVariation`) inside `.text` | A `static const` table that ARM constant-pool promotion moved into the literal pool: write a plain `static const float Table[]` |
+| `Global.body`/`Global.init` symbols for a static local | GlobalOpt turned a static pointer set once with `new` into a global array plus an "allocated" flag; write the pointer and its allocation |
+| Two arms of an if-chain share a tail of two stores in the original, where ours sinks one store into the join | Put the store the arms share first: SimplifyCFG sinks a last instruction common to the arms, while the backend merges the identical two-store tails |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
