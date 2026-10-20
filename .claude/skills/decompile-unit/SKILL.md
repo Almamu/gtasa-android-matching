@@ -16,12 +16,12 @@ first for the environment (NixOS: run everything through `direnv exec .`).
    DWARF says they were defined. Check with `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so --check-src src`.
 4. **Source**: one file per unit at `src/<source>`, functions defined in the original's source order (layout depends
    on it). Then `make diff`, and `tools/funcdiff.py ... -v -f MANGLED` for one function.
-5. **Iterate** with the symptom table in `docs/decompiling.md` §4: float operation order, operand order from
+5. **Iterate** with the symptom table in `docs/decompiling.md` §4 (and `docs/symptoms/`): float operation order, operand order from
    load/call positions (`tools/permuter.py`), copy shapes, inline helpers, alias order. Never trust a result from a
    compile that failed: check funcdiff's `OK`/`XX` line, not just a count.
 6. **Workarounds**: anything that matches but likely isn't the original's code gets `// FAKEMATCH: <why>` and a
    `cleanup`-labelled issue. Units that don't match go to `wip/`; one or two stubborn same-size functions can go in
    `config/nonmatching.csv`.
 7. **Done**: `make` prints `build/libGTASA.so: identical to the original`; header checks pass; general findings in
-   `docs/headers.md` (or the doc they belong to) and a `docs/journal.md` entry; commit (with the attribution lines
+   `docs/headers.md` (or the doc they belong to) and a new `docs/journal/` entry (new symptoms in `docs/symptoms/`, one file each); commit (with the attribution lines
    the session requires), push, open the PR referencing the issue, then merge it with a merge commit (`docs/workflow.md`).

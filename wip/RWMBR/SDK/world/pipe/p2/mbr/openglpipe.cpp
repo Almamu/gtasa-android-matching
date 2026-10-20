@@ -1,3 +1,4 @@
+// Work in progress: 19 of 20 functions match. Left: _rxOpenGLInstance (ours 864 bytes, the original 788).
 #include "openglpipe.h"
 #include "opengllights.h"
 #include "../../../../driver/mbr/barstate.h"

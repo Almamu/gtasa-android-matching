@@ -57,7 +57,7 @@ round still shows as matching: only `make` catches that (two stores to globals w
 
 ## 4. When a function won't match
 
-In rough order of likelihood:
+In rough order of likelihood (newer findings not folded in yet are in [symptoms/](symptoms/), one file each):
 
 | Symptom | Try |
 |---|---|
@@ -280,6 +280,6 @@ IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-pri
 - `make` reports `build/libGTASA.so` identical to the original, with the unit under `src/`.
 - `python tools/dwarf2h.py ... --check-src src` passes.
 - Findings that apply beyond the unit go in the docs ([headers.md](headers.md), [toolchain.md](toolchain.md)), and a
-  `docs/journal.md` entry records the session.
+  `docs/journal/` entry records the session; new symptoms go in `docs/symptoms/` (one file each).
 - The PR references the chunk issue (`Closes #N` when the chunk is complete), lists any FAKEMATCH cleanup issues and
   `nonmatching.csv` entries.

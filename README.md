@@ -111,7 +111,7 @@ llvm-dwarfdump --debug-info lib/armeabi-v7a/libGTASA.so | grep -A3 DW_AT_produce
 Findings, plans and progress are documented in [`docs/`](docs/README.md):
 
 - [Roadmap](docs/roadmap.md): phases, milestones and their status
-- [Journal](docs/journal.md): dated log of work done and decisions
+- [Journal](docs/journal/): dated log of work done and decisions, one file per entry
 - [Progress tracking](docs/progress-tracking.md): how progress is measured and reported to
   [decompilati.onl](https://decompilati.onl)
 - [Binaries](docs/binaries.md) and [Toolchain](docs/toolchain.md): reference material

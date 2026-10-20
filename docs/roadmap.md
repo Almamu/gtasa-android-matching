@@ -23,9 +23,9 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ✅ | Split the original binary into per-unit objects | `tools/split.py`: 715 pieces (ELF objects with their original input sections, symbols and DWARF slices) relink into a **byte-identical** `libGTASA.so`, the whole file. See [source-layout.md](source-layout.md#the-relink) |
 | 🚧 | Per-function diffing | `tools/funcdiff.py` works for single objects; objdiff (or equivalent) still to evaluate for the full project |
 | ✅ | Build system | `make`: every unit from its source under `src/` or from its piece, linked as the original was and compared; byte-identical with all pieces. See [source-layout.md](source-layout.md#the-build) |
-| ✅ | Decompiled units in the matching build | `tools/graft.py` gives a compiled object its piece's debug info; pieces carry their COMDAT groups, so a unit's inline copies are discarded as in the original. Six units build byte-identical. See [source-layout.md](source-layout.md#the-build) |
+| ✅ | Decompiled units in the matching build | `tools/graft.py` gives a compiled object its piece's debug info; pieces carry their COMDAT groups, so a unit's inline copies are discarded as in the original. See [source-layout.md](source-layout.md#the-build) |
 | 🚧 | Progress reporting | `tools/report.py` and CI run (CI builds identical); waiting on project registration and the GitHub App ([progress-tracking.md](progress-tracking.md)) |
-| 🚧 | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6), 194 unit chunks (#7–#200) of up to ~20 KB of code; 206 units done (six functions taken from the original, `config/nonmatching.csv`) (`Events.cpp` in `wip/`, 763 of 777 functions; `openglpipe.cpp`, 19 of 20); all six header chunks (#1–#6) merged. See [workflow.md](workflow.md). Progress to be reported on decompilati.onl |
+| 🚧 | Decompile game code | 200 GitHub issues: 6 header chunks (#1–#6, all merged), 194 unit chunks (#7–#200) of up to ~20 KB of code, plus a naming issue per chunk with decompiled units. Progress: `make report` and the decompilati.onl badges in the [README](../README.md). See [workflow.md](workflow.md) |
 | ⬜ | Fully matching `libGTASA.so` | |
 
 Why armv7 first: it's 32-bit like the PC executable, so struct layouts, pointer sizes and padding carry over to phase 2.

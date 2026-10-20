@@ -6,7 +6,7 @@ Agents should also read [`CLAUDE.md`](../CLAUDE.md) at the project root: environ
 | Document | Contents |
 |---|---|
 | [roadmap.md](roadmap.md) | Phases, milestones and their status. **What we'll do.** |
-| [journal.md](journal.md) | Dated log of work done, findings and decisions. **What we've done.** |
+| [journal/](journal/) | Dated log of work done, findings and decisions, one file per entry. **What we've done.** |
 | [progress-tracking.md](progress-tracking.md) | How progress is measured and reported to [decompilati.onl](https://decompilati.onl). **How far along we are.** |
 | [binaries.md](binaries.md) | Analysis of the shipped binaries: debug info, symbols, layout, source tree |
 | [toolchain.md](toolchain.md) | The original compiler, the development environment and compile flag recovery |
@@ -14,7 +14,7 @@ Agents should also read [`CLAUDE.md`](../CLAUDE.md) at the project root: environ
 
 ## Keeping the docs up to date
 
-- **After each work session**, add an entry to [journal.md](journal.md): what was done, what was learned, what was decided and why.
+- **After each work session**, add an entry to [journal/](journal/README.md): what was done, what was learned, what was decided and why.
 - **When a milestone changes state**, update [roadmap.md](roadmap.md).
 - **When a finding changes**, such as a confirmed compile flag, update the reference doc it belongs to
   ([binaries.md](binaries.md), [toolchain.md](toolchain.md)) instead of only mentioning it in the journal.

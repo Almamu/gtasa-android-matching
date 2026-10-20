@@ -6,7 +6,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 ## Read first
 
 1. `docs/roadmap.md`: what's done, what's next.
-2. The newest entry in `docs/journal.md` (newest first): what the last session did, learned and decided.
+2. The newest entries in `docs/journal/` (one file each, newest last: `ls docs/journal | tail`): what the last
+   sessions did, learned and decided.
 3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
    `docs/third-party.md` (bundled libraries), `docs/headers.md` (headers generated from DWARF),
    `docs/source-layout.md` (source tree, units, the original link), `docs/workflow.md` (chunks, issues, PRs),
@@ -38,33 +39,14 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
-- **Decompiled units (206):** the six `Code/Maths` units, `Collision/ColLine`, `Core/PtrList`,
-  `Audio/AEStreamingDecoder`, `Control/bridge`, `Core/ps2keyboard`, `Renderer/rubbish`, `Renderer/color`,
-  `Control/pedpath`, `Control/phones`, `Pipes/PC_PlantsMgr` and its overlay, `Ragdoll/BoneNode`, `Ragdoll/IKChain`,
-  `Vehicles/cranes`, `Vehicles/QuadBike`, `Vehicles/Trailer`, `Vehicles/Transmission`, `Vehicles/VehicleAnimGroupData`, `Vehicles/WaterCreatures`,
-  `Buildings/Building`, `Buildings/IplStore`, `Renderer/mblur`, `Renderer/streamingdebug`, `Renderer/2dEffect`,
-  `Renderer/antennas`, `Renderer/birds`, `Renderer/skidmarks`, `Renderer/RealTimeShadow`, `Objects/BreakObject`/`DummyObject`/`HandObject`, `Interiors/InteriorOffice`/`InteriorInit_overlay`, the four `SaveLoad` units (`GenericGameStorage`,
-  `GenericGameStorage_overlap`, `MemoryCardFileMgr`, `PCSave`), `Event/EventGroup`, `Event/EventSources`, `Event/EventCounter`,
-  `Peds/CivilianPed`, `Peds/CopPed`, `Peds/DummyPed`, `Peds/EmergencyPed`, `Peds/Gangs`, `Core/accident`,
-  `Core/animViewer`, `Core/Clock`, `Core/Crime`, `Core/Debug`, `Core/DebugBugVisualiser`, `Core/Directory`,
-  `Core/Dummy`, `Core/Pools`, `Core/Profile`, `Core/QuadTree`, `Core/Range2D`, `Core/Range3D`, `Core/references`,
-  `Core/General`, `Core/Globals`, `Core/inifile`, `Core/KeyGen`, `Core/LoadMonitor`, `Core/localisation`,
-  `Core/MapStats`, `Core/ModelIndices`, `Core/obrstr`, `Core/Timer`, `Core/user`, `Core/VarConsole`,
-  `VU/CustomGrassPipe/PlantSurfPropMgr`, `HASP4/CHasp`, `MSVC PC files/XboxHelper` (under `src/Code/`), the six
-  `Code/Network` units, `IOP/cdstream/eecdstream_osw`, `jpeg/jpeg`, `RWMBR/SDK/os/mbr/osintf`, `RWMBR/SDK/world`
-  `bamateri`/`bamatlst`/`bamesh`, the `RWMBR/SDK/world/pipe/p2/mbr` pipeline (`wrldpipe`, `opengllights`, the two
-  `nodeOpenGL*AllInOne` nodes), `RWMBR/SDK/gl2toes2` `EmuBufferReading`/`EmuCustomShader`/`EmuDebug`,
-  `skeleton/skeleton`, the three `Code/Bugstar` units, `Clothes/OctTree`, `Weapons/WeaponInfo`,
-  `Audio/AudioEngineInit_overlay`, `Control/trafficlights`, `Renderer/fluff`, `RWMBR/SDK/plugin/uvanim`
-  `rpuvanim`/`stdkey`, `OSWrapper/OALWin8/Soft/xaudio2`, `win/protCheck`, `win/osw_input`, `win/GameState`, `win/osw`, `win/event`, `Control/Route`, `Renderer/gridref`, `Renderer/lightning`, `Renderer/Lines`, `Renderer/glass`, `Renderer/windmodifiers`, `Renderer/zonecull`, `RwStuff` `NodeNamePlugin`/`PipelinePlugin`/`RwCam`/`MemoryMgr`/`TexturePool`/`TxdLoad`/`TxdStore`/`ClumpLoad`/`handy`/`lights`, `Animation` `AnimBlendAssocGroup`/`AnimBlendAssociation`/`AnimBlendClumpData`/`AnimBlendHierarchy`/`AnimBlendNode`/`AnimBlendSequence`, `Audio` `AEAudioChannel`/`AEAudioEntity`/`AEBankLoader`/`AEMP3Decoder`/`AEMP3TrackLoader`/`OALManagement`, `FrontEnd/Widget`, `FrontEnd/WidgetInfoFrame`, `FrontEnd/WidgetHorseResults`, `FrontEnd/WidgetList`, `FrontEnd/WidgetHelpText`, `FrontEnd` `WidgetMap`/`WidgetListText`/`WidgetPool`/`WidgetRacing`/`WidgetRaceResults`/`WidgetMissionTimers`/`WidgetListShop`, `FrontEnd` `WidgetRadar`/`WidgetRegion` and the `WidgetRegion` `ArcadeStick`/`BasketBallJump`/`ColorPicker`/`Flick`/`Gang`/`Move`/`PoolBallInHand`/`PoolEnglish`/`Response`/`Sprint`/`Steer`/`Look`/`Hydraulics`/`RhythmSelect`/`SwipeRadio` units, `FrontEnd` `WidgetReplay`/`WidgetRouletteSpin`/`WidgetSaveNotification`/`WidgetTapMeter`/`WidgetThumbCircle`/`WidgetSlider`, the `WidgetRegion` `SteeringSelection`/`TouchLayoutSelection` units, `FrontEnd` `WidgetVitalStats`/`WidgetWager`, and 22 `FrontEnd/WidgetButton*` units (with `WidgetButton` itself) (under `src/`; `Event/Events.cpp` is in `wip/`, 763 of 777
-  functions matching, `Interiors/InteriorShop.cpp`, 9 of 10, and `RWMBR/SDK/world/pipe/p2/mbr/openglpipe.cpp`, 19
-  of 20) build into the byte-identical library (compiled,
-  then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so inline copies are
-  discarded as in the original). Header chunks:
-  maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3), core systems (#4), tasks and events (#5)
-  and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
-  users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
-  `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`, `Code/Control/roadblocks.cpp` (5 of 8), `Code/Renderer/worldscan.cpp` (2 of 3), `Code/RwStuff/VisibilityPlugins.cpp` (85 of 89), `Code/Renderer/weather.cpp` (13 of 17), `Code/Audio/AEAudioEnvironment.cpp` (3 of 6), `Code/FrontEnd/WidgetButtonAttack.cpp` (20 of 22), `Code/FrontEnd/WidgetPlayerInfo.cpp` (33 of 35), `Code/FrontEnd/WidgetRegionDriveHybrid.cpp` (24 of 25). Headers under `src/` are hand-written and partial.
+- **Decompiled units** are the sources under `src/` (`find src -name '*.c*'`); they build into the byte-identical
+  library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so
+  inline copies are discarded as in the original). Progress: `make report` (and decompilati.onl's badges in
+  `README.md`). Unit code that doesn't match yet waits in `wip/` (not built); each file's first comment says what's
+  left. Headers under `src/` are hand-written and partial. Header chunks: maths (#1) and RenderWare types (#2)
+  done; the entity hierarchy (#3), core systems (#4), tasks and events (#5) and audio (#6) have all their inline
+  bodies (the headers #5 pulled in only partly), most confirmed through reproduced users or out-of-line copies
+  (`docs/headers.md`).
 - **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`). CI
   (`.github/workflows/build.yml`) builds `main`, compares and uploads it as the `armv7_report` artifact for
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
@@ -181,7 +163,13 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 
 ## Keeping the docs current
 
-- After each work session, add a `docs/journal.md` entry at the top: done, learned, decided, next.
+Pull requests run in parallel, so the docs are laid out to keep them from editing the same lines:
+
+- After each work session, add a new file to `docs/journal/` (`YYYY-MM-DD-HHMM-<slug>.md`, see its README): done,
+  learned, decided, next. Never edit other entries except to mark a claim as corrected.
+- A new symptom for `docs/decompiling.md`'s table goes in its own file in `docs/symptoms/` (see its README), not
+  in the table.
+- Don't keep counts or lists of done units in the docs: `src/`, `wip/`, `make report` and the badges say it.
 - Update `docs/roadmap.md` when a milestone changes, and the reference doc a finding belongs to (the journal is
   history; the reference docs are the current truth).
 - Mark anything unverified as **unconfirmed** and say how to verify it.
