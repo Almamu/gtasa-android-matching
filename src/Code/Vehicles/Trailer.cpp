@@ -4,6 +4,7 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../Maths/Maths.h"
 #include "../Core/Timer.h"
+#include "../RwStuff/MemoryMgr.h"
 #include "../Core/World.h"
 #include "../Control/record.h"
 #include "../ModelInfo/VehicleModelInfo.h"
@@ -32,6 +33,123 @@ CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy) : CAutomobile(nModelIndex, 
 
 CTrailer::~CTrailer()
 {
+}
+
+void CTrailer::SetupSuspensionLines()
+{
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CColModel &colModel = GetColModel();
+    CCollisionData *pColData = colModel.GetCollisionData();
+
+    if (m_fSupportExtension == -1000.0f)
+    {
+        CAutomobile::SetupSuspensionLines();
+        return;
+    }
+
+    if (pColData->m_pLineArray == NULL)
+    {
+        pColData->m_nNoOfLines = 6;
+        pColData->m_pLineArray = (CColLine *)CMemoryMgr::Malloc(6 * sizeof(CColLine));
+    }
+
+    CVector posn;
+
+    for (int16 i = 0; i < 4; i++)
+    {
+        pModelInfo->GetWheelPosn(i, posn, false);
+
+        m_aWheelSuspensionHeights[i] = posn.z;
+
+        posn.z += pHandling->fSuspensionUpperLimit;
+        pColData->m_pLineArray[i].m_vecStart = posn;
+
+        posn.z += pHandling->fSuspensionLowerLimit - pHandling->fSuspensionUpperLimit - pModelInfo->m_wheelScale * 0.5f;
+        pColData->m_pLineArray[i].m_vecEnd = posn;
+
+        m_fSuspensionLength[i] = pHandling->fSuspensionUpperLimit - pHandling->fSuspensionLowerLimit;
+        m_fLineLength[i] = pColData->m_pLineArray[i].m_vecStart.z - pColData->m_pLineArray[i].m_vecEnd.z;
+    }
+
+    if (pColData->m_pLineArray[0].m_vecEnd.z < colModel.GetBoundBox().m_vecMin.z)
+    {
+        colModel.GetBoundBox().m_vecMin.z = pColData->m_pLineArray[0].m_vecEnd.z;
+    }
+
+    float fMaxDist = MAX(colModel.GetBoundBox().m_vecMin.Magnitude(), colModel.GetBoundBox().m_vecMax.Magnitude());
+
+    if (colModel.GetBoundRadius() < fMaxDist)
+    {
+        colModel.SetBoundRadius(fMaxDist);
+    }
+
+    if (m_aCarNodes[20])
+    {
+        RwMatrix tempNodeMatrx;
+        RwFrame *pFrame = m_aCarNodes[20];
+        RwFrame *pParentFrame;
+
+        tempNodeMatrx = *RwFrameGetMatrix(pFrame);
+
+        pParentFrame = RwFrameGetParent(pFrame);
+        while (pParentFrame)
+        {
+            RwMatrixTransform(&tempNodeMatrx, RwFrameGetMatrix(pParentFrame), rwCOMBINEPOSTCONCAT);
+
+            pParentFrame = RwFrameGetParent(pParentFrame);
+            if (pParentFrame == pFrame)
+            {
+                pParentFrame = NULL;
+            }
+        }
+
+        posn = CVector(tempNodeMatrx.pos);
+
+        m_fSupportStartZ = posn.z;
+
+        posn = colModel.GetBoundBox().m_vecMax;
+    }
+    else
+    {
+        posn = colModel.GetBoundBox().m_vecMax;
+    }
+
+    posn.x = colModel.GetBoundBox().m_vecMin.x;
+    posn.z = colModel.GetBoundBox().m_vecMax.z;
+    pColData->m_pLineArray[4].m_vecStart = posn;
+
+    posn.z = colModel.GetBoundBox().m_vecMin.z;
+    pColData->m_pLineArray[4].m_vecEnd = posn;
+
+    posn.x = -posn.x;
+    posn.z = colModel.GetBoundBox().m_vecMax.z;
+    pColData->m_pLineArray[5].m_vecStart = posn;
+
+    posn.z = colModel.GetBoundBox().m_vecMin.z;
+    pColData->m_pLineArray[5].m_vecEnd = posn;
+
+    float fStart = pColData->m_pLineArray[0].m_vecStart.z;
+    float fLength = m_fSuspensionLength[0];
+
+    float fFracOnWheels = CMaths::Abs(pColData->m_pLineArray[0].m_vecStart.y + pColData->m_pLineArray[1].m_vecStart.y) * 0.5f;
+    fFracOnWheels = CMaths::Abs(pColData->m_pLineArray[4].m_vecStart.y) /
+                    (CMaths::Abs(pColData->m_pLineArray[4].m_vecStart.y) + fFracOnWheels);
+
+    m_fHeightAboveRoad =
+        pModelInfo->m_wheelScale * 0.5f + (fLength * (fFracOnWheels / (pHandling->fSuspensionForce * -4.0f) + 1.0f) - fStart);
+
+    m_fRearHeightAboveRoad = m_fHeightAboveRoad;
+
+    pColData->m_pLineArray[4].m_vecEnd.z =
+        pColData->m_pLineArray[4].m_vecStart.z -
+        (pColData->m_pLineArray[4].m_vecStart.z + m_fHeightAboveRoad) /
+            ((1.0f - fFracOnWheels) / (m_fTrailerSuspensionForce * -2.0f) + 1.0f);
+    pColData->m_pLineArray[5].m_vecEnd.z = pColData->m_pLineArray[4].m_vecEnd.z;
+
+    for (int32 i = 0; i < 4; i++)
+    {
+        m_aWheelSuspensionHeights[i] = pModelInfo->m_wheelScale * 0.5f - m_fHeightAboveRoad;
+    }
 }
 
 float TRAILER_TOWED_MINRATIO = 0.9f;

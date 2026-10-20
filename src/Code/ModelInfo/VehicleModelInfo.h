@@ -142,6 +142,8 @@ class CVehicleModelInfo : public CClumpModelInfo
     uint8 nCarplateDesign;
     char m_gameName[8];
     VehicleType m_vehicleType;
+
+public:
     float m_wheelScale;
     float m_wheelScaleRear;
     int16 m_wheelId;

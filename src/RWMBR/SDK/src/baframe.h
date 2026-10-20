@@ -32,6 +32,7 @@ struct rwFrameGlobals
 
 // RenderWare's (a macro, not in the DWARF)
 #define RwFrameGetMatrix(_frame) (&(_frame)->modelling)
+#define RwFrameGetParent(_f) ((RwFrame *)rwObjectGetParent(_f))
 
 // functions (defined in baframe.cpp)
 extern "C" RwPluginRegistry frameTKList;
