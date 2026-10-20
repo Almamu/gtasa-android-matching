@@ -251,6 +251,10 @@ In rough order of likelihood:
 | Ours reloads a rect's fields from the stack after each call where the original keeps the values in registers | The original assigns each field from the expression (`rect.left + widthSize`), not from another rect's field (`TopLeft.right`), whose address escaped into the call |
 | A `CVector2D` argument's y component is computed before x | The vector is a named local (`CVector2D vector(...)`; the DWARF lists it), not a temporary built in the call |
 | A vector division is a reciprocal and two multiplies | `CVector2D`'s `operator/` and `/=` multiply by `1.0f / f` (`Vector2D.h`); the same holds for the other vector types' inlines |
+| Ours branches once per float compare where the original sets flags with a predicated `itt eq` chain | The conditions are combined with a bitwise `&` (`(d.x == 1.0f) & (d.y == 0.0f)`), not `&&` (`CWidgetRegionHydraulics`) |
+| A square is a multiply where the original calls `powf`, or the reverse | The source writes `powf(x, 2.0f)`; clang keeps the call (`CWidgetRegionLook::OnInitialTouch`) |
+| A switch's case blocks are laid out in another order | The source lists the cases in a different order; try the order the blocks appear in the original (`CWidgetRegionHydraulics::Update`) |
+| A switch's shared tail rematerializes a constant (`movs r0, #0xff`) where the original reuses the register the cases loaded it into | An explicit `default: break;` (`CWidgetRegionRhythmSelect::Update`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
