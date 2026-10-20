@@ -11,12 +11,12 @@ public:
     float bottom;
 
     CRect() { Init(); }
-    CRect(float l, float t, float r, float b)
+    CRect(float leftArg, float bottomArg, float rightArg, float topArg)
     {
-        left = l;
-        top = t;
-        right = r;
-        bottom = b;
+        left = leftArg;
+        bottom = bottomArg;
+        right = rightArg;
+        top = topArg;
     }
     CRect(const CVector2D, float);
     CRect(const CVector2D, float, float);
