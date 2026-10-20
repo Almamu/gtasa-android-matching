@@ -4,6 +4,7 @@
 class CRadar
 {
 public:
+    static void Draw3dMarkers();
     static bool Save();
     static bool Load();
 };

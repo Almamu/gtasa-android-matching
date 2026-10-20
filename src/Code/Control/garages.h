@@ -4,6 +4,7 @@
 class CGarages
 {
 public:
+    static char MessageIDString[8];
     static bool Save();
     static bool Load();
 };
