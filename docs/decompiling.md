@@ -210,6 +210,8 @@ In rough order of likelihood:
 | `make` differs by one literal-pool word in a function funcdiff reports as matching | Two loads of globals (often two stores) are in the other order: the pool keeps the order of first use |
 | A loop compares its counter with a float (`vcvt.f32.s32` and `vcmpe` each iteration) where the original compares integers | The bound is converted to an integer in the source: `X < (Int32)CMaths::Ceil(Max)` |
 | You need the source line of an inlined helper call whose instructions were scheduled away from it | `llvm-dwarfdump --name=MANGLED --show-children` lists each `DW_TAG_inlined_subroutine` with its `DW_AT_call_line` |
+| The original lacks stores (of a global, or a pool's counter) that ours keeps before a call, and overwrites them later | Something between them and the overwrite (a loop, a branch) stops dead-store elimination in ours. Move the overwriting statement up to where the original has it, e.g. before the loop |
+| A helper inlined twice in the DWARF but once in ours, and ours a little shorter | The source repeated the code in both branches (each with its own call and tail); tail merging only partly undid it |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

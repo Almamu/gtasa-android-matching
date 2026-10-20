@@ -2,9 +2,13 @@
 #pragma once
 
 #include "../../RWMBR/SDK/src/batextur.h"
+#include "../Maths/Rect.h"
+#include "color.h"
 
 class CSprite2d
 {
 public:
     RwTexture *mpTexture;
+
+    static void DrawRect(const CRect &Rectangle, const CRGBA &rgba);
 };

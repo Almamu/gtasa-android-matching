@@ -136,3 +136,7 @@ RwBool RwEngineTerm();
 
 RwInt32 RwEngineRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor initCB,
                                RwPluginObjectDestructor termCB);
+
+// defined in RWMBR/SDK/src/badevice.cpp (RenderWare's public header declares them with the device types)
+RwVideoMode *RwEngineGetVideoModeInfo(RwVideoMode *modeinfo, RwInt32 modeIndex);
+RwInt32 RwEngineGetCurrentVideoMode();
