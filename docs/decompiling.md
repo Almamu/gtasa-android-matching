@@ -255,6 +255,9 @@ In rough order of likelihood:
 | A square is a multiply where the original calls `powf`, or the reverse | The source writes `powf(x, 2.0f)`; clang keeps the call (`CWidgetRegionLook::OnInitialTouch`) |
 | A switch's case blocks are laid out in another order | The source lists the cases in a different order; try the order the blocks appear in the original (`CWidgetRegionHydraulics::Update`) |
 | A switch's shared tail rematerializes a constant (`movs r0, #0xff`) where the original reuses the register the cases loaded it into | An explicit `default: break;` (`CWidgetRegionRhythmSelect::Update`) |
+| A float constant in the pool is one ulp off the literal you wrote (`0.20000001f` for `0.2f`) | The source folds an expression of literals: `0.3f - 0.1f` (`CWidgetTapMeter::Update`) |
+| A member rect is stored field by field or with a vector copy where the original interleaves its field stores | The source assigns a constructed rect (`m_RectClient = CRect(...)`, one argument per line), not a copy plus field writes or four field assignments (`CWidgetThumbCircle::Update`) |
+| `make` differs only in `.dynsym`, `.gnu.version` and `.symtab`, with every object matching | A global the unit defines is only declared: `readelf --dyn-syms` shows it `UND` in ours (`isRecording` in `WidgetReplay.cpp`) |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
