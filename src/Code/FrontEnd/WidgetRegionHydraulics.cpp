@@ -1,0 +1,202 @@
+#include "WidgetRegionHydraulics.h"
+#include "TouchInterface.h"
+#include "../Control/script.h"
+#include "../Core/player.h"
+#include "../Peds/PlayerPed.h"
+#include "../Vehicles/Vehicle.h"
+#include <math.h>
+#include <string.h>
+
+static bool bFirstTouchIsDown;
+static bool bSecondTouchIsDown;
+
+CWidgetRegionHydraulics::CWidgetRegionHydraulics(const char *pszSprite, const WidgetPosition &WidgetPos)
+    : CWidgetRegion(pszSprite, WidgetPos, 0, HID_MAPPING_LOOK_X)
+{
+    m_eHydraulicState = INACTIVE;
+    m_fDeltaX = 0.0f;
+    m_fDeltaY = 0.0f;
+    m_fFade = 0.0f;
+    for (int i = 0; i < 2; i++)
+        vLastTouchPos[i].Set(0.0f, 0.0f);
+    ResetHydraulicRegion();
+    m_bLocked = false;
+    SetTexture(m_Sprite, (char *)"fadeinbox", true);
+    SetTexture(m_SpriteLock, (char *)"lock", true);
+}
+
+void CWidgetRegionHydraulics::Draw()
+{
+    if (m_bEnabled)
+    {
+        int nAlpha = m_fFade * 255.0f;
+
+        float fSize = m_RectScreen.Width();
+
+        CRect RectHydraulics(m_RectScreen.GetCenter().x - fSize * 0.5f, m_RectScreen.top - fSize * 0.625f,
+                             m_RectScreen.GetCenter().x + fSize * 0.5, m_RectScreen.top);
+        m_Sprite.Draw(RectHydraulics, CRGBA(255, 255, 255, nAlpha));
+
+        m_RectLock = CRect(RectHydraulics.left, RectHydraulics.top - fSize * 0.175f, RectHydraulics.left + fSize * 0.175f,
+                           RectHydraulics.top);
+        m_SpriteLock.Draw(m_RectLock, m_bLocked ? CRGBA(255, 0, 0, 122) : CRGBA(255, 255, 255, nAlpha));
+    }
+}
+
+void CWidgetRegionHydraulics::Update()
+{
+    CWidgetRegion::Update();
+
+    CVehicle *pVeh = FindPlayerVehicle(-1, false);
+    if (pVeh)
+    {
+        bool bReverseHydraulics = false;
+        bool bUsesHydraulicRegion = false;
+
+        if (pVeh->hFlagsLocal & 0x20000)
+        {
+            bUsesHydraulicRegion = true;
+        }
+        else
+        {
+            switch (pVeh->GetModelIndex())
+            {
+            case 520:
+            case 530:
+            case 592:
+                bUsesHydraulicRegion = true;
+                break;
+            case 406:
+            case 443:
+            case 486:
+            case 525:
+            case 531:
+                bReverseHydraulics = true;
+                bUsesHydraulicRegion = true;
+                break;
+            }
+        }
+
+        if (bUsesHydraulicRegion)
+        {
+            if (CTouchInterface::IsTouchDown(0) == true)
+            {
+                bFirstTouchIsDown = true;
+                vLastTouchPos[0] = CTouchInterface::GetTouchPosition(0);
+            }
+
+            if (CTouchInterface::IsTouchDown(1) == true)
+            {
+                bSecondTouchIsDown = true;
+                vLastTouchPos[1] = CTouchInterface::GetTouchPosition(1);
+            }
+
+            if (!CTouchInterface::IsTouchDown(0) && bFirstTouchIsDown == true)
+            {
+                if (m_RectLock.IsInside(m_vecTouchAnchor[0]) && m_RectLock.IsInside(vLastTouchPos[0]))
+                    m_bLocked = !m_bLocked;
+                bFirstTouchIsDown = false;
+            }
+
+            if (!CTouchInterface::IsTouchDown(1) && bSecondTouchIsDown == true)
+            {
+                if (m_RectLock.IsInside(m_vecTouchAnchor[1]) && m_RectLock.IsInside(vLastTouchPos[1]))
+                    m_bLocked = !m_bLocked;
+                bSecondTouchIsDown = false;
+            }
+
+            if (IsTouched(NULL) == true)
+            {
+                m_fFade = m_fFade + m_fElapsedTime * 2.0 < 0.25 ? m_fFade + m_fElapsedTime * 2.0 : 0.25;
+
+                if (m_bActive)
+                {
+                    CVector2D TouchPosition = CTouchInterface::GetTouchPosition(m_nTouchIndex);
+
+                    m_fDeltaX = TouchPosition.x - OldTouchPosition.x;
+                    m_fDeltaY = TouchPosition.y - OldTouchPosition.y;
+
+                    CVector2D Direction(0.0f, 0.0f);
+
+                    if (fabsf(m_fDeltaX) > 10.0f)
+                        Direction.x = m_fDeltaX > 0.0f ? 1.0f : -1.0f;
+
+                    if (fabsf(m_fDeltaY) > 10.0f)
+                        Direction.y = m_fDeltaY > 0.0f ? 1.0f : -1.0f;
+
+                    if (bReverseHydraulics)
+                        Direction *= -1.0f;
+
+                    if ((Direction.x == -1.0f) & (Direction.y == 0.0f))
+                        m_eHydraulicState = LEFT_2_ACTIVE;
+                    else if ((Direction.x == -1.0f) & (Direction.y == -1.0f))
+                        m_eHydraulicState = FRONT_LEFT_ACTIVE;
+                    else if ((Direction.x == -1.0f) & (Direction.y == 1.0f))
+                        m_eHydraulicState = BACK_LEFT_ACTIVE;
+                    else if ((Direction.x == 1.0f) & (Direction.y == 0.0f))
+                        m_eHydraulicState = RIGHT_2_ACTIVE;
+                    else if ((Direction.x == 1.0f) & (Direction.y == -1.0f))
+                        m_eHydraulicState = FRONT_RIGHT_ACTIVE;
+                    else if ((Direction.x == 1.0f) & (Direction.y == 1.0f))
+                        m_eHydraulicState = BACK_RIGHT_ACTIVE;
+                    else if ((Direction.x == 0.0f) & (Direction.y == -1.0f))
+                        m_eHydraulicState = FRONT_2_ACTIVE;
+                    else if ((Direction.x == 0.0f) & (Direction.y == 1.0f))
+                        m_eHydraulicState = BACK_2_ACTIVE;
+
+                    OldTouchPosition = TouchPosition;
+                }
+                else
+                {
+                    ResetHydraulicRegion();
+
+                    if (FindPlayerPed(-1) && FindPlayerPed(-1)->m_nPedFlags.bInVehicle)
+                    {
+                        if (CoordsAreInsideWidget(m_vecTouchAnchor[0], false) == true)
+                        {
+                            m_bActive = true;
+                            OldTouchPosition = m_vecTouchAnchor[0];
+                        }
+                        else if (CoordsAreInsideWidget(m_vecTouchAnchor[1], false) == true)
+                        {
+                            m_bActive = true;
+                            OldTouchPosition = m_vecTouchAnchor[1];
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (IsTouched(NULL) != true ||
+        (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "lowgame")))
+        ResetHydraulicRegion();
+
+    if (!m_bEnabled)
+        m_bLocked = false;
+
+    if (!CTouchInterface::IsTouchDown(0))
+    {
+        bFirstTouchIsDown = false;
+        vLastTouchPos[0].Set(0.0f, 0.0f);
+    }
+
+    if (!CTouchInterface::IsTouchDown(1))
+    {
+        bSecondTouchIsDown = false;
+        vLastTouchPos[1].Set(0.0f, 0.0f);
+    }
+}
+
+void CWidgetRegionHydraulics::ResetHydraulicRegion()
+{
+    m_bActive = false;
+    m_fDeltaX = m_fDeltaY = 0.0f;
+
+    m_fFade = m_fFade - m_fElapsedTime * 0.5 > 0.075f ? m_fFade - m_fElapsedTime * 0.5 : 0.075f;
+
+    OldTouchPosition.Set(0.0f, 0.0f);
+
+    if (!m_bLocked)
+        m_eHydraulicState = INACTIVE;
+}
