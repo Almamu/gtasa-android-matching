@@ -6,6 +6,7 @@
 #include "../Core/Timer.h"
 #include "../RwStuff/MemoryMgr.h"
 #include "../Core/World.h"
+#include "../Collision/Collision.h"
 #include "../Control/record.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 
@@ -574,4 +575,130 @@ void CTrailer::ScanForTowLink()
             }
         }
     }
+}
+
+int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
+{
+    if (m_fSupportExtension == -1000.0f)
+    {
+        return CAutomobile::ProcessEntityCollision(pEntity, aColPoints);
+    }
+
+    if (GetStatus() != STATUS_SIMPLE)
+    {
+        m_nVehicleFlags.bVehicleColProcessed = true;
+    }
+
+    CColModel &colModel = GetColModel();
+    CCollisionData *pColData = colModel.GetCollisionData();
+
+    int32 nNoOfCollisions;
+    int32 nNoOfWheelCollisions;
+
+    float aWheelRatios[6] = {m_aWheelRatios[0], m_aWheelRatios[1], m_aWheelRatios[2], m_aWheelRatios[3],
+                             m_aSupportRatios[0], m_aSupportRatios[1]};
+
+    CColPoint aWheelColPoints[6];
+
+    if (m_nPhysicalFlags.bSkipLineCol || m_nPhysicalFlags.bHalfSpeedCollision || pEntity->GetIsTypePed() ||
+        pEntity->GetIsTypeVehicle())
+    {
+        pColData->m_nNoOfLines = 0;
+    }
+
+    int32 nNoOfTris = -1;
+    int32 nOtherNoOfTris = -1;
+
+    if (m_pTowingVehicle == pEntity || m_pVehicleBeingTowed == pEntity)
+    {
+        nNoOfTris = pColData->m_nNoOfTriangles;
+        pColData->m_nNoOfTriangles = 0;
+
+        nOtherNoOfTris = pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles;
+        pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = 0;
+    }
+
+    nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(),
+                                                   pEntity->GetColModel(), aColPoints, aWheelColPoints, aWheelRatios,
+                                                   false);
+
+    if (nNoOfTris >= 0)
+    {
+        pColData->m_nNoOfTriangles = nNoOfTris;
+    }
+
+    if (nOtherNoOfTris >= 0)
+    {
+        pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = nOtherNoOfTris;
+    }
+
+    nNoOfWheelCollisions = 0;
+
+    if (pColData->m_nNoOfLines)
+    {
+        for (int32 i = 0; i < 4; i++)
+        {
+            if (aWheelRatios[i] < 1.0f && aWheelRatios[i] < m_aWheelRatios[i])
+            {
+                nNoOfWheelCollisions++;
+
+                m_aWheelRatios[i] = aWheelRatios[i];
+                m_aWheelColPoints[i] = aWheelColPoints[i];
+                m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
+
+                if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
+                {
+                    m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
+                    pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
+
+                    m_aGroundOffsets[i] = m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
+                }
+
+                m_LastMaterialToHaveBeenStandingOn = m_aWheelColPoints[i].GetSurfaceTypeB();
+
+                if (pEntity->GetIsTypeBuilding())
+                {
+                    pEntityWeAreOnForVisibilityCheck = pEntity;
+                    m_nFlags.bTunnel = pEntity->m_nFlags.bTunnel;
+                    m_nFlags.bTunnelTransition = pEntity->m_nFlags.bTunnelTransition;
+                }
+            }
+        }
+
+        for (int i = 4; i < 6; i++)
+        {
+            if (aWheelRatios[i] < 1.0f && aWheelRatios[i] < m_aSupportRatios[i - 4])
+            {
+                nNoOfWheelCollisions++;
+
+                m_aSupportRatios[i - 4] = aWheelRatios[i];
+                m_aSupportColPoints[i - 4] = aWheelColPoints[i];
+            }
+        }
+    }
+    else
+    {
+        pColData->m_nNoOfLines = 6;
+    }
+
+    if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0)
+    {
+        AddCollisionRecord(pEntity);
+
+        if (!pEntity->GetIsTypeBuilding())
+        {
+            ((CPhysical *)pEntity)->AddCollisionRecord(this);
+        }
+
+        if (nNoOfCollisions > 0)
+        {
+            if (pEntity->GetIsTypeBuilding() ||
+                (pEntity->GetIsTypeObject() && ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass))
+            {
+                SetHasHitWall(true);
+            }
+        }
+    }
+
+    return nNoOfCollisions;
 }
