@@ -23,8 +23,8 @@ class CAEWaterCannonAudioEntity : public CAEAudioEntity
     float m_fSplashStrength;
     tWaterCannonSound m_WaterCannonSounds[4];
 public:
-    CAEWaterCannonAudioEntity();
-    ~CAEWaterCannonAudioEntity();
+    CAEWaterCannonAudioEntity() { m_bInitialised = false; }
+    ~CAEWaterCannonAudioEntity() { Terminate(); }
     static void StaticInitialise();
     void Initialise(CWaterCannon *pWaterCannon);
     void Terminate();
