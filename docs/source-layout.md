@@ -232,6 +232,12 @@ when the file doesn't match.
   (2026-10-20, 20 pieces): ld merges and pads them per class, and a compiled unit's `.rodata.str1.8` alone in its class
   came out 4 bytes longer. `tools/graft.py`
   still drops string sections nothing references (constants folded into stores, like `obrstr`'s `"  "`).
+- Constant pools the same way (2026-10-20): clang puts a local array's 16-byte initializer (copied with `vld1`) in a
+  mergeable `.rodata.cst16`, and ld drops a constant an earlier object had. `tools/split.py` writes a piece's
+  `.rodata` input section as `.rodata.cst16` (entsize 16, 8-aligned) when it is at most 64 bytes, a multiple of 16,
+  8-aligned, symbol-less, with distinct entries (12 pieces). `lights.cpp`'s `{0, 0, 1, 1}` now merges into
+  `WidgetListShop.o`'s copy as it did in the original. **Unconfirmed** for larger pools: a bigger symbol-less run
+  is treated as a table.
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.

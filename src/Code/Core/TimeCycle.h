@@ -178,15 +178,15 @@ public:
     static float GetAmbientRed_Obj();
     static float GetAmbientGreen_Obj();
     static float GetAmbientBlue_Obj();
-    static float GetDirectionalRed();
-    static float GetDirectionalGreen();
-    static float GetDirectionalBlue();
+    static float GetDirectionalRed() { return m_CurrentColours.m_fDirectionalLightMultiplier * 255.0f / 256.0f; }
+    static float GetDirectionalGreen() { return m_CurrentColours.m_fDirectionalLightMultiplier * 255.0f / 256.0f; }
+    static float GetDirectionalBlue() { return m_CurrentColours.m_fDirectionalLightMultiplier * 255.0f / 256.0f; }
     static float GetAmbientRed_BeforeBrightness();
     static float GetAmbientGreen_BeforeBrightness();
     static float GetAmbientBlue_BeforeBrightness();
-    static uint16 GetSkyTopRed();
-    static uint16 GetSkyTopGreen();
-    static uint16 GetSkyTopBlue();
+    static uint16 GetSkyTopRed() { return m_CurrentColours.m_nSkyTopRed; }
+    static uint16 GetSkyTopGreen() { return m_CurrentColours.m_nSkyTopGreen; }
+    static uint16 GetSkyTopBlue() { return m_CurrentColours.m_nSkyTopBlue; }
     static uint16 GetSkyBottomRed() { return m_CurrentColours.m_nSkyBottomRed; }
     static uint16 GetSkyBottomGreen() { return m_CurrentColours.m_nSkyBottomGreen; }
     static uint16 GetSkyBottomBlue() { return m_CurrentColours.m_nSkyBottomBlue; }

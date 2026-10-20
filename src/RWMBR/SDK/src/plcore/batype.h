@@ -133,6 +133,8 @@ struct RwObject
 #define RwObjectGetType(o) (((const RwObject *)(o))->type)
 #define rwObjectGetSubType(o) (((const RwObject *)(o))->subType)
 #define rwObjectTestFlags(o, f) (((const RwObject *)(o))->flags & (RwUInt8)(f))
+#define rwObjectSetFlags(o, f) (((RwObject *)(o))->flags = (RwUInt8)(f))
+#define rwObjectSetParent(object, p) (((RwObject *)(object))->parent = (void *)(p))
 #define RWPLUGINOFFSET(_type, _base, _offset) ((_type *)((RwUInt8 *)(_base) + (_offset)))
 
 typedef RwObject *(*RwObjectCallBack)(RwObject *, void *);

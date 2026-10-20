@@ -212,6 +212,9 @@ In rough order of likelihood:
 | You need the source line of an inlined helper call whose instructions were scheduled away from it | `llvm-dwarfdump --name=MANGLED --show-children` lists each `DW_TAG_inlined_subroutine` with its `DW_AT_call_line` |
 | The original lacks stores (of a global, or a pool's counter) that ours keeps before a call, and overwrites them later | Something between them and the overwrite (a loop, a branch) stops dead-store elimination in ours. Move the overwriting statement up to where the original has it, e.g. before the loop |
 | A helper inlined twice in the DWARF but once in ours, and ours a little shorter | The source repeated the code in both branches (each with its own call and tail); tail merging only partly undid it |
+| `.rodata` comes out 16 bytes (or a multiple) longer with a unit built from source | A local array's 16-byte initializer went to a mergeable `.rodata.cst16` that the original merged into another object's constant. `tools/split.py` writes such pieces as mergeable; check that the other object's piece qualifies |
+| The original passes a call's size argument and compares the result with the same register; ours reloads it after the call | The source reads it first: `size != RwStreamRead(stream, buf, size)` |
+| The original tests a stored call result directly; ours reloads the element (and the array pointer) after the store | The assignment is inside the condition: `if (!(list[i] = Read()))` |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

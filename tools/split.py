@@ -722,6 +722,23 @@ class Splitter:
             pos = nxt
         return True
 
+    def is_constant_pool_section(self, start, end, data):
+        """Whether an input section of .rodata was clang's .rodata.cst16: 16-byte constants (a local array's
+        initializer, copied with vld1), 8-aligned, each one once, no symbol inside. ld merged these across objects,
+        dropping a constant an earlier object had; as mergeable sections again, a compiled unit's constants merge with
+        them the same way. Only small ones count: a constant pool holds a unit's few distinct constants, while a
+        larger symbol-less run is more likely a table."""
+        if start % 8 or not data or len(data) % 16 or len(data) > 64:
+            return False
+        if not hasattr(self, "rodata_symbols"):
+            self.rodata_symbols = sorted(s.value for s in self.m.symtab if isinstance(s.shndx, int)
+                                         and self.section_name.get(s.shndx) == ".rodata" and not s.name.startswith("$"))
+        i = bisect.bisect_left(self.rodata_symbols, start)
+        if i < len(self.rodata_symbols) and self.rodata_symbols[i] < end:
+            return False
+        entries = [bytes(data[k:k + 16]) for k in range(0, len(data), 16)]
+        return len(set(entries)) == len(entries)
+
     def duplicate_entry(self, p, lo):
         """ld adds an EXIDX_CANTUNWIND to a text section without unwind entries, unless the entry before is one. In
         the original, such a section's entries matched the one before and ld merged them away; a copy of that entry
@@ -770,6 +787,10 @@ class Splitter:
                 # the same for clang's .rodata.str1.8: ld merged them too, each string padded to the alignment
                 secname, flags = ".rodata.str1.8", flags | elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS
                 data, size, entsize, align = strings, len(strings), 1, 8
+            elif name == ".rodata" and not group and self.is_constant_pool_section(start, end, data):
+                # clang's .rodata.cst16, merged by ld like the string literals
+                secname, flags = ".rodata.cst16", flags | elfwriter.SHF_MERGE
+                entsize, align = 16, 8
             sec = w.section(secname, typ, flags, data, size=size, align=align, entsize=entsize)
             if group:
                 group.group[2].append(sec)
