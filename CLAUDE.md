@@ -73,7 +73,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Pull request CI** is ready for outside contributions (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
   (`workflow_run`, main's copy), which compiles the pull request's `src/` with main's tools before the original is on
   the runner, then fetches it, links, compares and posts `verify / match`. `.github/CODEOWNERS` covers everything else.
-- **Not started:** the PC port.
+- **Not started:** the PC port. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
+  `link` 7.00.9466, no service pack; `docs/toolchain.md`).
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123),

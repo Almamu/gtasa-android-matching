@@ -40,3 +40,5 @@ arm64 may be matched later from the same source.
 | ⬜ | Working PC build | |
 
 See the [PC port notes](../README.md#notes-on-the-pc-port) in the main README.
+The 1.0 executable's compiler (Visual Studio .NET 2002 RTM: `cl` 13.00.9466, `link` 7.00.9466) is in
+[toolchain.md](toolchain.md#the-pc-versions-compiler-phase-2).
