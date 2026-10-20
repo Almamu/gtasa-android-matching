@@ -234,6 +234,93 @@ bool CTrailer::ProcessAI(uint32 &nProcContFlags)
     return nReturnValue;
 }
 
+void CTrailer::ProcessSuspension()
+{
+    CAutomobile::ProcessSuspension();
+
+    if (m_fSupportExtension == -1000.0f)
+    {
+        return;
+    }
+
+    float aWheelSpringForces[2];
+    CVector aSpeeds[2];
+    CVector aOffsets[2];
+    int i;
+
+    for (i = 0; i < 2; i++)
+    {
+        aWheelSpringForces[i] = 0.0f;
+        aSpeeds[i] = CVector(0.0f, 0.0f, 0.0f);
+        aOffsets[i] = CVector(0.0f, 0.0f, 0.0f);
+    }
+
+    for (i = 0; i < 2; i++)
+    {
+        if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+        {
+            float fTempSupportRatio = m_aSupportRatios[i] / m_fSupportMinRatio;
+
+            CVector vecDirn = -1.0f * GetMatrix().GetUp();
+
+            aOffsets[i] = m_aSupportColPoints[i].GetPosition() - GetPosition();
+
+            ApplySpringCollisionAlt(m_fTrailerSuspensionForce, vecDirn, aOffsets[i], fTempSupportRatio, 1.0f,
+                                    m_aSupportColPoints[i].GetNormal(), aWheelSpringForces[i]);
+        }
+    }
+
+    for (i = 0; i < 2; i++)
+    {
+        if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+        {
+            aSpeeds[i] = GetSpeed(aOffsets[i]);
+        }
+    }
+
+    for (i = 0; i < 2; i++)
+    {
+        if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+        {
+            CVector vecDirn = -GetMatrix().GetUp();
+
+            if (m_aSupportColPoints[i].GetNormal().z > 0.35f)
+            {
+                vecDirn = -m_aSupportColPoints[i].GetNormal();
+            }
+
+            ApplySpringDampening(m_fTrailerDampingForce, aWheelSpringForces[i], vecDirn, aOffsets[i], aSpeeds[i]);
+        }
+    }
+
+    if (GetStatus() != 10 && GetStatus() != 11)
+    {
+        uint8 tempWheelState[2];
+
+        for (int i = 0; i < 2; i++)
+        {
+            tempWheelState[i] = Damage.GetWheelStatus(i);
+
+            if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+            {
+                aSpeeds[i] = GetSpeed(aOffsets[i]);
+                Damage.SetWheelStatus(i, 0);
+            }
+            else
+            {
+                Damage.SetWheelStatus(i, 2);
+            }
+        }
+
+        float fAdhesiveScalar = pHandling->fTractionMultiplier * (0.04f / 10.0f) * 0.25f;
+
+        ProcessCarWheelPair(0, 1, 0.0f, aSpeeds, aOffsets, fAdhesiveScalar, 0.0f, 1000.0f, true);
+
+        Damage.SetWheelStatus(0, tempWheelState[0]);
+        Damage.SetWheelStatus(1, tempWheelState[1]);
+    }
+}
+
 void CTrailer::PreRender()
 {
     CAutomobile::PreRender();
