@@ -367,6 +367,8 @@ public:
     static CVector2D GetTouchDelta(int nTouchIndex);
     static bool IsTouchDown(int nTouchIndex);
     static bool IsReleased(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
+    static bool IsTouched(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
+    static bool IsDoubleTapped(CTouchInterface::WidgetIDs WidgetID, bool bShowEffects, int nFrameCount);
     static void UnloadAllTextureDBs();
     static void UnloadTextureDB(TextureDatabaseRuntime *pMobileDB);
     static bool GetWidgetPosition(CTouchInterface::WidgetIDs WidgetID, float &fOriginX, float &fOriginY, float &fScaleX,
