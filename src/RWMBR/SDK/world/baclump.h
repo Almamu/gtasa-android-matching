@@ -310,6 +310,8 @@ RwBool RpAtomicDestroy(RpAtomic *atomic);
 
 #define RpAtomicGetFrameMacro(_atomic) ((RwFrame *)rwObjectGetParent(_atomic))
 #define RpAtomicGetFrame(_atomic) RpAtomicGetFrameMacro(_atomic)
+#define RpAtomicGetClumpMacro(_atomic) ((_atomic)->clump)
+#define RpAtomicGetClump(_atomic) RpAtomicGetClumpMacro(_atomic)
 
 RpClump *RpLightGetClump(const RpLight *light);
 

@@ -52,6 +52,8 @@ struct RwMatrixTag
 typedef struct RwMatrixTag RwMatrix;
 
 // RenderWare's (macros, not in the DWARF)
+#define RwMatrixGetRight(matrix) (&(matrix)->right)
+#define RwMatrixGetUp(matrix) (&(matrix)->up)
 #define RwMatrixGetAt(matrix) (&(matrix)->at)
 #define RwMatrixGetPos(matrix) (&(matrix)->pos)
 #define rwMatrixGetFlags(m) ((m)->flags)
