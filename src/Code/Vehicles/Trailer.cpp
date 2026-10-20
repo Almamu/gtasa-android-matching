@@ -1,0 +1,704 @@
+#include "Trailer.h"
+#include "../Audio/AEVehicleAudioEntity.h"
+#include "../Collision/ColModel.h"
+#include "../ModelInfo/ModelInfo.h"
+#include "../Maths/Maths.h"
+#include "../Core/Timer.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../Core/World.h"
+#include "../Collision/Collision.h"
+#include "../Control/record.h"
+#include "../ModelInfo/VehicleModelInfo.h"
+
+float CTrailer::m_fTrailerSuspensionForce = 1.5f;
+float CTrailer::m_fTrailerDampingForce = 0.1f;
+
+CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy) : CAutomobile(nModelIndex, CreatedBy, false)
+{
+    m_vehicleType = VEHICLE_TYPE_TRAILER;
+
+    m_aSupportRatios[0] = 1.0f;
+    m_aSupportRatios[1] = 1.0f;
+    m_fSupportExtension = 1.0f;
+    m_fSupportMinRatio = 1.0f;
+
+    if (GetModelIndex() == 606 || GetModelIndex() == 607)
+    {
+        m_fSupportExtension = -1000.0f;
+    }
+
+    SetupSuspensionLines();
+
+    SetStatus(STATUS_ABANDONED);
+}
+
+CTrailer::~CTrailer()
+{
+}
+
+void CTrailer::SetupSuspensionLines()
+{
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CColModel &colModel = GetColModel();
+    CCollisionData *pColData = colModel.GetCollisionData();
+
+    if (m_fSupportExtension == -1000.0f)
+    {
+        CAutomobile::SetupSuspensionLines();
+        return;
+    }
+
+    if (pColData->m_pLineArray == NULL)
+    {
+        pColData->m_nNoOfLines = 6;
+        pColData->m_pLineArray = (CColLine *)CMemoryMgr::Malloc(6 * sizeof(CColLine));
+    }
+
+    CVector posn;
+
+    for (int16 i = 0; i < 4; i++)
+    {
+        pModelInfo->GetWheelPosn(i, posn, false);
+
+        m_aWheelSuspensionHeights[i] = posn.z;
+
+        posn.z += pHandling->fSuspensionUpperLimit;
+        pColData->m_pLineArray[i].m_vecStart = posn;
+
+        posn.z += pHandling->fSuspensionLowerLimit - pHandling->fSuspensionUpperLimit - pModelInfo->m_wheelScale * 0.5f;
+        pColData->m_pLineArray[i].m_vecEnd = posn;
+
+        m_fSuspensionLength[i] = pHandling->fSuspensionUpperLimit - pHandling->fSuspensionLowerLimit;
+        m_fLineLength[i] = pColData->m_pLineArray[i].m_vecStart.z - pColData->m_pLineArray[i].m_vecEnd.z;
+    }
+
+    if (pColData->m_pLineArray[0].m_vecEnd.z < colModel.GetBoundBox().m_vecMin.z)
+    {
+        colModel.GetBoundBox().m_vecMin.z = pColData->m_pLineArray[0].m_vecEnd.z;
+    }
+
+    float fMaxDist = MAX(colModel.GetBoundBox().m_vecMin.Magnitude(), colModel.GetBoundBox().m_vecMax.Magnitude());
+
+    if (colModel.GetBoundRadius() < fMaxDist)
+    {
+        colModel.SetBoundRadius(fMaxDist);
+    }
+
+    if (m_aCarNodes[20])
+    {
+        RwMatrix tempNodeMatrx;
+        RwFrame *pFrame = m_aCarNodes[20];
+        RwFrame *pParentFrame;
+
+        tempNodeMatrx = *RwFrameGetMatrix(pFrame);
+
+        pParentFrame = RwFrameGetParent(pFrame);
+        while (pParentFrame)
+        {
+            RwMatrixTransform(&tempNodeMatrx, RwFrameGetMatrix(pParentFrame), rwCOMBINEPOSTCONCAT);
+
+            pParentFrame = RwFrameGetParent(pParentFrame);
+            if (pParentFrame == pFrame)
+            {
+                pParentFrame = NULL;
+            }
+        }
+
+        posn = CVector(tempNodeMatrx.pos);
+
+        m_fSupportStartZ = posn.z;
+
+        posn = colModel.GetBoundBox().m_vecMax;
+    }
+    else
+    {
+        posn = colModel.GetBoundBox().m_vecMax;
+    }
+
+    posn.x = colModel.GetBoundBox().m_vecMin.x;
+    posn.z = colModel.GetBoundBox().m_vecMax.z;
+    pColData->m_pLineArray[4].m_vecStart = posn;
+
+    posn.z = colModel.GetBoundBox().m_vecMin.z;
+    pColData->m_pLineArray[4].m_vecEnd = posn;
+
+    posn.x = -posn.x;
+    posn.z = colModel.GetBoundBox().m_vecMax.z;
+    pColData->m_pLineArray[5].m_vecStart = posn;
+
+    posn.z = colModel.GetBoundBox().m_vecMin.z;
+    pColData->m_pLineArray[5].m_vecEnd = posn;
+
+    float fStart = pColData->m_pLineArray[0].m_vecStart.z;
+    float fLength = m_fSuspensionLength[0];
+
+    float fFracOnWheels = CMaths::Abs(pColData->m_pLineArray[0].m_vecStart.y + pColData->m_pLineArray[1].m_vecStart.y) * 0.5f;
+    fFracOnWheels = CMaths::Abs(pColData->m_pLineArray[4].m_vecStart.y) /
+                    (CMaths::Abs(pColData->m_pLineArray[4].m_vecStart.y) + fFracOnWheels);
+
+    m_fHeightAboveRoad =
+        pModelInfo->m_wheelScale * 0.5f + (fLength * (fFracOnWheels / (pHandling->fSuspensionForce * -4.0f) + 1.0f) - fStart);
+
+    m_fRearHeightAboveRoad = m_fHeightAboveRoad;
+
+    pColData->m_pLineArray[4].m_vecEnd.z =
+        pColData->m_pLineArray[4].m_vecStart.z -
+        (pColData->m_pLineArray[4].m_vecStart.z + m_fHeightAboveRoad) /
+            ((1.0f - fFracOnWheels) / (m_fTrailerSuspensionForce * -2.0f) + 1.0f);
+    pColData->m_pLineArray[5].m_vecEnd.z = pColData->m_pLineArray[4].m_vecEnd.z;
+
+    for (int32 i = 0; i < 4; i++)
+    {
+        m_aWheelSuspensionHeights[i] = pModelInfo->m_wheelScale * 0.5f - m_fHeightAboveRoad;
+    }
+}
+
+float TRAILER_TOWED_MINRATIO = 0.9f;
+
+void CTrailer::ProcessControl()
+{
+    CAutomobile::ProcessControl();
+
+    if (m_nFlags.bWasPostponed)
+    {
+        return;
+    }
+
+    if (m_fSupportExtension == -1000.0f)
+    {
+        return;
+    }
+
+    if (m_pTowingVehicle && m_fSupportExtension > 0.0f)
+    {
+        m_fSupportExtension = CMaths::Max(m_fSupportExtension + CTimer::GetTimeStep() * -0.002f, 0.0f);
+    }
+    else if (m_fSupportExtension < 1.0f && !m_pTowingVehicle)
+    {
+        if (m_fSupportExtension > 0.1f)
+        {
+            m_fSupportExtension = CMaths::Min(m_fSupportExtension + CTimer::GetTimeStep() * 0.002f, 1.0f);
+        }
+        else
+        {
+            m_fSupportExtension += CTimer::GetTimeStep() * 0.0005f;
+        }
+
+        m_nNoOfStaticFrames = 0;
+    }
+
+    if (GetStatus() == 10 || GetStatus() == 11)
+    {
+        m_fSupportMinRatio = MAX(TRAILER_TOWED_MINRATIO, m_fSupportExtension);
+    }
+    else
+    {
+        m_fSupportMinRatio = m_fSupportExtension;
+    }
+
+    m_aSupportRatios[0] = m_fSupportMinRatio;
+    m_aSupportRatios[1] = m_fSupportMinRatio;
+}
+
+bool CTrailer::ProcessAI(uint32 &nProcContFlags)
+{
+    bool nReturnValue = CAutomobile::ProcessAI(nProcContFlags);
+
+    if (GetStatus() == STATUS_ABANDONED && (m_fSupportExtension > 0.5f || m_fSupportExtension == -1000.0f))
+    {
+        ScanForTowLink();
+    }
+    else if (GetStatus() == 10 && m_pTowingVehicle)
+    {
+        if (m_fSupportExtension == -1000.0f)
+        {
+            float fHeadingDiff = m_pTowingVehicle->GetHeading();
+            float fThisHeading = GetHeading();
+
+            if (fHeadingDiff > fThisHeading + PI)
+            {
+                fHeadingDiff -= TWOPI;
+            }
+            else if (fHeadingDiff < fThisHeading - PI)
+            {
+                fHeadingDiff += TWOPI;
+            }
+
+            SetSteerAngle(fHeadingDiff - fThisHeading);
+        }
+        else
+        {
+            SetBrakePedal(m_pTowingVehicle->GetBrakePedal());
+        }
+    }
+
+    return nReturnValue;
+}
+
+void CTrailer::ProcessSuspension()
+{
+    CAutomobile::ProcessSuspension();
+
+    if (m_fSupportExtension == -1000.0f)
+    {
+        return;
+    }
+
+    float aWheelSpringForces[2];
+    CVector aSpeeds[2];
+    CVector aOffsets[2];
+    int i;
+
+    for (i = 0; i < 2; i++)
+    {
+        aWheelSpringForces[i] = 0.0f;
+        aSpeeds[i] = CVector(0.0f, 0.0f, 0.0f);
+        aOffsets[i] = CVector(0.0f, 0.0f, 0.0f);
+    }
+
+    for (i = 0; i < 2; i++)
+    {
+        if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+        {
+            float fTempSupportRatio = m_aSupportRatios[i] / m_fSupportMinRatio;
+
+            CVector vecDirn = -1.0f * GetMatrix().GetUp();
+
+            aOffsets[i] = m_aSupportColPoints[i].GetPosition() - GetPosition();
+
+            ApplySpringCollisionAlt(m_fTrailerSuspensionForce, vecDirn, aOffsets[i], fTempSupportRatio, 1.0f,
+                                    m_aSupportColPoints[i].GetNormal(), aWheelSpringForces[i]);
+        }
+    }
+
+    for (i = 0; i < 2; i++)
+    {
+        if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+        {
+            aSpeeds[i] = GetSpeed(aOffsets[i]);
+        }
+    }
+
+    for (i = 0; i < 2; i++)
+    {
+        if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+        {
+            CVector vecDirn = -GetMatrix().GetUp();
+
+            if (m_aSupportColPoints[i].GetNormal().z > 0.35f)
+            {
+                vecDirn = -m_aSupportColPoints[i].GetNormal();
+            }
+
+            ApplySpringDampening(m_fTrailerDampingForce, aWheelSpringForces[i], vecDirn, aOffsets[i], aSpeeds[i]);
+        }
+    }
+
+    if (GetStatus() != 10 && GetStatus() != 11)
+    {
+        uint8 tempWheelState[2];
+
+        for (int i = 0; i < 2; i++)
+        {
+            tempWheelState[i] = Damage.GetWheelStatus(i);
+
+            if (m_aSupportRatios[i] < m_fSupportMinRatio && m_fSupportMinRatio > 0.1f)
+            {
+                aSpeeds[i] = GetSpeed(aOffsets[i]);
+                Damage.SetWheelStatus(i, 0);
+            }
+            else
+            {
+                Damage.SetWheelStatus(i, 2);
+            }
+        }
+
+        float fAdhesiveScalar = pHandling->fTractionMultiplier * (0.04f / 10.0f) * 0.25f;
+
+        ProcessCarWheelPair(0, 1, 0.0f, aSpeeds, aOffsets, fAdhesiveScalar, 0.0f, 1000.0f, true);
+
+        Damage.SetWheelStatus(0, tempWheelState[0]);
+        Damage.SetWheelStatus(1, tempWheelState[1]);
+    }
+}
+
+void CTrailer::PreRender()
+{
+    CAutomobile::PreRender();
+
+    CColModel &colModel = CModelInfo::GetColModel(GetModelIndex());
+    CCollisionData *pColData = colModel.GetCollisionData();
+    CMatrix matrix;
+    CVector posn;
+
+    if (m_aCarNodes[20] && pColData->m_nNoOfLines >= 5 &&
+        (m_vecMoveSpeed.x != 0.0f || m_vecMoveSpeed.y != 0.0f || m_vecMoveSpeed.z != 0.0f ||
+         m_vecTurnSpeed.x != 0.0f || m_vecTurnSpeed.y != 0.0f || m_vecTurnSpeed.z != 0.0f || !m_nNoOfStaticFrames))
+    {
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[20]), false);
+
+        posn = matrix.GetTranslate();
+
+        float fAveSupportRatio = 0.5f * (m_aSupportRatios[0] + m_aSupportRatios[1]);
+        fAveSupportRatio = CMaths::Min(fAveSupportRatio, m_fSupportExtension);
+
+        float fAvePosY = posn.y / pColData->m_pLineArray[4].m_vecStart.y;
+
+        posn.z = pColData->m_pLineArray[4].m_vecStart.z +
+                 fAveSupportRatio * (pColData->m_pLineArray[4].m_vecEnd.z - pColData->m_pLineArray[4].m_vecStart.z);
+        posn.z = fAvePosY * posn.z - (1.0f - fAvePosY) * m_fHeightAboveRoad;
+
+        posn.z = CMaths::Min(posn.z, m_fSupportStartZ);
+
+        matrix.SetTranslate(posn);
+        matrix.UpdateRW();
+    }
+
+    if (GetModelIndex() == 610)
+    {
+        if (PropRotate > TWOPI)
+        {
+            PropRotate -= TWOPI;
+        }
+
+        float fRotCarbAngle = MAX(0.0f, MIN(0.1f, DotProduct(m_vecMoveSpeed, GetMatrix().GetForward())));
+
+        PropRotate -= fRotCarbAngle * CTimer::GetTimeStep();
+
+        SetComponentRotation(m_aCarNodes[21], 0, PropRotate, true);
+    }
+}
+
+void CTrailer::ResetSuspension()
+{
+    CAutomobile::ResetSuspension();
+
+    m_aSupportRatios[0] = 1.0f;
+    m_aSupportRatios[1] = 1.0f;
+
+    if (m_pTowingVehicle && m_fSupportExtension > -1000.0f)
+    {
+        m_fSupportExtension = 0.0f;
+    }
+    else
+    {
+        m_fSupportExtension = 1.0f;
+    }
+}
+
+bool CTrailer::GetTowHitchPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pVeh)
+{
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+
+    vecResult = pModelInfo->GetPosnOnVehicle(VEHICLE_HOOKUP_POSN);
+
+    if (pVeh && pVeh->GetModelIndex() == 525)
+    {
+        return false;
+    }
+
+    if (vecResult.x != 0.0f || vecResult.y != 0.0f || vecResult.z != 0.0f)
+    {
+        vecResult = GetMatrix() * vecResult;
+
+        return true;
+    }
+
+    if (bGenericPosOk)
+    {
+        vecResult.x = 0.0f;
+        vecResult.y = pModelInfo->GetColModel().GetBoundBoxMax().y + 1.0f;
+        vecResult.z = 0.5f - m_fHeightAboveRoad;
+
+        vecResult = GetMatrix() * vecResult;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool CTrailer::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pVeh)
+{
+    if (bGenericPosOk || GetModelIndex() == 606 || GetModelIndex() == 607)
+    {
+        vecResult.x = 0.0f;
+        vecResult.y = CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().y + 0.05f;
+        vecResult.z = 0.5f - m_fHeightAboveRoad;
+
+        vecResult = GetMatrix() * vecResult;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool CTrailer::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
+{
+    if (!pTractor)
+    {
+        return false;
+    }
+
+    if (GetStatus() != STATUS_PHYSICS && GetStatus() != STATUS_ABANDONED && GetStatus() != 10)
+    {
+        return false;
+    }
+
+    SetStatus(10);
+
+    m_pTowingVehicle = pTractor;
+    m_pTowingVehicle->RegisterReference((CEntity **)&m_pTowingVehicle);
+
+    pTractor->m_pVehicleBeingTowed = this;
+    RegisterReference((CEntity **)&pTractor->m_pVehicleBeingTowed);
+
+    RemoveFromMovingList();
+    pTractor->RemoveFromMovingList();
+
+    AddToMovingList();
+    pTractor->AddToMovingList();
+
+    if (bWarpPosition)
+    {
+        if (m_fSupportExtension > -1000.0f)
+        {
+            m_fSupportExtension = 0.0f;
+        }
+
+        SetHeading(pTractor->GetHeading());
+
+        CVector vecTowBarPos(0.0f, 0.0f, 0.0f), vecTowHitchPos(0.0f, 0.0f, 0.0f);
+
+        if (!GetTowHitchPos(vecTowHitchPos, true, this))
+        {
+            return false;
+        }
+
+        if (!pTractor->GetTowBarPos(vecTowBarPos, true, this))
+        {
+            return false;
+        }
+
+        vecTowHitchPos -= GetPosition();
+
+        SetPosition(vecTowBarPos - vecTowHitchPos);
+
+        SetMoveSpeed(pTractor->GetMoveSpeed());
+
+        PlaceOnRoadProperly();
+    }
+    else
+    {
+        pTractor->UpdateTractorLink(true, false);
+    }
+
+    pTractor->m_VehicleAudioEntity.AddAudioEvent(113, 0.0f);
+
+    return true;
+}
+
+bool CTrailer::BreakTowLink()
+{
+    if (m_pTowingVehicle)
+    {
+        m_pTowingVehicle->m_VehicleAudioEntity.AddAudioEvent(114, 0.0f);
+
+        if (m_pTowingVehicle)
+        {
+            if (m_pTowingVehicle->m_pVehicleBeingTowed)
+            {
+                m_pTowingVehicle->m_pVehicleBeingTowed->CleanUpOldReference((CEntity **)&m_pTowingVehicle->m_pVehicleBeingTowed);
+                m_pTowingVehicle->m_pVehicleBeingTowed = NULL;
+            }
+
+            m_pTowingVehicle->CleanUpOldReference((CEntity **)&m_pTowingVehicle);
+            m_pTowingVehicle = NULL;
+        }
+    }
+
+    if (GetStatus() == 10 || GetStatus() == 11)
+    {
+        SetStatus(STATUS_ABANDONED);
+
+        return true;
+    }
+
+    return false;
+}
+
+float RELINK_TRAILER_DIFF_LIMIT_XY = 0.48f;
+float RELINK_TRAILER_DIFF_LIMIT_Z = 1.0f;
+
+void CTrailer::ScanForTowLink()
+{
+    if (m_pTowingVehicle)
+    {
+        return;
+    }
+
+    if (CVehicleRecording::IsPlaybackGoingOnForCar(this))
+    {
+        return;
+    }
+
+    if (GetModelIndex() == 610)
+    {
+        return;
+    }
+
+    CVector vecTowBarPos(0.0f, 0.0f, 0.0f), vecTowHitchPos(0.0f, 0.0f, 0.0f);
+
+    if (GetTowHitchPos(vecTowHitchPos, false, this))
+    {
+        CEntity *ppResults[16];
+        int16 nNum, i;
+
+        CWorld::FindObjectsInRange(vecTowHitchPos, 10.0f, true, &nNum, 16, ppResults, false, true, false, false, false);
+
+        for (i = 0; i < nNum; i++)
+        {
+            CVehicle *pVehicle = (CVehicle *)ppResults[i];
+
+            if (pVehicle != this && pVehicle->GetTowBarPos(vecTowBarPos, false, this))
+            {
+                CVector vecDiff = vecTowHitchPos - vecTowBarPos;
+
+                if (vecDiff.Magnitude2D() < RELINK_TRAILER_DIFF_LIMIT_XY &&
+                    CMaths::Abs(vecDiff.z) < RELINK_TRAILER_DIFF_LIMIT_Z)
+                {
+                    SetTowLink(pVehicle, false);
+
+                    return;
+                }
+            }
+        }
+    }
+}
+
+int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
+{
+    if (m_fSupportExtension == -1000.0f)
+    {
+        return CAutomobile::ProcessEntityCollision(pEntity, aColPoints);
+    }
+
+    if (GetStatus() != STATUS_SIMPLE)
+    {
+        m_nVehicleFlags.bVehicleColProcessed = true;
+    }
+
+    CColModel &colModel = GetColModel();
+    CCollisionData *pColData = colModel.GetCollisionData();
+
+    int32 nNoOfCollisions;
+    int32 nNoOfWheelCollisions;
+
+    float aWheelRatios[6] = {m_aWheelRatios[0], m_aWheelRatios[1], m_aWheelRatios[2], m_aWheelRatios[3],
+                             m_aSupportRatios[0], m_aSupportRatios[1]};
+
+    CColPoint aWheelColPoints[6];
+
+    if (m_nPhysicalFlags.bSkipLineCol || m_nPhysicalFlags.bHalfSpeedCollision || pEntity->GetIsTypePed() ||
+        pEntity->GetIsTypeVehicle())
+    {
+        pColData->m_nNoOfLines = 0;
+    }
+
+    int32 nNoOfTris = -1;
+    int32 nOtherNoOfTris = -1;
+
+    if (m_pTowingVehicle == pEntity || m_pVehicleBeingTowed == pEntity)
+    {
+        nNoOfTris = pColData->m_nNoOfTriangles;
+        pColData->m_nNoOfTriangles = 0;
+
+        nOtherNoOfTris = pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles;
+        pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = 0;
+    }
+
+    nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(),
+                                                   pEntity->GetColModel(), aColPoints, aWheelColPoints, aWheelRatios,
+                                                   false);
+
+    if (nNoOfTris >= 0)
+    {
+        pColData->m_nNoOfTriangles = nNoOfTris;
+    }
+
+    if (nOtherNoOfTris >= 0)
+    {
+        pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = nOtherNoOfTris;
+    }
+
+    nNoOfWheelCollisions = 0;
+
+    if (pColData->m_nNoOfLines)
+    {
+        for (int32 i = 0; i < 4; i++)
+        {
+            if (aWheelRatios[i] < 1.0f && aWheelRatios[i] < m_aWheelRatios[i])
+            {
+                nNoOfWheelCollisions++;
+
+                m_aWheelRatios[i] = aWheelRatios[i];
+                m_aWheelColPoints[i] = aWheelColPoints[i];
+                m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
+
+                if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
+                {
+                    m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
+                    pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
+
+                    m_aGroundOffsets[i] = m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
+                }
+
+                m_LastMaterialToHaveBeenStandingOn = m_aWheelColPoints[i].GetSurfaceTypeB();
+
+                if (pEntity->GetIsTypeBuilding())
+                {
+                    pEntityWeAreOnForVisibilityCheck = pEntity;
+                    m_nFlags.bTunnel = pEntity->m_nFlags.bTunnel;
+                    m_nFlags.bTunnelTransition = pEntity->m_nFlags.bTunnelTransition;
+                }
+            }
+        }
+
+        for (int i = 4; i < 6; i++)
+        {
+            if (aWheelRatios[i] < 1.0f && aWheelRatios[i] < m_aSupportRatios[i - 4])
+            {
+                nNoOfWheelCollisions++;
+
+                m_aSupportRatios[i - 4] = aWheelRatios[i];
+                m_aSupportColPoints[i - 4] = aWheelColPoints[i];
+            }
+        }
+    }
+    else
+    {
+        pColData->m_nNoOfLines = 6;
+    }
+
+    if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0)
+    {
+        AddCollisionRecord(pEntity);
+
+        if (!pEntity->GetIsTypeBuilding())
+        {
+            ((CPhysical *)pEntity)->AddCollisionRecord(this);
+        }
+
+        if (nNoOfCollisions > 0)
+        {
+            if (pEntity->GetIsTypeBuilding() ||
+                (pEntity->GetIsTypeObject() && ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass))
+            {
+                SetHasHitWall(true);
+            }
+        }
+    }
+
+    return nNoOfCollisions;
+}
