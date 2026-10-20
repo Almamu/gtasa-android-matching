@@ -87,4 +87,5 @@ RwBool _rwStringOpen();
 
 void _rwStringClose();
 
+#define rwstrupr(_str) RWSRCGLOBAL(stringFuncs).vecStrupr(_str)
 #define rwstrlwr(_str) RWSRCGLOBAL(stringFuncs).vecStrlwr(_str)

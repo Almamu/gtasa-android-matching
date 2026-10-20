@@ -21,4 +21,7 @@ class CSprite
 {
 public:
     static bool CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, float *pScaleY, bool ClipFarPlane, bool ClipNearPlane);
+    static void RenderOneXLUSprite(float ScreenX, float ScreenY, float ScreenZ, float SizeX, float SizeY, UInt8 R, UInt8 G,
+                                   UInt8 B, Int16 Intensity16, float RecipZ, UInt8 Alpha, bool8 FlipU, bool8 FlipV,
+                                   float uvPad1, float uvPad2);
 };
