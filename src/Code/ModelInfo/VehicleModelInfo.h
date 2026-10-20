@@ -188,9 +188,10 @@ private:
     u_native m_animFileIndex;
     static RwTexture *ms_pEnvironmentMaps[1];
     static VehicleDesc ms_vehicleDescs[];
-    // private in the DWARF, yet CWidgetListShop::Draw reads it directly (no GetVehicleColour inline there); the
-    // DWARF has no friend entries, so how the original allowed it is unconfirmed
+    // private in the DWARF, yet CWidgetListShop::Draw and CMenuSystem's grid menus read it directly (no
+    // GetVehicleColour inline there); the DWARF has no friend entries, so how the original allowed it is unconfirmed
     friend class CWidgetListShop;
+    friend class CMenuSystem;
     static RwRGBA ms_vehicleColourTable[128];
     static RwTexture *ms_pLightsTexture;
     static RwTexture *ms_pLightsOnTexture;
