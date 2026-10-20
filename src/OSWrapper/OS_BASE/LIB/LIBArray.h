@@ -24,7 +24,7 @@ template <typename Type> struct OSArray
     void Clear();
     void Dealloc();
     int Find(const Type &Item);
-    unsigned int n() const;
+    unsigned int n() const { return numEntries; }
     const Type &operator[](unsigned int index) const;
     Type &operator[](unsigned int index);
     const Type &Last() const;

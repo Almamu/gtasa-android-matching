@@ -10,4 +10,6 @@ public:
     static void NewChunkLoaded();
     static void Pause();
     static void Continue();
+    static void SetChunksToLoad(int num, bool AddTo);
+    static void DoPCScreenChange(Bool bLastOne, Bool change);
 };

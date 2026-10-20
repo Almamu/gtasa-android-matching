@@ -11,4 +11,5 @@ public:
     static Int32 m_ZoneState;
     static void SetZoneName(GxtChar *pZoneName, bool8 forced);
     static void SetVehicleName(GxtChar *pVehName);
+    static void SetHelpMessage(const char *helpLabel, GxtChar *pHelpMsg, bool bQuick, bool bDisplayForever, bool bAddToBrief, unsigned int nConditionFlag);
 };

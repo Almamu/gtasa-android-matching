@@ -72,6 +72,7 @@ public:
     void UpdateJoyInConfigMenus_ButtonDown(RwInt32 ButtonPress, int PadNumber);
     void UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPress, int PadNumber);
     void UpdateJoyButtonState(int PadID);
+    eJOY_BUTTONS GetJoyButtonJustDown();
 };
 
 // defined in ControllerConfig.cpp
