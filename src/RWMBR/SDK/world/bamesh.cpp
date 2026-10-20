@@ -17,7 +17,6 @@
 // RenderWare's (not in the DWARF)
 #define rpWORLD 7
 #define rpGEOMETRY 8
-#define RWMESHGLOBAL(var) (((rpMeshGlobals *)(((RwUInt8 *)RwEngineInstance) + meshModule.globalsOffset))->var)
 
 RwModuleInfo meshModule;
 
