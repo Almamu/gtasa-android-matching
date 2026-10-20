@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Maths.h"
+
 #include "Vector2D.h"
 
 class CRect
@@ -84,8 +86,8 @@ public:
     CVector2D GetCenter() const { return CVector2D((left + right) * 0.5f, (top + bottom) * 0.5f); }
     bool IsInvalid() const { return left > right || bottom > top; }
 
-    float Width() { return right - left; }
-    float Height() { return top - bottom; }
+    float Width() { return CMaths::Abs(right - left); }
+    float Height() { return CMaths::Abs(top - bottom); }
 };
 
 inline bool operator==(const CRect &r1, const CRect &r2)

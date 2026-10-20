@@ -1,0 +1,160 @@
+// Partial: inline bodies are added as decompiled units need them.
+#pragma once
+
+#include "HID.h"
+#include "../Maths/Rect.h"
+#include "../Maths/Vector2D.h"
+#include "../Renderer/color.h"
+#include "../Renderer/sprite2d.h"
+
+class CHoldEffect;
+class CWidget;
+
+bool IsWideAspect();
+
+struct SDataCell
+{
+    char m_szLabel[128];
+    char m_szText[128];
+    int m_nIntegerValue0;
+    int m_nIntegerValue1;
+    int m_nColor;
+    SDataCell();
+    SDataCell(const char *, const char *, int, int, int);
+};
+
+struct WidgetPosition
+{
+    float m_fOriginX;
+    float m_fOriginY;
+    float m_fScaleX;
+    float m_fScaleY;
+    ~WidgetPosition();
+    WidgetPosition(const WidgetPosition &);
+    WidgetPosition();
+    WidgetPosition(float, float, float, float);
+};
+
+class CWidget
+{
+protected:
+    HIDMapping m_HIDMapping;
+    static float SWIPE_DISTANCE;
+    static CWidget *m_pInitialTouchWidget[4];
+    static CWidget *m_pReleasedWidget[4];
+    static CWidget *m_pSwipedWidget[4];
+    static CWidget *m_pPinchZoomWidget;
+    static CVector2D m_vecTouchAnchor[4];
+    static double m_fTime;
+    static double m_fElapsedTime;
+    static bool m_bInsidePause;
+    CSprite2d m_Sprite;
+    float m_fOriginX;
+    float m_fOriginY;
+    float m_fScaleX;
+    float m_fScaleY;
+    float m_fFadeRate;
+    CRect m_RectScreen;
+    float m_fExtraPaddingScale;
+    CRect m_RectPaddedScreen;
+    float m_fTapHoldTime;
+    bool m_bTaphold;
+    CRGBA m_Color;
+    bool m_bEnabled;
+    bool m_bCachedEnabled;
+    float m_fTapHistory[10];
+    int m_nTouchIndex;
+    int m_nFrameCount;
+    unsigned int m_nFlags;
+    float m_fUserData;
+    CHoldEffect *m_pHoldEffect;
+    float m_fHoldEffectPeriod;
+
+public:
+    CWidget(const char *, const WidgetPosition &, unsigned int, HIDMapping);
+    virtual ~CWidget();
+    void ClearTapHistory();
+    void CreateHoldEffect(const char *pszSprite, bool bSquare, CRGBA Color, bool bExplicitRender);
+    void DecrementFrameCount();
+    bool AndroidBackEnabled();
+    int GetAlpha();
+    const bool GetCachedEnabled();
+    const bool GetEnabled();
+    unsigned int GetFlags();
+    CRGBA GetGradientColor(float fLevel, int nAlpha);
+    HIDMapping GetHIDMapping();
+    CHoldEffect *GetHoldEffect();
+    float GetHoldEffectPeriod();
+    int GetNumTapsInTime(float fSeconds);
+    CRect GetScreenRect();
+    CSprite2d &GetSprite();
+    const char *GetSpriteTextureName();
+    float GetTapHoldTime();
+    int GetTouchIndex();
+    void ManageAlpha();
+    void SetAlpha(int);
+    void SetEnabled(bool bEnabled);
+    void SetExtraPaddingScale(float fExtraPaddingScale);
+    void SetFadeRate(float fFadeRate) { m_fFadeRate = fFadeRate; }
+    void SetFlags(unsigned int nFlags);
+    void SetOriginAndScale(float fOriginX, float fOriginY, float fScaleX, float fScaleY)
+    {
+        m_fOriginX = fOriginX;
+        m_fOriginY = fOriginY;
+        m_fScaleX = fScaleX;
+        m_fScaleY = fScaleY;
+    }
+    void SetScreenRect(const CRect &Rect);
+    void SetTexture(CSprite2d &Sprite, char *pszSprite, bool bForce);
+    virtual const char *GetName() = 0;
+    virtual bool CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPaddingScale);
+    virtual void DrawHelpIcon(const char *pszCharacters, float fX, float fY, float fHeight, int nAlpha);
+    virtual void Draw() {}
+    virtual float GetPinchDistance();
+    virtual float GetWidgetValue() { return m_fUserData; }
+    virtual void GetWidgetValue2(float *pfValue0, float *pfValue1) {}
+    virtual bool IsButton() { return false; }
+    virtual bool IsDoubleTapped();
+    virtual bool IsHeldDown() { return false; }
+    virtual bool IsPinchZooming(CVector2D *pVecOut);
+    virtual bool IsReleased(CVector2D *pVecOut);
+    virtual bool IsRegion() { return false; }
+    virtual bool IsSwiped() { return IsSwipedLeft() || IsSwipedRight() || IsSwipedUp() || IsSwipedDown(); }
+    virtual bool IsSwipedDown();
+    virtual bool IsSwipedLeft();
+    virtual bool IsSwipedRight();
+    virtual bool IsSwipedUp();
+    virtual bool IsTouched(CVector2D *pVecOut);
+    virtual void OnInitialTouch();
+    virtual void OnPinchZoomStart() {}
+    virtual void OnReleasedTouch() {}
+    virtual void OnSwipeTouch() {}
+    virtual void Pulsate() {}
+    virtual void SetEquippedItem(int nValue) {}
+    virtual void SetSliderRange(float fValue0, float fValue1) {}
+    virtual void SetWidgetValue(float fValue) { m_fUserData = fValue; }
+    virtual void SetWidgetValue2(float fValue0, float fValue1) {}
+    virtual void SetWidgetValue3(float fValue0, float fValue1, float fValue2) {}
+    virtual void SetWidgetInfo(char *pszText, float fValue, bool bTitle, bool bPercentage, bool bTime, bool bNumber,
+                               int nColor)
+    {
+    }
+    virtual void SetWidgetInfo2(int nValue0, int nValue1, int nValue2, int nValue3, char *pszText0, char *pszText1) {}
+    virtual void Update();
+    virtual void Visualize();
+    static void DrawTitleSafeArea();
+    static double GetElapsedTime();
+    static CWidget *GetInitialTouchWidget(int nTouchIndex);
+    static unsigned int GetScreenWidth();
+    static CVector2D GetTouchAnchor(int nTouchIndex);
+    static bool IsInsideRect(CVector2D vecTouch, CRect RectBox);
+    static bool IsInsideCircle(CVector2D vecTouch, CRect RectBox);
+    static void SetInitialTouchWidget(int nTouchIndex, CWidget *pInitialTouchWidget);
+    static void SetPinchZoomWidget(CWidget *pPinchZoomWidget);
+    static void SetReleasedWidget(int nTouchIndex, CWidget *pReleasedWidget);
+    static void SetScissor(CRect &rectScissor);
+    static void SetSwipedWidget(int nTouchIndex, CWidget *pSwipedWidget);
+    static void SetTextureStatic(CSprite2d &Sprite, char *pszSprite);
+    static void SetTouchAnchor(int nTouchIndex, const CVector2D &vecTouchAnchor);
+    static void UpdateTiming();
+};

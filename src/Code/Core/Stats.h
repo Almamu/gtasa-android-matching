@@ -34,5 +34,6 @@ public:
     static bool Load();
     static void IncrementStat(UInt16 index, float amount);
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
+    static float GetStatValue(UInt16 StatIndex);
     static Int32 *GetFullFavoriteRadioStationList();
 };
