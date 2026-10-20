@@ -226,6 +226,9 @@ In rough order of likelihood:
 | The relink differs from `.dynsym` on although every object matches | A global the unit defines but no function uses (`gbInAnimCallback`) is missing; compare the piece's and our object's symbols with `llvm-nm` |
 | `x == call()` reloads `x` after the call in the original but not in ours | Put the call first: `call() == x` |
 | `if (!flag) a *= b` gives the select with the inverted `it` predicate (`vmovpl` for `vmovmi`) | Test the flag through the class's `bool IsFlagSet()` inline: `!IsFlagSet(F)` |
+| `new T[n]` has a `cmp r0, #-1; movle r0, #-1` the original lacks | `n` is signed; the original passed an unsigned size (write the `size_t` expression) |
+| A member store the original pairs with the vtable store (`strd vptr, r3, [r0]`) comes out separate | Assign that member last in the constructor body |
+| A size like `(n - i - 1) * 4` compiles to `-4 + (n - i) * 4` where the original has `(0x3fffffff - i + n) << 2` | Write it `(n - 1 - i)` |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
