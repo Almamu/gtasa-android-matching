@@ -170,24 +170,24 @@ def graft(compiled, piece, out, from_piece=()):
     for sec in c_secs:  # links between kept sections (SHF_LINK_ORDER unwind tables)
         if sec.index in made and sec.link:
             made[sec.index].link = made[sec.link]
-    from_piece = {}
+    piece_secs = {}
     for sec in p_secs:
         if is_debug(sec.name) or sec.name in FROM_PIECE:
-            from_piece[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size,
+            piece_secs[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size,
                                               align=sec.align, entsize=sec.entsize)
 
     # locals: the piece's debug ones, then the compiled object's others; then the compiled object's globals
     syms = {}
     for s in p_syms[1:]:
-        if s.bind == ew.STB_LOCAL and s.type != ew.STT_SECTION and s.shndx in from_piece \
+        if s.bind == ew.STB_LOCAL and s.type != ew.STT_SECTION and s.shndx in piece_secs \
                 and is_debug(p_secs[s.shndx].name):
-            w.symbol(s.name, s.value, s.size, s.type, s.bind, s.other, from_piece[s.shndx])
+            w.symbol(s.name, s.value, s.size, s.type, s.bind, s.other, piece_secs[s.shndx])
     def section_of(s):
         if s.shndx in (ew.SHN_UNDEF, ew.SHN_ABS, ew.SHN_COMMON):
             return s.shndx
         return made.get(s.shndx)  # None: in a debug or dropped section
 
-    maps = mapping_symbols(c_secs, c_syms, p_syms, set(from_piece)) if from_piece else None
+    maps = mapping_symbols(c_secs, c_syms, p_syms, set(from_piece)) if piece_secs else None
     for s in c_syms[1:]:
         if s.type == ew.STT_FILE or (maps is not None and s.bind == ew.STB_LOCAL and s.name.startswith("$")):
             continue
