@@ -1,7 +1,3 @@
-// Waiting in wip/: AttachInputDevices matches; PadHandler only matches when the unit is compiled with -O3 instead of
-// -O2 (with HandlePadUp's test written as `== false`). At -O2 clang keeps HandlePadDown's and HandlePadUp's loops
-// (16 and 15 calls), the original unrolls them. Unconfirmed: whether Code/win was built with other flags, or another
-// source shape unrolls at -O2. The build has no per-unit flags yet.
 #include "../Core/dma.h"
 #include "../Core/Pad.h"
 #include "../Core/controllerconfig.h"
@@ -27,9 +23,9 @@ static RsEventStatus HandlePadDown(RwInt32 *pPadID)
 
     ControlsManager.UpdateJoyButtonState(PadID);
 
-    for (ButtonNum = JOYBUTTON_ONE; ButtonNum <= JOYBUTTON_SIXTEEN; ButtonNum++)
+    for (ButtonNum = 0; ButtonNum < 16; ButtonNum++)
     {
-        JoyButtonPressed = ControlsManager.m_arrJoyButtonState[PadID][ButtonNum - 1] ? (eJOY_BUTTONS)ButtonNum : NO_JOYBUTTONS;
+        JoyButtonPressed = ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] ? (eJOY_BUTTONS)(ButtonNum + 1) : NO_JOYBUTTONS;
 
         ControlsManager.UpdateJoyInConfigMenus_ButtonDown(JoyButtonPressed, PadID);
     }
@@ -56,9 +52,9 @@ static RsEventStatus HandlePadUp(RwInt32 *pPadID)
 
     ControlsManager.UpdateJoyButtonState(PadID);
 
-    for (ButtonNum = JOYBUTTON_TWO; ButtonNum <= JOYBUTTON_SIXTEEN; ButtonNum++)
+    for (ButtonNum = 1; ButtonNum < 16; ButtonNum++)
     {
-        JoyButtonReleased = (ControlsManager.m_arrJoyButtonState[PadID][ButtonNum - 1] == false) ? (eJOY_BUTTONS)ButtonNum : NO_JOYBUTTONS;
+        JoyButtonReleased = (ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] == false) ? (eJOY_BUTTONS)(ButtonNum + 1) : NO_JOYBUTTONS;
 
         ControlsManager.UpdateJoyInConfigMenus_ButtonUp(JoyButtonReleased, PadID);
     }

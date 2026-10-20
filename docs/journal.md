@@ -2,14 +2,15 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-20 (latest, unit): Code/win (#199, 4 of 5), osw
+## 2026-10-20 (latest, unit): Code/win (#199, 5 of 5), osw and event
 
 **Done**
 
 - `Code/win/osw.cpp` (40 functions: the `ps*` platform hooks, `InitialiseLanguage`, `MainGameFunc`, the
   `OS_Application*` entry points, `DoesPadHaveInput` and `CapturePad`, plus the globals) builds from source at `-O2`.
-  115 units now build from source. Only `event.cpp` is left in #199; it stays in `wip/` until one unit can be compiled
-  at `-O3`.
+  `Code/win/event.cpp` (2 functions) moves from `wip/` to `src/` at `-O2`: its button loops match once written from 0
+  (`for (ButtonNum = 0; ButtonNum < 16; ButtonNum++)`, with `ButtonNum + 1` as the button). 116 units now build from
+  source, and #199 is complete.
 - Headers:
   - The reference's `win/win.h`, `MSVC PC files/msvc_pch_emu.h`, `OS/OSEvent.h` and `OS/OSLanguage.h`.
   - Partial `Animation/CutsceneMgr.h` (`IsCutsceneRunning`) and `FrontEnd/TouchInterface.h`.
@@ -26,11 +27,14 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 - In a `switch` that stores rather than returns, the value loaded before the jump table came from the second case.
 - `IsCutsceneRunning()` reads only `ms_running`; the line table showed the caller testing `IntroTextIsActiveHack`
   itself.
+- `event.cpp` never needed `-O3`. Clang 5 fully unrolls a loop at `-O2` only if its estimated cost stays under 150
+  (300 at `-O3`). Writing the loops from 0 brought them under it. `-mllvm -unroll-threshold=N` shows how far over a
+  loop is: 160 unrolled the 15-call loop, 170 both.
 - Four new or extended symptom rows in `docs/decompiling.md`.
 
 **Next**
 
-- A per-unit flags mechanism for `event.cpp` (`-O3`), or the next chunk.
+- The next chunk.
 
 ## 2026-10-20 (unit): Code/win (#199, 3 of 5), GameState
 
@@ -66,6 +70,7 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 
 - `Code/win/protCheck.cpp` (5 functions: the SecuROM test stubs and trigger/trap display) and `osw_input.cpp`
   (`RsKeyToOSWKey`, a 1019-entry jump table) build from source.
+- (**Corrected** in the osw/event entry above: `event.cpp` matches at `-O2` with zero-based loops; no `-O3`.)
 - `Code/win/event.cpp` is in `wip/`. `AttachInputDevices` matches, but `PadHandler` only matches when the unit is
   compiled at `-O3`. At `-O2`, clang keeps the loops over the 16 joypad buttons that the original unrolls. Recorded as
   an unconfirmed per-file override in `docs/toolchain.md`.
