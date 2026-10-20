@@ -457,3 +457,6 @@ public:
     void EnableControlsShortCut();
     static bool UpdatePadsTillStable();
 };
+
+// defined in Frontend.cpp
+extern CMousePointerStateHelper MousePointerStateHelper;

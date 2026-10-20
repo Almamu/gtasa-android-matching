@@ -106,6 +106,8 @@ struct RenderQueue
         memcpy(mainWorkPointer, data, bytes);
         mainWorkPointer += bytes;
     }
+    static void Initialize();
+    static void Kill();
 };
 
 // defined in RenderQueue.cpp

@@ -88,11 +88,11 @@ needs a function that depends on infinities.
 ### Still unknown
 
 - C++11 vs C++14 and `gnu++` vs `c++`, and preprocessor defines (`NDEBUG`, the game's own configuration macros).
-- Whether any files have per-file overrides. **One candidate, unconfirmed:** `Code/win/event.cpp`'s `PadHandler` only
-  matches at `-O3` (2/2 functions; at `-O2` clang keeps two loops of 16 and 15 calls that the original unrolls). Units
-  that don't match yet get worse at `-O3` (`openglpipe.cpp` 19/20 → 13/20, `InteriorShop.cpp` 9/10 → 7/10), so the game
-  as a whole is `-O2`. To confirm, decompile the rest of `Code/win` (`GameState.cpp`, `osw.cpp`) and see whether any of
-  it needs `-O3`, or find an `-O2` source shape that unrolls those loops. The build has no per-unit flags yet.
+- Whether any files have per-file overrides. None found so far. `Code/win/event.cpp`'s `PadHandler` looked like a
+  candidate (it matched only at `-O3`) until its loops, written zero-based (`for (ButtonNum = 0; ButtonNum < 16; ...)`
+  with `ButtonNum + 1` as the button), matched at `-O2`. That shape costs less in clang 5's full-unroll estimate, which
+  must stay under 150 at `-O2` (300 at `-O3`). Units that don't match yet get worse at `-O3` (`openglpipe.cpp` 19/20 →
+  13/20, `InteriorShop.cpp` 9/10 → 7/10).
 - Whether the OS wrapper uses `-ffinite-math-only` (needs an OS function with float comparisons), and whether the
   libraries use `-fno-math-errno` (needs OpenAL Soft or mpg123 code that calls `sqrtf` or similar).
 

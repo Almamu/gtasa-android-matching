@@ -4,6 +4,8 @@
 #include "dma.h"
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 
+class CMouseControllerState;
+
 enum eMouseButtons
 {
     NO_BUTTON,
@@ -73,6 +75,10 @@ public:
     void UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPress, int PadNumber);
     void UpdateJoyButtonState(int PadID);
     eJOY_BUTTONS GetJoyButtonJustDown();
+    void InitDefaultControlConfiguration();
+    void InitDefaultControlConfigMouse(const CMouseControllerState &MouseSetUp, bool bMouseControls);
+    void InitDefaultControlConfigJoyPad(UInt32 NumButtons);
+    void MakeControllerActionsBlank();
 };
 
 // defined in ControllerConfig.cpp

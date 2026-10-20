@@ -1,0 +1,11 @@
+#pragma once
+
+typedef long unsigned int DWORD;
+
+typedef unsigned int UINT;
+
+typedef void *LPVOID;
+
+typedef unsigned short WORD;
+
+typedef unsigned char BYTE;

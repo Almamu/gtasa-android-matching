@@ -1,0 +1,738 @@
+#include "../Core/dma.h"
+#include "win.h"
+#include "../Core/General.h"
+#include "../Core/Pad.h"
+#include "../Core/Timer.h"
+#include "../Core/controllerconfig.h"
+#include "../Core/player.h"
+#include "../Maths/matrix.h"
+#include "../Maths/Vector.h"
+#include "../Animation/CutsceneMgr.h"
+#include "../Audio/AEAudioHardware.h"
+#include "../Control/script.h"
+#include "../FrontEnd/Frontend.h"
+#include "../FrontEnd/MobileMenu.h"
+#include "../FrontEnd/MobileSettings.h"
+#include "../FrontEnd/TouchInterface.h"
+#include "../FrontEnd/CloudSaves.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../RwStuff/setup.h"
+#include "../Text/text.h"
+#include "../skeleton/skeleton.h"
+#include "../../OSWrapper/OS_BASE/OS/OSEvent.h"
+#include "../../OSWrapper/OS_BASE/OS/OSGamepad.h"
+#include "../../OSWrapper/OS_BASE/OS/OSLanguage.h"
+#include "../../OSWrapper/OS_BASE/OS/OSThread.h"
+#include "../../RWMBR/SDK/rq/RenderQueue.h"
+#include "../../RWMBR/SDK/src/bacamera.h"
+#include "../../RWMBR/SDK/src/baimage.h"
+#include "../../RWMBR/SDK/src/plcore/badebug.h"
+#include "../../RWMBR/SDK/src/plcore/badevice.h"
+#include "../../RWMBR/SDK/src/plcore/bamemory.h"
+#include "../../RWMBR/SDK/src/plcore/rwstring.h"
+
+// defined in OS_AND (no header of theirs is known; the return types the calls test as integers are int here)
+OSLanguageCode OS_LanguageUserSelected();
+bool OS_ServiceAppCommand(const char *cmd, const char *args);
+void OS_ScreenSetResolution(unsigned int width, unsigned int height);
+int OS_SystemCheckPause(int sleepTime);
+void OS_ThreadMakeCurrent();
+void OS_ThreadUnmakeCurrent();
+bool OS_ThreadIsRunning(OSThreadHandle thread);
+void OS_ThreadWait(OSThreadHandle untilFinished);
+void OS_ThreadSleep(int uS);
+unsigned int OS_TimeMS();
+double OS_TimeAccurate();
+int OS_GamepadIsConnected(unsigned int padId, OSGamepadType *setType);
+bool OS_GamepadButton(unsigned int padId, unsigned int buttonId);
+float OS_GamepadAxis(unsigned int padId, unsigned int axisId);
+void LIB_InputUpdate(int fromApp);
+int LIB_PointerGetCoordinates(int deviceIndex, int *x, int *y, float *force);
+extern "C" int mpg123_init();
+extern "C" void mpg123_exit();
+
+// defined elsewhere in the game (no header of theirs is known)
+extern bool AnisoAvailable;
+extern void (*EnterGameFromSCFunc)();
+void Menu_LoadSettings();
+void LoadTelemetry();
+void InitProfileData();
+void EnterGameFromSC();
+void updateUsage(bool background);
+void DoGameState();
+bool DoGameRestart();
+bool SaveGameForPause(eSaveTypes state, char *Scriptname);
+
+int WaitForApplicationInit;
+
+bool ForceGermanBuild;
+int IsGermanVersion = -1;
+
+bool DoLowMemoryCleanup;
+
+bool SkipPauseSave;
+
+int PC_Scratch[16384];
+
+bool bSuppressPrintfs;
+
+RwBool startupDeactivate;
+
+uint32 gGameState;
+RwBool defaultFullscreenRes = TRUE;
+
+CJoySticks AllValidWinJoys;
+
+RwInt32 gNumVidModes = -1;
+
+bool bPendingPause;
+
+RwBool RwInitialized;
+
+RwBool WasForegroundApp;
+static RwSubSystemInfo GsubSysInfo[16];
+
+RwInt32 GcurSel, GcurSelVM = -1;
+
+RwV2d leftStickPos[2], rightStickPos[2];
+
+psGlobalType PsGlobal;
+
+OSGamepadType GamepadType = (OSGamepadType)-1;
+bool hackNextTick;
+bool lastEnterWasTouch;
+
+CVector MarketingCamBaseOffset;
+CMatrix MarketingCamBaseRotation;
+CVector MarketingCamOffset;
+CVector MarketingCamRotation;
+
+bool PlayerDrivingCar()
+{
+    return false;
+}
+
+bool IsCarTurret()
+{
+    return false;
+}
+
+CJoySticks::CJoySticks()
+{
+    for (int i = 0; i < 2; i++)
+    {
+        ClearJoyInfo(i);
+    }
+}
+
+void CJoySticks::ClearJoyInfo(int JoyNumber)
+{
+    JoyStickNum[JoyNumber].wDeviceID = 0;
+    JoyStickNum[JoyNumber].bJoyAttachedToPort = false;
+    JoyStickNum[JoyNumber].bZAxisPresent = false;
+    JoyStickNum[JoyNumber].bZRotPresent = false;
+}
+
+void psErrorMessage(const RwChar *message)
+{
+}
+
+void psWarningMessage(const RwChar *message)
+{
+}
+
+RwBool psCameraBeginUpdate(RwCamera *pCamera)
+{
+    if (!RwCameraBeginUpdate(Scene.camera))
+    {
+        RsEventHandler(rsACTIVATE, (void *)FALSE);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+void psCameraShowRaster(RwCamera *camera)
+{
+    RwCameraShowRaster(camera, NULL, 0);
+}
+
+RwUInt32 psTimer()
+{
+    return OS_TimeMS();
+}
+
+RwImage *psGrabScreen(RwCamera *camera)
+{
+    return NULL;
+}
+
+void psMouseSetVisibility(RwBool visible)
+{
+}
+
+RwChar *psPathnameCreate(const RwChar *srcBuffer)
+{
+    RwChar *dstBuffer;
+    RwChar *charToConvert;
+
+    dstBuffer = (RwChar *)CMemoryMgr::Malloc(rwstrlen(srcBuffer) + 1);
+
+    if (dstBuffer)
+    {
+        rwstrcpy(dstBuffer, srcBuffer);
+
+        while ((charToConvert = rwstrchr(dstBuffer, '/')))
+        {
+            *charToConvert = '\\';
+        }
+    }
+
+    return dstBuffer;
+}
+
+void psPathnameDestroy(RwChar *buffer)
+{
+    if (buffer)
+    {
+        RwFree(buffer);
+    }
+}
+
+RwChar psPathGetSeparator()
+{
+    return '\\';
+}
+
+RwMemoryFunctions *psGetMemoryFunctions()
+{
+    static RwMemoryFunctions memFuncs = { CMemoryMgr::Malloc, CMemoryMgr::Free, CMemoryMgr::Realloc, CMemoryMgr::Calloc };
+
+    return &memFuncs;
+}
+
+RwBool psInstallFileSystem()
+{
+    return TRUE;
+}
+
+RwBool psNativeTextureSupport()
+{
+    return TRUE;
+}
+
+void psDebugMessageHandler(RwDebugType type, const RwChar *str)
+{
+}
+
+void InitialiseLanguage();
+
+RwBool psInitialize()
+{
+    RsGlobal.ps = &PsGlobal;
+
+    PsGlobal.lastMousePos.x = PsGlobal.lastMousePos.y = 0.0f;
+    PsGlobal.fullScreen = FALSE;
+
+    InitialiseLanguage();
+
+    gGameState = 0;
+
+    Menu_LoadSettings();
+    LoadTelemetry();
+    InitProfileData();
+
+    EnterGameFromSCFunc = EnterGameFromSC;
+
+    TheText.Unload(false);
+
+    return TRUE;
+}
+
+void psTerminate()
+{
+}
+
+RwBool psAlwaysOnTop(RwBool alwaysOnTop)
+{
+    return FALSE;
+}
+
+bool IsForegroundApp()
+{
+    return true;
+}
+
+bool WasForegroundAppLastFrame()
+{
+    return WasForegroundApp;
+}
+
+bool HasAppJustRegainedForeground()
+{
+    return IsForegroundApp() && !WasForegroundAppLastFrame();
+}
+
+int32 GetBestRefreshRate(uint32 width, uint32 height, uint32 depth)
+{
+    return 60;
+}
+
+const char *GetVideoCardName()
+{
+    return GsubSysInfo[GcurSel].name;
+}
+
+RwBool psSelectDevice()
+{
+    return TRUE;
+}
+
+void InitialiseLanguage()
+{
+    OSLanguageCode userLanguage = OS_LanguageUserSelected();
+
+    if (ForceGermanBuild)
+    {
+        userLanguage = OSLC_German;
+    }
+
+    switch (userLanguage)
+    {
+        case OSLC_French_Canada:
+        case OSLC_French_France:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_FRENCH;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_FRENCH;
+            break;
+
+        case OSLC_Spanish_LatAm:
+        case OSLC_Spanish_Spain:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_SPANISH;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_SPANISH;
+            break;
+
+        case OSLC_German:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_GERMAN;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_GERMAN;
+            break;
+
+        default:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ENGLISH;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ENGLISH;
+            break;
+
+        case OSLC_Italian:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ITALIAN;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ITALIAN;
+            break;
+
+        case OSLC_Russian:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_RUSSIAN;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_RUSSIAN;
+            break;
+
+        case OSLC_Japanese:
+            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_JAPANESE;
+            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_JAPANESE;
+            break;
+    }
+
+    FrontEndMenuManager.OS_Language = userLanguage;
+
+    MobileSettings::Set(MS_Language, FrontEndMenuManager.m_PrefsLanguage);
+
+    TheText.Unload(false);
+    TheText.Load(false);
+}
+
+void CheckAniso()
+{
+    AnisoAvailable = false;
+}
+
+void UpdateInput()
+{
+    LIB_InputUpdate(1);
+}
+
+bool bFirstTime = true;
+
+unsigned int MainGameFunc(void *unused)
+{
+    RwV2d pos;
+    RwInt32 argc, i;
+    RwChar **argv;
+    RwBool padOK;
+    RwBool initMPEGFlag;
+
+    u_native seed = (u_native)(OS_TimeAccurate() * 1234234234.0);
+    if (unused)
+    {
+        seed += (u_native)&unused;
+    }
+    CGeneral::SetRandomSeed(seed);
+
+    {
+        RwRect r;
+
+        r.x = r.y = 0;
+        r.w = RsGlobal.screenWidth;
+        r.h = RsGlobal.screenHeight;
+
+        RsEventHandler(rsCAMERASIZE, &r);
+    }
+
+    do
+    {
+        RwInitialized = TRUE;
+
+        pos.x = RsGlobal.screenWidth * 0.5f;
+        pos.y = RsGlobal.screenHeight * 0.5f;
+
+        RsMouseSetPos(&pos);
+
+        while (!RsGlobal.quit && !gMobileMenu.m_WantsToRestartGame)
+        {
+            static double lastTime;
+            double curTime = OS_TimeAccurate();
+            float delta = curTime - lastTime;
+            lastTime = curTime;
+
+            if (OS_SystemCheckPause(10) == TRUE)
+            {
+                updateUsage(false);
+                OS_SystemCheckPause(-1);
+                updateUsage(true);
+            }
+            else
+            {
+                static unsigned int lastUsageTime;
+                unsigned int curUsageTime = OS_TimeMS();
+
+                if (curUsageTime - lastUsageTime > 30000)
+                {
+                    updateUsage(false);
+                    lastUsageTime = curUsageTime;
+                }
+            }
+
+            if (gGameState != 9)
+            {
+                UpdateInput();
+            }
+
+            LIB_PointerGetCoordinates(0, &FrontEndMenuManager.WinMousePosX, &FrontEndMenuManager.WinMousePosY, NULL);
+
+            DoGameState();
+
+            SCCloudSaveStateUpdate();
+        }
+    } while (DoGameRestart());
+
+    RsEventHandler(rsRWTERMINATE, NULL);
+
+    RsEventHandler(rsTERMINATE, NULL);
+
+    renderQueue->Flush();
+    RenderQueue::Kill();
+
+    CMemoryMgr::Shutdown();
+
+    return 0;
+}
+
+int GetMobileEffectSetting()
+{
+    return FrontEndMenuManager.m_PrefsMobileEffects;
+}
+
+OSThreadHandle mainThread;
+
+bool OS_ApplicationInitialize(int argc, const char **argv)
+{
+    if (argc > 1)
+    {
+        OS_ScreenSetResolution(1280, 720);
+    }
+
+    ForceGermanBuild = OS_ServiceAppCommand("ForceGermanBuild", "");
+
+    return true;
+}
+
+bool OS_ApplicationStartup(int width, int height, int argc, const char **argv)
+{
+    mpg123_init();
+
+    if (RsEventHandler(rsINITIALIZE, NULL) == rsEVENTERROR)
+    {
+        return false;
+    }
+
+    ControlsManager.MakeControllerActionsBlank();
+    ControlsManager.InitDefaultControlConfiguration();
+    ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp(),
+                                                  !FrontEndMenuManager.m_ControlMethod);
+    ControlsManager.InitDefaultControlConfigJoyPad(32);
+
+    OS_ThreadMakeCurrent();
+
+    RenderQueue::Initialize();
+
+    WaitForApplicationInit = TRUE;
+
+    renderQueue->QueueCommand(rqInit);
+    renderQueue->ApplyQueued();
+
+    renderQueue->Flush();
+
+    MobileSettings::SetRendererDefaults();
+
+    if (RsEventHandler(rsRWINITIALIZE, NULL) == rsEVENTERROR)
+    {
+        RsEventHandler(rsTERMINATE, NULL);
+
+        return false;
+    }
+
+    return true;
+}
+
+bool OS_ApplicationTick(float delta)
+{
+    if (!mainThread)
+    {
+        OS_ThreadUnmakeCurrent();
+
+        mainThread = OS_ThreadLaunch(MainGameFunc, NULL, 1, "MainThread", 1, OSTP_HIGH);
+
+        while (!OS_ThreadIsRunning(mainThread))
+        {
+            OS_ThreadSleep(1000);
+        }
+
+        return true;
+    }
+
+    if (!OS_ThreadIsRunning(mainThread))
+    {
+        OS_ThreadClose(mainThread);
+
+        mpg123_exit();
+
+        return false;
+    }
+
+    OS_ThreadSleep(5000);
+
+    return true;
+}
+
+void OS_ApplicationEvent(OSEventType type, void *data)
+{
+    switch (type)
+    {
+        case OSET_RequestExit:
+        {
+            RsGlobal.quit = TRUE;
+
+            OS_ThreadWait(mainThread);
+
+            break;
+        }
+
+        case OSET_Pause:
+        {
+            SaveGameForPause(eExitSave, NULL);
+
+            CTimer::StartUserPause();
+
+            if (!CPad::GetPad(0)->DisablePlayerControls && !CCutsceneMgr::IsCutsceneRunning() &&
+                !CCutsceneMgr::IntroTextIsActiveHack && !gMobileMenu.IsActive() &&
+                !CTouchInterface::AnyWidgetsUsingAltBack() && FindPlayerPed(-1))
+            {
+                bPendingPause = true;
+            }
+
+            AEAudioHardware.PauseOpenAL(1);
+
+            break;
+        }
+
+        case OSET_Resume:
+        {
+            OS_ThreadUnmakeCurrent();
+
+            CTimer::Update();
+
+            if (!gMobileMenu.IsActive())
+            {
+                CTimer::EndUserPause();
+            }
+
+            AEAudioHardware.PauseOpenAL(0);
+
+            break;
+        }
+
+        case OSET_LowMemory:
+        {
+            DoLowMemoryCleanup = true;
+
+            break;
+        }
+    }
+}
+
+bool DoesPadHaveInput(int padID)
+{
+    if (OS_GamepadIsConnected(padID, NULL) == TRUE)
+    {
+        for (int but = 0; but < 13; but++)
+        {
+            if (OS_GamepadButton(padID, but))
+            {
+                return true;
+            }
+        }
+
+        for (int i = 0; i < 6; i++)
+        {
+            float val = fabsf(OS_GamepadAxis(padID, i + 64));
+
+            if (val > 0.4f)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool MarketingControllerEnabled;
+bool MarketingToggleMission;
+bool MarketingToggleBackZone;
+bool MarketingToggleForwardZone;
+bool MarketingScreenshot;
+bool MarketingCheatsOff;
+bool MarketingDebugCamera;
+
+int CapturePad(unsigned int padID)
+{
+    OSGamepadType type = OSGT_Generic;
+
+    if (ControlsManager.m_bJoyJustInitialised)
+    {
+        ControlsManager.m_OldJoyState = 0;
+        ControlsManager.m_NewJoyState = 0;
+        ControlsManager.m_bJoyJustInitialised = false;
+    }
+    else
+    {
+        ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
+    }
+
+    if (OS_GamepadIsConnected(padID, &type) == TRUE)
+    {
+        if (!MarketingControllerEnabled)
+        {
+            leftStickPos[padID].x = OS_GamepadAxis(padID, 64);
+            leftStickPos[padID].y = OS_GamepadAxis(padID, 65);
+            rightStickPos[padID].x = OS_GamepadAxis(padID, 66);
+            rightStickPos[padID].y = OS_GamepadAxis(padID, 67);
+
+            GamepadType = type;
+
+            int &joyState = ControlsManager.m_NewJoyState;
+            joyState = 0;
+
+            if (padID == 1)
+            {
+                joyState |= OS_GamepadButton(padID, 0) ? 2 : 0;
+                joyState |= OS_GamepadButton(padID, 2) ? 4 : 0;
+                joyState |= OS_GamepadButton(padID, 3) ? 8 : 0;
+                joyState |= OS_GamepadButton(padID, 1);
+
+                joyState |= OS_GamepadButton(padID, 7) ? 0x20 : 0;
+                joyState |= OS_GamepadButton(padID, 6) ? 0x10 : 0;
+            }
+            else
+            {
+                joyState |= OS_GamepadButton(padID, 1);
+                joyState |= OS_GamepadButton(padID, 0) ? 2 : 0;
+                joyState |= OS_GamepadButton(padID, 2) ? 4 : 0;
+                joyState |= OS_GamepadButton(padID, 3) ? 8 : 0;
+
+                bool L1State = OS_GamepadButton(padID, 6);
+                bool R1State = OS_GamepadButton(padID, 7);
+                joyState |= L1State ? 0x10 : 0;
+                joyState |= R1State ? 0x20 : 0;
+
+                bool L2State = OS_GamepadAxis(padID, 68) > 0.75f;
+                bool R2State = OS_GamepadAxis(padID, 69) > 0.75f;
+                joyState |= L2State ? 0x40 : 0;
+                joyState |= R2State ? 0x80 : 0;
+
+                joyState |= OS_GamepadButton(padID, 5) ? 0x100 : 0;
+
+                joyState |= OS_GamepadButton(padID, 12) ? 0x200 : 0;
+                joyState |= OS_GamepadButton(padID, 13) ? 0x400 : 0;
+
+                joyState |= OS_GamepadButton(padID, 8) ? 0x1000 : 0;
+                joyState |= OS_GamepadButton(padID, 11) ? 0x2000 : 0;
+                joyState |= OS_GamepadButton(padID, 9) ? 0x4000 : 0;
+                joyState |= OS_GamepadButton(padID, 10) ? 0x8000 : 0;
+            }
+        }
+    }
+    else
+    {
+        GamepadType = (OSGamepadType)-1;
+
+        int &joyState = ControlsManager.m_NewJoyState;
+        joyState = 0;
+    }
+
+    if (hackNextTick)
+    {
+        int &joyState = ControlsManager.m_NewJoyState;
+        joyState |= 1;
+        hackNextTick = false;
+    }
+
+    RsPadEventHandler(rsPADBUTTONUP, &padID);
+
+    if (CPad::GetMapPadOneToPadTwo())
+    {
+        padID = 1;
+    }
+
+    RsPadEventHandler(rsPADBUTTONUP, &padID);
+    RsPadEventHandler(rsPADBUTTONDOWN, &padID);
+
+    CPad *pPad;
+
+    if (CPad::GetMapPadOneToPadTwo())
+    {
+        padID = 1;
+    }
+
+    pPad = CPad::GetPad(padID);
+
+    {
+        float deadzone = (type == OSGT_Xbox360) ? 0.3f : 0.05f;
+
+        if (fabs(leftStickPos[padID].x) > deadzone)
+            pPad->PCTempJoyState.LeftStickX = leftStickPos[padID].x * 128.0f;
+        if (fabs(leftStickPos[padID].y) > deadzone)
+            pPad->PCTempJoyState.LeftStickY = leftStickPos[padID].y * 128.0f;
+        if (fabs(rightStickPos[padID].x) > deadzone)
+            pPad->PCTempJoyState.RightStickX = rightStickPos[padID].x * 128.0f;
+        if (fabs(rightStickPos[padID].y) > deadzone)
+            pPad->PCTempJoyState.RightStickY = rightStickPos[padID].y * -128.0f;
+    }
+
+    return 1;
+}
