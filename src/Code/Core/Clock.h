@@ -34,7 +34,10 @@ public:
     static uint8 GetGameClockMinutes() { return ms_nGameClockMinutes; }
     static uint8 GetGameClockSeconds() { return ms_nGameClockSeconds; }
     static bool GetIsTimeInRange(uint8 nStartHour, uint8 nEndHour);
-    static float GetMinutesSinceMidnight();
+    static float GetMinutesSinceMidnight()
+    {
+        return ms_nGameClockHours * 60 + ms_nGameClockMinutes + ms_nGameClockSeconds / 60.0f;
+    }
     static void StoreClock();
     static void RestoreClock();
     static void OffsetClockByADay(Bool bForward);

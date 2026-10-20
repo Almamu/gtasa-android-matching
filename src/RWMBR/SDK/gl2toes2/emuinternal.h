@@ -30,6 +30,12 @@ void emu_glDisable(GLenum cap);  // EmuRenderState.cpp
 void emu_glEnable(GLenum cap);  // EmuRenderState.cpp
 void emu_glPushAndLoadMatrix(float *m);  // EmuMatrices.cpp
 void emu_glPopMatrix();  // EmuMatrices.cpp
+void emu_glMatrixMode(GLenum mode);  // EmuMatrices.cpp
+void emu_glPushMatrix();  // EmuMatrices.cpp
+void emu_glLoadIdentity();  // EmuMatrices.cpp
+void emu_SetSecondVertexColor(GLboolean enabled, GLfloat interpAmt);  // EmuCustomShader.cpp
+void emu_SetEnvMap(void *texture, float coefficient, int mode);  // ImplEnvMap.cpp
+void emu_ResetEnvMap();  // ImplEnvMap.cpp
 void emu_glColorMaterial(GLenum face, GLenum mode);  // EmuImmRendering.cpp
 void emu_glLightModelfv(GLenum pname, const GLfloat *params);  // EmuLighting.cpp
 void emu_glLightf(GLenum light, GLenum pname, GLfloat param);  // EmuLighting.cpp

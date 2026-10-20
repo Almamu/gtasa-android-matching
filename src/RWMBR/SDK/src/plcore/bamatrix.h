@@ -156,3 +156,5 @@ const RwMatrix *RwMatrixQueryRotate(const RwMatrix *matrix, RwV3d *unitAxis, RwR
 RwBool RwMatrixDestroy(RwMatrix *matrix);
 
 RwMatrix *RwMatrixCreate();
+
+#define RwMatrixCopy(_target, _source) (*(_target) = *(_source))

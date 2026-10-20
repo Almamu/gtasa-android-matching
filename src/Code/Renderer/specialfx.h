@@ -3,6 +3,7 @@
 
 #include "color.h"
 #include "../Maths/Vector.h"
+#include "../../RWMBR/SDK/src/baraster.h"
 
 class CSpecialFX
 {
@@ -62,4 +63,5 @@ class CMirrors
 {
 public:
     static Int32 TypeOfMirror;
+    static RwRaster *reflBuffer[2];
 };

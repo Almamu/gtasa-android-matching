@@ -346,3 +346,4 @@ RxPipeline *RxPipelineExecute(RxPipeline *pipeline, void *data, RwBool heapReset
 RxPipeline *RxPipelineCreate();
 
 void _rxPipelineDestroy(RxPipeline *Pipeline);
+#define RxPipelineDestroy(_pipeline) _rxPipelineDestroy(_pipeline)
