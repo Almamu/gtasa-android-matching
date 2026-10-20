@@ -96,6 +96,7 @@ struct RwRaster
 // macros aren't in the DWARF: RenderWare's
 #define RwRasterGetFormatMacro(_raster) ((((_raster)->cFormat) & (rwRASTERFORMATMASK >> 8)) << 8)
 #define RwRasterGetFormat(_raster) RwRasterGetFormatMacro(_raster)
+#define RwRasterGetStride(_raster) ((_raster)->stride)
 
 typedef struct rwRasterGlobals rwRasterGlobals;
 
