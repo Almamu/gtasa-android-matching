@@ -28,3 +28,29 @@ static const CRGBA COLMISSIONMARKER(255, 0, 0, 255);
 static const CRGBA COLMISSIONARROW(255, 255, 0, 255);
 static const CRGBA COLMISSIONTUBE(255, 0, 0, 100);
 static const CRGBA COLMISSIONTORUS(255, 0, 0, 255);
+
+class C3dMarkers
+{
+public:
+    struct user3dMarkers
+    {
+        bool bActive;
+        CVector pos;
+        Int32 r;
+        Int32 g;
+        Int32 b;
+    };
+    struct directionArrows
+    {
+        bool bActive;
+        CVector pos;
+        float fSize;
+        CVector normal;
+        Int32 r;
+        Int32 g;
+        Int32 b;
+        Int32 a;
+    };
+    static bool LoadUser3dMarkers();
+    static bool SaveUser3dMarkers();
+};

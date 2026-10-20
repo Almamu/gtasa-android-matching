@@ -26,5 +26,8 @@ public:
 class CTheZones
 {
 public:
+    static bool Save();
+    static bool Load();
+    static void FillZonesWithGangColours(bool bSwitchOff);
     static CZone *FindSmallestZoneForPosition(const CVector *pPoint, Bool8 bCheckForNavigationZonesOnly);
 };

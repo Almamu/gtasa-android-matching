@@ -1,0 +1,43 @@
+// Partial: declarations are added as decompiled units need them.
+#pragma once
+
+#include "../Core/dma.h"
+#include "../../RWMBR/SDK/driver/mbr/drvmodel.h"
+#include "../../RWMBR/SDK/os/mbr/ostypes.h"
+#include "../../RWMBR/SDK/src/baraster.h"
+#include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+
+class CPostEffects
+{
+public:
+    struct imf
+    {
+        RwReal screenZ;
+        RwReal recipCameraZ;
+        RwRaster *pRasterDrawBuffer;
+        Int32 sizeDrawBufferX;
+        Int32 sizeDrawBufferY;
+        RwReal fFrontBufferU1;
+        RwReal fFrontBufferV1;
+        RwReal fFrontBufferU2;
+        RwReal fFrontBufferV2;
+        RwIm2DVertex triangle[3];
+        RwReal uMinTri;
+        RwReal uMaxTri;
+        RwReal vMinTri;
+        RwReal vMaxTri;
+        RwIm2DVertex quad[6];
+        RwBlendFunction blendSrc;
+        RwBlendFunction blendDst;
+        RwBool bFog;
+        RwCullMode cullMode;
+        RwBool bZTest;
+        RwBool bZWrite;
+        RwShadeMode shadeMode;
+        RwBool bVertexAlpha;
+        RwTextureAddressMode textureAddress;
+        RwTextureFilterMode textureFilter;
+    };
+    static void Save();
+    static void Load();
+};

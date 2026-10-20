@@ -30,6 +30,8 @@ enum eStatModAbilities
 class CStats
 {
 public:
+    static bool Save();
+    static bool Load();
     static void IncrementStat(UInt16 index, float amount);
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
     static Int32 *GetFullFavoriteRadioStationList();

@@ -52,7 +52,10 @@ class CText
     CMissionTextOffsets MissionTextOffsets;
 public:
     GxtChar *Get(const char *Ident);
+    void Load(bool8 bKeepMissionText);
+    void LoadMissionText(char *pMissionTextStem);
 };
 
 // defined in text.cpp
 extern CText TheText;
+Char *GxtCharToAscii(GxtChar *pInString, UInt8 amount_to_shift);

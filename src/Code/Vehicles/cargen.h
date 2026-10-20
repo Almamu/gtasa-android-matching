@@ -6,5 +6,7 @@
 class CTheCarGenerators
 {
 public:
+    static bool Save();
+    static bool Load();
     static void RemoveCarGenerators(uint8 level);
 };

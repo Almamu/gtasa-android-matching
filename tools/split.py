@@ -699,6 +699,29 @@ class Splitter:
         return all(part and all(0x20 <= c < 0x7f or c in (9, 10, 13) for c in part)
                    for part in data[:-1].split(b"\0"))
 
+    def is_aligned_string_section(self, start, end, data, align):
+        """Whether an input section of .rodata held only string literals of a larger alignment: clang's
+        .rodata.str1.8, where ARM gives memcpy sources of 8 bytes or more an 8-byte alignment. Every string starts
+        on an aligned address, is at least that long, and only zeros pad it to the next one."""
+        if start % align or not data or data[-1] != 0:
+            return False
+        i = bisect.bisect_left(self.rodata_symbols, start)
+        if i < len(self.rodata_symbols) and self.rodata_symbols[i] < end:
+            return False
+        pos = 0
+        while pos < len(data):
+            nul = data.index(b"\0", pos)
+            part = data[pos:nul]
+            if pos % align or len(part) + 1 < align or not part \
+                    or not all(0x20 <= c < 0x7f or c in (9, 10, 13) for c in part):
+                return False
+            pos = nul + 1
+            nxt = min(-(-pos // align) * align, len(data))
+            if data[pos:nxt].strip(b"\0"):
+                return False
+            pos = nxt
+        return True
+
     def duplicate_entry(self, p, lo):
         """ld adds an EXIDX_CANTUNWIND to a text section without unwind entries, unless the entry before is one. In
         the original, such a section's entries matched the one before and ld merged them away; a copy of that entry
@@ -743,6 +766,10 @@ class Splitter:
                 # merge with them the same way. The zeros after the last string are the next section's padding.
                 secname, flags = ".rodata.str1.1", flags | elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS
                 data, size, entsize, align = strings, len(strings), 1, 1
+            elif strings and not group and self.is_aligned_string_section(start, start + len(strings), strings, 8):
+                # the same for clang's .rodata.str1.8: ld merged them too, each string padded to the alignment
+                secname, flags = ".rodata.str1.8", flags | elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS
+                data, size, entsize, align = strings, len(strings), 1, 8
             sec = w.section(secname, typ, flags, data, size=size, align=align, entsize=entsize)
             if group:
                 group.group[2].append(sec)

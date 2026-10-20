@@ -30,6 +30,8 @@ typedef struct
 class CIplStore
 {
 public:
+    static bool Save();
+    static bool Load();
     static CPool<IplDef, IplDef> *ms_pPool;
 private:
     static CQuadTreeNode *ms_pQuadTree;
