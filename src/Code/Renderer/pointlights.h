@@ -31,7 +31,7 @@ public:
     static float aCachedMapReadResults[32];
     static Int32 NextCachedValue;
     static void Init();
-    static void InitForFrame();
+    static void InitForFrame() { NumLights = 0; }
     static void AddLight(UInt8 Type, CVector Coors, CVector Dir, float Range, float Red, float Green, float Blue,
                          UInt8 FogEffect, bool bCastsShadowFromPlayerCarAndPed, CEntity *pArgCastingEntity);
     static float GenerateLightsAffectingObject(const CVector *pCoors, float *pPointLightsTotal, CEntity *pEntity);
