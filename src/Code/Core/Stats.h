@@ -30,6 +30,7 @@ enum eStatModAbilities
 class CStats
 {
 public:
+    static float StatReactionValue[59];
     static bool Save();
     static bool Load();
     static void IncrementStat(UInt16 index, float amount);
