@@ -10,6 +10,9 @@ class CPointRoute
 {
     int m_iRouteSize;
     CVector m_routePoints[8];
+public:
+    static void *operator new(size_t nSize);
+    static void operator delete(void *pVoid);
 };
 
 class CPatrolRoute
@@ -17,10 +20,16 @@ class CPatrolRoute
     int m_iRouteSize;
     CAnimNameDescriptor m_anims[8];
     CVector m_routePoints[8];
+public:
+    static void *operator new(size_t nSize);
+    static void operator delete(void *pVoid);
 };
 
 class CNodeRoute
 {
     int m_iRouteSize;
     CNodeAddress m_routePoints[8];
+public:
+    static void *operator new(size_t nSize);
+    static void operator delete(void *pVoid);
 };
