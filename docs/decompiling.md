@@ -229,6 +229,8 @@ In rough order of likelihood:
 | `new T[n]` has a `cmp r0, #-1; movle r0, #-1` the original lacks | `n` is signed; the original passed an unsigned size (write the `size_t` expression) |
 | A member store the original pairs with the vtable store (`strd vptr, r3, [r0]`) comes out separate | Assign that member last in the constructor body |
 | A size like `(n - i - 1) * 4` compiles to `-4 + (n - i) * 4` where the original has `(0x3fffffff - i + n) << 2` | Write it `(n - 1 - i)` |
+| A call's `bool` result is tested with `cmp r0, #1` | The source compares `== true` |
+| An inline virtual's weak copy differs in a unit that only emits a vtable | The class header's in-class body is wrong; the original's copies (`llvm-nm` W symbols) show the bodies |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

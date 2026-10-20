@@ -10,5 +10,6 @@ class CSprite2d
 public:
     RwTexture *mpTexture;
 
+    ~CSprite2d();
     static void DrawRect(const CRect &Rectangle, const CRGBA &rgba);
 };
