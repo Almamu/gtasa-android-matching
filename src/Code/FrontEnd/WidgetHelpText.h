@@ -3,10 +3,8 @@
 #include "../Core/dma.h"
 #include "Widget.h"
 #include "../Maths/Rect.h"
-
-class CWidgetHelpText;
-struct QueuedMessage;
-struct WidgetPosition;
+#include "../Renderer/font.h"
+#include "../Text/messages.h"
 
 struct QueuedMessage
 {
@@ -16,10 +14,30 @@ struct QueuedMessage
     float m_fStatRate;
     float m_fStatMaxValue;
     unsigned int m_nConditionFlag;
-    QueuedMessage();
-    QueuedMessage(GxtChar *, float, UInt16, float, float, unsigned int);
-    QueuedMessage(const QueuedMessage &);
-    void Clear();
+
+    QueuedMessage() { Clear(); }
+
+    QueuedMessage(GxtChar *pMessage, float fDisplayPeriod, UInt16 nStatID, float fStatRate, float fStatMaxValue,
+                  unsigned int nConditionFlag)
+    {
+        AsciiToGxtChar("", m_GxtString);
+        CMessages::GxtStringCopy(m_GxtString, pMessage, 400);
+        m_fDisplayPeriod = fDisplayPeriod;
+        m_nStatID = nStatID;
+        m_fStatRate = fStatRate;
+        m_fStatMaxValue = fStatMaxValue;
+        m_nConditionFlag = nConditionFlag;
+    }
+
+    void Clear()
+    {
+        AsciiToGxtChar("", m_GxtString);
+        m_fDisplayPeriod = 0.0f;
+        m_nStatID = 0;
+        m_fStatRate = 0.0f;
+        m_fStatMaxValue = 0.0f;
+        m_nConditionFlag = 0;
+    }
 };
 
 class CWidgetHelpText : public CWidget
@@ -39,6 +57,7 @@ class CWidgetHelpText : public CWidget
     float m_fYOffset;
     CRect m_RectClient;
     QueuedMessage m_messages[10];
+
 public:
     static const int CONDITION_FLAG_ENTER_CAR = 1;
     static const int CONDITION_FLAG_ACCELERATE = 2;
@@ -54,6 +73,7 @@ public:
     static const int CONDITION_FLAG_CYCLE_TARGETS = 2048;
     static const int CONDITION_FLAG_CROUCH = 4096;
     static const int CONDITION_FLAG_GRAB = 8192;
+
 private:
     void ConditionSatisfiedInstance(unsigned int nConditionFlag);
     void RenderTopStyle();
@@ -62,16 +82,18 @@ private:
     void RenderStat(float fX, float fY, bool bMidScreenStyle, float fTextScale);
     int SetFontProps(GxtChar *pString);
     bool UseTopStyle();
+
 public:
     CWidgetHelpText(const char *, const WidgetPosition &);
-    virtual ~CWidgetHelpText();  // vtable 0
-    void AddMessageToQueue(GxtChar *pMessage, bool bInfinite, UInt16 nStatID, float fStatRate, float fStatMaxValue, unsigned int nConditionFlag);
+    virtual ~CWidgetHelpText();
+    void AddMessageToQueue(GxtChar *pMessage, bool bInfinite, UInt16 nStatID, float fStatRate, float fStatMaxValue,
+                           unsigned int nConditionFlag);
     static void ConditionSatisfied(unsigned int nConditionFlag);
     void ClearQueue(bool bHardReset);
-    virtual const char *GetName();  // vtable 2
+    virtual const char *GetName() { return "Help"; }
     int GetNumQueuedMessages();
     bool IsStringQueued(GxtChar *pMessage);
     void Process();
-    virtual void Update();  // vtable 33
-    virtual void Visualize();  // vtable 34
+    virtual void Update();
+    virtual void Visualize();
 };

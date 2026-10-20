@@ -20,6 +20,8 @@ public:
     static void DrawRect(const CRect &Rectangle, const CRGBA &rgba);
     static void DrawRect(const CRect &Rectangle, const CRGBA &topleftrgba, const CRGBA &toprightrgba,
                          const CRGBA &bottomleftrgba, const CRGBA &bottomrightrgba);
+    static void DrawBarChart(float x, float y, uint16 w, uint8 h, float value, int8 increase, bool8 legend,
+                             bool8 border, CRGBA c, CRGBA c2);
     static void DrawCircleAtNearClip(const CVector2D &CenterOfCircle, float Radius, const CRGBA &rgba,
                                      int NumOfSectionsToCircle);
 };

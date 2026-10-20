@@ -240,6 +240,8 @@ In rough order of likelihood:
 | A loop counter counts down to zero in ours where the original keeps it as `index - 1` (`mov rN, #-1` … `adds rN, #1; cmp rN, #K; blt`) | Something in the loop uses `index - 1`: a `switch (ndx - 1)` with cases from 0 instead of `switch (ndx)` from 1 (`CWidgetHorseResults::Draw`). A loop with no such use may need a variable bound (`ndx < nDataCells`) |
 | A condition repeated at the end of a loop body is merged with the same test earlier in the body (`orr` of two compares kept in a register or spilled) where the original tests it again | The original wrote the later one as an `if`/`else` of two statements, not a ternary |
 | Four constant stores to a struct are scalar (`movw`/`movt`, `str`/`strd`) in the original where ours merges them into one `vst1` from a literal pool, or the reverse | The order of the assignments in the source. `CRect::Init` assigns `left, bottom, right, top`; `left, top, right, bottom` gets vectorized inside `ItemData`'s constructor |
+| A double constant in a literal pool has a zero low word (`0xbfccccccc0000000`) where ours has the full double | The source multiplied by a float literal promoted to double (`GetElapsedTime() * 0.225f`), not a double literal |
+| A branch or tail call to another function in the unit is off by a few bytes in an otherwise matching function | A function between the two is the wrong size; fix that one first |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

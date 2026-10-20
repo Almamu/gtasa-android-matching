@@ -93,7 +93,7 @@ public:
     void DecrementFrameCount();
     bool AndroidBackEnabled();
     int GetAlpha();
-    const bool GetCachedEnabled();
+    const bool GetCachedEnabled() { return m_bCachedEnabled; }
     const bool GetEnabled();
     unsigned int GetFlags();
     CRGBA GetGradientColor(float fLevel, int nAlpha);
@@ -101,7 +101,7 @@ public:
     CHoldEffect *GetHoldEffect();
     float GetHoldEffectPeriod();
     int GetNumTapsInTime(float fSeconds);
-    CRect GetScreenRect();
+    CRect GetScreenRect() { return m_RectScreen; }
     CSprite2d &GetSprite();
     const char *GetSpriteTextureName();
     float GetTapHoldTime();
@@ -158,7 +158,7 @@ public:
     virtual void Update();
     virtual void Visualize();
     static void DrawTitleSafeArea();
-    static double GetElapsedTime();
+    static double GetElapsedTime() { return m_fElapsedTime; }
     static CWidget *GetInitialTouchWidget(int nTouchIndex) { return m_pInitialTouchWidget[nTouchIndex]; }
     static unsigned int GetScreenWidth();
     static CVector2D GetTouchAnchor(int nTouchIndex) { return m_vecTouchAnchor[nTouchIndex]; }
