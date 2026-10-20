@@ -261,6 +261,7 @@ In rough order of likelihood:
 | `x - y * 0.4` in double comes out as `x + y * -0.4`, and `y * 0.4 + x` has the multiply first | The first is a subtraction in the source (`m_fSliderPosition - m_fElapsedTime * 0.4f`), the second an addition; clang rewrites a subtracted multiply by a constant and puts the more complex operand first (`CWidgetSlider::Update`) |
 | An else-if chain of inline tests folds differently: a select where the original has blocks, or one shared block where the original duplicates a test | Check the inline's own shape: `CRect::IsInside` is `if (inside) return true; return false;`, not one `&&` expression, and that shape decides how its users' chains fold. Test a candidate against every user of the inline, from a clean build (`Rect.h`) |
 | The operands of a float add or multiply come out swapped, whatever their order in the source | Clang orders them by when each value was first computed, not by the source. Move where a value is computed: `fCenterX` in `CWidgetRegionSteeringSelection::DrawButtons` is set from the other rect before the call that follows |
+| Identical code with two variables' registers swapped | Move where one of them is updated: `CWidgetWager::Draw` matched with `fBottom -= fCellHeight * 2.5f;` at the end of its block, not `fBottom = Rect.bottom;` or the update before the rect |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
