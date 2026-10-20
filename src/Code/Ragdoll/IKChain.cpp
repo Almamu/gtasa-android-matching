@@ -24,7 +24,9 @@ IKChain_c::~IKChain_c()
 {
 }
 
-bool8 IKChain_c::Init(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec, int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 priority)
+bool8 IKChain_c::Init(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec,
+                      int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed,
+                      int32 priority)
 {
     CAnimBlendClumpData *pAnimBlendClump;
     AnimBlendFrameData *frameData;
@@ -41,7 +43,8 @@ bool8 IKChain_c::Init(char *idString, int32 slotId, CPed *pPed, int32 effectorBo
 
     pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->GetRwObject());
     boneId = RpHAnimIDGetIndex(pHierarchy, effectorBoneTag);
-    if (frameData[boneId].pStdKeyFrame->t.x == 0.0f && frameData[boneId].pStdKeyFrame->t.y == 0.0f && frameData[boneId].pStdKeyFrame->t.z == 0.0f)
+    if (frameData[boneId].pStdKeyFrame->t.x == 0.0f && frameData[boneId].pStdKeyFrame->t.y == 0.0f &&
+        frameData[boneId].pStdKeyFrame->t.z == 0.0f)
         return false;
 
     m_pPed->RegisterReference((CEntity **)&m_pPed);
@@ -283,7 +286,8 @@ void IKChain_c::SetupBones(int32 effectorBoneTag, RwV3d effectorVec, int32 pivot
 
     for (int32 i = 0; i < m_numBoneNodes; i++)
     {
-        int32 parentBoneTag = BoneNodeManager_c::ms_boneInfos[BoneNode_c::GetIdFromBoneTag(m_ppBoneNodes[i]->m_boneTag)].parentBoneTag;
+        int32 parentBoneTag =
+            BoneNodeManager_c::ms_boneInfos[BoneNode_c::GetIdFromBoneTag(m_ppBoneNodes[i]->m_boneTag)].parentBoneTag;
         if (parentBoneTag >= 0)
         {
             BoneNode_c *parentBoneNode = GetBoneNodeFromTag(parentBoneTag);
@@ -410,13 +414,16 @@ void IKChainManager_c::Update(float deltaTime)
     }
 }
 
-IKChain_c *IKChainManager_c::AddIKChain(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec, int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 priority)
+IKChain_c *IKChainManager_c::AddIKChain(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag,
+                                        RwV3d effectorVec, int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag,
+                                        RwV3d offsetPos, float speed, int32 priority)
 {
     IKChain_c *pIKChain = (IKChain_c *)m_ikChainPool.RemoveHead();
 
     if (pIKChain)
     {
-        if (pIKChain->Init(idString, slotId, pPed, effectorBoneTag, effectorVec, pivotBoneTag, pEntity, offsetBoneTag, offsetPos, speed, priority))
+        if (pIKChain->Init(idString, slotId, pPed, effectorBoneTag, effectorVec, pivotBoneTag, pEntity, offsetBoneTag,
+                           offsetPos, speed, priority))
         {
             m_ikChainList.AddItem(pIKChain);
             return pIKChain;
@@ -488,7 +495,9 @@ bool8 IKChainManager_c::CanAcceptLookAt(CPed *pPed)
     return true;
 }
 
-void IKChainManager_c::LookAt(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag, RwV3d *pOffsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority, bool8 fromScript)
+void IKChainManager_c::LookAt(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag,
+                              RwV3d *pOffsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority,
+                              bool8 fromScript)
 {
     bool bTestReturnFromLookAt = false;
     if (bTestReturnFromLookAt)
@@ -526,13 +535,15 @@ void IKChainManager_c::LookAt(char *idString, CPed *pPed, CEntity *pEntity, int3
             return;
 
         if (useTorso || !pTaskIKLookAt->m_useTorso)
-            pTaskIKLookAt->UpdateLookAtInfo(idString, pPed, pEntity, time, offsetBoneTag, offsetPos, pTaskIKLookAt->m_useTorso ? useTorso : false, speed, blendTime, priority);
+            pTaskIKLookAt->UpdateLookAtInfo(idString, pPed, pEntity, time, offsetBoneTag, offsetPos,
+                                            pTaskIKLookAt->m_useTorso ? useTorso : false, speed, blendTime, priority);
         else
             AbortLookAt(pPed);
     }
     else
     {
-        pTaskIKLookAt = new CTaskSimpleIKLookAt(idString, pEntity, time, offsetBoneTag, offsetPos, useTorso, speed, blendTime, priority);
+        pTaskIKLookAt = new CTaskSimpleIKLookAt(idString, pEntity, time, offsetBoneTag, offsetPos, useTorso, speed,
+                                                blendTime, priority);
         pIKManagerTask->AddIKChainTask(pTaskIKLookAt, 0);
     }
 }
@@ -597,7 +608,8 @@ void IKChainManager_c::AbortLookAt(CPed *pPed, int32 blendTime)
         pTaskIKLookAt->BlendOut(blendTime);
 }
 
-void IKChainManager_c::PointArm(char *idString, int32 armId, CPed *pPed, CEntity *pEntity, int32 offsetBoneTag, RwV3d *pOffsetPos, float speed, int32 blendTime, float cullDist)
+void IKChainManager_c::PointArm(char *idString, int32 armId, CPed *pPed, CEntity *pEntity, int32 offsetBoneTag,
+                                RwV3d *pOffsetPos, float speed, int32 blendTime, float cullDist)
 {
     if (!CanAccept(pPed, cullDist))
         return;

@@ -79,13 +79,40 @@ public:
     }
 };
 
-inline float DotProduct(const CVector2D &v1, const CVector2D &v2) { return v1.x * v2.x + v1.y * v2.y; }
+inline float DotProduct(const CVector2D &v1, const CVector2D &v2)
+{
+    return v1.x * v2.x + v1.y * v2.y;
+}
 
-inline CVector2D operator-(const CVector2D &v) { return CVector2D(-v.x, -v.y); }
-inline CVector2D operator+(const CVector2D &v1, const CVector2D &v2) { return CVector2D(v1.x + v2.x, v1.y + v2.y); }
-inline CVector2D operator-(const CVector2D &v1, const CVector2D &v2) { return CVector2D(v1.x - v2.x, v1.y - v2.y); }
-inline CVector2D operator*(float f, const CVector2D &v) { return CVector2D(f * v.x, f * v.y); }
-inline CVector2D operator*(const CVector2D &v, float f) { return f * v; }
-inline CVector2D operator/(const CVector2D &v, float f) { return v * (1.0f / f); }
-inline bool operator==(const CVector2D &v1, const CVector2D &v2) { return v1.x == v2.x && v1.y == v2.y; }
-inline bool operator!=(const CVector2D &v1, const CVector2D &v2) { return !(v1 == v2); }
+inline CVector2D operator-(const CVector2D &v)
+{
+    return CVector2D(-v.x, -v.y);
+}
+inline CVector2D operator+(const CVector2D &v1, const CVector2D &v2)
+{
+    return CVector2D(v1.x + v2.x, v1.y + v2.y);
+}
+inline CVector2D operator-(const CVector2D &v1, const CVector2D &v2)
+{
+    return CVector2D(v1.x - v2.x, v1.y - v2.y);
+}
+inline CVector2D operator*(float f, const CVector2D &v)
+{
+    return CVector2D(f * v.x, f * v.y);
+}
+inline CVector2D operator*(const CVector2D &v, float f)
+{
+    return f * v;
+}
+inline CVector2D operator/(const CVector2D &v, float f)
+{
+    return v * (1.0f / f);
+}
+inline bool operator==(const CVector2D &v1, const CVector2D &v2)
+{
+    return v1.x == v2.x && v1.y == v2.y;
+}
+inline bool operator!=(const CVector2D &v1, const CVector2D &v2)
+{
+    return !(v1 == v2);
+}

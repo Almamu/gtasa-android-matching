@@ -110,9 +110,11 @@ public:
     virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset);  // vtable 46
     virtual void ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim);  // vtable 47
     virtual CRideAnimData *GetRideAnimData() { return &RideAnimData; }  // vtable 48
-    static void ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRideData, tBikeHandlingData *pBikeHandData, int16 nFlags);
+    static void ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRideData,
+                                  tBikeHandlingData *pBikeHandData, int16 nFlags);
     void FixHandsToBars(CPed *pPed);
-    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nimGroupId, uint32 nAnimId, float fCurrTime) {}  // vtable 29
+    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nimGroupId, uint32 nAnimId, float fCurrTime) {
+    }  // vtable 29
     virtual bool IsDoorReady(eDoors DoorID) const { return true; }  // vtable 31
     virtual bool IsDoorFullyOpen(eDoors DoorID) const { return false; }  // vtable 32
     virtual bool IsDoorClosed(eDoors DoorID) const { return false; }  // vtable 33
@@ -130,8 +132,10 @@ public:
     void PlaceOnRoadProperly();
     void GetCorrectedWorldDoorPosition(CVector &vecPosToRunTo, CVector vecAnimOffset, CVector vecSeatPos);
     virtual float FindWheelWidth(bool bRear);  // vtable 64
-    virtual void VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos, CVector *pVecDamageNormal, eWeaponType weaponType);  // vtable 57
-    static bool DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector &vecDamagePos, CVector &vecDamageNormal);
+    virtual void VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos,
+                               CVector *pVecDamageNormal, eWeaponType weaponType);  // vtable 57
+    static bool DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPieceType, CEntity *pDamageEntity,
+                                    CVector &vecDamagePos, CVector &vecDamageNormal);
 protected:
     virtual int32 ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints);  // vtable 23
     void SetupModelNodes();

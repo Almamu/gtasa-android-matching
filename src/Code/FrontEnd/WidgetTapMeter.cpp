@@ -20,8 +20,8 @@ void CWidgetTapMeter::Update()
 {
     CWidget::Update();
 
-    m_RectClient = CRect(m_RectScreen.left + 3.0f, m_RectScreen.bottom + 3.0f, m_RectScreen.right - 3.0f,
-                         m_RectScreen.top - 3.0f);
+    m_RectClient =
+        CRect(m_RectScreen.left + 3.0f, m_RectScreen.bottom + 3.0f, m_RectScreen.right - 3.0f, m_RectScreen.top - 3.0f);
 
     ManageAlpha();
 
@@ -47,20 +47,17 @@ void CWidgetTapMeter::Draw()
     if (m_Color.alpha)
     {
         CSprite2d::DrawRect(m_RectScreen, CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0),
-                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0), CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0),
+                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0),
+                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0),
                             CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0));
 
-        CSprite2d::DrawRect(CRect(m_RectClient.left + 3.0f,
-                                  m_RectClient.top - 3.0f - m_fLevel * (m_RectClient.Height() - 6.0f),
-                                  m_RectClient.right - 3.0f,
-                                  m_RectClient.top - 3.0f),
-                            CRGBA(0, 255, 0, m_Color.alpha), CRGBA(0, 255, 0, m_Color.alpha),
-                            GetGradientColor(1.0f - m_fLevel, m_Color.alpha),
-                            GetGradientColor(1.0f - m_fLevel, m_Color.alpha));
+        CSprite2d::DrawRect(
+            CRect(m_RectClient.left + 3.0f, m_RectClient.top - 3.0f - m_fLevel * (m_RectClient.Height() - 6.0f),
+                  m_RectClient.right - 3.0f, m_RectClient.top - 3.0f),
+            CRGBA(0, 255, 0, m_Color.alpha), CRGBA(0, 255, 0, m_Color.alpha),
+            GetGradientColor(1.0f - m_fLevel, m_Color.alpha), GetGradientColor(1.0f - m_fLevel, m_Color.alpha));
 
-        CSprite2d::DrawRect(CRect(m_RectScreen.left + 1.0f,
-                                  m_RectClient.top - 1.0f,
-                                  m_RectScreen.right - 1.0f,
+        CSprite2d::DrawRect(CRect(m_RectScreen.left + 1.0f, m_RectClient.top - 1.0f, m_RectScreen.right - 1.0f,
                                   m_RectClient.top - 3.0f - m_fSuccessLevelMax * (m_RectClient.Height() - 6.0f)),
                             CRGBA(128, 128, 128, m_Color.alpha * 0.75f));
     }

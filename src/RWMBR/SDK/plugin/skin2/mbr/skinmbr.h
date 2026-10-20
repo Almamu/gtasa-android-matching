@@ -51,6 +51,9 @@ RwUInt32 _rpSkinOpenGLSkinPlatformGetMaxWeights(const RpSkin *skin);
 
 static void SetBones(const RpHAnimHierarchy *hierarchy, const RwMatrix *matrixArray);
 
-static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData, const RwBool instanceDLandVA, const RwBool reinstance);
+static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                                 const RwBool instanceDLandVA, const RwBool reinstance);
 
-static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *resEntry, const RpMeshHeader *meshHeader, const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB);
+static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *resEntry, const RpMeshHeader *meshHeader,
+                                                   const RwBool instanceDLandVA,
+                                                   RxOpenGLAllInOneInstanceCallBack instanceCB);

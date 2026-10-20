@@ -91,7 +91,8 @@ inline float GetPedDistMult()
     return MobileSettings::Get(MS_Visuals) == 0 ? 0.75f : 1.0f;
 }
 
-inline void CVisibilityPlugins::RenderVehicleCB_ControlRenderMultiPassLOD(RpAtomic *pAtomic, float vehicleDistanceFromCamera)
+inline void CVisibilityPlugins::RenderVehicleCB_ControlRenderMultiPassLOD(RpAtomic *pAtomic,
+                                                                          float vehicleDistanceFromCamera)
 {
     if (vehicleDistanceFromCamera < ms_vehicleLod0RenderMultiPassDist)
         ClearAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
@@ -158,11 +159,11 @@ RwBool CVisibilityPlugins::PluginAttach()
     ms_atomicPluginOffset = RpAtomicRegisterPlugin(sizeof(AtomicVisibilityPlugin), rwID_VISIBILITYATOMIC,
                                                    AtomicConstructor, AtomicDestructor, AtomicCopyConstructor);
 
-    ms_framePluginOffset = RwFrameRegisterPlugin(sizeof(FrameVisibilityPlugin), rwID_VISIBILITYFRAME,
-                                                 FrameConstructor, FrameDestructor, FrameCopyConstructor);
+    ms_framePluginOffset = RwFrameRegisterPlugin(sizeof(FrameVisibilityPlugin), rwID_VISIBILITYFRAME, FrameConstructor,
+                                                 FrameDestructor, FrameCopyConstructor);
 
-    ms_clumpPluginOffset = RpClumpRegisterPlugin(sizeof(ClumpVisibilityPlugin), rwID_VISIBILITYCLUMP,
-                                                 ClumpConstructor, ClumpDestructor, ClumpCopyConstructor);
+    ms_clumpPluginOffset = RpClumpRegisterPlugin(sizeof(ClumpVisibilityPlugin), rwID_VISIBILITYCLUMP, ClumpConstructor,
+                                                 ClumpDestructor, ClumpCopyConstructor);
 
     return ms_atomicPluginOffset != -1 && ms_clumpPluginOffset != -1;
 }
@@ -393,7 +394,8 @@ void CVisibilityPlugins::RenderAtomicWithAlpha(RpAtomic *pAtomic, int32 alpha)
 int32 CVisibilityPlugins::CalculateFadingAtomicAlpha(CBaseModelInfo *pModelInfo, CEntity *pEntity, float dist)
 {
     float fadeDist = GetFadeDistMult() * 22.0f;
-    float lodDist = CMaths::Min(pModelInfo->GetLodDistance(), CRenderer::ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius());
+    float lodDist = CMaths::Min(pModelInfo->GetLodDistance(),
+                                CRenderer::ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius());
 
     if (!pEntity->GetLod())
     {
@@ -1125,7 +1127,8 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
 
 void CVisibilityPlugins::RenderOrderedList(CLinkList<AlphaObjectInfo> &list)
 {
-    for (CLink<AlphaObjectInfo> *pLink = list.GetLast()->GetPrevious(); pLink != list.GetFirst(); pLink = pLink->GetPrevious())
+    for (CLink<AlphaObjectInfo> *pLink = list.GetLast()->GetPrevious(); pLink != list.GetFirst();
+         pLink = pLink->GetPrevious())
         pLink->item.RenderFn(pLink->item.pObj, pLink->item.dist);
 }
 

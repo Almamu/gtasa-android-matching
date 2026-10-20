@@ -96,8 +96,8 @@ void CWidgetButtonAnimated::Draw()
         CFont::SetOrientation(0);
         CFont::SetEdge(0);
         CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
-        CFont::SetColor(CRGBA(m_TextColor.red, m_TextColor.green, m_TextColor.blue,
-                              m_TextColor.alpha / 255.0f * m_Color.alpha));
+        CFont::SetColor(
+            CRGBA(m_TextColor.red, m_TextColor.green, m_TextColor.blue, m_TextColor.alpha / 255.0f * m_Color.alpha));
 
         float fScale = m_RectScreen.Height() * 0.01;
         CFont::SetScale(fScale);

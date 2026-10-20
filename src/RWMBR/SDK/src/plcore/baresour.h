@@ -43,7 +43,8 @@ struct rwResourcesGlobals
 extern "C" RwModuleInfo resourcesModule;
 
 // RenderWare's (macros, not in the DWARF)
-#define RWRESOURCESGLOBAL(var) (RWPLUGINOFFSET(rwResourcesGlobals, RwEngineInstance, resourcesModule.globalsOffset)->var)
+#define RWRESOURCESGLOBAL(var) \
+    (RWPLUGINOFFSET(rwResourcesGlobals, RwEngineInstance, resourcesModule.globalsOffset)->var)
 #define RwResourcesUseResEntry(_ntry) \
     ((((_ntry)->link.next) ? (rwLinkListRemoveLLLink(&((_ntry)->link)), \
                               rwLinkListAddLLLink(RWRESOURCESGLOBAL(res.usedEntries), &((_ntry)->link))) \
@@ -60,7 +61,8 @@ RwBool RwResourcesFreeResEntry(RwResEntry *entry);
 
 void _rwResourcesPurge();
 
-RwResEntry *RwResourcesAllocateResEntry(void *owner, RwResEntry **ownerRef, RwInt32 size, RwResEntryDestroyNotify destroyNotify);
+RwResEntry *RwResourcesAllocateResEntry(void *owner, RwResEntry **ownerRef, RwInt32 size,
+                                        RwResEntryDestroyNotify destroyNotify);
 
 RwBool RwResourcesSetArenaSize(RwUInt32 size);
 

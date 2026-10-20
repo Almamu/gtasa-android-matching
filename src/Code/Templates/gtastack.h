@@ -2,10 +2,14 @@
 
 #include "../Core/dma.h"
 
-template <typename T, int SIZE> class CStack
+template <typename T, int SIZE>
+class CStack
 {
 public:
-    CStack() : m_posn(0) {}
+    CStack()
+        : m_posn(0)
+    {
+    }
 
     void push(const T &item)
     {

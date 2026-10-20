@@ -373,7 +373,7 @@ public:
     static void UnloadTextureDB(TextureDatabaseRuntime *pMobileDB);
     static bool GetWidgetPosition(CTouchInterface::WidgetIDs WidgetID, float &fOriginX, float &fOriginY, float &fScaleX,
                                   float &fScaleY);
-    static bool GetWidgetPosition(CTouchInterface::WidgetPositionIDs WidgetPositionID, float &fOriginX,
-                                  float &fOriginY, float &fScaleX, float &fScaleY);
+    static bool GetWidgetPosition(CTouchInterface::WidgetPositionIDs WidgetPositionID, float &fOriginX, float &fOriginY,
+                                  float &fScaleX, float &fScaleY);
     static CWidget *GetWidget(CTouchInterface::WidgetIDs WidgetID) { return m_pWidgets[WidgetID]; }
 };

@@ -5,7 +5,11 @@
 #include "../../RWMBR/SDK/src/plcore/rwstring.h"
 #include <stdio.h>
 
-UInt32 g_protCheck_00, g_protCheck_01, g_protCheck_02, g_protCheck_03, g_protCheck_04, g_protCheck_05, g_protCheck_06, g_protCheck_07, g_protCheck_08, g_protCheck_09, g_protCheck_10, g_protCheck_11, g_protCheck_12, g_protCheck_13, g_protCheck_14, g_protCheck_15, g_protCheck_16, g_protCheck_17, g_protCheck_18, g_protCheck_19, g_protCheck_20, g_protCheck_21, g_protCheck_22, g_protCheck_23, g_protCheck_24, g_protCheck_25, g_protCheck_26, g_protCheck_27, g_protCheck_28, g_protCheck_29, g_protCheck_30, g_protCheck_31;
+UInt32 g_protCheck_00, g_protCheck_01, g_protCheck_02, g_protCheck_03, g_protCheck_04, g_protCheck_05, g_protCheck_06,
+    g_protCheck_07, g_protCheck_08, g_protCheck_09, g_protCheck_10, g_protCheck_11, g_protCheck_12, g_protCheck_13,
+    g_protCheck_14, g_protCheck_15, g_protCheck_16, g_protCheck_17, g_protCheck_18, g_protCheck_19, g_protCheck_20,
+    g_protCheck_21, g_protCheck_22, g_protCheck_23, g_protCheck_24, g_protCheck_25, g_protCheck_26, g_protCheck_27,
+    g_protCheck_28, g_protCheck_29, g_protCheck_30, g_protCheck_31;
 
 void test()
 {

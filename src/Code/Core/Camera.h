@@ -149,35 +149,48 @@ public:
     ~CCam();
     void AvoidWallsTopDownPed(const CVector &, const CVector &, float *, float *, float);
     bool Using3rdPersonMouseCam();
-    bool CollisionPointsVerticalLineCheck(const CVector &, const float &, const CVector &, const float, const float, float &, bool, const CVector &);
+    bool CollisionPointsVerticalLineCheck(const CVector &, const float &, const CVector &, const float, const float,
+                                          float &, bool, const CVector &);
     bool GetWeaponFirstPersonOn();
     bool GetBoatLook_L_R_HeightOffset(float &HeightOffset);
     float GetPlayerVelocityFor1stPerson();
     void Init();
-    void KeepTrackOfTheSpeed(const CVector &TheSource, const CVector &TheTargetToLookAt, const CVector &TheUpVector, const float &TrueAlpha, const float &TrueBeta, const float &TheFOV);
+    void KeepTrackOfTheSpeed(const CVector &TheSource, const CVector &TheTargetToLookAt, const CVector &TheUpVector,
+                             const float &TrueAlpha, const float &TrueBeta, const float &TheFOV);
     void LoadRoutine(UInt8 *, UInt32);
     void Process();
     void PrintMode();
-    void Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
-    void Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired, bool bScriptSetAngles);
-    void Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired, bool bScriptSetAngles);
-    void Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
-    void Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
-    void Process_BehindCar(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
+    void Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                           float SpeedVarDesired);
+    void Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                              float SpeedVarDesired, bool bScriptSetAngles);
+    void Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                              float SpeedVarDesired, bool bScriptSetAngles);
+    void Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                           float SpeedVarDesired);
+    void Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                                   float SpeedVarDesired);
+    void Process_BehindCar(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                           float SpeedVarDesired);
     void Process_Circle(const CVector &, float, float, float);
     void Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
     void Process_Debug(const CVector &, float, float, float);
     void Process_Fixed(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
     void Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
-    void Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
-    void Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
+    void Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                                    float SpeedVarDesired);
+    void Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                               float SpeedVarDesired);
     void Process_ModelView(const CVector &, float, float, float);
     bool Process_CushyPillows_Arse();
-    void Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired, bool bHeatSeeking);
-    void Process_SpecialFixedForSyphon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
+    void Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired,
+                        bool bHeatSeeking);
+    void Process_SpecialFixedForSyphon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                                       float SpeedVarDesired);
     void Process_TopDown(const CVector &, float, float, float);
     void Process_TopDownPed(const CVector &, float, float, float);
-    bool Process_WheelCam(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired);
+    bool Process_WheelCam(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
+                          float SpeedVarDesired);
     void Process_AttachedCam();
     void ProcessPedsDeadBaby();
     void Process_Cam_TwoPlayer();
@@ -222,7 +235,10 @@ public:
     bool Process_DW_PlaneCam1(bool bCheckValid);
     bool Process_DW_PlaneCam2(bool bCheckValid);
     bool Process_DW_PlaneCam3(bool bCheckValid);
-    void GetCoreDataForDWCineyCamMode(CEntity **pEntity, CVehicle **pVehicle, CVector *dst, CVector *src, CVector *targetUp, CVector *targetRight, CVector *targetForward, CVector *targetMotion, float *targetVel, CVector *targetAngMotion, float *targetAngVel, CColSphere *sph);
+    void GetCoreDataForDWCineyCamMode(CEntity **pEntity, CVehicle **pVehicle, CVector *dst, CVector *src,
+                                      CVector *targetUp, CVector *targetRight, CVector *targetForward,
+                                      CVector *targetMotion, float *targetVel, CVector *targetAngMotion,
+                                      float *targetAngVel, CColSphere *sph);
     bool IsTimeToExitThisDWCineyCamMode(int32 camId, CVector *pSrc, CVector *pDst, float t, bool bLineOfSightCheck);
     bool ProcessDWBustedCam1(CPed *pHandyCopPointer, bool bIsFirstTime);
     bool PossiblyProcessIdleCam();
@@ -527,7 +543,8 @@ public:
         m_bCamDirectlyInFront = false;
     }
     bool GetCamDirectlyBehind();
-    void AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTargetPos, CVector &ResultantCameraPos, float fFOV);
+    void AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTargetPos, CVector &ResultantCameraPos,
+                          float fFOV);
     bool CanWeBeInIdleMode();
     bool IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted);
     bool8 Get_Just_Switched_Status();
@@ -567,13 +584,15 @@ public:
     const CVector *GetFrustumWorldNormals_Mirror() const;
     const float *GetFrustumPlaneOffsets() const;
     const float *GetFrustumPlaneOffsets_Mirror() const;
-    bool GetBetaAngleAmendmentForClearView(const CVector &, float, float, const float, float *, float, bool, bool, bool, bool, bool);
+    bool GetBetaAngleAmendmentForClearView(const CVector &, float, float, const float, float *, float, bool, bool, bool,
+                                           bool, bool);
     void GetScreenRect(CRect &rect);
     void DrawBordersForWideScreen();
     float GetCutsceneBarHeight();
     void SetNearClipScript(float NearClipValue);
     void SetPercentAlongCutScene(float Percentage);
-    void SetParametersForScriptInterpolation(float PercentageInterToStopMoving, float PercentageInterToCatchUp, UInt32 TimeForInterPolation);
+    void SetParametersForScriptInterpolation(float PercentageInterToStopMoving, float PercentageInterToCatchUp,
+                                             UInt32 TimeForInterPolation);
     void FinishCutscene();
     void LoadPathSplines(u_native fid);
     void RestoreWithJumpCut();
@@ -583,7 +602,8 @@ public:
     void CalculateMirroredMatrix(CVector MirrorNormal, float MirrorV, CMatrix *pMat, CMatrix *pResult);
     void SetCameraUpForMirror();
     void RestoreCameraAfterMirror();
-    void DealWithMirrorBeforeConstructRenderList(bool bMirrorActive, CVector MirrorNormal, float MirrorV, CMatrix *pMatrix);
+    void DealWithMirrorBeforeConstructRenderList(bool bMirrorActive, CVector MirrorNormal, float MirrorV,
+                                                 CMatrix *pMatrix);
     void SetToSphereMap(float radius);
     void UpdateViewMatrix() { m_viewMatrix.Update(); }
     void StartCooperativeCamMode();
@@ -611,7 +631,8 @@ public:
     void SetCamCutSceneOffSet(const CVector &CamCutSceneOffset);
     void TakeControl(CEntity *NewTarget, Int16 CamMode, Int16 CamSwitchStyle, int WhoIsTakingControl);
     void TakeControlNoEntity(const CVector &TargetCoors, Int16 CamSwitchStyle, int WhoIsTakingControl);
-    void TakeControlAttachToEntity(CEntity *NewTarget, CEntity *AttachEntity, CVector &vecOffset, CVector &vecLookAt, float fTilt, Int16 CamSwitchStyle, int WhoIsTakingControl);
+    void TakeControlAttachToEntity(CEntity *NewTarget, CEntity *AttachEntity, CVector &vecOffset, CVector &vecLookAt,
+                                   float fTilt, Int16 CamSwitchStyle, int WhoIsTakingControl);
     void TakeControlWithSpline(Int16 CamSwitchStyle);
     void Enable1rstPersonCamCntrlsScript();
     void Enable1rstPersonWeaponsCamera();
@@ -680,7 +701,8 @@ protected:
     void UpdateTargetEntity();
 public:
     bool CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords);
-    bool ConeCastCollisionResolve(CVector *pPos, CVector *pLookAt, CVector *pDest, float rad, float minDist, float *pDist);
+    bool ConeCastCollisionResolve(CVector *pPos, CVector *pLookAt, CVector *pDest, float rad, float minDist,
+                                  float *pDist);
     void SetNearClipBasedOnPedCollision(float nearestDist);
     void CameraGenericModeSpecialCases(CPed *pPed);
     void CameraVehicleModeSpecialCases(CVehicle *pVehicle);

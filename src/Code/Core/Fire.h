@@ -47,10 +47,14 @@ public:
     void Shutdown();
     CFire *GetNextFreeFire(Bool8 bCanOverwriteAnExistingFire);
     UInt16 GetNumOfNonScriptFires();
-    CFire *FindNearestFire(const CVector &vSearchPosition, const bool bRequireUnattendedFire, const bool bRequireNonScriptFire);
-    CFire *StartFire(CVector vecLocation, float fFireSize, bool8 bExtinguishEnabled, CEntity *pStartedFireEntity, UInt32 ArgBurnTime, Int8 NumGenerationsAllowed, Bool8 bReportFire);
-    CFire *StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEntity, float fFireSize, bool8 bExtinguishEnabled, UInt32 ArgBurnTime, Int8 NumGenerationsAllowed);
-    Int32 StartScriptFire(const CVector &Coors, CEntity *pEntity, float fFireSize, bool8 bExtinguishEnabled, Int8 NumGenerationsAllowed, Int32 Strength);
+    CFire *FindNearestFire(const CVector &vSearchPosition, const bool bRequireUnattendedFire,
+                           const bool bRequireNonScriptFire);
+    CFire *StartFire(CVector vecLocation, float fFireSize, bool8 bExtinguishEnabled, CEntity *pStartedFireEntity,
+                     UInt32 ArgBurnTime, Int8 NumGenerationsAllowed, Bool8 bReportFire);
+    CFire *StartFire(CEntity *pBurningEntity, CEntity *pStartedFireEntity, float fFireSize, bool8 bExtinguishEnabled,
+                     UInt32 ArgBurnTime, Int8 NumGenerationsAllowed);
+    Int32 StartScriptFire(const CVector &Coors, CEntity *pEntity, float fFireSize, bool8 bExtinguishEnabled,
+                          Int8 NumGenerationsAllowed, Int32 Strength);
     void Update();
     void ExtinguishPoint(CVector Coors, float Radius);
     bool ExtinguishPointWithWater(CVector Coors, float Radius, float fStrength);
@@ -71,7 +75,8 @@ public:
     static UInt8 m_aFireStatus[32][32];
     static void SetReadyToBurn();
     static void Update();
-    static bool TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGenerationsAllowed, bool bIgnoreMaterial, bool bCreatedByScript, float MaxDownDist);
+    static bool TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGenerationsAllowed, bool bIgnoreMaterial,
+                                      bool bCreatedByScript, float MaxDownDist);
 };
 
 // defined in Fire.cpp

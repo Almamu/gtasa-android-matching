@@ -128,10 +128,9 @@ void CWidgetWager::Draw()
 
             pWidget = CTouchInterface::GetWidget(CTouchInterface::WIDGET_ROULETTE_SPIN);
             if (pWidget)
-                pWidget->SetScreenRect(CRect(RectRoulette.GetCenter().x - fSize * 0.5f,
-                                             RectRoulette.GetCenter().y - fSize * 0.5f,
-                                             RectRoulette.GetCenter().x + fSize * 0.5f,
-                                             RectRoulette.GetCenter().y + fSize * 0.5f));
+                pWidget->SetScreenRect(
+                    CRect(RectRoulette.GetCenter().x - fSize * 0.5f, RectRoulette.GetCenter().y - fSize * 0.5f,
+                          RectRoulette.GetCenter().x + fSize * 0.5f, RectRoulette.GetCenter().y + fSize * 0.5f));
 
             fBottom -= fCellHeight * 2.5f;
         }
@@ -168,8 +167,8 @@ void CWidgetWager::Draw()
 
                 AsciiToGxtChar(szTempString, GxtTempString);
 
-                RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), GxtTempString, RectCell,
-                              m_DataCell[ndx].m_nColor, fAlpha);
+                RenderRowText(TheText.Get(m_DataCell[ndx].m_szLabel), GxtTempString, RectCell, m_DataCell[ndx].m_nColor,
+                              fAlpha);
             }
 
             fBottom -= fCellHeight + fGap;
@@ -225,8 +224,7 @@ void CWidgetWager::RenderRowText(GxtChar *pGxtTop, GxtChar *pGxtBottom, CRect Re
     CFont::RenderFontBuffer();
 }
 
-void CWidgetWager::SetWidgetInfo2(int nValue0, int nValue1, int nValue2, int nValue3, char *pszText0,
-                                  char *pszText1)
+void CWidgetWager::SetWidgetInfo2(int nValue0, int nValue1, int nValue2, int nValue3, char *pszText0, char *pszText1)
 {
     int nCell = nValue0;
 

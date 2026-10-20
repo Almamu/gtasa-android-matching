@@ -8,7 +8,10 @@ class C_PcSave
     int ErrorCode;
 public:
     // inline: the original has no out-of-line copy and PcSaveHelper no static initialiser (body unconfirmed)
-    C_PcSave() : ErrorCode(0) {}
+    C_PcSave()
+        : ErrorCode(0)
+    {
+    }
     Int8 SaveSlot(int8 SlotNum, bool QuickSave);
     void PopulateSlotInfo();
     bool DeleteSlot(int8 SlotNumber);

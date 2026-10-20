@@ -117,7 +117,8 @@ public:
             pSteps[C] = NULL;
     }
     ~CEscalator() {}
-    void AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, const CVector &ArgPoint3, const CVector &ArgPoint4, bool ArgGoingDown, CEntity *pOwner);
+    void AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, const CVector &ArgPoint3,
+                    const CVector &ArgPoint4, bool ArgGoingDown, CEntity *pOwner);
     void Update();
     void SwitchOff();
 };
@@ -129,5 +130,6 @@ public:
     static void Init();
     static void Update();
     static void Shutdown();
-    static void AddOne(const CVector &Point1, const CVector &Point2, const CVector &Point3, const CVector &Point4, bool ArgGoingDown, CEntity *pOwner);
+    static void AddOne(const CVector &Point1, const CVector &Point2, const CVector &Point3, const CVector &Point4,
+                       bool ArgGoingDown, CEntity *pOwner);
 };

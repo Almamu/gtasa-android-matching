@@ -48,10 +48,9 @@ void DefinedState()
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
     RwRenderStateSet(rwRENDERSTATEBORDERCOLOR, (void *)RWRGBALONG(0, 0, 0, 255));
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                     (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                                        CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                                        CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
+    RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
+                                                               CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
+                                                               CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
     RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
 
     RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
@@ -400,8 +399,7 @@ void SkinSetBonePositions(RpClump *pClump)
 
     for (int32 i = 1; i < numBones; i++)
     {
-        RwV3dTransformPoints(&matrices[i].pos, &BoneTranslations[i].offset, 1,
-                             &matrices[BoneTranslations[i].parent]);
+        RwV3dTransformPoints(&matrices[i].pos, &BoneTranslations[i].offset, 1, &matrices[BoneTranslations[i].parent]);
     }
 }
 

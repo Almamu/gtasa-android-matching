@@ -1,6 +1,7 @@
 #include "CivilianPed.h"
 
-CCivilianPed::CCivilianPed(ePedType PedType, UInt32 PedModelIndex) : CPed(PedType)
+CCivilianPed::CCivilianPed(ePedType PedType, UInt32 PedModelIndex)
+    : CPed(PedType)
 {
     SetModelIndex(PedModelIndex);
     m_PedSpeechAudioEntity.Initialise(this);

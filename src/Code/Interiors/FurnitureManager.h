@@ -50,8 +50,10 @@ public:
     List_c m_subGroupList;
     int32 Init();
     void Exit();
-    bool8 AddSubGroup(int32 subGroupId, int32 minW, int32 minD, int32 maxW, int32 maxD, bool8 onWindow, bool8 isTall, bool8 isStealable);
-    bool8 AddFurniture(int32 subGroupId, uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating, uint8 maxAngle);
+    bool8 AddSubGroup(int32 subGroupId, int32 minW, int32 minD, int32 maxW, int32 maxD, bool8 onWindow, bool8 isTall,
+                      bool8 isStealable);
+    bool8 AddFurniture(int32 subGroupId, uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating,
+                       uint8 maxAngle);
     Furniture_c *GetFurniture(int32 subGroupId, int16 refId, uint8 rating);
     int32 GetRandomId(int32 subGroupId, uint8 rating);
 };

@@ -19,7 +19,8 @@ class CVehicleAnimGroup
 
 public:
     CVehicleAnimGroup()
-        : m_firstGroup(0), m_secondGroup(0)
+        : m_firstGroup(0),
+          m_secondGroup(0)
     {
         // The original zeroes 30 words from m_flags, which leaves the last two door offsets alone
         memset(&m_flags, 0, 30 * sizeof(int));

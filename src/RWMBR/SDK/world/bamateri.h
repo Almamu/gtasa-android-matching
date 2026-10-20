@@ -70,9 +70,12 @@ RpMaterial *RpMaterialClone(RpMaterial *material);
 
 RpMaterial *RpMaterialSetTexture(RpMaterial *material, RwTexture *texture);
 
-RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                                 RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
-RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
+RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
+                                       RwPluginDataChunkWriteCallBack writeCB,
+                                       RwPluginDataChunkGetSizeCallBack getSizeCB);
 
 RwInt32 RpMaterialSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
 
@@ -82,7 +85,8 @@ RwInt32 RpMaterialGetPluginOffset(RwUInt32 pluginID);
 
 RwBool RpMaterialValidatePlugins(const RpMaterial *material);
 
-RpMaterialChunkInfo *_rpMaterialChunkInfoRead(RwStream *stream, RpMaterialChunkInfo *materialChunkInfo, RwInt32 *bytesRead);
+RpMaterialChunkInfo *_rpMaterialChunkInfoRead(RwStream *stream, RpMaterialChunkInfo *materialChunkInfo,
+                                              RwInt32 *bytesRead);
 
 RpMaterial *RpMaterialStreamRead(RwStream *stream);
 

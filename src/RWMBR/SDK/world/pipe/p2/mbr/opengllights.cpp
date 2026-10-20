@@ -65,11 +65,8 @@ void ClearLightApplied()
 
 RwBool _rpOpenGLLightPluginAttach()
 {
-    rpOpenGLLightOffset = RpLightRegisterPlugin(sizeof(_rpOpenGLLightData),
-                                                rwID_OPENGLLIGHTPLUGIN,
-                                                openglLightConstructor,
-                                                openglLightDestructor,
-                                                openglLightCopy);
+    rpOpenGLLightOffset = RpLightRegisterPlugin(sizeof(_rpOpenGLLightData), rwID_OPENGLLIGHTPLUGIN,
+                                                openglLightConstructor, openglLightDestructor, openglLightCopy);
 
     if (rpOpenGLLightOffset < 0)
     {
@@ -120,8 +117,8 @@ RwBool _rwOpenGLLightsOpen()
         _rwOpenGLNormalizeEnabled = FALSE;
     }
 
-    openglLightStatus = (RwBool *)RwMalloc(sizeof(RwBool) * openglLightsMaxLights,
-                                           rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
+    openglLightStatus =
+        (RwBool *)RwMalloc(sizeof(RwBool) * openglLightsMaxLights, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
     if (NULL == openglLightStatus)
     {
         return FALSE;
@@ -156,7 +153,8 @@ RwBool _rwOpenGLLightsClose()
         {
             if (openglLightStatus[idx])
             {
-                emu_glDisable(GL_LIGHT0 + idx); openglLightStatus[idx] = FALSE;
+                emu_glDisable(GL_LIGHT0 + idx);
+                openglLightStatus[idx] = FALSE;
             }
         }
 
@@ -182,11 +180,19 @@ void _rwOpenGLLightsEnable(const RwBool enableLighting)
             emu_glLightModelfv(GL_LIGHT_MODEL_AMBIENT, _rwOpenGLOpaqueBlack);
         }
 
-        if (!_rwOpenGLLightingEnabled) { emu_glEnable(GL_LIGHTING); _rwOpenGLLightingEnabled = TRUE; }
+        if (!_rwOpenGLLightingEnabled)
+        {
+            emu_glEnable(GL_LIGHTING);
+            _rwOpenGLLightingEnabled = TRUE;
+        }
     }
     else
     {
-        if (_rwOpenGLLightingEnabled) { emu_glDisable(GL_LIGHTING); _rwOpenGLLightingEnabled = FALSE; }
+        if (_rwOpenGLLightingEnabled)
+        {
+            emu_glDisable(GL_LIGHTING);
+            _rwOpenGLLightingEnabled = FALSE;
+        }
     }
 }
 
@@ -207,7 +213,11 @@ RwBool _rwOpenGLLightsGlobalLightsEnable(const RpLightFlag lightFlags)
 
     ClearLightApplied();
 
-    openglAmbientLight.red = 0.0f; openglAmbientLight.green = 0.0f; openglAmbientLight.blue = 0.0f; openglAmbientLight.alpha = 1.0f; openglUseAmbientLight = FALSE;
+    openglAmbientLight.red = 0.0f;
+    openglAmbientLight.green = 0.0f;
+    openglAmbientLight.blue = 0.0f;
+    openglAmbientLight.alpha = 1.0f;
+    openglUseAmbientLight = FALSE;
 
     while (curDirLight != endDirLight)
     {
@@ -253,7 +263,8 @@ RwBool _rwOpenGLLightsGlobalLightsEnable(const RpLightFlag lightFlags)
     {
         if (!openglLightApplied[i] && openglLightStatus[i])
         {
-            emu_glDisable(GL_LIGHT0 + i); openglLightStatus[i] = FALSE;
+            emu_glDisable(GL_LIGHT0 + i);
+            openglLightStatus[i] = FALSE;
         }
     }
 
@@ -324,64 +335,66 @@ RwBool _rwOpenGLLightsLocalLightEnable(const RpLight *const localLight)
 
         switch (RpLightGetType(localLight))
         {
-            case rpLIGHTPOINT:
-            {
-                emu_glLightf(glLightIdx, GL_SPOT_CUTOFF, 180.0f);
+        case rpLIGHTPOINT:
+        {
+            emu_glLightf(glLightIdx, GL_SPOT_CUTOFF, 180.0f);
 
-                break;
-            }
-
-            case rpLIGHTSPOT:
-            {
-                const RwV3d *lightLTMAt;
-
-                GLfloat lightSpotDir[3];
-
-                lightLTMAt = RwMatrixGetAt(lightLTM);
-
-                lightSpotDir[0] = lightLTMAt->x;
-                lightSpotDir[1] = lightLTMAt->y;
-                lightSpotDir[2] = lightLTMAt->z;
-
-                emu_glLightfv(glLightIdx, GL_SPOT_DIRECTION, lightSpotDir);
-
-                emu_glLightf(glLightIdx, GL_SPOT_CUTOFF,
-                             RpLightGetConeAngle(localLight) * 57.29578f);
-
-                emu_glLightf(glLightIdx, GL_SPOT_EXPONENT, 0.0f);
-
-                break;
-            }
-
-            case rpLIGHTSPOTSOFT:
-            {
-                const RwV3d *lightLTMAt;
-
-                GLfloat lightSpotDir[3];
-
-                lightLTMAt = RwMatrixGetAt(lightLTM);
-
-                lightSpotDir[0] = lightLTMAt->x;
-                lightSpotDir[1] = lightLTMAt->y;
-                lightSpotDir[2] = lightLTMAt->z;
-
-                emu_glLightfv(glLightIdx, GL_SPOT_DIRECTION, lightSpotDir);
-
-                emu_glLightf(glLightIdx, GL_SPOT_CUTOFF,
-                             RpLightGetConeAngle(localLight) * 57.29578f);
-
-                emu_glLightf(glLightIdx, GL_SPOT_EXPONENT, lightData->softSpotExponent);
-
-                break;
-            }
-
-            default:
-            {
-                return FALSE;
-            }
+            break;
         }
 
-        if (!openglLightStatus[lightNum]) { emu_glEnable(glLightIdx); openglLightStatus[lightNum] = TRUE; }
+        case rpLIGHTSPOT:
+        {
+            const RwV3d *lightLTMAt;
+
+            GLfloat lightSpotDir[3];
+
+            lightLTMAt = RwMatrixGetAt(lightLTM);
+
+            lightSpotDir[0] = lightLTMAt->x;
+            lightSpotDir[1] = lightLTMAt->y;
+            lightSpotDir[2] = lightLTMAt->z;
+
+            emu_glLightfv(glLightIdx, GL_SPOT_DIRECTION, lightSpotDir);
+
+            emu_glLightf(glLightIdx, GL_SPOT_CUTOFF, RpLightGetConeAngle(localLight) * 57.29578f);
+
+            emu_glLightf(glLightIdx, GL_SPOT_EXPONENT, 0.0f);
+
+            break;
+        }
+
+        case rpLIGHTSPOTSOFT:
+        {
+            const RwV3d *lightLTMAt;
+
+            GLfloat lightSpotDir[3];
+
+            lightLTMAt = RwMatrixGetAt(lightLTM);
+
+            lightSpotDir[0] = lightLTMAt->x;
+            lightSpotDir[1] = lightLTMAt->y;
+            lightSpotDir[2] = lightLTMAt->z;
+
+            emu_glLightfv(glLightIdx, GL_SPOT_DIRECTION, lightSpotDir);
+
+            emu_glLightf(glLightIdx, GL_SPOT_CUTOFF, RpLightGetConeAngle(localLight) * 57.29578f);
+
+            emu_glLightf(glLightIdx, GL_SPOT_EXPONENT, lightData->softSpotExponent);
+
+            break;
+        }
+
+        default:
+        {
+            return FALSE;
+        }
+        }
+
+        if (!openglLightStatus[lightNum])
+        {
+            emu_glEnable(glLightIdx);
+            openglLightStatus[lightNum] = TRUE;
+        }
 
         openglLightApplied[lightNum] = TRUE;
     }
@@ -408,8 +421,7 @@ void _rwOpenGLLightsSetMaterialProperties(const RpMaterial *material, const RwUI
 
     matColor = RpMaterialGetColor(material);
 
-    if ((flags & rxGEOMETRY_MODULATE) &&
-        (0xFFFFFFFF != *((const RwUInt32 *)matColor)))
+    if ((flags & rxGEOMETRY_MODULATE) && (0xFFFFFFFF != *((const RwUInt32 *)matColor)))
     {
         RwReal diffuseScale;
 
@@ -424,12 +436,9 @@ void _rwOpenGLLightsSetMaterialProperties(const RpMaterial *material, const RwUI
 
         ambientScale = matSurfaceProps->ambient * (1.0f / 255.0f);
 
-        ambient[0] = ambientScale * matColor->red *
-                     openglAmbientLight.red;
-        ambient[1] = ambientScale * matColor->green *
-                     openglAmbientLight.green;
-        ambient[2] = ambientScale * matColor->blue *
-                     openglAmbientLight.blue;
+        ambient[0] = ambientScale * matColor->red * openglAmbientLight.red;
+        ambient[1] = ambientScale * matColor->green * openglAmbientLight.green;
+        ambient[2] = ambientScale * matColor->blue * openglAmbientLight.blue;
         ambient[3] = diffuse[3];
     }
     else
@@ -439,12 +448,9 @@ void _rwOpenGLLightsSetMaterialProperties(const RpMaterial *material, const RwUI
 
         if (1.0f != matSurfaceProps->ambient)
         {
-            ambient[0] = matSurfaceProps->ambient *
-                         openglAmbientLight.red;
-            ambient[1] = matSurfaceProps->ambient *
-                         openglAmbientLight.green;
-            ambient[2] = matSurfaceProps->ambient *
-                         openglAmbientLight.blue;
+            ambient[0] = matSurfaceProps->ambient * openglAmbientLight.red;
+            ambient[1] = matSurfaceProps->ambient * openglAmbientLight.green;
+            ambient[2] = matSurfaceProps->ambient * openglAmbientLight.blue;
         }
         else
         {
@@ -461,11 +467,20 @@ void _rwOpenGLLightsSetMaterialProperties(const RpMaterial *material, const RwUI
 
     if (flags & rxGEOMETRY_PRELIT)
     {
-        if (!_rwOpenGLColorMaterialEnabled) { emu_glEnable(GL_COLOR_MATERIAL); _rwOpenGLColorMaterialEnabled = TRUE; } emu_glColorMaterial(GL_FRONT_AND_BACK, GL_EMISSION);
+        if (!_rwOpenGLColorMaterialEnabled)
+        {
+            emu_glEnable(GL_COLOR_MATERIAL);
+            _rwOpenGLColorMaterialEnabled = TRUE;
+        }
+        emu_glColorMaterial(GL_FRONT_AND_BACK, GL_EMISSION);
     }
     else
     {
-        if (_rwOpenGLColorMaterialEnabled) { emu_glDisable(GL_COLOR_MATERIAL); _rwOpenGLColorMaterialEnabled = FALSE; }
+        if (_rwOpenGLColorMaterialEnabled)
+        {
+            emu_glDisable(GL_COLOR_MATERIAL);
+            _rwOpenGLColorMaterialEnabled = FALSE;
+        }
         emu_glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, _rwOpenGLOpaqueBlack);
     }
 }
@@ -590,5 +605,9 @@ static void openglApplyDirectionalLight(const RpLight *light, const RwUInt32 lig
 
     emu_glLightf(GL_LIGHT0 + lightIdx, GL_SPOT_CUTOFF, 180.0f);
 
-    if (!openglLightStatus[lightIdx]) { emu_glEnable(GL_LIGHT0 + lightIdx); openglLightStatus[lightIdx] = TRUE; }
+    if (!openglLightStatus[lightIdx])
+    {
+        emu_glEnable(GL_LIGHT0 + lightIdx);
+        openglLightStatus[lightIdx] = TRUE;
+    }
 }

@@ -68,7 +68,8 @@ void CAnimBlendHierarchy::CalcTotalTimeCompressed()
     {
         CAnimBlendSequence *pSequence = &m_pSequences[i];
 
-        float fTime = DecompressKeyframeTimeFloat(pSequence->GetCompressedKeyFrame(pSequence->GetNumKeyFrames() - 1).m_fDeltaTime);
+        float fTime = DecompressKeyframeTimeFloat(
+            pSequence->GetCompressedKeyFrame(pSequence->GetNumKeyFrames() - 1).m_fDeltaTime);
         if (fTime > m_fTotalTime)
             m_fTotalTime = fTime;
 

@@ -56,7 +56,7 @@ public:
     bool TestPedStuck(CPed *pPed, CEventGroup *pEventGroup);
     uint16 IsPedStuck() { return m_nStuck; }
     void ClearPedStuck()
-{
+    {
         m_nStuckCounter = 0;
         m_nStuck = 0;
     }
@@ -133,7 +133,10 @@ public:
     void Clear();
     void SetEffectInUse(C2dEffect *pEffect) { m_pPreviousEffect = pEffect; }
     C2dEffect *GetEffectInUse() const { return m_pPreviousEffect; }
-    static bool GetClosestAttractorOfType(const CVector &pos, const float radius, const Int32 ModelIndexToFind, const int32 queueType, const char *pTriggeredScriptName, const bool bMustBeFree, const C2dEffect *pEffectToNeglect, C2dEffect *&pClosestEffect, CEntity *&pClosestEntity);
+    static bool GetClosestAttractorOfType(const CVector &pos, const float radius, const Int32 ModelIndexToFind,
+                                          const int32 queueType, const char *pTriggeredScriptName,
+                                          const bool bMustBeFree, const C2dEffect *pEffectToNeglect,
+                                          C2dEffect *&pClosestEffect, CEntity *&pClosestEntity);
     CTaskTimer *GetTimer();
 private:
     void ScanForAttractorsInPtrList(CPtrList &ptrList, const CPed &ped);
@@ -170,7 +173,7 @@ public:
     ~CVehiclePotentialCollisionScanner();
     void ScanForVehiclePotentialCollisionEvents(const CPed &ped, CEntity **ppNearbyVehicles, const int iMaxNumVehicles);
     void ResetTimer()
-{
+    {
         if (m_timer.IsSet())
             m_timer.Set(CTimer::GetTimeInMilliseconds(), -1);
     }
@@ -224,18 +227,21 @@ protected:
 public:
     CPedAcquaintanceScanner(const bool, const bool, const bool);
     ~CPedAcquaintanceScanner();
-    void SetActivationState(const bool bActivatedEverywhere, const bool bActivatedInVehicle, const bool bActivatedDuringScriptCommands)
-{
+    void SetActivationState(const bool bActivatedEverywhere, const bool bActivatedInVehicle,
+                            const bool bActivatedDuringScriptCommands)
+    {
         m_bActivatedEverywhere = bActivatedEverywhere;
         m_bActivatedInVehicle = bActivatedInVehicle;
         m_bActivatedDuringScriptCommands = bActivatedDuringScriptCommands;
     }
     void ScanForPedAcquaintanceEvents(CPed &ped, CEntity **ppNearbyPeds, const int iMaxNumPeds);
-    void FindClosestAcquaintance(CPed &ped, const int iAcquaintanceScanTypeExclusive, CEntity **ppNearbyPeds, const int iMaxNumPeds, CPed *&pAcquaintancePed, int &iAcquaintancePedScanType);
+    void FindClosestAcquaintance(CPed &ped, const int iAcquaintanceScanTypeExclusive, CEntity **ppNearbyPeds,
+                                 const int iMaxNumPeds, CPed *&pAcquaintancePed, int &iAcquaintancePedScanType);
     void SetTimer(int32 msTime);
     CTaskTimer *GetTimer();
 protected:
-    int ScanAcquaintanceTypes(const CPed &ped, const int iAcquaintanceScanTypeExclusive, const int iAddedType, CPed *pOtherPed, CPed *&pAcquaintancePed, int &iAcquaintancePedScanType);
+    int ScanAcquaintanceTypes(const CPed &ped, const int iAcquaintanceScanTypeExclusive, const int iAddedType,
+                              CPed *pOtherPed, CPed *&pAcquaintancePed, int &iAcquaintancePedScanType);
     bool AddAcquaintanceEvent(const CPed &ped, const int iAcquaintanceType, CPed *pAcquaintancePed);
     bool IsScanPermitted(const CPed &ped) const;
 private:
@@ -275,7 +281,8 @@ class CVehicleThreatScanner
 public:
     CVehicleThreatScanner();
     ~CVehicleThreatScanner();
-    void ScanForVehicleThreatEvents(const CPed &ped, const CVehicleThreats &vehicleThreats, CEntity **ppNearbyVehicles, const int iMaxNumVehicles, CEventGroup *pEventGroup) const;
+    void ScanForVehicleThreatEvents(const CPed &ped, const CVehicleThreats &vehicleThreats, CEntity **ppNearbyVehicles,
+                                    const int iMaxNumVehicles, CEventGroup *pEventGroup) const;
 };
 
 class CNearbyFireScanner
@@ -307,7 +314,7 @@ public:
     CMentalState();
     ~CMentalState();
     void IncrementAnger(const int iAnger)
-{
+    {
         if (m_angerTimer.IsSet() && m_angerTimer.IsOutOfTime())
         {
             m_angerTimer.Set(CTimer::GetTimeInMilliseconds(), 3000);
@@ -365,7 +372,9 @@ public:
     bool HasResponse() const;
 private:
     void From(const CDecision &src);
-    void MakeDecision(const int iEventSourceType, const bool bInVehicle, const int iTaskTypeToReject1, const int iTaskTypeToReject2, const int iTaskTypeToReject3, const int iTaskTypeToSeek, int16 &iTask, int16 &iFacialTask) const;
+    void MakeDecision(const int iEventSourceType, const bool bInVehicle, const int iTaskTypeToReject1,
+                      const int iTaskTypeToReject2, const int iTaskTypeToReject3, const int iTaskTypeToSeek,
+                      int16 &iTask, int16 &iFacialTask) const;
 };
 
 class CDecisionSimple
@@ -401,7 +410,9 @@ public:
     bool HasResponse(const int index) const;
 private:
     void From(const CDecisionMaker &src);
-    void MakeDecision(const int index, const int iEventSourceType, const bool bInVehicle, const int iTaskTypeToReject1, const int iTaskTypeToReject2, const int iTaskTypeToReject3, const int iTaskTypeToSeek, int16 &iTask, int16 &iFacialTask) const;
+    void MakeDecision(const int index, const int iEventSourceType, const bool bInVehicle, const int iTaskTypeToReject1,
+                      const int iTaskTypeToReject2, const int iTaskTypeToReject3, const int iTaskTypeToSeek,
+                      int16 &iTask, int16 &iFacialTask) const;
 };
 
 class CDecisionMakerTypes
@@ -430,18 +441,24 @@ public:
     ~CDecisionMakerTypes();
     void Init();
     void Flush();
-    int AddDecisionMaker(const CDecisionMaker &decisionMaker, const uint8 iType, const Bool8 bDecisionMakerForMission, int indexToReplace);
+    int AddDecisionMaker(const CDecisionMaker &decisionMaker, const uint8 iType, const Bool8 bDecisionMakerForMission,
+                         int indexToReplace);
     void RemoveDecisionMaker(const int iDecisionMakerIndex);
     int CopyDecisionMaker(const int index, const int iType, const Bool8 bDecisionMakerForMission);
     void FlushDecisionMakerEventResponse(const int iDecisionMakerIndex, const int iEventType);
-    void AddEventResponse(const int iDecisionMakerIndex, const int iEventType, const int iTaskType, float *pProbs, int *pBools);
+    void AddEventResponse(const int iDecisionMakerIndex, const int iEventType, const int iTaskType, float *pProbs,
+                          int *pBools);
     void SetDefaultRandomPedDecisionMaker(const CDecisionMaker &decisionMaker);
     void SetDefaultMissionPedDecisionMaker(const CDecisionMaker &decisionMaker);
     void SetDefaultPlayerPedDecisionMaker(const CDecisionMaker &decisionMaker);
     void SetDefaultRandomPedGroupDecisionMaker(const CDecisionMaker &decisionMaker);
     void SetDefaultMissionPedGroupDecisionMaker(const CDecisionMaker &decisionMaker);
-    void MakeDecision(const CPed &ped, const int iEventType, const int iEventSourceType, const bool bInVehicle, const int iTaskToAvoid1, const int iTaskToAvoid2, const int iTaskToAvoid3, const int iTaskToSeek, const bool bUseInGroupDecisionMaker, int16 &iTaskType, int16 &iFacialTaskType) const;
-    int MakeDecision(const CPedGroup &pedGroup, const int iEventType, const int iEventSourceType, const bool bInVehicle, const int iTaskToAvoid1, const int iTaskToAvoid2, const int iTaskToAvoid3, const int iTaskToSeek) const;
+    void MakeDecision(const CPed &ped, const int iEventType, const int iEventSourceType, const bool bInVehicle,
+                      const int iTaskToAvoid1, const int iTaskToAvoid2, const int iTaskToAvoid3, const int iTaskToSeek,
+                      const bool bUseInGroupDecisionMaker, int16 &iTaskType, int16 &iFacialTaskType) const;
+    int MakeDecision(const CPedGroup &pedGroup, const int iEventType, const int iEventSourceType, const bool bInVehicle,
+                     const int iTaskToAvoid1, const int iTaskToAvoid2, const int iTaskToAvoid3,
+                     const int iTaskToSeek) const;
     bool HasResponse(const CPed &ped, const int *pEventTypes, const int iNoOfEventTypes) const;
     void LoadEventIndices();
     int GetEventIndex(const int iEventType) const;
@@ -460,7 +477,8 @@ public:
     CDecisionMakerTypesFileLoader();
     ~CDecisionMakerTypesFileLoader();
     static void LoadDefaultDecisionMaker();
-    static int LoadDecisionMaker(const char *pFileName, const uint8 iType, const Bool8 bDecisionMakerForMission, int indexToReplace);
+    static int LoadDecisionMaker(const char *pFileName, const uint8 iType, const Bool8 bDecisionMakerForMission,
+                                 int indexToReplace);
     static bool LoadDecisionMaker(const char *pFileName, CDecisionMaker &decisionMaker);
     static void UnloadDecisionMaker(const int iDecisionMakerIndex);
     static void ReStart();
@@ -523,13 +541,19 @@ public:
     void AddTaskSecondaryDuck(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_DUCK); }
     void AddTaskSecondarySay(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_SAY); }
     void AddTaskSecondaryAttack(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_ATTACK); }
-    void AddTaskSecondaryFacialComplex(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_FACIAL_COMPLEX); }
-    void AddTaskSecondaryPartialAnim(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_PARTIAL_ANIM); }
+    void AddTaskSecondaryFacialComplex(CTask *pTask)
+    {
+        m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_FACIAL_COMPLEX);
+    }
+    void AddTaskSecondaryPartialAnim(CTask *pTask)
+    {
+        m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_PARTIAL_ANIM);
+    }
     void AddTaskSecondaryIK(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_IK); }
     void AddTaskSecondary(CTask *pTask, const int iType) { m_taskManager.SetTaskSecondary(pTask, iType); }
     CTask *GetTaskPhysResponse() const { return m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE); }
     CTask *GetTaskEventResponse() const
-{
+    {
         CTask *pTask = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_TEMP);
         return pTask ? pTask : m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP);
     }
@@ -540,7 +564,10 @@ public:
     CTask *GetTaskSecondaryDuck() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK); }
     CTask *GetTaskSecondarySay() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_SAY); }
     CTask *GetTaskSecondaryAttack() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK); }
-    CTask *GetTaskSecondaryFacialComplex() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_FACIAL_COMPLEX); }
+    CTask *GetTaskSecondaryFacialComplex() const
+    {
+        return m_taskManager.GetTaskSecondary(TASK_SECONDARY_FACIAL_COMPLEX);
+    }
     CTask *GetTaskSecondaryPartialAnim() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM); }
     CTask *GetTaskSecondaryIK() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_IK); }
     CTask *GetTaskSecondary(const int iType) const { return m_taskManager.GetTaskSecondary(iType); }
@@ -550,14 +577,20 @@ public:
     CTask *GetTaskDefaultSimplest() const;
     CTask *FindTaskActiveByType(const int iType) const { return m_taskManager.FindActiveTaskByType(iType); }
     CTask *FindTaskEventResponseByType(const int iType) const
-{
+    {
         CTask *pTask = m_taskManager.FindTaskByType(TASK_PRIMARY_EVENT_RESPONSE_TEMP, iType);
         if (!pTask)
             pTask = m_taskManager.FindTaskByType(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP, iType);
         return pTask;
     }
-    CTask *FindTaskPrimaryByType(const int iType) const { return m_taskManager.FindTaskByType(TASK_PRIMARY_PRIMARY, iType); }
-    CTask *FindTaskDefaultByType(const int iType) const { return m_taskManager.FindTaskByType(TASK_PRIMARY_DEFAULT, iType); }
+    CTask *FindTaskPrimaryByType(const int iType) const
+    {
+        return m_taskManager.FindTaskByType(TASK_PRIMARY_PRIMARY, iType);
+    }
+    CTask *FindTaskDefaultByType(const int iType) const
+    {
+        return m_taskManager.FindTaskByType(TASK_PRIMARY_DEFAULT, iType);
+    }
     CTask *FindTaskByType(const int iType) const;
     bool HasTaskSecondary(const CTask *pTask) const { return m_taskManager.HasTaskSecondary(pTask); }
     CTaskSimpleFight *GetTaskFighting() const;
@@ -575,13 +608,19 @@ public:
     void ClearTaskDuckSecondary();
     void ClearTasks(const bool bClearMainTask, const bool bClearSecondaryTask);
     void FlushImmediately(const bool bRestartDefaultTasks);
-    CEvent *AddEvent(CEvent &rEvent, const bool bForcePersistence) { return m_eventGroup.Add(rEvent, bForcePersistence); }
+    CEvent *AddEvent(CEvent &rEvent, const bool bForcePersistence)
+    {
+        return m_eventGroup.Add(rEvent, bForcePersistence);
+    }
     void RemoveEvent(CEvent *pEvent) { m_eventGroup.Remove(pEvent); }
     bool HasEventOfType(const CEvent *pEvent) const { return m_eventGroup.HasEventOfType(pEvent); }
     CEvent *GetEventOfType(const int iEventType) const { return m_eventGroup.GetEventOfType(iEventType); }
     bool HasEvent(const CEvent *pEvent) const { return m_eventGroup.HasEvent(pEvent); }
     void TickEvents() { m_eventGroup.TickEvents(); }
-    void RemoveInvalidEvents(bool bEverythingButScriptEvents) { m_eventGroup.RemoveInvalidEvents(bEverythingButScriptEvents); }
+    void RemoveInvalidEvents(bool bEverythingButScriptEvents)
+    {
+        m_eventGroup.RemoveInvalidEvents(bEverythingButScriptEvents);
+    }
     void ReorganiseEvents() { m_eventGroup.Reorganise(); }
     CEvent *GetHighestPriorityEvent() const { return m_eventGroup.GetHighestPriorityEvent(); }
     int GetCurrentEventType() const { return m_eventHandler.GetCurrentEventType(); }
@@ -611,7 +650,12 @@ public:
     void SetEffectInUse(C2dEffect *pEffect);
     bool IsAttractorScannerActivated() const;
     void PauseEffectScanner(int32);
-    void SetPedThreatScannerActivationState(const bool bActivatedEverywhere, const bool bActivatedInVehicle, const bool bActivatedDuringScriptCommands) { m_eventScanner.m_acquaintanceScanner.SetActivationState(bActivatedEverywhere, bActivatedInVehicle, bActivatedDuringScriptCommands); }
+    void SetPedThreatScannerActivationState(const bool bActivatedEverywhere, const bool bActivatedInVehicle,
+                                            const bool bActivatedDuringScriptCommands)
+    {
+        m_eventScanner.m_acquaintanceScanner.SetActivationState(bActivatedEverywhere, bActivatedInVehicle,
+                                                                bActivatedDuringScriptCommands);
+    }
     void SetHearingRange(const float fRange);
     void SetSeeingRange(const float fRange);
     bool IsInHearingRange(const CVector &vTarget) const;
@@ -620,7 +664,7 @@ public:
     float GetSenseRange() const { return CMaths::Max(m_fHearingRange, m_fSeeingRange); }
     float CanSeeEntityWithLights(const CEntity *pTargetEnt, bool bHasSeenEnt) const;
     void SetInformRespectedFriends(const float f, const int N)
-{
+    {
         m_fMaxInformFriendDistance = f;
         m_iMaxNumFriendsToInform = N;
     }

@@ -198,8 +198,10 @@ private:
     float GetFreqForPlayerEngineSound(cVehicleParams &vp, Int16 SoundType);
     float GetFreqForIdle(float fRatio);
     float GetVolForPlayerEngineSound(cVehicleParams &vp, Int16 SoundType);
-    float GetVehicleDriveWheelSkidValue(CVehicle *pVehicle, int32 WheelState, float fGasPedalAudioRevs, cTransmission *pTransmission, float fSpeed);
-    float GetVehicleNonDriveWheelSkidValue(CVehicle *pVehicle, int32 WheelState, cTransmission *pTransmission, float fSpeed);
+    float GetVehicleDriveWheelSkidValue(CVehicle *pVehicle, int32 WheelState, float fGasPedalAudioRevs,
+                                        cTransmission *pTransmission, float fSpeed);
+    float GetVehicleNonDriveWheelSkidValue(CVehicle *pVehicle, int32 WheelState, cTransmission *pTransmission,
+                                           float fSpeed);
     Bool8 IsAccInhibitedBackwards(cVehicleParams &vp);
     Bool8 IsAccInhibited(cVehicleParams &vp);
     Bool8 IsAccInhibitedForLowSpeed(cVehicleParams &vp);
@@ -222,7 +224,8 @@ private:
     void ProcessDummyHeli(cVehicleParams &vp);
     void ProcessAIHeli(cVehicleParams &vp);
     void ProcessDummySeaPlane(cVehicleParams &vp);
-    void ProcessGenericJet(Bool8 bEngineOn, cVehicleParams &vp, float fEngineSpeed, float fAccelRatio, float fBrakeRatio, float fStalledVolume, float fStalledFrequency);
+    void ProcessGenericJet(Bool8 bEngineOn, cVehicleParams &vp, float fEngineSpeed, float fAccelRatio,
+                           float fBrakeRatio, float fStalledVolume, float fStalledFrequency);
     void ProcessPlayerBicycle(cVehicleParams &vp);
     void ProcessDummyBicycle(cVehicleParams &vp);
     void PlayBicycleSound(Int16 SoundType, Int16 SlotID, Int16 SoundID, float Volume, float Frequency);
@@ -255,7 +258,8 @@ private:
     void ProcessPlayerGolfCart(cVehicleParams &vp);
     void ProcessPlayerCombine(cVehicleParams &vp);
     void ProcessEngineDamage(cVehicleParams &vp);
-    void UpdateGenericVehicleSound(Int16 SoundType, Int16 SlotID, Int16 BankID, Int16 SoundID, float fFrequency, float fVolume, float fRollOff);
+    void UpdateGenericVehicleSound(Int16 SoundType, Int16 SlotID, Int16 BankID, Int16 SoundID, float fFrequency,
+                                   float fVolume, float fRollOff);
     void ProcessMovingParts(cVehicleParams &vp);
     static Int16 RequestBankSlot(Int16 BankId);
     static void StoppedUsingBankSlot(Int16 AbsoluteBankSlotId);

@@ -170,7 +170,8 @@ public:
     void Flush();
     bool AddEvent(CEvent &rEvent);
     void Process();
-    void SetEventResponseTask(CPed *pPed, const bool bMain, const CTask &TaskMain, const bool bSecondary, const CTask &TaskSecondary, const int iSlot);
+    void SetEventResponseTask(CPed *pPed, const bool bMain, const CTask &TaskMain, const bool bSecondary,
+                              const CTask &TaskSecondary, const int iSlot);
     void SetScriptCommandTask(CPed *pPed, const CTask &Task);
     void SetDefaultTask(CPed *pPed, const CTask &Task);
     const CTask *GetTaskMain(CPed *pPed) const;
@@ -216,10 +217,14 @@ public:
     ~CGroupEventHandler();
     static CTaskAllocator *ComputeEventResponseTasks(const CEventGroupEvent &rEventGroupEvent, CPedGroup *pPedGroup);
 protected:
-    static CTaskAllocator *ComputeResponseLeaderEnteredCar(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponseLeaderExitedCar(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponsLeaderQuitEnteringCar(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponseLeaderEnterExit(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponseLeaderEnteredCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                           CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponseLeaderExitedCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                          CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponsLeaderQuitEnteringCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                               CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponseLeaderEnterExit(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                          CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponsePedThreat(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponsePedFriend(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponseSeenCop(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
@@ -227,19 +232,29 @@ protected:
     static CTaskAllocator *ComputeResponseSexyPed(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponseGunAimedAt(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponseShotFired(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponseDraggedOutCar(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponseVehicleDamage(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponseNewGangMember(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeResponsePlayerCommand(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponseDraggedOutCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                        CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponseVehicleDamage(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                        CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponseNewGangMember(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                        CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeResponsePlayerCommand(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                        CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponseDanger(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeLeanOnVehicleResponse(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
+    static CTaskAllocator *ComputeLeanOnVehicleResponse(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                        CPed *pOriginatorPed);
     static CTaskAllocator *ComputeResponseGather(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeMemberResponses(const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed);
-    static CTaskAllocator *ComputeKillThreatsBasicResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed, bool8 bDamageOriginator);
-    static CTaskAllocator *ComputeKillPlayerBasicResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed, bool8 bDamageOriginator);
-    static CTaskAllocator *ComputeFleePedResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed, bool8 bDamageOriginator);
-    static CTaskAllocator *ComputeStareResponse(CPedGroup *pPedGroup, CPed *pPedToStareAt, CPed *pOriginatorPed, int32 timeout, int32 timeoutBias);
-    static CTaskAllocator *ComputeHassleThreatResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed, const bool bBeAggressive);
+    static CTaskAllocator *ComputeKillThreatsBasicResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed,
+                                                           bool8 bDamageOriginator);
+    static CTaskAllocator *ComputeKillPlayerBasicResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed,
+                                                          bool8 bDamageOriginator);
+    static CTaskAllocator *ComputeFleePedResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed,
+                                                  bool8 bDamageOriginator);
+    static CTaskAllocator *ComputeStareResponse(CPedGroup *pPedGroup, CPed *pPedToStareAt, CPed *pOriginatorPed,
+                                                int32 timeout, int32 timeoutBias);
+    static CTaskAllocator *ComputeHassleThreatResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed,
+                                                       const bool bBeAggressive);
     static CTaskAllocator *ComputeHassleSexyPedResponse(CPedGroup *pPedGroup, CPed *pSexyPed, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeDoDealResponse(CPedGroup *pPedGroup, CPed *pFriendPed, CPed *pOriginatorPed);
     static CTaskAllocator *ComputeGreetResponse(CPedGroup *pPedGroup, CPed *pFriendPed, CPed *pOriginatorPed);
@@ -312,10 +327,17 @@ public:
     static const int ms_maxGangSize;
     CPedGroupPlacer();
     ~CPedGroupPlacer();
-    bool PlaceGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos, const int iDefaultTaskAllocatorType) const;
-    static int ComputeRandomisedGangSize() { return ms_minGangSize + (int)(CGeneral::GetRandomNumber16() / 65536.0f * (ms_maxGangSize - ms_minGangSize)); }
+    bool PlaceGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
+                    const int iDefaultTaskAllocatorType) const;
+    static int ComputeRandomisedGangSize()
+    {
+        return ms_minGangSize + (int)(CGeneral::GetRandomNumber16() / 65536.0f * (ms_maxGangSize - ms_minGangSize));
+    }
 private:
-    bool PlaceFormationGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos, const int iDefaultTaskAllocatorType) const;
-    bool PlaceChatGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vCentrePos, const int iDefaultTaskAllocatorType) const;
-    bool PlaceRandomGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vCentrePos, const int iDefaultTaskAllocatorType) const;
+    bool PlaceFormationGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
+                             const int iDefaultTaskAllocatorType) const;
+    bool PlaceChatGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vCentrePos,
+                        const int iDefaultTaskAllocatorType) const;
+    bool PlaceRandomGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vCentrePos,
+                          const int iDefaultTaskAllocatorType) const;
 };

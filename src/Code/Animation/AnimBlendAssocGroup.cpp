@@ -92,7 +92,8 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName)
     m_numAssociations = m_pAnimBlock->m_numAnims;
 }
 
-void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, const char *pAnimNames, const char *pModelNames, int32 iElementSize)
+void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, const char *pAnimNames,
+                                              const char *pModelNames, int32 iElementSize)
 {
     int32 i, j;
 
@@ -171,7 +172,8 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, RpClum
     m_numAssociations = m_pAnimBlock->m_numAnims;
 }
 
-void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, RpClump *pClump, const char **ppRequiredAnims, int32 num)
+void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName, RpClump *pClump, const char **ppRequiredAnims,
+                                              int32 num)
 {
     DestroyAssociations();
 

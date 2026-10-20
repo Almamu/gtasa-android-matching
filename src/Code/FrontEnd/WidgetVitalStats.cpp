@@ -33,7 +33,8 @@ void CWidgetVitalStats::Draw()
     if (m_Color.alpha == 0)
         return;
 
-    eWeaponType CurrentWeaponType = FindPlayerPed(-1) ? FindPlayerPed(-1)->GetWeapon()->GetWeaponType() : WEAPONTYPE_UNARMED;
+    eWeaponType CurrentWeaponType =
+        FindPlayerPed(-1) ? FindPlayerPed(-1)->GetWeapon()->GetWeaponType() : WEAPONTYPE_UNARMED;
 
     if (CurrentWeaponType == WEAPONTYPE_TEC9)
         CurrentWeaponType = WEAPONTYPE_MICRO_UZI;
@@ -117,8 +118,7 @@ void CWidgetVitalStats::Draw()
     sprintf(gString, "DAY_%d", CClock::CurrentDay);
     GxtChar *gxtDayName = TheText.Get(gString);
 
-    CFont::PrintString(RectTitle.right - fEdge, RectTitle.GetCenter().y - CFont::GetHeight(false) * 0.5f,
-                       gxtDayName);
+    CFont::PrintString(RectTitle.right - fEdge, RectTitle.GetCenter().y - CFont::GetHeight(false) * 0.5f, gxtDayName);
     CFont::RenderFontBuffer();
 
     CRect RectItems(RectClient.left + fEdge, RectClient.bottom + fEdge, RectClient.right - fEdge,
@@ -152,8 +152,8 @@ void CWidgetVitalStats::Draw()
         {
             int nWeaponStatIndex = CWeaponInfo::GetSkillStatIndex(CurrentWeaponType);
 
-            float fWeaponStatIncrement = CStats::StatReactionValue[nWeaponStatIndex - 23] *
-                                         CStats::StatReactionValue[nWeaponStatIndex - 57];
+            float fWeaponStatIncrement =
+                CStats::StatReactionValue[nWeaponStatIndex - 23] * CStats::StatReactionValue[nWeaponStatIndex - 57];
             float fSkillRatio = CStats::GetStatValue(nWeaponStatIndex);
 
             if (fSkillRatio > 999.0f)
@@ -173,8 +173,7 @@ void CWidgetVitalStats::Draw()
         CFont::PrintString(RectItems.left, fTop, TheText.Get(pszStrings[ndx]));
 
         CSprite2d::DrawBarChart((int)(RectItems.left + RectItems.Width() * 0.55f), (int)(fTop + 2.0f),
-                                (int)(RectItems.Width() * 0.44f), (int)(CFont::GetHeight(false) - 2.0f),
-                                fBarChartValue, 0, false, true, CRGBA(200, 200, 200, fAlpha * 255.0f),
-                                CRGBA(0, 0, 0, 0));
+                                (int)(RectItems.Width() * 0.44f), (int)(CFont::GetHeight(false) - 2.0f), fBarChartValue,
+                                0, false, true, CRGBA(200, 200, 200, fAlpha * 255.0f), CRGBA(0, 0, 0, 0));
     }
 }

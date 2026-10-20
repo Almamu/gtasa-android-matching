@@ -39,6 +39,8 @@ public:
     static void Clear();
     static void Update();
     static void Render();
-    static void RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, bool *pMuddy, bool *pBloody, float Width);
-    static void RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, eSkidmarkType Type, bool *pBloody, float Width);
+    static void RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, bool *pMuddy,
+                            bool *pBloody, float Width);
+    static void RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, eSkidmarkType Type,
+                            bool *pBloody, float Width);
 };

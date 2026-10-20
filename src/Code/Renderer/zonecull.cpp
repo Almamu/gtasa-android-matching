@@ -29,25 +29,25 @@ void CCullZones::Update()
 
     switch (CTimer::m_FrameCounter & 7)
     {
-        case 2:
-            TestCoors = *TheCamera.GetGameCamPosition();
+    case 2:
+        TestCoors = *TheCamera.GetGameCamPosition();
 
-            CurrentFlags_Camera = FindAttributesForCoors(TestCoors);
-            break;
+        CurrentFlags_Camera = FindAttributesForCoors(TestCoors);
+        break;
 
-        case 6:
-            TestCoors = FindPlayerCoors(-1);
+    case 6:
+        TestCoors = FindPlayerCoors(-1);
 
-            CurrentFlags_Player = FindAttributesForCoors(TestCoors);
+        CurrentFlags_Player = FindAttributesForCoors(TestCoors);
 
-            if ((CurrentFlags_Player & 0x1000) && !bMilitaryZonesDisabled)
+        if ((CurrentFlags_Player & 0x1000) && !bMilitaryZonesDisabled)
+        {
+            if (FindPlayerPed(-1)->IsAlive() == true)
             {
-                if (FindPlayerPed(-1)->IsAlive() == true)
-                {
-                    FindPlayerPed(-1)->SetWantedLevelNoDrop(5);
-                }
+                FindPlayerPed(-1)->SetWantedLevelNoDrop(5);
             }
-            break;
+        }
+        break;
     }
 }
 

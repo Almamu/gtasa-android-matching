@@ -55,7 +55,9 @@ public:
     void DisableEffectsLoading();
     void EnableEffectsLoading();
     void ReportFrontendAudioEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fFrequencyScaling);
-    void ReportCollision(CEntity *pEntityA, CEntity *pEntityB, UInt8 SurfaceA, UInt8 SurfaceB, CVector &vPosition, CVector *pvNormal, float fImpulseMagnitude, float fRelVelSqr, Bool8 bForceOneShot, Bool8 bForceLooping);
+    void ReportCollision(CEntity *pEntityA, CEntity *pEntityB, UInt8 SurfaceA, UInt8 SurfaceB, CVector &vPosition,
+                         CVector *pvNormal, float fImpulseMagnitude, float fRelVelSqr, Bool8 bForceOneShot,
+                         Bool8 bForceLooping);
     void ReportBulletHit(CEntity *pHitEntity, UInt8 HitSurface, CVector &vPosition, float fAngleOfIncidence);
     void ReportObjectDestruction(CEntity *pEntity);
     void ReportGlassCollisionEvent(tAudioEvent AudioEvent, CVector &vPosition);
@@ -113,7 +115,9 @@ public:
     void ReportMissionAudioEvent(UInt16 Event, CPed *pPed);
     void ReportMissionAudioEvent(UInt16 Event, CVehicle *pVehicle);
     void ReportMissionAudioEvent(UInt16 Event, CPhysical *pPhysical, float fVolumeOffsetdB, float fFrequencyScaling);
-    void SayPedless(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, CEntity *pEntityAttachedTo, UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
+    void SayPedless(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, CEntity *pEntityAttachedTo,
+                    UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible,
+                    Bool8 bFrontEnd);
     void DisablePoliceScanner(Bool8 bCurtail, Bool8 bInstantCurtail);
     void EnablePoliceScanner();
     void StopPoliceScanner(Bool8 bInstantStop);

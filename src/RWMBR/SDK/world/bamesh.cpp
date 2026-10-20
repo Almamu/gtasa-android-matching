@@ -148,17 +148,15 @@ RwBool _rpBuildMeshDestroy(RpBuildMesh *mesh)
 
 RwBool _rpMeshDestroy(RpMeshHeader *mesh)
 {
-    if (mesh->flags != 0 ||
-        mesh->numMeshes != 0 ||
-        mesh->serialNum != 0 ||
-        mesh->totalIndicesInMesh != 0 ||
+    if (mesh->flags != 0 || mesh->numMeshes != 0 || mesh->serialNum != 0 || mesh->totalIndicesInMesh != 0 ||
         mesh->firstMeshOffset != 0)
         _rpMeshHeaderDestroy(mesh);
 
     return TRUE;
 }
 
-RpBuildMesh *_rpBuildMeshAddTriangle(RpBuildMesh *mesh, RpMaterial *material, RwInt32 vert1, RwInt32 vert2, RwInt32 vert3)
+RpBuildMesh *_rpBuildMeshAddTriangle(RpBuildMesh *mesh, RpMaterial *material, RwInt32 vert1, RwInt32 vert2,
+                                     RwInt32 vert3)
 {
     if (mesh->numTriangles >= mesh->triangleBufferSize)
     {
@@ -206,7 +204,8 @@ RpMeshHeader *_rpMeshHeaderForAllMeshes(RpMeshHeader *meshHeader, RpMeshCallBack
     return meshHeader;
 }
 
-RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStream *stream, const RpMaterialList *matList)
+RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStream *stream,
+                       const RpMaterialList *matList)
 {
     binMeshHeader bmh;
     RwUInt32 numMeshes;
@@ -239,7 +238,8 @@ RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStr
             meshIndices = mesh->indices;
             numIndices = mesh->numIndices;
 
-            if (((const RwObject *)object)->type == rpGEOMETRY && (((const RpGeometry *)object)->flags & rpGEOMETRYNATIVE))
+            if (((const RwObject *)object)->type == rpGEOMETRY &&
+                (((const RpGeometry *)object)->flags & rpGEOMETRYNATIVE))
                 RwStreamWrite(stream, meshIndices, numIndices * sizeof(RxVertexIndex));
             else
             {
@@ -359,7 +359,8 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
                 mesh->indexOffset = 0;
 
                 if (((const RwObject *)object)->type == rpGEOMETRY ||
-                    (((const RwObject *)object)->type == rpWORLD && !(((const RpWorld *)object)->flags & rpWORLDNATIVE)))
+                    (((const RwObject *)object)->type == rpWORLD &&
+                     !(((const RpWorld *)object)->flags & rpWORLDNATIVE)))
                 {
                     RwUInt32 remainingIndices = mesh->numIndices;
 
@@ -401,15 +402,18 @@ RpMeshHeader *_rpMeshRead(RwStream *stream, const void *object, const RpMaterial
 
 RwInt32 _rpMeshSize(const RpMeshHeader *meshHeader, const void *object)
 {
-    bool isNative = ((const RwObject *)object)->type == rpGEOMETRY && (((const RpGeometry *)object)->flags & rpGEOMETRYNATIVE);
+    bool isNative =
+        ((const RwObject *)object)->type == rpGEOMETRY && (((const RpGeometry *)object)->flags & rpGEOMETRYNATIVE);
 
     if (((const RwObject *)object)->type == rpWORLD && (((const RpWorld *)object)->flags & rpWORLDNATIVE))
         return sizeof(binMeshHeader) + sizeof(binMesh) * meshHeader->numMeshes;
 
     if (isNative)
-        return sizeof(binMeshHeader) + sizeof(binMesh) * meshHeader->numMeshes + sizeof(RxVertexIndex) * meshHeader->totalIndicesInMesh;
+        return sizeof(binMeshHeader) + sizeof(binMesh) * meshHeader->numMeshes +
+               sizeof(RxVertexIndex) * meshHeader->totalIndicesInMesh;
 
-    return sizeof(binMeshHeader) + sizeof(binMesh) * meshHeader->numMeshes + sizeof(RwUInt32) * meshHeader->totalIndicesInMesh;
+    return sizeof(binMeshHeader) + sizeof(binMesh) * meshHeader->numMeshes +
+           sizeof(RwUInt32) * meshHeader->totalIndicesInMesh;
 }
 
 RwInt16 _rpMeshGetNextSerialNumber()

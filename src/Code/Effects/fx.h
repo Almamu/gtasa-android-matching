@@ -41,7 +41,8 @@ private:
     int32 m_randomizer;
     FxQuality_e m_fxQuality;
 public:
-    void AddSparks(CVector &pos, CVector &dir, float speed, int32 num, CVector vecMoveSpeed, bool8 useGravity, float sparkSpread, float lifeMult);
+    void AddSparks(CVector &pos, CVector &dir, float speed, int32 num, CVector vecMoveSpeed, bool8 useGravity,
+                   float sparkSpread, float lifeMult);
     void AddGlass(CVector &pos, RwRGBA &col, float sizeScale, int32 num);
     void SetFxQuality(FxQuality_e fxQuality);
     FxQuality_e GetFxQuality();

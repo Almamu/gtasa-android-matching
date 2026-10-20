@@ -56,7 +56,11 @@ public:
     void ReportMissionAudioEvent(UInt16 Event, CPhysical *pPhysical, float fVolumeOffsetdB, float fFrequencyScaling);
     tMissionSlotSettings *GetMissionSettings(int);
 private:
-    void ProcessMissionAudioEvent(UInt16 Event, CVector &vPosition, CPhysical *pPhysical, float fVolumeOffsetdB, float fFrequencyScaling);
-    void PlayResidentSoundEvent(Int16 BankSlotID, Int16 BankID, Int16 SoundID, UInt16 Event, CVector &vPosition, CPhysical *pPhysical, float fVolumeOffsetdB, float fFrequencyScaling, Int16 StartPercentage, float fRolloff);
-    void PlayMissionBankSound(UInt16 Event, CVector &vPosition, CPhysical *pPhysical, Int16 SoundID, UInt8 Slot, Bool8 bInhibitOverlap, float fVolumeOffsetdB, float fRolloff, float fFrequencyScaling);
+    void ProcessMissionAudioEvent(UInt16 Event, CVector &vPosition, CPhysical *pPhysical, float fVolumeOffsetdB,
+                                  float fFrequencyScaling);
+    void PlayResidentSoundEvent(Int16 BankSlotID, Int16 BankID, Int16 SoundID, UInt16 Event, CVector &vPosition,
+                                CPhysical *pPhysical, float fVolumeOffsetdB, float fFrequencyScaling,
+                                Int16 StartPercentage, float fRolloff);
+    void PlayMissionBankSound(UInt16 Event, CVector &vPosition, CPhysical *pPhysical, Int16 SoundID, UInt8 Slot,
+                              Bool8 bInhibitOverlap, float fVolumeOffsetdB, float fRolloff, float fFrequencyScaling);
 };

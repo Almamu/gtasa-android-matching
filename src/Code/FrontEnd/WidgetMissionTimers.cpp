@@ -96,22 +96,54 @@ void CWidgetMissionTimers::Draw()
 
                 switch (nLbs)
                 {
-                    case 40: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_8")); break;
-                    case 60: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_9")); break;
-                    case 80: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_10")); break;
-                    case 100: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_11")); break;
-                    case 120: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_12")); break;
-                    case 160: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_13")); break;
-                    case 200: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_14")); break;
-                    case 240: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_15")); break;
-                    case 280: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_16")); break;
-                    case 320: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_17")); break;
-                    case 20: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_26")); break;
-                    case 30: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_27")); break;
-                    case 50: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_29")); break;
-                    case 70: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_31")); break;
-                    case 90: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_33")); break;
-                    case 110: GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_35")); break;
+                case 40:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_8"));
+                    break;
+                case 60:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_9"));
+                    break;
+                case 80:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_10"));
+                    break;
+                case 100:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_11"));
+                    break;
+                case 120:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_12"));
+                    break;
+                case 160:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_13"));
+                    break;
+                case 200:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_14"));
+                    break;
+                case 240:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_15"));
+                    break;
+                case 280:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_16"));
+                    break;
+                case 320:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_17"));
+                    break;
+                case 20:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_26"));
+                    break;
+                case 30:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_27"));
+                    break;
+                case 50:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_29"));
+                    break;
+                case 70:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_31"));
+                    break;
+                case 90:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_33"));
+                    break;
+                case 110:
+                    GxtCharStrcpy(GxtRightRowString[nRows], TheText.Get("GYM1_35"));
+                    break;
                 }
             }
             else
@@ -170,8 +202,8 @@ void CWidgetMissionTimers::Draw()
                               fAlpha * RowTextColor[ndx].alpha));
         CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
         CFont::SetOrientation(1);
-        CFont::PrintString(fPadding + m_RectScreen.left,
-                           fCellHeight * 0.5f + fTop - CFont::GetHeight(false) * 0.5f, GxtLeftRowString[ndx]);
+        CFont::PrintString(fPadding + m_RectScreen.left, fCellHeight * 0.5f + fTop - CFont::GetHeight(false) * 0.5f,
+                           GxtLeftRowString[ndx]);
 
         if (GxtRightRowString[ndx][0])
         {

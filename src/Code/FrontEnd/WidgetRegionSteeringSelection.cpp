@@ -30,12 +30,11 @@ void CWidgetRegionSteeringSelection::BuildRects()
     float fClientHeight = m_RectScreen.Height() - 4.0f;
     float fGap = 1.0f;
 
-    mTitle = CRect(m_RectScreen.left, m_RectScreen.bottom, m_RectScreen.right,
-                   m_RectScreen.bottom + fClientHeight * 0.175f);
-    mInfo = CRect(m_RectScreen.left, mTitle.top + fGap, m_RectScreen.right,
-                  mTitle.top + fGap + fClientHeight * 0.1f);
-    mAnalogSelection = CRect(m_RectScreen.left, mInfo.top + fGap, m_RectScreen.right,
-                             mInfo.top + fGap + fClientHeight * 0.275f);
+    mTitle =
+        CRect(m_RectScreen.left, m_RectScreen.bottom, m_RectScreen.right, m_RectScreen.bottom + fClientHeight * 0.175f);
+    mInfo = CRect(m_RectScreen.left, mTitle.top + fGap, m_RectScreen.right, mTitle.top + fGap + fClientHeight * 0.1f);
+    mAnalogSelection =
+        CRect(m_RectScreen.left, mInfo.top + fGap, m_RectScreen.right, mInfo.top + fGap + fClientHeight * 0.275f);
     mDigitalSelection = CRect(m_RectScreen.left, mAnalogSelection.top + fGap, m_RectScreen.right,
                               mAnalogSelection.top + fGap + fClientHeight * 0.225f);
     mFlickSelection = CRect(m_RectScreen.left, mDigitalSelection.top + fGap, m_RectScreen.right,
@@ -133,12 +132,12 @@ void CWidgetRegionSteeringSelection::Draw()
             CFont::SetScale(fTextScale);
         }
 
-        CFont::PrintString(mAnalogSelection.left + fEdge,
-                           mAnalogSelection.bottom + mAnalogSelection.Height() * 0.1f, TheText.Get("STR_A"));
+        CFont::PrintString(mAnalogSelection.left + fEdge, mAnalogSelection.bottom + mAnalogSelection.Height() * 0.1f,
+                           TheText.Get("STR_A"));
         CFont::RenderFontBuffer();
 
-        CFont::PrintString(mDigitalSelection.left + fEdge,
-                           mDigitalSelection.bottom + mDigitalSelection.Height() * 0.1f, TheText.Get("STR_B"));
+        CFont::PrintString(mDigitalSelection.left + fEdge, mDigitalSelection.bottom + mDigitalSelection.Height() * 0.1f,
+                           TheText.Get("STR_B"));
         CFont::RenderFontBuffer();
 
         CFont::PrintString(mFlickSelection.left + fEdge, mFlickSelection.bottom + mFlickSelection.Height() * 0.1f,
@@ -172,16 +171,16 @@ void CWidgetRegionSteeringSelection::Draw()
 
         CFont::SetColor(CRGBA(128, 128, 128, fAlpha * 255.0f));
 
-        CFont::PrintString(mAnalogSelection.left + fEdge,
-                           mAnalogSelection.bottom + mAnalogSelection.Height() * 0.395f, TheText.Get("STR_ANA"));
+        CFont::PrintString(mAnalogSelection.left + fEdge, mAnalogSelection.bottom + mAnalogSelection.Height() * 0.395f,
+                           TheText.Get("STR_ANA"));
         CFont::RenderFontBuffer();
 
         CFont::PrintString(mDigitalSelection.left + fEdge,
                            mDigitalSelection.bottom + mDigitalSelection.Height() * 0.395f, TheText.Get("STR_BUT"));
         CFont::RenderFontBuffer();
 
-        CFont::PrintString(mFlickSelection.left + fEdge,
-                           mFlickSelection.bottom + mFlickSelection.Height() * 0.395f, TheText.Get("STR_FLI"));
+        CFont::PrintString(mFlickSelection.left + fEdge, mFlickSelection.bottom + mFlickSelection.Height() * 0.395f,
+                           TheText.Get("STR_FLI"));
         CFont::RenderFontBuffer();
 
         DrawButtons();
@@ -208,8 +207,7 @@ void CWidgetRegionSteeringSelection::DrawButtons()
     float fPadding = mDigitalSelection.Width() * 0.035f;
 
     CRect RectRight(mDigitalSelection.right - fPadding - fButtonScale * 2.0f,
-                    mDigitalSelection.GetCenter().y - fButtonScale,
-                    mDigitalSelection.right - fPadding,
+                    mDigitalSelection.GetCenter().y - fButtonScale, mDigitalSelection.right - fPadding,
                     mDigitalSelection.GetCenter().y + fButtonScale);
 
     mSpriteRight.Draw(RectRight, CRGBA(255, 255, 255, fAlpha * 255.0f));
@@ -227,18 +225,14 @@ void CWidgetRegionSteeringSelection::DrawButtons()
 
     fButtonScale = mDigitalSelection.Height() * 0.26f;
 
-    RectRight = CRect(fCenterX - fButtonScale,
-                      mFlickSelection.GetCenter().y - fButtonScale,
-                      fCenterX + fButtonScale,
+    RectRight = CRect(fCenterX - fButtonScale, mFlickSelection.GetCenter().y - fButtonScale, fCenterX + fButtonScale,
                       mFlickSelection.GetCenter().y + fButtonScale);
 
     fCenterX = RectLeft.GetCenter().x;
 
     mSpriteArrow.DrawRotated(RectRight, 0.0f, CRGBA(255, 255, 255, fAlpha * 255.0f));
 
-    RectLeft = CRect(fCenterX - fButtonScale,
-                     mFlickSelection.GetCenter().y - fButtonScale,
-                     fCenterX + fButtonScale,
+    RectLeft = CRect(fCenterX - fButtonScale, mFlickSelection.GetCenter().y - fButtonScale, fCenterX + fButtonScale,
                      mFlickSelection.GetCenter().y + fButtonScale);
 
     mSpriteArrow.DrawRotated(RectLeft, 3.14f, CRGBA(255, 255, 255, fAlpha * 255.0f));
@@ -248,9 +242,7 @@ void CWidgetRegionSteeringSelection::DrawButtons()
 
     fCenterX = (RectLeft.GetCenter().x + RectRight.GetCenter().x) * 0.5f;
 
-    CRect RectAnalog(fCenterX - fAnalogScale,
-                     mAnalogSelection.GetCenter().y - fAnalogScale,
-                     fCenterX + fAnalogScale,
+    CRect RectAnalog(fCenterX - fAnalogScale, mAnalogSelection.GetCenter().y - fAnalogScale, fCenterX + fAnalogScale,
                      mAnalogSelection.GetCenter().y + fAnalogScale);
 
     mSpriteCircle.Draw(RectAnalog, CRGBA(255, 255, 255, fAlpha * 255.0f));
@@ -292,8 +284,7 @@ void CWidgetRegionSteeringSelection::Update()
     {
         if (IsTouched(NULL) == true)
         {
-            if (m_nInitialSelection == 0 &&
-                mAnalogSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
+            if (m_nInitialSelection == 0 && mAnalogSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))
                 m_nCurrentSelection = 0;
             else if (m_nInitialSelection == 1 &&
                      mDigitalSelection.IsInside(CTouchInterface::GetTouchPosition(m_nTouchIndex)))

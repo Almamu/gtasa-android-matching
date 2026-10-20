@@ -314,15 +314,20 @@ public:
     void SetupRender();
     void ResetAfterRender();
     virtual void DeleteRwObject();  // vtable 9
-    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol, bool &bForceBuildingCol, bool &bForceSoftCol);  // vtable 16
-    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed);  // vtable 17
+    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely,
+                                                bool &bSkipCol, bool &bForceBuildingCol,
+                                                bool &bForceSoftCol);  // vtable 16
+    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed,
+                                                  bool &bDoPreCheckAtHalfSpeed);  // vtable 17
     virtual void ProcessControlCollisionCheck(bool bDoMovement) {}  // vtable 24
     Bool8 CanBeDeleted() const;
     virtual void ProcessControlInputs(uint8 CtrlNum) {}  // vtable 25
     virtual void GetComponentWorldPosition(int32 component, CVector &posn) {}  // vtable 26
     virtual bool IsComponentPresent(int32 component) const { return false; }  // vtable 27
-    virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample) {}  // vtable 28
-    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId, uint32 nAnimId, float fCurrTime);  // vtable 29
+    virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample) {
+    }  // vtable 28
+    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId, uint32 nAnimId,
+                                 float fCurrTime);  // vtable 29
     virtual float GetDooorAngleOpenRatio(const eDoors doorId) const;  // vtable 30
     virtual bool IsDoorReady(eDoors DoorID) const { return false; }  // vtable 31
     virtual bool IsDoorFullyOpen(eDoors DoorID) const { return false; }  // vtable 32
@@ -339,7 +344,9 @@ public:
     virtual bool IsOpenTopCar() const { return false; }  // vtable 40
     virtual void RemoveRefsToVehicle(CEntity *pEntity) {}  // vtable 41
     virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {}  // vtable 42
-    virtual void BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnStuff, bool bNoExplosion, bool bMakeSound) {}  // vtable 43
+    virtual void BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnStuff, bool bNoExplosion, bool bMakeSound)
+    {
+    }  // vtable 43
     virtual bool SetUpWheelColModel(CColModel *pColModel) { return false; }  // vtable 44
     virtual bool BurstTyre(uint8 nWheelPieceType, bool bApplyForce) { return false; }  // vtable 45
     virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset) { return false; }  // vtable 46
@@ -356,7 +363,10 @@ public:
     virtual void Fix() {}  // vtable 51
     virtual void SetupDamageAfterLoad() {}  // vtable 52
     virtual void DoBurstAndSoftGroundRatios() {}  // vtable 53
-    virtual float GetHeightAboveRoad() const { return -CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().z; }  // vtable 54
+    virtual float GetHeightAboveRoad() const
+    {
+        return -CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBoxMin().z;
+    }  // vtable 54
     virtual void PlayCarHorn() {}  // vtable 55
     virtual int GetNumContactWheels() { return 4; }  // vtable 56
     void ProcessDelayedExplosion();
@@ -390,7 +400,8 @@ public:
     bool IsDriver(int iModelIndex) const;
     void UpdatePassengerList();
     CPed *PickRandomPassenger();
-    float ProcessWheelRotation(tWheelState WheelState, const CVector &vecForward, const CVector &WheelSpeed, float fRadius);
+    float ProcessWheelRotation(tWheelState WheelState, const CVector &vecForward, const CVector &WheelSpeed,
+                               float fRadius);
     void SetCollisionLighting(uint8 light);
     void UpdateLightingFromStoredPolys();
     void CalculateLightingFromCollision();
@@ -401,12 +412,18 @@ public:
     bool CanUseCameraHeightSetting();
     Bool8 CanVehicleBeDamaged(CEntity *pInflictor, eWeaponType WeaponUsed, Bool8 *pBeingShotAt);
     void InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed, float damage, CVector Pos);
-    virtual void VehicleDamage(float fWeaponHitImpulse, uint16 nWeaponHitPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos, CVector *pVecDamageNormal, eWeaponType weaponType) {}  // vtable 57
+    virtual void VehicleDamage(float fWeaponHitImpulse, uint16 nWeaponHitPieceType, CEntity *pDamageEntity,
+                               CVector *pVecDamagePos, CVector *pVecDamageNormal, eWeaponType weaponType)
+    {
+    }  // vtable 57
     Bool8 IsUpsideDown() const;
     Bool8 IsOnItsSide() const;
     Bool8 UsesSiren() const;
     bool8 CarHasRoof() const;
-    bool UsesTandemSeating() const { return GetBaseVehicleType() == VEHICLE_TYPE_BIKE || (pHandling->mFlags & MF_TANDEM_SEATING); }
+    bool UsesTandemSeating() const
+    {
+        return GetBaseVehicleType() == VEHICLE_TYPE_BIKE || (pHandling->mFlags & MF_TANDEM_SEATING);
+    }
     void SetCarDoorLocks(eCarLockState NewLockState) { m_eDoorLockState = NewLockState; }
     Bool8 CanPedOpenLocks(const CPed *pEnteringPed) const;
     Bool8 CanDoorsBeDamaged() const;
@@ -414,7 +431,10 @@ public:
     virtual bool CanPedStepOutCar(bool bIgnoreSpeedCheck) const;  // vtable 58
     virtual bool CanPedJumpOutCar(CPed *pPed) const;  // vtable 59
     bool IsSphereTouchingVehicle(float CenterX, float CenterY, float CenterZ, float Radius);
-    bool IsAlarmActivated() const { return CarAlarmState != 0 && CarAlarmState != 0xffff && GetStatus() != STATUS_WRECKED; }
+    bool IsAlarmActivated() const
+    {
+        return CarAlarmState != 0 && CarAlarmState != 0xffff && GetStatus() != STATUS_WRECKED;
+    }
     void ProcessCarAlarm();
     void DoFixedMachineGuns();
     bool IsVehicleNormal() const;
@@ -424,15 +444,18 @@ public:
     bool ShufflePassengersToMakeSpace();
     void SetCanBeDamaged(bool DamageFlag) { m_nVehicleFlags.bCanBeDamaged = DamageFlag; }
     void ExtinguishCarFire();
-    void FlyingControl(eFlightModel nType, float fYawControl, float fPitchControl, float fRollControl, float fThrottleControl);
+    void FlyingControl(eFlightModel nType, float fYawControl, float fPitchControl, float fRollControl,
+                       float fThrottleControl);
     float HeightAboveCeiling(float Height, eFlightModel nType);
     bool DoBladeCollision(CVector vecPos, CMatrix &mat, int16 nAxisDirn, float fRadius, float fImpactMult);
     bool BladeColSectorList(CPtrList &list, CColModel &TestColModel, CMatrix &mat, int16 nAxis, float fImpactMult);
     static void SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha);
     void SetComponentVisibility(RwFrame *pFrame, uint32 flag);
     void SetComponentRotation(RwFrame *pFrame, int32 nAxis, float fAngle, bool bSetRotate);
-    void SetTransmissionRotation(RwFrame *pFrame, float fHeightLeft, float fHeightRight, CVector vecWheelPos, bool bFrontAxle);
-    void ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrevVolume, bool bBoatHasHitWall, bool bBoatGrounded);
+    void SetTransmissionRotation(RwFrame *pFrame, float fHeightLeft, float fHeightRight, CVector vecWheelPos,
+                                 bool bFrontAxle);
+    void ProcessBoatControl(tBoatHandlingData *pBoatHandling, float &fPrevVolume, bool bBoatHasHitWall,
+                            bool bBoatGrounded);
     void ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float fVolumeUnderWater);
     void DoBoatSplashes(float fForceMag);
     void SetEngineOn(bool bValue) { m_nVehicleFlags.bEngineOn = bValue && !m_nVehicleFlags.bEngineBroken; }
@@ -442,18 +465,23 @@ public:
     eVehicleAppearance GetVehicleAppearance() const;
     void AddDamagedVehicleParticles();
     void MakeDirty(CColPoint &WheelColPoint);
-    bool32 AddWheelDirtAndWater(CColPoint &WheelColPoint, bool32 bProduceWheelDrops, bool8 bWheelsSpinning, bool8 bWheelInWater);
+    bool32 AddWheelDirtAndWater(CColPoint &WheelColPoint, bool32 bProduceWheelDrops, bool8 bWheelsSpinning,
+                                bool8 bWheelInWater);
     void AddWaterSplashParticles();
     void AddExhaustParticles();
-    uint32 AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelStatus, float fSusRatio, float fSpeed, CColPoint *pColPoint, CVector *pVecPos, float fOutsideVec, int32 nWheelIndex, uint32 nSkidmarkType, bool *pBloody, uint32 nOptionFlags);
+    uint32 AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelStatus, float fSusRatio, float fSpeed,
+                                   CColPoint *pColPoint, CVector *pVecPos, float fOutsideVec, int32 nWheelIndex,
+                                   uint32 nSkidmarkType, bool *pBloody, uint32 nOptionFlags);
     bool8 GetVehicleLightsStatus();
     bool8 DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRight, bool8 forcedOff);
     void DoHeadLightBeam(int32 lightId, CMatrix &matVehicle, bool8 isRight);
     void DoHeadLightReflectionSingle(CMatrix &matVehicle, bool8 isRight);
     void DoHeadLightReflectionTwin(CMatrix &matVehicle);
     void DoHeadLightReflection(CMatrix &matVehicle, uint32 nLightFlags, bool8 doLeft, bool8 doRight);
-    bool8 DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRight, bool8 forcedOff, uint32 nLightFlags, bool8 lightsOn);
-    void DoReverseLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRight, bool8 forcedOff, uint32 nLightFlags, bool8 lightsOn);
+    bool8 DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRight, bool8 forcedOff, uint32 nLightFlags,
+                            bool8 lightsOn);
+    void DoReverseLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRight, bool8 forcedOff, uint32 nLightFlags,
+                              bool8 lightsOn);
     void DoVehicleLights(CMatrix &matVehicle, uint32 nLightFlags);
     bool GetSpecialColModel();
     int32 AddVehicleUpgrade(int32 modelId);
@@ -533,10 +561,18 @@ public:
 protected:
     bool8 CustomCarPlate_TextureCreate(CVehicleModelInfo *pModelInfo);
     void CustomCarPlate_TextureDestroy();
-    void ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vecSpeed, CVector &vecOffset, int32 nNoOfContactWheels, float fDriveAcceleration, float fDriveDeceleration, float fAdhesiveLimit, char WheelNum, float *pWheelPitchIncrement, tWheelState *pWheelState, uint16 nWheelDamage);
-    void ProcessBikeWheel(CVector &vecForward, CVector &vecRight, CVector &vecSpeed, CVector &vecOffset, int32 nNoOfContactWheels, float fDriveAcceleration, float fDriveDeceleration, float fAdhesiveLimit, float fSideAdhesiveMult, char WheelNum, float *pWheelPitchIncrement, tWheelState *pWheelState, eBikeWheelSpecial WheelSp, uint16 nWheelDamage);
-    RpAtomic *CreateUpgradeAtomic(CBaseModelInfo *pUpgradeModel, const UpgradePosnDesc *pUpgradeDesc, RwFrame *pParentFrame, bool bDamaged);
-    RpAtomic *CreateReplacementAtomic(CBaseModelInfo *pUpgradeModel, RwFrame *pParentFrame, int32 flags, bool bDamaged, bool bCreateFrame);
+    void ProcessWheel(CVector &vecForward, CVector &vecRight, CVector &vecSpeed, CVector &vecOffset,
+                      int32 nNoOfContactWheels, float fDriveAcceleration, float fDriveDeceleration,
+                      float fAdhesiveLimit, char WheelNum, float *pWheelPitchIncrement, tWheelState *pWheelState,
+                      uint16 nWheelDamage);
+    void ProcessBikeWheel(CVector &vecForward, CVector &vecRight, CVector &vecSpeed, CVector &vecOffset,
+                          int32 nNoOfContactWheels, float fDriveAcceleration, float fDriveDeceleration,
+                          float fAdhesiveLimit, float fSideAdhesiveMult, char WheelNum, float *pWheelPitchIncrement,
+                          tWheelState *pWheelState, eBikeWheelSpecial WheelSp, uint16 nWheelDamage);
+    RpAtomic *CreateUpgradeAtomic(CBaseModelInfo *pUpgradeModel, const UpgradePosnDesc *pUpgradeDesc,
+                                  RwFrame *pParentFrame, bool bDamaged);
+    RpAtomic *CreateReplacementAtomic(CBaseModelInfo *pUpgradeModel, RwFrame *pParentFrame, int32 flags, bool bDamaged,
+                                      bool bCreateFrame);
     void AddUpgrade(int32 modelId, int32 upgrade);
     void RemoveUpgrade(int32 upgrade);
     void AddReplacementUpgrade(int32 modelId, int32 component);

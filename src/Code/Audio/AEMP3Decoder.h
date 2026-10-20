@@ -30,12 +30,9 @@ public:
     virtual long int GetSampleRate();
     virtual bool Initialise();
     static bool IsAvailable();
-    virtual int GetStreamID()
-    {
-        return m_pStream->GetID();
-    }
-    static void *DecodeEntireFile(unsigned char *data, unsigned int size, unsigned int *finalSize, unsigned int *channels,
-                                  unsigned int *freq, unsigned int *msLength);
+    virtual int GetStreamID() { return m_pStream->GetID(); }
+    static void *DecodeEntireFile(unsigned char *data, unsigned int size, unsigned int *finalSize,
+                                  unsigned int *channels, unsigned int *freq, unsigned int *msLength);
 
 private:
     unsigned int Feed(unsigned int numBytes);

@@ -46,7 +46,13 @@ struct WidgetPosition
     float m_fScaleY;
     ~WidgetPosition() {}
     WidgetPosition(const WidgetPosition &);
-    WidgetPosition() : m_fOriginX(0.0f), m_fOriginY(0.0f), m_fScaleX(10.0f), m_fScaleY(10.0f) {}
+    WidgetPosition()
+        : m_fOriginX(0.0f),
+          m_fOriginY(0.0f),
+          m_fScaleX(10.0f),
+          m_fScaleY(10.0f)
+    {
+    }
     WidgetPosition(float, float, float, float);
 };
 

@@ -7,7 +7,8 @@ Int16 CAESoundManager::AreSoundsPlayingInBankSlot(Int16 BankSlotID)
     Bool8 bFound = false;
     for (int i = 0; i < 300; i++)
     {
-        if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse() && m_VirtuallyPlayingSoundList[i].GetBankSlotID() == BankSlotID)
+        if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse() &&
+            m_VirtuallyPlayingSoundList[i].GetBankSlotID() == BankSlotID)
         {
             if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
                 return 2;
@@ -22,7 +23,9 @@ Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEven
     Bool8 bFound = false;
     for (int i = 0; i < 300; i++)
     {
-        if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse() && m_VirtuallyPlayingSoundList[i].GetAudioEvent() == nAudioEvent && m_VirtuallyPlayingSoundList[i].GetpAudioEntity() == pAudioEntity)
+        if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse() &&
+            m_VirtuallyPlayingSoundList[i].GetAudioEvent() == nAudioEvent &&
+            m_VirtuallyPlayingSoundList[i].GetpAudioEntity() == pAudioEntity)
         {
             if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
                 return 2;

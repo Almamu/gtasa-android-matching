@@ -17,8 +17,7 @@ struct ItemData
 
     ItemData() { Reset(); }
 
-    ItemData(const char *pszItemName, const char *pszItemPrice, const CRect &RectUVs, const CRGBA &Color,
-             bool bBorder)
+    ItemData(const char *pszItemName, const char *pszItemPrice, const CRect &RectUVs, const CRGBA &Color, bool bBorder)
     {
         strcpy(m_szItemName, pszItemName ? pszItemName : "0");
         strcpy(m_szItemPrice, pszItemPrice ? pszItemPrice : "0");

@@ -65,10 +65,13 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
         {
             CEventEditableResponse &rEditable = (CEventEditableResponse &)rEvent;
             bInformGroup = rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_GROUP);
-            bInformRespectedFriends = rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS);
-            bTriggerLookAt = rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD);
+            bInformRespectedFriends =
+                rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS);
+            bTriggerLookAt =
+                rEditable.ComputeResponseTaskOfType(m_pPed, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD);
             rEditable.ComputeResponseTaskType(m_pPed, false);
-            if (!rEditable.WillRespond() && !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE && rEditable.m_bWitnessedFirstHand))
+            if (!rEditable.WillRespond() &&
+                !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE && rEditable.m_bWitnessedFirstHand))
                 bWillRespond = false;
         }
         bool bAffectsPed = rEvent.AffectsPed(m_pPed);
@@ -80,7 +83,8 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
                 CEventEditableResponse &rEditable = (CEventEditableResponse &)rEvent;
                 if (bInformGroup)
                     rEditable.InformGroup(m_pPed);
-                if (bInformRespectedFriends && !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage &)rEvent).GetIsStealthMode()))
+                if (bInformRespectedFriends && !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE &&
+                                                 ((CEventDamage &)rEvent).GetIsStealthMode()))
                     rEditable.InformRespectedFriends(m_pPed);
                 if (bTriggerLookAt)
                     rEditable.TriggerLookAt(m_pPed);
@@ -182,7 +186,8 @@ void CEventGroup::RemoveInvalidEvents(bool bEverythingButScriptEvents)
         CEvent *pEvent = m_events[i];
         if (pEvent)
         {
-            if (!pEvent->IsValid(m_pPed) || (bEverythingButScriptEvents && pEvent->GetEventType() != CEventTypes::EVENT_SCRIPT_COMMAND))
+            if (!pEvent->IsValid(m_pPed) ||
+                (bEverythingButScriptEvents && pEvent->GetEventType() != CEventTypes::EVENT_SCRIPT_COMMAND))
             {
                 delete pEvent;
                 m_events[i] = NULL;
@@ -199,7 +204,8 @@ CEvent *CEventGroup::GetHighestPriorityEvent() const
     {
         CEvent *pEvent = m_events[i];
         int iPriority = pEvent->GetEventPriority();
-        if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND ? iPriority > iHighestPriority : iPriority >= iHighestPriority)
+        if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND ? iPriority > iHighestPriority
+                                                                        : iPriority >= iHighestPriority)
         {
             if (m_events[i]->AffectsPed(m_pPed))
             {
@@ -233,7 +239,8 @@ CEventGlobalGroup *GetEventGlobalGroup()
     return pEventGlobalGroup;
 }
 
-CEventGlobalGroup::CEventGlobalGroup() : CEventGroup(NULL)
+CEventGlobalGroup::CEventGlobalGroup()
+    : CEventGroup(NULL)
 {
 }
 

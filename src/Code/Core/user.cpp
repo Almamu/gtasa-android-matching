@@ -123,7 +123,8 @@ void CCurrentVehicle::Display()
 {
     if (pCurrentVehicle)
     {
-        const char *AsciiDisplayName = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(pCurrentVehicle->GetModelIndex()))->GetGameName();
+        const char *AsciiDisplayName =
+            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(pCurrentVehicle->GetModelIndex()))->GetGameName();
         GxtChar *DisplayName = TheText.Get(AsciiDisplayName);
         CHud::SetVehicleName(DisplayName);
     }

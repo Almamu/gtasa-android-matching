@@ -17,9 +17,9 @@
 #define RWMATERIALGLOBAL(var) \
     (((rpMaterialGlobals *)(((RwUInt8 *)RwEngineInstance) + materialModule.globalsOffset))->var)
 
-static RwPluginRegistry materialTKList = { sizeof(RpMaterial), sizeof(RpMaterial), 0, 0, NULL, NULL };
+static RwPluginRegistry materialTKList = {sizeof(RpMaterial), sizeof(RpMaterial), 0, 0, NULL, NULL};
 
-static RwSurfaceProperties defaultSurfaceProperties = { 1.0f, 1.0f, 1.0f };
+static RwSurfaceProperties defaultSurfaceProperties = {1.0f, 1.0f, 1.0f};
 
 static RwModuleInfo materialModule;
 
@@ -49,7 +49,9 @@ void *_rpMaterialOpen(void *instance, RwInt32 offset, RwInt32 size)
 {
     materialModule.globalsOffset = offset;
 
-    RWMATERIALGLOBAL(matFreeList) = RwFreeListCreateAndPreallocateSpace(materialTKList.sizeOfStruct, _rpMaterialFreeListBlockSize, sizeof(RwUInt32), _rpMaterialFreeListPreallocBlocks, &_rpMaterialFreeList);
+    RWMATERIALGLOBAL(matFreeList) =
+        RwFreeListCreateAndPreallocateSpace(materialTKList.sizeOfStruct, _rpMaterialFreeListBlockSize, sizeof(RwUInt32),
+                                            _rpMaterialFreeListPreallocBlocks, &_rpMaterialFreeList);
     if (!RWMATERIALGLOBAL(matFreeList))
         instance = NULL;
     else
@@ -158,12 +160,15 @@ RpMaterial *RpMaterialSetTexture(RpMaterial *material, RwTexture *texture)
     return material;
 }
 
-RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
+RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                                 RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB)
 {
     return _rwPluginRegistryAddPlugin(&materialTKList, size, pluginID, constructCB, destructCB, copyCB);
 }
 
-RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB)
+RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
+                                       RwPluginDataChunkWriteCallBack writeCB,
+                                       RwPluginDataChunkGetSizeCallBack getSizeCB)
 {
     return _rwPluginRegistryAddPluginStream(&materialTKList, pluginID, readCB, writeCB, getSizeCB);
 }
@@ -188,7 +193,8 @@ RwBool RpMaterialValidatePlugins(const RpMaterial *material)
     return TRUE;
 }
 
-RpMaterialChunkInfo *_rpMaterialChunkInfoRead(RwStream *stream, RpMaterialChunkInfo *materialChunkInfo, RwInt32 *bytesRead)
+RpMaterialChunkInfo *_rpMaterialChunkInfoRead(RwStream *stream, RpMaterialChunkInfo *materialChunkInfo,
+                                              RwInt32 *bytesRead)
 {
     RwUInt32 size, readSize;
 

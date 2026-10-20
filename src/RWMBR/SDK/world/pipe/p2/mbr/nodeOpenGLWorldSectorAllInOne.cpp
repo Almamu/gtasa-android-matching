@@ -11,16 +11,12 @@
 
 static RwBool openglWorldSectorAllInOnePipelineInit(RxPipelineNode *node);
 static RwBool openglWorldSectorAllInOneNode(RxPipelineNode *self, const RxPipelineNodeParam *params);
-static RwBool openglDefaultWorldSectorInstanceCB(void *object,
-                                                 RxOpenGLMeshInstanceData *instanceData,
-                                                 const RwBool instanceDLandVA,
-                                                 const RwBool reinstance);
+static RwBool openglDefaultWorldSectorInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                                 const RwBool instanceDLandVA, const RwBool reinstance);
 static void openglDefaultWorldSectorLightingCB(void *object);
 static void openglAllInOneWorldSectorInstanceVertexArray(RxOpenGLMeshInstanceData *instanceData,
-                                                         const RpWorldSector *sector,
-                                                         RpWorldFlag worldFlags,
-                                                         RwInt32 numTexCoords,
-                                                         RwUInt8 *baseVertexMem);
+                                                         const RpWorldSector *sector, RpWorldFlag worldFlags,
+                                                         RwInt32 numTexCoords, RwUInt8 *baseVertexMem);
 
 RxNodeDefinition *RxNodeDefinitionGetOpenGLWorldSectorAllInOne()
 {
@@ -120,12 +116,8 @@ static RwBool openglWorldSectorAllInOneNode(RxPipelineNode *self, const RxPipeli
     }
     else
     {
-        resEntry = _rxOpenGLInstance((void *)sector,
-                                     (void *)sector,
-                                     &(sector->repEntry),
-                                     meshHeader,
-                                     privateData->instanceDLandVA,
-                                     privateData->instanceCB);
+        resEntry = _rxOpenGLInstance((void *)sector, (void *)sector, &(sector->repEntry), meshHeader,
+                                     privateData->instanceDLandVA, privateData->instanceCB);
         if (NULL == resEntry)
         {
             return FALSE;
@@ -137,7 +129,11 @@ static RwBool openglWorldSectorAllInOneNode(RxPipelineNode *self, const RxPipeli
         privateData->lightingCB((void *)sector);
     }
 
-    if (_rwOpenGLNormalizeEnabled) { emu_glDisable(GL_NORMALIZE); _rwOpenGLNormalizeEnabled = FALSE; }
+    if (_rwOpenGLNormalizeEnabled)
+    {
+        emu_glDisable(GL_NORMALIZE);
+        _rwOpenGLNormalizeEnabled = FALSE;
+    }
 
     if (NULL != privateData->renderCB)
     {
@@ -148,15 +144,17 @@ static RwBool openglWorldSectorAllInOneNode(RxPipelineNode *self, const RxPipeli
         privateData->renderCB(resEntry, (void *)sector, rwSECTORATOMIC, worldFlags);
     }
 
-    if (_rwOpenGLLightingEnabled) { emu_glDisable(GL_LIGHTING); _rwOpenGLLightingEnabled = FALSE; }
+    if (_rwOpenGLLightingEnabled)
+    {
+        emu_glDisable(GL_LIGHTING);
+        _rwOpenGLLightingEnabled = FALSE;
+    }
 
     return TRUE;
 }
 
-static RwBool openglDefaultWorldSectorInstanceCB(void *object,
-                                                 RxOpenGLMeshInstanceData *instanceData,
-                                                 const RwBool instanceDLandVA,
-                                                 const RwBool reinstance)
+static RwBool openglDefaultWorldSectorInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                                 const RwBool instanceDLandVA, const RwBool reinstance)
 {
     const RpWorldSector *sector;
 
@@ -253,8 +251,7 @@ static void openglDefaultWorldSectorLightingCB(void *object)
 
             lightTie = rwLLLinkGetData(curLight, RpLightTie, lightInWorldSector);
 
-            if ((NULL != lightTie->light) &&
-                rwObjectTestFlags(lightTie->light, rpLIGHTLIGHTWORLD))
+            if ((NULL != lightTie->light) && rwObjectTestFlags(lightTie->light, rpLIGHTLIGHTWORLD))
             {
                 lightingEnabled |= _rwOpenGLLightsLocalLightEnable(lightTie->light);
             }
@@ -271,10 +268,8 @@ static void openglDefaultWorldSectorLightingCB(void *object)
 }
 
 static void openglAllInOneWorldSectorInstanceVertexArray(RxOpenGLMeshInstanceData *instanceData,
-                                                         const RpWorldSector *sector,
-                                                         RpWorldFlag worldFlags,
-                                                         RwInt32 numTexCoords,
-                                                         RwUInt8 *baseVertexMem)
+                                                         const RpWorldSector *sector, RpWorldFlag worldFlags,
+                                                         RwInt32 numTexCoords, RwUInt8 *baseVertexMem)
 {
     RwUInt32 offset;
 
@@ -319,7 +314,9 @@ static void openglAllInOneWorldSectorInstanceVertexArray(RxOpenGLMeshInstanceDat
 
         while (numVertices--)
         {
-            ((RwV3d *)vertexData)->x = normal->x * (1.0f / 128.0f); ((RwV3d *)vertexData)->y = normal->y * (1.0f / 128.0f); ((RwV3d *)vertexData)->z = normal->z * (1.0f / 128.0f);
+            ((RwV3d *)vertexData)->x = normal->x * (1.0f / 128.0f);
+            ((RwV3d *)vertexData)->y = normal->y * (1.0f / 128.0f);
+            ((RwV3d *)vertexData)->z = normal->z * (1.0f / 128.0f);
 
             vertexData += instanceData->vertexStride;
 
@@ -352,11 +349,10 @@ static void openglAllInOneWorldSectorInstanceVertexArray(RxOpenGLMeshInstanceDat
 
             while (numVertices--)
             {
-                *((RwUInt32 *)vertexData) =
-                    (((color->alpha * (matColor->alpha + 1)) & 0xFF00) << 16) |
-                    (((color->blue * (matColor->blue + 1)) & 0xFF00) << 8) |
-                    ((color->green * (matColor->green + 1)) & 0xFF00) |
-                    (((color->red * (matColor->red + 1)) & 0xFF00) >> 8);
+                *((RwUInt32 *)vertexData) = (((color->alpha * (matColor->alpha + 1)) & 0xFF00) << 16) |
+                                            (((color->blue * (matColor->blue + 1)) & 0xFF00) << 8) |
+                                            ((color->green * (matColor->green + 1)) & 0xFF00) |
+                                            (((color->red * (matColor->red + 1)) & 0xFF00) >> 8);
 
                 alpha &= color->alpha;
 

@@ -170,9 +170,12 @@ void CPlantMgr::UpdateAmbientColor()
     ambientColorGreen = vecAmbientColor.y * 255.0f;
     ambientColorBlue = vecAmbientColor.z * 255.0f;
 
-    if ((ambientColorRed += 64) > 255) ambientColorRed = 255;
-    if ((ambientColorGreen += 64) > 255) ambientColorGreen = 255;
-    if ((ambientColorBlue += 64) > 255) ambientColorBlue = 255;
+    if ((ambientColorRed += 64) > 255)
+        ambientColorRed = 255;
+    if ((ambientColorGreen += 64) > 255)
+        ambientColorGreen = 255;
+    if ((ambientColorBlue += 64) > 255)
+        ambientColorBlue = 255;
 
     m_AmbientColor.red = ambientColorRed;
     m_AmbientColor.green = ambientColorGreen;
@@ -303,7 +306,8 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
                         continue;
 
                     CBaseModelInfo *pBaseModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-                    CAtomicModelInfo *pAtomicModelInfo = pBaseModelInfo->GetModelType() == MI_TYPE_ATOMIC ? (CAtomicModelInfo *)pBaseModelInfo : NULL;
+                    CAtomicModelInfo *pAtomicModelInfo =
+                        pBaseModelInfo->GetModelType() == MI_TYPE_ATOMIC ? (CAtomicModelInfo *)pBaseModelInfo : NULL;
 
                     if (pAtomicModelInfo && pAtomicModelInfo->GetIsPlantFriendly())
                     {
@@ -366,7 +370,8 @@ void CPlantMgr::_ColEntityCache_Remove(CEntity *pEntity)
         pEntry->ReleaseEntry();
 }
 
-bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask)
+bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, const CVector &camPos,
+                                                    int32 iTriProcessSkipMask)
 {
     CEntity *pEntity = pEntry->m_pEntity;
     CColModel *pColModel = &pEntity->GetColModel();
@@ -388,7 +393,7 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, c
         for (int32 i = 0; i < numSections; i++)
         {
             const CColModelSection &section = pColData->GetColModelSection(i);
-            CVector bb[2] = { section.bb.m_vecMin, section.bb.m_vecMax };
+            CVector bb[2] = {section.bb.m_vecMin, section.bb.m_vecMax};
             CVector tBB[2];
 
             TransformPoints(tBB, 2, pEntity->GetMatrix(), bb);
@@ -400,7 +405,8 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, c
             rangeCamSphere.Set(100.0f, camPos);
 
             if (CCollision::TestSphereBox(rangeCamSphere, sectionBBox) == true)
-                _ProcessEntryCollisionDataSections_AddLocTris(pEntry, camPos, iTriProcessSkipMask, section.startIndex, section.endIndex);
+                _ProcessEntryCollisionDataSections_AddLocTris(pEntry, camPos, iTriProcessSkipMask, section.startIndex,
+                                                              section.endIndex);
         }
     }
     else
@@ -411,7 +417,9 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, c
     return true;
 }
 
-void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask, int32 colStartIndex, int32 colEndIndex)
+void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEntry *pEntry, const CVector &camPos,
+                                                                 int32 iTriProcessSkipMask, int32 colStartIndex,
+                                                                 int32 colEndIndex)
 {
     CEntity *pEntity = pEntry->m_pEntity;
     CColModel *pColModel = &pEntity->GetColModel();
@@ -454,8 +462,9 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEnt
             const float colDistSqr6 = colDistMV23.MagnitudeSqr();
             const float colDistSqr7 = colDistMV31.MagnitudeSqr();
 
-            if (colDistSqr1 >= 100.0f * 100.0f && colDistSqr2 >= 100.0f * 100.0f && colDistSqr3 >= 100.0f * 100.0f && colDistSqr4 >= 100.0f * 100.0f &&
-                colDistSqr5 >= 100.0f * 100.0f && colDistSqr6 >= 100.0f * 100.0f && colDistSqr7 >= 100.0f * 100.0f)
+            if (colDistSqr1 >= 100.0f * 100.0f && colDistSqr2 >= 100.0f * 100.0f && colDistSqr3 >= 100.0f * 100.0f &&
+                colDistSqr4 >= 100.0f * 100.0f && colDistSqr5 >= 100.0f * 100.0f && colDistSqr6 >= 100.0f * 100.0f &&
+                colDistSqr7 >= 100.0f * 100.0f)
             {
                 pLocTri->Release();
                 pEntry->m_LocTriArray[i] = NULL;
@@ -464,7 +473,9 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEnt
     }
 }
 
-void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask, int32 colStartIndex, int32 colEndIndex)
+void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry *pEntry, const CVector &camPos,
+                                                              int32 iTriProcessSkipMask, int32 colStartIndex,
+                                                              int32 colEndIndex)
 {
     CEntity *pEntity = pEntry->m_pEntity;
     CColModel *pColModel = &pEntity->GetColModel();
@@ -517,8 +528,9 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry 
         const float colDistSqr6 = colDistMV23.MagnitudeSqr();
         const float colDistSqr7 = colDistMV31.MagnitudeSqr();
 
-        if (colDistSqr1 < 100.0f * 100.0f || colDistSqr2 < 100.0f * 100.0f || colDistSqr3 < 100.0f * 100.0f || colDistSqr4 < 100.0f * 100.0f ||
-            colDistSqr5 < 100.0f * 100.0f || colDistSqr6 < 100.0f * 100.0f || colDistSqr7 < 100.0f * 100.0f)
+        if (colDistSqr1 < 100.0f * 100.0f || colDistSqr2 < 100.0f * 100.0f || colDistSqr3 < 100.0f * 100.0f ||
+            colDistSqr4 < 100.0f * 100.0f || colDistSqr5 < 100.0f * 100.0f || colDistSqr6 < 100.0f * 100.0f ||
+            colDistSqr7 < 100.0f * 100.0f)
         {
             bool8 createsPlants = g_surfaceInfos.CreatesPlants(pColTri->m_nSurfaceType);
             bool8 createsObjects = g_surfaceInfos.CreatesObjects(pColTri->m_nSurfaceType);
@@ -526,7 +538,8 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry 
             if (createsPlants || createsObjects)
             {
                 CPlantLocTri *pLocTri = m_UnusedLocTriListHead;
-                if (pLocTri->Add(tv[0], tv[1], tv[2], pColTri->m_nSurfaceType, pColTri->m_nLighting, createsPlants, createsObjects))
+                if (pLocTri->Add(tv[0], tv[1], tv[2], pColTri->m_nSurfaceType, pColTri->m_nLighting, createsPlants,
+                                 createsObjects))
                 {
                     pEntry->m_LocTriArray[i] = pLocTri;
 
@@ -609,7 +622,8 @@ CPlantLocTri *CPlantMgr::MoveLocTriToList(CPlantLocTri **ppCurrentList, CPlantLo
     return pTri;
 }
 
-CPlantColEntEntry *CPlantMgr::MoveColEntToList(CPlantColEntEntry **ppCurrentList, CPlantColEntEntry **ppNewList, CPlantColEntEntry *pEntry)
+CPlantColEntEntry *CPlantMgr::MoveColEntToList(CPlantColEntEntry **ppCurrentList, CPlantColEntEntry **ppNewList,
+                                               CPlantColEntEntry *pEntry)
 {
     if (!pEntry->m_pPrevEntry)
     {
@@ -677,7 +691,8 @@ static float _CalcLocTriArea(CPlantLocTri *pLocTri)
     return area2 * 0.5f;
 }
 
-CPlantLocTri *CPlantLocTri::Add(const RwV3d &v1, const RwV3d &v2, const RwV3d &v3, uint8 nSurfaceType, uint8 nLighting, bool8 createsPlants, bool8 createsObjects)
+CPlantLocTri *CPlantLocTri::Add(const RwV3d &v1, const RwV3d &v2, const RwV3d &v3, uint8 nSurfaceType, uint8 nLighting,
+                                bool8 createsPlants, bool8 createsObjects)
 {
     m_V1 = v1;
     m_V2 = v2;
@@ -721,7 +736,8 @@ CPlantLocTri *CPlantLocTri::Add(const RwV3d &v1, const RwV3d &v2, const RwV3d &v
             m_nMaxNumPlants[2] = maxNumPlants2;
 
             const uint32 slotID = pSurfProp->m_nPlantSlotID;
-            CPlantMgr::MoveLocTriToList(&CPlantMgr::m_UnusedLocTriListHead, &CPlantMgr::m_CloseLocTriListHead[slotID], this);
+            CPlantMgr::MoveLocTriToList(&CPlantMgr::m_UnusedLocTriListHead, &CPlantMgr::m_CloseLocTriListHead[slotID],
+                                        this);
             return this;
         }
 
@@ -753,7 +769,8 @@ void CPlantLocTri::Release()
     {
         CPlantSurfProp *pSurfProp = CPlantSurfPropMgr::GetSurfProperties(m_nSurfaceType);
         const uint32 slotID = pSurfProp->m_nPlantSlotID;
-        CPlantMgr::MoveLocTriToList(&CPlantMgr::m_CloseLocTriListHead[slotID], &CPlantMgr::m_UnusedLocTriListHead, this);
+        CPlantMgr::MoveLocTriToList(&CPlantMgr::m_CloseLocTriListHead[slotID], &CPlantMgr::m_UnusedLocTriListHead,
+                                    this);
         m_nSurfaceType = 0xFF;
     }
 

@@ -75,9 +75,12 @@ static RwBool TextureDefaultMipmapName(RwChar *name, RwChar *maskName, RwUInt8 m
 
 static RwBool PalettizeImage(RwImage **image, RwInt32 depth);
 
-static RwBool PalettizeMipmaps(RwRGBA *MipPalette, RwImage *sourceImage, RwImage **mipArray, RwInt32 totalMipLevels, RwInt32 logpalsize);
+static RwBool PalettizeMipmaps(RwRGBA *MipPalette, RwImage *sourceImage, RwImage **mipArray, RwInt32 totalMipLevels,
+                               RwInt32 logpalsize);
 
-static RwImage *TextureImageReadAndSize(const RwChar *name, const RwChar *maskName, RwInt32 format, RwInt32 *rasterWidth, RwInt32 *rasterHeight, RwInt32 *rasterDepth, RwInt32 *rasterFlags);
+static RwImage *TextureImageReadAndSize(const RwChar *name, const RwChar *maskName, RwInt32 format,
+                                        RwInt32 *rasterWidth, RwInt32 *rasterHeight, RwInt32 *rasterDepth,
+                                        RwInt32 *rasterFlags);
 
 static RwTexture *TextureDefaultNormalRead(const RwChar *name, const RwChar *maskName);
 
@@ -119,7 +122,8 @@ RwTexDictionary *RwTexDictionaryCreate();
 
 RwBool RwTexDictionaryDestroy(RwTexDictionary *dict);
 
-const RwTexDictionary *RwTexDictionaryForAllTextures(const RwTexDictionary *dict, RwTextureCallBack fpCallBack, void *pData);
+const RwTexDictionary *RwTexDictionaryForAllTextures(const RwTexDictionary *dict, RwTextureCallBack fpCallBack,
+                                                     void *pData);
 
 RwBool RwTexDictionaryForAllTexDictionaries(RwTexDictionaryCallBack fpCallBack, void *pData);
 
@@ -149,13 +153,15 @@ RwBool RwTextureGenerateMipmapName(RwChar *name, RwChar *maskName, RwUInt8 mipLe
 
 RwTexture *RwTextureRead(const RwChar *name, const RwChar *maskName);
 
-RwInt32 RwTextureRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RwTextureRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                                RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
 RwInt32 RwTextureGetPluginOffset(RwUInt32 pluginID);
 
 RwBool RwTextureValidatePlugins(const RwTexture *texture);
 
-RwInt32 RwTexDictionaryRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RwTexDictionaryRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                                      RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
 RwInt32 RwTexDictionaryGetPluginOffset(RwUInt32 pluginID);
 
@@ -199,8 +205,11 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size);
 #define rwTEXTUREADDRESSINGMASK (rwTEXTUREADDRESSINGUMASK | rwTEXTUREADDRESSINGVMASK)
 #define RwTextureGetFilterMode(_tex) ((RwTextureFilterMode)((_tex)->filterAddressing & rwTEXTUREFILTERMODEMASK))
 #define RwTextureSetFilterMode(_tex, _filtering) \
-    (((_tex)->filterAddressing = ((_tex)->filterAddressing & ~rwTEXTUREFILTERMODEMASK) | (((RwUInt32)(_filtering)) & rwTEXTUREFILTERMODEMASK)), (_tex))
+    (((_tex)->filterAddressing = ((_tex)->filterAddressing & ~rwTEXTUREFILTERMODEMASK) | \
+                                 (((RwUInt32)(_filtering)) & rwTEXTUREFILTERMODEMASK)), \
+     (_tex))
 #define RwTextureSetAddressing(_tex, _addressing) \
     (((_tex)->filterAddressing = ((_tex)->filterAddressing & ~rwTEXTUREADDRESSINGMASK) | \
                                  (((((RwUInt32)(_addressing)) << 8) & rwTEXTUREADDRESSINGUMASK) | \
-                                  ((((RwUInt32)(_addressing)) << 12) & rwTEXTUREADDRESSINGVMASK))), (_tex))
+                                  ((((RwUInt32)(_addressing)) << 12) & rwTEXTUREADDRESSINGVMASK))), \
+     (_tex))

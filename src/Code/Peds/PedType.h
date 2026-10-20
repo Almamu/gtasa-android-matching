@@ -117,8 +117,14 @@ public:
     static void SetPedTypeAsAcquaintance(int32 AcquaintanceType, int32 PedType, uint32 AcquaintancePedTypeFlag);
     static void ClearPedTypeAsAcquaintance(int32 AcquaintanceType, int32 PedType, uint32 AcquaintancePedTypeFlag);
     static void ClearPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType);
-    static bool IsFemaleType(const int32 PedTypeIndex) { return PedTypeIndex == PEDTYPE_CIVFEMALE || PedTypeIndex == PEDTYPE_PROSTITUTE; }
-    static bool IsGangType(const int32 PedTypeIndex) { return PedTypeIndex >= PEDTYPE_GANG1 && PedTypeIndex <= PEDTYPE_GANG10; }
+    static bool IsFemaleType(const int32 PedTypeIndex)
+    {
+        return PedTypeIndex == PEDTYPE_CIVFEMALE || PedTypeIndex == PEDTYPE_PROSTITUTE;
+    }
+    static bool IsGangType(const int32 PedTypeIndex)
+    {
+        return PedTypeIndex >= PEDTYPE_GANG1 && PedTypeIndex <= PEDTYPE_GANG10;
+    }
     static bool Save();
     static bool Load();
     static bool PoliceDontCareAboutCrimesAgainstPedType(Int32 PedType);

@@ -38,7 +38,11 @@ public:
     void SetIsWarpingPedOutOfCar();
     void SetIsFallingOutOfCar();
     // the body is from its inlined copy (CEventKnockOffBike::SetPedOutCar)
-    void SetKnockedOffBike() { m_bKnockedOffBike = true; m_bSwitchOffEngine = false; }
+    void SetKnockedOffBike()
+    {
+        m_bKnockedOffBike = true;
+        m_bSwitchOffEngine = false;
+    }
     void SetDoorFlagsToClear(const uint8 nDoorFlagsToClear);
     void SetNumGettingInToClear(const uint8 nNumGettingInToClear);
     CTaskSimpleCarSetPedOut(CVehicle *, const int, const bool);

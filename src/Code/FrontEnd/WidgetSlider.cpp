@@ -62,18 +62,14 @@ void CWidgetSlider::Update()
         CWidget *pLeftButton = CTouchInterface::GetWidget(m_LeftControlButtonID);
         if (pLeftButton)
         {
-            pLeftButton->SetScreenRect(CRect(m_RectBar.left,
-                                             m_RectScreen.bottom,
-                                             m_RectBar.left - fButtonSize,
+            pLeftButton->SetScreenRect(CRect(m_RectBar.left, m_RectScreen.bottom, m_RectBar.left - fButtonSize,
                                              m_RectScreen.bottom + fButtonSize));
         }
 
         CWidget *pRightButton = CTouchInterface::GetWidget(m_RightControlButtonID);
         if (pRightButton)
         {
-            pRightButton->SetScreenRect(CRect(m_RectBar.right,
-                                              m_RectScreen.bottom,
-                                              m_RectBar.right + fButtonSize,
+            pRightButton->SetScreenRect(CRect(m_RectBar.right, m_RectScreen.bottom, m_RectBar.right + fButtonSize,
                                               m_RectScreen.bottom + fButtonSize));
         }
 
@@ -97,17 +93,15 @@ void CWidgetSlider::Draw()
     {
         float fThumbSize = CMaths::Max(GetScreenWidth() * 0.0125f, 5.5f);
 
-        m_RectBar = CRect(m_RectScreen.left + fThumbSize,
-                          m_RectScreen.bottom - m_RectScreen.Height() * 0.2f,
-                          m_RectScreen.right - fThumbSize,
-                          m_RectScreen.top - m_RectScreen.Height() * 0.2f);
+        m_RectBar = CRect(m_RectScreen.left + fThumbSize, m_RectScreen.bottom - m_RectScreen.Height() * 0.2f,
+                          m_RectScreen.right - fThumbSize, m_RectScreen.top - m_RectScreen.Height() * 0.2f);
 
         if (m_Sprite.mpTexture)
         {
             CRGBA BackgroundColor(0, 0, 0, m_Color.alpha);
-            m_Sprite.Draw(CRect(m_RectBar.left - 2.0f, m_RectBar.bottom - 2.0f, m_RectBar.right + 2.0f,
-                                m_RectBar.top + 2.0f),
-                          BackgroundColor);
+            m_Sprite.Draw(
+                CRect(m_RectBar.left - 2.0f, m_RectBar.bottom - 2.0f, m_RectBar.right + 2.0f, m_RectBar.top + 2.0f),
+                BackgroundColor);
 
             CRGBA BarColor(m_ColorBar.red, m_ColorBar.green, m_ColorBar.blue,
                            m_ColorBar.alpha / 255.0f * m_Color.alpha);
@@ -132,15 +126,13 @@ void CWidgetSlider::Draw()
 
         float fOrigin = m_RectBar.left + m_fSliderPosition * m_RectBar.Width();
 
-        CRect RectThumb(fOrigin - fThumbSize,
-                        m_RectBar.bottom + m_RectBar.Height() * 0.5f,
-                        fOrigin + fThumbSize,
+        CRect RectThumb(fOrigin - fThumbSize, m_RectBar.bottom + m_RectBar.Height() * 0.5f, fOrigin + fThumbSize,
                         m_RectBar.bottom + m_RectBar.Height() * 0.5f + fThumbSize * 2.0f);
 
         CRGBA BackgroundColor(0, 0, 0, m_Color.alpha);
-        m_SpriteThumb.Draw(CRect(RectThumb.left - 2.0f, RectThumb.bottom - 2.0f, RectThumb.right + 2.0f,
-                                 RectThumb.top + 2.0f),
-                           BackgroundColor);
+        m_SpriteThumb.Draw(
+            CRect(RectThumb.left - 2.0f, RectThumb.bottom - 2.0f, RectThumb.right + 2.0f, RectThumb.top + 2.0f),
+            BackgroundColor);
 
         CRGBA ThumbColor(m_ColorThumb.red, m_ColorThumb.green, m_ColorThumb.blue,
                          m_ColorThumb.alpha / 255.0f * m_Color.alpha);

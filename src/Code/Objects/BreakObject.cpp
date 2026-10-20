@@ -185,11 +185,13 @@ void BreakableTransfer(RpAtomic *one, RpAtomic *two)
 
 RwBool BreakablePluginAttach()
 {
-    g_BreakablePlugin = RpGeometryRegisterPlugin(sizeof(BreakInfo_t *), 0x253F2FD, BreakableConstructor, BreakableDestructor, NULL);
+    g_BreakablePlugin =
+        RpGeometryRegisterPlugin(sizeof(BreakInfo_t *), 0x253F2FD, BreakableConstructor, BreakableDestructor, NULL);
 
     if (g_BreakablePlugin != -1)
     {
-        if (RpGeometryRegisterPluginStream(0x253F2FD, BreakableStreamRead, BreakableStreamWrite, BreakableStreamGetSize) < 0)
+        if (RpGeometryRegisterPluginStream(0x253F2FD, BreakableStreamRead, BreakableStreamWrite,
+                                           BreakableStreamGetSize) < 0)
         {
             g_BreakablePlugin = -1;
             return FALSE;
@@ -422,16 +424,22 @@ void BreakObject_c::SetBreakInfo(BreakInfo_t *pInfo, int32 breakStyle)
         }
 
         m_groups[groupId].m_tris[triId].m_col[0].red = CMaths::Min(ambR + matR * pInfo->preLitCols[v1 * 4 + 0], 255.0f);
-        m_groups[groupId].m_tris[triId].m_col[0].green = CMaths::Min(ambG + matG * pInfo->preLitCols[v1 * 4 + 1], 255.0f);
-        m_groups[groupId].m_tris[triId].m_col[0].blue = CMaths::Min(ambB + matB * pInfo->preLitCols[v1 * 4 + 2], 255.0f);
+        m_groups[groupId].m_tris[triId].m_col[0].green =
+            CMaths::Min(ambG + matG * pInfo->preLitCols[v1 * 4 + 1], 255.0f);
+        m_groups[groupId].m_tris[triId].m_col[0].blue =
+            CMaths::Min(ambB + matB * pInfo->preLitCols[v1 * 4 + 2], 255.0f);
 
         m_groups[groupId].m_tris[triId].m_col[1].red = CMaths::Min(ambR + matR * pInfo->preLitCols[v2 * 4 + 0], 255.0f);
-        m_groups[groupId].m_tris[triId].m_col[1].green = CMaths::Min(ambG + matG * pInfo->preLitCols[v2 * 4 + 1], 255.0f);
-        m_groups[groupId].m_tris[triId].m_col[1].blue = CMaths::Min(ambB + matB * pInfo->preLitCols[v2 * 4 + 2], 255.0f);
+        m_groups[groupId].m_tris[triId].m_col[1].green =
+            CMaths::Min(ambG + matG * pInfo->preLitCols[v2 * 4 + 1], 255.0f);
+        m_groups[groupId].m_tris[triId].m_col[1].blue =
+            CMaths::Min(ambB + matB * pInfo->preLitCols[v2 * 4 + 2], 255.0f);
 
         m_groups[groupId].m_tris[triId].m_col[2].red = CMaths::Min(ambR + matR * pInfo->preLitCols[v3 * 4 + 0], 255.0f);
-        m_groups[groupId].m_tris[triId].m_col[2].green = CMaths::Min(ambG + matG * pInfo->preLitCols[v3 * 4 + 1], 255.0f);
-        m_groups[groupId].m_tris[triId].m_col[2].blue = CMaths::Min(ambB + matB * pInfo->preLitCols[v3 * 4 + 2], 255.0f);
+        m_groups[groupId].m_tris[triId].m_col[2].green =
+            CMaths::Min(ambG + matG * pInfo->preLitCols[v3 * 4 + 1], 255.0f);
+        m_groups[groupId].m_tris[triId].m_col[2].blue =
+            CMaths::Min(ambB + matB * pInfo->preLitCols[v3 * 4 + 2], 255.0f);
 
         m_groups[groupId].m_tris[triId].m_texCoords[0].u = pInfo->texCoords[v1 * 2 + 0];
         m_groups[groupId].m_tris[triId].m_texCoords[0].v = pInfo->texCoords[v1 * 2 + 1];
@@ -500,12 +508,14 @@ bool8 BreakObject_c::Init(CObject *pObj, RwV3d *vel, float error, int32 breakSty
         objPos.z += CModelInfo::GetColModel(pObj->GetModelIndex()).GetBoundBox().m_vecMin.z + 0.25f;
     }
 
-    if (CWorld::ProcessVerticalLine(objPos, -1000.0f, testColPoint, testEntity, true, false, false, false, false, false, NULL) == true)
+    if (CWorld::ProcessVerticalLine(objPos, -1000.0f, testColPoint, testEntity, true, false, false, false, false, false,
+                                    NULL) == true)
     {
         m_groundZ = testColPoint.GetPosition().z;
         m_groundNormal = testColPoint.GetNormal();
 
-        if (CMaths::Abs(m_groundNormal.x) < 0.01f && CMaths::Abs(m_groundNormal.y) < 0.01f && CMaths::Abs(m_groundNormal.z) < 0.01f)
+        if (CMaths::Abs(m_groundNormal.x) < 0.01f && CMaths::Abs(m_groundNormal.y) < 0.01f &&
+            CMaths::Abs(m_groundNormal.z) < 0.01f)
         {
             m_groundNormal.x = 0.0f;
             m_groundNormal.y = 0.0f;
@@ -649,7 +659,8 @@ void BreakObject_c::Update(float timeStep)
 
             if (m_age < 5)
             {
-                RwMatrixRotate(&m_groups[j].m_mat, &m_groups[j].m_spinAxis, m_groups[j].m_spinSpeed * timeStep, rwCOMBINEPRECONCAT);
+                RwMatrixRotate(&m_groups[j].m_mat, &m_groups[j].m_spinAxis, m_groups[j].m_spinSpeed * timeStep,
+                               rwCOMBINEPRECONCAT);
             }
             else
             {
@@ -758,15 +769,15 @@ void BreakObject_c::Render(bool8 renderAlphas)
             else
                 alpha = m_groups[j].m_timer > 127 ? 255 : m_groups[j].m_timer << 1;
 
-            RenderAddTri(screenVec[0].x, screenVec[0].y, screenVec[0].z,
-                         screenVec[1].x, screenVec[1].y, screenVec[1].z,
-                         screenVec[2].x, screenVec[2].y, screenVec[2].z,
-                         m_groups[j].m_tris[i].m_texCoords[0].u, m_groups[j].m_tris[i].m_texCoords[0].v,
-                         m_groups[j].m_tris[i].m_texCoords[1].u, m_groups[j].m_tris[i].m_texCoords[1].v,
-                         m_groups[j].m_tris[i].m_texCoords[2].u, m_groups[j].m_tris[i].m_texCoords[2].v,
-                         m_groups[j].m_tris[i].m_col[0].red, m_groups[j].m_tris[i].m_col[0].green, m_groups[j].m_tris[i].m_col[0].blue, alpha,
-                         m_groups[j].m_tris[i].m_col[1].red, m_groups[j].m_tris[i].m_col[1].green, m_groups[j].m_tris[i].m_col[1].blue, alpha,
-                         m_groups[j].m_tris[i].m_col[2].red, m_groups[j].m_tris[i].m_col[2].green, m_groups[j].m_tris[i].m_col[2].blue, alpha);
+            RenderAddTri(screenVec[0].x, screenVec[0].y, screenVec[0].z, screenVec[1].x, screenVec[1].y, screenVec[1].z,
+                         screenVec[2].x, screenVec[2].y, screenVec[2].z, m_groups[j].m_tris[i].m_texCoords[0].u,
+                         m_groups[j].m_tris[i].m_texCoords[0].v, m_groups[j].m_tris[i].m_texCoords[1].u,
+                         m_groups[j].m_tris[i].m_texCoords[1].v, m_groups[j].m_tris[i].m_texCoords[2].u,
+                         m_groups[j].m_tris[i].m_texCoords[2].v, m_groups[j].m_tris[i].m_col[0].red,
+                         m_groups[j].m_tris[i].m_col[0].green, m_groups[j].m_tris[i].m_col[0].blue, alpha,
+                         m_groups[j].m_tris[i].m_col[1].red, m_groups[j].m_tris[i].m_col[1].green,
+                         m_groups[j].m_tris[i].m_col[1].blue, alpha, m_groups[j].m_tris[i].m_col[2].red,
+                         m_groups[j].m_tris[i].m_col[2].green, m_groups[j].m_tris[i].m_col[2].blue, alpha);
         }
     }
 

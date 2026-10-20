@@ -21,7 +21,8 @@ public:
 class CPedPath
 {
 public:
-    static UInt8 CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors, CVector *pCoorsList, Int16 *pNumNodesGiven, Int16 NumNodesRequested);
+    static UInt8 CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors, CVector *pCoorsList,
+                              Int16 *pNumNodesGiven, Int16 NumNodesRequested);
     static void PossiblyAddThisNode(CPedPathNode *pNode, Int16 Distance, CPedPathNode *pDistList);
     static void RemoveNodeFromList(CPedPathNode *pNode);
     static void AddNodeToList(CPedPathNode *pNode, Int16 Dist, CPedPathNode *pDistList);

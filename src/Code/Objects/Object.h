@@ -114,14 +114,18 @@ public:
     void ProcessControlLogic();
     virtual void PreRender();  // vtable 18
     virtual void Render();  // vtable 19
-    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol, bool &bForceBuildingCol, bool &bForceSoftCol);  // vtable 16
-    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed);  // vtable 17
+    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely,
+                                                bool &bSkipCol, bool &bForceBuildingCol,
+                                                bool &bForceSoftCol);  // vtable 16
+    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed,
+                                                  bool &bDoPreCheckAtHalfSpeed);  // vtable 17
     virtual void SetIsStatic(bool bIsStatic);  // vtable 5
     void ProcessSamSiteBehaviour();
     static void SetMatrixForTrainCrossing(CMatrix *pMatr, float Angle);
     void ProcessTrainCrossingBehaviour();
     void ProcessGarageDoorBehaviour();
-    void ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, CEntity *pEntityResponsible, eWeaponType WeaponUsed);
+    void ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, CEntity *pEntityResponsible,
+                      eWeaponType WeaponUsed);
     void ObjectFireDamage(float Amount, CEntity *pEntityResponsible);
     void GetLightingFromCollisionBelow();
     bool8 TryToExplode();

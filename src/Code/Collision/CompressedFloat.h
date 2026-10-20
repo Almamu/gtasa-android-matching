@@ -26,9 +26,15 @@ struct CompressedQuat
     CompressedFloat w;
 };
 
-inline CompressedFloat CompressNormalFloat(const float f) { return f * 4096.0f; }
+inline CompressedFloat CompressNormalFloat(const float f)
+{
+    return f * 4096.0f;
+}
 
-inline float DecompressNormalFloat(const CompressedFloat i) { return i / 4096.0f; }
+inline float DecompressNormalFloat(const CompressedFloat i)
+{
+    return i / 4096.0f;
+}
 
 inline void CompressQuaternion(CompressedQuat &cq, const QuaternionData &q)
 {
@@ -46,14 +52,26 @@ inline void DecompressQuaternion(QuaternionData &q, const CompressedQuat &cq)
     q.v[3] = DecompressNormalFloat(cq.w);
 }
 
-inline CompressedFloat8 CompressTranslationFloat8(const float f) { return f * 8.0f; }
+inline CompressedFloat8 CompressTranslationFloat8(const float f)
+{
+    return f * 8.0f;
+}
 
-inline float DecompressTranslationFloat8(const CompressedFloat8 i) { return i / 8.0f; }
+inline float DecompressTranslationFloat8(const CompressedFloat8 i)
+{
+    return i / 8.0f;
+}
 
 typedef class CVector CollisionVector;
 
 typedef float CollisionFloat;
 
-inline void CompressTranslationVector(CollisionVector &cv, const CVector &v) { cv = v; }  // collision vectors aren't compressed here
+inline void CompressTranslationVector(CollisionVector &cv, const CVector &v)
+{
+    cv = v;
+}  // collision vectors aren't compressed here
 
-inline void DecompressTranslationVector(CVector &v, const CollisionVector &cv) { v = cv; }
+inline void DecompressTranslationVector(CVector &v, const CollisionVector &cv)
+{
+    v = cv;
+}

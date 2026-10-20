@@ -40,7 +40,8 @@ public:
     Interior_c *GetRandomInterior();
     int32 GetNumInteriorInfos(int32 infoType);
     bool8 FindInteriorInfo(int32 infoType, InteriorInfo_t **ppInteriorInfo, Interior_c **ppInterior);
-    bool8 FindClosestInteriorInfo(int32 infoType, CVector pos, float range, InteriorInfo_t **ppInteriorInfo, Interior_c **ppInterior, float *distSq);
+    bool8 FindClosestInteriorInfo(int32 infoType, CVector pos, float range, InteriorInfo_t **ppInteriorInfo,
+                                  Interior_c **ppInterior, float *distSq);
     CPed *GetPed(int32 id);
     void MarkPedForRemoval(CPed *pPed);
     CEntity *GetEntity();

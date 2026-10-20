@@ -45,8 +45,8 @@ static RwInt32 _rpUVAnimCustomDataFreeListBlockSize = 128;
 static RwInt32 _rpUVAnimCustomDataFreeListPreallocBlocks = 1;
 static RwFreeList *_rpUVAnimCustomDataFreeList;
 
-const RwV3d rpUVAnimPivot = { -0.5f, -0.5f, 0.0f };
-const RwV3d rpUVAnimInvPivot = { 0.5f, 0.5f, 0.0f };
+const RwV3d rpUVAnimPivot = {-0.5f, -0.5f, 0.0f};
+const RwV3d rpUVAnimInvPivot = {0.5f, 0.5f, 0.0f};
 
 RtDictSchema _rpUVAnimDictSchema = {
     "UVAnim",
@@ -311,7 +311,7 @@ static RwStream *UVAnimWrite(RwStream *stream, RwInt32 binaryLength, const void 
 static RpUVAnim *CreateDummyAnim(const RwChar *name)
 {
     RpUVAnim *anim;
-    RwUInt32 dummyChannelMap[1] = { 0 };
+    RwUInt32 dummyChannelMap[1] = {0};
     RpUVAnimKeyFrame *first, *last;
     RwMatrix identity;
 
@@ -384,7 +384,8 @@ static RwStream *UVAnimRead(RwStream *stream, RwInt32 binaryLength, void *object
             {
                 RtAnimInterpolator **interp = &matExt->interp[i];
 
-                *interp = RtAnimInterpolatorCreate(RtAnimAnimationGetNumNodes(anim), anim->interpInfo->interpKeyFrameSize);
+                *interp =
+                    RtAnimInterpolatorCreate(RtAnimAnimationGetNumNodes(anim), anim->interpInfo->interpKeyFrameSize);
                 if (!*interp || !RtAnimInterpolatorSetCurrentAnim(*interp, anim))
                 {
                     RpUVAnimDestroy(anim);
@@ -581,7 +582,7 @@ RpMaterial *RpMaterialUVAnimApplyUpdate(RpMaterial *material)
                                 }
                                 else if (keyFrameApplyCB == RpUVAnimParamKeyFrameApply)
                                 {
-                                    RwV3d zAxis = { 0.0f, 0.0f, 1.0f };
+                                    RwV3d zAxis = {0.0f, 0.0f, 1.0f};
                                     RpUVAnimParamKeyFrameData *param =
                                         &((RpUVAnimInterpFrame *)nodeInterpFrame)->data.param;
 

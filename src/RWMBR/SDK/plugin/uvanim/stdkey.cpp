@@ -53,8 +53,7 @@ RtAnimAnimation *RpUVAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *p
     return pAnimation;
 }
 
-RwBool RpUVAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation,
-                                   RwStream *stream)
+RwBool RpUVAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation, RwStream *stream)
 {
     RwUInt32 version = 0;
     RwInt32 i;

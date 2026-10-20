@@ -206,7 +206,8 @@ RwCamera *CShadowCamera::Update(RpClump *pClump, bool isVehicle, CPed *playerPed
         RwUInt32 flags, oldFlags;
         flags = oldFlags = RpGeometryGetFlags(pGeometry);
 
-        flags &= ~(rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT | rpGEOMETRYLIGHT | rpGEOMETRYMODULATEMATERIALCOLOR | rpGEOMETRYTEXTURED2);
+        flags &= ~(rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT | rpGEOMETRYLIGHT | rpGEOMETRYMODULATEMATERIALCOLOR |
+                   rpGEOMETRYTEXTURED2);
 
         RpGeometrySetFlags(pGeometry, flags);
 
@@ -226,7 +227,8 @@ RwCamera *CShadowCamera::Update(RpClump *pClump, bool isVehicle, CPed *playerPed
                     boneTag = 3;
 
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)playerPed->m_pRwObject);
-                RwMatrix *pNodeMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, boneTag)];
+                RwMatrix *pNodeMatrix =
+                    &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, boneTag)];
 
                 RwFrame *pWeaponFrame = RpClumpGetFrame(playerPed->m_pWeaponClump);
                 RwMatrix *pWeaponMatrix = RwFrameGetMatrix(pWeaponFrame);
@@ -278,7 +280,8 @@ RwCamera *CShadowCamera::Update(RpAtomic *pAtomic)
 
         RwUInt32 flags, oldFlags;
         flags = oldFlags = RpGeometryGetFlags(pGeometry);
-        flags &= ~(rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT | rpGEOMETRYNORMALS | rpGEOMETRYLIGHT | rpGEOMETRYMODULATEMATERIALCOLOR | rpGEOMETRYTEXTURED2);
+        flags &= ~(rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT | rpGEOMETRYNORMALS | rpGEOMETRYLIGHT |
+                   rpGEOMETRYMODULATEMATERIALCOLOR | rpGEOMETRYTEXTURED2);
 
         RpGeometrySetFlags(pGeometry, flags);
 
@@ -463,8 +466,10 @@ RwRaster *CShadowCamera::ShadowRasterRender(RwV2d *_vx)
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)GetRwRenderRaster());
 
-    vx[0].x *= crw; vx[0].y *= crh;
-    vx[1].x *= crw; vx[1].y *= crh;
+    vx[0].x *= crw;
+    vx[0].y *= crh;
+    vx[1].x *= crw;
+    vx[1].y *= crh;
     Im2DRenderQuad(vx[0].x, vx[0].y, vx[1].x, vx[1].y, RwIm2DGetNearScreenZ(), recipCamZ, 0.0f);
 
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
@@ -707,7 +712,8 @@ bool CRealTimeShadow::SetShadowedObject(CPhysical *pPhysical)
         RpClumpGetBoundingSphere(pClump, &m_ClumpBoundingSphere, true);
 
         m_ClumpWorldBoundingSphere.radius = m_ClumpBoundingSphere.radius;
-        RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center, &m_ClumpBoundingSphere.center, 1, RwFrameGetMatrix(RpClumpGetFrame(pClump)));
+        RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center, &m_ClumpBoundingSphere.center, 1,
+                             RwFrameGetMatrix(RpClumpGetFrame(pClump)));
     }
     else if (m_rpObjectType == rpATOMIC)
     {
@@ -715,7 +721,8 @@ bool CRealTimeShadow::SetShadowedObject(CPhysical *pPhysical)
         m_ClumpBoundingSphere = *RpAtomicGetBoundingSphere(pAtomic);
 
         m_ClumpWorldBoundingSphere.radius = m_ClumpBoundingSphere.radius;
-        RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center, &m_ClumpBoundingSphere.center, 1, RwFrameGetMatrix(RpAtomicGetFrame(pAtomic)));
+        RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center, &m_ClumpBoundingSphere.center, 1,
+                             RwFrameGetMatrix(RpAtomicGetFrame(pAtomic)));
     }
 
     m_ShadowCamera->SetFrustum(1.1f * m_ClumpBoundingSphere.radius);
@@ -793,7 +800,8 @@ RwTexture *CRealTimeShadow::Update()
 
     CPed *playerPed = NULL;
 
-    if (MobileSettings::Get(MS_Shadows) == 2 && m_pPhysical->GetType() == ENTITY_TYPE_PED && ((CPed *)m_pPhysical)->IsPlayer() == true)
+    if (MobileSettings::Get(MS_Shadows) == 2 && m_pPhysical->GetType() == ENTITY_TYPE_PED &&
+        ((CPed *)m_pPhysical)->IsPlayer() == true)
         playerPed = (CPed *)m_pPhysical;
 
     m_ShadowCamera->SetFrustum(1.1f * m_ClumpBoundingSphere.radius);
@@ -801,7 +809,8 @@ RwTexture *CRealTimeShadow::Update()
 
     if (m_rpObjectType == rpCLUMP)
     {
-        m_ShadowCamera->Update((RpClump *)m_pPhysical->GetRwObject(), m_pPhysical->GetType() == ENTITY_TYPE_VEHICLE, playerPed);
+        m_ShadowCamera->Update((RpClump *)m_pPhysical->GetRwObject(), m_pPhysical->GetType() == ENTITY_TYPE_VEHICLE,
+                               playerPed);
     }
     else if (m_rpObjectType == rpATOMIC)
     {
@@ -1002,7 +1011,8 @@ void CRealTimeShadowManager::Update()
 
     for (int32 i = 0; i < 40; i++)
     {
-        if (m_pRealTimeShadows[i]->m_pPhysical != NULL && m_pRealTimeShadows[i]->m_pPhysical->GetType() == ENTITY_TYPE_VEHICLE && numBig < 4)
+        if (m_pRealTimeShadows[i]->m_pPhysical != NULL &&
+            m_pRealTimeShadows[i]->m_pPhysical->GetType() == ENTITY_TYPE_VEHICLE && numBig < 4)
             m_pRealTimeShadows[i]->m_ShadowCamera = cameraObjs[numBig++];
         else
             m_pRealTimeShadows[i]->m_ShadowCamera = NULL;
@@ -1021,9 +1031,11 @@ void CRealTimeShadowManager::Update()
         if (m_pRealTimeShadows[i]->m_pPhysical)
         {
             if (m_pRealTimeShadows[i]->m_usedThisFrame && i < 12)
-                m_pRealTimeShadows[i]->m_fadeVal = m_pRealTimeShadows[i]->m_fadeVal < 90 ? m_pRealTimeShadows[i]->m_fadeVal + 10 : 100;
+                m_pRealTimeShadows[i]->m_fadeVal =
+                    m_pRealTimeShadows[i]->m_fadeVal < 90 ? m_pRealTimeShadows[i]->m_fadeVal + 10 : 100;
             else
-                m_pRealTimeShadows[i]->m_fadeVal = m_pRealTimeShadows[i]->m_fadeVal - 10 > 0 ? m_pRealTimeShadows[i]->m_fadeVal - 10 : 0;
+                m_pRealTimeShadows[i]->m_fadeVal =
+                    m_pRealTimeShadows[i]->m_fadeVal - 10 > 0 ? m_pRealTimeShadows[i]->m_fadeVal - 10 : 0;
 
             if (m_pRealTimeShadows[i]->m_fadeVal == 0)
             {
@@ -1031,9 +1043,14 @@ void CRealTimeShadowManager::Update()
             }
             else if (m_pRealTimeShadows[i]->m_ShadowCamera)
             {
-                bool ret = CShadows::StoreRealTimeShadow(m_pRealTimeShadows[i]->m_pPhysical, CTimeCycle::m_fShadowDisplacementX[CTimeCycle::m_CurrentStoredValue], CTimeCycle::m_fShadowDisplacementY[CTimeCycle::m_CurrentStoredValue], CTimeCycle::m_fShadowFrontX[CTimeCycle::m_CurrentStoredValue],
-                                                         CTimeCycle::m_fShadowFrontY[CTimeCycle::m_CurrentStoredValue],
-                                                         CTimeCycle::m_fShadowSideX[CTimeCycle::m_CurrentStoredValue], CTimeCycle::m_fShadowSideY[CTimeCycle::m_CurrentStoredValue]);
+                bool ret =
+                    CShadows::StoreRealTimeShadow(m_pRealTimeShadows[i]->m_pPhysical,
+                                                  CTimeCycle::m_fShadowDisplacementX[CTimeCycle::m_CurrentStoredValue],
+                                                  CTimeCycle::m_fShadowDisplacementY[CTimeCycle::m_CurrentStoredValue],
+                                                  CTimeCycle::m_fShadowFrontX[CTimeCycle::m_CurrentStoredValue],
+                                                  CTimeCycle::m_fShadowFrontY[CTimeCycle::m_CurrentStoredValue],
+                                                  CTimeCycle::m_fShadowSideX[CTimeCycle::m_CurrentStoredValue],
+                                                  CTimeCycle::m_fShadowSideY[CTimeCycle::m_CurrentStoredValue]);
                 if (ret == true)
                     m_pRealTimeShadows[i]->Update();
             }

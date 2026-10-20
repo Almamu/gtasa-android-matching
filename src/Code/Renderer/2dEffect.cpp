@@ -200,25 +200,31 @@ struct RoadsignAttrFileStructure
     char textTabPtr[64];
 };
 
-template <class T> void SwapEndianness(T *object);
+template <class T>
+void SwapEndianness(T *object);
 
-template <> void SwapEndianness<LightAttrFileStructure>(LightAttrFileStructure *object)
+template <>
+void SwapEndianness<LightAttrFileStructure>(LightAttrFileStructure *object)
 {
 }
 
-template <> void SwapEndianness<OldLightAttrFileStructure>(OldLightAttrFileStructure *object)
+template <>
+void SwapEndianness<OldLightAttrFileStructure>(OldLightAttrFileStructure *object)
 {
 }
 
-template <> void SwapEndianness<ParticleAttrFileStructure>(ParticleAttrFileStructure *object)
+template <>
+void SwapEndianness<ParticleAttrFileStructure>(ParticleAttrFileStructure *object)
 {
 }
 
-template <> void SwapEndianness<RoadsignAttrFileStructure>(RoadsignAttrFileStructure *object)
+template <>
+void SwapEndianness<RoadsignAttrFileStructure>(RoadsignAttrFileStructure *object)
 {
 }
 
-template <> void SwapEndianness<PedQueueAttrFileStructure>(PedQueueAttrFileStructure *object)
+template <>
+void SwapEndianness<PedQueueAttrFileStructure>(PedQueueAttrFileStructure *object)
 {
 }
 
@@ -523,7 +529,8 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
     return pStream;
 }
 
-static RwStream *RpGeometry2dEffectStreamWrite(RwStream *pStream, RwInt32 len, const void *pData, RwInt32 offset, RwInt32 size)
+static RwStream *RpGeometry2dEffectStreamWrite(RwStream *pStream, RwInt32 len, const void *pData, RwInt32 offset,
+                                               RwInt32 size)
 {
     return pStream;
 }
@@ -537,9 +544,11 @@ bool C2dEffect::PluginAttach()
 {
     int plugInSize = sizeof(void *);
 
-    g2dEffectPluginOffset = RpGeometryRegisterPlugin(plugInSize, 0x253F2F8, RpGeometry2dEffectConstructor, RpGeometry2dEffectDestructor, RpGeometry2dEffectCopy);
+    g2dEffectPluginOffset = RpGeometryRegisterPlugin(plugInSize, 0x253F2F8, RpGeometry2dEffectConstructor,
+                                                     RpGeometry2dEffectDestructor, RpGeometry2dEffectCopy);
 
-    RpGeometryRegisterPluginStream(0x253F2F8, RpGeometry2dEffectStreamRead, RpGeometry2dEffectStreamWrite, RpGeometry2dEffectStreamGetSize);
+    RpGeometryRegisterPluginStream(0x253F2F8, RpGeometry2dEffectStreamRead, RpGeometry2dEffectStreamWrite,
+                                   RpGeometry2dEffectStreamGetSize);
 
     return g2dEffectPluginOffset != -1;
 }

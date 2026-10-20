@@ -31,5 +31,6 @@ class CColDisk : public CColSphere
 public:
     CVector m_vecThickness;
     float m_fThickness;
-    void Set(float fRadius, const CVector &vecCentre, const CVector &vecThickness, float fThickness, uint8 nSurfaceType, uint8 nPieceType, uint8 nLighting);
+    void Set(float fRadius, const CVector &vecCentre, const CVector &vecThickness, float fThickness, uint8 nSurfaceType,
+             uint8 nPieceType, uint8 nLighting);
 };

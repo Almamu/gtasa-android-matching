@@ -61,9 +61,8 @@ public:
     static void AddCullZone(const CVector &posn, float ArgVec1X, float ArgVec1Y, float ArgMinZ, float ArgVec2X,
                             float ArgVec2Y, float ArgMaxZ, UInt16 ArgFlags, Int16 ArgWantedLevelDrop);
     static void AddMirrorAttributeZone(const CVector &posn, float ArgVec1X, float ArgVec1Y, float ArgMinZ,
-                                       float ArgVec2X, float ArgVec2Y, float ArgMaxZ, UInt16 ArgFlags,
-                                       float ArgMirrorV, float ArgMirrorNormalX, float ArgMirrorNormalY,
-                                       float ArgMirrorNormalZ);
+                                       float ArgVec2X, float ArgVec2Y, float ArgMaxZ, UInt16 ArgFlags, float ArgMirrorV,
+                                       float ArgMirrorNormalX, float ArgMirrorNormalY, float ArgMirrorNormalZ);
     static void AddTunnelAttributeZone(const CVector &posn, float ArgVec1X, float ArgVec1Y, float ArgMinZ,
                                        float ArgVec2X, float ArgVec2Y, float ArgMaxZ, UInt16 ArgFlags);
     static bool CamCloseInForPlayer();

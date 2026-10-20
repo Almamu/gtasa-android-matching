@@ -89,8 +89,10 @@ struct RpUVAnimMaterialExtension
 };
 
 // defined in linear.cpp and param.cpp
-RpUVAnimLinearKeyFrameData *RpUVAnimLinearKeyFrameDataInitFromMatrix(RpUVAnimLinearKeyFrameData *data, const RwMatrix *matrix);
-RpUVAnimParamKeyFrameData *RpUVAnimParamKeyFrameDataInitFromMatrix(RpUVAnimParamKeyFrameData *data, const RwMatrix *matrix);
+RpUVAnimLinearKeyFrameData *RpUVAnimLinearKeyFrameDataInitFromMatrix(RpUVAnimLinearKeyFrameData *data,
+                                                                     const RwMatrix *matrix);
+RpUVAnimParamKeyFrameData *RpUVAnimParamKeyFrameDataInitFromMatrix(RpUVAnimParamKeyFrameData *data,
+                                                                   const RwMatrix *matrix);
 
 // defined in rpuvanim.cpp
 extern RtAnimInterpolatorInfo _rpUVAnimLinearInterpolatorInfo;

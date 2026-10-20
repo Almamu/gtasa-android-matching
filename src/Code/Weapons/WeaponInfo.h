@@ -181,7 +181,10 @@ public:
     static eWeaponType FindWeaponType(const char *pString);
     static eFireType FindWeaponFireType(const char *pString);
     static CWeaponInfo *GetWeaponInfo(eWeaponType WeaponType, int8 nSkillLevel);
-    static int32 GetRequiredSkillStat(eWeaponType WeaponType, int8 nSkillLevel) { return GetWeaponInfo(WeaponType, nSkillLevel)->m_nReqStatLevel; }
+    static int32 GetRequiredSkillStat(eWeaponType WeaponType, int8 nSkillLevel)
+    {
+        return GetWeaponInfo(WeaponType, nSkillLevel)->m_nReqStatLevel;
+    }
     static int32 GetSkillStatIndex(eWeaponType WeaponType);
     eFireType GetWeaponFireType() { return m_eFireType; }
     float GetTargetRange() { return m_fTargetRange; }
@@ -221,10 +224,26 @@ public:
     static bool IsWeaponAGift(eWeaponType);
     int32 GetWeaponFiringRate() { return (m_animLoopEnd - m_animLoopStart) * 900.0f; }
     int32 GetWeaponReloadTime();
-    float GetAimOffsetX(bool bDucking) { return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].fDuckAimX : ms_aWeaponAimOffsets[m_nAimOffsetIndex].fAimFromX; }
-    float GetAimOffsetZ(bool bDucking) { return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].fDuckAimZ : ms_aWeaponAimOffsets[m_nAimOffsetIndex].fAimFromZ; }
-    uint16 GetReloadSampleTimeA(bool bDucking) { return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleCrouchedA : ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleA; }
-    uint16 GetReloadSampleTimeB(bool bDucking) { return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleCrouchedB : ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleB; }
+    float GetAimOffsetX(bool bDucking)
+    {
+        return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].fDuckAimX
+                        : ms_aWeaponAimOffsets[m_nAimOffsetIndex].fAimFromX;
+    }
+    float GetAimOffsetZ(bool bDucking)
+    {
+        return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].fDuckAimZ
+                        : ms_aWeaponAimOffsets[m_nAimOffsetIndex].fAimFromZ;
+    }
+    uint16 GetReloadSampleTimeA(bool bDucking)
+    {
+        return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleCrouchedA
+                        : ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleA;
+    }
+    uint16 GetReloadSampleTimeB(bool bDucking)
+    {
+        return bDucking ? ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleCrouchedB
+                        : ms_aWeaponAimOffsets[m_nAimOffsetIndex].nReloadSampleB;
+    }
     AssocGroupId GetStealthAnimGroup() { return m_animGroup; }
     int8 GetMeleeCombo() { return m_defaultCombo; }
     int8 GetNumMeleeCombos();

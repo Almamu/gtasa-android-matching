@@ -158,8 +158,10 @@ private:
     virtual bool InternalIsReleased(HIDMapping) = 0;  // vtable 5
     virtual HIDInputType InternalGetInputType() = 0;  // vtable 6
     virtual void InternalCacheAnalogValues(unsigned int gamepadIndex);  // vtable 7
-    virtual void InternalDrawHelpIcon(const char *pszCharacters, HIDMapping Mapping, float fX, float fY, float fHeight, int nAlpha, bool bNegated);  // vtable 8
-    virtual CSprite2d *InternalGetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop, CVector2D *pvecUVRightBottom);  // vtable 9
+    virtual void InternalDrawHelpIcon(const char *pszCharacters, HIDMapping Mapping, float fX, float fY, float fHeight,
+                                      int nAlpha, bool bNegated);  // vtable 8
+    virtual CSprite2d *InternalGetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop,
+                                             CVector2D *pvecUVRightBottom);  // vtable 9
     virtual bool InternalIsReleasedPositive(HIDMapping Mapping);  // vtable 10
     virtual bool InternalIsReleasedNegative(HIDMapping Mapping);  // vtable 11
     virtual bool InternalIsPressedPositive(HIDMapping Mapping);  // vtable 12
@@ -190,8 +192,10 @@ public:
     static bool MappingIsAnalog(HIDMapping Mapping);
     static float GetMappingWeight(HIDMapping Mapping);
     static HIDInputType GetInputType();
-    static void DrawHelpIcon(const char *pszCharacters, HIDMapping Mapping, float fX, float fY, float fHeight, int nAlpha, bool bNegated);
-    static CSprite2d *GetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop, CVector2D *pvecUVRightBottom);
+    static void DrawHelpIcon(const char *pszCharacters, HIDMapping Mapping, float fX, float fY, float fHeight,
+                             int nAlpha, bool bNegated);
+    static CSprite2d *GetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop,
+                                    CVector2D *pvecUVRightBottom);
     static void FlushQueuedText();
     static void RemoveQueuedText();
     static bool Use360ClassicSchemeSniperHack();

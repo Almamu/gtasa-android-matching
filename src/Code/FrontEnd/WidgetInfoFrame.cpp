@@ -106,8 +106,8 @@ void CWidgetInfoFrame::RenderRowText(CRect RectCell, const char *pszStat, float 
     CFont::SetWrapx(RsGlobal.screenWidth);
     CFont::SetScale(fTextScale);
     CFont::SetOrientation(1);
-    CFont::PrintString(RectCell.left + RectCell.Width() * 0.055f, RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
-                       TheText.Get(TextLabel));
+    CFont::PrintString(RectCell.left + RectCell.Width() * 0.055f,
+                       RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, TheText.Get(TextLabel));
 
     if (m_bIsPercentage || m_bIsTime || m_bIsNumber)
     {
@@ -115,16 +115,16 @@ void CWidgetInfoFrame::RenderRowText(CRect RectCell, const char *pszStat, float 
 
         switch (m_nColorType)
         {
-            case BLUE:
-                CFont::SetColor(CRGBA(93, 142, 190, fAlpha * 255.0f));
-                break;
-            case GREEN:
-            case MONEY:
-                CFont::SetColor(CRGBA(154, 204, 151, fAlpha * 255.0f));
-                break;
-            case RED:
-                CFont::SetColor(CRGBA(255, 0, 0, fAlpha * 255.0f));
-                break;
+        case BLUE:
+            CFont::SetColor(CRGBA(93, 142, 190, fAlpha * 255.0f));
+            break;
+        case GREEN:
+        case MONEY:
+            CFont::SetColor(CRGBA(154, 204, 151, fAlpha * 255.0f));
+            break;
+        case RED:
+            CFont::SetColor(CRGBA(255, 0, 0, fAlpha * 255.0f));
+            break;
         }
 
         char szTempString[256];

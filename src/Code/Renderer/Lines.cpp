@@ -31,7 +31,7 @@ void CLines::RenderLineNoClipping(float StartX, float StartY, float StartZ, floa
     }
 }
 
-static RwImVertexIndex LIndices[21] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
+static RwImVertexIndex LIndices[21] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
 
 void CLines::RenderLineWithClipping(float StartX, float StartY, float StartZ, float EndX, float EndY, float EndZ,
                                     UInt32 Colour1, UInt32 Colour2)

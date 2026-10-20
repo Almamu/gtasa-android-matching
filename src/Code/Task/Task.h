@@ -57,7 +57,10 @@ public:
     virtual void SetSubTask(CTask *pSubTask);  // vtable 9
     virtual CTask *GetSubTask() const { return m_pSubTask; }  // vtable 3
     virtual bool IsSimpleTask() const { return false; }  // vtable 4
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return m_pSubTask->MakeAbortable(pPed, iPriority, pEvent); }  // vtable 7
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+    {
+        return m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+    }  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *) = 0;  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *) = 0;  // vtable 11
     virtual CTask *ControlSubTask(CPed *) = 0;  // vtable 12

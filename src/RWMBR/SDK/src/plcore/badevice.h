@@ -54,7 +54,8 @@ typedef RwBool (*RwIm2DRenderTriangleFunction)(RwIm2DVertex *, RwInt32, RwInt32,
 
 typedef RwBool (*RwIm2DRenderPrimitiveFunction)(RwPrimitiveType, RwIm2DVertex *, RwInt32);
 
-typedef RwBool (*RwIm2DRenderIndexedPrimitiveFunction)(RwPrimitiveType, RwIm2DVertex *, RwInt32, RwImVertexIndex *, RwInt32);
+typedef RwBool (*RwIm2DRenderIndexedPrimitiveFunction)(RwPrimitiveType, RwIm2DVertex *, RwInt32, RwImVertexIndex *,
+                                                       RwInt32);
 
 typedef RwBool (*RwIm3DRenderLineFunction)(RwInt32, RwInt32);
 

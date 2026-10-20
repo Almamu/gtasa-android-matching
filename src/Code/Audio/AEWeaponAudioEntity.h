@@ -37,9 +37,13 @@ protected:
     void ReportChainsawEvent(CPhysical *pParentPhysical, tAudioEvent AudioEvent);
     void ReportStealthKill(eWeaponType WeaponType, CPhysical *pParentPhysical, tAudioEvent AudioEvent);
 private:
-    void PlayGunSounds(CPhysical *pParentPhysical, Int16 DryFireID, Int16 SubID, Int16 MainLeftID, Int16 MainRightID, Int16 TailID, tAudioEvent AudioEvent, float fVolumeOffsetdB, float fPrimaryFrequencyScalingFactor, float fTailFrequencyScalingFactor);
-    void PlayFlameThrowerSounds(CPhysical *pParentPhysical, Int16 DryFireID, Int16 FlameID, tAudioEvent AudioEvent, float fVolumeOffsetdB, float fFrequencyScalingFactor);
-    void PlayWeaponLoopSound(CPhysical *pParentPhysical, Int16 LoopSoundID, tAudioEvent AudioEvent, float fVolumeOffsetdB, float fFrequencyScalingFactor, int SoundCategory);
+    void PlayGunSounds(CPhysical *pParentPhysical, Int16 DryFireID, Int16 SubID, Int16 MainLeftID, Int16 MainRightID,
+                       Int16 TailID, tAudioEvent AudioEvent, float fVolumeOffsetdB,
+                       float fPrimaryFrequencyScalingFactor, float fTailFrequencyScalingFactor);
+    void PlayFlameThrowerSounds(CPhysical *pParentPhysical, Int16 DryFireID, Int16 FlameID, tAudioEvent AudioEvent,
+                                float fVolumeOffsetdB, float fFrequencyScalingFactor);
+    void PlayWeaponLoopSound(CPhysical *pParentPhysical, Int16 LoopSoundID, tAudioEvent AudioEvent,
+                             float fVolumeOffsetdB, float fFrequencyScalingFactor, int SoundCategory);
     void PlayCameraSound(CPhysical *pParentPhysical, tAudioEvent AudioEvent, float fVolumeOffsetdB);
     void PlayMiniGunFireSounds(CPhysical *pParentPhysical, tAudioEvent AudioEvent);
     void PlayMiniGunStopSound(CPhysical *pParentPhysical);

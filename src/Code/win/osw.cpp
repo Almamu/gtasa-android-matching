@@ -207,7 +207,7 @@ RwChar psPathGetSeparator()
 
 RwMemoryFunctions *psGetMemoryFunctions()
 {
-    static RwMemoryFunctions memFuncs = { CMemoryMgr::Malloc, CMemoryMgr::Free, CMemoryMgr::Realloc, CMemoryMgr::Calloc };
+    static RwMemoryFunctions memFuncs = {CMemoryMgr::Malloc, CMemoryMgr::Free, CMemoryMgr::Realloc, CMemoryMgr::Calloc};
 
     return &memFuncs;
 }
@@ -300,42 +300,42 @@ void InitialiseLanguage()
 
     switch (userLanguage)
     {
-        case OSLC_French_Canada:
-        case OSLC_French_France:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_FRENCH;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_FRENCH;
-            break;
+    case OSLC_French_Canada:
+    case OSLC_French_France:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_FRENCH;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_FRENCH;
+        break;
 
-        case OSLC_Spanish_LatAm:
-        case OSLC_Spanish_Spain:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_SPANISH;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_SPANISH;
-            break;
+    case OSLC_Spanish_LatAm:
+    case OSLC_Spanish_Spain:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_SPANISH;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_SPANISH;
+        break;
 
-        case OSLC_German:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_GERMAN;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_GERMAN;
-            break;
+    case OSLC_German:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_GERMAN;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_GERMAN;
+        break;
 
-        default:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ENGLISH;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ENGLISH;
-            break;
+    default:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ENGLISH;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ENGLISH;
+        break;
 
-        case OSLC_Italian:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ITALIAN;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ITALIAN;
-            break;
+    case OSLC_Italian:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ITALIAN;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ITALIAN;
+        break;
 
-        case OSLC_Russian:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_RUSSIAN;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_RUSSIAN;
-            break;
+    case OSLC_Russian:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_RUSSIAN;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_RUSSIAN;
+        break;
 
-        case OSLC_Japanese:
-            FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_JAPANESE;
-            FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_JAPANESE;
-            break;
+    case OSLC_Japanese:
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_JAPANESE;
+        FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_JAPANESE;
+        break;
     }
 
     FrontEndMenuManager.OS_Language = userLanguage;
@@ -533,55 +533,55 @@ void OS_ApplicationEvent(OSEventType type, void *data)
 {
     switch (type)
     {
-        case OSET_RequestExit:
+    case OSET_RequestExit:
+    {
+        RsGlobal.quit = TRUE;
+
+        OS_ThreadWait(mainThread);
+
+        break;
+    }
+
+    case OSET_Pause:
+    {
+        SaveGameForPause(eExitSave, NULL);
+
+        CTimer::StartUserPause();
+
+        if (!CPad::GetPad(0)->DisablePlayerControls && !CCutsceneMgr::IsCutsceneRunning() &&
+            !CCutsceneMgr::IntroTextIsActiveHack && !gMobileMenu.IsActive() &&
+            !CTouchInterface::AnyWidgetsUsingAltBack() && FindPlayerPed(-1))
         {
-            RsGlobal.quit = TRUE;
-
-            OS_ThreadWait(mainThread);
-
-            break;
+            bPendingPause = true;
         }
 
-        case OSET_Pause:
+        AEAudioHardware.PauseOpenAL(1);
+
+        break;
+    }
+
+    case OSET_Resume:
+    {
+        OS_ThreadUnmakeCurrent();
+
+        CTimer::Update();
+
+        if (!gMobileMenu.IsActive())
         {
-            SaveGameForPause(eExitSave, NULL);
-
-            CTimer::StartUserPause();
-
-            if (!CPad::GetPad(0)->DisablePlayerControls && !CCutsceneMgr::IsCutsceneRunning() &&
-                !CCutsceneMgr::IntroTextIsActiveHack && !gMobileMenu.IsActive() &&
-                !CTouchInterface::AnyWidgetsUsingAltBack() && FindPlayerPed(-1))
-            {
-                bPendingPause = true;
-            }
-
-            AEAudioHardware.PauseOpenAL(1);
-
-            break;
+            CTimer::EndUserPause();
         }
 
-        case OSET_Resume:
-        {
-            OS_ThreadUnmakeCurrent();
+        AEAudioHardware.PauseOpenAL(0);
 
-            CTimer::Update();
+        break;
+    }
 
-            if (!gMobileMenu.IsActive())
-            {
-                CTimer::EndUserPause();
-            }
+    case OSET_LowMemory:
+    {
+        DoLowMemoryCleanup = true;
 
-            AEAudioHardware.PauseOpenAL(0);
-
-            break;
-        }
-
-        case OSET_LowMemory:
-        {
-            DoLowMemoryCleanup = true;
-
-            break;
-        }
+        break;
+    }
     }
 }
 

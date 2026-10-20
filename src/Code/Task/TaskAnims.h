@@ -91,7 +91,8 @@ protected:
     int32 m_flags;
     int16 m_animID;
 public:
-    CTaskSimpleRunNamedAnim(const char *, const char *, const int32, const float, const int, const bool, const bool, const bool, const bool);
+    CTaskSimpleRunNamedAnim(const char *, const char *, const int32, const float, const int, const bool, const bool,
+                            const bool, const bool);
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
@@ -118,7 +119,8 @@ protected:
     uint16 m_iTaskType;
 public:
     CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const bool);
-    CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const int, const char *, const bool);
+    CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const int,
+                            const char *, const bool);
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
@@ -147,7 +149,8 @@ protected:
     uint16 m_iTaskType;
 public:
     CTaskSimpleRunAnimLoopedMiddle(const AssocGroupId, const AnimationId, const float, float, float, int32, const bool);
-    CTaskSimpleRunAnimLoopedMiddle(const char *, const char *, const int32, const float, float, float, int32, const bool);
+    CTaskSimpleRunAnimLoopedMiddle(const char *, const char *, const int32, const float, float, float, int32,
+                                   const bool);
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9

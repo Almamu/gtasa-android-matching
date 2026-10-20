@@ -43,7 +43,7 @@ enum
     STATUS_ABANDONED,
     STATUS_WRECKED,
 };
-#define AREA_CODE_ALL 13              // visible in every area
+#define AREA_CODE_ALL 13  // visible in every area
 #define LOD_CHILD_CANNOT_RENDER -128  // numLodChildrenRendered
 
 class CEntity : public CPlaceable
@@ -203,9 +203,14 @@ public:
     virtual void ProcessShift() {}  // vtable 13
     virtual bool TestCollision(bool bApplySpeed) { return false; }  // vtable 14
     virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation) {}  // vtable 15
-    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol,
-                                                bool &bForceBuildingCol, bool &bForceSoftCol) {}  // vtable 16
-    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed) { return 1; }  // vtable 17
+    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely,
+                                                bool &bSkipCol, bool &bForceBuildingCol, bool &bForceSoftCol)
+    {
+    }  // vtable 16
+    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed)
+    {
+        return 1;
+    }  // vtable 17
     void UpdateRwFrame();
     void UpdateRpHAnim();
     bool HasPreRenderEffects();

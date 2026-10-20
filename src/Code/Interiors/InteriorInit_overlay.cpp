@@ -88,7 +88,8 @@ void FurnitureManager_c::LoadFurniture()
         {
             char subGroupString[64];
             int32 minW, maxW, minD, maxD, onWindow, isTall, isStealable;
-            sscanf(pLine, "%s %s %d %d %d %d %d %d %d", tag, subGroupString, &minW, &minD, &maxW, &maxD, &onWindow, &isTall, &isStealable);
+            sscanf(pLine, "%s %s %d %d %d %d %d %d %d", tag, subGroupString, &minW, &minD, &maxW, &maxD, &onWindow,
+                   &isTall, &isStealable);
             subGroupId = GetSubGroupId(subGroupString);
             m_groups[groupId].AddSubGroup(subGroupId, minW, minD, maxW, maxD, onWindow, isTall, isStealable);
         }
@@ -410,7 +411,8 @@ int32 FurnitureManager_c::GetSubGroupId(char *subGroupString)
     return -1;
 }
 
-bool8 FurnitureGroup_c::AddFurniture(int32 subGroupId, uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating, uint8 maxAngle)
+bool8 FurnitureGroup_c::AddFurniture(int32 subGroupId, uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating,
+                                     uint8 maxAngle)
 {
     FurnitureSubGroup_c *pSubGroup = (FurnitureSubGroup_c *)m_subGroupList.GetHead();
 
@@ -427,7 +429,8 @@ bool8 FurnitureGroup_c::AddFurniture(int32 subGroupId, uint16 modelIndex, int16 
     return true;
 }
 
-bool8 FurnitureSubGroup_c::AddFurniture(uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating, uint8 maxAngle)
+bool8 FurnitureSubGroup_c::AddFurniture(uint16 modelIndex, int16 refId, uint8 minRating, uint8 maxRating,
+                                        uint8 maxAngle)
 {
     if (g_currFurnitureId < 256)
     {

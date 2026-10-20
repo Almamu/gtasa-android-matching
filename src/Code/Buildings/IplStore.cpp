@@ -500,18 +500,10 @@ int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index, CEntity **
     name[i] = '\0';
 
     bInterior = false;
-    if (!strcasecmp(name, "gen_int1") ||
-        !strcasecmp(name, "gen_int2") ||
-        !strcasecmp(name, "gen_int3") ||
-        !strcasecmp(name, "gen_int4") ||
-        !strcasecmp(name, "gen_int5") ||
-        !strcasecmp(name, "gen_intb") ||
-        !strcasecmp(name, "savehous") ||
-        !strcasecmp(name, "stadint") ||
-        !strcasecmp(name, "int_la") ||
-        !strcasecmp(name, "int_sf") ||
-        !strcasecmp(name, "int_veg") ||
-        !strcasecmp(name, "int_cont") ||
+    if (!strcasecmp(name, "gen_int1") || !strcasecmp(name, "gen_int2") || !strcasecmp(name, "gen_int3") ||
+        !strcasecmp(name, "gen_int4") || !strcasecmp(name, "gen_int5") || !strcasecmp(name, "gen_intb") ||
+        !strcasecmp(name, "savehous") || !strcasecmp(name, "stadint") || !strcasecmp(name, "int_la") ||
+        !strcasecmp(name, "int_sf") || !strcasecmp(name, "int_veg") || !strcasecmp(name, "int_cont") ||
         !strcasecmp(name, "levelmap"))
         bInterior = true;
 
@@ -669,7 +661,8 @@ void CIplStore::LoadIpls(CVector posn, bool bLoadScene)
             {
                 if (pEntity->m_pAttachToEntity)
                     continue;
-                if (pEntity->GetStatus() != STATUS_SIMPLE && pEntity->GetStatus() != STATUS_PHYSICS && pEntity->GetStatus() != STATUS_ABANDONED)
+                if (pEntity->GetStatus() != STATUS_SIMPLE && pEntity->GetStatus() != STATUS_PHYSICS &&
+                    pEntity->GetStatus() != STATUS_ABANDONED)
                     continue;
             }
             break;

@@ -7,10 +7,10 @@
 
 struct sMenuEntry
 {
-    uint8 m_nAction;      // what selecting it does (names ours)
-    char m_szName[8];     // GXT key of its text
+    uint8 m_nAction;  // what selecting it does (names ours)
+    char m_szName[8];  // GXT key of its text
     uint8 m_Unknown9;
-    int8 m_nTargetMenu;   // the screen it leads to
+    int8 m_nTargetMenu;  // the screen it leads to
     uint8 m_Unknown11;
     int16 m_nX;
     int16 m_nY;

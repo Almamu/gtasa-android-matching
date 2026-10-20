@@ -1,11 +1,13 @@
 #pragma once
 
-template <typename T0> class EndianValue;  // not defined in the DWARF; guessed
+template <typename T0>
+class EndianValue;  // not defined in the DWARF; guessed
 
 #include <stddef.h>
 
 class EndianBuffer;
-template <typename T> class EndianPointer;
+template <typename T>
+class EndianPointer;
 
 // Types used here whose definition isn't in the DWARF: EndianValue<unsigned int>
 
@@ -21,7 +23,10 @@ typedef signed char int8;
 
 typedef unsigned char uint8;
 
-inline int8 GetEndianBitfield(uint8 bf, uint8 mask, uint8 index) { return (bf >> index) & mask; }
+inline int8 GetEndianBitfield(uint8 bf, uint8 mask, uint8 index)
+{
+    return (bf >> index) & mask;
+}
 
 class EndianBuffer
 {
@@ -30,7 +35,11 @@ class EndianBuffer
 public:
     // inline: the original has no out-of-line copy, and CGenericGameStorage::ms_WorkBuffer needs no static
     // initialiser; that it zeroes both members is unconfirmed
-    EndianBuffer() : data(NULL), size(0) {}
+    EndianBuffer()
+        : data(NULL),
+          size(0)
+    {
+    }
     void Reset()
     {
         data = NULL;
@@ -42,18 +51,29 @@ public:
         this->size = size;
     }
     EndianBuffer *operator&() const;
-    template <typename T> T Get(size_t offset) { return *(T *)(data + offset); }
+    template <typename T>
+    T Get(size_t offset)
+    {
+        return *(T *)(data + offset);
+    }
     unsigned char Get(size_t);
-    template <typename T> EndianPointer<T> GetPointer(int offset);  // defined after EndianPointer
-    template <typename T> friend class EndianPointer;
+    template <typename T>
+    EndianPointer<T> GetPointer(int offset);  // defined after EndianPointer
+    template <typename T>
+    friend class EndianPointer;
 };
 
-template <typename T> class EndianPointer
+template <typename T>
+class EndianPointer
 {
     EndianBuffer buffer;
     int offset;
 public:
-    EndianPointer(EndianBuffer &buf, int off) : buffer(buf), offset(off) {}
+    EndianPointer(EndianBuffer &buf, int off)
+        : buffer(buf),
+          offset(off)
+    {
+    }
     EndianValue<T> operator*();
     void Set(const T &value) { *(T *)(buffer.data + offset) = value; }
     T Get();
@@ -62,7 +82,8 @@ public:
     void operator++();
 };
 
-template <typename T> inline EndianPointer<T> EndianBuffer::GetPointer(int offset)
+template <typename T>
+inline EndianPointer<T> EndianBuffer::GetPointer(int offset)
 {
     return EndianPointer<T>(*this, offset);
 }

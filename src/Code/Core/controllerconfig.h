@@ -276,9 +276,11 @@ public:
     GxtChar *GetControllerSettingTextJoystick(e_ControllerAction Action);
     GxtChar *GetControllerSettingTextWithOrderNumber(e_ControllerAction Action, eContSetOrder OrderSet);
     void ClearSettingsAssociatedWithAction(e_ControllerAction Action, eControllerType ArrayToEnter);
-    void SetControllerKeyAssociatedWithAction(e_ControllerAction Action, Int32 RwKeyCode, eControllerType ControllerArraytoEnter);
+    void SetControllerKeyAssociatedWithAction(e_ControllerAction Action, Int32 RwKeyCode,
+                                              eControllerType ControllerArraytoEnter);
     Int32 GetControllerKeyAssociatedWithAction(e_ControllerAction Action, eControllerType ControllerArraytoEnter);
-    void DeleteMatchingActionInitiators(e_ControllerAction Action, RwInt32 KeyToBeChecked, eControllerType ControllerTypeToBeChecked);
+    void DeleteMatchingActionInitiators(e_ControllerAction Action, RwInt32 KeyToBeChecked,
+                                        eControllerType ControllerTypeToBeChecked);
     void InitDefaultControlConfiguration();
     void InitDefaultControlConfigMouse(const CMouseControllerState &MouseSetUp, bool bMouseControls);
     void InitDefaultControlConfigJoyPad(UInt32 NumButtons);

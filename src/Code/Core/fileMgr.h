@@ -14,7 +14,8 @@ public:
     static u_native OpenFileForWriting(const char *pFilename);
     static int32 ReadBytes(u_native id, char *pData, int32 size);
     // the DWARF has a local err; the return value is from CAEBankLoader's users (the bytes read, or 0 on an error)
-    template <typename T> static int32 ReadEndian(u_native id, T *pData, int32 count)
+    template <typename T>
+    static int32 ReadEndian(u_native id, T *pData, int32 count)
     {
         int32 err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
         if (err != 0)

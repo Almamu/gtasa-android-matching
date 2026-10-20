@@ -8,7 +8,8 @@
 #include "../Maths/Vector.h"
 #include "../ModelInfo/ModelInfo.h"
 
-UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors, CVector *pCoorsList, Int16 *pNumNodesGiven, Int16 NumNodesRequested)
+UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors, CVector *pCoorsList,
+                             Int16 *pNumNodesGiven, Int16 NumNodesRequested)
 {
     CPedPathNode aNodes[40][40];
     Int16 CountX, CountY, StartX, StartY, TargetX, TargetY;
@@ -25,9 +26,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
 
     Diff = TargetCoors - StartCoors;
 
-    if (ABS(Diff.x) > 28.0f * 0.85f ||
-        ABS(Diff.y) > 28.0f * 0.85f ||
-        ABS(Diff.z) > 28.0f * 0.85f)
+    if (ABS(Diff.x) > 28.0f * 0.85f || ABS(Diff.y) > 28.0f * 0.85f || ABS(Diff.z) > 28.0f * 0.85f)
         return false;
 
     TopLeftPoint = (StartCoors + TargetCoors) * 0.5f - CVector(14.0f, 14.0f, 0.0f);
@@ -119,7 +118,6 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
                 PossiblyAddThisNode(pCurrentNode - 1, CurrentDist + 5, aDistList);
             if (pCurrentNode->Y < 39)
                 PossiblyAddThisNode(pCurrentNode + 1, CurrentDist + 5, aDistList);
-
         }
         if (Done)
             break;
@@ -140,13 +138,17 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
             pNextNode = pCurrentNode - 1;
         else if (pCurrentNode->Y < 39 && (pCurrentNode + 1)->DistanceToTarget + 5 == pCurrentNode->DistanceToTarget)
             pNextNode = pCurrentNode + 1;
-        else if (pCurrentNode->X > 0 && pCurrentNode->Y > 0 && (pCurrentNode - 41)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
+        else if (pCurrentNode->X > 0 && pCurrentNode->Y > 0 &&
+                 (pCurrentNode - 41)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
             pNextNode = pCurrentNode - 41;
-        else if (pCurrentNode->X > 0 && pCurrentNode->Y < 39 && (pCurrentNode - 39)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
+        else if (pCurrentNode->X > 0 && pCurrentNode->Y < 39 &&
+                 (pCurrentNode - 39)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
             pNextNode = pCurrentNode - 39;
-        else if (pCurrentNode->X < 39 && pCurrentNode->Y > 0 && (pCurrentNode + 39)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
+        else if (pCurrentNode->X < 39 && pCurrentNode->Y > 0 &&
+                 (pCurrentNode + 39)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
             pNextNode = pCurrentNode + 39;
-        else if (pCurrentNode->X < 39 && pCurrentNode->Y < 39 && (pCurrentNode + 41)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
+        else if (pCurrentNode->X < 39 && pCurrentNode->Y < 39 &&
+                 (pCurrentNode + 41)->DistanceToTarget + 7 == pCurrentNode->DistanceToTarget)
             pNextNode = pCurrentNode + 41;
         else
             pNextNode = NULL;

@@ -36,5 +36,6 @@ public:
     static void RemoveFromUncompressedCache(CAnimBlendHierarchy *pHierarchy);
     static void AddAnimBlockRef(int32 index);
     static void RemoveAnimBlockRef(int32 index);
-    static CAnimBlendAssociation *BlendAnimation(RpClump *pClump, AssocGroupId groupId, AnimationId animId, float delta);
+    static CAnimBlendAssociation *BlendAnimation(RpClump *pClump, AssocGroupId groupId, AnimationId animId,
+                                                 float delta);
 };

@@ -23,24 +23,33 @@ public:
     static int ComputePedHitSide(const CPed &ped, const CVector &vHitVel);
     static int ComputeEntityHitSide(const CPed &ped, CEntity &entity);
     static int ComputeEntityHitSide(const CVector &vPos, CEntity &entity);
-    static int ComputeEntityHitSide(const CVector &vPos, const CVector *segmentplane_normals, const float *segmentplane_ds);
+    static int ComputeEntityHitSide(const CVector &vPos, const CVector *segmentplane_normals,
+                                    const float *segmentplane_ds);
     static void ComputeMoveDirToAvoidEntity(const CPed &ped, CEntity &entity, CVector &vMoveDir);
     static void ComputeEntityDirs(const CEntity &entity, CVector *dirs);
     static void ComputeEntityBoundingBoxCentre(const float fHeight, CEntity &entity, CVector &vCentre);
     static void ComputeEntityBoundingBoxCorners(const float fHeight, CEntity &entity, CVector *corners);
-    static void ComputeEntityBoundingBoxPlanes(const float fHeight, CEntity &entity, CVector *out_normals, float *out_ds);
-    static void ComputeEntityBoundingBoxSegmentPlanes(const float fHeight, CEntity &entity, CVector *normals, float *ds);
+    static void ComputeEntityBoundingBoxPlanes(const float fHeight, CEntity &entity, CVector *out_normals,
+                                               float *out_ds);
+    static void ComputeEntityBoundingBoxSegmentPlanes(const float fHeight, CEntity &entity, CVector *normals,
+                                                      float *ds);
     static void ComputeEntityBoundingSphere(const CPed &ped, CEntity &entity, CColSphere &sphere);
-    static int ComputeRouteRoundEntityBoundingBox(const CPed &ped, CEntity &entity, const CVector &vTargetPos, CPointRoute &route, int iForceDirection);
-    static int ComputeRouteRoundEntityBoundingBox(const CPed &ped, const CVector &vStartPos, CEntity &entity, const CVector &vTargetPos, CPointRoute &route, int iForceDirection);
-    static bool ComputeRouteRoundSphere(const CPed &ped, const CColSphere &sphere, const CVector &vStartPoint, const CVector &vTarget, CVector &vNewTarget, CVector &vDetourTarget);
+    static int ComputeRouteRoundEntityBoundingBox(const CPed &ped, CEntity &entity, const CVector &vTargetPos,
+                                                  CPointRoute &route, int iForceDirection);
+    static int ComputeRouteRoundEntityBoundingBox(const CPed &ped, const CVector &vStartPos, CEntity &entity,
+                                                  const CVector &vTargetPos, CPointRoute &route, int iForceDirection);
+    static bool ComputeRouteRoundSphere(const CPed &ped, const CColSphere &sphere, const CVector &vStartPoint,
+                                        const CVector &vTarget, CVector &vNewTarget, CVector &vDetourTarget);
     static bool ComputeClosestSurfacePoint(const CPed &ped, CEntity &entity, CVector &vClosestPoint);
     static bool ComputeClosestSurfacePoint(const CVector &pos, CEntity &entity, CVector &vClosestPoint);
     static bool ComputeClosestSurfacePoint(const CVector &pos, const CVector *corners, CVector &vClosestPoint);
-    static bool GetIsLineOfSightClear(const CPed &ped, const CVector &vTarget, CEntity &entity, float &fIntersectionLength);
+    static bool GetIsLineOfSightClear(const CPed &ped, const CVector &vTarget, CEntity &entity,
+                                      float &fIntersectionLength);
     static bool GetIsLineOfSightClear(const CVector &vStart, const CVector &vTarget, CEntity &entity);
-    static int IsWanderPathClear(const CVector &vStart, const CVector &vEnd, const float fMaxHeightChange, const int iMaxNoOfSamples);
-    static bool CanPedJumpObstacle(const CPed &ped, const CEntity &entity, const CVector &vContactNormal, const CVector &vContactPos);
+    static int IsWanderPathClear(const CVector &vStart, const CVector &vEnd, const float fMaxHeightChange,
+                                 const int iMaxNoOfSamples);
+    static bool CanPedJumpObstacle(const CPed &ped, const CEntity &entity, const CVector &vContactNormal,
+                                   const CVector &vContactPos);
     static bool CanPedJumpObstacle(const CPed &ped, const CEntity &entity);
     static int ComputePedShotSide(const CPed &ped, const CVector &ShotOrigin);
     static bool CanPedTargetPoint(const CPed &ped, const CVector &vTarget, const bool bUseDirectionTest);
@@ -55,8 +64,12 @@ private:
     static void ComputeEntityBoundingBoxCentreUncachedAll(float fHeight, CEntity &entity, CVector &vCentre);
     static void ComputeEntityBoundingBoxCentreUncached(const float fHeight, const CVector *corners, CVector &vCentre);
     static bool ComputeEntityBoundingBoxCornersUncached(const float fHeight, CEntity &entity, CVector *corners);
-    static void ComputeEntityBoundingBoxPlanesUncachedAll(const float fHeight, CEntity &entity, CVector *out_normals, float *out_ds);
-    static void ComputeEntityBoundingBoxPlanesUncached(const float fHeight, const CVector *in_corners, CVector *out_normals, float *out_ds);
-    static void ComputeEntityBoundingBoxSegmentPlanesUncachedAll(const float fHeight, CEntity &entity, CVector *normals, float *ds);
-    static void ComputeEntityBoundingBoxSegmentPlanesUncached(const CVector *in_corners, CVector &in_center, CVector *normals, float *ds);
+    static void ComputeEntityBoundingBoxPlanesUncachedAll(const float fHeight, CEntity &entity, CVector *out_normals,
+                                                          float *out_ds);
+    static void ComputeEntityBoundingBoxPlanesUncached(const float fHeight, const CVector *in_corners,
+                                                       CVector *out_normals, float *out_ds);
+    static void ComputeEntityBoundingBoxSegmentPlanesUncachedAll(const float fHeight, CEntity &entity, CVector *normals,
+                                                                 float *ds);
+    static void ComputeEntityBoundingBoxSegmentPlanesUncached(const CVector *in_corners, CVector &in_center,
+                                                              CVector *normals, float *ds);
 };

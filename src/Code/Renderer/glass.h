@@ -38,7 +38,9 @@ public:
     static void Update();
     static CFallingGlassPane *FindFreePane();
     static void Render();
-    static void GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CVector UpVec, CVector SideVec, CVector InitialSpeed, CVector CollisionPoint, float ExplodingForce, bool bShattered, bool bExplosion, Int32 NumberMultiplier, bool bArgWindScreen);
+    static void GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CVector UpVec, CVector SideVec,
+                                       CVector InitialSpeed, CVector CollisionPoint, float ExplodingForce,
+                                       bool bShattered, bool bExplosion, Int32 NumberMultiplier, bool bArgWindScreen);
     static void AskForObjectToBeRenderedInGlass(CEntity *pEntity);
     static void RenderEntityInGlass(CEntity *);
     static UInt8 CalcAlphaWithNormal(CVector *pNormal);
@@ -47,13 +49,15 @@ public:
     static void RenderReflectionPolys();
     static bool IsObjectGlass(CEntity *pEntity);
     static bool GlassObjectKeepsOwnModel(CEntity *pEntity);
-    static void WindowRespondsToCollision(CEntity *pEntity, float ImpulsMagnitude, CVector OtherGuysSpeed, CVector CollisionCoors, bool bExplosion);
+    static void WindowRespondsToCollision(CEntity *pEntity, float ImpulsMagnitude, CVector OtherGuysSpeed,
+                                          CVector CollisionCoors, bool bExplosion);
     static void WindowRespondsToSoftCollision(CEntity *pEntity, float ImpulsMagnitude);
     static void WasGlassHitByBullet(CEntity *pEntity, CVector CoorsOfImpact);
     static void WindowRespondsToExplosion(CEntity *pEntity, CVector CoorsOfExplosion);
     static void CarWindscreenShatters(CVehicle *pVehicle, bool bExplosion);
     static bool HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float CoorsZ);
-    static void FindWindowSectorList(CPtrList &list, float *pClosestDist, CEntity **ppNearestGlassEnt, float CoorsX, float CoorsY, float CoorsZ);
+    static void FindWindowSectorList(CPtrList &list, float *pClosestDist, CEntity **ppNearestGlassEnt, float CoorsX,
+                                     float CoorsY, float CoorsZ);
     static void BreakGlassPhysically(CVector Coors, float Radius);
 };
 

@@ -128,7 +128,8 @@ RwChar *RwImageGetPath();
 
 void _rwImageSwapPath(RwChar **path, RwInt32 *size);
 
-static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 extraBytes, rwPathCallBack *callBack, void *data);
+static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 extraBytes, rwPathCallBack *callBack,
+                                              void *data);
 
 static RwChar *ImageAttempRead(RwChar *pathname, void *data);
 
@@ -138,7 +139,8 @@ static RwChar *ImageDetermineExtender(RwChar *pathname, void *data);
 
 const RwChar *RwImageFindFileType(const RwChar *imageName);
 
-RwBool RwImageRegisterImageFormat(const RwChar *extension, RwImageCallBackRead imageRead, RwImageCallBackWrite imageWrite);
+RwBool RwImageRegisterImageFormat(const RwChar *extension, RwImageCallBackRead imageRead,
+                                  RwImageCallBackWrite imageWrite);
 
 RwImage *RwImageWrite(RwImage *image, const RwChar *imageName);
 
@@ -154,7 +156,8 @@ static RwBool ImageConvertDepth(RwImage *ipDestin, const RwImage *ipSource);
 
 RwImage *RwImageCopy(RwImage *destImage, const RwImage *sourceImage);
 
-RwInt32 RwImageRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RwImageRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                              RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
 RwInt32 RwImageGetPluginOffset(RwUInt32 pluginID);
 

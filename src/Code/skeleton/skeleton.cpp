@@ -19,73 +19,49 @@
 #include "../RwStuff/MemoryMgr.h"
 
 static RwUInt16 KeysNormal[256] = {
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, 13, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    ' ', '!', '"', '#', '$', '%', '&', '\'',
-    '(', ')', '*', '+', ',', '-', '.', '/',
-    '0', '1', '2', '3', '4', '5', '6', '7',
-    '8', '9', ':', ';', '<', '=', '>', '?',
-    '@', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
-    'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
-    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W',
-    'X', 'Y', 'Z', '[', '\\', ']', '^', '_',
-    '`', 'a', 'b', 'c', 'd', 'e', 'f', 'g',
-    'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o',
-    'p', 'q', 'r', 's', 't', 'u', 'v', 'w',
-    'x', 'y', 'z', '{', '|', '}', '~', 127,
-    27, rsF1, rsF2, rsF3, rsF4, rsF5, rsF6, rsF7,
-    rsF8, rsF9, rsF10, rsF11, rsF12, rsINS, 127, rsHOME,
-    rsEND, rsPGUP, rsPGDN, rsUP, rsDOWN, rsLEFT, rsRIGHT, rsINS,
-    127, rsHOME, rsEND, rsPGUP, rsPGDN, rsUP, rsDOWN, rsLEFT,
-    rsRIGHT, rsNUMLOCK, '/', '*', '-', '+', 13, ' ',
-    8, 9, rsCAPSLK, 13, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, 13,     rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    ' ',    '!',     '"',    '#',    '$',    '%',    '&',
+    '\'',   '(',      ')',    '*',    '+',     ',',       '-',    '.',     '/',    '0',    '1',    '2',    '3',
+    '4',    '5',      '6',    '7',    '8',     '9',       ':',    ';',     '<',    '=',    '>',    '?',    '@',
+    'A',    'B',      'C',    'D',    'E',     'F',       'G',    'H',     'I',    'J',    'K',    'L',    'M',
+    'N',    'O',      'P',    'Q',    'R',     'S',       'T',    'U',     'V',    'W',    'X',    'Y',    'Z',
+    '[',    '\\',     ']',    '^',    '_',     '`',       'a',    'b',     'c',    'd',    'e',    'f',    'g',
+    'h',    'i',      'j',    'k',    'l',     'm',       'n',    'o',     'p',    'q',    'r',    's',    't',
+    'u',    'v',      'w',    'x',    'y',     'z',       '{',    '|',     '}',    '~',    127,    27,     rsF1,
+    rsF2,   rsF3,     rsF4,   rsF5,   rsF6,    rsF7,      rsF8,   rsF9,    rsF10,  rsF11,  rsF12,  rsINS,  127,
+    rsHOME, rsEND,    rsPGUP, rsPGDN, rsUP,    rsDOWN,    rsLEFT, rsRIGHT, rsINS,  127,    rsHOME, rsEND,  rsPGUP,
+    rsPGDN, rsUP,     rsDOWN, rsLEFT, rsRIGHT, rsNUMLOCK, '/',    '*',     '-',    '+',    13,     ' ',    8,
+    9,      rsCAPSLK, 13,     rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL,
 };
 
 static RwUInt16 KeysShifted[256] = {
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, 13, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    ' ', '!', '"', '#', '$', '%', '&', '"',
-    '(', ')', '*', '+', '<', '_', '>', '?',
-    ')', '!', '@', '#', '$', '%', '^', '&',
-    '*', '(', ':', ':', '<', '+', '>', '?',
-    '@', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
-    'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
-    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W',
-    'X', 'Y', 'Z', '{', '|', '}', '^', '_',
-    '~', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
-    'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
-    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W',
-    'X', 'Y', 'Z', '{', '|', '}', '~', 127,
-    27, rsF1, rsF2, rsF3, rsF4, rsF5, rsF6, rsF7,
-    rsF8, rsF9, rsF10, rsF11, rsF12, rsINS, 127, rsHOME,
-    rsEND, rsPGUP, rsPGDN, rsUP, rsDOWN, rsLEFT, rsRIGHT, rsINS,
-    127, rsHOME, rsEND, rsPGUP, rsPGDN, rsUP, rsDOWN, rsLEFT,
-    rsRIGHT, rsNUMLOCK, '/', '*', '-', '+', 13, ' ',
-    8, 9, rsCAPSLK, 13, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
-    rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, 13,     rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    ' ',    '!',     '"',    '#',    '$',    '%',    '&',
+    '"',    '(',      ')',    '*',    '+',     '<',       '_',    '>',     '?',    ')',    '!',    '@',    '#',
+    '$',    '%',      '^',    '&',    '*',     '(',       ':',    ':',     '<',    '+',    '>',    '?',    '@',
+    'A',    'B',      'C',    'D',    'E',     'F',       'G',    'H',     'I',    'J',    'K',    'L',    'M',
+    'N',    'O',      'P',    'Q',    'R',     'S',       'T',    'U',     'V',    'W',    'X',    'Y',    'Z',
+    '{',    '|',      '}',    '^',    '_',     '~',       'A',    'B',     'C',    'D',    'E',    'F',    'G',
+    'H',    'I',      'J',    'K',    'L',     'M',       'N',    'O',     'P',    'Q',    'R',    'S',    'T',
+    'U',    'V',      'W',    'X',    'Y',     'Z',       '{',    '|',     '}',    '~',    127,    27,     rsF1,
+    rsF2,   rsF3,     rsF4,   rsF5,   rsF6,    rsF7,      rsF8,   rsF9,    rsF10,  rsF11,  rsF12,  rsINS,  127,
+    rsHOME, rsEND,    rsPGUP, rsPGDN, rsUP,    rsDOWN,    rsLEFT, rsRIGHT, rsINS,  127,    rsHOME, rsEND,  rsPGUP,
+    rsPGDN, rsUP,     rsDOWN, rsLEFT, rsRIGHT, rsNUMLOCK, '/',    '*',     '-',    '+',    13,     ' ',    8,
+    9,      rsCAPSLK, 13,     rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL, rsNULL, rsNULL, rsNULL, rsNULL,
+    rsNULL, rsNULL,   rsNULL, rsNULL, rsNULL,  rsNULL,    rsNULL, rsNULL,  rsNULL,
 };
 
 typedef struct PresetView PresetView;
@@ -101,10 +77,10 @@ struct PresetView
     PresetView *next;
 };
 
-static RwV3d Xaxis = { 1.0f, 0.0f, 0.0f };
-static RwV3d Yaxis = { 0.0f, 1.0f, 0.0f };
+static RwV3d Xaxis = {1.0f, 0.0f, 0.0f};
+static RwV3d Yaxis = {0.0f, 1.0f, 0.0f};
 // not in the DWARF: only read, so folded into the code and dropped (unconfirmed)
-static RwV3d Zaxis = { 0.0f, 0.0f, 1.0f };
+static RwV3d Zaxis = {0.0f, 0.0f, 1.0f};
 
 static RwChar ViewsFileName[] = "./views.txt";
 
@@ -584,8 +560,8 @@ RwBool RsLoadPresetViews()
                 }
                 *dst = '\0';
 
-                result = rwsscanf(line, "%f%f%f%f%f%f%f %[^\0]", &pos.x, &pos.y, &pos.z, &el, &az, &nearClip,
-                                  &farClip, description);
+                result = rwsscanf(line, "%f%f%f%f%f%f%f %[^\0]", &pos.x, &pos.y, &pos.z, &el, &az, &nearClip, &farClip,
+                                  description);
                 if (result >= 7)
                 {
                     if (result == 7)

@@ -131,8 +131,8 @@ inline bool IsExtraSunny(Int16 WeatherType)
 
 inline bool IsCloudy(Int16 WeatherType)
 {
-    return WeatherType == WEATHER_CLOUDY_LA || WeatherType == WEATHER_CLOUDY_SF || WeatherType == WEATHER_CLOUDY_VEGAS ||
-           WeatherType == WEATHER_CLOUDY_COUNTRYSIDE;
+    return WeatherType == WEATHER_CLOUDY_LA || WeatherType == WEATHER_CLOUDY_SF ||
+           WeatherType == WEATHER_CLOUDY_VEGAS || WeatherType == WEATHER_CLOUDY_COUNTRYSIDE;
 }
 
 inline bool IsRainy(Int16 WeatherType)

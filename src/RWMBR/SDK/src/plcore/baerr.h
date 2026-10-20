@@ -58,11 +58,11 @@ RwError *RwErrorSet(RwError *code);
 RwInt32 _rwerror(RwInt32 code, ...);
 
 // RenderWare's (not in the DWARF): the plugin ID is the core's
-#define RWERROR(ecode)                              \
-    do                                              \
-    {                                               \
-        RwError _rwErrorCode;                       \
-        _rwErrorCode.pluginID = 0;                  \
-        _rwErrorCode.errorCode = _rwerror ecode;    \
-        RwErrorSet(&_rwErrorCode);                  \
+#define RWERROR(ecode) \
+    do \
+    { \
+        RwError _rwErrorCode; \
+        _rwErrorCode.pluginID = 0; \
+        _rwErrorCode.errorCode = _rwerror ecode; \
+        RwErrorSet(&_rwErrorCode); \
     } while (0)

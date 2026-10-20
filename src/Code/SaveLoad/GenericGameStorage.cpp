@@ -154,12 +154,14 @@ bool CDate::operator<(const CDate &RhsDate) const
 
 bool CDate::operator==(const CDate &RhsDate) const
 {
-    if (Year == RhsDate.Year && Month == RhsDate.Month && Day == RhsDate.Day && Hour == RhsDate.Hour && Min == RhsDate.Min && Sec == RhsDate.Sec)
+    if (Year == RhsDate.Year && Month == RhsDate.Month && Day == RhsDate.Day && Hour == RhsDate.Hour &&
+        Min == RhsDate.Min && Sec == RhsDate.Sec)
         return true;
     return false;
 }
 
-void CDate::PopulateDateFields(const char &SecPara, const char &MinPara, const char &HourPara, const char &DayPara, const char &MonthPara, const short YearPara)
+void CDate::PopulateDateFields(const char &SecPara, const char &MinPara, const char &HourPara, const char &DayPara,
+                               const char &MonthPara, const short YearPara)
 {
     Sec = SecPara;
     Min = MinPara;

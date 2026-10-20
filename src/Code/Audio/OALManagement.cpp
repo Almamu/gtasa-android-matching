@@ -75,7 +75,12 @@ OALBuffer::~OALBuffer()
 OSArray<OALSource *> OALSource::activeSources;
 
 OALSource::OALSource()
-    : sourceId(0), type(OST_Uninitialized), oalBuffer(NULL), posOffset(0), curVolume(1.0f), curState(0)
+    : sourceId(0),
+      type(OST_Uninitialized),
+      oalBuffer(NULL),
+      posOffset(0),
+      curVolume(1.0f),
+      curState(0)
 {
     wasStopped = false;
 }

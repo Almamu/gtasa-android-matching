@@ -13,7 +13,8 @@
 float CTrailer::m_fTrailerSuspensionForce = 1.5f;
 float CTrailer::m_fTrailerDampingForce = 0.1f;
 
-CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy) : CAutomobile(nModelIndex, CreatedBy, false)
+CTrailer::CTrailer(int nModelIndex, UInt8 CreatedBy)
+    : CAutomobile(nModelIndex, CreatedBy, false)
 {
     m_vehicleType = VEHICLE_TYPE_TRAILER;
 
@@ -132,19 +133,19 @@ void CTrailer::SetupSuspensionLines()
     float fStart = pColData->m_pLineArray[0].m_vecStart.z;
     float fLength = m_fSuspensionLength[0];
 
-    float fFracOnWheels = CMaths::Abs(pColData->m_pLineArray[0].m_vecStart.y + pColData->m_pLineArray[1].m_vecStart.y) * 0.5f;
+    float fFracOnWheels =
+        CMaths::Abs(pColData->m_pLineArray[0].m_vecStart.y + pColData->m_pLineArray[1].m_vecStart.y) * 0.5f;
     fFracOnWheels = CMaths::Abs(pColData->m_pLineArray[4].m_vecStart.y) /
                     (CMaths::Abs(pColData->m_pLineArray[4].m_vecStart.y) + fFracOnWheels);
 
-    m_fHeightAboveRoad =
-        pModelInfo->m_wheelScale * 0.5f + (fLength * (fFracOnWheels / (pHandling->fSuspensionForce * -4.0f) + 1.0f) - fStart);
+    m_fHeightAboveRoad = pModelInfo->m_wheelScale * 0.5f +
+                         (fLength * (fFracOnWheels / (pHandling->fSuspensionForce * -4.0f) + 1.0f) - fStart);
 
     m_fRearHeightAboveRoad = m_fHeightAboveRoad;
 
-    pColData->m_pLineArray[4].m_vecEnd.z =
-        pColData->m_pLineArray[4].m_vecStart.z -
-        (pColData->m_pLineArray[4].m_vecStart.z + m_fHeightAboveRoad) /
-            ((1.0f - fFracOnWheels) / (m_fTrailerSuspensionForce * -2.0f) + 1.0f);
+    pColData->m_pLineArray[4].m_vecEnd.z = pColData->m_pLineArray[4].m_vecStart.z -
+                                           (pColData->m_pLineArray[4].m_vecStart.z + m_fHeightAboveRoad) /
+                                               ((1.0f - fFracOnWheels) / (m_fTrailerSuspensionForce * -2.0f) + 1.0f);
     pColData->m_pLineArray[5].m_vecEnd.z = pColData->m_pLineArray[4].m_vecEnd.z;
 
     for (int32 i = 0; i < 4; i++)
@@ -332,8 +333,8 @@ void CTrailer::PreRender()
     CVector posn;
 
     if (m_aCarNodes[20] && pColData->m_nNoOfLines >= 5 &&
-        (m_vecMoveSpeed.x != 0.0f || m_vecMoveSpeed.y != 0.0f || m_vecMoveSpeed.z != 0.0f ||
-         m_vecTurnSpeed.x != 0.0f || m_vecTurnSpeed.y != 0.0f || m_vecTurnSpeed.z != 0.0f || !m_nNoOfStaticFrames))
+        (m_vecMoveSpeed.x != 0.0f || m_vecMoveSpeed.y != 0.0f || m_vecMoveSpeed.z != 0.0f || m_vecTurnSpeed.x != 0.0f ||
+         m_vecTurnSpeed.y != 0.0f || m_vecTurnSpeed.z != 0.0f || !m_nNoOfStaticFrames))
     {
         matrix.Attach(RwFrameGetMatrix(m_aCarNodes[20]), false);
 
@@ -509,7 +510,8 @@ bool CTrailer::BreakTowLink()
         {
             if (m_pTowingVehicle->m_pVehicleBeingTowed)
             {
-                m_pTowingVehicle->m_pVehicleBeingTowed->CleanUpOldReference((CEntity **)&m_pTowingVehicle->m_pVehicleBeingTowed);
+                m_pTowingVehicle->m_pVehicleBeingTowed->CleanUpOldReference(
+                    (CEntity **)&m_pTowingVehicle->m_pVehicleBeingTowed);
                 m_pTowingVehicle->m_pVehicleBeingTowed = NULL;
             }
 
@@ -595,8 +597,8 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
     int32 nNoOfCollisions;
     int32 nNoOfWheelCollisions;
 
-    float aWheelRatios[6] = {m_aWheelRatios[0], m_aWheelRatios[1], m_aWheelRatios[2], m_aWheelRatios[3],
-                             m_aSupportRatios[0], m_aSupportRatios[1]};
+    float aWheelRatios[6] = {m_aWheelRatios[0], m_aWheelRatios[1],   m_aWheelRatios[2],
+                             m_aWheelRatios[3], m_aSupportRatios[0], m_aSupportRatios[1]};
 
     CColPoint aWheelColPoints[6];
 
@@ -618,9 +620,8 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
         pEntity->GetColModel().GetCollisionData()->m_nNoOfTriangles = 0;
     }
 
-    nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(),
-                                                   pEntity->GetColModel(), aColPoints, aWheelColPoints, aWheelRatios,
-                                                   false);
+    nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(), pEntity->GetColModel(),
+                                                   aColPoints, aWheelColPoints, aWheelRatios, false);
 
     if (nNoOfTris >= 0)
     {

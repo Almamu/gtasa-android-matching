@@ -86,11 +86,13 @@ private:
     void ComputeBuildingCollisionResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
     void ComputeObjectCollisionResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
     void ComputePersonalityResponseToDamage(CEventDamage *pEventDamage, CEntity *pInflictor);
-    void ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest, CTask *pAbortedTaskEventResponse);
+    void ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest,
+                               CTask *pAbortedTaskEventResponse);
     void ComputeDeathResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
     void ComputeDeadPedResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
     void ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
-    void ComputeVehiclePotentialPassiveCollisionResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
+    void ComputeVehiclePotentialPassiveCollisionResponse(CEvent *pEvent, CTask *pTaskActive,
+                                                         CTask *pTaskActiveSimplest);
     void ComputeVehicleHitAndRunResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
     void ComputeShotFiredResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
     void ComputePedEnteredVehicleResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest);
@@ -144,5 +146,6 @@ private:
     bool Response() const;
     static bool IsKillTaskAppropriate(CPed *pPed, CPed *pOtherPed, const CEvent &event);
 public:
-    static void RegisterKill(const CPed *pPed, const CEntity *pInflictor, const eWeaponType eWeaponUsed, const bool bHeadShot);
+    static void RegisterKill(const CPed *pPed, const CEntity *pInflictor, const eWeaponType eWeaponUsed,
+                             const bool bHeadShot);
 };

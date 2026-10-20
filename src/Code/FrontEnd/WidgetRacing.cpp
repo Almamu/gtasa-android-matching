@@ -90,32 +90,32 @@ void CWidgetRacing::Draw()
         {
             switch (ndx)
             {
-                case 0:
-                    sprintf(szTempString, "~f~%d~w~/%d", m_nPlace, m_nOpponents);
-                    RenderRowText("RAC_PTN", RectCell, szTempString, fTextScale);
-                    break;
-                case 1:
-                    sprintf(szTempString, "~f~%d~w~/%d", m_nCurrentLap, m_nMaxLaps);
-                    RenderRowText("RAC_LAP", RectCell, szTempString, fTextScale);
-                    break;
-                case 2:
-                    sprintf(szTempString, "%d:%.2d", m_nTimeInSeconds / 60, m_nTimeInSeconds % 60);
-                    RenderRowText("RAC_TIM", RectCell, szTempString, fTextScale);
-                    break;
+            case 0:
+                sprintf(szTempString, "~f~%d~w~/%d", m_nPlace, m_nOpponents);
+                RenderRowText("RAC_PTN", RectCell, szTempString, fTextScale);
+                break;
+            case 1:
+                sprintf(szTempString, "~f~%d~w~/%d", m_nCurrentLap, m_nMaxLaps);
+                RenderRowText("RAC_LAP", RectCell, szTempString, fTextScale);
+                break;
+            case 2:
+                sprintf(szTempString, "%d:%.2d", m_nTimeInSeconds / 60, m_nTimeInSeconds % 60);
+                RenderRowText("RAC_TIM", RectCell, szTempString, fTextScale);
+                break;
             }
         }
         else
         {
             switch (ndx)
             {
-                case 0:
-                    sprintf(szTempString, "~f~%d~w~/%d", m_nPlace, m_nOpponents);
-                    RenderRowText("RAC_PTN", RectCell, szTempString, fTextScale);
-                    break;
-                case 1:
-                    sprintf(szTempString, "%d:%.2d", m_nTimeInSeconds / 60, m_nTimeInSeconds % 60);
-                    RenderRowText("RAC_TIM", RectCell, szTempString, fTextScale);
-                    break;
+            case 0:
+                sprintf(szTempString, "~f~%d~w~/%d", m_nPlace, m_nOpponents);
+                RenderRowText("RAC_PTN", RectCell, szTempString, fTextScale);
+                break;
+            case 1:
+                sprintf(szTempString, "%d:%.2d", m_nTimeInSeconds / 60, m_nTimeInSeconds % 60);
+                RenderRowText("RAC_TIM", RectCell, szTempString, fTextScale);
+                break;
             }
         }
 
@@ -127,8 +127,8 @@ void CWidgetRacing::RenderRowText(const char *pszTitle, CRect RectCell, const ch
 {
     CFont::SetScale(fTextScale);
     CFont::SetOrientation(1);
-    CFont::PrintString(RectCell.left + RectCell.Width() * 0.03f, RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
-                       TheText.Get(pszTitle));
+    CFont::PrintString(RectCell.left + RectCell.Width() * 0.03f,
+                       RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, TheText.Get(pszTitle));
 
     GxtChar GxtTempString[256];
     AsciiToGxtChar(pszStat, GxtTempString);
@@ -140,8 +140,8 @@ void CWidgetRacing::RenderRowText(const char *pszTitle, CRect RectCell, const ch
         CFont::SetScale(fWidthLimit / fWidth * fTextScale);
 
     CFont::SetOrientation(2);
-    CFont::PrintString(RectCell.right - RectCell.Width() * 0.03f, RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
-                       GxtTempString);
+    CFont::PrintString(RectCell.right - RectCell.Width() * 0.03f,
+                       RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, GxtTempString);
     CFont::RenderFontBuffer();
 }
 

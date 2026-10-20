@@ -27,7 +27,8 @@ CWidgetHelpText::CWidgetHelpText(const char *pszSprite, const WidgetPosition &Po
     m_fYOffset = 0.0f;
 
     float fOriginX = 0.0f, fOriginY = 0.0f, fScaleX = 0.0f, fScaleY = 0.0f;
-    CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_HELP_TEXT, fOriginX, fOriginY, fScaleX, fScaleY);
+    CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_HELP_TEXT, fOriginX, fOriginY, fScaleX,
+                                       fScaleY);
 
     m_fTextHeight = fScaleY * (RsGlobal.screenHeight / 448.0f);
 }
@@ -101,92 +102,92 @@ void CWidgetHelpText::ProcessMidScreenStyle()
 
     switch (m_nState)
     {
-        case STATE_IDLE:
-            m_fTextAlpha = 0.0f;
-            m_fBackdropAlpha = 0.0f;
+    case STATE_IDLE:
+        m_fTextAlpha = 0.0f;
+        m_fBackdropAlpha = 0.0f;
 
-            if (CMessages::GetGxtStringLength(m_messages[0].m_GxtString))
-            {
-                m_nState = STATE_ANIMATING_IN;
-                m_fStateTime = 0.0f;
-                AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
-            }
-            break;
+        if (CMessages::GetGxtStringLength(m_messages[0].m_GxtString))
+        {
+            m_nState = STATE_ANIMATING_IN;
+            m_fStateTime = 0.0f;
+            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+        }
+        break;
 
-        case STATE_ANIMATING_IN:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = m_fTextAlpha;
+    case STATE_ANIMATING_IN:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = m_fTextAlpha;
 
-            if (m_fTextAlpha == 1.0f)
-            {
-                m_nState = STATE_WAITING;
-                m_fStateTime = 0.0f;
-            }
-            break;
+        if (m_fTextAlpha == 1.0f)
+        {
+            m_nState = STATE_WAITING;
+            m_fStateTime = 0.0f;
+        }
+        break;
 
-        case STATE_WAITING:
-            m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
-            m_fTextAlpha = 1.0f;
-            m_fBackdropAlpha = 1.0f;
+    case STATE_WAITING:
+        m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
+        m_fTextAlpha = 1.0f;
+        m_fBackdropAlpha = 1.0f;
 
-            if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_HELP_TEXT, NULL, 1))
-                m_fStateTime = m_messages[0].m_fDisplayPeriod;
+        if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_HELP_TEXT, NULL, 1))
+            m_fStateTime = m_messages[0].m_fDisplayPeriod;
 
-            if (m_fStateTime == m_messages[0].m_fDisplayPeriod)
-            {
-                if (CMessages::GetGxtStringLength(m_messages[1].m_GxtString))
-                    m_nState = STATE_TRANSITION_OUT;
-                else
-                    m_nState = STATE_ANIMATING_OUT;
+        if (m_fStateTime == m_messages[0].m_fDisplayPeriod)
+        {
+            if (CMessages::GetGxtStringLength(m_messages[1].m_GxtString))
+                m_nState = STATE_TRANSITION_OUT;
+            else
+                m_nState = STATE_ANIMATING_OUT;
 
-                m_fStateTime = 0.0f;
-            }
-            break;
+            m_fStateTime = 0.0f;
+        }
+        break;
 
-        case STATE_TRANSITION_OUT:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = 1.0f;
+    case STATE_TRANSITION_OUT:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = 1.0f;
 
-            if (m_fTextAlpha == 0.0f)
-            {
-                m_nState = STATE_TRANSITION_IN;
-                m_fStateTime = 0.0f;
+        if (m_fTextAlpha == 0.0f)
+        {
+            m_nState = STATE_TRANSITION_IN;
+            m_fStateTime = 0.0f;
 
-                for (int ndx = 0; ndx < 9; ndx++)
-                    m_messages[ndx] = m_messages[ndx + 1];
+            for (int ndx = 0; ndx < 9; ndx++)
+                m_messages[ndx] = m_messages[ndx + 1];
 
-                m_messages[9].Clear();
+            m_messages[9].Clear();
 
-                AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
-            }
-            break;
+            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+        }
+        break;
 
-        case STATE_TRANSITION_IN:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = 1.0f;
+    case STATE_TRANSITION_IN:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = 1.0f;
 
-            if (m_fTextAlpha == 1.0f)
-            {
-                m_nState = STATE_WAITING;
-                m_fStateTime = 0.0f;
-            }
-            break;
+        if (m_fTextAlpha == 1.0f)
+        {
+            m_nState = STATE_WAITING;
+            m_fStateTime = 0.0f;
+        }
+        break;
 
-        case STATE_ANIMATING_OUT:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = m_fTextAlpha;
+    case STATE_ANIMATING_OUT:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = m_fTextAlpha;
 
-            if (m_fTextAlpha == 0.0f)
-            {
-                m_nState = STATE_IDLE;
-                m_fStateTime = 0.0f;
-                AsciiToGxtChar("", m_messages[0].m_GxtString);
-            }
-            break;
+        if (m_fTextAlpha == 0.0f)
+        {
+            m_nState = STATE_IDLE;
+            m_fStateTime = 0.0f;
+            AsciiToGxtChar("", m_messages[0].m_GxtString);
+        }
+        break;
     }
 
     CFont::SetProportional(true);
@@ -227,8 +228,9 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         }
     }
 
-    CSprite2d::DrawRect(m_RectScreen, CRGBA(0, 0, 0, m_fBackdropAlpha * 128.0f), CRGBA(0, 0, 0, m_fBackdropAlpha * 128.0f),
-                        CRGBA(0, 0, 0, m_fBackdropAlpha * 255.0f), CRGBA(0, 0, 0, m_fBackdropAlpha * 255.0f));
+    CSprite2d::DrawRect(m_RectScreen, CRGBA(0, 0, 0, m_fBackdropAlpha * 128.0f),
+                        CRGBA(0, 0, 0, m_fBackdropAlpha * 128.0f), CRGBA(0, 0, 0, m_fBackdropAlpha * 255.0f),
+                        CRGBA(0, 0, 0, m_fBackdropAlpha * 255.0f));
 
     if (m_messages[0].m_nStatID)
         RenderStat(m_RectClient.left, m_RectClient.bottom, true, fTextScale);
@@ -243,96 +245,96 @@ void CWidgetHelpText::ProcessTopStyle()
 
     switch (m_nState)
     {
-        case STATE_IDLE:
-            m_fTextAlpha = 0.0f;
-            m_fBackdropAlpha = 0.0f;
+    case STATE_IDLE:
+        m_fTextAlpha = 0.0f;
+        m_fBackdropAlpha = 0.0f;
 
-            if (CMessages::GetGxtStringLength(m_messages[0].m_GxtString))
-            {
-                m_nState = STATE_ANIMATING_IN;
-                m_fStateTime = 0.0f;
-                AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
-            }
-            break;
+        if (CMessages::GetGxtStringLength(m_messages[0].m_GxtString))
+        {
+            m_nState = STATE_ANIMATING_IN;
+            m_fStateTime = 0.0f;
+            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+        }
+        break;
 
-        case STATE_ANIMATING_IN:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = m_fTextAlpha;
-            fTargetYOffset = m_fTextHeight * nLines;
+    case STATE_ANIMATING_IN:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = m_fTextAlpha;
+        fTargetYOffset = m_fTextHeight * nLines;
 
-            if (m_fTextAlpha == 1.0f && m_fYOffset == fTargetYOffset)
-            {
-                m_nState = STATE_WAITING;
-                m_fStateTime = 0.0f;
-            }
-            break;
+        if (m_fTextAlpha == 1.0f && m_fYOffset == fTargetYOffset)
+        {
+            m_nState = STATE_WAITING;
+            m_fStateTime = 0.0f;
+        }
+        break;
 
-        case STATE_WAITING:
-            m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
-            m_fTextAlpha = 1.0f;
-            m_fBackdropAlpha = 1.0f;
-            fTargetYOffset = m_fTextHeight * nLines;
+    case STATE_WAITING:
+        m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
+        m_fTextAlpha = 1.0f;
+        m_fBackdropAlpha = 1.0f;
+        fTargetYOffset = m_fTextHeight * nLines;
 
-            if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_HELP_TEXT, NULL, 1))
-                m_fStateTime = m_messages[0].m_fDisplayPeriod;
+        if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_HELP_TEXT, NULL, 1))
+            m_fStateTime = m_messages[0].m_fDisplayPeriod;
 
-            if (m_fStateTime == m_messages[0].m_fDisplayPeriod)
-            {
-                if (CMessages::GetGxtStringLength(m_messages[1].m_GxtString))
-                    m_nState = STATE_TRANSITION_OUT;
-                else
-                    m_nState = STATE_ANIMATING_OUT;
+        if (m_fStateTime == m_messages[0].m_fDisplayPeriod)
+        {
+            if (CMessages::GetGxtStringLength(m_messages[1].m_GxtString))
+                m_nState = STATE_TRANSITION_OUT;
+            else
+                m_nState = STATE_ANIMATING_OUT;
 
-                m_fStateTime = 0.0f;
-            }
-            break;
+            m_fStateTime = 0.0f;
+        }
+        break;
 
-        case STATE_TRANSITION_OUT:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = 1.0f;
-            fTargetYOffset = m_fTextHeight * nLines;
+    case STATE_TRANSITION_OUT:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = 1.0f;
+        fTargetYOffset = m_fTextHeight * nLines;
 
-            if (m_fTextAlpha == 0.0f && m_fYOffset == fTargetYOffset)
-            {
-                m_nState = STATE_TRANSITION_IN;
-                m_fStateTime = 0.0f;
+        if (m_fTextAlpha == 0.0f && m_fYOffset == fTargetYOffset)
+        {
+            m_nState = STATE_TRANSITION_IN;
+            m_fStateTime = 0.0f;
 
-                for (int ndx = 0; ndx < 9; ndx++)
-                    m_messages[ndx] = m_messages[ndx + 1];
+            for (int ndx = 0; ndx < 9; ndx++)
+                m_messages[ndx] = m_messages[ndx + 1];
 
-                m_messages[9].Clear();
+            m_messages[9].Clear();
 
-                AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
-            }
-            break;
+            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+        }
+        break;
 
-        case STATE_TRANSITION_IN:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = 1.0f;
-            fTargetYOffset = m_fTextHeight * nLines;
+    case STATE_TRANSITION_IN:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = 1.0f;
+        fTargetYOffset = m_fTextHeight * nLines;
 
-            if (m_fTextAlpha == 1.0f && m_fYOffset == fTargetYOffset)
-            {
-                m_nState = STATE_WAITING;
-                m_fStateTime = 0.0f;
-            }
-            break;
+        if (m_fTextAlpha == 1.0f && m_fYOffset == fTargetYOffset)
+        {
+            m_nState = STATE_WAITING;
+            m_fStateTime = 0.0f;
+        }
+        break;
 
-        case STATE_ANIMATING_OUT:
-            m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
-            m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
-            m_fBackdropAlpha = m_fTextAlpha;
+    case STATE_ANIMATING_OUT:
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
+        m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
+        m_fBackdropAlpha = m_fTextAlpha;
 
-            if (m_fTextAlpha == 0.0f && m_fYOffset == fTargetYOffset)
-            {
-                m_nState = STATE_IDLE;
-                m_fStateTime = 0.0f;
-                AsciiToGxtChar("", m_messages[0].m_GxtString);
-            }
-            break;
+        if (m_fTextAlpha == 0.0f && m_fYOffset == fTargetYOffset)
+        {
+            m_nState = STATE_IDLE;
+            m_fStateTime = 0.0f;
+            AsciiToGxtChar("", m_messages[0].m_GxtString);
+        }
+        break;
     }
 
     if (fTargetYOffset > m_fYOffset)
@@ -392,8 +394,8 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     else
         fStatValue = CStats::GetStatValue(m_messages[0].m_nStatID);
 
-    float fBarChartX = fX + CFont::GetStringWidth(TheText.Get(gString), true, false) +
-                       RsGlobal.screenWidth / 640.0f * 5.0f;
+    float fBarChartX =
+        fX + CFont::GetStringWidth(TheText.Get(gString), true, false) + RsGlobal.screenWidth / 640.0f * 5.0f;
     float fBarChartY = m_RectScreen.GetCenter().y + m_fTextHeight * -0.7f * 0.5f;
 
     if (bMidScreenStyle == true)
@@ -412,7 +414,8 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     CSprite2d::DrawBarChart(fBarChartX, fBarChartY, fBarChartWidth, m_fTextHeight * 0.7f,
                             CMaths::Max(fStatValue / m_messages[0].m_fStatMaxValue * 100.0f, 2.0f),
                             CMaths::Max(m_messages[0].m_fStatRate / m_messages[0].m_fStatMaxValue, 3.0f), false, true,
-                            HudColour.GetRGB(5, m_fTextAlpha * 255.0f), HudColour.GetRGB(bPlusSign, m_fTextAlpha * 255.0f));
+                            HudColour.GetRGB(5, m_fTextAlpha * 255.0f),
+                            HudColour.GetRGB(bPlusSign, m_fTextAlpha * 255.0f));
 
     CFont::PrintString(fBarChartX + fBarChartWidth + RsGlobal.screenWidth / 640.0f * 2.0f, fBarChartY,
                        m_messages[0].m_GxtString);

@@ -1,6 +1,6 @@
 # Check a pull request's decompiled units against the original and report the result on it as the "verify / match"
-# commit status (docs/workflow.md#ci). It starts when pr.yml finishes and runs main's copy of this workflow, the
-# Makefile and the tools; from the pull request it takes only src/ and config/nonmatching.csv, as data
+# commit status, and its sources' format as "verify / format" (docs/workflow.md#ci). It starts when pr.yml finishes and runs main's copy of this workflow, the
+# Makefile and the tools; from the pull request it takes only src/, wip/ and config/nonmatching.csv, as data
 # (tools/ci-pr-files.sh). Nothing from the pull request runs here, and the order keeps its files away from what's
 # worth protecting:
 #
@@ -102,4 +102,50 @@ jobs:
           if [ "$RESULT" = success ]; then state=success desc="byte-identical to the original"
           else state=failure desc="doesn't build or doesn't match; see the run"; fi
           gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=$state -f context="verify / match" \
+            -f description="$desc" -f target_url="$RUN_URL"
+
+  format:
+    # main's .clang-format and tools/format.sh on the pull request's src/ and wip/; clang-format only reads them
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Mark the check pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=pending -f context="verify / format" \
+            -f description="checking the format" -f target_url="$RUN_URL"
+
+      - uses: actions/checkout@v4  # the default branch: main's .clang-format and tools/format.sh
+
+      - name: Take the pull request's sources
+        run: tools/ci-pr-files.sh "$HEAD_SHA"
+
+      - name: Drop the checkout's credentials
+        run: git config --local --unset-all http.https://github.com/.extraheader || true
+
+      - uses: cachix/install-nix-action@v30
+
+      - name: Check the format
+        run: |
+          nix-shell nix/format-shell.nix --run 'tools/format.sh --check' > unformatted.txt || {
+            sed 's/^/::error file=&::not formatted: run tools\/format.sh /' unformatted.txt
+            { echo "### Files to format"; echo; echo 'Run `tools/format.sh` (docs/workflow.md#formatting):'; echo
+              sed 's/^/- `/; s/$/`/' unformatted.txt; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+
+      - name: Report the result
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+        run: |
+          if [ "$RESULT" = success ]; then state=success desc="formatted"
+          else state=failure desc="files aren't formatted: run tools/format.sh; see the run"; fi
+          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=$state -f context="verify / format" \
             -f description="$desc" -f target_url="$RUN_URL"

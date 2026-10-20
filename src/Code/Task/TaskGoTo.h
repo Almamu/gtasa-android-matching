@@ -93,7 +93,8 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    void SetHeading(const float fDesiredHeading, const float fHeadingChangeRateFrac, const float fHeadingTolerance, const bool bForce);
+    void SetHeading(const float fDesiredHeading, const float fHeadingChangeRateFrac, const float fHeadingTolerance,
+                    const bool bForce);
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:
@@ -215,14 +216,16 @@ class CTaskComplexGoToPointAndStandStillAndAchieveHeading : public CTaskComplex
     float m_fHeadingTolerance;
     uint8 m_bNewTarget : 1;
 public:
-    CTaskComplexGoToPointAndStandStillAndAchieveHeading(const int, const CVector &, const float, const float, const float, const float);
+    CTaskComplexGoToPointAndStandStillAndAchieveHeading(const int, const CVector &, const float, const float,
+                                                        const float, const float);
     virtual ~CTaskComplexGoToPointAndStandStillAndAchieveHeading();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetTargetAndHeading(const CVector &vTarget, const float fTargetRadius, const float fDesiredHeading, const float fHeadingChangeRateFrac, const float fHeadingTolerance, const bool bForce);
+    void SetTargetAndHeading(const CVector &vTarget, const float fTargetRadius, const float fDesiredHeading,
+                             const float fHeadingChangeRateFrac, const float fHeadingTolerance, const bool bForce);
     void SetMoveState(const int);
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
@@ -256,7 +259,8 @@ private:
     float m_SpeedDecreaseAmt;
     float m_SpeedIncreaseAmt;
 public:
-    CTaskComplexFollowPointRoute(const int, const CPointRoute &, const int, const float, const float, const bool, const bool, const bool);
+    CTaskComplexFollowPointRoute(const int, const CPointRoute &, const int, const float, const float, const bool,
+                                 const bool, const bool);
     virtual ~CTaskComplexFollowPointRoute();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
@@ -264,7 +268,8 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetRoute(const CPointRoute &route, const float fTargetRadius, const float fSlowDownDistance, const bool bForce);
+    void SetRoute(const CPointRoute &route, const float fTargetRadius, const float fSlowDownDistance,
+                  const bool bForce);
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:
@@ -308,7 +313,8 @@ protected:
     float m_SpeedDecreaseAmt;
     float m_SpeedIncreaseAmt;
 public:
-    CTaskComplexFollowNodeRoute(const int, const CVector &, const float, const float, const float, const bool, const int, const bool);
+    CTaskComplexFollowNodeRoute(const int, const CVector &, const float, const float, const float, const bool,
+                                const int, const bool);
     virtual ~CTaskComplexFollowNodeRoute();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
@@ -319,7 +325,8 @@ public:
     virtual void StopTimer(const CEvent *pEvent);  // vtable 6
     int GetProgress();
     int GetRouteSize();
-    void SetTarget(const CPed *pPed, const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance, const float fFollowNodeThresholdHeightChange, const bool bForce);
+    void SetTarget(const CPed *pPed, const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance,
+                   const float fFollowNodeThresholdHeightChange, const bool bForce);
     void SetStartNode(const CNodeAddress &startNode);
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
@@ -330,7 +337,8 @@ protected:
     CVector GetNextWaypoint(CPed *ped);
     void ComputePathNodes(const CPed *pPed);
     void ComputeRoute();
-    bool CanGoStraightThere(const CPed &ped, const CVector &vStart, const CVector &vTarget, const float fFollowNodeThresholdDistance) const;
+    bool CanGoStraightThere(const CPed &ped, const CVector &vStart, const CVector &vTarget,
+                            const float fFollowNodeThresholdDistance) const;
     static int GetSubTaskType(const int iProgress, const bool bLastRoutePointIsTarget, const CPointRoute &route);
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
 };
@@ -371,7 +379,8 @@ public:
     void SetMoveState(const int iMoveState);
 protected:
     virtual void UpdateDir(const CPed *pPed);  // vtable 15
-    virtual void UpdatePathNodes(const CPed *pPed, const uint8 iDir, CNodeAddress &lastNode, CNodeAddress &nextNode, uint8 &iNewDir);  // vtable 16
+    virtual void UpdatePathNodes(const CPed *pPed, const uint8 iDir, CNodeAddress &lastNode, CNodeAddress &nextNode,
+                                 uint8 &iNewDir);  // vtable 16
     void ComputeTargetPos(const CPed *pPed, CVector &vTargetPos, const CNodeAddress &nextNode) const;
 private:
     bool ValidNodes() const;
@@ -451,7 +460,8 @@ private:
     void ComputeAvoidSphere(const CPed &ped, CColSphere &sphere);
     bool ComputeDetourTarget(const CPed &ped);
     bool ComputeDetourTarget(const CPed &ped, const CColSphere &sphere);
-    bool NearbyEntitiesInSphere(const CPed &ped, const CColSphere &sphere, CEntity **nearbyEntities, CEntity **accountedEntities);
+    bool NearbyEntitiesInSphere(const CPed &ped, const CColSphere &sphere, CEntity **nearbyEntities,
+                                CEntity **accountedEntities);
     void ComputeSphere(CColSphere &sphere, CEntity **accountedEntities);
     void SetUpIK(CPed *pPed);
     void QuitIK(CPed *pPed);
@@ -502,8 +512,11 @@ private:
     CTaskTimer m_pursuitWaitTimer;
 public:
     CTaskComplexWanderCop(const int iMoveState, const UINT8 iDir)
-        : CTaskComplexWander(iMoveState, iDir, true, ms_fTargetRadius), m_pTaskToPerform(NULL),
-          m_iMinNextCriminalScanTime(0), m_iMinNextCrimeScanTime(0), m_pLastPed(NULL)
+        : CTaskComplexWander(iMoveState, iDir, true, ms_fTargetRadius),
+          m_pTaskToPerform(NULL),
+          m_iMinNextCriminalScanTime(0),
+          m_iMinNextCrimeScanTime(0),
+          m_pLastPed(NULL)
     {
     }
     virtual ~CTaskComplexWanderCop();  // vtable 0
@@ -673,7 +686,8 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetRoute(const CPatrolRoute &route, const float fTargetRadius, const float fSlowDownDistance, const bool bForce);
+    void SetRoute(const CPatrolRoute &route, const float fTargetRadius, const float fSlowDownDistance,
+                  const bool bForce);
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:
@@ -737,7 +751,8 @@ private:
     int m_iTimer;
 public:
     CTaskSimpleSlideToCoord(const CVector &, const float, const float);
-    CTaskSimpleSlideToCoord(const CVector &, const float, const float, const char *, const char *, const int32, const float, const bool, const int);
+    CTaskSimpleSlideToCoord(const CVector &, const float, const float, const char *, const char *, const int32,
+                            const float, const bool, const int);
     virtual ~CTaskSimpleSlideToCoord();  // vtable 0
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *Clone() const;  // vtable 2
@@ -769,7 +784,8 @@ private:
     CPed *m_pTargetPed;
     CTaskTimer m_gunTimer;
 public:
-    CTaskComplexFollowNodeRouteShooting(const int, const CVector &, CPed *, const float, const float, const float, const bool, const int);
+    CTaskComplexFollowNodeRouteShooting(const int, const CVector &, CPed *, const float, const float, const float,
+                                        const bool, const int);
     virtual ~CTaskComplexFollowNodeRouteShooting();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5

@@ -23,16 +23,14 @@ void CWidgetButtonVehicleShoot::UpdatePosition()
     switch (m_HIDMapping)
     {
     case HID_MAPPING_VEHICLE_LOOK_LEFT:
-        CTouchInterface::GetWidgetPosition(bAlt
-                                               ? CTouchInterface::WIDGET_POSITION_VEHICLE_STEER_LEFT
-                                               : CTouchInterface::WIDGET_POSITION_VEHICLE_SHOOT_LEFT,
+        CTouchInterface::GetWidgetPosition(bAlt ? CTouchInterface::WIDGET_POSITION_VEHICLE_STEER_LEFT
+                                                : CTouchInterface::WIDGET_POSITION_VEHICLE_SHOOT_LEFT,
                                            fOriginX, fOriginY, fScaleX, fScaleY);
         break;
 
     case HID_MAPPING_VEHICLE_LOOK_RIGHT:
-        CTouchInterface::GetWidgetPosition(bAlt
-                                               ? CTouchInterface::WIDGET_POSITION_VEHICLE_STEER_RIGHT
-                                               : CTouchInterface::WIDGET_POSITION_VEHICLE_SHOOT_RIGHT,
+        CTouchInterface::GetWidgetPosition(bAlt ? CTouchInterface::WIDGET_POSITION_VEHICLE_STEER_RIGHT
+                                                : CTouchInterface::WIDGET_POSITION_VEHICLE_SHOOT_RIGHT,
                                            fOriginX, fOriginY, fScaleX, fScaleY);
         break;
     }

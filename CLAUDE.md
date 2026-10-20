@@ -74,7 +74,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
   (native libraries extracted from the APK). Everything under `build/` is generated.
 - **CI** uses `nix/ci-shell.nix` (devenv's build tools without Ghidra and the like, same nixpkgs pin): `nix-shell
-  nix/ci-shell.nix --run make`. Keep it in step with `devenv.nix`.
+  nix/ci-shell.nix --run make`. Keep it in step with `devenv.nix`. Its format check uses `nix/format-shell.nix`
+  (clang-format on the same pin).
+- **Formatting:** run `tools/format.sh` before committing changes under `src/` or `wip/`; CI checks it as
+  `verify / format` (`docs/workflow.md#formatting`).
 - Git repo: `git@github.com:Almamu/gtasa-android-matching.git` (private), branch `main`. Commit or push only when the user asks. The user's global gitignore excludes `.envrc`; it's force-added here, keep it tracked.
 
 ## Tools
@@ -82,6 +85,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | Tool | Use |
 |---|---|
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original flags |
+| `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
 | `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |

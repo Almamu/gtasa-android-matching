@@ -99,7 +99,10 @@ public:
         return CMaths::ATan2(m_pMat->zx, len);
     }
     float GetHeading() const { return m_pMat ? CMaths::ATan2(-m_pMat->xy, m_pMat->yy) : m_transform.GetHeading(); }
-    float GetReverseHeading() const { return m_pMat ? CMaths::ATan2(m_pMat->xy, -m_pMat->yy) : m_transform.GetReverseHeading(); }
+    float GetReverseHeading() const
+    {
+        return m_pMat ? CMaths::ATan2(m_pMat->xy, -m_pMat->yy) : m_transform.GetReverseHeading();
+    }
     void SetHeading(float new_heading)
     {
         if (m_pMat)

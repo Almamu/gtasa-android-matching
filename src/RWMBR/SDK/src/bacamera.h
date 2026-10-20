@@ -151,7 +151,8 @@ RwCamera *RwCameraSetProjection(RwCamera *camera, RwCameraProjection projection)
 
 RwCamera *RwCameraSetViewWindow(RwCamera *camera, const RwV2d *viewWindow);
 
-RwInt32 RwCameraRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RwCameraRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                               RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
 RwInt32 RwCameraGetPluginOffset(RwUInt32 pluginID);
 

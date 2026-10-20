@@ -86,7 +86,7 @@ void CHandObject::PreRender()
             index++;
             pMatrix++;
 
-            RwV3d zeroScale = { 0.0f, 0.0f, 0.0f };
+            RwV3d zeroScale = {0.0f, 0.0f, 0.0f};
             pMatrix->at = zeroScale;
             pMatrix->up = zeroScale;
             pMatrix->right = zeroScale;

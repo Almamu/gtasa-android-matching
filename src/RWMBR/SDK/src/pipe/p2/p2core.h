@@ -326,7 +326,8 @@ void RxClusterUnlock(RxCluster *cluster);
 
 RwUInt32 RxPipelineNodeSendConfigMsg(RxPipelineNode *dest, RwUInt32 msg, RwUInt32 intparam, void *ptrparam);
 
-RxPipelineNode *RxPipelineNodeForAllConnectedOutputs(RxPipelineNode *node, RxPipeline *pipeline, RxPipelineNodeOutputCallBack callbackfn, void *callbackdata);
+RxPipelineNode *RxPipelineNodeForAllConnectedOutputs(RxPipelineNode *node, RxPipeline *pipeline,
+                                                     RxPipelineNodeOutputCallBack callbackfn, void *callbackdata);
 
 void _rwPipelineCheckForTramplingOfNodePrivateSpace(RxPipeline *pipeline);
 

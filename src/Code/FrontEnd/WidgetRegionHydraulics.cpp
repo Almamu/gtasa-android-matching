@@ -37,8 +37,8 @@ void CWidgetRegionHydraulics::Draw()
                              m_RectScreen.GetCenter().x + fSize * 0.5, m_RectScreen.top);
         m_Sprite.Draw(RectHydraulics, CRGBA(255, 255, 255, nAlpha));
 
-        m_RectLock = CRect(RectHydraulics.left, RectHydraulics.top - fSize * 0.175f, RectHydraulics.left + fSize * 0.175f,
-                           RectHydraulics.top);
+        m_RectLock = CRect(RectHydraulics.left, RectHydraulics.top - fSize * 0.175f,
+                           RectHydraulics.left + fSize * 0.175f, RectHydraulics.top);
         m_SpriteLock.Draw(m_RectLock, m_bLocked ? CRGBA(255, 0, 0, 122) : CRGBA(255, 255, 255, nAlpha));
     }
 }

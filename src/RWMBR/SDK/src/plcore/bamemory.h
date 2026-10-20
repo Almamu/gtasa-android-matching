@@ -59,11 +59,14 @@ static RwBool _rwFreeListModuleOpen();
 
 static void _rwFreeListModuleClose();
 
-static RwFreeList *FreeListCreate(RwUInt32 entrySize, RwUInt32 entriesPerBlock, RwUInt32 alignment, RwUInt32 blocks, RwFreeList *freeList);
+static RwFreeList *FreeListCreate(RwUInt32 entrySize, RwUInt32 entriesPerBlock, RwUInt32 alignment, RwUInt32 blocks,
+                                  RwFreeList *freeList);
 
 RwFreeList *RwFreeListCreate(RwInt32 entrySize, RwInt32 entriesPerBlock, RwInt32 alignment);
 
-RwFreeList *RwFreeListCreateAndPreallocateSpace(RwInt32 entrySize, RwInt32 entriesPerBlock, RwInt32 alignment, RwInt32 numBlocksToPreallocate, RwFreeList *inPlaceSpaceForFreeListStruct);
+RwFreeList *RwFreeListCreateAndPreallocateSpace(RwInt32 entrySize, RwInt32 entriesPerBlock, RwInt32 alignment,
+                                                RwInt32 numBlocksToPreallocate,
+                                                RwFreeList *inPlaceSpaceForFreeListStruct);
 
 static void _RwFreeListFree(RwFreeList *freeList);
 

@@ -53,7 +53,8 @@ private:
 public:
     CPlantLocTri() {}
     ~CPlantLocTri() {}
-    CPlantLocTri *Add(const RwV3d &v1, const RwV3d &v2, const RwV3d &v3, uint8 nSurfaceType, uint8 nLighting, bool8 createsPlants, bool8 createsObjects);
+    CPlantLocTri *Add(const RwV3d &v1, const RwV3d &v2, const RwV3d &v3, uint8 nSurfaceType, uint8 nLighting,
+                      bool8 createsPlants, bool8 createsObjects);
     void Release();
 
     friend class CPlantMgr;
@@ -99,14 +100,20 @@ private:
     static CPlantColEntEntry *_ColEntityCache_Add(CEntity *pEntity, bool8 bCheckCacheFirst);
     static void _ColEntityCache_Remove(CEntity *pEntity);
     static bool8 _UpdateLocTris(const CVector &camPos, int32 iTriProcessSkipMask);
-    static bool8 _ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask);
-    static void _ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask, int32 colStartIndex, int32 colEndIndex);
-    static void _ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask, int32 colStartIndex, int32 colEndIndex);
+    static bool8 _ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, const CVector &camPos,
+                                                    int32 iTriProcessSkipMask);
+    static void _ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry *pEntry, const CVector &camPos,
+                                                              int32 iTriProcessSkipMask, int32 colStartIndex,
+                                                              int32 colEndIndex);
+    static void _ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEntry *pEntry, const CVector &camPos,
+                                                                 int32 iTriProcessSkipMask, int32 colStartIndex,
+                                                                 int32 colEndIndex);
     static bool8 DbgRenderLocTris();
     static bool8 DbgRenderCachedEntities(uint32 *pCountAll);
     static bool8 DbgCountLocTrisAndPlants(uint32 groupID, uint32 *pCountLocTris, uint32 *pCountPlants);
     static bool8 DbgCountCachedEntities(uint32 *pCountAll);
-    static CPlantColEntEntry *MoveColEntToList(CPlantColEntEntry **ppCurrentList, CPlantColEntEntry **ppNewList, CPlantColEntEntry *pEntry);
+    static CPlantColEntEntry *MoveColEntToList(CPlantColEntEntry **ppCurrentList, CPlantColEntEntry **ppNewList,
+                                               CPlantColEntEntry *pEntry);
     static CPlantLocTri *MoveLocTriToList(CPlantLocTri **ppCurrentList, CPlantLocTri **ppNewList, CPlantLocTri *pTri);
     // The inline bodies aren't in the DWARF; from their uses (PC_PlantsMgr.cpp)
     static void AdvanceCurrentScanCode() { m_scanCode++; }

@@ -214,7 +214,8 @@ void CReferences::RemoveReferencesToPlayer()
     if (FindPlayerPed(-1))
     {
         FindPlayerPed(-1)->ResolveReferences();
-        CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->SetLeader(FindPlayerPed(-1));
+        CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->SetLeader(
+            FindPlayerPed(-1));
         CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].Process();
     }
 }

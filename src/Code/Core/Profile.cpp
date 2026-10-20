@@ -48,6 +48,7 @@ void CProfile::ShowResults()
     for (int32 i = 0; i < PROFILE_LAST_PROFILE; i++)
     {
         ms_afMaxEndTime[i] = ms_afEndTime[i] > ms_afMaxEndTime[i] ? ms_afEndTime[i] : ms_afMaxEndTime[i];
-        ms_afMaxCumulativeTime[i] = ms_afCumulativeTime[i] > ms_afMaxCumulativeTime[i] ? ms_afCumulativeTime[i] : ms_afMaxCumulativeTime[i];
+        ms_afMaxCumulativeTime[i] =
+            ms_afCumulativeTime[i] > ms_afMaxCumulativeTime[i] ? ms_afCumulativeTime[i] : ms_afMaxCumulativeTime[i];
     }
 }

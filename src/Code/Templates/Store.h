@@ -2,7 +2,8 @@
 
 #include "../Core/dma.h"
 
-template <typename T, int SIZE> class CStore
+template <typename T, int SIZE>
+class CStore
 {
 public:
     CStore() { m_nextItem = 0; }
