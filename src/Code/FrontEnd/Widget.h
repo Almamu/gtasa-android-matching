@@ -144,7 +144,7 @@ public:
     virtual void Visualize();
     static void DrawTitleSafeArea();
     static double GetElapsedTime();
-    static CWidget *GetInitialTouchWidget(int nTouchIndex);
+    static CWidget *GetInitialTouchWidget(int nTouchIndex) { return m_pInitialTouchWidget[nTouchIndex]; }
     static unsigned int GetScreenWidth();
     static CVector2D GetTouchAnchor(int nTouchIndex);
     static bool IsInsideRect(CVector2D vecTouch, CRect RectBox);
