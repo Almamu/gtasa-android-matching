@@ -85,7 +85,7 @@ public:
         bool visible;
         MobileSettingType type;
         void Toggle();
-        void Set(int32 with);
+        void Set(int32 with) { value = with; }
         const char *GetValueName() const;
     };
 private:
@@ -112,3 +112,8 @@ public:
     static int GetMaxResWidth();
     static void SetRendererDefaults();
 };
+
+inline void MobileSettings::Set(MobileSetting setting, int32 with)
+{
+    settings[setting].Set(with);
+}

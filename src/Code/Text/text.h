@@ -54,6 +54,7 @@ public:
     GxtChar *Get(const char *Ident);
     void Load(bool8 bKeepMissionText);
     void LoadMissionText(char *pMissionTextStem);
+    void Unload(bool8 bKeepMissionText);
 };
 
 // defined in text.cpp

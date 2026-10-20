@@ -32,7 +32,7 @@ bool ProcessDataDownload();
 void SendLanguageToSC();
 void InitialiseGame();
 void OS_ThreadSleep(int);
-void OS_ServiceAppCommand(const char *, const char *);
+bool OS_ServiceAppCommand(const char *cmd, const char *args);
 
 int AllowMissionReplay;
 

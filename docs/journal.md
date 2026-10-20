@@ -2,7 +2,37 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-20 (latest, unit): Code/win (#199, 3 of 5), GameState
+## 2026-10-20 (latest, unit): Code/win (#199, 4 of 5), osw
+
+**Done**
+
+- `Code/win/osw.cpp` (40 functions: the `ps*` platform hooks, `InitialiseLanguage`, `MainGameFunc`, the
+  `OS_Application*` entry points, `DoesPadHaveInput` and `CapturePad`, plus the globals) builds from source at `-O2`.
+  115 units now build from source. Only `event.cpp` is left in #199; it stays in `wip/` until one unit can be compiled
+  at `-O3`.
+- Headers:
+  - The reference's `win/win.h`, `MSVC PC files/msvc_pch_emu.h`, `OS/OSEvent.h` and `OS/OSLanguage.h`.
+  - Partial `Animation/CutsceneMgr.h` (`IsCutsceneRunning`) and `FrontEnd/TouchInterface.h`.
+  - Inline `MobileSettings::Set` and `Setting::Set`, and `rwstrchr`.
+  - `MousePointerStateHelper`, and declarations for `CMemoryMgr`, `RenderQueue::Initialize`/`Kill`,
+    `CText::Unload`, the `CControllerConfigManager` set-up functions and `SCCloudSaveStateUpdate`.
+
+**Learned**
+
+- `funcdiff.py` doesn't check data relocations. With `psGetMemoryFunctions`' table filled with libc's
+  `malloc`/`free`, every function matched but `make` showed `.rel.dyn` differing; the table holds `CMemoryMgr`'s
+  functions.
+- `CapturePad` ORs each button bit without branching: `joyState |= OS_GamepadButton(...) ? K : 0;`.
+- In a `switch` that stores rather than returns, the value loaded before the jump table came from the second case.
+- `IsCutsceneRunning()` reads only `ms_running`; the line table showed the caller testing `IntroTextIsActiveHack`
+  itself.
+- Four new or extended symptom rows in `docs/decompiling.md`.
+
+**Next**
+
+- A per-unit flags mechanism for `event.cpp` (`-O3`), or the next chunk.
+
+## 2026-10-20 (unit): Code/win (#199, 3 of 5), GameState
 
 **Done**
 
