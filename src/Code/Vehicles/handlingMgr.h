@@ -419,3 +419,6 @@ public:
     bool IsRearWheelDrive(uint8 vehicle) { return GetPointer(vehicle)->Transmission.m_nDriveType != 'F'; }
     int32 GetHandlingId(const char *pName);
 };
+
+// defined in handlingMgr.cpp
+extern "C" cHandlingDataMgr mod_HandlingManager;

@@ -334,7 +334,7 @@ public:
     bool8 GetFirstXButtonMouseButtonJustDown();
     bool8 GetSecondXButtonMouseButtonJustUp();
     bool8 GetSecondXButtonMouseButtonJustDown();
-    RwV2d GetAmountMouseMoved();
+    RwV2d GetAmountMouseMoved() { return NewMouseControllerState.m_AmountMoved; }
     void ClearMouseHistory();
     void UpdateMouse();
     bool IsFlyingRCVehicle();
