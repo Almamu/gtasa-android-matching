@@ -21,6 +21,25 @@ protected:
 public:
     CAnimBlendHierarchy();
     ~CAnimBlendHierarchy();
+    void Shutdown();
+    uint32 GetHashKey() { return m_hashKey; }
+    CAnimBlendSequence *FindSequence(char *pName);
+    void SetName(const char *pName);
+    void CalcTotalTime();
+    void CalcTotalTimeCompressed();
+    void RemoveQuaternionFlips();
+    uint8 *AllocSequenceBlock(bool bCompressed);
+    uint8 *GetSequenceBlock();
+    void RemoveAnimSequences();
+    void Uncompress();
+    void CompressKeyframes();
+    void RemoveUncompressedData();
+    bool MoveMemory();
+    void Print();
+    int32 GetAnimBlock() const { return m_animBlock; }
+    int32 GetNumSequences() { return m_NumSequences; }
     CAnimBlendSequence *GetAnimSequences() { return m_pSequences; }
     CAnimBlendSequence *GetAnimSequence(int32 i) { return &m_pSequences[i]; }
+    float GetTotalTime() const { return m_fTotalTime; }
+    bool IsRunningCompressed() { return m_bRunCompressed; }
 };

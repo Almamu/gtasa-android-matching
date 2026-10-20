@@ -22,10 +22,10 @@ public:
     CQuaternion(const RtQuat &);
     CQuaternion(const RwMatrix &);
     CQuaternion(float, float, float);
-    CQuaternion(float, float, float, float);
+    CQuaternion(float ax, float ay, float az, float aw) { Set(ax, ay, az, aw); }
     explicit CQuaternion(const RwV3d &);
     CQuaternion(const CQuaternion &);
-    CQuaternion(const QuaternionData &);
+    CQuaternion(const QuaternionData &q) { Set(q.v[0], q.v[1], q.v[2], q.v[3]); }
     ~CQuaternion() {}
 
     void Set(const RwMatrix &mat);

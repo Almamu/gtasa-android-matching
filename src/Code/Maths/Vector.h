@@ -96,7 +96,7 @@ inline CVector operator-(const CVector &v) { return CVector(-v.x, -v.y, -v.z); }
 inline CVector operator+(const CVector &v1, const CVector &v2) { return CVector(v1.x + v2.x, v1.y + v2.y, v1.z + v2.z); }
 inline CVector operator-(const CVector &v1, const CVector &v2) { return CVector(v1.x - v2.x, v1.y - v2.y, v1.z - v2.z); }
 inline CVector operator*(float f, const CVector &v) { return CVector(f * v.x, f * v.y, f * v.z); }
-inline CVector operator*(const CVector &v, float f) { return CVector(v.x * f, v.y * f, v.z * f); }
+inline CVector operator*(const CVector &v, float f) { return f * v; }
 inline CVector operator*(const CVector &v1, const CVector &v2) { return CVector(v1.x * v2.x, v1.y * v2.y, v1.z * v2.z); }
 inline CVector operator/(const CVector &v, float f) { return CVector(v.x / f, v.y / f, v.z / f); }
 inline bool operator==(const CVector &v1, const CVector &v2) { return v1.x == v2.x && v1.y == v2.y && v1.z == v2.z; }

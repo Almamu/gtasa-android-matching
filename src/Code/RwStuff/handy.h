@@ -11,6 +11,7 @@
 // Defined in handy.cpp; that this header declares it is unconfirmed
 RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump);
 RpAtomic *GetFirstAtomic(RpClump *pClump);
+RpAtomic *AtomicRemoveAnimFromSkinCB(RpAtomic *pAtomic, void *data);
 
 inline void DESTROYATOMIC(RpAtomic *pAtomic)
 {
@@ -47,4 +48,16 @@ inline RpHAnimHierarchy *GETANIMHIERARCHYFROMATOMIC(RpAtomic *pAtomic)
 inline RpHAnimHierarchy *GETANIMHIERARCHYFROMSKINCLUMP(RpClump *pClump)
 {
     return GetAnimHierarchyFromSkinClump(pClump);
+}
+
+inline bool IsClumpSkinned(RpClump *pClump)
+{
+    RpAtomic *pAtomic = GetFirstAtomic(pClump);
+    if (pAtomic)
+    {
+        RpSkin *pSkin = RpSkinGeometryGetSkin(RpAtomicGetGeometry(pAtomic));
+        if (pSkin)
+            return true;
+    }
+    return false;
 }

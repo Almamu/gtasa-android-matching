@@ -2,6 +2,7 @@
 #pragma once
 
 #include "List.h"
+#include "AnimBlendHierarchy.h"
 #include "../Core/dma.h"
 #include "../../RWMBR/SDK/world/baclump.h"
 
@@ -19,8 +20,18 @@ enum AnimBlendCallbackType
 
 typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 
+// m_bitsFlag bits: not in the DWARF (macros); the names are descriptive
+#define ASSOC_RUNNING 0x1
+#define ASSOC_REPEAT 0x2
+// the name is ours: the blend amount isn't scaled by the caller's partial scale
+#define ASSOC_IGNORE_PARTIAL_SCALE 0x10
+#define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
+
 class CAnimBlendStaticAssociation
 {
+    friend class CAnimBlendAssociation;
+    friend class CAnimBlendAssocGroup;
+
     int16 m_iNumAnimBlendNodes;
     int16 m_animId;
     int16 m_animGrp;
@@ -30,12 +41,26 @@ class CAnimBlendStaticAssociation
 
 public:
     CAnimBlendStaticAssociation();
+    CAnimBlendStaticAssociation(RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy);
     virtual ~CAnimBlendStaticAssociation();
+    void Init(RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy);
+    void AllocateSequenceArray(int32 num);
+    void FreeSequenceArray();
     CAnimBlendHierarchy *GetAnimHierarchy() { return m_pAnimBlendHierarchy; }
+    uint32 GetAnimHashKey() { return m_pAnimBlendHierarchy->GetHashKey(); }
+    int32 GetAnimId() { return m_animId; }
+    int32 GetAnimGrp() { return m_animGrp; }
+    bool IsValid() { return m_pAnimBlendSequences != NULL; }
+
+private:
+    void SetAnimId(int32 id) { m_animId = id; }
+    void SetAnimGrp(int32 grp) { m_animGrp = grp; }
 };
 
 class CAnimBlendAssociation
 {
+    friend class CAnimBlendNode;
+
     ListLink m_list;
     int16 m_iNumAnimBlendNodes;
     int16 m_animGrp;
@@ -53,11 +78,33 @@ class CAnimBlendAssociation
     void *m_pCBData;
 
 public:
+    CAnimBlendAssociation();
+    CAnimBlendAssociation(RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy);
+    CAnimBlendAssociation(CAnimBlendAssociation &assoc);
+    explicit CAnimBlendAssociation(CAnimBlendStaticAssociation &assoc);
     virtual ~CAnimBlendAssociation();
-    // The inline bodies aren't in the DWARF; from their uses (phones.cpp)
+    void Init(RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy);
+    void Init(CAnimBlendAssociation &assoc);
+    void Init(CAnimBlendStaticAssociation &assoc);
+    void AllocateAnimBlendNodeArray(int32 num);
+    void FreeAnimBlendNodeArray();
+    void ReferenceAnimBlock();
+    // The inline bodies aren't in the DWARF; from their uses (phones.cpp, this unit)
     void SetFlag(uint32 flag) { m_bitsFlag |= flag; }
     void ClearFlag(uint32 flag) { m_bitsFlag &= ~flag; }
+    bool IsFlagSet(uint32 flag) { return (m_bitsFlag & flag) != 0; }
+    void SetBlendAmount(float fBlendAmount) { m_fBlendAmount = fBlendAmount; }
     float GetBlendAmount() const { return m_fBlendAmount; }
+    float GetTimeStep() const { return m_fTimeStep; }
     void SetBlendDelta(float fBlendDelta) { m_fBlendDelta = fBlendDelta; }
+    void SetCurrentTime(float fCurrentTime);
+    float GetCurrentTime() { return m_fCurrentTime; }
+    float GetTotalTime() { return m_pAnimBlendHierarchy->GetTotalTime(); }
+    void SyncAnimation(CAnimBlendAssociation *pAssociation);
+    CAnimBlendNode *GetNode(int32 iNodeNum);
+    void SetBlend(float fBlendAmount, float fBlendDelta);
+    void SetBlendTo(float fBlendToAmount, float fBlendDelta);
+    void Start(float fStartTime);
     void SetFinishCallback(CAnimBlendAssocationCallback cb, void *pData);
+    void SetDeleteCallback(CAnimBlendAssocationCallback cb, void *pData);
 };
