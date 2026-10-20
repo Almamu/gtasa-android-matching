@@ -4,8 +4,9 @@ Progress is published on [decompilati.onl](https://decompilati.onl). This docume
 how it gets reported.
 
 **Status:** the report generator (`tools/report.py`, `make report`) and the CI workflow
-(`.github/workflows/build.yml`) run on GitHub Actions, with the APK fetched from a password-protected copy. Not live
-yet: the project isn't registered and the GitHub App isn't installed (see the checklist at the end).
+(`.github/workflows/build.yml`) run on GitHub Actions, with the APK fetched from a password-protected copy. Live:
+the project is [grand-theft-auto-san-andreas-android-v2-10](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10), fed by the GitHub App from `main`'s runs; its badges are at the top of the
+[README](../README.md) (`https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10.svg`, and `/matching.svg`, `/functions.svg`, `/linked.svg`).
 
 ## What we measure
 
@@ -107,7 +108,7 @@ Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([report format]
 - [x] Add the CI workflow (`.github/workflows/build.yml`)
 - [x] Host the APK behind a password (`https://gtasa.alma.mu/gtasa-v2.10.apk`, nginx basic auth on alexis.loading.es)
   and set the `APK_URL`, `APK_USER` and `APK_PASSWORD` repository secrets. The first CI run built identical
-- [ ] Register the project on decompilati.onl (needs a cover image); the repository is private, so it's added by
+- [x] Register the project on decompilati.onl (needs a cover image); the repository is private, so it's added by
   name once the GitHub App is installed on it
-- [ ] Install the GitHub App on the repository, set the project's artifact setting on the dashboard to
+- [x] Install the GitHub App on the repository, set the project's artifact setting on the dashboard to
   `armv7_report` (or `*`; empty imports nothing), and check that a run on `main` gets imported
