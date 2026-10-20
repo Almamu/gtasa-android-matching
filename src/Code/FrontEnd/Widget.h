@@ -6,6 +6,7 @@
 #include "../Maths/Vector2D.h"
 #include "../Renderer/color.h"
 #include "../Renderer/sprite2d.h"
+#include <string.h>
 
 class CHoldEffect;
 class CWidget;
@@ -19,8 +20,22 @@ struct SDataCell
     int m_nIntegerValue0;
     int m_nIntegerValue1;
     int m_nColor;
-    SDataCell();
-    SDataCell(const char *, const char *, int, int, int);
+    SDataCell()
+    {
+        m_szLabel[0] = '\0';
+        m_szText[0] = '\0';
+        m_nIntegerValue0 = 0;
+        m_nIntegerValue1 = 0;
+        m_nColor = 0;
+    }
+    SDataCell(const char *pszLabel, const char *pszText, int nIntegerValue0, int nIntegerValue1, int nColor)
+    {
+        strcpy(m_szLabel, pszLabel ? pszLabel : "");
+        strcpy(m_szText, pszText ? pszText : "");
+        m_nIntegerValue0 = nIntegerValue0;
+        m_nIntegerValue1 = nIntegerValue1;
+        m_nColor = nColor;
+    }
 };
 
 struct WidgetPosition

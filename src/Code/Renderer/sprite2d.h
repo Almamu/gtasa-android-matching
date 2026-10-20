@@ -18,6 +18,8 @@ public:
     void Draw(const CRect &Rectangle, const CRGBA &rgba, float u1, float v1, float u2, float v2, float u3, float v3,
               float u4, float v4);
     static void DrawRect(const CRect &Rectangle, const CRGBA &rgba);
+    static void DrawRect(const CRect &Rectangle, const CRGBA &topleftrgba, const CRGBA &toprightrgba,
+                         const CRGBA &bottomleftrgba, const CRGBA &bottomrightrgba);
     static void DrawCircleAtNearClip(const CVector2D &CenterOfCircle, float Radius, const CRGBA &rgba,
                                      int NumOfSectionsToCircle);
 };
