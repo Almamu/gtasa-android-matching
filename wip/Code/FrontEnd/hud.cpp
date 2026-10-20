@@ -1,5 +1,10 @@
-// Work in progress: 23 of the 27 functions written so far match (of 29). Left:
-// - DrawRadar and DrawCrossHairs: not written yet.
+// Work in progress: all 29 functions written, 24 match. Left:
+// - DrawCrossHairs (2208 bytes, the original 2276): block layout and two selects. The original puts the
+//   CameraMode 34/41/42/45 crosshair block after the scope drawing and the sniper/camera path's texture read falls
+//   into the texture-draw block; ours chains the texture draw after the CameraMode 8/16/40/51/52 path instead. The
+//   original also computes the 0.275/0.4 and texture-name selects after the GetWeaponInfo call; ours before it.
+//   The camera-mode tests are written as == chains on purpose: the original loads CameraMode zero-extended (ldrh),
+//   which a C switch (promoted to int, ldrsh) doesn't give.
 // - DrawAreaName (1540 bytes, the original 1560) and DrawVehicleName (1048, the original 1064): the only difference
 //   is the state load before the second switch. In the original the path where the name didn't change loads the
 //   state on its own and jumps to the switch; in ours SimplifyCFG (opt-bisect pass 942) hoists that load and the
@@ -10,7 +15,10 @@
 // - Draw (same size): the inlined DrawMissionTimers' last call isn't if-converted (blxeq in the original).
 // - DrawAfterFade: matches, but its tail call's displacement depends on the functions above.
 #include "hud.h"
+#include "Frontend.h"
 #include "HID.h"
+#include "Widget.h"
+#include "HoldEffect.h"
 #include "MobileMenu.h"
 #include "MobileSettings.h"
 #include "Radar.h"
@@ -32,17 +40,22 @@
 #include "../Core/World.h"
 #include "../Core/player.h"
 #include "../Peds/PlayerPed.h"
+#include "../Peds/PedIntelligence.h"
 #include "../Peds/PopCycle.h"
 #include "../Core/user.h"
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
 #include "../Renderer/font.h"
+#include "../Weapons/WeaponInfo.h"
+#include "../Task/TaskAttack.h"
+#include "../Renderer/Sprite.h"
 #include "../RwStuff/TxdStore.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/Weapon.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+#include "../../RWMBR/SDK/src/texdb/batexdb.h"
 #include "../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../Text/messages.h"
 #include "../skeleton/skeleton.h"
@@ -308,12 +321,288 @@ void CHud::ResetWastedText()
     m_BigMessage[0][0] = 0;
 }
 
+void CHud::DrawCrossHairs()
+{
+    CPlayerPed *pPlayerPed = CWorld::Players[CWorld::PlayerInFocus].pPed;
+
+    if (!pPlayerPed)
+        return;
+
+    bool bOrig1stPersonMode = false;
+    Int16 CameraMode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
+    eWeaponType WeaponType = pPlayerPed->GetWeapon()->m_eWeaponType;
+
+    if (CameraMode == 16)
+    {
+        if (FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetModelIndex() == 520 ||
+                                             FindPlayerVehicle(-1, false)->GetModelIndex() == 425))
+            bOrig1stPersonMode = true;
+    }
+    else if (CameraMode == 7 || CameraMode == 8 || CameraMode == 34 || CameraMode == 45 || CameraMode == 46 ||
+             CameraMode == 51)
+        bOrig1stPersonMode = !pPlayerPed->GetWeapon()->IsTypeMelee();
+
+    bool bExtraCrossHairMode = CameraMode == 39 || CameraMode == 40 || CameraMode == 42 || CameraMode == 52;
+
+    bool bDoFreeAimTarget = false;
+
+    if (!pPlayerPed->GetWeaponLockOnTarget() && pPlayerPed->GetPlayerData()->m_bFreeAiming &&
+        (!pPlayerPed->GetPedIntelligence()->GetTaskUseGun() ||
+         !pPlayerPed->GetPedIntelligence()->GetTaskUseGun()->GetSkipAim()))
+    {
+        if ((CameraMode == 53 || CameraMode == 55 || CameraMode == 65) && pPlayerPed->GetPedState() != 57 &&
+            pPlayerPed->GetPedState() != 59 &&
+            ((WeaponType >= WEAPONTYPE_FLAMETHROWER && WeaponType <= WEAPONTYPE_MINIGUN) ||
+             (WeaponType >= WEAPONTYPE_PISTOL && WeaponType <= WEAPONTYPE_SNIPERRIFLE)))
+        {
+            bExtraCrossHairMode = CameraMode != 53 || !TheCamera.m_uiTransitionState;
+        }
+    }
+
+    if (!bOrig1stPersonMode && !CTheScripts::bDrawCrossHair && !bExtraCrossHairMode)
+        return;
+
+    float fCenterX = RsGlobal.screenWidth * 0.5f;
+    float fCenterY = RsGlobal.screenHeight * 0.5f;
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+
+    if (bExtraCrossHairMode && (CameraMode == 53 || CameraMode == 55 || CameraMode == 65))
+    {
+        float f3rdPersonAimX = CCamera::m_f3rdPersonCHairMultX * RsGlobal.screenWidth;
+        float f3rdPersonAimY = CCamera::m_f3rdPersonCHairMultY * RsGlobal.screenHeight;
+        float fScopeSizeMult = pPlayerPed->GetWeaponRadiusOnScreen();
+
+        if (fScopeSizeMult == 0.2f)
+            CSprite2d::DrawRect(
+                CRect(f3rdPersonAimX - 1.0f, f3rdPersonAimY - 1.0f, f3rdPersonAimX + 1.0f, f3rdPersonAimY + 1.0f),
+                CRGBA(255, 255, 255, 255));
+
+        float ch_size_y = fScopeSizeMult * (RsGlobal.screenHeight / 448.0f * 64.0f);
+        float ch_size_x = ch_size_y;
+
+        float ch_pos_x = f3rdPersonAimX + ch_size_x * 0.5f - ch_size_x;
+        float ch_pos_y = f3rdPersonAimY + ch_size_y * 0.5f - ch_size_y;
+
+        Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                        CRGBA(255, 255, 255, 255));
+        Sprites[1].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                        CRGBA(255, 255, 255, 255));
+        Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                        CRGBA(255, 255, 255, 255));
+        Sprites[1].Draw(
+            CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+            CRGBA(255, 255, 255, 255));
+    }
+    else
+    {
+        if (CTheScripts::bDrawCrossHair != SCRIPT_CROSSHAIR_CAMERA &&
+            (CameraMode == 34 || CameraMode == 41 || CameraMode == 42 || CameraMode == 45))
+        {
+            float ch_size_y = RsGlobal.screenHeight / 448.0f * 64.0f;
+            float ch_size_x = ch_size_y;
+
+            float ch_pos_x = fCenterX - ch_size_x * 0.5f;
+            float ch_pos_y = fCenterY - ch_size_y * 0.5f;
+
+            Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                            CRGBA(255, 255, 255, 255));
+            Sprites[1].Draw(
+                CRect(ch_pos_x + ch_size_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                CRGBA(255, 255, 255, 255));
+            Sprites[1].Draw(
+                CRect(ch_pos_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                CRGBA(255, 255, 255, 255));
+            Sprites[1].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f,
+                                  ch_pos_y + ch_size_y * 0.5f),
+                            CRGBA(255, 255, 255, 255));
+        }
+        else
+        {
+            float fSizex, fSizey;
+            float fOffsetx = 0.0f, fOffsety = 0.0f;
+            RwTexture *pTexture = NULL;
+
+            RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
+            float fScreenSize =
+                RsGlobal.screenWidth > RsGlobal.screenHeight ? RsGlobal.screenHeight : RsGlobal.screenWidth;
+
+            if (CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA || WeaponType == WEAPONTYPE_CAMERA ||
+                WeaponType == WEAPONTYPE_SNIPERRIFLE)
+            {
+                fSizex = fScreenSize * (WeaponType == WEAPONTYPE_CAMERA
+                                            ? 0.275f
+                                            : (CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA ? 0.275f : 0.4f));
+
+                CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(WeaponType, 1);
+
+                if (pWeaponInfo->m_modelId > 0 || CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA)
+                {
+                    TextureDatabaseRuntime::Register(TextureDatabaseRuntime::GetDatabase("gta3"));
+
+                    pTexture =
+                        RwTextureRead(WeaponType == WEAPONTYPE_CAMERA                          ? "cameraCrosshair"
+                                      : CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA ? "cameraCrosshair"
+                                                                                               : "SNIPERcrosshair",
+                                      "");
+                }
+            }
+            else
+            {
+                if (CameraMode == 8 || CameraMode == 16 || CameraMode == 40 || CameraMode == 51 || CameraMode == 52)
+                {
+                    fSizex = fScreenSize * 0.04f;
+                    fOffsetx = RsGlobal.screenWidth / 640.0f * 20.0f;
+                    fOffsety = RsGlobal.screenHeight / 448.0f * 20.0f;
+                    pTexture = Sprites[2].mpTexture;
+                }
+            }
+
+            if (pTexture)
+            {
+                if (CameraMode == 7)
+                {
+                    CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, fCenterY - fSizex + 1.0f),
+                                        CRGBA(0, 0, 0, 255));
+                    CSprite2d::DrawRect(
+                        CRect(0.0f, fCenterY + fSizex - 1.0f, RsGlobal.screenWidth, RsGlobal.screenHeight),
+                        CRGBA(0, 0, 0, 255));
+                    CSprite2d::DrawRect(CRect(0.0f, fCenterY - fSizex, fCenterX - fSizex + 1.0f, fCenterY + fSizex),
+                                        CRGBA(0, 0, 0, 255));
+                    CSprite2d::DrawRect(
+                        CRect(fCenterX + fSizex - 1.0f, fCenterY - fSizex, RsGlobal.screenWidth, fCenterY + fSizex),
+                        CRGBA(0, 0, 0, 255));
+                }
+
+                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+                RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(pTexture));
+
+                const float pad1 = 0.0125f;
+                const float pad2 = 0.0f;
+
+                CSprite::RenderOneXLUSprite(fCenterX - fSizex * 0.5f - fOffsetx, fCenterY - fSizex * 0.5f - fOffsety,
+                                            10.0f, fSizex * 0.5f, fSizex * 0.5f, 255, 255, 255, 255, 0.01f, 255, false,
+                                            false, pad1, pad2);
+                CSprite::RenderOneXLUSprite(fCenterX + fSizex * 0.5f + fOffsetx, fCenterY - fSizex * 0.5f - fOffsety,
+                                            10.0f, fSizex * 0.5f, fSizex * 0.5f, 255, 255, 255, 255, 0.01f, 255, true,
+                                            false, pad1, pad2);
+                CSprite::RenderOneXLUSprite(fCenterX - fSizex * 0.5f - fOffsetx, fCenterY + fSizex * 0.5f + fOffsety,
+                                            10.0f, fSizex * 0.5f, fSizex * 0.5f, 255, 255, 255, 255, 0.01f, 255, false,
+                                            true, pad1, pad2);
+                CSprite::RenderOneXLUSprite(fCenterX + fSizex * 0.5f + fOffsetx, fCenterY + fSizex * 0.5f + fOffsety,
+                                            10.0f, fSizex * 0.5f, fSizex * 0.5f, 255, 255, 255, 255, 0.01f, 255, true,
+                                            true, pad1, pad2);
+
+                RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+            }
+        }
+    }
+
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+}
+
 void CHud::DrawVitalStats()
 {
     if (TheCamera.m_WideScreenOn)
         return;
 
     CTouchInterface::IsReleased(CTouchInterface::WIDGET_VITAL_STATS, NULL, 2);
+}
+
+void CHud::DrawRadar()
+{
+    if (CEntryExitManager::GetEnterState() == 1 || CEntryExitManager::GetEnterState() == 2)
+        return;
+
+    if (m_ItemToFlash == 8 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+        return;
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+
+    CRadar::DrawMap();
+
+    {
+        CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
+
+        {
+            CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
+
+            if (pWidgetRadar)
+            {
+                float fX = pWidgetRadar->GetScreenRect().GetCenter().x;
+                float fY = pWidgetRadar->GetScreenRect().GetCenter().y;
+                float fSizeX = pWidgetRadar->GetScreenRect().Width() * 0.5f;
+                float fSizeY = pWidgetRadar->GetScreenRect().Height() * 0.5f;
+                uint8 nAlpha = FrontEndMenuManager.GetCurrentScreen() == 5 ? 255 : pWidgetRadar->GetAlpha();
+
+                if (pPlayerVehicle && pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE &&
+                    pPlayerVehicle->GetModelIndex() != 539)
+                {
+                    float angle =
+                        -0.7853982f - CMaths::ATan2(-pPlayerVehicle->GetMatrix().zx, pPlayerVehicle->GetMatrix().zz);
+                    CVector2D verts[4];
+
+                    for (int32 i = 0; i < 4; i++)
+                    {
+                        verts[i].x = fX + fSizeX * 1.6f * CMaths::Sin(angle + i * 1.5707964f);
+                        verts[i].y = fY + fSizeY * 1.6f * CMaths::Cos(angle + i * 1.5707964f);
+                    }
+
+                    Sprites[4].Draw(verts[1].x, verts[1].y, verts[0].x, verts[0].y, verts[2].x, verts[2].y, verts[3].x,
+                                    verts[3].y, CRGBA(255, 255, 255, nAlpha));
+                }
+
+                if ((pPlayerVehicle &&
+                     (pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+                      pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) &&
+                     pPlayerVehicle->GetModelIndex() != 539) ||
+                    FindPlayerPed(-1)->GetPedIntelligence()->GetUsingParachute() == true)
+                {
+                    float fCurrentHeight =
+                        (pPlayerVehicle ? (CEntity *)pPlayerVehicle : (CEntity *)FindPlayerPed(-1))->GetPosition().z;
+                    float fMaxHeight = fCurrentHeight > 200.0f ? 950.0f : 200.0f;
+
+                    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+
+                    float fThumbY = fY + fSizeY * 0.75f + fSizeY * (fCurrentHeight / fMaxHeight) * -1.5f;
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.25f - 2.0f, fY - fSizeY * 0.75f - 2.0f,
+                                              fX + fSizeX * 1.35f + 2.0f, fY + fSizeY * 0.75f + 2.0f),
+                                        CRGBA(0, 0, 0, nAlpha));
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.25f, fY - fSizeY * 0.75f, fX + fSizeX * 1.35f, fThumbY),
+                                        CRGBA(96, 96, 96, nAlpha));
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.25f, fThumbY, fX + fSizeX * 1.35f, fY + fSizeY * 0.75f),
+                                        CRGBA(240, 240, 240, nAlpha));
+
+                    CSprite2d::DrawRect(
+                        CRect(fX + fSizeX * 1.2f, fThumbY, fX + fSizeX * 1.4f, fThumbY + (int)(fSizeY * 0.05f)),
+                        CRGBA(0, 0, 0, nAlpha));
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.2f + 1.0f, fThumbY + 1.0f, fX + fSizeX * 1.4f - 1.0f,
+                                              fThumbY + (int)(fSizeY * 0.05f) - 1.0f),
+                                        CRGBA(255, 255, 255, nAlpha));
+                }
+
+                Sprites[3].Draw(CRect(fX - fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[3].Draw(CRect(fX + fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[3].Draw(CRect(fX - fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[3].Draw(CRect(fX + fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+
+                if (pWidgetRadar->GetHoldEffect())
+                    pWidgetRadar->GetHoldEffect()->ExplicitRender();
+            }
+        }
+
+        CRadar::DrawBlips(-1.0f);
+    }
 }
 
 void CHud::DrawAreaName()

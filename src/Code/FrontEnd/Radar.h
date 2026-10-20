@@ -5,6 +5,8 @@ class CRadar
 {
 public:
     static void Draw3dMarkers();
+    static void DrawMap();
+    static void DrawBlips(float circleSize);
     static bool Save();
     static bool Load();
 };
