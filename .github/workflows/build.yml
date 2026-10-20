@@ -1,6 +1,7 @@
-# Build libGTASA.so from src/ and the original's pieces, check it's byte-identical, and on main publish the progress
-# report for decompilati.onl: its GitHub App imports the armv7_report artifact of every successful run on the
-# default branch (docs/progress-tracking.md).
+# Build libGTASA.so from src/ and the original's pieces, check it's byte-identical, and publish the progress report
+# for decompilati.onl: its GitHub App imports the armv7_report artifact of every successful run on the default
+# branch (docs/progress-tracking.md). Runs on main only: pull requests are compiled by compile.yml and checked by
+# verify.yml, which never run a pull request's own scripts where the secrets are (docs/workflow.md#ci).
 #
 # The game's files aren't in the repository. The APK is downloaded from a password-protected location given by
 # three secrets (APK_URL, APK_USER, APK_PASSWORD); only its native libraries are kept, and only for the run.
@@ -9,7 +10,6 @@ name: build
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -63,22 +63,10 @@ jobs:
       - name: Summary
         if: always()
         continue-on-error: true  # cosmetic: never block the report upload
-        run: |
-          if [ -f build/report.json ]; then
-            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          r = json.load(open("build/report.json"))  # objdiff's format
-          m = r["measures"]
-          print(f"**{m['matched_code'] / m['total_code']:.2%}** matching: {m['matched_code']:,} of {m['total_code']:,} "
-                f"bytes, {m['matched_functions']:,} of {m['total_functions']:,} functions\n")
-          print("| Area | Matching | Total |\n|---|---|---|")
-          for c in r["categories"]:
-              print(f"| {c['name']} | {c['measures']['matched_code']:,} | {c['measures']['total_code']:,} |")
-          PY
-          fi
+        run: if [ -f build/report.json ]; then python3 tools/ci-summary.py >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Upload the progress report
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: armv7_report

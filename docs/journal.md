@@ -2,7 +2,33 @@
 
 Newest entries first. Each entry: what was done, what was learned, what was decided and why.
 
-## 2026-10-21 (latest, unit): Code/FrontEnd WidgetSlider (#55, 7 of 9)
+## 2026-10-21 (latest): CI split into an untrusted and a trusted half
+
+**Done**
+
+- Pull requests no longer run `build.yml` (now `main` only). `compile.yml` compiles a pull request with its own tree
+  and no secrets; `verify.yml` (`workflow_run`, the default branch's copy) compiles the pull request's `src/` with
+  main's Makefile and tools on a runner without secrets, links the objects with the original and posts the
+  `verify / match` commit status (`docs/workflow.md#ci`).
+- `tools/configure.py` writes separate compile and graft rules; `make compile` needs no original, `make PREBUILT=DIR`
+  links prebuilt objects. It checks `config/nonmatching.csv`'s rows, which reach recipes.
+- `tools/ci-pr-files.sh` takes a pull request's `src/` and `nonmatching.csv` as data, refusing symlinks, submodules
+  and unusual names; `tools/ci-summary.py` is the job summary both workflows share.
+
+**Decided**
+
+- The user wants the repository public later, open to contributions from other agents. Pull request code must never
+  run where the APK secrets or the original are.
+- `verify.yml` compiles the objects itself rather than taking `compile.yml`'s: a pull request controls its own
+  workflow and could otherwise upload objects not built from its `src/`.
+
+**Next**
+
+- Merge, then (user, on GitHub) make `verify / match` a required status for `main` and add `CODEOWNERS` for
+  everything outside `src/`, `wip/` and `docs/`. **Unconfirmed** until the first pull request after the merge:
+  `verify.yml` only runs from the default branch, so this pull request is still checked by its `compile.yml` alone.
+
+## 2026-10-21 (unit): Code/FrontEnd WidgetSlider (#55, 7 of 9)
 
 **Done**
 

@@ -93,7 +93,8 @@ which the site turns back into bytes exactly.
    nixpkgs.
 4. On `main` (a push or a manual run), it uploads `build/report.json` as the `armv7_report` artifact.
 
-Pull requests run the same build and compare but upload nothing. A run whose library differs fails before the report
+It runs on `main` only. Pull requests are checked by `compile.yml` and `verify.yml` instead, which never run a pull
+request's own scripts where the secrets are, and upload nothing ([workflow.md](workflow.md#ci)). A run whose library differs fails before the report
 step, so a broken `main` reports nothing. Past runs can be imported from the project dashboard ("Import history from
 GitHub Actions") while GitHub keeps their artifacts (90 days).
 

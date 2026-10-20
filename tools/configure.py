@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the Makefile's per-unit rules (build/units.mk) from config/units.csv.
 
-    python tools/configure.py [config/units.csv] [-o build/units.mk]
+    python tools/configure.py [config/units.csv] [-o build/units.mk] [--prebuilt DIR]
 
 Every game object of the original link becomes build/obj/<its original path>
 (ARM-Android-NVIDIA/OSWFinalRelease/General.o): compiled with tools/cc.sh when its source exists under src/
@@ -9,10 +9,17 @@ Every game object of the original link becomes build/obj/<its original path>
 build/split/obj otherwise. Each object depends on a mode file
 (build/units/<object>.mode, "src" or "piece") that's only rewritten when the mode changes, so adding or removing a
 source rebuilds just that object.
+
+Compiling (build/cc, `make compile`) needs only src/ and the NDK; grafting and linking need the original's pieces.
+With --prebuilt DIR the compiled objects are taken from DIR/<object> instead of compiled, for CI's trusted half,
+which links objects a pull request's untrusted half compiled (docs/workflow.md#ci). config/nonmatching.csv may
+come from that pull request too, so its rows are checked before they reach a recipe.
 """
 import argparse
 import csv
 import os
+import re
+import sys
 
 SRC = "src"
 BUILD = "build"
@@ -42,6 +49,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("units", nargs="?", default="config/units.csv")
     ap.add_argument("-o", "--out", default=f"{BUILD}/units.mk")
+    ap.add_argument("--prebuilt", metavar="DIR", help="take the compiled objects from DIR/<object>")
     args = ap.parse_args()
 
     with open(args.units) as f:
@@ -51,7 +59,12 @@ def main():
     with open(os.path.join(os.path.dirname(args.units), "nonmatching.csv")) as f:
         for r in csv.DictReader(f):
             nonmatching.setdefault(r["object"], []).append(r["function"])
-    objs, rules, decompiled = [], [], []
+    known = {u["object"] for u in units}
+    for obj, funcs in nonmatching.items():
+        bad = [f for f in funcs if not re.fullmatch(r"[A-Za-z0-9_]+", f)]
+        if obj not in known or bad:
+            sys.exit(f"config/nonmatching.csv: {obj}: unknown object or bad function name {bad}")
+    objs, rules, decompiled, ccobjs = [], [], [], []
     for u in units:
         obj = f"{BUILD}/obj/{u['object']}"
         mode_file = f"{BUILD}/units/{u['object']}.mode"
@@ -63,11 +76,17 @@ def main():
             opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
             incs = "".join(f" -I{d}" for prefix, dirs in INCLUDES.items() if u["source"].startswith(prefix) for d in dirs)
             compiled = f"{BUILD}/cc/{u['object']}"
+            ccobjs.append(esc(compiled))
             taken = "".join(f" --from-piece {f}" for f in nonmatching.get(u["object"], ()))
-            rules.append(f"{esc(obj)}: {esc(src)} {esc(mode_file)} tools/cc.sh tools/graft.py config/nonmatching.csv "
-                         f"$(SPLIT_STAMP)\n"
-                         f"\ttools/cc.sh {' '.join(opts)} '$<' '{compiled}' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n"
-                         f"\t$(PY) tools/graft.py '{compiled}' '$(SPLIT)/obj/{u['object']}' '$@'{taken}\n")
+            if args.prebuilt:
+                prebuilt = esc(os.path.join(args.prebuilt, u["object"]))
+                rules.append(f"{esc(compiled)}: {prebuilt} {esc(mode_file)}\n"
+                             f"\t@mkdir -p '$(@D)'\n\tcp '$<' '$@'\n")
+            else:
+                rules.append(f"{esc(compiled)}: {esc(src)} {esc(mode_file)} tools/cc.sh\n"
+                             f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n")
+            rules.append(f"{esc(obj)}: {esc(compiled)} tools/graft.py config/nonmatching.csv $(SPLIT_STAMP)\n"
+                         f"\t$(PY) tools/graft.py '$<' '$(SPLIT)/obj/{u['object']}' '$@'{taken}\n")
         else:
             write_if_changed(mode_file, "piece\n")
             rules.append(f"{esc(obj)}: $(SPLIT_STAMP) {esc(mode_file)}\n\t@mkdir -p '$(@D)'\n"
@@ -77,6 +96,7 @@ def main():
     text = ["# Written by tools/configure.py from config/units.csv; don't edit.\n",
             "OBJS := \\\n" + "".join(f"  {o} \\\n" for o in objs + [late]) + "\n",
             "DECOMPILED := \\\n" + "".join(f"  {o} \\\n" for o in decompiled) + "\n",
+            "CC_OBJS := \\\n" + "".join(f"  {o} \\\n" for o in ccobjs) + "\n",
             *rules]
     write_if_changed(args.out, "\n".join(text))
     # the compiled objects, for tools/funcdiff.py --list when the library doesn't match

@@ -56,3 +56,34 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 - Headers stay partial but right: member layouts and virtual function order as in the original, inline functions in
   the shape that matches.
 - The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).
+
+## CI
+
+The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
+`APK_PASSWORD`). Pull requests may come from anyone once the repository is public, so nothing a pull request brings
+runs where those secrets or the original are. CI is split in two:
+
+- **`compile.yml`, the untrusted half.** On every pull request: `make compile` with the pull request's own tree. No
+  secrets, no original; it only tells the author early whether `src/` compiles. Compiling needs just `src/`, the NDK
+  and the public third-party sources (`tools/fetch-thirdparty.sh`).
+- **`verify.yml`, the trusted half.** Started by `compile.yml` finishing (`workflow_run`), it runs the default
+  branch's copy of itself, the Makefile and every tool, and takes from the pull request only `src/` and
+  `config/nonmatching.csv`, as data (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file
+  names). Its jobs:
+  1. `compile`: `make compile` on a runner with no secrets and no original. The compiler only reads the pull
+     request's files; the checkout's token is dropped before it runs. The objects go on as an artifact.
+  2. `match`: fetches the original, links those objects with its pieces (`make PREBUILT=build/pr report`: graft,
+     link, compare; `tools/configure.py` checks `nonmatching.csv`'s rows, which end up in recipes) and writes the
+     progress summary.
+  3. `status`: posts the result on the pull request's head commit as the **`verify / match`** commit status, with a
+     link to the run.
+- **`build.yml`** builds and compares `main` itself (pushes and manual runs) and uploads the progress report
+  (`docs/progress-tracking.md`).
+
+Because `verify.yml` compiles the objects itself, a pull request can't hand it objects that weren't built from its
+`src/`. Changes to `verify.yml` only take effect once merged (`workflow_run` uses the default branch's copy).
+
+**Repository settings that go with it** (done by hand on GitHub): make `verify / match` a required status for `main`,
+and keep changes outside `src/`, `wip/` and `docs/` to maintainers (a `CODEOWNERS` file with "Require review from
+Code Owners"), since a pull request that edits `tools/` or the Makefile only takes effect after it's merged, so the
+merge is what has to be reviewed.
