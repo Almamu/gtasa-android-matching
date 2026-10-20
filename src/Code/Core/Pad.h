@@ -225,7 +225,7 @@ public:
     static RwInt32 *EditCodesForControls(RwInt32 *pRwKeyCode, Int32 MaxCodeLength);
     static void SetMapPadOneToPadTwo(bool OnOrOff);
     static void SetDebugCamPC(bool OnOrOff);
-    static bool GetMapPadOneToPadTwo();
+    static bool GetMapPadOneToPadTwo() { return m_bMapPadOneToPadTwo; }
     static bool GetDebugCamPCOn();
     static void CheckPointSave();
     void Update(Int16 PadNum);

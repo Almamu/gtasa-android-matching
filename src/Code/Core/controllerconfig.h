@@ -1,6 +1,9 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "dma.h"
+#include "../../RWMBR/SDK/os/mbr/ostypes.h"
+
 enum eMouseButtons
 {
     NO_BUTTON,
@@ -33,3 +36,43 @@ enum eJOY_BUTTONS
     JOYBUTTON_FIFTHTEEN,
     JOYBUTTON_SIXTEEN,
 };
+
+enum eContSetOrder
+{
+    NO_ORDER_SET,
+    FIRST,
+    SECOND,
+    THIRD,
+    FOURTH,
+};
+
+class CControllerConfig
+{
+public:
+    UInt32 m_uiActionInitiator;
+    eContSetOrder m_uiSetOrder;
+    CControllerConfig();
+};
+
+class CControllerConfigManager
+{
+public:
+    bool m_bJoyJustInitialised;
+    int m_OldJoyState;
+    int m_NewJoyState;
+    GxtChar m_arrControllerActionName[182][40];
+    bool m_arrJoyButtonState[2][17];
+    CControllerConfig ConfigurationForAction[182][4];
+    bool m_bStickL_X_Rgh_Lft_MovementBothDown[4];
+    bool m_bStickL_Up_Dwn_MovementBothDown[4];
+    bool m_bStickR_X_Rgh_Lft_MovementBothDown[4];
+    bool m_bStickR_Up_Dwn_MovementBothDown[4];
+    bool MouseFoundInitSet;
+    CControllerConfigManager();
+    void UpdateJoyInConfigMenus_ButtonDown(RwInt32 ButtonPress, int PadNumber);
+    void UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPress, int PadNumber);
+    void UpdateJoyButtonState(int PadID);
+};
+
+// defined in ControllerConfig.cpp
+extern "C" CControllerConfigManager ControlsManager;

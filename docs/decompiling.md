@@ -192,6 +192,8 @@ In rough order of likelihood:
 | Two CVector locals in each other's stack slots | Swap their declaration order (`CVector vecTowBarPos, vecTowHitchPos;`) |
 | A `float` constant one ULP off (`0x3b83126e` against our `0.004f`'s `0x3b83126f`) | The original folds an expression: search products and quotients of round constants that give the bits (`0.04f / 10.0f`) |
 | The pointer test of an `&&` chain one place earlier in the code than in ours | LLVM moves a cheap null test one place up: write it one place later (`m_aWheelRatios[3] == 1.0f && pPad`) |
+| A big `switch` that returns constants (a `tbh` table) loads the wrong constant before the table, or its case blocks come in another order | Each case's block is laid out in source order. The constant loaded before the `tbh` is the first case's (its block merges with the entry), so put the case whose value the original loads first (`RsKeyToOSWKey`: `'A'`/`'a'` → `KK_A`). Decode the table with a script: case → handler address → constant, then write the cases in handler-address order |
+| A loop of calls the original fully unrolls, which ours keeps at `-O2` | Check `-O3` (`tools/cc.sh SRC OUT -O3` appends the flag): clang 5's full-unroll threshold doubles. Only `Code/win/event.cpp` needs it so far (unconfirmed, `docs/toolchain.md`); a loop of 13 calls with an early exit unrolls at `-O2` too |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
