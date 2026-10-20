@@ -211,8 +211,8 @@ public:
     bool GetReturnJustUp();
     bool GetBackspaceJustDown();
     bool GetFunctionKeyJustDown(int FunctionKeyNumOneLess);
-    bool GetUpArrowJustDown();
-    bool GetDownArrowJustDown();
+    bool GetUpArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWUP); }
+    bool GetDownArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWDOWN); }
     bool GetLeftArrowJustDown();
     bool GetRightArrowJustDown();
     bool GetLeftArrowJustUp();
@@ -280,11 +280,11 @@ public:
     bool RightStickYJustActivated();
     bool LeftShoulder1Down();
     bool RightShoulder1Down();
-    bool LeftShoulder1JustDown();
+    bool LeftShoulder1JustDown() { return NewState.LeftShoulder1 && !OldState.LeftShoulder1; }
     bool LeftShoulder1JustUp();
     bool LeftShoulder2JustDown();
     bool LeftShoulder2JustUp();
-    bool RightShoulder1JustDown();
+    bool RightShoulder1JustDown() { return NewState.RightShoulder1 && !OldState.RightShoulder1; }
     bool RightShoulder1JustUp();
     bool RightShoulder2JustDown();
     bool RightShoulder2JustUp();
@@ -332,7 +332,7 @@ public:
     bool8 GetSecondXButtonMouseButtonOn();
     bool8 GetMsWheelBackward();
     bool8 GetMsWheelForward();
-    float GetAmountWheelMoved();
+    float GetAmountWheelMoved() { return NewMouseControllerState.m_fWheelMoved; }
     bool8 GetLeftMouseButtonJustDown() { return NewMouseControllerState.m_bLeftButton && !OldMouseControllerState.m_bLeftButton; }
     bool8 GetLeftMouseButtonJustUp();
     bool8 GetRightMouseButtonJustDown();

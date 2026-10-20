@@ -161,7 +161,7 @@ public:
     static double GetElapsedTime();
     static CWidget *GetInitialTouchWidget(int nTouchIndex) { return m_pInitialTouchWidget[nTouchIndex]; }
     static unsigned int GetScreenWidth();
-    static CVector2D GetTouchAnchor(int nTouchIndex);
+    static CVector2D GetTouchAnchor(int nTouchIndex) { return m_vecTouchAnchor[nTouchIndex]; }
     static bool IsInsideRect(CVector2D vecTouch, CRect RectBox);
     static bool IsInsideCircle(CVector2D vecTouch, CRect RectBox);
     static void SetInitialTouchWidget(int nTouchIndex, CWidget *pInitialTouchWidget);
@@ -170,6 +170,9 @@ public:
     static void SetScissor(CRect &rectScissor);
     static void SetSwipedWidget(int nTouchIndex, CWidget *pSwipedWidget);
     static void SetTextureStatic(CSprite2d &Sprite, char *pszSprite);
-    static void SetTouchAnchor(int nTouchIndex, const CVector2D &vecTouchAnchor);
+    static void SetTouchAnchor(int nTouchIndex, const CVector2D &vecTouchAnchor)
+    {
+        m_vecTouchAnchor[nTouchIndex] = vecTouchAnchor;
+    }
     static void UpdateTiming();
 };

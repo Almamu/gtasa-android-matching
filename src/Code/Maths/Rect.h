@@ -27,9 +27,9 @@ public:
     void Init()
     {
         left = 1000000.0f;
-        top = -1000000.0f;
-        right = -1000000.0f;
         bottom = 1000000.0f;
+        right = -1000000.0f;
+        top = -1000000.0f;
     }
     CRect &Add(float x, float y)
     {
