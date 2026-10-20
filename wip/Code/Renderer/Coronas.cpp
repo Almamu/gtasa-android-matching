@@ -1,0 +1,1234 @@
+// Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes too long (3408 against 3388): the original lays the
+// loop out with the on-version corona block at the top and the coordinate update (the inlined UpdateCoronaCoors)
+// after the directional-light test, and keeps `this` in r9 and LocalRandomSeed in r5; ours puts the update first.
+// Untried: the statement on line 2629 (its code is only a reload of the flags and `this`) and other shapes of the
+// on/off/update chain. CCoronas::RenderSunReflection is the same size and differs only in the order of two loop
+// counter increments (config/nonmatching.csv material once the unit builds). Everything else matches.
+
+#include "Coronas.h"
+#include "2DEffect.h"
+#include "Draw.h"
+#include "Sprite.h"
+#include "pointlights.h"
+#include "specialfx.h"
+#include "weather.h"
+#include "../Collision/ColPoint.h"
+#include "../Control/bridge.h"
+#include "../Control/gamelogic.h"
+#include "../Core/Camera.h"
+#include "../Core/Clock.h"
+#include "../Core/Entity.h"
+#include "../Core/Game.h"
+#include "../Core/General.h"
+#include "../Core/TimeCycle.h"
+#include "../Core/Timer.h"
+#include "../Core/World.h"
+#include "../Core/dma.h"
+#include "../Maths/Maths.h"
+#include "../ModelInfo/BaseModelInfo.h"
+#include "../ModelInfo/ModelInfo.h"
+#include "../Objects/Object.h"
+#include "../RwStuff/TxdStore.h"
+#include "../RwStuff/setup.h"
+#include "../Vehicles/Bike.h"
+#include "../Vehicles/Vehicle.h"
+#include "../../RWMBR/SDK/src/bacamera.h"
+#include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
+
+// defined in Pad.cpp
+void LittleTest();
+
+RwTexture *gpCoronaTexture[10];
+
+float CCoronas::LightsMult = 1.0f;
+float CCoronas::ScreenMult = 1.0f;
+float CCoronas::SunScreenX;
+float CCoronas::SunScreenY;
+bool CCoronas::SunBlockedByClouds;
+Int32 CCoronas::bChangeBrightnessImmediately;
+UInt32 CCoronas::MoonSize = 3;
+Int32 CCoronas::NumCoronas;
+CRegisteredCorona CCoronas::aCoronas[64];
+
+CFlareDefinition SunFlareDef[27] = {
+    {4.0f, 8.0f, 36, 30, 24, 200, 4},    {3.0f, 11.2f, 24, 18, 15, 200, 4},        {2.0f, 8.0f, 24, 12, 12, 200, 4},
+    {1.5f, 9.6f, 54, 54, 48, 200, 4},    {1.25f, 8.0f, 24, 24, 18, 200, 4},        {0.8f, 22.4f, 36, 30, 24, 200, 4},
+    {0.6f, 6.4f, 24, 15, 12, 200, 4},    {0.25f, 16.0f, 36, 30, 30, 200, 4},       {0.1f, 9.6f, 18, 18, 18, 200, 4},
+    {0.05f, 22.4f, 36, 30, 24, 200, 4},  {-0.03f, 4.8f, 18, 18, 18, 200, 4},       {-0.1f, 9.6f, 42, 42, 42, 200, 4},
+    {-0.3f, 8.0f, 18, 6, 6, 200, 4},     {-0.4f, 96.0f, 18, 12, 9, 200, 4},        {-0.55f, 6.4f, 18, 18, 12, 200, 4},
+    {-0.75f, 22.4f, 42, 24, 18, 200, 4}, {-0.9f, 8.32f, 21, 12, 18, 200, 4},       {-1.0f, 17.6f, 42, 13, 18, 200, 4},
+    {-1.2f, 5.6f, 21, 12, 12, 200, 4},   {-1.35f, 14.400001f, 42, 42, 24, 200, 4}, {-1.7f, 86.88f, 21, 15, 15, 200, 4},
+    {-2.0f, 8.0f, 48, 30, 30, 200, 4},   {-2.5f, 7.2000003f, 21, 15, 12, 200, 4},  {-3.0f, 22.4f, 42, 30, 24, 200, 4},
+    {-6.0f, 38.4f, 42, 42, 30, 200, 4},  {-9.0f, 22.4f, 42, 30, 36, 200, 4},       {0.0f, 0.0f, 255, 255, 255, 255, 0},
+};
+CFlareDefinition HeadLightsFlareDef[27] = {
+    {4.0f, 5.0f, 60, 60, 60, 200, 4},    {3.0f, 7.0f, 40, 40, 40, 200, 4},    {2.0f, 5.0f, 40, 40, 40, 200, 4},
+    {1.5f, 6.0f, 90, 90, 90, 200, 4},    {1.25f, 5.0f, 40, 40, 40, 200, 4},   {0.8f, 14.0f, 60, 60, 60, 200, 4},
+    {0.6f, 4.0f, 40, 40, 40, 200, 4},    {0.25f, 1e+01f, 60, 60, 60, 200, 4}, {0.1f, 6.0f, 30, 30, 30, 200, 4},
+    {0.05f, 14.0f, 50, 50, 50, 200, 4},  {-0.03f, 3.0f, 30, 30, 30, 200, 4},  {-0.1f, 6.0f, 60, 60, 60, 200, 4},
+    {-0.3f, 5.0f, 30, 30, 30, 200, 4},   {-0.4f, 6e+01f, 30, 30, 30, 200, 4}, {-0.55f, 4.0f, 40, 40, 40, 200, 4},
+    {-0.75f, 14.0f, 50, 50, 50, 200, 4}, {-0.9f, 5.2f, 35, 35, 35, 200, 4},   {-1.0f, 11.0f, 55, 55, 55, 200, 4},
+    {-1.2f, 3.5f, 35, 35, 35, 200, 4},   {-1.35f, 9.0f, 50, 50, 50, 200, 4},  {-1.7f, 54.3f, 35, 35, 35, 200, 4},
+    {-2.0f, 5.0f, 50, 50, 50, 200, 4},   {-2.5f, 4.5f, 35, 35, 35, 200, 4},   {-3.0f, 14.0f, 50, 50, 50, 200, 4},
+    {-6.0f, 24.0f, 70, 70, 70, 200, 4},  {-9.0f, 14.0f, 70, 50, 70, 200, 4},  {0.0f, 0.0f, 255, 255, 255, 255, 0},
+};
+static char aCoronaSpriteNames[10][26] = {
+    "coronastar", "coronastar", "coronamoon", "coronareflect", "coronaheadlightline", "", "", "", "", "coronaringb",
+};
+static char aCoronaSpriteNamesm[10][26] = {
+    "", "", "", "coronareflectm", "", "", "", "", "", "",
+};
+UInt16 RandomWindowVals[64] = {
+    2984,  38394, 49320, 292,   10295, 29434, 40292, 65304, 55555, 30249, 59303, 10234, 13405, 24949, 52045, 49624,
+    22984, 34394, 320,   10292, 20295, 39434, 20292, 63304, 46555, 20249, 9303,  50234, 28405, 14949, 59045, 62624,
+    12984, 34394, 55320, 12292, 14295, 39434, 30292, 55304, 15555, 60249, 51303, 19234, 19405, 44949, 52045, 59624,
+    42984, 64394, 50320, 30292, 295,   19434, 54292, 43304, 56555, 60249, 39303, 10234, 39405, 19949, 19045, 32624,
+};
+
+void CRegisteredCorona::Update()
+{
+    if (!RegisteredThisFrame)
+        Intensity = 0;
+
+    if (bIsAttachedToEntity && !pEntityAttachedTo)
+    {
+        Identifier = 0;
+        CCoronas::NumCoronas--;
+        return;
+    }
+
+    if (LOSCheck && ((CCoronas::SunBlockedByClouds && Identifier == 2) ||
+                     CWorld::GetIsLineOfSightClear(Coordinates, CVector(TheCamera.GetPosition()), true, false, false,
+                                                   false, false, false, false) != true))
+    {
+        FadedIntensity = CMaths::Max(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, 0.0f);
+    }
+    else if (OffScreen || (OnlyFromBelow && TheCamera.GetPosition().z > Coordinates.z))
+    {
+        FadedIntensity = CMaths::Max(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, 0.0f);
+    }
+    else
+    {
+        if (Intensity > FadedIntensity)
+        {
+            FadedIntensity = CMaths::Min(FadedIntensity + CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
+            if (CCoronas::bChangeBrightnessImmediately)
+                FadedIntensity = Intensity;
+        }
+        else if (Intensity < FadedIntensity)
+        {
+            FadedIntensity = CMaths::Max(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
+            if (CCoronas::bChangeBrightnessImmediately)
+                FadedIntensity = Intensity;
+        }
+
+        if (Identifier == 2)
+            CCoronas::ScreenMult = CMaths::Max(CCoronas::ScreenMult - CTimer::GetTimeStep() * 0.06f, 0.6f);
+    }
+
+    if (FadedIntensity == 0 && !JustCreated)
+    {
+        Identifier = 0;
+        CCoronas::NumCoronas--;
+    }
+
+    JustCreated = false;
+    RegisteredThisFrame = false;
+}
+
+void CCoronas::Update()
+{
+    Int32 Index;
+    static Int32 LastCamLook = 0;
+    Int32 CamLook;
+
+    ScreenMult = CMaths::Min(ScreenMult + CTimer::GetTimeStep() * 0.03f, 1.0f);
+
+    CamLook = 0;
+    if (TheCamera.Cams[TheCamera.ActiveCam].LookingLeft)
+        CamLook |= 1;
+    if (TheCamera.Cams[TheCamera.ActiveCam].LookingRight)
+        CamLook |= 2;
+    if (TheCamera.Cams[TheCamera.ActiveCam].LookingBehind)
+        CamLook |= 4;
+    if (TheCamera.GetLookDirection() == 0)
+        CamLook |= 8;
+
+    if (CamLook == LastCamLook)
+        bChangeBrightnessImmediately = MAX(bChangeBrightnessImmediately - 1, 0);
+    else
+        bChangeBrightnessImmediately = 3;
+
+    LastCamLook = CamLook;
+
+    for (Index = 0; Index < 64; Index++)
+    {
+        if (aCoronas[Index].Identifier)
+            aCoronas[Index].Update();
+    }
+}
+
+void CCoronas::Render()
+{
+    Int16 Index, Intensity16;
+    RwV3d ShinyDudeScreen;
+    float ScaleX, ScaleY;
+    RwReal RecipZ;
+    float Intensity;
+    RwRaster *frameBuffer;
+    Int32 ScreenWidth, ScreenHeight;
+    Int32 HalfScreenWidth, HalfScreenHeight;
+    bool bCurrentZTest;
+
+    frameBuffer = RwCameraGetRaster(Scene.camera);
+    ScreenWidth = RwRasterGetWidth(frameBuffer);
+    ScreenHeight = RwRasterGetHeight(frameBuffer);
+    HalfScreenWidth = ScreenWidth / 2;
+    HalfScreenHeight = ScreenHeight / 2;
+
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    bCurrentZTest = true;
+
+    for (Index = 0; Index < 64; Index++)
+    {
+        if (aCoronas[Index].Identifier && (aCoronas[Index].FadedIntensity || aCoronas[Index].Intensity))
+        {
+            CVector coronaCoords;
+            if (aCoronas[Index].pEntityAttachedTo)
+            {
+                if (aCoronas[Index].pEntityAttachedTo->GetIsTypeVehicle() &&
+                    ((CVehicle *)aCoronas[Index].pEntityAttachedTo)->GetVehicleType() == VEHICLE_TYPE_BIKE)
+                {
+                    coronaCoords =
+                        ((CBike *)aCoronas[Index].pEntityAttachedTo)->m_LeanMatrix * aCoronas[Index].Coordinates;
+                }
+                else
+                {
+                    coronaCoords = aCoronas[Index].pEntityAttachedTo->GetMatrix() * aCoronas[Index].Coordinates;
+                }
+            }
+            else
+            {
+                coronaCoords = aCoronas[Index].Coordinates;
+            }
+
+            if (CSprite::CalcScreenCoors(coronaCoords, &ShinyDudeScreen, &ScaleX, &ScaleY, true, true))
+            {
+                aCoronas[Index].OffScreen = false;
+
+                if (ShinyDudeScreen.x < 0.0f || ShinyDudeScreen.y < 0.0f || ShinyDudeScreen.x > ScreenWidth ||
+                    ShinyDudeScreen.y > ScreenHeight)
+                {
+                    aCoronas[Index].OffScreen = true;
+                }
+
+                if (aCoronas[Index].FadedIntensity)
+                {
+                    if (ShinyDudeScreen.z < aCoronas[Index].Range)
+                    {
+                        RecipZ = 1.0f / ShinyDudeScreen.z;
+
+                        if (ShinyDudeScreen.z < aCoronas[Index].Range * 0.5f)
+                        {
+                            Intensity = 1.0f;
+                        }
+                        else
+                        {
+                            Intensity = 1.0f - (ShinyDudeScreen.z - aCoronas[Index].Range * 0.5f) /
+                                                   (aCoronas[Index].Range * 0.5f);
+                        }
+
+                        Intensity16 = Intensity * aCoronas[Index].FadedIntensity;
+
+                        if (aCoronas[Index].LOSCheck)
+                        {
+                            if (bCurrentZTest)
+                            {
+                                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+                                bCurrentZTest = false;
+                            }
+                        }
+                        else
+                        {
+                            if (!bCurrentZTest)
+                            {
+                                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+                                bCurrentZTest = true;
+                            }
+                        }
+
+                        if (aCoronas[Index].pTex)
+                        {
+                            float FogEffect =
+                                CWeather::Foggyness * CMaths::Min(ShinyDudeScreen.z, 40.0f) / 40.0f + 1.0f;
+
+                            if (aCoronas[Index].Identifier == 1)
+                                ShinyDudeScreen.z = RwCameraGetFarClipPlane(Scene.camera) * 0.95f;
+
+                            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+                            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(aCoronas[Index].pTex));
+
+                            CVector Coordinates = coronaCoords;
+                            CVector PullBack = Coordinates - TheCamera.GetPosition();
+                            PullBack.Normalise();
+                            Coordinates -= PullBack * aCoronas[Index].PullTowardsCam;
+
+                            const bool8 bUseClipper = false;
+
+                            if (CSprite::CalcScreenCoors(Coordinates, &ShinyDudeScreen, &ScaleX, &ScaleY, true, true))
+                            {
+                                CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                                    ShinyDudeScreen.x, ShinyDudeScreen.y, ShinyDudeScreen.z,
+                                    aCoronas[Index].Size * ScaleX, aCoronas[Index].Size * ScaleY * FogEffect,
+                                    aCoronas[Index].Red / FogEffect, aCoronas[Index].Green / FogEffect,
+                                    aCoronas[Index].Blue / FogEffect, Intensity16, RecipZ * 20.0f, 0.0f, 255);
+                            }
+                        }
+
+                        if (aCoronas[Index].FlareType)
+                        {
+                            CFlareDefinition *pFlareDef;
+
+                            switch (aCoronas[Index].FlareType)
+                            {
+                            case 1:
+                                pFlareDef = SunFlareDef;
+                                break;
+                            case 2:
+                                pFlareDef = HeadLightsFlareDef;
+                                break;
+                            default:
+                                pFlareDef = NULL;
+                                break;
+                            }
+
+                            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+                            float Mult = aCoronas[Index].FadedIntensity * CGeneral::GetRandomNumberInRange(0.7f, 1.0f) /
+                                         65536.0f;
+                            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[0]));
+
+                            while (pFlareDef->Sprite)
+                            {
+                                RwRGBA TempCol;
+                                TempCol.red = aCoronas[Index].Red * pFlareDef->RedMult * Mult;
+                                TempCol.green = aCoronas[Index].Green * pFlareDef->GreenMult * Mult;
+                                TempCol.blue = aCoronas[Index].Blue * pFlareDef->BlueMult * Mult;
+                                TempCol.alpha = 255;
+
+                                CColPoint colPoint;
+                                CEntity *pHitEntity;
+
+                                if (!CWorld::ProcessLineOfSight(coronaCoords, TheCamera.GetPosition(), colPoint,
+                                                                pHitEntity, false, true, true, false, false, false,
+                                                                false, true))
+                                {
+                                    CSprite::RenderBufferedOneXLUSprite2D(
+                                        pFlareDef->Position * (ShinyDudeScreen.x - HalfScreenWidth) + HalfScreenWidth,
+                                        pFlareDef->Position * (ShinyDudeScreen.y - HalfScreenHeight) + HalfScreenHeight,
+                                        pFlareDef->Size * 4.0f, pFlareDef->Size * 4.0f, TempCol, 255, 255);
+                                }
+
+                                pFlareDef++;
+                            }
+
+                            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+
+                            if (aCoronas[Index].FlareType == 2 && CWeather::HeadLightsSpectrum != 0.0f &&
+                                CGame::currArea == 0)
+                            {
+                                pFlareDef = HeadLightsFlareDef;
+                                while (pFlareDef->Sprite)
+                                {
+                                    RwRGBA TempCol;
+                                    TempCol.red = CWeather::HeadLightsSpectrum *
+                                                  (aCoronas[Index].Red * pFlareDef->RedMult) / 256.0f;
+                                    TempCol.green = 0;
+                                    TempCol.blue = 0;
+                                    TempCol.alpha = 255;
+
+                                    CSprite::RenderBufferedOneXLUSprite2D(
+                                        (pFlareDef->Position + 0.05f) * (ShinyDudeScreen.x - HalfScreenWidth) +
+                                            HalfScreenWidth,
+                                        (pFlareDef->Position + 0.05f) * (ShinyDudeScreen.y - HalfScreenHeight) +
+                                            HalfScreenHeight,
+                                        pFlareDef->Size, pFlareDef->Size, TempCol,
+                                        (pFlareDef->IntensityMult * Intensity16) >> 8, 255);
+
+                                    TempCol.red = 0;
+                                    TempCol.green = 0;
+                                    TempCol.blue = CWeather::HeadLightsSpectrum *
+                                                   (aCoronas[Index].Blue * pFlareDef->BlueMult) / 256.0f;
+                                    TempCol.alpha = 255;
+
+                                    CSprite::RenderBufferedOneXLUSprite2D(
+                                        (pFlareDef->Position - 0.05f) * (ShinyDudeScreen.x - HalfScreenWidth) +
+                                            HalfScreenWidth,
+                                        (pFlareDef->Position - 0.05f) * (ShinyDudeScreen.y - HalfScreenHeight) +
+                                            HalfScreenHeight,
+                                        pFlareDef->Size, pFlareDef->Size, TempCol,
+                                        (pFlareDef->IntensityMult * Intensity16) >> 8, 255);
+
+                                    pFlareDef++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                aCoronas[Index].OffScreen = true;
+            }
+        }
+    }
+
+    CSprite::FlushSpriteBuffer();
+}
+
+void CCoronas::RenderReflections()
+{
+    Int16 ReflBrightness;
+    RwV3d ShinyDudeScreenR;
+    float ScaleRX, ScaleRY;
+    float HeightAboveRoad, Intensity;
+    CColPoint TestColPoint;
+    CEntity *TestEntity;
+    float RangeDist;
+
+    if (CWeather::WetRoads <= 0.0f)
+    {
+        for (int32 Index = 0; Index < 64; Index++)
+        {
+            aCoronas[Index].bHasValidHeightAboveGround = false;
+        }
+        return;
+    }
+
+    CSprite::InitSpriteBuffer();
+
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[3]));
+
+    for (int32 Index = 0; Index < 64; Index++)
+    {
+        if (aCoronas[Index].Identifier && (aCoronas[Index].FadedIntensity || aCoronas[Index].Intensity))
+        {
+            if (aCoronas[Index].ReflectionType)
+            {
+                CVector Coordinates;
+                if (aCoronas[Index].pEntityAttachedTo)
+                {
+                    Coordinates = aCoronas[Index].pEntityAttachedTo->GetMatrix() * aCoronas[Index].Coordinates;
+                }
+                else
+                {
+                    Coordinates = aCoronas[Index].Coordinates;
+                }
+
+                if (aCoronas[Index].bHasValidHeightAboveGround)
+                {
+                    if (((CTimer::m_FrameCounter + Index) & 15) == 0)
+                    {
+                        if (CWorld::ProcessVerticalLine(Coordinates, -1000.0f, TestColPoint, TestEntity, true, false,
+                                                        false, false, true, false, NULL))
+                        {
+                            aCoronas[Index].HeightAboveGround = Coordinates.z - TestColPoint.GetPosition().z;
+                        }
+                    }
+                }
+                else
+                {
+                    if (CWorld::ProcessVerticalLine(Coordinates, -1000.0f, TestColPoint, TestEntity, true, false, false,
+                                                    false, true, false, NULL))
+                    {
+                        aCoronas[Index].HeightAboveGround = Coordinates.z - TestColPoint.GetPosition().z;
+                        aCoronas[Index].bHasValidHeightAboveGround = true;
+                    }
+                }
+
+                if (aCoronas[Index].bHasValidHeightAboveGround)
+                {
+                    HeightAboveRoad = aCoronas[Index].HeightAboveGround;
+
+                    if (HeightAboveRoad < 20.0f)
+                    {
+                        if (TheCamera.GetPosition().z >= Coordinates.z - HeightAboveRoad)
+                        {
+                            CVector TempVec = Coordinates;
+                            TempVec.z -= 2.0f * HeightAboveRoad;
+
+                            if (CSprite::CalcScreenCoors(TempVec, &ShinyDudeScreenR, &ScaleRX, &ScaleRY, true, true) ==
+                                true)
+                            {
+                                RangeDist = CMaths::Min(aCoronas[Index].Range * 0.75f, 55.0f);
+                                if (ShinyDudeScreenR.z < RangeDist)
+                                {
+                                    if (ShinyDudeScreenR.z < RangeDist * 0.5f)
+                                    {
+                                        Intensity = 1.0f;
+                                    }
+                                    else
+                                    {
+                                        Intensity = 1.0f - (ShinyDudeScreenR.z - RangeDist * 0.5f) / (RangeDist * 0.5f);
+                                        Intensity = CMaths::Min(Intensity, 1.0f);
+                                        Intensity = CMaths::Max(Intensity, 0.0f);
+                                    }
+
+                                    Intensity *= CWeather::WetRoads;
+
+                                    ReflBrightness = Intensity * 230.0f * (20.0f - HeightAboveRoad) / 20.0f;
+
+                                    CSprite::RenderBufferedOneXLUSprite(
+                                        ShinyDudeScreenR.x, ShinyDudeScreenR.y, RwIm2DGetNearScreenZ(),
+                                        aCoronas[Index].Size * ScaleRX * 0.75f, aCoronas[Index].Size * 2.0f * ScaleRY,
+                                        (aCoronas[Index].Red * ReflBrightness) >> 8,
+                                        (aCoronas[Index].Green * ReflBrightness) >> 8,
+                                        (aCoronas[Index].Blue * ReflBrightness) >> 8, 128,
+                                        1.0f / RwCameraGetNearClipPlane(Scene.camera), 255);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    CSprite::FlushSpriteBuffer();
+
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+}
+
+void CCoronas::RenderOutGeometryBufferForReflections()
+{
+    if (TempBufferIndicesStored)
+    {
+        LittleTest();
+
+        if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL, rwIM3D_VERTEXUV))
+        {
+            RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, TempBufferRenderIndexList, TempBufferIndicesStored);
+            RwIm3DEnd();
+        }
+
+        TempBufferVerticesStored = 0;
+        TempBufferIndicesStored = 0;
+    }
+}
+
+float FadeVectorLocation(CVector Location, float Range)
+{
+    float Dist = (TheCamera.GetPosition() - Location).Magnitude2D();
+
+    if (Dist >= Range + 100.0f)
+        return 1.0f;
+
+    if (Dist <= Range)
+        return 0.0f;
+
+    return (Dist - Range) / 100.0f;
+}
+
+void CCoronas::RenderSunReflection()
+{
+    if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.05f)
+    {
+        CVector CamFront, CamRight;
+        float Distance, SideDistance;
+        UInt8 Red, Green, Blue;
+        float Strength =
+            (0.3f - CMaths::Abs(CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z - 0.25f)) * 3.333f;
+        Int32 Segment;
+
+        Strength *= 1.0f - CWeather::CloudCoverage;
+        Strength *= 1.0f - CWeather::Foggyness;
+        Strength *= 1.0f - CWeather::Wind;
+
+        if (Strength > 0.0f)
+        {
+            Strength *= FadeVectorLocation(CVector(611.0f, 875.0f, 0.0f), 250.0f);
+            Strength *= FadeVectorLocation(CVector(-929.0f, 2364.0f, 0.0f), 250.0f);
+            Strength *= FadeVectorLocation(CVector(-1034.0f, 2640.0f, 0.0f), 250.0f);
+            Strength *= FadeVectorLocation(CVector(2372.0f, -1854.0f, 0.0f), 350.0f);
+            Strength *= FadeVectorLocation(CVector(-1633.0f, 106.0f, 0.0f), 250.0f);
+
+            Strength *= 0.25f;
+            Red = Strength * (CTimeCycle::GetSunCoronaRed() + CTimeCycle::GetSunCoreRed());
+            Green = Strength * (CTimeCycle::GetSunCoronaGreen() + CTimeCycle::GetSunCoreGreen());
+            Blue = Strength * (CTimeCycle::GetSunCoronaBlue() + CTimeCycle::GetSunCoreBlue());
+
+            int average = (Red + Green + Blue) / 3;
+            Red = (Red + average) / 2;
+            Green = (Red + average) / 2;
+            Blue = (Red + average) / 2;
+
+            CVector SunOffset = CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue];
+            SunOffset *= 40.0f;
+            SunOffset += TheCamera.GetPosition();
+            SunOffset.z = CWeather::Wind * 0.5f + 0.1f;
+
+            CamFront = CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue];
+            CamFront.z = 0.0f;
+            CamFront.Normalise();
+
+            TempBufferRenderIndexList[0] = 2;
+            TempBufferRenderIndexList[1] = 1;
+            TempBufferRenderIndexList[2] = 0;
+            TempBufferRenderIndexList[3] = 2;
+            TempBufferRenderIndexList[4] = 3;
+            TempBufferRenderIndexList[5] = 1;
+
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[0], Red, Green, Blue, 255);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], SunOffset.x + 30.0f * CamFront.y,
+                               SunOffset.y - 30.0f * CamFront.x, SunOffset.z);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[1], Red, Green, Blue, 255);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], SunOffset.x - 30.0f * CamFront.y,
+                               SunOffset.y + 30.0f * CamFront.x, SunOffset.z);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[2], Red, Green, Blue, 255);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[2], SunOffset.x + 60.0f * CamFront.x + 30.0f * CamFront.y,
+                               SunOffset.y + 60.0f * CamFront.y - 30.0f * CamFront.x, SunOffset.z);
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[3], Red, Green, Blue, 255);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[3], SunOffset.x + 60.0f * CamFront.x - 30.0f * CamFront.y,
+                               SunOffset.y + 60.0f * CamFront.y + 30.0f * CamFront.x, SunOffset.z);
+
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[0], 0.0f);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[0], 1.0f);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[1], 1.0f);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[1], 1.0f);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[2], 0.0f);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[2], 0.5f);
+            RwIm3DVertexSetU(&TempVertexBuffer.m_3d[3], 1.0f);
+            RwIm3DVertexSetV(&TempVertexBuffer.m_3d[3], 0.5f);
+
+            TempBufferIndicesStored = 6;
+            TempBufferVerticesStored = 4;
+
+            for (Segment = 0; Segment < 20; Segment++)
+            {
+                Distance = 60 + Segment * 72;
+                SideDistance = 30 + Segment * 970 / 20;
+                SideDistance +=
+                    CMaths::Sin(((CTimer::m_snTimeInMilliseconds + Segment * 900) & 2047) * (TWOPI / 2048.0f)) * 10.0f;
+
+                TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 0;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored - 1;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 2] = TempBufferVerticesStored - 2;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 3] = TempBufferVerticesStored + 0;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 4] = TempBufferVerticesStored + 1;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 5] = TempBufferVerticesStored - 1;
+
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2 + 4], Red, Green, Blue, 255);
+                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Segment * 2 + 4],
+                                   SunOffset.x + Distance * CamFront.x + SideDistance * CamFront.y,
+                                   SunOffset.y + Distance * CamFront.y - SideDistance * CamFront.x, SunOffset.z);
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Segment * 2 + 5], Red, Green, Blue, 255);
+                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Segment * 2 + 5],
+                                   SunOffset.x + Distance * CamFront.x - SideDistance * CamFront.y,
+                                   SunOffset.y + Distance * CamFront.y + SideDistance * CamFront.x, SunOffset.z);
+
+                RwIm3DVertexSetU(&TempVertexBuffer.m_3d[Segment * 2 + 4], 0.0f);
+                RwIm3DVertexSetV(&TempVertexBuffer.m_3d[Segment * 2 + 4], 0.5f);
+                RwIm3DVertexSetU(&TempVertexBuffer.m_3d[Segment * 2 + 5], 1.0f);
+                RwIm3DVertexSetV(&TempVertexBuffer.m_3d[Segment * 2 + 5], 0.5f);
+                TempBufferIndicesStored += 6;
+                TempBufferVerticesStored += 2;
+            }
+
+            RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+            RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
+            RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+            RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+            RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[4]));
+
+            if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL, rwIM3D_VERTEXUV))
+            {
+                RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, TempBufferRenderIndexList, TempBufferIndicesStored);
+                RwIm3DEnd();
+            }
+
+            RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+            RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+            RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+            RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+
+            TempBufferIndicesStored = 0;
+            TempBufferVerticesStored = 0;
+        }
+    }
+}
+
+void CCoronas::Init()
+{
+    CTxdStore::PushCurrentTxd();
+    CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"), NULL);
+
+    for (int32 i = 0; i < 10; i++)
+    {
+        if (gpCoronaTexture[i] == NULL)
+        {
+            if (aCoronaSpriteNames[i][0])
+                gpCoronaTexture[i] = RwTextureRead(aCoronaSpriteNames[i], aCoronaSpriteNamesm[i]);
+        }
+    }
+
+    CTxdStore::PopCurrentTxd();
+
+    for (Int32 Index = 0; Index < 64; Index++)
+        aCoronas[Index].Identifier = 0;
+
+    NumCoronas = 0;
+}
+
+void CCoronas::Shutdown()
+{
+    for (int32 i = 0; i < 10; i++)
+    {
+        if (gpCoronaTexture[i])
+        {
+            RwTextureDestroy(gpCoronaTexture[i]);
+            gpCoronaTexture[i] = NULL;
+        }
+    }
+}
+
+void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity,
+                              const CVector &Coors, float Size, float Range, UInt8 CoronaType, UInt8 FlareType,
+                              UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade,
+                              float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow,
+                              bool bWhiteCore)
+{
+    RegisterCorona(ID, pAttachedToEntity, R, G, B, Intensity, Coors, Size, Range, gpCoronaTexture[CoronaType],
+                   FlareType, ReflType, LOSCheck, 0, fNormalAngle, bNeonFade, ArgPullTowardsCam, bFullBrightAtStart,
+                   FadeSpeed, bOnlyFromBelow, bWhiteCore);
+}
+
+void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity,
+                              const CVector &Coors, float Size, float Range, RwTexture *pCoronaTex, UInt8 FlareType,
+                              UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade,
+                              float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow,
+                              bool bWhiteCore)
+{
+    UInt16 Index;
+    CVector coronaPos;
+
+    if (pAttachedToEntity)
+        coronaPos = pAttachedToEntity->GetMatrix() * Coors;
+    else
+        coronaPos = Coors;
+
+    if ((TheCamera.GetPosition().x - coronaPos.x) * (TheCamera.GetPosition().x - coronaPos.x) +
+            (TheCamera.GetPosition().y - coronaPos.y) * (TheCamera.GetPosition().y - coronaPos.y) >
+        Range * Range)
+        return;
+
+    if (bNeonFade == true)
+    {
+        float Dist = (TheCamera.GetPosition() - coronaPos).Magnitude();
+
+        if (Dist < 35.0f)
+            return;
+
+        if (Dist < 50.0f)
+            Intensity = (Dist - 35.0f) / 15.0f * Intensity;
+    }
+
+    Index = 0;
+    while (Index < 64 && aCoronas[Index].Identifier != ID)
+        Index++;
+
+    if (Index == 64)
+    {
+        if (Intensity == 0)
+            return;
+
+        Index = 0;
+        while (Index < 64 && aCoronas[Index].Identifier)
+            Index++;
+
+        if (Index == 64)
+            return;
+
+        aCoronas[Index].FadedIntensity = bFullBrightAtStart ? 255 : 0;
+        aCoronas[Index].OffScreen = true;
+        aCoronas[Index].JustCreated = true;
+        aCoronas[Index].bHasValidHeightAboveGround = false;
+        aCoronas[Index].Identifier = ID;
+        NumCoronas++;
+    }
+    else if (aCoronas[Index].FadedIntensity == 0 && Intensity == 0)
+    {
+        aCoronas[Index].Identifier = 0;
+        NumCoronas--;
+        return;
+    }
+
+    aCoronas[Index].Red = R;
+    aCoronas[Index].Green = G;
+    aCoronas[Index].Blue = B;
+    aCoronas[Index].Intensity = Intensity;
+    aCoronas[Index].Coordinates = Coors;
+    aCoronas[Index].Size = Size;
+    aCoronas[Index].NormalAngle = fNormalAngle;
+    aCoronas[Index].RegisteredThisFrame = true;
+    aCoronas[Index].Range = Range;
+    aCoronas[Index].pTex = pCoronaTex;
+    aCoronas[Index].FlareType = FlareType;
+    aCoronas[Index].ReflectionType = ReflType;
+    aCoronas[Index].LOSCheck = LOSCheck;
+    aCoronas[Index].NeonFade = bNeonFade;
+    aCoronas[Index].PullTowardsCam = ArgPullTowardsCam;
+    aCoronas[Index].FadeSpeed = FadeSpeed;
+    aCoronas[Index].OnlyFromBelow = bOnlyFromBelow;
+    aCoronas[Index].WhiteCore = bWhiteCore;
+
+    if (pAttachedToEntity)
+    {
+        aCoronas[Index].bIsAttachedToEntity = true;
+        aCoronas[Index].pEntityAttachedTo = pAttachedToEntity;
+        pAttachedToEntity->RegisterReference(&aCoronas[Index].pEntityAttachedTo);
+    }
+    else
+    {
+        aCoronas[Index].bIsAttachedToEntity = false;
+        aCoronas[Index].pEntityAttachedTo = NULL;
+    }
+}
+
+void CCoronas::UpdateCoronaCoors(UInt32 ID, const CVector &Coors, float Range, float fNormalAngle)
+{
+    UInt16 Index;
+
+    if ((TheCamera.GetPosition().x - Coors.x) * (TheCamera.GetPosition().x - Coors.x) +
+            (TheCamera.GetPosition().y - Coors.y) * (TheCamera.GetPosition().y - Coors.y) >
+        Range * Range)
+        return;
+
+    Index = 0;
+    while (Index < 64 && aCoronas[Index].Identifier != ID)
+        Index++;
+
+    if (Index != 64)
+    {
+        aCoronas[Index].Coordinates = Coors;
+        aCoronas[Index].NormalAngle = fNormalAngle;
+    }
+}
+
+void CCoronas::DoSunAndMoon()
+{
+    float ScaleX, ScaleY;
+    RwV3d DudeOnScreen;
+
+    CVector SunOffset = CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue];
+    SunOffset *= CDraw::GetFarClipZ() * 0.95f;
+    SunOffset += TheCamera.GetPosition();
+
+    if (CGame::CanSeeOutSideFromCurrArea() == true)
+    {
+        if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.1f)
+        {
+            RegisterCorona(1, NULL, CTimeCycle::GetSunCoreRed(), CTimeCycle::GetSunCoreGreen(),
+                           CTimeCycle::GetSunCoreBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 27.335f,
+                           999999.88f, (UInt8)0, 0, 0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+
+            if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > 0.0f && !CGame::currArea)
+            {
+                RegisterCorona(2, NULL, CTimeCycle::GetSunCoronaRed(), CTimeCycle::GetSunCoronaGreen(),
+                               CTimeCycle::GetSunCoronaBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 60.0f,
+                               999999.88f, (UInt8)0, 1, 0, 1, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+            }
+        }
+
+        if (CSprite::CalcScreenCoors(SunOffset, &DudeOnScreen, &ScaleX, &ScaleY, true, true) == true)
+        {
+            SunScreenX = DudeOnScreen.x;
+            SunScreenY = DudeOnScreen.y;
+        }
+        else
+        {
+            SunScreenX = SunScreenY = 1000000.0f;
+        }
+    }
+}
+
+float GetDayNightBalance()
+{
+    float Minutes = CClock::GetMinutesSinceMidnight();
+
+    if (Minutes < 360.0f)
+        return 1.0f;
+
+    if (Minutes < 420.0f)
+        return (420.0f - Minutes) / 60.0f;
+
+    if (Minutes < 1200.0f)
+        return 0.0f;
+
+    if (Minutes < 1260.0f)
+        return (1260.0f - Minutes) / -60.0f + 1.0f;
+
+    return 1.0f;
+}
+
+void CEntity::ProcessLightsForEntity()
+{
+    Int32 C;
+    bool ApplyLight;
+    bool ApplyOnVersion;
+    bool ApplyOffVersion;
+    bool UpdateCoors;
+    UInt32 WindowIndex;
+    float TimeFade;
+    float LightFade;
+
+    TimeFade = GetDayNightBalance();
+
+    if (m_nFlags.bRenderDamaged || !m_nFlags.bIsVisible)
+        return;
+
+    if (GetIsTypeVehicle())
+    {
+        if (((CVehicle *)this)->m_nPhysicalFlags.bRenderScorched)
+            return;
+    }
+    else
+    {
+        if (m_pMat && m_pMat->GetUp().z < 0.96f)
+            return;
+    }
+
+    CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(GetModelIndex());
+
+    for (C = 0; C < pBaseModel->GetNum2dEffects(); C++)
+    {
+        CVector Pos;
+        C2dEffect *pEffect = pBaseModel->Get2dEffect(C);
+        float ColourMult;
+
+        static const UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
+
+        UInt16 LocalRandomSeed = RandomSeed ^ RandomSeedRandomiser[C & 7];
+
+        switch (pEffect->m_type)
+        {
+        case ET_LIGHT:
+            TransformIntoWorldSpace(Pos, pEffect->m_posn);
+
+            if ((pEffect->attr.l.m_flags & 0x20) && (pEffect->attr.l.m_flags & 0x40))
+            {
+                ApplyLight = true;
+                LightFade = 1.0f;
+            }
+            else if (TimeFade < 1.0f && (pEffect->attr.l.m_flags & 0x20))
+            {
+                ApplyLight = true;
+                LightFade = 1.0f - TimeFade;
+            }
+            else if (TimeFade > 0.0f && (pEffect->attr.l.m_flags & 0x40))
+            {
+                ApplyLight = true;
+                LightFade = TimeFade;
+            }
+            else
+            {
+                ApplyLight = false;
+                LightFade = 1.0f;
+            }
+
+            if (pEffect->attr.l.m_flashiness == FL_RANDOM_OVERRIDE_IF_WET && CWeather::WetRoads > 0.5f)
+                ApplyLight = true;
+
+            ApplyOnVersion = false;
+            ApplyOffVersion = false;
+            UpdateCoors = false;
+
+            if (ApplyLight)
+            {
+                ApplyOnVersion = true;
+                ColourMult = 1.0f;
+
+                switch (pEffect->attr.l.m_flashiness)
+                {
+                case FL_CONSTANT:
+                    break;
+                case FL_RANDOM:
+                case FL_RANDOM_OVERRIDE_IF_WET:
+                    if (((CTimer::GetTimeInMilliseconds() ^ LocalRandomSeed) & 0x60) == 0)
+                    {
+                        ApplyOnVersion = false;
+                        ApplyOffVersion = true;
+                    }
+                    if ((LocalRandomSeed ^ (CTimer::GetTimeInMilliseconds() >> 11)) & 3)
+                        ApplyOnVersion = true;
+                    break;
+                case FL_ONCE_SECOND:
+                    if (((CTimer::GetTimeInMilliseconds() + C * 128) & 512) == 0)
+                    {
+                        ApplyOnVersion = false;
+                        UpdateCoors = true;
+                    }
+                    break;
+                case FL_TWICE_SECOND:
+                    if (((CTimer::GetTimeInMilliseconds() + C * 256) & 1024) == 0)
+                    {
+                        ApplyOnVersion = false;
+                        UpdateCoors = true;
+                    }
+                    break;
+                case FL_FIVE_SECOND:
+                    if (((CTimer::GetTimeInMilliseconds() + C * 512) & 2048) == 0)
+                    {
+                        ApplyOnVersion = false;
+                        UpdateCoors = true;
+                    }
+                    break;
+                case FL_RANDOM_FLASHINESS:
+                    if ((LocalRandomSeed & 0xff) <= 16)
+                    {
+                        if (((CTimer::GetTimeInMilliseconds() ^ (LocalRandomSeed << 3)) & 0x60) == 0)
+                        {
+                            ApplyOnVersion = false;
+                            ApplyOffVersion = true;
+                        }
+                        if ((LocalRandomSeed ^ (CTimer::GetTimeInMilliseconds() >> 11)) & 3)
+                            ApplyOnVersion = true;
+                    }
+                    break;
+                case FL_RED_LIGHTS_FOR_BRIDGE:
+                    ApplyOnVersion = false;
+                    if (GetIsTypeObject())
+                    {
+                        CObject *pObj = (CObject *)this;
+                        if (pObj->m_nObjectFlags.bTrainNearby)
+                        {
+                            if (((CTimer::GetTimeInMilliseconds() >> 10) ^ C) & 1)
+                                ApplyOnVersion = true;
+                        }
+                    }
+                    if (C >= 4)
+                        ApplyOnVersion = false;
+                    break;
+                case FL_ALARM:
+                    if (CBridge::ShouldLightsBeFlashing() == true)
+                        ApplyOnVersion = (CTimer::GetTimeInMilliseconds() & 511) < 60;
+                    else
+                        ApplyOnVersion = false;
+                    break;
+                case FL_ON_WHEN_RAINING:
+                    if (CWeather::Rain > 0.0001f)
+                        ColourMult = CWeather::Rain;
+                    else
+                        ApplyOnVersion = false;
+                    break;
+                case FL_CYCLE_1:
+                case FL_CYCLE_2:
+                case FL_CYCLE_3:
+                {
+                    Int32 TimeInCycle =
+                        CTimer::GetTimeInMilliseconds() + (pEffect->attr.l.m_flashiness - FL_CYCLE_1) * 3333;
+                    TimeInCycle += GetPosition().x * 20.0f;
+                    TimeInCycle += GetPosition().y * 10.0f;
+                    TimeInCycle = TimeInCycle % 10000;
+                    Int32 Zone = TimeInCycle * 9 / 10000;
+                    float ValueWithinZone = (TimeInCycle - Zone * 1111) / 1111.0f;
+
+                    switch (Zone)
+                    {
+                    case 0:
+                        ColourMult = ValueWithinZone;
+                        break;
+                    case 1:
+                    case 2:
+                        ColourMult = 1.0f;
+                        break;
+                    case 3:
+                        ColourMult = 1.0f - ValueWithinZone;
+                        break;
+                    default:
+                        ApplyOnVersion = false;
+                        break;
+                    }
+                    break;
+                }
+                default:
+                    ApplyOnVersion = false;
+                    break;
+                }
+            }
+
+            if (CGameLogic::LaRiotsActiveHere() && ApplyOnVersion && !GetIsTypeVehicle())
+            {
+                if ((LocalRandomSeed & 3) == 0)
+                {
+                    ApplyOnVersion = false;
+                    ApplyOffVersion = true;
+                }
+                else if ((LocalRandomSeed & 3) == 1)
+                {
+                    if ((CTimer::GetTimeInMilliseconds() ^ (LocalRandomSeed << 3)) & 0x60)
+                    {
+                        ApplyOnVersion = false;
+                        ApplyOffVersion = true;
+                    }
+                }
+            }
+
+            if (ApplyOnVersion && (pEffect->attr.l.m_flags & 0x800))
+            {
+                CVector Dir(pEffect->attr.l.m_lightDirX, pEffect->attr.l.m_lightDirY, pEffect->attr.l.m_lightDirZ);
+                CVector DirR = Multiply3x3(GetMatrix(), Dir);
+
+                if (DotProduct(TheCamera.GetPosition() - Pos, DirR) < 0.0f)
+                {
+                    ApplyOnVersion = false;
+                    UpdateCoors = true;
+                }
+            }
+
+            if (ApplyOnVersion)
+            {
+                if (pEffect->attr.l.m_flags & 0x80)
+                    ColourMult *= 1.0f - (CGeneral::GetRandomNumber() & 31) * 0.012f;
+
+                if (pEffect->attr.l.m_flags & 0x200)
+                {
+                    if ((CTimer::m_FrameCounter + LocalRandomSeed) & 3)
+                        ColourMult = 0.0f;
+                }
+
+                if (pEffect->attr.l.m_flags & 0x1000)
+                {
+                    Int32 F = (CTimer::m_FrameCounter + LocalRandomSeed) & 63;
+                    if (F)
+                    {
+                        if (F == 1)
+                            ColourMult *= 0.5f;
+                        else
+                            ColourMult = 0.0f;
+                    }
+                }
+
+                float SizeMult = 1.0f;
+                if (GetModelIndex() == 464)
+                {
+                    ColourMult *= 1.9f;
+                    SizeMult = 2.0f;
+                }
+
+                ColourMult *= CTimeCycle::GetSpriteBrightness();
+
+                CCoronas::RegisterCorona(
+                    (u_native)this + C, this, ColourMult * pEffect->attr.l.m_colour.red,
+                    ColourMult * pEffect->attr.l.m_colour.green, ColourMult * pEffect->attr.l.m_colour.blue,
+                    LightFade * 255.0f, Pos, SizeMult * pEffect->attr.l.m_coronaSize, pEffect->attr.l.m_lodDistance,
+                    pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
+                    pEffect->attr.l.m_flags & 1, 0, 0.0f, (pEffect->attr.l.m_flags & 0x10) != 0, 0.8f, false, 15.0f,
+                    (pEffect->attr.l.m_flags & 0x100) != 0, (pEffect->attr.l.m_flags & 0x400) != 0);
+            }
+            else if (ApplyOffVersion)
+            {
+                CCoronas::RegisterCorona((u_native)this + C, this, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
+                                         pEffect->attr.l.m_lodDistance, pEffect->attr.l.m_pCoronaTex,
+                                         pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
+                                         pEffect->attr.l.m_flags & 1, 0, 0.0f, (pEffect->attr.l.m_flags & 0x10) != 0,
+                                         1.5f, false, 15.0f, false, false);
+            }
+            else if (UpdateCoors)
+            {
+                CCoronas::UpdateCoronaCoors((u_native)this + C, Pos, pEffect->attr.l.m_lodDistance, 0.0f);
+            }
+
+            {
+                bool bFogEffectDone = false;
+
+                if (ApplyOnVersion && pEffect->attr.l.m_size != 0.0f)
+                {
+                    if (pEffect->attr.l.m_colour.red || pEffect->attr.l.m_colour.green || pEffect->attr.l.m_colour.blue)
+                    {
+                        float ColourMultL = LightFade * ColourMult / 256.0f;
+                        CPointLights::AddLight(0, Pos, CVector(0.0f, 0.0f, 0.0f), pEffect->attr.l.m_size,
+                                               ColourMultL * pEffect->attr.l.m_colour.red,
+                                               ColourMultL * pEffect->attr.l.m_colour.green,
+                                               ColourMultL * pEffect->attr.l.m_colour.blue,
+                                               (pEffect->attr.l.m_flags >> 1) & 3, true, NULL);
+                        bFogEffectDone = true;
+                    }
+                    else
+                    {
+                        CPointLights::AddLight(2, Pos, CVector(0.0f, 0.0f, 0.0f), pEffect->attr.l.m_size, 0.0f, 0.0f,
+                                               0.0f, 0, true, NULL);
+                    }
+                }
+
+                if (!bFogEffectDone)
+                {
+                    if (pEffect->attr.l.m_flags & 4)
+                    {
+                        CPointLights::AddLight(3, Pos, CVector(0.0f, 0.0f, 0.0f), 0.0f,
+                                               pEffect->attr.l.m_colour.red / 256.0f,
+                                               pEffect->attr.l.m_colour.green / 256.0f,
+                                               pEffect->attr.l.m_colour.blue / 256.0f, 2, true, NULL);
+                    }
+                    else if ((pEffect->attr.l.m_flags & 2) && ApplyOnVersion && pEffect->attr.l.m_size == 0.0f)
+                    {
+                        CPointLights::AddLight(4, Pos, CVector(0.0f, 0.0f, 0.0f), 0.0f,
+                                               pEffect->attr.l.m_colour.red / 256.0f,
+                                               pEffect->attr.l.m_colour.green / 256.0f,
+                                               pEffect->attr.l.m_colour.blue / 256.0f, 1, true, NULL);
+                    }
+                }
+            }
+            break;
+
+        case ET_SUNGLARE:
+            if (CWeather::SunGlare >= 0.0f)
+            {
+                TransformIntoWorldSpace(Pos, pEffect->m_posn);
+
+                CVector OutVec = Pos - GetPosition();
+                OutVec.Normalise();
+
+                CVector ToCamVector = TheCamera.GetPosition() - Pos;
+                float DistToPoint = ToCamVector.Magnitude();
+                ToCamVector *= 2.0f / DistToPoint;
+                OutVec += ToCamVector;
+                OutVec.Normalise();
+
+                float DotP = -DotProduct(OutVec, CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue]);
+                if (DotP > 0.0f)
+                {
+                    DotP = CMaths::Sqrt(DotP) * CWeather::SunGlare;
+
+                    UInt8 ColourR = DotP * (CTimeCycle::GetSunCoreRed() + 2 * 255) / 3.0f;
+                    UInt8 ColourG = DotP * (CTimeCycle::GetSunCoreGreen() + 2 * 255) / 3.0f;
+                    UInt8 ColourB = DotP * (CTimeCycle::GetSunCoreBlue() + 2 * 255) / 3.0f;
+
+                    Pos += ToCamVector;
+
+                    CCoronas::RegisterCorona((u_native)this + C + 33, NULL, ColourR, ColourG, ColourB, 255, Pos,
+                                             CMaths::Sqrt(DistToPoint) * CWeather::SunGlare * 0.5f, 120.0f, (UInt8)0, 0,
+                                             0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+                }
+            }
+            break;
+        }
+    }
+}

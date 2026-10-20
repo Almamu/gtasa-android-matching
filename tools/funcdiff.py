@@ -99,6 +99,7 @@ def first_difference(ours, mask, theirs):
 
 def disassemble(code):
     cs = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+    cs.skipdata = True  # literal pools: without it, capstone stops at the first one
     return [f"{i.address:5x}: {i.bytes.hex():<9} {i.mnemonic} {i.op_str}" for i in cs.disasm(bytes(code), 0)]
 
 
