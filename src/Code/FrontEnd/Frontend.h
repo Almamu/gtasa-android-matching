@@ -2,11 +2,14 @@
 #pragma once
 
 #include "../Core/Endianness.h"
+#include "../Core/Timer.h"
 #include "../Core/controllerconfig.h"
 #include "../Core/dma.h"
 #include "../Renderer/sprite2d.h"
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 #include "../../RWMBR/SDK/src/baraster.h"
+
+inline UInt32 GETTIMEINMILLISECONDS() { return CTimer::GetCurrentTimeInPauseMode(); }
 
 enum LANGUAGE
 {
@@ -132,8 +135,71 @@ private:
     int CurrentHelperMessage;
     uint32 TimeToStopPadShaking;
 public:
-    void MessageScreen(char *pMsg, bool bClearScreen, bool bLoadingScreen);
+    void Process();
+    void DrawFrontEnd();
+    void LoadAllTextures();
     void UnloadTextures();
+    void MessageScreen(char *pMsg, bool bClearScreen, bool bLoadingScreen);
+    void DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount, CRGBA colour, uint8 swirls, bool8 background);
+    void DrawWindowedText(float x, float y, float width, char *Header, char *Body, uint8 align);
+    bool8 CheckFrontEndUpInput();
+    bool8 CheckFrontEndDownInput();
+    bool8 CheckFrontEndLeftInput();
+    bool8 CheckFrontEndRightInput();
+    bool8 HasLanguageChanged();
+    bool8 CheckMissionPackValidMenu();
+    void ChangeLanguage(int8 newLang);
+    void LoadSettings();
+    void ReinitControls();
+    void ProcessMissionPackNewGame();
+    void UserInput();
+    Int32 DisplaySlider(float ScreenX, float ScreenY, float StartHeight, float EndHeight, float Length, float Value, int seg_size);
+    void SwitchMenuOnAndOff();
+    void DrawBackground();
+    void DrawStandardMenus(bool8 DrawingCurrentScreen);
+    void PrintRadioStationList();
+    void PrintStats();
+    void SwapTexturesRound(bool8 loadMap);
+    void PrintMap();
+    void PrintBrief();
+    void DoSettingsBeforeStartingAGame();
+    void ScrollRadioStations(Int8 direction);
+    void AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu);
+    void ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu, bool8 EnterMenuOption, bool8 GoBackOneMenu, Int8 LeftRight);
+    void ProcessStreaming(bool8 bLoadAllModels);
+    void ProcessFileActions();
+    void JumpToGenericMessageScreen(int8 NewScreen, const char *HeadingText, const char *ErrorText);
+    void Initialise();
+    float StretchX(float x);
+    float StretchY(float y);
+    void SmallMessageScreen(const char *pMsg);
+    void SwitchToNewScreen(Int8 newCurrentScreen);
+    void ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool8 EnterMenuOption);
+    void CheckSliderMovement(int8 LeftRight);
+    void ProcessControllerInput();
+    void InitialiseChangedLanguageSettings(bool ReInitControls);
+    uint8 GetNumberOfMenuOptions();
+    void SetFrontEndRenderStates();
+    void SaveSettings();
+    void DoGameResume();
+    void SetDefaultPreferences(int8 ScreenToDefault);
+    void RenderHeadingOptionsMenu(bool8);
+    bool8 CheckRedefineControlInput();
+    bool8 ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption);
+    void DrawControllerSetupScreen();
+    void DrawContollerScreenExtraText(int StartingYPos);
+    void DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen);
+    void CheckCodesForControls(int WhereInputHasCameFrom);
+    void RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBackOneMenu);
+    void SaveLoadFileError_SetUpErrorScreen();
+    void CentreMousePointer();
+    void SetHelperText(int helper_type);
+    void ResetHelperText();
+    void DisplayHelperText(char *passedHelper);
+    bool8 CheckHover(Int32 bleft, Int32 bright, Int32 btop, Int32 bbottom);
+    void SaveStatsToFile();
+    void DrawQuitGameScreen();
+    const Int8 GetCurrentScreen() { return CurrentScreen; }
 };
 
 // defined in Frontend.cpp

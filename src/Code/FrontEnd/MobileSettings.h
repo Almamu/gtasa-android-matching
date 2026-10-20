@@ -113,6 +113,19 @@ public:
     static void SetRendererDefaults();
 };
 
+inline void MobileSettings::Setting::Toggle()
+{
+    value++;
+
+    if (value > max)
+        value = min;
+}
+
+inline void MobileSettings::Toggle(MobileSetting setting)
+{
+    settings[setting].Toggle();
+}
+
 inline void MobileSettings::Set(MobileSetting setting, int32 with)
 {
     settings[setting].Set(with);

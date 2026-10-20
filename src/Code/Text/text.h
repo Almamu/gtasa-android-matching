@@ -60,4 +60,5 @@ public:
 // defined in text.cpp
 extern CText TheText;
 extern "C" GxtChar gGxtString[550];
+extern "C" GxtChar gGxtString2[550];
 Char *GxtCharToAscii(GxtChar *pInString, UInt8 amount_to_shift);
