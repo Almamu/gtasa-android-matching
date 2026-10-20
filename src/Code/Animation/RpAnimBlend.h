@@ -15,6 +15,7 @@ class CAnimBlendAssociation;
 
 // Defined in RpAnimBlendClump.cpp; which header declares it isn't in the DWARF (this one, unconfirmed)
 CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump, uint32 animId);
+void RpAnimBlendClumpInit(RpClump *pClump);
 
 // Defined in RpAnimBlend.cpp; that this header declares it is unconfirmed
 extern RwInt32 ClumpOffset;

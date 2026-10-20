@@ -190,3 +190,6 @@ const RpGeometry *RpGeometryStreamWrite(const RpGeometry *geometry, RwStream *st
 RpGeometry *RpGeometryStreamRead(RwStream *stream);
 
 RpGeometryChunkInfo *_rpGeometryChunkInfoRead(RwStream *stream, RpGeometryChunkInfo *geometryChunkInfo, RwInt32 *bytesRead);
+
+// RenderWare's macro form (no inlined copy in the DWARF)
+#define RpGeometryGetMaterial(_geometry, _num) (((_geometry)->matList.materials)[(_num)])

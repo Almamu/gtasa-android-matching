@@ -7,6 +7,7 @@
 
 // Defined in handy.cpp; that this header declares it is unconfirmed
 RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump);
+RpAtomic *GetFirstAtomic(RpClump *pClump);
 
 inline void DESTROYATOMIC(RpAtomic *pAtomic)
 {
