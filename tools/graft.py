@@ -60,6 +60,20 @@ def unwind_entries(secs, relocs, text):
     return out
 
 
+def extab_entry(secs, syms, relocs, exidx, off):
+    """The .ARM.extab bytes the unwind index entry at exidx+off points to (a compact-model entry and its extra
+    words), or None if it doesn't point into a section."""
+    rel = next((r for r in relocs.get(exidx.index, ()) if r[0] == off + 4 and r[1] == ew.R_ARM_PREL31), None)
+    if rel is None:
+        return None
+    sym = syms[rel[2]]
+    sec = secs[sym.shndx]
+    at = sym.value + prel31(int.from_bytes(exidx.data[off + 4:off + 8], "little"))
+    first = int.from_bytes(sec.data[at:at + 4], "little")
+    words = 1 + (first >> 16 & 0xFF if first & 0x80000000 else 0)
+    return bytes(sec.data[at:at + 4 * words])
+
+
 def take_from_piece(name, c_secs, c_syms, c_relocs, p_secs, p_syms, p_relocs):
     """Put the piece's copy of function `name` in place of the compiled one (see the module docstring)."""
     def func(syms):
@@ -95,10 +109,13 @@ def take_from_piece(name, c_secs, c_syms, c_relocs, p_secs, p_syms, p_relocs):
     if c_entry and p_entry:
         (cs, co), (ps_, po) = c_entry, p_entry
         cw, pw = cs.data[co + 4:co + 8], ps_.data[po + 4:po + 8]
-        if cw != pw:
-            pv = int.from_bytes(pw, "little")
-            if pv != 1 and not pv & 0x80000000:
-                raise ValueError(f"{name}: its unwind entry is in .ARM.extab, not supported")
+        pv, cv = int.from_bytes(pw, "little"), int.from_bytes(cw, "little")
+        if pv != 1 and not pv & 0x80000000:
+            # in .ARM.extab: fine if the compiled entry is too, with the same bytes
+            c_ex = None if cv == 1 or cv & 0x80000000 else extab_entry(c_secs, c_syms, c_relocs, cs, co)
+            if c_ex is None or c_ex != extab_entry(p_secs, p_syms, p_relocs, ps_, po):
+                raise ValueError(f"{name}: its unwind entry is in .ARM.extab and differs, not supported")
+        elif cw != pw:
             cs.data = bytearray(cs.data)
             cs.data[co + 4:co + 8] = pw
             c_relocs[cs.index] = [r for r in c_relocs.get(cs.index, []) if r[0] != co + 4]

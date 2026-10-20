@@ -208,7 +208,8 @@ discarded copies show in its piece's `.debug_frame` as FDEs at address 0, and in
 **Functions that don't match yet** can be taken from the piece: `config/nonmatching.csv` lists them, and
 `tools/graft.py --from-piece` replaces the compiled function's bytes, relocations (mapped by symbol name), mapping
 symbols (and renames the unit's other mapping symbols after the original's, so their numbering stays the same) and
-inline unwind entry with the piece's. The compiled function must have the original's size; the unit's other
+inline unwind entry with the piece's (an entry in `.ARM.extab` is kept if the compiled one has the same bytes there,
+and refused otherwise). The compiled function must have the original's size; the unit's other
 functions must match, and be defined in an order that lays them out as the original (see
 [headers.md](headers.md#hand-written-headers)). First use: `CCompressedMatrixNotAligned::DecompressIntoFullMatrix`
 in `Code/Maths/Matrix.cpp`.
