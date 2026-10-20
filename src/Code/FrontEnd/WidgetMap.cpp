@@ -1,0 +1,15 @@
+#include "WidgetMap.h"
+#include "TouchInterface.h"
+
+CWidgetMap::CWidgetMap(const char *pszSprite, const WidgetPosition &Position)
+    : CWidget(pszSprite, Position, 4, HID_MAPPING_UNKNOWN)
+{
+}
+
+bool CWidgetMap::IsTouched(CVector2D *pVecOut)
+{
+    if (pVecOut)
+        *pVecOut = CTouchInterface::GetTouchDelta(m_nTouchIndex);
+
+    return this == GetInitialTouchWidget(m_nTouchIndex);
+}

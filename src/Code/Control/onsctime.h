@@ -16,6 +16,9 @@ public:
     Bool8 bFlashWhenFirstDisplayed;
 private:
     uint8 iColour_id;
+
+public:
+    uint8 GetColourID() { return iColour_id; }
 };
 
 class COnscreenTimerEntry

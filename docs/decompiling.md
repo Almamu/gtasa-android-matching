@@ -242,6 +242,8 @@ In rough order of likelihood:
 | Four constant stores to a struct are scalar (`movw`/`movt`, `str`/`strd`) in the original where ours merges them into one `vst1` from a literal pool, or the reverse | The order of the assignments in the source. `CRect::Init` assigns `left, bottom, right, top`; `left, top, right, bottom` gets vectorized inside `ItemData`'s constructor |
 | A double constant in a literal pool has a zero low word (`0xbfccccccc0000000`) where ours has the full double | The source multiplied by a float literal promoted to double (`GetElapsedTime() * 0.225f`), not a double literal |
 | A branch or tail call to another function in the unit is off by a few bytes in an otherwise matching function | A function between the two is the wrong size; fix that one first |
+| A `switch` on a count picks the wrong cases, or the original tests a cached flag (`m_nMaxLaps != 0`) where ours tests the count | The count came from that flag (`if (m_nMaxLaps) nCells = 3; else nCells = 2;`) and the source tests `nCells == 3`: clang folds the test back to the flag |
+| `make` differs only in `.symtab` (a `$d`/`$t` value) after taking a function from the original | Before the `graft.py` fix of 2026-10-20, a taken function kept our mapping symbols; rebuild with the fixed `graft.py` |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
