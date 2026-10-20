@@ -237,6 +237,8 @@ In rough order of likelihood:
 | Every function matches but the relink differs in a literal pointing at a file-static variable | File statics are laid out in order of first use; reorder the statements that first touch them |
 | A `CRect` temporary is copied with NEON into a 16-byte-aligned stack slot (`bfc` on `sp`) where ours passes the member directly | The original built a new rect from the member's fields with the four-float constructor, `CRect(r.left, r.bottom, r.right, r.top)` (`CWidget::Visualize`); no FAKEMATCH needed |
 | A pointer equality test has its `cmp` operands the other way round | Swap the `==`'s operands (`pWidget == m_pInitialTouchWidget[i]`, `CWidget::GetPinchDistance`) |
+| A loop counter counts down to zero in ours where the original keeps it as `index - 1` (`mov rN, #-1` … `adds rN, #1; cmp rN, #K; blt`) | Something in the loop uses `index - 1`: a `switch (ndx - 1)` with cases from 0 instead of `switch (ndx)` from 1 (`CWidgetHorseResults::Draw`). A loop with no such use may need a variable bound (`ndx < nDataCells`) |
+| A condition repeated at the end of a loop body is merged with the same test earlier in the body (`orr` of two compares kept in a register or spilled) where the original tests it again | The original wrote the later one as an `if`/`else` of two statements, not a ternary |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

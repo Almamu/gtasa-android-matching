@@ -139,3 +139,5 @@ public:
 
 // defined in font.cpp
 void AsciiToGxtChar(const Char *aStr, GxtChar *pOutput);
+GxtChar *GxtCharStrcat(GxtChar *Base, GxtChar *Tail);
+GxtChar *GxtCharStrcpy(GxtChar *Dest, const GxtChar *Src);
