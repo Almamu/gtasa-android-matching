@@ -14,6 +14,7 @@ public:
     static bool PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain);
     static Int32 GetPedGroupPed(Int32 PedGroup, Int32 PedWithinGroup, Int32 WorldZone);
     static Int32 GetNumPedsInGroup(Int32 PedGroup, Int32 WorldZone);
+    static Int32 PickRiotRoadBlockCar();
 };
 
 // the bodies are from their inlined copies (CGangs::ChooseGangPedModel)

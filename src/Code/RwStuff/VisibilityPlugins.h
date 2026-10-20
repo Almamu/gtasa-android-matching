@@ -15,4 +15,5 @@ public:
     };
     static void SetupVehicleVariables(RpClump *pClump);
     static RpAtomic *RenderVehicleReallyLowDetailCB(RpAtomic *pAtomic);
+    static void SetClumpAlpha(RpClump *pClump, int alpha);
 };

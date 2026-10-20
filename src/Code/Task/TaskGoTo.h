@@ -501,7 +501,11 @@ private:
     CPed *m_pLastPed;
     CTaskTimer m_pursuitWaitTimer;
 public:
-    CTaskComplexWanderCop(const int, const UINT8);
+    CTaskComplexWanderCop(const int iMoveState, const UINT8 iDir)
+        : CTaskComplexWander(iMoveState, iDir, true, ms_fTargetRadius), m_pTaskToPerform(NULL),
+          m_iMinNextCriminalScanTime(0), m_iMinNextCrimeScanTime(0), m_pLastPed(NULL)
+    {
+    }
     virtual ~CTaskComplexWanderCop();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11

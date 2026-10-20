@@ -19,6 +19,27 @@ class CTaskUtilityLineUpPedWithCar;
 class CVehicle;
 class IKChain_c;
 
+class CTaskSimpleStandStill : public CTaskSimple
+{
+public:
+    static const int ms_iStandStillTime;
+protected:
+    int m_iDuration;
+    CTaskTimer m_timer;
+    bool m_bForever;
+    bool m_bTillStopped;
+    float m_fIdleBlendDelta;
+public:
+    CTaskSimpleStandStill(const int, const bool, const bool, float);
+    virtual ~CTaskSimpleStandStill();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
 class CTaskSimpleDie : public CTaskSimple
 {
 protected:
