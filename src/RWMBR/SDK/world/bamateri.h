@@ -41,6 +41,9 @@ struct RpMaterial
     RwInt16 pad;
 };
 
+#define RpMaterialSetColor(_material, _color) (((_material)->color = *(_color)), (_material))
+#define RpMaterialSetSurfaceProperties(_material, _surfProps) (((_material)->surfaceProps = *(_surfProps)), (_material))
+
 typedef RpMaterial *(*RpMaterialCallBack)(RpMaterial *, void *);
 
 // functions (defined in bamateri.cpp)
