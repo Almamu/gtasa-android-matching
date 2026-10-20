@@ -57,6 +57,22 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   the shape that matches.
 - The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).
 
+## Naming
+
+Matching code can keep magic numbers: an enum value, a flag, an index or a struct member spelled as a literal
+compiles the same as its name. Naming them is separate work, tracked like the chunks: every unit chunk gets a
+**naming issue** ("Name constants in ...", label `naming`) once one of its units builds from `src/`, created with
+`tools/chunks.py --naming --create` (its number goes in `config/chunks.csv`'s `naming_issue` column; run it again
+after decompiling the first unit of a chunk).
+
+- Names come from the DWARF first (the generated headers, `llvm-dwarfdump --name=...`): `HIDMapping`,
+  `CTouchInterface::WidgetIDs`, `VehicleType`, `eWeaponType` and other enums the code already has types for.
+- The DWARF has no names for some (stat indices, menu screen IDs, font styles) and leaves some types empty
+  (`sMenuScreen`): those get names we choose from how they're used, marked
+  `// name ours, not the original's (unconfirmed)` where they're defined (user decision).
+- Enums and defines go in the header that owns the type or the function taking them.
+- Names don't change code: `make` stays identical.
+
 ## CI
 
 The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,

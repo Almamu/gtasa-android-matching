@@ -4,11 +4,16 @@
     python tools/chunks.py                 # write config/chunks.csv (keeps issue numbers already recorded)
     python tools/chunks.py --show N        # print chunk N's issue title and body
     python tools/chunks.py --create        # create the issues that don't exist yet with gh, record their numbers
+    python tools/chunks.py --naming --show N    # print chunk N's naming issue
+    python tools/chunks.py --naming --create    # create the naming issues of chunks with a decompiled unit
 
 Units of the counted areas (game, RenderWare, platform; config/units.csv) are grouped by directory, in link order,
 into chunks of up to CAP bytes of code, so each fits one pull request. A unit bigger than that is a chunk of its own.
 Units without code count as MIN_WEIGHT. Header chunks (HEADER_CHUNKS) come first: the shared classes most units
 need, so unit pull requests don't all edit the same headers.
+
+Each unit chunk also gets a naming issue (--naming): replacing the magic numbers of its decompiled units with names,
+once at least one of them builds from src/. Its number goes in the naming_issue column.
 """
 import argparse
 import csv
@@ -115,6 +120,34 @@ Code that matches but probably isn't the original's (a permuter-found order, an 
 {WORKFLOW}"""
 
 
+def naming_title(title):
+    return "Name constants in " + title.removeprefix("Decompile ")
+
+
+def naming_body(issue, part):
+    rows = "\n".join(f"| {'x' if done(u) else ' '} | `{u['source']}` |" for u in part)
+    return f"""Give names to the magic numbers in the decompiled units of chunk #{issue}: enum values, flags,
+indices, IDs and struct members that the source still spells as literals or offsets.
+
+| Decompiled | Source |
+|---|---|
+{rows}
+
+Only units under `src/` (ticked) can be named yet; this issue stays open until the chunk is decompiled and named.
+
+- **Names from the DWARF first**: enums and their values are in the generated headers (`build/dwarf-headers`, see
+  `docs/headers.md`) or `llvm-dwarfdump --name=...`. Use them where the type says so (`HIDMapping`,
+  `CTouchInterface::WidgetIDs`, `VehicleType`, `eWeaponType`...).
+- **Invented names are marked**: when the DWARF has no name (stat indices, menu screen IDs, font styles, members of
+  types the DWARF leaves empty), pick a descriptive one from how the value is used and mark it
+  `// name ours, not the original's (unconfirmed)` where it's defined.
+- Put enums and defines in the header where the type or the function that takes them lives, not in the `.cpp`.
+- Names don't change code: `make` must still report the library identical.
+- Not from gta-reversed or re3: names come from the binary's DWARF or from us (`CLAUDE.md`).
+
+{WORKFLOW}"""
+
+
 WORKFLOW = """**Workflow** (`docs/workflow.md`): comment on this issue to claim it, then open a pull request that references
 it. Partial progress is welcome as a draft PR: a unit only goes under `src/` once it matches. See `CLAUDE.md` and
 `docs/source-layout.md#the-build` for the build."""
@@ -143,6 +176,7 @@ def main():
     ap.add_argument("--units", default="config/units.csv")
     ap.add_argument("--show", metavar="ID")
     ap.add_argument("--create", action="store_true")
+    ap.add_argument("--naming", action="store_true", help="the naming issues instead of the decompilation ones")
     args = ap.parse_args()
     with open(args.units) as f:
         units = list(csv.DictReader(f))
@@ -151,10 +185,38 @@ def main():
     rows = rows_for(units)
     for r in rows:
         r["issue"] = existing.get(r["title"], {}).get("issue", "")
+        r["naming_issue"] = existing.get(r["title"], {}).get("naming_issue", "")
 
     def render(r):
         part = [by_order[o] for o in r["units"].split()]
         return body(r["title"], r["directory"], part, r["header"] or None)
+
+    def naming_render(r):
+        return naming_body(r["issue"], [by_order[o] for o in r["units"].split()])
+
+    if args.naming:
+        if args.show:
+            r = next(r for r in rows if r["id"] == args.show)
+            print(naming_title(r["title"]) + "\n\n" + naming_render(r))
+            return 0
+        if args.create:
+            subprocess.run(["gh", "label", "create", "naming", "-R", REPO, "--color", "5319e7", "--description",
+                            "Give magic numbers their names", "--force"], check=True, capture_output=True)
+            for r in rows:
+                if r["header"] or r["naming_issue"] or not any(done(by_order[o]) for o in r["units"].split()):
+                    continue
+                area = by_order[r["units"].split()[0]]["area"]
+                out = subprocess.run(["gh", "issue", "create", "-R", REPO, "--title", naming_title(r["title"]),
+                                      "--body", naming_render(r), "--label", "naming", "--label", f"area: {area}"],
+                                     check=True, capture_output=True, text=True).stdout.strip()
+                r["naming_issue"] = out.rsplit("/", 1)[-1]
+                print(f"{r['id']}: #{r['naming_issue']} {naming_title(r['title'])}")
+                write(rows)
+        write(rows)
+        n = sum(1 for r in rows if r["naming_issue"])
+        ready = sum(1 for r in rows if not r["header"] and any(done(by_order[o]) for o in r["units"].split()))
+        print(f"{CHUNKS}: {n} naming issues, {ready} chunks with a decompiled unit")
+        return 0
 
     if args.show:
         r = next(r for r in rows if r["id"] == args.show)
@@ -189,7 +251,7 @@ def main():
 
 def write(rows):
     with open(CHUNKS, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["id", "title", "directory", "units", "code_bytes", "issue"],
+        w = csv.DictWriter(f, fieldnames=["id", "title", "directory", "units", "code_bytes", "issue", "naming_issue"],
                            extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
