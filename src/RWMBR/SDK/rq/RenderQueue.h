@@ -112,3 +112,9 @@ struct RenderQueue
 
 // defined in RenderQueue.cpp
 extern RenderQueue *renderQueue;
+
+template <typename T>
+inline T RQMax(T a, T b)
+{
+    return a > b ? a : b;
+}

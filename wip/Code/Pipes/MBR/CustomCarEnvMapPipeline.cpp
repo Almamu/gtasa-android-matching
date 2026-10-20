@@ -1,0 +1,1083 @@
+// 46 of 47 functions match. Left: CCustomCarEnvMapPipeline::CustomPipeRenderCB (ours 1368 bytes, the original 1408).
+// Its logic is decoded (blown-up atomics, the reflection pass via SetReflMap or SetEnvMapTexture, the shadow pass's
+// texture test) and the start matches; what differs is register allocation and block layout in the mesh loop (the
+// original reloads bRenderBlownUpAtomic from the stack at the loop head and places the "skip this mesh" block before
+// it). The bitwise `&` in the MS_CarReflections test brought it from 202 to 141 differing instructions.
+#include "CustomCarEnvMapPipeline.h"
+#include "CustomPipelinesCommon.h"
+#include "../../FrontEnd/MobileSettings.h"
+#include "../../Renderer/RealTimeShadow.h"
+#include "../../Renderer/specialfx.h"
+#include "../../RwStuff/VisibilityPlugins.h"
+#include "../../../RWMBR/SDK/driver/mbr/barstate.h"
+#include "../../../RWMBR/SDK/gl2toes2/emuinternal.h"
+#include "../../../RWMBR/SDK/gl2toes2/stubbedgl.h"
+#include "../../../RWMBR/SDK/plugin/matfx/rpmatfx.h"
+#include "../../../RWMBR/SDK/rq/RenderQueue.h"
+#include "../../../RWMBR/SDK/src/baframe.h"
+#include "../../../RWMBR/SDK/src/pipe/p2/p2define.h"
+#include "../../../RWMBR/SDK/src/pipe/p2/p2stdcls.h"
+#include "../../../RWMBR/SDK/src/texdb/batexdb.h"
+#include "../../../RWMBR/SDK/world/balight.h"
+#include "../../../RWMBR/SDK/world/pipe/p2/mbr/nodeOpenGLAtomicAllInOne.h"
+#include "../../../RWMBR/SDK/world/pipe/p2/mbr/opengllights.h"
+#include "../../../RWMBR/SDK/world/pipe/p2/mbr/openglpipe.h"
+#include <stdlib.h>
+#include <string.h>
+
+// defined in PipelinePlugin.cpp
+uint32 SetPipelineID(RpAtomic *pAtomic, uint32 pipelineID);
+// defined in lights.cpp
+extern "C" RpLight *pDirect;
+// defined in Vehicle.cpp
+extern "C" float carLodLerp;
+// defined in CustomBuildingDNPipeline.cpp
+void SetEnvMapTexture(RwTexture *tex, float shininess, float scaleX, float scaleY, RwV2d offset);
+void SetReflMap(float shininess);
+void ResetEnvMap();
+
+static RwBool _rpMatFXSyncEnvMap1Data(RpAtomic *pAtomic, CustomEnvMapPipeMaterialData *pEnvMatData, RwV2d *outVec);
+static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial);
+void CopyCustomEnvMapPipeMaterialDataDiskToMem(CustomEnvMapPipeMaterialDiskData *pDiskData,
+                                               CustomEnvMapPipeMaterialData *pMemData);
+void CopyCustomEnvMapPipeMaterialDataMemToDisk(CustomEnvMapPipeMaterialData *pMemData,
+                                               CustomEnvMapPipeMaterialDiskData *pDiskData);
+
+// names ours, not the original's (unconfirmed): a material's or atomic's slot in the plugins
+#define ENVMAPPIPEDATAPTRPTR(_material) \
+    ((CustomEnvMapPipeMaterialData **)((uint8 *)(_material) + CCustomCarEnvMapPipeline::ms_envMapPluginOffset))
+#define SPECMAPPIPEDATAPTRPTR(_material) \
+    ((CustomSpecMapPipeMaterialData **)((uint8 *)(_material) + CCustomCarEnvMapPipeline::ms_specularMapPluginOffset))
+
+int32 CCustomCarEnvMapPipeline::ms_envMapPluginOffset = -1;
+int32 CCustomCarEnvMapPipeline::ms_envMapAtmPluginOffset = -1;
+int32 CCustomCarEnvMapPipeline::ms_specularMapPluginOffset = -1;
+float CCustomCarEnvMapPipeline::m_EnvMapLightingMult = 1.0f;
+RxPipeline *CCustomCarEnvMapPipeline::ObjPipeline;
+CustomEnvMapPipeMaterialDataPool *CCustomCarEnvMapPipeline::m_gEnvMapPipeMatDataPool;
+CustomEnvMapPipeAtomicDataPool *CCustomCarEnvMapPipeline::m_gEnvMapPipeAtmDataPool;
+CustomSpecMapPipeMaterialDataPool *CCustomCarEnvMapPipeline::m_gSpecMapPipeMatDataPool;
+CustomEnvMapPipeMaterialData CCustomCarEnvMapPipeline::fakeEnvMapPipeMatData;
+
+CCustomCarEnvMapPipeline::CCustomCarEnvMapPipeline()
+{
+}
+
+CCustomCarEnvMapPipeline::~CCustomCarEnvMapPipeline()
+{
+}
+
+RpMaterial *CCustomCarEnvMapPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial, void *__unused__)
+{
+    CARFX_SET_PASS_CFG(pMaterial, 0);
+
+    const RpMatFXMaterialFlags effects = RpMatFXMaterialGetEffects(pMaterial);
+    if (effects == rpMATFXEFFECTENVMAP)
+        SetFxEnvTexture(pMaterial, NULL);
+
+    uint32 passMask = 0;
+
+    if (GetFxEnvShininess(pMaterial) != 0.0f)
+    {
+        RwTexture *pEnvMapTex = GetFxEnvTexture(pMaterial);
+        if (pEnvMapTex)
+        {
+            if (IsTextureUsingEnvMap2FX(pEnvMapTex))
+                passMask = 2;
+            else
+                passMask = 1;
+        }
+    }
+
+    if (GetFxSpecSpecularity(pMaterial) != 0.0f && GetFxSpecTexture(pMaterial))
+        passMask |= 4;
+
+    uint32 matPassMask = CARFX_GET_PASS_CFG(pMaterial);
+    matPassMask &= ~0x7;
+    matPassMask |= passMask;
+    CARFX_SET_PASS_CFG(pMaterial, matPassMask);
+
+    return pMaterial;
+}
+
+RpAtomic *CCustomCarEnvMapPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic)
+{
+    RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
+
+    RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, NULL);
+
+    if (!RpAtomicSetPipeline(pAtomic, ObjPipeline))
+        return NULL;
+
+    SetPipelineID(pAtomic, 0x53F2009A);
+
+    return pAtomic;
+}
+
+RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                                      const RwBool instanceDLandVA, const RwBool reinstance)
+{
+    const RpAtomic *atomic;
+
+    const RpGeometry *geometry;
+
+    RwInt32 numTexCoords;
+
+    RpGeometryFlag geomFlags;
+
+    RwInt32 numMorphTargets;
+
+    atomic = (const RpAtomic *)object;
+
+    geometry = RpAtomicGetGeometry(atomic);
+
+    numTexCoords = RpGeometryGetNumTexCoordSets(geometry);
+
+    geomFlags = (RpGeometryFlag)RpGeometryGetFlags(geometry);
+
+    instanceData->vertexDesc = (RwUInt32)geomFlags;
+
+    numMorphTargets = RpGeometryGetNumMorphTargets(geometry);
+
+    if ((geometry->lockedSinceLastInst & rpGEOMETRYLOCKALL) || !reinstance)
+    {
+        if (!(RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVE))
+        {
+            RwUInt8 *baseVertexMem;
+
+            RwUInt32 curOffset;
+
+            if (instanceData->emuArrayRef && reinstance)
+            {
+                emu_ArraysDelete(instanceData->emuArrayRef);
+            }
+
+            if (!reinstance)
+            {
+                curOffset = sizeof(RwV3d);
+
+                if (geomFlags & rpGEOMETRYNORMALS)
+                {
+                    curOffset += sizeof(RwV3d);
+                }
+
+                if (geomFlags & rpGEOMETRYPRELIT)
+                {
+                    curOffset += sizeof(RwRGBA);
+                }
+
+                curOffset += numTexCoords << (!RwHackNoCompressedTexCoords ? 2 : 3);
+
+                instanceData->vertexStride = curOffset;
+
+                instanceData->vertexDataSize = instanceData->vertexStride * instanceData->numVertices;
+            }
+
+            baseVertexMem = (RwUInt8 *)malloc(instanceData->vertexDataSize);
+
+            _rxOpenGLAllInOneAtomicInstanceVertexArray(instanceData, atomic, geometry, geomFlags, numTexCoords,
+                                                       reinstance, baseVertexMem, NULL, NULL);
+
+            emu_ArraysReset();
+
+            if (NULL != instanceData->indexData)
+            {
+                emu_ArraysIndices(instanceData->indexData, GL_UNSIGNED_SHORT, instanceData->numIndices);
+            }
+
+            emu_ArraysVertex(baseVertexMem, instanceData->vertexDataSize, instanceData->numVertices,
+                             instanceData->vertexStride);
+
+            emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
+            curOffset = sizeof(RwV3d);
+
+            if (geomFlags & rpGEOMETRYNORMALS)
+            {
+                emu_ArraysVertexAttrib(2, 3, GL_FLOAT, GL_FALSE, curOffset);
+                curOffset += sizeof(RwV3d);
+            }
+
+            if (geomFlags & rpGEOMETRYPRELIT)
+            {
+                emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, curOffset);
+                curOffset += sizeof(RwRGBA);
+            }
+
+            if (numTexCoords > 0)
+            {
+                if (RwHackNoCompressedTexCoords)
+                {
+                    emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, curOffset);
+                }
+                else
+                {
+                    emu_ArraysVertexAttrib(1, 2, GL_UNSIGNED_SHORT, GL_FALSE, curOffset);
+                }
+            }
+
+            instanceData->emuArrayRef = emu_ArraysStore(reinstance ? GL_TRUE : GL_FALSE, GL_TRUE);
+        }
+        else
+        {
+            instanceData->vertexBufferRef = geometry->vertexBuffer;
+        }
+    }
+
+    return TRUE;
+}
+
+static RwBool _rpMatFXSyncEnvMap1Data(RpAtomic *pAtomic, CustomEnvMapPipeMaterialData *pEnvMatData, RwV2d *outVec)
+{
+    const float WIDTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclX() * 50.0f;
+    const float DEPTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclY() * 50.0f;
+
+    RpClump *currentClump = RpAtomicGetClump(pAtomic);
+    const RwMatrix *atomicLtm;
+
+    if (currentClump)
+        atomicLtm = RwFrameGetLTM(RpClumpGetFrame(currentClump));
+    else
+        atomicLtm = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
+
+    RwV2d MapPos;
+    MapPos.x = atomicLtm->pos.x;
+    MapPos.y = atomicLtm->pos.y;
+    MapPos.x = (MapPos.x - WIDTH_OF_SECTOR * (int)(MapPos.x / WIDTH_OF_SECTOR)) / WIDTH_OF_SECTOR;
+    MapPos.y = (MapPos.y - DEPTH_OF_SECTOR * (int)(MapPos.y / DEPTH_OF_SECTOR)) / DEPTH_OF_SECTOR;
+
+    outVec->x = -MapPos.x;
+    outVec->y = -MapPos.y;
+
+    return TRUE;
+}
+
+void CCustomCarEnvMapPipeline::PreRenderUpdate()
+{
+}
+
+void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *object, RwUInt8 type, RwUInt32 flags)
+{
+    RxOpenGLResEntryHeader *resEntryHeader;
+
+    RxOpenGLMeshInstanceData *instanceData;
+
+    RpAtomic *pAtomic = (RpAtomic *)object;
+
+    RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
+
+    const uint32 geomFlags = RpGeometryGetFlags(pGeometry);
+
+    if (geomFlags & 0x400)
+        return;
+
+    const bool bNoExtraPasses = (CVisibilityPlugins::GetAtomicId(pAtomic) & 0x6000) != 0;
+    const bool bNoExtraPassesDmg = (CVisibilityPlugins::GetAtomicId(pAtomic) & 0x4000) != 0;
+
+    bool bRenderBlownUpAtomic;
+
+    const uint32 flagsLightDirect = RpLightGetFlags(pDirect);
+
+    bRenderBlownUpAtomic = !(flagsLightDirect & rpLIGHTLIGHTATOMICS) && bNoExtraPassesDmg;
+
+    const bool allowReflections = (!bNoExtraPasses || bNoExtraPassesDmg) &&
+                                  MobileSettings::Get(MS_CarReflections) > 0 &&
+                                  !g_realTimeShadowMan.m_updatingShadows && CMirrors::TypeOfMirror != 3;
+
+    const bool renderingShadows = g_realTimeShadowMan.m_updatingShadows;
+
+    RwUInt16 numMeshes;
+
+    RwRGBA oldColor;
+    float oldDiff, oldAmb;
+
+    resEntryHeader = (RxOpenGLResEntryHeader *)(repEntry + 1);
+
+    instanceData = (RxOpenGLMeshInstanceData *)(resEntryHeader + 1);
+
+    numMeshes = resEntryHeader->numMeshes;
+    while (numMeshes--)
+    {
+        RwRGBA *matColor = &instanceData->material->color;
+
+        RwBool vertexAlphaEnabled;
+
+        if (bRenderBlownUpAtomic)
+        {
+            oldColor = *matColor;
+            matColor->red = matColor->red >> 3;
+            matColor->green = matColor->green >> 3;
+            matColor->blue = matColor->blue >> 3;
+
+            oldDiff = instanceData->material->surfaceProps.diffuse;
+            oldAmb = instanceData->material->surfaceProps.ambient;
+            instanceData->material->surfaceProps.diffuse = 0.0f;
+            instanceData->material->surfaceProps.ambient = 0.0f;
+        }
+
+        if (instanceData->vertexAlpha || (0xFF != matColor->alpha))
+        {
+            vertexAlphaEnabled = TRUE;
+
+            if (0 == matColor->alpha)
+            {
+                instanceData++;
+                continue;
+            }
+
+            emu_EnableAlphaModulate((RwReal)matColor->alpha / 255.0f);
+        }
+        else
+        {
+            vertexAlphaEnabled = FALSE;
+        }
+
+        _rwOpenGLSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE, (void *)vertexAlphaEnabled);
+
+        if (FALSE != _rwOpenGLLightingEnabled)
+        {
+            _rwOpenGLLightsSetMaterialProperties(instanceData->material, flags);
+        }
+        else
+        {
+            if (_rwOpenGLColorMaterialEnabled)
+            {
+                emu_glDisable(GL_COLOR_MATERIAL);
+                _rwOpenGLColorMaterialEnabled = FALSE;
+            }
+
+            if (0 == (flags & rxGEOMETRY_PRELIT))
+            {
+                emu_glColor4fv(_rwOpenGLOpaqueBlack);
+            }
+        }
+
+        CustomEnvMapPipeMaterialData *pEnvMatData = *ENVMAPPIPEDATAPTRPTR(instanceData->material);
+
+        const uint32 matPassMask = CARFX_GET_PASS_CFG(instanceData->material);
+
+        bool useEnvMap = allowReflections && (matPassMask & 3);
+
+        float shininess = pEnvMatData ? pEnvMatData->GetfShininess() : 0.0f;
+
+        if (MobileSettings::Get(MS_CarReflections) > 1 && (shininess < 0.9) & (matPassMask == 4) & allowReflections)
+        {
+            if (!(matColor->red >= 240 && matColor->green >= 240 && matColor->blue >= 240) && matColor->red != 0)
+            {
+                if (instanceData->material->texture == NULL ||
+                    strstr(instanceData->material->texture->name, "interior") == NULL)
+                {
+                    shininess = 0.2f;
+                    useEnvMap = true;
+                }
+            }
+        }
+
+        if (useEnvMap && pEnvMatData)
+        {
+            if (carLodLerp < 1.0f)
+            {
+                RwV2d envOffset;
+                _rpMatFXSyncEnvMap1Data(pAtomic, pEnvMatData, &envOffset);
+
+                if (bRenderBlownUpAtomic)
+                    shininess = 0.05f;
+                else if (matPassMask == 2)
+                    shininess *= 0.125f;
+                else if (!vertexAlphaEnabled)
+                {
+                    float totalColor = matColor->red + matColor->green + matColor->blue;
+                    float mult = RQMax((255.0f - totalColor) * 2.0f / 255.0f, 1.0f);
+                    if (matColor->red != 255 && mult == 1.0f)
+                        mult = RQMax((totalColor / 600.0f) * (totalColor / 600.0f), 1.0f);
+                    shininess *= mult;
+                }
+
+                if (carLodLerp > 0.0f)
+                    shininess *= 1.0f - carLodLerp > 0.0f ? 1.0f - carLodLerp : 0.0f;
+
+                if (MobileSettings::Get(MS_CarReflections) > 1)
+                {
+                    if (vertexAlphaEnabled)
+                        shininess *= 5.0f;
+
+                    SetReflMap(shininess);
+                }
+                else
+                {
+                    RwTexture *pEnvTexture = pEnvMatData->pEnvTexture;
+
+                    SetEnvMapTexture(pEnvTexture, shininess, pEnvMatData->GetfEnvScaleX(), pEnvMatData->GetfEnvScaleY(),
+                                     envOffset);
+                }
+            }
+        }
+
+        if (bRenderBlownUpAtomic)
+        {
+            *matColor = oldColor;
+            instanceData->material->surfaceProps.diffuse = oldDiff;
+            instanceData->material->surfaceProps.ambient = oldAmb;
+        }
+
+        if (flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2))
+        {
+            RwTexture *matTexture;
+
+            matTexture = instanceData->material->texture;
+
+            if (renderingShadows)
+            {
+                if (!matTexture || !RwTextureGetRaster(matTexture) || !RwTextureGetRaster(matTexture)->dbEntry ||
+                    !RwTextureGetRaster(matTexture)->dbEntry->alphaFormat)
+                    matTexture = NULL;
+            }
+
+            if (NULL != matTexture)
+            {
+                RwRaster *matRaster;
+
+                int i;
+
+                matRaster = RwTextureGetRaster(matTexture);
+
+                if (!matRaster || (matRaster->privateFlags & 1))
+                {
+                    if (vertexAlphaEnabled)
+                        emu_DisableAlphaModulate();
+                    instanceData++;
+                    continue;
+                }
+
+                _rwOpenGLSetRenderStateNoExtras(rwRENDERSTATETEXTURERASTER, (void *)matRaster);
+
+                _rwOpenGLSetRenderState(rwRENDERSTATETEXTUREFILTER, (void *)RwTextureGetFilterMode(matTexture));
+            }
+            else
+            {
+                _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+            }
+        }
+        else
+        {
+            _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+        }
+
+        if (!renderingShadows || !vertexAlphaEnabled)
+        {
+            if (matColor->alpha > 192 || !bRenderBlownUpAtomic)
+                instanceData->DrawStored();
+        }
+
+        instanceData++;
+
+        if (vertexAlphaEnabled)
+        {
+            emu_DisableAlphaModulate();
+        }
+
+        if (carLodLerp < 1.0f && useEnvMap && pEnvMatData)
+            ResetEnvMap();
+    }
+}
+
+RxPipeline *CCustomCarEnvMapPipeline::CreateCustomOpenGLObjPipe()
+{
+    RxPipeline *pipe = RxPipelineCreate();
+
+    if (pipe)
+    {
+        RxLockedPipe *lpipe = RxPipelineLock(pipe);
+        if (lpipe)
+        {
+            RxNodeDefinition *instanceNode = RxNodeDefinitionGetOpenGLAtomicAllInOne();
+
+            lpipe = RxLockedPipeAddFragment(lpipe, NULL, instanceNode, NULL);
+            if (RxLockedPipeUnlock(lpipe))
+            {
+                RxPipelineNode *allinone = RxPipelineFindNodeByName(pipe, instanceNode->name, NULL, NULL);
+
+                RxOpenGLAllInOneSetInstanceCallBack(allinone, CustomPipeInstanceCB);
+                RxOpenGLAllInOneSetRenderCallBack(allinone, CustomPipeRenderCB);
+
+                pipe->pluginId = 0x53F2009A;
+                pipe->pluginData = 0x53F2009A;
+
+                return pipe;
+            }
+        }
+
+        RxPipelineDestroy(pipe);
+    }
+
+    return NULL;
+}
+
+RwBool CCustomCarEnvMapPipeline::CreatePipe()
+{
+    ObjPipeline = CreateCustomOpenGLObjPipe();
+    if (!ObjPipeline)
+        return FALSE;
+
+    m_gEnvMapPipeMatDataPool = new CustomEnvMapPipeMaterialDataPool(4096, "CustomEnvMapPipeMatDataPool");
+    m_gEnvMapPipeAtmDataPool = new CustomEnvMapPipeAtomicDataPool(1024, "CustomEnvMapPipeAtmDataPool");
+    m_gSpecMapPipeMatDataPool = new CustomSpecMapPipeMaterialDataPool(4096, "CustomSpecMapPipeMatDataPool");
+
+    return TRUE;
+}
+
+void CCustomCarEnvMapPipeline::DestroyPipe()
+{
+    delete m_gEnvMapPipeMatDataPool;
+    m_gEnvMapPipeMatDataPool = NULL;
+
+    delete m_gEnvMapPipeAtmDataPool;
+    m_gEnvMapPipeAtmDataPool = NULL;
+
+    delete m_gSpecMapPipeMatDataPool;
+    m_gSpecMapPipeMatDataPool = NULL;
+
+    if (ObjPipeline)
+    {
+        RxPipelineDestroy(ObjPipeline);
+        ObjPipeline = NULL;
+    }
+}
+
+static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial)
+{
+    RwTexture *envTexture = NULL;
+
+    if (pMaterial)
+        envTexture = (*MATFXMATERIALGETDATA(pMaterial))->data[0].data.envMap.texture;
+
+    return envTexture;
+}
+
+void CCustomCarEnvMapPipeline::SetFxEnvTexture(RpMaterial *pMaterial, RwTexture *fxTexture)
+{
+    CustomEnvMapPipeMaterialData *pData = DuplicateCustomEnvMapPipeMaterialData(ENVMAPPIPEDATAPTRPTR(pMaterial));
+    if (!pData)
+        return;
+
+    if (fxTexture)
+    {
+        pData->pEnvTexture = fxTexture;
+    }
+    else
+    {
+        pData->pEnvTexture = GetFXMatEnvTexture(pMaterial);
+
+        if (pData->pEnvTexture == NULL || pData->GetfShininess() == 0.0f)
+        {
+            m_gEnvMapPipeMatDataPool->Delete(pData);
+            CustomEnvMapPipeMaterialData **ppData = ENVMAPPIPEDATAPTRPTR(pMaterial);
+            *ppData = &fakeEnvMapPipeMatData;
+            pData = *ppData;
+        }
+    }
+
+    RwTexture *pTexture = pData->pEnvTexture;
+    if (pTexture)
+    {
+        RwTextureSetFilterMode(pTexture, rwFILTERLINEAR);
+        RwTextureSetAddressing(pTexture, rwTEXTUREADDRESSWRAP);
+    }
+}
+
+RwTexture *CCustomCarEnvMapPipeline::GetFxEnvTexture(RpMaterial *pMaterial)
+{
+    CustomEnvMapPipeMaterialData *pData = *ENVMAPPIPEDATAPTRPTR(pMaterial);
+    if (pData)
+        return pData->pEnvTexture;
+
+    return NULL;
+}
+
+void CCustomCarEnvMapPipeline::SetFxEnvScale(RpMaterial *pMaterial, float envScaleX, float envScaleY)
+{
+    CustomEnvMapPipeMaterialData *pData = DuplicateCustomEnvMapPipeMaterialData(ENVMAPPIPEDATAPTRPTR(pMaterial));
+    if (!pData)
+        return;
+
+    pData->SetfEnvScaleX(envScaleX);
+    pData->SetfEnvScaleY(envScaleY);
+}
+
+float CCustomCarEnvMapPipeline::GetFxEnvScaleX(RpMaterial *pMaterial)
+{
+    CustomEnvMapPipeMaterialData *pData = *ENVMAPPIPEDATAPTRPTR(pMaterial);
+    if (!pData)
+        return 0.0f;
+
+    return pData->GetfEnvScaleX();
+}
+
+float CCustomCarEnvMapPipeline::GetFxEnvScaleY(RpMaterial *pMaterial)
+{
+    CustomEnvMapPipeMaterialData *pData = *ENVMAPPIPEDATAPTRPTR(pMaterial);
+    if (!pData)
+        return 0.0f;
+
+    return pData->GetfEnvScaleY();
+}
+
+void CCustomCarEnvMapPipeline::SetFxEnvTransScl(RpMaterial *pMaterial, float envTransX, float envTransY)
+{
+    CustomEnvMapPipeMaterialData *pData = DuplicateCustomEnvMapPipeMaterialData(ENVMAPPIPEDATAPTRPTR(pMaterial));
+    if (!pData)
+        return;
+
+    pData->SetfEnvTransSclX(envTransX);
+    pData->SetfEnvTransSclY(envTransY);
+}
+
+float CCustomCarEnvMapPipeline::GetFxEnvTransSclX(RpMaterial *pMaterial)
+{
+    CustomEnvMapPipeMaterialData *pData = *ENVMAPPIPEDATAPTRPTR(pMaterial);
+    if (!pData)
+        return 0.0f;
+
+    return pData->GetfEnvTransSclX();
+}
+
+float CCustomCarEnvMapPipeline::GetFxEnvTransSclY(RpMaterial *pMaterial)
+{
+    CustomEnvMapPipeMaterialData *pData = *ENVMAPPIPEDATAPTRPTR(pMaterial);
+    if (!pData)
+        return 0.0f;
+
+    return pData->GetfEnvTransSclY();
+}
+
+void CCustomCarEnvMapPipeline::SetFxEnvShininess(RpMaterial *pMaterial, float envShininess)
+{
+    CustomEnvMapPipeMaterialData *pData = DuplicateCustomEnvMapPipeMaterialData(ENVMAPPIPEDATAPTRPTR(pMaterial));
+    if (pData)
+        pData->SetfShininess(envShininess);
+}
+
+float CCustomCarEnvMapPipeline::GetFxEnvShininess(RpMaterial *pMaterial)
+{
+    CustomEnvMapPipeMaterialData *pData = *ENVMAPPIPEDATAPTRPTR(pMaterial);
+    if (!pData)
+        return 0.0f;
+
+    return pData->GetfShininess();
+}
+
+void CCustomCarEnvMapPipeline::SetFxSpecTexture(RpMaterial *pMaterial, RwTexture *customTexture)
+{
+    CustomSpecMapPipeMaterialData *pData = *SPECMAPPIPEDATAPTRPTR(pMaterial);
+    if (!pData)
+        return;
+
+    if (customTexture)
+    {
+        if (pData->pSpecularTexture)
+        {
+            RwTextureDestroy(pData->pSpecularTexture);
+            pData->pSpecularTexture = NULL;
+        }
+
+        pData->pSpecularTexture = customTexture;
+        RwTextureAddRef(customTexture);
+    }
+
+    RwTexture *pSpecTexture = pData->pSpecularTexture;
+    if (pSpecTexture)
+    {
+        RwTextureSetFilterMode(pSpecTexture, rwFILTERLINEAR);
+        RwTextureSetAddressing(pSpecTexture, rwTEXTUREADDRESSWRAP);
+    }
+}
+
+RwTexture *CCustomCarEnvMapPipeline::GetFxSpecTexture(RpMaterial *pMaterial)
+{
+    CustomSpecMapPipeMaterialData *pData = *SPECMAPPIPEDATAPTRPTR(pMaterial);
+    if (pData)
+        return pData->pSpecularTexture;
+
+    return NULL;
+}
+
+void CCustomCarEnvMapPipeline::SetFxSpecSpecularity(RpMaterial *pMaterial, float specularity)
+{
+    CustomSpecMapPipeMaterialData *pData = *SPECMAPPIPEDATAPTRPTR(pMaterial);
+    if (pData)
+        pData->fSpecularity = specularity;
+}
+
+float CCustomCarEnvMapPipeline::GetFxSpecSpecularity(RpMaterial *pMaterial)
+{
+    CustomSpecMapPipeMaterialData *pData = *SPECMAPPIPEDATAPTRPTR(pMaterial);
+    if (pData)
+        return pData->fSpecularity;
+
+    return 0.0f;
+}
+
+RwBool CCustomCarEnvMapPipeline::RegisterPlugin()
+{
+    ms_envMapPluginOffset =
+        RpMaterialRegisterPlugin(sizeof(CustomEnvMapPipeMaterialData *), 0x253F2FC, pluginEnvMatConstructorCB,
+                                 pluginEnvMatDestructorCB, pluginEnvMatCopyConstructorCB);
+    if (ms_envMapPluginOffset < 0)
+        return FALSE;
+
+    if (RpMaterialRegisterPluginStream(0x253F2FC, pluginEnvMatStreamReadCB, pluginEnvMatStreamWriteCB,
+                                       pluginEnvMatStreamGetSizeCB) < 0)
+    {
+        ms_envMapPluginOffset = -1;
+        return FALSE;
+    }
+
+    SetCustomEnvMapPipeMaterialDataDefaults(&fakeEnvMapPipeMatData);
+
+    ms_envMapAtmPluginOffset =
+        RpAtomicRegisterPlugin(sizeof(CustomEnvMapPipeAtomicData *), 0x253F2F4, pluginEnvAtmConstructorCB,
+                               pluginEnvAtmDestructorCB, pluginEnvAtmCopyConstructorCB);
+    if (ms_envMapAtmPluginOffset < 0)
+        return FALSE;
+
+    ms_specularMapPluginOffset =
+        RpMaterialRegisterPlugin(sizeof(CustomSpecMapPipeMaterialData *), 0x253F2F6, pluginSpecMatConstructorCB,
+                                 pluginSpecMatDestructorCB, pluginSpecMatCopyConstructorCB);
+    if (ms_specularMapPluginOffset < 0)
+        return FALSE;
+
+    if (RpMaterialRegisterPluginStream(0x253F2F6, pluginSpecMatStreamReadCB, pluginSpecMatStreamWriteCB,
+                                       pluginSpecMatStreamGetSizeCB) < 0)
+    {
+        ms_specularMapPluginOffset = -1;
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+void CCustomCarEnvMapPipeline::SetCustomEnvMapPipeMaterialDataDefaults(CustomEnvMapPipeMaterialData *pData)
+{
+    pData->SetfEnvScaleX(1.0f);
+    pData->SetfEnvScaleY(1.0f);
+    pData->SetfEnvTransSclX(1.0f);
+    pData->SetfEnvTransSclY(1.0f);
+    pData->SetfShininess(1.0f);
+    pData->pEnvTexture = NULL;
+    pData->nCurrentRenderFrame = 0;
+}
+
+CustomEnvMapPipeMaterialData *
+CCustomCarEnvMapPipeline::DuplicateCustomEnvMapPipeMaterialData(CustomEnvMapPipeMaterialData **ppData)
+{
+    CustomEnvMapPipeMaterialData *pData = *ppData;
+
+    if (pData == &fakeEnvMapPipeMatData)
+    {
+        pData = m_gEnvMapPipeMatDataPool->New();
+        *ppData = pData;
+        if (pData)
+            *pData = fakeEnvMapPipeMatData;
+    }
+
+    return pData;
+}
+
+void *CCustomCarEnvMapPipeline::pluginEnvMatConstructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    *(CustomEnvMapPipeMaterialData **)((uint8 *)object + offsetInObject) = &fakeEnvMapPipeMatData;
+    return object;
+}
+
+void *CCustomCarEnvMapPipeline::pluginEnvMatDestructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    CustomEnvMapPipeMaterialData **ppData = (CustomEnvMapPipeMaterialData **)((uint8 *)object + offsetInObject);
+    CustomEnvMapPipeMaterialData *pData = *ppData;
+
+    if (pData != &fakeEnvMapPipeMatData && pData)
+    {
+        m_gEnvMapPipeMatDataPool->Delete(pData);
+        *ppData = NULL;
+    }
+
+    return object;
+}
+
+void *CCustomCarEnvMapPipeline::pluginEnvMatCopyConstructorCB(void *dstObject, const void *srcObject,
+                                                              RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    CustomEnvMapPipeMaterialData **ppSrcData = (CustomEnvMapPipeMaterialData **)((uint8 *)srcObject + offsetInObject);
+    CustomEnvMapPipeMaterialData **ppDstData = (CustomEnvMapPipeMaterialData **)((uint8 *)dstObject + offsetInObject);
+
+    CustomEnvMapPipeMaterialData *pSrcData = *ppSrcData;
+    if (pSrcData)
+    {
+        CustomEnvMapPipeMaterialData *pDstData = *ppDstData;
+        if (!pDstData)
+        {
+            pDstData = m_gEnvMapPipeMatDataPool->New();
+            *ppDstData = pDstData;
+            if (!pDstData)
+            {
+                *ppDstData = &fakeEnvMapPipeMatData;
+                return dstObject;
+            }
+        }
+
+        memcpy(pDstData, pSrcData, sizeInObject);
+    }
+
+    return dstObject;
+}
+
+inline void CopyCustomEnvMapPipeMaterialDataDiskToMem(CustomEnvMapPipeMaterialDiskData *pDiskData,
+                                                      CustomEnvMapPipeMaterialData *pMemData)
+{
+    if ((int)pDiskData->fShininess)
+        pDiskData->fShininess -= (int)pDiskData->fShininess;
+
+    pMemData->SetfEnvScaleX(pDiskData->fEnvScaleX);
+    pMemData->SetfEnvScaleY(pDiskData->fEnvScaleY);
+    pMemData->SetfEnvTransSclX(pDiskData->fEnvTransSclX);
+    pMemData->SetfEnvTransSclY(pDiskData->fEnvTransSclY);
+    pMemData->SetfShininess(pDiskData->fShininess);
+    pMemData->pEnvTexture = pDiskData->pEnvTexture;
+    pMemData->nCurrentRenderFrame = 0;
+}
+
+inline void CopyCustomEnvMapPipeMaterialDataMemToDisk(CustomEnvMapPipeMaterialData *pMemData,
+                                                      CustomEnvMapPipeMaterialDiskData *pDiskData)
+{
+    pDiskData->fEnvScaleX = pMemData->GetfEnvScaleX();
+    pDiskData->fEnvScaleY = pMemData->GetfEnvScaleY();
+    pDiskData->fEnvTransSclX = pMemData->GetfEnvTransSclX();
+    pDiskData->fEnvTransSclY = pMemData->GetfEnvTransSclY();
+    pDiskData->fShininess = pMemData->GetfShininess();
+    pDiskData->pEnvTexture = pMemData->pEnvTexture;
+}
+
+RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamReadCB(RwStream *stream, RwInt32 binaryLength, void *object,
+                                                             RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    CustomEnvMapPipeMaterialDiskData tempDiskData;
+    tempDiskData.pEnvTexture = NULL;
+
+    RwStreamRead(stream, &tempDiskData, binaryLength);
+
+    CustomEnvMapPipeMaterialData **ppData = (CustomEnvMapPipeMaterialData **)((uint8 *)object + offsetInObject);
+
+    CustomEnvMapPipeMaterialData tempData;
+    CopyCustomEnvMapPipeMaterialDataDiskToMem(&tempDiskData, &tempData);
+
+    if (IsCustomEnvMapPipeMaterialDataDefault(&tempData))
+    {
+        *ppData = &fakeEnvMapPipeMatData;
+    }
+    else
+    {
+        CustomEnvMapPipeMaterialData *pData = m_gEnvMapPipeMatDataPool->New();
+        *ppData = pData;
+        if (pData == NULL)
+        {
+            *ppData = &fakeEnvMapPipeMatData;
+            return stream;
+        }
+        *pData = tempData;
+    }
+
+    return stream;
+}
+
+RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamWriteCB(RwStream *stream, RwInt32 binaryLength,
+                                                              const void *object, RwInt32 offsetInObject,
+                                                              RwInt32 sizeInObject)
+{
+    CustomEnvMapPipeMaterialData **ppData = (CustomEnvMapPipeMaterialData **)((uint8 *)object + offsetInObject);
+    CustomEnvMapPipeMaterialData *pData = *ppData;
+    CustomEnvMapPipeMaterialDiskData diskData;
+
+    {
+        CustomEnvMapPipeMaterialData tempData;
+        CopyCustomEnvMapPipeMaterialDataMemToDisk(pData, &diskData);
+    }
+
+    RwStreamWrite(stream, &diskData, binaryLength);
+
+    return stream;
+}
+
+RwInt32 CCustomCarEnvMapPipeline::pluginEnvMatStreamGetSizeCB(const void *object, RwInt32 offsetInObject,
+                                                              RwInt32 sizeInObject)
+{
+    if (!object)
+        return 0;
+
+    return sizeof(CustomEnvMapPipeMaterialDiskData);
+}
+
+void CCustomCarEnvMapPipeline::SetCustomEnvMapPipeAtomicDataDefaults(CustomEnvMapPipeAtomicData *pData)
+{
+    pData->fOffsetU = 0.0f;
+    pData->fPrevMapPosX = 0.0f;
+    pData->fPrevMapPosY = 0.0f;
+}
+
+CustomEnvMapPipeAtomicData *CCustomCarEnvMapPipeline::AllocEnvMapPipeAtomicData(RpAtomic *pAtomic)
+{
+    CustomEnvMapPipeAtomicData **ppData = (CustomEnvMapPipeAtomicData **)((uint8 *)pAtomic + ms_envMapAtmPluginOffset);
+    CustomEnvMapPipeAtomicData *pData = *ppData;
+
+    if (pData)
+        return pData;
+
+    pData = m_gEnvMapPipeAtmDataPool->New();
+    *ppData = pData;
+    if (pData)
+        SetCustomEnvMapPipeAtomicDataDefaults(pData);
+
+    return pData;
+}
+
+void *CCustomCarEnvMapPipeline::pluginEnvAtmConstructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    *(CustomEnvMapPipeAtomicData **)((uint8 *)object + offsetInObject) = NULL;
+    return object;
+}
+
+void *CCustomCarEnvMapPipeline::pluginEnvAtmDestructorCB(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    CustomEnvMapPipeAtomicData **ppData = (CustomEnvMapPipeAtomicData **)((uint8 *)object + offsetInObject);
+
+    if (*ppData)
+    {
+        m_gEnvMapPipeAtmDataPool->Delete(*ppData);
+        *ppData = NULL;
+    }
+
+    return object;
+}
+
+void *CCustomCarEnvMapPipeline::pluginEnvAtmCopyConstructorCB(void *dstObject, const void *srcObject,
+                                                              RwInt32 offsetInObject, RwInt32 sizeInObject)
+{
+    CustomEnvMapPipeAtomicData *pSrcData = *(CustomEnvMapPipeAtomicData **)((uint8 *)srcObject + offsetInObject);
+    CustomEnvMapPipeAtomicData **ppDstData = (CustomEnvMapPipeAtomicData **)((uint8 *)dstObject + offsetInObject);
+
+    if (pSrcData)
+    {
+        if (!*ppDstData)
+            *ppDstData = m_gEnvMapPipeAtmDataPool->New();
+
+        if (*ppDstData)
+            memcpy(*ppDstData, pSrcData, sizeInObject);
+    }
+
+    return dstObject;
+}
+
+void *CCustomCarEnvMapPipeline::pluginSpecMatConstructorCB(void *object, int offsetInObject, int sizeInObject)
+{
+    *SPECMAPPIPEDATAPTRPTR(object) = NULL;
+    return object;
+}
+
+void *CCustomCarEnvMapPipeline::pluginSpecMatDestructorCB(void *object, int offsetInObject, int sizeInObject)
+{
+    CustomSpecMapPipeMaterialData **ppExtData = SPECMAPPIPEDATAPTRPTR(object);
+    CustomSpecMapPipeMaterialData *pExtData = *ppExtData;
+
+    if (pExtData)
+    {
+        if (pExtData->pSpecularTexture)
+        {
+            RwTextureDestroy(pExtData->pSpecularTexture);
+            pExtData->pSpecularTexture = NULL;
+        }
+
+        m_gSpecMapPipeMatDataPool->Delete(pExtData);
+        *ppExtData = NULL;
+    }
+
+    return object;
+}
+
+void *CCustomCarEnvMapPipeline::pluginSpecMatCopyConstructorCB(void *dstObject, const void *srcObject,
+                                                               int offsetInObject, int sizeInObject)
+{
+    CustomSpecMapPipeMaterialData *pSrcData = *SPECMAPPIPEDATAPTRPTR(srcObject);
+    if (pSrcData)
+    {
+        CustomSpecMapPipeMaterialData **ppDstData = SPECMAPPIPEDATAPTRPTR(dstObject);
+        CustomSpecMapPipeMaterialData *pDstData = *ppDstData;
+        if (!pDstData)
+        {
+            pDstData = m_gSpecMapPipeMatDataPool->New();
+            *ppDstData = pDstData;
+        }
+
+        if (pDstData)
+        {
+            pDstData->fSpecularity = pSrcData->fSpecularity;
+            pDstData->pSpecularTexture = pSrcData->pSpecularTexture;
+            if (pDstData->pSpecularTexture)
+                RwTextureAddRef(pDstData->pSpecularTexture);
+        }
+    }
+
+    return dstObject;
+}
+
+RwStream *CCustomCarEnvMapPipeline::pluginSpecMatStreamReadCB(RwStream *pStream, RwInt32 len, void *pData,
+                                                              RwInt32 offset, RwInt32 size)
+{
+    CustomSpecMapPipeMaterialData **ppExtData = SPECMAPPIPEDATAPTRPTR(pData);
+    CustomSpecMapPipeMaterialData *pExtData;
+
+    CustomSpecMapPipeMaterialDiskData diskData;
+    RwStreamRead(pStream, &diskData, len);
+
+    TextureDatabaseRuntime::Register(TextureDatabaseRuntime::GetDatabase("txd"));
+
+    if (diskData.fSpecularity != 0.0f)
+    {
+        RwTexture *specTex = RwTextureRead(diskData.cName, NULL);
+        if (specTex)
+        {
+            pExtData = m_gSpecMapPipeMatDataPool->New();
+            *ppExtData = pExtData;
+            if (pExtData)
+            {
+                pExtData->pSpecularTexture = specTex;
+                pExtData->fSpecularity = diskData.fSpecularity;
+            }
+        }
+    }
+
+    return pStream;
+}
+
+RwStream *CCustomCarEnvMapPipeline::pluginSpecMatStreamWriteCB(RwStream *pStream, RwInt32 len, const void *pData,
+                                                               RwInt32 offset, RwInt32 size)
+{
+    CustomSpecMapPipeMaterialData *pExtData = *SPECMAPPIPEDATAPTRPTR(pData);
+    CustomSpecMapPipeMaterialDiskData diskData;
+    memset(&diskData, 0, sizeof(diskData));
+
+    if (pExtData)
+    {
+        diskData.fSpecularity = pExtData->fSpecularity;
+        if (pExtData->pSpecularTexture)
+            strncpy(diskData.cName, pExtData->pSpecularTexture->name, 24);
+    }
+
+    RwStreamWrite(pStream, &diskData, len);
+
+    return pStream;
+}
+
+RwInt32 CCustomCarEnvMapPipeline::pluginSpecMatStreamGetSizeCB(const void *pData, RwInt32 offset, RwInt32 size)
+{
+    if (ms_specularMapPluginOffset == -1)
+        return -1;
+
+    return sizeof(CustomSpecMapPipeMaterialDiskData);
+}

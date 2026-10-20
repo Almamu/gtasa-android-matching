@@ -311,6 +311,8 @@ RwBool RpAtomicDestroy(RpAtomic *atomic);
 #define RpAtomicGetFrame(_atomic) RpAtomicGetFrameMacro(_atomic)
 #define RpAtomicGetClumpMacro(_atomic) ((_atomic)->clump)
 #define RpAtomicGetClump(_atomic) RpAtomicGetClumpMacro(_atomic)
+// a macro here (no inlined function in the DWARF) that hands back the atomic (unconfirmed)
+#define RpAtomicSetPipeline(_atomic, _pipeline) ((_atomic)->pipeline = (_pipeline), (_atomic))
 
 RpClump *RpLightGetClump(const RpLight *light);
 

@@ -200,6 +200,7 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size);
 // RenderWare's (a macro in this build: no inlined copy in the DWARF)
 #define RwTextureGetRaster(_tex) ((_tex)->raster)
 #define RwTextureGetName(_tex) ((_tex)->name)
+#define RwTextureAddRef(_tex) ((_tex)->refCount++, (_tex))
 #define rwTEXTUREFILTERMODEMASK 0x000000FF
 #define rwTEXTUREADDRESSINGUMASK 0x00000F00
 #define rwTEXTUREADDRESSINGVMASK 0x0000F000
