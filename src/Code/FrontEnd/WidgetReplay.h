@@ -1,4 +1,3 @@
-// Partial: declarations are added as decompiled units need them.
 #pragma once
 
 #include "Widget.h"
@@ -16,9 +15,10 @@ public:
     unsigned int startRecordTime;
 
     CWidgetReplay(const char *, const WidgetPosition &);
-    virtual ~CWidgetReplay();
-    virtual const char *GetName();
+    virtual ~CWidgetReplay() {}
+    virtual const char *GetName() { return "Replay"; }
     virtual void Update();
     virtual void Draw();
     virtual void OnReleasedTouch();
+    void ForceStopRecording();
 };
