@@ -7,6 +7,9 @@
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 
 struct RpHAnimBlendInterpFrame;
+struct AnimBlendFrameData;
+
+typedef void (*AnimBlendFrameCallback)(AnimBlendFrameData *, void *);
 
 struct AnimBlendFrameData
 {
@@ -37,6 +40,17 @@ class CAnimBlendClumpData
 public:
     CAnimBlendClumpData();
     ~CAnimBlendClumpData();
+    void SetNumberOfBones(int32 num);
+    int32 GetNumberOfBones() { return m_numBones; }
+    void SetNumberOfFrames(int32 num) { m_numFrames = num; }
+    int32 GetNumberOfFrames() { return m_numFrames; }
     // The inline body isn't in the DWARF; from its users (IKChain_c::Init)
     AnimBlendFrameData *GetFrameDataArray() { return m_pFrameDataArray; }
+    void ForAllFrames(AnimBlendFrameCallback cb, void *pData);
+    void SetVelocityPtr(float *pVelocity) { m_pExtractedVelocity = pVelocity; }
+    float *GetVelocityPtr() { return m_pExtractedVelocity; }
+    void SetExtract3dVelocity(bool extract);
+    ListLink *GetList() { return &m_list; }
+    void LoadFramesIntoSPR();
+    void ForAllFramesInSPR(AnimBlendFrameCallback cb, void *pData, uint32 addr);
 };

@@ -222,6 +222,10 @@ In rough order of likelihood:
 | Local `NOTYPE` symbols named after a function's static (`_ZZN...E13WindVariation`) inside `.text` | A `static const` table that ARM constant-pool promotion moved into the literal pool: write a plain `static const float Table[]` |
 | `Global.body`/`Global.init` symbols for a static local | GlobalOpt turned a static pointer set once with `new` into a global array plus an "allocated" flag; write the pointer and its allocation |
 | Two arms of an if-chain share a tail of two stores in the original, where ours sinks one store into the join | Put the store the arms share first: SimplifyCFG sinks a last instruction common to the arms, while the backend merges the identical two-store tails |
+| A constructor's stores come out in another order, and the vtable store sits after them in the line table | Write the member stores as a member initializer list; calls (`ClearListLink`) stay in the body |
+| The relink differs from `.dynsym` on although every object matches | A global the unit defines but no function uses (`gbInAnimCallback`) is missing; compare the piece's and our object's symbols with `llvm-nm` |
+| `x == call()` reloads `x` after the call in the original but not in ours | Put the call first: `call() == x` |
+| `if (!flag) a *= b` gives the select with the inverted `it` predicate (`vmovpl` for `vmovmi`) | Test the flag through the class's `bool IsFlagSet()` inline: `!IsFlagSet(F)` |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
