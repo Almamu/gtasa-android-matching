@@ -116,6 +116,53 @@ bool CTrailer::ProcessAI(uint32 &nProcContFlags)
     return nReturnValue;
 }
 
+void CTrailer::PreRender()
+{
+    CAutomobile::PreRender();
+
+    CColModel &colModel = CModelInfo::GetColModel(GetModelIndex());
+    CCollisionData *pColData = colModel.GetCollisionData();
+    CMatrix matrix;
+    CVector posn;
+
+    if (m_aCarNodes[20] && pColData->m_nNoOfLines >= 5 &&
+        (m_vecMoveSpeed.x != 0.0f || m_vecMoveSpeed.y != 0.0f || m_vecMoveSpeed.z != 0.0f ||
+         m_vecTurnSpeed.x != 0.0f || m_vecTurnSpeed.y != 0.0f || m_vecTurnSpeed.z != 0.0f || !m_nNoOfStaticFrames))
+    {
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[20]), false);
+
+        posn = matrix.GetTranslate();
+
+        float fAveSupportRatio = 0.5f * (m_aSupportRatios[0] + m_aSupportRatios[1]);
+        fAveSupportRatio = CMaths::Min(fAveSupportRatio, m_fSupportExtension);
+
+        float fAvePosY = posn.y / pColData->m_pLineArray[4].m_vecStart.y;
+
+        posn.z = pColData->m_pLineArray[4].m_vecStart.z +
+                 fAveSupportRatio * (pColData->m_pLineArray[4].m_vecEnd.z - pColData->m_pLineArray[4].m_vecStart.z);
+        posn.z = fAvePosY * posn.z - (1.0f - fAvePosY) * m_fHeightAboveRoad;
+
+        posn.z = CMaths::Min(posn.z, m_fSupportStartZ);
+
+        matrix.SetTranslate(posn);
+        matrix.UpdateRW();
+    }
+
+    if (GetModelIndex() == 610)
+    {
+        if (PropRotate > TWOPI)
+        {
+            PropRotate -= TWOPI;
+        }
+
+        float fRotCarbAngle = MAX(0.0f, MIN(0.1f, DotProduct(m_vecMoveSpeed, GetMatrix().GetForward())));
+
+        PropRotate -= fRotCarbAngle * CTimer::GetTimeStep();
+
+        SetComponentRotation(m_aCarNodes[21], 0, PropRotate, true);
+    }
+}
+
 void CTrailer::ResetSuspension()
 {
     CAutomobile::ResetSuspension();
@@ -179,6 +226,71 @@ bool CTrailer::GetTowBarPos(CVector &vecResult, bool bGenericPosOk, CVehicle *pV
     }
 
     return false;
+}
+
+bool CTrailer::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
+{
+    if (!pTractor)
+    {
+        return false;
+    }
+
+    if (GetStatus() != STATUS_PHYSICS && GetStatus() != STATUS_ABANDONED && GetStatus() != 10)
+    {
+        return false;
+    }
+
+    SetStatus(10);
+
+    m_pTowingVehicle = pTractor;
+    m_pTowingVehicle->RegisterReference((CEntity **)&m_pTowingVehicle);
+
+    pTractor->m_pVehicleBeingTowed = this;
+    RegisterReference((CEntity **)&pTractor->m_pVehicleBeingTowed);
+
+    RemoveFromMovingList();
+    pTractor->RemoveFromMovingList();
+
+    AddToMovingList();
+    pTractor->AddToMovingList();
+
+    if (bWarpPosition)
+    {
+        if (m_fSupportExtension > -1000.0f)
+        {
+            m_fSupportExtension = 0.0f;
+        }
+
+        SetHeading(pTractor->GetHeading());
+
+        CVector vecTowBarPos(0.0f, 0.0f, 0.0f), vecTowHitchPos(0.0f, 0.0f, 0.0f);
+
+        if (!GetTowHitchPos(vecTowHitchPos, true, this))
+        {
+            return false;
+        }
+
+        if (!pTractor->GetTowBarPos(vecTowBarPos, true, this))
+        {
+            return false;
+        }
+
+        vecTowHitchPos -= GetPosition();
+
+        SetPosition(vecTowBarPos - vecTowHitchPos);
+
+        SetMoveSpeed(pTractor->GetMoveSpeed());
+
+        PlaceOnRoadProperly();
+    }
+    else
+    {
+        pTractor->UpdateTractorLink(true, false);
+    }
+
+    pTractor->m_VehicleAudioEntity.AddAudioEvent(113, 0.0f);
+
+    return true;
 }
 
 bool CTrailer::BreakTowLink()
