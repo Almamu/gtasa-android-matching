@@ -208,6 +208,8 @@ In rough order of likelihood:
 | A bitfield flag is loaded as a word (`ldr` + `ands #1`) where other users load a byte | The source tested that condition before the one the original tests first: reorder the `&&` operands |
 | The temporaries of `Matrix * CVector(...)` are stored with the zero between the two coordinates | The vector is `CVector(a, 0.0f, b)`, not `CVector(a, b, 0.0f)` |
 | `make` differs by one literal-pool word in a function funcdiff reports as matching | Two loads of globals (often two stores) are in the other order: the pool keeps the order of first use |
+| A loop compares its counter with a float (`vcvt.f32.s32` and `vcmpe` each iteration) where the original compares integers | The bound is converted to an integer in the source: `X < (Int32)CMaths::Ceil(Max)` |
+| You need the source line of an inlined helper call whose instructions were scheduled away from it | `llvm-dwarfdump --name=MANGLED --show-children` lists each `DW_TAG_inlined_subroutine` with its `DW_AT_call_line` |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
