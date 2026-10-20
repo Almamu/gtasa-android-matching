@@ -64,7 +64,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   maths (#1) and RenderWare types (#2) done; the entity hierarchy (#3), core systems (#4), tasks and events (#5)
   and audio (#6) have all their inline bodies (the headers #5 pulled in only partly), most confirmed through reproduced
   users or out-of-line copies (`docs/headers.md`). Unit code written along the way waits in `wip/` (not built):
-  `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`, `Code/Control/roadblocks.cpp` (5 of 8), `Code/Renderer/worldscan.cpp` (2 of 3), `Code/RwStuff/VisibilityPlugins.cpp` (85 of 89), `Code/Renderer/weather.cpp` (13 of 17). Headers under `src/` are hand-written and partial.
+  `Code/Event/Events.cpp`, `Code/Audio/AESoundManager.cpp`, `Code/Control/roadblocks.cpp` (5 of 8), `Code/Renderer/worldscan.cpp` (2 of 3), `Code/RwStuff/VisibilityPlugins.cpp` (85 of 89), `Code/Renderer/weather.cpp` (13 of 17), `Code/Audio/AEAudioEnvironment.cpp` (3 of 6). Headers under `src/` are hand-written and partial.
 - **Progress reporting:** `make report` writes `build/report.json` (`tools/report.py`). CI
   (`.github/workflows/build.yml`) builds, compares and, on `main`, uploads it as the `armv7_report` artifact for
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
