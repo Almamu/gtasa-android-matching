@@ -165,7 +165,8 @@ void WaterCreature_c::Update(float deltaTime)
     else
     {
         bool8 changedDir = false;
-        if (!m_processingCollision && !m_speedBurstMult && CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < creatureInfo.turnFreq)
+        if (!m_processingCollision && !m_speedBurstMult &&
+            CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < creatureInfo.turnFreq)
         {
             m_targetHeading = CGeneral::GetRandomNumberInRange(-PI, PI);
             changedDir = true;
@@ -180,7 +181,8 @@ void WaterCreature_c::Update(float deltaTime)
             CColPoint colPoint;
             CEntity *pEntity;
 
-            if (CWorld::ProcessLineOfSight(currPos, collCheckPos, colPoint, pEntity, true, false, false, false, false, false, false, false))
+            if (CWorld::ProcessLineOfSight(currPos, collCheckPos, colPoint, pEntity, true, false, false, false, false,
+                                           false, false, false))
             {
                 CVector targetDir = colPoint.GetNormal();
                 float heading = CGeneral::GetRadianAngleBetweenPoints(targetDir.x, targetDir.y, 0.0f, 0.0f);
@@ -347,7 +349,8 @@ void WaterCreatureManager_c::Update(float deltaTime)
                         if (CanAddWaterCreatureAtPos(id, creaturePos))
                         {
                             WaterCreatureInfo_t creatureInfo = ms_waterCreatureInfos[id];
-                            int32 randNumToCreate = CGeneral::GetRandomNumberInRange(creatureInfo.minNum, creatureInfo.maxNum);
+                            int32 randNumToCreate =
+                                CGeneral::GetRandomNumberInRange(creatureInfo.minNum, creatureInfo.maxNum);
                             int32 numToCreate = MIN(m_waterCreaturePool.GetNumItems(), randNumToCreate);
                             WaterCreature_c *pLeader = NULL;
 
@@ -494,4 +497,3 @@ int32 WaterCreatureManager_c::TryToFreeUpWaterCreatures(int32 numToFree)
 
     return numFreed;
 }
-

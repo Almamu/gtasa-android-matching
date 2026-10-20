@@ -22,6 +22,7 @@ first for the environment (NixOS: run everything through `direnv exec .`).
 6. **Workarounds**: anything that matches but likely isn't the original's code gets `// FAKEMATCH: <why>` and a
    `cleanup`-labelled issue. Units that don't match go to `wip/`; one or two stubborn same-size functions can go in
    `config/nonmatching.csv`.
-7. **Done**: `make` prints `build/libGTASA.so: identical to the original`; header checks pass; general findings in
+7. **Done**: `make` prints `build/libGTASA.so: identical to the original`; header checks pass; `tools/format.sh`
+   has formatted the files you changed (CI checks it); general findings in
    `docs/headers.md` (or the doc they belong to) and a new `docs/journal/` entry (new symptoms in `docs/symptoms/`, one file each); commit (with the attribution lines
-   the session requires), push, open the PR referencing the issue, then merge it with a merge commit (`docs/workflow.md`).
+   the session requires), push, open the PR referencing the issue, then merge it (squash) once `verify / match` and `verify / format` pass (`docs/workflow.md`).

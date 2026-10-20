@@ -33,11 +33,8 @@ CEntity *CGlass::apEntitiesToBeRendered[32];
 CFallingGlassPane CGlass::aGlassPanes[45];
 
 static float CoorsWithTriangle[30] = {
-    0.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.5f,
-    0.0f, 1.0f, 1.0f, 1.0f, 0.4f, 0.5f,
-    0.0f, 0.0f, 0.4f, 0.5f, 0.7f, 0.0f,
-    0.7f, 0.0f, 0.4f, 0.5f, 1.0f, 1.0f,
-    0.7f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 0.4f, 0.5f, 0.0f, 0.0f, 0.4f,
+    0.5f, 0.7f, 0.0f, 0.7f, 0.0f, 0.4f, 0.5f, 1.0f, 1.0f, 0.7f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f,
 };
 
 float CentersWithTriangle[10];
@@ -62,8 +59,12 @@ void CGlass::Init()
 
     for (Segment = 0; Segment < 5; Segment++)
     {
-        CenterX = (CoorsWithTriangle[Segment * 6] + CoorsWithTriangle[Segment * 6 + 2] + CoorsWithTriangle[Segment * 6 + 4]) / 3.0f;
-        CenterY = (CoorsWithTriangle[Segment * 6 + 1] + CoorsWithTriangle[Segment * 6 + 3] + CoorsWithTriangle[Segment * 6 + 5]) / 3.0f;
+        CenterX =
+            (CoorsWithTriangle[Segment * 6] + CoorsWithTriangle[Segment * 6 + 2] + CoorsWithTriangle[Segment * 6 + 4]) /
+            3.0f;
+        CenterY = (CoorsWithTriangle[Segment * 6 + 1] + CoorsWithTriangle[Segment * 6 + 3] +
+                   CoorsWithTriangle[Segment * 6 + 5]) /
+                  3.0f;
 
         CentersWithTriangle[Segment * 2] = CenterX;
         CentersWithTriangle[Segment * 2 + 1] = CenterY;
@@ -137,10 +138,9 @@ void CGlass::Render()
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                     (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                                        CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                                        CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
+    RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
+                                                               CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
+                                                               CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
@@ -255,12 +255,18 @@ void CFallingGlassPane::Render()
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered], Alpha, Alpha, Alpha, Alpha);
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 1], Alpha, Alpha, Alpha, Alpha);
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 2], Alpha, Alpha, Alpha, Alpha);
-        RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered], CoorsWithTriangle[TriangleType * 6] * 4.0f * ScaleShatteredTexture);
-        RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered], CoorsWithTriangle[TriangleType * 6 + 1] * 4.0f * ScaleShatteredTexture);
-        RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 1], CoorsWithTriangle[TriangleType * 6 + 2] * 4.0f * ScaleShatteredTexture);
-        RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 1], CoorsWithTriangle[TriangleType * 6 + 3] * 4.0f * ScaleShatteredTexture);
-        RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 2], CoorsWithTriangle[TriangleType * 6 + 4] * 4.0f * ScaleShatteredTexture);
-        RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 2], CoorsWithTriangle[TriangleType * 6 + 5] * 4.0f * ScaleShatteredTexture);
+        RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered],
+                         CoorsWithTriangle[TriangleType * 6] * 4.0f * ScaleShatteredTexture);
+        RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered],
+                         CoorsWithTriangle[TriangleType * 6 + 1] * 4.0f * ScaleShatteredTexture);
+        RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 1],
+                         CoorsWithTriangle[TriangleType * 6 + 2] * 4.0f * ScaleShatteredTexture);
+        RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 1],
+                         CoorsWithTriangle[TriangleType * 6 + 3] * 4.0f * ScaleShatteredTexture);
+        RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 2],
+                         CoorsWithTriangle[TriangleType * 6 + 4] * 4.0f * ScaleShatteredTexture);
+        RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 2],
+                         CoorsWithTriangle[TriangleType * 6 + 5] * 4.0f * ScaleShatteredTexture);
 
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered], Coors1.x, Coors1.y, Coors1.z);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStoredShattered + 1], Coors2.x, Coors2.y, Coors2.z);
@@ -351,17 +357,21 @@ void CGlass::GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CV
                     pNewPane->Matrix.GetForward().z = Temp.z;
 
                     pNewPane->Matrix.GetTranslate().x =
-                        BaseCoors.x + UpVec.x / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
+                        BaseCoors.x +
+                        UpVec.x / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
                         SideVec.x / SideLength * (SideAlongVector + SideScale * CentersWithTriangle[Segment * 2]);
                     pNewPane->Matrix.GetTranslate().y =
-                        BaseCoors.y + UpVec.y / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
+                        BaseCoors.y +
+                        UpVec.y / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
                         SideVec.y / SideLength * (SideAlongVector + SideScale * CentersWithTriangle[Segment * 2]);
                     pNewPane->Matrix.GetTranslate().z =
-                        BaseCoors.z + UpVec.z / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
+                        BaseCoors.z +
+                        UpVec.z / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
                         SideVec.z / SideLength * (SideAlongVector + SideScale * CentersWithTriangle[Segment * 2]);
 
-                    pNewPane->MoveSpeed = InitialSpeed + CVector(((CGeneral::GetRandomNumber() & 127) - 64) * 0.0015f,
-                                                                 ((CGeneral::GetRandomNumber() & 127) - 64) * 0.0015f, 0.0f);
+                    pNewPane->MoveSpeed =
+                        InitialSpeed + CVector(((CGeneral::GetRandomNumber() & 127) - 64) * 0.0015f,
+                                               ((CGeneral::GetRandomNumber() & 127) - 64) * 0.0015f, 0.0f);
 
                     if (ExplodingForce != 0.0f)
                     {
@@ -376,15 +386,16 @@ void CGlass::GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CV
 
                     switch (TypeOfAccident)
                     {
-                        case 0:
-                        case 2:
-                            pNewPane->TimeOfActivation = CTimer::GetTimeInMilliseconds();
-                            break;
+                    case 0:
+                    case 2:
+                        pNewPane->TimeOfActivation = CTimer::GetTimeInMilliseconds();
+                        break;
 
-                        case 1:
-                            pNewPane->TimeOfActivation =
-                                CTimer::GetTimeInMilliseconds() + (pNewPane->Matrix.GetTranslate() - CollisionPoint).Magnitude() * 100.0f;
-                            break;
+                    case 1:
+                        pNewPane->TimeOfActivation =
+                            CTimer::GetTimeInMilliseconds() +
+                            (pNewPane->Matrix.GetTranslate() - CollisionPoint).Magnitude() * 100.0f;
+                        break;
                     }
 
                     pNewPane->GroundZ = OurGroundZ;
@@ -418,7 +429,9 @@ UInt8 CGlass::CalcAlphaWithNormal(CVector *pNormal)
     LightDir = CVector(0.57f, 0.57f, -0.57f);
     DotProductToSun = DotProduct(LookDir, LightDir);
 
-    return DotProductToSun * DotProductToSun * DotProductToSun * DotProductToSun * DotProductToSun * DotProductToSun * 235.0f + 20.0f;
+    return DotProductToSun * DotProductToSun * DotProductToSun * DotProductToSun * DotProductToSun * DotProductToSun *
+               235.0f +
+           20.0f;
 }
 
 void CGlass::RenderHiLightPolys()
@@ -448,9 +461,11 @@ void CGlass::RenderShatteredPolys()
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 
-        if (RwIm3DTransform(&TempVertexBuffer.m_3d[1024], TempBufferVerticesStoredShattered - 1024, NULL, rwIM3D_VERTEXUV))
+        if (RwIm3DTransform(&TempVertexBuffer.m_3d[1024], TempBufferVerticesStoredShattered - 1024, NULL,
+                            rwIM3D_VERTEXUV))
         {
-            RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, &TempBufferRenderIndexList[2048], TempBufferIndicesStoredShattered - 2048);
+            RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, &TempBufferRenderIndexList[2048],
+                                         TempBufferIndicesStoredShattered - 2048);
             RwIm3DEnd();
         }
 
@@ -467,9 +482,11 @@ void CGlass::RenderReflectionPolys()
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 
-        if (RwIm3DTransform(&TempVertexBuffer.m_3d[1536], TempBufferVerticesStoredReflection - 1536, NULL, rwIM3D_VERTEXUV))
+        if (RwIm3DTransform(&TempVertexBuffer.m_3d[1536], TempBufferVerticesStoredReflection - 1536, NULL,
+                            rwIM3D_VERTEXUV))
         {
-            RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, &TempBufferRenderIndexList[3072], TempBufferIndicesStoredReflection - 3072);
+            RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, &TempBufferRenderIndexList[3072],
+                                         TempBufferIndicesStoredReflection - 3072);
             RwIm3DEnd();
         }
 
@@ -527,15 +544,15 @@ void CGlass::WindowRespondsToCollision(CEntity *pEntity, float ImpulsMagnitude, 
         {
             AudioEngine.ReportGlassCollisionEvent(126, pEntity->GetPosition());
 
-            GeneratePanesForWindow(0, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed, CollisionCoors,
-                                   0.1f, pObject->m_nObjectFlags.bGlassShattered, bExplosion, 1, false);
+            GeneratePanesForWindow(0, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed,
+                                   CollisionCoors, 0.1f, pObject->m_nObjectFlags.bGlassShattered, bExplosion, 1, false);
         }
         else
         {
             AudioEngine.ReportGlassCollisionEvent(126, pEntity->GetPosition());
 
-            GeneratePanesForWindow(1, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed, CollisionCoors,
-                                   0.1f, pObject->m_nObjectFlags.bGlassShattered, bExplosion, 1, false);
+            GeneratePanesForWindow(1, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, OtherGuysSpeed,
+                                   CollisionCoors, 0.1f, pObject->m_nObjectFlags.bGlassShattered, bExplosion, 1, false);
         }
     }
 
@@ -658,12 +675,18 @@ void CGlass::CarWindscreenShatters(CVehicle *pVehicle, bool bExplosion)
     Coors[4] = pVehicle->GetMatrix() * Coors[4];
     Coors[5] = pVehicle->GetMatrix() * Coors[5];
 
-    fUpDotProd[0] = DotProduct(Coors[0], vecUp); fSideDotProd[0] = DotProduct(Coors[0], vecSide);
-    fUpDotProd[1] = DotProduct(Coors[1], vecUp); fSideDotProd[1] = DotProduct(Coors[1], vecSide);
-    fUpDotProd[2] = DotProduct(Coors[2], vecUp); fSideDotProd[2] = DotProduct(Coors[2], vecSide);
-    fUpDotProd[3] = DotProduct(Coors[3], vecUp); fSideDotProd[3] = DotProduct(Coors[3], vecSide);
-    fUpDotProd[4] = DotProduct(Coors[4], vecUp); fSideDotProd[4] = DotProduct(Coors[4], vecSide);
-    fUpDotProd[5] = DotProduct(Coors[5], vecUp); fSideDotProd[5] = DotProduct(Coors[5], vecSide);
+    fUpDotProd[0] = DotProduct(Coors[0], vecUp);
+    fSideDotProd[0] = DotProduct(Coors[0], vecSide);
+    fUpDotProd[1] = DotProduct(Coors[1], vecUp);
+    fSideDotProd[1] = DotProduct(Coors[1], vecSide);
+    fUpDotProd[2] = DotProduct(Coors[2], vecUp);
+    fSideDotProd[2] = DotProduct(Coors[2], vecSide);
+    fUpDotProd[3] = DotProduct(Coors[3], vecUp);
+    fSideDotProd[3] = DotProduct(Coors[3], vecSide);
+    fUpDotProd[4] = DotProduct(Coors[4], vecUp);
+    fSideDotProd[4] = DotProduct(Coors[4], vecSide);
+    fUpDotProd[5] = DotProduct(Coors[5], vecUp);
+    fSideDotProd[5] = DotProduct(Coors[5], vecSide);
 
     float fMinDotProdTotal = fUpDotProd[0] + fSideDotProd[0];
     float fMaxUpDotProd = fUpDotProd[0];
@@ -687,10 +710,10 @@ void CGlass::CarWindscreenShatters(CVehicle *pVehicle, bool bExplosion)
 
     AudioEngine.ReportGlassCollisionEvent(126, pVehicle->GetPosition());
 
-    GeneratePanesForWindow(2, Coors[nMinDotProdIndex], vecUp * fMaxUpDotProd, vecSide * fMaxSideDotProd,
-                           pVehicle->m_vecMoveSpeed,
-                           Coors[nMinDotProdIndex] + vecUp * (fMaxUpDotProd * 0.5f) + vecSide * (fMaxSideDotProd * 0.5f), 0.1f,
-                           false, false, 2, true);
+    GeneratePanesForWindow(
+        2, Coors[nMinDotProdIndex], vecUp * fMaxUpDotProd, vecSide * fMaxSideDotProd, pVehicle->m_vecMoveSpeed,
+        Coors[nMinDotProdIndex] + vecUp * (fMaxUpDotProd * 0.5f) + vecSide * (fMaxSideDotProd * 0.5f), 0.1f, false,
+        false, 2, true);
 }
 
 bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float CoorsZ)
@@ -719,8 +742,10 @@ bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float Coor
             CSector &sector = CWorld::GetSector(LoopX, LoopY);
             CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
 
-            FindWindowSectorList(rsector.GetOverlapObjectPtrList(), &ClosestDist, &pNearestGlassEnt, CoorsX, CoorsY, CoorsZ);
-            FindWindowSectorList(sector.GetOverlapDummyPtrList(), &ClosestDist, &pNearestGlassEnt, CoorsX, CoorsY, CoorsZ);
+            FindWindowSectorList(rsector.GetOverlapObjectPtrList(), &ClosestDist, &pNearestGlassEnt, CoorsX, CoorsY,
+                                 CoorsZ);
+            FindWindowSectorList(sector.GetOverlapDummyPtrList(), &ClosestDist, &pNearestGlassEnt, CoorsX, CoorsY,
+                                 CoorsZ);
         }
     }
 
@@ -729,7 +754,7 @@ bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY, float Coor
 }
 
 void CGlass::FindWindowSectorList(CPtrList &list, float *pClosestDist, CEntity **ppNearestGlassEnt, float CoorsX,
-                                         float CoorsY, float CoorsZ)
+                                  float CoorsY, float CoorsZ)
 {
     CPtrNode *pNode;
     float Distance;
@@ -841,8 +866,9 @@ void CGlass::BreakGlassPhysically(CVector Coors, float Radius)
 
                         AudioEngine.ReportGlassCollisionEvent(126, pObject->GetPosition());
 
-                        GeneratePanesForWindow(1, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base, CVector(0.0f, 0.0f, 0.0f),
-                                               Coors, 0.1f, pObject->m_nObjectFlags.bGlassShattered, false, 1, false);
+                        GeneratePanesForWindow(1, Base, CVector(0.0f, 0.0f, MaxZ - MinZ), Point1 - Base,
+                                               CVector(0.0f, 0.0f, 0.0f), Coors, 0.1f,
+                                               pObject->m_nObjectFlags.bGlassShattered, false, 1, false);
 
                         pObject->m_nObjectFlags.bGlassBrokenAltogether = true;
                         pObject->m_nFlags.bUsesCollision = false;

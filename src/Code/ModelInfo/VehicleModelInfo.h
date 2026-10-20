@@ -272,7 +272,10 @@ public:
     int32 ChooseComponent();
     int32 ChooseSecondComponent();
     static int32 GetMaximumNumberOfPassengersFromNumberOfDoors(int32 model_index);
-    bool IsCompDamageModelAvailable(uint32 nCompIndex) { return (m_pStructure->m_nFlagDamageModelsAvailable & (1 << nCompIndex)) != 0; }
+    bool IsCompDamageModelAvailable(uint32 nCompIndex)
+    {
+        return (m_pStructure->m_nFlagDamageModelsAvailable & (1 << nCompIndex)) != 0;
+    }
     static void LoadVehicleColours();
     static void DeleteVehicleColourTextures();
     static RwRGBA &GetVehicleColour(int32 col) { return ms_vehicleColourTable[col]; }

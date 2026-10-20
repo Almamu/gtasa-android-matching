@@ -54,7 +54,8 @@ static RwInt32 PipelineStreamGetSize(const void *pData, RwInt32 offset, RwInt32 
 
 RwBool PipelinePluginAttach()
 {
-    gPluginOffset = RpAtomicRegisterPlugin(sizeof(uint32), rwID_PIPELINEPLUGIN, PipelineConstructor, NULL, PipelineCopy);
+    gPluginOffset =
+        RpAtomicRegisterPlugin(sizeof(uint32), rwID_PIPELINEPLUGIN, PipelineConstructor, NULL, PipelineCopy);
 
     if (gPluginOffset != -1)
     {

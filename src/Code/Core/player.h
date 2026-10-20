@@ -188,8 +188,10 @@ public:
     void Clear();
     void Process(Int32 PlayerNumber);
     bool IsPlayerInRemoteMode();
-    void FindClosestCarSectorList(CPtrList &list, CPed *pPed, float MinX, float MinY, float MaxX, float MaxY, float *pCloseness, CVehicle **ppClosestVehicle);
-    void EvaluateCarPosition(CEntity *pEntity, CPed *pPed, float Distance, float *pCloseness, CVehicle **ppClosestVehicle);
+    void FindClosestCarSectorList(CPtrList &list, CPed *pPed, float MinX, float MinY, float MaxX, float MaxY,
+                                  float *pCloseness, CVehicle **ppClosestVehicle);
+    void EvaluateCarPosition(CEntity *pEntity, CPed *pPed, float Distance, float *pCloseness,
+                             CVehicle **ppClosestVehicle);
     CObject *FindObjectToSteal(CPed *pPed);
     CVector GetSpeed();
     CVector GetPos();

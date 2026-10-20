@@ -20,7 +20,8 @@ struct rwVectorGlobals
     rwVectorsMultFn multVectors;
 };
 
-RwBool _rwVectorSetMultFn(rwVectorMultFn multPoint, rwVectorsMultFn multPoints, rwVectorMultFn multVector, rwVectorsMultFn multVectors);
+RwBool _rwVectorSetMultFn(rwVectorMultFn multPoint, rwVectorsMultFn multPoints, rwVectorMultFn multVector,
+                          rwVectorsMultFn multVectors);
 RwReal _rwV3dNormalize(RwV3d *out, const RwV3d *in);
 RwReal RwV3dNormalize(RwV3d *out, const RwV3d *in);
 RwReal RwV3dLength(const RwV3d *in);

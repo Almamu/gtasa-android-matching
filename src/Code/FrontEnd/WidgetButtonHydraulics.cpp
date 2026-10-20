@@ -90,74 +90,73 @@ void CWidgetButtonHydraulics::Update()
 
     if (IsTouched(NULL) || nLastTouch != -1)
     {
-
-    if (!bAnchorSet)
-    {
-        nLastTouch = m_nTouchIndex;
-        vCurrAnchor = m_RectScreen.GetCenter();
-        bAnchorSet = true;
-    }
-
-    if (CMaths::Abs(CTouchInterface::GetTouchDelta(nLastTouch).x) > 2.5f ||
-        CMaths::Abs(CTouchInterface::GetTouchDelta(nLastTouch).y) > 2.5f)
-        bMovementDetected = true;
-
-    if (IsTouched(NULL) != true || bMovementDetected == true)
-    {
-        vCurrPoint.x = CTouchInterface::GetTouchPosition(nLastTouch).x;
-        vCurrPoint.y = CTouchInterface::GetTouchPosition(nLastTouch).y;
-
-        CVector2D vDir = vCurrPoint - vCurrAnchor;
-
-        static float fOldAngle;
-        static float fSameAngleTimer;
-
-        fRadians = CMaths::ATan2(-vDir.x, vDir.y);
-
-        float fAngle = fRadians * 180.0f / PI;
-
-        if (fOldAngle != fAngle)
+        if (!bAnchorSet)
         {
-            fOldAngle = fAngle;
-            fSameAngleTimer = 0.0f;
-        }
-        else
-        {
-            fSameAngleTimer += CTimer::GetTimeStepInSeconds();
-
-            if (fSameAngleTimer > 2.0f)
-                m_bLocked = true;
+            nLastTouch = m_nTouchIndex;
+            vCurrAnchor = m_RectScreen.GetCenter();
+            bAnchorSet = true;
         }
 
-        if (fAngle < 22.5f && fAngle > -22.5f)
-            m_eHydraulicState = BACK_2_ACTIVE;
-        else if (fAngle > 22.5f && fAngle < 67.5f)
-            m_eHydraulicState = BACK_LEFT_ACTIVE;
-        else if (fAngle > 67.5f && fAngle < 112.5f)
-            m_eHydraulicState = LEFT_2_ACTIVE;
-        else if (fAngle > 112.5f && fAngle < 157.5f)
-            m_eHydraulicState = FRONT_LEFT_ACTIVE;
-        else if (fAngle > 157.5f || fAngle < -157.5f)
-            m_eHydraulicState = FRONT_2_ACTIVE;
-        else if (fAngle > -157.5f && fAngle < -112.5f)
-            m_eHydraulicState = FRONT_RIGHT_ACTIVE;
-        else if (fAngle > -112.5f && fAngle < -67.5f)
-            m_eHydraulicState = RIGHT_2_ACTIVE;
-        else if (fAngle > -67.5f && fAngle < -22.5f)
-            m_eHydraulicState = BACK_RIGHT_ACTIVE;
-    }
+        if (CMaths::Abs(CTouchInterface::GetTouchDelta(nLastTouch).x) > 2.5f ||
+            CMaths::Abs(CTouchInterface::GetTouchDelta(nLastTouch).y) > 2.5f)
+            bMovementDetected = true;
 
-    if (!IsTouched(NULL))
-    {
-        if (!CTouchInterface::IsTouchDown(nLastTouch))
+        if (IsTouched(NULL) != true || bMovementDetected == true)
         {
-            if (!m_bLocked)
-                m_eHydraulicState = INACTIVE;
+            vCurrPoint.x = CTouchInterface::GetTouchPosition(nLastTouch).x;
+            vCurrPoint.y = CTouchInterface::GetTouchPosition(nLastTouch).y;
 
-            bAnchorSet = false;
-            bMovementDetected = false;
-            nLastTouch = -1;
+            CVector2D vDir = vCurrPoint - vCurrAnchor;
+
+            static float fOldAngle;
+            static float fSameAngleTimer;
+
+            fRadians = CMaths::ATan2(-vDir.x, vDir.y);
+
+            float fAngle = fRadians * 180.0f / PI;
+
+            if (fOldAngle != fAngle)
+            {
+                fOldAngle = fAngle;
+                fSameAngleTimer = 0.0f;
+            }
+            else
+            {
+                fSameAngleTimer += CTimer::GetTimeStepInSeconds();
+
+                if (fSameAngleTimer > 2.0f)
+                    m_bLocked = true;
+            }
+
+            if (fAngle < 22.5f && fAngle > -22.5f)
+                m_eHydraulicState = BACK_2_ACTIVE;
+            else if (fAngle > 22.5f && fAngle < 67.5f)
+                m_eHydraulicState = BACK_LEFT_ACTIVE;
+            else if (fAngle > 67.5f && fAngle < 112.5f)
+                m_eHydraulicState = LEFT_2_ACTIVE;
+            else if (fAngle > 112.5f && fAngle < 157.5f)
+                m_eHydraulicState = FRONT_LEFT_ACTIVE;
+            else if (fAngle > 157.5f || fAngle < -157.5f)
+                m_eHydraulicState = FRONT_2_ACTIVE;
+            else if (fAngle > -157.5f && fAngle < -112.5f)
+                m_eHydraulicState = FRONT_RIGHT_ACTIVE;
+            else if (fAngle > -112.5f && fAngle < -67.5f)
+                m_eHydraulicState = RIGHT_2_ACTIVE;
+            else if (fAngle > -67.5f && fAngle < -22.5f)
+                m_eHydraulicState = BACK_RIGHT_ACTIVE;
         }
-    }
+
+        if (!IsTouched(NULL))
+        {
+            if (!CTouchInterface::IsTouchDown(nLastTouch))
+            {
+                if (!m_bLocked)
+                    m_eHydraulicState = INACTIVE;
+
+                bAnchorSet = false;
+                bMovementDetected = false;
+                nLastTouch = -1;
+            }
+        }
     }
 }

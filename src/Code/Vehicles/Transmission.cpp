@@ -56,7 +56,9 @@ void cTransmission::InitGearRatios()
     m_GearRatio[1].fChangeDownVelocity = -0.01f;
 }
 
-float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, uint8 &nCurrentGear, float &fGearChangeCount, const float &v, float *pEngineRevs, float *pEngineForce, uint8 nDriveWheelsOnGround, uint8 nFasterCheat)
+float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, uint8 &nCurrentGear,
+                                                float &fGearChangeCount, const float &v, float *pEngineRevs,
+                                                float *pEngineForce, uint8 nDriveWheelsOnGround, uint8 nFasterCheat)
 {
     static float fAcceleration = 0.0f;
     static float fVelocity = 0.0f;
@@ -77,7 +79,8 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
         if (nCurrentGear != 0 || fThrottleSetting > 0.0f)
         {
             nCurrentGear++;
-            return CalculateDriveAcceleration(fThrottleSetting, nCurrentGear, fGearChangeCount, fVelocity, NULL, NULL, 0, 0);
+            return CalculateDriveAcceleration(fThrottleSetting, nCurrentGear, fGearChangeCount, fVelocity, NULL, NULL,
+                                              0, 0);
         }
     }
     else if (nCurrentGear != 0 && fVelocity < m_GearRatio[nCurrentGear].fChangeDownVelocity)
@@ -85,7 +88,8 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
         if (nCurrentGear != 1 || fThrottleSetting < 0.0f)
         {
             nCurrentGear--;
-            return CalculateDriveAcceleration(fThrottleSetting, nCurrentGear, fGearChangeCount, fVelocity, NULL, NULL, 0, 0);
+            return CalculateDriveAcceleration(fThrottleSetting, nCurrentGear, fGearChangeCount, fVelocity, NULL, NULL,
+                                              0, 0);
         }
     }
 
@@ -128,7 +132,10 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
 
         if (!nDriveWheelsOnGround)
         {
-            *pEngineRevs = CMaths::Min(*pEngineRevs + CTimer::GetTimeStep() * (TRANSMISSION_FREE_ACCELERATION * CMaths::Abs(fThrottleSetting)) / m_fEngineInertia, 1.0f);
+            *pEngineRevs = CMaths::Min(
+                *pEngineRevs + CTimer::GetTimeStep() *
+                                   (TRANSMISSION_FREE_ACCELERATION * CMaths::Abs(fThrottleSetting)) / m_fEngineInertia,
+                1.0f);
             *pEngineForce = 0.1f;
         }
         else
@@ -147,7 +154,9 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
             }
             else
             {
-                fNewRevs = (fVelocity - m_GearRatio[nCurrentGear].fChangeDownVelocity) / (m_GearRatio[nCurrentGear].fChangeUpVelocity - m_GearRatio[nCurrentGear].fChangeDownVelocity);
+                fNewRevs =
+                    (fVelocity - m_GearRatio[nCurrentGear].fChangeDownVelocity) /
+                    (m_GearRatio[nCurrentGear].fChangeUpVelocity - m_GearRatio[nCurrentGear].fChangeDownVelocity);
             }
 
             fVal = fNewRevs - *pEngineRevs;
@@ -159,7 +168,8 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
 
             fVal = 1.0f - fVal * m_fEngineInertia;
             // FAKEMATCH: the original selects 1.0f or 0.1f this way (four selects); no plain clamp gives it
-            if (fVal < 0.1f || fVal > 1.0f) fVal = fVal < 0.1f ? (fVal > 1.0f ? 1.0f : 0.1f) : 1.0f;
+            if (fVal < 0.1f || fVal > 1.0f)
+                fVal = fVal < 0.1f ? (fVal > 1.0f ? 1.0f : 0.1f) : 1.0f;
 
             fVal = (1.0f - TRANSMISSION_SMOOTHER_FRAC) * fVal + TRANSMISSION_SMOOTHER_FRAC * *pEngineForce;
 
@@ -173,9 +183,14 @@ float cTransmission::CalculateDriveAcceleration(const float &fThrottleSetting, u
     const float MAX_SPEED_LIMIT_RANGE = 0.05f;
 
     if (m_GearRatio[nCurrentGear].fMaxVelocity < 0.0f && fVelocity < m_GearRatio[nCurrentGear].fMaxVelocity * fCheat)
-        fAcceleration *= 1.0f - CMaths::Min((m_GearRatio[nCurrentGear].fMaxVelocity * fCheat - fVelocity) / MAX_SPEED_LIMIT_RANGE, 1.0f);
-    else if (m_GearRatio[nCurrentGear].fMaxVelocity > 0.0f && fVelocity > m_GearRatio[nCurrentGear].fMaxVelocity * fCheat)
-        fAcceleration *= 1.0f - CMaths::Min((fVelocity - m_GearRatio[nCurrentGear].fMaxVelocity * fCheat) / MAX_SPEED_LIMIT_RANGE, 1.0f);
+        fAcceleration *=
+            1.0f -
+            CMaths::Min((m_GearRatio[nCurrentGear].fMaxVelocity * fCheat - fVelocity) / MAX_SPEED_LIMIT_RANGE, 1.0f);
+    else if (m_GearRatio[nCurrentGear].fMaxVelocity > 0.0f &&
+             fVelocity > m_GearRatio[nCurrentGear].fMaxVelocity * fCheat)
+        fAcceleration *=
+            1.0f -
+            CMaths::Min((fVelocity - m_GearRatio[nCurrentGear].fMaxVelocity * fCheat) / MAX_SPEED_LIMIT_RANGE, 1.0f);
 
     return fAcceleration;
 }

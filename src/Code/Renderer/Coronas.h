@@ -72,8 +72,16 @@ public:
     static void RenderSunReflection();
     static void Init();
     static void Shutdown();
-    static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity, const CVector &Coors, float Size, float Range, UInt8 CoronaType, UInt8 FlareType, UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade, float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow, bool bWhiteCore);
-    static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity, const CVector &Coors, float Size, float Range, RwTexture *pCoronaTex, UInt8 FlareType, UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade, float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow, bool bWhiteCore);
+    static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity,
+                               const CVector &Coors, float Size, float Range, UInt8 CoronaType, UInt8 FlareType,
+                               UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade,
+                               float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow,
+                               bool bWhiteCore);
+    static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity,
+                               const CVector &Coors, float Size, float Range, RwTexture *pCoronaTex, UInt8 FlareType,
+                               UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade,
+                               float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow,
+                               bool bWhiteCore);
     static void UpdateCoronaCoors(UInt32 ID, const CVector &Coors, float Range, float fNormalAngle);
     static void DoSunAndMoon();
     static Int32 NumFreeCoronas();

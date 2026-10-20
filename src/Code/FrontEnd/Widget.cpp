@@ -19,10 +19,22 @@ void CorrectAspect(float &x, float &y, float &width, float &height);
 
 #define RQ_QUEUE4(cmd, a, b, c, d) \
     renderQueue->QueueCommand(cmd); \
-    { auto send = a; renderQueue->QueueData(&send, sizeof(send)); } \
-    { auto send = b; renderQueue->QueueData(&send, sizeof(send)); } \
-    { auto send = c; renderQueue->QueueData(&send, sizeof(send)); } \
-    { auto send = d; renderQueue->QueueData(&send, sizeof(send)); } \
+    { \
+        auto send = a; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
+    { \
+        auto send = b; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
+    { \
+        auto send = c; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
+    { \
+        auto send = d; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
     renderQueue->ApplyQueued();
 
 double CWidget::m_fTime;
@@ -32,14 +44,27 @@ CWidget *CWidget::m_pInitialTouchWidget[4];
 CWidget *CWidget::m_pReleasedWidget[4];
 CWidget *CWidget::m_pSwipedWidget[4];
 CWidget *CWidget::m_pPinchZoomWidget;
-CVector2D CWidget::m_vecTouchAnchor[4] = { CVector2D(0.0f, 0.0f) };
+CVector2D CWidget::m_vecTouchAnchor[4] = {CVector2D(0.0f, 0.0f)};
 float CWidget::SWIPE_DISTANCE = RsGlobal.screenWidth * 0.015f;
 
 CWidget::CWidget(const char *pszSprite, const WidgetPosition &WidgetPos, unsigned int nFlags, HIDMapping Mapping)
-    : m_HIDMapping(Mapping), m_fOriginX(WidgetPos.m_fOriginX), m_fOriginY(WidgetPos.m_fOriginY),
-      m_fScaleX(WidgetPos.m_fScaleX), m_fScaleY(WidgetPos.m_fScaleY), m_fFadeRate(768.0f), m_fExtraPaddingScale(1.0f),
-      m_fTapHoldTime(0.0f), m_bTaphold(true), m_Color(255, 255, 255, 0), m_bEnabled(false), m_bCachedEnabled(false),
-      m_nTouchIndex(0), m_nFrameCount(0), m_nFlags(nFlags), m_fUserData(0.0f), m_pHoldEffect(NULL),
+    : m_HIDMapping(Mapping),
+      m_fOriginX(WidgetPos.m_fOriginX),
+      m_fOriginY(WidgetPos.m_fOriginY),
+      m_fScaleX(WidgetPos.m_fScaleX),
+      m_fScaleY(WidgetPos.m_fScaleY),
+      m_fFadeRate(768.0f),
+      m_fExtraPaddingScale(1.0f),
+      m_fTapHoldTime(0.0f),
+      m_bTaphold(true),
+      m_Color(255, 255, 255, 0),
+      m_bEnabled(false),
+      m_bCachedEnabled(false),
+      m_nTouchIndex(0),
+      m_nFrameCount(0),
+      m_nFlags(nFlags),
+      m_fUserData(0.0f),
+      m_pHoldEffect(NULL),
       m_fHoldEffectPeriod(1.2f)
 {
     if (pszSprite)
@@ -100,15 +125,11 @@ void CWidget::Update()
 
         CorrectAspect(fOriginX, fOriginY, fScaleX, fScaleY);
 
-        m_RectScreen = CRect(fOriginX - fScaleX,
-                             fOriginY - fScaleY,
-                             fOriginX + fScaleX,
-                             fOriginY + fScaleY);
+        m_RectScreen = CRect(fOriginX - fScaleX, fOriginY - fScaleY, fOriginX + fScaleX, fOriginY + fScaleY);
 
-        m_RectPaddedScreen = CRect(fOriginX - fScaleX * m_fExtraPaddingScale,
-                                   fOriginY - fScaleY * m_fExtraPaddingScale,
-                                   fOriginX + fScaleX * m_fExtraPaddingScale,
-                                   fOriginY + fScaleY * m_fExtraPaddingScale);
+        m_RectPaddedScreen =
+            CRect(fOriginX - fScaleX * m_fExtraPaddingScale, fOriginY - fScaleY * m_fExtraPaddingScale,
+                  fOriginX + fScaleX * m_fExtraPaddingScale, fOriginY + fScaleY * m_fExtraPaddingScale);
     }
     else
     {
@@ -304,12 +325,13 @@ bool CWidget::CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPa
 
     if (m_nFlags & 1)
     {
-        CVector2D vecClickDistance = CVector2D(m_fOriginX * (RsGlobal.screenWidth / 640.0f),
-                                               m_fOriginY * (RsGlobal.screenHeight / 448.0f)) -
-                                     vecCoords;
+        CVector2D vecClickDistance =
+            CVector2D(m_fOriginX * (RsGlobal.screenWidth / 640.0f), m_fOriginY * (RsGlobal.screenHeight / 448.0f)) -
+            vecCoords;
 
         if (vecClickDistance.Magnitude() <
-            (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) * (RsGlobal.screenWidth / 640.0f))
+            (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) *
+                (RsGlobal.screenWidth / 640.0f))
             bInside = true;
     }
     // FAKEMATCH: the copies of vecCoords make both coordinates load before the branch, as in the original (#275)
@@ -383,7 +405,7 @@ void CWidget::OnInitialTouch()
 float CWidget::GetPinchDistance()
 {
     CWidget *pWidget = m_pPinchZoomWidget;
-    int nActiveTouches[2] = { -1, -1 };
+    int nActiveTouches[2] = {-1, -1};
 
     for (unsigned int i = 0; i < 4; i++)
     {

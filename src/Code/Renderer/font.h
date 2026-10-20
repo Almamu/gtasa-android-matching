@@ -107,7 +107,8 @@ public:
     static float GetCharacterSizeFromScript(GxtChar Character);
     static float GetCharacterSize(GxtChar Character, bool fromRenderState);
     static float GetStringWidth(GxtChar *pInCharacters, bool8 bIncludeSpaces, bool8 bUsingWithScriptValues);
-    static float GetStringWidth(GxtChar *pCharacters, bool8 bIncludeSpaces, bool8 bUsingWithScriptValues, bool8 isAscii);
+    static float GetStringWidth(GxtChar *pCharacters, bool8 bIncludeSpaces, bool8 bUsingWithScriptValues,
+                                bool8 isAscii);
     static float GetHeight(bool UseRenderState);
     static float ComputeHeight(float fHeight);
     static GxtChar *GetNextSpace(GxtChar *pCharacters);

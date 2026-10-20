@@ -53,165 +53,158 @@ void DoGameState()
 
     switch (gGameState)
     {
-        case 0:
+    case 0:
+    {
+        gMobileMenu.Initialize();
+
+        gGameState = 5;
+
+        break;
+    }
+
+    case 1:
+    {
+        gGameState = 2;
+
+        break;
+    }
+
+    case 2:
+    {
+        CPad::UpdatePads();
+
+        if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() || CPad::GetPad(0)->NewState.CheckForInput() ||
+            CPad::GetPad(0)->GetLeftMouseButtonJustDown() || CPad::GetPad(0)->GetReturnJustDown() ||
+            CPad::GetPad(0)->GetKeyJustDown(' ') || CPad::GetPad(0)->GetAltJustDown() ||
+            CPad::GetPad(0)->GetTabJustDown())
         {
-            gMobileMenu.Initialize();
+            gGameState++;
+        }
 
-            gGameState = 5;
+        break;
+    }
 
+    case 3:
+    {
+        gGameState = 4;
+
+        break;
+    }
+
+    case 4:
+    {
+        CPad::UpdatePads();
+
+        if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() || CPad::GetPad(0)->NewState.CheckForInput() ||
+            CPad::GetPad(0)->GetLeftMouseButtonJustDown() || CPad::GetPad(0)->GetReturnJustDown() ||
+            CPad::GetPad(0)->GetKeyJustDown(' ') || CPad::GetPad(0)->GetAltJustDown() ||
+            CPad::GetPad(0)->GetTabJustDown())
+        {
+            gGameState++;
+        }
+
+        break;
+    }
+
+    case 5:
+    {
+        if (!CGame::InitialiseEssentialsAfterRW())
+        {
+            RsGlobal.quit = TRUE;
+        }
+
+        CGame::InitialiseCoreDataAfterRW();
+
+        gGameState = 6;
+
+        CheckAniso();
+
+        break;
+    }
+
+    case 6:
+    {
+        needsDownload = NeedsAmazonDownload();
+
+        if (!needsDownload)
+        {
+            gMobileMenu.InitForTitle();
+        }
+        else
+        {
+            gMobileMenu.InitForDownload();
+        }
+
+        SkipBankLoader = 0;
+        gGameState = 7;
+
+        SendLanguageToSC();
+
+        break;
+    }
+
+    case 7:
+    {
+        RsGlobal.maxFPS = 30;
+
+        RsEventHandler(rsFRONTENDIDLE, NULL);
+
+        if (needsDownload)
+        {
+            needsDownload = ProcessDataDownload();
+        }
+
+        if (!gMobileMenu.WantsToLoad)
+        {
             break;
         }
+    }
 
-        case 1:
+    case 8:
+    {
+        AudioEngine.StartLoadingTune();
+
+        CLoadingScreen::DoPCScreenChange(0, 1);
+
+        if (gMobileMenu.WantsToLoad)
         {
-            gGameState = 2;
-
-            break;
+            CLoadingScreen::SetChunksToLoad(30, true);
         }
 
-        case 2:
+        InitialiseGame();
+
+        gGameState = 9;
+        FrontEndMenuManager.m_MainMenu = false;
+
+        AudioEngine.InitialisePostLoading();
+
+        if (!gMobileMenu.WantsToLoad)
         {
-            CPad::UpdatePads();
-
-            if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() ||
-                CPad::GetPad(0)->NewState.CheckForInput() ||
-                CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
-                CPad::GetPad(0)->GetReturnJustDown() ||
-                CPad::GetPad(0)->GetKeyJustDown(' ') ||
-                CPad::GetPad(0)->GetAltJustDown() ||
-                CPad::GetPad(0)->GetTabJustDown())
-            {
-                gGameState++;
-            }
-
-            break;
+            CLoadingScreen::Shutdown(false);
         }
 
-        case 3:
-        {
-            gGameState = 4;
+        break;
+    }
 
-            break;
+    case 9:
+    {
+        RsGlobal.maxFPS = (!gMobileMenu.IsActive() && MobileSettings::Get(MS_FrameLimiter)) ? 20 : 30;
+
+        float microsecondsPassed = CTimer::GetCurrentTimeInCycles() / (CTimer::GetCyclesPerMillisecond() * 0.001f);
+
+        if (RwInitialized && microsecondsPassed > 1000000.0f / RsGlobal.maxFPS)
+        {
+            UpdateInput();
+
+            RsEventHandler(rsIDLE, (void *)TRUE);
+        }
+        else
+        {
+            OS_ThreadSleep(100);
         }
 
-        case 4:
-        {
-            CPad::UpdatePads();
-
-            if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() ||
-                CPad::GetPad(0)->NewState.CheckForInput() ||
-                CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
-                CPad::GetPad(0)->GetReturnJustDown() ||
-                CPad::GetPad(0)->GetKeyJustDown(' ') ||
-                CPad::GetPad(0)->GetAltJustDown() ||
-                CPad::GetPad(0)->GetTabJustDown())
-            {
-                gGameState++;
-            }
-
-            break;
-        }
-
-        case 5:
-        {
-            if (!CGame::InitialiseEssentialsAfterRW())
-            {
-                RsGlobal.quit = TRUE;
-            }
-
-            CGame::InitialiseCoreDataAfterRW();
-
-            gGameState = 6;
-
-            CheckAniso();
-
-            break;
-        }
-
-        case 6:
-        {
-            needsDownload = NeedsAmazonDownload();
-
-            if (!needsDownload)
-            {
-                gMobileMenu.InitForTitle();
-            }
-            else
-            {
-                gMobileMenu.InitForDownload();
-            }
-
-            SkipBankLoader = 0;
-            gGameState = 7;
-
-            SendLanguageToSC();
-
-            break;
-        }
-
-        case 7:
-        {
-            RsGlobal.maxFPS = 30;
-
-            RsEventHandler(rsFRONTENDIDLE, NULL);
-
-            if (needsDownload)
-            {
-                needsDownload = ProcessDataDownload();
-            }
-
-            if (!gMobileMenu.WantsToLoad)
-            {
-                break;
-            }
-        }
-
-        case 8:
-        {
-            AudioEngine.StartLoadingTune();
-
-            CLoadingScreen::DoPCScreenChange(0, 1);
-
-            if (gMobileMenu.WantsToLoad)
-            {
-                CLoadingScreen::SetChunksToLoad(30, true);
-            }
-
-            InitialiseGame();
-
-            gGameState = 9;
-            FrontEndMenuManager.m_MainMenu = false;
-
-            AudioEngine.InitialisePostLoading();
-
-            if (!gMobileMenu.WantsToLoad)
-            {
-                CLoadingScreen::Shutdown(false);
-            }
-
-            break;
-        }
-
-        case 9:
-        {
-            RsGlobal.maxFPS = (!gMobileMenu.IsActive() && MobileSettings::Get(MS_FrameLimiter)) ? 20 : 30;
-
-            float microsecondsPassed =
-                CTimer::GetCurrentTimeInCycles() / (CTimer::GetCyclesPerMillisecond() * 0.001f);
-
-            if (RwInitialized && microsecondsPassed > 1000000.0f / RsGlobal.maxFPS)
-            {
-                UpdateInput();
-
-                RsEventHandler(rsIDLE, (void *)TRUE);
-            }
-            else
-            {
-                OS_ThreadSleep(100);
-            }
-
-            break;
-        }
+        break;
+    }
     }
 
     if (!WasForegroundApp)
@@ -314,12 +307,11 @@ bool SaveGameForPause(eSaveTypes state, char *Scriptname)
         saveSlot = 8;
     }
 
-    if (gGameState == 9 &&
-        (state == eCheckpointSave || state == eStartmissionSave ||
-         (state == eOddjobSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-         (state == eAutoSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-         (state == eTeminateSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
-         (state == eExitSave && !CTheScripts::bAlreadyRunningAMissionScript)))
+    if (gGameState == 9 && (state == eCheckpointSave || state == eStartmissionSave ||
+                            (state == eOddjobSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
+                            (state == eAutoSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
+                            (state == eTeminateSave && !CTheScripts::bAlreadyRunningAMissionScript) ||
+                            (state == eExitSave && !CTheScripts::bAlreadyRunningAMissionScript)))
     {
         if (state == eCheckpointSave || state == eOddjobSave)
         {

@@ -134,7 +134,8 @@ void CRoadBlocks::GenerateRoadBlocks()
                                             pNode->GetCoors() + Reservation * VecAlongRoadBlock, false);
                                         CreateRoadBlockBetween2Points(
                                             pNode->GetCoors() - Reservation * VecAlongRoadBlock,
-                                            pNode->GetCoors() - (Reservation + Width * 0.5f) * VecAlongRoadBlock, false);
+                                            pNode->GetCoors() - (Reservation + Width * 0.5f) * VecAlongRoadBlock,
+                                            false);
                                     }
                                     else
                                     {
@@ -155,23 +156,29 @@ void CRoadBlocks::GenerateRoadBlocks()
 
                                                     if (DiffY > -30.0f && DiffY < 30.0f)
                                                     {
-                                                        if (GetRoadBlockNodeInfo(Node2, Width2, VecAlongRoadBlock2) == true &&
+                                                        if (GetRoadBlockNodeInfo(Node2, Width2, VecAlongRoadBlock2) ==
+                                                                true &&
                                                             Width == Width2 &&
-                                                            CMaths::Abs(DotProduct(VecAlongRoadBlock, VecAlongRoadBlock2)) > 0.7f)
+                                                            CMaths::Abs(DotProduct(VecAlongRoadBlock,
+                                                                                   VecAlongRoadBlock2)) > 0.7f)
                                                         {
                                                             v1 = pNode->GetCoors() + CVector(0.0f, 0.0f, 1.0f);
                                                             v2 = pNode2->GetCoors() + CVector(0.0f, 0.0f, 1.0f);
 
-                                                            if (!CWorld::ProcessLineOfSight(v1, v2, TestColPoint, pEntity, true,
-                                                                                            false, false, false, false, false,
-                                                                                            false, false))
+                                                            if (!CWorld::ProcessLineOfSight(
+                                                                    v1, v2, TestColPoint, pEntity, true, false, false,
+                                                                    false, false, false, false, false))
                                                             {
-                                                                VecAlongRoadBlock = pNode2->GetCoors() - pNode->GetCoors();
+                                                                VecAlongRoadBlock =
+                                                                    pNode2->GetCoors() - pNode->GetCoors();
                                                                 VecAlongRoadBlock.Normalise();
 
                                                                 CreateRoadBlockBetween2Points(
-                                                                    pNode2->GetCoors() + (Width * 0.5f) * VecAlongRoadBlock,
-                                                                    pNode->GetCoors() - (Width * 0.5f) * VecAlongRoadBlock, false);
+                                                                    pNode2->GetCoors() +
+                                                                        (Width * 0.5f) * VecAlongRoadBlock,
+                                                                    pNode->GetCoors() -
+                                                                        (Width * 0.5f) * VecAlongRoadBlock,
+                                                                    false);
 
                                                                 InOrOut[ListNode2] = true;
 
@@ -249,11 +256,11 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
     CMatrix matNew;
     bool bCarIsVan = false;
 
-    CVector vecPositionsCar[6] = { CVector(-1.5f, 1.9f, 0.0f), CVector(-1.5f, -2.6f, 0.0f), CVector(1.5f, 1.9f, 0.0f),
-                                   CVector(1.5f, -2.6f, 0.0f), CVector(-1.5f, 0.0f, 0.0f), CVector(1.5f, 0.0f, 0.0f) };
+    CVector vecPositionsCar[6] = {CVector(-1.5f, 1.9f, 0.0f), CVector(-1.5f, -2.6f, 0.0f), CVector(1.5f, 1.9f, 0.0f),
+                                  CVector(1.5f, -2.6f, 0.0f), CVector(-1.5f, 0.0f, 0.0f),  CVector(1.5f, 0.0f, 0.0f)};
 
-    CVector vecPositionsVan[6] = { CVector(0.0f, 3.2f, 0.0f), CVector(1.5f, -1.8f, 0.0f), CVector(0.0f, 3.2f, 0.0f),
-                                   CVector(-1.5f, -1.8f, 0.0f), CVector(-1.5f, 0.0f, 0.0f), CVector(1.5f, 0.0f, 0.0f) };
+    CVector vecPositionsVan[6] = {CVector(0.0f, 3.2f, 0.0f),   CVector(1.5f, -1.8f, 0.0f), CVector(0.0f, 3.2f, 0.0f),
+                                  CVector(-1.5f, -1.8f, 0.0f), CVector(-1.5f, 0.0f, 0.0f), CVector(1.5f, 0.0f, 0.0f)};
 
     CEntity *pPlayer;
     CVector vecPositionForPed;
@@ -267,27 +274,27 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
     {
         switch (pVehicle->GetModelIndex())
         {
-            case 427:
-                bCarIsVan = true;
-                copType = COPTYPE_SWAT;
-                modelId = 285;
-                break;
+        case 427:
+            bCarIsVan = true;
+            copType = COPTYPE_SWAT;
+            modelId = 285;
+            break;
 
-            case 490:
-                bCarIsVan = true;
-                copType = COPTYPE_FBI;
-                modelId = 286;
-                break;
+        case 490:
+            bCarIsVan = true;
+            copType = COPTYPE_FBI;
+            modelId = 286;
+            break;
 
-            case 433:
-                bCarIsVan = true;
-                copType = COPTYPE_ARMY;
-                modelId = 287;
-                break;
+        case 433:
+            bCarIsVan = true;
+            copType = COPTYPE_ARMY;
+            modelId = 287;
+            break;
 
-            case 599:
-                bCarIsVan = true;
-                break;
+        case 599:
+            bCarIsVan = true;
+            break;
         }
     }
     else if (pedType >= PEDTYPE_GANG1 && pedType <= PEDTYPE_GANG10)
@@ -414,8 +421,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle, int nOrientati
         CWorld::Add(pNewPed);
 
         {
-            CTaskComplexKillPedOnFoot *pTaskKill =
-                new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 1);
+            CTaskComplexKillPedOnFoot *pTaskKill = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, 1);
             CEventScriptCommand event(TASK_PRIMARY_PRIMARY, pTaskKill, false);
             pNewPed->GetPedIntelligence()->AddEvent(event, false);
         }
@@ -730,8 +736,8 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                     }
                     else
                     {
-                        pNewCar->PedsPositionForRoadBlock =
-                            DotProduct(pNewCar->GetPosition() - FindPlayerCoors(-1), pNewCar->GetMatrix().GetRight()) >= 0.0f;
+                        pNewCar->PedsPositionForRoadBlock = DotProduct(pNewCar->GetPosition() - FindPlayerCoors(-1),
+                                                                       pNewCar->GetMatrix().GetRight()) >= 0.0f;
                     }
 
                     if (bStartFire == true)
@@ -789,8 +795,8 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
             OurMat.GetTranslate().x += (CGeneral::GetRandomNumber() & 15) * 0.05f;
             OurMat.GetTranslate().y += (CGeneral::GetRandomNumber() & 15) * 0.05f;
 
-            OurMat.GetTranslate().z = CWorld::FindGroundZFor3DCoord(OurMat.GetTranslate().x, OurMat.GetTranslate().y,
-                                                                   OurMat.GetTranslate().z + 2.0f, &bGroundFound, NULL);
+            OurMat.GetTranslate().z = CWorld::FindGroundZFor3DCoord(
+                OurMat.GetTranslate().x, OurMat.GetTranslate().y, OurMat.GetTranslate().z + 2.0f, &bGroundFound, NULL);
 
             if (bGroundFound)
             {

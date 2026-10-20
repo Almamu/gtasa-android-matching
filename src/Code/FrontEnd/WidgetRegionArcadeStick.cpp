@@ -39,11 +39,9 @@ void CWidgetRegionArcadeStick::Draw()
     CRect RectJoystick(m_RectScreen.GetCenter().x - fScale * 0.5f, m_RectScreen.top - fScale,
                        fScale * 0.5f + m_RectScreen.GetCenter().x, m_RectScreen.top);
 
-    m_Sprite.Draw(RectJoystick, m_Color,
-                  m_nCellX * 0.333f, m_nCellY * 0.333f,
-                  (m_nCellX + 1) * 0.333f, m_nCellY * 0.333f,
-                  m_nCellX * 0.333f, (m_nCellY + 1) * 0.333f,
-                  (m_nCellX + 1) * 0.333f, (m_nCellY + 1) * 0.333f);
+    m_Sprite.Draw(RectJoystick, m_Color, m_nCellX * 0.333f, m_nCellY * 0.333f, (m_nCellX + 1) * 0.333f,
+                  m_nCellY * 0.333f, m_nCellX * 0.333f, (m_nCellY + 1) * 0.333f, (m_nCellX + 1) * 0.333f,
+                  (m_nCellY + 1) * 0.333f);
 }
 
 void CWidgetRegionArcadeStick::GetWidgetValue2(float *pfValue0, float *pfValue1)
@@ -54,8 +52,12 @@ void CWidgetRegionArcadeStick::GetWidgetValue2(float *pfValue0, float *pfValue1)
 
 void CWidgetRegionArcadeStick::SetWidgetValue(float fValue)
 {
-    if (fValue == 0.0f) SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob", true);
-    if (fValue == 1.0f) SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob_orange", true);
-    if (fValue == 2.0f) SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob_Teal", true);
-    if (fValue == 3.0f) SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob_white", true);
+    if (fValue == 0.0f)
+        SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob", true);
+    if (fValue == 1.0f)
+        SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob_orange", true);
+    if (fValue == 2.0f)
+        SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob_Teal", true);
+    if (fValue == 3.0f)
+        SetTexture(m_Sprite, (char *)"ArcadeJoystick_Knob_white", true);
 }

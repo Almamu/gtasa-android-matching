@@ -40,7 +40,8 @@ public:
     void Pause();
     void Stop();
     void WaitForExit();
-    void PlayTrack(unsigned int TrackID, int NextTrackID, unsigned int StartOffsetMs, char TrackFlags, bool bUserTrack, bool bUserNextTrack);
+    void PlayTrack(unsigned int TrackID, int NextTrackID, unsigned int StartOffsetMs, char TrackFlags, bool bUserTrack,
+                   bool bUserNextTrack);
     void StopTrack();
     long int GetTrackPlayTime();
     int GetTrackLengthMs();

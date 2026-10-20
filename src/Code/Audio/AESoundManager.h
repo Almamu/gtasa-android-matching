@@ -48,7 +48,9 @@ public:
     CAESound(CAESound &);
     ~CAESound();
     CAESound &operator=(CAESound &CS);
-    void Initialise(Int16 BankSlotID, Int16 SoundID, CAEAudioEntity *pAudioEntity, CVector Position, float Volume, float RollOffFactor, float RelativeFrequency, float Doppler, UInt8 FrameDelay, UInt16 Environment, float FrequencyVariance, Int16 PlayTime);
+    void Initialise(Int16 BankSlotID, Int16 SoundID, CAEAudioEntity *pAudioEntity, CVector Position, float Volume,
+                    float RollOffFactor, float RelativeFrequency, float Doppler, UInt8 FrameDelay, UInt16 Environment,
+                    float FrequencyVariance, Int16 PlayTime);
     void NewVPSLentry();
     void UpdateParameters(Int16 PlayTime);
     void StopSound();
@@ -157,9 +159,11 @@ public:
     CAESound *RequestNewSound(CAESound *pRequestedSound);
     Int16 AreSoundsPlayingInBankSlot(Int16 BankSlotID);
     Int16 AreSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity);
-    Int16 AreSoundsOfThisEventPlayingForThisEntityAndPhysical(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity, CPhysical *pPhysical);
+    Int16 AreSoundsOfThisEventPlayingForThisEntityAndPhysical(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity,
+                                                              CPhysical *pPhysical);
     void CancelSoundsOfThisEventPlayingForThisEntity(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity);
-    void CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity, CPhysical *pPhysical);
+    void CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(Int16 nAudioEvent, CAEAudioEntity *pAudioEntity,
+                                                                CPhysical *pPhysical);
     void CancelSoundsInBankSlot(Int16 BankSlotID, Bool8 Forget);
     void CancelSoundsOwnedByAudioEntity(CAEAudioEntity *pAudioEntity, Bool8 Forget);
     tSoundReference GetVirtualChannelForPhysicalChannel(tSoundReference PhysicalChannel);

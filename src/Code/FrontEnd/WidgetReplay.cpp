@@ -30,8 +30,7 @@ void CWidgetReplay::Update()
         waitingForSave = false;
     }
 
-    if (MobileSettings::Get(MS_ReplayKit) &&
-        displayingRecordingTexture)
+    if (MobileSettings::Get(MS_ReplayKit) && displayingRecordingTexture)
     {
         SetTexture(m_Sprite, (char *)"circle", true);
         displayingRecordingTexture = false;
@@ -76,7 +75,7 @@ void CWidgetReplay::OnReleasedTouch()
         }
         else
         {
-            OS_TimeMS(); // the original calls it here and drops the result
+            OS_TimeMS();  // the original calls it here and drops the result
         }
     }
 }

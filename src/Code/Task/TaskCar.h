@@ -53,7 +53,8 @@ public:
     CVector GetTargetPos();
     int GetTargetDoor() const;
     int GetEnterCarStartTime() const;
-    void GetCameraStickModifier(CPed *pPed, float fCamDist, float &fAlpha, float &fBeta, float &fStickAlpha, float &fStickBeta);
+    void GetCameraStickModifier(CPed *pPed, float fCamDist, float &fAlpha, float &fBeta, float &fStickAlpha,
+                                float &fStickBeta);
     CVehicle *GetCameraAvoidVehicle();
 protected:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
@@ -595,7 +596,8 @@ class CTaskComplexDrivePointRoute : public CTaskComplex
     int m_iDrivingStyle;
     int m_iProgress;
 public:
-    CTaskComplexDrivePointRoute(CVehicle *, const CPointRoute &, const float, const int, const int, const float, const int);
+    CTaskComplexDrivePointRoute(CVehicle *, const CPointRoute &, const float, const int, const int, const float,
+                                const int);
     virtual ~CTaskComplexDrivePointRoute();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5

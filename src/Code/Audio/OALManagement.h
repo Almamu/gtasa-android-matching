@@ -30,16 +30,10 @@ protected:
         livingCount++;
     }
 
-    virtual ~OALBase()
-    {
-        livingCount--;
-    }
+    virtual ~OALBase() { livingCount--; }
 
 public:
-    void AddRef()
-    {
-        refCount++;
-    }
+    void AddRef() { refCount++; }
 
     void Release()
     {

@@ -11,8 +11,12 @@ class CPhysical;
 class CShadows
 {
 public:
-    static bool StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacementX, float ShadowDisplacementY, float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY);
-    static bool StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX, float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green, UInt8 Blue, float ShadowDepth, float TextureScale, float MaxDist, bool bFromTree, float Margin);
+    static bool StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacementX, float ShadowDisplacementY,
+                                    float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY);
+    static bool StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX,
+                                  float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green,
+                                  UInt8 Blue, float ShadowDepth, float TextureScale, float MaxDist, bool bFromTree,
+                                  float Margin);
 };
 
 extern RwTexture *gpShadowExplosionTex;

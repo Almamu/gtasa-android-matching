@@ -97,7 +97,10 @@ public:
     void SetLinkPtr(CLink<CCollisionData *> *pLink);
     CLink<CCollisionData *> *GetLinkPtr();
     int32 GetNoOfColModelSections() { return m_useColModelSections ? m_modelSec[0] : 0; }
-    const CColModelSection &GetColModelSection(int32 i) { return ((const CColModelSection *)m_modelSec)[-1 - i]; }  // the sections are stored before the count
+    const CColModelSection &GetColModelSection(int32 i)
+    {
+        return ((const CColModelSection *)m_modelSec)[-1 - i];
+    }  // the sections are stored before the count
     int32 GetNoVectors() const;
     int32 GetNoShadVectors() const;
 };
@@ -116,7 +119,8 @@ public:
     static void operator delete(void *pVoid);
     CColModel &operator=(const CColModel &cCol);
     void AllocateData();
-    void AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines, int32 numVertices, int32 numTriangles, bool bUseDisksNotLines);
+    void AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines, int32 numVertices, int32 numTriangles,
+                      bool bUseDisksNotLines);
     void AllocateData(int32 size);
     void RemoveCollisionVolumes();
     CCollisionData *GetCollisionData() { return m_pColData; }

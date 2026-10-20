@@ -102,10 +102,20 @@ public:
     CMatrix &GetMatrix() { return *m_pMat; }
     const CMatrix &GetMatrix() const { return *m_pMat; }
     virtual CRect GetBoundRect() const;  // vtable 10
-    void SetMoveSpeed(float x, float y, float z) { m_vecMoveSpeed.x = x; m_vecMoveSpeed.y = y; m_vecMoveSpeed.z = z; }
+    void SetMoveSpeed(float x, float y, float z)
+    {
+        m_vecMoveSpeed.x = x;
+        m_vecMoveSpeed.y = y;
+        m_vecMoveSpeed.z = z;
+    }
     void SetMoveSpeed(const CVector &vecMoveSpeed) { m_vecMoveSpeed = vecMoveSpeed; }
     const CVector &GetMoveSpeed() const { return m_vecMoveSpeed; }
-    void SetTurnSpeed(float x, float y, float z) { m_vecTurnSpeed.x = x; m_vecTurnSpeed.y = y; m_vecTurnSpeed.z = z; }
+    void SetTurnSpeed(float x, float y, float z)
+    {
+        m_vecTurnSpeed.x = x;
+        m_vecTurnSpeed.y = y;
+        m_vecTurnSpeed.z = z;
+    }
     void SetTurnSpeed(const CVector &vecTurnSpeed) { m_vecTurnSpeed = vecTurnSpeed; }
     const CVector &GetTurnSpeed() const { return m_vecTurnSpeed; }
     void SetMass(float fMass) { m_fMass = fMass; }
@@ -118,7 +128,12 @@ public:
     float GetElasticity();
     void SetBuoyancyConstant(float fBuoyancyConstant) { m_fBuoyancyConstant = fBuoyancyConstant; }
     float GetBuoyancyConstant();
-    void SetCentreOfMass(float x, float y, float z) { m_vecCOM.x = x; m_vecCOM.y = y; m_vecCOM.z = z; }
+    void SetCentreOfMass(float x, float y, float z)
+    {
+        m_vecCOM.x = x;
+        m_vecCOM.y = y;
+        m_vecCOM.z = z;
+    }
     void SetCentreOfMass(const CVector &);
     void SetIgnoresExplosions(bool bIgnore) { m_nPhysicalFlags.bIgnoresExplosions = bIgnore; }
     bool GetIgnoresExplosions() const { return m_nPhysicalFlags.bIgnoresExplosions; }
@@ -149,7 +164,10 @@ public:
     CEntity *GetDamageEntity() const { return m_pDamageEntity; }
     void ApplyMoveForce(float xd, float yd, float zd) { ApplyMoveForce(CVector(xd, yd, zd)); }
     void ApplyMoveForce(CVector vecForce);
-    void ApplyTurnForce(float xd, float yd, float zd, float xo, float yo, float zo) { ApplyTurnForce(CVector(xd, yd, zd), CVector(xo, yo, zo)); }
+    void ApplyTurnForce(float xd, float yd, float zd, float xo, float yo, float zo)
+    {
+        ApplyTurnForce(CVector(xd, yd, zd), CVector(xo, yo, zo));
+    }
     void ApplyTurnForce(CVector vecForce, CVector vecOffset);
     void ApplyForce(float, float, float, float, float, float);
     void ApplyForce(CVector vecForce, CVector vecOffset, bool bValidTorque);
@@ -157,7 +175,8 @@ public:
     CVector GetSpeed(CVector vecOffset);
     float GetDistanceTravelled() { return m_fTrueDistanceTravelled; }
     void RemoveRefsToEntity(CEntity *pEntity);
-    static void PlacePhysicalRelativeToOtherPhysical(CPhysical *pBasePhysical, CPhysical *pToBePlacedPhysical, CVector Offset);
+    static void PlacePhysicalRelativeToOtherPhysical(CPhysical *pBasePhysical, CPhysical *pToBePlacedPhysical,
+                                                     CVector Offset);
     float ApplyScriptCollision(CVector vecColNormal, float fElasticity, float fAdhesiveLimit, CVector *pVecColPos);
     CEntity *AttachEntityToEntity(CEntity *pEnt, CVector vecPos, CVector vecTilt);
     CEntity *AttachEntityToEntity(CEntity *pEnt, CVector *pVecPos, RtQuat *pQuat);
@@ -178,14 +197,22 @@ protected:
     bool CheckCollision();
     bool CheckCollision_SimpleCar();
     bool ApplyCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude);
-    bool ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA, float &fImpulseMagnitudeB);
-    bool ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude, CVector &vecMoveInc, CVector &vecTurnInc);
+    bool ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA,
+                        float &fImpulseMagnitudeB);
+    bool ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude, CVector &vecMoveInc,
+                           CVector &vecTurnInc);
     bool ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude);
-    bool ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA, float &fImpulseMagnitudeB);
-    bool ApplySpringCollision(float fSpringStrength, CVector &vecDirection, CVector &vecOffset, float fCompressionRatio, float fSuspensionBias, float &fImpulseMagnitude);
-    bool ApplySpringCollisionAlt(float fSpringStrength, CVector &vecDirection, CVector &vecOffset, float fCompressionRatio, float fSuspensionBias, CVector &vecColNormal, float &fImpulseMagnitude);
-    bool ApplySpringDampening(float fDampeningScalar, float fSpringForce, CVector &vecDirection, CVector &vecOffset, CVector &vecSpeed);
-    bool ApplySpringDampeningOld(float fDampeningScalar, float fSpringForce, CVector &vecDirection, CVector &vecOffset, CVector &vecSpeed);
+    bool ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA,
+                            float &fImpulseMagnitudeB);
+    bool ApplySpringCollision(float fSpringStrength, CVector &vecDirection, CVector &vecOffset, float fCompressionRatio,
+                              float fSuspensionBias, float &fImpulseMagnitude);
+    bool ApplySpringCollisionAlt(float fSpringStrength, CVector &vecDirection, CVector &vecOffset,
+                                 float fCompressionRatio, float fSuspensionBias, CVector &vecColNormal,
+                                 float &fImpulseMagnitude);
+    bool ApplySpringDampening(float fDampeningScalar, float fSpringForce, CVector &vecDirection, CVector &vecOffset,
+                              CVector &vecSpeed);
+    bool ApplySpringDampeningOld(float fDampeningScalar, float fSpringForce, CVector &vecDirection, CVector &vecOffset,
+                                 CVector &vecSpeed);
     void ApplyFrictionMoveForce(float, float, float);
     void ApplyFrictionMoveForce(CVector vecForce);
     void ApplyFrictionTurnForce(float, float, float, float, float, float);

@@ -35,7 +35,8 @@ public:
     static CBird aBirds[6];
     static void Init();
     static void Update();
-    static void CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int32 NumBirdsToBeCreated, Int32 Type, bool bLineTest);
+    static void CreateNumberOfBirds(CVector CreationCoors, CVector TargetCoors, Int32 NumBirdsToBeCreated, Int32 Type,
+                                    bool bLineTest);
     static void Render();
     static void Shutdown();
     static void HandleGunShot(const CVector *pShotStart, const CVector *pShotEnd);

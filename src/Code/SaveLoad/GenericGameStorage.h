@@ -81,7 +81,8 @@ public:
     static uint32 GetSavedVersionNumber(uint32 savedKey);
     // their bodies aren't in the DWARF: from the code they left in GenericSave and GenericLoad (lines 160-190).
     // Copying only types wider than a byte is unconfirmed: the char instance has no copy
-    template <typename T> static bool SaveDataToWorkBuffer(T *pData, int32 size)
+    template <typename T>
+    static bool SaveDataToWorkBuffer(T *pData, int32 size)
     {
         T *pDataCopy = pData;
         if (sizeof(T) > 1)
@@ -94,7 +95,8 @@ public:
             free(pDataCopy);
         return result;
     }
-    template <typename T> static bool LoadDataFromWorkBuffer(T *pData, int32 size)
+    template <typename T>
+    static bool LoadDataFromWorkBuffer(T *pData, int32 size)
     {
         return _LoadDataFromWorkBuffer(pData, size);
     }
@@ -145,7 +147,8 @@ public:
     UInt32 Month;
     UInt32 Year;
     CDate();
-    void PopulateDateFields(const char &SecPara, const char &MinPara, const char &HourPara, const char &DayPara, const char &MonthPara, const short YearPara);
+    void PopulateDateFields(const char &SecPara, const char &MinPara, const char &HourPara, const char &DayPara,
+                            const char &MonthPara, const short YearPara);
     bool operator<(const CDate &RhsDate) const;
     bool operator>(const CDate &RhsDate) const;
     bool operator==(const CDate &RhsDate) const;

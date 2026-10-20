@@ -214,7 +214,10 @@ public:
     static void RequestAnimations(int32 index, int32 flags) { RequestModel(index + RESOURCE_ID_IFP, flags); }
     static void RemoveAnimations(int32 index) { RemoveModel(index + RESOURCE_ID_IFP); }
     static void SetAnimationsAreDeletable(int32 index) { SetModelIsDeletable(index + RESOURCE_ID_IFP); }
-    static void SetMissionDoesntRequireAnimations(int32 index) { SetMissionDoesntRequireModel(index + RESOURCE_ID_IFP); }
+    static void SetMissionDoesntRequireAnimations(int32 index)
+    {
+        SetMissionDoesntRequireModel(index + RESOURCE_ID_IFP);
+    }
     static void RequestCarRecording(int32, int32);
     static void RemoveCarRecording(int32);
     static void RequestScript(int32 index, int32 flags) { RequestModel(index + RESOURCE_ID_SCM, flags); }
@@ -244,7 +247,8 @@ public:
 private:
     static void DeleteRwObjectsInSectorList(CPtrList &list, Int32 x, Int32 y);
     static void DeleteRwObjectsInOverlapSectorList(CPtrList &, int32, int32);
-    static void ProcessEntitiesInSectorList(CPtrList &list, float CenterX, float CenterY, float MinX, float MinY, float MaxX, float MaxY, float radius, uint32 reqFlag);
+    static void ProcessEntitiesInSectorList(CPtrList &list, float CenterX, float CenterY, float MinX, float MinY,
+                                            float MaxX, float MaxY, float radius, uint32 reqFlag);
     static void ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag);
     static void InstanceLoadedModelsInSectorList(CPtrList &list);
     static bool RemoveLeastUsedModel(uint32 ignoreFlags);

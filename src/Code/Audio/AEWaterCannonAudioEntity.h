@@ -34,5 +34,6 @@ public:
     void SetSplashInfo(CVector vPosition, float fStrength);
     void ClearSplashInfo();
 private:
-    void UpdateGenericWaterCannonSound(Bool8 bPlaying, Int16 SoundType, Int16 SlotID, Int16 SoundID, float fFrequency, float fVolume, CVector vPosition, float fRollOff);
+    void UpdateGenericWaterCannonSound(Bool8 bPlaying, Int16 SoundType, Int16 SlotID, Int16 SoundID, float fFrequency,
+                                       float fVolume, CVector vPosition, float fRollOff);
 };

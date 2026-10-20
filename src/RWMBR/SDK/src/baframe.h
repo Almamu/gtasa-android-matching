@@ -109,7 +109,8 @@ RwFrame *RwFrameForAllObjects(RwFrame *frame, RwObjectCallBack callBack, void *d
 
 RwBool RwFrameSetStaticPluginsSize(RwInt32 size);
 
-RwInt32 RwFrameRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RwFrameRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                              RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
 RwInt32 RwFrameGetPluginOffset(RwUInt32 pluginID);
 

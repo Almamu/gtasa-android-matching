@@ -52,7 +52,8 @@ static rxHeapSuperBlockDescriptor *HeapSuperBlockCreate(RwUInt32 size);
 
 static void HeapSuperBlockDestroy(rxHeapSuperBlockDescriptor *superBlock);
 
-static RwBool HeapSuperBlockReset(rxHeapSuperBlockDescriptor *superBlock, rxHeapSuperBlockDescriptor *attach2SuperBlock, RxHeap *heap);
+static RwBool HeapSuperBlockReset(rxHeapSuperBlockDescriptor *superBlock, rxHeapSuperBlockDescriptor *attach2SuperBlock,
+                                  RxHeap *heap);
 
 static rxHeapBlockHeader *HeapGrow(RxHeap *heap, RwUInt32 toServiceAllocation);
 
@@ -60,7 +61,8 @@ static void *HeapAllocFrom(RxHeap *heap, rxHeapFreeBlock *freeEntry, RwUInt32 si
 
 static void *HeapReallocLarger(RxHeap *heap, void *block, RwUInt32 newSize, rxHeapBlockHeader *blockHdr, RwInt32 delta);
 
-static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxHeapBlockHeader *blockHdr, RwInt32 delta);
+static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxHeapBlockHeader *blockHdr,
+                                RwInt32 delta);
 
 static void *HeapRealloc(RxHeap *heap, void *block, RwUInt32 newSize, RwBool allowCopy);
 

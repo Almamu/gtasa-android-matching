@@ -58,7 +58,8 @@ void CTimer::Initialise()
     bSkipProcessThisFrame = false;
     m_snTimeInMillisecondsNonClipped = 1;
     m_snTimeInMillisecondsPauseMode = 1;
-    m_snPreviousTimeInMilliseconds = m_snPPreviousTimeInMilliseconds = m_snPPPreviousTimeInMilliseconds = m_snPPPPreviousTimeInMilliseconds = 0;
+    m_snPreviousTimeInMilliseconds = m_snPPreviousTimeInMilliseconds = m_snPPPreviousTimeInMilliseconds =
+        m_snPPPPreviousTimeInMilliseconds = 0;
     m_snPreviousTimeInMillisecondsNonClipped = 0;
     ms_fTimeStep = ms_fTimeScale = 1.0f;
     ms_fOldTimeStep = 1.0f;

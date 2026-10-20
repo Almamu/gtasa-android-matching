@@ -365,7 +365,8 @@ public:
     void EnablePedSpeechForScriptSpeech();
     Bool8 CanPedHoldConversation();
     void SayScript(tAudioEvent ScriptID, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
-    Int16 Say(UInt16 Phrase, UInt32 StartTimeDelay, float Probability, Bool8 bOverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
+    Int16 Say(UInt16 Phrase, UInt32 StartTimeDelay, float Probability, Bool8 bOverideSilence, Bool8 bForceAudible,
+              Bool8 bFrontEnd);
     void PlayHitSound(CPed *);
     Bool8 ServiceTalkingWhenDead();
     void ServiceTalking();
@@ -472,8 +473,11 @@ public:
     virtual void PreRender();  // vtable 18
     void PreRenderAfterTest();
     virtual void Render();  // vtable 19
-    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely, bool &bSkipCol, bool &bForceBuildingCol, bool &bForceSoftCol);  // vtable 16
-    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed);  // vtable 17
+    virtual void SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift, bool &bSkipTestEntirely,
+                                                bool &bSkipCol, bool &bForceBuildingCol,
+                                                bool &bForceSoftCol);  // vtable 16
+    virtual uint8 SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed,
+                                                  bool &bDoPreCheckAtHalfSpeed);  // vtable 17
     Bool8 CanBeDeleted();
     Bool8 CanBeDeletedEvenInVehicle();
     virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation);  // vtable 15
@@ -503,8 +507,10 @@ public:
     bool PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNodes);
     bool PositionAnyPedOutOfCollision();
     static void FinishJumpCB(CAnimBlendAssociation *pAnim, void *pData);
-    CEntity *AttachPedToEntity(CEntity *pEnt, CVector vecPos, uint16 nHeading, float fHeadingLimit, eWeaponType nWeaponType);
-    CEntity *AttachPedToBike(CEntity *pEnt, CVector vecPos, uint16 nHeading, float fHeadingLimit, float fVerticalLimit, eWeaponType nWeaponType);
+    CEntity *AttachPedToEntity(CEntity *pEnt, CVector vecPos, uint16 nHeading, float fHeadingLimit,
+                               eWeaponType nWeaponType);
+    CEntity *AttachPedToBike(CEntity *pEnt, CVector vecPos, uint16 nHeading, float fHeadingLimit, float fVerticalLimit,
+                             eWeaponType nWeaponType);
     void DettachPedFromEntity();
     void PositionAttachedPed();
     void Undress(char *ModelFilename);

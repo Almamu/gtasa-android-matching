@@ -136,7 +136,8 @@ RwBool RwRasterDestroy(RwRaster *raster);
 
 RwRaster *RwRasterPushContext(RwRaster *raster);
 
-RwInt32 RwRasterRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RwRasterRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                               RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
 RwUInt8 *RwRasterLockPalette(RwRaster *raster, RwInt32 lockMode);
 

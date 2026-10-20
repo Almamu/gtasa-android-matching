@@ -42,21 +42,16 @@ void CWidgetListShop::Update()
 
     CWidgetList::Update();
 
-    m_RectScissor = CRect(m_RectScreen.left + 2.0f,
-                          m_RectScreen.bottom + 2.0f - m_fRowHeight,
-                          m_RectScreen.right - 2.0f,
-                          m_RectScreen.top - 2.0f + m_fRowHeight);
+    m_RectScissor = CRect(m_RectScreen.left + 2.0f, m_RectScreen.bottom + 2.0f - m_fRowHeight,
+                          m_RectScreen.right - 2.0f, m_RectScreen.top - 2.0f + m_fRowHeight);
 }
 
 void CWidgetListShop::Draw()
 {
     CFont::RenderFontBuffer();
 
-    CSprite2d::DrawRect(CRect(m_RectScreen.left, 0.0f, m_RectScreen.right, RsGlobal.screenHeight),
-                        CRGBA(0, 0, 0, 255),
-                        CRGBA(0, 0, 0, 100),
-                        CRGBA(0, 0, 0, 255),
-                        CRGBA(0, 0, 0, 100));
+    CSprite2d::DrawRect(CRect(m_RectScreen.left, 0.0f, m_RectScreen.right, RsGlobal.screenHeight), CRGBA(0, 0, 0, 255),
+                        CRGBA(0, 0, 0, 100), CRGBA(0, 0, 0, 255), CRGBA(0, 0, 0, 100));
 
     CFont::SetBackground(false, false);
     CFont::SetWrapx(RsGlobal.screenWidth);
@@ -81,17 +76,22 @@ void CWidgetListShop::Draw()
         {
             float fAlpha = GetAlphaAtIndex(ndx);
 
-            CRect RectScreen(CMaths::Max(m_RectClient.left + fPadding, RsGlobal.screenWidth * 0.0f),
-                             fItemYTop + (m_fRowHeight - fThumbSize) * 0.5f,
-                             CMaths::Max(m_RectClient.left + fPadding + fThumbSize, RsGlobal.screenWidth * 0.0f + fThumbSize),
-                             fItemYTop + (m_fRowHeight - fThumbSize) * 0.5f + fThumbSize);
+            CRect RectScreen(
+                CMaths::Max(m_RectClient.left + fPadding, RsGlobal.screenWidth * 0.0f),
+                fItemYTop + (m_fRowHeight - fThumbSize) * 0.5f,
+                CMaths::Max(m_RectClient.left + fPadding + fThumbSize, RsGlobal.screenWidth * 0.0f + fThumbSize),
+                fItemYTop + (m_fRowHeight - fThumbSize) * 0.5f + fThumbSize);
 
             if (m_ItemData[ndx].m_Sprite.mpTexture && m_bShowThumbs)
             {
                 if (m_ItemData[ndx].m_bBorder)
                 {
-                    CSprite2d::DrawRect(RectScreen, CRGBA(0, 0, 0, fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha)));
-                    RectScreen.left += fPadding; RectScreen.top -= fPadding; RectScreen.right -= fPadding; RectScreen.bottom += fPadding;
+                    CSprite2d::DrawRect(
+                        RectScreen, CRGBA(0, 0, 0, fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha)));
+                    RectScreen.left += fPadding;
+                    RectScreen.top -= fPadding;
+                    RectScreen.right -= fPadding;
+                    RectScreen.bottom += fPadding;
                 }
 
                 if (!strcasecmp(m_ItemData[ndx].m_szItemName, "CARCOL1") ||
@@ -100,8 +100,14 @@ void CWidgetListShop::Draw()
                     CPlayerPed *pPlayerPed = FindPlayerPed(0);
                     if (pPlayerPed && pPlayerPed->m_pMyVehicle)
                     {
-                        RwRGBA CarColor = CVehicleModelInfo::ms_vehicleColourTable[!strcasecmp(m_ItemData[ndx].m_szItemName, "CARCOL1") ? pPlayerPed->m_pMyVehicle->m_colour1 : pPlayerPed->m_pMyVehicle->m_colour2];
-                        CSprite2d::DrawRect(RectScreen, CRGBA(CarColor.red, CarColor.green, CarColor.blue, fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha)));
+                        RwRGBA CarColor =
+                            CVehicleModelInfo::ms_vehicleColourTable[!strcasecmp(m_ItemData[ndx].m_szItemName,
+                                                                                 "CARCOL1")
+                                                                         ? pPlayerPed->m_pMyVehicle->m_colour1
+                                                                         : pPlayerPed->m_pMyVehicle->m_colour2];
+                        CSprite2d::DrawRect(RectScreen,
+                                            CRGBA(CarColor.red, CarColor.green, CarColor.blue,
+                                                  fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha)));
                     }
                 }
                 else
@@ -111,11 +117,11 @@ void CWidgetListShop::Draw()
                                 m_ItemData[ndx].m_Color.blue / 255.0f * m_Color.blue,
                                 fAlpha * (m_ItemData[ndx].m_Color.alpha / 255.0f * m_Color.alpha));
 
-                    m_ItemData[ndx].m_Sprite.Draw(RectScreen, Color,
-                                                  m_ItemData[ndx].m_RectUVs.left, m_ItemData[ndx].m_RectUVs.bottom,
-                                                  m_ItemData[ndx].m_RectUVs.right, m_ItemData[ndx].m_RectUVs.bottom,
-                                                  m_ItemData[ndx].m_RectUVs.left, m_ItemData[ndx].m_RectUVs.top,
-                                                  m_ItemData[ndx].m_RectUVs.right, m_ItemData[ndx].m_RectUVs.top);
+                    m_ItemData[ndx].m_Sprite.Draw(RectScreen, Color, m_ItemData[ndx].m_RectUVs.left,
+                                                  m_ItemData[ndx].m_RectUVs.bottom, m_ItemData[ndx].m_RectUVs.right,
+                                                  m_ItemData[ndx].m_RectUVs.bottom, m_ItemData[ndx].m_RectUVs.left,
+                                                  m_ItemData[ndx].m_RectUVs.top, m_ItemData[ndx].m_RectUVs.right,
+                                                  m_ItemData[ndx].m_RectUVs.top);
                 }
             }
 
@@ -167,7 +173,8 @@ void CWidgetListShop::Draw()
     CFont::SetColor(CRGBA(255, 255, 255, 255));
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 
-    float fTitleLeft = CMaths::Max(m_RectClient.left + RsGlobal.screenWidth / 640.0f * 5.0f, RsGlobal.screenWidth * 0.0f);
+    float fTitleLeft =
+        CMaths::Max(m_RectClient.left + RsGlobal.screenWidth / 640.0f * 5.0f, RsGlobal.screenWidth * 0.0f);
 
     m_fTextScale = m_fRowHeight * 0.08f;
     CFont::SetScale(m_fTextScale);
@@ -208,8 +215,8 @@ void CWidgetListShop::LoadFromFile()
 
         char szItemName[256] = "";
         char szFileName[256] = "";
-        float fUVS[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
-        int nColors[4] = { 255, 255, 255, 255 };
+        float fUVS[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        int nColors[4] = {255, 255, 255, 255};
         char szBorder[256] = "";
 
         sscanf(pLine, "%s %s %f %f %f %f %d %d %d %d %s", szItemName, szFileName, &fUVS[0], &fUVS[1], &fUVS[2],
@@ -227,9 +234,9 @@ void CWidgetListShop::LoadFromFile()
 
         if (bUnique)
         {
-            m_FileEntry[nEntries++] = SFileEntry(szItemName, szFileName, CRect(fUVS[0], fUVS[1], fUVS[2], fUVS[3]),
-                                                 CRGBA(nColors[0], nColors[1], nColors[2], nColors[3]),
-                                                 !strcasecmp(szBorder, "TRUE"));
+            m_FileEntry[nEntries++] =
+                SFileEntry(szItemName, szFileName, CRect(fUVS[0], fUVS[1], fUVS[2], fUVS[3]),
+                           CRGBA(nColors[0], nColors[1], nColors[2], nColors[3]), !strcasecmp(szBorder, "TRUE"));
             if (nEntries == 800)
                 break;
         }

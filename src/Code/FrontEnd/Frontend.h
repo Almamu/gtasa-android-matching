@@ -9,7 +9,10 @@
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 #include "../../RWMBR/SDK/src/baraster.h"
 
-inline UInt32 GETTIMEINMILLISECONDS() { return CTimer::GetCurrentTimeInPauseMode(); }
+inline UInt32 GETTIMEINMILLISECONDS()
+{
+    return CTimer::GetCurrentTimeInPauseMode();
+}
 
 enum LANGUAGE
 {
@@ -140,7 +143,8 @@ public:
     void LoadAllTextures();
     void UnloadTextures();
     void MessageScreen(char *pMsg, bool bClearScreen, bool bLoadingScreen);
-    void DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount, CRGBA colour, uint8 swirls, bool8 background);
+    void DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount, CRGBA colour, uint8 swirls,
+                    bool8 background);
     void DrawWindowedText(float x, float y, float width, char *Header, char *Body, uint8 align);
     bool8 CheckFrontEndUpInput();
     bool8 CheckFrontEndDownInput();
@@ -153,7 +157,8 @@ public:
     void ReinitControls();
     void ProcessMissionPackNewGame();
     void UserInput();
-    Int32 DisplaySlider(float ScreenX, float ScreenY, float StartHeight, float EndHeight, float Length, float Value, int seg_size);
+    Int32 DisplaySlider(float ScreenX, float ScreenY, float StartHeight, float EndHeight, float Length, float Value,
+                        int seg_size);
     void SwitchMenuOnAndOff();
     void DrawBackground();
     void DrawStandardMenus(bool8 DrawingCurrentScreen);

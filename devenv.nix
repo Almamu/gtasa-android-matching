@@ -23,6 +23,9 @@ in
     # ELF + DWARF tooling that understands ARM/AArch64 (llvm-dwarfdump, llvm-objdump, llvm-readelf...)
     llvmPackages.llvm
 
+    # clang-format for tools/format.sh (the same version as nix/format-shell.nix, which CI uses)
+    clang-tools
+
     # disassembly / decompilation
     ghidra
     jadx

@@ -42,9 +42,17 @@ struct RwV3d
 
 // RenderWare's (macros, not in the DWARF)
 #define RwV3dSub(o, a, b) \
-    { (o)->x = (((a)->x) - ((b)->x)); (o)->y = (((a)->y) - ((b)->y)); (o)->z = (((a)->z) - ((b)->z)); }
+    { \
+        (o)->x = (((a)->x) - ((b)->x)); \
+        (o)->y = (((a)->y) - ((b)->y)); \
+        (o)->z = (((a)->z) - ((b)->z)); \
+    }
 #define RwV3dAdd(o, a, b) \
-    { (o)->x = (((a)->x) + ((b)->x)); (o)->y = (((a)->y) + ((b)->y)); (o)->z = (((a)->z) + ((b)->z)); }
+    { \
+        (o)->x = (((a)->x) + ((b)->x)); \
+        (o)->y = (((a)->y) + ((b)->y)); \
+        (o)->z = (((a)->z) + ((b)->z)); \
+    }
 #define RwV3dCrossProduct(o, a, b) \
     { \
         (o)->x = (((a)->y) * ((b)->z)) - (((a)->z) * ((b)->y)); \
@@ -52,10 +60,18 @@ struct RwV3d
         (o)->z = (((a)->x) * ((b)->y)) - (((a)->y) * ((b)->x)); \
     }
 #define RwV3dScale(o, a, s) \
-    { (o)->x = (((a)->x) * ((s))); (o)->y = (((a)->y) * ((s))); (o)->z = (((a)->z) * ((s))); }
+    { \
+        (o)->x = (((a)->x) * ((s))); \
+        (o)->y = (((a)->y) * ((s))); \
+        (o)->z = (((a)->z) * ((s))); \
+    }
 #define RwV3dScaleMacro(o, a, s) RwV3dScale(o, a, s)
 #define RwV3dIncrementScaledMacro(o, a, s) \
-    { (o)->x += (((a)->x) * ((s))); (o)->y += (((a)->y) * ((s))); (o)->z += (((a)->z) * ((s))); }
+    { \
+        (o)->x += (((a)->x) * ((s))); \
+        (o)->y += (((a)->y) * ((s))); \
+        (o)->z += (((a)->z) * ((s))); \
+    }
 #define RwV3dDotProduct(a, b) ((((((((a)->x) * ((b)->x))) + ((((a)->y) * ((b)->y))))) + ((((a)->z) * ((b)->z)))))
 
 struct RwV4d

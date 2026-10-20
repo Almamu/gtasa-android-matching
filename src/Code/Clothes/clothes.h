@@ -91,7 +91,8 @@ class CClothes
 public:
     static void RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay);
     static void RebuildCutscenePlayer(CPlayerPed *pPlayer, int32 modelId);
-    static void ConstructPedModel(uint32 modelId, CPedClothesDesc &clothesDesc, const CPedClothesDesc *pOldClothesDesc, bool bCutsceneVersion);
+    static void ConstructPedModel(uint32 modelId, CPedClothesDesc &clothesDesc, const CPedClothesDesc *pOldClothesDesc,
+                                  bool bCutsceneVersion);
     static void Test();
     static void RenderTest();
     static void RebuildPlayerIfNeeded(CPlayerPed *pPlayer);

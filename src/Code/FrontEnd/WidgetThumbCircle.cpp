@@ -30,10 +30,8 @@ void CWidgetThumbCircle::Update()
 
     float fSize = m_RectBottom.Height() * 0.75f;
 
-    m_RectClient = CRect(m_RectBottom.GetCenter().x - fSize * 0.5f,
-                         m_RectBottom.GetCenter().y - fSize * 0.5f,
-                         m_RectBottom.GetCenter().x + fSize * 0.5f,
-                         m_RectBottom.GetCenter().y + fSize * 0.5f);
+    m_RectClient = CRect(m_RectBottom.GetCenter().x - fSize * 0.5f, m_RectBottom.GetCenter().y - fSize * 0.5f,
+                         m_RectBottom.GetCenter().x + fSize * 0.5f, m_RectBottom.GetCenter().y + fSize * 0.5f);
 
     m_fPower = CMaths::Max(m_fPower - m_fElapsedTime * m_fLosePowerRate, 0.0f);
 
@@ -64,11 +62,12 @@ void CWidgetThumbCircle::Draw()
 {
     if (m_Color.alpha && CHID::GetInputType() != HID_INPUT_TYPE_JOYPAD)
     {
-        CSprite2d::DrawRect(m_RectTop, CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0),
-                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0), CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0),
-                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0));
+        CSprite2d::DrawRect(
+            m_RectTop, CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0), CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0),
+            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0), CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0));
         CSprite2d::DrawRect(m_RectBottom, CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0),
-                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0), CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0),
+                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 100.0),
+                            CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0),
                             CRGBA(0, 0, 0, m_Color.alpha / 255.0f * 255.0));
 
         m_Sprite.Draw(m_RectClient, m_Color);
@@ -88,14 +87,11 @@ void CWidgetThumbCircle::Draw()
 
         fPadding = m_RectTop.Height() * 0.075f;
 
-        CSprite2d::DrawRect(CRect(RectMeter.left + fPadding,
-                                  RectMeter.bottom + fPadding,
+        CSprite2d::DrawRect(CRect(RectMeter.left + fPadding, RectMeter.bottom + fPadding,
                                   RectMeter.left + fPadding + m_fPower * (RectMeter.Width() - 2.0f * fPadding),
                                   RectMeter.top - fPadding),
-                            CRGBA(0, 255, 0, m_Color.alpha),
-                            GetGradientColor(1.0f - m_fPower, m_Color.alpha),
-                            CRGBA(0, 255, 0, m_Color.alpha),
-                            GetGradientColor(1.0f - m_fPower, m_Color.alpha));
+                            CRGBA(0, 255, 0, m_Color.alpha), GetGradientColor(1.0f - m_fPower, m_Color.alpha),
+                            CRGBA(0, 255, 0, m_Color.alpha), GetGradientColor(1.0f - m_fPower, m_Color.alpha));
     }
 }
 

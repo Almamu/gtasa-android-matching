@@ -46,7 +46,8 @@ public:
     static RwV3d ZaxisIK;
 private:
     MoveLimbResult MoveLimb(LimbOrientation &limb, float yaw, float pitch, LimbMovementInfo &limbInfo);
-    MoveLimbResult MoveLimb(LimbOrientation &limb, float yaw, float pitch, LimbMovementInfo &limbInfo, float fBlendAmount);
+    MoveLimbResult MoveLimb(LimbOrientation &limb, float yaw, float pitch, LimbMovementInfo &limbInfo,
+                            float fBlendAmount);
 public:
     CPedIK(CPed *);
     static RwMatrix *GetWorldMatrix(RwFrame *pFrame, RwMatrix *pMatrix);

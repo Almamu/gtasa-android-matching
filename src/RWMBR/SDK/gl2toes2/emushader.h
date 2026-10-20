@@ -17,10 +17,7 @@ protected:
     EmuShader *nextShader;
     static EmuShader *ShaderCloset[256];
 public:
-    static void SetCustomShader(EmuShader *with)
-    {
-        curCustomShader = with;
-    }
+    static void SetCustomShader(EmuShader *with) { curCustomShader = with; }
     static void RecompileShaders();
     EmuShader(const char *, const char *);
     RQShader *GetShader() const { return shader; }

@@ -126,7 +126,8 @@ static RwStream *StreamMemoryInitialize(RwStream *stream, RwStreamAccessType acc
 
 static RwStream *StreamCustomInitialize(RwStream *stream, const void *pData);
 
-RwStream *_rwStreamInitialize(RwStream *stream, RwBool rwOwned, RwStreamType type, RwStreamAccessType accessType, const void *pData);
+RwStream *_rwStreamInitialize(RwStream *stream, RwBool rwOwned, RwStreamType type, RwStreamAccessType accessType,
+                              const void *pData);
 
 RwUInt32 RwStreamRead(RwStream *stream, void *buffer, RwUInt32 length);
 

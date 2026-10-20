@@ -17,10 +17,7 @@ public:
         m_buff = NULL;
         m_buff_size = 0;
     }
-    ~CBug()
-    {
-        ClearBugBuffer();
-    }
+    ~CBug() { ClearBugBuffer(); }
     void SetField(int id, void *data, unsigned int size);
     void AppendData(void *data, unsigned int size);
     void ClearBugBuffer();

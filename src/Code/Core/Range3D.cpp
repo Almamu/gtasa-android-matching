@@ -10,7 +10,8 @@ CRange3D::CRange3D(CVector vecTopLeft, CVector vecBotRight)
 
 bool CRange3D::IsInRange(CVector vecCoord)
 {
-    if (vecCoord.x > m_vecTopLeft.x && vecCoord.x < m_vecBotRight.x && vecCoord.y > m_vecTopLeft.y && vecCoord.y < m_vecBotRight.y && vecCoord.z > m_vecTopLeft.z && vecCoord.z < m_vecBotRight.z)
+    if (vecCoord.x > m_vecTopLeft.x && vecCoord.x < m_vecBotRight.x && vecCoord.y > m_vecTopLeft.y &&
+        vecCoord.y < m_vecBotRight.y && vecCoord.z > m_vecTopLeft.z && vecCoord.z < m_vecBotRight.z)
         return true;
     return false;
 }

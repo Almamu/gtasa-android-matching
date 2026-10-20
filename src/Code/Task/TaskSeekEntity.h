@@ -105,7 +105,8 @@ public:
     static int GetSeekType();
 };
 
-template <typename T> class CTaskComplexSeekEntity : public CTaskComplex
+template <typename T>
+class CTaskComplexSeekEntity : public CTaskComplex
 {
 public:
     static const int ms_iMaxSeekTime;
@@ -114,7 +115,8 @@ public:
     static const float ms_fSlowDownDistance;
     static const float ms_fFollowNodeThresholdHeightChange;
     static const float ms_fGoToPointDistance;
-    CTaskComplexSeekEntity(CEntity *, const int, const int, const float, const float, const float, const bool8, const bool8);
+    CTaskComplexSeekEntity(CEntity *, const int, const int, const float, const float, const float, const bool8,
+                           const bool8);
     virtual ~CTaskComplexSeekEntity();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
@@ -204,7 +206,8 @@ protected:
     CTask *CreateSubTask(const int iSubTaskType, const CPed *pPed);
 };
 
-template <typename T> class CTaskComplexSeekEntityAnyMeans : public CTaskComplex
+template <typename T>
+class CTaskComplexSeekEntityAnyMeans : public CTaskComplex
 {
 public:
     static const int ms_iPeriod;

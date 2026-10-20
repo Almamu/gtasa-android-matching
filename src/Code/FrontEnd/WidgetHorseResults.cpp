@@ -116,21 +116,21 @@ void CWidgetHorseResults::Draw()
 
             switch (ndx - 1)
             {
-                case 0:
-                    GxtCharStrcpy(GxtTempString, TheText.Get("FIRST"));
-                    break;
-                case 1:
-                    GxtCharStrcpy(GxtTempString, TheText.Get("SECOND"));
-                    break;
-                case 2:
-                    GxtCharStrcpy(GxtTempString, TheText.Get("THIRD"));
-                    break;
-                case 3:
-                    CMessages::InsertNumberInString(TheText.Get("NTH"), 4, -1, -1, -1, -1, -1, GxtTempString);
-                    break;
-                case 4:
-                    CMessages::InsertNumberInString(TheText.Get("NTH"), 5, -1, -1, -1, -1, -1, GxtTempString);
-                    break;
+            case 0:
+                GxtCharStrcpy(GxtTempString, TheText.Get("FIRST"));
+                break;
+            case 1:
+                GxtCharStrcpy(GxtTempString, TheText.Get("SECOND"));
+                break;
+            case 2:
+                GxtCharStrcpy(GxtTempString, TheText.Get("THIRD"));
+                break;
+            case 3:
+                CMessages::InsertNumberInString(TheText.Get("NTH"), 4, -1, -1, -1, -1, -1, GxtTempString);
+                break;
+            case 4:
+                CMessages::InsertNumberInString(TheText.Get("NTH"), 5, -1, -1, -1, -1, -1, GxtTempString);
+                break;
             }
 
             CFont::SetOrientation(2);

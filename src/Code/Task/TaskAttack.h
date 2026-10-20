@@ -149,10 +149,22 @@ public:
     int8 GetCurrentCommand() const;
     float GetAttackRange() const;
     // GetAnimGroup and GetHitFallFlagSet: bodies from their inlined copies (CEventDamage::ComputeDeathAnim)
-    AssocGroupId GetAnimGroup() { return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup; }
-    bool GetHitFallFlagSet() { return (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x10 << m_nCurrentMove)) != 0; }
+    AssocGroupId GetAnimGroup()
+    {
+        return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup;
+    }
+    bool GetHitFallFlagSet()
+    {
+        return (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags &
+                (0x10 << m_nCurrentMove)) != 0;
+    }
     // the body is from its inlined copy (CEventDamage::ComputeDamageAnim)
-    bool GetNoHitFallFlagSet() { return m_nCurrentMove < 3 && (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags & (0x1000 << m_nCurrentMove)) != 0; }
+    bool GetNoHitFallFlagSet()
+    {
+        return m_nCurrentMove < 3 &&
+               (m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].nFlags &
+                (0x1000 << m_nCurrentMove)) != 0;
+    }
     tMeleeComboSet &GetMeleeComboData();
     float GetStrikeDamage(CPed *pPed);
     float GetRange() const;
@@ -165,7 +177,8 @@ private:
     int8 GetAvailableComboSet(CPed *pPed, int8 nNextCommand);
     void SetPlayerMoveAnim(CPlayerPed *pPlayerPed);
     CPed *FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPoint, CVector &vecDelta, int16 nColPieceType);
-    void FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHitPoint, CVector &vecDelta, int16 nColPieceType, UInt8 nColSurfaceType);
+    void FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHitPoint, CVector &vecDelta, int16 nColPieceType,
+                     UInt8 nColSurfaceType);
     uint8 FightStrike(CPed *pPed, CVector &vec);
     int16 ChooseAttackPlayer(CPed *pPed);
     int16 ChooseAttackAI(CPed *pPed);
@@ -176,7 +189,8 @@ public:
     static uint8 GetHitLevel(const char *pString);
     static Int16 GetHitSound(const int32 nHitSound);
     void FightSetUpCol(float fRadius);
-    void FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHitPoint, CVector &vecDelta, int16 nColPieceType, UInt8 nColSurfaceType);
+    void FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHitPoint, CVector &vecDelta, int16 nColPieceType,
+                     UInt8 nColSurfaceType);
 };
 
 class CTaskSimpleFightingControl : public CTaskSimple

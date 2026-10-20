@@ -12,7 +12,8 @@
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
 
-CQuadBike::CQuadBike(int nModelIndex, UInt8 CreatedBy) : CAutomobile(nModelIndex, CreatedBy, false)
+CQuadBike::CQuadBike(int nModelIndex, UInt8 CreatedBy)
+    : CAutomobile(nModelIndex, CreatedBy, false)
 {
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
 
@@ -69,7 +70,8 @@ void CQuadBike::ProcessControl()
 
             if ((m_aWheelRatios[1] < 1.0f || m_aWheelRatios[3] < 1.0f) && GetMatrix().GetForward().z > 0.0f)
             {
-                TurnResistance.x -= MIN(0.25f * CMaths::Abs(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z), 0.07f);
+                TurnResistance.x -=
+                    MIN(0.25f * CMaths::Abs(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z), 0.07f);
             }
             else
             {
@@ -82,7 +84,9 @@ void CQuadBike::ProcessControl()
 
             if (GetMatrix().GetForward().z < 0.0f)
             {
-                TurnResistance.x *= MIN(0.1f, 0.3f * CMaths::Abs(pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z)) + 0.9f;
+                TurnResistance.x *=
+                    MIN(0.1f, 0.3f * CMaths::Abs(pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z)) +
+                    0.9f;
             }
         }
 
@@ -90,8 +94,10 @@ void CQuadBike::ProcessControl()
 
         fSpeedMultY = TurnResistance.y * (1.0f / (1.0f + m_vecTurnSpeedTemp.y * m_vecTurnSpeedTemp.y));
 
-        float fTempTurnForceX = m_vecTurnSpeedTemp.x * CMaths::Pow(fSpeedMultX, CTimer::GetTimeStep()) - m_vecTurnSpeedTemp.x;
-        float fTempTurnForceY = m_vecTurnSpeedTemp.y * CMaths::Pow(fSpeedMultY, CTimer::GetTimeStep()) - m_vecTurnSpeedTemp.y;
+        float fTempTurnForceX =
+            m_vecTurnSpeedTemp.x * CMaths::Pow(fSpeedMultX, CTimer::GetTimeStep()) - m_vecTurnSpeedTemp.x;
+        float fTempTurnForceY =
+            m_vecTurnSpeedTemp.y * CMaths::Pow(fSpeedMultY, CTimer::GetTimeStep()) - m_vecTurnSpeedTemp.y;
 
         TurnResistance = fTempTurnForceY * GetMatrix().GetUp() * m_fTurnMass;
         ApplyTurnForce(-TurnResistance, GetMatrix().GetRight() + Multiply3x3(GetMatrix(), m_vecCOM));
@@ -202,7 +208,8 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
                     if ((DotProduct(m_vecTurnSpeed, GetMatrix().GetUp()) < 0.03f && fStickX < 0.0f) ||
                         (DotProduct(m_vecTurnSpeed, GetMatrix().GetUp()) > -0.03f && fStickX > 0.0f))
                     {
-                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * 0.0015f * m_fTurnMass) * GetMatrix().GetRight(),
+                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * 0.0015f * m_fTurnMass) *
+                                           GetMatrix().GetRight(),
                                        m_vecCOM + GetMatrix().GetForward());
                     }
                 }
@@ -211,7 +218,8 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
                     if ((DotProduct(m_vecTurnSpeed, GetMatrix().GetForward()) < 0.03f && fStickX < 0.0f) ||
                         (DotProduct(m_vecTurnSpeed, GetMatrix().GetForward()) > -0.03f && fStickX > 0.0f))
                     {
-                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * 0.0015f * m_fTurnMass) * GetMatrix().GetRight(),
+                        ApplyTurnForce((fStickX * CTimer::GetTimeStep() * 0.0015f * m_fTurnMass) *
+                                           GetMatrix().GetRight(),
                                        m_vecCOM + GetMatrix().GetUp());
                     }
                 }
@@ -219,8 +227,8 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
 
             float fLeanRateOfChange = CMaths::Pow(pBikeHandling->fDesLeanReturnFrac, CTimer::GetTimeStep());
             RideAnimData.m_fLeanAngle = fLeanRateOfChange * RideAnimData.m_fLeanAngle +
-                                        (1.0f - fLeanRateOfChange) *
-                                            (pBikeHandling->fFullAnimAngle * m_fSteerAngle / (-pHandling->fSteeringLock * PI / 180.0f));
+                                        (1.0f - fLeanRateOfChange) * (pBikeHandling->fFullAnimAngle * m_fSteerAngle /
+                                                                      (-pHandling->fSteeringLock * PI / 180.0f));
 
             DoDriveByShootings();
 
@@ -238,7 +246,9 @@ void CQuadBike::ProcessControlInputs(uint8 CtrlNum)
 {
     CAutomobile::ProcessControlInputs(CtrlNum);
 
-    RideAnimData.m_fLeanFwd += (-CPad::GetPad(CtrlNum)->GetSteeringUpDown() * (1.0f / 128.0f) - RideAnimData.m_fLeanFwd) * 0.2f * CTimer::GetTimeStep();
+    RideAnimData.m_fLeanFwd +=
+        (-CPad::GetPad(CtrlNum)->GetSteeringUpDown() * (1.0f / 128.0f) - RideAnimData.m_fLeanFwd) * 0.2f *
+        CTimer::GetTimeStep();
     RideAnimData.m_fLeanFwd = MIN(MAX(RideAnimData.m_fLeanFwd, -1.0f), 1.0f);
 
     if (CPad::GetPad(CtrlNum)->DisablePlayerControls)

@@ -30,23 +30,24 @@ typedef void ALvoid;
 #define AL_FORMAT_STEREO16 0x1103
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-void alGenSources(ALsizei n, ALuint *sources);
-void alDeleteSources(ALsizei n, const ALuint *sources);
-void alSourcef(ALuint source, ALenum param, ALfloat value);
-void alSource3f(ALuint source, ALenum param, ALfloat value1, ALfloat value2, ALfloat value3);
-void alSourcei(ALuint source, ALenum param, ALint value);
-void alGetSourcei(ALuint source, ALenum param, ALint *value);
-void alSourcePlay(ALuint source);
-void alSourcePause(ALuint source);
-void alSourceStop(ALuint source);
-void alSourceQueueBuffers(ALuint source, ALsizei nb, const ALuint *buffers);
-void alSourceUnqueueBuffers(ALuint source, ALsizei nb, ALuint *buffers);
-void alGenBuffers(ALsizei n, ALuint *buffers);
-void alDeleteBuffers(ALsizei n, const ALuint *buffers);
-void alBufferData(ALuint buffer, ALenum format, const ALvoid *data, ALsizei size, ALsizei freq);
+    void alGenSources(ALsizei n, ALuint *sources);
+    void alDeleteSources(ALsizei n, const ALuint *sources);
+    void alSourcef(ALuint source, ALenum param, ALfloat value);
+    void alSource3f(ALuint source, ALenum param, ALfloat value1, ALfloat value2, ALfloat value3);
+    void alSourcei(ALuint source, ALenum param, ALint value);
+    void alGetSourcei(ALuint source, ALenum param, ALint *value);
+    void alSourcePlay(ALuint source);
+    void alSourcePause(ALuint source);
+    void alSourceStop(ALuint source);
+    void alSourceQueueBuffers(ALuint source, ALsizei nb, const ALuint *buffers);
+    void alSourceUnqueueBuffers(ALuint source, ALsizei nb, ALuint *buffers);
+    void alGenBuffers(ALsizei n, ALuint *buffers);
+    void alDeleteBuffers(ALsizei n, const ALuint *buffers);
+    void alBufferData(ALuint buffer, ALenum format, const ALvoid *data, ALsizei size, ALsizei freq);
 
 #ifdef __cplusplus
 }

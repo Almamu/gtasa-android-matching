@@ -24,7 +24,8 @@ void CMBlur::CreateImmediateModeData(RwCamera *camera, RwRect *rect)
 {
 }
 
-void CMBlur::CreateImmediateModeData(RwCamera *camera, RwRect *rect, RwIm2DVertex *vertex, RwRGBA col, float du, float dv, float dU, float dV, float ZValue, RwBool Mask)
+void CMBlur::CreateImmediateModeData(RwCamera *camera, RwRect *rect, RwIm2DVertex *vertex, RwRGBA col, float du,
+                                     float dv, float dU, float dV, float ZValue, RwBool Mask)
 {
 }
 
@@ -36,7 +37,8 @@ void CMBlur::OverlayRenderFx(RwCamera *camera, RwRaster *ras)
 {
 }
 
-void CMBlur::MotionBlurRender(RwCamera *camera, RwUInt32 m_BlurRed, RwUInt32 m_BlurGreen, RwUInt32 m_BlurBlue, RwUInt32 alpha, int BlurType, RwUInt32 AddAlpha)
+void CMBlur::MotionBlurRender(RwCamera *camera, RwUInt32 m_BlurRed, RwUInt32 m_BlurGreen, RwUInt32 m_BlurBlue,
+                              RwUInt32 alpha, int BlurType, RwUInt32 AddAlpha)
 {
 }
 

@@ -28,7 +28,10 @@ public:
 class CPtrNodeSingleLink : public CPtrNode
 {
 public:
-    CPtrNodeSingleLink(void *pVoid) : CPtrNode(pVoid) {}
+    CPtrNodeSingleLink(void *pVoid)
+        : CPtrNode(pVoid)
+    {
+    }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
     void Add(CPtrListSingleLink &list);
@@ -42,7 +45,10 @@ protected:
     friend class CPtrListDoubleLink;
     CPtrNodeDoubleLink *m_pPrevious;
 public:
-    CPtrNodeDoubleLink(void *pVoid) : CPtrNode(pVoid) {}
+    CPtrNodeDoubleLink(void *pVoid)
+        : CPtrNode(pVoid)
+    {
+    }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
     const CPtrNode *GetPreviousPtr() const;

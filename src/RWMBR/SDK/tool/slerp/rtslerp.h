@@ -48,7 +48,7 @@ void RtQuatSetupSlerpCache(RtQuat *qpFrom, RtQuat *qpTo, RtQuatSlerpCache *sCach
         { \
             RwReal rSclFrom = ((RwReal)1) - (rT); \
             RwReal rSclTo = (rT); \
-            \
+\
             if (!((sCache)->nearlyZeroOm)) \
             { \
                 rSclFrom *= (sCache)->omega; \
@@ -56,7 +56,7 @@ void RtQuatSetupSlerpCache(RtQuat *qpFrom, RtQuat *qpTo, RtQuatSlerpCache *sCach
                 rSclTo *= (sCache)->omega; \
                 RwSinMinusPiToPiMacro(rSclTo, rSclTo); \
             } \
-            \
+\
             RwV3dScaleMacro(&(qpResult)->imag, &(sCache)->raFrom.imag, rSclFrom); \
             RwV3dIncrementScaledMacro(&(qpResult)->imag, &(sCache)->raTo.imag, rSclTo); \
             (qpResult)->real = ((sCache)->raFrom.real * rSclFrom) + ((sCache)->raTo.real * rSclTo); \

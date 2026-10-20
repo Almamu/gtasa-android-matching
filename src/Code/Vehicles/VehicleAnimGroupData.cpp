@@ -157,7 +157,8 @@ CVector CVehicleAnimGroup::ComputeAnimDoorOffsets(const int offsetType)
         }
 
         const int animGroup = GetGroup(animID);
-        CAnimBlendStaticAssociation *pAnim = CAnimManager::GetAnimAssociation((AssocGroupId)animGroup, (AnimationId)animID);
+        CAnimBlendStaticAssociation *pAnim =
+            CAnimManager::GetAnimAssociation((AssocGroupId)animGroup, (AnimationId)animID);
         CAnimBlendHierarchy *pAnimBlendHierarchy = pAnim->GetAnimHierarchy();
         CAnimBlendSequence *pAnimBlendSequence = pAnimBlendHierarchy->GetAnimSequence(0);
         CAnimManager::UncompressAnimation(pAnimBlendHierarchy);

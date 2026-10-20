@@ -8,9 +8,11 @@
 #include <stdio.h>
 #include <string.h>
 
-template <typename T> void SwapEndianness(T *pData);
+template <typename T>
+void SwapEndianness(T *pData);
 
-template <> void SwapEndianness(tTrackLookup *pData)
+template <>
+void SwapEndianness(tTrackLookup *pData)
 {
 }
 
@@ -121,7 +123,8 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
     int indexInPack = 0;
     for (unsigned int i = 0; i < m_numTracks; i++)
     {
-        if (m_pTrackLookupTable[i].PackFile == lookup.PackFile && m_pTrackLookupTable[i].FileOffset <= lookup.FileOffset)
+        if (m_pTrackLookupTable[i].PackFile == lookup.PackFile &&
+            m_pTrackLookupTable[i].FileOffset <= lookup.FileOffset)
             indexInPack++;
     }
 

@@ -12,7 +12,8 @@
 float fShootingRange[4] = {30.0f, 35.0f, 40.0f, 40.0f};
 
 // ped model ids: not in the DWARF (defines?); 283 is the rural cop, 284 the bike cop, 285 SWAT, 286 FBI, 287 army
-CCopPed::CCopPed(eCopType CopType) : CPed(PEDTYPE_COP)
+CCopPed::CCopPed(eCopType CopType)
+    : CPed(PEDTYPE_COP)
 {
     m_CopType = CopType;
     switch (CopType)
@@ -127,7 +128,9 @@ void CCopPed::ProcessControl()
             {
                 CColPoint cColPoint;
                 CEntity *pHitEntity = NULL;
-                CWorld::ProcessLineOfSight(*TheCamera.GetGameCamPosition(), GetPosition() + CVector(0.0f, 0.0f, 0.7f), cColPoint, pHitEntity, true, false, false, false, false, false, false, false);
+                CWorld::ProcessLineOfSight(*TheCamera.GetGameCamPosition(), GetPosition() + CVector(0.0f, 0.0f, 0.7f),
+                                           cColPoint, pHitEntity, true, false, false, false, false, false, false,
+                                           false);
                 if (pHitEntity)
                     bRemove = true;
             }
@@ -154,7 +157,8 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
         return -1;
     if (pCriminal->IsPlayer())
         return -1;
-    if (pCriminal->GetPedType() == PEDTYPE_COP || pCriminal->GetPedType() == PEDTYPE_MEDIC || pCriminal->GetPedType() == PEDTYPE_FIRE || pCriminal->GetPedType() > PEDTYPE_SPECIAL)
+    if (pCriminal->GetPedType() == PEDTYPE_COP || pCriminal->GetPedType() == PEDTYPE_MEDIC ||
+        pCriminal->GetPedType() == PEDTYPE_FIRE || pCriminal->GetPedType() > PEDTYPE_SPECIAL)
         return -1;
     if (pCriminal->GetCharCreatedBy() == MISSION_CHAR)
         return -1;

@@ -19,7 +19,7 @@ RwRGBAReal AmbientLightColourForFrame;
 RwRGBAReal AmbientLightColourForFrame_PedsCarsAndObjects;
 RwRGBAReal DirectionalLightColourForFrame;
 RwRGBAReal DirectionalLightColourFromDay;
-RwRGBAReal FullLight = { 1.0f, 1.0f, 1.0f, 1.0f };
+RwRGBAReal FullLight = {1.0f, 1.0f, 1.0f, 1.0f};
 
 static RwRGBAReal AmbientLightColour;
 static RwRGBAReal DirectionalLightColour;
@@ -59,9 +59,12 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
 
     if (pDirect)
     {
-        DirectionalLightColourForFrame.red = CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalRed()) * 1.5f;
-        DirectionalLightColourForFrame.green = CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalGreen()) * 1.5f;
-        DirectionalLightColourForFrame.blue = CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalBlue()) * 1.5f;
+        DirectionalLightColourForFrame.red =
+            CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalRed()) * 1.5f;
+        DirectionalLightColourForFrame.green =
+            CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalGreen()) * 1.5f;
+        DirectionalLightColourForFrame.blue =
+            CMaths::MultNorm(CCoronas::LightsMult, CTimeCycle::GetDirectionalBlue()) * 1.5f;
 
         DirectionalLightColourFromDay.red =
             CTimeCycle::GetSkyTopRed() / 255.0f + (0.33f - CTimeCycle::GetSkyTopRed() / 255.0f) * 0.65f;
@@ -303,9 +306,9 @@ void ActivateDirectional()
     RpLightSetFlags(pDirect, rpLIGHTLIGHTATOMICS);
 }
 
-UInt8 IndicateR[7] = { 0, 255, 0, 0, 255, 255, 0 };
-UInt8 IndicateG[7] = { 0, 0, 255, 0, 255, 0, 255 };
-UInt8 IndicateB[7] = { 0, 0, 0, 255, 0, 255, 255 };
+UInt8 IndicateR[7] = {0, 255, 0, 0, 255, 255, 0};
+UInt8 IndicateG[7] = {0, 0, 255, 0, 255, 0, 255};
+UInt8 IndicateB[7] = {0, 0, 0, 255, 0, 255, 255};
 
 void SetAmbientColoursToIndicateRoadGroup(Int32 Number)
 {
@@ -386,7 +389,7 @@ void RestoreLightsForInfraredVisionHeatObjects()
 
 void SetLightsForInfraredVisionDefaultObjects()
 {
-    RwRGBAReal InfraredVisionFXColorDefault = { 0.0f, 0.0f, 1.0f, 1.0f };
+    RwRGBAReal InfraredVisionFXColorDefault = {0.0f, 0.0f, 1.0f, 1.0f};
 
     RpLightSetColor(pAmbient, &InfraredVisionFXColorDefault);
     RpLightSetColor(pDirect, &InfraredVisionFXColorDefault);
@@ -394,7 +397,7 @@ void SetLightsForInfraredVisionDefaultObjects()
 
 void SetLightsForNightVision()
 {
-    RwRGBAReal NightVisionFXColor = { 0.0f, 1.0f, 0.0f, 1.0f };
+    RwRGBAReal NightVisionFXColor = {0.0f, 1.0f, 0.0f, 1.0f};
 
     RpLightSetColor(pAmbient, &NightVisionFXColor);
     RpLightSetColor(pDirect, &NightVisionFXColor);

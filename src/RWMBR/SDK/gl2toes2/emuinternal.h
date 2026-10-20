@@ -14,13 +14,16 @@ RQMatrix *GetCurrentTextureMatrix();  // EmuMatrices.cpp
 GLboolean emu_IsAltDrawing();  // EmuRenderTarget.cpp
 void emu_FlushAltRenderTarget();  // EmuRenderTarget.cpp
 void emu_ArraysReset();  // ImplArrays.cpp
-void emu_ArraysVertex(GLvoid *vertexData, GLuint bufferSize, GLuint vertexCount, GLuint vertexStride);  // ImplArrays.cpp
-void emu_ArraysVertexAttrib(GLuint attributeIndex, GLint numComponents, GLenum type, GLboolean normalize, GLsizei offset);  // ImplArrays.cpp
+void emu_ArraysVertex(GLvoid *vertexData, GLuint bufferSize, GLuint vertexCount,
+                      GLuint vertexStride);  // ImplArrays.cpp
+void emu_ArraysVertexAttrib(GLuint attributeIndex, GLint numComponents, GLenum type, GLboolean normalize,
+                            GLsizei offset);  // ImplArrays.cpp
 void emu_ArraysIndices(GLvoid *indexData, GLenum type, GLuint count);  // ImplArrays.cpp
 u_native emu_ArraysStore(GLboolean cpuSide, GLboolean claimCPUPtr);  // ImplArrays.cpp
 void emu_ArraysDelete(u_native arrayRef);  // ImplArrays.cpp
 void emu_ArraysDrawStored(u_native arrayRef, GLenum mode);  // ImplArrays.cpp
-void emu_ArraysDrawStoredSeparate(u_native indexRef, u_native vertexRef, GLenum mode, GLuint indexOffset, GLuint indexCount);  // ImplArrays.cpp
+void emu_ArraysDrawStoredSeparate(u_native indexRef, u_native vertexRef, GLenum mode, GLuint indexOffset,
+                                  GLuint indexCount);  // ImplArrays.cpp
 void emu_DisableAlphaModulate();  // EmuLighting.cpp
 void emu_EnableAlphaModulate(float modValue);  // EmuLighting.cpp
 void emu_glDisable(GLenum cap);  // EmuRenderState.cpp
@@ -41,4 +44,3 @@ inline bool emu_InternalGetBlend()
 {
     return emu_InternalBlendEnabled;
 }
-

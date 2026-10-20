@@ -82,21 +82,25 @@ may run where those secrets or the original are.
 - **`pr.yml`** runs on every pull request with the pull request's own copy and no secrets, and does nothing but finish:
   it's the trigger.
 - **`verify.yml`** starts when `pr.yml` finishes (`workflow_run`, which always uses the default branch's copy of
-  `verify.yml`). One job:
-  1. checks out `main` (the Makefile, the tools, `config/units.csv`) and takes from the pull request only `src/` and
-     `config/nonmatching.csv`, as data (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file
-     names; `tools/configure.py` checks `nonmatching.csv`'s rows, which end up in recipes);
-  2. drops the checkout's token and runs `make compile` while the runner has no original and no secrets: the
-     compiler only reads the pull request's files. It then deletes the compiler's dependency files (Makefile
-     fragments written from those sources) and checks with `make -q compile` that nothing is left to compile;
-  3. fetches the original and runs `make report`, which only splits, grafts, links and compares;
-  4. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link to
-     the run and the progress summary.
+  `verify.yml`). Two jobs, each on a checkout of `main` (the Makefile, the tools, `config/units.csv`,
+  `.clang-format`) that takes from the pull request only `src/`, `wip/` and `config/nonmatching.csv`, as data
+  (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
+  `nonmatching.csv`'s rows, which end up in recipes):
+  - **match**:
+    1. drops the checkout's token and runs `make compile` while the runner has no original and no secrets: the
+       compiler only reads the pull request's files. It then deletes the compiler's dependency files (Makefile
+       fragments written from those sources) and checks with `make -q compile` that nothing is left to compile;
+    2. fetches the original and runs `make report`, which only splits, grafts, links and compares;
+    3. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link
+       to the run and the progress summary.
+  - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
+    `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
+    the files to format in the run's summary ([Formatting](#formatting)).
 - **`build.yml`** builds and compares `main` itself (pushes and manual runs) and uploads the progress report
   (`docs/progress-tracking.md`).
 
-A pull request can change `pr.yml` but not what `verify.yml` does; if it removes the trigger, `verify / match` never
-arrives and it can't merge. Changes to `verify.yml` only take effect once merged.
+A pull request can change `pr.yml` but not what `verify.yml` does; if it removes the trigger, `verify / match` and
+`verify / format` never arrive and it can't merge. Changes to `verify.yml` only take effect once merged.
 
 **Speed.** CI's Nix shell (`nix/ci-shell.nix`) unpacks only the NDK parts the build uses (577 MB of 3 GB;
 `components` in `nix/android-ndk-r15c.nix`), and the workflows set `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't
@@ -107,5 +111,20 @@ the Nix store with `nix-community/cache-nix-action` was tried and didn't save an
 `config/nonmatching.csv`: CI runs `main`'s copy of the rest, so a change to it (the Makefile, `tools/`, the workflows,
 `config/units.csv`, `CLAUDE.md`) only takes effect once merged, and the merge is what has to be reviewed.
 
-**Repository settings that go with it** (done by hand on GitHub, branch protection for `main`): `verify / match` as a
-required status, and "Require review from Code Owners".
+**Repository settings that go with it** (done by hand on GitHub, branch protection for `main`): `verify / match` and
+`verify / format` as required statuses, and "Require review from Code Owners".
+
+## Formatting
+
+The decompiled sources (`src/`, `wip/`) follow `.clang-format`: 4-space indents, braces on their own lines, 120
+columns, `case` labels at the `switch`'s level, includes in the order written. Run **`tools/format.sh`** before
+committing. It formats every C/C++ file under `src/` and `wip/` in place, or only the files given. `--check` lists
+the files that aren't formatted.
+
+- clang-format comes from the devenv shell, or `nix-shell nix/format-shell.nix` (what CI uses). Both use the same
+  nixpkgs pin, so they agree on the result (clang-format 21).
+- Formatting only changes whitespace and splits long macros with line continuations: it doesn't sort includes,
+  reflow comments or split string literals. The build doesn't change (the DWARF comes from the original, so moved
+  lines don't matter). A table whose layout carries meaning can be kept with `// clang-format off` / `on`.
+- CI checks it as `verify / format` ([CI](#ci)).
+

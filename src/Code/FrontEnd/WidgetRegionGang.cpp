@@ -71,8 +71,8 @@ void CWidgetRegionGang::Update()
 
     CTouchInterface::WidgetIDs IDs[6] = {
         CTouchInterface::WIDGET_GANG_RECRUIT, CTouchInterface::WIDGET_GANG_IGNORE,
-        CTouchInterface::WIDGET_GANG_FOLLOW, CTouchInterface::WIDGET_GANG_HOLD_POSITION,
-        CTouchInterface::WIDGET_POSITIVE, CTouchInterface::WIDGET_NEGATIVE,
+        CTouchInterface::WIDGET_GANG_FOLLOW,  CTouchInterface::WIDGET_GANG_HOLD_POSITION,
+        CTouchInterface::WIDGET_POSITIVE,     CTouchInterface::WIDGET_NEGATIVE,
     };
 
     for (int ndx = 0; ndx < 6; ndx++)
@@ -97,8 +97,9 @@ void CWidgetRegionGang::Draw()
 {
     if (m_Color.alpha)
     {
-        CSprite2d::DrawRectXLU(GetScreenRect(), CRGBA(0, 0, 0, m_Color.alpha * 0.5f), CRGBA(0, 0, 0, m_Color.alpha * 0.5f),
-                               CRGBA(0, 0, 0, m_Color.alpha), CRGBA(0, 0, 0, m_Color.alpha));
+        CSprite2d::DrawRectXLU(GetScreenRect(), CRGBA(0, 0, 0, m_Color.alpha * 0.5f),
+                               CRGBA(0, 0, 0, m_Color.alpha * 0.5f), CRGBA(0, 0, 0, m_Color.alpha),
+                               CRGBA(0, 0, 0, m_Color.alpha));
         mGangTitle.Draw(mTitle, CRGBA(255, 255, 255, m_Color.alpha));
     }
 }

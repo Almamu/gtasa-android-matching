@@ -20,12 +20,8 @@ static RwUInt32 openglAllInOneInitRefCount;
 static void openglResEntryDestructor(RwResEntry *resEntry);
 static void openglInstanceDataDestructor(RxOpenGLMeshInstanceData *instanceData);
 
-RwResEntry *_rxOpenGLInstance(void *object,
-                              void *owner,
-                              RwResEntry **resEntryPtr,
-                              RpMeshHeader *meshHeader,
-                              const RwBool instanceDLandVA,
-                              RxOpenGLAllInOneInstanceCallBack instanceCB)
+RwResEntry *_rxOpenGLInstance(void *object, void *owner, RwResEntry **resEntryPtr, RpMeshHeader *meshHeader,
+                              const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB)
 {
     RwUInt32 size;
 
@@ -94,9 +90,11 @@ RwResEntry *_rxOpenGLInstance(void *object,
 
             if (currentMesh->indices)
             {
-                _rxOpenGLMeshGetNumVerticesAndMinIndex(currentMesh->indices, currentMesh->numIndices, &instanceData->numVertices, &instanceData->minVertexIdx);
+                _rxOpenGLMeshGetNumVerticesAndMinIndex(currentMesh->indices, currentMesh->numIndices,
+                                                       &instanceData->numVertices, &instanceData->minVertexIdx);
 
-                instanceData->indexData = (RwUInt16 *)RwMalloc(sizeof(RwUInt16) * instanceData->numIndices, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_EVENT);
+                instanceData->indexData = (RwUInt16 *)RwMalloc(sizeof(RwUInt16) * instanceData->numIndices,
+                                                               rwID_WORLDPIPEMODULE | rwMEMHINTDUR_EVENT);
 
                 {
                     RxVertexIndex *srcIndex;
@@ -179,11 +177,8 @@ void _rpSkipNonblendRender(bool doSkip)
     skipNonblendRender = false;
 }
 
-RwBool _rxOpenGLReinstance(void *object,
-                           const RpMeshHeader *meshHeader,
-                           RxOpenGLMeshInstanceData *instanceData,
-                           const RwBool instanceDLandVA,
-                           RxOpenGLAllInOneInstanceCallBack instanceCB)
+RwBool _rxOpenGLReinstance(void *object, const RpMeshHeader *meshHeader, RxOpenGLMeshInstanceData *instanceData,
+                           const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB)
 {
     if (NULL != instanceCB)
     {
@@ -205,10 +200,7 @@ RwBool _rxOpenGLReinstance(void *object,
     return TRUE;
 }
 
-void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry,
-                                      void *object,
-                                      const RwUInt8 type,
-                                      const RwUInt32 flags)
+void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry, void *object, const RwUInt8 type, const RwUInt32 flags)
 {
     RxOpenGLResEntryHeader *resEntryHeader;
 
@@ -317,9 +309,7 @@ void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry,
     }
 }
 
-void _rxOpenGLMeshGetNumVerticesAndMinIndex(RxVertexIndex *indices,
-                                            RwUInt32 numIndices,
-                                            RwUInt32 *numVertices,
+void _rxOpenGLMeshGetNumVerticesAndMinIndex(RxVertexIndex *indices, RwUInt32 numIndices, RwUInt32 *numVertices,
                                             RwUInt32 *minIndex)
 {
     *numVertices = 0;
@@ -400,7 +390,8 @@ RwBool _rxOpenGLAllInOnePipelineInit(RxPipelineNode *node)
             _rwOpenGLColorArrayEnabled = FALSE;
         }
 
-        _rwOpenGLTexCoordArrayEnabled = (RwBool *)RwMalloc(sizeof(RwBool) * 8, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
+        _rwOpenGLTexCoordArrayEnabled =
+            (RwBool *)RwMalloc(sizeof(RwBool) * 8, rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
 
         {
             _rwOpenGLSetActiveTextureUnit(0);

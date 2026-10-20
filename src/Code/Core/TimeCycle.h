@@ -239,7 +239,8 @@ public:
     static void StartExtraColour(Int32 ExtraColour, bool bFade);
     static void StopExtraColour(bool bFade);
     static void AddOne(CBox &bBox, Int16 farClip, Int32 index, float percentage, float range, float LODMult);
-    static void FindTimeCycleBox(CVector vec, CTimeCycleBox **ppCurrentTCB, float *pBoxStrength, bool bLOD, bool bFarClip, CTimeCycleBox *pAlreadyFoundBox);
+    static void FindTimeCycleBox(CVector vec, CTimeCycleBox **ppCurrentTCB, float *pBoxStrength, bool bLOD,
+                                 bool bFarClip, CTimeCycleBox *pAlreadyFoundBox);
     static void InitForRestart();
     static void SetConstantParametersForPostFX();
 };

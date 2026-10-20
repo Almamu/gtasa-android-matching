@@ -77,7 +77,8 @@ private:
     int32 GetVisibleEffects(InteriorEffectInfo_t *pInteriorEffectInfos, int32 maxSize);
     bool8 IsInteriorEffectVisible(C2dEffect *pEffect, CEntity *pEntity);
     void AddSameGroupEffectInfos(InteriorEffectInfo_t *pInteriorEffectInfo, int32 maxSize);
-    void PruneVisibleEffects(InteriorEffectInfo_t *pInteriorEffectInfos, int32 numInfos, int32 reqdNumInfos, float maxDist);
+    void PruneVisibleEffects(InteriorEffectInfo_t *pInteriorEffectInfos, int32 numInfos, int32 reqdNumInfos,
+                             float maxDist);
 };
 
 // defined in InteriorManager.cpp

@@ -100,6 +100,7 @@ public:
     CBouncingPanel();
     void ResetPanel();
     void SetPanel(int16 nIndex, int16 nAxis, float fMult);
-    void ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector vecOldMoveSpeed, CVector vecOldTurnSpeed, float fReturnMult, float fDampMult);
+    void ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector vecOldMoveSpeed, CVector vecOldTurnSpeed,
+                      float fReturnMult, float fDampMult);
     int16 GetCompIndex() { return m_nComponentIndex; }
 };

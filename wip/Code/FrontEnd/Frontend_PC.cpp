@@ -37,9 +37,11 @@
 bool WasDoingResumeBeforeRate;
 bool AlreadyAsked;
 
-static const int ControllerActionsAvailableOnFoot[28] = {0, 2, 3, 12, 13, 11, 10, 4, 5, 6, 7, 14, 15, 16, 22, 23, 24, 26, 27, 28, 29, 34, 36, 37, 38, 39, 42, 1};
+static const int ControllerActionsAvailableOnFoot[28] = {0,  2,  3,  12, 13, 11, 10, 4,  5,  6,  7,  14, 15, 16,
+                                                         22, 23, 24, 26, 27, 28, 29, 34, 36, 37, 38, 39, 42, 1};
 
-static const int ControllerActionsAvailableInCar[25] = {0, 1, 4, 5, 6, 7, 8, 9, 16, 10, 17, 18, 19, 20, 21, 22, 25, 34, 35, 36, 37, 30, 31, 32, 33};
+static const int ControllerActionsAvailableInCar[25] = {0,  1,  4,  5,  6,  7,  8,  9,  16, 10, 17, 18, 19,
+                                                        20, 21, 22, 25, 34, 35, 36, 37, 30, 31, 32, 33};
 
 void Menu_SaveSettings();
 void Menu_LoadSettings();
@@ -77,8 +79,8 @@ void CMenuManager::UserInput()
     {
         if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction >= 2)
         {
-            Int32 text_size =
-                CFont::GetStringWidth(TheText.Get(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName), true, false);
+            Int32 text_size = CFont::GetStringWidth(
+                TheText.Get(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName), true, false);
 
             if (MousePosY > StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY) &&
                 MousePosY < StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY + 26))
@@ -786,91 +788,251 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
         case 0:
             switch (ControllerActionsAvailableOnFoot[OptionToDisplay])
             {
-            case 0: OptionProcessing = PED_FIREWEAPON; break;
-            case 1: OptionProcessing = PED_FIREWEAPON_ALT; break;
-            case 2: OptionProcessing = PED_CYCLE_WEAPON_RIGHT; break;
-            case 3: OptionProcessing = PED_CYCLE_WEAPON_LEFT; break;
-            case 4: OptionProcessing = GO_FORWARD; break;
-            case 5: OptionProcessing = GO_BACK; break;
-            case 6: OptionProcessing = GO_LEFT; break;
-            case 7: OptionProcessing = GO_RIGHT; break;
-            case 10: OptionProcessing = CONVERSATION_YES; break;
-            case 11: OptionProcessing = CONVERSATION_NO; break;
-            case 12: OptionProcessing = GROUP_CONTROL_FWD; break;
-            case 13: OptionProcessing = GROUP_CONTROL_BWD; break;
-            case 14: OptionProcessing = PED_SNIPER_ZOOM_IN; break;
-            case 15: OptionProcessing = PED_SNIPER_ZOOM_OUT; break;
-            case 16: OptionProcessing = VEHICLE_ENTER_EXIT; break;
-            case 17: OptionProcessing = -1; break;
-            case 18: OptionProcessing = -1; break;
-            case 19: OptionProcessing = -1; break;
-            case 20: OptionProcessing = -1; break;
-            case 21: OptionProcessing = -1; break;
-            case 22: OptionProcessing = CAMERA_CHANGE_VIEW_ALL_SITUATIONS; break;
-            case 23: OptionProcessing = PED_JUMPING; break;
-            case 24: OptionProcessing = PED_SPRINT; break;
-            case 25: OptionProcessing = -1; break;
-            case 26: OptionProcessing = PED_LOCK_TARGET; break;
-            case 27: OptionProcessing = PED_DUCK; break;
-            case 28: OptionProcessing = PED_ANSWER_PHONE; break;
-            case 29: OptionProcessing = PED_WALK; break;
-            case 30: OptionProcessing = -1; break;
-            case 31: OptionProcessing = -1; break;
-            case 32: OptionProcessing = -1; break;
-            case 33: OptionProcessing = -1; break;
-            case 34: OptionProcessing = PED_LOOKBEHIND; break;
-            case 35: OptionProcessing = -1; break;
-            case 36: OptionProcessing = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_LEFT; break;
-            case 37: OptionProcessing = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_RIGHT; break;
-            case 38: OptionProcessing = PED_1RST_PERSON_LOOK_UP; break;
-            case 39: OptionProcessing = PED_1RST_PERSON_LOOK_DOWN; break;
-            case 42: OptionProcessing = PED_CENTER_CAMERA_BEHIND_PLAYER; break;
+            case 0:
+                OptionProcessing = PED_FIREWEAPON;
+                break;
+            case 1:
+                OptionProcessing = PED_FIREWEAPON_ALT;
+                break;
+            case 2:
+                OptionProcessing = PED_CYCLE_WEAPON_RIGHT;
+                break;
+            case 3:
+                OptionProcessing = PED_CYCLE_WEAPON_LEFT;
+                break;
+            case 4:
+                OptionProcessing = GO_FORWARD;
+                break;
+            case 5:
+                OptionProcessing = GO_BACK;
+                break;
+            case 6:
+                OptionProcessing = GO_LEFT;
+                break;
+            case 7:
+                OptionProcessing = GO_RIGHT;
+                break;
+            case 10:
+                OptionProcessing = CONVERSATION_YES;
+                break;
+            case 11:
+                OptionProcessing = CONVERSATION_NO;
+                break;
+            case 12:
+                OptionProcessing = GROUP_CONTROL_FWD;
+                break;
+            case 13:
+                OptionProcessing = GROUP_CONTROL_BWD;
+                break;
+            case 14:
+                OptionProcessing = PED_SNIPER_ZOOM_IN;
+                break;
+            case 15:
+                OptionProcessing = PED_SNIPER_ZOOM_OUT;
+                break;
+            case 16:
+                OptionProcessing = VEHICLE_ENTER_EXIT;
+                break;
+            case 17:
+                OptionProcessing = -1;
+                break;
+            case 18:
+                OptionProcessing = -1;
+                break;
+            case 19:
+                OptionProcessing = -1;
+                break;
+            case 20:
+                OptionProcessing = -1;
+                break;
+            case 21:
+                OptionProcessing = -1;
+                break;
+            case 22:
+                OptionProcessing = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
+                break;
+            case 23:
+                OptionProcessing = PED_JUMPING;
+                break;
+            case 24:
+                OptionProcessing = PED_SPRINT;
+                break;
+            case 25:
+                OptionProcessing = -1;
+                break;
+            case 26:
+                OptionProcessing = PED_LOCK_TARGET;
+                break;
+            case 27:
+                OptionProcessing = PED_DUCK;
+                break;
+            case 28:
+                OptionProcessing = PED_ANSWER_PHONE;
+                break;
+            case 29:
+                OptionProcessing = PED_WALK;
+                break;
+            case 30:
+                OptionProcessing = -1;
+                break;
+            case 31:
+                OptionProcessing = -1;
+                break;
+            case 32:
+                OptionProcessing = -1;
+                break;
+            case 33:
+                OptionProcessing = -1;
+                break;
+            case 34:
+                OptionProcessing = PED_LOOKBEHIND;
+                break;
+            case 35:
+                OptionProcessing = -1;
+                break;
+            case 36:
+                OptionProcessing = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_LEFT;
+                break;
+            case 37:
+                OptionProcessing = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_RIGHT;
+                break;
+            case 38:
+                OptionProcessing = PED_1RST_PERSON_LOOK_UP;
+                break;
+            case 39:
+                OptionProcessing = PED_1RST_PERSON_LOOK_DOWN;
+                break;
+            case 42:
+                OptionProcessing = PED_CENTER_CAMERA_BEHIND_PLAYER;
+                break;
             }
             break;
         case 1:
             switch (ControllerActionsAvailableInCar[OptionToDisplay])
             {
-            case 0: OptionProcessing = VEHICLE_FIREWEAPON; break;
-            case 1: OptionProcessing = VEHICLE_FIREWEAPON_ALT; break;
-            case 2: OptionProcessing = -1; break;
-            case 3: OptionProcessing = -1; break;
-            case 4: OptionProcessing = VEHICLE_ACCELERATE; break;
-            case 5: OptionProcessing = VEHICLE_BRAKE; break;
-            case 6: OptionProcessing = VEHICLE_STEER_LEFT; break;
-            case 7: OptionProcessing = VEHICLE_STEER_RIGHT; break;
-            case 8: OptionProcessing = VEHICLE_STEER_UP; break;
-            case 9: OptionProcessing = VEHICLE_STEER_DOWN; break;
-            case 10: OptionProcessing = CONVERSATION_YES; break;
-            case 11: OptionProcessing = -1; break;
-            case 12: OptionProcessing = -1; break;
-            case 13: OptionProcessing = -1; break;
-            case 14: OptionProcessing = -1; break;
-            case 15: OptionProcessing = -1; break;
-            case 16: OptionProcessing = VEHICLE_ENTER_EXIT; break;
-            case 17: OptionProcessing = VEHICLE_RADIO_STATION_UP; break;
-            case 18: OptionProcessing = VEHICLE_RADIO_STATION_DOWN; break;
-            case 19: OptionProcessing = VEHICLE_RADIO_TRACK_SKIP; break;
-            case 20: OptionProcessing = VEHICLE_HORN; break;
-            case 21: OptionProcessing = TOGGLE_SUBMISSIONS; break;
-            case 22: OptionProcessing = CAMERA_CHANGE_VIEW_ALL_SITUATIONS; break;
-            case 23: OptionProcessing = -1; break;
-            case 24: OptionProcessing = -1; break;
-            case 25: OptionProcessing = VEHICLE_HANDBRAKE; break;
-            case 26: OptionProcessing = -1; break;
-            case 27: OptionProcessing = -1; break;
-            case 28: OptionProcessing = -1; break;
-            case 29: OptionProcessing = -1; break;
-            case 30: OptionProcessing = VEHICLE_TURRETLEFT; break;
-            case 31: OptionProcessing = VEHICLE_TURRETRIGHT; break;
-            case 32: OptionProcessing = VEHICLE_TURRETDOWN; break;
-            case 33: OptionProcessing = VEHICLE_TURRETUP; break;
-            case 34: OptionProcessing = VEHICLE_LOOKBEHIND; break;
-            case 35: OptionProcessing = VEHICLE_MOUSELOOK; break;
-            case 36: OptionProcessing = VEHICLE_LOOKLEFT; break;
-            case 37: OptionProcessing = VEHICLE_LOOKRIGHT; break;
-            case 38: OptionProcessing = -1; break;
-            case 39: OptionProcessing = -1; break;
-            case 42: OptionProcessing = -1; break;
+            case 0:
+                OptionProcessing = VEHICLE_FIREWEAPON;
+                break;
+            case 1:
+                OptionProcessing = VEHICLE_FIREWEAPON_ALT;
+                break;
+            case 2:
+                OptionProcessing = -1;
+                break;
+            case 3:
+                OptionProcessing = -1;
+                break;
+            case 4:
+                OptionProcessing = VEHICLE_ACCELERATE;
+                break;
+            case 5:
+                OptionProcessing = VEHICLE_BRAKE;
+                break;
+            case 6:
+                OptionProcessing = VEHICLE_STEER_LEFT;
+                break;
+            case 7:
+                OptionProcessing = VEHICLE_STEER_RIGHT;
+                break;
+            case 8:
+                OptionProcessing = VEHICLE_STEER_UP;
+                break;
+            case 9:
+                OptionProcessing = VEHICLE_STEER_DOWN;
+                break;
+            case 10:
+                OptionProcessing = CONVERSATION_YES;
+                break;
+            case 11:
+                OptionProcessing = -1;
+                break;
+            case 12:
+                OptionProcessing = -1;
+                break;
+            case 13:
+                OptionProcessing = -1;
+                break;
+            case 14:
+                OptionProcessing = -1;
+                break;
+            case 15:
+                OptionProcessing = -1;
+                break;
+            case 16:
+                OptionProcessing = VEHICLE_ENTER_EXIT;
+                break;
+            case 17:
+                OptionProcessing = VEHICLE_RADIO_STATION_UP;
+                break;
+            case 18:
+                OptionProcessing = VEHICLE_RADIO_STATION_DOWN;
+                break;
+            case 19:
+                OptionProcessing = VEHICLE_RADIO_TRACK_SKIP;
+                break;
+            case 20:
+                OptionProcessing = VEHICLE_HORN;
+                break;
+            case 21:
+                OptionProcessing = TOGGLE_SUBMISSIONS;
+                break;
+            case 22:
+                OptionProcessing = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
+                break;
+            case 23:
+                OptionProcessing = -1;
+                break;
+            case 24:
+                OptionProcessing = -1;
+                break;
+            case 25:
+                OptionProcessing = VEHICLE_HANDBRAKE;
+                break;
+            case 26:
+                OptionProcessing = -1;
+                break;
+            case 27:
+                OptionProcessing = -1;
+                break;
+            case 28:
+                OptionProcessing = -1;
+                break;
+            case 29:
+                OptionProcessing = -1;
+                break;
+            case 30:
+                OptionProcessing = VEHICLE_TURRETLEFT;
+                break;
+            case 31:
+                OptionProcessing = VEHICLE_TURRETRIGHT;
+                break;
+            case 32:
+                OptionProcessing = VEHICLE_TURRETDOWN;
+                break;
+            case 33:
+                OptionProcessing = VEHICLE_TURRETUP;
+                break;
+            case 34:
+                OptionProcessing = VEHICLE_LOOKBEHIND;
+                break;
+            case 35:
+                OptionProcessing = VEHICLE_MOUSELOOK;
+                break;
+            case 36:
+                OptionProcessing = VEHICLE_LOOKLEFT;
+                break;
+            case 37:
+                OptionProcessing = VEHICLE_LOOKRIGHT;
+                break;
+            case 38:
+                OptionProcessing = -1;
+                break;
+            case 39:
+                OptionProcessing = -1;
+                break;
+            case 42:
+                OptionProcessing = -1;
+                break;
             }
             break;
         }
@@ -894,9 +1056,8 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         NumOfOptionsFoundWithOrder = 0;
 
-        for (OptionOrderToDisplay = FIRST;
-             OptionOrderToDisplay <= FOURTH && OptionProcessing != -1 &&
-             !(m_DeleteAllNextDefine && OptionToDisplay == ListSelection);
+        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay <= FOURTH && OptionProcessing != -1 &&
+                                           !(m_DeleteAllNextDefine && OptionToDisplay == ListSelection);
              OptionOrderToDisplay++)
         {
             ControllerActionText = ControlsManager.GetControllerSettingTextWithOrderNumber(
@@ -1033,7 +1194,8 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
 
             if (ControlsManager.GetControllerKeyAssociatedWithAction((e_ControllerAction)Action, KEYBOARD) != rsNULL)
             {
-                if (ControlsManager.GetControllerKeyAssociatedWithAction((e_ControllerAction)Action, KEYBOARD) != *pControlEdit)
+                if (ControlsManager.GetControllerKeyAssociatedWithAction((e_ControllerAction)Action, KEYBOARD) !=
+                    *pControlEdit)
                     ArrayToEnter = OPTIONAL_EXTRA_KEY;
             }
             break;
@@ -1068,18 +1230,22 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
         if (WhereInputHasCameFrom == KEYBOARD)
         {
             ControlsManager.DeleteMatchingActionInitiators((e_ControllerAction)Action, *pControlEdit, KEYBOARD);
-            ControlsManager.DeleteMatchingActionInitiators((e_ControllerAction)Action, *pControlEdit, OPTIONAL_EXTRA_KEY);
-            ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, *pControlEdit, ArrayToEnter);
+            ControlsManager.DeleteMatchingActionInitiators((e_ControllerAction)Action, *pControlEdit,
+                                                           OPTIONAL_EXTRA_KEY);
+            ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, *pControlEdit,
+                                                                 ArrayToEnter);
         }
         else if (WhereInputHasCameFrom == MOUSE)
         {
             ControlsManager.DeleteMatchingActionInitiators((e_ControllerAction)Action, MouseButtonJustClicked, MOUSE);
-            ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, MouseButtonJustClicked, ArrayToEnter);
+            ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, MouseButtonJustClicked,
+                                                                 ArrayToEnter);
         }
         else if (WhereInputHasCameFrom == JOY_STICK)
         {
             ControlsManager.DeleteMatchingActionInitiators((e_ControllerAction)Action, JoyButtonJustClicked, JOY_STICK);
-            ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, JoyButtonJustClicked, ArrayToEnter);
+            ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)Action, JoyButtonJustClicked,
+                                                                 ArrayToEnter);
         }
 
         m_KeyPressedCode = -1;
@@ -1168,49 +1334,94 @@ void CMenuManager::SaveStatsToFile()
     if (fid)
     {
         fprintf(fid, "<title>Grand Theft Auto San Andreas Stats</title>\n");
-        fprintf(fid, "<body bgcolor=\"#000000\" leftmargin=\"10\" topmargin=\"10\" marginwidth=\"10\" marginheight=\"10\">\n");
+        fprintf(
+            fid,
+            "<body bgcolor=\"#000000\" leftmargin=\"10\" topmargin=\"10\" marginwidth=\"10\" marginheight=\"10\">\n");
         fprintf(fid, "<table width=\"560\" align=\"center\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\">\n");
         fprintf(fid, "<tr align=\"center\" valign=\"top\"> \n");
-        fprintf(fid, "<td height=\"59\" colspan=\"2\" bgcolor=\"#000000\"><div align=\"center\"><font color=\"#FFFFFF\" size=\"5\" face=\"Arial, \n");
-        fprintf(fid, "Helvetica, sans-serif\">-------------------------------------------------------------------</font><font \n");
+        fprintf(
+            fid,
+            "<td height=\"59\" colspan=\"2\" bgcolor=\"#000000\"><div align=\"center\"><font color=\"#FFFFFF\" size=\"5\" face=\"Arial, \n");
+        fprintf(
+            fid,
+            "Helvetica, sans-serif\">-------------------------------------------------------------------</font><font \n");
         fprintf(fid, "size=\"5\" face=\"Arial, Helvetica, sans-serif\"><br>\n");
         fprintf(fid, "<strong><font color=\"#FFFFFF\">GRAND THEFT AUTO SAN ANDREAS ");
         fprintf(fid, "%s</font></strong><br><font\n", rwstrupr(GxtCharToAscii(TheText.Get("FEH_STA"), 0)));
-        fprintf(fid, "color=\"#FFFFFF\">-------------------------------------------------------------------</font></font></div></td> </tr>\n");
-        fprintf(fid, "<tr align=\"center\" valign=\"top\" bgcolor=\"#000000\">     <td height=\"22\" colspan=\"2\">&nbsp;</td>  </tr>\n");
+        fprintf(
+            fid,
+            "color=\"#FFFFFF\">-------------------------------------------------------------------</font></font></div></td> </tr>\n");
+        fprintf(
+            fid,
+            "<tr align=\"center\" valign=\"top\" bgcolor=\"#000000\">     <td height=\"22\" colspan=\"2\">&nbsp;</td>  </tr>\n");
         fprintf(fid, "<tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> \n");
-        fprintf(fid, "<td height=\"40\" colspan=\"2\"> <p><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><strong><font color=\"#F0000C\" size=\"1\">%s: \n", GxtCharToAscii(TheText.Get("FES_DAT"), 0));
+        fprintf(
+            fid,
+            "<td height=\"40\" colspan=\"2\"> <p><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><strong><font color=\"#F0000C\" size=\"1\">%s: \n",
+            GxtCharToAscii(TheText.Get("FES_DAT"), 0));
         fprintf(fid, "%s</font><br>        %s: </strong>", StatsDate, GxtCharToAscii(TheText.Get("FES_CMI"), 0));
         fprintf(fid, "%s<strong><br></strong> </font></p></td></tr>\n", rwstrupr(GxtCharToAscii(MissionName, 0)));
-        fprintf(fid, "<tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> <td height=\"5\" colspan=\"2\"></td> </tr> <tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> \n");
-        fprintf(fid, "<td height=\"10\" colspan=\"2\"></td> </tr> <tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> \n");
-        fprintf(fid, "<td height=\"20\" colspan=\"2\"><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><strong>%s</strong>\n", GxtCharToAscii(TheText.Get("CRIMRA"), 0));
+        fprintf(
+            fid,
+            "<tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> <td height=\"5\" colspan=\"2\"></td> </tr> <tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> \n");
+        fprintf(
+            fid,
+            "<td height=\"10\" colspan=\"2\"></td> </tr> <tr align=\"center\" valign=\"top\" bgcolor=\"#000000\"> \n");
+        fprintf(
+            fid,
+            "<td height=\"20\" colspan=\"2\"><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><strong>%s</strong>\n",
+            GxtCharToAscii(TheText.Get("CRIMRA"), 0));
 
         GxtCharStrcpy(gGxtString, CStats::FindCriminalRatingString());
         StatsString = GxtCharToAscii(gGxtString, 0);
 
-        fprintf(fid, "%s (%d)</font></td>  </tr>  <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\"><td height=\"10\" colspan=\"2\"></td>  </tr>\n", StatsString, CStats::FindCriminalRatingNumber());
+        fprintf(
+            fid,
+            "%s (%d)</font></td>  </tr>  <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\"><td height=\"10\" colspan=\"2\"></td>  </tr>\n",
+            StatsString, CStats::FindCriminalRatingNumber());
 
         for (uint8 CurrentStatOption = 0; CurrentStatOption < 8; CurrentStatOption++)
         {
             Int32 LinesWithStuff = CStats::ConstructStatLine(99999, CurrentStatOption);
 
-            fprintf(fid, "</font></strong></div></td> </tr> <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\">  <td height=\"25\" colspan=\"2\"></td> </tr>\n");
-            fprintf(fid, "<tr align=\"left\" valign=\"top\"><td height=\"30\" bgcolor=\"#000000\"><font color=\"#009900\" size=\"4\" face=\"Arial, Helvetica, sans-serif\"><strong>\n");
+            fprintf(
+                fid,
+                "</font></strong></div></td> </tr> <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\">  <td height=\"25\" colspan=\"2\"></td> </tr>\n");
+            fprintf(
+                fid,
+                "<tr align=\"left\" valign=\"top\"><td height=\"30\" bgcolor=\"#000000\"><font color=\"#009900\" size=\"4\" face=\"Arial, Helvetica, sans-serif\"><strong>\n");
 
             switch (CurrentStatOption)
             {
-            case 0: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_PLA"), 0)); break;
-            case 1: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_MON"), 0)); break;
-            case 2: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_WEA"), 0)); break;
-            case 3: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_GAN"), 0)); break;
-            case 4: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_CRI"), 0)); break;
-            case 5: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_ACH"), 0)); break;
-            case 6: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_MIS"), 0)); break;
-            case 7: fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_MSC"), 0)); break;
+            case 0:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_PLA"), 0));
+                break;
+            case 1:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_MON"), 0));
+                break;
+            case 2:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_WEA"), 0));
+                break;
+            case 3:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_GAN"), 0));
+                break;
+            case 4:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_CRI"), 0));
+                break;
+            case 5:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_ACH"), 0));
+                break;
+            case 6:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_MIS"), 0));
+                break;
+            case 7:
+                fprintf(fid, "%s", GxtCharToAscii(TheText.Get("FES_MSC"), 0));
+                break;
             }
 
-            fprintf(fid, "</strong></font></td> <td width=\"500\" align=\"right\" valign=\"middle\" bgcolor=\"#000000\"> <div align=\"right\"><strong><font color=\"#FF0CCC\">\n");
+            fprintf(
+                fid,
+                "</strong></font></td> <td width=\"500\" align=\"right\" valign=\"middle\" bgcolor=\"#000000\"> <div align=\"right\"><strong><font color=\"#FF0CCC\">\n");
 
             for (Int32 Line = 0; Line < LinesWithStuff; Line++)
             {
@@ -1219,16 +1430,22 @@ void CMenuManager::SaveStatsToFile()
                 StatsString = GxtCharToAscii(gGxtString, 0);
 
                 if (StatsString[0])
-                    fprintf(fid, "</font></strong></div></td> </tr> <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\">  <td height=\"10\" colspan=\"2\"></td> </tr>\n");
+                    fprintf(
+                        fid,
+                        "</font></strong></div></td> </tr> <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\">  <td height=\"10\" colspan=\"2\"></td> </tr>\n");
 
-                fprintf(fid, "<tr align=\"left\" valign=\"top\"><td width=\"500\" height=\"22\" bgcolor=\"#555555\"><font color=\"#FFFFFF\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><strong>\n");
+                fprintf(
+                    fid,
+                    "<tr align=\"left\" valign=\"top\"><td width=\"500\" height=\"22\" bgcolor=\"#555555\"><font color=\"#FFFFFF\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><strong>\n");
 
                 if (StatsString[0])
                     fprintf(fid, "%s", StatsString);
                 else
                     fprintf(fid, " ");
 
-                fprintf(fid, "</strong></font></td> <td width=\"500\" align=\"right\" valign=\"middle\" bgcolor=\"#555555\"> <div align=\"right\"><strong><font color=\"#FFFFFF\">\n");
+                fprintf(
+                    fid,
+                    "</strong></font></td> <td width=\"500\" align=\"right\" valign=\"middle\" bgcolor=\"#555555\"> <div align=\"right\"><strong><font color=\"#FFFFFF\">\n");
 
                 StatsString = GxtCharToAscii(gGxtString2, 0);
 
@@ -1253,11 +1470,21 @@ void CMenuManager::SaveStatsToFile()
             }
         }
 
-        fprintf(fid, "</font></strong></div></td> </tr> <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\">  <td height=\"10\" colspan=\"2\"></td> </tr>\n");
-        fprintf(fid, "</table><br><table width=\"560\" border=\"0\"  align=\"center\" cellspacing=\"0\" cellpadding=\"5\"><tr align=\"center\" valign=\"middle\" bgcolor=\"#000000\">");
-        fprintf(fid, "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><a href=\"http://www.rockstargames.com/sanandreas\">rockstargames.com/sanandreas</a></font></td>\n");
-        fprintf(fid, "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><a href=\"http://www.rockstargames.com\">rockstargames.com</a></font></td>\n");
-        fprintf(fid, "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\">&nbsp;<a href=\"http://www.rockstarnorth.com\">rockstarnorth.com</a></font></td></tr>\n");
+        fprintf(
+            fid,
+            "</font></strong></div></td> </tr> <tr align=\"left\" valign=\"top\" bgcolor=\"#000000\">  <td height=\"10\" colspan=\"2\"></td> </tr>\n");
+        fprintf(
+            fid,
+            "</table><br><table width=\"560\" border=\"0\"  align=\"center\" cellspacing=\"0\" cellpadding=\"5\"><tr align=\"center\" valign=\"middle\" bgcolor=\"#000000\">");
+        fprintf(
+            fid,
+            "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><a href=\"http://www.rockstargames.com/sanandreas\">rockstargames.com/sanandreas</a></font></td>\n");
+        fprintf(
+            fid,
+            "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\"><a href=\"http://www.rockstargames.com\">rockstargames.com</a></font></td>\n");
+        fprintf(
+            fid,
+            "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\">&nbsp;<a href=\"http://www.rockstarnorth.com\">rockstarnorth.com</a></font></td></tr>\n");
         fprintf(fid, "</table>\n</body>\n");
 
         fclose(fid);
@@ -1374,13 +1601,14 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
                 CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
                 break;
             default:
-                pHelperString =
-                    TheText.Get(CurrentScreen == 0 ? "FEH_SSA" : "FET_MIG");
+                pHelperString = TheText.Get(CurrentScreen == 0 ? "FEH_SSA" : "FET_MIG");
 
                 if (CurrentScreen == 5)
-                    CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(2.0f), pHelperString);
+                    CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(2.0f),
+                                                 pHelperString);
                 else
-                    CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f), pHelperString);
+                    CFont::PrintStringFromBottom(StretchX(610.0f), RsGlobal.screenHeight - StretchY(10.0f),
+                                                 pHelperString);
                 break;
             }
             break;

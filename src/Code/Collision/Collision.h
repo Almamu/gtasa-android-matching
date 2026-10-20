@@ -20,8 +20,11 @@ public:
     static bool TestSphereBox(const CSphere &sphere, const CBox &box);
     static float DistToLine(const CVector *pLineStart, const CVector *pLineEnd, const CVector *pPoint);
     static void CalculateTrianglePlanes(CColModel *pModel);
-    static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle, const CColTrianglePlane &plane);
+    static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle,
+                                   const CColTrianglePlane &plane);
     static bool TestLineSphere(const CColLine &line, const CColSphere &sphere);
     static void SortOutCollisionAfterLoad();
-    static int32 ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB, CColPoint *aColPoints, CColPoint *aLineColPoints, float *aLineRatios, bool bReturnAllCollisions);
+    static int32 ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB,
+                                  CColPoint *aColPoints, CColPoint *aLineColPoints, float *aLineRatios,
+                                  bool bReturnAllCollisions);
 };

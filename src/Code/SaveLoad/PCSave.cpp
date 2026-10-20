@@ -128,7 +128,8 @@ void C_PcSave::PopulateSlotInfo()
         {
             if (!CGenericGameStorage::CheckDataNotCorrupt(SlotIndex, FileToOpen))
             {
-                CMessages::InsertNumberInString(TheText.Get("FEC_SLC"), SlotIndex + 1, -1, -1, -1, -1, -1, CGenericGameStorage::ms_SlotFileName[SlotIndex]);
+                CMessages::InsertNumberInString(TheText.Get("FEC_SLC"), SlotIndex + 1, -1, -1, -1, -1, -1,
+                                                CGenericGameStorage::ms_SlotFileName[SlotIndex]);
             }
         }
     }

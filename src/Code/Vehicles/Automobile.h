@@ -252,7 +252,8 @@ public:
     virtual bool IsOpenTopCar() const;  // vtable 40
     virtual void RemoveRefsToVehicle(CEntity *pEntity);  // vtable 41
     virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene);  // vtable 42
-    virtual void BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnStuff, bool bNoExplosion, bool bMakeSound);  // vtable 43
+    virtual void BlowUpCarCutSceneNoExtras(bool bDontShakeCam, bool bDontSpawnStuff, bool bNoExplosion,
+                                           bool bMakeSound);  // vtable 43
     virtual bool SetUpWheelColModel(CColModel *pColModel);  // vtable 44
     virtual bool BurstTyre(uint8 nWheelPieceType, bool bApplyForce);  // vtable 45
     virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset);  // vtable 46
@@ -278,11 +279,14 @@ public:
     void ProcessAutoBusDoors();
     void PlaceOnRoadProperly();
     void ProcessCarOnFireAndExplode(bool8 forceExplode);
-    virtual void VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos, CVector *pVecDamageNormal, eWeaponType weaponType);  // vtable 57
-    void TellHeliToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain, float LowestFlightHeight);
+    virtual void VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos,
+                               CVector *pVecDamageNormal, eWeaponType weaponType);  // vtable 57
+    void TellHeliToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
+                             float LowestFlightHeight);
     void SetHeliOrientation(float Orientation);
     void ClearHeliOrientation();
-    void TellPlaneToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain, float LowestFlightHeight);
+    void TellPlaneToGoToCoors(float TargetX, float TargetY, float TargetZ, float MinHeightAboveTerrain,
+                              float LowestFlightHeight);
     virtual void ProcessFlyingCarStuff();  // vtable 69
     CPed *KnockPedOutCar(eWeaponType nHitType, uint16 nDoor, CPed *pPed);
     void PopBoot();
@@ -293,7 +297,9 @@ public:
     virtual void DoBurstAndSoftGroundRatios();  // vtable 53
     virtual void ProcessSuspension();  // vtable 71
     void DoSoftGroundResistance(uint32 &nProcContFlags);
-    void ProcessCarWheelPair(int32 nWheel1, int32 nWheel2, float fSteerAngle, CVector *aWheelSpeeds, CVector *aWheelOffsets, float fAdhesiveScalar, float fDriveForce, float fFrictionForce, bool bFrontWheels);
+    void ProcessCarWheelPair(int32 nWheel1, int32 nWheel2, float fSteerAngle, CVector *aWheelSpeeds,
+                             CVector *aWheelOffsets, float fAdhesiveScalar, float fDriveForce, float fFrictionForce,
+                             bool bFrontWheels);
     float GetCarRoll();
     float GetCarPitch();
     void ProcessHarvester();

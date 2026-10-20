@@ -20,7 +20,8 @@ public:
     CAnimBlendAssocGroup();
     ~CAnimBlendAssocGroup();
     void CreateAssociations(const char *pAnimBlockName);
-    void CreateAssociations(const char *pAnimBlockName, const char *pAnimNames, const char *pModelNames, int32 iElementSize);
+    void CreateAssociations(const char *pAnimBlockName, const char *pAnimNames, const char *pModelNames,
+                            int32 iElementSize);
     void CreateAssociations(const char *pAnimBlockName, RpClump *pClump);
     void CreateAssociations(const char *pAnimBlockName, RpClump *pClump, const char **ppRequiredAnims, int32 num);
     void InitEmptyAssociations(RpClump *pClump);

@@ -18,10 +18,9 @@ void CWidgetButtonMissionCancel::Update()
 
     SetTexture(m_Sprite, (char *)"hud_x", false);
 
-    if (CTheScripts::pActiveScripts &&
-        (strcmp(CTheScripts::pActiveScripts->ScriptName, "bball") == 0 ||
-         strcmp(CTheScripts::pActiveScripts->ScriptName, "bbchal") == 0 ||
-         strcmp(CTheScripts::pActiveScripts->ScriptName, "shrange") == 0))
+    if (CTheScripts::pActiveScripts && (strcmp(CTheScripts::pActiveScripts->ScriptName, "bball") == 0 ||
+                                        strcmp(CTheScripts::pActiveScripts->ScriptName, "bbchal") == 0 ||
+                                        strcmp(CTheScripts::pActiveScripts->ScriptName, "shrange") == 0))
         SetTexture(m_Sprite, (char *)"hud_drop_jetpack", false);
 
     if (CTheScripts::pActiveScripts && strcmp(CTheScripts::pActiveScripts->ScriptName, "shrange") == 0)

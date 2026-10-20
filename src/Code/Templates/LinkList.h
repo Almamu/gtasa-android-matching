@@ -3,9 +3,11 @@
 #include <stddef.h>
 #include "../Core/dma.h"
 
-template <typename T> class CLinkList;
+template <typename T>
+class CLinkList;
 
-template <typename T> class CLink
+template <typename T>
+class CLink
 {
 public:
     void Insert(CLink<T> *pLink)
@@ -29,7 +31,8 @@ private:
     CLink<T> *m_pNext;
 };
 
-template <typename T> class CLinkList
+template <typename T>
+class CLinkList
 {
 public:
     CLinkList() { m_pStore = NULL; }

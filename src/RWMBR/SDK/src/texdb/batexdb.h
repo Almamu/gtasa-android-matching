@@ -21,7 +21,8 @@ enum TextureDatabaseFormat
     DF_ALL,
 };
 
-template <typename T> struct TDBArray
+template <typename T>
+struct TDBArray
 {
     unsigned int numAlloced;  // 0x0
     unsigned int numEntries;  // 0x4

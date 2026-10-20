@@ -34,11 +34,12 @@ void CWidgetRegionMove::Update()
     CVector2D vecMouseToAnchor = CTouchInterface::GetTouchPosition(m_nTouchIndex) - m_vecTouchAnchorInternal;
 
     if (vecMouseToAnchor.Magnitude() > m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f)))
-        vecMouseToAnchor /= vecMouseToAnchor.Magnitude() / (m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f)));
+        vecMouseToAnchor /=
+            vecMouseToAnchor.Magnitude() / (m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f)));
 
     if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true)
-        m_vecIndicatorOrigin = CVector2D(vecMouseToAnchor.x + m_vecTouchAnchorInternal.x,
-                                         vecMouseToAnchor.y + m_vecTouchAnchorInternal.y);
+        m_vecIndicatorOrigin =
+            CVector2D(vecMouseToAnchor.x + m_vecTouchAnchorInternal.x, vecMouseToAnchor.y + m_vecTouchAnchorInternal.y);
 
     if (vecMouseToAnchor == CVector2D(0.0f, 0.0f))
     {
@@ -58,13 +59,15 @@ void CWidgetRegionMove::Draw()
     if (m_Color.alpha)
     {
         float fBackgroundScale = m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f));
-        m_Sprite.Draw(CRect(m_vecTouchAnchorInternal.x - fBackgroundScale, m_vecTouchAnchorInternal.y - fBackgroundScale,
-                            m_vecTouchAnchorInternal.x + fBackgroundScale, m_vecTouchAnchorInternal.y + fBackgroundScale),
-                      m_Color);
+        m_Sprite.Draw(
+            CRect(m_vecTouchAnchorInternal.x - fBackgroundScale, m_vecTouchAnchorInternal.y - fBackgroundScale,
+                  m_vecTouchAnchorInternal.x + fBackgroundScale, m_vecTouchAnchorInternal.y + fBackgroundScale),
+            m_Color);
 
         float fIndicatorScale = m_fScaleX * (RsGlobal.screenWidth / 640.0f) * 0.15f;
         m_SpriteIndicator.Draw(CRect(m_vecIndicatorOrigin.x - fIndicatorScale, m_vecIndicatorOrigin.y - fIndicatorScale,
-                                     m_vecIndicatorOrigin.x + fIndicatorScale, m_vecIndicatorOrigin.y + fIndicatorScale),
+                                     m_vecIndicatorOrigin.x + fIndicatorScale,
+                                     m_vecIndicatorOrigin.y + fIndicatorScale),
                                m_Color);
     }
 }
@@ -130,8 +133,9 @@ void CWidgetRegionMove::OnInitialTouch()
 void CWidgetRegionMove::ClampInternalTouchAnchor()
 {
     float fBackgroundScale = m_fTouchLimit * (m_fScaleX * (RsGlobal.screenWidth / 640.0f));
-    m_vecTouchAnchorInternal = CVector2D(CMaths::Max(m_vecTouchAnchor[m_nTouchIndex].x, fBackgroundScale),
-                                         CMaths::Min(m_vecTouchAnchor[m_nTouchIndex].y, RsGlobal.screenHeight - fBackgroundScale));
+    m_vecTouchAnchorInternal =
+        CVector2D(CMaths::Max(m_vecTouchAnchor[m_nTouchIndex].x, fBackgroundScale),
+                  CMaths::Min(m_vecTouchAnchor[m_nTouchIndex].y, RsGlobal.screenHeight - fBackgroundScale));
 }
 
 void CWidgetRegionMove::GetWidgetValue2(float *pfValue0, float *pfValue1)

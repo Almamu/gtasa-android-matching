@@ -66,7 +66,8 @@ public:
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
 protected:
-    CPedAttractor(C2dEffect *, CEntity *, const int, const int, const float, const float, const float, const float, const float, const float, const float);
+    CPedAttractor(C2dEffect *, CEntity *, const int, const int, const float, const float, const float, const float,
+                  const float, const float, const float);
     virtual ~CPedAttractor();  // vtable 0
     bool HasEmptySlot() const;
     virtual bool IsAtHeadOfQueue(CPed *pPed) const;  // vtable 3
@@ -300,21 +301,25 @@ public:
     const CPedAttractor *GetRelevantAttractor(const CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity) const;
     void RestoreStuffFromMem();
 private:
-    CPedAttractor *FindAssociatedAttractor(const C2dEffect *pEffect, const CEntity *pEntity, const SArray<CPedAttractor *> &attractors) const;
+    CPedAttractor *FindAssociatedAttractor(const C2dEffect *pEffect, const CEntity *pEntity,
+                                           const SArray<CPedAttractor *> &attractors) const;
     bool IsPedRegistered(CPed *pPed, const SArray<CPedAttractor *> &attractors) const;
-    bool IsPedRegisteredWithEffect(CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity, const SArray<CPedAttractor *> &attractors) const;
-    CPedAttractor *RegisterPed(CPed *pPed, C2dEffect *pEffect, CEntity *pEntity, const int iMoveState, SArray<CPedAttractor *> &attractors);
+    bool IsPedRegisteredWithEffect(CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity,
+                                   const SArray<CPedAttractor *> &attractors) const;
+    CPedAttractor *RegisterPed(CPed *pPed, C2dEffect *pEffect, CEntity *pEntity, const int iMoveState,
+                               SArray<CPedAttractor *> &attractors);
     bool BroadcastArrival(CPed *pPed, CPedAttractor *pInputAttractor, SArray<CPedAttractor *> &attractors);
     bool BroadcastDeparture(CPed *pPed, CPedAttractor *pInputAttractor, SArray<CPedAttractor *> &attractors);
     bool DeRegisterPed(CPed *pPed, CPedAttractor *pInputAttractor, SArray<CPedAttractor *> &attractors);
     bool RemoveEffect(const C2dEffect *pEffect, const SArray<CPedAttractor *> &attractors) const;
-    CPed *GetPedUsingEffect(const C2dEffect *pEffect, const CEntity *pEntity, const SArray<CPedAttractor *> &attractors);
-    const CPedAttractor *GetRelevantAttractor(const CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity, const SArray<CPedAttractor *> &attractors) const;
+    CPed *GetPedUsingEffect(const C2dEffect *pEffect, const CEntity *pEntity,
+                            const SArray<CPedAttractor *> &attractors);
+    const CPedAttractor *GetRelevantAttractor(const CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity,
+                                              const SArray<CPedAttractor *> &attractors) const;
     CPedAttractorManager();
 };
 // defined in PedAttractor.cpp
 CPedAttractorManager *GetPedAttractorManager();
-
 
 class CPedAttractorPedPlacer
 {

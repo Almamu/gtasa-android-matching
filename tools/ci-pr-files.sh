@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Replace src/ and config/nonmatching.csv with a pull request's, as data, for CI's trusted half
-# (.github/workflows/verify.yml): it compiles and links them with main's Makefile and tools, so nothing the pull
-# request changes elsewhere runs there (docs/workflow.md#ci).
+# Replace src/, wip/ and config/nonmatching.csv with a pull request's, as data, for CI's trusted half
+# (.github/workflows/verify.yml): it compiles and links them with main's Makefile and tools and checks their format
+# with main's .clang-format, so nothing the pull request changes elsewhere runs there (docs/workflow.md#ci).
 #
 #   tools/ci-pr-files.sh HEAD_SHA
 #
@@ -15,6 +15,7 @@ sha=$1
 git fetch --no-tags --depth=1 origin "$sha"
 
 paths=(src config/nonmatching.csv)
+if git cat-file -e FETCH_HEAD:wip 2>/dev/null; then paths+=(wip); fi
 bad=$(git ls-tree -r --full-tree FETCH_HEAD -- "${paths[@]}" |
   awk -F'\t' '$1 !~ /^100(644|755) blob / || $2 !~ /^[A-Za-z0-9_.\/ -]+$/ { print $2 }')
 if [[ -n $bad ]]; then
@@ -22,6 +23,6 @@ if [[ -n $bad ]]; then
   exit 1
 fi
 
-rm -rf src
+rm -rf src wip
 git checkout FETCH_HEAD -- "${paths[@]}"
-echo "src/ and config/nonmatching.csv from $sha: $(find src -type f | wc -l) files"
+echo "${paths[*]} from $sha: $(find src -type f | wc -l) files in src/"

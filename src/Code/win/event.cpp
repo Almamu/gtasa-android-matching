@@ -25,7 +25,8 @@ static RsEventStatus HandlePadDown(RwInt32 *pPadID)
 
     for (ButtonNum = 0; ButtonNum < 16; ButtonNum++)
     {
-        JoyButtonPressed = ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] ? (eJOY_BUTTONS)(ButtonNum + 1) : NO_JOYBUTTONS;
+        JoyButtonPressed =
+            ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] ? (eJOY_BUTTONS)(ButtonNum + 1) : NO_JOYBUTTONS;
 
         ControlsManager.UpdateJoyInConfigMenus_ButtonDown(JoyButtonPressed, PadID);
     }
@@ -54,7 +55,9 @@ static RsEventStatus HandlePadUp(RwInt32 *pPadID)
 
     for (ButtonNum = 1; ButtonNum < 16; ButtonNum++)
     {
-        JoyButtonReleased = (ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] == false) ? (eJOY_BUTTONS)(ButtonNum + 1) : NO_JOYBUTTONS;
+        JoyButtonReleased = (ControlsManager.m_arrJoyButtonState[PadID][ButtonNum] == false)
+                                ? (eJOY_BUTTONS)(ButtonNum + 1)
+                                : NO_JOYBUTTONS;
 
         ControlsManager.UpdateJoyInConfigMenus_ButtonUp(JoyButtonReleased, PadID);
     }
@@ -66,20 +69,20 @@ static RsEventStatus PadHandler(RsEvent event, void *param)
 {
     switch (event)
     {
-        case rsPADBUTTONDOWN:
-        {
-            return HandlePadDown((RwInt32 *)param);
-        }
+    case rsPADBUTTONDOWN:
+    {
+        return HandlePadDown((RwInt32 *)param);
+    }
 
-        case rsPADBUTTONUP:
-        {
-            return HandlePadUp((RwInt32 *)param);
-        }
+    case rsPADBUTTONUP:
+    {
+        return HandlePadUp((RwInt32 *)param);
+    }
 
-        default:
-        {
-            return rsEVENTNOTPROCESSED;
-        }
+    default:
+    {
+        return rsEVENTNOTPROCESSED;
+    }
     }
 }
 

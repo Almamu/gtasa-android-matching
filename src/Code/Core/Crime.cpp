@@ -25,7 +25,8 @@ void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim, CPed *pCommited
         bPoliceDontCare = false;
     if (CrimeType == CRIME_NONE)
         return;
-    if (CrimeType == CRIME_HIT_PED && pVictim->GetIsTypePed() && IsPedPointerValid((CPed *)pVictim) && ((CPlayerPed *)pCommitedby)->GetWantedLevel() == 0 && ((CPed *)pVictim)->m_nPedFlags.bBeingChasedByPolice)
+    if (CrimeType == CRIME_HIT_PED && pVictim->GetIsTypePed() && IsPedPointerValid((CPed *)pVictim) &&
+        ((CPlayerPed *)pCommitedby)->GetWantedLevel() == 0 && ((CPed *)pVictim)->m_nPedFlags.bBeingChasedByPolice)
     {
         CPed *pVictimPed = (CPed *)pVictim;
         if (pVictimPed->GetPedState() != PED_DIE && pVictimPed->GetPedState() != PED_DEAD)
@@ -41,13 +42,17 @@ void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim, CPed *pCommited
         if (FindPlayerPed(-1)->GetPlayerData()->m_Wanted->m_fMultiplier >= 0.0f)
         {
             if (CWanted::WorkOutPolicePresence(pPlayerPed->GetPosition(), FindImmediateDetectionRange(CrimeType)) ||
-                ((CrimeType == CRIME_SHOOT_PED || CrimeType == CRIME_SHOOT_COP || CrimeType == CRIME_PED_SET_ON_FIRE || CrimeType == CRIME_COP_SET_ON_FIRE) && CLocalisation::GermanGame()))
+                ((CrimeType == CRIME_SHOOT_PED || CrimeType == CRIME_SHOOT_COP || CrimeType == CRIME_PED_SET_ON_FIRE ||
+                  CrimeType == CRIME_COP_SET_ON_FIRE) &&
+                 CLocalisation::GermanGame()))
             {
-                FindPlayerPed(-1)->GetPlayerData()->m_Wanted->RegisterCrime_Immediately(CrimeType, Temp, (u_native)pVictim, bPoliceDontCare);
+                FindPlayerPed(-1)->GetPlayerData()->m_Wanted->RegisterCrime_Immediately(
+                    CrimeType, Temp, (u_native)pVictim, bPoliceDontCare);
                 FindPlayerPed(-1)->GetPlayerData()->m_Wanted->SetWantedLevelNoDrop(1);
             }
             else
-                FindPlayerPed(-1)->GetPlayerData()->m_Wanted->RegisterCrime(CrimeType, Temp, (u_native)pVictim, bPoliceDontCare);
+                FindPlayerPed(-1)->GetPlayerData()->m_Wanted->RegisterCrime(CrimeType, Temp, (u_native)pVictim,
+                                                                            bPoliceDontCare);
         }
     }
     switch (CrimeType)

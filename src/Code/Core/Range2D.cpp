@@ -14,7 +14,8 @@ CRange2D::~CRange2D()
 
 bool CRange2D::IsInRange(CVector2D vec2DCoord)
 {
-    if (vec2DCoord.x > m_vec2DTopLeft.x && vec2DCoord.x < m_vec2DBotRight.x && vec2DCoord.y > m_vec2DTopLeft.y && vec2DCoord.y < m_vec2DBotRight.y)
+    if (vec2DCoord.x > m_vec2DTopLeft.x && vec2DCoord.x < m_vec2DBotRight.x && vec2DCoord.y > m_vec2DTopLeft.y &&
+        vec2DCoord.y < m_vec2DBotRight.y)
         return true;
     return false;
 }

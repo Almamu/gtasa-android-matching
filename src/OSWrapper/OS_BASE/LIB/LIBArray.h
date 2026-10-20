@@ -3,7 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-template <typename Type> struct OSArray
+template <typename Type>
+struct OSArray
 {
     unsigned int numAlloced;
     unsigned int numEntries;
@@ -39,19 +40,22 @@ protected:
 };
 
 // The bodies below are from their inlined copies (OALManagement); the rest are added as decompiled units need them.
-template <typename Type> OSArray<Type>::OSArray()
+template <typename Type>
+OSArray<Type>::OSArray()
 {
     numAlloced = 0;
     numEntries = 0;
     dataPtr = NULL;
 }
 
-template <typename Type> OSArray<Type>::~OSArray()
+template <typename Type>
+OSArray<Type>::~OSArray()
 {
     Dealloc();
 }
 
-template <typename Type> unsigned int OSArray<Type>::Add(const Type &Item)
+template <typename Type>
+unsigned int OSArray<Type>::Add(const Type &Item)
 {
     CheckSize(numEntries + 1);
     dataPtr[numEntries] = Item;
@@ -59,7 +63,8 @@ template <typename Type> unsigned int OSArray<Type>::Add(const Type &Item)
     return numEntries - 1;
 }
 
-template <typename Type> unsigned int OSArray<Type>::AddZeroed(unsigned int numToAdd)
+template <typename Type>
+unsigned int OSArray<Type>::AddZeroed(unsigned int numToAdd)
 {
     CheckSize(numEntries + numToAdd);
     memset(&dataPtr[numEntries], 0, numToAdd * sizeof(Type));
@@ -67,24 +72,28 @@ template <typename Type> unsigned int OSArray<Type>::AddZeroed(unsigned int numT
     return numEntries - numToAdd;
 }
 
-template <typename Type> void OSArray<Type>::Remove(unsigned int index)
+template <typename Type>
+void OSArray<Type>::Remove(unsigned int index)
 {
     memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - 1 - index) * sizeof(Type));
     numEntries--;
 }
 
-template <typename Type> void OSArray<Type>::RemoveUnordered(unsigned int index)
+template <typename Type>
+void OSArray<Type>::RemoveUnordered(unsigned int index)
 {
     dataPtr[index] = dataPtr[numEntries - 1];
     numEntries--;
 }
 
-template <typename Type> void OSArray<Type>::Clear()
+template <typename Type>
+void OSArray<Type>::Clear()
 {
     numEntries = 0;
 }
 
-template <typename Type> void OSArray<Type>::Dealloc()
+template <typename Type>
+void OSArray<Type>::Dealloc()
 {
     Clear();
     if (dataPtr)
@@ -95,7 +104,8 @@ template <typename Type> void OSArray<Type>::Dealloc()
     numAlloced = 0;
 }
 
-template <typename Type> int OSArray<Type>::Find(const Type &Item)
+template <typename Type>
+int OSArray<Type>::Find(const Type &Item)
 {
     for (unsigned int i = 0; i < numEntries; i++)
     {
@@ -105,24 +115,28 @@ template <typename Type> int OSArray<Type>::Find(const Type &Item)
     return -1;
 }
 
-template <typename Type> Type &OSArray<Type>::operator[](unsigned int index)
+template <typename Type>
+Type &OSArray<Type>::operator[](unsigned int index)
 {
     return dataPtr[index];
 }
 
-template <typename Type> void OSArray<Type>::Shrink()
+template <typename Type>
+void OSArray<Type>::Shrink()
 {
     if (numAlloced != numEntries)
         Realloc(numEntries);
 }
 
-template <typename Type> void OSArray<Type>::CheckSize(unsigned int neededSize)
+template <typename Type>
+void OSArray<Type>::CheckSize(unsigned int neededSize)
 {
     if (neededSize > numAlloced)
         Realloc(neededSize * 4 / 3 + 3);
 }
 
-template <typename Type> void OSArray<Type>::Realloc(unsigned int newSize)
+template <typename Type>
+void OSArray<Type>::Realloc(unsigned int newSize)
 {
     Type *newData = (Type *)malloc(newSize * sizeof(Type));
 

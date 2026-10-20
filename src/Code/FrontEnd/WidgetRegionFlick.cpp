@@ -78,7 +78,8 @@ bool CWidgetRegionFlick::IsTouched(CVector2D *pVecOut)
         CHID::IsPressed(HID_MAPPING_VEHICLE_STEER_X, (float *)pVecOut);
         CHID::IsPressed(HID_MAPPING_VEHICLE_STEER_Y, pVecOut ? &pVecOut->y : NULL);
 
-        if (CHID::IsPressed(HID_MAPPING_VEHICLE_STEER_X, NULL) || CHID::IsPressed(HID_MAPPING_VEHICLE_STEER_Y, NULL) == true)
+        if (CHID::IsPressed(HID_MAPPING_VEHICLE_STEER_X, NULL) ||
+            CHID::IsPressed(HID_MAPPING_VEHICLE_STEER_Y, NULL) == true)
         {
             if (pVecOut)
             {

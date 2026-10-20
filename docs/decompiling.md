@@ -279,6 +279,7 @@ IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-pri
 
 - `make` reports `build/libGTASA.so` identical to the original, with the unit under `src/`.
 - `python tools/dwarf2h.py ... --check-src src` passes.
+- `tools/format.sh` has formatted the sources ([workflow.md](workflow.md#formatting); CI checks it).
 - Findings that apply beyond the unit go in the docs ([headers.md](headers.md), [toolchain.md](toolchain.md)), and a
   `docs/journal/` entry records the session; new symptoms go in `docs/symptoms/` (one file each).
 - The PR references the chunk issue (`Closes #N` when the chunk is complete), lists any FAKEMATCH cleanup issues and

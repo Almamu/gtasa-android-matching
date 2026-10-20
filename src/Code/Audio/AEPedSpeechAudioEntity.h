@@ -108,8 +108,10 @@ public:
     CAEPedSpeechAudioEntity();
     ~CAEPedSpeechAudioEntity();
     void AddAudioEvent(tAudioEvent);
-    Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
-    virtual void AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEvent ScriptID, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);  // vtable 1
+    Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, UInt32 StartTimeDelay, float Probability,
+                      Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
+    virtual void AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEvent ScriptID, Bool8 OverideSilence,
+                                   Bool8 bForceAudible, Bool8 bFrontEnd);  // vtable 1
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayTime);  // vtable 0
     static void StaticInitialise();
     static void Service();
@@ -126,7 +128,8 @@ public:
     static void DisableAllPedSpeech();
     static void EnableAllPedSpeech();
     static Int16 GetCurrentCJMood();
-    static void SetCJMood(Int16 nBasicMood, UInt32 nTimeInMilliseconds, Int16 nGangBanging, Int16 nFat, Int16 nWellDressed);
+    static void SetCJMood(Int16 nBasicMood, UInt32 nTimeInMilliseconds, Int16 nGangBanging, Int16 nFat,
+                          Int16 nWellDressed);
     static Bool8 IsCJDressedInForGangSpeech();
     void Initialise(CEntity *pPed);
     virtual void Terminate();  // vtable 2
@@ -177,8 +180,13 @@ class CAEPedlessSpeechAudioEntity : public CAEPedSpeechAudioEntity
 public:
     CAEPedlessSpeechAudioEntity();
     ~CAEPedlessSpeechAudioEntity();
-    Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, CEntity *pEntityAttachedTo, UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
-    virtual void AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEvent ScriptID, Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd) {}  // vtable 1
+    Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, CEntity *pEntityAttachedTo,
+                      UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible,
+                      Bool8 bFrontEnd);
+    virtual void AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEvent ScriptID, Bool8 OverideSilence,
+                                   Bool8 bForceAudible, Bool8 bFrontEnd)
+    {
+    }  // vtable 1
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayTime);  // vtable 0
     void Initialise();
     virtual void Terminate();  // vtable 2

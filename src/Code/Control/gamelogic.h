@@ -56,7 +56,8 @@ public:
     static void RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CVector NewCoors, float NewHeading);
     static void PlayerFailedCriticalMission();
     static void PassTime(UInt32 GameMinutes);
-    static void SetUpSkip(CVector DestCoors, float DestOrientation, bool bAfterMission, CVehicle *pSpecificVehicle, bool bScriptToFinish);
+    static void SetUpSkip(CVector DestCoors, float DestOrientation, bool bAfterMission, CVehicle *pSpecificVehicle,
+                          bool bScriptToFinish);
     static void ClearSkip(bool bLeaveAfterMission);
     static bool SkipCanBeActivated();
     static void UpdateSkip();
@@ -65,7 +66,8 @@ public:
     static bool Load();
     static bool IsPointWithinLineArea(CVector *pPointArray, Int32 NumPoints, CVector TestPoint);
     static void SetPlayerWantedLevelForForbiddenTerritories(bool bAlways);
-    static float CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Forward, bool bIgnoreSpeed, CVector *pVecToBarrier);
+    static float CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Forward, bool bIgnoreSpeed,
+                                                      CVector *pVecToBarrier);
     static Int32 FindCityClosestToPoint(CVector Point);
     static bool LaRiotsActiveHere();
     static void DoWeaponStuffAtStartOf2PlayerGame(bool bGivePlayer2Weapons);

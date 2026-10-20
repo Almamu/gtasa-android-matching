@@ -135,15 +135,14 @@ void CWidgetPlayerInfo::Draw()
 
         if (bArmed && pPlayer->IsPedShootable() == true && pPlayer->GetPedState() != PED_ANSWER_MOBILE &&
             !CWorld::Players[CWorld::FindPlayerSlotWithPedPointer(pPlayer)].pRemoteVehicle &&
-            !CDarkel::FrenzyOnGoing() && !pPlayer->m_pAttachToEntity && !pPlayer->GetPedIntelligence()->GetTaskJetPack() &&
-            !pPlayer->GetWeaponLockOnTarget() && !pPlayer->GetPlayerData()->m_bFreeAiming &&
-            !pPlayer->GetPlayerData()->m_bInVehicleDontAllowWeaponChange &&
-            !pPlayer->GetPlayerData()->m_bDontAllowWeaponChange &&
-            TheCamera.PlayerWeaponMode.Mode != 7 && TheCamera.PlayerWeaponMode.Mode != 8 &&
-            TheCamera.PlayerWeaponMode.Mode != 34 && TheCamera.PlayerWeaponMode.Mode != 39 &&
-            TheCamera.PlayerWeaponMode.Mode != 40 && TheCamera.PlayerWeaponMode.Mode != 42 &&
-            TheCamera.PlayerWeaponMode.Mode != 46 && TheCamera.PlayerWeaponMode.Mode != 51 &&
-            TheCamera.PlayerWeaponMode.Mode != 52)
+            !CDarkel::FrenzyOnGoing() && !pPlayer->m_pAttachToEntity &&
+            !pPlayer->GetPedIntelligence()->GetTaskJetPack() && !pPlayer->GetWeaponLockOnTarget() &&
+            !pPlayer->GetPlayerData()->m_bFreeAiming && !pPlayer->GetPlayerData()->m_bInVehicleDontAllowWeaponChange &&
+            !pPlayer->GetPlayerData()->m_bDontAllowWeaponChange && TheCamera.PlayerWeaponMode.Mode != 7 &&
+            TheCamera.PlayerWeaponMode.Mode != 8 && TheCamera.PlayerWeaponMode.Mode != 34 &&
+            TheCamera.PlayerWeaponMode.Mode != 39 && TheCamera.PlayerWeaponMode.Mode != 40 &&
+            TheCamera.PlayerWeaponMode.Mode != 42 && TheCamera.PlayerWeaponMode.Mode != 46 &&
+            TheCamera.PlayerWeaponMode.Mode != 51 && TheCamera.PlayerWeaponMode.Mode != 52)
             bRed = false;
     }
 
@@ -233,7 +232,8 @@ void CWidgetPlayerInfo::Draw()
             (pPlayerPed->m_nPedFlags.bInVehicle && pPlayerPed->m_pMyVehicle &&
              pPlayerPed->m_pMyVehicle->m_nPhysicalFlags.bIsInWater &&
              pPlayerPed->m_pMyVehicle->m_nVehicleFlags.bIsDrowning) ||
-            (pPlayerPed->GetPlayerData()->m_fBreath < CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER) &&
+            (pPlayerPed->GetPlayerData()->m_fBreath <
+                 CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER) &&
              m_LastBreathTime + 500 > CTimer::GetTimeInMilliseconds()))
         {
             RenderBreathBar(CWorld::PlayerInFocus, m_RectScreen.bottom + m_RectScreen.Height() * 0.675f);
@@ -298,8 +298,8 @@ void CWidgetPlayerInfo::DrawWeaponIcon(CPed *pPlayerPed, CRect RectWeapon, float
 
             CSprite::RenderOneXLUSprite(RectWeapon.left + RectWeapon.Width() * 0.5f,
                                         RectWeapon.bottom + RectWeapon.Height() * 0.5f, 10.0f,
-                                        RectWeapon.Width() * 0.5f, RectWeapon.Height() * 0.5f, 255, 255, 255, 255,
-                                        1.0f, (int)fWeaponAlpha, 0, 0, 0.0f, 0.0f);
+                                        RectWeapon.Width() * 0.5f, RectWeapon.Height() * 0.5f, 255, 255, 255, 255, 1.0f,
+                                        (int)fWeaponAlpha, 0, 0, 0.0f, 0.0f);
 
             RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
         }
@@ -394,10 +394,9 @@ void CWidgetPlayerInfo::RenderBreathBar(Int32 Player, float fTop)
         return;
 
     {
-        float fBreathRatio =
-            CMaths::Min(CWorld::Players[Player].pPed->GetPlayerData()->m_fBreath /
-                            CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER),
-                        1.0f);
+        float fBreathRatio = CMaths::Min(CWorld::Players[Player].pPed->GetPlayerData()->m_fBreath /
+                                             CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER),
+                                         1.0f);
 
         CSprite2d::DrawBarChart((int)m_RectScreen.left, (int)fTop, (int)(m_RectScreen.Width() * 0.55f),
                                 (int)(m_RectScreen.Height() * 0.095f), fBreathRatio * 100.0f, 0, false, true,
@@ -412,7 +411,8 @@ void CWidgetPlayerInfo::RenderArmorBar(Int32 Player, float fTop)
     {
         uint16 nArmorBarSize =
             m_RectScreen.Width() * CMaths::Min(CWorld::Players[Player].MaxArmour / 150.0f, 1.0f) * 0.55f;
-        float fArmorPct = CMaths::Min(CWorld::Players[Player].pPed->m_nArmour / CWorld::Players[Player].MaxArmour, 1.0f);
+        float fArmorPct =
+            CMaths::Min(CWorld::Players[Player].pPed->m_nArmour / CWorld::Players[Player].MaxArmour, 1.0f);
 
         CSprite2d::DrawBarChart((int)(m_RectScreen.left + m_RectScreen.Width() * 0.55f - nArmorBarSize), (int)fTop,
                                 nArmorBarSize, (int)(m_RectScreen.Height() * 0.095f), fArmorPct * 100.0f, 0, false,
@@ -495,8 +495,7 @@ bool CWidgetPlayerInfo::PassesDisplayConditions()
         return m_nFrameCount > 5;
 
     return !gMobileMenu.IsActive() && FrontEndMenuManager.m_PrefsDisplayHud && CTheScripts::bDisplayHud &&
-           !CWeapon::ms_bTakePhoto && gbCineyCamProcessedOnFrame != CTimer::m_FrameCounter &&
-           !TheCamera.m_WideScreenOn;
+           !CWeapon::ms_bTakePhoto && gbCineyCamProcessedOnFrame != CTimer::m_FrameCounter && !TheCamera.m_WideScreenOn;
 }
 
 bool CWidgetPlayerInfo::IsHeldDown()

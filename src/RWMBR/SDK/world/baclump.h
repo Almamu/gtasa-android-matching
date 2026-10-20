@@ -16,7 +16,6 @@
 #include "../src/plcore/batkreg.h"
 #include "balight.h"
 
-
 /* RwObject types (macros in the SDK, so not in the DWARF) */
 #define rpATOMIC 1
 #define rpCLUMP 2
@@ -355,17 +354,22 @@ RpClump *RpClumpStreamRead(RwStream *stream);
 
 RpClumpChunkInfo *_rpClumpChunkInfoRead(RwStream *stream, RpClumpChunkInfo *clumpChunkInfo, RwInt32 *bytesRead);
 
-RwInt32 RpAtomicRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RpAtomicRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                               RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
-RwInt32 RpClumpRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RpClumpRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB,
+                              RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 
-RwInt32 RpAtomicRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
+RwInt32 RpAtomicRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
+                                     RwPluginDataChunkWriteCallBack writeCB,
+                                     RwPluginDataChunkGetSizeCallBack getSizeCB);
 
 RwInt32 RpAtomicSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
 
 RwInt32 RpAtomicSetStreamRightsCallBack(RwUInt32 pluginID, RwPluginDataChunkRightsCallBack rightsCB);
 
-RwInt32 RpClumpRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
+RwInt32 RpClumpRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB,
+                                    RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
 
 RwInt32 RpClumpSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
 
@@ -386,16 +390,18 @@ RwBool RpAtomicInstance(RpAtomic *atomic);
 #define rpINTERPOLATORDIRTYSPHERE 0x02
 void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic);
 #define RpAtomicGetBoundingSphere(_atomic) \
-    ((((_atomic)->interpolator.flags & rpINTERPOLATORDIRTYSPHERE) ? _rpAtomicResyncInterpolatedSphere(_atomic), 0 : 0), &((_atomic)->boundingSphere))
+    ((((_atomic)->interpolator.flags & rpINTERPOLATORDIRTYSPHERE) ? _rpAtomicResyncInterpolatedSphere(_atomic), \
+      0                                                           : 0), \
+     &((_atomic)->boundingSphere))
 #define RpClumpGetFrame(_clump) ((RwFrame *)rwObjectGetParent((_clump)))
 #define RpClumpSetFrame(_clump, _frame) (rwObjectSetParent((_clump), (_frame)), (_clump))
 #define RpAtomicGetFlags(_atomic) (((const RwObject *)(_atomic))->flags)
 #define RpAtomicGetRenderCallBack(_atomic) ((_atomic)->renderCallBack)
 #define RpAtomicRender(_atomic) ((_atomic)->renderCallBack(_atomic))
-#define RpAtomicSetRenderCallBack(_atomic, _callback)              \
-    do                                                             \
-    {                                                              \
-        (_atomic)->renderCallBack = (_callback);                   \
-        if (!(_atomic)->renderCallBack)                            \
+#define RpAtomicSetRenderCallBack(_atomic, _callback) \
+    do \
+    { \
+        (_atomic)->renderCallBack = (_callback); \
+        if (!(_atomic)->renderCallBack) \
             (_atomic)->renderCallBack = AtomicDefaultRenderCallBack; \
     } while (0)

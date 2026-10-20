@@ -12,9 +12,11 @@ void CWidgetButtonSwapWeapons::Update()
     float fOriginX = 0.0f, fOriginY = 0.0f, fScaleX = 0.0f, fScaleY = 0.0f;
 
     if (CGameLogic::IsCoopGameGoingOn() == true)
-        CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_TARGETING_AND_ATTACK, fOriginX, fOriginY, fScaleX, fScaleY);
+        CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_TARGETING_AND_ATTACK, fOriginX, fOriginY,
+                                           fScaleX, fScaleY);
     else
-        CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_SWAP_WEAPONS, fOriginX, fOriginY, fScaleX, fScaleY);
+        CTouchInterface::GetWidgetPosition(CTouchInterface::WIDGET_POSITION_SWAP_WEAPONS, fOriginX, fOriginY, fScaleX,
+                                           fScaleY);
 
     SetOriginAndScale(fOriginX, fOriginY, fScaleX, fScaleY);
 

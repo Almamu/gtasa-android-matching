@@ -4,7 +4,8 @@
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 
-template <typename T, typename S> class CPool
+template <typename T, typename S>
+class CPool
 {
 public:
     typedef T ReturnType;
@@ -164,5 +165,8 @@ protected:
         else
             m_aFlags[index] &= ~0x80;
     }
-    void SetReference(int32 index, int32 nReference) { m_aFlags[index] = (m_aFlags[index] & 0x80) | (nReference & 0x7f); }
+    void SetReference(int32 index, int32 nReference)
+    {
+        m_aFlags[index] = (m_aFlags[index] & 0x80) | (nReference & 0x7f);
+    }
 };

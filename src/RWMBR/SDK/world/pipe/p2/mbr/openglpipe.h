@@ -40,7 +40,8 @@ struct RxOpenGLMeshInstanceData
 
 typedef RwBool (*RxOpenGLAllInOneInstanceCallBack)(void *, RxOpenGLMeshInstanceData *, const RwBool, const RwBool);
 
-typedef RwBool (*RxOpenGLAllInOneReinstanceCallBack)(void *, RwResEntry *, const RpMeshHeader *, const RwBool, RxOpenGLAllInOneInstanceCallBack);
+typedef RwBool (*RxOpenGLAllInOneReinstanceCallBack)(void *, RwResEntry *, const RpMeshHeader *, const RwBool,
+                                                     RxOpenGLAllInOneInstanceCallBack);
 
 typedef void (*RxOpenGLAllInOneLightingCallBack)(void *);
 
@@ -70,7 +71,8 @@ extern "C" RwBool _rwOpenGLColorArrayEnabled;
 
 extern "C" RwBool *_rwOpenGLTexCoordArrayEnabled;
 
-RwResEntry *_rxOpenGLInstance(void *object, void *owner, RwResEntry **resEntryPtr, RpMeshHeader *meshHeader, const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB);
+RwResEntry *_rxOpenGLInstance(void *object, void *owner, RwResEntry **resEntryPtr, RpMeshHeader *meshHeader,
+                              const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB);
 
 extern "C" bool skipBlendRender;
 
@@ -80,11 +82,13 @@ void _rpSkipBlendRender(bool doSkip);
 
 void _rpSkipNonblendRender(bool doSkip);
 
-RwBool _rxOpenGLReinstance(void *object, const RpMeshHeader *meshHeader, RxOpenGLMeshInstanceData *instanceData, const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB);
+RwBool _rxOpenGLReinstance(void *object, const RpMeshHeader *meshHeader, RxOpenGLMeshInstanceData *instanceData,
+                           const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB);
 
 void _rxOpenGLDefaultAllInOneRenderCB(RwResEntry *repEntry, void *object, const RwUInt8 type, const RwUInt32 flags);
 
-void _rxOpenGLMeshGetNumVerticesAndMinIndex(RxVertexIndex *indices, RwUInt32 numIndices, RwUInt32 *numVertices, RwUInt32 *minIndex);
+void _rxOpenGLMeshGetNumVerticesAndMinIndex(RxVertexIndex *indices, RwUInt32 numIndices, RwUInt32 *numVertices,
+                                            RwUInt32 *minIndex);
 
 RwBool _rxOpenGLAllInOnePipelineInit(RxPipelineNode *node);
 

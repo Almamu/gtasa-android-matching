@@ -48,8 +48,10 @@ public:
     bool PhoneAtThisPosition(CVector vecPos);
     void Update();
     Int32 GrabPhone(float CoorX, float CoorY);
-    void SetPhoneMessage_Repeatedly(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3, GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6);
-    void SetPhoneMessage_JustOnce(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3, GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6);
+    void SetPhoneMessage_Repeatedly(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3,
+                                    GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6);
+    void SetPhoneMessage_JustOnce(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3,
+                                  GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6);
     bool HasMessageBeenDisplayed(Int32 Index);
     bool IsMessageBeingDisplayed(Int32 Index);
 };

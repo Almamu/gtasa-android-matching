@@ -41,20 +41,48 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
         {
             switch (nVehicleType)
             {
-                case VEHICLE_TYPE_NONE: SetTexture(m_Sprite, (char *)"hud_car", true); break;
-                case VEHICLE_TYPE_NOT_USED: SetTexture(m_Sprite, (char *)"hud_car", true); break;
-                case VEHICLE_TYPE_CAR: SetTexture(m_Sprite, (char *)"hud_car", true); break;
-                case VEHICLE_TYPE_MONSTERTRUCK: SetTexture(m_Sprite, (char *)"hud_monstertruck", true); break;
-                case VEHICLE_TYPE_QUADBIKE: SetTexture(m_Sprite, (char *)"hud_bike", true); break;
-                case VEHICLE_TYPE_BIKE: SetTexture(m_Sprite, (char *)"hud_bike", true); break;
-                case VEHICLE_TYPE_HELI: SetTexture(m_Sprite, (char *)"hud_chopper", true); break;
-                case VEHICLE_TYPE_PLANE: SetTexture(m_Sprite, (char *)"hud_plane", true); break;
-                case VEHICLE_TYPE_BOAT: SetTexture(m_Sprite, (char *)"hud_boat", true); break;
-                case VEHICLE_TYPE_TRAIN: SetTexture(m_Sprite, (char *)"hud_train", true); break;
-                case VEHICLE_TYPE_FAKE_PLANE: SetTexture(m_Sprite, (char *)"hud_plane", true); break;
-                case VEHICLE_TYPE_BMX: SetTexture(m_Sprite, (char *)"hud_bicycle", true); break;
-                case VEHICLE_TYPE_TRAILER: SetTexture(m_Sprite, (char *)"hud_trailer", true); break;
-                default: SetTexture(m_Sprite, (char *)"hud_car", true); break;
+            case VEHICLE_TYPE_NONE:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
+            case VEHICLE_TYPE_NOT_USED:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
+            case VEHICLE_TYPE_CAR:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
+            case VEHICLE_TYPE_MONSTERTRUCK:
+                SetTexture(m_Sprite, (char *)"hud_monstertruck", true);
+                break;
+            case VEHICLE_TYPE_QUADBIKE:
+                SetTexture(m_Sprite, (char *)"hud_bike", true);
+                break;
+            case VEHICLE_TYPE_BIKE:
+                SetTexture(m_Sprite, (char *)"hud_bike", true);
+                break;
+            case VEHICLE_TYPE_HELI:
+                SetTexture(m_Sprite, (char *)"hud_chopper", true);
+                break;
+            case VEHICLE_TYPE_PLANE:
+                SetTexture(m_Sprite, (char *)"hud_plane", true);
+                break;
+            case VEHICLE_TYPE_BOAT:
+                SetTexture(m_Sprite, (char *)"hud_boat", true);
+                break;
+            case VEHICLE_TYPE_TRAIN:
+                SetTexture(m_Sprite, (char *)"hud_train", true);
+                break;
+            case VEHICLE_TYPE_FAKE_PLANE:
+                SetTexture(m_Sprite, (char *)"hud_plane", true);
+                break;
+            case VEHICLE_TYPE_BMX:
+                SetTexture(m_Sprite, (char *)"hud_bicycle", true);
+                break;
+            case VEHICLE_TYPE_TRAILER:
+                SetTexture(m_Sprite, (char *)"hud_trailer", true);
+                break;
+            default:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
             }
         }
 
@@ -97,20 +125,48 @@ void CWidgetButtonEnterCar::SetEnterCarVehicleType(int nVehicleType, int hFlagsL
         {
             switch (nVehicleType)
             {
-                case VEHICLE_TYPE_NONE: SetTexture(m_Sprite, (char *)"hud_car", true); break;
-                case VEHICLE_TYPE_NOT_USED: SetTexture(m_Sprite, (char *)"hud_car", true); break;
-                case VEHICLE_TYPE_CAR: SetTexture(m_Sprite, (char *)"hud_car", true); break;
-                case VEHICLE_TYPE_MONSTERTRUCK: SetTexture(m_Sprite, (char *)"hud_monstertruck", true); break;
-                case VEHICLE_TYPE_QUADBIKE: SetTexture(m_Sprite, (char *)"hud_bike", true); break;
-                case VEHICLE_TYPE_BIKE: SetTexture(m_Sprite, (char *)"hud_bike", true); break;
-                case VEHICLE_TYPE_HELI: SetTexture(m_Sprite, (char *)"hud_chopper", true); break;
-                case VEHICLE_TYPE_PLANE: SetTexture(m_Sprite, (char *)"hud_plane", true); break;
-                case VEHICLE_TYPE_BOAT: SetTexture(m_Sprite, (char *)"hud_boat", true); break;
-                case VEHICLE_TYPE_TRAIN: SetTexture(m_Sprite, (char *)"hud_train", true); break;
-                case VEHICLE_TYPE_FAKE_PLANE: SetTexture(m_Sprite, (char *)"hud_plane", true); break;
-                case VEHICLE_TYPE_BMX: SetTexture(m_Sprite, (char *)"hud_bicycle", true); break;
-                case VEHICLE_TYPE_TRAILER: SetTexture(m_Sprite, (char *)"hud_trailer", true); break;
-                default: SetTexture(m_Sprite, (char *)"hud_car", true); break;
+            case VEHICLE_TYPE_NONE:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
+            case VEHICLE_TYPE_NOT_USED:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
+            case VEHICLE_TYPE_CAR:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
+            case VEHICLE_TYPE_MONSTERTRUCK:
+                SetTexture(m_Sprite, (char *)"hud_monstertruck", true);
+                break;
+            case VEHICLE_TYPE_QUADBIKE:
+                SetTexture(m_Sprite, (char *)"hud_bike", true);
+                break;
+            case VEHICLE_TYPE_BIKE:
+                SetTexture(m_Sprite, (char *)"hud_bike", true);
+                break;
+            case VEHICLE_TYPE_HELI:
+                SetTexture(m_Sprite, (char *)"hud_chopper", true);
+                break;
+            case VEHICLE_TYPE_PLANE:
+                SetTexture(m_Sprite, (char *)"hud_plane", true);
+                break;
+            case VEHICLE_TYPE_BOAT:
+                SetTexture(m_Sprite, (char *)"hud_boat", true);
+                break;
+            case VEHICLE_TYPE_TRAIN:
+                SetTexture(m_Sprite, (char *)"hud_train", true);
+                break;
+            case VEHICLE_TYPE_FAKE_PLANE:
+                SetTexture(m_Sprite, (char *)"hud_plane", true);
+                break;
+            case VEHICLE_TYPE_BMX:
+                SetTexture(m_Sprite, (char *)"hud_bicycle", true);
+                break;
+            case VEHICLE_TYPE_TRAILER:
+                SetTexture(m_Sprite, (char *)"hud_trailer", true);
+                break;
+            default:
+                SetTexture(m_Sprite, (char *)"hud_car", true);
+                break;
             }
         }
     }

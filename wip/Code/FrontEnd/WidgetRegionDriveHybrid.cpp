@@ -50,19 +50,21 @@ void CWidgetRegionDriveHybrid::Update()
         }
         else
         {
-            bool bUsingOverride =
-                (FindPlayerPed(-1)->GetPadFromPlayer()->bApplyGas || FindPlayerPed(-1)->GetPadFromPlayer()->bApplyBrake);
+            bool bUsingOverride = (FindPlayerPed(-1)->GetPadFromPlayer()->bApplyGas ||
+                                   FindPlayerPed(-1)->GetPadFromPlayer()->bApplyBrake);
 
             bool bFlyingVehicle = false;
-            if (FindPlayerVehicle(-1, false)->GetVehicleType() == 4 || FindPlayerVehicle(-1, false)->GetVehicleType() == 3 ||
-                CPad::GetPad(0)->IsFlyingRCVehicle())
+            if (FindPlayerVehicle(-1, false)->GetVehicleType() == 4 ||
+                FindPlayerVehicle(-1, false)->GetVehicleType() == 3 || CPad::GetPad(0)->IsFlyingRCVehicle())
                 bFlyingVehicle = true;
 
             bool bFuckingBullshit = false;
-            if (bFlyingVehicle == false && CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "lowgame"))
+            if (bFlyingVehicle == false && CTheScripts::pActiveScripts &&
+                !strcmp(CTheScripts::pActiveScripts->ScriptName, "lowgame"))
                 bFlyingVehicle = true;
 
-            if (!m_fVehicleSpeed && bFlyingVehicle == false && CTouchInterface::IsTouched(CTouchInterface::WIDGET_HANDBRAKE, NULL, 1))
+            if (!m_fVehicleSpeed && bFlyingVehicle == false &&
+                CTouchInterface::IsTouched(CTouchInterface::WIDGET_HANDBRAKE, NULL, 1))
                 bUsingOverride = false;
 
             if (bUsingOverride)

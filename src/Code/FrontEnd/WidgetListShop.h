@@ -14,8 +14,7 @@ struct SFileEntry
 
     SFileEntry() { Reset(); }
 
-    SFileEntry(const char *pszItemName, const char *pszFileName, const CRect &RectUVs, const CRGBA &Color,
-               bool bBorder)
+    SFileEntry(const char *pszItemName, const char *pszFileName, const CRect &RectUVs, const CRGBA &Color, bool bBorder)
     {
         strcpy(m_szItemName, pszItemName);
         strcpy(m_szFileName, pszFileName);

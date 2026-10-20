@@ -212,8 +212,7 @@ void CWidgetRegionTouchLayoutSelection::DrawAdaptedButtons()
     mSpriteRunningMan.Draw(RectRunningMan, CRGBA(255, 255, 255, fAlpha * 255.0f));
 
     CRect RectRunningManBack(mAdvancedSelection.right - mAdvancedSelection.Height() * 0.75f,
-                             mAdvancedSelection.top - mAdvancedSelection.Height() * 0.75f,
-                             mAdvancedSelection.right,
+                             mAdvancedSelection.top - mAdvancedSelection.Height() * 0.75f, mAdvancedSelection.right,
                              mAdvancedSelection.top);
 
     mSpriteRunningManBack.Draw(RectRunningManBack, CRGBA(255, 255, 255, fAlpha * 100.0f));

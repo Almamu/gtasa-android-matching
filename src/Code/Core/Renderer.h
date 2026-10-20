@@ -11,7 +11,10 @@ class CVector;
 
 extern float FadeDistMult;
 
-inline float GetFadeDistMult() { return FadeDistMult; }
+inline float GetFadeDistMult()
+{
+    return FadeDistMult;
+}
 
 class CRenderer
 {

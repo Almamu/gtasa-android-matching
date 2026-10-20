@@ -70,9 +70,13 @@ private:
     bool8 IsVisible();
     void Furnish();
     void Unfurnish();
-    CEntity *PlaceFurniture(Furniture_c *pFurn, int32 x, int32 y, float z, int32 heightInfo, int32 dir, int32 *w, int32 *d, bool8 force);
-    CEntity *PlaceFurnitureOnWall(int32 interior, int32 subGroup, int32 type, float z, int32 heightInfo, int32 wallId, int32 pos, int32 offset, int32 *retWallId, int32 *retPos, int32 *x, int32 *y, int32 *w, int32 *d);
-    CEntity *PlaceFurnitureInCorner(int32 interior, int32 subGroup, int32 type, float z, int32 heightInfo, int32 wallId, int32 offset, int32 *retWallId, int32 *x, int32 *y, int32 *w, int32 *d);
+    CEntity *PlaceFurniture(Furniture_c *pFurn, int32 x, int32 y, float z, int32 heightInfo, int32 dir, int32 *w,
+                            int32 *d, bool8 force);
+    CEntity *PlaceFurnitureOnWall(int32 interior, int32 subGroup, int32 type, float z, int32 heightInfo, int32 wallId,
+                                  int32 pos, int32 offset, int32 *retWallId, int32 *retPos, int32 *x, int32 *y,
+                                  int32 *w, int32 *d);
+    CEntity *PlaceFurnitureInCorner(int32 interior, int32 subGroup, int32 type, float z, int32 heightInfo, int32 wallId,
+                                    int32 offset, int32 *retWallId, int32 *x, int32 *y, int32 *w, int32 *d);
     CEntity *PlaceObject(bool8 isStealable, Furniture_c *pFurn, float x, float y, float z, float rot);
     void ResetTiles();
     bool8 CheckTilesEmpty(int32 x, int32 y, int32 w, int32 d, bool8 canPlaceOnWindow);

@@ -29,8 +29,8 @@ CWidgetList::CWidgetList(const char *pszSprite, const WidgetPosition &WidgetPos,
     else
     {
         for (int ndx = 0; ndx < m_nEntries; ndx++)
-            m_ItemData[ndx] = ItemData(pszEntries[ndx], NULL, CRect(0.0f, 0.0f, 1.0f, 1.0f), CRGBA(255, 255, 255, 255),
-                                       false);
+            m_ItemData[ndx] =
+                ItemData(pszEntries[ndx], NULL, CRect(0.0f, 0.0f, 1.0f, 1.0f), CRGBA(255, 255, 255, 255), false);
     }
 
     m_fRowHeight = RsGlobal.screenHeight / 448.0f * 15.0f;
@@ -61,9 +61,7 @@ void CWidgetList::Update()
 
     ManageAlpha();
 
-    m_RectClient = CRect(m_RectScreen.left + 2.0f,
-                         m_RectScreen.bottom - m_fScroll + 2.0f,
-                         m_RectScreen.right - 2.0f,
+    m_RectClient = CRect(m_RectScreen.left + 2.0f, m_RectScreen.bottom - m_fScroll + 2.0f, m_RectScreen.right - 2.0f,
                          m_RectScreen.bottom - m_fScroll + 2.0f + m_fRowHeight * m_nEntries);
 
     m_RectScissor = m_RectScreen;
@@ -186,32 +184,29 @@ void CWidgetList::Draw()
 
             if (ndx == m_nEquippedItem)
             {
-                CSprite2d::DrawRect(CRect(m_RectClient.left, m_RectClient.bottom + m_fRowHeight * ndx, m_RectClient.right,
-                                          m_RectClient.bottom + m_fRowHeight * (ndx + 1)),
+                CSprite2d::DrawRect(CRect(m_RectClient.left, m_RectClient.bottom + m_fRowHeight * ndx,
+                                          m_RectClient.right, m_RectClient.bottom + m_fRowHeight * (ndx + 1)),
                                     CRGBA(m_ColorEquippedItem.red, m_ColorEquippedItem.green, m_ColorEquippedItem.blue,
                                           fAlpha * m_ColorEquippedItem.alpha * (m_Color.alpha / 255.0f)));
             }
 
-            CRGBA ColorLeft = ndx == m_nSelectedItem
-                                  ? CRGBA(m_ColorSelectedItemLeft.red, m_ColorSelectedItemLeft.green,
-                                          m_ColorSelectedItemLeft.blue,
-                                          fAlpha * m_ColorSelectedItemLeft.alpha * (m_Color.alpha / 255.0f))
-                              : ndx % 2 == 0
-                                  ? CRGBA(m_ColorEvenItem.red, m_ColorEvenItem.green, m_ColorEvenItem.blue,
-                                          fAlpha * m_ColorEvenItem.alpha * (m_Color.alpha / 255.0f))
-                                  : CRGBA(m_ColorOddItem.red, m_ColorOddItem.green, m_ColorOddItem.blue,
-                                          fAlpha * m_ColorOddItem.alpha * (m_Color.alpha / 255.0f));
+            CRGBA ColorLeft =
+                ndx == m_nSelectedItem
+                    ? CRGBA(m_ColorSelectedItemLeft.red, m_ColorSelectedItemLeft.green, m_ColorSelectedItemLeft.blue,
+                            fAlpha * m_ColorSelectedItemLeft.alpha * (m_Color.alpha / 255.0f))
+                : ndx % 2 == 0 ? CRGBA(m_ColorEvenItem.red, m_ColorEvenItem.green, m_ColorEvenItem.blue,
+                                       fAlpha * m_ColorEvenItem.alpha * (m_Color.alpha / 255.0f))
+                               : CRGBA(m_ColorOddItem.red, m_ColorOddItem.green, m_ColorOddItem.blue,
+                                       fAlpha * m_ColorOddItem.alpha * (m_Color.alpha / 255.0f));
 
-            CRGBA ColorRight = ndx == m_nSelectedItem
-                                   ? CRGBA(m_ColorSelectedItemRight.red, m_ColorSelectedItemRight.green,
-                                           m_ColorSelectedItemRight.blue,
-                                           fAlpha * m_ColorSelectedItemRight.alpha * (m_Color.alpha / 255.0f))
-                                   : ColorLeft;
+            CRGBA ColorRight =
+                ndx == m_nSelectedItem
+                    ? CRGBA(m_ColorSelectedItemRight.red, m_ColorSelectedItemRight.green, m_ColorSelectedItemRight.blue,
+                            fAlpha * m_ColorSelectedItemRight.alpha * (m_Color.alpha / 255.0f))
+                    : ColorLeft;
 
-            CSprite2d::DrawRect(CRect(m_RectClient.left + 1.0f,
-                                      m_RectClient.bottom + m_fRowHeight * ndx + 1.0f,
-                                      m_RectClient.right - 1.0f,
-                                      m_RectClient.bottom + m_fRowHeight * (ndx + 1) - 1.0f),
+            CSprite2d::DrawRect(CRect(m_RectClient.left + 1.0f, m_RectClient.bottom + m_fRowHeight * ndx + 1.0f,
+                                      m_RectClient.right - 1.0f, m_RectClient.bottom + m_fRowHeight * (ndx + 1) - 1.0f),
                                 ColorLeft, ColorRight, ColorLeft, ColorRight);
         }
     }
@@ -226,8 +221,7 @@ void CWidgetList::OnInitialTouch()
 
     for (int ndx = 0; ndx < m_nEntries; ndx++)
     {
-        CRect Rect(m_RectClient.left,
-                   CMaths::Max(m_RectClient.bottom + m_fRowHeight * ndx, m_RectScreen.bottom + 2.0f),
+        CRect Rect(m_RectClient.left, CMaths::Max(m_RectClient.bottom + m_fRowHeight * ndx, m_RectScreen.bottom + 2.0f),
                    m_RectClient.right,
                    CMaths::Min(m_RectClient.bottom + m_fRowHeight * (ndx + 1), m_RectScreen.top - 2.0f));
 
@@ -324,8 +318,8 @@ float CWidgetList::GetAlphaAtIndex(int ndx)
 
 void CWidgetList::AddItem(const char *pszItemName, const char *pszItemPrice)
 {
-    m_ItemData[m_nEntries] = ItemData(pszItemName, pszItemPrice, CRect(0.0f, 0.0f, 1.0f, 1.0f),
-                                      CRGBA(255, 255, 255, 255), false);
+    m_ItemData[m_nEntries] =
+        ItemData(pszItemName, pszItemPrice, CRect(0.0f, 0.0f, 1.0f, 1.0f), CRGBA(255, 255, 255, 255), false);
     m_nEntries++;
 }
 

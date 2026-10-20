@@ -45,9 +45,9 @@ typedef class CPool<CDummy, CDummy> CDummyPool;
 
 typedef class CPool<CColModel, CColModel> CColModelPool;
 
-typedef class CPool<CTask, char [128]> CTaskPool;
+typedef class CPool<CTask, char[128]> CTaskPool;
 
-typedef class CPool<CEvent, char [68]> CEventPool;
+typedef class CPool<CEvent, char[68]> CEventPool;
 
 typedef class CPool<CPointRoute, CPointRoute> CPointRoutePool;
 
@@ -59,7 +59,7 @@ typedef class CPool<CTaskAllocator, CTaskAllocatorPlayerCommandAttack> CTaskAllo
 
 typedef class CPool<CPedIntelligence, CPedIntelligence> CPedIntelligencePool;
 
-typedef class CPool<CPedAttractor, char [236]> CPedAttractorPool;
+typedef class CPool<CPedAttractor, char[236]> CPedAttractorPool;
 
 class CPools
 {

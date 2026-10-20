@@ -166,7 +166,8 @@ public:
     virtual CTask *Clone() const;
     virtual int GetTaskType() const;
     virtual bool8 CreateIKChain(CPed *pPed);
-    void UpdateLookAtInfo(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag, RwV3d offsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority);
+    void UpdateLookAtInfo(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag,
+                          RwV3d offsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority);
     CEntity *GetLookAtEntity();
     CVector GetLookAtOffset();
 };
@@ -180,7 +181,8 @@ public:
     virtual CTask *Clone() const;
     virtual int GetTaskType() const;
     virtual bool8 CreateIKChain(CPed *pPed);
-    void UpdatePointArmInfo(char *idString, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 blendTime);
+    void UpdatePointArmInfo(char *idString, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed,
+                            int32 blendTime);
     CEntity *GetPointAtEntity();
 };
 

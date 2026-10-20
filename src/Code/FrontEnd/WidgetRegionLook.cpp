@@ -61,9 +61,8 @@ void CWidgetRegionLook::Update()
 
     if (m_pHoldEffect)
     {
-        float fProgress = CMaths::Min(CMaths::Max(m_fTapHoldTime - m_fHoldEffectPeriod * 0.25f, 0.0f) /
-                                          (m_fHoldEffectPeriod * 0.625f),
-                                      1.0f);
+        float fProgress = CMaths::Min(
+            CMaths::Max(m_fTapHoldTime - m_fHoldEffectPeriod * 0.25f, 0.0f) / (m_fHoldEffectPeriod * 0.625f), 1.0f);
 
         if (CHID::Implements(HID_MAPPING_PED_LOOK_BACK) == true &&
             CHID::IsPressed(HID_MAPPING_PED_LOOK_BACK, NULL) == true)
@@ -73,8 +72,8 @@ void CWidgetRegionLook::Update()
 
         float fScale = RsGlobal.screenWidth / 640.0f * 20.0f;
         CVector2D vecOrigin = CTouchInterface::GetTouchPosition(m_nTouchIndex);
-        m_pHoldEffect->SetScreenCoords(CRect(vecOrigin.x - fScale, vecOrigin.y - fScale, vecOrigin.x + fScale,
-                                             vecOrigin.y + fScale));
+        m_pHoldEffect->SetScreenCoords(
+            CRect(vecOrigin.x - fScale, vecOrigin.y - fScale, vecOrigin.x + fScale, vecOrigin.y + fScale));
     }
 }
 
@@ -117,8 +116,10 @@ void CWidgetRegionLook::OnInitialTouch()
             CWidget *pWidget = CTouchInterface::GetWidget((CTouchInterface::WidgetIDs)ndx);
             if (pWidget && pWidget->IsButton() == true && pWidget->GetEnabled() == true)
             {
-                float fASquared = powf(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - pWidget->GetScreenRect().GetCenter().x, 2.0f);
-                float fBSquared = powf(CTouchInterface::GetTouchPosition(m_nTouchIndex).y - pWidget->GetScreenRect().GetCenter().y, 2.0f);
+                float fASquared = powf(
+                    CTouchInterface::GetTouchPosition(m_nTouchIndex).x - pWidget->GetScreenRect().GetCenter().x, 2.0f);
+                float fBSquared = powf(
+                    CTouchInterface::GetTouchPosition(m_nTouchIndex).y - pWidget->GetScreenRect().GetCenter().y, 2.0f);
 
                 if (sqrtf(fASquared + fBSquared) < pWidget->GetScreenRect().Width())
                 {
@@ -132,7 +133,8 @@ void CWidgetRegionLook::OnInitialTouch()
 
 void CWidgetRegionLook::OnReleasedTouch()
 {
-    if (fabsf(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - m_vecTouchAnchor[m_nTouchIndex].x) < SWIPE_DISTANCE &&
+    if (fabsf(CTouchInterface::GetTouchPosition(m_nTouchIndex).x - m_vecTouchAnchor[m_nTouchIndex].x) <
+            SWIPE_DISTANCE &&
         fabsf(CTouchInterface::GetTouchPosition(m_nTouchIndex).y - m_vecTouchAnchor[m_nTouchIndex].y) < SWIPE_DISTANCE)
     {
         CPlayerPed *pPlayerPed = FindPlayerPed(-1);

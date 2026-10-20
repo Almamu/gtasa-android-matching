@@ -162,7 +162,8 @@ void CAnimBlendNode::CalcDeltas()
         CAnimBlendKeyFrame *pKeyFrame = &m_pSequence->GetKeyFrame(m_iPreviousFrame);
         CAnimBlendKeyFrame *pKeyFrame2 = &m_pSequence->GetKeyFrame(m_iCurrentFrame);
 
-        InitSlerp(CQuaternion(pKeyFrame->m_quatRotation), CQuaternion(pKeyFrame2->m_quatRotation), &m_fTheta, &m_fOOSinTheta);
+        InitSlerp(CQuaternion(pKeyFrame->m_quatRotation), CQuaternion(pKeyFrame2->m_quatRotation), &m_fTheta,
+                  &m_fOOSinTheta);
     }
 }
 
@@ -339,7 +340,8 @@ bool CAnimBlendNode::NextKeyFrameCompressed()
             m_iCurrentFrame = 0;
         }
 
-        m_fTimeRemaining += DecompressKeyframeTimeFloat(m_pSequence->GetCompressedKeyFrame(m_iCurrentFrame).m_fDeltaTime);
+        m_fTimeRemaining +=
+            DecompressKeyframeTimeFloat(m_pSequence->GetCompressedKeyFrame(m_iCurrentFrame).m_fDeltaTime);
     }
 
     m_iPreviousFrame = m_iCurrentFrame - 1;
@@ -367,7 +369,8 @@ bool CAnimBlendNode::SetupKeyFrameCompressed()
     }
     else
     {
-        m_fTimeRemaining = DecompressKeyframeTimeFloat(m_pSequence->GetCompressedKeyFrame(m_iCurrentFrame).m_fDeltaTime);
+        m_fTimeRemaining =
+            DecompressKeyframeTimeFloat(m_pSequence->GetCompressedKeyFrame(m_iCurrentFrame).m_fDeltaTime);
         CalcDeltasCompressed();
     }
 
@@ -443,8 +446,9 @@ void CAnimBlendNode::GetEndTranslationCompressed(CVector &translation, float par
     {
         if (m_pSequence->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
         {
-            DecompressAnimTranslationVector(translation,
-                ((CCompressedAnimBlendKeyFrame *)m_pSequence->m_pKeyFrames + m_pSequence->GetNumKeyFrames() - 1)->m_vecTranslation);
+            DecompressAnimTranslationVector(translation, ((CCompressedAnimBlendKeyFrame *)m_pSequence->m_pKeyFrames +
+                                                          m_pSequence->GetNumKeyFrames() - 1)
+                                                             ->m_vecTranslation);
             translation *= blendAmount;
         }
     }

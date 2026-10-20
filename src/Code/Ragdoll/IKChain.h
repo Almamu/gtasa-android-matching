@@ -36,7 +36,8 @@ class IKChain_c : public ListItem_c
 public:
     IKChain_c();
     ~IKChain_c();
-    bool8 Init(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec, int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 priority);
+    bool8 Init(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec, int32 pivotBoneTag,
+               CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 priority);
     void Exit();
     void Update(float deltaTime);
     void SetBlend(float blend);
@@ -75,17 +76,21 @@ public:
     void Exit();
     void Reset();
     void Update(float deltaTime);
-    IKChain_c *AddIKChain(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec, int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed, int32 priority);
+    IKChain_c *AddIKChain(char *idString, int32 slotId, CPed *pPed, int32 effectorBoneTag, RwV3d effectorVec,
+                          int32 pivotBoneTag, CEntity *pEntity, int32 offsetBoneTag, RwV3d offsetPos, float speed,
+                          int32 priority);
     void RemoveIKChain(IKChain_c *pIKChain);
     bool8 CanAccept(CPed *pPed, float range);
     bool8 CanAcceptLookAt(CPed *pPed);
-    void LookAt(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag, RwV3d *pOffsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority, bool8 fromScript);
+    void LookAt(char *idString, CPed *pPed, CEntity *pEntity, int32 time, int32 offsetBoneTag, RwV3d *pOffsetPos,
+                bool8 useTorso, float speed, int32 blendTime, int32 priority, bool8 fromScript);
     bool8 IsLooking(CPed *pPed);
     CEntity *GetLookAtEntity(CPed *pPed);
     void GetLookAtOffset(CPed *pPed, CVector *pOffset);
     // The default blend time is from the calls that leave it out (CanAcceptLookAt, LookAt)
     void AbortLookAt(CPed *pPed, int32 blendTime = 250);
-    void PointArm(char *idString, int32 armId, CPed *pPed, CEntity *pEntity, int32 offsetBoneTag, RwV3d *pOffsetPos, float speed, int32 blendTime, float cullDist);
+    void PointArm(char *idString, int32 armId, CPed *pPed, CEntity *pEntity, int32 offsetBoneTag, RwV3d *pOffsetPos,
+                  float speed, int32 blendTime, float cullDist);
     bool8 IsArmPointing(int32 armId, CPed *pPed);
     void AbortPointArm(int32 armId, CPed *pPed, int32 blendTime);
     bool8 IsFacingTarget(CPed *pPed, int32 slotId);

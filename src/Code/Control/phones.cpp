@@ -52,7 +52,8 @@ void PhonePickUpCB(CAnimBlendAssociation *pAnim, void *pData)
     }
 
     pCallBackPed->SetMoveState(PEDMOVE_STILL);
-    CAnimManager::BlendAnimation((RpClump *)pCallBackPed->m_pRwObject, pCallBackPed->m_motionAnimGroup, ANIM_STD_IDLE, 8.0f);
+    CAnimManager::BlendAnimation((RpClump *)pCallBackPed->m_pRwObject, pCallBackPed->m_motionAnimGroup, ANIM_STD_IDLE,
+                                 8.0f);
 
     if (pAnim->GetBlendAmount() > 0.5f && pCallBackPed)
         CAnimManager::BlendAnimation((RpClump *)pCallBackPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_PHONE_TALK, 8.0f);
@@ -171,19 +172,20 @@ void CPhoneInfo::Update()
     CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
     Int32 i;
 
-    if (bDisplayingPhoneMessage &&
-        CTimer::GetTimeInMilliseconds() > PhoneEnableControlsTimer)
+    if (bDisplayingPhoneMessage && CTimer::GetTimeInMilliseconds() > PhoneEnableControlsTimer)
     {
         pPlayer->MakePlayerSafe(false, 10000.0f);
 
         TheCamera.SetWideScreenOff();
 
-        bDisplayingPhoneMessage = false; pPhoneDisplayingMessages = NULL;
+        bDisplayingPhoneMessage = false;
+        pPhoneDisplayingMessages = NULL;
 
         pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PHONE_TALK);
         if (pAnim && pAnim->GetBlendAmount() > 0.5f)
         {
-            pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_PHONE_OUT, 8.0f);
+            pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_PHONE_OUT,
+                                                 8.0f);
             pAnim->ClearFlag(4);
             pAnim->SetFinishCallback(PhonePutDownCB, pPlayerPed);
         }
@@ -223,7 +225,8 @@ void CPhoneInfo::Update()
                 break;
             case SCRIPT_RINGING_NOMESSAGE:
                 if ((CTimer::GetTimeInMilliseconds() / 1880) & 1)
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z =
+                        1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
                 else
                     ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f;
                 ms_aPhone[i].pEntity->UpdateRwMatrix();
@@ -233,7 +236,8 @@ void CPhoneInfo::Update()
             case SCRIPT_RINGING_MESSAGEREPEATEDLY:
             case SCRIPT_RINGING_MESSAGEREPEATEDLY_ALREADY:
                 if (!bPickingUpPhone && (CTimer::GetTimeInMilliseconds() / 1880) & 1)
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z =
+                        1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
                 else
                     ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f;
                 ms_aPhone[i].pEntity->UpdateRwMatrix();
@@ -244,9 +248,13 @@ void CPhoneInfo::Update()
                     vecDiff.x = PlayerX - ms_aPhone[i].vecPosition.x;
                     vecDiff.y = PlayerY - ms_aPhone[i].vecPosition.y;
                     if (ABS(vecDiff.x) < 1.0f && ABS(vecDiff.y) < 1.0f &&
-                        (vecDiff.x * ms_aPhone[i].pEntity->GetMatrix().GetForward().x + vecDiff.y * ms_aPhone[i].pEntity->GetMatrix().GetForward().y) / vecDiff.Magnitude() < -0.85f)
+                        (vecDiff.x * ms_aPhone[i].pEntity->GetMatrix().GetForward().x +
+                         vecDiff.y * ms_aPhone[i].pEntity->GetMatrix().GetForward().y) /
+                                vecDiff.Magnitude() <
+                            -0.85f)
                     {
-                        NewHeading = CGeneral::GetATanOfXY(PlayerX - ms_aPhone[i].pEntity->GetPosition().x, PlayerY - ms_aPhone[i].pEntity->GetPosition().y);
+                        NewHeading = CGeneral::GetATanOfXY(PlayerX - ms_aPhone[i].pEntity->GetPosition().x,
+                                                           PlayerY - ms_aPhone[i].pEntity->GetPosition().y);
                         NewHeading += PI / 2.0f;
                         if (NewHeading > TWOPI)
                             NewHeading -= TWOPI;
@@ -258,7 +266,8 @@ void CPhoneInfo::Update()
                         CPad::GetPad(0)->DisableControlsPhones();
                         TheCamera.SetWideScreenOn();
                         pPlayer->MakePlayerSafe(true, 10000.0f);
-                        pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_PHONE_IN, 4.0f);
+                        pAnim = CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED,
+                                                             ANIM_STD_PHONE_IN, 4.0f);
                         pAnim->SetFinishCallback(PhonePickUpCB, &ms_aPhone[i]);
                         pCallBackPed = pPlayerPed;
                         bPickingUpPhone = true;
@@ -330,7 +339,8 @@ Int32 CPhoneInfo::GrabPhone(float CoorX, float CoorY)
     return nNumScriptPhones++;
 }
 
-void CPhoneInfo::SetPhoneMessage_Repeatedly(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3, GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6)
+void CPhoneInfo::SetPhoneMessage_Repeatedly(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3,
+                                            GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6)
 {
     if (pMessage1)
     {
@@ -348,7 +358,8 @@ void CPhoneInfo::SetPhoneMessage_Repeatedly(Int32 Index, GxtChar *pMessage1, Gxt
     }
 }
 
-void CPhoneInfo::SetPhoneMessage_JustOnce(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3, GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6)
+void CPhoneInfo::SetPhoneMessage_JustOnce(Int32 Index, GxtChar *pMessage1, GxtChar *pMessage2, GxtChar *pMessage3,
+                                          GxtChar *pMessage4, GxtChar *pMessage5, GxtChar *pMessage6)
 {
     if (pMessage1)
     {

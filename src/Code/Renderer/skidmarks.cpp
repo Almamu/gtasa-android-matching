@@ -150,14 +150,14 @@ void CSkidmarks::Render()
 
             Int16 OverAllI;
 
-            if (aSkidmarks[C].Status == 1 ||
-                CTimer::GetTimeInMilliseconds() < aSkidmarks[C].FadeOutTime)
+            if (aSkidmarks[C].Status == 1 || CTimer::GetTimeInMilliseconds() < aSkidmarks[C].FadeOutTime)
             {
                 OverAllI = 255;
             }
             else
             {
-                OverAllI = 255 * (aSkidmarks[C].RemoveTime - CTimer::GetTimeInMilliseconds()) / (aSkidmarks[C].RemoveTime - aSkidmarks[C].FadeOutTime);
+                OverAllI = 255 * (aSkidmarks[C].RemoveTime - CTimer::GetTimeInMilliseconds()) /
+                           (aSkidmarks[C].RemoveTime - aSkidmarks[C].FadeOutTime);
             }
 
             int32 numPoints = aSkidmarks[C].NumPoints;
@@ -178,8 +178,10 @@ void CSkidmarks::Render()
                 RwIm3DVertexSetU(vert, 0.0f);
                 RwIm3DVertexSetV(vert, Point * 5.01f);
 
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Point * 2 + 1], skidColor.red, skidColor.green, skidColor.blue, (Brightness * OverAllI) >> 8);
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Point * 2 + 1], aSkidmarks[C].aPoints[Point].x - aSkidmarks[C].SidesX[Point],
+                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[Point * 2 + 1], skidColor.red, skidColor.green,
+                                    skidColor.blue, (Brightness * OverAllI) >> 8);
+                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[Point * 2 + 1],
+                                   aSkidmarks[C].aPoints[Point].x - aSkidmarks[C].SidesX[Point],
                                    aSkidmarks[C].aPoints[Point].y - aSkidmarks[C].SidesY[Point],
                                    aSkidmarks[C].aPoints[Point].z + 0.1f);
                 RwIm3DVertexSetU(&TempVertexBuffer.m_3d[Point * 2 + 1], 1.0f);
@@ -201,7 +203,8 @@ void CSkidmarks::Render()
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
 }
 
-void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, bool *pMuddy, bool *pBloody, float Width)
+void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, bool *pMuddy,
+                             bool *pBloody, float Width)
 {
     eSkidmarkType Type;
 
@@ -215,14 +218,14 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
     RegisterOne(ID, Coors, CarFrontX, CarFrontY, Type, pBloody, Width);
 }
 
-void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, eSkidmarkType Type, bool *pBloody, float Width)
+void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, float CarFrontY, eSkidmarkType Type,
+                             bool *pBloody, float Width)
 {
     int32 i;
 
     for (i = 0; i < 32; i++)
     {
-        if (aSkidmarks[i].Status == 1 &&
-            aSkidmarks[i].ID == ID)
+        if (aSkidmarks[i].Status == 1 && aSkidmarks[i].ID == ID)
         {
             break;
         }
@@ -249,8 +252,10 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
                     aSkidmarks[i].NumPoints++;
                     aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints] = Coors;
 
-                    float SideX = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].y - aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].y;
-                    float SideY = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].x - aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].x;
+                    float SideX = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].y -
+                                  aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].y;
+                    float SideY = aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints - 1].x -
+                                  aSkidmarks[i].aPoints[aSkidmarks[i].NumPoints].x;
 
                     float Length = CMaths::Sqrt(SideX * SideX + SideY * SideY);
 
@@ -329,7 +334,8 @@ void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX, f
                 {
                     if (aSkidmarks[j].LastPointStoredTime < oldestTime)
                     {
-                        CVector centre = (aSkidmarks[j].aPoints[0] + aSkidmarks[j].aPoints[aSkidmarks[j].NumPoints]) * 0.5f;
+                        CVector centre =
+                            (aSkidmarks[j].aPoints[0] + aSkidmarks[j].aPoints[aSkidmarks[j].NumPoints]) * 0.5f;
 
                         if (!TheCamera.IsSphereVisible(centre, (aSkidmarks[j].aPoints[0] - centre).Magnitude()))
                         {

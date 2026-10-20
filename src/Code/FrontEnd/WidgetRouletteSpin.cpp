@@ -2,7 +2,8 @@
 #include "../Renderer/font.h"
 #include <stdio.h>
 
-CWidgetRouletteSpin::CWidgetRouletteSpin() : CWidget(NULL, WidgetPosition(), 0x14, HID_MAPPING_UNKNOWN)
+CWidgetRouletteSpin::CWidgetRouletteSpin()
+    : CWidget(NULL, WidgetPosition(), 0x14, HID_MAPPING_UNKNOWN)
 {
     m_nBallNumber = 0;
     SetTexture(m_SpriteBallColor, (char *)"roulred", true);
@@ -41,9 +42,12 @@ void CWidgetRouletteSpin::Draw()
 
 void CWidgetRouletteSpin::SetWidgetValue2(float fValue0, float fValue1)
 {
-    if (fValue0 == 1.0f) SetTexture(m_SpriteBallColor, (char *)"roulbla", true);
-    if (fValue0 == 2.0f) SetTexture(m_SpriteBallColor, (char *)"roulred", true);
-    if (fValue0 == 3.0f) SetTexture(m_SpriteBallColor, (char *)"roulgre", true);
+    if (fValue0 == 1.0f)
+        SetTexture(m_SpriteBallColor, (char *)"roulbla", true);
+    if (fValue0 == 2.0f)
+        SetTexture(m_SpriteBallColor, (char *)"roulred", true);
+    if (fValue0 == 3.0f)
+        SetTexture(m_SpriteBallColor, (char *)"roulgre", true);
 
     m_nBallNumber = fValue1;
 }

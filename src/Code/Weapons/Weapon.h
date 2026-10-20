@@ -82,12 +82,15 @@ public:
     uint32 GetTimer();
     void SetFirstPersonWeaponMode(bool OnOrOff) { m_bFirstPersonWeaponModeSelected = OnOrOff; }
     bool GetFirstPersonWeaponMode() { return m_bFirstPersonWeaponModeSelected; }
-    bool Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt, CVector *pTargetPosn, CVector *pAltPosn);
+    bool Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt, CVector *pTargetPosn,
+              CVector *pAltPosn);
     bool FireFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight, bool RightIsTrue_ForceForBikes);
     void Reload(CPed *pOwnerPed);
     void Update(CPed *pOwnerPed);
-    bool FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt, CVector *pTargetPosn, CVector *pAltPosn, bool bCrossHairGun, bool bCreateGunFx);
-    void DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pShotOrigin, CVector *pShotTarget, CColPoint *pColPoint, int nIncrementalHit);
+    bool FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt,
+                        CVector *pTargetPosn, CVector *pAltPosn, bool bCrossHairGun, bool bCreateGunFx);
+    void DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pShotOrigin, CVector *pShotTarget,
+                        CColPoint *pColPoint, int nIncrementalHit);
     bool FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetEnt, CVector *pTargetPosn, float fThrowForce);
     bool FireAreaEffect(CEntity *pEntity, CVector *pPosn, CEntity *pTargetEnt, CVector *pTargetPosn);
     static void ProcessFlameThrowerMessage_ForClient(CMsgFlameThrowerShot *);
@@ -95,24 +98,41 @@ public:
     bool FireSniper(CPed *pEntity, CEntity *pTargetEnt, CVector *pTargetPosn);
     bool TakePhotograph(CEntity *pEntity, CVector *cameraPos);
     bool FireM16_1stPerson(CPed *pEntity);
-    void SetUpPelletCol(int nNumPellets, CEntity *pEntity, CEntity *pHitEntity, CVector &vecStart, CColPoint &colPoint, CMatrix &testMat);
+    void SetUpPelletCol(int nNumPellets, CEntity *pEntity, CEntity *pHitEntity, CVector &vecStart, CColPoint &colPoint,
+                        CMatrix &testMat);
     bool FireInstantHitFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight, bool RightIsTrue_ForceForBikes);
     void FireInstantHitFromCar2(CVector vecShotOrigin, CVector vecShotTarget, CVehicle *pVehicle, CEntity *pShotOwner);
     static void DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin, CVector *pShotTarget);
-    static void DoTankDoomAiming(CEntity *pTankEntity, CEntity *pDriverEntity, CVector *pShotOrigin, CVector *pShotTarget);
-    static void DoDriveByAutoAiming(CEntity *pEntity, CVehicle *pVehicle, CVector *pShotOrigin, CVector *pShotTarget, bool bDoVehicles);
+    static void DoTankDoomAiming(CEntity *pTankEntity, CEntity *pDriverEntity, CVector *pShotOrigin,
+                                 CVector *pShotTarget);
+    static void DoDriveByAutoAiming(CEntity *pEntity, CVehicle *pVehicle, CVector *pShotOrigin, CVector *pShotTarget,
+                                    bool bDoVehicles);
     void AddGunshell(CEntity *pEntity, const CVector &posGunshell, const CVector2D &dirGunshell, float fGunshellSize);
     bool HasWeaponAmmoToBeUsed();
-    static void CheckForShootingVehicleOccupant(CEntity **ppHitEntity, CColPoint *pColPoint, eWeaponType nWeaponType, const CVector &vecShotStart, const CVector &vecShotEnd);
-    static bool ProcessLineOfSight(const CVector &vecShotOrigin, const CVector &vecShotVector, CColPoint &colPoint, CEntity *&pHitEntity, eWeaponType WeaponType, CEntity *pOwner, bool bCheckBuildings, bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects, bool bCheckDummies, bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera);
+    static void CheckForShootingVehicleOccupant(CEntity **ppHitEntity, CColPoint *pColPoint, eWeaponType nWeaponType,
+                                                const CVector &vecShotStart, const CVector &vecShotEnd);
+    static bool ProcessLineOfSight(const CVector &vecShotOrigin, const CVector &vecShotVector, CColPoint &colPoint,
+                                   CEntity *&pHitEntity, eWeaponType WeaponType, CEntity *pOwner, bool bCheckBuildings,
+                                   bool bCheckVehicles, bool bCheckPeds, bool bCheckObjects, bool bCheckDummies,
+                                   bool bSeeThroughStuff, bool bIgnoreSomeObjectsForCamera);
     static void ProcessGunShotMessage(CMsgGunShotFired *);
     bool LaserScopeDot(CVector *ScreenCoords, float *fScale);
-    static bool WeaponGroupSharesAmmo(Int32 nSlot) { return nSlot >= 3 && nSlot <= 5; }  // the shotgun, SMG and rifle slots
+    static bool WeaponGroupSharesAmmo(Int32 nSlot)
+    {
+        return nSlot >= 3 && nSlot <= 5;
+    }  // the shotgun, SMG and rifle slots
     static bool WeaponGroupDontCreatePickUpsWithoutAmmo(Int32);
-    static bool8 GenerateDamageEvent(CPed *pHitPed, CEntity *pEntity, eWeaponType WeaponType, Int32 WeaponDamage, ePedPieceTypes PieceType, Int32 dir);
-    static CEntity *FindNearestTargetEntityWithScreenCoors(float ScreenX, float ScreenY, float fRange, CVector vecSource, float *pTargetScreenX, float *pTargetScreenY);
-    static CEntity *PickTargetForHeatSeekingMissile(CVector Origin, CVector AimingVector, float Tolerance, CEntity *pException, bool bPlanesPriority, CEntity *pPreferredExistingTarget);
-    static float EvaluateTargetForHeatSeekingMissile(CEntity *pPotentialTarget, CVector &vOrigin, CVector &vAimingVector, float fTolerance, bool bPlanesPriority, CEntity *pPreferredExistingTarget);
+    static bool8 GenerateDamageEvent(CPed *pHitPed, CEntity *pEntity, eWeaponType WeaponType, Int32 WeaponDamage,
+                                     ePedPieceTypes PieceType, Int32 dir);
+    static CEntity *FindNearestTargetEntityWithScreenCoors(float ScreenX, float ScreenY, float fRange,
+                                                           CVector vecSource, float *pTargetScreenX,
+                                                           float *pTargetScreenY);
+    static CEntity *PickTargetForHeatSeekingMissile(CVector Origin, CVector AimingVector, float Tolerance,
+                                                    CEntity *pException, bool bPlanesPriority,
+                                                    CEntity *pPreferredExistingTarget);
+    static float EvaluateTargetForHeatSeekingMissile(CEntity *pPotentialTarget, CVector &vOrigin,
+                                                     CVector &vAimingVector, float fTolerance, bool bPlanesPriority,
+                                                     CEntity *pPreferredExistingTarget);
     static float TargetWeaponRangeMultiplier(CEntity *pTarget, CEntity *pOwner);
     void DoWeaponEffect(CVector shotOrigin, CVector shotVector);
     void StopWeaponEffect();

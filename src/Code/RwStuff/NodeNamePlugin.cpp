@@ -67,8 +67,8 @@ static RwInt32 NodeNameStreamGetSize(const void *pData, RwInt32 offset, RwInt32 
 
 RwBool NodeNamePluginAttach()
 {
-    gPluginOffset = RwFrameRegisterPlugin(24, rwID_NODENAMEPLUGIN, NodeNameConstructor, NodeNameDestructor,
-                                          NodeNameCopy);
+    gPluginOffset =
+        RwFrameRegisterPlugin(24, rwID_NODENAMEPLUGIN, NodeNameConstructor, NodeNameDestructor, NodeNameCopy);
 
     RwFrameRegisterPluginStream(rwID_NODENAMEPLUGIN, NodeNameStreamRead, NodeNameStreamWrite, NodeNameStreamGetSize);
 

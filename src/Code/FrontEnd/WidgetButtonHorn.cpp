@@ -27,7 +27,8 @@ void CWidgetButtonHorn::Update()
 void CWidgetButtonHorn::SetupPositionAndScale()
 {
     float fOriginX = 0.0f, fOriginY = 0.0f, fScaleX = 0.0f, fScaleY = 0.0f;
-    CTouchInterface::GetWidgetPosition(bRhythm ? CTouchInterface::WIDGET_POSITION_HORN_ALT : CTouchInterface::WIDGET_POSITION_HORN,
+    CTouchInterface::GetWidgetPosition(bRhythm ? CTouchInterface::WIDGET_POSITION_HORN_ALT
+                                               : CTouchInterface::WIDGET_POSITION_HORN,
                                        fOriginX, fOriginY, fScaleX, fScaleY);
     SetOriginAndScale(fOriginX, fOriginY, fScaleX, fScaleY);
 }

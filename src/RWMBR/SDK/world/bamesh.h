@@ -103,7 +103,8 @@ extern "C" RwModuleInfo meshModule;
 
 // RenderWare's (macros, not in the DWARF)
 #define RWMESHGLOBAL(var) (RWPLUGINOFFSET(rpMeshGlobals, RwEngineInstance, meshModule.globalsOffset)->var)
-#define RpMeshHeaderGetPrimType(_mshHdr) ((RwPrimitiveType)RWMESHGLOBAL(meshFlagsToPrimType)[(_mshHdr)->flags & rpMESHHEADERPRIMMASK])
+#define RpMeshHeaderGetPrimType(_mshHdr) \
+    ((RwPrimitiveType)RWMESHGLOBAL(meshFlagsToPrimType)[(_mshHdr)->flags & rpMESHHEADERPRIMMASK])
 
 static void MeshFreeListsDestroy();
 
@@ -123,11 +124,13 @@ RwBool _rpBuildMeshDestroy(RpBuildMesh *mesh);
 
 RwBool _rpMeshDestroy(RpMeshHeader *mesh);
 
-RpBuildMesh *_rpBuildMeshAddTriangle(RpBuildMesh *mesh, RpMaterial *material, RwInt32 vert1, RwInt32 vert2, RwInt32 vert3);
+RpBuildMesh *_rpBuildMeshAddTriangle(RpBuildMesh *mesh, RpMaterial *material, RwInt32 vert1, RwInt32 vert2,
+                                     RwInt32 vert3);
 
 RpMeshHeader *_rpMeshHeaderForAllMeshes(RpMeshHeader *meshHeader, RpMeshCallBack fpCallBack, void *pData);
 
-RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStream *stream, const RpMaterialList *matList);
+RwStream *_rpMeshWrite(const RpMeshHeader *meshHeader, const void *object, RwStream *stream,
+                       const RpMaterialList *matList);
 
 int GetMeshPriority(const RpMesh *mesh);
 

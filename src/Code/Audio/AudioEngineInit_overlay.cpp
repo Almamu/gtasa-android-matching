@@ -326,7 +326,8 @@ void CAEPedSpeechAudioEntity::StaticInitialise()
     Reset();
 
     for (i = 0; i < 360; i++)
-        gGlobalSpeechContextNextPlayTime[i] = CTimer::GetTimeInMilliseconds() + CAEAudioUtility::GetRandomNumberInRange(3000, 7000);
+        gGlobalSpeechContextNextPlayTime[i] =
+            CTimer::GetTimeInMilliseconds() + CAEAudioUtility::GetRandomNumberInRange(3000, 7000);
 
     s_pConversationPed1 = NULL;
     s_pConversationPed2 = NULL;

@@ -31,7 +31,8 @@ public:
     static RwRaster *pFrontBuffer;
     CMBlur();
     ~CMBlur();
-    static void MotionBlurRender(RwCamera *camera, RwUInt32 m_BlurRed, RwUInt32 m_BlurGreen, RwUInt32 m_BlurBlue, RwUInt32 alpha, int BlurType, RwUInt32 AddAlpha);
+    static void MotionBlurRender(RwCamera *camera, RwUInt32 m_BlurRed, RwUInt32 m_BlurGreen, RwUInt32 m_BlurBlue,
+                                 RwUInt32 alpha, int BlurType, RwUInt32 AddAlpha);
     static RwBool MotionBlurOpen(RwCamera *camera);
     static RwBool MotionBlurClose();
     static void OverlayRenderFx(RwCamera *camera, RwRaster *ras);
@@ -40,5 +41,6 @@ public:
 private:
     static void OverlayRender(RwCamera *camera, RwRaster *ras, RwRGBA col, int Type, int ExtraAlpha);
     static void CreateImmediateModeData(RwCamera *camera, RwRect *rect);
-    static void CreateImmediateModeData(RwCamera *camera, RwRect *rect, RwIm2DVertex *vertex, RwRGBA col, float du, float dv, float dU, float dV, float ZValue, RwBool Mask);
+    static void CreateImmediateModeData(RwCamera *camera, RwRect *rect, RwIm2DVertex *vertex, RwRGBA col, float du,
+                                        float dv, float dU, float dV, float ZValue, RwBool Mask);
 };

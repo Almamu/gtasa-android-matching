@@ -15,5 +15,6 @@ public:
     static CSprite2d Sprites[6];
     static void SetZoneName(GxtChar *pZoneName, bool8 forced);
     static void SetVehicleName(GxtChar *pVehName);
-    static void SetHelpMessage(const char *helpLabel, GxtChar *pHelpMsg, bool bQuick, bool bDisplayForever, bool bAddToBrief, unsigned int nConditionFlag);
+    static void SetHelpMessage(const char *helpLabel, GxtChar *pHelpMsg, bool bQuick, bool bDisplayForever,
+                               bool bAddToBrief, unsigned int nConditionFlag);
 };

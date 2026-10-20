@@ -113,9 +113,11 @@ public:
     CScriptsForBrains();
     void Init();
     void SwitchAllObjectBrainsWithThisID(Int8 object_grouping_id, bool bBrainOn);
-    void AddNewScriptBrain(Int16 StreamedScriptIndex, Int16 PedModelOrPedGeneratorIndex, UInt16 Percentage, Int8 BrainType, Int8 object_grouping_id, float ObjectActivationRange);
+    void AddNewScriptBrain(Int16 StreamedScriptIndex, Int16 PedModelOrPedGeneratorIndex, UInt16 Percentage,
+                           Int8 BrainType, Int8 object_grouping_id, float ObjectActivationRange);
     void AddNewStreamedScriptBrainForCodeUse(Int16 StreamedScriptIndex, Char *pScriptName, Int8 BrainType);
-    void StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIndex, CEntity *pEntity, Int8 BrainType, Bool8 bFirstTime);
+    void StartOrRequestNewStreamedScriptBrain(UInt8 ScriptBrainIndex, CEntity *pEntity, Int8 BrainType,
+                                              Bool8 bFirstTime);
     void StartNewStreamedScriptBrain(UInt8 ScriptBrainIndex, CEntity *pEntity, Bool8 bPedCreatedAtAttractor);
     void CheckIfNewEntityNeedsScript(CEntity *pNewEntity, Int8 BrainType, CPedGenerator *pPedGen);
     Int16 GetIndexOfScriptBrainWithThisName(const Char *pScriptName, const Int8 BrainType);
@@ -170,7 +172,8 @@ class CStuckCarCheck
 public:
     void Init();
     void Process();
-    void AddCarToCheck(Int32 NewCarID, float StuckRad, UInt32 CheckEvery, Bool8 bWarpCar, Bool8 bStuckFlag, Bool8 bUpsideDownFlag, Bool8 bInWaterFlag, Int8 NumberOfNodesToCheck);
+    void AddCarToCheck(Int32 NewCarID, float StuckRad, UInt32 CheckEvery, Bool8 bWarpCar, Bool8 bStuckFlag,
+                       Bool8 bUpsideDownFlag, Bool8 bInWaterFlag, Int8 NumberOfNodesToCheck);
     void RemoveCarFromCheck(Int32 RemoveCarID);
     Bool8 HasCarBeenStuckForAWhile(Int32 CheckCarID);
     void ClearStuckFlagForCar(Int32 CheckCarID);
@@ -261,7 +264,8 @@ public:
     void FlameInAngledAreaCheckCommand(Int32 CurrCommand);
     void DoDeatharrestCheck();
     Int16 GetPadState(UInt16 PadNumber, UInt16 ButtonNumber);
-    bool ThisIsAValidRandomCop(uint32 PedModelIndex, Int32 CopFlag, Int32 SwatFlag, Int32 FBIFlag, Int32 ArmyFlag, Int32 MiamiViceFlag);
+    bool ThisIsAValidRandomCop(uint32 PedModelIndex, Int32 CopFlag, Int32 SwatFlag, Int32 FBIFlag, Int32 ArmyFlag,
+                               Int32 MiamiViceFlag);
     bool ThisIsAValidRandomPed(uint32 PedType, Int32 CivilianFlag, Int32 GangFlag, Int32 CriminalFlag);
     Bool8 IsPedDead(CPed *pPed);
     void GivePedScriptedTask(int32 iPedID, CTask *pTask, int32 CurrCommand);
@@ -583,9 +587,11 @@ public:
     static void DrawDebugSquare(float X1, float Y1, float X2, float Y2);
     static void DrawDebugCube(float X1, float Y1, float Z1, float X2, float Y2, float Z2);
     static void DrawDebugAngledSquare(float X1, float Y1, float X2, float Y2, float X3, float Y3, float X4, float Y4);
-    static void DrawDebugAngledCube(float X1, float Y1, float Z1, float X2, float Y2, float Z2, float X3, float Y3, float X4, float Y4);
+    static void DrawDebugAngledCube(float X1, float Y1, float Z1, float X2, float Y2, float Z2, float X3, float Y3,
+                                    float X4, float Y4);
     static void ScriptDebugCircle2D(float x, float y, float radiusX, float radiusY, int32 color);
-    static void ScriptDebugLine3D(float x1, float y1, float z1, float x2, float y2, float z2, UInt32 Colour1, UInt32 Colour2);
+    static void ScriptDebugLine3D(float x1, float y1, float z1, float x2, float y2, float z2, UInt32 Colour1,
+                                  UInt32 Colour2);
     static void RenderTheScriptDebugLines();
     static void Save();
     static void SaveAfter();
@@ -594,7 +600,8 @@ public:
     static void DoScriptSetupAfterPoolsHaveLoaded();
     static void ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt);
     static void HighlightImportantArea(u_native AreaID, float X1, float Y1, float X2, float Y2, float CentreZ);
-    static void HighlightImportantAngledArea(u_native AreaID, float X1, float Y1, float X2, float Y2, float X3, float Y3, float X4, float Y4, float CentreZ);
+    static void HighlightImportantAngledArea(u_native AreaID, float X1, float Y1, float X2, float Y2, float X3,
+                                             float Y3, float X4, float Y4, float CentreZ);
     static Bool8 IsPedStopped(CPed *pPedToCheck);
     static Bool8 IsVehicleStopped(CVehicle *pVehicleToCheck);
     static void RemoveThisPed(CPed *pPed);
@@ -612,19 +619,26 @@ public:
     static void RemoveScriptSphere(int32 ScriptSphereIndex);
     static int32 AddScriptEffectSystem(FxSystem_c *pNewFXSystem);
     static void RemoveScriptEffectSystem(int32 ScriptEffectSystemIndex);
-    static int32 AddScriptSearchLight(float NewSourceX, float NewSourceY, float NewSourceZ, CEntity *pSourceEntity, float NewPointAtX, float NewPointAtY, float NewPointAtZ, float NewRadius, float NewSourceRadius);
+    static int32 AddScriptSearchLight(float NewSourceX, float NewSourceY, float NewSourceZ, CEntity *pSourceEntity,
+                                      float NewPointAtX, float NewPointAtY, float NewPointAtZ, float NewRadius,
+                                      float NewSourceRadius);
     static void RemoveScriptSearchLight(int32 ScriptSearchLightIndex);
     static Bool8 IsPointWithinSearchLight(CVector &Position, Int32 ActualSearchlightIndex);
     static Bool8 IsEntityWithinSearchLight(int32 ScriptSearchLightIndex, CEntity *pEntityToCheck);
     static Bool8 IsEntityWithinAnySearchLight(CEntity *pEntityToCheck, Int32 *pSearchLightIndex);
-    static void MoveSearchLightBetweenTwoPoints(int32 ScriptSearchLightIndex, float X1, float Y1, float Z1, float X2, float Y2, float Z2, float Speed);
-    static void MoveSearchLightToEntity(int32 ScriptSearchLightIndex, CEntity *pNewSearchLightTargetEntity, float Speed);
+    static void MoveSearchLightBetweenTwoPoints(int32 ScriptSearchLightIndex, float X1, float Y1, float Z1, float X2,
+                                                float Y2, float Z2, float Speed);
+    static void MoveSearchLightToEntity(int32 ScriptSearchLightIndex, CEntity *pNewSearchLightTargetEntity,
+                                        float Speed);
     static void MoveSearchLightToPointAndStop(int32 ScriptSearchLightIndex, float X1, float Y1, float Z1, float Speed);
     static void ProcessAllSearchLights();
     static void RenderAllSearchLights();
     static UInt16 GetNumberOfSearchLights();
-    static void AttachSearchlightToSearchlightObject(int32 ScriptSearchLightIndex, CObject *pBaseObject, CObject *pHousingObject, CObject *pBulbObject, float OffsetX, float OffsetY, float OffsetZ);
-    static int32 AddScriptCheckpoint(float NewX, float NewY, float NewZ, float PointAtX, float PointAtY, float PointAtZ, float Size, int32 CheckpointType);
+    static void AttachSearchlightToSearchlightObject(int32 ScriptSearchLightIndex, CObject *pBaseObject,
+                                                     CObject *pHousingObject, CObject *pBulbObject, float OffsetX,
+                                                     float OffsetY, float OffsetZ);
+    static int32 AddScriptCheckpoint(float NewX, float NewY, float NewZ, float PointAtX, float PointAtY, float PointAtZ,
+                                     float Size, int32 CheckpointType);
     static void RemoveScriptCheckpoint(int32 ScriptCheckpointIndex);
     static void AddToBuildingSwapArray(CBuilding *pBildng, Int32 OldModIndx, Int32 NewModIndx);
     static void AddToInvisibilitySwapArray(CEntity *pEnt, bool bVisible);

@@ -66,8 +66,10 @@ public:
     float FindTargetPriority(CEntity *pTarget);
     void HandleTapToTarget(float fTapX, float fTapY, bool bDebug);
     void HandleMeleeTargeting();
-    void EvaluateTarget(CEntity *pTarget, CEntity **ppOldTarget, float *pOldTargetValue, float fWeaponRange, float fLookOrientation, bool bTargetMustBeOnScreen);
-    void EvaluateNeighbouringTarget(CEntity *pTarget, CEntity **ppOldTarget, float *pOldTargetValue, float fWeaponRange, float OrientationToTarget, bool bDirection);
+    void EvaluateTarget(CEntity *pTarget, CEntity **ppOldTarget, float *pOldTargetValue, float fWeaponRange,
+                        float fLookOrientation, bool bTargetMustBeOnScreen);
+    void EvaluateNeighbouringTarget(CEntity *pTarget, CEntity **ppOldTarget, float *pOldTargetValue, float fWeaponRange,
+                                    float OrientationToTarget, bool bDirection);
     void UpdateCameraWeaponModes(CPad *pPad);
     void ClearWeaponTarget();
     void Compute3rdPersonMouseTarget(bool bUseCrosshair);

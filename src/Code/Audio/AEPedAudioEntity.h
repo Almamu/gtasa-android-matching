@@ -31,7 +31,9 @@ class CAEPedAudioEntity : public CAEAudioEntity
 public:
     CAEPedAudioEntity();
     ~CAEPedAudioEntity();
-    void AddAudioEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency, CPhysical *pTargetPhysical, UInt8 TargetSurfaceType, tAudioEvent SecondaryAudioEvent, UInt32 PlayDelayMs);
+    void AddAudioEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency,
+                       CPhysical *pTargetPhysical, UInt8 TargetSurfaceType, tAudioEvent SecondaryAudioEvent,
+                       UInt32 PlayDelayMs);
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayTime);  // vtable 0
     void Service();
     void TurnOnJetPack();
@@ -43,11 +45,13 @@ public:
     void Terminate();
     Bool8 IsInitialised() { return m_bInitialised; }
 private:
-    void HandleFootstepEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency, UInt8 ForcedSurfaceType);
+    void HandleFootstepEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency,
+                             UInt8 ForcedSurfaceType);
     void HandleSkateEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency);
     void HandleLandingEvent(tAudioEvent AudioEvent);
     void HandlePedSwing(tAudioEvent AudioEvent, tAudioEvent SecondaryAudioEvent, UInt32 PlayDelayMs);
-    void HandlePedHit(tAudioEvent AudioEvent, CPhysical *pTargetPhysical, UInt8 TargetSurfaceType, float fVolumeOffsetdB, UInt32 PlayDelayMs);
+    void HandlePedHit(tAudioEvent AudioEvent, CPhysical *pTargetPhysical, UInt8 TargetSurfaceType,
+                      float fVolumeOffsetdB, UInt32 PlayDelayMs);
     void HandlePedJacked(tAudioEvent AudioEvent);
     void HandleSwimSplash(tAudioEvent AudioEvent);
     void HandleSwimWake(tAudioEvent AudioEvent);

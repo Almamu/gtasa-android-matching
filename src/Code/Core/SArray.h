@@ -3,7 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-template <typename Type> struct SArray
+template <typename Type>
+struct SArray
 {
     unsigned int numAlloced;
     unsigned int numEntries;

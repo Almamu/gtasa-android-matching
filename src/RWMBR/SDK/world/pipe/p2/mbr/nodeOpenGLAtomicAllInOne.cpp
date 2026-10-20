@@ -12,13 +12,9 @@
 #include <stdlib.h>
 
 static RwBool openglAtomicAllInOnePipelineInit(RxPipelineNode *node);
-static RwBool openglDefaultAtomicInstanceCB(void *object,
-                                            RxOpenGLMeshInstanceData *instanceData,
-                                            const RwBool instanceDLandVA,
-                                            const RwBool reinstance);
-static RwBool openglDefaultAtomicReinstanceCB(void *object,
-                                              RwResEntry *resEntry,
-                                              const RpMeshHeader *meshHeader,
+static RwBool openglDefaultAtomicInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                            const RwBool instanceDLandVA, const RwBool reinstance);
+static RwBool openglDefaultAtomicReinstanceCB(void *object, RwResEntry *resEntry, const RpMeshHeader *meshHeader,
                                               const RwBool instanceDLandVA,
                                               RxOpenGLAllInOneInstanceCallBack instanceCB);
 
@@ -54,15 +50,10 @@ RxNodeDefinition *RxNodeDefinitionGetOpenGLAtomicAllInOne()
 
 RwUInt8 RwHackNoCompressedTexCoords = 1;
 
-void _rxOpenGLAllInOneAtomicInstanceVertexArray(RxOpenGLMeshInstanceData *instanceData,
-                                                const RpAtomic *atomic,
-                                                const RpGeometry *geometry,
-                                                RpGeometryFlag geomFlags,
-                                                RwInt32 numTexCoords,
-                                                const RwBool reinstance,
-                                                RwUInt8 *baseVertexMem,
-                                                RwRGBA *vertexColor,
-                                                RwRGBA *secondVertexColor)
+void _rxOpenGLAllInOneAtomicInstanceVertexArray(RxOpenGLMeshInstanceData *instanceData, const RpAtomic *atomic,
+                                                const RpGeometry *geometry, RpGeometryFlag geomFlags,
+                                                RwInt32 numTexCoords, const RwBool reinstance, RwUInt8 *baseVertexMem,
+                                                RwRGBA *vertexColor, RwRGBA *secondVertexColor)
 {
     const RpInterpolator *interp;
 
@@ -282,8 +273,7 @@ void _rxOpenGLAllInOneAtomicInstanceVertexArray(RxOpenGLMeshInstanceData *instan
     {
         // FAKEMATCH: a bitwise | of the two tests; with || (in either order, or as a ternary) clang branches
         // on each instead of or-ing both results (#254).
-        if ((0 != (geometry->lockedSinceLastInst & rpGEOMETRYLOCKTEXCOORDSALL)) |
-            (FALSE == reinstance))
+        if ((0 != (geometry->lockedSinceLastInst & rpGEOMETRYLOCKTEXCOORDSALL)) | (FALSE == reinstance))
         {
             RwInt32 idx;
 
@@ -347,8 +337,7 @@ void _rxOpenGLDefaultAllInOneAtomicLightingCB(void *object)
 
     geomFlags = (RpGeometryFlag)RpGeometryGetFlags(geometry);
 
-    if ((geomFlags & rpGEOMETRYLIGHT) &&
-        (NULL != RWSRCGLOBAL(curWorld)))
+    if ((geomFlags & rpGEOMETRYLIGHT) && (NULL != RWSRCGLOBAL(curWorld)))
     {
         RwBool lightingEnabled;
 
@@ -382,8 +371,7 @@ void _rxOpenGLDefaultAllInOneAtomicLightingCB(void *object)
 
                 lightTie = rwLLLinkGetData(curLight, RpLightTie, lightInWorldSector);
 
-                if ((NULL != lightTie->light) &&
-                    (lightTie->light->lightFrame != RWSRCGLOBAL(lightFrame)) &&
+                if ((NULL != lightTie->light) && (lightTie->light->lightFrame != RWSRCGLOBAL(lightFrame)) &&
                     rwObjectTestFlags(lightTie->light, rpLIGHTLIGHTATOMICS))
                 {
                     const RwFrame *lightFrame;
@@ -502,10 +490,7 @@ RwBool _rxOpenGLDefaultAtomicAllInOneNode(RxPipelineNode *self, const RxPipeline
     {
         if (NULL != privateData->reinstanceCB)
         {
-            if (FALSE == privateData->reinstanceCB((void *)atomic,
-                                                   resEntry,
-                                                   meshHeader,
-                                                   privateData->instanceDLandVA,
+            if (FALSE == privateData->reinstanceCB((void *)atomic, resEntry, meshHeader, privateData->instanceDLandVA,
                                                    privateData->instanceCB))
             {
                 RwResourcesFreeResEntry(resEntry);
@@ -533,11 +518,7 @@ RwBool _rxOpenGLDefaultAtomicAllInOneNode(RxPipelineNode *self, const RxPipeline
             resEntryPtr = &atomic->repEntry;
         }
 
-        resEntry = _rxOpenGLInstance((void *)atomic,
-                                     owner,
-                                     resEntryPtr,
-                                     meshHeader,
-                                     privateData->instanceDLandVA,
+        resEntry = _rxOpenGLInstance((void *)atomic, owner, resEntryPtr, meshHeader, privateData->instanceDLandVA,
                                      privateData->instanceCB);
         if (NULL == resEntry)
         {
@@ -579,7 +560,11 @@ RwBool _rxOpenGLDefaultAtomicAllInOneNode(RxPipelineNode *self, const RxPipeline
         }
     }
 
-    if (_rwOpenGLLightingEnabled) { emu_glDisable(GL_LIGHTING); _rwOpenGLLightingEnabled = FALSE; }
+    if (_rwOpenGLLightingEnabled)
+    {
+        emu_glDisable(GL_LIGHTING);
+        _rwOpenGLLightingEnabled = FALSE;
+    }
 
     return TRUE;
 }
@@ -605,10 +590,8 @@ static RwBool openglAtomicAllInOnePipelineInit(RxPipelineNode *node)
     return TRUE;
 }
 
-static RwBool openglDefaultAtomicInstanceCB(void *object,
-                                            RxOpenGLMeshInstanceData *instanceData,
-                                            const RwBool instanceDLandVA,
-                                            const RwBool reinstance)
+static RwBool openglDefaultAtomicInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                            const RwBool instanceDLandVA, const RwBool reinstance)
 {
     const RpAtomic *atomic;
 
@@ -719,11 +702,8 @@ static RwBool openglDefaultAtomicInstanceCB(void *object,
     return TRUE;
 }
 
-static RwBool openglDefaultAtomicReinstanceCB(void *object,
-                                              RwResEntry *resEntry,
-                                              const RpMeshHeader *meshHeader,
-                                              const RwBool instanceDLandVA,
-                                              RxOpenGLAllInOneInstanceCallBack instanceCB)
+static RwBool openglDefaultAtomicReinstanceCB(void *object, RwResEntry *resEntry, const RpMeshHeader *meshHeader,
+                                              const RwBool instanceDLandVA, RxOpenGLAllInOneInstanceCallBack instanceCB)
 {
     RpAtomic *atomic;
 
