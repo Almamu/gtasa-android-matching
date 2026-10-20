@@ -3,6 +3,7 @@
 #include "../../os/mbr/ostypes.h"
 #include "batypes.h"
 #include "balibtyp.h"
+#include "batype.h"
 
 typedef struct RwResEntry RwResEntry;
 
@@ -40,6 +41,14 @@ struct rwResourcesGlobals
 
 // functions (defined in baresour.cpp)
 extern "C" RwModuleInfo resourcesModule;
+
+// RenderWare's (macros, not in the DWARF)
+#define RWRESOURCESGLOBAL(var) (RWPLUGINOFFSET(rwResourcesGlobals, RwEngineInstance, resourcesModule.globalsOffset)->var)
+#define RwResourcesUseResEntry(_ntry) \
+    ((((_ntry)->link.next) ? (rwLinkListRemoveLLLink(&((_ntry)->link)), \
+                              rwLinkListAddLLLink(RWRESOURCESGLOBAL(res.usedEntries), &((_ntry)->link))) \
+                           : NULL), \
+     (_ntry))
 
 static rwResources *ResourcesInit(rwResources *res, RwUInt32 size);
 

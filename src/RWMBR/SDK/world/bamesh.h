@@ -101,6 +101,10 @@ typedef RwUInt32 RpIndexBuffer[256];
 
 extern "C" RwModuleInfo meshModule;
 
+// RenderWare's (macros, not in the DWARF)
+#define RWMESHGLOBAL(var) (RWPLUGINOFFSET(rpMeshGlobals, RwEngineInstance, meshModule.globalsOffset)->var)
+#define RpMeshHeaderGetPrimType(_mshHdr) ((RwPrimitiveType)RWMESHGLOBAL(meshFlagsToPrimType)[(_mshHdr)->flags & rpMESHHEADERPRIMMASK])
+
 static void MeshFreeListsDestroy();
 
 static RwBool MeshFreeListsCreate();

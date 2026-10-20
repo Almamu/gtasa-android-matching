@@ -55,6 +55,7 @@ typedef struct RwMatrixTag RwMatrix;
 #define RwMatrixGetAt(matrix) (&(matrix)->at)
 #define RwMatrixGetPos(matrix) (&(matrix)->pos)
 #define rwMatrixGetFlags(m) ((m)->flags)
+#define rwMatrixTestFlags(m, flagsbit) ((m)->flags & (flagsbit))
 #define rwMatrixSetFlags(m, flagsbit) ((m)->flags = (flagsbit))
 #define RwMatrixSetIdentityMacro(m) \
     { \

@@ -2,6 +2,8 @@
 
 #include "../../os/mbr/ostypes.h"
 
+#include <stddef.h>
+
 // RenderWare's (macros, not in the DWARF)
 #ifndef FALSE
 #define FALSE 0
@@ -120,6 +122,17 @@ struct RwLinkList
 {
     RwLLLink link;
 };
+
+// RenderWare's (macros, not in the DWARF)
+#define rwLinkListGetFirstLLLink(list) ((list)->link.next)
+#define rwLinkListGetTerminator(list) (&((list)->link))
+#define rwLLLinkGetNext(linkvar) ((linkvar)->next)
+#define rwLLLinkGetData(linkvar, type, entry) ((type *)(((RwUInt8 *)(linkvar)) - offsetof(type, entry)))
+#define rwLinkListRemoveLLLink(linkvar) \
+    (((linkvar)->prev->next = (linkvar)->next), ((linkvar)->next->prev = (linkvar)->prev))
+#define rwLinkListAddLLLink(list, linkvar) \
+    (((linkvar)->next = (list)->link.next), ((linkvar)->prev = &(list)->link), \
+     (((list)->link.next)->prev = (linkvar)), ((list)->link.next = (linkvar)))
 
 typedef struct RwSurfaceProperties RwSurfaceProperties;
 

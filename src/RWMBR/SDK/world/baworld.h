@@ -95,6 +95,9 @@ struct RpWorld
     RxPipeline *pipeline;
 };
 
+// RenderWare's (macros, not in the DWARF)
+#define RpWorldGetFlags(_world) ((_world)->flags)
+
 // functions (defined in baworld.cpp)
 typedef struct RpListedWorld RpListedWorld;
 

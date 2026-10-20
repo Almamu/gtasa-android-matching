@@ -36,8 +36,9 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    (`#142: Code/Interiors InteriorOffice and InteriorInit_overlay from source`) so the PR list shows which issue each
    change belongs to (user decision, 2026-10-20).
 6. **Merge it** once `make` reports the library identical (user decision, 2026-10-20: agents merge their own PRs).
-   Use a merge commit, not a squash: squashing breaks PRs stacked on it. Merge a stack bottom-up, retargeting each
-   next PR to `main` first; if one conflicts, merge `main` into its branch, check `make` again, and push.
+   The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
+   commits that are already on `main`: rebase each one onto `main` (`git rebase --onto origin/main <old base>`),
+   check `make` again, force-push and retarget it before merging it. Merge a stack bottom-up.
 
 ## Done
 
