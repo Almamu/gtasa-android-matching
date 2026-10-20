@@ -168,3 +168,4 @@ void *_rwRasterOpen(void *instance, RwInt32 offset, RwInt32 size);
 // RenderWare's (macros, not in the DWARF)
 #define RwRasterGetWidth(_raster) ((_raster)->width)
 #define RwRasterGetHeight(_raster) ((_raster)->height)
+#define rwRASTERLOCKREADWRITE (rwRASTERLOCKREAD | rwRASTERLOCKWRITE)
