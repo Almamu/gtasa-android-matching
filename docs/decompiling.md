@@ -231,6 +231,8 @@ In rough order of likelihood:
 | A size like `(n - i - 1) * 4` compiles to `-4 + (n - i) * 4` where the original has `(0x3fffffff - i + n) << 2` | Write it `(n - 1 - i)` |
 | A call's `bool` result is tested with `cmp r0, #1` | The source compares `== true` |
 | An inline virtual's weak copy differs in a unit that only emits a vtable | The class header's in-class body is wrong; the original's copies (`llvm-nm` W symbols) show the bodies |
+| A function the DWARF puts in a header is weak in its own unit but undefined in the others | Define it `inline` in the unit's `.cpp` |
+| The stack frame is smaller than the original's around two inline-constructed temporaries | The original names them as locals (check `tools/locals.py`); each keeps its own slot |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
