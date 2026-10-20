@@ -129,6 +129,10 @@ private:
     static void ReportError(CGenericGameStorage::eBlocks block, CGenericGameStorage::eSaveLoadError error);
     static bool _SaveDataToWorkBuffer(void *pData, int32 SizeOfData);
     static bool _LoadDataFromWorkBuffer(void *pData, int32 SizeOfData);
+
+public:
+    static void SetStorageFailed(bool failed) { ms_bFailed = failed; }
+    static bool GetStorageFailed() { return ms_bFailed; }
 };
 
 class CDate

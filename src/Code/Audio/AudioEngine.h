@@ -123,3 +123,6 @@ public:
     void Save();
     void Load();
 };
+
+// defined in AudioEngine.cpp
+extern "C" CAudioEngine AudioEngine;

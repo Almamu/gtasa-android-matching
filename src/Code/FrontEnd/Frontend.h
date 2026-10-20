@@ -133,6 +133,7 @@ private:
     uint32 TimeToStopPadShaking;
 public:
     void MessageScreen(char *pMsg, bool bClearScreen, bool bLoadingScreen);
+    void UnloadTextures();
 };
 
 // defined in Frontend.cpp

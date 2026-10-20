@@ -4,6 +4,8 @@
 #include "dma.h"
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
+#include "../../OSWrapper/OS_BASE/OS/OSKeyboard.h"
+#include "../skeleton/skeleton.h"
 
 class CAutomobile;
 class CControllerState;
@@ -14,6 +16,11 @@ class CPed;
 class CVector;
 class CVector2D;
 class CVehicle;
+
+// defined in osw_input.cpp
+OSKeyboardKey RsKeyToOSWKey(RsKeyCodes code);
+// defined in LIBInput.cpp
+int LIB_KeyboardPressed(OSKeyboardKey key);
 
 class CMouseControllerState
 {
@@ -200,7 +207,7 @@ public:
     CControllerState ReconcileTwoControllersInput(const CControllerState &From1rstController, const CControllerState &From2ndController);
     static void ClearKeyBoardHistory();
     bool GetEscapeJustDown();
-    bool GetReturnJustDown();
+    bool GetReturnJustDown() { return LIB_KeyboardPressed(KK_ENTER); }
     bool GetReturnJustUp();
     bool GetBackspaceJustDown();
     bool GetFunctionKeyJustDown(int FunctionKeyNumOneLess);
@@ -210,9 +217,15 @@ public:
     bool GetRightArrowJustDown();
     bool GetLeftArrowJustUp();
     bool GetRightArrowJustUp();
-    bool GetAltJustDown();
-    bool GetTabJustDown();
-    bool GetKeyJustDown(char key);
+    bool GetAltJustDown() { return LIB_KeyboardPressed(KK_LEFTALT) || LIB_KeyboardPressed(KK_RIGHTALT); }
+    bool GetTabJustDown() { return LIB_KeyboardPressed(KK_TAB); }
+    bool GetKeyJustDown(char key)
+    {
+        OSKeyboardKey osKey = RsKeyToOSWKey((RsKeyCodes)key);
+        if (osKey == KK_MAX)
+            return false;
+        return LIB_KeyboardPressed(osKey);
+    }
     bool GetLeftArrow();
     CPad();
     ~CPad();
@@ -320,7 +333,7 @@ public:
     bool8 GetMsWheelBackward();
     bool8 GetMsWheelForward();
     float GetAmountWheelMoved();
-    bool8 GetLeftMouseButtonJustDown();
+    bool8 GetLeftMouseButtonJustDown() { return NewMouseControllerState.m_bLeftButton && !OldMouseControllerState.m_bLeftButton; }
     bool8 GetLeftMouseButtonJustUp();
     bool8 GetRightMouseButtonJustDown();
     bool8 GetRightMouseButtonJustUp();
