@@ -202,6 +202,7 @@ In rough order of likelihood:
 | An inline accessor's loads (e.g. `ms_running \|\| IntroTextIsActiveHack`) don't line up with the original | Check which line each load belongs to with `tools/lines.py`: `IsCutsceneRunning()` reads only `ms_running` (`CutsceneMgr.h:82`); the caller tests `IntroTextIsActiveHack` itself |
 | A function being compared is far smaller than the original, while functions it calls are still stubs | A stub that does nothing is inlined, or its calls are deleted, or its arguments go uncomputed. Keep stubs `noinline`, with side effects, using their arguments: `__attribute__((noinline))` and `asm volatile("" :: "r"(&arg) : "memory")` |
 | The frame is 8 bytes bigger and a `CVector` local sits on an 8-byte boundary; vectors are copied with `vldr`/`vstr` of a `d` register where the original uses `ldm`/`ldrd` and `str` | A struct copy (`m.GetForward() = v`) is a `memcpy`, which clang lowers with NEON and which raises the locals' alignment to 8. Copy element-wise (`m.GetForward().x = v.x; ...`) |
+| Bytes packed from float conversions are masked in the original (`vcvt.u32` then `uxtb`/`uxtb16`/`uxth`) but not in ours | The value goes through a 32-bit integer before its byte: `(RwUInt8)(RwUInt32)(f)` (`RwIm3DVertexSetRGBA`'s casts). A direct `(RwUInt8)f` is UB out of range, so clang drops the masks |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
