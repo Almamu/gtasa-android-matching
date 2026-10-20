@@ -42,7 +42,7 @@ An inline body can only be checked through a function that uses it: `tools/inlin
 
 - **Define the functions in the original's source order** (DWARF line numbers): LLVM lays functions out in the
   order it first references them, and a function used before its definition lands right after its first user.
-- Globals are laid out in definition order; static data in `.rodata` in order of first use.
+- Globals are laid out in definition order; file-static variables and static data in `.rodata` in order of first use.
 - Write the obvious version first, then compile and compare:
 
 ```sh
@@ -233,6 +233,8 @@ In rough order of likelihood:
 | An inline virtual's weak copy differs in a unit that only emits a vtable | The class header's in-class body is wrong; the original's copies (`llvm-nm` W symbols) show the bodies |
 | A function the DWARF puts in a header is weak in its own unit but undefined in the others | Define it `inline` in the unit's `.cpp` |
 | The stack frame is smaller than the original's around two inline-constructed temporaries | The original names them as locals (check `tools/locals.py`); each keeps its own slot |
+| A switch's jump table is right but its case blocks are in another order, and several cases share a block with no line of its own | Give every case its own statement, duplicates included; the backend tail-merges them |
+| Every function matches but the relink differs in a literal pointing at a file-static variable | File statics are laid out in order of first use; reorder the statements that first touch them |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
 IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.

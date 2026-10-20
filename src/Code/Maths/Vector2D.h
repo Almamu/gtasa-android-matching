@@ -87,4 +87,4 @@ inline CVector2D operator*(float f, const CVector2D &v) { return CVector2D(f * v
 inline CVector2D operator*(const CVector2D &v, float f) { return CVector2D(v.x * f, v.y * f); }
 inline CVector2D operator/(const CVector2D &v, float f) { return CVector2D(v.x / f, v.y / f); }
 inline bool operator==(const CVector2D &v1, const CVector2D &v2) { return v1.x == v2.x && v1.y == v2.y; }
-inline bool operator!=(const CVector2D &v1, const CVector2D &v2) { return v1.x != v2.x || v1.y != v2.y; }
+inline bool operator!=(const CVector2D &v1, const CVector2D &v2) { return !(v1 == v2); }
