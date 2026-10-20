@@ -193,13 +193,13 @@ public:
     static uint16 GetFogRed();
     static uint16 GetFogGreen();
     static uint16 GetFogBlue();
-    static uint16 GetSunCoreRed();
-    static uint16 GetSunCoreGreen();
-    static uint16 GetSunCoreBlue();
-    static uint16 GetSunCoronaRed();
-    static uint16 GetSunCoronaGreen();
-    static uint16 GetSunCoronaBlue();
-    static float GetSunSize();
+    static uint16 GetSunCoreRed() { return m_CurrentColours.m_nSunCoreRed; }
+    static uint16 GetSunCoreGreen() { return m_CurrentColours.m_nSunCoreGreen; }
+    static uint16 GetSunCoreBlue() { return m_CurrentColours.m_nSunCoreBlue; }
+    static uint16 GetSunCoronaRed() { return m_CurrentColours.m_nSunCoronaRed; }
+    static uint16 GetSunCoronaGreen() { return m_CurrentColours.m_nSunCoronaGreen; }
+    static uint16 GetSunCoronaBlue() { return m_CurrentColours.m_nSunCoronaBlue; }
+    static float GetSunSize() { return m_CurrentColours.m_fSunSize; }
     static float GetSpriteSize() { return m_CurrentColours.m_fSpriteSize / 10.0f; }
     static float GetSpriteBrightness() { return m_CurrentColours.m_fSpriteBrightness / 10.0f; }
     static Int16 GetShadowStrength();

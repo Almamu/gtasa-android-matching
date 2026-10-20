@@ -26,6 +26,24 @@ enum e2dEffectType
     ET_ESCALATOR,
 };
 
+enum eFlashiness
+{
+    FL_CONSTANT,
+    FL_RANDOM,
+    FL_RANDOM_OVERRIDE_IF_WET,
+    FL_ONCE_SECOND,
+    FL_TWICE_SECOND,
+    FL_FIVE_SECOND,
+    FL_RANDOM_FLASHINESS,
+    FL_OFF,
+    FL_RED_LIGHTS_FOR_BRIDGE,
+    FL_ALARM,
+    FL_ON_WHEN_RAINING,
+    FL_CYCLE_1,
+    FL_CYCLE_2,
+    FL_CYCLE_3,
+};
+
 enum ePedQueueType
 {
     QT_ATM,
