@@ -18,8 +18,7 @@ private:
     static CAETwinLoopSoundEntity m_sRainSoundL;
     static CAETwinLoopSoundEntity m_sRainSoundR;
 public:
-    CAEWeatherAudioEntity();
-    ~CAEWeatherAudioEntity();
+    CAEWeatherAudioEntity() { m_nLastThunderFrequencyIndex = 0; }
     static void StaticInitialise();
     static void StaticReset();
     void Service();

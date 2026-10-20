@@ -12,6 +12,10 @@ class CPostEffects
 {
 public:
     static RwRGBAReal m_fInfraredVisionHeatObjectCol;
+    static Int32 m_HeatHazeFXHourOfDayStart;
+    static Int32 m_HeatHazeFXHourOfDayEnd;
+    static float m_fHeatHazeFXFadeSpeed;
+    static float m_fHeatHazeFXInsideBuildingFadeSpeed;
 
     struct imf
     {

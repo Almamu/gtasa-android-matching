@@ -14,7 +14,7 @@ protected:
     CEntity *m_pGameEntity;
     CAESound ScratchSound;
 public:
-    CAEAudioEntity();
-    ~CAEAudioEntity();
+    CAEAudioEntity() {}
+    ~CAEAudioEntity() {}
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayPosition);  // vtable 0
 };
