@@ -70,7 +70,14 @@ public:
         bottom -= y;
         top += y;
     }
-    bool IsInside(const CVector2D &v) const { return v.x >= left && v.x <= right && v.y >= bottom && v.y <= top; }
+    // an if and two returns, not one boolean expression: the shape decides how its users' else-if chains fold
+    // (CWidgetRegionSteeringSelection::OnInitialTouch, CWidget::CoordsAreInsideWidget)
+    bool IsInside(const CVector2D &v) const
+    {
+        if (v.x >= left && v.x <= right && v.y >= bottom && v.y <= top)
+            return true;
+        return false;
+    }
     bool IsInside(const CRect &) const;
 
     bool DoesIntersect(const CVector2D &v, float radius) const
