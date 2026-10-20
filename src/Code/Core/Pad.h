@@ -5,6 +5,7 @@
 #include "../../RWMBR/SDK/os/mbr/ostypes.h"
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 #include "../../OSWrapper/OS_BASE/OS/OSKeyboard.h"
+#include "../../OSWrapper/OS_BASE/OS/OSPointer.h"
 #include "../skeleton/skeleton.h"
 
 class CAutomobile;
@@ -21,6 +22,7 @@ class CVehicle;
 OSKeyboardKey RsKeyToOSWKey(RsKeyCodes code);
 // defined in LIBInput.cpp
 int LIB_KeyboardPressed(OSKeyboardKey key);
+OSPointerState LIB_KeyboardState(OSKeyboardKey key);
 
 class CMouseControllerState
 {
@@ -50,7 +52,7 @@ public:
     bool GetLeftAndRightInverted();
     bool GetUpAndDownInverted();
     void SetLeftAndRightInverted(bool);
-    void SetUpAndDownInverted(bool InvertedOrNot);
+    void SetUpAndDownInverted(bool InvertedOrNot) { m_bUpAndDownInverted = InvertedOrNot; }
 };
 
 class CControllerState
@@ -208,13 +210,13 @@ public:
     static void ClearKeyBoardHistory();
     bool GetEscapeJustDown();
     bool GetReturnJustDown() { return LIB_KeyboardPressed(KK_ENTER); }
-    bool GetReturnJustUp();
-    bool GetBackspaceJustDown();
+    bool GetReturnJustUp() { return LIB_KeyboardState(KK_ENTER) == OSPS_ButtonReleased; }
+    bool GetBackspaceJustDown() { return LIB_KeyboardPressed(KK_BACKSPACE); }
     bool GetFunctionKeyJustDown(int FunctionKeyNumOneLess);
     bool GetUpArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWUP); }
     bool GetDownArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWDOWN); }
-    bool GetLeftArrowJustDown();
-    bool GetRightArrowJustDown();
+    bool GetLeftArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWLEFT); }
+    bool GetRightArrowJustDown() { return LIB_KeyboardPressed(KK_ARROWRIGHT); }
     bool GetLeftArrowJustUp();
     bool GetRightArrowJustUp();
     bool GetAltJustDown() { return LIB_KeyboardPressed(KK_LEFTALT) || LIB_KeyboardPressed(KK_RIGHTALT); }
@@ -288,28 +290,28 @@ public:
     bool RightShoulder1JustUp();
     bool RightShoulder2JustDown();
     bool RightShoulder2JustUp();
-    bool DPadUpJustDown();
+    bool DPadUpJustDown() { return NewState.DPadUp && !OldState.DPadUp; }
     bool DPadUpJustUp();
-    bool DPadDownJustDown();
+    bool DPadDownJustDown() { return NewState.DPadDown && !OldState.DPadDown; }
     bool DPadDownJustUp();
-    bool DPadLeftJustDown();
+    bool DPadLeftJustDown() { return NewState.DPadLeft && !OldState.DPadLeft; }
     bool DPadLeftJustUp();
-    bool DPadRightJustDown();
+    bool DPadRightJustDown() { return NewState.DPadRight && !OldState.DPadRight; }
     bool DPadRightJustUp();
     bool DPadUpDown();
     bool DPadDownDown();
-    bool DPadLeftDown();
-    bool DPadRightDown();
+    bool DPadLeftDown() { return NewState.DPadLeft != 0; }
+    bool DPadRightDown() { return NewState.DPadRight != 0; }
     bool StartJustDown();
     bool StartJustUp();
     bool SelectJustDown();
     bool SelectJustUp();
     bool ButtonSquareJustDown();
     bool ButtonSquareJustUp();
-    bool ButtonTriangleJustDown();
+    bool ButtonTriangleJustDown() { return NewState.ButtonTriangle && !OldState.ButtonTriangle; }
     bool ButtonTriangleJustUp();
-    bool ButtonCrossJustDown();
-    bool ButtonCrossJustUp();
+    bool ButtonCrossJustDown() { return NewState.ButtonCross && !OldState.ButtonCross; }
+    bool ButtonCrossJustUp() { return !NewState.ButtonCross && OldState.ButtonCross; }
     bool ButtonCircleJustDown();
     bool ButtonCircleJustUp();
     bool ShockButtonLJustDown();
@@ -326,7 +328,7 @@ public:
     bool VehicleMouseLookJustDown();
     UInt32 GetButtonJustDown();
     UInt32 GetButtonJustUp();
-    bool8 GetLeftMouseButtonOn();
+    bool8 GetLeftMouseButtonOn() { return NewMouseControllerState.m_bLeftButton; }
     bool8 GetRightMouseButtonOn();
     bool8 GetFirstXButtonMouseButtonOn();
     bool8 GetSecondXButtonMouseButtonOn();
@@ -334,19 +336,19 @@ public:
     bool8 GetMsWheelForward();
     float GetAmountWheelMoved() { return NewMouseControllerState.m_fWheelMoved; }
     bool8 GetLeftMouseButtonJustDown() { return NewMouseControllerState.m_bLeftButton && !OldMouseControllerState.m_bLeftButton; }
-    bool8 GetLeftMouseButtonJustUp();
-    bool8 GetRightMouseButtonJustDown();
+    bool8 GetLeftMouseButtonJustUp() { return !NewMouseControllerState.m_bLeftButton && OldMouseControllerState.m_bLeftButton; }
+    bool8 GetRightMouseButtonJustDown() { return NewMouseControllerState.m_bRightButton && !OldMouseControllerState.m_bRightButton; }
     bool8 GetRightMouseButtonJustUp();
-    bool8 GetMiddleMouseButtonJustDown();
+    bool8 GetMiddleMouseButtonJustDown() { return NewMouseControllerState.m_bMiddleButton && !OldMouseControllerState.m_bMiddleButton; }
     bool8 GetMiddleMouseButtonJustUp();
-    bool8 GetMouseWheelForwardJustDown();
+    bool8 GetMouseWheelForwardJustDown() { return NewMouseControllerState.m_bWheelMovedUp && !OldMouseControllerState.m_bWheelMovedUp; }
     bool8 GetMouseWheelForwardJustUp();
-    bool8 GetMouseWheelBackwardJustDown();
+    bool8 GetMouseWheelBackwardJustDown() { return NewMouseControllerState.m_bWheelMovedDown && !OldMouseControllerState.m_bWheelMovedDown; }
     bool8 GetMouseWheelBackwardJustUp();
     bool8 GetFirstXButtonMouseButtonJustUp();
-    bool8 GetFirstXButtonMouseButtonJustDown();
+    bool8 GetFirstXButtonMouseButtonJustDown() { return NewMouseControllerState.m_bMsFirstXButton && !OldMouseControllerState.m_bMsFirstXButton; }
     bool8 GetSecondXButtonMouseButtonJustUp();
-    bool8 GetSecondXButtonMouseButtonJustDown();
+    bool8 GetSecondXButtonMouseButtonJustDown() { return NewMouseControllerState.m_bMsSecondXButton && !OldMouseControllerState.m_bMsSecondXButton; }
     RwV2d GetAmountMouseMoved() { return NewMouseControllerState.m_AmountMoved; }
     void ClearMouseHistory();
     void UpdateMouse();

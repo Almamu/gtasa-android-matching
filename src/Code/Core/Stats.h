@@ -31,6 +31,11 @@ class CStats
 {
 public:
     static float StatReactionValue[59];
+    static Char LastMissionPassedName[8];
+    static uint16 m_ThisStatIsABarChart;
+    static Int32 ConstructStatLine(Int32 LineID, uint8 CurrentCategory);
+    static GxtChar *FindCriminalRatingString();
+    static Int32 FindCriminalRatingNumber();
     static bool Save();
     static bool Load();
     static void IncrementStat(UInt16 index, float amount);
