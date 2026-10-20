@@ -83,7 +83,14 @@ runs where those secrets or the original are. CI is split in two:
 Because `verify.yml` compiles the objects itself, a pull request can't hand it objects that weren't built from its
 `src/`. Changes to `verify.yml` only take effect once merged (`workflow_run` uses the default branch's copy).
 
-**Repository settings that go with it** (done by hand on GitHub): make `verify / match` a required status for `main`,
-and keep changes outside `src/`, `wip/` and `docs/` to maintainers (a `CODEOWNERS` file with "Require review from
-Code Owners"), since a pull request that edits `tools/` or the Makefile only takes effect after it's merged, so the
-merge is what has to be reviewed.
+**Speed.** CI's Nix shell (`nix/ci-shell.nix`) unpacks only the NDK parts the build uses (577 MB of 3 GB;
+`components` in `nix/android-ndk-r15c.nix`), and the workflows set `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't
+fetch a nixpkgs channel for its shell. A run is then a couple of minutes of setup and about 30 s of `make`. devenv
+keeps the whole NDK.
+
+**Ownership.** `.github/CODEOWNERS` makes the maintainer the owner of everything but `src/`, `wip/`, `docs/` and
+`config/nonmatching.csv`: CI runs `main`'s copy of the rest, so a change to it (the Makefile, `tools/`, the workflows,
+`config/units.csv`, `CLAUDE.md`) only takes effect once merged, and the merge is what has to be reviewed.
+
+**Repository settings that go with it** (done by hand on GitHub, branch protection for `main`): `verify / match` as a
+required status, and "Require review from Code Owners".

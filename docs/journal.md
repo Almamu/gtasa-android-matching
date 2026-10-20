@@ -24,8 +24,12 @@ Newest entries first. Each entry: what was done, what was learned, what was deci
 
 **Next**
 
-- Merge, then (user, on GitHub) make `verify / match` a required status for `main` and add `CODEOWNERS` for
-  everything outside `src/`, `wip/` and `docs/`. **Unconfirmed** until the first pull request after the merge:
+- CI's NDK is trimmed to the parts the build uses (577 MB instead of 3 GB; it was about 5 of a run's 9 minutes, plus 2
+  minutes freeing disk for it) and `NIX_BUILD_SHELL=bash` skips a nixpkgs channel download. Built locally in the CI
+  shell from scratch: identical, `make` in 31 s.
+- `.github/CODEOWNERS`: the user owns everything but `src/`, `wip/`, `docs/` and `config/nonmatching.csv`.
+- Merge, then (user, on GitHub) branch protection for `main`: `verify / match` required, "Require review from Code
+  Owners". **Unconfirmed** until the first pull request after the merge:
   `verify.yml` only runs from the default branch, so this pull request is still checked by its `compile.yml` alone.
 
 ## 2026-10-21 (unit): Code/FrontEnd WidgetSlider (#55, 7 of 9)
