@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string.h>
+
 #include "../../Collision/CompressedFloat.h"
 #include "../../Core/Endianness.h"
 #include "../../Core/dma.h"
@@ -111,8 +113,11 @@ private:
     static RwStream *pluginSpecMatStreamReadCB(RwStream *pStream, RwInt32 len, void *pData, RwInt32 offset,
                                                RwInt32 size);
     static RwInt32 pluginSpecMatStreamGetSizeCB(const void *pData, RwInt32 offset, RwInt32 size);
-    static RwBool IsTextureUsingEnvMap2FX(RwTexture *pTexture);
-    static RwBool IsCustomEnvMapPipeMaterialDataDefault(CustomEnvMapPipeMaterialData *pData);
+    static RwBool IsTextureUsingEnvMap2FX(RwTexture *pTexture) { return pTexture->name[0] == 'x'; }
+    static RwBool IsCustomEnvMapPipeMaterialDataDefault(CustomEnvMapPipeMaterialData *pData)
+    {
+        return memcmp(pData, &fakeEnvMapPipeMatData, sizeof(CustomEnvMapPipeMaterialData)) == 0;
+    }
     static void SetCustomEnvMapPipeMaterialDataDefaults(CustomEnvMapPipeMaterialData *pData);
     static RpMaterial *CustomPipeMaterialSetup(RpMaterial *pMaterial, void *__unused__);
     static RxPipeline *CreateCustomOpenGLObjPipe();
@@ -142,8 +147,8 @@ public:
     static void SetFxEnvTransScl(RpMaterial *pMaterial, float envTransX, float envTransY);
     static float GetFxEnvTransSclX(RpMaterial *pMaterial);
     static float GetFxEnvTransSclY(RpMaterial *pMaterial);
-    static float GetEnvMapLightingMult();
-    static void SetEnvMapLightingMult(float m);
+    static float GetEnvMapLightingMult() { return m_EnvMapLightingMult; }
+    static void SetEnvMapLightingMult(float m) { m_EnvMapLightingMult = m; }
     static CustomEnvMapPipeMaterialData *DuplicateCustomEnvMapPipeMaterialData(CustomEnvMapPipeMaterialData **ppData);
     static void SetFxSpecTexture(RpMaterial *pMaterial, RwTexture *customTexture);
     static RwTexture *GetFxSpecTexture(RpMaterial *pMaterial);

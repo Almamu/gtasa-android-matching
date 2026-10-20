@@ -87,6 +87,7 @@ struct RpLightTie
 
 // RenderWare's (macros, not in the DWARF)
 #define RpLightGetFrame(_light) ((RwFrame *)rwObjectGetParent((_light)))
+#define RpLightGetFlags(_light) ((_light)->object.object.flags)
 #define RpLightSetFlags(_light, _flags) ((_light)->object.object.flags = (RwUInt8)(_flags))
 #define RpLightGetType(_light) ((RpLightType)rwObjectGetSubType((_light)))
 #define RpLightSetFrame(_light, _frame) (_rwObjectHasFrameSetFrame((_light), (_frame)), (_light))

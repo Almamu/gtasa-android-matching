@@ -6,7 +6,29 @@
 #include "../batextur.h"
 
 struct TextureCategory;
-struct TextureDatabaseEntry;
+// packed: the DWARF puts width at 0xf and the instance at 0x13
+#pragma pack(push, 1)
+struct TextureDatabaseEntry
+{
+    const char *name;
+    unsigned int nameHash;
+    unsigned short format : 4;
+    unsigned short alphaFormat : 4;
+    unsigned short streamMode : 4;
+    unsigned short status : 4;
+    unsigned short flags;
+    unsigned char category;
+    unsigned char detailTexture;
+    unsigned char detailTiling;
+    unsigned short width;
+    unsigned short height;
+    union
+    {
+        RwTexture *instance;
+        const char *matchingName;
+    };
+};
+#pragma pack(pop)
 struct TextureListingContainer;
 
 enum TextureDatabaseFormat
