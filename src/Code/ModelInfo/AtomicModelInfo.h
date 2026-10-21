@@ -39,7 +39,7 @@ enum
 class CAtomicModelInfo : public CBaseModelInfo
 {
 public:
-    CAtomicModelInfo();
+    CAtomicModelInfo() {}
     virtual CAtomicModelInfo *AsAtomicModelInfoPtr() { return this; }  // vtable 2
     virtual void Init();  // vtable 7
     virtual RwObject *CreateInstance();  // vtable 11
@@ -158,7 +158,7 @@ protected:
     RpAtomic *m_pDamageAtomic;
     static bool m_bCreateDamagedVersion;
 public:
-    CDamageAtomicModelInfo();
+    CDamageAtomicModelInfo() {}
     virtual CDamageAtomicModelInfo *AsDamageAtomicModelInfoPtr() { return this; }  // vtable 3
     virtual void Init();  // vtable 7
     void SetDamagedAtomic(RpAtomic *pAtomic);

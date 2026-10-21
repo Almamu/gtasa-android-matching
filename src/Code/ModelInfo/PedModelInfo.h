@@ -60,7 +60,7 @@ protected:
     Int16 m_LastVoice;
     Int16 m_NextVoice;
 public:
-    CPedModelInfo();
+    CPedModelInfo() { m_pHitColModel = NULL; }
     virtual ~CPedModelInfo() { delete m_pHitColModel; }  // vtable 0
     virtual uint8 GetModelType() { return MI_TYPE_PED; }  // vtable 5
     virtual void SetClump(RpClump *pClump);  // vtable 17
