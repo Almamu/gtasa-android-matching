@@ -7,6 +7,9 @@
 #include "../../RWMBR/SDK/src/plcore/batypes.h"
 
 struct RpHAnimBlendInterpFrame;
+struct RpClump;
+class CAnimBlendAssociation;
+class CAnimBlendHierarchy;
 struct AnimBlendFrameData;
 
 typedef void (*AnimBlendFrameCallback)(AnimBlendFrameData *, void *);
@@ -29,6 +32,30 @@ struct AnimBlendFrameData
 
 class CAnimBlendClumpData
 {
+    // not in the DWARF (friends never are): RpAnimBlendClump.cpp walks the association list
+    friend CAnimBlendAssociation *RpAnimBlendClumpAddAssociation(RpClump *pClump, CAnimBlendAssociation *pAssociation,
+                                                                 uint32 PlayFlags, float fStartTime,
+                                                                 float fBlendAmount);
+    friend void RpAnimBlendClumpSetBlendDeltas(RpClump *pClump, uint32 flag, float delta);
+    friend void RpAnimBlendClumpRemoveAssociations(RpClump *pClump, uint32 flag);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump, const char *pName);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump, uint32 id);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump, bool bStopFunctionConfusion,
+                                                                 CAnimBlendHierarchy *pHierarchy);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation(RpClump *pClump, CAnimBlendAssociation **pp2ndAnim,
+                                                                     float *pBlendVal2nd);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation(RpClump *pClump);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump, Int32 N);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClump, Int32 N);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump, uint32 flag);
+    friend void RpAnimBlendClumpPauseAllAnimations(RpClump *pClump);
+    friend void RpAnimBlendClumpUnPauseAllAnimations(RpClump *pClump);
+    friend int32 RpAnimBlendClumpGetNumAssociations(RpClump *pClump);
+    friend int32 RpAnimBlendClumpGetNumPartialAssociations(RpClump *pClump);
+    friend int32 RpAnimBlendClumpGetNumNonPartialAssociations(RpClump *pClump);
+    friend CAnimBlendAssociation *RpAnimBlendClumpExtractAssociations(RpClump *pClump);
+    friend void RpAnimBlendClumpGiveAssociations(RpClump *pClump, CAnimBlendAssociation *pAssociations);
+
     ListLink m_list;
     union
     {
@@ -42,7 +69,8 @@ public:
     ~CAnimBlendClumpData();
     void SetNumberOfBones(int32 num);
     int32 GetNumberOfBones() { return m_numBones; }
-    void SetNumberOfFrames(int32 num) { m_numFrames = num; }
+    // inline (AnimBlendClumpData.h:93): RpAnimBlendClumpInit's copy calls SetNumberOfBones
+    void SetNumberOfFrames(int32 num) { SetNumberOfBones(num); }
     int32 GetNumberOfFrames() { return m_numFrames; }
     // The inline body isn't in the DWARF; from its users (IKChain_c::Init)
     AnimBlendFrameData *GetFrameDataArray() { return m_pFrameDataArray; }
