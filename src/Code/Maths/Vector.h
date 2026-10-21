@@ -122,9 +122,11 @@ inline CVector operator*(const CVector &v1, const CVector &v2)
 {
     return CVector(v1.x * v2.x, v1.y * v2.y, v1.z * v2.z);
 }
+// Multiplies by the reciprocal: its inlined copies (CRenderer::ScanWorld, Fx_c::AddWheelSpray) have one division and
+// the operator* it calls
 inline CVector operator/(const CVector &v, float f)
 {
-    return CVector(v.x / f, v.y / f, v.z / f);
+    return v * (1.0f / f);
 }
 inline bool operator==(const CVector &v1, const CVector &v2)
 {
