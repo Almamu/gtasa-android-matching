@@ -552,10 +552,16 @@ public:
     void AddTaskSecondaryIK(CTask *pTask) { m_taskManager.SetTaskSecondary(pTask, TASK_SECONDARY_IK); }
     void AddTaskSecondary(CTask *pTask, const int iType) { m_taskManager.SetTaskSecondary(pTask, iType); }
     CTask *GetTaskPhysResponse() const { return m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE); }
+    // the DWARF's copy has a local `p` and three GetTask calls (CPedScriptedTaskRecord::Process,
+    // CPedGroup::Teleport)
     CTask *GetTaskEventResponse() const
     {
-        CTask *pTask = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_TEMP);
-        return pTask ? pTask : m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP);
+        CTask *p = m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE);
+        if (p == NULL)
+            p = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_TEMP);
+        if (p == NULL)
+            p = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP);
+        return p;
     }
     CTask *GetTempTaskEventResponse() const;
     CTask *GetNonTempTaskEventResponse() const { return m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP); }
