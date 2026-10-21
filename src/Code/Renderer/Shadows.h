@@ -8,6 +8,7 @@
 
 class CEntity;
 class CPhysical;
+class CRealTimeShadow;
 
 class CShadows
 {
@@ -21,9 +22,15 @@ public:
     static void AddPermanentShadow(UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX, float ForwardY,
                                    float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green, UInt8 Blue,
                                    float ShadowDepth, UInt32 Duration, float TextureScale);
+    static void StoreShadowToBeRendered(UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX,
+                                        float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red,
+                                        UInt8 Green, UInt8 Blue, float ShadowDepth, bool OnWater, float TextureScale,
+                                        CRealTimeShadow *pRealTimeShadow, bool bIsPlayer);
     static void StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX, float ShadowDisplacementY,
                                         float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY);
 };
 
+extern RwTexture *gpShadowPedTex;
+extern RwTexture *gpShadowHeliTex;
 extern RwTexture *gpShadowExplosionTex;
 extern RwTexture *gpBloodPoolTex;

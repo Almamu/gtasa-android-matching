@@ -47,6 +47,7 @@ public:
     RwFrame *m_aTrainNodes[17];
 
     void FindPositionOnTrackFromCoors();
+    static CTrain *FindNearestTrain(CVector Coors, bool bOnlyEngine);
 };
 
 void MarkSurroundingEntitiesForCollisionWithTrain(CVector CenterPoint, float Size, CEntity *pException,

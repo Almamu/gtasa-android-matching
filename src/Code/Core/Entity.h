@@ -133,7 +133,8 @@ public:
     void SetCollisionProcessed(bool bCollisionProcessed) { m_nFlags.bCollisionProcessed = bCollisionProcessed; }
     bool GetCollisionProcessed() const;
     virtual void SetIsStatic(bool bIsStatic) { m_nFlags.bIsStatic = bIsStatic; }  // vtable 5
-    bool GetIsStatic() const { return m_nFlags.bIsStatic; }
+    // inline (Entity.h line 211 in the DWARF): its users test bIsStatic and bIsStaticWaitingForCollision together
+    bool GetIsStatic() const { return m_nFlags.bIsStatic || m_nFlags.bIsStaticWaitingForCollision; }
     void SetHasContacted(bool bHasContacted) { m_nFlags.bHasContacted = bHasContacted; }
     bool GetHasContacted() const { return m_nFlags.bHasContacted; }
     void SetIsStuck(bool bIsStuck) { m_nFlags.bIsStuck = bIsStuck; }
