@@ -678,3 +678,6 @@ public:
 void CopyUnalignedInt32(void *pDest, void *pSrc);
 
 void CopyUnalignedInt16(void *pDest, void *pSrc);
+
+extern int SkipToMissionPage;
+extern int SkipToMissionNumber;

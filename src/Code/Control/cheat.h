@@ -23,7 +23,13 @@ public:
     static void DoCheats();
     static void ResetCheats();
     static void AddToCheatString(char NewChar);
-    static void ActivateCheat(uint32 ch);
+    static void ActivateCheat(uint32 ch)
+    {
+        if (m_aCheatFunctions[ch])
+            m_aCheatFunctions[ch]();
+        else
+            m_aCheatsActive[ch] = !m_aCheatsActive[ch];
+    }
     static bool8 IsCheatActive(uint32 ch) { return m_aCheatsActive[ch]; }
     static void ClearCheat(uint32 ch);
     static bool8 IsPopulationCheatActive();
@@ -228,7 +234,19 @@ public:
         NUM_CHEATS,
     };
 protected:
-    static void ClearVehiclePopulationCheats(CCheat::eCheat thisCheat);
+    static void ClearVehiclePopulationCheats(CCheat::eCheat thisCheat)
+    {
+        if (thisCheat != BEACHPARTY_CHEAT && m_aCheatsActive[BEACHPARTY_CHEAT])
+            BeachPartyCheat();
+        if (thisCheat != ALLCARSARESHIT_CHEAT && m_aCheatsActive[ALLCARSARESHIT_CHEAT])
+            AllCarsAreShitCheat();
+        if (thisCheat != ALLCARSAREGREAT_CHEAT && m_aCheatsActive[ALLCARSAREGREAT_CHEAT])
+            AllCarsAreGreatCheat();
+        if (thisCheat != FUNHOUSE_CHEAT && m_aCheatsActive[FUNHOUSE_CHEAT])
+            FunhouseCheat();
+        if (thisCheat != COUNTRYSIDEINVASION_CHEAT && m_aCheatsActive[COUNTRYSIDEINVASION_CHEAT])
+            CountrysideInvasionCheat();
+    }
     static void HandleGameCheats();
     static void HandleCarCheat();
     static void HandleMissionJump(bool TriggerMissionJumpWidget, int MissionPage);

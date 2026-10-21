@@ -262,7 +262,7 @@ public:
     int16 GetLeftShoulder1();
     int16 GetLeftShoulder2();
     int16 GetRightShoulder1();
-    int16 GetRightShoulder2();
+    int16 GetRightShoulder2() { return NewState.RightShoulder2; }
     int32 GetDPadUp();
     int32 GetDPadDown();
     int32 GetDPadLeft();
@@ -293,7 +293,12 @@ public:
     bool RightShoulder2JustUp();
     bool DPadUpJustDown() { return NewState.DPadUp && !OldState.DPadUp; }
     bool DPadUpJustUp();
-    bool DPadDownJustDown() { return NewState.DPadDown && !OldState.DPadDown; }
+    bool DPadDownJustDown()
+    {
+        if (NewState.DPadDown && !OldState.DPadDown)
+            return true;
+        return false;
+    }
     bool DPadDownJustUp();
     bool DPadLeftJustDown() { return NewState.DPadLeft && !OldState.DPadLeft; }
     bool DPadLeftJustUp();

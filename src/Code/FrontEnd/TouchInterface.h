@@ -378,4 +378,10 @@ public:
     static bool GetWidgetPosition(CTouchInterface::WidgetPositionIDs WidgetPositionID, float &fOriginX, float &fOriginY,
                                   float &fScaleX, float &fScaleY);
     static CWidget *GetWidget(CTouchInterface::WidgetIDs WidgetID) { return m_pWidgets[WidgetID]; }
+    static void CreateListTextWidget(const char **pszEntries, int nNumEntries, CTouchInterface::WidgetIDs wId,
+                                     bool bAlphabetize, bool bLocalize, bool bShowNumbers);
+    static void DeleteWidget(CTouchInterface::WidgetIDs WidgetID);
+    static void ClearTapHistory(CTouchInterface::WidgetIDs WidgetID);
+    static void CreateListTextWidget(const char **pszEntries, int nNumEntries, CTouchInterface::WidgetIDs wId,
+                                     WidgetPosition &WidgetPos, bool bAlphabetize, bool bLocalize, bool bShowNumbers);
 };

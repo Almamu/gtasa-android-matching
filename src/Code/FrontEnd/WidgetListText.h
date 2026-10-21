@@ -12,6 +12,6 @@ public:
     virtual void Draw();
     virtual const char *GetName() { return "ListText"; }
     virtual void Update();
-    static void SetScroll(float fScroll);
-    static float GetScroll();
+    static void SetScroll(float fScroll) { m_fLastScroll = fScroll; }
+    static float GetScroll() { return m_fLastScroll; }
 };

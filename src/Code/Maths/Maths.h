@@ -5,6 +5,7 @@
 
 #define PI 3.1415927f
 #define TWOPI (PI * 2.0f)
+#define HALFPI (PI / 2.0f)
 
 // Macros: the DWARF records no inlined call where they're used (CGeneral::GetATanOfXY, LimitRadianAngle); the names
 // are unconfirmed

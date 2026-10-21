@@ -171,7 +171,7 @@ public:
     bool ComputeResponseTaskOfType(CPed *pPed, const int iTaskTypeToSeek) const;
     void ComputeResponseTaskType(CPedGroup *pPedGroup);
     bool WillRespond() const;
-    void SetResponseTaskType(const int iTaskType);
+    void SetResponseTaskType(const int iTaskType) { m_iTaskType = iTaskType; }
     void SetFacialResponseTaskType(const int);
     int GetResponseTaskType() const { return m_iTaskType; }
     int GetFacialResponseTaskType() const { return m_iFacialTaskType; }
@@ -907,8 +907,13 @@ public:
 class CEventAcquaintancePedHate : public CEventAcquaintancePed
 {
 public:
-    CEventAcquaintancePedHate(CPed *);
-    virtual ~CEventAcquaintancePedHate();  // vtable 0
+    // inline: CCheat::MayhemCheat and EverybodyAttacksPlayerCheat inline the constructor and destructor, and the vtable
+    // is a weak copy in each user (carctrl.o's is the one kept)
+    CEventAcquaintancePedHate(CPed *pAcquaintancePed)
+        : CEventAcquaintancePed(pAcquaintancePed)
+    {
+    }
+    virtual ~CEventAcquaintancePedHate() {}  // vtable 0
     virtual int GetEventType() const { return 36; }  // vtable 2
     virtual int GetEventPriority() const { return 26; }  // vtable 3
     virtual CEvent *CloneEditable() const { return new CEventAcquaintancePedHate(m_pAcquaintancePed); }  // vtable 17
