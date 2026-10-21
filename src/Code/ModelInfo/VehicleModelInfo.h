@@ -209,7 +209,7 @@ public:
         int16 m_model1[30];
         int16 m_model2[30];
         int32 m_number;
-        CLinkedUpgradeList();
+        CLinkedUpgradeList() { m_number = 0; }
         void AddUpgradeLink(int16 m1, int16 m2);
         int16 FindOtherUpgrade(int16 modelId) const;
     };
