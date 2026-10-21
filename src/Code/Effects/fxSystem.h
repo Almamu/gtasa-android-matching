@@ -24,8 +24,10 @@ class Particle_c;
 
 typedef void (*particleCB)(Particle_c *, int32, void **);
 
+// The DWARF's copies here are declarations; fxLoad.cpp's complete one has the 32-byte name
 typedef struct
 {
+    char txt[32];
 } FxName32_t;
 
 class FxBox_c

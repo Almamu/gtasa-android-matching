@@ -36,6 +36,31 @@ public:
     static void *operator new[](size_t nSize);
 };
 
+class FxEmitterBP_c : public FxPrimBP_c
+{
+    // FxSystemBP_c::Load sets the flat and heat haze flags
+    friend class FxSystemBP_c;
+
+    uint16 m_lodStart_ui16;
+    uint16 m_lodEnd_ui16;
+    bool8 m_hasFlatFxInfo;
+    bool8 m_hasHeatHazeFxInfo;
+public:
+    FxEmitterBP_c();
+    virtual ~FxEmitterBP_c();
+    static void *operator new(size_t nSize);
+private:
+    virtual bool8 Load(u_native fileId, int32 version, FxName32_t *textureInfo);
+    virtual bool8 LoadTextures(FxName32_t *textureInfo, int32 version);
+    virtual FxPrim_c *CreateInstance();
+    virtual int32 Update(float deltaTime);
+    virtual void Render(RwCamera *camPtr, uint32 txdHashKey, float brightness, bool8 doHeatHaze);
+    void RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float brightness);
+    virtual bool8 FreePrtFromPrim(FxSystem_c *pFxSys);
+    bool8 UpdateParticle(float deltaTime, FxEmitterPrt_c *prtPtr);
+    bool8 IsFxInfoPresent(int32 type);
+};
+
 // defined in fxEmitter.cpp; that this header declares them is unconfirmed
 void RenderBegin(RwRaster *pRaster, RwMatrix *pMatrix, UInt32 rwFlags);
 void RenderAddTri(float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, float u1,
