@@ -19,8 +19,10 @@ class Particle_c;
 
 class FxManager_c
 {
-    // FxInfoWind_c::GetValue reads the wind data
+    // FxInfoWind_c::GetValue reads the wind data; the emitters take and return particles
     friend class FxInfoWind_c;
+    friend class FxEmitterBP_c;
+    friend class FxEmitter_c;
 
     List_c m_fxSystemBPList;
     List_c m_fxSystemList;

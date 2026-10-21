@@ -5,3 +5,8 @@ original computes it in each branch.
 `CTheScripts::MessageWidth * (RsGlobal.screenWidth / 640.0f)` instead of `RsGlobal.screenWidth / 640.0f * ...`
 (`CHud::DrawSubtitles`). The same hoisting of a load is what's left in `CHud::DrawAreaName`/`DrawVehicleName`
 (`wip/Code/FrontEnd/hud.cpp`); `-mllvm -opt-bisect-limit=N` on `tools/cc.sh` finds the pass that does it.
+
+The reverse also happens: the original hoists more than ours. `FxEmitterBP_c::Render` loads all of `prtPtr->m_pos`
+above `if (trailId == 2)` because both branches start by reading it (`CVector(prtPtr->m_pos) - ...` and
+`RwV3d prevPos = prtPtr->m_pos; prevPos.x -= ...`); with `prevPos.x = prtPtr->m_pos.x - ...` only `m_pos.x` was
+hoisted.

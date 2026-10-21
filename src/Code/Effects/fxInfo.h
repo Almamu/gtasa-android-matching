@@ -103,8 +103,9 @@ typedef struct
 
 class FxInfo_c
 {
-    // FxInfoManager_c's Process*Info pick the infos by type
+    // FxInfoManager_c's Process*Info and FxEmitterBP_c::IsFxInfoPresent pick the infos by type
     friend class FxInfoManager_c;
+    friend class FxEmitterBP_c;
 
 protected:
     uint16 m_type;
@@ -116,6 +117,9 @@ protected:
 
 class FxInfoManager_c
 {
+    // FxEmitterBP_c::IsFxInfoPresent walks the infos
+    friend class FxEmitterBP_c;
+
     int32 m_numFxInfos;
     FxInfo_c **m_fxInfoPtrs;
     int8 m_movementOffset;

@@ -271,6 +271,8 @@ class CCamera : public CPlaceable
     friend bool CalcScreenCoors(const CVector &In, CVector *pResult, float *pScaleX, float *pScaleY);
     friend bool CalcScreenCoors(const CVector &In, CVector *pResult);
     friend class COccluder;
+    // FxEmitterBP_c::Render's trails read m_cameraMatrixOld
+    friend class FxEmitterBP_c;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;

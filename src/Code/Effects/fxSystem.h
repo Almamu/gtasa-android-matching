@@ -74,6 +74,8 @@ class FxSystemBP_c : public ListItem_c
     // FxManager_c updates, renders and frees the blueprints; FxSystem_c reads its blueprint
     friend class FxManager_c;
     friend class FxSystem_c;
+    friend class FxEmitterBP_c;
+    friend class FxEmitter_c;
 
     uint32 m_hashName;
     float m_length;
@@ -101,8 +103,10 @@ public:
 
 class FxSystem_c : public ListItem_c
 {
-    // FxManager_c creates, updates and destroys the systems
+    // FxManager_c creates, updates and destroys the systems; the emitters read their system's state
     friend class FxManager_c;
+    friend class FxEmitterBP_c;
+    friend class FxEmitter_c;
 
     FxSystemBP_c *m_bpPtr;
     RwMatrix *m_parentMat;

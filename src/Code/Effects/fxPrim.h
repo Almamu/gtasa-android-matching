@@ -24,10 +24,11 @@ class Particle_c : public ListItem_c
 class FxPrimBP_c
 {
     // FxManager_c::DestroyFxSystem takes the particles out of m_particleList; FxSystemBP_c and FxSystem_c call the
-    // virtuals and walk the particles
+    // virtuals and walk the particles; FxEmitter_c reads its blueprint's infos and matrix
     friend class FxManager_c;
     friend class FxSystemBP_c;
     friend class FxSystem_c;
+    friend class FxEmitter_c;
 
 protected:
     int8 m_type;
@@ -71,3 +72,6 @@ protected:
     virtual void AddParticle(RwMatrix *, RwV3d *, float, FxPrtMult_c *, float, float, bool8) = 0;
     void Enable(bool8 on);
 };
+
+// defined in fxPrim.cpp; that this header declares it is unconfirmed (FxEmitterBP_c::Render uses it)
+extern RwBlendFunction g_blendFunctions[11];
