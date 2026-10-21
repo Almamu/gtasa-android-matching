@@ -13,6 +13,10 @@ class FxPrtMult_c;
 class FxSphere_c;
 class FxSystemBP_c;
 
+typedef struct
+{
+} FxName32_t;
+
 class FxSystem_c : public ListItem_c
 {
     FxSystemBP_c *m_bpPtr;
