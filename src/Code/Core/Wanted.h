@@ -90,7 +90,7 @@ public:
     bool AreArmyRequired();
     Int32 NumOfHelisRequired();
     void ResetPolicePursuit();
-    bool PoliceBackOff() const;
+    bool PoliceBackOff() const { return m_PoliceBackOff || m_PoliceBackOffGarage || m_EverybodyBackOff; }
     void ClearQdCrimes();
     bool AddCrimeToQ(eCrimeType ArgCrimeType, u_native ArgCrimeID, const CVector &Coors, bool bArgAlreadyReported,
                      bool bArgPoliceDontReallyCare);

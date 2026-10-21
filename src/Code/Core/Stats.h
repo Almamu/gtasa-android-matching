@@ -43,5 +43,6 @@ public:
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
     static float GetStatValue(UInt16 StatIndex);
     static void SetStatValue(UInt16 index, float NewValue);
+    static void SetNewRecordStat(UInt16 index, float NewValue);
     static Int32 *GetFullFavoriteRadioStationList();
 };

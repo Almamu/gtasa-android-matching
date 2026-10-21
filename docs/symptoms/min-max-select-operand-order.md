@@ -7,3 +7,6 @@ compile differently even though they're equal. The same function may need differ
 `CFireManager::StartFire`'s generation limit matched as `num < max ? num : max`, `CFire::ProcessFire`'s merge of two
 fires' generations as a minimum selecting between the two fires (`this < other ? this : other`), and
 `CFire::CreateFxSysForStrength`'s effect name as `m_Strength <= 2.0f ? "fire_med" : "fire_large"`.
+
+The same goes for `CMaths::Max`/`Min` on floats: `CMaths::Max(x, 0.0f)` compiles to `vmax.f32`, `CMaths::Max(0.0f, x)`
+to a compare against zero and a conditional `vmov` (`CWanted::ReportCrimeNow`'s multiplier).
