@@ -42,3 +42,4 @@ public:
 
 // defined in LIBZipFile.cpp; that this header declares it is unconfirmed
 ZIPFile *ZIP_FileCreate(const char *path);
+bool ZIP_AddStorage(ZIPFile *toAdd);

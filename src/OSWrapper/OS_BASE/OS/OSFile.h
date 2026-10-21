@@ -30,6 +30,13 @@ typedef enum
     OSFE_MAX,
 } OSFileError;
 
+typedef enum
+{
+    OSFA_Application,
+    OSFA_DataMain,
+    OSFA_DataPatch,
+} OSFileArchive;
+
 // defined in OS_AND/ANDFile.cpp
 OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType access);
 OSFileError OS_FileClose(OSFile file);
@@ -37,3 +44,5 @@ OSFileError OS_FileDelete(OSFileDataArea area, const char *filename);
 OSFileError OS_FileRead(OSFile file, void *buffer, int numBytes);
 int OS_FileSize(OSFile file);
 OSFileError OS_FileSetPosition(OSFile file, int position);
+int OS_FileGetPosition(OSFile file);
+OSFileError OS_FileWrite(OSFile file, const void *buffer, int numBytes);
