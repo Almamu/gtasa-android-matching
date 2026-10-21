@@ -7,6 +7,7 @@
 
 class CEntity;
 class CObject;
+class CProjectile;
 class FxSystem_c;
 
 class CProjectileInfo
@@ -19,7 +20,21 @@ public:
     bool m_bProjectileActive;
     CVector OldCoors;
     FxSystem_c *m_fxSystem;
+    static CProjectile *ms_apProjectile[32];
+    static void Initialise();
+    static void Shutdown();
+    static CProjectileInfo *GetProjectileInfo(int32 i);
+    void RemoveFXSystem(bool8 instantly);
     static bool AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType, CVector vecInitialPosition,
                               float ThrowForce, CVector *pFireDirn, CEntity *pTargetEntity);
+    static void RemoveProjectile(CProjectileInfo *pProjInfo, CProjectile *pProj);
+    static void RemoveNotAdd(CEntity *pProjOwner, eWeaponType ProjType, CVector vecPosn);
+    static void Update();
+    static bool IsProjectileInRange(float MinX, float MaxX, float MinY, float MaxY, float MinZ, float MaxZ,
+                                    bool bRemoveThem);
+    static void RemoveDetonatorProjectiles();
+    static void RemoveAllProjectiles();
     static bool RemoveIfThisIsAProjectile(CObject *pObject);
 };
+
+extern CProjectileInfo gaProjectileInfo[32];
