@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include <stddef.h>
+
 #include "fxList.h"
 #include "../Audio/AEFireAudioEntity.h"
 #include "../Core/dma.h"
@@ -16,6 +18,45 @@ class FxSystemBP_c;
 typedef struct
 {
 } FxName32_t;
+
+class FxBox_c
+{
+public:
+    float minX;
+    float maxX;
+    float minY;
+    float maxY;
+    float minZ;
+    float maxZ;
+};
+
+class FxPlane_c
+{
+public:
+    RwV3d m_normal;
+    float m_dist;
+};
+
+class FxSphere_c
+{
+public:
+    RwV3d m_center;
+    float m_radius;
+    int32 m_lastPlaneRejected;
+    FxSphere_c();
+    static void *operator new(size_t nSize, int32 allocMethod);
+    static void operator delete(void *pMem);
+    bool8 IsCollision(FxSphere_c *sphere);
+    float GetDistToPlane(FxPlane_c *plane);
+};
+
+class FxFrustumInfo_c
+{
+public:
+    FxSphere_c m_boundingSphere;
+    FxPlane_c m_planes[4];
+    int32 IsCollision(FxSphere_c *sphere);
+};
 
 class FxSystem_c : public ListItem_c
 {
