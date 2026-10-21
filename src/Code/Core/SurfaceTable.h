@@ -59,6 +59,7 @@ public:
     bool8 CreatesPlants(uint32 surfaceId);
     bool8 CreatesObjects(uint32 surfaceId);
     bool8 IsGlass(uint32 surfaceId);
+    int32 GetBulletFx(uint32 surfaceId);
 };
 
 // Defined in SurfaceTable.cpp; that this header declares it is unconfirmed

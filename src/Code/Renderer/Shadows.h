@@ -17,6 +17,10 @@ public:
                                   float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green,
                                   UInt8 Blue, float ShadowDepth, float TextureScale, float MaxDist, bool bFromTree,
                                   float Margin);
+    static void AddPermanentShadow(UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX, float ForwardY,
+                                   float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green, UInt8 Blue,
+                                   float ShadowDepth, UInt32 Duration, float TextureScale);
 };
 
 extern RwTexture *gpShadowExplosionTex;
+extern RwTexture *gpBloodPoolTex;
