@@ -49,7 +49,15 @@ public:
     void ForAllFrames(AnimBlendFrameCallback cb, void *pData);
     void SetVelocityPtr(float *pVelocity) { m_pExtractedVelocity = pVelocity; }
     float *GetVelocityPtr() { return m_pExtractedVelocity; }
-    void SetExtract3dVelocity(bool extract);
+    // inline (AnimBlendClumpData.h line 104 in the DWARF): its one user (CCutsceneObject::SetModelIndex) sets the
+    // first frame's 0x10 flag; the clearing branch is unconfirmed
+    void SetExtract3dVelocity(bool extract)
+    {
+        if (extract)
+            m_pFrameDataArray[0].Flags |= 0x10;
+        else
+            m_pFrameDataArray[0].Flags &= ~0x10;
+    }
     ListLink *GetList() { return &m_list; }
     void LoadFramesIntoSPR();
     void ForAllFramesInSPR(AnimBlendFrameCallback cb, void *pData, uint32 addr);
