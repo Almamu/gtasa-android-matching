@@ -56,6 +56,8 @@ class SurfaceInfos_c
     float m_adhesiveLimitTable[36];
     SurfaceInfo_t m_surfaceInfos[209];
 public:
+    uint32 GetSurfaceIdFromName(char *surfaceName);
+    bool8 IsWater(uint32 surfaceId);
     bool8 CreatesPlants(uint32 surfaceId);
     bool8 CreatesObjects(uint32 surfaceId);
     bool8 IsGlass(uint32 surfaceId);
