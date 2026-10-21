@@ -1,0 +1,92 @@
+#include "fxPrim.h"
+
+#include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+
+#include <stddef.h>
+
+RwBlendFunction g_blendFunctions[11] = {
+    rwBLENDZERO,      rwBLENDONE,          rwBLENDSRCCOLOR,    rwBLENDINVSRCCOLOR,
+    rwBLENDSRCALPHA,  rwBLENDINVSRCALPHA,  rwBLENDDESTALPHA,   rwBLENDINVDESTALPHA,
+    rwBLENDDESTCOLOR, rwBLENDINVDESTCOLOR, rwBLENDSRCALPHASAT,
+};
+
+FxPrimBP_c::FxPrimBP_c()
+{
+    m_texturePtr = m_texturePtr2 = m_texturePtr3 = m_texturePtr4 = NULL;
+}
+
+FxPrimBP_c::~FxPrimBP_c()
+{
+    if (m_texturePtr)
+    {
+        RwTextureDestroy(m_texturePtr);
+        m_texturePtr = NULL;
+    }
+
+    if (m_texturePtr2)
+    {
+        RwTextureDestroy(m_texturePtr2);
+        m_texturePtr2 = NULL;
+    }
+
+    if (m_texturePtr3)
+    {
+        RwTextureDestroy(m_texturePtr3);
+        m_texturePtr3 = NULL;
+    }
+}
+
+void FxPrimBP_c::GetRWMatrix(RwMatrix *mat)
+{
+    if (m_matVals_i16 == NULL)
+    {
+        mat->right.x = 1.0f;
+        mat->right.y = 0.0f;
+        mat->right.z = 0.0f;
+        mat->up.x = 0.0f;
+        mat->up.y = 1.0f;
+        mat->up.z = 0.0f;
+        mat->at.x = 0.0f;
+        mat->at.y = 0.0f;
+        mat->at.z = 1.0f;
+        mat->pos.x = 0.0f;
+        mat->pos.y = 0.0f;
+        mat->pos.z = 0.0f;
+    }
+    else
+    {
+        mat->right.x = m_matVals_i16[0] / 32767.0f;
+        mat->right.y = m_matVals_i16[1] / 32767.0f;
+        mat->right.z = m_matVals_i16[2] / 32767.0f;
+
+        mat->up.x = m_matVals_i16[3] / 32767.0f;
+        mat->up.y = m_matVals_i16[4] / 32767.0f;
+        mat->up.z = m_matVals_i16[5] / 32767.0f;
+
+        mat->at.x = m_matVals_i16[6] / 32767.0f;
+        mat->at.y = m_matVals_i16[7] / 32767.0f;
+        mat->at.z = m_matVals_i16[8] / 32767.0f;
+
+        mat->pos.x = m_matVals_i16[9] / 32767.0f;
+        mat->pos.y = m_matVals_i16[10] / 32767.0f;
+        mat->pos.z = m_matVals_i16[11] / 32767.0f;
+    }
+}
+
+FxPrim_c::FxPrim_c()
+{
+    m_bpPtr = NULL;
+    m_fxSysPtr = NULL;
+    m_enabled = true;
+}
+
+FxPrim_c::~FxPrim_c()
+{
+    m_bpPtr = NULL;
+    m_fxSysPtr = NULL;
+}
+
+void FxPrim_c::Enable(bool8 on)
+{
+    m_enabled = on;
+}
