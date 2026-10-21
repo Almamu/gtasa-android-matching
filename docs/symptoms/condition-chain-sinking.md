@@ -11,3 +11,8 @@ The same goes for a mixed `||`/`&&` chain whose blocks come out in another order
 `CFileLoader::LoadObjectInstance(CFileObjectInstance *, const char *)` the original tests `quaty`, `quatx` and then the
 flag, and matched with `(aaf.flags & 2) && quatx != 0.0f && quaty != 0.0f`; the source order of the tests (and a
 32-bit `& 0x200` against the bitfield) didn't.
+
+With four operands, try every order (a script with `itertools.permutations` and `var2`-style rebuilds takes a few
+minutes): `CVisibilityPlugins::RenderVehicleHiDetailAlphaCB` (and its train and big-vehicle copies) tests the distance
+and `dot > 0.0f` first in the original, if-converted into one block, and matched only with
+`dist > ms_cullCompsDist && !(flags & DONTCULL) && gAngleWithHorizontal < 0.2f && dot > 0.0f`.
