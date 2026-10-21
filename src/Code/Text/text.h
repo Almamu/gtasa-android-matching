@@ -2,6 +2,8 @@
 #pragma once
 
 #include "../Core/dma.h"
+#include "chunk.h"
+#include "../../OSWrapper/arch64define.h"
 
 class CKeyEntry
 {
@@ -15,6 +17,18 @@ class CKeyArray
 public:
     CKeyEntry *pBuffer;
     UInt32 Count;
+
+    CKeyArray()
+    {
+        pBuffer = NULL;
+        Count = 0;
+    }
+    ~CKeyArray() { Unload(); }
+    bool8 Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard);
+    void Unload();
+    void Update(GxtChar *pDataBuffer);
+    GxtChar *Search(const Char *pSearchKey, Bool8 *bFoundTheText);
+    CKeyEntry *BinarySearch(const UInt32 hash_key, CKeyEntry *pBuffer, Int16 StartIndex, Int16 EndIndex);
 };
 
 class CData
@@ -22,6 +36,15 @@ class CData
 public:
     GxtChar *pBuffer;
     Int32 Count;
+
+    CData()
+    {
+        pBuffer = NULL;
+        Count = 0;
+    }
+    ~CData() { Unload(); }
+    bool8 Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard);
+    void Unload();
 };
 
 struct MissionTextOffset
@@ -35,6 +58,9 @@ class CMissionTextOffsets
 public:
     MissionTextOffset OffsetEntries[200];
     UInt16 NumberOfEntries;
+
+    CMissionTextOffsets() { NumberOfEntries = 0; }
+    void Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, int32 ActualFileSize);
 };
 
 class CText
@@ -50,15 +76,31 @@ class CText
     Char LoadedMissionTextName[8];
     Char LoadedCDErrorText[255];
     CMissionTextOffsets MissionTextOffsets;
+
+    GxtChar GetUpperCase(const GxtChar C);
+    void ChunkLoad(Char *, UInt32);
+
 public:
-    GxtChar *Get(const char *Ident);
+    CText();
+    ~CText();
+    void GetNameOfLoadedMissionText(char *pStringToFill);
+    bool8 IsBasicTextLoaded() { return bTextIsLoaded; }
+    char *GetLoadedCDErrorText();
+    bool8 ReadChunkHeader(ChunkHeader *pHead, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard);
     void Load(bool8 bKeepMissionText);
+    void LoadMissionPackText();
+    void ReloadMissionText(Int16);
     void LoadMissionText(char *pMissionTextStem);
     void Unload(bool8 bKeepMissionText);
+    GxtChar *Get(const char *Ident);
+    Bool8 IsJapanese();
 };
 
 // defined in text.cpp
 extern CText TheText;
 extern "C" GxtChar gGxtString[550];
 extern "C" GxtChar gGxtString2[550];
+extern "C" GxtChar GxtErrorString[25];
 Char *GxtCharToAscii(GxtChar *pInString, UInt8 amount_to_shift);
+char *GxtCharToAsciiForSaveLoad(GxtChar *pInString);
+void TextCopy(GxtChar *pOutStr, const GxtChar *pInStr);
