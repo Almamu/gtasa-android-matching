@@ -495,6 +495,8 @@ public:
     static const float ms_fFollowNodeThresholdDistance;
     static int ms_iDesiredMoveState;
     static const int ms_iStaticCounterStuckCount;
+    friend class CPed;
+
 private:
     CPed *m_pPed;
     CTaskManager m_taskManager;
