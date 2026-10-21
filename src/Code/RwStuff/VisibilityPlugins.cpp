@@ -1,12 +1,3 @@
-// Waiting in wip/: 85 of 89 functions match. Left:
-// - RenderVehicleHiDetailAlphaCB, RenderTrainHiDetailAlphaCB and RenderVehicleHiDetailAlphaCB_BigVehicle (4 bytes
-//   short each): the original tests `gVehicleDistanceFromCamera > ms_cullCompsDist` first and `dot > 0.0f` under
-//   it (an if-converted `vcmpegt`). Ours folds the two into one `and` early, and Reassociate puts `dot > 0.0f`
-//   first: the GetDotProductWithCameraVector call comes before the two loads, so its compare ranks lower. Swapping
-//   the operands, nesting the ifs, `0.0` and loading the globals before the call don't change it. The original
-//   still loads both globals after the call.
-// - RenderObjNormalAtomic (same size): the original loads `up` before `camToObj` for the dot product (and still
-//   multiplies camToObj * up); ours loads camToObj first whatever the source order.
 #include "VisibilityPlugins.h"
 #include "handy.h"
 #include "lights.h"
@@ -550,8 +541,8 @@ RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailAlphaCB(RpAtomic *pAtomic)
         uint32 flags = GetAtomicId(pAtomic);
         float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
 
-        if (gVehicleDistanceFromCamera > ms_cullCompsDist && dot > 0.0f && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
-            gAngleWithHorizontal < 0.2f)
+        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
+            gAngleWithHorizontal < 0.2f && dot > 0.0f)
         {
             if ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f)
                 return pAtomic;
@@ -656,8 +647,8 @@ RpAtomic *CVisibilityPlugins::RenderTrainHiDetailAlphaCB(RpAtomic *pAtomic)
         uint32 flags = GetAtomicId(pAtomic);
         float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
 
-        if (gVehicleDistanceFromCamera > ms_cullCompsDist && dot > 0.0f && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
-            gAngleWithHorizontal < 0.2f)
+        if (gVehicleDistanceFromCamera > ms_cullCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
+            gAngleWithHorizontal < 0.2f && dot > 0.0f)
         {
             if ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f)
                 return pAtomic;
@@ -724,8 +715,8 @@ RpAtomic *CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_BigVehicle(RpAtomic *
         uint32 flags = GetAtomicId(pAtomic);
         float dot = GetDotProductWithCameraVector(pMatrix, RwFrameGetLTM(pCarFrame), flags);
 
-        if (gVehicleDistanceFromCamera > ms_cullBigCompsDist && dot > 0.0f && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
-            gAngleWithHorizontal < 0.2f)
+        if (gVehicleDistanceFromCamera > ms_cullBigCompsDist && !(flags & VEHICLE_ATOMIC_DONTCULL) &&
+            gAngleWithHorizontal < 0.2f && dot > 0.0f)
         {
             if ((flags & VEHICLE_ATOMIC_FLAT) || dot * dot > gVehicleDistanceFromCamera * 0.1f)
                 return pAtomic;
