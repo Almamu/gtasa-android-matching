@@ -123,12 +123,17 @@ public:
         if (index < m_nFreeIndex)
             m_nFreeIndex = index;
     }
+    // The test is `index >= 0` around the rest, not an early return for `index < 0`: CCarGenerator::Process compares
+    // with -1 and shifts the slot unsigned (lsrs), which only this shape gives
     T *GetAt(int32 index)
     {
-        if (index < 0)
-            return NULL;
-        int32 slot = index >> 8;
-        return m_aFlags[slot] == (index & 0xff) ? (T *)&m_aStorage[slot] : NULL;
+        if (index >= 0)
+        {
+            int32 slot = index >> 8;
+            if (m_aFlags[slot] == (index & 0xff))
+                return (T *)&m_aStorage[slot];
+        }
+        return NULL;
     }
     void SetNotFreeAt(int32 index)
     {

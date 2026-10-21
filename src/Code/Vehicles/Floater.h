@@ -44,7 +44,17 @@ public:
     float VolumeUnderWater;
     CVector CentreOfBuoyancy;
 
-    cBuoyancy();
+private:
+    void PreCalcSetup(CPhysical *pPhysical, float fBouyConst);
+    bool CalcBuoyancyForce(CPhysical *pPhysical, CVector *pCentreOfBuoyancy, CVector *pBuoyancyForce);
+    void FindWaterLevel(const CVector &ShipPos, CVector *pWaterLevelLocation, tWaterLevel *pWaterLevelStatus);
+    void SimpleCalcBuoyancy(CPhysical *pPhysical);
+    float SimpleSumBuoyancyData(CVector &WaterLevelLocation, tWaterLevel WaterLevelStatus);
+    void AddSplashParticles(CPhysical *pPhysical, CVector pos1, CVector pos2, CVector normal, bool8 isPed);
+    void FindWaterLevelNorm(const CVector &ShipPos, CVector *pWaterLevelLocation, tWaterLevel *pWaterLevelStatus,
+                            CVector *pVecNormal);
+
+public:
     bool ProcessBuoyancy(CPhysical *pPhysical, float fBouyConst, CVector *pCentreOfBuoyancy, CVector *pBuoyancyForce);
     bool ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVector *pCentreOfBuoyancy, CVector *pBuoyancyForce,
                              bool bCollidingWithMap);

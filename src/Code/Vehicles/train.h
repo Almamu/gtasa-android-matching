@@ -46,6 +46,7 @@ public:
     CDoor Door[6];
     RwFrame *m_aTrainNodes[17];
 
+    CTrain(int, UInt8);
     void FindPositionOnTrackFromCoors();
     static CTrain *FindNearestTrain(CVector Coors, bool bOnlyEngine);
 };
