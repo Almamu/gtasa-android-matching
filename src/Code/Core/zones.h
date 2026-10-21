@@ -3,6 +3,7 @@
 
 #include "Endianness.h"
 #include "dma.h"
+#include "Game.h"
 
 class CVector;
 
@@ -45,4 +46,5 @@ public:
     static bool Load();
     static void FillZonesWithGangColours(bool bSwitchOff);
     static CZone *FindSmallestZoneForPosition(const CVector *pPoint, Bool8 bCheckForNavigationZonesOnly);
+    static eLevelName GetLevelFromPosition(const CVector *pPoint);
 };
