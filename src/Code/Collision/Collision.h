@@ -6,6 +6,7 @@
 class CBox;
 class CColLine;
 class CColModel;
+class CColBox;
 class CCollisionData;
 class CColPoint;
 class CMatrix;
@@ -29,4 +30,6 @@ public:
     static int32 ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB,
                                   CColPoint *aColPoints, CColPoint *aLineColPoints, float *aLineRatios,
                                   bool bReturnAllCollisions);
+    static bool CheckCameraCollisionBuildings(int32 X, int32 Y, CColBox *pBox, CColSphere *pSph, CColSphere *pA,
+                                              CColSphere *pB);
 };

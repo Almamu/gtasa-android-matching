@@ -56,4 +56,30 @@ public:
     static float PLANE_MAX_PROP_SPEED;
     static float PLANE_ROC_PROP_SPEED;
     CPlane(int, UInt8);
+    virtual ~CPlane();  // vtable 0
+    virtual void ProcessControl();  // vtable 11
+    virtual void ProcessControlInputs(uint8 CtrlNum);  // vtable 25
+    virtual void ProcessFlyingCarStuff();  // vtable 69
+    virtual void PreRender();  // vtable 18
+    virtual void Render();  // vtable 19
+    void IsAlreadyFlying();
+    virtual void VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEntity, CVector *pVecDamagePos,
+                               CVector *pVecDamageNormal, eWeaponType weaponType);  // vtable 57
+    void SetGearUp();
+    void SetGearDown();
+    virtual bool SetUpWheelColModel(CColModel *pColModel) { return false; }  // vtable 44
+    virtual bool BurstTyre(uint8 nWheelPieceType, bool bApplyForce) { return false; }  // vtable 45
+    virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio,
+                          bool bPlaySoundSample);  // vtable 28
+    virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene);  // vtable 42
+    virtual void Fix();  // vtable 51
+    virtual void SetupDamageAfterLoad();  // vtable 52
+    static void FindPlaneCreationCoors(CVector *pCoors, CVector *pTargetCoors, float *pPlaneOrientation,
+                                       float *pFlightHeight, bool bBigPlane);
+    static Int32 CountPlanesAndHelis();
+    static bool AreWeInNoPlaneZone();
+    static bool AreWeInNoBigPlaneZone();
+    static void DoPlaneGenerationAndRemoval();
+    static void InitPlaneGenerationAndRemoval();
+    static void SwitchAmbientPlanes(bool bActive);
 };

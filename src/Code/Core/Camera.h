@@ -275,6 +275,8 @@ class CCamera : public CPlaceable
     friend class FxEmitterBP_c;
     // CBoat::FillBoatList reads m_cameraMatrix's forward vector
     friend class CBoat;
+    // CPlane::FindPlaneCreationCoors too
+    friend class CPlane;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
