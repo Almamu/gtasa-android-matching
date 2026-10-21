@@ -23,10 +23,13 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 // m_bitsFlag bits: not in the DWARF (macros); the names are descriptive
 #define ASSOC_RUNNING 0x1
 #define ASSOC_REPEAT 0x2
+#define ASSOC_DELETEFADEDOUT 0x4
 // a partial animation (RpAnimBlendClumpGetMainPartialAssociation picks among these); a partial one's blend amount
 // isn't scaled by the caller's partial scale (CAnimBlendNode)
 #define ASSOC_PARTIAL 0x10
+#define ASSOC_MOVEMENT 0x20
 #define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
+#define ASSOC_FACIAL 0x8000
 
 class CAnimBlendStaticAssociation
 {
@@ -52,6 +55,8 @@ public:
     int32 GetAnimId() { return m_animId; }
     int32 GetAnimGrp() { return m_animGrp; }
     bool IsValid() { return m_pAnimBlendSequences != NULL; }
+    void SetFlag(uint32 flag) { m_bitsFlag |= flag; }
+    bool IsFlagSet(uint32 flag) { return (m_bitsFlag & flag) != 0; }
 
 private:
     void SetAnimId(int32 id) { m_animId = id; }
@@ -95,6 +100,8 @@ public:
     CAnimBlendHierarchy *GetAnimHierarchy() { return m_pAnimBlendHierarchy; }
     uint32 GetAnimHashKey() { return m_pAnimBlendHierarchy->GetHashKey(); }
     int32 GetAnimId() { return m_animId; }
+    int32 GetAnimGrp() { return m_animGrp; }
+    void SetFlags(uint32 flags) { m_bitsFlag = flags; }
     void SetFlag(uint32 flag) { m_bitsFlag |= flag; }
     void ClearFlag(uint32 flag) { m_bitsFlag &= ~flag; }
     bool IsFlagSet(uint32 flag) { return (m_bitsFlag & flag) != 0; }
