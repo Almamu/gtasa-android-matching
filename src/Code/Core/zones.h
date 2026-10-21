@@ -49,5 +49,8 @@ public:
     static eLevelName GetLevelFromPosition(const CVector *pPoint);
     static CZoneInfo ZoneInfoArray[380];
     static UInt16 TotalNumberOfZoneInfos;
+    static eLevelName m_CurrLevel;
+    // inline: shopping.cpp's copies are at zones.h:169
+    static eLevelName GetLevelPlayerIsIn() { return m_CurrLevel; }
     static CZoneInfo *GetZoneInfo(const CVector *pPoint, CZone **ppZoneReturn);
 };

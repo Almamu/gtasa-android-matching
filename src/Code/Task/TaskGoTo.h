@@ -519,12 +519,17 @@ public:
           m_pLastPed(NULL)
     {
     }
-    virtual ~CTaskComplexWanderCop();  // vtable 0
+    // inline: setpieces.o has a weak copy (its D2)
+    virtual ~CTaskComplexWanderCop()
+    {
+        if (m_pTaskToPerform)
+            delete m_pTaskToPerform;
+    }  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual int GetWanderType() const;  // vtable 13
+    virtual int GetWanderType() const { return 1; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
 private:
     void LookForCarAlarms(CPed *pPed);
