@@ -6,6 +6,14 @@
 class CPopulation
 {
 public:
+    static int32 ms_nNumCivMale;
+    static int32 ms_nNumCivFemale;
+    static int32 ms_nNumCop;
+    static int32 ms_nNumGang[10];
+    static int32 ms_nNumDealers;
+    static bool m_bDontCreateRandomGangMembers;
+    static bool m_bDontCreateRandomCops;
+    static bool bInPoliceStation;
     static Int32 MaxNumberOfPedsInUse;
     static bool m_bOnlyCreateRandomGangMembers;
     static UInt16 m_PedGroups[57][21];
@@ -16,6 +24,11 @@ public:
     static Int32 GetPedGroupPed(Int32 PedGroup, Int32 PedWithinGroup, Int32 WorldZone);
     static Int32 GetNumPedsInGroup(Int32 PedGroup, Int32 WorldZone);
     static Int32 PickRiotRoadBlockCar();
+    static int32 ChoosePolicePedOccupation();
+    static int32 ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale, Int32 MustHaveAnimGroup,
+                                          Int32 AvoidThisOccupation, Int32 compatibleWithThisPedStat, bool bOnlyOnFoots,
+                                          bool bTestForUsedOccupations, bool bAtAttractor, char *pAttractorScriptName);
+    static int32 ChooseGangOccupation(int32 gang);
 };
 
 // the bodies are from their inlined copies (CGangs::ChooseGangPedModel)
