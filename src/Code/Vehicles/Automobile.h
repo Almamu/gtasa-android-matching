@@ -25,11 +25,18 @@ class CVehicle;
 class CVehicleModelInfo;
 class FxSystem_c;
 
-// car frame nodes (component ids): not in the DWARF; values from CAutomobile's door functions, names from re3
+// car frame nodes (component ids): not in the DWARF; values from CAutomobile's door functions and
+// CDamageManager::GetCarNodeIndexFromPanel/Door, names from re3 (the doors and windscreen) or ours
 #define CAR_DOOR_RF 8
 #define CAR_DOOR_RR 9
 #define CAR_DOOR_LF 10
 #define CAR_DOOR_LR 11
+#define CAR_BUMP_FRONT 12
+#define CAR_BUMP_REAR 13
+#define CAR_WING_RF 14
+#define CAR_WING_LF 15
+#define CAR_BONNET 16
+#define CAR_BOOT 17
 #define CAR_WINDSCREEN 18
 
 class CAutomobile : public CVehicle
