@@ -3,6 +3,7 @@
 
 #include "../Core/dma.h"
 #include "CompressedFloat.h"
+#include "../Pipes/CustomBuildingRenderer.h"
 
 class CColTriangle
 {
@@ -20,7 +21,20 @@ public:
         m_nSurfaceType = nSurfaceType;
         m_nLighting = nLighting;
     }
+    static float CalculateLighting(uint8 light, float Scale);
 };
+
+// inline (ColTriangle.h lines 64-71 in the DWARF): the day and night nibbles, scaled and blended by the day/night
+// balance
+inline float CColTriangle::CalculateLighting(uint8 light, float Scale)
+{
+    int32 day = light & 0xf;
+    int32 night = light >> 4;
+    float fDay = day * Scale / 15.0f;
+    float fNight = night * Scale / 15.0f;
+    float dnBalance = cbrGetDayNightBalanceParam();
+    return dnBalance * fNight + (1.0f - dnBalance) * fDay;
+}
 
 class CColTrianglePlane
 {

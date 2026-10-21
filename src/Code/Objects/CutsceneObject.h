@@ -7,6 +7,9 @@
 
 #include "../../RWMBR/SDK/src/baframe.h"
 
+// from CCutsceneObject's constructor; the name is unconfirmed
+#define CUTSCENE_OBJECT 4
+
 class CCutsceneObject : public CObject
 {
     union
@@ -17,4 +20,16 @@ class CCutsceneObject : public CObject
     CCutsceneObject *m_pObj;
     CVector m_vecInitialPos;
     CVector m_vecAddPos;
+public:
+    CCutsceneObject();
+    virtual ~CCutsceneObject();  // vtable 0
+    virtual void SetModelIndex(uint32 index);  // vtable 6
+    virtual void ProcessControl();  // vtable 11
+    void AttachToFrame(RwFrame *pFrame);
+    void AttachToBone(CCutsceneObject *pObj, uint32 boneIndex);
+    bool IsAttachedToMatrix();
+    virtual void PreRender();  // vtable 18
+    void SetInitialPos(CVector &r_vecPos);
+    virtual bool SetupLighting();  // vtable 20
+    virtual void RemoveLighting(bool reset);  // vtable 21
 };
