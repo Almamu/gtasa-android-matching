@@ -29,9 +29,9 @@ public:
     float CoorsX;
     float CoorsY;
     float CoorsZ;
-    float GetSpeedX();
-    float GetSpeedY();
-    float GetSpeedZ();
+    float GetSpeedX() { return SpeedX / 16383.5f; }
+    float GetSpeedY() { return SpeedY / 16383.5f; }
+    float GetSpeedZ() { return SpeedZ / 16383.5f; }
     void SetSpeedX(float);
     void SetSpeedY(float);
     void SetSpeedZ(float);
