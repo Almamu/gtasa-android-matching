@@ -16,10 +16,22 @@ enum eBlipType
     BLIPTYPE_AIRSTRIP,
 };
 
+enum eBlipDisplay
+{
+    BLIPDISPLAY_NEITHER,
+    BLIPDISPLAY_MARKERONLY,
+    BLIPDISPLAY_BLIPONLY,
+    BLIPDISPLAY_BOTH,
+};
+
 class CRadar
 {
 public:
+    static int32 SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour, eBlipDisplay DispFlag,
+                               Char *pScriptName);
     static void ClearBlipForEntity(eBlipType BlpType, Int32 IndexInPool);
+    static void ChangeBlipColour(int32 nIndex, UInt32 nNewColour);
+    static void ChangeBlipScale(int32 nIndex, int32 NewScale);
     static void Draw3dMarkers();
     static void DrawMap();
     static void DrawBlips(float circleSize);
