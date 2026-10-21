@@ -23,8 +23,11 @@ class Particle_c : public ListItem_c
 
 class FxPrimBP_c
 {
-    // FxManager_c::DestroyFxSystem takes the particles out of m_particleList
+    // FxManager_c::DestroyFxSystem takes the particles out of m_particleList; FxSystemBP_c and FxSystem_c call the
+    // virtuals and walk the particles
     friend class FxManager_c;
+    friend class FxSystemBP_c;
+    friend class FxSystem_c;
 
 protected:
     int8 m_type;
@@ -52,6 +55,9 @@ protected:
 
 class FxPrim_c
 {
+    // FxSystem_c drives its prims (Init, Update, Reset, AddParticle) and reads m_enabled
+    friend class FxSystem_c;
+
 protected:
     FxPrimBP_c *m_bpPtr;
     FxSystem_c *m_fxSysPtr;
