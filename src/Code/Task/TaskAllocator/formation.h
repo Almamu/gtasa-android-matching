@@ -16,8 +16,9 @@ class CPedList
 public:
     Int32 m_nMembers;
     CPed *m_aMembers[30];
-    CPedList();
-    ~CPedList();
+    // inline: the static initialiser of CFormation's lists inlines Empty
+    CPedList() { Empty(); }
+    ~CPedList() {}
     void Empty();
     void BuildListFromGroup_NoLeader(CPedGroupMembership *pGroupMemberShip);
     void BuildListFromGroup_NotInCar_NoLeader(CPedGroupMembership *pGroupMemberShip);
