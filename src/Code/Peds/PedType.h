@@ -60,9 +60,11 @@ class CAcquaintance
 {
     uint32 m_nAcquaintances[5];
 public:
-    CAcquaintance();
+    // inline and empty: new CPedType[32] stores an array cookie but calls no constructor, and there are no
+    // out-of-line copies
+    CAcquaintance() {}
     CAcquaintance(const CAcquaintance &);
-    ~CAcquaintance();
+    ~CAcquaintance() {}
     CAcquaintance &operator=(const CAcquaintance &src)
     {
         From(src);
@@ -86,7 +88,7 @@ private:
     }
 };
 
-extern const char *const aPedTypeNames[32];  // in .data.rel.ro: a constant table of pointers
+extern char *aPedTypeNames[32];
 
 class CPedType
 {
@@ -97,20 +99,7 @@ public:
     static void Shutdown();
     static void LoadPedData();
     static ePedType FindPedType(char *pString);
-    static uint32 FindPedFlag(char *pString)
-    {
-        int32 i;
-        for (i = 0; i < 32; i++)
-        {
-            if (!strcmp(pString, aPedTypeNames[i]))
-                return 1 << i;
-        }
-        if (!strcmp(pString, "PLAYER_NETWORK"))
-            i = PEDTYPE_PLAYER_NETWORK;
-        else if (!strcmp(pString, "PLAYER_UNUSED"))
-            i = PEDTYPE_PLAYER_UNUSED;
-        return 1 << i;  // i is 32 for an unknown name
-    }
+    static uint32 FindPedFlag(char *pString) { return GetPedFlag(FindPedType(pString)); }
     static uint32 GetPedFlag(int32 nPedType);
     static const CAcquaintance &GetPedTypeAcquaintances(int32 PedType);
     static uint32 GetPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType);

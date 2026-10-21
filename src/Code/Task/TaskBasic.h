@@ -203,3 +203,9 @@ public:
     bool8 IsSlotEmpty(int32 slotID);
     CTaskSimpleIKChain *GetTaskAtSlot(int32 slotID);
 };
+
+class CScriptedBrainTaskStore
+{
+public:
+    static CTask *GetTask(const CPed *pPed);
+};
