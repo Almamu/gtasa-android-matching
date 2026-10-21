@@ -4,6 +4,7 @@
 #include "../Core/dma.h"
 #include "../../RWMBR/SDK/world/baclump.h"
 #include "../../RWMBR/SDK/include/mbr/rtquat.h"
+#include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 
 struct RpHAnimBlendInterpFrame
 {
@@ -16,6 +17,7 @@ class CAnimBlendAssociation;
 // Defined in RpAnimBlendClump.cpp; which header declares it isn't in the DWARF (this one, unconfirmed)
 CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump, uint32 animId);
 void RpAnimBlendClumpInit(RpClump *pClump);
+RpHAnimAnimation *RpAnimBlendCreateAnimationForHierarchy(RpHAnimHierarchy *pHierarchy);
 struct AnimBlendFrameData *RpAnimBlendClumpFindBone(RpClump *pClump, uint32 boneTag);
 struct AnimBlendFrameData *RpAnimBlendClumpFindFrameFromHashKey(RpClump *pClump, uint32 key);
 

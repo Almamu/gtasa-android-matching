@@ -1,0 +1,255 @@
+#include "PedModelInfo.h"
+#include "../Core/General.h"
+#include "../Core/Game.h"
+#include "../RwStuff/VisibilityPlugins.h"
+#include "../RwStuff/handy.h"
+#include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
+
+// defined in NodeNamePlugin.cpp; which header declares it isn't in the DWARF
+const char *GetFrameNodeName(RwFrame *pFrame);
+
+RwObjectNameIdAssocation CPedModelInfo::m_pPedIds[] = {
+    {"Smid", 1, 0},        {"Shead", 2, 0},       {"Supperarml", 3, 0}, {"Supperarmr", 4, 0}, {"SLhand", 5, 0},
+    {"SRhand", 6, 0},      {"Supperlegl", 7, 0},  {"Supperlegr", 8, 0}, {"Sfootl", 9, 0},     {"Sfootr", 10, 0},
+    {"Slowerlegl", 12, 0}, {"Slowerlegr", 11, 0}, {NULL, 0, 0},
+};
+
+colModelNodeInfo CPedModelInfo::m_pColNodeInfos[] = {
+    {NULL, 5, 9, 0.05f, 0.0f, 0.0f, 0.15f},   {NULL, 3, 3, 0.2f, 0.0f, 0.0f, 0.2f},
+    {NULL, 3, 3, 0.0f, 0.0f, 0.0f, 0.2f},     {NULL, 2, 4, -0.1f, 0.0f, 0.0f, 0.2f},
+    {NULL, 32, 5, 0.06f, 0.0f, 0.0f, 0.14f},  {NULL, 22, 6, 0.06f, 0.0f, 0.0f, 0.14f},
+    {NULL, 33, 5, 0.05f, 0.0f, 0.0f, 0.14f},  {NULL, 23, 6, 0.05f, 0.0f, 0.0f, 0.14f},
+    {NULL, 42, 7, -0.1f, 0.0f, 0.0f, 0.18f},  {NULL, 52, 8, -0.1f, 0.0f, 0.0f, 0.18f},
+    {NULL, 43, 7, -0.18f, 0.0f, 0.0f, 0.16f}, {NULL, 53, 8, -0.18f, 0.0f, 0.0f, 0.16f},
+};
+
+void CPedModelInfo::SetClump(RpClump *pClump)
+{
+    CClumpModelInfo::SetClump(pClump);
+    SetFrameIds(m_pPedIds);
+    if (m_pHitColModel == NULL)
+        CreateHitColModelSkinned(pClump);
+
+    RpClumpForAllAtomics((RpClump *)m_pRwObject, SetAtomicRendererCB, (void *)CVisibilityPlugins::RenderPedCB);
+
+    RpHAnimHierarchy *pHierarchy = GETANIMHIERARCHYFROMCLUMP(pClump);
+}
+
+void CPedModelInfo::DeleteRwObject()
+{
+    CClumpModelInfo::DeleteRwObject();
+    delete m_pHitColModel;
+    m_pHitColModel = NULL;
+}
+
+RpAtomic *GetAtomicListCB(RpAtomic *pAtomic, void *pData)
+{
+    **(RpAtomic ***)pData = pAtomic;
+    (*(RpAtomic ***)pData)++;
+    return pAtomic;
+}
+
+RpAtomic *AttachAtomicsFromListCB(RpAtomic *pAtomic, void *pData)
+{
+    RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
+    RpAtomic *pLowAtomic = **(RpAtomic ***)pData;
+    RpClump *pClump = RpAtomicGetClump(pAtomic);
+    RpClump *pOldClump = RpAtomicGetClump(pLowAtomic);
+
+    RpAtomicSetFrame(pLowAtomic, pFrame);
+    RpClumpRemoveAtomic(pOldClump, pLowAtomic);
+    RpClumpAddAtomic(pClump, pLowAtomic);
+
+    (*(RpAtomic ***)pData)++;
+
+    return pAtomic;
+}
+
+RpAtomic *CountAtomicsCB(RpAtomic *pAtomic, void *pData)
+{
+    (*(int32 *)pData)++;
+    return pAtomic;
+}
+
+RwFrame *FindPedFrameFromNameCB(RwFrame *pFrame, void *pData)
+{
+    RwObjectNameAssoc *pAssoc = (RwObjectNameAssoc *)pData;
+
+    if (CGeneral::faststricmp(pAssoc->pName + 1, GetFrameNodeName(pFrame) + 1) == 0)
+    {
+        pAssoc->pObject = (RwObject *)pFrame;
+        return NULL;
+    }
+
+    RwFrameForAllChildren(pFrame, FindPedFrameFromNameCB, pData);
+
+    return pAssoc->pObject ? NULL : pFrame;
+}
+
+void CPedModelInfo::AddXtraAtomics(RpClump *pClump)
+{
+}
+
+void CPedModelInfo::SetFaceTexture(RwTexture *pTexture)
+{
+}
+
+RwObject *FindHeadRadiusCB(RwObject *pObject, void *pData)
+{
+    RpAtomic *pAtomic = (RpAtomic *)pObject;
+
+    *(float *)pData = RpAtomicGetBoundingSphere(pAtomic)->radius;
+
+    return NULL;
+}
+
+void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
+{
+    RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
+    RwMatrix *pMatrix;
+    CColModel *pColModel = new CColModel;
+    CColSphere *pColSpheres;
+    CVector zero;
+    CVector posn;
+    int32 nBone;
+
+    RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
+    RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;
+
+    pColModel->AllocateData(12, 0, 0, 0, 0, false);
+
+    RwMatrixInvert(pInvertMatrix, RwFrameGetMatrix(RpClumpGetFrame(pClump)));
+
+    pColSpheres = pColModel->GetCollisionData()->m_pSphereArray;
+
+    for (int32 i = 0; i < 12; i++)
+    {
+        posn.x = m_pColNodeInfos[i].xOffset;
+        posn.y = m_pColNodeInfos[i].yOffset;
+        posn.z = m_pColNodeInfos[i].zOffset;
+
+        *pResultantMatrix = *pInvertMatrix;
+
+        pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, m_pColNodeInfos[i].boneId)];
+
+        RwMatrixTransform(pResultantMatrix, pMatrix, rwCOMBINEPRECONCAT);
+
+        RwV3dTransformPoints(&posn, &posn, 1, pResultantMatrix);
+
+        pColSpheres[i].m_vecCentre = posn;
+        pColSpheres[i].m_fRadius = m_pColNodeInfos[i].fRadius;
+
+        pColSpheres[i].m_data.m_nSurfaceType = 62;
+        pColSpheres[i].m_data.m_nPieceType = m_pColNodeInfos[i].nPieceType;
+    }
+
+    pColModel->GetBoundSphere().Set(1.5f, CVector(0.0f, 0.0f, 0.0f));
+    pColModel->GetBoundBox().Set(CVector(-0.5f, -0.5f, -1.2f), CVector(0.5f, 0.5f, 1.2f));
+    pColModel->m_level = 0;
+    m_pHitColModel = pColModel;
+}
+
+CColModel *CPedModelInfo::AnimatePedColModelSkinned(RpClump *pClump)
+{
+    if (m_pHitColModel == NULL)
+    {
+        CreateHitColModelSkinned(pClump);
+        return m_pHitColModel;
+    }
+
+    CCollisionData *pHitColData = m_pHitColModel->GetCollisionData();
+    RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
+    RwMatrix *pMatrix;
+    CVector zero(0.0f, 0.0f, 0.0f);
+    CVector posn;
+    int32 nBone;
+
+    RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;
+    RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
+
+    RwMatrixInvert(pInvertMatrix, RwFrameGetMatrix(RpClumpGetFrame(pClump)));
+
+    for (int32 i = 0; i < 12; i++)
+    {
+        posn.x = m_pColNodeInfos[i].xOffset;
+        posn.y = m_pColNodeInfos[i].yOffset;
+        posn.z = m_pColNodeInfos[i].zOffset;
+
+        *pResultantMatrix = *pInvertMatrix;
+
+        pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, m_pColNodeInfos[i].boneId)];
+
+        RwMatrixTransform(pResultantMatrix, pMatrix, rwCOMBINEPRECONCAT);
+
+        RwV3dTransformPoints(&posn, &posn, 1, pResultantMatrix);
+
+        pHitColData->m_pSphereArray[i].m_vecCentre = posn;
+    }
+
+    posn = zero;
+    *pResultantMatrix = *pInvertMatrix;
+    nBone = RpHAnimIDGetIndex(pHierarchy, 3);
+    pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
+    RwMatrixTransform(pResultantMatrix, pMatrix, rwCOMBINEPRECONCAT);
+
+    RwV3dTransformPoints(&posn, &posn, 1, pResultantMatrix);
+
+    m_pHitColModel->GetBoundSphere().Set(1.5f, posn);
+    m_pHitColModel->GetBoundBox().Set(posn - CVector(1.2f, 1.2f, 1.2f), posn + CVector(1.2f, 1.2f, 1.2f));
+
+    return m_pHitColModel;
+}
+
+CColModel *CPedModelInfo::AnimatePedColModelSkinnedWorld(RpClump *pClump)
+{
+    if (m_pHitColModel == NULL)
+    {
+        CreateHitColModelSkinned(pClump);
+    }
+
+    CCollisionData *pHitColData = m_pHitColModel->GetCollisionData();
+    RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
+    RwMatrix *pMatrix;
+    CVector zero(0.0f, 0.0f, 0.0f);
+    CVector posn;
+    int32 nBone;
+
+    for (int32 i = 0; i < 12; i++)
+    {
+        posn.x = m_pColNodeInfos[i].xOffset;
+        posn.y = m_pColNodeInfos[i].yOffset;
+        posn.z = m_pColNodeInfos[i].zOffset;
+
+        pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, m_pColNodeInfos[i].boneId)];
+
+        RwV3dTransformPoints(&posn, &posn, 1, pMatrix);
+
+        pHitColData->m_pSphereArray[i].m_vecCentre = posn;
+    }
+
+    posn = zero;
+    nBone = RpHAnimIDGetIndex(pHierarchy, 3);
+    pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
+
+    RwV3dTransformPoints(&posn, &posn, 1, pMatrix);
+
+    m_pHitColModel->GetBoundSphere().Set(1.5f, posn);
+    m_pHitColModel->GetBoundBox().Set(posn - CVector(1.2f, 1.2f, 1.2f), posn + CVector(1.2f, 1.2f, 1.2f));
+
+    return m_pHitColModel;
+}
+
+void CPedModelInfo::IncrementVoice()
+{
+    if (m_FirstVoice < 0 || m_LastVoice < 0)
+    {
+        m_NextVoice = -1;
+        return;
+    }
+
+    m_NextVoice++;
+    if (m_NextVoice > m_LastVoice)
+        m_NextVoice = m_FirstVoice;
+    else if (m_NextVoice < m_FirstVoice)
+        m_NextVoice = m_FirstVoice;
+}
