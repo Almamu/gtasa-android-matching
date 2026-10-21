@@ -16,6 +16,7 @@ class CAnimBlock;
 class CEntity;
 class CPed;
 class CTaskUtilityLineUpPedWithCar;
+class CHeli;
 class CVehicle;
 
 class CTaskSimpleGiveCPR : public CTaskSimple
@@ -38,4 +39,32 @@ private:
     CTaskSimpleGiveCPR(CAccident *);
     void StartAnim(CPed *pPed);
     void ReviveDeadPed(CPed *pPed) const;
+};
+
+class CTaskComplexUseSwatRope : public CTaskComplex
+{
+public:
+    static const float ms_fJumpHeight;
+    static const float ms_fRopeSpeed;
+    static const float ms_fAbseilSpeed;
+    static const float ms_fAbseilTurnSpeed;
+
+private:
+    int m_iRopeID;
+    float m_fPositionAlongRope;
+    uint8 m_bAbseilingFromHeli : 1;
+    CHeli *m_pHeli;
+
+public:
+    CTaskComplexUseSwatRope(const int);
+    CTaskComplexUseSwatRope(const int, CHeli *);
+    virtual ~CTaskComplexUseSwatRope();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual bool IsInterruptable(const CPed *pPed) const;  // vtable 13
+    virtual bool AbortUrgently(CPed *pPed);  // vtable 14
 };

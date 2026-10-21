@@ -326,3 +326,6 @@ public:
 private:
     bool8 IsInAir();
 };
+
+// defined in Automobile.cpp
+RwObject *GetCurrentAtomicObjectCB(RwObject *pObject, void *data);

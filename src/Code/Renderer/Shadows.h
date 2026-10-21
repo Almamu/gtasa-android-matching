@@ -9,10 +9,23 @@
 class CEntity;
 class CPhysical;
 class CRealTimeShadow;
+class CVehicle;
+
+enum VEH_SHD_TYPE
+{
+    VEHICLE_SHADOW_CAR,
+    VEHICLE_SHADOW_BIKE,
+    VEHICLE_SHADOW_HELI,
+    VEHICLE_SHADOW_PLANE,
+    VEHICLE_SHADOW_RCBARON,
+    VEHICLE_SHADOW_HUGEPLANE,
+    VEHICLE_SHADOW_DEFAULT = 0,
+};
 
 class CShadows
 {
 public:
+    static void StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleShadowType);
     static bool StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacementX, float ShadowDisplacementY,
                                     float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY);
     static bool StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX,

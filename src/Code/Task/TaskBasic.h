@@ -209,3 +209,24 @@ class CScriptedBrainTaskStore
 public:
     static CTask *GetTask(const CPed *pPed);
 };
+
+class CTaskComplexSequence : public CTaskComplex
+{
+    int m_iProgress;
+    CTask *m_tasks[8];
+    int m_iRepeatMode;
+    int m_iRepeatProgress;
+    bool m_bCanBeEmptied;
+    int m_iRefCount;
+
+public:
+    CTaskComplexSequence();
+    virtual ~CTaskComplexSequence();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    bool AddTask(CTask *pTask);
+};
