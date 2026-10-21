@@ -85,7 +85,7 @@ bool CAnimBlendNode::Update(CVector &translation, CQuaternion &rotation, float p
 
     float blendAmount = m_pAssociation->GetBlendAmount();
 
-    if (!m_pAssociation->IsFlagSet(ASSOC_IGNORE_PARTIAL_SCALE))
+    if (!m_pAssociation->IsFlagSet(ASSOC_PARTIAL))
         blendAmount *= partialScale;
 
     if (blendAmount > 0.0f)
@@ -175,7 +175,7 @@ void CAnimBlendNode::GetCurrentTranslation(CVector &translation, float partialSc
 
     float blendAmount = m_pAssociation->GetBlendAmount();
 
-    if (!m_pAssociation->IsFlagSet(ASSOC_IGNORE_PARTIAL_SCALE))
+    if (!m_pAssociation->IsFlagSet(ASSOC_PARTIAL))
         blendAmount *= partialScale;
 
     if (blendAmount > 0.0f)
@@ -202,7 +202,7 @@ void CAnimBlendNode::GetEndTranslation(CVector &translation, float partialScale)
 
     float blendAmount = m_pAssociation->GetBlendAmount();
 
-    if (!m_pAssociation->IsFlagSet(ASSOC_IGNORE_PARTIAL_SCALE))
+    if (!m_pAssociation->IsFlagSet(ASSOC_PARTIAL))
         blendAmount *= partialScale;
 
     if (blendAmount > 0.0f)
@@ -277,7 +277,7 @@ bool CAnimBlendNode::UpdateCompressed(CVector &translation, CQuaternion &rotatio
 
     float blendAmount = m_pAssociation->GetBlendAmount();
 
-    if (!m_pAssociation->IsFlagSet(ASSOC_IGNORE_PARTIAL_SCALE))
+    if (!m_pAssociation->IsFlagSet(ASSOC_PARTIAL))
         blendAmount *= partialScale;
 
     if (blendAmount > 0.0f)
@@ -408,7 +408,7 @@ void CAnimBlendNode::GetCurrentTranslationCompressed(CVector &translation, float
 
     float blendAmount = m_pAssociation->GetBlendAmount();
 
-    if (!m_pAssociation->IsFlagSet(ASSOC_IGNORE_PARTIAL_SCALE))
+    if (!m_pAssociation->IsFlagSet(ASSOC_PARTIAL))
         blendAmount *= partialScale;
 
     if (blendAmount > 0.0f)
@@ -439,7 +439,7 @@ void CAnimBlendNode::GetEndTranslationCompressed(CVector &translation, float par
 
     float blendAmount = m_pAssociation->GetBlendAmount();
 
-    if (!m_pAssociation->IsFlagSet(ASSOC_IGNORE_PARTIAL_SCALE))
+    if (!m_pAssociation->IsFlagSet(ASSOC_PARTIAL))
         blendAmount *= partialScale;
 
     if (blendAmount > 0.0f)

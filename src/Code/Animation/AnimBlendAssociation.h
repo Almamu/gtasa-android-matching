@@ -23,8 +23,9 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 // m_bitsFlag bits: not in the DWARF (macros); the names are descriptive
 #define ASSOC_RUNNING 0x1
 #define ASSOC_REPEAT 0x2
-// the name is ours: the blend amount isn't scaled by the caller's partial scale
-#define ASSOC_IGNORE_PARTIAL_SCALE 0x10
+// a partial animation (RpAnimBlendClumpGetMainPartialAssociation picks among these); a partial one's blend amount
+// isn't scaled by the caller's partial scale (CAnimBlendNode)
+#define ASSOC_PARTIAL 0x10
 #define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
 
 class CAnimBlendStaticAssociation
@@ -90,6 +91,10 @@ public:
     void FreeAnimBlendNodeArray();
     void ReferenceAnimBlock();
     // The inline bodies aren't in the DWARF; from their uses (phones.cpp, this unit)
+    ListLink *GetList() { return &m_list; }
+    CAnimBlendHierarchy *GetAnimHierarchy() { return m_pAnimBlendHierarchy; }
+    uint32 GetAnimHashKey() { return m_pAnimBlendHierarchy->GetHashKey(); }
+    int32 GetAnimId() { return m_animId; }
     void SetFlag(uint32 flag) { m_bitsFlag |= flag; }
     void ClearFlag(uint32 flag) { m_bitsFlag &= ~flag; }
     bool IsFlagSet(uint32 flag) { return (m_bitsFlag & flag) != 0; }
@@ -110,3 +115,7 @@ public:
     void SetFinishCallback(CAnimBlendAssocationCallback cb, void *pData);
     void SetDeleteCallback(CAnimBlendAssocationCallback cb, void *pData);
 };
+
+// the association a list link belongs to (the link follows the vtable pointer); not in the DWARF (a macro: the
+// subtraction is on its users' lines)
+#define ANIMBLENDASSOC_FROM_LINK(pLink) ((CAnimBlendAssociation *)((uint8 *)(pLink) - sizeof(void *)))

@@ -29,5 +29,6 @@ public:
     bool FindItem(uint32 key, uint32 &posn, uint32 &size);
     CDirectory::DirectoryInfo *FindItem(const char *pFilename);
     void Empty();
-    bool IsEmpty();
+    // inline: CutsceneMgr.cpp's copy is at Directory.h:38
+    bool IsEmpty() { return m_number == 0; }
 };

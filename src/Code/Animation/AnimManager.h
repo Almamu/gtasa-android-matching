@@ -26,6 +26,21 @@ public:
 class CAnimManager
 {
 public:
+    typedef struct
+    {
+        AnimationId id;
+        uint32 defaultFlags;
+    } AnimDescriptor;
+    typedef struct
+    {
+        char pName[16];
+        char pBlockName[16];
+        int32 associatedClumpId;
+        int32 numReqAnims;
+        const char **aReqAnims;
+        CAnimManager::AnimDescriptor *aAnimDesc;
+    } AnimAssocDefinition;
+    static CAnimManager::AnimAssocDefinition ms_aAnimAssocDefinitions[145];
     static CAnimBlock ms_aAnimBlocks[180];
     static CAnimBlendHierarchy ms_aAnimations[2500];
 
