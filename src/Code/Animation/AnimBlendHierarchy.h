@@ -42,4 +42,13 @@ public:
     CAnimBlendSequence *GetAnimSequence(int32 i) { return &m_pSequences[i]; }
     float GetTotalTime() const { return m_fTotalTime; }
     bool IsRunningCompressed() { return m_bRunCompressed; }
+    // The inline bodies aren't in the DWARF; from their uses (CAnimManager)
+    void SetAnimBlock(int32 block) { m_animBlock = block; }
+    void SetNumSequences(int32 iNumSequences) { m_NumSequences = iNumSequences; }
+    void SetAnimSequences(CAnimBlendSequence *pSequences) { m_pSequences = pSequences; }
+    void SetCompressed(bool compressed) { m_bIsCompressed = compressed; }
+    bool IsUncompressed() { return !m_bIsCompressed; }
+    void SetRunCompressed(bool compressed) { m_bRunCompressed = compressed; }
+    void SetLinkPtr(CLink<CAnimBlendHierarchy *> *pLink) { m_pLink = pLink; }
+    CLink<CAnimBlendHierarchy *> *GetLinkPtr() { return m_pLink; }
 };

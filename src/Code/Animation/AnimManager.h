@@ -3,9 +3,16 @@
 
 #include "AnimBlendHierarchy.h"
 #include "AnimManagerData.h"
+#include "../Core/Endianness.h"
 #include "../Core/dma.h"
+#include "../Maths/Quaternion.h"
+#include "../Maths/Vector.h"
+#include "../Templates/LinkList.h"
+#include "../../RWMBR/SDK/src/plcore/bastream.h"
 #include "../../RWMBR/SDK/world/baclump.h"
+#include <string.h>
 
+class CAnimBlendAssocGroup;
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
 class CAnimBlendStaticAssociation;
@@ -19,13 +26,46 @@ public:
     int32 m_animIndex;
     int32 m_numAnims;
     AssocGroupId m_firstAssocGroup;
-    CAnimBlock();
-    void SetName(const char *pName);
+    // inline (AnimManager.h:40): the static initialiser of CAnimManager::ms_aAnimBlocks clears these two
+    CAnimBlock()
+    {
+        m_name[0] = '\0';
+        m_numRefs = 0;
+    }
+    // inline (AnimManager.h:54), from its inlined copies (CAnimManager::RegisterAnimBlock)
+    void SetName(const char *pName) { strncpy(m_name, pName, 16); }
 };
 
 class CAnimManager
 {
 public:
+    typedef struct
+    {
+        char NodeName[24];
+        int32 AnimFlags;
+        int32 NFrames;
+        int32 LoopStart;
+        int32 LoopEnd;
+        int32 BoneTag;
+    } CIFFAnimData;
+    typedef struct
+    {
+        QuaternionData quatRotation;
+        float time;
+    } CIFFRKey;
+    typedef struct
+    {
+        QuaternionData quatRotation;
+        CVector vecTranslation;
+        float time;
+    } CIFFRTKey;
+    typedef struct
+    {
+        QuaternionData quatRotation;
+        CVector vecTranslation;
+        CVector vecScale;
+        float time;
+    } CIFFRTSKey;
     typedef struct
     {
         AnimationId id;
@@ -40,22 +80,54 @@ public:
         const char **aReqAnims;
         CAnimManager::AnimDescriptor *aAnimDesc;
     } AnimAssocDefinition;
-    static CAnimManager::AnimAssocDefinition ms_aAnimAssocDefinitions[145];
-    static CAnimBlock ms_aAnimBlocks[180];
-    static CAnimBlendHierarchy ms_aAnimations[2500];
-
+    static void Initialise();
+    static void Shutdown();
+    static void LoadAnimFiles();
+    static int32 RegisterAnimBlock(const char *pName);
+    static void LoadAnimFile(const char *pShortName);
+    static void LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const char (*pLoadUncompressed)[32]);
+    static void RemoveLastAnimFile();
+    static void RemoveAnimBlock(int32 index);
+    static CAnimManager::AnimAssocDefinition *AddAnimAssocDefinition(const char *pName, const char *pFile,
+                                                                     uint32 modelId, uint32 numAnims,
+                                                                     CAnimManager::AnimDescriptor *pAnimDescs);
+    static void AddAnimToAssocDefinition(CAnimManager::AnimAssocDefinition *pDef, const char *pName);
+    static void ReadAnimAssociationDefinitions();
+    static int32 GetNumAnimAssocDefinitions();
+    static void CreateAnimAssocGroups();
+    static CAnimBlendAssociation *CreateAnimAssociation(AssocGroupId groupId, AnimationId animId);
+    static CAnimBlendStaticAssociation *GetAnimAssociation(AssocGroupId groupId, AnimationId animId);
+    static CAnimBlendStaticAssociation *GetAnimAssociation(AssocGroupId groupId, const char *pName);
+    static CAnimBlendAssociation *AddAnimation(RpClump *pClump, AssocGroupId groupId, AnimationId animId);
+    static CAnimBlendAssociation *AddAnimation(RpClump *pClump, CAnimBlendHierarchy *pHier, int32 flags);
+    static CAnimBlendAssociation *BlendAnimation(RpClump *pClump, AssocGroupId groupId, AnimationId animId,
+                                                 float delta);
+    static CAnimBlendAssociation *BlendAnimation(RpClump *pClump, CAnimBlendHierarchy *pHier, int32 flags, float delta);
+    static const char *GetAnimGroupName(AssocGroupId groupId);
+    static const char *GetAnimBlockName(AssocGroupId groupId);
+    static CAnimBlendAssocGroup *GetAnimBlendAssoc(AssocGroupId groupId);
+    static void UncompressAnimation(CAnimBlendHierarchy *pAnim);
+    static void RemoveFromUncompressedCache(CAnimBlendHierarchy *pAnim);
     static CAnimBlendHierarchy *GetAnimation(int32 iAnimationNum) { return &ms_aAnimations[iAnimationNum]; }
     static CAnimBlock *GetAnimationBlock(int32 index) { return &ms_aAnimBlocks[index]; }
     static CAnimBlock *GetAnimationBlock(const char *pName);
     static int32 GetAnimationBlockIndex(const char *pName);
-    static CAnimBlendHierarchy *GetAnimation(uint32 hashKey, const CAnimBlock *pAnimBlock);
+    static AssocGroupId GetFirstAssocGroup(const char *pName);
     static CAnimBlendHierarchy *GetAnimation(const char *pName, const CAnimBlock *pAnimBlock);
-    static CAnimBlendStaticAssociation *GetAnimAssociation(AssocGroupId groupId, AnimationId animId);
-    static void UncompressAnimation(CAnimBlendHierarchy *pHierarchy);
-    static void RemoveFromUncompressedCache(CAnimBlendHierarchy *pHierarchy);
+    static CAnimBlendHierarchy *GetAnimation(uint32 hashKey, const CAnimBlock *pAnimBlock);
     static void AddAnimBlockRef(int32 index);
     static void RemoveAnimBlockRef(int32 index);
-    static CAnimBlendAssociation *BlendAnimation(RpClump *pClump, AssocGroupId groupId, AnimationId animId,
-                                                 float delta);
-    static CAnimBlendAssociation *BlendAnimation(RpClump *pClump, CAnimBlendHierarchy *pHier, int32 flags, float delta);
+    static void RemoveAnimBlockRefWithoutDelete(int32 index);
+    static int32 GetNumRefsToAnimBlock(int32 index);
+    static CAnimBlock ms_aAnimBlocks[180];
+    static CAnimManager::AnimAssocDefinition ms_aAnimAssocDefinitions[145];
+    static CAnimBlendHierarchy ms_aAnimations[2500];
+protected:
+    static CAnimBlendAssociation *AddAnimationAndSync(RpClump *pClump, CAnimBlendAssociation *pSyncAnim,
+                                                      AssocGroupId groupId, AnimationId animId);
+    static int32 ms_numAnimations;
+    static int32 ms_numAnimBlocks;
+    static CAnimBlendAssocGroup *ms_aAnimAssocGroups;
+    static int32 ms_numAnimAssocDefinitions;
+    static CLinkList<CAnimBlendHierarchy *> ms_animCache;
 };

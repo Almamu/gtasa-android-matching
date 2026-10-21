@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../Core/dma.h"
+#include <stddef.h>
 #include "../../RWMBR/SDK/world/baclump.h"
 
 class CAnimBlendAssociation;
@@ -31,4 +32,10 @@ public:
     CAnimBlendStaticAssociation *GetAnimation(uint32 id);
     CAnimBlendAssociation *CopyAnimation(uint32 id);
     uint32 GetAnimationId(const char *pName);
+    // The inline bodies aren't in the DWARF; from their uses (CAnimManager)
+    void SetGroupId(int32 grpId) { m_grpId = grpId; }
+    void SetIdOffset(int32 offset) { m_idOffset = offset; }
+    bool IsCreated() { return m_aAssociationArray != NULL; }
+    int32 GetNumAnimations() { return m_numAssociations; }
+    CAnimBlock *GetAnimBlock() { return m_pAnimBlock; }
 };
