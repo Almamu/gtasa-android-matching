@@ -120,6 +120,9 @@ public:
     void SetBlendTo(float fBlendToAmount, float fBlendDelta);
     void Start(float fStartTime);
     void SetFinishCallback(CAnimBlendAssocationCallback cb, void *pData);
+    // AnimBlendAssociation.h:266 and 271 in the original (CTaskSimpleRunNamedAnim's users)
+    AnimBlendCallbackType GetCallbackType() { return m_cbType; }
+    bool HasCallBackDataPtr() const { return m_pCBData != NULL; }
     void SetDeleteCallback(CAnimBlendAssocationCallback cb, void *pData);
 };
 

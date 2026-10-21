@@ -6,6 +6,9 @@
 #include "../Maths/Vector.h"
 #include "Task.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
+#include "../Animation/AnimBlendAssociation.h"
+#include "../SaveLoad/GenericGameStorage.h"
 
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
@@ -14,6 +17,9 @@ class CEvent;
 class CHandObject;
 class CPed;
 class CTask;
+
+// not in the DWARF (the original's declaration isn't known): the tasks' Serialize calls it on a type mismatch
+void ClassSerializeError(int expected, int actual);
 
 class CAnimNameDescriptor
 {
@@ -71,8 +77,11 @@ protected:
 public:
     CTaskSimpleRunAnim(const AssocGroupId, const AnimationId, const float, const bool);
     CTaskSimpleRunAnim(const AssocGroupId, const AnimationId, const float, const int, const char *, const bool);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleRunAnim(m_animGroup, m_animID, m_fBlendDelta, m_bHoldLastFrame);
+    }  // vtable 2
+    virtual int GetTaskType() const { return m_iTaskType; }  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
 protected:
     void StartAnim(CPed *pPed);
@@ -91,14 +100,51 @@ protected:
     int32 m_flags;
     int16 m_animID;
 public:
+    // explicit (unlike its siblings): its vtable and inline virtuals come first in TaskAnims.o, as in the original
+    virtual ~CTaskSimpleRunNamedAnim() {}
     CTaskSimpleRunNamedAnim(const char *, const char *, const int32, const float, const int, const bool, const bool,
                             const bool, const bool);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleRunNamedAnim(m_animName, m_animGroupName, m_flags, m_fBlendDelta, m_iTime,
+                                           m_bDontInterrupt, m_bRunInSequence, m_bOffsetAtEnd, m_bHoldLastFrame);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_NAMED_ANIM; }  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     bool GetIsDontInterrupt() { return m_bDontInterrupt; }
     float GetBlendDelta();
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (CTaskTypes::TASK_SIMPLE_NAMED_ANIM == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(m_animName, 24);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(m_animGroupName, 16);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_flags, 4);
+            {
+                float tmp = m_fBlendDelta;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_NAMED_ANIM, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 protected:
     void StartAnim(CPed *pPed);
@@ -121,10 +167,45 @@ public:
     CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const bool);
     CTaskSimpleRunTimedAnim(const AssocGroupId, const AnimationId, const float, const float, const int, const int,
                             const char *, const bool);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleRunTimedAnim(m_animGroup, m_animID, m_fBlendDelta, m_fBlendOutDelta, m_iDuration,
+                                           m_bHoldLastFrame);
+    }  // vtable 2
+    virtual int GetTaskType() const { return m_iTaskType; }  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (m_iTaskType == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animGroup, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animID, 4);
+            {
+                float tmp = m_fBlendDelta;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+            {
+                float tmp = m_fBlendOutDelta;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+        }
+        else
+            ClassSerializeError(m_iTaskType, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 protected:
     void StartAnim(CPed *pPed);
@@ -151,8 +232,16 @@ public:
     CTaskSimpleRunAnimLoopedMiddle(const AssocGroupId, const AnimationId, const float, float, float, int32, const bool);
     CTaskSimpleRunAnimLoopedMiddle(const char *, const char *, const int32, const float, float, float, int32,
                                    const bool);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        if (m_pAnimHierarchy)
+            return new CTaskSimpleRunAnimLoopedMiddle(m_animName, m_animGroupName, m_flags, m_fBlendDelta,
+                                                      m_loopStartRatio, m_loopEndRatio, m_loopTime, m_bHoldLastFrame);
+        else
+            return new CTaskSimpleRunAnimLoopedMiddle(m_animGroup, m_animID, m_fBlendDelta, m_loopStartRatio,
+                                                      m_loopEndRatio, m_loopTime, m_bHoldLastFrame);
+    }  // vtable 2
+    virtual int GetTaskType() const { return m_iTaskType; }  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
 protected:
     void StartAnim(CPed *pPed);
@@ -368,11 +457,42 @@ class CTaskSimplePlayHandSignalAnim : public CTaskSimpleAnim
 public:
     CTaskSimplePlayHandSignalAnim(const AnimationId, const float, bool8, const bool);
     virtual ~CTaskSimplePlayHandSignalAnim();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimplePlayHandSignalAnim(m_animId, m_fBlendDelta, m_useFatHands, m_bHoldLastFrame);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_HANDSIGNAL_ANIM; }  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (CTaskTypes::TASK_SIMPLE_HANDSIGNAL_ANIM == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animId, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fBlendDelta, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_useFatHands, 1);
+            {
+                bool tmp = m_bHoldLastFrame;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 1);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HANDSIGNAL_ANIM, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     void StartAnim(CPed *pPed);
@@ -390,12 +510,31 @@ class CTaskComplexPlayHandSignalAnim : public CTaskComplex
 public:
     CTaskComplexPlayHandSignalAnim(const AnimationId, const float);
     virtual ~CTaskComplexPlayHandSignalAnim();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexPlayHandSignalAnim(m_animId, m_fBlendDelta); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_HANDSIGNAL_ANIM; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (CTaskTypes::TASK_COMPLEX_HANDSIGNAL_ANIM == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animId, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fBlendDelta, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_HANDSIGNAL_ANIM, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType);
