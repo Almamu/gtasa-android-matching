@@ -267,6 +267,10 @@ class CCamera : public CPlaceable
     friend class CGlass;
     // CSprite::CalcScreenCoors and CalcHorizonCoors read m_viewMatrix (protected in the DWARF)
     friend class CSprite;
+    // occlusion.cpp's CalcScreenCoors and COccluder::ProcessLineSegment read m_viewMatrix too
+    friend bool CalcScreenCoors(const CVector &In, CVector *pResult, float *pScaleX, float *pScaleY);
+    friend bool CalcScreenCoors(const CVector &In, CVector *pResult);
+    friend class COccluder;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
