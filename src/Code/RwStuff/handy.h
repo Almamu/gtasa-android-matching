@@ -11,6 +11,10 @@
 // Defined in handy.cpp; that this header declares it is unconfirmed
 RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump);
 RpAtomic *GetFirstAtomic(RpClump *pClump);
+RpAtomic *Get2DEffectAtomic(RpClump *pClump);
+RwObject *GetFirstObject(RwFrame *pFrame);
+RpHAnimHierarchy *GetAnimHierarchyFromFrame(RwFrame *pFrame);
+RpHAnimHierarchy *GetAnimHierarchyFromClump(RpClump *pClump);
 RpAtomic *AtomicRemoveAnimFromSkinCB(RpAtomic *pAtomic, void *data);
 
 inline void DESTROYATOMIC(RpAtomic *pAtomic)
@@ -34,6 +38,11 @@ RwBool RwIm2DRenderLine_BUGFIX(RwIm2DVertex *vertices, RwInt32 numVertices, RwIn
 inline RpAtomic *GETATOMICFROMCLUMP(RpClump *pClump)
 {
     return GetFirstAtomic(pClump);
+}
+
+inline RpHAnimHierarchy *GETANIMHIERARCHYFROMCLUMP(RpClump *pClump)
+{
+    return GetAnimHierarchyFromClump(pClump);
 }
 
 inline RpSkin *GETSKINFROMATOMIC(RpAtomic *pAtomic)
