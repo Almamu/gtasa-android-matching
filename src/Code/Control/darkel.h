@@ -8,6 +8,7 @@ class CVehicle;
 class CDarkel
 {
 public:
+    static UInt16 Status;
     static void RegisterCarBlownUpByPlayer(CVehicle *pVehicle, int32 PlayerIndex);
     static bool FrenzyOnGoing();
 };

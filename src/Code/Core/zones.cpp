@@ -1,0 +1,540 @@
+#include "zones.h"
+#include "Game.h"
+#include "Timer.h"
+#include "../Control/gangwars.h"
+#include "../Control/script.h"
+#include "../Maths/Maths.h"
+#include "../Maths/Vector.h"
+#include "../Text/text.h"
+#include <string.h>
+
+// defined in Peds/Gangs.cpp (its header isn't in the DWARF)
+extern "C" UInt8 gaGangColoursR[10];
+extern "C" UInt8 gaGangColoursG[10];
+extern "C" UInt8 gaGangColoursB[10];
+
+CVector FindPlayerCoors(int32 playerId);
+
+CZone CTheZones::NavigationZoneArray[380];
+UInt16 CTheZones::TotalNumberOfNavigationZones;
+bool8 CTheZones::ZonesVisited[10][10];
+uint32 CTheZones::ZonesRevealed;
+CZoneInfo CTheZones::ZoneInfoArray[380];
+UInt16 CTheZones::TotalNumberOfZoneInfos;
+CZone CTheZones::MapZoneArray[39];
+UInt16 CTheZones::TotalNumberOfMapZones;
+eLevelName CTheZones::m_CurrLevel;
+
+GxtChar *CZone::GetTranslatedName()
+{
+    return TheText.Get((char *)&TextLabel);
+}
+
+void CTheZones::Init()
+{
+    UInt16 loop;
+    float MaxZCoord;
+
+    for (loop = 0; loop < 380; loop++)
+    {
+        NavigationZoneArray[loop].InfoLabel = 0;
+        NavigationZoneArray[loop].TextLabel = 0;
+        NavigationZoneArray[loop].x1 = 0;
+        NavigationZoneArray[loop].y1 = 0;
+        NavigationZoneArray[loop].z1 = 0;
+        NavigationZoneArray[loop].x2 = 0;
+        NavigationZoneArray[loop].y2 = 0;
+        NavigationZoneArray[loop].z2 = 0;
+        NavigationZoneArray[loop].ZoneInfoIndex = 0;
+        NavigationZoneArray[loop].ZoneType = ZONE_NAVIGATION;
+    }
+
+    InitZonesPopulationSettings();
+
+    TotalNumberOfNavigationZones = 1;
+    TotalNumberOfZoneInfos = 1;
+
+    ZonesRevealed = 0;
+
+    for (int32 i = 0; i < 10; i++)
+    {
+        for (int32 j = 0; j < 10; j++)
+        {
+            ZonesVisited[i][j] = false;
+        }
+    }
+
+    strcpy((char *)&NavigationZoneArray[0].InfoLabel, "SAN_AND");
+    strcpy((char *)&NavigationZoneArray[0].TextLabel, "SAN_AND");
+    NavigationZoneArray[0].x1 = -3000;
+    NavigationZoneArray[0].y1 = -3000;
+    NavigationZoneArray[0].z1 = -3000 + 1000;
+    NavigationZoneArray[0].x2 = 3000;
+    NavigationZoneArray[0].y2 = 3000;
+    NavigationZoneArray[0].z2 = 2000;
+    NavigationZoneArray[0].Level = LEVEL_GENERIC;
+    NavigationZoneArray[0].ZoneType = ZONE_NAVIGATION;
+
+    m_CurrLevel = LEVEL_GENERIC;
+
+    for (loop = 0; loop < 39; loop++)
+    {
+        MapZoneArray[loop].InfoLabel = 0;
+        MapZoneArray[loop].TextLabel = 0;
+        MapZoneArray[loop].x1 = 0;
+        MapZoneArray[loop].y1 = 0;
+        MapZoneArray[loop].z1 = 0;
+        MapZoneArray[loop].x2 = 0;
+        MapZoneArray[loop].y2 = 0;
+        MapZoneArray[loop].z2 = 0;
+        MapZoneArray[loop].ZoneType = ZONE_MAP;
+        MapZoneArray[loop].ZoneInfoIndex = 0;
+    }
+
+    TotalNumberOfMapZones = 1;
+
+    strcpy((char *)&MapZoneArray[0].InfoLabel, "THEMAP");
+    strcpy((char *)&MapZoneArray[0].TextLabel, "THEMAP");
+    MapZoneArray[0].x1 = -3000;
+    MapZoneArray[0].y1 = -3000;
+    MapZoneArray[0].z1 = -3000 + 1000;
+    MapZoneArray[0].x2 = 3000;
+    MapZoneArray[0].y2 = 3000;
+    MapZoneArray[0].z2 = 2000;
+    MapZoneArray[0].Level = LEVEL_GENERIC;
+}
+
+void CTheZones::InitZonesPopulationSettings()
+{
+    for (UInt16 C = 0; C < 380; C++)
+    {
+        ZoneInfoArray[C].ZonePopulationType = 5;
+        ZoneInfoArray[C].RadarMode = 0;
+        ZoneInfoArray[C].bNoCops = false;
+        for (int32 Gang = 0; Gang < 10; Gang++)
+            ZoneInfoArray[C].aGangStrengths[Gang] = 0;
+        ZoneInfoArray[C].DealerStrength = 0;
+        ZoneInfoArray[C].ZonePopulationRace = 15;
+    }
+}
+
+void CTheZones::Update()
+{
+    static uint32 CountSeconds = CTimer::GetTimeInMilliseconds() - 5000;
+
+    if (CGame::currArea == AREA_MAIN_MAP)
+    {
+        if (CTimer::GetTimeInMilliseconds() - CountSeconds > 5000)
+        {
+            SetCurrentZoneAsUnlocked();
+            CountSeconds = CTimer::GetTimeInMilliseconds();
+        }
+    }
+    else
+    {
+        CountSeconds = CTimer::GetTimeInMilliseconds();
+    }
+}
+
+void CTheZones::ResetZonesRevealed()
+{
+    ZonesRevealed = 0;
+
+    for (int32 i = 0; i < 10; i++)
+    {
+        for (int32 j = 0; j < 10; j++)
+        {
+            ZonesVisited[i][j] = false;
+        }
+    }
+}
+
+void CTheZones::SetCurrentZoneAsUnlocked()
+{
+    CVector playerPosn = FindPlayerCoors(-1);
+    m_CurrLevel = GetLevelFromPosition(&playerPosn);
+
+    if (!CTheScripts::bPlayerIsOffTheMap && CGame::currArea == AREA_MAIN_MAP)
+    {
+        if (!GetCurrentZoneLockedOrUnlocked(playerPosn.x, playerPosn.y))
+        {
+            CVector newPlayerPosn;
+            newPlayerPosn.x = CMaths::Max(CMaths::Min(playerPosn.x, 2999.0f), -2999.0f);
+            newPlayerPosn.y = CMaths::Max(CMaths::Min(playerPosn.y, 2999.0f), -2999.0f);
+
+            UInt8 i = (newPlayerPosn.x + 3000.0f) / 600.0f;
+            UInt8 j = 9 - (UInt8)((newPlayerPosn.y + 3000.0f) / 600.0f);
+
+            ZonesVisited[i][j] = true;
+            ZonesRevealed++;
+        }
+    }
+}
+
+bool8 CTheZones::GetCurrentZoneLockedOrUnlocked(float x, float y)
+{
+    x = CMaths::Max(CMaths::Min(x, 2999.0f), -2999.0f);
+    y = CMaths::Max(CMaths::Min(y, 2999.0f), -2999.0f);
+
+    return ZonesVisited[(UInt8)((x + 3000.0f) / 600.0f)][9 - (UInt8)((y + 3000.0f) / 600.0f)] != false;
+}
+
+void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType, float NewX1, float NewY1, float NewZ1,
+                           float NewX2, float NewY2, float NewZ2, eLevelName level, Char *pTextLabel)
+{
+    float temp_float;
+    UInt16 NameLength;
+    UInt16 loop;
+    Char InfoLabel[8], TextLabel[8];
+
+    if (NewX1 > NewX2)
+    {
+        temp_float = NewX1;
+        NewX1 = NewX2;
+        NewX2 = temp_float;
+    }
+
+    if (NewY1 > NewY2)
+    {
+        temp_float = NewY1;
+        NewY1 = NewY2;
+        NewY2 = temp_float;
+    }
+
+    if (NewZ1 > NewZ2)
+    {
+        temp_float = NewZ1;
+        NewZ1 = NewZ2;
+        NewZ2 = temp_float;
+    }
+
+    NameLength = strlen(pNewInfoLabel);
+
+    for (loop = 0; loop < NameLength; loop++)
+    {
+        if (pNewInfoLabel[loop] >= 'a' && pNewInfoLabel[loop] <= 'z')
+            pNewInfoLabel[loop] -= 32;
+    }
+
+    strncpy(InfoLabel, pNewInfoLabel, 7);
+    InfoLabel[7] = 0;
+
+    NameLength = strlen(pTextLabel);
+
+    for (loop = 0; loop < NameLength; loop++)
+    {
+        if (pTextLabel[loop] >= 'a' && pTextLabel[loop] <= 'z')
+            pTextLabel[loop] -= 32;
+    }
+
+    strncpy(TextLabel, pTextLabel, 7);
+    TextLabel[7] = 0;
+
+    switch (NewZoneType)
+    {
+    case ZONE_NAVIGATION:
+    case ZONE_LOCAL_NAVIGATION:
+        strcpy((char *)&NavigationZoneArray[TotalNumberOfNavigationZones].InfoLabel, InfoLabel);
+        strcpy((char *)&NavigationZoneArray[TotalNumberOfNavigationZones].TextLabel, TextLabel);
+
+        NavigationZoneArray[TotalNumberOfNavigationZones].ZoneType = NewZoneType;
+
+        NavigationZoneArray[TotalNumberOfNavigationZones].x1 = NewX1;
+        NavigationZoneArray[TotalNumberOfNavigationZones].y1 = NewY1;
+        NavigationZoneArray[TotalNumberOfNavigationZones].z1 = NewZ1;
+
+        NavigationZoneArray[TotalNumberOfNavigationZones].x2 = NewX2;
+        NavigationZoneArray[TotalNumberOfNavigationZones].y2 = NewY2;
+        NavigationZoneArray[TotalNumberOfNavigationZones].z2 = NewZ2;
+
+        NavigationZoneArray[TotalNumberOfNavigationZones].Level = level;
+
+        AssignZoneInfoForThisZone(TotalNumberOfNavigationZones);
+
+        TotalNumberOfNavigationZones++;
+        break;
+    case ZONE_MAP:
+        strcpy((char *)&MapZoneArray[TotalNumberOfMapZones].InfoLabel, InfoLabel);
+        strcpy((char *)&MapZoneArray[TotalNumberOfMapZones].TextLabel, TextLabel);
+
+        MapZoneArray[TotalNumberOfMapZones].ZoneType = ZONE_MAP;
+
+        MapZoneArray[TotalNumberOfMapZones].x1 = NewX1;
+        MapZoneArray[TotalNumberOfMapZones].y1 = NewY1;
+        MapZoneArray[TotalNumberOfMapZones].z1 = NewZ1;
+
+        MapZoneArray[TotalNumberOfMapZones].x2 = NewX2;
+        MapZoneArray[TotalNumberOfMapZones].y2 = NewY2;
+        MapZoneArray[TotalNumberOfMapZones].z2 = NewZ2;
+
+        MapZoneArray[TotalNumberOfMapZones].Level = level;
+
+        TotalNumberOfMapZones++;
+        break;
+    }
+}
+
+void CTheZones::AssignZoneInfoForThisZone(UInt16 NewZoneIndex)
+{
+    UInt16 CurrZone = 0;
+    Bool8 bFound = false;
+
+    while (CurrZone < TotalNumberOfNavigationZones && !bFound)
+    {
+        if (CurrZone != NewZoneIndex)
+        {
+            if (NavigationZoneArray[CurrZone].InfoLabel == NavigationZoneArray[NewZoneIndex].InfoLabel)
+                bFound = true;
+            else
+                CurrZone++;
+        }
+    }
+
+    if (bFound)
+    {
+        NavigationZoneArray[NewZoneIndex].ZoneInfoIndex = NavigationZoneArray[CurrZone].ZoneInfoIndex;
+    }
+    else
+    {
+        NavigationZoneArray[NewZoneIndex].ZoneInfoIndex = TotalNumberOfZoneInfos;
+        TotalNumberOfZoneInfos++;
+    }
+}
+
+void CTheZones::CheckZonesForOverlap()
+{
+    for (Int32 i = 0; i < TotalNumberOfNavigationZones; i++)
+    {
+        for (Int32 j = 0; j < TotalNumberOfNavigationZones; j++)
+        {
+            if (i != j && ZoneIsEntirelyContainedWithinOtherZone(&NavigationZoneArray[i], &NavigationZoneArray[j]))
+            {
+                // nothing left in the original: the call only places ZoneIsEntirelyContainedWithinOtherZone
+            }
+        }
+    }
+}
+
+void CTheZones::PostZoneCreation()
+{
+}
+
+Bool8 CTheZones::ZoneIsEntirelyContainedWithinOtherZone(CZone *pSmallZone, CZone *pBigZone)
+{
+    if (pSmallZone->x1 >= pBigZone->x1 && pSmallZone->x2 <= pBigZone->x2 && pSmallZone->y1 >= pBigZone->y1 &&
+        pSmallZone->y2 <= pBigZone->y2 && pSmallZone->z1 >= pBigZone->z1 && pSmallZone->z2 <= pBigZone->z2)
+    {
+        return true;
+    }
+
+    return false;
+}
+
+Bool8 CTheZones::PointLiesWithinZone(const CVector *pPoint, CZone *pZone)
+{
+    if (pPoint->x >= pZone->x1 && pPoint->x <= pZone->x2 && pPoint->y >= pZone->y1 && pPoint->y <= pZone->y2 &&
+        pPoint->z >= pZone->z1 && pPoint->z <= pZone->z2)
+    {
+        return true;
+    }
+
+    return false;
+}
+
+Bool8 CTheZones::DoesPointLieWithinZoneWithGivenName(const CVector *pPoint, UInt64 FindZoneInt, eZoneType ZType)
+{
+    UInt16 loop;
+
+    switch (ZType)
+    {
+    case ZONE_NAVIGATION:
+        for (loop = 0; loop < TotalNumberOfNavigationZones; loop++)
+        {
+            if (NavigationZoneArray[loop].TextLabel == FindZoneInt)
+            {
+                if (PointLiesWithinZone(pPoint, GetNavigationZone(loop)))
+                    return true;
+            }
+        }
+        break;
+    case ZONE_INFORMATION:
+        for (loop = 0; loop < TotalNumberOfNavigationZones; loop++)
+        {
+            if (NavigationZoneArray[loop].InfoLabel == FindZoneInt)
+            {
+                if (PointLiesWithinZone(pPoint, &NavigationZoneArray[loop]))
+                    return true;
+            }
+        }
+        break;
+    }
+
+    return false;
+}
+
+Int16 CTheZones::FindZoneByLabelAndReturnIndex(Char *FindLabel, eZoneType ZType)
+{
+    CZone *CurrZone;
+    UInt64 FindInt = 0;
+    UInt16 FindIndex;
+
+    strcpy((char *)&FindInt, FindLabel);
+
+    switch (ZType)
+    {
+    case ZONE_INFORMATION:
+        for (FindIndex = 0; FindIndex < TotalNumberOfNavigationZones; FindIndex++)
+        {
+            CurrZone = GetNavigationZone(FindIndex);
+            if (CurrZone->InfoLabel == FindInt)
+                return FindIndex;
+        }
+        break;
+    }
+
+    return -1;
+}
+
+eLevelName CTheZones::GetLevelFromPosition(const CVector *pPoint)
+{
+    UInt16 loop;
+    CZone *pCurrentSmallestZone = &MapZoneArray[0];
+
+    loop = 1;
+    while (loop < TotalNumberOfMapZones)
+    {
+        if (PointLiesWithinZone(pPoint, &MapZoneArray[loop]))
+        {
+            pCurrentSmallestZone = &MapZoneArray[loop];
+            break;
+        }
+        loop++;
+    }
+
+    return (eLevelName)pCurrentSmallestZone->Level;
+}
+
+CZone *CTheZones::FindSmallestZoneForPosition(const CVector *pPoint, Bool8 bCheckForNavigationZonesOnly)
+{
+    CZone *pSmallestZone = &NavigationZoneArray[0];
+    UInt16 loop;
+    UInt32 SmallestZoneSize, SizeOfCurrentZone;
+
+    SmallestZoneSize = (NavigationZoneArray[0].x2 - NavigationZoneArray[0].x1) +
+                       (NavigationZoneArray[0].y2 - NavigationZoneArray[0].y1);
+
+    loop = 1;
+    while (loop < TotalNumberOfNavigationZones)
+    {
+        if (!bCheckForNavigationZonesOnly || NavigationZoneArray[loop].ZoneType == ZONE_NAVIGATION)
+        {
+            if (PointLiesWithinZone(pPoint, &NavigationZoneArray[loop]))
+            {
+                SizeOfCurrentZone = (NavigationZoneArray[loop].x2 - NavigationZoneArray[loop].x1) +
+                                    (NavigationZoneArray[loop].y2 - NavigationZoneArray[loop].y1);
+                if (SizeOfCurrentZone < SmallestZoneSize)
+                {
+                    pSmallestZone = &NavigationZoneArray[loop];
+                    SmallestZoneSize = SizeOfCurrentZone;
+                }
+            }
+        }
+        loop++;
+    }
+
+    return pSmallestZone;
+}
+
+CZoneInfo *CTheZones::GetZoneInfo(const CVector *pPoint, CZone **ppZoneReturn)
+{
+    CZone *pZone = FindSmallestZoneForPosition(pPoint, false);
+
+    if (pZone)
+    {
+        if (ppZoneReturn)
+            *ppZoneReturn = pZone;
+        return &ZoneInfoArray[pZone->ZoneInfoIndex];
+    }
+
+    if (ppZoneReturn)
+        *ppZoneReturn = &NavigationZoneArray[0];
+    return &ZoneInfoArray[0];
+}
+
+void CTheZones::SetZoneRadarColours(const int32 ZoneIndex, const UInt8 ArgRadarMode, const UInt8 ArgRadarRed,
+                                    const UInt8 ArgRadarGreen, const UInt8 ArgRadarBlue)
+{
+    UInt16 InfoIndex = GetNavigationZone(ZoneIndex)->ZoneInfoIndex;
+    ZoneInfoArray[InfoIndex].RadarMode = ArgRadarMode;
+    ZoneInfoArray[InfoIndex].RadarRed = ArgRadarRed;
+    ZoneInfoArray[InfoIndex].RadarGreen = ArgRadarGreen;
+    ZoneInfoArray[InfoIndex].RadarBlue = ArgRadarBlue;
+}
+
+void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
+{
+    CZone *pSmallestZone;
+    Int32 I;
+
+    for (I = 0; I < TotalNumberOfZoneInfos; I++)
+    {
+        Int32 ResultR = 0, ResultG = 0, ResultB = 0;
+        Int32 TotalGangStrength = 0;
+
+        for (Int32 Gang = 0; Gang < 3; Gang++)
+        {
+            Int32 StrengthOfThisGang = ZoneInfoArray[I].aGangStrengths[Gang];
+
+            TotalGangStrength += StrengthOfThisGang;
+            ResultR += gaGangColoursR[Gang] * StrengthOfThisGang;
+            ResultG += gaGangColoursG[Gang] * StrengthOfThisGang;
+            ResultB += gaGangColoursB[Gang] * StrengthOfThisGang;
+        }
+
+        if (TotalGangStrength != 0 && !bSwitchOff && CGangWars::CanPlayerStartAGangWarHere(&ZoneInfoArray[I]) == true)
+            ZoneInfoArray[I].RadarMode = 1;
+        else
+            ZoneInfoArray[I].RadarMode = 0;
+
+        ZoneInfoArray[I].RadarAlpha = TotalGangStrength * 3 < 120 ? TotalGangStrength * 3 : 120;
+        if (TotalGangStrength != 0 && ZoneInfoArray[I].RadarAlpha < 55)
+            ZoneInfoArray[I].RadarAlpha = 55;
+
+        if (TotalGangStrength < 1)
+            TotalGangStrength = 1;
+        ZoneInfoArray[I].RadarRed = ResultR / TotalGangStrength;
+        ZoneInfoArray[I].RadarGreen = ResultG / TotalGangStrength;
+        ZoneInfoArray[I].RadarBlue = ResultB / TotalGangStrength;
+    }
+}
+
+CZone *CTheZones::GetNavigationZone(const UInt16 Index)
+{
+    return &NavigationZoneArray[Index];
+}
+
+CZone *CTheZones::GetMapZone(const UInt16 Index)
+{
+    return &MapZoneArray[Index];
+}
+
+float CTheZones::Calc2DDistanceBetween2Zones(CZone *pZone1, CZone *pZone2)
+{
+    float DistanceX, DistanceY;
+
+    if (pZone1->x1 > pZone2->x2)
+        DistanceX = pZone1->x1 - pZone2->x2;
+    else if (pZone1->x2 < pZone2->x1)
+        DistanceX = pZone2->x1 - pZone1->x2;
+    else
+        DistanceX = 0.0f;
+
+    if (pZone1->y1 > pZone2->y2)
+        DistanceY = pZone1->y1 - pZone2->y2;
+    else if (pZone1->y2 < pZone2->y1)
+        DistanceY = pZone2->y1 - pZone1->y2;
+    else
+        DistanceY = 0.0f;
+
+    return CMaths::Sqrt(DistanceX * DistanceX + DistanceY * DistanceY);
+}

@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+class CZoneInfo;
+
 class CGangWars
 {
 public:
@@ -11,4 +13,5 @@ public:
     static bool GangWarFightingGoingOn();
     static void EndGangWar(const bool bMakePedsWanderAway);
     static void ClearSpecificZonesToTriggerGangWar();
+    static bool CanPlayerStartAGangWarHere(CZoneInfo *pZoneToTest);
 };
