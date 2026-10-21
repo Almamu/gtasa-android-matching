@@ -786,3 +786,5 @@ public:
     };
     void Add(CInterestingEvents::EType eType, CEntity *pEntity);
 };
+
+extern CInterestingEvents g_InterestingEvents;
