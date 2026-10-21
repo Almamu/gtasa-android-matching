@@ -2,6 +2,17 @@
 #pragma once
 
 #include "../Core/dma.h"
+#include "PedType.h"
+
+class CPed;
+class CVector;
+
+class CLoadedCarGroup
+{
+public:
+    Int16 aMembers[23];
+    Int32 PickRandomCar(bool bNotTooMany, const bool bOnlyPickNormalCars);
+};
 
 class CPopulation
 {
@@ -20,6 +31,8 @@ public:
     static Int16 m_nNumPedsInGroup[57];
     static UInt32 m_TranslationArray[33][3];
     static Int32 CurrentWorldZone;
+    static CLoadedCarGroup m_AppropriateLoadedCars;
+    static CPed *AddPed(ePedType PedType, UInt32 PedOcc, const CVector &vecPosition, bool bGiveDefaultTask);
     static bool PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain);
     static Int32 GetPedGroupPed(Int32 PedGroup, Int32 PedWithinGroup, Int32 WorldZone);
     static Int32 GetNumPedsInGroup(Int32 PedGroup, Int32 WorldZone);
