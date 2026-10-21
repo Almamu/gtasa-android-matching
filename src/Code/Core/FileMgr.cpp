@@ -1,6 +1,3 @@
-// Doesn't match yet (24 of 25 functions match): ReadLine. The original's loop that strips carriage returns runs as
-// two nested loops (one advancing over plain characters, one restarted after each removed '\r') and is 312 bytes;
-// every shape tried here compiles to one loop (222-296 bytes).
 #include "fileMgr.h"
 #include "../../OSWrapper/OS_BASE/LIB/LIBZipFile.h"
 #include <stdlib.h>
@@ -218,7 +215,7 @@ bool CFileMgr::ReadLine(u_native id, char *pLine, int32 maxLen)
     int curPos = 0;
     int carriageReturns = 0;
 
-    while (curPos < maxLen && *curChar != '\n')
+    while (*curChar != '\n' && curPos < maxLen)
     {
         if (*curChar == '\r')
         {
