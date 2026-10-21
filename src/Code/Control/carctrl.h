@@ -9,6 +9,8 @@ class CCarCtrl
 {
 public:
     static int32 NumParkedCars;
+    static int32 NumAmbulancesOnDuty;
+    static int32 NumFireTrucksOnDuty;
     static Int32 MaxNumberOfCarsInUse;
     static void InitSequence(Int32 NumElements);
     static Int32 FindSequenceElement(Int32 Element);

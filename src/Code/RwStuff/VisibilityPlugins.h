@@ -148,3 +148,6 @@ inline bool operator>=(const CVisibilityPlugins::AlphaObjectInfo &a, const CVisi
 {
     return a.dist >= b.dist;
 }
+
+// defined in VisibilityPlugins.cpp
+extern "C" float gVehicleDistanceFromCamera;
