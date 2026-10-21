@@ -32,7 +32,14 @@ public:
     }
     static bool8 IsCheatActive(uint32 ch) { return m_aCheatsActive[ch]; }
     static void ClearCheat(uint32 ch);
-    static bool8 IsPopulationCheatActive();
+    // inline: the original has no out-of-line copy (CPopCycle::PedIsAcceptableInCurrentZone inlines it)
+    static bool8 IsPopulationCheatActive()
+    {
+        return m_aCheatsActive[ELVISLIVES_CHEAT] || m_aCheatsActive[VILLAGEPEOPLE_CHEAT] ||
+               m_aCheatsActive[BEACHPARTY_CHEAT] || m_aCheatsActive[GANGS_CHEAT] || m_aCheatsActive[NINJA_CHEAT] ||
+               m_aCheatsActive[LOVECONQUERSALL_CHEAT] || m_aCheatsActive[FUNHOUSE_CHEAT] ||
+               m_aCheatsActive[COUNTRYSIDEINVASION_CHEAT];
+    }
     static bool8 IsRecruitCheatActive();
     static void HealthCheat();
     static CVehicle *VehicleCheat(int32 modelId);

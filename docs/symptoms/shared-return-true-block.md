@@ -5,3 +5,8 @@ branches every early exit to one shared `movs r0, #1` block. The final test is `
 **Try:** one `return true` at the end, with the early exits as nested `if`s that only `return false` inside:
 `if (!forceCreation) { if (sphere) { ...; if (!IsCollision(...)) return false; } } return true;`
 (`FxManager_c::ShouldCreate`). Rewriting the final test as `!`, `!= 0` or a ternary doesn't help.
+
+The same goes for a final bit test after an early `return true`: the original's `if (race == 0) return true;` then
+`lsls`/`bne` to the shared block came from `if (PedRace != 0 && !(mask & (1 << (PedRace - 1)))) return false;
+return true;` (`CPopCycle::PedIsAcceptableInCurrentZone`). The positive tests, `||` and returning the bit test
+directly all gave `ands`/`movne`.

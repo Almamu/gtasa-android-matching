@@ -47,4 +47,7 @@ public:
     static void FillZonesWithGangColours(bool bSwitchOff);
     static CZone *FindSmallestZoneForPosition(const CVector *pPoint, Bool8 bCheckForNavigationZonesOnly);
     static eLevelName GetLevelFromPosition(const CVector *pPoint);
+    static CZoneInfo ZoneInfoArray[380];
+    static UInt16 TotalNumberOfZoneInfos;
+    static CZoneInfo *GetZoneInfo(const CVector *pPoint, CZone **ppZoneReturn);
 };
