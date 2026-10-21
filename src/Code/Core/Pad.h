@@ -267,7 +267,7 @@ public:
     int32 GetDPadDown();
     int32 GetDPadLeft();
     int32 GetDPadRight();
-    int32 GetStart();
+    int32 GetStart() { return NewState.Start; }
     int32 GetSelect();
     int32 GetButtonSquare();
     int32 GetButtonTriangle();

@@ -54,4 +54,26 @@ public:
     static float MIN_WAKE_INTERVAL;
     static float WAKE_LIFETIME;
     CBoat(int, UInt8);
+    virtual ~CBoat();  // vtable 0
+    virtual void ProcessControl();  // vtable 11
+    virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation);  // vtable 15
+    virtual void ProcessControlInputs(uint8 CtrlNum);  // vtable 25
+    virtual void PreRender();  // vtable 18
+    virtual void Render();  // vtable 19
+    virtual void SetModelIndex(uint32 index);  // vtable 6
+    void SetupModelNodes();
+    virtual void GetComponentWorldPosition(int32 component, CVector &posn);  // vtable 26
+    virtual bool IsComponentPresent(int32 component) const;  // vtable 27
+    virtual void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene);  // vtable 42
+    void DisplayHandlingData();
+    void ModifyHandlingValue(const bool &bPlus);
+    void DebugCode();
+    void PruneWakeTrail();
+    void AddWakePoint(CVector pos);
+    virtual void ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nimGroupId, uint32 nAnimId, float fCurrTime) {
+    }  // vtable 29
+    static void FillBoatList();
+    static bool IsSectorAffectedByWake(CVector2D CentreCoords, float SemiSize, CBoat **apBoatList);
+    static float IsVertexAffectedByWake(CVector Coords, CBoat *pBoat, int16 nWakeQuadrant, bool bForceCheck);
+    static void CheckForSkippingCalculations();
 };
