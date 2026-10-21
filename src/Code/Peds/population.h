@@ -7,6 +7,7 @@ class CPopulation
 {
 public:
     static Int32 MaxNumberOfPedsInUse;
+    static bool m_bOnlyCreateRandomGangMembers;
     static UInt16 m_PedGroups[57][21];
     static Int16 m_nNumPedsInGroup[57];
     static UInt32 m_TranslationArray[33][3];

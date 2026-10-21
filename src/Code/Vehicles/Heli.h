@@ -44,4 +44,5 @@ public:
     uint8 m_FiringRateMultiplier;
     bool8 m_bSearchLightOn;
     float m_crashAndBurnTurnSpeed;
+    CHeli(int, UInt8);
 };

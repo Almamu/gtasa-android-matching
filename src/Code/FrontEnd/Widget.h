@@ -53,7 +53,13 @@ struct WidgetPosition
           m_fScaleY(10.0f)
     {
     }
-    WidgetPosition(float, float, float, float);
+    WidgetPosition(float fOriginX, float fOriginY, float fScaleX, float fScaleY)
+        : m_fOriginX(fOriginX),
+          m_fOriginY(fOriginY),
+          m_fScaleX(fScaleX),
+          m_fScaleY(fScaleY)
+    {
+    }
 };
 
 class CWidget
