@@ -56,34 +56,34 @@ H6,Headers: audio,Code/Audio,,0,6,
 49,Decompile Code/FrontEnd (12/17),Code/FrontEnd,262 263 264 265 266 267 268 269 270,18528,55,305
 50,Decompile Code/FrontEnd/Frontend.cpp,Code/FrontEnd,469,21448,56,
 51,Decompile Code/FrontEnd (14/17),Code/FrontEnd,271 272 470,18904,57,306
-52,Decompile Code/FrontEnd (15/17),Code/FrontEnd,471 472,17064,58,
+52,Decompile Code/FrontEnd (15/17),Code/FrontEnd,471 472,17064,58,383
 53,Decompile Code/FrontEnd/Radar.cpp,Code/FrontEnd,476,27208,59,
-54,Decompile Code/FrontEnd (17/17),Code/FrontEnd,473 474 475,12644,60,
+54,Decompile Code/FrontEnd (17/17),Code/FrontEnd,473 474 475,12644,60,384
 55,Decompile Code/IOP/cdstream/eecdstream_osw.cpp,Code/IOP,273,1556,61,307
 56,Decompile Code/MSVC PC files/XboxHelper.cpp,Code/MSVC PC files,274,0,62,308
-57,Decompile Code/Pipes (1/2),Code/Pipes,275 276 277 278 279 280 281,14908,63,
+57,Decompile Code/Pipes (1/2),Code/Pipes,275 276 277 278 279 280 281,14908,63,385
 58,Decompile Code/Pipes (2/2),Code/Pipes,282 283,7380,64,309
 59,Decompile Code/Renderer/streaming.cpp,Code/Renderer,285,41492,65,
 60,Decompile Code/Renderer/credits_overlay.cpp,Code/Renderer,510,23952,66,
 61,Decompile Code/Renderer (3/16),Code/Renderer,284 286 656 657 658,8972,67,310
 62,Decompile Code/Renderer (4/16),Code/Renderer,659 660 661,14892,68,311
-63,Decompile Code/Renderer (5/16),Code/Renderer,662 663 664 665 666 667,16960,69,
+63,Decompile Code/Renderer (5/16),Code/Renderer,662 663 664 665 666 667,16960,69,386
 64,Decompile Code/Renderer/fluff.cpp,Code/Renderer,668,6444,70,312
 65,Decompile Code/Renderer/font.cpp,Code/Renderer,669,15084,71,
 66,Decompile Code/Renderer (8/16),Code/Renderer,670 671 672 673,11936,72,313
 67,Decompile Code/Renderer/PostEffects.cpp,Code/Renderer,679,20088,73,
-68,Decompile Code/Renderer (10/16),Code/Renderer,674 675 676 677 678,17280,74,
+68,Decompile Code/Renderer (10/16),Code/Renderer,674 675 676 677 678,17280,74,387
 69,Decompile Code/Renderer/Shadows.cpp,Code/Renderer,682,24568,75,
 70,Decompile Code/Renderer/specialfx.cpp,Code/Renderer,684,27080,76,
 71,Decompile Code/Renderer (13/16),Code/Renderer,680 681 683,8800,77,314
-72,Decompile Code/Renderer/Sprite.cpp,Code/Renderer,685,12496,78,
-73,Decompile Code/Renderer (15/16),Code/Renderer,686 687 688,15000,79,
+72,Decompile Code/Renderer/Sprite.cpp,Code/Renderer,685,12496,78,388
+73,Decompile Code/Renderer (15/16),Code/Renderer,686 687 688,15000,79,389
 74,Decompile Code/Renderer (16/16),Code/Renderer,689 690 691 692,17384,80,315
 75,Decompile Code/Collision/Collision.cpp,Code/Collision,289,30988,81,
 76,Decompile Code/Collision (2/2),Code/Collision,287 288 290 291 292 293 294 295 296 514,13028,82,316
 77,Decompile Code/Control/carctrl.cpp,Code/Control,300,88992,83,
 78,Decompile Code/Control (2/27),Code/Control,297 298 299,15884,84,317
-79,Decompile Code/Control/cheat.cpp,Code/Control,301,14068,85,
+79,Decompile Code/Control/cheat.cpp,Code/Control,301,14068,85,390
 80,Decompile Code/Control (4/27),Code/Control,302 303 304,17532,86,
 81,Decompile Code/Control/entryexits.cpp,Code/Control,305,11740,87,
 82,Decompile Code/Control/gamelogic.cpp,Code/Control,306,12252,88,
@@ -92,7 +92,7 @@ H6,Headers: audio,Code/Audio,,0,6,
 85,Decompile Code/Control (9/27),Code/Control,307 309,17848,91,
 86,Decompile Code/Control (10/27),Code/Control,311 312,6648,92,318
 87,Decompile Code/Control/pickups.cpp,Code/Control,313,19476,93,
-88,Decompile Code/Control (12/27),Code/Control,314 315 316 317,13292,94,
+88,Decompile Code/Control (12/27),Code/Control,314 315 316 317,13292,94,391
 89,Decompile Code/Control/script.cpp,Code/Control,320,31408,95,
 90,Decompile Code/Control/script10.cpp,Code/Control,321,24844,96,
 91,Decompile Code/Control (15/27),Code/Control,318 319,9248,97,319
@@ -108,14 +108,14 @@ H6,Headers: audio,Code/Audio,,0,6,
 101,Decompile Code/Control (25/27),Code/Control,331 333,19312,107,
 102,Decompile Code/Control (26/27),Code/Control,334 335 336 337 338,16456,108,
 103,Decompile Code/Control/trafficlights.cpp,Code/Control,339,5788,109,320
-104,Decompile Code/Effects/fx.cpp,Code/Effects,340,11840,110,
-105,Decompile Code/Effects/fxEmitter.cpp,Code/Effects,341,12076,111,
-106,Decompile Code/Effects (3/4),Code/Effects,342 343 344 345 346 347,18068,112,
-107,Decompile Code/Effects (4/4),Code/Effects,348 349 350 518,12852,113,
+104,Decompile Code/Effects/fx.cpp,Code/Effects,340,11840,110,392
+105,Decompile Code/Effects/fxEmitter.cpp,Code/Effects,341,12076,111,393
+106,Decompile Code/Effects (3/4),Code/Effects,342 343 344 345 346 347,18068,112,394
+107,Decompile Code/Effects (4/4),Code/Effects,348 349 350 518,12852,113,395
 108,Decompile Code/Event/Events.cpp,Code/Event,353,47152,114,
 109,Decompile Code/Event (2/2),Code/Event,351 352 354,1972,115,321
 110,Decompile Code/EventHandler/EventHandler.cpp,Code/EventHandler,355,38652,116,
-111,Decompile Code/ModelInfo,Code/ModelInfo,356 357 358 359 360 361 362 363 364,19316,117,
+111,Decompile Code/ModelInfo,Code/ModelInfo,356 357 358 359 360 361 362 363 364,19316,117,396
 112,Decompile Code/Animation (1/3),Code/Animation,365 366 367 368 369 370 371,19188,118,322
 113,Decompile Code/Animation (2/3),Code/Animation,372 373 374 375 376,12748,119,
 114,Decompile Code/Animation (3/3),Code/Animation,512 516 696,11568,120,
@@ -181,7 +181,7 @@ H6,Headers: audio,Code/Audio,,0,6,
 174,Decompile Code/Task/TaskSecondary.cpp,Code/Task,623,14640,180,
 175,Decompile Code/Task (17/18),Code/Task,624 625 626,16148,181,
 176,Decompile Code/Task (18/18),Code/Task,627 628,13076,182,
-177,Decompile Code/Text,Code/Text,629 630 631,12052,183,
+177,Decompile Code/Text,Code/Text,629 630 631,12052,183,397
 178,Decompile Code/Vehicles/Automobile.cpp,Code/Vehicles,632,74392,184,
 179,Decompile Code/Vehicles/Bike.cpp,Code/Vehicles,633,34460,185,
 180,Decompile Code/Vehicles (3/11),Code/Vehicles,634 635 636,18964,186,
