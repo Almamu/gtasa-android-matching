@@ -4,6 +4,7 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+class CAEExplosionAudioEntity;
 class CEntity;
 
 enum eExplosionType
@@ -46,7 +47,20 @@ public:
     CVector m_fuelDir[3];
     float m_fuelOffsetDist[3];
     float m_fuelSpeed[3];
+    static CAEExplosionAudioEntity m_ExplosionAudioEntity;
+    static void Initialise();
+    static void ClearAllExplosions();
+    static void Shutdown();
     static bool AddExplosion(CEntity *pExplodingEntity, CEntity *pEntExplosionOwner, eExplosionType ExplosionType,
                              CVector vecExplosionPosition, uint32 ActivationDelay, bool8 bMakeSound, float fCamShake,
                              bool8 noDamage);
+    static void Update();
+    static UInt8 GetExplosionActiveCounter(UInt8 i);
+    static void ResetExplosionActiveCounter(UInt8 i);
+    static Bool8 DoesExplosionMakeSound(UInt8 i);
+    static eExplosionType GetExplosionType(UInt8 i);
+    static CVector &GetExplosionPosition(UInt8 i);
+    static bool TestForExplosionInArea(Int32 TestExplosionType, float MinX, float MaxX, float MinY, float MaxY,
+                                       float MinZ, float MaxZ);
+    static void RemoveAllExplosionsInArea(CVector Centre, float Radius);
 };
