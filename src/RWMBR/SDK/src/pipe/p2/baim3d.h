@@ -18,6 +18,7 @@ enum RwIm3DTransformFlags
 
 void *RwIm3DTransform(RxObjSpace3DVertex *pVerts, RwUInt32 numVerts, RwMatrix *ltm, RwUInt32 flags);
 RwBool RwIm3DEnd();
+RwBool RwIm3DRenderPrimitive(RwPrimitiveType primType);
 RwBool RwIm3DRenderIndexedPrimitive(RwPrimitiveType primType, RwImVertexIndex *indices, RwInt32 numIndices);
 
 // The vertex macros: RenderWare's, with the temporaries the DWARF records (tempRGBA, tempV3d in CPlaneTrail::Render).
