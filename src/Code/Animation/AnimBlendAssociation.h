@@ -97,6 +97,8 @@ public:
     float GetBlendAmount() const { return m_fBlendAmount; }
     float GetTimeStep() const { return m_fTimeStep; }
     void SetBlendDelta(float fBlendDelta) { m_fBlendDelta = fBlendDelta; }
+    float GetBlendDelta() const { return m_fBlendDelta; }
+    void SetSpeed(float fSpeed) { m_fSpeed = fSpeed; }
     void SetCurrentTime(float fCurrentTime);
     float GetCurrentTime() { return m_fCurrentTime; }
     float GetTotalTime() { return m_pAnimBlendHierarchy->GetTotalTime(); }
