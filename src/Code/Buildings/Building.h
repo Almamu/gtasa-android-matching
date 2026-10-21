@@ -16,7 +16,7 @@ public:
 class CAnimatedBuilding : public CBuilding
 {
 public:
-    CAnimatedBuilding();
+    CAnimatedBuilding() {}
     virtual void ProcessControl() {}  // vtable 11
     virtual void ProcessCollision() { SetIsInSafePosition(true); }  // vtable 12
     virtual void PreRender();  // vtable 18
