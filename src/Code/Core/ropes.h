@@ -1,8 +1,46 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "dma.h"
+#include "../Maths/Vector.h"
+#include "../../OSWrapper/arch64define.h"
+
+class CEntity;
+class CObject;
+class CPhysical;
+
+class CRope
+{
+public:
+    CVector aCoors[32];
+    CVector aSpeeds[32];
+    u_native ID;
+    float GroundHeight;
+    float m_RopeLength;
+    float m_SegmentLength;
+    CPhysical *pConnectedTo;
+    CObject *m_pWinchHookObject;
+    CPhysical *m_pWinchCarriedObject;
+    float m_fWinchHeight;
+    UInt32 TimeToBeKeptAliveTill;
+    UInt8 FixedAtNode;
+    UInt8 RopeType;
+    UInt8 m_WinchDisabled;
+    UInt8 bUpdatedThisFrame : 1;
+    UInt8 bWeightInRope : 1;
+    UInt8 bSitOnGround : 1;
+    void ReleasePickedUpObject();
+    void PickUpObject(CEntity *pToBePickedUp);
+};
+
 class CRopes
 {
 public:
+    static CRope aRopes[8];
+    static Int32 RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool bKeepAliveForAWhile,
+                              UInt8 ArgFixedAtNode, bool bArgSitOnGround, CPhysical *pArgConnectedTo, Int32 LifeTime);
+    static bool IsCarriedByRope(CPhysical *pPhysical);
+    static Int32 FindRope(u_native ID);
+    static float FindPickUpHeight(CEntity *pCarried);
     static void Shutdown();
 };

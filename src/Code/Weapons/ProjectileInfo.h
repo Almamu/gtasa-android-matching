@@ -19,5 +19,7 @@ public:
     bool m_bProjectileActive;
     CVector OldCoors;
     FxSystem_c *m_fxSystem;
+    static bool AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType, CVector vecInitialPosition,
+                              float ThrowForce, CVector *pFireDirn, CEntity *pTargetEntity);
     static bool RemoveIfThisIsAProjectile(CObject *pObject);
 };
