@@ -16,8 +16,15 @@ enum MoveLimbResult
     REACHED_TARGET,
 };
 
+// the members are in PedIK.cpp's unit only (the other units have a declaration)
 typedef struct
 {
+    float maxYaw;
+    float minYaw;
+    float yawD;
+    float maxPitch;
+    float minPitch;
+    float pitchD;
 } LimbMovementInfo;
 
 typedef struct
