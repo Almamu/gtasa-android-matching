@@ -1,11 +1,3 @@
-// Doesn't match yet (84 of 89 functions match):
-// - GetNumRemaps and AddRemap (which inlines it): the original keeps the search loop with one exit block that
-//   returns (i + 1) - 1; every shape tried here either unrolls it or returns from two places.
-// - SetVehicleComponentFlags (12 bytes longer in the original): it loads the handling flags whole (ldr, ands #1)
-//   for the van test and lays the hatchback test out inline.
-// - PreprocessHierarchy (16 bytes longer in the original): it stores each CVector built from a frame's position
-//   to a stack temporary before copying it, and keeps `this` on the stack.
-// - ReduceMaterialsInVehicle differs only in the callback address the linker fills in (unconfirmed).
 #include "VehicleModelInfo.h"
 #include "ModelInfo.h"
 #include "../Animation/AnimManager.h"
@@ -951,16 +943,20 @@ void CVehicleModelInfo::SetVehicleComponentFlags(RwFrame *pFrame, uint32 flags)
 
     if (flags & 0x80)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_FRONT);
-    else if ((flags & 0x100) && (!(flags & (0x20 | 0x40)) || (pHandling->mFlags & MF_IS_VAN)))
-        RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_REAR);
-    else if (flags & 0x20)
-        RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_LEFT);
-    else if (flags & 0x40)
-        RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_RIGHT);
+    else
+    {
+        if ((flags & 0x100) && ((pHandling->mFlags & MF_IS_VAN) || !(flags & (0x20 | 0x40))))
+            RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_REAR);
+        else if (flags & 0x20)
+            RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_LEFT);
+        else if (flags & 0x40)
+            RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_RIGHT);
+    }
 
-    if ((flags & 0x8000) && ((flags & (0x2000 | 0x4000)) || (pHandling->mFlags & MF_IS_HATCHBACK)))
+    if ((flags & 0x8000) && ((pHandling->mFlags & MF_IS_HATCHBACK) || (flags & (0x2000 | 0x4000))))
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_TOP);
-    else if (flags & 0x2000)
+
+    if (flags & 0x2000)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_REARDOOR);
     else if (flags & 0x4000)
         RwFrameForAllObjects(pFrame, SetAtomicFlagCB, (void *)VEHICLE_ATOMIC_FRONTDOOR);
@@ -1000,12 +996,17 @@ void CVehicleModelInfo::PreprocessHierarchy()
 
                     m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId] = CVector(pMatrix->pos);
 
-                    for (pFrame = RwFrameGetParent(pFrame); pFrame && RwFrameGetParent(pFrame);
-                         pFrame = RwFrameGetParent(pFrame))
+                    pFrame = RwFrameGetParent(pFrame);
+                    if (pFrame)
                     {
-                        pMatrix = RwFrameGetMatrix(pFrame);
-                        RwV3dTransformPoints(&m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId],
-                                             &m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId], 1, pMatrix);
+                        while (RwFrameGetParent(pFrame))
+                        {
+                            pMatrix = RwFrameGetMatrix(pFrame);
+                            RwV3dTransformPoints(&m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId],
+                                                 &m_pStructure->m_positions[pVehicle->pAssocArray[i].hierId], 1,
+                                                 pMatrix);
+                            pFrame = RwFrameGetParent(pFrame);
+                        }
                     }
 
                     RwFrameDestroy((RwFrame *)nameAssoc.pObject);
@@ -1159,9 +1160,10 @@ void CVehicleModelInfo::PreprocessHierarchy()
     }
 }
 
+static const int32 wheelIds[4] = {5, 7, 2, 4};
+
 void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransforms)
 {
-    static const int32 wheelIds[4] = {5, 7, 2, 4};
     RwFrame *pFrame = CClumpModelInfo::GetFrameFromId((RpClump *)m_pRwObject, wheelIds[num]);
 
     if (m_vehicleType == VEHICLE_TYPE_PLANE && !bSkipTransforms)
@@ -1602,12 +1604,12 @@ void CVehicleModelInfo::ChooseVehicleColour(uint8 &col1, uint8 &col2, uint8 &col
 
 int32 CVehicleModelInfo::GetNumRemaps()
 {
-    int32 i = 0;
+    int32 count = 0;
 
-    while (i++ < 4 && m_remaps[i - 1] != NULL)
-        ;
+    while (m_remaps[count] != NULL && count < 4)
+        count++;
 
-    return i - 1;
+    return count;
 }
 
 void CVehicleModelInfo::AddRemap(const char *textureName)
