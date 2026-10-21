@@ -692,10 +692,13 @@ class Splitter:
         if not data or data[-1] != 0:
             return False
         # an alignment-1 section starts right after what's before it: zeros there (padding, or a string's NUL and
-        # padding) mean this section had a larger alignment, and wasn't clang's .rodata.str1.1
+        # padding) mean this section had a larger alignment, and wasn't clang's .rodata.str1.1. Zeros after a
+        # non-text byte are the end of a table instead (an int's high bytes, ClothesBuilder.o's strings after one)
         before = self.m.read(start - 2, 2)
         if before == b"\0\0":
-            return False
+            back = bytes(self.m.read(start - 16, 16)).rstrip(b"\0")
+            if not back or 0x20 <= back[-1] < 0x7f:
+                return False
         return all(part and all(0x20 <= c < 0x7f or c in (9, 10, 13) for c in part)
                    for part in data[:-1].split(b"\0"))
 
