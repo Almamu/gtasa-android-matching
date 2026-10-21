@@ -14,3 +14,6 @@ extern "C" RwInt32 MatFXMaterialDataOffset;
 RpMatFXMaterialFlags RpMatFXMaterialGetEffects(const RpMaterial *material);
 RpMaterial *RpMatFXMaterialSetUVTransformMatrices(RpMaterial *material, RwMatrix *baseTransform,
                                                   RwMatrix *dualTransform);
+RpMaterial *RpMatFXMaterialSetEffects(RpMaterial *material, RpMatFXMaterialFlags flags);
+RpMaterial *RpMatFXMaterialSetEnvMapFrame(RpMaterial *material, RwFrame *frame);
+RpMaterial *RpMatFXMaterialSetEnvMapCoefficient(RpMaterial *material, RwReal coef);

@@ -13,6 +13,8 @@ RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump);
 RpAtomic *GetFirstAtomic(RpClump *pClump);
 RpAtomic *Get2DEffectAtomic(RpClump *pClump);
 RwObject *GetFirstObject(RwFrame *pFrame);
+RwObject *GetSecondObject(RwFrame *pFrame);
+RwFrame *GetFirstChild(RwFrame *pFrame);
 RpHAnimHierarchy *GetAnimHierarchyFromFrame(RwFrame *pFrame);
 RpHAnimHierarchy *GetAnimHierarchyFromClump(RpClump *pClump);
 RpAtomic *AtomicRemoveAnimFromSkinCB(RpAtomic *pAtomic, void *data);
