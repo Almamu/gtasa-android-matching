@@ -12,7 +12,11 @@ protected:
     int16 numChildren;
     int16 numChildrenRendered;
 public:
-    CLodAtomicModelInfo();
+    CLodAtomicModelInfo()
+    {
+        numChildren = 0;
+        numChildrenRendered = 0;
+    }
     virtual uint8 GetModelType() { return MI_TYPE_LOD; }  // vtable 5
     virtual CLodAtomicModelInfo *AsLodAtomicModelInfoPtr() { return this; }  // vtable 4
     virtual void Init();  // vtable 7

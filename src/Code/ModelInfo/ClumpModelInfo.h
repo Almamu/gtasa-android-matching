@@ -42,7 +42,7 @@ class CClumpModelInfo : public CBaseModelInfo
 protected:
     u_native m_animFileIndex;
 public:
-    CClumpModelInfo();
+    CClumpModelInfo() {}
     virtual void Init();  // vtable 7
     virtual void Shutdown();  // vtable 8
     virtual CBoundingBox &GetBoundingBox() { return *m_pColModel; }  // vtable 16
