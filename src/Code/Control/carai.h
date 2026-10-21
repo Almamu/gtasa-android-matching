@@ -8,5 +8,6 @@ class CVehicle;
 class CCarAI
 {
 public:
+    static void AddPoliceCarOccupants(CVehicle *pVehicle, bool bAlwaysCreatePassenger);
     static void UpdateCarAI(CVehicle *pVehicle);
 };

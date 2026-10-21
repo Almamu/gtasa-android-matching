@@ -39,6 +39,7 @@ public:
     static bool Save();
     static bool Load();
     static void IncrementStat(UInt16 index, float amount);
+    static void ModifyStat(UInt16 index, float amount);
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
     static float GetStatValue(UInt16 StatIndex);
     static void SetStatValue(UInt16 index, float NewValue);

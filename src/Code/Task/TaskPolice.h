@@ -5,6 +5,7 @@
 #include "Task.h"
 #include "TaskGoTo.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
 
 class CAnimBlendAssociation;
 class CCopPed;
@@ -86,10 +87,20 @@ private:
 class CTaskComplexBeCop : public CTaskComplexWanderCop
 {
 public:
-    CTaskComplexBeCop(const int, const int, CTask *);
-    virtual ~CTaskComplexBeCop();  // vtable 0
-    virtual int GetTaskType() const;  // vtable 5
-    virtual CTask *Clone() const;  // vtable 2
+    // inline: setpieces.cpp's copies are at taskpolice.h:138-139
+    CTaskComplexBeCop(const int iMoveState, const int iDir, CTask *pTask)
+        : CTaskComplexWanderCop(iMoveState, iDir)
+    {
+        m_pTaskToPerform = pTask;
+    }
+    // inline: setpieces.o has weak copies of these and the vtable
+    virtual ~CTaskComplexBeCop() {}  // vtable 0
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_BE_COP; }  // vtable 5
+    virtual CTask *Clone() const
+    {
+        CTask *pTask = m_pTaskToPerform ? m_pTaskToPerform->Clone() : NULL;
+        return new CTaskComplexBeCop(m_iMoveState, m_iDir, pTask);
+    }  // vtable 2
 };
 
 class CTaskComplexKillCriminal : public CTaskComplex
