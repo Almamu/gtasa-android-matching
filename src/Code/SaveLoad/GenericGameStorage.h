@@ -81,6 +81,7 @@ public:
     static UInt32 GetSavedRadioStationPosition(Int32 i);
     static uint32 GetCurrentVersionNumber();
     static uint32 GetSavedVersionNumber(uint32 savedKey);
+public:
     // their bodies aren't in the DWARF: from the code they left in GenericSave and GenericLoad (lines 160-190).
     // Copying only types wider than a byte is unconfirmed: the char instance has no copy
     template <typename T>
@@ -102,6 +103,7 @@ public:
     {
         return _LoadDataFromWorkBuffer(pData, size);
     }
+
 private:
     // not in the DWARF (friends never are): these read the private statics
     friend GxtChar *GetSavedGameDateAndTime(int SlotNumber);
