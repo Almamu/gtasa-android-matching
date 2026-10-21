@@ -23,6 +23,9 @@ class Particle_c : public ListItem_c
 
 class FxPrimBP_c
 {
+    // FxManager_c::DestroyFxSystem takes the particles out of m_particleList
+    friend class FxManager_c;
+
 protected:
     int8 m_type;
     int8 m_srcBlendId;

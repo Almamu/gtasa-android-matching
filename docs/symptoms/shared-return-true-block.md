@@ -1,0 +1,7 @@
+**Symptom:** a function with several early `return true`s and a final test matches in size, but the original
+branches every early exit to one shared `movs r0, #1` block. The final test is `bne` to that block, then
+`movs r0, #0`. Ours duplicates the epilogue or selects with `it ne; movne r0, #1`.
+
+**Try:** one `return true` at the end, with the early exits as nested `if`s that only `return false` inside:
+`if (!forceCreation) { if (sphere) { ...; if (!IsCollision(...)) return false; } } return true;`
+(`FxManager_c::ShouldCreate`). Rewriting the final test as `!`, `!= 0` or a ternary doesn't help.
