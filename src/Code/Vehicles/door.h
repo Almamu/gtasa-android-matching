@@ -46,7 +46,17 @@ public:
     float m_fPrevAngle;
     float m_fAngVel;
     static float DOOR_SPEED_MAX_CAPPED;
-    CDoor();
+    CDoor()
+    {
+        m_fOpenAngle = 0.0f;
+        m_fClosedAngle = 0.0f;
+        m_nDirn = 0;
+        m_nAxis = 0;
+        m_nDoorState = 0;
+        m_fAngle = 0.0f;
+        m_fPrevAngle = 0.0f;
+        m_fAngVel = 0.0f;
+    }
     void Init(float fOpen, float fClosed, uint8 nDirn, uint8 nAxis, uint16 nExtraFlags)
     {
         m_fOpenAngle = fOpen;

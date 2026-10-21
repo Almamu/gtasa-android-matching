@@ -273,6 +273,8 @@ class CCamera : public CPlaceable
     friend class COccluder;
     // FxEmitterBP_c::Render's trails read m_cameraMatrixOld
     friend class FxEmitterBP_c;
+    // CBoat::FillBoatList reads m_cameraMatrix's forward vector
+    friend class CBoat;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
