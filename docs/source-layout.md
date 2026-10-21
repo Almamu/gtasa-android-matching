@@ -228,9 +228,11 @@ when the file doesn't match.
   `.rodata.str1.1` sections again (2026-10-19), and a compiled unit's literals merge with them as the original's
   did: `WeaponInfo.cpp`'s names that earlier objects have, `CIniFile::LoadIniFile`'s `""` (tail-merged into
   `Init_overlay.o`'s strings). A section counts as string literals when it is only non-empty NUL-terminated ASCII
-  strings, no symbol points into it, and nothing but its own content can be before it (no `\0\0` just before:
-  a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned `"AppThread"`); the zeros after its last
-  string are dropped when the next section's alignment puts them back. 85 pieces have one. Sections of 8-aligned strings (clang's `.rodata.str1.8`: ARM aligns memcpy sources of 8 bytes or more), each string
+  strings, no symbol points into it, and nothing but its own content can be before it (no `\0\0` just before
+  after a text byte: a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned `"AppThread"`; zeros after
+  any other byte end a table, like the int table before `ClothesBuilder.o`'s strings, 2026-10-22, whose
+  `"player_torso"` takes `cheat.cpp`'s `"torso"`); the zeros after its last string are dropped when the next
+  section's alignment puts them back. Sections of 8-aligned strings (clang's `.rodata.str1.8`: ARM aligns memcpy sources of 8 bytes or more), each string
   starting on an 8-byte boundary with only zeros between, are written as mergeable `.rodata.str1.8` the same way
   (2026-10-20, 20 pieces): ld merges and pads them per class, and a compiled unit's `.rodata.str1.8` alone in its class
   came out 4 bytes longer. `tools/graft.py`
