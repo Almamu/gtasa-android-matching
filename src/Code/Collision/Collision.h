@@ -6,6 +6,7 @@
 class CBox;
 class CColLine;
 class CColModel;
+class CCollisionData;
 class CColPoint;
 class CMatrix;
 class CColSphere;
@@ -20,6 +21,7 @@ public:
     static bool TestSphereBox(const CSphere &sphere, const CBox &box);
     static float DistToLine(const CVector *pLineStart, const CVector *pLineEnd, const CVector *pPoint);
     static void CalculateTrianglePlanes(CColModel *pModel);
+    static void RemoveTrianglePlanes(CCollisionData *pColData);
     static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle,
                                    const CColTrianglePlane &plane);
     static bool TestLineSphere(const CColLine &line, const CColSphere &sphere);
