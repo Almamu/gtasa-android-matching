@@ -15,7 +15,9 @@ Nothing here checks that the code matches: the build's compare and tools/funcdif
 --from-piece MANGLED (repeatable; config/nonmatching.csv via the Makefile) takes a function the source doesn't match
 yet from the piece instead: its bytes, its relocations, the mapping symbols inside it and its unwind entry. The
 compiled function must have the original's size, so nothing around it moves (calls between the unit's functions
-are already resolved); its source stays in the unit, as the best attempt so far.
+are already resolved); its source stays in the unit, as the best attempt so far. A string section only that
+function used is kept when the piece has one of the same name and size, since the piece's code reaches it through
+offsets the split resolved.
 """
 import sys
 
@@ -165,9 +167,12 @@ def graft(compiled, piece, out, from_piece=()):
     # sections the code and data refer to (the debug info is replaced, so its references don't count)
     referenced = {c_syms[sym].shndx for target, relocs in c_relocs.items() if not is_debug(c_secs[target].name)
                   for _, _, sym in relocs}
+    # a function taken from the piece reaches the unit's strings through offsets the split already resolved (no
+    # relocation), so a string section the piece also has, at the same size, stays when only such code used it
+    piece_strings = {(sec.name, sec.size) for sec in p_secs} if from_piece else set()
     unused_strings = {sec.index for sec in c_secs
                       if sec.flags & ew.SHF_ALLOC and sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS
-                      and sec.index not in referenced}
+                      and sec.index not in referenced and (sec.name, sec.size) not in piece_strings}
 
     def keep(sec):
         return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_REL) and not is_debug(sec.name) \
