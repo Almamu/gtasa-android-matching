@@ -45,4 +45,5 @@ public:
     bool8 m_bSearchLightOn;
     float m_crashAndBurnTurnSpeed;
     CHeli(int, UInt8);
+    static bool TestSniperCollision(CVector *pStartCoors, CVector *pEndCoors);
 };
