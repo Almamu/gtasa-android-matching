@@ -20,7 +20,7 @@ class CHoldEffect
     CRGBA m_Color;
     bool m_bExplicitRender;
     RwIm2DVertex maVertices[48];
-    void Update();
+    void Update() {}
     void Draw();
 public:
     CHoldEffect(const char *, bool, CRGBA, bool);

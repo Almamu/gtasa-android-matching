@@ -25,6 +25,8 @@ class CGenericGameStorage
 {
     static int m_currentSlotVersionNumber;
 public:
+    // inline: CloudSaves.cpp reads ms_Slots directly (GenericGameStorage.h:140)
+    static int GetSlot(int32 i) { return ms_Slots[i]; }
     enum eBlocks
     {
         BLOCK_SIMPLE_VARIABLES,
