@@ -39,6 +39,9 @@ public:
     static bool Save();
     static bool Load();
     static void IncrementStat(UInt16 index, float amount);
+    static void DecrementStat(UInt16 index, float amount);
+    static void DisplayScriptStatUpdateMessage(bool8 IncOrDec, UInt32 StatIndex, float fValue);
+    static UInt32 PedsKilledOfThisType[32];
     static void ModifyStat(UInt16 index, float amount);
     static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
     static float GetStatValue(UInt16 StatIndex);
