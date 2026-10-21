@@ -403,6 +403,9 @@ public:
     CTaskCategories();
     ~CTaskCategories();
     static uint8 ComputeTaskCategory(const CTask *pTask);
+    // the DWARF has these private; CPlayerRelationshipRecorder::RecordRelationshipWithPlayer calls them
+    friend class CPlayerRelationshipRecorder;
+
 private:
     static void IsKillPedTask(const CTask *pTask, bool &bIsKillPedTask, bool &bIsKillPlayerTask);
     static void IsFollowPedTask(const CTask *pTask, bool &bIsFollowPedTask, bool &bIsFollowPlayerTask);

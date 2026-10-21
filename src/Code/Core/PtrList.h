@@ -88,7 +88,8 @@ public:
 class CPtrListDoubleLink : public CPtrList
 {
 public:
-    ~CPtrListDoubleLink();
+    // inline: World.o has the weak out-of-line copy, CCover's static list calls it (D2) at exit
+    ~CPtrListDoubleLink() { Flush(); }
     void Flush();
     CPtrNodeDoubleLink *GetHeadPtr() { return (CPtrNodeDoubleLink *)m_pHead; }
     void SetHeadPtr(CPtrNodeDoubleLink *);
