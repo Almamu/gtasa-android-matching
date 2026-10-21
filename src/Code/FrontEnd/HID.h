@@ -173,7 +173,7 @@ private:
     virtual void InternalUpdate();  // vtable 18
 protected:
     CHID();
-    virtual ~CHID();  // vtable 0
+    virtual ~CHID() {}  // vtable 0
 public:
     static void CheckForInputChange();
     static CHID *GetInstance();
@@ -202,6 +202,6 @@ public:
     static bool Use360ClassicVitalStatsHack();
     static void SetDeadFrames(unsigned int nDeadFrames);
     static void Update();
-    static void SetInstanceIndex(int index);
-    static int GetInstanceIndex();
+    static void SetInstanceIndex(int index) { currentInstanceIndex = index; }
+    static int GetInstanceIndex() { return currentInstanceIndex; }
 };

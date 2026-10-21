@@ -1,0 +1,125 @@
+#include "HIDJoystickMogaPocket.h"
+#include "../Maths/Rect.h"
+
+CHIDJoystickMogaPocket::CHIDJoystickMogaPocket(const char *pszTextureName)
+    : CHIDJoystick(pszTextureName)
+{
+    AddMapping(0, HID_MAPPING_SPRINT);
+    AddMapping(7, HID_MAPPING_ACCELERATE);
+    AddMapping(1, HID_MAPPING_ATTACK);
+    AddMapping(2, HID_MAPPING_JUMP);
+    AddMapping(6, HID_MAPPING_BRAKE);
+    AddMapping(3, HID_MAPPING_ENTER_CAR);
+    AddMapping(5, HID_MAPPING_CAMERA_CLOSER);
+    AddMapping(5, HID_MAPPING_CAMERA_FARTHER);
+    AddMapping(2, HID_MAPPING_HANDBRAKE);
+    AddMapping(4, HID_MAPPING_RADAR);
+    AddMapping(3, HID_MAPPING_MISSION_START_AND_CANCEL);
+    AddMapping(1, HID_MAPPING_AUTO_HYDRAULICS);
+    AddMapping(6, HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE);
+    AddMapping(2, HID_MAPPING_WEAPON_ZOOM_IN);
+    AddMapping(0, HID_MAPPING_WEAPON_ZOOM_OUT);
+    AddMapping(7, HID_MAPPING_ENTER_AND_EXIT_TARGETING);
+    AddMapping(0, HID_MAPPING_VEHICLE_BOMB);
+    AddMapping(64, HID_MAPPING_VEHICLE_STEER_X);
+    AddMapping(65, HID_MAPPING_VEHICLE_STEER_Y);
+    AddMapping(66, HID_MAPPING_LOOK_X);
+    AddMapping(67, HID_MAPPING_LOOK_Y);
+    AddMapping(64, HID_MAPPING_PED_MOVE_X);
+    AddMapping(65, HID_MAPPING_PED_MOVE_Y);
+    AddMapping(1, HID_MAPPING_MAGNET);
+    AddMapping(4, HID_MAPPING_SKIP_CUTSCENE);
+    AddMapping(0, HID_MAPPING_SKIP_CUTSCENE);
+    AddMapping(65, HID_MAPPING_RHYTHM_UP);
+    AddMapping(65, HID_MAPPING_RHYTHM_DOWN);
+    AddMapping(64, HID_MAPPING_RHYTHM_LEFT);
+    AddMapping(64, HID_MAPPING_RHYTHM_RIGHT);
+    AddMapping(1, HID_MAPPING_DROP_CRANE);
+    AddMapping(3, HID_MAPPING_DROP_ITEM);
+    AddMapping(6, HID_MAPPING_PHONE);
+    AddMapping(1, HID_MAPPING_NITRO);
+    AddMapping(2, HID_MAPPING_CRANE_UP);
+    AddMapping(0, HID_MAPPING_CRANE_DOWN);
+    AddMapping(0, HID_MAPPING_ACCEPT);
+    AddMapping(3, HID_MAPPING_CANCEL);
+    AddMapping(1, HID_MAPPING_STINGER);
+    AddMapping(4, HID_MAPPING_MENU_ACCEPT);
+    AddMapping(0, HID_MAPPING_MENU_ACCEPT);
+    AddMapping(1, HID_MAPPING_MENU_BACK);
+    AddMapping(5, HID_MAPPING_MENU_MAP);
+    AddMapping(0, HID_MAPPING_ARCADE_BUTTON);
+    AddMapping(5, HID_MAPPING_ARCADE_RESET);
+    AddMapping(3, HID_MAPPING_ARCADE_POWER_OFF);
+    AddMapping(64, HID_MAPPING_ARCADE_JOYSTICK);
+    AddMapping(0, HID_MAPPING_GYM_ACTION);
+    AddMapping(6, HID_MAPPING_GYM_EASIER_LEVEL);
+    AddMapping(7, HID_MAPPING_GYM_HARDER_LEVEL);
+    AddMapping(7, HID_MAPPING_BLACK_JACK_SPLIT);
+    AddMapping(2, HID_MAPPING_BLACK_JACK_DOUBLE);
+    AddMapping(0, HID_MAPPING_BLACK_JACK_HIT);
+    AddMapping(1, HID_MAPPING_BLACK_JACK_STAND);
+    AddMapping(1, HID_MAPPING_PLACE_BET);
+    AddMapping(2, HID_MAPPING_REMOVE_BET);
+    AddMapping(0, HID_MAPPING_WAYPOINT_BLIP);
+    AddMapping(9, HID_MAPPING_LOCK_HYDRAULICS);
+    AddMapping(0, HID_MAPPING_FLIGHT_PRIMARY_ATTACK);
+    AddMapping(1, HID_MAPPING_FLIGHT_SECONDARY_ATTACK);
+    AddMapping(1, HID_MAPPING_BASKETBALL_SHOOT);
+    AddMapping(6, HID_MAPPING_MAP_ZOOM_IN);
+    AddMapping(7, HID_MAPPING_MAP_ZOOM_OUT);
+    AddMapping(6, HID_MAPPING_TAKE_COVER_LEFT);
+    AddMapping(7, HID_MAPPING_TAKE_COVER_RIGHT);
+    AddMapping(6, HID_MAPPING_KISS);
+}
+
+CRect CHIDJoystickMogaPocket::FindUVsFromMapping(const char *pszCharacters, HIDMapping Mapping, bool bNegated)
+{
+    float fUVScale = 0.25f;
+    int nCellX = 0;
+    int nCellY = 0;
+
+    for (int i = 0; i < m_Mappings.n(); i++)
+    {
+        if (m_Mappings[i].mapping == Mapping)
+        {
+            switch (m_Mappings[i].nButtonID)
+            {
+            case 0:
+            case 1:
+            case 2:
+            case 3:
+                nCellX = m_Mappings[i].nButtonID;
+                nCellY = 1;
+                break;
+            case 4:
+                nCellX = 1;
+                nCellY = 0;
+                break;
+            case 5:
+                nCellX = 0;
+                nCellY = 0;
+                break;
+            case 6:
+                nCellX = 0;
+                nCellY = 2;
+                break;
+            case 7:
+                nCellX = 1;
+                nCellY = 2;
+                break;
+            case 64:
+            case 65:
+                nCellX = 2;
+                nCellY = 0;
+                break;
+            case 66:
+            case 67:
+                nCellX = 3;
+                nCellY = 0;
+                break;
+            }
+        }
+    }
+
+    return CRect(nCellX * fUVScale, nCellY * fUVScale, (nCellX + 1) * fUVScale, (nCellY + 1) * fUVScale);
+}
