@@ -69,8 +69,9 @@ public:
 
 class FxSystemBP_c : public ListItem_c
 {
-    // FxManager_c updates, renders and frees the blueprints
+    // FxManager_c updates, renders and frees the blueprints; FxSystem_c reads its blueprint
     friend class FxManager_c;
+    friend class FxSystem_c;
 
     uint32 m_hashName;
     float m_length;

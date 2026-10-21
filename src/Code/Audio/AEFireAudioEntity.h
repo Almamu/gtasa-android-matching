@@ -16,8 +16,9 @@ class CAEFireAudioEntity : public CAEAudioEntity
     CAESound *m_pFireSound2;
     FxSystem_c *m_pParentEffectSystem;
 public:
-    CAEFireAudioEntity();
-    ~CAEFireAudioEntity();
+    // Inline (no out-of-line copy; the bodies are from FxSystem_c's constructor and destructor)
+    CAEFireAudioEntity() { m_pParentEffectSystem = NULL; }
+    ~CAEFireAudioEntity() {}
     static void StaticInitialise();
     void Initialise(FxSystem_c *pParent);
     void Terminate();

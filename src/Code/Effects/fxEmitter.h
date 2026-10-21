@@ -10,8 +10,9 @@ class FxSystem_c;
 
 class FxEmitterPrt_c : public Particle_c
 {
-    // FxManager_c::DestroyFxSystem checks which system a particle belongs to
+    // FxManager_c::DestroyFxSystem and FxSystem_c's particle walks check which system a particle belongs to
     friend class FxManager_c;
+    friend class FxSystem_c;
 
     float m_life;
     float m_currLife;
