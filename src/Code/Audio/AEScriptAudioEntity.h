@@ -36,8 +36,20 @@ class CAEScriptAudioEntity : public CAEAudioEntity
     CAEDoorAudioEntity m_DoorAudioEntity;
     CAEExplosionAudioEntity m_ExplosionAudioEntity;
 public:
-    CAEScriptAudioEntity();
-    ~CAEScriptAudioEntity();
+    // FAKEMATCH: the statement order is the one that gives the original's store order in _GLOBAL__sub_I; the DWARF
+    // puts these on AEScriptAudioEntity.h lines 65 (mesh gate, mini game time, crane volume), 66 (the two flags) and
+    // 67 (crane frequency, envelope phase, crane)
+    CAEScriptAudioEntity()
+    {
+        m_nMeshGateTriggerCount = 0;
+        m_nLastMiniGameLoopTriggerTimeMs = 0;
+        m_fCraneVolume = 0.0f;
+        m_fCraneFrequencyScaling = 1.0f;
+        m_pCrane = NULL;
+        m_bMiniGameOneShotTriggered = m_bInACrane = false;
+        m_fMissionSoundEnvelopePhase = 0.0f;
+    }
+    ~CAEScriptAudioEntity() {}
     void Initialise();
     void Reset();
     void Service();

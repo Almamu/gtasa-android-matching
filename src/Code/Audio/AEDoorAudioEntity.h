@@ -15,8 +15,13 @@ class CAEDoorAudioEntity : public CAEAudioEntity
     UInt32 m_nLastEntryExitDoorEventTimeMs;
     float m_fDoorTurnSpeedLastFrame;
 public:
-    CAEDoorAudioEntity();
-    ~CAEDoorAudioEntity();
+    CAEDoorAudioEntity()
+    {
+        m_nLastGarageDoorEventTimeMs = 0;
+        m_nLastEntryExitDoorEventTimeMs = 0;
+        m_fDoorTurnSpeedLastFrame = 0.0f;
+    }
+    ~CAEDoorAudioEntity() {}
     static void StaticInitialise();
     void Reset();
     void AddAudioEvent(tAudioEvent AudioEvent, CVector &vPosition, float fVolumeOffsetdB, float fFrequencyScaling);

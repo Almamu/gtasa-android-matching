@@ -35,8 +35,8 @@ class CAECollisionAudioEntity : public CAEAudioEntity
     int m_nActiveCollisionSounds;
     tCollisionSound m_CollisionSoundList[300];
 public:
-    CAECollisionAudioEntity();
-    ~CAECollisionAudioEntity();
+    CAECollisionAudioEntity() {}
+    ~CAECollisionAudioEntity() {}
     void Initialise();
     void InitialisePostLoading();
     void ReportCollision(CEntity *pEntityA, CEntity *pEntityB, UInt8 SurfaceA, UInt8 SurfaceB, CVector &vPosition,

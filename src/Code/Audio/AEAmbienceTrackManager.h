@@ -56,7 +56,7 @@ public:
     void StopAmbienceTrack();
     Bool8 IsAmbienceTrackActive();
     Int8 GetAmbienceTrackStatus();
-    Bool8 DoesAmbienceTrackOverrideRadio();
+    Bool8 DoesAmbienceTrackOverrideRadio() { return m_bOverrideRadio; }
     Bool8 IsAmbienceRadioActive();
     void PlaySpecialMissionAmbienceTrack(int TrackID);
     void StopSpecialMissionAmbienceTrack();

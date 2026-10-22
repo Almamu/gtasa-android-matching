@@ -106,7 +106,7 @@ public:
     Int16 m_LastUsedGlobalSpeechContext;
     UInt32 m_NextTimeCanSayPain[19];
     CAEPedSpeechAudioEntity();
-    ~CAEPedSpeechAudioEntity();
+    ~CAEPedSpeechAudioEntity() {}
     void AddAudioEvent(tAudioEvent);
     Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, UInt32 StartTimeDelay, float Probability,
                       Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd);
@@ -179,7 +179,7 @@ class CAEPedlessSpeechAudioEntity : public CAEPedSpeechAudioEntity
     CEntity *m_pEntityAttachedTo;
 public:
     CAEPedlessSpeechAudioEntity();
-    ~CAEPedlessSpeechAudioEntity();
+    ~CAEPedlessSpeechAudioEntity() {}
     Int16 AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalSpeechContext, CEntity *pEntityAttachedTo,
                       UInt32 StartTimeDelay, float Probability, Bool8 OverideSilence, Bool8 bForceAudible,
                       Bool8 bFrontEnd);
