@@ -265,6 +265,8 @@ class CCamera : public CPlaceable
 {
     // CGlass::CalcAlphaWithNormal reads m_cameraMatrix (protected in the DWARF); the DWARF records no friends
     friend class CGlass;
+    // CClouds::VolumetricCloudsRender reads m_cameraMatrix too
+    friend class CClouds;
     // CSprite::CalcScreenCoors and CalcHorizonCoors read m_viewMatrix (protected in the DWARF)
     friend class CSprite;
     // occlusion.cpp's CalcScreenCoors and COccluder::ProcessLineSegment read m_viewMatrix too

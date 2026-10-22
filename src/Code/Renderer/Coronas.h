@@ -86,3 +86,6 @@ public:
     static void DoSunAndMoon();
     static Int32 NumFreeCoronas();
 };
+
+// defined in Coronas.cpp
+extern "C" RwTexture *gpCoronaTexture[10];

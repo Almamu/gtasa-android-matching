@@ -4,6 +4,7 @@
 #include "../Collision/ColBox.h"
 #include "Endianness.h"
 #include "dma.h"
+#include "../Renderer/color.h"
 #include "../../RWMBR/SDK/rq/RQVector.h"
 
 class CBox;
@@ -190,9 +191,9 @@ public:
     static uint16 GetSkyBottomRed() { return m_CurrentColours.m_nSkyBottomRed; }
     static uint16 GetSkyBottomGreen() { return m_CurrentColours.m_nSkyBottomGreen; }
     static uint16 GetSkyBottomBlue() { return m_CurrentColours.m_nSkyBottomBlue; }
-    static uint16 GetFogRed();
-    static uint16 GetFogGreen();
-    static uint16 GetFogBlue();
+    static uint16 GetFogRed() { return m_CurrentColours.m_nSkyBottomRed; }
+    static uint16 GetFogGreen() { return m_CurrentColours.m_nSkyBottomGreen; }
+    static uint16 GetFogBlue() { return m_CurrentColours.m_nSkyBottomBlue; }
     static uint16 GetSunCoreRed() { return m_CurrentColours.m_nSunCoreRed; }
     static uint16 GetSunCoreGreen() { return m_CurrentColours.m_nSunCoreGreen; }
     static uint16 GetSunCoreBlue() { return m_CurrentColours.m_nSunCoreBlue; }
@@ -208,12 +209,12 @@ public:
     static float GetFarClip();
     static float GetFogStart();
     static float GetLightsOnGroundBrightness() { return m_CurrentColours.m_fLightsOnGroundBrightness / 10.0f; }
-    static uint16 GetLowCloudsRed();
-    static uint16 GetLowCloudsGreen();
-    static uint16 GetLowCloudsBlue();
-    static uint16 GetFluffyCloudsBottomRed();
-    static uint16 GetFluffyCloudsBottomGreen();
-    static uint16 GetFluffyCloudsBottomBlue();
+    static uint16 GetLowCloudsRed() { return m_CurrentColours.m_nLowCloudsRed; }
+    static uint16 GetLowCloudsGreen() { return m_CurrentColours.m_nLowCloudsGreen; }
+    static uint16 GetLowCloudsBlue() { return m_CurrentColours.m_nLowCloudsBlue; }
+    static uint16 GetFluffyCloudsBottomRed() { return m_CurrentColours.m_nFluffyCloudsBottomRed; }
+    static uint16 GetFluffyCloudsBottomGreen() { return m_CurrentColours.m_nFluffyCloudsBottomGreen; }
+    static uint16 GetFluffyCloudsBottomBlue() { return m_CurrentColours.m_nFluffyCloudsBottomBlue; }
     static float GetWaterRed();
     static float GetWaterGreen();
     static float GetWaterBlue();
@@ -226,13 +227,13 @@ public:
     static float GetPostFx2Green();
     static float GetPostFx2Blue();
     static float GetPostFx2Alpha();
-    static float GetCloudAlpha();
+    static float GetCloudAlpha() { return m_CurrentColours.m_fCloudAlpha; }
     static int32 GetHighLightMinIntensity();
     static uint16 GetWaterFogIntensityPercent();
     static float GetLODMultiplier();
-    static UInt8 GetBelowHorizonGreyRed();
-    static UInt8 GetBelowHorizonGreyGreen();
-    static UInt8 GetBelowHorizonGreyBlue();
+    static UInt8 GetBelowHorizonGreyRed() { return m_BelowHorizonGrey.red; }
+    static UInt8 GetBelowHorizonGreyGreen() { return m_BelowHorizonGrey.green; }
+    static UInt8 GetBelowHorizonGreyBlue() { return m_BelowHorizonGrey.blue; }
     static void SetFogRed(uint16 Fog);
     static void SetFogGreen(uint16);
     static void SetFogBlue(uint16 Fog);

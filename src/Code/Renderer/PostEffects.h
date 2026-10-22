@@ -17,6 +17,11 @@ public:
     static Int32 m_HeatHazeFXHourOfDayEnd;
     static float m_fHeatHazeFXFadeSpeed;
     static float m_fHeatHazeFXInsideBuildingFadeSpeed;
+    static float m_fWaterFXStartUnderWaterness;
+    static void ImmediateModeRenderStatesStore();
+    static void ImmediateModeRenderStatesSet();
+    static void ImmediateModeRenderStatesReStore();
+    static float GetWaterFXStartUnderWaterness() { return m_fWaterFXStartUnderWaterness; }
 
     struct imf
     {
