@@ -24,8 +24,8 @@ class CAEFrontendAudioEntity : public CAEAudioEntity
     CAETwinLoopSoundEntity m_RadioTuneSound;
     CAETwinLoopSoundEntity m_RadioTuneSoundInPause;
 public:
-    CAEFrontendAudioEntity();
-    ~CAEFrontendAudioEntity();
+    CAEFrontendAudioEntity() {}
+    ~CAEFrontendAudioEntity() {}
     void Initialise();
     void Terminate();
     void Reset();

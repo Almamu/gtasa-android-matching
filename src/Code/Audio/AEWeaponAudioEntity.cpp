@@ -1,0 +1,913 @@
+#include "AEWeaponAudioEntity.h"
+#include "AEAudioEnvironment.h"
+#include "AEAudioHardware.h"
+#include "AEAudioUtility.h"
+#include "AESoundManager.h"
+#include "AudioEngine.h"
+#include "../Core/Game.h"
+#include "../Core/Timer.h"
+#include "../Core/player.h"
+#include "../Maths/Maths.h"
+#include "../Peds/Ped.h"
+#include "../Peds/PlayerPed.h"
+#include "../Vehicles/Vehicle.h"
+
+enum eWeaponSoundCategories
+{
+    AE_WEAPON_SOUND_CAT_TAIL = 1,
+    AE_WEAPON_SOUND_CAT_FLAME,
+    AE_WEAPON_SOUND_CAT_SPRAY,
+    AE_WEAPON_SOUND_CAT_EXT,
+    AE_WEAPON_SOUND_CAT_MINIGUN_SPIN,
+    AE_WEAPON_SOUND_CAT_MINIGUN_FIRE,
+    AE_WEAPON_SOUND_CAT_MINIGUN_TAIL,
+    AE_WEAPON_SOUND_CAT_MINIGUN_STOP,
+    AE_WEAPON_SOUND_CAT_CHAINSAW_IDLE,
+    AE_WEAPON_SOUND_CAT_CHAINSAW_ACTIVE,
+    AE_WEAPON_SOUND_CAT_CHAINSAW_CUTTING,
+    AE_WEAPON_SOUND_CAT_CHAINSAW_STOP,
+    AE_WEAPON_SOUND_CAT_STEALTH_KNIFE_IN,
+    AE_WEAPON_SOUND_CAT_STEALTH_KNIFE_OUT,
+};
+
+float gfWeaponPlaneFrequencyVariations[2] = {1.08f, 1.0f};
+
+enum eMiniGunState
+{
+    AE_WEAPON_MINIGUN_STATE_SPINNING,
+    AE_WEAPON_MINIGUN_STATE_FIRING,
+    AE_WEAPON_MINIGUN_STATE_STOPPING,
+    AE_WEAPON_MINIGUN_STATE_STOPPED,
+};
+
+enum eChainsawState
+{
+    AE_WEAPON_CHAINSAW_STATE_IDLE,
+    AE_WEAPON_CHAINSAW_STATE_ACTIVE,
+    AE_WEAPON_CHAINSAW_STATE_CUTTING,
+    AE_WEAPON_CHAINSAW_STATE_STOPPING,
+    AE_WEAPON_CHAINSAW_STATE_STOPPED,
+};
+
+void CAEWeaponAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
+{
+    float fOldEmittedVolume, fOldRelativeFrequency;
+    Int32 CurrentTimeMs = CTimer::GetTimeInMilliseconds();
+
+    if (PlayTime >= 0)
+    {
+        switch (pSound->GetAudioEvent())
+        {
+        case AE_WEAPON_SOUND_CAT_TAIL:
+            if (CGame::currArea != AREA_MAIN_MAP)
+            {
+                fOldEmittedVolume = pSound->GetEmittedVolume();
+                pSound->SetEmittedVolume(fOldEmittedVolume - 1.0f);
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_FLAME:
+            if (m_nLastFlameThrowerFireTimeMs + 300 < CurrentTimeMs)
+            {
+                pSound->StopSoundAndForget();
+                m_nLastFlameThrowerFireTimeMs = 0;
+            }
+            else
+            {
+                fOldEmittedVolume = pSound->GetEmittedVolume();
+                if (fOldEmittedVolume < m_pAudioEventVolumes[145] - 14.0f)
+                {
+                    float fNewEmittedVolume = fOldEmittedVolume + 2.0f;
+                    float fMaxEmittedVolume = m_pAudioEventVolumes[145] - 14.0f;
+                    pSound->SetEmittedVolume(fNewEmittedVolume < fMaxEmittedVolume ? fNewEmittedVolume
+                                                                                   : fMaxEmittedVolume);
+                }
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_SPRAY:
+            if (m_nLastSprayCanFireTimeMs + 300 < CurrentTimeMs)
+            {
+                pSound->StopSoundAndForget();
+                m_nLastSprayCanFireTimeMs = 0;
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_EXT:
+            if (m_nLastFireExtFireTimeMs + 300 < CurrentTimeMs)
+            {
+                pSound->StopSoundAndForget();
+                m_nLastFireExtFireTimeMs = 0;
+            }
+            else
+            {
+                fOldRelativeFrequency = pSound->GetRelativeFrequency();
+                if (fOldRelativeFrequency < 0.85f)
+                {
+                    float fNewRelativeFrequency = fOldRelativeFrequency + 0.01f;
+                    pSound->SetRelativeFrequency(fNewRelativeFrequency < 0.85f ? fNewRelativeFrequency : 0.85f);
+                }
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_MINIGUN_SPIN:
+            if (m_nLastMiniGunFireTimeMs + 300 < CurrentTimeMs)
+                PlayMiniGunStopSound((CPhysical *)pSound->GetpPhysicalEntity());
+            if (m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_SPINNING &&
+                m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_FIRING)
+            {
+                pSound->StopSoundAndForget();
+                m_bMiniGunSpinActive = false;
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_MINIGUN_FIRE:
+            if (m_nLastMiniGunFireTimeMs + 300 < CurrentTimeMs)
+                PlayMiniGunStopSound((CPhysical *)pSound->GetpPhysicalEntity());
+            if (m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_FIRING)
+            {
+                pSound->StopSoundAndForget();
+                m_bMiniGunFireActive = false;
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_MINIGUN_TAIL:
+            if (m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_FIRING)
+            {
+                fOldEmittedVolume = pSound->GetEmittedVolume();
+                if (fOldEmittedVolume > -30.0f)
+                    pSound->SetEmittedVolume(fOldEmittedVolume - 1.5f);
+                else
+                    pSound->StopSoundAndForget();
+            }
+            break;
+        case AE_WEAPON_SOUND_CAT_CHAINSAW_IDLE:
+            if (m_nLastChainsawEventTimeMs + 300 < CurrentTimeMs)
+            {
+                m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_STOPPED;
+                pSound->StopSoundAndForget();
+            }
+            else if (m_nChainsawState != AE_WEAPON_CHAINSAW_STATE_IDLE)
+                pSound->StopSoundAndForget();
+            break;
+        case AE_WEAPON_SOUND_CAT_CHAINSAW_ACTIVE:
+            if (m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_CUTTING)
+            {
+                if (m_nLastChainsawEventTimeMs + 400 < CurrentTimeMs)
+                {
+                    m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_ACTIVE;
+                    m_nLastChainsawEventTimeMs = CurrentTimeMs;
+                }
+                else
+                {
+                    fOldRelativeFrequency = pSound->GetRelativeFrequency();
+                    if (fOldRelativeFrequency > 0.85f)
+                    {
+                        float fNewRelativeFrequency = fOldRelativeFrequency - 0.15f;
+                        pSound->SetRelativeFrequency(fNewRelativeFrequency > 0.85f ? fNewRelativeFrequency : 0.85f);
+                    }
+                }
+            }
+            else if (m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_ACTIVE)
+            {
+                fOldRelativeFrequency = pSound->GetRelativeFrequency();
+                if (fOldRelativeFrequency < 1.0f)
+                {
+                    float fNewRelativeFrequency = fOldRelativeFrequency + 0.03f;
+                    pSound->SetRelativeFrequency(fNewRelativeFrequency < 1.0f ? fNewRelativeFrequency : 1.0f);
+                }
+                if (m_nLastChainsawEventTimeMs + 300 < CurrentTimeMs)
+                    PlayChainsawStopSound((CPhysical *)pSound->GetpPhysicalEntity());
+            }
+            else
+                pSound->StopSoundAndForget();
+            break;
+        case AE_WEAPON_SOUND_CAT_CHAINSAW_STOP:
+            if (PlayTime > 1000 && m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_STOPPING)
+                m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_IDLE;
+            break;
+        case AE_WEAPON_SOUND_CAT_STEALTH_KNIFE_IN:
+            if ((Int32)pSound->GetClientVariable() + 820 < CurrentTimeMs)
+                pSound->SetRelativeFrequency(0.84f);
+            break;
+        case AE_WEAPON_SOUND_CAT_STEALTH_KNIFE_OUT:
+            if ((Int32)pSound->GetClientVariable() + 2200 < CurrentTimeMs)
+                pSound->SetRelativeFrequency(1.0f);
+            break;
+        default:
+            fOldEmittedVolume = pSound->GetEmittedVolume();
+            if (fOldEmittedVolume > 0.0f)
+            {
+                float fNewEmittedVolume = fOldEmittedVolume - 2.5f;
+                pSound->SetEmittedVolume(fNewEmittedVolume > 0.0f ? fNewEmittedVolume : 0.0f);
+            }
+            break;
+        }
+    }
+    else if (PlayTime == -1)
+    {
+        if (pSound == m_pFlameThrowerIdleGasLoopSound)
+            m_pFlameThrowerIdleGasLoopSound = NULL;
+        else if (pSound->GetAudioEvent() == AE_WEAPON_SOUND_CAT_MINIGUN_STOP &&
+                 m_nMiniGunState == AE_WEAPON_MINIGUN_STATE_STOPPING)
+            m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_STOPPED;
+    }
+}
+
+void CAEWeaponAudioEntity::Initialise()
+{
+    m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_STOPPED;
+    m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_STOPPED;
+
+    if (!AudioEngine.IsLoadingTuneActive())
+        AEAudioHardware.LoadSoundBank(143, 5);
+}
+
+void CAEWeaponAudioEntity::Terminate()
+{
+    AESoundManager.CancelSoundsOwnedByAudioEntity(this, true);
+}
+
+void CAEWeaponAudioEntity::Reset()
+{
+    AESoundManager.CancelSoundsOwnedByAudioEntity(this, true);
+    m_nLastFlameThrowerFireTimeMs = 0;
+    m_nLastSprayCanFireTimeMs = 0;
+    m_nLastFireExtFireTimeMs = 0;
+    m_nLastMiniGunFireTimeMs = 0;
+    m_nLastChainsawEventTimeMs = 0;
+    m_nLastGunFireTimeMs = 0;
+    m_pFlameThrowerIdleGasLoopSound = NULL;
+    m_bMiniGunFireActive = false;
+    m_bMiniGunSpinActive = false;
+    m_nLastWeaponPlaneFrequencyIndex = 0;
+}
+
+void CAEWeaponAudioEntity::WeaponFire(eWeaponType WeaponType, CPhysical *pParentPhysical, tAudioEvent AudioEvent)
+{
+    if (pParentPhysical)
+    {
+        switch (WeaponType)
+        {
+        case WEAPONTYPE_PISTOL:
+            PlayGunSounds(pParentPhysical, 52, 53, 6, 7, 8, AudioEvent, 0.0f, 1.41421f, 1.0f);
+            break;
+        case WEAPONTYPE_DESERT_EAGLE:
+            PlayGunSounds(pParentPhysical, 52, 53, 6, 7, 8, AudioEvent, 0.0f, 0.94387f, 1.0f);
+            break;
+        case WEAPONTYPE_PISTOL_SILENCED:
+            PlayGunSounds(pParentPhysical, 76, 77, 24, 24, -1, AudioEvent, -7.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_AK47:
+        case WEAPONTYPE_M4:
+            PlayGunSounds(pParentPhysical, 33, 53, 3, 4, 5, AudioEvent, 0.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_MICRO_UZI:
+            PlayGunSounds(pParentPhysical, 29, 30, 0, 1, 2, AudioEvent, 0.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_TEC9:
+            PlayGunSounds(pParentPhysical, 29, 30, 0, 1, 2, AudioEvent, 0.0f, 1.25992f, 1.0f);
+            break;
+        case WEAPONTYPE_MP5:
+            PlayGunSounds(pParentPhysical, 29, 30, 17, 18, 2, AudioEvent, 0.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_SNIPERRIFLE:
+            PlayGunSounds(pParentPhysical, 52, 53, 26, 27, 23, AudioEvent, 0.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_COUNTRYRIFLE:
+            PlayGunSounds(pParentPhysical, 52, 53, 26, 27, 23, AudioEvent, 0.0f, 0.89f, 1.0f);
+            break;
+        case WEAPONTYPE_SHOTGUN:
+        case WEAPONTYPE_SPAS12_SHOTGUN:
+            PlayGunSounds(pParentPhysical, 73, 74, 21, 22, 23, AudioEvent, 0.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_SAWNOFF_SHOTGUN:
+            PlayGunSounds(pParentPhysical, 73, 74, 21, 22, 23, AudioEvent, 0.0f, 0.7937f, 0.93f);
+            break;
+        case WEAPONTYPE_FLAMETHROWER:
+            if (m_nLastFlameThrowerFireTimeMs == 0)
+                PlayFlameThrowerSounds(pParentPhysical, 83, 26, AudioEvent, -14.0f, 1.0f);
+            m_nLastFlameThrowerFireTimeMs = CTimer::GetTimeInMilliseconds();
+            break;
+        case WEAPONTYPE_SPRAYCAN:
+            if (m_nLastSprayCanFireTimeMs == 0)
+                PlayWeaponLoopSound(pParentPhysical, 28, AudioEvent, -20.0f, 1.0f, AE_WEAPON_SOUND_CAT_SPRAY);
+            m_nLastSprayCanFireTimeMs = CTimer::GetTimeInMilliseconds();
+            break;
+        case WEAPONTYPE_EXTINGUISHER:
+            if (m_nLastFireExtFireTimeMs == 0)
+                PlayWeaponLoopSound(pParentPhysical, 9, AudioEvent, -20.0f, 0.7937f, AE_WEAPON_SOUND_CAT_EXT);
+            m_nLastFireExtFireTimeMs = CTimer::GetTimeInMilliseconds();
+            break;
+        case WEAPONTYPE_CAMERA:
+            PlayCameraSound(pParentPhysical, AudioEvent, -14.0f);
+            break;
+        case WEAPONTYPE_DETONATOR:
+            PlayGunSounds(pParentPhysical, 49, -1, -1, -1, -1, AudioEvent, -14.0f, 1.0f, 1.0f);
+            break;
+        case WEAPONTYPE_MINIGUN:
+            PlayMiniGunFireSounds(pParentPhysical, AudioEvent);
+            break;
+        case WEAPONTYPE_NIGHTVISION:
+        case WEAPONTYPE_INFRARED:
+            PlayGoggleSound(64, AudioEvent);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void CAEWeaponAudioEntity::WeaponReload(eWeaponType WeaponType, CPhysical *pParentPhysical, tAudioEvent AudioEvent)
+{
+    short SoundID;
+    float fVolumeOffsetdB, fEventVolume;
+
+    if (pParentPhysical == NULL)
+        return;
+
+    if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+    {
+        if (!AudioEngine.IsLoadingTuneActive())
+            AEAudioHardware.LoadSoundBank(143, 5);
+        return;
+    }
+
+    switch (WeaponType)
+    {
+    case WEAPONTYPE_PISTOL:
+    case WEAPONTYPE_PISTOL_SILENCED:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 55 : 66;
+        break;
+    case WEAPONTYPE_DESERT_EAGLE:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 55 : 51;
+        break;
+    case WEAPONTYPE_AK47:
+    case WEAPONTYPE_M4:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 31 : 32;
+        break;
+    case WEAPONTYPE_MICRO_UZI:
+    case WEAPONTYPE_MP5:
+    case WEAPONTYPE_TEC9:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 84 : 85;
+        break;
+    case WEAPONTYPE_SNIPERRIFLE:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 55 : 32;
+        break;
+    case WEAPONTYPE_COUNTRYRIFLE:
+        if (AudioEvent != 146)
+            return;
+        fVolumeOffsetdB = -6.0f;
+        SoundID = 32;
+        break;
+    case WEAPONTYPE_SHOTGUN:
+    case WEAPONTYPE_SPAS12_SHOTGUN:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 71 : 72;
+        break;
+    case WEAPONTYPE_SAWNOFF_SHOTGUN:
+        fVolumeOffsetdB = 0.0f;
+        SoundID = AudioEvent == 146 ? 69 : 70;
+        break;
+    default:
+        return;
+    }
+
+    fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
+
+    ScratchSound.Initialise(5, SoundID, this, pParentPhysical->GetPosition(), fEventVolume, 0.66f, 1.0f, 1.0f, 0, 0x80,
+                            0.0f, 0);
+    ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+    AESoundManager.RequestNewSound(&ScratchSound);
+}
+
+void CAEWeaponAudioEntity::PlayFlameThrowerIdleGasLoop(CPhysical *pParentPhysical)
+{
+    if (m_pFlameThrowerIdleGasLoopSound == NULL)
+    {
+        ScratchSound.Initialise(5, 10, this, pParentPhysical->GetPosition(), m_pAudioEventVolumes[158], 0.66f, 1.0f,
+                                1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        m_pFlameThrowerIdleGasLoopSound = AESoundManager.RequestNewSound(&ScratchSound);
+    }
+}
+
+void CAEWeaponAudioEntity::StopFlameThrowerIdleGasLoop()
+{
+    if (m_pFlameThrowerIdleGasLoopSound)
+    {
+        m_pFlameThrowerIdleGasLoopSound->StopSoundAndForget();
+        m_pFlameThrowerIdleGasLoopSound = NULL;
+    }
+}
+
+void CAEWeaponAudioEntity::ReportChainsawEvent(CPhysical *pParentPhysical, tAudioEvent AudioEvent)
+{
+    float fEventVolume;
+
+    if (!AEAudioHardware.IsSoundBankLoaded(36, 40))
+    {
+        if (AESoundManager.AreSoundsPlayingInBankSlot(40))
+            AESoundManager.CancelSoundsInBankSlot(40, false);
+        AEAudioHardware.LoadSoundBank(36, 40);
+        return;
+    }
+
+    if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetHoldingTask())
+        return;
+
+    fEventVolume = m_pAudioEventVolumes[AudioEvent];
+
+    switch (AudioEvent)
+    {
+    case 153:
+        if (m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_STOPPED || m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_IDLE)
+        {
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(AE_WEAPON_SOUND_CAT_CHAINSAW_IDLE, this))
+            {
+                ScratchSound.Initialise(40, 1, this, pParentPhysical->GetPosition(), fEventVolume, 0.66f, 1.0f, 0.0f, 0,
+                                        0x84, 0.0f, 0);
+                ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+                ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_CHAINSAW_IDLE);
+                AESoundManager.RequestNewSound(&ScratchSound);
+            }
+            m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_IDLE;
+            m_nLastChainsawEventTimeMs = CTimer::GetTimeInMilliseconds();
+        }
+        break;
+    case 154:
+        if (m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_IDLE || m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_ACTIVE ||
+            m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_STOPPING)
+        {
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(AE_WEAPON_SOUND_CAT_CHAINSAW_ACTIVE, this))
+            {
+                ScratchSound.Initialise(40, 0, this, pParentPhysical->GetPosition(), fEventVolume, 1.25f, 1.0f, 0.0f, 0,
+                                        0x84, 0.0f, 0);
+                ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+                ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_CHAINSAW_ACTIVE);
+                AESoundManager.RequestNewSound(&ScratchSound);
+            }
+            m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_ACTIVE;
+            m_nLastChainsawEventTimeMs = CTimer::GetTimeInMilliseconds();
+        }
+        break;
+    case 155:
+        if (m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_ACTIVE || m_nChainsawState == AE_WEAPON_CHAINSAW_STATE_CUTTING)
+        {
+            m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_CUTTING;
+            m_nLastChainsawEventTimeMs = CTimer::GetTimeInMilliseconds();
+        }
+        break;
+    }
+}
+
+void CAEWeaponAudioEntity::ReportStealthKill(eWeaponType WeaponType, CPhysical *pParentPhysical, tAudioEvent AudioEvent)
+{
+    float fEventVolume;
+
+    if (WeaponType == WEAPONTYPE_KNIFE)
+    {
+        if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+        {
+            if (!AudioEngine.IsLoadingTuneActive())
+                AEAudioHardware.LoadSoundBank(143, 5);
+            return;
+        }
+
+        fEventVolume = m_pAudioEventVolumes[AudioEvent];
+
+        ScratchSound.Initialise(5, 81, this, pParentPhysical->GetPosition(), fEventVolume - 6.0f, 1.0f, 0.0f, 1.0f, 0,
+                                0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_STEALTH_KNIFE_IN);
+        ScratchSound.SetClientVariable(CTimer::GetTimeInMilliseconds());
+        AESoundManager.RequestNewSound(&ScratchSound);
+
+        if (!AEAudioHardware.IsSoundBankLoaded(39, 2))
+        {
+            if (!AudioEngine.IsLoadingTuneActive())
+                AEAudioHardware.LoadSoundBank(39, 2);
+            return;
+        }
+
+        ScratchSound.Initialise(2, 47, this, pParentPhysical->GetPosition(), fEventVolume, 1.0f, 0.0f, 1.0f, 0, 0x84,
+                                0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_STEALTH_KNIFE_OUT);
+        ScratchSound.SetClientVariable(CTimer::GetTimeInMilliseconds());
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+}
+
+void CAEWeaponAudioEntity::PlayGunSounds(CPhysical *pParentPhysical, Int16 DryFireID, Int16 SubID, Int16 MainLeftID,
+                                         Int16 MainRightID, Int16 TailID, tAudioEvent AudioEvent, float fVolumeOffsetdB,
+                                         float fPrimaryFrequencyScalingFactor, float fTailFrequencyScalingFactor)
+{
+    Int8 WeaponPlaneFrequencyIndex;
+    float fEventVolume, fDistance, fNormalisedDistance, fDistanceRatio, fStereoVolumeRatio;
+    float fMonoVolumeRatio, fStereoShotVolume, fMonoShotVolume;
+    float fShotFrequencyScalingFactor, fFrequencyScalingFactorL, fFrequencyScalingFactorR;
+    float fRolloffFactor, fTailVolume;
+    CVector vLeft(-1.0f, 0.0f, 0.0f);
+    CVector vRight(1.0f, 0.0f, 0.0f);
+    CVector vRelativePosition;
+
+    if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+    {
+        if (!AudioEngine.IsLoadingTuneActive())
+            AEAudioHardware.LoadSoundBank(143, 5);
+        return;
+    }
+
+    UInt32 CurrentTimeMs = CTimer::GetTimeInMilliseconds();
+    if (CurrentTimeMs < m_nLastGunFireTimeMs + 25)
+        return;
+    m_nLastGunFireTimeMs = CurrentTimeMs;
+
+    fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
+
+    if (AudioEvent == 149)
+    {
+        WeaponPlaneFrequencyIndex = (m_nLastWeaponPlaneFrequencyIndex + 1) % 2;
+        m_nLastWeaponPlaneFrequencyIndex = WeaponPlaneFrequencyIndex;
+        fPrimaryFrequencyScalingFactor =
+            gfWeaponPlaneFrequencyVariations[WeaponPlaneFrequencyIndex] * 0.7937f * fPrimaryFrequencyScalingFactor;
+        fRolloffFactor = 1.6f;
+    }
+    else
+    {
+        fRolloffFactor = AudioEvent == 152 ? 1.8f : 1.0f;
+        if (AudioEvent == 152)
+            fPrimaryFrequencyScalingFactor *= 0.7937f;
+    }
+
+    if (DryFireID != -1)
+    {
+        ScratchSound.Initialise(5, DryFireID, this, pParentPhysical->GetPosition(), fEventVolume,
+                                0.66f * fRolloffFactor, fPrimaryFrequencyScalingFactor, 1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        if (AudioEvent == 152 || AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_FIRE);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    if (SubID != -1)
+    {
+        ScratchSound.Initialise(5, SubID, this, pParentPhysical->GetPosition(), fEventVolume, 0.9f * fRolloffFactor,
+                                fPrimaryFrequencyScalingFactor, 1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        if (AudioEvent == 152 || AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_FIRE);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    fStereoShotVolume = -100.0f;
+    fMonoShotVolume = fEventVolume;
+    if (AudioEvent != 149 && AudioEvent != 152)
+    {
+        CAEAudioEnvironment::GetPositionRelativeToCamera(&vRelativePosition, pParentPhysical);
+        fDistance = vRelativePosition.Magnitude();
+        fNormalisedDistance = fDistance / (1.25f * fRolloffFactor);
+
+        if (fNormalisedDistance <= 5.0f / fRolloffFactor)
+        {
+            fMonoShotVolume = fEventVolume - 3.0f;
+            fStereoShotVolume = fMonoShotVolume + CAEAudioEnvironment::GetDistanceAttenuation(fNormalisedDistance);
+        }
+        else if (fNormalisedDistance < 12.0f / fRolloffFactor)
+        {
+            fDistanceRatio =
+                (12.0f / fRolloffFactor - fNormalisedDistance) / (12.0f / fRolloffFactor - 5.0f / fRolloffFactor);
+            fStereoVolumeRatio = fDistanceRatio * 0.7071f;
+            fMonoVolumeRatio = (1.0f - fDistanceRatio) * (1.0f - 0.7071f) + 0.7071f;
+            fStereoShotVolume = fEventVolume + 20.0f * CMaths::Log10(fStereoVolumeRatio);
+            fStereoShotVolume += CAEAudioEnvironment::GetDistanceAttenuation(fNormalisedDistance);
+            fMonoShotVolume = fEventVolume + 20.0f * CMaths::Log10(fMonoVolumeRatio);
+        }
+    }
+
+    fShotFrequencyScalingFactor =
+        fPrimaryFrequencyScalingFactor * (CAEAudioUtility::GetRandomNumberInRange(-0.02f, 0.02f) + 1.0f);
+
+    if (MainLeftID != -1)
+    {
+        ScratchSound.Initialise(5, MainLeftID, this, vLeft, fStereoShotVolume, 1.25f * fRolloffFactor,
+                                fShotFrequencyScalingFactor, 1.0f, 0, 0x1005, 0.0f, 0);
+        if (AudioEvent == 152 || AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_FIRE);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    if (MainRightID != -1)
+    {
+        ScratchSound.Initialise(5, MainRightID, this, vRight, fStereoShotVolume, 1.25f * fRolloffFactor,
+                                fShotFrequencyScalingFactor, 1.0f, 0, 0x1005, 0.0f, 0);
+        if (AudioEvent == 152 || AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_FIRE);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    if (MainLeftID != -1)
+    {
+        ScratchSound.Initialise(5, MainLeftID, this, pParentPhysical->GetPosition(), fMonoShotVolume,
+                                1.25f * fRolloffFactor, fShotFrequencyScalingFactor, 1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        if (AudioEvent == 152 || AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_FIRE);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    if (MainRightID != -1)
+    {
+        ScratchSound.Initialise(5, MainRightID, this, pParentPhysical->GetPosition(), fMonoShotVolume,
+                                1.25f * fRolloffFactor, fShotFrequencyScalingFactor, 1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        if (AudioEvent == 152 || AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_FIRE);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    if (TailID != -1 && AudioEvent != 149 && AudioEvent != 152)
+    {
+        if (CAEAudioUtility::ResolveProbability(0.5f))
+        {
+            fFrequencyScalingFactorL = fTailFrequencyScalingFactor * 1.18921f;
+            fFrequencyScalingFactorR = fTailFrequencyScalingFactor;
+        }
+        else
+        {
+            fFrequencyScalingFactorL = fTailFrequencyScalingFactor;
+            fFrequencyScalingFactorR = fTailFrequencyScalingFactor * 1.18921f;
+        }
+
+        CAEAudioEnvironment::GetPositionRelativeToCamera(&vRelativePosition, pParentPhysical);
+        fRolloffFactor *= 3.5f;
+        fNormalisedDistance = vRelativePosition.Magnitude() / fRolloffFactor;
+        fTailVolume = fEventVolume - 20.0f + CAEAudioEnvironment::GetDistanceAttenuation(fNormalisedDistance);
+        fTailVolume = fTailVolume < 0.0f ? fTailVolume : 0.0f;
+
+        ScratchSound.Initialise(5, TailID, this, vLeft, fTailVolume, fRolloffFactor, fFrequencyScalingFactorL, 1.0f, 0,
+                                0x1405, 0.0f, 0);
+        if (AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_TAIL);
+        else
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_TAIL);
+        AESoundManager.RequestNewSound(&ScratchSound);
+
+        ScratchSound.Initialise(5, TailID, this, vRight, fTailVolume, fRolloffFactor, fFrequencyScalingFactorR, 1.0f, 0,
+                                0x1405, 0.0f, 0);
+        if (AudioEvent == 150)
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_TAIL);
+        else
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_TAIL);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+}
+
+void CAEWeaponAudioEntity::PlayFlameThrowerSounds(CPhysical *pParentPhysical, Int16 DryFireID, Int16 FlameID,
+                                                  tAudioEvent AudioEvent, float fVolumeOffsetdB,
+                                                  float fFrequencyScalingFactor)
+{
+    float fEventVolume;
+    CVector vLeft(-1.0f, 0.0f, 0.0f);
+    CVector vRight(1.0f, 0.0f, 0.0f);
+
+    if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+    {
+        if (!AudioEngine.IsLoadingTuneActive())
+            AEAudioHardware.LoadSoundBank(143, 5);
+        return;
+    }
+
+    fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
+
+    if (DryFireID != -1)
+    {
+        ScratchSound.Initialise(5, DryFireID, this, pParentPhysical->GetPosition(), fEventVolume - 6.0f, 0.66f,
+                                fFrequencyScalingFactor, 1.0f, 0, 0x84, 0.02f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    if (!AEAudioHardware.IsSoundBankLoaded(138, 19))
+    {
+        AEAudioHardware.LoadSoundBank(138, 19);
+        return;
+    }
+
+    if (FlameID != -1)
+    {
+        ScratchSound.Initialise(19, FlameID, this, pParentPhysical->GetPosition(), fEventVolume - 20.0f, 2.0f,
+                                fFrequencyScalingFactor * 0.7937f, 1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_FLAME);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+}
+
+void CAEWeaponAudioEntity::PlayWeaponLoopSound(CPhysical *pParentPhysical, Int16 LoopSoundID, tAudioEvent AudioEvent,
+                                               float fVolumeOffsetdB, float fFrequencyScalingFactor, int SoundCategory)
+{
+    float fEventVolume;
+
+    if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+    {
+        if (!AudioEngine.IsLoadingTuneActive())
+            AEAudioHardware.LoadSoundBank(143, 5);
+        return;
+    }
+
+    fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
+
+    ScratchSound.Initialise(5, LoopSoundID, this, pParentPhysical->GetPosition(), fEventVolume, 1.0f,
+                            fFrequencyScalingFactor, 1.0f, 0, 0xa4, 0.0f, 0);
+    ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+    ScratchSound.SetAudioEvent(SoundCategory);
+    AESoundManager.RequestNewSound(&ScratchSound);
+}
+
+void CAEWeaponAudioEntity::PlayCameraSound(CPhysical *pParentPhysical, tAudioEvent AudioEvent, float fVolumeOffsetdB)
+{
+    float fEventVolume;
+
+    if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+    {
+        if (!AudioEngine.IsLoadingTuneActive())
+            AEAudioHardware.LoadSoundBank(143, 5);
+        return;
+    }
+
+    fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
+
+    ScratchSound.Initialise(5, 45, this, pParentPhysical->GetPosition(), fEventVolume, 0.66f, 1.0f, 1.0f, 0, 0x90, 0.0f,
+                            0);
+    ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+    AESoundManager.RequestNewSound(&ScratchSound);
+}
+
+void CAEWeaponAudioEntity::PlayMiniGunFireSounds(CPhysical *pParentPhysical, tAudioEvent AudioEvent)
+{
+    float fFrequencyScalingFactor, fRolloffFactor, fEventVolume;
+
+    switch (AudioEvent)
+    {
+    case 145:
+    case 150:
+        if (!m_bMiniGunFireActive)
+        {
+            PlayGunSounds(pParentPhysical, 15, 16, 11, 12, 13, 150, 0.0f, 1.0f, 1.0f);
+            m_bMiniGunFireActive = true;
+        }
+        m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_FIRING;
+        break;
+    case 149:
+        if (!m_bMiniGunFireActive)
+        {
+            PlayGunSounds(pParentPhysical, 15, 16, 11, 12, 13, 152, 0.0f, 1.0f, 1.0f);
+            m_bMiniGunFireActive = true;
+        }
+        m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_FIRING;
+        break;
+    case 151:
+        if (!m_bMiniGunSpinActive)
+        {
+            if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+            {
+                if (!AudioEngine.IsLoadingTuneActive())
+                    AEAudioHardware.LoadSoundBank(143, 5);
+                return;
+            }
+
+            fEventVolume = m_pAudioEventVolumes[151];
+            fRolloffFactor = 0.66f;
+            fFrequencyScalingFactor = 1.0f;
+
+            ScratchSound.Initialise(5, 14, this, pParentPhysical->GetPosition(), fEventVolume, fRolloffFactor,
+                                    fFrequencyScalingFactor, 0.0f, 0, 0x84, 0.0f, 0);
+            ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+            ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_SPIN);
+            AESoundManager.RequestNewSound(&ScratchSound);
+
+            m_bMiniGunSpinActive = true;
+        }
+        m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_SPINNING;
+        break;
+    }
+
+    m_nLastMiniGunFireTimeMs = CTimer::GetTimeInMilliseconds();
+}
+
+void CAEWeaponAudioEntity::PlayMiniGunStopSound(CPhysical *pParentPhysical)
+{
+    float fFrequencyScalingFactor, fRolloffFactor, fEventVolume;
+
+    if (pParentPhysical == NULL)
+    {
+        m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_STOPPED;
+        return;
+    }
+
+    if (m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_STOPPING)
+    {
+        if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+        {
+            if (!AudioEngine.IsLoadingTuneActive())
+                AEAudioHardware.LoadSoundBank(143, 5);
+            return;
+        }
+
+        fEventVolume = m_pAudioEventVolumes[157];
+
+        if (pParentPhysical->GetIsTypeVehicle())
+        {
+            if (((CVehicle *)pParentPhysical)->GetVehicleType() == VEHICLE_TYPE_PLANE)
+            {
+                fFrequencyScalingFactor = 0.7937f;
+                fRolloffFactor = 1.188f;
+            }
+            else
+            {
+                fFrequencyScalingFactor = 1.0f;
+                fRolloffFactor = 0.66f;
+            }
+        }
+        else
+        {
+            fFrequencyScalingFactor = 1.0f;
+            fRolloffFactor = 0.66f;
+        }
+
+        ScratchSound.Initialise(5, 63, this, pParentPhysical->GetPosition(), fEventVolume, fRolloffFactor,
+                                fFrequencyScalingFactor, 1.0f, 0, 0x84, 0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_STOP);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    m_nMiniGunState = AE_WEAPON_MINIGUN_STATE_STOPPING;
+}
+
+void CAEWeaponAudioEntity::PlayChainsawStopSound(CPhysical *pParentPhysical)
+{
+    float fEventVolume;
+
+    if (pParentPhysical == NULL)
+    {
+        m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_STOPPED;
+        return;
+    }
+
+    if (!AEAudioHardware.IsSoundBankLoaded(36, 40))
+    {
+        m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_STOPPED;
+        return;
+    }
+
+    if (m_nChainsawState != AE_WEAPON_CHAINSAW_STATE_STOPPING)
+    {
+        fEventVolume = m_pAudioEventVolumes[154];
+
+        ScratchSound.Initialise(40, 2, this, pParentPhysical->GetPosition(), fEventVolume, 0.66f, 1.0f, 1.0f, 0, 0x84,
+                                0.0f, 0);
+        ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
+        ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_CHAINSAW_STOP);
+        AESoundManager.RequestNewSound(&ScratchSound);
+    }
+
+    m_nChainsawState = AE_WEAPON_CHAINSAW_STATE_STOPPING;
+}
+
+void CAEWeaponAudioEntity::PlayGoggleSound(short SoundID, tAudioEvent AudioEvent)
+{
+    float fFrequencyScalingFactorL, fFrequencyScalingFactorR;
+    float fEventVolume = m_pAudioEventVolumes[AudioEvent];
+    CVector vLeft(-1.0f, 0.0f, 0.0f);
+    CVector vRight(1.0f, 0.0f, 0.0f);
+
+    if (!AEAudioHardware.IsSoundBankLoaded(143, 5))
+    {
+        if (!AudioEngine.IsLoadingTuneActive())
+            AEAudioHardware.LoadSoundBank(143, 5);
+        return;
+    }
+
+    if (CAEAudioUtility::ResolveProbability(0.5f))
+    {
+        fFrequencyScalingFactorL = 1.18921f;
+        fFrequencyScalingFactorR = 1.0f;
+    }
+    else
+    {
+        fFrequencyScalingFactorL = 1.0f;
+        fFrequencyScalingFactorR = 1.18921f;
+    }
+
+    ScratchSound.Initialise(5, SoundID, this, vLeft, fEventVolume - 9.0f, 1.0f, fFrequencyScalingFactorL, 1.0f, 0, 0,
+                            0.0f, 0);
+    ScratchSound.SetEnvironment(0x1001);
+    AESoundManager.RequestNewSound(&ScratchSound);
+
+    ScratchSound.Initialise(5, SoundID, this, vRight, fEventVolume - 9.0f, 1.0f, fFrequencyScalingFactorR, 1.0f, 0, 0,
+                            0.0f, 0);
+    ScratchSound.SetEnvironment(0x1001);
+    AESoundManager.RequestNewSound(&ScratchSound);
+}
