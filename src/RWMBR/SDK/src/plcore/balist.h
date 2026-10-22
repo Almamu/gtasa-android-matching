@@ -2,8 +2,15 @@
 
 #include "batype.h"
 
-struct RwSList;
 typedef struct RwSList RwSList;
+
+struct RwSList
+{
+    RwUInt8 *listElements;
+    RwInt32 numElementsFilled;
+    RwInt32 numElementsAlloced;
+    RwInt32 entrySize;
+};
 
 // balist.cpp's functions (RenderWare's singly linked list helpers)
 RwSList *_rwSListCreate(RwInt32 size, RwUInt32 hint);
