@@ -17,3 +17,6 @@ typedef unsigned int (*OSThreadFunction)(void *);
 OSThreadHandle OS_ThreadLaunch(OSThreadFunction function, void *functionData, unsigned int processorAffinity,
                                const char *threadName, int joinable, OSThreadPriority priority);
 void OS_ThreadClose(OSThreadHandle thread);
+void OS_ThreadWait(OSThreadHandle untilFinished);
+// defined in OS_AND/ANDTiming.cpp
+void OS_ThreadSleep(int uS);

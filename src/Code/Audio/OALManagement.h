@@ -145,7 +145,13 @@ public:
         alGetSourcei(sourceId, AL_BYTE_OFFSET, &offset);
         return posOffset + offset;
     }
-    void SetPlaybackPosition(ALuint pos);
+    void SetPlaybackPosition(ALuint pos)
+    {
+        ObtainSource();
+
+        alSourcei(sourceId, AL_BYTE_OFFSET, pos);
+        posOffset = pos;
+    }
     void SetLooping(bool looping)
     {
         ObtainSource();
@@ -153,5 +159,5 @@ public:
         if (type != OST_Preloop)
             alSourcei(sourceId, AL_LOOPING, looping);
     }
-    bool WasStopped() const;
+    bool WasStopped() const { return wasStopped; }
 };
