@@ -17,6 +17,7 @@ public:
 class CPopulation
 {
 public:
+    static void RemovePed(CPed *pPed);
     static Int32 m_AllRandomPedsThisType;
     static int32 ms_nNumCivMale;
     static int32 ms_nNumCivFemale;

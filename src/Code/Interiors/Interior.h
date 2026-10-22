@@ -35,6 +35,9 @@ struct InteriorInfo_t
 
 class Interior_c : public ListItem_c
 {
+    // not in the DWARF (friends never are): the group reads the private tile helpers
+    friend class InteriorGroup_c;
+
 public:
     int32 m_id;
     InteriorGroup_c *m_pInteriorGroup;

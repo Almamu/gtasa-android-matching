@@ -37,6 +37,9 @@ typedef struct
 
 class InteriorManager_c
 {
+    // not in the DWARF (friends never are): the groups read the ped lists
+    friend class InteriorGroup_c;
+
     Interior_c m_interiors[8];
     List_c m_interiorPool;
     InteriorGroup_c m_interiorGroups[8];
