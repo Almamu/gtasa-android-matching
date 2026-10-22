@@ -72,7 +72,11 @@ public:
                const UInt16 imax_delay, const uint8 level, const Bool8 ignore_population_limit);
     void SwitchOff();
     void SwitchOn();
-    void GenerateNumber(UInt16 number_of_cars_to_generate) { GenerateCount = number_of_cars_to_generate; }
+    void GenerateNumber(UInt16 number_of_cars_to_generate)
+    {
+        SwitchOn();
+        GenerateCount = number_of_cars_to_generate;
+    }
     void Process();
     void DoInternalProcessing();
     void SetPlayerHasAlreadyOwnedCar(bool bSet) { bPlayerHasAlreadyOwnedCar = bSet; }

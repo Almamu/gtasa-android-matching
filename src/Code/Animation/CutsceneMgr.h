@@ -1,12 +1,12 @@
 #pragma once
 
 #include "../Core/dma.h"
+#include "../Maths/Vector.h"
 
 class CAnimBlendAssocGroup;
 class CDirectory;
 class CEntity;
 class CObject;
-class CVector;
 struct CutscenePEffect;
 struct CutsceneRemove;
 class FxSystem_c;
@@ -101,7 +101,7 @@ public:
     static void SetCutsceneAnim(const char *pName, CObject *pObject);
     static void SetCutsceneAnimToLoop(const char *pName);
     static void SetHeadAnim(const char *pName, CObject *pObject);
-    static void SetCutsceneOffset(const CVector &offset);
+    static void SetCutsceneOffset(const CVector &offset) { ms_cutsceneOffset = offset; }
     static CVector &GetCutsceneOffset();
     static void BuildCutscenePlayer();
     static void RemoveCutscenePlayer();

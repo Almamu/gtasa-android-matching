@@ -581,7 +581,7 @@ public:
 
 inline CWanted *CPed::GetPlayerWanted() const
 {
-    return m_pPlayerData->m_Wanted;
+    return m_pPlayerData ? m_pPlayerData->m_Wanted : NULL;
 }
 
 // defined in Ped.cpp; which header declares them isn't in the DWARF (this one, unconfirmed)

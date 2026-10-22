@@ -32,6 +32,7 @@ class CRadar
 public:
     static void RemoveRadarSections();
     static void ClearBlip(Int32 BlipIndex);
+    static int32 GetActualBlipArrayIndex(int32 Index);
     static Int16 MapLegendList[250];
     static UInt16 MapLegendCounter;
     static void InitFrontEndMap();

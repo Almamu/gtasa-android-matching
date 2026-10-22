@@ -24,6 +24,7 @@ public:
     static int32 ms_nNumCop;
     static int32 ms_nNumGang[10];
     static int32 ms_nNumDealers;
+    static int32 ms_nTotalMissionPeds;
     static bool m_bDontCreateRandomGangMembers;
     static bool m_bDontCreateRandomCops;
     static bool bInPoliceStation;
@@ -45,6 +46,11 @@ public:
                                           bool bTestForUsedOccupations, bool bAtAttractor, char *pAttractorScriptName);
     static int32 ChooseGangOccupation(int32 gang);
     static Int32 PickGangCar(Int32 Gang);
+    static Int32 NumberOfPedsInUseInterior;
+    static void ManageAllPopulation();
+    static void RemoveAllRandomPeds();
+    static void CreateWaitingCoppers(CVector SpawnCoors, float SpawnOrientation);
+    static void PopulateInterior(Int32 NumPeds, CVector Coors);
 };
 
 // the bodies are from their inlined copies (CGangs::ChooseGangPedModel)
