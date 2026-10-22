@@ -41,7 +41,16 @@ protected:
 public:
     CTaskSimpleGoTo(const int, const CVector &, const float);
     virtual ~CTaskSimpleGoTo();  // vtable 0
-    void SetTarget(const CVector &vTarget, const float fTargetRadius, const bool bForce);
+    void SetTarget(const CVector &vTarget, const float fTargetRadius, const bool bForce)
+    {
+        if (bForce || m_vTarget != vTarget || m_fTargetRadius != fTargetRadius)
+        {
+            m_vTarget = vTarget;
+            m_fTargetRadius = fTargetRadius;
+            m_TargetSideFlags = 0;
+            m_bNewTarget = true;
+        }
+    }
     void SetTargetRadius(float r);
     void SetMoveState(const int iMoveState);
     const CVector &GetTarget() const { return m_vTarget; }
@@ -478,7 +487,11 @@ private:
     CTaskTimer m_timer;
     int m_iMinNextScanTime;
 public:
-    CTaskComplexWanderStandard(const int, const UINT8, const bool);
+    CTaskComplexWanderStandard(const int iMoveState, const UINT8 iDir, const bool bWanderSensibly = true)
+        : CTaskComplexWander(iMoveState, iDir, bWanderSensibly, ms_fTargetRadius),
+          m_iMinNextScanTime(0)
+    {
+    }
     virtual ~CTaskComplexWanderStandard();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetWanderType() const;  // vtable 13

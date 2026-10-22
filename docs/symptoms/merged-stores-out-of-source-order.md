@@ -7,3 +7,7 @@ puts the bitfield clears or the byte member after the others.
 
 A chained assignment stores right to left: `m_red = m_green = m_blue = 0.6f` stores `m_blue` first, then merges red and
 green into one `strd`, which is what `Fx_c::AddBulletImpact` has; three separate assignments merged the other way.
+
+The same in an inlined base constructor: `CTaskComplexPartner`'s `m_abortTask = false` had to come before
+`m_state`/`m_firstToTarget` (line table: after them) for the derived `Clone`s that pass a constant `fineTune`, where
+`m_abortTask` and `m_fineTune` merge into one `strh`; the out-of-line constructors matched either way.
