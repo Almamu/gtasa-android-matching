@@ -44,6 +44,7 @@ public:
                                           Int32 AvoidThisOccupation, Int32 compatibleWithThisPedStat, bool bOnlyOnFoots,
                                           bool bTestForUsedOccupations, bool bAtAttractor, char *pAttractorScriptName);
     static int32 ChooseGangOccupation(int32 gang);
+    static Int32 PickGangCar(Int32 Gang);
 };
 
 // the bodies are from their inlined copies (CGangs::ChooseGangPedModel)

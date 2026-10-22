@@ -54,6 +54,7 @@ public:
     static void ClearBlipForEntity(eBlipType BlpType, Int32 IndexInPool);
     static void ChangeBlipColour(int32 nIndex, UInt32 nNewColour);
     static void ChangeBlipScale(int32 nIndex, int32 NewScale);
+    static void ChangeBlipDisplay(int32 nIndex, eBlipDisplay NewDisplay);
     static void Draw3dMarkers();
     static void DrawMap();
     static void DrawBlips(float circleSize);

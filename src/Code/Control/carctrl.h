@@ -3,6 +3,8 @@
 
 #include "../Core/dma.h"
 
+class CAutomobile;
+class CNodeAddress;
 class CVector;
 class CVehicle;
 
@@ -24,4 +26,10 @@ public:
     static float FindSpeedMultiplierWithSpeedFromNodes(Int8 SpeedFromNodes);
     static void SetUpDriverAndPassengersForVehicle(CVehicle *pNewVehicle, Int32 CarRating, Int32 MinPassengers,
                                                    bool bMustBeMale, bool bCriminal, Int32 MaxPassengers);
+    static CVehicle *CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bool8 bAddToMissionCleanup);
+    static CAutomobile *GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVector TargetCoors);
+    static bool GenerateCarCreationCoors2(CVector Center, float DirectionX, float DirectionY, float RequiredDotProduct,
+                                          bool bRequiredInside, float CreationDistOnScreen, float CreationDistOffScreen,
+                                          CVector *pResult, CNodeAddress *pFromNode, CNodeAddress *pToNode,
+                                          float *pFraction, bool bIgnoreSwitchedOff, bool bNoWater);
 };
