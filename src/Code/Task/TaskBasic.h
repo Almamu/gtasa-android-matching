@@ -19,6 +19,16 @@ class CTaskUtilityLineUpPedWithCar;
 class CVehicle;
 class IKChain_c;
 
+class CTaskSimpleNone : public CTaskSimple
+{
+public:
+    CTaskSimpleNone() {}
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+};
+
 class CTaskSimpleStandStill : public CTaskSimple
 {
 public:
@@ -229,4 +239,31 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     bool AddTask(CTask *pTask);
+};
+
+class CTaskComplexBeInGroup : public CTaskComplex
+{
+    int m_iGroupID;
+    bool m_bIsLeader;
+    CPed *m_pPed;
+    const CTask *m_pTaskMainGroup;
+    int m_iTaskMainGroupType;
+    const CTask *m_pTaskSecondaryGroup;
+    int m_iTaskSecondaryGroupSlot;
+public:
+    CTaskComplexBeInGroup(const int, const bool);
+    virtual ~CTaskComplexBeInGroup();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    int GetGroupID() const { return m_iGroupID; }
+    bool IsLeader() const;
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *MonitorMainGroupTask(CPed *pPed);
+    void MonitorSecondaryGroupTask(CPed *pPed);
 };
