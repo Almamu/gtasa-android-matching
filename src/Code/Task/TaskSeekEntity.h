@@ -4,6 +4,8 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../Maths/Vector2D.h"
+#include "../Core/Entity.h"
+#include "../Peds/Ped.h"
 #include "Task.h"
 #include "TaskTimer.h"
 
@@ -25,8 +27,8 @@ class CVector2D;
 class CEntitySeekPosCalculator
 {
 public:
-    CEntitySeekPosCalculator();
-    ~CEntitySeekPosCalculator();
+    CEntitySeekPosCalculator() {}
+    ~CEntitySeekPosCalculator() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
     static int GetSeekType();
 };
@@ -56,10 +58,16 @@ class CEntitySeekPosCalculatorXYOffset : public CEntitySeekPosCalculator
 {
     CVector m_vOffset;
 public:
-    CEntitySeekPosCalculatorXYOffset();
-    CEntitySeekPosCalculatorXYOffset(const CVector &);
-    ~CEntitySeekPosCalculatorXYOffset();
-    void SetOffset(CVector offset);
+    CEntitySeekPosCalculatorXYOffset()
+        : m_vOffset(0.0f, 0.0f, 0.0f)
+    {
+    }
+    CEntitySeekPosCalculatorXYOffset(const CVector &vOffset)
+        : m_vOffset(vOffset)
+    {
+    }
+    ~CEntitySeekPosCalculatorXYOffset() {}
+    void SetOffset(CVector offset) { m_vOffset = offset; }
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
     static int GetSeekType();
 };
@@ -115,9 +123,34 @@ public:
     static const float ms_fSlowDownDistance;
     static const float ms_fFollowNodeThresholdHeightChange;
     static const float ms_fGoToPointDistance;
-    CTaskComplexSeekEntity(CEntity *, const int, const int, const float, const float, const float, const bool8,
-                           const bool8);
-    virtual ~CTaskComplexSeekEntity();  // vtable 0
+    CTaskComplexSeekEntity(CEntity *pEntity, const int iMaxSeekTime, const int iPeriod, const float fTargetRadius,
+                           const float fSlowDownDistance, const float fFollowNodeThresholdHeightChange,
+                           const bool8 bPlayTiredAnim, const bool8 bFaceEntityWhenDone)
+        : m_pEntity(pEntity),
+          m_iMaxSeekTime(iMaxSeekTime),
+          m_iPeriod(iPeriod),
+          m_fTargetRadius(fTargetRadius),
+          m_fSlowDownDistance(fSlowDownDistance),
+          m_fGoToPointDistance(0.0f),
+          m_fFollowNodeThresholdHeightChange(fFollowNodeThresholdHeightChange),
+          m_bPlayTiredAnim(bPlayTiredAnim),
+          m_bFaceEntityWhenDone(bFaceEntityWhenDone),
+          m_bAchievedSeekEntity(false),
+          m_bTrackingEntity(false)
+    {
+        m_iMoveState = PEDMOVE_RUN;
+        if (m_pEntity)
+        {
+            m_pEntity->RegisterReference(&m_pEntity);
+        }
+    }
+    virtual ~CTaskComplexSeekEntity()
+    {
+        if (m_pEntity)
+        {
+            m_pEntity->CleanUpOldReference(&m_pEntity);
+        }
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
@@ -125,15 +158,15 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CEntity *GetSeekEntity() const;
-    void SetEntitySeekPosCalculator(const T &seekPosCalculator);
-    T *GetEntitySeekPosCalculator();
+    void SetEntitySeekPosCalculator(const T &seekPosCalculator) { m_entitySeekPosCalculator = seekPosCalculator; }
+    T *GetEntitySeekPosCalculator() { return &m_entitySeekPosCalculator; }
     void SetTargetRadius(const float fTargetRadius);
     void SetMoveState(const int iMoveState);
     bool AchievedSeekEntity() const;
     float GetSlowDownDistance();
-    void SetTrackingEntity(bool b);
-    void SetMaximumMoveState(int m);
-    void SetGoToPointDistance(float d);
+    void SetTrackingEntity(bool b) { m_bTrackingEntity = b; }
+    void SetMaximumMoveState(int m) { m_iMoveState = m; }
+    void SetGoToPointDistance(float d) { m_fGoToPointDistance = d; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 protected:
