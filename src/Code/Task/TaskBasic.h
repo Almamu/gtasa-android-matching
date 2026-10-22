@@ -10,8 +10,13 @@
 #include "Task.h"
 #include "TaskTimer.h"
 #include "TaskTypes.h"
+#include "../SaveLoad/GenericGameStorage.h"
+
+// savegame_overlay.cpp
+void ClassSerializeError(int expected, int actual);
 
 class CScriptedEffectPair;
+class C2dEffect;
 class CPedAttractor;
 class CEvent;
 class CAccident;
@@ -43,12 +48,37 @@ public:
         : m_iPauseTime(iPauseTime)
     {
     }
-    virtual ~CTaskSimplePause();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    virtual bool ProcessPed(CPed *pPed);
-    virtual void Serialize();
+    virtual ~CTaskSimplePause() {}
+    virtual CTask *Clone() const { return new CTaskSimplePause(m_iPauseTime); }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_PAUSE; }
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+    {
+        m_timer.Set(CTimer::GetTimeInMilliseconds(), -1);
+        return true;
+    }
+    virtual bool ProcessPed(CPed *pPed)
+    {
+        if (!m_timer.IsSet())
+            m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iPauseTime);
+        return m_timer.IsOutOfTime();
+    }
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_PAUSE)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iPauseTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_PAUSE, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -290,6 +320,19 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     bool AddTask(CTask *pTask);
+    void Flush();
+    void SetCanBeEmptied(const bool bCanBeEmptied)
+    {
+        if (bCanBeEmptied && 0 == m_iRefCount)
+        {
+            m_bCanBeEmptied = false;
+            Flush();
+        }
+        else
+        {
+            m_bCanBeEmptied = bCanBeEmptied;
+        }
+    }
     bool Contains(const int iTaskType)
     {
         int i;
@@ -395,4 +438,115 @@ public:
         return iPriority == ABORT_PRIORITY_IMMEDIATE;
     }
     virtual bool ProcessPed(CPed *pPed) { return false; }
+};
+
+class CTaskSimpleTriggerLookAt : public CTaskSimple
+{
+    CEntity *m_pEntity;
+    int32 m_time;
+    int32 m_offsetBoneTag;
+    RwV3d m_offsetPos;
+    bool8 m_useTorso;
+    float m_speed;
+    int32 m_blendTime;
+    bool8 m_nonNullEntity;
+    int8 m_priority;
+public:
+    CTaskSimpleTriggerLookAt(CEntity *, int32, int32, RwV3d, bool8, float, int32, int32);
+    virtual ~CTaskSimpleTriggerLookAt();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleTired : public CTaskSimple
+{
+    int m_iDuration;
+    CTaskTimer m_timer;
+    CAnimBlendAssociation *m_pAnim;
+public:
+    CTaskSimpleTired(const int);
+    virtual ~CTaskSimpleTired();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    void StartAnim(CPed *pPed);
+};
+
+class CTaskSequences
+{
+public:
+    static int ms_iActiveSequence;
+    static bool ms_bIsOpened[64];
+    static CTaskComplexSequence ms_taskSequence[64];
+    static void CleanUpForShutdown();
+    static void Init();
+    static int32 GetAvailableSlot(Bool8 bSequenceForMission);
+    static int CountEvents();
+    static void Save();
+    static void Load();
+};
+
+class CTaskSimpleSetStayInSamePlace : public CTaskSimple
+{
+    bool m_bStayInSamePlace;
+public:
+    CTaskSimpleSetStayInSamePlace(const bool bStayInSamePlace);
+    virtual ~CTaskSimpleSetStayInSamePlace();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskComplexUseEffect : public CTaskComplex
+{
+protected:
+    C2dEffect *m_pEffect;
+    CEntity *m_pEntity;
+    CPedAttractor *m_pAttractor;
+    CPed *m_pPed;
+    int m_iMoveState;
+    bool m_bAbort;
+public:
+    CTaskComplexUseEffect(C2dEffect *pEffect, CEntity *pEntity);
+    virtual ~CTaskComplexUseEffect();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+};
+
+class CTaskComplexUseSequence : public CTaskComplex
+{
+    int m_id;
+    int m_iProgress1;
+    int m_iProgress2;
+    int m_iRepeatProgress;
+public:
+    CTaskComplexUseSequence(const int id);
+    virtual ~CTaskComplexUseSequence();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    int GetProgress1() const;
+    int GetProgress2() const;
+    void SetProgress(const int iProgress1, const int iProgress2);
+    int GetID() const;
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
 };

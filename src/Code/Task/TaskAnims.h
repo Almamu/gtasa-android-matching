@@ -386,20 +386,53 @@ public:
 class CTaskSimpleScratchHead : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleScratchHead();
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
+    CTaskSimpleScratchHead()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_XPRESS_SCRATCH, 4.0f, CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD,
+                             "ScratchHead", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleScratchHead(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
 class CTaskSimpleUseAtm : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleUseAtm();
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
+    CTaskSimpleUseAtm()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_ATM, 4.0f, CTaskTypes::TASK_SIMPLE_USE_ATM, "UseAtm", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleUseAtm(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_ATM)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_USE_ATM, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
@@ -466,10 +499,30 @@ public:
 class CTaskSimpleLookAbout : public CTaskSimpleRunTimedAnim
 {
 public:
-    CTaskSimpleLookAbout(const int);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
+    CTaskSimpleLookAbout(const int iDuration)
+        : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_IDLE_HBHB, 4.0f, -4.0f, iDuration,
+                                  CTaskTypes::TASK_SIMPLE_LOOK_ABOUT, "LookAbout", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleLookAbout(m_iDuration); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_LOOK_ABOUT)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDuration, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_LOOK_ABOUT, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 

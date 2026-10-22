@@ -230,3 +230,46 @@ private:
     void DoJetPackEffect(CPed *pPed);
     void StopJetPackEffect();
 };
+
+class CTaskComplexFallAndGetUp : public CTaskComplex
+{
+    AnimationId m_animID;
+    AssocGroupId m_animGroup;
+    int m_iDownTime;
+public:
+    CTaskComplexFallAndGetUp(const AnimationId, const AssocGroupId, const int);
+    CTaskComplexFallAndGetUp(const int, const int);
+    virtual ~CTaskComplexFallAndGetUp();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    void SetDownTime(const int iDownTime);
+    bool IsFalling() const;
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType);
+};
+
+class CTaskComplexJump : public CTaskComplex
+{
+    int32 m_nForceClimb;
+    bool m_bUsePlayerLaunchForce;
+public:
+    CTaskComplexJump(int32);
+    virtual ~CTaskComplexJump();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    void SetUsePlayerLaunchForce(const bool b) { m_bUsePlayerLaunchForce = b; }
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
+};

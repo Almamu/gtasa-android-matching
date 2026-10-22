@@ -571,7 +571,11 @@ private:
     CTaskTimer m_timer;
     int m_iMinNextStealCarScanTime;
 public:
-    CTaskComplexWanderCriminal(const int, const UINT8, const bool);
+    CTaskComplexWanderCriminal(const int iMoveState, const UINT8 iDir, const bool bWanderSensibly = true)
+        : CTaskComplexWander(iMoveState, iDir, bWanderSensibly, ms_fTargetRadius),
+          m_iMinNextStealCarScanTime(0)
+    {
+    }
     virtual ~CTaskComplexWanderCriminal();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetWanderType() const;  // vtable 13

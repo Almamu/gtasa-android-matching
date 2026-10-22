@@ -140,7 +140,7 @@ private:
 public:
     CTaskComplexEnterCarAsDriverTimed(CVehicle *, const int);
     virtual ~CTaskComplexEnterCarAsDriverTimed();  // vtable 0
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
@@ -167,7 +167,7 @@ private:
 public:
     CTaskComplexEnterCarAsPassengerTimed(CVehicle *, const int, const int, const bool);
     virtual ~CTaskComplexEnterCarAsPassengerTimed();  // vtable 0
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
