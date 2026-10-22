@@ -17,4 +17,7 @@ public:
                                 bool highPriority, char *pMessage);
     static Int32 GenerateNewOne_WeaponType(CVector pos, eWeaponType weaponType, uint8 type, uint32 ammo,
                                            bool highPriority, char *pMessage);
+    static bool IsPickUpPickedUp(Int32 PickUpNum);
+    static void RemovePickUp(Int32 PickUpNum);
+    static int32 GetActualPickupIndex(int32 Index);
 };

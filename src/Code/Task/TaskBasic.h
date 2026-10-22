@@ -6,6 +6,7 @@
 #include "../Maths/Vector.h"
 #include "../Animation/AnimManagerData.h"
 #include "../Animation/AnimBlendAssociation.h"
+#include "../Weapons/WeaponInfo.h"
 #include "Task.h"
 #include "TaskTimer.h"
 
@@ -96,6 +97,34 @@ private:
     CTaskSimpleDie(const AssocGroupId, const AnimationId, const float, const float);
     CTaskSimpleDie(CAnimBlendHierarchy *, const int32, const float, const float);
     void StartAnim(CPed *pPed);
+};
+
+class CTaskComplexDie : public CTaskComplex
+{
+    eWeaponType m_eMeansOfDeath;
+    AssocGroupId m_animGroup;
+    AnimationId m_animID;
+    float m_fBlendDelta;
+    float m_fAnimSpeed;
+    uint32 m_bBeingKilledByStealth : 1;
+    uint32 m_bFallingToDeath : 1;
+    uint32 m_bFallToDeathOverRailing : 1;
+    int m_iFallToDeathDir;
+public:
+    CTaskComplexDie(const eWeaponType, const AssocGroupId, const AnimationId, const float, const float, const bool,
+                    const bool, const int, const bool);
+    virtual ~CTaskComplexDie();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+    virtual void Serialize();
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int, CPed *) const;
+    void SayDeathSample(CPed *pPed) const;
 };
 
 class CTaskSimpleSitDown : public CTaskSimple

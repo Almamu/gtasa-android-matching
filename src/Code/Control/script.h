@@ -57,6 +57,7 @@ enum eSaveTypes
 // cleanup_entity_struct::Type values: not in the DWARF (defines?); values from the code (CIplStore::LoadIpls)
 #define CLEANUP_CAR 1
 #define CLEANUP_CHAR 2
+#define CLEANUP_OBJECT 3
 
 struct cleanup_entity_struct
 {
@@ -674,6 +675,22 @@ public:
     static void ProcessWaitingForScriptBrainArray();
     static char *CurrentMissionName();
 };
+
+inline UInt16 CTheScripts::ReadUInt16FromScript(UInt8 *&PC)
+{
+    UInt16 Value = *(UInt16 *)PC;
+    PC += 2;
+    return Value;
+}
+
+inline Int8 CTheScripts::ReadInt8FromScript(UInt8 *&PC)
+{
+    Int8 Value = *(Int8 *)PC;
+    PC += 1;
+    return Value;
+}
+
+extern Int32 ScriptParams[32];
 
 void CopyUnalignedInt32(void *pDest, void *pSrc);
 

@@ -93,7 +93,7 @@ public:
                                                                      CAnimManager::AnimDescriptor *pAnimDescs);
     static void AddAnimToAssocDefinition(CAnimManager::AnimAssocDefinition *pDef, const char *pName);
     static void ReadAnimAssociationDefinitions();
-    static int32 GetNumAnimAssocDefinitions();
+    static int32 GetNumAnimAssocDefinitions() { return ms_numAnimAssocDefinitions; }
     static void CreateAnimAssocGroups();
     static CAnimBlendAssociation *CreateAnimAssociation(AssocGroupId groupId, AnimationId animId);
     static CAnimBlendStaticAssociation *GetAnimAssociation(AssocGroupId groupId, AnimationId animId);

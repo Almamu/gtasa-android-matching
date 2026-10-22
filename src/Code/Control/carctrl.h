@@ -12,6 +12,7 @@ class CCarCtrl
 {
 public:
     static int32 NumParkedCars;
+    static float CarDensityMultiplier;
     static int32 NumAmbulancesOnDuty;
     static int32 NumFireTrucksOnDuty;
     static void SteerAICarWithPhysics(CVehicle *pVehicle);
