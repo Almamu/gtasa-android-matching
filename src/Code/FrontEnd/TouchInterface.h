@@ -371,6 +371,7 @@ public:
     static bool IsPinchZooming(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
     static int GetNumTouches();
     static void DrawAll(bool bAfterFade);
+    static void DrawHelpIcon(const char *pszCharacters, float fX, float fY, float fHeight, int nAlpha);
     static void VisualizeAll(bool bShowDisabled);
     static bool IsTouched(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
     static bool IsDoubleTapped(CTouchInterface::WidgetIDs WidgetID, bool bShowEffects, int nFrameCount);
