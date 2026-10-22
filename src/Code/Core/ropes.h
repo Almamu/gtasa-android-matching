@@ -43,4 +43,5 @@ public:
     static Int32 FindRope(u_native ID);
     static float FindPickUpHeight(CEntity *pCarried);
     static void Shutdown();
+    static int CreateRopeForSwatPed(const CVector &Coors);
 };

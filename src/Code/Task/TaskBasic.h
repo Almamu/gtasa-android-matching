@@ -39,6 +39,21 @@ public:
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
 };
 
+class CTaskSimpleDuckToggle : public CTaskSimple
+{
+    int m_nToggleType;
+
+public:
+    CTaskSimpleDuckToggle(int);
+    virtual ~CTaskSimpleDuckToggle();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+    virtual void Serialize();
+    static CTask *CreateTask();
+};
+
 class CTaskSimplePause : public CTaskSimple
 {
     CTaskTimer m_timer;
