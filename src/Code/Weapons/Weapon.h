@@ -59,7 +59,7 @@ public:
     static void StaticUpdate();
     CWeapon();
     CWeapon(eWeaponType, int32);
-    ~CWeapon();
+    ~CWeapon() {}
     static void InitialiseWeapons();
     static void ShutdownWeapons();
     static void UpdateWeapons();

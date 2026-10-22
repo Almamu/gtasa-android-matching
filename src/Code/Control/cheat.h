@@ -31,7 +31,7 @@ public:
             m_aCheatsActive[ch] = !m_aCheatsActive[ch];
     }
     static bool8 IsCheatActive(uint32 ch) { return m_aCheatsActive[ch]; }
-    static void ClearCheat(uint32 ch);
+    static void ClearCheat(uint32 ch) { m_aCheatsActive[ch] = false; }
     // inline: the original has no out-of-line copy (CPopCycle::PedIsAcceptableInCurrentZone inlines it)
     static bool8 IsPopulationCheatActive()
     {

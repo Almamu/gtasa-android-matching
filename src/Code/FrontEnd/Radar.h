@@ -47,6 +47,8 @@ public:
     static void TransformRadarPointToRealWorldSpace(CVector2D &worldPt, const CVector2D &radar);
     static int32 SetCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColour, eBlipDisplay DispFlag,
                               Char *pScriptName);
+    static int32 SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColour, eBlipDisplay DispFlag,
+                                        Char *pScriptName);
     static void SetBlipSprite(int32 nIndex, int32 BlipSprite);
     static void DrawRadarSectionMap(int32 x, int32 y, CRect Pos, float opacity);
     static void DrawRadarGangOverlay(bool bFullMap);

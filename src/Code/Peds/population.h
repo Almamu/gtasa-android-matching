@@ -6,6 +6,7 @@
 
 class CPed;
 class CVector;
+class CVehicle;
 
 class CLoadedCarGroup
 {
@@ -36,6 +37,8 @@ public:
     static Int32 CurrentWorldZone;
     static CLoadedCarGroup m_AppropriateLoadedCars;
     static CPed *AddPed(ePedType PedType, UInt32 PedOcc, const CVector &vecPosition, bool bGiveDefaultTask);
+    static CPed *AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating, int32 seat_num, bool bMustBeMale,
+                             bool bCriminal);
     static bool PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain);
     static Int32 GetPedGroupPed(Int32 PedGroup, Int32 PedWithinGroup, Int32 WorldZone);
     static Int32 GetNumPedsInGroup(Int32 PedGroup, Int32 WorldZone);

@@ -92,10 +92,10 @@ public:
     static void LoadCutsceneData(const char *pName);
     static void AppendToNextCutscene(const char *pModelName, const char *pAnimName);
     static void DeleteCutsceneData();
-    static void SetProcessingCutscene();
+    static void SetProcessingCutscene() { ms_cutsceneProcessing = true; }
     static bool IsCutsceneProcessing() { return ms_cutsceneProcessing; }
     static void DisableCutsceneShadows();
-    static bool WasCutsceneSkipped();
+    static bool WasCutsceneSkipped() { return ms_wasCutsceneSkipped; }
     static CObject *CreateCutsceneObject(int32 id);
     static CObject *AddCutsceneHead(CObject *pPed, int32 headId);
     static void SetCutsceneAnim(const char *pName, CObject *pObject);
