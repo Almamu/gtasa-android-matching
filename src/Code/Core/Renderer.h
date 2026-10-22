@@ -24,8 +24,17 @@ protected:
     static float ms_lodDistScale;
     static float ms_lowLodDistScale;
 public:
+    static bool m_loadingPriority;
     static void RenderOneNonRoad(CEntity *pEntity);
+    static void SetIsLoadingPriority(bool pri);
+    static void RequestObjectsInDirection(const CVector &posn, float heading, int32 flags);
+    static int32 GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMatrix *pMatrix);
     static void SetLodDistanceScale(float scale) { ms_lodDistScale = scale; }
     static float GetLodDistanceScale() { return ms_lodDistScale; }
     static float GetLowLodDistanceScale() { return ms_lowLodDistScale; }
 };
+
+inline void CRenderer::SetIsLoadingPriority(bool pri)
+{
+    m_loadingPriority = pri;
+}

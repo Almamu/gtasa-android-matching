@@ -9,6 +9,7 @@
 #include "../Weapons/WeaponInfo.h"
 #include "Task.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
 
 class CScriptedEffectPair;
 class CPedAttractor;
@@ -380,4 +381,18 @@ private:
     void SeekPartnership(CPed *pPed);
     void SetPartnership(CPed *pPartnerPed, const bool bIsLeader, const CScriptedEffectPair *pCurrentEffectPair);
     void ClearPartnership();
+};
+
+class CTaskSimpleUninterruptable : public CTaskSimple
+{
+public:
+    CTaskSimpleUninterruptable() {}
+    virtual ~CTaskSimpleUninterruptable() {}
+    virtual CTask *Clone() const { return new CTaskSimpleUninterruptable(); }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_UNINTERRUPTABLE; }
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+    {
+        return iPriority == ABORT_PRIORITY_IMMEDIATE;
+    }
+    virtual bool ProcessPed(CPed *pPed) { return false; }
 };

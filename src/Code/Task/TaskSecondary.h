@@ -79,3 +79,32 @@ public:
 private:
     void StartAnim(CPed *pPed);
 };
+
+class CTaskComplexFacial : public CTaskComplex
+{
+protected:
+    bool8 m_chews;
+    bool8 m_talkingLastFrame;
+    bool8 m_stopAll;
+    int32 m_request;
+    int32 m_requestTime;
+    int32 m_request2;
+    int32 m_request2Time;
+
+public:
+    CTaskComplexFacial();
+    virtual ~CTaskComplexFacial();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual void Serialize();
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+    void SetRequest(int32 type, int32 time, int32 type2, int32 time2);
+    void StopAll();
+    static CTask *CreateTask();
+
+protected:
+    CTask *CreateSubTask(const int) const;
+};
