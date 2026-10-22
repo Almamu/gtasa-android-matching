@@ -1,9 +1,30 @@
-// Partial: declarations are added as decompiled units need them.
 #pragma once
 
 #include "../../os/mbr/ostypes.h"
 #include "../../src/plcore/batypes.h"
 #include "../../include/mbr/rtquat.h"
+#include "../../src/plcore/bamatrix.h"
+
+// RenderWare's (not in the DWARF)
+enum RtSlerpType
+{
+    rtSLERPREFNONE = 0,
+    rtSLERPREFSTARTMAT = 1,
+    rtSLERPREFENDMAT = 2,
+    rtSLERPREFALL = rtSLERPREFSTARTMAT | rtSLERPREFENDMAT
+};
+
+typedef struct RtSlerp RtSlerp;
+
+struct RtSlerp
+{
+    RwInt32 matRefMask;
+    RwMatrix *startMat;
+    RwMatrix *endMat;
+    RwV3d axis;
+    RwReal angle;
+    RwBool useLerp;
+};
 
 typedef struct RtQuatSlerpCache RtQuatSlerpCache;
 
@@ -15,7 +36,21 @@ struct RtQuatSlerpCache
     RwBool nearlyZeroOm;
 };
 
+typedef struct RtQuatSlerpArgandCache RtQuatSlerpArgandCache;
+
+struct RtQuatSlerpArgandCache
+{
+    RtQuat logTo;
+    RtQuat logBase;
+};
+
+RtSlerp *RtSlerpCreate(RwInt32 nMatRefMask);
+RtSlerp *RtSlerpInitialize(RtSlerp *spSlerp, RwMatrix *mpMat1, RwMatrix *mpMat2);
+void RtSlerpDestroy(RtSlerp *spSlerp);
+RwMatrix *RtSlerpGetMatrix(RtSlerp *spSlerp, RwMatrix *mpResultMat, RwReal nDelta);
+RtSlerp *RtSlerpSetLerp(RtSlerp *spSlerp, RwBool useLerp);
 void RtQuatSetupSlerpCache(RtQuat *qpFrom, RtQuat *qpTo, RtQuatSlerpCache *sCache);
+void RtQuatSetupSlerpArgandCache(RtQuat *qpFrom, RtQuat *qpTo, RtQuatSlerpArgandCache *sArgandCache);
 
 // RenderWare's sine for -pi..pi (a macro, not in the DWARF; its locals z, v and r are): FreeBSD's __kernel_sin
 // polynomial in float. Which header defines it is unconfirmed

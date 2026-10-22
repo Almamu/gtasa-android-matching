@@ -43,8 +43,25 @@ struct RtDictSchema
     RtDictEntryStreamWriteCallBack *streamWriteCB;
 };
 
+typedef RtDict *RtDictCallBack(RtDict *, void *);
+typedef RtDictEntryType RtDictEntryCallBack(RtDictEntryType, void *);
+
 // defined in rtdict.cpp
 RtDictSchema *RtDictSchemaInit(RtDictSchema *schema);
 RwBool RtDictSchemaDestruct(RtDictSchema *schema);
+RtDict *RtDictSchemaCreateDict(RtDictSchema *schema);
+RtDictSchema *RtDictSchemaAddDict(RtDictSchema *schema, RtDict *dict);
+RtDictSchema *RtDictSchemaRemoveDict(RtDictSchema *schema, RtDict *dict);
 RtDict *RtDictSchemaGetCurrentDict(RtDictSchema *schema);
+RtDictSchema *RtDictSchemaSetCurrentDict(RtDictSchema *schema, RtDict *dict);
+RtDict *_rtDictSchemaInitDict(RtDictSchema *schema, RtDict *dict);
+RwBool _rtDictDestruct(RtDict *dict);
+RtDictEntryType RtDictAddEntry(RtDict *dict, RtDictEntryType entry);
 RtDictEntryType RtDictFindNamedEntry(RtDict *dict, const RwChar *name);
+const RtDict *RtDictForAllEntries(const RtDict *dict, RtDictEntryCallBack *callBack, void *data);
+RtDict *RtDictRemoveEntry(RtDict *dict, RtDictEntryType entry);
+RwBool RtDictDestroy(RtDict *dict);
+RwUInt32 RtDictStreamGetSize(const RtDict *dict);
+RtDict *RtDictSchemaStreamReadDict(RtDictSchema *schema, RwStream *stream);
+const RtDict *RtDictStreamWrite(const RtDict *dict, RwStream *stream);
+RwBool RtDictSchemaForAllDictionaries(RtDictSchema *schema, RtDictCallBack *callBack, void *data);
