@@ -14,6 +14,7 @@ class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
 class CAnimBlock;
 class CEntity;
+class CFire;
 class CPed;
 class CTaskUtilityLineUpPedWithCar;
 class CHeli;
@@ -67,4 +68,44 @@ public:
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     virtual bool IsInterruptable(const CPed *pPed) const;  // vtable 13
     virtual bool AbortUrgently(CPed *pPed);  // vtable 14
+};
+
+class CTaskComplexMedicTreatInjuredPed : public CTaskComplex
+{
+public:
+    static const float ms_fDriveDist;
+    static const float ms_fInjuredPedTargetRadius;
+    static const float ms_fMaxTreatmentRadius;
+private:
+    CVehicle *m_pAmbulance;
+    CPed *m_pColleague;
+    bool m_bIsDriver;
+    CAccident *m_pAccident;
+    CVector m_vTarget;
+    bool m_bLeftAmbulance;
+public:
+    CTaskComplexMedicTreatInjuredPed(CVehicle *, CPed *, const bool);
+    virtual ~CTaskComplexMedicTreatInjuredPed();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize();  // vtable 8
+};
+
+class CTaskComplexDriveFireTruck : public CTaskComplex
+{
+    CVehicle *m_pVehicle;
+    bool m_bIsDriver;
+    CPed *m_pColleague;
+    CFire *m_pNearestFire;
+public:
+    CTaskComplexDriveFireTruck(CVehicle *, CPed *, const bool);
+    virtual ~CTaskComplexDriveFireTruck();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
 };
