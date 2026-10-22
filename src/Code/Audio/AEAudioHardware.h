@@ -52,7 +52,7 @@ class CAEAudioHardware
     Int8 m_cTrackFlags;
 public:
     CAEAudioHardware();
-    ~CAEAudioHardware();
+    ~CAEAudioHardware() {}
     Bool8 Initialise();
     void Terminate();
     void Service();

@@ -43,8 +43,8 @@ class CAECutsceneTrackManager
     tCutsceneSettings m_RequestedSettings;
     tCutsceneSettings m_ActiveSettings;
 public:
-    CAECutsceneTrackManager();
-    ~CAECutsceneTrackManager();
+    CAECutsceneTrackManager() { m_nHardwareClientHandle = -1; }
+    ~CAECutsceneTrackManager() {}
     Bool8 Initialise(int HardwareClientHandle);
     void Service(int TrackPlayTime);
     void PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitForPreload);
@@ -59,4 +59,6 @@ private:
     void CheckForPause();
 };
 
+// defined in AECutsceneTrackManager.cpp
+extern Int16 gBeatTrackLookup[14];
 extern CAECutsceneTrackManager AECutsceneTrackManager;
