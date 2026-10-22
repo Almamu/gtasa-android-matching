@@ -149,8 +149,8 @@ class CAESoundManager
     Bool8 m_bManualPause;
     UInt32 m_TimeLastCalledUnpaused;
 public:
-    CAESoundManager();
-    ~CAESoundManager();
+    CAESoundManager() {}
+    ~CAESoundManager() {}
     Bool8 Initialise();
     void Terminate();
     void Service();
