@@ -693,9 +693,11 @@ class Splitter:
             return False
         # an alignment-1 section starts right after what's before it: zeros there (padding, or a string's NUL and
         # padding) mean this section had a larger alignment, and wasn't clang's .rodata.str1.1. Zeros after a
-        # non-text byte are the end of a table instead (an int's high bytes, ClothesBuilder.o's strings after one)
+        # non-text byte are the end of a table instead (an int's high bytes, ClothesBuilder.o's strings after one).
+        # An odd start can't be a larger alignment's: the zeros are another section's (savegame_overlay.o's strings
+        # after its 16-aligned "")
         before = self.m.read(start - 2, 2)
-        if before == b"\0\0":
+        if before == b"\0\0" and start % 2 == 0:
             back = bytes(self.m.read(start - 16, 16)).rstrip(b"\0")
             if not back or 0x20 <= back[-1] < 0x7f:
                 return False
