@@ -57,6 +57,8 @@ public:
     };
     static bool LoadUser3dMarkers();
     static bool SaveUser3dMarkers();
+    static void PlaceMarkerCone(uint32 id, CVector &posn, float size, uint8 r, uint8 g, uint8 b, uint8 a,
+                                uint16 pulsePeriod, float pulseFraction, int16 rotateRate, uint8 bEnableCollision);
 };
 
 class CMirrors

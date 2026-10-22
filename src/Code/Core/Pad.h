@@ -468,15 +468,15 @@ public:
     bool GetGroupControlBack(bool bCheckWidget, bool bCheckAlt);
     bool GroupControlForwardJustDown(bool bCheckWidget);
     bool GroupControlBackJustDown(bool bCheckWidget);
-    bool IsDisabled();
+    bool IsDisabled() { return DisablePlayerControls != 0; }
     void DisableControlsCamera();
     void EnableControlsCamera();
     void DisableControlsCranes();
     void EnableControlsCranes();
     void DisableControlsGarages();
     void EnableControlsGarages();
-    void DisableControlsPedCode();
-    void EnableControlsPedCode();
+    void DisableControlsPedCode() { DisablePlayerControls |= 0x8; }
+    void EnableControlsPedCode() { DisablePlayerControls &= ~0x8; }
     void DisableControlsFadeOut();
     void EnableControlsFadeOut();
     void DisableControlsScript();
