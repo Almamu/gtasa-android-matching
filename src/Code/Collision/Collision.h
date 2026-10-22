@@ -28,6 +28,8 @@ public:
     static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle,
                                    const CColTrianglePlane &plane);
     static bool TestLineSphere(const CColLine &line, const CColSphere &sphere);
+    static bool TestLineOfSight(const CColLine &line, const CMatrix &mat, CColModel &colModel, bool bSeeThroughStuff,
+                                bool bShootThroughStuff);
     static void SortOutCollisionAfterLoad();
     static int32 ProcessColModels(const CMatrix &matA, CColModel &colModelA, const CMatrix &matB, CColModel &colModelB,
                                   CColPoint *aColPoints, CColPoint *aLineColPoints, float *aLineRatios,
