@@ -25,9 +25,6 @@ class CAETwinLoopSoundEntity : private CAEAudioEntity
     CAESound *m_pFirstSoundPtr;
     CAESound *m_pSecondSoundPtr;
 public:
-    // HEADER-TEMP: inline in the original's headers (AEFrontendAudioEntity.h:45/46, AETwinLoopSoundManager.h:61,
-    // AEScriptAudioEntity.h:65-69, AEDoorAudioEntity.h:39-40, AECollisionAudioEntity.h:56, AEPedSpeechAudioEntity.h,
-    // AEWeaponAudioEntity.h:47-50, AEAmbienceTrackManager.h:85)
     CAETwinLoopSoundEntity()
     {
         m_bCurrentlyInUse = false;
