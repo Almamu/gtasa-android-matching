@@ -30,13 +30,17 @@ public:
     bool IsSet() const { return m_bIsActive; }
     bool IsOutOfTime() const
     {
-        // a stopped timer restarts when asked (const, but it writes)
-        if (m_bIsStopped)
+        if (m_bIsActive)
         {
-            const_cast<CTaskTimer *>(this)->m_iStartTime = CTimer::GetTimeInMilliseconds();
-            const_cast<CTaskTimer *>(this)->m_bIsStopped = false;
+            // a stopped timer restarts when asked (const, but it writes)
+            if (m_bIsStopped)
+            {
+                const_cast<CTaskTimer *>(this)->m_iStartTime = CTimer::GetTimeInMilliseconds();
+                const_cast<CTaskTimer *>(this)->m_bIsStopped = false;
+            }
+            return (uint32)(m_iStartTime + m_iDuration) <= CTimer::GetTimeInMilliseconds();
         }
-        return (uint32)(m_iStartTime + m_iDuration) <= CTimer::GetTimeInMilliseconds();
+        return false;
     }
     int32 GetTimeLeft() const { return m_iStartTime + m_iDuration - CTimer::GetTimeInMilliseconds(); }
     int32 GetTimeElapsed() const { return CTimer::GetTimeInMilliseconds() - m_iStartTime; }

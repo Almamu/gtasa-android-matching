@@ -52,7 +52,7 @@ public:
         }
     }
     void SetTargetRadius(float r);
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     const CVector &GetTarget() const { return m_vTarget; }
     float GetTargetRadius() const;
     int GetMoveState() const;
@@ -174,7 +174,18 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetTarget(const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance, const bool bForce);
+    void SetTarget(const CVector &vTarget, const float fTargetRadius = ms_fTargetRadius,
+                   const float fSlowDownDistance = ms_fSlowDownDistance, const bool bForce = false)
+    {
+        if (bForce || !(m_vTarget.x == vTarget.x && m_vTarget.y == vTarget.y && m_vTarget.z == vTarget.z) ||
+            m_fSlowDownDistance != fSlowDownDistance)
+        {
+            m_vTarget = vTarget;
+            m_fTargetRadius = fTargetRadius;
+            m_fSlowDownDistance = fSlowDownDistance;
+            m_bNewTarget = true;
+        }
+    }
     const CVector &GetTarget() const;
     void SetMoveState(const int iMoveState);
     int GetMoveState() const;
