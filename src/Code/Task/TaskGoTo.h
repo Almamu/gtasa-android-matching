@@ -396,7 +396,7 @@ public:
     void SetDir(const int iDir);
     void ContinueFrom(const CTaskComplexWander &taskWander);
     virtual void ScanForStuff(CPed *) = 0;  // vtable 14
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
 protected:
     virtual void UpdateDir(const CPed *pPed);  // vtable 15
     virtual void UpdatePathNodes(const CPed *pPed, const uint8 iDir, CNodeAddress &lastNode, CNodeAddress &nextNode,
