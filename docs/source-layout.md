@@ -229,7 +229,9 @@ when the file doesn't match.
   did: `WeaponInfo.cpp`'s names that earlier objects have, `CIniFile::LoadIniFile`'s `""` (tail-merged into
   `Init_overlay.o`'s strings). A section counts as string literals when it is only non-empty NUL-terminated ASCII
   strings, no symbol points into it, and nothing but its own content can be before it (no `\0\0` just before
-  after a text byte: a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned `"AppThread"`; zeros after
+  after a text byte, at an even address: a larger alignment's padding, as for `OSWrapperInt.o`'s 16-aligned
+  `"AppThread"`, while at an odd one they're another section's, as for `savegame_overlay.o`'s strings after its
+  16-aligned `""`, 2026-10-25; zeros after
   any other byte end a table, like the int table before `ClothesBuilder.o`'s strings, 2026-10-22, whose
   `"player_torso"` takes `cheat.cpp`'s `"torso"`); the zeros after its last string are dropped when the next
   section's alignment puts them back. Sections of 8-aligned strings (clang's `.rodata.str1.8`: ARM aligns memcpy sources of 8 bytes or more), each string
