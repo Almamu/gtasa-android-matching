@@ -31,6 +31,10 @@ class CStats
 {
 public:
     static float StatReactionValue[59];
+    static Int32 FavoriteRadioStationList[14];
+    static void UpdateRespectStat(bool8 reset);
+    static uint8 GetTimesMissionAttempted(UInt8 MissionNumber);
+    static float GetPercentageProgress();
     static Char LastMissionPassedName[8];
     static uint16 m_ThisStatIsABarChart;
     static Int32 ConstructStatLine(Int32 LineID, uint8 CurrentCategory);

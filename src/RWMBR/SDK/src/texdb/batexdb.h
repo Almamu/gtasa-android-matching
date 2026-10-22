@@ -96,6 +96,7 @@ struct TextureDatabaseRuntime : public TextureDatabase
     virtual ~TextureDatabaseRuntime();  // vtable 0
 
     static TextureDatabaseRuntime *GetDatabase(const char *withName);
+    static void UpdateStreaming(float deltaTime, bool flush);
     static void SetParentName(const char *with) { strcpy(curParentName, with); }
     static void Register(TextureDatabaseRuntime *toRegister);
     static void Unregister(TextureDatabaseRuntime *toUnregister);

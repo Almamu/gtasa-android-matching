@@ -200,7 +200,11 @@ public:
     static void RemoveQueuedText();
     static bool Use360ClassicSchemeSniperHack();
     static bool Use360ClassicVitalStatsHack();
-    static void SetDeadFrames(unsigned int nDeadFrames);
+    static void SetDeadFrames(unsigned int nDeadFrames)
+    {
+        if (m_pInstance[0])
+            m_nDeadFrames = nDeadFrames;
+    }
     static void Update();
     static void SetInstanceIndex(int index) { currentInstanceIndex = index; }
     static int GetInstanceIndex() { return currentInstanceIndex; }
