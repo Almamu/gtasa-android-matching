@@ -257,7 +257,12 @@ public:
     int32 GetNumberOfDoors() { return m_numDoors; }
     void SetNumberOfDoors(const int32 numDoors) { m_numDoors = numDoors; }
     const CVector &GetPosnOnVehicle(VehiclePartPosn posn) { return m_pStructure->m_positions[posn]; }
-    const CVector &GetFrontSeatPosn() { return GetPosnOnVehicle(VEHICLE_FRONTSEAT_POSN); }
+    const CVector &GetFrontSeatPosn()
+    {
+        // a boat's front seat is in its first position slot
+        return m_vehicleType == VEHICLE_TYPE_BOAT ? m_pStructure->m_positions[VEHICLE_HEADLIGHTS_POSN]
+                                                  : m_pStructure->m_positions[VEHICLE_FRONTSEAT_POSN];
+    }
     const CVector &GetBackSeatPosn() { return GetPosnOnVehicle(VEHICLE_BACKSEAT_POSN); }
     void SetHandlingId(int32 id) { m_handlingId = id; }
     int32 GetHandlingId() { return m_handlingId; }

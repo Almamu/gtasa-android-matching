@@ -29,10 +29,28 @@ public:
     int GetGroup(const int index);
     float ComputeCriticalBlendTime(const int index);
     CVector ComputeAnimDoorOffsets(const int offsetType);
+    bool RunSpecialLockedDoor() const { return (m_specialFlags & 0x20) != 0; }
 };
 
 class CVehicleAnimGroupData
 {
 public:
     static CVehicleAnimGroup m_vehicleAnimGroups[30];
+    static int GetAnimGroup(const int groupIndex, const int animIndex)
+    {
+        return m_vehicleAnimGroups[groupIndex].GetGroup(animIndex);
+    }
+    static float ComputeCriticalBlendTime(const int groupIndex, const int animIndex)
+    {
+        GetAnimGroup(groupIndex, animIndex);
+        return m_vehicleAnimGroups[groupIndex].ComputeCriticalBlendTime(animIndex);
+    }
+    static CVector ComputeAnimDoorOffsets(const int groupIndex, const int offsetType)
+    {
+        return m_vehicleAnimGroups[groupIndex].ComputeAnimDoorOffsets(offsetType);
+    }
+    static bool RunSpecialLockedDoor(const int groupIndex)
+    {
+        return m_vehicleAnimGroups[groupIndex].RunSpecialLockedDoor();
+    }
 };

@@ -341,3 +341,53 @@ private:
     CTaskSimplePickUpBike(CVehicle *, const int, CTaskUtilityLineUpPedWithCar *);
     void StartAnim(const CPed *pPed);
 };
+
+class CTaskSimpleCarSetPedInAsPassenger : public CTaskSimple
+{
+    bool m_bIsFinished;
+    CAnimBlendAssociation *m_pAnim;
+    CVehicle *m_pTargetVehicle;
+    int m_iTargetDoor;
+    CTaskUtilityLineUpPedWithCar *m_pUtility;
+    bool m_bWarpingInToCar;
+    uint8 m_nDoorFlagsToClear;
+    uint8 m_nNumGettingInToClear;
+public:
+    // the DWARF has the constructor private; CCarEnterExit::SetPedInCarDirect constructs one
+    CTaskSimpleCarSetPedInAsPassenger(CVehicle *pTargetVehicle, const int iTargetDoor,
+                                      CTaskUtilityLineUpPedWithCar *pUtility);
+    virtual ~CTaskSimpleCarSetPedInAsPassenger();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    void SetIsWarpingPedIntoCar() { m_bWarpingInToCar = true; }
+    void SetDoorFlagsToClear(const uint8);
+    void SetNumGettingInToClear(const uint8);
+private:
+    void StartAnim(const CPed *);
+};
+
+class CTaskSimpleCarSetPedInAsDriver : public CTaskSimple
+{
+    bool m_bIsFinished;
+    CAnimBlendAssociation *m_pAnim;
+    CVehicle *m_pTargetVehicle;
+    CTaskUtilityLineUpPedWithCar *m_pUtility;
+    bool m_bWarpingInToCar;
+    uint8 m_nDoorFlagsToClear;
+    uint8 m_nNumGettingInToClear;
+public:
+    // the DWARF has the constructor private; CCarEnterExit::SetPedInCarDirect constructs one
+    CTaskSimpleCarSetPedInAsDriver(CVehicle *pTargetVehicle, CTaskUtilityLineUpPedWithCar *pUtility);
+    virtual ~CTaskSimpleCarSetPedInAsDriver();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    void SetIsWarpingPedIntoCar() { m_bWarpingInToCar = true; }
+    void SetDoorFlagsToClear(const uint8);
+    void SetNumGettingInToClear(const uint8);
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+private:
+    void StartAnim(const CPed *);
+};

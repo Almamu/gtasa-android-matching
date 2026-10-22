@@ -504,7 +504,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetAsDriver(const bool b);
+    void SetAsDriver(const bool b) { m_bAsDriver = b; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 protected:
