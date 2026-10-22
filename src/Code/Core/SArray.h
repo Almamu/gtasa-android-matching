@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,7 +10,12 @@ struct SArray
     unsigned int numAlloced;
     unsigned int numEntries;
     Type *dataPtr;
-    SArray();
+    SArray()
+        : numAlloced(0),
+          numEntries(0),
+          dataPtr(NULL)
+    {
+    }
     SArray(const SArray<Type> &);
     SArray(unsigned int);
     SArray<Type> &operator=(const SArray<Type> &);
@@ -28,7 +34,7 @@ struct SArray
     unsigned int AddArray(const Type *, unsigned int);
     void Remove(unsigned int index)
     {
-        memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - index - 1) * sizeof(Type));
+        memmove(&dataPtr[index], &dataPtr[index] + 1, (numEntries - 1 - index) * sizeof(Type));
         numEntries--;
     }
     void Remove(unsigned int, unsigned int);
@@ -59,13 +65,13 @@ protected:
     }
     void Realloc(unsigned int newSize)
     {
-        Type *pNew = (Type *)malloc(newSize * sizeof(Type));
+        Type *newPtr = (Type *)malloc(newSize * sizeof(Type));
         if (dataPtr)
         {
-            memmove(pNew, dataPtr, numEntries * sizeof(Type));
+            memmove(newPtr, dataPtr, numEntries * sizeof(Type));
             free(dataPtr);
         }
-        dataPtr = pNew;
         numAlloced = newSize;
+        dataPtr = newPtr;
     }
 };

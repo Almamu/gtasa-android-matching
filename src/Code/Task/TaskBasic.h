@@ -9,6 +9,8 @@
 #include "Task.h"
 #include "TaskTimer.h"
 
+class CScriptedEffectPair;
+class CPedAttractor;
 class CEvent;
 class CAccident;
 class CAnimBlendAssociation;
@@ -285,4 +287,58 @@ public:
 private:
     CTask *MonitorMainGroupTask(CPed *pPed);
     void MonitorSecondaryGroupTask(CPed *pPed);
+};
+
+class CTaskComplexWaitAtAttractor : public CTaskComplex
+{
+    CPedAttractor *m_pAttractor;
+    int m_iSlot;
+public:
+    CTaskComplexWaitAtAttractor(CPedAttractor *, const int);
+    virtual ~CTaskComplexWaitAtAttractor();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+    int GetQueueSlot() const { return m_iSlot; }
+};
+
+class CTaskComplexUseAttractor : public CTaskComplex
+{
+    CPedAttractor *m_pAttractor;
+public:
+    CTaskComplexUseAttractor(CPedAttractor *);
+    virtual ~CTaskComplexUseAttractor();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+};
+
+class CTaskComplexUsePairedAttractor : public CTaskComplex
+{
+public:
+    static const int ms_iUseAttractorAloneTime;
+private:
+    CPedAttractor *m_pPedAttractor;
+    CPed *m_pPartnerPed;
+    bool m_bIsLeader;
+    const CScriptedEffectPair *m_pCurrentEffectPair;
+    int m_iPartnerProgress;
+    int m_iSoloProgress;
+public:
+    CTaskComplexUsePairedAttractor(CPedAttractor *);
+    virtual ~CTaskComplexUsePairedAttractor();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
+    void SeekPartnership(CPed *pPed);
+    void SetPartnership(CPed *pPartnerPed, const bool bIsLeader, const CScriptedEffectPair *pCurrentEffectPair);
+    void ClearPartnership();
 };
