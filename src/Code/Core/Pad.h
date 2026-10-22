@@ -483,8 +483,8 @@ public:
     void EnableControlsScript();
     void DisableControlsPhones() { DisablePlayerControls |= 0x40; }
     void EnableControlsPhones() { DisablePlayerControls &= ~0x40; }
-    void DisableControlsCutscenes();
-    void EnableControlsCutscenes();
+    void DisableControlsCutscenes() { DisablePlayerControls |= 0x80; }
+    void EnableControlsCutscenes() { DisablePlayerControls &= ~0x80; }
     void DisableControlsShortCut();
     void EnableControlsShortCut();
     static bool UpdatePadsTillStable();
