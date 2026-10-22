@@ -28,6 +28,14 @@ public:
             return 0;
         return sizeof(T) * count;
     }
+    template <typename T>
+    static int32 ReadNoEndian(u_native id, T *pData, int32 count)
+    {
+        int32 err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
+        if (err != 0)
+            return 0;
+        return sizeof(T) * count;
+    }
     static int32 Write(u_native id, char *pData, int32 size);
     static int32 Tell(u_native id);
     static bool Seek(u_native id, int32 offset, int32 origin);

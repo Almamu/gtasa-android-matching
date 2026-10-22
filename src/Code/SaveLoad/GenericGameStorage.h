@@ -108,6 +108,8 @@ private:
     // not in the DWARF (friends never are): these read the private statics
     friend GxtChar *GetSavedGameDateAndTime(int SlotNumber);
     friend class C_PcSave;
+    friend void Menu_ClearSlots();
+    friend void Menu_PopulateSaves(bool ForceUpdate);
     static UInt32 ms_CheckSum;
     static char ms_LoadFileName[260];
     static char ms_LoadFileNameWithPath[260];

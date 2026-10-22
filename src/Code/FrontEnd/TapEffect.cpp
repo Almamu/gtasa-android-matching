@@ -1,0 +1,87 @@
+#include "TapEffect.h"
+#include "Widget.h"
+#include "../Maths/Maths.h"
+#include "../Renderer/color.h"
+#include "../skeleton/skeleton.h"
+
+CTapEffect *CTapEffect::m_pChainHead;
+CTapEffect *CTapEffect::m_pChainTail;
+
+CTapEffect::CTapEffect(const char *pszSprite, CVector2D vecScreen)
+{
+    m_pPrev = m_pChainTail;
+    m_pNext = NULL;
+
+    if (m_pPrev)
+        m_pPrev->m_pNext = this;
+    else
+        m_pChainHead = this;
+
+    m_pChainTail = this;
+
+    m_vecScreen = CVector2D(vecScreen.x / RsGlobal.screenWidth * 640.0f, vecScreen.y / RsGlobal.screenHeight * 448.0f);
+    m_fScale = 0.0f;
+    m_fRate = 200.0f;
+
+    if (pszSprite)
+        CWidget::SetTextureStatic(m_Sprite, (char *)pszSprite);
+}
+
+CTapEffect::~CTapEffect()
+{
+    if (m_pPrev)
+        m_pPrev->m_pNext = m_pNext;
+    else
+        m_pChainHead = m_pNext;
+
+    if (m_pNext)
+        m_pNext->m_pPrev = m_pPrev;
+    else
+        m_pChainTail = m_pPrev;
+}
+
+void CTapEffect::Update()
+{
+    m_fScale += m_fRate * CWidget::GetElapsedTime();
+    m_fRate = CMaths::Max(m_fRate - 250.0 * CWidget::GetElapsedTime(), 25.0f);
+
+    float fScale = RsGlobal.screenWidth / 640.0f * m_fScale;
+
+    m_RectScreen = CRect(m_vecScreen.x * (RsGlobal.screenWidth / 640.0f) - fScale,
+                         m_vecScreen.y * (RsGlobal.screenHeight / 448.0f) - fScale,
+                         m_vecScreen.x * (RsGlobal.screenWidth / 640.0f) + fScale,
+                         fScale + m_vecScreen.y * (RsGlobal.screenHeight / 448.0f));
+
+    if (m_fScale > 60.0f)
+        delete this;
+}
+
+void CTapEffect::Draw()
+{
+    if (m_Sprite.mpTexture)
+    {
+        float fAlpha = 128.0f;
+        if (m_fScale > 30.0f)
+            fAlpha = (1.0f - (m_fScale - 30.0f) / 30.0f) * 128.0f;
+        m_Sprite.Draw(m_RectScreen, CRGBA(255, 255, 255, fAlpha));
+    }
+}
+
+void CTapEffect::UpdateAll()
+{
+    CTapEffect *pTapEffect = m_pChainHead;
+    while (pTapEffect)
+    {
+        CTapEffect *pNext = pTapEffect->m_pNext;
+        pTapEffect->Update();
+        pTapEffect = pNext;
+    }
+}
+
+void CTapEffect::DrawAll()
+{
+    CTapEffect *pTapEffect;
+
+    for (pTapEffect = m_pChainHead; pTapEffect; pTapEffect = pTapEffect->m_pNext)
+        pTapEffect->Draw();
+}

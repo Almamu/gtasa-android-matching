@@ -10,6 +10,7 @@ struct WidgetPosition;
 class CTouchInterface
 {
 public:
+    static void CreateAll();
     enum WidgetIDs
     {
         WIDGET_ENTER_CAR,
@@ -367,6 +368,8 @@ public:
     static CVector2D GetTouchDelta(int nTouchIndex);
     static bool IsTouchDown(int nTouchIndex);
     static bool IsReleased(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
+    static bool IsPinchZooming(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
+    static int GetNumTouches();
     static void DrawAll(bool bAfterFade);
     static void VisualizeAll(bool bShowDisabled);
     static bool IsTouched(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);

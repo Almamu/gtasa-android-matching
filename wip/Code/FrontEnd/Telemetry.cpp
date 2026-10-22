@@ -1,0 +1,429 @@
+// Not matching yet (14 of 16 functions match with `tools/funcdiff.py`; build it from `src/Code/FrontEnd/` to check):
+// - DoProfileStats: 1128 bytes against 1136. The original computes the stat index for CStats::GetStatValue a second
+//   time inside the call block (movw r0, #0xffc1; add r0, r4; uxth); ours reuses the `i - 63` of the range test
+//   (`(unsigned)id < 82 || (id >= 120 && id <= 300)`). Unsigned forms, testing on `i`, computing `id` after the test
+//   and `i - 63u` either reuse it or give a signed `i < 145` compare.
+// - updateUsage: same size, register allocation only (the original keeps `background` in r11 and spills the
+//   DailyUse base; ours materialises a zero in r8 early).
+#include "Telemetry.h"
+#include <stdio.h>
+#include <string.h>
+#include "MobileSettings.h"
+#include "../Core/Stats.h"
+#include "../Core/Timer.h"
+#include "../Core/fileMgr.h"
+#include "../../OSWrapper/OS_BASE/OS/OSFile.h"
+#include "../../OSWrapper/OS_BASE/OS/OSTime.h"
+
+// HEADER-TEMP: CFileMgr::ReadNoEndian is an inline member template of fileMgr.h in the original
+template <typename T>
+static inline int32 ReadNoEndian(u_native id, T *pData, int32 count)
+{
+    int32 err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
+    if (err != 0)
+        return 0;
+    return sizeof(T) * count;
+}
+
+// HEADER-TEMP: declared in the social club / profile stats code and OS_AND/ANDSystem.cpp
+extern "C" bool IsProfileStatsBusy();
+void ProfileStatsSend(const char *data, int length);
+void TelemetryDataSend(const char *name, const char *data);
+void TelemetryDataFlush();
+bool IsSCSignedIn();
+const char *OS_SystemGetBuildinfo(int index);
+
+// HEADER-TEMP: CStats members missing from the hand-written Stats.h
+static float Stats_GetPercentageProgress() __asm__("_ZN6CStats21GetPercentageProgressEv");
+static uint8 Stats_GetTimesMissionAttempted(UInt8 MissionNumber) __asm__("_ZN6CStats24GetTimesMissionAttemptedEh");
+
+struct stProfileData
+{
+    enumTele type;
+    int id;
+    int index;
+    union
+    {
+        int lastValue;
+        float lastValuef;
+    };
+};
+
+extern int MenuCounts[eMenuStatMax];
+
+long long int firstStartTime;
+stProfileData ProfileData[406];
+int baseID = 1;
+
+void InitProfileData()
+{
+    int baseIndex = 0;
+
+    if (firstStartTime == 0)
+        firstStartTime = getUnixTime();
+
+    for (int i = 0; i < 3; i++)
+    {
+        ProfileData[baseIndex].type = TeleStat;
+        ProfileData[baseIndex].lastValue = 0;
+        ProfileData[baseIndex].id = baseID + baseIndex;
+        baseIndex++;
+    }
+
+    for (int i = 0; i < eMenuStatMax; i++)
+    {
+        ProfileData[baseIndex].type = TeleMenu;
+        ProfileData[baseIndex].lastValue = 0;
+        ProfileData[baseIndex].id = baseID + baseIndex;
+        baseIndex++;
+    }
+
+    for (int i = 0; i < 33; i++)
+    {
+        ProfileData[baseIndex + i].type = TeleSetting;
+        ProfileData[baseIndex + i].lastValue = 0;
+        ProfileData[baseIndex + i].id = baseID + baseIndex + i;
+    }
+    baseIndex += 33;
+
+    for (int i = 0; i < 82; i++)
+    {
+        ProfileData[baseIndex].type = TeleStatFloat;
+        ProfileData[baseIndex].lastValue = 0;
+        ProfileData[baseIndex].id = baseID + baseIndex;
+        baseIndex++;
+    }
+
+    for (int i = 0; i < 38; i++)
+        ProfileData[baseIndex + i].id = -1;
+    baseIndex += 38;
+
+    int skippedValues = 38;
+
+    for (int i = 0; i < 181; i++)
+    {
+        ProfileData[baseIndex].type = TeleStat;
+        ProfileData[baseIndex].lastValue = 0;
+        ProfileData[baseIndex].id = baseID + baseIndex - skippedValues;
+        baseIndex++;
+    }
+}
+
+template <typename T>
+void ConvertToBytes(char *bytes, T value)
+{
+    bytes[0] = value >> 24;
+    bytes[1] = value >> 16;
+    bytes[2] = value >> 8;
+    bytes[3] = value;
+}
+
+struct stProfileStats
+{
+    int Progress;
+    int SecondsPlayed;
+    int MissionsCompleted;
+};
+
+stProfileStats ProfileStats;
+char statValue[65536];
+int statValueLength;
+
+template <typename T>
+void AddStat(int index, T value, char dataType, bool isFloat)
+{
+    int id = ProfileData[index].id;
+    char *data = &statValue[statValueLength];
+    ConvertToBytes(data, id);
+    data[4] = dataType;
+    ConvertToBytes(data + 5, (int)value);
+    statValueLength += 9;
+
+    if (isFloat)
+        ProfileData[index].lastValuef = value;
+    else
+        ProfileData[index].lastValue = value;
+}
+
+void DoProfileStats()
+{
+    if (IsProfileStatsBusy())
+        return;
+
+    statValueLength = 0;
+
+    const bool WriteAllStats = false;
+
+    for (int i = 0; i < 406; i++)
+    {
+        if (i == 0)
+        {
+            int progress = Stats_GetPercentageProgress() * 100.0f;
+            if (ProfileData[0].lastValue != progress)
+                AddStat(0, progress, 4, false);
+        }
+        else if (i == 1)
+        {
+            int numSeconds = CTimer::GetTimeInMilliseconds() / 1000;
+            if (ProfileData[1].lastValue != numSeconds)
+                AddStat(1, numSeconds, 4, false);
+        }
+        else if (i == 2)
+        {
+            int numMissionsCompleted = 0;
+            for (int m = 0; m < 100; m++)
+            {
+                if (Stats_GetTimesMissionAttempted(m) == 0xff)
+                    numMissionsCompleted++;
+            }
+            if (numMissionsCompleted != ProfileData[2].lastValue)
+                AddStat(2, numMissionsCompleted, 4, false);
+        }
+        else if (i < 30)
+        {
+            if (MenuCounts[i - 3] != ProfileData[i].lastValue)
+                AddStat(i, MenuCounts[i - 3], 4, false);
+        }
+        else if (i < 63)
+        {
+            int setting = MobileSettings::Get((MobileSetting)(i - 30));
+            if (setting != ProfileData[i].lastValue)
+                AddStat(i, setting, 4, false);
+        }
+        else
+        {
+            int id = i - 63;
+            if ((unsigned int)id < 82 || (id >= 120 && id <= 300))
+            {
+                float val = CStats::GetStatValue(id);
+                if (val != ProfileData[i].lastValuef)
+                {
+                    if (id < 82)
+                        AddStat(i, val, 3, true);
+                    else
+                        AddStat(i, val, 4, true);
+                }
+            }
+        }
+    }
+
+    if (statValueLength > 0)
+        ProfileStatsSend(statValue, statValueLength);
+}
+
+int DailyUse[30];
+int TimeInBackground[30];
+int currentDayindex;
+
+void updateUsage(bool background)
+{
+    static long long int lastTime = 0;
+    long long int curTime = getUnixTime();
+
+    if (lastTime != 0)
+    {
+        int index = (curTime / 86400000) % 30;
+        if (currentDayindex != index)
+        {
+            DailyUse[index] = 0;
+            TimeInBackground[index] = 0;
+            currentDayindex = index;
+        }
+
+        int timeDiff = (curTime - lastTime) / 1000;
+        if (background)
+            TimeInBackground[index] += timeDiff;
+        else
+            DailyUse[index] += timeDiff;
+
+        UpdateTelemetry();
+    }
+
+    lastTime = curTime;
+}
+
+long long int lastTelemetrySend;
+char strforjson[5120];
+unsigned int DelayBetweenSends = 7200000;
+unsigned int OneTimeSend = 900000;
+
+void Telemetry::SendTelemetry()
+{
+    int len;
+    long long int currTime = getUnixTime();
+    long long int curTime = getUnixTime();
+    int dayCount = (curTime - firstStartTime) / 86400000;
+    int index;
+    unsigned int totalTime = 0, timeInBackground = 0;
+
+    if (dayCount >= 30)
+    {
+        for (int i = 0; i < 30; i++)
+        {
+            totalTime += DailyUse[i];
+            timeInBackground += TimeInBackground[i];
+        }
+        totalTime /= 30;
+        timeInBackground /= 30;
+    }
+    else
+    {
+        for (int i = 0; i <= dayCount; i++)
+        {
+            int newIndex = i;
+            totalTime += DailyUse[newIndex];
+            timeInBackground += TimeInBackground[newIndex];
+        }
+        totalTime /= dayCount + 1;
+        timeInBackground /= dayCount + 1;
+    }
+
+    sprintf(strforjson, "{\"u\":%d,\"i\":%d}", totalTime, timeInBackground);
+    TelemetryDataSend("usage", strforjson);
+
+    const char *device = OS_SystemGetBuildinfo(0);
+    sprintf(strforjson, "{\"and_%s_%s_%s\"}", OS_SystemGetBuildinfo(0), OS_SystemGetBuildinfo(1),
+            OS_SystemGetBuildinfo(2));
+    TelemetryDataSend("device", strforjson);
+
+    TelemetryDataFlush();
+}
+
+unsigned int lastUpdateTime;
+
+void EnterGameFromSC()
+{
+    if (IsSCSignedIn() == true)
+        lastUpdateTime = 0;
+}
+
+unsigned int lastUpdateProfilestatsTime;
+unsigned int DelayBetweenProfilestats = 600000;
+
+void UpdateTelemetry()
+{
+    if (IsProfileStatsBusy())
+        return;
+
+    unsigned int curTime = OS_TimeMS();
+
+    if (lastUpdateProfilestatsTime + DelayBetweenProfilestats < curTime)
+    {
+        DoProfileStats();
+        lastUpdateProfilestatsTime = curTime;
+    }
+    else if (lastUpdateTime == 0 || curTime < lastUpdateTime || lastUpdateTime + DelayBetweenSends < curTime ||
+             (curTime > OneTimeSend && lastUpdateTime < OneTimeSend))
+    {
+        Telemetry::SendTelemetry();
+        lastUpdateTime = curTime;
+    }
+}
+
+int MenuCounts[eMenuStatMax];
+bool isDirty;
+
+void AddMenuStat(MenuStat stat, int count)
+{
+    isDirty = true;
+    MenuCounts[stat] += count;
+}
+
+void ClearMenuStats()
+{
+    memset(MenuCounts, 0, sizeof(MenuCounts));
+}
+
+char *telemFileName = "gtasatelem.set";
+char teleheader[10] = "telemv001";
+int teleVersion = 1;
+
+void SaveMenuStats(OSFile statsFile)
+{
+    memset(MenuCounts, 0, sizeof(MenuCounts));
+    int len = eMenuStatMax;
+    OS_FileWrite(statsFile, &len, 4);
+    OS_FileWrite(statsFile, MenuCounts, sizeof(MenuCounts));
+}
+
+void LoadMenuStats(OSFile statsFile)
+{
+    memset(MenuCounts, 0, sizeof(MenuCounts));
+    int len = eMenuStatMax;
+    ReadNoEndian((u_native)statsFile, &len, 1);
+    ReadNoEndian((u_native)statsFile, MenuCounts, len);
+}
+
+void LoadMenuValues(OSFile statsFile)
+{
+}
+
+void LoadOtherData(OSFile statsFile)
+{
+}
+
+void SaveUsage(OSFile statsFile)
+{
+    OS_FileWrite(statsFile, "Usage", 6);
+    long long int curTime = getUnixTime();
+    OS_FileWrite(statsFile, &curTime, 8);
+    OS_FileWrite(statsFile, &firstStartTime, 8);
+    OS_FileWrite(statsFile, &currentDayindex, 4);
+    OS_FileWrite(statsFile, DailyUse, sizeof(DailyUse));
+    OS_FileWrite(statsFile, TimeInBackground, sizeof(TimeInBackground));
+}
+
+void LoadUsage(OSFile statsFile)
+{
+    char header[10];
+    CFileMgr::ReadBytes((u_native)statsFile, header, 6);
+    long long int curTime = getUnixTime();
+    ReadNoEndian((u_native)statsFile, &curTime, 1);
+    ReadNoEndian((u_native)statsFile, &firstStartTime, 1);
+    ReadNoEndian((u_native)statsFile, &currentDayindex, 1);
+    ReadNoEndian((u_native)statsFile, DailyUse, 7);
+    ReadNoEndian((u_native)statsFile, TimeInBackground, 7);
+}
+
+void SaveTelemetry()
+{
+    OSFile statsFile;
+
+    if (OS_FileOpen(OSFDA_User, &statsFile, telemFileName, OSFAT_Write) != OSFE_NoError)
+        return;
+
+    OS_FileWrite(statsFile, teleheader, 10);
+    OS_FileWrite(statsFile, &lastUpdateTime, 4);
+    SaveMenuStats(statsFile);
+    SaveUsage(statsFile);
+    OS_FileClose(statsFile);
+    isDirty = false;
+}
+
+void LoadTelemetry()
+{
+    OSFile statsFile;
+
+    if (OS_FileOpen(OSFDA_User, &statsFile, telemFileName, OSFAT_Read) == OSFE_NoError)
+    {
+        char str[16];
+        OS_FileRead(statsFile, str, 10);
+        if (strcmp(str, "telemetry") == 0)
+        {
+            int len = eMenuStatMax;
+            OS_FileRead(statsFile, &len, 4);
+            OS_FileRead(statsFile, MenuCounts, len * 4);
+        }
+        else if (strncmp(str, "telemv", 6) == 0)
+        {
+            int version;
+            OS_FileRead(statsFile, &lastUpdateTime, 4);
+            LoadMenuStats(statsFile);
+            LoadUsage(statsFile);
+        }
+        else
+            return;
+
+        OS_FileClose(statsFile);
+    }
+}
