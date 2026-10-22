@@ -50,3 +50,19 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
 };
+
+class CTaskComplexSignalAtPed : public CTaskComplex
+{
+    CPed *m_pPed;
+    int32 m_initialPause;
+    bool8 m_playAnimAtEnd;
+    bool8 m_animsReferenced;
+public:
+    CTaskComplexSignalAtPed(CPed *pPed, int32 initialPause, bool8 playAnimAtEnd);
+    virtual ~CTaskComplexSignalAtPed();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+};

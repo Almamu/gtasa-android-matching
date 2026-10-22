@@ -336,7 +336,12 @@ class CTaskComplexLeaveAnyCar : public CTaskComplex
     bool m_bSensibleLeaveCar;
     bool m_bForcePedOut;
 public:
-    CTaskComplexLeaveAnyCar(const int, const bool, const bool);
+    CTaskComplexLeaveAnyCar(const int iDelayTime, const bool bSensibleLeaveCar, const bool bForcePedOut)
+        : m_iDelayTime(iDelayTime),
+          m_bSensibleLeaveCar(bSensibleLeaveCar),
+          m_bForcePedOut(bForcePedOut)
+    {
+    }
     virtual ~CTaskComplexLeaveAnyCar();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
@@ -466,7 +471,11 @@ class CTaskSimpleCarDriveTimed : public CTaskSimpleCarDrive
     int m_iTime;
     CTaskTimer m_timer;
 public:
-    CTaskSimpleCarDriveTimed(CVehicle *, const int);
+    CTaskSimpleCarDriveTimed(CVehicle *pTargetVehicle, const int iTime)
+        : CTaskSimpleCarDrive(pTargetVehicle, NULL, false),
+          m_iTime(iTime)
+    {
+    }
     virtual ~CTaskSimpleCarDriveTimed();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
@@ -574,7 +583,7 @@ public:
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     bool HasAchievedTarget() const;
-    void SetTarget(const CVector &vNewTarget);
+    void SetTarget(const CVector &vNewTarget) { m_vTarget = vNewTarget; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:

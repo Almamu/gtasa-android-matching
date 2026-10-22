@@ -9,6 +9,7 @@
 #include "Task.h"
 #include "TaskTimer.h"
 
+class CEvent;
 class CAccident;
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
@@ -27,6 +28,24 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
+};
+
+class CTaskSimplePause : public CTaskSimple
+{
+    CTaskTimer m_timer;
+    int m_iPauseTime;
+public:
+    CTaskSimplePause(const int iPauseTime)
+        : m_iPauseTime(iPauseTime)
+    {
+    }
+    virtual ~CTaskSimplePause();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+    virtual void Serialize();
+    static CTask *CreateTask();
 };
 
 class CTaskSimpleStandStill : public CTaskSimple

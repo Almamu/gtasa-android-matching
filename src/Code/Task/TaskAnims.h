@@ -350,10 +350,26 @@ public:
 class CTaskSimpleCower : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleCower();
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
+    CTaskSimpleCower()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HANDSCOWER, 4.0f, CTaskTypes::TASK_SIMPLE_COWER, "Cower", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleCower(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_COWER)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_COWER, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
@@ -400,10 +416,30 @@ public:
 class CTaskSimpleHandsUp : public CTaskSimpleRunTimedAnim
 {
 public:
-    CTaskSimpleHandsUp(const int);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
+    CTaskSimpleHandsUp(const int iDuration)
+        : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_HANDSUP, 4.0f, -4.0f, iDuration,
+                                  CTaskTypes::TASK_SIMPLE_HANDS_UP, "HandsUp", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleHandsUp(m_iDuration); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HANDS_UP)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDuration, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HANDS_UP, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
