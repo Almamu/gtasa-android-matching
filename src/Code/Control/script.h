@@ -692,6 +692,9 @@ inline Int8 CTheScripts::ReadInt8FromScript(UInt8 *&PC)
 
 extern Int32 ScriptParams[32];
 
+// defined in script10.cpp
+void CorrectAspect(float &x, float &y, float &width, float &height);
+
 void CopyUnalignedInt32(void *pDest, void *pSrc);
 
 void CopyUnalignedInt16(void *pDest, void *pSrc);
