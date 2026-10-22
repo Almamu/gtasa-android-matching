@@ -260,6 +260,16 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     bool AddTask(CTask *pTask);
+    bool Contains(const int iTaskType)
+    {
+        int i;
+        for (i = 0; i < 8; i++)
+        {
+            if (m_tasks[i] && m_tasks[i]->GetTaskType() == iTaskType)
+                return true;
+        }
+        return false;
+    }
 };
 
 class CTaskComplexBeInGroup : public CTaskComplex

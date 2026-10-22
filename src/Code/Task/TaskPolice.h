@@ -154,7 +154,7 @@ public:
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CPed *GetTargetPed();
     CVehicle *GetCopVehicle();
-    void SetArrivedAtDestination();
+    void SetArrivedAtDestination() { m_bArrivedAtDestination = true; }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
 };
