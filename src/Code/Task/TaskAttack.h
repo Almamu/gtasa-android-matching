@@ -636,7 +636,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void CalculateSearchPositionAndRanges(CPed *pPed);
-    CVehicle *GetVehicle();
+    CVehicle *GetVehicle() { return m_pTargetVehicle; }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
