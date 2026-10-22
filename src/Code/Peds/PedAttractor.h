@@ -4,6 +4,7 @@
 #include "../Core/SArray.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
+#include "../Core/Entity.h"
 
 class C2dEffect;
 class CEntity;
@@ -22,12 +23,22 @@ public:
     int m_matchID;
     bool m_bUsedTask;
     CPedTaskPair();
-    CPedTaskPair(CPed *, CTask *, const int);
+    CPedTaskPair(CPed *pPed, CTask *pTask, const int iSlot)
+        : m_pPed(pPed),
+          m_pTask(pTask),
+          m_iSlot(iSlot),
+          m_matchID(0),
+          m_bUsedTask(false)
+    {
+    }
     void Flush();
 };
 
 class CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager reads the attractors' members
+    friend class CPedAttractorManager;
+
 protected:
     C2dEffect *m_pEffect;
     CEntity *m_pEntity;
@@ -49,9 +60,9 @@ protected:
     char m_scriptName[64];
     static SArray<const CTask *> ms_tasks;
 public:
-    static void Shutdown();
-    C2dEffect *GetEffect() const;
-    CEntity *GetEntity() const;
+    static void Shutdown() { ms_tasks.Clear(); }
+    C2dEffect *GetEffect() const { return m_pEffect; }
+    CEntity *GetEntity() const { return m_pEntity; }
     CTask *GetTaskForPed(CPed *pPed) const;
     const CVector &GetPos() const;
     const CVector &GetUseDir() const;
@@ -62,14 +73,18 @@ public:
     CPed *GetTailOfQueue() const;
     int GetQueueSlot(const CPed *pPed) const;
     virtual int GetType() const = 0;  // vtable 0
-    const char *GetScriptName() const;
+    const char *GetScriptName() const { return m_scriptName; }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
 protected:
     CPedAttractor(C2dEffect *, CEntity *, const int, const int, const float, const float, const float, const float,
                   const float, const float, const float);
-    virtual ~CPedAttractor();  // vtable 0
-    bool HasEmptySlot() const;
+    virtual ~CPedAttractor()
+    {
+        if (m_pEntity)
+            m_pEntity->CleanUpOldReference(&m_pEntity);
+    }
+    bool HasEmptySlot() const { return GetNoOfRegisteredPeds() < m_iMaxNoOfPeds; }
     virtual bool IsAtHeadOfQueue(CPed *pPed) const;  // vtable 3
     int GetNoOfRegisteredPeds() const;
     virtual void ComputeAttractPos(const int iSlot, CVector &vAttractPos) const;  // vtable 4
@@ -88,6 +103,9 @@ protected:
 
 class CPedAtmAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -97,14 +115,21 @@ class CPedAtmAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedAtmAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedAtmAttractor() {}
+    virtual int GetType() const { return 0; }
 private:
-    CPedAtmAttractor(C2dEffect *, CEntity *, const int);
+    CPedAtmAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedSeatAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -114,14 +139,21 @@ class CPedSeatAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedSeatAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedSeatAttractor() {}
+    virtual int GetType() const { return 1; }
 private:
-    CPedSeatAttractor(C2dEffect *, CEntity *, const int);
+    CPedSeatAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedStopAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -131,14 +163,21 @@ class CPedStopAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedStopAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedStopAttractor() {}
+    virtual int GetType() const { return 2; }
 private:
-    CPedStopAttractor(C2dEffect *, CEntity *, const int);
+    CPedStopAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedPizzaAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -149,15 +188,22 @@ class CPedPizzaAttractor : public CPedAttractor
     static const float ms_fDeltaHeading;
     static const float ms_fPizzaOrderTime;
 public:
-    virtual ~CPedPizzaAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
-    virtual float GetHeadOfQueueWaitTime();  // vtable 7
+    virtual ~CPedPizzaAttractor() {}
+    virtual int GetType() const { return 3; }
+    virtual float GetHeadOfQueueWaitTime() { return ms_fPizzaOrderTime; }
 private:
-    CPedPizzaAttractor(C2dEffect *, CEntity *, const int);
+    CPedPizzaAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedShelterAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -168,10 +214,14 @@ class CPedShelterAttractor : public CPedAttractor
     static const float ms_fDeltaHeading;
     static SArray<CVector> ms_displacements;
 public:
-    virtual ~CPedShelterAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedShelterAttractor() {}
+    virtual int GetType() const { return 4; }
 private:
-    CPedShelterAttractor(C2dEffect *, CEntity *, const int);
+    CPedShelterAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
     virtual void ComputeAttractPos(const int iSlot, CVector &vAttractPos) const;  // vtable 4
     virtual void ComputeAttractHeading(const int iSlot, float &fAttractHeading) const;  // vtable 5
     virtual bool BroadcastDeparture(CPed *pLeavingPed);  // vtable 6
@@ -181,6 +231,9 @@ private:
 
 class CPedTriggerScriptAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -190,14 +243,21 @@ class CPedTriggerScriptAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedTriggerScriptAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedTriggerScriptAttractor() {}
+    virtual int GetType() const { return 5; }
 private:
-    CPedTriggerScriptAttractor(C2dEffect *, CEntity *, const int);
+    CPedTriggerScriptAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedLookAtAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -207,14 +267,21 @@ class CPedLookAtAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedLookAtAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedLookAtAttractor() {}
+    virtual int GetType() const { return 6; }
 private:
-    CPedLookAtAttractor(C2dEffect *, CEntity *, const int);
+    CPedLookAtAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedScriptedAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -224,14 +291,21 @@ class CPedScriptedAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedScriptedAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedScriptedAttractor() {}
+    virtual int GetType() const { return 7; }
 private:
-    CPedScriptedAttractor(C2dEffect *, CEntity *, const int);
+    CPedScriptedAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedParkAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -241,14 +315,21 @@ class CPedParkAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedParkAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedParkAttractor() {}
+    virtual int GetType() const { return 8; }
 private:
-    CPedParkAttractor(C2dEffect *, CEntity *, const int);
+    CPedParkAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedStepAttractor : public CPedAttractor
 {
+    // not in the DWARF (friends never are): the manager creates attractors
+    friend class CPedAttractorManager;
+
     static const int ms_iMaxSlots;
     static const float ms_fSpacing;
     static const float ms_fAchieveQueueTime;
@@ -258,10 +339,14 @@ class CPedStepAttractor : public CPedAttractor
     static const float ms_fDeltaPos;
     static const float ms_fDeltaHeading;
 public:
-    virtual ~CPedStepAttractor();  // vtable 0
-    virtual int GetType() const;  // vtable 0
+    virtual ~CPedStepAttractor() {}
+    virtual int GetType() const { return 9; }
 private:
-    CPedStepAttractor(C2dEffect *, CEntity *, const int);
+    CPedStepAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState)
+        : CPedAttractor(pEffect, pEntity, iMoveState, ms_iMaxSlots, ms_fSpacing, ms_fAchieveQueueTime,
+                        ms_fAchieveQueueShuffleTime, ms_fArriveRange, ms_fHeadingRange, ms_fDeltaPos, ms_fDeltaHeading)
+    {
+    }
 };
 
 class CPedAttractorManager
@@ -316,7 +401,10 @@ private:
                             const SArray<CPedAttractor *> &attractors);
     const CPedAttractor *GetRelevantAttractor(const CPed *pPed, const C2dEffect *pEffect, const CEntity *pEntity,
                                               const SArray<CPedAttractor *> &attractors) const;
-    CPedAttractorManager();
+    CPedAttractorManager() {}
+
+    // not in the DWARF (friends never are): the only creator
+    friend CPedAttractorManager *GetPedAttractorManager();
 };
 // defined in PedAttractor.cpp
 CPedAttractorManager *GetPedAttractorManager();
