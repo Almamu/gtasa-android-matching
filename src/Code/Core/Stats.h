@@ -34,6 +34,7 @@ public:
     static Int32 FavoriteRadioStationList[14];
     static void UpdateRespectStat(bool8 reset);
     static uint8 GetTimesMissionAttempted(UInt8 MissionNumber);
+    static void RegisterBestPosition(Int32 StatIndex, Int32 NewPosition);
     static float GetPercentageProgress();
     static Char LastMissionPassedName[8];
     static uint16 m_ThisStatIsABarChart;

@@ -4,10 +4,17 @@
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
+#include "../Maths/Vector2D.h"
 #include "../Animation/AnimManagerData.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "Task.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
+#include "../Peds/Ped.h"
+#include "../SaveLoad/GenericGameStorage.h"
+
+// savegame_overlay.cpp
+void ClassSerializeError(int expected, int actual);
 
 class CAccident;
 class CAnimBlendAssociation;
@@ -62,6 +69,51 @@ private:
     void StartAnim(CPed *pPed);
 };
 
+class CTaskSimpleSay : public CTaskSimple
+{
+    int m_iSayID;
+    int m_iSayDuration;
+    CTaskTimer m_timer;
+public:
+    CTaskSimpleSay(const int iSayID, const int iSayDuration)
+        : m_iSayID(iSayID),
+          m_iSayDuration(iSayDuration)
+    {
+    }
+    virtual ~CTaskSimpleSay() {}
+    virtual CTask *Clone() const { return new CTaskSimpleSay(m_iSayID, m_iSayDuration); }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_SAY; }
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return true; }
+    virtual bool ProcessPed(CPed *pPed)
+    {
+        if (!m_timer.IsSet())
+            m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iSayDuration);
+        pPed->Say(m_iSayID, 0, 1.0f, false, false, false);
+        return m_timer.IsOutOfTime();
+    }
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_SAY)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iSayID, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iSayDuration, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_SAY, GetTaskType());
+    }
+    static CTask *CreateTask();
+};
+
 class CTaskSimpleShakeFist : public CTaskSimple
 {
     bool m_bIsFinished;
@@ -107,4 +159,56 @@ public:
 
 protected:
     CTask *CreateSubTask(const int) const;
+};
+
+class CTaskSimpleAffectSecondaryBehaviour : public CTaskSimple
+{
+    bool m_bAdd;
+    int m_iType;
+    CTask *m_pTask;
+public:
+    CTaskSimpleAffectSecondaryBehaviour(const bool, const int, CTask *);
+    virtual ~CTaskSimpleAffectSecondaryBehaviour();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+};
+
+enum eDuckControlTypes
+{
+    DUCK_STANDALONE,
+    DUCK_STANDALONE_WEAPON_CROUCH,
+    DUCK_TASK_CONTROLLED,
+    DUCK_ANIM_CONTROLLED,
+    DUCK_SCRIPT_CONTROLLED,
+};
+
+class CTaskSimpleDuck : public CTaskSimple
+{
+public:
+    static const uint16 ms_nLengthOfDuck;
+protected:
+    uint32 m_nStartTime;
+    uint16 m_nLengthOfDuck;
+    int16 m_nShotWhizzingCounter;
+    CAnimBlendAssociation *m_pDuckAnim;
+    CAnimBlendAssociation *m_pMoveAnim;
+private:
+    bool m_bIsFinished;
+    bool m_bIsAborting;
+    bool m_bNeedToSetDuckFlag;
+    bool m_bIsInControl;
+    CVector2D m_vecMoveCommand;
+    uint8 m_nDuckControlType;
+    uint8 m_nCountDownFrames;
+public:
+    CTaskSimpleDuck(uint8, uint16, int16);
+    virtual ~CTaskSimpleDuck();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual bool ProcessPed(CPed *pPed);
+    virtual void Serialize();
+    static CTask *CreateTask();
 };
