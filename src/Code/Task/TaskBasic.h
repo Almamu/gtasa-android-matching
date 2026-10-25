@@ -565,3 +565,18 @@ public:
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 };
+
+class CTaskComplexUseGoggles : public CTaskComplex
+{
+public:
+    CTaskComplexUseGoggles();
+    virtual ~CTaskComplexUseGoggles();
+    virtual CTask *Clone() const;
+    virtual int GetTaskType() const;
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
+    virtual void Serialize();
+    virtual CTask *CreateNextSubTask(CPed *pPed);
+    virtual CTask *CreateFirstSubTask(CPed *pPed);
+    virtual CTask *ControlSubTask(CPed *pPed);
+    static CTask *CreateTask();
+};

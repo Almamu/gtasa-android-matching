@@ -19,4 +19,6 @@ public:
     static void DeActivateGarage(Int16 NumGarage);
     static void ActivateGarage(Int16 NumGarage);
     static void ChangeGarageType(Int16 NumGarage, UInt8 NewType, UInt32 ModelIndexToBeCollected);
+    static bool NoResprays;
+    static void AllRespraysCloseOrOpen(bool bOpen);
 };

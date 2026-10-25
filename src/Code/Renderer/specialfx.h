@@ -55,6 +55,8 @@ public:
         Int32 b;
         Int32 a;
     };
+    static Int32 User3dMarkerSet(float x, float y, float z, Int32 colID);
+    static void User3dMarkerDelete(Int32 n);
     static bool LoadUser3dMarkers();
     static bool SaveUser3dMarkers();
     static void PlaceMarkerCone(uint32 id, CVector &posn, float size, uint8 r, uint8 g, uint8 b, uint8 a,

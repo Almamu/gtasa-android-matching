@@ -388,4 +388,28 @@ public:
     static void ClearTapHistory(CTouchInterface::WidgetIDs WidgetID);
     static void CreateListTextWidget(const char **pszEntries, int nNumEntries, CTouchInterface::WidgetIDs wId,
                                      WidgetPosition &WidgetPos, bool bAlphabetize, bool bLocalize, bool bShowNumbers);
+    static void AddButtonFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag);
+    static void AddWidgetFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag);
+    static void CreateShopWidget(const char *pszTitle, const char **pszEntries, int nNumEntries,
+                                 WidgetPosition &WidgetPos, bool bShowThumbs);
+    static float GetWidgetValue(CTouchInterface::WidgetIDs WidgetID);
+    static void GetWidgetValue2(CTouchInterface::WidgetIDs WidgetID, float *pfValue0, float *pfValue1);
+    static bool IsSwiped(CTouchInterface::WidgetIDs WidgetID, int nFrameCount)
+    {
+        return IsSwipedLeft(WidgetID, nFrameCount) || IsSwipedRight(WidgetID, nFrameCount);
+    }
+    static bool IsSwipedLeft(CTouchInterface::WidgetIDs WidgetID, int nFrameCount);
+    static bool IsSwipedRight(CTouchInterface::WidgetIDs WidgetID, int nFrameCount);
+    static void RemoveButtonFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag);
+    static void RemoveWidgetFlag(CTouchInterface::WidgetIDs WidgetID, int nFlag);
+    static void SetEquippedItem(CTouchInterface::WidgetIDs WidgetID, int nValue);
+    static void SetSliderRange(CTouchInterface::WidgetIDs WidgetID, float fValue0, float fValue1);
+    static void SetWidgetTexture(CTouchInterface::WidgetIDs WidgetID, char *pszTexture);
+    static void SetWidgetValue(CTouchInterface::WidgetIDs WidgetID, float fValue);
+    static void SetWidgetValue2(CTouchInterface::WidgetIDs WidgetID, float fValue0, float fValue1);
+    static void SetWidgetValue3(CTouchInterface::WidgetIDs WidgetID, float fValue0, float fValue1, float fValue2);
+    static void SetWidgetInfo(CTouchInterface::WidgetIDs WidgetID, char *pszText, float fValue, bool bTitle,
+                              bool bPercentage, bool bTime, bool bNumber, int nColor);
+    static void SetWidgetInfo2(CTouchInterface::WidgetIDs WidgetID, int nValue0, int nValue1, int nValue2, int nValue3,
+                               char *pszText0, char *pszText1);
 };

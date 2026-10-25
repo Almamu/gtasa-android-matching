@@ -398,7 +398,7 @@ class CDecisionMaker
 {
     CDecision m_decisions[41];
 public:
-    CDecisionMaker();
+    CDecisionMaker() {}
     CDecisionMaker(const CDecisionMaker &);
     ~CDecisionMaker();
     CDecisionMaker &operator=(const CDecisionMaker &src);
@@ -465,7 +465,16 @@ public:
     static void Save();
     static void Load();
 private:
-    CDecisionMakerTypes();
+    CDecisionMakerTypes()
+        : m_iNoOfDecisionMakers(0)
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            ScriptReferenceIndex[i] = 1;
+            m_bIsActive[i] = false;
+            m_types[i] = 0;
+        }
+    }
     void LoadEventIndices(int *pMap, const char *pName);
 };
 
