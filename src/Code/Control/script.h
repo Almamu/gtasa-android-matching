@@ -7,6 +7,7 @@
 #include "../Renderer/color.h"
 #include "../../OSWrapper/arch64define.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
+#include <string.h>
 
 class CBuilding;
 class CCheckpoint;
@@ -676,11 +677,37 @@ public:
     static char *CurrentMissionName();
 };
 
+inline void CopyUnalignedInt32(void *pDest, void *pSrc)
+{
+    memcpy(pDest, pSrc, 4);
+}
+
+inline void CopyUnalignedInt16(void *pDest, void *pSrc)
+{
+    memcpy(pDest, pSrc, 2);
+}
+
+inline Int32 CTheScripts::ReadInt32FromScript(UInt8 *&PC)
+{
+    Int32 NewVar;
+    CopyUnalignedInt32(&NewVar, PC);
+    PC += 4;
+    return NewVar;
+}
+
 inline UInt16 CTheScripts::ReadUInt16FromScript(UInt8 *&PC)
 {
     UInt16 Value = *(UInt16 *)PC;
     PC += 2;
     return Value;
+}
+
+inline Int16 CTheScripts::ReadInt16FromScript(UInt8 *&PC)
+{
+    Int16 NewVar;
+    CopyUnalignedInt16(&NewVar, PC);
+    PC += 2;
+    return NewVar;
 }
 
 inline Int8 CTheScripts::ReadInt8FromScript(UInt8 *&PC)
@@ -694,10 +721,6 @@ extern Int32 ScriptParams[32];
 
 // defined in script10.cpp
 void CorrectAspect(float &x, float &y, float &width, float &height);
-
-void CopyUnalignedInt32(void *pDest, void *pSrc);
-
-void CopyUnalignedInt16(void *pDest, void *pSrc);
 
 extern int SkipToMissionPage;
 extern int SkipToMissionNumber;

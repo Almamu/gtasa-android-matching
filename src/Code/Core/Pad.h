@@ -255,26 +255,26 @@ public:
     void ProcessPCSpecificStuff();
     void ProcessWheelie(float fSpeed);
     void ProcessStoppie();
-    int16 GetLeftStickX();
-    int16 GetLeftStickY();
-    int16 GetRightStickX();
-    int16 GetRightStickY();
-    int16 GetLeftShoulder1();
-    int16 GetLeftShoulder2();
-    int16 GetRightShoulder1();
+    int16 GetLeftStickX() { return NewState.LeftStickX; }
+    int16 GetLeftStickY() { return NewState.LeftStickY; }
+    int16 GetRightStickX() { return NewState.RightStickX; }
+    int16 GetRightStickY() { return NewState.RightStickY; }
+    int16 GetLeftShoulder1() { return NewState.LeftShoulder1; }
+    int16 GetLeftShoulder2() { return NewState.LeftShoulder2; }
+    int16 GetRightShoulder1() { return NewState.RightShoulder1; }
     int16 GetRightShoulder2() { return NewState.RightShoulder2; }
-    int32 GetDPadUp();
-    int32 GetDPadDown();
-    int32 GetDPadLeft();
-    int32 GetDPadRight();
+    int32 GetDPadUp() { return NewState.DPadUp; }
+    int32 GetDPadDown() { return NewState.DPadDown; }
+    int32 GetDPadLeft() { return NewState.DPadLeft; }
+    int32 GetDPadRight() { return NewState.DPadRight; }
     int32 GetStart() { return NewState.Start; }
-    int32 GetSelect();
-    int32 GetButtonSquare();
-    int32 GetButtonTriangle();
-    int32 GetButtonCross();
-    int32 GetButtonCircle();
-    int32 GetShockButtonL();
-    int32 GetShockButtonR();
+    int32 GetSelect() { return NewState.Select; }
+    int32 GetButtonSquare() { return NewState.ButtonSquare; }
+    int32 GetButtonTriangle() { return NewState.ButtonTriangle; }
+    int32 GetButtonCross() { return NewState.ButtonCross; }
+    int32 GetButtonCircle() { return NewState.ButtonCircle; }
+    int32 GetShockButtonL() { return NewState.ShockButtonL; }
+    int32 GetShockButtonR() { return NewState.ShockButtonR; }
     bool StartButtonJustDown();
     bool StartButtonJustUp();
     bool LeftStickXJustActivated();
