@@ -49,6 +49,8 @@ public:
     CTrain(int, UInt8);
     void FindPositionOnTrackFromCoors();
     static CTrain *FindNearestTrain(CVector Coors, bool bOnlyEngine);
+    static bool IsNextStationAllowed(CTrain *pTrain);
+    static void SkipToNextAllowedStation(CTrain *pTrain);
 };
 
 void MarkSurroundingEntitiesForCollisionWithTrain(CVector CenterPoint, float Size, CEntity *pException,

@@ -531,8 +531,20 @@ public:
         float m_PitchMod;
         CVehicleCamTweak();
         ~CVehicleCamTweak();
-        void Reset();
-        void Set(int32 mid, float len, float targetZMod, float pitchMod);
+        void Reset()
+        {
+            m_ModelId = -1;
+            m_LenMod = 1.0f;
+            m_TargetZMod = 1.0f;
+            m_PitchMod = 0.0f;
+        }
+        void Set(int32 mid, float len, float targetZMod, float pitchMod)
+        {
+            m_ModelId = mid;
+            m_LenMod = len;
+            m_TargetZMod = targetZMod;
+            m_PitchMod = pitchMod;
+        }
     };
     CCamera::CVehicleCamTweak m_VehicleTweaks[5];
     bool m_bInitedVehicleCamTweaks;
