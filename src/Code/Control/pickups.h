@@ -38,6 +38,7 @@ public:
     static bool Load();
     static void RemovePickupObjects();
     static void RemovePickUpsInArea(float minX, float maxX, float minY, float maxY, float minZ, float maxZ);
+    static void UpdateMoneyPerDay(Int32 PickUpNum, UInt16 NewVal);
     static Int32 GenerateNewOne(CVector pos, uint32 modelIndex, uint8 type, uint32 quantity, uint32 rate,
                                 bool highPriority, char *pMessage);
     static Int32 GenerateNewOne_WeaponType(CVector pos, eWeaponType weaponType, uint8 type, uint32 ammo,

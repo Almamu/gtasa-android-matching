@@ -9,6 +9,7 @@
 #include "../../RWMBR/SDK/src/bacamera.h"
 #include "../../RWMBR/SDK/src/plcore/bavector.h"
 #include "../Renderer/Draw.h"
+#include "Timer.h"
 
 class CAutomobile;
 class CColSphere;
@@ -750,7 +751,7 @@ public:
     void VectorTrackLinear(CVector *pTo, CVector *pFrom, float time, bool bSetSmoothEnds);
     void ProcessVectorTrackLinear();
     void ProcessVectorTrackLinear(float t);
-    bool IsCamTrackScriptRunning();
+    bool IsCamTrackScriptRunning() { return m_vectorTrackEndTime >= CTimer::GetTimeInMilliseconds(); }
     void AddShake(float durationMs, float scaleShake, float twitchFreq, float twitchScale, float dummy);
     void AddShakeSimple(float durationMs, int32 shakeCamId, float degreeOfShake);
     void ProcessShake();
@@ -763,10 +764,10 @@ public:
     void VectorMoveLinear(CVector *pTo, CVector *pFrom, float time, bool bSetSmoothEnds);
     void ProcessVectorMoveLinear();
     void ProcessVectorMoveLinear(float t);
-    bool IsCamMoveScriptRunning();
-    void PersistLookAt(bool bSet);
-    void PersistPosition(bool bSet);
-    void PersistFOV(bool bSet);
+    bool IsCamMoveScriptRunning() { return m_vectorMoveEndTime >= CTimer::GetTimeInMilliseconds(); }
+    void PersistLookAt(bool bSet) { m_bPersistCamLookAt = bSet; }
+    void PersistPosition(bool bSet) { m_bPersistCamPos = bSet; }
+    void PersistFOV(bool bSet) { m_bPersistFOV = bSet; }
     void ProcessTestBed();
     void InitialiseScriptableComponents();
     void ProcessScriptedCommands();

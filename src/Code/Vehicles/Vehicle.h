@@ -460,10 +460,10 @@ public:
     void DoBoatSplashes(float fForceMag);
     void SetEngineOn(bool bValue)
     {
-        if (bValue && !m_nVehicleFlags.bEngineBroken)
-            m_nVehicleFlags.bEngineOn = true;
-        else
+        if (m_nVehicleFlags.bEngineBroken)
             m_nVehicleFlags.bEngineOn = false;
+        else
+            m_nVehicleFlags.bEngineOn = bValue;
     }
     void FireFixedMachineGuns();
     static void HeliDustGenerate(CEntity *, float, float, int32);

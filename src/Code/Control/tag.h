@@ -34,7 +34,7 @@ public:
     static void AddTag(CEntity *pEntity);
     static int GetPercentageTaggedInArea(CRect &area);
     static int GetPercentageTagged();
-    static uint32 GetNumTagged();
+    static uint32 GetNumTagged() { return ms_numTagged; }
     static void UpdateNumTagged();
     static void SetAlphaInArea(CRect &area, uint8 alpha);
     static CEntity *GetNearestTag(const CVector &posn);

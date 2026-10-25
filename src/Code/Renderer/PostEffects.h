@@ -22,6 +22,10 @@ public:
     static void ImmediateModeRenderStatesStore();
     static void ImmediateModeRenderStatesSet();
     static void ImmediateModeRenderStatesReStore();
+    static void ScriptNightVisionSwitch(bool n);
+    static void ScriptInfraredVisionSwitch(bool n);
+    static void ScriptHeatHazeFXSwitch(bool n);
+    static void ScriptDarknessFilterSwitch(bool n, Int32 alpha);
     static float GetWaterFXStartUnderWaterness() { return m_fWaterFXStartUnderWaterness; }
 
     struct imf

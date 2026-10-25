@@ -102,7 +102,7 @@ public:
     static void SetCutsceneAnimToLoop(const char *pName);
     static void SetHeadAnim(const char *pName, CObject *pObject);
     static void SetCutsceneOffset(const CVector &offset) { ms_cutsceneOffset = offset; }
-    static CVector &GetCutsceneOffset();
+    static CVector &GetCutsceneOffset() { return ms_cutsceneOffset; }
     static void BuildCutscenePlayer();
     static void RemoveCutscenePlayer();
     static void RemoveEverythingBecauseCutsceneDoesntFitInMemory();
