@@ -165,8 +165,8 @@ public:
     void ResetBoundingSphere();
     void SetZTestEnable(bool8 on);
     void SetMustCreatePrts(bool8 on);
-    CEntity *GetBoneEntity();
-    void ClearParentMat();
+    CEntity *GetBoneEntity() { return m_pEntity; }
+    void ClearParentMat() { m_parentMat = NULL; }
 private:
     bool8 Init(FxSystemBP_c *fxSysBPPtr, RwMatrix *offsetMat, RwMatrix *parentMat);
     void Exit();
