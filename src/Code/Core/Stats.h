@@ -55,4 +55,6 @@ public:
     static void SetNewRecordStat(UInt16 index, float NewValue);
     static Int32 *GetFullFavoriteRadioStationList();
     static Int32 FindMostFavoriteRadioStation();
+    static bool8 bShowUpdateStats;
+    static Int32 FindMaxNumberOfGroupMembers();
 };

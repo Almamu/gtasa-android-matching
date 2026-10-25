@@ -6,6 +6,8 @@
 #include "../Maths/Vector2D.h"
 #include "../Maths/Vector.h"
 
+class CEntryExit;
+
 enum eBlipType
 {
     BLIPTYPE_UNUSED,
@@ -51,6 +53,8 @@ public:
                                         Char *pScriptName);
     static void SetBlipSprite(int32 nIndex, int32 BlipSprite);
     static void SetBlipFriendly(int32 nIndex, Bool8 bBlipIsFriendly);
+    static void SetCoordBlipAppearance(int32 nIndex, UInt8 Appearance);
+    static void SetBlipEntryExit(int32 nIndex, CEntryExit *pEntryExit);
     static void DrawRadarSectionMap(int32 x, int32 y, CRect Pos, float opacity);
     static void DrawRadarGangOverlay(bool bFullMap);
     static int32 SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour, eBlipDisplay DispFlag,
