@@ -41,6 +41,7 @@ public:
                                         float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red,
                                         UInt8 Green, UInt8 Blue, float ShadowDepth, bool OnWater, float TextureScale,
                                         CRealTimeShadow *pRealTimeShadow, bool bIsPlayer);
+    static void RemoveOilInArea(float MinX, float MaxX, float MinY, float MaxY);
     static void RenderIndicatorShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX,
                                       float ForwardY, float SideX, float SideY, Int16 Brightness);
     static void StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX, float ShadowDisplacementY,

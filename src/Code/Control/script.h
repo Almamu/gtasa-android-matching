@@ -463,9 +463,18 @@ public:
     CRunningScript *StartNewStreamedScript(int32 StreamedScriptIndex);
     void RemoveStreamedScriptFromMemory(int32 StreamedScriptIndex);
     const char *GetStreamedScriptFilename(UInt16 StreamedScriptIndex);
-    UInt8 GetNumUsersOfStreamedScript(int32 StreamedScriptIndex);
-    void SetNumUsersOfStreamedScript(int32 StreamedScriptIndex, UInt8 NewNumberOfUsers);
-    UInt8 *GetPointerToStreamedScriptMemory(int32 StreamedScriptIndex);
+    UInt8 GetNumUsersOfStreamedScript(int32 StreamedScriptIndex)
+    {
+        return ScriptStructures[StreamedScriptIndex].NumberOfUsers;
+    }
+    void SetNumUsersOfStreamedScript(int32 StreamedScriptIndex, UInt8 NewNumberOfUsers)
+    {
+        ScriptStructures[StreamedScriptIndex].NumberOfUsers = NewNumberOfUsers;
+    }
+    UInt8 *GetPointerToStreamedScriptMemory(int32 StreamedScriptIndex)
+    {
+        return ScriptStructures[StreamedScriptIndex].pStreamedScriptMemory;
+    }
     Int32 GetStreamedScriptWithThisStartAddress(UInt8 *pStartAddress);
 };
 

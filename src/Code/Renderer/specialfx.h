@@ -71,3 +71,30 @@ public:
     static Int32 TypeOfMirror;
     static RwRaster *reflBuffer[2];
 };
+
+class CCheckpoint
+{
+public:
+    uint16 m_nType;
+    bool m_bIsUsed;
+    bool m_rotFlag;
+    uint32 m_nIdentifier;
+    RwRGBA rwColour;
+    uint16 m_nPulsePeriod;
+    int16 m_nRotateRate;
+    CVector m_pos;
+    CVector m_pointDir;
+    float m_fPulseFraction;
+    float m_fSize;
+    float m_fCameraRange;
+    float m_multiSize;
+    void Render();
+};
+
+class CCheckpoints
+{
+public:
+    static CCheckpoint m_aCheckPtArray[32];
+    static int32 NumActiveCPts;
+    static void UpdatePos(uint32 nIdentifier, CVector &newPos);
+};

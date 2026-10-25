@@ -41,6 +41,9 @@ public:
 
 class CCam
 {
+    // the script commands read m_fIdealAlpha (protected in the DWARF); the DWARF records no friends
+    friend class CRunningScript;
+
 public:
     bool bBelowMinDist;
     bool bBehindPlayerDesired;
