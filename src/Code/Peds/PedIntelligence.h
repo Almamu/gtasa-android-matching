@@ -505,6 +505,8 @@ public:
     static int ms_iDesiredMoveState;
     static const int ms_iStaticCounterStuckCount;
     friend class CPed;
+    // the script commands read m_iHighestPriorityEventType (private in the DWARF)
+    friend class CRunningScript;
 
 private:
     CPed *m_pPed;

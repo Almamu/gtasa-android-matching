@@ -64,7 +64,7 @@ public:
     float GetStopTimer() const;
     void SetStopTimer(float fTime);
     float AddToStopTimer(float fTime);
-    void SetTargetPos(CVector &vecTarget);
+    void SetTargetPos(CVector &vecTarget) { m_vecTargetPos = vecTarget; }
     void SetSwimSpeed(float fSpeed) { m_fControlSpeed = fSpeed; }
     void SetPlayerSwimToTarget(CVector &vecTarget, uint32 nTime);
     void ApplyRollAndPitch(CPed *pPed);

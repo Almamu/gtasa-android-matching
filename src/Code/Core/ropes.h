@@ -37,6 +37,7 @@ class CRopes
 {
 public:
     static CRope aRopes[8];
+    static Int32 PlayerControlsCrane;
     static Int32 RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool bKeepAliveForAWhile,
                               UInt8 ArgFixedAtNode, bool bArgSitOnGround, CPhysical *pArgConnectedTo, Int32 LifeTime);
     static bool IsCarriedByRope(CPhysical *pPhysical);
@@ -44,4 +45,6 @@ public:
     static float FindPickUpHeight(CEntity *pCarried);
     static void Shutdown();
     static int CreateRopeForSwatPed(const CVector &Coors);
+    static void GetPlayerToControlQuarryCrane() { PlayerControlsCrane = 4; }
+    static void GetPlayerToControlLasVegasCrane() { PlayerControlsCrane = 3; }
 };

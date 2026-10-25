@@ -50,6 +50,7 @@ public:
     static int32 SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColour, eBlipDisplay DispFlag,
                                         Char *pScriptName);
     static void SetBlipSprite(int32 nIndex, int32 BlipSprite);
+    static void SetBlipFriendly(int32 nIndex, Bool8 bBlipIsFriendly);
     static void DrawRadarSectionMap(int32 x, int32 y, CRect Pos, float opacity);
     static void DrawRadarGangOverlay(bool bFullMap);
     static int32 SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour, eBlipDisplay DispFlag,
