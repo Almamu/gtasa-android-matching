@@ -130,7 +130,12 @@ public:
     void GetLightingFromCollisionBelow();
     bool8 TryToExplode();
     void Explode();
-    bool8 IsObjectDamaged() { return m_nFlags.bRenderDamaged || !m_nFlags.bIsVisible; }
+    bool8 IsObjectDamaged()
+    {
+        if (m_nFlags.bRenderDamaged || !m_nFlags.bIsVisible)
+            return TRUE;
+        return FALSE;
+    }
     void SetObjectTargettable(Bool8 bTargettable);
     Bool8 CanBeTargetted();
     virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation);  // vtable 15

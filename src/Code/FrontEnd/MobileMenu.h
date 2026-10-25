@@ -52,6 +52,7 @@ public:
     void InitForDownload();
     void InitForRetry();
     void InitForNag();
+    void InitForSave();
     void SaveFailed();
     void InitGameVars();
     bool IsActive() { return screenStack.n() != 0 || pendingScreen != NULL; }
