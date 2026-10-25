@@ -59,6 +59,7 @@ enum eSaveTypes
 #define CLEANUP_CAR 1
 #define CLEANUP_CHAR 2
 #define CLEANUP_OBJECT 3
+#define CLEANUP_TEXTURE_DICTIONARY 13
 
 struct cleanup_entity_struct
 {

@@ -11,6 +11,7 @@ class CVehicle;
 class CCarCtrl
 {
 public:
+    static int32 NumRandomCars;
     static int32 NumParkedCars;
     static float CarDensityMultiplier;
     static int32 NumAmbulancesOnDuty;
