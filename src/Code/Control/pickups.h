@@ -33,6 +33,7 @@ class CPickups
 {
 public:
     static CPickup aPickUps[620];
+    static void PassTime(UInt32 Time);
     static bool Save();
     static bool GivePlayerGoodiesWithPickUpMI(UInt16 MI, Int32 Player);
     static bool Load();

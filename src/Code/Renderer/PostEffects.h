@@ -14,6 +14,9 @@ public:
     static RwRGBAReal m_fInfraredVisionHeatObjectCol;
     static bool m_bHeatHazeFX;
     static bool m_bSavePhotoFromScript;
+    static bool m_waterEnable;
+    static void ScriptResetForEffects();
+    static void EffectsOff() { ScriptResetForEffects(); }
     static Int32 m_HeatHazeFXHourOfDayStart;
     static Int32 m_HeatHazeFXHourOfDayEnd;
     static float m_fHeatHazeFXFadeSpeed;

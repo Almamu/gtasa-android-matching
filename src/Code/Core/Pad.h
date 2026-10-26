@@ -486,7 +486,7 @@ public:
     void DisableControlsCutscenes() { DisablePlayerControls |= 0x80; }
     void EnableControlsCutscenes() { DisablePlayerControls &= ~0x80; }
     void DisableControlsShortCut();
-    void EnableControlsShortCut();
+    void EnableControlsShortCut() { DisablePlayerControls &= ~0x100; }
     static bool UpdatePadsTillStable();
 };
 

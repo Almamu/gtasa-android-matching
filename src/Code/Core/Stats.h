@@ -33,6 +33,8 @@ public:
     static float StatReactionValue[59];
     static Int32 FavoriteRadioStationList[14];
     static void UpdateRespectStat(bool8 reset);
+    static void UpdateSexAppealStat();
+    static void UpdateStatsOnRespawn();
     static uint8 GetTimesMissionAttempted(UInt8 MissionNumber);
     static void RegisterFastestTime(Int32 StatIndex, Int32 NewTime);
     static void RegisterBestPosition(Int32 StatIndex, Int32 NewPosition);
