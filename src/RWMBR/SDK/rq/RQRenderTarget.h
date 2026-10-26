@@ -22,12 +22,14 @@ enum RQTargetDepthType
 
 class RQRenderTarget
 {
+public:
+    static RQRenderTarget *selected;
+
 protected:
     RQTexture *targetTexture;
     RQTargetColorType colorType;
     RQTargetDepthType depthType;
     RQRenderTarget *sharedDepth;
-    static RQRenderTarget *selected;
     RQRenderTarget(RQTargetColorType c, RQTargetDepthType d)
         : colorType(c),
           depthType(d),
@@ -35,14 +37,14 @@ protected:
     {
     }
 public:
-    unsigned int GetWidth() const;
-    unsigned int GetHeight() const;
+    unsigned int GetWidth() const { return targetTexture->GetWidth(); }
+    unsigned int GetHeight() const { return targetTexture->GetHeight(); }
     RQTextureFormat GetTextureFormat() const;
     RQTexture *GetTexture() { return targetTexture; }
     bool HasDepth() const;
     RQTargetColorType GetColorType() const { return colorType; }
     RQTargetDepthType GetDepthType() const { return depthType; }
-    RQRenderTarget *GetSharedDepth() const;
+    RQRenderTarget *GetSharedDepth() const { return sharedDepth; }
     static RQRenderTarget *GetSelectedTarget();
     static RQRenderTarget *Create(unsigned int width, unsigned int height, RQTargetColorType colorType,
                                   RQTargetDepthType depthType);

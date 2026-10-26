@@ -76,3 +76,6 @@ OSDefinedDevice OS_SystemDevice();
 
 // defined in OS_AND/ANDMain.cpp; this header declaring it is unconfirmed
 void OS_ScreenSwapBuffers();
+// defined in Android/OSWrapperInt.cpp; this header declaring them is unconfirmed
+unsigned int OS_ScreenGetWidth();
+unsigned int OS_ScreenGetHeight();
