@@ -95,7 +95,9 @@ def main():
                 # its headers are under src/, next to where the source will go: quoted includes look there too.
                 # A draft that doesn't compile counts as nothing matching, without failing the build
                 here = os.path.dirname(f"{SRC}/{u['source']}")
-                rules.append(f"{esc(compiled)}: {esc(draft)} tools/cc.sh\n"
+                # a relative include ("../../include/x.h") only resolves through a directory that exists
+                os.makedirs(here, exist_ok=True)
+                rules.append(f"{esc(compiled)}: {esc(draft)} tools/cc.sh tools/configure.py\n"
                              f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -iquote '{here}' -I{SRC}{incs}"
                              f" -MMD -MP -MF '$@.d' -MQ '$@'"
                              f" || {{ echo \"$<: doesn't compile, not counted\" >&2; : > '$@'; }}\n")
