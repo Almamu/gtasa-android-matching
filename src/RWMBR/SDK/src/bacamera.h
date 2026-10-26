@@ -97,35 +97,14 @@ struct RwCamera
 #define RwCameraGetZRaster(_camera) ((_camera)->zBuffer)
 #define RwCameraSetFrame(_camera, _frame) (_rwObjectHasFrameSetFrame((_camera), (_frame)), (_camera))
 #define RwCameraGetCurrentCamera() ((RwCamera *)RWSRCGLOBAL(curCamera))
+#define rwCAMERA 4
 
 typedef RwCamera *(*RwCameraCallBack)(RwCamera *, void *);
 
 // functions (defined in bacamera.cpp)
 extern "C" RwPluginRegistry cameraTKList;
 
-static RwCamera *CameraUpdateZShiftScale(RwCamera *camera);
-
-static void CameraBuildPerspClipPlanes(RwCamera *camera);
-
-static RwCamera *CameraBuildPerspViewMatrix(RwCamera *camera);
-
-static void CameraBuildParallelClipPlanes(RwCamera *camera);
-
-static RwCamera *CameraBuildParallelViewMatrix(RwCamera *camera);
-
-static RwObjectHasFrame *CameraSync(RwObjectHasFrame *type);
-
-static RwCamera *CameraEndUpdate(RwCamera *camera);
-
-static RwCamera *CameraBeginUpdate(RwCamera *camera);
-
 void *_rwCameraClose(void *instance, RwInt32 offset, RwInt32 size);
-
-// static RwInt32 _rwCameraFreeListBlockSize;
-
-// static RwInt32 _rwCameraFreeListPreallocBlocks;
-
-// static RwFreeList _rwCameraFreeList;
 
 void RwCameraSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
 
