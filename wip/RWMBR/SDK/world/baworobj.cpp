@@ -1,11 +1,14 @@
-// Not matching yet (chunk #30): 55 of 61 drafted functions match (tools/funcdiff.py against the piece). Left:
-// - WorldCameraSync (the BSP walk that builds the camera's frustum sector list, ~580 bytes) isn't drafted; until it
-//   is, WorldInitCameraExt loads its address through the GOT (4 bytes longer), and the literal pools of
-//   WorldInitAtomicExt, WorldInitLightExt and _rpWorldObjRegisterExtensions hold other PC-relative offsets to the
-//   local functions (same code otherwise).
-// - RpWorldSectorForAllLights: the directional-light loop's removal of the dummy link is merged into one block
-//   after the callback; the original keeps the success and failure paths' removals apart (2 bytes).
+// Not matching yet (chunk #30): 56 of 62 functions match (tools/funcdiff.py against the piece). Left:
+// - WorldCameraSync (WorldSyncCamera and SectorsInFrustumAddSpace inlined): 584 bytes against 580. The structure
+//   follows the line table (a do-while walk, renderOrder read once, the near/far child picked with selects); what
+//   differs is register allocation: ours spills the plane array and the render order inside the loop and needs two
+//   more spill slots (frame 0x14c against 0x144).
+// - RpWorldSectorForAllLights: in the directional-light loop the dummy link's removal is hoisted above the
+//   callback's result test (2 bytes short). The original's failure paths share one removal block; a shared `goto`
+//   label made it longer.
 // - RwCameraForAllClumpsInFrustum: block order of the per-sector loops differs (4 bytes).
+// - WorldInitAtomicExt, WorldInitLightExt and WorldInitCameraExt only differ in their PC-relative offsets to the
+//   sync callbacks, which follow from the sizes above.
 #include "../../../../src/RWMBR/SDK/world/baworobj.h"
 #include "../../../../src/RWMBR/SDK/world/babinwor.h"
 #include "../../../../src/RWMBR/SDK/world/bageomet.h"
@@ -160,6 +163,33 @@ static RwBool SectorsInFrustumDeinitialise(RpWorldCameraExt *cameraExt)
     return TRUE;
 }
 
+static RwBool SectorsInFrustumAddSpace(RpWorldCameraExt *cameraExt, RwInt32 nNum)
+{
+    RwUInt32 memSize;
+    RpWorldSector **newFrustumSectors;
+
+    memSize = (cameraExt->space + nNum) * sizeof(RpWorldSector *);
+    if (cameraExt->frustumSectors)
+    {
+        newFrustumSectors = (RpWorldSector **)RwRealloc(cameraExt->frustumSectors, memSize, 0);
+    }
+    else
+    {
+        newFrustumSectors = (RpWorldSector **)RwMalloc(memSize, 0);
+    }
+
+    if (!newFrustumSectors)
+    {
+        RWERROR((E_RW_NOMEM, memSize));
+        return FALSE;
+    }
+
+    cameraExt->frustumSectors = newFrustumSectors;
+    cameraExt->space += nNum;
+
+    return TRUE;
+}
+
 static RwCamera *WorldCameraBeginUpdate(RwCamera *camera)
 {
     RpWorldCameraExt *cameraExt = WORLDCAMERAEXTFROMCAMERA(camera);
@@ -179,7 +209,27 @@ static RwCamera *WorldCameraEndUpdate(RwCamera *camera)
     return cameraExt->oldEndUpdate(camera);
 }
 
-static RwObjectHasFrame *WorldCameraSync(RwObjectHasFrame *object);
+static RpWorld *WorldSyncCamera(RpWorld *world, RwCamera *camera);
+
+static RwObjectHasFrame *WorldCameraSync(RwObjectHasFrame *object)
+{
+    RpWorldCameraExt *cameraExt = WORLDCAMERAEXTFROMCAMERA(object);
+
+    if (cameraExt->oldSync(object))
+    {
+        RwCamera *camera = (RwCamera *)object;
+        RpWorld *world = cameraExt->world;
+
+        if (world)
+        {
+            WorldSyncCamera(world, camera);
+        }
+
+        return object;
+    }
+
+    return NULL;
+}
 
 static void *WorldInitCameraExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject)
 {
@@ -547,6 +597,95 @@ static void *WorldDeInitLightExt(void *object, RwInt32 offset, RwInt32 size)
     LightDestroyTies((RpLight *)object);
 
     return object;
+}
+
+static RpWorld *WorldSyncCamera(RpWorld *world, RwCamera *camera)
+{
+    RpSector *spaStack[64];
+    RwInt32 nStack;
+    RwInt32 position;
+    RpWorldCameraExt *cameraExt = WORLDCAMERAEXTFROMCAMERA(camera);
+    RpSector *spSect;
+    RwV3d pos, inf, sup;
+    RpWorldRenderOrder renderOrder;
+
+    pos = RwFrameGetLTM(RwCameraGetFrame(camera))->pos;
+    inf = camera->frustumBoundBox.inf;
+    sup = camera->frustumBoundBox.sup;
+
+    renderOrder = world->renderOrder;
+    position = 0;
+    nStack = 0;
+    spSect = cameraExt->world->rootSector;
+
+    do
+    {
+        if (spSect->type < 0)
+        {
+            RwInt32 i;
+
+            for (i = 0; i < 6; i++)
+            {
+                RwV3d vCorner;
+                RwSplitBits sbSide;
+                const RwFrustumPlane *frustumPlane = &camera->frustumPlanes[i];
+                const RwV3d *box = (const RwV3d *)&((RpWorldSector *)spSect)->boundingBox;
+
+                vCorner.x = box[frustumPlane->closestX].x;
+                vCorner.y = box[frustumPlane->closestY].y;
+                vCorner.z = box[frustumPlane->closestZ].z;
+
+                sbSide.nReal = vCorner.x * frustumPlane->plane.normal.x + vCorner.y * frustumPlane->plane.normal.y +
+                               vCorner.z * frustumPlane->plane.normal.z - frustumPlane->plane.distance;
+                if (sbSide.nInt > 0)
+                {
+                    break;
+                }
+            }
+
+            if (i >= 6)
+            {
+                if (position >= cameraExt->space)
+                {
+                    RwInt32 nNum = 50;
+
+                    if (!SectorsInFrustumAddSpace(cameraExt, nNum))
+                    {
+                        break;
+                    }
+                }
+
+                cameraExt->frustumSectors[position++] = (RpWorldSector *)spSect;
+            }
+
+            spSect = spaStack[nStack--];
+        }
+        else
+        {
+            RpPlaneSector *pspPlane = (RpPlaneSector *)spSect;
+            RwSplitBits sbLeft, sbRight;
+
+            sbLeft.nReal = GETCOORD(inf, pspPlane->type) - pspPlane->leftValue;
+            sbRight.nReal = pspPlane->rightValue - GETCOORD(sup, pspPlane->type);
+
+            if (sbLeft.nInt < 0 && sbRight.nInt < 0)
+            {
+                RwBool rightFirst =
+                    (GETCOORD(pos, pspPlane->type) > pspPlane->value) ^ (renderOrder == rpWORLDRENDERBACK2FRONT);
+
+                spaStack[++nStack] = rightFirst ? pspPlane->leftSubTree : pspPlane->rightSubTree;
+                spSect = rightFirst ? pspPlane->rightSubTree : pspPlane->leftSubTree;
+            }
+            else
+            {
+                spSect = (sbLeft.nInt < 0) ? pspPlane->leftSubTree : pspPlane->rightSubTree;
+            }
+        }
+    } while (nStack >= 0);
+
+    cameraExt->position = position;
+
+    return world;
 }
 
 static RpAtomic *WorldAddClumpAtomic(RpAtomic *atomic, void *data)

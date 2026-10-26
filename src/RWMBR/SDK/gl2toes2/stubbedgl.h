@@ -53,7 +53,9 @@ typedef void GLvoid;
 #define GL_MODELVIEW 0x1700
 #define GL_TEXTURE 0x1702
 #define GL_LIGHT0 0x4000
+#define GL_BYTE 0x1400
 #define GL_UNSIGNED_BYTE 0x1401
+#define GL_SHORT 0x1402
 #define GL_UNSIGNED_SHORT 0x1403
 #define GL_FLOAT 0x1406
 #define GL_VERTEX_ARRAY 0x8074

@@ -1,0 +1,538 @@
+// Not matching yet (chunk #30): 12 of 15 functions match (tools/funcdiff.py against the piece). Left:
+// - _rpGeometryNativeWrite: 3396 bytes against 3432. Matches up to the skin block; the byte bone-weight loop is
+//   laid out differently (the original duplicates the products into both arms of the w3 test) and registers
+//   differ from there on.
+// - _rpGeometryNativeRead: 1096 bytes against 1384, a first draft. The original keeps the three OSArray locals
+//   (swapSizes, swapCounts, swapOffsets) and much more on the stack; what it adds to them per format is a guess.
+// - _rpGeometryStreamBuilder::WriteStreamInfo (weak): same size; the original returns true from the last write
+//   with its own epilogue, ours merges it with the failure return.
+#include "../../../../../../../src/RWMBR/SDK/world/pipe/p2/mbr/native.h"
+#include "../../../../../../../src/OSWrapper/OS_BASE/LIB/LIBArray.h"
+#include "../../../../../../../src/RWMBR/SDK/gl2toes2/emuinternal.h"
+#include "../../../../../../../src/RWMBR/SDK/include/mbr/rpskin.h"
+#include "../../../../../../../src/RWMBR/SDK/plugin/skin2/skin.h"
+#include "../../../../../../../src/RWMBR/SDK/rq/RQBuffer.h"
+#include "../../../../../../../src/RWMBR/SDK/rq/RQEnums.h"
+#include "../../../../../../../src/RWMBR/SDK/src/plcore/bastream.h"
+#include "../../../../../../../src/RWMBR/SDK/world/baworld.h"
+#include "../../../../../../../src/RWMBR/SDK/src/plcore/babinary.h"
+
+// defined in CustomBuildingDNPipeline.cpp
+RwRGBA *GetExtraColorPtr(RpGeometry *pGeom);
+
+// defined in the skin plugin
+extern "C" RwUInt32 *RpSkinGetVertexBoneIndices(RpSkin *skin);
+
+static bool WriteInt(RwStream *stream, unsigned int val)
+{
+    return RwStreamWriteInt32(stream, (const RwInt32 *)&val, sizeof(val)) != NULL;
+}
+
+static unsigned int ReadInt(RwStream *stream)
+{
+    unsigned int val;
+
+    RwStreamReadInt32(stream, (RwInt32 *)&val, sizeof(val));
+    return val;
+}
+
+struct _rpGeometryStreamBuilder
+{
+    RQVertexAttributeType type;
+    RQVertexAttributeDescription desc;
+    void *buffer;
+    bool ownsBuffer;
+
+    bool WriteStreamInfo(RwStream *stream) const
+    {
+        if (!WriteInt(stream, type))
+            return false;
+        if (!WriteInt(stream, desc.format))
+            return false;
+        if (!WriteInt(stream, desc.normalized))
+            return false;
+        if (!WriteInt(stream, desc.count))
+            return false;
+        if (!WriteInt(stream, desc.stride))
+            return false;
+        if (!WriteInt(stream, desc.offset))
+            return false;
+        return true;
+    }
+
+    void ReadStreamInfo(RwStream *stream)
+    {
+        type = (RQVertexAttributeType)ReadInt(stream);
+        desc.format = (RQVertexAttributeFormat)ReadInt(stream);
+        desc.normalized = ReadInt(stream) != 0;
+        desc.count = ReadInt(stream);
+        desc.stride = ReadInt(stream);
+        desc.offset = ReadInt(stream);
+    }
+
+    static int GetStreamInfoSize() { return 6 * sizeof(unsigned int); }
+};
+
+OSArray<_rpGeometryStreamBuilder> streams;
+
+void RegisterStream(RQVertexAttributeType type, unsigned int count, RQVertexAttributeFormat form, bool normalized,
+                    unsigned int stride, void *buffer, bool ownsBuffer)
+{
+    unsigned int i = streams.AddZeroed(1);
+
+    streams[i].type = type;
+    streams[i].desc.count = count;
+    streams[i].desc.format = form;
+    streams[i].desc.normalized = normalized;
+    streams[i].desc.stride = stride;
+    streams[i].buffer = buffer;
+    streams[i].ownsBuffer = ownsBuffer;
+}
+
+bool _rpGeometryNeedsPrecideUVs(const RpGeometry *geometry, int texCoordIndex)
+{
+    const float maxUV = 32767.0f / 512.0f;
+
+    for (int vert = 0; vert < geometry->numVertices; vert++)
+    {
+        if (geometry->texCoords[texCoordIndex][vert].u > maxUV || geometry->texCoords[texCoordIndex][vert].v > maxUV)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool _rpGeometryNeedsPreciseSkin(const RpGeometry *geometry, RpSkin *skin)
+{
+    bool skin4Weights = skin->vertexMaps.maxWeights == 4;
+
+    if (skin4Weights)
+    {
+        const RwMatrixWeights *boneWeights = RpSkinGetVertexBoneWeights(RpSkinGeometryGetSkin((RpGeometry *)geometry));
+        float largestWeight = 0.0f;
+        unsigned int numVertices = geometry->numVertices;
+
+        while (numVertices--)
+        {
+            largestWeight = boneWeights->w3 > largestWeight ? boneWeights->w3 : largestWeight;
+            boneWeights++;
+        }
+
+        return !(largestWeight < 0.07f);
+    }
+
+    return false;
+}
+
+RwInt8 _rpGeometryNativeCompressNormal(float val)
+{
+    if (val < 0.0f)
+    {
+        int newVal = (int)(val * 128.0f + 0.5f);
+
+        if (newVal < -128)
+        {
+            newVal = -128;
+        }
+        return (RwInt8)newVal;
+    }
+    else
+    {
+        int newVal = (int)(val * 127.0f + 0.5f);
+
+        if (newVal > 127)
+        {
+            newVal = 127;
+        }
+        return (RwInt8)newVal;
+    }
+}
+
+RwInt16 _rpGeometryNativeCompressTexCoord(float val)
+{
+    return (RwInt16)(val * 512.0f);
+}
+
+RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
+{
+    if (!(geometry->flags & rpGEOMETRYNATIVE))
+    {
+        return stream;
+    }
+
+    streams.Clear();
+
+    RegisterStream(VAT_Position, 3, VAF_Float, false, sizeof(RwV3d), geometry->morphTarget[0].verts, false);
+
+    if (geometry->numTexCoordSets > 0)
+    {
+        if (_rpGeometryNeedsPrecideUVs(geometry, 0))
+        {
+            RegisterStream(VAT_TexCoord, 2, VAF_Float, false, sizeof(RwTexCoords), geometry->texCoords[0], false);
+        }
+        else
+        {
+            RwInt16 *compressedUVs = (RwInt16 *)malloc(geometry->numVertices * 2 * sizeof(RwInt16));
+            RwInt16 *outUV = compressedUVs;
+            RwTexCoords *curUV = geometry->texCoords[0];
+
+            for (int i = 0; i < geometry->numVertices; i++)
+            {
+                outUV[0] = _rpGeometryNativeCompressTexCoord(curUV->u);
+                outUV[1] = _rpGeometryNativeCompressTexCoord(curUV->v);
+                outUV += 2;
+                curUV++;
+            }
+
+            RegisterStream(VAT_TexCoord, 2, VAF_Short, false, 2 * sizeof(RwInt16), compressedUVs, true);
+        }
+    }
+
+    if (geometry->flags & rpGEOMETRYNORMALS)
+    {
+        const int compressedSize = 4;
+        RwInt8 *compressedNormals = (RwInt8 *)malloc(geometry->numVertices * compressedSize);
+        RwInt8 *outNormal = compressedNormals;
+        RwV3d *curNormal = geometry->morphTarget[0].normals;
+
+        for (int i = 0; i < geometry->numVertices; i++)
+        {
+            outNormal[0] = _rpGeometryNativeCompressNormal(curNormal->x);
+            outNormal[1] = _rpGeometryNativeCompressNormal(curNormal->y);
+            outNormal[2] = _rpGeometryNativeCompressNormal(curNormal->z);
+            outNormal[3] = 0;
+            outNormal += compressedSize;
+            curNormal++;
+        }
+
+        RegisterStream(VAT_Normal, 3, VAF_Byte, true, compressedSize, compressedNormals, true);
+    }
+
+    if (geometry->flags & rpGEOMETRYPRELIT)
+    {
+        RegisterStream(VAT_Color, 4, VAF_UByte, true, sizeof(RwRGBA), geometry->preLitLum, false);
+    }
+
+    if (geometry->flags & rpGEOMETRYPRELIT2)
+    {
+        RegisterStream(VAT_Color2, 4, VAF_UByte, true, sizeof(RwRGBA), GetExtraColorPtr((RpGeometry *)geometry), false);
+    }
+
+    if ((geometry->flags & (rpGEOMETRYPRELIT | rpGEOMETRYPRELIT2)) == (rpGEOMETRYPRELIT | rpGEOMETRYPRELIT2))
+    {
+        RwRGBA *extraColor = GetExtraColorPtr((RpGeometry *)geometry);
+
+        for (unsigned int i = 0; i < (unsigned int)geometry->numVertices; i++)
+        {
+            geometry->preLitLum[i].red = geometry->preLitLum[i].red + 18 < 255 ? geometry->preLitLum[i].red + 18 : 255;
+            geometry->preLitLum[i].green =
+                geometry->preLitLum[i].green + 18 < 255 ? geometry->preLitLum[i].green + 18 : 255;
+            geometry->preLitLum[i].blue =
+                geometry->preLitLum[i].blue + 18 < 255 ? geometry->preLitLum[i].blue + 18 : 255;
+            extraColor[i].red = extraColor[i].red + 18 < 255 ? extraColor[i].red + 18 : 255;
+            extraColor[i].green = extraColor[i].green + 18 < 255 ? extraColor[i].green + 18 : 255;
+            extraColor[i].blue = extraColor[i].blue + 18 < 255 ? extraColor[i].blue + 18 : 255;
+        }
+    }
+
+    RpSkin *skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
+    if (skin)
+    {
+        const RwMatrixWeights *boneWeights = RpSkinGetVertexBoneWeights(skin);
+
+        if (_rpGeometryNeedsPreciseSkin(geometry, skin))
+        {
+            RwUInt16 *compressedWeights = (RwUInt16 *)malloc(geometry->numVertices * 4 * sizeof(RwUInt16));
+            RwUInt16 *outWeights = compressedWeights;
+
+            for (int i = 0; i < geometry->numVertices; i++)
+            {
+                outWeights[0] = (RwUInt16)(boneWeights->w0 * 65535.0f);
+                outWeights[1] = (RwUInt16)(boneWeights->w1 * 65535.0f);
+                outWeights[2] = (RwUInt16)(boneWeights->w2 * 65535.0f);
+                outWeights[3] = (RwUInt16)(boneWeights->w3 * 65535.0f);
+                outWeights += 4;
+                boneWeights++;
+            }
+
+            RegisterStream(VAT_BoneWeight, 4, VAF_UShort, true, 4 * sizeof(RwUInt16), compressedWeights, true);
+        }
+        else
+        {
+            RwUInt8 *compressedWeights = (RwUInt8 *)malloc(geometry->numVertices * 4);
+            RwUInt8 *outWeights = compressedWeights;
+
+            for (int i = 0; i < geometry->numVertices; i++)
+            {
+                float normFactor = 255.0f;
+
+                if (boneWeights->w3 != 0.0f)
+                {
+                    normFactor = 255.0f / (boneWeights->w0 + boneWeights->w1 + boneWeights->w2);
+                }
+
+                outWeights[0] = (RwUInt8)(boneWeights->w0 * normFactor);
+                outWeights[1] = (RwUInt8)(boneWeights->w1 * normFactor);
+                outWeights[2] = (RwUInt8)(boneWeights->w2 * normFactor);
+                outWeights[3] = 0;
+                outWeights += 4;
+                boneWeights++;
+            }
+
+            RegisterStream(VAT_BoneWeight, 4, VAF_UByte, true, 4, compressedWeights, true);
+        }
+
+        const RwUInt32 *boneIndices = RpSkinGetVertexBoneIndices(skin);
+        RwUInt8 *compressedIndices = (RwUInt8 *)malloc(geometry->numVertices * 4);
+        RwUInt8 *outIndices = compressedIndices;
+
+        for (int i = 0; i < geometry->numVertices; i++)
+        {
+            outIndices[0] = (RwUInt8)boneIndices[i];
+            outIndices[1] = (RwUInt8)(boneIndices[i] >> 8);
+            outIndices[2] = (RwUInt8)(boneIndices[i] >> 16);
+            outIndices[3] = (RwUInt8)(boneIndices[i] >> 24);
+            outIndices += 4;
+        }
+
+        RegisterStream(VAT_BoneIndices, 4, VAF_UByte, false, 4, compressedIndices, true);
+    }
+
+    unsigned int totalStride = 0;
+    for (unsigned int i = 0; i < streams.n(); i++)
+    {
+        streams[i].desc.offset = totalStride;
+        totalStride += streams[i].desc.stride;
+    }
+
+    RwUInt8 *streamData = (RwUInt8 *)malloc(geometry->numVertices * totalStride);
+    for (unsigned int i = 0; i < streams.n(); i++)
+    {
+        RwUInt8 *curDest = streamData + streams[i].desc.offset;
+        RwUInt8 *curSrc = (RwUInt8 *)streams[i].buffer;
+
+        for (int v = 0; v < geometry->numVertices; v++)
+        {
+            memcpy(curDest, curSrc, streams[i].desc.stride);
+            curDest += totalStride;
+            curSrc += streams[i].desc.stride;
+        }
+
+        if (streams[i].ownsBuffer)
+        {
+            free(streams[i].buffer);
+            streams[i].ownsBuffer = false;
+            streams[i].buffer = NULL;
+        }
+    }
+
+    for (unsigned int i = 0; i < streams.n(); i++)
+    {
+        streams[i].desc.stride = totalStride;
+    }
+
+    WriteInt(stream, streams.n());
+    for (unsigned int i = 0; i < streams.n(); i++)
+    {
+        if (!streams[i].WriteStreamInfo(stream))
+        {
+            return NULL;
+        }
+    }
+
+    if (!RwStreamWrite(stream, streamData, geometry->numVertices * totalStride))
+    {
+        return NULL;
+    }
+
+    free(streamData);
+
+    return stream;
+}
+
+GLenum VertexAttrFormatToGL(RQVertexAttributeFormat f)
+{
+    switch (f)
+    {
+    case VAF_Float:
+        return GL_FLOAT;
+    case VAF_Byte:
+        return GL_BYTE;
+    case VAF_UByte:
+        return GL_UNSIGNED_BYTE;
+    case VAF_Short:
+        return GL_SHORT;
+    case VAF_UShort:
+        return GL_UNSIGNED_SHORT;
+    default:
+        return 0;
+    }
+}
+
+bool modelNightBoost;
+bool modelForceColorAlpha;
+
+RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
+{
+    if (!(geometry->flags & rpGEOMETRYNATIVE))
+    {
+        return geometry;
+    }
+
+    if (geometry->numTexCoordSets > 1)
+    {
+        geometry->numTexCoordSets = 1;
+        geometry->flags = (geometry->flags & ~(rpGEOMETRYTEXTURED | rpGEOMETRYTEXTURED2)) | rpGEOMETRYTEXTURED;
+    }
+
+    emu_ArraysReset();
+
+    unsigned int numStreams = ReadInt(stream);
+    _rpGeometryStreamBuilder builder;
+    OSArray<unsigned int> swapSizes;
+    OSArray<unsigned int> swapCounts;
+    OSArray<unsigned int> swapOffsets;
+    int dayOffset = -1, nightOffset = -1;
+
+    for (unsigned int i = 0; i < numStreams; i++)
+    {
+        builder.ReadStreamInfo(stream);
+
+        emu_ArraysVertexAttrib(builder.type, builder.desc.count, VertexAttrFormatToGL(builder.desc.format),
+                               builder.desc.normalized, builder.desc.offset);
+
+        switch (builder.desc.format)
+        {
+        case VAF_Float:
+            swapSizes.Add(4);
+            break;
+        case VAF_Short:
+        case VAF_UShort:
+            swapSizes.Add(2);
+            break;
+        default:
+            swapSizes.Add(1);
+            break;
+        }
+        swapCounts.Add(builder.desc.count);
+        swapOffsets.Add(builder.desc.offset);
+
+        if (builder.type == VAT_Color)
+        {
+            dayOffset = builder.desc.offset;
+        }
+        else if (builder.type == VAT_Color2)
+        {
+            nightOffset = builder.desc.offset;
+        }
+    }
+
+    const int size = geometry->numVertices * builder.desc.stride;
+    void *vertexData = malloc(size);
+
+    if (!RwStreamRead(stream, vertexData, size))
+    {
+        return NULL;
+    }
+
+    if (nightOffset != -1 && modelNightBoost)
+    {
+        unsigned char *baseData = (unsigned char *)vertexData;
+
+        for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+        {
+            RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
+
+            nightColor->red += 12;
+            nightColor->green += 12;
+            nightColor->blue += 16;
+            baseData += builder.desc.stride;
+        }
+    }
+
+    if (dayOffset != -1 && nightOffset != -1 && modelForceColorAlpha)
+    {
+        unsigned char *baseData = (unsigned char *)vertexData;
+
+        for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+        {
+            RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
+            nightColor->alpha = 255;
+            RwRGBA *dayColor = (RwRGBA *)(baseData + dayOffset);
+            dayColor->alpha = 255;
+            baseData += builder.desc.stride;
+        }
+    }
+
+    emu_ArraysVertex(vertexData, size, geometry->numVertices, builder.desc.stride);
+    geometry->vertexBuffer = emu_ArraysStore(GL_FALSE, GL_TRUE);
+
+    return geometry;
+}
+
+RwInt32 _rpGeometryNativeSize(const RpGeometry *geometry)
+{
+    if (!(geometry->flags & rpGEOMETRYNATIVE))
+    {
+        return 0;
+    }
+
+    RwInt32 size = geometry->numVertices * sizeof(RwV3d);
+    int numStreams = 1;
+
+    if (geometry->numTexCoordSets > 0)
+    {
+        size +=
+            (geometry->numTexCoordSets << (_rpGeometryNeedsPrecideUVs(geometry, 0) ? 3 : 2)) * geometry->numVertices;
+        numStreams = 2;
+    }
+
+    if (geometry->flags & rpGEOMETRYNORMALS)
+    {
+        size += geometry->numVertices * 4;
+        numStreams++;
+    }
+
+    if (geometry->flags & rpGEOMETRYPRELIT)
+    {
+        size += geometry->numVertices * 4;
+        numStreams++;
+    }
+
+    RpSkin *skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
+    if (skin)
+    {
+        numStreams += 2;
+        if (_rpGeometryNeedsPreciseSkin(geometry, skin))
+        {
+            size += geometry->numVertices * 12;
+        }
+        else
+        {
+            size += geometry->numVertices * 8;
+        }
+    }
+
+    return size + numStreams * _rpGeometryStreamBuilder::GetStreamInfoSize() + sizeof(unsigned int);
+}
+
+RwStream *_rpWorldSectorNativeWrite(RwStream *stream, const RpWorldSector *sector)
+{
+    RpWorldSectorGetWorld(sector);
+
+    return stream;
+}
+
+RpWorldSector *_rpWorldSectorNativeRead(RwStream *stream, RpWorldSector *sector)
+{
+    return sector;
+}
+
+RwInt32 _rpWorldSectorNativeSize(const RpWorldSector *sector)
+{
+    RpWorldSectorGetWorld(sector);
+
+    return 0;
+}
