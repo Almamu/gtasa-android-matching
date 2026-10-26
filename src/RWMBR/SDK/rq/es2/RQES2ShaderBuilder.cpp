@@ -1,11 +1,3 @@
-// RQShader::BuildSource matches. BuildPixelSource is 2228 bytes against 2232: the statements and strings are the
-// original's (same order, same literal pool), but two things differ. (1) After `fcolor *= Out_Color;` without water,
-// the original duplicates the `flags & 0x40` test (`lsls r0, r4, #0x19; bmi`) into that block; ours doesn't (the 4
-// bytes). (2) r8 and r10 swap (flags & 0x4 and flags & 0x10001c0), and the Out_Spec test in main() loads the 0x2000
-// flag from the stack after testing r10. Writing that test as `!RQHasCap(RQC_LowMemory) && ...` got closest (other
-// orders are 2264 bytes). BuildVertexSource is a full draft from the binary, 4072 bytes against 4136; not compared
-// in detail yet. The strings promoted into the literal pools depend on which strings are used once in the unit, so
-// both functions have to be in place to compare either.
 #include <stdio.h>
 #include <string.h>
 #include "RQES2.h"
@@ -106,9 +98,9 @@ void BuildPixelSource(unsigned int flags)
             }
             else
                 PXL("fcolor *= Out_Color;")
-            if (flags & 0x80000)
-                PXL("fcolor.a += Out_WaterAlphaBlend;");
         }
+        if (flags & 0x80000)
+            PXL("fcolor.a += Out_WaterAlphaBlend;");
         if (flags & 0x40)
             PXL("fcolor.xyz = mix(fcolor.xyz, texture2D(EnvMap, Out_Tex1).xyz, EnvMapCoefficient);");
     }
@@ -129,7 +121,7 @@ void BuildPixelSource(unsigned int flags)
         PXL("fcolor.xyz = mix(fcolor.xyz,ReflTexture.xyz, EnvMapCoefficient);");
         PXL("fcolor.w += ReflTexture.b * 0.125;");
     }
-    if (!RQHasCap(RQC_LowMemory) && (flags & 0x10001c0) && (flags & 0x2000))
+    if (!RQHasCap(RQC_LowMemory) && (flags & 0x2000) && (flags & 0x10001c0))
         PXL("fcolor.xyz += Out_Spec;");
     if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
         PXL("fcolor.xyz = mix(fcolor.xyz, FogColor, Out_FogAmt);");
@@ -254,166 +246,170 @@ void BuildVertexSource(unsigned int flags)
     }
     if (flags & 0x12)
         VTX("varying lowp vec4 Out_Color;");
-    if ((flags & 0x10001c0) && (flags & 0x2000))
+    if ((flags & 0x2000) && (flags & 0x10001c0))
         VTX("varying lowp vec3 Out_Spec;");
 
     VTX("void main() {");
-    if (flags & 0x180)
     {
-        VTX("\tivec4 BlendIndexArray = ivec4(BoneIndices);");
-        VTX("\tmat4 BoneToLocal;");
-        VTX("\tBoneToLocal[0] = Bones[BlendIndexArray.x*3] * BoneWeight.x;");
-        VTX("\tBoneToLocal[1] = Bones[BlendIndexArray.x*3+1] * BoneWeight.x;");
-        VTX("\tBoneToLocal[2] = Bones[BlendIndexArray.x*3+2] * BoneWeight.x;");
-        VTX("\tBoneToLocal[3] = vec4(0.0,0.0,0.0,1.0);");
-        VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.y*3] * BoneWeight.y;");
-        VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.y*3+1] * BoneWeight.y;");
-        VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.y*3+2] * BoneWeight.y;");
-        VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.z*3] * BoneWeight.z;");
-        VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.z*3+1] * BoneWeight.z;");
-        VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.z*3+2] * BoneWeight.z;");
-        if (flags & 0x100)
+        if (flags & 0x180)
         {
-            VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.w*3] * BoneWeight.w;");
-            VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.w*3+1] * BoneWeight.w;");
-            VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.w*3+2] * BoneWeight.w;");
-        }
-        VTX("\tvec4 WorldPos = ObjMatrix * (vec4(Position,1.0) * BoneToLocal);");
-    }
-    else
-        VTX("\tvec4 WorldPos = ObjMatrix * vec4(Position,1.0);")
-
-    if (flags & 0x800000)
-    {
-        VTX("    vec3 ReflVector = WorldPos.xyz - CameraPosition.xyz;");
-        VTX("\tvec3 ReflPos = normalize(ReflVector);");
-        VTX("    ReflPos.xy = normalize(ReflPos.xy) * (ReflPos.z * 0.5 + 0.5);");
-        VTX("\tgl_Position = vec4(ReflPos.xy, length(ReflVector) * 0.002, 1.0);");
-    }
-    else
-    {
-        VTX("\tvec4 ViewPos = ViewMatrix * WorldPos;");
-        VTX("\tgl_Position = ProjMatrix * ViewPos;");
-    }
-
-    if (flags & 0x2)
-    {
-        if ((flags & 0x201) == 0x201 && (flags & 0xe000))
-            VTX("vec3 WorldNormal = normalize(vec3(WorldPos.xy - CameraPosition.xy, 0.0001)) * 0.85;")
-        else if (flags & 0x180)
-            VTX("vec3 WorldNormal = mat3(ObjMatrix) * (Normal * mat3(BoneToLocal));")
-        else
-            VTX("vec3 WorldNormal = (ObjMatrix * vec4(Normal,0.0)).xyz;")
-    }
-    else if (flags & 0x1000040)
-        VTX("vec3 WorldNormal = vec3(0.0, 0.0, 0.0);")
-
-    if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
-        VTX("Out_FogAmt = clamp((length(WorldPos.xyz - CameraPosition.xyz) - FogDistances.x) * FogDistances.z, 0.0, "
-            "0.90);");
-
-    if (flags & 0x20)
-    {
-        char texCoord[256];
-        if (flags & 0x40000)
-            snprintf(texCoord, 256, "TexCoord0.xy / TexCoord0.w");
-        else if (flags & 0x20000)
-            snprintf(texCoord, 256, "TexCoord0 / 512.0");
-        else
-            snprintf(texCoord, 256, "TexCoord0");
-        if (flags & 0x2000000)
-            VTX("Out_Tex0 = (NormalMatrix * vec3(%s, 1.0)).xy;", texCoord)
-        else
-            VTX("Out_Tex0 = %s;", texCoord)
-    }
-
-    if (flags & 0x1000040)
-    {
-        VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
-        VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
-        if (flags & 0x1000000)
-            VTX("Out_Refl = reflVector;")
-        else
-            VTX("Out_Tex1 = vec2(length(reflVector.xy), (reflVector.z * 0.5) + 0.25);")
-    }
-
-    char colorName[12];
-    if (flags & 0x100000)
-    {
-        VTX("lowp vec4 InterpColor = mix(GlobalColor, Color2, ColorInterp);");
-        strcpy(colorName, "InterpColor");
-    }
-    else
-        strcpy(colorName, "GlobalColor");
-
-    if (flags & 0x2)
-    {
-        VTX("vec3 Out_LightingColor;");
-        if (flags & 0x8)
-        {
-            if (flags & 0x200)
-                VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz * 1.5;")
-            else
-                VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + %s.xyz;", colorName)
-        }
-        else
-            VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + MaterialEmissive.xyz;")
-        if (flags & 0xe000)
-        {
-            if (flags & 0x2000)
+            VTX("\tivec4 BlendIndexArray = ivec4(BoneIndices);");
+            VTX("\tmat4 BoneToLocal;");
+            VTX("\tBoneToLocal[0] = Bones[BlendIndexArray.x*3] * BoneWeight.x;");
+            VTX("\tBoneToLocal[1] = Bones[BlendIndexArray.x*3+1] * BoneWeight.x;");
+            VTX("\tBoneToLocal[2] = Bones[BlendIndexArray.x*3+2] * BoneWeight.x;");
+            VTX("\tBoneToLocal[3] = vec4(0.0,0.0,0.0,1.0);");
+            VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.y*3] * BoneWeight.y;");
+            VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.y*3+1] * BoneWeight.y;");
+            VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.y*3+2] * BoneWeight.y;");
+            VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.z*3] * BoneWeight.z;");
+            VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.z*3+1] * BoneWeight.z;");
+            VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.z*3+2] * BoneWeight.z;");
+            if (flags & 0x100)
             {
-                if (GetMobileEffectSetting() == 3 && (flags & 0x1180))
-                    VTX("Out_LightingColor += (max(dot(DirLightDirection, WorldNormal), 0.0) + "
-                        "max(dot(DirBackLightDirection, WorldNormal), 0.0)) * DirLightDiffuseColor;")
-                else
-                    VTX("Out_LightingColor += max(dot(DirLightDirection, WorldNormal), 0.0) * DirLightDiffuseColor;")
+                VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.w*3] * BoneWeight.w;");
+                VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.w*3+1] * BoneWeight.w;");
+                VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.w*3+2] * BoneWeight.w;");
             }
-            if (flags & 0x4000)
-                VTX("Out_LightingColor += max(dot(DirLight2Direction, WorldNormal), 0.0) * DirLight2DiffuseColor;");
-            if (flags & 0x8000)
-                VTX("Out_LightingColor += max(dot(DirLight3Direction, WorldNormal), 0.0) * DirLight3DiffuseColor;");
+            VTX("\tvec4 WorldPos = ObjMatrix * (vec4(Position,1.0) * BoneToLocal);");
         }
-    }
+        else
+            VTX("\tvec4 WorldPos = ObjMatrix * vec4(Position,1.0);")
 
-    if (flags & 0x12)
-    {
+        if (flags & 0x800000)
+        {
+            VTX("    vec3 ReflVector = WorldPos.xyz - CameraPosition.xyz;");
+            VTX("\tvec3 ReflPos = normalize(ReflVector);");
+            VTX("    ReflPos.xy = normalize(ReflPos.xy) * (ReflPos.z * 0.5 + 0.5);");
+            VTX("\tgl_Position = vec4(ReflPos.xy, length(ReflVector) * 0.002, 1.0);");
+        }
+        else
+        {
+            VTX("\tvec4 ViewPos = ViewMatrix * WorldPos;");
+            VTX("\tgl_Position = ProjMatrix * ViewPos;");
+        }
+
         if (flags & 0x2)
         {
-            if (flags & 0x10)
-                VTX("Out_Color = vec4((Out_LightingColor.xyz + %s.xyz * 1.5) * MaterialDiffuse.xyz, "
-                    "(MaterialAmbient.w) * %s.w);",
-                    colorName, colorName)
+            if ((flags & 0x201) == 0x201 && (flags & 0xe000))
+                VTX("vec3 WorldNormal = normalize(vec3(WorldPos.xy - CameraPosition.xy, 0.0001)) * 0.85;")
+            else if (flags & 0x180)
+                VTX("vec3 WorldNormal = mat3(ObjMatrix) * (Normal * mat3(BoneToLocal));")
             else
-                VTX("Out_Color = vec4(Out_LightingColor * MaterialDiffuse.xyz, MaterialAmbient.w * %s.w);", colorName)
-            VTX("Out_Color = clamp(Out_Color, 0.0, 1.0);");
+                VTX("vec3 WorldNormal = (ObjMatrix * vec4(Normal,0.0)).xyz;")
         }
-        else
-            VTX("Out_Color = %s;", colorName)
-    }
+        else if (flags & 0x1000040)
+            VTX("vec3 WorldNormal = vec3(0.0, 0.0, 0.0);")
 
-    if (!RQHasCap(RQC_LowMemory) && (flags & 0x2000))
-    {
-        if (flags & 0x1000040)
+        if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
+            VTX("Out_FogAmt = clamp((length(WorldPos.xyz - CameraPosition.xyz) - FogDistances.x) * FogDistances.z, 0.0, "
+                "0.90);");
+
+        if (flags & 0x20)
         {
-            VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * EnvMapCoefficient * 2.0;",
-                RQHasCap(RQC_IsMali) ? 9.0f : 10.0f);
-            VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
+            char texSrcBuffer[256];
+            if (flags & 0x40000)
+                snprintf(texSrcBuffer, 256, "TexCoord0.xy / TexCoord0.w");
+            else if (flags & 0x20000)
+                snprintf(texSrcBuffer, 256, "TexCoord0 / 512.0");
+            else
+                snprintf(texSrcBuffer, 256, "TexCoord0");
+            if (flags & 0x2000000)
+                VTX("Out_Tex0 = (NormalMatrix * vec3(%s, 1.0)).xy;", texSrcBuffer)
+            else
+                VTX("Out_Tex0 = %s;", texSrcBuffer)
         }
-        else if (flags & 0x180)
+
+        if (flags & 0x1000040)
         {
             VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
             VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
-            VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * 0.125;",
-                RQHasCap(RQC_IsMali) ? 5.0f : 4.0f);
-            VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
+            if (flags & 0x1000000)
+                VTX("Out_Refl = reflVector;")
+            else
+                VTX("Out_Tex1 = vec2(length(reflVector.xy), (reflVector.z * 0.5) + 0.25);")
         }
-    }
 
-    if (flags & 0x80000)
-    {
-        VTX("Out_WaterDetail = (Out_Tex0 * 4.0) + vec2(WaterSpecs.x * -0.3, WaterSpecs.x * 0.21);");
-        VTX("Out_WaterDetail2 = (Out_Tex0 * -8.0) + vec2(WaterSpecs.x * 0.12, WaterSpecs.x * -0.05);");
-        VTX("Out_WaterAlphaBlend = distance(WorldPos.xy, CameraPosition.xy) * WaterSpecs.y;");
+        char colorSource[512];
+        if (flags & 0x100000)
+        {
+            VTX("lowp vec4 InterpColor = mix(GlobalColor, Color2, ColorInterp);");
+            strcpy(colorSource, "InterpColor");
+        }
+        else
+            strcpy(colorSource, "GlobalColor");
+
+        if (flags & 0x2)
+        {
+            VTX("vec3 Out_LightingColor;");
+            if (flags & 0x8)
+            {
+                if (flags & 0x200)
+                    VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz * 1.5;")
+                else
+                    VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + %s.xyz;", colorSource)
+            }
+            else
+                VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + MaterialEmissive.xyz;")
+            if (flags & 0xe000)
+            {
+                if (flags & 0x2000)
+                {
+                    if (GetMobileEffectSetting() == 3 && (flags & 0x1180))
+                        VTX("Out_LightingColor += (max(dot(DirLightDirection, WorldNormal), 0.0) + "
+                            "max(dot(DirBackLightDirection, WorldNormal), 0.0)) * DirLightDiffuseColor;")
+                    else
+                        VTX("Out_LightingColor += max(dot(DirLightDirection, WorldNormal), 0.0) * DirLightDiffuseColor;")
+                }
+                if (flags & 0x4000)
+                    VTX("Out_LightingColor += max(dot(DirLight2Direction, WorldNormal), 0.0) * DirLight2DiffuseColor;");
+                if (flags & 0x8000)
+                    VTX("Out_LightingColor += max(dot(DirLight3Direction, WorldNormal), 0.0) * DirLight3DiffuseColor;");
+            }
+        }
+
+        if (flags & 0x12)
+        {
+            if (flags & 0x2)
+            {
+                if (flags & 0x10)
+                    VTX("Out_Color = vec4((Out_LightingColor.xyz + %s.xyz * 1.5) * MaterialDiffuse.xyz, "
+                        "(MaterialAmbient.w) * %s.w);",
+                        colorSource, colorSource)
+                else
+                    VTX("Out_Color = vec4(Out_LightingColor * MaterialDiffuse.xyz, MaterialAmbient.w * %s.w);",
+                        colorSource)
+                VTX("Out_Color = clamp(Out_Color, 0.0, 1.0);");
+            }
+            else
+                VTX("Out_Color = %s;", colorSource)
+        }
+
+        if (!RQHasCap(RQC_LowMemory) && (flags & 0x2000))
+        {
+            if (flags & 0x1000040)
+            {
+                float specPow = RQHasCap(RQC_IsMali) ? 9.0f : 10.0f;
+                VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * EnvMapCoefficient * 2.0;",
+                    specPow);
+                VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
+            }
+            else if (flags & 0x180)
+            {
+                VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
+                VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
+                float specPow = RQHasCap(RQC_IsMali) ? 5.0f : 4.0f;
+                VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * 0.125;", specPow);
+                VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
+            }
+        }
+
+        if (flags & 0x80000)
+        {
+            VTX("Out_WaterDetail = (Out_Tex0 * 4.0) + vec2(WaterSpecs.x * -0.3, WaterSpecs.x * 0.21);");
+            VTX("Out_WaterDetail2 = (Out_Tex0 * -8.0) + vec2(WaterSpecs.x * 0.12, WaterSpecs.x * -0.05);");
+            VTX("Out_WaterAlphaBlend = distance(WorldPos.xy, CameraPosition.xy) * WaterSpecs.y;");
+        }
     }
     VTX("}");
 }

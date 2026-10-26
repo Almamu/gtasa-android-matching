@@ -39,12 +39,25 @@ enum RQShaderMatrixConstantID
     SCM_MAX,
 };
 
+enum RQConstantType
+{
+    RQCT_Float,
+    RQCT_Vec2,
+    RQCT_Vec3,
+    RQCT_Vec4,
+    RQCT_Mat33,
+    RQCT_Mat44,
+    RQCT_Bones,
+    RQCT_Attribute,
+    RQCT_MAX,
+};
+
 class RQShader
 {
 protected:
-    RQShader();
+    RQShader() {}
 public:
-    virtual ~RQShader();
+    virtual ~RQShader() {}
     virtual void SetVectorConstant(RQShaderVectorConstantID, const float *, int) = 0;
     virtual void SetMatrixConstant(RQShaderMatrixConstantID, const float *) = 0;
     virtual void SetBonesConstant(int, const float *) = 0;
