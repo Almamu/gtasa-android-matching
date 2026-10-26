@@ -19,6 +19,7 @@ are already resolved); its source stays in the unit, as the best attempt so far.
 function used is kept when the piece has one of the same name and size, since the piece's code reaches it through
 offsets the split resolved.
 """
+import os
 import sys
 
 import elfwriter as ew
@@ -238,6 +239,8 @@ def graft(compiled, piece, out, from_piece=()):
             if sym not in syms:
                 raise ValueError(f"{compiled}: a relocation in {c_secs[target].name} uses a dropped symbol")
             w.reloc(made[target], off, typ, syms[sym])
+    # a fresh build/ has no build/obj directories yet
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     w.write(out)
 
 

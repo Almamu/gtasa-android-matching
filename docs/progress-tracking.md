@@ -94,6 +94,14 @@ which the site turns back into bytes exactly.
    nixpkgs.
 4. On `main` (a push or a manual run), it uploads `build/report.json` as the `armv7_report` artifact.
 
+**Fallback, from a local tree:** while GitHub Actions can't run (since 2026-10-26, a billing problem),
+`tools/post-reports.sh` posts the reports through the API instead (`POST https://decompilati.onl/api/v1/progress`
+with `Authorization: Bearer` and the key from `~/.config/gtadecomp-key`, never in the repository; user decision). It
+takes `main`'s commits newer than the last successful `build.yml` run, builds each with `make report` in a worktree
+(`../gtasa-report`, with its own `build/`) and posts it as version `armv7` with the commit's hash, subject and date
+(`timestamp`, so the history lines up). Posted commits are kept in `~/.config/gtadecomp-posted`; `-n` lists what it
+would post. Run it after each merge until CI is back; the GitHub App then takes over again.
+
 It runs on `main` only. Pull requests are checked by `verify.yml` instead, which never runs a pull
 request's own scripts where the secrets are, and upload nothing ([workflow.md](workflow.md#ci)). A run whose library differs fails before the report
 step, so a broken `main` reports nothing. Past runs can be imported from the project dashboard ("Import history from
