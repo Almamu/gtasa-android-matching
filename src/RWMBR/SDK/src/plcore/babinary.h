@@ -16,6 +16,8 @@ void *RwMemNative32(void *mem, RwUInt32 size);
 void *RwMemRealToFloat32(void *mem, RwUInt32 size);
 void *RwMemFloat32ToReal(void *mem, RwUInt32 size);
 RwBool RwStreamFindChunk(RwStream *stream, RwUInt32 type, RwUInt32 *lengthOut, RwUInt32 *versionOut);
+RwBool _rwStreamReadChunkHeader(RwStream *stream, RwUInt32 *type, RwUInt32 *length, RwUInt32 *version,
+                                RwUInt32 *buildNum);
 
 // an inline function in this build (the DWARF records it inlined), not RenderWare's macro
 inline RwStream *RwStreamReadUInt32(RwStream *stream, RwUInt32 *ints, RwUInt32 numBytes)

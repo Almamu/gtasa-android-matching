@@ -53,6 +53,14 @@ extern void *RwEngineInstance;
 
 #define RWSRCGLOBAL(variable) (((RwGlobals *)RwEngineInstance)->variable)
 
+// RenderWare's indices into RwGlobals::stdFunc (its enum isn't in the DWARF; the offsets the callers use)
+#define rwSTANDARDCAMERABEGINUPDATE 1
+#define rwSTANDARDCAMERAENDUPDATE 10
+#define rwSTANDARDCAMERACLEAR 21
+#define rwSTANDARDNATIVETEXTUREGETSIZE 25
+#define rwSTANDARDNATIVETEXTUREREAD 26
+#define rwSTANDARDNATIVETEXTUREWRITE 27
+
 // RenderWare's free list wrappers (macros: not in the DWARF)
 #define RwFreeListAlloc(_f, _h) (RWSRCGLOBAL(memoryAlloc)(_f))
 #define RwFreeListFree(_f, _p) (RWSRCGLOBAL(memoryFree)(_f, _p))

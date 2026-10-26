@@ -36,3 +36,4 @@ extern "C" RwInt32 _rxPipelineGlobalsOffset;
 void *_rwRenderPipelineOpen(void *instance, RwInt32 offset, RwInt32 size);
 void *_rwRenderPipelineClose(void *instance, RwInt32 offset, RwInt32 size);
 RwBool _rwPipeAttach();
+void _rwPipeInitForCamera(const struct RwCamera *camera);

@@ -109,3 +109,4 @@ const RwPluginRegistry *_rwPluginRegistryReadDataChunks(const RwPluginRegistry *
 RwInt32 _rwPluginRegistryGetSize(const RwPluginRegistry *reg, const void *object);
 const RwPluginRegistry *_rwPluginRegistryWriteDataChunks(const RwPluginRegistry *reg, RwStream *stream,
                                                          const void *object);
+const RwPluginRegistry *_rwPluginRegistrySkipDataChunks(const RwPluginRegistry *reg, RwStream *stream);

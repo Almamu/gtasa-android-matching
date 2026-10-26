@@ -24,9 +24,6 @@ void DoRWStuffEndOfFrame(bool fromIdle);
 void LoadingScreen(const char *pMsg, const char *pMsg2, const char *pSplashName);
 void DefinedState2d();
 
-// RenderWare's index of the native texture reader in RwGlobals::stdFunc (its enum isn't in the DWARF)
-#define rwSTANDARDNATIVETEXTUREREAD 26
-
 typedef struct _rwStreamTexDictionary rwStreamTexDictionary;
 
 struct _rwStreamTexDictionary
