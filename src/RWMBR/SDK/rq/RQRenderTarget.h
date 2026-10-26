@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+
 #include "RQTexture.h"
 
 class RQRenderTarget;
@@ -26,15 +28,20 @@ protected:
     RQTargetDepthType depthType;
     RQRenderTarget *sharedDepth;
     static RQRenderTarget *selected;
-    RQRenderTarget(RQTargetColorType, RQTargetDepthType);
+    RQRenderTarget(RQTargetColorType c, RQTargetDepthType d)
+        : colorType(c),
+          depthType(d),
+          sharedDepth(NULL)
+    {
+    }
 public:
     unsigned int GetWidth() const;
     unsigned int GetHeight() const;
     RQTextureFormat GetTextureFormat() const;
     RQTexture *GetTexture() { return targetTexture; }
     bool HasDepth() const;
-    RQTargetColorType GetColorType() const;
-    RQTargetDepthType GetDepthType() const;
+    RQTargetColorType GetColorType() const { return colorType; }
+    RQTargetDepthType GetDepthType() const { return depthType; }
     RQRenderTarget *GetSharedDepth() const;
     static RQRenderTarget *GetSelectedTarget();
     static RQRenderTarget *Create(unsigned int width, unsigned int height, RQTargetColorType colorType,

@@ -25,25 +25,36 @@ struct RQVertexAttributeDescription
 struct RQVertexBufferDescription
 {
     RQVertexAttributeDescription attributes[VAT_MAX];
+    bool operator!=(const RQVertexBufferDescription &other) const
+    {
+        return memcmp(this, &other, sizeof(RQVertexBufferDescription)) != 0;
+    }
 };
 
 class RQVertexBuffer
 {
-protected:
+public:
     static RQVertexBuffer *curBuffer;
+
+protected:
     virtual ~RQVertexBuffer() {}
 
 public:
     void Update(const void *data, unsigned int size);
     static RQVertexBuffer *Create(const void *data, unsigned int size);
+    static void Set(RQVertexBuffer *buffer);
+    static void Set(const void *data, unsigned int size, void (*QueueCPUData)());
+    static void Delete(RQVertexBuffer *toDelete);
     static void SetSafe();
 };
 
 class RQIndexBuffer
 {
+public:
+    static RQIndexBuffer *curBuffer;
+
 protected:
     RQIndexBufferFormat format;
-    static RQIndexBuffer *curBuffer;
     RQIndexBuffer(RQIndexBufferFormat f)
         : format(f)
     {
@@ -53,6 +64,9 @@ protected:
 public:
     void Update(const void *data, unsigned int size);
     static RQIndexBuffer *Create(RQIndexBufferFormat format, const void *data, unsigned int size);
+    static void Set(RQIndexBuffer *buffer);
+    static void Set(const void *data, unsigned int size);
+    static void Delete(RQIndexBuffer *toDelete);
     static void SetSafe();
 };
 
@@ -66,4 +80,9 @@ protected:
 
 public:
     static RQVertexState *Create(RQVertexBuffer *vBuffer, RQIndexBuffer *iBuffer, RQVertexBufferDescription *usingDesc);
+    static void Delete(RQVertexState *state);
+    static void Apply(RQVertexState *state);
 };
+
+// defined in RQBuffer.cpp
+void RQSetDescription(const RQVertexBufferDescription &desc);

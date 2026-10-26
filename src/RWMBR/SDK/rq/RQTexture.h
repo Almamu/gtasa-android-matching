@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+
 class RQRenderTarget;
 class RQTexture;
 
@@ -58,13 +60,24 @@ protected:
     RQAnisoMode anisoMode;
     RQRenderTarget *target;
     static RQTexture *selected[4];
-    RQTexture(RQTextureFormat, unsigned int, unsigned int, bool);
+    RQTexture(RQTextureFormat f, unsigned int w, unsigned int h, bool mips)
+        : width(w),
+          height(h),
+          hasMips(mips),
+          format(f),
+          xWrap(WM_Clamp),
+          yWrap(WM_Clamp),
+          mipMode(MM_None),
+          anisoMode(AM_Normal),
+          target(NULL)
+    {
+    }
 public:
-    virtual ~RQTexture();  // vtable 0
+    virtual ~RQTexture() {}  // vtable 0
     unsigned int GetWidth() const { return width; }
     unsigned int GetHeight() const { return height; }
     bool HasMips() const;
-    RQTextureFormat GetFormat() const;
+    RQTextureFormat GetFormat() const { return format; }
     RQWrapMode GetWrapX() const;
     RQWrapMode GetWrapY() const;
     RQMipMode GetMipMode() const;
