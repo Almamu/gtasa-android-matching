@@ -20,9 +20,6 @@
 // defined in CustomBuildingDNPipeline.cpp
 RwRGBA *GetExtraColorPtr(RpGeometry *pGeom);
 
-// defined in the skin plugin
-extern "C" RwUInt32 *RpSkinGetVertexBoneIndices(RpSkin *skin);
-
 static bool WriteInt(RwStream *stream, unsigned int val)
 {
     return RwStreamWriteInt32(stream, (const RwInt32 *)&val, sizeof(val)) != NULL;
