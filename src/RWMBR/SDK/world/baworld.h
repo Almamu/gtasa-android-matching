@@ -126,25 +126,6 @@ struct rpWorldFindSectorData
 
 extern "C" RwPluginRegistry worldTKList;
 
-static RpWorldSector *WorldFindSector(RpWorldSector *sector, void *data);
-
-static void WorldSectorRenderAtomics(RpWorldSector *worldSector);
-
-static RpWorldSector *WorldSectorRender(RpWorldSector *sector, void *pData);
-
-static RpWorld *WorldBuildMeshAtomicSector(RpWorld *world, RpBuildMesh *buildMesh, RpWorldSector *worldSector,
-                                           RpMaterial **matBase);
-
-static void WorldSectorDeinstanceAll(RpSector *sector);
-
-static void WorldSectorDestroyRecurse(RpSector *sector);
-
-static void *WorldClose(void *instance, RwInt32 offset, RwInt32 size);
-
-// static RwFreeList _rpWorldListFreeList;
-
-static void *WorldOpen(void *instance, RwInt32 offset, RwInt32 size);
-
 RpWorldSector *_rpSectorDefaultRenderCallBack(RpWorldSector *sector);
 
 RwBool _rpWorldForAllGlobalLights(RpLightCallBack callBack, void *pData);
@@ -174,8 +155,6 @@ RpWorld *RpWorldSetSectorRenderCallBack(RpWorld *world, RpWorldSectorCallBackRen
 RpWorldSectorCallBackRender RpWorldGetSectorRenderCallBack(const RpWorld *world);
 
 RpWorld *RpWorldCreate(RwBBox *boundingBox);
-
-static RpWorldSector *WorldSectorInstance(RpWorldSector *sector, void *data);
 
 RwBool RpWorldInstance(RpWorld *world);
 
