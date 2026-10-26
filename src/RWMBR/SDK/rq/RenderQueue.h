@@ -143,6 +143,11 @@ enum RQCapability
 // defined in RenderQueue.cpp
 extern "C" bool RQCaps[RQC_MAXCAP];
 
+inline bool RQIsPowerOf2(unsigned int val)
+{
+    return (val & (val - 1)) == 0;
+}
+
 inline bool RQHasCap(RQCapability cap)
 {
     return RQCaps[cap];

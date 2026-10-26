@@ -71,7 +71,28 @@ struct TDBArray
     unsigned int numEntries;  // 0x4
     T *dataPtr;  // 0x8
 
+    TDBArray()
+        : numAlloced(0),
+          numEntries(0),
+          dataPtr(NULL)
+    {
+    }
+    TDBArray(int allocate)
+        : numAlloced(0),
+          numEntries(0),
+          dataPtr(NULL)
+    {
+        Preallocate(allocate);
+    }
     ~TDBArray() { Dealloc(); }
+
+    void Preallocate(unsigned int additionalAmount) { Reserve(numEntries + additionalAmount); }
+
+    void Reserve(unsigned int numItems)
+    {
+        if (numItems > numAlloced)
+            Realloc(numItems, false);
+    }
 
     unsigned int Add(const T &Item)
     {
@@ -94,6 +115,53 @@ struct TDBArray
 
         return numEntries - numToAdd;
     }
+
+    void AddArray(const T *items, unsigned int numToAdd)
+    {
+        if (!numToAdd)
+            return;
+
+        if (numAlloced < numEntries + numToAdd)
+            Realloc(numEntries + numToAdd, true);
+
+        memmove(&dataPtr[numEntries], items, numToAdd * sizeof(T));
+        numEntries += numToAdd;
+    }
+
+    unsigned int Insert(const T &Item, unsigned int index)
+    {
+        if (numAlloced < numEntries + 1)
+            Realloc(numEntries + 1, true);
+
+        memmove(&dataPtr[index + 1], &dataPtr[index], (numEntries - index) * sizeof(T));
+        numEntries++;
+        memset(&dataPtr[index], 0, sizeof(T));
+        dataPtr[index] = Item;
+
+        return index;
+    }
+
+    void Remove(unsigned int index)
+    {
+        memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - 1 - index) * sizeof(T));
+        numEntries--;
+    }
+
+    void RemoveItemUnordered(const T &Item)
+    {
+        int index = Find(Item);
+
+        if (index != -1)
+            RemoveUnordered(index);
+    }
+
+    void RemoveUnordered(unsigned int index)
+    {
+        dataPtr[index] = dataPtr[numEntries - 1];
+        numEntries--;
+    }
+
+    T &Last() { return dataPtr[numEntries - 1]; }
 
     void Clear()
     {
@@ -125,6 +193,14 @@ struct TDBArray
         }
 
         return -1;
+    }
+
+    int FindPointer(const T *Item)
+    {
+        if (Item < dataPtr || Item >= &dataPtr[numEntries])
+            return -1;
+
+        return Item - dataPtr;
     }
 
     unsigned int n() const { return numEntries; }
@@ -217,9 +293,15 @@ struct TextureDatabaseEntry
         const char *matchingName;
     };
 
+    RwTexture *GetInstance() const { return instance; }
     RwTexture *LoadInstance(const TextureListingContainer &container);
     RwTexture *LoadPNG(const char *filename);
     bool IsAffiliate() const { return (flags & 4) != 0; }
+    bool HasSiblings() const { return (flags & 2) != 0; }
+    bool HasMipBias() const { return (flags & 8) != 0; }
+    unsigned int HasDetailTexture() const { return (flags & 0x20) ? detailTexture : 0; }
+    unsigned int IsDetailTexture() const { return (flags & 0x10) ? detailTexture : 0; }
+    unsigned int Delete();
     bool operator==(const TextureDatabaseEntry &other) const;
 };
 #pragma pack(pop)
@@ -233,8 +315,11 @@ struct TextureDatabase
     TDBArray<void *> toFree;  // 0x68
     TextureDatabaseFormat loadedFormat;  // 0x74
 
-    TextureDatabase(const char *);
+    TextureDatabase(const char *withName) { name = strdup(withName); }
     virtual ~TextureDatabase();  // vtable 0
+
+    const char *GetName() const { return name; }
+    int GetEntryIndex(const TextureDatabaseEntry *entry) { return entries.FindPointer(entry); }
 
     bool LoadDataOffsets(TextureDatabaseFormat forFormat, TDBArray<unsigned int> &offsets, OSFile &filePointer,
                          bool createTOC);
@@ -250,24 +335,55 @@ struct TextureDatabaseRuntime : public TextureDatabase
     static TDBArray<TextureDatabaseRuntime *> registered;
     static TDBArray<TextureDatabaseRuntime *> loaded;
     static char curParentName[64];
+    static TDBArray<RwTexture *> detailTextures;
+    static bool isWriteMode;
     TDBArray<unsigned int> priorityStreamingQueue;  // 0x78
     TDBArray<unsigned int> renderedStreamingQueue;  // 0x84
     TDBArray<unsigned int> unrenderedStreamingQueue;  // 0x90
     TDBArray<unsigned int> deletionQueue;  // 0x9c
     OSFile streamFile;  // 0xa8
+    static unsigned int storedTexels;
     TDBArray<unsigned int> fullDataOffsets;  // 0xac
     TDBArray<unsigned int> hashOffsets;  // 0xb8
     unsigned int numHashes;  // 0xc4
 
-    TextureDatabaseRuntime(const char *);
+    TextureDatabaseRuntime(const char *withName)
+        : TextureDatabase(withName)
+    {
+    }
     virtual ~TextureDatabaseRuntime();  // vtable 0
 
-    static TextureDatabaseRuntime *GetDatabase(const char *withName);
+    int GetEntry(const char *name, bool &hasSibling);
+    RwTexture *GetRWTexture(int entryNum);
+    unsigned int UpdateTextureStreaming(unsigned int toStream, unsigned int priorityClass);
+    unsigned int DeleteTextures(unsigned int toDelete);
+    void MarkTexturesAsUnrendered();
+    void SetAsRendered(unsigned int index);
+    void StopStreaming(unsigned int index);
+    void QueueForDeletion(unsigned int index);
+    void CancelDeletion(unsigned int index);
     static void UpdateStreaming(float deltaTime, bool flush);
+    unsigned int LoadFullTexture(unsigned int entryIndex);
+    void StreamFullTexture(unsigned int entryIndex);
+    void SortEntries(bool justEntries);
+    void ReloadEntries();
+    void FullyLoad();
+    void Unload();
+    static TextureDatabaseRuntime *Load(const char *withName, bool fullyLoad, TextureDatabaseFormat forcedFormat);
+    static TextureDatabaseRuntime *GetDatabase(const char *withName);
     static void SetParentName(const char *with) { strcpy(curParentName, with); }
+    static void ListOverrun();
     static void Register(TextureDatabaseRuntime *toRegister);
     static void Unregister(TextureDatabaseRuntime *toUnregister);
     static bool IsRegistered(TextureDatabaseRuntime *toCheck) { return registered.Find(toCheck) != -1; }
     static RwTexture *GetTexture(const char *name);
+    static TextureDatabaseRuntime *GetDatabaseFor(TextureDatabaseEntry *entry, unsigned int *intoIndex);
+    static void RenderingTextureEntry(TextureDatabaseEntry *entry);
     static void CanUnloadTextureEntry(TextureDatabaseEntry *entry);
+    static void SetWriteMode(bool withValue);
 };
+
+// defined in batexdb.cpp
+unsigned int HashString(const char *name);
+void RLEDecompress(unsigned char *dest, unsigned int destSize, const unsigned char *source, unsigned int segSize,
+                   unsigned int token);
