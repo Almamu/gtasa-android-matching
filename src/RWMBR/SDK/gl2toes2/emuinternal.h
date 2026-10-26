@@ -40,6 +40,7 @@ void emu_glLoadIdentity();  // EmuMatrices.cpp
 void emu_glScalef(GLfloat x, GLfloat y, GLfloat z);  // EmuMatrices.cpp
 void emu_glScaled(GLdouble x, GLdouble y, GLdouble z);  // EmuMatrices.cpp
 void emu_glTranslated(GLdouble x, GLdouble y, GLdouble z);  // EmuMatrices.cpp
+void emu_glMultMatrixf(const GLfloat *m);  // EmuMatrices.cpp
 void emu_ArraysDrawCurrent(GLenum mode);  // ImplArrays.cpp
 void emu_SetSecondVertexColor(GLboolean enabled, GLfloat interpAmt);  // EmuCustomShader.cpp
 void emu_SetEnvMap(void *texture, float coefficient, int mode);  // ImplEnvMap.cpp
