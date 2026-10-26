@@ -212,6 +212,10 @@ void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size);
       (((_tex)->filterAddressing & rwTEXTUREADDRESSINGVMASK) >> 12)) \
          ? ((RwTextureAddressMode)(((_tex)->filterAddressing & rwTEXTUREADDRESSINGVMASK) >> 12)) \
          : rwTEXTUREADDRESSNATEXTUREADDRESS)
+#define RwTextureGetAddressingU(_tex) \
+    ((RwTextureAddressMode)(((_tex)->filterAddressing & rwTEXTUREADDRESSINGUMASK) >> 8))
+#define RwTextureGetAddressingV(_tex) \
+    ((RwTextureAddressMode)(((_tex)->filterAddressing & rwTEXTUREADDRESSINGVMASK) >> 12))
 #define RwTextureGetFilterMode(_tex) ((RwTextureFilterMode)((_tex)->filterAddressing & rwTEXTUREFILTERMODEMASK))
 #define RwTextureSetFilterMode(_tex, _filtering) \
     (((_tex)->filterAddressing = ((_tex)->filterAddressing & ~rwTEXTUREFILTERMODEMASK) | \

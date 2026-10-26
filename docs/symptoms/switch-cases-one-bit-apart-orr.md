@@ -7,3 +7,8 @@ two `if`s all fold the same way.
 switch is lowered with two destinations, so the one-bit fold doesn't apply, and the tails merge later.
 `CTaskCategories::IsFleePedTask` matched with the `TASK_COMPLEX_FLEE_ENTITY` case before
 `TASK_COMPLEX_SMART_FLEE_ENTITY`, each case finishing its own `if`.
+
+The case order then decides which constant is compared first. `_rwD3D8FindCorrectRasterFormat`
+(`driver/mbr/d3d8tex.cpp`) compares `0x400` then `0x600` in the original; it matched with the `rwRASTERFORMAT888`
+case written before the `rwRASTERFORMATLUM8` one (the other order compares `0x600` first), and with the LUM8 case's
+body differing (`format &= ~rwRASTERFORMATLUM8;` before the shared `format |= rwRASTERFORMAT888;`).
