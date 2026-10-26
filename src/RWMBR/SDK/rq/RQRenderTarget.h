@@ -45,7 +45,7 @@ public:
     RQTargetColorType GetColorType() const { return colorType; }
     RQTargetDepthType GetDepthType() const { return depthType; }
     RQRenderTarget *GetSharedDepth() const { return sharedDepth; }
-    static RQRenderTarget *GetSelectedTarget();
+    static RQRenderTarget *GetSelectedTarget() { return selected; }
     static RQRenderTarget *Create(unsigned int width, unsigned int height, RQTargetColorType colorType,
                                   RQTargetDepthType depthType);
     static RQRenderTarget *Create(unsigned int width, unsigned int height, RQTargetColorType colorType,
