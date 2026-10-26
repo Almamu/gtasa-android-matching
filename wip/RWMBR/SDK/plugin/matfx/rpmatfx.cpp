@@ -1,13 +1,16 @@
-// WIP: 51 of 57 functions match. Left:
-// - MatFXMaterialStreamRead (same size): the hoisted GOT loads of MatFXMaterialDataOffset for the inlined
-//   MatFXGetData copies are in another order, and two instructions near the dual case are scheduled the other way.
-// - MatFXMaterialCopy (860 vs 848), _rpMatFXTextureMaskCreate (512 vs 552) and RpMatFXMaterialSetBumpMapTexture
-//   (372 vs 388): register allocation and stack frame differ from the start (frame 0x44 vs 0x4c in the mask one).
-// - RpMatFXPluginAttach and MatFXMaterialDestructor only differ in offsets to the local functions above.
+// WIP: 54 of 57 functions match. Left:
+// - MatFXMaterialStreamRead (same size): two instructions in the dual case's NULL path are scheduled the other way
+//   round; it could go in config/nonmatching.csv once the other two match.
+// - RpMatFXMaterialSetBumpMapTexture (392 vs 388) and _rpMatFXTextureMaskCreate (548 vs 552): both inline
+//   GenBumpedTextureName. Its name loop matches; its oldName[] setup doesn't. The original branches: with a base
+//   texture it stores oldName[0] = base name, without one it stores oldName[1] = mask name, then both paths store
+//   oldName[j] = mask name with j = 1 or 0. Ours either merges the two branch stores into one indexed store, or keeps
+//   a loop for the mask name; neither gives the original's code.
 // The piece has RpMatFXMaterialDataSetFreeListCreateParams in a .text section of its own (the rest in a second
 // one); unconfirmed whether the compiled unit needs the same split to link identical.
 // Matched shapes: MatFXGetData as a loop over the passes; an explicit `case rpMATFXEFFECTNULL: break;` first in the
-// switches (MatFXMaterialStreamGetSize, MatFXMaterialDataClean); a local data pointer in the EnableEffects functions.
+// switches (MatFXMaterialStreamGetSize, MatFXMaterialDataClean, MatFXMaterialStreamRead); a local data pointer in the
+// EnableEffects functions; in MatFXMaterialCopy the bump map's frame and coefficient both read before either is set.
 #include <string.h>
 
 #include "../../os/mbr/ostypes.h"
@@ -276,9 +279,9 @@ static void *MatFXMaterialCopy(void *dstObject, const void *srcObject, RwInt32 o
             RwReal coef;
 
             frame = RpMatFXMaterialGetBumpMapFrame(srcMaterial);
-            RpMatFXMaterialSetBumpMapFrame(dstMaterial, frame);
-
             coef = RpMatFXMaterialGetBumpMapCoefficient(srcMaterial);
+
+            RpMatFXMaterialSetBumpMapFrame(dstMaterial, frame);
             RpMatFXMaterialSetBumpMapCoefficient(dstMaterial, coef);
 
             srcBumpMapData = &srcMaterialData->data[pass].data.bumpMap;
@@ -528,6 +531,8 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
 
         switch (effect)
         {
+        case rpMATFXEFFECTNULL:
+            break;
         case rpMATFXEFFECTBUMPMAP:
         {
             RwReal coef;
@@ -807,38 +812,28 @@ static void GenBumpedTextureName(RwChar *bumpedTexName, const RwTexture *baseTex
 
     memset(bumpedTexName, 0, sizeof(RwChar) * rwTEXTUREBASENAMELENGTH);
 
+    j = 0;
     if (baseTexture)
-    {
-        oldName[0] = baseTexture->name;
-        oldName[1] = maskTexture->name;
-    }
-    else
-    {
-        oldName[0] = maskTexture->name;
-        oldName[1] = maskTexture->name;
-    }
+        oldName[j++] = baseTexture->name;
+    for (; j < 2; j++)
+        oldName[j] = maskTexture->name;
 
     newPtr = bumpedTexName;
-    i = 0;
 
-    do
+    for (i = 0; i < rwTEXTUREBASENAMELENGTH - 2;)
     {
-        j = 0;
+        if (!*oldName[0] && !*oldName[1])
+            break;
 
-        if (*oldName[0])
+        for (j = 0; j < 2; j++)
         {
-            *newPtr++ = *oldName[0]++;
-            i++;
-            j++;
+            if (*oldName[j])
+            {
+                *newPtr++ = *oldName[j]++;
+                i++;
+            }
         }
-
-        if (*oldName[1])
-        {
-            *newPtr++ = *oldName[1]++;
-            i++;
-            j++;
-        }
-    } while (j && i < rwTEXTUREBASENAMELENGTH - 2);
+    }
 
     *newPtr = '\0';
 }
