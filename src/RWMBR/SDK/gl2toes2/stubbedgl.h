@@ -52,6 +52,7 @@ typedef void GLvoid;
 #define GL_QUADRATIC_ATTENUATION 0x1209
 #define GL_EMISSION 0x1600
 #define GL_MODELVIEW 0x1700
+#define GL_PROJECTION 0x1701
 #define GL_TEXTURE 0x1702
 #define GL_LIGHT0 0x4000
 #define GL_BYTE 0x1400

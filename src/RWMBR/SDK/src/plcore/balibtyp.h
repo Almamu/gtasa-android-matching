@@ -88,6 +88,7 @@ extern void *RwEngineInstance;
 #define RwMalloc(_s, _h) (RWSRCGLOBAL(memoryFuncs).rwmalloc(_s))
 #define RwFree(_p) (RWSRCGLOBAL(memoryFuncs).rwfree(_p))
 #define RwRealloc(_p, _s, _h) (RWSRCGLOBAL(memoryFuncs).rwrealloc(_p, _s))
+#define RwCalloc(_n, _s, _h) (RWSRCGLOBAL(memoryFuncs).rwcalloc(_n, _s))
 
 // RenderWare's file system wrapper (a macro: not in the DWARF)
 #define RwFexist(_name) (RWSRCGLOBAL(fileFuncs).rwfexist(_name))

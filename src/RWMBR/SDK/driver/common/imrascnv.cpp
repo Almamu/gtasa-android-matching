@@ -1,0 +1,775 @@
+// Image and raster pixel conversions shared by the drivers.
+#include "imrascnv.h"
+#include "../../src/plcore/batypes.h"
+
+void _rwRGBAFromImage8(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *image, RwInt32 size)
+{
+    RwInt32 red = 0, green = 0, blue = 0, alpha = 0;
+    RwInt32 x, y;
+
+    for (y = 0; y < (1 << size); y++)
+    {
+        for (x = 0; x < (1 << size); x++)
+        {
+            const RwRGBA *col = &image->palette[pixel[x]];
+
+            red += col->red;
+            green += col->green;
+            blue += col->blue;
+            alpha += col->alpha;
+        }
+        pixel += image->stride;
+    }
+
+    colOut->red = (RwUInt8)(red >> (size * 2));
+    colOut->green = (RwUInt8)(green >> (size * 2));
+    colOut->blue = (RwUInt8)(blue >> (size * 2));
+    colOut->alpha = (RwUInt8)(alpha >> (size * 2));
+}
+
+void _rwRGBAFromImage32(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *image, RwInt32 size)
+{
+    RwInt32 red = 0, green = 0, blue = 0, alpha = 0;
+    RwInt32 x, y;
+
+    for (y = 0; y < (1 << size); y++)
+    {
+        for (x = 0; x < (1 << size); x++)
+        {
+            const RwRGBA *col = &((const RwRGBA *)pixel)[x];
+
+            red += col->red;
+            green += col->green;
+            blue += col->blue;
+            alpha += col->alpha;
+        }
+        pixel += image->stride;
+    }
+
+    colOut->red = (RwUInt8)(red >> (size * 2));
+    colOut->green = (RwUInt8)(green >> (size * 2));
+    colOut->blue = (RwUInt8)(blue >> (size * 2));
+    colOut->alpha = (RwUInt8)(alpha >> (size * 2));
+}
+
+static const mipmapPixFn mipmapPixFns[32] = {
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, _rwRGBAFromImage8,
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, _rwRGBAFromImage32,
+};
+
+rwImageAlphaType _rwImageFindAlphaType(RwImage *image)
+{
+    RwInt32 width = image->width;
+    RwInt32 height = image->height;
+    RwInt32 depth = image->depth;
+    RwInt32 stride = image->stride;
+    RwInt32 x, y;
+    RwBool masked = FALSE;
+
+    switch (depth)
+    {
+    case 4:
+    case 8:
+    {
+        RwUInt8 *pixels = image->cpPixels;
+        RwRGBA *palette = image->palette;
+
+        for (y = 0; y < height; y++)
+        {
+            for (x = 0; x < width; x++)
+            {
+                RwUInt8 alpha = palette[pixels[x]].alpha;
+
+                if (alpha < 0xf0)
+                {
+                    if (alpha > 0x0f)
+                        return rwIMAGEALPHA_SMOOTH;
+                    masked = TRUE;
+                }
+            }
+            pixels += stride;
+        }
+        break;
+    }
+    case 32:
+    {
+        RwUInt8 *pixels = image->cpPixels;
+
+        for (y = 0; y < height; y++)
+        {
+            for (x = 0; x < width; x++)
+            {
+                RwUInt8 alpha = ((RwRGBA *)pixels)[x].alpha;
+
+                if (alpha != 0xff)
+                {
+                    if (alpha > 0x0f)
+                        return rwIMAGEALPHA_SMOOTH;
+                    masked = TRUE;
+                }
+            }
+            pixels += stride;
+        }
+        break;
+    }
+    }
+
+    if (masked)
+        return rwIMAGEALPHA_MASKED;
+
+    return rwIMAGEALPHA_OPAQUE;
+}
+
+RwInt32 _rwImageFindNearestPaletteColor(RwRGBA *palette, RwRGBA *color, RwInt32 palSize)
+{
+    RwInt32 i;
+    RwInt32 nearestDist = 0x7fffffff;
+    RwInt32 nearest = 0;
+
+    for (i = 0; i < palSize; i++)
+    {
+        RwRGBA diff;
+        RwInt32 dist;
+
+        diff.red = color->red - palette[i].red;
+        diff.green = color->green - palette[i].green;
+        diff.blue = color->blue - palette[i].blue;
+        diff.alpha = color->alpha - palette[i].alpha;
+
+        dist = diff.red * diff.red * 30 + diff.green * diff.green * 59 + diff.blue * diff.blue * 11 +
+               diff.alpha * diff.alpha * 50;
+        if (dist < nearestDist)
+        {
+            nearest = i;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
+RwImage *_rwImageSetFromRaster8888(RwImage *image, RwUInt8 *rasPixels, RwInt32 rasStride)
+{
+    RwInt32 x, y, width, height;
+    RwUInt8 *imagePixels;
+    RwInt32 imageStride;
+
+    width = image->width;
+    height = image->height;
+    imagePixels = image->cpPixels;
+    imageStride = image->stride;
+
+    for (y = 0; y < height; y++)
+    {
+        RwRGBA *rpOut = (RwRGBA *)imagePixels;
+        RwUInt32 *npIn = (RwUInt32 *)rasPixels;
+
+        for (x = 0; x < width; x++)
+        {
+            RwUInt32 pixel = npIn[x];
+
+            rpOut[x].alpha = (RwUInt8)(pixel >> 16);
+            rpOut[x].red = (RwUInt8)(pixel >> 8);
+            rpOut[x].green = (RwUInt8)(pixel >> 8);
+            rpOut[x].blue = (RwUInt8)(pixel);
+        }
+
+        imagePixels += imageStride;
+        rasPixels += rasStride;
+    }
+
+    return image;
+}
+
+RwImage *_rwImageSetFromRaster888(RwImage *image, RwUInt8 *rasPixels, RwInt32 rasStride)
+{
+    RwInt32 x, y, width, height;
+    RwUInt8 *imagePixels;
+    RwInt32 imageStride;
+
+    width = image->width;
+    height = image->height;
+    imagePixels = image->cpPixels;
+    imageStride = image->stride;
+
+    for (y = 0; y < height; y++)
+    {
+        RwRGBA *rpOut = (RwRGBA *)imagePixels;
+        RwUInt32 *npIn = (RwUInt32 *)rasPixels;
+
+        for (x = 0; x < width; x++)
+        {
+            RwUInt32 pixel = npIn[x];
+
+            rpOut[x].alpha = (RwUInt8)(0xff);
+            rpOut[x].red = (RwUInt8)(pixel >> 8);
+            rpOut[x].green = (RwUInt8)(pixel >> 8);
+            rpOut[x].blue = (RwUInt8)(pixel);
+        }
+
+        imagePixels += imageStride;
+        rasPixels += rasStride;
+    }
+
+    return image;
+}
+
+RwImage *_rwImageSetFromRaster4444(RwImage *image, RwUInt8 *rasPixels, RwInt32 rasStride)
+{
+    RwInt32 x, y, width, height;
+    RwUInt8 *imagePixels;
+    RwInt32 imageStride;
+
+    width = image->width;
+    height = image->height;
+    imagePixels = image->cpPixels;
+    imageStride = image->stride;
+
+    for (y = 0; y < height; y++)
+    {
+        RwRGBA *rpOut = (RwRGBA *)imagePixels;
+        RwUInt16 *npIn = (RwUInt16 *)rasPixels;
+
+        for (x = 0; x < width; x++)
+        {
+            RwUInt16 pixel = *npIn++;
+
+            rpOut->blue = (RwUInt8)(pixel << 4);
+            rpOut->red = (RwUInt8)(pixel & 0xf0);
+            rpOut->green = (RwUInt8)(pixel & 0xf0);
+            rpOut->alpha = (RwUInt8)((pixel >> 4) & 0xf0);
+            rpOut++;
+        }
+
+        imagePixels += imageStride;
+        rasPixels += rasStride;
+    }
+
+    return image;
+}
+
+RwImage *_rwImageSetFromRaster1555(RwImage *image, RwUInt8 *rasPixels, RwInt32 rasStride)
+{
+    RwInt32 x, y, width, height;
+    RwUInt8 *imagePixels;
+    RwInt32 imageStride;
+
+    width = image->width;
+    height = image->height;
+    imagePixels = image->cpPixels;
+    imageStride = image->stride;
+
+    for (y = 0; y < height; y++)
+    {
+        RwRGBA *rpOut = (RwRGBA *)imagePixels;
+        RwUInt16 *npIn = (RwUInt16 *)rasPixels;
+
+        for (x = 0; x < width; x++)
+        {
+            RwUInt16 pixel = *npIn++;
+
+            rpOut->blue = (RwUInt8)(pixel << 3);
+            rpOut->red = (RwUInt8)((pixel >> 7) & 0xf8);
+            rpOut->alpha = (RwUInt8)((pixel & 0x8000) ? 0xff : 0x00);
+            rpOut->green = (RwUInt8)((pixel >> 2) & 0xf8);
+            rpOut++;
+        }
+
+        imagePixels += imageStride;
+        rasPixels += rasStride;
+    }
+
+    return image;
+}
+
+RwImage *_rwImageSetFromRaster565(RwImage *image, RwUInt8 *rasPixels, RwInt32 rasStride)
+{
+    RwInt32 x, y, width, height;
+    RwUInt8 *imagePixels;
+    RwInt32 imageStride;
+
+    width = image->width;
+    height = image->height;
+    imagePixels = image->cpPixels;
+    imageStride = image->stride;
+
+    for (y = 0; y < height; y++)
+    {
+        RwRGBA *rpOut = (RwRGBA *)imagePixels;
+        RwUInt16 *npIn = (RwUInt16 *)rasPixels;
+
+        for (x = 0; x < width; x++)
+        {
+            RwUInt16 pixel = *npIn++;
+
+            rpOut->blue = (RwUInt8)(pixel << 3);
+            rpOut->red = (RwUInt8)((pixel >> 8) & 0xf8);
+            rpOut->green = (RwUInt8)((pixel >> 3) & 0xfc);
+            rpOut->alpha = (RwUInt8)(0xff);
+            rpOut++;
+        }
+
+        imagePixels += imageStride;
+        rasPixels += rasStride;
+    }
+
+    return image;
+}
+
+RwBool _rwMipmapRasterSetFromImage8888(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image, RwInt32 level)
+{
+    mipmapPixFn getMipmapTexel;
+    RwUInt8 *imagePixels;
+    RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
+
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
+    getMipmapTexel = mipmapPixFns[image->depth - 1];
+    imagePixels = image->cpPixels;
+    xStep = 1 << level;
+    yStep = image->stride << level;
+
+    for (y = 0; y < targetHeight; y++)
+    {
+        RwUInt8 *inCur = imagePixels;
+        RwUInt32 *outCur = (RwUInt32 *)rasPixels;
+
+        for (x = 0; x < targetWidth; x++)
+        {
+            RwRGBA colOut;
+
+            getMipmapTexel(&colOut, inCur, image, level);
+            outCur[x] = (RwUInt32)((colOut.alpha << 24) | (colOut.red << 16) | (colOut.green << 8) | colOut.blue);
+            inCur += xStep;
+        }
+
+        imagePixels += yStep;
+        rasPixels += rasStride;
+    }
+
+    return TRUE;
+}
+
+RwBool _rwMipmapRasterSetFromImage888(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image, RwInt32 level)
+{
+    mipmapPixFn getMipmapTexel;
+    RwUInt8 *imagePixels;
+    RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
+
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
+    getMipmapTexel = mipmapPixFns[image->depth - 1];
+    imagePixels = image->cpPixels;
+    xStep = 1 << level;
+    yStep = image->stride << level;
+
+    for (y = 0; y < targetHeight; y++)
+    {
+        RwUInt8 *inCur = imagePixels;
+        RwUInt32 *outCur = (RwUInt32 *)rasPixels;
+
+        for (x = 0; x < targetWidth; x++)
+        {
+            RwRGBA colOut;
+
+            getMipmapTexel(&colOut, inCur, image, level);
+            outCur[x] = (RwUInt32)((colOut.red << 16) | (colOut.green << 8) | colOut.blue | 0xff000000);
+            inCur += xStep;
+        }
+
+        imagePixels += yStep;
+        rasPixels += rasStride;
+    }
+
+    return TRUE;
+}
+
+RwBool _rwMipmapRasterSetFromImage4444(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image, RwInt32 level)
+{
+    mipmapPixFn getMipmapTexel;
+    RwUInt8 *imagePixels;
+    RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
+
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
+    getMipmapTexel = mipmapPixFns[image->depth - 1];
+    imagePixels = image->cpPixels;
+    xStep = 1 << level;
+    yStep = image->stride << level;
+
+    for (y = 0; y < targetHeight; y++)
+    {
+        RwUInt8 *inCur = imagePixels;
+        RwUInt16 *outCur = (RwUInt16 *)rasPixels;
+
+        for (x = 0; x < targetWidth; x++)
+        {
+            RwRGBA colOut;
+
+            getMipmapTexel(&colOut, inCur, image, level);
+            outCur[x] = (RwUInt16)(((colOut.alpha << 8) & 0xf000) | ((colOut.red << 4) & 0xf00) |
+                                   (colOut.green & 0xf0) | (colOut.blue >> 4));
+            inCur += xStep;
+        }
+
+        imagePixels += yStep;
+        rasPixels += rasStride;
+    }
+
+    return TRUE;
+}
+
+RwBool _rwMipmapRasterSetFromImage1555(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image, RwInt32 level)
+{
+    mipmapPixFn getMipmapTexel;
+    RwUInt8 *imagePixels;
+    RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
+
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
+    getMipmapTexel = mipmapPixFns[image->depth - 1];
+    imagePixels = image->cpPixels;
+    xStep = 1 << level;
+    yStep = image->stride << level;
+
+    for (y = 0; y < targetHeight; y++)
+    {
+        RwUInt8 *inCur = imagePixels;
+        RwUInt16 *outCur = (RwUInt16 *)rasPixels;
+
+        for (x = 0; x < targetWidth; x++)
+        {
+            RwRGBA colOut;
+
+            getMipmapTexel(&colOut, inCur, image, level);
+            outCur[x] = (RwUInt16)(((colOut.alpha << 8) & 0x8000) | ((colOut.red << 7) & 0x7c00) |
+                                   ((colOut.green << 2) & 0x3e0) | (colOut.blue >> 3));
+            inCur += xStep;
+        }
+
+        imagePixels += yStep;
+        rasPixels += rasStride;
+    }
+
+    return TRUE;
+}
+
+RwBool _rwMipmapRasterSetFromImage565(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image, RwInt32 level)
+{
+    mipmapPixFn getMipmapTexel;
+    RwUInt8 *imagePixels;
+    RwInt32 x, y, targetWidth, targetHeight, xStep, yStep;
+
+    targetHeight = image->height >> level;
+    targetWidth = image->width >> level;
+    getMipmapTexel = mipmapPixFns[image->depth - 1];
+    imagePixels = image->cpPixels;
+    xStep = 1 << level;
+    yStep = image->stride << level;
+
+    for (y = 0; y < targetHeight; y++)
+    {
+        RwUInt8 *inCur = imagePixels;
+        RwUInt16 *outCur = (RwUInt16 *)rasPixels;
+
+        for (x = 0; x < targetWidth; x++)
+        {
+            RwRGBA colOut;
+
+            getMipmapTexel(&colOut, inCur, image, level);
+            outCur[x] = (RwUInt16)(((colOut.red << 8) & 0xf800) | ((colOut.green << 3) & 0x7e0) | (colOut.blue >> 3));
+            inCur += xStep;
+        }
+
+        imagePixels += yStep;
+        rasPixels += rasStride;
+    }
+
+    return TRUE;
+}
+
+RwBool _rwRasterSetFromImage8888(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image)
+{
+    RwInt32 width = image->width, height = image->height, y, x;
+    RwUInt8 *imagePixels = image->cpPixels;
+    RwInt32 imageStride = image->stride;
+
+    switch (image->depth)
+    {
+    case 4:
+    case 8:
+    {
+        RwRGBA *palette = image->palette;
+
+        for (y = 0; y < height; y++)
+        {
+            RwUInt32 *npOut = (RwUInt32 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                RwRGBA *rpIn = &palette[imagePixels[x]];
+
+                npOut[x] = (RwUInt32)((rpIn->alpha << 24) | (rpIn->red << 16) | (rpIn->green << 8) | rpIn->blue);
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    case 32:
+    {
+        for (y = 0; y < height; y++)
+        {
+            RwRGBA *rpIn = (RwRGBA *)imagePixels;
+            RwUInt32 *npOut = (RwUInt32 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                *npOut++ = (RwUInt32)((rpIn->alpha << 24) | (rpIn->red << 16) | (rpIn->green << 8) | rpIn->blue);
+                rpIn++;
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    default:
+    {
+        return FALSE;
+    }
+    }
+
+    return TRUE;
+}
+
+RwBool _rwRasterSetFromImage888(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image)
+{
+    RwInt32 width = image->width, height = image->height, y, x;
+    RwUInt8 *imagePixels = image->cpPixels;
+    RwInt32 imageStride = image->stride;
+
+    switch (image->depth)
+    {
+    case 4:
+    case 8:
+    {
+        RwRGBA *palette = image->palette;
+
+        for (y = 0; y < height; y++)
+        {
+            RwUInt32 *npOut = (RwUInt32 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                RwRGBA *rpIn = &palette[imagePixels[x]];
+
+                npOut[x] = (RwUInt32)((rpIn->red << 16) | (rpIn->green << 8) | rpIn->blue | 0xff000000);
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    case 32:
+    {
+        for (y = 0; y < height; y++)
+        {
+            RwRGBA *rpIn = (RwRGBA *)imagePixels;
+            RwUInt32 *npOut = (RwUInt32 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                *npOut++ = (RwUInt32)((rpIn->red << 16) | (rpIn->green << 8) | rpIn->blue | 0xff000000);
+                rpIn++;
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    default:
+    {
+        return FALSE;
+    }
+    }
+
+    return TRUE;
+}
+
+RwBool _rwRasterSetFromImage4444(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image)
+{
+    RwInt32 width = image->width, height = image->height, y, x;
+    RwUInt8 *imagePixels = image->cpPixels;
+    RwInt32 imageStride = image->stride;
+
+    switch (image->depth)
+    {
+    case 4:
+    case 8:
+    {
+        RwRGBA *palette = image->palette;
+
+        for (y = 0; y < height; y++)
+        {
+            RwUInt16 *npOut = (RwUInt16 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                RwRGBA *rpIn = &palette[imagePixels[x]];
+
+                npOut[x] = (RwUInt16)(((rpIn->alpha << 8) & 0xf000) | ((rpIn->red << 4) & 0xf00) |
+                                      (rpIn->green & 0xf0) | (rpIn->blue >> 4));
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    case 32:
+    {
+        for (y = 0; y < height; y++)
+        {
+            RwRGBA *rpIn = (RwRGBA *)imagePixels;
+            RwUInt16 *npOut = (RwUInt16 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                *npOut++ = (RwUInt16)(((rpIn->alpha << 8) & 0xf000) | ((rpIn->red << 4) & 0xf00) |
+                                      (rpIn->green & 0xf0) | (rpIn->blue >> 4));
+                rpIn++;
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    default:
+    {
+        return FALSE;
+    }
+    }
+
+    return TRUE;
+}
+
+RwBool _rwRasterSetFromImage1555(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image)
+{
+    RwInt32 width = image->width, height = image->height, y, x;
+    RwUInt8 *imagePixels = image->cpPixels;
+    RwInt32 imageStride = image->stride;
+
+    switch (image->depth)
+    {
+    case 4:
+    case 8:
+    {
+        RwRGBA *palette = image->palette;
+
+        for (y = 0; y < height; y++)
+        {
+            RwUInt16 *npOut = (RwUInt16 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                RwRGBA *rpIn = &palette[imagePixels[x]];
+
+                npOut[x] = (RwUInt16)(((rpIn->alpha << 8) & 0x8000) | ((rpIn->red << 7) & 0x7c00) |
+                                      ((rpIn->green << 2) & 0x3e0) | (rpIn->blue >> 3));
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    case 32:
+    {
+        for (y = 0; y < height; y++)
+        {
+            RwRGBA *rpIn = (RwRGBA *)imagePixels;
+            RwUInt16 *npOut = (RwUInt16 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                *npOut++ = (RwUInt16)(((rpIn->alpha << 8) & 0x8000) | ((rpIn->red << 7) & 0x7c00) |
+                                      ((rpIn->green << 2) & 0x3e0) | (rpIn->blue >> 3));
+                rpIn++;
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    default:
+    {
+        return FALSE;
+    }
+    }
+
+    return TRUE;
+}
+
+RwBool _rwRasterSetFromImage565(RwUInt8 *rasPixels, RwInt32 rasStride, RwImage *image)
+{
+    RwInt32 width = image->width, height = image->height, y, x;
+    RwUInt8 *imagePixels = image->cpPixels;
+    RwInt32 imageStride = image->stride;
+
+    switch (image->depth)
+    {
+    case 4:
+    case 8:
+    {
+        RwRGBA *palette = image->palette;
+
+        for (y = 0; y < height; y++)
+        {
+            RwUInt16 *npOut = (RwUInt16 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                RwRGBA *rpIn = &palette[imagePixels[x]];
+
+                npOut[x] = (RwUInt16)(((rpIn->red << 8) & 0xf800) | ((rpIn->green << 3) & 0x7e0) | (rpIn->blue >> 3));
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    case 32:
+    {
+        for (y = 0; y < height; y++)
+        {
+            RwRGBA *rpIn = (RwRGBA *)imagePixels;
+            RwUInt16 *npOut = (RwUInt16 *)rasPixels;
+
+            for (x = 0; x < width; x++)
+            {
+                *npOut++ = (RwUInt16)(((rpIn->red << 8) & 0xf800) | ((rpIn->green << 3) & 0x7e0) | (rpIn->blue >> 3));
+                rpIn++;
+            }
+
+            rasPixels += rasStride;
+            imagePixels += imageStride;
+        }
+        break;
+    }
+    default:
+    {
+        return FALSE;
+    }
+    }
+
+    return TRUE;
+}
