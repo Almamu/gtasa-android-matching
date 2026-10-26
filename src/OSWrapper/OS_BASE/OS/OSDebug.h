@@ -3,3 +3,5 @@
 #pragma once
 
 void OS_DebugBreak();
+
+void OS_DebugOut(const char *str);

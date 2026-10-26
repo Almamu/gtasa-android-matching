@@ -103,17 +103,32 @@ struct RenderQueue
         *(RQCommand *)mainWorkPointer = cmd;
         mainWorkPointer += sizeof(RQCommand);
     }
+    void QueueDataAligned(const void *data, unsigned int bytes)
+    {
+        mainWorkPointer = (char *)(((u_native)mainWorkPointer + 3) & ~3);
+        memcpy(mainWorkPointer, data, bytes);
+        mainWorkPointer += bytes;
+    }
     void QueueData(const void *data, unsigned int bytes)
     {
         memcpy(mainWorkPointer, data, bytes);
         mainWorkPointer += bytes;
     }
+    void PrepareFor(unsigned int size)
+    {
+        if (!HasFree(size))
+            Flush();
+    }
+    bool HasFree(unsigned int size) { return mainPointer + size + 3 <= queueEnd; }
     static void Initialize();
     static void Kill();
 };
 
 // defined in RenderQueue.cpp
 extern RenderQueue *renderQueue;
+
+// defined in RenderQueue.cpp
+void RQ_CheckThread();
 
 template <typename T>
 inline T RQMax(T a, T b)

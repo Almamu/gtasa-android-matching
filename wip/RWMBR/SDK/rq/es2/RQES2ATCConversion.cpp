@@ -4,7 +4,8 @@
 // `__attribute__((aligned(8)))` on lut gives the alignment, but then clang names the table
 // (_ZZL28dxtSwizzler_DXTbitstoATCbitsjE3lut) and the extra local symbol changes .symtab. Unconfirmed where the 8
 // comes from (ARM's CodeGenPrepare raises the alignment of a memcpy's global source to 8, so perhaps a memcpy of
-// the table survived until then in the original).
+// the table survived until then in the original). The DWARF rules out a differently typed table: lut is a u32[4]
+// local (line 74, its location a register holding its address), not a static or a 64-bit array.
 #include <stdlib.h>
 
 typedef unsigned char u8;
