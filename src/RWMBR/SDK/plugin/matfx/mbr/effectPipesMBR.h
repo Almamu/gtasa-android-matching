@@ -30,3 +30,13 @@ typedef void (*_rpMatFXOpenGLBumpMapRenderCB)(RxOpenGLMeshInstanceData *, RwText
 typedef void (*_rpMatFXOpenGLDualRenderCB)(RxOpenGLMeshInstanceData *, RwTexture *, const RwUInt32, const void *);
 
 typedef void (*_rpMatFXOpenGLUVAnimRenderCB)(RxOpenGLMeshInstanceData *, RwTexture *, const RwUInt32, const void *);
+
+// defined in effectPipesMBR.cpp
+extern "C" _rpMatFXOpenGLEnvMapRenderCB _rpMatFXOpenGLEnvMapRender;
+extern "C" _rpMatFXOpenGLBumpMapRenderCB _rpMatFXOpenGLBumpMapRender;
+extern "C" _rpMatFXOpenGLDualRenderCB _rpMatFXOpenGLDualRender;
+extern "C" _rpMatFXOpenGLUVAnimRenderCB _rpMatFXOpenGLUVAnimRender;
+
+void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const RwUInt8 type, const RwUInt32 flags);
+RxPipeline *_rpMatFXOpenGLAtomicPipelineCreate();
+void _rpMatFXOpenGLDefaultRender(RxOpenGLMeshInstanceData *instanceData, RwTexture *baseTexture, const RwUInt32 flags);

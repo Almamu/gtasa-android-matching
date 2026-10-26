@@ -8,3 +8,4 @@
 RwUInt8 _rwOpenGLSetActiveTextureUnit(const RwUInt8 textureUnit);
 RwBool _rwOpenGLSetRenderStateNoExtras(RwRenderState state, void *param);
 RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param);
+RwBool _rwOpenGLGetRenderState(RwRenderState state, void *param);

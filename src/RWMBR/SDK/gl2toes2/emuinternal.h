@@ -48,6 +48,8 @@ void emu_glEnd();  // EmuImmRendering.cpp
 void emu_glColor4ubv(const GLubyte *v);  // EmuImmRendering.cpp
 void emu_glTexCoord2fv(const GLfloat *v);  // EmuImmRendering.cpp
 void emu_glVertex3fv(const GLfloat *v);  // EmuImmRendering.cpp
+GLboolean emu_ArraysGetShareResource();  // ImplArrays.cpp
+void emu_SetTextureMatrixEnabled(float *values, GLboolean with);  // EmuCustomShader.cpp
 extern bool emu_InternalBlendEnabled;  // ImplInternal.cpp
 
 // inline (emuinternal.h line 26 in the DWARF); the body is from its users (RxOpenGLMeshInstanceData::DrawStored)
