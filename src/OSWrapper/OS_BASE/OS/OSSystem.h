@@ -73,3 +73,6 @@ typedef enum
 // defined in OS_AND/ANDSystem.cpp; this header declaring them is unconfirmed
 OSDeviceChip OS_SystemChip();
 OSDefinedDevice OS_SystemDevice();
+
+// defined in OS_AND/ANDMain.cpp; this header declaring it is unconfirmed
+void OS_ScreenSwapBuffers();

@@ -1,0 +1,492 @@
+// RQShader::BuildSource matches. BuildPixelSource is 2228 bytes against 2232: the statements and strings are the
+// original's (same order, same literal pool), but two things differ. (1) After `fcolor *= Out_Color;` without water,
+// the original duplicates the `flags & 0x40` test (`lsls r0, r4, #0x19; bmi`) into that block; ours doesn't (the 4
+// bytes). (2) r8 and r10 swap (flags & 0x4 and flags & 0x10001c0), and the Out_Spec test in main() loads the 0x2000
+// flag from the stack after testing r10. Writing that test as `!RQHasCap(RQC_LowMemory) && ...` got closest (other
+// orders are 2264 bytes). BuildVertexSource is a full draft from the binary, 4072 bytes against 4136; not compared
+// in detail yet. The strings promoted into the literal pools depend on which strings are used once in the unit, so
+// both functions have to be in place to compare either.
+#include <stdio.h>
+#include <string.h>
+#include "RQES2.h"
+#include "../RQShader.h"
+#include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
+
+struct ShaderCreator
+{
+    char shaderSrc[8193];
+
+    void Reset() { shaderSrc[0] = '\0'; }
+    void AppendLine(const char *line) { strcat(shaderSrc, line); }
+};
+
+static ShaderCreator pixelSrc;
+static ShaderCreator vertexSrc;
+
+#define PXL(...) \
+    { \
+        char buffer[512]; \
+        snprintf(buffer, 512, __VA_ARGS__); \
+        pixelSrc.AppendLine(buffer); \
+    }
+#define VTX(...) \
+    { \
+        char buffer[512]; \
+        snprintf(buffer, 512, __VA_ARGS__); \
+        vertexSrc.AppendLine(buffer); \
+    }
+
+void BuildPixelSource(unsigned int flags)
+{
+    const bool isTegra2 = OS_SystemChip() == OSDC_Tegra3;
+
+    PXL("precision mediump float;");
+    if (flags & 0x20)
+    {
+        PXL("uniform sampler2D Diffuse;");
+        PXL("varying mediump vec2 Out_Tex0;");
+    }
+    if (flags & 0x1000040)
+    {
+        PXL("uniform sampler2D EnvMap;");
+        PXL("uniform lowp float EnvMapCoefficient;");
+        if (flags & 0x40)
+            PXL("varying mediump vec2 Out_Tex1;")
+        else
+            PXL("varying mediump vec3 Out_Refl;")
+    }
+    else if (flags & 0x10000)
+    {
+        PXL("uniform sampler2D EnvMap;");
+        PXL("uniform float DetailTiling;");
+    }
+    if (flags & 0x400)
+    {
+        PXL("varying mediump float Out_FogAmt;");
+        PXL("uniform lowp vec3 FogColor;");
+    }
+    if (flags & 0x12)
+        PXL("varying lowp vec4 Out_Color;");
+    if ((flags & 0x2000) && (flags & 0x10001c0))
+        PXL("varying lowp vec3 Out_Spec;");
+    if (flags & 0x4)
+        PXL("uniform lowp float AlphaModulate;");
+    if (flags & 0x80000)
+    {
+        PXL("varying mediump vec2 Out_WaterDetail;");
+        PXL("varying mediump vec2 Out_WaterDetail2;");
+        PXL("varying mediump float Out_WaterAlphaBlend;");
+    }
+
+    PXL("void main()");
+    PXL("{");
+    PXL("lowp vec4 fcolor;");
+    if (flags & 0x20)
+    {
+        if (flags & 0x800)
+            PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0, -1.5);")
+        else if (RQHasCap(RQC_SlowGPU))
+            PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0);")
+        else
+            PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0, -0.5);")
+        PXL("fcolor = diffuseColor;");
+        if (flags & 0x12)
+        {
+            if (flags & 0x10000)
+            {
+                if (flags & 0x80000)
+                {
+                    PXL("float waterDetail = texture2D(EnvMap, Out_WaterDetail, -1.0).x + texture2D(EnvMap, "
+                        "Out_WaterDetail2, -1.0).x;");
+                    PXL("fcolor *= vec4(Out_Color.xyz * waterDetail * 1.1, Out_Color.w);");
+                }
+                else
+                    PXL("fcolor *= vec4(Out_Color.xyz * texture2D(EnvMap, Out_Tex0.xy * DetailTiling, -0.5).xyz * 2.0, "
+                        "Out_Color.w);")
+            }
+            else
+                PXL("fcolor *= Out_Color;")
+            if (flags & 0x80000)
+                PXL("fcolor.a += Out_WaterAlphaBlend;");
+        }
+        if (flags & 0x40)
+            PXL("fcolor.xyz = mix(fcolor.xyz, texture2D(EnvMap, Out_Tex1).xyz, EnvMapCoefficient);");
+    }
+    else
+    {
+        if (flags & 0x12)
+            PXL("fcolor = Out_Color;")
+        else
+            PXL("fcolor = 0.0;")
+        if (flags & 0x40)
+            PXL("fcolor.xyz = mix(fcolor.xyz, texture2D(EnvMap, Out_Tex1).xyz, EnvMapCoefficient);");
+    }
+    if (flags & 0x1000000)
+    {
+        PXL("vec2 ReflPos = normalize(Out_Refl.xy) * (Out_Refl.z * 0.5 + 0.5);");
+        PXL("ReflPos = (ReflPos * vec2(0.5,0.5)) + vec2(0.5,0.5);");
+        PXL("lowp vec4 ReflTexture =  texture2D(EnvMap, ReflPos);");
+        PXL("fcolor.xyz = mix(fcolor.xyz,ReflTexture.xyz, EnvMapCoefficient);");
+        PXL("fcolor.w += ReflTexture.b * 0.125;");
+    }
+    if (!RQHasCap(RQC_LowMemory) && (flags & 0x10001c0) && (flags & 0x2000))
+        PXL("fcolor.xyz += Out_Spec;");
+    if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
+        PXL("fcolor.xyz = mix(fcolor.xyz, FogColor, Out_FogAmt);");
+    if (flags & 0x4000000)
+        PXL("fcolor.xyz += fcolor.xyz * 0.5;");
+    PXL("gl_FragColor = fcolor;");
+
+    if (flags & 0x1)
+    {
+        PXL("/*ATBEGIN*/");
+        if (isTegra2 && (flags & 0x20))
+        {
+            if (flags & 0x800)
+                PXL("if (diffuseColor.a < 0.8) { discard; }")
+            else if (flags & 0x200)
+            {
+                PXL("gl_FragColor.a = Out_Color.a;");
+                PXL("if (diffuseColor.a < 0.5) { discard; }");
+            }
+            else
+                PXL("if (diffuseColor.a < 0.2) { discard; }")
+        }
+        else
+        {
+            if (flags & 0x800)
+                PXL("if (gl_FragColor.a < 0.8) { discard; }")
+            else if (flags & 0x200)
+            {
+                PXL("if (gl_FragColor.a < 0.5) { discard; }");
+                PXL("gl_FragColor.a = Out_Color.a;");
+            }
+            else
+                PXL("if (gl_FragColor.a < 0.2) { discard; }")
+        }
+        PXL("/*ATEND*/");
+    }
+    if (flags & 0x4)
+        PXL("gl_FragColor.a *= AlphaModulate;");
+    PXL("}");
+}
+
+// defined in Code/win/osw.cpp
+int GetMobileEffectSetting();
+
+void BuildVertexSource(unsigned int flags)
+{
+    VTX("#version 100\n");
+    VTX("precision highp float;");
+    VTX("uniform mat4 ProjMatrix;");
+    VTX("uniform mat4 ViewMatrix;");
+    VTX("uniform mat4 ObjMatrix;");
+    if (flags & 0x2)
+    {
+        VTX("uniform lowp vec3 AmbientLightColor;");
+        VTX("uniform lowp vec4 MaterialEmissive;");
+        VTX("uniform lowp vec4 MaterialAmbient;");
+        VTX("uniform lowp vec4 MaterialDiffuse;");
+        if (flags & 0x2000)
+        {
+            VTX("uniform lowp vec3 DirLightDiffuseColor;");
+            VTX("uniform vec3 DirLightDirection;");
+            if (GetMobileEffectSetting() == 3 && (flags & 0x1180))
+                VTX("uniform vec3 DirBackLightDirection;");
+        }
+        if (flags & 0x4000)
+        {
+            VTX("uniform lowp vec3 DirLight2DiffuseColor;");
+            VTX("uniform vec3 DirLight2Direction;");
+        }
+        if (flags & 0x8000)
+        {
+            VTX("uniform lowp vec3 DirLight3DiffuseColor;");
+            VTX("uniform vec3 DirLight3Direction;");
+        }
+    }
+    VTX("attribute vec3 Position;");
+    VTX("attribute vec3 Normal;");
+    if (flags & 0x20)
+    {
+        if (flags & 0x40000)
+            VTX("attribute vec4 TexCoord0;")
+        else
+            VTX("attribute vec2 TexCoord0;")
+    }
+    VTX("attribute vec4 GlobalColor;");
+    if (flags & 0x180)
+    {
+        VTX("attribute vec4 BoneWeight;");
+        VTX("attribute vec4 BoneIndices;");
+        VTX("uniform highp vec4 Bones[%d];", RQMaxBones * 3);
+    }
+    if (flags & 0x20)
+        VTX("varying mediump vec2 Out_Tex0;");
+    if (flags & 0x2000000)
+        VTX("uniform mat3 NormalMatrix;");
+    if (flags & 0x1000040)
+    {
+        if (flags & 0x40)
+            VTX("varying mediump vec2 Out_Tex1;")
+        else
+            VTX("varying mediump vec3 Out_Refl;")
+        VTX("uniform lowp float EnvMapCoefficient;");
+    }
+    if (flags & 0x18807c0)
+        VTX("uniform vec3 CameraPosition;");
+    if (flags & 0x400)
+    {
+        VTX("varying mediump float Out_FogAmt;");
+        VTX("uniform vec3 FogDistances;");
+    }
+    if (flags & 0x80000)
+    {
+        VTX("uniform vec3 WaterSpecs;");
+        VTX("varying mediump vec2 Out_WaterDetail;");
+        VTX("varying mediump vec2 Out_WaterDetail2;");
+        VTX("varying mediump float Out_WaterAlphaBlend;");
+    }
+    if (flags & 0x100000)
+    {
+        VTX("attribute vec4 Color2;");
+        VTX("uniform lowp float ColorInterp;");
+    }
+    if (flags & 0x12)
+        VTX("varying lowp vec4 Out_Color;");
+    if ((flags & 0x10001c0) && (flags & 0x2000))
+        VTX("varying lowp vec3 Out_Spec;");
+
+    VTX("void main() {");
+    if (flags & 0x180)
+    {
+        VTX("\tivec4 BlendIndexArray = ivec4(BoneIndices);");
+        VTX("\tmat4 BoneToLocal;");
+        VTX("\tBoneToLocal[0] = Bones[BlendIndexArray.x*3] * BoneWeight.x;");
+        VTX("\tBoneToLocal[1] = Bones[BlendIndexArray.x*3+1] * BoneWeight.x;");
+        VTX("\tBoneToLocal[2] = Bones[BlendIndexArray.x*3+2] * BoneWeight.x;");
+        VTX("\tBoneToLocal[3] = vec4(0.0,0.0,0.0,1.0);");
+        VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.y*3] * BoneWeight.y;");
+        VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.y*3+1] * BoneWeight.y;");
+        VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.y*3+2] * BoneWeight.y;");
+        VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.z*3] * BoneWeight.z;");
+        VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.z*3+1] * BoneWeight.z;");
+        VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.z*3+2] * BoneWeight.z;");
+        if (flags & 0x100)
+        {
+            VTX("\tBoneToLocal[0] += Bones[BlendIndexArray.w*3] * BoneWeight.w;");
+            VTX("\tBoneToLocal[1] += Bones[BlendIndexArray.w*3+1] * BoneWeight.w;");
+            VTX("\tBoneToLocal[2] += Bones[BlendIndexArray.w*3+2] * BoneWeight.w;");
+        }
+        VTX("\tvec4 WorldPos = ObjMatrix * (vec4(Position,1.0) * BoneToLocal);");
+    }
+    else
+        VTX("\tvec4 WorldPos = ObjMatrix * vec4(Position,1.0);")
+
+    if (flags & 0x800000)
+    {
+        VTX("    vec3 ReflVector = WorldPos.xyz - CameraPosition.xyz;");
+        VTX("\tvec3 ReflPos = normalize(ReflVector);");
+        VTX("    ReflPos.xy = normalize(ReflPos.xy) * (ReflPos.z * 0.5 + 0.5);");
+        VTX("\tgl_Position = vec4(ReflPos.xy, length(ReflVector) * 0.002, 1.0);");
+    }
+    else
+    {
+        VTX("\tvec4 ViewPos = ViewMatrix * WorldPos;");
+        VTX("\tgl_Position = ProjMatrix * ViewPos;");
+    }
+
+    if (flags & 0x2)
+    {
+        if ((flags & 0x201) == 0x201 && (flags & 0xe000))
+            VTX("vec3 WorldNormal = normalize(vec3(WorldPos.xy - CameraPosition.xy, 0.0001)) * 0.85;")
+        else if (flags & 0x180)
+            VTX("vec3 WorldNormal = mat3(ObjMatrix) * (Normal * mat3(BoneToLocal));")
+        else
+            VTX("vec3 WorldNormal = (ObjMatrix * vec4(Normal,0.0)).xyz;")
+    }
+    else if (flags & 0x1000040)
+        VTX("vec3 WorldNormal = vec3(0.0, 0.0, 0.0);")
+
+    if (!RQHasCap(RQC_LowMemory) && (flags & 0x400))
+        VTX("Out_FogAmt = clamp((length(WorldPos.xyz - CameraPosition.xyz) - FogDistances.x) * FogDistances.z, 0.0, "
+            "0.90);");
+
+    if (flags & 0x20)
+    {
+        char texCoord[256];
+        if (flags & 0x40000)
+            snprintf(texCoord, 256, "TexCoord0.xy / TexCoord0.w");
+        else if (flags & 0x20000)
+            snprintf(texCoord, 256, "TexCoord0 / 512.0");
+        else
+            snprintf(texCoord, 256, "TexCoord0");
+        if (flags & 0x2000000)
+            VTX("Out_Tex0 = (NormalMatrix * vec3(%s, 1.0)).xy;", texCoord)
+        else
+            VTX("Out_Tex0 = %s;", texCoord)
+    }
+
+    if (flags & 0x1000040)
+    {
+        VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
+        VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
+        if (flags & 0x1000000)
+            VTX("Out_Refl = reflVector;")
+        else
+            VTX("Out_Tex1 = vec2(length(reflVector.xy), (reflVector.z * 0.5) + 0.25);")
+    }
+
+    char colorName[12];
+    if (flags & 0x100000)
+    {
+        VTX("lowp vec4 InterpColor = mix(GlobalColor, Color2, ColorInterp);");
+        strcpy(colorName, "InterpColor");
+    }
+    else
+        strcpy(colorName, "GlobalColor");
+
+    if (flags & 0x2)
+    {
+        VTX("vec3 Out_LightingColor;");
+        if (flags & 0x8)
+        {
+            if (flags & 0x200)
+                VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz * 1.5;")
+            else
+                VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + %s.xyz;", colorName)
+        }
+        else
+            VTX("Out_LightingColor = AmbientLightColor * MaterialAmbient.xyz + MaterialEmissive.xyz;")
+        if (flags & 0xe000)
+        {
+            if (flags & 0x2000)
+            {
+                if (GetMobileEffectSetting() == 3 && (flags & 0x1180))
+                    VTX("Out_LightingColor += (max(dot(DirLightDirection, WorldNormal), 0.0) + "
+                        "max(dot(DirBackLightDirection, WorldNormal), 0.0)) * DirLightDiffuseColor;")
+                else
+                    VTX("Out_LightingColor += max(dot(DirLightDirection, WorldNormal), 0.0) * DirLightDiffuseColor;")
+            }
+            if (flags & 0x4000)
+                VTX("Out_LightingColor += max(dot(DirLight2Direction, WorldNormal), 0.0) * DirLight2DiffuseColor;");
+            if (flags & 0x8000)
+                VTX("Out_LightingColor += max(dot(DirLight3Direction, WorldNormal), 0.0) * DirLight3DiffuseColor;");
+        }
+    }
+
+    if (flags & 0x12)
+    {
+        if (flags & 0x2)
+        {
+            if (flags & 0x10)
+                VTX("Out_Color = vec4((Out_LightingColor.xyz + %s.xyz * 1.5) * MaterialDiffuse.xyz, "
+                    "(MaterialAmbient.w) * %s.w);",
+                    colorName, colorName)
+            else
+                VTX("Out_Color = vec4(Out_LightingColor * MaterialDiffuse.xyz, MaterialAmbient.w * %s.w);", colorName)
+            VTX("Out_Color = clamp(Out_Color, 0.0, 1.0);");
+        }
+        else
+            VTX("Out_Color = %s;", colorName)
+    }
+
+    if (!RQHasCap(RQC_LowMemory) && (flags & 0x2000))
+    {
+        if (flags & 0x1000040)
+        {
+            VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * EnvMapCoefficient * 2.0;",
+                RQHasCap(RQC_IsMali) ? 9.0f : 10.0f);
+            VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
+        }
+        else if (flags & 0x180)
+        {
+            VTX("vec3 reflVector = normalize(WorldPos.xyz - CameraPosition.xyz);");
+            VTX("reflVector = reflVector - 2.0 * dot(reflVector, WorldNormal) * WorldNormal;");
+            VTX("float specAmt = max(pow(dot(reflVector, DirLightDirection), %.1f), 0.0) * 0.125;",
+                RQHasCap(RQC_IsMali) ? 5.0f : 4.0f);
+            VTX("Out_Spec = specAmt * DirLightDiffuseColor;");
+        }
+    }
+
+    if (flags & 0x80000)
+    {
+        VTX("Out_WaterDetail = (Out_Tex0 * 4.0) + vec2(WaterSpecs.x * -0.3, WaterSpecs.x * 0.21);");
+        VTX("Out_WaterDetail2 = (Out_Tex0 * -8.0) + vec2(WaterSpecs.x * 0.12, WaterSpecs.x * -0.05);");
+        VTX("Out_WaterAlphaBlend = distance(WorldPos.xy, CameraPosition.xy) * WaterSpecs.y;");
+    }
+    VTX("}");
+}
+
+const char *contrastVShader = "precision highp float;"
+                              "attribute vec3 Position;"
+                              "attribute vec2 TexCoord0;"
+                              "varying mediump vec2 Out_Tex0;"
+                              "varying mediump float Out_Z;"
+                              "void main() {"
+                              "\tgl_Position = vec4(Position.xy, 0.0, 1.0);"
+                              "\tOut_Z = Position.z;"
+                              "\tOut_Tex0 = TexCoord0;"
+                              "}";
+
+const char *contrastPShader = "precision mediump float;"
+                              "uniform sampler2D Diffuse;"
+                              "varying mediump vec2 Out_Tex0;"
+                              "uniform mediump vec3 ContrastMult;"
+                              "uniform mediump vec3 ContrastAdd;"
+                              "void main(){"
+                              "\tgl_FragColor = texture2D(Diffuse, Out_Tex0);"
+                              "\tgl_FragColor.xyz = gl_FragColor.xyz * ContrastMult + ContrastAdd;"
+                              "}";
+
+const char *gradingPShader = "precision mediump float;"
+                             "uniform sampler2D Diffuse;"
+                             "varying mediump vec2 Out_Tex0;"
+                             "uniform mediump vec4 RedGrade;"
+                             "uniform mediump vec4 GreenGrade;"
+                             "uniform mediump vec4 BlueGrade;"
+                             "void main(){"
+                             "\tvec4 color = texture2D(Diffuse, Out_Tex0);"
+                             "\tgl_FragColor.x = dot(color, RedGrade);"
+                             "\tgl_FragColor.y = dot(color, GreenGrade);"
+                             "\tgl_FragColor.z = dot(color, BlueGrade);"
+                             "}";
+
+const char *blurPShader = "precision mediump float;"
+                          "uniform sampler2D Diffuse;"
+                          "varying mediump vec2 Out_Tex0;"
+                          "varying mediump float Out_Z;"
+                          "uniform mediump vec4 RedGrade;"
+                          "uniform mediump vec4 GreenGrade;"
+                          "uniform mediump vec4 BlueGrade;"
+                          "void main(){"
+                          "\tvec4 color = texture2D(Diffuse, Out_Tex0) * 0.25;"
+                          "   mediump vec2 dist = vec2(0.001, 0.001) * Out_Z;"
+                          "\tcolor += texture2D(Diffuse, Out_Tex0 + dist) * 0.175;"
+                          "\tcolor += texture2D(Diffuse, Out_Tex0 - dist) * 0.175;"
+                          "\tcolor += texture2D(Diffuse, Out_Tex0 + vec2(dist.x, -dist.y)) * 0.2;"
+                          "\tcolor += texture2D(Diffuse, Out_Tex0 + vec2(-dist.x, dist.y)) * 0.2;"
+                          "\tgl_FragColor.x = dot(color, RedGrade);"
+                          "\tgl_FragColor.y = dot(color, GreenGrade);"
+                          "\tgl_FragColor.z = dot(color, BlueGrade);"
+                          "}";
+
+const char *shadowResolvePShader = "precision mediump float;"
+                                   "uniform sampler2D Diffuse;"
+                                   "varying mediump vec2 Out_Tex0;"
+                                   "uniform mediump vec4 RedGrade;"
+                                   "void main(){"
+                                   "\tvec4 color = texture2D(Diffuse, Out_Tex0);"
+                                   "\tgl_FragColor = vec4(0, 0, 0, (1.0 - color.x) * RedGrade.a);"
+                                   "}";
+
+bool RQShader::BuildSource(unsigned int flags, const char **pixelSource, const char **vertexSource)
+{
+    pixelSrc.Reset();
+    vertexSrc.Reset();
+    BuildPixelSource(flags);
+    BuildVertexSource(flags);
+    *pixelSource = pixelSrc.shaderSrc;
+    *vertexSource = vertexSrc.shaderSrc;
+    return true;
+}
