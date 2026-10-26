@@ -1,7 +1,10 @@
-// rphanim.cpp: 26 of its 27 functions drafted (all but RpHAnimHierarchyUpdateMatrices), 25 match (funcdiff). Left:
-// - RpHAnimHierarchyUpdateMatrices (2244 bytes, with HAnimHierarchyUpdateFramesOnly inlined) isn't drafted. Its
-//   locals and line table are in the DWARF (tools/locals.py, tools/lines.py); it inlines the quaternion-to-matrix
-//   macro (RtQuatUnitConvertToMatrix) and walks a 32-entry parent matrix stack.
+// rphanim.cpp: all 27 functions drafted, 25 match (funcdiff). Left:
+// - RpHAnimHierarchyUpdateMatrices (with HAnimHierarchyUpdateFramesOnly inlined): 2320 bytes against 2244, 737
+//   instructions against 721. The structure follows the original's line table (the frames-only path first, then the
+//   hierarchy LTM, the dirty-list add and the node loop); what's left is register allocation and the matrix copies'
+//   NEON shapes, mostly in the frames-only push/pop switch (84 instructions against 79) and the entry, where the
+//   original spills parentMatrix (`&hierarchyLTM`) to the stack and ours keeps it in r12. Tried: the push and pop
+//   written as one or two statements.
 // - RpHAnimHierarchyCreateSubHierarchy is 4-12 bytes short depending on the shape of its node-count loop; the rest of
 //   the function (the parent stack walk and the stores) matches. The original computes the first node's pop bit
 //   (`and r0, r0, #1; cmp r0, #0`), skips to numNodes = 1 when it is set, and otherwise `eor`s it with 1 and, behind
@@ -738,4 +741,310 @@ RwInt32 RpHAnimIDGetIndex(RpHAnimHierarchy *hierarchy, RwInt32 ID)
     }
 
     return result;
+}
+
+// RenderWare's (not in the DWARF)
+#define rpHANIMMAXSTACKDEPTH 32
+#define rtANIMGETINTERPFRAME(anim, nodeIndex) \
+    ((void *)(((RwUInt8 *)&((anim)[1])) + (nodeIndex) * (anim)->currentInterpKeyFrameSize))
+#define RwFrameGetRootMacro(_f) ((_f)->root)
+
+static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
+{
+    RwMatrix parentStack[rpHANIMMAXSTACKDEPTH];
+    RwUInt32 flags;
+    RwFrame *parentFrame;
+    RwMatrix parentMatrix;
+    RwInt32 iNode;
+    RwInt32 keyFrameSize;
+    RtAnimKeyFrameApplyCallBack keyFrameApplyCB;
+    RwMatrix *stackTop;
+
+    flags = hierarchy->flags;
+
+    parentFrame = RwFrameGetParent(hierarchy->parentFrame);
+
+    if (parentFrame)
+    {
+        if (!RwFrameDirty(parentFrame))
+        {
+            parentMatrix = *RwFrameGetLTM(parentFrame);
+        }
+        else
+        {
+            RwMatrix tempMatrix;
+
+            parentMatrix = parentFrame->modelling;
+
+            for (parentFrame = RwFrameGetParent(parentFrame); parentFrame; parentFrame = RwFrameGetParent(parentFrame))
+            {
+                tempMatrix = parentMatrix;
+                RwMatrixMultiply(&parentMatrix, &tempMatrix, &parentFrame->modelling);
+            }
+        }
+    }
+    else
+    {
+        RwMatrixSetIdentityMacro(&parentMatrix);
+    }
+
+    if (flags & rpHANIMHIERARCHYUPDATELTMS)
+    {
+        if (!(rwObjectGetPrivateFlags(RwFrameGetRootMacro(hierarchy->parentFrame)) &
+              (rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ)))
+        {
+            rwLinkListAddLLLink(&RWSRCGLOBAL(dirtyFrameList),
+                                &RwFrameGetRootMacro(hierarchy->parentFrame)->inDirtyListLink);
+
+            rwObjectSetPrivateFlags(RwFrameGetRootMacro(hierarchy->parentFrame),
+                                    rwObjectGetPrivateFlags(RwFrameGetRootMacro(hierarchy->parentFrame)) |
+                                        rwFRAMEPRIVATEHIERARCHYSYNCOBJ);
+        }
+    }
+
+    keyFrameSize = hierarchy->currentAnim->currentInterpKeyFrameSize;
+    keyFrameApplyCB = hierarchy->currentAnim->keyFrameApplyCB;
+
+    stackTop = parentStack;
+
+    for (iNode = 0; iNode < hierarchy->numNodes; iNode++)
+    {
+        RwMatrix nodeModelMatrix;
+        RwMatrix nodeMatrix;
+        RwFrame *nodeFrame;
+
+        RwMatrixSetIdentityMacro(&nodeMatrix);
+        RwMatrixSetIdentityMacro(&nodeModelMatrix);
+
+        if (keyFrameApplyCB == RpHAnimKeyFrameApply)
+        {
+            RtQuatUnitConvertToMatrix(&((RpHAnimInterpFrame *)rtANIMGETINTERPFRAME(hierarchy->currentAnim, iNode))->q,
+                                      &nodeMatrix);
+            nodeMatrix.pos = ((RpHAnimInterpFrame *)rtANIMGETINTERPFRAME(hierarchy->currentAnim, iNode))->t;
+        }
+        else
+        {
+            keyFrameApplyCB(&nodeMatrix, rtANIMGETINTERPFRAME(hierarchy->currentAnim, iNode));
+        }
+
+        RwMatrixMultiply(&nodeModelMatrix, &nodeMatrix, &parentMatrix);
+
+        nodeFrame = hierarchy->pNodeInfo[iNode].pFrame;
+
+        if (nodeFrame)
+        {
+            if (flags & rpHANIMHIERARCHYUPDATEMODELLINGMATRICES)
+            {
+                nodeFrame->modelling = nodeMatrix;
+
+                if (!(flags & rpHANIMHIERARCHYUPDATELTMS))
+                {
+                    RwFrameUpdateObjects(nodeFrame);
+                }
+            }
+
+            if (flags & rpHANIMHIERARCHYUPDATELTMS)
+            {
+                nodeFrame->ltm = nodeModelMatrix;
+
+                rwObjectSetPrivateFlags(nodeFrame, (rwObjectGetPrivateFlags(nodeFrame) &
+                                                    ~(rwFRAMEPRIVATESUBTREESYNCLTM | rwFRAMEPRIVATESUBTREESYNCOBJ)) |
+                                                       rwFRAMEPRIVATESUBTREESYNCOBJ);
+            }
+        }
+
+        switch (hierarchy->pNodeInfo[iNode].flags & (rpHANIMPUSHPARENTMATRIX | rpHANIMPOPPARENTMATRIX))
+        {
+        case 0:
+            parentMatrix = nodeModelMatrix;
+            break;
+
+        case rpHANIMPOPPARENTMATRIX:
+            parentMatrix = *--stackTop;
+            break;
+
+        case rpHANIMPUSHPARENTMATRIX:
+            *stackTop++ = parentMatrix;
+            parentMatrix = nodeModelMatrix;
+            break;
+
+        default:
+            break;
+        }
+    }
+
+    return TRUE;
+}
+
+RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy)
+{
+    RwUInt32 flags;
+    RwBool needHierarchyLTM;
+    RwFrame *hierarchyRootFrame;
+    RwMatrix hierarchyLTM;
+    RwMatrix identity;
+    RwInt32 keyFrameSize;
+    RtAnimKeyFrameApplyCallBack keyFrameApplyCB;
+    RwMatrix *parentStack[rpHANIMMAXSTACKDEPTH];
+    RwMatrix **stackTop;
+    RwMatrix *parentMatrix;
+    RwInt32 iNode;
+    RpHAnimNodeInfo *nodeInfo;
+    RwMatrix *nodeMatrix;
+    void *nodeInterpFrame;
+
+    flags = hierarchy->flags;
+
+    if (flags & rpHANIMHIERARCHYNOMATRICES)
+    {
+        return HAnimHierarchyUpdateFramesOnly(hierarchy);
+    }
+
+    if ((flags & rpHANIMHIERARCHYSUBHIERARCHY) && (hierarchy->rootParentOffset != -1))
+    {
+        parentMatrix = &hierarchy->parentHierarchy->pMatrixArray[hierarchy->rootParentOffset];
+        needHierarchyLTM = ((flags & (rpHANIMHIERARCHYUPDATELTMS | rpHANIMHIERARCHYLOCALSPACEMATRICES)) ==
+                            (rpHANIMHIERARCHYUPDATELTMS | rpHANIMHIERARCHYLOCALSPACEMATRICES));
+    }
+    else if (flags & rpHANIMHIERARCHYLOCALSPACEMATRICES)
+    {
+        RwMatrixSetIdentityMacro(&identity);
+        parentMatrix = &identity;
+        needHierarchyLTM = (flags & rpHANIMHIERARCHYUPDATELTMS);
+    }
+    else
+    {
+        parentMatrix = &hierarchyLTM;
+        needHierarchyLTM = TRUE;
+    }
+
+    if (needHierarchyLTM)
+    {
+        if (hierarchy->parentFrame && (hierarchyRootFrame = RwFrameGetParent(hierarchy->parentFrame)))
+        {
+            RwFrame *parentFrame;
+
+            if (!RwFrameDirty(hierarchyRootFrame))
+            {
+                hierarchyLTM = *RwFrameGetLTM(hierarchyRootFrame);
+            }
+            else
+            {
+                RwMatrix tempMatrix;
+
+                hierarchyLTM = hierarchyRootFrame->modelling;
+
+                for (parentFrame = RwFrameGetParent(hierarchyRootFrame); parentFrame;
+                     parentFrame = RwFrameGetParent(parentFrame))
+                {
+                    tempMatrix = hierarchyLTM;
+                    RwMatrixMultiply(&hierarchyLTM, &tempMatrix, &parentFrame->modelling);
+                }
+            }
+        }
+        else
+        {
+            RwMatrixSetIdentityMacro(&hierarchyLTM);
+        }
+    }
+
+    if (flags & rpHANIMHIERARCHYUPDATELTMS)
+    {
+        if (!(rwObjectGetPrivateFlags(RwFrameGetRootMacro(hierarchy->parentFrame)) &
+              (rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ)))
+        {
+            rwLinkListAddLLLink(&RWSRCGLOBAL(dirtyFrameList),
+                                &RwFrameGetRootMacro(hierarchy->parentFrame)->inDirtyListLink);
+
+            rwObjectSetPrivateFlags(RwFrameGetRootMacro(hierarchy->parentFrame),
+                                    rwObjectGetPrivateFlags(RwFrameGetRootMacro(hierarchy->parentFrame)) |
+                                        rwFRAMEPRIVATEHIERARCHYSYNCOBJ);
+        }
+    }
+
+    keyFrameApplyCB = hierarchy->currentAnim->keyFrameApplyCB;
+    keyFrameSize = hierarchy->currentAnim->currentInterpKeyFrameSize;
+    stackTop = parentStack;
+    nodeInfo = hierarchy->pNodeInfo;
+    nodeMatrix = hierarchy->pMatrixArray;
+    nodeInterpFrame = rtANIMGETINTERPFRAME(hierarchy->currentAnim, 0);
+
+    for (iNode = 0; iNode < hierarchy->numNodes; iNode++)
+    {
+        RwMatrix nodeModelMatrix;
+        RwFrame *nodeFrame;
+
+        RwMatrixSetIdentityMacro(&nodeModelMatrix);
+
+        if (keyFrameApplyCB == RpHAnimKeyFrameApply)
+        {
+            RpHAnimInterpFrame *iFrame = (RpHAnimInterpFrame *)nodeInterpFrame;
+
+            RtQuatUnitConvertToMatrix(&iFrame->q, &nodeModelMatrix);
+            nodeModelMatrix.pos = iFrame->t;
+        }
+        else
+        {
+            keyFrameApplyCB(&nodeModelMatrix, nodeInterpFrame);
+        }
+
+        RwMatrixMultiply(nodeMatrix, &nodeModelMatrix, parentMatrix);
+
+        nodeFrame = nodeInfo->pFrame;
+
+        if (nodeFrame)
+        {
+            if (flags & rpHANIMHIERARCHYUPDATEMODELLINGMATRICES)
+            {
+                nodeFrame->modelling = nodeModelMatrix;
+
+                if (!(flags & rpHANIMHIERARCHYUPDATELTMS))
+                {
+                    RwFrameUpdateObjects(nodeFrame);
+                }
+            }
+
+            if (flags & rpHANIMHIERARCHYUPDATELTMS)
+            {
+                if (flags & rpHANIMHIERARCHYLOCALSPACEMATRICES)
+                {
+                    RwMatrixMultiply(&nodeFrame->ltm, nodeMatrix, &hierarchyLTM);
+                }
+                else
+                {
+                    nodeFrame->ltm = *nodeMatrix;
+                }
+
+                rwObjectSetPrivateFlags(nodeFrame, (rwObjectGetPrivateFlags(nodeFrame) &
+                                                    ~(rwFRAMEPRIVATESUBTREESYNCLTM | rwFRAMEPRIVATESUBTREESYNCOBJ)) |
+                                                       rwFRAMEPRIVATESUBTREESYNCOBJ);
+            }
+        }
+
+        switch (nodeInfo->flags & (rpHANIMPUSHPARENTMATRIX | rpHANIMPOPPARENTMATRIX))
+        {
+        case 0:
+            parentMatrix = nodeMatrix;
+            break;
+
+        case rpHANIMPOPPARENTMATRIX:
+            stackTop--;
+            parentMatrix = *stackTop;
+            break;
+
+        case rpHANIMPUSHPARENTMATRIX:
+            *stackTop++ = parentMatrix;
+            parentMatrix = nodeMatrix;
+            break;
+
+        default:
+            break;
+        }
+
+        nodeInterpFrame = (void *)((RwUInt8 *)nodeInterpFrame + keyFrameSize);
+        nodeInfo++;
+        nodeMatrix++;
+    }
+
+    return TRUE;
 }

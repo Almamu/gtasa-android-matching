@@ -20,3 +20,4 @@ RpMaterial *RpMatFXMaterialSetEnvMapCoefficient(RpMaterial *material, RwReal coe
 RwStream *_rpMatFXStreamWriteTexture(RwStream *stream, const RwTexture *texture);
 RwStream *_rpMatFXStreamReadTexture(RwStream *stream, RwTexture **texture);
 RwUInt32 _rpMatFXStreamSizeTexture(const RwTexture *texture);
+RwTexture *_rpMatFXTextureMaskCreate(const RwTexture *baseTexture, const RwTexture *maskTexture);
