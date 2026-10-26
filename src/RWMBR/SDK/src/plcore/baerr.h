@@ -66,3 +66,7 @@ RwInt32 _rwerror(RwInt32 code, ...);
         _rwErrorCode.errorCode = _rwerror ecode; \
         RwErrorSet(&_rwErrorCode); \
     } while (0)
+
+// defined in baerr.cpp
+void *_rwErrorOpen(void *object, RwInt32 offset, RwInt32 size);
+void *_rwErrorClose(void *object, RwInt32 offset, RwInt32 size);
