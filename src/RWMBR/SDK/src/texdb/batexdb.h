@@ -102,4 +102,5 @@ struct TextureDatabaseRuntime : public TextureDatabase
     static void Unregister(TextureDatabaseRuntime *toUnregister);
     static bool IsRegistered(TextureDatabaseRuntime *toCheck) { return registered.Find(toCheck) != -1; }
     static RwTexture *GetTexture(const char *name);
+    static void CanUnloadTextureEntry(TextureDatabaseEntry *entry);
 };

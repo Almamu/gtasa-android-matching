@@ -198,6 +198,7 @@ void RwTexDictionarySetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocks
 void *_rwTextureOpen(void *instance, RwInt32 offset, RwInt32 size);
 
 // RenderWare's (a macro in this build: no inlined copy in the DWARF)
+#define rwTEXDICTIONARY 6
 #define RwTextureGetRaster(_tex) ((_tex)->raster)
 #define RwTextureGetName(_tex) ((_tex)->name)
 #define RwTextureAddRef(_tex) ((_tex)->refCount++, (_tex))
