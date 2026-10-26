@@ -8,3 +8,10 @@ location lists in the original's DWARF (`llvm-dwarfdump --debug-info`, the `DW_T
 `CreateNextSubTask`'s inline started after a test that wasn't the inline's own (`m_pPartner` at line 99), so the
 source checks it first: `if (!m_pPartner || !IsPartnerStillValid(pPed))`. `ndk-clang++ ... -S` shows our
 `@DEBUG_VALUE` comments.
+
+A local assignment does the same: in `rpskin.cpp`'s `SkinAtomicRead` and `SkinGeometryRead` the per-bone
+`RwStreamReadReal` check is `cmp`/`beq` in the original but `cbz` in ours with `if (!RwStreamReadReal(...))`; writing
+`success = RwStreamReadReal(...); if (!success) return NULL;` (the DWARF has a `success` local) puts the variable's
+`DBG_VALUE` between the compare and the branch. A later `itt ne; blne` of ours (an inlined
+`RpSkinGeometrySetSkin`) that the original keeps as a branch only went away with the functions' `if`/`else` order
+taken from the line table (the read path first, the skip path in the `else`).
