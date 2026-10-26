@@ -25,11 +25,19 @@ public:
     virtual ~CCutsceneObject();  // vtable 0
     virtual void SetModelIndex(uint32 index);  // vtable 6
     virtual void ProcessControl();  // vtable 11
-    void AttachToFrame(RwFrame *pFrame);
-    void AttachToBone(CCutsceneObject *pObj, uint32 boneIndex);
-    bool IsAttachedToMatrix();
+    void AttachToFrame(RwFrame *pFrame)
+    {
+        m_pFrame = pFrame;
+        m_pObj = NULL;
+    }
+    void AttachToBone(CCutsceneObject *pObj, uint32 boneIndex)
+    {
+        m_boneIndex = boneIndex;
+        m_pObj = pObj;
+    }
+    bool IsAttachedToMatrix() { return m_pFrame != NULL; }
     virtual void PreRender();  // vtable 18
-    void SetInitialPos(CVector &r_vecPos);
+    void SetInitialPos(CVector &r_vecPos) { m_vecInitialPos = r_vecPos; }
     virtual bool SetupLighting();  // vtable 20
     virtual void RemoveLighting(bool reset);  // vtable 21
 };
