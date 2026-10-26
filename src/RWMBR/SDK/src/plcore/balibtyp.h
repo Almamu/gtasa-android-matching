@@ -55,11 +55,31 @@ extern void *RwEngineInstance;
 
 // RenderWare's indices into RwGlobals::stdFunc (its enum isn't in the DWARF; the offsets the callers use)
 #define rwSTANDARDCAMERABEGINUPDATE 1
+#define rwSTANDARDRGBTOPIXEL 2
+#define rwSTANDARDPIXELTORGB 3
+#define rwSTANDARDRASTERCREATE 4
+#define rwSTANDARDRASTERDESTROY 5
+#define rwSTANDARDIMAGEGETRASTER 6
+#define rwSTANDARDRASTERSETIMAGE 7
+#define rwSTANDARDIMAGEFINDRASTERFORMAT 9
 #define rwSTANDARDCAMERAENDUPDATE 10
+#define rwSTANDARDSETRASTERCONTEXT 11
+#define rwSTANDARDRASTERSUBRASTER 12
+#define rwSTANDARDRASTERCLEARRECT 13
+#define rwSTANDARDRASTERCLEAR 14
+#define rwSTANDARDRASTERLOCK 15
+#define rwSTANDARDRASTERUNLOCK 16
+#define rwSTANDARDRASTERRENDER 17
+#define rwSTANDARDRASTERRENDERSCALED 18
+#define rwSTANDARDRASTERRENDERFAST 19
+#define rwSTANDARDRASTERSHOWRASTER 20
 #define rwSTANDARDCAMERACLEAR 21
+#define rwSTANDARDRASTERLOCKPALETTE 23
+#define rwSTANDARDRASTERUNLOCKPALETTE 24
 #define rwSTANDARDNATIVETEXTUREGETSIZE 25
 #define rwSTANDARDNATIVETEXTUREREAD 26
 #define rwSTANDARDNATIVETEXTUREWRITE 27
+#define rwSTANDARDRASTERGETMIPLEVELS 28
 
 // RenderWare's free list wrappers (macros: not in the DWARF)
 #define RwFreeListAlloc(_f, _h) (RWSRCGLOBAL(memoryAlloc)(_f))
@@ -67,3 +87,6 @@ extern void *RwEngineInstance;
 #define RwMalloc(_s, _h) (RWSRCGLOBAL(memoryFuncs).rwmalloc(_s))
 #define RwFree(_p) (RWSRCGLOBAL(memoryFuncs).rwfree(_p))
 #define RwRealloc(_p, _s, _h) (RWSRCGLOBAL(memoryFuncs).rwrealloc(_p, _s))
+
+// RenderWare's file system wrapper (a macro: not in the DWARF)
+#define RwFexist(_name) (RWSRCGLOBAL(fileFuncs).rwfexist(_name))
