@@ -17,6 +17,8 @@ class CPed;
 
 class CVisibilityPlugins
 {
+    friend class CRenderer;
+
 public:
     typedef void (*RenderFunction)(void *, float);
     struct AlphaObjectInfo

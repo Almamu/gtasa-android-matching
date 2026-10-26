@@ -71,6 +71,7 @@ class CMirrors
 public:
     static Int32 TypeOfMirror;
     static RwRaster *reflBuffer[2];
+    static void BeforeConstructRenderList();
 };
 
 class CCheckpoint

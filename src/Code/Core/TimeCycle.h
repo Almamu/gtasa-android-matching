@@ -230,7 +230,7 @@ public:
     static float GetCloudAlpha() { return m_CurrentColours.m_fCloudAlpha; }
     static int32 GetHighLightMinIntensity();
     static uint16 GetWaterFogIntensityPercent();
-    static float GetLODMultiplier();
+    static float GetLODMultiplier() { return m_CurrentColours.m_fLODMultiplier; }
     static UInt8 GetBelowHorizonGreyRed() { return m_BelowHorizonGrey.red; }
     static UInt8 GetBelowHorizonGreyGreen() { return m_BelowHorizonGrey.green; }
     static UInt8 GetBelowHorizonGreyBlue() { return m_BelowHorizonGrey.blue; }

@@ -25,6 +25,7 @@ enum VEH_SHD_TYPE
 class CShadows
 {
 public:
+    static void RenderExtraPlayerShadows();
     static void StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleShadowType);
     static bool StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacementX, float ShadowDisplacementY,
                                     float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY);
