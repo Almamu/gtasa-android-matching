@@ -2,7 +2,9 @@
 #pragma once
 
 #include <string.h>
+#include "../../../OSWrapper/arch64define.h"
 #include "../../../OSWrapper/OS_BASE/OS/OSMutex.h"
+#include "RQEnums.h"
 
 enum RQCommand
 {
@@ -119,28 +121,7 @@ inline T RQMax(T a, T b)
     return a > b ? a : b;
 }
 
-enum RQCapability
-{
-    RQC_Depth24,
-    RQC_PackedDepthStencil,
-    RQC_NonLinearZ,
-    RQC_DXT,
-    RQC_ATC,
-    RQC_PVR,
-    RQC_RenderRGBA8,
-    RQC_Aniso,
-    RQC_LowMemory,
-    RQC_VertexState,
-    RQC_BinningControl,
-    RQC_AlphaTest,
-    RQC_IsAdreno320,
-    RQC_IsMali,
-    RQC_SlowGPU,
-    RQC_PS3,
-    RQC_MAXCAP,
-};
-
-// defined in RenderQueue.cpp
+// defined in es2/RQES2Misc.cpp
 extern "C" bool RQCaps[RQC_MAXCAP];
 
 inline bool RQIsPowerOf2(unsigned int val)
@@ -151,4 +132,36 @@ inline bool RQIsPowerOf2(unsigned int val)
 inline bool RQHasCap(RQCapability cap)
 {
     return RQCaps[cap];
+}
+
+template <typename T>
+inline T RQ_PopFromQueue(char *&data)
+{
+    T ret;
+    memcpy(&ret, data, sizeof(T));
+    data += sizeof(T);
+    return ret;
+}
+
+template <typename T>
+inline T RQMin(T a, T b)
+{
+    return a < b ? a : b;
+}
+
+template <typename T>
+inline const T *RQ_GetFromQueue(char *&data)
+{
+    const T *ret = (const T *)data;
+    data += sizeof(T);
+    return ret;
+}
+
+inline const char *RQ_GetDataQueue(char *&data, unsigned int size)
+{
+    const char *ret = (const char *)(((u_native)data + 3) & ~3);
+    if (size & 3)
+        size = (size + 3) & ~3;
+    data = (char *)ret + size;
+    return ret;
 }
