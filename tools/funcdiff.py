@@ -5,10 +5,12 @@ Bytes covered by relocations in the object (call targets, literal pool entries, 
 filled in at link time. Everything else must be identical for a function to match.
 
     funcdiff.py lib/armeabi-v7a/libGTASA.so build/foo.o [build/bar.o ...] [-f name ...] [-v] [-q]
+    funcdiff.py lib/armeabi-v7a/libGTASA.so --matching build/wip.txt > build/wip-matching.csv
 
 The original's function table is cached in build/.cache, since parsing it takes a while.
 """
 import argparse
+import csv
 import os
 import pickle
 import sys
@@ -148,17 +150,38 @@ def per_object(theirs, paths):
     return 1 if bad else 0
 
 
+def matching(theirs, lines):
+    """For "path<TAB>object" lines (the compiled wip/ drafts, build/wip.txt), print the CSV of each object's functions
+    that match the original's: the progress report counts them. An empty object is a draft that didn't compile."""
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["object", "function"])
+    for line in lines:
+        path, _, obj = line.partition("\t")
+        if not os.path.getsize(path):
+            continue
+        with open(path, "rb") as f:
+            ours = object_functions(ELFFile(f))
+        for n, (code, mask) in sorted(ours.items()):
+            if theirs.get(n) and compare_function(code, mask, theirs[n]) is None:
+                out.writerow([obj, n])
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("original", help="original linked binary (libGTASA.so)")
     parser.add_argument("objects", nargs="*", help="our compiled objects")
     parser.add_argument("--list", help="a file naming one object per line: report per object (used by make)")
+    parser.add_argument("--matching", help="a file of compiled wip/ drafts (build/wip.txt): print their matching "
+                        "functions as CSV (used by make report)")
     parser.add_argument("-f", "--function", action="append", help="only compare these functions (mangled names)")
     parser.add_argument("-v", "--verbose", action="store_true", help="show a disassembly diff for mismatches")
     parser.add_argument("-q", "--quiet", action="store_true", help="only print mismatches and the summary")
     args = parser.parse_args()
 
     theirs = load_original(args.original)
+    if args.matching:
+        return matching(theirs, [x for x in open(args.matching).read().splitlines() if x])
     if args.list:
         return per_object(theirs, [x for x in open(args.list).read().splitlines() if x] + args.objects)
     ours = {}

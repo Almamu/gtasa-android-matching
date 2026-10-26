@@ -42,8 +42,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Decompiled units** are the sources under `src/` (`find src -name '*.c*'`); they build into the byte-identical
   library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so
   inline copies are discarded as in the original). Progress: `make report` (and decompilati.onl's badges in
-  `README.md`). Unit code that doesn't match yet waits in `wip/` (not built); each file's first comment says what's
-  left. Headers under `src/` are hand-written and partial. Header chunks: maths (#1) and RenderWare types (#2)
+  `README.md`). Unit code that doesn't match yet waits in `wip/` (not linked; `make compile` compiles it so the
+  report can count its matching functions); each file's first comment says what's left. Headers under `src/` are hand-written and partial. Header chunks: maths (#1) and RenderWare types (#2)
   done; the entity hierarchy (#3), core systems (#4), tasks and events (#5) and audio (#6) have all their inline
   bodies (the headers #5 pulled in only partly), most confirmed through reproduced users or out-of-line copies
   (`docs/headers.md`).

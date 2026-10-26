@@ -43,7 +43,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 ## Done
 
 - A unit goes under `src/` only once it matches: with it, `make` must still report `build/libGTASA.so` identical
-  to the original. Work in progress stays in a draft PR, in `wip/` (same layout as `src/`, not built): copy a file
+  to the original. Work in progress stays in a draft PR, in `wip/` (same layout as `src/`, not linked; its matching
+  functions count in the progress report, so it has to compile): copy a file
   to `src/` to test it, and say in its PR which functions are left.
 - **A unit with one or two stubborn functions can go in anyway**: list each in `config/nonmatching.csv` (object,
   mangled name, why). The build takes that function's bytes, relocations, mapping symbols and unwind entry from the

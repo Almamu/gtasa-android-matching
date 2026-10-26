@@ -7,7 +7,8 @@ Counts every function of the original by its symbol size (unique addresses, Thum
 the original object whose code ranges hold it (config/units.csv). A function is matching when its unit builds from
 src/ and it isn't listed in config/nonmatching.csv; the listed ones are non-matching (same size, decompiled, taken
 from the original). Only run it after `make` reported the library identical: that's what makes "builds from src/"
-mean "matches".
+mean "matches". A unit still linked from its piece counts the functions of its wip/ draft that match the original's
+(--wip-matching, from tools/funcdiff.py --matching); they never count as linked.
 
 Areas follow the source tree: Game (by directory, then file), RenderWare (by SDK directory, then file) and Platform
 (OSWrapper, NVIDIA, OpenAL). Third-party code with available source and the CRT stubs are left out, as are the
@@ -190,6 +191,7 @@ def main():
     ap.add_argument("--units", default="config/units.csv")
     ap.add_argument("--nonmatching", default="config/nonmatching.csv")
     ap.add_argument("--src", default="src")
+    ap.add_argument("--wip-matching", help="CSV of the wip/ drafts' matching functions (object, function)")
     ap.add_argument("--summary", action="store_true", help="also print the totals per top-level area")
     ap.add_argument("--format", choices=("objdiff", "native"), default="objdiff",
                     help="objdiff's report (what the GitHub App imports) or decompilati.onl's own (default: objdiff)")
@@ -199,6 +201,10 @@ def main():
         units = list(csv.DictReader(f))
     with open(args.nonmatching) as f:
         nonmatching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
+    wip_matching = set()
+    if args.wip_matching:
+        with open(args.wip_matching) as f:
+            wip_matching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
     ranges = owners(units)
     starts = [r[0] for r in ranges]
     funcs = functions(args.binary)
@@ -226,6 +232,9 @@ def main():
         c["total"] += size
         c["functions"] += 1
         if not built(u):
+            if (u["object"], name) in wip_matching:
+                c["matching"] += size
+                c["functions_matching"] += 1
             continue
         if (u["object"], name) in nonmatching:
             c["non_matching"] += size

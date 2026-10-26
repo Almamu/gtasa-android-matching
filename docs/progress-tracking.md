@@ -76,8 +76,13 @@ format instead, with the full three-level tree, for the API. What it counts:
 - **Matching:** a function is `matching` when its unit builds from `src/` and it isn't listed in
   `config/nonmatching.csv`. The listed ones are `non_matching`: decompiled, same size, taken from the original.
   This is only true after `make` reported the library identical, so `make report` depends on the compare.
+- **Drafts in `wip/`:** a unit still linked from its piece counts the functions of its `wip/` draft that match the
+  original's (user decision, 2026-10-29). `make compile` compiles each draft into `build/cc/wip` with the unit's flags
+  (its headers come from `src/`); `tools/funcdiff.py --matching` lists the matching functions, the same comparison
+  as `make diff`, into `build/wip-matching.csv`; `tools/report.py --wip-matching` counts them as `matching`. A draft
+  that doesn't compile counts as nothing, and the build says so. They never count as linked.
 - **Linked:** `code.linked` counts the units built entirely from `src/`, with nothing taken from the original.
-- **Not counted yet:** units in `wip/` (they aren't built, so nothing checks them) and `data`.
+- **Not counted yet:** `data`.
 
 In the native format the areas go Game by directory, then file; RenderWare by SDK directory, then file; Platform as
 OSWrapper, NVIDIA and OpenAL. That's three levels and ~635 areas, within the site's limits (4 levels, 2000 areas). In
