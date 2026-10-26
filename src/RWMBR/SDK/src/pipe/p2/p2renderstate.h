@@ -31,3 +31,10 @@ struct RxRenderStateVector
     RwFogType FogType;
     RwRGBA FogColor;
 };
+
+// functions (defined in p2renderstate.cpp)
+RxRenderStateVector *RxRenderStateVectorSetDefaultRenderStateVector(RxRenderStateVector *rsvp);
+const RxRenderStateVector *RxRenderStateVectorGetDefaultRenderStateVector();
+RxRenderStateVector *RxRenderStateVectorCreate(RwBool current);
+void RxRenderStateVectorDestroy(RxRenderStateVector *rsvp);
+RxRenderStateVector *RxRenderStateVectorLoadDriverState(RxRenderStateVector *rsvp);
