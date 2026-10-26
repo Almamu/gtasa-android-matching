@@ -147,6 +147,7 @@ struct RwLinkList
 #define rwLinkListRemoveLLLink(linkvar) \
     (((linkvar)->prev->next = (linkvar)->next), ((linkvar)->next->prev = (linkvar)->prev))
 #define rwLinkListInitialize(list) ((list)->link.next = ((RwLLLink *)(list)), (list)->link.prev = ((RwLLLink *)(list)))
+#define rwLLLinkInitialize(linkvar) ((linkvar)->prev = (RwLLLink *)NULL, (linkvar)->next = (RwLLLink *)NULL)
 #define rwLinkListAddLLLink(list, linkvar) \
     (((linkvar)->next = (list)->link.next), ((linkvar)->prev = &(list)->link), \
      (((list)->link.next)->prev = (linkvar)), ((list)->link.next = (linkvar)))

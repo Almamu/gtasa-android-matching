@@ -135,10 +135,6 @@ struct _rpMorphTarget
     RwBool normalsPresent;
 };
 
-// static RwPluginRegistry geometryTKList;
-
-static RwBool GeometryAnnihilate(RpGeometry *geometry);
-
 void *_rpGeometryOpen(void *instance, RwInt32 offset, RwInt32 size);
 
 void *_rpGeometryClose(void *instance, RwInt32 offset, RwInt32 size);
@@ -193,8 +189,6 @@ RwInt32 RpGeometrySetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAl
 RwInt32 RpGeometryGetPluginOffset(RwUInt32 pluginID);
 
 RwBool RpGeometryValidatePlugins(const RpGeometry *geometry);
-
-static RwInt32 GeometryStreamGetSizeActual(const RpGeometry *geometry);
 
 RwUInt32 RpGeometryStreamGetSize(const RpGeometry *geometry);
 

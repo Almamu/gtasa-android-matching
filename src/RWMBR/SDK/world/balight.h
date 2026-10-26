@@ -86,6 +86,7 @@ struct RpLightTie
 };
 
 // RenderWare's (macros, not in the DWARF)
+#define rpLIGHT 3
 #define RpLightGetFrame(_light) ((RwFrame *)rwObjectGetParent((_light)))
 #define RpLightGetFlags(_light) ((_light)->object.object.flags)
 #define RpLightSetFlags(_light, _flags) ((_light)->object.object.flags = (RwUInt8)(_flags))
@@ -93,12 +94,6 @@ struct RpLightTie
 #define RpLightSetFrame(_light, _frame) (_rwObjectHasFrameSetFrame((_light), (_frame)), (_light))
 
 // functions (defined in balight.cpp)
-// static RwPluginRegistry lightTKList;
-
-static void LightTidyDestroyLight(void *object, void *data);
-
-static RwObjectHasFrame *LightSync(RwObjectHasFrame *type);
-
 RpLight *RpLightSetRadius(RpLight *light, RwReal radius);
 
 RpLight *RpLightSetColor(RpLight *light, const RwRGBAReal *color);
@@ -132,12 +127,6 @@ RwBool RpLightDestroy(RpLight *light);
 RpLight *RpLightCreate(RwInt32 type);
 
 void *_rpLightClose(void *instance, RwInt32 offset, RwInt32 size);
-
-// static RwInt32 _rpLightFreeListBlockSize;
-
-// static RwInt32 _rpLightFreeListPreallocBlocks;
-
-// static RwFreeList _rpLightFreeList;
 
 void RpLightSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
 
