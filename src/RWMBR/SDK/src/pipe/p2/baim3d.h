@@ -47,3 +47,7 @@ RwBool RwIm3DRenderIndexedPrimitive(RwPrimitiveType primType, RwImVertexIndex *i
 
 #define RwIm3DVertexSetU(vert, imu) ((vert)->texCoords.u = (imu))
 #define RwIm3DVertexSetV(vert, imv) ((vert)->texCoords.v = (imv))
+
+// defined in baim3d.cpp
+void *_rwIm3DClose(void *instance, RwInt32 offset, RwInt32 size);
+void *_rwIm3DOpen(void *instance, RwInt32 offset, RwInt32 size);

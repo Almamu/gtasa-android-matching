@@ -31,3 +31,8 @@ extern "C" RwInt32 _rxPipelineGlobalsOffset;
 
 // RenderWare's (a macro, not in the DWARF)
 #define RXPIPELINEGLOBAL(var) (RWPLUGINOFFSET(rwPipeGlobals, RwEngineInstance, _rxPipelineGlobalsOffset)->var)
+
+// defined in bapipe.cpp
+void *_rwRenderPipelineOpen(void *instance, RwInt32 offset, RwInt32 size);
+void *_rwRenderPipelineClose(void *instance, RwInt32 offset, RwInt32 size);
+RwBool _rwPipeAttach();

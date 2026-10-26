@@ -34,6 +34,14 @@ struct rwFrameGlobals
 #define RwFrameGetMatrix(_frame) (&(_frame)->modelling)
 #define RwFrameGetParent(_f) ((RwFrame *)rwObjectGetParent(_f))
 
+// RenderWare's (not in the DWARF)
+#define rwFRAME 0
+#define rwFRAMEPRIVATEHIERARCHYSYNCLTM 0x01
+#define rwFRAMEPRIVATEHIERARCHYSYNCOBJ 0x02
+#define rwFRAMEPRIVATESUBTREESYNCLTM 0x04
+#define rwFRAMEPRIVATESUBTREESYNCOBJ 0x08
+#define rwFRAMEPRIVATESTATIC 0x10
+
 // functions (defined in baframe.cpp)
 extern "C" RwPluginRegistry frameTKList;
 

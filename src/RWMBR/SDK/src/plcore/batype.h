@@ -135,6 +135,12 @@ struct RwObject
 #define rwObjectTestFlags(o, f) (((const RwObject *)(o))->flags & (RwUInt8)(f))
 #define rwObjectSetFlags(o, f) (((RwObject *)(o))->flags = (RwUInt8)(f))
 #define rwObjectSetParent(object, p) (((RwObject *)(object))->parent = (void *)(p))
+#define rwObjectGetPrivateFlags(c) (((const RwObject *)(c))->privateFlags)
+#define rwObjectSetPrivateFlags(c, f) (((RwObject *)(c))->privateFlags = (RwUInt8)(f))
+#define rwObjectTestPrivateFlags(c, flag) (((const RwObject *)(c))->privateFlags & (flag))
+#define rwObjectInitialize(o, t, s) \
+    ((((RwObject *)(o))->type = (RwUInt8)(t)), (((RwObject *)(o))->subType = (RwUInt8)(s)), \
+     (((RwObject *)(o))->flags = 0), (((RwObject *)(o))->privateFlags = 0), (((RwObject *)(o))->parent = NULL))
 #define RWPLUGINOFFSET(_type, _base, _offset) ((_type *)((RwUInt8 *)(_base) + (_offset)))
 
 typedef RwObject *(*RwObjectCallBack)(RwObject *, void *);
