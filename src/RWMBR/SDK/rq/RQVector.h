@@ -46,16 +46,19 @@ public:
         y *= inv;
         z *= inv;
     }
-    // returns whether anything changed (confirmed by emu_glLightModelfv)
+    // returns whether anything changed; written with != and ||, emu_glLightfv only matches that way (the == form
+    // changes its branch probabilities, so one compare gets if-converted)
     bool Set(float p0, float p1, float p2, float p3)
     {
-        if (x == p0 && y == p1 && z == p2 && w == p3)
-            return false;
-        x = p0;
-        y = p1;
-        z = p2;
-        w = p3;
-        return true;
+        if (x != p0 || y != p1 || z != p2 || w != p3)
+        {
+            x = p0;
+            y = p1;
+            z = p2;
+            w = p3;
+            return true;
+        }
+        return false;
     }
     RQVector &operator*=(float scalar)
     {
