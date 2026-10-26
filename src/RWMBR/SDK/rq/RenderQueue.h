@@ -79,8 +79,13 @@ struct RenderQueue
     char *mainPointer;
     char *mainWorkPointer;
     RQCommand curQueueingCommand;
+    RenderQueue();
+    ~RenderQueue();
+    char *ProcessCommand(char *curPointer);
     bool Process();
+    void Reset();
     void Flush();
+    void Finish();
     void ApplyQueued()
     {
         if (useMutex)
@@ -107,7 +112,7 @@ struct RenderQueue
     {
         mainWorkPointer = (char *)(((u_native)mainWorkPointer + 3) & ~3);
         memcpy(mainWorkPointer, data, bytes);
-        mainWorkPointer += bytes;
+        mainWorkPointer += (bytes & 3) ? (bytes + 3) & ~3 : bytes;
     }
     void QueueData(const void *data, unsigned int bytes)
     {
@@ -156,6 +161,13 @@ inline T RQ_PopFromQueue(char *&data)
     memcpy(&ret, data, sizeof(T));
     data += sizeof(T);
     return ret;
+}
+
+template <typename T>
+inline T RQ_PopFromQueueAligned(char *&data)
+{
+    data = (char *)(((u_native)data + 3) & ~3);
+    return RQ_PopFromQueue<T>(data);
 }
 
 template <typename T>
