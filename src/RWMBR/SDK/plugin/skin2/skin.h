@@ -95,3 +95,15 @@ struct SkinGlobals
 
 // defined in mbr/skinmbr.cpp
 extern "C" SkinGlobals _rpSkinGlobals;
+
+#define rwID_SKINPLUGIN 0x116
+
+#define RPSKINATOMICGETDATA(atomic) ((SkinAtomicData *)(((RwUInt8 *)(atomic)) + _rpSkinGlobals.atomicOffset))
+#define RPSKINATOMICGETCONSTDATA(atomic) \
+    ((const SkinAtomicData *)(((const RwUInt8 *)(atomic)) + _rpSkinGlobals.atomicOffset))
+#define RPSKINGEOMETRYGETDATA(geometry) ((RpSkin **)(((RwUInt8 *)(geometry)) + _rpSkinGlobals.geometryOffset))
+#define RPSKINGEOMETRYGETCONSTDATA(geometry) \
+    ((const RpSkin *const *)(((const RwUInt8 *)(geometry)) + _rpSkinGlobals.geometryOffset))
+
+// functions (defined in rpskin.cpp)
+RwMatrix *_rpSkinGetAlignedMatrixCache();
