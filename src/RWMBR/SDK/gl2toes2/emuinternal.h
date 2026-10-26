@@ -21,6 +21,9 @@ void emu_ArraysVertexAttrib(GLuint attributeIndex, GLint numComponents, GLenum t
 void emu_ArraysIndices(GLvoid *indexData, GLenum type, GLuint count);  // ImplArrays.cpp
 u_native emu_ArraysStore(GLboolean cpuSide, GLboolean claimCPUPtr);  // ImplArrays.cpp
 void emu_ArraysDelete(u_native arrayRef);  // ImplArrays.cpp
+void *emu_ArraysLock(u_native arrayRef);  // ImplArrays.cpp
+void emu_ArraysUnlock(u_native arrayRef);  // ImplArrays.cpp
+void emu_SkinSetMatrices(float *matrices, int count);  // EmuSkinning.cpp, unconfirmed
 void emu_ArraysDrawStored(u_native arrayRef, GLenum mode);  // ImplArrays.cpp
 void emu_ArraysDrawStoredSeparate(u_native indexRef, u_native vertexRef, GLenum mode, GLuint indexOffset,
                                   GLuint indexCount);  // ImplArrays.cpp

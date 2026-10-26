@@ -1,14 +1,10 @@
-// WIP: partial first draft. Compiled on its own, 8 of the 10 drafted functions match: UseSkinning,
-// _rpSkinPipelinesDestroy, _rpSkinDeinitialize, _rpSkinGeometryNativeSize/Write/Read,
-// _rpSkinOpenGLPrepareAtomicMatrix and _rpSkinOpenGLSkinPlatformGetMaxWeights. Left:
-// - Not drafted: openglSkinAllInOneAtomicInstanceCB (1404 bytes, at 0x3c8 in the piece) and
-//   openglSkinAllInOneAtomicReinstanceCB (472 bytes, at 0x944). SetBones is drafted but not emitted until
-//   the instance callback uses it.
-// - _rpSkinOpenGLPipelineCreate (156 vs 152): only the callbacks' address loads differ, likely because the two
-//   callbacks aren't defined yet.
-// - _rpSkinInitialize (264 vs 212): the weight sort compares the weights as integers (signed compares of their
-//   bits, and w0 against 0x3f800000); the draft reads them through an RwInt32 view, but the DWARF's tempf locals
-//   are RwReal, so the original's form is unconfirmed and the loop's shape differs.
+// WIP: 12 of 13 functions match. Left: openglSkinAllInOneAtomicInstanceCB is 8 bytes short. Its emu_ArraysStore
+// argument (!UseSkinning(geometry), inlined) evaluates `numBones > RQMaxBones` and `UseGpuSkinning == 0` without a
+// branch in the original, ours branches. Every UseSkinning form tried either keeps that branch, or removes it but
+// then also changes UseSkinning's own out-of-line copy (it speculates the UseGpuSkinning load where the original
+// branches) and openglSkinAllInOneAtomicReinstanceCB (464 vs 472). With `if (skin == NULL || numBones >
+// RQMaxBones) return FALSE; return UseGpuSkinning;` and an RwBool return, the instance callback and UseSkinning are
+// both the original's size (literal pool order and one mov pair differ), but the reinstance callback isn't.
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,11 +24,22 @@
 #include "../../../world/bamesh.h"
 #include "../../../world/pipe/p2/mbr/nodeOpenGLAtomicAllInOne.h"
 #include "../../../world/pipe/p2/mbr/openglpipe.h"
+#include "../../../gl2toes2/emuinternal.h"
 #include "../skin.h"
 #include "skinmbr.h"
 
-void emu_SkinSetMatrices(float *matrices, int count);
 RwMatrix *_rpSkinPrepareAtomicMatrix(RpAtomic *atomic, RpSkin *skin, RpHAnimHierarchy *hierarchy);
+void _rpSkinGenericMatrixBlend(int numVertices, const RwMatrixWeights *matrixWeightsMap, const RwUInt32 *matrixIndexMap,
+                               const RwMatrix *matrixArray, RwUInt8 *vertices, const RwV3d *originalVertices,
+                               RwUInt8 *normals, const RwV3d *originalNormals, RwUInt32 stride);
+
+typedef struct skinData skinData;
+
+struct skinData
+{
+    RwUInt16 w[4];
+    RwUInt8 i[4];
+};
 
 extern "C" int UseGpuSkinning = 1;
 
@@ -47,10 +54,15 @@ bool UseSkinning(const RpGeometry *geometry)
 
     skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
 
-    if (skin == NULL || (RwInt32)skin->boneData.numBones > RQMaxBones)
-        return false;
+    if (skin)
+    {
+        if ((RwInt32)skin->boneData.numBones > RQMaxBones)
+            return false;
 
-    return UseGpuSkinning != 0;
+        return UseGpuSkinning != 0;
+    }
+
+    return false;
 }
 
 RwBool _rpSkinPipelinesDestroy()
@@ -71,6 +83,8 @@ RwBool _rpSkinPipelinesDestroy()
     return TRUE;
 }
 
+#define WEIGHTBITS(_w) (*(const RwInt32 *)&(_w))
+
 extern "C" RpGeometry *_rpSkinInitialize(RpGeometry *geometry)
 {
     RpSkin *skin;
@@ -90,9 +104,7 @@ extern "C" RpGeometry *_rpSkinInitialize(RpGeometry *geometry)
 
         for (idx = 0; idx < geometry->numVertices; idx++)
         {
-            RwInt32 *weights = (RwInt32 *)&matrixWeights[idx];
-
-            if (weights[0] < 0x3F800000)
+            if (WEIGHTBITS(matrixWeights->w0) < 0x3F800000)
             {
                 RwBool bCheck;
 
@@ -100,49 +112,49 @@ extern "C" RpGeometry *_rpSkinInitialize(RpGeometry *geometry)
                 {
                     bCheck = FALSE;
 
-                    if (weights[0] < weights[1])
+                    if (WEIGHTBITS(matrixWeights->w0) < WEIGHTBITS(matrixWeights->w1))
                     {
                         RwUInt8 *indices = (RwUInt8 *)&matrixIndexMap[idx];
                         const RwUInt8 temp = indices[0];
-                        const RwInt32 tempf = weights[0];
+                        const RwReal tempf = matrixWeights->w0;
 
                         indices[0] = indices[1];
                         indices[1] = temp;
-                        weights[0] = weights[1];
-                        weights[1] = tempf;
+                        matrixWeights->w0 = matrixWeights->w1;
+                        matrixWeights->w1 = tempf;
                         bCheck = TRUE;
                     }
 
-                    if (weights[1] < weights[2])
+                    if (WEIGHTBITS(matrixWeights->w1) < WEIGHTBITS(matrixWeights->w2))
                     {
                         RwUInt8 *indices = (RwUInt8 *)&matrixIndexMap[idx];
                         const RwUInt8 temp = indices[1];
-                        const RwInt32 tempf = weights[1];
+                        const RwReal tempf = matrixWeights->w1;
 
                         indices[1] = indices[2];
                         indices[2] = temp;
-                        weights[1] = weights[2];
-                        weights[2] = tempf;
+                        matrixWeights->w1 = matrixWeights->w2;
+                        matrixWeights->w2 = tempf;
                         bCheck = TRUE;
                     }
 
-                    if (weights[2] < weights[3])
+                    if (WEIGHTBITS(matrixWeights->w2) < WEIGHTBITS(matrixWeights->w3))
                     {
                         RwUInt8 *indices = (RwUInt8 *)&matrixIndexMap[idx];
                         const RwUInt8 temp = indices[2];
-                        const RwInt32 tempf = weights[2];
+                        const RwReal tempf = matrixWeights->w2;
 
                         indices[2] = indices[3];
                         indices[3] = temp;
-                        weights[2] = weights[3];
-                        weights[3] = tempf;
+                        matrixWeights->w2 = matrixWeights->w3;
+                        matrixWeights->w3 = tempf;
                         bCheck = TRUE;
                     }
                 } while (bCheck);
 
-                if (weights[3] > 0)
+                if (WEIGHTBITS(matrixWeights->w3) > 0)
                     skin->platformData.maxWeights = 4;
-                else if (weights[2] > 0)
+                else if (WEIGHTBITS(matrixWeights->w2) > 0)
                 {
                     if (skin->platformData.maxWeights < 3)
                         skin->platformData.maxWeights = 3;
@@ -150,6 +162,8 @@ extern "C" RpGeometry *_rpSkinInitialize(RpGeometry *geometry)
                 else if (skin->platformData.maxWeights < 2)
                     skin->platformData.maxWeights = 2;
             }
+
+            matrixWeights++;
         }
     }
 
@@ -352,4 +366,282 @@ static void SetBones(const RpHAnimHierarchy *hierarchy, const RwMatrix *matrixAr
     }
 
     emu_SkinSetMatrices(&staticMatrices[0][0], hierarchy->numNodes);
+}
+
+static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
+                                                 const RwBool instanceDLandVA, const RwBool reinstance)
+{
+    const RpAtomic *atomic;
+    const RpGeometry *geometry;
+    RwInt32 numTexCoords;
+    RpGeometryFlag geomFlags;
+
+    atomic = (const RpAtomic *)object;
+    geometry = RpAtomicGetGeometry(atomic);
+    numTexCoords = RpGeometryGetNumTexCoordSets(geometry);
+    geomFlags = (RpGeometryFlag)RpGeometryGetFlags(geometry);
+
+    instanceData->vertexDesc = (RwUInt32)geomFlags;
+
+    if (geomFlags & rpGEOMETRYNATIVE)
+    {
+        instanceData->emuArrayRef = 0;
+        instanceData->vertexBufferRef = geometry->vertexBuffer;
+    }
+    else if ((geometry->lockedSinceLastInst & rpGEOMETRYLOCKALL) || !reinstance)
+    {
+        RwUInt8 *baseVertexMem;
+        RwUInt32 skinOffset = 0;
+        bool skin4Weights = false;
+
+        if (reinstance)
+        {
+            baseVertexMem = (RwUInt8 *)emu_ArraysLock(instanceData->emuArrayRef);
+
+            if (UseSkinning(geometry))
+                skinOffset = instanceData->vertexStride - 8;
+        }
+        else
+        {
+            emu_ArraysReset();
+
+            emu_ArraysVertexAttrib(0, 3, GL_FLOAT, GL_FALSE, 0);
+            instanceData->vertexStride = sizeof(RwV3d);
+
+            if (geomFlags & rpGEOMETRYNORMALS)
+            {
+                emu_ArraysVertexAttrib(2, 3, GL_FLOAT, GL_FALSE, instanceData->vertexStride);
+                instanceData->vertexStride += sizeof(RwV3d);
+            }
+
+            if (geomFlags & rpGEOMETRYPRELIT)
+            {
+                emu_ArraysVertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, instanceData->vertexStride);
+                instanceData->vertexStride += sizeof(RwRGBA);
+            }
+
+            if (RwHackNoCompressedTexCoords)
+            {
+                emu_ArraysVertexAttrib(1, 2, GL_FLOAT, GL_FALSE, instanceData->vertexStride);
+                instanceData->vertexStride += numTexCoords << 3;
+            }
+            else
+            {
+                emu_ArraysVertexAttrib(1, 2, GL_UNSIGNED_SHORT, GL_FALSE, instanceData->vertexStride);
+                instanceData->vertexStride += numTexCoords << 2;
+            }
+
+            if (UseSkinning(geometry))
+            {
+                RpSkin *skin;
+
+                skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
+                skin4Weights = skin->vertexMaps.maxWeights == 4;
+
+                if (skin4Weights)
+                {
+                    const RwMatrixWeights *boneWeights =
+                        RpSkinGetVertexBoneWeights(RpSkinGeometryGetSkin((RpGeometry *)geometry));
+                    float largestWeight = 0.0f;
+                    unsigned int numVertices = instanceData->numVertices;
+
+                    while (numVertices--)
+                    {
+                        largestWeight = boneWeights->w3 > largestWeight ? boneWeights->w3 : largestWeight;
+                        boneWeights++;
+                    }
+
+                    skin4Weights = !(largestWeight < 0.07f);
+                }
+
+                {
+                    const int numWeights = skin4Weights ? 4 : 3;
+
+                    emu_ArraysVertexAttrib(4, numWeights, GL_UNSIGNED_BYTE + skin4Weights * 2, GL_TRUE,
+                                           instanceData->vertexStride);
+                    skinOffset = instanceData->vertexStride;
+                    instanceData->vertexStride += skin4Weights * 4 + 4;
+
+                    emu_ArraysVertexAttrib(5, numWeights, GL_UNSIGNED_BYTE, GL_FALSE, instanceData->vertexStride);
+                    instanceData->vertexStride += 4;
+                }
+            }
+
+            instanceData->vertexDataSize = instanceData->vertexStride * instanceData->numVertices;
+
+            baseVertexMem = (RwUInt8 *)RwMalloc(instanceData->vertexDataSize, 0);
+        }
+
+        _rxOpenGLAllInOneAtomicInstanceVertexArray(instanceData, atomic, geometry, geomFlags, numTexCoords, reinstance,
+                                                   baseVertexMem, NULL, NULL);
+
+        if (UseSkinning(geometry))
+        {
+            RwUInt32 numVertices = instanceData->numVertices;
+            const RpSkin *skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
+            const RwMatrixWeights *boneWeights =
+                RpSkinGetVertexBoneWeights((RpSkin *)skin) + instanceData->minVertexIdx;
+            const RwUInt32 *boneIndices = RpSkinGetVertexBoneIndices((RpSkin *)skin) + instanceData->minVertexIdx;
+            RwUInt8 *data = baseVertexMem + skinOffset;
+
+            if (skin4Weights)
+            {
+                while (numVertices--)
+                {
+                    skinData *sk = (skinData *)data;
+
+                    sk->w[0] = (RwUInt16)(boneWeights->w0 * 65535.0f);
+                    sk->w[1] = (RwUInt16)(boneWeights->w1 * 65535.0f);
+                    sk->w[2] = (RwUInt16)(boneWeights->w2 * 65535.0f);
+                    sk->w[3] = (RwUInt16)(boneWeights->w3 * 65535.0f);
+                    sk->i[0] = (RwUInt8)(*boneIndices);
+                    sk->i[1] = (RwUInt8)(*boneIndices >> 8);
+                    sk->i[2] = (RwUInt8)(*boneIndices >> 16);
+                    sk->i[3] = (RwUInt8)(*boneIndices >> 24);
+
+                    data += instanceData->vertexStride;
+                    boneWeights++;
+                    boneIndices++;
+                }
+            }
+            else
+            {
+                while (numVertices--)
+                {
+                    if (boneWeights->w3 != 0.0f)
+                    {
+                        float normFactor = 255.0f / (boneWeights->w0 + boneWeights->w1 + boneWeights->w2);
+
+                        data[0] = (RwUInt8)(boneWeights->w0 * normFactor);
+                        data[1] = (RwUInt8)(boneWeights->w1 * normFactor);
+                        data[2] = (RwUInt8)(boneWeights->w2 * normFactor);
+                    }
+                    else
+                    {
+                        data[0] = (RwUInt8)(boneWeights->w0 * 255.0f);
+                        data[1] = (RwUInt8)(boneWeights->w1 * 255.0f);
+                        data[2] = (RwUInt8)(boneWeights->w2 * 255.0f);
+                    }
+
+                    data[3] = 0;
+                    data[4] = (RwUInt8)(*boneIndices);
+                    data[5] = (RwUInt8)(*boneIndices >> 8);
+                    data[6] = (RwUInt8)(*boneIndices >> 16);
+                    data[7] = (RwUInt8)(*boneIndices >> 24);
+
+                    data += instanceData->vertexStride;
+                    boneWeights++;
+                    boneIndices++;
+                }
+            }
+        }
+
+        if (reinstance)
+        {
+            emu_ArraysUnlock(instanceData->emuArrayRef);
+        }
+        else
+        {
+            emu_ArraysVertex(baseVertexMem, instanceData->vertexDataSize, instanceData->numVertices,
+                             instanceData->vertexStride);
+            emu_ArraysIndices(instanceData->indexData, GL_UNSIGNED_SHORT, instanceData->numIndices);
+            instanceData->emuArrayRef = emu_ArraysStore(!UseSkinning(geometry), GL_TRUE);
+        }
+    }
+
+    if (UseSkinning(geometry))
+    {
+        const RpHAnimHierarchy *hierarchy;
+        const RpSkin *skin;
+        const RwMatrix *matrixArray;
+
+        hierarchy = RpSkinAtomicGetHAnimHierarchy(atomic);
+        skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
+        matrixArray =
+            _rpSkinOpenGLPrepareAtomicMatrix((RpAtomic *)atomic, (RpSkin *)skin, (RpHAnimHierarchy *)hierarchy);
+
+        SetBones(hierarchy, matrixArray);
+    }
+
+    return TRUE;
+}
+
+static RwBool openglSkinAllInOneAtomicReinstanceCB(void *object, RwResEntry *resEntry, const RpMeshHeader *meshHeader,
+                                                   const RwBool instanceDLandVA,
+                                                   RxOpenGLAllInOneInstanceCallBack instanceCB)
+{
+    const RpAtomic *atomic;
+    const RpGeometry *geometry;
+    RxOpenGLResEntryHeader *resEntryHdr;
+    RxOpenGLMeshInstanceData *instanceData;
+    const RpSkin *skin;
+
+    atomic = (const RpAtomic *)object;
+    geometry = RpAtomicGetGeometry(atomic);
+
+    instanceData = NULL;
+
+    if (!UseSkinning(geometry))
+    {
+        resEntryHdr = (RxOpenGLResEntryHeader *)(resEntry + 1);
+        instanceData = (RxOpenGLMeshInstanceData *)(resEntryHdr + 1);
+    }
+
+    openglDefaultReinstanceCB(object, resEntry, meshHeader, instanceDLandVA, instanceCB);
+
+    skin = RpSkinGeometryGetSkin((RpGeometry *)geometry);
+
+    if (skin)
+    {
+        const RpHAnimHierarchy *hierarchy;
+
+        hierarchy = RpSkinAtomicGetHAnimHierarchy(atomic);
+
+        if (hierarchy)
+        {
+            const RwMatrix *matrixArray;
+
+            matrixArray =
+                _rpSkinOpenGLPrepareAtomicMatrix((RpAtomic *)atomic, (RpSkin *)skin, (RpHAnimHierarchy *)hierarchy);
+
+            if (UseSkinning(geometry))
+            {
+                SetBones(hierarchy, matrixArray);
+            }
+            else
+            {
+                const RwMatrixWeights *boneWeights;
+                const RwUInt32 *boneIndices;
+                RwUInt32 numMeshes;
+
+                boneWeights = RpSkinGetVertexBoneWeights((RpSkin *)skin);
+                boneIndices = RpSkinGetVertexBoneIndices((RpSkin *)skin);
+
+                numMeshes = meshHeader->numMeshes;
+
+                while (numMeshes--)
+                {
+                    const RwV3d *originalVertices = geometry->morphTarget[0].verts + instanceData->minVertexIdx;
+                    const RwV3d *originalNormals = geometry->morphTarget[0].normals
+                                                       ? geometry->morphTarget[0].normals + instanceData->minVertexIdx
+                                                       : NULL;
+                    RwUInt8 *baseVertexMem = (RwUInt8 *)emu_ArraysLock(instanceData->emuArrayRef);
+                    RwUInt8 *vertices = baseVertexMem;
+                    RwUInt8 *normals = originalNormals ? baseVertexMem + sizeof(RwV3d) : NULL;
+                    const RwMatrixWeights *meshBoneWeights = boneWeights + instanceData->minVertexIdx;
+                    const RwUInt32 *meshBoneIndices = boneIndices + instanceData->minVertexIdx;
+
+                    _rpSkinGenericMatrixBlend(instanceData->numVertices, meshBoneWeights, meshBoneIndices, matrixArray,
+                                              vertices, originalVertices, normals, originalNormals,
+                                              instanceData->vertexStride);
+
+                    emu_ArraysUnlock(instanceData->emuArrayRef);
+
+                    instanceData++;
+                }
+            }
+        }
+    }
+
+    return TRUE;
 }
