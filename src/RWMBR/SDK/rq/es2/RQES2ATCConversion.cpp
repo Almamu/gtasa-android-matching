@@ -1,11 +1,3 @@
-// All four functions match (tools/funcdiff.py), but the unit doesn't link identical: the original's lut (below)
-// went into .rodata.cst16 8-aligned, so ld merged it with DXTTextureSwizzler.cpp's identical 8-aligned table (this
-// unit's piece has no .rodata). Ours is 4-aligned, so ld keeps a second copy and .rodata grows by 16 bytes.
-// `__attribute__((aligned(8)))` on lut gives the alignment, but then clang names the table
-// (_ZZL28dxtSwizzler_DXTbitstoATCbitsjE3lut) and the extra local symbol changes .symtab. Unconfirmed where the 8
-// comes from (ARM's CodeGenPrepare raises the alignment of a memcpy's global source to 8, so perhaps a memcpy of
-// the table survived until then in the original). The DWARF rules out a differently typed table: lut is a u32[4]
-// local (line 74, its location a register holding its address), not a static or a 64-bit array.
 #include <stdlib.h>
 
 typedef unsigned char u8;
@@ -79,7 +71,7 @@ inline ValueIn Max(ValueIn x, ValueIn y)
 // DXT's 2-bit colour indices to ATC's (DXT orders the colours 0, 1, 2/3 and 1/3; ATC 0, 1/3, 2/3, 1)
 static u32 dxtSwizzler_DXTbitstoATCbits(u32 bits)
 {
-    const u32 lut[4] = {0, 3, 1, 2};
+    u32 lut[4] = {0, 3, 1, 2};
 
     u32 a = lut[bits & 3];
     u32 b = lut[(bits >> 2) & 3];

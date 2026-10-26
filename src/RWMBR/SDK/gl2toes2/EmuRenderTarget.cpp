@@ -1,11 +1,3 @@
-// Work in progress: all 23 functions match (tools/funcdiff.py), but the unit doesn't link identical. Left:
-// - .rodata: emu_BindAltRenderTarget's clear colour {0, 0, 0, 1} (also inlined into emu_ResolveShadowTarget) went
-//   into a mergeable .rodata.cst16 that ld merged with an identical constant of an earlier object (0x5e8518, inside
-//   what tools/split.py gives barstate.o as a plain .rodata of 0x20 bytes); emu_BindShadowRenderTarget's {1, 1, 1, 1}
-//   stayed at 0x5e8538, which the split gives this unit as a plain .rodata of 0x18 bytes. Built from source, both
-//   constants land in our .rodata.cst16 and the output .rodata grows by 16 bytes. Needs the split to write both
-//   pieces' constants as mergeable .rodata.cst16 (docs/source-layout.md, "Constant pools"); unconfirmed which
-//   other objects share the merged class.
 #include "stubbedgl.h"
 #include "glinterface.h"
 #include "emuinternal.h"
@@ -416,9 +408,10 @@ void emu_ShutdownAltRenderTarget()
         emu_CustomShaderDelete(gradingShader);
         gradingShader = NULL;
     }
-    if (blurShader)
+    // the original deletes shadowResolveShader here and leaves blurShader alone
+    if (shadowResolveShader)
     {
-        emu_CustomShaderDelete(blurShader);
-        blurShader = NULL;
+        emu_CustomShaderDelete(shadowResolveShader);
+        shadowResolveShader = NULL;
     }
 }
