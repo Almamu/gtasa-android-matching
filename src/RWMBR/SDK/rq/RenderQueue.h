@@ -114,10 +114,12 @@ struct RenderQueue
         memcpy(mainWorkPointer, data, bytes);
         mainWorkPointer += (bytes & 3) ? (bytes + 3) & ~3 : bytes;
     }
+    void QueueAlign() { mainWorkPointer = (char *)(((u_native)mainWorkPointer + 3) & ~3); }
+    // keeps the queue word-aligned: QueueImmCPUData queues byte sizes that aren't multiples of 4 back to back
     void QueueData(const void *data, unsigned int bytes)
     {
         memcpy(mainWorkPointer, data, bytes);
-        mainWorkPointer += bytes;
+        mainWorkPointer += (bytes + 3) & ~3;
     }
     void PrepareFor(unsigned int size)
     {

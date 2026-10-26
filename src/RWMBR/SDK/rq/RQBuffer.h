@@ -25,6 +25,18 @@ struct RQVertexAttributeDescription
 struct RQVertexBufferDescription
 {
     RQVertexAttributeDescription attributes[VAT_MAX];
+    // the bodies are from their users (emu_glEndInternal)
+    void SetAttribute(RQVertexAttributeType type, unsigned int count, RQVertexAttributeFormat format, bool normalized,
+                      unsigned int stride, unsigned int offset)
+    {
+        attributes[type].enabled = true;
+        attributes[type].count = count;
+        attributes[type].format = format;
+        attributes[type].normalized = normalized;
+        attributes[type].stride = stride;
+        attributes[type].offset = offset;
+    }
+    void DisableAttribute(RQVertexAttributeType type) { attributes[type].enabled = false; }
     bool operator!=(const RQVertexBufferDescription &other) const
     {
         return memcmp(this, &other, sizeof(RQVertexBufferDescription)) != 0;
