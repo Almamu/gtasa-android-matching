@@ -118,3 +118,32 @@ inline T RQMax(T a, T b)
 {
     return a > b ? a : b;
 }
+
+enum RQCapability
+{
+    RQC_Depth24,
+    RQC_PackedDepthStencil,
+    RQC_NonLinearZ,
+    RQC_DXT,
+    RQC_ATC,
+    RQC_PVR,
+    RQC_RenderRGBA8,
+    RQC_Aniso,
+    RQC_LowMemory,
+    RQC_VertexState,
+    RQC_BinningControl,
+    RQC_AlphaTest,
+    RQC_IsAdreno320,
+    RQC_IsMali,
+    RQC_SlowGPU,
+    RQC_PS3,
+    RQC_MAXCAP,
+};
+
+// defined in RenderQueue.cpp
+extern "C" bool RQCaps[RQC_MAXCAP];
+
+inline bool RQHasCap(RQCapability cap)
+{
+    return RQCaps[cap];
+}

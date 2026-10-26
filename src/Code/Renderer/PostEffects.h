@@ -62,4 +62,10 @@ public:
     static void Save();
     static void Load();
     static bool IsVisionFXActive();
+    static void NightVisionSetLights();
+    static void InfraredVisionSetLightsForDefaultObjects();
+    static void FilterFX_StoreAndSetDayNightBalance();
+    static void FilterFX_RestoreDayNightBalance();
+    static bool m_bNightVision;
+    static bool m_bInfraredVision;
 };
