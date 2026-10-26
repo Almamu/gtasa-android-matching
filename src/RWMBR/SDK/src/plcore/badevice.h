@@ -126,6 +126,7 @@ enum RwEngineInitFlag
 struct RwMemoryFunctions;
 
 // defined in badevice.cpp
+RwUInt32 _rwGetNumEngineInstances();
 RwBool RwEngineInit(const RwMemoryFunctions *memFuncs, RwUInt32 openFlags, RwUInt32 resArenaSize);
 RwBool RwEngineOpen(RwEngineOpenParams *initParams);
 RwBool RwEngineStart();

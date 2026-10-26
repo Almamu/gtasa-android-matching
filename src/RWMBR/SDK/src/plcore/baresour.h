@@ -51,8 +51,6 @@ extern "C" RwModuleInfo resourcesModule;
                            : NULL), \
      (_ntry))
 
-static rwResources *ResourcesInit(rwResources *res, RwUInt32 size);
-
 void *_rwResourcesOpen(void *instance, RwInt32 offset, RwInt32 size);
 
 void *_rwResourcesClose(void *instance, RwInt32 offset, RwInt32 size);

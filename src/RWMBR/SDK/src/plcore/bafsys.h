@@ -45,8 +45,6 @@ struct RwFileFunctions
 // functions (defined in bafsys.cpp)
 RwFileFunctions *RwOsGetFileInterface();
 
-static RwBool rwfexist(const RwChar *name);
-
 RwBool _rwFileSystemOpen();
 
 void _rwFileSystemClose();

@@ -55,6 +55,7 @@ enum RwErrorCodeCommon
 };
 
 RwError *RwErrorSet(RwError *code);
+RwError *RwErrorGet(RwError *code);
 RwInt32 _rwerror(RwInt32 code, ...);
 
 // RenderWare's (not in the DWARF): the plugin ID is the core's
@@ -63,6 +64,16 @@ RwInt32 _rwerror(RwInt32 code, ...);
     { \
         RwError _rwErrorCode; \
         _rwErrorCode.pluginID = 0; \
+        _rwErrorCode.errorCode = _rwerror ecode; \
+        RwErrorSet(&_rwErrorCode); \
+    } while (0)
+
+// As RWERROR, for the error sites that set the core plugin's ID (1) instead (not RenderWare's name)
+#define RWERRORCORE(ecode) \
+    do \
+    { \
+        RwError _rwErrorCode; \
+        _rwErrorCode.pluginID = 1; \
         _rwErrorCode.errorCode = _rwerror ecode; \
         RwErrorSet(&_rwErrorCode); \
     } while (0)
