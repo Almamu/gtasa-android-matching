@@ -61,8 +61,8 @@ protected:
     RQTexture(RQTextureFormat, unsigned int, unsigned int, bool);
 public:
     virtual ~RQTexture();  // vtable 0
-    unsigned int GetWidth() const;
-    unsigned int GetHeight() const;
+    unsigned int GetWidth() const { return width; }
+    unsigned int GetHeight() const { return height; }
     bool HasMips() const;
     RQTextureFormat GetFormat() const;
     RQWrapMode GetWrapX() const;
