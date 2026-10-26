@@ -56,6 +56,7 @@ public:
     static void TriggerMessage(char *pMessageID, Int16 NumberInString, UInt16 Duration, Int16 NumberInString2);
     static bool IsModelIndexADoor(Int32 MI);
     static void CloseHideOutGaragesBeforeSave();
+    static void PlayerArrestedOrDied();
     static char MessageIDString[8];
     static bool Save();
     static bool Load();

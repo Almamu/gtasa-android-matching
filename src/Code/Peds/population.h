@@ -30,6 +30,8 @@ public:
     static bool m_bDontCreateRandomGangMembers;
     static bool m_bDontCreateRandomCops;
     static bool bInPoliceStation;
+    static UInt8 m_CountDownToPedsAtStart;
+    static bool m_bIsHospital;
     static Int32 MaxNumberOfPedsInUse;
     static bool m_bOnlyCreateRandomGangMembers;
     static UInt16 m_PedGroups[57][21];

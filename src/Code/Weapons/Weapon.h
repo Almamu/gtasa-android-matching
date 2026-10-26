@@ -57,7 +57,12 @@ public:
     static CColModel ms_PelletTestCol;
     static float ms_fExtinguisherAimAngle;
     static void StaticUpdate();
-    CWeapon();
+    CWeapon()
+        : m_bFirstPersonWeaponModeSelected(false),
+          m_bDontPlaceInHand(false),
+          m_pWeaponFxSys(NULL)
+    {
+    }
     CWeapon(eWeaponType, int32);
     ~CWeapon() {}
     static void InitialiseWeapons();

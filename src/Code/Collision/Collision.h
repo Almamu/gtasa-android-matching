@@ -21,6 +21,8 @@ class CCollision
 public:
     static float DistToMathematicalLine2D(float LineStartX, float LineStartY, float LineDirX, float LineDirY,
                                           float PointX, float PointY);
+    static bool Test2DLineAgainst2DLine(float Start1X, float Start1Y, float Delta1X, float Delta1Y, float Start2X,
+                                        float Start2Y, float Delta2X, float Delta2Y);
     static bool TestSphereBox(const CSphere &sphere, const CBox &box);
     static float DistToLine(const CVector *pLineStart, const CVector *pLineEnd, const CVector *pPoint);
     static void CalculateTrianglePlanes(CColModel *pModel);
