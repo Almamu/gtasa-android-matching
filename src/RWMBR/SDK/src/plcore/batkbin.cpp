@@ -1,10 +1,3 @@
-// Not matching yet: 5 of 8 functions match.
-// - _rwPluginRegistryGetSize (and its inlined copy in _rwPluginRegistryWriteDataChunks): same size; the original keeps
-//   `size += thisSize + rwCHUNKHEADERSIZE` predicated after the `thisSize > 0` test (itt ge), ours speculates the
-//   first add before the compare, whatever the form of the sum.
-// - _rwPluginRegistryReadDataChunks: 4 bytes short; the ChunkError path shares the NULL return with the other
-//   failures in ours (tail merged), the original sets it in its own block, and the always-callback loop is laid out
-//   the other way round.
 #include "batkreg.h"
 #include "babinary.h"
 #include "baerr.h"
@@ -94,75 +87,74 @@ const RwPluginRegistry *_rwPluginRegistryReadDataChunks(const RwPluginRegistry *
 {
     RwUInt32 length, version;
 
-    if (RwStreamFindChunk(stream, rwID_EXTENSION, &length, &version))
+    if (!RwStreamFindChunk(stream, rwID_EXTENSION, &length, &version))
     {
-        if ((version >= rwLIBRARYBASEVERSION) && (version <= rwLIBRARYCURRENTVERSION))
+        ChunkError = 1;
+        return NULL;
+    }
+
+    if ((version >= rwLIBRARYBASEVERSION) && (version <= rwLIBRARYCURRENTVERSION))
+    {
         {
+            RwPluginRegEntry *entry;
+
+            while (length > 0)
             {
-                RwPluginRegEntry *entry;
+                RwUInt32 readType, readLength;
 
-                while (length > 0)
+                if (!_rwStreamReadChunkHeader(stream, &readType, &readLength, NULL, NULL))
                 {
-                    RwUInt32 readType, readLength;
-
-                    if (!_rwStreamReadChunkHeader(stream, &readType, &readLength, NULL, NULL))
-                    {
-                        return NULL;
-                    }
-
-                    entry = reg->firstRegEntry;
-                    while (entry)
-                    {
-                        if (entry->pluginID == readType)
-                        {
-                            break;
-                        }
-
-                        entry = entry->nextRegEntry;
-                    }
-
-                    if (entry && entry->readCB)
-                    {
-                        if (!entry->readCB(stream, readLength, object, entry->offset, entry->size))
-                        {
-                            return NULL;
-                        }
-                    }
-                    else
-                    {
-                        if (!RwStreamSkip(stream, readLength))
-                        {
-                            return NULL;
-                        }
-                    }
-
-                    length -= readLength + rwCHUNKHEADERSIZE;
+                    return NULL;
                 }
 
                 entry = reg->firstRegEntry;
                 while (entry)
                 {
-                    if (entry->alwaysCB)
+                    if (entry->pluginID == readType)
                     {
-                        if (!entry->alwaysCB(object, entry->offset, entry->size))
-                        {
-                            return NULL;
-                        }
+                        break;
                     }
 
                     entry = entry->nextRegEntry;
                 }
+
+                if (entry && entry->readCB)
+                {
+                    if (!entry->readCB(stream, readLength, object, entry->offset, entry->size))
+                    {
+                        return NULL;
+                    }
+                }
+                else
+                {
+                    if (!RwStreamSkip(stream, readLength))
+                    {
+                        return NULL;
+                    }
+                }
+
+                length -= readLength + rwCHUNKHEADERSIZE;
             }
 
-            return reg;
+            entry = reg->firstRegEntry;
+            while (entry)
+            {
+                if (entry->alwaysCB)
+                {
+                    if (!entry->alwaysCB(object, entry->offset, entry->size))
+                    {
+                        return NULL;
+                    }
+                }
+
+                entry = entry->nextRegEntry;
+            }
         }
 
-        RWERROR((E_RW_BADVERSION));
-        return NULL;
+        return reg;
     }
 
-    ChunkError = 1;
-
+    RWERROR((E_RW_BADVERSION));
     return NULL;
 }
 

@@ -55,20 +55,11 @@ void _rwFreeListEnable(RwBool enabled);
 
 // static RwFreeList *_masterFreeListPtr;
 
-static RwBool _rwFreeListModuleOpen();
-
-static void _rwFreeListModuleClose();
-
-static RwFreeList *FreeListCreate(RwUInt32 entrySize, RwUInt32 entriesPerBlock, RwUInt32 alignment, RwUInt32 blocks,
-                                  RwFreeList *freeList);
-
 RwFreeList *RwFreeListCreate(RwInt32 entrySize, RwInt32 entriesPerBlock, RwInt32 alignment);
 
 RwFreeList *RwFreeListCreateAndPreallocateSpace(RwInt32 entrySize, RwInt32 entriesPerBlock, RwInt32 alignment,
                                                 RwInt32 numBlocksToPreallocate,
                                                 RwFreeList *inPlaceSpaceForFreeListStruct);
-
-static void _RwFreeListFree(RwFreeList *freeList);
 
 RwBool RwFreeListDestroy(RwFreeList *freeList);
 
@@ -78,8 +69,6 @@ RwUInt32 RwFreeListGetFlags(RwFreeList *freeList);
 
 void *_rwFreeListAllocReal(RwFreeList *freeList);
 
-static RwBool FreeListBlockIsEmpty(RwUInt8 *heap, RwUInt32 heapEntries);
-
 RwFreeList *_rwFreeListFreeReal(RwFreeList *freeList, void *entry);
 
 RwInt32 RwFreeListPurge(RwFreeList *freeList);
@@ -87,8 +76,6 @@ RwInt32 RwFreeListPurge(RwFreeList *freeList);
 RwFreeList *RwFreeListForAllUsed(RwFreeList *freeList, RwFreeListCallBack fpCallBack, void *pData);
 
 RwInt32 RwFreeListPurgeAllFreeLists();
-
-static void *FakeCalloc(size_t numObj, size_t sizeObj);
 
 RwBool _rwMemoryOpen(const RwMemoryFunctions *memFuncs);
 
