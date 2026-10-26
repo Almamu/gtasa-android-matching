@@ -35,6 +35,7 @@ public:
     static void UpdateRespectStat(bool8 reset);
     static void UpdateSexAppealStat();
     static void UpdateStatsOnRespawn();
+    static void UpdateStatsAddToHealth(UInt32 nAmount);
     static uint8 GetTimesMissionAttempted(UInt8 MissionNumber);
     static void RegisterFastestTime(Int32 StatIndex, Int32 NewTime);
     static void RegisterBestPosition(Int32 StatIndex, Int32 NewPosition);

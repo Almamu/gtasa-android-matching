@@ -7,6 +7,7 @@
 #include "../../OSWrapper/OS_BASE/OS/OSKeyboard.h"
 #include "../../OSWrapper/OS_BASE/OS/OSPointer.h"
 #include "../skeleton/skeleton.h"
+#include "Timer.h"
 
 class CAutomobile;
 class CControllerState;
@@ -247,7 +248,7 @@ public:
     void Update(Int16 PadNum);
     void StopShaking(Int16 PadNum);
     void Clear(bool bOkToClearTheDisableFlag, bool bReinit);
-    UInt32 InputHowLongAgo();
+    UInt32 InputHowLongAgo() { return CTimer::GetTimeInMilliseconds() - LastTimeTouched; }
     void SetInputOccured();
     void SetDrunkInputDelay(Int32 FrameDelay);
     void StartShake(Int16 Duration, UInt8 Frequency, UInt32 DelayAfterThisOne);

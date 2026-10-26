@@ -87,7 +87,7 @@ private:
 public:
     static void Initialise();
     static void Shutdown();
-    static bool IsCutsceneLoaded();
+    static bool IsCutsceneLoaded() { return ms_cutsceneLoadStatus == 2; }
     static bool IsCutsceneRunning() { return ms_running; }
     static void LoadCutsceneData(const char *pName);
     static void AppendToNextCutscene(const char *pModelName, const char *pAnimName);
