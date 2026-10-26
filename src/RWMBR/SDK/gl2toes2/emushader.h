@@ -19,6 +19,7 @@ protected:
 public:
     static void SetCustomShader(EmuShader *with) { curCustomShader = with; }
     static void RecompileShaders();
+    static void AssignShader(bool hasNormals);
     EmuShader(const char *, const char *);
     RQShader *GetShader() const { return shader; }
     ~EmuShader();

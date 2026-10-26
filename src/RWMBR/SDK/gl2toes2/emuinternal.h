@@ -4,6 +4,7 @@
 #include "glinterface.h"
 #include "stubbedgl.h"
 #include "../../../OSWrapper/arch64define.h"
+#include "../rq/RenderQueue.h"
 
 class EmuShader;
 class RQMatrix;
@@ -12,6 +13,7 @@ class RQMatrix;
 extern unsigned int curShaderStateFlags;  // ImplState.cpp
 extern EmuShader *curAssignedShader;  // ImplShader.cpp
 RQMatrix *GetCurrentTextureMatrix();  // EmuMatrices.cpp
+int emu_IsAltRenderTarget();  // EmuRenderTarget.cpp
 GLboolean emu_IsAltDrawing();  // EmuRenderTarget.cpp
 void emu_FlushAltRenderTarget();  // EmuRenderTarget.cpp
 void emu_ArraysReset();  // ImplArrays.cpp
@@ -41,6 +43,8 @@ void emu_glScalef(GLfloat x, GLfloat y, GLfloat z);  // EmuMatrices.cpp
 void emu_glScaled(GLdouble x, GLdouble y, GLdouble z);  // EmuMatrices.cpp
 void emu_glTranslated(GLdouble x, GLdouble y, GLdouble z);  // EmuMatrices.cpp
 void emu_glMultMatrixf(const GLfloat *m);  // EmuMatrices.cpp
+void emu_glRotatef(GLfloat angle, GLfloat x, GLfloat y, GLfloat z);  // EmuMatrices.cpp
+void emu_glTranslatef(GLfloat x, GLfloat y, GLfloat z);  // EmuMatrices.cpp
 void emu_ArraysDrawCurrent(GLenum mode);  // ImplArrays.cpp
 void emu_SetSecondVertexColor(GLboolean enabled, GLfloat interpAmt);  // EmuCustomShader.cpp
 void emu_SetEnvMap(void *texture, float coefficient, int mode);  // ImplEnvMap.cpp
@@ -57,9 +61,52 @@ void emu_glEnd();  // EmuImmRendering.cpp
 void emu_glColor4ubv(const GLubyte *v);  // EmuImmRendering.cpp
 void emu_glTexCoord2fv(const GLfloat *v);  // EmuImmRendering.cpp
 void emu_glVertex3fv(const GLfloat *v);  // EmuImmRendering.cpp
+void emu_glVertex3f(GLfloat x, GLfloat y, GLfloat z);  // EmuImmRendering.cpp
+void emu_glTexCoord2f(GLfloat s, GLfloat t);  // EmuImmRendering.cpp
+void emu_CustomShaderSet(GLvoid *withShader);  // EmuCustomShader.cpp
+void emu_CustomShaderUniform(GLvoid *withShader, unsigned int id, int numFloats,
+                             GLfloat *floatData);  // EmuCustomShader.cpp
+GLvoid *emu_CustomShaderCreate(const char *pixelCode, const char *vertexCode);  // EmuCustomShader.cpp
+void emu_CustomShaderDelete(GLvoid *toDelete);  // EmuCustomShader.cpp
 GLboolean emu_ArraysGetShareResource();  // ImplArrays.cpp
 void emu_SetTextureMatrixEnabled(float *values, GLboolean with);  // EmuCustomShader.cpp
 extern bool emu_InternalBlendEnabled;  // ImplInternal.cpp
+
+extern unsigned int curEmulatorStateFlags;  // ImplState.cpp
+RQVertexAttributeFormat GLTypeToRQ(GLenum type);  // EmuImmRendering.cpp
+RQMatrix *GetCurrentObjectMatrix();  // EmuMatrices.cpp
+RQMatrix *GetCurrentViewMatrix();  // EmuMatrices.cpp
+RQMatrix *GetCurrentProjectionMatrix();  // EmuMatrices.cpp
+
+// Queues a render queue command with one value: the DWARF has the value as a `const` local `send` in a block of
+// its own wherever this is used. The macro's name is ours (unconfirmed)
+#define EMU_QUEUE1(cmd, type, value) \
+    renderQueue->QueueCommand(cmd); \
+    { \
+        const type send = value; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
+    renderQueue->ApplyQueued();
+
+// inline (emuinternal.h lines 12 and 19 in the DWARF); the bodies are from their users (emu_glEnable, emu_glDisable;
+// the DWARF has no emu_InternalGetBlend inlined there, so the check is inside)
+inline void emu_InternalEnableBlend()
+{
+    if (!emu_InternalBlendEnabled)
+    {
+        EMU_QUEUE1(rqEnableBlend, unsigned int, 1)
+        emu_InternalBlendEnabled = true;
+    }
+}
+
+inline void emu_InternalDisableBlend()
+{
+    if (emu_InternalBlendEnabled)
+    {
+        EMU_QUEUE1(rqEnableBlend, unsigned int, 0)
+        emu_InternalBlendEnabled = false;
+    }
+}
 
 // inline (emuinternal.h line 26 in the DWARF); the body is from its users (RxOpenGLMeshInstanceData::DrawStored)
 inline bool emu_InternalGetBlend()

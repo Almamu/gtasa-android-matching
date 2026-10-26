@@ -10,3 +10,8 @@ A switch lowered to compares (no jump table) puts its pool the other way round: 
 `CTaskComplexFollowLeaderInFormation::CreateNextSubTask` matched once `TASK_COMPLEX_LEAVE_CAR` came before
 `TASK_SIMPLE_PAUSE` in the source.
 
+The case order also decides the order of a small compare chain (reversed: `emu_glGetFloatv` compares
+`GL_MODELVIEW_MATRIX` first because it's the last case) and which return blocks get tail-merged
+(`emu_glIsEnabled`). With 5–7 case groups, trying every order is quicker than reasoning: write one file per
+permutation of the case groups and run `tools/funcdiff.py -f` on each in parallel (5040 orders take about a minute).
+`EmuRenderState.cpp`'s four functions and `GetMaterialParameter` (`EmuLighting.cpp`) matched this way.

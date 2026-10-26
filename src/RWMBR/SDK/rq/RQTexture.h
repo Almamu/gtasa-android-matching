@@ -85,7 +85,7 @@ public:
     void GetMipDimensions(unsigned int mipLevel, int &x, int &y) const;
     unsigned int GetMipSize(unsigned int mipLevel) const;
     unsigned int GetNumComponents() const;
-    static RQTexture *GetSelected(unsigned int index);
+    static RQTexture *GetSelected(unsigned int index) { return selected[index]; }
     virtual void SetAniso(RQAnisoMode withAniso);  // vtable 2
     virtual void SetWrap(RQWrapMode x, RQWrapMode y);  // vtable 3
     virtual void SetMipMode(RQMipMode mode);  // vtable 4
