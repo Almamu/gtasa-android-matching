@@ -54,3 +54,6 @@ void *_rwColorClose(void *instance, RwInt32 offset, RwInt32 size);
 #define RwRGBARealAdd(o, a, b) \
     ((o)->red = (((a)->red) + ((b)->red))), ((o)->green = (((a)->green) + ((b)->green))), \
         ((o)->blue = (((a)->blue) + ((b)->blue))), ((o)->alpha = (((a)->alpha) + ((b)->alpha)))
+#define RwRGBARealSub(o, a, b) \
+    ((o)->red = (((a)->red) - ((b)->red))), ((o)->green = (((a)->green) - ((b)->green))), \
+        ((o)->blue = (((a)->blue) - ((b)->blue))), ((o)->alpha = (((a)->alpha) - ((b)->alpha)))
