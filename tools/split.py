@@ -727,6 +727,29 @@ class Splitter:
             pos = nxt
         return True
 
+    def merged_constants(self):
+        """.rodata addresses that code of an object other than their owner addresses PC-relatively. Objects can't
+        address each other's local constants: these are 16-byte constants ld merged across objects
+        (.rodata.cst16), dropping the copy of every object but the first (EmuRenderTarget.cpp's {0, 0, 0, 1} is
+        barstate.o's, RQES2ATCConversion.cpp's lut DXTTextureSwizzler.o's)."""
+        if not hasattr(self, "_merged_constants"):
+            m = self.m
+            self._merged_constants = {t for lit, t, _ in elfmodel.pc_refs(m)
+                                      if (sec := m.section_of(t)) is not None and sec.name == ".rodata"
+                                      and m.owner(lit) != m.owner(t)}
+        return self._merged_constants
+
+    def constant_pool_size(self, start, end, data):
+        """The size of a .rodata input section as clang's .rodata.cst16, or None (see is_constant_pool_section). The
+        zeros after the last constant can go only if the next section's alignment puts them back."""
+        n = len(data) // 16 * 16
+        if data[n:].strip(b"\0"):
+            return None
+        nxt = max(self.section_align.get(end, 1), self.input_align(".rodata", end))
+        if n != len(data) and -(start + n) % nxt != len(data) - n:
+            return None
+        return n if self.is_constant_pool_section(start, start + n, bytes(data[:n])) else None
+
     def is_constant_pool_section(self, start, end, data):
         """Whether an input section of .rodata was clang's .rodata.cst16: 16-byte constants (a local array's
         initializer, copied with vld1), 8-aligned, each one once, no symbol inside. ld merged these across objects,
@@ -739,7 +762,15 @@ class Splitter:
             self.rodata_symbols = sorted(s.value for s in self.m.symtab if isinstance(s.shndx, int)
                                          and self.section_name.get(s.shndx) == ".rodata" and not s.name.startswith("$"))
         i = bisect.bisect_left(self.rodata_symbols, start)
-        if i < len(self.rodata_symbols) and self.rodata_symbols[i] < end:
+        inside = []
+        while i < len(self.rodata_symbols) and self.rodata_symbols[i] < end:
+            inside.append(self.rodata_symbols[i])
+            i += 1
+        # a named constant (a static const table) can share the pool, as an entry of its own: barstate.o's cModes
+        # sits before the {0, 0, 0, 1} EmuRenderTarget.cpp's code addresses. Only where such a cross-object
+        # reference proves the range was a pool
+        merged = any(start <= v < end for v in self.merged_constants())
+        if inside and not (merged and all((v - start) % 16 == 0 for v in inside)):
             return False
         entries = [bytes(data[k:k + 16]) for k in range(0, len(data), 16)]
         return len(set(entries)) == len(entries)
@@ -792,10 +823,13 @@ class Splitter:
                 # the same for clang's .rodata.str1.8: ld merged them too, each string padded to the alignment
                 secname, flags = ".rodata.str1.8", flags | elfwriter.SHF_MERGE | elfwriter.SHF_STRINGS
                 data, size, entsize, align = strings, len(strings), 1, 8
-            elif name == ".rodata" and not group and self.is_constant_pool_section(start, end, data):
-                # clang's .rodata.cst16, merged by ld like the string literals
+            elif name == ".rodata" and not group and (n := self.constant_pool_size(start, end, data)):
+                # clang's .rodata.cst16, merged by ld like the string literals (in classes of equal alignment). clang
+                # aligns a float constant copied with vld1 to 8, an integer table to 4: ld only merged the original's
+                # tables with tables
+                words = struct.unpack(f"<{n // 4}I", bytes(data[:n]))
                 secname, flags = ".rodata.cst16", flags | elfwriter.SHF_MERGE
-                entsize, align = 16, 8
+                data, size, entsize, align = bytes(data[:n]), n, 16, 4 if any(words) and all(x < 0x10000 for x in words) else 8
             sec = w.section(secname, typ, flags, data, size=size, align=align, entsize=entsize)
             if group:
                 group.group[2].append(sec)

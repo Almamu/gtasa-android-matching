@@ -245,6 +245,20 @@ when the file doesn't match.
   8-aligned, symbol-less, with distinct entries (12 pieces). `lights.cpp`'s `{0, 0, 1, 1}` now merges into
   `WidgetListShop.o`'s copy as it did in the original. **Unconfirmed** for larger pools: a bigger symbol-less run
   is treated as a table.
+  Refined 2026-10-30, so that units whose constants ld merged into another object's build from source:
+  - **Trailing padding:** a pool followed by zeros the next section's alignment puts back keeps only its constants
+    (`EmuRenderTarget.o`'s `{1, 1, 1, 1}` is followed by 8 bytes before `ImplArrays.o`'s 16-aligned table).
+  - **Named entries:** a pool may hold a named `static const` table as an entry of its own (at a 16-byte boundary),
+    but only where another object's code addresses a constant in the range, which proves the range was a pool
+    (objects can't otherwise address each other's local constants: `elfmodel.pc_refs`). `barstate.o`'s pool is
+    `cModes` followed by the `{0, 0, 0, 1}` that `EmuRenderTarget.cpp`'s code addresses; in the original the
+    latter's own copy was merged away. The pool has a single `$d` (ld puts one at each input section), which is what
+    rules out a separate `.rodata` plus `.rodata.cst16`: written that way the relink gains a `$d`.
+  - **Alignment:** ld merges only within a class of equal entry size, flags and alignment. clang aligns a float
+    constant copied with `vld1` to 8 and an integer table to 4, so a pool whose words are all small integers is
+    written 4-aligned, the others 8-aligned. `RQES2ATCConversion.cpp`'s `lut` (a 4-aligned `u32[4]`) now merges into
+    `DXTTextureSwizzler.o`'s identical table as in the original. **Unconfirmed** for a table of large integers or
+    shorts (written 8-aligned).
 - Data ownership is exact where the original's input sections are known (everything but `.bss`) up to the ambiguous
   cases above; `.bss` ranges are approximate between anchors. That matters once an object is decompiled, since its
   piece's data must be exactly its own.
