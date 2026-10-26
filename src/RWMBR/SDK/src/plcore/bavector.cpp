@@ -1,0 +1,405 @@
+#include "bavector.h"
+#include "baerr.h"
+#include "balibtyp.h"
+#include "batype.h"
+#include "rwdbgerr.h"
+
+#include <math.h>
+
+#define RWVECTORGLOBAL(var) (RWPLUGINOFFSET(rwVectorGlobals, RwEngineInstance, vectorModule.globalsOffset)->var)
+
+static RwModuleInfo vectorModule;
+
+static void SqrtTableDestroy()
+{
+    if (RWVECTORGLOBAL(SqrtTab))
+    {
+        RwFree(RWVECTORGLOBAL(SqrtTab));
+        RWVECTORGLOBAL(SqrtTab) = NULL;
+    }
+}
+
+static RwBool SqrtTableCreate()
+{
+    RwUInt32 i;
+    RwSplitBits *SqrtTab2to4;
+    RwSplitBits *SqrtTab1to2;
+    RwSplitBits spIn, spOut;
+
+    SqrtTab2to4 = (RwSplitBits *)RwMalloc(4096 * sizeof(RwSplitBits), rwMEMHINTDUR_GLOBAL);
+
+    if (!SqrtTab2to4)
+    {
+        RWERROR((E_RW_NOMEM, 4096 * sizeof(RwSplitBits)));
+        return FALSE;
+    }
+
+    SqrtTab1to2 = &SqrtTab2to4[2048];
+
+    spIn.nReal = 1.0f;
+
+    for (i = 0; i < 2048; i++)
+    {
+        spOut.nReal = (RwReal)sqrtf(spIn.nReal);
+        spOut.nInt -= 0x1FC00000;
+        SqrtTab1to2[i].nInt = spOut.nInt;
+        spIn.nInt += 0x1000;
+    }
+
+    for (i = 0; i < 2048; i++)
+    {
+        spOut.nReal = (RwReal)sqrtf(spIn.nReal);
+        spOut.nInt -= 0x20000000;
+        SqrtTab2to4[i].nInt = spOut.nInt;
+        spIn.nInt += 0x1000;
+    }
+
+    RWVECTORGLOBAL(SqrtTab) = SqrtTab2to4;
+
+    return TRUE;
+}
+
+static void InvSqrtTableDestroy()
+{
+    if (RWVECTORGLOBAL(InvSqrtTab))
+    {
+        RwFree(RWVECTORGLOBAL(InvSqrtTab));
+        RWVECTORGLOBAL(InvSqrtTab) = NULL;
+    }
+}
+
+static RwBool InvSqrtTableCreate()
+{
+    RwUInt32 i;
+    RwSplitBits *InvSqrtTab1to2;
+    RwSplitBits *InvSqrtTab2to4;
+    RwSplitBits spIn, spOut;
+
+    InvSqrtTab2to4 = (RwSplitBits *)RwMalloc(4096 * sizeof(RwSplitBits), rwMEMHINTDUR_GLOBAL);
+
+    if (!InvSqrtTab2to4)
+    {
+        RWERROR((E_RW_NOMEM, 4096 * sizeof(RwSplitBits)));
+        return FALSE;
+    }
+
+    InvSqrtTab1to2 = &InvSqrtTab2to4[2048];
+
+    spIn.nReal = 1.0f;
+
+    for (i = 0; i < 2048; i++)
+    {
+        spOut.nReal = (RwReal)(1.0f / sqrtf(spIn.nReal));
+        spOut.nInt -= 0x20000000;
+        InvSqrtTab1to2[i].nInt = spOut.nInt;
+        spIn.nInt += 0x1000;
+    }
+
+    for (i = 0; i < 2048; i++)
+    {
+        spOut.nReal = (RwReal)(1.0f / sqrtf(spIn.nReal));
+        spOut.nInt -= 0x1FC00000;
+        InvSqrtTab2to4[i].nInt = spOut.nInt;
+        spIn.nInt += 0x1000;
+    }
+
+    RWVECTORGLOBAL(InvSqrtTab) = InvSqrtTab2to4;
+
+    return TRUE;
+}
+
+static RwV3d *VectorMultPoints(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32 numPoints, const RwMatrix *matrix)
+{
+    RwV3d *cachedOut = pointsOut;
+
+    while (numPoints-- > 0)
+    {
+        RwReal scale;
+        RwReal imageX, imageY, imageZ;
+
+        imageX = pointsIn->x * matrix->right.x + pointsIn->y * matrix->up.x + pointsIn->z * matrix->at.x;
+        imageY = pointsIn->x * matrix->right.y + pointsIn->y * matrix->up.y + pointsIn->z * matrix->at.y;
+        imageZ = pointsIn->x * matrix->right.z + pointsIn->y * matrix->up.z + pointsIn->z * matrix->at.z;
+
+        pointsOut->x = imageX + matrix->pos.x;
+        pointsOut->y = imageY + matrix->pos.y;
+        pointsOut->z = imageZ + matrix->pos.z;
+
+        pointsIn++;
+        pointsOut++;
+    }
+
+    return cachedOut;
+}
+
+static RwV3d *VectorMultPoint(RwV3d *pointOut, const RwV3d *pointIn, const RwMatrix *matrix)
+{
+    RwReal scale;
+    RwReal imageX;
+    RwReal imageY;
+    RwReal imageZ;
+
+    imageX = pointIn->x * matrix->right.x + pointIn->y * matrix->up.x + pointIn->z * matrix->at.x;
+    imageY = pointIn->x * matrix->right.y + pointIn->y * matrix->up.y + pointIn->z * matrix->at.y;
+    imageZ = pointIn->x * matrix->right.z + pointIn->y * matrix->up.z + pointIn->z * matrix->at.z;
+
+    pointOut->x = imageX + matrix->pos.x;
+    pointOut->y = imageY + matrix->pos.y;
+    pointOut->z = imageZ + matrix->pos.z;
+
+    return pointOut;
+}
+
+static RwV3d *VectorMultVectors(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32 numPoints, const RwMatrix *matrix)
+{
+    RwV3d *cachedOut = pointsOut;
+
+    while (numPoints-- > 0)
+    {
+        RwReal scale;
+        RwReal imageX, imageY, imageZ;
+
+        imageX = pointsIn->x * matrix->right.x + pointsIn->y * matrix->up.x;
+        imageY = pointsIn->x * matrix->right.y + pointsIn->y * matrix->up.y;
+        imageZ = pointsIn->x * matrix->right.z + pointsIn->y * matrix->up.z;
+        scale = pointsIn->z;
+
+        pointsOut->x = imageX + scale * matrix->at.x;
+        pointsOut->y = imageY + scale * matrix->at.y;
+        pointsOut->z = imageZ + scale * matrix->at.z;
+
+        pointsIn++;
+        pointsOut++;
+    }
+
+    return cachedOut;
+}
+
+static RwV3d *VectorMultVector(RwV3d *pointOut, const RwV3d *pointIn, const RwMatrix *matrix)
+{
+    RwReal scale;
+    RwReal imageX;
+    RwReal imageY;
+    RwReal imageZ;
+
+    imageX = pointIn->x * matrix->right.x + pointIn->y * matrix->up.x;
+    imageY = pointIn->x * matrix->right.y + pointIn->y * matrix->up.y;
+    imageZ = pointIn->x * matrix->right.z + pointIn->y * matrix->up.z;
+    scale = pointIn->z;
+
+    pointOut->x = imageX + scale * matrix->at.x;
+    pointOut->y = imageY + scale * matrix->at.y;
+    pointOut->z = imageZ + scale * matrix->at.z;
+
+    return pointOut;
+}
+
+RwBool _rwVectorSetMultFn(rwVectorMultFn multPoint, rwVectorsMultFn multPoints, rwVectorMultFn multVector,
+                          rwVectorsMultFn multVectors)
+{
+    if (!multPoint)
+    {
+        multPoint = VectorMultPoint;
+    }
+    if (!multPoints)
+    {
+        multPoints = VectorMultPoints;
+    }
+    if (!multVector)
+    {
+        multVector = VectorMultVector;
+    }
+    if (!multVectors)
+    {
+        multVectors = VectorMultVectors;
+    }
+
+    RWVECTORGLOBAL(multPoint) = multPoint;
+    RWVECTORGLOBAL(multPoints) = multPoints;
+    RWVECTORGLOBAL(multVector) = multVector;
+    RWVECTORGLOBAL(multVectors) = multVectors;
+
+    return TRUE;
+}
+
+RwReal _rwV3dNormalize(RwV3d *out, const RwV3d *in)
+{
+    RwReal recip;
+
+    {
+        RwReal length2 = RwV3dDotProduct(in, in);
+        recip = _rwInvSqrt(length2);
+    }
+
+    RwV3dScale(out, in, recip);
+
+    return recip;
+}
+
+RwReal RwV3dNormalize(RwV3d *out, const RwV3d *in)
+{
+    RwReal length;
+
+    {
+        RwReal length2 = RwV3dDotProduct(in, in), recip;
+        {
+            RwReal _tmp = length2;
+            length = _rwSqrt(_tmp);
+            recip = _rwInvSqrt(_tmp);
+        }
+        RwV3dScale(out, in, recip);
+    }
+
+    if (!(length > 0))
+    {
+        RWERROR((E_RW_ZEROLENGTH));
+    }
+
+    return length;
+}
+
+RwReal RwV3dLength(const RwV3d *in)
+{
+    RwReal length;
+
+    length = _rwSqrt(RwV3dDotProduct(in, in));
+
+    return length;
+}
+
+RwReal _rwSqrt(const RwReal num)
+{
+    RwSplitBits result;
+
+    result.nReal = num;
+
+    if (result.nInt)
+    {
+        const RwSplitBits *const SqrtTab = RWVECTORGLOBAL(SqrtTab);
+
+        result.nInt += 1 << 11;
+        result.nInt = SqrtTab[(result.nUInt >> 12) & 0xFFF].nInt + ((result.nUInt >> 1) & 0x3FC00000);
+    }
+    else
+    {
+        return 0.0f;
+    }
+
+    return result.nReal;
+}
+
+RwReal _rwInvSqrt(const RwReal num)
+{
+    RwSplitBits result;
+
+    result.nReal = num;
+
+    if (result.nInt)
+    {
+        const RwSplitBits *const InvSqrtTab = RWVECTORGLOBAL(InvSqrtTab);
+
+        result.nInt += 1 << 11;
+        result.nInt = InvSqrtTab[(result.nUInt >> 12) & 0xFFF].nInt + ((~result.nUInt >> 1) & 0x3FC00000);
+    }
+    else
+    {
+        return 0.0f;
+    }
+
+    return result.nReal;
+}
+
+RwReal RwV2dLength(const RwV2d *in)
+{
+    RwReal length;
+
+    length = _rwSqrt(in->x * in->x + in->y * in->y);
+
+    return length;
+}
+
+RwReal RwV2dNormalize(RwV2d *out, const RwV2d *in)
+{
+    RwReal length;
+
+    {
+        RwReal length2 = in->x * in->x + in->y * in->y, recip;
+        {
+            RwReal _tmp = length2;
+            length = _rwSqrt(_tmp);
+            recip = _rwInvSqrt(_tmp);
+        }
+        out->x = in->x * recip;
+        out->y = in->y * recip;
+    }
+
+    if (!(length > 0))
+    {
+        RWERROR((E_RW_ZEROLENGTH));
+    }
+
+    return length;
+}
+
+RwV3d *RwV3dTransformPoint(RwV3d *pointOut, const RwV3d *pointIn, const RwMatrix *matrix)
+{
+    RWVECTORGLOBAL(multPoint)(pointOut, pointIn, matrix);
+
+    return pointOut;
+}
+
+RwV3d *RwV3dTransformPoints(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32 numPoints, const RwMatrix *matrix)
+{
+    {
+        const RwV3d *__pntsIn = pointsIn;
+        const RwMatrix *__matrix = matrix;
+        RWVECTORGLOBAL(multPoints)(pointsOut, __pntsIn, numPoints, __matrix);
+    }
+
+    return pointsOut;
+}
+
+RwV3d *RwV3dTransformVector(RwV3d *vectorOut, const RwV3d *vectorIn, const RwMatrix *matrix)
+{
+    RWVECTORGLOBAL(multVector)(vectorOut, vectorIn, matrix);
+
+    return vectorOut;
+}
+
+RwV3d *RwV3dTransformVectors(RwV3d *vectorsOut, const RwV3d *vectorsIn, RwInt32 numPoints, const RwMatrix *matrix)
+{
+    RWVECTORGLOBAL(multVectors)(vectorsOut, vectorsIn, numPoints, matrix);
+
+    return vectorsOut;
+}
+
+void *_rwVectorClose(void *instance, RwInt32 offset, RwInt32 size)
+{
+    InvSqrtTableDestroy();
+    SqrtTableDestroy();
+
+    vectorModule.numInstances--;
+
+    return instance;
+}
+
+void *_rwVectorOpen(void *instance, RwInt32 offset, RwInt32 size)
+{
+    vectorModule.globalsOffset = offset;
+
+    _rwVectorSetMultFn(NULL, NULL, NULL, NULL);
+
+    if (!SqrtTableCreate())
+    {
+        return NULL;
+    }
+
+    if (!InvSqrtTableCreate())
+    {
+        return NULL;
+    }
+
+    vectorModule.numInstances++;
+
+    return instance;
+}
