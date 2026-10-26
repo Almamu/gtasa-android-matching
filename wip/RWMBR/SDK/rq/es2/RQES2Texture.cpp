@@ -1,22 +1,19 @@
-// RQES2Texture.cpp: a partial draft. Of the 26 functions drafted, 25 match (the resource pool, es2TexPool and its
-// static initializer, ES2InitTextures, RQ_Command_rqCleanup, GetES2TargetFormat, every ES2Texture method (the
-// original's COMDAT copies), RQTexture::Create and Delete, the texture commands and both RQRenderTarget::Create).
-// Left:
-// - RQ_Command_rqTextureMip: 476 bytes against 480. The original keeps the final `useData != imgData` test (and
-//   free) on the uncompressed path too (`mov r4, r8; cmp r8, r4`, tail-duplicated); ours threads that path straight
-//   to the return. Register allocation differs from the start because of it.
-// - Not drafted yet: RQRenderTarget::Select and Delete and the target commands (rqTargetCreate, rqTargetSelect,
-//   rqTargetDelete, rqTargetViewport, rqTargetScissor, rqTargetClear), from 0xc38 in the piece. currentTarget,
-//   curClearColor/Depth/Stencil and ES2RenderTarget::backBuffer are theirs.
+// RQES2Texture.cpp: the whole unit is written; 33 of 34 functions match. Left:
+// - RQ_Command_rqTextureMip: 476 bytes against 480. The original keeps the final `imgData != queueData` test (and
+//   free) on the uncompressed (glTexImage2D) path too, as `mov r4, r8; cmp r8, r4; beq`; ours threads that path
+//   straight to the return, and register allocation differs from the start (imgData in r9 rather than r8). Tried:
+//   the compressed branch first (the DWARF's line order: 479, 482-516, then 519), a separate `useData` copy instead
+//   of reassigning imgData (the DWARF has imgData and queueData, no third pointer).
 // The data (formatTable, curActiveTexture 0xff, boundTextures all -1, backBuffer -1, curClearDepth -1.0f,
-// curClearStencil -1, and es2TexPool, activeTextures, currentTarget, curClearColor in .bss) is written out but not
-// checked against the piece yet.
+// curClearStencil -1, es2TexPool, activeTextures, currentTarget, curClearColor) isn't checked against the piece yet;
+// check it with `make` once the unit moves to src/.
 #include <stdlib.h>
 #include "RQES2.h"
 #include "../RQTexture.h"
 #include "../RQRenderTarget.h"
 #include "../RQVector.h"
 #include "../../../../OSWrapper/OS_BASE/LIB/LIBArray.h"
+#include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 
 // defined in src/texdb/batexdb_runtime.cpp
 bool IsLowSpecDevice();
@@ -43,11 +40,7 @@ public:
     int curSize;
 
 public:
-    ES2ResourceContainer(unsigned int maxSize)
-        : maxUnusedSize(maxSize),
-          curSize(0)
-    {
-    }
+    ES2ResourceContainer(unsigned int maxSize);
     GLuint GetResource(unsigned int size);
     void PutResource(GLuint id, unsigned int size);
     void Cleanup();
@@ -120,6 +113,12 @@ void ES2ResourceContainer::Cleanup()
     for (unsigned int i = 0; i < availableResources.n(); i++)
         DeleteResource(availableResources[i].id);
     availableResources.Clear();
+}
+
+ES2ResourceContainer::ES2ResourceContainer(unsigned int maxSize)
+    : maxUnusedSize(maxSize),
+      curSize(0)
+{
 }
 
 ES2TextureContainer es2TexPool;
@@ -435,38 +434,33 @@ void RQ_Command_rqTextureMip(char *&qData)
     if (dataSize)
         imgData = RQ_GetDataQueue(qData, size);
     else
-    {
-        const void *queueData = RQ_PopFromQueueAligned<const void *>(qData);
-        imgData = queueData;
-    }
+        imgData = RQ_PopFromQueueAligned<const void *>(qData);
     ES2Texture::BindTexture(tex->texID, 5, true);
+    const void *queueData = imgData;
     unsigned int physX = RQMax(tex->GetWidth() >> level, 1u);
     unsigned int physY = RQMax(tex->GetHeight() >> level, 1u);
     ES2TexFormatInfo info = formatTable[tex->GetFormat()];
-    void *useData = (void *)imgData;
-    if (!info.isCompressed)
-        glTexImage2D(GL_TEXTURE_2D, level, info.format, physX, physY, 0, info.format, info.type, useData);
-    else
+    if (info.isCompressed)
     {
         if (RQHasCap(RQC_ATC))
         {
             switch (tex->GetFormat())
             {
             case TF_DXT1:
-                ATCConvertFromDXT1(physX, physY, useData);
+                ATCConvertFromDXT1(physX, physY, (void *)imgData);
                 info.type = 0x8c92;
                 break;
             case TF_DXT1A:
-                useData = ATCConvertFromDXT1A(physX, physY, useData);
+                imgData = ATCConvertFromDXT1A(physX, physY, (void *)imgData);
                 size *= 2;
                 info.type = 0x8c93;
                 break;
             case TF_DXT3:
-                ATCConvertFromDXT3(physX, physY, useData);
+                ATCConvertFromDXT3(physX, physY, (void *)imgData);
                 info.type = 0x8c93;
                 break;
             case TF_DXT5:
-                ATCConvertFromDXT5(physX, physY, useData);
+                ATCConvertFromDXT5(physX, physY, (void *)imgData);
                 info.type = 0x87ee;
                 break;
             default:
@@ -474,7 +468,7 @@ void RQ_Command_rqTextureMip(char *&qData)
             }
         }
         if (!RQHasCap(RQC_DXT) && !RQHasCap(RQC_ATC) && tex->GetFormat() >= TF_DXT1 && tex->GetFormat() <= TF_DXT5)
-            wrapped_glCompressedTexImage2D(GL_TEXTURE_2D, level, info.type, physX, physY, size, useData);
+            wrapped_glCompressedTexImage2D(GL_TEXTURE_2D, level, info.type, physX, physY, size, imgData);
         else
         {
             if (info.type == 0x8c02)
@@ -482,11 +476,13 @@ void RQ_Command_rqTextureMip(char *&qData)
                 int newSize = (RQMax((int)physX, 8) * RQMax((int)physY, 8) * 4 + 7) / 8;
                 size = newSize;
             }
-            glCompressedTexImage2D(GL_TEXTURE_2D, level, info.type, physX, physY, 0, size, useData);
+            glCompressedTexImage2D(GL_TEXTURE_2D, level, info.type, physX, physY, 0, size, imgData);
         }
     }
-    if (useData != imgData)
-        free(useData);
+    else
+        glTexImage2D(GL_TEXTURE_2D, level, info.format, physX, physY, 0, info.format, info.type, imgData);
+    if (imgData != queueData)
+        free((void *)imgData);
 }
 
 class ES2RenderTarget : public RQRenderTarget
@@ -514,13 +510,21 @@ public:
         sharedDepth = shared;
         targetTexture = new ES2Texture(this, width, height);
     }
+    static void ResolveBackBuffer()
+    {
+        if (backBuffer == (GLuint)-1)
+        {
+            GLuint currentBuffer;
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, (GLint *)&currentBuffer);
+            backBuffer = currentBuffer;
+        }
+    }
 };
 
 GLuint ES2RenderTarget::backBuffer = (GLuint)-1;
 static float curClearDepth = -1.0f;
 static int curClearStencil = -1;
 static ES2RenderTarget *currentTarget;
-static RQVector curClearColor(-1.0f, -1.0f, -1.0f, -1.0f);
 
 RQRenderTarget *RQRenderTarget::Create(unsigned int width, unsigned int height, RQTargetColorType colorType,
                                        RQTargetDepthType depthType)
@@ -546,4 +550,206 @@ RQRenderTarget *RQRenderTarget::Create(unsigned int width, unsigned int height, 
     }
     renderQueue->ApplyQueued();
     return ret;
+}
+
+void RQRenderTarget::Select(RQRenderTarget *toSelect, bool force)
+{
+    if (selected != toSelect || force)
+    {
+        selected = toSelect;
+        renderQueue->QueueCommand(rqTargetSelect);
+        {
+            const ES2RenderTarget *send = (ES2RenderTarget *)toSelect;
+            renderQueue->QueueData(&send, sizeof(send));
+        }
+        renderQueue->ApplyQueued();
+        if (toSelect && toSelect->GetWidth() == toSelect->GetHeight())
+        {
+            renderQueue->QueueCommand(rqDisableCull);
+            {
+                const unsigned int send = 1;
+                renderQueue->QueueData(&send, sizeof(send));
+            }
+            renderQueue->ApplyQueued();
+        }
+        else
+        {
+            renderQueue->QueueCommand(rqDisableCull);
+            {
+                const unsigned int send = 0;
+                renderQueue->QueueData(&send, sizeof(send));
+            }
+            renderQueue->ApplyQueued();
+        }
+    }
+}
+
+void RQRenderTarget::Delete(RQRenderTarget *toDelete)
+{
+    if (selected == toDelete)
+    {
+        renderQueue->QueueCommand(rqTargetSelect);
+        {
+            const ES2RenderTarget *send = NULL;
+            renderQueue->QueueData(&send, sizeof(send));
+        }
+        renderQueue->ApplyQueued();
+        selected = NULL;
+    }
+    renderQueue->QueueCommand(rqTargetDelete);
+    {
+        const ES2RenderTarget *send = (ES2RenderTarget *)toDelete;
+        renderQueue->QueueData(&send, sizeof(send));
+    }
+    renderQueue->ApplyQueued();
+}
+
+void RQ_Command_rqTargetCreate(char *&qData)
+{
+    ES2RenderTarget *target = RQ_PopFromQueue<ES2RenderTarget *>(qData);
+    ES2Texture *texture = (ES2Texture *)target->GetTexture();
+    const unsigned int width = texture->GetWidth();
+    const unsigned int height = texture->GetHeight();
+    ES2RenderTarget::ResolveBackBuffer();
+    GLuint currentBuffer;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, (GLint *)&currentBuffer);
+    if (!target->GetSharedDepth())
+    {
+        if (target->GetDepthType() != TDT_None)
+        {
+            glGenRenderbuffers(1, &target->depthBuffer);
+            glBindRenderbuffer(GL_RENDERBUFFER, target->depthBuffer);
+            switch (target->GetDepthType())
+            {
+            case TDT_LowAcc:
+                glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
+                break;
+            case TDT_HighAcc:
+                if (RQHasCap(RQC_NonLinearZ))
+                    glRenderbufferStorage(GL_RENDERBUFFER, 0x8e2c, width, height);
+                else if (RQHasCap(RQC_Depth24))
+                    glRenderbufferStorage(GL_RENDERBUFFER, 0x81a6, width, height);
+                else
+                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    glGenRenderbuffers(1, &target->colorBuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, target->colorBuffer);
+    if (target->GetColorType() == TCT_RGB_565 || !RQHasCap(RQC_RenderRGBA8))
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGB565, width, height);
+    else
+        glRenderbufferStorage(GL_RENDERBUFFER, 0x8058, width, height);
+    glGenFramebuffers(1, &target->frameBuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, target->colorBuffer);
+    if (target->GetSharedDepth())
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                                  ((ES2RenderTarget *)target->GetSharedDepth())->depthBuffer);
+    else if (target->GetDepthType() != TDT_None)
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target->depthBuffer);
+    glGenTextures(1, &texture->texID);
+    ES2Texture::BindTexture(texture->texID, 5, true);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (target->GetColorType() == TCT_RGB_565)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+    else
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture->texID, 0);
+    GLenum result = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, currentBuffer);
+}
+
+void RQ_Command_rqTargetSelect(char *&qData)
+{
+    ES2RenderTarget *target = RQ_PopFromQueue<ES2RenderTarget *>(qData);
+    currentTarget = target;
+    if (!target)
+    {
+        ES2RenderTarget::ResolveBackBuffer();
+        glBindFramebuffer(GL_FRAMEBUFFER, ES2RenderTarget::backBuffer);
+        glViewport(0, 0, OS_ScreenGetWidth(), OS_ScreenGetHeight());
+    }
+    else
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
+        glViewport(0, 0, target->GetWidth(), target->GetHeight());
+    }
+}
+
+void RQ_Command_rqTargetDelete(char *&qData)
+{
+    ES2RenderTarget *target = RQ_PopFromQueue<ES2RenderTarget *>(qData);
+    if (target->GetTexture())
+        delete target->GetTexture();
+    glDeleteFramebuffers(1, &target->frameBuffer);
+    glDeleteRenderbuffers(1, &target->colorBuffer);
+    glDeleteRenderbuffers(1, &target->depthBuffer);
+    delete target;
+}
+
+void RQ_Command_rqTargetViewport(char *&qData)
+{
+    int x = RQ_PopFromQueue<int>(qData);
+    int y = RQ_PopFromQueue<int>(qData);
+    unsigned int width = RQ_PopFromQueue<unsigned int>(qData);
+    unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
+    glViewport(x, y, width, height);
+}
+
+void RQ_Command_rqTargetScissor(char *&qData)
+{
+    int x = RQ_PopFromQueue<int>(qData);
+    int y = RQ_PopFromQueue<int>(qData);
+    unsigned int width = RQ_PopFromQueue<unsigned int>(qData);
+    unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
+    if (x + y + width + height == 0)
+    {
+        glDisable(GL_SCISSOR_TEST);
+        return;
+    }
+    int targetHeight;
+    if (currentTarget)
+        targetHeight = currentTarget->GetHeight();
+    else
+        targetHeight = OS_ScreenGetHeight();
+    glScissor(x, targetHeight - (y + height), width, height);
+    glEnable(GL_SCISSOR_TEST);
+}
+
+static RQVector curClearColor(-1.0f, -1.0f, -1.0f, -1.0f);
+
+void RQ_Command_rqTargetClear(char *&qData)
+{
+    unsigned int flags = RQ_PopFromQueue<unsigned int>(qData);
+    const RQVector *clearColor = RQ_GetFromQueue<RQVector>(qData);
+    float clearDepth = RQ_PopFromQueue<float>(qData);
+    int stencil = RQ_PopFromQueue<int>(qData);
+    if (*clearColor != curClearColor)
+    {
+        curClearColor = *clearColor;
+        glClearColor(clearColor->x, clearColor->y, clearColor->z, clearColor->w);
+    }
+    if (clearDepth != curClearDepth)
+    {
+        curClearDepth = clearDepth;
+        glClearDepthf(clearDepth);
+    }
+    if (stencil != curClearStencil)
+    {
+        curClearStencil = stencil;
+        glClearStencil(stencil);
+    }
+    unsigned int glFlags = 0;
+    glFlags |= (flags & 1) ? GL_COLOR_BUFFER_BIT : 0;
+    glFlags |= (flags & 2) ? GL_DEPTH_BUFFER_BIT : 0;
+    glFlags |= (flags & 4) ? GL_STENCIL_BUFFER_BIT : 0;
+    glClear(glFlags);
 }
