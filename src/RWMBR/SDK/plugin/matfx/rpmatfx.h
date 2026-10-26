@@ -17,3 +17,6 @@ RpMaterial *RpMatFXMaterialSetUVTransformMatrices(RpMaterial *material, RwMatrix
 RpMaterial *RpMatFXMaterialSetEffects(RpMaterial *material, RpMatFXMaterialFlags flags);
 RpMaterial *RpMatFXMaterialSetEnvMapFrame(RpMaterial *material, RwFrame *frame);
 RpMaterial *RpMatFXMaterialSetEnvMapCoefficient(RpMaterial *material, RwReal coef);
+RwStream *_rpMatFXStreamWriteTexture(RwStream *stream, const RwTexture *texture);
+RwStream *_rpMatFXStreamReadTexture(RwStream *stream, RwTexture **texture);
+RwUInt32 _rpMatFXStreamSizeTexture(const RwTexture *texture);

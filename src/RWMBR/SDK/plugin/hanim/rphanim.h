@@ -84,46 +84,15 @@ struct RpHAnimFrameExtension
 
 typedef RtAnimAnimation RpHAnimAnimation;
 
+// RenderWare's (defines, not in the DWARF)
+#define rwID_HANIMPLUGIN 0x11e
+#define rpHANIMSTREAMCURRENTVERSION 0x100
+#define rpHANIMSTDKEYFRAMETYPEID 0x1
+
 // functions (defined in rphanim.cpp)
-typedef struct FrameLinkToHierarchyData FrameLinkToHierarchyData;
-
-struct FrameLinkToHierarchyData
-{
-    RpHAnimHierarchy *pHierarchy;
-    RwInt32 id;
-};
-
 extern "C" RpHAnimAtomicGlobalVars RpHAnimAtomicGlobals;
 
-static RwFrame *HAnimFramesLinkToHierarchy(RwFrame *rootFrame, void *pData);
-
-static RwFrame *HAnimFrameLinkToHierarchy(RwFrame *rootFrame, void *pData);
-
-// static RwInt32 _rpHAnimHierarchyFreeListBlockSize;
-
-// static RwInt32 _rpHAnimHierarchyFreeListPreallocBlocks;
-
-// static RwFreeList _rpHAnimHierarchyFreeList;
-
 void RpHAnimHierarchySetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
-
-static void *HAnimOpen(void *instance, RwInt32 offset, RwInt32 size);
-
-static void *HAnimClose(void *instance, RwInt32 offset, RwInt32 size);
-
-static void *HAnimConstructor(void *object, RwInt32 offset, RwInt32 size);
-
-static void *HAnimDestructor(void *object, RwInt32 offset, RwInt32 size);
-
-static void *HAnimCopy(void *dstObject, const void *srcObject, RwInt32 offset, RwInt32 size);
-
-static RwStream *HAnimWrite(RwStream *stream, RwInt32 binaryLength, const void *object, RwInt32 offsetInObject,
-                            RwInt32 sizeInObject);
-
-static RwStream *HAnimRead(RwStream *stream, RwInt32 binaryLength, void *object, RwInt32 offsetInObject,
-                           RwInt32 sizeInObject);
-
-static RwInt32 HAnimSize(const void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
 
 RwBool RpHAnimPluginAttach();
 
@@ -158,9 +127,24 @@ RwInt32 RpHAnimFrameGetID(RwFrame *frame);
 
 RwInt32 RpHAnimIDGetIndex(RpHAnimHierarchy *hierarchy, RwInt32 ID);
 
-static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy);
-
 RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy);
+
+// functions (defined in stdkey_hanim.cpp)
+void RpHAnimKeyFrameApply(void *pMatrix, void *pVoidIFrame);
+
+void RpHAnimKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal time, void *customData);
+
+void RpHAnimKeyFrameBlend(void *pVoidOut, void *pVoidIn1, void *pVoidIn2, RwReal fAlpha);
+
+RtAnimAnimation *RpHAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *pAnimation);
+
+RwBool RpHAnimKeyFrameStreamWrite(const RtAnimAnimation *pAnimation, RwStream *stream);
+
+RwInt32 RpHAnimKeyFrameStreamGetSize(const RtAnimAnimation *animation);
+
+void RpHAnimKeyFrameMulRecip(void *pVoidFrame, void *pVoidStart);
+
+void RpHAnimKeyFrameAdd(void *pVoidOut, void *pVoidIn1, void *pVoidIn2);
 
 // RenderWare's node flags (defines, not in the DWARF); the values are the ones CHandObject::PreRender tests
 #define rpHANIMPOPPARENTMATRIX 0x01
