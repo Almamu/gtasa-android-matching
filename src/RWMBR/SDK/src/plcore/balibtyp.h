@@ -91,3 +91,10 @@ extern void *RwEngineInstance;
 
 // RenderWare's file system wrapper (a macro: not in the DWARF)
 #define RwFexist(_name) (RWSRCGLOBAL(fileFuncs).rwfexist(_name))
+#define RwFopen(_name, _mode) (RWSRCGLOBAL(fileFuncs).rwfopen(_name, _mode))
+#define RwFclose(_fptr) (RWSRCGLOBAL(fileFuncs).rwfclose(_fptr))
+#define RwFread(_addr, _size, _count, _fptr) (RWSRCGLOBAL(fileFuncs).rwfread(_addr, _size, _count, _fptr))
+#define RwFwrite(_addr, _size, _count, _fptr) (RWSRCGLOBAL(fileFuncs).rwfwrite(_addr, _size, _count, _fptr))
+#define RwFeof(_fptr) (RWSRCGLOBAL(fileFuncs).rwfeof(_fptr))
+#define RwFseek(_fptr, _offset, _origin) (RWSRCGLOBAL(fileFuncs).rwfseek(_fptr, _offset, _origin))
+#define RwFtell(_fptr) (RWSRCGLOBAL(fileFuncs).rwftell(_fptr))

@@ -4,7 +4,23 @@
 #include "../../os/mbr/ostypes.h"
 #include "bastream.h"
 
+typedef struct RwChunkHeaderInfo RwChunkHeaderInfo;
+
+struct RwChunkHeaderInfo
+{
+    RwUInt32 type;
+    RwUInt32 length;
+    RwUInt32 version;
+    RwUInt32 buildNum;
+    RwBool isComplex;
+};
+
 // defined in babinary.cpp
+RwStream *RwStreamWriteInt16(RwStream *stream, const RwInt16 *ints, RwUInt32 numBytes);
+RwStream *RwStreamReadInt16(RwStream *stream, RwInt16 *ints, RwUInt32 numBytes);
+RwStream *RwStreamReadChunkHeaderInfo(RwStream *stream, RwChunkHeaderInfo *chunkHeaderInfo);
+void *RwMemLittleEndian16(void *mem, RwUInt32 size);
+void *RwMemNative16(void *mem, RwUInt32 size);
 RwStream *RwStreamWriteReal(RwStream *stream, const RwReal *reals, RwUInt32 numBytes);
 RwStream *RwStreamWriteInt32(RwStream *stream, const RwInt32 *ints, RwUInt32 numBytes);
 RwStream *RwStreamReadReal(RwStream *stream, RwReal *reals, RwUInt32 numBytes);

@@ -72,15 +72,7 @@ void RwPluginRegistrySetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlock
 
 RwBool _rwPluginRegistryOpen();
 
-static void rwDestroyEntry(void *object, void *freelist);
-
 RwBool _rwPluginRegistryClose();
-
-static void *PluginDefaultConstructor(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
-
-static void *PluginDefaultDestructor(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
-
-static void *PluginDefaultCopy(void *dstObject, const void *srcObject, RwInt32 offsetInObject, RwInt32 sizeInObject);
 
 RwBool _rwPluginRegistrySetStaticPluginsSize(RwPluginRegistry *reg, RwInt32 size);
 
@@ -106,6 +98,8 @@ RwInt32 _rwPluginRegistryAddPlgnStrmlwysCB(RwPluginRegistry *reg, RwUInt32 plugi
 RwInt32 _rwPluginRegistryAddPlgnStrmRightsCB(RwPluginRegistry *reg, RwUInt32 pluginID,
                                              RwPluginDataChunkRightsCallBack rightsCB);
 const RwPluginRegistry *_rwPluginRegistryReadDataChunks(const RwPluginRegistry *reg, RwStream *stream, void *object);
+const RwPluginRegistry *_rwPluginRegistryInvokeRights(const RwPluginRegistry *reg, RwUInt32 id, void *obj,
+                                                      RwUInt32 extraData);
 RwInt32 _rwPluginRegistryGetSize(const RwPluginRegistry *reg, const void *object);
 const RwPluginRegistry *_rwPluginRegistryWriteDataChunks(const RwPluginRegistry *reg, RwStream *stream,
                                                          const void *object);

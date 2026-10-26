@@ -118,14 +118,6 @@ void *_rwStreamModuleOpen(void *instance, RwInt32 offset, RwInt32 size);
 
 void *_rwStreamModuleClose(void *instance, RwInt32 offset, RwInt32 size);
 
-static RwStream *StreamFileInitialize(RwStream *stream, const void *pData);
-
-static RwStream *StreamFileNameInitialize(RwStream *stream, RwStreamAccessType accessType, const void *pData);
-
-static RwStream *StreamMemoryInitialize(RwStream *stream, RwStreamAccessType accessType, const void *pData);
-
-static RwStream *StreamCustomInitialize(RwStream *stream, const void *pData);
-
 RwStream *_rwStreamInitialize(RwStream *stream, RwBool rwOwned, RwStreamType type, RwStreamAccessType accessType,
                               const void *pData);
 
