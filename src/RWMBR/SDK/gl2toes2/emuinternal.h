@@ -113,3 +113,17 @@ inline bool emu_InternalGetBlend()
 {
     return emu_InternalBlendEnabled;
 }
+
+// Queues a render queue command with two values, each a `const` local `send` in a block of its own (the DWARF has
+// both on the line of the use). The macro's name is ours (unconfirmed)
+#define EMU_QUEUE2(cmd, type1, value1, type2, value2) \
+    renderQueue->QueueCommand(cmd); \
+    { \
+        const type1 send = value1; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
+    { \
+        const type2 send = value2; \
+        renderQueue->QueueData(&send, sizeof(send)); \
+    } \
+    renderQueue->ApplyQueued();
