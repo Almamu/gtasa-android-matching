@@ -2,7 +2,7 @@
 // - DecodeDXTColorBlock (inline, emitted weak): 940 bytes against 874. Ours precomputes the dxtBlock + 4..7 and
 //   pixels + pitch * k addresses before the 3/4-colour split and keeps them on the stack (frame 0x24 against 0x18);
 //   the original recomputes them in the shared OR section. Writing the OR section's rows as (pixels + pitch * k)[x]
-//   took it from 1066 to 940; other address forms (both sections, x first, shifts, (dxtBlock + 4)[i]) didn't help,
+//   took it from 1066 to 940 (938 with the colour indices written mask-then-shift); other address forms (both sections, x first, shifts, (dxtBlock + 4)[i]) didn't help,
 //   nor if/else stores for the alpha section. The lines: colorTable[0..1] are 89-92 and 93-96 (one line per
 //   channel), the 4-colour mixes 99-106, the 3-colour mix one statement over 110-113, the alpha stores 121-139 and
 //   the ORs 142-160, one line per pixel.
@@ -107,24 +107,24 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
     }
 
     pixels[0] |= colorTable[dxtBlock[4] & 0x03];
-    pixels[1] |= colorTable[(dxtBlock[4] >> 2) & 0x03];
-    pixels[2] |= colorTable[(dxtBlock[4] >> 4) & 0x03];
-    pixels[3] |= colorTable[(dxtBlock[4] >> 6) & 0x03];
+    pixels[1] |= colorTable[(dxtBlock[4] & 0x0C) >> 2];
+    pixels[2] |= colorTable[(dxtBlock[4] & 0x30) >> 4];
+    pixels[3] |= colorTable[(dxtBlock[4] & 0xC0) >> 6];
 
     (pixels + pitch)[0] |= colorTable[dxtBlock[5] & 0x03];
-    (pixels + pitch)[1] |= colorTable[(dxtBlock[5] >> 2) & 0x03];
-    (pixels + pitch)[2] |= colorTable[(dxtBlock[5] >> 4) & 0x03];
-    (pixels + pitch)[3] |= colorTable[(dxtBlock[5] >> 6) & 0x03];
+    (pixels + pitch)[1] |= colorTable[(dxtBlock[5] & 0x0C) >> 2];
+    (pixels + pitch)[2] |= colorTable[(dxtBlock[5] & 0x30) >> 4];
+    (pixels + pitch)[3] |= colorTable[(dxtBlock[5] & 0xC0) >> 6];
 
     (pixels + pitch * 2)[0] |= colorTable[dxtBlock[6] & 0x03];
-    (pixels + pitch * 2)[1] |= colorTable[(dxtBlock[6] >> 2) & 0x03];
-    (pixels + pitch * 2)[2] |= colorTable[(dxtBlock[6] >> 4) & 0x03];
-    (pixels + pitch * 2)[3] |= colorTable[(dxtBlock[6] >> 6) & 0x03];
+    (pixels + pitch * 2)[1] |= colorTable[(dxtBlock[6] & 0x0C) >> 2];
+    (pixels + pitch * 2)[2] |= colorTable[(dxtBlock[6] & 0x30) >> 4];
+    (pixels + pitch * 2)[3] |= colorTable[(dxtBlock[6] & 0xC0) >> 6];
 
     (pixels + pitch * 3)[0] |= colorTable[dxtBlock[7] & 0x03];
-    (pixels + pitch * 3)[1] |= colorTable[(dxtBlock[7] >> 2) & 0x03];
-    (pixels + pitch * 3)[2] |= colorTable[(dxtBlock[7] >> 4) & 0x03];
-    (pixels + pitch * 3)[3] |= colorTable[(dxtBlock[7] >> 6) & 0x03];
+    (pixels + pitch * 3)[1] |= colorTable[(dxtBlock[7] & 0x0C) >> 2];
+    (pixels + pitch * 3)[2] |= colorTable[(dxtBlock[7] & 0x30) >> 4];
+    (pixels + pitch * 3)[3] |= colorTable[(dxtBlock[7] & 0xC0) >> 6];
 }
 
 RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat, RwUInt32 width, RwUInt32 height, RwUInt8 hasAlpha)
