@@ -5,7 +5,8 @@
 #   make compile    only compile the decompiled units into build/cc (needs src/ and the NDK, not the original)
 #   make diff       check the decompiled units' functions against the original's
 #   make fakematches  list the workarounds marked FAKEMATCH in src/
-#   make report     after the compare, write build/report.json for decompilati.onl (docs/progress-tracking.md)
+#   make report     after the compare, write build/report.json for decompilati.onl (docs/progress-tracking.md);
+#                   the wip/ drafts' functions that match count too
 #   make split      (re)write the pieces into build/split
 #   make clean      remove the build's objects and output (not the pieces)
 #
@@ -23,7 +24,7 @@ OUT   := build/libGTASA.so
 all: compare
 
 # per-unit rules; regenerated when the units or the set of source files change
-SOURCES := $(shell find src -type f 2>/dev/null | sort)
+SOURCES := $(shell find src wip -type f 2>/dev/null | sort)
 build/.sources: FORCE
 	@mkdir -p $(@D)
 	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
@@ -50,8 +51,12 @@ compare: $(OUT)
 	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt; exit 1; fi
 
 # progress for decompilati.onl; only meaningful once the compare passed, so it depends on it
-report: compare
-	$(PY) tools/report.py $(BIN) -o build/report.json --summary
+# the wip/ drafts' functions that match the original's (compiled with the rest by `make compile`)
+build/wip-matching.csv: build/units.mk $(WIP_OBJS) tools/funcdiff.py
+	$(PY) tools/funcdiff.py $(BIN) --matching build/wip.txt > $@
+
+report: compare build/wip-matching.csv
+	$(PY) tools/report.py $(BIN) -o build/report.json --wip-matching build/wip-matching.csv --summary
 
 # workarounds that match but probably aren't the original's code (docs/workflow.md)
 fakematches:
@@ -62,4 +67,4 @@ diff: build/units.mk $(DECOMPILED)
 	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt
 
 clean:
-	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/.sources $(OUT) $(OUT).map
+	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/wip.txt build/wip-matching.csv build/.sources $(OUT) $(OUT).map

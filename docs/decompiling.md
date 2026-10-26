@@ -271,7 +271,8 @@ IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-pri
 - **FAKEMATCH**: code that matches but probably isn't what the original said (a permuter-found order, an empty
   `__asm__` barrier, an odd copy) gets `// FAKEMATCH: <why>` and an issue labelled `cleanup`. `make fakematches`
   lists them.
-- **Not matching at all**: put the unit in `wip/` (not built) and say in the PR what's left. Or, if only one or two
+- **Not matching at all**: put the unit in `wip/` (not linked, but its matching functions count in
+  the progress report as long as it compiles) and say in the PR what's left. Or, if only one or two
   same-size functions resist, list them in `config/nonmatching.csv`: the build takes those from the original, and
   they don't count as decompiled.
 
