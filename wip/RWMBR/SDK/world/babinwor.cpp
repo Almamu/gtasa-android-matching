@@ -4,7 +4,11 @@
 //   declarations or the w stores.
 // - PlaneSectorStreamRead: 4 bytes long; the original keeps the first version check's RWERROR as its own block
 //   (its RwError shares ps's stack slot), and tail-merges the four subtree version errors and the NOMEM error into
-//   one; ours merges the first one with the subtree ones too.
+//   one; ours merges the first one with the subtree ones too. Underneath it's register allocation: the original
+//   keeps planeSector in r4 (the return register's home), so the NULL returns need a `movs r4, #0` block placed
+//   just before the return block, which stops the first error's RwErrorSet call from being tail-merged; ours keeps
+//   planeSector in r6 and hoists the zero into r4. Not fixed by: nesting the body in `if (version ok) ... else
+//   error`, ending with `planeSector = NULL` or `return ... ? planeSector : NULL`.
 // What helped elsewhere in this unit: world sector first in the sector type tests (`type < 0`), the plane sector's
 // left subtree loaded before the right one is pushed (keeps clang from folding the loads into a pointer phi), and
 // the store order of the line table in WorldSectorStreamRead/RpWorldStreamRead.

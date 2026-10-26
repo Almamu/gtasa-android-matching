@@ -183,81 +183,13 @@ struct rpAtomicBinary
     RwInt32 unused;
 };
 
-// static RwPluginRegistry atomicTKList;
-
-// static RwPluginRegistry clumpTKList;
-
-// static RwInt32 _rpClumpCameraExtOffset;
-
-// static RwInt32 _rpClumpLightExtOffset;
-
-static void ClumpTidyDestroyClump(void *object, void *data);
-
-static void ClumpTidyDestroyAtomic(void *object, void *data);
-
-// static RwUInt32 lastSeenRightsPluginId;
-
-// static RwUInt32 lastSeenExtraData;
-
 RwStream *_rpReadAtomicRights(RwStream *s, RwInt32 len, void *obj, RwInt32 off, RwInt32 size);
 
 RwStream *_rpWriteAtomicRights(RwStream *s, RwInt32 len, const void *obj, RwInt32 off, RwInt32 size);
 
 RwInt32 _rpSizeAtomicRights(const void *obj, RwInt32 off, RwInt32 size);
 
-static RpLight *CountLight(RpLight *light, void *pData);
-
-static RwCamera *CountCamera(RwCamera *camera, void *pData);
-
-static RwObjectHasFrame *AtomicSync(RwObjectHasFrame *object);
-
 RpAtomic *AtomicDefaultRenderCallBack(RpAtomic *atomic);
-
-static RpAtomic *ClumpAtomicCloneAndAttach(RpAtomic *atomic, void *pData);
-
-static rpGeometryList *GeometryListDeinitialize(rpGeometryList *geomList);
-
-static RwBool GeometryListFindGeometry(const rpGeometryList *geomList, const RpGeometry *geom, RwInt32 *npIndex);
-
-static RwUInt32 GeometryListStreamGetSize(const rpGeometryList *geomList);
-
-static rpGeometryList *GeometryListInitialize(rpGeometryList *geomList, RpClump *clump);
-
-static const rpGeometryList *GeometryListStreamWrite(const rpGeometryList *geomList, RwStream *stream);
-
-static rpGeometryList *GeometryListStreamRead(RwStream *stream, rpGeometryList *geomList);
-
-static void *ClumpInitCameraExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
-
-static void *ClumpDeInitCameraExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
-
-static void *ClumpInitLightExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
-
-static void *ClumpDeInitLightExt(void *object, RwInt32 offsetInObject, RwInt32 sizeInObject);
-
-static RpLight *DestroyClumpLight(RpLight *light, void *data);
-
-static RwCamera *DestroyClumpCamera(RwCamera *camera, void *data);
-
-static RpLight *ClumpLightStreamWrite(RpLight *light, void *pData);
-
-static RwCamera *ClumpCameraStreamWrite(RwCamera *camera, void *pData);
-
-static RpLight *ClumpLightAddSize(RpLight *light, void *pData);
-
-static RwCamera *ClumpCameraAddSize(RwCamera *camera, void *pData);
-
-static RpClump *ClumpCallBack(RpClump *clump, void *data);
-
-static RpAtomic *DestroyClumpAtomic(RpAtomic *atomic, void *pData);
-
-static RpAtomic *ClumpAtomicAddSize(RpAtomic *atomic, void *pData);
-
-static RwUInt32 ClumpAtomicStreamGetSize(RpAtomic *atomic);
-
-static RpAtomic *ClumpAtomicStreamWrite(RpAtomic *atomic, void *pData);
-
-static RpAtomic *ClumpAtomicStreamRead(RwStream *stream, rwFrameList *fl, rpGeometryList *gl);
 
 void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic);
 
@@ -265,19 +197,7 @@ const RwSphere *RpAtomicGetWorldBoundingSphere(RpAtomic *atomic);
 
 void *_rpClumpClose(void *instance, RwInt32 offset, RwInt32 size);
 
-// static RwInt32 _rpAtomicFreeListBlockSize;
-
-// static RwInt32 _rpAtomicFreeListPreallocBlocks;
-
-// static RwFreeList _rpAtomicFreeList;
-
 void RpAtomicSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
-
-// static RwInt32 _rpClumpFreeListBlockSize;
-
-// static RwInt32 _rpClumpFreeListPreallocBlocks;
-
-// static RwFreeList _rpClumpFreeList;
 
 void RpClumpSetFreeListCreateParams(RwInt32 blockSize, RwInt32 numBlocksToPrealloc);
 
