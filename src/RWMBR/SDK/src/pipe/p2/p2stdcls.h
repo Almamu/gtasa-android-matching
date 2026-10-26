@@ -1,6 +1,10 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+typedef struct RxCamSpace3DVertex RxCamSpace3DVertex;
+
+typedef struct RxMeshStateVector RxMeshStateVector;
+
 enum RxGeometryFlag
 {
     rxGEOMETRY_TRISTRIP = 1,

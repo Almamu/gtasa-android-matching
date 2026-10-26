@@ -43,6 +43,11 @@ void emu_glLightfv(GLenum lightId, GLenum pname, const GLfloat *params);  // Emu
 void emu_glMaterialfv(GLenum face, GLenum pname, const GLfloat *params);  // EmuLighting.cpp
 GLboolean emu_glIsEnabled(GLenum cap);  // EmuRenderState.cpp
 void emu_glColor4fv(const GLfloat *v);  // EmuImmRendering.cpp
+void emu_glBegin(GLenum mode);  // EmuImmRendering.cpp
+void emu_glEnd();  // EmuImmRendering.cpp
+void emu_glColor4ubv(const GLubyte *v);  // EmuImmRendering.cpp
+void emu_glTexCoord2fv(const GLfloat *v);  // EmuImmRendering.cpp
+void emu_glVertex3fv(const GLfloat *v);  // EmuImmRendering.cpp
 extern bool emu_InternalBlendEnabled;  // ImplInternal.cpp
 
 // inline (emuinternal.h line 26 in the DWARF); the body is from its users (RxOpenGLMeshInstanceData::DrawStored)

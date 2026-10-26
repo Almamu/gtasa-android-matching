@@ -194,6 +194,14 @@ struct RxCluster
     RwUInt32 attributes;
 };
 
+// RenderWare's limits and cluster flags (macros, not in the DWARF)
+#define RXNODEMAXOUTPUTS 32
+#define rxCLFLAGS_NULL 0x00
+#define rxCLFLAGS_CLUSTERVALID 0x01
+#define rxCLFLAGS_EXTERNAL 0x02
+#define rxCLFLAGS_EXTERNALMODIFIABLE (rxCLFLAGS_EXTERNAL | 0x04)
+#define rxCLFLAGS_MODIFIED 0x08
+
 struct RxPacket
 {
     RwUInt16 flags;
