@@ -1,8 +1,3 @@
-// Not matching yet: 7 of 9 functions match.
-// - RwResourcesSetArenaSize: 4 bytes long; the prologue and the two inlined RwResourcesFreeResEntry copies (free list,
-//   then used list) are scheduled differently from the original's.
-// - RwResourcesAllocateResEntry: same size; register allocation from the prologue on (the original keeps size in r8
-//   and loads the engine pointer and module offset before saving the arguments).
 #include "baresour.h"
 #include "baerr.h"
 #include "rwdbgerr.h"
@@ -176,12 +171,7 @@ RwResEntry *RwResourcesAllocateResEntry(void *owner, RwResEntry **ownerRef, RwIn
 
 RwBool RwResourcesSetArenaSize(RwUInt32 size)
 {
-    if (!resourcesModule.numInstances)
-    {
-        RWSRCGLOBAL(resArenaInitSize) = size;
-        return TRUE;
-    }
-
+    if (resourcesModule.numInstances)
     {
         rwResources *res = &RWRESOURCESGLOBAL(res);
 
@@ -209,6 +199,11 @@ RwBool RwResourcesSetArenaSize(RwUInt32 size)
                 RwResourcesFreeResEntry(rwLLLinkGetData(cur, RwResEntry, link));
             }
         }
+    }
+
+    else
+    {
+        RWSRCGLOBAL(resArenaInitSize) = size;
     }
 
     return TRUE;

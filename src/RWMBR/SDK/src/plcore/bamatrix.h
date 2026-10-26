@@ -90,18 +90,6 @@ struct rwMatrixGlobals
 };
 
 // functions (defined in bamatrix.cpp)
-static void MatrixMultiply(RwMatrix *dstMat, const RwMatrix *matA, const RwMatrix *matB);
-
-static RwMatrix *MatrixOrthoNormalize(RwMatrix *dst, const RwMatrix *src);
-
-static RwMatrix *MatrixInvertOrthoNormalized(RwMatrix *dst, const RwMatrix *src);
-
-static RwMatrix *MatrixInvertGeneric(RwMatrix *dst, const RwMatrix *src);
-
-static const RwMatrix *MatrixQueryRotateDegenerateUnitAxis(const RwMatrix *matrix, RwV3d *unitAxis);
-
-static const RwMatrix *MatrixQueryRotate(const RwMatrix *matrix, RwV3d *unitAxis, RwReal *angle, RwV3d *center);
-
 RwBool _rwMatrixSetMultFn(rwMatrixMultFn multMat);
 
 RwBool _rwMatrixSetOptimizations(RwInt32 optimizeFlags);
