@@ -59,6 +59,7 @@ struct RwStringFunctions
 #define rwstrcpy(_dst, _src) RWSRCGLOBAL(stringFuncs).vecStrcpy(_dst, _src)
 #define rwstrlen(_str) RWSRCGLOBAL(stringFuncs).vecStrlen(_str)
 #define rwstrcat(_dst, _src) RWSRCGLOBAL(stringFuncs).vecStrcat(_dst, _src)
+#define rwstrncat(_dst, _src, _n) RWSRCGLOBAL(stringFuncs).vecStrncat(_dst, _src, _n)
 #define rwstrchr(_str, _ch) RWSRCGLOBAL(stringFuncs).vecStrchr(_str, _ch)
 #define rwstrrchr(_str, _ch) RWSRCGLOBAL(stringFuncs).vecStrrchr(_str, _ch)
 #define rwstrncpy(_dst, _src, _n) RWSRCGLOBAL(stringFuncs).vecStrncpy(_dst, _src, _n)

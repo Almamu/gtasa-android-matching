@@ -121,3 +121,14 @@ RwReal RtQuatModulus(RtQuat *q);
     }
 
 #define RtQuatReciprocal(result, src) RtQuatReciprocalMacro(result, src)
+
+// assumes the result is neither operand
+#define RtQuatMultiplyMacro(qpResult, qpQ1, qpQ2) \
+    { \
+        (qpResult)->real = (qpQ1)->real * (qpQ2)->real - RwV3dDotProduct(&(qpQ1)->imag, &(qpQ2)->imag); \
+        RwV3dCrossProduct(&(qpResult)->imag, &(qpQ1)->imag, &(qpQ2)->imag); \
+        RwV3dIncrementScaledMacro(&(qpResult)->imag, &(qpQ2)->imag, (qpQ1)->real); \
+        RwV3dIncrementScaledMacro(&(qpResult)->imag, &(qpQ1)->imag, (qpQ2)->real); \
+    }
+
+#define RtQuatMultiply(result, q1, q2) RtQuatMultiplyMacro(result, q1, q2)
