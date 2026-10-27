@@ -1,17 +1,65 @@
-// Work in progress: 54 of the 56 functions drafted so far match, with the unit's data and its static initializer.
-// Left:
-// - CreateAll (5752 bytes) and Clear (1712 bytes) aren't drafted. CreateAll is ~170 `m_pWidgets[X] = new CY(
-//   m_pszWidgetTextures[X], m_WidgetPosition[P], ...)` statements (lines 654-961) with device-form choices, flag
-//   edits (SetFlags/SetFadeRate/SetExtraPaddingScale) and a hold effect for the gang region; Clear updates the cached
-//   touch positions and the initial/released/swiped/pinch widgets (lines 1074-1246).
+// Work in progress: every function is drafted; 55 of the 58 match, with the unit's data and its static initializer.
+// Left (the unit can move to src/ once LoadFromFile matches, with the two same-size ones in config/nonmatching.csv):
 // - LoadFromFile: 1280 bytes against 1340. Our build duplicates OpenFile into both arms of the bFullLoad test and
 //   threads the null-file check away on the bFullLoad path; the original keeps one OpenFile and one combined
-//   `nFileID == 0 && !bFullLoad` test. Nesting or reordering the test didn't change it. The scale chain's blocks
-//   are also laid out differently.
+//   `nFileID == 0 && !bFullLoad` test. Nesting or reordering the test didn't change it. The scale chain's blocks are
+//   also placed differently (the original puts the three table-driven scales first and the other five after the
+//   position loop); an if/else-if chain compiles the same as the ?: chain.
+// - Clear: the original's size. The first loop's register use differs: the original keeps 0.0f in s16 and stores
+//   the delta as floats through a pointer, ours selects it in integer registers. Writing the delta as an if/else,
+//   zero-first or per component didn't reproduce it (per component gets the float stores but is 24 bytes long).
+//   The release test also reads the 0x100 flag with a word load and tst.w #0x100 where ours narrows it to a byte.
 // - GetWidgetValue2: the original's size; the original keeps pfValue1 in r4 and pfValue0 in r8 (ours r5/r8).
 //   Swapping the null tests, an early return or the zero stores' order didn't change it.
 #include "TouchInterface.h"
 #include "Widget.h"
+#include "WidgetButton.h"
+#include "WidgetButtonAnimated.h"
+#include "WidgetButtonAnimatedArcade.h"
+#include "WidgetButtonAttack.h"
+#include "WidgetButtonAutoHydraulics.h"
+#include "WidgetButtonBasketballShoot.h"
+#include "WidgetButtonDrop.h"
+#include "WidgetButtonEnterCar.h"
+#include "WidgetButtonHydraulics.h"
+#include "WidgetButtonMissionCancel.h"
+#include "WidgetButtonMissionStart.h"
+#include "WidgetButtonRocket.h"
+#include "WidgetButtonSchool.h"
+#include "WidgetButtonSkipCutscene.h"
+#include "WidgetButtonSwapWeapons.h"
+#include "WidgetButtonTargeting.h"
+#include "WidgetButtonVCShoot.h"
+#include "WidgetButtonVehicleShoot.h"
+#include "WidgetButtonZoom.h"
+#include "WidgetHelpText.h"
+#include "WidgetHorseResults.h"
+#include "WidgetInfoFrame.h"
+#include "WidgetMap.h"
+#include "WidgetMissionTimers.h"
+#include "WidgetPlayerInfo.h"
+#include "WidgetPool.h"
+#include "WidgetRaceResults.h"
+#include "WidgetRacing.h"
+#include "WidgetRadar.h"
+#include "WidgetRegion.h"
+#include "WidgetRegionArcadeStick.h"
+#include "WidgetRegionBasketBallJump.h"
+#include "WidgetRegionColorPicker.h"
+#include "WidgetRegionGang.h"
+#include "WidgetRegionLook.h"
+#include "WidgetRegionMove.h"
+#include "WidgetRegionPoolBallInHand.h"
+#include "WidgetRegionPoolEnglish.h"
+#include "WidgetRegionResponse.h"
+#include "WidgetRegionSteeringSelection.h"
+#include "WidgetRegionSwipeRadio.h"
+#include "WidgetRegionTouchLayoutSelection.h"
+#include "WidgetReplay.h"
+#include "WidgetRouletteSpin.h"
+#include "WidgetSaveNotification.h"
+#include "WidgetVitalStats.h"
+#include "WidgetWager.h"
 #include "WidgetButton.h"
 #include "WidgetButtonSprint.h"
 #include "WidgetButtonSwim.h"
@@ -417,6 +465,476 @@ void CTouchInterface::LoadFromFile(const char *pszFilename, bool bFullLoad)
     CFileMgr::CloseFile(nFileID);
 }
 
+void CTouchInterface::CreateAll()
+{
+    bool bIsDeviceAPhone = OS_SystemForm() == OSDF_Phone;
+
+    TextureDatabaseRuntime *pMobileDB = LoadTextureDB();
+
+    DeleteAll();
+
+    m_pWidgets[WIDGET_BRAKE] = new CWidgetButton(m_pszWidgetTextures[WIDGET_BRAKE],
+                                                 m_WidgetPosition[WIDGET_POSITION_BRAKE], 1, 0x40, HID_MAPPING_BRAKE);
+    m_pWidgets[WIDGET_HANDBRAKE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_HANDBRAKE],
+                          m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT], 1, 0x40, HID_MAPPING_HANDBRAKE);
+    m_pWidgets[WIDGET_ENTER_CAR] =
+        new CWidgetButtonEnterCar(m_pszWidgetTextures[WIDGET_ENTER_CAR], m_WidgetPosition[WIDGET_POSITION_ENTER_CAR]);
+    m_pWidgets[WIDGET_ATTACK] = new CWidgetButtonAttack(m_pszWidgetTextures[WIDGET_ATTACK],
+                                                        m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK]);
+    m_pWidgets[WIDGET_HORN] = new CWidgetButton(m_pszWidgetTextures[WIDGET_HORN],
+                                                m_WidgetPosition[WIDGET_POSITION_HORN], 1, 0, HID_MAPPING_HORN);
+    m_pWidgets[WIDGET_PHONE] = new CWidgetButton(m_pszWidgetTextures[WIDGET_PHONE],
+                                                 m_WidgetPosition[WIDGET_POSITION_PHONE], 1, 0, HID_MAPPING_PHONE);
+    m_pWidgets[WIDGET_GIFT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GIFT], m_WidgetPosition[WIDGET_POSITION_PHONE], 1, 0x800, HID_MAPPING_VITAL_STATS);
+    m_pWidgets[WIDGET_KISS] = new CWidgetButton(m_pszWidgetTextures[WIDGET_KISS],
+                                                m_WidgetPosition[WIDGET_POSITION_PHONE], 1, 0, HID_MAPPING_KISS);
+    m_pWidgets[WIDGET_CAR_SHOOT] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_CAR_SHOOT], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT], 1, 0, HID_MAPPING_ATTACK);
+    m_pWidgets[WIDGET_CAM_TOGGLE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_CAM_TOGGLE], m_WidgetPosition[WIDGET_POSITION_CAM_TOGGLE], 1, 0,
+                          HID_MAPPING_CAMERA_CLOSER);
+    m_pWidgets[WIDGET_VEHICLE_SHOOT_LEFT] = new CWidgetButtonVehicleShoot(
+        m_pszWidgetTextures[WIDGET_VEHICLE_SHOOT_LEFT], m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_LEFT],
+        HID_MAPPING_VEHICLE_LOOK_LEFT);
+    m_pWidgets[WIDGET_VEHICLE_SHOOT_RIGHT] = new CWidgetButtonVehicleShoot(
+        m_pszWidgetTextures[WIDGET_VEHICLE_SHOOT_RIGHT], m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_RIGHT],
+        HID_MAPPING_VEHICLE_LOOK_RIGHT);
+    m_pWidgets[WIDGET_HYDRAULICS] = new CWidgetButtonHydraulics(m_pszWidgetTextures[WIDGET_HYDRAULICS],
+                                                                m_WidgetPosition[WIDGET_POSITION_HYDRAULICS]);
+    m_pWidgets[WIDGET_AUTO_HYDRAULICS] = new CWidgetButtonAutoHydraulics(m_pszWidgetTextures[WIDGET_AUTO_HYDRAULICS],
+                                                                         m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT]);
+    m_pWidgets[WIDGET_DROP_CRANE] = new CWidgetButtonDrop(
+        m_pszWidgetTextures[WIDGET_DROP_CRANE], m_WidgetPosition[WIDGET_POSITION_ENTER_CAR], HID_MAPPING_DROP_CRANE);
+    m_pWidgets[WIDGET_DROP_ITEM] =
+        new CWidgetButtonDrop(m_pszWidgetTextures[WIDGET_DROP_ITEM],
+                              m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK], HID_MAPPING_DROP_ITEM);
+    m_pWidgets[WIDGET_VC_SHOOT] =
+        new CWidgetButtonVCShoot(m_pszWidgetTextures[WIDGET_VC_SHOOT], m_WidgetPosition[WIDGET_POSITION_VC_SHOOT]);
+    m_pWidgets[WIDGET_VC_SHOOT_ALT] =
+        new CWidgetButtonVCShoot(m_pszWidgetTextures[WIDGET_VC_SHOOT], m_WidgetPosition[WIDGET_POSITION_VC_SHOOT_ALT]);
+    m_pWidgets[WIDGET_ENTER_TARGETING] = new CWidgetButtonTargeting(
+        m_pszWidgetTextures[WIDGET_ENTER_TARGETING], m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK]);
+    m_pWidgets[WIDGET_EXIT_TARGETING] = new CWidgetButtonTargeting(
+        m_pszWidgetTextures[WIDGET_EXIT_TARGETING], m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK]);
+    m_pWidgets[WIDGET_AIR_GUN] = new CWidgetButton(m_pszWidgetTextures[WIDGET_AIR_GUN],
+                                                   m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT], 1, 0,
+                                                   HID_MAPPING_FLIGHT_PRIMARY_ATTACK);
+    m_pWidgets[WIDGET_VEHICLE_BOMB] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_VEHICLE_BOMB], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], 1,
+        0xc00, HID_MAPPING_VEHICLE_BOMB);
+    m_pWidgets[WIDGET_ROCKET] =
+        new CWidgetButtonRocket(m_pszWidgetTextures[WIDGET_ROCKET], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT]);
+    m_pWidgets[WIDGET_VEHICLE_TURRET_LEFT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_VEHICLE_TURRET_LEFT],
+                          m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_LEFT], 1, 0, HID_MAPPING_TURRET_LEFT);
+    m_pWidgets[WIDGET_VEHICLE_TURRET_RIGHT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_VEHICLE_TURRET_RIGHT],
+                          m_WidgetPosition[WIDGET_POSITION_VEHICLE_SHOOT_RIGHT], 1, 0, HID_MAPPING_TURRET_RIGHT);
+    m_pWidgets[WIDGET_PURCHASE] = new CWidgetButton(m_pszWidgetTextures[WIDGET_PURCHASE],
+                                                    m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+                                                    1, 0xc00, HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE);
+    m_pWidgets[WIDGET_NITRO] = new CWidgetButton(m_pszWidgetTextures[WIDGET_NITRO],
+                                                 m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT], 1, 0, HID_MAPPING_NITRO);
+    m_pWidgets[WIDGET_SWAP_WEAPONS] = new CWidgetButtonSwapWeapons(m_pszWidgetTextures[WIDGET_SWAP_WEAPONS],
+                                                                   m_WidgetPosition[WIDGET_POSITION_SWAP_WEAPONS]);
+    m_pWidgets[WIDGET_NEGATIVE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_NEGATIVE], m_WidgetPosition[WIDGET_POSITION_NEGATIVE], 1, 0xc04,
+                          HID_MAPPING_GANG_IGNORE);
+    m_pWidgets[WIDGET_POSITIVE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_POSITIVE], m_WidgetPosition[WIDGET_POSITION_POSITIVE], 1, 0x2c04,
+                          HID_MAPPING_GANG_RECRUIT);
+    m_pWidgets[WIDGET_POOL_ENGLISH] = new CWidgetRegionPoolEnglish(m_pszWidgetTextures[WIDGET_POOL_ENGLISH],
+                                                                   m_WidgetPosition[WIDGET_POSITION_POOL_ENGLISH]);
+    WidgetPosition pos(320.0f, 224.0f, 30.0f, 30.0f);
+    m_pWidgets[WIDGET_POOL_BALL_IN_HAND] =
+        new CWidgetRegionPoolBallInHand(m_pszWidgetTextures[WIDGET_POOL_BALL_IN_HAND], pos);
+    m_pWidgets[WIDGET_ARCADE_BUTTON] = new CWidgetButtonAnimatedArcade(
+        m_pszWidgetTextures[WIDGET_ARCADE_BUTTON], "ArcadeGreenPressed",
+        m_WidgetPosition[WIDGET_POSITION_ARCADE_BUTTON], 0, 0x1c14, 0, HID_MAPPING_ARCADE_BUTTON);
+    m_pWidgets[WIDGET_ARCADE_POWER_OFF] = new CWidgetButtonAnimated(
+        m_pszWidgetTextures[WIDGET_ARCADE_POWER_OFF], "ArcadeButton_ExitDown",
+        m_WidgetPosition[WIDGET_POSITION_ARCADE_POWER_OFF], 0, 0x3c14, 0, HID_MAPPING_ARCADE_POWER_OFF);
+    m_pWidgets[WIDGET_ARCADE_RESET] = new CWidgetButtonAnimated(
+        m_pszWidgetTextures[WIDGET_ARCADE_RESET], "ArcadeButton_ResetDown",
+        m_WidgetPosition[WIDGET_POSITION_ARCADE_RESET], 0, 0x1c14, 0, HID_MAPPING_ARCADE_RESET);
+    m_pWidgets[WIDGET_ARCADE_JOYSTICK] = new CWidgetRegionArcadeStick(m_pszWidgetTextures[WIDGET_ARCADE_JOYSTICK],
+                                                                      m_WidgetPosition[WIDGET_POSITION_ARCADE_JOYSTICK],
+                                                                      0x1c14, HID_MAPPING_ARCADE_JOYSTICK);
+    m_pWidgets[WIDGET_SKIP_CUTSCENE] = new CWidgetButtonSkipCutscene(m_pszWidgetTextures[WIDGET_SKIP_CUTSCENE],
+                                                                     m_WidgetPosition[WIDGET_POSITION_SKIP_CUTSCENE]);
+    m_pWidgets[WIDGET_TRAIN_NEXT_STATION] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_TRAIN_NEXT_STATION],
+        m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], 1, 0xc04, HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_TAP_METER_BUTTON] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_TAP_METER_BUTTON],
+                          m_WidgetPosition[WIDGET_POSITION_TAP_METER_BUTTON], 1, 0xc04, HID_MAPPING_GYM_ACTION);
+    m_pWidgets[WIDGET_CRANE_UP] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_CRANE_UP], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT], 1, 4, HID_MAPPING_CRANE_UP);
+    m_pWidgets[WIDGET_CRANE_DOWN] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_CRANE_DOWN],
+                          m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT], 1, 4, HID_MAPPING_CRANE_DOWN);
+    m_pWidgets[WIDGET_HELICOPTER_MAGNET_UP] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_HELICOPTER_MAGNET_UP], m_WidgetPosition[WIDGET_POSITION_CAR_SHOOT],
+                          1, 0xc04, HID_MAPPING_HELICOPTER_MAGNET_UP);
+    m_pWidgets[WIDGET_HELICOPTER_MAGNET_DOWN] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_HELICOPTER_MAGNET_DOWN], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
+        1, 0xc04, HID_MAPPING_HELICOPTER_MAGNET_DOWN);
+    m_pWidgets[WIDGET_GYM_EASIER] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GYM_EASIER], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_DOUBLE],
+                          1, 0xc04, HID_MAPPING_GYM_EASIER_LEVEL);
+    m_pWidgets[WIDGET_GYM_HARDER] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GYM_HARDER], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_HIT], 1,
+                          0xc04, HID_MAPPING_GYM_HARDER_LEVEL);
+    m_pWidgets[WIDGET_ZOOM_IN] =
+        new CWidgetButtonZoom(m_pszWidgetTextures[WIDGET_ZOOM_IN], m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_LEFT],
+                              HID_MAPPING_WEAPON_ZOOM_IN);
+    m_pWidgets[WIDGET_ZOOM_OUT] =
+        new CWidgetButtonZoom(m_pszWidgetTextures[WIDGET_ZOOM_OUT],
+                              m_WidgetPosition[WIDGET_POSITION_VEHICLE_STEER_RIGHT], HID_MAPPING_WEAPON_ZOOM_OUT);
+    m_pWidgets[WIDGET_RACE_LEFT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RACE_LEFT], m_WidgetPosition[WIDGET_POSITION_RACE_LEFT], 1, 0xc04,
+                          HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_RACE_RIGHT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RACE_RIGHT], m_WidgetPosition[WIDGET_POSITION_RACE_RIGHT], 1,
+                          0xc04, HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_STORE_ACCEPT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_ACCEPT], m_WidgetPosition[WIDGET_POSITION_STORE_ACCEPT], 1,
+                          0xc04, HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_STORE_CANCEL] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_CANCEL], m_WidgetPosition[WIDGET_POSITION_STORE_CANCEL], 1,
+                          0x2c04, HID_MAPPING_CANCEL);
+    m_pWidgets[WIDGET_STORE_BACK] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_BACK], m_WidgetPosition[WIDGET_POSITION_STORE_CANCEL], 1,
+                          0x2c04, HID_MAPPING_CANCEL);
+    m_pWidgets[WIDGET_STORE_BUY] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_STORE_BUY], m_WidgetPosition[WIDGET_POSITION_STORE_BUY], 1, 0xc04,
+                          HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_ROULETTE_UP] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_UP], WidgetPosition(), 1, 0x414, HID_MAPPING_MENU_UP);
+    m_pWidgets[WIDGET_ROULETTE_DOWN] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_DOWN], WidgetPosition(), 1, 0x414, HID_MAPPING_MENU_DOWN);
+    m_pWidgets[WIDGET_ROULETTE_LEFT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_LEFT], WidgetPosition(), 1, 0x414, HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_ROULETTE_RIGHT] = new CWidgetButton(m_pszWidgetTextures[WIDGET_ROULETTE_RIGHT], WidgetPosition(),
+                                                          1, 0x414, HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_PLACE_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_PLACE_BET], m_WidgetPosition[WIDGET_POSITION_PLACE_BET], 1, 0xc04,
+                          HID_MAPPING_PLACE_BET);
+    m_pWidgets[WIDGET_REMOVE_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_REMOVE_BET], m_WidgetPosition[WIDGET_POSITION_REMOVE_BET], 1,
+                          0xc04, HID_MAPPING_REMOVE_BET);
+    m_pWidgets[WIDGET_STEERING_SELECTION] = new CWidgetRegionSteeringSelection(
+        m_pszWidgetTextures[WIDGET_STEERING_SELECTION], m_WidgetPosition[WIDGET_POSITION_STEERING_SELECTION]);
+    m_pWidgets[WIDGET_TOUCH_LAYOUT_SELECTION] = new CWidgetRegionTouchLayoutSelection(
+        m_pszWidgetTextures[WIDGET_TOUCH_LAYOUT_SELECTION], m_WidgetPosition[WIDGET_POSITION_TOUCH_LAYOUT_SELECTION]);
+    m_pWidgets[WIDGET_GRAB] = new CWidgetButton(m_pszWidgetTextures[WIDGET_GRAB],
+                                                m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL], 1,
+                                                0xc00, HID_MAPPING_GRAB);
+    m_pWidgets[WIDGET_MAGNET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_MAGNET], m_WidgetPosition[WIDGET_POSITION_HANDBRAKE_AND_AIR_SHOOT],
+                          1, 0xc00, HID_MAPPING_MAGNET);
+    m_pWidgets[WIDGET_STINGER] = new CWidgetButton(m_pszWidgetTextures[WIDGET_STINGER],
+                                                   m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+                                                   1, 0xc00, HID_MAPPING_STINGER);
+    m_pWidgets[WIDGET_MISSION_START] = new CWidgetButtonMissionStart(
+        m_pszWidgetTextures[WIDGET_MISSION_START], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+        HID_MAPPING_MISSION_START_AND_CANCEL);
+    m_pWidgets[WIDGET_MISSION_CANCEL] = new CWidgetButtonMissionCancel(
+        m_pszWidgetTextures[WIDGET_MISSION_CANCEL], m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+        HID_MAPPING_MISSION_START_AND_CANCEL);
+    m_pWidgets[WIDGET_MISSION_START_VIGILANTE] =
+        new CWidgetButtonMissionStart(m_pszWidgetTextures[WIDGET_MISSION_START_VIGILANTE],
+                                      m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+                                      HID_MAPPING_MISSION_START_AND_CANCEL_VIGILANTE);
+    m_pWidgets[WIDGET_MISSION_CANCEL_VIGILANTE] =
+        new CWidgetButtonMissionCancel(m_pszWidgetTextures[WIDGET_MISSION_CANCEL_VIGILANTE],
+                                       m_WidgetPosition[WIDGET_POSITION_MISSION_START_AND_MISSION_CANCEL],
+                                       HID_MAPPING_MISSION_START_AND_CANCEL_VIGILANTE);
+    m_pWidgets[WIDGET_MINIGAME_START] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_MINIGAME_START], m_WidgetPosition[WIDGET_POSITION_ENTER_CAR], 1,
+                          0xc80, HID_MAPPING_MISSION_START_AND_CANCEL);
+    m_pWidgets[WIDGET_MINIGAME_CANCEL] = new CWidgetButton(m_pszWidgetTextures[WIDGET_MINIGAME_CANCEL],
+                                                           m_WidgetPosition[WIDGET_POSITION_MINIGAME_CANCEL], 1, 0x2c14,
+                                                           HID_MAPPING_MISSION_START_AND_CANCEL);
+    m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND] = new CWidgetInfoFrame(
+        m_pszWidgetTextures[WIDGET_SCHOOL_TITLE_BACKGROUND], m_WidgetPosition[WIDGET_POSITION_SCHOOL_TITLE_BACKGROUND]);
+    m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND]->SetFadeRate(9999.0f);
+    m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND]->SetFlags(m_pWidgets[WIDGET_SCHOOL_TITLE_BACKGROUND]->GetFlags() &
+                                                         ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_AWARD] =
+        new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_AWARD], m_WidgetPosition[WIDGET_POSITION_SCHOOL_AWARD]);
+    m_pWidgets[WIDGET_SCHOOL_AWARD]->SetFlags(m_pWidgets[WIDGET_SCHOOL_AWARD]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_RESULTS] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_RESULTS],
+                                                             m_WidgetPosition[WIDGET_POSITION_SCHOOL_RESULTS]);
+    m_pWidgets[WIDGET_SCHOOL_RESULTS]->SetFlags(m_pWidgets[WIDGET_SCHOOL_RESULTS]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_ONE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
+                                                               m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_ONE]);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_ONE]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_ONE]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_TWO] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_TWO],
+                                                               m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_TWO]);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_TWO]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_TWO]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_THREE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_THREE],
+                                                                 m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_THREE]);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_THREE]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_THREE]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_FOUR],
+                                                                m_WidgetPosition[WIDGET_POSITION_SCHOOL_FRAME_FOUR]);
+    m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR]->SetFlags(m_pWidgets[WIDGET_SCHOOL_FRAME_FOUR]->GetFlags() & ~0x10);
+    m_pWidgets[WIDGET_SCHOOL_CONTINUE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_SCHOOL_CONTINUE],
+                          m_WidgetPosition[WIDGET_POSITION_SCHOOL_CONTINUE], 1, 0xc14, HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_SCHOOL_LEFT] =
+        new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_LEFT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_LEFT],
+                                NULL, 0x1414, HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_SCHOOL_RIGHT] =
+        new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_RIGHT],
+                                m_WidgetPosition[WIDGET_POSITION_SCHOOL_RIGHT], NULL, 0x1414, HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_SCHOOL_EXIT] =
+        new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_EXIT], m_WidgetPosition[WIDGET_POSITION_SCHOOL_EXIT],
+                                "EXIT", 0x3c14, HID_MAPPING_MENU_BACK);
+    m_pWidgets[WIDGET_SCHOOL_START] = new CWidgetButtonSchool(m_pszWidgetTextures[WIDGET_SCHOOL_START],
+                                                              m_WidgetPosition[WIDGET_POSITION_SCHOOL_START], "START",
+                                                              0x1c14, HID_MAPPING_MENU_ACCEPT);
+    m_pWidgets[WIDGET_SCHOOL_LEFT]->SetFadeRate(9999.0f);
+    m_pWidgets[WIDGET_SCHOOL_RIGHT]->SetFadeRate(9999.0f);
+    m_pWidgets[WIDGET_SCHOOL_EXIT]->SetFadeRate(9999.0f);
+    m_pWidgets[WIDGET_SCHOOL_START]->SetFadeRate(9999.0f);
+    m_pWidgets[WIDGET_SCHOOL_START]->SetExtraPaddingScale(1.75f);
+    m_pWidgets[WIDGET_SCHOOL_EXIT]->SetExtraPaddingScale(1.75f);
+    m_pWidgets[WIDGET_SCHOOL_LEFT]->SetExtraPaddingScale(3.0f);
+    m_pWidgets[WIDGET_SCHOOL_RIGHT]->SetExtraPaddingScale(3.0f);
+    m_pWidgets[WIDGET_BASKETBALL_SHOOT] = new CWidgetButtonBasketballShoot(
+        m_pszWidgetTextures[WIDGET_BASKETBALL_SHOOT], m_WidgetPosition[WIDGET_POSITION_BASKETBALL_SHOOT]);
+    m_pWidgets[WIDGET_BASKETBALL_TRICK] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BASKETBALL_TRICK],
+                          m_WidgetPosition[WIDGET_POSITION_BASKETBALL_TRICK], 1, 4, HID_MAPPING_JUMP);
+    m_pWidgets[WIDGET_GAMBLING_QUIT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GAMBLING_QUIT], m_WidgetPosition[WIDGET_POSITION_GAMBLING_QUIT], 1,
+                          0x2c14, HID_MAPPING_CANCEL);
+    m_pWidgets[WIDGET_GAMBLING_CONTINUE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GAMBLING_CONTINUE],
+                          m_WidgetPosition[WIDGET_POSITION_GAMBLING_CONTINUE], 1, 0xc14, HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_BLACK_JACK_SPLIT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_SPLIT],
+                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_SPLIT], 1, 0xc04, HID_MAPPING_BLACK_JACK_SPLIT);
+    m_pWidgets[WIDGET_BLACK_JACK_DOUBLE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_DOUBLE],
+                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_DOUBLE], 1, 0xc04, HID_MAPPING_BLACK_JACK_DOUBLE);
+    m_pWidgets[WIDGET_BLACK_JACK_HIT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_HIT], m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_HIT],
+                          1, 0xc04, HID_MAPPING_BLACK_JACK_HIT);
+    m_pWidgets[WIDGET_BLACK_JACK_STAND] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BLACK_JACK_STAND],
+                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_STAND], 1, 0xc04, HID_MAPPING_BLACK_JACK_STAND);
+    m_pWidgets[WIDGET_BLACK_JACK_REGION] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_BLACK_JACK_REGION],
+                          m_WidgetPosition[WIDGET_POSITION_BLACK_JACK_REGION], 4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_RHYTHM_UP] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_UP], m_WidgetPosition[WIDGET_POSITION_RHYTHM_UP], 1, 4,
+                          HID_MAPPING_RHYTHM_UP);
+    m_pWidgets[WIDGET_RHYTHM_DOWN] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_DOWN], m_WidgetPosition[WIDGET_POSITION_RHYTHM_DOWN], 1, 4,
+                          HID_MAPPING_RHYTHM_DOWN);
+    m_pWidgets[WIDGET_RHYTHM_LEFT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_LEFT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_LEFT], 1, 4,
+                          HID_MAPPING_RHYTHM_LEFT);
+    m_pWidgets[WIDGET_RHYTHM_RIGHT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_RIGHT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_RIGHT], 1,
+                          4, HID_MAPPING_RHYTHM_RIGHT);
+    m_pWidgets[WIDGET_RHYTHM_EXIT] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_EXIT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_EXIT], 1,
+                          0x2c04, HID_MAPPING_MISSION_START_AND_CANCEL);
+    m_pWidgets[WIDGET_PLAYER_SCORE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
+                                                           m_WidgetPosition[WIDGET_POSITION_PLAYER_SCORE]);
+    m_pWidgets[WIDGET_OPPOSITION_SCORE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
+                                                               m_WidgetPosition[WIDGET_POSITION_OPPOSITION_SCORE]);
+    m_pWidgets[WIDGET_GANG_RECRUIT] = new CWidgetButton(m_pszWidgetTextures[WIDGET_GANG_RECRUIT], WidgetPosition(), 1,
+                                                        0xc04, HID_MAPPING_GANG_RECRUIT);
+    m_pWidgets[WIDGET_GANG_IGNORE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GANG_IGNORE], WidgetPosition(), 1, 0xc04, HID_MAPPING_GANG_IGNORE);
+    m_pWidgets[WIDGET_GANG_FOLLOW] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_GANG_FOLLOW], WidgetPosition(), 1, 0xc04, HID_MAPPING_GANG_FOLLOW);
+    m_pWidgets[WIDGET_GANG_HOLD_POSITION] = new CWidgetButton(
+        m_pszWidgetTextures[WIDGET_GANG_HOLD_POSITION], WidgetPosition(), 1, 0xc04, HID_MAPPING_GANG_HOLD_POSITION);
+    m_pWidgets[WIDGET_GANG_HOLD_POSITION]->CreateHoldEffect("hud_ticks", false, CRGBA(255, 255, 255, 255), false);
+    m_pWidgets[WIDGET_GANG_REGION] =
+        new CWidgetRegionGang(m_pszWidgetTextures[WIDGET_GANG_REGION], m_WidgetPosition[WIDGET_POSITION_GANG_REGION]);
+    m_pWidgets[WIDGET_COLOR_PICKER] =
+        new CWidgetRegionColorPicker(m_pszWidgetTextures[WIDGET_COLOR_PICKER],
+                                     bIsDeviceAPhone ? m_WidgetPosition[WIDGET_POSITION_COLOR_PICKER_PHONES]
+                                                     : m_WidgetPosition[WIDGET_POSITION_COLOR_PICKER]);
+    m_pWidgets[WIDGET_WOF_FIRST_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_FIRST_BET], m_WidgetPosition[WIDGET_POSITION_WOF_FIRST_BET], 0,
+                          4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_WOF_SECOND_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_SECOND_BET], m_WidgetPosition[WIDGET_POSITION_WOF_SECOND_BET],
+                          0, 4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_WOF_THIRD_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_THIRD_BET], m_WidgetPosition[WIDGET_POSITION_WOF_THIRD_BET], 0,
+                          4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_WOF_FOURTH_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_FOURTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_FOURTH_BET],
+                          0, 4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_WOF_FIFTH_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_FIFTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_FIFTH_BET], 0,
+                          4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_WOF_SIXTH_BET] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_SIXTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_SIXTH_BET], 0,
+                          4, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_ADD_COIN] = new CWidgetButtonAnimated(
+        "ArrowRight", "ArrowRightPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_ADD_COIN], 0, 0x1c14, "",
+        HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_REMOVE_COIN] = new CWidgetButtonAnimated(
+        "ArrowLeft", "ArrowLeftPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_REMOVE_COIN], 0, 0x1c14, "",
+        HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD] = new CWidgetButtonAnimated(
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD], 0, 0x1c14,
+        "VP19", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD] = new CWidgetButtonAnimated(
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_SECOND_CARD], 0, 0x1c14,
+        "VP19", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_THIRD_CARD] = new CWidgetButtonAnimated(
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_THIRD_CARD], 0, 0x1c14,
+        "VP19", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FOURTH_CARD] = new CWidgetButtonAnimated(
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FOURTH_CARD], 0, 0x1c14,
+        "VP19", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD] = new CWidgetButtonAnimated(
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD], 0, 0x1c14,
+        "VP19", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD_REGION] = new CWidgetRegion(
+        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD_REGION] = new CWidgetRegion(
+        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_SECOND_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_THIRD_CARD_REGION] = new CWidgetRegion(
+        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_THIRD_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FOURTH_CARD_REGION] = new CWidgetRegion(
+        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FOURTH_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD_REGION] = new CWidgetRegion(
+        "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_VIDEO_POKER_EXIT] = new CWidgetButtonAnimated("PokerButton", "PokerButtonPressed",
+                                                                    m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_EXIT],
+                                                                    0, 0x3c14, "EXIT", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_DEAL] = new CWidgetButtonAnimated("PokerButton", "PokerButtonPressed",
+                                                                    m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_DEAL],
+                                                                    0, 0x1c14, "VP21", HID_MAPPING_ACCEPT);
+    m_pWidgets[WIDGET_VIDEO_POKER_ADD_COIN]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_REMOVE_COIN]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_THIRD_CARD]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FOURTH_CARD]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_DEAL]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_VIDEO_POKER_EXIT]->SetFadeRate(9999.9f);
+    m_pWidgets[WIDGET_ITB_FIRST_HORSE] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIRST_HORSE],
+                          m_WidgetPosition[WIDGET_POSITION_ITB_FIRST_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_SECOND_HORSE] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SECOND_HORSE],
+                          m_WidgetPosition[WIDGET_POSITION_ITB_SECOND_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_THIRD_HORSE] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_THIRD_HORSE],
+                          m_WidgetPosition[WIDGET_POSITION_ITB_THIRD_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FOURTH_HORSE] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FOURTH_HORSE],
+                          m_WidgetPosition[WIDGET_POSITION_ITB_FOURTH_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FIFTH_HORSE] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIFTH_HORSE],
+                          m_WidgetPosition[WIDGET_POSITION_ITB_FIFTH_HORSE], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FIRST_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIRST_BET], m_WidgetPosition[WIDGET_POSITION_ITB_FIRST_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_SECOND_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SECOND_BET], m_WidgetPosition[WIDGET_POSITION_ITB_SECOND_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_THIRD_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_THIRD_BET], m_WidgetPosition[WIDGET_POSITION_ITB_THIRD_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FOURTH_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FOURTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_FOURTH_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_FIFTH_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_FIFTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_FIFTH_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_SIXTH_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SIXTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_SIXTH_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_SEVENTH_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_SEVENTH_BET],
+                          m_WidgetPosition[WIDGET_POSITION_ITB_SEVENTH_BET], 0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_EIGHTH_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_EIGHTH_BET], m_WidgetPosition[WIDGET_POSITION_ITB_EIGHTH_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_PLACE_BET] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_ITB_PLACE_BET], m_WidgetPosition[WIDGET_POSITION_ITB_PLACE_BET],
+                          0x1014, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_ITB_EXIT] = new CWidgetButtonAnimated("", "", m_WidgetPosition[WIDGET_POSITION_ITB_EXIT], 0,
+                                                            0x3c14, "EXIT", HID_MAPPING_CANCEL);
+    m_pWidgets[WIDGET_MAP] = new CWidgetMap(m_pszWidgetTextures[WIDGET_MAP], m_WidgetPosition[WIDGET_POSITION_MAP]);
+    m_pWidgets[WIDGET_RESPONSE] =
+        new CWidgetRegionResponse(m_pszWidgetTextures[WIDGET_RESPONSE], m_WidgetPosition[WIDGET_POSITION_RESPONSE]);
+    m_pWidgets[WIDGET_PLAYER_INFO] =
+        new CWidgetPlayerInfo(m_pszWidgetTextures[WIDGET_PLAYER_INFO], m_WidgetPosition[WIDGET_POSITION_PLAYER_INFO]);
+    m_pWidgets[WIDGET_RADAR] =
+        new CWidgetRadar(m_pszWidgetTextures[WIDGET_RADAR], m_WidgetPosition[WIDGET_POSITION_RADAR]);
+    m_pWidgets[WIDGET_HELP_TEXT] =
+        new CWidgetHelpText(m_pszWidgetTextures[WIDGET_HELP_TEXT], m_WidgetPosition[WIDGET_POSITION_HELP_TEXT]);
+    CreateThumbCircleWidget();
+    CreateTapMeterWidget();
+    m_pWidgets[WIDGET_SWIPE_RADIO] = new CWidgetRegionSwipeRadio(m_pszWidgetTextures[WIDGET_SWIPE_RADIO],
+                                                                 m_WidgetPosition[WIDGET_POSITION_SWIPE_RADIO]);
+    m_pWidgets[WIDGET_PED_MOVE] =
+        new CWidgetRegionMove(m_pszWidgetTextures[WIDGET_PED_MOVE], m_WidgetPosition[WIDGET_POSITION_PED_MOVE]);
+    m_pWidgets[WIDGET_BASKETBALL_JUMP] = new CWidgetRegionBasketBallJump(
+        m_pszWidgetTextures[WIDGET_BASKETBALL_JUMP], m_WidgetPosition[WIDGET_POSITION_SPRINT_AND_BASKETBALL_JUMP]);
+    m_pWidgets[WIDGET_CHEATS_RECT] = new CWidgetRegion(
+        m_pszWidgetTextures[WIDGET_CHEATS_RECT], m_WidgetPosition[WIDGET_POSITION_PLAYER_INFO], 0, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_LOOK] =
+        new CWidgetRegionLook(m_pszWidgetTextures[WIDGET_LOOK], m_WidgetPosition[WIDGET_POSITION_LOOK]);
+    m_pWidgets[WIDGET_MISSION_TIMERS] = new CWidgetMissionTimers(m_pszWidgetTextures[WIDGET_MISSION_TIMERS],
+                                                                 m_WidgetPosition[WIDGET_POSITION_MISSION_TIMERS]);
+    m_pWidgets[WIDGET_RACING] =
+        new CWidgetRacing(m_pszWidgetTextures[WIDGET_RACING], m_WidgetPosition[WIDGET_POSITION_RACING]);
+    m_pWidgets[WIDGET_RACE_RESULTS] = new CWidgetRaceResults(m_pszWidgetTextures[WIDGET_RACE_RESULTS],
+                                                             m_WidgetPosition[WIDGET_POSITION_RACE_RESULTS]);
+    m_pWidgets[WIDGET_HORSE_RESULTS] = new CWidgetHorseResults(m_pszWidgetTextures[WIDGET_HORSE_RESULTS],
+                                                               m_WidgetPosition[WIDGET_POSITION_HORSE_RESULTS]);
+    m_pWidgets[WIDGET_WAGER] =
+        new CWidgetWager(m_pszWidgetTextures[WIDGET_WAGER], m_WidgetPosition[WIDGET_POSITION_WAGER]);
+    m_pWidgets[WIDGET_POOL] = new CWidgetPool(m_pszWidgetTextures[WIDGET_POOL], m_WidgetPosition[WIDGET_POSITION_POOL]);
+    m_pWidgets[WIDGET_VITAL_STATS] =
+        new CWidgetVitalStats(m_pszWidgetTextures[WIDGET_VITAL_STATS], m_WidgetPosition[WIDGET_POSITION_VITAL_STATS]);
+    m_pWidgets[WIDGET_ROULETTE_SPIN] = new CWidgetRouletteSpin();
+    m_pWidgets[WIDGET_POKER_PAYOUT] =
+        new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_POKER_PAYOUT], m_WidgetPosition[WIDGET_POSITION_POKER_PAYOUT]);
+    m_pWidgets[WIDGET_BUTTON_DIVE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_BUTTON_DIVE], m_WidgetPosition[WIDGET_POSITION_VC_SHOOT], 1, 0x40,
+                          HID_MAPPING_ATTACK);
+    m_pWidgets[WIDGET_AIRPORT_LEFT] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_AIRPORT_LEFT], m_WidgetPosition[WIDGET_POSITION_AIRPORT_LEFT], 4,
+                          HID_MAPPING_MENU_LEFT);
+    m_pWidgets[WIDGET_AIRPORT_RIGHT] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_AIRPORT_RIGHT], m_WidgetPosition[WIDGET_POSITION_AIRPORT_RIGHT], 4,
+                          HID_MAPPING_MENU_RIGHT);
+    m_pWidgets[WIDGET_PARACHUTE] =
+        new CWidgetButton(m_pszWidgetTextures[WIDGET_PARACHUTE], m_WidgetPosition[WIDGET_POSITION_TARGETING_AND_ATTACK],
+                          1, 0xc00, HID_MAPPING_ATTACK);
+    m_pWidgets[WIDGET_TATTOO_PREVIEW] =
+        new CWidgetRegion(m_pszWidgetTextures[WIDGET_TATTOO_PREVIEW], m_WidgetPosition[WIDGET_POSITION_TATTOO_PREVIEW],
+                          0, HID_MAPPING_UNKNOWN);
+    m_pWidgets[WIDGET_SAVE_NOTIFICATION] = new CWidgetSaveNotification(
+        m_pszWidgetTextures[WIDGET_SAVE_NOTIFICATION], m_WidgetPosition[WIDGET_POSITION_SAVE_NOTIFICATION]);
+    m_pWidgets[WIDGET_REPLAY] =
+        new CWidgetReplay(m_pszWidgetTextures[WIDGET_REPLAY], m_WidgetPosition[WIDGET_POSITION_REPLAY]);
+
+    SetupLayoutObjects();
+    SetupSteeringMode();
+
+    UnloadTextureDB(pMobileDB);
+}
+
 void CTouchInterface::RepositionAdjustableWidgets()
 {
     struct SAdjustableWidget
@@ -503,6 +1021,151 @@ void CTouchInterface::DeleteAll()
             delete m_pWidgets[ndx];
             m_pWidgets[ndx] = NULL;
         }
+    }
+}
+
+void CTouchInterface::Clear()
+{
+    CWidget::UpdateTiming();
+
+    for (unsigned int ndx = 0; ndx < (unsigned int)m_nMaxTouches; ndx++)
+    {
+        bool invalidDelta = false;
+
+        int x = 0;
+        int y = 0;
+        if (LIB_PointerGetButton(ndx, 0) == OSPS_ButtonPressed)
+            invalidDelta = true;
+        LIB_PointerGetCoordinates(ndx, &x, &y, NULL);
+        CVector2D curPos((float)x, (float)y);
+        if (m_vecCachedPos[ndx].x == 0.0f && m_vecCachedPos[ndx].y == 0.0f)
+            invalidDelta = true;
+        if (x == 0 && y == 0)
+            invalidDelta = true;
+        if (invalidDelta)
+            m_vecCachedDelta[ndx] = CVector2D(0.0f, 0.0f);
+        else
+            m_vecCachedDelta[ndx] = curPos - m_vecCachedPos[ndx];
+        m_vecCachedPos[ndx] = curPos;
+    }
+
+    for (int ndxTouch = 0; ndxTouch < m_nMaxTouches; ndxTouch++)
+    {
+        CWidget::SetReleasedWidget(ndxTouch, NULL);
+        CWidget::SetSwipedWidget(ndxTouch, NULL);
+
+        if (!IsTouchDown(ndxTouch) && m_bTouchDown[ndxTouch])
+        {
+            for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
+            {
+                if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
+                    m_pWidgets[ndx] == CWidget::GetInitialTouchWidget(ndxTouch))
+                {
+                    if (m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(ndxTouch), true) == true)
+                    {
+                        CWidget::SetReleasedWidget(ndxTouch, m_pWidgets[ndx]);
+                        if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                            break;
+                    }
+                    else if (m_pWidgets[ndx]->m_nFlags & 0x100)
+                    {
+                        CWidget::SetReleasedWidget(ndxTouch, m_pWidgets[ndx]);
+                        if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                            break;
+                    }
+                }
+            }
+
+            for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
+            {
+                if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
+                    m_pWidgets[ndx] == CWidget::GetInitialTouchWidget(ndxTouch))
+                {
+                    if (CMaths::Abs(GetTouchPosition(ndxTouch).x - CWidget::GetTouchAnchor(ndxTouch).x) >
+                            CWidget::SWIPE_DISTANCE ||
+                        CMaths::Abs(GetTouchPosition(ndxTouch).y - CWidget::GetTouchAnchor(ndxTouch).y) >
+                            CWidget::SWIPE_DISTANCE)
+                    {
+                        CWidget::SetSwipedWidget(ndxTouch, m_pWidgets[ndx]);
+                        if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                            break;
+                    }
+                }
+            }
+
+            CWidget::SetInitialTouchWidget(ndxTouch, NULL);
+            m_bTouchDown[ndxTouch] = false;
+        }
+    }
+
+    for (int ndxTouch = 0; ndxTouch < m_nMaxTouches; ndxTouch++)
+    {
+        if (IsTouchDown(ndxTouch) && !m_bTouchDown[ndxTouch])
+        {
+            CWidget *pTouchedWidget = NULL;
+            CWidget::SetTouchAnchor(ndxTouch, GetTouchPosition(ndxTouch));
+
+            for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
+            {
+                if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
+                    m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(ndxTouch), false) == true)
+                {
+                    pTouchedWidget = m_pWidgets[ndx];
+                    CWidget::SetInitialTouchWidget(ndxTouch, pTouchedWidget);
+                    if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                        break;
+                }
+            }
+
+            if (pTouchedWidget == NULL || pTouchedWidget->IsButton() == false)
+            {
+                float fClosestDistanceSq = 99999.9f;
+
+                for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
+                {
+                    if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled && m_pWidgets[ndx]->IsButton() == true &&
+                        m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(ndxTouch), true) == true)
+                    {
+                        CVector2D vecDistancToOrigin =
+                            GetTouchPosition(ndxTouch) - m_pWidgets[ndx]->GetScreenRect().GetCenter();
+                        if (vecDistancToOrigin.MagnitudeSqr() < fClosestDistanceSq)
+                        {
+                            CWidget::SetInitialTouchWidget(ndxTouch, m_pWidgets[ndx]);
+                            fClosestDistanceSq = vecDistancToOrigin.MagnitudeSqr();
+                        }
+                    }
+                }
+            }
+
+            m_bTouchDown[ndxTouch] = true;
+        }
+    }
+
+    if (GetNumTouches() < 2)
+    {
+        CWidget::SetPinchZoomWidget(NULL);
+        m_bPinchZoom = false;
+    }
+    else if (GetNumTouches() >= 2 && !m_bPinchZoom)
+    {
+        for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
+        {
+            if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
+                m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(0), false) &&
+                m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(1), false) == true)
+            {
+                CWidget::SetPinchZoomWidget(m_pWidgets[ndx]);
+                if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                    break;
+            }
+        }
+        m_bPinchZoom = true;
+    }
+
+    for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
+    {
+        if (m_pWidgets[ndx])
+            m_pWidgets[ndx]->DecrementFrameCount();
     }
 }
 
