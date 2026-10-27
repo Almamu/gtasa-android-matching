@@ -1,0 +1,71 @@
+# Contributing with agents
+
+Most of the decompilation so far was done by Claude Code agents, one chunk at a time, with a person reviewing and
+merging. This page is the short path for a new contributor working the same way. The rules are in
+[workflow.md](workflow.md) (chunks, claims, pull requests, CI) and [decompiling.md](decompiling.md) (how to make a
+unit match); this page only puts them in order.
+
+## 1. Set up
+
+1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
+   own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).
+2. `tools/fetch-thirdparty.sh`: zlib, libjpeg and the Windows NDK's `libgcc.a` the relink needs.
+3. `direnv exec . make` must print `build/libGTASA.so: identical to the original`. The first build splits the original
+   into its objects (a few minutes); later ones only rebuild what changed.
+4. Read [CLAUDE.md](../CLAUDE.md): it's what the agent reads first too (environment, tools, gotchas, decisions).
+
+## 2. Pick something and claim it
+
+Comment on the issue before starting ([claims](workflow.md#claims)). Good first tasks, smallest first:
+
+- **A FAKEMATCH cleanup** (label `cleanup`): a function that matches only through a workaround (a reordered
+  statement, an extra local, a cast) that's probably not what the original said. The job is to find the natural
+  form; `make` must stay identical. They come in families, so one finding often closes several. Open ones as of
+  2026-11-15 (`gh issue list -R Almamu/gtasa-android-matching --label cleanup --state open`):
+  - **Signedness and narrow loads** (a cast to get `ldrb`/`ldrh`): #432, #433, #448, #449, #465, #539, #542, #570,
+    #575. #539's thread records what's been ruled out; [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes)
+    has the related rows.
+  - **Statement and store order** (an order the line table contradicts): #205, #207, #217, #442, #530, #551, #562,
+    #576.
+  - **Case order** (a `case` moved for the literal pool): #233, #242, #460, #564, #568.
+  - **Declaration order** (locals against the DWARF's lines): #219, #234, #446, #532.
+  - **Extra locals or reads** (a value read early into a local the DWARF doesn't have): #275, #480, #484, #503, #537,
+    #566.
+  - **Duplicated or reshaped code** (a body repeated, a branch split): #239, #252, #487, #501, #510, #533.
+  - **Others**: #203, #204, #206, #238, #254, #362, #372, #423, #440, #451, #452, #454, #463, #470.
+- **A near-miss draft in `wip/`**: units with one function (or two) left. Each file's first comment says what's left
+  and what's been tried. As of 2026-11-15, one function left in:
+  `wip/Code/Animation/MemoryHeap.cpp` (29 of 30), `wip/Code/Audio/AEPedAudioEntity.cpp` (18 of 19),
+  `wip/Code/Audio/AEStaticChannel_PC.cpp` (14 of 15), `wip/Code/Audio/AEStreamingChannel.cpp` (26 of 27),
+  `wip/Code/Core/Ropes.cpp` (19 of 20), `wip/Code/FrontEnd/WidgetRegionDriveHybrid.cpp` (24 of 25),
+  `wip/Code/Interiors/InteriorShop.cpp` (9 of 10), `wip/Code/Peds/PedDebugVisualiser.cpp` (15 of 16),
+  `wip/Code/Peds/PedFight.cpp` (10 of 11), `wip/Code/Peds/pedplacement.cpp` (3 of 4),
+  `wip/Code/Pipes/MBR/CustomCarEnvMapPipeline.cpp` (46 of 47), `wip/Code/Vehicles/Floater.cpp` (10 of 11).
+  Find more with `head -3 wip/**/*.cpp`. A function that ends up the original's size but still differs can go in
+  `config/nonmatching.csv` (one or two per unit), which moves the unit to `src/`.
+- **An unclaimed chunk**: open `decomp` issues with no claim comment. Chunks under 2 KB are labelled
+  `good first issue`. RenderWare's chunks are all claimed, so the game code (`Code/...`) is where the rest is.
+
+## 3. Run the agent
+
+- Ask Claude Code to work on the issue: the [`decompile-unit` skill](../.claude/skills/decompile-unit/SKILL.md)
+  takes it from there (claim, headers, source, iterate, FAKEMATCH, `wip/`, PR). Point it at the issue number and,
+  for a `Part of` chunk, at the `wip/` file to continue.
+- **One agent per chunk**, and one at a time per checkout: agents build in the tree, so two in one checkout
+  overwrite each other's build. Use a separate worktree per agent if you run more.
+- **Budget the turns.** An agent has a fixed number of turns (about 200): tell it to keep the tree building as it
+  goes, and to stop drafting new functions about 30 turns before the end so it can wrap up (the `wip/` comment, the
+  journal entry, the checks). If it's cut off, a new session resumes from the `wip/` file. A large unit usually
+  takes two or three sessions: merge what each one delivers.
+- **Check what it reports.** Agents sometimes claim the issue wasn't claimed or the branch is wrong when it is
+  right, and under-report workarounds: anything that matches only against the DWARF or the line table should carry
+  `// FAKEMATCH: <why>` with a `cleanup` issue. They should keep scratch files outside the repository.
+
+## 4. Verify and open the pull request
+
+- `direnv exec . tools/verify-pr.sh --ref HEAD` runs what CI runs, with the compile in a sandbox: compile, match
+  (`build/libGTASA.so` identical), format, and the check that no other `wip/` draft lost a matching function
+  ([workflow.md#ci](workflow.md#ci)). All four should say ok.
+- Commit, push, and open the pull request: the title starts with the issue number (`#142: ...`), the body says
+  `Part of #N` while units remain in `wip/` and `Closes #N` when the chunk is done. CI runs the same checks; a
+  maintainer merges.

@@ -11,8 +11,8 @@
 //   anims aren't loaded and swapping the prev-anim tests didn't change it.
 // - CTaskInteriorSitAtDesk::ProcessPed: 1188 bytes against 1192, the same `movs r6, #0` difference after the
 //   StartRandomLoopAnim(1000) paths (plus the alignment nop it shifts).
-// Shapes that mattered: if/else-if chains are tested in reverse source order (docs/symptoms/else-if-chain-tests-in-
-// reverse.md); pedPos as a CVector copied from GetPosition() with only .z restored (copied in integer registers); the
+// Shapes that mattered: if/else-if chains are tested in reverse source order (docs/decompiling.md
+// §4.1); pedPos as a CVector copied from GetPosition() with only .z restored (copied in integer registers); the
 // UseInfo switch's case order sets its literal pool; `0.2f * 0.2f` (0x3d23d70b), not 0.04f.
 #include "TaskInterior.h"
 #include "TaskAnims.h"

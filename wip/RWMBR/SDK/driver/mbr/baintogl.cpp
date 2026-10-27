@@ -3,7 +3,7 @@
 //   draft; the inlined GetRQFormatForRaster becomes a tbb switch in ours where the original reads the .rodata
 //   lookup table, and makeMips is `(f < 2) & ((cFormat & 0x10) >> 4)` there.
 // - GetRQFormatForRaster: right code, but its lookup table sits in the function's constant island (adr) because
-//   our _rwOpenGLRasterUnlock doesn't use it (docs/symptoms/switch-table-in-constant-island.md).
+//   our _rwOpenGLRasterUnlock doesn't use it (docs/decompiling.md §4.10).
 // - _rwOpenGLRasterLock: 652 bytes against 636; the block layout differs (the original places the camera case's body
 //   right after the type dispatch, then the texture case).
 // - _rwOpenGLGetRasterFormat: 194 bytes against 196; the shared RWERROR block is placed after the first case in ours

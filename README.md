@@ -115,6 +115,10 @@ llvm-dwarfdump --debug-info lib/armeabi-v7a/libGTASA.so | grep -A3 DW_AT_produce
 
 Findings, plans and progress are documented in [`docs/`](docs/README.md):
 
+- [Contributing with agents](docs/contributing-with-agents.md): setup, good first tasks, running and verifying a
+  Claude Code agent on a chunk
+- [Workflow](docs/workflow.md): chunks, claims, pull requests and CI; [Decompiling](docs/decompiling.md): how to make
+  a unit match, with the table of symptoms and fixes
 - [Roadmap](docs/roadmap.md): phases, milestones and their status
 - [Journal](docs/journal/): dated log of work done and decisions, one file per entry
 - [Progress tracking](docs/progress-tracking.md): how progress is measured and reported to

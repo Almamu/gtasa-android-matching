@@ -12,7 +12,7 @@ compile (a use before its definition) are skipped. Prints the best order found, 
 `--cases` permutes a switch's cases instead of lines: the block is cut into groups at each `case`/`default` label
 (a group is one or more labels and their statements), and every group must end in `break`, `return`, `continue` or
 `goto`, so no order changes what the code does. Case order decides the literal pool order, compare order and tail
-merging (docs/symptoms/switch-case-order-sets-literal-pool.md). `--exhaustive` tries every order instead of hill
+merging (docs/decompiling.md §4.1). `--exhaustive` tries every order instead of hill
 climbing (up to 8 units: 40320 compiles), `-j` compiles that many at once.
 
 Why order matters with the same arithmetic: without fast-math, LLVM's Reassociate pass still orders the operands

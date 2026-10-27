@@ -85,7 +85,7 @@ void TrainHitStuff(CPtrList &list, CEntity *pException);
 
 uint8 CTrainNode::GetLightingFromCollision()
 {
-    // the DWARF lists the locals out of declaration order (see docs/symptoms/dwarf-locals-not-in-declaration-order.md);
+    // the DWARF lists the locals out of declaration order (docs/decompiling.md §4.11);
     // this order gives the original's stack layout, as in CCutsceneObject::PreRender
     uint8 ReturnValue;
     CVector TestCoors;
@@ -205,7 +205,7 @@ void CTrain::SetModelIndex(uint32 index)
 
 bool CTrain::IsInTunnel()
 {
-    // declared in this order, not the DWARF's listing order (docs/symptoms/dwarf-locals-not-in-declaration-order.md)
+    // declared in this order, not the DWARF's listing order (docs/decompiling.md §4.11)
     CColPoint TestColPoint;
     CEntity *TestEntity;
 
