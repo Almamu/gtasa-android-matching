@@ -32,7 +32,7 @@ class CAEPoliceScannerAudioEntity : public CAEAudioEntity
     static CAESound *s_pSound;
     static float s_fVolumeOffset;
 public:
-    CAEPoliceScannerAudioEntity();
+    CAEPoliceScannerAudioEntity() {}
     ~CAEPoliceScannerAudioEntity();
     static void StaticInitialise();
     static void Service();

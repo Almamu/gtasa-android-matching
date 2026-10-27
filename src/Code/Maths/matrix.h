@@ -43,7 +43,12 @@ public:
     CMatrix(const CMatrixSerialize &);
     CMatrix(float, float, float);
     CMatrix(RwMatrix *, bool);
-    explicit CMatrix(float);
+    explicit CMatrix(float s)
+    {
+        m_pRwMat = NULL;
+        m_owner = false;
+        SetScale(s);
+    }
     ~CMatrix();
 
     void Attach(RwMatrix *pRwMat, bool owner);

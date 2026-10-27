@@ -13,6 +13,7 @@ class CCarCtrl
 public:
     static int32 NumRandomCars;
     static UInt8 CountDownToCarsAtStart;
+    static bool bCarsGeneratedAroundCamera;
     static void ClearInterestingVehicleList();
     static int32 NumParkedCars;
     static float CarDensityMultiplier;
