@@ -17,8 +17,12 @@ class CSimpleTransform
     CVector m_translate;
     float m_heading;
 public:
-    CSimpleTransform();
-    explicit CSimpleTransform(const CMatrix &);
+    CSimpleTransform() {}
+    explicit CSimpleTransform(const CMatrix &m)
+    {
+        m_translate = CVector(m.tx, m.ty, m.tz);
+        m_heading = CMaths::ATan2(-m.xy, m.yy);
+    }
     const CVector &GetTranslate() const { return m_translate; }
     CVector &GetTranslate() { return m_translate; }
     void SetTranslate(float x, float y, float z)
@@ -145,6 +149,8 @@ public:
 private:
     CMatrixLink *m_pPrev;
     CMatrixLink *m_pNext;
+    // the DWARF has no friends; CMatrixLinkList walks the links directly (GetNext() is never used)
+    friend class CMatrixLinkList;
 public:
     void Insert(CMatrixLink *pLink);
     void Remove();
@@ -162,7 +168,7 @@ public:
     CMatrixLink m_firstFreeLink;
     CMatrixLink m_lastFreeLink;
     CMatrixLink *m_pStore;
-    CMatrixLinkList();
+    CMatrixLinkList() { m_pStore = NULL; }
     void Init(int32 size);
     void Shutdown();
     CMatrixLink *AddToList1();

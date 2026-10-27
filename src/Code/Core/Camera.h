@@ -284,6 +284,8 @@ class CCamera : public CPlaceable
     friend class CBoat;
     // CPlane::FindPlaneCreationCoors too
     friend class CPlane;
+    // CPlayerCrossHair::Update aims along m_cameraMatrix
+    friend class CPlayerCrossHair;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
