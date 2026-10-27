@@ -270,7 +270,11 @@ public:
 class CTaskSimpleHitFromBehind : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitFromBehind();
+    CTaskSimpleHitFromBehind()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_BEHIND, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_BEHIND,
+                             "HitFromBehind", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -340,7 +344,10 @@ public:
 class CTaskSimpleHitWall : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitWall();
+    CTaskSimpleHitWall()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_WALL, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_WALL, "HitWall", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
