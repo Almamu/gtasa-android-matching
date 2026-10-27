@@ -203,9 +203,9 @@ public:
     static float GetSunSize() { return m_CurrentColours.m_fSunSize; }
     static float GetSpriteSize() { return m_CurrentColours.m_fSpriteSize / 10.0f; }
     static float GetSpriteBrightness() { return m_CurrentColours.m_fSpriteBrightness / 10.0f; }
-    static Int16 GetShadowStrength();
-    static Int16 GetLightShadowStrength();
-    static Int16 GetPoleShadowStrength();
+    static Int16 GetShadowStrength() { return m_CurrentColours.m_nShadowStrength; }
+    static Int16 GetLightShadowStrength() { return m_CurrentColours.m_nLightShadowStrength; }
+    static Int16 GetPoleShadowStrength() { return m_CurrentColours.m_nPoleShadowStrength; }
     static float GetFarClip();
     static float GetFogStart();
     static float GetLightsOnGroundBrightness() { return m_CurrentColours.m_fLightsOnGroundBrightness / 10.0f; }
