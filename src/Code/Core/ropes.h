@@ -29,6 +29,12 @@ public:
     UInt8 bUpdatedThisFrame : 1;
     UInt8 bWeightInRope : 1;
     UInt8 bSitOnGround : 1;
+    bool DoControlsApply();
+    void Update();
+    void Render();
+    void Remove();
+    bool UpdateWeightInRope(CVector WeightCoors, float RelativeWeight, CVector *pNewWeightCoors);
+    void CreateHookObjectForRope();
     void ReleasePickedUpObject();
     void PickUpObject(CEntity *pToBePickedUp);
 };
@@ -38,12 +44,17 @@ class CRopes
 public:
     static CRope aRopes[8];
     static Int32 PlayerControlsCrane;
+    static void Init();
+    static void Update();
+    static void Render();
+    static void Shutdown();
     static Int32 RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors, bool bKeepAliveForAWhile,
                               UInt8 ArgFixedAtNode, bool bArgSitOnGround, CPhysical *pArgConnectedTo, Int32 LifeTime);
+    static void SetSpeedOfTopNode(UInt32 ID, CVector Speed);
+    static bool FindCoorsAlongRope(UInt32 ID, float DistAlongRope, CVector *pResult, CVector *pResultSpeed);
     static bool IsCarriedByRope(CPhysical *pPhysical);
     static Int32 FindRope(u_native ID);
     static float FindPickUpHeight(CEntity *pCarried);
-    static void Shutdown();
     static int CreateRopeForSwatPed(const CVector &Coors);
     static void GetPlayerToControlQuarryCrane() { PlayerControlsCrane = 4; }
     static void GetPlayerToControlLasVegasCrane() { PlayerControlsCrane = 3; }
