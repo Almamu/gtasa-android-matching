@@ -26,6 +26,9 @@ in
     # clang-format for tools/format.sh (the same version as nix/format-shell.nix, which CI uses)
     clang-tools
 
+    # the sandbox tools/verify-pr.sh compiles pull requests in
+    bubblewrap
+
     # disassembly / decompilation
     ghidra
     jadx

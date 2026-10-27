@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Split one of the original's jump-table switches (`tbb`/`tbh`) into its cases, to draft big command handlers.
+
+    python tools/switchcases.py lib/armeabi-v7a/libGTASA.so MANGLED [--nth 0] [--shared 4] [-l] [--list]
+
+Finds the function's switches (`--list` shows them all; `--nth` picks one), reads the case base from the `sub`
+before the table and the case count from the `cmp`, and maps each table entry to its target. For each target it
+prints the cases that jump there and every block reachable from it, following branches and fall-through, so a case
+that ends by jumping into code placed after the last case (a shared `StoreParameters`, `UpdateCompareFlag`, return
+block) still reads as one piece. Blocks reached from `--shared` or more targets are printed once at the end instead
+of under every case. The `default` (the `bhi` past the table) is labelled. Annotations as in tools/anno.py; `-l`
+adds source line markers (the DWARF line table), which give each case's statement order.
+"""
+import argparse
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import armdis  # noqa: E402
+
+ENDS = re.compile(r"^(b|b\.w|bx|tbb|tbh)$")
+
+
+def is_end(it):
+    if ENDS.match(it.mnemonic):
+        return True
+    if it.mnemonic in ("pop", "pop.w", "ldm", "ldm.w") and "pc" in it.op_str:
+        return True
+    return it.mnemonic.startswith("ldr") and it.op_str.startswith("pc,")
+
+
+def switches(items, orig, start):
+    """[(index of the tbb/tbh, base, count, {target address: [case values]}, default address or None)]."""
+    out = []
+    for k, it in enumerate(items):
+        if it.mnemonic not in ("tbb", "tbh"):
+            continue
+        reg = re.search(r"\[pc, (r\d+|sb|sl|fp|ip)", it.op_str).group(1)
+        count = base = default = None
+        for back in items[max(0, k - 12):k][::-1]:
+            m = re.match(rf"{reg}, #(0x[0-9a-f]+|\d+)$", back.op_str)
+            if count is None and back.mnemonic in ("cmp", "cmp.w") and m:
+                count = int(m.group(1), 0) + 1
+            if back.mnemonic.startswith("b") and back.target is not None and default is None and \
+                    back.mnemonic.rstrip(".w") in ("bhi", "bhs", "bgt", "bge"):
+                default = back.target
+            m = re.match(rf"{reg}, (?:(r\d+|sb|sl|fp|ip), )?#(0x[0-9a-f]+|\d+)$", back.op_str)
+            if base is None and m and back.mnemonic.rstrip(".w").rstrip("s") in ("sub", "subw"):
+                base = int(m.group(2), 0)
+            m = re.match(rf"{reg}, (?:(r\d+|sb|sl|fp|ip), )?#(-0x[0-9a-f]+|-\d+)$", back.op_str)
+            if base is None and m and back.mnemonic.rstrip(".w").rstrip("s") in ("add", "addw"):
+                base = -int(m.group(2), 0)
+        if count is None:
+            continue
+        base = base or 0
+        width = 1 if it.mnemonic == "tbb" else 2
+        table = it.addr + 4
+        targets = {}
+        for i in range(count):
+            e = int.from_bytes(orig.m.read(table + width * i, width), "little")
+            targets.setdefault(table + 2 * e, []).append(base + i)
+        out.append((k, base, count, targets, default))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("binary")
+    ap.add_argument("name")
+    ap.add_argument("--nth", type=int, default=0, help="which switch in the function (in address order)")
+    ap.add_argument("--shared", type=int, default=4, help="print blocks reached from this many targets once")
+    ap.add_argument("-l", "--lines", action="store_true", help="source line markers")
+    ap.add_argument("--list", action="store_true", help="only list the function's switches")
+    args = ap.parse_args()
+
+    orig = armdis.Original(args.binary)
+    start, size, items = orig.function(args.name)
+    sw = switches(items, orig, start)
+    if not sw:
+        sys.exit(f"{args.name}: no tbb/tbh switch found")
+    if args.list:
+        for n, (k, base, count, targets, default) in enumerate(sw):
+            print(f"[{n}] {items[k].mnemonic} at +{items[k].offset:#x}: cases {base}..{base + count - 1}, "
+                  f"{len(targets)} targets" + (f", default +{default - start:#x}" if default else ""))
+        return 0
+    k, base, count, targets, default = sw[args.nth]
+    code = [it for it in items if it.mnemonic not in (".word", ".short")]
+    idx = {it.addr: n for n, it in enumerate(code)}
+    lines = armdis.line_map(args.binary, start, size) if args.lines else {}
+
+    leaders = set(targets) | ({default} if default else set())
+    for n, it in enumerate(code):
+        inside = it.target is not None and it.target in idx
+        if inside:
+            leaders.add(it.target)
+        if (inside or is_end(it)) and n + 1 < len(code):
+            leaders.add(code[n + 1].addr)
+
+    def block(a):
+        out, n = [], idx[a]
+        while n < len(code):
+            it = code[n]
+            out.append(it)
+            if is_end(it) or (it.target is not None and it.target in idx) or \
+                    (n + 1 < len(code) and code[n + 1].addr in leaders):
+                break
+            n += 1
+        return out
+
+    def reach(t):
+        seen, todo = set(), [t]
+        while todo:
+            a = todo.pop()
+            if a in seen or a not in idx:
+                continue
+            seen.add(a)
+            blk = block(a)
+            last = blk[-1]
+            if last.target is not None and last.target in idx and last.mnemonic not in ("bl", "blx"):
+                todo.append(last.target)
+            if not is_end(last) and idx[last.addr] + 1 < len(code):
+                todo.append(code[idx[last.addr] + 1].addr)
+        return seen
+
+    entries = dict(targets)
+    if default and default not in entries:
+        entries[default] = ["default"]
+    elif default:
+        entries[default] = entries[default] + ["default"]
+    reached = {t: reach(t) for t in entries}
+    count_of = {}
+    for s in reached.values():
+        for b in s:
+            count_of[b] = count_of.get(b, 0) + 1
+
+    def show(a):
+        for it in block(a):
+            if it.addr in lines:
+                print(f"      ; {lines[it.addr]}")
+            note = f"  {it.note}" if it.note else ""
+            print(f"    {it.offset:5x}: {it.text}{note}")
+
+    print(f"== {args.name}: {items[k].mnemonic} at +{items[k].offset:#x}, cases {base}..{base + count - 1}, "
+          f"{len(targets)} distinct targets")
+    for t in sorted(entries):
+        print(f"=== cases {', '.join(map(str, entries[t]))} @ +{t - start:#x}")
+        for b in sorted(reached[t]):
+            if count_of[b] >= args.shared and b != t:
+                print(f"    -> shared block +{b - start:#x}")
+                continue
+            show(b)
+    shared = sorted(b for b, c in count_of.items() if c >= args.shared)
+    if shared:
+        print("=== shared blocks")
+        for b in shared:
+            print(f"-- +{b - start:#x} (reached from {count_of[b]} targets)")
+            show(b)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

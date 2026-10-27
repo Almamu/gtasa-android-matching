@@ -63,3 +63,14 @@ jobs:
         with:
           name: armv7_report
           path: build/report.json
+
+      # the baseline verify.yml checks pull requests' wip/ drafts against (tools/wipcheck.py): which of main's drafts'
+      # functions match, and the drafts themselves
+      - name: Upload the drafts' baseline
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wip_matching
+          path: |
+            build/wip-matching.csv
+            wip/

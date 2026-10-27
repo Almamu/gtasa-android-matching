@@ -37,6 +37,7 @@ jobs:
     permissions:
       contents: read
       statuses: write
+      actions: read  # main's last build's wip_matching artifact
     steps:
       - name: Mark the check pending
         env:
@@ -87,6 +88,19 @@ jobs:
       # the objects are up to date (checked above), so this only splits the original, grafts, links and compares
       - name: Link and compare
         run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report'
+
+      # did the pull request cost wip/ drafts it didn't touch their matches (a header change)? Against main's last
+      # successful build: build.yml's wip_matching artifact holds its build/wip-matching.csv and wip/
+      - name: Check the wip drafts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -R "${{ github.repository }}" --workflow build.yml --branch main --status success -L 1 \
+            --json databaseId -q '.[0].databaseId')
+          if [ -z "$run" ] || ! gh run download "$run" -R "${{ github.repository }}" -n wip_matching -D ../base; then
+            echo "::warning::no baseline from main's build: the wip drafts weren't checked"; exit 0
+          fi
+          python3 tools/wipcheck.py ../base/build/wip-matching.csv build/wip-matching.csv --base-tree ../base
 
       - name: Summary
         if: always()
