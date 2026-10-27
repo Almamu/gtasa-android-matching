@@ -37,7 +37,7 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    change belongs to (user decision, 2026-10-20).
 6. **Merge it**: a maintainer merges once `verify / match` and `verify / format` pass (or, while GitHub Actions
    can't run, once `tools/verify-pr.sh` says so). The maintainer's own agents merge their own PRs (user decision,
-   2026-10-20); outside contributors open the PR and leave the merge to a maintainer.
+   2026-10-20); invited contributors open the PR and leave the merge to a maintainer.
    The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
    commits that are already on `main`: rebase each one onto `main` (`git rebase --onto origin/main <old base>`),
    check `make` again, force-push and retarget it before merging it. Merge a stack bottom-up.
@@ -48,7 +48,7 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   working on the chunk's units and will open a pull request; nobody else starts them meanwhile. Claim one chunk at a
   time per person or agent.
 - **It stays valid while there's activity**: a pull request (a draft counts), a push to its branch or a comment on
-  the issue. **Proposal (for the maintainer to confirm): after 7 days with none of these**, anyone may take the
+  the issue. **After 7 days with none of these** (user decision, 2026-11-16), anyone may take the
   chunk: ask on the issue first ("Still working on this? I'll take it on <date> otherwise"), wait 2 days for an
   answer, then claim it. Work already pushed is the new claimer's starting point.
 - **Releasing a claim**: comment "Released." on the issue, with where the work stands: the branch, or the pull
@@ -60,6 +60,9 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   (`#29: RWMBR/SDK/world bameshop to src/`), say `Part of #N` until every unit is in `src/`, and `Closes #N` with the
   last one.
 - **Cleanup issues** (label `cleanup`, FAKEMATCH workarounds) are claimed the same way.
+- **Keeping them current**: the maintainer runs `tools/claims.py` now and then. It lists the claimed chunk issues
+  with their claimant and last activity (comments, and pull requests titled `#N: ...`), and flags the stale ones;
+  `--stale` shows only those, to ask on.
 
 New contributors working with agents: start with [contributing-with-agents.md](contributing-with-agents.md).
 
@@ -105,8 +108,8 @@ after decompiling the first unit of a chunk).
 ## CI
 
 The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
-`APK_PASSWORD`). Pull requests may come from anyone once the repository is public, so nothing a pull request brings
-may run where those secrets or the original are.
+`APK_PASSWORD`). The repository is private and the maintainer invites contributors, but their pull requests are
+treated as untrusted all the same: nothing a pull request brings may run where those secrets or the original are.
 
 - **`pr.yml`** runs on every pull request with the pull request's own copy and no secrets, and does nothing but finish:
   it's the trigger.

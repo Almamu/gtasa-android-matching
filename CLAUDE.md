@@ -54,7 +54,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
   `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Live on decompilati.onl as
   `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`).
-- **Pull request CI** is ready for outside contributions (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
+- **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
   (`workflow_run`, main's copy), which compiles the pull request's `src/` with main's tools before the original is on
   the runner, then fetches it, links, compares and posts `verify / match`. `.github/CODEOWNERS` covers everything else.
   Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap
@@ -116,6 +116,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/switchcases.py lib/armeabi-v7a/libGTASA.so MANGLED [--list] [--nth 0] [-l]` | Split a `tbb`/`tbh` switch of the original into its cases, each with the blocks it reaches (shared tails printed once): to draft big command handlers |
 | `tools/wipcheck.py BASE.csv NEW.csv --base-tree DIR` | Fail if a `wip/` draft the change didn't touch lost matching functions (`build/wip-matching.csv` against `main`'s); CI and `tools/verify-pr.sh` run it |
 | `tools/verify-pr.sh PR_NUMBER \| --ref REF` | Verify a pull request (or a branch) locally as `verify.yml` does, with its compile in a bubblewrap sandbox: compile, match, format and wip regressions against `main` (`docs/workflow.md#ci`) |
+| `tools/claims.py [--stale-days 7] [--stale]` | The claimed chunk issues with their claimant and last activity (comments, pull requests titled `#N: ...`), stale claims flagged (`docs/workflow.md#claims`); read-only, the maintainer runs it now and then |
+| `tools/foldsymptoms.py [--dry-run]` | Fold the symptom files staged in `docs/symptoms/` into `docs/decompiling.md` §4: each becomes a row at the end of the table its `Family: 4.x` line names, is listed in the folder's README and deleted; refuses (changing nothing) files with no or an unknown family. A maintainer runs it now and then, as one PR |
 | `tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c]` | An original function's instructions grouped by source line (the DWARF line table): the source's statement order and layout; `--obj` shows ours the same way |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |
@@ -172,8 +174,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
   verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
   modified NVIDIA file helpers and OpenAL's `alConfigMob.c` under Platform. Details in `docs/third-party.md`.
-- **Progress is tracked on decompilati.onl** (the user's own site), through its GitHub App importing the CI's
-  `armv7_report` artifact, not with an API key (user decision).
+- **Progress is tracked on decompilati.onl** (the user's own site). The normal path is its GitHub App importing the
+  CI's `armv7_report` artifact; while GitHub Actions can't run, `tools/post-reports.sh` posts the reports through the
+  API with the key in `~/.config/gtadecomp-key` (user decision, 2026-10-26). See `docs/progress-tracking.md`.
 
 ## Keeping the docs current
 
@@ -182,7 +185,7 @@ Pull requests run in parallel, so the docs are laid out to keep them from editin
 - After each work session, add a new file to `docs/journal/` (`YYYY-MM-DD-HHMM-<slug>.md`, see its README): done,
   learned, decided, next. Never edit other entries except to mark a claim as corrected.
 - A new symptom for `docs/decompiling.md`'s table goes in its own file in `docs/symptoms/` (see its README), not
-  in the table.
+  in the table, with a `Family: 4.x` line naming its family (§4's section); `tools/foldsymptoms.py` folds them in.
 - Don't keep counts or lists of done units in the docs: `src/`, `wip/`, `make report` and the badges say it.
 - Update `docs/roadmap.md` when a milestone changes, and the reference doc a finding belongs to (the journal is
   history; the reference docs are the current truth).
