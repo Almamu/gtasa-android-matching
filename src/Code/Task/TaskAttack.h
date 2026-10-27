@@ -325,7 +325,7 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    void SetAimImmediate(const bool b);
+    void SetAimImmediate(const bool b) { m_bAimImmediate = b; }
     int8 GetFiringTask();
     bool IsLineOfSightBlocked();
     void ChangeFiringTask(int8 nFiringTask, CEntity *pTargetEntity, CVector *pTargetPos, CVector *pMoveTarget);
@@ -503,8 +503,8 @@ public:
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CPed *GetTargetPed() { return m_pTargetPed; }
     void SetShotFiredByPlayerFlag(bool bValue);
-    void SetAimImmediate(const bool b);
-    void SetWaitForPlayerToBeSafe(const bool b);
+    void SetAimImmediate(const bool b) { m_bAimImmediate = b; }
+    void SetWaitForPlayerToBeSafe(const bool b) { m_bWaitForPlayerToBeSafe = b; }
     void AbortIK(CPed *pPed);
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
@@ -584,7 +584,7 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetAimImmediate(const bool b);
+    void SetAimImmediate(const bool b) { m_bAimImmediate = b; }
     void SetShotFiredByPlayerFlag(bool bValue);
     bool LineOfSightClearForAttack(CPed *pPed);
 private:
