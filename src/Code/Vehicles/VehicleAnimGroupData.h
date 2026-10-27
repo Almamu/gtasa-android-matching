@@ -26,7 +26,41 @@ public:
         memset(&m_flags, 0, 30 * sizeof(int));
     }
     ~CVehicleAnimGroup() {}
+    CVehicleAnimGroup &operator=(const CVehicleAnimGroup &other)
+    {
+        From(other);
+        return *this;
+    }
+    void From(const CVehicleAnimGroup &other)
+    {
+        int i;
+        m_firstGroup = other.m_firstGroup;
+        m_secondGroup = other.m_secondGroup;
+        m_flags = other.m_flags;
+        m_specialFlags = other.m_specialFlags;
+        for (i = 0; i < 5; i++)
+            m_criticalBlendTimes[i] = other.m_criticalBlendTimes[i];
+        for (i = 0; i < 4; i++)
+            m_processDoorStartTimes[i] = other.m_processDoorStartTimes[i];
+        for (i = 0; i < 4; i++)
+            m_processDoorStopTimes[i] = other.m_processDoorStopTimes[i];
+    }
     int GetGroup(const int index);
+    void Set(const int8 firstGroup, const int8 secondGroup, const int flags, const int specialFlags,
+             const float *pCriticalBlendTimes, const float *pProcessDoorStartTimes, const float *pProcessDoorStopTimes)
+    {
+        int i;
+        m_firstGroup = firstGroup;
+        m_secondGroup = secondGroup;
+        m_flags = flags;
+        m_specialFlags = specialFlags;
+        for (i = 0; i < 5; i++)
+            m_criticalBlendTimes[i] = pCriticalBlendTimes[i];
+        for (i = 0; i < 4; i++)
+            m_processDoorStartTimes[i] = pProcessDoorStartTimes[i];
+        for (i = 0; i < 4; i++)
+            m_processDoorStopTimes[i] = pProcessDoorStopTimes[i];
+    }
     float ComputeCriticalBlendTime(const int index);
     CVector ComputeAnimDoorOffsets(const int offsetType);
     bool RunSpecialLockedDoor() const { return (m_specialFlags & 0x20) != 0; }
@@ -36,6 +70,7 @@ class CVehicleAnimGroupData
 {
 public:
     static CVehicleAnimGroup m_vehicleAnimGroups[30];
+    static void Set(const int groupIndex, const CVehicleAnimGroup &group) { m_vehicleAnimGroups[groupIndex] = group; }
     static int GetAnimGroup(const int groupIndex, const int animIndex)
     {
         return m_vehicleAnimGroups[groupIndex].GetGroup(animIndex);
