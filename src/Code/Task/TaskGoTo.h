@@ -186,7 +186,7 @@ public:
             m_bNewTarget = true;
         }
     }
-    const CVector &GetTarget() const;
+    const CVector &GetTarget() const { return m_vTarget; }
     void SetMoveState(const int iMoveState);
     int GetMoveState() const;
     void SetMustOverShootTarget(const bool);

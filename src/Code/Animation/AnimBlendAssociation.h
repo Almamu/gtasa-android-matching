@@ -24,6 +24,7 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 #define ASSOC_RUNNING 0x1
 #define ASSOC_REPEAT 0x2
 #define ASSOC_DELETEFADEDOUT 0x4
+#define ASSOC_FADEOUTWHENDONE 0x8
 // a partial animation (RpAnimBlendClumpGetMainPartialAssociation picks among these); a partial one's blend amount
 // isn't scaled by the caller's partial scale (CAnimBlendNode)
 #define ASSOC_PARTIAL 0x10
