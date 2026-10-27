@@ -165,9 +165,9 @@ public:
     static float m_BrightnessAddedToAmbientGreen;
     static float m_BrightnessAddedToAmbientBlue;
     static CVector m_vecDirnLightToSun;
-    static RQVector GetRedGrade();
-    static RQVector GetGreenGrade();
-    static RQVector GetBlueGrade();
+    static RQVector GetRedGrade() { return m_CurrentColours.m_vRedGrade; }
+    static RQVector GetGreenGrade() { return m_CurrentColours.m_vGreenGrade; }
+    static RQVector GetBlueGrade() { return m_CurrentColours.m_vBlueGrade; }
     static void Initialise(bool bPalFile);
     static void Update();
     static void CalcColoursForPoint(CVector Coors, CColourSet *pResult);
@@ -219,16 +219,16 @@ public:
     static float GetWaterGreen();
     static float GetWaterBlue();
     static float GetWaterAlpha();
-    static float GetPostFx1Red();
-    static float GetPostFx1Green();
-    static float GetPostFx1Blue();
-    static float GetPostFx1Alpha();
-    static float GetPostFx2Red();
-    static float GetPostFx2Green();
-    static float GetPostFx2Blue();
-    static float GetPostFx2Alpha();
+    static float GetPostFx1Red() { return m_CurrentColours.m_fPostFx1Red; }
+    static float GetPostFx1Green() { return m_CurrentColours.m_fPostFx1Green; }
+    static float GetPostFx1Blue() { return m_CurrentColours.m_fPostFx1Blue; }
+    static float GetPostFx1Alpha() { return m_CurrentColours.m_fPostFx1Alpha; }
+    static float GetPostFx2Red() { return m_CurrentColours.m_fPostFx2Red; }
+    static float GetPostFx2Green() { return m_CurrentColours.m_fPostFx2Green; }
+    static float GetPostFx2Blue() { return m_CurrentColours.m_fPostFx2Blue; }
+    static float GetPostFx2Alpha() { return m_CurrentColours.m_fPostFx2Alpha; }
     static float GetCloudAlpha() { return m_CurrentColours.m_fCloudAlpha; }
-    static int32 GetHighLightMinIntensity();
+    static int32 GetHighLightMinIntensity() { return m_CurrentColours.m_nHighLightMinIntensity; }
     static uint16 GetWaterFogIntensityPercent();
     static float GetLODMultiplier() { return m_CurrentColours.m_fLODMultiplier; }
     static UInt8 GetBelowHorizonGreyRed() { return m_BelowHorizonGrey.red; }
