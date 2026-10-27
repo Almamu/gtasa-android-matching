@@ -141,8 +141,8 @@ class CAERadioTrackManager
     UInt32 m_numInvalidTracks;
     int8 m_lastRadioMode;
 public:
-    CAERadioTrackManager();
-    ~CAERadioTrackManager();
+    CAERadioTrackManager() { m_nHardwareClientHandle = -1; }
+    ~CAERadioTrackManager() {}
     Bool8 Initialise(int HardwareClientHandle);
     void Service(int TrackPlayTime);
     void Reset();

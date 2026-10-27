@@ -6,12 +6,16 @@
 #include "../Maths/Vector2D.h"
 #include "../Renderer/color.h"
 #include "../Renderer/sprite2d.h"
+#include "../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include <string.h>
 
 class CHoldEffect;
 class CWidget;
 
-bool IsWideAspect();
+inline bool IsWideAspect()
+{
+    return (float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight() > 1.9f;
+}
 
 struct SDataCell
 {
