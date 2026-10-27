@@ -1,6 +1,7 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "AnimBlendAssocGroup.h"
 #include "AnimBlendHierarchy.h"
 #include "AnimManagerData.h"
 #include "../Core/Endianness.h"
@@ -131,3 +132,8 @@ protected:
     static int32 ms_numAnimAssocDefinitions;
     static CLinkList<CAnimBlendHierarchy *> ms_animCache;
 };
+
+inline CAnimBlendAssocGroup *CAnimManager::GetAnimBlendAssoc(AssocGroupId groupId)
+{
+    return &ms_aAnimAssocGroups[groupId];
+}

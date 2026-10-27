@@ -83,8 +83,13 @@ public:
     bool operator!=(const CPedClothesDesc &) const;
 };
 
+class CClothesBuilder;
+
 class CClothes
 {
+    // not in the DWARF (friends never are): CClothesBuilder reads the rules and the image id
+    friend class CClothesBuilder;
+
     static uint32 ms_clothesRules[600];
     static uint32 ms_numRuleTags;
     static int32 ms_clothesImageId;
