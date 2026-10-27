@@ -740,8 +740,8 @@ public:
     int8 GetCurrentCommand() const;
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void FinishAnimGangDriveByCB(CAnimBlendAssociation *pAnim, void *pData);
-    const CEntity *GetTargetEntity() const;
-    void SetFromScriptCommand(const bool b);
+    const CEntity *GetTargetEntity() const { return m_pTargetEntity; }
+    void SetFromScriptCommand(const bool b) { m_bFromScriptCommand = b; }
     void SetUpForCameraFire(CWeaponInfo *pWeaponInfo, int8 nShootDirn);
     void FireGun(CPed *pPed);
     virtual void Serialize();  // vtable 8

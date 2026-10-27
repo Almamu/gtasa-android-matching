@@ -99,7 +99,7 @@ public:
     static const char *GetNameTag(uint32 key);
     static int32 GetNumItemsInShop();
     static int32 GetItemInShop(int32 index);
-    static const char *GetShopLoaded();
+    static const char *GetShopLoaded() { return ms_shopLoaded; }
     static void RemoveLoadedShop();
     static void RemoveLoadedPrices();
     static int32 GetPricesLoaded();
