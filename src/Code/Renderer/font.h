@@ -141,4 +141,5 @@ public:
 // defined in font.cpp
 void AsciiToGxtChar(const Char *aStr, GxtChar *pOutput);
 GxtChar *GxtCharStrcat(GxtChar *Base, GxtChar *Tail);
+uint32 GxtCharStrlen(const GxtChar *str);
 GxtChar *GxtCharStrcpy(GxtChar *Dest, const GxtChar *Src);
