@@ -121,8 +121,8 @@ public:
     float GetHoldEffectPeriod() { return m_fHoldEffectPeriod; }
     int GetNumTapsInTime(float fSeconds);
     CRect GetScreenRect() { return m_RectScreen; }
-    CSprite2d &GetSprite();
-    const char *GetSpriteTextureName();
+    CSprite2d &GetSprite() { return m_Sprite; }
+    const char *GetSpriteTextureName() { return m_Sprite.mpTexture ? m_Sprite.mpTexture->name : NULL; }
     float GetTapHoldTime() { return m_fTapHoldTime; }
     int GetTouchIndex();
     void ManageAlpha();

@@ -72,9 +72,9 @@ public:
     ~CAdjustableHUD();
     void Update();
     void Draw();
-    int GetMode();
+    int GetMode() { return m_nAdjustmentMode; }
     void RestoreButtonPositions();
-    static CAdjustableHUD *GetInstance();
+    static CAdjustableHUD *GetInstance() { return m_pInstance; }
     static float GetTopAreaHeight();
     static void Toggle();
 };

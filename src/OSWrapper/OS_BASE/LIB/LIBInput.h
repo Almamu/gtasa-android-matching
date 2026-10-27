@@ -10,3 +10,4 @@ float LIB_PointerGetWheel(int deviceIndex);
 OSPointerState LIB_PointerGetButton(int deviceIndex, int buttonIndex);
 OSPointerState LIB_KeyboardState(OSKeyboardKey key);
 int LIB_KeyboardIsDown(OSKeyboardKey key);
+int LIB_KeyboardPressed(OSKeyboardKey key);
