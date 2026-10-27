@@ -20,8 +20,24 @@ struct QueuedText
     float m_fHeight;
     int m_nAlpha;
     bool m_bNegated;
-    QueuedText();
-    QueuedText(HIDMapping, float, float, float, int, bool);
+    QueuedText()
+    {
+        m_Mapping = (HIDMapping)-1;
+        m_fX = 0.0f;
+        m_fY = 0.0f;
+        m_fHeight = 0.0f;
+        m_nAlpha = 0;
+        m_bNegated = false;
+    }
+    QueuedText(HIDMapping Mapping, float fX, float fY, float fHeight, int nAlpha, bool bNegated)
+    {
+        m_Mapping = Mapping;
+        m_fX = fX;
+        m_fY = fY;
+        m_fHeight = fHeight;
+        m_nAlpha = nAlpha;
+        m_bNegated = bNegated;
+    }
 };
 
 enum MouseButtons
@@ -47,7 +63,11 @@ struct KeyPair
 {
     OSKeyboardKey m_key;
     char m_szTag[8];
-    KeyPair(OSKeyboardKey, const char *);
+    KeyPair(OSKeyboardKey key, const char *pszTag)
+    {
+        m_key = key;
+        strcpy(m_szTag, pszTag);
+    }
 };
 
 class CHIDKeyboard : public CHID
