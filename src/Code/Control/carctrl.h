@@ -38,4 +38,6 @@ public:
                                           bool bRequiredInside, float CreationDistOnScreen, float CreationDistOffScreen,
                                           CVector *pResult, CNodeAddress *pFromNode, CNodeAddress *pToNode,
                                           float *pFraction, bool bIgnoreSwitchedOff, bool bNoWater);
+    static void ScanForPedDanger(CVehicle *pVehicle);
+    static bool MapCouldMoveInThisArea(float TestX, float TestY);
 };
