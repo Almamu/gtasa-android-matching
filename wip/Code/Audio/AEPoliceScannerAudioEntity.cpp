@@ -4,7 +4,10 @@
 //   order WAITING_TO_PLAY, LOADING (abort check, stopping check, then both FinishedPlayingScannerDialogue copies),
 //   WAITING_TO_PLAY_SPEECH. Tried: every case order, an if/else-if chain in every order, the LOADING case as nested
 //   ifs, "||" and stopping-first forms, "!s_bStoppingScanner" forms, a default case first/last, ternary vs if/else
-//   for s_fVolumeOffset, and the order of the last two WAITING_TO_PLAY stores.
+//   for s_fVolumeOffset, and the order of the last two WAITING_TO_PLAY stores. Writing the camera test by hand as
+//   "if (s_nScannerPlaybackState != AE_PS_IDLE && TheCamera.m_WideScreenOn) s_bStoppingScanner = true;" gives the
+//   original's size, but with two separate branches where the original has the inlined StopScanner(false)'s
+//   "cmp; it ne; cmpne", so that isn't the source either.
 // - AddAudioEvent: the original's size; only the area-sound test in the zone loop differs: the original compares
 //   "cmp r1, #0; bge", ours "cmp.w r1, #-1; bgt". Tried >= 0, !(x < 0), a nested if, a continue form, a loop
 //   condition and a while loop. Could go in config/nonmatching.csv once Service matches.
