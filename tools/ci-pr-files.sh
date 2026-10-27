@@ -12,11 +12,13 @@ cd "$(dirname "$0")/.."
 
 sha=$1
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit id: $sha"; exit 1; }
-git fetch --no-tags --depth=1 origin "$sha"
+# CI's checkout is shallow and has only main: fetch the commit. tools/verify-pr.sh fetches it beforehand, in a
+# worktree of a full clone, where --depth would make the shared repository shallow
+git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$sha"
 
 paths=(src config/nonmatching.csv)
-if git cat-file -e FETCH_HEAD:wip 2>/dev/null; then paths+=(wip); fi
-bad=$(git ls-tree -r --full-tree FETCH_HEAD -- "${paths[@]}" |
+if git cat-file -e "$sha":wip 2>/dev/null; then paths+=(wip); fi
+bad=$(git ls-tree -r --full-tree "$sha" -- "${paths[@]}" |
   awk -F'\t' '$1 !~ /^100(644|755) blob / || $2 !~ /^[A-Za-z0-9_.\/ -]+$/ { print $2 }')
 if [[ -n $bad ]]; then
   echo "::error::the pull request has files CI won't build (symlinks, submodules or unusual names): $bad"
@@ -24,5 +26,5 @@ if [[ -n $bad ]]; then
 fi
 
 rm -rf src wip
-git checkout FETCH_HEAD -- "${paths[@]}"
+git checkout "$sha" -- "${paths[@]}"
 echo "${paths[*]} from $sha: $(find src -type f | wc -l) files in src/"

@@ -55,6 +55,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Pull request CI** is ready for outside contributions (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
   (`workflow_run`, main's copy), which compiles the pull request's `src/` with main's tools before the original is on
   the runner, then fetches it, links, compares and posts `verify / match`. `.github/CODEOWNERS` covers everything else.
+  Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap
+  sandbox; both also fail a change that costs other `wip/` drafts matching functions (`tools/wipcheck.py`).
 - **Not started:** the PC port. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
 - **Next steps** (from the roadmap and journal):
@@ -105,8 +107,13 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]` | Where each function was defined: inline in a header (and the line) or out of line in a `.cpp` |
 | `tools/vtables.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Check the hand-written headers' vtables against the original's, slot by slot |
 | `tools/virtcheck.py lib/armeabi-v7a/libGTASA.so HEADER... [-v]` | Compare a header's in-class virtual bodies with the original's copies, and flag bodies for functions the original defines in a `.cpp` |
-| `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`) |
+| `tools/permuter.py lib/armeabi-v7a/libGTASA.so FILE.cpp MANGLED [-n 400] [-I DIR] [--cases] [--exhaustive] [-j N]` | Search the order of the statements between `// PERMUTE BEGIN`/`END` for one that matches (operand order follows load/call positions; see `docs/headers.md`). `--cases` permutes a switch's case groups (literal pool and compare order); `--exhaustive` tries every order (up to 8 units), `-j` at a time |
 | `tools/locals.py lib/armeabi-v7a/libGTASA.so MANGLED...` | An original function's parameters, locals (types, declaration lines, blocks) and inlined calls from the DWARF. Inlined calls that left no instructions aren't listed |
+| `tools/anno.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-l]` | A function's disassembly with what each instruction refers to: GOT slots, call targets through the PLT, strings, `vldr`/`adr` constants, literal pools as `.word`; `-l` adds source lines; `--obj` shows ours with its relocations; `--words`/`--ptrs ADDR N` dump data |
+| `tools/idiff.py lib/armeabi-v7a/libGTASA.so our.o MANGLED... [-C 2] [--all] [-n]` | Align our function with the original's instruction by instruction (ignoring PC-relative offsets) and show only where they differ, with a similarity ratio: for large functions, where funcdiff's first differing byte says little |
+| `tools/switchcases.py lib/armeabi-v7a/libGTASA.so MANGLED [--list] [--nth 0] [-l]` | Split a `tbb`/`tbh` switch of the original into its cases, each with the blocks it reaches (shared tails printed once): to draft big command handlers |
+| `tools/wipcheck.py BASE.csv NEW.csv --base-tree DIR` | Fail if a `wip/` draft the change didn't touch lost matching functions (`build/wip-matching.csv` against `main`'s); CI and `tools/verify-pr.sh` run it |
+| `tools/verify-pr.sh PR_NUMBER \| --ref REF` | Verify a pull request (or a branch) locally as `verify.yml` does, with its compile in a bubblewrap sandbox: compile, match, format and wip regressions against `main` (`docs/workflow.md#ci`) |
 | `tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c]` | An original function's instructions grouped by source line (the DWARF line table): the source's statement order and layout; `--obj` shows ours the same way |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |

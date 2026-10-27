@@ -56,6 +56,11 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   as matching, the issue keeps the debt visible.
 - Headers stay partial but right: member layouts and virtual function order as in the original, inline functions in
   the shape that matches.
+- **No other draft loses a match.** A header change made for one unit can cost another `wip/` draft functions that
+  matched. `tools/wipcheck.py` compares the drafts' matching functions (`build/wip-matching.csv`) with `main`'s and
+  fails on a loss in a draft the change didn't touch; CI runs it ([CI](#ci)), and `tools/verify-pr.sh --ref HEAD`
+  runs it locally against a build of `main`. A branch behind `main` can show losses it didn't cause (`main`'s
+  headers moved on): rebase and check again.
 - The docs that a finding belongs to are updated ([CLAUDE.md](../CLAUDE.md#keeping-the-docs-current)).
 
 ## Naming
@@ -92,16 +97,43 @@ may run where those secrets or the original are.
        compiler only reads the pull request's files. It then deletes the compiler's dependency files (Makefile
        fragments written from those sources) and checks with `make -q compile` that nothing is left to compile;
     2. fetches the original and runs `make report`, which only splits, grafts, links and compares;
-    3. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link
+    3. checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching function,
+       against `main`'s last successful build (`build.yml` uploads its `build/wip-matching.csv` and `wip/` as the
+       `wip_matching` artifact). **Unconfirmed**: added while Actions couldn't run; check it on the first pull
+       request once it can;
+    4. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link
        to the run and the progress summary.
   - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
     `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
     the files to format in the run's summary ([Formatting](#formatting)).
 - **`build.yml`** builds and compares `main` itself (pushes and manual runs) and uploads the progress report
-  (`docs/progress-tracking.md`).
+  (`docs/progress-tracking.md`) and the drafts' baseline for the check above.
 
 A pull request can change `pr.yml` but not what `verify.yml` does; if it removes the trigger, `verify / match` and
 `verify / format` never arrive and it can't merge. Changes to `verify.yml` only take effect once merged.
+
+**Locally: `tools/verify-pr.sh`.** The same checks without GitHub Actions (the fallback while it can't run, and a
+way to check a branch before opening a pull request): `direnv exec . tools/verify-pr.sh 42` for pull request #42, or
+`--ref BRANCH`. It keeps a worktree of `origin/main` at `../gtasa-verify` (`VERIFY_DIR`) and follows `verify.yml`'s
+order: the pull request's `src/`, `wip/` and `config/nonmatching.csv` come in as data (`tools/ci-pr-files.sh`), then
+`make compile` runs inside a [bubblewrap](https://github.com/containers/bubblewrap) sandbox, and only then do `main`'s
+tools link, compare, report and run `tools/wipcheck.py` against a build of `main` (made once per `main` commit,
+outside the sandbox: it's `main`'s own code). It prints a verdict per check: compile, match, format, regressions.
+
+What the sandbox guarantees for the compile, the only step where the pull request's files drive a program (the
+compiler, and `make` reading the dependency files they produce):
+- no network (`--unshare-all`), no other processes (new PID namespace), killed with the script;
+- the filesystem is only `/nix/store` and the worktree's sources, read-only, plus a fresh, empty build directory,
+  the one writable place, and `build/thirdparty` read-only. Not `$HOME`, `~/.config` (the decompilati.onl key), the
+  original in `lib/`, the split pieces or `build/.cache` (both made from the original), nor this checkout;
+- a cleared environment: `PATH` limited to `/nix/store`, `HOME=/tmp` on a private tmpfs;
+- afterwards its dependency files are deleted before anything outside reads the build directory, `make -q compile`
+  checks nothing is left to compile, and the compiled objects are only read as data by `main`'s tools.
+
+Its limits: the kernel is shared (a kernel or bubblewrap exploit would escape it), the sandbox can use as much CPU,
+memory and disk (in its build directory) as it likes, and the format check reads the pull request's files with
+`clang-format` outside it (it only parses them, as CI does). The `main` baseline build isn't sandboxed. bubblewrap
+comes from `devenv.nix`.
 
 **Speed.** CI's Nix shell (`nix/ci-shell.nix`) unpacks only the NDK parts the build uses (577 MB of 3 GB;
 `components` in `nix/android-ndk-r15c.nix`), and the workflows set `NIX_BUILD_SHELL=bash` so `nix-shell` doesn't
