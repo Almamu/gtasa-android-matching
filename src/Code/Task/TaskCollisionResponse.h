@@ -322,10 +322,10 @@ public:
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_EVASIVE_DIVE_AND_GET_UP, GetTaskType());
     }
     static CTask *CreateTask();
-protected:
-    // the DWARF says private, but CTaskComplexDiveFromAttachedEntityAndGetUp calls it
-    CTask *CreateSubTask(const int iSubTaskType) const;
 private:
+    // not in the DWARF (friends never are): the derived dive task calls the private CreateSubTask
+    friend class CTaskComplexDiveFromAttachedEntityAndGetUp;
+    CTask *CreateSubTask(const int iSubTaskType) const;
     float ComputeTargetHeading() const;
 };
 
