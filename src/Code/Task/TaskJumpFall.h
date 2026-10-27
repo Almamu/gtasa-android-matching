@@ -10,6 +10,8 @@
 #include "TaskTimer.h"
 
 class CAccident;
+class CColModel;
+class CPtrList;
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
 class CAnimBlock;
@@ -272,4 +274,64 @@ public:
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
+};
+
+class CTaskSimpleClimb : public CTaskSimple
+{
+public:
+    static float ms_fMinForStretchGrab;
+private:
+    bool m_bIsFinished;
+    bool m_bChangeAnimation;
+    bool m_bChangePosition;
+    bool m_bForceClimb;
+    bool m_bInvalidClimb;
+    int8 m_nHeightForAnim;
+    int8 m_nHeightForPos;
+    uint8 m_nSurfaceType;
+    int8 m_nFallAfterVault;
+    float m_fHandholdHeading;
+    CVector m_vecHandholdPos;
+    CEntity *m_pClimbEnt;
+    int16 m_nGetToPosCounter;
+    CAnimBlendAssociation *m_pAnim;
+    static float ms_fHangingOffsetHorz;
+    static float ms_fHangingOffsetVert;
+    static float ms_fAtEdgeOffsetHorz;
+    static float ms_fAtEdgeOffsetVert;
+    static float ms_fStandUpOffsetHorz;
+    static float ms_fStandUpOffsetVert;
+    static float ms_fVaultOffsetHorz;
+    static float ms_fVaultOffsetVert;
+    static CColModel ms_ClimbColModel;
+    static CColModel ms_StandupColModel;
+    static CColModel ms_VaultColModel;
+    static CColModel ms_FindEdgeColModel;
+public:
+    CTaskSimpleClimb(CEntity *, const CVector &, float, uint8, int8, const bool);
+    virtual ~CTaskSimpleClimb();  // vtable 0
+    static void Shutdown();
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    static void DeleteAnimClimbCB(CAnimBlendAssociation *pAnim, void *pData);
+    void GetCameraTargetPos(CPed *pPed, CVector &vecTarget);
+    void GetCameraStickModifier(CPed *pPed, float &fAlpha, float &fBeta, float &fStickAlpha, float &fStickBeta);
+    bool GetSkipLegCollision();
+    static CEntity *TestForClimb(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
+                                 bool bLaunch);
+    bool TestForVault(CPed *pPed, CVector &vecHoldPos, float fHoldHeading);
+    bool TestForStandUp(CPed *pPed, CVector &vecHoldPos, float fHoldHeading);
+    bool WasInvalidClimb();
+    static CEntity *ScanToGrab(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
+                               bool bLaunch, bool bTestStandup, bool bTestDropOtherSide, CVector *pAbsPos);
+    static CEntity *ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVector &vecTargetPos, float &fGrabHeading,
+                                         uint8 &nSurfaceType, bool bLaunch, bool bTestStandup, bool bTestDropOtherSide);
+    static bool CreateColModel();
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    void StartAnim(CPed *pPed);
+    void StartSpeech(CPed *pPed) const;
 };

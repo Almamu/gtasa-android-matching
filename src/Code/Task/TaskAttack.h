@@ -266,7 +266,7 @@ public:
     void SetBurstLength(int16 nBurstLength);
     virtual bool SetPedPosition(CPed *pPed);  // vtable 10
     CEntity *GetTargetEntity() const;
-    CWeaponInfo *GetWeaponInfo();
+    CWeaponInfo *GetWeaponInfo() { return m_pWeaponInfo; }
     int8 GetCurrentCommand() const { return m_nLastCommand; }
     bool GetDoneFiring() const;
     bool GetIsFiring() const;

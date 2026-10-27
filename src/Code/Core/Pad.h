@@ -249,7 +249,7 @@ public:
     void StopShaking(Int16 PadNum);
     void Clear(bool bOkToClearTheDisableFlag, bool bReinit);
     UInt32 InputHowLongAgo() { return CTimer::GetTimeInMilliseconds() - LastTimeTouched; }
-    void SetInputOccured();
+    void SetInputOccured() { LastTimeTouched = CTimer::GetTimeInMilliseconds(); }
     void SetDrunkInputDelay(Int32 FrameDelay);
     void StartShake(Int16 Duration, UInt8 Frequency, UInt32 DelayAfterThisOne);
     void StartShake_Distance(Int16 Duration, UInt8 Frequency, float X, float Y, float Z);
