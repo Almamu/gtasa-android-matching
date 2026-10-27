@@ -85,7 +85,7 @@ public:
     ~CText();
     void GetNameOfLoadedMissionText(char *pStringToFill);
     bool8 IsBasicTextLoaded() { return bTextIsLoaded; }
-    char *GetLoadedCDErrorText();
+    char *GetLoadedCDErrorText() { return LoadedCDErrorText; }
     bool8 ReadChunkHeader(ChunkHeader *pHead, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard);
     void Load(bool8 bKeepMissionText);
     void LoadMissionPackText();

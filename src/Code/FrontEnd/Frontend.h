@@ -138,6 +138,8 @@ private:
     int CurrentHelperMessage;
     uint32 TimeToStopPadShaking;
 public:
+    CMenuManager();
+    ~CMenuManager();
     void Process();
     void DrawFrontEnd();
     void LoadAllTextures();

@@ -47,7 +47,7 @@ class CMousePointerStateHelper
 public:
     bool m_bLeftAndRightInverted;
     bool m_bUpAndDownInverted;
-    CMousePointerStateHelper();
+    CMousePointerStateHelper() {}
     void Init();
     CMouseControllerState GetMouseSetUp();
     bool GetLeftAndRightInverted();
