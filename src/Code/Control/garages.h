@@ -53,6 +53,8 @@ class CGarages
 public:
     static void Init();
     static void Init_AfterRestart();
+    static Int16 AddOne(float x1, float y1, float z1, float x2, float y2, float x3, float y3, float ztop, UInt8 type,
+                        UInt32 targetModel, char *pName, UInt32 flag);
     static CGarage aGarages[50];
     static bool RespraysAreFree;
     static void TriggerMessage(char *pMessageID, Int16 NumberInString, UInt16 Duration, Int16 NumberInString2);
