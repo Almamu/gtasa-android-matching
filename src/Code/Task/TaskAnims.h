@@ -12,6 +12,8 @@
 
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
+#include <string.h>
+
 class CAnimNameDescriptor;
 class CEvent;
 class CHandObject;
@@ -26,11 +28,24 @@ class CAnimNameDescriptor
     char m_animName[24];
     char m_animGroupName[16];
 public:
-    CAnimNameDescriptor();
-    CAnimNameDescriptor(const char *, const char *);
+    CAnimNameDescriptor()
+    {
+        m_animName[0] = 0;
+        m_animGroupName[0] = 0;
+    }
+    CAnimNameDescriptor(const char *pAnimName, const char *pAnimGroupName)
+    {
+        strcpy(m_animName, pAnimName);
+        strcpy(m_animGroupName, pAnimGroupName);
+    }
     CAnimNameDescriptor(const CAnimNameDescriptor &);
     ~CAnimNameDescriptor();
-    CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src);
+    CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src)
+    {
+        strcpy(m_animName, src.m_animName);
+        strcpy(m_animGroupName, src.m_animGroupName);
+        return *this;
+    }
     bool operator==(const CAnimNameDescriptor &src) const;
     bool operator!=(const CAnimNameDescriptor &src) const;
     void Clear();

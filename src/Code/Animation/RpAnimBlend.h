@@ -22,6 +22,7 @@ void RpAnimBlendClumpSetBlendDeltas(RpClump *pClump, uint32 flags, float fBlendD
 CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump, bool bStopFunctionConfusion,
                                                       CAnimBlendHierarchy *pHierarchy);
 void RpAnimBlendClumpInit(RpClump *pClump);
+bool RpAnimBlendClumpIsInitialized(RpClump *pClump);
 void RpAnimBlendClumpRemoveAllAssociations(RpClump *pClump);
 void RpAnimBlendClumpRemoveAssociations(RpClump *pClump, uint32 flag);
 void RpAnimBlendAllocateData(RpClump *pClump);

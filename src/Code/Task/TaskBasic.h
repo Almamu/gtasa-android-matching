@@ -598,12 +598,38 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    int GetProgress1() const;
-    int GetProgress2() const;
-    void SetProgress(const int iProgress1, const int iProgress2);
+    int GetProgress1() const { return m_iProgress1; }
+    int GetProgress2() const { return m_iProgress2; }
+    void SetProgress(const int iProgress1, const int iProgress2)
+    {
+        m_iProgress1 = iProgress1;
+        m_iProgress2 = iProgress2;
+    }
     int GetID() const;
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
+};
+
+class CTaskComplexUseMobilePhone : public CTaskComplex
+{
+    int m_iDuration;  // 0xc
+    CTaskTimer m_timer;  // 0x10
+    bool m_bIsAborting;  // 0x1c
+    bool m_bQuit;  // 0x1d
+public:
+    CTaskComplexUseMobilePhone(const int);
+    virtual ~CTaskComplexUseMobilePhone();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    void Stop(CPed *pPed);
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    void RemovePhoneModel(CPed *pPed);
 };
 
 class CTaskComplexUseGoggles : public CTaskComplex

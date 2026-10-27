@@ -276,6 +276,20 @@ private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
 
+class CTaskComplexClimb : public CTaskComplexJump
+{
+public:
+    CTaskComplexClimb()
+        : CTaskComplexJump(1)
+    {
+    }
+    virtual ~CTaskComplexClimb();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
 class CTaskSimpleClimb : public CTaskSimple
 {
 public:

@@ -57,6 +57,16 @@ class CPatrolRoute
 public:
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
+    void Clear() { m_iRouteSize = 0; }
+    bool Add(const CVector &routeElement, const CAnimNameDescriptor &animNameDescriptor)
+    {
+        if (m_iRouteSize >= 8)
+            return false;
+        m_routePoints[m_iRouteSize] = routeElement;
+        m_anims[m_iRouteSize] = animNameDescriptor;
+        m_iRouteSize++;
+        return true;
+    }
 };
 
 class CNodeRoute

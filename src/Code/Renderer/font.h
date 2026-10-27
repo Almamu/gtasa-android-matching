@@ -142,4 +142,5 @@ public:
 void AsciiToGxtChar(const Char *aStr, GxtChar *pOutput);
 GxtChar *GxtCharStrcat(GxtChar *Base, GxtChar *Tail);
 uint32 GxtCharStrlen(const GxtChar *str);
+void MakeUpperCase(char *pString);
 GxtChar *GxtCharStrcpy(GxtChar *Dest, const GxtChar *Src);
