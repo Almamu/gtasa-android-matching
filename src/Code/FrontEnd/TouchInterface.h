@@ -383,6 +383,17 @@ public:
     static bool GetWidgetPosition(CTouchInterface::WidgetPositionIDs WidgetPositionID, float &fOriginX, float &fOriginY,
                                   float &fScaleX, float &fScaleY);
     static CWidget *GetWidget(CTouchInterface::WidgetIDs WidgetID) { return m_pWidgets[WidgetID]; }
+    static const char *GetWidgetPositionName(CTouchInterface::WidgetPositionIDs WidgetPositionID)
+    {
+        return m_pszWidgetPositionNames[WidgetPositionID];
+    }
+    static const char *GetWidgetTextureName(CTouchInterface::WidgetIDs WidgetID)
+    {
+        return m_pszWidgetTextures[WidgetID];
+    }
+    static void LoadDefaultConfigFile();
+    static void LoadFromFile(const char *pszFilename, bool bFullLoad);
+    static void RepositionAdjustableWidgets();
     static void CreateListTextWidget(const char **pszEntries, int nNumEntries, CTouchInterface::WidgetIDs wId,
                                      bool bAlphabetize, bool bLocalize, bool bShowNumbers);
     static void DeleteWidget(CTouchInterface::WidgetIDs WidgetID);
