@@ -3,11 +3,27 @@
 Findings for the symptom table in [decompiling.md §4](../decompiling.md#4-when-a-function-wont-match) that haven't
 been folded into it yet: one file per finding, so pull requests don't all append to the same table.
 
-- Name the file after the symptom (`swapped-float-operands.md`) and write the row as two short paragraphs:
-  **Symptom:** what the difference looks like; **Try:** what fixed it, with the function where it did.
+- Name the file after the symptom (`swapped-float-operands.md`) and write it as a `Family:` line and two short
+  paragraphs:
+
+  ```markdown
+  # Swapped float operands
+
+  Family: 4.6
+
+  **Symptom:** what the difference looks like.
+
+  **Try:** what fixed it, with the function where it did.
+  ```
+
+  `Family` is required: the number of the section of [decompiling.md §4](../decompiling.md#4-when-a-function-wont-match)
+  the finding belongs to (4.1 switches and case order, 4.2 conditions and branch layout, 4.3 statement and store
+  order, 4.4 calls and inlining, 4.5 loops, 4.6 floats, 4.7 signedness and narrow loads, 4.8 bools and bitfields,
+  4.9 registers, locals and copies, 4.10 data, sections and link order, 4.11 reading the DWARF).
 - Check the table and this folder first: if a finding is already there, extend it instead.
-- A maintainer folds these into the table from time to time, into its family and in its order of likelihood, and
-  removes the files.
+- A maintainer runs `tools/foldsymptoms.py` now and then (past ~20 staged files, say) as one pull request: it appends
+  each file as a row at the end of its family's table, lists it below and deletes it (`--dry-run` shows what it
+  would do). Reordering rows by likelihood within a family stays a hand edit.
 
 Search both: `grep -ri <word> docs/decompiling.md docs/symptoms`.
 

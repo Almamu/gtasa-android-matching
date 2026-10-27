@@ -57,7 +57,7 @@ round still shows as matching: only `make` catches that (two stores to globals w
 
 ## 4. When a function won't match
 
-The rows are grouped by family, roughly most likely first within each; each row names a function where the fix worked. Search them: `grep -i <instruction or word> docs/decompiling.md` (`vmin`, `strd`, `ldrsb`, `literal pool`, `tail call`, `bitfield`...). New findings go in [symptoms/](symptoms/) first, one file each (see its README), and are folded in here from time to time.
+The rows are grouped by family, roughly most likely first within each; each row names a function where the fix worked. Search them: `grep -i <instruction or word> docs/decompiling.md` (`vmin`, `strd`, `ldrsb`, `literal pool`, `tail call`, `bitfield`...). New findings go in [symptoms/](symptoms/) first, one file each with a `Family: 4.x` line naming the section below they belong to (see its README); `tools/foldsymptoms.py` folds them in here from time to time.
 
 - [4.1 Switches, case order and literal pools](#41-switches-case-order-and-literal-pools)
 - [4.2 Conditions, branch layout and early returns](#42-conditions-branch-layout-and-early-returns)
@@ -538,6 +538,7 @@ IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-pri
 - `python tools/dwarf2h.py ... --check-src src` passes.
 - `tools/format.sh` has formatted the sources ([workflow.md](workflow.md#formatting); CI checks it).
 - Findings that apply beyond the unit go in the docs ([headers.md](headers.md), [toolchain.md](toolchain.md)), and a
-  `docs/journal/` entry records the session; new symptoms go in `docs/symptoms/` (one file each).
+  `docs/journal/` entry records the session; new symptoms go in `docs/symptoms/` (one file each, with its
+  `Family: 4.x` line).
 - The PR references the chunk issue (`Closes #N` when the chunk is complete), lists any FAKEMATCH cleanup issues and
   `nonmatching.csv` entries.

@@ -7,6 +7,8 @@ unit match); this page only puts them in order.
 
 ## 1. Set up
 
+The repository is private: the maintainer invites contributors (ask for access first).
+
 1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
    own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).
 2. `tools/fetch-thirdparty.sh`: zlib, libjpeg and the Windows NDK's `libgcc.a` the relink needs.
