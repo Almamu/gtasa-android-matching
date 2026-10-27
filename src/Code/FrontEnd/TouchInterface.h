@@ -367,6 +367,7 @@ public:
     static CVector2D GetTouchPosition(int nTouchIndex);
     static CVector2D GetTouchDelta(int nTouchIndex);
     static bool IsTouchDown(int nTouchIndex);
+    static bool IsHeldDown(CTouchInterface::WidgetIDs WidgetID, int nFrameCount);
     static bool IsReleased(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
     static bool IsPinchZooming(CTouchInterface::WidgetIDs WidgetID, CVector2D *pVecOut, int nFrameCount);
     static int GetNumTouches();
