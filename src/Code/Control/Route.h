@@ -15,6 +15,19 @@ public:
         : m_iRouteSize(0)
     {
     }
+    CPointRoute(const CPointRoute &route) { From(route); }
+    CPointRoute &operator=(const CPointRoute &route)
+    {
+        From(route);
+        return *this;
+    }
+    // the body is a guess from the code its users left: only the used points are copied
+    void From(const CPointRoute &route)
+    {
+        m_iRouteSize = route.m_iRouteSize;
+        for (int i = 0; i < m_iRouteSize; i++)
+            m_routePoints[i] = route.m_routePoints[i];
+    }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
     void Clear() { m_iRouteSize = 0; }
