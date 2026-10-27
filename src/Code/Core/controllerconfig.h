@@ -285,6 +285,9 @@ public:
     void InitDefaultControlConfigMouse(const CMouseControllerState &MouseSetUp, bool bMouseControls);
     void InitDefaultControlConfigJoyPad(UInt32 NumButtons);
     void MakeControllerActionsBlank();
+    void ClearSimButtonPressCheckers();
+    void AffectPadFromKeyBoard();
+    void AffectPadFromMouse();
 };
 
 // defined in ControllerConfig.cpp

@@ -5,7 +5,7 @@
 class CHaptics
 {
 public:
-    static void SetLevel(int level);
+    static void SetLevel(int level) { TouchSense::instance()->setHapticsLevel(level); }
     // The level is the first argument: CExplosion::AddExplosion's copy passes 1 where the others pass 2, all with 20
     // last.
     static void PlayEffect(int level, int effectIndex)

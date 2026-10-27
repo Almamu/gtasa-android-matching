@@ -240,8 +240,8 @@ public:
     static void StopPadsShaking();
     static char *EditString(char *pString, Int32 MaxStringLength);
     static RwInt32 *EditCodesForControls(RwInt32 *pRwKeyCode, Int32 MaxCodeLength);
-    static void SetMapPadOneToPadTwo(bool OnOrOff);
-    static void SetDebugCamPC(bool OnOrOff);
+    static void SetMapPadOneToPadTwo(bool OnOrOff) { m_bMapPadOneToPadTwo = OnOrOff; }
+    static void SetDebugCamPC(bool OnOrOff) { m_bDebugCamPCOn = OnOrOff; }
     static bool GetMapPadOneToPadTwo() { return m_bMapPadOneToPadTwo; }
     static bool GetDebugCamPCOn();
     static void CheckPointSave();

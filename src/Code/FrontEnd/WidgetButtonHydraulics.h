@@ -37,5 +37,5 @@ public:
     virtual const char *GetName() { return "Hydraulics"; }
     virtual void Draw();
     virtual void Update();
-    const int GetHydraulicState();
+    const int GetHydraulicState() { return m_eHydraulicState; }
 };

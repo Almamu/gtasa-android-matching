@@ -4,6 +4,9 @@
 
 class CWidgetRegionResponse : public CWidgetRegion
 {
+    // CPad reads the tap flags (a friend: the DWARF records none)
+    friend class CPad;
+
     bool m_bTapped;
     bool m_bDoubleTapped;
 

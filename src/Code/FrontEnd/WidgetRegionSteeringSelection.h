@@ -29,6 +29,6 @@ public:
     virtual bool IsReleased(CVector2D *pVecOut);
     void BuildRects();
     void DrawButtons();
-    const int GetCurrentSelection();
+    const int GetCurrentSelection() { return m_nCurrentSelection; }
     virtual void OnInitialTouch();
 };

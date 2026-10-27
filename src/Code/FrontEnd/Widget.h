@@ -68,6 +68,9 @@ struct WidgetPosition
 
 class CWidget
 {
+    // CPad reads the hold-effect timers (a friend: the DWARF records none)
+    friend class CPad;
+
 protected:
     HIDMapping m_HIDMapping;
     static float SWIPE_DISTANCE;
