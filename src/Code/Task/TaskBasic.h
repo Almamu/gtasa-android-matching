@@ -23,6 +23,7 @@ class CAccident;
 class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
 class CAnimBlock;
+class CObject;
 class CEntity;
 class CPed;
 class CTaskUtilityLineUpPedWithCar;
@@ -521,6 +522,45 @@ public:
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
+};
+
+class CTaskComplexSunbathe : public CTaskComplex
+{
+    bool m_bStartStanding;  // 0xc
+    bool m_bBathing;  // 0xd
+    bool m_bBeachAnimsReferenced;  // 0xe
+    bool m_bSunbatheAnimsReferenced;  // 0xf
+    bool m_bAborted;  // 0x10
+    CTaskTimer m_BathingTimer;  // 0x14
+public:
+    enum eSunbatherType
+    {
+        SUNBATHER_MALE_1,
+        SUNBATHER_MALE_2,
+        SUNBATHER_FEMALE_1,
+        SUNBATHER_FEMALE_2,
+        SUNBATHER_FEMALE_3,
+    };
+private:
+    CTaskComplexSunbathe::eSunbatherType m_SunbatherType;  // 0x20
+    CAnimBlock *m_pBeachAnimBlock;  // 0x24
+    CAnimBlock *m_pSunbatheAnimBlock;  // 0x28
+    int32 m_BeachAnimBlockIndex;  // 0x2c
+    int32 m_SunbatheAnimBlockIndex;  // 0x30
+    CObject *m_pTowel;  // 0x34
+public:
+    CTaskComplexSunbathe(CObject *, const bool);
+    virtual ~CTaskComplexSunbathe();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    static bool CanSunbathe();
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
+    bool ShouldLoadSunbatheAnims();
 };
 
 class CTaskComplexUseEffect : public CTaskComplex

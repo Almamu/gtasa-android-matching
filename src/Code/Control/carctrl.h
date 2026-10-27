@@ -12,6 +12,8 @@ class CCarCtrl
 {
 public:
     static int32 NumRandomCars;
+    static int32 NumLawEnforcerCars;
+    static int32 NumMissionCars;
     static UInt8 CountDownToCarsAtStart;
     static bool bCarsGeneratedAroundCamera;
     static void ClearInterestingVehicleList();
