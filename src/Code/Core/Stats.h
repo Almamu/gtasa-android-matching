@@ -54,6 +54,7 @@ public:
     static void UpdateStatsWhenDriving(CVehicle *pVehicle);
     static void UpdateStatsWhenFlying(CVehicle *pVehicle);
     static void UpdateStatsWhenOnMotorBike(CBike *pBike);
+    static void UpdateStatsWhenSwimming(bool bUnderWater, bool bSwimmingFast);
     static void DecrementStat(UInt16 index, float amount);
     static void DisplayScriptStatUpdateMessage(bool8 IncOrDec, UInt32 StatIndex, float fValue);
     static UInt32 PedsKilledOfThisType[32];

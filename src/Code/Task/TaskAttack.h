@@ -146,7 +146,7 @@ public:
     CEntity *GetTargetEntity() const;
     int8 GetCurrentCombo() const { return m_nComboSet; }
     int8 GetCurrentMove() const { return m_nCurrentMove; }
-    int8 GetCurrentCommand() const;
+    int8 GetCurrentCommand() const { return m_nLastCommand; }
     float GetAttackRange() const;
     // GetAnimGroup and GetHitFallFlagSet: bodies from their inlined copies (CEventDamage::ComputeDeathAnim)
     AssocGroupId GetAnimGroup()
