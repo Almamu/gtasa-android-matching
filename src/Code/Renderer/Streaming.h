@@ -49,6 +49,7 @@ class CStreamingInfo
     uint32 m_cdSize;
     uint8 m_status;
     static CStreamingInfo *ms_pArrayBase;
+    friend class CStreaming;  // CStreaming::Init2 sets the list ends' indices directly (unconfirmed)
 public:
     void Init();
     int32 GetStatus() { return m_status; }
