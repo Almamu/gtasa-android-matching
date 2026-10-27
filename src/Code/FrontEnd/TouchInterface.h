@@ -380,7 +380,7 @@ public:
     static void UnloadTextureDB(TextureDatabaseRuntime *pMobileDB);
     static bool GetWidgetPosition(CTouchInterface::WidgetIDs WidgetID, float &fOriginX, float &fOriginY, float &fScaleX,
                                   float &fScaleY);
-    static bool GetWidgetPosition(CTouchInterface::WidgetPositionIDs WidgetPositionID, float &fOriginX, float &fOriginY,
+    static void GetWidgetPosition(CTouchInterface::WidgetPositionIDs WidgetPositionID, float &fOriginX, float &fOriginY,
                                   float &fScaleX, float &fScaleY);
     static CWidget *GetWidget(CTouchInterface::WidgetIDs WidgetID) { return m_pWidgets[WidgetID]; }
     static const char *GetWidgetPositionName(CTouchInterface::WidgetPositionIDs WidgetPositionID)
@@ -424,4 +424,16 @@ public:
                               bool bPercentage, bool bTime, bool bNumber, int nColor);
     static void SetWidgetInfo2(CTouchInterface::WidgetIDs WidgetID, int nValue0, int nValue1, int nValue2, int nValue3,
                                char *pszText0, char *pszText1);
+    static void Clear();
+    static void CreateTapMeterWidget();
+    static void CreateThumbCircleWidget();
+    static void DebugReload();
+    static void DeleteAll();
+    static bool IsSwipedDown(CTouchInterface::WidgetIDs WidgetID, int nFrameCount);
+    static bool IsSwipedUp(CTouchInterface::WidgetIDs WidgetID, int nFrameCount);
+    static void MarketingHack(int nFrames);
+    static void LoadTouchControls();
+    static void Update();
+    static void SetupLayoutObjects();
+    static void SetupSteeringMode();
 };

@@ -68,8 +68,9 @@ struct WidgetPosition
 
 class CWidget
 {
-    // CPad reads the hold-effect timers (a friend: the DWARF records none)
+    // CPad reads the hold-effect timers, CTouchInterface the flags and frame counts (friends: the DWARF records none)
     friend class CPad;
+    friend class CTouchInterface;
 
 protected:
     HIDMapping m_HIDMapping;
@@ -114,9 +115,9 @@ public:
     int GetAlpha() { return m_Color.alpha; }
     const bool GetCachedEnabled() { return m_bCachedEnabled; }
     const bool GetEnabled();
-    unsigned int GetFlags();
+    unsigned int GetFlags() { return m_nFlags; }
     CRGBA GetGradientColor(float fLevel, int nAlpha);
-    HIDMapping GetHIDMapping();
+    HIDMapping GetHIDMapping() { return m_HIDMapping; }
     CHoldEffect *GetHoldEffect() { return m_pHoldEffect; }
     float GetHoldEffectPeriod() { return m_fHoldEffectPeriod; }
     int GetNumTapsInTime(float fSeconds);
@@ -124,13 +125,13 @@ public:
     CSprite2d &GetSprite() { return m_Sprite; }
     const char *GetSpriteTextureName() { return m_Sprite.mpTexture ? m_Sprite.mpTexture->name : NULL; }
     float GetTapHoldTime() { return m_fTapHoldTime; }
-    int GetTouchIndex();
+    int GetTouchIndex() { return m_nTouchIndex; }
     void ManageAlpha();
     void SetAlpha(int);
     void SetEnabled(bool bEnabled);
-    void SetExtraPaddingScale(float fExtraPaddingScale);
+    void SetExtraPaddingScale(float fExtraPaddingScale) { m_fExtraPaddingScale = fExtraPaddingScale; }
     void SetFadeRate(float fFadeRate) { m_fFadeRate = fFadeRate; }
-    void SetFlags(unsigned int nFlags);
+    void SetFlags(unsigned int nFlags) { m_nFlags = nFlags; }
     void SetOriginAndScale(float fOriginX, float fOriginY, float fScaleX, float fScaleY)
     {
         m_fOriginX = fOriginX;
