@@ -66,7 +66,11 @@ public:
     float AddToStopTimer(float fTime);
     void SetTargetPos(CVector &vecTarget) { m_vecTargetPos = vecTarget; }
     void SetSwimSpeed(float fSpeed) { m_fControlSpeed = fSpeed; }
-    void SetPlayerSwimToTarget(CVector &vecTarget, uint32 nTime);
+    void SetPlayerSwimToTarget(CVector &vecTarget, uint32 nTime)
+    {
+        m_vecTargetPos = vecTarget;
+        m_nSwimTimer = nTime;
+    }
     void ApplyRollAndPitch(CPed *pPed);
     virtual void Serialize();
     static CTask *CreateTask();

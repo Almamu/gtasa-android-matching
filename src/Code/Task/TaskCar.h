@@ -233,7 +233,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    CVehicle *GetTargetVehicle() const;
+    CVehicle *GetTargetVehicle() const { return m_pTargetVehicle; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:
@@ -257,7 +257,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    CVehicle *GetTargetVehicle() const;
+    CVehicle *GetTargetVehicle() const { return m_pTargetVehicle; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:
