@@ -8,7 +8,13 @@
 class CSpecialFX
 {
 public:
+    static UInt32 SnapShotFrames;
     static bool bSnapShotActive;
+    static void TriggerCameraFlash()
+    {
+        bSnapShotActive = true;
+        SnapShotFrames = 0;
+    }
 };
 
 class CBrightLights

@@ -1,14 +1,23 @@
-// Work in progress (#73): 33 of the 41 drafted functions match (with the static initializer and all the data).
-// Not drafted: Render (3656 bytes), MobileRender (3292), Radiosity (1844) and SpeedFX (1024, NEON-vectorised).
-// Drafted but not matching:
+// Work in progress (#73): every function is drafted; 33 of 45 match (with the static initializer and all the data),
+// and the .text function order is the original's.
+// Not matching yet:
 // - NightVision, DarknessFilter, CCTV, Fog and UnderWaterRipple: identical except their tail call to
-//   ImmediateModeRenderStatesReStore, whose offset depends on the functions in between (Render first: it places its
-//   callees right after it, by first reference). They should match once Render and the rest have their sizes.
-// - HeatHazeFX: 2508 bytes against 2528; register allocation in the particle loop (hpY/the random shift swap r4
-//   and r11), and the mask-mode branch bumps TempBufferIndicesStored before its index stores.
-// - InfraredVision: 500 bytes against 512; the original keeps the loop counter in r8 and rematerialises 255 per
+//   ImmediateModeRenderStatesReStore, whose offset depends on the sizes of the functions in between: Fog and
+//   DarknessFilter only need Render's size, NightVision also Radiosity's and SpeedFX's, CCTV and UnderWaterRipple also
+//   InfraredVision's and HeatHazeFX's.
+// - Render: 3580 bytes against 3656. The colour clamps (PE_CLAMP) come out one compare short each: the original tests
+//   x >= 255 first, then x <= 0, then selects min(x, 255); no ternary, Min/Max or if-statement form tried gives that
+//   (CMaths::Clamp/Min/Max become vmin/vmax). The original also keeps the FindPlayerSpeed().Magnitude() SpeedFX
+//   path as a cold block at the end of the function, with the SpeedFX calls sunk into one call site; ours inlines it.
+// - MobileRender: 3208 against 3292; the same clamps, otherwise a first draft.
+// - Radiosity: 1708 against 1844; first draft from the vertex stores.
+// - SpeedFX: 984 against 1024; the original SLP-vectorises the two shake random numbers (a d-register pair), ours
+//   stays scalar.
+// - HeatHazeFX: 2508 against 2528; register allocation in the particle loop (hpY/the random shift swap r4 and r11),
+//   and the mask-mode branch bumps TempBufferIndicesStored before its index stores.
+// - InfraredVision: 504 against 512; the original keeps the loop counter in r8 and rematerialises 255 per
 //   iteration, ours keeps 255 in r8.
-// - ImmediateModeFilterStuffInitialize: the original's size; register allocation differs from the Scene load on.
+// - ImmediateModeFilterStuffInitialize: the original's size; the zero constant is in another register.
 #include "PostEffects.h"
 #include <math.h>
 #include "specialfx.h"
@@ -22,6 +31,7 @@
 #include "../RwStuff/lights.h"
 #include "../Pipes/CustomBuildingRenderer.h"
 #include "../Peds/Ped.h"
+#include "../Peds/PlayerPed.h"
 #include "../Core/Timer.h"
 #include "../Core/TimeCycle.h"
 #include "../Core/player.h"
@@ -29,9 +39,34 @@
 #include "Sprite.h"
 #include "../Core/Camera.h"
 #include "../Effects/fx.h"
+#include "../Effects/fxManager.h"
+#include "../Core/fileMgr.h"
+#include "../Core/Debug.h"
+#include "../Animation/CutsceneMgr.h"
+#include "../Vehicles/Automobile.h"
+#include "../Weapons/Weapon.h"
+#include "../FrontEnd/MobileMenu.h"
+#include "../FrontEnd/Frontend.h"
+#include "../RwStuff/VisibilityPlugins.h"
+#include "zonecull.h"
+#include "../FrontEnd/MobileSettings.h"
+#include "../../RWMBR/SDK/gl2toes2/emuinternal.h"
+#include <stdio.h>
 
 #define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / 640.0f * (a))
 #define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
+#define PE_CLAMP(x, lo, hi) ((x) > (hi) ? (hi) : ((x) < (lo) ? (lo) : (x)))
+
+// defined in Globals.cpp
+extern float gfLaRiotsLightMult;
+// defined in MobileMenu.cpp
+extern MobileMenu gMobileMenu;
+// defined in EmuRenderTarget.cpp
+void emu_SetAltRTContrast(GLfloat multR, GLfloat multG, GLfloat multB, GLfloat addR, GLfloat addG, GLfloat addB);
+void emu_SetAltRTGrading(const RQVector &rGrade, const RQVector &gGrade, const RQVector &bGrade);
+void emu_SetAltBlurAmt(float amt);
+// defined in jpeg.cpp
+void JPegCompressScreenToFile(RwCamera *pCamera, const char *pFilename);
 
 struct fxSpeedSettings
 {
@@ -478,6 +513,479 @@ void CPostEffects::ScriptCCTVSwitch(bool n)
     m_bCCTV = n;
 }
 
+void CPostEffects::Render()
+{
+    if (m_bDisableAllPostEffect)
+        return;
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+    RwCameraEndUpdate(Scene.camera);
+    RwRasterPushContext(pRasterFrontBuffer);
+    RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
+    RwRasterPopContext();
+    RsCameraBeginUpdate(Scene.camera);
+
+    static float extraMultiplierLocal = SCREEN_EXTRA_MULT_BASE_CAP;
+    static Int32 currentStrength;
+    float extraMultiplier;
+    float prefsMultiplier;
+    float multiplier;
+
+    if (m_bFog)
+        Fog();
+
+    CRGBA col(CTimeCycle::GetPostFx1Red(), CTimeCycle::GetPostFx1Green(), CTimeCycle::GetPostFx1Blue(),
+              CTimeCycle::GetPostFx1Alpha());
+    CRGBA col2(CTimeCycle::GetPostFx2Red(), CTimeCycle::GetPostFx2Green(), CTimeCycle::GetPostFx2Blue(),
+               CTimeCycle::GetPostFx2Alpha());
+    CRGBA fogcol(127, 127, 127, 0);
+
+    if (m_bNightVision)
+    {
+        col.red = 64;
+        col.green = 64;
+        col.blue = 64;
+        col2.red = 64;
+        col2.green = 64;
+        col2.blue = 64;
+    }
+    if (m_bInfraredVision)
+    {
+        col.red = 64;
+        col.green = 64;
+        col.blue = 64;
+        col2.red = 64;
+        col2.green = 64;
+        col2.blue = 64;
+    }
+
+    col.red = col.red * gfLaRiotsLightMult;
+    col.green = col.green * gfLaRiotsLightMult;
+    col.blue = col.blue * gfLaRiotsLightMult;
+
+    extraMultiplier = 1.0f;
+    if (FindPlayerPed(-1))
+    {
+        float extraMultiplierChangeRate = SCREEN_EXTRA_MULT_CHANGE_RATE * CTimer::GetTimeStep();
+        if (CMaths::Abs(FindPlayerPed(-1)->GetLightingFromCol(false) - extraMultiplierLocal) <
+            extraMultiplierChangeRate)
+            extraMultiplierLocal = FindPlayerPed(-1)->GetLightingFromCol(false);
+        else if (FindPlayerPed(-1)->GetLightingFromCol(false) > extraMultiplierLocal)
+            extraMultiplierLocal += extraMultiplierChangeRate;
+        else
+            extraMultiplierLocal -= extraMultiplierChangeRate;
+
+        if (extraMultiplierLocal > SCREEN_EXTRA_MULT_BASE_CAP)
+            extraMultiplierLocal = SCREEN_EXTRA_MULT_BASE_CAP;
+        extraMultiplier =
+            SCREEN_EXTRA_MULT_BASE_MULT * (1.0f - extraMultiplierLocal / SCREEN_EXTRA_MULT_BASE_CAP) + 1.0f;
+    }
+
+    prefsMultiplier = m_colour1Multiplier;
+    multiplier = extraMultiplier * prefsMultiplier;
+    col.red = PE_CLAMP(multiplier * col.red, 0.0f, 255.0f);
+    col.green = PE_CLAMP(multiplier * col.green, 0.0f, 255.0f);
+    col.blue = PE_CLAMP(multiplier * col.blue, 0.0f, 255.0f);
+    prefsMultiplier = m_colour2Multiplier;
+    multiplier = extraMultiplier * prefsMultiplier;
+    col2.red = PE_CLAMP(multiplier * col2.red, 0.0f, 255.0f);
+    col2.green = PE_CLAMP(multiplier * col2.green, 0.0f, 255.0f);
+    col2.blue = PE_CLAMP(multiplier * col2.blue, 0.0f, 255.0f);
+
+    if (m_bColorEnable)
+        ColourFilter(col, col2);
+
+    if (m_bDarknessFilter && !m_bNightVision && !m_bInfraredVision)
+    {
+        DarknessFilter(m_DarknessFilterAlpha);
+        Radiosity(m_DarknessFilterRadiosityIntensityLimit, 0, 2, 255);
+    }
+
+    if (m_bSpeedFXTestMode)
+        SpeedFXManualSpeedForThisFrame(1.0f);
+
+    if (m_bSpeedFX && m_bSpeedFXUserFlag && m_bSpeedFXUserFlagCurrentFrame)
+    {
+        CVehicle *pVehicle = FindPlayerVehicle(-1, false);
+        bool bUseSpeedFX = true;
+
+        if (m_fSpeedFXManualSpeedCurrentFrame == 0.0f)
+        {
+            if (pVehicle)
+            {
+                Int32 vehicleType = pVehicle->GetVehicleType();
+                if (vehicleType >= 3 && vehicleType <= 6)
+                    bUseSpeedFX = false;
+                else
+                {
+                    if (vehicleType == 0)
+                    {
+                        CAutomobile *pCar = (CAutomobile *)pVehicle;
+                        if ((pVehicle->hFlagsLocal & 0x80000) && pCar->m_fTyreTemp < 0.0f)
+                        {
+                            float fFwdSpeed = DotProduct(pCar->m_vecMoveSpeed, pCar->GetMatrix().GetForward());
+                            if (fFwdSpeed > 0.2f)
+                            {
+                                SpeedFXManualSpeedForThisFrame(CMaths::Max(
+                                    CMaths::Min(fFwdSpeed * 2.0f * (pCar->GetGasPedal() + 1.0f), 1.0f), 0.0f));
+                                SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
+                                bUseSpeedFX = false;
+                            }
+                        }
+                    }
+                    if (bUseSpeedFX && !CCutsceneMgr::IsCutsceneRunning())
+                        SpeedFX(FindPlayerSpeed(-1).Magnitude());
+                }
+            }
+        }
+        else
+            SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
+    }
+
+    m_bSpeedFXUserFlagCurrentFrame = true;
+    m_fSpeedFXManualSpeedCurrentFrame = 0.0f;
+    m_bInCutscene = CCutsceneMgr::IsCutsceneRunning() | CCutsceneMgr::IsCutsceneProcessing();
+
+    if (m_bNightVision)
+    {
+        if (!m_bInCutscene)
+        {
+            NightVision(m_NightVisionMainCol);
+            Grain(m_NightVisionGrainStrength, true);
+        }
+    }
+    else
+        m_fNightVisionSwitchOnFXCount = m_fNightVisionSwitchOnFXTime;
+
+    if (m_bInfraredVision && !m_bInCutscene)
+    {
+        InfraredVision(m_InfraredVisionCol, m_InfraredVisionMainCol);
+        Grain(m_InfraredVisionGrainStrength, true);
+    }
+
+    if (m_bRadiosity && !m_bDarknessFilter)
+    {
+        if (m_bRadiosityBypassTimeCycleIntensityLimit)
+            Radiosity(m_RadiosityIntensityLimit, m_RadiosityFilterPasses, m_RadiosityRenderPasses,
+                      m_RadiosityIntensity);
+        else
+            Radiosity(CTimeCycle::GetHighLightMinIntensity(), m_RadiosityFilterPasses, m_RadiosityRenderPasses,
+                      m_RadiosityIntensity);
+    }
+
+    if (m_bRainEnable || currentStrength)
+    {
+        if (CWeather::Rain * 128.0f > currentStrength)
+            currentStrength++;
+        if (CWeather::Rain * 128.0f < currentStrength)
+            currentStrength--;
+        currentStrength = MAX(currentStrength, 0);
+        if (!CCullZones::CamNoRain())
+            CCullZones::PlayerNoRain();
+    }
+
+    if (CWeather::HeatHaze > 0.0f || m_bHeatHazeFX || g_fxMan.m_foundHeatHazeInfo ||
+        CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
+    {
+        if (m_bHeatHazeFX || CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
+            HeatHazeFX(1.0f, false);
+        else if (CWeather::HeatHaze > 0.0f)
+            HeatHazeFX(CWeather::HeatHazeFXControl, false);
+        else if (g_fxMan.m_foundHeatHazeInfo)
+            HeatHazeFX(1.0f, true);
+    }
+
+    static float gfWaterGreen;
+    if (m_waterEnable || CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
+    {
+        float fWaterGreenMax = 24.0f;
+        float fDarknessMult = 1.0f;
+        if (m_bWaterDepthDarkness)
+        {
+            float fCurrentDepth = CMaths::Min(CWeather::WaterDepth, m_fWaterFullDarknessDepth);
+            fDarknessMult = 1.0f - fCurrentDepth / m_fWaterFullDarknessDepth;
+        }
+
+        RwRGBA col;
+        Int32 plusR = 184;
+        Int32 plusG = gfWaterGreen + 184.0f;
+        Int32 plusB = 184;
+        gfWaterGreen = CMaths::Min(gfWaterGreen + CTimer::GetTimeStep(), fWaterGreenMax);
+        float fXoffsetFactor = gfWaterGreen / fWaterGreenMax;
+        Int32 r = MIN(m_waterCol.red + plusR, 255);
+        Int32 g = MIN(m_waterCol.green + plusG, 255);
+        Int32 b = MIN(m_waterCol.blue + plusB, 255);
+        col.red = fDarknessMult * r;
+        col.green = fDarknessMult * g;
+        col.blue = fDarknessMult * b;
+        UnderWaterRipple(col, m_xoffset * fXoffsetFactor * (RsGlobal.screenWidth / 640.0f),
+                         m_yoffset * (RsGlobal.screenHeight / 448.0f), m_waterStrength, m_waterSpeed, m_waterFreq);
+    }
+    else
+        gfWaterGreen = 0.0f;
+
+    if (m_bCCTV)
+        CCTV();
+
+    static bool8 done_wait_one_frame;
+    static bool8 m_SavePhotoInGallery;
+    if (CWeapon::ms_bTakePhoto)
+    {
+        if (gMobileMenu.IsActive())
+        {
+            m_bSavePhotoFromScript = false;
+            CWeapon::ms_bTakePhoto = false;
+        }
+        else if (done_wait_one_frame)
+        {
+            done_wait_one_frame = false;
+            CTimer::Suspend();
+            if (m_SavePhotoInGallery == true)
+            {
+                bool8 createdDir;
+                CVisibilityPlugins::RenderWeaponPedsForPC();
+                CVisibilityPlugins::ResetWeaponPedsForPC();
+                CFileMgr::SetDirMyDocuments();
+                uint32 file_count = 1;
+                sprintf(gString, "Gallery\\gallery%d.jpg", file_count);
+                FILE *fp = fopen(gString, "r");
+                while (fp)
+                {
+                    file_count++;
+                    sprintf(gString, "Gallery\\gallery%d.jpg", file_count);
+                    fclose(fp);
+                    fp = fopen(gString, "r");
+                }
+                JPegCompressScreenToFile(TheCamera, gString);
+                CFileMgr::SetDir("");
+            }
+            CTimer::Resume();
+            if (!gMobileMenu.IsActive())
+                CSpecialFX::TriggerCameraFlash();
+            m_SavePhotoInGallery = false;
+            CWeapon::ms_bTakePhoto = false;
+            m_bSavePhotoFromScript = false;
+        }
+        else
+        {
+            if (FrontEndMenuManager.m_PrefsSavePhotosToGallery)
+                m_SavePhotoInGallery = true;
+            done_wait_one_frame = true;
+        }
+    }
+}
+
+void CPostEffects::MobileRender()
+{
+    RQVector red = CTimeCycle::GetRedGrade();
+    RQVector green = CTimeCycle::GetGreenGrade();
+    RQVector blue = CTimeCycle::GetBlueGrade();
+    float blurAmt = 0.0f;
+    float flashAmt = 0.0f;
+
+    static float extraMultiplierLocal = SCREEN_EXTRA_MULT_BASE_CAP;
+    Int32 currentStrength;
+    float extraMultiplier;
+    float prefsMultiplier;
+    float multiplier;
+
+    CRGBA col(CTimeCycle::GetPostFx1Red(), CTimeCycle::GetPostFx1Green(), CTimeCycle::GetPostFx1Blue(),
+              CTimeCycle::GetPostFx1Alpha());
+    CRGBA col2(CTimeCycle::GetPostFx2Red(), CTimeCycle::GetPostFx2Green(), CTimeCycle::GetPostFx2Blue(),
+               CTimeCycle::GetPostFx2Alpha());
+
+    if (m_bNightVision)
+    {
+        col.red = 64;
+        col.green = 64;
+        col.blue = 64;
+        col2.red = 64;
+        col2.green = 64;
+        col2.blue = 64;
+    }
+    if (m_bInfraredVision)
+    {
+        col.red = 64;
+        col.green = 64;
+        col.blue = 64;
+        col2.red = 64;
+        col2.green = 64;
+        col2.blue = 64;
+    }
+
+    col.red = col.red * gfLaRiotsLightMult;
+    col.green = col.green * gfLaRiotsLightMult;
+    col.blue = col.blue * gfLaRiotsLightMult;
+
+    extraMultiplier = 1.0f;
+    if (FindPlayerPed(-1))
+    {
+        float extraMultiplierChangeRate = SCREEN_EXTRA_MULT_CHANGE_RATE * CTimer::GetTimeStep();
+        if (CMaths::Abs(FindPlayerPed(-1)->GetLightingFromCol(false) - extraMultiplierLocal) <
+            extraMultiplierChangeRate)
+            extraMultiplierLocal = FindPlayerPed(-1)->GetLightingFromCol(false);
+        else if (FindPlayerPed(-1)->GetLightingFromCol(false) > extraMultiplierLocal)
+            extraMultiplierLocal += extraMultiplierChangeRate;
+        else
+            extraMultiplierLocal -= extraMultiplierChangeRate;
+
+        if (extraMultiplierLocal > SCREEN_EXTRA_MULT_BASE_CAP)
+            extraMultiplierLocal = SCREEN_EXTRA_MULT_BASE_CAP;
+        extraMultiplier =
+            SCREEN_EXTRA_MULT_BASE_MULT * (1.0f - extraMultiplierLocal / SCREEN_EXTRA_MULT_BASE_CAP) + 1.0f;
+    }
+
+    prefsMultiplier = m_colour1Multiplier;
+    multiplier = extraMultiplier * prefsMultiplier;
+    col.red = PE_CLAMP(multiplier * col.red, 0.0f, 255.0f);
+    col.green = PE_CLAMP(multiplier * col.green, 0.0f, 255.0f);
+    col.blue = PE_CLAMP(multiplier * col.blue, 0.0f, 255.0f);
+    prefsMultiplier = m_colour2Multiplier;
+    multiplier = extraMultiplier * prefsMultiplier;
+    col2.red = PE_CLAMP(multiplier * col2.red, 0.0f, 255.0f);
+    col2.green = PE_CLAMP(multiplier * col2.green, 0.0f, 255.0f);
+    col2.blue = PE_CLAMP(multiplier * col2.blue, 0.0f, 255.0f);
+
+    {
+        RQVector colNorm(col.red * col.alpha + col2.red * col2.alpha, col.green * col.alpha + col2.green * col2.alpha,
+                         col.blue * col.alpha + col2.blue * col2.alpha, 0.0f);
+        colNorm.normalizeXYZ();
+        colNorm *= 1.7320508f;
+        colNorm = colNorm + RQVector(1.5f, 1.5f, 1.5f, 1.5f);
+        colNorm *= 0.4f;
+        red.x *= colNorm.x;
+        green.y *= colNorm.y;
+        blue.z *= colNorm.z;
+    }
+
+    if (m_bDarknessFilter && !m_bNightVision && !m_bInfraredVision)
+    {
+        float alphaAmt = (255.0f - m_DarknessFilterAlpha) / 255.0f;
+        red *= alphaAmt;
+        green *= alphaAmt;
+        blue *= alphaAmt;
+    }
+
+    m_bInCutscene = false;
+    if (CCutsceneMgr::IsCutsceneRunning() | CCutsceneMgr::IsCutsceneProcessing())
+        m_bInCutscene = true;
+    else
+    {
+        if (m_bNightVision)
+        {
+            if (m_fNightVisionSwitchOnFXCount > 0.0f)
+                m_fNightVisionSwitchOnFXCount -= CTimer::GetTimeStep();
+            if (m_fNightVisionSwitchOnFXCount < 0.0f)
+                m_fNightVisionSwitchOnFXCount = 0.0f;
+            red *= 0.125f;
+            blue *= 0.125f;
+            green *= 1.0f + m_fNightVisionSwitchOnFXCount * 0.02f;
+            green.w += m_fNightVisionSwitchOnFXCount * 0.007f;
+        }
+        else if (m_fNightVisionSwitchOnFXCount != m_fNightVisionSwitchOnFXTime)
+        {
+            if (m_fNightVisionSwitchOnFXCount < m_fNightVisionSwitchOnFXTime)
+                m_fNightVisionSwitchOnFXCount += CTimer::GetTimeStep() * 0.5f;
+            if (m_fNightVisionSwitchOnFXCount > m_fNightVisionSwitchOnFXTime)
+                m_fNightVisionSwitchOnFXCount = m_fNightVisionSwitchOnFXTime;
+            if (!m_bDarknessFilter)
+                flashAmt = (50.0f - m_fNightVisionSwitchOnFXCount) / 100.0f;
+        }
+
+        if (m_bInfraredVision)
+        {
+            if (m_fInfraredVisionSwitchOnFXCount > 0.0f)
+                m_fInfraredVisionSwitchOnFXCount -= CTimer::GetTimeStep();
+            if (m_fInfraredVisionSwitchOnFXCount < 0.0f)
+                m_fInfraredVisionSwitchOnFXCount = 0.0f;
+            green *= 0.125f;
+            red *= 6.0f;
+            blue *= 6.0f;
+            red.w += m_fInfraredVisionSwitchOnFXCount * 0.017f;
+            blue.w += m_fInfraredVisionSwitchOnFXCount * 0.017f;
+        }
+        else if (m_fInfraredVisionSwitchOnFXCount != m_fNightVisionSwitchOnFXTime)
+        {
+            if (m_fInfraredVisionSwitchOnFXCount < m_fNightVisionSwitchOnFXTime)
+                m_fInfraredVisionSwitchOnFXCount += CTimer::GetTimeStep() * 0.5f;
+            if (m_fInfraredVisionSwitchOnFXCount > m_fNightVisionSwitchOnFXTime)
+                m_fInfraredVisionSwitchOnFXCount = m_fNightVisionSwitchOnFXTime;
+            if (!m_bDarknessFilter)
+                flashAmt = (50.0f - m_fInfraredVisionSwitchOnFXCount) / 180.0f;
+        }
+
+        if (flashAmt != 0.0f)
+        {
+            red.x += flashAmt * 2.6f;
+            green.y += flashAmt * 2.6f;
+            blue.z += flashAmt * 2.6f;
+            red.w += flashAmt * 0.4f;
+            green.w += flashAmt * 0.4f;
+            blue.w += flashAmt * 0.4f;
+        }
+    }
+
+    if (m_bCCTV)
+        CCTV();
+
+    if (MobileSettings::Get(MS_Brightness) != 60)
+    {
+        float brightAmt = MobileSettings::Get(MS_Brightness) - 60.0f;
+        if (brightAmt < 0.0f)
+        {
+            float chAmt = brightAmt / 240.0f + 1.0f;
+            red *= chAmt;
+            green *= chAmt;
+            blue *= chAmt;
+        }
+        else
+        {
+            float chAmt = brightAmt / 320.0f;
+            red.w += chAmt;
+            green.w += chAmt;
+            blue.w += chAmt;
+        }
+    }
+
+    static float pauseAmt;
+    static float camFlash;
+    if (CWeapon::ms_bTakePhoto)
+        camFlash = 3.0f;
+    if (camFlash != 0.0f)
+    {
+        camFlash = CMaths::Max(camFlash / 1.9f + -0.06f, 0.0f);
+        float flash = CMaths::Min(camFlash, 1.0f);
+        red.w += flash;
+        green.w += flash;
+        blue.w += flash;
+    }
+
+    if ((CTimer::m_UserPause | CTimer::m_CodePause) && MobileSettings::Get(MS_DebugCam) == 0)
+    {
+        pauseAmt = CMaths::Min(pauseAmt + 0.032f, 0.8f);
+        red = red * (1.0f - pauseAmt) + RQVector(0.54f, 0.33f, 0.33f, 0.0f) * pauseAmt;
+        green = green * (1.0f - pauseAmt) + RQVector(0.33f, 0.54f, 0.33f, 0.0f) * pauseAmt;
+        blue = blue * (1.0f - pauseAmt) + RQVector(0.33f, 0.33f, 0.54f, 0.0f) * pauseAmt;
+    }
+    else
+        pauseAmt = 0.0f;
+
+    const bool useContrast = MobileSettings::Get(MS_Visuals) <= 2;
+    if (useContrast)
+    {
+        float mR = red.x + red.y + red.z;
+        float mG = green.x + green.y + green.z;
+        float mB = blue.x + blue.y + blue.z;
+        emu_SetAltRTContrast(mR, mG, mB, red.w, green.w, blue.w);
+    }
+    else
+    {
+        emu_SetAltRTGrading(red, green, blue);
+        blurAmt += pauseAmt * 3.4f;
+        emu_SetAltBlurAmt(blurAmt);
+    }
+}
+
 void CPostEffects::NightVision(RwRGBA colour)
 {
     RwRaster *pDrawBuffer = ms_imf.pRasterDrawBuffer;
@@ -893,6 +1401,179 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode)
         RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)FALSE);
 }
 
+void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses, Int32 renderPasses, Int32 intensity)
+{
+    Int32 i;
+    float u, v;
+    Int32 downsampleSizeX = m_RadiosityPixelsX;
+    Int32 downsampleSizeY = m_RadiosityPixelsY;
+    Int32 downsampleSizeLastX, downsampleSizeLastY;
+    Int32 finalSizeX, finalSizeY;
+    Int32 quadSizeX, quadSizeY;
+    Int32 quadPosX, quadPosY;
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+
+    TempBufferVerticesStored = 0;
+    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[0], 0.0f);
+    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[0], 0.0f);
+    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[0], 0.0f);
+    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+    RwIm2DVertexSetU(&TempVertexBuffer.m_2d[0], 0.0f, 1.0f);
+    RwIm2DVertexSetV(&TempVertexBuffer.m_2d[0], 0.0f, 1.0f);
+    if (m_bRadiosityStripCopyMode)
+    {
+        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[1], RsGlobal.screenWidth);
+        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[1], RsGlobal.screenHeight);
+    }
+    else
+    {
+        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[1], m_RadiosityPixelsX);
+        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[1], m_RadiosityPixelsY);
+    }
+    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[1], 0.0f);
+    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+    RwIm2DVertexSetU(&TempVertexBuffer.m_2d[1], 1.0f, 1.0f);
+    RwIm2DVertexSetV(&TempVertexBuffer.m_2d[1], 1.0f, 1.0f);
+    TempBufferVerticesStored = 0;
+
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+
+    if (filterPasses > 0)
+    {
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+        for (i = 0; i < filterPasses; i++)
+        {
+            downsampleSizeLastX = downsampleSizeX;
+            downsampleSizeLastY = downsampleSizeY;
+            downsampleSizeX = downsampleSizeX / 2;
+            downsampleSizeY = downsampleSizeY / 2;
+
+            RwIm2DVertex *pVertex = &TempVertexBuffer.m_2d[TempBufferVerticesStored + i * 2];
+            RwIm2DVertexSetScreenX(&pVertex[0], 0.0f);
+            RwIm2DVertexSetScreenY(&pVertex[0], 0.0f);
+            RwIm2DVertexSetScreenZ(&pVertex[0], 0.0f);
+            RwIm2DVertexSetU(&pVertex[0], m_RadiosityFilterUCorrection / (float)RwRasterGetWidth(pRasterFrontBuffer),
+                             1.0f);
+            RwIm2DVertexSetV(&pVertex[0], m_RadiosityFilterVCorrection / (float)RwRasterGetHeight(pRasterFrontBuffer),
+                             1.0f);
+            RwIm2DVertexSetRecipCameraZ(&pVertex[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+            RwIm2DVertexSetScreenX(&pVertex[1], 1 + downsampleSizeX);
+            RwIm2DVertexSetScreenY(&pVertex[1], 1 + downsampleSizeY);
+            RwIm2DVertexSetScreenZ(&pVertex[1], 0.0f);
+            RwIm2DVertexSetU(&pVertex[1], downsampleSizeLastX / (float)RwRasterGetWidth(pRasterFrontBuffer), 1.0f);
+            RwIm2DVertexSetV(&pVertex[1], downsampleSizeLastY / (float)RwRasterGetHeight(pRasterFrontBuffer), 1.0f);
+            RwIm2DVertexSetIntRGBA(&pVertex[0], 255, 255, 255, 255);
+            RwIm2DVertexSetIntRGBA(&pVertex[1], 255, 255, 255, 255);
+            RwIm2DVertexSetRecipCameraZ(&pVertex[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+        }
+        TempBufferVerticesStored += filterPasses * 2;
+    }
+
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+
+    finalSizeX = downsampleSizeX;
+    finalSizeY = downsampleSizeY;
+    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
+                                1.0f / RwCameraGetNearClipPlane(Scene.camera));
+    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], finalSizeX + 1);
+    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], finalSizeY + 1);
+    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
+    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                1.0f / RwCameraGetNearClipPlane(Scene.camera));
+    RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], intensityLimit, intensityLimit,
+                           intensityLimit, 128);
+    RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored], intensityLimit, intensityLimit,
+                           intensityLimit, 128);
+    TempBufferVerticesStored += 2;
+
+    if (renderPasses > 0)
+    {
+        if (TempBufferVerticesStored > 2)
+            RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, TempVertexBuffer.m_2d, TempBufferVerticesStored);
+        TempBufferVerticesStored = 0;
+
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER,
+                         (void *)(m_bRadiosityLinearFilter ? rwFILTERLINEAR : rwFILTERMIPNEAREST));
+
+        quadSizeX = RsGlobal.screenWidth;
+        quadSizeY = RsGlobal.screenHeight;
+        quadPosX = 0;
+        quadPosY = 0;
+        u = finalSizeX;
+        v = finalSizeY;
+        if (!m_bRadiosityStripCopyMode)
+        {
+            for (i = 0; i < renderPasses; i++)
+            {
+                RwIm2DVertex *pVertex = &TempVertexBuffer.m_2d[TempBufferVerticesStored + i * 2];
+                RwUInt8 c = m_bRadiosityDebug ? 255 : 0;
+                RwUInt8 a = m_bRadiosityDebug ? 255 : intensity;
+                RwIm2DVertexSetScreenX(&pVertex[0], quadPosX);
+                RwIm2DVertexSetScreenY(&pVertex[0], quadPosY);
+                RwIm2DVertexSetScreenZ(&pVertex[0], 0.0f);
+                RwIm2DVertexSetU(&pVertex[0], 0.0f, 1.0f);
+                RwIm2DVertexSetV(&pVertex[0], 0.0f, 1.0f);
+                RwIm2DVertexSetRecipCameraZ(&pVertex[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+                RwIm2DVertexSetScreenX(&pVertex[1], quadSizeX);
+                RwIm2DVertexSetScreenY(&pVertex[1], quadSizeY);
+                RwIm2DVertexSetScreenZ(&pVertex[1], 0.0f);
+                RwIm2DVertexSetU(&pVertex[1], u / RwRasterGetWidth(pRasterFrontBuffer), 1.0f);
+                RwIm2DVertexSetV(&pVertex[1], v / RwRasterGetHeight(pRasterFrontBuffer), 1.0f);
+                RwIm2DVertexSetIntRGBA(&pVertex[0], c, c, c, a);
+                RwIm2DVertexSetIntRGBA(&pVertex[1], c, c, c, a);
+                RwIm2DVertexSetRecipCameraZ(&pVertex[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+            }
+            TempBufferVerticesStored += renderPasses * 2;
+        }
+        else
+        {
+            for (i = 0; i < renderPasses; i++)
+            {
+                RwIm2DVertex *pVertex = &TempVertexBuffer.m_2d[TempBufferVerticesStored + i * 2];
+                RwIm2DVertexSetScreenX(&pVertex[0], quadPosX);
+                RwIm2DVertexSetScreenY(&pVertex[0], quadPosY);
+                RwIm2DVertexSetScreenZ(&pVertex[0], 0.0f);
+                RwIm2DVertexSetU(&pVertex[0], 0.0f, 1.0f);
+                RwIm2DVertexSetV(&pVertex[0], 0.0f, 1.0f);
+                RwIm2DVertexSetRecipCameraZ(&pVertex[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+                RwIm2DVertexSetScreenX(&pVertex[1], quadSizeX);
+                RwIm2DVertexSetScreenY(&pVertex[1], quadSizeY);
+                RwIm2DVertexSetScreenZ(&pVertex[1], 0.0f);
+                RwIm2DVertexSetU(&pVertex[1], u / RwRasterGetWidth(pRasterFrontBuffer), 1.0f);
+                RwIm2DVertexSetV(&pVertex[1], v / RwRasterGetHeight(pRasterFrontBuffer), 1.0f);
+                RwIm2DVertexSetIntRGBA(&pVertex[0], 0, 0, 0, intensity);
+                RwIm2DVertexSetIntRGBA(&pVertex[1], 0, 0, 0, intensity);
+                RwIm2DVertexSetRecipCameraZ(&pVertex[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+            }
+            TempBufferVerticesStored += renderPasses * 2;
+        }
+
+        if (TempBufferVerticesStored > 2)
+            RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, TempVertexBuffer.m_2d, TempBufferVerticesStored);
+        TempBufferVerticesStored = 0;
+    }
+
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+}
+
 void CPostEffects::DarknessFilter(Int32 alpha)
 {
     ImmediateModeRenderStatesStore();
@@ -996,6 +1677,110 @@ void CPostEffects::Fog()
 
     gfFogAngle += CTimer::GetTimeStep() / 6.0f;
 
+    ImmediateModeRenderStatesReStore();
+}
+
+void CPostEffects::SpeedFX(float speed)
+{
+    bool bDrawFXAsStrips = false;
+    Int32 stripWidth;
+    Int32 numStrips;
+    bool bLeftView = TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 1;
+    bool bRightView = TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 2;
+    RwRaster *pDrawBuffer;
+    Int32 fxLoop, shift, speedFXShake;
+
+    {
+        int i;
+        for (i = 6; i >= 0; i--)
+            if (speed >= FX_SPEED_VARS[i].fSpeedThreshHold)
+                break;
+        if (i < 0)
+            return;
+        fxLoop = FX_SPEED_VARS[i].nLoops;
+        shift = FX_SPEED_VARS[i].nShift;
+        speedFXShake = FX_SPEED_VARS[i].nShake;
+    }
+
+    if (bLeftView || bRightView)
+    {
+        shift = shift / 2;
+        speedFXShake = 0;
+    }
+
+    if (fxLoop < 1)
+        return;
+
+    ImmediateModeRenderStatesStore();
+    ImmediateModeRenderStatesSet();
+
+    float fU1Rand, fV1Rand, fU2Rand, fV2Rand;
+    if (speedFXShake > 0)
+    {
+        float fShakeTweak = speedFXShake / 250.0f;
+        float fShakeRange = 1.0f;
+        float fShakeRangeU = ms_imf.fFrontBufferU2 * fShakeTweak;
+        float fShakeRangeV = ms_imf.fFrontBufferV2 * fShakeTweak;
+        fU1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeU);
+        fV1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeV);
+    }
+    else
+    {
+        fU1Rand = 0.0f;
+        fV1Rand = 0.0f;
+    }
+    fU2Rand = fU1Rand;
+    fV2Rand = fV1Rand;
+
+    float fShiftTweak = shift;
+    float fShiftU = ms_imf.fFrontBufferU2 * fShiftTweak / 400.0f;
+    float fShiftV = ms_imf.fFrontBufferV2 * fShiftTweak / 400.0f;
+    float fv1uShift = 0.0f, fv1vShift = 0.0f, fv2uShift = 0.0f, fv2vShift = 0.0f;
+    float fv3uShift = 0.0f, fv3vShift = 0.0f, fv4uShift = 0.0f, fv4vShift = 0.0f;
+
+    for (Int32 i = 0; i < fxLoop; i++)
+    {
+        fv1uShift += fShiftU;
+        fv1vShift += fShiftV;
+        fv2uShift -= fShiftU;
+        fv2vShift += fShiftV;
+        fv3uShift -= fShiftU;
+        fv3vShift -= fShiftV;
+        fv4uShift += fShiftU;
+        fv4vShift -= fShiftV;
+
+        if (bLeftView || bRightView)
+        {
+            fv1vShift = 0.0f;
+            fv2vShift = 0.0f;
+            fv3vShift = 0.0f;
+            fv4vShift = 0.0f;
+            fU1Rand = 0.0f;
+            fV1Rand = 0.0f;
+            fU2Rand = 0.0f;
+            fV2Rand = 0.0f;
+        }
+        if (bLeftView)
+        {
+            fv2uShift = 0.0f;
+            fv3uShift = 0.0f;
+        }
+        if (bRightView)
+        {
+            fv1uShift = 0.0f;
+            fv4uShift = 0.0f;
+        }
+
+        // the last v takes the u shake, as in the original
+        DrawQuadSetUVs(ms_imf.fFrontBufferU1 + fv1uShift + fU1Rand, ms_imf.fFrontBufferV1 + fv1vShift + fV1Rand,
+                       ms_imf.fFrontBufferU2 + fv2uShift - fU2Rand, ms_imf.fFrontBufferV1 + fv2vShift + fV1Rand,
+                       ms_imf.fFrontBufferU2 + fv3uShift - fU2Rand, ms_imf.fFrontBufferV2 + fv3vShift - fV2Rand,
+                       ms_imf.fFrontBufferU1 + fv4uShift + fU1Rand, ms_imf.fFrontBufferV2 + fv4vShift - fU2Rand);
+        DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 255, 255, 255, m_SpeedFXAlpha,
+                 pRasterFrontBuffer);
+    }
+
+    DrawQuadSetDefaultUVs();
     ImmediateModeRenderStatesReStore();
 }
 
