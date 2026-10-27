@@ -11,6 +11,7 @@
 #include "../../RWMBR/SDK/world/bamateri.h"
 
 class CPedClothesDesc;
+class CClothes;
 
 class CClothesBuilder
 {
@@ -18,6 +19,9 @@ class CClothesBuilder
     static bool ms_ratiosHaveChanged;
     static bool ms_geometryHasChanged;
     static bool ms_textureHasChanged;
+    // not in the DWARF (friends never are): CClothes::ConstructPedModel calls CreateSkinnedClump
+    friend class CClothes;
+
 public:
     static RwTexture *CopyTexture(RwTexture *pSrc);
 private:
