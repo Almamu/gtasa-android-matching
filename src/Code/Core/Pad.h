@@ -327,7 +327,7 @@ public:
     bool ShockButtonRJustUp();
     bool ChatIndicatedJustUp();
     bool ChatIndicatedJustDown();
-    bool GetPedWalk();
+    bool GetPedWalk() { return NewState.m_bPedWalk != 0; }
     bool PedWalkJustDown();
     bool GetRadioTrackSkip();
     bool RadioTrackSkipJustDown();
