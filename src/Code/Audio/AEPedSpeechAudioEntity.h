@@ -25,8 +25,8 @@ class CAEPedSpeechSlot
     Bool8 m_ReservedForPedConversation;
     Bool8 m_ReservedForPlayerConversation;
 public:
-    CAEPedSpeechSlot();
-    ~CAEPedSpeechSlot();
+    CAEPedSpeechSlot() {}
+    ~CAEPedSpeechSlot() {}
     void Initialise()
     {
         m_InUse = 0;
