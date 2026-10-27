@@ -230,7 +230,7 @@ public:
     virtual void SetClump(RpClump *pClump);  // vtable 17
     virtual void DeleteRwObject();  // vtable 9
     virtual RwObject *CreateInstance();  // vtable 11
-    void SetGameName(const char *pName) { strcpy(m_gameName, pName); }
+    void SetGameName(const char *pName) { strncpy(m_gameName, pName, 8); }
     const char *GetGameName() { return m_gameName; }
     virtual void SetAnimFile(const char *pName);  // vtable 13
     virtual void ConvertAnimFileIndex();  // vtable 14
