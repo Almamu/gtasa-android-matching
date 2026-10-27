@@ -21,14 +21,14 @@ class CTaskSimpleArrestPed : public CTaskSimple
     bool m_bIsFinished;
     CAnimBlendAssociation *m_pAnim;
 public:
-    CTaskSimpleArrestPed(CPed *);
+    CTaskSimpleArrestPed(CPed *pPed);
     virtual ~CTaskSimpleArrestPed();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskSimpleArrestPed(m_pArrestedPed); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_ARREST_PED; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void FinishAnimArrestPedCB(CAnimBlendAssociation *pAnim, void *pData);
-    const CPed *GetTargetPed() const;
+    const CPed *GetTargetPed() const { return m_pArrestedPed; }
 private:
     void StartAnim(CPed *pPed);
 };
@@ -46,10 +46,10 @@ private:
     float m_fArriveRange;
     const CVehicle *m_pVehicleAttemptedWithLockedDoor;
 public:
-    CTaskComplexArrestPed(CPed *);
+    CTaskComplexArrestPed(CPed *pTargetPed);
     virtual ~CTaskComplexArrestPed();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexArrestPed(m_pTargetPed); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ARREST_PED; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -69,13 +69,13 @@ class CTaskComplexPolicePursuit : public CTaskComplex
 public:
     CTaskComplexPolicePursuit();
     virtual ~CTaskComplexPolicePursuit();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexPolicePursuit(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    bool CouldJoinPursuit();
+    bool CouldJoinPursuit() { return m_bCouldJoinPursuit; }
 private:
     bool SetPursuit(CPed *pPed);
     void ClearPursuit(CPed *pPed);
@@ -116,15 +116,15 @@ class CTaskComplexKillCriminal : public CTaskComplex
     UInt8 m_origCruiseSpeed;
     bool m_bSetUp;
 public:
-    CTaskComplexKillCriminal(CPed *, bool);
+    CTaskComplexKillCriminal(CPed *pCriminal, bool bRandomise);
     virtual ~CTaskComplexKillCriminal();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexKillCriminal(m_pCriminal, false); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    CPed *GetCriminal();
+    CPed *GetCriminal() { return m_pCriminal; }
     bool AddCriminalToKill(CPed *);
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed, bool bForce) const;
@@ -144,10 +144,13 @@ class CTaskComplexCopInCar : public CTaskComplex
     uint8 m_bFirstTimeStoppedVehicle : 1;
     uint8 m_bTargetInVehicleAtDriveMissionStart : 1;
 public:
-    CTaskComplexCopInCar(CVehicle *, CPed *, CPed *, bool);
+    CTaskComplexCopInCar(CVehicle *pCopVehicle, CPed *pColleague, CPed *pTargetPed, bool bIsDriver);
     virtual ~CTaskComplexCopInCar();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexCopInCar(m_pCopVehicle, m_pColleague, m_pTargetPed, m_bIsDriver);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_COP_IN_CAR; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11

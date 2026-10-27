@@ -95,7 +95,8 @@ public:
     virtual ~CTaskComplexOpenDriverDoor();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
-    bool AchievedOpenDriverDoor() const;
+    // unconfirmed: the code only shows the bit tested (bit 1 of the enter-car flags, m_bQuitAfterOpeningDoor)
+    bool AchievedOpenDriverDoor() const { return m_bQuitAfterOpeningDoor; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 };
@@ -107,7 +108,7 @@ public:
     virtual ~CTaskComplexOpenPassengerDoor();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
-    bool AchievedOpenPassengerDoor() const;
+    bool AchievedOpenPassengerDoor() const { return m_bQuitAfterOpeningDoor; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 };
@@ -123,7 +124,7 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CPed *GetTargetPed();
-    bool AchievedDragPedFromCar() const;
+    bool AchievedDragPedFromCar() const { return m_bQuitAfterDraggingPedOut; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 };

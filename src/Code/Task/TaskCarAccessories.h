@@ -391,3 +391,17 @@ public:
 private:
     void StartAnim(const CPed *);
 };
+
+class CTaskSimpleWaitUntilPedIsOutCar : public CTaskSimple
+{
+    CPed *m_pTargetPed;
+    bool m_bFirstTime;
+    CVector m_vDir;
+public:
+    CTaskSimpleWaitUntilPedIsOutCar(CPed *pTargetPed, const CVector &vDir);
+    virtual ~CTaskSimpleWaitUntilPedIsOutCar();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+};

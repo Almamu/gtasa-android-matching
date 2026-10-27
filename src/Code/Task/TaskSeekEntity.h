@@ -185,7 +185,7 @@ public:
         }
     }
     void SetMoveState(const int iMoveState);
-    bool AchievedSeekEntity() const;
+    bool AchievedSeekEntity() const { return m_bAchievedSeekEntity; }
     float GetSlowDownDistance();
     void SetTrackingEntity(bool b) { m_bTrackingEntity = b; }
     void SetMaximumMoveState(int m) { m_iMoveState = m; }
