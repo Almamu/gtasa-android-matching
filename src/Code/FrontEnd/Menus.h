@@ -20,7 +20,8 @@ struct sMenuEntry
 typedef struct
 {
     char m_szTitle[8];
-    uint8 m_Unknown8[2];
+    int8 m_nParentScreen;  // the screen going back leads to (names ours)
+    int8 m_nParentOption;  // the option selected there
     sMenuEntry m_aEntries[12];
 } sMenuScreen;
 
