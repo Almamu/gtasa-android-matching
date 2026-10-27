@@ -169,7 +169,7 @@ public:
 private:
     void StartTrackPlayback();
     void UpdateRadioVolumes();
-    void CheckForMissionStatsChanges();
+    static void CheckForMissionStatsChanges();
     void CheckForStationRetune();
     void CheckForStationRetuneDuringPause();
     Bool8 TrackRadioStation(Int8 Station, Bool8 bSkipTrack);
