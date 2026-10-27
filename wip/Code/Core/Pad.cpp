@@ -1604,7 +1604,8 @@ Int32 CPad::GetWeapon(CPed *pPed, bool bShoulderPossible)
         return 0;
 
     int nAttackButton = WeaponUsesAttackButton(pPed);
-    CTask *pUseGunTask = pPed->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(307);
+    CTask *pUseGunTask =
+        pPed->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(CTaskTypes::TASK_SIMPLE_HOLD_ENTITY);
 
     if (nAttackButton && !pUseGunTask)
     {
@@ -1728,7 +1729,8 @@ bool CPad::WeaponJustDown(CPed *pPed, bool bShoulderPossible, bool bEnableTouch)
         return false;
 
     int nAttackButton = WeaponUsesAttackButton(pPed);
-    CTask *pUseGunTask = pPed->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(307);
+    CTask *pUseGunTask =
+        pPed->GetPedIntelligence()->GetTaskManager()->FindActiveTaskByType(CTaskTypes::TASK_SIMPLE_HOLD_ENTITY);
 
     if (nAttackButton && !pUseGunTask)
     {
@@ -1934,7 +1936,7 @@ int CPad::GetEnterTargeting()
         return 0;
 
     CPed *pPlayerPed = FindPlayerPed(-1);
-    CTask *pUseGunTask = pPlayerPed->GetPedIntelligence()->FindTaskActiveByType(307);
+    CTask *pUseGunTask = pPlayerPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_HOLD_ENTITY);
 
     if (MobileSettings::IsLockOnMode() || CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
     {
