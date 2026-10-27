@@ -1,15 +1,19 @@
-// Not matching yet: DrawStandardMenus (9 KB), ProcessMenuOptions, ProcessFileActions, DrawWindowedText and the static
-// initializer (CloudColor, FrontEndMenuManager and its atexit) aren't drafted. SwitchToNewScreen follows the line
-// table but is 300 bytes against 320 (its block layout differs); ProcessUserInput has the original's flow and differs
-// only in register allocation (the original keeps LeftRight in r8 from the prologue). The rest match.
+// Not matching yet: DrawStandardMenus is a rough draft (7.5 KB against 9 KB): the option values, save slots and
+// helper texts follow the line table, but the arrow, the sliders' mouse handling (lines 1631-1689) and the subtitle's
+// case 11/12 are approximations. SwitchToNewScreen is 300 bytes against 320: the original doesn't jump-thread its
+// -2/0/other tests, ours does. ProcessMenuOptions and ProcessUserInput only differ in the branch to it (they match
+// once it's the original's size). ProcessFileActions only differs in the literal pool's order (the two save error
+// messages' aScreens entries are swapped). The rest match.
 #include "Frontend.h"
 #include "CloudSaves.h"
 #include "Menus.h"
 #include "hud_colour.h"
 #include "MobileMenu.h"
+#include "MobileSettings.h"
 #include "../Audio/AEAudioUtility.h"
 #include "../Audio/AudioEngine.h"
 #include "../Core/Camera.h"
+#include "../Core/Debug.h"
 #include "../Core/Game.h"
 #include "../Core/Pad.h"
 #include "../Core/Renderer.h"
@@ -22,8 +26,10 @@
 #include "../skeleton/skeleton.h"
 #include "../Renderer/color.h"
 #include "../Renderer/font.h"
+#include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/setup.h"
+#include "../SaveLoad/GenericGameStorage.h"
 #include "../SaveLoad/pcsave.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
@@ -433,6 +439,559 @@ void CMenuManager::DrawBackground()
     }
 }
 
+void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
+{
+    float Y;
+    Int32 OptionLoop;
+    GxtChar *pMainString, *pExtraString;
+    GxtChar PrintString[64];
+    bool OptionHighlighted;
+    UInt32 PIXELSPERLINE;
+
+    CFont::SetBackground(false, false);
+    CFont::SetProportional(true);
+    CFont::SetOrientation(1);
+    CFont::SetWrapx(RsGlobal.screenWidth - 10);
+    CFont::SetRightJustifyWrap(10.0f);
+    CFont::SetCentreSize(RsGlobal.screenWidth);
+
+    if (DrawingCurrentScreen && aScreens[CurrentScreen].m_szTitle[0] != '\0')
+    {
+        if (CurrentScreen != 5 || !InOptionsMenu)
+        {
+            CFont::SetOrientation(1);
+            CFont::SetFontStyle(0);
+            CFont::SetScale(StretchY(2.1f));
+            CFont::SetEdge(1);
+            CFont::SetColor(HudColour.GetRGBA(3));
+            CFont::SetDropColor(HudColour.GetRGBA(6));
+            CFont::PrintString(StretchX(40.0f), StretchY(28.0f), TheText.Get(aScreens[CurrentScreen].m_szTitle));
+        }
+    }
+
+    if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
+    {
+        const char *pSubtitle;
+        CFont::SetWrapx(RsGlobal.screenWidth - 40);
+        CFont::SetFontStyle(1);
+        CFont::SetScale(StretchY(1.2f));
+        CFont::SetOrientation(1);
+        CFont::SetEdge(2);
+        CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+        CFont::SetColor(CRGBA(74, 90, 107, 255));
+        switch (CurrentScreen)
+        {
+        case 6:
+            if (m_MainMenu)
+                pSubtitle = "FESZ_QQ";
+            else
+                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+            break;
+        case 35:
+            if (m_MainMenu)
+                pSubtitle = "FEQ_SRW";
+            else
+                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+            break;
+        case 17:
+            switch (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot))
+            {
+            case 0:
+                pSubtitle = "FESZ_QO";
+                break;
+            case 2:
+                pSubtitle = "FESZ_QC";
+                break;
+            default:
+                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+                break;
+            }
+            break;
+        case 11:
+        case 12:
+            if (m_MainMenu && CurrentScreen == 11)
+                pSubtitle = "FES_LCG";
+            else
+                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+            break;
+        default:
+            pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+            break;
+        }
+        CFont::PrintString(StretchX(60.0f), StretchY(97.0f), TheText.Get(pSubtitle));
+        CFont::SetWrapx(RsGlobal.screenWidth - 10);
+        CFont::SetRightJustifyWrap(10.0f);
+    }
+
+    bool8 bEditingControls = false;
+    if (CurrentScreen == 39)
+    {
+        bEditingControls = m_EditingControlOptions != false;
+        DrawContollerScreenExtraText(-8);
+    }
+
+    Int32 MenuOptionStartingX;
+    Int32 MenuOptionStartingY;
+    Int32 MenuOptionTextSpace = 0;
+    int16 ArrowPosition = 0;
+    Int32 starting_count;
+    Y = 0.0f;
+    for (OptionLoop = 0; OptionLoop < 12; OptionLoop++)
+    {
+        sMenuEntry *pEntry = &aScreens[CurrentScreen].m_aEntries[OptionLoop];
+        pMainString = NULL;
+        pExtraString = NULL;
+
+        if (pEntry->m_Unknown9 >= 1 && pEntry->m_Unknown9 <= 10)
+        {
+            CFont::SetFontStyle(2);
+            CFont::SetEdge(1);
+            CFont::SetScale(StretchY(0.95f));
+            CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+        }
+        else
+        {
+            CFont::SetFontStyle(2);
+            CFont::SetScale(StretchY(1.0f));
+            CFont::SetEdge(2);
+            CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+        }
+
+        if (OptionLoop == CurrentOption && InOptionsMenu)
+            CFont::SetColor(CRGBA(172, 203, 241, 255));
+        else
+            CFont::SetColor(CRGBA(74, 90, 107, 255));
+
+        if (CurrentScreen == 42 && !IsPlayingGame())
+        {
+            if (pEntry->m_nTargetMenu == 16 || pEntry->m_nTargetMenu == 5)
+                CFont::SetColor(CRGBA(50, 50, 50, 255));
+        }
+
+        switch (pEntry->m_Unknown10[0])
+        {
+        case 1:
+            CFont::SetOrientation(1);
+            break;
+        case 2:
+            CFont::SetOrientation(2);
+            break;
+        default:
+            CFont::SetOrientation(0);
+            break;
+        }
+
+        if ((pEntry->m_nX == 0 && pEntry->m_nY == 0) || pEntry->m_Unknown9 == 12)
+        {
+            if (OptionLoop == 0 || (OptionLoop == 1 && aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1))
+            {
+                pEntry->m_nX = 320;
+                pEntry->m_nY = 130;
+            }
+            else
+            {
+                pEntry->m_nX = pEntry[-1].m_nX;
+                pEntry->m_nY = pEntry[-1].m_nY + 30;
+            }
+        }
+
+        if (pEntry->m_nAction != 1 && pEntry->m_szName[0] != '\0')
+        {
+            if (pEntry->m_Unknown9 >= 1 && pEntry->m_Unknown9 <= 10)
+            {
+                pEntry->m_nX = 80;
+                CFont::SetOrientation(1);
+
+                Int32 slot = OptionLoop == 1 ? 8 : OptionLoop - 2;
+                bool IsCloudSlot = slot == 6 || slot == 7;
+                if (IsCloudSlot && IsSCCloudAvailable() == true)
+                {
+                    if (NewSCCloudSaveAvailable(slot - 6) == true)
+                        PcSaveHelper.PopulateSlotInfo();
+                }
+                if (CGenericGameStorage::GetSlot(slot) == 0)
+                {
+                    static GxtChar pEmpty[1];
+                    if (CurrentScreen == 16 && !IsSCCloudAvailable() && IsCloudSlot)
+                        pMainString = pEmpty;
+                    else
+                    {
+                        pMainString = CGenericGameStorage::GetNameOfSavedGame(slot);
+                        if (GxtCharStrlen(pMainString) >= 254)
+                        {
+                            AsciiToGxtChar("...", gGxtString2);
+                            GxtCharStrcat(pMainString, gGxtString2);
+                        }
+                        pExtraString = GetSavedGameDateAndTime(slot);
+                    }
+                }
+                else if (CGenericGameStorage::GetSlot(slot) == 2)
+                    pMainString = TheText.Get("FESZ_CS");
+
+                if (pMainString == NULL || pMainString[0] == 0)
+                {
+                    if (IsCloudSlot)
+                    {
+                        if (IsSCCloudAvailable() == true)
+                            sprintf(gString, "FEM_CS%d", slot + 1);
+                        else
+                            sprintf(gString, "FEM_NC", slot);
+                        if (OptionLoop != CurrentOption)
+                            CFont::SetColor(CRGBA(76, 196, 232, 255));
+                    }
+                    else
+                        sprintf(gString, "FEM_SL%d", slot + 1);
+                    CFont::SetOrientation(0);
+                    pEntry->m_nX = 320;
+                    pMainString = TheText.Get(gString);
+                    MenuOptionTextSpace = StretchX(40.0f);
+                }
+
+                if ((slot == 8 || slot == 9) && OptionLoop == CurrentOption)
+                    CFont::SetColor(CRGBA(0, 204, 255, 255));
+                else if (IsCloudSlot && OptionLoop != CurrentOption)
+                    CFont::SetColor(CloudColor);
+            }
+            else if (pEntry->m_Unknown9 == 12)
+            {
+                if (MissionPack[OptionLoop - 2].name[0] != '\0')
+                {
+                    AsciiToGxtChar(MissionPack[OptionLoop - 2].name, PrintString);
+                    pMainString = PrintString;
+                    pEntry->m_nAction = 11;
+                }
+                else
+                    pEntry->m_nAction = 20;
+                pEntry->m_nY = pEntry[-1].m_nY;
+            }
+            else if (pEntry->m_Unknown9 == 13)
+            {
+                switch (m_ControlMethod)
+                {
+                case 0:
+                    pMainString = TheText.Get("FEC_MOU");
+                    break;
+                case 1:
+                    pMainString = TheText.Get("FEJ_TIT");
+                    break;
+                case 2:
+                    pMainString = TheText.Get("FEC_MOU");
+                    break;
+                }
+            }
+            else
+                pMainString = TheText.Get(pEntry->m_szName);
+
+            switch (pEntry->m_nAction)
+            {
+            case 24:
+                pExtraString = TheText.Get(m_PrefsFrameLimiter ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 25:
+                pExtraString = TheText.Get(m_PrefsShowSubtitles ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 26:
+                pExtraString = TheText.Get(m_PrefsUseWideScreen ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 30:
+                pExtraString = TheText.Get(m_PrefsUseBass ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 31:
+                pExtraString = TheText.Get(m_PrefsAutoRetune ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 33:
+                pExtraString = TheText.Get(m_PrefsShowLegend ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 35:
+                pExtraString = TheText.Get(m_PrefsDisplayHud ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 36:
+                switch (m_PrefsLanguage)
+                {
+                case 0:
+                    pExtraString = TheText.Get("FEL_ENG");
+                    break;
+                case 1:
+                    pExtraString = TheText.Get("FEL_FRE");
+                    break;
+                case 2:
+                    pExtraString = TheText.Get("FEL_GER");
+                    break;
+                case 3:
+                    pExtraString = TheText.Get("FEL_ITA");
+                    break;
+                case 4:
+                    pExtraString = TheText.Get("FEL_SPA");
+                    break;
+                case 5:
+                    pExtraString = TheText.Get("FEL_RUS");
+                    break;
+                case 6:
+                    pExtraString = TheText.Get("FEL_JPN");
+                    break;
+                case 7:
+                    pExtraString = TheText.Get("FEL_KOR");
+                    break;
+                }
+                break;
+            case 45:
+                switch (g_fx.GetFxQuality())
+                {
+                case FX_QUALITY_LOW:
+                    pExtraString = TheText.Get("FED_FXL");
+                    break;
+                case FX_QUALITY_MEDIUM:
+                    pExtraString = TheText.Get("FED_FXM");
+                    break;
+                case FX_QUALITY_HIGH:
+                    pExtraString = TheText.Get("FED_FXH");
+                    break;
+                case FX_QUALITY_VERY_HIGH:
+                    pExtraString = TheText.Get("FED_FXV");
+                    break;
+                }
+                break;
+            case 46:
+                pExtraString = TheText.Get(m_PrefsMipMap ? "FEM_ON" : "FEM_OFF");
+                if (!m_MainMenu)
+                    CFont::SetColor(CRGBA(14, 30, 47, 255));
+                break;
+            case 47:
+            {
+                RwChar *pStr = (RwChar *)CMemoryMgr::Calloc(100, 1);
+                if (m_PrefsAntiAliasing >= 2)
+                {
+                    RWSRCGLOBAL(stringFuncs).vecSprintf(pStr, "%d", m_PrefsAntiAliasing - 1);
+                    AsciiToGxtChar(pStr, PrintString);
+                    pExtraString = PrintString;
+                }
+                else
+                    pExtraString = TheText.Get("FEM_OFF");
+                CMemoryMgr::Free(pStr);
+                break;
+            }
+            case 49:
+                pExtraString = TheText.Get(MousePointerStateHelper.m_bUpAndDownInverted ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 50:
+                pExtraString = TheText.Get(m_PrefsJoyLeftXInvert ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 51:
+                pExtraString = TheText.Get(m_PrefsJoyLeftYInvert ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 52:
+                pExtraString = TheText.Get(m_PrefsJoyRightXInvert ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 53:
+                pExtraString = TheText.Get(m_PrefsJoyRightYInvert ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 54:
+                pExtraString = TheText.Get(m_PrefsJoyLeftAxisInvert ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 55:
+                pExtraString = TheText.Get(m_PrefsJoyRightAxisInvert ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 61:
+                switch (m_ControlMethod)
+                {
+                case 0:
+                    pExtraString = TheText.Get("FET_SCN");
+                    break;
+                case 1:
+                    pExtraString = TheText.Get("FET_CCN");
+                    break;
+                case 2:
+                    pExtraString = TheText.Get("FET_TCH");
+                    break;
+                }
+                break;
+            case 62:
+                pExtraString = TheText.Get("FEM_OFF");
+                if (m_ControlMethod == 1)
+                    CFont::SetColor(CRGBA(14, 30, 47, 255));
+                break;
+            case 63:
+                pExtraString = TheText.Get("FEM_OFF");
+                if (m_ControlMethod == 1)
+                    CFont::SetColor(CRGBA(14, 30, 47, 255));
+                break;
+            case 66:
+                switch (m_PrefsPlayMode)
+                {
+                case 0:
+                    pExtraString = TheText.Get("FEA_PR1");
+                    break;
+                case 1:
+                    pExtraString = TheText.Get("FEA_PR2");
+                    break;
+                case 2:
+                    pExtraString = TheText.Get("FEA_PR3");
+                    break;
+                }
+                break;
+            case 67:
+                pExtraString = TheText.Get(m_PrefsAutoMediaScan ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 68:
+                pExtraString = TheText.Get(m_PrefsSavePhotosToGallery ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 70:
+                pExtraString = TheText.Get(FrontEndMenuManager.m_PrefsMarketing ? "FEM_ON" : "FEM_OFF");
+                break;
+            case 71:
+            case 74:
+            case 75:
+            case 76:
+            case 77:
+            case 78:
+            case 79:
+            case 80:
+            case 81:
+            case 82:
+            {
+                MobileSetting curSetting = (MobileSetting)(pEntry->m_nAction - 71);
+                pExtraString = TheText.Get(MobileSettings::GetValueName(curSetting));
+                if (curSetting == 3 && MobileSettings::Get(curSetting) == -1)
+                    pExtraString = TheText.Get("FET_NOT");
+                break;
+            }
+            }
+
+            if (pMainString)
+                CFont::PrintString(StretchX(pEntry->m_nX), StretchY(pEntry->m_nY), pMainString);
+
+            if (pExtraString)
+            {
+                CFont::SetFontStyle(2);
+                CFont::SetEdge(1);
+                CFont::SetOrientation(2);
+                if (pEntry->m_Unknown9 >= 1 && pEntry->m_Unknown9 <= 10)
+                    CFont::SetScale(StretchY(0.95f));
+                else
+                    CFont::SetScale(StretchY(1.0f));
+                CFont::PrintString(RsGlobal.screenWidth - StretchX(40.0f), StretchY(pEntry->m_nY), pExtraString);
+            }
+
+            if (pMainString && OptionLoop == CurrentOption && CurrentScreen != 2 && CurrentScreen != 5)
+            {
+                if (ArrowPosition == 0)
+                {
+                    switch (pEntry->m_Unknown10[0])
+                    {
+                    case 2:
+                        ArrowPosition = RsGlobal.screenWidth - StretchX(pEntry->m_nX);
+                        break;
+                    case 1:
+                        ArrowPosition = StretchX(pEntry->m_nX);
+                        break;
+                    default:
+                        ArrowPosition = StretchX(pEntry->m_nX) - CFont::GetStringWidth(pMainString, true, false) / 2;
+                        break;
+                    }
+                }
+                if (InOptionsMenu && CurrentScreen != 13 && CurrentScreen != 14 && CurrentScreen != 18)
+                    FrontEndSprites[0].Draw(CRect(ArrowPosition - StretchX(32.0f), StretchY(pEntry->m_nY + 3),
+                                                  ArrowPosition - StretchX(8.0f), StretchY(pEntry->m_nY + 20)),
+                                            CRGBA(255, 255, 255, 255));
+            }
+
+            if (m_PrefsResolution == m_PrefsResolutionDisp &&
+                !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
+            {
+                if (CurrentHelperMessage == 1)
+                    ResetHelperText();
+            }
+            if (m_PrefsAntiAliasing == m_PrefsAntiAliasingDisp &&
+                !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
+            {
+                if (CurrentHelperMessage == 1)
+                    ResetHelperText();
+            }
+            if (m_PrefsResolution != m_PrefsResolutionDisp &&
+                !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
+                SetHelperText(1);
+            if (m_PrefsAntiAliasing != m_PrefsAntiAliasingDisp &&
+                !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
+                SetHelperText(1);
+            if (m_PrefsAntiAliasing != m_PrefsAntiAliasingDisp &&
+                strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
+            {
+                if (CurrentHelperMessage == 27)
+                {
+                    m_PrefsAntiAliasingDisp = m_PrefsAntiAliasing;
+                    SetHelperText(3);
+                }
+            }
+            if (m_PrefsResolution != m_PrefsResolutionDisp &&
+                strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
+            {
+                if (CurrentHelperMessage == 27)
+                {
+                    m_PrefsResolutionDisp = m_PrefsResolution;
+                    SetHelperText(3);
+                }
+            }
+
+            Int32 xbound;
+            int8 y_pos;
+            switch (pEntry->m_nAction)
+            {
+            case 28:
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(95.0f), StretchY(4.0f), StretchY(20.0f),
+                                       StretchX(100.0f), m_PrefsMusicVolume / 64.0f, StretchX(3.0f));
+                if (OptionLoop == CurrentOption)
+                {
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(95.0f), StretchY(120.0f)))
+                        MouseInBounds = 11;
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(95.0f), StretchY(120.0f)))
+                        MouseInBounds = 10;
+                }
+                break;
+            case 29:
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
+                                       StretchX(100.0f), m_PrefsSfxVolume / 64.0f, StretchX(3.0f));
+                if (OptionLoop == CurrentOption)
+                {
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
+                        MouseInBounds = 13;
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(125.0f), StretchY(150.0f)))
+                        MouseInBounds = 12;
+                }
+                break;
+            case 64:
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
+                                       StretchX(100.0f), (m_PrefsLOD - 0.875f) / 0.875f, StretchX(3.0f));
+                if (OptionLoop == CurrentOption)
+                {
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
+                        MouseInBounds = 9;
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(125.0f), StretchY(150.0f)))
+                        MouseInBounds = 8;
+                }
+                break;
+            case 65:
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
+                                       StretchX(100.0f), CCamera::m_fMouseAccelHorzntl / 0.005f, StretchX(3.0f));
+                if (OptionLoop == CurrentOption)
+                {
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
+                        MouseInBounds = 15;
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(125.0f), StretchY(150.0f)))
+                        MouseInBounds = 14;
+                    else
+                        MouseInBounds = 16;
+                }
+                break;
+            }
+        }
+
+        if (pMainString)
+            Y += CFont::GetNumberLines(60.0f, Y, pMainString) * 29;
+        if (pEntry->m_nAction == 32)
+            Y += 70.0f;
+    }
+}
+
 void CMenuManager::PrintRadioStationList()
 {
     for (uint8 c = 1; c < 13; c++)
@@ -605,6 +1164,127 @@ float CMenuManager::StretchY(float y)
     }
 }
 
+void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool8 EnterMenuOption)
+{
+    bool8 action_done = false;
+    int y_pos = aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nY;
+
+    if (DisplayTheMouse)
+    {
+        if (!CheckHover(0, StretchX(640.0f), StretchY(y_pos), StretchY(y_pos + 25)))
+            return;
+    }
+    if (ProcessPCMenuOptions(LeftRight, EnterMenuOption))
+        return;
+
+    switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
+    {
+    case 2:
+        *GoBackOneMenu = true;
+        break;
+    case 25:
+        m_PrefsShowSubtitles = !m_PrefsShowSubtitles;
+        SaveSettings();
+        break;
+    case 33:
+        m_PrefsShowLegend = !m_PrefsShowLegend;
+        break;
+    case 26:
+        m_PrefsUseWideScreen = !m_PrefsUseWideScreen;
+        SaveSettings();
+        break;
+    case 35:
+        m_PrefsDisplayHud = !m_PrefsDisplayHud;
+        SaveSettings();
+        break;
+    case 23:
+        m_DisplayControllerOnFoot = !m_DisplayControllerOnFoot;
+        break;
+    case 31:
+        m_PrefsAutoRetune = !m_PrefsAutoRetune;
+        AudioEngine.SetRadioAutoRetuneOnOff(m_PrefsAutoRetune);
+        SaveSettings();
+        break;
+    case 30:
+        m_PrefsUseBass = !m_PrefsUseBass;
+        AudioEngine.SetBassEnhanceOnOff(m_PrefsUseBass);
+        SaveSettings();
+        break;
+    case 32:
+        ScrollRadioStations(LeftRight);
+        break;
+    // FAKEMATCH (#564): case 14 is at line 2152 (after case 12), but only matches the literal pool's order here
+    case 14:
+        CGame::bMissionPackGame = 0;
+        break;
+    case 36:
+        bFrontEnd_ReloadObrTxtGxt = true;
+        m_previousLanguage = -99;
+        if (LeftRight > 0)
+        {
+            if (m_PrefsLanguage == 4)
+                m_PrefsLanguage = 0;
+            else
+                m_PrefsLanguage++;
+        }
+        else
+        {
+            if (m_PrefsLanguage == 0)
+                m_PrefsLanguage = 4;
+            else
+                m_PrefsLanguage--;
+        }
+        InitialiseChangedLanguageSettings(false);
+        SaveSettings();
+        break;
+    case 3:
+    case 4:
+    case 5:
+        SwitchToNewScreen(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTargetMenu);
+        break;
+    case 11:
+        CurrentSelectedMissionPack = MissionPack[CurrentOption - 2].id;
+        SwitchToNewScreen(8);
+        break;
+    case 10:
+        ProcessMissionPackNewGame();
+        break;
+    case 13:
+        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 >= 1 &&
+            aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 <= 10)
+        {
+            gMobileMenu.SelectedSlot = CurrentOption == 1 ? 8 : CurrentOption - 2;
+            switch (CurrentScreen)
+            {
+            case 9:
+                if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 1 &&
+                    CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 2)
+                    SwitchToNewScreen(11);
+                break;
+            case 10:
+                if (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot) != 1)
+                    SwitchToNewScreen(12);
+                break;
+            }
+        }
+        break;
+    case 18:
+        if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 >= 1 &&
+            aScreens[CurrentScreen].m_aEntries[CurrentOption].m_Unknown9 <= 10)
+        {
+            gMobileMenu.SelectedSlot = CurrentOption == 1 ? 8 : CurrentOption - 2;
+            SwitchToNewScreen(17);
+        }
+        break;
+    case 12:
+        CGame::bMissionPackGame = CurrentSelectedMissionPack;
+        break;
+    case 70:
+        m_PrefsMarketing = !m_PrefsMarketing;
+        break;
+    }
+}
+
 void CMenuManager::CheckSliderMovement(int8 LeftRight)
 {
     switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
@@ -672,14 +1352,21 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
     {
         if (m_MainMenu)
         {
-            if (CurrentScreen == 35)
+            switch (CurrentScreen)
+            {
+            case 35:
                 CurrentOption = 2;
-            else if (CurrentScreen == 33)
+                break;
+            case 33:
                 CurrentOption = 1;
-            else if (CurrentScreen == 1)
+                break;
+            case 1:
                 CurrentOption = 0;
-            else
+                break;
+            default:
                 CurrentOption = aScreens[CurrentScreen].m_nParentOption;
+                break;
+            }
         }
         else
             CurrentOption = aScreens[CurrentScreen].m_nParentOption;
@@ -767,6 +1454,81 @@ void CMenuManager::AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu)
                 *pGoDownMenu = true;
             }
         }
+    }
+}
+
+void CMenuManager::ProcessFileActions()
+{
+    bool8 action_done = false;
+
+    switch (CurrentScreen)
+    {
+    case 14:
+        static bool8 CurrentlyDeleting = false;
+        if (!CurrentlyDeleting)
+            CurrentlyDeleting = true;
+        else
+        {
+            bool DeleteSuccessFull = PcSaveHelper.DeleteSlot(gMobileMenu.SelectedSlot);
+            if (DeleteSuccessFull == true)
+            {
+                PcSaveHelper.PopulateSlotInfo();
+                SwitchToNewScreen(15);
+                CurrentOption = 1;
+            }
+            else
+                JumpToGenericMessageScreen(20, "FES_DEL", "FES_DEE");
+            CurrentlyDeleting = false;
+        }
+        break;
+    case 18:
+        static bool8 CurrentlySaving = false;
+        if (!CurrentlySaving)
+            CurrentlySaving = true;
+        else
+        {
+            Int8 SaveSucessFull = 0;
+            bool8 found_pack = true;
+            if (CGame::bMissionPackGame)
+            {
+                CFileMgr::SetDirMyDocuments();
+                sprintf(gString, "MPACK//MPACK%d//SCR.SCM", CGame::bMissionPackGame);
+                u_native fid = CFileMgr::OpenFile(gString, "rb");
+                if (fid)
+                    CFileMgr::CloseFile(fid);
+                else
+                    found_pack = false;
+            }
+            if (found_pack == true || CGame::bMissionPackGame == 0)
+            {
+                SaveSucessFull = PcSaveHelper.SaveSlot(gMobileMenu.SelectedSlot, SaveGameFromMenu);
+                PcSaveHelper.PopulateSlotInfo();
+            }
+            if (SaveSucessFull == 0 && (found_pack || !CGame::bMissionPackGame))
+                SwitchToNewScreen(19);
+            else if (found_pack == false && CGame::bMissionPackGame)
+                JumpToGenericMessageScreen(21, "FET_SG", "FES_NIM");
+            else
+                JumpToGenericMessageScreen(21, "FET_SG", "FES_CMP");
+            CurrentlySaving = false;
+        }
+        break;
+    case 13:
+        static bool8 CurrentlyLoading = false;
+        if (!CurrentlyLoading)
+            CurrentlyLoading = true;
+        else
+        {
+            if (CGenericGameStorage::CheckSlotDataValid(gMobileMenu.SelectedSlot, true) == true)
+            {
+                CGame::bMissionPackGame = 0;
+                gMobileMenu.WantsToLoad = true;
+            }
+            else
+                JumpToGenericMessageScreen(20, "FET_LG", "FES_LCE");
+            CurrentlyLoading = false;
+        }
+        break;
     }
 }
 
@@ -878,6 +1640,47 @@ void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedA
         CFont::PrintString(Rectangle.left + RsGlobal.screenWidth / 640.0f * 10.0f,
                            MIN(Rectangle.bottom, Rectangle.top) + RsGlobal.screenHeight / 448.0f * -16.0f,
                            TheText.Get(Header));
+    }
+}
+
+void CMenuManager::DrawWindowedText(float x, float y, float width, char *Header, char *Body, uint8 align)
+{
+    CRect TextBox;
+
+    CFont::SetWrapx(x + width - RsGlobal.screenWidth / 640.0f * 10.0f);
+    CFont::SetRightJustifyWrap(x - width + RsGlobal.screenWidth / 640.0f * 10.0f);
+    CFont::SetCentreSize(width + RsGlobal.screenWidth / 640.0f * 10.0f * -2.0f);
+    CFont::SetFontStyle(1);
+    CFont::SetOrientation(align);
+    CFont::SetScale(StretchY(1.0f));
+    CFont::GetTextRect(&TextBox, x, y, TheText.Get(Body));
+    TextBox.left -= 4.0f;
+    TextBox.bottom += StretchY(22.0f);
+    CSprite2d::DrawRect(TextBox, CRGBA(0, 0, 0, 190));
+
+    CFont::SetColor(CRGBA(225, 225, 225, 255));
+    CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+    CFont::SetEdge(2);
+    CFont::SetOrientation(1);
+    CFont::SetFontStyle(0);
+    CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
+    CFont::SetWrapx(TextBox.right);
+    if (Header && Header[0])
+        CFont::PrintString(TextBox.left + RsGlobal.screenWidth / 640.0f * 20.0f,
+                           TextBox.top - RsGlobal.screenHeight / 448.0f * 16.0f, TheText.Get(Header));
+
+    if (Body && Body[0])
+    {
+        CFont::SetWrapx(x + width - RsGlobal.screenWidth / 640.0f * 10.0f);
+        CFont::SetRightJustifyWrap(x - width + RsGlobal.screenWidth / 640.0f * 10.0f);
+        CFont::SetCentreSize(width + RsGlobal.screenWidth / 640.0f * 10.0f * -2.0f);
+        CFont::SetFontStyle(1);
+        CFont::SetOrientation(align);
+        CFont::SetScale(StretchY(1.0f));
+        CFont::SetColor(HudColour.GetRGBA(3));
+        CFont::SetDropShadowPosition(2);
+        CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+        CFont::PrintString(x, RsGlobal.screenHeight / 448.0f * 15.0f + y, TheText.Get(Body));
     }
 }
 
