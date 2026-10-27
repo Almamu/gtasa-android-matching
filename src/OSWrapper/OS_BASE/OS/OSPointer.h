@@ -44,3 +44,6 @@ typedef struct
     double time;
     float fWheelDelta;
 } OS_PointerWheelInfo;
+
+// defined in the OS wrapper; that this header declares it is unconfirmed
+int OS_PointerGetNumber();

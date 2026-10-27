@@ -28,12 +28,12 @@ public:
     virtual void DrawHelpIcon(const char *pszCharacters, float fX, float fY, float fHeight, int nAlpha);
     static void DrawHelpIconExplicit(HIDMapping Mapping, const char *pszCharacters, float fX, float fY, float fHeight,
                                      int nAlpha);
-    unsigned int GetButtonFlags();
+    unsigned int GetButtonFlags() { return m_nButtonFlags; }
     const char *GetFillSpriteTextureName();
     virtual const char *GetName();
     virtual bool IsButton();
     virtual void Pulsate();
-    void SetButtonFlags(unsigned int nButtonFlags);
+    void SetButtonFlags(unsigned int nButtonFlags) { m_nButtonFlags = nButtonFlags; }
     void SetFillSprite(const char *pszSprite, float fTVTop, float fTVBottom);
     virtual void Update();
 };
