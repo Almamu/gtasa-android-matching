@@ -59,7 +59,7 @@ public:
     void DropEntity(CPed *pPed, bool bAtSpeed);
     void PlayAnim(AnimationId nAnimId, AssocGroupId nAnimGroup);
     static void FinishAnimHoldEntityCB(CAnimBlendAssociation *pAnim, void *pData);
-    CEntity *GetEntityBeingHeld();
+    CEntity *GetEntityBeingHeld() { return m_pHoldEntity; }
     bool GetIsAnimPlaying();
     bool GetIsFinished();
     bool CanThrowEntity();
@@ -210,5 +210,28 @@ public:
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
     virtual bool ProcessPed(CPed *pPed);
     virtual void Serialize();
+    static CTask *CreateTask();
+};
+
+class CTaskComplexGoPickUpEntity : public CTaskComplex
+{
+    CEntity *m_pHoldEntity;
+    CVector m_vecAttachOffset;
+    CVector m_vecGoTargetOffset;
+    uint32 m_nStartTime;
+    static uint32 MAX_GOTO_TIME;
+    static uint32 MAX_PICKUP_TIME;
+    AssocGroupId m_nAnimGroup;
+    bool m_bAnimsReferenced;
+public:
+    CTaskComplexGoPickUpEntity(CEntity *, AssocGroupId);
+    virtual ~CTaskComplexGoPickUpEntity();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    CEntity *GetEntityBeingHeld();
+    virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 };

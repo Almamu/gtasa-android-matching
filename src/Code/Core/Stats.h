@@ -27,6 +27,9 @@ enum eStatModAbilities
 // Stat indices: their names aren't in the DWARF (defines, or an enum no unit uses); these are gta-reversed's
 #define STAT_DAYS_PASSED_IN_GAME 134
 
+class CBike;
+class CVehicle;
+
 class CStats
 {
 public:
@@ -48,6 +51,9 @@ public:
     static bool Save();
     static bool Load();
     static void IncrementStat(UInt16 index, float amount);
+    static void UpdateStatsWhenDriving(CVehicle *pVehicle);
+    static void UpdateStatsWhenFlying(CVehicle *pVehicle);
+    static void UpdateStatsWhenOnMotorBike(CBike *pBike);
     static void DecrementStat(UInt16 index, float amount);
     static void DisplayScriptStatUpdateMessage(bool8 IncOrDec, UInt32 StatIndex, float fValue);
     static UInt32 PedsKilledOfThisType[32];
