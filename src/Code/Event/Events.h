@@ -1479,8 +1479,11 @@ public:
 class CEventVehicleDamageWeapon : public CEventVehicleDamage
 {
 public:
-    CEventVehicleDamageWeapon(CVehicle *, CEntity *, const eWeaponType);
-    virtual ~CEventVehicleDamageWeapon();  // vtable 0
+    CEventVehicleDamageWeapon(CVehicle *pVehicle, CEntity *pInflictor, const eWeaponType weaponUsed)
+        : CEventVehicleDamage(pVehicle, pInflictor, weaponUsed)
+    {
+    }
+    virtual ~CEventVehicleDamageWeapon() {}  // vtable 0
     virtual int GetEventType() const { return 41; }  // vtable 2
     virtual CEvent *CloneEditable() const
     {

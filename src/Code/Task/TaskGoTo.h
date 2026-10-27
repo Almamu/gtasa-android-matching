@@ -347,7 +347,7 @@ public:
     int GetRouteSize();
     void SetTarget(const CPed *pPed, const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance,
                    const float fFollowNodeThresholdHeightChange, const bool bForce);
-    void SetStartNode(const CNodeAddress &startNode);
+    void SetStartNode(const CNodeAddress &startNode) { m_startNode = startNode; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 protected:
