@@ -350,6 +350,8 @@ public:
     bool AbortBecauseOfOtherDuck(CPed *pPed);
     virtual bool ProcessPed(CPed *pPed);
     bool ControlDuckMove(CVector2D vecMove);
+    bool GetIsFinished() const { return m_bIsFinished; }
+    bool GetIsAborting() { return m_bIsAborting; }
     void ForceStopMove();
     void StartCountDown(uint8 nNumIdleFrames, bool bMax);
     bool SetControlType(uint8 nType);

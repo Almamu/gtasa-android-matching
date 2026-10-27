@@ -29,6 +29,8 @@ typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 // isn't scaled by the caller's partial scale (CAnimBlendNode)
 #define ASSOC_PARTIAL 0x10
 #define ASSOC_MOVEMENT 0x20
+// a player idle animation (CTaskSimplePlayerOnFoot::PlayIdleAnimations); the name is ours
+#define ASSOC_IDLE 0x200
 #define ASSOC_REFERENCED_ANIM_BLOCK 0x4000
 #define ASSOC_FACIAL 0x8000
 

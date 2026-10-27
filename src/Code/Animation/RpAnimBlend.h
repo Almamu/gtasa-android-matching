@@ -36,5 +36,6 @@ extern RwInt32 ClumpOffset;
 class CAnimBlendClumpData;
 #define RPANIMBLENDCLUMPDATA(clump) (RWPLUGINOFFSET(CAnimBlendClumpData *, clump, ClumpOffset))
 CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump, uint32 flag);
+CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump);
 CAnimBlendAssociation *RpAnimBlendGetNextAssociation(CAnimBlendAssociation *pAnimBlendAssoc);
 CAnimBlendAssociation *RpAnimBlendGetNextAssociation(CAnimBlendAssociation *pAnimBlendAssoc, uint32 flag);
