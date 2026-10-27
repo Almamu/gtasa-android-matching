@@ -64,7 +64,7 @@ public:
     bool IsForcingProcLevel();
     void StopForcingProcLevel();
     void ForceProcLevel(EProcessingLevel);
-    bool IsAmbientCrimeEnabled();
+    bool IsAmbientCrimeEnabled() { return m_bEnableAmbientCrime; }
     void EnableAmbientCrime() { m_bEnableAmbientCrime = true; }
     void DisableAmbientCrime() { m_bEnableAmbientCrime = false; }
     void SetTimeForThisFrame(ELoadType t, uint32 v);
