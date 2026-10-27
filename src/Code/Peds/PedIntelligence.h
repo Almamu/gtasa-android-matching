@@ -400,7 +400,6 @@ class CDecisionMaker
 public:
     CDecisionMaker() {}
     CDecisionMaker(const CDecisionMaker &);
-    ~CDecisionMaker();
     CDecisionMaker &operator=(const CDecisionMaker &src);
     void ClearDecisions();
     void AddDecision(const int index, const CDecision &decision);
@@ -477,6 +476,61 @@ private:
     }
     void LoadEventIndices(int *pMap, const char *pName);
 };
+
+// inline (pedintelligence.h lines 906-1188 in the DWARF), from their inlined copies
+// (CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker)
+inline CDecision &CDecision::operator=(const CDecision &src)
+{
+    From(src);
+    return *this;
+}
+
+inline CDecisionMaker &CDecisionMaker::operator=(const CDecisionMaker &src)
+{
+    From(src);
+    return *this;
+}
+
+inline void CDecisionMaker::SetDefault()
+{
+    for (int i = 0; i < 41; i++)
+    {
+        m_decisions[i].SetDefault();
+    }
+}
+
+inline void CDecisionMaker::From(const CDecisionMaker &src)
+{
+    for (int i = 0; i < 41; i++)
+    {
+        m_decisions[i] = src.m_decisions[i];
+    }
+}
+
+inline void CDecisionMakerTypes::SetDefaultRandomPedDecisionMaker(const CDecisionMaker &decisionMaker)
+{
+    m_defaultRandomPedDecisionMaker = decisionMaker;
+}
+
+inline void CDecisionMakerTypes::SetDefaultMissionPedDecisionMaker(const CDecisionMaker &decisionMaker)
+{
+    m_defaultMissionPedDecisionMaker = decisionMaker;
+}
+
+inline void CDecisionMakerTypes::SetDefaultPlayerPedDecisionMaker(const CDecisionMaker &decisionMaker)
+{
+    m_defaultPlayerPedDecisionMaker = decisionMaker;
+}
+
+inline void CDecisionMakerTypes::SetDefaultRandomPedGroupDecisionMaker(const CDecisionMaker &decisionMaker)
+{
+    m_defaultRandomPedGroupDecisionMaker = decisionMaker;
+}
+
+inline void CDecisionMakerTypes::SetDefaultMissionPedGroupDecisionMaker(const CDecisionMaker &decisionMaker)
+{
+    m_defaultMissionPedGroupDecisionMaker = decisionMaker;
+}
 
 class CDecisionMakerTypesFileLoader
 {

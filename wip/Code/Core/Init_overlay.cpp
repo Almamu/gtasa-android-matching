@@ -1,0 +1,1768 @@
+// Work in progress: 27 of the unit's 37 functions match, plus the static initializer (specialfx.h's COLMISSION
+// colours) and the CDecisionMakerTypes constructor it emits. Left:
+// - Not drafted: cHandlingDataMgr::LoadHandlingData (3432 bytes), CTempColModels::Initialise (3076),
+//   CTimeCycle::Initialise (2368), CTaskSimpleFight::LoadMeleeData (1436), CPopCycle::Initialise (1420).
+// - CPedStats::Initialise: 140 bytes against 160; the original keeps &ms_apPedStats[i].m_iDefaultDecisionMaker as
+//   the loop's induction pointer and stores the fields in another order (no strd pairs).
+// - CWeaponInfo::Initialise: the original's size; the original vectorises 0x1c-0x2b (m_animGroup to the fire offset's
+//   y) where ours vectorises from m_nFlags. The SLP vectoriser takes stores in windows of 16, so which stores share a
+//   window decides it (unconfirmed); tools/permuter.py found no order.
+// - CAnimManager::ReadAnimAssociationDefinitions: the original's size; only the order of the two zero moves for
+//   loadingAnims and pDef differs.
+// - CPopulation::LoadPedGroups: the original's size; only the order of `end = 0` and the line terminator store.
+// - CPopulation::LoadCarGroups: 456 bytes against 476; registers and the hoisting of the group table pointer differ.
+#include "Game.h"
+#include "Camera.h"
+#include "fileMgr.h"
+#include "General.h"
+#include "SurfaceTable.h"
+#include "TimeCycle.h"
+#include "Timer.h"
+#include "../Audio/AudioEngine.h"
+#include "../Collision/TempColModels.h"
+#include "../Control/record.h"
+#include "../FrontEnd/Frontend.h"
+#include "../FrontEnd/hud.h"
+#include "../FrontEnd/MobileMenu.h"
+#include "../FrontEnd/TouchInterface.h"
+#include "../FrontEnd/WidgetListShop.h"
+#include "../Objects/BreakObject.h"
+#include "../Peds/PedIntelligence.h"
+#include "../Peds/PedType.h"
+#include "../Peds/PopCycle.h"
+#include "../Pipes/CarFXRenderer.h"
+#include "../Pipes/CustomBuildingRenderer.h"
+#include "../Pipes/PC_GrassRenderer.h"
+#include "../Ragdoll/BoneNode.h"
+#include "../Ragdoll/IKChain.h"
+#include "../Renderer/font.h"
+#include "../Renderer/PlayerSkin.h"
+#include "../Renderer/PostEffects.h"
+#include "../RwStuff/lights.h"
+#include "../RwStuff/setup.h"
+#include "../RwStuff/TxdStore.h"
+#include "../RwStuff/VisibilityPlugins.h"
+#include "../skeleton/skeleton.h"
+#include "../Text/text.h"
+#include "../Vehicles/handlingMgr.h"
+#include "inifile.h"
+#include "ModelIndices.h"
+#include "Pad.h"
+#include "Placeable.h"
+#include "Pools.h"
+#include "QuadTree.h"
+#include "references.h"
+#include "Debug.h"
+#include "World.h"
+#include "player.h"
+#include "FileLoader.h"
+#include "Stats.h"
+#include "Clock.h"
+#include "ropes.h"
+#include "zones.h"
+#include "user.h"
+#include "Renderer.h"
+#include "../Animation/AnimManager.h"
+#include "../Animation/CutsceneMgr.h"
+#include "../Audio/audiozones.h"
+#include "../Clothes/clothes.h"
+#include "../Collision/Collision.h"
+#include "../Control/bridge.h"
+#include "../Control/carctrl.h"
+#include "../Control/cheat.h"
+#include "../Control/conversations.h"
+#include "../Control/darkel.h"
+#include "../Control/entryexits.h"
+#include "../Control/gamelogic.h"
+#include "../Control/gangwars.h"
+#include "../Control/garages.h"
+#include "../Control/pathfind.h"
+#include "../Control/pickups.h"
+#include "../Control/restart.h"
+#include "../Control/roadblocks.h"
+#include "../Control/script.h"
+#include "../Control/setpieces.h"
+#include "../Control/shopping.h"
+#include "../Control/stuntjump.h"
+#include "../Control/tag.h"
+#include "../Effects/fx.h"
+#include "../Event/Events.h"
+#include "../FrontEnd/Radar.h"
+#include "../Interiors/InteriorManager.h"
+#include "../ModelInfo/ModelInfo.h"
+#include "../ModelInfo/WeaponModelInfo.h"
+#include "../Objects/ProcObjects.h"
+#include "../Peds/Gangs.h"
+#include "../Peds/Ped.h"
+#include "../Peds/PedGroup.h"
+#include "../Peds/population.h"
+#include "../Pipes/PC_PlantsMgr.h"
+#include "../Renderer/birds.h"
+#include "../Renderer/clouds.h"
+#include "../Renderer/Coronas.h"
+#include "../Renderer/credits.h"
+#include "../Renderer/CustomCarPlateMgr.h"
+#include "../Renderer/CustomRoadsignMgr.h"
+#include "../Renderer/Draw.h"
+#include "../Renderer/fluff.h"
+#include "../Renderer/glass.h"
+#include "../Renderer/gridref.h"
+#include "../Renderer/occlusion.h"
+#include "../Renderer/RealTimeShadow.h"
+#include "../Renderer/Shadows.h"
+#include "../Renderer/skidmarks.h"
+#include "../Renderer/specialfx.h"
+#include "../Renderer/Streaming.h"
+#include "../Renderer/watercannon.h"
+#include "../Renderer/weather.h"
+#include "../Renderer/zonecull.h"
+#include "../Task/cover.h"
+#include "../Task/TaskAttack.h"
+#include "../Text/messages.h"
+#include "../Vehicles/cargen.h"
+#include "../Vehicles/cranes.h"
+#include "../Vehicles/Heli.h"
+#include "../Vehicles/WaterCreatures.h"
+#include "../Vehicles/WaterLevel.h"
+#include "../Weapons/Weapon.h"
+#include "../Weapons/WeaponInfo.h"
+#include "../Audio/PC/GameAudioEvents.h"
+#include "../Weapons/WeaponEffects.h"
+#include "../Maths/Maths.h"
+#include "../../RWMBR/SDK/src/bacamera.h"
+#include "../../RWMBR/SDK/src/baframe.h"
+#include "../../RWMBR/SDK/src/baraster.h"
+#include "../../RWMBR/SDK/src/plcore/bamatrix.h"
+#include "../../RWMBR/SDK/src/texdb/batexdb.h"
+#include "../../RWMBR/SDK/world/balight.h"
+#include "../../RWMBR/SDK/world/baworld.h"
+#include "../../RWMBR/SDK/world/baworobj.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <strings.h>
+#include <string.h>
+
+// defined in Main.cpp
+extern "C" char version_name[64];
+void LoadingScreen(const char *pMsg, const char *pMsg2, const char *pSplashName);
+// defined in MobileMenu.cpp
+bool NeedsAmazonDownload();
+bool UseHiDetailPlayer();
+// defined in RwCam.cpp
+void CameraSize(RwCamera *camera, RwRect *rect, RwReal viewWindow, RwReal aspectRatio);
+void CameraDestroy(RwCamera *camera);
+// defined in handy.cpp
+void CreateDebugFont();
+// defined in Game.cpp
+extern "C" int32 gameTxdSlot;
+// defined in Camera.cpp
+extern "C" bool gPlayerPedVisible;
+// defined in WeaponInfo.cpp
+extern "C" CWeaponInfo aWeaponInfo[80];
+// defined in AnimManagerData.cpp
+extern "C" CAnimManager::AnimDescriptor aStdAnimDescs[191];
+// defined in pathfind.cpp
+extern "C" bool bDontBuildPaths;
+// defined in font.cpp
+extern "C" bool IsInitialized;
+
+RwBool Initialise3D(void *param);
+void GameInit();
+void ValidateVersion();
+bool DoHaspChecks();
+void ReadPlayerCoordsFile();
+RwCamera *CameraCreate(RwInt32 width, RwInt32 height, RwBool zBuffer);
+RpWorld *LightsCreate(RpWorld *world);
+void InitModelIndices();
+
+RwBool Initialise3D(void *param)
+{
+    if (RsRwInitialize(param))
+    {
+        return CGame::InitialiseRenderWare();
+    }
+    return FALSE;
+}
+
+void GameInit()
+{
+    Initialise3D(NULL);
+    CGeneral::SetRandomSeed(RsTimer());
+}
+
+void ValidateVersion()
+{
+    char buffer[128];
+    const char *pGta3 = "grandtheftauto3";
+    u_native id = CFileMgr::OpenFile("models\\coll\\peds.col", "rb");
+    int32 i;
+
+    if (id)
+    {
+        CFileMgr::Seek(id, 100, 0);
+        for (i = 0; i < 128; i++)
+        {
+            CFileMgr::ReadBytes(id, &buffer[i], 1);
+            buffer[i] -= 23;
+            if (buffer[i] == 0)
+                break;
+            CFileMgr::Seek(id, 99, 1);
+        }
+        if (strncmp(buffer, pGta3, 15) == 0)
+        {
+            strncpy(version_name, &buffer[15], 64);
+            CFileMgr::CloseFile(id);
+            return;
+        }
+    }
+    LoadingScreen("Invalid version", NULL, NULL);
+    while (1)
+        ;
+}
+
+bool CGame::InitialiseRenderWare()
+{
+    RwBBox bbox;
+
+    ValidateVersion();
+
+    CTxdStore::Initialise();
+    CVisibilityPlugins::Initialise();
+
+    TextureDatabaseRuntime::Load("mobile", false, DF_Default);
+    TextureDatabaseRuntime::Load("txd", false, DF_Default);
+    TextureDatabaseRuntime::Load("gta3", false, DF_Default);
+    TextureDatabaseRuntime::Load("gta_int", false, DF_Default);
+    TextureDatabaseRuntime::Load("cutscene", false, DF_Default);
+    if (UseHiDetailPlayer())
+        TextureDatabaseRuntime::Load("playerhi", false, DF_PVR);
+    else
+        TextureDatabaseRuntime::Load("player", false, DF_PVR);
+    TextureDatabaseRuntime::Load("menu", false, DF_PVR);
+
+    Scene.camera = CameraCreate(RsGlobal.screenWidth, RsGlobal.screenHeight, TRUE);
+    if (Scene.camera == NULL)
+        return false;
+
+    TheCamera.Init();
+    TheCamera.SetRwCamera(Scene.camera);
+
+    RwCameraSetFarClipPlane(Scene.camera, 2000.0f);
+    RwCameraSetNearClipPlane(Scene.camera, 0.9f);
+
+    CameraSize(Scene.camera, NULL, 0.7f, 4.0f / 3.0f);
+
+    bbox.sup.x = bbox.sup.y = bbox.sup.z = 10000.0f;
+    bbox.inf.x = bbox.inf.y = bbox.inf.z = -10000.0f;
+
+    Scene.world = RpWorldCreate(&bbox);
+    if (Scene.world == NULL)
+    {
+        CameraDestroy(Scene.camera);
+        Scene.camera = NULL;
+        return false;
+    }
+
+    RpWorldAddCamera(Scene.world, Scene.camera);
+
+    LightsCreate(Scene.world);
+
+    CreateDebugFont();
+
+    CFont::Initialise();
+    CHud::Initialise();
+
+    CPlayerSkin::Initialise();
+
+    CPostEffects::Initialise();
+
+    m_pWorkingMatrix1 = RwMatrixCreate();
+    m_pWorkingMatrix2 = RwMatrixCreate();
+
+    return true;
+}
+
+bool DoHaspChecks()
+{
+    return true;
+}
+
+bool CGame::InitialiseEssentialsAfterRW()
+{
+    TheText.Load(false);
+
+    if (!CCarFXRenderer::Initialise())
+        return false;
+
+    if (CGrassRenderer::Initialise() != true)
+        return false;
+
+    if (!CCustomBuildingRenderer::Initialise())
+        return false;
+
+    CTimer::Initialise();
+
+    CTouchInterface::LoadTouchControls();
+    CWidgetListShop::LoadFromFile();
+
+    return true;
+}
+
+bool CGame::InitialiseCoreDataAfterRW()
+{
+    CTempColModels::Initialise();
+    mod_HandlingManager.Initialise();
+    g_surfaceInfos.Init();
+    CPedStats::Initialise();
+    CTimeCycle::Initialise(false);
+
+    CPopCycle::Initialise();
+    CVehicleRecording::InitAtStartOfGame();
+
+    if (!NeedsAmazonDownload())
+    {
+        if (!AudioEngine.Initialise())
+            return false;
+    }
+
+    if (!g_breakMan.Init())
+        return false;
+
+    if (!g_boneNodeMan.Init())
+        return false;
+
+    // the original returns true only when the IK chain manager fails to initialise; reproduced as it is
+    if (!g_ikChainMan.Init())
+        return true;
+
+    return false;
+}
+
+bool CGame::Init1(const char *pDatFile)
+{
+    CMaths::InitMathsTables();
+
+    strcpy(aDatFile, pDatFile);
+
+    CPools::Initialise();
+
+    CPlaceable::InitMatrixArray();
+
+    CIniFile::LoadIniFile();
+
+    currLevel = LEVEL_GENERIC;
+    currArea = AREA_MAIN_MAP;
+
+    gameTxdSlot = CTxdStore::AddTxdSlot("generic", "txd", false);
+    CTxdStore::Create(gameTxdSlot);
+    CTxdStore::AddRef(gameTxdSlot);
+
+    int32 txdSlot = CTxdStore::AddTxdSlot("particle", "txd", true);
+    CTxdStore::LoadTxd(txdSlot, "MODELS\\PARTICLE.TXD");
+    CTxdStore::AddRef(txdSlot);
+
+    CTxdStore::SetCurrentTxd(gameTxdSlot, NULL);
+
+    CGameLogic::InitAtStartOfGame();
+    CGangWars::InitAtStartOfGame();
+    CConversations::Clear();
+    CPedToPlayerConversations::Clear();
+
+    CQuadTreeNode::InitPool();
+
+    if (!CPlantMgr::Initialise())
+        return false;
+
+    if (!CCustomRoadsignMgr::Initialise())
+        return false;
+
+    CReferences::Init();
+
+    CDebug::DebugInitTextBuffer();
+
+    CTagManager::Init();
+    CWeather::Init();
+    CCover::Init();
+    CCullZones::Init();
+    COcclusion::Init();
+    CCollision::Init();
+    CBirds::Init();
+    CEntryExitManager::Init();
+    CStuntJumpManager::Init();
+    CSetPieces::Init();
+    CTheZones::Init();
+    CUserDisplay::Init();
+    CMessages::Init();
+
+    CMessages::ClearAllMessagesDisplayedByGame(false);
+    CVehicleRecording::Init();
+
+    CRestart::Initialise();
+
+    CWorld::Initialise();
+
+    CAnimManager::Initialise();
+    CCutsceneMgr::Initialise();
+
+    CCarCtrl::Init();
+
+    InitModelIndices();
+    CModelInfo::Initialise();
+
+    CPickups::Init();
+
+    CTheCarGenerators::Init();
+    CGarages::Init();
+    CAudioZones::Init();
+
+    CStreaming::InitImageList();
+    CStreaming::ReadIniFile();
+
+    ThePaths.Init();
+    ThePaths.AllocatePathFindInfoMem();
+
+    CTaskSimpleFight::LoadMeleeData();
+    CCheat::ResetCheats();
+
+    g_fx.Init();
+
+    return true;
+}
+
+void ReadPlayerCoordsFile()
+{
+    char *pLine;
+    CVector posn;
+    u_native fid = CFileMgr::OpenFile("playercoords.txt", "r");
+
+    if (fid)
+    {
+        pLine = CFileLoader::LoadLine(fid);
+        if (sscanf(pLine, "%f%f%f", &posn.x, &posn.y, &posn.z) == 3)
+        {
+            CPed *pPlayer = CWorld::Players[0].pPed;
+            if (pPlayer)
+            {
+                CStreaming::LoadScene(posn);
+                pPlayer->SetPosition(posn);
+            }
+        }
+        CFileMgr::CloseFile(fid);
+    }
+}
+
+bool CGame::Init2(const char *pDatFile)
+{
+    LoadingScreen("Loading the Game", "Add Particles", NULL);
+
+    CTheZones::PostZoneCreation();
+    CEntryExitManager::PostEntryExitsCreation();
+
+    LoadingScreen("Loading the Game", "Setup paths", NULL);
+
+    ThePaths.PreparePathData();
+
+    for (Int32 C = 0; C < 2; C++)
+    {
+        CWorld::Players[C].Clear();
+    }
+    CWorld::Players[0].LoadPlayerSkin();
+
+    TestModelIndices();
+
+    LoadingScreen("Loading the Game", "Setup water", NULL);
+
+    CClothes::Init();
+    CWaterLevel::WaterLevelInitialise();
+
+    CDraw::SetFOV(120.0f, false);
+    CDraw::SetLODDistance(500.0f);
+
+    if (!CCustomCarPlateMgr::Initialise())
+        return false;
+
+    LoadingScreen("Loading the Game", "Setup streaming", NULL);
+    CStreaming::LoadInitialVehicles();
+    CStreaming::LoadInitialPeds();
+    CStreaming::LoadAllRequestedModels(false);
+
+    LoadingScreen("Loading the Game", "Load animations", NULL);
+    CAnimManager::LoadAnimFiles();
+
+    LoadingScreen("Loading the Game", "Setup streaming", NULL);
+    CStreaming::LoadInitialWeapons();
+    CStreaming::LoadAllRequestedModels(false);
+
+    LoadingScreen("Loading the Game", "Ped Init", NULL);
+    CPed::Initialise();
+
+    CRenderer::Init();
+
+    LoadingScreen("Loading the Game", "Setup game variables", NULL);
+    CRadar::Initialise();
+    CRadar::LoadTextures();
+
+    LoadingScreen(NULL, NULL, NULL);
+    CWeapon::InitialiseWeapons();
+
+    CRoadBlocks::Init();
+
+    LoadingScreen(NULL, NULL, NULL);
+    CPopulation::Initialise();
+
+    LoadingScreen(NULL, NULL, NULL);
+    CWorld::PlayerInFocus = 0;
+    CCoronas::Init();
+    CShadows::Init();
+
+    LoadingScreen(NULL, NULL, NULL);
+    CWeaponEffects::Init();
+    CSkidmarks::Init();
+
+    CGlass::Init();
+    CGarages::Init_AfterRestart();
+
+    LoadingScreen("Loading the Game", "Load scripts", NULL);
+
+    CTheScripts::Init();
+
+    CGangs::Initialise();
+
+    LoadingScreen("Loading the Game", "Setup game variables", NULL);
+
+    CClock::Initialise(1000);
+    CHeli::InitHelis();
+    CCranes::InitCranes();
+
+    LoadingScreen(NULL, NULL, NULL);
+
+    CMovingThings::Init();
+    CDarkel::Init();
+
+    LoadingScreen(NULL, NULL, NULL);
+
+    CGridRef::Init();
+    CStats::Init();
+
+    CClouds::Init();
+    CSpecialFX::Init();
+
+    LoadingScreen(NULL, NULL, NULL);
+
+    CRopes::Init();
+    CWaterCannons::Init();
+
+    CBridge::Init();
+
+    CPedGroups::Init();
+
+    CInformFriendsEventQueue::Init();
+
+    CInformGroupEventQueue::Init();
+
+    LoadingScreen(NULL, NULL, NULL);
+
+    CCredits::Init();
+    CShopping::Init();
+    LoadingScreen(NULL, NULL, NULL);
+
+    return true;
+}
+
+bool CGame::Init3(const char *pDatFile)
+{
+    LoadingScreen("Loading the Game", "Load scene", NULL);
+
+    CPad::GetPad(0)->Clear(true, true);
+    CPad::GetPad(1)->Clear(true, true);
+
+    LoadingScreen("Loading the Game", "Procedural Interiors", NULL);
+    g_interiorMan.Init();
+
+    g_procObjMan.Init();
+
+    g_waterCreatureMan.Init();
+
+    g_realTimeShadowMan.Init();
+
+    return true;
+}
+
+RwCamera *CameraCreate(RwInt32 width, RwInt32 height, RwBool zBuffer)
+{
+    RwCamera *camera;
+    RwRect rect;
+
+    camera = RwCameraCreate();
+    if (camera)
+    {
+        RwCameraSetFrame(camera, RwFrameCreate());
+        RwCameraSetRaster(camera, RwRasterCreate(width, height, 0, rwRASTERTYPECAMERA));
+        if (zBuffer)
+            RwCameraSetZRaster(camera, RwRasterCreate(width, height, 0, rwRASTERTYPEZBUFFER));
+
+        if (RwCameraGetFrame(camera) && RwCameraGetRaster(camera) && RwCameraGetRaster(camera)->parent &&
+            (!zBuffer || (RwCameraGetZRaster(camera) && RwCameraGetZRaster(camera)->parent)))
+        {
+            return camera;
+        }
+    }
+    CameraDestroy(camera);
+    return NULL;
+}
+
+RpWorld *LightsCreate(RpWorld *world)
+{
+    RwFrame *frame;
+    Int16 ExtraDirNum;
+
+    if (world == NULL)
+        return NULL;
+
+    {
+        RwRGBAReal color;
+        RwV3d axis;
+
+        pAmbient = RpLightCreate(rpLIGHTAMBIENT);
+        RpLightSetFlags(pAmbient, rpLIGHTLIGHTATOMICS);
+        color.red = 0.25f;
+        color.green = 0.25f;
+        color.blue = 0.2f;
+        RpLightSetColor(pAmbient, &color);
+
+        pDirect = RpLightCreate(rpLIGHTDIRECTIONAL);
+        RpLightSetFlags(pDirect, rpLIGHTLIGHTATOMICS);
+        color.red = 1.0f;
+        color.green = 0.85f;
+        color.blue = 0.45f;
+        RpLightSetColor(pDirect, &color);
+        RpLightSetRadius(pDirect, 2.0f);
+        frame = RwFrameCreate();
+        RpLightSetFrame(pDirect, frame);
+        axis.x = 1.0f;
+        axis.y = 1.0f;
+        axis.z = 0.0f;
+        RwFrameRotate(frame, &axis, 160.0f, rwCOMBINEPRECONCAT);
+
+        RpWorldAddLight(world, pAmbient);
+        RpWorldAddLight(world, pDirect);
+
+        for (ExtraDirNum = 0; ExtraDirNum < 3; ExtraDirNum++)
+        {
+            pExtraDirectionals[ExtraDirNum] = RpLightCreate(rpLIGHTDIRECTIONAL);
+            RpLightSetFlags(pExtraDirectionals[ExtraDirNum], 0);
+            color.red = 1.0f;
+            color.green = 0.5f;
+            color.blue = 0.0f;
+            RpLightSetColor(pExtraDirectionals[ExtraDirNum], &color);
+            RpLightSetRadius(pExtraDirectionals[ExtraDirNum], 2.0f);
+            frame = RwFrameCreate();
+            RpLightSetFrame(pExtraDirectionals[ExtraDirNum], frame);
+            RpWorldAddLight(world, pExtraDirectionals[ExtraDirNum]);
+        }
+    }
+
+    return world;
+}
+
+void CFont::Initialise()
+{
+    int32 fontTxdId;
+
+    ClearSpecialLanguages();
+    IsInitialized = true;
+
+    // FAKEMATCH (#575): the line table has both tests on line 1700, like a switch, but a switch on the int8 loads it with
+    // ldrsb; only this if/else chain (tested in reverse) loads it with ldrb as the original does
+    if (FrontEndMenuManager.m_PrefsLanguage == LANGUAGE_JAPANESE)
+        AddJapaneseTexture();
+    else if (FrontEndMenuManager.m_PrefsLanguage == LANGUAGE_RUSSIAN)
+        AddRussianTexture();
+    else
+        AddEFIGSFont();
+
+    LoadFontValues();
+
+    SetScale(1.0f);
+    SetSlantRefPoint(RsGlobal.screenWidth, 0.0f);
+    SetSlant(0.0f);
+    SetColor(CRGBA(255, 255, 255, 0));
+    SetOrientation(1);
+    SetJustify(false);
+    SetWrapx(RsGlobal.screenWidth);
+    SetCentreSize(RsGlobal.screenWidth);
+    SetBackground(false, false);
+    SetBackgroundColor(CRGBA(128, 128, 128, 128));
+    SetProportional(true);
+    SetFontStyle(0);
+    SetRightJustifyWrap(0.0f);
+    SetAlphaFade(255.0f);
+    SetDropShadowPosition(0);
+
+    fontTxdId = CTxdStore::AddTxdSlot("ps2btns", "txd", false);
+    CTxdStore::LoadTxd(fontTxdId, "MODELS\\PCBTNS.TXD");
+    CTxdStore::AddRef(fontTxdId);
+    CTxdStore::PushCurrentTxd();
+    CTxdStore::SetCurrentTxd(fontTxdId, NULL);
+    PS2Sprite[1].SetTexture("up", "upA");
+    PS2Sprite[2].SetTexture("down", "downA");
+    PS2Sprite[3].SetTexture("left", "leftA");
+    PS2Sprite[4].SetTexture("right", "rightA");
+    CTxdStore::PopCurrentTxd();
+}
+
+// the HUD's sprites and their masks; the name of the table is unconfirmed
+static const char *WeaponFilenames[][2] = {
+    {"fist", "fistm"},
+    {"siteM16", "siteM16m"},
+    {"siterocket", "siterocketm"},
+    {"radardisc", "radardiscA"},
+    {"radarRingPlane", "radarRingPlaneA"},
+    {"skipicon", "SkipIconA"},
+};
+
+void CHud::Initialise()
+{
+    int32 hudTxdId = CTxdStore::AddTxdSlot("hud", "txd", false);
+    CTxdStore::LoadTxd(hudTxdId, "MODELS\\HUD.TXD");
+    CTxdStore::AddRef(hudTxdId);
+    CTxdStore::PushCurrentTxd();
+    CTxdStore::SetCurrentTxd(hudTxdId, NULL);
+
+    for (uint8 Counter = 0; Counter < 6; Counter++)
+    {
+        Sprites[Counter].SetTexture((char *)WeaponFilenames[Counter][0], (char *)WeaponFilenames[Counter][1]);
+    }
+
+    CTxdStore::PopCurrentTxd();
+    ReInitialise();
+}
+
+void cHandlingDataMgr::Initialise()
+{
+    LoadHandlingData();
+    m_fCoefficientOfRestitution = 0.1f;
+    m_fWheelFriction = 0.9f;
+    m_aResistanceTable[0] = 1.0f;
+    m_aResistanceTable[1] = 0.8f;
+    m_aResistanceTable[2] = 0.98f;
+}
+
+void CPedStats::Initialise()
+{
+    ms_apPedStats = new CPedStats[PEDSTAT_NUM];
+
+    for (int32 i = 0; i < PEDSTAT_NUM; i++)
+    {
+        ms_apPedStats[i].m_ePedStatType = PEDSTAT_PLAYER;
+        strcpy(ms_apPedStats[i].m_sPedStatName, "PLAYER");
+        ms_apPedStats[i].m_fFleeDistance = 20.0f;
+        ms_apPedStats[i].m_fMaxHeadingChange = 15.0f;
+        ms_apPedStats[i].m_nFear = 50;
+        ms_apPedStats[i].m_nTemper = 50;
+        ms_apPedStats[i].m_nLawfulness = 50;
+        ms_apPedStats[i].m_nSexiness = 50;
+        ms_apPedStats[i].m_fAttackMult = 1.0f;
+        ms_apPedStats[i].m_fDefendMult = 1.0f;
+        ms_apPedStats[i].m_nStatFlags = 0;
+        ms_apPedStats[i].m_iDefaultDecisionMaker = 0;
+    }
+
+    LoadPedStats();
+    CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker();
+}
+
+void CPedStats::LoadPedStats()
+{
+    char *pLine;
+    u_native fid;
+    char aString[32];
+    int32 nFear, nTemper, nLawfulness, nSexiness, nFlags, nDefaultDecisionMaker;
+    float fFleeDist, fHeadingRate, fAttackMult, fDefendMult;
+
+    ePedStats CurrentPedStat = PEDSTAT_PLAYER;
+
+    fid = CFileMgr::OpenFile("DATA\\PEDSTATS.DAT", "r");
+
+    for (pLine = CFileLoader::LoadLine(fid); pLine; pLine = CFileLoader::LoadLine(fid))
+    {
+        if (*pLine == '#' || *pLine == '\0')
+            continue;
+
+        sscanf(pLine, "%s %f %f %d %d %d %d %f %f %d %d", aString, &fFleeDist, &fHeadingRate, &nFear, &nTemper,
+               &nLawfulness, &nSexiness, &fAttackMult, &fDefendMult, &nFlags, &nDefaultDecisionMaker);
+
+        ms_apPedStats[CurrentPedStat].m_ePedStatType = CurrentPedStat;
+        strcpy(ms_apPedStats[CurrentPedStat].m_sPedStatName, aString);
+        ms_apPedStats[CurrentPedStat].m_fFleeDistance = fFleeDist;
+        ms_apPedStats[CurrentPedStat].m_fMaxHeadingChange = fHeadingRate;
+        ms_apPedStats[CurrentPedStat].m_nFear = nFear;
+        ms_apPedStats[CurrentPedStat].m_nTemper = nTemper;
+        ms_apPedStats[CurrentPedStat].m_nLawfulness = nLawfulness;
+        ms_apPedStats[CurrentPedStat].m_nSexiness = nSexiness;
+        ms_apPedStats[CurrentPedStat].m_fAttackMult = fAttackMult;
+        ms_apPedStats[CurrentPedStat].m_fDefendMult = fDefendMult;
+        ms_apPedStats[CurrentPedStat].m_nStatFlags = nFlags;
+        ms_apPedStats[CurrentPedStat].m_iDefaultDecisionMaker = nDefaultDecisionMaker;
+
+        CurrentPedStat = (ePedStats)(CurrentPedStat + 1);
+    }
+
+    CFileMgr::CloseFile(fid);
+}
+
+void CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker()
+{
+    CDecisionMakerTypes::GetDecisionMakerTypes()->LoadEventIndices();
+
+    for (int8 i = 0; i < 20; i++)
+    {
+        UnloadDecisionMaker(i);
+    }
+
+    CDecisionMaker d;
+
+    d.SetDefault();
+    LoadDecisionMaker("RANDOM.ped", d);
+    CDecisionMakerTypes::GetDecisionMakerTypes()->SetDefaultRandomPedDecisionMaker(d);
+
+    d.SetDefault();
+    LoadDecisionMaker("m_norm.ped", d);
+    CDecisionMakerTypes::GetDecisionMakerTypes()->SetDefaultMissionPedDecisionMaker(d);
+
+    d.SetDefault();
+    LoadDecisionMaker("m_plyr.ped", d);
+    CDecisionMakerTypes::GetDecisionMakerTypes()->SetDefaultPlayerPedDecisionMaker(d);
+
+    d.SetDefault();
+    LoadDecisionMaker("RANDOM.grp", d);
+    CDecisionMakerTypes::GetDecisionMakerTypes()->SetDefaultRandomPedGroupDecisionMaker(d);
+
+    d.SetDefault();
+    LoadDecisionMaker("MISSION.grp", d);
+    CDecisionMakerTypes::GetDecisionMakerTypes()->SetDefaultMissionPedGroupDecisionMaker(d);
+
+    LoadDecisionMaker("GangMbr.ped", 0, false, -1);
+    LoadDecisionMaker("Cop.ped", 0, false, -1);
+    LoadDecisionMaker("R_Norm.ped", 0, false, -1);
+    LoadDecisionMaker("R_Tough.ped", 0, false, -1);
+    LoadDecisionMaker("R_Weak.ped", 0, false, -1);
+    LoadDecisionMaker("Fireman.ped", 0, false, -1);
+    LoadDecisionMaker("m_empty.ped", 0, false, -1);
+    LoadDecisionMaker("Indoors.ped", 0, false, -1);
+
+    LoadDecisionMaker("RANDOM.grp", 1, false, -1);
+    LoadDecisionMaker("RANDOM2.grp", 1, false, -1);
+}
+
+void CDecisionMakerTypes::LoadEventIndices(int *pMap, const char *pName)
+{
+    int i;
+
+    for (i = 0; i < 96; i++)
+    {
+        pMap[i] = 0;
+    }
+
+    CFileMgr::SetDir("");
+    CFileMgr::SetDir("data\\decision\\");
+    const u_native fileID = CFileMgr::OpenFile(pName, "r");
+    CFileMgr::SetDir("");
+
+    int index = 0;
+    char line[256];
+
+    while (CFileMgr::ReadLine(fileID, line, 256) == true)
+    {
+        if (line[0] != '\n' && line[0] != '\0')
+        {
+            int iEventType;
+            char eventName[256];
+            sscanf(line, "%s %d", eventName, &iEventType);
+            pMap[iEventType] = index;
+            index++;
+        }
+    }
+
+    CFileMgr::CloseFile(fileID);
+}
+
+void CCamera::Init()
+{
+    memset(&m_bAboveGroundTrainNodesLoaded, 0, sizeof(CCamera) - sizeof(CPlaceable));
+
+    TheCamera.InitialiseScriptableComponents();
+
+    m_bPlayerWasOnBike = false;
+    m_1rstPersonRunCloseToAWall = false;
+    m_fPositionAlongSpline = 0.0f;
+    m_bCameraJustRestored = false;
+    Cams[0].Init();
+    Cams[1].Init();
+    Cams[2].Init();
+    Cams[0].Mode = 4;
+    Cams[1].Mode = 4;
+
+    m_bAllowShootingWith2PlayersInCar = true;
+
+    m_bVehicleSuspenHigh = false;
+    m_bEnable1rstPersonCamCntrlsScript = false;
+    m_bAllow1rstPersonWeaponsCamera = false;
+    m_bCooperativeCamMode = false;
+
+    // FAKEMATCH (#576): the line table has these in the order MinRealGroundDist, TargetCloseInDist, the three
+    // TargetZoomGround, the four Z extras, TargetZoomZCloseIn (lines 3990-3999); only this order (found by
+    // tools/permuter.py) vectorises the four Z extras into one store as the original does
+    Cams[0].m_fMinRealGroundDist = 1.85f;
+    Cams[0].m_fTargetZoomOneZExtra = 0.06f;
+    Cams[0].m_fTargetZoomTwoZExtra = -0.1f;
+    Cams[0].m_fTargetCloseInDist = 0.233780026f;
+    Cams[0].m_fTargetZoomGroundOne = -0.55f;
+    Cams[0].m_fTargetZoomGroundTwo = 1.5f;
+    Cams[0].m_fTargetZoomTwoInteriorZExtra = 0.0f;
+    Cams[0].m_fTargetZoomThreeZExtra = -0.07f;
+    Cams[0].m_fTargetZoomGroundThree = 3.6f;
+    Cams[0].m_fTargetZoomZCloseIn = 0.90040702f;
+
+    m_bMoveCamToAvoidGeom = false;
+    ClearPlayerWeaponMode();
+    m_bInATunnelAndABigVehicle = false;
+
+    Cams[0].CamTargetEntity = NULL;
+    Cams[1].CamTargetEntity = NULL;
+    Cams[2].CamTargetEntity = NULL;
+    Cams[0].m_fCamBufferedHeight = 0.0f;
+    Cams[0].m_fCamBufferedHeightSpeed = 0.0f;
+    Cams[1].m_fCamBufferedHeight = 0.0f;
+    Cams[1].m_fCamBufferedHeightSpeed = 0.0f;
+    Cams[0].m_bCamLookingAtVector = false;
+    Cams[1].m_bCamLookingAtVector = false;
+    Cams[2].m_bCamLookingAtVector = false;
+    Cams[0].SetPlayerVelocityFor1stPerson(0.0f);
+    Cams[1].SetPlayerVelocityFor1stPerson(0.0f);
+    Cams[2].SetPlayerVelocityFor1stPerson(0.0f);
+
+    m_bHeadBob = false;
+    m_fFractionInterToStopMoving = 0.25f;
+    m_fFractionInterToStopCatchUp = 0.75f;
+    m_fGaitSwayBuffer = 0.85f;
+
+    m_bScriptParametersSetForInterPol = false;
+
+    m_uiCamShakeStart = 0;
+    m_fCamShakeForce = 0.0f;
+    m_iModeObbeCamIsInForCar = 30;
+    m_bIgnoreFadingStuffForMusic = false;
+    m_bWaitForInterpolToFinish = false;
+    pToGarageWeAreIn = NULL;
+    pToGarageWeAreInForHackAvoidFirstPerson = NULL;
+    m_bPlayerIsInGarage = false;
+    m_bJustCameOutOfGarage = false;
+    m_fNearClipScript = 0.9f;
+    m_bUseNearClipScript = false;
+
+    m_vecDoingSpecialInterPolation = false;
+    m_bAboveGroundTrainNodesLoaded = false;
+    m_bBelowGroundTrainNodesLoaded = false;
+
+    m_ModeForTwoPlayersSeparateCars = 50;
+    m_ModeForTwoPlayersSameCarShootingAllowed = 49;
+    m_ModeForTwoPlayersSameCarShootingNotAllowed = 3;
+    m_ModeForTwoPlayersNotBothInCar = 48;
+
+    m_WideScreenOn = false;
+    m_fFOV_Wide_Screen = 0.0f;
+    m_bRestoreByJumpCut = false;
+    m_nCarZoom = 2;
+    m_fCarZoomBase = 0.0f;
+    m_nPedZoom = 2;
+    m_fCarZoomTotal = 0.0f;
+    m_fCarZoomSmoothed = 0.0f;
+    m_fPedZoomBase = 0.0f;
+    m_fPedZoomTotal = 0.0f;
+    m_fPedZoomSmoothed = 0.0f;
+    pTargetEntity = NULL;
+    if (FindPlayerVehicle(-1, false))
+    {
+        pTargetEntity = FindPlayerVehicle(-1, false);
+    }
+    else
+    {
+        pTargetEntity = CWorld::Players[CWorld::PlayerInFocus].pPed;
+    }
+
+    if (pTargetEntity)
+    {
+        pTargetEntity->RegisterReference(&pTargetEntity);
+    }
+
+    m_bInitialNodeFound = false;
+    m_ScreenReductionPercentage = 0.0f;
+    m_ScreenReductionSpeed = 0.0f;
+    m_WideScreenOn = false;
+    m_bWantsToSwitchWidescreenOff = false;
+    WorldViewerBeingUsed = false;
+    PlayerExhaustion = 1.0f;
+
+    m_PedOrientForBehindOrInFront = 0.0f;
+
+    if (gMobileMenu.m_WantsToRestartGame == FALSE)
+    {
+        m_bFading = false;
+        CDraw::FadeValue = 0;
+        m_fFloatingFade = 0.0f;
+        m_bMusicFading = false;
+        m_fTimeToFadeMusic = 0.0f;
+        m_fFloatingFadeMusic = 0.0f;
+        m_fMouseAccelHorzntl = 0.0025f;
+        m_fMouseAccelVertical = 0.0015f;
+    }
+    else if (gMobileMenu.m_WantsToRestartGame == TRUE)
+    {
+        m_fTimeToFadeMusic = 0.0f;
+    }
+
+    m_bStartingSpline = false;
+    m_iTypeOfSwitch = 1;
+    m_bUseScriptZoomValuePed = false;
+    m_bUseScriptZoomValueCar = false;
+    m_fPedZoomValueScript = 0.0f;
+    m_fCarZoomValueScript = 0.0f;
+
+    m_bUseSpecialFovTrain = false;
+    m_fFovForTrain = 70.0f;
+
+    m_iModeToGoTo = 4;
+    m_bJust_Switched = false;
+    m_bUseTransitionBeta = false;
+
+    GetMatrix().SetScale(1.0f);
+    m_bTargetJustBeenOnTrain = false;
+    m_bInitialNoNodeStaticsSet = false;
+    m_uiLongestTimeInMill = 5000;
+    m_uiTimeLastChange = 0;
+    m_uiTimeWeLeftIdle_StillNoInput = 0;
+    m_bIdleOn = false;
+
+    m_uiTimeWeEnteredIdle = 0;
+
+    LODDistMultiplier = 1.0f;
+    SetCamDirectlyBehind(false);
+
+    m_motionBlur = 0;
+    m_bGarageFixedCamPositionSet = false;
+    SetMotionBlur(255, 255, 255, 0, 0);
+
+    m_bCullZoneChecksOn = false;
+    m_bFailedCullZoneTestPreviously = false;
+    m_iCheckCullZoneThisNumFrames = 6;
+    m_iZoneCullFrameNumWereAt = 0;
+
+    m_CameraAverageSpeed = 0.0f;
+    m_CameraSpeedSoFar = 0.0f;
+
+    m_PreviousCameraPosition = CVector(0.0f, 0.0f, 0.0f);
+    m_iWorkOutSpeedThisNumFrames = 4;
+    m_iNumFramesSoFar = 0;
+    m_bJustInitalised = true;
+    m_uiTransitionState = 0;
+    m_uiTimeTransitionStart = 0;
+    m_bLookingAtPlayer = true;
+    m_bLookingAtVector = false;
+
+    m_f3rdPersonCHairMultX = 0.53f;
+    m_f3rdPersonCHairMultY = 0.4f;
+
+    m_fAvoidTheGeometryProbsTimer = 0.0f;
+    m_nAvoidTheGeometryProbsDirn = 0;
+
+    gPlayerPedVisible = true;
+    m_bResetOldMatrix = true;
+}
+
+void CAnimManager::ReadAnimAssociationDefinitions()
+{
+    bool loadingAnims = false;
+    char *pLine;
+    u_native fid;
+    char name[32];
+    char file[32];
+    char type[32];
+    int32 numAnims;
+    CAnimManager::AnimAssocDefinition *pDef = NULL;
+
+    CFileMgr::SetDir("");
+    fid = CFileMgr::OpenFile("DATA\\ANIMGRP.DAT", "rb");
+
+    for (pLine = CFileLoader::LoadLine(fid); pLine; pLine = CFileLoader::LoadLine(fid))
+    {
+        if (*pLine == '#' || *pLine == '\0')
+            continue;
+
+        if (!loadingAnims)
+        {
+            sscanf(pLine, "%s %s %s %d", name, file, type, &numAnims);
+            pDef = AddAnimAssocDefinition(name, file, 7, numAnims, aStdAnimDescs);
+            loadingAnims = true;
+        }
+        else
+        {
+            if (sscanf(pLine, "%s", name) == 1)
+            {
+                if (!strcmp(name, "end"))
+                    loadingAnims = false;
+                else
+                    AddAnimToAssocDefinition(pDef, name);
+            }
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+}
+
+void CWeaponInfo::Initialise()
+{
+    int32 i;
+
+    for (i = 0; i < 80; i++)
+    {
+        aWeaponInfo[i].m_eFireType = FIRETYPE_MELEE;
+        aWeaponInfo[i].m_fTargetRange = 0.0f;
+        aWeaponInfo[i].m_fWeaponRange = 0.0f;
+        aWeaponInfo[i].m_modelId = -1;
+        aWeaponInfo[i].m_modelId2 = -1;
+        aWeaponInfo[i].m_nWeaponSlot = -1;
+        aWeaponInfo[i].m_nFlags = 0;
+        aWeaponInfo[i].m_animGroup = ANIM_STD_PED;
+        aWeaponInfo[i].m_nAmmo = 0;
+        aWeaponInfo[i].m_nDamage = 0;
+        aWeaponInfo[i].m_vecFireOffset = CVector(0.0f, 0.0f, 0.0f);
+        aWeaponInfo[i].m_SkillLevel = WEAPONSKILL_STD;
+        aWeaponInfo[i].m_nReqStatLevel = 0;
+        aWeaponInfo[i].m_fAccuracy = 1.0f;
+        aWeaponInfo[i].m_fMoveSpeed = 1.0f;
+        aWeaponInfo[i].m_animLoopStart = 0.0f;
+        aWeaponInfo[i].m_animLoopEnd = 0.0f;
+        aWeaponInfo[i].m_animFireTime = 0.0f;
+        aWeaponInfo[i].m_anim2LoopStart = 0.0f;
+        aWeaponInfo[i].m_anim2LoopEnd = 0.0f;
+        aWeaponInfo[i].m_anim2FireTime = 0.0f;
+        aWeaponInfo[i].m_animBreakoutTime = 0.0f;
+        aWeaponInfo[i].m_fSpeed = 0.0f;
+        aWeaponInfo[i].m_fRadius = 0.0f;
+        aWeaponInfo[i].m_fLifeSpan = 0.0f;
+        aWeaponInfo[i].m_fSpread = 0.0f;
+        aWeaponInfo[i].m_nAimOffsetIndex = 0;
+        aWeaponInfo[i].m_defaultCombo = 4;
+        aWeaponInfo[i].m_nCombosAvailable = 1;
+    }
+
+    memset(ms_aWeaponAimOffsets, 0, sizeof(ms_aWeaponAimOffsets));
+
+    LoadWeaponData();
+}
+
+void CWeaponInfo::LoadWeaponData()
+{
+    eWeaponType WeaponType;
+    Int16 WeaponTypeSlot;
+    char *pLine;
+    bool bAssocWeaponModel;
+    char aIdent[8];
+    char aWeaponName[32], aFireType[32];
+    float fRange1, fRange2;
+    int32 nModelId, nModelId2;
+    int32 nRSampleA, nRSampleB;
+    int32 nRSampleCrouchedA, nRSampleCrouchedB;
+    int32 nSlot;
+    char aComboName[32];
+    int32 nNumCombos;
+    char aAnimGroupName[32];
+    int32 nAmmo, nDamage;
+    CVector vecFireOffset;
+    int32 nSkillLevel, nReqStatLevel;
+    float fSkillAccuracy, fSkillMoveSpeed;
+    int32 nLoopStart, nLoopEnd, nFireTime;
+    int32 nLoopStart2, nLoopEnd2, nFireTime2;
+    int32 nBreakTime;
+    int32 nFlags;
+    float fSpeed, fRadius, fLifeSpan, fSpread;
+
+    u_native fid = CFileMgr::OpenFile("DATA\\WEAPON.DAT", "rb");
+
+    for (pLine = CFileLoader::LoadLine(fid); pLine; pLine = CFileLoader::LoadLine(fid))
+    {
+        if (*pLine == '#' || *pLine == '\0')
+            continue;
+
+        aWeaponName[0] = '\0';
+        aFireType[0] = '\0';
+        aComboName[0] = '\0';
+        aAnimGroupName[0] = '\0';
+        bAssocWeaponModel = false;
+
+        if (*pLine == '\xa3')
+        {
+            sscanf(pLine, "%s %s %s %f %f %d %d %d %s %d %x %s", aIdent, aWeaponName, aFireType, &fRange1, &fRange2,
+                   &nModelId, &nModelId2, &nSlot, aComboName, &nNumCombos, &nFlags, aAnimGroupName);
+
+            WeaponType = FindWeaponType(aWeaponName);
+
+            aWeaponInfo[WeaponType].m_eFireType = FindWeaponFireType(aFireType);
+            aWeaponInfo[WeaponType].m_fTargetRange = fRange1;
+            aWeaponInfo[WeaponType].m_fWeaponRange = fRange2;
+            aWeaponInfo[WeaponType].m_modelId = nModelId;
+            aWeaponInfo[WeaponType].m_modelId2 = nModelId2;
+            aWeaponInfo[WeaponType].m_nWeaponSlot = nSlot;
+
+            aWeaponInfo[WeaponType].m_nCombosAvailable = nNumCombos;
+            aWeaponInfo[WeaponType].m_defaultCombo = CTaskSimpleFight::GetComboType(aComboName);
+
+            aWeaponInfo[WeaponType].m_nFlags = nFlags;
+
+            if (strncmp(aAnimGroupName, "null", 4))
+            {
+                for (int32 i = 0; i < CAnimManager::GetNumAnimAssocDefinitions(); i++)
+                {
+                    if (!strcmp(aAnimGroupName, CAnimManager::GetAnimGroupName((AssocGroupId)i)))
+                    {
+                        aWeaponInfo[WeaponType].m_animGroup = (AssocGroupId)i;
+                        break;
+                    }
+                }
+            }
+            bAssocWeaponModel = true;
+        }
+        else if (*pLine == '$')
+        {
+            fSpeed = fRadius = fLifeSpan = fSpread = 0.0f;
+
+            sscanf(pLine, "%s %s %s %f %f %d %d %d %s %d %d %f %f %f %d %d %f %f %d %d %d %d %d %d %d %x %f %f %f %f",
+                   aIdent, aWeaponName, aFireType, &fRange1, &fRange2, &nModelId, &nModelId2, &nSlot, aAnimGroupName,
+                   &nAmmo, &nDamage, &vecFireOffset.x, &vecFireOffset.y, &vecFireOffset.z, &nSkillLevel, &nReqStatLevel,
+                   &fSkillAccuracy, &fSkillMoveSpeed, &nLoopStart, &nLoopEnd, &nFireTime, &nLoopStart2, &nLoopEnd2,
+                   &nFireTime2, &nBreakTime, &nFlags, &fSpeed, &fRadius, &fLifeSpan, &fSpread);
+
+            WeaponType = FindWeaponType(aWeaponName);
+            if (WeaponType >= WEAPONTYPE_PISTOL && WeaponType <= WEAPONTYPE_TEC9)
+            {
+                switch (nSkillLevel)
+                {
+                case WEAPONSKILL_POOR:
+                    WeaponTypeSlot = WeaponType + 25;
+                    break;
+                case WEAPONSKILL_STD:
+                    WeaponTypeSlot = WeaponType;
+                    break;
+                case WEAPONSKILL_PRO:
+                    WeaponTypeSlot = WeaponType + 36;
+                    break;
+                case WEAPONSKILL_SPECIAL:
+                    WeaponTypeSlot = WeaponType + 47;
+                    break;
+                }
+            }
+            else
+            {
+                nSkillLevel = WEAPONSKILL_STD;
+                WeaponTypeSlot = WeaponType;
+            }
+
+            aWeaponInfo[WeaponTypeSlot].m_eFireType = FindWeaponFireType(aFireType);
+            aWeaponInfo[WeaponTypeSlot].m_fTargetRange = fRange1;
+            aWeaponInfo[WeaponTypeSlot].m_fWeaponRange = fRange2;
+            aWeaponInfo[WeaponTypeSlot].m_modelId = nModelId;
+            aWeaponInfo[WeaponTypeSlot].m_modelId2 = nModelId2;
+            aWeaponInfo[WeaponTypeSlot].m_nWeaponSlot = nSlot;
+
+            aWeaponInfo[WeaponTypeSlot].m_nAmmo = nAmmo;
+            aWeaponInfo[WeaponTypeSlot].m_nDamage = nDamage;
+            aWeaponInfo[WeaponTypeSlot].m_vecFireOffset = vecFireOffset;
+            aWeaponInfo[WeaponTypeSlot].m_SkillLevel = (eWeaponSkill)nSkillLevel;
+            aWeaponInfo[WeaponTypeSlot].m_nReqStatLevel = nReqStatLevel;
+            aWeaponInfo[WeaponTypeSlot].m_fAccuracy = fSkillAccuracy;
+            aWeaponInfo[WeaponTypeSlot].m_fMoveSpeed = fSkillMoveSpeed;
+            aWeaponInfo[WeaponTypeSlot].m_animLoopStart = nLoopStart * (1.0f / 30.0f);
+            aWeaponInfo[WeaponTypeSlot].m_animLoopEnd = nLoopEnd * (1.0f / 30.0f);
+            aWeaponInfo[WeaponTypeSlot].m_animFireTime = nFireTime * (1.0f / 30.0f);
+            aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart = nLoopStart2 * (1.0f / 30.0f);
+            aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd = nLoopEnd2 * (1.0f / 30.0f);
+            aWeaponInfo[WeaponTypeSlot].m_anim2FireTime = nFireTime2 * (1.0f / 30.0f);
+
+            aWeaponInfo[WeaponTypeSlot].m_animBreakoutTime = nBreakTime * (1.0f / 30.0f);
+            aWeaponInfo[WeaponTypeSlot].m_nFlags = nFlags;
+
+            aWeaponInfo[WeaponTypeSlot].m_fSpeed = fSpeed;
+            aWeaponInfo[WeaponTypeSlot].m_fRadius = fRadius;
+            aWeaponInfo[WeaponTypeSlot].m_fLifeSpan = fLifeSpan;
+            aWeaponInfo[WeaponTypeSlot].m_fSpread = fSpread;
+
+            if (strncmp(aAnimGroupName, "null", 4))
+            {
+                for (int32 i = 0; i < CAnimManager::GetNumAnimAssocDefinitions(); i++)
+                {
+                    if (!strcmp(aAnimGroupName, CAnimManager::GetAnimGroupName((AssocGroupId)i)))
+                    {
+                        aWeaponInfo[WeaponTypeSlot].m_animGroup = (AssocGroupId)i;
+                        break;
+                    }
+                }
+            }
+
+            if (aWeaponInfo[WeaponTypeSlot].m_animGroup >= 11 && aWeaponInfo[WeaponTypeSlot].m_animGroup <= 31)
+                aWeaponInfo[WeaponTypeSlot].m_nAimOffsetIndex = aWeaponInfo[WeaponTypeSlot].m_animGroup - 11;
+
+            if (nSkillLevel == WEAPONSKILL_STD && WeaponType != WEAPONTYPE_DETONATOR)
+                bAssocWeaponModel = true;
+
+            {
+                float BASE_FRAME = 0.02f;
+                float fLoopLength =
+                    aWeaponInfo[WeaponTypeSlot].m_animLoopEnd - aWeaponInfo[WeaponTypeSlot].m_animLoopStart;
+                fLoopLength = CMaths::Floor(fLoopLength / BASE_FRAME + 0.1f) * BASE_FRAME;
+                fLoopLength -= 0.006f;
+                aWeaponInfo[WeaponTypeSlot].m_animLoopEnd = aWeaponInfo[WeaponTypeSlot].m_animLoopStart + fLoopLength;
+
+                fLoopLength = aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd - aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart;
+                fLoopLength = CMaths::Floor(fLoopLength / BASE_FRAME + 0.1f) * BASE_FRAME;
+                fLoopLength -= 0.006f;
+                aWeaponInfo[WeaponTypeSlot].m_anim2LoopEnd = aWeaponInfo[WeaponTypeSlot].m_anim2LoopStart + fLoopLength;
+            }
+        }
+        else if (*pLine == '%')
+        {
+            sscanf(pLine, "%s %s %f %f %f %f %d %d %d %d", aIdent, aAnimGroupName, &vecFireOffset.x, &vecFireOffset.z,
+                   &fRange1, &fRange2, &nRSampleA, &nRSampleB, &nRSampleCrouchedA, &nRSampleCrouchedB);
+            {
+                int32 nFindAnimGroup;
+                for (nFindAnimGroup = 0; nFindAnimGroup < CAnimManager::GetNumAnimAssocDefinitions(); nFindAnimGroup++)
+                {
+                    if (!strcmp(aAnimGroupName, CAnimManager::GetAnimGroupName((AssocGroupId)nFindAnimGroup)))
+                        break;
+                }
+                nFindAnimGroup -= 11;
+                ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromX = vecFireOffset.x;
+                ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromZ = vecFireOffset.z;
+                ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimX = fRange1;
+                ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimZ = fRange2;
+                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleA = nRSampleA;
+                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleB = nRSampleB;
+                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleCrouchedA = nRSampleCrouchedA;
+                ms_aWeaponAimOffsets[nFindAnimGroup].nReloadSampleCrouchedB = nRSampleCrouchedB;
+            }
+        }
+        else
+        {
+            sscanf(pLine, "%s", aWeaponName);
+            if (!strncmp(aWeaponName, "ENDWEAPONDATA", 13))
+                break;
+        }
+
+        if (bAssocWeaponModel && nModelId > 0)
+            ((CWeaponModelInfo *)CModelInfo::GetModelInfo(nModelId))->SetWeaponInfo(WeaponType);
+    }
+
+    CFileMgr::CloseFile(fid);
+}
+
+eFireType CWeaponInfo::FindWeaponFireType(const char *pString)
+{
+    if (!strcmp(pString, "MELEE"))
+        return FIRETYPE_MELEE;
+    else if (!strcmp(pString, "INSTANT_HIT"))
+        return FIRETYPE_INSTANT_HIT;
+    else if (!strcmp(pString, "PROJECTILE"))
+        return FIRETYPE_PROJECTILE;
+    else if (!strcmp(pString, "AREA_EFFECT"))
+        return FIRETYPE_AREA_EFFECT;
+    else if (!strcmp(pString, "CAMERA"))
+        return FIRETYPE_CAMERA;
+    else if (!strcmp(pString, "USE"))
+        return FIRETYPE_USE;
+
+    return FIRETYPE_INSTANT_HIT;
+}
+
+void CPopulation::LoadPedGroups()
+{
+    u_native fd;
+    char line[1024];
+    char modelname[256];
+    int32 start, end;
+    int32 pedgrp, pedsingroup, i;
+    CBaseModelInfo *pModelInfo;
+
+    CFileMgr::ChangeDir("\\DATA\\");
+    fd = CFileMgr::OpenFile("PEDGRP.DAT", "r");
+    CFileMgr::ChangeDir("\\");
+
+    pedgrp = 0;
+    while (CFileMgr::ReadLine(fd, line, sizeof(line)) == true)
+    {
+        bool bIsAGroup = false;
+
+        for (i = 0; line[i] != '\n'; i++)
+        {
+            if (line[i] == ',' || line[i] == '\r')
+                line[i] = ' ';
+        }
+        line[i] = '\0';
+
+        end = 0;
+        pedsingroup = 0;
+        for (i = 0; i < 21; i++)
+        {
+            start = end;
+            while (line[start] != '\0' && line[start] <= ' ')
+                start++;
+
+            if (line[start] == '#')
+                break;
+
+            end = start;
+            while (line[end] > ' ')
+                end++;
+
+            if (start == end)
+                break;
+
+            strncpy(modelname, &line[start], end - start);
+            modelname[end - start] = '\0';
+
+            Int32 MI;
+            pModelInfo = CModelInfo::GetModelInfo(modelname, &MI);
+            if (pModelInfo)
+            {
+                SetPedGroupPed(pedgrp, pedsingroup, MI);
+                pedsingroup++;
+            }
+            bIsAGroup = true;
+        }
+
+        if (bIsAGroup)
+        {
+            SetNumPedsInGroup(pedgrp, pedsingroup);
+            for (i = pedsingroup; i < 21; i++)
+                SetPedGroupPedIsEmpty(pedgrp, i);
+            pedgrp++;
+        }
+    }
+
+    CFileMgr::CloseFile(fd);
+}
+
+void CPopulation::LoadCarGroups()
+{
+    u_native fd;
+    char line[1024];
+    char modelname[256];
+    int32 start, end;
+    int32 cargrp, carsingroup, i;
+    CBaseModelInfo *pModelInfo;
+
+    CFileMgr::ChangeDir("\\DATA\\");
+    fd = CFileMgr::OpenFile("CARGRP.DAT", "r");
+    CFileMgr::ChangeDir("\\");
+
+    cargrp = 0;
+    while (CFileMgr::ReadLine(fd, line, sizeof(line)) == true)
+    {
+        bool bIsAGroup = false;
+
+        for (i = 0; line[i] != '\n'; i++)
+        {
+            if (line[i] == ',' || line[i] == '\r')
+                line[i] = ' ';
+        }
+        line[i] = '\0';
+
+        end = 0;
+        carsingroup = 0;
+        for (i = 0; i < 23; i++)
+        {
+            start = end;
+            while (line[start] != '\0' && line[start] <= ' ')
+                start++;
+
+            if (line[start] == '#')
+                break;
+
+            end = start;
+            while (line[end] > ' ')
+                end++;
+
+            if (start == end)
+                break;
+
+            strncpy(modelname, &line[start], end - start);
+            modelname[end - start] = '\0';
+
+            Int32 MI;
+            pModelInfo = CModelInfo::GetModelInfo(modelname, &MI);
+            if (pModelInfo)
+            {
+                SetCarGroupCar(cargrp, carsingroup, MI);
+                carsingroup++;
+            }
+            bIsAGroup = true;
+        }
+
+        if (bIsAGroup)
+        {
+            SetNumCarsInGroup(cargrp, carsingroup);
+            for (i = carsingroup; i < 23; i++)
+                SetCarGroupCarIsEmpty(cargrp, i);
+            cargrp++;
+        }
+    }
+
+    CFileMgr::CloseFile(fd);
+}
+
+uint8 CTaskSimpleFight::GetHitLevel(const char *pString)
+{
+    switch (pString[0])
+    {
+    case 'H':
+        return MHIT_LEVEL_HIGH;
+    case 'L':
+        return MHIT_LEVEL_LOW;
+    case 'G':
+        return MHIT_LEVEL_GROUND;
+    case 'B':
+        return MHIT_LEVEL_BEHIND;
+    }
+
+    if (!strcmp(pString, "HL"))
+        return MHIT_LEVEL_HIGH_LONG;
+    else if (!strcmp(pString, "LL"))
+        return MHIT_LEVEL_LOW_LONG;
+    else if (!strcmp(pString, "GL"))
+        return MHIT_LEVEL_GROUND_LONG;
+
+    return MHIT_LEVEL_NUM;
+}
+
+Int16 CTaskSimpleFight::GetHitSound(const int32 nHitSound)
+{
+    switch (nHitSound)
+    {
+    case 1:
+        return AUDIO_EVENT_PED_HIT_HIGH;
+    case 2:
+        return AUDIO_EVENT_PED_HIT_LOW;
+    case 3:
+        return AUDIO_EVENT_PED_HIT_GROUND;
+    case 4:
+        return AUDIO_EVENT_PED_HIT_GROUND_KICK;
+    case 5:
+        return AUDIO_EVENT_PED_HIT_HIGH_UNARMED;
+    case 6:
+        return AUDIO_EVENT_PED_HIT_LOW_UNARMED;
+    case 7:
+        return AUDIO_EVENT_PED_HIT_MARTIAL_PUNCH;
+    case 8:
+        return AUDIO_EVENT_PED_HIT_MARTIAL_KICK;
+    }
+    return AUDIO_EVENT_PED_HIT_LOW;
+}
+
+void CAnimManager::Initialise()
+{
+    ms_numAnimations = 0;
+    ms_numAnimBlocks = 0;
+    ms_numAnimAssocDefinitions = 118;
+    ms_animCache.Init(50);
+    ReadAnimAssociationDefinitions();
+    RegisterAnimBlock("ped");
+}
+
+void InitModelIndices()
+{
+    MI_TRAFFICLIGHTS = -1;
+    MI_TRAFFICLIGHTS_VERTICAL = -1;
+    MI_TRAFFICLIGHTS_MIAMI = -1;
+    MI_TRAFFICLIGHTS_VEGAS = -1;
+    MI_TRAFFICLIGHTS_TWOVERTICAL = -1;
+    MI_TRAFFICLIGHTS_3 = -1;
+    MI_TRAFFICLIGHTS_4 = -1;
+    MI_TRAFFICLIGHTS_5 = -1;
+    MI_TRAFFICLIGHTS_GAY = -1;
+    MI_SINGLESTREETLIGHTS1 = -1;
+    MI_SINGLESTREETLIGHTS2 = -1;
+    MI_SINGLESTREETLIGHTS3 = -1;
+    MI_DOUBLESTREETLIGHTS = -1;
+    MI_STREETLAMP1 = -1;
+    MI_STREETLAMP2 = -1;
+    MODELID_CRANE_1 = -1;
+    MODELID_CRANE_2 = -1;
+    MODELID_CRANE_3 = -1;
+    MODELID_CRANE_4 = -1;
+    MODELID_CRANE_5 = -1;
+    MODELID_CRANE_6 = -1;
+    MI_PARKINGMETER = -1;
+    MI_PARKINGMETER2 = -1;
+    MI_MALLFAN = -1;
+    MI_HOTELFAN_NIGHT = -1;
+    MI_HOTELFAN_DAY = -1;
+    MI_HOTROOMFAN = -1;
+    MI_PHONEBOOTH1 = -1;
+    MI_WASTEBIN = -1;
+    MI_BIN = -1;
+    MI_POSTBOX1 = -1;
+    MI_NEWSSTAND = -1;
+    MI_TRAFFICCONE = -1;
+    MI_DUMP1 = -1;
+    MI_ROADWORKBARRIER1 = -1;
+    MI_ROADBLOCKFUCKEDCAR1 = -1;
+    MI_ROADBLOCKFUCKEDCAR2 = -1;
+    MI_BUSSIGN1 = -1;
+    MI_NOPARKINGSIGN1 = -1;
+    MI_PHONESIGN = -1;
+    MI_FIRE_HYDRANT = -1;
+    MI_COLLECTABLE1 = -1;
+    MI_MONEY = -1;
+    MI_CARMINE = -1;
+    MI_NAUTICALMINE = -1;
+    MI_TELLY = -1;
+    MI_BRIEFCASE = -1;
+    MI_GLASS1 = -1;
+    MI_GLASS8 = -1;
+    MI_EXPLODINGBARREL = -1;
+    MI_PICKUP_ADRENALINE = -1;
+    MI_PICKUP_BODYARMOUR = -1;
+    MI_PICKUP_INFO = -1;
+    MI_PICKUP_HEALTH = -1;
+    MI_PICKUP_BONUS = -1;
+    MI_PICKUP_BRIBE = -1;
+    MI_PICKUP_KILLFRENZY = -1;
+    MI_PICKUP_CAMERA = -1;
+    MI_PICKUP_PARACHUTE = -1;
+    MI_PICKUP_REVENUE = -1;
+    MI_PICKUP_SAVEGAME = -1;
+    MI_PICKUP_PROPERTY = -1;
+    MI_PICKUP_PROPERTY_FORSALE = -1;
+    MI_PICKUP_CLOTHES = -1;
+    MI_PICKUP_2P_KILLFRENZY = -1;
+    MI_PICKUP_2P_COOP = -1;
+    MI_BOLLARDLIGHT = -1;
+    MI_LAMPPOST1 = -1;
+    MI_MLAMPPOST = -1;
+    MI_BARRIER1 = -1;
+    MI_LITTLEHA_POLICE = -1;
+    MI_TELPOLE02 = -1;
+    MI_TRAFFICLIGHT01 = -1;
+    MI_PARKBENCH = -1;
+    MI_LIGHTBEAM = -1;
+    MI_AIRPORTRADAR = -1;
+    MI_RCBOMB = -1;
+    MI_BEACHBALL = -1;
+    MI_SANDCASTLE1 = -1;
+    MI_SANDCASTLE2 = -1;
+    MI_JELLYFISH = -1;
+    MI_JELLYFISH01 = -1;
+    MI_FISH1SINGLE = -1;
+    MI_FISH1S = -1;
+    MI_FISH2SINGLE = -1;
+    MI_FISH2S = -1;
+    MI_FISH3SINGLE = -1;
+    MI_FISH3S = -1;
+    MI_TURTLE = -1;
+    MI_DOLPHIN = -1;
+    MI_SHARK = -1;
+    MI_SUBMARINE = -1;
+    MI_ESCALATORSTEP = -1;
+    MI_ESCALATORSTEP8 = -1;
+    MI_LOUNGE_WOOD_UP = -1;
+    MI_LOUNGE_TOWEL_UP = -1;
+    MI_LOUNGE_WOOD_DN = -1;
+    MI_LOTION = -1;
+    MI_BEACHTOWEL01 = -1;
+    MI_BEACHTOWEL02 = -1;
+    MI_BEACHTOWEL03 = -1;
+    MI_BEACHTOWEL04 = -1;
+    MI_BLIMP_NIGHT = -1;
+    MI_BLIMP_DAY = -1;
+    MI_YT_MAIN_BODY = -1;
+    MI_YT_MAIN_BODY2 = -1;
+    MI_IMY_SHASH_WALL = -1;
+    MI_PARACHUTE_BACKPACK = -1;
+    MI_OYSTER = -1;
+    MI_HORSESHOE = -1;
+    MI_HYDRAULICS = -1;
+    MI_STEREO_UPGRADE = -1;
+    MI_BASKETBALL = -1;
+    MI_POOL_CUE_BALL = -1;
+    MI_PUNCHBAG = -1;
+    MI_IMY_GRAY_CRATE = -1;
+}
+
+void CStreaming::ReadIniFile()
+{
+    char *pLine;
+    char *pToken1;
+    char *pToken2;
+    bool memFound = false;
+
+    u_native fid = CFileMgr::OpenFile("stream.ini", "r");
+
+    while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
+    {
+        if (*pLine == '\0' || *pLine == '#')
+            continue;
+
+        pToken1 = strtok(pLine, " ,\t");
+        pToken2 = strtok(NULL, " ,\t");
+        if (!strcasecmp(pToken1, "memory") && !memFound)
+        {
+            ms_memoryAvailable = atoi(pToken2) * 1024;
+        }
+        else if (!strcasecmp(pToken1, "devkit_memory"))
+        {
+            ms_memoryAvailable = atoi(pToken2) * 1024;
+            memFound = true;
+        }
+        else if (!strcasecmp(pToken1, "vehicles"))
+        {
+            desiredNumVehiclesLoaded = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "dontbuildpaths"))
+        {
+            bDontBuildPaths = true;
+        }
+        else if (!strcasecmp(pToken1, "pe_lightchangerate"))
+        {
+            CPostEffects::SCREEN_EXTRA_MULT_CHANGE_RATE = atof(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_lightingbasecap"))
+        {
+            CPostEffects::SCREEN_EXTRA_MULT_BASE_CAP = atof(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_lightingbasemult"))
+        {
+            CPostEffects::SCREEN_EXTRA_MULT_BASE_MULT = atof(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_leftx"))
+        {
+            CPostEffects::m_colourLeftUOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_rightx"))
+        {
+            CPostEffects::m_colourRightUOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_topy"))
+        {
+            CPostEffects::m_colourTopVOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_bottomy"))
+        {
+            CPostEffects::m_colourBottomVOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_bRadiosity"))
+        {
+            CPostEffects::m_bRadiosity = atoi(pToken2) != 0;
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+}

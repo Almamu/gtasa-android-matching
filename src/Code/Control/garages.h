@@ -51,6 +51,8 @@ public:
 class CGarages
 {
 public:
+    static void Init();
+    static void Init_AfterRestart();
     static CGarage aGarages[50];
     static bool RespraysAreFree;
     static void TriggerMessage(char *pMessageID, Int16 NumberInString, UInt16 Duration, Int16 NumberInString2);

@@ -95,6 +95,7 @@ struct RwCamera
 #define RwCameraGetRaster(_camera) ((_camera)->frameBuffer)
 #define RwCameraSetRaster(_camera, _raster) (((_camera)->frameBuffer = (_raster)), (_camera))
 #define RwCameraGetZRaster(_camera) ((_camera)->zBuffer)
+#define RwCameraSetZRaster(_camera, _raster) (((_camera)->zBuffer = (_raster)), (_camera))
 #define RwCameraSetFrame(_camera, _frame) (_rwObjectHasFrameSetFrame((_camera), (_frame)), (_camera))
 #define RwCameraGetCurrentCamera() ((RwCamera *)RWSRCGLOBAL(curCamera))
 #define rwCAMERA 4

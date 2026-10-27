@@ -8,6 +8,7 @@
 class CSpecialFX
 {
 public:
+    static void Init();
     static UInt32 SnapShotFrames;
     static bool bSnapShotActive;
     static void TriggerCameraFlash()
