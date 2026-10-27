@@ -28,7 +28,7 @@ public:
     static void Update();
     static void SetMillisecondsPerGameMinute(uint32);
     static uint32 GetMillisecondsPerGameMinute();
-    static uint8 GetGameClockMonths();
+    static uint8 GetGameClockMonths() { return ms_nGameClockMonths; }
     static uint8 GetGameClockDays() { return ms_nGameClockDays; }
     static uint8 GetGameClockHours() { return ms_nGameClockHours; }
     static uint8 GetGameClockMinutes() { return ms_nGameClockMinutes; }
