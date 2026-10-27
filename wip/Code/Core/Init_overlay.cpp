@@ -1,7 +1,11 @@
-// Work in progress: 27 of the unit's 37 functions match, plus the static initializer (specialfx.h's COLMISSION
+// Work in progress: 30 of the unit's 37 functions match, plus the static initializer (specialfx.h's COLMISSION
 // colours) and the CDecisionMakerTypes constructor it emits. Left:
-// - Not drafted: cHandlingDataMgr::LoadHandlingData (3432 bytes), CTempColModels::Initialise (3076),
-//   CTimeCycle::Initialise (2368), CTaskSimpleFight::LoadMeleeData (1436), CPopCycle::Initialise (1420).
+// - CTimeCycle::Initialise: the original's size; the original's literal pool has m_vBlueGrade's, m_vGreenGrade's and
+//   m_vRedGrade's GOT entries in that order where ours has them the other way round, which swaps two spill slots in
+//   the colour-grade loop. Reversing the *= statements or writing the w adjustment as an if made it worse.
+// - CTaskSimpleFight::LoadMeleeData: 1420 bytes against 1436; the original spills nCurrentLine + 1 across the
+//   switch and keeps &vecHitLevel in r5, where ours hoists the "%s %f %f %f" address into r8 and has a smaller frame.
+//   The `while`/`for` loop forms and an `if` around the body instead of `continue` changed nothing.
 // - CPedStats::Initialise: 140 bytes against 160; the original keeps &ms_apPedStats[i].m_iDefaultDecisionMaker as
 //   the loop's induction pointer and stores the fields in another order (no strd pairs).
 // - CWeaponInfo::Initialise: the original's size; the original vectorises 0x1c-0x2b (m_animGroup to the fire offset's
@@ -45,6 +49,7 @@
 #include "../skeleton/skeleton.h"
 #include "../Text/text.h"
 #include "../Vehicles/handlingMgr.h"
+#include "../Vehicles/VehicleAnimGroupData.h"
 #include "inifile.h"
 #include "ModelIndices.h"
 #include "Pad.h"
@@ -142,6 +147,8 @@
 #include <strings.h>
 #include <string.h>
 
+// defined in handlingMgr.cpp
+extern "C" char VehicleNames[210][14];
 // defined in Main.cpp
 extern "C" char version_name[64];
 void LoadingScreen(const char *pMsg, const char *pMsg2, const char *pSplashName);
@@ -336,6 +343,142 @@ bool CGame::InitialiseCoreDataAfterRW()
         return true;
 
     return false;
+}
+
+void CTempColModels::Initialise()
+{
+    CCollisionData *pColData;
+
+    ms_colModelBBox.GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelBBox.GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelBBox.m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[0].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[0].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[0].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[1].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[1].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[1].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[2].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[2].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[2].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[3].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[3].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[3].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[4].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[4].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[4].m_level = LEVEL_GENERIC;
+
+    ms_colModelPed1.AllocateData(3, 0, 2, 0, 0, false);
+    pColData = ms_colModelPed1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
+    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
+    pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
+    pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
+    pColData->m_nNoOfLines = 0;
+    ms_colModelPed1.GetBoundSphere().Set(1.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelPed1.GetBoundBox().Set(CVector(-0.35f, -0.35f, -1.0f), CVector(0.35f, 0.35f, 0.95f));
+    ms_colModelPed1.m_level = LEVEL_GENERIC;
+
+    ms_colModelPed2.AllocateData(9, 0, 2, 0, 0, false);
+    pColData = ms_colModelPed2.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
+    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
+    pColData->m_pSphereArray[3].Set(0.13f, CVector(0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
+    pColData->m_pSphereArray[4].Set(0.13f, CVector(0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
+    pColData->m_pSphereArray[5].Set(0.13f, CVector(-0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
+    pColData->m_pSphereArray[6].Set(0.13f, CVector(-0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
+    pColData->m_pSphereArray[7].Set(0.2f, CVector(0.0f, 0.5f, 1.45f - 1.0f), 62, PED_SPHERE_LEG_R, 255);
+    pColData->m_pSphereArray[8].Set(0.35f, CVector(0.0f, 0.55f, 1.2f - 1.0f), 62, PED_SPHERE_MIDSECTION, 255);
+    pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
+    pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
+    pColData->m_nNoOfLines = 0;
+    ms_colModelPed2.GetBoundSphere().Set(1.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelPed2.GetBoundBox().Set(CVector(-0.35f, -0.35f, -1.0f), CVector(0.35f, 0.9f, 0.95f));
+    ms_colModelPed2.m_level = LEVEL_GENERIC;
+
+    ms_colModelDoor1.AllocateData(3, 0, 0, 0, 0, false);
+    pColData = ms_colModelDoor1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, -0.25f, -0.35f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.0f, -0.95f, -0.35f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.25f, CVector(0.0f, -0.6f, 0.25f), 64, 0, 255);
+    ms_colModelDoor1.GetBoundSphere().Set(1.5f, CVector(0.0f, -0.6f, 0.0f));
+    ms_colModelDoor1.GetBoundBox().Set(CVector(-0.3f, 0.0f, -0.6f), CVector(0.3f, -1.2f, 0.6f));
+    ms_colModelDoor1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBumper1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelBumper1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.85f, -0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.4f, 0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.4f, 0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.85f, -0.05f, 0.0f), 64, 0, 255);
+    ms_colModelBumper1.GetBoundSphere().Set(2.2f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelBumper1.GetBoundBox().Set(CVector(-1.2f, -0.3f, -0.2f), CVector(1.2f, 0.3f, 0.2f));
+    ms_colModelBumper1.m_level = LEVEL_GENERIC;
+
+    ms_colModelPanel1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelPanel1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.15f, 0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.15f, -0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.15f, -0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.15f, 0.45f, 0.0f), 64, 0, 255);
+    ms_colModelPanel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelPanel1.GetBoundBox().Set(CVector(-0.3f, -0.6f, -0.15f), CVector(0.3f, 0.6f, 0.15f));
+    ms_colModelPanel1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBonnet1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelBonnet1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, 0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, 0.9f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, 0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, 0.9f, 0.0f), 64, 0, 255);
+    ms_colModelBonnet1.GetBoundSphere().Set(1.7f, CVector(0.0f, 0.5f, 0.0f));
+    ms_colModelBonnet1.GetBoundBox().Set(CVector(-0.7f, -0.2f, -0.3f), CVector(0.7f, 1.2f, 0.3f));
+    ms_colModelBonnet1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBoot1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelBoot1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, -0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, -0.6f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, -0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, -0.6f, 0.0f), 64, 0, 255);
+    ms_colModelBoot1.GetBoundSphere().Set(1.4f, CVector(0.0f, -0.4f, 0.0f));
+    ms_colModelBoot1.GetBoundBox().Set(CVector(-0.7f, -0.9f, -0.3f), CVector(0.7f, 0.2f, 0.3f));
+    ms_colModelBoot1.m_level = LEVEL_GENERIC;
+
+    ms_colModelWheel1.AllocateData(2, 0, 0, 0, 0, false);
+    pColData = ms_colModelWheel1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(-0.3f, 0.0f, 0.0f), 60, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.3f, 0.0f, 0.0f), 60, 0, 255);
+    ms_colModelWheel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelWheel1.GetBoundBox().Set(CVector(-0.7f, -0.4f, -0.4f), CVector(0.7f, 0.4f, 0.4f));
+    ms_colModelWheel1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBodyPart1.AllocateData(2, 0, 0, 0, 0, false);
+    pColData = ms_colModelBodyPart1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(0.8f, 0.0f, 0.0f), 62, 0, 255);
+    ms_colModelBodyPart1.GetBoundSphere().Set(0.7f, CVector(0.4f, 0.0f, 0.0f));
+    ms_colModelBodyPart1.GetBoundBox().Set(CVector(-0.3f, -0.3f, -0.3f), CVector(1.1f, 0.3f, 0.3f));
+    ms_colModelBodyPart1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBodyPart2.AllocateData(2, 0, 0, 0, 0, false);
+    pColData = ms_colModelBodyPart2.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.5f, 0.0f, 0.0f), 62, 0, 255);
+    ms_colModelBodyPart2.GetBoundSphere().Set(0.5f, CVector(0.25f, 0.0f, 0.0f));
+    ms_colModelBodyPart2.GetBoundBox().Set(CVector(-0.2f, -0.2f, -0.2f), CVector(0.7f, 0.2f, 0.2f));
+    ms_colModelBodyPart2.m_level = LEVEL_GENERIC;
+
+    ms_colModelWeapon.SetBoundRadius(0.25f);
+    ms_colModelWeapon.SetBoundBoxMin(CVector(-0.25f, -0.25f, -0.25f));
+    ms_colModelWeapon.SetBoundBoxMax(CVector(0.25f, 0.25f, 0.25f));
 }
 
 bool CGame::Init1(const char *pDatFile)
@@ -738,6 +881,555 @@ void CHud::Initialise()
     ReInitialise();
 }
 
+void cHandlingDataMgr::LoadHandlingData()
+{
+    u_native fid;
+
+    CFileMgr::SetDir("DATA");
+    fid = CFileMgr::OpenFile("HANDLING.CFG", "rb");
+    CFileMgr::SetDir("");
+
+    int veh;
+    char *pLine;
+    tHandlingData *pHand = NULL;
+    tBikeHandlingData *pBikeHand = NULL;
+    tFlyingHandlingData *pFlyingHand = NULL;
+    tBoatHandlingData *pBoatHand = NULL;
+
+    while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
+    {
+        if (!strcmp(pLine, ";the end"))
+            break;
+
+        switch (pLine[0])
+        {
+        case ';':
+            break;
+        case '!':
+        {
+            uint8 count = 0;
+            char seps[] = " \t";
+            char *token;
+
+            token = strtok(pLine, seps);
+            do
+            {
+                switch (count)
+                {
+                case 1:
+                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    pBikeHand = &m_aBikeHandlingData[veh - VT_BIKE];
+                    pBikeHand->nVehicleID = (tVehicleType)veh;
+                    break;
+                case 2:
+                    pBikeHand->fLeanFwdCOMMult = atof(token);
+                    break;
+                case 3:
+                    pBikeHand->fLeanFwdForceMult = atof(token);
+                    break;
+                case 4:
+                    pBikeHand->fLeanBakCOMMult = atof(token);
+                    break;
+                case 5:
+                    pBikeHand->fLeanBakForceMult = atof(token);
+                    break;
+                case 6:
+                    pBikeHand->fMaxBankAngle = atof(token);
+                    break;
+                case 7:
+                    pBikeHand->fFullAnimAngle = atof(token);
+                    break;
+                case 8:
+                    pBikeHand->fDesLeanReturnFrac = atof(token);
+                    break;
+                case 9:
+                    pBikeHand->fSpeedSteerFrac = atof(token);
+                    break;
+                case 10:
+                    pBikeHand->fSlippySpeedSteerMult = atof(token);
+                    break;
+                case 11:
+                    pBikeHand->fNoRiderCOMz = atof(token);
+                    break;
+                case 12:
+                    pBikeHand->fWheelieBalancePoint = atof(token);
+                    break;
+                case 13:
+                    pBikeHand->fStoppieBalancePoint = atof(token);
+                    break;
+                case 14:
+                    pBikeHand->fWheelieSteerMult = atof(token);
+                    break;
+                case 15:
+                    pBikeHand->fRearBalanceMult = atof(token);
+                    break;
+                case 16:
+                    pBikeHand->fFrontBalanceMult = atof(token);
+                    break;
+                }
+                token = strtok(NULL, seps);
+                count++;
+            } while (token);
+            ConvertBikeDataToGameUnits(pBikeHand);
+        }
+        break;
+        case '$':
+        {
+            uint8 count = 0;
+            char seps[] = " \t";
+            char *token;
+
+            token = strtok(pLine, seps);
+            do
+            {
+                switch (count)
+                {
+                case 1:
+                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    pFlyingHand = &m_aFlyingHandlingData[veh - VT_SEAPLANE];
+                    pFlyingHand->nVehicleID = (tVehicleType)veh;
+                    break;
+                case 2:
+                    pFlyingHand->fThrust = atof(token);
+                    break;
+                case 3:
+                    pFlyingHand->fThrustFallOff = atof(token);
+                    break;
+                case 4:
+                    pFlyingHand->fYawMult = atof(token);
+                    break;
+                case 5:
+                    pFlyingHand->fYawStabilise = atof(token);
+                    break;
+                case 6:
+                    pFlyingHand->fSideSlipMult = atof(token);
+                    break;
+                case 7:
+                    pFlyingHand->fRollMult = atof(token);
+                    break;
+                case 8:
+                    pFlyingHand->fRollStabilise = atof(token);
+                    break;
+                case 9:
+                    pFlyingHand->fPitchMult = atof(token);
+                    break;
+                case 10:
+                    pFlyingHand->fPitchStabilise = atof(token);
+                    break;
+                case 11:
+                    pFlyingHand->fFormLiftMult = atof(token);
+                    break;
+                case 12:
+                    pFlyingHand->fAttackLiftMult = atof(token);
+                    break;
+                case 13:
+                    pFlyingHand->fGearUpResMult = atof(token);
+                    break;
+                case 14:
+                    pFlyingHand->fGearDownLiftMult = atof(token);
+                    break;
+                case 15:
+                    pFlyingHand->fWindMult = atof(token);
+                    break;
+                case 16:
+                    pFlyingHand->fMoveRes = atof(token);
+                    break;
+                case 17:
+                    pFlyingHand->vecTurnRes.x = atof(token);
+                    break;
+                case 18:
+                    pFlyingHand->vecTurnRes.y = atof(token);
+                    break;
+                case 19:
+                    pFlyingHand->vecTurnRes.z = atof(token);
+                    break;
+                case 20:
+                    pFlyingHand->vecSpeedRes.x = atof(token);
+                    break;
+                case 21:
+                    pFlyingHand->vecSpeedRes.y = atof(token);
+                    break;
+                case 22:
+                    pFlyingHand->vecSpeedRes.z = atof(token);
+                    break;
+                }
+                token = strtok(NULL, seps);
+                count++;
+            } while (token);
+        }
+        break;
+        case '%':
+        {
+            uint8 count = 0;
+            char seps[] = " \t";
+            char *token;
+
+            token = strtok(pLine, seps);
+            do
+            {
+                switch (count)
+                {
+                case 1:
+                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    pBoatHand = GetBoatPointer(veh);
+                    pBoatHand->nVehicleID = (tVehicleType)veh;
+                    break;
+                case 2:
+                    pBoatHand->fThrustOffsetY = atof(token);
+                    break;
+                case 3:
+                    pBoatHand->fThrustOffsetZ = atof(token);
+                    break;
+                case 4:
+                    pBoatHand->fThrustAppOffsetZ = atof(token);
+                    break;
+                case 5:
+                    pBoatHand->fAquaplaneForce = atof(token);
+                    break;
+                case 6:
+                    pBoatHand->fAquaplaneLimit = atof(token);
+                    break;
+                case 7:
+                    pBoatHand->fAquaplaneOffsetY = atof(token);
+                    break;
+                case 8:
+                    pBoatHand->fWaveAudioMult = atof(token);
+                    break;
+                case 9:
+                    pBoatHand->vecMoveResistance.x = atof(token);
+                    break;
+                case 10:
+                    pBoatHand->vecMoveResistance.y = atof(token);
+                    break;
+                case 11:
+                    pBoatHand->vecMoveResistance.z = atof(token);
+                    break;
+                case 12:
+                    pBoatHand->vecTurnResistance.x = atof(token);
+                    break;
+                case 13:
+                    pBoatHand->vecTurnResistance.y = atof(token);
+                    break;
+                case 14:
+                    pBoatHand->vecTurnResistance.z = atof(token);
+                    break;
+                case 15:
+                    pBoatHand->Look_L_R_CamHeight = atof(token);
+                    break;
+                }
+                token = strtok(NULL, seps);
+                count++;
+            } while (token);
+        }
+        break;
+        case '^':
+        {
+            uint8 count = 0;
+            char seps[] = " \t";
+            char *token;
+            int flag;
+
+            int index;
+            int firstGroup;
+            int secondGroup;
+            int flags = 0;
+            int specialFlags = 0;
+            float criticalAnimTimes[5];
+            float processDoorStartTimes[4];
+            float processDoorStopTimes[4];
+
+            token = strtok(pLine, seps);
+            do
+            {
+                switch (count)
+                {
+                case 1:
+                    index = atoi(token);
+                    break;
+                case 2:
+                    firstGroup = atoi(token);
+                    break;
+                case 3:
+                    secondGroup = atoi(token);
+                    break;
+                case 4:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x1;
+                    break;
+                case 5:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x2;
+                    break;
+                case 6:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x4;
+                    break;
+                case 7:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x8;
+                    break;
+                case 8:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x10;
+                    break;
+                case 9:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x20;
+                    break;
+                case 10:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x40;
+                    break;
+                case 11:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x80;
+                    break;
+                case 12:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x100;
+                    break;
+                case 13:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x200;
+                    break;
+                case 14:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x400;
+                    break;
+                case 15:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x800;
+                    break;
+                case 16:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x1000;
+                    break;
+                case 17:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x2000;
+                    break;
+                case 18:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x4000;
+                    break;
+                case 19:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x8000;
+                    break;
+                case 20:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x10000;
+                    break;
+                case 21:
+                    flag = atoi(token);
+                    if (flag)
+                        flags |= 0x20000;
+                    break;
+                case 22:
+                    criticalAnimTimes[0] = atof(token);
+                    break;
+                case 23:
+                    criticalAnimTimes[1] = atof(token);
+                    break;
+                case 24:
+                    criticalAnimTimes[2] = atof(token);
+                    break;
+                case 25:
+                    criticalAnimTimes[3] = atof(token);
+                    break;
+                case 26:
+                    criticalAnimTimes[4] = atof(token);
+                    break;
+                case 27:
+                    processDoorStartTimes[0] = atof(token);
+                    break;
+                case 28:
+                    processDoorStopTimes[0] = atof(token);
+                    break;
+                case 29:
+                    processDoorStartTimes[1] = atof(token);
+                    break;
+                case 30:
+                    processDoorStopTimes[1] = atof(token);
+                    break;
+                case 31:
+                    processDoorStartTimes[2] = atof(token);
+                    break;
+                case 32:
+                    processDoorStopTimes[2] = atof(token);
+                    break;
+                case 33:
+                    processDoorStartTimes[3] = atof(token);
+                    break;
+                case 34:
+                    processDoorStopTimes[3] = atof(token);
+                    break;
+                case 35:
+                    specialFlags = atoi(token);
+                    break;
+                }
+                token = strtok(NULL, seps);
+                count++;
+            } while (token);
+
+            CVehicleAnimGroup v;
+            v.Set(firstGroup + ANIM_VEH_STD, secondGroup + ANIM_VEH_STD, flags, specialFlags, criticalAnimTimes,
+                  processDoorStartTimes, processDoorStopTimes);
+            CVehicleAnimGroupData::Set(index, v);
+        }
+        break;
+        default:
+        {
+            uint8 count = 0;
+            char seps[] = " \t";
+            char *token;
+
+            token = strtok(pLine, seps);
+            do
+            {
+                switch (count)
+                {
+                case 0:
+                    veh = FindExactWord(token, (char *)VehicleNames, 14, 210);
+                    pHand = &m_aHandlingData[veh];
+                    pHand->nVehicleID = (tVehicleType)veh;
+                    break;
+                case 1:
+                    pHand->fMass = atof(token);
+                    break;
+                case 2:
+                    pHand->fTurnMass = atof(token);
+                    break;
+                case 3:
+                    pHand->fDragCoeff = atof(token);
+                    break;
+                case 4:
+                    pHand->CentreOfMass.x = atof(token);
+                    break;
+                case 5:
+                    pHand->CentreOfMass.y = atof(token);
+                    break;
+                case 6:
+                    pHand->CentreOfMass.z = atof(token);
+                    break;
+                case 7:
+                    pHand->nPercentSubmerged = atoi(token);
+                    break;
+                case 8:
+                    pHand->fTractionMultiplier = atof(token);
+                    break;
+                case 9:
+                    pHand->fTractionLoss = atof(token);
+                    break;
+                case 10:
+                    pHand->fTractionBias = atof(token);
+                    break;
+                case 11:
+                    pHand->Transmission.m_nNumberOfGears = atoi(token);
+                    break;
+                case 12:
+                    pHand->Transmission.m_fMaxVelocity = atof(token);
+                    break;
+                case 13:
+                    pHand->Transmission.m_fEngineAcceleration = atof(token) * 0.4;
+                    break;
+                case 14:
+                    pHand->Transmission.m_fEngineInertia = atof(token);
+                    break;
+                case 15:
+                    pHand->Transmission.m_nDriveType = token[0];
+                    break;
+                case 16:
+                    pHand->Transmission.m_nEngineType = token[0];
+                    break;
+                case 17:
+                    pHand->fBrakeDeceleration = atof(token);
+                    break;
+                case 18:
+                    pHand->fBrakeBias = atof(token);
+                    break;
+                case 19:
+                    pHand->bABS = atoi(token);
+                    break;
+                case 20:
+                    pHand->fSteeringLock = atof(token);
+                    break;
+                case 21:
+                    pHand->fSuspensionForce = atof(token);
+                    break;
+                case 22:
+                    pHand->fSuspensionDamping = atof(token);
+                    break;
+                case 23:
+                    pHand->fSuspensionHighSpdComDamp = atof(token);
+                    break;
+                case 24:
+                    pHand->fSuspensionUpperLimit = atof(token);
+                    break;
+                case 25:
+                    pHand->fSuspensionLowerLimit = atof(token);
+                    break;
+                case 26:
+                    pHand->fSuspensionBias = atof(token);
+                    break;
+                case 27:
+                    pHand->fSuspensionAntiDive = atof(token);
+                    break;
+                case 28:
+                    pHand->fSeatOffsetDist = atof(token);
+                    break;
+                case 29:
+                    pHand->fCollisionDamageMultiplier = atof(token);
+                    break;
+                case 30:
+                    pHand->nMonetaryValue = atoi(token);
+                    break;
+                case 31:
+                    sscanf(token, "%x", &pHand->mFlags);
+                    break;
+                case 32:
+                    sscanf(token, "%x", &pHand->hFlags);
+                    pHand->Transmission.m_nFlags = pHand->hFlags;
+                    break;
+                case 33:
+                    pHand->HeadLightType = atoi(token);
+                    break;
+                case 34:
+                    pHand->RearLightType = atoi(token);
+                    break;
+                case 35:
+                    pHand->AnimGroup = atoi(token);
+                    break;
+                }
+                token = strtok(NULL, seps);
+                count++;
+            } while (token);
+            ConvertDataToGameUnits(pHand);
+        }
+        break;
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+}
+
 void cHandlingDataMgr::Initialise()
 {
     LoadHandlingData();
@@ -885,6 +1577,231 @@ void CDecisionMakerTypes::LoadEventIndices(int *pMap, const char *pName)
     }
 
     CFileMgr::CloseFile(fileID);
+}
+
+void CTimeCycle::Initialise(bool bPalFile)
+{
+    int32 nAmbR, nAmbG, nAmbB, nAmbR_Obj, nAmbG_Obj, nAmbB_Obj, nSkyTopR, nSkyTopG, nSkyTopB, nSkyBotR, nSkyBotG,
+        nSkyBotB;
+    int32 nDirR, nDirG, nDirB, nSunCoreR, nSunCoreG, nSunCoreB, nSunCoronaR, nSunCoronaG, nSunCoronaB;
+    float fSunSize, fSpriteSize, fSpriteBrightness, fFarClip, fFogStart, fLightsOnGroundBrightness;
+    Int32 nShadowStrength, nLightShadowStrength, nPoleShadowStrength, nCloudR, nCloudG, nCloudB;
+    Int32 nFluffBotR, nFluffBotG, nFluffBotB, nHighLightMinIntensity, nWaterFogAlpha;
+    float fWaterRed, fWaterGreen, fWaterBlue, fWaterAlpha;
+    float fPostFx1Red, fPostFx1Green, fPostFx1Blue, fPostFx1Alpha;
+    float fPostFx2Red, fPostFx2Green, fPostFx2Blue, fPostFx2Alpha;
+    float fCloudAlpha;
+    float fDirLightMult = 1.28f;
+    u_native fid;
+    int i;
+    Int16 Weathers;
+    char *pLine;
+
+    CFileMgr::SetDir("DATA");
+    fid = CFileMgr::OpenFile("TIMECYC.DAT", "rb");
+    CFileMgr::SetDir("");
+
+    for (i = 0; i < 23; i++)
+    {
+        for (Weathers = 0; Weathers < 8; Weathers++)
+        {
+            while ((pLine = CFileLoader::LoadLine(fid)) && (pLine[0] == '/' || pLine[0] == '\0'))
+                ;
+
+            sscanf(pLine,
+                   "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %f %f %f %d %d %d %f %f %f %d %d %d "
+                   "%d %d %d %f %f %f %f  %f %f %f %f  %f %f %f %f %f %d %d %f",
+                   &nAmbR, &nAmbG, &nAmbB, &nAmbR_Obj, &nAmbG_Obj, &nAmbB_Obj, &nDirR, &nDirG, &nDirB, &nSkyTopR,
+                   &nSkyTopG, &nSkyTopB, &nSkyBotR, &nSkyBotG, &nSkyBotB, &nSunCoreR, &nSunCoreG, &nSunCoreB,
+                   &nSunCoronaR, &nSunCoronaG, &nSunCoronaB, &fSunSize, &fSpriteSize, &fSpriteBrightness,
+                   &nShadowStrength, &nLightShadowStrength, &nPoleShadowStrength, &fFarClip, &fFogStart,
+                   &fLightsOnGroundBrightness, &nCloudR, &nCloudG, &nCloudB, &nFluffBotR, &nFluffBotG, &nFluffBotB,
+                   &fWaterRed, &fWaterGreen, &fWaterBlue, &fWaterAlpha, &fPostFx1Alpha, &fPostFx1Red, &fPostFx1Green,
+                   &fPostFx1Blue, &fPostFx2Alpha, &fPostFx2Red, &fPostFx2Green, &fPostFx2Blue, &fCloudAlpha,
+                   &nHighLightMinIntensity, &nWaterFogAlpha, &fDirLightMult);
+
+            m_nAmbientRed[Weathers][i] = nAmbR;
+            m_nAmbientGreen[Weathers][i] = nAmbG;
+            m_nAmbientBlue[Weathers][i] = nAmbB;
+            m_nAmbientRed_Obj[Weathers][i] = nAmbR_Obj;
+            m_nAmbientGreen_Obj[Weathers][i] = nAmbG_Obj;
+            m_nAmbientBlue_Obj[Weathers][i] = nAmbB_Obj;
+            m_nSkyTopRed[Weathers][i] = nSkyTopR;
+            m_nSkyTopGreen[Weathers][i] = nSkyTopG;
+            m_nSkyTopBlue[Weathers][i] = nSkyTopB;
+            m_nSkyBottomRed[Weathers][i] = nSkyBotR;
+            m_nSkyBottomGreen[Weathers][i] = nSkyBotG;
+            m_nSkyBottomBlue[Weathers][i] = nSkyBotB;
+            m_nSunCoreRed[Weathers][i] = nSunCoreR;
+            m_nSunCoreGreen[Weathers][i] = nSunCoreG;
+            m_nSunCoreBlue[Weathers][i] = nSunCoreB;
+            m_nSunCoronaRed[Weathers][i] = nSunCoronaR;
+            m_nSunCoronaGreen[Weathers][i] = nSunCoronaG;
+            m_nSunCoronaBlue[Weathers][i] = nSunCoronaB;
+            m_fSunSize[Weathers][i] = fSunSize * 10.0f + 0.5f;
+            m_fSpriteSize[Weathers][i] = fSpriteSize * 10.0f + 0.5f;
+            m_fSpriteBrightness[Weathers][i] = fSpriteBrightness * 10.0f + 0.5f;
+            m_nShadowStrength[Weathers][i] = nShadowStrength;
+            m_nLightShadowStrength[Weathers][i] = nLightShadowStrength;
+            m_nPoleShadowStrength[Weathers][i] = nPoleShadowStrength;
+            m_fFarClip[Weathers][i] = fFarClip;
+            m_fFogStart[Weathers][i] = fFogStart;
+            m_fLightsOnGroundBrightness[Weathers][i] = fLightsOnGroundBrightness * 10.0f + 0.5f;
+            m_nLowCloudsRed[Weathers][i] = nCloudR;
+            m_nLowCloudsGreen[Weathers][i] = nCloudG;
+            m_nLowCloudsBlue[Weathers][i] = nCloudB;
+            m_nFluffyCloudsBottomRed[Weathers][i] = nFluffBotR;
+            m_nFluffyCloudsBottomGreen[Weathers][i] = nFluffBotG;
+            m_nFluffyCloudsBottomBlue[Weathers][i] = nFluffBotB;
+            m_fWaterRed[Weathers][i] = fWaterRed;
+            m_fWaterGreen[Weathers][i] = fWaterGreen;
+            m_fWaterBlue[Weathers][i] = fWaterBlue;
+            m_fWaterAlpha[Weathers][i] = fWaterAlpha;
+            m_fPostFx1Red[Weathers][i] = fPostFx1Red;
+            m_fPostFx1Green[Weathers][i] = fPostFx1Green;
+            m_fPostFx1Blue[Weathers][i] = fPostFx1Blue;
+            m_fPostFx2Red[Weathers][i] = fPostFx2Red;
+            m_fPostFx2Green[Weathers][i] = fPostFx2Green;
+            m_fPostFx2Blue[Weathers][i] = fPostFx2Blue;
+            m_fPostFx1Alpha[Weathers][i] = fPostFx1Alpha;
+            m_fPostFx2Alpha[Weathers][i] = fPostFx2Alpha;
+            m_fCloudAlpha[Weathers][i] = fCloudAlpha;
+            m_nHighLightMinIntensity[Weathers][i] = nHighLightMinIntensity;
+            m_nWaterFogAlpha[Weathers][i] = nWaterFogAlpha;
+            m_nDirectionalMult[Weathers][i] = fDirLightMult * 100.0f;
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+
+    fid = CFileMgr::OpenFile("data/colorcycle.dat", "rb");
+
+    for (i = 0; i < 23; i++)
+    {
+        for (Weathers = 0; Weathers < 8; Weathers++)
+        {
+            pLine = CFileLoader::LoadLine(fid);
+
+            sscanf(pLine, "%f %f %f %f %f %f %f %f %f %f %f %f", &m_vRedGrade[Weathers][i].x,
+                   &m_vRedGrade[Weathers][i].y, &m_vRedGrade[Weathers][i].z, &m_vRedGrade[Weathers][i].w,
+                   &m_vGreenGrade[Weathers][i].x, &m_vGreenGrade[Weathers][i].y, &m_vGreenGrade[Weathers][i].z,
+                   &m_vGreenGrade[Weathers][i].w, &m_vBlueGrade[Weathers][i].x, &m_vBlueGrade[Weathers][i].y,
+                   &m_vBlueGrade[Weathers][i].z, &m_vBlueGrade[Weathers][i].w);
+
+            float redAmt = m_vRedGrade[Weathers][i].x + m_vRedGrade[Weathers][i].y + m_vRedGrade[Weathers][i].z;
+            m_vRedGrade[Weathers][i].w -= redAmt > 1.7f ? (redAmt - 1.7f) * 0.13f : 0.0f;
+            float greenAmt = m_vGreenGrade[Weathers][i].x + m_vGreenGrade[Weathers][i].y + m_vGreenGrade[Weathers][i].z;
+            m_vGreenGrade[Weathers][i].w -= greenAmt > 1.7f ? (greenAmt - 1.7f) * 0.13f : 0.0f;
+            float blueAmt = m_vBlueGrade[Weathers][i].x + m_vBlueGrade[Weathers][i].y + m_vBlueGrade[Weathers][i].z;
+            m_vBlueGrade[Weathers][i].w -= blueAmt > 1.7f ? (blueAmt - 1.7f) * 0.13f : 0.0f;
+
+            m_vRedGrade[Weathers][i] *= 0.67f;
+            m_vGreenGrade[Weathers][i] *= 0.67f;
+            m_vBlueGrade[Weathers][i] *= 0.67f;
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+
+    // the direction folds to constants; what it was computed from isn't known
+    m_vecDirnLightToSun.x = -0.49999997f;
+    m_vecDirnLightToSun.y = -0.49999997f;
+    m_vecDirnLightToSun.z = 0.70710677f;
+    m_vecDirnLightToSun.Normalise();
+
+    m_FogReduction = 0;
+
+    m_bExtraColourOn = false;
+}
+
+void CPopCycle::Initialise()
+{
+    Int32 Zone, TimeOfWeek, Time;
+    char *pLine;
+
+    CFileMgr::SetDir("DATA");
+    u_native fid = CFileMgr::OpenFile("POPCYCLE.DAT", "rb");
+    CFileMgr::SetDir("");
+
+    for (Time = 0; Time < 20; Time++)
+    {
+        for (TimeOfWeek = 0; TimeOfWeek < 2; TimeOfWeek++)
+        {
+            for (Zone = 0; Zone < 12; Zone++)
+            {
+                while ((pLine = CFileLoader::LoadLine(fid)) && (pLine[0] == '/' || pLine[0] == '\0'))
+                    ;
+
+                Int32 nMaxNumPeds, nMaxNumCars, nPercDealers, nPercGang, nPercCops, nPercOther;
+                Int32 nPercTypeGroup0, nPercTypeGroup1, nPercTypeGroup2, nPercTypeGroup3, nPercTypeGroup4,
+                    nPercTypeGroup5, nPercTypeGroup6, nPercTypeGroup7, nPercTypeGroup8, nPercTypeGroup9;
+                Int32 nPercTypeGroup10, nPercTypeGroup11, nPercTypeGroup12, nPercTypeGroup13, nPercTypeGroup14,
+                    nPercTypeGroup15, nPercTypeGroup16, nPercTypeGroup17;
+
+                sscanf(pLine, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &nMaxNumPeds,
+                       &nMaxNumCars, &nPercDealers, &nPercGang, &nPercCops, &nPercOther, &nPercTypeGroup0,
+                       &nPercTypeGroup1, &nPercTypeGroup2, &nPercTypeGroup3, &nPercTypeGroup4, &nPercTypeGroup5,
+                       &nPercTypeGroup6, &nPercTypeGroup7, &nPercTypeGroup8, &nPercTypeGroup9, &nPercTypeGroup10,
+                       &nPercTypeGroup11, &nPercTypeGroup12, &nPercTypeGroup13, &nPercTypeGroup14, &nPercTypeGroup15,
+                       &nPercTypeGroup16, &nPercTypeGroup17);
+
+                m_nMaxNumPeds[Zone][TimeOfWeek][Time] = nMaxNumPeds;
+                m_nMaxNumCars[Zone][TimeOfWeek][Time] = nMaxNumCars;
+                m_nPercDealers[Zone][TimeOfWeek][Time] = nPercDealers;
+                m_nPercGang[Zone][TimeOfWeek][Time] = nPercGang;
+                m_nPercCops[Zone][TimeOfWeek][Time] = nPercCops;
+                m_nPercOther[Zone][TimeOfWeek][Time] = nPercOther;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][0] = nPercTypeGroup0;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][1] = nPercTypeGroup1;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][2] = nPercTypeGroup2;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][3] = nPercTypeGroup3;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][4] = nPercTypeGroup4;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][5] = nPercTypeGroup5;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][6] = nPercTypeGroup6;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][7] = nPercTypeGroup7;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][8] = nPercTypeGroup8;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][9] = nPercTypeGroup9;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][10] = nPercTypeGroup10;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][11] = nPercTypeGroup11;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][12] = nPercTypeGroup12;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][13] = nPercTypeGroup13;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][14] = nPercTypeGroup14;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][15] = nPercTypeGroup15;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][16] = nPercTypeGroup16;
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][17] = nPercTypeGroup17;
+                Int32 TotalVal = 0;
+                for (Int32 C = 0; C < 18; C++)
+                {
+                    TotalVal += m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
+                }
+                for (Int32 C = 0; C < 18; C++)
+                {
+                    m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] =
+                        m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] * (100.0f / TotalVal);
+                }
+
+                Int32 HighestVal = 0, HighestC = 0;
+                TotalVal = 0;
+                for (Int32 C = 0; C < 18; C++)
+                {
+                    TotalVal += m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
+                    if (m_nPercTypeGroup[Zone][TimeOfWeek][Time][C] >= HighestVal)
+                    {
+                        HighestVal = m_nPercTypeGroup[Zone][TimeOfWeek][Time][C];
+                        HighestC = C;
+                    }
+                }
+                m_nPercTypeGroup[Zone][TimeOfWeek][Time][HighestC] += 100 - TotalVal;
+            }
+        }
+    }
+
+    m_nCurrentTimeIndex = 0;
+    m_nCurrentTimeOfWeek = 0;
+    m_pCurrZoneInfo = NULL;
+    m_nCurrentZoneType = -1;
+
+    CFileMgr::CloseFile(fid);
 }
 
 void CCamera::Init()
@@ -1517,6 +2434,159 @@ void CPopulation::LoadCarGroups()
     }
 
     CFileMgr::CloseFile(fd);
+}
+
+void CTaskSimpleFight::LoadMeleeData()
+{
+    for (int32 i = 0; i < 13; i++)
+    {
+        m_aComboData[i].nAnimGroup = ANIM_MELEE_UNARMED_1;
+        m_aComboData[i].fGroupRange = 1.5f;
+        for (int32 j = 0; j < 5; j++)
+        {
+            m_aComboData[i].aFireTime[j] = 100.0f;
+            m_aComboData[i].aComboTime[j] = 100.0f;
+            m_aComboData[i].aRadius[j] = 1.0f;
+            m_aComboData[i].aHitLevel[j] = MHIT_LEVEL_NUM;
+            m_aComboData[i].aDamage[j] = 0;
+
+            m_aComboData[i].aHitSound[j] = 0;
+            m_aComboData[i].aAltHitSound[j] = 0;
+        }
+        m_aComboData[i].aGroundLoopStart = 0.0f;
+        m_aComboData[i].aBlockLoopStart = 100.0f;
+        m_aComboData[i].aBlockLoopEnd = 100.0f;
+        m_aComboData[i].nFlags = 0;
+    }
+
+    for (int32 i = 0; i < 7; i++)
+    {
+        m_aHitOffset[i] = CVector(0.0f, 0.75f, 0.0f);
+    }
+
+    uint32 filePosn;
+    uint8 lineNo;
+
+    char aDataType[32], aTempName[32];
+    float fRange;
+    float fHitTime, fChainTime, fRadius;
+    int32 nDamage, nFlags;
+    int32 nHitSound, nAltHitSound;
+    float fGroundLoop;
+    CVector vecHitLevel;
+
+    u_native fid = CFileMgr::OpenFile("DATA\\melee.dat", "rb");
+    char *pLine;
+
+    int32 nCurrentCombo = 0;
+    int32 nCurrentLine = 0;
+    int32 nCurrentAttack = 0;
+    bool bReadingCombo = false;
+    bool bReadingLevels = false;
+
+    while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
+    {
+        if (pLine[0] == '#' || pLine[0] == '\0')
+            continue;
+
+        if (!strncmp(pLine, "END_MELEE_DATA", 14))
+            break;
+
+        if (bReadingCombo || bReadingLevels)
+        {
+            if (!strncmp(pLine, "END_COMBO", 9))
+            {
+                if (bReadingCombo)
+                    nCurrentCombo++;
+                bReadingCombo = false;
+                bReadingLevels = false;
+                nCurrentLine = 0;
+            }
+            else if (bReadingLevels)
+            {
+                sscanf(pLine, "%s %f %f %f", aDataType, &vecHitLevel.x, &vecHitLevel.y, &vecHitLevel.z);
+                m_aHitOffset[nCurrentLine] = vecHitLevel;
+                nCurrentLine++;
+            }
+            else
+            {
+                nCurrentLine++;
+                switch (nCurrentLine)
+                {
+                case 1:
+                    sscanf(pLine, "%s %s", aDataType, aTempName);
+                    for (int32 i = 0; i < CAnimManager::GetNumAnimAssocDefinitions(); i++)
+                    {
+                        if (!strcmp(CAnimManager::GetAnimGroupName((AssocGroupId)i), aTempName))
+                        {
+                            m_aComboData[nCurrentCombo].nAnimGroup = (AssocGroupId)i;
+                            break;
+                        }
+                    }
+                    break;
+                case 2:
+                    sscanf(pLine, "%s %f", aDataType, &fRange);
+                    m_aComboData[nCurrentCombo].fGroupRange = fRange;
+                    break;
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 7:
+                    fGroundLoop = 0.0f;
+                    sscanf(pLine, "%s %f %f %f %s %d %d %d %f", aDataType, &fHitTime, &fChainTime, &fRadius, aTempName,
+                           &nDamage, &nHitSound, &nAltHitSound, &fGroundLoop);
+                    switch (nCurrentLine)
+                    {
+                    case 3:
+                        nCurrentAttack = 0;
+                        break;
+                    case 4:
+                        nCurrentAttack = 1;
+                        break;
+                    case 5:
+                        nCurrentAttack = 2;
+                        break;
+                    case 6:
+                        nCurrentAttack = 3;
+                        break;
+                    case 7:
+                        nCurrentAttack = 4;
+                        break;
+                    }
+
+                    m_aComboData[nCurrentCombo].aFireTime[nCurrentAttack] = fHitTime * (1.0f / 30.0f);
+                    m_aComboData[nCurrentCombo].aComboTime[nCurrentAttack] = fChainTime * (1.0f / 30.0f);
+                    m_aComboData[nCurrentCombo].aRadius[nCurrentAttack] = fRadius;
+                    m_aComboData[nCurrentCombo].aHitLevel[nCurrentAttack] = GetHitLevel(aTempName);
+                    m_aComboData[nCurrentCombo].aDamage[nCurrentAttack] = nDamage;
+                    m_aComboData[nCurrentCombo].aHitSound[nCurrentAttack] = GetHitSound(nHitSound);
+                    m_aComboData[nCurrentCombo].aAltHitSound[nCurrentAttack] = GetHitSound(nAltHitSound);
+
+                    if (fGroundLoop > 0.0f)
+                    {
+                        m_aComboData[nCurrentCombo].aGroundLoopStart = fGroundLoop * (1.0f / 30.0f);
+                    }
+                    break;
+                case 8:
+                    sscanf(pLine, "%s %f %f", aDataType, &fHitTime, &fChainTime);
+                    m_aComboData[nCurrentCombo].aBlockLoopStart = fHitTime * (1.0f / 30.0f);
+                    m_aComboData[nCurrentCombo].aBlockLoopEnd = fChainTime * (1.0f / 30.0f);
+                    break;
+                case 9:
+                    sscanf(pLine, "%s %x", aDataType, &nFlags);
+                    m_aComboData[nCurrentCombo].nFlags = nFlags;
+                    break;
+                }
+            }
+        }
+        else if (!strncmp(pLine, "START_COMBO", 11))
+            bReadingCombo = true;
+        else if (!strncmp(pLine, "START_LEVELS", 12))
+            bReadingLevels = true;
+    }
+
+    CFileMgr::CloseFile(fid);
 }
 
 uint8 CTaskSimpleFight::GetHitLevel(const char *pString)
