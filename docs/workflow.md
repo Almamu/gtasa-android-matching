@@ -23,7 +23,7 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 
 ## Taking a chunk
 
-1. **Claim it** with a comment on its issue, so nobody else starts it. If you stop, say so there.
+1. **Claim it** with a comment on its issue, so nobody else starts it. If you stop, say so there ([Claims](#claims)).
 2. **Branch** from `main` (`chunk-<issue>-<short-name>`).
 3. **Decompile** each unit (step by step in [decompiling.md](decompiling.md); agents can use the `decompile-unit`
    skill) into `src/<its source path>` (`config/units.csv`, e.g. `src/Code/Core/General.cpp`), with
@@ -35,10 +35,33 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
    otherwise). Draft PRs are welcome for work in progress. **Start the title with the issue number**
    (`#142: Code/Interiors InteriorOffice and InteriorInit_overlay from source`) so the PR list shows which issue each
    change belongs to (user decision, 2026-10-20).
-6. **Merge it** once `make` reports the library identical (user decision, 2026-10-20: agents merge their own PRs).
+6. **Merge it**: a maintainer merges once `verify / match` and `verify / format` pass (or, while GitHub Actions
+   can't run, once `tools/verify-pr.sh` says so). The maintainer's own agents merge their own PRs (user decision,
+   2026-10-20); outside contributors open the PR and leave the merge to a maintainer.
    The repository only allows squash merges (since 2026-10-20). A squash leaves PRs stacked on the merged branch with
    commits that are already on `main`: rebase each one onto `main` (`git rebase --onto origin/main <old base>`),
    check `make` again, force-push and retarget it before merging it. Merge a stack bottom-up.
+
+## Claims
+
+- **A claim** is a comment on the chunk's issue ("Claimed.", with the branch if there is one). It says someone is
+  working on the chunk's units and will open a pull request; nobody else starts them meanwhile. Claim one chunk at a
+  time per person or agent.
+- **It stays valid while there's activity**: a pull request (a draft counts), a push to its branch or a comment on
+  the issue. **Proposal (for the maintainer to confirm): after 7 days with none of these**, anyone may take the
+  chunk: ask on the issue first ("Still working on this? I'll take it on <date> otherwise"), wait 2 days for an
+  answer, then claim it. Work already pushed is the new claimer's starting point.
+- **Releasing a claim**: comment "Released." on the issue, with where the work stands: the branch, or the pull
+  request that put the drafts in `wip/`. Don't leave unpushed work behind: a draft that compiles goes into `wip/`
+  through a pull request, where it counts toward progress and the next person can pick it up.
+- **Partly done chunks**: a chunk whose pull requests said `Part of #N` stays open, with its remaining units in
+  `wip/` (or not started). To continue one, claim the issue again and start from each `wip/` file's first comment,
+  which says what's left and what's been tried. Name the units in the pull request's title
+  (`#29: RWMBR/SDK/world bameshop to src/`), say `Part of #N` until every unit is in `src/`, and `Closes #N` with the
+  last one.
+- **Cleanup issues** (label `cleanup`, FAKEMATCH workarounds) are claimed the same way.
+
+New contributors working with agents: start with [contributing-with-agents.md](contributing-with-agents.md).
 
 ## Done
 

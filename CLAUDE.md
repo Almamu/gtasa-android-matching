@@ -8,7 +8,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 1. `docs/roadmap.md`: what's done, what's next.
 2. The newest entries in `docs/journal/` (one file each, newest last: `ls docs/journal | tail`): what the last
    sessions did, learned and decided.
-3. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
+3. New contributors working with agents: [`docs/contributing-with-agents.md`](docs/contributing-with-agents.md)
+   (setup, what to pick, running and verifying an agent).
+4. The reference docs as needed: `docs/toolchain.md` (compiler, flags), `docs/binaries.md` (what's in the binary),
    `docs/third-party.md` (bundled libraries), `docs/headers.md` (headers generated from DWARF),
    `docs/source-layout.md` (source tree, units, the original link), `docs/workflow.md` (chunks, issues, PRs),
    `docs/decompiling.md` (the playbook for decompiling a unit; the `decompile-unit` skill in `.claude/skills/`),
