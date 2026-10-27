@@ -188,7 +188,7 @@ protected:
 public:
     static void CheckForInputChange();
     static CHID *GetInstance() { return m_pInstance[currentInstanceIndex]; }
-    static const char *GetMappingName(HIDMapping Mapping);
+    static const char *GetMappingName(HIDMapping Mapping) { return m_MappingPairs[Mapping].m_szMapping; }
     static HIDMapping GetMappingByName(const char *pszMapping);
     static bool Implements(HIDMapping Mapping);
     static bool Replaces(HIDMapping Mapping);
