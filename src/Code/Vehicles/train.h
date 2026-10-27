@@ -1,13 +1,39 @@
-// Partial: declarations are added as decompiled units need them.
 #pragma once
 
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
+#include "DamageMgr.h"
 #include "Vehicle.h"
 #include "door.h"
+#include "../../RWMBR/SDK/src/baframe.h"
 
 class CPed;
+class CTrain;
+class CTrainNode;
 class CVector;
+
+class CTrainNode
+{
+    Int16 CoorX;
+    Int16 CoorY;
+    Int16 CoorZ;
+    UInt16 LengthFromStart;
+    uint8 lighting;
+    bool bLightingHasBeenCalculated;
+
+public:
+    CTrainNode() { bLightingHasBeenCalculated = false; }
+    void SetCoorsX(float Coor) { CoorX = (Int16)(Coor * 8.0f); }
+    void SetCoorsY(float Coor) { CoorY = (Int16)(Coor * 8.0f); }
+    void SetCoorsZ(float Coor) { CoorZ = (Int16)(Coor * 8.0f); }
+    float GetCoorsX() { return CoorX / 8.0f; }
+    float GetCoorsY() { return CoorY / 8.0f; }
+    float GetCoorsZ() { return CoorZ / 8.0f; }
+    CVector GetCoors() { return CVector(GetCoorsX(), GetCoorsY(), GetCoorsZ()); }
+    void SetLengthFromStart(float Length) { LengthFromStart = (UInt16)(Length * 3.0f); }
+    float GetLengthFromStart() { return LengthFromStart / 3.0f; }
+    uint8 GetLightingFromCollision();
+};
 
 class CTrain : public CVehicle
 {
@@ -45,12 +71,64 @@ public:
     CTrain *pLinkedToBackward;
     CDoor Door[6];
     RwFrame *m_aTrainNodes[17];
-
+    static CVector aStationCoors[6];
+    static bool bHelpToSetStations;
+    static bool bDisableRandomTrains;
+    static Int32 GenTrain_Status;
+    static Int32 GenTrain_GenerationNode;
+    static bool GenTrain_Direction;
+    static UInt32 GenTrain_TrainConfig;
+    static Int32 GenTrain_Track;
+    void AddPassenger(CPed *pPed);
+    void RemovePassenger(CPed *pPed);
+    void RemoveRandomPassenger();
+    void AddNearbyPedAsRandomPassenger();
     CTrain(int, UInt8);
-    void FindPositionOnTrackFromCoors();
+    virtual ~CTrain();  // vtable 0
+    virtual void ProcessControl();  // vtable 11
+    virtual void PreRender();  // vtable 18
+    virtual void Render();  // vtable 19
+    virtual void SetModelIndex(uint32 index);  // vtable 6
+    bool IsInTunnel();
+    static void ReadAndInterpretTrackFile(char *pFileName, CTrainNode **ppTrackNodes, Int32 *pNumTrackNodes,
+                                          float *pTotalLengthOfTrack, Int32 TrackType);
+    static void InitTrains();
+    static void Shutdown();
+    static void UpdateTrains();
+    static void DisableRandomTrains(bool bDisable);
+    static void CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 TrainConfig, CTrain **ppEngine,
+                                   CTrain **ppLastCarriage, Int32 Node, Int32 TrackType, bool bIsMissionTrain);
+    static void RemoveMissionTrains();
+    static void ReleaseMissionTrains();
+    static void ReleaseOneMissionTrain(CTrain *pEngine);
+    static void RemoveOneMissionTrain(CTrain *pEngine);
+    static void RemoveAllTrains();
+    static void SetTrainSpeed(CTrain *pTrain, float NewSpeed);
+    static void SetTrainCruiseSpeed(CTrain *pTrain, float NewSpeed);
+    static CTrain *FindCaboose(CTrain *pEngine);
+    static CTrain *FindEngine(CTrain *pEngine);
+    static CTrain *FindCarriage(CTrain *pEngine, UInt8 CarriageNumber);
+    static void FindCoorsFromPositionOnTrack(float Position, Int32 Track, CVector *pCoors);
+    static Int32 FindClosestTrackNode(CVector Coors, Int32 *pTrackType);
     static CTrain *FindNearestTrain(CVector Coors, bool bOnlyEngine);
+    static void SetNewTrainPosition(CTrain *pEngine, CVector NewCoors);
     static bool IsNextStationAllowed(CTrain *pTrain);
     static void SkipToNextAllowedStation(CTrain *pTrain);
+    static void FindNextStationPositionInDirection(bool bDir, float PosOnTrack, float *pResultPosOnTrack,
+                                                   Int32 *pStation);
+    void OpenTrainDoor(float timeRatio);
+    CVector GetNearestDoor(CVector);
+    bool FindMaximumSpeedToStopAtStations(float *pMaxSpeed);
+    Int32 FindNumCarriagesPulled();
+    void FindPositionOnTrackFromCoors();
+    virtual void Teleport(CVector NewCoors, Bool8 bClearOrientation);  // vtable 15
+    bool FindSideStationIsOn();
+    static void DoTrainGenerationAndRemoval();
+    virtual bool IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset);  // vtable 46
+    virtual void OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio,
+                          bool bPlaySoundSample);  // vtable 28
+    virtual float GetDooorAngleOpenRatio(const eDoors DoorId) const;  // vtable 30
+    virtual float GetDooorAngleOpenRatio(uint32 iDoorIndex) const;  // vtable 35
 };
 
 void MarkSurroundingEntitiesForCollisionWithTrain(CVector CenterPoint, float Size, CEntity *pException,
