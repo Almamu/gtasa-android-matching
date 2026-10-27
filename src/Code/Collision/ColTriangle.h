@@ -47,7 +47,7 @@ public:
     void GetNormal(CVector &normal) const { normal = m_compressedNormal; }
     float GetNormalX() const;
     float GetNormalY() const;
-    float GetNormalZ() const;
+    float GetNormalZ() const { return m_compressedNormal.z; }
     float GetNormalOffset() const;
 };
 
