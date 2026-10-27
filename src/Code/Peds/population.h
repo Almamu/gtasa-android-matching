@@ -171,3 +171,34 @@ inline Int32 CPopulation::GetNumPedsInGroup(Int32 PedGroup, Int32 WorldZone)
 {
     return m_nNumPedsInGroup[m_TranslationArray[PedGroup][WorldZone]];
 }
+
+// the bodies are from their inlined copies (CPopulation::LoadPedGroups, LoadCarGroups)
+inline void CPopulation::SetPedGroupPed(Int32 TotalPedGroup, Int32 PedWithinGroup, Int32 MI)
+{
+    m_PedGroups[TotalPedGroup][PedWithinGroup] = MI;
+}
+
+inline void CPopulation::SetPedGroupPedIsEmpty(Int32 TotalPedGroup, Int32 PedWithinGroup)
+{
+    m_PedGroups[TotalPedGroup][PedWithinGroup] = 2000;
+}
+
+inline void CPopulation::SetCarGroupCar(Int32 CarGroup, Int32 CarWithinGroup, Int32 MI)
+{
+    m_CarGroups[CarGroup][CarWithinGroup] = MI;
+}
+
+inline void CPopulation::SetCarGroupCarIsEmpty(Int32 CarGroup, Int32 CarWithinGroup)
+{
+    m_CarGroups[CarGroup][CarWithinGroup] = 2000;
+}
+
+inline void CPopulation::SetNumPedsInGroup(Int32 TotalPedGroup, Int32 Num)
+{
+    m_nNumPedsInGroup[TotalPedGroup] = Num;
+}
+
+inline void CPopulation::SetNumCarsInGroup(Int32 CarGroup, Int32 Num)
+{
+    m_nNumCarsInGroup[CarGroup] = Num;
+}

@@ -32,6 +32,8 @@ enum eBlipDisplay
 class CRadar
 {
 public:
+    static void Initialise();
+    static void LoadTextures();
     static void RemoveRadarSections();
     static void ClearBlip(Int32 BlipIndex);
     static int32 GetActualBlipArrayIndex(int32 Index);

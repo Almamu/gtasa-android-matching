@@ -33,6 +33,7 @@ class CVehicle;
 class CStats
 {
 public:
+    static void Init();
     static float StatReactionValue[59];
     static Int32 FavoriteRadioStationList[14];
     static void UpdateRespectStat(bool8 reset);

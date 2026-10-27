@@ -19,6 +19,7 @@ class CVector;
 class CCollision
 {
 public:
+    static void Init();
     static float DistToMathematicalLine2D(float LineStartX, float LineStartY, float LineDirX, float LineDirY,
                                           float PointX, float PointY);
     static bool Test2DLineAgainst2DLine(float Start1X, float Start1Y, float Delta1X, float Delta1Y, float Start2X,

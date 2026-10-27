@@ -11,6 +11,7 @@ class CVehicle;
 class CCarCtrl
 {
 public:
+    static void Init();
     static int32 NumRandomCars;
     static int32 NumLawEnforcerCars;
     static int32 NumMissionCars;

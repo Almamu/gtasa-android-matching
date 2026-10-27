@@ -8,6 +8,9 @@
 #include "../../RWMBR/SDK/world/baworld.h"
 
 // defined in lights.cpp; that this header declares them is unconfirmed
+extern RpLight *pAmbient;
+extern RpLight *pDirect;
+extern RpLight *pExtraDirectionals[3];
 extern RwRGBAReal AmbientLightColourForFrame;
 extern RwRGBAReal AmbientLightColourForFrame_PedsCarsAndObjects;
 extern RwRGBAReal DirectionalLightColourForFrame;

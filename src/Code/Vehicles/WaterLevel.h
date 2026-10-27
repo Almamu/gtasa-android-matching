@@ -24,6 +24,7 @@ enum eBeachToy
 class CWaterLevel
 {
 public:
+    static void WaterLevelInitialise();
     struct waterFog
     {
         int16 minX[70];
