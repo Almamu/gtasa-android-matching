@@ -65,6 +65,8 @@ private:
     RwSphere m_ClumpWorldBoundingSphere;
     // CRealTimeShadowManager::Update hands out the cameras (not in the DWARF: friends never are)
     friend class CRealTimeShadowManager;
+    // CShadows::RenderStoredShadows reads the world bounding sphere's radius directly
+    friend class CShadows;
 public:
     CRealTimeShadow();
     ~CRealTimeShadow();

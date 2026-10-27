@@ -1,17 +1,17 @@
-// Work in progress: 25 of the 35 functions drafted so far match. Left:
-// - Not drafted: StoreShadowForVehicle (1964 bytes), RenderStoredShadows (1652), CastShadowEntityXY (5776) and
-//   CastShadowEntityXYZ (1800; inline in the original, a COMDAT copy).
-// - CastShadowSectorList and CastPlayerShadowSectorList (428 against 412): the original doesn't pass XMin..YMax to
-//   CastShadowEntityXY (r1-r3 and [sp] aren't set up), so the callee doesn't use them and clang dropped the dead
-//   arguments; they should match once CastShadowEntityXY is defined here.
-// - StoreShadowToBeRendered (the full one, same size): the original merges the OnWater and bIsPlayer bitfield stores as
-//   (OnWater | bIsPlayer << 2) | (old & 0xfa); ours ORs them one at a time, in either statement order. The
-//   texture-type overload inlines it, and its literal pool order differs too.
-// - StoreStaticShadow (784 against 780): ours tests DistSqr against MaxDist^2 before the MaxDist != 0 test.
-// - GeneratePolysForStaticShadow, GunShotSetsOilOnFire, UpdatePermanentShadows: the original's size; the floor calls'
-//   and struct copies' scheduling, and register shuffles around the shared StoreStaticShadow call.
+// Work in progress: 29 of the unit's 39 functions match (all but CastShadowEntityXYZ are drafted). Left:
+// - CastShadowEntityXYZ (1800 bytes; inline in the original, a COMDAT copy): not drafted. It needs CShadowCamera,
+//   ProjectionParam and the IntersectEntityRenderTriangleCB callback; and once it's defined here clang may inline it
+//   into CastRealTimeShadowSectorList (which matches now) where the original calls it.
+// - CastShadowEntityXY (5552 against 5776): drafted from the binary (the three Sutherland-Hodgman passes against the
+//   triangle's edges, the plane z, the transform back, the poly bunch or the immediate render).
+// - StoreShadowForVehicle (1904 against 1964): matches up to the bIsPlayerVehicle test; the speed test and the two
+//   inlined StoreShadowToBeRendered copies are laid out differently.
+// - RenderStoredShadows (the original's size): register allocation and the order of the hoisted GOT loads.
 // - RenderStaticShadows (1644 against 1640): the original keeps ShadowIndexList's address in r8 from the start.
-// - RenderExtraPlayerShadows (964 against 940): GOT loads are hoisted differently.
+// - RenderExtraPlayerShadows (964 against 940): ours hoists one more global load.
+// - StoreStaticShadow (784 against 780): ours tests DistSqr against MaxDist^2 before the MaxDist != 0 test.
+// - GeneratePolysForStaticShadow, GunShotSetsOilOnFire, UpdatePermanentShadows: the original's size; scheduling of
+//   the floor calls and struct copies, and register shuffles around the shared StoreStaticShadow call.
 #include "Shadows.h"
 #include "RealTimeShadow.h"
 #include "color.h"
@@ -20,6 +20,7 @@
 #include "pointlights.h"
 #include "weather.h"
 #include "../Animation/CutsceneMgr.h"
+#include "../Collision/ColPoint.h"
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
 #include "../Core/Camera.h"
@@ -287,6 +288,140 @@ void CStaticShadow::Free()
     ID = 0;
 }
 
+void CShadows::RenderStoredShadows(bool renderAdditive)
+{
+    CVector ShadowPos;
+    CColPoint TestColPoint;
+    UInt8 lightingMult;
+
+    RenderBuffer::ClearRenderBuffer();
+
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSet((RwRenderState)30, (void *)0);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
+    for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
+        asShadowsStored[ShadowNum].bRendered = false;
+
+    const bool useFullAlpha = MobileSettings::Get(MS_Shadows) == 2 && CGame::currArea == 0 && !renderAdditive;
+
+    for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
+    {
+        if (asShadowsStored[ShadowNum].bRendered)
+            continue;
+
+        RwTexture *tex = asShadowsStored[ShadowNum].pTex;
+        const bool isAdditive = asShadowsStored[ShadowNum].Type == SHAD_TYPE_ADDITIVE || tex == gpBloodPoolTex ||
+                                tex == gpShadowHeadLightsTex || tex == gpShadowHeadLightsTex2 ||
+                                tex == gpShadowExplosionTex;
+        SetRenderModeForShadowType(asShadowsStored[ShadowNum].Type);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(tex));
+        RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+        const bool skipDraw = renderAdditive != isAdditive;
+
+        for (int32 RenderShadowNum = ShadowNum; RenderShadowNum < ShadowsStoredToBeRendered; RenderShadowNum++)
+        {
+            if (asShadowsStored[ShadowNum].Type != asShadowsStored[RenderShadowNum].Type ||
+                asShadowsStored[ShadowNum].pTex != asShadowsStored[RenderShadowNum].pTex)
+                continue;
+
+            if (!skipDraw)
+            {
+                float MaxDeltaX = CMaths::Abs(asShadowsStored[RenderShadowNum].ForwardX) +
+                                  CMaths::Abs(asShadowsStored[RenderShadowNum].SideX);
+                float MaxDeltaY = CMaths::Abs(asShadowsStored[RenderShadowNum].ForwardY) +
+                                  CMaths::Abs(asShadowsStored[RenderShadowNum].SideY);
+                if (asShadowsStored[RenderShadowNum].pRealTimeShadow)
+                {
+                    MaxDeltaX += asShadowsStored[RenderShadowNum].pRealTimeShadow->m_ClumpWorldBoundingSphere.radius;
+                    MaxDeltaY += asShadowsStored[RenderShadowNum].pRealTimeShadow->m_ClumpWorldBoundingSphere.radius;
+                }
+
+                ShadowPos = asShadowsStored[RenderShadowNum].Coors;
+
+                float XMin = ShadowPos.x - MaxDeltaX;
+                float XMax = ShadowPos.x + MaxDeltaX;
+                float YMin = ShadowPos.y - MaxDeltaY;
+                float YMax = ShadowPos.y + MaxDeltaY;
+
+                int32 nLeft = MAX((int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
+                int32 nBottom = MAX((int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
+                int32 nRight = MIN((int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
+                int32 nTop = MIN((int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
+
+                CWorld::AdvanceCurrentScanCode();
+
+                CStoredShadow *pShadow = &asShadowsStored[RenderShadowNum];
+                UInt16 Brightness;
+                UInt8 Red, Green, Blue;
+                if (useFullAlpha)
+                {
+                    Brightness = 255;
+                    Red = 255;
+                    Green = 255;
+                    Blue = 255;
+                }
+                else
+                {
+                    Brightness = pShadow->Brightness;
+                    Red = pShadow->Red;
+                    Green = pShadow->Green;
+                    Blue = pShadow->Blue;
+                }
+                if (pShadow->pRealTimeShadow && MobileSettings::Get(MS_Shadows) == 2)
+                    Brightness = Brightness * pShadow->pRealTimeShadow->m_fadeVal / 100;
+
+                for (int32 LoopY = nBottom; LoopY <= nTop; LoopY++)
+                {
+                    for (int32 LoopX = nLeft; LoopX <= nRight; LoopX++)
+                    {
+                        CSector &sector = CWorld::GetSector(LoopX, LoopY);
+                        if (pShadow->pRealTimeShadow)
+                        {
+                            CastRealTimeShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax,
+                                                         &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
+                                                         pShadow->SideX, pShadow->SideY, Brightness, Red, Green, Blue,
+                                                         pShadow->ShadowDepth, pShadow->TextureScale, NULL,
+                                                         pShadow->pRealTimeShadow, &lightingMult);
+                        }
+                        else if (pShadow->bIsPlayer)
+                        {
+                            CastPlayerShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax,
+                                                       &ShadowPos, pShadow->ForwardX, pShadow->ForwardY, pShadow->SideX,
+                                                       pShadow->SideY, Brightness, Red, Green, Blue,
+                                                       pShadow->ShadowDepth, pShadow->TextureScale, NULL, &lightingMult,
+                                                       pShadow->Type);
+                        }
+                        else
+                        {
+                            CastShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax, &ShadowPos,
+                                                 pShadow->ForwardX, pShadow->ForwardY, pShadow->SideX, pShadow->SideY,
+                                                 Brightness, Red, Green, Blue, pShadow->ShadowDepth,
+                                                 pShadow->TextureScale, NULL, &lightingMult, pShadow->Type);
+                        }
+                    }
+                }
+            }
+            asShadowsStored[RenderShadowNum].bRendered = true;
+        }
+        RenderBuffer::RenderStuffInBuffer();
+    }
+
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+
+    if (renderAdditive)
+        ShadowsStoredToBeRendered = 0;
+}
+
 void CShadows::RenderStaticShadows(bool renderAdditive)
 {
     RenderBuffer::ClearRenderBuffer();
@@ -396,6 +531,12 @@ void CShadows::StoreShadowToBeRendered(UInt8 Type, CVector *pCoors, float Forwar
 {
     switch (Type)
     {
+    // FAKEMATCH (#568): the line table has case 6 last (line 535, after case 5 on 532); only written first does its literal
+    // pool entries come last, as in the original
+    case 6:
+        StoreShadowToBeRendered(SHAD_TYPE_DARK, gpBloodPoolTex, pCoors, ForwardX, ForwardY, SideX, SideY, Brightness,
+                                Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
+        break;
     case 1:
         StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowCarTex, pCoors, ForwardX, ForwardY, SideX, SideY, Brightness,
                                 Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
@@ -416,10 +557,6 @@ void CShadows::StoreShadowToBeRendered(UInt8 Type, CVector *pCoors, float Forwar
         StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowHeadLightsTex, pCoors, ForwardX, ForwardY, SideX, SideY,
                                 Brightness, Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
         break;
-    case 6:
-        StoreShadowToBeRendered(SHAD_TYPE_DARK, gpBloodPoolTex, pCoors, ForwardX, ForwardY, SideX, SideY, Brightness,
-                                Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
-        break;
     }
 }
 
@@ -431,23 +568,232 @@ void CShadows::StoreShadowToBeRendered(UInt8 Type, RwTexture *pTexture, CVector 
     if (ShadowsStoredToBeRendered >= 48)
         return;
 
-    asShadowsStored[ShadowsStoredToBeRendered].Type = Type;
-    asShadowsStored[ShadowsStoredToBeRendered].pTex = pTexture;
-    asShadowsStored[ShadowsStoredToBeRendered].Coors = *pCoors;
-    asShadowsStored[ShadowsStoredToBeRendered].ForwardX = ForwardX;
-    asShadowsStored[ShadowsStoredToBeRendered].ForwardY = ForwardY;
-    asShadowsStored[ShadowsStoredToBeRendered].SideX = SideX;
-    asShadowsStored[ShadowsStoredToBeRendered].SideY = SideY;
-    asShadowsStored[ShadowsStoredToBeRendered].Brightness = Brightness;
-    asShadowsStored[ShadowsStoredToBeRendered].Red = Red;
-    asShadowsStored[ShadowsStoredToBeRendered].Green = Green;
-    asShadowsStored[ShadowsStoredToBeRendered].Blue = Blue;
-    asShadowsStored[ShadowsStoredToBeRendered].ShadowDepth = ShadowDepth;
-    asShadowsStored[ShadowsStoredToBeRendered].bIsPlayer = bIsPlayer;
-    asShadowsStored[ShadowsStoredToBeRendered].OnWater = OnWater;
-    asShadowsStored[ShadowsStoredToBeRendered].TextureScale = TextureScale;
-    asShadowsStored[ShadowsStoredToBeRendered].pRealTimeShadow = pRealTimeShadow;
+    CStoredShadow *pStoredShadow = &asShadowsStored[ShadowsStoredToBeRendered];
+    pStoredShadow->Type = Type;
+    pStoredShadow->pTex = pTexture;
+    pStoredShadow->Coors = *pCoors;
+    pStoredShadow->ForwardX = ForwardX;
+    pStoredShadow->ForwardY = ForwardY;
+    pStoredShadow->SideX = SideX;
+    pStoredShadow->SideY = SideY;
+    pStoredShadow->Brightness = Brightness;
+    pStoredShadow->Red = Red;
+    pStoredShadow->Green = Green;
+    pStoredShadow->Blue = Blue;
+    pStoredShadow->ShadowDepth = ShadowDepth;
+    pStoredShadow->bIsPlayer = bIsPlayer;
+    pStoredShadow->OnWater = OnWater;
+    pStoredShadow->TextureScale = TextureScale;
+    pStoredShadow->pRealTimeShadow = pRealTimeShadow;
     ShadowsStoredToBeRendered++;
+}
+
+// the model indices' names aren't in the headers
+void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleShadowType)
+{
+    RwTexture *pShadowTexture = gpShadowCarTex;
+
+    if (CTimeCycle::GetShadowStrength() == 0)
+        return;
+
+    float ShadowDepth;
+    CVector ShadowPos = pVehicle->GetPosition();
+    CVector CamPos = TheCamera.GetPosition();
+
+    float DistSqr =
+        (ShadowPos.x - CamPos.x) * (ShadowPos.x - CamPos.x) + (ShadowPos.y - CamPos.y) * (ShadowPos.y - CamPos.y);
+    if (CCutsceneMgr::IsCutsceneRunning())
+        DistSqr /= TheCamera.LODDistMultiplier * TheCamera.LODDistMultiplier * 4.0f;
+
+    float fMAX_SHADOW_DISTANCE;
+    switch (VehicleShadowType)
+    {
+    case VEHICLE_SHADOW_PLANE:
+    case VEHICLE_SHADOW_RCBARON:
+        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
+        break;
+    case VEHICLE_SHADOW_HELI:
+        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
+        break;
+    case VEHICLE_SHADOW_HUGEPLANE:
+        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 512.0f : 288.0f;
+        break;
+    default:
+        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f;
+        if (DistSqr >= fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
+            return;
+        if (UseAdvancedShadows(pVehicle->GetVehicleType()))
+        {
+            g_realTimeShadowMan.DoShadowThisFrame(pVehicle);
+            return;
+        }
+        break;
+    }
+
+    if (DistSqr >= fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
+        return;
+
+    const float Dist = CMaths::Sqrt(DistSqr);
+    Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
+    if (Dist >= fMAX_SHADOW_DISTANCE * 0.75f)
+        ShadowStrength =
+            ((Dist - fMAX_SHADOW_DISTANCE * 0.75f) / (fMAX_SHADOW_DISTANCE * -0.25f) + 1.0f) * ShadowStrength;
+
+    const uint32 ModelIndex = pVehicle->GetModelIndex();
+    CColModel *pColModel = &pVehicle->GetColModel();
+    float ShadowLength = pColModel->GetBoundBoxMax().y - pColModel->GetBoundBoxMin().y;
+    float ShadowWidth = pColModel->GetBoundBoxMax().x - pColModel->GetBoundBoxMin().x;
+    float DisplaceScale = 1.0f;
+
+    switch (ModelIndex)
+    {
+    case 448:
+    case 461:
+    case 462:
+    case 481:
+    case 509:
+    case 510:
+    case 521:
+    case 522:
+        ShadowLength *= 1.2f;
+        DisplaceScale = 0.05f;
+        break;
+    case 417:
+    case 425:
+    case 447:
+    case 469:
+    case 487:
+    case 497:
+        ShadowWidth *= 3.0f;
+        ShadowLength *= 1.4f;
+        DisplaceScale = 0.5f;
+        break;
+    case 463:
+    case 468:
+    case 523:
+        ShadowLength *= 1.5f;
+        DisplaceScale = 0.03f;
+        break;
+    case 465:
+    case 501:
+        ShadowWidth *= 2.0f;
+        ShadowLength *= 1.5f;
+        DisplaceScale = 0.2f;
+        break;
+    case 539:
+        return;
+    }
+
+    float Displace = (ShadowLength * 0.5f - pColModel->GetBoundBoxMax().y) * DisplaceScale;
+    ShadowPos.x -= pVehicle->GetMatrix().GetForward().x * Displace;
+    ShadowPos.y -= pVehicle->GetMatrix().GetForward().y * Displace;
+
+    ShadowDepth = 4.5f;
+    switch (VehicleShadowType)
+    {
+    case VEHICLE_SHADOW_CAR:
+        pShadowTexture = gpShadowCarTex;
+        break;
+    case VEHICLE_SHADOW_BIKE:
+    {
+        CBike *pBike = (CBike *)pVehicle;
+        const float _1_8_rad = 16.0f / PI;
+        float scale = CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad + 1.0f;
+        // status 4: the original's value; its name is unconfirmed
+        if (pVehicle->GetStatus() == 4)
+        {
+            float fZet = CMaths::Abs(pVehicle->GetMatrix().GetRight().z);
+            if (fZet > 0.6f)
+                scale = scale + fZet * 4.0f;
+        }
+        ShadowWidth *= scale;
+        pShadowTexture = gpShadowBikeTex;
+        break;
+    }
+    case VEHICLE_SHADOW_HELI:
+        pShadowTexture = gpShadowHeliTex;
+        if (FindPlayerVehicle(-1, false) == pVehicle)
+            ShadowDepth = 50.0f;
+        break;
+    case VEHICLE_SHADOW_PLANE:
+    case VEHICLE_SHADOW_HUGEPLANE:
+        ShadowStrength = CTimeCycle::GetShadowStrength();
+        pShadowTexture = gpShadowBaronTex;
+        if (FindPlayerVehicle(-1, false) == pVehicle)
+            ShadowDepth = 50.0f;
+        break;
+    case VEHICLE_SHADOW_RCBARON:
+        ShadowWidth *= 2.2f;
+        ShadowLength *= 1.5f;
+        pShadowTexture = gpShadowBaronTex;
+        break;
+    }
+
+    CVector2D ParamL(pVehicle->GetMatrix().GetForward());
+    CVector worldUpVec(0.0f, 0.0f, 1.0f);
+    CVector carRightVec = CrossProduct(pVehicle->GetMatrix().GetForward(), worldUpVec);
+    CVector2D ParamW(carRightVec);
+    float lengthParamW = ParamW.Magnitude();
+    if (lengthParamW < 0.5f)
+    {
+        ParamW.x = ParamW.x / lengthParamW * 0.5f;
+        ParamW.y = ParamW.y / lengthParamW * 0.5f;
+    }
+    if (pVehicle->GetMatrix().GetUp().z < 0.0f)
+    {
+        ParamW.x = -ParamW.x;
+        ParamW.y = -ParamW.y;
+    }
+
+    if (VehicleShadowType == VEHICLE_SHADOW_BIKE)
+    {
+        if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.6f)
+            ParamW = pVehicle->GetMatrix().GetUp();
+    }
+    else if (VehicleShadowType == VEHICLE_SHADOW_HELI)
+    {
+        if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.57f)
+            ParamW = pVehicle->GetMatrix().GetUp();
+        if (CMaths::Abs(pVehicle->GetMatrix().GetForward().z) > 0.57f)
+            ParamL = pVehicle->GetMatrix().GetUp();
+    }
+
+    bool bIsPlayerVehicle = pVehicle->m_nVehicleFlags.bIsRCVehicle || FindPlayerVehicle(-1, false) == pVehicle;
+
+    if (!bIsPlayerVehicle && pVehicle->m_vecMoveSpeed.Magnitude() * CTimer::GetTimeStep() <= 0.1f)
+    {
+        if (pVehicle->GetMatrix().GetUp().z > 0.0f)
+        {
+            StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
+                              ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
+                              ShadowWidth * 0.5f * ParamW.x, ShadowWidth * 0.5f * ParamW.y, ShadowStrength,
+                              ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f, false, 0.1f);
+        }
+        else
+        {
+            StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
+                              ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
+                              -(ShadowWidth * 0.5f * ParamW.x), -(ShadowWidth * 0.5f * ParamW.y), ShadowStrength,
+                              ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f, false, 0.1f);
+        }
+    }
+    else
+    {
+        if (pVehicle->GetMatrix().GetUp().z > 0.0f)
+        {
+            StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
+                                    ShadowLength * 0.5f * ParamL.y, ShadowWidth * 0.5f * ParamW.x,
+                                    ShadowWidth * 0.5f * ParamW.y, ShadowStrength, ShadowStrength, ShadowStrength,
+                                    ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL, bIsPlayerVehicle);
+        }
+        else
+        {
+            StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
+                                    ShadowLength * 0.5f * ParamL.y, -(ShadowWidth * 0.5f * ParamW.x),
+                                    -(ShadowWidth * 0.5f * ParamW.y), ShadowStrength, ShadowStrength, ShadowStrength,
+                                    ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL, bIsPlayerVehicle);
+        }
+    }
 }
 
 // the camera modes' names aren't confirmed (1 and 37)
@@ -777,6 +1123,410 @@ bool UseAdvancedShadows(Int32 Type)
 
 void CShadows::StoreShadowForTree(CEntity *pTree)
 {
+}
+
+void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, float XMax, float YMax, CVector *pShadowPos,
+                                  float ForwardX, float ForwardY, float SideX, float SideY, Int16 Brightness, UInt8 Red,
+                                  UInt8 Green, UInt8 Blue, float ShadowDepth, float TextureScale, CPolyBunch **ppBunch,
+                                  UInt8 *lightingMult, Int32 ShadowType)
+{
+    static CVector List[2][10];
+    static CVector Texture[2][10];
+    static CVector Points[4];
+    CVector *pToList, *pFromList, *pToTexture, *pFromTexture;
+    CVector Vtx1, Vtx2, Vtx3;
+    Int32 i, PointsOnToList, PointsOnFromList;
+    float DeltaX, DeltaY, Distance, OldDistance, Interp;
+    Int16 InOrOut, ToList, FromList;
+
+    CColModel *pColModel = &CModelInfo::GetColModel(pEntity->GetModelIndex());
+    CCollisionData *pColData = pColModel->GetCollisionData();
+    if (!pColData || pColData->m_nNoOfTriangles == 0)
+        return;
+
+    CCollision::CalculateTrianglePlanes(pColModel);
+
+    const float ForwardTX = ForwardX * pEntity->GetMatrix().GetRight().x + ForwardY * pEntity->GetMatrix().GetRight().y;
+    const float ForwardTY =
+        ForwardX * pEntity->GetMatrix().GetForward().x + ForwardY * pEntity->GetMatrix().GetForward().y;
+    const float SideTX = SideX * pEntity->GetMatrix().GetRight().x + SideY * pEntity->GetMatrix().GetRight().y;
+    const float SideTY = SideX * pEntity->GetMatrix().GetForward().x + SideY * pEntity->GetMatrix().GetForward().y;
+    const float BaseX = pShadowPos->x - pEntity->GetPosition().x;
+    const float BaseY = pShadowPos->y - pEntity->GetPosition().y;
+    const float BaseTX = BaseX * pEntity->GetMatrix().GetRight().x + BaseY * pEntity->GetMatrix().GetRight().y;
+    const float BaseTY = BaseX * pEntity->GetMatrix().GetForward().x + BaseY * pEntity->GetMatrix().GetForward().y;
+
+    Points[0].x = BaseTX + ForwardTX - SideTX;
+    Points[0].y = BaseTY + ForwardTY - SideTY;
+    Points[1].x = BaseTX + ForwardTX + SideTX;
+    Points[1].y = BaseTY + ForwardTY + SideTY;
+    Points[2].x = BaseTX - ForwardTX + SideTX;
+    Points[2].y = BaseTY - ForwardTY + SideTY;
+    Points[3].x = BaseTX - ForwardTX - SideTX;
+    Points[3].y = BaseTY - ForwardTY - SideTY;
+
+    const float ShadowZXFormed = pShadowPos->z - pEntity->GetPosition().z;
+
+    float MinTX = CMaths::Min(CMaths::Min(Points[0].x, Points[1].x), CMaths::Min(Points[2].x, Points[3].x));
+    float MaxTX = CMaths::Max(CMaths::Max(Points[0].x, Points[1].x), CMaths::Max(Points[2].x, Points[3].x));
+    float MinTY = CMaths::Min(CMaths::Min(Points[0].y, Points[1].y), CMaths::Min(Points[2].y, Points[3].y));
+    float MaxTY = CMaths::Max(CMaths::Max(Points[0].y, Points[1].y), CMaths::Max(Points[2].y, Points[3].y));
+
+    Int32 NumSect = 1;
+    if (pColData->m_useColModelSections)
+        NumSect = pColData->GetNoOfColModelSections();
+
+    for (i = 0; i < NumSect; i++)
+    {
+        bool bDoThisSegment = true;
+        Int32 StartTri, EndTri;
+        if (pColData->m_useColModelSections)
+        {
+            const CColModelSection &section = pColData->GetColModelSection(i);
+            if (MaxTX > section.bb.m_vecMin.x && MinTX < section.bb.m_vecMax.x && MaxTY > section.bb.m_vecMin.y &&
+                MinTY < section.bb.m_vecMax.y)
+            {
+                StartTri = section.startIndex;
+                EndTri = section.endIndex;
+            }
+            else
+                bDoThisSegment = false;
+        }
+        else
+        {
+            StartTri = 0;
+            EndTri = pColData->m_nNoOfTriangles - 1;
+        }
+
+        if (!bDoThisSegment)
+            continue;
+
+        for (int32 Tri = StartTri; Tri <= EndTri; Tri++)
+        {
+            if (CMaths::Abs(pColData->m_pTrianglePlaneArray[Tri].GetNormalZ()) <= 0.1f)
+                continue;
+
+            CColTriangle &tri = pColData->m_pTriangleArray[Tri];
+            pColData->GetTrianglePoint(Vtx1, tri.m_nIndex1);
+            pColData->GetTrianglePoint(Vtx2, tri.m_nIndex2);
+            pColData->GetTrianglePoint(Vtx3, tri.m_nIndex3);
+
+            if (Vtx1.x <= MinTX && Vtx2.x <= MinTX && Vtx3.x <= MinTX)
+                continue;
+            if (Vtx1.x >= MaxTX && Vtx2.x >= MaxTX && Vtx3.x >= MaxTX)
+                continue;
+            if (Vtx1.y <= MinTY && Vtx2.y <= MinTY && Vtx3.y <= MinTY)
+                continue;
+            if (Vtx1.y >= MaxTY && Vtx2.y >= MaxTY && Vtx3.y >= MaxTY)
+                continue;
+            if (Vtx1.z >= ShadowZXFormed && Vtx2.z >= ShadowZXFormed && Vtx3.z >= ShadowZXFormed)
+                continue;
+            if (Vtx1.z <= ShadowZXFormed - ShadowDepth && Vtx2.z <= ShadowZXFormed - ShadowDepth &&
+                Vtx3.z <= ShadowZXFormed - ShadowDepth)
+                continue;
+
+            FromList = 0;
+            ToList = 1;
+            pFromList = List[FromList];
+            pToList = List[ToList];
+            pFromTexture = Texture[FromList];
+            pToTexture = Texture[ToList];
+            pFromList[0].x = Points[0].x;
+            pFromList[0].y = Points[0].y;
+            pFromList[1].x = Points[1].x;
+            pFromList[1].y = Points[1].y;
+            pFromList[2].x = Points[2].x;
+            pFromList[2].y = Points[2].y;
+            pFromList[3].x = Points[3].x;
+            pFromList[3].y = Points[3].y;
+            pFromTexture[0].x = 0.0f;
+            pFromTexture[0].y = 0.0f;
+            pFromTexture[1].x = 1.0f;
+            pFromTexture[1].y = 0.0f;
+            pFromTexture[2].x = 1.0f;
+            pFromTexture[2].y = 1.0f;
+            pFromTexture[3].x = 0.0f;
+            pFromTexture[3].y = 1.0f;
+            PointsOnFromList = 4;
+
+            DeltaX = Vtx2.x - Vtx1.x;
+            DeltaY = Vtx2.y - Vtx1.y;
+            InOrOut = 0;
+            PointsOnToList = 0;
+            for (Int32 Point = 0; Point < PointsOnFromList; Point++)
+            {
+                Distance = (pFromList[Point].x - Vtx1.x) * DeltaY - (pFromList[Point].y - Vtx1.y) * DeltaX;
+                if (Distance > 0.0f)
+                {
+                    if (InOrOut == 2)
+                    {
+                        OldDistance =
+                            (pFromList[Point - 1].x - Vtx1.x) * DeltaY - (pFromList[Point - 1].y - Vtx1.y) * DeltaX;
+                        Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                        pToTexture[PointsOnToList].x =
+                            pFromTexture[Point].x * Interp + pFromTexture[Point - 1].x * (1.0f - Interp);
+                        pToList[PointsOnToList].x =
+                            pFromList[Point].x * Interp + pFromList[Point - 1].x * (1.0f - Interp);
+                        pToTexture[PointsOnToList].y =
+                            pFromTexture[Point].y * Interp + pFromTexture[Point - 1].y * (1.0f - Interp);
+                        pToList[PointsOnToList].y =
+                            pFromList[Point].y * Interp + pFromList[Point - 1].y * (1.0f - Interp);
+                        PointsOnToList++;
+                    }
+                    pToTexture[PointsOnToList].x = pFromTexture[Point].x;
+                    pToTexture[PointsOnToList].y = pFromTexture[Point].y;
+                    pToList[PointsOnToList].x = pFromList[Point].x;
+                    pToList[PointsOnToList].y = pFromList[Point].y;
+                    PointsOnToList++;
+                    InOrOut = 1;
+                }
+                else
+                {
+                    if (InOrOut == 1)
+                    {
+                        OldDistance =
+                            (pFromList[Point - 1].x - Vtx1.x) * DeltaY - (pFromList[Point - 1].y - Vtx1.y) * DeltaX;
+                        Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                        pToTexture[PointsOnToList].x =
+                            pFromTexture[Point].x * Interp + pFromTexture[Point - 1].x * (1.0f - Interp);
+                        pToList[PointsOnToList].x =
+                            pFromList[Point].x * Interp + pFromList[Point - 1].x * (1.0f - Interp);
+                        pToTexture[PointsOnToList].y =
+                            pFromTexture[Point].y * Interp + pFromTexture[Point - 1].y * (1.0f - Interp);
+                        pToList[PointsOnToList].y =
+                            pFromList[Point].y * Interp + pFromList[Point - 1].y * (1.0f - Interp);
+                        PointsOnToList++;
+                    }
+                    InOrOut = 2;
+                }
+            }
+            Distance = (pFromList[0].x - Vtx1.x) * DeltaY - (pFromList[0].y - Vtx1.y) * DeltaX;
+            if ((InOrOut == 2 && Distance > 0.0f) || (InOrOut == 1 && Distance <= 0.0f))
+            {
+                OldDistance = (pFromList[PointsOnFromList - 1].x - Vtx1.x) * DeltaY -
+                              (pFromList[PointsOnFromList - 1].y - Vtx1.y) * DeltaX;
+                Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                pToTexture[PointsOnToList].x =
+                    pFromTexture[0].x * Interp + pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp);
+                pToList[PointsOnToList].x =
+                    pFromList[0].x * Interp + pFromList[PointsOnFromList - 1].x * (1.0f - Interp);
+                pToTexture[PointsOnToList].y =
+                    pFromTexture[0].y * Interp + pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp);
+                pToList[PointsOnToList].y =
+                    pFromList[0].y * Interp + pFromList[PointsOnFromList - 1].y * (1.0f - Interp);
+                PointsOnToList++;
+            }
+
+            PointsOnFromList = PointsOnToList;
+            FromList = ToList;
+            ToList = 1 - ToList;
+            pFromList = List[FromList];
+            pToList = List[ToList];
+            pFromTexture = Texture[FromList];
+            pToTexture = Texture[ToList];
+
+            DeltaX = Vtx3.x - Vtx2.x;
+            DeltaY = Vtx3.y - Vtx2.y;
+            InOrOut = 0;
+            PointsOnToList = 0;
+            for (Int32 Point = 0; Point < PointsOnFromList; Point++)
+            {
+                Distance = (pFromList[Point].x - Vtx2.x) * DeltaY - (pFromList[Point].y - Vtx2.y) * DeltaX;
+                if (Distance > 0.0f)
+                {
+                    if (InOrOut == 2)
+                    {
+                        OldDistance =
+                            (pFromList[Point - 1].x - Vtx2.x) * DeltaY - (pFromList[Point - 1].y - Vtx2.y) * DeltaX;
+                        Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                        pToTexture[PointsOnToList].x =
+                            pFromTexture[Point].x * Interp + pFromTexture[Point - 1].x * (1.0f - Interp);
+                        pToList[PointsOnToList].x =
+                            pFromList[Point].x * Interp + pFromList[Point - 1].x * (1.0f - Interp);
+                        pToTexture[PointsOnToList].y =
+                            pFromTexture[Point].y * Interp + pFromTexture[Point - 1].y * (1.0f - Interp);
+                        pToList[PointsOnToList].y =
+                            pFromList[Point].y * Interp + pFromList[Point - 1].y * (1.0f - Interp);
+                        PointsOnToList++;
+                    }
+                    pToTexture[PointsOnToList].x = pFromTexture[Point].x;
+                    pToTexture[PointsOnToList].y = pFromTexture[Point].y;
+                    pToList[PointsOnToList].x = pFromList[Point].x;
+                    pToList[PointsOnToList].y = pFromList[Point].y;
+                    PointsOnToList++;
+                    InOrOut = 1;
+                }
+                else
+                {
+                    if (InOrOut == 1)
+                    {
+                        OldDistance =
+                            (pFromList[Point - 1].x - Vtx2.x) * DeltaY - (pFromList[Point - 1].y - Vtx2.y) * DeltaX;
+                        Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                        pToTexture[PointsOnToList].x =
+                            pFromTexture[Point].x * Interp + pFromTexture[Point - 1].x * (1.0f - Interp);
+                        pToList[PointsOnToList].x =
+                            pFromList[Point].x * Interp + pFromList[Point - 1].x * (1.0f - Interp);
+                        pToTexture[PointsOnToList].y =
+                            pFromTexture[Point].y * Interp + pFromTexture[Point - 1].y * (1.0f - Interp);
+                        pToList[PointsOnToList].y =
+                            pFromList[Point].y * Interp + pFromList[Point - 1].y * (1.0f - Interp);
+                        PointsOnToList++;
+                    }
+                    InOrOut = 2;
+                }
+            }
+            Distance = (pFromList[0].x - Vtx2.x) * DeltaY - (pFromList[0].y - Vtx2.y) * DeltaX;
+            if ((InOrOut == 2 && Distance > 0.0f) || (InOrOut == 1 && Distance <= 0.0f))
+            {
+                OldDistance = (pFromList[PointsOnFromList - 1].x - Vtx2.x) * DeltaY -
+                              (pFromList[PointsOnFromList - 1].y - Vtx2.y) * DeltaX;
+                Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                pToTexture[PointsOnToList].x =
+                    pFromTexture[0].x * Interp + pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp);
+                pToList[PointsOnToList].x =
+                    pFromList[0].x * Interp + pFromList[PointsOnFromList - 1].x * (1.0f - Interp);
+                pToTexture[PointsOnToList].y =
+                    pFromTexture[0].y * Interp + pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp);
+                pToList[PointsOnToList].y =
+                    pFromList[0].y * Interp + pFromList[PointsOnFromList - 1].y * (1.0f - Interp);
+                PointsOnToList++;
+            }
+
+            PointsOnFromList = PointsOnToList;
+            FromList = ToList;
+            ToList = 1 - ToList;
+            pFromList = List[FromList];
+            pToList = List[ToList];
+            pFromTexture = Texture[FromList];
+            pToTexture = Texture[ToList];
+
+            DeltaX = Vtx1.x - Vtx3.x;
+            DeltaY = Vtx1.y - Vtx3.y;
+            InOrOut = 0;
+            PointsOnToList = 0;
+            for (Int32 Point = 0; Point < PointsOnFromList; Point++)
+            {
+                Distance = (pFromList[Point].x - Vtx3.x) * DeltaY - (pFromList[Point].y - Vtx3.y) * DeltaX;
+                if (Distance > 0.0f)
+                {
+                    if (InOrOut == 2)
+                    {
+                        OldDistance =
+                            (pFromList[Point - 1].x - Vtx3.x) * DeltaY - (pFromList[Point - 1].y - Vtx3.y) * DeltaX;
+                        Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                        pToTexture[PointsOnToList].x =
+                            pFromTexture[Point].x * Interp + pFromTexture[Point - 1].x * (1.0f - Interp);
+                        pToList[PointsOnToList].x =
+                            pFromList[Point].x * Interp + pFromList[Point - 1].x * (1.0f - Interp);
+                        pToTexture[PointsOnToList].y =
+                            pFromTexture[Point].y * Interp + pFromTexture[Point - 1].y * (1.0f - Interp);
+                        pToList[PointsOnToList].y =
+                            pFromList[Point].y * Interp + pFromList[Point - 1].y * (1.0f - Interp);
+                        PointsOnToList++;
+                    }
+                    pToTexture[PointsOnToList].x = pFromTexture[Point].x;
+                    pToTexture[PointsOnToList].y = pFromTexture[Point].y;
+                    pToList[PointsOnToList].x = pFromList[Point].x;
+                    pToList[PointsOnToList].y = pFromList[Point].y;
+                    PointsOnToList++;
+                    InOrOut = 1;
+                }
+                else
+                {
+                    if (InOrOut == 1)
+                    {
+                        OldDistance =
+                            (pFromList[Point - 1].x - Vtx3.x) * DeltaY - (pFromList[Point - 1].y - Vtx3.y) * DeltaX;
+                        Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                        pToTexture[PointsOnToList].x =
+                            pFromTexture[Point].x * Interp + pFromTexture[Point - 1].x * (1.0f - Interp);
+                        pToList[PointsOnToList].x =
+                            pFromList[Point].x * Interp + pFromList[Point - 1].x * (1.0f - Interp);
+                        pToTexture[PointsOnToList].y =
+                            pFromTexture[Point].y * Interp + pFromTexture[Point - 1].y * (1.0f - Interp);
+                        pToList[PointsOnToList].y =
+                            pFromList[Point].y * Interp + pFromList[Point - 1].y * (1.0f - Interp);
+                        PointsOnToList++;
+                    }
+                    InOrOut = 2;
+                }
+            }
+            Distance = (pFromList[0].x - Vtx3.x) * DeltaY - (pFromList[0].y - Vtx3.y) * DeltaX;
+            if ((InOrOut == 2 && Distance > 0.0f) || (InOrOut == 1 && Distance <= 0.0f))
+            {
+                OldDistance = (pFromList[PointsOnFromList - 1].x - Vtx3.x) * DeltaY -
+                              (pFromList[PointsOnFromList - 1].y - Vtx3.y) * DeltaX;
+                Interp = CMaths::Abs(OldDistance) / (CMaths::Abs(Distance) + CMaths::Abs(OldDistance));
+                pToTexture[PointsOnToList].x =
+                    pFromTexture[0].x * Interp + pFromTexture[PointsOnFromList - 1].x * (1.0f - Interp);
+                pToList[PointsOnToList].x =
+                    pFromList[0].x * Interp + pFromList[PointsOnFromList - 1].x * (1.0f - Interp);
+                pToTexture[PointsOnToList].y =
+                    pFromTexture[0].y * Interp + pFromTexture[PointsOnFromList - 1].y * (1.0f - Interp);
+                pToList[PointsOnToList].y =
+                    pFromList[0].y * Interp + pFromList[PointsOnFromList - 1].y * (1.0f - Interp);
+                PointsOnToList++;
+            }
+
+            if (PointsOnToList < 3)
+                continue;
+
+            CVector normal;
+            pColData->m_pTrianglePlaneArray[Tri].GetNormal(normal);
+            const float NormOffSet = DotProduct(normal, Vtx1);
+            for (int32 C = 0; C < PointsOnToList; C++)
+                pToList[C].z = -(normal.x * pToList[C].x + normal.y * pToList[C].y - NormOffSet) / normal.z;
+
+            for (int32 C = 0; C < PointsOnToList; C++)
+            {
+                const float TempListX = pToList[C].x;
+                pToList[C].x = TempListX * pEntity->GetMatrix().GetRight().x +
+                               pToList[C].y * pEntity->GetMatrix().GetForward().x + pEntity->GetPosition().x;
+                pToList[C].y = TempListX * pEntity->GetMatrix().GetRight().y +
+                               pToList[C].y * pEntity->GetMatrix().GetForward().y + pEntity->GetPosition().y;
+                pToList[C].z = pEntity->GetPosition().z + pToList[C].z;
+            }
+
+            *lightingMult = tri.m_nLighting;
+
+            if (ppBunch)
+            {
+                CPolyBunch *pOurBunch = pEmptyBunchList;
+                if (pOurBunch)
+                {
+                    pEmptyBunchList = pOurBunch->pNext;
+                    pOurBunch->pNext = *ppBunch;
+                    *ppBunch = pOurBunch;
+                    pOurBunch->NumPoints = PointsOnToList;
+                    for (int32 C = 0; C < PointsOnToList; C++)
+                    {
+                        pOurBunch->Coors[C] = pToList[C];
+                        pOurBunch->nTextureX[C] = pToTexture[C].x * 200.0f;
+                        pOurBunch->nTextureY[C] = pToTexture[C].y * 200.0f;
+                    }
+                }
+            }
+            else
+            {
+                RwIm3DVertex *pVertices;
+                RwImVertexIndex *pIndices;
+                RenderBuffer::StartStoring(PointsOnToList * 3 - 6, PointsOnToList, &pIndices, &pVertices);
+                uint8 colR, colG, colB;
+                AffectColourWithLighting(ShadowType, *lightingMult, Red, Green, Blue, &colR, &colG, &colB);
+                for (int32 C = 0; C < PointsOnToList; C++)
+                {
+                    RwIm3DVertexSetRGBA(&pVertices[C], colR, colG, colB, Brightness);
+                    RwIm3DVertexSetU(&pVertices[C], pToTexture[C].x * TextureScale);
+                    RwIm3DVertexSetV(&pVertices[C], pToTexture[C].y * TextureScale);
+                    RwIm3DVertexSetPos(&pVertices[C], pToList[C].x, pToList[C].y, pToList[C].z + 0.06f);
+                }
+                for (int32 C = 0; C < PointsOnToList * 3 - 6; C++)
+                    pIndices[C] = ShadowIndexList[C];
+                RenderBuffer::StopStoring();
+            }
+        }
+    }
 }
 
 void CShadows::UpdateStaticShadows()
