@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string.h>
+
 #include "../../OSWrapper/OS_BASE/LIB/LIBArray.h"
 #include "../../OSWrapper/OS_BASE/OS/OSGamepad.h"
 
@@ -135,7 +137,11 @@ struct MappingPair
     HIDMapping m_Mapping;
     char m_szMapping[128];
     MappingPair();
-    MappingPair(HIDMapping, const char *);
+    MappingPair(HIDMapping Mapping, const char *pszMapping)
+    {
+        m_Mapping = Mapping;
+        strcpy(m_szMapping, pszMapping);
+    }
 };
 
 class CHID
@@ -157,26 +163,31 @@ private:
     virtual bool InternalIsPressed(HIDMapping, float *) = 0;  // vtable 4
     virtual bool InternalIsReleased(HIDMapping) = 0;  // vtable 5
     virtual HIDInputType InternalGetInputType() = 0;  // vtable 6
-    virtual void InternalCacheAnalogValues(unsigned int gamepadIndex);  // vtable 7
+    virtual void InternalCacheAnalogValues(unsigned int gamepadIndex) {}  // vtable 7
     virtual void InternalDrawHelpIcon(const char *pszCharacters, HIDMapping Mapping, float fX, float fY, float fHeight,
-                                      int nAlpha, bool bNegated);  // vtable 8
+                                      int nAlpha, bool bNegated)
+    {
+    }  // vtable 8
     virtual CSprite2d *InternalGetHelpSprite(const char *pszCharacters, HIDMapping Mapping, CVector2D *pvecUVLeftTop,
-                                             CVector2D *pvecUVRightBottom);  // vtable 9
-    virtual bool InternalIsReleasedPositive(HIDMapping Mapping);  // vtable 10
-    virtual bool InternalIsReleasedNegative(HIDMapping Mapping);  // vtable 11
-    virtual bool InternalIsPressedPositive(HIDMapping Mapping);  // vtable 12
-    virtual bool InternalIsPressedNegative(HIDMapping Mapping);  // vtable 13
-    virtual bool InternalMappingIsAnalog(HIDMapping Mapping);  // vtable 14
-    virtual float InternalGetMappingWeight(HIDMapping Mapping);  // vtable 15
-    virtual void InternalFlushQueuedText();  // vtable 16
-    virtual void InternalRemoveQueuedText();  // vtable 17
-    virtual void InternalUpdate();  // vtable 18
+                                             CVector2D *pvecUVRightBottom)
+    {
+        return NULL;
+    }  // vtable 9
+    virtual bool InternalIsReleasedPositive(HIDMapping Mapping) { return false; }  // vtable 10
+    virtual bool InternalIsReleasedNegative(HIDMapping Mapping) { return false; }  // vtable 11
+    virtual bool InternalIsPressedPositive(HIDMapping Mapping) { return false; }  // vtable 12
+    virtual bool InternalIsPressedNegative(HIDMapping Mapping) { return false; }  // vtable 13
+    virtual bool InternalMappingIsAnalog(HIDMapping Mapping) { return false; }  // vtable 14
+    virtual float InternalGetMappingWeight(HIDMapping Mapping) { return 1.0f; }  // vtable 15
+    virtual void InternalFlushQueuedText() {}  // vtable 16
+    virtual void InternalRemoveQueuedText() {}  // vtable 17
+    virtual void InternalUpdate() {}  // vtable 18
 protected:
     CHID();
     virtual ~CHID() {}  // vtable 0
 public:
     static void CheckForInputChange();
-    static CHID *GetInstance();
+    static CHID *GetInstance() { return m_pInstance[currentInstanceIndex]; }
     static const char *GetMappingName(HIDMapping Mapping);
     static HIDMapping GetMappingByName(const char *pszMapping);
     static bool Implements(HIDMapping Mapping);
