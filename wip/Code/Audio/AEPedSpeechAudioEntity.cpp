@@ -1,16 +1,13 @@
-// Work in progress: 62 of 73 functions match (the whole unit is drafted, with its data). Left:
-// - AddSayEvent (ours 1444 bytes, the original 1464) and CAEPedlessSpeechAudioEntity::AddSayEvent (616 against 608):
-//   block layout of the early checks and the inlined streaming/next-play-time helpers.
-// - AddScriptSayEvent (576 against 592): the original puts its return block at the very end (every check branches
-//   there with a .w branch); ours places it after the first check. Writing the body as one nested if didn't move it.
-// - GetCurrentCJMood (1036 against 628): ours fully unrolls the 8-member gang loop, the original keeps the loop
-//   (an int loop counter didn't change it).
-// - GetSoundAndBankIDs (896 against 908) and RequestPedConversation (608 against 616): not compared in detail.
-// - ReservePedConversationSpeechSlots (232 against 228): register allocation of the two-slot search; permuting the
-//   final stores didn't help.
-// - SetUpConversation and StopCurrentSpeech: the original's size, scheduling of the slot stores.
-// - DisablePedSpeech and DisablePedSpeechForScriptSpeech only differ in their tail branch to StopCurrentSpeech,
-//   which follows the layout above.
+// Work in progress: 69 of 73 functions match (the whole unit is drafted, with its data). Left:
+// - RequestPedConversation (ours 608 bytes, the original 616): the failures of the inlined
+//   ReservePedConversationSpeechSlots branch to the success path's return block in ours; the original branches back
+//   to the early `return false` block (two .w branches). Writing the success path inside the if, merging the
+//   distance checks or `== false` didn't change it.
+// - DisablePedSpeech and DisablePedSpeechForScriptSpeech: only their tail branch to StopCurrentSpeech differs, by
+//   RequestPedConversation's 8 bytes; they follow once it matches.
+// - AddSayEvent: the original's size; the original lays the shared `return -1` block out right after the GameState
+//   test, ours at the end. Merging the widescreen and GameState tests or inverting the latter didn't move it. Once
+//   RequestPedConversation matches, it can go in config/nonmatching.csv.
 #include <string.h>
 #include "AEPedSpeechAudioEntity.h"
 #include "AEAudioHardware.h"
@@ -130,7 +127,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     if (!CAEAudioUtility::ResolveProbability(Probability) || AudioEvent != 52)
         return -1;
 
-    if (!OverideSilence && m_bSpeechDisabled)
+    if (m_bSpeechDisabled && !OverideSilence)
         return -1;
 
     if (IsGlobalContextPain(GlobalSpeechContext) || IsGlobalContextImportantForInterupting(GlobalSpeechContext))
@@ -205,7 +202,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     CPed *pPed = (CPed *)m_pGameEntity;
     if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
     {
-        if (CAEAudioUtility::FindVehicleOfPlayer() == pPed->m_pMyVehicle)
+        if (pPed->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
         {
             if (GlobalSpeechContext != 337)
                 m_bFrontEnd = true;
@@ -243,7 +240,7 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
         if (TheCamera.m_WideScreenOn)
             return;
 
-        if (!OverideSilence && m_bSpeechDisabled)
+        if (m_bSpeechDisabled && !OverideSilence)
             return;
 
         if (m_bPlayingSpeech)
@@ -276,7 +273,7 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent, tAudioEv
         CPed *pPed = (CPed *)m_pGameEntity;
         if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
         {
-            if (CAEAudioUtility::FindVehicleOfPlayer() == pPed->m_pMyVehicle)
+            if (pPed->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
                 m_bFrontEnd = true;
         }
 
@@ -399,32 +396,35 @@ void CAEPedSpeechAudioEntity::Reset()
 
 Bool8 CAEPedSpeechAudioEntity::ReservePedConversationSpeechSlots()
 {
-    Int16 FreeSlot1 = -1;
-    Int16 FreeSlot2 = -1;
+    // FAKEMATCH (#532): i declared first (the DWARF has FirstFreeSlot, SecondFreeSlot, i); in the DWARF's order the two
+    // slots get each other's registers
+    Int16 i;
+    Int16 FirstFreeSlot = -1;
+    Int16 SecondFreeSlot = -1;
 
-    for (Int16 i = 0; i < 5; i++)
+    for (i = 0; i < 5; i++)
     {
         if (s_PedSpeechSlots[i].GetInUse() == 0)
         {
-            if (FreeSlot1 == -1)
-                FreeSlot1 = i;
+            if (FirstFreeSlot == -1)
+                FirstFreeSlot = i;
             else
             {
-                FreeSlot2 = i;
+                SecondFreeSlot = i;
                 break;
             }
         }
     }
 
-    if (FreeSlot1 == -1 || FreeSlot2 == -1)
+    if (FirstFreeSlot == -1 || SecondFreeSlot == -1)
         return false;
 
-    s_PedSpeechSlots[FreeSlot1].SetReservedForPedConversation(true);
-    s_PedSpeechSlots[FreeSlot2].SetReservedForPedConversation(true);
-    s_PedSpeechSlots[FreeSlot1].SetInUse(4);
-    s_PedSpeechSlots[FreeSlot2].SetInUse(4);
-    s_pConversationPedSlot1 = FreeSlot1;
-    s_pConversationPedSlot2 = FreeSlot2;
+    s_PedSpeechSlots[FirstFreeSlot].SetReservedForPedConversation(true);
+    s_PedSpeechSlots[SecondFreeSlot].SetReservedForPedConversation(true);
+    s_PedSpeechSlots[FirstFreeSlot].SetInUse(4);
+    s_PedSpeechSlots[SecondFreeSlot].SetInUse(4);
+    s_pConversationPedSlot1 = FirstFreeSlot;
+    s_pConversationPedSlot2 = SecondFreeSlot;
     return true;
 }
 
@@ -631,15 +631,15 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
         s_ConversationLength = 3;
 
         i = CAEAudioUtility::GetRandomNumberInRange(0, 1);
-        if (i == 0)
-        {
-            s_Conversation[1][0] = 170;
-            s_Conversation[1][1] = 161;
-        }
-        else
+        if (i != 0)
         {
             s_Conversation[1][0] = 171;
             s_Conversation[1][1] = 162;
+        }
+        else
+        {
+            s_Conversation[1][0] = 170;
+            s_Conversation[1][1] = 161;
         }
 
         s_Conversation[2][0] = 169;
@@ -690,10 +690,10 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
         s_ConversationLength = 1;
 
         i = CAEAudioUtility::GetRandomNumberInRange(0, 1);
-        if (i == 0)
-            s_Conversation[1][0] = 170;
-        else
+        if (i != 0)
             s_Conversation[1][0] = 171;
+        else
+            s_Conversation[1][0] = 170;
 
         s_Conversation[1][1] = 164;
         break;
@@ -805,10 +805,14 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
             {
                 if (pMember->GetPedType() == PEDTYPE_GANG2)
                     bGangBanging = true;
-                else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 ||
-                          pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 ||
-                          pMember->m_PedSpeechAudioEntity.m_VoiceID == 26) &&
-                         pMember->m_PedSpeechAudioEntity.m_PedType == 3)
+                // FAKEMATCH (#533): each voice paired with the ped type, in this order (found by trying them); written as
+                // (37 || 32 || 26) && type == 3 the loop is cheap enough that clang fully unrolls it
+                else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 26 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3))
                     bGangBanging = true;
             }
         }
@@ -1299,7 +1303,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
         if (m_PedType == 2)
             PainVoice = 0;
         else
-            PainVoice = m_bFemale ? 1 : 2;
+            PainVoice = !m_bFemale ? 2 : 1;
 
         m_BankID = gPainVoiceToBankLookup[PainVoice];
         FirstID = gPainLookup[PedTypeSpecificSpeechContext][PainVoice][0];
@@ -1371,7 +1375,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
 
     Int16 RandomSoundID[20][2];
     Int16 nFirstTry = CAEAudioUtility::GetRandomNumberInRange(0, LastID - FirstID);
-    Int16 nMaxTries = (LastID - FirstID + 1 < 20) ? LastID - FirstID + 1 : 20;
+    Int16 nMaxTries = MIN(LastID + 1 - FirstID, 20);
     Int16 nOldestPhraseAge;
     Int16 nOldestPhrase;
 
@@ -1379,11 +1383,12 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(Int16 GlobalSpeechContext, Int
     Try = 0;
     while (Try < nMaxTries && RepeatedPhrase != 150)
     {
-        m_SoundID = FirstID + (nFirstTry + Try) % (LastID - FirstID + 1);
+        m_SoundID = FirstID + (Try + nFirstTry) % (LastID + 1 - FirstID);
         RandomSoundID[Try][0] = m_SoundID;
         for (RepeatedPhrase = 0; RepeatedPhrase < 150; RepeatedPhrase++)
         {
-            if (s_PhraseMemory[RepeatedPhrase][0] == m_SoundID && s_PhraseMemory[RepeatedPhrase][1] == m_BankID)
+            if (s_PhraseMemory[RepeatedPhrase][0] == m_SoundID && m_BankID == s_PhraseMemory[RepeatedPhrase][1])
+
             {
                 RandomSoundID[Try][1] = RepeatedPhrase;
                 break;
@@ -1889,14 +1894,21 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
     if (!CAEAudioUtility::ResolveProbability(Probability) || AudioEvent != 52)
         return -1;
 
-    if (!OverideSilence && m_bSpeechDisabled)
+    if (m_bSpeechDisabled && !OverideSilence)
         return -1;
 
     if (m_bPlayingSpeech)
         return -1;
 
-    if (GlobalSpeechContext < 173 || GlobalSpeechContext > 175)
+    switch (GlobalSpeechContext)
+    {
+    case 173:
+    case 174:
+    case 175:
+        break;
+    default:
         return -1;
+    }
 
     m_PedType = 4;
     m_VoiceID = 10;
