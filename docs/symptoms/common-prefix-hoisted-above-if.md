@@ -10,3 +10,8 @@ The reverse also happens: the original hoists more than ours. `FxEmitterBP_c::Re
 above `if (trailId == 2)` because both branches start by reading it (`CVector(prtPtr->m_pos) - ...` and
 `RwV3d prevPos = prtPtr->m_pos; prevPos.x -= ...`); with `prevPos.x = prtPtr->m_pos.x - ...` only `m_pos.x` was
 hoisted.
+
+The same for a load both branches start with: after `if (binListArray[tri->adjCount].head == tri)`, writing the
+then-branch as `head = binListArray[...].head->next` rather than `head = tri->next` keeps ours from loading
+`tri->next` above the compare; GVN only replaces `head` with `tri` after the hoisting had its chance
+(`TriStripMarkTriUsed`, `wip/RWMBR/SDK/world/bameshop.cpp`).
