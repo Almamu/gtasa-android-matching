@@ -325,8 +325,8 @@ class CPedGroupPlacer
 public:
     static const int ms_minGangSize;
     static const int ms_maxGangSize;
-    CPedGroupPlacer();
-    ~CPedGroupPlacer();
+    CPedGroupPlacer() {}
+    ~CPedGroupPlacer() {}
     bool PlaceGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
                     const int iDefaultTaskAllocatorType) const;
     static int ComputeRandomisedGangSize()
