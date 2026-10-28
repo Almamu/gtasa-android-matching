@@ -1,11 +1,11 @@
-// Work in progress (#96): every function is drafted except 11 cases of ProcessCommands1900To1999; 32 of the 39
-// function symbols in the compiled draft match. Left:
+// Work in progress (#96): every function and case is drafted; 32 of the 39 function symbols in the compiled draft
+// match. Left:
 // - ProcessCommands1800To1899: all 73 cases drafted, 9,156 bytes against 9,020; a first draft from each case's
 //   code (jump table plus the shared tail blocks), not compared in detail. Some field and inline choices are
 //   approximate (1808's engine flag, 1847's hold-task test, 1854/1855's search filters, 1858's throttle field).
-// - ProcessCommands1900To1999: 5,452 bytes against 6,676; cases 1969 (beat info), 1980, 1981, 1982 and
-//   1987-1990 (object quaternions) and 1997 (go-to-and-slide sequence) aren't drafted yet, and 1956 and 1963/1964
-//   are approximate.
+// - ProcessCommands1900To1999: 6,724 bytes against 6,676, not compared in detail. 1956 and 1963/1964 are
+//   approximate. 1969 keeps the beat offset in ActualIndex (the DWARF has no other local for it); 1987-1990 read the
+//   object/vehicle through GetAt, whose null check the original drops because the result is dereferenced at once.
 // - AddToSuppressedCarModelArray (same size) and AddToVehicleModelsBlockedByScript (184 against 212): the original
 //   threads the "found" exit of the free-slot search past the bFound test and stores through the slot pointer it
 //   already computed; 1842's inlined copy shows the same shape (lines 187-201). None of the loop shapes tried
@@ -83,6 +83,7 @@
 #include "../skeleton/skeleton.h"
 #include <string.h>
 #include <strings.h>
+#include "../Audio/AudioEngine.h"
 
 // defined in the save game code (no header declares it)
 extern "C" bool IsMissionLoad;
@@ -1455,6 +1456,10 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     float MinX, MinY, MinZ;
     float MaxX, MaxY, MaxZ;
     CQuaternion temp_quat;
+    tBeatInfo *pBeatInfo;
+    Int32 TimeTillNextBeat, TimeSinceLastBeat;
+    RwMatrix *pRwMatrix;
+    RwMatrix temp_matrix;
 
     switch (CurrCommand)
     {
@@ -1876,6 +1881,79 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         MakeUpperCase(IPLName);
         strncpy((char *)GetPointerToScriptVariable(2), IPLName, 8);
         return 0;
+    case 1969:
+        CollectParameters(1);
+        ActualIndex = ScriptParams[0];
+        if (ActualIndex < 0)
+        {
+            pBeatInfo = AudioEngine.GetBeatInfo();
+            if (pBeatInfo->bBeatInfoPresent)
+            {
+                TimeSinceLastBeat = pBeatInfo->BeatWindow[ActualIndex + 10].Time;
+                ScriptParams[0] = TimeSinceLastBeat;
+                ScriptParams[1] = pBeatInfo->BeatWindow[ActualIndex + 10].Type;
+                ScriptParams[2] = pBeatInfo->BeatNumber;
+            }
+            else
+            {
+                ScriptParams[0] = -1;
+                ScriptParams[1] = -1;
+                ScriptParams[2] = -1;
+            }
+        }
+        else if (ActualIndex != 0)
+        {
+            pBeatInfo = AudioEngine.GetBeatInfo();
+            if (pBeatInfo->bBeatInfoPresent)
+            {
+                TimeTillNextBeat = pBeatInfo->BeatWindow[ActualIndex + 9].Time;
+                ScriptParams[0] = TimeTillNextBeat;
+                ScriptParams[1] = pBeatInfo->BeatWindow[ActualIndex + 9].Type;
+                ScriptParams[2] = pBeatInfo->BeatNumber;
+            }
+            else
+            {
+                ScriptParams[0] = -1;
+                ScriptParams[1] = -1;
+                ScriptParams[2] = -1;
+            }
+        }
+        else
+        {
+            pBeatInfo = AudioEngine.GetBeatInfo();
+            if (pBeatInfo->bBeatInfoPresent)
+            {
+                TimeTillNextBeat = pBeatInfo->BeatWindow[10].Time;
+                TimeSinceLastBeat = pBeatInfo->BeatWindow[9].Time;
+
+                if (TimeTillNextBeat == 0 || pBeatInfo->BeatNumber == 0)
+                {
+                    ScriptParams[0] = TimeTillNextBeat;
+                    ScriptParams[1] = pBeatInfo->BeatWindow[10].Type;
+                    ScriptParams[2] = pBeatInfo->BeatNumber;
+                }
+                else if (ABS(TimeTillNextBeat) <= ABS(TimeSinceLastBeat))
+                {
+                    ScriptParams[0] = TimeTillNextBeat;
+                    ScriptParams[1] = pBeatInfo->BeatWindow[10].Type;
+                    ScriptParams[2] = pBeatInfo->BeatNumber;
+                }
+                else
+                {
+                    ScriptParams[0] = TimeSinceLastBeat;
+                    ScriptParams[1] = pBeatInfo->BeatWindow[9].Type;
+                    ScriptParams[2] = pBeatInfo->BeatNumber - 1;
+                }
+            }
+            else
+            {
+                ScriptParams[0] = -1;
+                ScriptParams[1] = -1;
+                ScriptParams[2] = -1;
+            }
+        }
+        StoreParameters(3);
+        return 0;
     case 1971:
         CollectParameters(2);
         ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
@@ -1894,6 +1972,38 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pVehicle->AutoPilot.SpeedCheat = ScriptParams[1];
         return 0;
+    case 1980:
+    {
+        CollectParameters(2);
+        const int iPedID = ScriptParams[0];
+        int iDecisionMakerIndex = ScriptParams[1];
+        if (iDecisionMakerIndex != -1)
+            iDecisionMakerIndex = CTheScripts::GetActualScriptThingIndex(iDecisionMakerIndex, 7);
+
+        if (iPedID != -1)
+        {
+            pPed = CPools::GetPedPool().GetAt(iPedID);
+            pPed->GetPedIntelligence()->SetPedDecisionMakerType(iDecisionMakerIndex);
+        }
+        else
+        {
+            pTask = new CTaskSimpleSetCharDecisionMaker(iDecisionMakerIndex);
+            GivePedScriptedTask(iPedID, pTask, 1980);
+        }
+        return 0;
+    }
+    case 1981:
+        CollectParameters(1);
+        pTrainEngine = (CTrain *)CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        if (pTrainEngine)
+            CTrain::RemoveOneMissionTrain(pTrainEngine);
+        return 0;
+    case 1982:
+        CollectParameters(1);
+        pTrainEngine = (CTrain *)CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        if (pTrainEngine)
+            CTrain::ReleaseOneMissionTrain(pTrainEngine);
+        return 0;
     case 1983:
         CollectParameters(2);
         CRadar::SetBlipAlwaysDisplayInZoom(ScriptParams[0], ScriptParams[1]);
@@ -1905,6 +2015,40 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1985:
         CollectParameters(1);
         UpdateCompareFlag(CVehicleRecording::HasRecordingFileBeenLoaded(ScriptParams[0]));
+        return 0;
+    case 1987:
+        CollectParameters(1);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        pRwMatrix = pObj->GetRwMatrix();
+        temp_quat.Set(*pRwMatrix);
+        *(CQuaternion *)&ScriptParams[0] = temp_quat;
+        StoreParameters(4);
+        return 0;
+    case 1988:
+        CollectParameters(5);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        temp_quat = *(CQuaternion *)&ScriptParams[1];
+        temp_quat.Get(&temp_matrix);
+        TempCoors = pObj->GetPosition();
+        pObj->SetMatrix(CMatrix(&temp_matrix, false));
+        pObj->SetPosition(TempCoors);
+        return 0;
+    case 1989:
+        CollectParameters(1);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pRwMatrix = pVehicle->GetRwMatrix();
+        temp_quat.Set(*pRwMatrix);
+        *(CQuaternion *)&ScriptParams[0] = temp_quat;
+        StoreParameters(4);
+        return 0;
+    case 1990:
+        CollectParameters(5);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        temp_quat = *(CQuaternion *)&ScriptParams[1];
+        temp_quat.Get(&temp_matrix);
+        TempCoors = pVehicle->GetPosition();
+        pVehicle->SetMatrix(CMatrix(&temp_matrix, false));
+        pVehicle->SetPosition(TempCoors);
         return 0;
     case 1991:
         CollectParameters(4);
@@ -1933,6 +2077,30 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         CollectParameters(2);
         CPad::GetPad(ScriptParams[0])->bDisablePlayerEnterCar = (ScriptParams[1] != 0);
         return 0;
+    case 1997:
+    {
+        CollectParameters(6);
+        const int iPedID = ScriptParams[0];
+        const float x = *(float *)&ScriptParams[1];
+        const float y = *(float *)&ScriptParams[2];
+        const float z = *(float *)&ScriptParams[3];
+        const float heading = *(float *)&ScriptParams[4] * PI / 180.0f;
+        float speed = *(float *)&ScriptParams[5];
+        if (speed < 0.0f)
+            speed = 0.1f;
+
+        CVector v(x, y, z);
+
+        pTask = new CTaskComplexSequence;
+        ((CTaskComplexSequence *)pTask)
+            ->AddTask(new CTaskComplexGoToPointAndStandStill(
+                PEDMOVE_WALK, v, CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
+                CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false, false));
+        ((CTaskComplexSequence *)pTask)->AddTask(new CTaskSimpleSlideToCoord(v, heading, speed));
+
+        GivePedScriptedTask(iPedID, pTask, 1997);
+        return 0;
+    }
         //H19MORE
     }
     return 0;

@@ -639,6 +639,40 @@ public:
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
 };
 
+class CTaskSimpleSetCharDecisionMaker : public CTaskSimple
+{
+    int m_iDM;
+
+public:
+    CTaskSimpleSetCharDecisionMaker(const int iDM)
+        : m_iDM(iDM)
+    {
+    }
+    virtual ~CTaskSimpleSetCharDecisionMaker() {}
+    virtual CTask *Clone() const { return new CTaskSimpleSetCharDecisionMaker(m_iDM); }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_SET_CHAR_DECISION_MAKER; }
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent) { return false; }
+    virtual bool ProcessPed(CPed *pPed);
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_SET_CHAR_DECISION_MAKER)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDM, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_SET_CHAR_DECISION_MAKER, GetTaskType());
+    }
+    static CTask *CreateTask();
+};
+
 class CTaskComplexUseSequence : public CTaskComplex
 {
     int m_id;

@@ -7,13 +7,17 @@
 //   escaped, and converts Splash_Num before the loop check. The two store orders in the pPrevRain branches are
 //   taken from the tail the original shares.
 // - AddSandStormParticles (same size, one instruction): the original adds the random number first for z
-//   (`rand + RoughPos.z`) and second for x and y. AddRain's second block shows the same.
-// - RenderRainStreaks: not written yet (the arrays are GlobalOpt's .body/.init forms of static pointers
-//   allocated once).
+//   (`rand + RoughPos.z`) and second for x and y. AddRain's second block shows the same. Writing z either way
+//   compiles to RoughPos.z first here.
+// - RenderRainStreaks (same size, 552 of 553 instructions): the x part of the WindDir multiply has its operands
+//   commuted (vmul s1, s19, s1 against s1, s1, s19; y and z match), and the literal pool lands differently (the
+//   original has an island at +0x3fc). Tried both operand orders of both branches' scalar products.
 #include "weather.h"
 #include "specialfx.h"
 #include "zonecull.h"
 #include "PostEffects.h"
+#include "Sprite.h"
+#include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Collision/Collision.h"
 #include "../Core/Camera.h"
@@ -709,6 +713,145 @@ void CWeather::AddRain()
 
 void CWeather::RenderRainStreaks()
 {
+    Int32 RainStrength = Rain * 110.0f;
+
+    if (CTimer::m_CodePause)
+        return;
+
+    RainStrength = (64.0f - CTimeCycle::m_FogReduction) / 64.0f * RainStrength;
+
+    if (CurrentRainParticleStrength < RainStrength)
+        CurrentRainParticleStrength++;
+    if (CurrentRainParticleStrength > RainStrength)
+        CurrentRainParticleStrength--;
+    CurrentRainParticleStrength = CurrentRainParticleStrength > 0 ? CurrentRainParticleStrength : 0;
+    if (CurrentRainParticleStrength == 0)
+        return;
+
+    if (CCullZones::CamNoRain() || CCullZones::PlayerNoRain() || UnderWaterness > 0.0f ||
+        CGame::currArea != AREA_MAIN_MAP || TheCamera.GetPosition().z > 900.0f)
+        return;
+
+    TempBufferIndicesStored = 0;
+    TempBufferVerticesStored = 0;
+
+    static RwInt32 *yCoor = NULL;
+    static RwInt32 *xCoor = NULL;
+    static RwInt32 *zCoor = NULL;
+    static RwUInt8 *rainAlpha = NULL;
+    int32 i;
+
+    if (xCoor == NULL)
+    {
+        xCoor = new RwInt32[128];
+        yCoor = new RwInt32[128];
+        zCoor = new RwInt32[128];
+        rainAlpha = new RwUInt8[128];
+
+        for (i = 0; i < 128; i++)
+        {
+            yCoor[i] = 0;
+            xCoor[i] = 0;
+            zCoor[i] = 0;
+            rainAlpha[i] = CurrentRainParticleStrength * 0.6f;
+        }
+    }
+
+    float x, z, y;
+    float ySize;
+
+    CVector vec;
+
+    for (i = 0; i < 128; i++)
+    {
+        vec.x = xCoor[i] - TheCamera.GetPosition().x;
+        vec.y = yCoor[i] - TheCamera.GetPosition().y;
+        vec.z = zCoor[i] - TheCamera.GetPosition().z;
+        if (zCoor[i] <= 0 || rainAlpha[i] == 0 || vec.Magnitude() > 8.0f)
+        {
+            xCoor[i] = TheCamera.GetPosition().x + TheCamera.m_cameraMatrix.GetForward().x * 6.0f +
+                       CGeneral::GetRandomNumberInRange(-2.5f, 2.5f);
+            yCoor[i] = TheCamera.GetPosition().y + TheCamera.m_cameraMatrix.GetForward().y * 6.0f +
+                       CGeneral::GetRandomNumberInRange(-2.5f, 2.5f);
+            zCoor[i] = TheCamera.GetPosition().z + TheCamera.m_cameraMatrix.GetForward().z * 6.0f +
+                       CGeneral::GetRandomNumberInRange(-2.5f, 2.5f);
+            rainAlpha[i] = CurrentRainParticleStrength * 0.6f;
+        }
+
+        x = xCoor[i];
+
+        if (i & 1)
+        {
+            vec = 0.1f * Wind * WindDir;
+        }
+        else
+        {
+            vec = Rain * 0.1f * Wind * WindDir;
+        }
+
+        y = yCoor[i];
+        z = zCoor[i];
+
+        ySize = CGeneral::GetRandomNumberInRange(0.1f, 0.5f);
+
+        TempBufferRenderIndexList[TempBufferIndicesStored] = TempBufferVerticesStored;
+        TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 1;
+
+        CVector ShiftRandom;
+        float fDropRandom;
+        ShiftRandom.x = CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+        ShiftRandom.y = CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+        ShiftRandom.z = CGeneral::GetRandomNumberInRange(-0.1f, 0.1f);
+
+        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored], 210, 210, 230, rainAlpha[i]);
+        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored], ShiftRandom.x + xCoor[i],
+                           ShiftRandom.y + yCoor[i], ShiftRandom.z + zCoor[i]);
+        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 210, 210, 230, rainAlpha[i] / 2);
+        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], x - vec.x + ShiftRandom.x,
+                           y - vec.y + ShiftRandom.y, z - vec.z + ySize + ShiftRandom.z);
+
+        TempBufferVerticesStored += 2;
+        TempBufferIndicesStored += 2;
+
+        zCoor[i] -= CGeneral::GetRandomNumberInRange(0.01f, 0.1f);
+
+        int32 alphaSub = CGeneral::GetRandomNumberInRange(2, 5);
+        if (rainAlpha[i] > alphaSub)
+            rainAlpha[i] -= alphaSub;
+        else
+            rainAlpha[i] = 0;
+
+        if (MobileSettings::Get(MS_Visuals) == 0)
+            i++;
+    }
+
+    if (TempBufferIndicesStored)
+    {
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+
+        if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL, rwIM3D_VERTEXXYZ))
+        {
+            RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST, TempBufferRenderIndexList, TempBufferIndicesStored);
+            RwIm3DEnd();
+        }
+
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    }
+
+    TempBufferIndicesStored = 0;
+    TempBufferVerticesStored = 0;
 }
 
 void CWeather::AddHeatHaze()
