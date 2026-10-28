@@ -77,7 +77,7 @@ format instead, with the full three-level tree, for the API. What it counts:
   `config/nonmatching.csv`. The listed ones are `non_matching`: decompiled, same size, taken from the original.
   This is only true after `make` reported the library identical, so `make report` depends on the compare.
 - **Drafts in `wip/`:** a unit still linked from its piece counts the functions of its `wip/` draft that match the
-  original's (user decision, 2026-10-29). `make compile` compiles each draft into `build/cc/wip` with the unit's flags
+  original's (user decision, 2026-10-26). `make compile` compiles each draft into `build/cc/wip` with the unit's flags
   (its headers come from `src/`); `tools/funcdiff.py --matching` lists the matching functions, the same comparison
   as `make diff`, into `build/wip-matching.csv`; `tools/report.py --wip-matching` counts them as `matching`. A draft
   that doesn't compile counts as nothing, and the build says so. They never count as linked.

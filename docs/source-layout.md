@@ -245,7 +245,7 @@ when the file doesn't match.
   8-aligned, symbol-less, with distinct entries (12 pieces). `lights.cpp`'s `{0, 0, 1, 1}` now merges into
   `WidgetListShop.o`'s copy as it did in the original. **Unconfirmed** for larger pools: a bigger symbol-less run
   is treated as a table.
-  Refined 2026-10-30, so that units whose constants ld merged into another object's build from source:
+  Refined 2026-10-26, so that units whose constants ld merged into another object's build from source:
   - **Trailing padding:** a pool followed by zeros the next section's alignment puts back keeps only its constants
     (`EmuRenderTarget.o`'s `{1, 1, 1, 1}` is followed by 8 bytes before `ImplArrays.o`'s 16-aligned table).
   - **Named entries:** a pool may hold a named `static const` table as an entry of its own (at a 16-byte boundary),

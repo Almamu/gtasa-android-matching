@@ -23,7 +23,7 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
 - **A FAKEMATCH cleanup** (label `cleanup`): a function that matches only through a workaround (a reordered
   statement, an extra local, a cast) that's probably not what the original said. The job is to find the natural
   form; `make` must stay identical. They come in families, so one finding often closes several. Open ones as of
-  2026-11-15 (`gh issue list -R Almamu/gtasa-android-matching --label cleanup --state open`):
+  2026-10-27 (`gh issue list -R Almamu/gtasa-android-matching --label cleanup --state open`):
   - **Signedness and narrow loads** (a cast to get `ldrb`/`ldrh`): #432, #433, #448, #449, #465, #539, #542, #570,
     #575. #539's thread records what's been ruled out; [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes)
     has the related rows.
@@ -36,7 +36,7 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   - **Duplicated or reshaped code** (a body repeated, a branch split): #239, #252, #487, #501, #510, #533.
   - **Others**: #203, #204, #206, #238, #254, #362, #372, #423, #440, #451, #452, #454, #463, #470.
 - **A near-miss draft in `wip/`**: units with one function (or two) left. Each file's first comment says what's left
-  and what's been tried. As of 2026-11-15, one function left in:
+  and what's been tried. As of 2026-10-27, one function left in:
   `wip/Code/Animation/MemoryHeap.cpp` (29 of 30), `wip/Code/Audio/AEPedAudioEntity.cpp` (18 of 19),
   `wip/Code/Audio/AEStaticChannel_PC.cpp` (14 of 15), `wip/Code/Audio/AEStreamingChannel.cpp` (26 of 27),
   `wip/Code/Core/Ropes.cpp` (19 of 20), `wip/Code/FrontEnd/WidgetRegionDriveHybrid.cpp` (24 of 25),
