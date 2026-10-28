@@ -3,11 +3,15 @@
 
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
+#include "../Core/Timer.h"
 #include "../Maths/Vector.h"
 #include "../Animation/AnimManagerData.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "Task.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
+#include "../Peds/Ped.h"
+#include "../SaveLoad/GenericGameStorage.h"
 
 class CAccident;
 class CColModel;
@@ -16,6 +20,7 @@ class CAnimBlendAssociation;
 class CAnimBlendHierarchy;
 class CAnimBlock;
 class CEntity;
+class CObject;
 class CPed;
 class CTaskUtilityLineUpPedWithCar;
 class CVehicle;
@@ -24,6 +29,75 @@ class CPlayerPed;
 class CTask;
 class FxSystem_c;
 struct RpClump;
+
+// savegame_overlay.cpp
+void ClassSerializeError(int expected, int actual);
+int GettPoolPedRef(CPed *ped);
+int GettPoolVehicleRef(CVehicle *vehicle);
+int GettPoolObjRef(CObject *object);
+
+class CTaskSimpleGetUp : public CTaskSimple
+{
+    bool m_bHasPedGotUp;
+    bool m_bIsFinished;
+    CAnimBlendAssociation *m_pAnim;
+public:
+    CTaskSimpleGetUp();
+    virtual ~CTaskSimpleGetUp();  // vtable 0
+    virtual CTask *Clone() const { return new CTaskSimpleGetUp(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_GET_UP; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    bool HasPedGotUp() const { return m_bHasPedGotUp; }
+    CAnimBlendAssociation *GetAnim() { return m_pAnim; }
+    static void FinishAnimGetUpCB(CAnimBlendAssociation *pAnim, void *pData);
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_GET_UP, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask();
+private:
+    bool StartAnim(CPed *pPed);
+};
+
+class CTaskComplexGetUpAndStandStill : public CTaskComplex
+{
+public:
+    CTaskComplexGetUpAndStandStill();
+    virtual ~CTaskComplexGetUpAndStandStill();  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexGetUpAndStandStill(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GET_UP_AND_STAND_STILL; }  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GET_UP_AND_STAND_STILL)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_GET_UP_AND_STAND_STILL, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType);
+};
 
 class CTaskSimpleFall : public CTaskSimple
 {
@@ -39,39 +113,156 @@ private:
     uint32 m_nPauseCountdown;
 public:
     CTaskSimpleFall(const AnimationId, const AssocGroupId, uint32);
-    virtual ~CTaskSimpleFall();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    virtual bool ProcessPed(CPed *pPed);
-    CAnimBlendAssociation *GetAnim();
-    bool GetIsFinished();
+    virtual ~CTaskSimpleFall();  // vtable 0
+    virtual CTask *Clone() const { return new CTaskSimpleFall(m_animID, m_animGroup, m_nPauseLength); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_FALL; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    CAnimBlendAssociation *GetAnim() { return m_pAnim; }
+    bool GetIsFinished() { return m_bIsFinished; }
     static void FinishAnimFallCB(CAnimBlendAssociation *pAnim, void *pData);
-    void SetDownTime(const int nPauseLength);
+    void SetDownTime(const int nPauseLength)
+    {
+        m_nPauseLength = nPauseLength;
+        m_nPauseCountdown = nPauseLength;
+    }
 private:
     bool StartAnim(CPed *pPed);
     void ProcessFall(CPed *pPed);
 };
 
-class CTaskSimpleGetUp : public CTaskSimple
+class CTaskComplexFallAndGetUp : public CTaskComplex
 {
-    bool m_bHasPedGotUp;
-    bool m_bIsFinished;
-    CAnimBlendAssociation *m_pAnim;
+    AnimationId m_animID;
+    AssocGroupId m_animGroup;
+    int m_iDownTime;
 public:
-    CTaskSimpleGetUp();
-    virtual ~CTaskSimpleGetUp();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    virtual bool ProcessPed(CPed *pPed);
-    bool HasPedGotUp() const;
-    CAnimBlendAssociation *GetAnim();
-    static void FinishAnimGetUpCB(CAnimBlendAssociation *pAnim, void *pData);
-    virtual void Serialize();
+    CTaskComplexFallAndGetUp(const AnimationId, const AssocGroupId, const int);
+    CTaskComplexFallAndGetUp(const int, const int);
+    virtual ~CTaskComplexFallAndGetUp();  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexFallAndGetUp(m_animID, m_animGroup, m_iDownTime);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    void SetDownTime(const int iDownTime);
+    bool IsFalling() const;
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animID, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animGroup, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDownTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
-    bool StartAnim(CPed *pPed);
+    CTask *CreateSubTask(const int iSubTaskType);
+};
+
+class CTaskComplexFallAndStayDown : public CTaskComplex
+{
+    AnimationId m_animID;
+    AssocGroupId m_animGroup;
+public:
+    CTaskComplexFallAndStayDown(const AnimationId, const AssocGroupId);
+    CTaskComplexFallAndStayDown(const int);
+    virtual ~CTaskComplexFallAndStayDown();  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexFallAndStayDown(m_animID, m_animGroup); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FALL_AND_STAY_DOWN; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_FALL_AND_STAY_DOWN)
+        {
+            {
+                int animID = m_animID;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&animID, 4);
+            }
+            {
+                int animGroup = m_animGroup;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&animGroup, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_FALL_AND_STAY_DOWN, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType);
+};
+
+class CTaskComplexInAirAndLand : public CTaskComplex
+{
+    uint8 m_bIsJumping;
+    uint8 m_bIsFallingToDeath;
+    uint8 m_bDisableClimb;
+public:
+    CTaskComplexInAirAndLand(bool, bool);
+    virtual ~CTaskComplexInAirAndLand();  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexInAirAndLand(m_bIsJumping, m_bIsFallingToDeath);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_IN_AIR_AND_LAND; }  // vtable 5
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    void DisableClimb() { m_bDisableClimb = true; }
+    bool IsClimbDisabled() { return m_bDisableClimb; }
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_IN_AIR_AND_LAND)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bIsJumping, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bIsFallingToDeath, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_IN_AIR_AND_LAND, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask();
 };
 
 class CTaskSimpleInAir : public CTaskSimple
@@ -92,19 +283,52 @@ private:
     CTaskTimer m_FallScreamTimer;
     CEntity *m_pClimbEnt;
 public:
-    virtual ~CTaskSimpleInAir();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    virtual bool ProcessPed(CPed *pPed);
-    CEntity *HasPedFoundEdge() const;
-    float GetFallVelocity();
+    CTaskSimpleInAir(bool, bool, bool);
+    virtual ~CTaskSimpleInAir();  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleInAir(m_bIsJumping, m_bIsFallingToDeath, m_bTumbleWhilstFalling);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_IN_AIR; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    CEntity *HasPedFoundEdge() const { return m_pClimbEnt; }
+    float GetFallVelocity() { return m_fFallVel; }
     static void DeleteInAirAnimCB(CAnimBlendAssociation *pAnim, void *pData);
     void ApplyRollAndPitch(CPed *pPed);
-    virtual void Serialize();
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
+        {
+            {
+                bool b = m_bIsJumping;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+            }
+            {
+                bool b = m_bIsFallingToDeath;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+            }
+            {
+                bool b = m_bTumbleWhilstFalling;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_IN_AIR, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
-private:
-    CTaskSimpleInAir(bool, bool, bool);
 };
 
 class CTaskSimpleJump : public CTaskSimple
@@ -128,20 +352,41 @@ private:
     bool m_bUsePlayerLaunchForce;
     CAnimBlendAssociation *m_pAnim;
 public:
-    virtual ~CTaskSimpleJump();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    void SetUsePlayerLaunchForce(const bool b);
-    virtual bool ProcessPed(CPed *pPed);
+    CTaskSimpleJump(const bool);
+    virtual ~CTaskSimpleJump();  // vtable 0
+    virtual CTask *Clone() const
+    {
+        CTaskSimpleJump *pClone = new CTaskSimpleJump(m_bForceEdgeSearch);
+        pClone->SetUsePlayerLaunchForce(m_bUsePlayerLaunchForce);
+        return pClone;
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_JUMP; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    void SetUsePlayerLaunchForce(const bool b) { m_bUsePlayerLaunchForce = b; }
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void FinishAnimLaunchCB(CAnimBlendAssociation *pAnim, void *pData);
-    bool HasPedJumped() const;
-    bool HasPedHitHead() const;
-    CEntity *HasPedFoundEdge() const;
-    virtual void Serialize();
+    bool HasPedJumped() const { return m_bHasPedJumped; }
+    bool HasPedHitHead() const { return m_bHasHitHead; }
+    CEntity *HasPedFoundEdge() const { return m_pClimbEnt; }
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_JUMP)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bForceEdgeSearch, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_JUMP, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
-    CTaskSimpleJump(const bool);
     bool StartLaunchAnim(CPed *pPed);
     void Launch(CPed *pPed);
     bool HasPedHitHead(CPed *pPed);
@@ -155,18 +400,103 @@ class CTaskSimpleLand : public CTaskSimple
     uint8 m_bDontPlayAnim : 1;
     uint8 m_bFirstTime : 1;
 public:
-    virtual ~CTaskSimpleLand();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    virtual bool ProcessPed(CPed *pPed);
+    CTaskSimpleLand(const AnimationId);
+    virtual ~CTaskSimpleLand();  // vtable 0
+    virtual CTask *Clone() const { return new CTaskSimpleLand(m_animID); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_LAND; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void FinishAnimLandCB(CAnimBlendAssociation *pAnim, void *pData);
     bool8 LeftFootLanded();
     bool8 RightFootLanded();
-    virtual void Serialize();
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_LAND)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_animID, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_LAND, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskComplexFallToDeath : public CTaskComplex
+{
+public:
+    static float ms_NearEdgeDist;
+    static float ms_FallVerticalDistance;
+    static float ms_PedChestHeightOffset;
+    static float ms_PedShinHeightOffset;
+    static float ms_NoRailingVerticalForce;
+    static float ms_OverRailingVerticalForce;
+    static float ms_LateralForceMagnitude;
+private:
+    CVector m_NudgeVec;
+    AnimationId m_KnockedBackAnimID;
+    AnimationId m_DeathAnimID;
+    uint8 m_NudgeDir;
+    uint8 m_bReadyToDie : 1;
+    uint8 m_bDying : 1;
+    uint8 m_bLandedWithImpact : 1;
+    uint8 m_bFallingOverRailing : 1;
+    uint8 m_bTumbleWhilstFalling : 1;
+public:
+    CTaskComplexFallToDeath(const int, const CVector &, bool, bool);
+    virtual ~CTaskComplexFallToDeath();  // vtable 0
+    static bool CalcFall(CPed *pPed, int &iFallDir, bool &bOverRailing);
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexFallToDeath(m_NudgeDir, m_NudgeVec, m_bFallingOverRailing, m_bTumbleWhilstFalling);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FALL_TO_DEATH; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_FALL_TO_DEATH)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_NudgeDir, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_NudgeVec, sizeof(CVector));
+            {
+                bool b = m_bFallingOverRailing;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+            }
+            {
+                bool b = m_bTumbleWhilstFalling;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_FALL_TO_DEATH, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
-    CTaskSimpleLand(const AnimationId);
+    CTask *CreateSubTask(const int);
 };
 
 class CTaskSimpleJetPack : public CTaskSimple
@@ -212,17 +542,85 @@ class CTaskSimpleJetPack : public CTaskSimple
     static float LEG_SWING_DAMP_FRAC;
 public:
     CTaskSimpleJetPack(const CVector *, float, int32, CEntity *);
-    virtual ~CTaskSimpleJetPack();
-    virtual CTask *Clone() const;
-    virtual int GetTaskType() const;
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
-    virtual bool ProcessPed(CPed *pPed);
+    virtual ~CTaskSimpleJetPack();  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleJetPack(&m_vecTargetPos, m_fCruiseHeight, m_nHoverTime, m_pTargetEnt);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_JETPACK; }  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void DeleteAnimJetPackCB(CAnimBlendAssociation *, void *);
     void ApplyRollAndPitch(CPed *pPed);
     void RenderJetPack(CPed *pPed);
-    int8 GetThrust();
+    int8 GetThrust() { return m_nThrustFwd; }
     void DropJetPack(CPed *pPed);
-    virtual void Serialize();
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_JETPACK)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vecTargetPos, sizeof(CVector));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fCruiseHeight, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_nHoverTime, 4);
+            if (m_pTargetEnt)
+            {
+                {
+                    int entityType = m_pTargetEnt->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                }
+                switch (m_pTargetEnt->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int ref = GettPoolPedRef((CPed *)m_pTargetEnt);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int ref = GettPoolVehicleRef((CVehicle *)m_pTargetEnt);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int ref = GettPoolObjRef((CObject *)m_pTargetEnt);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entityType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_JETPACK, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     void ProcessControlInput(CPlayerPed *pPlayerPed);
@@ -233,45 +631,6 @@ private:
     void StopJetPackEffect();
 };
 
-class CTaskComplexFallAndGetUp : public CTaskComplex
-{
-    AnimationId m_animID;
-    AssocGroupId m_animGroup;
-    int m_iDownTime;
-public:
-    CTaskComplexFallAndGetUp(const AnimationId, const AssocGroupId, const int);
-    CTaskComplexFallAndGetUp(const int, const int);
-    virtual ~CTaskComplexFallAndGetUp();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
-    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
-    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetDownTime(const int iDownTime);
-    bool IsFalling() const;
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
-private:
-    CTask *CreateSubTask(const int iSubTaskType);
-};
-
-class CTaskComplexGetUpAndStandStill : public CTaskComplex
-{
-public:
-    CTaskComplexGetUpAndStandStill();
-    virtual ~CTaskComplexGetUpAndStandStill();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
-    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
-    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
-private:
-    CTask *CreateSubTask(const int iSubTaskType);
-};
-
 class CTaskComplexJump : public CTaskComplex
 {
     int32 m_nForceClimb;
@@ -279,14 +638,35 @@ class CTaskComplexJump : public CTaskComplex
 public:
     CTaskComplexJump(int32);
     virtual ~CTaskComplexJump();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
+    virtual CTask *Clone() const
+    {
+        CTaskComplexJump *pClone = new CTaskComplexJump(m_nForceClimb);
+        pClone->SetUsePlayerLaunchForce(m_bUsePlayerLaunchForce);
+        return pClone;
+    }  // vtable 2
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual int GetTaskType() const;  // vtable 5
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_JUMP; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void SetUsePlayerLaunchForce(const bool b) { m_bUsePlayerLaunchForce = b; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_JUMP)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_nForceClimb, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_JUMP, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
@@ -341,27 +721,132 @@ public:
     CTaskSimpleClimb(CEntity *, const CVector &, float, uint8, int8, const bool);
     virtual ~CTaskSimpleClimb();  // vtable 0
     static void Shutdown();
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleClimb(m_pClimbEnt, m_vecHandholdPos, m_fHandholdHeading, m_nSurfaceType, m_nHeightForAnim,
+                                    m_bForceClimb);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CLIMB; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void DeleteAnimClimbCB(CAnimBlendAssociation *pAnim, void *pData);
     void GetCameraTargetPos(CPed *pPed, CVector &vecTarget);
     void GetCameraStickModifier(CPed *pPed, float &fAlpha, float &fBeta, float &fStickAlpha, float &fStickBeta);
-    bool GetSkipLegCollision();
+    bool GetSkipLegCollision() { return m_nHeightForAnim; }
     static CEntity *TestForClimb(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
                                  bool bLaunch);
     bool TestForVault(CPed *pPed, CVector &vecHoldPos, float fHoldHeading);
     bool TestForStandUp(CPed *pPed, CVector &vecHoldPos, float fHoldHeading);
-    bool WasInvalidClimb();
+    bool WasInvalidClimb() { return m_bInvalidClimb; }
     static CEntity *ScanToGrab(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
                                bool bLaunch, bool bTestStandup, bool bTestDropOtherSide, CVector *pAbsPos);
     static CEntity *ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVector &vecTargetPos, float &fGrabHeading,
                                          uint8 &nSurfaceType, bool bLaunch, bool bTestStandup, bool bTestDropOtherSide);
     static bool CreateColModel();
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        // the original compares with the pause task's type (TASK_SIMPLE_PAUSE), so a climb always fails
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_PAUSE)
+        {
+            if (m_pClimbEnt)
+            {
+                {
+                    int entityType = m_pClimbEnt->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                }
+                switch (m_pClimbEnt->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int ref = GettPoolPedRef((CPed *)m_pClimbEnt);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int ref = GettPoolVehicleRef((CVehicle *)m_pClimbEnt);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int ref = GettPoolObjRef((CObject *)m_pClimbEnt);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entityType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vecHandholdPos, sizeof(CVector));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fHandholdHeading, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_nSurfaceType, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_nHeightForAnim, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bForceClimb, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_PAUSE, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     void StartAnim(CPed *pPed);
     void StartSpeech(CPed *pPed) const;
+};
+
+class CTaskComplexStuckInAir : public CTaskComplex
+{
+public:
+    CTaskComplexStuckInAir();
+    virtual ~CTaskComplexStuckInAir();  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexStuckInAir(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_STUCK_IN_AIR; }  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_STUCK_IN_AIR)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_STUCK_IN_AIR, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
