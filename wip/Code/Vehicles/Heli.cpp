@@ -1,8 +1,7 @@
-// Doesn't match yet. Of the 36 functions written, 34 match:
+// Doesn't match yet. Of the 38 functions, 36 match:
 // - UpdateHelis is 32 bytes longer: the original vectorises the y/z part of the distance to the player (NEON vsub
 //   d16) in the removal check, and selects the model to test (488/497) with branches where ours uses an it-block.
 // - PreRender is the same size; the temporary CVector(0, 3.5, -0.3) and offsetVec sit in each other's stack slots.
-// Not written yet: ProcessControl (line 173) and SearchLightCone (line 1276).
 #include "Heli.h"
 #include "WaterLevel.h"
 #include "../Animation/AnimManager.h"
@@ -19,6 +18,11 @@
 #include "../Peds/PlayerPed.h"
 #include "../Peds/population.h"
 #include "../Renderer/Shadows.h"
+#include "../Renderer/Sprite.h"
+#include "../Renderer/Coronas.h"
+#include "../Pipes/CustomBuildingRenderer.h"
+#include "../Audio/AudioEngine.h"
+#include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/weather.h"
 #include "../Renderer/windmodifiers.h"
@@ -44,6 +48,9 @@
 #include "../FrontEnd/MobileSettings.h"
 #include "../Effects/fxSystem.h"
 #include "../Maths/Maths.h"
+
+// defined in Weapon.cpp (the DWARF declares it there)
+void FireOneInstantHitRound(CVector *pStart, CVector *pEnd, Int32 Damage);
 
 CHeli *CHeli::pHelis[2];
 HeliSearchLight CHeli::HeliSearchLights[4];
@@ -123,6 +130,256 @@ CHeli::~CHeli()
     }
 
     m_VehicleAudioEntity.Terminate();
+}
+
+void CHeli::ProcessControl()
+{
+    CAutomobile::ProcessControl();
+
+    if (!m_nVehicleFlags.bEngineOn)
+    {
+        if (m_fxSysHeliDust)
+        {
+            m_fxSysHeliDust->Kill();
+            m_fxSysHeliDust = NULL;
+            m_heliDustRatio = 0.0f;
+        }
+    }
+
+    int32 playerId = (pDriver && pDriver->GetPedType() == PEDTYPE_PLAYER2) ? 1 : 0;
+
+    CPad *pPad = CPad::GetPad(playerId);
+
+    if ((GetStatus() == STATUS_PLAYER || GetStatus() == 8) && pPad->HornJustDown())
+        m_bSearchLightOn = !m_bSearchLightOn;
+
+    bool bDoSearchLight;
+    bool bFireSearchLightGun;
+
+    if (!m_nPhysicalFlags.bRenderScorched && !CCullZones::PlayerNoRain())
+    {
+        CPhysical *pSearchLightTarget;
+
+        if (AutoPilot.Mission == 40 &&
+            !(FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI ||
+                                               FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE)))
+        {
+            pSearchLightTarget = (CPhysical *)FindPlayerEntity(-1);
+            bDoSearchLight = true;
+            bFireSearchLightGun = true;
+        }
+        else if (AutoPilot.Mission == 39 && AutoPilot.pTargetEntity && m_nHeliFlags.bUseSearchLightOnTarget)
+        {
+            pSearchLightTarget = (CPhysical *)AutoPilot.pTargetEntity;
+            bDoSearchLight = true;
+            bFireSearchLightGun = false;
+        }
+        else if (GetStatus() == STATUS_PLAYER && GetModelIndex() == 497)
+        {
+            pSearchLightTarget = NULL;
+            bDoSearchLight = m_bSearchLightOn;
+            bFireSearchLightGun = false;
+        }
+        else
+        {
+            pSearchLightTarget = NULL;
+            bDoSearchLight = false;
+            bFireSearchLightGun = false;
+        }
+
+        if (m_nPhysicalFlags.bIsInWater)
+            bDoSearchLight = bFireSearchLightGun = false;
+
+        m_bSearchLightOn = bDoSearchLight;
+
+        if (bDoSearchLight)
+        {
+            Int32 TimePassed, WaitBeforeOpeningFire;
+            float Interp, LightDist, XDiff, YDiff, DistSqr;
+            CVector TargetPos, TargetSpeed;
+
+            if (pSearchLightTarget)
+            {
+                TargetPos = pSearchLightTarget->GetPosition();
+                TargetSpeed = pSearchLightTarget->m_vecMoveSpeed;
+            }
+            else
+            {
+                TargetPos = GetPosition() + GetForward() * 10.0f - GetUp() * 30.0f;
+                TargetSpeed = m_vecMoveSpeed;
+            }
+
+            TimePassed = CTimer::GetTimeInMilliseconds() - m_LastSearchLightSample;
+            while (TimePassed > 1000)
+            {
+                for (int32 C = 4; C >= 0; C--)
+                {
+                    m_OldSearchLightX[C + 1] = m_OldSearchLightX[C];
+                    m_OldSearchLightY[C + 1] = m_OldSearchLightY[C];
+                }
+
+                m_OldSearchLightX[0] = TargetPos.x + TargetSpeed.x * 50.0f * 2.0f;
+                m_OldSearchLightY[0] = TargetPos.y + TargetSpeed.y * 50.0f * 2.0f;
+                TimePassed -= 1000;
+                m_LastSearchLightSample += 1000;
+            }
+
+            Interp = TimePassed / 1000.0f;
+            m_SearchLightX = Interp * m_OldSearchLightX[1] + (1.0f - Interp) * m_OldSearchLightX[2];
+            m_SearchLightY = Interp * m_OldSearchLightY[1] + (1.0f - Interp) * m_OldSearchLightY[2];
+            m_SearchLightZ = TargetPos.z;
+
+            LightDist = CMaths::Sqrt((m_SearchLightX - GetPosition().x) * (m_SearchLightX - GetPosition().x) +
+                                     (m_SearchLightY - GetPosition().y) * (m_SearchLightY - GetPosition().y));
+
+            if (LightDist > 60.0f)
+                m_LightBrightness = 0.0f;
+            else if (LightDist < 40.0f)
+                m_LightBrightness = 1.0f;
+            else
+                m_LightBrightness = 1.0f + (LightDist - 40.0f) / -20.0f;
+
+            XDiff = TargetPos.x - m_SearchLightX;
+            YDiff = TargetPos.y - m_SearchLightY;
+            DistSqr = XDiff * XDiff + YDiff * YDiff;
+
+            if (m_LightBrightness < 0.9f || DistSqr > 7.0f * 7.0f)
+            {
+                m_LastTimeSearchLightWasTooFarAwayToShoot = CTimer::GetTimeInMilliseconds();
+                m_LastTimeGunFired = CTimer::GetTimeInMilliseconds();
+            }
+            else if (CTimer::GetTimeInMilliseconds() > m_nNextTalkTimer)
+            {
+                m_nNextTalkTimer = CTimer::GetTimeInMilliseconds() + 4500 + (CGeneral::GetRandomNumber() & 4095);
+            }
+
+            if (bFireSearchLightGun == true)
+            {
+                switch (FindPlayerPed(-1)->GetWantedLevel())
+                {
+                case 3:
+                    WaitBeforeOpeningFire = 10000;
+                    break;
+                case 4:
+                    WaitBeforeOpeningFire = 5000;
+                    break;
+                case 5:
+                    WaitBeforeOpeningFire = 3500;
+                    break;
+                case 6:
+                    WaitBeforeOpeningFire = 2000;
+                    break;
+                default:
+                    WaitBeforeOpeningFire = 999999;
+                    break;
+                }
+
+                if (FindPlayerPed(-1)->GetWantedLevel())
+                    AudioEngine.SayPedless(52, 174, this, 0, 1.0f, 0, 0, 0);
+
+                if (CCullZones::NoPolice())
+                    WaitBeforeOpeningFire /= 2;
+
+                if (pSearchLightTarget != FindPlayerPed(-1))
+                    WaitBeforeOpeningFire = 5000;
+
+                if (!FindPlayerWanted(-1)->PoliceBackOff())
+                {
+                    CVector ShotOrigin = GetMatrix() * CVector(0.0f, 3.5f, -1.0f);
+
+                    if (CTimer::GetTimeInMilliseconds() >
+                            m_LastTimeSearchLightWasTooFarAwayToShoot + WaitBeforeOpeningFire &&
+                        CTimer::GetPreviousTimeInMilliseconds() <=
+                            m_LastTimeSearchLightWasTooFarAwayToShoot + WaitBeforeOpeningFire)
+                    {
+                        if (!CWorld::GetIsLineOfSightClear(ShotOrigin, TargetPos, true, false, false, false, false,
+                                                           false, false))
+                        {
+                            m_LastTimeSearchLightWasTooFarAwayToShoot = CTimer::GetTimeInMilliseconds();
+                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds();
+                        }
+                    }
+
+                    if (CTimer::GetTimeInMilliseconds() >
+                            m_LastTimeSearchLightWasTooFarAwayToShoot + WaitBeforeOpeningFire &&
+                        CTimer::GetTimeInMilliseconds() > m_LastTimeGunFired)
+                    {
+                        CVector TargetCoors, ToExtendAWeeBit, Temp;
+
+                        TargetCoors = TargetPos;
+                        TargetCoors.x += ((CGeneral::GetRandomNumber() & 255) - 128) * 0.02f;
+                        TargetCoors.y += ((CGeneral::GetRandomNumber() & 255) - 128) * 0.02f;
+
+                        ToExtendAWeeBit = TargetPos - ShotOrigin;
+                        ToExtendAWeeBit.Normalise();
+
+                        TargetCoors += ToExtendAWeeBit * 3.0f;
+                        Temp = ShotOrigin;
+                        Temp += ToExtendAWeeBit * 3.0f;
+
+                        FireOneInstantHitRound(&Temp, &TargetCoors, 20);
+
+                        AudioEngine.ReportWeaponEvent(145, WEAPONTYPE_M4, this);
+
+                        if (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.15f)
+                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 400;
+                        else
+                            m_LastTimeGunFired = CTimer::GetTimeInMilliseconds() + 150;
+                    }
+                }
+                else
+                {
+                    m_LastTimeSearchLightWasTooFarAwayToShoot = CTimer::GetTimeInMilliseconds();
+                    m_LastTimeGunFired = CTimer::GetTimeInMilliseconds();
+                }
+            }
+        }
+    }
+    else
+    {
+        bFireSearchLightGun = false;
+        m_LightBrightness = 0.0f;
+    }
+
+    if (AutoPilot.Mission == 40)
+    {
+        if (m_nSwatOnBoard)
+        {
+            SendDownSwat();
+            g_InterestingEvents.Add(CInterestingEvents::EType(26), this);
+        }
+    }
+
+    for (Int32 Rope = 0; Rope < 4; Rope++)
+    {
+        if (m_SwatRopeActive[Rope])
+        {
+            m_SwatRopeActive[Rope]--;
+            CRopes::RegisterRope((u_native)this + Rope, 8, GetMatrix() * FindSwatPositionRelativeToHeli(Rope), false, 0,
+                                 false, NULL, 20000);
+            if (!m_SwatRopeActive[Rope])
+            {
+                CVector Temp = Multiply3x3(GetMatrix(), FindSwatPositionRelativeToHeli(Rope) * 0.05f);
+                Temp.z = 0.0f;
+                CRopes::SetSpeedOfTopNode((u_native)this + Rope, Temp);
+            }
+        }
+    }
+
+    UpdateWinch();
+
+    ProcessWeapons();
+
+    if (g_InterestingEvents.IsActive())
+    {
+        float fTimeStep = CTimer::GetTimeStepInSeconds();
+        float fChance = fTimeStep / 10.0f;
+        if (bFireSearchLightGun)
+            fChance *= 2.0f;
+        float fRandVal = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
+        if (fRandVal < fChance)
+            g_InterestingEvents.Add(CInterestingEvents::EType(21), this);
+    }
 }
 
 void CHeli::ProcessControlInputs(uint8 CtrlNum)
@@ -680,6 +937,184 @@ void CHeli::RenderAllHeliSearchLights()
                         HeliSearchLights[loop].brightness, false, HeliSearchLights[loop].bRenderGroundLight,
                         &HeliSearchLights[loop].vecEllipseCentre, &HeliSearchLights[loop].vecEllipseForward,
                         &HeliSearchLights[loop].vecEllipseSide, false, 0.05f, normalX, normalY, normalZ);
+    }
+}
+
+void CHeli::SearchLightCone(Int32 UniqueID, CVector position, CVector targetPos, float radius, float brightness,
+                            bool8 clipIfColliding, bool8 doGroundLight, CVector *pVecEllipseCentre,
+                            CVector *pVecEllipseForward, CVector *pVecEllipseSide, bool bFromScript, float topRadius,
+                            float normalX, float normalY, float normalZ)
+{
+    CVector cornerVertices[4];
+    float vertexAlphas[82];
+    float vertexAlphaMults[82];
+
+    {
+        CVector targetVec;
+        targetVec = targetPos - position;
+        targetVec.Normalise();
+        targetPos += targetVec * 3.0f;
+
+        CColPoint colPoint;
+        CEntity *pEntity;
+        if (CWorld::ProcessLineOfSight(position, targetPos, colPoint, pEntity, true, false, false, false, false, false,
+                                       false, false))
+            targetPos = colPoint.GetPosition();
+
+        CVector fakePos = position + targetVec * 100.0f;
+
+        CVector lightToCam = TheCamera.GetPosition() - position;
+        lightToCam.Normalise();
+
+        float dotBrightness = DotProduct(targetVec, lightToCam);
+        dotBrightness = CMaths::Max(dotBrightness, 0.0f);
+        dotBrightness = dotBrightness * dotBrightness * dotBrightness * dotBrightness * dotBrightness * dotBrightness;
+
+        CVector coronaSpot = position + lightToCam * 15.0f;
+        CCoronas::RegisterCorona(UniqueID, NULL, 200, 200, 255, (UInt8)(dotBrightness * 255.0f), coronaSpot,
+                                 dotBrightness * 20.0f, 100.0f, (UInt8)0, 0, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f,
+                                 false, false);
+
+        float maxAlphaMult = 0.0f;
+
+        TempBufferIndicesStored = 0;
+        TempBufferVerticesStored = 0;
+
+        for (int32 i = 0; i <= 40; i++)
+        {
+            CVector vecZ(0.0f, 0.0f, 1.0f);
+            CVector vecRight = CrossProduct(targetVec, vecZ);
+            vecRight.Normalise();
+            CVector vecUp = CrossProduct(vecRight, targetVec);
+            vecUp.Normalise();
+
+            float offsetRight = CMaths::Sin(i * (PI / 20.0f));
+            float offsetUp = CMaths::Cos(i * (PI / 20.0f));
+
+            CVector posTop = position + vecRight * offsetRight * topRadius;
+            posTop += vecUp * offsetUp * topRadius;
+
+            CVector posBot = fakePos + vecRight * offsetRight * radius;
+            posBot += vecUp * offsetUp * radius;
+
+            float ratio = (posTop.z - targetPos.z) / (posTop.z - posBot.z);
+            CVector topToBot = posBot - posTop;
+            posBot = posTop + topToBot * ratio;
+
+            switch (i)
+            {
+            case 0:
+                cornerVertices[0] = posBot;
+                break;
+            case 10:
+                cornerVertices[1] = posBot;
+                break;
+            case 20:
+                cornerVertices[2] = posBot;
+                break;
+            case 30:
+                cornerVertices[3] = posBot;
+                break;
+            }
+
+            float lightLength = (posBot - posTop).Magnitude();
+            if (lightLength > 100.0f)
+            {
+                CVector topToBot = posBot - posTop;
+                topToBot.Normalise();
+                posBot = posTop + topToBot * 100.0f;
+            }
+
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored], posTop.x, posTop.y, posTop.z);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], posBot.x, posBot.y, posBot.z);
+
+            float alphaTop = 0.1f + cbrGetDayNightBalanceParam() * 0.15f;
+            float alphaBot = 0.0f;
+
+            CVector stripVec = posTop - position;
+            stripVec.Normalise();
+
+            float dotProd = DotProduct(lightToCam, stripVec);
+            dotProd = ABS(dotProd);
+            dotProd = dotProd * dotProd;
+
+            maxAlphaMult = CMaths::Max(dotProd, maxAlphaMult);
+
+            vertexAlphas[TempBufferVerticesStored] = alphaTop;
+            vertexAlphaMults[TempBufferVerticesStored] = dotProd;
+            vertexAlphas[TempBufferVerticesStored + 1] = alphaBot;
+            vertexAlphaMults[TempBufferVerticesStored + 1] = dotProd;
+
+            if (i != 40)
+            {
+                TempBufferRenderIndexList[TempBufferIndicesStored] = TempBufferVerticesStored;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 3;
+                TempBufferRenderIndexList[TempBufferIndicesStored + 2] = TempBufferVerticesStored + 1;
+
+                TempBufferIndicesStored += 3;
+
+                if (topRadius > 0.0f)
+                {
+                    TempBufferRenderIndexList[TempBufferIndicesStored] = TempBufferVerticesStored;
+                    TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 2;
+                    TempBufferRenderIndexList[TempBufferIndicesStored + 2] = TempBufferVerticesStored + 3;
+
+                    TempBufferIndicesStored += 3;
+                }
+            }
+
+            TempBufferVerticesStored += 2;
+        }
+
+        for (int32 i = 0; i < TempBufferVerticesStored; i++)
+        {
+            float colMult = vertexAlphas[i] * vertexAlphaMults[i] / maxAlphaMult;
+            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[i], (UInt8)(colMult * 200.0f), (UInt8)(colMult * 200.0f),
+                                (UInt8)(colMult * 255.0f), 0);
+        }
+
+        if (TempBufferIndicesStored > 0)
+        {
+            if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
+                                rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA))
+            {
+                RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, TempBufferRenderIndexList, TempBufferIndicesStored);
+                RwIm3DEnd();
+            }
+        }
+
+        CVector shadowPos = targetPos;
+        CVector forward = cornerVertices[2] - shadowPos;
+        CVector side = cornerVertices[3] - shadowPos;
+
+        *pVecEllipseCentre = shadowPos;
+        *pVecEllipseForward = forward;
+        *pVecEllipseSide = side;
+
+        if (doGroundLight)
+        {
+            shadowPos.z += 5.0f;
+            forward *= 1.2f;
+            side *= 1.2f;
+
+            if (forward.Magnitude2D() < 100.0f && side.Magnitude2D() < 100.0f)
+            {
+                CVector camToLight = targetPos - TheCamera.GetPosition();
+                camToLight.z = 0.0f;
+                float distToCam = camToLight.Magnitude();
+
+                if (distToCam <= 25.0f)
+                {
+                    float intensity = 1.0f - distToCam * 0.04f;
+                    intensity *= brightness;
+                    intensity *= 0.5f;
+                    CShadows::StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &shadowPos, forward.x,
+                                                      forward.y, side.x, side.y, (Int16)(intensity * 128.0f),
+                                                      (UInt8)(intensity * 200.0f), (UInt8)(intensity * 200.0f),
+                                                      (UInt8)(intensity * 255.0f), 15.0f, true, 1.0f, NULL, false);
+                }
+            }
+        }
     }
 }
 

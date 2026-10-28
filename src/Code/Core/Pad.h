@@ -493,3 +493,6 @@ public:
 
 // defined in Frontend.cpp
 extern CMousePointerStateHelper MousePointerStateHelper;
+
+// defined in Pad.cpp
+extern CPad Pads[];

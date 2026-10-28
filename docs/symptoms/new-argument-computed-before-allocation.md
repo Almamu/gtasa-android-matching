@@ -12,3 +12,9 @@ apart.
 (`CTaskComplexStareAtPed::CreateNextSubTask`, `CreateFirstSubTask` and `Clone`'s `m_timer.IsSet() ? GetTimeLeft() :
 m_timeout`, and `CTaskComplexGangJoinRespond::CreateNextSubTask`'s `m_response == true ? ANIM_GANG_JOIN_YES : ...`). The
 StareAtPed functions have that local (`time`) in the DWARF; GangJoinRespond's doesn't, so there it's a FAKEMATCH.
+
+**Also:** a member read before `operator new` (`ldrb r5, [r4, #0x18]`) and turned into the argument by a select
+inside the inlined constructor (`ite ne; movne r2, #2; moveq r2, #1` among the constructor's stores), where ours
+computes `m_beAggressive ? 2 : 1` after the allocation: two returns that differ only in that argument,
+`if (m_beAggressive) return new CTaskGangHasslePed(m_pDriver, 2, ...); else return new CTaskGangHasslePed(m_pDriver,
+1, ...);`, which clang merges (`CTaskGangHassleVehicle::ControlSubTask`; the DWARF has no local for it).
