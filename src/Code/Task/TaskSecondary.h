@@ -345,6 +345,7 @@ public:
         return new CTaskSimpleDuck(m_nDuckControlType, m_nLengthOfDuck, m_nShotWhizzingCounter);
     }
     virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_DUCK; }
+    uint8 GetControlType() const { return m_nDuckControlType; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
     CTask *RestartTask(CPed *pPed);
     bool AbortBecauseOfOtherDuck(CPed *pPed);
