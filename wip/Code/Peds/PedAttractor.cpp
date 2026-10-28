@@ -2,7 +2,9 @@
 // - CPedAttractor::SetTaskForPed: 552 bytes against 592. When the ped isn't found, the original's copy of the new
 //   CPedTaskPair into the array also copies the temporary's three padding bytes from its stack slot (ldrb/ldrh from
 //   [r7, #-29..-31], strb/strh at +0x11/+0x13); ours drops them, and the blocks around that path come out differently.
-//   Assignments in the body, a temporary, copy-initialisation and field-by-field stores all give 552 bytes.
+//   Assignments in the body, a temporary, copy-initialisation and field-by-field stores all give 552 bytes. The
+//   original's padding loads are SArray.h:61 (Add's copy) reading the temporary's own stack slot, so its temporary
+//   was never split into registers (SROA left it alone); what kept it in memory is still unknown (2026-10-28).
 // - CPedAttractorManager::RegisterPed(..., SArray &): same size; the original keeps the type switch's `default:`
 //   (NULL) as its own `movs r5, #0; b` block right after the "found" check, ours merges it with the NULL test after
 //   Add and places it at the end (a `config/nonmatching.csv` candidate once the rest matches).

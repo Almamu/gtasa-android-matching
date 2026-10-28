@@ -1,4 +1,4 @@
-// Work in progress: 33 of 35 functions match. Left:
+// Work in progress: 34 of 35 functions match. Left:
 // - Draw (2424 bytes, the original 2440): the swipe-colour conditions. The original tests m_bFreeAiming on its own,
 //   then m_bInVehicleDontAllowWeaponChange and m_bDontAllowWeaponChange as two branches with the second load sunk
 //   after the first (one expression: both are at column 152 of line 140), and lays the camera-mode switch out inline.
@@ -6,8 +6,11 @@
 //   (tst 0x808) and moves the switch to the end. Every condition shape tried (nested ifs, a switch, value-context
 //   ||, ternaries, a second variable) compiles to the same code; a bitwise | separates m_bFreeAiming but gives an
 //   `or i32` (ubfx, orrs) instead of two branches. The DWARF line table's columns pin down most of lines 138-142.
-// - PassesDisplayConditions (same size): the original tests gMobileMenu.pendingScreen first and the screen stack's
-//   count late, next to CWeapon::ms_bTakePhoto; ours tests FrontEndMenuManager.m_PrefsDisplayHud first.
+//   In the original, m_bFreeAiming (bit 3 of the flags halfword) and m_bInVehicleDontAllowWeaponChange (bit 11) are
+//   tested in separate blocks with bRed's register set to 1 between them (`tst.w #8; bne` ... `movs r6, #1; lsls
+//   #20; bmi`); ours folds both into `tst 0x808`. The == chain form for the camera modes (2026-10-28) changes nothing.
+// PassesDisplayConditions matches since the wip sweep of 2026-10-28: its terms in the order Prefs, bDisplayHud,
+//   !ms_bTakePhoto, !IsActive() (found by trying the orders; the whole expression is on one line).
 #include "WidgetPlayerInfo.h"
 #include "Frontend.h"
 #include "HID.h"
@@ -494,8 +497,8 @@ bool CWidgetPlayerInfo::PassesDisplayConditions()
     if (MobileSettings::Get(MS_DebugCam) && (CTimer::m_UserPause || CTimer::m_CodePause))
         return m_nFrameCount > 5;
 
-    return !gMobileMenu.IsActive() && FrontEndMenuManager.m_PrefsDisplayHud && CTheScripts::bDisplayHud &&
-           !CWeapon::ms_bTakePhoto && gbCineyCamProcessedOnFrame != CTimer::m_FrameCounter && !TheCamera.m_WideScreenOn;
+    return FrontEndMenuManager.m_PrefsDisplayHud && CTheScripts::bDisplayHud && !CWeapon::ms_bTakePhoto &&
+           !gMobileMenu.IsActive() && gbCineyCamProcessedOnFrame != CTimer::m_FrameCounter && !TheCamera.m_WideScreenOn;
 }
 
 bool CWidgetPlayerInfo::IsHeldDown()

@@ -1,8 +1,9 @@
 // 27 of 29 functions match. Left: CMenuSystem::DisplayStandardMenu is 2384 bytes against 2388: the same
 // instructions except the register of `y` in the border block (the original keeps it in r10 from the entry through
 // the column loop and stores it after DrawWindow; ours splits it and stores it before the call). Statement order,
-// separate ifs, ternaries, loop forms and initialiser placement don't move it. Display only differs by its branch
-// to DisplayStandardMenu.
+// separate ifs, ternaries, loop forms and initialiser placement don't move it (nor swapping the two assignments in
+// the column loop, 2026-10-28: the original's line 502 holds the if and both assignments on one line). Display only
+// differs by its branch to DisplayStandardMenu.
 #include "menusystem.h"
 #include "Frontend.h"
 #include "HID.h"
