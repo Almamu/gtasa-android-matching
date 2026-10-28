@@ -1,4 +1,8 @@
 // Work in progress: 19 of 20 functions match. Left: _rxOpenGLInstance (ours 864 bytes, the original 788).
+// Wip sweep 1: _rxOpenGLInstance follows the original's statements; the difference is register pressure: the
+//   original keeps meshModule's globals offset, RwEngineInstance and _rwOpenGLPrimConvTbl in stack slots (sp+0x24,
+//   0x20, 0x1c, loaded before the loop on line 192) and reloads them in each iteration's primType lookup (line 199);
+//   ours keeps them in registers, and register allocation differs throughout (ratio 0.48 with tools/idiff.py).
 #include "openglpipe.h"
 #include "opengllights.h"
 #include "../../../../driver/mbr/barstate.h"

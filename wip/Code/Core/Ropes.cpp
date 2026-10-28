@@ -12,6 +12,7 @@
 // The crane test, (RopeType == 4 || 5 || 7 || 6) && fMoveDistance > 0, comes out as the original's bit test
 // (1 << RopeType & 0xb0) plus a separate RopeType == 6. On the ped path GapZ reads CarriedObjectCoors, which nothing
 // sets there: the original reads whatever register it was given.
+// Wip sweep 1: the winch clamp as an if (no closer: the original uses vmin, so Min is right).
 #include "ropes.h"
 #include "Camera.h"
 #include "General.h"

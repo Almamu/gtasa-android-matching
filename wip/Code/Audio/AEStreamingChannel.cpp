@@ -4,6 +4,9 @@
 //   one range check (sub 0x800; cmp 0xf000). About 13 source forms tried.
 // - The pointer arithmetic in FillBuffer is written with integer casts (`(unsigned long)pBuf + dwBytes`); plain
 //   `(char *)pBuf + dwBytes` swaps the add operands.
+// Also tried (wip sweep 1): IsBadSample as signed-byte tests (abs((int8)(value >> 8)) < 8, abs((int16)(value & 0xff00))
+//   < 0x800), and the high-byte pair as an if returning true; all change the size. The original's second high-byte
+//   compare carries the caller's line (911/929), the first IsBadSample's line 838.
 #include "AEStreamingChannel.h"
 #include <stdlib.h>
 #include <string.h>

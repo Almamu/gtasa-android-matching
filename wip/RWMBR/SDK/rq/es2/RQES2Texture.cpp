@@ -7,6 +7,8 @@
 // The data (formatTable, curActiveTexture 0xff, boundTextures all -1, backBuffer -1, curClearDepth -1.0f,
 // curClearStencil -1, es2TexPool, activeTextures, currentTarget, curClearColor) isn't checked against the piece yet;
 // check it with `make` once the unit moves to src/.
+// Also tried (wip sweep 1): queueData = imgData before BindTexture, as the line table has it (469 before 471): no change;
+//   register allocation differs from the first instruction (tex in r8, the original fp).
 #include <stdlib.h>
 #include "RQES2.h"
 #include "../RQTexture.h"

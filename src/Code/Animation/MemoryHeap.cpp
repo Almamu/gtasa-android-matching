@@ -1,8 +1,3 @@
-// Doesn't match yet: 29 of 30 functions match. GetSizeOfHoles is 98 bytes against 100: the original's first loop
-// re-tests pBlock != &m_endFreeBlock after each step (that check is redundant, clang drops it here) and its guard is
-// one if-converted block with size = 0 set before it. A do-while with an if (A && B) guard gives the original's loop
-// but not its guard; while (A && B), for loops, breaks and continues give the shorter loop. Every other function,
-// the data and the symbol order match.
 #include "MemoryHeap.h"
 #include "../Core/fileMgr.h"
 #include "../Core/Timer.h"
@@ -369,7 +364,7 @@ int32 CMemoryHeap::GetSizeOfHoles() const
     int32 size = 0;
     int32 count = 0;
 
-    while (pBlock != &m_endFreeBlock && pBlock->m_pNextFreeBlock != &m_endFreeBlock)
+    while ((pBlock != &m_endFreeBlock) & (pBlock->m_pNextFreeBlock != &m_endFreeBlock))
     {
         size += pBlock->hb.blockSize;
         count++;

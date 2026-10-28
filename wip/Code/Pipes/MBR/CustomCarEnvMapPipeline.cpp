@@ -3,6 +3,10 @@
 // texture test) and the start matches; what differs is register allocation and block layout in the mesh loop (the
 // original reloads bRenderBlownUpAtomic from the stack at the loop head and places the "skip this mesh" block before
 // it). The bitwise `&` in the MS_CarReflections test brought it from 202 to 141 differing instructions.
+// Wip sweep 1: oldDiff and oldAmb are now read before the colour shifts (lines 565-566 before 568-570, as the line
+//   table has them), which lets them reuse the material pointer: 346 of 457 instructions align (was 342). What's left
+//   is mostly block placement: the original puts the raster-skip continue block (lines 684-688: the alpha-modulate
+//   disable and instanceData++) at the loop head.
 #include "CustomCarEnvMapPipeline.h"
 #include "CustomPipelinesCommon.h"
 #include "../../FrontEnd/MobileSettings.h"
@@ -304,12 +308,12 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
         if (bRenderBlownUpAtomic)
         {
             oldColor = *matColor;
+            oldDiff = instanceData->material->surfaceProps.diffuse;
+            oldAmb = instanceData->material->surfaceProps.ambient;
+
             matColor->red = matColor->red >> 3;
             matColor->green = matColor->green >> 3;
             matColor->blue = matColor->blue >> 3;
-
-            oldDiff = instanceData->material->surfaceProps.diffuse;
-            oldAmb = instanceData->material->surfaceProps.ambient;
             instanceData->material->surfaceProps.diffuse = 0.0f;
             instanceData->material->surfaceProps.ambient = 0.0f;
         }
