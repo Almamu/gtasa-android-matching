@@ -2,6 +2,8 @@
 // folds the pVehicle == NULL test into the m_bActive test (and narrows the bInVehicle test to a byte), where the
 // original keeps it with the bInVehicle test as one predicated pair after the PlayerState test; early returns,
 // nested ifs, one && chain and a switch on PlayerState all give the same. The other 7 functions match.
+// Retried in the wip sweep (batch 2): `!(pVehicle && bInVehicle)`, `(pVehicle == NULL) | !bInVehicle`
+// (16 bytes shorter), `== false`, an empty-then if/else; the null test is still hoisted into the m_bActive test.
 
 #include "stuntjump.h"
 #include "../Audio/AudioEngine.h"

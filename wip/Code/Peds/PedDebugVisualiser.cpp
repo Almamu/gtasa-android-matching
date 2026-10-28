@@ -2,6 +2,8 @@
 // - CPedDebugVisualiser::VisualiseNearbyAttractors: 384 bytes against 380. The clamp block before the loops puts the
 //   bottom/left bounds in r2/r3 where the original uses r3/r2, so the three spills become strd + str instead of
 //   add + stm. Clamp forms, const declarations against loop headers and statement orders didn't change it.
+// Wip sweep (batch 2): the DWARF also lists a function-scope `int i` (line 309) the draft doesn't have (dead code
+// after the sector loops?); unconfirmed whether it matters.
 #include "PedDebugVisualiser.h"
 #include "Ped.h"
 #include "PedAttractor.h"

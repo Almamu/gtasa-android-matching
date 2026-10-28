@@ -5,6 +5,8 @@
 //   loop's instructions are otherwise identical. Spellings of the null/IsPointerValid/bInVehicle test (separate
 //   ifs, continue, == true/false, != NULL), the loop's bounds and direction, and the body's if shapes all give the
 //   same code.
+// Retried in the wip sweep (batch 2): `IsPointerValid() != false`, `bInVehicle == false`/`== 0`, `!= NULL`; all
+// compile the same (cmp #1 and one if-converted test where the original has cmp #0 and separate branches).
 #include "ShotInfo.h"
 #include "Weapon.h"
 #include "../Audio/AudioEngine.h"
