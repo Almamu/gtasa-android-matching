@@ -59,8 +59,12 @@ class CTickCounter
     int m_iCount;
     int m_iPeriod;
 public:
-    CTickCounter();
-    ~CTickCounter();
+    CTickCounter()
+    {
+        m_iCount = 0;
+        m_iPeriod = 0;
+    }
+    ~CTickCounter() {}
     void SetPeriod(const int iPeriod) { m_iPeriod = iPeriod; }
     bool Tick()
     {

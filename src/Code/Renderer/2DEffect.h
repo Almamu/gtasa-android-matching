@@ -225,6 +225,26 @@ public:
     CEffectUserList() { Flush(); }
     ~CEffectUserList() {}
     void Flush();
+    bool IsUserModel(int iModelIndex)
+    {
+        if (!m_bUseList)
+            return true;
+        for (int i = 0; i < 4; i++)
+        {
+            if (m_userTypes[i] == iModelIndex)
+                return true;
+        }
+        return false;
+    }
+    bool IsUserType(int iPedType)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            if (m_userTypes[i] == -2 && m_userTypesByPedType[i] == iPedType)
+                return true;
+        }
+        return false;
+    }
 };
 
 class CScriptedEffectPair

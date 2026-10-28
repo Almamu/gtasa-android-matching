@@ -64,6 +64,7 @@ public:
 
 class CEntityScanner
 {
+    friend class CPedIntelligence;
 public:
     static const int ms_iScanPeriod;
 protected:
@@ -87,7 +88,7 @@ class CVehicleScanner : public CEntityScanner
 public:
     static const float ms_fRadius;
     CVehicleScanner();
-    ~CVehicleScanner();
+    ~CVehicleScanner() {}
     void ScanForVehiclesInRange(const CPed &ped);
     CVehicle *GetClosestVehicleInRange() const;
 };
@@ -96,7 +97,7 @@ class CPedScanner : public CEntityScanner
 {
 public:
     CPedScanner();
-    ~CPedScanner();
+    ~CPedScanner() {}
     void ScanForPedsInRange(const CPed &ped);
     CPed *GetClosestPedInRange() const;
 };
@@ -105,13 +106,14 @@ class CObjectScanner : public CEntityScanner
 {
 public:
     CObjectScanner();
-    ~CObjectScanner();
+    ~CObjectScanner() {}
     void ScanForObjectsInRange(const CPed &ped);
     CObject *GetClosestObjectInRange() const;
 };
 
 class CAttractorScanner
 {
+    friend class CPedIntelligence;
 public:
     static const int ms_iScanPeriod;
     static const int ms_iScanLatency;
@@ -157,6 +159,7 @@ public:
 
 class CVehiclePotentialCollisionScanner
 {
+    friend class CPedIntelligence;
 public:
     static const float ms_fVehiclePotentialRunOverDistance;
     static const float ms_fVehicleThreatMultiplier;
@@ -171,7 +174,7 @@ private:
     CTaskTimer m_timer;
 public:
     CVehiclePotentialCollisionScanner();
-    ~CVehiclePotentialCollisionScanner();
+    ~CVehiclePotentialCollisionScanner() {}
     void ScanForVehiclePotentialCollisionEvents(const CPed &ped, CEntity **ppNearbyVehicles, const int iMaxNumVehicles);
     void ResetTimer()
     {
@@ -192,7 +195,7 @@ private:
     CTaskTimer m_timer;
 public:
     CBuildingPotentialCollisionScanner();
-    ~CBuildingPotentialCollisionScanner();
+    ~CBuildingPotentialCollisionScanner() {}
     void SetTimer(const int);
     void ScanForBuildingPotentialCollisionEvents(const CPed &ped);
     CTaskTimer *GetTimer();
@@ -200,6 +203,7 @@ public:
 
 class CObjectPotentialCollisionScanner
 {
+    friend class CPedIntelligence;
 public:
     static const float ms_fObjectAvoidDistance;
     static const float ms_fMinIntersectionLength;
@@ -208,13 +212,14 @@ private:
     CTaskTimer m_timer;
 public:
     CObjectPotentialCollisionScanner();
-    ~CObjectPotentialCollisionScanner();
+    ~CObjectPotentialCollisionScanner() {}
     void ScanForObjectPotentialCollisionEvents(const CPed &ped);
     CTaskTimer *GetTimer();
 };
 
 class CPedAcquaintanceScanner
 {
+    friend class CPedIntelligence;
 public:
     static int ms_iAcquaintanceScanPeriod;
     static int ms_iAcquaintanceLatencyPeriodDefinite;
@@ -227,7 +232,7 @@ protected:
     bool m_bActivatedDuringScriptCommands;
 public:
     CPedAcquaintanceScanner(const bool, const bool, const bool);
-    ~CPedAcquaintanceScanner();
+    ~CPedAcquaintanceScanner() {}
     void SetActivationState(const bool bActivatedEverywhere, const bool bActivatedInVehicle,
                             const bool bActivatedDuringScriptCommands)
     {
@@ -251,6 +256,7 @@ private:
 
 class CSexyPedScanner
 {
+    friend class CPedIntelligence;
 public:
     static const int32 ms_fSexyPedRange;
     static const int32 ms_iScanPeriod;
@@ -259,7 +265,7 @@ private:
     CTaskTimer m_timer;
 public:
     CSexyPedScanner();
-    ~CSexyPedScanner();
+    ~CSexyPedScanner() {}
     void ScanForSexyPedEvents(const CPed &ped, CEntity **ppNearbyPeds, const int iMaxNumPeds);
     CTaskTimer *GetTimer();
 private:
@@ -271,7 +277,7 @@ class CVehicleThreats
     int m_threats[4];
 public:
     CVehicleThreats();
-    ~CVehicleThreats();
+    ~CVehicleThreats() {}
     void Add(const int);
     bool IsThreat(const CVehicle &) const;
     void ClearThreats();
@@ -281,13 +287,14 @@ class CVehicleThreatScanner
 {
 public:
     CVehicleThreatScanner();
-    ~CVehicleThreatScanner();
+    ~CVehicleThreatScanner() {}
     void ScanForVehicleThreatEvents(const CPed &ped, const CVehicleThreats &vehicleThreats, CEntity **ppNearbyVehicles,
                                     const int iMaxNumVehicles, CEventGroup *pEventGroup) const;
 };
 
 class CNearbyFireScanner
 {
+    friend class CPedIntelligence;
 public:
     static const int ms_iLatencyPeriod;
     static const float ms_fNearbyFireRange;
@@ -296,7 +303,7 @@ private:
     CTaskTimer m_timer;
 public:
     CNearbyFireScanner();
-    ~CNearbyFireScanner();
+    ~CNearbyFireScanner() {}
     void ScanForNearbyFires(const CPed &ped);
     CTaskTimer *GetTimer();
 };
@@ -313,7 +320,7 @@ class CMentalState
     uint8 m_bInCarLastTime;
 public:
     CMentalState();
-    ~CMentalState();
+    ~CMentalState() {}
     void IncrementAnger(const int iAnger)
     {
         if (m_angerTimer.IsSet() && m_angerTimer.IsOutOfTime())
@@ -332,7 +339,7 @@ public:
     static const float ms_fMinVelToDamagePedSqr;
     static const float ms_fTrailerMinVelToDamagePedSqr;
     CCollisionEventScanner();
-    ~CCollisionEventScanner();
+    ~CCollisionEventScanner() {}
     void ScanForCollisionEvents(CPed &ped, CEventGroup *pEventGroup);
     void SetHitByCar() { m_bAlreadyHitByCar = true; }
 };
@@ -367,7 +374,11 @@ class CDecision
 public:
     CDecision();
     CDecision(const CDecision &);
-    CDecision &operator=(const CDecision &src);
+    CDecision &operator=(const CDecision &src)
+    {
+        From(src);
+        return *this;
+    }
     void Set(int *pTasks, float (*probs)[4], int (*bools)[2], float (*facialProbs)[6]);
     void Add(const int iTaskType, float *pProbs, int *pBools);
     void SetDefault();
@@ -385,9 +396,16 @@ class CDecisionSimple
     float m_probs[6];
     int m_iSize;
 public:
-    CDecisionSimple();
+    CDecisionSimple()
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            m_tasks[i] = CTaskTypes::TASK_NONE;
+            m_probs[i] = 0;
+        }
+    }
     CDecisionSimple(const CDecisionSimple &);
-    ~CDecisionSimple();
+    ~CDecisionSimple() {}
     CDecisionSimple &operator=(const CDecisionSimple &);
     void Set(int *pTasks, uint8 *pProbs, const int iSize);
     void SetDefault();
@@ -482,12 +500,6 @@ private:
 
 // inline (pedintelligence.h lines 906-1188 in the DWARF), from their inlined copies
 // (CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker)
-inline CDecision &CDecision::operator=(const CDecision &src)
-{
-    From(src);
-    return *this;
-}
-
 inline CDecisionMaker &CDecisionMaker::operator=(const CDecisionMaker &src)
 {
     From(src);
@@ -502,6 +514,16 @@ inline void CDecisionMaker::MakeDecision(const int index, const int iEventSource
     const CDecision &decision = m_decisions[index];
     decision.MakeDecision(iEventSourceType, bInVehicle, iTaskTypeToReject1, iTaskTypeToReject2, iTaskTypeToReject3,
                           iTaskTypeToSeek, iTask, iFacialTask);
+}
+
+inline void CDecisionMaker::FlushDecision(const int index)
+{
+    m_decisions[index].SetDefault();
+}
+
+inline void CDecisionMaker::AddEventResponse(const int index, const int iTaskType, float *pProbs, int *pBools)
+{
+    m_decisions[index].Add(iTaskType, pProbs, pBools);
 }
 
 inline bool CDecisionMaker::HasResponse(const int index) const
