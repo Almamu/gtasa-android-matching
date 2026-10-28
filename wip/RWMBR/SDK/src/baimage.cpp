@@ -1,5 +1,7 @@
 // Doesn't match yet: 35 of 37 functions match (with their data).
-// - RwImageCopy is 352 bytes against 354: the original keeps the source image in r9 (ours in r12, spilled) and
+// - RwImageCopy is 356 bytes against 354 (360 before the wip sweep of 2026-10-28, which wrote ImageStraightCopy's
+//   palette test over two lines, `dest->palette && source->palette &&` / `(depth <= 8)`, as the line table has it:
+//   2209 for both palettes, 2210 for the depth). What's left: the original keeps the source image in r9 (ours in r12, spilled) and
 //   doesn't reload the destination height inside ImageStraightCopy's row loop; its flags update is two statements
 //   (`&= ~rwIMAGEGAMMACORRECTED` then `|= source & rwIMAGEGAMMACORRECTED`, as here).
 // - ImagePathForAllFullNames is the same size; only register allocation differs (the error code lives in r8, and
@@ -876,7 +878,7 @@ static RwBool ImageStraightCopy(RwImage *ipDestin, const RwImage *ipSource)
     const RwUInt8 *cpSrc;
     RwUInt8 *cpDst;
 
-    if (ipDestin->palette && (ipDestin->depth <= 8) && ipSource->palette)
+    if (ipDestin->palette && ipSource->palette && (ipDestin->depth <= 8))
     {
         memcpy(ipDestin->palette, ipSource->palette, sizeof(RwRGBA) << ipDestin->depth);
     }
