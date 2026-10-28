@@ -142,3 +142,5 @@ public:
     void DoWeaponEffect(CVector shotOrigin, CVector shotVector);
     void StopWeaponEffect();
 };
+
+void FireOneInstantHitRound(CVector *pStartCoors, CVector *pEndCoors, Int32 Damage);
