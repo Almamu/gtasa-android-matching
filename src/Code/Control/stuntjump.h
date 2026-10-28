@@ -61,7 +61,7 @@ public:
     static void Render();
     static int32 AddOne(const CBoundBox &r_bbStart, const CBoundBox &r_bbEnd, const CVector &r_vecCamera, int32 iScore);
     static void SetActive(bool bNewState);
-    static int32 GetNumStuntJumps();
+    static int32 GetNumStuntJumps() { return m_iNumJumps; }
     static bool Save();
     static bool Load();
 };
