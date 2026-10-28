@@ -815,8 +815,8 @@ void CFont::Initialise()
     ClearSpecialLanguages();
     IsInitialized = true;
 
-    // FAKEMATCH (#575): the line table has both tests on line 1700, like a switch, but a switch on the int8 loads it with
-    // ldrsb; only this if/else chain (tested in reverse) loads it with ldrb as the original does
+    // clang folds this chain into a switch that keeps the first test's line for both compares (the line table's 1700)
+    // and lowers its cases in value order (Russian, 5, before Japanese, 6); compared with ==, the int8 is loaded ldrb
     if (FrontEndMenuManager.m_PrefsLanguage == LANGUAGE_JAPANESE)
         AddJapaneseTexture();
     else if (FrontEndMenuManager.m_PrefsLanguage == LANGUAGE_RUSSIAN)

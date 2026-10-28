@@ -622,22 +622,14 @@ void CTaskSimplePlayerOnFoot::PlayerControlZelda(CPlayerPed *pPlayerPed, const b
         !CWeaponInfo::GetWeaponInfo(pPlayerPed->GetWeapon()->GetWeaponType(), 1)->IsWeaponFlagSet(WEAPONINFO_HEAVY) &&
         pPad->JumpJustDown() == true && !pPad->GetTarget(false) && !pPlayerPed->m_pAttachToEntity)
     {
-        // FAKEMATCH (#542): the DWARF has CCam::Mode as Int16; only a uint16 switch loads it with ldrh as the original does
-        switch ((uint16)TheCamera.Cams[TheCamera.ActiveCam].Mode)
+        if (!(TheCamera.Cams[TheCamera.ActiveCam].Mode == 7 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 8 ||
+              TheCamera.Cams[TheCamera.ActiveCam].Mode == 34 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 45 ||
+              TheCamera.Cams[TheCamera.ActiveCam].Mode == 46 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 51))
         {
-        case 7:
-        case 8:
-        case 34:
-        case 45:
-        case 46:
-        case 51:
-            break;
-        default:
             pPlayerPed->ClearWeaponTarget();
             if (pPlayerPed->GetPedIntelligence()->GetTaskActive() &&
                 pPlayerPed->GetPedIntelligence()->GetTaskActive()->GetTaskType() != CTaskTypes::TASK_COMPLEX_JUMP)
                 pPlayerPed->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexJump(0), false);
-            break;
         }
     }
 

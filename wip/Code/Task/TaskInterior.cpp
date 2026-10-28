@@ -403,18 +403,16 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
 
     if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_INTERIOR_GOTO_INFO)
     {
-        // FAKEMATCH (#539): the DWARF has the field as int8; only the unsigned switch loads it with ldrb as the original does
-        switch ((uint8)m_pInteriorInfo->type)
-        {
-        case 3:
+        if (m_pInteriorInfo->type == 3)
             return new CTaskInteriorLieInBed(m_duration, m_pInteriorInfo, false, m_doInstantly);
-        case 4:
+        else if (m_pInteriorInfo->type == 4)
             return new CTaskInteriorLieInBed(m_duration, m_pInteriorInfo, true, m_doInstantly);
-        case 1:
+        else if (m_pInteriorInfo->type == 1)
             return new CTaskInteriorSitInChair(m_duration, m_pInteriorInfo, m_doInstantly);
-        case 2:
+        else if (m_pInteriorInfo->type == 2)
             return new CTaskSimpleStandStill(9999999, false, false, 8.0f);
-        case 5:
+        else if (m_pInteriorInfo->type == 5)
+        {
             if (g_interiorMan.AreAnimsLoaded(0))
             {
                 float blendTime = 4.0f;
@@ -423,21 +421,24 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                 return new CTaskSimpleRunTimedAnim(ANIM_INT_HOUSE_PED, ANIM_INT_KITCHEN_SINK, blendTime, 4.0f,
                                                    m_duration, false);
             }
-            break;
-        case 6:
+        }
+        else if (m_pInteriorInfo->type == 6)
             return new CTaskInteriorSitAtDesk(m_duration, m_pInteriorInfo, m_doInstantly);
-        case 7:
+        else if (m_pInteriorInfo->type == 7)
+        {
             if (g_interiorMan.AreAnimsLoaded(2))
                 return new CTaskSimpleStandStill(5000, false, false, 8.0f);
-            break;
-        case 8:
+        }
+        else if (m_pInteriorInfo->type == 8)
+        {
             if (g_interiorMan.AreAnimsLoaded(1))
             {
                 pPed->Say(188, 0, 1.0f, false, false, false);
                 return new CTaskSimpleRunAnim(ANIM_INT_SHOP_PED, ANIM_INT_SHOP_SHELF, 4.0f, false);
             }
-            break;
-        case 9:
+        }
+        else if (m_pInteriorInfo->type == 9)
+        {
             if (g_interiorMan.AreAnimsLoaded(1))
             {
                 CPed *pShopKeeper = m_pInterior->m_pInteriorGroup->GetPed(0);
@@ -451,10 +452,9 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed)
                     return pTaskSeq;
                 }
             }
-            break;
-        case 10:
-            return new CTaskSimpleStandStill(0, true, false, 8.0f);
         }
+        else if (m_pInteriorInfo->type == 10)
+            return new CTaskSimpleStandStill(0, true, false, 8.0f);
     }
 
     if (m_pInteriorInfo->pNoCollisionEntity)

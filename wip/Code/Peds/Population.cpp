@@ -962,20 +962,20 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos, CVehicle *pVeh
 
 bool8 CPopulation::ArePedStatsCompatible(int32 pedStat1, int32 pedStat2)
 {
-    // FAKEMATCH (#570): the low-stat test only compiles to the original's unsigned compare with these casts (a range test
-    // gives the right compare but a signed one)
-    if ((UInt32)pedStat1 < PEDSTAT_GANG1 || (UInt32)pedStat2 < PEDSTAT_GANG1 || pedStat1 == PEDSTAT_TRAMP_MALE ||
-        pedStat2 == PEDSTAT_TRAMP_MALE || pedStat1 == PEDSTAT_TRAMP_FEMALE || pedStat2 == PEDSTAT_TRAMP_FEMALE ||
-        pedStat1 == PEDSTAT_TOURIST || pedStat2 == PEDSTAT_TOURIST || pedStat1 == PEDSTAT_PROSTITUTE ||
-        pedStat2 == PEDSTAT_PROSTITUTE || pedStat1 == PEDSTAT_CRIMINAL || pedStat2 == PEDSTAT_CRIMINAL ||
-        pedStat1 == PEDSTAT_BUSKER || pedStat2 == PEDSTAT_BUSKER || pedStat1 == PEDSTAT_TAXIDRIVER ||
-        pedStat2 == PEDSTAT_TAXIDRIVER || pedStat1 == PEDSTAT_PSYCHO || pedStat2 == PEDSTAT_PSYCHO ||
-        pedStat1 == PEDSTAT_STEWARD || pedStat2 == PEDSTAT_STEWARD || pedStat1 == PEDSTAT_SPORTSFAN ||
-        pedStat2 == PEDSTAT_SPORTSFAN || pedStat1 == PEDSTAT_SHOPPER || pedStat2 == PEDSTAT_SHOPPER ||
-        pedStat1 == PEDSTAT_OLDSHOPPER || pedStat2 == PEDSTAT_OLDSHOPPER || pedStat1 == PEDSTAT_BEACH_GUY ||
-        pedStat2 == PEDSTAT_BEACH_GUY || pedStat1 == PEDSTAT_BEACH_GIRL || pedStat2 == PEDSTAT_BEACH_GIRL ||
-        pedStat1 == PEDSTAT_SKATER || pedStat2 == PEDSTAT_SKATER || pedStat1 == PEDSTAT_STD_MISSION ||
-        pedStat2 == PEDSTAT_STD_MISSION || pedStat1 == PEDSTAT_COWARD || pedStat2 == PEDSTAT_COWARD)
+    if (pedStat1 == PEDSTAT_PLAYER || pedStat2 == PEDSTAT_PLAYER || pedStat1 == PEDSTAT_COP ||
+        pedStat2 == PEDSTAT_COP || pedStat1 == PEDSTAT_MEDIC || pedStat2 == PEDSTAT_MEDIC || pedStat1 == PEDSTAT_FIRE ||
+        pedStat2 == PEDSTAT_FIRE || pedStat1 == PEDSTAT_TRAMP_MALE || pedStat2 == PEDSTAT_TRAMP_MALE ||
+        pedStat1 == PEDSTAT_TRAMP_FEMALE || pedStat2 == PEDSTAT_TRAMP_FEMALE || pedStat1 == PEDSTAT_TOURIST ||
+        pedStat2 == PEDSTAT_TOURIST || pedStat1 == PEDSTAT_PROSTITUTE || pedStat2 == PEDSTAT_PROSTITUTE ||
+        pedStat1 == PEDSTAT_CRIMINAL || pedStat2 == PEDSTAT_CRIMINAL || pedStat1 == PEDSTAT_BUSKER ||
+        pedStat2 == PEDSTAT_BUSKER || pedStat1 == PEDSTAT_TAXIDRIVER || pedStat2 == PEDSTAT_TAXIDRIVER ||
+        pedStat1 == PEDSTAT_PSYCHO || pedStat2 == PEDSTAT_PSYCHO || pedStat1 == PEDSTAT_STEWARD ||
+        pedStat2 == PEDSTAT_STEWARD || pedStat1 == PEDSTAT_SPORTSFAN || pedStat2 == PEDSTAT_SPORTSFAN ||
+        pedStat1 == PEDSTAT_SHOPPER || pedStat2 == PEDSTAT_SHOPPER || pedStat1 == PEDSTAT_OLDSHOPPER ||
+        pedStat2 == PEDSTAT_OLDSHOPPER || pedStat1 == PEDSTAT_BEACH_GUY || pedStat2 == PEDSTAT_BEACH_GUY ||
+        pedStat1 == PEDSTAT_BEACH_GIRL || pedStat2 == PEDSTAT_BEACH_GIRL || pedStat1 == PEDSTAT_SKATER ||
+        pedStat2 == PEDSTAT_SKATER || pedStat1 == PEDSTAT_STD_MISSION || pedStat2 == PEDSTAT_STD_MISSION ||
+        pedStat1 == PEDSTAT_COWARD || pedStat2 == PEDSTAT_COWARD)
         return false;
 
     if ((pedStat1 >= PEDSTAT_GANG1 && pedStat1 <= PEDSTAT_GANG7) ||

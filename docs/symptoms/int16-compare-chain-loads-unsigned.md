@@ -9,3 +9,11 @@ reads the member with `ldrh`, ours with `ldrsh.w`. The DWARF says the member is 
 a switch on the 16-bit value itself, which it can load zero-extended; a C++ `switch` promotes the value to `int` first,
 so it needs the sign extension. `CControllerConfigManager::AffectControllerStateOn_ButtonDown`'s first-person camera
 test (`TheCamera.Cams[TheCamera.ActiveCam].Mode == 7 || ... == 51`) matched this way.
+
+The same goes for `int8` fields and for `if`/`else if` chains with different bodies per value: LLVM folds the chain
+into a switch on the narrow value and loads it `ldrb`/`ldrh`. The folded switch keeps the **first** test's line for
+all its compares and lowers the cases in value order, so a line table with every compare on one line and the cases
+tested in value order doesn't rule out a chain. Fixed this way (#539, #542, #570, #575): `CTaskInteriorUseInfo::
+CreateNextSubTask`, `CTaskSimplePlayerOnFoot::PlayerControlZelda`, `CPopulation::ArePedStatsCompatible` (the
+`< PEDSTAT_GANG1` test as `== PLAYER || == COP || == MEDIC || == FIRE`, which folds to an unsigned range check) and
+`CFont::Initialise`.
