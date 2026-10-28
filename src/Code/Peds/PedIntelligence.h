@@ -78,6 +78,7 @@ public:
 protected:
     virtual void ScanForEntitiesInRange(const int iScanType, const CPed &ped);  // vtable 0
     CEntity *GetClosestEntity() const { return m_pClosestEntity; }
+public:
     void Clear();
 };
 
@@ -359,6 +360,7 @@ public:
 
 class CDecision
 {
+    friend class CDecisionMaker;
     CTaskTypes::eTaskType m_tasks[6];
     uint8 m_probs[6][4];
     bool m_bools[6][2];
@@ -396,6 +398,7 @@ private:
 
 class CDecisionMaker
 {
+    friend class CDecisionMakerTypes;
     CDecision m_decisions[41];
 public:
     CDecisionMaker() {}
@@ -491,6 +494,21 @@ inline CDecisionMaker &CDecisionMaker::operator=(const CDecisionMaker &src)
     return *this;
 }
 
+inline void CDecisionMaker::MakeDecision(const int index, const int iEventSourceType, const bool bInVehicle,
+                                         const int iTaskTypeToReject1, const int iTaskTypeToReject2,
+                                         const int iTaskTypeToReject3, const int iTaskTypeToSeek, int16 &iTask,
+                                         int16 &iFacialTask) const
+{
+    const CDecision &decision = m_decisions[index];
+    decision.MakeDecision(iEventSourceType, bInVehicle, iTaskTypeToReject1, iTaskTypeToReject2, iTaskTypeToReject3,
+                          iTaskTypeToSeek, iTask, iFacialTask);
+}
+
+inline bool CDecisionMaker::HasResponse(const int index) const
+{
+    return m_decisions[index].HasResponse();
+}
+
 inline void CDecisionMaker::SetDefault()
 {
     for (int i = 0; i < 41; i++)
@@ -561,6 +579,7 @@ public:
     friend class CPed;
     // the script commands read m_iHighestPriorityEventType (private in the DWARF)
     friend class CRunningScript;
+    friend class CDecisionMakerTypes;
 
 private:
     CPed *m_pPed;
