@@ -35,3 +35,5 @@ public:
     static void ClearAllCrosshairs();
     static void Render();
 };
+
+extern CWeaponEffects gCrossHair[2];
