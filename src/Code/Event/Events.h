@@ -1388,8 +1388,17 @@ class CEventNewGangMember : public CEvent
 {
 public:
     CPed *m_pPed;
-    CEventNewGangMember(CPed *);
-    virtual ~CEventNewGangMember();  // vtable 0
+    CEventNewGangMember(CPed *pPed)
+        : m_pPed(pPed)
+    {
+        if (m_pPed)
+            m_pPed->RegisterReference((CEntity **)&m_pPed);
+    }
+    virtual ~CEventNewGangMember()  // vtable 0
+    {
+        if (m_pPed)
+            m_pPed->CleanUpOldReference((CEntity **)&m_pPed);
+    }
     virtual int GetEventType() const { return 90; }  // vtable 2
     virtual int GetEventPriority() const { return 42; }  // vtable 3
     virtual int GetLifeTime() const { return 0; }  // vtable 4
@@ -1401,8 +1410,17 @@ class CEventDontJoinPlayerGroup : public CEvent
 {
 public:
     CPed *m_pPed;
-    CEventDontJoinPlayerGroup(CPed *);
-    virtual ~CEventDontJoinPlayerGroup();  // vtable 0
+    CEventDontJoinPlayerGroup(CPed *pPed)
+        : m_pPed(pPed)
+    {
+        if (m_pPed)
+            m_pPed->RegisterReference((CEntity **)&m_pPed);
+    }
+    virtual ~CEventDontJoinPlayerGroup()  // vtable 0
+    {
+        if (m_pPed)
+            m_pPed->CleanUpOldReference((CEntity **)&m_pPed);
+    }
     virtual int GetEventType() const { return 94; }  // vtable 2
     virtual int GetEventPriority() const { return 43; }  // vtable 3
     virtual int GetLifeTime() const { return 0; }  // vtable 4
