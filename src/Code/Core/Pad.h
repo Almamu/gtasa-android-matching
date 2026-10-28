@@ -474,8 +474,8 @@ public:
     void EnableControlsCamera();
     void DisableControlsCranes();
     void EnableControlsCranes();
-    void DisableControlsGarages();
-    void EnableControlsGarages();
+    void DisableControlsGarages() { DisablePlayerControls |= 0x4; }
+    void EnableControlsGarages() { DisablePlayerControls &= ~0x4; }
     void DisableControlsPedCode() { DisablePlayerControls |= 0x8; }
     void EnableControlsPedCode() { DisablePlayerControls &= ~0x8; }
     void DisableControlsFadeOut();
