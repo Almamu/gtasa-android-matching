@@ -1,7 +1,10 @@
 // Not matching yet (chunk #89): all 72 functions and the static initializer are drafted; 63 functions match. Left:
-// - CGarage::Update: 228 bytes short, otherwise aligned case for case. The three inlined
-//   CGarages::FindSafeHouseIndexForGarageType switches become .Lswitch.table lookups in ours and stay jump tables
-//   (tbh, one "movs r0, #N" per case) in the original; what keeps them out of a lookup table is unconfirmed
+// - CGarage::Update: 228 bytes short, otherwise aligned case for case. Of the original's five
+//   CGarages::FindSafeHouseIndexForGarageType copies, the three with an inlined DIE (call lines 2476, 2493, 2494)
+//   are lookup tables as ours are; only the ones at 2305 (StoreAndRemoveCarsForThisHideOut after the door closes)
+//   and 2344 (RestoreCarsForThisHideOut) stay jump tables (tbh, "movs r0, #N" per case), with no inlined DIE and the
+//   caller's line on the switch. What makes those two different is unconfirmed; ruled out: the callee body's form,
+//   a ?: chain, identical if/else arms, sinking (docs/journal/2026-11-20-1200-switch-lookup-tables.md)
 // - only a call's encoding differs (bl vs. blx/b.w to the final address), which should settle once the unit links:
 //   CGarage::IsPlayerEntirelyInsideGarage, CGarages::IsThisCarWithinGarageArea, CGarages::Update
 // - CGarage::ThrowCarsNearDoorOutOfGarage: 20 bytes long; the original spills pool and i to the stack and keeps the
