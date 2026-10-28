@@ -129,9 +129,8 @@ void CMenuManager::Initialise()
     gMobileMenu.SelectedSlot = 0;
     BriefDisplay = 3;
     CPad::StopPadsShaking();
-    // FAKEMATCH (#562): the line table has oldMousePosX first (274, 275); written that way, the two stores come out swapped
-    oldMousePosY = 0;
-    oldMousePosX = 0;
+    // one chained assignment over two lines: oldMousePosX's store has line 274, oldMousePosY's 275
+    oldMousePosX = oldMousePosY = 0;
     InOptionsMenu = true;
     CurrentScreen = 43;
     DisplayTheMouse = false;

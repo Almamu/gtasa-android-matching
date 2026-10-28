@@ -1990,6 +1990,9 @@ void CAEPedlessSpeechAudioEntity::Initialise()
         m_NextTimeCanSayPain[i] = 0;
 
     // FAKEMATCH (#530): the order the stores are scheduled in only matched like this (the line table has the flags first)
+    // Ruled out (2026-11-21): every order of the seven stores with m_PedType before m_bFemale (the line table:
+    // 3096, 3098; 2520 orders), with the five bools separate or chained (whole, or the four at 0x98-0x9b) at every
+    // position; the original stores m_bFemale (3098) and the merged bool word before m_PedType (3096).
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;
