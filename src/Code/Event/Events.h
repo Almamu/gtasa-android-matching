@@ -836,7 +836,10 @@ public:
 class CEventScriptedAttractor : public CEventAttractor
 {
 public:
-    CEventScriptedAttractor(C2dEffect *, CEntity *);
+    CEventScriptedAttractor(C2dEffect *pEffect, CEntity *pEntity)
+        : CEventAttractor(pEffect, pEntity, false)
+    {
+    }
     virtual ~CEventScriptedAttractor();  // vtable 0
     virtual int GetEventType() const { return 48; }  // vtable 2
     virtual CEvent *CloneEditable() const { return new CEventScriptedAttractor(m_pEffect, m_pEntity); }  // vtable 17
@@ -878,8 +881,13 @@ public:
 class CEventAcquaintancePedRespect : public CEventAcquaintancePed
 {
 public:
-    CEventAcquaintancePedRespect(CPed *);
-    virtual ~CEventAcquaintancePedRespect();  // vtable 0
+    // inline: CPedAcquaintanceScanner::AddAcquaintanceEvent inlines the constructor and destructor, and the vtable
+    // is a weak copy in PedIntelligence.o
+    CEventAcquaintancePedRespect(CPed *pAcquaintancePed)
+        : CEventAcquaintancePed(pAcquaintancePed)
+    {
+    }
+    virtual ~CEventAcquaintancePedRespect() {}  // vtable 0
     virtual int GetEventType() const { return 39; }  // vtable 2
     virtual int GetEventPriority() const { return 23; }  // vtable 3
     virtual CEvent *CloneEditable() const { return new CEventAcquaintancePedRespect(m_pAcquaintancePed); }  // vtable 17
@@ -888,8 +896,13 @@ public:
 class CEventAcquaintancePedLike : public CEventAcquaintancePed
 {
 public:
-    CEventAcquaintancePedLike(CPed *);
-    virtual ~CEventAcquaintancePedLike();  // vtable 0
+    // inline: CPedAcquaintanceScanner::AddAcquaintanceEvent inlines the constructor and destructor, and the vtable
+    // is a weak copy in PedIntelligence.o
+    CEventAcquaintancePedLike(CPed *pAcquaintancePed)
+        : CEventAcquaintancePed(pAcquaintancePed)
+    {
+    }
+    virtual ~CEventAcquaintancePedLike() {}  // vtable 0
     virtual int GetEventType() const { return 38; }  // vtable 2
     virtual int GetEventPriority() const { return 22; }  // vtable 3
     virtual CEvent *CloneEditable() const { return new CEventAcquaintancePedLike(m_pAcquaintancePed); }  // vtable 17
@@ -898,8 +911,13 @@ public:
 class CEventAcquaintancePedDislike : public CEventAcquaintancePed
 {
 public:
-    CEventAcquaintancePedDislike(CPed *);
-    virtual ~CEventAcquaintancePedDislike();  // vtable 0
+    // inline: CPedAcquaintanceScanner::AddAcquaintanceEvent inlines the constructor and destructor, and the vtable
+    // is a weak copy in PedIntelligence.o
+    CEventAcquaintancePedDislike(CPed *pAcquaintancePed)
+        : CEventAcquaintancePed(pAcquaintancePed)
+    {
+    }
+    virtual ~CEventAcquaintancePedDislike() {}  // vtable 0
     virtual int GetEventType() const { return 37; }  // vtable 2
     virtual int GetEventPriority() const { return 24; }  // vtable 3
     virtual CEvent *CloneEditable() const { return new CEventAcquaintancePedDislike(m_pAcquaintancePed); }  // vtable 17
