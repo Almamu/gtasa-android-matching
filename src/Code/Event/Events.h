@@ -1415,8 +1415,20 @@ public:
     CPed *m_pPartner;
     bool8 m_isLeader;
     float m_meetDist;
-    CEventCreatePartnerTask(int32, CPed *, bool8, float);
-    virtual ~CEventCreatePartnerTask();  // vtable 0
+    CEventCreatePartnerTask(int32 type, CPed *pPartner, bool8 isLeader, float meetDist)
+    {
+        m_type = type;
+        m_pPartner = pPartner;
+        m_isLeader = isLeader;
+        m_meetDist = meetDist;
+        if (m_pPartner)
+            m_pPartner->RegisterReference((CEntity **)&m_pPartner);
+    }
+    virtual ~CEventCreatePartnerTask()  // vtable 0
+    {
+        if (m_pPartner)
+            m_pPartner->CleanUpOldReference((CEntity **)&m_pPartner);
+    }
     virtual int GetEventType() const { return 70; }  // vtable 2
     virtual int GetEventPriority() const { return 6; }  // vtable 3
     virtual int GetLifeTime() const { return 0; }  // vtable 4
