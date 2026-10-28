@@ -364,6 +364,8 @@ class CCamera : public CPlaceable
     friend class CBulletTraces;
     // CPlayerPed::FindPedToAttack looks along m_cameraMatrix's forward vector
     friend class CPlayerPed;
+    // CWeapon::TakePhotograph tests the line of sight from in front of the camera, along m_cameraMatrix's forward vector
+    friend class CWeapon;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
@@ -899,6 +901,9 @@ public:
 };
 
 extern CCamera TheCamera;
+
+// defined in Camera.cpp
+void CamShakeNoPos(CCamera *pCam, float Power);
 
 // defined in Camera.cpp
 extern "C" int32 gbCineyCamProcessedOnFrame;

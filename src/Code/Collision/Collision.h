@@ -32,6 +32,10 @@ public:
     static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle,
                                    const CColTrianglePlane &plane);
     static bool TestLineSphere(const CColLine &line, const CColSphere &sphere);
+    static bool ProcessLineSphere(const CColLine &line, const CColSphere &sphere, CColPoint &colPoint,
+                                  float &fCollisionRatio);
+    static bool TestLineTriangle(const CColLine &line, const CVector *aVectors, const CColTriangle &triangle,
+                                 const CColTrianglePlane &plane);
     static bool TestLineOfSight(const CColLine &line, const CMatrix &mat, CColModel &colModel, bool bSeeThroughStuff,
                                 bool bShootThroughStuff);
     static void SortOutCollisionAfterLoad();
