@@ -288,6 +288,8 @@ class CCamera : public CPlaceable
     friend class CPlayerCrossHair;
     // CRadar::ShowRadarMarker draws along m_cameraMatrix's right and up vectors
     friend class CRadar;
+    // CBulletTraces::AddTrace puts a trace in camera space with m_cameraMatrix's vectors
+    friend class CBulletTraces;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
@@ -730,7 +732,11 @@ public:
         return false;
     }
     bool IsSphereVisible2d(const CVector &, float, const CMatrix *);
-    bool IsSphereVisible2d(const CVector &posn, float radius) { return IsSphereVisible(posn, radius, &m_matInverse); }
+    // explicitly inline too: C3dMarkers::Render inlines it
+    inline bool IsSphereVisible2d(const CVector &posn, float radius)
+    {
+        return IsSphereVisible(posn, radius, &m_matInverse);
+    }
     int32 GetFadeTimeLeftMS();
 protected:
     void UpdateTargetEntity();
