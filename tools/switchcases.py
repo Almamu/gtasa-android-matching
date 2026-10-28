@@ -36,12 +36,26 @@ def switches(items, orig, start):
     for k, it in enumerate(items):
         if it.mnemonic not in ("tbb", "tbh"):
             continue
-        reg = re.search(r"\[pc, (r\d+|sb|sl|fp|ip)", it.op_str).group(1)
+        # tbb/tbh [base, index]: the base is pc (the table follows) or a register an `addw/adr base, pc, #imm` set
+        tb, reg = re.search(r"\[(pc|r\d+|sb|sl|fp|ip), (r\d+|sb|sl|fp|ip)", it.op_str).groups()
+        table = it.addr + 4 if tb == "pc" else None
         count = base = default = None
+        # registers holding the index shifted right (`lsrs rX, index, #s`), bounds-checked instead of the index
+        shifted = {}
+        for back in items[max(0, k - 12):k]:
+            m = re.match(rf"(r\d+|sb|sl|fp|ip), {reg}, #(\d+)$", back.op_str)
+            if m and back.mnemonic.rstrip(".w").rstrip("s") == "lsr":
+                shifted[m.group(1)] = int(m.group(2))
         for back in items[max(0, k - 12):k][::-1]:
+            m = re.match(rf"{tb}, pc, #(0x[0-9a-f]+|\d+)$", back.op_str)
+            if table is None and m and back.mnemonic.rstrip(".w") in ("add", "addw", "adr"):
+                table = ((back.addr + 4) & ~3) + int(m.group(1), 0)
             m = re.match(rf"{reg}, #(0x[0-9a-f]+|\d+)$", back.op_str)
             if count is None and back.mnemonic in ("cmp", "cmp.w") and m:
                 count = int(m.group(1), 0) + 1
+            m = re.match(r"(r\d+|sb|sl|fp|ip), #(0x[0-9a-f]+|\d+)$", back.op_str)
+            if count is None and back.mnemonic in ("cmp", "cmp.w") and m and m.group(1) in shifted:
+                count = (int(m.group(2), 0) + 1) << shifted[m.group(1)]
             if back.mnemonic.startswith("b") and back.target is not None and default is None and \
                     back.mnemonic.rstrip(".w") in ("bhi", "bhs", "bgt", "bge"):
                 default = back.target
@@ -51,15 +65,15 @@ def switches(items, orig, start):
             m = re.match(rf"{reg}, (?:(r\d+|sb|sl|fp|ip), )?#(-0x[0-9a-f]+|-\d+)$", back.op_str)
             if base is None and m and back.mnemonic.rstrip(".w").rstrip("s") in ("add", "addw"):
                 base = -int(m.group(2), 0)
-        if count is None:
+        if count is None or table is None:
             continue
         base = base or 0
         width = 1 if it.mnemonic == "tbb" else 2
-        table = it.addr + 4
         targets = {}
         for i in range(count):
             e = int.from_bytes(orig.m.read(table + width * i, width), "little")
-            targets.setdefault(table + 2 * e, []).append(base + i)
+            # the branch is relative to the tbb/tbh's pc, whatever register holds the table's address
+            targets.setdefault(it.addr + 4 + 2 * e, []).append(base + i)
         out.append((k, base, count, targets, default))
     return out
 
