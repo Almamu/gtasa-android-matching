@@ -18,3 +18,9 @@ inside the inlined constructor (`ite ne; movne r2, #2; moveq r2, #1` among the c
 computes `m_beAggressive ? 2 : 1` after the allocation: two returns that differ only in that argument,
 `if (m_beAggressive) return new CTaskGangHasslePed(m_pDriver, 2, ...); else return new CTaskGangHasslePed(m_pDriver,
 1, ...);`, which clang merges (`CTaskGangHassleVehicle::ControlSubTask`; the DWARF has no local for it).
+
+**Also:** an address argument (`add r5, r6, #0xc` for `&pTaskGoTo->m_vTarget`) computed before `operator new` in the
+original but after it in ours, though the reference local is declared before the `new`: declare it in an earlier
+block, before the test that guards the `new`. MachineSink then puts it at the top of the `new`'s block, ahead of the
+call; computed in the same block, the scheduler places it after. `CEventHandler::ComputeObjectCollisionResponse`
+matched with its locals in the DWARF's order (`vTarget` before `bIsHeadOnCollision` and the `if (pObject)`).

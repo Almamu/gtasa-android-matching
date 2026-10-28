@@ -445,7 +445,12 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    void AnimAdded(AnimationId nAnimId, AssocGroupId nAnimGroup, bool bAnimAdded);
+    void AnimAdded(AnimationId nAnimId, AssocGroupId nAnimGroup, bool bAnimAdded)
+    {
+        m_nAnimId = nAnimId;
+        m_nAnimGroup = nAnimGroup;
+        m_bAnimAdded = bAnimAdded;
+    }
     static void FinishAnimBeHitCB(CAnimBlendAssociation *pAnim, void *pData);
 private:
     void StartAnim(CPed *pPed);
@@ -807,9 +812,9 @@ public:
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     static void FinishAnimStealthKillCB(CAnimBlendAssociation *pAnim, void *pData);
-    const bool GetIsAttacker() const;
+    const bool GetIsAttacker() const { return m_bAttacker; }
     const CPed *GetOtherPed() const;
-    const AssocGroupId GetAnimGroup() const;
+    const AssocGroupId GetAnimGroup() const { return m_nAnimGroup; }
     CAnimBlendAssociation *GetCurrentAnim() const;
 private:
     void ManageAnim(CPed *pPed);
