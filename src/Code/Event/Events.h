@@ -396,7 +396,8 @@ public:
     virtual CEntity *GetSourceEntity() const { return m_pDraggingPed; }  // vtable 11
     virtual float GetLocalSoundLevel() const { return 100.0f; }  // vtable 13
     CVehicle *GetVehicle() const;
-    CPed *GetDraggingPed() const;
+    // the body is from its inlined copy (CGroupEventHandler::ComputeResponseDraggedOutCar)
+    CPed *GetDraggingPed() const { return m_pDraggingPed; }
     bool GetWasDriver() const { return m_bWasDriver; }
 };
 
@@ -1157,7 +1158,8 @@ public:
     virtual bool AffectsPedGroup(CPedGroup *pPedGroup) const;  // vtable 7
     virtual bool TakesPriorityOver(const CEvent &otherEvent) const;  // vtable 12
     virtual bool CanBeInterruptedBySameEvent() const { return true; }  // vtable 16
-    CVehicle *GetVehicle() const;
+    // the body is from its inlined copy (CGroupEventHandler::ComputeResponseLeaderEnteredCar)
+    CVehicle *GetVehicle() const { return m_pVehicle; }
 };
 
 class CEventLeaderExitedCarAsDriver : public CEventEditableResponse
