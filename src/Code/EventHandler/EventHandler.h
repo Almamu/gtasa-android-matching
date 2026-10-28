@@ -21,10 +21,16 @@ class CEventHandlerHistory
     CEvent *m_pStoredEventActive;
     CTaskTimer m_storeTimer;
 public:
-    CEventHandlerHistory();
+    CEventHandlerHistory()
+    {
+        m_pAbortedTask = NULL;
+        m_pCurrentEventActive = NULL;
+        m_pCurrentEventPassive = NULL;
+        m_pStoredEventActive = NULL;
+    }
     ~CEventHandlerHistory();
     void Flush();
-    CTask *GetAbortedTask() const;
+    CTask *GetAbortedTask() const { return m_pAbortedTask; }
     void RecordAbortedTask(CTask *pAbortedTask) { m_pAbortedTask = pAbortedTask; }
     CEvent *GetCurrentEventActive() const;
     CEvent *GetCurrentEventPassive() const;

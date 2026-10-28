@@ -550,7 +550,11 @@ protected:
 class CTaskComplexCarDriveMissionFleeScene : public CTaskComplexCarDriveMission
 {
 public:
-    CTaskComplexCarDriveMissionFleeScene(CVehicle *);
+    // the mission (1) and driving style (2): no names in the DWARF
+    CTaskComplexCarDriveMissionFleeScene(CVehicle *pVehicle)
+        : CTaskComplexCarDriveMission(pVehicle, NULL, 1, 2, 40.0f)
+    {
+    }
     virtual ~CTaskComplexCarDriveMissionFleeScene();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5

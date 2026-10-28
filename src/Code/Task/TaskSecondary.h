@@ -348,6 +348,7 @@ public:
     uint8 GetControlType() const { return m_nDuckControlType; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
     CTask *RestartTask(CPed *pPed);
+    bool AcceptShotsWhizzing() { return m_nShotWhizzingCounter > -1; }
     bool AbortBecauseOfOtherDuck(CPed *pPed);
     virtual bool ProcessPed(CPed *pPed);
     bool ControlDuckMove(CVector2D vecMove);
