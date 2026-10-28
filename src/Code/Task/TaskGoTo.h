@@ -55,7 +55,7 @@ public:
     void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     const CVector &GetTarget() const { return m_vTarget; }
     float GetTargetRadius() const { return m_fTargetRadius; }
-    int GetMoveState() const;
+    int GetMoveState() const { return m_iMoveState; }
     uint8 GetTargetSideFlags();
     void SetTargetSideFlags(uint8 sf);
 protected:
