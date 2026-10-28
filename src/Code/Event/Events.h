@@ -1750,8 +1750,11 @@ public:
 class CEventPlayerCommandToGroupGather : public CEventPlayerCommandToGroup
 {
 public:
-    CEventPlayerCommandToGroupGather(CPed *);
-    virtual ~CEventPlayerCommandToGroupGather();  // vtable 0
+    CEventPlayerCommandToGroupGather(CPed *pPed)
+        : CEventPlayerCommandToGroup(2, pPed)
+    {
+    }
+    virtual ~CEventPlayerCommandToGroupGather() {}  // vtable 0
     virtual int GetEventType() const { return 76; }  // vtable 2
     virtual int GetEventPriority() const { return 45; }  // vtable 3
     virtual CEvent *CloneEditable() const { return new CEventPlayerCommandToGroupGather(m_pPed); }  // vtable 17

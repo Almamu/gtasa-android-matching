@@ -631,7 +631,14 @@ public:
         return p;
     }
     CTask *GetTempTaskEventResponse() const;
-    CTask *GetNonTempTaskEventResponse() const { return m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP); }
+    // the body is from its inlined copies (CEventHandler::HandleEvents, CPlayerPed::CanPlayerStartMission)
+    CTask *GetNonTempTaskEventResponse() const
+    {
+        CTask *p = m_taskManager.GetTask(TASK_PRIMARY_PHYSICAL_RESPONSE);
+        if (p == NULL)
+            p = m_taskManager.GetTask(TASK_PRIMARY_EVENT_RESPONSE_NONTEMP);
+        return p;
+    }
     CTask *GetTaskPrimary() const { return m_taskManager.GetTask(TASK_PRIMARY_PRIMARY); }
     CTask *GetTaskDefault() const { return m_taskManager.GetTask(TASK_PRIMARY_DEFAULT); }
     CTask *GetTaskSecondaryDuck() const { return m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK); }
