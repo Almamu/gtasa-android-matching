@@ -22,7 +22,14 @@ public:
     int m_iSlot;
     int m_matchID;
     bool m_bUsedTask;
-    CPedTaskPair();
+    CPedTaskPair()
+        : m_pPed(NULL),
+          m_pTask(NULL),
+          m_iSlot(-1),
+          m_matchID(0),
+          m_bUsedTask(false)
+    {
+    }
     CPedTaskPair(CPed *pPed, CTask *pTask, const int iSlot)
         : m_pPed(pPed),
           m_pTask(pTask),

@@ -35,7 +35,8 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    void SetIsWarpingPedOutOfCar();
+    // the body is from its inlined copy (CPedGroup::Teleport)
+    void SetIsWarpingPedOutOfCar() { m_bWarpingOutOfCar = true; }
     void SetIsFallingOutOfCar();
     // the body is from its inlined copy (CEventKnockOffBike::SetPedOutCar)
     void SetKnockedOffBike()
