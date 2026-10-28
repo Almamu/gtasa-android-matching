@@ -90,16 +90,17 @@ public:
     void SetRotate(const CQuaternion &q);
 
     void Scale(float s) { Scale(s, s, s); }
+    // scales each vector's x, y and z components (C3dMarker::Render's Scale(1, 1, 20) only multiplies zx, zy, zz)
     void Scale(float sx, float sy, float sz)
     {
         xx *= sx;
-        yx *= sx;
-        zx *= sx;
-        xy *= sy;
+        yx *= sy;
+        zx *= sz;
+        xy *= sx;
         yy *= sy;
-        zy *= sy;
-        xz *= sz;
-        yz *= sz;
+        zy *= sz;
+        xz *= sx;
+        yz *= sy;
         zz *= sz;
     }
     void Scale(const CVector &);
