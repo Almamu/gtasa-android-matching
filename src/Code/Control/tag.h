@@ -28,7 +28,7 @@ public:
     static uint8 GetAlpha(CEntity *pEntity);
     static uint8 GetAlpha(RpAtomic *pAtomic);
     static void ResetAlpha(CEntity *pEntity);
-    static uint32 GetNumTags();
+    static uint32 GetNumTags() { return ms_numTags; }
     static CVector &GetTagPos(int32 i);
     static void SetupAtomic(RpAtomic *pAtomic);
     static void AddTag(CEntity *pEntity);
