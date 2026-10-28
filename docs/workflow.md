@@ -48,7 +48,7 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   working on the chunk's units and will open a pull request; nobody else starts them meanwhile. Claim one chunk at a
   time per person or agent.
 - **It stays valid while there's activity**: a pull request (a draft counts), a push to its branch or a comment on
-  the issue. **After 7 days with none of these** (user decision, 2026-11-16), anyone may take the
+  the issue. **After 7 days with none of these** (user decision, 2026-10-27), anyone may take the
   chunk: ask on the issue first ("Still working on this? I'll take it on <date> otherwise"), wait 2 days for an
   answer, then claim it. Work already pushed is the new claimer's starting point.
 - **Parking (releasing) a claim**: whenever you stop working on a chunk that still has work left (out of turns, a

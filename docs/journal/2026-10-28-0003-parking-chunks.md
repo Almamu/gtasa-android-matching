@@ -12,7 +12,7 @@
 
 ## Decided
 
-- Parking replaces waiting on the stale rule for work that's knowingly stopped (user decision, 2026-11-16).
+- Parking replaces waiting on the stale rule for work that's knowingly stopped (user decision, 2026-10-28).
 
 ## Next
 

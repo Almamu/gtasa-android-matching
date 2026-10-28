@@ -29,7 +29,7 @@ Search both: `grep -ri <word> docs/decompiling.md docs/symptoms`.
 
 ## Folded files
 
-Older journal entries name files that were folded into §4 on 2026-11-15. Each one's text is a row of the family
+Older journal entries name files that were folded into §4 on 2026-10-27. Each one's text is a row of the family
 below (search the table for the function it names):
 
 | File | Section |
