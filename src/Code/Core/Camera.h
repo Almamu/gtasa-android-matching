@@ -360,6 +360,8 @@ class CCamera : public CPlaceable
     friend class CRadar;
     // CWeather::RenderRainStreaks places the streaks along m_cameraMatrix's forward vector
     friend class CWeather;
+    // CCollision::SortOutCollisionAfterLoad loads the collision around m_cameraMatrix's position
+    friend class CCollision;
     // CBulletTraces::AddTrace puts a trace in camera space with m_cameraMatrix's vectors
     friend class CBulletTraces;
     // CPlayerPed::FindPedToAttack looks along m_cameraMatrix's forward vector
@@ -907,3 +909,9 @@ void CamShakeNoPos(CCamera *pCam, float Power);
 
 // defined in Camera.cpp
 extern "C" int32 gbCineyCamProcessedOnFrame;
+
+// defined in Camera.cpp
+extern "C" float gPedCylinderWidth;
+
+// defined in Camera.cpp
+float GetNearestDistanceOfPedSphereToCameraNearClip(CPed *pPed);

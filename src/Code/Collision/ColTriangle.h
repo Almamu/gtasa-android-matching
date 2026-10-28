@@ -48,7 +48,7 @@ public:
     float GetNormalX() const { return m_compressedNormal.x; }
     float GetNormalY() const { return m_compressedNormal.y; }
     float GetNormalZ() const { return m_compressedNormal.z; }
-    float GetNormalOffset() const;
+    float GetNormalOffset() const { return m_compressedNormalOffset; }
 };
 
 struct CSerializedColTriangle
