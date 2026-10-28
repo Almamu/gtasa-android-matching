@@ -2,8 +2,8 @@
 // - AddToPopulation (4216 bytes against 4204): first draft. Our loop over the group's peds is rotated (a guard
 //   before it), the original's isn't; the blocks after AddPed are laid out in another order; the stack is 8 bytes
 //   bigger.
-// - AddPedInCar (1120 against 1240): the inlined UpdatePedCount (below) differs; the original also tests bDriver
-//   with cmp #1, ours with cmp #0.
+// - AddPedInCar: the original's size since UpdatePedCount matches; the original tests bDriver with cmp #1/bne, ours
+//   with cmp #0/beq, and keeps the fourth argument on the stack from the start.
 // - CreateWaitingCoppers (1248 against 1256): register allocation around the cop car loop (the original keeps 0
 //   in a register and rematerialises 0xffff, ours the other way round).
 // - Update: only the offset of its tail call to GeneratePedsAtStartOfGame differs, which follows the other
@@ -16,8 +16,6 @@
 // - PickRiotRoadBlockCar: ours inlines PickRandomCar (696 bytes against 268); the original calls it.
 // - ChooseCivilianOccupation (472 against 540), ChooseCivilianCoupleOccupations (224 against 228),
 //   ChooseCivilianOccupationForVehicle (432 against 436): first drafts.
-// - UpdatePedCount (148 against 344): the original keeps a jump table with one block per counter (the gang counter
-//   indexed by the loaded ped type); ours turns the switch into a lookup table of the counters' addresses.
 // - GeneratePedsAtAttractors: 716 against 712; the original tests PedMICanBeCreatedAtThisAttractor's result with
 //   cbz, ours with cmp #1.
 #include "population.h"
@@ -1554,17 +1552,17 @@ void CPopulation::UpdatePedCount(CPed *pPed, UInt8 AddOrSub)
         {
         case PEDTYPE_CIVMALE:
             ms_nNumCivMale++;
-            break;
+            return;
         case PEDTYPE_CIVFEMALE:
             ms_nNumCivFemale++;
-            break;
+            return;
         case PEDTYPE_COP:
             ms_nNumCop++;
-            break;
+            return;
         case PEDTYPE_MEDIC:
         case PEDTYPE_FIRE:
             ms_nNumEmergency++;
-            break;
+            return;
         case PEDTYPE_GANG1:
         case PEDTYPE_GANG2:
         case PEDTYPE_GANG3:
@@ -1576,16 +1574,16 @@ void CPopulation::UpdatePedCount(CPed *pPed, UInt8 AddOrSub)
         case PEDTYPE_GANG9:
         case PEDTYPE_GANG10:
             ms_nNumGang[pPed->GetPedType() - PEDTYPE_GANG1]++;
-            break;
+            return;
         case PEDTYPE_DEALER:
             ms_nNumDealers++;
-            break;
+            return;
         case PEDTYPE_CRIMINAL:
             ms_nNumCivMale++;
-            break;
+            return;
         case PEDTYPE_PROSTITUTE:
             ms_nNumCivFemale++;
-            break;
+            return;
         }
     }
     else
@@ -1597,17 +1595,17 @@ void CPopulation::UpdatePedCount(CPed *pPed, UInt8 AddOrSub)
         {
         case PEDTYPE_CIVMALE:
             ms_nNumCivMale--;
-            break;
+            return;
         case PEDTYPE_CIVFEMALE:
             ms_nNumCivFemale--;
-            break;
+            return;
         case PEDTYPE_COP:
             ms_nNumCop--;
-            break;
+            return;
         case PEDTYPE_MEDIC:
         case PEDTYPE_FIRE:
             ms_nNumEmergency--;
-            break;
+            return;
         case PEDTYPE_GANG1:
         case PEDTYPE_GANG2:
         case PEDTYPE_GANG3:
@@ -1619,16 +1617,16 @@ void CPopulation::UpdatePedCount(CPed *pPed, UInt8 AddOrSub)
         case PEDTYPE_GANG9:
         case PEDTYPE_GANG10:
             ms_nNumGang[pPed->GetPedType() - PEDTYPE_GANG1]--;
-            break;
+            return;
         case PEDTYPE_DEALER:
             ms_nNumDealers--;
-            break;
+            return;
         case PEDTYPE_CRIMINAL:
             ms_nNumCivMale--;
-            break;
+            return;
         case PEDTYPE_PROSTITUTE:
             ms_nNumCivFemale--;
-            break;
+            return;
         }
     }
 }
