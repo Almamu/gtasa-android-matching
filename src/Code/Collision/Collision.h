@@ -30,10 +30,31 @@ public:
     uint16 triId;  // 0x8
     uint16 sphId;  // 0xa
     uint16 boxId;  // 0xc
-    bool AddNewEnt(CEntity *pNewEnt);
-    bool AddNewTri(int32 id);
-    bool AddNewSph(int32 id);
-    bool AddNewBox(int32 id);
+    // inline (Collision.h lines 39-42 in the DWARF; no out-of-line copies)
+    bool AddNewEnt(CEntity *pNewEnt)
+    {
+        type = 0;
+        pEnt = pNewEnt;
+        return true;
+    }
+    bool AddNewTri(int32 id)
+    {
+        type = 1;
+        triId = id;
+        return true;
+    }
+    bool AddNewSph(int32 id)
+    {
+        type = 2;
+        sphId = id;
+        return true;
+    }
+    bool AddNewBox(int32 id)
+    {
+        type = 3;
+        boxId = id;
+        return true;
+    }
 };
 
 class CCollision

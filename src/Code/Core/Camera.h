@@ -915,3 +915,6 @@ extern "C" float gPedCylinderWidth;
 
 // defined in Camera.cpp
 float GetNearestDistanceOfPedSphereToCameraNearClip(CPed *pPed);
+
+// defined in Camera.cpp
+extern "C" float gLastRadiusUsedInCollisionPreventionOfCamera;
