@@ -40,7 +40,12 @@ public:
                m_aCheatsActive[LOVECONQUERSALL_CHEAT] || m_aCheatsActive[FUNHOUSE_CHEAT] ||
                m_aCheatsActive[COUNTRYSIDEINVASION_CHEAT];
     }
-    static bool8 IsRecruitCheatActive();
+    // the body is from its inlined copies (CPlayerPed::MakeThisPedJoinOurGroup)
+    static bool8 IsRecruitCheatActive()
+    {
+        return m_aCheatsActive[RECRUITME_CHEAT] || m_aCheatsActive[RECRUITME_AK47_CHEAT] ||
+               m_aCheatsActive[RECRUITME_ROCKET_CHEAT];
+    }
     static void HealthCheat();
     static CVehicle *VehicleCheat(int32 modelId);
     static void WeaponCheat1();
