@@ -1,5 +1,9 @@
-// Not matching yet: 41 of the 43 functions written match; LoadAnimFile(RwStream *, bool, const char (*)[32]) (3384
-// bytes, both the ANP3 and the ANPK format) isn't written yet. BlendAnimation(RpClump *, AssocGroupId, AnimationId,
+// Not matching yet: 41 of the 44 functions match. LoadAnimFile(RwStream *, bool, const char (*)[32]) is drafted, 3380
+// bytes (the original 3384), with the original's block structure; what's left is register and spill slot choice:
+// bLoadCompressed/pLoadUncompressed are spilled to sp+0x28/0x2c in the original (ours 0x1c/0x20), pAnimBlock to sp+0x1c,
+// the ANPK path's pLoadUncompressed walk swaps r5/r6, the strength-reduced compressed key pointers swap r5/r6, the
+// ANP3 switch's last case ends in cmp/bne where ours has cbnz (4 bytes), and the RT path's three quaternion |x| > 8
+// clamps are scheduled differently. BlendAnimation(RpClump *, AssocGroupId, AnimationId,
 // float) is 532 bytes (the original 544): the original keeps numAnims on the stack and doesn't merge its two
 // SetBlendDelta stores, ours sinks them into one; writing the blend-out test as GetBlendDelta() > X || !isPartial
 // gets the original's or of both conditions. BlendAnimation(RpClump *, CAnimBlendHierarchy *, int32, float) is the
@@ -16,6 +20,8 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../Renderer/Streaming.h"
 #include "../RwStuff/handy.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../../RWMBR/SDK/src/plcore/babinary.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -553,6 +559,390 @@ void SwapEndianness(CAnimManager::CIFFRKey *pData)
 template <>
 void SwapEndianness(CAnimManager::CIFFRTSKey *pData)
 {
+}
+
+typedef struct
+{
+    char tag[4];
+    int32 size;
+} IFFBlockHeader;
+
+#define ROUNDSIZE(size) \
+    if ((size) & 3) \
+    (size) += 4 - ((size) & 3)
+
+void CheckForPump();
+
+void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const char (*pLoadUncompressed)[32])
+{
+    IFFBlockHeader anpkblock;
+    IFFBlockHeader dganblock;
+    IFFBlockHeader block;
+    char blockData[256];
+    int32 size, animSize;
+    int32 animIndex;
+    bool bLoadThisAnimCompressed;
+
+    RwStreamRead(pStream, &anpkblock, sizeof(IFFBlockHeader));
+
+    if (!strncmp(anpkblock.tag, "ANP2", 4) || !strncmp(anpkblock.tag, "ANP3", 4))
+    {
+        bool bBlockAllocInfo = false;
+
+        if (!strncmp(anpkblock.tag, "ANP3", 4))
+            bBlockAllocInfo = true;
+
+        char cNameBuffer[24];
+        int32 iNumAnims;
+        int32 i, j;
+        CAnimBlock *pAnimBlock;
+
+        RwStreamRead(pStream, cNameBuffer, 24);
+        RwStreamReadInt32(pStream, &iNumAnims, sizeof(int32));
+
+        pAnimBlock = GetAnimationBlock(cNameBuffer);
+        if (pAnimBlock)
+        {
+            if (pAnimBlock->m_numAnims == 0)
+            {
+                pAnimBlock->m_numAnims = iNumAnims;
+                pAnimBlock->m_animIndex = ms_numAnimations;
+            }
+        }
+        else
+        {
+            pAnimBlock = &ms_aAnimBlocks[ms_numAnimBlocks++];
+            pAnimBlock->SetName(cNameBuffer);
+            pAnimBlock->m_numAnims = iNumAnims;
+            pAnimBlock->m_animIndex = ms_numAnimations;
+            pAnimBlock->m_firstAssocGroup = GetFirstAssocGroup(pAnimBlock->m_name);
+        }
+
+        pAnimBlock->m_loaded = true;
+
+        animIndex = pAnimBlock->m_animIndex;
+
+        for (i = 0; i < iNumAnims; i++)
+        {
+            int32 iNumNodes;
+            int32 iAllocSize;
+            int32 iFlags;
+            uint8 *pPreAlloc;
+
+            CAnimBlendHierarchy *pAnim = &ms_aAnimations[animIndex++];
+
+            RwStreamRead(pStream, cNameBuffer, 24);
+            RwStreamReadInt32(pStream, &iNumNodes, sizeof(int32));
+
+            if (bBlockAllocInfo)
+            {
+                RwStreamReadInt32(pStream, &iAllocSize, sizeof(int32));
+                RwStreamReadInt32(pStream, &iFlags, sizeof(int32));
+
+                pAnim->SetCompressed(iFlags & 1);
+
+                pPreAlloc = (uint8 *)CMemoryMgr::Malloc(iAllocSize);
+            }
+            else
+                pPreAlloc = NULL;
+
+            pAnim->SetName(cNameBuffer);
+            pAnim->SetAnimBlock(pAnimBlock - ms_aAnimBlocks);
+            pAnim->SetRunCompressed(false);
+            pAnim->SetNumSequences(iNumNodes);
+            pAnim->SetAnimSequences(new CAnimBlendSequence[iNumNodes]);
+
+            bool bFirstNode = true;
+
+            for (j = 0; j < iNumNodes; j++)
+            {
+                // both declared on line 1134 (the DWARF lists locals out of declaration order, §4.11); this order gives the original stack slots
+                int32 iNumKeys, iType, iBoneTag;
+
+                RwStreamRead(pStream, cNameBuffer, 24);
+                RwStreamReadInt32(pStream, &iType, sizeof(int32));
+                RwStreamReadInt32(pStream, &iNumKeys, sizeof(int32));
+                RwStreamReadInt32(pStream, &iBoneTag, sizeof(int32));
+
+                CAnimBlendSequence *pAnimSeq = pAnim->GetAnimSequence(j);
+
+                pAnimSeq->SetName(cNameBuffer);
+                pAnimSeq->SetBoneTag(iBoneTag);
+
+                if (bFirstNode)
+                {
+                    bFirstNode = false;
+                    pAnim->SetCompressed(iType != 1 && iType != 2);
+                }
+
+                switch (iType)
+                {
+                case 1:
+                    pAnimSeq->SetNumFrames(iNumKeys, false, false, pPreAlloc);
+                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans));
+                    if (bBlockAllocInfo)
+                        pPreAlloc += iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans);
+                    break;
+                case 2:
+                    pAnimSeq->SetNumFrames(iNumKeys, true, false, pPreAlloc);
+                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CAnimBlendKeyFrame));
+                    if (bBlockAllocInfo)
+                        pPreAlloc += iNumKeys * sizeof(CAnimBlendKeyFrame);
+                    break;
+                case 3:
+                    pAnimSeq->SetNumFrames(iNumKeys, false, true, pPreAlloc);
+                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames,
+                                 iNumKeys * sizeof(CCompressedAnimBlendKeyFrameNoTrans));
+                    if (bBlockAllocInfo)
+                        pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrameNoTrans);
+                    break;
+                case 4:
+                    pAnimSeq->SetNumFrames(iNumKeys, true, true, pPreAlloc);
+                    RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CCompressedAnimBlendKeyFrame));
+                    if (bBlockAllocInfo)
+                        pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrame);
+                    break;
+                }
+
+                if (bBlockAllocInfo)
+                    pAnimSeq->SetFlag(SEQ_KEYFRAMES_IN_BLOCK);
+            }
+
+            if (pAnim->IsUncompressed())
+            {
+                pAnim->RemoveQuaternionFlips();
+                pAnim->CalcTotalTime();
+            }
+        }
+
+        if (animIndex > ms_numAnimations)
+            ms_numAnimations = animIndex;
+        return;
+    }
+
+    ROUNDSIZE(anpkblock.size);
+
+    RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+
+    ROUNDSIZE(block.size);
+
+    RwStreamRead(pStream, blockData, block.size);
+
+    CAnimBlock *pAnimBlock = GetAnimationBlock(blockData + 4);
+    if (pAnimBlock)
+    {
+        if (pAnimBlock->m_numAnims == 0)
+        {
+            pAnimBlock->m_numAnims = *(int32 *)blockData;
+            pAnimBlock->m_animIndex = ms_numAnimations;
+        }
+    }
+    else
+    {
+        pAnimBlock = &ms_aAnimBlocks[ms_numAnimBlocks++];
+        pAnimBlock->SetName(blockData + 4);
+        pAnimBlock->m_numAnims = *(int32 *)blockData;
+        pAnimBlock->m_animIndex = ms_numAnimations;
+        pAnimBlock->m_firstAssocGroup = GetFirstAssocGroup(pAnimBlock->m_name);
+    }
+
+    pAnimBlock->m_loaded = true;
+
+    animIndex = pAnimBlock->m_animIndex;
+
+    for (int32 anim = 0; anim < pAnimBlock->m_numAnims; anim++)
+    {
+        RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+
+        ROUNDSIZE(block.size);
+
+        RwStreamRead(pStream, blockData, block.size);
+
+        CAnimBlendHierarchy *pAnim = &ms_aAnimations[animIndex++];
+
+        pAnim->SetName(blockData);
+        pAnim->SetAnimBlock(pAnimBlock - ms_aAnimBlocks);
+
+        bLoadThisAnimCompressed = bLoadCompressed;
+        if (pLoadUncompressed)
+        {
+            for (int32 i = 0; pLoadUncompressed[i][0] != '\0'; i++)
+            {
+                if (CKeyGen::GetUppercaseKey(pLoadUncompressed[i]) == pAnim->GetHashKey())
+                    bLoadThisAnimCompressed = false;
+            }
+        }
+
+        pAnim->SetCompressed(bLoadThisAnimCompressed);
+        pAnim->SetRunCompressed(false);
+
+        RwStreamRead(pStream, &dganblock, sizeof(IFFBlockHeader));
+
+        ROUNDSIZE(dganblock.size);
+
+        RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+
+        ROUNDSIZE(block.size);
+
+        RwStreamRead(pStream, blockData, block.size);
+
+        int32 iNumNodes = *(int32 *)blockData;
+
+        pAnim->SetNumSequences(iNumNodes);
+        pAnim->SetAnimSequences(new CAnimBlendSequence[iNumNodes]);
+
+        for (int32 node = 0; node < iNumNodes; node++)
+        {
+            CheckForPump();
+
+            RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+
+            ROUNDSIZE(block.size);
+
+            RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+
+            ROUNDSIZE(block.size);
+
+            RwStreamRead(pStream, blockData, block.size);
+
+            CIFFAnimData *pIFFAnimData = (CIFFAnimData *)blockData;
+            CAnimBlendSequence *pAnimSeq = pAnim->GetAnimSequence(node);
+
+            pAnimSeq->SetName(pIFFAnimData->NodeName);
+
+            if (block.size == sizeof(CIFFAnimData))
+                pAnimSeq->SetBoneTag(pIFFAnimData->BoneTag);
+
+            if (pIFFAnimData->NFrames == 0)
+                continue;
+
+            bool hasScaleAndTranslation = false, hasTranslation = false;
+
+            RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+
+            if (!strncmp(block.tag, "KRTS", 4))
+            {
+                hasScaleAndTranslation = true;
+                pAnimSeq->SetNumFrames(pIFFAnimData->NFrames, true, bLoadThisAnimCompressed, NULL);
+            }
+            else if (!strncmp(block.tag, "KRT0", 4))
+            {
+                hasTranslation = true;
+                pAnimSeq->SetNumFrames(pIFFAnimData->NFrames, true, bLoadThisAnimCompressed, NULL);
+            }
+            else if (!strncmp(block.tag, "KR00", 4))
+            {
+                pAnimSeq->SetNumFrames(pIFFAnimData->NFrames, false, bLoadThisAnimCompressed, NULL);
+            }
+
+            for (int32 keyframe = 0; keyframe < pAnimSeq->GetNumKeyFrames(); keyframe++)
+            {
+                if (hasScaleAndTranslation)
+                {
+                    CIFFRTSKey key;
+                    CQuaternion q;
+
+                    RwStreamRead(pStream, &key, sizeof(CIFFRTSKey));
+
+                    q = CQuaternion(key.quatRotation);
+                    q.Invert();
+
+                    if (bLoadThisAnimCompressed)
+                    {
+                        CCompressedAnimBlendKeyFrame &compKey = pAnimSeq->GetCompressedKeyFrame(keyframe);
+
+                        CompressQuaternion(compKey.m_quatRotation, (QuaternionData &)q);
+                        CompressAnimTranslationVector(compKey.m_vecTranslation, key.vecTranslation);
+                        compKey.m_fDeltaTime = CompressKeyframeTimeFloat(key.time);
+                    }
+                    else
+                    {
+                        CAnimBlendKeyFrame &key2 = pAnimSeq->GetKeyFrame(keyframe);
+
+                        key2.m_quatRotation = (QuaternionData &)q;
+                        key2.m_vecTranslation = key.vecTranslation;
+                        key2.m_fDeltaTime = key.time;
+                    }
+                }
+                else if (hasTranslation)
+                {
+                    CIFFRTKey key;
+                    CQuaternion q;
+
+                    RwStreamRead(pStream, &key, sizeof(CIFFRTKey));
+
+                    q = CQuaternion(key.quatRotation);
+                    q.Invert();
+
+                    if (bLoadThisAnimCompressed)
+                    {
+                        CCompressedAnimBlendKeyFrame &compKey = pAnimSeq->GetCompressedKeyFrame(keyframe);
+
+                        if (CMaths::Abs(key.vecTranslation.x) > 32.0f)
+                            key.vecTranslation.x = 0.0f;
+                        if (CMaths::Abs(key.vecTranslation.y) > 32.0f)
+                            key.vecTranslation.y = 0.0f;
+                        if (CMaths::Abs(key.vecTranslation.z) > 32.0f)
+                            key.vecTranslation.z = 0.0f;
+
+                        if (CMaths::Abs(q.x) > 8.0f)
+                            q.x = 0.0f;
+                        if (CMaths::Abs(q.y) > 8.0f)
+                            q.y = 0.0f;
+                        if (CMaths::Abs(q.z) > 8.0f)
+                            q.z = 0.0f;
+
+                        CompressQuaternion(compKey.m_quatRotation, (QuaternionData &)q);
+
+                        CompressAnimTranslationVector(compKey.m_vecTranslation, key.vecTranslation);
+                        compKey.m_fDeltaTime = CompressKeyframeTimeFloat(key.time);
+                    }
+                    else
+                    {
+                        CAnimBlendKeyFrame &key2 = pAnimSeq->GetKeyFrame(keyframe);
+
+                        key2.m_quatRotation = (QuaternionData &)q;
+                        key2.m_vecTranslation = key.vecTranslation;
+                        key2.m_fDeltaTime = key.time;
+                    }
+                }
+                else
+                {
+                    CIFFRKey key;
+                    CQuaternion q;
+
+                    RwStreamRead(pStream, &key, sizeof(CIFFRKey));
+
+                    q = CQuaternion(key.quatRotation);
+                    q.Invert();
+
+                    if (bLoadThisAnimCompressed)
+                    {
+                        CCompressedAnimBlendKeyFrame &compKey = pAnimSeq->GetCompressedKeyFrame(keyframe);
+
+                        CompressQuaternion(compKey.m_quatRotation, (QuaternionData &)q);
+                        compKey.m_fDeltaTime = CompressKeyframeTimeFloat(key.time);
+                    }
+                    else
+                    {
+                        CAnimBlendKeyFrame &key2 = pAnimSeq->GetKeyFrame(keyframe);
+
+                        key2.m_quatRotation = (QuaternionData &)q;
+                        key2.m_fDeltaTime = key.time;
+                    }
+                }
+            }
+        }
+
+        if (!bLoadThisAnimCompressed)
+        {
+            pAnim->RemoveQuaternionFlips();
+            pAnim->CalcTotalTime();
+        }
+    }
+
+    if (animIndex > ms_numAnimations)
+        ms_numAnimations = animIndex;
 }
 
 void CAnimManager::LoadAnimFile(const char *pShortName)

@@ -1,7 +1,10 @@
-// Work in progress: 29 of the unit's 39 functions match (all but CastShadowEntityXYZ are drafted). Left:
-// - CastShadowEntityXYZ (1800 bytes; inline in the original, a COMDAT copy): not drafted. It needs CShadowCamera,
-//   ProjectionParam and the IntersectEntityRenderTriangleCB callback; and once it's defined here clang may inline it
-//   into CastRealTimeShadowSectorList (which matches now) where the original calls it.
+// Work in progress: 29 of the unit's 39 functions match (all are drafted). Left:
+// - CastShadowEntityXYZ (1768 against 1800; inline, a COMDAT copy, with IntersectEntityRenderTriangleCB inlined into
+//   it): ours folds the callback's newVerts = collVerts + collNormal * ZCLIP (-0.028) into collVerts - collNormalScaled
+//   (the caller's collNormal * 0.028) and keeps collNormalScaled in d10-d15; the original multiplies again by -0.028,
+//   as if the callback were inlined after the caller's GVN (a call through a pointer that is promoted late?
+//   unconfirmed). The rest is register choice. CastRealTimeShadowSectorList still calls it out of line, as the
+//   original does.
 // - CastShadowEntityXY (5552 against 5776): drafted from the binary (the three Sutherland-Hodgman passes against the
 //   triangle's edges, the plane z, the transform back, the poly bunch or the immediate render).
 // - StoreShadowForVehicle (1904 against 1964): matches up to the bIsPlayerVehicle test; the speed test and the two
@@ -1524,6 +1527,210 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                 for (int32 C = 0; C < PointsOnToList * 3 - 6; C++)
                     pIndices[C] = ShadowIndexList[C];
                 RenderBuffer::StopStoring();
+            }
+        }
+    }
+}
+
+struct ProjectionParam
+{
+    RwV3d at;
+    RwMatrix invShdMatrix;
+    RwUInt8 shadowValue;
+    RwBool fade;
+    RwUInt32 numIm3DBatch;
+    RwMatrix AtomicLTM;
+};
+
+static CVector *IntersectEntityRenderTriangleCB(CVector *collTriangle, CVector *collNormal, void *data)
+{
+    ProjectionParam *param = (ProjectionParam *)data;
+    CVector collVerts[3];
+    CVector vShad[3];
+    CVector newVerts[3];
+    const float ZCLIP = -0.028f;
+
+    RwV3dTransformPoints(collVerts, collTriangle, 3, &param->AtomicLTM);
+
+    if (DotProduct(*collNormal, CVector(param->at)) > 0.0f)
+        return collTriangle;
+
+    newVerts[0] = collVerts[0] + *collNormal * ZCLIP;
+    newVerts[1] = collVerts[1] + *collNormal * ZCLIP;
+    newVerts[2] = collVerts[2] + *collNormal * ZCLIP;
+    RwV3dTransformPoints(vShad, newVerts, 3, &param->invShdMatrix);
+
+    if (vShad[0].z < 0.0f && vShad[1].z < 0.0f && vShad[2].z < 0.0f)
+        return collTriangle;
+    if (vShad[0].x < 0.0f && vShad[1].x < 0.0f && vShad[2].x < 0.0f)
+        return collTriangle;
+    if (vShad[0].x > 1.0f && vShad[1].x > 1.0f && vShad[2].x > 1.0f)
+        return collTriangle;
+    if (vShad[0].y < 0.0f && vShad[1].y < 0.0f && vShad[2].y < 0.0f)
+        return collTriangle;
+    if (vShad[0].y > 1.0f && vShad[1].y > 1.0f && vShad[2].y > 1.0f)
+        return collTriangle;
+
+    {
+        RwIm3DVertex *pVertices;
+        RwIm3DVertex *imv;
+        RwImVertexIndex *pIndices;
+
+        RenderBuffer::StartStoring(3, 3, &pIndices, &pVertices);
+        imv = pVertices;
+
+        RwIm3DVertexSetPos(&imv[0], collVerts[0].x, collVerts[0].y, collVerts[0].z);
+        RwIm3DVertexSetPos(&imv[1], collVerts[1].x, collVerts[1].y, collVerts[1].z);
+        RwIm3DVertexSetPos(&imv[2], collVerts[2].x, collVerts[2].y, collVerts[2].z);
+
+        RwIm3DVertexSetU(&imv[0], vShad[0].x);
+        RwIm3DVertexSetU(&imv[1], vShad[1].x);
+        RwIm3DVertexSetU(&imv[2], vShad[2].x);
+
+        RwIm3DVertexSetV(&imv[0], vShad[0].y);
+        RwIm3DVertexSetV(&imv[1], vShad[1].y);
+        RwIm3DVertexSetV(&imv[2], vShad[2].y);
+
+        if (param->fade)
+        {
+            float fadeVal;
+            RwUInt8 C;
+
+            fadeVal = 1.0f - vShad[0].z * vShad[0].z;
+            C = fadeVal < 0.0f ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[0], C, C, C, C);
+
+            fadeVal = 1.0f - vShad[1].z * vShad[1].z;
+            C = fadeVal < 0.0f ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[1], C, C, C, C);
+
+            fadeVal = 1.0f - vShad[2].z * vShad[2].z;
+            C = fadeVal < 0.0f ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[2], C, C, C, C);
+        }
+        else
+        {
+            RwIm3DVertexSetRGBA(&imv[0], param->shadowValue, param->shadowValue, param->shadowValue,
+                                param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[1], param->shadowValue, param->shadowValue, param->shadowValue,
+                                param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[2], param->shadowValue, param->shadowValue, param->shadowValue,
+                                param->shadowValue);
+        }
+
+        pIndices[0] = 0;
+        pIndices[1] = 1;
+        pIndices[2] = 2;
+
+        RenderBuffer::StopStoring();
+    }
+
+    return collTriangle;
+}
+
+inline void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos, float ForwardX, float ForwardY,
+                                          float SideX, float SideY, Int16 Brightness, UInt8 Red, UInt8 Green,
+                                          UInt8 Blue, float ShadowDepth, float TextureScale, CPolyBunch **ppBunch,
+                                          CRealTimeShadow *pRealTimeShadow, UInt8 *lightingMult)
+{
+    if (pRealTimeShadow)
+    {
+        CShadowCamera *shadowCamera = pRealTimeShadow->GetShadowCamera();
+
+        CColModel *pColModel = &CModelInfo::GetColModel(pEntity->GetModelIndex());
+        CCollisionData *pColData = pColModel->GetCollisionData();
+
+        if (pColData)
+        {
+            CCollision::CalculateTrianglePlanes(pColModel);
+
+            RwMatrix shadowMatrix = *RwFrameGetMatrix(RwCameraGetFrame(shadowCamera->GetRwCamera()));
+
+            const RwV3d Xaxis = {1.0f, 0.0f, 0.0f};
+            const RwV3d Yaxis = {0.0f, 1.0f, 0.0f};
+            const RwV3d Zaxis = {0.0f, 0.0f, 1.0f};
+
+            ProjectionParam param;
+
+            param.at = shadowMatrix.at;
+            pEntity->GetMatrix().CopyToRwMatrix(&param.AtomicLTM);
+
+            param.invShdMatrix = shadowMatrix;
+            RwMatrixInvert(&param.invShdMatrix, &shadowMatrix);
+
+            const float radius = shadowCamera->GetRwCamera()->viewWindow.x;
+            const float fadeDist = radius;
+
+            RwV3d scl;
+            scl.x = scl.y = -0.5f / radius;
+            scl.z = 1.0f / fadeDist;
+            RwMatrixScale(&param.invShdMatrix, &scl, rwCOMBINEPOSTCONCAT);
+
+            RwV3d tr;
+            tr.x = tr.y = 0.5f;
+            tr.z = 0.0f;
+            RwMatrixTranslate(&param.invShdMatrix, &tr, rwCOMBINEPOSTCONCAT);
+
+            param.fade = FALSE;
+            param.shadowValue = Brightness;
+
+            const float MAX_COLL_DIST = 10.0f;
+            const float MAX_COLL_DIST_SQR = MAX_COLL_DIST * MAX_COLL_DIST;
+
+            RwMatrix LTMmatrix;
+            pEntity->GetMatrix().CopyToRwMatrix(&LTMmatrix);
+            RwMatrix invLTMmatrix;
+            RwMatrixInvert(&invLTMmatrix, &LTMmatrix);
+
+            RwSphere collSphereWorld;
+
+            RwSphere collSphereObj;
+            {
+                RwSphere *pCollSphereWorld = &pRealTimeShadow->m_ClumpWorldBoundingSphere;
+
+                CVector shadowDir(-ForwardX, -ForwardY, 0.0f);
+                float shadowSize = shadowDir.NormaliseAndMag();
+                CVector center = *pShadowPos;
+                center += shadowDir * (shadowSize + pCollSphereWorld->radius * -0.5f);
+                float radius = (shadowSize + pCollSphereWorld->radius) * 1.15f;
+
+                RwV3dTransformPoints(&collSphereObj.center, &center, 1, &invLTMmatrix);
+                collSphereObj.radius = radius;
+            }
+
+            CColSphere collSphereObj2;
+            collSphereObj2.Set(collSphereObj.radius, CVector(collSphereObj.center), 0, 0, 255);
+
+            for (int32 Tri = 0; Tri < pColData->m_nNoOfTriangles; Tri++)
+            {
+                CVector collTriangle[3];
+
+                const uint16 Index1 = pColData->m_pTriangleArray[Tri].m_nIndex1;
+                const uint16 Index2 = pColData->m_pTriangleArray[Tri].m_nIndex2;
+                const uint16 Index3 = pColData->m_pTriangleArray[Tri].m_nIndex3;
+
+                pColData->GetTrianglePoint(collTriangle[0], Index1);
+                pColData->GetTrianglePoint(collTriangle[1], Index2);
+                pColData->GetTrianglePoint(collTriangle[2], Index3);
+
+                if (CCollision::TestSphereTriangle(collSphereObj2, pColData->m_pTriCompressedVectorArray,
+                                                   pColData->m_pTriangleArray[Tri],
+                                                   pColData->m_pTrianglePlaneArray[Tri]) == true)
+                {
+                    const float NORMAL_SCALE = 0.028f;
+                    CVector collNormal;
+                    collNormal.x = pColData->m_pTrianglePlaneArray[Tri].GetNormalX();
+                    collNormal.y = pColData->m_pTrianglePlaneArray[Tri].GetNormalY();
+                    collNormal.z = pColData->m_pTrianglePlaneArray[Tri].GetNormalZ();
+
+                    CVector collNormalScaled = collNormal * NORMAL_SCALE;
+                    collTriangle[0] += collNormalScaled;
+                    collTriangle[1] += collNormalScaled;
+                    collTriangle[2] += collNormalScaled;
+
+                    bool bBreakTriangleProcessing = false;
+                    IntersectEntityRenderTriangleCB(collTriangle, &collNormal, &param);
+                }
             }
         }
     }

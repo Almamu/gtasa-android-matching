@@ -76,7 +76,7 @@ public:
     virtual ~RQTexture() {}  // vtable 0
     unsigned int GetWidth() const { return width; }
     unsigned int GetHeight() const { return height; }
-    bool HasMips() const;
+    bool HasMips() const { return hasMips; }
     RQTextureFormat GetFormat() const { return format; }
     RQWrapMode GetWrapX() const;
     RQWrapMode GetWrapY() const;
