@@ -45,8 +45,8 @@ public:
     void Set(const CollisionVector *aVectors, CColTriangle &tri);
     // inline (ColTriangle.h line 111 in the DWARF): a copy of the normal
     void GetNormal(CVector &normal) const { normal = m_compressedNormal; }
-    float GetNormalX() const;
-    float GetNormalY() const;
+    float GetNormalX() const { return m_compressedNormal.x; }
+    float GetNormalY() const { return m_compressedNormal.y; }
     float GetNormalZ() const { return m_compressedNormal.z; }
     float GetNormalOffset() const;
 };
