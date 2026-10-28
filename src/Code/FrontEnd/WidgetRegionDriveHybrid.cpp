@@ -1,9 +1,3 @@
-// Work in progress: 24 of 25 functions match. Left: Update (ours 612 bytes, the original 604). The original's DWARF
-// line table (with columns) gives most of its source text: line 22 is `float m_fVehicleSpeed =
-// DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(0, 0, 0), ...) / ...`, line 28 is `if(m_fVehicleSpeed <= 15.0f &&
-// IsDoubleTapped() && ...GetVehicleType() != <7 chars> && ...)` and line 51 `if (!m_fVehicleSpeed && <27 chars> &&
-// CTouchInterface::IsTouched(...))`. In the original a flying vehicle or the "lowgame" script jumps straight to the
-// bUsingOverride test (line 54); ours keeps the script check's result as a value and folds it into the speed test.
 #include "WidgetRegionDriveHybrid.h"
 #include "TouchInterface.h"
 #include "../Control/script.h"
@@ -59,11 +53,11 @@ void CWidgetRegionDriveHybrid::Update()
                 bFlyingVehicle = true;
 
             bool bFuckingBullshit = false;
-            if (bFlyingVehicle == false && CTheScripts::pActiveScripts &&
-                !strcmp(CTheScripts::pActiveScripts->ScriptName, "lowgame"))
-                bFlyingVehicle = true;
+            if (bFlyingVehicle ||
+                (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "lowgame")))
+                bFuckingBullshit = true;
 
-            if (!m_fVehicleSpeed && bFlyingVehicle == false &&
+            if (!m_fVehicleSpeed && (bFuckingBullshit == false) &&
                 CTouchInterface::IsTouched(CTouchInterface::WIDGET_HANDBRAKE, NULL, 1))
                 bUsingOverride = false;
 
