@@ -79,7 +79,7 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    bool WasTaskSuccessful();
+    bool WasTaskSuccessful() { return m_bSuccessful; }
     void SetMustOverShootTarget(const bool);
     bool GetMustOverShootTarget();
     void SetDontCompleteThisFrame();
@@ -177,8 +177,7 @@ public:
     void SetTarget(const CVector &vTarget, const float fTargetRadius = ms_fTargetRadius,
                    const float fSlowDownDistance = ms_fSlowDownDistance, const bool bForce = false)
     {
-        if (bForce || !(m_vTarget.x == vTarget.x && m_vTarget.y == vTarget.y && m_vTarget.z == vTarget.z) ||
-            m_fSlowDownDistance != fSlowDownDistance)
+        if (bForce || m_vTarget != vTarget || m_fSlowDownDistance != fSlowDownDistance)
         {
             m_vTarget = vTarget;
             m_fTargetRadius = fTargetRadius;
