@@ -67,15 +67,12 @@ private:
 class CPedGroupDefaultTaskAllocatorTypes
 {
 public:
-    CPedGroupDefaultTaskAllocatorTypes();
-    ~CPedGroupDefaultTaskAllocatorTypes();
 };
 
 class CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocator();
-    ~CPedGroupDefaultTaskAllocator();
+    CPedGroupDefaultTaskAllocator() {}
     virtual void AllocateDefaultTasks(CPedGroup *, CPed *) const = 0;  // vtable 0
     virtual int GetType() const = 0;  // vtable 1
 };
@@ -83,8 +80,7 @@ public:
 class CPedGroupDefaultTaskAllocatorFollowAnyMeans : public CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocatorFollowAnyMeans();
-    ~CPedGroupDefaultTaskAllocatorFollowAnyMeans();
+    CPedGroupDefaultTaskAllocatorFollowAnyMeans() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
     virtual int GetType() const { return 0; }  // vtable 1
 };
@@ -92,8 +88,7 @@ public:
 class CPedGroupDefaultTaskAllocatorFollowLimited : public CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocatorFollowLimited();
-    ~CPedGroupDefaultTaskAllocatorFollowLimited();
+    CPedGroupDefaultTaskAllocatorFollowLimited() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
     virtual int GetType() const { return 1; }  // vtable 1
 };
@@ -101,8 +96,7 @@ public:
 class CPedGroupDefaultTaskAllocatorStandStill : public CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocatorStandStill();
-    ~CPedGroupDefaultTaskAllocatorStandStill();
+    CPedGroupDefaultTaskAllocatorStandStill() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
     virtual int GetType() const { return 2; }  // vtable 1
 };
@@ -110,8 +104,7 @@ public:
 class CPedGroupDefaultTaskAllocatorChat : public CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocatorChat();
-    ~CPedGroupDefaultTaskAllocatorChat();
+    CPedGroupDefaultTaskAllocatorChat() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
     virtual int GetType() const { return 3; }  // vtable 1
 };
@@ -119,8 +112,7 @@ public:
 class CPedGroupDefaultTaskAllocatorRandom : public CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocatorRandom();
-    ~CPedGroupDefaultTaskAllocatorRandom();
+    CPedGroupDefaultTaskAllocatorRandom() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
     virtual int GetType() const { return 5; }  // vtable 1
 };
@@ -128,8 +120,7 @@ public:
 class CPedGroupDefaultTaskAllocatorSitInLeaderCar : public CPedGroupDefaultTaskAllocator
 {
 public:
-    CPedGroupDefaultTaskAllocatorSitInLeaderCar();
-    ~CPedGroupDefaultTaskAllocatorSitInLeaderCar();
+    CPedGroupDefaultTaskAllocatorSitInLeaderCar() {}
     virtual void AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const;  // vtable 0
     virtual int GetType() const { return 4; }  // vtable 1
 };
@@ -143,8 +134,6 @@ public:
     static CPedGroupDefaultTaskAllocatorChat ms_chatAllocator;
     static CPedGroupDefaultTaskAllocatorRandom ms_randomAllocator;
     static CPedGroupDefaultTaskAllocatorSitInLeaderCar ms_sitInLeaderCarAllocator;
-    CPedGroupDefaultTaskAllocators();
-    ~CPedGroupDefaultTaskAllocators();
     static const CPedGroupDefaultTaskAllocator *Get(const int iType);
 };
 
@@ -213,8 +202,6 @@ public:
 class CGroupEventHandler
 {
 public:
-    CGroupEventHandler();
-    ~CGroupEventHandler();
     static CTaskAllocator *ComputeEventResponseTasks(const CEventGroupEvent &rEventGroupEvent, CPedGroup *pPedGroup);
 protected:
     static CTaskAllocator *ComputeResponseLeaderEnteredCar(const CEvent &rEvent, CPedGroup *pPedGroup,
@@ -300,8 +287,6 @@ public:
     static CPedGroup ms_groups[8];
     static bool ms_bIsPlayerOnAMission;
     static int ms_iNoOfPlayerKills;
-    CPedGroups();
-    ~CPedGroups();
     static int32 AddGroup();
     static void RemoveGroup(const int iGroupID);
     static void RemoveAllFollowersFromGroup(const int iGroupID);

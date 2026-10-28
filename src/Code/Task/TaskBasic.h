@@ -317,6 +317,20 @@ public:
     static CTask *GetTask(const CPed *pPed);
 };
 
+class CTaskComplexBeStill : public CTaskComplex
+{
+public:
+    CTaskComplexBeStill() {}
+    virtual ~CTaskComplexBeStill();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
 class CTaskComplexSequence : public CTaskComplex
 {
     int m_iProgress;
