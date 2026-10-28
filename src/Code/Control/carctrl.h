@@ -37,6 +37,7 @@ public:
     static CVehicle *CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bool8 bAddToMissionCleanup);
     static CAutomobile *GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVector TargetCoors);
     static void RemoveFromInterestingVehicleList(CVehicle *pVeh);
+    static void PossiblyRemoveVehicle(CVehicle *pVehicle);
     static bool GenerateCarCreationCoors2(CVector Center, float DirectionX, float DirectionY, float RequiredDotProduct,
                                           bool bRequiredInside, float CreationDistOnScreen, float CreationDistOffScreen,
                                           CVector *pResult, CNodeAddress *pFromNode, CNodeAddress *pToNode,
