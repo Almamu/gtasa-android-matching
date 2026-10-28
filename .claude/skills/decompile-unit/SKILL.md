@@ -43,3 +43,6 @@ first for the environment (NixOS: run everything through `direnv exec .`).
    commit (with the attribution lines the session requires), push and open the PR referencing the issue ("Part of
    #N" while units remain in `wip/`, "Closes #N" when the chunk is done). Merging is the maintainer's job, once
    `verify / match` and `verify / format` pass (or `tools/verify-pr.sh` while Actions is down) (`docs/workflow.md`).
+9. **Park what you leave**: if the chunk isn't closed and you (or the session) won't continue it now, release it
+   once the PR has merged: `tools/release.py N --note "<the snag, or what you'd try next>" --post` (preview without
+   `--post`). It tells the next person where each unit stands, and frees the chunk at once (`docs/workflow.md#claims`).

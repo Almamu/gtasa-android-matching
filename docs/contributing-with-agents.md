@@ -45,7 +45,9 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   `wip/Code/Pipes/MBR/CustomCarEnvMapPipeline.cpp` (46 of 47), `wip/Code/Vehicles/Floater.cpp` (10 of 11).
   Find more with `head -3 wip/**/*.cpp`. A function that ends up the original's size but still differs can go in
   `config/nonmatching.csv` (one or two per unit), which moves the unit to `src/`.
-- **An unclaimed chunk**: open `decomp` issues with no claim comment. Chunks under 2 KB are labelled
+- **A parked or unclaimed chunk**: `tools/claims.py --available` lists the open chunks nobody holds, parked ones
+  first; a parked chunk's last comment (from `tools/release.py`) says where each unit stands and what's left.
+  Unclaimed ones are open `decomp` issues with no claim comment. Chunks under 2 KB are labelled
   `good first issue`. RenderWare's chunks are all claimed, so the game code (`Code/...`) is where the rest is.
 
 ## 3. Run the agent
@@ -59,6 +61,8 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   goes, and to stop drafting new functions about 30 turns before the end so it can wrap up (the `wip/` comment, the
   journal entry, the checks). If it's cut off, a new session resumes from the `wip/` file. A large unit usually
   takes two or three sessions: merge what each one delivers.
+- **Park what you stop.** When you won't continue a chunk now (a snag, out of turns, moving on), release it after
+  its pull request merges: `tools/release.py N --note "..." --post` ([claims](workflow.md#claims)).
 - **Check what it reports.** Agents sometimes claim the issue wasn't claimed or the branch is wrong when it is
   right, and under-report workarounds: anything that matches only against the DWARF or the line table should carry
   `// FAKEMATCH: <why>` with a `cleanup` issue. They should keep scratch files outside the repository.
