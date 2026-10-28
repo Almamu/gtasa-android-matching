@@ -26,6 +26,7 @@ public:
                                         float Start2Y, float Delta2X, float Delta2Y);
     static bool TestSphereBox(const CSphere &sphere, const CBox &box);
     static float DistToLine(const CVector *pLineStart, const CVector *pLineEnd, const CVector *pPoint);
+    static float DistToLineSqr(const CVector *pLineStart, const CVector *pLineEnd, const CVector *pPoint);
     static void CalculateTrianglePlanes(CColModel *pModel);
     static void RemoveTrianglePlanes(CCollisionData *pColData);
     static bool TestSphereTriangle(const CColSphere &sphere, const CVector *aVectors, const CColTriangle &triangle,

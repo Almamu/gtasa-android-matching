@@ -30,6 +30,22 @@ struct CNodesSwitchedOnOrOff
     bool bCars;
 };
 
+// CPathNode::SpecialFunction
+enum
+{
+    SPECIAL_NONE,
+    SPECIAL_PARKING_PARALLEL,
+    SPECIAL_PARKING_PERPENDICULAR,
+    SPECIAL_VALET,
+    SPECIAL_NIGHTCLUB,
+    SPECIAL_DELIVERIES,
+    SPECIAL_VALET_UNLOAD,
+    SPECIAL_NIGHTCLUB_UNLOAD,
+    SPECIAL_DRIVE_THROUGH,
+    SPECIAL_DRIVE_THROUGH_WINDOW,
+    SPECIAL_DELIVERIES_UNLOAD
+};
+
 #define EMPTY_NODE_REGION 0xffff
 #define EMPTY_LINK_ADDRESS 0xffff
 
@@ -116,6 +132,9 @@ public:
         CoorsZ = Z * 8.0f;
     }
     void SetCoors(CVector);
+    float GetCoorsX() { return CoorsX / 8.0f; }
+    float GetCoorsY() { return CoorsY / 8.0f; }
+    float GetCoorsZ() { return CoorsZ / 8.0f; }
     CVector GetCoors() { return CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
     void GetCoors(CVector &v) const
     {
@@ -176,7 +195,7 @@ public:
     float RequestMaxX;
     float RequestMinY;
     float RequestMaxY;
-    CPathFind();
+    CPathFind() {}
     void Init();
     void ReInit();
     void Shutdown();

@@ -76,4 +76,13 @@ class CNodeRoute
 public:
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
+    void Clear() { m_iRouteSize = 0; }
+    void Add(const CNodeAddress &node)
+    {
+        if (m_iRouteSize < 8)
+        {
+            m_routePoints[m_iRouteSize] = node;
+            m_iRouteSize++;
+        }
+    }
 };
