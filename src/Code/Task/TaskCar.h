@@ -565,7 +565,11 @@ public:
 class CTaskComplexCarDriveMissionKillPed : public CTaskComplexCarDriveMission
 {
 public:
-    CTaskComplexCarDriveMissionKillPed(CVehicle *, CEntity *);
+    // the mission (54) and driving style (3): no names in the DWARF
+    CTaskComplexCarDriveMissionKillPed(CVehicle *pVehicle, CEntity *pTargetPed)
+        : CTaskComplexCarDriveMission(pVehicle, pTargetPed, 54, 3, 40.0f)
+    {
+    }
     virtual ~CTaskComplexCarDriveMissionKillPed();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5

@@ -244,7 +244,7 @@ public:
     uint16 GetForceReaction() { return m_nForceReaction; }
     float GetDamageImpulseMagnitude() const { return m_fImpulseMagnitude; }
     const CVehicle *GetVehicle() const { return m_pVehicle; }
-    const CVector &GetNormal() const;
+    const CVector &GetNormal() const { return m_vNormal; }
     const CVector &GetPos() const;
     const int GetMoveState() const { return m_iMoveState; }
     void SetDirectionToWalkRoundCar(int) const;
@@ -277,7 +277,7 @@ public:
     }  // vtable 5
     virtual bool AffectsPed(CPed *pPed) const;  // vtable 6
     virtual bool TakesPriorityOver(const CEvent &otherEvent) const;  // vtable 12
-    const CVector &GetNormal() const;
+    const CVector &GetNormal() const { return m_vNormal; }
     const int GetPedMoveState() { return m_iPedMoveState; }
     CPed *GetOtherPed() const { return m_pOtherPed; }
     const int GetOtherPedMoveState() { return m_iOtherPedMoveState; }
@@ -395,7 +395,7 @@ public:
     virtual bool AffectsPedGroup(CPedGroup *pPedGroup) const;  // vtable 7
     virtual CEntity *GetSourceEntity() const { return m_pDraggingPed; }  // vtable 11
     virtual float GetLocalSoundLevel() const { return 100.0f; }  // vtable 13
-    CVehicle *GetVehicle() const;
+    CVehicle *GetVehicle() const { return m_pVehicle; }
     // the body is from its inlined copy (CGroupEventHandler::ComputeResponseDraggedOutCar)
     CPed *GetDraggingPed() const { return m_pDraggingPed; }
     bool GetWasDriver() const { return m_bWasDriver; }
@@ -1511,7 +1511,7 @@ public:
     virtual void ReportCriminalEvent(CPed *pPed) const;  // vtable 9
     CVehicle *GetVehicle() const { return m_pVehicle; }
     CEntity *GetInflictor() const { return m_pInflictor; }
-    eWeaponType GetWeaponUsed() const;
+    eWeaponType GetWeaponUsed() const { return m_eWeaponUsed; }
 };
 
 class CEventVehicleDamageCollision : public CEventVehicleDamage
