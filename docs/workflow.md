@@ -51,9 +51,14 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   the issue. **After 7 days with none of these** (user decision, 2026-11-16), anyone may take the
   chunk: ask on the issue first ("Still working on this? I'll take it on <date> otherwise"), wait 2 days for an
   answer, then claim it. Work already pushed is the new claimer's starting point.
-- **Releasing a claim**: comment "Released." on the issue, with where the work stands: the branch, or the pull
-  request that put the drafts in `wip/`. Don't leave unpushed work behind: a draft that compiles goes into `wip/`
-  through a pull request, where it counts toward progress and the next person can pick it up.
+- **Parking (releasing) a claim**: whenever you stop working on a chunk that still has work left (out of turns, a
+  snag you're not going to solve now, the end of the session, moving on to another chunk), release it on the issue
+  right after its last pull request merges: `tools/release.py N --note "<the snag, or what you'd try next>" --post`.
+  It posts a "Released." comment saying where each unit stands (built from `src/`, a draft in `wip/` with its first
+  comment and matching count, or not started). A released chunk is free at once: anyone may claim it, with no
+  waiting. Don't hold a claim you aren't working on, and don't leave unpushed work behind: a draft that compiles goes
+  into `wip/` through a pull request, where it counts toward progress and the next person can pick it up. The stale
+  rule above is only the backstop for claims nobody released.
 - **Partly done chunks**: a chunk whose pull requests said `Part of #N` stays open, with its remaining units in
   `wip/` (or not started). To continue one, claim the issue again and start from each `wip/` file's first comment,
   which says what's left and what's been tried. Name the units in the pull request's title
@@ -62,7 +67,8 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
 - **Cleanup issues** (label `cleanup`, FAKEMATCH workarounds) are claimed the same way.
 - **Keeping them current**: the maintainer runs `tools/claims.py` now and then. It lists the claimed chunk issues
   with their claimant and last activity (comments, and pull requests titled `#N: ...`), and flags the stale ones;
-  `--stale` shows only those, to ask on.
+  `--stale` shows only those, to ask on. `--available` lists the open chunks nobody holds,
+  parked ones first (their last comment says where each unit stands): the place to pick work from.
 
 New contributors working with agents: start with [contributing-with-agents.md](contributing-with-agents.md).
 
