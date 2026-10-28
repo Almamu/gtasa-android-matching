@@ -286,6 +286,8 @@ class CCamera : public CPlaceable
     friend class CPlane;
     // CPlayerCrossHair::Update aims along m_cameraMatrix
     friend class CPlayerCrossHair;
+    // CRadar::ShowRadarMarker draws along m_cameraMatrix's right and up vectors
+    friend class CRadar;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;
