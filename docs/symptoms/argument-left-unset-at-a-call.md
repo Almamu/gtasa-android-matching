@@ -11,3 +11,14 @@ caller can't match.
 - `CCollision::CheckPeds` passes `pNearest` to `CheckCameraCollisionPeds`, which ignores its `pNearestDist`. It
   matched as soon as `CheckCameraCollisionPeds` was drafted in `Collision.cpp`.
 - Don't drop the argument from the call: the source passes it.
+
+**Also:** a local whose address goes to a callee in the same unit can stay in a register after later calls. LLVM
+infers `nocapture` for the parameter once it sees the callee's definition.
+- **Symptom:** the original keeps the local in a register (`vstr s16, [r]` straight from the register). Ours reloads it
+  from the stack after an external call.
+- **Where:** `CCollision::ProcessLineOfSight` passes `&fRatio` to `ProcessLineSphere`, `ProcessLineBox` and
+  `ProcessLineTriangle`. It matched once all three were drafted.
+- **More examples:**
+  - `SphereVsEntity` matched once `TestSphereTriangle` was drafted, because it never reads its plane argument.
+  - `BuildCacheOfCameraCollision` only keeps its stores to the static `gbTryDoubleSidedCollision` once a reader
+    (`SphereCastVsEntity`) is in the unit.
