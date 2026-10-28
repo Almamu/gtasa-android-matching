@@ -267,6 +267,8 @@ public:
 
 class CTaskSimpleInAir : public CTaskSimple
 {
+    // not in the DWARF (friends never are): CTaskComplexInAirAndLand::CreateNextSubTask reads m_pAnim
+    friend class CTaskComplexInAirAndLand;
 public:
     static int ms_iNumStuckFallingFramesBeforeQuitting;
     static float ms_fMaxStuckVelocity;
@@ -684,6 +686,17 @@ public:
     virtual int GetTaskType() const;  // vtable 5
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
+};
+
+enum eClimbHeights
+{
+    CLIMB_NOT_READY,
+    CLIMB_GRAB,
+    CLIMB_PULLUP,
+    CLIMB_STANDUP,
+    CLIMB_FINISHED,
+    CLIMB_VAULT,
+    CLIMB_FINISHED_V,
 };
 
 class CTaskSimpleClimb : public CTaskSimple

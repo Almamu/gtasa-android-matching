@@ -534,6 +534,24 @@ public:
     static CTask *CreateTask();
 };
 
+class CTaskSimpleDead : public CTaskSimple
+{
+    int m_iTimeOfDeath;
+    uint8 m_bFirstTime : 1;
+    uint8 m_bHasDrowned : 1;
+    uint8 m_bBloodPuddleCreated : 1;
+public:
+    CTaskSimpleDead(const int, const bool);
+    virtual ~CTaskSimpleDead();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    static float GetMaxBloodPoolRadius();
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
 class CTaskSimpleTired : public CTaskSimple
 {
     int m_iDuration;
