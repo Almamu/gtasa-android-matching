@@ -10,6 +10,10 @@ never reads with `undef` at its callers, even for a global function, once it see
 caller can't match.
 - `CCollision::CheckPeds` passes `pNearest` to `CheckCameraCollisionPeds`, which ignores its `pNearestDist`. It
   matched as soon as `CheckCameraCollisionPeds` was drafted in `Collision.cpp`.
+- `CWaterLevel::RenderHighDetailWaterTriangle` and `RenderHighDetailWaterRectangle` store nothing to the stack
+  slots of `PolysNeeded` and `VerticesNeeded` when they call their `_OneLayer` functions, though they compute both
+  for a size check. The `_OneLayer` functions aren't drafted yet, so the callers don't match. A shadowing
+  uninitialised local reproduces the code, but it's a workaround, not the source.
 - Don't drop the argument from the call: the source passes it.
 
 **Also:** a local whose address goes to a callee in the same unit can stay in a register after later calls. LLVM
