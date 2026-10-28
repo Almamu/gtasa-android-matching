@@ -279,7 +279,8 @@ public:
     void SetLineOfSightBlocked(bool);
     void StartCountDown(uint8 nNumIdleFrames, bool bMax);
     void ClearAnim(CPed *pPed);
-    CAnimBlendAssociation *GetAnim();
+    // inline: the original has no out-of-line copy (CPlayerPed::ProcessControl inlines it)
+    CAnimBlendAssociation *GetAnim() { return m_pAnim; }
     static bool RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt);
     void AbortIK(CPed *pPed);
     static void FinishGunAnimCB(CAnimBlendAssociation *pAnim, void *pData);

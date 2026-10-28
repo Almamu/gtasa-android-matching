@@ -358,6 +358,8 @@ class CCamera : public CPlaceable
     friend class CPlayerCrossHair;
     // CRadar::ShowRadarMarker draws along m_cameraMatrix's right and up vectors
     friend class CRadar;
+    // CWeather::RenderRainStreaks places the streaks along m_cameraMatrix's forward vector
+    friend class CWeather;
     // CBulletTraces::AddTrace puts a trace in camera space with m_cameraMatrix's vectors
     friend class CBulletTraces;
     // CPlayerPed::FindPedToAttack looks along m_cameraMatrix's forward vector
