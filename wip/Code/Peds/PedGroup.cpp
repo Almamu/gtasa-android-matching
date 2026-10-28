@@ -1,35 +1,48 @@
-// Not matching yet (chunk #157). Left:
-// - not drafted: CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks (864 bytes); CGroupEventHandler's
-//   ComputeResponse* handlers (LeaderEnteredCar, LeaderExitedCar, LeaderQuitEnteringCar, LeaderEnterExit, PedThreat,
-//   PedFriend, SeenCop, Damage, SexyPed, GunAimedAt, ShotFired, DraggedOutCar, VehicleDamage, NewGangMember,
-//   PlayerCommand, Gather, MemberResponses), its Stare/HassleThreat/DoDeal/Greet/HandSignal/HassleSexyPed/
-//   WalkAlongside responses and IsKillTaskAppropriate; CPedGroupPlacer's four Place*Group functions. The handlers'
-//   callers (ComputeEventResponseTasks x2) only match once those are defined: clang drops the unused arguments of a
-//   function defined in the unit (ComputeFleePedResponse's pOriginatorPed).
-// - drafted, not matching: the default allocators' leader test (FollowAnyMeans, FollowLimited: the original keeps
-//   cbz; orrs; cmp #1; bne, ours folds it with orrsne); Random (induction variable increment order); SitInLeaderCar
-//   (2 bytes long); CPedGroupMembership::AddFollower (40 bytes long), AppointNewLeader and RemoveNFollowers (2 bytes
-//   short); CPedGroupIntelligence's constructor (register choice); ProcessIgnorePlayerGroup (register choice in the
-//   inlined GetPedsGroup); CPedGroup's constructor (the m_lastPedRespondedTo store comes before m_iGroupCreatedBy's);
+// Not matching yet (chunk #157). Every function is drafted. Left:
+// - not emitted: CTaskSimpleNone's weak Clone, GetTaskType and deleting destructor (the original's TaskBasic.h has
+//   the class fully inline; ours declares the virtuals out of line, and making them inline touches every user).
+// - same code, other register choice or block layout: CGroupEventHandler::ComputeResponseLeaderEnteredCar (16 bytes
+//   long: the original keeps the LeaveAnyCar branch as the loop's fall-through and two latches),
+//   ComputeResponseLeaderExitedCar (written with a switch it allocates the loop counter to sb, with an if it adds a
+//   uxtb on AnimGroup), CPedGroupPlacer::PlaceFormationGroup (4 bytes short, iGroupID and iGroupSize swap registers),
+//   CPedGroupIntelligence's constructor, ProcessIgnorePlayerGroup (the inlined GetPedsGroup).
+// - CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks: "Chat" is promoted into the function's pool (adr)
+//   where the original loads it from .rodata.str (some other user of the string in the original unit, unknown).
+// - the default allocators' leader test (FollowAnyMeans, FollowLimited: the original keeps cbz; orrs; cmp #1; bne,
+//   ours folds it with orrsne); Random (induction variable increment order); SitInLeaderCar (2 bytes long);
+//   CPedGroupMembership::AddFollower (40 bytes long), AppointNewLeader and RemoveNFollowers (2 bytes short);
+//   CPedGroup's constructor (the m_lastPedRespondedTo store comes before m_iGroupCreatedBy's);
 //   PlayerGaveCommand_Attack (the original tests AddEvent's result with cmp #1 and a branch, ours with cmp #0 and an
 //   IT block); IsAnyoneUsingCar (the original loads the whole flags word for bInVehicle); CPedGroups::IsGroupLeader
-//   and IsInPlayersGroup (the original evaluates IsMember without branches; neither has DWARF); the static
-//   initialiser (where the statics are defined is unconfirmed: the original initialises the allocators before
-//   ms_groups, yet puts ms_groups first in .bss). CPedGroup::Process, RemoveAllFollowers and CPedGroups::RemoveAllFollowersFromGroup
-//   only differ in their tail calls, which the assembler resolves inside this draft's .text.
-// - CPedGroups::Process's iDecisionMakerType sentinel (-2) is unconfirmed: the compiler threads it away.
+//   and IsInPlayersGroup (the original evaluates IsMember without branches; neither has DWARF).
+// - the static initialiser: where the statics are defined is unconfirmed (the original initialises the allocators
+//   before ms_groups, yet puts ms_groups first in .bss).
+// - only the tail calls or branches the assembler resolves inside this draft's .text differ:
+//   CGroupEventHandler::ComputeEventResponseTasks, CPedGroupIntelligence::ComputeEventResponseTasks, CPedGroup::Process,
+//   RemoveAllFollowers and CPedGroups::RemoveAllFollowersFromGroup.
+// - guesses, marked where they are: CPedGroups::Process's iDecisionMakerType sentinel, the d of ComputeDoDealResponse
+//   and ComputeGreetResponse, ComputeFleePedResponse's random range and PlaceChatGroup's radius formula.
 #include "PedGroup.h"
 #include "../Core/General.h"
 #include "../Core/player.h"
+#include "../Core/Camera.h"
+#include "../Core/World.h"
+#include "../ModelInfo/ModelInfo.h"
+#include "../Peds/pedplacement.h"
+#include "../Peds/population.h"
+#include "../RwStuff/VisibilityPlugins.h"
+#include "../Effects/fxSystem.h"
 #include "../Control/script.h"
 #include "../Event/Events.h"
 #include "../Event/EventTypes.h"
+#include "../EventHandler/EventHandler.h"
 #include "../Core/ModelIndices.h"
 #include "../Core/Pools.h"
 #include "../FrontEnd/Radar.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/copped.h"
+#include "../Ragdoll/IKChain.h"
 #include "../Weapons/Weapon.h"
 #include "../Task/TaskAllocator/formation.h"
 #include "../Task/TaskAllocator/taskallocator.h"
@@ -41,6 +54,7 @@
 #include "../Task/TaskFlee.h"
 #include "../Task/TaskGangs.h"
 #include "../Task/TaskGoTo.h"
+#include "../Task/TaskPartner.h"
 #include "../Task/TaskSeekEntity.h"
 #include "../Vehicles/Vehicle.h"
 
@@ -418,6 +432,74 @@ void CPedGroupDefaultTaskAllocatorStandStill::AllocateDefaultTasks(CPedGroup *pP
     if (pair.m_pPed && (pair.m_pPed == pPed || pPed == NULL))
     {
         pair.m_pTask = new CTaskComplexBeStill;
+    }
+}
+
+// The original defines this in TaskAnims.h:417 (a macro that makes the whole class inline); see TaskPartner.cpp
+inline CTaskSimpleChat::CTaskSimpleChat(const int iDuration)
+    : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_CHAT, 4.0f, -4.0f, iDuration, CTaskTypes::TASK_SIMPLE_CHAT, "Chat",
+                              false)
+{
+}
+
+void CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const
+{
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pGroupIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int pedSlots[8];
+    int iNoOfPeds = 0;
+    int i;
+    for (i = 0; i < 8; i++)
+    {
+        if (membership.GetMember(i))
+        {
+            pedSlots[iNoOfPeds] = i;
+            iNoOfPeds++;
+        }
+    }
+
+    CTaskComplexSequence tasks[8];
+
+    for (i = 0; i < iNoOfPeds; i++)
+    {
+        const int iSlot = pedSlots[i];
+        const CPed *pMember = membership.GetMember(iSlot);
+        tasks[iSlot].AddTask(new CTaskComplexGoToPointAndStandStill(
+            PEDMOVE_WALK, pMember->GetPosition(), CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
+            CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false, false));
+        tasks[iSlot].AddTask(new CTaskSimpleAchieveHeading(pMember->GetCurrentHeading(),
+                                                           CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                                           CTaskSimpleAchieveHeading::ms_fHeadingTolerance));
+        tasks[iSlot].SetRepeatMode(1);
+    }
+
+    for (i = 0; i < iNoOfPeds; i++)
+    {
+        const int iTalker = CGeneral::GetRandomNumberInRange(0, iNoOfPeds);
+        const int iTime = CGeneral::GetRandomNumberInRange(3000, 6000);
+        int j;
+        for (j = 0; j < iNoOfPeds; j++)
+        {
+            const int iSlot = pedSlots[j];
+            if (j == iTalker)
+            {
+                tasks[iSlot].AddTask(new CTaskSimpleChat(iTime));
+            }
+            else
+            {
+                tasks[iSlot].AddTask(new CTaskSimpleStandStill(iTime, false, false, 8.0f));
+            }
+        }
+    }
+
+    for (i = 0; i < iNoOfPeds; i++)
+    {
+        const int iSlot = pedSlots[i];
+        if (pPed == NULL || pGroupIntelligence->m_defaultPedTaskPairs[iSlot].m_pPed == pPed)
+        {
+            pGroupIntelligence->m_defaultPedTaskPairs[iSlot].m_pTask = tasks[iSlot].Clone();
+        }
     }
 }
 
@@ -1159,6 +1241,747 @@ CTaskAllocator *CGroupEventHandler::ComputeEventResponseTasks(const CEventGroupE
     return pAllocator;
 }
 
+CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                    CPed *pOriginatorPed)
+{
+    const CEventLeaderEnteredCarAsDriver &rEventLeaderEnteredCar = (const CEventLeaderEnteredCarAsDriver &)rEvent;
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const int iGroupTaskType = rEventLeaderEnteredCar.GetResponseTaskType();
+    const int iSequenceTaskID = pIntelligence->GetGroupSequenceTaskID();
+
+    const int iNoOfMembers = membership.CountMembersExcludingLeader();
+    CPed *pLeader = membership.GetLeader();
+    if (pLeader == NULL)
+    {
+        return NULL;
+    }
+
+    CVehicle *pVehicle = rEventLeaderEnteredCar.GetVehicle();
+    if (pVehicle == NULL)
+    {
+        return NULL;
+    }
+
+    const int iNoOfSeats = pVehicle->m_nMaxPassengers;
+
+    CPed *orderedMembership[7];
+    int i;
+    int iNumPeds = 0;
+    for (i = 0; i < 7; i++)
+    {
+        orderedMembership[i] = NULL;
+    }
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pFollower = membership.GetMember(i);
+        if (pFollower && pFollower->GetCharCreatedBy() == MISSION_CHAR)
+        {
+            orderedMembership[iNumPeds] = pFollower;
+            iNumPeds++;
+        }
+    }
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pFollower = membership.GetMember(i);
+        if (pFollower && pFollower->GetCharCreatedBy() != MISSION_CHAR)
+        {
+            orderedMembership[iNumPeds] = pFollower;
+            iNumPeds++;
+        }
+    }
+
+    int iSeat = 0;
+    int iMember;
+    CPed *pLastFollower = pLeader;
+    for (iMember = 0; iMember < 7; iMember++)
+    {
+        CPed *pFollower = orderedMembership[iMember];
+        if (pFollower)
+        {
+            if (iSeat < iNoOfSeats)
+            {
+                if (iGroupTaskType == CTaskTypes::TASK_GROUP_ENTER_CAR_AND_PERFORM_SEQUENCE && iSequenceTaskID >= 0 &&
+                    iSequenceTaskID < 64 && !CTaskSequences::ms_taskSequence[iSequenceTaskID].IsEmpty())
+                {
+                    bool bForceFront = false;
+                    if (membership.CountMembersExcludingLeader() == 1)
+                    {
+                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+                        {
+                            bForceFront = false;
+                        }
+                        else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
+                        {
+                            bForceFront = false;
+                        }
+                        else if (pVehicle->pPassengers[0] == NULL || pVehicle->pPassengers[0] == pFollower ||
+                                 (!membership.IsMember(pVehicle->pPassengers[0]) &&
+                                  !pVehicle->pPassengers[0]->m_nPedFlags.bDontDragMeOutCar))
+                        {
+                            bForceFront = true;
+                        }
+                    }
+
+                    CTaskComplexSequence taskEventResponse;
+                    taskEventResponse.AddTask(
+                        new CTaskComplexEnterCarAsPassengerWait(pVehicle, pLastFollower, bForceFront, 6));
+                    taskEventResponse.AddTask(new CTaskComplexUseSequence(iSequenceTaskID));
+                    pIntelligence->SetEventResponseTask(pFollower, true, taskEventResponse, false, CTaskSimpleNone(),
+                                                        -1);
+                }
+                else
+                {
+                    bool bForceFront = false;
+                    if (membership.CountMembersExcludingLeader() == 1)
+                    {
+                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+                        {
+                            bForceFront = false;
+                        }
+                        else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
+                        {
+                            bForceFront = false;
+                        }
+                        else if (pVehicle->pPassengers[0] == NULL || pVehicle->pPassengers[0] == pFollower ||
+                                 (!membership.IsMember(pVehicle->pPassengers[0]) &&
+                                  !pVehicle->pPassengers[0]->m_nPedFlags.bDontDragMeOutCar))
+                        {
+                            bForceFront = true;
+                        }
+                    }
+
+                    CTaskComplexEnterCarAsPassengerWait taskEnterCar(pVehicle, pLastFollower, bForceFront, 6);
+                    pIntelligence->SetEventResponseTask(pFollower, true, taskEnterCar, false, CTaskSimpleNone(), -1);
+
+                    if (!pFollower->m_nPedFlags.bHasGroupDriveTask)
+                    {
+                        pFollower->m_nPedFlags.bHasGroupDriveTask = true;
+
+                        CTaskComplexSequence taskSequence;
+                        taskSequence.AddTask(new CTaskSimpleCarDrive(pVehicle, NULL, true));
+                        const CTask *pTaskDefault = pIntelligence->GetTaskDefault(pFollower);
+                        if (pTaskDefault)
+                        {
+                            taskSequence.AddTask(pTaskDefault->Clone());
+                        }
+                        pIntelligence->SetDefaultTask(pFollower, taskSequence);
+                    }
+                }
+                iSeat++;
+            }
+            else
+            {
+                CTaskComplexLeaveAnyCar taskLeaveAnyCar(0, true, false);
+                pIntelligence->SetEventResponseTask(pFollower, true, taskLeaveAnyCar, false, CTaskSimpleNone(), -1);
+            }
+        }
+    }
+
+    if (!pLeader->IsPlayer() && !pLeader->m_nPedFlags.bHasGroupDriveTask)
+    {
+        pLeader->m_nPedFlags.bHasGroupDriveTask = true;
+
+        CTaskComplexSequence taskSequence;
+        taskSequence.AddTask(new CTaskSimpleCarDrive(pVehicle, NULL, true));
+        const CTask *pTaskDefault = pIntelligence->GetTaskDefault(pLeader);
+        if (pTaskDefault)
+        {
+            taskSequence.AddTask(pTaskDefault->Clone());
+        }
+        pIntelligence->SetDefaultTask(pLeader, taskSequence);
+    }
+
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                   CPed *pOriginatorPed)
+{
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pFollower = membership.GetMember(i);
+        if (pFollower)
+        {
+            CVehicle *pVeh = pFollower->m_pMyVehicle;
+            if (pVeh == NULL || !pFollower->m_nPedFlags.bInVehicle || pVeh != membership.GetLeader()->m_pMyVehicle)
+            {
+                CTaskComplexEnterCarAsPassengerWait *pEnterTask =
+                    (CTaskComplexEnterCarAsPassengerWait *)pFollower->GetPedIntelligence()->FindTaskByType(
+                        CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT);
+                if (pEnterTask && pEnterTask->GetTargetVehicle())
+                {
+                    pVeh = pEnterTask->GetTargetVehicle();
+                }
+                else
+                {
+                    CTaskComplexEnterCarAsPassenger *pEnterCarTask =
+                        (CTaskComplexEnterCarAsPassenger *)pFollower->GetPedIntelligence()->FindTaskByType(
+                            CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
+                    if (pEnterCarTask && pEnterCarTask->GetTargetVehicle())
+                    {
+                        pVeh = pEnterCarTask->GetTargetVehicle();
+                    }
+                    else
+                    {
+                        pVeh = NULL;
+                    }
+                }
+            }
+
+            if (pVeh)
+            {
+                if (pVeh->pHandling->AnimGroup >= 15 && pVeh->pHandling->AnimGroup <= 16)
+                {
+                    if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
+                    {
+                        CTaskComplexSequence task;
+                        task.AddTask(new CTaskComplexLeaveCarAsPassengerWait(pVeh));
+                        task.AddTask(new CTaskComplexSmartFleeEntity(
+                            pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
+                            CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
+                            CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                    }
+                    else
+                    {
+                        CTaskComplexLeaveCarAsPassengerWait task(pVeh);
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                    }
+                }
+                else
+                {
+                    if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
+                    {
+                        const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                        CTaskComplexSequence task;
+                        task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
+                        task.AddTask(new CTaskComplexSmartFleeEntity(
+                            pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
+                            CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
+                            CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                    }
+                    else
+                    {
+                        const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                        CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                    }
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponsLeaderQuitEnteringCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                        CPed *pOriginatorPed)
+{
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pFollower = membership.GetMember(i);
+        if (pFollower)
+        {
+            if (pFollower->m_nPedFlags.bInVehicle && pFollower->m_pMyVehicle)
+            {
+                CTaskComplexLeaveCar task(pFollower->m_pMyVehicle, 0, i * 500, true, false);
+                pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+            }
+            else
+            {
+                CVehicle *pVeh = NULL;
+                CTaskComplexEnterCarAsPassengerWait *pEnterTask =
+                    (CTaskComplexEnterCarAsPassengerWait *)pFollower->GetPedIntelligence()->FindTaskByType(
+                        CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT);
+                if (pEnterTask)
+                {
+                    pVeh = pEnterTask->GetTargetVehicle();
+                }
+
+                if (pVeh == NULL)
+                {
+                    CTaskComplexEnterCarAsPassenger *pEnterCarTask =
+                        (CTaskComplexEnterCarAsPassenger *)pFollower->GetPedIntelligence()->FindTaskByType(
+                            CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
+                    if (pEnterCarTask)
+                    {
+                        pVeh = pEnterCarTask->GetTargetVehicle();
+                    }
+                }
+
+                if (pVeh)
+                {
+                    const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                    CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
+                    pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnterExit(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                   CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    const CEventLeaderEntryExit &rEventAreaCode = (const CEventLeaderEntryExit &)rEvent;
+
+    CPed *pLeader = membership.GetLeader();
+    if (pLeader)
+    {
+        int i;
+        for (i = 0; i < 7; i++)
+        {
+            CPed *pFollower = membership.GetMember(i);
+            if (pFollower && !pFollower->m_nPedFlags.bInVehicle)
+            {
+                CTaskSimpleWaitUntilLeaderAreaCodesMatch task(pLeader);
+                if (task.ProcessPed(pFollower) == true)
+                {
+                    pFollower->SetUsesCollision(true);
+                }
+                else
+                {
+                    pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                }
+            }
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponsePedThreat(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                             CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventAcquaintancePed &rEventPedThreat = (const CEventAcquaintancePed &)rEvent;
+    const int iGroupTaskType = rEventPedThreat.GetResponseTaskType();
+    CPed *pThreatPed = rEventPedThreat.GetAcquaintancePed();
+    if (pThreatPed)
+    {
+        if (!pPedGroup->GetGroupMembership()->IsMember(pThreatPed))
+        {
+            switch (iGroupTaskType)
+            {
+            case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+                pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pThreatPed, pOriginatorPed, false);
+                break;
+            case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+                ComputeFleePedResponse(pPedGroup, pThreatPed, pOriginatorPed, false);
+                break;
+            case CTaskTypes::TASK_GROUP_STARE_AT_PED:
+                ComputeStareResponse(pPedGroup, pThreatPed, pOriginatorPed, 99999999, 0);
+                break;
+            case CTaskTypes::TASK_GROUP_HASSLE_THREAT:
+                ComputeHassleThreatResponse(pPedGroup, pThreatPed, pOriginatorPed, true);
+                break;
+            case CTaskTypes::TASK_GROUP_HASSLE_THREAT_PASSIVE:
+                ComputeHassleThreatResponse(pPedGroup, pThreatPed, pOriginatorPed, false);
+                break;
+            case CTaskTypes::TASK_GROUP_USE_MEMBER_DECISION:
+                ComputeMemberResponses(rEvent, pPedGroup, pOriginatorPed);
+                break;
+            case CTaskTypes::TASK_GROUP_DRIVEBY:
+                pAllocator = ComputeDrivebyResponse(pPedGroup, pThreatPed, pOriginatorPed);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponsePedFriend(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                             CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventAcquaintancePed &rEventPedFriend = (const CEventAcquaintancePed &)rEvent;
+    const int iGroupTaskType = rEventPedFriend.GetResponseTaskType();
+    CPed *pFriendPed = rEventPedFriend.GetAcquaintancePed();
+    if (pFriendPed)
+    {
+        if (pPedGroup != &CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup] &&
+            !CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(
+                pFriendPed))
+        {
+            if (pFriendPed != pPedGroup->m_lastPedRespondedTo)
+            {
+                if (!pPedGroup->GetGroupMembership()->IsMember(pFriendPed))
+                {
+                    switch (iGroupTaskType)
+                    {
+                    case CTaskTypes::TASK_GROUP_PARTNER_DEAL:
+                        ComputeDoDealResponse(pPedGroup, pFriendPed, pOriginatorPed);
+                        break;
+                    case CTaskTypes::TASK_GROUP_PARTNER_GREET:
+                        ComputeGreetResponse(pPedGroup, pFriendPed, pOriginatorPed);
+                        break;
+                    default:
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseSeenCop(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                           CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventSeenCop &rEventSeenCop = (const CEventSeenCop &)rEvent;
+    const int iGroupTaskType = rEventSeenCop.GetResponseTaskType();
+    CPed *pInflictorPed = rEventSeenCop.GetAcquaintancePed();
+
+    switch (iGroupTaskType)
+    {
+    case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+        pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+        break;
+    case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+        ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+        break;
+    case CTaskTypes::TASK_GROUP_HAND_SIGNAL:
+        ComputeHandSignalResponse(pPedGroup, pInflictorPed, pOriginatorPed);
+        break;
+    default:
+        break;
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseSexyPed(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                           CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventSexyPed &rEventSexyPed = (const CEventSexyPed &)rEvent;
+    const int iGroupTaskType = rEventSexyPed.GetResponseTaskType();
+    CPed *pSexyPed = rEventSexyPed.GetSexyPed();
+    if (pSexyPed && !pPedGroup->GetGroupMembership()->IsMember(pSexyPed))
+    {
+        if (pPedGroup != &CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup] &&
+            !CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup].GetGroupMembership()->IsMember(
+                pSexyPed))
+        {
+            switch (iGroupTaskType)
+            {
+            case CTaskTypes::TASK_GROUP_STARE_AT_PED:
+            {
+                int32 timeout = CGeneral::GetRandomNumberInRange(3000, 5000);
+                ComputeStareResponse(pPedGroup, pSexyPed, pOriginatorPed, timeout, 1000);
+                break;
+            }
+            case CTaskTypes::TASK_GROUP_HASSLE_SEXY_PED:
+                ComputeHassleSexyPedResponse(pPedGroup, pSexyPed, pOriginatorPed);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseGunAimedAt(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                              CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    CEventGunAimedAt &rEventGunAimedAt = (CEventGunAimedAt &)rEvent;
+    CEntity *pInflictor = rEventGunAimedAt.GetSourceEntity();
+    if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED)
+    {
+        CPed *pInflictorPed = (CPed *)pInflictor;
+
+        if (pPedGroup->GetGroupCreatedBy() == 0 && pInflictorPed->IsPlayer() == true)
+        {
+            CPed *pLeader = pPedGroup->GetGroupMembership()->GetLeader();
+            if (pLeader && !pLeader->GetWeapon()->IsTypeMelee())
+            {
+                if (!pLeader->GetPedIntelligence()->IsFriendlyWith(*pInflictorPed))
+                {
+                    rEventGunAimedAt.SetResponseTaskType(CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC);
+                }
+            }
+        }
+
+        const int iGroupTaskType = rEventGunAimedAt.GetResponseTaskType();
+        switch (iGroupTaskType)
+        {
+        case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+            pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+            ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_USE_MEMBER_DECISION:
+            ComputeMemberResponses(rEvent, pPedGroup, pOriginatorPed);
+            break;
+        default:
+            break;
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseShotFired(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                             CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventGunShot &rEventGunShot = (const CEventGunShot &)rEvent;
+    const int iGroupTaskType = rEventGunShot.GetResponseTaskType();
+    CEntity *pInflictor = rEventGunShot.GetFiringEntity();
+    if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED)
+    {
+        CPed *pInflictorPed = (CPed *)pInflictor;
+        switch (iGroupTaskType)
+        {
+        case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+            pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+            ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_USE_MEMBER_DECISION:
+            ComputeMemberResponses(rEvent, pPedGroup, pOriginatorPed);
+            break;
+        default:
+            break;
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseDraggedOutCar(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                 CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventDraggedOutCar &rEventDragged = (const CEventDraggedOutCar &)rEvent;
+    const int iGroupTaskType = rEventDragged.GetResponseTaskType();
+    CEntity *pInflictor = rEventDragged.GetDraggingPed();
+    if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED)
+    {
+        CPed *pInflictorPed = (CPed *)pInflictor;
+        switch (iGroupTaskType)
+        {
+        case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+            if (pInflictorPed->IsPlayer() == true && pOriginatorPed &&
+                pOriginatorPed->GetPedIntelligence()->Respects(*pInflictorPed) == true &&
+                pPedGroup->GetGroupCreatedBy() == 0)
+            {
+                ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            }
+            else
+            {
+                pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            }
+            break;
+        case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+            ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_USE_MEMBER_DECISION:
+            ComputeMemberResponses(rEvent, pPedGroup, pOriginatorPed);
+            break;
+        case CTaskTypes::TASK_GROUP_EXIT_CAR:
+            ComputeResponseLeaderExitedCar(rEvent, pPedGroup, pOriginatorPed);
+            break;
+        default:
+            break;
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseDamage(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                          CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    CEventDamage &rEventDamage = (CEventDamage &)rEvent;
+    const int iGroupTaskType = rEventDamage.GetResponseTaskType();
+    CEntity *pInflictor = rEventDamage.GetInflictor();
+    if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED)
+    {
+        CPed *pInflictorPed = (CPed *)pInflictor;
+
+        if (pPedGroup->GetGroupCreatedBy() == 0 && pInflictorPed->IsPlayer() == true)
+        {
+            CPed *pLeader = pPedGroup->GetGroupMembership()->GetLeader();
+            if (pLeader && !pLeader->GetWeapon()->IsTypeMelee())
+            {
+                if (!pLeader->GetPedIntelligence()->IsFriendlyWith(*pInflictorPed))
+                {
+                    rEventDamage.SetResponseTaskType(CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC);
+                }
+            }
+        }
+
+        switch (iGroupTaskType)
+        {
+        case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+            pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_KILL_PLAYER_BASIC:
+            ComputeKillPlayerBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+            ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_USE_MEMBER_DECISION:
+            ComputeMemberResponses(rEvent, pPedGroup, pOriginatorPed);
+            break;
+        default:
+            break;
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseVehicleDamage(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                 CPed *pOriginatorPed)
+{
+    CTaskAllocator *pAllocator = NULL;
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    const CEventVehicleDamage &rEventDamage = (const CEventVehicleDamage &)rEvent;
+    const int iGroupTaskType = rEventDamage.GetResponseTaskType();
+    CEntity *pInflictor = rEventDamage.GetInflictor();
+    if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED)
+    {
+        CPed *pInflictorPed = (CPed *)pInflictor;
+        switch (iGroupTaskType)
+        {
+        case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
+            pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_KILL_PLAYER_BASIC:
+            ComputeKillPlayerBasicResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_FLEE_THREAT:
+            ComputeFleePedResponse(pPedGroup, pInflictorPed, pOriginatorPed, false);
+            break;
+        case CTaskTypes::TASK_GROUP_USE_MEMBER_DECISION:
+            ComputeMemberResponses(rEvent, pPedGroup, pOriginatorPed);
+            break;
+        case CTaskTypes::TASK_GROUP_DRIVEBY:
+            pAllocator = ComputeDrivebyResponse(pPedGroup, pInflictorPed, pOriginatorPed);
+            break;
+        default:
+            break;
+        }
+    }
+    return pAllocator;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseNewGangMember(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                 CPed *pOriginatorPed)
+{
+    CPed *pNewPed = ((const CEventNewGangMember &)rEvent).m_pPed;
+    CPedGroupMembership *pMembership = pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    if (pMembership->IsMember(pNewPed))
+    {
+        CTaskComplexSequence taskSeq;
+
+        taskSeq.AddTask(new CTaskComplexLeaveAnyCar(0, false, true));
+        taskSeq.AddTask(new CTaskComplexGangJoinRespond(true));
+
+        if (pMembership->GetLeader() == FindPlayerPed(0))
+        {
+            CTaskSimpleGoToPoint *pTask2 =
+                new CTaskSimpleGoToPoint(PEDMOVE_RUN, FindPlayerPed(0)->GetPosition(), 3.0f, true, false);
+            taskSeq.AddTask(pTask2);
+        }
+
+        pIntelligence->SetEventResponseTask(pNewPed, true, taskSeq, false, CTaskSimpleNone(), -1);
+    }
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponsePlayerCommand(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                                 CPed *pOriginatorPed)
+{
+    const CEventPlayerCommandToGroup &rEventPlyrCommand = (const CEventPlayerCommandToGroup &)rEvent;
+    const int iGroupTaskType = rEventPlyrCommand.GetResponseTaskType();
+    CPed *pSourcePed = rEventPlyrCommand.GetSourcePed();
+    const int iCommandType = rEventPlyrCommand.GetCommandType();
+
+    CTaskAllocator *p = NULL;
+    switch (iCommandType)
+    {
+    case 0:
+        if (pSourcePed)
+        {
+            int iOtherGroupID = -1;
+            CPedGroup *pOtherGroup = CPedGroups::GetPedsGroup(pSourcePed);
+            if (pOtherGroup)
+            {
+                iOtherGroupID = CPedGroups::GetGroupId(pOtherGroup);
+            }
+            p = new CTaskAllocatorPlayerCommandAttack(pSourcePed, iOtherGroupID, pSourcePed->GetPedType());
+        }
+        break;
+    case 2:
+        ComputeResponseGather(rEvent, pPedGroup, pOriginatorPed);
+        break;
+    default:
+        break;
+    }
+    return p;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeResponseGather(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                          CPed *pOriginatorPed)
+{
+    CTaskAllocator *p = NULL;
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember)
+        {
+            TTaskComplexSeekEntityStandard task(pOriginatorPed, 50000, 1000, 7.5f, 2.0f, 2.0f, true, true);
+            pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+        }
+    }
+    return p;
+}
+
 CTaskAllocator *CGroupEventHandler::ComputeResponseDanger(const CEvent &rEvent, CPedGroup *pPedGroup,
                                                           CPed *pOriginatorPed)
 {
@@ -1245,6 +2068,117 @@ CTaskAllocator *CGroupEventHandler::ComputeKillPlayerBasicResponse(CPedGroup *pP
     return NULL;
 }
 
+CTaskAllocator *CGroupEventHandler::ComputeStareResponse(CPedGroup *pPedGroup, CPed *pPedToStareAt,
+                                                         CPed *pOriginatorPed, int32 timeout, int32 timeoutBias)
+{
+    if (pPedToStareAt == NULL)
+    {
+        return NULL;
+    }
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    if (membership.GetLeader() == NULL ||
+        (pPedToStareAt->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > 64.0f)
+    {
+        return NULL;
+    }
+
+    for (int32 i = 0; i < 8; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember)
+        {
+            int32 timeBias = CGeneral::GetRandomNumberInRange(-timeoutBias, timeoutBias);
+            CTaskComplexStareAtPed task(pPedGroup, pPedToStareAt, timeout + timeBias);
+            pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+        }
+    }
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeHassleThreatResponse(CPedGroup *pPedGroup, CPed *pThreatPed,
+                                                                CPed *pOriginatorPed, const bool bBeAggressive)
+{
+    if (pThreatPed == NULL)
+    {
+        return NULL;
+    }
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    if (membership.GetLeader() == NULL ||
+        (pThreatPed->GetPosition() - membership.GetLeader()->GetPosition()).MagnitudeSqr() > 144.0f)
+    {
+        return NULL;
+    }
+
+    if (pThreatPed->m_nPedFlags.bInVehicle && pThreatPed->m_pMyVehicle &&
+        pThreatPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
+    {
+        if (!bBeAggressive)
+        {
+            for (int32 i = 0; i < 8; i++)
+            {
+                CPed *pMember = membership.GetMember(i);
+                if (pMember && pThreatPed->m_pMyVehicle->GetSpareHasslePosId() != -1)
+                {
+                    CTaskGangHassleVehicle task(pThreatPed->m_pMyVehicle, -1, bBeAggressive, 0.25f, 0.65f);
+                    pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+                }
+            }
+        }
+    }
+    else
+    {
+        for (int32 i = 0; i < 8; i++)
+        {
+            CPed *pMember = membership.GetMember(i);
+            if (pMember)
+            {
+                if (bBeAggressive == true)
+                {
+                    CTaskGangHasslePed task(pThreatPed, 2, 12000, 20000);
+                    pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+                }
+                else
+                {
+                    CTaskGangHasslePed task(pThreatPed, 1, 12000, 20000);
+                    pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeHassleSexyPedResponse(CPedGroup *pPedGroup, CPed *pSexyPed,
+                                                                 CPed *pOriginatorPed)
+{
+    if (pSexyPed)
+    {
+        const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+        CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+        int i;
+        for (i = 0; i < 7; i++)
+        {
+            if (CGeneral::GetRandomNumberInRange(0, 100) > 75)
+            {
+                CPed *pMember = membership.GetMember(i);
+                if (pMember)
+                {
+                    CTaskGangHasslePed task(pSexyPed, 0, 8000, 12000);
+                    pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
 CTaskAllocator *CGroupEventHandler::ComputeFleePedResponse(CPedGroup *pPedGroup, CPed *pThreatPed, CPed *pOriginatorPed,
                                                            bool8 bDamageOriginator)
 {
@@ -1276,6 +2210,284 @@ CTaskAllocator *CGroupEventHandler::ComputeFleePedResponse(CPedGroup *pPedGroup,
         }
     }
     return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeDoDealResponse(CPedGroup *pPedGroup, CPed *pFriendPed, CPed *pOriginatorPed)
+{
+    if (pFriendPed == NULL)
+    {
+        return NULL;
+    }
+
+    if (pFriendPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_WANDER) == NULL)
+    {
+        return NULL;
+    }
+
+    if (pPedGroup->GetGroupMembership()->GetLeader() == NULL ||
+        pPedGroup->GetGroupMembership()->GetLeader()->GetMoveState() != PEDMOVE_STILL)
+    {
+        return NULL;
+    }
+
+    if (pFriendPed->GetPedType() == PEDTYPE_PLAYER1 || pFriendPed->GetPedType() == PEDTYPE_PLAYER2)
+    {
+        return NULL;
+    }
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    float smallestDistSq = 999999.0f;
+    CPed *pMemberClosest = NULL;
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember)
+        {
+            CVector vec = pFriendPed->GetPosition() - pMember->GetPosition();
+            float distSq = vec.MagnitudeSqr();
+            if (distSq < smallestDistSq)
+            {
+                smallestDistSq = distSq;
+                pMemberClosest = pMember;
+            }
+        }
+    }
+
+    if (pMemberClosest == NULL)
+    {
+        return NULL;
+    }
+
+    if (smallestDistSq < 4.0f * 4.0f || smallestDistSq > 10.0f * 10.0f)
+    {
+        return NULL;
+    }
+
+    // the value is unconfirmed: it's only seen as the task's and the event's 0.0f
+    float d = 0.0f;
+    CTaskComplexPartnerDeal task("CompDoDealResp", pFriendPed, true, d, CVector(0.0f, 0.0f, 0.0f));
+    pIntelligence->SetEventResponseTask(pMemberClosest, true, task, false, CTaskSimpleNone(), -1);
+
+    CEventCreatePartnerTask event(0, pMemberClosest, false, d);
+    pFriendPed->GetPedIntelligence()->AddEvent(event, false);
+
+    for (i = 0; i < 8; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember && pMember != pMemberClosest)
+        {
+            const int32 time = CGeneral::GetRandomNumberInRange(3000, 6000);
+            g_ikChainMan.LookAt("CompDoDealResp", pMember, pMemberClosest, time, 5, NULL, true, 0.25f, 500, 3, false);
+        }
+    }
+
+    pPedGroup->m_lastPedRespondedTo = pFriendPed;
+
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeGreetResponse(CPedGroup *pPedGroup, CPed *pFriendPed, CPed *pOriginatorPed)
+{
+    if (pFriendPed == NULL)
+    {
+        return NULL;
+    }
+
+    if (pFriendPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_WANDER) == NULL)
+    {
+        return NULL;
+    }
+
+    if (pPedGroup->GetGroupMembership()->GetLeader() == NULL ||
+        pPedGroup->GetGroupMembership()->GetLeader()->GetMoveState() != PEDMOVE_STILL)
+    {
+        return NULL;
+    }
+
+    if (pFriendPed->GetPedType() == PEDTYPE_PLAYER1 || pFriendPed->GetPedType() == PEDTYPE_PLAYER2)
+    {
+        return NULL;
+    }
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    float smallestDistSq = 999999.0f;
+    CPed *pMemberClosest = NULL;
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember)
+        {
+            CVector vec = pFriendPed->GetPosition() - pMember->GetPosition();
+            float distSq = vec.MagnitudeSqr();
+            if (distSq < smallestDistSq)
+            {
+                smallestDistSq = distSq;
+                pMemberClosest = pMember;
+            }
+        }
+    }
+
+    if (pMemberClosest == NULL)
+    {
+        return NULL;
+    }
+
+    if (smallestDistSq < 4.0f * 4.0f || smallestDistSq > 10.0f * 10.0f)
+    {
+        return NULL;
+    }
+
+    int32 greetType = CGeneral::GetRandomNumberInRange(0, 6);
+    // the value is unconfirmed: it's only seen as the task's and the event's 0.0f
+    float d = 0.0f;
+    CTaskComplexPartnerGreet task("CompGreetResp", pFriendPed, true, d, greetType, CVector(0.0f, 0.0f, 0.0f));
+    pIntelligence->SetEventResponseTask(pMemberClosest, true, task, false, CTaskSimpleNone(), -1);
+
+    CEventCreatePartnerTask event(greetType + 1, pMemberClosest, false, d);
+    pFriendPed->GetPedIntelligence()->AddEvent(event, false);
+
+    for (i = 0; i < 8; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember && pMember != pMemberClosest)
+        {
+            const int32 time = CGeneral::GetRandomNumberInRange(3000, 6000);
+            g_ikChainMan.LookAt("CompGreetResp", pMember, pMemberClosest, time, 5, NULL, true, 0.25f, 500, 3, false);
+        }
+    }
+
+    pPedGroup->m_lastPedRespondedTo = pFriendPed;
+
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeHandSignalResponse(CPedGroup *pPedGroup, CPed *pThreatPed,
+                                                              CPed *pOriginatorPed)
+{
+    if (pThreatPed)
+    {
+        const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+        CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+        int i;
+        for (i = 0; i < 8; i++)
+        {
+            CPed *pMember = membership.GetMember(i);
+            if (pMember && !pMember->IsPlayer())
+            {
+                CTaskComplexSignalAtPed task(pThreatPed, -1, false);
+                pIntelligence->SetEventResponseTask(pMember, true, task, false, CTaskSimpleNone(), -1);
+            }
+        }
+    }
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeWalkAlongsideResponse(CPedGroup *pPedGroup, CPed *pFriendPed,
+                                                                 CPed *pOriginatorPed)
+{
+    if (pFriendPed == NULL)
+    {
+        return NULL;
+    }
+
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    int i;
+    float smallestDistSq = 999999.0f;
+    CPed *pMemberClosest = NULL;
+    for (i = 0; i < 7; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember)
+        {
+            CVector vec = pFriendPed->GetPosition() - pMember->GetPosition();
+            float distSq = vec.MagnitudeSqr();
+            if (distSq < smallestDistSq)
+            {
+                smallestDistSq = distSq;
+                pMemberClosest = pMember;
+            }
+        }
+    }
+
+    if (pMemberClosest == NULL)
+    {
+        return NULL;
+    }
+
+    CTaskComplexWalkAlongsidePed task(pFriendPed, 10.0f);
+    pIntelligence->SetEventResponseTask(pMemberClosest, true, task, false, CTaskSimpleNone(), -1);
+
+    pPedGroup->m_lastPedRespondedTo = pFriendPed;
+
+    return NULL;
+}
+
+CTaskAllocator *CGroupEventHandler::ComputeMemberResponses(const CEvent &rEvent, CPedGroup *pPedGroup,
+                                                           CPed *pOriginatorPed)
+{
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
+
+    CEvent *pClone = rEvent.Clone();
+
+    int i;
+    for (i = 0; i < 8; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember && pMember->IsAlive() == true)
+        {
+            if (pClone->HasEditableResponse() == true)
+            {
+                ((CEventEditableResponse *)pClone)->SetResponseTaskType(CTaskTypes::TASK_NONE);
+                ((CEventEditableResponse *)pClone)->ComputeResponseTaskType(pMember, true);
+            }
+
+            CTask *pTask = CEventHandler::ComputeEventResponseTask(*pMember, *pClone);
+            if (pTask)
+            {
+                pIntelligence->SetEventResponseTask(pMember, true, *pTask, false, CTaskSimpleNone(), -1);
+                delete pTask;
+            }
+        }
+    }
+
+    delete pClone;
+    return NULL;
+}
+
+bool CGroupEventHandler::IsKillTaskAppropriate(CPedGroup *pPedGroup, CPed *pOtherPed)
+{
+    if (pPedGroup->GetGroupCreatedBy() == 1)
+    {
+        return true;
+    }
+
+    const CWeapon *pWeaponOther = pOtherPed->GetWeapon();
+    if (pWeaponOther->IsTypeMelee())
+    {
+        return true;
+    }
+
+    int i;
+    const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
+    for (i = 0; i < 8; i++)
+    {
+        CPed *pMember = membership.GetMember(i);
+        if (pMember && pMember->GetWeapon()->IsTypeMelee() != true)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 CPedGroup::CPedGroup()
@@ -1694,6 +2906,431 @@ bool CPedGroups::AreInSameGroup(const CPed *pPed1, const CPed *pPed2)
                 return true;
             }
         }
+    }
+    return false;
+}
+
+bool CPedGroupPlacer::PlaceGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
+                                 const int iDefaultTaskAllocatorType) const
+{
+    bool b = false;
+    switch (iDefaultTaskAllocatorType)
+    {
+    case 0:
+    case 1:
+        b = PlaceFormationGroup(eGroupType, iGroupSize, vLeaderPos, iDefaultTaskAllocatorType);
+        break;
+    case 2:
+    case 3:
+        b = PlaceChatGroup(eGroupType, iGroupSize, vLeaderPos, iDefaultTaskAllocatorType);
+        break;
+    case 5:
+        b = PlaceRandomGroup(eGroupType, iGroupSize, vLeaderPos, iDefaultTaskAllocatorType);
+        break;
+    default:
+        break;
+    }
+    return b;
+}
+
+bool CPedGroupPlacer::PlaceFormationGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
+                                          const int iDefaultTaskAllocatorType) const
+{
+    const int iGroupID = CPedGroups::AddGroup();
+    if (iGroupID == -1)
+    {
+        return false;
+    }
+
+    const float fRadius = 3.0f;
+    if (TheCamera.IsSphereVisible(vLeaderPos, fRadius) == true)
+    {
+        if ((vLeaderPos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
+            CPopulation::PedCreationDistMultiplier() * 42.5f)
+        {
+            return false;
+        }
+    }
+
+    if (CPedPlacement::IsPositionClearForPed(vLeaderPos, fRadius, -1, NULL, true, true, true) != true)
+    {
+        return false;
+    }
+
+    bool bFoundGround;
+    const float fGroundZ =
+        CWorld::FindGroundZFor3DCoord(vLeaderPos.x, vLeaderPos.y, vLeaderPos.z + 1.0f, &bFoundGround, NULL) + 1.0f;
+    if (!bFoundGround)
+    {
+        return false;
+    }
+
+    const float z = CMaths::Max(vLeaderPos.z, fGroundZ);
+
+    const int iLeaderOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
+    if (CModelInfo::GetModelInfo(iLeaderOccupation)->GetRwObject() == NULL)
+    {
+        return false;
+    }
+
+    CPed *pLeaderPed =
+        CPopulation::AddPed(eGroupType, iLeaderOccupation, CVector(vLeaderPos.x, vLeaderPos.y, z), false);
+    if (pLeaderPed == NULL)
+    {
+        return false;
+    }
+
+    int iNoOfSuccessfulPedSpawns = 1;
+    CPed *gangMembers[8];
+    gangMembers[0] = pLeaderPed;
+
+    int i;
+    for (i = 1; i < iGroupSize; i++)
+    {
+        const int iOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
+        if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
+        {
+            CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, CVector(vLeaderPos.x, vLeaderPos.y, z), false);
+            if (pNewPed)
+            {
+                const CVector2D &vOffset2D = CTaskComplexFollowLeaderInFormation::ms_offsets.GetOffSet(i);
+                pNewPed->SetPosition(pLeaderPed->GetPosition() + CVector(vOffset2D.x, vOffset2D.y, 0.0f));
+
+                CVector vPedPos = pNewPed->GetPosition();
+                bool bFoundGround;
+                const float fGroundZ =
+                    CWorld::FindGroundZFor3DCoord(vPedPos.x, vPedPos.y, vPedPos.z + 1.0f, &bFoundGround, NULL) + 1.0f;
+                const float fNewPedZ = CMaths::Max(vPedPos.z, fGroundZ);
+                if (bFoundGround && CMaths::Abs(fNewPedZ - pLeaderPed->GetPosition().z) <= 1.0f &&
+                    CWorld::GetIsLineOfSightClear(CVector(vPedPos.x, vPedPos.y, fNewPedZ), pLeaderPed->GetPosition(),
+                                                  true, false, false, false, false, false, false))
+                {
+                    pNewPed->SetPosition(vPedPos.x, vPedPos.y, fNewPedZ);
+                    gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
+                    iNoOfSuccessfulPedSpawns++;
+                    CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                }
+                else
+                {
+                    CPopulation::RemovePed(pNewPed);
+                }
+            }
+        }
+    }
+
+    if (iNoOfSuccessfulPedSpawns > 0)
+    {
+        CPedGroup &pedGroup = CPedGroups::ms_groups[iGroupID];
+        pedGroup.GetGroupIntelligence()->SetDefaultTaskAllocatorType(0);
+        pedGroup.GetGroupMembership()->SetLeader(gangMembers[0]);
+        pedGroup.Process();
+        gangMembers[0]->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeInGroup(iGroupID, true), false);
+        for (i = 1; i < iNoOfSuccessfulPedSpawns; i++)
+        {
+            pedGroup.GetGroupMembership()->AddFollower(gangMembers[i]);
+            pedGroup.Process();
+            gangMembers[i]->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeInGroup(iGroupID, false), false);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool CPedGroupPlacer::PlaceChatGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vCentrePos,
+                                     const int iDefaultTaskAllocatorType) const
+{
+    if (iGroupSize < 2)
+    {
+        return false;
+    }
+
+    const int iGroupID = CPedGroups::AddGroup();
+    if (iGroupID == -1)
+    {
+        return false;
+    }
+
+    const float dTheta = 2.0f * PI / iGroupSize;
+    // the formula is unconfirmed: the compiler folds fPedRadius into 0.5f
+    const float fPedRadius = 0.5f;
+    const float fRadiusSquared = fPedRadius / (1.0f - CMaths::Cos(dTheta));
+    const float fRadius = CMaths::Sqrt(fRadiusSquared);
+
+    if (TheCamera.IsSphereVisible(vCentrePos, fRadius) == true)
+    {
+        if ((vCentrePos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
+            CPopulation::PedCreationDistMultiplier() * 42.5f)
+        {
+            return false;
+        }
+    }
+
+    if (CPedPlacement::IsPositionClearForPed(vCentrePos, fRadius, -1, NULL, true, true, true) != true)
+    {
+        return false;
+    }
+
+    int iNoOfSuccessfulPedSpawns = 0;
+    CPed *gangMembers[8];
+    CVector vZerothGangMemberPos;
+
+    int ii;
+    for (ii = 0; ii < iGroupSize; ii++)
+    {
+        const float fRandomTheta = dTheta * CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+        const float fRandomRadius = fRadius * CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+        const float fTheta = ii * dTheta + fRandomTheta;
+        const float dx = (fRadius + fRandomRadius) * CMaths::Cos(fTheta);
+        const float dy = (fRadius + fRandomRadius) * CMaths::Sin(fTheta);
+
+        bool bFoundGround;
+        const float fGroundZ = CWorld::FindGroundZFor3DCoord(vCentrePos.x + dx, vCentrePos.y + dy, vCentrePos.z + 1.0f,
+                                                             &bFoundGround, NULL) +
+                               1.0f;
+        if (bFoundGround)
+        {
+            const float z = CMaths::Max(vCentrePos.z, fGroundZ);
+            CVector vPedPos(vCentrePos.x + dx, vCentrePos.y + dy, z);
+            if (ii == 0)
+            {
+                vZerothGangMemberPos = vPedPos;
+            }
+
+            const int iOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
+            if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
+            {
+                CEntity *pHitObjects[9];
+                int l;
+                for (l = 0; l < 9; l++)
+                {
+                    pHitObjects[l] = NULL;
+                }
+                CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
+                                                     pHitObjects, true, true, true);
+
+                int k;
+                bool bHitObject = false;
+                for (k = 0; k < 9; k++)
+                {
+                    CEntity *pHitEntity = pHitObjects[k];
+                    if (pHitEntity)
+                    {
+                        bool bIsGangMember = false;
+                        for (l = 0; l < iNoOfSuccessfulPedSpawns; l++)
+                        {
+                            if (pHitEntity == gangMembers[l])
+                            {
+                                bIsGangMember = true;
+                                break;
+                            }
+                        }
+                        if (!bIsGangMember)
+                        {
+                            bHitObject = true;
+                            break;
+                        }
+                    }
+                }
+
+                bool bCanSeeZerothGangMember = true;
+                bool bIsSameHeightAsZerothGangMember = true;
+                if (ii != 0)
+                {
+                    bCanSeeZerothGangMember = CWorld::GetIsLineOfSightClear(vPedPos, vZerothGangMemberPos, true, false,
+                                                                            false, false, false, false, false);
+                    bIsSameHeightAsZerothGangMember = CMaths::Abs(vPedPos.z - vZerothGangMemberPos.z) < 1.0f;
+                }
+
+                if (!bHitObject && bCanSeeZerothGangMember && bIsSameHeightAsZerothGangMember)
+                {
+                    CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, vPedPos, false);
+                    if (pNewPed)
+                    {
+                        gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
+                        iNoOfSuccessfulPedSpawns++;
+                        const float fHeading =
+                            CGeneral::GetRadianAngleBetweenPoints(vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
+                        pNewPed->m_fCurrentHeading = fHeading;
+                        pNewPed->m_fDesiredHeading = fHeading;
+                        CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                    }
+                    else
+                    {
+                        CPopulation::RemovePed(pNewPed);
+                    }
+                }
+            }
+        }
+    }
+
+    if (iNoOfSuccessfulPedSpawns > 0)
+    {
+        CPedGroup &pedGroup = CPedGroups::ms_groups[iGroupID];
+        pedGroup.GetGroupIntelligence()->SetDefaultTaskAllocatorType(2);
+        pedGroup.GetGroupMembership()->SetLeader(gangMembers[0]);
+        pedGroup.Process();
+        gangMembers[0]->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeInGroup(iGroupID, true), false);
+        for (ii = 1; ii < iNoOfSuccessfulPedSpawns; ii++)
+        {
+            pedGroup.GetGroupMembership()->AddFollower(gangMembers[ii]);
+            pedGroup.Process();
+            gangMembers[ii]->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeInGroup(iGroupID, false), false);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool CPedGroupPlacer::PlaceRandomGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vCentrePos,
+                                       const int iDefaultTaskAllocatorType) const
+{
+    if (iGroupSize < 2)
+    {
+        return false;
+    }
+
+    const int iGroupID = CPedGroups::AddGroup();
+    if (iGroupID == -1)
+    {
+        return false;
+    }
+
+    const float dTheta = 2.0f * PI / iGroupSize;
+    // the formula is unconfirmed: the compiler folds fPedRadius into 0.5f
+    const float fPedRadius = 0.5f;
+    const float fRadiusSquared = fPedRadius / (1.0f - CMaths::Cos(dTheta));
+    const float fRadius = CMaths::Sqrt(fRadiusSquared);
+
+    if (TheCamera.IsSphereVisible(vCentrePos, fRadius) == true)
+    {
+        if ((vCentrePos - FindPlayerPed(-1)->GetPosition()).Magnitude2D() <
+            CPopulation::PedCreationDistMultiplier() * 42.5f)
+        {
+            return false;
+        }
+    }
+
+    if (CPedPlacement::IsPositionClearForPed(vCentrePos, fRadius, -1, NULL, true, true, true) != true)
+    {
+        return false;
+    }
+
+    int iNoOfSuccessfulPedSpawns = 0;
+    CPed *gangMembers[8];
+    CVector vZerothGangMemberPos;
+
+    int ii;
+    for (ii = 0; ii < iGroupSize; ii++)
+    {
+        const float fRandomTheta = dTheta * CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+        const float fRandomRadius = fRadius * CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+        const float fTheta = ii * dTheta + fRandomTheta;
+        const float dx = (fRadius + fRandomRadius) * CMaths::Cos(fTheta);
+        const float dy = (fRadius + fRandomRadius) * CMaths::Sin(fTheta);
+
+        bool bFoundGround;
+        const float fGroundZ = CWorld::FindGroundZFor3DCoord(vCentrePos.x + dx, vCentrePos.y + dy, vCentrePos.z + 1.0f,
+                                                             &bFoundGround, NULL) +
+                               1.0f;
+        if (bFoundGround)
+        {
+            const float z = CMaths::Max(vCentrePos.z, fGroundZ);
+            CVector vPedPos(vCentrePos.x + dx, vCentrePos.y + dy, z);
+            if (ii == 0)
+            {
+                vZerothGangMemberPos = vPedPos;
+            }
+
+            const int iOccupation = CPopulation::ChooseGangOccupation(eGroupType - PEDTYPE_GANG1);
+            if (CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
+            {
+                CEntity *pHitObjects[9];
+                int l;
+                for (l = 0; l < 9; l++)
+                {
+                    pHitObjects[l] = NULL;
+                }
+                CPedPlacement::IsPositionClearForPed(vPedPos, CModelInfo::GetColModel(iOccupation).GetBoundRadius(), 9,
+                                                     pHitObjects, true, true, true);
+
+                int k;
+                bool bHitObject = false;
+                for (k = 0; k < 9; k++)
+                {
+                    CEntity *pHitEntity = pHitObjects[k];
+                    if (pHitEntity)
+                    {
+                        bool bIsGangMember = false;
+                        for (l = 0; l < iNoOfSuccessfulPedSpawns; l++)
+                        {
+                            if (pHitEntity == gangMembers[l])
+                            {
+                                bIsGangMember = true;
+                                break;
+                            }
+                        }
+                        if (!bIsGangMember)
+                        {
+                            bHitObject = true;
+                            break;
+                        }
+                    }
+                }
+
+                bool bCanSeeZerothGangMember = true;
+                bool bIsSameHeightAsZerothGangMember = true;
+                if (ii != 0)
+                {
+                    bCanSeeZerothGangMember = CWorld::GetIsLineOfSightClear(vPedPos, vZerothGangMemberPos, true, false,
+                                                                            false, false, false, false, false);
+                    bIsSameHeightAsZerothGangMember = CMaths::Abs(vPedPos.z - vZerothGangMemberPos.z) < 1.0f;
+                }
+
+                if (!bHitObject && bCanSeeZerothGangMember && bIsSameHeightAsZerothGangMember)
+                {
+                    CPed *pNewPed = CPopulation::AddPed(eGroupType, iOccupation, vPedPos, false);
+                    if (pNewPed)
+                    {
+                        gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
+                        iNoOfSuccessfulPedSpawns++;
+                        const float fHeading =
+                            CGeneral::GetRadianAngleBetweenPoints(vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
+                        pNewPed->m_fCurrentHeading = fHeading;
+                        pNewPed->m_fDesiredHeading = fHeading;
+                        CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+                    }
+                    else
+                    {
+                        CPopulation::RemovePed(pNewPed);
+                    }
+                }
+            }
+        }
+    }
+
+    if (iNoOfSuccessfulPedSpawns > 0)
+    {
+        CPedGroup &pedGroup = CPedGroups::ms_groups[iGroupID];
+        pedGroup.GetGroupIntelligence()->SetDefaultTaskAllocatorType(5);
+        for (ii = 0; ii < iNoOfSuccessfulPedSpawns; ii++)
+        {
+            if (ii == 0)
+            {
+                pedGroup.GetGroupMembership()->SetLeader(gangMembers[ii]);
+            }
+            else
+            {
+                pedGroup.GetGroupMembership()->AddFollower(gangMembers[ii]);
+            }
+            pedGroup.Process();
+
+            gangMembers[ii]->GetPedIntelligence()->AddTaskDefault(
+                new CTaskComplexWanderGang(PEDMOVE_WALK, CGeneral::GetRandomNumberInRange(0, 8), 5000, true,
+                                           CTaskComplexWander::ms_fTargetRadius),
+                false);
+            gangMembers[ii]->GetPedIntelligence()->AddTaskPrimary(new CTaskComplexBeInGroup(iGroupID, false), false);
+        }
+        return true;
     }
     return false;
 }

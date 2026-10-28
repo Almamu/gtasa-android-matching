@@ -119,6 +119,44 @@ public:
     static CTask *CreateTask();
 };
 
+class CTaskSimpleWaitUntilAreaCodesMatch : public CTaskSimpleStandStill
+{
+protected:
+    CPed *m_pTargetPed;
+public:
+    CTaskSimpleWaitUntilAreaCodesMatch(CPed *);
+    virtual ~CTaskSimpleWaitUntilAreaCodesMatch();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleWaitUntilLeaderAreaCodesMatch : public CTaskSimpleWaitUntilAreaCodesMatch
+{
+    bool m_bGrabbedStartPos;
+    CVector m_vStartPos;
+    bool m_b;
+public:
+    // inline: CGroupEventHandler::ComputeResponseLeaderEnterExit inlines the constructor and calls the base
+    // destructor
+    CTaskSimpleWaitUntilLeaderAreaCodesMatch(CPed *pTargetPed)
+        : CTaskSimpleWaitUntilAreaCodesMatch(pTargetPed)
+    {
+        m_bGrabbedStartPos = false;
+        m_b = false;
+    }
+    virtual ~CTaskSimpleWaitUntilLeaderAreaCodesMatch() {}  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
 class CTaskSimpleDie : public CTaskSimple
 {
 protected:
@@ -351,6 +389,10 @@ public:
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     bool AddTask(CTask *pTask);
     void Flush();
+    // the body is from its inlined copy (CGroupEventHandler::ComputeResponseLeaderEnteredCar)
+    bool IsEmpty() const { return m_tasks[0] == NULL; }
+    // the body is from its inlined copy (CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks)
+    void SetRepeatMode(const int iRepeatMode) { m_iRepeatMode = iRepeatMode; }
     void SetCanBeEmptied(const bool bCanBeEmptied)
     {
         if (bCanBeEmptied && 0 == m_iRefCount)
