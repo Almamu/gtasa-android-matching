@@ -1830,6 +1830,9 @@ void CCamera::Init()
     // FAKEMATCH (#576): the line table has these in the order MinRealGroundDist, TargetCloseInDist, the three
     // TargetZoomGround, the four Z extras, TargetZoomZCloseIn (lines 3990-3999); only this order (found by
     // tools/permuter.py) vectorises the four Z extras into one store as the original does
+    // Ruled out (2026-11-21): the line-table order with each of the 24 orders of the four Z extras (one vst1 carries
+    // one line): ours vectorises GroundOne..OneZExtra at 0x224 instead of the four Z extras at 0x230. A chained
+    // assignment can't apply (different values).
     Cams[0].m_fMinRealGroundDist = 1.85f;
     Cams[0].m_fTargetZoomOneZExtra = 0.06f;
     Cams[0].m_fTargetZoomTwoZExtra = -0.1f;

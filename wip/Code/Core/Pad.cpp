@@ -245,12 +245,9 @@ void CPad::Clear(bool bOkToClearTheDisableFlag, bool bReinit)
 
     if (!bReinit)
     {
-        // FAKEMATCH (#551): the line table has bHasCheated's store (line 329) before bDoorsLocked's (330); only this
-        // order gives the original's store order
-        bDoorsLocked = false;
-        bRegainControl = false;
-        bHasCheated = false;
-        bDisableForbiddenTerr = false;
+        // chained assignments over two lines each: bDoorsLocked's store (line 330) comes before bHasCheated's (329)
+        bHasCheated = bDoorsLocked = false;
+        bDisableForbiddenTerr = bRegainControl = false;
         bHasJetPack = false;
         bRocketLocked = false;
         bTrainPassenger = false;

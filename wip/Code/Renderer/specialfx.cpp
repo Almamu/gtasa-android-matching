@@ -1523,11 +1523,8 @@ void C3dMarkers::Init()
 
     m_pRpClumpArray[4] = LoadMarker("hoop");
 
-    // FAKEMATCH (#587): the line table puts the store to [0] (line 2969) after the one to [5] and [6] (line 2967); only
-    // this order stores [0] first, as the original does
-    m_pRpClumpArray[0] = LoadMarker("diamond_3");
-
-    m_pRpClumpArray[5] = m_pRpClumpArray[6] = m_pRpClumpArray[0];
+    // one chained assignment: [0]'s store (its line, 2969) comes first, then [5] and [6] (2967)
+    m_pRpClumpArray[5] = m_pRpClumpArray[6] = m_pRpClumpArray[0] = LoadMarker("diamond_3");
 
     CTxdStore::PopCurrentTxd();
 }
