@@ -63,6 +63,15 @@ public:
     }
     float ComputeCriticalBlendTime(const int index);
     CVector ComputeAnimDoorOffsets(const int offsetType);
+    void ComputeProcessDoorTimes(const int iProcessType, float &fStart, float &fStop)
+    {
+        fStart = m_processDoorStartTimes[iProcessType];
+        fStop = m_processDoorStopTimes[iProcessType];
+    }
+    // the flags these test are from their inlined copies (TaskCarAccessories.cpp); the polarity is unconfirmed
+    bool DoCloseDoorAfterGettingOut() const { return (m_specialFlags & 0x1) == 0; }
+    bool DoCloseDoorAfterGettingIn() const { return (m_specialFlags & 0x2) == 0; }
+    bool DoOpenDoorBeforeGettingIn() const { return (m_specialFlags & 0x40) == 0; }
     bool RunSpecialLockedDoor() const { return (m_specialFlags & 0x20) != 0; }
 };
 
@@ -83,6 +92,22 @@ public:
     static CVector ComputeAnimDoorOffsets(const int groupIndex, const int offsetType)
     {
         return m_vehicleAnimGroups[groupIndex].ComputeAnimDoorOffsets(offsetType);
+    }
+    static void ComputeProcessDoorTimes(const int groupIndex, const int iProcessType, float &fStart, float &fStop)
+    {
+        m_vehicleAnimGroups[groupIndex].ComputeProcessDoorTimes(iProcessType, fStart, fStop);
+    }
+    static bool DoCloseDoorAfterGettingOut(const int groupIndex)
+    {
+        return m_vehicleAnimGroups[groupIndex].DoCloseDoorAfterGettingOut();
+    }
+    static bool DoCloseDoorAfterGettingIn(const int groupIndex)
+    {
+        return m_vehicleAnimGroups[groupIndex].DoCloseDoorAfterGettingIn();
+    }
+    static bool DoOpenDoorBeforeGettingIn(const int groupIndex)
+    {
+        return m_vehicleAnimGroups[groupIndex].DoOpenDoorBeforeGettingIn();
     }
     static bool RunSpecialLockedDoor(const int groupIndex)
     {
