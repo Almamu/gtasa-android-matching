@@ -437,7 +437,7 @@ public:
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CPed *GetOtherPed() const { return m_pOtherPed; }
-    void SetMovingTarget();
+    void SetMovingTarget() { m_bMovingTarget = true; }
     void SetQuitFlag();
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();

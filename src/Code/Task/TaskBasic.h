@@ -16,6 +16,7 @@
 void ClassSerializeError(int expected, int actual);
 
 class CScriptedEffectPair;
+class CPedDamageResponse;
 class C2dEffect;
 class CPedAttractor;
 class CEvent;
@@ -752,5 +753,120 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);
     virtual CTask *CreateFirstSubTask(CPed *pPed);
     virtual CTask *ControlSubTask(CPed *pPed);
+    static CTask *CreateTask();
+};
+
+class CTaskSimplePlayerOnFire : public CTaskSimple
+{
+public:
+    static const int ms_iOnFireTime;
+private:
+    CTaskTimer m_timer;
+    bool m_bAddedDamageEvent;
+public:
+    CTaskSimplePlayerOnFire();
+    virtual ~CTaskSimplePlayerOnFire();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskComplexOnFire : public CTaskComplex
+{
+public:
+    static const int ms_iMaxFleeTime;
+    static const float ms_fSafeDistance;
+    static const float ms_fHealthRate;
+    CTaskComplexOnFire();
+    virtual ~CTaskComplexOnFire();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    static void ComputeFireDamage(CPed *pPed, CPedDamageResponse &damageResponse);
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    CTask *CreateSubTask(const int iSubTaskType) const;
+};
+
+class CTaskComplexInWater : public CTaskComplex
+{
+public:
+    CTaskComplexInWater();
+    virtual ~CTaskComplexInWater();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskSimpleOnEscalator : public CTaskSimpleStandStill
+{
+public:
+    CTaskSimpleOnEscalator()
+        : CTaskSimpleStandStill(0, true, false, 8.0f)
+    {
+    }
+    virtual ~CTaskSimpleOnEscalator();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual bool ProcessPed(CPed *pPed);  // vtable 9
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskComplexUseClosestFreeScriptedAttractor : public CTaskComplex
+{
+protected:
+    int m_iMoveState;
+public:
+    CTaskComplexUseClosestFreeScriptedAttractor(const bool);
+    virtual ~CTaskComplexUseClosestFreeScriptedAttractor();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
+    virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
+    virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+private:
+    C2dEffect *ComputeClosestFreeScriptedEffect(const CPed &ped) const;
+};
+
+class CTaskComplexUseClosestFreeScriptedAttractorRun : public CTaskComplexUseClosestFreeScriptedAttractor
+{
+public:
+    CTaskComplexUseClosestFreeScriptedAttractorRun()
+        : CTaskComplexUseClosestFreeScriptedAttractor(false)
+    {
+        m_iMoveState = 6;  // PEDMOVE_RUN: Ped.h's eMoveState isn't visible here
+    }
+    virtual ~CTaskComplexUseClosestFreeScriptedAttractorRun();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual void Serialize();  // vtable 8
+    static CTask *CreateTask();
+};
+
+class CTaskComplexUseClosestFreeScriptedAttractorSprint : public CTaskComplexUseClosestFreeScriptedAttractor
+{
+public:
+    CTaskComplexUseClosestFreeScriptedAttractorSprint()
+        : CTaskComplexUseClosestFreeScriptedAttractor(false)
+    {
+        m_iMoveState = 7;  // PEDMOVE_SPRINT
+    }
+    virtual ~CTaskComplexUseClosestFreeScriptedAttractorSprint();  // vtable 0
+    virtual CTask *Clone() const;  // vtable 2
+    virtual int GetTaskType() const;  // vtable 5
+    virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 };
