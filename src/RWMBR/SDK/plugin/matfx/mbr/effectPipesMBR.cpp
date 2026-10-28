@@ -1,9 +1,3 @@
-// effectPipesMBR.cpp: 13 of 14 functions match. Left: _rpMatFXOpenGLAllInOneRenderCB, 392 bytes against 400. The
-// original loads the material's matfx data once for the effect switch (`ldr r2, [r0, r1]`, then reuses r2 for the
-// switch index) and loads it again in every case (`ldr r3, [r0, r1]`); ours keeps the first load in r3 for the cases.
-// Everything before the switch matches (the vertex alpha test only with `instanceData->vertexAlpha` first). Tried:
-// the alpha test's orders. Not tried yet: reading the data through RenderWare's matfx macros in each case, a
-// volatile or differently typed first read.
 #include "effectPipesMBR.h"
 #include <string.h>
 #include "matfxplatform.h"
@@ -71,16 +65,16 @@ RwBool _rpMatFXPipelinesDestroy()
         openglBumpMapUVData = NULL;
     }
 
-    if (openglMatFXAtomicPipeline)
-    {
-        _rxPipelineDestroy(openglMatFXAtomicPipeline);
-        openglMatFXAtomicPipeline = NULL;
-    }
-
     if (openglMatFXWorldSectorPipeline)
     {
         _rxPipelineDestroy(openglMatFXWorldSectorPipeline);
         openglMatFXWorldSectorPipeline = NULL;
+    }
+
+    if (openglMatFXAtomicPipeline)
+    {
+        _rxPipelineDestroy(openglMatFXAtomicPipeline);
+        openglMatFXAtomicPipeline = NULL;
     }
 
     return TRUE;
@@ -200,7 +194,8 @@ void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const Rw
         {
         case rpMATFXEFFECTBUMPMAP:
         {
-            const MatFXBumpMapData *bumpMapData = &matfxData->data[rpSECONDPASS].data.bumpMap;
+            const MatFXBumpMapData *bumpMapData =
+                &(*MATFXMATERIALGETDATA(instanceData->material))->data[rpSECONDPASS].data.bumpMap;
 
             _rpMatFXOpenGLBumpMapRender(instanceData, instanceData->material->texture, flags, bumpMapData, NULL);
             break;
@@ -208,7 +203,8 @@ void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const Rw
 
         case rpMATFXEFFECTENVMAP:
         {
-            const MatFXEnvMapData *envMapData = &matfxData->data[rpSECONDPASS].data.envMap;
+            const MatFXEnvMapData *envMapData =
+                &(*MATFXMATERIALGETDATA(instanceData->material))->data[rpSECONDPASS].data.envMap;
 
             _rpMatFXOpenGLEnvMapRender(instanceData, instanceData->material->texture, flags, envMapData);
             break;
@@ -216,8 +212,10 @@ void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const Rw
 
         case rpMATFXEFFECTBUMPENVMAP:
         {
-            const MatFXEnvMapData *envMapData = &matfxData->data[rpTHIRDPASS].data.envMap;
-            const MatFXBumpMapData *bumpMapData = &matfxData->data[rpSECONDPASS].data.bumpMap;
+            const MatFXEnvMapData *envMapData =
+                &(*MATFXMATERIALGETDATA(instanceData->material))->data[rpTHIRDPASS].data.envMap;
+            const MatFXBumpMapData *bumpMapData =
+                &(*MATFXMATERIALGETDATA(instanceData->material))->data[rpSECONDPASS].data.bumpMap;
 
             _rpMatFXOpenGLBumpMapRender(instanceData, instanceData->material->texture, flags, bumpMapData, envMapData);
             break;
@@ -225,7 +223,8 @@ void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const Rw
 
         case rpMATFXEFFECTDUAL:
         {
-            const MatFXDualData *dualData = &matfxData->data[rpSECONDPASS].data.dual;
+            const MatFXDualData *dualData =
+                &(*MATFXMATERIALGETDATA(instanceData->material))->data[rpSECONDPASS].data.dual;
 
             _rpMatFXOpenGLDualRender(instanceData, instanceData->material->texture, flags, dualData);
             break;
@@ -233,7 +232,8 @@ void _rpMatFXOpenGLAllInOneRenderCB(RwResEntry *repEntry, void *object, const Rw
 
         case rpMATFXEFFECTUVTRANSFORM:
         {
-            const MatFXUVAnimData *uvanimData = &matfxData->data[rpSECONDPASS].data.uvAnim;
+            const MatFXUVAnimData *uvanimData =
+                &(*MATFXMATERIALGETDATA(instanceData->material))->data[rpSECONDPASS].data.uvAnim;
 
             _rpMatFXOpenGLUVAnimRender(instanceData, instanceData->material->texture, flags, uvanimData);
             break;

@@ -5,6 +5,9 @@
 // drops that guard: LLVM proves height > 0 from the early return. Shapes tried: the guard and the i check combined
 // with && / & / ||, a break, inside the loop; j from bottom to top; the early return as two ifs, on m_box, on width
 // only, or removed.
+// Wip sweep (batch 2): the original's early return (line 482) tests m_width >= 7 / m_depth >= 8 and its loop
+// still re-tests width > 0 (line 493) and hoists height <= 0, as if the early return gave LLVM no range; no shape
+// consistent with the DWARF (width/height declared before the early return, lines 479-480) found yet.
 #include "Interior.h"
 #include "FurnitureManager.h"
 #include "../Core/General.h"

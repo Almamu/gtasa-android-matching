@@ -3,6 +3,9 @@
 //   fields after each memcpy, as if `buf` (from malloc) could alias `this`; ours keeps them in registers (laundering
 //   `buf` through an empty asm reproduces the loop). The guard `numBytes == 0 || SampleRate == 0` is if-converted
 //   into one itt/cmpne test in the original, with the result in r6; a result variable compiles the same as ours.
+// Wip sweep (batch 2): the original calls malloc too and the DWARF has the `buf` local (line 79), so the re-reads
+// aren't from an unrecognised allocator; a destination loaded from a member would explain them, but the class has
+// none (only m_pAudioData, the source).
 #include "AEStaticChannel.h"
 #include "AESmoothFadeThread.h"
 #include "OALManagement.h"
