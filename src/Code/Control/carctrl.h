@@ -24,6 +24,7 @@ public:
     static int32 NumFireTrucksOnDuty;
     static void RegisterVehicleOfInterest(CVehicle *pVehicle);
     static void SteerAICarWithPhysics(CVehicle *pVehicle);
+    static void UpdateCarOnRails(CVehicle *pVehicle);
     static Int32 MaxNumberOfCarsInUse;
     static void InitSequence(Int32 NumElements);
     static Int32 FindSequenceElement(Int32 Element);
