@@ -1,8 +1,3 @@
-// Doesn't match yet (3 of 4 functions match): IsPositionClearOfCars(const CPed *) is 208 bytes against the
-// original's 188. The original keeps the car and big-vehicle branches' setups separate (each loads the two colmodels
-// and matrices) but shares one ProcessColModels call between them and ends with `p = NULL` on a miss. Ours either
-// keeps two calls (this form) or, when the branches end in a select (`p = ... ? p : NULL`, or returns), merges the
-// branches whole (144 bytes); casts to CAutomobile in one branch didn't keep them apart.
 #include "pedplacement.h"
 #include "Ped.h"
 #include "../Collision/ColPoint.h"
@@ -46,12 +41,13 @@ CEntity *CPedPlacement::IsPositionClearOfCars(const CPed *pPed)
     {
         CVehicle *pVehicle = (CVehicle *)p;
 
-        if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
+        if (pVehicle->GetVehicleType() != VEHICLE_TYPE_CAR)
         {
-            if (CCollision::ProcessColModels(pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()),
-                                             pVehicle->GetMatrix(), CModelInfo::GetColModel(pVehicle->GetModelIndex()),
-                                             aTempPedColPts, NULL, NULL, false) == 0)
-                p = NULL;
+            return CCollision::ProcessColModels(
+                       pPed->GetMatrix(), CModelInfo::GetColModel(pPed->GetModelIndex()), pVehicle->GetMatrix(),
+                       CModelInfo::GetColModel(pVehicle->GetModelIndex()), aTempPedColPts, NULL, NULL, false)
+                       ? p
+                       : NULL;
         }
         else if (pVehicle->m_nVehicleFlags.bIsBig)
         {
