@@ -664,11 +664,11 @@ static void BuyCarMod(uint32 modelId)
             ((CAutomobile *)pVehicle)->FixTyre(REAR_LEFT_WHEEL);
             ((CAutomobile *)pVehicle)->FixTyre(REAR_RIGHT_WHEEL);
             break;
-        case CAR_BUMP_FRONT:
-            ((CAutomobile *)pVehicle)->FixPanel(CAR_BUMP_FRONT, FRONT_BUMPER);
+        case CAR_BUMPFRONT:
+            ((CAutomobile *)pVehicle)->FixPanel(CAR_BUMPFRONT, FRONT_BUMPER);
             break;
-        case CAR_BUMP_REAR:
-            ((CAutomobile *)pVehicle)->FixPanel(CAR_BUMP_REAR, REAR_BUMPER);
+        case CAR_BUMPREAR:
+            ((CAutomobile *)pVehicle)->FixPanel(CAR_BUMPREAR, REAR_BUMPER);
             break;
         case CAR_BONNET:
             ((CAutomobile *)pVehicle)->FixDoor(CAR_BONNET, BONNET);
@@ -819,10 +819,10 @@ void CShopping::StoreVehicleMods()
             case 4:
                 gComponentDamageState[i] = pCar->Damage.GetWheelStatus(REAR_RIGHT_WHEEL);
                 break;
-            case CAR_BUMP_FRONT:
+            case CAR_BUMPFRONT:
                 gComponentDamageState[i] = pCar->Damage.GetPanelStatus(FRONT_BUMPER);
                 break;
-            case CAR_BUMP_REAR:
+            case CAR_BUMPREAR:
                 gComponentDamageState[i] = pCar->Damage.GetPanelStatus(REAR_BUMPER);
                 break;
             case CAR_BONNET:
@@ -888,14 +888,14 @@ void CShopping::RestoreVehicleMods()
                 if (gComponentDamageState[i] > 0)
                     pCar->Damage.SetWheelStatus(REAR_RIGHT_WHEEL, gComponentDamageState[i]);
                 break;
-            case CAR_BUMP_FRONT:
+            case CAR_BUMPFRONT:
                 if (gComponentDamageState[i] > 0)
                 {
                     pCar->Damage.SetPanelStatus(FRONT_BUMPER, gComponentDamageState[i]);
                     pCar->SetPanelDamage(FRONT_BUMPER, true);
                 }
                 break;
-            case CAR_BUMP_REAR:
+            case CAR_BUMPREAR:
                 if (gComponentDamageState[i] > 0)
                 {
                     pCar->Damage.SetPanelStatus(REAR_BUMPER, gComponentDamageState[i]);

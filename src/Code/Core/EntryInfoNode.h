@@ -25,13 +25,19 @@ protected:
 public:
     CEntryInfoNode();
     CEntryInfoNode(CSector *, CPtrListDoubleLink *, CPtrNodeDoubleLink *);
-    CEntryInfoNode(CRepeatSector *, CPtrListDoubleLink *, CPtrNodeDoubleLink *);
+    CEntryInfoNode(CRepeatSector *pSector, CPtrListDoubleLink *pList, CPtrNodeDoubleLink *pNode)
+    {
+        m_pList = pList;
+        m_pNode = pNode;
+        m_pSector.m_pRepeatSector = pSector;
+        m_pPrevious = NULL;
+    }
     static void *operator new(size_t nSize);
     static void operator delete(void *pVoid);
     CSector *GetSectorPtr();
     CRepeatSector *GetRepeatSectorPtr() { return m_pSector.m_pRepeatSector; }
     CPtrListDoubleLink *GetListPtr() { return m_pList; }
-    CPtrNodeDoubleLink *GetNodePtr();
+    CPtrNodeDoubleLink *GetNodePtr() { return m_pNode; }
     void SetSectorPtr(CSector *);
     void SetSectorPtr(CRepeatSector *pSector) { m_pSector.m_pRepeatSector = pSector; }
     void SetListPtr(CPtrListDoubleLink *pList) { m_pList = pList; }
