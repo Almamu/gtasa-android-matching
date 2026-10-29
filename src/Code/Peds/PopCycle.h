@@ -52,7 +52,8 @@ public:
     static Int32 GetCurrentPercOther_Peds();
     static Int32 GetCurrentPercOther_Cars();
     static Int32 GetCurrentPercTypeGroup(Int32 TypeGroup);
-    static bool ShouldDealerBeStreamedIn();
+    // the body is from its inlined copy (CStreaming::StreamVehiclesAndPeds)
+    static bool ShouldDealerBeStreamedIn() { return m_NumDealers_Peds > 0.03f; }
     static Int32 PickARandomGroupOfOtherPeds();
     static void PlayerKilledADealer();
     static void UpdateDealerStrengths();
