@@ -357,9 +357,9 @@ int32 CDamageManager::GetCarNodeIndexFromPanel(ePanels PanelIndex)
     case WINDSCREEN_PANEL:
         return CAR_WINDSCREEN;
     case FRONT_BUMPER:
-        return CAR_BUMP_FRONT;
+        return CAR_BUMPFRONT;
     case REAR_BUMPER:
-        return CAR_BUMP_REAR;
+        return CAR_BUMPREAR;
     default:
         return -1;
     }

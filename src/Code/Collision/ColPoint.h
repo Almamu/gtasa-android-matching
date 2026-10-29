@@ -46,6 +46,8 @@ class CColPoint
 {
     // CWorld's FindGroundZForCoord & co read m_vecPosition directly (no inlined accessor in their DWARF)
     friend class CWorld;
+    // CPhysical reads m_vecPosition and m_dataA's piece type directly (no inlined accessor in its DWARF)
+    friend class CPhysical;
     CVector m_vecPosition;
     float pad;
     CVector m_vecNormal;

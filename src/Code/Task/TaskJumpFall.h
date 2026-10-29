@@ -745,7 +745,11 @@ public:
     static void DeleteAnimClimbCB(CAnimBlendAssociation *pAnim, void *pData);
     void GetCameraTargetPos(CPed *pPed, CVector &vecTarget);
     void GetCameraStickModifier(CPed *pPed, float &fAlpha, float &fBeta, float &fStickAlpha, float &fStickBeta);
-    bool GetSkipLegCollision() { return m_nHeightForAnim; }
+    bool GetSkipLegCollision()
+    {
+        return m_nHeightForPos == CLIMB_GRAB || m_nHeightForPos == CLIMB_PULLUP || m_nHeightForPos == CLIMB_STANDUP ||
+               m_nHeightForPos == CLIMB_VAULT;
+    }
     static CEntity *TestForClimb(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
                                  bool bLaunch);
     bool TestForVault(CPed *pPed, CVector &vecHoldPos, float fHoldHeading);
