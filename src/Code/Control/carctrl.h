@@ -35,6 +35,7 @@ public:
     static Int32 FindSequenceElement(Int32 Element);
     static void JoinCarWithRoadSystem(CVehicle *pVehicle);
     static float FindMaxSteerAngle(CVehicle *pVehicle);
+    static int32 ChooseCarModelToLoad(int32 CarGroup);
     static void SwitchVehicleToRealPhysics(CVehicle *pVeh);
     static UInt8 JoinCarWithRoadSystemGotoCoors(CVehicle *pVehicle, const CVector &TargetCoors, bool bUseClosestLane,
                                                 bool bBoat);

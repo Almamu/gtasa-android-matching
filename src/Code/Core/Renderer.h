@@ -61,6 +61,7 @@ public:
     static bool SetupVehiclePedLights(CPhysical *pEntity);
     static void RemoveVehiclePedLights(CPhysical *pEntity, bool ResetColours);
     static void SetIsLoadingPriority(bool pri);
+    static bool IsLoadingPriority();
     static void RequestObjectsInDirection(const CVector &posn, float heading, int32 flags);
     static void RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags);
     static int32 GetObjectsInFrustum(CEntity **pEntityList, float farPlane, RwMatrix *pMatrix);
@@ -100,4 +101,9 @@ protected:
 inline void CRenderer::SetIsLoadingPriority(bool pri)
 {
     m_loadingPriority = pri;
+}
+
+inline bool CRenderer::IsLoadingPriority()
+{
+    return m_loadingPriority;
 }

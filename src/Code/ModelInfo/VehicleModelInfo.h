@@ -216,6 +216,8 @@ public:
         int16 FindOtherUpgrade(int16 modelId) const;
     };
 private:
+    // private in the DWARF, yet CStreaming's upgrade functions read it directly (a friend, unconfirmed as above)
+    friend class CStreaming;
     static CVehicleModelInfo::CLinkedUpgradeList ms_linkedUpgrades;
 public:
     CVehicleModelInfo();
