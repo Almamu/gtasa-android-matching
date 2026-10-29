@@ -370,6 +370,8 @@ class CCamera : public CPlaceable
     friend class CWeapon;
     // CPed::GetHeadAndFootPositions offsets the head and feet along m_cameraMatrix
     friend class CPed;
+    // CTimeCycle::CalcColoursForPoint raises the fog reduction while m_cameraMatrix's forward vector looks down
+    friend class CTimeCycle;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;

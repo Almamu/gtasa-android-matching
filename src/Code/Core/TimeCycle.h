@@ -84,8 +84,8 @@ public:
     RQVector m_vRedGrade;
     RQVector m_vGreenGrade;
     RQVector m_vBlueGrade;
-    CColourSet();
-    CColourSet(Int32, Int32);
+    CColourSet() {}
+    CColourSet(Int32 Time, Int32 Weather);
     void Interpolate(CColourSet *pSet1, CColourSet *pSet2, float Mult1, float Mult2, bool bSkipSky);
 };
 
