@@ -366,6 +366,8 @@ class CCamera : public CPlaceable
     friend class CBulletTraces;
     // CPlayerPed::FindPedToAttack looks along m_cameraMatrix's forward vector
     friend class CPlayerPed;
+    // CStreaming::DeleteRwObjectsBehindCamera walks the sectors along m_cameraMatrix's forward vector
+    friend class CStreaming;
     // CWeapon::TakePhotograph tests the line of sight from in front of the camera, along m_cameraMatrix's forward vector
     friend class CWeapon;
     // CPed::GetHeadAndFootPositions offsets the head and feet along m_cameraMatrix

@@ -230,3 +230,19 @@ inline bool CPopulation::IsCarInCarGroup(Int32 CarGroup, Int32 MI)
     }
     return false;
 }
+
+// the bodies are from their inlined copies (CStreaming::StreamZoneModels_Gangs)
+inline Int32 CPopulation::GetCarGroupCar(Int32 CarGroup, Int32 CarWithinGroup)
+{
+    return m_CarGroups[CarGroup][CarWithinGroup];
+}
+
+inline bool CPopulation::GetCarGroupCarIsEmpty(Int32 CarGroup, Int32 CarWithinGroup)
+{
+    return m_CarGroups[CarGroup][CarWithinGroup] == 2000;
+}
+
+inline Int32 CPopulation::GetNumCarsInGroup(Int32 CarGroup)
+{
+    return m_nNumCarsInGroup[CarGroup];
+}
