@@ -588,7 +588,7 @@ public:
     static void RemoveScriptTextureDictionary();
     static void DrawScriptSpritesAndRectangles(Bool8 bBeforeFade);
     static void Init();
-    static void Shutdown();
+    static void Shutdown() { RemoveScriptTextureDictionary(); }
     static void WipeLocalVariableMemoryForMissionScript();
     static void Process();
     static CRunningScript *StartNewScript(UInt8 *pStartPC);
@@ -645,7 +645,7 @@ public:
     static void MoveSearchLightToPointAndStop(int32 ScriptSearchLightIndex, float X1, float Y1, float Z1, float Speed);
     static void ProcessAllSearchLights();
     static void RenderAllSearchLights();
-    static UInt16 GetNumberOfSearchLights();
+    static UInt16 GetNumberOfSearchLights() { return NumberOfScriptSearchLights; }
     static void AttachSearchlightToSearchlightObject(int32 ScriptSearchLightIndex, CObject *pBaseObject,
                                                      CObject *pHousingObject, CObject *pBulbObject, float OffsetX,
                                                      float OffsetY, float OffsetZ);

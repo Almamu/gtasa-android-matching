@@ -9,6 +9,7 @@ class CGrassRenderer
 {
 public:
     static bool Initialise();
+    static void Shutdown();
     static void SetGlobalCameraPos(const CVector &camPos);
     static void SetGlobalWindBending(float bending);
     static void SetCurrentScanCode(uint16 currScanCode);

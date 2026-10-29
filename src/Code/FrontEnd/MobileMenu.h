@@ -55,6 +55,9 @@ public:
     void InitForSave();
     void SaveFailed();
     void InitGameVars();
+    void LoadFailed();
+    void Render();
+    void Update();
     bool IsActive() { return screenStack.n() != 0 || pendingScreen != NULL; }
 };
 
