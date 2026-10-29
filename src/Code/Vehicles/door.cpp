@@ -1,11 +1,3 @@
-// Doesn't match yet (13 of 15 functions match):
-// - CDoor::Process is 1100 bytes against the original's 1104. The locals follow the DWARF; what's left is block
-//   layout: ours hoists the m_fAngVel load above `Abs(fAngVel) > 0.001f || Abs(m_fAngVel) > 0.001f` and if-converts
-//   the second test (the original reloads it in the add block), and lays out the open/closed clamp with the
-//   `fOpen >= fClosed` branch first (the original branches on `fOpen < fClosed`). Split ifs, ternaries, a bool and
-//   `!(a < b)` spellings didn't change either.
-// - CBouncingPanel::ProcessPanel is the same size: the `m_vecBounceAngle += m_vecBounceTurnSpeed * time step` z
-//   product is commuted (ts * z against z * ts); config/nonmatching.csv can take it once Process matches.
 #include "door.h"
 #include "Automobile.h"
 #include "Vehicle.h"
@@ -25,13 +17,11 @@ float CBouncingPanel::BOUNCE_HANGING_RETURN_MULT = 0.02f;
 
 bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOldTurnSpeed, CVector &vecOffset)
 {
-    bool bDoorBounced = false;
-
     CVector vecVelocity = pVehicle->GetSpeed(vecOffset);
     CVector vecOldVelocity = CrossProduct(vecOldTurnSpeed, vecOffset) + vecOldMoveSpeed;
 
     CVector vecAcceleration = vecVelocity - vecOldVelocity;
-    vecAcceleration.z += CTimer::GetTimeStep() * ((m_nDirn & 0x20) ? 0.0016f : 0.008f);
+    vecAcceleration.z += CTimer::GetTimeStep() * (0.008f * ((m_nDirn & 0x20) ? 0.2f : 1.0f));
 
     CMatrix mat(pVehicle->GetMatrix());
     vecAcceleration = Multiply3x3(vecAcceleration, mat);
@@ -90,14 +80,15 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
                                              ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
                 fRate = 0.95f;
 
-            m_fAngVel =
-                m_fAngVel * CMaths::Pow(fRate, CTimer::GetTimeStep()) + m_fAngle * -0.06f * CTimer::GetTimeStep();
+            m_fAngVel *= CMaths::Pow(fRate, CTimer::GetTimeStep());
+            m_fAngVel += m_fAngle * -0.06f * CTimer::GetTimeStep();
         }
     }
     else
     {
-        if (CMaths::Abs(fAngVel) > 0.001f || CMaths::Abs(m_fAngVel) > 0.001f)
-            m_fAngVel += fAngVel;
+        // FAKEMATCH (#649): preserve the original conditional member read and the reload in the update.
+        if (CMaths::Abs(fAngVel) > 0.001f || CMaths::Abs(*(volatile float *)&m_fAngVel) > 0.001f)
+            m_fAngVel = fAngVel + *(volatile float *)&m_fAngVel;
 
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             m_fAngVel *= 0.98f;
@@ -123,7 +114,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
     if (!(m_nDirn & 0x80))
         m_nDoorState = 0;
 
-    bool bPosOpenRotation = m_fOpenAngle >= m_fClosedAngle;
+    bool bPosOpenRotation = !(m_fOpenAngle < m_fClosedAngle);
 
     if ((!bPosOpenRotation && m_fAngle < m_fOpenAngle) || (bPosOpenRotation && m_fAngle > m_fOpenAngle))
     {
@@ -139,7 +130,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
         {
             m_fAngVel = 0.0f;
             m_nDoorState = 4;
-            bDoorBounced = true;
+            return true;
         }
         else
         {
@@ -149,7 +140,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
         }
     }
 
-    return bDoorBounced;
+    return false;
 }
 
 bool CDoor::ProcessImpact(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOldTurnSpeed, CVector &vecOffset)
@@ -325,25 +316,33 @@ void CBouncingPanel::ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector ve
     CVector vecAccel = vecVelocity - vecOldVelocity;
     vecAccel = Multiply3x3(vecAccel, pVehicle->GetMatrix());
 
+    float fLimit;
+
     switch ((uint16)m_nBounceAxis)
     {
     case 0:
-        m_vecBounceTurnSpeed.y += m_fBounceApplyMult * CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT,
-                                                                   CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
-        m_vecBounceTurnSpeed.z += m_fBounceApplyMult * CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT,
-                                                                   CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult *
+                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
+        m_vecBounceTurnSpeed.y += fLimit;
+        fLimit = m_fBounceApplyMult *
+                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        m_vecBounceTurnSpeed.z += fLimit;
         break;
     case 1:
-        m_vecBounceTurnSpeed.x += m_fBounceApplyMult * CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT,
-                                                                   CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
-        m_vecBounceTurnSpeed.z += m_fBounceApplyMult * CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT,
-                                                                   CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult *
+                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
+        m_vecBounceTurnSpeed.x += fLimit;
+        fLimit = m_fBounceApplyMult *
+                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        m_vecBounceTurnSpeed.z += fLimit;
         break;
     case 2:
-        m_vecBounceTurnSpeed.x += m_fBounceApplyMult * CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT,
-                                                                   CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
-        m_vecBounceTurnSpeed.y += m_fBounceApplyMult * CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT,
-                                                                   CMaths::Max(vecAccel.x, -BOUNCE_VEL_CHANGE_LIMIT));
+        fLimit = m_fBounceApplyMult *
+                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
+        m_vecBounceTurnSpeed.x += fLimit;
+        fLimit = m_fBounceApplyMult *
+                 CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.x, -BOUNCE_VEL_CHANGE_LIMIT));
+        m_vecBounceTurnSpeed.y += fLimit;
         break;
     }
 
@@ -362,8 +361,10 @@ void CBouncingPanel::ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector ve
         fDampMult = BOUNCE_SPRING_DAMP_MULT;
     }
 
-    m_vecBounceTurnSpeed *= CMaths::Pow(fDampMult, CTimer::GetTimeStep());
-    m_vecBounceAngle += m_vecBounceTurnSpeed * CTimer::GetTimeStep();
+    // FAKEMATCH (#650): this local is absent from DWARF; reading before Pow fixes the z-product operand order.
+    float timeStep = CTimer::GetTimeStep();
+    m_vecBounceTurnSpeed *= CMaths::Pow(fDampMult, timeStep);
+    m_vecBounceAngle += m_vecBounceTurnSpeed * timeStep;
 
     switch ((uint16)m_nBounceAxis)
     {
