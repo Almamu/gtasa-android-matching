@@ -1,12 +1,14 @@
-// Doesn't match yet: 28 of the unit's 32 functions match (with the static initializer). Left:
-// - RenderScene (672 bytes) is drafted but 4 bytes longer: the original tests CWeather::UnderWaterness before
-//   reloading CMirrors::TypeOfMirror in the first water block, and doesn't fold the second TypeOfMirror == 3 test on
-//   the path that already knows it (`movs r0, #3; cmp r0, #3`); ours tests the mirror first and threads the jump.
-//   Tried: the conditions swapped, nested ifs, an if/else with two RenderFadingInEntities calls, bUnderWater set by
-//   an if.
-// - NewTileRendererCB (1136 bytes), TemporaryFPSVisualization (888) and Idle (1084) aren't drafted.
+// Doesn't match yet: 31 of the unit's 32 functions match (with the static initializer). Left:
+// - RenderScene (672 bytes) is 8 bytes shorter in ours (664). Everything else in it matches: on the path where
+//   the first `CMirrors::TypeOfMirror != 3` test fails, the original keeps a redundant test of the known value
+//   (`movs r0, #3; cmp r0, #3; beq; b`) before the `TypeOfMirror == 3` test at line 3393, where ours threads the
+//   jump straight to the `MobileSettings::Get(MS_CarReflections)` test. Tried for that test: `!= 3 || Get == 3` in
+//   one condition (no second RenderFadingInEntities call, 676 bytes), a switch, nested and reversed ifs, an empty
+//   `if` with an `else`; and a switch or an empty `if` for the 3376 test. The water tests needed
+//   `if (bUnderWater || TypeOfMirror == 3) {} else` to put the float test first (an `&&` with `!bUnderWater`
+//   puts the `not` second, since instcombine orders operands by complexity).
 // - ToggleDebugFPS is its own 16-aligned .text input section in the piece (build/split/obj/.../Main.o): check
-//   that a compiled unit relinks identically before moving the unit to src/.
+//   that a compiled unit relinks identically when the unit moves to src/ (unconfirmed).
 #include "Game.h"
 #include "Camera.h"
 #include "Debug.h"
@@ -25,7 +27,9 @@
 #include "../Renderer/color.h"
 #include "../Renderer/font.h"
 #include "../Renderer/specialfx.h"
+#include "../Renderer/Sprite.h"
 #include "../Renderer/sprite2d.h"
+#include "../../RWMBR/SDK/world/baworobj.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/setup.h"
@@ -40,6 +44,7 @@
 #include "../../RWMBR/SDK/world/baworld.h"
 #include "Pad.h"
 #include "Renderer.h"
+#include "World.h"
 #include "ropes.h"
 #include "user.h"
 #include "../Audio/AudioEngine.h"
@@ -55,6 +60,12 @@
 #include "../FrontEnd/hud.h"
 #include "../FrontEnd/loadingscreen.h"
 #include "../Peds/PopCycle.h"
+#include "../Renderer/RealTimeShadow.h"
+#include "../FrontEnd/Frontend.h"
+#include "../FrontEnd/HID.h"
+#include "../FrontEnd/WidgetPlayerInfo.h"
+#include "../RwStuff/lights.h"
+#include "../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../Objects/BreakObject.h"
 #include "../Pipes/PC_PlantsMgr.h"
 #include "../Renderer/Shadows.h"
@@ -100,6 +111,8 @@ RwBool Initialise3D(void *param);
 void Idle(void *param, bool firstFrame);
 void TemporaryFPSVisualization();
 void emu_SetCameraPosition(float *pos);
+void emu_SetAltRenderTarget(int width, int height);
+extern bool bPendingPause;
 void emu_BindShadowRenderTarget();
 void emu_ResolveShadowTarget(float strength);
 
@@ -410,6 +423,177 @@ static void Terminate3D(void *param)
     RsRwTerminate();
 }
 
+RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y, void *data)
+{
+    RwCamera *SaveCamera = Scene.camera;
+    Scene.camera = camera;
+    CDraw::CalculateAspectRatio();
+
+    RpWorld *CamTileWorld = RpWorldAddCamera(Scene.world, Scene.camera);
+
+    UInt8 alpha;
+    CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
+
+    RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
+
+    RsCameraBeginUpdate(Scene.camera);
+
+    gHorZ = CSprite::CalcHorizonCoors();
+
+    if (gHorZ < 0.0f)
+    {
+        gColourTop.red = CTimeCycle::GetFogRed();
+        gColourTop.green = CTimeCycle::GetFogGreen();
+        gColourTop.blue = CTimeCycle::GetFogBlue();
+        gColourTop.alpha = 255;
+        gColourBottom.red = CTimeCycle::GetFogRed();
+        gColourBottom.green = CTimeCycle::GetFogGreen();
+        gColourBottom.blue = CTimeCycle::GetFogBlue();
+        gColourBottom.alpha = 255;
+
+        CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight), gColourBottom,
+                            gColourBottom, gColourTop, gColourTop);
+    }
+    else if (gHorZ > RsGlobal.screenHeight)
+    {
+        gColourTop.red = CTimeCycle::GetSkyTopRed();
+        gColourTop.green = CTimeCycle::GetSkyTopGreen();
+        gColourTop.blue = CTimeCycle::GetSkyTopBlue();
+        gColourTop.alpha = 255;
+        gColourBottom.red = CTimeCycle::GetSkyBottomRed();
+        gColourBottom.green = CTimeCycle::GetSkyBottomGreen();
+        gColourBottom.blue = CTimeCycle::GetSkyBottomBlue();
+        gColourBottom.alpha = 255;
+
+        CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, gHorZ), gColourBottom, gColourBottom, gColourTop,
+                            gColourTop);
+    }
+    else
+    {
+        gColourBottom.alpha = 255;
+        gColourTop.alpha = 255;
+        gColourTop.red = CTimeCycle::GetSkyTopRed();
+        gColourTop.green = CTimeCycle::GetSkyTopGreen();
+        gColourTop.blue = CTimeCycle::GetSkyTopBlue();
+        gColourBottom.red = CTimeCycle::GetSkyBottomRed();
+        gColourBottom.green = CTimeCycle::GetSkyBottomGreen();
+        gColourBottom.blue = CTimeCycle::GetSkyBottomBlue();
+
+        if (y == 1)
+        {
+            CSprite2d::DrawRect(CRect(0.0f, -RsGlobal.screenHeight, RsGlobal.screenWidth,
+                                      gHorZ + 4.0f < RsGlobal.screenWidth ? gHorZ + 4.0f : RsGlobal.screenWidth),
+                                gColourBottom, gColourBottom, gColourTop, gColourTop);
+        }
+        else
+        {
+            CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth,
+                                      gHorZ + 4.0f < RsGlobal.screenWidth ? gHorZ + 4.0f : RsGlobal.screenWidth),
+                                gColourBottom, gColourBottom, gColourTop, gColourTop);
+        }
+
+        gColourTop.red = CTimeCycle::GetFogRed();
+        gColourTop.green = CTimeCycle::GetFogGreen();
+        gColourTop.blue = CTimeCycle::GetFogBlue();
+        gColourBottom.red = CTimeCycle::GetFogRed();
+        gColourBottom.green = CTimeCycle::GetFogGreen();
+        gColourBottom.blue = CTimeCycle::GetFogBlue();
+    }
+
+    DefinedState();
+
+    RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
+    Scene.camera->fogPlane = CTimeCycle::GetFogStart();
+
+    CMovingThings::Render_BeforeClouds();
+
+    CClouds::Render();
+
+    CRenderer::RenderRoads();
+
+    CCoronas::RenderReflections();
+
+    DefinedState();
+
+    RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
+    Scene.camera->fogPlane = CTimeCycle::GetFogStart();
+
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
+    RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)RWRGBALONG(CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(),
+                                                               CTimeCycle::GetFogBlue(), 255));
+
+    CRenderer::RenderEverythingBarRoads();
+
+    DefinedState();
+
+    CWaterLevel::RenderWater();
+
+    float gDegreeShadowZBufferFix;
+    float smallestZUnit;
+    {
+        float shadowZ;
+        float clipNearOld = RwCameraGetNearClipPlane(Scene.camera);
+        float clipFarOld = RwCameraGetFarClipPlane(Scene.camera);
+
+        float z = TheCamera.Cams[TheCamera.ActiveCam].Front.z;
+        if (z > 0.0f)
+            shadowZ = 0.0f;
+        else
+            shadowZ = z * 8.940697e-8f;
+
+        float n = (clipFarOld - clipNearOld) * (shadowZ + 1.1920929e-7f);
+        RwCameraSetNearClipPlane(Scene.camera, clipNearOld + n);
+        RwCameraSetFarClipPlane(Scene.camera, clipFarOld + n);
+
+        CShadows::UpdateStaticShadows();
+        if (!CMirrors::bRenderingReflection)
+        {
+            CShadows::RenderStaticShadows(true);
+            CShadows::RenderStaticShadows(false);
+        }
+        if (!CMirrors::bRenderingReflection)
+        {
+            CShadows::RenderStoredShadows(false);
+            CShadows::RenderStoredShadows(true);
+        }
+
+        RwCameraSetNearClipPlane(Scene.camera, clipNearOld);
+        RwCameraSetFarClipPlane(Scene.camera, clipFarOld);
+    }
+
+    CBirds::Render();
+    CGlass::Render();
+    CWaterCannons::Render();
+    CSpecialFX::Render();
+    CRopes::Render();
+    CVehicleRecording::Render();
+
+    if (CHeli::GetNumberOfHeliSearchLights() || CTheScripts::GetNumberOfSearchLights())
+    {
+        CHeli::Pre_SearchLightCone();
+        CHeli::RenderAllHeliSearchLights();
+        CTheScripts::RenderAllSearchLights();
+        CHeli::Post_SearchLightCone();
+    }
+
+    CSkidmarks::Render();
+
+    CWeaponEffects::Render();
+    CPointLights::RenderFogEffect();
+    CMovingThings::Render();
+
+    g_fx.Render(TheCamera.m_pRwCamera, false);
+
+    RwCameraEndUpdate(Scene.camera);
+
+    RpWorldRemoveCamera(Scene.world, Scene.camera);
+
+    Scene.camera = SaveCamera;
+
+    return camera;
+}
+
 char *GetLevelSplashScreen(int32 level)
 {
     static char *splashScreens[4] = {NULL, "splash1", "splash2", "splash3"};
@@ -493,7 +677,10 @@ void RenderScene(bool setCamPos)
         {
             CRenderer::RenderFadingInUnderwaterEntities();
 
-            if (!bUnderWater && CMirrors::TypeOfMirror != 3)
+            if (bUnderWater || CMirrors::TypeOfMirror == 3)
+            {
+            }
+            else
             {
                 RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
                 CWaterLevel::RenderWater();
@@ -501,7 +688,12 @@ void RenderScene(bool setCamPos)
             }
         }
 
-        if (CMirrors::TypeOfMirror != 3 || MobileSettings::Get(MS_CarReflections) == 3)
+        if (CMirrors::TypeOfMirror == 3)
+        {
+            if (MobileSettings::Get(MS_CarReflections) == 3)
+                CRenderer::RenderFadingInEntities();
+        }
+        else
             CRenderer::RenderFadingInEntities();
 
         g_breakMan.Render(false);
@@ -542,7 +734,7 @@ void RenderScene(bool setCamPos)
         if (MobileSettings::Get(MS_Visuals) == 3)
             CCoronas::RenderSunReflection();
 
-        if (!bUnderWater && CMirrors::TypeOfMirror != 3)
+        if (bUnderWater && CMirrors::TypeOfMirror != 3)
         {
             RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
             CWaterLevel::RenderWater();
@@ -683,6 +875,162 @@ bool pumpHack;
 extern "C" int skipFrame;
 int skipFrame;
 
+void Idle(void *param, bool firstFrame)
+{
+    if (bPendingPause)
+    {
+        gMobileMenu.InitForPause();
+        bPendingPause = false;
+    }
+
+    int res = MobileSettings::Get(MS_Resolution);
+    int desiredWidth =
+        OS_ScreenGetWidth() > 640 ? 640 + (MobileSettings::GetMaxResWidth() - 640) * res / 100 : OS_ScreenGetWidth();
+    int desiredHeight = OS_ScreenGetHeight() * desiredWidth / OS_ScreenGetWidth();
+
+    desiredWidth = (desiredWidth + 3) & ~3;
+    desiredHeight = (desiredHeight + 3) & ~3;
+
+    if (gMobileMenu.IsActive() || TheCamera.GetScreenFadeStatus() == 2)
+    {
+        desiredWidth = 0;
+        desiredHeight = 0;
+    }
+
+    emu_SetAltRenderTarget(desiredWidth, desiredHeight);
+
+    if (!pumpHack)
+        CTimer::Update();
+
+    CSprite2d::InitPerFrame();
+    CFont::InitPerFrame();
+
+    CPointLights::InitForFrame();
+
+    if (!pumpHack)
+        CGame::Process();
+
+    AudioEngine.Service();
+
+    SetLightsWithTimeOfDayColour(Scene.world);
+
+    if (param == NULL)
+        return;
+
+    {
+        CWidgetPlayerInfo *pWidgetPlayerInfo =
+            (CWidgetPlayerInfo *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_PLAYER_INFO);
+        if (pWidgetPlayerInfo && pWidgetPlayerInfo->PassesDisplayConditions() == true)
+            CTouchInterface::IsTouched(CTouchInterface::WIDGET_PLAYER_INFO, NULL, 1);
+    }
+
+    CTouchInterface::Update();
+
+    CCredits::Update();
+
+    if (desiredWidth)
+    {
+        if (!firstFrame)
+            RsCameraShowRaster(Scene.camera);
+
+        CMirrors::RenderReflections();
+
+        CRenderer::ConstructRenderList();
+
+        CRenderer::PreRender();
+        CWorld::ProcessPedsAfterPreRender();
+
+        g_realTimeShadowMan.Update();
+
+        CMirrors::BeforeMainRender();
+
+        if (CWeather::LightningFlash)
+        {
+            CTimeCycle::SetFogRed(255);
+            CTimeCycle::SetFogGreen(255);
+            CTimeCycle::SetFogBlue(255);
+            if (!DoRWStuffStartOfFrame_Horizon(0, 0, 0, 0, 0, 0, 0))
+                return;
+        }
+        else
+        {
+            if (DoRWStuffStartOfFrame_Horizon(0, 0, 0, 0, 0, 0, 0) != true)
+                return;
+        }
+
+        DefinedState();
+
+        RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
+        Scene.camera->fogPlane = CTimeCycle::GetFogStart();
+
+        CMirrors::RenderMirrorBuffer(false);
+
+        RenderScene(true);
+
+        CMirrors::RenderMirrorBuffer(true);
+
+        CVisibilityPlugins::RenderWeaponPedsForPC();
+        CVisibilityPlugins::ResetWeaponPedsForPC();
+
+        if (!pumpHack)
+            RenderEffects();
+
+        if ((TheCamera.GetBlurType() == 0 || TheCamera.GetBlurType() == 2) &&
+            TheCamera.m_ScreenReductionPercentage > 0.0f)
+            TheCamera.SetMotionBlurAlpha(150);
+
+        TheCamera.RenderMotionBlur();
+
+        Render2dStuff();
+    }
+    else
+    {
+        if (!firstFrame && !CLoadingScreen::IsActive())
+            RsCameraShowRaster(Scene.camera);
+
+        CDraw::CalculateAspectRatio();
+        float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
+        CameraSize(Scene.camera, NULL, ViewWindow, CDraw::GetAspectRatio());
+        CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
+        RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
+        if (!RsCameraBeginUpdate(Scene.camera))
+            return;
+    }
+
+    CMirrors::RenderReflBuffer(true);
+
+    RenderMenus();
+
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+    DoFade();
+
+    if (desiredWidth)
+    {
+        Render2dStuffAfterFade();
+        CCredits::Render();
+    }
+    else
+    {
+        CHud::DrawAfterFade();
+        emu_GammaSet(true);
+        CFont::RenderFontBuffer();
+        CCredits::Render();
+        emu_GammaSet(false);
+    }
+
+    CHID::FlushQueuedText();
+
+    if (FrontEndMenuManager.m_PrefsShowFPS)
+    {
+        DisplayFPS();
+        CFont::RenderFontBuffer();
+    }
+
+    DoRWStuffEndOfFrame(true);
+
+    CHID::CheckForInputChange();
+}
+
 void Pump_SwapBuffers()
 {
     if (CDraw::FadeValue && RwInitialized)
@@ -795,5 +1143,67 @@ RsEventStatus AppEventHandler(RsEvent event, void *param)
 
     default:
         return rsEVENTNOTPROCESSED;
+    }
+}
+
+void TemporaryFPSVisualization()
+{
+    static float FramesPerSecondCounter = 0.0f;
+    static float FramesPerSecond = 30.0f;
+    static Int32 FrameSamples = 0;
+
+    if (gMobileMenu.IsActive())
+        return;
+
+    if (displayFrameRate && CWorld::Players[0].pPed)
+    {
+        if (CTimer::GetTimeElapsedInMillisecondsNonClipped() != 0)
+        {
+            FramesPerSecondCounter += 50.0f / CTimer::ms_fTimeStepNonClipped;
+            FrameSamples++;
+            FramesPerSecond = FramesPerSecondCounter / FrameSamples + 0.05f;
+        }
+        else
+            FramesPerSecond = 0.0f;
+
+        if (FrameSamples > 30)
+        {
+            FrameSamples = 0;
+            FramesPerSecondCounter = 0.0f;
+        }
+
+        CFont::SetFontStyle(1);
+        CFont::SetBackground(false, false);
+        CFont::SetWrapx(RsGlobal.screenWidth / 640.0f * 640.0f);
+        CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.66);
+        CFont::SetOrientation(1);
+        CFont::SetProportional(true);
+        CFont::SetColor(CRGBA(255, 255, 0, 200));
+        CFont::SetDropColor(CRGBA(64, 64, 64, 255));
+        CFont::SetEdge(1);
+        CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+        {
+            char TempString[200];
+            char16 TempString16[200];
+
+            CFont::SetScale(0.77f);
+            CFont::SetOrientation(0);
+
+            sprintf(TempString, "FrameRate: %.1f", FramesPerSecond);
+            AsciiToGxtChar(TempString, TempString16);
+            CFont::PrintString(88.0f, RsGlobal.screenHeight - extraOffset - CFont::GetHeight(false) * 0.8f,
+                               TempString16);
+
+            CVector posn = FindPlayerCoors(-1);
+            sprintf(TempString, "Player: X:%4.0f Y:%4.0f Z:%.1f", posn.x, posn.y, posn.z);
+            AsciiToGxtChar(TempString, TempString16);
+            CFont::PrintString(RsGlobal.screenWidth * 0.5f,
+                               RsGlobal.screenHeight - extraOffset - CFont::GetHeight(false) * 0.8f, TempString16);
+
+            sprintf(TempString, "Version: %s", versionString);
+            AsciiToGxtChar(TempString, TempString16);
+            CFont::PrintString(RsGlobal.screenWidth - 88, RsGlobal.screenHeight - CFont::GetHeight(false) * 0.8f,
+                               TempString16);
+        }
     }
 }
