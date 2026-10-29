@@ -137,7 +137,11 @@ public:
     int8 m_nLastCommand;
     CTaskSimpleFight(CEntity *, int, uint32);
     virtual ~CTaskSimpleFight();  // vtable 0
-    static void Shutdown();
+    static void Shutdown()
+    {
+        m_sStrikeColData.m_pSphereArray = NULL;
+        m_sStrikeColModel.m_pColData = NULL;
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7

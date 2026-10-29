@@ -36,7 +36,7 @@ public:
     static Int32 SlowestTimeRecorded;
     static void Init();
     static void Update();
-    static void CleanUpForShutdown();
+    static void CleanUpForShutdown() { m_ListOfProcessedBuildings.Flush(); }
     static void AddCoverPoint(Int32 Type, CEntity *pEntity, CVector *pCoors, Int8 Usage, UInt8 CoverDir);
     static void RemoveCoverPointsForThisEntity(CEntity *pEntity);
     static void FindCoverPointsForThisBuilding(CBuilding *pBuilding);

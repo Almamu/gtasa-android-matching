@@ -94,6 +94,7 @@ public:
     static void Pre_SearchLightCone();
     static void Post_SearchLightCone();
     static void RenderAllHeliSearchLights();
+    static UInt32 GetNumberOfHeliSearchLights() { return NumberOfSearchLights; }
     static CHeli *GenerateHeli(CPed *pTargetPed, bool bNewsHeli);
     static bool TestSniperCollision(CVector *pStartCoors, CVector *pEndCoors);
     static void SwitchPoliceHelis(bool bSwitch);

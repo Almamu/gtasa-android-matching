@@ -12,6 +12,11 @@ class CCarCtrl
 {
 public:
     static void Init();
+    static void GenerateRandomCars();
+    static void RemoveDistantCars();
+    static void RemoveCarsIfThePoolGetsFull();
+    static void ReInit();
+    static void PruneVehiclesOfInterest();
     static int32 NumRandomCars;
     static int32 NumLawEnforcerCars;
     static int32 NumMissionCars;
