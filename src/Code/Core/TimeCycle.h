@@ -206,8 +206,8 @@ public:
     static Int16 GetShadowStrength() { return m_CurrentColours.m_nShadowStrength; }
     static Int16 GetLightShadowStrength() { return m_CurrentColours.m_nLightShadowStrength; }
     static Int16 GetPoleShadowStrength() { return m_CurrentColours.m_nPoleShadowStrength; }
-    static float GetFarClip();
-    static float GetFogStart();
+    static float GetFarClip() { return m_CurrentColours.m_fFarClip; }
+    static float GetFogStart() { return m_CurrentColours.m_fFogStart; }
     static float GetLightsOnGroundBrightness() { return m_CurrentColours.m_fLightsOnGroundBrightness / 10.0f; }
     static uint16 GetLowCloudsRed() { return m_CurrentColours.m_nLowCloudsRed; }
     static uint16 GetLowCloudsGreen() { return m_CurrentColours.m_nLowCloudsGreen; }
@@ -234,9 +234,9 @@ public:
     static UInt8 GetBelowHorizonGreyRed() { return m_BelowHorizonGrey.red; }
     static UInt8 GetBelowHorizonGreyGreen() { return m_BelowHorizonGrey.green; }
     static UInt8 GetBelowHorizonGreyBlue() { return m_BelowHorizonGrey.blue; }
-    static void SetFogRed(uint16 Fog);
-    static void SetFogGreen(uint16);
-    static void SetFogBlue(uint16 Fog);
+    static void SetFogRed(uint16 Fog) { m_CurrentColours.m_nSkyBottomRed = Fog; }
+    static void SetFogGreen(uint16 Fog) { m_CurrentColours.m_nSkyBottomGreen = Fog; }
+    static void SetFogBlue(uint16 Fog) { m_CurrentColours.m_nSkyBottomBlue = Fog; }
     static void StartExtraColour(Int32 ExtraColour, bool bFade);
     static void StopExtraColour(bool bFade);
     static void AddOne(CBox &bBox, Int16 farClip, Int32 index, float percentage, float range, float LODMult);
