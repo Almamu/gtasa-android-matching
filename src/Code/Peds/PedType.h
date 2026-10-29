@@ -61,8 +61,9 @@ class CAcquaintance
     uint32 m_nAcquaintances[5];
 public:
     // inline and empty: new CPedType[32] stores an array cookie but calls no constructor, and there are no
-    // out-of-line copies
-    CAcquaintance() {}
+    // out-of-line copies. Defaulted, not user-provided: CPed::CPed value-initialises m_acquaintances (zeroes it next
+    // to m_extractedVelocity) before copying its ped type's acquaintances
+    CAcquaintance() = default;
     CAcquaintance(const CAcquaintance &);
     ~CAcquaintance() {}
     CAcquaintance &operator=(const CAcquaintance &src)
