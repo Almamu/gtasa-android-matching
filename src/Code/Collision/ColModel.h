@@ -25,6 +25,8 @@ class CVector;
 
 class CBoundingBox
 {
+    // CWorld::TestSphereAgainstSectorList sets a local CColModel's box and sphere directly
+    friend class CWorld;
     CBox m_boxBound;
     CSphere m_sphereBound;
 public:

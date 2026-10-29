@@ -174,12 +174,13 @@ public:
             return &((RwFrame *)m_pRwObject->parent)->modelling;
         return NULL;
     }
-    // the DWARF records a local pRwMatrix in its inlined copies (CEscalator::Update)
+    // the DWARF records a local pRwMatrix in its inlined copies (CEscalator::Update); computed in place, not through
+    // GetRwMatrix (no inlined GetRwMatrix in its users: CWorld::Add only matches so)
     void UpdateRwMatrix()
     {
         if (m_pRwObject)
         {
-            RwMatrix *pRwMatrix = GetRwMatrix();
+            RwMatrix *pRwMatrix = &((RwFrame *)m_pRwObject->parent)->modelling;
             if (m_pMat)
                 m_pMat->UpdateRwMatrix(pRwMatrix);
             else
