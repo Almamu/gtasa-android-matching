@@ -17,6 +17,8 @@ class CAnimBlendSequence
     friend class CAnimBlendHierarchy;
     friend class CAnimBlendNode;
     friend class CAnimManager;
+    // CPed::GetWalkAnimSpeed reads the first key frame through m_pKeyFrames
+    friend class CPed;
 
 protected:
     union
