@@ -520,7 +520,12 @@ The DWARF and the line table are the closest thing to the source: `tools/locals.
 | Loop-invariant values (a rectangle's centre, say) are computed before a loop under the line of an earlier statement, and a local computing them before the loop allocates other registers. | This clang drops the line of what it hoists out of a loop, so the hoisted code shows the line before it. Write the expression inside the loop where it's used: `CHoldEffect::Draw`'s centre (`(left + right) * 0.5f`) is written at the loop's stores, though the line table puts it on line 80 with the radius. |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
-IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`.
+IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-print-funcs=MANGLED`. To find the
+optimisation pass that drops or reshapes something, pass `-mllvm -print-after-all -mllvm
+-filter-print-funcs=MANGLED` to `tools/cc.sh` with the source and follow the block across the dumps (loop passes
+print only their loop). To test what IR the original must have had, edit the `.ll` and compile it back with
+`tools/cc.sh --c f.ll f.o`, then `tools/funcdiff.py`: that runs the whole `-O2` pipeline again, so the edit has to
+survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s first comment).
 
 ## 5. Workarounds and exceptions
 

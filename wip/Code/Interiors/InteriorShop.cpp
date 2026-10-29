@@ -1,13 +1,18 @@
 // Work in progress, not built: Code/Interiors/InteriorShop.cpp, 9 of its 10 functions matching.
 // Compile with -Isrc/Code/Interiors to check it.
-// Left: Shop_FurnishAisles (ours 572 bytes, the original 600). In the original, case 0's loop keeps its
-// `height > 0` guard, folded with `i != width - 1` into one `or` (a flag hoisted out of the i loop, `orrs`). Ours
-// drops that guard: LLVM proves height > 0 from the early return. Shapes tried: the guard and the i check combined
-// with && / & / ||, a break, inside the loop; j from bottom to top; the early return as two ifs, on m_box, on width
-// only, or removed.
-// Wip sweep (batch 2): the original's early return (line 482) tests m_width >= 7 / m_depth >= 8 and its loop
-// still re-tests width > 0 (line 493) and hoists height <= 0, as if the early return gave LLVM no range; no shape
-// consistent with the DWARF (width/height declared before the early return, lines 479-480) found yet.
+// Left: Shop_FurnishAisles (ours 576 bytes, the original 600; idiff ratio 0.83). The last two AddGotoPt calls take
+// `left + i` (i is declared outside its loop, line 492): the original's `mov.w sb, #3` is that value on the path that
+// skips the loop, and `m_width - 3` (line 540) its exit value. Everything else lines up but case 0's test: the
+// original folds `height <= 0` (a flag hoisted out of the i loop) into `i == width - 1` with `orrs`; ours drops it.
+// Why (from -mllvm -print-after-all): SimplifyCFG (before GVN) merges case 0's test with its j loop's rotated guard
+// into `or (icmp eq), (xor G, true)`, InstCombine inverts G (one use) into `m_depth <u 8`, the early return's own
+// compare, and GVN folds it to false. Compiling our IR (`-S -emit-llvm`) with `%flag = xor i1 G, true` where G is
+// the guard cases 1 and 2 share, OR'd into case 0's test, gives 600 bytes (only r4/r5/r6 and the line-490 `top`
+// differ): the original's case 0 negates a compare that has other uses, or merges after GVN. Shapes tried without
+// a change (576 bytes): the early return as || / two ifs / on right/top / on m_box, an enclosing if (552, worse);
+// case 0 as != / < / !(==) / else / break, with braces or not, the loop on height / top - bottom / bottom..top, the
+// i test in the loop's condition or body (unswitched, worse), `height > 0` added to the if, `bottom + height` and
+// `left + width` for top and right.
 #include "Interior.h"
 #include "FurnitureManager.h"
 #include "../Core/General.h"
@@ -354,8 +359,8 @@ void Interior_c::Shop_FurnishAisles()
         }
     }
 
-    AddGotoPt(right, bottom - 1, 0.5f, -0.5f);
-    AddGotoPt(right, top, 0.5f, 0.5f);
+    AddGotoPt(left + i, bottom - 1, 0.5f, -0.5f);
+    AddGotoPt(left + i, top, 0.5f, 0.5f);
 }
 
 void Interior_c::Shop_FurnishCeiling()
