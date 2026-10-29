@@ -12,7 +12,11 @@ class CAEPedWeaponAudioEntity : public CAEWeaponAudioEntity
     Bool8 m_bInitialised;
     CPed *m_pParentPed;
 public:
-    CAEPedWeaponAudioEntity();
+    CAEPedWeaponAudioEntity()
+        : m_bInitialised(false),
+          m_pParentPed(NULL)
+    {
+    }
     ~CAEPedWeaponAudioEntity() {}
     void AddAudioEvent(tAudioEvent AudioEvent);
     void Initialise(CEntity *pPed);

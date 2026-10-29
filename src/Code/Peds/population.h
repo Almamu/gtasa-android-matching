@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../FrontEnd/MobileSettings.h"
+
 #include "../Core/Game.h"
 #include "../Core/dma.h"
 #include "PedType.h"
@@ -13,7 +15,16 @@ class CPed;
 class CVector;
 class CVehicle;
 
-float GetDriverViewMult();
+// inline: no out-of-line copy; CPed::Render inlines it. The body is from that copy
+inline float GetDriverViewMult()
+{
+    float fMult = 1.0f;
+    if (MobileSettings::Get(MS_Visuals) == 1)
+        fMult = 0.83f;
+    if (MobileSettings::Get(MS_Visuals) == 0)
+        fMult = 0.65f;
+    return fMult;
+}
 
 class CLoadedCarGroup
 {
