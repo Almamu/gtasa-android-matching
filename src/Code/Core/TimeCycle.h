@@ -215,10 +215,10 @@ public:
     static uint16 GetFluffyCloudsBottomRed() { return m_CurrentColours.m_nFluffyCloudsBottomRed; }
     static uint16 GetFluffyCloudsBottomGreen() { return m_CurrentColours.m_nFluffyCloudsBottomGreen; }
     static uint16 GetFluffyCloudsBottomBlue() { return m_CurrentColours.m_nFluffyCloudsBottomBlue; }
-    static float GetWaterRed();
-    static float GetWaterGreen();
-    static float GetWaterBlue();
-    static float GetWaterAlpha();
+    static float GetWaterRed() { return m_CurrentColours.m_fWaterRed; }
+    static float GetWaterGreen() { return m_CurrentColours.m_fWaterGreen; }
+    static float GetWaterBlue() { return m_CurrentColours.m_fWaterBlue; }
+    static float GetWaterAlpha() { return m_CurrentColours.m_fWaterAlpha; }
     static float GetPostFx1Red() { return m_CurrentColours.m_fPostFx1Red; }
     static float GetPostFx1Green() { return m_CurrentColours.m_fPostFx1Green; }
     static float GetPostFx1Blue() { return m_CurrentColours.m_fPostFx1Blue; }
