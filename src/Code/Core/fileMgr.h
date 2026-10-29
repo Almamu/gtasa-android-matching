@@ -44,7 +44,7 @@ public:
     static int32 CloseFile(u_native id);
     static void InitCdSystem();
     static void InitCd();
-    static int32 IsDVDDualLayer();
+    static int32 IsDVDDualLayer() { return ms_dualLayer; }
     static uint32 GetDVDLayer1Start();
     static int32 GetCdError();
     static const char *GetCdErrorString(int32 err);
@@ -57,6 +57,8 @@ public:
     // private in the DWARF, yet OSWOpenFile (a free function in FileMgr.cpp) reads ms_dirName; the DWARF has no
     // friend entries, so how the original allowed it is unconfirmed
     friend OSFileError OSWOpenFile(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType type);
+    // private in the DWARF, yet CStreaming::GetCdImageOffset reads ms_layerStart (friend unconfirmed, as above)
+    friend class CStreaming;
 private:
     static char ms_rootDirName[128];
     static char ms_dirName[128];

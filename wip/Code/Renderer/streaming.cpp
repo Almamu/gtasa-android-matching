@@ -1,0 +1,2908 @@
+// Waiting in wip/: first pass, 116 of 127 functions drafted (see `make report` for how many match; about 72 of the
+// drafted ones matched funcdiff at the end of the session, several more differ only in tail-call/branch encodings
+// to functions of this unit that move once the rest is in place). Left:
+// - Not drafted yet (the next session's work, the big ones last): IsCarModelNeededInCurrentZone,
+//   RemoveLoadedZoneModel, RemoveInappropriatePedModels, StreamOneNewCar, StreamPedsForInterior,
+//   FindMIPedSlotForInterior, StreamPedsIntoRandomSlots, RemoveDodgyPedsFromRandomSlots, StreamZoneModels (1992
+//   bytes), StreamZoneModels_Gangs (1996), StreamVehiclesAndPeds (2820). Clang emits a function where it's first
+//   referenced, so the layout (and which calls get inlined) only settles once they're all here.
+// - DeleteRwObjectsBehindCamera (2020 bytes) is a stand-in, not the original's logic: the original walks the
+//   sectors behind the camera from the camera's sector outwards (dirX/dirY, nStart/nEnd, direction locals), then the
+//   ones outside the frustum, calling the two *InSectorList helpers.
+// - ProcessEntitiesInSectorList (both): the original evaluates IsInCurrentArea without short-circuit (both compares,
+//   orr, cmp #1) and keeps the bStreamingDontDelete test apart from the bIsVisible/bDontStream one; ours merges them.
+// - RequestModel: the original's switch tests READING/BIGFILE first, and its NOTLOADED tail stores `flags` itself
+//   into m_flags (strb r4) rather than or-ing it in; not reproduced.
+// - GetDefaultCopCarModel: ours tests model 523 before 284 (the original tests 284 and bNoBikes first).
+// - SetModelIsDeletable / SetMissionDoesntRequireModel (and their inlined copies): the and/tst of m_flags are
+//   scheduled the other way round.
+// - The bigger ones (Update, ReInit, RemoveModel, ConvertBufferToObject, ProcessLoadingChannel, RequestModelStream,
+//   GetNextFileOnCd, LoadAllRequestedModels, DeleteLeastUsedEntityRwObject, LoadScene) are first drafts from the
+//   line table; check them with tools/idiff.py once the unit is complete.
+// - Names the DWARF doesn't have: the 0x20 streaming flag (loaded by LoadScene), model 7 (the anims wait for it),
+//   car group 29 (boats), special characters at 290; they're commented literals.
+#include "Streaming.h"
+#include "../../RWMBR/SDK/src/plcore/bastream.h"
+#include "../../RWMBR/SDK/src/plcore/rwstring.h"
+#include "../../RWMBR/SDK/src/plcore/babinary.h"
+#include "../../RWMBR/SDK/tool/dict/rtdict.h"
+#include "../Animation/AnimManager.h"
+#include "../Animation/CutsceneMgr.h"
+#include "../Buildings/IplStore.h"
+#include "../Collision/ColStore.h"
+#include "../Control/pathfind.h"
+#include "../Control/record.h"
+#include "../Control/script.h"
+#include "../Core/Camera.h"
+#include "../Core/Clock.h"
+#include "../Core/Debug.h"
+#include "../Core/Pad.h"
+#include "../FrontEnd/loadingscreen.h"
+#include "../Maths/Maths.h"
+#include "../ModelInfo/AtomicModelInfo.h"
+#include "../ModelInfo/ClumpModelInfo.h"
+#include "../ModelInfo/TimeModelInfo.h"
+#include "../ModelInfo/VehicleModelInfo.h"
+#include "../Core/Directory.h"
+#include "../Buildings/Building.h"
+#include "../Control/carctrl.h"
+#include "../Core/Dummy.h"
+#include "../Core/Entity.h"
+#include "../Core/Pools.h"
+#include "../Core/zones.h"
+#include "../FrontEnd/Radar.h"
+#include "../Objects/CutsceneObject.h"
+#include "../Objects/Object.h"
+#include "../Peds/copped.h"
+#include "../Peds/Ped.h"
+#include "../Peds/PlayerPed.h"
+#include "../Peds/PopCycle.h"
+#include "../Core/fileMgr.h"
+#include "../Core/FileLoader.h"
+#include "../Core/Game.h"
+#include "../Core/General.h"
+#include "../Core/Wanted.h"
+#include "../Core/KeyGen.h"
+#include "../Core/LoadMonitor.h"
+#include "../Core/PtrList.h"
+#include "../Core/Renderer.h"
+#include "../Core/Sector.h"
+#include "../Core/Timer.h"
+#include "../Core/World.h"
+#include "../Core/player.h"
+#include "../Vehicles/Vehicle.h"
+#include "../FrontEnd/MobileMenu.h"
+#include "../ModelInfo/ModelInfo.h"
+#include "../Peds/population.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../RwStuff/TxdStore.h"
+#include "../../OSWrapper/OS_BASE/OS/OSTime.h"
+#include "../../RWMBR/SDK/rq/RenderQueue.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// defined in eecdstream_osw.cpp
+extern char gCdImageNames[32][64];
+int32 CdStreamOpen(const char *pFilename, bool bLock);
+int32 CdStreamRead(int32 ch, void *pBuffer, uint32 posn, uint32 size);
+int32 CdStreamGetStatus(int32 ch);
+int32 CdStreamSync(int32 ch);
+int32 CdStreamGetLastPosn();
+
+// defined in ClumpLoad.cpp
+void RpClumpGtaCancelStream();
+
+// defined in ImplArrays.cpp
+void emu_ArraysShareResource(uint8 share);
+
+// defined in native.cpp
+extern bool modelForceColorAlpha;
+extern bool modelNightBoost;
+
+// defined in rpuvanim.cpp
+extern RtDictSchema _rpUVAnimDictSchema;
+
+// defined in batexdb_runtime.cpp
+class TextureDatabaseRuntime
+{
+public:
+    static void UpdateStreaming(float delta, bool shouldFlush);
+};
+
+CStreamingInfo *CStreamingInfo::ms_pArrayBase;
+bool CStreaming::ms_disableStreaming;
+CStreamingInfo CStreaming::ms_aInfoForModel[26316];
+uint32 CStreaming::ms_imageOffsets[6];
+uint32 CStreaming::ms_imageSizes[6];
+uint32 CStreaming::ms_interiorImageOffsets[2];
+uint32 CStreaming::ms_imageSize;
+uint32 CStreaming::ms_lastImageRead;
+CStreamingInfo *CStreaming::ms_pStartLoadedList;
+CStreamingInfo *CStreaming::ms_pEndLoadedList;
+CStreamingInfo *CStreaming::ms_pStartRequestedList;
+CStreamingInfo *CStreaming::ms_pEndRequestedList;
+int32 CStreaming::ms_numModelsRequested;
+int32 CStreaming::ms_memoryUsed;
+uint32 CStreaming::ms_memoryAvailable = 25600000;
+bool CStreaming::ms_bEnableRequestListPurge;
+CLoadedCarGroup CStreaming::ms_vehiclesLoaded;
+int32 CStreaming::desiredNumVehiclesLoaded = 12;
+Int32 CStreaming::ms_currentZoneType;
+Int32 CStreaming::ms_pedsLoaded[8];
+Int32 CStreaming::ms_NextPedToLoadFromGroup[18];
+int32 CStreaming::ms_numPedsLoaded;
+int16 CStreaming::ms_loadedGangs;
+int16 CStreaming::ms_loadedGangCars;
+int32 CStreaming::ms_lastCullZone;
+int32 CStreaming::ms_numPriorityRequests;
+bool CStreaming::m_bStreamHarvesterModelsThisFrame;
+bool CStreaming::m_bHarvesterModelsRequested;
+int32 CStreaming::ms_oldSectorX;
+int32 CStreaming::ms_oldSectorY;
+int32 CStreaming::ms_channelError;
+int32 CStreaming::ms_bIsInitialised;
+CStreaming::StreamChannel CStreaming::ms_channel[2];
+int32 CStreaming::ms_streamingBufferSize;
+char *CStreaming::ms_pStreamingBuffer[2];
+bool CStreaming::ms_bLoadingBigModel;
+CStreamingFile CStreaming::ms_files[8];
+bool CStreaming::m_bBoatsNeeded;
+CDirectory *CStreaming::ms_pExtraObjectsDir;
+CLinkList<CEntity *> CStreaming::ms_rwObjectInstances;
+
+bool bLoadingScene;
+
+static bool bLoadVehiclesWhenLoadingScene = true;
+static RwStream gStreamingStream;
+static int32 gGta3ImageIndex;
+static bool gGenerateCopsOnBikes;
+static bool gDisableCopsOnBikes;
+static int32 gTimeBeforeChangeVehicles;
+static bool gbForceLayerRead;
+static CLink<CEntity *> *pCurrentRenderLink;
+static const int32 gCopCarList[5] = {599, 596, 597, 598, 523};
+static const int32 gCopList[5] = {283, 280, 281, 282, 284};
+static const int32 gAmbulanceList[4] = {-1, 416, 416, 416};
+static const int32 gMedicList[4] = {-1, 274, 276, 275};
+static const int32 gFireEngineList[4] = {-1, 407, 407, 407};
+static const int32 gFiremanList[4] = {-1, 277, 279, 278};
+static const int32 gCabDriverList[6] = {262, 261, 220, 234, 182, 206};
+
+void CStreamingInfo::Init()
+{
+    m_nextIndex = -1;
+    m_prevIndex = -1;
+    SetStatus(STREAMING_NOTLOADED);
+    m_nextModelOnCd = -1;
+    m_image = 0;
+    m_cdPosn = 0;
+    m_cdSize = 0;
+}
+
+void CStreamingInfo::AddToList(CStreamingInfo *pListHead)
+{
+    int32 thisIndex = this - ms_pArrayBase;
+    int32 headIndex = pListHead - ms_pArrayBase;
+
+    m_nextIndex = pListHead->m_nextIndex;
+    m_prevIndex = headIndex;
+    pListHead->m_nextIndex = thisIndex;
+    ms_pArrayBase[m_nextIndex].m_prevIndex = thisIndex;
+}
+
+void CStreamingInfo::RemoveFromList()
+{
+    ms_pArrayBase[m_nextIndex].m_prevIndex = m_prevIndex;
+    ms_pArrayBase[m_prevIndex].m_nextIndex = m_nextIndex;
+    m_nextIndex = -1;
+    m_prevIndex = -1;
+}
+
+CStreamingInfo *CStreamingInfo::GetNext()
+{
+    if (m_nextIndex == -1)
+        return NULL;
+    return &ms_pArrayBase[m_nextIndex];
+}
+
+CStreamingInfo *CStreamingInfo::GetPrev()
+{
+    if (m_prevIndex == -1)
+        return NULL;
+    return &ms_pArrayBase[m_prevIndex];
+}
+
+void CStreamingInfo::SetNext(CStreamingInfo *info)
+{
+    if (info == NULL)
+        m_nextIndex = -1;
+    else
+        m_nextIndex = info - ms_pArrayBase;
+}
+
+void CStreamingInfo::SetPrev(CStreamingInfo *info)
+{
+    if (info == NULL)
+        m_prevIndex = -1;
+    else
+        m_prevIndex = info - ms_pArrayBase;
+}
+
+bool CStreamingInfo::InList()
+{
+    return m_nextIndex != -1;
+}
+
+uint32 CStreamingInfo::GetCdPosn()
+{
+    return m_cdPosn + CStreaming::ms_files[m_image].m_lsn;
+}
+
+uint32 CStreamingInfo::GetCdSize()
+{
+    return m_cdSize;
+}
+
+bool CStreamingInfo::GetCdPosnAndSize(uint32 &posn, uint32 &size)
+{
+    if (m_cdSize == 0)
+        return false;
+    posn = GetCdPosn();
+    size = m_cdSize;
+    return true;
+}
+
+void CStreamingInfo::SetCdPosnAndSize(uint32 posn, uint32 size)
+{
+    m_cdPosn = posn;
+    m_cdSize = size;
+}
+
+const char *CStreaming::GetModelCDName(int32 index)
+{
+    static char name[64];
+    uint32 posn, size;
+
+    if (!ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
+        return "txd";
+    strcpy(name, gCdImageNames[posn >> 24]);
+    name[strlen(name) - 4] = '\0';
+    rwstrlwr(name);
+    return strchr(name, '\\') + 1;
+}
+
+bool CStreaming::IsInitialised()
+{
+    return ms_bIsInitialised != 0;
+}
+
+void CStreaming::InitImageList()
+{
+    for (int32 i = 0; i < 8; i++)
+    {
+        ms_files[i].m_name[0] = '\0';
+        ms_files[i].m_lsn = 0;
+    }
+
+    gGta3ImageIndex = AddImageToList("TEXDB\\GTA3.IMG", true);
+    AddImageToList("TEXDB\\GTA_INT.IMG", true);
+}
+
+int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles)
+{
+    for (int32 i = 0; i < 8; i++)
+    {
+        if (ms_files[i].m_name[0] == '\0')
+        {
+            strcpy(ms_files[i].m_name, pImageName);
+            ms_files[i].m_lsn = CdStreamOpen(pImageName, false);
+            ms_files[i].m_bRegister = bRegisterFiles;
+            return i;
+        }
+    }
+    return 0;
+}
+
+void CStreaming::Shutdown()
+{
+    CMemoryMgr::FreeAlign(ms_pStreamingBuffer[0]);
+    ms_streamingBufferSize = 0;
+    if (ms_pExtraObjectsDir)
+        delete ms_pExtraObjectsDir;
+}
+
+void CStreaming::ReInit()
+{
+    CTheScripts::StreamedScripts.ReInitialise();
+    FlushRequestList();
+    DeleteAllRwObjects();
+    RemoveAllUnusedModels();
+
+    for (int32 i = 0; i < 26316; i++)
+    {
+        if (ms_aInfoForModel[i].IsFlagSet(STREAMING_MISSION_REQUIRED))
+            SetMissionDoesntRequireModel(i);
+    }
+
+    for (int32 i = 0; i < 82; i++)
+        RemoveScript(i);
+
+    ms_disableStreaming = false;
+    ms_currentZoneType = -1;
+    m_bBoatsNeeded = false;
+
+    gGenerateCopsOnBikes = false;
+    gDisableCopsOnBikes = false;
+    gTimeBeforeChangeVehicles = 0;
+
+    for (int32 i = 290; i < 300; i++)
+    {
+        RemoveModel(i);
+        CModelInfo::GetModelInfo(i)->SetModelName("");
+    }
+    for (int32 i = 384; i < 394; i++)
+    {
+        RemoveModel(i);
+        CModelInfo::GetModelInfo(i)->SetModelName("");
+    }
+    for (int32 i = 300; i < 320; i++)
+    {
+        RemoveModel(i);
+        CModelInfo::GetModelInfo(i)->SetModelName("");
+    }
+}
+
+void CStreaming::UpdateMemoryUsed()
+{
+}
+
+void CStreaming::Update()
+{
+    static double lastTime;
+    bool bOnSubway;
+    float height;
+
+    g_LoadMonitor.SetTimeForThisFrame(eNumStreamingRequests, ms_numModelsRequested);
+
+    {
+        double curTime = OS_TimeAccurate();
+        float delta = curTime - lastTime;
+        lastTime = curTime;
+        const bool shouldFlush = gMobileMenu.IsActive() && !gMobileMenu.isMapMode;
+        TextureDatabaseRuntime::UpdateStreaming(delta < 0.1f ? delta : 0.1f, shouldFlush);
+    }
+
+    if (CTimer::m_UserPause || CTimer::m_CodePause)
+        return;
+
+    height = TheCamera.GetPosition().z - TheCamera.CalculateGroundHeight(0);
+
+    if (!CRenderer::IsLoadingPriority() && !ms_disableStreaming)
+    {
+        if (height < 50.0f || CWorld::Players[0].pRemoteVehicle)
+        {
+            if (CRenderer::ms_bRenderOutsideTunnels)
+                AddModelsToRequestList(TheCamera.GetPosition(), 0);
+        }
+        else if (CGame::currArea == 0)
+            AddLodsToRequestList(TheCamera.GetPosition(), 0);
+    }
+
+    if ((CTimer::m_FrameCounter & 127) == 106)
+    {
+        m_bBoatsNeeded = false;
+        if (TheCamera.GetPosition().z < 500.0f)
+            m_bBoatsNeeded = ThePaths.IsWaterNodeNearby(TheCamera.GetPosition(), 80.0f);
+    }
+
+    if (!ms_disableStreaming)
+    {
+        if (height < 50.0f && !CCutsceneMgr::IsCutsceneProcessing() && CGame::currArea == 0)
+        {
+            StreamVehiclesAndPeds_Always(FindPlayerCoors(-1));
+            if (!IsVeryBusy())
+            {
+                StreamVehiclesAndPeds();
+                StreamZoneModels(FindPlayerCoors(-1));
+            }
+        }
+    }
+
+    LoadRequestedModels();
+
+    const CVector playerPosn = FindPlayerCoors(-1);
+
+    if (CWorld::Players[0].pRemoteVehicle)
+    {
+        CColStore::AddCollisionNeededAtPosn(playerPosn);
+        CColStore::LoadCollision(CWorld::Players[0].pRemoteVehicle->GetPosition(), false);
+        CColStore::EnsureCollisionIsInMemory(CWorld::Players[0].pRemoteVehicle->GetPosition());
+        CIplStore::AddIplsNeededAtPosn(playerPosn);
+        CIplStore::LoadIpls(CWorld::Players[0].pRemoteVehicle->GetPosition(), false);
+        CIplStore::EnsureIplsAreInMemory(CWorld::Players[0].pRemoteVehicle->GetPosition());
+    }
+    else
+    {
+        CColStore::LoadCollision(playerPosn, false);
+        CColStore::EnsureCollisionIsInMemory(playerPosn);
+        CIplStore::LoadIpls(playerPosn, false);
+        CIplStore::EnsureIplsAreInMemory(playerPosn);
+    }
+
+    if (ms_bEnableRequestListPurge)
+        PurgeRequestList();
+}
+
+void CStreaming::PurgeRequestList()
+{
+    CStreamingInfo *pToDelete;
+    CStreamingInfo *pPrev;
+
+    pToDelete = ms_pEndRequestedList->GetPrev();
+    while (pToDelete != ms_pStartRequestedList)
+    {
+        pPrev = pToDelete->GetPrev();
+        if (!pToDelete->IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY |
+                                  STREAMING_PRIORITY_REQUEST))
+            RemoveModel(pToDelete - ms_aInfoForModel);
+        pToDelete = pPrev;
+    }
+}
+
+bool CStreaming::IsVeryBusy()
+{
+    return CRenderer::IsLoadingPriority() || ms_numModelsRequested > 5;
+}
+
+void CStreaming::UpdateForAnimViewer()
+{
+    AddModelsToRequestList(CVector(0.0f, 0.0f, 0.0f), 0);
+    LoadRequestedModels();
+    sprintf(gString, "Requested %d, memory size %dK\n", ms_numModelsRequested, 2 * ms_memoryUsed);
+}
+
+void CStreaming::RetryLoadFile(int32 ch)
+{
+    int32 cdStreamStatus;
+
+    CPad::StopPadsShaking();
+
+    if (ms_channelError != -1)
+        CLoadingScreen::Pause();
+
+    while (ms_channelError != -1)
+    {
+        switch (ms_channel[ch].status)
+        {
+        case STATUS_ERROR:
+            ms_channel[ch].attempts++;
+            cdStreamStatus = CdStreamGetStatus(ch);
+            if (cdStreamStatus == 250)
+                break;
+            if (cdStreamStatus == 255)
+            {
+                cdStreamStatus = CdStreamGetStatus(ch);
+                if (cdStreamStatus == 255)
+                    break;
+            }
+        case STATUS_IDLE:
+            CdStreamRead(ch, ms_pStreamingBuffer[ch], ms_channel[ch].loadStart, ms_channel[ch].loadSize);
+            ms_channel[ch].status = STATUS_LOADING;
+            ms_channel[ch].loadTime = -600;
+            break;
+        case STATUS_LOADING:
+            if (ProcessLoadingChannel(ch))
+            {
+                if (ms_channel[ch].status == STATUS_LOADING_LARGEFILE)
+                    ProcessLoadingChannel(ch);
+                ms_channelError = -1;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    CLoadingScreen::Continue();
+}
+
+int32 CStreaming::GetDiscInDrive()
+{
+    int32 status = CdStreamGetStatus(0);
+
+    if (ms_channel[0].status == STATUS_LOADING)
+    {
+        CdStreamSync(0);
+        ProcessLoadingChannel(0);
+        if (ms_channel[0].status == STATUS_LOADING_LARGEFILE)
+            ProcessLoadingChannel(0);
+    }
+
+    if (status != 0)
+        return -1;
+
+    CdStreamRead(0, ms_pStreamingBuffer[0], 0, 1);
+    return 0;
+}
+
+void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
+{
+    float MinX, MinY, MaxX, MaxY;
+    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nDistX, nDistY;
+    Int32 LoopX, LoopY;
+    float radius;
+
+    radius = CGame::currArea != 0 ? 40.0f : 80.0f;
+
+    MinX = posn.x - radius;
+    MaxX = posn.x + radius;
+    MinY = posn.y - radius;
+    MaxY = posn.y + radius;
+
+    int32 visAreaSector = radius / 50.0f;
+
+    nMiddleX = CMaths::Floor(posn.x / 50.0f + 60.0f);
+    nMiddleY = CMaths::Floor(posn.y / 50.0f + 60.0f);
+    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
+    nLeft = nLeft > 0 ? nLeft : 0;
+    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
+    nBottom = nBottom > 0 ? nBottom : 0;
+    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
+    nRight = nRight < 119 ? nRight : 119;
+    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
+    nTop = nTop < 119 ? nTop : 119;
+
+    CWorld::AdvanceCurrentScanCode();
+
+    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    {
+        nDistY = LoopY - nMiddleY;
+        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        {
+            CSector &sector = CWorld::GetSector(LoopX, LoopY);
+            CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
+            nDistX = LoopX - nMiddleX;
+            if (nDistX * nDistX + nDistY * nDistY <= (visAreaSector - 1) * (visAreaSector - 1))
+            {
+                ProcessEntitiesInSectorList(sector.GetOverlapBuildingPtrList(), reqFlag);
+                ProcessEntitiesInSectorList(rsector.GetOverlapObjectPtrList(), reqFlag);
+                ProcessEntitiesInSectorList(sector.GetOverlapDummyPtrList(), reqFlag);
+            }
+            else if (nDistX * nDistX + nDistY * nDistY <= (visAreaSector + 2) * (visAreaSector + 2))
+            {
+                ProcessEntitiesInSectorList(sector.GetOverlapBuildingPtrList(), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
+                                            radius, reqFlag);
+                ProcessEntitiesInSectorList(rsector.GetOverlapObjectPtrList(), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
+                                            radius, reqFlag);
+                ProcessEntitiesInSectorList(sector.GetOverlapDummyPtrList(), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
+                                            radius, reqFlag);
+            }
+        }
+    }
+}
+
+void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, float CenterX, float CenterY, float MinX, float MinY,
+                                             float MaxX, float MaxY, float radius, uint32 reqFlag)
+{
+    float DistanceSqr;
+    CBaseModelInfo *pModelInfo;
+    CTimeInfo *pTimeInfo;
+    float maxDist;
+    float radiusSqr = radius * radius;
+
+    CPtrNode *pNode = list.GetHeadPtr();
+
+    while (pNode)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
+            continue;
+        pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+        if (HasModelLoaded(pEntity->GetModelIndex()))
+            continue;
+        if (pEntity->m_nFlags.bStreamingDontDelete)
+            continue;
+        if (pEntity->m_nFlags.bIsVisible && !pEntity->m_nFlags.bDontStream && pEntity->IsInCurrentArea())
+        {
+            pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+            pTimeInfo = pModelInfo->GetTimeInfo();
+            if (pTimeInfo && !CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()))
+                continue;
+
+            maxDist = CMaths::Min(radiusSqr, pModelInfo->GetLodDistance() * pModelInfo->GetLodDistance());
+
+            if (pEntity->GetPosition().x > MinX && pEntity->GetPosition().x < MaxX && pEntity->GetPosition().y > MinY &&
+                pEntity->GetPosition().y < MaxY)
+            {
+                DistanceSqr = (CenterX - pEntity->GetPosition().x) * (CenterX - pEntity->GetPosition().x) +
+                              (CenterY - pEntity->GetPosition().y) * (CenterY - pEntity->GetPosition().y);
+                if (DistanceSqr < maxDist)
+                {
+                    if (pModelInfo->GetRwObject() && !pEntity->GetRwObject())
+                        pEntity->CreateRwObject();
+                    RequestModel(pEntity->GetModelIndex(), reqFlag);
+                }
+            }
+        }
+    }
+}
+
+void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag)
+{
+    CBaseModelInfo *pModelInfo;
+    CTimeInfo *pTimeInfo;
+
+    CPtrNode *pNode = list.GetHeadPtr();
+
+    while (pNode)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
+            continue;
+        pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+        if (HasModelLoaded(pEntity->GetModelIndex()))
+            continue;
+        if (pEntity->m_nFlags.bStreamingDontDelete)
+            continue;
+        if (pEntity->m_nFlags.bIsVisible && !pEntity->m_nFlags.bDontStream && pEntity->IsInCurrentArea())
+        {
+            pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+            pTimeInfo = pModelInfo->GetTimeInfo();
+            if (pTimeInfo && !CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()))
+                continue;
+
+            if (pModelInfo->GetRwObject() && !pEntity->GetRwObject())
+                pEntity->CreateRwObject();
+            RequestModel(pEntity->GetModelIndex(), reqFlag);
+        }
+    }
+}
+
+void CStreaming::AddLodsToRequestList(const CVector &posn, uint32 reqFlag)
+{
+    float MinX, MinY, MaxX, MaxY;
+    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nDistX, nDistY;
+    Int32 LoopX, LoopY;
+    float radius = CRenderer::ms_fFarClipPlane;
+
+    MinX = posn.x - radius;
+    MaxX = radius + posn.x;
+    MinY = posn.y - radius;
+    MaxY = radius + posn.y;
+
+    int32 visAreaSector;
+
+    nLeft = MinX / 200.0f + 15.0f;
+    nLeft = nLeft > 0 ? nLeft : 0;
+    nBottom = MinY / 200.0f + 15.0f;
+    nBottom = nBottom > 0 ? nBottom : 0;
+    nRight = MaxX / 200.0f + 15.0f;
+    nRight = nRight < 29 ? nRight : 29;
+    nTop = MaxY / 200.0f + 15.0f;
+    nTop = nTop < 29 ? nTop : 29;
+
+    CWorld::AdvanceCurrentScanCode();
+
+    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    {
+        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        {
+            ProcessEntitiesInSectorList(CWorld::GetLodPtrList(LoopX, LoopY), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
+                                        radius, reqFlag);
+        }
+    }
+}
+
+void CStreaming::InstanceLoadedModels(const CVector &posn)
+{
+    float MinX, MinY, MaxX, MaxY;
+    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY;
+    Int32 LoopX, LoopY;
+    float radius;
+
+    radius = CGame::currArea != 0 ? 40.0f : 80.0f;
+
+    MinX = posn.x - radius;
+    MaxX = posn.x + radius;
+    MinY = posn.y - radius;
+    MaxY = posn.y + radius;
+
+    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
+    nLeft = nLeft > 0 ? nLeft : 0;
+    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
+    nBottom = nBottom > 0 ? nBottom : 0;
+    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
+    nRight = nRight < 119 ? nRight : 119;
+    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
+    nTop = nTop < 119 ? nTop : 119;
+
+    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    {
+        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        {
+            CSector &sector = CWorld::GetSector(LoopX, LoopY);
+            CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
+            InstanceLoadedModelsInSectorList(sector.GetOverlapBuildingPtrList());
+            InstanceLoadedModelsInSectorList(rsector.GetOverlapObjectPtrList());
+            InstanceLoadedModelsInSectorList(sector.GetOverlapDummyPtrList());
+        }
+    }
+}
+
+void CStreaming::InstanceLoadedModelsInSectorList(CPtrList &list)
+{
+    CPtrNode *pNode = list.GetHeadPtr();
+
+    while (pNode)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (pEntity->IsInCurrentArea() && !pEntity->GetRwObject())
+            pEntity->CreateRwObject();
+    }
+}
+
+bool CStreaming::IsObjectInCdImage(int32 index)
+{
+    uint32 posn, size;
+    return ms_aInfoForModel[index].GetCdPosnAndSize(posn, size);
+}
+
+void CStreaming::RequestModel(int32 index, int32 flags)
+{
+    if (ms_aInfoForModel[index].GetStatus() == STREAMING_INCHANNEL)
+    {
+        if ((flags & STREAMING_PRIORITY_REQUEST) && !ms_aInfoForModel[index].IsFlagSet(STREAMING_PRIORITY_REQUEST))
+        {
+            ms_numPriorityRequests++;
+            ms_aInfoForModel[index].SetFlag(STREAMING_PRIORITY_REQUEST);
+        }
+    }
+    else if (ms_aInfoForModel[index].GetStatus() != STREAMING_NOTLOADED)
+        flags &= ~STREAMING_PRIORITY_REQUEST;
+
+    ms_aInfoForModel[index].SetFlag(flags);
+
+    switch (ms_aInfoForModel[index].GetStatus())
+    {
+    case STREAMING_LOADED:
+        if (ms_aInfoForModel[index].InList())
+        {
+            ms_aInfoForModel[index].RemoveFromList();
+            if (index >= RESOURCE_ID_TXD || (CModelInfo::GetModelInfo(index)->GetModelType() != MI_TYPE_PED &&
+                                             CModelInfo::GetModelInfo(index)->GetModelType() != MI_TYPE_VEHICLE))
+            {
+                if (!ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                    ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
+            }
+        }
+        break;
+    case STREAMING_INCHANNEL:
+    case STREAMING_READING:
+    case STREAMING_BIGFILE:
+        break;
+    case STREAMING_NOTLOADED:
+        if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL)
+        {
+            ms_aInfoForModel[index].SetStatus(STREAMING_LOADED);
+            break;
+        }
+        if (index < RESOURCE_ID_TXD)
+        {
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+            int32 animFileIndex = pModelInfo->GetAnimFileIndex();
+            if (animFileIndex != -1)
+                RequestAnimations(animFileIndex, STREAMING_KEEP_IN_MEMORY);
+        }
+        ms_aInfoForModel[index].AddToList(ms_pStartRequestedList);
+        ms_numModelsRequested++;
+        if (flags & STREAMING_PRIORITY_REQUEST)
+            ms_numPriorityRequests++;
+        ms_aInfoForModel[index].SetStatus(STREAMING_INCHANNEL);
+        break;
+    }
+}
+
+void CStreaming::RemoveModel(int32 index)
+{
+    if (ms_aInfoForModel[index].GetStatus() == STREAMING_NOTLOADED)
+        return;
+
+    if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
+    {
+        if (index < RESOURCE_ID_TXD)
+        {
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+            pModelInfo->DeleteRwObject();
+            if (pModelInfo->GetModelType() == MI_TYPE_PED)
+            {
+                for (int32 i = 0; i < 8; i++)
+                {
+                    if (ms_pedsLoaded[i] == index)
+                    {
+                        ms_pedsLoaded[i] = -1;
+                        ms_numPedsLoaded--;
+                    }
+                }
+            }
+            else if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
+                RemoveCarModel(index);
+        }
+        else if (index < RESOURCE_ID_COL)
+            CTxdStore::RemoveTxd(index - RESOURCE_ID_TXD);
+        else if (index < RESOURCE_ID_IPL)
+            CColStore::RemoveCol(index - RESOURCE_ID_COL);
+        else if (index < RESOURCE_ID_DAT)
+            CIplStore::RemoveIpl(index - RESOURCE_ID_IPL);
+        else if (index < RESOURCE_ID_IFP)
+            ThePaths.UnLoadPathFindData(index - RESOURCE_ID_DAT);
+        else if (index < RESOURCE_ID_RRR)
+            CAnimManager::RemoveAnimBlock(index - RESOURCE_ID_IFP);
+        else if (index < RESOURCE_ID_SCM)
+        {
+        }
+        else
+            CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(index - RESOURCE_ID_SCM);
+
+        ms_memoryUsed -= ms_aInfoForModel[index].GetCdSize() * 2048;
+    }
+
+    if (ms_aInfoForModel[index].InList())
+    {
+        if (ms_aInfoForModel[index].GetStatus() == STREAMING_INCHANNEL)
+        {
+            ms_numModelsRequested--;
+            if (ms_aInfoForModel[index].IsFlagSet(STREAMING_PRIORITY_REQUEST))
+            {
+                ms_aInfoForModel[index].ClearFlag(STREAMING_PRIORITY_REQUEST);
+                ms_numPriorityRequests--;
+            }
+        }
+        ms_aInfoForModel[index].RemoveFromList();
+    }
+    else if (ms_aInfoForModel[index].GetStatus() == STREAMING_READING)
+    {
+        for (int32 i = 0; i < 16; i++)
+        {
+            if (ms_channel[0].currentLoading[i] == index)
+                ms_channel[0].currentLoading[i] = -1;
+            if (ms_channel[1].currentLoading[i] == index)
+                ms_channel[1].currentLoading[i] = -1;
+        }
+    }
+
+    if (ms_aInfoForModel[index].GetStatus() == STREAMING_BIGFILE)
+    {
+        if (index < RESOURCE_ID_TXD)
+            RpClumpGtaCancelStream();
+        else if (index < RESOURCE_ID_COL)
+            CTxdStore::RemoveTxd(index - RESOURCE_ID_TXD);
+        else if (index < RESOURCE_ID_IPL)
+            CColStore::RemoveCol(index - RESOURCE_ID_COL);
+        else if (index < RESOURCE_ID_DAT)
+            CIplStore::RemoveIpl(index - RESOURCE_ID_IPL);
+        else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+            CAnimManager::RemoveAnimBlock(index - RESOURCE_ID_IFP);
+        else if (index >= RESOURCE_ID_SCM)
+            CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(index - RESOURCE_ID_SCM);
+    }
+
+    ms_aInfoForModel[index].SetStatus(STREAMING_NOTLOADED);
+}
+
+void CStreaming::RequestVehicleUpgrade(int32 modelId, int32 flags)
+{
+    RequestModel(modelId, flags);
+
+    int32 otherModelId = CVehicleModelInfo::ms_linkedUpgrades.FindOtherUpgrade(modelId);
+    if (otherModelId != -1)
+        RequestModel(otherModelId, flags);
+}
+
+bool CStreaming::HasVehicleUpgradeLoaded(int32 modelId)
+{
+    if (ms_aInfoForModel[modelId].GetStatus() != STREAMING_LOADED)
+        return false;
+
+    int32 otherModelId = CVehicleModelInfo::ms_linkedUpgrades.FindOtherUpgrade(modelId);
+    if (otherModelId == -1)
+        return true;
+    return HasModelLoaded(otherModelId);
+}
+
+bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
+{
+    CBaseModelInfo *pModelInfo;
+    CStreamingInfo *pHasLoaded = &ms_aInfoForModel[index];
+    RwMemory memInfo;
+    int32 size;
+    bool fail, rt;
+
+    memInfo.start = (RwUInt8 *)pBuffer;
+    size = pHasLoaded->GetCdSize() * 2048;
+    memInfo.length = size;
+
+    RwStream *pStream = _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
+
+    if (index < RESOURCE_ID_TXD)
+    {
+        pModelInfo = CModelInfo::GetModelInfo(index);
+        int32 animBlockIndex = pModelInfo->GetAnimFileIndex();
+
+        modelNightBoost = index == 16757 || index == 17003 || index == 17198;
+        modelForceColorAlpha = index == 13675;
+
+        if (animBlockIndex != -1)
+        {
+            if (!CAnimManager::GetAnimationBlock(animBlockIndex)->m_loaded)
+            {
+                RemoveModel(index);
+                RequestModel(index, pHasLoaded->GetFlags());
+                RwStreamClose(pStream, &memInfo);
+                return false;
+            }
+            CAnimManager::AddAnimBlockRef(animBlockIndex);
+        }
+
+        CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary(), GetModelCDName(index));
+
+        if (pModelInfo->GetRwModelType() == rpATOMIC)
+        {
+            RtDict *pUVDict = NULL;
+            RwChunkHeaderInfo chunkHeader;
+
+            RwStreamReadChunkHeaderInfo(pStream, &chunkHeader);
+            if (chunkHeader.type == rwID_UVANIMDICT)
+            {
+                pUVDict = RtDictSchemaStreamReadDict(&_rpUVAnimDictSchema, pStream);
+                RtDictSchemaSetCurrentDict(&_rpUVAnimDictSchema, pUVDict);
+            }
+            else
+            {
+                RwStreamClose(pStream, &memInfo);
+                RwStream *pStream =
+                    _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
+            }
+            rt = CFileLoader::LoadAtomicFile(pStream, index);
+            if (pUVDict)
+                RtDictDestroy(pUVDict);
+        }
+        else
+        {
+            if (pModelInfo->GetModelType() == MI_TYPE_PED)
+            {
+            }
+            rt = CFileLoader::LoadClumpFile(pStream, index);
+        }
+
+        if (ms_aInfoForModel[index].GetStatus() != STREAMING_BIGFILE)
+        {
+            if (animBlockIndex != -1)
+                CAnimManager::RemoveAnimBlockRefWithoutDelete(animBlockIndex);
+            if (rt == true && pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
+                AddToLoadedVehiclesList(index);
+        }
+
+        if (!rt)
+        {
+            RemoveModel(index);
+            RequestModel(index, pHasLoaded->GetFlags());
+            RwStreamClose(pStream, &memInfo);
+            return false;
+        }
+    }
+    else if (index >= RESOURCE_ID_COL && index < RESOURCE_ID_IPL)
+    {
+        if (!CColStore::LoadCol(index - RESOURCE_ID_COL, (uint8 *)pBuffer, size))
+        {
+            RemoveModel(index);
+            RequestModel(index, pHasLoaded->GetFlags());
+            RwStreamClose(pStream, &memInfo);
+            return false;
+        }
+    }
+    else if (index >= RESOURCE_ID_IPL && index < RESOURCE_ID_DAT)
+    {
+        if (!CIplStore::LoadIpl(index - RESOURCE_ID_IPL, (uint8 *)pBuffer, size))
+        {
+            RemoveModel(index);
+            RequestModel(index, pHasLoaded->GetFlags());
+            RwStreamClose(pStream, &memInfo);
+            return false;
+        }
+    }
+    else if (index >= RESOURCE_ID_DAT && index < RESOURCE_ID_IFP)
+    {
+        ThePaths.LoadPathFindData(pStream, index - RESOURCE_ID_DAT);
+    }
+    else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+    {
+        if (!pHasLoaded->IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY) &&
+            !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP))
+        {
+            RemoveModel(index);
+            RwStreamClose(pStream, &memInfo);
+            return false;
+        }
+        CAnimManager::LoadAnimFile(pStream, true, NULL);
+        CAnimManager::CreateAnimAssocGroups();
+    }
+    else if (index >= RESOURCE_ID_RRR && index < RESOURCE_ID_SCM)
+    {
+        CVehicleRecording::Load(pStream, index - RESOURCE_ID_RRR, size);
+    }
+    else if (index >= RESOURCE_ID_SCM)
+    {
+        CTheScripts::StreamedScripts.LoadStreamedScript(pStream, index - RESOURCE_ID_SCM);
+    }
+
+    RwStreamClose(pStream, &memInfo);
+
+    if (index < RESOURCE_ID_TXD)
+    {
+        if (pModelInfo->GetModelType() != MI_TYPE_VEHICLE && pModelInfo->GetModelType() != MI_TYPE_PED)
+        {
+            CAtomicModelInfo *pAtomicModelInfo = pModelInfo->AsAtomicModelInfoPtr();
+            if (pAtomicModelInfo)
+                pAtomicModelInfo->SetAlpha(pHasLoaded->GetFlags() & (0x20 | STREAMING_MISSION_REQUIRED) ? 255 : 0);
+            if (!pHasLoaded->IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                pHasLoaded->AddToList(ms_pStartLoadedList);
+        }
+    }
+    else if (index < RESOURCE_ID_COL || (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) ||
+             index >= RESOURCE_ID_SCM)
+    {
+        if (!pHasLoaded->IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+            pHasLoaded->AddToList(ms_pStartLoadedList);
+    }
+
+    if (pHasLoaded->GetStatus() != STREAMING_BIGFILE)
+    {
+        pHasLoaded->SetStatus(STREAMING_LOADED);
+        ms_memoryUsed += pHasLoaded->GetCdSize() * 2048;
+    }
+
+    return true;
+}
+
+bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
+{
+    CStreamingInfo *pHasLoaded = &ms_aInfoForModel[index];
+    RwMemory memInfo;
+    int32 size;
+    bool fail, rt;
+    CBaseModelInfo *pModelInfo;
+
+    if (ms_aInfoForModel[index].GetStatus() != STREAMING_BIGFILE)
+    {
+        if (index < RESOURCE_ID_TXD)
+            CModelInfo::GetModelInfo(index)->RemoveRef();
+        return false;
+    }
+
+    memInfo.start = (RwUInt8 *)pBuffer;
+    memInfo.length = pHasLoaded->GetCdSize() * 2048;
+
+    RwStream *pStream = _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
+
+    if (index < RESOURCE_ID_TXD)
+    {
+        pModelInfo = CModelInfo::GetModelInfo(index);
+        CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary(), NULL);
+        rt = CFileLoader::FinishLoadClumpFile(pStream, index);
+        if (rt)
+            AddToLoadedVehiclesList(index);
+        pModelInfo->RemoveRef();
+        CTxdStore::RemoveRefWithoutDelete(pModelInfo->GetTexDictionary());
+        if (pModelInfo->GetAnimFileIndex() != -1)
+            CAnimManager::RemoveAnimBlockRefWithoutDelete(pModelInfo->GetAnimFileIndex());
+    }
+    else if (index < RESOURCE_ID_COL)
+    {
+        CTxdStore::AddRef(index - RESOURCE_ID_TXD);
+        rt = CTxdStore::FinishLoadTxd(index - RESOURCE_ID_TXD, pStream);
+        CTxdStore::RemoveRefWithoutDelete(index - RESOURCE_ID_TXD);
+    }
+
+    RwStreamClose(pStream, &memInfo);
+
+    pHasLoaded->SetStatus(STREAMING_LOADED);
+    ms_memoryUsed += pHasLoaded->GetCdSize() * 2048;
+
+    if (!rt)
+    {
+        RemoveModel(index);
+        RequestModel(index, pHasLoaded->GetFlags());
+        return false;
+    }
+
+    return true;
+}
+
+bool CStreaming::ProcessLoadingChannel(int32 ch)
+{
+    int32 status = CdStreamGetStatus(ch);
+    int32 index;
+    int32 i;
+    int32 size;
+    int32 txd;
+
+    if (status == 255 || status == 250)
+        return false;
+
+    if (status == 0)
+    {
+        if (ms_channel[ch].status == STATUS_LOADING_LARGEFILE)
+        {
+            ms_channel[ch].status = STATUS_IDLE;
+            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * 2048],
+                                   ms_channel[ch].currentLoading[0]);
+            ms_channel[ch].currentLoading[0] = -1;
+        }
+        else
+        {
+            ms_channel[ch].status = STATUS_IDLE;
+            for (i = 0; i < 16; i++)
+            {
+                index = ms_channel[ch].currentLoading[i];
+                if (index == -1)
+                    continue;
+
+                size = ms_aInfoForModel[index].GetCdSize();
+
+                if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE &&
+                    ms_vehiclesLoaded.CountMembers() >= desiredNumVehiclesLoaded && !RemoveLoadedVehicle() &&
+                    !ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                {
+                    RemoveModel(index);
+                    if (ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                        RequestModel(index, ms_aInfoForModel[index].GetFlags());
+                    continue;
+                }
+
+                if (index < RESOURCE_ID_IPL || index >= RESOURCE_ID_DAT)
+                    MakeSpaceFor(size * 2048);
+
+                emu_ArraysShareResource(1);
+                ConvertBufferToObject(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * 2048], index, ch);
+                emu_ArraysShareResource(0);
+
+                if (ms_aInfoForModel[index].GetStatus() == STREAMING_BIGFILE)
+                {
+                    ms_channel[ch].status = STATUS_LOADING_LARGEFILE;
+                    ms_channel[ch].bufferOffset[0] = ms_channel[ch].bufferOffset[i];
+                    ms_channel[ch].currentLoading[0] = index;
+                    if (i == 0)
+                        continue;
+                }
+                ms_channel[ch].currentLoading[i] = -1;
+            }
+        }
+
+        if (ms_bLoadingBigModel && ms_channel[ch].status != STATUS_LOADING_LARGEFILE)
+        {
+            ms_bLoadingBigModel = false;
+            for (i = 0; i < 16; i++)
+                ms_channel[1].currentLoading[i] = -1;
+        }
+    }
+    else
+    {
+        ms_channel[ch].error = status;
+        ms_channel[ch].status = STATUS_ERROR;
+        if (ms_channelError != -1)
+            return false;
+        ms_channelError = ch;
+        RetryLoadFile(ch);
+    }
+
+    return true;
+}
+
+int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
+{
+    CStreamingInfo *pRequest, *pNextRequest;
+    uint32 nextPosnOnCd = -1;
+    uint32 firstPosnOnCd = -1;
+    int32 firstOnCdIndex = -1;
+    int32 nextOnCdIndex = -1;
+    int32 index;
+    uint32 posn;
+
+    for (pRequest = ms_pStartRequestedList->GetNext(); pRequest != ms_pEndRequestedList; pRequest = pNextRequest)
+    {
+        index = pRequest - ms_aInfoForModel;
+        pNextRequest = pRequest->GetNext();
+
+        if (bUsePriority && ms_numPriorityRequests != 0 && !pRequest->IsFlagSet(STREAMING_PRIORITY_REQUEST))
+            continue;
+
+        if (index < RESOURCE_ID_TXD)
+        {
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+            int32 status;
+            int32 animIndex = pModelInfo->GetAnimFileIndex();
+            if (animIndex != -1)
+            {
+                status = ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus();
+                if (status != STREAMING_LOADED && status != STREAMING_READING)
+                {
+                    RequestModel(animIndex + RESOURCE_ID_IFP, STREAMING_KEEP_IN_MEMORY);
+                    continue;
+                }
+            }
+        }
+        else if (index < RESOURCE_ID_COL)
+        {
+            int32 parentTxd = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
+            if (parentTxd != -1)
+            {
+                int32 status = ms_aInfoForModel[parentTxd + RESOURCE_ID_TXD].GetStatus();
+                if (status != STREAMING_LOADED && status != STREAMING_READING)
+                {
+                    RequestModel(parentTxd + RESOURCE_ID_TXD, STREAMING_KEEP_IN_MEMORY);
+                    continue;
+                }
+            }
+        }
+        else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+        {
+            // model 7: its anims wait for it (unnamed)
+            if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STREAMING_LOADED)
+                continue;
+        }
+
+        posn = pRequest->GetCdPosn();
+        if (posn < firstPosnOnCd)
+        {
+            firstPosnOnCd = posn;
+            firstOnCdIndex = index;
+        }
+        if (posn >= cdPosn && posn < nextPosnOnCd)
+        {
+            nextPosnOnCd = posn;
+            nextOnCdIndex = index;
+        }
+    }
+
+    if (nextOnCdIndex == -1)
+        nextOnCdIndex = firstOnCdIndex;
+
+    if (nextOnCdIndex == -1 && ms_numPriorityRequests != 0)
+    {
+        ms_numPriorityRequests = 0;
+        return GetNextFileOnCd(cdPosn, false);
+    }
+
+    return nextOnCdIndex;
+}
+
+int32 CStreaming::GetCdImageOffset(int32 cdPosn)
+{
+    int32 nearestImg = -1;
+    int32 nearestDist = 0x7fffffff;
+    int32 dist;
+    int32 i;
+
+    if (cdPosn > ms_imageOffsets[ms_lastImageRead] && cdPosn <= ms_imageOffsets[ms_lastImageRead] + ms_imageSize)
+        return ms_imageOffsets[ms_lastImageRead];
+
+    if (CFileMgr::IsDVDDualLayer())
+    {
+        for (i = 0; i < 6; i++)
+        {
+            if (ms_imageOffsets[i] != -1)
+            {
+                if (cdPosn <= ms_imageOffsets[i])
+                    dist = ms_imageOffsets[i] - cdPosn;
+                else
+                    dist = cdPosn - ms_imageOffsets[i] - ms_imageSize;
+
+                if (!(cdPosn < CFileMgr::ms_layerStart && ms_imageOffsets[i] > CFileMgr::ms_layerStart) &&
+                    !(cdPosn > CFileMgr::ms_layerStart && ms_imageOffsets[i] < CFileMgr::ms_layerStart))
+                {
+                    if (dist < nearestDist)
+                    {
+                        nearestImg = i;
+                        nearestDist = dist;
+                    }
+                }
+            }
+        }
+    }
+
+    if (nearestImg == -1)
+    {
+        for (i = 0; i < 6; i++)
+        {
+            if (ms_imageOffsets[i] != -1)
+            {
+                if (cdPosn <= ms_imageOffsets[i])
+                    dist = ms_imageOffsets[i] - cdPosn;
+                else
+                    dist = cdPosn - ms_imageOffsets[i] - ms_imageSize;
+
+                if (dist < nearestDist)
+                {
+                    nearestImg = i;
+                    nearestDist = dist;
+                }
+            }
+        }
+    }
+
+    ms_lastImageRead = nearestImg;
+    return ms_imageOffsets[nearestImg];
+}
+
+void CStreaming::ForceLayerToRead(int32 layer)
+{
+    gbForceLayerRead = true;
+}
+
+void CStreaming::RequestModelStream(int32 ch)
+{
+    CStreamingInfo *pToLoad;
+    uint32 startPosn;
+    uint32 size, posn;
+    int32 index;
+    int32 totalSize;
+    int32 i;
+    int32 txdIndex;
+    int32 cdPosn = CdStreamGetLastPosn();
+    bool bIsLoadingPed = false;
+    bool bIsLoadingLargeFile = false;
+    bool bOnHardDrive;
+    bool bCopyToHardDrive;
+    int32 aIndex[16];
+    int32 numIndex;
+
+    index = GetNextFileOnCd(cdPosn, true);
+    if (index == -1)
+        return;
+
+    while (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR &&
+           !ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED |
+                                              STREAMING_KEEP_IN_MEMORY) &&
+           !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP))
+    {
+        RemoveModel(index);
+        ms_aInfoForModel[index].GetCdPosnAndSize(posn, size);
+        index = GetNextFileOnCd(posn + size, true);
+        if (index == -1)
+            return;
+    }
+
+    ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
+
+    if (size > ms_streamingBufferSize)
+    {
+        if (ch == 1 || ms_channel[1].status != STATUS_IDLE)
+            return;
+        ms_bLoadingBigModel = true;
+    }
+
+    totalSize = 0;
+    for (i = 0; i < 16; i++)
+    {
+        pToLoad = &ms_aInfoForModel[index];
+        if (pToLoad->GetStatus() != STREAMING_INCHANNEL)
+            break;
+
+        pToLoad->GetCdPosnAndSize(posn, size);
+
+        if (ms_numPriorityRequests != 0 && !pToLoad->IsFlagSet(STREAMING_PRIORITY_REQUEST))
+            break;
+
+        if (index < RESOURCE_ID_TXD)
+        {
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+            if (bIsLoadingPed && pModelInfo->GetModelType() == MI_TYPE_PED)
+                break;
+            if (bIsLoadingLargeFile && pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
+                break;
+
+            int32 animIndex = pModelInfo->GetAnimFileIndex();
+            if (animIndex != -1)
+            {
+                int32 status = ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus();
+                if (status != STREAMING_LOADED && status != STREAMING_READING)
+                    break;
+            }
+        }
+        else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+        {
+            if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STREAMING_LOADED)
+                break;
+        }
+        else if (bIsLoadingLargeFile && size > 200)
+            break;
+
+        ms_channel[ch].currentLoading[i] = index;
+        ms_channel[ch].bufferOffset[i] = totalSize;
+
+        totalSize += size;
+
+        if (i > 0 && totalSize > ms_streamingBufferSize)
+            break;
+
+        if (index < RESOURCE_ID_TXD)
+        {
+            if (CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_PED)
+                bIsLoadingPed = true;
+            if (CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE)
+                bIsLoadingLargeFile = true;
+        }
+        else
+        {
+            if (size > 200)
+                bIsLoadingLargeFile = true;
+        }
+
+        pToLoad->SetStatus(STREAMING_READING);
+        pToLoad->RemoveFromList();
+        ms_numModelsRequested--;
+        if (pToLoad->IsFlagSet(STREAMING_PRIORITY_REQUEST))
+        {
+            pToLoad->ClearFlag(STREAMING_PRIORITY_REQUEST);
+            ms_numPriorityRequests--;
+        }
+
+        index = pToLoad->GetNextModelOnCd();
+        if (index == -1)
+        {
+            i++;
+            break;
+        }
+    }
+
+    for (; i < 16; i++)
+        ms_channel[ch].currentLoading[i] = -1;
+
+    CdStreamRead(ch, ms_pStreamingBuffer[ch], startPosn, totalSize);
+
+    ms_channel[ch].status = STATUS_LOADING;
+    ms_channel[ch].loadTime = 0;
+    ms_channel[ch].loadStart = startPosn;
+    ms_channel[ch].loadSize = totalSize;
+    ms_channel[ch].attempts = 0;
+
+    if (gbForceLayerRead == true)
+        gbForceLayerRead = false;
+}
+
+void CStreaming::LoadRequestedModels()
+{
+    static int32 currentChannel;
+
+    if (ms_bLoadingBigModel)
+        currentChannel = 0;
+
+    if (ms_channel[currentChannel].status != STATUS_IDLE)
+        ProcessLoadingChannel(currentChannel);
+
+    if (!ms_bLoadingBigModel)
+    {
+        if (ms_channel[1 - currentChannel].status == STATUS_IDLE)
+            RequestModelStream(1 - currentChannel);
+        if (ms_channel[currentChannel].status == STATUS_IDLE && !ms_bLoadingBigModel)
+            RequestModelStream(currentChannel);
+    }
+
+    if (ms_channel[currentChannel].status != STATUS_LOADING_LARGEFILE)
+        currentChannel = 1 - currentChannel;
+}
+
+CStreamingInfo **sorted;
+int numberOfEntries;
+bool hasSortError;
+
+int CompareRequest(const void *a, const void *b)
+{
+    CStreamingInfo *A = (CStreamingInfo *)a;
+    CStreamingInfo *B = (CStreamingInfo *)b;
+
+    if ((CStreamingInfo **)a < sorted || (CStreamingInfo **)b > sorted + numberOfEntries ||
+        (CStreamingInfo **)b < sorted || (CStreamingInfo **)a > sorted + numberOfEntries)
+    {
+        hasSortError = true;
+        return 0;
+    }
+
+    return A->GetCdPosn() < B->GetCdPosn() ? -1 : 1;
+}
+
+void SortRequests(CStreamingInfo **start, CStreamingInfo **end)
+{
+    static bool inSort;
+
+    if (inSort)
+        return;
+    inSort = true;
+
+    int count = 0;
+    CStreamingInfo *cur;
+
+    for (cur = *start; cur != *end; cur = cur->GetNext())
+        count++;
+
+    numberOfEntries = count;
+
+    if (count > 2)
+    {
+        sorted = (CStreamingInfo **)malloc((count + 2) * sizeof(CStreamingInfo *));
+        memset(sorted, 0, (count + 2) * sizeof(CStreamingInfo *));
+        cur = *start;
+        for (int i = 0; i < count; i++)
+        {
+            sorted[i] = cur;
+            cur = cur->GetNext();
+        }
+        sorted[count] = cur;
+
+        qsort(sorted + 1, count - 1, sizeof(CStreamingInfo *), CompareRequest);
+
+        if (!hasSortError)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                sorted[i + 1]->SetPrev(sorted[i]);
+                sorted[i]->SetNext(sorted[i + 1]);
+            }
+            *end = sorted[count];
+            (*end)->SetNext(NULL);
+        }
+        hasSortError = false;
+        free(sorted);
+        sorted = NULL;
+    }
+
+    inSort = false;
+}
+
+void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly)
+{
+    static bool bInsideLoadAll;
+    int32 ch = 0;
+    int32 numRequests;
+
+    if (bInsideLoadAll)
+        return;
+
+    bInsideLoadAll = true;
+
+    FlushChannels();
+
+    numRequests = 2 * ms_numModelsRequested > 10 ? 2 * ms_numModelsRequested : 10;
+
+    while ((ms_pEndRequestedList->GetPrev() != ms_pStartRequestedList || ms_channel[0].status != STATUS_IDLE ||
+            ms_channel[1].status != STATUS_IDLE) &&
+           numRequests > 0)
+    {
+        if (ms_bLoadingBigModel)
+            ch = 0;
+
+        if (ms_channel[ch].status != STATUS_IDLE)
+        {
+            CdStreamSync(ch);
+            ms_channel[ch].loadTime = 100;
+        }
+
+        if (ms_channel[ch].status == STATUS_LOADING)
+        {
+            ProcessLoadingChannel(ch);
+            if (ms_channel[ch].status == STATUS_LOADING_LARGEFILE)
+                ProcessLoadingChannel(ch);
+        }
+
+        if (ms_numPriorityRequests == 0 && bPriorityRequestsOnly)
+            break;
+
+        if (!ms_bLoadingBigModel)
+        {
+            if (ms_channel[1 - ch].status == STATUS_IDLE)
+                RequestModelStream(1 - ch);
+            if (ms_channel[ch].status == STATUS_IDLE && !ms_bLoadingBigModel)
+                RequestModelStream(ch);
+        }
+
+        if (ms_channel[0].status == STATUS_IDLE && ms_channel[1].status == STATUS_IDLE)
+            break;
+
+        ch = 1 - ch;
+        numRequests--;
+    }
+
+    FlushChannels();
+    bInsideLoadAll = false;
+
+    TextureDatabaseRuntime::UpdateStreaming(0.0f, true);
+}
+
+void CStreaming::SetLoadVehiclesInLoadScene(bool bLoad)
+{
+    bLoadVehiclesWhenLoadingScene = bLoad;
+}
+
+void CStreaming::RequestFilesInChannel(int32 ch)
+{
+    for (int32 i = 0; i < 16; i++)
+    {
+        int32 index = ms_channel[ch].currentLoading[i];
+        if (index != -1)
+        {
+            int32 flags = ms_aInfoForModel[index].GetFlags();
+            RemoveModel(index);
+            RequestModel(index, flags);
+        }
+    }
+}
+
+void CStreaming::FlushChannels()
+{
+    renderQueue->QueueCommand(rqCleanup);
+    renderQueue->ApplyQueued();
+
+    if (ms_channel[1].status == STATUS_LOADING_LARGEFILE)
+        ProcessLoadingChannel(1);
+
+    if (ms_channel[0].status == STATUS_LOADING)
+    {
+        CdStreamSync(0);
+        ms_channel[0].loadTime = 100;
+        ProcessLoadingChannel(0);
+    }
+    if (ms_channel[0].status == STATUS_LOADING_LARGEFILE)
+        ProcessLoadingChannel(0);
+
+    if (ms_channel[1].status == STATUS_LOADING)
+    {
+        CdStreamSync(1);
+        ms_channel[1].loadTime = 100;
+        ProcessLoadingChannel(1);
+    }
+    if (ms_channel[1].status == STATUS_LOADING_LARGEFILE)
+        ProcessLoadingChannel(1);
+
+    TextureDatabaseRuntime::UpdateStreaming(0.0f, true);
+}
+
+void CStreaming::FlushRequestList()
+{
+    CStreamingInfo *pRequest;
+    CStreamingInfo *pNextRequest;
+
+    pRequest = ms_pStartRequestedList->GetNext();
+    while (pRequest != ms_pEndRequestedList)
+    {
+        pNextRequest = pRequest->GetNext();
+        RemoveModel(pRequest - ms_aInfoForModel);
+        pRequest = pNextRequest;
+    }
+    FlushChannels();
+}
+
+void CStreaming::LoadScene(const CVector &posn)
+{
+    eLevelName level = CTheZones::GetLevelFromPosition(&posn);
+    CVector playerCoors(0.0f, 0.0f, 0.0f);
+
+    bLoadingScene = true;
+
+    if (CWorld::Players[0].pPed)
+        playerCoors = FindPlayerCoors(-1);
+
+    CStreamingInfo *pToDelete, *pPrev;
+    int32 index;
+
+    pToDelete = ms_pEndRequestedList->GetPrev();
+    while (pToDelete != ms_pStartRequestedList)
+    {
+        pPrev = pToDelete->GetPrev();
+        index = pToDelete - ms_aInfoForModel;
+        if (!pToDelete->IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED | STREAMING_KEEP_IN_MEMORY |
+                                  STREAMING_PRIORITY_REQUEST | 0x20))
+            RemoveModel(index);
+        pToDelete = pPrev;
+    }
+
+    CRenderer::SetIsLoadingPriority(false);
+    DeleteAllRwObjects();
+    RequestBigBuildings(posn);
+    CIplStore::LoadIpls(posn, true);
+    LoadAllRequestedModels(false);
+    AddModelsToRequestList(posn, 0x20);
+    CRadar::StreamRadarSections(posn);
+    ThePaths.LoadSceneForPathNodes(posn);
+
+    if (CGame::currArea == 0)
+    {
+        if (bLoadVehiclesWhenLoadingScene &&
+            CTheZones::GetZoneInfo(&posn, NULL) != CTheZones::GetZoneInfo(&playerCoors, NULL))
+        {
+            for (int32 i = 0; i < 5; i++)
+                LoadZoneVehicle(posn);
+        }
+        StreamCopModels(level);
+    }
+
+    LoadAllRequestedModels(false);
+    InstanceLoadedModels(posn);
+    ClearFlagForAll(0x20);
+    bLoadingScene = false;
+
+    if (CWorld::Players[0].pPed)
+        CPopulation::ManageAllPopulation();
+}
+
+void CStreaming::ClearFlagForAll(uint32 flag)
+{
+    for (int32 i = 0; i < 26316; i++)
+        ms_aInfoForModel[i].ClearFlag(flag);
+}
+
+void CStreaming::LoadSceneCollision(const CVector &posn)
+{
+    CColStore::LoadCollision(posn, true);
+    CIplStore::LoadIpls(posn, true);
+    LoadAllRequestedModels(false);
+}
+
+void CStreaming::DeleteFarAwayRwObjects(const CVector &posn)
+{
+}
+
+void CStreaming::DeleteAllRwObjects()
+{
+    CVector cameraPosn;
+    int32 posnSectorX, posnSectorY;
+    int32 nLeft, nBottom, nRight, nTop;
+    int32 i;
+
+    for (i = 0; i < 120; i++)
+    {
+        for (int32 j = 0; j < 120; j++)
+        {
+            DeleteRwObjectsInSectorList(CWorld::GetSector(i, j).GetOverlapBuildingPtrList());
+            DeleteRwObjectsInSectorList(CWorld::GetRepeatSector(i, j).GetOverlapObjectPtrList());
+            DeleteRwObjectsInSectorList(CWorld::GetSector(i, j).GetOverlapDummyPtrList());
+        }
+    }
+}
+
+void CStreaming::DeleteRwObjectsAfterDeath(const CVector &posn)
+{
+    CVector cameraPosn;
+    int32 posnSectorX, posnSectorY;
+    int32 nLeft, nBottom, nRight, nTop;
+    int32 i;
+
+    posnSectorX = CMaths::Floor(posn.x / 50.0f + 60.0f);
+    posnSectorY = CMaths::Floor(posn.y / 50.0f + 60.0f);
+
+    for (i = 0; i < 120; i++)
+    {
+        for (int32 j = 0; j < 120; j++)
+        {
+            if (CMaths::Abs(posnSectorX - i) > 3.0f && CMaths::Abs(posnSectorY - j) > 3.0f)
+            {
+                DeleteRwObjectsInSectorList(CWorld::GetSector(i, j).GetOverlapBuildingPtrList());
+                DeleteRwObjectsInSectorList(CWorld::GetRepeatSector(i, j).GetOverlapObjectPtrList());
+                DeleteRwObjectsInSectorList(CWorld::GetSector(i, j).GetOverlapDummyPtrList());
+            }
+        }
+    }
+}
+
+void CStreaming::DeleteRwObjectsInSectorList(CPtrList &list, Int32 x, Int32 y)
+{
+    CPtrNode *pNode = list.GetHeadPtr();
+
+    while (pNode)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (x < 0 || pEntity->LivesInThisNonOverlapSector(x, y))
+        {
+            if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete)
+                pEntity->DeleteRwObject();
+        }
+    }
+}
+
+void CStreaming::RemoveBigBuildings()
+{
+    CBuildingPool &pool = CPools::GetBuildingPool();
+    CEntity *pEntity;
+    int32 i;
+
+    for (i = pool.GetSize(); i--;)
+    {
+        pEntity = pool.GetSlot(i);
+        if (pEntity && pEntity->m_nFlags.bIsBIGBuilding)
+        {
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+            if (!pEntity->m_nFlags.bImBeingRendered)
+            {
+                pEntity->DeleteRwObject();
+                if (pModelInfo->GetNumRefs() == 0)
+                    RemoveModel(pEntity->GetModelIndex());
+            }
+        }
+    }
+}
+
+void CStreaming::RequestBigBuildings(const CVector &posn)
+{
+    CBuildingPool &pool = CPools::GetBuildingPool();
+    int32 i;
+    float farPlane;
+    CEntity *pEntity;
+
+    farPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
+
+    for (i = pool.GetSize(); i--;)
+    {
+        pEntity = pool.GetSlot(i);
+        if (pEntity && pEntity->m_nFlags.bIsBIGBuilding)
+        {
+            if (CRenderer::ShouldModelBeStreamed(pEntity, posn, farPlane))
+                RequestModel(pEntity->GetModelIndex(), 0);
+        }
+    }
+}
+
+void CStreaming::RemoveBuildingsNotInArea(int32 area)
+{
+    int32 i;
+    CBuildingPool &pool = CPools::GetBuildingPool();
+    CEntity *pEntity;
+
+    for (i = pool.GetSize(); i--;)
+    {
+        pEntity = pool.GetSlot(i);
+        if (pEntity && pEntity->GetRwObject())
+        {
+            if (!pEntity->IsInArea(area) && !pEntity->m_nFlags.bIsBIGBuilding && !pEntity->m_nFlags.bImBeingRendered)
+            {
+                CBaseModelInfo *pModelInfo;
+                pEntity->DeleteRwObject();
+            }
+        }
+    }
+
+    CObjectPool &pool3 = CPools::GetObjectPool();
+    CObject *pObject;
+
+    for (i = pool3.GetSize(); i--;)
+    {
+        pObject = pool3.GetSlot(i);
+        if (pObject && pObject->GetRwObject())
+        {
+            if (!pObject->IsInArea(area) && !pObject->m_nFlags.bImBeingRendered &&
+                pObject->ObjectCreatedBy == GAME_OBJECT)
+            {
+                CBaseModelInfo *pModelInfo;
+                pObject->DeleteRwObject();
+            }
+        }
+    }
+
+    CDummyPool &pool4 = CPools::GetDummyPool();
+
+    for (i = pool4.GetSize(); i--;)
+    {
+        pEntity = pool4.GetSlot(i);
+        if (pEntity && pEntity->GetRwObject())
+        {
+            if (!pEntity->IsInArea(area) && !pEntity->m_nFlags.bImBeingRendered)
+            {
+                CBaseModelInfo *pModelInfo;
+                pEntity->DeleteRwObject();
+            }
+        }
+    }
+}
+
+void CStreaming::RequestAllModels()
+{
+    CEntity *pEntity;
+    int32 i;
+    CBuildingPool &pool = CPools::GetBuildingPool();
+    CDummyPool &pool3 = CPools::GetDummyPool();
+
+    for (i = pool.GetSize(); i--;)
+    {
+        pEntity = pool.GetSlot(i);
+        if (pEntity)
+            RequestModel(pEntity->GetModelIndex(), 0);
+    }
+
+    for (i = pool3.GetSize(); i--;)
+    {
+        pEntity = pool3.GetSlot(i);
+        if (pEntity)
+            RequestModel(pEntity->GetModelIndex(), 0);
+    }
+}
+
+void CStreaming::RemoveAllUnusedModels()
+{
+    int32 i;
+
+    for (i = 0; i < 50; i++)
+        RemoveLoadedVehicle();
+
+    for (i = 1000; i < RESOURCE_ID_TXD; i++)
+    {
+        if (ms_aInfoForModel[i].GetStatus() == STREAMING_LOADED && CModelInfo::GetModelInfo(i)->GetNumRefs() == 0)
+        {
+            RemoveModel(i);
+            ms_aInfoForModel[i].ClearFlags();
+        }
+    }
+}
+
+void CStreaming::RemoveUnusedModelsInLoadedList()
+{
+}
+
+bool CStreaming::RemoveLeastUsedModel(uint32 ignoreFlags)
+{
+    CStreamingInfo *pToDelete;
+    int32 index;
+
+    pToDelete = ms_pEndLoadedList->GetPrev();
+    while (pToDelete != ms_pStartLoadedList)
+    {
+        index = pToDelete - ms_aInfoForModel;
+        if (!pToDelete->IsFlagSet(ignoreFlags))
+        {
+            if (index < RESOURCE_ID_TXD)
+            {
+                if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
+                {
+                    RemoveModel(index);
+                    return true;
+                }
+            }
+            else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+            {
+                if (CAnimManager::GetNumRefsToAnimBlock(index - RESOURCE_ID_IFP) == 0 &&
+                    !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP))
+                {
+                    RemoveModel(index);
+                    return true;
+                }
+            }
+            else if (index >= RESOURCE_ID_SCM)
+            {
+                if (CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(index - RESOURCE_ID_SCM) == 0)
+                {
+                    RemoveModel(index);
+                    return true;
+                }
+            }
+        }
+        pToDelete = pToDelete->GetPrev();
+    }
+
+    if (TheCamera.GetPosition().z - TheCamera.CalculateGroundHeight(0) > 50.0f)
+    {
+        if (ms_numPedsLoaded >= 5 && RemoveLoadedZoneModel())
+            return true;
+        if (ms_vehiclesLoaded.CountMembers() >= 5 && RemoveLoadedVehicle())
+            return true;
+    }
+
+    if (!bLoadingScene)
+    {
+        if (DeleteLeastUsedEntityRwObject(false, ignoreFlags))
+            return true;
+        if (ms_numPedsLoaded >= 5 && RemoveLoadedZoneModel())
+            return true;
+        if ((ms_vehiclesLoaded.CountMembers() > 7 || (CGame::currArea != 0 && ms_vehiclesLoaded.CountMembers() >= 5)) &&
+            RemoveLoadedVehicle())
+            return true;
+    }
+
+    if (DeleteLeastUsedEntityRwObject(true, ignoreFlags))
+        return true;
+    if ((ms_vehiclesLoaded.CountMembers() > 7 || (CGame::currArea != 0 && ms_vehiclesLoaded.CountMembers() >= 5)) &&
+        RemoveLoadedVehicle())
+        return true;
+    if (ms_numPedsLoaded >= 5 && RemoveLoadedZoneModel())
+        return true;
+
+    return false;
+}
+
+void CStreaming::MakeSpaceFor(int32 bytes)
+{
+    bool deleted;
+
+    while (ms_memoryUsed >= ms_memoryAvailable - bytes)
+    {
+        deleted = RemoveLeastUsedModel(0x20);
+        if (!deleted)
+        {
+            DeleteRwObjectsBehindCamera(ms_memoryAvailable - bytes);
+            return;
+        }
+    }
+}
+
+CLink<CEntity *> *CStreaming::AddEntity(CEntity *pEntity)
+{
+    if (pEntity->GetIsTypePed())
+        return NULL;
+
+    CLink<CEntity *> *pLink = ms_rwObjectInstances.Insert(pEntity);
+    if (pLink == NULL)
+    {
+        CLink<CEntity *> *pLastLink = ms_rwObjectInstances.GetLast()->GetPrevious();
+        while (pLastLink != ms_rwObjectInstances.GetFirst())
+        {
+            if (!pLastLink->item->m_nFlags.bImBeingRendered && !pLastLink->item->m_nFlags.bStreamingDontDelete)
+            {
+                pLastLink->item->DeleteRwObject();
+                break;
+            }
+            pLastLink = pLastLink->GetPrevious();
+        }
+        pLink = ms_rwObjectInstances.Insert(pEntity);
+    }
+    return pLink;
+}
+
+void CStreaming::StartRenderEntities()
+{
+    pCurrentRenderLink = ms_rwObjectInstances.GetFirst();
+}
+
+void CStreaming::RenderEntity(CLink<CEntity *> *pLink)
+{
+    if (pLink && pLink != pCurrentRenderLink)
+    {
+        pLink->Remove();
+        pCurrentRenderLink->Insert(pLink);
+        pCurrentRenderLink = pLink;
+    }
+}
+
+void CStreaming::RemoveEntity(CLink<CEntity *> *pLink)
+{
+    if (pLink)
+    {
+        if (pCurrentRenderLink == pLink)
+            pCurrentRenderLink = pLink->GetPrevious();
+        ms_rwObjectInstances.Remove(pLink);
+    }
+}
+
+bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly, uint32 ignoreFlags)
+{
+    CLink<CEntity *> *pLastLink = ms_rwObjectInstances.GetLast()->GetPrevious();
+    CPlayerPed *pPlayerPed = FindPlayerPed(-1);
+    float farPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
+
+    while (pLastLink != ms_rwObjectInstances.GetFirst())
+    {
+        CEntity *pEntity = pLastLink->item;
+        pLastLink = pLastLink->GetPrevious();
+
+        if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete)
+        {
+            int32 index = pEntity->GetModelIndex();
+            float lodDist = CModelInfo::GetModelInfo(index)->GetLodDistance();
+            if (pEntity->m_nFlags.bIsBIGBuilding)
+                lodDist *= CRenderer::GetLowLodDistanceScale();
+
+            CVector distV;
+            CEntity *pLod = pEntity->GetLod();
+            if (pLod)
+                distV = pLod->GetPosition();
+            else
+                distV = pEntity->GetPosition();
+            distV -= TheCamera.GetPosition();
+
+            pLod = pEntity;
+            while (pLod->GetLod())
+                pLod = pLod->GetLod();
+
+            float dist = distV.Magnitude();
+
+            if (bLoadingScene || (bVisibleOnly && !pLod->GetIsOnScreen()) || !pEntity->IsInCurrentArea() ||
+                dist > lodDist + 22.0f * GetFadeDistMult() + (22.0f * GetFadeDistMult() + 10.0f) ||
+                dist > farPlane + pEntity->GetBoundRadius())
+            {
+                if (ms_aInfoForModel[index].InList() && !ms_aInfoForModel[index].IsFlagSet(ignoreFlags))
+                {
+                    if (pPlayerPed == NULL || !pPlayerPed->m_nPedFlags.bInVehicle ||
+                        pPlayerPed->m_pMyVehicle != pEntity)
+                    {
+                        pEntity->DeleteRwObject();
+                        if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
+                        {
+                            RemoveModel(index);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+void CStreaming::DeleteRwObjectsBehindCamera(int32 memory)
+{
+    // TODO: the original walks the sectors behind the camera, then the ones outside the frustum, in the camera's
+    // direction; this draft only frees memory from the sectors around the camera
+    float dirY, dirX;
+    int32 i, j;
+    int32 posnSectorX, posnSectorY;
+    int32 nLeft, nBottom, nRight, nTop;
+    int32 nStart, nEnd;
+    int32 direction;
+
+    if (ms_memoryUsed < memory)
+        return;
+
+    const CVector &cameraPosn = TheCamera.GetPosition();
+    posnSectorX = CMaths::Floor(cameraPosn.x / 50.0f + 60.0f);
+    posnSectorY = CMaths::Floor(cameraPosn.y / 50.0f + 60.0f);
+
+    CWorld::AdvanceCurrentScanCode();
+    for (i = 0; i < 120; i++)
+    {
+        for (j = 0; j < 120; j++)
+        {
+            if (DeleteRwObjectsBehindCameraInSectorList(CWorld::GetSector(i, j).GetOverlapBuildingPtrList(), memory))
+                return;
+            if (DeleteRwObjectsBehindCameraInSectorList(CWorld::GetRepeatSector(i, j).GetOverlapObjectPtrList(),
+                                                        memory))
+                return;
+            if (DeleteRwObjectsBehindCameraInSectorList(CWorld::GetSector(i, j).GetOverlapDummyPtrList(), memory))
+                return;
+        }
+    }
+
+    CWorld::AdvanceCurrentScanCode();
+    for (i = 0; i < 120; i++)
+    {
+        for (j = 0; j < 120; j++)
+        {
+            if (DeleteRwObjectsNotInFrustumInSectorList(CWorld::GetSector(i, j).GetOverlapBuildingPtrList(), memory))
+                return;
+            if (DeleteRwObjectsNotInFrustumInSectorList(CWorld::GetRepeatSector(i, j).GetOverlapObjectPtrList(),
+                                                        memory))
+                return;
+            if (DeleteRwObjectsNotInFrustumInSectorList(CWorld::GetSector(i, j).GetOverlapDummyPtrList(), memory))
+                return;
+        }
+    }
+
+    while (ms_memoryUsed >= memory && RemoveLeastUsedModel(0))
+        ;
+}
+
+bool CStreaming::DeleteRwObjectsBehindCameraInSectorList(CPtrList &list, int32 memory)
+{
+    CPtrNode *pNode = list.GetHeadPtr();
+
+    while (pNode)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
+        {
+            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+            if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete &&
+                pEntity->GetRwObject())
+            {
+                int32 index = pEntity->GetModelIndex();
+                if (ms_aInfoForModel[index].InList() && FindPlayerPed(-1)->m_pMyVehicle != pEntity)
+                {
+                    pEntity->DeleteRwObject();
+                    if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
+                    {
+                        RemoveModel(index);
+                        if (ms_memoryUsed < memory)
+                            return true;
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+bool CStreaming::DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list, int32 memory)
+{
+    CPtrNode *pNode = list.GetHeadPtr();
+
+    while (pNode)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
+        {
+            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+            if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete &&
+                pEntity->GetRwObject() && (!pEntity->IsVisible() || pEntity->m_nFlags.bOffscreen))
+            {
+                int32 index = pEntity->GetModelIndex();
+                if (ms_aInfoForModel[index].InList())
+                {
+                    pEntity->DeleteRwObject();
+                    if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
+                    {
+                        RemoveModel(index);
+                        if (ms_memoryUsed < memory)
+                            return true;
+                    }
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+bool CStreaming::AreAnimsUsedByRequestedModels(int32 index)
+{
+    CBaseModelInfo *pModelInfo;
+    CStreamingInfo *pRequest = ms_pStartRequestedList->GetNext();
+    int32 i;
+
+    while (pRequest != ms_pEndRequestedList)
+    {
+        if (pRequest - ms_aInfoForModel < RESOURCE_ID_TXD)
+        {
+            pModelInfo = CModelInfo::GetModelInfo(pRequest - ms_aInfoForModel);
+            if (pModelInfo->GetAnimFileIndex() == index)
+                return true;
+        }
+        pRequest = pRequest->GetNext();
+    }
+
+    for (i = 0; i < 16; i++)
+    {
+        if (ms_channel[0].currentLoading[i] != -1 && ms_channel[0].currentLoading[i] < RESOURCE_ID_TXD)
+        {
+            pModelInfo = CModelInfo::GetModelInfo(ms_channel[0].currentLoading[i]);
+            if (pModelInfo->GetAnimFileIndex() == index)
+                return true;
+        }
+        if (ms_channel[1].currentLoading[i] != -1 && ms_channel[1].currentLoading[i] < RESOURCE_ID_TXD)
+        {
+            pModelInfo = CModelInfo::GetModelInfo(ms_channel[1].currentLoading[i]);
+            if (pModelInfo->GetAnimFileIndex() == index)
+                return true;
+        }
+    }
+
+    return false;
+}
+
+void CStreaming::RemoveModelsNotVisibleFromCullzone()
+{
+}
+
+void CStreaming::RemoveModelsNotVisibleFromCullzoneInSectorList(CPtrList &list)
+{
+}
+
+void CStreaming::ImGonnaUseStreamingMemory()
+{
+}
+
+void CStreaming::IHaveUsedStreamingMemory()
+{
+}
+
+void CStreaming::SetModelIsDeletable(int32 index)
+{
+    ms_aInfoForModel[index].ClearFlag(STREAMING_GAME_REQUIRED);
+    if (!(ms_aInfoForModel[index].m_flags & STREAMING_MISSION_REQUIRED))
+    {
+        if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
+        {
+            if (!ms_aInfoForModel[index].InList())
+                ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
+        }
+        else if (!(ms_aInfoForModel[index].m_flags & STREAMING_KEEP_IN_MEMORY))
+            RemoveModel(index);
+    }
+}
+
+void CStreaming::SetModelTxdIsDeletable(int32 index)
+{
+}
+
+void CStreaming::SetMissionDoesntRequireModel(int32 index)
+{
+    ms_aInfoForModel[index].ClearFlag(STREAMING_MISSION_REQUIRED);
+    if (!(ms_aInfoForModel[index].m_flags & STREAMING_GAME_REQUIRED))
+    {
+        if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
+        {
+            if (!ms_aInfoForModel[index].InList())
+                ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
+        }
+        else if (!(ms_aInfoForModel[index].m_flags & STREAMING_KEEP_IN_MEMORY))
+            RemoveModel(index);
+    }
+
+    if (index < RESOURCE_ID_TXD)
+    {
+        int32 txdIndex = CModelInfo::GetModelInfo(index)->GetTexDictionary();
+        SetMissionDoesntRequireModel(txdIndex + RESOURCE_ID_TXD);
+    }
+}
+
+void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags)
+{
+    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+    uint32 posn, size;
+    int32 txdIndex;
+    bool rt;
+    int32 PoolIndex;
+    CPed *pPed;
+    CObject *pObj;
+
+    if (CKeyGen::GetUppercaseKey(pName) == pModelInfo->GetHashKey() &&
+        ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
+    {
+        RequestModel(index, flags);
+        return;
+    }
+
+    if (pModelInfo->GetNumRefs() > 0)
+    {
+        for (PoolIndex = CPools::GetPedPool().GetSize(); PoolIndex-- && pModelInfo->GetNumRefs() > 0;)
+        {
+            pPed = CPools::GetPedPool().GetSlot(PoolIndex);
+            if (pPed && pPed->GetModelIndex() == index && !pPed->IsPlayer() && pPed->CanBeDeletedEvenInVehicle())
+                CTheScripts::RemoveThisPed(pPed);
+        }
+
+        for (PoolIndex = CPools::GetObjectPool().GetSize(); PoolIndex-- && pModelInfo->GetNumRefs() > 0;)
+        {
+            pObj = CPools::GetObjectPool().GetSlot(PoolIndex);
+            if (pObj && pObj->GetModelIndex() == index && pObj->CanBeDeleted())
+            {
+                CWorld::Remove(pObj);
+                CWorld::RemoveReferencesToDeletedObject(pObj);
+                delete pObj;
+            }
+        }
+    }
+
+    uint32 oldHashKey = pModelInfo->GetHashKey();
+    pModelInfo->SetModelName(pName);
+
+    CBaseModelInfo *pOtherModelInfo = NULL;
+    for (int32 i = 0; i < 1000; i++)
+    {
+        if (CModelInfo::GetModelInfo(i) && CModelInfo::GetModelInfo(i)->GetHashKey() == oldHashKey)
+            pOtherModelInfo = CModelInfo::GetModelInfo(i);
+    }
+
+    if (pOtherModelInfo)
+    {
+        txdIndex = pOtherModelInfo->GetTexDictionary();
+        if (txdIndex != -1 && CTxdStore::GetTxd(txdIndex))
+        {
+            CTxdStore::AddRef(txdIndex);
+            RemoveModel(index);
+            CTxdStore::RemoveRefWithoutDelete(txdIndex);
+        }
+        else
+            RemoveModel(index);
+    }
+    else
+        RemoveModel(index);
+
+    rt = ms_pExtraObjectsDir->FindItem(pName, posn, size);
+
+    pModelInfo->ClearTexDictionary();
+    if (CTxdStore::FindTxdSlot(pName) == -1)
+        pModelInfo->SetTexDictionary("generic", "txd");
+    else
+        pModelInfo->SetTexDictionary(pName, "gta3");
+
+    ms_aInfoForModel[index].SetCdPosnAndSize(posn & 0xffffff, size);
+    ms_aInfoForModel[index].SetCdImage(posn >> 24);
+    ms_aInfoForModel[index].SetNextModelOnCd(-1);
+    RequestModel(index, flags);
+}
+
+void CStreaming::RequestPlayerSection(int32 index, const char *pName, int32 flags)
+{
+    CClumpModelInfo *pModelInfo = (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
+    uint32 size, posn;
+    bool rt;
+
+    if (CKeyGen::GetUppercaseKey(pName) != pModelInfo->GetHashKey())
+    {
+        RemoveModel(index);
+        pModelInfo->SetModelName(pName);
+        pModelInfo->SetHasComplexHierarchy(true);
+        rt = ms_pExtraObjectsDir->FindItem(pName, posn, size);
+        ms_aInfoForModel[index].SetCdPosnAndSize(posn & 0xffffff, size);
+        ms_aInfoForModel[index].SetCdImage(posn >> 24);
+    }
+    RequestModel(index, flags);
+}
+
+void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, int32 flags)
+{
+    uint32 oldSize, oldPosn;
+
+    if (ms_aInfoForModel[index].GetCdPosnAndSize(oldPosn, oldSize))
+    {
+        if (oldSize == size && oldPosn == (posn | (image << 24)))
+        {
+            RequestModel(index, flags);
+            return;
+        }
+    }
+
+    RemoveModel(index);
+    ms_aInfoForModel[index].SetCdPosnAndSize(posn & 0xffffff, size);
+    ms_aInfoForModel[index].SetCdImage(image);
+    RequestModel(index, flags);
+}
+
+void CStreaming::LoadInitialPeds()
+{
+    RequestModel(7, STREAMING_GAME_REQUIRED);
+    StreamCopModels(LEVEL_LOSANGELES);
+}
+
+void CStreaming::LoadInitialWeapons()
+{
+    RequestModel(346, STREAMING_GAME_REQUIRED);
+    RequestModel(334, STREAMING_GAME_REQUIRED);
+    RequestModel(345, STREAMING_GAME_REQUIRED);
+}
+
+int32 CStreaming::GetDefaultCopModel()
+{
+    int32 desiredCop = gCopList[CTheZones::GetLevelPlayerIsIn()];
+
+    if (HasModelLoaded(desiredCop))
+        return desiredCop;
+
+    for (int32 i = 0; i < 4; i++)
+    {
+        if (HasModelLoaded(gCopList[i]))
+            return gCopList[i];
+    }
+    return -1;
+}
+
+int32 CStreaming::GetDefaultCopCarModel(Bool bNoBikes)
+{
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    int32 desiredCop;
+    int32 desiredCopCar;
+
+    if (HasModelLoaded(gCopList[4]) && !bNoBikes && gGenerateCopsOnBikes && HasModelLoaded(gCopCarList[4]))
+        return gCopCarList[4];
+
+    desiredCop = gCopList[level];
+    desiredCopCar = gCopCarList[level];
+
+    if (HasModelLoaded(desiredCop) && HasModelLoaded(desiredCopCar))
+        return desiredCopCar;
+
+    Int32 LoopMax = bNoBikes ? 4 : 5;
+
+    for (int32 i = 0; i < LoopMax; i++)
+    {
+        if (HasModelLoaded(gCopList[i]) && HasModelLoaded(gCopCarList[i]))
+            return gCopCarList[i];
+    }
+    return -1;
+}
+
+void CStreaming::StreamCopModels(int32 level)
+{
+    if (CGame::currArea != 0)
+        return;
+
+    if (FindPlayerWanted(-1) && FindPlayerWanted(-1)->GetWantedLevel() < WANTED_LEVEL3 && level != LEVEL_GENERIC &&
+        !gDisableCopsOnBikes)
+    {
+        if (gTimeBeforeChangeVehicles < CTimer::GetTimeInMilliseconds())
+        {
+            gGenerateCopsOnBikes = !gGenerateCopsOnBikes;
+            gTimeBeforeChangeVehicles =
+                CTimer::GetTimeInMilliseconds() + CGeneral::GetRandomNumberInRange(0, 20000) + 30000;
+        }
+        if (gGenerateCopsOnBikes)
+            level = 4;
+    }
+    else
+        gGenerateCopsOnBikes = false;
+
+    bool bLoaded = HasModelLoaded(gCopList[level]);
+    bool bCarLoaded = HasModelLoaded(gCopCarList[level]);
+
+    if (bLoaded && bCarLoaded)
+    {
+        for (int32 i = 0; i < 4; i++)
+        {
+            if (i != level)
+            {
+                if (level != 4)
+                    SetModelIsDeletable(gCopList[i]);
+                SetModelIsDeletable(gCopCarList[i]);
+            }
+        }
+    }
+
+    RequestModel(gCopList[level], STREAMING_GAME_REQUIRED);
+    RequestModel(gCopCarList[level], STREAMING_GAME_REQUIRED);
+}
+
+void CStreaming::DisableCopBikes(bool disable)
+{
+    gDisableCopsOnBikes = disable;
+}
+
+int32 CStreaming::GetDefaultMedicModel()
+{
+    return gMedicList[CTheZones::GetLevelPlayerIsIn()];
+}
+
+int32 CStreaming::GetDefaultAmbulanceModel()
+{
+    return gAmbulanceList[CTheZones::GetLevelPlayerIsIn()];
+}
+
+int32 CStreaming::GetDefaultFiremanModel()
+{
+    return gFiremanList[CTheZones::GetLevelPlayerIsIn()];
+}
+
+int32 CStreaming::GetDefaultCabDriverModel()
+{
+    static int32 lastCabbie;
+
+    if (ms_aInfoForModel[gCabDriverList[lastCabbie]].GetStatus() != STREAMING_NOTLOADED)
+        return gCabDriverList[lastCabbie];
+
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    if (level == LEVEL_GENERIC)
+        return gCabDriverList[lastCabbie];
+
+    lastCabbie = CGeneral::GetRandomNumberInRange(0, 2);
+    lastCabbie += (level - 1) * 2;
+    return gCabDriverList[lastCabbie];
+}
+
+int32 CStreaming::GetDefaultFireEngineModel()
+{
+    return gFireEngineList[CTheZones::GetLevelPlayerIsIn()];
+}
+
+bool CStreaming::StreamAmbulanceAndMedic(bool bInMemory)
+{
+    int32 level;
+    int32 medic;
+    int32 ambulance;
+
+    level = CTheZones::GetLevelPlayerIsIn();
+
+    SetModelIsDeletable(gMedicList[1]);
+    SetModelIsDeletable(gMedicList[2]);
+    SetModelIsDeletable(gMedicList[3]);
+    SetModelIsDeletable(gAmbulanceList[1]);
+    SetModelIsDeletable(gAmbulanceList[2]);
+    SetModelIsDeletable(gAmbulanceList[3]);
+
+    if (level != LEVEL_GENERIC && bInMemory)
+    {
+        medic = gMedicList[level];
+        RequestModel(medic, STREAMING_KEEP_IN_MEMORY);
+        ambulance = gAmbulanceList[level];
+        RequestModel(ambulance, STREAMING_KEEP_IN_MEMORY);
+        if (HasModelLoaded(medic) && HasModelLoaded(ambulance))
+            return true;
+    }
+    return false;
+}
+
+bool CStreaming::StreamFireEngineAndFireman(bool bInMemory)
+{
+    int32 level;
+    int32 medic;
+    int32 ambulance;
+
+    level = CTheZones::GetLevelPlayerIsIn();
+
+    SetModelIsDeletable(gFiremanList[1]);
+    SetModelIsDeletable(gFiremanList[2]);
+    SetModelIsDeletable(gFiremanList[3]);
+    SetModelIsDeletable(gFireEngineList[1]);
+    SetModelIsDeletable(gFireEngineList[2]);
+    SetModelIsDeletable(gFireEngineList[3]);
+
+    if (level != LEVEL_GENERIC && bInMemory)
+    {
+        medic = gFiremanList[level];
+        RequestModel(medic, STREAMING_KEEP_IN_MEMORY);
+        ambulance = gFireEngineList[level];
+        RequestModel(ambulance, STREAMING_KEEP_IN_MEMORY);
+        if (HasModelLoaded(medic) && HasModelLoaded(ambulance))
+            return true;
+    }
+    return false;
+}
+
+void CStreaming::ReclassifyLoadedCars()
+{
+    CLoadedCarGroup Temp1 = CPopulation::m_AppropriateLoadedCars;
+    CLoadedCarGroup Temp2 = CPopulation::m_InAppropriateLoadedCars;
+
+    CPopulation::m_AppropriateLoadedCars.Clear();
+    CPopulation::m_InAppropriateLoadedCars.Clear();
+
+    for (Int32 C = 0; C < Temp1.CountMembers(); C++)
+    {
+        Int32 MI = Temp1.GetMember(C);
+        if (IsCarModelNeededInCurrentZone(MI))
+            CPopulation::m_AppropriateLoadedCars.AddMember(MI);
+        else
+            CPopulation::m_InAppropriateLoadedCars.AddMember(MI);
+    }
+
+    for (Int32 C = 0; C < Temp2.CountMembers(); C++)
+    {
+        Int32 MI = Temp2.GetMember(C);
+        if (IsCarModelNeededInCurrentZone(MI))
+            CPopulation::m_AppropriateLoadedCars.AddMember(MI);
+        else
+            CPopulation::m_InAppropriateLoadedCars.AddMember(MI);
+    }
+}
+
+void CStreaming::RemoveCurrentZonesModels()
+{
+    int32 i;
+
+    for (i = 0; i < 8; i++)
+    {
+        if (ms_pedsLoaded[i] >= 0)
+        {
+            SetModelIsDeletable(ms_pedsLoaded[i]);
+            SetModelTxdIsDeletable(ms_pedsLoaded[i]);
+        }
+        ms_pedsLoaded[i] = -1;
+    }
+    ms_numPedsLoaded = 0;
+
+    RequestModel(7, STREAMING_GAME_REQUIRED);
+
+    for (i = 0; i < 10; i++)
+    {
+        for (Int32 C = 0; C < 5; C++)
+        {
+            if (!CPopulation::GetPedGroupPedIsEmpty(i + 18, C, 0))
+            {
+                SetModelIsDeletable(CPopulation::m_PedGroups[CPopulation::m_TranslationArray[i + 18][0]][C]);
+                SetModelTxdIsDeletable(CPopulation::m_PedGroups[CPopulation::m_TranslationArray[i + 18][0]][C]);
+            }
+        }
+    }
+
+    ms_currentZoneType = -1;
+    ms_loadedGangs = 0;
+    ms_loadedGangCars = 0;
+}
+
+void CStreaming::RequestSpecialChar(int32 index, const char *pName, int32 flags)
+{
+    RequestSpecialModel(index + 290, pName, flags);
+}
+
+bool CStreaming::HasSpecialCharLoaded(int32 index)
+{
+    return HasModelLoaded(index + 290);
+}
+
+void CStreaming::SetSpecialCharIsDeletable(int32 index)
+{
+    SetModelIsDeletable(index + 290);
+}
+
+void CStreaming::SetMissionDoesntRequireSpecialChar(int32 index)
+{
+    SetMissionDoesntRequireModel(index + 290);
+}
+
+void CStreaming::LoadInitialVehicles()
+{
+}
+
+void CStreaming::LoadZoneVehicle(const CVector &posn)
+{
+    if (CPopCycle::m_pCurrZoneInfo)
+    {
+        CZoneInfo *pCurrZoneInfo = CTheZones::GetZoneInfo(&posn, NULL);
+        int32 CarModel = CCarCtrl::ChooseCarModelToLoad(CPopCycle::PickARandomGroupOfOtherPeds());
+        if (CarModel >= 0)
+            RequestModel(CarModel, STREAMING_KEEP_IN_MEMORY);
+    }
+}
+
+bool CStreaming::PlayerIsFlyingFast()
+{
+    CVehicle *pVeh = FindPlayerVehicle(-1, false);
+
+    if (pVeh)
+    {
+        if (pVeh->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+            (pVeh->GetVehicleType() == VEHICLE_TYPE_HELI && pVeh->GetMoveSpeed().Magnitude2D() > 0.1f))
+            return true;
+    }
+    return false;
+}
+
+bool CStreaming::WeAreTryingToPhaseVehicleOut(Int32 MI)
+{
+    return HasModelLoaded(MI) && (ms_aInfoForModel[MI].m_nextIndex > -1 || ms_aInfoForModel[MI].m_prevIndex > -1);
+}
+
+bool CStreaming::CarIsCandateForRemoval(Int32 MI)
+{
+    return CModelInfo::GetModelInfo(MI)->GetNumRefs() == 0 &&
+           !ms_aInfoForModel[MI].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED) && HasModelLoaded(MI);
+}
+
+int32 CStreaming::GetGta3ImageIndex()
+{
+    return gGta3ImageIndex;
+}
+
+void CStreaming::PossiblyStreamCarOutAfterCreation(Int32 MI)
+{
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(MI);
+
+    if (pModelInfo->GetFlag(1))
+    {
+        if (CGeneral::GetRandomNumber() & 1)
+        {
+            SetModelIsDeletable(MI);
+            SetModelTxdIsDeletable(MI);
+        }
+    }
+}
+
+void CStreaming::ClearSlots(Int32 SlotsToClear)
+{
+    for (Int32 C = 0; C < SlotsToClear; C++)
+    {
+        if (ms_pedsLoaded[C] >= 0)
+        {
+            SetModelIsDeletable(ms_pedsLoaded[C]);
+            SetModelTxdIsDeletable(ms_pedsLoaded[C]);
+            ms_pedsLoaded[C] = -1;
+            ms_numPedsLoaded--;
+        }
+    }
+}
+
+bool CStreaming::AddToLoadedVehiclesList(int32 MI)
+{
+    ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->ResetNumTimesUsed();
+
+    // car group 29: the boats (unnamed)
+    if (CPopulation::IsCarInCarGroup(29, MI))
+        CPopulation::m_LoadedBoats.AddMember(MI);
+    else if (IsCarModelNeededInCurrentZone(MI))
+        CPopulation::m_AppropriateLoadedCars.AddMember(MI);
+    else
+        CPopulation::m_InAppropriateLoadedCars.AddMember(MI);
+
+    for (Int32 Gang = 0; Gang < 10; Gang++)
+    {
+        if (CPopulation::IsCarInCarGroup(Gang + 18, MI))
+            CPopulation::m_LoadedGangCars[Gang].AddMember(MI);
+    }
+
+    ms_vehiclesLoaded.AddMember(MI);
+    return true;
+}
+
+void CStreaming::RemoveCarModel(Int32 modelId)
+{
+    CPopulation::m_AppropriateLoadedCars.RemoveMember(modelId);
+    CPopulation::m_InAppropriateLoadedCars.RemoveMember(modelId);
+    CPopulation::m_LoadedBoats.RemoveMember(modelId);
+    for (Int32 C = 0; C < 11; C++)
+        CPopulation::m_LoadedGangCars[C].RemoveMember(modelId);
+    ms_vehiclesLoaded.RemoveMember(modelId);
+    CPopulation::RemoveSpecificDriverModelsForCar(modelId);
+}
+
+bool CStreaming::RemoveLoadedVehicle()
+{
+    for (Int32 C = 0; C < CPopulation::m_InAppropriateLoadedCars.CountMembers(); C++)
+    {
+        Int32 MI = CPopulation::m_InAppropriateLoadedCars.GetMember(C);
+        if (CarIsCandateForRemoval(MI))
+        {
+            RemoveModel(MI);
+            return true;
+        }
+    }
+
+    Int32 NumBoatsWanted;
+    NumBoatsWanted = m_bBoatsNeeded ? 2 : 0;
+
+    if (CPopulation::m_LoadedBoats.CountMembers() > NumBoatsWanted)
+    {
+        for (Int32 C = 0; C < CPopulation::m_LoadedBoats.CountMembers(); C++)
+        {
+            Int32 MI = CPopulation::m_LoadedBoats.GetMember(C);
+            if (CarIsCandateForRemoval(MI))
+            {
+                RemoveModel(MI);
+                return true;
+            }
+        }
+    }
+
+    CLoadedCarGroup Temp = CPopulation::m_AppropriateLoadedCars;
+    Temp.SortBasedOnUsage();
+    for (Int32 C = 0; C < Temp.CountMembers(); C++)
+    {
+        Int32 MI = Temp.GetMember(C);
+        if (CarIsCandateForRemoval(MI))
+        {
+            RemoveModel(MI);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void CStreaming::StreamVehiclesAndPeds_Always(const CVector &posn)
+{
+    if (PlayerIsFlyingFast())
+        return;
+
+    if (!(CTimer::m_FrameCounter & 63))
+    {
+        if (CPopulation::m_AppropriateLoadedCars.CountMembers() < 3)
+            StreamOneNewCar();
+    }
+
+    StreamZoneModels_Gangs(posn);
+
+    static Int32 LoadCarPopType;
+    if (CPopCycle::m_pCurrZoneInfo && LoadCarPopType != CPopCycle::m_pCurrZoneInfo->ZonePopulationType)
+    {
+        ReclassifyLoadedCars();
+        LoadCarPopType = CPopCycle::m_pCurrZoneInfo->ZonePopulationType;
+    }
+}

@@ -70,5 +70,10 @@ public:
     void SetTimeForThisFrame(ELoadType t, uint32 v);
 };
 
+inline void CLoadMonitor::SetTimeForThisFrame(ELoadType t, uint32 v)
+{
+    m_iCyclesThisFrame[t] = v;
+}
+
 // defined in LoadMonitor.cpp
 extern CLoadMonitor g_LoadMonitor;

@@ -86,6 +86,7 @@ struct CStreamingFile
 
 class CStreaming
 {
+    friend class CStreamingInfo;  // GetCdPosn reads ms_files (unconfirmed)
 public:
     enum Status
     {
@@ -246,7 +247,7 @@ public:
     static void LoadCdDirectory();
     static void LoadCdDirectory(const char *pDirName, int32 imgIndex);
 private:
-    static void DeleteRwObjectsInSectorList(CPtrList &list, Int32 x, Int32 y);
+    static void DeleteRwObjectsInSectorList(CPtrList &list, Int32 x = -1, Int32 y = -1);
     static void DeleteRwObjectsInOverlapSectorList(CPtrList &, int32, int32);
     static void ProcessEntitiesInSectorList(CPtrList &list, float CenterX, float CenterY, float MinX, float MinY,
                                             float MaxX, float MaxY, float radius, uint32 reqFlag);

@@ -213,3 +213,20 @@ inline void CPopulation::SetNumCarsInGroup(Int32 CarGroup, Int32 Num)
 {
     m_nNumCarsInGroup[CarGroup] = Num;
 }
+
+// the body is from its inlined copies (CStreaming::RemoveCurrentZonesModels)
+inline bool CPopulation::GetPedGroupPedIsEmpty(Int32 PedGroup, Int32 PedWithinGroup, Int32 WorldZone)
+{
+    return m_PedGroups[m_TranslationArray[PedGroup][WorldZone]][PedWithinGroup] == 2000;
+}
+
+// the body is from its inlined copies (CStreaming::AddToLoadedVehiclesList)
+inline bool CPopulation::IsCarInCarGroup(Int32 CarGroup, Int32 MI)
+{
+    for (Int32 C = 0; C < m_nNumCarsInGroup[CarGroup]; C++)
+    {
+        if (m_CarGroups[CarGroup][C] == MI)
+            return true;
+    }
+    return false;
+}
