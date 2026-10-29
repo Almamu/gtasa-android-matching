@@ -368,6 +368,8 @@ class CCamera : public CPlaceable
     friend class CPlayerPed;
     // CWeapon::TakePhotograph tests the line of sight from in front of the camera, along m_cameraMatrix's forward vector
     friend class CWeapon;
+    // CPed::GetHeadAndFootPositions offsets the head and feet along m_cameraMatrix
+    friend class CPed;
 
 public:
     bool m_bAboveGroundTrainNodesLoaded;

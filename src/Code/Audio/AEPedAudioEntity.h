@@ -30,7 +30,7 @@ class CAEPedAudioEntity : public CAEAudioEntity
     float m_fCurrentShirtFlapVolume;
 public:
     CAEPedAudioEntity();
-    ~CAEPedAudioEntity();
+    ~CAEPedAudioEntity() {}
     void AddAudioEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency,
                        CPhysical *pTargetPhysical, UInt8 TargetSurfaceType, tAudioEvent SecondaryAudioEvent,
                        UInt32 PlayDelayMs);

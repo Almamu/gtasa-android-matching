@@ -29,6 +29,7 @@ void RpAnimBlendAllocateData(RpClump *pClump);
 RpHAnimAnimation *RpAnimBlendCreateAnimationForHierarchy(RpHAnimHierarchy *pHierarchy);
 struct AnimBlendFrameData *RpAnimBlendClumpFindBone(RpClump *pClump, uint32 boneTag);
 struct AnimBlendFrameData *RpAnimBlendClumpFindFrameFromHashKey(RpClump *pClump, uint32 key);
+void RpAnimBlendClumpFillFrameArray(RpClump *pClump, struct AnimBlendFrameData **ppFrameArray);
 CAnimBlendAssociation *RpAnimBlendClumpExtractAssociations(RpClump *pClump);
 void RpAnimBlendClumpGiveAssociations(RpClump *pClump, CAnimBlendAssociation *pAssociations);
 

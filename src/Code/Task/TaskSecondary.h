@@ -75,7 +75,7 @@ public:
     bool GetIsAnimPlaying() { return m_pAnim != NULL; }
     bool GetIsFinished() { return m_bIsFinished; }
     bool CanThrowEntity();
-    uint8 GetBoneId();
+    uint8 GetBoneId() { return m_nBoneId; }
     void ChoosePutDownHeight(CPed *pPed);
 private:
     void StartAnim(CPed *pPed);
