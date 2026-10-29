@@ -44,6 +44,8 @@ enum eColPieceType
 
 class CColPoint
 {
+    // CWorld's FindGroundZForCoord & co read m_vecPosition directly (no inlined accessor in their DWARF)
+    friend class CWorld;
     CVector m_vecPosition;
     float pad;
     CVector m_vecNormal;
