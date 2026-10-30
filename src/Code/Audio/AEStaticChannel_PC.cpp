@@ -1,11 +1,3 @@
-// Not matching yet (14 of 15 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAEStaticChannel::SetAudioData: 464 bytes against 448. In the original the pre-loop copy loop re-reads this's
-//   fields after each memcpy, as if `buf` (from malloc) could alias `this`; ours keeps them in registers (laundering
-//   `buf` through an empty asm reproduces the loop). The guard `numBytes == 0 || SampleRate == 0` is if-converted
-//   into one itt/cmpne test in the original, with the result in r6; a result variable compiles the same as ours.
-// Wip sweep (batch 2): the original calls malloc too and the DWARF has the `buf` local (line 79), so the re-reads
-// aren't from an unrecognised allocator; a destination loaded from a member would explain them, but the class has
-// none (only m_pAudioData, the source).
 #include "AEStaticChannel.h"
 #include "AESmoothFadeThread.h"
 #include "OALManagement.h"
@@ -51,7 +43,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
     void *buf;
     UInt32 offset, minSize;
 
-    if (numBytes == 0 || SampleRate == 0)
+    if (!numBytes || !SampleRate)
         return false;
 
     if (oalSource)
@@ -102,28 +94,29 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
 
     g_numSoundChannelsUsed++;
 
-    if (m_dwLoopStart)
+    if (!m_dwLoopStart)
+    {
+        memcpy(buf, m_pAudioData, numBytes);
+        if (m_dwBufSize > numBytes)
+            memset((void *)((UInt32)buf + numBytes), 0, m_dwBufSize - numBytes);
+        offset = 0;
+        m_bNeedData = false;
+    }
+    else
     {
         offset = m_dwTotalBufferBytes - m_dwLoopStart;
 
-        memcpy((UInt8 *)buf + offset, m_pAudioData, m_dwLoopStart);
+        memcpy((void *)((UInt32)buf + offset), m_pAudioData, m_dwLoopStart);
 
         m_preLoopSlots = m_dwLoopStart / m_dwLoopLength + 1;
         m_plOffset = m_dwTotalBufferBytes - m_preLoopSlots * m_dwLoopLength;
 
         for (UInt16 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
-            memcpy((UInt8 *)buf + c * m_dwLoopLength, (UInt8 *)m_pAudioData + m_dwLoopStart, m_dwLoopLength);
+            memcpy((void *)((UInt32)buf + c * m_dwLoopLength), (void *)((UInt32)m_pAudioData + m_dwLoopStart),
+                   m_dwLoopLength);
 
         m_dwPreLoopTime = ConvertFromBytesToMS(m_dwLoopStart);
         m_bNeedData = true;
-    }
-    else
-    {
-        memcpy(buf, m_pAudioData, numBytes);
-        if (m_dwBufSize > numBytes)
-            memset((UInt8 *)buf + numBytes, 0, m_dwBufSize - numBytes);
-        offset = 0;
-        m_bNeedData = false;
     }
 
     oalSource->SetData(buf, m_dwTotalBufferBytes, SampleRate, 1);
