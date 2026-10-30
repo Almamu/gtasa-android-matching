@@ -1,4 +1,4 @@
-// Doesn't match yet: 49 of 52 functions match. Left:
+// Doesn't match yet: 50 of 52 functions match. Left:
 // - CPickup::Update (5720 bytes against 5656, idiff ratio 0.82): the generic collection code is now the DWARF's
 //   block with `bool bPickedUp` (line 1247): the touching tests set it, the later checks clear it, and
 //   `if (bPickedUp)` tests guard the rest (no more `do { } while (false)`); the mine cases have the DWARF's
@@ -7,15 +7,16 @@
 //   1437-1443 condition and the 1445 shake test sit at 5-6 tabs). What differs: block layout around the type
 //   switch and the help-message code (1398-1413), register choice (`this` is sl in the original, r8 in ours) and
 //   8 more bytes of stack in ours (0x60 against 0x58).
-// - GenerateNewOne (780 against 788): the original tests Type == 11/13 before bPingOutOfPlayer (`cmp #1`); only an
-//   empty-then `if (Type != 11 && Type != 13 && bPingOutOfPlayer == false) {} else {...}` gave that order (ratio
-//   0.73, still 780 bytes). The original also keeps case 5's `+ 120000` out of the add that cases 4 and 8 share.
 // - CreatePickupCoorsCloseToCoors (same size): one operand order, `vadd s6, s6, s10` (x*x + y*y first) where ours
 //   adds z*z first. Reassociate ranks the operands by the calls feeding them (sinf/cosf, then
 //   FindGroundZFor3DCoord), so z*z ranks lower and is swapped in front; the original's z chain must rank higher
 //   (something unmovable after the FindGroundZFor3DCoord call, unknown). The loop is `for (i = 0; i < 32; i++)`
 //   (the line-table column of its `++` suggests a 5-character bound, maybe a macro).
 // Names: the pickup types are not in the DWARF (pickups.h's enum, descriptive).
+// GenerateNewOne's shapes come from the line table: the search condition is `!(Type != A && Type != B &&
+// bPingOutOfPlayer == false)` (its first `&&` sits at column 46 behind `if (!(`, the bPingOutOfPlayer test at the
+// condition's column 6), and the timeouts are separate braced `if`s (an `if (` at 719:6, statements 4 lines apart),
+// not a switch: a switch or an `||` condition lets SimplifyCFG sink the adds / test bPingOutOfPlayer first.
 #include "pickups.h"
 #include "cheat.h"
 #include "darkel.h"
@@ -215,7 +216,7 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
     Int32 FreeSlot;
     bool bFoundFreeSlot = false;
 
-    if (Type == PICKUP_NAUTICAL_MINE_INACTIVE || Type == PICKUP_FLOATINGPACKAGE || bPingOutOfPlayer == true)
+    if (!(Type != PICKUP_NAUTICAL_MINE_INACTIVE && Type != PICKUP_FLOATINGPACKAGE && bPingOutOfPlayer == false))
     {
         FreeSlot = NUMPICKUPS - 1;
         while (FreeSlot >= 0 && aPickUps[FreeSlot].Type != PICKUP_NONE)
@@ -263,22 +264,22 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type, UIn
     aPickUps[FreeSlot].bHelpMessageDisplayed = false;
     aPickUps[FreeSlot].bNoAmmo = bPingOutOfPlayer;
 
-    switch (Type)
+    if (Type == PICKUP_ONCE_TIMEOUT)
     {
-    case PICKUP_ONCE_TIMEOUT:
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 20000;
-        break;
-    case PICKUP_ONCE_TIMEOUT_SLOW:
+    }
+    if (Type == PICKUP_ONCE_TIMEOUT_SLOW)
+    {
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 120000;
-        break;
-    case PICKUP_MONEY:
+    }
+    if (Type == PICKUP_MONEY)
+    {
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 30000;
-        break;
-    case PICKUP_MINE_INACTIVE:
-    case PICKUP_MINE_ARMED:
+    }
+    if (Type == PICKUP_MINE_INACTIVE || Type == PICKUP_MINE_ARMED)
+    {
         aPickUps[FreeSlot].Type = PICKUP_MINE_INACTIVE;
         aPickUps[FreeSlot].RegenerationTime = CTimer::GetTimeInMilliseconds() + 1500;
-        break;
     }
 
     if (Type == PICKUP_NAUTICAL_MINE_INACTIVE || Type == PICKUP_NAUTICAL_MINE_ARMED)
