@@ -51,7 +51,7 @@ public:
             m_bNewTarget = true;
         }
     }
-    void SetTargetRadius(float r);
+    void SetTargetRadius(float r) { m_fTargetRadius = r; }
     void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     const CVector &GetTarget() const { return m_vTarget; }
     float GetTargetRadius() const { return m_fTargetRadius; }
@@ -438,7 +438,7 @@ public:
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CPed *GetOtherPed() const { return m_pOtherPed; }
     void SetMovingTarget() { m_bMovingTarget = true; }
-    void SetQuitFlag();
+    void SetQuitFlag() { m_bWantsToQuit = true; }
     virtual void Serialize();  // vtable 8
     static CTask *CreateTask();
 private:
