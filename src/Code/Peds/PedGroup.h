@@ -254,6 +254,7 @@ protected:
 class CPedGroup
 {
     friend class CDecisionMakerTypes;
+    friend class CRunningScript;  // script9.cpp's 1776 sets m_membership's separation directly
     friend class CPedGroups;
 public:
     CPed *m_lastPedRespondedTo;

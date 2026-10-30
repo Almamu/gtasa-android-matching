@@ -171,9 +171,14 @@ def graft(compiled, piece, out, from_piece=()):
     # a function taken from the piece reaches the unit's strings through offsets the split already resolved (no
     # relocation), so a string section the piece also has, at the same size, stays when only such code used it
     piece_strings = {(sec.name, sec.size) for sec in p_secs} if from_piece else set()
+    # strings nothing refers to are still the original's when the piece has them too, byte for byte: a memcpy from a
+    # constant string that the backend lowered to immediate stores (strcat(Name, ".txd")) leaves its string behind
+    piece_string_data = {(sec.name, bytes(sec.data)) for sec in p_secs
+                         if sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS}
     unused_strings = {sec.index for sec in c_secs
                       if sec.flags & ew.SHF_ALLOC and sec.flags & ew.SHF_MERGE and sec.flags & ew.SHF_STRINGS
-                      and sec.index not in referenced and (sec.name, sec.size) not in piece_strings}
+                      and sec.index not in referenced and (sec.name, sec.size) not in piece_strings
+                      and (sec.name, bytes(sec.data)) not in piece_string_data}
 
     def keep(sec):
         return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_REL) and not is_debug(sec.name) \
