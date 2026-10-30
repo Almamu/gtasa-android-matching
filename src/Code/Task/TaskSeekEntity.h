@@ -12,6 +12,13 @@
 #include "../SaveLoad/GenericGameStorage.h"
 #include "TaskCar.h"
 #include "TaskTypes.h"
+#include "TaskGoTo.h"
+#include "../Core/General.h"
+#include "../Maths/matrix.h"
+#include "../Peds/PlayerPed.h"
+#include "../Peds/pedplacement.h"
+#include "../Vehicles/Vehicle.h"
+#include "../ModelInfo/VehicleModelInfo.h"
 
 class CEntity;
 class CEntitySeekPosCalculator;
@@ -23,6 +30,7 @@ class CEvent;
 class CFollowLeaderOffSets;
 class CPed;
 class CPedGroup;
+class CPedGroups;
 class CPointRoute;
 class CTask;
 class CVector;
@@ -30,12 +38,28 @@ class CVector2D;
 
 class CObject;
 class CVehicle;
+class CTaskSimpleStandStill;
+class CTaskSimpleTired;
+class CTaskComplexSequence;
+
+// TaskBasic.h includes Events.h, which includes this header, so TaskBasic.h's classes may still be incomplete here:
+// CTaskComplexSeekEntity's bodies name them through this dependent type, looked up when the template is instantiated
+// (not in the original, which had no such cycle; it changes no code). CPedGroups goes through it too, so this header
+// needn't include PedGroup.h (SArray.h's <new> breaks dwarf2h.py --check-src); instantiating units include it.
+template <typename T, typename U>
+struct TSeekEntityLate
+{
+    typedef U Type;
+};
 
 // savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
 int GettPoolVehicleRef(CVehicle *vehicle);
 int GettPoolObjRef(CObject *object);
+CPed *GetPoolPed(int slot);
+CVehicle *GetPoolVehicle(int slot);
+CObject *GetPoolObj(int slot);
 
 class CEntitySeekPosCalculator
 {
@@ -43,7 +67,7 @@ public:
     CEntitySeekPosCalculator() {}
     ~CEntitySeekPosCalculator() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const {}  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 0; }
 };
 
 class CEntitySeekPosCalculatorStandard : public CEntitySeekPosCalculator
@@ -55,7 +79,7 @@ public:
     {
         vSeekPos = entity.GetPosition();
     }  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 1; }
 };
 
 class CEntitySeekPosCalculatorRadiusAngleOffset : public CEntitySeekPosCalculator
@@ -76,7 +100,7 @@ public:
     }
     ~CEntitySeekPosCalculatorRadiusAngleOffset() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 2; }
 };
 
 class CEntitySeekPosCalculatorXYOffset : public CEntitySeekPosCalculator
@@ -94,37 +118,43 @@ public:
     ~CEntitySeekPosCalculatorXYOffset() {}
     void SetOffset(CVector offset) { m_vOffset = offset; }
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 3; }
 };
 
 class CEntitySeekPosCalculatorEntitySurface : public CEntitySeekPosCalculator
 {
 public:
-    CEntitySeekPosCalculatorEntitySurface();
-    ~CEntitySeekPosCalculatorEntitySurface();
+    CEntitySeekPosCalculatorEntitySurface() {}
+    ~CEntitySeekPosCalculatorEntitySurface() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 4; }
 };
 
 class CEntitySeekPosCalculatorVehicleId : public CEntitySeekPosCalculator
 {
     int32 m_posId;
 public:
-    CEntitySeekPosCalculatorVehicleId();
+    CEntitySeekPosCalculatorVehicleId()
+        : m_posId(0)
+    {
+    }
     CEntitySeekPosCalculatorVehicleId(int32);
-    ~CEntitySeekPosCalculatorVehicleId();
+    ~CEntitySeekPosCalculatorVehicleId() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 5; }
 };
 
 class CEntitySeekPosCalculatorDriving : public CEntitySeekPosCalculator
 {
     CVector m_vOffset;
 public:
-    CEntitySeekPosCalculatorDriving();
-    ~CEntitySeekPosCalculatorDriving();
+    CEntitySeekPosCalculatorDriving()
+        : m_vOffset(0.0f, 0.0f, 0.0f)
+    {
+    }
+    ~CEntitySeekPosCalculatorDriving() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 6; }
 };
 
 class CEntitySeekPosCalculatorFixedPos : public CEntitySeekPosCalculator
@@ -141,7 +171,7 @@ public:
     }
     ~CEntitySeekPosCalculatorFixedPos() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
-    static int GetSeekType();
+    static int GetSeekType() { return 7; }
 };
 
 template <typename T>
@@ -156,7 +186,7 @@ public:
     static const float ms_fGoToPointDistance;
     CTaskComplexSeekEntity(CEntity *pEntity, const int iMaxSeekTime, const int iPeriod, const float fTargetRadius,
                            const float fSlowDownDistance, const float fFollowNodeThresholdHeightChange,
-                           const bool8 bPlayTiredAnim, const bool8 bFaceEntityWhenDone)
+                           const bool8 bPlayTiredAnim, const bool8 bFaceEntityWhenDone = true)
         : m_pEntity(pEntity),
           m_iMaxSeekTime(iMaxSeekTime),
           m_iPeriod(iPeriod),
@@ -175,15 +205,9 @@ public:
             m_pEntity->RegisterReference(&m_pEntity);
         }
     }
-    virtual ~CTaskComplexSeekEntity()
-    {
-        if (m_pEntity)
-        {
-            m_pEntity->CleanUpOldReference(&m_pEntity);
-        }
-    }
+    virtual ~CTaskComplexSeekEntity();
     virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_SEEK_ENTITY; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -199,14 +223,114 @@ public:
             m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 0);
         }
     }
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     bool AchievedSeekEntity() const { return m_bAchievedSeekEntity; }
     float GetSlowDownDistance() { return m_fSlowDownDistance; }
     void SetTrackingEntity(bool b) { m_bTrackingEntity = b; }
     void SetMaximumMoveState(int m) { m_iMoveState = m; }
     void SetGoToPointDistance(float d) { m_fGoToPointDistance = d; }
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual void Serialize()
+    {
+        {
+            int seekType = T::GetSeekType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&seekType, 4);
+        }
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_SEEK_ENTITY)
+        {
+            if (m_pEntity)
+            {
+                {
+                    int entityType = m_pEntity->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                }
+                switch (m_pEntity->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int ref = GettPoolPedRef((CPed *)m_pEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int ref = GettPoolVehicleRef((CVehicle *)m_pEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int ref = GettPoolObjRef((CObject *)m_pEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entityType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        int entityType;
+        CEntity *pEntity = NULL;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entityType, 4);
+        switch (entityType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pEntity = (CEntity *)GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        return new CTaskComplexSeekEntity<T>(pEntity, 50000, 1000, 1.0f, 2.0f, 2.0f, true, true);
+    }
 protected:
     CEntity *m_pEntity;
     int m_iMaxSeekTime;
@@ -226,6 +350,352 @@ protected:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
     CVector ComputeSeekPos(const CPed *pPed) const;
 };
+
+template <typename T>
+CTaskComplexSeekEntity<T>::~CTaskComplexSeekEntity()
+{
+    if (m_pEntity)
+    {
+        m_pEntity->CleanUpOldReference(&m_pEntity);
+    }
+}
+
+template <typename T>
+CTask *CTaskComplexSeekEntity<T>::Clone() const
+{
+    CTaskComplexSeekEntity<T> *p =
+        new CTaskComplexSeekEntity<T>(m_pEntity, m_iMaxSeekTime, m_iPeriod, m_fTargetRadius, m_fSlowDownDistance,
+                                      m_fFollowNodeThresholdHeightChange, m_bPlayTiredAnim);
+    p->SetEntitySeekPosCalculator(m_entitySeekPosCalculator);
+    p->m_iMoveState = m_iMoveState;
+    p->SetTrackingEntity(m_bTrackingEntity);
+    p->SetGoToPointDistance(m_fGoToPointDistance);
+    p->SetMaximumMoveState(m_iMoveState);
+    return p;
+}
+
+template <typename T>
+bool CTaskComplexSeekEntity<T>::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+{
+    if (iPriority == ABORT_PRIORITY_LEISURE)
+    {
+        m_iMaxSeekTime = -1;
+        m_seekTimer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
+    }
+    const bool bMadeAbortable = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+    if (bMadeAbortable == true)
+    {
+        m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 0);
+    }
+    return bMadeAbortable;
+}
+
+// TODO: 2 bytes short: ours tests pPed->m_pAttachToEntity (STAND_STILL case) with cbz, the original with cmp #0; beq
+// (everything else matches). The original's DWARF also differs there: both inlined CreateSubTask calls list
+// iSubTaskType with no location (ours: DW_AT_const_value), and pNextSubTask/pSubTask NULL ranges sit in other
+// blocks (TIRED / LEAVE_CAR), so the dbg.values (or block order at ISel) differ; swapped if/else, ?:, fallthrough into
+// DRIVE_TIMED, early returns, a default case and case reordering all still give cbz.
+template <typename T>
+CTask *CTaskComplexSeekEntity<T>::CreateNextSubTask(CPed *pPed)
+{
+    CTask *pNextSubTask = NULL;
+    if (m_pEntity)
+    {
+        switch (m_pSubTask->GetTaskType())
+        {
+        case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
+            if (!pPed->m_nPedFlags.bInVehicle)
+            {
+                pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED, pPed);
+            }
+            break;
+        case CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE:
+        case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
+        {
+            CVector vDiff;
+            vDiff.FromSubtract(pPed->GetPosition(), ComputeSeekPos(pPed));
+            vDiff.z = 0.0f;
+            const float fDistSqr = vDiff.MagnitudeSqr();
+            if (fDistSqr > m_fTargetRadius * m_fTargetRadius)
+            {
+                if (m_fGoToPointDistance != 0.0f)
+                {
+                    if (fDistSqr > m_fGoToPointDistance * m_fGoToPointDistance)
+                        pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
+                    else
+                        pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, pPed);
+                }
+                else
+                    pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
+            }
+            else
+            {
+                m_bAchievedSeekEntity = true;
+                pNextSubTask = CreateSubTask(!m_bFaceEntityWhenDone ? CTaskTypes::TASK_FINISHED
+                                                                    : CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY,
+                                             pPed);
+            }
+            break;
+        }
+        case CTaskTypes::TASK_SIMPLE_TIRED:
+        {
+            typename TSeekEntityLate<T, CTaskSimpleStandStill>::Type standStill(-1, false, false, 8.0f);
+            standStill.ProcessPed(pPed);
+            break;
+        }
+        case CTaskTypes::TASK_SIMPLE_STAND_STILL:
+            if (pPed->m_pAttachToEntity)
+            {
+                pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+            }
+            else
+            {
+                pNextSubTask = CreateFirstSubTask(pPed);
+            }
+            break;
+        case CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED:
+            pNextSubTask = CreateFirstSubTask(pPed);
+            break;
+        }
+    }
+    return pNextSubTask;
+}
+
+template <typename T>
+CTask *CTaskComplexSeekEntity<T>::CreateFirstSubTask(CPed *pPed)
+{
+    CTask *pFirstSubTask;
+    m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
+    if (m_iMaxSeekTime != -1)
+        m_seekTimer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
+    if (m_pEntity == NULL)
+    {
+        pFirstSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_TIRED, pPed);
+    }
+    else if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+    {
+        pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
+    }
+    else
+    {
+        CVector vSeekPos = ComputeSeekPos(pPed);
+        CVector vecDiff;
+        vecDiff.FromSubtract(pPed->GetPosition(), vSeekPos);
+        vecDiff.z = 0.0f;
+        const float f2 = vecDiff.MagnitudeSqr();
+        if (f2 < m_fTargetRadius * m_fTargetRadius)
+        {
+            m_bAchievedSeekEntity = true;
+            pPed->SetMoveState(PEDMOVE_STILL);
+            pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SEQUENCE, pPed);
+        }
+        else if (m_fGoToPointDistance != 0.0f)
+        {
+            if (f2 > m_fGoToPointDistance * m_fGoToPointDistance)
+                pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
+            else
+                pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, pPed);
+        }
+        else
+            pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
+    }
+    return pFirstSubTask;
+}
+
+// TODO: 4 bytes short: the final m_pEntity test is cbz in ours (cmp #0; beq in the original), and the
+// AttachPedToEntity arguments get other registers (ours merges the 0.2f and weapon-type stores into one strd)
+template <typename T>
+CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
+{
+    CTask *pReturnTask = m_pSubTask;
+    if (m_pEntity && m_pEntity->GetIsTypePed())
+    {
+        CVehicle *pBoatStandingOn = NULL;
+        CPed *pTargetPed = (CPed *)m_pEntity;
+        if (TSeekEntityLate<T, CPedGroups>::Type::AreInSameGroup(pPed, pTargetPed) == true)
+        {
+            if (!pTargetPed->m_nPhysicalFlags.bIsInWater)
+            {
+                if (pTargetPed->m_pGroundPhysical && pTargetPed->m_pGroundPhysical->GetIsTypeVehicle() &&
+                    (pPed->m_pGroundPhysical == pTargetPed->m_pGroundPhysical ||
+                     pPed->m_pEntityStandingOn == pTargetPed->m_pGroundPhysical))
+                {
+                    pBoatStandingOn = (CVehicle *)pTargetPed->m_pGroundPhysical;
+                }
+                else if (pTargetPed->m_pEntityStandingOn && pTargetPed->m_pEntityStandingOn->GetIsTypeVehicle() &&
+                         (pPed->m_pGroundPhysical == pTargetPed->m_pEntityStandingOn ||
+                          pPed->m_pEntityStandingOn == pTargetPed->m_pEntityStandingOn))
+                {
+                    pBoatStandingOn = (CVehicle *)pTargetPed->m_pEntityStandingOn;
+                }
+                if (pBoatStandingOn)
+                {
+                    CVehicle *pVehicleStandingOn = pBoatStandingOn;
+                    if (pVehicleStandingOn->GetBaseVehicleType() != VEHICLE_TYPE_BOAT)
+                        pBoatStandingOn = NULL;
+                }
+            }
+            if (pPed->m_pAttachToEntity && pBoatStandingOn == NULL)
+            {
+                pPed->DettachPedFromEntity();
+            }
+            else if (pBoatStandingOn && pPed->m_pAttachToEntity == NULL &&
+                     m_pSubTask->GetTaskType() != CTaskTypes::TASK_SIMPLE_STAND_STILL &&
+                     m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+            {
+                CVector v1;
+                v1.FromSubtract(pBoatStandingOn->GetPosition(), pPed->GetPosition());
+                CVector v1Norm = v1;
+                v1Norm.Normalise();
+                v1 -= v1Norm * 0.25f;
+                v1.FromSubtract(pBoatStandingOn->GetPosition(), v1);
+                CVector v2 = v1;
+                if (CPedPlacement::FindZCoorForPed(&v2) == true)
+                {
+                    v1 = v2;
+                }
+                v1.FromSubtract(v1, pBoatStandingOn->GetPosition());
+                CMatrix matInverse;
+                Invert(pBoatStandingOn->GetMatrix(), matInverse);
+                CVector vPos;
+                vPos.FromMultiply3X3(matInverse, v1);
+                float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(v1Norm.x, v1Norm.y, 0.0f, 0.0f);
+                fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
+                pPed->AttachPedToEntity(pBoatStandingOn, vPos, fDesiredHeading, 0.2f,
+                                        pPed->GetWeapon()->GetWeaponType());
+                return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+            }
+        }
+    }
+
+    if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE ||
+        m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL)
+    {
+        if (m_pEntity == NULL)
+        {
+            if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+                pReturnTask = NULL;
+        }
+        else if (m_seekTimer.IsOutOfTime())
+        {
+            if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+            {
+                if (m_bPlayTiredAnim)
+                    pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_TIRED, pPed);
+                else
+                    pReturnTask = NULL;
+            }
+        }
+        else if (m_scanTimer.IsOutOfTime())
+        {
+            m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
+            CVector vSeekPos = ComputeSeekPos(pPed);
+            CVector vecDiff;
+            vecDiff.FromSubtract(pPed->GetPosition(), vSeekPos);
+            vecDiff.z = 0.0f;
+            const float f2 = vecDiff.MagnitudeSqr();
+            if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE)
+            {
+                if (m_fGoToPointDistance != 0.0f && f2 < (m_fGoToPointDistance - 1.0f) * (m_fGoToPointDistance - 1.0f))
+                {
+                    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                        return CreateSubTask(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, pPed);
+                }
+                else
+                {
+                    CTaskComplexFollowNodeRoute *p = (CTaskComplexFollowNodeRoute *)m_pSubTask;
+                    p->SetTarget(pPed, vSeekPos, m_fTargetRadius, m_fSlowDownDistance,
+                                 m_fFollowNodeThresholdHeightChange, false);
+                }
+            }
+            else if (!((CTaskComplexGoToPointAndStandStill *)m_pSubTask)->WasTaskSuccessful())
+            {
+                if (m_fGoToPointDistance != 0.0f && f2 > (m_fGoToPointDistance + 1.0f) * (m_fGoToPointDistance + 1.0f))
+                {
+                    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                        return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
+                }
+                else
+                {
+                    CTaskComplexGoToPointAndStandStill *p = (CTaskComplexGoToPointAndStandStill *)m_pSubTask;
+                    p->SetTarget(vSeekPos, m_fTargetRadius, m_fSlowDownDistance);
+                }
+            }
+            pReturnTask = m_pSubTask;
+        }
+    }
+
+    if (m_pEntity && m_pEntity->GetIsTypePed() && ((CPed *)m_pEntity)->IsPlayer() == true &&
+        TSeekEntityLate<T, CPedGroups>::Type::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup]
+                .GetGroupMembership()
+                ->IsMember(pPed) == true &&
+        (pPed->GetMoveState() == PEDMOVE_JOG || pPed->GetMoveState() == PEDMOVE_RUN ||
+         pPed->GetMoveState() == PEDMOVE_SPRINT) &&
+        ((CTimer::m_FrameCounter + pPed->RandomSeed) & 0x3FFF) == 0)
+    {
+        pPed->Say(91, 0, 1.0f, false, false, false);
+    }
+    return pReturnTask;
+}
+
+template <typename T>
+CTask *CTaskComplexSeekEntity<T>::CreateSubTask(const int iSubTaskType, CPed *pPed) const
+{
+    typedef typename TSeekEntityLate<T, CTaskSimpleStandStill>::Type TStandStill;
+    typedef typename TSeekEntityLate<T, CTaskSimpleTired>::Type TTired;
+    typedef typename TSeekEntityLate<T, CTaskComplexSequence>::Type TSequence;
+    CTask *pSubTask = NULL;
+    switch (iSubTaskType)
+    {
+    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
+        pSubTask = new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false);
+        break;
+    case CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE:
+        pSubTask =
+            new CTaskComplexFollowNodeRoute(m_iMoveState, ComputeSeekPos(pPed), m_fTargetRadius, m_fSlowDownDistance,
+                                            m_fFollowNodeThresholdHeightChange, false, -1, true);
+        break;
+    case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
+        pSubTask = new CTaskComplexGoToPointAndStandStill(m_iMoveState, ComputeSeekPos(pPed), m_fTargetRadius,
+                                                          m_fSlowDownDistance, false, false);
+        ((CTaskComplexGoToPointAndStandStill *)pSubTask)->SetTrackingEntity(m_bTrackingEntity);
+        break;
+    case CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY:
+        pSubTask =
+            new CTaskComplexTurnToFaceEntityOrCoord(m_pEntity, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                                    CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+        break;
+    case CTaskTypes::TASK_SIMPLE_STAND_STILL:
+        pSubTask = new TStandStill(2000, false, false, 8.0f);
+        break;
+    case CTaskTypes::TASK_COMPLEX_SEQUENCE:
+        pSubTask = new TSequence();
+        if (m_bFaceEntityWhenDone)
+        {
+            ((TSequence *)pSubTask)
+                ->AddTask(new CTaskComplexTurnToFaceEntityOrCoord(m_pEntity,
+                                                                  CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                                                  CTaskSimpleAchieveHeading::ms_fHeadingTolerance));
+        }
+        ((TSequence *)pSubTask)->AddTask(new TStandStill(100, false, false, 8.0f));
+        break;
+    case CTaskTypes::TASK_SIMPLE_TIRED:
+        pSubTask = new TTired(1000);
+        break;
+    case CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED:
+        pSubTask = new CTaskSimpleCarDriveTimed(pPed->m_pMyVehicle, 2000);
+        break;
+    }
+    return pSubTask;
+}
+
+template <typename T>
+CVector CTaskComplexSeekEntity<T>::ComputeSeekPos(const CPed *pPed) const
+{
+    CVector vSeekPos;
+    m_entitySeekPosCalculator.ComputeEntitySeekPos(*pPed, *m_pEntity, vSeekPos);
+    return vSeekPos;
+}
 
 typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculator> TTaskComplexSeekEntityBase;
 
@@ -546,7 +1016,54 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY_AIMING, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, 4);
+        CEntity *m_pTargetEntity = NULL;
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            m_pTargetEntity = (CEntity *)GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            m_pTargetEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            m_pTargetEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        float m_fSeekRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSeekRadius, 4);
+        float m_fAimRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fAimRadius, 4);
+        CTask *task = new CTaskComplexSeekEntityAiming(m_pTargetEntity, m_fSeekRadius, m_fAimRadius);
+        return task;
+    }
 };
 
 class CTaskComplexFollowPedFootsteps : public CTaskComplex

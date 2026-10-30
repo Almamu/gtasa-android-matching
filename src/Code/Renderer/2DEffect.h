@@ -236,6 +236,19 @@ public:
         }
         return false;
     }
+    void AddUserByType(int iPedTypeID)
+    {
+        m_bUseList = true;
+        for (int i = 0; i < 4; i++)
+        {
+            if (m_userTypes[i] == -1)
+            {
+                m_userTypes[i] = -2;
+                m_userTypesByPedType[i] = iPedTypeID;
+                return;
+            }
+        }
+    }
     bool IsUserType(int iPedType)
     {
         for (int i = 0; i < 4; i++)
@@ -291,6 +304,8 @@ public:
     static void ReturnScripted2DEffect(int32 id);
     static int GetIndex(const C2dEffect *pEffect);
     static void Init();
+    static void Save();
+    static void Load();
 };
 
 inline void C2dEffect::Shutdown()

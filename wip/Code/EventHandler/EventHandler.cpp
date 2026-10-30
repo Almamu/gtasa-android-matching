@@ -1,10 +1,13 @@
 // Not matching yet (chunk #116). Left:
-// - ComputePedCollisionWithPlayerResponse: a rough first draft (ratio 0.34, 128 bytes short). Decoded from the
-//   binary: the BeInGroup/ms_groups[0] CountMembers() < 3 early return, m_pPed->Say(28, ...), the
-//   follow-leader-in-formation branch (2055-2093), then the see/can't-see branches whose shared tail is a flag
-//   (bPedShouldAvoidOtherPed, kept in r8) leading to the third gang-follower copy (2289-2311) or the evasive step
-//   (2322-2325). The flag's assignments in each branch (2131/2136/2232/2237: the r8 values) are guesses; the
-//   original keeps three separate gang-follower copies (2107, 2208, 2291) and two evasive-step copies.
+// - ComputePedCollisionWithPlayerResponse: 2456 bytes (the original 2584), idiff ratio 0.34, but the control flow
+//   now checked against the binary block by block: the same branches, calls and bPedShouldAvoidOtherPed (r8) values
+//   (1 after each gang-follower copy and for 'gang follower && sameGang && !(pTaskActiveSimplest && bBudge...)',
+//   sameGang when neither that nor the go-to route applies, 0 after the route), the evasive steps of the "can't move"
+//   branches tail-merged into one (the DWARF keeps lexical blocks only at 2170 and 2322), the move-state tests
+//   recomputed inline (bit test 0xd0: WALK, RUN, SPRINT). The calls differ by one: the original keeps four LookAt
+//   calls (2074, 2161 shared by 2157/2181, 2251 shared by 2146/2247, 2262), ours tail-merges 2262's into another
+//   copy. The rest is register allocation from the prologue on (the original keeps the DotProducts' operands in
+//   s16-s30 and pOtherPed on the stack at sp+0x40, ours in r4/sl).
 // - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) tail-calls it, and the original drops the arguments
 //   the callees don't use (§4.4); it also inlines ComputePedSoundQuietResponse, whose TASK_NONE store stays a separate
 //   block in the original (ours merges it), while the original's out-of-line ComputePedSoundQuietResponse merges the
@@ -22,9 +25,8 @@
 //   CTaskComplexUseClosestFreeScriptedAttractorRun/Sprint (the original's headers have those virtuals inline).
 // - same code, other layout or registers: HandleEvents (the both-null response block comes after the bReady=false
 //   path in the original), ComputeSpecialResponse (the original doesn't tail-merge the stores of the cases that call
-//   FindPlayerPed), ComputePotentialPedCollideResponse (case block order; no case order matches),
-//   ComputeVehiclePotentialPassiveCollisionResponse (the original reads bInVehicle as a word and tests the vehicle
-//   before pTaskActiveSimplest).
+//   FindPlayerPed), ComputePotentialPedCollideResponse (case block order; no case order matches).
+// - ComputePedSoundQuietResponse: an explicit 'default: break;' doesn't make clang sink the two case stores.
 // - guesses, marked where they are: ComputeChatPartnerResponse's numLoops range, ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
 //   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md): that, not a tail
@@ -2851,7 +2853,7 @@ void CEventHandler::ComputeVehiclePotentialPassiveCollisionResponse(CEvent *pEve
     CVehicle *pVehicle = pEventWalkIntoVehicle->GetThreatVehicle();
     if (pVehicle)
     {
-        if (pTaskActiveSimplest && !m_pPed->m_nPedFlags.bInVehicle)
+        if (!m_pPed->m_nPedFlags.bInVehicle && pTaskActiveSimplest)
         {
             if (CTask::IsGoToTask(pTaskActiveSimplest))
             {

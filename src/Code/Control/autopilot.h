@@ -71,8 +71,7 @@ public:
     {
         TimeToLeaveLink = 0;
         TimeToGetToNextLink = 1000;
-        InvertDirOldLink = 1;
-        InvertDirNewLink = 1;
+        InvertDirOldLink = InvertDirNewLink = 1;
         OldLane = 0;
         NewLane = 0;
         DrivingMode = 0;

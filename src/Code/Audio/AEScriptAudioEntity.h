@@ -66,7 +66,7 @@ public:
     void AttachMissionAudioToPhysical(UInt8 Slot, CPhysical *pPhysical);
     void ReportMissionAudioEvent(UInt16 Event, CVector &vPosition);
     void ReportMissionAudioEvent(UInt16 Event, CPhysical *pPhysical, float fVolumeOffsetdB, float fFrequencyScaling);
-    tMissionSlotSettings *GetMissionSettings(int);
+    tMissionSlotSettings *GetMissionSettings(int i) { return &m_MissionSlotSettings[i]; }
 private:
     void ProcessMissionAudioEvent(UInt16 Event, CVector &vPosition, CPhysical *pPhysical, float fVolumeOffsetdB,
                                   float fFrequencyScaling);

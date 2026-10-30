@@ -52,6 +52,9 @@ class CColPoint
     friend class CVehicle;
     // CCarCtrl::DragCarToPoint reads m_vecPosition directly (no inlined accessor in its DWARF)
     friend class CCarCtrl;
+    friend class CAutomobile;
+    // CCamera::CalculateGroundHeight reads m_vecPosition directly (no inlined accessor in its DWARF)
+    friend class CCamera;
     // CPed::ProcessEntityCollision reads m_vecPosition, m_vecNormal and m_dataB.m_lighting directly
     friend class CPed;
     // CPedStuckChecker::TestPedStuck reads m_vecPosition directly (no inlined accessor in its DWARF)

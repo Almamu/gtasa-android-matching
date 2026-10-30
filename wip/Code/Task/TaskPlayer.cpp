@@ -1,24 +1,19 @@
-// Work in progress: 26 of the 35 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
+// Work in progress: 30 of the 35 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
 // separately); ProcessPlayerWeapon (5364 bytes) and CTaskSimpleSwim::ProcessControlInput (2712 bytes) aren't
 // drafted. Not matching yet:
 // - CTaskSimpleSwim::CTaskSimpleSwim (C1/C2): the original's size; the original stores m_fStopTimer/m_nSwimTimer
-//   (line 1644) before the bools/state word (line 1636), ours after. Clone, which inlines it, matches.
-// - CTaskSimplePlayerOnFoot::ProcessPed: 240 bytes against 244; the original loads the move state once (kept in
-//   r4 across the fighting-task calls) and computes bWasMoving with an orr of (state > 3) and (move == 4); every
-//   shape tried (||, |, |=, if) branches or reloads.
-// - PlayerControlDucked: the original's size; only the stick magnitude's operands are swapped (x*x first).
-// - PlayerControlZeldaWeapon: 632 bytes against 652; the stick read under the first-person-weapon test differs
-//   (the original only reads the pad when the weapon isn't first-person or two-player controls are on, and divides
-//   by 128 again when Using1stPersonWeaponMode).
-// - PlayerControlFighter: 1404 bytes against 1412; the first 0x398 bytes match. Left: the order of the break-out
-//   tests on the free-movement path (the original calls GetDuck, tests vec.y, then bForceEndFight || duck) and the
-//   move commands sharing the break-out ControlFight call.
+//   (line 1644) before the bools/state word (line 1636), ours after. Clone, which inlines it, matches. The original's
+//   initialiser list has m_pTargetPed last (line 1647, after m_fStopTimer) and gaps (1637, 1641-1643, 1645-1646);
+//   in our IR memcpyopt turns the bools/state into one i32 store first and the 28 zero bytes from m_fDiveAngle into
+//   a memset after the timer stores. Unconfirmed what reorders them in the original.
 // - ProcessSwimAnims: the original's size; the original compares pAnimBlock->m_loaded with 1 (cmp #1) where ours
-//   tests it as a bool, and branches around RegisterReference where ours predicates it.
+//   tests it as a bool (other units match it with the FAKEMATCH cast of #432), and branches around
+//   m_pClimbEnt->RegisterReference (line 2433, nested as ours) where ours predicates it.
 // - ProcessSwimmingResistance: the original's size; one spill of this is scheduled one instruction later.
 // - ProcessEffects: 1448 bytes against 1436; CreateFxSystem's out-of-line copy (emitted at the end of the original
 //   object, after ApplyRollAndPitch) isn't emitted here, so "water_ripples" goes in ProcessEffects' constant island
-//   instead of .rodata.str1.1; the fx PlayAndKill tests are predicated in ours, branches in the original.
+//   instead of .rodata.str1.1; the fx PlayAndKill tests are predicated in ours, branches in the original; the
+//   original duplicates an AddAudioEvent call before a branch (+0x13e) where ours shares it.
 #include "TaskPlayer.h"
 #include "TaskAttack.h"
 #include "TaskManager.h"
@@ -373,9 +368,19 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed *pPlayerPed)
     else if (pPlayerPed->GetPlayerData()->m_vecFightMovement.y != 0.0f &&
              CMaths::Abs(pPlayerPed->GetPlayerData()->m_vecFightMovement.y) >
                  CMaths::Abs(pPlayerPed->GetPlayerData()->m_vecFightMovement.x))
-        pFightTask->ControlFight(NULL, pPlayerPed->GetPlayerData()->m_vecFightMovement.y >= 0.0f ? 5 : 3);
+    {
+        if (pPlayerPed->GetPlayerData()->m_vecFightMovement.y < 0.0f)
+            pFightTask->ControlFight(NULL, 3);
+        else
+            pFightTask->ControlFight(NULL, 5);
+    }
     else if (pPlayerPed->GetPlayerData()->m_vecFightMovement.x != 0.0f)
-        pFightTask->ControlFight(NULL, pPlayerPed->GetPlayerData()->m_vecFightMovement.x > 0.0f ? 6 : 4);
+    {
+        if (pPlayerPed->GetPlayerData()->m_vecFightMovement.x > 0.0f)
+            pFightTask->ControlFight(NULL, 6);
+        else
+            pFightTask->ControlFight(NULL, 4);
+    }
 }
 
 void CTaskSimplePlayerOnFoot::PlayerControlZeldaWeapon(CPlayerPed *pPlayerPed)
@@ -388,12 +393,15 @@ void CTaskSimplePlayerOnFoot::PlayerControlZeldaWeapon(CPlayerPed *pPlayerPed)
 
     CPad *pPad = pPlayerPed->GetPadFromPlayer();
     CVector2D vec2dStickVector(0.0f, 0.0f);
-    if (!pGunTask->GetWeaponInfo()->IsWeaponFlagSet(WEAPONINFO_FIRSTPERSON) ||
-        CGameLogic::IsPlayerUse2PlayerControls(pPlayerPed) || TheCamera.Using1stPersonWeaponMode())
+    if (pGunTask->GetWeaponInfo()->IsWeaponFlagSet(WEAPONINFO_FIRSTPERSON) &&
+        !CGameLogic::IsPlayerUse2PlayerControls(pPlayerPed))
     {
-        vec2dStickVector = CVector2D(pPad->GetPedWalkLeftRight(), pPad->GetPedWalkUpDown());
-        vec2dStickVector /= 128.0f;
+        if (TheCamera.Using1stPersonWeaponMode())
+            vec2dStickVector = CVector2D(0.0f, 0.0f);
     }
+    else
+        vec2dStickVector = CVector2D(pPad->GetPedWalkLeftRight(), pPad->GetPedWalkUpDown());
+    vec2dStickVector /= 128.0f;
 
     if (CGameLogic::IsPlayerUse2PlayerControls(pPlayerPed) == true)
     {
@@ -446,16 +454,13 @@ void CTaskSimplePlayerOnFoot::PlayerControlDucked(CPlayerPed *pPlayerPed)
         return;
 
     CPad *pPad = pPlayerPed->GetPadFromPlayer();
-    float moveBlendRatio;
-    CVector2D vec2dStickVector(pPad->GetPedWalkLeftRight() / 128.0f, pPad->GetPedWalkUpDown() / 128.0f);
+    CVector2D vec2dStickVector = CVector2D(pPad->GetPedWalkLeftRight(), pPad->GetPedWalkUpDown());
+    vec2dStickVector /= 128.0f;
+    float moveBlendRatio = vec2dStickVector.Magnitude();
     if (pPlayerPed->m_pAttachToEntity)
         moveBlendRatio = 0.0f;
-    else
-    {
-        moveBlendRatio = vec2dStickVector.Magnitude();
-        if (moveBlendRatio > 1.0f)
-            moveBlendRatio = 1.0f;
-    }
+    else if (moveBlendRatio > 1.0f)
+        moveBlendRatio = 1.0f;
 
     if (pDuckTask->GetIsFinished() || pDuckTask->GetIsAborting())
         return;
@@ -662,9 +667,9 @@ bool CTaskSimplePlayerOnFoot::ProcessPed(CPed *pPed)
     {
         bool bWasMoving = pPlayerPed->GetMoveState() >= PEDMOVE_WALK;
         if (pPlayerPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW &&
-            pPlayerPed->GetPedIntelligence()->GetTaskFighting())
-            bWasMoving = pPlayerPed->GetMoveState() >= PEDMOVE_WALK ||
-                         pPlayerPed->GetPedIntelligence()->GetTaskFighting()->GetCurrentMove() == 4;
+            pPlayerPed->GetPedIntelligence()->GetTaskFighting() &&
+            pPlayerPed->GetPedIntelligence()->GetTaskFighting()->GetCurrentMove() == 4)
+            bWasMoving = true;
 
         pPlayerPed->SetMoveState(PEDMOVE_STILL);
 

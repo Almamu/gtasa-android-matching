@@ -290,7 +290,7 @@ public:
     bool LeftShoulder2JustUp();
     bool RightShoulder1JustDown() { return NewState.RightShoulder1 && !OldState.RightShoulder1; }
     bool RightShoulder1JustUp();
-    bool RightShoulder2JustDown();
+    bool RightShoulder2JustDown() { return !!(NewState.RightShoulder2 && !OldState.RightShoulder2); }
     bool RightShoulder2JustUp();
     bool DPadUpJustDown() { return NewState.DPadUp && !OldState.DPadUp; }
     bool DPadUpJustUp();
@@ -321,7 +321,7 @@ public:
     bool ButtonCrossJustUp() { return !NewState.ButtonCross && OldState.ButtonCross; }
     bool ButtonCircleJustDown();
     bool ButtonCircleJustUp();
-    bool ShockButtonLJustDown();
+    bool ShockButtonLJustDown() { return !!(NewState.ShockButtonL && !OldState.ShockButtonL); }
     bool ShockButtonLJustUp();
     bool ShockButtonRJustDown();
     bool ShockButtonRJustUp();
@@ -471,7 +471,7 @@ public:
     bool GroupControlBackJustDown(bool bCheckWidget);
     bool IsDisabled() { return DisablePlayerControls != 0; }
     void DisableControlsCamera();
-    void EnableControlsCamera();
+    void EnableControlsCamera() { DisablePlayerControls &= ~0x1; }
     void DisableControlsCranes();
     void EnableControlsCranes();
     void DisableControlsGarages() { DisablePlayerControls |= 0x4; }

@@ -219,6 +219,7 @@ private:
     // private in the DWARF, yet CStreaming's upgrade functions read it directly (a friend, unconfirmed as above)
     friend class CStreaming;
     friend class CVehicle;
+    friend class CRunningScript;  // script9.cpp's 1771 reads it directly (no accessor in the DWARF)
     static CVehicleModelInfo::CLinkedUpgradeList ms_linkedUpgrades;
 public:
     CVehicleModelInfo();

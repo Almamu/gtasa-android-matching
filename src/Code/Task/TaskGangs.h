@@ -12,6 +12,9 @@
 #include "TaskTypes.h"
 
 // savegame_overlay.cpp
+CPed *GetPoolPed(int slot);
+
+// savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
 
@@ -333,7 +336,15 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GANG_JOIN_RESPOND, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        bool8 m_response;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_response, sizeof(m_response));
+        CTask *task = new CTaskComplexGangJoinRespond(m_response);
+        return task;
+    }
 };
 
 class CTaskComplexProstituteSolicit : public CTaskComplex
@@ -413,7 +424,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_PROSTITUTE_SOLICIT, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *m_pPunterPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pPunterPed = GetPoolPed(pslot);
+        }
+        CTask *task = new CTaskComplexProstituteSolicit(m_pPunterPed);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
     void SetHadEnough()
