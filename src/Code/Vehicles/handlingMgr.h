@@ -5,6 +5,12 @@
 #include "../Maths/Vector.h"
 #include "Transmission.h"
 
+// handlingMgr.h:35-44 in the DWARF (Automobile.cpp uses them)
+static const float G_fGravity = 0.0039999997f;
+static const float GAME_VELOCITY_CONST = 0.00555556f;
+static const float GAME_AIR_RESISTANCE_MASS = 1000.0f;
+static const uint8 nNumWheels = 4;
+
 typedef enum
 {
     VT_LANDSTAL,
