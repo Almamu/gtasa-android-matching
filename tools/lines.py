@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """Show an original function's instructions grouped by the source line they came from (the DWARF line table).
 
-    python tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c]
+    python tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c] [--cols]
 
 Each run of instructions is printed under its `file:line` (lines from inlined headers keep their header's name), so
 the source's statement order, the line a branch or a shared return belongs to, and how far apart the statements
 were can be read off the original. `--obj` does the same for one of our objects (compiled with -g), to compare the
 two line by line; `-c` prints only the line sequence (one line per run) instead of the instructions.
+
+`--cols` reads the line table itself (`llvm-dwarfdump --debug-line`, one compile unit) and groups the instructions
+by `file:line:column` instead: the column of each row, which `llvm-objdump -l` doesn't print. Columns tell the
+operand order of conditions and the nesting depth (see docs/decompiling.md §4.11).
 """
 import argparse
+import bisect
 import os
+import posixpath
 import re
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import elfmodel  # noqa: E402
+
+ROW = re.compile(r"^\s*0x([0-9a-f]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+\s+\d+\s+\d+\s*(.*)$")
 
 
 def objdump(path, start=None, stop=None, symbol=None):
@@ -27,15 +35,127 @@ def objdump(path, start=None, stop=None, symbol=None):
     return subprocess.run(cmd + [path], capture_output=True, text=True).stdout
 
 
+def short(name):
+    """A source path as the line markers show it: from the directory under Code/, `..`s resolved."""
+    name = posixpath.normpath(name.replace("\\", "/"))
+    while name.startswith("../"):
+        name = name[3:]
+    return name.split("Code/")[-1]
+
+
+def table(text):
+    """Parse `llvm-dwarfdump --debug-line [-v]` output: [(file names, [rows], [set_address offsets])], one per
+    line table; each row is (address, file index, line, column, flags), with an `end_sequence` row closing each
+    sequence."""
+    out, dirs, files, rows, sets, cur = [], {}, {}, None, None, None
+    for l in text.splitlines():
+        if l.startswith("debug_line["):
+            dirs, files, rows, sets = {}, {}, [], []
+            out.append((files, rows, sets))
+            continue
+        m = re.match(r'^include_directories\[\s*(\d+)\] = "(.*)"', l)
+        if m:
+            dirs[int(m.group(1))] = m.group(2)
+            continue
+        m = re.match(r"^file_names\[\s*(\d+)\]:", l)
+        if m:
+            cur = int(m.group(1))
+            continue
+        m = re.match(r'^\s+name: "(.*)"', l)
+        if m and cur is not None:
+            files[cur] = m.group(1)
+            continue
+        m = re.match(r"^\s+dir_index: (\d+)", l)
+        if m and cur is not None:
+            d = dirs.get(int(m.group(1)))
+            files[cur] = short(f"{d}/{files[cur]}" if d else files[cur])
+            cur = None
+            continue
+        m = re.match(r"^(0x[0-9a-f]+): 00 DW_LNE_set_address", l)
+        if m and rows is not None:
+            sets.append((int(m.group(1), 16), len(rows)))
+            continue
+        m = ROW.match(l)
+        if m and rows is not None:
+            rows.append((int(m.group(1), 16), int(m.group(4)), int(m.group(2)), int(m.group(3)), m.group(5)))
+    return out
+
+
+def row_list(path, start, stop, symbol=None):
+    """The line table's rows covering [start, stop) of the original (or `symbol` in one of our objects), as
+    [(address, 'file:line:column')] in address order; where several rows share an address, the last one holds."""
+    if symbol is None:
+        out = subprocess.run(["llvm-dwarfdump", f"--lookup={start:#x}", path], capture_output=True, text=True).stdout
+        m = re.search(r"DW_AT_stmt_list\s+\((0x[0-9a-f]+)\)", out)
+        if not m:
+            return []
+        files, seq, _ = table(subprocess.run(["llvm-dwarfdump", f"--debug-line={m.group(1)}", path],
+                                             capture_output=True, text=True).stdout)[0]
+    else:
+        # an object's sequences all start at 0: take the one whose DW_LNE_set_address is relocated against the
+        # function's section
+        from elftools.elf.elffile import ELFFile
+        from elftools.elf.relocation import RelocationSection
+        with open(path, "rb") as f:
+            elf = ELFFile(f)
+            symtab = elf.get_section_by_name(".symtab")
+            fn = next((s for s in symtab.iter_symbols() if s.name == symbol and s["st_size"]
+                       and s["st_info"]["type"] == "STT_FUNC"), None)
+            if fn is None:
+                return []
+            start, stop = fn["st_value"] & ~1, (fn["st_value"] & ~1) + fn["st_size"]
+            relocs = {}
+            for sec in elf.iter_sections():
+                if isinstance(sec, RelocationSection) and sec.name == ".rel.debug_line":
+                    for r in sec.iter_relocations():
+                        s = symtab.get_symbol(r["r_info_sym"])
+                        base = s["st_value"] if s["st_info"]["type"] != "STT_SECTION" else 0
+                        relocs[r["r_offset"]] = (s["st_shndx"], base)
+        files, rows, sets = table(subprocess.run(["llvm-dwarfdump", "--debug-line", "-v", path],
+                                                 capture_output=True, text=True).stdout)[0]
+        seq = []
+        for (off, first), (_, last) in zip(sets, sets[1:] + [(None, len(rows))]):
+            target = next((relocs[o] for o in range(off, off + 8) if o in relocs), None)
+            if target and target[0] == fn["st_shndx"]:
+                seq = [(r[0] + target[1],) + r[1:] for r in rows[first:last]]
+                break
+    out = []
+    for addr, file, line, col, flags in seq:
+        if not start <= addr < stop or "end_sequence" in flags:
+            continue
+        loc = f"{files.get(file, '?')}:{line}:{col}"
+        if out and out[-1][0] == addr:
+            out[-1] = (addr, loc)
+        else:
+            out.append((addr, loc))
+    return out
+
+
+def col_runs(text, rows):
+    """runs() keyed by the line table's `file:line:column` instead of objdump's `file:line`."""
+    addrs = [a for a, _ in rows]
+    out = []
+    for l in text.splitlines():
+        m = re.match(r"^\s+([0-9a-f]+):\s+(.*)$", l)
+        if not m:
+            continue
+        k = bisect.bisect_right(addrs, int(m.group(1), 16)) - 1
+        loc = rows[k][1] if k >= 0 else "?"
+        ins = re.sub(r"\s*@ imm = #-?0x[0-9a-f]+$", "", m.group(2)).strip().replace("\t", " ")
+        if out and out[-1][0] == loc:
+            out[-1][1].append((m.group(1), ins))
+        else:
+            out.append((loc, [(m.group(1), ins)]))
+    return out
+
+
 def runs(text):
     """(location, [instructions]) in address order; location is 'file:line' with the path shortened."""
     out, loc = [], None
     for l in text.splitlines():
         m = re.match(r"^; (.+):(\d+)$", l)
         if m:
-            name = m.group(1).replace("\\", "/")
-            name = re.sub(r"^.*?/\.\./", "", name)
-            loc = f"{name.split('Code/')[-1]}:{m.group(2)}"
+            loc = f"{short(m.group(1))}:{m.group(2)}"
             continue
         m = re.match(r"^\s+([0-9a-f]+):\s+(.*)$", l)
         if m and loc is not None:
@@ -65,6 +185,7 @@ def main():
     ap.add_argument("names", nargs="+")
     ap.add_argument("--obj", help="also show this object's copy of each function")
     ap.add_argument("-c", action="store_true", help="only the sequence of lines")
+    ap.add_argument("--cols", action="store_true", help="group by line and column (from the line table)")
     args = ap.parse_args()
     model = elfmodel.load(args.binary)
     funcs = {s.name: (s.value & ~1, s.size) for s in model.symtab if s.type == "FUNC"}
@@ -73,9 +194,13 @@ def main():
             print(f"{name}: not in the symbol table")
             continue
         addr, size = funcs[name]
-        show(f"{name} (original)", runs(objdump(args.binary, addr, addr + size)), args.c)
+        text = objdump(args.binary, addr, addr + size)
+        rs = col_runs(text, row_list(args.binary, addr, addr + size)) if args.cols else runs(text)
+        show(f"{name} (original)", rs, args.c)
         if args.obj:
-            show(f"{name} (ours)", runs(objdump(args.obj, symbol=name)), args.c)
+            text = objdump(args.obj, symbol=name)
+            rs = col_runs(text, row_list(args.obj, 0, 0, symbol=name)) if args.cols else runs(text)
+            show(f"{name} (ours)", rs, args.c)
 
 
 if __name__ == "__main__":
