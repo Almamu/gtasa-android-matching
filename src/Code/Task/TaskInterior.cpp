@@ -1,19 +1,3 @@
-// Work in progress: 98 of 101 functions match (everything but the three below; compiled by `make compile` and
-// counted). Left:
-// - CTaskInteriorBeInHouse::GetInfoForPedToUse: 312 bytes against 316. The original tests `randNum <= 99` again
-//   before the sink search (a second `cmp r4, #0x63`); ours folds both thresholds to the same constant and jump
-//   threading drops the second test. Probably the probabilities are written another way (the DWARF has probInBed,
-//   probInChair and probAtSink locals at lines 163-165 and the gang test at 167); the values tried here are a guess
-//   that gives the original's thresholds (90 for the chair, 100 for the rest).
-// - CTaskInteriorLieInBed::ProcessPed: the original's size; the two paths that blend the loop anim and set
-//   m_updatePedPos end with their own `movs r6, #0` (return false) before the m_updatePedPos store, where ours
-//   tail-merges it into the function's last block. Separate `return false` statements, an early return when the
-//   anims aren't loaded and swapping the prev-anim tests didn't change it.
-// - CTaskInteriorSitAtDesk::ProcessPed: 1188 bytes against 1192, the same `movs r6, #0` difference after the
-//   StartRandomLoopAnim(1000) paths (plus the alignment nop it shifts).
-// Shapes that mattered: if/else-if chains are tested in reverse source order (docs/decompiling.md
-// §4.1); pedPos as a CVector copied from GetPosition() with only .z restored (copied in integer registers); the
-// UseInfo switch's case order sets its literal pool; `0.2f * 0.2f` (0x3d23d70b), not 0.04f.
 #include "TaskInterior.h"
 #include "TaskAnims.h"
 #include "TaskBasic.h"
@@ -74,20 +58,19 @@ CTask *CTaskInteriorBeInHouse::ControlSubTask(CPed *pPed)
 
 void CTaskInteriorBeInHouse::GetInfoForPedToUse(CPed *pPed, int32 *pTime)
 {
-    int32 probInBed = 10;
-    int32 probInChair = 90;
+    int32 probInBed = 90;
+    int32 probInChair = 10;
     int32 probAtSink = 0;
 
     if (CPedType::IsGangType(pPed->GetPedType()))
     {
-        probInBed = 100;
-        probInChair = 0;
+        probInBed = 0;
     }
 
     m_pCurrInteriorInfo = NULL;
     int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
 
-    if (randNum < probInChair)
+    if (randNum < probInBed)
     {
         if (CGeneral::GetRandomTrueFalse())
         {
@@ -102,13 +85,13 @@ void CTaskInteriorBeInHouse::GetInfoForPedToUse(CPed *pPed, int32 *pTime)
         *pTime = -1;
     }
 
-    if (randNum < probInChair + probInBed && m_pCurrInteriorInfo == NULL)
+    if (m_pCurrInteriorInfo == NULL && randNum < 100 - probAtSink)
     {
         m_pInteriorGroup->FindInteriorInfo(1, &m_pCurrInteriorInfo, &m_pCurrInterior);
         *pTime = -1;
     }
 
-    if (randNum < probInChair + probInBed + probAtSink && m_pCurrInteriorInfo == NULL)
+    if (m_pCurrInteriorInfo == NULL && randNum < 100)
     {
         m_pInteriorGroup->FindInteriorInfo(5, &m_pCurrInteriorInfo, &m_pCurrInterior);
         *pTime = CGeneral::GetRandomNumberInRange(5000, 30000);
@@ -746,7 +729,43 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed)
             m_pAnim->SetSpeed(3.0f);
     }
 
-    if (m_pAnim)
+    if (m_pAnim == NULL)
+    {
+        if (!g_interiorMan.AreAnimsLoaded(0))
+            return false;
+
+        if (m_prevAnimId == -1)
+        {
+            pPed->GetPedIntelligence()->SetPedThreatScannerActivationState(false, false, false);
+            if (m_doInstantly)
+            {
+                if (m_duration >= 0)
+                    m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
+                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+                                                       (AnimationId)(m_animOffset + 1), 1000.0f);
+                m_pAnim->SetFinishCallback(FinishAnimCB, this);
+                m_updatePedPos = true;
+                return false;
+            }
+            else
+            {
+                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+                                                       (AnimationId)m_animOffset, 4.0f);
+                m_pAnim->SetFinishCallback(FinishAnimCB, this);
+            }
+        }
+        else if (m_prevAnimId == m_animOffset)
+        {
+            if (m_duration >= 0)
+                m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
+            m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+                                                   (AnimationId)(m_animOffset + 1), 1000.0f);
+            m_pAnim->SetFinishCallback(FinishAnimCB, this);
+            m_updatePedPos = true;
+            return false;
+        }
+    }
+    else
     {
         if (m_updatePedPos)
         {
@@ -791,42 +810,6 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed)
             float heading = CGeneral::LimitRadianAngle(
                 CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f));
             pPed->SetDesiredHeading(heading);
-        }
-    }
-    else
-    {
-        if (!g_interiorMan.AreAnimsLoaded(0))
-            return false;
-
-        if (m_prevAnimId == -1)
-        {
-            pPed->GetPedIntelligence()->SetPedThreatScannerActivationState(false, false, false);
-            if (m_doInstantly)
-            {
-                if (m_duration >= 0)
-                    m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
-                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-                                                       (AnimationId)(m_animOffset + 1), 1000.0f);
-                m_pAnim->SetFinishCallback(FinishAnimCB, this);
-                m_updatePedPos = true;
-                return false;
-            }
-            else
-            {
-                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-                                                       (AnimationId)m_animOffset, 4.0f);
-                m_pAnim->SetFinishCallback(FinishAnimCB, this);
-            }
-        }
-        else if (m_prevAnimId == m_animOffset)
-        {
-            if (m_duration >= 0)
-                m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
-            m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-                                                   (AnimationId)(m_animOffset + 1), 1000.0f);
-            m_pAnim->SetFinishCallback(FinishAnimCB, this);
-            m_updatePedPos = true;
-            return false;
         }
     }
 
@@ -926,7 +909,36 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed)
             m_pAnim->SetSpeed(2.0f);
     }
 
-    if (m_pAnim)
+    if (m_pAnim == NULL)
+    {
+        if (!g_interiorMan.AreAnimsLoaded(2))
+            return false;
+        if (m_prevAnimId == -1)
+        {
+            if (m_doInstantly)
+            {
+                if (m_duration >= 0)
+                    m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
+                StartRandomLoopAnim(pPed, 1000.0f);
+                m_updatePedPos = true;
+                return false;
+            }
+            m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_PED,
+                                                   ANIM_INT_OFFICE_DESK_IN, 4.0f);
+            m_pAnim->SetFinishCallback(FinishAnimCB, this);
+        }
+        else if (m_prevAnimId == ANIM_INT_OFFICE_DESK_IN)
+        {
+            if (m_duration >= 0)
+                m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
+            StartRandomLoopAnim(pPed, 1000.0f);
+            m_updatePedPos = true;
+            return false;
+        }
+        else if (m_prevAnimId >= ANIM_INT_OFFICE_DESK_CRASH && m_prevAnimId <= ANIM_INT_OFFICE_DESK_WATCH)
+            StartRandomLoopAnim(pPed, 4.0f);
+    }
+    else
     {
         if (m_updatePedPos)
         {
@@ -975,33 +987,6 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed)
                 CGeneral::GetRadianAngleBetweenPoints(m_pInteriorInfo->dir.x, m_pInteriorInfo->dir.y, 0.0f, 0.0f));
             pPed->SetDesiredHeading(heading);
         }
-    }
-    else if (g_interiorMan.AreAnimsLoaded(2))
-    {
-        if (m_prevAnimId == -1)
-        {
-            if (m_doInstantly)
-            {
-                if (m_duration >= 0)
-                    m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
-                StartRandomLoopAnim(pPed, 1000.0f);
-                m_updatePedPos = true;
-                return false;
-            }
-            m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_PED,
-                                                   ANIM_INT_OFFICE_DESK_IN, 4.0f);
-            m_pAnim->SetFinishCallback(FinishAnimCB, this);
-        }
-        else if (m_prevAnimId == ANIM_INT_OFFICE_DESK_IN)
-        {
-            if (m_duration >= 0)
-                m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
-            StartRandomLoopAnim(pPed, 1000.0f);
-            m_updatePedPos = true;
-            return false;
-        }
-        else if (m_prevAnimId >= ANIM_INT_OFFICE_DESK_CRASH && m_prevAnimId <= ANIM_INT_OFFICE_DESK_WATCH)
-            StartRandomLoopAnim(pPed, 4.0f);
     }
 
     return false;
