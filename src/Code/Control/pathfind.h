@@ -136,12 +136,7 @@ public:
     float GetCoorsY() { return CoorsY / 8.0f; }
     float GetCoorsZ() { return CoorsZ / 8.0f; }
     CVector GetCoors() { return CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
-    void GetCoors(CVector &v) const
-    {
-        v.x = CoorsX / 8.0f;
-        v.y = CoorsY / 8.0f;
-        v.z = CoorsZ / 8.0f;
-    }
+    void GetCoors(CVector &v) const { v = CVector(CoorsX / 8.0f, CoorsY / 8.0f, CoorsZ / 8.0f); }
 };
 
 class CCarPathLink
