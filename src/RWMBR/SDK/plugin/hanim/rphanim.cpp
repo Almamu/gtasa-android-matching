@@ -1,18 +1,3 @@
-// rphanim.cpp: all 27 functions drafted, 25 match (funcdiff). Left:
-// - RpHAnimHierarchyUpdateMatrices (with HAnimHierarchyUpdateFramesOnly inlined): 2320 bytes against 2244, 737
-//   instructions against 721. The structure follows the original's line table (the frames-only path first, then the
-//   hierarchy LTM, the dirty-list add and the node loop); what's left is register allocation and the matrix copies'
-//   NEON shapes, mostly in the frames-only push/pop switch (84 instructions against 79) and the entry, where the
-//   original spills parentMatrix (`&hierarchyLTM`) to the stack and ours keeps it in r12. Tried: the push and pop
-//   written as one or two statements.
-// - RpHAnimHierarchyCreateSubHierarchy is 4-12 bytes short depending on the shape of its node-count loop; the rest of
-//   the function (the parent stack walk and the stores) matches. The original computes the first node's pop bit
-//   (`and r0, r0, #1; cmp r0, #0`), skips to numNodes = 1 when it is set, and otherwise `eor`s it with 1 and, behind
-//   an `it eq; addeq r1, #0x10`, walks the next nodes adding push - pop until the count is 0 (`bne`). Tried: do/while
-//   and while loops with `framesOnStack` starting at 1, 1 - pop, !pop or a ternary, `> 0` and `!= 0` conditions, the
-//   pop test before or after the next node's push, and an index-based `for`. The closest is the current shape
-//   (matches up to +0x20). Lines (tools/lines.py): pNodeInfo at 1213, the pop test at 1214, the loop at 1219, push at
-//   1221, pop at 1225, numNodes++ at 1229.
 #include "rphanim.h"
 #include <string.h>
 #include "../../src/babinfrm.h"
@@ -530,30 +515,26 @@ RpHAnimHierarchy *RpHAnimHierarchyCreateSubHierarchy(RpHAnimHierarchy *parentHie
     RwInt32 framesOnStack;
     RpHAnimNodeInfo *pNodeInfo;
 
-    numNodes = 0;
-    framesOnStack = 1;
+    numNodes = 1;
+    framesOnStack = 0;
     pNodeInfo = &parentHierarchy->pNodeInfo[startNode];
-
-    for (;;)
+    if (!(pNodeInfo->flags & rpHANIMPOPPARENTMATRIX))
     {
-        numNodes++;
-
-        if (pNodeInfo->flags & rpHANIMPOPPARENTMATRIX)
-        {
-            framesOnStack--;
-        }
-
-        if (!framesOnStack)
-        {
-            break;
-        }
-
+        framesOnStack = 1;
         pNodeInfo++;
-
+    }
+    while (framesOnStack)
+    {
         if (pNodeInfo->flags & rpHANIMPUSHPARENTMATRIX)
         {
             framesOnStack++;
         }
+        if (pNodeInfo->flags & rpHANIMPOPPARENTMATRIX)
+        {
+            framesOnStack--;
+        }
+        numNodes++;
+        pNodeInfo++;
     }
 
     ptr = RwFreeListAlloc(RpHAnimAtomicGlobals.HAnimFreeList, 0);
@@ -598,8 +579,8 @@ RpHAnimHierarchy *RpHAnimHierarchyCreateSubHierarchy(RpHAnimHierarchy *parentHie
     pHierarchy->parentFrame = parentHierarchy->pNodeInfo[startNode].pFrame;
     pHierarchy->pMatrixArray = &parentHierarchy->pMatrixArray[startNode];
     pHierarchy->pMatrixArrayUnaligned = NULL;
-    pHierarchy->parentHierarchy = parentHierarchy;
     pHierarchy->pNodeInfo = &parentHierarchy->pNodeInfo[startNode];
+    pHierarchy->parentHierarchy = parentHierarchy;
 
     return pHierarchy;
 }
@@ -748,6 +729,17 @@ RwInt32 RpHAnimIDGetIndex(RpHAnimHierarchy *hierarchy, RwInt32 ID)
 #define rtANIMGETINTERPFRAME(anim, nodeIndex) \
     ((void *)(((RwUInt8 *)&((anim)[1])) + (nodeIndex) * (anim)->currentInterpKeyFrameSize))
 #define RwFrameGetRootMacro(_f) ((_f)->root)
+// RenderWare's (a macro: iFrame and the quaternion's locals share its line in the DWARF, and pos is copied field by
+// field)
+#define RpHAnimKeyFrameApplyMacro(voidMatrix, voidIFrame) \
+    { \
+        RpHAnimInterpFrame *iFrame = (RpHAnimInterpFrame *)(voidIFrame); \
+\
+        RtQuatUnitConvertToMatrix(&iFrame->q, (RwMatrix *)(voidMatrix)); \
+        ((RwMatrix *)(voidMatrix))->pos.x = iFrame->t.x; \
+        ((RwMatrix *)(voidMatrix))->pos.y = iFrame->t.y; \
+        ((RwMatrix *)(voidMatrix))->pos.z = iFrame->t.z; \
+    }
 
 static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
 {
@@ -759,6 +751,8 @@ static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
     RwInt32 keyFrameSize;
     RtAnimKeyFrameApplyCallBack keyFrameApplyCB;
     RwMatrix *stackTop;
+    RpHAnimNodeInfo *nodeInfo;
+    void *nodeInterpFrame;
 
     flags = hierarchy->flags;
 
@@ -802,15 +796,16 @@ static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
         }
     }
 
-    keyFrameSize = hierarchy->currentAnim->currentInterpKeyFrameSize;
     keyFrameApplyCB = hierarchy->currentAnim->keyFrameApplyCB;
+    keyFrameSize = hierarchy->currentAnim->currentInterpKeyFrameSize;
 
-    stackTop = parentStack;
+    stackTop = &parentStack[1];
+    nodeInfo = hierarchy->pNodeInfo;
+    nodeInterpFrame = rtANIMGETINTERPFRAME(hierarchy->currentAnim, 0);
 
     for (iNode = 0; iNode < hierarchy->numNodes; iNode++)
     {
-        RwMatrix nodeModelMatrix;
-        RwMatrix nodeMatrix;
+        RwMatrix nodeMatrix, nodeModelMatrix;
         RwFrame *nodeFrame;
 
         RwMatrixSetIdentityMacro(&nodeMatrix);
@@ -818,18 +813,16 @@ static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
 
         if (keyFrameApplyCB == RpHAnimKeyFrameApply)
         {
-            RtQuatUnitConvertToMatrix(&((RpHAnimInterpFrame *)rtANIMGETINTERPFRAME(hierarchy->currentAnim, iNode))->q,
-                                      &nodeMatrix);
-            nodeMatrix.pos = ((RpHAnimInterpFrame *)rtANIMGETINTERPFRAME(hierarchy->currentAnim, iNode))->t;
+            RpHAnimKeyFrameApplyMacro(&nodeMatrix, nodeInterpFrame);
         }
         else
         {
-            keyFrameApplyCB(&nodeMatrix, rtANIMGETINTERPFRAME(hierarchy->currentAnim, iNode));
+            keyFrameApplyCB(&nodeMatrix, nodeInterpFrame);
         }
 
         RwMatrixMultiply(&nodeModelMatrix, &nodeMatrix, &parentMatrix);
 
-        nodeFrame = hierarchy->pNodeInfo[iNode].pFrame;
+        nodeFrame = nodeInfo->pFrame;
 
         if (nodeFrame)
         {
@@ -853,7 +846,7 @@ static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
             }
         }
 
-        switch (hierarchy->pNodeInfo[iNode].flags & (rpHANIMPUSHPARENTMATRIX | rpHANIMPOPPARENTMATRIX))
+        switch (nodeInfo->flags & (rpHANIMPUSHPARENTMATRIX | rpHANIMPOPPARENTMATRIX))
         {
         case 0:
             parentMatrix = nodeModelMatrix;
@@ -871,6 +864,9 @@ static RwBool HAnimHierarchyUpdateFramesOnly(RpHAnimHierarchy *hierarchy)
         default:
             break;
         }
+
+        nodeInterpFrame = (void *)((RwUInt8 *)nodeInterpFrame + keyFrameSize);
+        nodeInfo++;
     }
 
     return TRUE;
@@ -900,42 +896,56 @@ RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy)
         return HAnimHierarchyUpdateFramesOnly(hierarchy);
     }
 
+    needHierarchyLTM = FALSE;
+
     if ((flags & rpHANIMHIERARCHYSUBHIERARCHY) && (hierarchy->rootParentOffset != -1))
     {
         parentMatrix = &hierarchy->parentHierarchy->pMatrixArray[hierarchy->rootParentOffset];
-        needHierarchyLTM = ((flags & (rpHANIMHIERARCHYUPDATELTMS | rpHANIMHIERARCHYLOCALSPACEMATRICES)) ==
-                            (rpHANIMHIERARCHYUPDATELTMS | rpHANIMHIERARCHYLOCALSPACEMATRICES));
-    }
-    else if (flags & rpHANIMHIERARCHYLOCALSPACEMATRICES)
-    {
-        RwMatrixSetIdentityMacro(&identity);
-        parentMatrix = &identity;
-        needHierarchyLTM = (flags & rpHANIMHIERARCHYUPDATELTMS);
+        hierarchyRootFrame = hierarchy->parentHierarchy->parentFrame;
+
+        if ((flags & rpHANIMHIERARCHYUPDATELTMS) && (flags & rpHANIMHIERARCHYLOCALSPACEMATRICES))
+        {
+            needHierarchyLTM = TRUE;
+        }
     }
     else
     {
-        parentMatrix = &hierarchyLTM;
-        needHierarchyLTM = TRUE;
+        if (flags & rpHANIMHIERARCHYLOCALSPACEMATRICES)
+        {
+            RwMatrixSetIdentityMacro(&identity);
+            parentMatrix = &identity;
+
+            if (flags & rpHANIMHIERARCHYUPDATELTMS)
+            {
+                needHierarchyLTM = TRUE;
+            }
+        }
+        else
+        {
+            parentMatrix = &hierarchyLTM;
+            needHierarchyLTM = TRUE;
+        }
+
+        hierarchyRootFrame = hierarchy->parentFrame;
     }
 
     if (needHierarchyLTM)
     {
-        if (hierarchy->parentFrame && (hierarchyRootFrame = RwFrameGetParent(hierarchy->parentFrame)))
+        if (hierarchyRootFrame && RwFrameGetParent(hierarchyRootFrame))
         {
-            RwFrame *parentFrame;
+            RwFrame *parentFrame = RwFrameGetParent(hierarchyRootFrame);
 
-            if (!RwFrameDirty(hierarchyRootFrame))
+            if (!RwFrameDirty(parentFrame))
             {
-                hierarchyLTM = *RwFrameGetLTM(hierarchyRootFrame);
+                hierarchyLTM = *RwFrameGetLTM(parentFrame);
             }
             else
             {
                 RwMatrix tempMatrix;
 
-                hierarchyLTM = hierarchyRootFrame->modelling;
+                hierarchyLTM = parentFrame->modelling;
 
-                for (parentFrame = RwFrameGetParent(hierarchyRootFrame); parentFrame;
-                     parentFrame = RwFrameGetParent(parentFrame))
+                while ((parentFrame = RwFrameGetParent(parentFrame)))
                 {
                     tempMatrix = hierarchyLTM;
                     RwMatrixMultiply(&hierarchyLTM, &tempMatrix, &parentFrame->modelling);
@@ -964,7 +974,7 @@ RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy)
 
     keyFrameApplyCB = hierarchy->currentAnim->keyFrameApplyCB;
     keyFrameSize = hierarchy->currentAnim->currentInterpKeyFrameSize;
-    stackTop = parentStack;
+    stackTop = &parentStack[1];
     nodeInfo = hierarchy->pNodeInfo;
     nodeMatrix = hierarchy->pMatrixArray;
     nodeInterpFrame = rtANIMGETINTERPFRAME(hierarchy->currentAnim, 0);
@@ -978,10 +988,7 @@ RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy)
 
         if (keyFrameApplyCB == RpHAnimKeyFrameApply)
         {
-            RpHAnimInterpFrame *iFrame = (RpHAnimInterpFrame *)nodeInterpFrame;
-
-            RtQuatUnitConvertToMatrix(&iFrame->q, &nodeModelMatrix);
-            nodeModelMatrix.pos = iFrame->t;
+            RpHAnimKeyFrameApplyMacro(&nodeModelMatrix, nodeInterpFrame);
         }
         else
         {

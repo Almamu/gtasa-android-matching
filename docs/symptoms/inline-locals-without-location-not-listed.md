@@ -11,3 +11,10 @@ so the source written from it has no such local, and the shape (an assignment th
 it lists every local with its type and declaration line, located or not. `CWorld::FindObjectsInRangeSectorList` and
 its siblings (World.cpp) declare `float Distance; CVector Diff;` before the loop, and `Diff = Coors -
 pEntity->GetPosition();` then `Distance = Dist2D ? Diff.Magnitude2DSqr() : Diff.MagnitudeSqr()` matched first time.
+
+**Also:** `tools/locals.py` lists only the locals an inlined *static* function's concrete copy kept. In `rphanim.cpp`,
+`HAnimHierarchyUpdateFramesOnly` (inlined into `RpHAnimHierarchyUpdateMatrices`) declares `nodeInfo` and
+`nodeInterpFrame` in its abstract DIE (`llvm-dwarfdump --debug-info=<abstract_origin offset> --show-children`) but not in
+the inlined instance. The draft without them indexed `hierarchy->pNodeInfo[iNode]` and recomputed the interpolated frame
+from `hierarchy->currentAnim` every iteration (`mla`, a reload after each call); walking both pointers as the caller's
+own loop does cut the function from 2320 to 2252 bytes (2244 in the original).
