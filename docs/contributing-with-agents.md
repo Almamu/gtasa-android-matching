@@ -56,7 +56,17 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   takes it from there (claim, headers, source, iterate, FAKEMATCH, `wip/`, PR). Point it at the issue number and,
   for a `Part of` chunk, at the `wip/` file to continue.
 - **One agent per chunk**, and one at a time per checkout: agents build in the tree, so two in one checkout
-  overwrite each other's build. Use a separate worktree per agent if you run more.
+  overwrite each other's build. Use a separate worktree per agent if you run more (see below).
+- **Several agents in parallel** (one `git worktree` each, with `lib/` symlinked and `build/thirdparty` copied, and
+  its own `VERIFY_DIR` for `tools/verify-pr.sh`): the worktrees share the main checkout's `.git`, so
+  - create branches with `git switch --no-track -c ...` and push with `git push origin HEAD:refs/heads/<branch>`:
+    tracking writes the shared `.git/config`, and with several agents at it `could not lock config file` comes up
+    often (one `git push -u` even left the remote branch at the wrong commit);
+  - a sandboxed git command can leave an empty, read-only `.git/config.lock` behind that blocks every worktree;
+    only remove it after confirming no active Git process owns it, and that it is empty and stale;
+  - don't use `git stash` (it's shared), and never let an agent run a branch-switching command in another checkout:
+    tell each one its worktree's path and to `cd` there first. Helper agents an agent spawns should work on scratch
+    copies, not in a worktree.
 - **Budget the turns.** An agent has a fixed number of turns (about 200): tell it to keep the tree building as it
   goes, and to stop drafting new functions about 30 turns before the end so it can wrap up (the `wip/` comment, the
   journal entry, the checks). If it's cut off, a new session resumes from the `wip/` file. A large unit usually
@@ -72,6 +82,16 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
 - `direnv exec . tools/verify-pr.sh --ref HEAD` runs what CI runs, with the compile in a sandbox: compile, match
   (`build/libGTASA.so` identical), format, and the check that no other `wip/` draft lost a matching function
   ([workflow.md#ci](workflow.md#ci)). All four should say ok.
+- **It compares with the latest `main`, not the one the branch started from.** When `main` moves during a run (merges
+  in quick succession), the regressions check reports drafts the change never touched as having lost functions
+  (they're new on `main` and missing on the branch). Merge the latest `main` into the branch and run it again.
+- **Two pull requests can each pass and still break `main` together.** A header declaration added by one and a local
+  declaration added by another collided this way (#799: `gbLARiots` declared `extern "C"` in a draft and C++ in
+  `gamelogic.h`), and two branches adding the same inline bodies to a class in different places gave duplicate
+  members. `make` can stay identical because drafts aren't linked, while a draft stops compiling and its matching
+  functions drop out of the count. The build deliberately tolerates a failed `wip/` compile by creating an empty
+  object, so its exit status alone doesn't catch this. After a burst of merges, run `make compile` and `make report`
+  on `main`, inspect the compile log for errors and `doesn't compile, not counted`, and check the draft-match totals.
 - Commit, push, and open the pull request: the title starts with the issue number (`#142: ...`), the body says
   `Part of #N` while units remain in `wip/` and `Closes #N` when the chunk is done. CI runs the same checks; a
   maintainer merges.
