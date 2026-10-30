@@ -12,6 +12,9 @@
 // savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
+CPed *GetPoolPed(int slot);
+CVehicle *GetPoolVehicle(int slot);
+CObject *GetPoolObj(int slot);
 int GettPoolVehicleRef(CVehicle *vehicle);
 int GettPoolObjRef(CObject *object);
 
@@ -234,7 +237,47 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CEntity *m_pFleeEntity = NULL;
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, sizeof(entType));
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pFleeEntity = GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pFleeEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pFleeEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        CTask *task = new CTaskComplexSmartFleeEntity(m_pFleeEntity, false, ms_fSafeDistance, ms_iFleeTime,
+                                                      ms_iEntityPosCheckPeriod, ms_fEntityPosChangeThreshold);
+        return task;
+    }
 protected:
     CTask *CreateSubTask(const int iSubTaskType);
 };
@@ -278,10 +321,10 @@ private:
     float m_fStealCarDist;
     CVehicle *m_pStealVehicle;
 public:
-    CTaskComplexFleeAnyMeans(CEntity *pFleeEntity, const bool bAttackWhileFleeing, const float fSafeDistance,
-                             const int iFleeTime, const int iShootTime, const int iShootRecoverTime,
-                             const float fStealCarDist, const int iEntityPosCheckPeriod,
-                             const float fEntityPosChangeThreshold);
+    CTaskComplexFleeAnyMeans(
+        CEntity *pFleeEntity, const bool bAttackWhileFleeing, const float fSafeDistance, const int iFleeTime,
+        const int iShootTime, const int iShootRecoverTime, const float fStealCarDist, const int iEntityPosCheckPeriod,
+        const float fEntityPosChangeThreshold = CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
     virtual ~CTaskComplexFleeAnyMeans();  // vtable 0
     virtual CTask *Clone() const  // vtable 2
     {
@@ -374,7 +417,81 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_FLEE_ANY_MEANS, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CEntity *m_pFleeEntity = NULL;
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, sizeof(entType));
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pFleeEntity = GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pFleeEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pFleeEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        bool m_bAttackWhileFleeing;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bAttackWhileFleeing, sizeof(m_bAttackWhileFleeing));
+        float m_fSafeDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSafeDistance, sizeof(m_fSafeDistance));
+        int m_iFleeTime;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iFleeTime, sizeof(m_iFleeTime));
+        int m_iShootTime;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iShootTime, sizeof(m_iShootTime));
+        int m_iShootRecoverTime;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iShootRecoverTime, sizeof(m_iShootRecoverTime));
+        float m_fStealCarDist;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fStealCarDist, sizeof(m_fStealCarDist));
+        int m_iEntityPosCheckPeriod;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iEntityPosCheckPeriod, sizeof(m_iEntityPosCheckPeriod));
+        float m_fEntityPosChangeThreshold;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fEntityPosChangeThreshold, sizeof(m_fEntityPosChangeThreshold));
+        CTask *task = new CTaskComplexFleeAnyMeans(
+            m_pFleeEntity, m_fSafeDistance, m_iFleeTime, m_iShootTime, m_iShootRecoverTime, m_fStealCarDist,
+            m_iEntityPosCheckPeriod,
+            m_fEntityPosChangeThreshold);  // sic: m_bAttackWhileFleeing is left out, every argument shifts by one
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
 };

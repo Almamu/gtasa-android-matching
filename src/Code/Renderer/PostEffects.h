@@ -196,6 +196,7 @@ public:
     static bool m_bSavePhotoFromScript;
 
 private:
+    friend class CPostEffectsSaveStructure;
     static void SetDMAPkt(RwUInt128 *);
     static RwUInt128 *m_pDmaPkt;
     static bool m_bGrainEnable;

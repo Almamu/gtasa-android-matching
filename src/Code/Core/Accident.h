@@ -9,8 +9,17 @@ public:
     CPed *m_pInjuredPed;
     bool m_bBeingDealtWith;
     bool m_bHealed;
-    // the DWARF also declares CAccident(), CAccident(CPed *) and ~CAccident(), but no unit defines or calls them and
-    // CAccidentManager's array is built without them: declaring them here would make it call them
+    // the DWARF also declares CAccident() and ~CAccident(), but no unit defines or calls them and CAccidentManager's
+    // array is built without them: declaring them here would make it call them (a defaulted one stays trivial)
+    CAccident() = default;
+    // inline: CTaskComplexTreatAccident::CreateTask and CTaskSimpleGiveCPR::CreateTask (savegame_overlay.cpp) inline
+    // it into new CAccident(pPed)
+    CAccident(CPed *pPed)
+        : m_pInjuredPed(pPed),
+          m_bBeingDealtWith(false),
+          m_bHealed(false)
+    {
+    }
     bool IsFree() const;
 };
 
