@@ -38,7 +38,7 @@ public:
         strcpy(m_animName, pAnimName);
         strcpy(m_animGroupName, pAnimGroupName);
     }
-    CAnimNameDescriptor(const CAnimNameDescriptor &);
+    CAnimNameDescriptor(const CAnimNameDescriptor &src) { From(src); }
     // inline: the original has no out-of-line copy and script10.cpp's users call none
     ~CAnimNameDescriptor() {}
     CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src)
@@ -47,14 +47,21 @@ public:
         strcpy(m_animGroupName, src.m_animGroupName);
         return *this;
     }
-    bool operator==(const CAnimNameDescriptor &src) const;
-    bool operator!=(const CAnimNameDescriptor &src) const;
+    bool operator==(const CAnimNameDescriptor &src) const
+    {
+        return strcmp(m_animName, src.m_animName) == 0 && strcmp(m_animGroupName, src.m_animGroupName) == 0;
+    }
+    bool operator!=(const CAnimNameDescriptor &src) const { return !(*this == src); }
     void Clear();
-    bool IsEmpty() const;
-    const char *GetName() const;
-    const char *GetGroupName() const;
+    bool IsEmpty() const { return m_animName[0] == 0; }
+    const char *GetName() const { return m_animName; }
+    const char *GetGroupName() const { return m_animGroupName; }
 private:
-    void From(const CAnimNameDescriptor &src);
+    void From(const CAnimNameDescriptor &src)
+    {
+        strcpy(m_animName, src.m_animName);
+        strcpy(m_animGroupName, src.m_animGroupName);
+    }
 };
 
 class CDefaultAnimCallback
@@ -167,7 +174,10 @@ protected:
     void StartAnim(CPed *pPed);
     void OffsetPedPosition(CPed *pPed);
     static void FinishRunAnimMovePedCB(CAnimBlendAssociation *pAnim, void *pData);
-    CTaskSimpleRunNamedAnim();
+    CTaskSimpleRunNamedAnim()
+        : CTaskSimpleAnim(false)
+    {
+    }
 };
 
 class CTaskSimpleRunTimedAnim : public CTaskSimpleAnim

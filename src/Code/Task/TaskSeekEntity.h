@@ -122,9 +122,15 @@ class CEntitySeekPosCalculatorFixedPos : public CEntitySeekPosCalculator
 {
     CVector m_vecPos;
 public:
-    CEntitySeekPosCalculatorFixedPos();
-    CEntitySeekPosCalculatorFixedPos(const CVector &);
-    ~CEntitySeekPosCalculatorFixedPos();
+    CEntitySeekPosCalculatorFixedPos()
+        : m_vecPos(0.0f, 0.0f, 0.0f)
+    {
+    }
+    CEntitySeekPosCalculatorFixedPos(const CVector &vecPos)
+        : m_vecPos(vecPos)
+    {
+    }
+    ~CEntitySeekPosCalculatorFixedPos() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
     static int GetSeekType();
 };
