@@ -1,9 +1,3 @@
-// Not matching yet (15 of 16 functions match with `tools/funcdiff.py`; build it from `src/Code/Peds/` to check):
-// - CPedDebugVisualiser::VisualiseNearbyAttractors: 384 bytes against 380. The clamp block before the loops puts the
-//   bottom/left bounds in r2/r3 where the original uses r3/r2, so the three spills become strd + str instead of
-//   add + stm. Clamp forms, const declarations against loop headers and statement orders didn't change it.
-// Wip sweep (batch 2): the DWARF also lists a function-scope `int i` (line 309) the draft doesn't have (dead code
-// after the sector loops?); unconfirmed whether it matters.
 #include "PedDebugVisualiser.h"
 #include "Ped.h"
 #include "PedAttractor.h"
@@ -92,6 +86,14 @@ void CPedDebugVisualiser::VisualiseNearbyAttractors(const CPed &ped) const
             CRepeatSector &repeatSector = CWorld::GetRepeatSector(x, y);
             VisualiseAttractorsInPtrList(repeatSector.GetOverlapObjectPtrList(), ped);
         }
+    }
+
+    // The DWARF has a function-scope `int i` (line 309) after the sector loops and the function runs on to line 322:
+    // a loop whose body left no code. Its bound is unknown; an empty loop after the sector loops is what gives the
+    // original's register assignment in the clamps above (without it, nBottom and nLeft swap registers).
+    int i;
+    for (i = 0; i < 10; i++)
+    {
     }
 }
 
