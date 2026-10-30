@@ -1,11 +1,4 @@
-// Not matching yet: 4 of 5 functions match. _rwOpenGLRasterSetImage (with OpenGLRasterNormalSetImage and
-// OpenGLRasterPalettisedSetFromImage inlined) is 1134 bytes against 1120. The original computes both depth tests of
-// the "needs quantising" condition (imageDepth != 8, then != 4, lines 666 and 665) and selects between them on
-// rwRASTERFORMATPAL4 without a branch, and keeps alreadyPixelLocked in r9; ours branches. Tried: the ternary (best,
-// kept), the || forms with !PAL4 / PAL4 in either order, `|` instead of ||, tests on rasterPalSize, a negated ==
-// ternary, an if/else for rasterPalSize. The palQuant/palette declaration order matters for the frame (palQuant
-// first puts it at r7-0x2c as in the original).
-
+// The OpenGL driver's raster/image conversions and pixel colour packing.
 #include <string.h>
 
 #include "../common/palquant.h"
@@ -356,17 +349,22 @@ static RwBool OpenGLRasterNormalSetImage(RwRaster *raster, RwImage *image)
         {
             for (y = 0; y < image->height; y++)
             {
+                RwUInt8 *imgPixelsCur = imgPixels;
+                RwUInt8 *rasPixelsCur = rasPixels;
+
                 for (x = 0; x < image->width; x++)
                 {
-                    RwUInt8 *rasPixelsCur = &rasPixels[x * 3];
+                    RwRGBA *col = &palette[*imgPixelsCur];
 
-                    rasPixelsCur[0] = palette[imgPixels[x]].red;
-                    rasPixelsCur[1] = palette[imgPixels[x]].green;
-                    rasPixelsCur[2] = palette[imgPixels[x]].blue;
+                    rasPixelsCur[0] = col->red;
+                    rasPixelsCur[1] = col->green;
+                    rasPixelsCur[2] = col->blue;
+                    imgPixelsCur++;
+                    rasPixelsCur += 3;
                 }
 
-                rasPixels += raster->stride;
                 imgPixels += image->stride;
+                rasPixels += raster->stride;
             }
             break;
         }
@@ -374,18 +372,23 @@ static RwBool OpenGLRasterNormalSetImage(RwRaster *raster, RwImage *image)
         {
             for (y = 0; y < image->height; y++)
             {
+                RwUInt8 *imgPixelsCur = imgPixels;
+                RwUInt8 *rasPixelsCur = rasPixels;
+
                 for (x = 0; x < image->width; x++)
                 {
-                    RwUInt8 *rasPixelsCur = &rasPixels[x * 4];
+                    RwRGBA *col = &palette[*imgPixelsCur];
 
-                    rasPixelsCur[0] = palette[imgPixels[x]].red;
-                    rasPixelsCur[1] = palette[imgPixels[x]].green;
-                    rasPixelsCur[2] = palette[imgPixels[x]].blue;
-                    rasPixelsCur[3] = palette[imgPixels[x]].alpha;
+                    rasPixelsCur[0] = col->red;
+                    rasPixelsCur[1] = col->green;
+                    rasPixelsCur[2] = col->blue;
+                    rasPixelsCur[3] = col->alpha;
+                    imgPixelsCur++;
+                    rasPixelsCur += 4;
                 }
 
-                rasPixels += raster->stride;
                 imgPixels += image->stride;
+                rasPixels += raster->stride;
             }
             break;
         }
@@ -398,8 +401,8 @@ static RwBool OpenGLRasterNormalSetImage(RwRaster *raster, RwImage *image)
     }
     else
     {
-        RwUInt8 *imgPixels = image->cpPixels;
         RwUInt8 *rasPixels = raster->cpPixels;
+        RwUInt8 *imgPixels = image->cpPixels;
         RwInt32 y, x;
 
         switch (format & rwRASTERFORMATPIXELFORMATMASK)
@@ -408,15 +411,20 @@ static RwBool OpenGLRasterNormalSetImage(RwRaster *raster, RwImage *image)
         {
             for (y = 0; y < image->height; y++)
             {
+                RwRGBA *col = (RwRGBA *)imgPixels;
+                RwUInt8 *rasPixelsCur = rasPixels;
+
                 for (x = 0; x < image->width; x++)
                 {
-                    rasPixels[x * 3 + 0] = imgPixels[x * 4 + 0];
-                    rasPixels[x * 3 + 1] = imgPixels[x * 4 + 1];
-                    rasPixels[x * 3 + 2] = imgPixels[x * 4 + 2];
+                    rasPixelsCur[0] = col->red;
+                    rasPixelsCur[1] = col->green;
+                    rasPixelsCur[2] = col->blue;
+                    col++;
+                    rasPixelsCur += 3;
                 }
 
-                rasPixels += raster->stride;
                 imgPixels += image->stride;
+                rasPixels += raster->stride;
             }
             break;
         }
@@ -424,16 +432,21 @@ static RwBool OpenGLRasterNormalSetImage(RwRaster *raster, RwImage *image)
         {
             for (y = 0; y < image->height; y++)
             {
+                RwRGBA *col = (RwRGBA *)imgPixels;
+                RwUInt8 *rasPixelsCur = rasPixels;
+
                 for (x = 0; x < image->width; x++)
                 {
-                    rasPixels[x * 4 + 0] = imgPixels[x * 4 + 0];
-                    rasPixels[x * 4 + 1] = imgPixels[x * 4 + 1];
-                    rasPixels[x * 4 + 2] = imgPixels[x * 4 + 2];
-                    rasPixels[x * 4 + 3] = imgPixels[x * 4 + 3];
+                    rasPixelsCur[0] = col->red;
+                    rasPixelsCur[1] = col->green;
+                    rasPixelsCur[2] = col->blue;
+                    rasPixelsCur[3] = col->alpha;
+                    col++;
+                    rasPixelsCur += 4;
                 }
 
-                rasPixels += raster->stride;
                 imgPixels += image->stride;
+                rasPixels += raster->stride;
             }
             break;
         }
@@ -460,14 +473,18 @@ static RwBool OpenGLRasterPalettisedSetFromImage(RwRaster *raster, RwImage *imag
     format = (RwRasterFormat)RwRasterGetFormat(raster);
     OGLpal = raster->palette;
     imgPixels = image->cpPixels;
-    rasterPalSize = (format & rwRASTERFORMATPAL4) ? 16 : 256;
+    if (format & rwRASTERFORMATPAL4)
+        rasterPalSize = 16;
+    else
+        rasterPalSize = 256;
 
-    if ((format & rwRASTERFORMATPAL4) ? (imageDepth != 4) : (imageDepth != 8))
+    if (((imageDepth != 4) && (rasterPalSize == 16)) || ((imageDepth != 8) && (rasterPalSize == 256)))
     {
         rwPalQuant palQuant;
         RwRGBA palette[256];
+        RwBool palQuantInitState;
 
-        _rwPalQuantInit(&palQuant);
+        palQuantInitState = _rwPalQuantInit(&palQuant);
         _rwPalQuantAddImage(&palQuant, image, 1.0f);
         _rwPalQuantResolvePalette(palette, rasterPalSize, &palQuant);
         _rwPalQuantMatchImage(raster->cpPixels, raster->stride, raster->depth, FALSE, &palQuant, image);

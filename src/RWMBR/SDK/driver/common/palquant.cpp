@@ -1,21 +1,9 @@
-// Not matching yet: the whole unit is drafted and 6 of 11 functions match (_rwPalQuantInit, _rwPalQuantTerm,
-// DeleteOctTree, CountLeafs, ExtractNodes, nMaximize; nMaximize only differs in its calls' offsets until the rest
-// lines up). Left:
-// - _rwPalQuantResolvePalette: the original's size; in the maxvar loop the counter and the Mvv pointer get each
-//   other's registers (r0/r1). Tried the init order of next/maxvar/k, a declaration initialiser, `>=`, swapped
-//   assignments.
-// - _rwPalQuantAddImage: 1352 bytes against 1356. The 8-bit path's first-level node test is `cbnz` in ours and
-//   `cmp`/`bne` in the original, the original reloads the stride at the end of a row, and the 32-bit path's second
-//   level swaps r4/r5. AllocateToLeaf only inlines (5 levels unrolled, as in the original) when marked `inline`; a
-//   recursive form doesn't inline at all.
-// - _rwPalQuantMatchImage: 900 bytes against 892; ours needs one more spill slot (the original spills dstpixels and
-//   dststride at entry and keeps the width in r11). `for (height = img->height; height; height--)` brings it to the
-//   original's size but not the same code.
-// - addvolume (398 against 390) and assignindex (302 against 298): the original spills depth at entry and keeps dr in
-//   r9, and places the early-return epilogue right after the first sign test; tried nested ifs instead of early
-//   returns, `||` sign tests, width before the root test.
-// Shapes that mattered: InitBranch isn't part of CreateCube (the DWARF inlines both separately); nVol clears origin
-// before InitLeaf; the splice table is a 32-entry loop with a shifting mask that clang folds into constants.
+// Octree palette quantiser shared by the drivers. All functions match except _rwPalQuantMatchImage (same size, in
+// config/nonmatching.csv). Shapes that mattered: AllocateToLeaf is tail-recursive (TRE turns it into a loop that
+// inlines and unrolls); assignindex/addvolume test depth in a nested if (in the && chain it merges with the da test
+// in the first SimplifyCFG and Reassociate moves it ahead); ResolvePalette's declaration order (k before next) sets
+// the maxvar loop's registers; InitBranch isn't part of CreateCube; nVol clears origin before InitLeaf; the splice
+// table is a 32-entry loop with a shifting mask that clang folds into constants.
 #include "palquant.h"
 #include "../../src/plcore/badevice.h"
 #include "../../src/plcore/balibtyp.h"
@@ -56,26 +44,24 @@ static OctantMap GetOctAdr(RwRGBA *c)
            splice[c->alpha >> cs];
 }
 
-static inline OctNode *AllocateToLeaf(rwPalQuant *pq, OctNode *root, OctantMap Octs, int depth)
+static OctNode *AllocateToLeaf(rwPalQuant *pq, OctNode *root, OctantMap Octs, int depth)
 {
-    for (; depth > 0; depth--)
+    if (depth == 0)
+        return root;
+
+    if (!root->Branch.dir[Octs & 15])
     {
-        OctNode **node = &root->Branch.dir[Octs & 15];
+        OctNode *node;
 
-        if (!*node)
-        {
-            *node = CreateCube(pq->cubefreelist);
-            if (depth > 1)
-                InitBranch(&(*node)->Branch);
-            else
-                InitLeaf(&(*node)->Leaf);
-        }
-
-        root = *node;
-        Octs >>= 4;
+        node = CreateCube(pq->cubefreelist);
+        root->Branch.dir[Octs & 15] = node;
+        if (depth == 1)
+            InitLeaf(&node->Leaf);
+        else
+            InitBranch(&node->Branch);
     }
 
-    return root;
+    return AllocateToLeaf(pq, root->Branch.dir[Octs & 15], Octs >> 4, depth - 1);
 }
 
 void _rwPalQuantAddImage(rwPalQuant *pq, RwImage *img, RwReal weight)
@@ -170,7 +156,7 @@ static void assignindex(OctNode *root, RwRGBA *origin, int depth, box *region, R
     dg = origin->green - region->col1.green;
     db = origin->blue - region->col1.blue;
     da = origin->alpha - region->col1.alpha;
-    if ((dr & dg & db & da) >= 0)
+    if (dr >= 0 || dg >= 0 || db >= 0 || da >= 0)
         return;
 
     dR = region->col0.red - origin->red;
@@ -180,24 +166,26 @@ static void assignindex(OctNode *root, RwRGBA *origin, int depth, box *region, R
     if (dR >= width || dG >= width || dB >= width || dA >= width)
         return;
 
-    if (dr <= -width && dg <= -width && db <= -width && da <= -width && depth == 0 && dR <= 0 && dG <= 0 && dB <= 0 &&
-        dA <= 0)
+    if (dr <= -width && dg <= -width && db <= -width && da <= -width)
     {
-        root->Leaf.palIndex = (RwUInt8)palIndex;
-    }
-    else
-    {
-        for (i = 0; i < 16; i++)
+        if (depth == 0 && dR <= 0 && dG <= 0 && dB <= 0 && dA <= 0)
         {
-            RwRGBA suborigin;
-
-            suborigin.red = origin->red + (((i >> 3) & 1) << (depth - 1));
-            suborigin.green = origin->green + (((i >> 2) & 1) << (depth - 1));
-            suborigin.blue = origin->blue + (((i >> 1) & 1) << (depth - 1));
-            suborigin.alpha = origin->alpha + ((i & 1) << (depth - 1));
-
-            assignindex(root->Branch.dir[i], &suborigin, depth - 1, region, palIndex);
+            root->Leaf.palIndex = (RwUInt8)palIndex;
+            return;
         }
+    }
+
+    depth--;
+    for (i = 0; i < 16; i++)
+    {
+        RwRGBA suborigin;
+
+        suborigin.red = origin->red + (((i >> 3) & 1) << depth);
+        suborigin.green = origin->green + (((i >> 2) & 1) << depth);
+        suborigin.blue = origin->blue + (((i >> 1) & 1) << depth);
+        suborigin.alpha = origin->alpha + (((i >> 0) & 1) << depth);
+
+        assignindex(root->Branch.dir[i], &suborigin, depth, region, palIndex);
     }
 }
 
@@ -224,7 +212,7 @@ static void addvolume(OctNode *root, RwRGBA *origin, int depth, box *region, Lea
     dg = origin->green - region->col1.green;
     db = origin->blue - region->col1.blue;
     da = origin->alpha - region->col1.alpha;
-    if ((dr & dg & db & da) >= 0)
+    if (dr >= 0 || dg >= 0 || db >= 0 || da >= 0)
         return;
 
     dR = region->col0.red - origin->red;
@@ -234,26 +222,28 @@ static void addvolume(OctNode *root, RwRGBA *origin, int depth, box *region, Lea
     if (dR >= width || dG >= width || dB >= width || dA >= width)
         return;
 
-    if (dr <= -width && dg <= -width && db <= -width && da <= -width && depth == 0 && dR <= 0 && dG <= 0 && dB <= 0 &&
-        dA <= 0)
+    if (dr <= -width && dg <= -width && db <= -width && da <= -width)
     {
-        volume->weight += root->Leaf.weight;
-        RwRGBARealAdd(&volume->ac, &volume->ac, &root->Leaf.ac);
-        volume->m2 += root->Leaf.m2;
-    }
-    else
-    {
-        for (i = 0; i < 16; i++)
+        if (depth == 0 && dR <= 0 && dG <= 0 && dB <= 0 && dA <= 0)
         {
-            RwRGBA suborigin;
-
-            suborigin.red = origin->red + (((i >> 3) & 1) << (depth - 1));
-            suborigin.green = origin->green + (((i >> 2) & 1) << (depth - 1));
-            suborigin.blue = origin->blue + (((i >> 1) & 1) << (depth - 1));
-            suborigin.alpha = origin->alpha + ((i & 1) << (depth - 1));
-
-            addvolume(root->Branch.dir[i], &suborigin, depth - 1, region, volume);
+            volume->weight += root->Leaf.weight;
+            RwRGBARealAdd(&volume->ac, &volume->ac, &root->Leaf.ac);
+            volume->m2 += root->Leaf.m2;
+            return;
         }
+    }
+
+    depth--;
+    for (i = 0; i < 16; i++)
+    {
+        RwRGBA suborigin;
+
+        suborigin.red = origin->red + (((i >> 3) & 1) << depth);
+        suborigin.green = origin->green + (((i >> 2) & 1) << depth);
+        suborigin.blue = origin->blue + (((i >> 1) & 1) << depth);
+        suborigin.alpha = origin->alpha + (((i >> 0) & 1) << depth);
+
+        addvolume(root->Branch.dir[i], &suborigin, depth, region, volume);
     }
 }
 
@@ -440,15 +430,15 @@ static int ExtractNodes(OctNode *root, RwRGBA *palette, int nodeIndex, int depth
 
 RwInt32 _rwPalQuantResolvePalette(RwRGBA *palette, RwInt32 maxcols, rwPalQuant *pq)
 {
-    RwInt32 numcols, uniquecols, i, next, k;
+    RwInt32 numcols, uniquecols, i, k, next;
 
     uniquecols = CountLeafs(pq->root, 5);
     if (uniquecols <= maxcols)
     {
         int kk;
 
-        numcols = ExtractNodes(pq->root, palette, 0, 5);
-        for (kk = numcols; kk < maxcols; kk++)
+        kk = ExtractNodes(pq->root, palette, 0, 5);
+        for (; kk < maxcols; kk++)
         {
             palette[kk].red = 0;
             palette[kk].green = 0;
@@ -456,71 +446,75 @@ RwInt32 _rwPalQuantResolvePalette(RwRGBA *palette, RwInt32 maxcols, rwPalQuant *
             palette[kk].alpha = 0;
         }
 
-        return uniquecols;
+        numcols = uniquecols;
     }
-
-    pq->Mcube[0].col0.red = 0;
-    pq->Mcube[0].col0.green = 0;
-    pq->Mcube[0].col0.blue = 0;
-    pq->Mcube[0].col0.alpha = 0;
-    pq->Mcube[0].col1.red = 32;
-    pq->Mcube[0].col1.green = 32;
-    pq->Mcube[0].col1.blue = 32;
-    pq->Mcube[0].col1.alpha = 32;
-    pq->Mvv[0] = nVar(pq->root, &pq->Mcube[0]);
-    for (i = 1; i < maxcols; i++)
+    else
     {
-        float maxvar;
-
-        next = -1;
-        maxvar = 0.0f;
-        for (k = 0; k < i; k++)
+        pq->Mcube[0].col0.red = 0;
+        pq->Mcube[0].col0.green = 0;
+        pq->Mcube[0].col0.blue = 0;
+        pq->Mcube[0].col0.alpha = 0;
+        pq->Mcube[0].col1.red = 32;
+        pq->Mcube[0].col1.green = 32;
+        pq->Mcube[0].col1.blue = 32;
+        pq->Mcube[0].col1.alpha = 32;
+        pq->Mvv[0] = nVar(pq->root, &pq->Mcube[0]);
+        for (i = 1; i < maxcols; i++)
         {
-            if (pq->Mvv[k] > maxvar)
+            float maxvar;
+
+            next = -1;
+            maxvar = 0.0f;
+            for (k = 0; k < i; k++)
             {
-                maxvar = pq->Mvv[k];
-                next = k;
+                if (pq->Mvv[k] > maxvar)
+                {
+                    maxvar = pq->Mvv[k];
+                    next = k;
+                }
+            }
+
+            if (next == -1)
+                break;
+
+            if (nCut(pq->root, &pq->Mcube[next], &pq->Mcube[i]))
+            {
+                pq->Mvv[next] = nVar(pq->root, &pq->Mcube[next]);
+                pq->Mvv[i] = nVar(pq->root, &pq->Mcube[i]);
+            }
+            else
+            {
+                pq->Mvv[next] = 0.0f;
+                i--;
             }
         }
 
-        if (next == -1)
-            break;
+        for (k = 0; k < maxcols; k++)
+        {
+            LeafNode Node;
 
-        if (nCut(pq->root, &pq->Mcube[next], &pq->Mcube[i]))
-        {
-            pq->Mvv[next] = nVar(pq->root, &pq->Mcube[next]);
-            pq->Mvv[i] = nVar(pq->root, &pq->Mcube[i]);
+            nAssign(k, pq->root, &pq->Mcube[k]);
+            nVol(&Node, pq->root, &pq->Mcube[k]);
+
+            {
+                const RwReal scale = (Node.weight > 0.0f) ? (255.9999f / Node.weight) : 0.0f;
+                RwInt32 quantize;
+
+                quantize = (RwInt32)(Node.ac.red * scale);
+                palette[k].red = (RwUInt8)quantize;
+                quantize = (RwInt32)(scale * Node.ac.green);
+                palette[k].green = (RwUInt8)quantize;
+                quantize = (RwInt32)(scale * Node.ac.blue);
+                palette[k].blue = (RwUInt8)quantize;
+                quantize = (RwInt32)(scale * Node.ac.alpha);
+                palette[k].alpha = (RwUInt8)quantize;
+            }
         }
-        else
-        {
-            pq->Mvv[next] = 0.0f;
-            i--;
-        }
+
+        numcols = maxcols;
     }
 
-    for (k = 0; k < maxcols; k++)
-    {
-        LeafNode Node;
-
-        nAssign(k, pq->root, &pq->Mcube[k]);
-        nVol(&Node, pq->root, &pq->Mcube[k]);
-
-        {
-            const RwReal scale = (Node.weight > 0.0f) ? (255.9999f / Node.weight) : 0.0f;
-            RwInt32 quantize;
-
-            quantize = (RwInt32)(Node.ac.red * scale);
-            palette[k].red = (RwUInt8)quantize;
-            quantize = (RwInt32)(scale * Node.ac.green);
-            palette[k].green = (RwUInt8)quantize;
-            quantize = (RwInt32)(scale * Node.ac.blue);
-            palette[k].blue = (RwUInt8)quantize;
-            quantize = (RwInt32)(scale * Node.ac.alpha);
-            palette[k].alpha = (RwUInt8)quantize;
-        }
-    }
-
-    return maxcols;
+    return numcols;
 }
 
 static RwUInt8 GetIndex(OctNode *root, OctantMap Octs, int depth)
@@ -568,8 +562,9 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         {
             RwRGBA *palette = img->palette;
 
-            height = img->height;
-            while (height--)
+            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
+            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
+            for (height = img->height; height; height--)
             {
                 RwUInt8 *srcLinePixels = pixels;
 
@@ -585,8 +580,9 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         }
         case 32:
         {
-            height = img->height;
-            while (height--)
+            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
+            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
+            for (height = img->height; height; height--)
             {
                 RwRGBA *srcLinePixels = (RwRGBA *)pixels;
 
@@ -611,8 +607,9 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         {
             RwRGBA *palette = img->palette;
 
-            height = img->height;
-            while (height--)
+            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
+            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
+            for (height = img->height; height; height--)
             {
                 RwUInt8 *srcLinePixels = pixels;
 
@@ -634,8 +631,9 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         }
         case 32:
         {
-            height = img->height;
-            while (height--)
+            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
+            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
+            for (height = img->height; height; height--)
             {
                 RwRGBA *srcLinePixels = (RwRGBA *)pixels;
 
