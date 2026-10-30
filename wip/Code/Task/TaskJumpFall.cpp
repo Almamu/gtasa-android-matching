@@ -1,15 +1,22 @@
-// Draft: every function of the unit is drafted; funcdiff counts 184 of its 205 compiled functions as matching. Left:
-// - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessPed (the original loads
-//   m_bIsFinished once for both tests) and ProcessFall, CTaskSimpleLand::ProcessPed, CTaskSimpleJetPack's
-//   constructor and Clone (store merging at 0x8-0xe), CTaskComplexInAirAndLand::ControlSubTask (an extra return block)
-//   and CreateNextSubTask (a register swap in the move blend ratio compare), CTaskSimpleInAir::ProcessPed (same size,
-//   block layout), CTaskComplexStuckInAir::ControlSubTask (CTaskComplexJump's constructor stores in another order),
-//   CTaskSimpleClimb::TestForVault and TestForStandUp (stack slots), StartAnim (the two change flags are stored as
-//   one halfword in the original), CTaskSimpleJump::StartLaunchAnim (one load scheduled earlier) and Launch (the jump
+// Draft: every function of the unit is drafted; funcdiff counts 194 of its 206 compiled functions as matching. Left:
+// - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessFall (the else-if block at
+//   source lines 443-447 is tail-duplicated differently; its columns suggest deeper nesting than the draft's),
+//   CTaskComplexInAirAndLand::ControlSubTask (ours returns a constant 0 on the null-subtask path where the original
+//   returns the loaded pointer) and CreateNextSubTask (a register swap in the move blend ratio compare),
+//   CTaskSimpleInAir::ProcessPed (same size, block layout), CTaskComplexStuckInAir::ControlSubTask (the inlined
+//   CTaskComplexJump constructor's stores are scheduled in another order; the constructor's line table confirms both
+//   members are in its init list), CTaskSimpleJump::StartLaunchAnim (one load scheduled earlier) and Launch (the jump
 //   force is a branch, not a select; the original hoists sinf), CTaskSimpleJetPack::ProcessThrust (registers);
 // - first drafts, close in size but not matched: CTaskSimpleClimb::ProcessPed and ScanToGrabSectorList,
 //   CTaskSimpleJetPack::ProcessControlInput, CTaskComplexFallToDeath::CalcFall (16 bytes of stack more in the
-//   original) and CreateFirstSubTask (the knocked-back animation test after the switch is a guess; unconfirmed).
+//   original).
+// Shapes read off the DWARF (locals' decl lines, inlined call lines, line table): CTaskSimpleFall::ProcessPed tests
+// m_bIsFinished first and returns from its block; CTaskSimpleLand::ProcessPed clears m_pAnim only when it played the
+// move anims; CTaskSimpleJetPack's constructor zeroes the thrust and leg fields in its body with chained assignments.
+// Unconfirmed: in CTaskSimpleClimb::StartAnim the two change flags are stored in one order in the grab/pull-up cases
+// and the other in the rest (the stores have no line; either split matches, a uniform order doesn't), and
+// CTaskComplexFallToDeath::CreateFirstSubTask's knocked-back test after the switch is written as an unsigned compare
+// with 3 (what the code does; the original's spelling isn't known).
 // fHorz and fVert in CTaskSimpleClimb::ProcessPed aren't DWARF locals (the original reads two pointer tables).
 // The CreateTask functions are header inlines emitted elsewhere. The functions are in source order except where
 // defsites.py says otherwise (TestForClimb sits among CTaskSimpleInAir's functions in the original).
@@ -359,33 +366,29 @@ bool CTaskSimpleFall::MakeAbortable(CPed *pPed, const int iPriority, const CEven
 
 bool CTaskSimpleFall::ProcessPed(CPed *pPed)
 {
-    pPed->m_nPedFlags.bFallenDown = true;
     pPed->m_ik.SetFlag(8);
-
-    if ((pPed->m_nPedFlags.bIsStanding | pPed->m_nPedFlags.bIsDrowning) && m_bIsFinished)
+    pPed->m_nPedFlags.bFallenDown = true;
+    if (m_bIsFinished && (pPed->m_nPedFlags.bIsStanding || pPed->m_nPedFlags.bIsDrowning))
     {
         if (m_nPauseCountdown > CTimer::GetTimeElapsedInMilliseconds())
-        {
             m_nPauseCountdown -= CTimer::GetTimeElapsedInMilliseconds();
-
-            if (m_nPauseCountdown > 500 && pPed->IsPlayer() && !pPed->m_nPedFlags.bIsBeingArrested &&
-                pPed->GetPedState() != PED_ARRESTED && ((CPlayerPed *)pPed)->GetPadFromPlayer() &&
-                !((CPlayerPed *)pPed)->GetPadFromPlayer()->DisablePlayerControls)
-                m_nPauseCountdown = 500 - CTimer::GetTimeElapsedInMilliseconds();
-        }
         else
         {
             m_nPauseCountdown = 0;
             return true;
         }
-    }
-    else
-    {
-        if (!m_pAnim && !m_bIsFinished)
-            StartAnim(pPed);
 
-        ProcessFall(pPed);
+        if (m_nPauseCountdown > 500 && pPed->IsPlayer() && !pPed->m_nPedFlags.bIsBeingArrested &&
+            pPed->GetPedState() != PED_ARRESTED && ((CPlayerPed *)pPed)->GetPadFromPlayer() &&
+            !((CPlayerPed *)pPed)->GetPadFromPlayer()->DisablePlayerControls)
+            m_nPauseCountdown = 500 - CTimer::GetTimeElapsedInMilliseconds();
+        return false;
     }
+
+    if (!m_pAnim && !m_bIsFinished)
+        StartAnim(pPed);
+
+    ProcessFall(pPed);
     return false;
 }
 
@@ -785,11 +788,10 @@ CTask *CTaskComplexInAirAndLand::ControlSubTask(CPed *pPed)
 {
     CTask *pNewSubtask = m_pSubTask;
 
-    if (pNewSubtask && !m_bIsFallingToDeath && pNewSubtask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR &&
-        !m_bDisableClimb)
+    if (pNewSubtask && !m_bIsFallingToDeath && pNewSubtask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
     {
         CTaskSimpleInAir *pTaskInAir = (CTaskSimpleInAir *)m_pSubTask;
-        if (pTaskInAir->HasPedFoundEdge())
+        if (!m_bDisableClimb && pTaskInAir->HasPedFoundEdge())
         {
             uint8 nHeight = 1;
             if (pTaskInAir->m_vecEdge.z - pPed->GetPosition().z < CTaskSimpleClimb::ms_fMinForStretchGrab - 0.3f)
@@ -1068,8 +1070,9 @@ bool CTaskSimpleLand::ProcessPed(CPed *pPed)
                 if (m_pAnim)
                     m_pAnim->SetCurrentTime(0.0f);
             }
+
+            m_pAnim = NULL;
         }
-        m_pAnim = NULL;
         return true;
     }
 
@@ -1187,8 +1190,12 @@ bool CTaskComplexFallToDeath::MakeAbortable(CPed *pPed, const int iPriority, con
 
 CTask *CTaskComplexFallToDeath::CreateFirstSubTask(CPed *pPed)
 {
-    CVector linear_force(m_NudgeVec.x * ms_LateralForceMagnitude, m_NudgeVec.y * ms_LateralForceMagnitude,
-                         m_bFallingOverRailing ? ms_OverRailingVerticalForce : ms_NoRailingVerticalForce);
+    CVector linear_force = m_NudgeVec;
+
+    linear_force.x *= ms_LateralForceMagnitude;
+    linear_force.y *= ms_LateralForceMagnitude;
+    linear_force.z = m_bFallingOverRailing ? ms_OverRailingVerticalForce : ms_NoRailingVerticalForce;
+
     pPed->SetIsStanding(false);
     pPed->ApplyMoveForce(linear_force);
 
@@ -1206,10 +1213,12 @@ CTask *CTaskComplexFallToDeath::CreateFirstSubTask(CPed *pPed)
     case 3:
         m_KnockedBackAnimID = ANIM_STD_HIGHIMPACT_LEFT;
         break;
-    default:
-        if ((uint32)m_KnockedBackAnimID <= 3)
+    }
+
+    if ((uint32)m_KnockedBackAnimID <= 3)
+    {
+        CAnimBlendAssociation *pKnockedBackAnim =
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, m_KnockedBackAnimID, 1000.0f);
-        break;
     }
 
     return new CTaskSimpleInAir(false, true, false);
@@ -2308,8 +2317,8 @@ void CTaskSimpleClimb::StartAnim(CPed *pPed)
             m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
         m_pAnim =
             CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_CLIMB_STANDUP, 1000.0f);
-        m_bChangePosition = true;
         m_bChangeAnimation = false;
+        m_bChangePosition = true;
         break;
     case CLIMB_VAULT:
     {
@@ -2321,8 +2330,8 @@ void CTaskSimpleClimb::StartAnim(CPed *pPed)
         else
             m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_CLIMB_VAULTOVER,
                                                    1000.0f);
-        m_bChangePosition = true;
         m_bChangeAnimation = false;
+        m_bChangePosition = true;
         break;
     }
     case CLIMB_FINISHED:
@@ -2339,8 +2348,8 @@ void CTaskSimpleClimb::StartAnim(CPed *pPed)
         m_pAnim = CAnimManager::BlendAnimation(
             (RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
             m_nHeightForAnim == CLIMB_FINISHED_V ? ANIM_STD_CLIMB_VAULTFINISH : ANIM_STD_CLIMB_STANDFINISH, 1000.0f);
-        m_bChangePosition = true;
         m_bChangeAnimation = false;
+        m_bChangePosition = true;
         break;
     }
 
@@ -2364,31 +2373,27 @@ void CTaskSimpleClimb::StartAnim(CPed *pPed)
 
 bool CTaskSimpleClimb::TestForVault(CPed *pPed, CVector &vecHoldPos, float fHoldHeading)
 {
-    CVector vecTargetPos;
-    CVector vecTemp;
     float fTemp;
+    CVector vecTemp;
     uint8 nTemp;
 
-    vecTargetPos = vecHoldPos;
+    CVector vecTargetPos = vecHoldPos;
     vecTargetPos.x -= CMaths::Sin(fHoldHeading) * ms_fAtEdgeOffsetHorz;
     vecTargetPos.y += CMaths::Cos(fHoldHeading) * ms_fAtEdgeOffsetHorz;
     vecTargetPos.z += ms_fAtEdgeOffsetVert;
 
-    if (m_pClimbEnt->GetIsTypeVehicle())
-        return false;
-    else if (ScanToGrab(pPed, vecTemp, fTemp, nTemp, false, false, true, &vecTargetPos))
-        return false;
-    return true;
+    if (!m_pClimbEnt->GetIsTypeVehicle() && !ScanToGrab(pPed, vecTemp, fTemp, nTemp, false, false, true, &vecTargetPos))
+        return true;
+    return false;
 }
 
 bool CTaskSimpleClimb::TestForStandUp(CPed *pPed, CVector &vecHoldPos, float fHoldHeading)
 {
-    CVector vecTargetPos;
     float fTemp;
-    uint8 nTemp;
     CVector vecTemp;
+    uint8 nTemp;
 
-    vecTargetPos = vecHoldPos;
+    CVector vecTargetPos = vecHoldPos;
     vecTargetPos.x -= CMaths::Sin(fHoldHeading) * ms_fAtEdgeOffsetHorz;
     vecTargetPos.y += CMaths::Cos(fHoldHeading) * ms_fAtEdgeOffsetHorz;
     vecTargetPos.z += ms_fAtEdgeOffsetVert;
@@ -2745,7 +2750,7 @@ float CTaskSimpleJetPack::LEG_SWING_DAMP_FRAC = 0.98f;
 RwV3d JETPACK_POS_OFFSET = {0.1f, 0.08f, 0.0f};
 RwV3d JETPACK_ROT_AXIS = {0.0f, 1.0f, 0.0f};
 
-CTaskSimpleJetPack::CTaskSimpleJetPack(const CVector *pTargetPos, float fCruiseHeight, int32 nHoverTime,
+CTaskSimpleJetPack::CTaskSimpleJetPack(const CVector *pVecTargetPos, float fCruiseHeight, int32 nHoverTime,
                                        CEntity *pTargetEnt)
     : CTaskSimple(),
       m_bIsFinished(false),
@@ -2753,16 +2758,6 @@ CTaskSimpleJetPack::CTaskSimpleJetPack(const CVector *pTargetPos, float fCruiseH
       m_bAnimsReferenced(false),
       m_bAttackButtonPressed(false),
       m_bSwitchedWeapons(false),
-      m_nThrustStop(0),
-      m_nThrustFwd(0),
-      m_fThrustStrafe(0.0f),
-      m_fThrustAngle(0.0f),
-      m_fLegSwingFwd(0.0f),
-      m_fLegSwingSide(0.0f),
-      m_fLegTwist(0.0f),
-      m_fLegSwingFwdSpeed(0.0f),
-      m_fLegSwingSideSpeed(0.0f),
-      m_fLegTwistSpeed(0.0f),
       m_vecOldSpeed(0.0f, 0.0f, 0.0f),
       m_fOldHeading(0.0f),
       m_pJetPackClump(NULL),
@@ -2773,14 +2768,17 @@ CTaskSimpleJetPack::CTaskSimpleJetPack(const CVector *pTargetPos, float fCruiseH
       m_nStartHover(0),
       m_pTargetEnt(pTargetEnt)
 {
+    m_nThrustStop = m_nThrustFwd = 0;
+    m_fThrustStrafe = m_fThrustAngle = m_fLegSwingFwd = m_fLegSwingSide = m_fLegTwist = m_fLegSwingFwdSpeed =
+        m_fLegSwingSideSpeed = m_fLegTwistSpeed = 0.0f;
+
     if (m_pTargetEnt)
         m_pTargetEnt->RegisterReference(&m_pTargetEnt);
 
-    if (pTargetPos)
-        m_vecTargetPos = *pTargetPos;
+    if (pVecTargetPos)
+        m_vecTargetPos = *pVecTargetPos;
 
-    m_pFxSysL = NULL;
-    m_pFxSysR = NULL;
+    m_pFxSysL = m_pFxSysR = NULL;
 }
 
 CTaskSimpleJetPack::~CTaskSimpleJetPack()
