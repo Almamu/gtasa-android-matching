@@ -14,6 +14,32 @@ enum
     DT_WHEEL_MISSING,
 };
 
+// door status (anonymous in the DWARF, DamageMgr.h:49)
+enum
+{
+    DT_DOOR_INTACT,
+    DT_DOOR_SWINGING_FREE,
+    DT_DOOR_BASHED,
+    DT_DOOR_BASHED_AND_SWINGING_FREE,
+    DT_DOOR_MISSING,
+};
+
+// light status (anonymous in the DWARF, DamageMgr.h:67)
+enum
+{
+    DT_LIGHT_OK,
+    DT_LIGHT_SMASHED,
+};
+
+// panel status (anonymous in the DWARF, DamageMgr.h:73)
+enum
+{
+    DT_PANEL_INTACT,
+    DT_PANEL_BASHED,
+    DT_PANEL_BASHED2,
+    DT_PANEL_MISSING,
+};
+
 typedef enum
 {
     FRONT_LEFT_WHEEL,
@@ -70,7 +96,11 @@ public:
     bool ProgressPanelDamage(uint8 ComponentNumber);
     bool ProgressWheelDamage(uint8 ComponentNumber);
     bool ProgressAeroplaneDamage(uint8 ComponentNumber);
-    CDamageManager();
+    CDamageManager()
+    {
+        ResetDamageStatus();
+        fWheelDamageEffect = 0.5f;
+    }
     void ResetDamageStatus();
     void SetLightStatus(eLights LightID, uint32 Status);
     uint32 GetLightStatus(eLights LightID) const;

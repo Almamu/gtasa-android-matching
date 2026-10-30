@@ -22,6 +22,23 @@ struct CRegisteredPointLight
     bool bCastsShadowFromPlayerCarAndPed;
 };
 
+// light types and fog effects (anonymous in the DWARF, pointlights.h lines 40 and 41)
+enum
+{
+    PLTYPE_POINTLIGHT,
+    PLTYPE_DIRECTIONAL,
+    PLTYPE_ANTILIGHT,
+    PLTYPE_ONLYFOGEFFECT_ALWAYS,
+    PLTYPE_ONLYFOGEFFECT,
+    PLTYPE_SMOG,
+};
+enum
+{
+    FOGEFF_OFF,
+    FOGEFF_ON,
+    FOGEFF_ALWAYS,
+};
+
 class CPointLights
 {
 public:

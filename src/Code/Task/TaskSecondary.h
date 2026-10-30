@@ -29,6 +29,11 @@ class CPed;
 class CTaskUtilityLineUpPedWithCar;
 class CVehicle;
 
+// savegame_overlay.cpp
+CPed *GetPoolPed(int slot);
+CVehicle *GetPoolVehicle(int slot);
+CObject *GetPoolObj(int slot);
+
 class CTaskSimpleHoldEntity : public CTaskSimple
 {
 public:
@@ -174,7 +179,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_SAY, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iSayID;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iSayID, sizeof(m_iSayID));
+        int m_iSayDuration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iSayDuration, sizeof(m_iSayDuration));
+        CTask *task = new CTaskSimpleSay(m_iSayID, m_iSayDuration);
+        return task;
+    }
 };
 
 class CTaskSimpleShakeFist : public CTaskSimple
@@ -203,7 +220,11 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_SHAKE_FIST, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleShakeFist();
+        return task;
+    }
 private:
     void StartAnim(CPed *pPed);
 };
@@ -245,7 +266,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_PAUSE, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int32 m_type;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_type, sizeof(m_type));
+        int32 m_duration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_duration, sizeof(m_duration));
+        CTask *task = new CTaskSimpleFacial(m_type, m_duration);
+        return task;
+    }
 };
 
 class CTaskComplexFacial : public CTaskComplex
@@ -284,7 +317,11 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_FACIAL, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskComplexFacial();
+        return task;
+    }
 
 protected:
     CTask *CreateSubTask(const int) const;
@@ -393,7 +430,23 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_DUCK, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        uint8 m_nDuckControlType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nDuckControlType, sizeof(m_nDuckControlType));
+        uint16 m_nLengthOfDuck;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nLengthOfDuck, sizeof(m_nLengthOfDuck));
+        int16 m_nShotWhizzingCounter;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nShotWhizzingCounter, sizeof(m_nShotWhizzingCounter));
+        CTask *task = new CTaskSimpleDuck(m_nDuckControlType, m_nLengthOfDuck, m_nShotWhizzingCounter);
+        return task;
+    }
 protected:
     static void DeleteDuckAnimCB(CAnimBlendAssociation *pAnim, void *pData);
 private:
@@ -426,7 +479,15 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_DUCK_WHILE_SHOTS_WHIZZING, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        uint16 m_nLengthOfDuck;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nLengthOfDuck, sizeof(m_nLengthOfDuck));
+        CTask *task = new CTaskSimpleDuckWhileShotsWhizzing(m_nLengthOfDuck);
+        return task;
+    }
 };
 
 class CTaskComplexGoPickUpEntity : public CTaskComplex
@@ -508,5 +569,48 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_PICKUP_ENTITY, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CEntity *m_pHoldEntity = NULL;
+        int entityType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entityType, sizeof(entityType));
+        switch (entityType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pHoldEntity = (CEntity *)GetPoolPed(pslot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int vslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&vslot, sizeof(vslot));
+            m_pHoldEntity = (CEntity *)GetPoolVehicle(vslot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int oslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&oslot, sizeof(oslot));
+            m_pHoldEntity = (CEntity *)GetPoolObj(oslot);
+            break;
+        }
+        }
+        AssocGroupId m_animGroup;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_animGroup, sizeof(m_animGroup));
+        CTask *task = new CTaskComplexGoPickUpEntity(m_pHoldEntity, m_animGroup);
+        return task;
+    }
 };

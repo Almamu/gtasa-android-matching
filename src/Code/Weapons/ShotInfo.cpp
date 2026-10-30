@@ -1,12 +1,3 @@
-// Doesn't match yet (4 of 5 functions match):
-// - Update is 1192 bytes against the original's 1188. Only the layout of the nearby-peds loop differs: ours
-//   if-converts the IsPointerValid()/bInVehicle tests into one branch and places the loop's header blocks after
-//   its body (an extra `b` into the loop); the original keeps them as separate branches at the loop's top. The
-//   loop's instructions are otherwise identical. Spellings of the null/IsPointerValid/bInVehicle test (separate
-//   ifs, continue, == true/false, != NULL), the loop's bounds and direction, and the body's if shapes all give the
-//   same code.
-// Retried in the wip sweep (batch 2): `IsPointerValid() != false`, `bInVehicle == false`/`== 0`, `!= NULL`; all
-// compile the same (cmp #1 and one if-converted test where the original has cmp #0 and separate branches).
 #include "ShotInfo.h"
 #include "Weapon.h"
 #include "../Audio/AudioEngine.h"
@@ -21,8 +12,8 @@
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PlayerPed.h"
 
-float CShotInfo::ms_afRandTable[20];
 static CShotInfo gaShotInfo[100];
+float CShotInfo::ms_afRandTable[20];
 
 void CShotInfo::Initialise()
 {
@@ -140,38 +131,41 @@ void CShotInfo::Update()
             CPed *pThisPed;
             CVector vecPedPos;
 
-            fRadSqr = CMaths::Max(pShotInfo->m_fShotRadius, 1.0f);
+            fRadSqr = pShotInfo->m_fShotRadius;
+            if (fRadSqr < 1.0f)
+                fRadSqr = 1.0f;
 
             CEntity **ppNearbyPeds = ((CPed *)pShotInfo->m_pEntShotOwner)->GetPedIntelligence()->GetNearbyPeds();
 
-            for (nNumNearbyPeds = 16; nNumNearbyPeds > 0; nNumNearbyPeds--)
+            nNumNearbyPeds = 16;
+            while (nNumNearbyPeds > 0)
             {
                 pThisPed = (CPed *)ppNearbyPeds[nNumNearbyPeds];
+                nNumNearbyPeds--;
 
-                if (pThisPed && pThisPed->IsPointerValid() && !pThisPed->m_nPedFlags.bInVehicle)
+                if (!pThisPed || !pThisPed->IsPointerValid() || pThisPed->m_nPedFlags.bInVehicle)
+                    continue;
+
+                vecPedPos = pThisPed->GetPosition() - pShotInfo->m_vecShotPosition;
+
+                if (!pThisPed->m_nPhysicalFlags.bNotDamagedByFlames && pThisPed->IsPedInControl() == true &&
+                    vecPedPos.MagnitudeSqr() < fRadSqr)
                 {
-                    vecPedPos = pThisPed->GetPosition() - pShotInfo->m_vecShotPosition;
-
-                    if (!pThisPed->m_nPhysicalFlags.bNotDamagedByFlames && pThisPed->IsPedInControl() == true &&
-                        vecPedPos.MagnitudeSqr() < fRadSqr)
+                    if (pShotInfo->m_eShotType == WEAPONTYPE_SPRAYCAN ||
+                        pShotInfo->m_eShotType == WEAPONTYPE_EXTINGUISHER)
                     {
-                        if (pShotInfo->m_eShotType == WEAPONTYPE_SPRAYCAN ||
-                            pShotInfo->m_eShotType == WEAPONTYPE_EXTINGUISHER)
+                        if (!pShotInfo->m_bSprayPaintDone)
                         {
-                            if (!pShotInfo->m_bSprayPaintDone)
-                            {
-                                CVector2D vec2dPedDist =
-                                    pShotInfo->m_pEntShotOwner->GetPosition() - pThisPed->GetPosition();
-                                int32 dir = pThisPed->GetLocalDirection(vec2dPedDist);
-                                CWeapon::GenerateDamageEvent(pThisPed, pShotInfo->m_pEntShotOwner,
-                                                             pShotInfo->m_eShotType, pWeaponInfo->m_nDamage,
-                                                             PED_SPHERE_CHEST, dir);
-                                pShotInfo->m_bSprayPaintDone = true;
-                            }
+                            CVector2D vec2dPedDist =
+                                pShotInfo->m_pEntShotOwner->GetPosition() - pThisPed->GetPosition();
+                            int32 dir = pThisPed->GetLocalDirection(vec2dPedDist);
+                            CWeapon::GenerateDamageEvent(pThisPed, pShotInfo->m_pEntShotOwner, pShotInfo->m_eShotType,
+                                                         pWeaponInfo->m_nDamage, PED_SPHERE_CHEST, dir);
+                            pShotInfo->m_bSprayPaintDone = true;
                         }
-                        else
-                            gFireManager.StartFire(pThisPed, pShotInfo->m_pEntShotOwner, 0.8f, 1, 7000, 100);
                     }
+                    else
+                        gFireManager.StartFire(pThisPed, pShotInfo->m_pEntShotOwner, 0.8f, 1, 7000, 100);
                 }
             }
         }
