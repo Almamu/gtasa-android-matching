@@ -13,8 +13,12 @@
 // - CTaskComplexFollowPedFootsteps::CreateNextSubTask: same size, the SEEK_ENTITY case's two tail calls merge into
 //   a select where the original branches to the shared STAND_STILL call (12 lines differ). Falling through from
 //   SEEK_ENTITY into a HIT_HEAD case gets that branch but loads the callee in the shared block (188 bytes).
-// - CTaskComplexFollowPedFootsteps::ControlSubTask: same size, the `Magnitude2D() < 1 && Abs(diff.z) > 2` test
-//   checks Abs first, with d2d/diff.z in swapped registers (24 lines differ).
+// - CTaskComplexFollowPedFootsteps::ControlSubTask: same size, one instruction placed differently: in the jump-threaded
+//   Add(pos) for an empty route the original materialises the new size (movs r1, #1) before the three point stores,
+//   ours after the first. The `d2d < 1 && Abs(...) > 2` test matches with `CMaths::Abs(vec.z)` (vec is a copy of diff
+//   kept in memory, so the right-hand block has a load besides the fabs, isn't merged into an `and` by SimplifyCFG and
+//   Reassociate can't put the fabs compare first); with `diff.z` the compares come out swapped. Which variable the
+//   original reads is unconfirmed (equal values; the columns don't reach the argument).
 #include "TaskSeekEntity.h"
 #include "../Collision/ColModel.h"
 #include "../Core/World.h"
@@ -717,7 +721,7 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
             else
                 return pNewSubTask;
         }
-        else if (d2 > ms_fSeekEntityRadius * ms_fSeekEntityRadius || (d2d < 1.0f && CMaths::Abs(diff.z) > 2.0f))
+        else if (d2 > ms_fSeekEntityRadius * ms_fSeekEntityRadius || (d2d < 1.0f && CMaths::Abs(vec.z) > 2.0f))
         {
             newTaskType = CTaskTypes::TASK_COMPLEX_SEEK_ENTITY;
         }
