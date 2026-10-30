@@ -33,7 +33,9 @@ public:
         else
             x = 1.0f;
     }
-    CVector2D Normal() const { return CVector2D(-y, x); }
+    // a unit-length copy (its one user: MobileMenu::Update). The original defines it in the class (Vector2D.h:27);
+    // the body here follows its inlined copy, after operator* (unconfirmed how the original reached it)
+    CVector2D Normal() const;
     float Magnitude() const { return CMaths::Sqrt(x * x + y * y); }
     float MagnitudeSqr() const { return x * x + y * y; }
 
@@ -103,6 +105,11 @@ inline CVector2D operator*(float f, const CVector2D &v)
 inline CVector2D operator*(const CVector2D &v, float f)
 {
     return f * v;
+}
+inline CVector2D CVector2D::Normal() const
+{
+    float MagSqr = MagnitudeSqr();
+    return *this * CMaths::RecipSqrt(MagSqr);
 }
 inline CVector2D operator/(const CVector2D &v, float f)
 {
