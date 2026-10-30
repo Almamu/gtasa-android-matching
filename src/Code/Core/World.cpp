@@ -1,20 +1,3 @@
-// Doesn't match yet: 88 of 90 functions match (with the static initializer and the array destructors); all 84 of the
-// unit's CWorld functions are drafted. Left:
-// - ProcessLineOfSight: same size; the two YWithThisX products before the X loops come out as vmul s0, s0, s20 where
-//   the original has vmul s0, s20, s0 (DiCo first; GetIsLineOfSightClear's original has ours). The order is
-//   Reassociate's rank: ours ranks DiCo above the product (its loads are fresh in the else block; unconfirmed: the
-//   fRatio store between them and the entry's loads may be why). Writing DiCo first or last, reassociating the sum and
-//   declaring DiCo in each half (as the DWARF has it) don't change it.
-// - ProcessVerticalLineSectorList_FillGlobeColPoints: 4 bytes over; ours keeps the node twice (a CPtrNode* and a
-//   CEntity** phi: InstCombine's bitcast-of-phi fold on GetPtr's load), the original once (ldrd r4, fp, [fp]). The fold
-//   gives up when an incoming load has another use (unconfirmed, from LLVM 5's optimizeBitCastFromPhi). Tried: the
-//   copy's and the loads' order, a pThis copy, while (KeepUsingThisEntity || pNode), != NULL / == true / == false, an
-//   empty if-branch, a do-while, Bool8. IR experiment: with the CEntity** phi deleted from our optimised IR (the
-//   entity loaded through a bitcast of the CPtrNode* phi instead) it's 520 bytes, and what's left is the loop test's
-//   compare order (the original compares pNode first, ours KeepUsingThisEntity). The fold happens in the InstCombine
-//   after JumpThreading; the `or` the `||` becomes already exists then (built by the module-level SimplifyCFG), so
-//   nothing threads, and every incoming load still has one use. The while's compares all sit at column 24 (the
-//   condition starts at column 9, `||` would be at 15), which none of the spellings tried explains.
 #include "World.h"
 #include "Debug.h"
 #include "Entity.h"
@@ -3313,9 +3296,10 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, co
     CColLine LocalLine = Line;
     bool KeepUsingThisEntity = false;
     CEntity *pEntity9 = NULL;
-    int Sign;
+    int Sign = 1;
 
-    Sign = (LocalLine.m_vecEnd.z - LocalLine.m_vecStart.z < 0.0f) ? -1 : 1;
+    if (LocalLine.m_vecEnd.z - LocalLine.m_vecStart.z < 0.0f)
+        Sign = -1;
 
     while (pNode || KeepUsingThisEntity)
     {
