@@ -54,4 +54,6 @@ public:
     void SetCounterFlashWhenFirstDisplayed(UInt32 CounterIndex, Bool8 bFlash);
     void SetClockBeepCountdownSecs(UInt32 TimerIndex, UInt32 Secs);
     void SetCounterColourID(UInt32 CounterIndex, uint8 ColourID);
+    void Save();
+    void Load();
 };

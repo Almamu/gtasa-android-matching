@@ -16,6 +16,7 @@ class CVector;
 // savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
+CPed *GetPoolPed(int slot);
 
 class CTaskComplexPartner : public CTaskComplex
 {
@@ -172,7 +173,45 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_PARTNER_CHAT, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        if (UseDataFence)
+            ReadDataFence();
+        int slot;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+        CPed *pPartner = GetPoolPed(slot);
+        if (UseDataFence)
+            ReadDataFence();
+        char idString[32];
+        CGenericGameStorage::LoadDataFromWorkBuffer(idString, sizeof(idString));
+        if (UseDataFence)
+            ReadDataFence();
+        bool8 isLeader;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&isLeader, sizeof(isLeader));
+        if (UseDataFence)
+            ReadDataFence();
+        float meetDist;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&meetDist, sizeof(meetDist));
+        if (UseDataFence)
+            ReadDataFence();
+        int8 numLoops;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&numLoops, sizeof(numLoops));
+        if (UseDataFence)
+            ReadDataFence();
+        int8 useAudio;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&useAudio, sizeof(useAudio));
+        if (UseDataFence)
+            ReadDataFence();
+        int8 defaultToNonAudio;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&defaultToNonAudio, sizeof(defaultToNonAudio));
+        if (UseDataFence)
+            ReadDataFence();
+        CVector targetPos;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&targetPos, sizeof(targetPos));
+        CTask *task = new CTaskComplexPartnerChat(idString, pPartner, isLeader, meetDist, numLoops, useAudio,
+                                                  defaultToNonAudio, targetPos);
+        return task;
+    }
 private:
     virtual CTask *GetPartnerSequence();
 };

@@ -34,6 +34,9 @@ void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
 int GettPoolVehicleRef(CVehicle *vehicle);
 int GettPoolObjRef(CObject *object);
+CPed *GetPoolPed(int slot);
+CVehicle *GetPoolVehicle(int slot);
+CObject *GetPoolObj(int slot);
 
 typedef struct
 {
@@ -382,7 +385,63 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_USE_GUN, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int entType;
+        CEntity *pTargetEntity = NULL;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, 4);
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        CVector m_vecCoords;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecCoords, sizeof(m_vecCoords));
+        int8 m_nNextCommand;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nNextCommand, 1);
+        int16 m_nBurstLength;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nBurstLength, 2);
+        bool8 m_bAimImmediate;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bAimImmediate, 1);
+        CTask *task =
+            new CTaskSimpleUseGun(pTargetEntity, m_vecCoords, m_nNextCommand, m_nBurstLength, m_bAimImmediate);
+        return task;
+    }
 private:
     void StartAnim(CPed *pPed);
     void SetMoveAnim(CPed *pPed);
@@ -489,7 +548,45 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_GUN_CTRL, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, 4);
+        CEntity *pTargetEntity = NULL;
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        }
+        CVector pTargetPos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&pTargetPos, sizeof(pTargetPos));
+        CVector pMoveTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&pMoveTarget, sizeof(pMoveTarget));
+        CTask *task = new CTaskSimpleGunControl(pTargetEntity, &pTargetPos, &pMoveTarget, 1, 1, -1);
+        return task;
+    }
 };
 
 class CTaskSimpleThrowProjectile : public CTaskSimple
@@ -584,7 +681,23 @@ public:
     void UpdateChoke(CPed *pPed, CPed *pAttacker, bool8 isTeargas);
     static void DeleteAnimChokeCB(CAnimBlendAssociation *pAnim, void *pData);
     virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *m_pAttacker;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, 4);
+            m_pAttacker = GetPoolPed(pslot);
+        }
+        bool8 m_bIsTeargas;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bIsTeargas, 1);
+        CTask *task = new CTaskSimpleChoking(m_pAttacker, m_bIsTeargas);
+        return task;
+    }
 };
 
 class CTaskSimpleBeHit : public CTaskSimple
@@ -706,7 +819,16 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int slot;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+        CPed *ped = GetPoolPed(slot);
+        CTask *task = new CTaskComplexKillPedOnFoot(ped, -1, 0, 0, 0, 1);
+        return task;
+    }
 protected:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
@@ -855,7 +977,29 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_DESTROY_CAR, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int cslot;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&cslot, 4);
+        CVehicle *m_pTargetVehicle = GetPoolVehicle(cslot);
+        uint32 m_nDuckingConditions;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nDuckingConditions, 4);
+        uint32 m_nTimeToDuck;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nTimeToDuck, 4);
+        uint32 m_nPercentageDuckChance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nPercentageDuckChance, 4);
+        CTask *task =
+            new CTaskComplexDestroyCar(m_pTargetVehicle, m_nDuckingConditions, m_nTimeToDuck, m_nPercentageDuckChance);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
@@ -1061,7 +1205,58 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, 4);
+        CEntity *pTargetEntity = NULL;
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, 4);
+            pTargetEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        }
+        CVector m_vecCoords;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecCoords, sizeof(m_vecCoords));
+        float m_fAbortRange;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fAbortRange, 4);
+        int8 m_nFrequencyPercentage;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nFrequencyPercentage, 1);
+        int8 m_nDrivebyStyle;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_nDrivebyStyle, 1);
+        bool m_bSeatRHS;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bSeatRHS, 1);
+        CTask *task = new CTaskSimpleGangDriveBy(pTargetEntity, &m_vecCoords, m_fAbortRange, m_nFrequencyPercentage,
+                                                 m_nDrivebyStyle, m_bSeatRHS);
+        return task;
+    }
 private:
     void LookForTarget(CPed *pPed);
     void PlayerTarget(CPed *pPed);

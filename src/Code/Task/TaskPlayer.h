@@ -18,6 +18,8 @@ class CTask;
 class CVector;
 class FxSystem_c;
 
+CPed *GetPoolPed(int slot);
+
 // savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
@@ -170,7 +172,23 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_SWIM, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *m_pTargetPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pTargetPed = GetPoolPed(pslot);
+        }
+        CVector m_vecTargetPos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecTargetPos, sizeof(m_vecTargetPos));
+        CTask *task = new CTaskSimpleSwim(&m_vecTargetPos, m_pTargetPed);
+        return task;
+    }
 private:
     void ProcessControlInput(CPlayerPed *pPlayerPed);
     void ProcessControlAI(CPed *pPed);

@@ -26,6 +26,7 @@ public:
     static void ClearInterestingVehicleList();
     static int32 NumParkedCars;
     static float CarDensityMultiplier;
+    static bool bAllowEmergencyServicesToBeCreated;
     static int32 NumAmbulancesOnDuty;
     static int32 NumFireTrucksOnDuty;
     static void RegisterVehicleOfInterest(CVehicle *pVehicle);

@@ -291,6 +291,8 @@ public:
     static void ReturnScripted2DEffect(int32 id);
     static int GetIndex(const C2dEffect *pEffect);
     static void Init();
+    static void Save();
+    static void Load();
 };
 
 inline void C2dEffect::Shutdown()

@@ -254,6 +254,7 @@ protected:
 class CPedGroup
 {
     friend class CDecisionMakerTypes;
+    friend class CPedGroups;
 public:
     CPed *m_lastPedRespondedTo;
     bool8 m_followLeader;
