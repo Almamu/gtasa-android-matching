@@ -1,12 +1,18 @@
 // Not matching yet (26 of 27 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
 // - CAEStreamingChannel::FillBuffer: 452 bytes against 456. The IsBadSample test: the original tests the masked high
-//   byte with two branches (`hi > 0xf800`, then `hi < 0x800`, on the caller's line 911); InstCombine folds ours into
-//   one range check (sub 0x800; cmp 0xf000). About 13 source forms tried.
+//   byte with two branches (`hi > 0xf800`, then `hi < 0x800`, the second on the caller's `while` line 911 col 6, the
+//   loop's branch location); InstCombine folds ours into one range check (sub 0x800; cmp 0xf000). Batch 3 found the
+//   original's IR kept `or (icmp ugt hi, 0xf800), (icmp ult hi, 0x800)` unfolded and the backend split it: putting
+//   that `or` into our -O2 IR and compiling backend-only gives 456 bytes and the first loop exactly. InstCombine only
+//   folds an or of two compares on the same value, so the original's two compares were on different values that
+//   only the backend merged; no source form found yet: `value < 0x800`, `(value >> 8) < 8`, `!(value & 0xf800)`
+//   and `>= 0xf900`/`<= 0x700` give 456 bytes with other compares. Also left: the second loop's low-byte test is
+//   `cmp #0xf1; blo` in the original (ours `cmp #0xf0; bls`), and the memclr/memmove address adds swap operands
+//   (`add r0, r5, sb` in the original).
 // - The pointer arithmetic in FillBuffer is written with integer casts (`(unsigned long)pBuf + dwBytes`); plain
 //   `(char *)pBuf + dwBytes` swaps the add operands.
-// Also tried (wip sweep 1): IsBadSample as signed-byte tests (abs((int8)(value >> 8)) < 8, abs((int16)(value & 0xff00))
-//   < 0x800), and the high-byte pair as an if returning true; all change the size. The original's second high-byte
-//   compare carries the caller's line (911/929), the first IsBadSample's line 838.
+// - The DWARF's names for FillBuffer's locals: read, done, curSample, toRead, chopFront, amountRead, lastRead.
+//   IsBadSample (line 837) has no locals.
 #include "AEStreamingChannel.h"
 #include <stdlib.h>
 #include <string.h>
@@ -219,8 +225,7 @@ int CAEStreamingChannel::SetNextStream(CAEStreamingDecoder *stream)
 
 inline bool IsBadSample(unsigned short value)
 {
-    unsigned short high = value & 0xff00;
-    return high > 0xf800 || high < 0x800 || (value & 0xff) < 8 || (value & 0xff) > 0xf8;
+    return ((value & 0xff00) > 0xf800 || (value & 0xff00) < 0x800 || (value & 0xff) < 8 || (value & 0xff) > 0xf8);
 }
 
 unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
