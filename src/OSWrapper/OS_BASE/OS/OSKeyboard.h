@@ -115,3 +115,7 @@ typedef struct
 {
     int visible;
 } OS_KeyboardSoftEventInfo;
+
+// defined in OS_AND/ANDKeyboard.cpp; this header declaring them is unconfirmed
+void OS_KeyboardRequest(int show);
+bool OS_KeyboardIsSoftVisible();

@@ -1,0 +1,64 @@
+// OSWrapper/OS_AND/ANDTiming.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+#include "OSWrapper/OS_BASE/OS/OSTime.h"
+#include "OSWrapper/OS_BASE/OS/OSThread.h"
+
+double base_time;
+timeval last_tv;
+
+void AND_TimeInitialize()
+{
+    timeval tv;
+    gettimeofday(&tv, NULL);
+    base_time = tv.tv_sec + tv.tv_usec / 1000000.0;
+}
+
+unsigned int OS_TimeMS()
+{
+    return (OS_TimeAccurate() * 1000.0);
+}
+
+double OS_TimeAccurate()
+{
+    timeval tv;
+    gettimeofday(&tv, NULL);
+    double current_time = tv.tv_sec;
+    double usec = tv.tv_usec / 1000000.0;
+    static double last_current_time = 0;
+    if (tv.tv_usec > 1000000 || tv.tv_usec < 0)
+    {
+        double new_usec = last_current_time - (unsigned int)last_current_time + 0.00033;
+        usec = new_usec;
+    }
+    current_time += usec;
+    last_current_time = current_time;
+    static double lastPrint = 0;
+    if (current_time - lastPrint > 5.0)
+    {
+        lastPrint = current_time;
+    }
+    return current_time - base_time;
+}
+
+void OS_GetDateTime(DateTime *ret)
+{
+    timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    time_t time = now.tv_sec;
+    tm timeInfo;
+    localtime_r(&time, &timeInfo);
+    ret->day = timeInfo.tm_mday;
+    ret->month = timeInfo.tm_mon + 1;
+    ret->year = timeInfo.tm_year + 1900;
+    ret->hour = timeInfo.tm_hour;
+    ret->minute = timeInfo.tm_min;
+    ret->second = timeInfo.tm_sec;
+    ret->centisecond = timeInfo.tm_sec / 100;
+}
+
+void OS_ThreadSleep(int uS)
+{
+    usleep(uS);
+}

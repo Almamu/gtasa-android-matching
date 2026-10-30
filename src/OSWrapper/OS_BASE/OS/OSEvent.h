@@ -42,3 +42,6 @@ typedef enum
     OSNC_WWAN,
     OSNC_Wifi,
 } OSNetworkConnection;
+
+// defined in the game (Code/win/osw.cpp); this header declaring it is unconfirmed
+void OS_ApplicationEvent(OSEventType type, void *data);

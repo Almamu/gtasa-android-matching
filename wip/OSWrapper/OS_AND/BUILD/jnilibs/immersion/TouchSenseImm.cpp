@@ -1,0 +1,357 @@
+// OSWrapper/OS_AND/BUILD/jnilibs/immersion/TouchSenseImm.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
+#include <android/log.h>
+#include <errno.h>
+#include <jni.h>
+#include <pthread.h>
+#include <stddef.h>
+#include <sys/time.h>
+#include "OSWrapper/OS_AND/BUILD/jnilibs/immersion/TouchSenseImm.h"
+#include "OSWrapper/OS_AND/BUILD/jnilibs/nv_file/nv_file.h"
+#include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
+
+// defined in nv_event.cpp (later in the unity build; nv_event.h doesn't declare it)
+extern JavaVM *globalVM;
+
+bool UseTouchSense = true;
+TouchSense *g_touchSense;
+pthread_t g_thread;
+pthread_mutex_t g_accessMutex = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t g_cond = PTHREAD_COND_INITIALIZER;
+jobject context;
+JavaVM *vm;
+JNIEnv *e;
+int initializedTouchsense;
+
+extern "C" jint Java_com_rockstargames_bully_bully_initTouchSense(JNIEnv *env, jobject ref, jobject c)
+{
+    if (initializedTouchsense)
+        return 1;
+    initializedTouchsense = 1;
+    e = NVThreadGetCurrentJNIEnv();
+    int rs = env->GetJavaVM(&vm);
+    if (!c || rs != 0)
+    {
+        vm = NULL;
+        return -1;
+    }
+    context = c;
+    TouchSense::instance();
+    return 0;
+}
+
+TouchSense *TouchSense::instance()
+{
+    if (!g_touchSense)
+        g_touchSense = new TouchSense();
+    return g_touchSense;
+}
+
+void TouchSense::deleteInstance()
+{
+    if (g_touchSense)
+        delete g_touchSense;
+    g_touchSense = NULL;
+}
+
+void *TouchSense::threadFunc(void *t)
+{
+    ((TouchSense *)t)->run();
+    return NULL;
+}
+
+TouchSense::TouchSense()
+{
+    m_hapticsLevel = 2;
+    m_ivtLoaded = false;
+    m_currentEffectPriority = 100;
+    m_continuousEffectPriority = 100;
+    m_delayedEffect = -1;
+    m_delayedBuiltinEffect = -1;
+    m_delayLength = 100;
+    m_stopThread = false;
+    m_ivtBytes = NULL;
+    m_currentEffect = -1;
+    m_continuousEffect = -1;
+    if (UseTouchSense)
+    {
+        NVThreadGetCurrentJNIEnv();
+        VibeStatus status = ImmVibeInitialize2(0, globalVM, GetThiz());
+        if (status < 0)
+        {
+            __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "FAILED TO INITIALIZE TOUCHSENSE!");
+            m_hapticsLevel = 0;
+            return;
+        }
+        status = ImmVibeOpenDevice(0, &m_deviceHandle);
+        if (status < 0)
+        {
+            __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "FAILED TO OPEN TOUCHSENSE DEVICE!");
+            m_hapticsLevel = 0;
+            ImmVibeTerminate();
+            return;
+        }
+        if (NVThreadSpawnJNIThread(&g_thread, NULL, "Touchsense", threadFunc, this) != 0)
+        {
+            m_hapticsLevel = 0;
+            ImmVibeCloseDevice(m_deviceHandle);
+            ImmVibeTerminate();
+        }
+    }
+}
+
+TouchSense::~TouchSense()
+{
+    if (UseTouchSense)
+    {
+        pthread_mutex_lock(&g_accessMutex);
+        m_stopThread = true;
+        pthread_cond_signal(&g_cond);
+        pthread_mutex_unlock(&g_accessMutex);
+        pthread_join(g_thread, NULL);
+        if (m_ivtBytes)
+            delete[] m_ivtBytes;
+        ImmVibeCloseDevice(m_deviceHandle);
+        ImmVibeTerminate();
+    }
+}
+
+bool TouchSense::setIVTFile(const char *filename)
+{
+    if (!UseTouchSense)
+        return true;
+    NvFile *file = NvFOpen("GTA3/data/", filename, false, true);
+    if (!file)
+    {
+        __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "Failed to open IVT file \"%s\"!", filename);
+        return false;
+    }
+    m_ivtLoaded = false;
+    int size = NvFSize(file);
+    if (m_ivtBytes)
+        delete[] m_ivtBytes;
+    // unsigned: the original has no check for a negative size
+    m_ivtBytes = new char[(unsigned int)size];
+    if (NvFRead(m_ivtBytes, 1, size, file) != size)
+    {
+        __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "Failed to read IVT data from \"%s\"!", filename);
+        if (m_ivtBytes)
+            delete[] m_ivtBytes;
+        m_ivtBytes = NULL;
+        return false;
+    }
+    m_ivtLoaded = true;
+    return true;
+}
+
+bool TouchSense::playEffect(int level, int effectIndex, int delay, int priority)
+{
+    if (!UseTouchSense)
+        return true;
+    if (m_hapticsLevel < level)
+        return false;
+    pthread_mutex_lock(&g_accessMutex);
+    m_delayedEffect = effectIndex;
+    m_delayedBuiltinEffect = -1;
+    m_delayLength = delay;
+    pthread_cond_signal(&g_cond);
+    pthread_mutex_unlock(&g_accessMutex);
+    return true;
+}
+
+bool TouchSense::playEffectInternal(int effectIndex, int priority)
+{
+    return hapticsEnabled();
+}
+
+bool TouchSense::playEffect(int level, const char *effectName, int delay, int priority)
+{
+    if (!UseTouchSense)
+        return true;
+    if (m_hapticsLevel < level)
+        return false;
+    int effectIndex = getEffectIndexFromName(effectName);
+    if (effectIndex < 0)
+        return false;
+    // the original passes the effect index as the level and shifts the other arguments
+    return playEffect(effectIndex, delay, priority, level);
+}
+
+int TouchSense::getEffectIndexFromName(const char *effectName)
+{
+    if (!UseTouchSense)
+        return true;
+    if (!m_ivtLoaded)
+        setIVTFile("gta3.ivt");
+    VibeInt32 effectIndex = -1;
+    ImmVibeGetIVTEffectIndexFromName((VibeUInt8 *)m_ivtBytes, effectName, &effectIndex);
+    return effectIndex;
+}
+
+bool TouchSense::startContinuousBuiltinEffect(int level, int effectIndex, int delay, int priority)
+{
+    if (!UseTouchSense)
+        return true;
+    if (m_hapticsLevel < level)
+        return false;
+    if (m_continuousEffect != -1)
+    {
+        VibeInt32 state;
+        ImmVibeGetEffectState(m_deviceHandle, m_continuousEffect, &state);
+        if (state == VIBE_EFFECT_STATE_PLAYING)
+        {
+            if (m_continuousEffectPriority <= priority)
+                return false;
+            ImmVibeStopPlayingEffect(m_deviceHandle, m_continuousEffect);
+        }
+        m_continuousEffect = -1;
+    }
+    ImmVibePlayUHLEffect(m_deviceHandle, effectIndex, &m_continuousEffect);
+    m_continuousEffectPriority = priority;
+    return true;
+}
+
+void TouchSense::stopContinuousEffect()
+{
+    if (UseTouchSense && m_continuousEffect != -1)
+    {
+        ImmVibeStopPlayingEffect(m_deviceHandle, m_continuousEffect);
+        m_continuousEffect = -1;
+    }
+}
+
+bool TouchSense::playBuiltinEffect(int level, int effectIndex, int delay, int priority)
+{
+    if (!UseTouchSense)
+        return true;
+    if (m_hapticsLevel < level)
+        return false;
+    if (m_delayedBuiltinEffect != -1)
+        return false;
+    pthread_mutex_lock(&g_accessMutex);
+    m_delayedEffect = -1;
+    m_delayedBuiltinEffect = effectIndex;
+    m_delayLength = delay;
+    pthread_cond_signal(&g_cond);
+    pthread_mutex_unlock(&g_accessMutex);
+    return true;
+}
+
+bool TouchSense::playBuiltinEffectInternal(int effectIndex, int priority)
+{
+    if (!UseTouchSense)
+        return true;
+    if (m_hapticsLevel < 1)
+        return false;
+    if (m_currentEffect != -1)
+    {
+        VibeInt32 state;
+        ImmVibeGetEffectState(m_deviceHandle, m_currentEffect, &state);
+        if (state == VIBE_EFFECT_STATE_PLAYING)
+        {
+            if (m_currentEffectPriority < priority)
+                return false;
+            ImmVibeStopPlayingEffect(m_deviceHandle, m_currentEffect);
+        }
+        m_currentEffect = -1;
+    }
+    ImmVibePlayUHLEffect(m_deviceHandle, effectIndex, &m_currentEffect);
+    m_currentEffectPriority = priority;
+    return true;
+}
+
+void TouchSense::stopAllEffects()
+{
+    if (!UseTouchSense || m_hapticsLevel < 1)
+        return;
+    stopContinuousEffect();
+    if (m_currentEffect != -1)
+    {
+        VibeInt32 state;
+        ImmVibeGetEffectState(m_deviceHandle, m_currentEffect, &state);
+        if (state == VIBE_EFFECT_STATE_PLAYING)
+            ImmVibeStopPlayingEffect(m_deviceHandle, m_currentEffect);
+        m_currentEffect = -1;
+    }
+}
+
+void TouchSense::setHapticsLevel(int level)
+{
+    m_hapticsLevel = level;
+}
+
+bool TouchSense::hapticsEnabled()
+{
+    return m_hapticsLevel > 0;
+}
+
+int TouchSense::getHapticsLevel()
+{
+    return m_hapticsLevel;
+}
+
+void TouchSense::run()
+{
+    struct timespec time;
+    struct timeval tv;
+    if (!UseTouchSense)
+        return;
+    pthread_mutex_lock(&g_accessMutex);
+    if (!m_stopThread)
+    {
+        // FAKEMATCH: the loop is written as for (;;) with a stop check after the built-in effect only, so that the
+        // other paths go back to waiting without one, as in the original
+        for (;;)
+        {
+            pthread_cond_wait(&g_cond, &g_accessMutex);
+            int rv;
+            if (m_delayedEffect >= 0 || m_delayedBuiltinEffect >= 0)
+            {
+                do
+                {
+                    gettimeofday(&tv, NULL);
+                    time.tv_sec = tv.tv_sec;
+                    time.tv_nsec = tv.tv_usec * 1000 + m_delayLength * 1000000;
+                    if (time.tv_nsec >= 1000000000)
+                    {
+                        time.tv_sec++;
+                        time.tv_nsec -= 1000000000;
+                    }
+                    rv = pthread_cond_timedwait(&g_cond, &g_accessMutex, &time);
+                } while (rv == 0);
+            }
+            else
+            {
+                m_stopThread = true;
+                break;
+            }
+            if (m_stopThread)
+                break;
+            if (rv != ETIMEDOUT)
+            {
+                __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "pthread_cond_timedwait error %d", rv);
+                m_stopThread = true;
+                break;
+            }
+            if (m_delayedEffect >= 0)
+            {
+                playEffectInternal(m_delayedEffect, 20);
+                m_delayedEffect = -1;
+            }
+            else if (m_delayedBuiltinEffect >= 0)
+            {
+                playBuiltinEffectInternal(m_delayedBuiltinEffect, 20);
+                m_delayedBuiltinEffect = -1;
+                if (m_stopThread)
+                    break;
+            }
+        }
+    }
+    __android_log_print(ANDROID_LOG_DEBUG, "TouchSense-GTA3", "haptics thread exiting");
+    pthread_mutex_unlock(&g_accessMutex);
+}
+
+extern "C" jint Java_com_wardrumstudios_utils_WarMedia_setTouchSenseFilepath(JNIEnv *env, jobject clazz,
+                                                                             jstring filepath)
+{
+    return 0;
+}

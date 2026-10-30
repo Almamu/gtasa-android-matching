@@ -40,3 +40,6 @@ private:
     bool playBuiltinEffectInternal(int effectIndex, int priority);
     bool playEffectInternal(int effectIndex, int priority);
 };
+
+// defined in TouchSenseImm.cpp
+extern TouchSense *g_touchSense;
