@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import armdis  # noqa: E402
 
 IMM = re.compile(r"#-?(0x[0-9a-f]+|\d+)")
+CONDS = ("eq", "ne", "cs", "hs", "cc", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le")
 
 
 def key(it):
@@ -27,8 +28,9 @@ def key(it):
     if it.mnemonic in (".word", ".short"):
         return ".data"
     ops, mn = it.op_str, it.mnemonic
-    if mn in ("bl", "blx") and ops.startswith("#"):
-        mn = "bl"  # a call in an object is BL until the linker makes it BLX (ARM PLT entries)
+    if ops.startswith("#") and (mn.startswith("blx") or mn == "bl" or (len(mn) == 4 and mn[2:] in CONDS)):
+        # a call in an object is BL until the linker makes it BLX (ARM PLT entries), conditional ones too
+        return ("bl" + mn[3:] if mn.startswith("blx") else mn) + " #N"
     if it.is_branch() or "[pc" in ops or mn in ("adr", "tbb", "tbh") or ", pc," in ops:
         ops = IMM.sub("#N", ops)
         mn = mn[:-2] if mn.endswith(".w") else mn  # narrow/wide encodings follow the offset

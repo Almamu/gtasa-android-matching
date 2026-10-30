@@ -507,7 +507,17 @@ When every function matches but `make` still differs, look here: data and static
 
 ### 4.11 Reading the DWARF and the line table
 
-The DWARF and the line table are the closest thing to the source: `tools/locals.py` (locals, their types, blocks and declaration lines), `tools/lines.py` (statement order) and `tools/anno.py -l`. What they leave out matters too: inlined calls that fold away leave no record, and the listing order of a scope's locals isn't their declaration order.
+The DWARF and the line table are the closest thing to the source: `tools/locals.py` (locals, their types, blocks and declaration lines), `tools/lines.py` (statement order; `--cols` for columns) and `tools/anno.py -l`. What they leave out matters too: inlined calls that fold away leave no record, and the listing order of a scope's locals isn't their declaration order (`tools/locals.py` sorts them by declaration line and prints the listing position as `#N`). A function that was also inlined somewhere keeps its locals' names and lines on its abstract DIE, and the concrete copy lists only those that got a location: `tools/locals.py` follows `DW_AT_abstract_origin` and marks the others `[abstract only]`; they were still declared.
+
+**Columns.** Each line-table row also has a column (`tools/lines.py --cols`, for ours too with `--obj`). The original's source is indented with tabs, and a tab is one column, so a statement's column is its nesting depth + 1. Our sources are clang-formatted, so compare the original's columns with the text you think it had, not with ours. Seen so far:
+
+- An `if (` condition's first token is at tabs + 5 (tabs + 4 for authors who wrote `if(`).
+- A binary operator's instructions take the operator's column (a compare takes the `<`'s), which gives the length of the left operand.
+- The first operand of `&&`/`||` takes the operator's column, which shows the operand order.
+- A macro's tokens share one column.
+- Merged blocks get line 0.
+
+Worked examples are in the `docs/symptoms/` files that mention columns.
 
 | Symptom | Try |
 |---|---|
@@ -516,7 +526,7 @@ The DWARF and the line table are the closest thing to the source: `tools/locals.
 | The DWARF has the same loop variable in two sibling scopes (an `if` body and its neighbour), but the original has one loop; writing a loop in each branch leaves ours with two copies. | One loop after the `if`, with its own `for` scope; the declaration in the `if` body is unused (`letter_count` in `CMenuManager::SaveStatsToFile`). A local the DWARF lists and the code never touches is still worth declaring. |
 | A load before a call that ours puts after it | The source reads it first; but check the DWARF's inlined-call list with care: an inlined call whose instructions all fold away (`GetForward`, a `GetMatrix` CSE'd with an earlier one) leaves no record, so its absence proves nothing |
 | An inline accessor's loads (e.g. `ms_running \|\| IntroTextIsActiveHack`) don't line up with the original | Check which line each load belongs to with `tools/lines.py`: `IsCutsceneRunning()` reads only `ms_running` (`CutsceneMgr.h:82`); the caller tests `IntroTextIsActiveHack` itself |
-| You need the source line of an inlined helper call whose instructions were scheduled away from it | `llvm-dwarfdump --name=MANGLED --show-children` lists each `DW_TAG_inlined_subroutine` with its `DW_AT_call_line` |
+| You need the source line of an inlined helper call whose instructions were scheduled away from it | `tools/locals.py` prints each inlined call with its call line (the DWARF's `DW_AT_call_line`) and code ranges |
 | Loop-invariant values (a rectangle's centre, say) are computed before a loop under the line of an earlier statement, and a local computing them before the loop allocates other registers. | This clang drops the line of what it hoists out of a loop, so the hoisted code shows the line before it. Write the expression inside the loop where it's used: `CHoldEffect::Draw`'s centre (`(left + right) * 0.5f`) is written at the loop's stores, though the line table puts it on line 80 with the radius. |
 
 Looking under the hood: `tools/cc.sh f.cpp f.ll -S -emit-llvm` gives the IR; to see each backend stage, compile the
