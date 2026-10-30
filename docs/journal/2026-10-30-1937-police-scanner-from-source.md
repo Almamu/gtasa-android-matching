@@ -26,3 +26,18 @@ path's `mov r0, r8` the `return` line 1535:6 and the not-found `movs r0, #0` the
 blocks tail-merged by the backend; the host-qsort preload doesn't change it) and `CAEStreamingChannel::FillBuffer`
 (writing one of IsBadSample's two high-byte masks as `(value >> 8 << 8)` or `(value & ~0xff)` keeps the compares
 unfolded and gives 456 bytes, but compares `value` instead of the masked byte: not the original's).
+
+**Other near-misses looked at in the same session (no source change, for the next attempt):**
+
+- #41 `CAEWeatherAudioEntity::UpdateParameters`: the wind frequency's `SetRelativeFrequency` is one inlined call at
+  line 413 (DW_AT_ranges over two copies), after the 402/406 if/else-if: the up and down paths share the stores, the
+  equal path stores only the frequency. `CMaths::Min`/`Max` aren't among the function's inlined calls, so the steps
+  are ternaries or macros. Writing the steps as `sfOldFreqLeft = ...` with one `SetRelativeFrequency(sfOldFreqLeft)`
+  after them (ternary, if/else or compound forms) still gives `vmax`, 2740 bytes; the original's down step is a
+  select that ARM's vmin/vmax combine didn't catch (`vcmpe; it gt; vorrgt`).
+- #51 `CWidgetButtonAttack::GetTextureName`: the line table has the range check at line 43 column 6, the
+  return at the closing brace (76:1), and the case blocks at line 0. `pPlayer` is in a lexical block of its own in
+  the DWARF. An empty `case WEAPONTYPE_PISTOL: break;`, the variable-per-case form, or no or a returning `default`
+  all still build `switch.table`.
+- #57 `CMenuManager::DrawControllerBound`: the order of TopBox's terms (`StartingYPos + 1 + ...`,
+  `1 + ... + StartingYPos` and so on) doesn't change LSR's base, as the draft says.
