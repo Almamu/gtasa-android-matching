@@ -72,7 +72,7 @@ public:
     void SetTargetDoor(int iTargetDoor) { m_iTargetDoor = iTargetDoor; }
     void SetTargetDoorPos(CVector &vecTarget) { m_vTarget = vecTarget; }
     void SetTargetSeat(int);
-    const CVector &GetTargetDoorPos() const;
+    const CVector &GetTargetDoorPos() const { return m_vTarget; }
     bool HasAchievedDoor() const { return m_bAchievedTargetDoor; }
     void SetTryingToEnterInWater() { m_bTryingToEnterInWater = true; }
     virtual void Serialize()  // vtable 8

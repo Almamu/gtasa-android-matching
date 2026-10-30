@@ -1,21 +1,32 @@
 #pragma once
 
 #include "../Animation/AnimManagerData.h"
+#include "../Control/Route.h"
 #include "../Core/Endianness.h"
+#include "../Core/Entity.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
+#include "../SaveLoad/GenericGameStorage.h"
 #include "Task.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
 
 class CAnimBlendAssociation;
 class CEntity;
 class CEvent;
+class CObject;
 class CPed;
 class CPointRoute;
 class CTask;
 class CTaskUtilityLineUpPedWithCar;
 class CVector;
 class CVehicle;
+
+// savegame_overlay.cpp
+void ClassSerializeError(int expected, int actual);
+int GettPoolPedRef(CPed *ped);
+int GettPoolVehicleRef(CVehicle *vehicle);
+int GettPoolObjRef(CObject *object);
 
 class CTaskComplexEnterCar : public CTaskComplex
 {
@@ -43,7 +54,7 @@ private:
 public:
     CTaskComplexEnterCar(CVehicle *, const bool, const bool, const bool, const bool);
     virtual ~CTaskComplexEnterCar();  // vtable 0
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask_AfterSimpleCarAlign(CPed *pPed);  // vtable 13
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
@@ -71,9 +82,41 @@ class CTaskComplexEnterCarAsDriver : public CTaskComplexEnterCar
 public:
     CTaskComplexEnterCarAsDriver(CVehicle *);
     virtual ~CTaskComplexEnterCarAsDriver();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexEnterCarAsDriver *pTask = new CTaskComplexEnterCarAsDriver(m_pTargetVehicle);
+        pTask->SetMoveState(m_iMoveState);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER; }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -82,9 +125,51 @@ class CTaskComplexEnterCarAsPassenger : public CTaskComplexEnterCar
 public:
     CTaskComplexEnterCarAsPassenger(CVehicle *, const int, const bool);
     virtual ~CTaskComplexEnterCarAsPassenger();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexEnterCarAsPassenger *pTask =
+            new CTaskComplexEnterCarAsPassenger(m_pTargetVehicle, m_iTargetSeat, m_bCarryOnAfterFallingOff);
+        pTask->SetMoveState(m_iMoveState);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER; }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetSeat, 4);
+            {
+                bool b = m_bCarryOnAfterFallingOff;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&b, 1);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -93,11 +178,43 @@ class CTaskComplexOpenDriverDoor : public CTaskComplexEnterCar
 public:
     CTaskComplexOpenDriverDoor(CVehicle *);
     virtual ~CTaskComplexOpenDriverDoor();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexOpenDriverDoor *pTask = new CTaskComplexOpenDriverDoor(m_pTargetVehicle);
+        pTask->SetMoveState(m_iMoveState);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_OPEN_DRIVER_DOOR; }  // vtable 5
     // unconfirmed: the code only shows the bit tested (bit 1 of the enter-car flags, m_bQuitAfterOpeningDoor)
     bool AchievedOpenDriverDoor() const { return m_bQuitAfterOpeningDoor; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_OPEN_DRIVER_DOOR)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_OPEN_DRIVER_DOOR, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -106,10 +223,45 @@ class CTaskComplexOpenPassengerDoor : public CTaskComplexEnterCar
 public:
     CTaskComplexOpenPassengerDoor(CVehicle *, const int);
     virtual ~CTaskComplexOpenPassengerDoor();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexOpenPassengerDoor *pTask = new CTaskComplexOpenPassengerDoor(m_pTargetVehicle, m_iTargetSeat);
+        pTask->SetMoveState(m_iMoveState);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_OPEN_PASSENGER_DOOR; }  // vtable 5
     bool AchievedOpenPassengerDoor() const { return m_bQuitAfterOpeningDoor; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_OPEN_PASSENGER_DOOR)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetSeat, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_OPEN_PASSENGER_DOOR, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -119,13 +271,46 @@ class CTaskComplexDragPedFromCar : public CTaskComplexEnterCar
 public:
     CTaskComplexDragPedFromCar(CPed *, const int);
     virtual ~CTaskComplexDragPedFromCar();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexDragPedFromCar(m_pTargetPed, m_iDraggedPedDownTime);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR; }  // vtable 5
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CPed *GetTargetPed();
     bool AchievedDragPedFromCar() const { return m_bQuitAfterDraggingPedOut; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR)
+        {
+            if (m_pTargetPed)
+            {
+                int slot = GettPoolPedRef(m_pTargetPed);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDraggedPedDownTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_DRAG_PED_FROM_CAR, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -143,14 +328,36 @@ public:
     virtual ~CTaskComplexEnterCarAsDriverTimed();  // vtable 0
     void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexEnterCarAsDriverTimed *pTask = new CTaskComplexEnterCarAsDriverTimed(m_pTargetVehicle, m_iTime);
+        pTask->SetMoveState(m_iMoveState);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     virtual void StopTimer(const CEvent *pEvent);  // vtable 6
     CVehicle *GetVehicle();
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED)
+        {
+            int slot = GettPoolVehicleRef(m_pTargetVehicle);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER_TIMED, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -170,14 +377,37 @@ public:
     virtual ~CTaskComplexEnterCarAsPassengerTimed();  // vtable 0
     void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexEnterCarAsPassengerTimed *pTask = new CTaskComplexEnterCarAsPassengerTimed(
+            m_pTargetVehicle, m_iTargetSeat, m_iTime, m_bCarryOnAfterFallingOff);
+        pTask->SetMoveState(m_iMoveState);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     virtual void StopTimer(const CEvent *pEvent);  // vtable 6
     CVehicle *GetTargetVehicle() const;
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED)
+        {
+            int slot = GettPoolVehicleRef(m_pTargetVehicle);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -192,14 +422,65 @@ class CTaskComplexEnterCarAsPassengerWait : public CTaskComplex
 public:
     CTaskComplexEnterCarAsPassengerWait(CVehicle *, CPed *, const bool, const int);
     virtual ~CTaskComplexEnterCarAsPassengerWait();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskComplexEnterCarAsPassengerWait(m_pTargetVehicle, m_pWaitForPed, m_bForceFrontSeat,
+                                                       m_iMoveState);
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     // the body is from its inlined copy (CGroupEventHandler::ComputeResponsLeaderQuitEnteringCar)
     CVehicle *GetTargetVehicle() const { return m_pTargetVehicle; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (m_pWaitForPed)
+            {
+                int pedRef = GettPoolPedRef(m_pWaitForPed);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+            }
+            else
+            {
+                int pedRef = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&pedRef, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bForceFrontSeat, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
@@ -211,13 +492,40 @@ class CTaskComplexLeaveCarAsPassengerWait : public CTaskComplex
 public:
     CTaskComplexLeaveCarAsPassengerWait(CVehicle *);
     virtual ~CTaskComplexLeaveCarAsPassengerWait();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexLeaveCarAsPassengerWait(m_pTargetVehicle); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AS_PASSENGER_WAIT; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CVehicle *GetTargetVehicle() const;
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AS_PASSENGER_WAIT)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AS_PASSENGER_WAIT, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iTaskType, CPed *pPed) const;
@@ -227,19 +535,47 @@ private:
 
 class CTaskComplexEnterBoatAsDriver : public CTaskComplex
 {
+    friend class CTaskComplexEnterCar;
     CVehicle *m_pTargetVehicle;
 public:
     virtual ~CTaskComplexEnterBoatAsDriver();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexEnterBoatAsDriver(m_pTargetVehicle); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_BOAT_AS_DRIVER; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CVehicle *GetTargetVehicle() const { return m_pTargetVehicle; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_BOAT_AS_DRIVER)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_BOAT_AS_DRIVER, GetTaskType());
+    }
     static CTask *CreateTask();
-private:
     CTaskComplexEnterBoatAsDriver(CVehicle *);
+private:
     CTask *CreateSubTask(const int iSubTaskType) const;
 };
 
@@ -254,13 +590,40 @@ private:
 public:
     CTaskComplexStealCar(CVehicle *);
     virtual ~CTaskComplexStealCar();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexStealCar(m_pTargetVehicle); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_STEAL_CAR; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     CVehicle *GetTargetVehicle() const { return m_pTargetVehicle; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_STEAL_CAR)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_STEAL_CAR, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
@@ -286,13 +649,48 @@ private:
 public:
     CTaskComplexLeaveCar(CVehicle *, const int, const int, const bool, const bool);
     virtual ~CTaskComplexLeaveCar();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexLeaveCar(m_pTargetVehicle, m_iTargetDoor, m_iDelayTime, m_bSensibleLeaveCar,
+                                        m_bForceGetOut);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_CAR; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR)
+        {
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bSensibleLeaveCar, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bForceGetOut, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, GetTaskType());
+    }
     static CTask *CreateTask();
 protected:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
@@ -311,11 +709,47 @@ public:
     {
         m_bDie = true;
     }
-    virtual ~CTaskComplexLeaveCarAndDie();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual ~CTaskComplexLeaveCarAndDie() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexLeaveCarAndDie(m_pTargetVehicle, m_iTargetDoor, m_iDelayTime);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_DIE; }  // vtable 5
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_DIE)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_DIE, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -325,15 +759,46 @@ class CTaskComplexLeaveBoat : public CTaskComplex
     int m_iDelayTime;
 public:
     virtual ~CTaskComplexLeaveBoat();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexLeaveBoat(m_pTargetVehicle, m_iDelayTime); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_BOAT; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_BOAT)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_BOAT, GetTaskType());
+    }
     static CTask *CreateTask();
-private:
+    // private in the DWARF; CTaskComplexLeaveCar::CreateSubTask constructs it
     CTaskComplexLeaveBoat(CVehicle *, const int);
+private:
     CTask *CreateSubTask(const int iSubTaskType) const;
 };
 
@@ -349,13 +814,38 @@ public:
           m_bForcePedOut(bForcePedOut)
     {
     }
-    virtual ~CTaskComplexLeaveAnyCar();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual ~CTaskComplexLeaveAnyCar() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexLeaveAnyCar(m_iDelayTime, m_bSensibleLeaveCar, m_bForcePedOut);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_ANY_CAR; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_ANY_CAR)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bSensibleLeaveCar, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bForcePedOut, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_ANY_CAR, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -368,12 +858,51 @@ class CTaskComplexLeaveCarAndWander : public CTaskComplex
 public:
     CTaskComplexLeaveCarAndWander(CVehicle *, const int, const int, const bool);
     virtual ~CTaskComplexLeaveCarAndWander();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexLeaveCarAndWander(m_pTargetVehicle, m_iTargetDoor, m_iDelayTime, m_bSensibleLeaveCar);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_WANDER; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_WANDER)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bSensibleLeaveCar, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_WANDER, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType) const;
@@ -389,12 +918,54 @@ class CTaskComplexLeaveCarAndFlee : public CTaskComplex
 public:
     CTaskComplexLeaveCarAndFlee(CVehicle *, const CVector &, const int, const int, bool);
     virtual ~CTaskComplexLeaveCarAndFlee();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexLeaveCarAndFlee(m_pTargetVehicle, m_vFleePoint, m_iTargetDoor, m_iDelayTime, false);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_FLEE; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_FLEE)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vFleePoint, 12);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDelayTime, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bWaitUntilCarHasSlowedDown, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_FLEE, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType) const;
@@ -408,13 +979,46 @@ class CTaskComplexScreamInCarThenLeave : public CTaskComplex
 public:
     CTaskComplexScreamInCarThenLeave(CVehicle *, const int);
     virtual ~CTaskComplexScreamInCarThenLeave();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexScreamInCarThenLeave(m_pTargetVehicle, m_iTargetDoor);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_SCREAM_IN_CAR_THEN_LEAVE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_SCREAM_IN_CAR_THEN_LEAVE)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTargetDoor, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_SCREAM_IN_CAR_THEN_LEAVE, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
@@ -450,15 +1054,37 @@ private:
 public:
     CTaskSimpleCarDrive(CVehicle *, CTaskUtilityLineUpPedWithCar *, const bool);
     virtual ~CTaskSimpleCarDrive();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskSimpleCarDrive *pTask = new CTaskSimpleCarDrive(m_pTargetVehicle, NULL, false);
+        pTask->m_bDriveAnyCar = m_bDriveAnyCar;
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_DRIVE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     virtual bool SetPedPosition(CPed *pPed);  // vtable 10
     CVehicle *GetVehicle() const;
     void TriggerIK(CPed *pPed);
     void AbortIK(CPed *pPed);
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
+        {
+            int slot = GettPoolVehicleRef(m_pTargetVehicle);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_CAR_DRIVE, GetTaskType());
+    }
     static CTask *CreateTask();
     void StartAnimDoorCloseRolling(const CPed *pPed);
     static void FinishAnimCloseDoorRollingCB(CAnimBlendAssociation *pAnim, void *pData);
@@ -483,11 +1109,51 @@ public:
           m_iTime(iTime)
     {
     }
-    virtual ~CTaskSimpleCarDriveTimed();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    virtual void Serialize();  // vtable 8
+    // every virtual is inline (weak copies in each user, script10.o's kept): TaskCar.o's discarded copy of the
+    // destructor is why CTaskSimpleCarDrive's D1/D2 come last in TaskCar.o (clang moves the base destructor to the
+    // derived one's place when it replaces it)
+    virtual ~CTaskSimpleCarDriveTimed() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskSimpleCarDriveTimed(m_pTargetVehicle, m_iTime); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED; }  // vtable 5
+    virtual bool ProcessPed(CPed *pPed)  // vtable 9
+    {
+        if (!m_timer.IsSet())
+            m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iTime);
+        if (m_timer.IsOutOfTime())
+            return true;
+        return CTaskSimpleCarDrive::ProcessPed(pPed);
+    }
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -499,20 +1165,63 @@ protected:
     int m_iDesiredCarModel;
     int m_iDrivingStyle;
     bool m_bAsDriver;
-    Int8 m_origDrivingMode;
-    Int8 m_origMission;
-    UInt8 m_origCruiseSpeed;
-    bool m_bIsCarSetUp;
+    // mutable: the const SetUpCar saves the car's settings in them
+    mutable Int8 m_origDrivingMode;
+    mutable Int8 m_origMission;
+    mutable UInt8 m_origCruiseSpeed;
+    mutable bool m_bIsCarSetUp;
 public:
     CTaskComplexCarDrive(CVehicle *);
     virtual ~CTaskComplexCarDrive();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        CTaskComplexCarDrive *pTask =
+            new CTaskComplexCarDrive(m_pVehicle, m_fCruiseSpeed, m_iDesiredCarModel, m_iDrivingStyle);
+        pTask->SetAsDriver(m_bAsDriver);
+        return pTask;
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void SetAsDriver(const bool b) { m_bAsDriver = b; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE)
+        {
+            if (m_pVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fCruiseSpeed, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 protected:
     CTaskComplexCarDrive(CVehicle *, const float, const int, const int);
@@ -527,10 +1236,38 @@ class CTaskComplexCarDriveWander : public CTaskComplexCarDrive
 public:
     CTaskComplexCarDriveWander(CVehicle *, const int, const float);
     virtual ~CTaskComplexCarDriveWander();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskComplexCarDriveWander(m_pVehicle, m_iDrivingStyle, m_fCruiseSpeed);
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER; }  // vtable 5
     virtual CTask *CreateSubTaskCannotGetInCar(CPed *pPed) const;  // vtable 14
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER)
+        {
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fCruiseSpeed, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     virtual void SetUpCar() const;  // vtable 13
@@ -544,9 +1281,78 @@ protected:
 public:
     CTaskComplexCarDriveMission(CVehicle *, CEntity *, const int, const int, const float);
     virtual ~CTaskComplexCarDriveMission();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskComplexCarDriveMission(m_pVehicle, m_pTargetEntity, m_iMission, m_iDrivingStyle,
+                                               m_fCruiseSpeed);
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION; }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION)
+        {
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (m_pTargetEntity)
+            {
+                {
+                    int entType = m_pTargetEntity->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
+                }
+                switch (m_pTargetEntity->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMission, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 protected:
     virtual void SetUpCar() const;  // vtable 13
@@ -560,10 +1366,39 @@ public:
         : CTaskComplexCarDriveMission(pVehicle, NULL, 1, 2, 40.0f)
     {
     }
-    virtual ~CTaskComplexCarDriveMissionFleeScene();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    // every virtual is inline (weak copies in each user, EventHandler.o's kept): TaskCar.o's discarded copy of the
+    // destructor is why CTaskComplexCarDriveMission's D1/D2 come last in TaskCar.o
+    virtual ~CTaskComplexCarDriveMissionFleeScene() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexCarDriveMissionFleeScene(m_pVehicle); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE; }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE)
+        {
+            if (m_pVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -575,10 +1410,83 @@ public:
         : CTaskComplexCarDriveMission(pVehicle, pTargetPed, 54, 3, 40.0f)
     {
     }
-    virtual ~CTaskComplexCarDriveMissionKillPed();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual ~CTaskComplexCarDriveMissionKillPed() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexCarDriveMissionKillPed(m_pVehicle, m_pTargetEntity);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_KILL_PED; }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_KILL_PED)
+        {
+            if (m_pVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (m_pTargetEntity)
+            {
+                {
+                    int entType = m_pTargetEntity->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
+                }
+                switch (m_pTargetEntity->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int slot = GettPoolPedRef((CPed *)m_pTargetEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int slot = GettPoolVehicleRef((CVehicle *)m_pTargetEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int slot = GettPoolObjRef((CObject *)m_pTargetEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entType, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_KILL_PED, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -595,11 +1503,58 @@ private:
 public:
     CTaskComplexDriveToPoint(CVehicle *, const CVector &, const float, const int, const int, const float, const int);
     virtual ~CTaskComplexDriveToPoint();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskComplexDriveToPoint(m_pVehicle, m_vTarget, m_fCruiseSpeed, m_iMode, m_iDesiredCarModel,
+                                            m_fTargetRadius, m_iDrivingStyle);
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT; }  // vtable 5
     bool HasAchievedTarget() const;
     void SetTarget(const CVector &vNewTarget) { m_vTarget = vNewTarget; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT)
+        {
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+            {
+                float f = m_fCruiseSpeed;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&f, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMode, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
+            {
+                float f = m_fTargetRadius;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&f, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     virtual void SetUpCar() const;  // vtable 13
@@ -623,12 +1578,61 @@ public:
     CTaskComplexDrivePointRoute(CVehicle *, const CPointRoute &, const float, const int, const int, const float,
                                 const int);
     virtual ~CTaskComplexDrivePointRoute();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskComplexDrivePointRoute(m_pVehicle, *m_pRoute, m_fCruiseSpeed, m_iMode, m_iDesiredCarModel,
+                                               m_fTargetRadius, m_iDrivingStyle);
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CAR_DRIVE_POINT_ROUTE; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_POINT_ROUTE)
+        {
+            if (m_pVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(m_pRoute, 100);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fCruiseSpeed, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMode, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDrivingStyle, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_POINT_ROUTE, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
@@ -637,12 +1641,22 @@ class CTaskComplexEnterAnyCarAsDriver : public CTaskComplex
 public:
     CTaskComplexEnterAnyCarAsDriver();
     virtual ~CTaskComplexEnterAnyCarAsDriver();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexEnterAnyCarAsDriver(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_ENTER_ANY_CAR_AS_DRIVER; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() != CTaskTypes::TASK_COMPLEX_ENTER_ANY_CAR_AS_DRIVER)
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_ENTER_ANY_CAR_AS_DRIVER, GetTaskType());
+    }
     static CTask *CreateTask();
 };
 
@@ -657,13 +1671,40 @@ class CTaskComplexShuffleSeats : public CTaskComplex
 public:
     CTaskComplexShuffleSeats(CVehicle *);
     virtual ~CTaskComplexShuffleSeats();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const { return new CTaskComplexShuffleSeats(m_pTargetVehicle); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_SHUFFLE_SEATS; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_SHUFFLE_SEATS)
+        {
+            if (m_pTargetVehicle)
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            else
+            {
+                int slot = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_SHUFFLE_SEATS, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
@@ -677,10 +1718,38 @@ class CTaskSimpleCarSetTempAction : public CTaskSimpleCarDrive
 public:
     CTaskSimpleCarSetTempAction(CVehicle *, const int, const int);
     virtual ~CTaskSimpleCarSetTempAction();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskSimpleCarSetTempAction(m_pTargetVehicle, m_iAction, m_iTime);
+    }
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_CAR_SET_TEMP_ACTION; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_SET_TEMP_ACTION)
+        {
+            {
+                int slot = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&slot, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iAction, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTime, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_CAR_SET_TEMP_ACTION, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
