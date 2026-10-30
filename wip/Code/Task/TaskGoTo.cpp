@@ -1,15 +1,13 @@
-// Not matching yet: 367 of the 383 functions in the compiled draft match (the whole unit is drafted, function
+// Not matching yet: 373 of the 383 functions in the compiled draft match (the whole unit is drafted, function
 // order and statics as in the original). Different sizes: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
-// register allocation round the route loops), CTaskComplexFollowNodeRoute::ComputePathNodes (1388/1408, the node loop
+// register allocation round the route loops), CTaskComplexFollowNodeRoute::ComputePathNodes (1384/1408, the node loop
 // vectorises x/y). Same size, own differences: CTaskSimpleGoToPoint::ProcessPed (the vTarget/vPedPos loads come out
 // in the other registers), CTaskComplexGoToPointAiming::ControlSubTask (one fadd's operand order),
 // CTaskComplexFollowPointRoute::CreateSubTask (m_iMode == 3 || == 2 folded into a range check),
 // CTaskComplexWander::CreateNextSubTask (one block placed after the sequence block), CTaskComplexWander::UpdateDir
 // (iMin's compare), CTaskComplexWanderStandard::LookForChatPartners (one zero set later),
 // CTaskComplexFollowPatrolRoute::CreateFirstSubTask (this/pointer registers swapped),
-// CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares). Each has a TODO note. The others
-// (CTaskComplexWanderCop's three, CTaskComplexWanderProstitute::CreateFirstSubTask, CTaskComplexFollowNodeRouteShooting's
-// two) only differ in branches to functions of this unit, which move while the functions above differ. The late D1/D2
+// CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares). Each has a TODO note. The late D1/D2
 // of ~CTaskComplexWander and ~CTaskComplexGoToPointAiming come out in the other order.
 #include "TaskGoTo.h"
 #include "TaskBasic.h"
@@ -1623,7 +1621,7 @@ bool CTaskComplexFollowNodeRoute::CanGoStraightThere(const CPed &ped, const CVec
     return CPedGeometryAnalyser::IsWanderPathClear(vStart, vTarget, m_fFollowNodeThresholdHeightChange, 4) == 4;
 }
 
-// TODO: 1388 bytes against 1408. The node loop (line 2835) differs: the original loads each node's coordinates
+// TODO: 1384 bytes against 1408 (the loop's Node is a copy, as in the DWARF). The node loop (line 2835) differs: the original loads each node's coordinates
 // as three scalars and reloads vPos.y/z from the stack after storing them, ours vectorises x/y (an extra d10 and
 // stack slot shift every frame offset). The rest follows the line table.
 void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
@@ -1687,7 +1685,7 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
     {
         for (i = 0; i < m_pNodeRoute->GetSize(); i++)
         {
-            const CNodeAddress &Node = m_pNodeRoute->Get(i);
+            CNodeAddress Node = m_pNodeRoute->Get(i);
             CVector vPos;
             if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
             {
