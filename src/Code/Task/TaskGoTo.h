@@ -394,8 +394,8 @@ public:
         }
     }
     const CVector &GetTarget() const { return m_vTarget; }
-    void SetMoveState(const int iMoveState);
-    int GetMoveState() const;
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
+    int GetMoveState() const { return m_iMoveState; }
     void SetMustOverShootTarget(const bool);
     bool GetMustOverShootTarget();
     void SetTrackingEntity(bool b);
@@ -1025,10 +1025,13 @@ public:
         : CTaskComplexWander(iMoveState, iDir, bWanderSensibly, ms_fTargetRadius)
     {
     }
-    virtual ~CTaskComplexWanderMedic();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetWanderType() const;  // vtable 13
-    virtual void ScanForStuff(CPed *pPed);  // vtable 14
+    virtual ~CTaskComplexWanderMedic() {}  // vtable 0
+    virtual CTask *Clone() const  // vtable 2
+    {
+        return new CTaskComplexWanderMedic(m_iMoveState, m_iDir, m_bWanderSensibly);
+    }
+    virtual int GetWanderType() const { return 2; }  // vtable 13
+    virtual void ScanForStuff(CPed *pPed) {}  // vtable 14
 };
 
 class CTaskComplexWanderProstitute : public CTaskComplexWanderStandard

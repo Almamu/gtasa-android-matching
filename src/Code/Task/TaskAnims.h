@@ -513,7 +513,10 @@ public:
 class CTaskSimpleAbseil : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleAbseil();
+    CTaskSimpleAbseil()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_ABSEIL, 4.0f, CTaskTypes::TASK_SIMPLE_ABSEIL, "Abseil", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
