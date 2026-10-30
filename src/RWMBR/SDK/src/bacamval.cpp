@@ -1,8 +1,3 @@
-// Doesn't match yet: _rwCameraValClose and _rwCameraValRender match, _rwCameraValOpen is 244 bytes against 240.
-// Its code is the original's when compiled with -mllvm -enable-shrink-wrap=false: the original saves registers
-// and sets up the frame before testing LogoRaster (and returns through a duplicated epilogue), where ours tests
-// first and pushes afterwards. Nothing found in the source makes clang give up shrink-wrapping there (tried the
-// test written as an early return or wrapping the body, locals inside the if, initialised locals).
 #include "bacamera.h"
 #include "baimage.h"
 #include "baimras.h"
@@ -1746,47 +1741,52 @@ void _rwCameraValOpen()
     RwImage *image;
     RwInt32 width, height, depth, flags;
 
-    if (!LogoRaster)
+    if (LogoRaster)
     {
-        image = RwImageCreate(128, 64, 32);
-        image->stride = 512;
-        image->cpPixels = LogoData;
+        return;
+    }
 
-        RwImageFindRasterFormat(image, rwRASTERTYPETEXTURE, &width, &height, &depth, &flags);
+    image = RwImageCreate(128, 64, 32);
+    RwImageSetStride(image, 512);
+    RwImageSetPixels(image, LogoData);
 
-        if ((image->width != width) || (image->height != height))
+    RwImageFindRasterFormat(image, rwRASTERTYPETEXTURE, &width, &height, &depth, &flags);
+
+    if ((RwImageGetWidth(image) != width) || (RwImageGetHeight(image) != height))
+    {
+        RwImage *resampledImage;
+
+        if (RwImageGetDepth(image) == 8)
         {
-            RwImage *resampledImage;
+            RwImage *newImage;
 
-            if (image->depth == 8)
+            newImage = RwImageCreate(RwImageGetWidth(image), RwImageGetHeight(image), 32);
+            if (newImage)
             {
-                RwImage *newImage;
-
-                newImage = RwImageCreate(image->width, image->height, 32);
-                if (newImage)
+                if (RwImageAllocatePixels(newImage))
                 {
-                    if (RwImageAllocatePixels(newImage))
-                    {
-                        RwImageCopy(newImage, image);
-                        RwImageDestroy(image);
-                        image = newImage;
-                    }
-                    else
-                    {
-                        RwImageDestroy(newImage);
-                        RwImageDestroy(image);
-                        image = NULL;
-                    }
+                    RwImageCopy(newImage, image);
+                    RwImageDestroy(image);
+                    image = newImage;
                 }
                 else
                 {
+                    RwImageDestroy(newImage);
                     RwImageDestroy(image);
                     image = NULL;
                 }
             }
+            else
+            {
+                RwImageDestroy(image);
+                image = NULL;
+            }
+        }
 
-            resampledImage = RwImageCreate(width, height, 32);
-            if (resampledImage && RwImageAllocatePixels(resampledImage))
+        resampledImage = RwImageCreate(width, height, 32);
+        if (resampledImage)
+        {
+            if (RwImageAllocatePixels(resampledImage))
             {
                 RwImageResample(resampledImage, image);
                 RwImageDestroy(image);
@@ -1798,16 +1798,27 @@ void _rwCameraValOpen()
                 image = NULL;
             }
         }
-
-        RwImageGammaCorrect(image);
-
-        LogoRaster = RwRasterCreate(width, height, depth, flags);
-        if (LogoRaster)
+        else
         {
-            RwRasterSetFromImage(LogoRaster, image);
+            RwImageDestroy(image);
+            image = NULL;
         }
+    }
+
+    RwImageGammaCorrect(image);
+
+    LogoRaster = RwRasterCreate(width, height, depth, flags);
+    if (LogoRaster)
+    {
+        RwRasterSetFromImage(LogoRaster, image);
         RwImageDestroy(image);
     }
+    else
+    {
+        RwImageDestroy(image);
+    }
+
+    return;
 }
 
 void _rwCameraValClose()
