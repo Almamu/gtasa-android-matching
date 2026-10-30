@@ -239,6 +239,12 @@ only: a unit that uses one still compiles (to a call) and must add the body. Lea
   straight from the original: most of `CVehicle`'s and `CBaseModelInfo`'s defaults are `bx lr` or `movs r0, #0`.
   **But virtuals defined in a `.cpp` have copies too** (strong ones): check `defsites.py` before giving a virtual
   a body in the header (corrected in #5, see below).
+- **Which unit emits a class's weak copies depends on the header**: a class whose virtuals are all inline in the
+  class has no key function, so every unit that uses its vtable emits weak copies of them (and the first one linked
+  wins); declaring one virtual out of line makes the unit that defines it the only one. So making a virtual inline
+  changes other units' objects too: a unit can gain copies it doesn't match yet (they're discarded at link, but
+  funcdiff counts them), or lose ones it needs. Two pull requests that each make a class's members inline in
+  different places merge into duplicate members; check the class in the merged header.
 - **An inline's own code inside a big user** is in the DWARF: its `DW_TAG_inlined_subroutine` has `DW_AT_low_pc`/
   `high_pc` or `DW_AT_ranges` (stream `llvm-dwarfdump --debug-info` and grep for the inline's linkage name). That's
   how `CVehicle::SetMatrixForOrientation`'s store order (`xz, yz, zx, zy, zz`, then cos before sin) and
