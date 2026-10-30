@@ -179,7 +179,6 @@ public:
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);
     virtual bool ProcessPed(CPed *pPed);
     static void FinishAnimDieCB(CAnimBlendAssociation *pAnim, void *pData);
-private:
     CTaskSimpleDie(const AssocGroupId, const AnimationId, const float, const float);
     CTaskSimpleDie(CAnimBlendHierarchy *, const int32, const float, const float);
     void StartAnim(CPed *pPed);
