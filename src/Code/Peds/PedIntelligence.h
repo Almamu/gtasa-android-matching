@@ -87,7 +87,7 @@ class CVehicleScanner : public CEntityScanner
 {
 public:
     static const float ms_fRadius;
-    CVehicleScanner();
+    CVehicleScanner() {}
     ~CVehicleScanner() {}
     void ScanForVehiclesInRange(const CPed &ped);
     CVehicle *GetClosestVehicleInRange() const;
@@ -96,7 +96,7 @@ public:
 class CPedScanner : public CEntityScanner
 {
 public:
-    CPedScanner();
+    CPedScanner() {}
     ~CPedScanner() {}
     void ScanForPedsInRange(const CPed &ped);
     CPed *GetClosestPedInRange() const;
@@ -105,7 +105,7 @@ public:
 class CObjectScanner : public CEntityScanner
 {
 public:
-    CObjectScanner();
+    CObjectScanner() {}
     ~CObjectScanner() {}
     void ScanForObjectsInRange(const CPed &ped);
     CObject *GetClosestObjectInRange() const;
@@ -173,7 +173,7 @@ public:
 private:
     CTaskTimer m_timer;
 public:
-    CVehiclePotentialCollisionScanner();
+    CVehiclePotentialCollisionScanner() {}
     ~CVehiclePotentialCollisionScanner() {}
     void ScanForVehiclePotentialCollisionEvents(const CPed &ped, CEntity **ppNearbyVehicles, const int iMaxNumVehicles);
     void ResetTimer()
@@ -211,7 +211,7 @@ public:
 private:
     CTaskTimer m_timer;
 public:
-    CObjectPotentialCollisionScanner();
+    CObjectPotentialCollisionScanner() {}
     ~CObjectPotentialCollisionScanner() {}
     void ScanForObjectPotentialCollisionEvents(const CPed &ped);
     CTaskTimer *GetTimer();
@@ -231,7 +231,13 @@ protected:
     bool m_bActivatedInVehicle;
     bool m_bActivatedDuringScriptCommands;
 public:
-    CPedAcquaintanceScanner(const bool, const bool, const bool);
+    CPedAcquaintanceScanner(const bool bActivatedEverywhere, const bool bActivatedInVehicle,
+                            const bool bActivatedDuringScriptCommands)
+    {
+        m_bActivatedEverywhere = bActivatedEverywhere;
+        m_bActivatedInVehicle = bActivatedInVehicle;
+        m_bActivatedDuringScriptCommands = bActivatedDuringScriptCommands;
+    }
     ~CPedAcquaintanceScanner() {}
     void SetActivationState(const bool bActivatedEverywhere, const bool bActivatedInVehicle,
                             const bool bActivatedDuringScriptCommands)
@@ -264,7 +270,7 @@ public:
 private:
     CTaskTimer m_timer;
 public:
-    CSexyPedScanner();
+    CSexyPedScanner() {}
     ~CSexyPedScanner() {}
     void ScanForSexyPedEvents(const CPed &ped, CEntity **ppNearbyPeds, const int iMaxNumPeds);
     CTaskTimer *GetTimer();
@@ -302,7 +308,7 @@ public:
 private:
     CTaskTimer m_timer;
 public:
-    CNearbyFireScanner();
+    CNearbyFireScanner() {}
     ~CNearbyFireScanner() {}
     void ScanForNearbyFires(const CPed &ped);
     CTaskTimer *GetTimer();
@@ -338,7 +344,7 @@ public:
     bool m_bAlreadyHitByCar;
     static const float ms_fMinVelToDamagePedSqr;
     static const float ms_fTrailerMinVelToDamagePedSqr;
-    CCollisionEventScanner();
+    CCollisionEventScanner() { m_bAlreadyHitByCar = false; }
     ~CCollisionEventScanner() {}
     void ScanForCollisionEvents(CPed &ped, CEventGroup *pEventGroup);
     void SetHitByCar() { m_bAlreadyHitByCar = true; }

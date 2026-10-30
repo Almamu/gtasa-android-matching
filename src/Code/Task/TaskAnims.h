@@ -38,22 +38,30 @@ public:
         strcpy(m_animName, pAnimName);
         strcpy(m_animGroupName, pAnimGroupName);
     }
-    CAnimNameDescriptor(const CAnimNameDescriptor &);
-    ~CAnimNameDescriptor();
+    CAnimNameDescriptor(const CAnimNameDescriptor &src) { From(src); }
+    // inline: the original has no out-of-line copy and script10.cpp's users call none
+    ~CAnimNameDescriptor() {}
     CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src)
     {
         strcpy(m_animName, src.m_animName);
         strcpy(m_animGroupName, src.m_animGroupName);
         return *this;
     }
-    bool operator==(const CAnimNameDescriptor &src) const;
-    bool operator!=(const CAnimNameDescriptor &src) const;
+    bool operator==(const CAnimNameDescriptor &src) const
+    {
+        return strcmp(m_animName, src.m_animName) == 0 && strcmp(m_animGroupName, src.m_animGroupName) == 0;
+    }
+    bool operator!=(const CAnimNameDescriptor &src) const { return !(*this == src); }
     void Clear();
-    bool IsEmpty() const;
-    const char *GetName() const;
-    const char *GetGroupName() const;
+    bool IsEmpty() const { return m_animName[0] == 0; }
+    const char *GetName() const { return m_animName; }
+    const char *GetGroupName() const { return m_animGroupName; }
 private:
-    void From(const CAnimNameDescriptor &src);
+    void From(const CAnimNameDescriptor &src)
+    {
+        strcpy(m_animName, src.m_animName);
+        strcpy(m_animGroupName, src.m_animGroupName);
+    }
 };
 
 class CDefaultAnimCallback
@@ -61,7 +69,8 @@ class CDefaultAnimCallback
 public:
     CDefaultAnimCallback();
     ~CDefaultAnimCallback();
-    static void DefaultAnimCB(CAnimBlendAssociation *pAnim, void *pData);
+    // inline (TaskAnims.h:95); the original keeps this unit's copy
+    static void DefaultAnimCB(CAnimBlendAssociation *pAnim, void *pData) {}
 };
 
 class CTaskSimpleAnim : public CTaskSimple
@@ -165,7 +174,10 @@ protected:
     void StartAnim(CPed *pPed);
     void OffsetPedPosition(CPed *pPed);
     static void FinishRunAnimMovePedCB(CAnimBlendAssociation *pAnim, void *pData);
-    CTaskSimpleRunNamedAnim();
+    CTaskSimpleRunNamedAnim()
+        : CTaskSimpleAnim(false)
+    {
+    }
 };
 
 class CTaskSimpleRunTimedAnim : public CTaskSimpleAnim
@@ -265,7 +277,12 @@ protected:
 class CTaskSimpleHitFromFront : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitFromFront();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitFromFront()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_FRONT, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_FRONT, "HitFromFront",
+                             false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -275,7 +292,12 @@ public:
 class CTaskSimpleHitFromBack : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitFromBack();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitFromBack()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_BACK, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_BACK, "HitFromBack",
+                             false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -299,7 +321,12 @@ public:
 class CTaskSimpleHitFromLeft : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitFromLeft();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitFromLeft()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_LEFT, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_LEFT, "HitFromLeft",
+                             false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -309,7 +336,12 @@ public:
 class CTaskSimpleHitFromRight : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitFromRight();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitFromRight()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_RIGHT, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_RIGHT, "HitFromRight",
+                             false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -319,7 +351,12 @@ public:
 class CTaskSimpleHitByGunFromFront : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitByGunFromFront();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitByGunFromFront()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HITBYGUN_FRONT, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_FRONT,
+                             "HitByGunFromFront", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -329,7 +366,12 @@ public:
 class CTaskSimpleHitByGunFromRear : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitByGunFromRear();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitByGunFromRear()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HITBYGUN_BACK, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_BACK,
+                             "HitByGunFromRear", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -339,7 +381,12 @@ public:
 class CTaskSimpleHitByGunFromLeft : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitByGunFromLeft();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitByGunFromLeft()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HITBYGUN_LEFT, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_LEFT,
+                             "HitByGunFromLeft", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8
@@ -349,7 +396,12 @@ public:
 class CTaskSimpleHitByGunFromRight : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHitByGunFromRight();
+    // inline: CTaskComplexHit(ByGun)Response::CreateFirstSubTask inlines it
+    CTaskSimpleHitByGunFromRight()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HITBYGUN_RIGHT, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_RIGHT,
+                             "HitByGunFromRight", false)
+    {
+    }
     virtual CTask *Clone() const;  // vtable 2
     virtual bool IsInterruptable(const CPed *) const;  // vtable 11
     virtual void Serialize();  // vtable 8

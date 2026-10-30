@@ -122,9 +122,15 @@ class CEntitySeekPosCalculatorFixedPos : public CEntitySeekPosCalculator
 {
     CVector m_vecPos;
 public:
-    CEntitySeekPosCalculatorFixedPos();
-    CEntitySeekPosCalculatorFixedPos(const CVector &);
-    ~CEntitySeekPosCalculatorFixedPos();
+    CEntitySeekPosCalculatorFixedPos()
+        : m_vecPos(0.0f, 0.0f, 0.0f)
+    {
+    }
+    CEntitySeekPosCalculatorFixedPos(const CVector &vecPos)
+        : m_vecPos(vecPos)
+    {
+    }
+    ~CEntitySeekPosCalculatorFixedPos() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
     static int GetSeekType();
 };
@@ -173,7 +179,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    CEntity *GetSeekEntity() const;
+    CEntity *GetSeekEntity() const { return m_pEntity; }
     void SetEntitySeekPosCalculator(const T &seekPosCalculator) { m_entitySeekPosCalculator = seekPosCalculator; }
     T *GetEntitySeekPosCalculator() { return &m_entitySeekPosCalculator; }
     void SetTargetRadius(const float fTargetRadius)

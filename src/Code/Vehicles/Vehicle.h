@@ -420,10 +420,7 @@ public:
     Bool8 IsOnItsSide() const;
     Bool8 UsesSiren() const;
     bool8 CarHasRoof() const;
-    bool UsesTandemSeating() const
-    {
-        return GetBaseVehicleType() == VEHICLE_TYPE_BIKE || (pHandling->mFlags & MF_TANDEM_SEATING);
-    }
+    bool UsesTandemSeating() const { return pHandling->mFlags & MF_TANDEM_SEATING; }
     void SetCarDoorLocks(eCarLockState NewLockState) { m_eDoorLockState = NewLockState; }
     Bool8 CanPedOpenLocks(const CPed *pEnteringPed) const;
     Bool8 CanDoorsBeDamaged() const;

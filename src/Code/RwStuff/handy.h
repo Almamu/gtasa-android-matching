@@ -68,8 +68,7 @@ inline bool IsClumpSkinned(RpClump *pClump)
     if (pAtomic)
     {
         RpSkin *pSkin = RpSkinGeometryGetSkin(RpAtomicGetGeometry(pAtomic));
-        if (pSkin)
-            return true;
+        return pSkin != NULL;
     }
     return false;
 }

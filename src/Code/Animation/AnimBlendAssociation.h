@@ -98,6 +98,10 @@ public:
     void AllocateAnimBlendNodeArray(int32 num);
     void FreeAnimBlendNodeArray();
     void ReferenceAnimBlock();
+    // defined in AnimBlendUpdate.cpp
+    void UpdateTimeStep(float fTimeStep, float oneOverTotalTime);
+    bool UpdateTime(float fTimeStep, float oneOverTotalTime);
+    bool UpdateBlend(float fTimeStep);
     // The inline bodies aren't in the DWARF; from their uses (phones.cpp, this unit)
     ListLink *GetList() { return &m_list; }
     CAnimBlendHierarchy *GetAnimHierarchy() { return m_pAnimBlendHierarchy; }

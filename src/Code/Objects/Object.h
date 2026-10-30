@@ -24,6 +24,8 @@ class CVector;
 #define GAME_OBJECT 1
 #define MISSION_OBJECT 2
 #define TEMP_OBJECT 3
+// from CEntity::UpdateAnim (cutscene objects animate on the unclipped time step); the name is unconfirmed
+#define CUTSCENE_OBJECT 4
 // from CHandObject's constructor; the name is unconfirmed
 #define HAND_OBJECT 5
 

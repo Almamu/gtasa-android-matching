@@ -1,19 +1,17 @@
-// Work in progress (#96): every function and case is drafted; 32 of the 39 function symbols in the compiled draft
+// Work in progress (#96): every function and case is drafted; 36 of the 39 function symbols in the compiled draft
 // match. Left:
-// - ProcessCommands1800To1899: all 73 cases drafted, 9,156 bytes against 9,020; a first draft from each case's
-//   code (jump table plus the shared tail blocks), not compared in detail. Some field and inline choices are
-//   approximate (1808's engine flag, 1847's hold-task test, 1854/1855's search filters, 1858's throttle field).
-// - ProcessCommands1900To1999: 6,724 bytes against 6,676, not compared in detail. 1956 and 1963/1964 are
-//   approximate. 1969 keeps the beat offset in ActualIndex (the DWARF has no other local for it); 1987-1990 read the
-//   object/vehicle through GetAt, whose null check the original drops because the result is dereferenced at once.
-// - AddToSuppressedCarModelArray (same size) and AddToVehicleModelsBlockedByScript (184 against 212): the original
-//   threads the "found" exit of the free-slot search past the bFound test and stores through the slot pointer it
-//   already computed; 1842's inlined copy shows the same shape (lines 187-201). None of the loop shapes tried
-//   reproduces it.
-// - AddNewScriptBrain: 124 against 122; the range select keeps ObjectActivationRange in s0 (vmovle) where ours
-//   selects into s2 (vmovgt), whatever the form of the <= 0 test.
-// - CheckIfNewEntityNeedsScript: 164 against 160; the loop's induction pointer is the brain's RandomPedData (+0xc)
-//   in the original, its PercentageChance (+0xe) in ours, plus a padding nop.
+// - ProcessCommands1800To1899: 9,128 bytes against 9,020. The return structure, prologue and most cases now follow
+//   the original (compare per case with a script that splits both jump tables, see the 2026-10-30 journal entry).
+//   Still different: the frame (0x88 against 0x90; ZoneLabel sits at r7-0x66 in the original, so some locals are
+//   scoped or ordered differently), 1855's and 1854's search filters (the original has no FindPlayerPed call and
+//   tests the slot pointer against 0x448, flags at +0x1d and +0x40), 1811, 1814, 1847, 1873, 1882 (a few
+//   instructions each), and where the return value's `movs r4, #0` lands (tail merging differs in some cases).
+// - ProcessCommands1900To1999: 6,696 bytes against 6,676. The frame is 0xd8 against 0xc8 (the DWARF also has a
+//   function-scope `bool bFoundBeatInfo`, line 4165, that the draft doesn't declare); 1956 and 1963/1964 are
+//   approximate (the original inlines CVehicle::GetVehicleTowedByThisOne there); 1931/1944 use CEntity::GetType in
+//   the original; 1969 keeps the beat offset in ActualIndex (the DWARF has no other local for it); 1987-1990 read
+//   the object/vehicle through GetAt, whose null check the original drops because the result is dereferenced at
+//   once.
 // - CDecisionMaker's constructor is emitted (from CDecisionMakerTypes' inlined GetDecisionMakerTypes) and doesn't
 //   match (334 against 358); it isn't this unit's.
 #include "script.h"
@@ -174,25 +172,25 @@ void CTheScripts::ClearAllSuppressedCarModels()
 
 void CTheScripts::AddToSuppressedCarModelArray(Int32 NewCarModel)
 {
-    Bool8 bFound;
-    UInt8 loop;
-
+    UInt8 loop = 0;
+    Bool8 bFound = false;
     if (HasCarModelBeenSuppressed(NewCarModel))
         return;
 
-    bFound = false;
-    loop = 0;
     while ((loop < 40) && (!bFound))
     {
         if (SuppressedVehicleModels[loop] == -1)
+        {
             bFound = true;
+        }
         else
+        {
             loop++;
+        }
     }
-    if (bFound)
-    {
-        SuppressedVehicleModels[loop] = NewCarModel;
-    }
+
+    // no check of bFound: a full array writes past its end
+    SuppressedVehicleModels[loop] = NewCarModel;
 }
 
 void CTheScripts::RemoveFromSuppressedCarModelArray(Int32 CarModelToRemove)
@@ -222,23 +220,25 @@ void CTheScripts::ClearAllVehicleModelsBlockedByScript()
 
 void CTheScripts::AddToVehicleModelsBlockedByScript(Int32 NewVehicleModel)
 {
-    Bool8 bFound;
-    UInt8 loop;
-
+    UInt8 loop = 0;
+    Bool8 bFound = false;
     if (HasVehicleModelBeenBlockedByScript(NewVehicleModel))
         return;
 
-    bFound = false;
-    loop = 0;
-    while (!bFound && loop < 20)
+    while ((loop < 20) && (!bFound))
     {
         if (VehicleModelsBlockedByScript[loop] == -1)
         {
-            VehicleModelsBlockedByScript[loop] = NewVehicleModel;
             bFound = true;
         }
-        loop++;
+        else
+        {
+            loop++;
+        }
     }
+
+    // no check of bFound: a full array writes past its end
+    VehicleModelsBlockedByScript[loop] = NewVehicleModel;
 }
 
 void CTheScripts::RemoveFromVehicleModelsBlockedByScript(Int32 VehicleModelToRemove)
@@ -321,10 +321,10 @@ void CScriptsForBrains::AddNewScriptBrain(Int16 StreamedScriptIndex, Int16 PedMo
 
         ScriptBrainArray[loop].ObjectGroupingID = object_grouping_id;
         ScriptBrainArray[loop].bBrainActive = true;
-        if (ObjectActivationRange > 0.0f)
-            ScriptBrainArray[loop].ObjectBrainActivationRange = ObjectActivationRange;
-        else
+        if (ObjectActivationRange <= 0.0f)
             ScriptBrainArray[loop].ObjectBrainActivationRange = 5.0f;
+        else
+            ScriptBrainArray[loop].ObjectBrainActivationRange = ObjectActivationRange;
     }
 }
 
@@ -357,6 +357,11 @@ void CScriptsForBrains::AddNewStreamedScriptBrainForCodeUse(Int16 StreamedScript
 
 void CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity *pNewEntity, Int8 BrainType, CPedGenerator *pPedGen)
 {
+    UInt8 loop = 0;
+    Bool8 bFound = false;
+    Bool8 bMatch = false;
+    int32 RandomInt;
+    Int32 PedGeneratorIndex = -1;
     if (BrainType == 0)
     {
         CPed *pPed = (CPed *)pNewEntity;
@@ -369,19 +374,25 @@ void CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity *pNewEntity, Int8 Br
             return;
     }
 
-    for (UInt8 loop = 0; loop < 70; loop++)
+    while ((loop < 70) && (!bFound))
     {
-        if (ScriptBrainArray[loop].TypeOfBrain == BrainType)
+        bMatch = false;
+        if ((ScriptBrainArray[loop].TypeOfBrain == BrainType) &&
+            (pNewEntity->GetModelIndex() == ScriptBrainArray[loop].RandomPedData.PedModelOrPedGeneratorIndex))
         {
-            if (pNewEntity->GetModelIndex() == ScriptBrainArray[loop].RandomPedData.PedModelOrPedGeneratorIndex)
+            bMatch = true;
+        }
+
+        if (bMatch)
+        {
+            RandomInt = CGeneral::GetRandomNumberInRange(0, 100);
+            if (RandomInt < ScriptBrainArray[loop].RandomPedData.PercentageChance)
             {
-                if (CGeneral::GetRandomNumberInRange(0, 100) < ScriptBrainArray[loop].RandomPedData.PercentageChance)
-                {
-                    StartOrRequestNewStreamedScriptBrain(loop, pNewEntity, BrainType, true);
-                    return;
-                }
+                StartOrRequestNewStreamedScriptBrain(loop, pNewEntity, BrainType, true);
+                bFound = true;
             }
         }
+        loop++;
     }
 }
 
@@ -720,7 +731,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case 1804:
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pVehicle->m_nVehicleFlags.bCanBeDamaged = true;
+        pVehicle->SetCanBeDamaged(true);
         pVehicle->BlowUpCar(NULL, true);
         return 0;
     case 1805:
@@ -730,24 +741,31 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case 1806:
         CollectParameters(3);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
         pVehicle->AutoPilot.SetMission(35);
-        ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = *(float *)&ScriptParams[2];
+        ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         return 0;
     case 1807:
         CollectParameters(4);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        fDirection = *(float *)&ScriptParams[1] * PI / 180.0f;
+        fDirection = *(float *)&ScriptParams[1];
+        fDirection = fDirection * PI / 180.0f;
+        fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
+        fLowestFlightHeight = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(36);
         ((CPlane *)pVehicle)->m_FlightDirection = fDirection;
         ((CPlane *)pVehicle)->m_FlightDirectionAvoidingTerrain = fDirection;
-        ((CPlane *)pVehicle)->m_MinHeightAboveTerrain = *(float *)&ScriptParams[2];
-        ((CPlane *)pVehicle)->m_LowestFlightHeight = *(float *)&ScriptParams[3];
+        ((CPlane *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
+        ((CPlane *)pVehicle)->m_LowestFlightHeight = fLowestFlightHeight;
         return 0;
     case 1808:
         CollectParameters(4);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        if (pTargetEntity == NULL)
+        if (ScriptParams[1] >= 0)
+            pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        else
+            pTargetEntity = NULL;
+        if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(37);
@@ -756,7 +774,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
         pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
-        pVehicle->m_nVehicleFlags.bEngineOn = !pVehicle->m_nVehicleFlags.bEngineBroken;
+        pVehicle->SetEngineOn(true);
         return 0;
     case 1811:
     {
@@ -882,15 +900,19 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case 1828:
         CollectParameters(3);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
         pVehicle->AutoPilot.SetMission(23);
         pVehicle->AutoPilot.CruiseSpeed = 100;
-        ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = *(float *)&ScriptParams[2];
+        ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         return 0;
     case 1830:
         CollectParameters(4);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        if (pTargetEntity == NULL)
+        if (ScriptParams[1] >= 0)
+            pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        else
+            pTargetEntity = NULL;
+        if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(39);
@@ -904,8 +926,11 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case 1831:
         CollectParameters(4);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        if (pTargetEntity == NULL)
+        if (ScriptParams[1] >= 0)
+            pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        else
+            pTargetEntity = NULL;
+        if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         fMinHeightAboveTerrain = *(float *)&ScriptParams[3];
         pVehicle->AutoPilot.SetMission(40);
@@ -988,7 +1013,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         fHeading = pVehicle->GetHeading();
         pVehicle->GetMatrix().SetRotateZ(fHeading);
         pVehicle->GetMatrix().RotateY(temp_float * PI / 180.0f);
-        pVehicle->GetMatrix().GetTranslate() += TempVec;
+        pVehicle->GetMatrix().Translate(TempVec);
         return 0;
     case 1842:
         CollectParameters(1);
@@ -1017,7 +1042,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         if (ScriptParams[0] == 83 && CCheat::m_nLastScriptBypasstime &&
             CTimer::GetTimeInMilliseconds() - CCheat::m_nLastScriptBypasstime < 5000)
             LatestCmpFlagResult = true;
-        else if (PS2Keyboard.GetKeyJustDown(ScriptParams[0], 1, "Used in script"))
+        if (PS2Keyboard.GetKeyJustDown(ScriptParams[0], 1, "Used in script"))
             LatestCmpFlagResult = true;
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
@@ -1089,7 +1114,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
                 continue;
             if (pVehicle->GetVehicleAppearance() != APR_CAR && pVehicle->GetVehicleAppearance() != APR_BIKE)
                 continue;
-            if (pVehicle->m_nVehicleFlags.bIsLawEnforcer)
+            if (pVehicle->GetIsLawEnforcer())
                 continue;
             if (ScriptParams[4] >= 0)
             {
@@ -1127,7 +1152,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
                 continue;
             if (pPed->m_nFlags.bIsInSafePosition || pPed->m_nFlags.bRemoveFromWorld || IsPedDead(pPed))
                 continue;
-            if (!ThisIsAValidRandomPed(pPed->m_nPedType, ScriptParams[4], ScriptParams[5], ScriptParams[6]))
+            if (!ThisIsAValidRandomPed(pPed->GetPedType(), ScriptParams[4], ScriptParams[5], ScriptParams[6]))
                 continue;
             if (CPedGroups::GetPedsGroup(pPed))
                 continue;
@@ -1297,27 +1322,28 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case 1874:
         CollectParameters(1);
         return 0;
-    case 1875:
-    case 1878:
-    case 1879:
-    case 1896:
-    case 1897:
-        return -1;
     case 1876:
         CTaskComplexFollowPatrolRoute::ms_patrolRoute.Clear();
         return 0;
     case 1877:
     {
         CollectParameters(3);
-        TempVec.x = *(float *)&ScriptParams[0];
-        TempVec.y = *(float *)&ScriptParams[1];
-        TempVec.z = *(float *)&ScriptParams[2];
+        const float x = *(float *)&ScriptParams[0];
+        const float y = *(float *)&ScriptParams[1];
+        const float z = *(float *)&ScriptParams[2];
+        CVector vTarget(x, y, z);
         ReadTextLabelFromScript(AnimName, 24);
         ReadTextLabelFromScript(AnimGroupName, 16);
-        if (strcmp(AnimName, "NONE") == 0)
-            CTaskComplexFollowPatrolRoute::ms_patrolRoute.Add(TempVec, CAnimNameDescriptor());
+        if (strcmp(AnimName, "NONE") != 0)
+        {
+            CAnimNameDescriptor animNameDescriptor(AnimName, AnimGroupName);
+            CTaskComplexFollowPatrolRoute::ms_patrolRoute.Add(vTarget, animNameDescriptor);
+        }
         else
-            CTaskComplexFollowPatrolRoute::ms_patrolRoute.Add(TempVec, CAnimNameDescriptor(AnimName, AnimGroupName));
+        {
+            CAnimNameDescriptor animNameDescriptor;
+            CTaskComplexFollowPatrolRoute::ms_patrolRoute.Add(vTarget, animNameDescriptor);
+        }
         return 0;
     }
     case 1882:
@@ -1393,10 +1419,14 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         if (IsThisAMissionScript)
         {
             // created-by values have no enum in the DWARF: 1 random, 2 mission, 3 parked
-            if (pVehicle->GetVehicleCreatedBy() == 1 || pVehicle->GetVehicleCreatedBy() == 3)
+            switch (pVehicle->GetVehicleCreatedBy())
             {
+            case 1:
+            case 3:
+                CarPoolIndex = CPools::GetVehiclePool().GetIndex(pVehicle);
                 pVehicle->SetVehicleCreatedBy(2, false);
-                CTheScripts::MissionCleanUp.AddEntityToList(CPools::GetVehiclePool().GetIndex(pVehicle), CLEANUP_CAR);
+                CTheScripts::MissionCleanUp.AddEntityToList(CarPoolIndex, CLEANUP_CAR);
+                break;
             }
         }
         return 0;
@@ -1404,17 +1434,19 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         ReadTextLabelFromScript(ZoneLabel, 8);
         CollectParameters(1);
         ZoneIndex = CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
-        if (ZoneIndex >= 0)
-            CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].ZonePopulationType =
-                ScriptParams[0];
+        if (ZoneIndex < 0)
+            return 0;
+        CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].ZonePopulationType =
+            ScriptParams[0];
         return 0;
     case 1898:
         ReadTextLabelFromScript(ZoneLabel, 8);
         CollectParameters(1);
         ZoneIndex = CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
-        if (ZoneIndex >= 0)
-            CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].DealerStrength =
-                ScriptParams[0];
+        if (ZoneIndex < 0)
+            return 0;
+        CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].DealerStrength =
+            ScriptParams[0];
         return 0;
     case 1899:
         ReadTextLabelFromScript(ZoneLabel, 8);
@@ -1423,8 +1455,32 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].DealerStrength;
         StoreParameters(1);
         return 0;
+    case 1809:
+    case 1810:
+    case 1816:
+    case 1819:
+    case 1820:
+    case 1821:
+    case 1824:
+    case 1825:
+    case 1826:
+    case 1829:
+    case 1832:
+    case 1848:
+    case 1849:
+    case 1850:
+    case 1853:
+    case 1856:
+    case 1860:
+    case 1864:
+    case 1880:
+    case 1881:
+    case 1892:
+    case 1893:
+    case 1894:
+        return 0;
     }
-    return 0;
+    return -1;
 }
 
 Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
@@ -1455,7 +1511,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     Int32 SearchLightIndex;
     float MinX, MinY, MinZ;
     float MaxX, MaxY, MaxZ;
-    CQuaternion temp_quat;
+    CQuaternion temp_quat(0.0f, 0.0f, 0.0f, 0.0f);
     tBeatInfo *pBeatInfo;
     Int32 TimeTillNextBeat, TimeSinceLastBeat;
     RwMatrix *pRwMatrix;
@@ -1467,9 +1523,10 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         ReadTextLabelFromScript(ZoneLabel, 8);
         CollectParameters(2);
         ZoneIndex = CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
-        if (ZoneIndex >= 0)
-            CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex]
-                .aGangStrengths[ScriptParams[0]] = ScriptParams[1];
+        if (ZoneIndex < 0)
+            return 0;
+        CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex]
+            .aGangStrengths[ScriptParams[0]] = ScriptParams[1];
         return 0;
     case 1901:
         ReadTextLabelFromScript(ZoneLabel, 8);
@@ -1578,8 +1635,11 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1920:
         CollectParameters(5);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        if (pTargetEntity == NULL)
+        if (ScriptParams[1] >= 0)
+            pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        else
+            pTargetEntity = NULL;
+        if (ScriptParams[2] >= 0)
             pTargetEntity = CPools::GetVehiclePool().GetAt(ScriptParams[2]);
         temp_float = *(float *)&ScriptParams[3];
         fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
@@ -1802,18 +1862,12 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         TempCoors = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
         pTagEntity = CTagManager::GetNearestTag(TempCoors);
         if (pTagEntity)
-        {
             TempCoors = pTagEntity->GetPosition();
-            *(float *)&ScriptParams[0] = TempCoors.x;
-            *(float *)&ScriptParams[1] = TempCoors.y;
-            *(float *)&ScriptParams[2] = TempCoors.z;
-        }
         else
-        {
-            *(float *)&ScriptParams[0] = -4000.0f;
-            *(float *)&ScriptParams[1] = -4000.0f;
-            *(float *)&ScriptParams[2] = -4000.0f;
-        }
+            TempCoors = CVector(-4000.0f, -4000.0f, -4000.0f);
+        *(float *)&ScriptParams[0] = TempCoors.x;
+        *(float *)&ScriptParams[1] = TempCoors.y;
+        *(float *)&ScriptParams[2] = TempCoors.z;
         StoreParameters(3);
         return 0;
     case 1959:
@@ -2021,13 +2075,17 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         pRwMatrix = pObj->GetRwMatrix();
         temp_quat.Set(*pRwMatrix);
-        *(CQuaternion *)&ScriptParams[0] = temp_quat;
+        *(float *)&ScriptParams[0] = temp_quat.x;
+        *(float *)&ScriptParams[1] = temp_quat.y;
+        *(float *)&ScriptParams[2] = temp_quat.z;
+        *(float *)&ScriptParams[3] = temp_quat.w;
         StoreParameters(4);
         return 0;
     case 1988:
         CollectParameters(5);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
-        temp_quat = *(CQuaternion *)&ScriptParams[1];
+        temp_quat.Set(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
+                      *(float *)&ScriptParams[4]);
         temp_quat.Get(&temp_matrix);
         TempCoors = pObj->GetPosition();
         pObj->SetMatrix(CMatrix(&temp_matrix, false));
@@ -2038,13 +2096,17 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pRwMatrix = pVehicle->GetRwMatrix();
         temp_quat.Set(*pRwMatrix);
-        *(CQuaternion *)&ScriptParams[0] = temp_quat;
+        *(float *)&ScriptParams[0] = temp_quat.x;
+        *(float *)&ScriptParams[1] = temp_quat.y;
+        *(float *)&ScriptParams[2] = temp_quat.z;
+        *(float *)&ScriptParams[3] = temp_quat.w;
         StoreParameters(4);
         return 0;
     case 1990:
         CollectParameters(5);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        temp_quat = *(CQuaternion *)&ScriptParams[1];
+        temp_quat.Set(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
+                      *(float *)&ScriptParams[4]);
         temp_quat.Get(&temp_matrix);
         TempCoors = pVehicle->GetPosition();
         pVehicle->SetMatrix(CMatrix(&temp_matrix, false));
@@ -2102,6 +2164,37 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         return 0;
     }
         //H19MORE
+    case 1902:
+    case 1907:
+    case 1908:
+    case 1909:
+    case 1913:
+    case 1919:
+    case 1925:
+    case 1927:
+    case 1933:
+    case 1934:
+    case 1937:
+    case 1941:
+    case 1946:
+    case 1947:
+    case 1948:
+    case 1954:
+    case 1962:
+    case 1965:
+    case 1966:
+    case 1970:
+    case 1973:
+    case 1974:
+    case 1975:
+    case 1976:
+    case 1978:
+    case 1986:
+    case 1992:
+    case 1994:
+    case 1998:
+    case 1999:
+        return 0;
     }
-    return 0;
+    return -1;
 }

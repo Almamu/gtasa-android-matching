@@ -29,7 +29,7 @@ private:
 public:
     ZIPFile();
     ~ZIPFile();
-    const char *GetFilename();
+    const char *GetFilename() { return filename; }
     unsigned int GetEntryLength(unsigned int index) { return entries[index].length; }
     unsigned int GetEntryOffset(unsigned int index) { return entries[index].offset; }
     bool Initialize(const char *withFilename);

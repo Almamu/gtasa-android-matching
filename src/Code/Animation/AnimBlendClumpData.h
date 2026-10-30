@@ -48,6 +48,8 @@ class CAnimBlendClumpData
     friend CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump, Int32 N);
     friend CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClump, Int32 N);
     friend CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump, uint32 flag);
+    friend CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump);
+    friend void RpAnimBlendClumpUpdateAnimations(RpClump *pClump, float fTimeStep, bool bOnScreen);
     friend void RpAnimBlendClumpPauseAllAnimations(RpClump *pClump);
     friend void RpAnimBlendClumpUnPauseAllAnimations(RpClump *pClump);
     friend int32 RpAnimBlendClumpGetNumAssociations(RpClump *pClump);

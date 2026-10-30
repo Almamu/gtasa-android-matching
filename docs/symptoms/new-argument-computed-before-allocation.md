@@ -10,8 +10,10 @@ apart.
 **Try:** compute the argument into a local before the `new`:
 `int32 standTime = CGeneral::GetRandomNumberInRange(500, 1500); return new CTaskSimpleStandStill(standTime, ...);`
 (`CTaskComplexStareAtPed::CreateNextSubTask`, `CreateFirstSubTask` and `Clone`'s `m_timer.IsSet() ? GetTimeLeft() :
-m_timeout`, and `CTaskComplexGangJoinRespond::CreateNextSubTask`'s `m_response == true ? ANIM_GANG_JOIN_YES : ...`). The
-StareAtPed functions have that local (`time`) in the DWARF; GangJoinRespond's doesn't, so there it's a FAKEMATCH.
+m_timeout`). The StareAtPed functions have that local (`time`) in the DWARF. When the DWARF has no local, look for two
+`return new` statements that differ in the argument instead (below): `CTaskComplexGangJoinRespond::CreateNextSubTask`
+matched with `if (m_response == true) { return new CTaskSimpleRunAnim(ANIM_GANG_PED, ANIM_GANG_JOIN_YES, ...); } else
+{ return new CTaskSimpleRunAnim(..., ANIM_GANG_JOIN_NO, ...); }`, as its line table has them (4471 and 4475).
 
 **Also:** a member read before `operator new` (`ldrb r5, [r4, #0x18]`) and turned into the argument by a select
 inside the inlined constructor (`ite ne; movne r2, #2; moveq r2, #1` among the constructor's stores), where ours

@@ -5,7 +5,9 @@
 //   second.
 // - GetPositionRelativeToCamera(CVector *, CVector *): everything but the boom mike clamp matches. The original
 //   clamps with three selects (two on d < 0.5f, one on d < 0) and no vmin/vmax; ours folds into vmax/vmin
-//   whatever the spelling (ternaries, ifs, CMaths::Clamp, macro-style min/max).
+//   whatever the spelling (ternaries, ifs, CMaths::Clamp, macro-style min/max). The whole clamp is on line 157 at
+//   column 23, so it is most likely a macro; the three selects are InstCombine's result for MAX(0.0f, MIN(d, 0.5f))
+//   when the inner MIN has a single use, but ours CSEs the macro's two MINs first (journal 2026-10-30-1100).
 // - GetPositionRelativeToCamera(CVector *, CPlaceable *) only differs in its branch into the one above.
 #include "AEAudioEnvironment.h"
 #include "audiozones.h"
