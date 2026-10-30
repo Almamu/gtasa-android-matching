@@ -1,24 +1,24 @@
 // Work in progress (chunk #160). Every function is drafted.
 // Drafted but not matching:
-// - ProcessControl (3852 bytes, same size): only the block order at line 962: the original puts the PED_ATTACK
-//   ClearLookFlag right after its test and sends the out-of-range branch (964) there; here the shared call lands
-//   after the SetLookFlag part (tried: an else-if out-of-range branch, one || condition, one && condition)
-// - SetRealMoveAnim (2704 vs 2640 bytes): the first draft; the branch layout differs from the pRunStop part on
-// - ProcessWeaponSwitch (1272 vs 1352): its two camera-mode switches (ldrh/tbh in the original), the flag tests at
-//   1795 merged into one tst here, and the block order of the out-of-ammo part (line 1930)
-// - ProcessAnimGroups (900 vs 944): the melee combo anim-block part (the bRemove*MeleeCombo flags)
-// - DrawTriangleForMouseRecruitPed (980 vs 1004): the recruit's position is reused here, reloaded in the original
-// - ProcessGroupBehaviour (1096 vs 1100): the bIsMember/bHasGangMember loop (and/orr in the original)
-// - HandleTapToTarget (2300 vs 2288), FindWeaponLockOnTarget (cmp/bne vs cbnz after the range test)
-// - SetInitialState: the attach block's 64-bit flags read-modify-write and the 0x78c store order
-// - CanPlayerStartMission: placement of the shared return-false block, r0/r1 for the intelligence pointer
-// - DoesPlayerWantNewWeapon (6 bytes short), AnnoyPlayerPed (cbz vs cmp #1 on bUsingVees)
-// - UpdateCameraWeaponModes: literal pool order
+// - ProcessControl (3852 bytes, same size): only the block order at line 962: the original puts the ClearLookFlag
+//   call (both calls, sunk into one block, line 0) right after the PED_ATTACK test and sends the out-of-range
+//   branches (964) back up to it; here the shared call lands after the SetLookFlag part (tried: an else-if
+//   out-of-range branch, one || condition, one && condition). The columns confirm the if / else if / else shape
+// - SetRealMoveAnim (2704 vs 2640 bytes): the first draft; `this` lives in sb in the original (spilled here) and the
+//   branch layout differs from the pRunStop part on
+// - ProcessWeaponSwitch (1272 vs 1352): the camera-mode tests are now || / && chains (the original loads the mode
+//   ldrh, which a switch can't give), but the jump tables are tbh in the original (their targets are far: the
+//   out-of-ammo part, line 1930, is laid out last there, early here); the 1795 flag tests are merged into one tst
+//   here (the columns put bit 11 and m_bDontAllowWeaponChange on one column, 117)
+// - ProcessAnimGroups (908 vs 944): the else-ifs at 2284/2309 are confirmed by the columns; what's left is how
+//   bRemoveStdMeleeCombo is carried (the original normalises it to 0/1 again before testing it with cmp #1)
+// - HandleTapToTarget (2300 vs 2288): register and constant-register choice from the start (s16/s22...)
+// - FindWeaponLockOnTarget (1464 vs 1468): cmp r4, #0 / bne in the original where we get cbnz after the range test
+//   (the branch and the code around it are otherwise identical)
+// - FindSprayableBuilding (same size): register choice for the zero arguments of FindObjectsInRange (the original's
+//   zero is r0, set at line 2459; ours is sb, also reused for pFoundEntity)
 // - MakeChangesForNewWeapon(int), ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function
-//   of this file, whose offset depends on the layout (still after ProcessControl was drafted)
-// - HandleSprintEnergy, ControlButtonSprint: clang tests fRate == 0 before DoesNotGetTired
-// - HandlePlayerBreath: the cheat/bUnderwater test and the 2 * fRate add (vadd s16, s16)
-// - FindSprayableBuilding: register choice for the zero arguments of FindObjectsInRange
+//   of this file, whose offset depends on the layout
 #include "PlayerPed.h"
 #include <float.h>
 #include <string.h>
@@ -237,12 +237,10 @@ void CPlayerPed::SetInitialState(bool bReplay)
     SetRealMoveAnim();
     m_pPedStats->m_nTemper = 50;
 
-    if (m_pAttachToEntity)
-    {
-        SetUsesCollision(true);
-        m_nOriginalWeaponAmmo = 0;
-        m_pAttachToEntity = NULL;
-    }
+    if (m_pAttachToEntity && !m_nFlags.bUsesCollision)
+        m_nFlags.bUsesCollision = true;
+    m_pAttachToEntity = NULL;
+    m_nOriginalWeaponAmmo = 0;
 
     GetPedIntelligence()->AddTaskSecondaryFacialComplex(new CTaskComplexFacial());
 
@@ -272,11 +270,10 @@ Bool8 CPlayerPed::CanPlayerStartMission()
     {
         if (IsPedInControl() || GetPedState() == PED_DRIVING)
         {
-            if ((GetPedIntelligence()->GetNonTempTaskEventResponse() == NULL ||
-                 (GetPedIntelligence()->GetTaskPrimary() &&
-                  GetPedIntelligence()->GetTaskPrimary()->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE &&
-                  GetPedIntelligence()->GetTaskSecondaryAttack() == NULL)) &&
-                IsAlive() == true)
+            if (GetPedIntelligence()->GetNonTempTaskEventResponse() == NULL &&
+                (GetPedIntelligence()->GetTaskPrimary() == NULL ||
+                 GetPedIntelligence()->GetTaskPrimary()->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE) &&
+                GetPedIntelligence()->GetTaskSecondaryAttack() == NULL && IsAlive() == true)
             {
                 return GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_SCRIPT_COMMAND) == NULL;
             }
@@ -322,14 +319,15 @@ bool CPlayerPed::DoesPlayerWantNewWeapon(eWeaponType newWeapon, bool bInCar)
     int32 slot = CWeaponInfo::GetWeaponInfo(newWeapon, 1)->m_nWeaponSlot;
     eWeaponType playersWeapon = m_WeaponSlots[slot].m_eWeaponType;
 
-    if ((playersWeapon == newWeapon) | (playersWeapon == WEAPONTYPE_UNARMED) || bInCar)
+    if (playersWeapon == newWeapon || playersWeapon == WEAPONTYPE_UNARMED)
         return true;
-
-    if (GetPedIntelligence()->GetTaskJetPack() && slot == m_nCurrentWeapon &&
-        CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM)
+    if (bInCar)
         return false;
 
-    if (CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM)
+    // tests the flag twice, the second time negated (lines 1754-1756, an && on each); dead as written
+    if (GetPedIntelligence()->GetTaskJetPack() && slot == m_nCurrentWeapon &&
+        CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM &&
+        !(CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM))
         return false;
 
     if ((GetPedState() == PED_AIMGUN || GetPedState() == PED_ATTACK) && slot == m_nCurrentWeapon)
@@ -355,20 +353,20 @@ void CPlayerPed::UpdateCameraWeaponModes(CPad *pPad)
 {
     switch (GetWeapon()->m_eWeaponType)
     {
-    case WEAPONTYPE_CAMERA:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
-        break;
-    case WEAPONTYPE_M4:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_M16_1STPERSON, 0, 0);
-        break;
-    case WEAPONTYPE_SNIPERRIFLE:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_SNIPER, 0, 0);
+    case WEAPONTYPE_ROCKETLAUNCHER:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER, 0, 0);
         break;
     case WEAPONTYPE_ROCKETLAUNCHER_HS:
         TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER_HS, 0, 0);
         break;
-    case WEAPONTYPE_ROCKETLAUNCHER:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER, 0, 0);
+    case WEAPONTYPE_SNIPERRIFLE:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_SNIPER, 0, 0);
+        break;
+    case WEAPONTYPE_M4:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_M16_1STPERSON, 0, 0);
+        break;
+    case WEAPONTYPE_CAMERA:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
         break;
     default:
         TheCamera.ClearPlayerWeaponMode();
@@ -1214,19 +1212,16 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
         {
             if (pPad->CycleWeaponRightJustDown() == true)
             {
-                switch (TheCamera.PlayerWeaponMode.Mode)
+                if (TheCamera.PlayerWeaponMode.Mode != CCam::MODE_SNIPER &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_SNIPER_RUNABOUT &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_RUNABOUT &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON_RUNABOUT &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_CAMERA &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_HS &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS)
                 {
-                case CCam::MODE_SNIPER:
-                case CCam::MODE_ROCKETLAUNCHER:
-                case CCam::MODE_M16_1STPERSON:
-                case CCam::MODE_SNIPER_RUNABOUT:
-                case CCam::MODE_ROCKETLAUNCHER_RUNABOUT:
-                case CCam::MODE_M16_1STPERSON_RUNABOUT:
-                case CCam::MODE_CAMERA:
-                case CCam::MODE_ROCKETLAUNCHER_HS:
-                case CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS:
-                    break;
-                default:
                     GetPlayerData()->m_nChosenWeapon = m_nCurrentWeapon + 1;
                     while (true)
                     {
@@ -1262,20 +1257,16 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
                     }
                     FindPlayerPed(-1)->ClearWeaponTarget();
                     FindPlayerPed(-1)->GetPlayerData()->m_bFreeAiming = false;
-                    break;
                 }
             }
             else if (pPad->CycleWeaponLeftJustDown() == true)
             {
-                switch (TheCamera.PlayerWeaponMode.Mode)
+                if (TheCamera.PlayerWeaponMode.Mode != CCam::MODE_SNIPER &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_CAMERA &&
+                    TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_HS)
                 {
-                case CCam::MODE_SNIPER:
-                case CCam::MODE_ROCKETLAUNCHER:
-                case CCam::MODE_M16_1STPERSON:
-                case CCam::MODE_CAMERA:
-                case CCam::MODE_ROCKETLAUNCHER_HS:
-                    break;
-                default:
                     GetPlayerData()->m_nChosenWeapon = m_nCurrentWeapon - 1;
                     while (true)
                     {
@@ -1311,7 +1302,6 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
                     }
                     FindPlayerPed(-1)->ClearWeaponTarget();
                     FindPlayerPed(-1)->GetPlayerData()->m_bFreeAiming = false;
-                    break;
                 }
             }
         }
@@ -1491,6 +1481,8 @@ void CPlayerPed::ProcessAnimGroups()
                 }
             }
         }
+        else if (GetPlayerData()->m_MeleeWeaponAnimReferenced == ANIM_STD_PED)
+            bRemoveStdMeleeCombo = false;
 
         if (m_nExtraMeleeCombo != MCOMBO_UNARMED_1)
         {
@@ -1522,9 +1514,11 @@ void CPlayerPed::ProcessAnimGroups()
                 }
             }
         }
+        else if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra == ANIM_STD_PED)
+            bRemoveExtraMeleeCombo = false;
     }
 
-    if (bRemoveStdMeleeCombo == true && GetPlayerData()->m_MeleeWeaponAnimReferenced)
+    if (bRemoveStdMeleeCombo && GetPlayerData()->m_MeleeWeaponAnimReferenced)
     {
         CAnimBlock *pAnimBlock =
             CAnimManager::GetAnimBlendAssoc(GetPlayerData()->m_MeleeWeaponAnimReferenced)->GetAnimBlock();
@@ -1533,7 +1527,7 @@ void CPlayerPed::ProcessAnimGroups()
         GetPlayerData()->m_MeleeWeaponAnimReferenced = ANIM_STD_PED;
     }
 
-    if (bRemoveExtraMeleeCombo == true && GetPlayerData()->m_MeleeWeaponAnimReferencedExtra)
+    if (bRemoveExtraMeleeCombo && GetPlayerData()->m_MeleeWeaponAnimReferencedExtra)
     {
         CAnimBlock *pAnimBlock =
             CAnimManager::GetAnimBlendAssoc(GetPlayerData()->m_MeleeWeaponAnimReferencedExtra)->GetAnimBlock();
@@ -2430,16 +2424,22 @@ void CPlayerPed::DrawTriangleForMouseRecruitPed() const
     CVector up(0.0f, 0.0f, 1.0f);
     up *= scale;
 
-    CVector pos = m_pMouseLockOnRecruitPed->GetPosition() + CVector(0.0f, 0.0f, 1.0f);
+    // pos is set in both branches: clang hoists the two copies above the test, and the else branch's inlined
+    // GetPosition leaves no code, so the DWARF only lists the first (line 3733)
+    CVector pos;
     CVector pos0, pos1, pos2;
     if (m_pMouseLockOnRecruitPed->GetPedType() == PEDTYPE_GANG1)
     {
+        pos = m_pMouseLockOnRecruitPed->GetPosition() + CVector(0.0f, 0.0f, 1.0f);
         pos0 = pos;
-        pos1 = pos - right + up;
-        pos2 = pos + right + up;
+        pos1 = pos - right;
+        pos1 += up;
+        pos2 = pos + right;
+        pos2 += up;
     }
     else
     {
+        pos = m_pMouseLockOnRecruitPed->GetPosition() + CVector(0.0f, 0.0f, 1.0f);
         pos0 = pos + up;
         pos1 = pos + right;
         pos2 = pos - right;
@@ -2663,7 +2663,8 @@ void CPlayerPed::AnnoyPlayerPed(bool bUsingVees)
 {
     if (m_pPedStats->m_nTemper < 52)
         m_pPedStats->m_nTemper++;
-    else if (m_pPedStats->m_nTemper < 55 && bUsingVees == true)
+    else if (bUsingVees && m_pPedStats->m_nTemper < 55)
+
         m_pPedStats->m_nTemper++;
     else if (bUsingVees == true)
         m_pPedStats->m_nTemper = 46;
@@ -2761,13 +2762,14 @@ void CPlayerPed::ProcessGroupBehaviour(CPad *pPad)
     Int32 NumInGroup =
         CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->CountMembersExcludingLeader();
 
-    if (FindPlayerVehicle(-1, false) == NULL)
+    if (!FindPlayerVehicle(-1, false))
     {
         for (int nCurMember = 0; nCurMember < NumInGroup; nCurMember++)
         {
             CPed *pPed =
                 CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->GetMember(nCurMember);
-            if (pPed == pTargetEnt && pPed)
+            // the cast gives the original's operand order (cmp pPed, pTargetEnt); the columns say pPed comes first
+            if (pPed && pPed == (CPed *)pTargetEnt)
                 bIsMember = true;
             if (pPed && pPed->GetPedType() == PEDTYPE_GANG2)
                 bHasGangMember = true;
@@ -3135,21 +3137,19 @@ void CPlayerPed::ResetSprintEnergy()
 
 bool CPlayerPed::HandleSprintEnergy(bool bSprint, float fRate)
 {
+    float ts = CTimer::GetTimeStep() * fRate;
     if (bSprint == true)
     {
-        if (CWorld::Players[CWorld::PlayerInFocus].DoesNotGetTired)
+        if (CWorld::Players[CWorld::PlayerInFocus].DoesNotGetTired || GetPlayerData()->m_bAdrenaline || fRate == 0.0f)
             return true;
-        if (fRate != 0.0f && !GetPlayerData()->m_bAdrenaline)
+
+        if (GetPlayerData()->m_fSprintEnergy > -150.0f)
         {
-            if (GetPlayerData()->m_fSprintEnergy > -150.0f)
-            {
-                float ts = CTimer::GetTimeStep() * fRate;
-                GetPlayerData()->m_fSprintEnergy = CMaths::Max(GetPlayerData()->m_fSprintEnergy - ts, -150.0f);
-            }
-            else
-                return false;
+            GetPlayerData()->m_fSprintEnergy = CMaths::Max(GetPlayerData()->m_fSprintEnergy - ts, -150.0f);
+            return true;
         }
-        return true;
+        else
+            return false;
     }
     else if (GetPlayerData()->m_fSprintEnergy < CStats::GetFatAndMuscleModifier(STAT_MODIFIER_SPRINT_ENERGY))
     {
@@ -3199,20 +3199,20 @@ float CPlayerPed::ControlButtonSprint(eSprintType nSprintType)
     if (bCanSprint && pPad->SprintJustDown() == true)
     {
         GetPlayerData()->m_fSprintControlCounter =
-            CMaths::Min(GetPlayerData()->m_fSprintControlCounter + PLAYER_SPRINT_SET[nSprintType].fTapAdd,
-                        PLAYER_SPRINT_SET[nSprintType].fMaxLimit);
+            CMaths::Min(PLAYER_SPRINT_SET[nSprintType].fMaxLimit,
+                        GetPlayerData()->m_fSprintControlCounter + PLAYER_SPRINT_SET[nSprintType].fTapAdd);
     }
     else if (bCanSprint && pPad->GetSprint(nSprintType) == true)
     {
         GetPlayerData()->m_fSprintControlCounter = CMaths::Max(
-            GetPlayerData()->m_fSprintControlCounter - CTimer::GetTimeStep() * PLAYER_SPRINT_SET[nSprintType].fHoldSub,
+            GetPlayerData()->m_fSprintControlCounter - PLAYER_SPRINT_SET[nSprintType].fHoldSub * CTimer::GetTimeStep(),
             1.0f);
     }
     else if (GetPlayerData()->m_fSprintControlCounter > 0.0f)
     {
         GetPlayerData()->m_fSprintControlCounter =
             CMaths::Max(GetPlayerData()->m_fSprintControlCounter -
-                            CTimer::GetTimeStep() * PLAYER_SPRINT_SET[nSprintType].fReleaseSub,
+                            PLAYER_SPRINT_SET[nSprintType].fReleaseSub * CTimer::GetTimeStep(),
                         0.0f);
     }
 
@@ -3260,7 +3260,7 @@ void CPlayerPed::ResetPlayerBreath()
 
 void CPlayerPed::HandlePlayerBreath(bool bUnderwater, float fRate)
 {
-    if (!CCheat::IsCheatActive(70) && bUnderwater == true)
+    if (bUnderwater == true && !CCheat::IsCheatActive(70))
     {
         float ts = CTimer::GetTimeStep() * fRate;
         if (GetPlayerData()->m_fBreath > 0.0f && m_nPedFlags.bDrownsInWater)
@@ -3271,7 +3271,7 @@ void CPlayerPed::HandlePlayerBreath(bool bUnderwater, float fRate)
     else if (IsAlive() == true)
     {
         if (GetPlayerData()->m_fBreath < CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER))
-            GetPlayerData()->m_fBreath += CTimer::GetTimeStep() * 2.0f * fRate;
+            GetPlayerData()->m_fBreath += 2.0f * fRate * CTimer::GetTimeStep();
     }
     GetPlayerData()->m_bRequireHandleBreath = false;
 }
