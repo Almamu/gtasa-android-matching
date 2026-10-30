@@ -1,13 +1,13 @@
-// Work in progress: 26 of 27 functions match. Left: LoadTask::TryLoadSound (1048 bytes, original 1064):
-// - the first silence-trimming loop: the original tests `*data > -testVal`, `dataSize > 1024` and `*data < testVal`
-//   as three branches (the line table's columns confirm that condition, with `&&` at columns 28 and 47); ours merges
-//   the two `*data` tests into one range check (`addw #0x7ff; uxth; cmp #0xffe`) ahead of the dataSize test. The
-//   first InstCombine forms it, after EarlyCSE has merged the two loads of `*data`; nesting, parentheses, operand
-//   order and a `for` didn't help.
-// - the length test: the original compares `intoSound.length >> 3` with 124 (`lsrs; cmp #0x7c; bls`), ours
-//   `cmp #0x3e8; blo` (`>= 1000`, `> 999` and `/ 8 > 124` all give that).
-// - the prologue keeps &intoSound.channels and &intoSound in r3/r2 and spills them later (register allocation).
-// The second and third differences may follow from the first.
+// Work in progress: 26 of 27 functions match. Left: LoadTask::TryLoadSound (1048 bytes, original 1064), only its
+// silence-trimming loops:
+// - the first loop: the original tests `*data > -testVal`, `dataSize > 1024` and `*data < testVal` as three branches
+//   (the line table's columns confirm that condition: `&&` at columns 28 and 47). Ours: the module-level SimplifyCFG
+//   folds the third test into the header's branch (after EarlyCSE merged the two loads of `*data`), and InstCombine
+//   then merges the two `*data` tests into one range check (`addw #0x7ff; uxth; cmp #0xffe`) ahead of the dataSize
+//   test. Nesting, parentheses, operand order, `data[0]` and a `for` didn't change it.
+// - the third loop (`end`): the original computes `end` as `data + (dataSize >> 1)` (`lsrs; add.w ..., lsl #1`) and
+//   peels the first `end[-1]` test; ours folds the shift into `bic #1` and keeps a plain loop. Probably the same
+//   cause as the first.
 #include "AEMP3BankLoader.h"
 #include "AEAudioUtility.h"
 #include "AEMP3Decoder.h"
@@ -146,7 +146,7 @@ struct LoadTask
         short *data = (short *)rawData;
         unsigned int dataSize = rawSize;
 
-        if (isMP3 && intoSound.info.LoopStartOffset <= -1 && intoSound.length >= 1000)
+        if (isMP3 && (intoSound.info.LoopStartOffset > -1 || intoSound.length < 1000))
         {
             const int testVal = 2048;
 
