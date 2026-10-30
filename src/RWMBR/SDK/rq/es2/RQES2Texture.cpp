@@ -1,14 +1,3 @@
-// RQES2Texture.cpp: the whole unit is written; 33 of 34 functions match. Left:
-// - RQ_Command_rqTextureMip: 476 bytes against 480. The original keeps the final `imgData != queueData` test (and
-//   free) on the uncompressed (glTexImage2D) path too, as `mov r4, r8; cmp r8, r4; beq`; ours threads that path
-//   straight to the return, and register allocation differs from the start (imgData in r9 rather than r8). Tried:
-//   the compressed branch first (the DWARF's line order: 479, 482-516, then 519), a separate `useData` copy instead
-//   of reassigning imgData (the DWARF has imgData and queueData, no third pointer).
-// The data (formatTable, curActiveTexture 0xff, boundTextures all -1, backBuffer -1, curClearDepth -1.0f,
-// curClearStencil -1, es2TexPool, activeTextures, currentTarget, curClearColor) isn't checked against the piece yet;
-// check it with `make` once the unit moves to src/.
-// Also tried (wip sweep 1): queueData = imgData before BindTexture, as the line table has it (469 before 471): no change;
-//   register allocation differs from the first instruction (tex in r8, the original fp).
 #include <stdlib.h>
 #include "RQES2.h"
 #include "../RQTexture.h"
@@ -437,8 +426,8 @@ void RQ_Command_rqTextureMip(char *&qData)
         imgData = RQ_GetDataQueue(qData, size);
     else
         imgData = RQ_PopFromQueueAligned<const void *>(qData);
-    ES2Texture::BindTexture(tex->texID, 5, true);
     const void *queueData = imgData;
+    ES2Texture::BindTexture(tex->texID, 5, true);
     unsigned int physX = RQMax(tex->GetWidth() >> level, 1u);
     unsigned int physY = RQMax(tex->GetHeight() >> level, 1u);
     ES2TexFormatInfo info = formatTable[tex->GetFormat()];
@@ -483,7 +472,7 @@ void RQ_Command_rqTextureMip(char *&qData)
     }
     else
         glTexImage2D(GL_TEXTURE_2D, level, info.format, physX, physY, 0, info.format, info.type, imgData);
-    if (imgData != queueData)
+    if (queueData != imgData)
         free((void *)imgData);
 }
 

@@ -1,9 +1,3 @@
-// RQTexture.cpp: 13 of 14 functions match. Left: RQTexture::ConvertToRaw32, 1634 bytes against 1438. Its scalar
-// code (every case, and the loops' scalar remainders) matches; the difference is in the vectorized loops of the
-// TF_RGB_565 and TF_RGBA_5551 cases. The original computes 565's red and blue (and does `<< 5`/`<< 3` as 8-bit
-// shifts) at 16 bits and its green at 32; ours does everything at 32 bits (0x218 bytes against 0x17c for 565,
-// 0x200 against 0x1d8 for 5551). Tried: every order of the `|` terms, `(x & 6) >> 1` vs `(x >> 1) & 3`,
-// unsigned char casts on the terms, indexed instead of pointer-bumped accesses, a 16-bit pixel temporary.
 #include <stdlib.h>
 #include <string.h>
 #include "RQTexture.h"
@@ -277,28 +271,30 @@ void RQTexture::ConvertToRaw32(unsigned char *rawData, unsigned char *srcData, u
     case TF_RGBA_4444:
         for (unsigned int p = 0; p < numPixels; p++, rawData += 4, srcData += 2)
         {
-            rawData[0] = srcData[0] & 0xf0;
-            rawData[1] = srcData[0] << 4;
-            rawData[2] = srcData[1] & 0xf0;
+            rawData[0] = (srcData[0] & 0xf0);
+            rawData[1] = (srcData[0] & 0x0f) << 4;
+            rawData[2] = (srcData[1] & 0xf0);
             // the original reads the next pixel's first byte here (and for 5551's alpha below)
-            rawData[3] = srcData[2] << 4;
+            rawData[3] = (srcData[2] & 0x0f) << 4;
         }
         break;
     case TF_RGBA_5551:
+        // The masks are what decides the vector widths of the vectorized loops (the line table's columns fit these
+        // terms); masks that keep the same bits, such as 0xe0 or 0xff before `>> 5`, give the same code.
         for (unsigned int p = 0; p < numPixels; p++, rawData += 4, srcData += 2)
         {
-            rawData[0] = (srcData[0] & 0xf8) | (srcData[0] >> 5);
-            rawData[1] = (srcData[0] << 5) | ((srcData[1] & 0xc0) >> 3) | (srcData[0] & 7);
-            rawData[2] = ((srcData[1] << 2) & 0xf8) | ((srcData[1] >> 3) & 7);
-            rawData[3] = -(srcData[2] & 1);
+            rawData[0] = (srcData[0] & 0xf8) | ((srcData[0] & 0xe0) >> 5);
+            rawData[1] = ((srcData[0] & 0x07) << 5) | ((srcData[1] & 0xc0) >> 3) | (srcData[0] & 0x07);
+            rawData[2] = ((srcData[1] & 0x3e) << 2) | ((srcData[1] & 0x38) >> 3);
+            rawData[3] = (srcData[2] & 0x01) * 0xff;
         }
         break;
     case TF_RGB_565:
         for (unsigned int p = 0; p < numPixels; p++, rawData += 4, srcData += 2)
         {
-            rawData[0] = (srcData[0] & 0xf8) | (srcData[0] >> 5);
-            rawData[1] = (srcData[0] << 5) | ((srcData[1] & 0xe0) >> 3) | ((srcData[0] >> 1) & 3);
-            rawData[2] = (srcData[1] << 3) | ((srcData[1] >> 2) & 7);
+            rawData[0] = (srcData[0] & 0xf8) | ((srcData[0] & 0xe0) >> 5);
+            rawData[1] = ((srcData[0] & 0x07) << 5) | ((srcData[1] & 0xe0) >> 3) | ((srcData[0] & 0x07) >> 1);
+            rawData[2] = ((srcData[1] & 0x1f) << 3) | ((srcData[1] & 0x1f) >> 2);
             rawData[3] = 0xff;
         }
         break;
