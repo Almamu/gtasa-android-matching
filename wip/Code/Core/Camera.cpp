@@ -4,9 +4,8 @@
 //   Process_FollowCar_SA (same size, ~90%: register allocation from line 4336 on), Process_AimWeapon (7168 vs 7188,
 //   ~82%), CCam::Process (3820 vs 3804: block layout of the player smoothing and the car look chain): logic drafted
 //   from the binary, codegen not there yet.
-// - CameraColDetAndReact (smallestDim's MIN of three components), ProcessFOVZoom, Process_Rocket (the 31-bit
-//   m_LastHSMissileLOSTime test and store), CCam::Init (same size: which neighbouring stores the SLP vectorizer
-//   merges), CalculateMirroredMatrix (one vmul's operands), Process_DW_BirdyCam (two movs swapped).
+// - Process_Rocket (the 31-bit m_LastHSMissileLOSTime test and store), CCam::Init (same size: which neighbouring
+//   stores the SLP vectorizer merges), Process_DW_BirdyCam (two movs swapped).
 // - LookLeft is laid out right before LookRight here (a short tail-call branch); the original places it later.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
@@ -2229,8 +2228,6 @@ float CIdleCam::ProcessSlerp(float *pAngX, float *pAngZ)
 
 void CIdleCam::ProcessFOVZoom(float t)
 {
-    // NONMATCHING: 856 vs 860 bytes (ratio 0.90): IsFemaleType result kept as two compares at line 3005 (original
-    // tests the or'd bool with cmp #1), and zoomState isn't PRE'd across the line-of-sight block (3037/3046)
     float time = CTimer::GetTimeInMilliseconds();
 
     bool bInFOVZoomRange = false;
@@ -2248,13 +2245,13 @@ void CIdleCam::ProcessFOVZoom(float t)
         if (pTarget->GetIsTypePed())
         {
             CPed *pPed = (CPed *)pTarget;
-            bWeHaveAFemale = CPedType::IsFemaleType(pPed->GetPedType());
-            if (bWeHaveAFemale)
+            if (CPedType::IsFemaleType(pPed->GetPedType()))
             {
+                bWeHaveAFemale = true;
                 localZoomNearest = localZoomNearest * 0.5f;
             }
 
-            if (dist < 8.0f && bWeHaveAFemale)
+            if (bWeHaveAFemale && dist < 8.0f)
             {
                 bForceAZoomOut = true;
             }
@@ -2289,21 +2286,15 @@ void CIdleCam::ProcessFOVZoom(float t)
                 {
                     zoomState = 1;
                 }
-                else if (zoomState == 3)
+                else if (zoomState == 3 && !bHasZoomedIn && bLOSClear)
                 {
-                    if (!bLOSClear || bHasZoomedIn)
-                    {
-                    }
-                    else
-                    {
-                        zoomState = 0;
-                        zoomTo = localZoomNearest;
+                    zoomState = 0;
+                    zoomTo = localZoomNearest;
 
-                        if (zoomState != origZoomState)
-                        {
-                            timeZoomStarted = time;
-                            zoomFrom = curFOV;
-                        }
+                    if (zoomState != origZoomState)
+                    {
+                        timeZoomStarted = time;
+                        zoomFrom = curFOV;
                     }
                 }
             }
@@ -9669,8 +9660,6 @@ void CCamera::CopyCameraMatrixToRWCam(bool bMirrorCam)
 
 void CCamera::CalculateMirroredMatrix(CVector MirrorNormal, float MirrorV, CMatrix *pMat, CMatrix *pResult)
 {
-    // NONMATCHING: one vmul has its operands swapped (s4, s4, s8 vs s4, s8, s4) at +0x106; the copy inlined into
-    // DealWithMirrorBeforeConstructRenderList matches
     CVector CamPos = pMat->GetTranslate();
     float DistanceOut = DotProduct(CamPos, MirrorNormal) - MirrorV;
     CVector NewCameraPos = CamPos - 2.0f * DistanceOut * MirrorNormal;
@@ -9695,9 +9684,9 @@ void CCamera::CalculateMirroredMatrix(CVector MirrorNormal, float MirrorV, CMatr
     pResult->GetUp().y = NewUp.y;
     pResult->GetUp().z = NewUp.z;
 
-    pResult->xx = NewAt.z * NewUp.y - NewAt.y * NewUp.z;
-    pResult->yx = NewAt.x * NewUp.z - NewAt.z * NewUp.x;
-    pResult->zx = NewAt.y * NewUp.x - NewAt.x * NewUp.y;
+    pResult->xx = pResult->GetForward().z * pResult->GetUp().y - pResult->GetForward().y * pResult->GetUp().z;
+    pResult->yx = pResult->GetForward().x * pResult->GetUp().z - pResult->GetForward().z * pResult->GetUp().x;
+    pResult->zx = pResult->GetForward().y * pResult->GetUp().x - pResult->GetForward().x * pResult->GetUp().y;
 }
 
 CMatrix StoreMatrixForMirror;
@@ -11988,8 +11977,6 @@ float gLastRadiusUsedInCollisionPreventionOfCamera;
 
 bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
 {
-    // NONMATCHING: only smallestDim's MIN(MIN(d.x, d.y), d.z) differs: the original keeps d's components on the
-    // stack and selects their addresses (an lvalue conditional SROA didn't promote); ours promotes them to vmin
     bool bCollided = false;
     CVector dest;
     float dist;
@@ -12037,7 +12024,9 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
             CVector d = CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBox().m_vecMax -
                         CModelInfo::GetBoundingBox(pEntity->GetModelIndex()).GetBoundBox().m_vecMin;
             d *= 0.5f;
-            float smallestDim = MIN(MIN(d.x, d.y), d.z);
+            // the smallest of the three, written out (MIN(MIN(d.x, d.y), d.z) is promoted to registers; this keeps d's
+            // components on the stack and selects their addresses, as the original does)
+            float smallestDim = d.x < d.y ? (d.x < d.z ? d.x : d.z) : (d.y < d.z ? d.y : d.z);
             smallestDim = MIN(gpCamColVars->maxCamRad, smallestDim);
             radius = MIN(smallestDim, radius);
         }
