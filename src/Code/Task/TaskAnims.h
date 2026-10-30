@@ -39,7 +39,8 @@ public:
         strcpy(m_animGroupName, pAnimGroupName);
     }
     CAnimNameDescriptor(const CAnimNameDescriptor &);
-    ~CAnimNameDescriptor();
+    // inline: the original has no out-of-line copy and script10.cpp's users call none
+    ~CAnimNameDescriptor() {}
     CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src)
     {
         strcpy(m_animName, src.m_animName);

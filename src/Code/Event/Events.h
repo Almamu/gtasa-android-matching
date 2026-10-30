@@ -447,6 +447,8 @@ private:
 
 class CEventDamage : public CEventEditableResponse
 {
+    // CWorld::TriggerExplosionSectorList passes m_pedDamageResponse directly (no inlined accessor in its DWARF)
+    friend class CWorld;
     CEntity *m_pInflictor;
     uint32 m_nDamageTime;
     eWeaponType m_eWeaponUsed;

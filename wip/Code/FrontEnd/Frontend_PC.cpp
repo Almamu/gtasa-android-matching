@@ -1,12 +1,15 @@
-// Work in progress: 17 of 20 functions match. Left:
-// - DrawControllerSetupScreen (2624 bytes, the original 2632): the row loop. Our IR widens the uint8 counter into an
-//   i32 phi and multiplies that (mul); the original zero-extends the counter at each use (uxtb + smlabb/smulbb), so
-//   something in the source keeps i as an i8 there. Tried: the operand order, int i, a nested if, int NewLineSize.
-// - DrawControllerBound (1932 bytes, the original 1948): block placement in the row loop (the original puts the
-//   unbound/selected-row block at the loop top) and the TopBox induction variable (the original's starts at
-//   StartingYPos + 1). Tried: the -2/-1 if/else orders and the TopBox/CurrentYPos expression shapes.
+// Work in progress: 18 of 20 functions match. Left:
+// - DrawControllerBound (1944 bytes, the original 1948): only the row-Y induction variable left. LSR bases it on
+//   StartingYPos (TopBox = sxth(r5 + 1), CurrentYPos from r5); the original bases it on StartingYPos + 1
+//   (TopBox = sxth r5, CurrentYPos from r5 - 1), and the register allocation follows. Tried: TopBox/CurrentYPos
+//   operand orders and casts (SCEV-identical, no change), the NewLineSize switch shapes, IR-level reassociation.
+//   The FET_EIG test is a stand-in: the original's -2 path reaches it and the rest of the != -1 branch skips it;
+//   the (== -1 || == -2) condition gives that CFG, as does ending the else branch with the latch and a continue
+//   followed by a plain if (OptionProcessing == ListSelection), which fits the line table's column better.
+//   From the DWARF: the loop counter is OptionProcessing and the action OptionToDisplay (names swapped from what
+//   they hold), the loop is a while (line 1069's column), FEC_QUE goes through NoOptionSetText, TimeForFlash = 1500.
 // - CheckRedefineControlInput (540 bytes, same size): the original keeps one zero in a register for KEYBOARD and the
-//   else branch's stores; ours rematerialises it. Could go in config/nonmatching.csv once the other two match.
+//   else branch's stores; ours rematerialises it. Could go in config/nonmatching.csv once the other one matches.
 #include "Frontend.h"
 #include "Menus.h"
 #include "../Audio/AudioEngine.h"
@@ -568,7 +571,9 @@ void CMenuManager::DrawControllerSetupScreen()
                               RsGlobal.screenHeight - StretchY(50.0f)),
                         CRGBA(49, 101, 148, 100));
 
-    uint8 ypos;
+    // ypos counts the rows beside i (both const 0 in the DWARF): IndVars merges the two counters, which leaves
+    // ypos's uses zero-extending the counter in their own blocks (uxtb + smlabb), as in the original.
+    uint8 ypos = 0;
 
     int max_action;
 
@@ -585,7 +590,8 @@ void CMenuManager::DrawControllerSetupScreen()
     for (uint8 i = 0; i < max_action; i++)
     {
         if (!m_EditingControlOptions && MousePosX > StretchX(20.0f) && MousePosX < StretchX(600.0f) &&
-            MousePosY > StretchY(i * NewLineSize + 69) && MousePosY < StretchY(i * NewLineSize + NewLineSize + 69))
+            MousePosY > StretchY(ypos * NewLineSize + 69) &&
+            MousePosY < StretchY(ypos * NewLineSize + NewLineSize + 69))
         {
             CurrentMouseOption = i;
 
@@ -606,7 +612,7 @@ void CMenuManager::DrawControllerSetupScreen()
                 MouseInBounds = 16;
         }
 
-        if (ListSelection != i)
+        if (ypos != ListSelection)
             CFont::SetColor(CRGBA(74, 90, 107, 255));
         else
             CFont::SetColor(CRGBA(74, 90, 107, 255));
@@ -618,14 +624,16 @@ void CMenuManager::DrawControllerSetupScreen()
         switch (RedefiningControls)
         {
         case 0:
-            CFont::PrintString(StretchX(40.0f), StretchY(i * NewLineSize + 69),
+            CFont::PrintString(StretchX(40.0f), StretchY(ypos * NewLineSize + 69),
                                ControllerList[ControllerActionsAvailableOnFoot[i]]);
             break;
         case 1:
-            CFont::PrintString(StretchX(40.0f), StretchY(i * NewLineSize + 69),
+            CFont::PrintString(StretchX(40.0f), StretchY(ypos * NewLineSize + 69),
                                ControllerList[ControllerActionsAvailableInCar[i]]);
             break;
         }
+
+        ypos++;
     }
 
     DrawControllerBound(69, false);
@@ -752,7 +760,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
     }
 
     int x_pos;
-    int OptionToDisplay;
+    int OptionToDisplay = 0;
     int OptionProcessing = 0;
     int CurrentYPos = StretchY(StartingYPos);
     GxtChar *ControllerActionText;
@@ -773,11 +781,11 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
     StretchY(StartingYPos);
 
-    for (OptionToDisplay = 0; OptionToDisplay < NumOptions;)
+    while (OptionProcessing < NumOptions)
     {
         x_pos = StretchX(270.0f);
         GxtChar *NoOptionSetText;
-        UInt32 TimeForFlash;
+        UInt32 TimeForFlash = 1500;
         int OptionOrderToDisplay;
         int NumOfOptionsFoundWithOrder;
 
@@ -786,252 +794,252 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
         switch (RedefiningControls)
         {
         case 0:
-            switch (ControllerActionsAvailableOnFoot[OptionToDisplay])
+            switch (ControllerActionsAvailableOnFoot[OptionProcessing])
             {
             case 0:
-                OptionProcessing = PED_FIREWEAPON;
+                OptionToDisplay = PED_FIREWEAPON;
                 break;
             case 1:
-                OptionProcessing = PED_FIREWEAPON_ALT;
+                OptionToDisplay = PED_FIREWEAPON_ALT;
                 break;
             case 2:
-                OptionProcessing = PED_CYCLE_WEAPON_RIGHT;
+                OptionToDisplay = PED_CYCLE_WEAPON_RIGHT;
                 break;
             case 3:
-                OptionProcessing = PED_CYCLE_WEAPON_LEFT;
+                OptionToDisplay = PED_CYCLE_WEAPON_LEFT;
                 break;
             case 4:
-                OptionProcessing = GO_FORWARD;
+                OptionToDisplay = GO_FORWARD;
                 break;
             case 5:
-                OptionProcessing = GO_BACK;
+                OptionToDisplay = GO_BACK;
                 break;
             case 6:
-                OptionProcessing = GO_LEFT;
+                OptionToDisplay = GO_LEFT;
                 break;
             case 7:
-                OptionProcessing = GO_RIGHT;
+                OptionToDisplay = GO_RIGHT;
                 break;
             case 10:
-                OptionProcessing = CONVERSATION_YES;
+                OptionToDisplay = CONVERSATION_YES;
                 break;
             case 11:
-                OptionProcessing = CONVERSATION_NO;
+                OptionToDisplay = CONVERSATION_NO;
                 break;
             case 12:
-                OptionProcessing = GROUP_CONTROL_FWD;
+                OptionToDisplay = GROUP_CONTROL_FWD;
                 break;
             case 13:
-                OptionProcessing = GROUP_CONTROL_BWD;
+                OptionToDisplay = GROUP_CONTROL_BWD;
                 break;
             case 14:
-                OptionProcessing = PED_SNIPER_ZOOM_IN;
+                OptionToDisplay = PED_SNIPER_ZOOM_IN;
                 break;
             case 15:
-                OptionProcessing = PED_SNIPER_ZOOM_OUT;
+                OptionToDisplay = PED_SNIPER_ZOOM_OUT;
                 break;
             case 16:
-                OptionProcessing = VEHICLE_ENTER_EXIT;
+                OptionToDisplay = VEHICLE_ENTER_EXIT;
                 break;
             case 17:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 18:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 19:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 20:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 21:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 22:
-                OptionProcessing = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
+                OptionToDisplay = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
                 break;
             case 23:
-                OptionProcessing = PED_JUMPING;
+                OptionToDisplay = PED_JUMPING;
                 break;
             case 24:
-                OptionProcessing = PED_SPRINT;
+                OptionToDisplay = PED_SPRINT;
                 break;
             case 25:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 26:
-                OptionProcessing = PED_LOCK_TARGET;
+                OptionToDisplay = PED_LOCK_TARGET;
                 break;
             case 27:
-                OptionProcessing = PED_DUCK;
+                OptionToDisplay = PED_DUCK;
                 break;
             case 28:
-                OptionProcessing = PED_ANSWER_PHONE;
+                OptionToDisplay = PED_ANSWER_PHONE;
                 break;
             case 29:
-                OptionProcessing = PED_WALK;
+                OptionToDisplay = PED_WALK;
                 break;
             case 30:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 31:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 32:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 33:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 34:
-                OptionProcessing = PED_LOOKBEHIND;
+                OptionToDisplay = PED_LOOKBEHIND;
                 break;
             case 35:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 36:
-                OptionProcessing = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_LEFT;
+                OptionToDisplay = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_LEFT;
                 break;
             case 37:
-                OptionProcessing = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_RIGHT;
+                OptionToDisplay = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_RIGHT;
                 break;
             case 38:
-                OptionProcessing = PED_1RST_PERSON_LOOK_UP;
+                OptionToDisplay = PED_1RST_PERSON_LOOK_UP;
                 break;
             case 39:
-                OptionProcessing = PED_1RST_PERSON_LOOK_DOWN;
+                OptionToDisplay = PED_1RST_PERSON_LOOK_DOWN;
                 break;
             case 42:
-                OptionProcessing = PED_CENTER_CAMERA_BEHIND_PLAYER;
+                OptionToDisplay = PED_CENTER_CAMERA_BEHIND_PLAYER;
                 break;
             }
             break;
         case 1:
-            switch (ControllerActionsAvailableInCar[OptionToDisplay])
+            switch (ControllerActionsAvailableInCar[OptionProcessing])
             {
             case 0:
-                OptionProcessing = VEHICLE_FIREWEAPON;
+                OptionToDisplay = VEHICLE_FIREWEAPON;
                 break;
             case 1:
-                OptionProcessing = VEHICLE_FIREWEAPON_ALT;
+                OptionToDisplay = VEHICLE_FIREWEAPON_ALT;
                 break;
             case 2:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 3:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 4:
-                OptionProcessing = VEHICLE_ACCELERATE;
+                OptionToDisplay = VEHICLE_ACCELERATE;
                 break;
             case 5:
-                OptionProcessing = VEHICLE_BRAKE;
+                OptionToDisplay = VEHICLE_BRAKE;
                 break;
             case 6:
-                OptionProcessing = VEHICLE_STEER_LEFT;
+                OptionToDisplay = VEHICLE_STEER_LEFT;
                 break;
             case 7:
-                OptionProcessing = VEHICLE_STEER_RIGHT;
+                OptionToDisplay = VEHICLE_STEER_RIGHT;
                 break;
             case 8:
-                OptionProcessing = VEHICLE_STEER_UP;
+                OptionToDisplay = VEHICLE_STEER_UP;
                 break;
             case 9:
-                OptionProcessing = VEHICLE_STEER_DOWN;
+                OptionToDisplay = VEHICLE_STEER_DOWN;
                 break;
             case 10:
-                OptionProcessing = CONVERSATION_YES;
+                OptionToDisplay = CONVERSATION_YES;
                 break;
             case 11:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 12:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 13:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 14:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 15:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 16:
-                OptionProcessing = VEHICLE_ENTER_EXIT;
+                OptionToDisplay = VEHICLE_ENTER_EXIT;
                 break;
             case 17:
-                OptionProcessing = VEHICLE_RADIO_STATION_UP;
+                OptionToDisplay = VEHICLE_RADIO_STATION_UP;
                 break;
             case 18:
-                OptionProcessing = VEHICLE_RADIO_STATION_DOWN;
+                OptionToDisplay = VEHICLE_RADIO_STATION_DOWN;
                 break;
             case 19:
-                OptionProcessing = VEHICLE_RADIO_TRACK_SKIP;
+                OptionToDisplay = VEHICLE_RADIO_TRACK_SKIP;
                 break;
             case 20:
-                OptionProcessing = VEHICLE_HORN;
+                OptionToDisplay = VEHICLE_HORN;
                 break;
             case 21:
-                OptionProcessing = TOGGLE_SUBMISSIONS;
+                OptionToDisplay = TOGGLE_SUBMISSIONS;
                 break;
             case 22:
-                OptionProcessing = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
+                OptionToDisplay = CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
                 break;
             case 23:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 24:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 25:
-                OptionProcessing = VEHICLE_HANDBRAKE;
+                OptionToDisplay = VEHICLE_HANDBRAKE;
                 break;
             case 26:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 27:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 28:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 29:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 30:
-                OptionProcessing = VEHICLE_TURRETLEFT;
+                OptionToDisplay = VEHICLE_TURRETLEFT;
                 break;
             case 31:
-                OptionProcessing = VEHICLE_TURRETRIGHT;
+                OptionToDisplay = VEHICLE_TURRETRIGHT;
                 break;
             case 32:
-                OptionProcessing = VEHICLE_TURRETDOWN;
+                OptionToDisplay = VEHICLE_TURRETDOWN;
                 break;
             case 33:
-                OptionProcessing = VEHICLE_TURRETUP;
+                OptionToDisplay = VEHICLE_TURRETUP;
                 break;
             case 34:
-                OptionProcessing = VEHICLE_LOOKBEHIND;
+                OptionToDisplay = VEHICLE_LOOKBEHIND;
                 break;
             case 35:
-                OptionProcessing = VEHICLE_MOUSELOOK;
+                OptionToDisplay = VEHICLE_MOUSELOOK;
                 break;
             case 36:
-                OptionProcessing = VEHICLE_LOOKLEFT;
+                OptionToDisplay = VEHICLE_LOOKLEFT;
                 break;
             case 37:
-                OptionProcessing = VEHICLE_LOOKRIGHT;
+                OptionToDisplay = VEHICLE_LOOKRIGHT;
                 break;
             case 38:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 39:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             case 42:
-                OptionProcessing = -1;
+                OptionToDisplay = -1;
                 break;
             }
             break;
@@ -1039,9 +1047,9 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         Int32 textcolour;
 
-        if (OptionToDisplay == ListSelection && !bOppositeScreen)
+        if (OptionProcessing == ListSelection && !bOppositeScreen)
         {
-            Int16 TopBox = StartingYPos + OptionToDisplay * NewLineSize + 1;
+            Int16 TopBox = StartingYPos + OptionProcessing * NewLineSize + 1;
 
             CSprite2d::DrawRect(CRect(StretchX(260.0f), StretchY(TopBox), RsGlobal.screenWidth - StretchX(20.0f),
                                       StretchY(TopBox + 10)),
@@ -1056,12 +1064,12 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         NumOfOptionsFoundWithOrder = 0;
 
-        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay <= FOURTH && OptionProcessing != -1 &&
-                                           !(m_DeleteAllNextDefine && OptionToDisplay == ListSelection);
+        for (OptionOrderToDisplay = FIRST; OptionOrderToDisplay <= FOURTH && OptionToDisplay != -1 &&
+                                           !(m_DeleteAllNextDefine && OptionProcessing == ListSelection);
              OptionOrderToDisplay++)
         {
             ControllerActionText = ControlsManager.GetControllerSettingTextWithOrderNumber(
-                (e_ControllerAction)OptionProcessing, (eContSetOrder)OptionOrderToDisplay);
+                (e_ControllerAction)OptionToDisplay, (eContSetOrder)OptionOrderToDisplay);
 
             if (ControllerActionText)
                 NumOfOptionsFoundWithOrder++;
@@ -1075,9 +1083,9 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
             }
         }
 
-        if (OptionProcessing != -1)
+        if (OptionToDisplay != -1)
         {
-            if (OptionProcessing == -2)
+            if (OptionToDisplay == -2)
             {
                 CFont::SetColor(CRGBA(0, 0, 0, 255));
 
@@ -1090,7 +1098,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                 {
                     MenuIsAbleToQuit = false;
 
-                    if (OptionToDisplay != ListSelection)
+                    if (OptionProcessing != ListSelection)
                     {
                         CFont::SetColor(CRGBA(200, 50, 50, 255));
 
@@ -1106,9 +1114,9 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                     }
                 }
 
-                if (OptionToDisplay == ListSelection)
+                if (OptionProcessing == ListSelection)
                 {
-                    OptionToChange = OptionProcessing;
+                    OptionToChange = OptionToDisplay;
 
                     if (m_EditingControlOptions)
                     {
@@ -1124,10 +1132,10 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                         if (ColourSwitch)
                         {
                             CFont::SetColor(CRGBA(0, 0, 0, 255));
-                            ControllerActionText = TheText.Get("FEC_QUE");
+                            NoOptionSetText = TheText.Get("FEC_QUE");
 
                             if (!bOppositeScreen)
-                                CFont::PrintString(x_pos, CurrentYPos, ControllerActionText);
+                                CFont::PrintString(x_pos, CurrentYPos, NoOptionSetText);
                         }
 
                         if (!m_DeleteAllBoundControls)
@@ -1146,12 +1154,13 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                 }
             }
         }
-        else if (OptionToDisplay == ListSelection)
+
+        if ((OptionToDisplay == -1 || OptionToDisplay == -2) && OptionProcessing == ListSelection)
             DisplayHelperText((char *)"FET_EIG");
 
-        OptionToDisplay++;
+        OptionProcessing++;
 
-        CurrentYPos = StretchY(StartingYPos + OptionToDisplay * NewLineSize);
+        CurrentYPos = StretchY(StartingYPos + OptionProcessing * NewLineSize);
     }
 }
 
