@@ -1,13 +1,3 @@
-// Doesn't match yet (20 of 22 functions match):
-// - FindNewPedType is 1200 bytes against the original's 1216. Only the gang branch's exit differs: on
-//   m_bOnlyCreateRandomGangMembers the original returns `r & !flag`, where r is a value carried around the loop
-//   uninitialised (a result variable written before leaving it), and tests the gang occupation with `cmp #0; blt`.
-//   `return false`, break with a result variable, bKeepLooking/bFinished flags and do/while forms didn't reproduce
-//   it. The line table puts the flag test on line 685 and the `and` on line 689, with HighestShortage computed on
-//   both lines 648 and 650.
-// - PickPedMIToStreamInForCurrentZone is the same size (612 bytes) but hoists all eight ms_pedsLoaded values out of
-//   the loop; the original hoists three. The line table puts all eight comparisons on one line (857) and the
-//   bHappy/return test on the loop's line (848); the `&&` chain and `while (!bHappy && ...)` forms were further off.
 #include "PopCycle.h"
 #include "PlayerPed.h"
 #include "population.h"
@@ -198,64 +188,62 @@ bool CPopCycle::FindNewPedType(ePedType *pNewPedType, Int32 *pNewPedMI, bool bNo
     if (CGame::currArea != AREA_MAIN_MAP)
         DealerShortage = -10.0f;
 
-    while (true)
+TryAgain:
+    float HighestShortage =
+        CMaths::Max(CMaths::Max(CMaths::Max(DealerShortage, GangShortage), CopShortage), OtherShortage);
+
+    if (HighestShortage <= 0.0f)
+        return false;
+
+    if (HighestShortage == DealerShortage)
     {
-        float HighestShortage =
-            CMaths::Max(CMaths::Max(CMaths::Max(DealerShortage, GangShortage), CopShortage), OtherShortage);
+        *pNewPedType = PEDTYPE_DEALER;
 
-        if (HighestShortage <= 0.0f)
-            return false;
-
-        if (HighestShortage == DealerShortage)
+        *pNewPedMI = -1;
+        for (Int32 C = 0; C < CPopulation::GetNumPedsInGroup(POPCYCLE_GROUP_DEALERS, 0); C++)
         {
-            *pNewPedType = PEDTYPE_DEALER;
-
-            *pNewPedMI = -1;
-            for (Int32 C = 0; C < CPopulation::GetNumPedsInGroup(POPCYCLE_GROUP_DEALERS, 0); C++)
+            Int32 MI = CPopulation::GetPedGroupPed(POPCYCLE_GROUP_DEALERS, C, 0);
+            if (CStreaming::HasModelLoaded(MI))
             {
-                Int32 MI = CPopulation::GetPedGroupPed(POPCYCLE_GROUP_DEALERS, C, 0);
-                if (CStreaming::HasModelLoaded(MI))
-                {
-                    *pNewPedMI = MI;
-                }
+                *pNewPedMI = MI;
             }
-            if (*pNewPedMI >= 0)
-                return true;
-
-            DealerShortage = 0.0f;
         }
-        else if (HighestShortage == GangShortage)
+        if (*pNewPedMI < 0)
         {
-            *pNewPedType = PickGangToCreateMembersOf();
-            if (*pNewPedType != PEDTYPE_PLAYER1)
-                *pNewPedMI = CPopulation::ChooseGangOccupation(*pNewPedType - PEDTYPE_GANG1);
-            else
-                *pNewPedMI = -1;
+            DealerShortage = 0.0f;
+            goto TryAgain;
+        }
+    }
+    else if (HighestShortage == GangShortage)
+    {
+        *pNewPedType = PickGangToCreateMembersOf();
+        if (*pNewPedType != PEDTYPE_PLAYER1)
+            *pNewPedMI = CPopulation::ChooseGangOccupation(*pNewPedType - PEDTYPE_GANG1);
+        else
+            *pNewPedMI = -1;
 
-            if (*pNewPedMI >= 0)
-                return true;
-
-            GangShortage = 0.0f;
+        if (*pNewPedMI < 0)
+        {
             if (CPopulation::m_bOnlyCreateRandomGangMembers)
                 return false;
+
+            GangShortage = 0.0f;
+            goto TryAgain;
         }
-        else if (HighestShortage == CopShortage)
-        {
-            *pNewPedType = PEDTYPE_COP;
-            *pNewPedMI = CPopulation::ChoosePolicePedOccupation();
-            return true;
-        }
-        else if (HighestShortage == OtherShortage)
-        {
-            *pNewPedMI = CPopulation::ChooseCivilianOccupation(false, false, -1, -1, -1, false, true, false, NULL);
-            if (*pNewPedMI < 0 || *pNewPedMI == 7)
-                return false;
-            *pNewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(*pNewPedMI))->GetDefaultPedType();
-            return true;
-        }
-        else
-            return true;
     }
+    else if (HighestShortage == CopShortage)
+    {
+        *pNewPedType = PEDTYPE_COP;
+        *pNewPedMI = CPopulation::ChoosePolicePedOccupation();
+    }
+    else if (HighestShortage == OtherShortage)
+    {
+        *pNewPedMI = CPopulation::ChooseCivilianOccupation(false, false, -1, -1, -1, false, true, false, NULL);
+        if (*pNewPedMI < 0 || *pNewPedMI == 7)
+            return false;
+        *pNewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(*pNewPedMI))->GetDefaultPedType();
+    }
+    return true;
 }
 
 void CPopCycle::UpdatePercentages()
