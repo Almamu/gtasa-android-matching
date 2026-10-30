@@ -1,9 +1,11 @@
-// Not matching yet (17 of 19 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - ReportCollision: 976 bytes against 980. Ours merges the sound bank test with `fRelVelSqr > 0` (the float compare is
-//   speculated ahead of it), the original tests them in source order; the pool-ball GetIsPhysical() branch is placed
-//   differently.
-// - ReportWaterSplash(CPhysical *, float, Bool8): 696 bytes against 688. Ours tests `fForcedVolumeOffsetdB == -100.0f`
-//   before bForceSplash and keeps -100 in a register (an extra d11 pushed).
+// Not matching yet (18 of 19 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
+// - ReportCollision: same size (980 bytes) since the m_nActiveCollisionSounds test is written first (the line table
+//   puts both tests at the if's column, 92:5, so it doesn't say their order; this order gives the original's sound bank
+//   test, then fRelVelSqr, then the count). Left: the pOtherEntity/pvNormal null tests come out the other way round
+//   (writing them the other way round changes nothing), and with them SurfaceB's register (r2 against r3). The
+//   DWARF has no `pVehicle` local (only pEntity, pOtherEntity, bBottomedOut, CollisionIndex, vEntityPositions, i), so
+//   the original casts pEntity in place; the line table puts that condition on lines 119-120 (pOtherEntity's test
+//   at column 30, pvNormal's at 67, the dot product's at 120:67, the BMX test last at 119:7).
 // The SurfaceInfos_c members at the top (asm labels) belong in Core/SurfaceTable.h.
 // HEADER-TEMP: Core/SurfaceTable.h lacks SurfaceInfos_c::GetFrictionEffect and the IsAudio* members; they are
 // declared below through asm labels until the header has them.
@@ -259,7 +261,7 @@ void CAECollisionAudioEntity::ReportCollision(CEntity *pEntityA, CEntity *pEntit
     if (!AEAudioHardware.IsSoundBankLoaded(39, 2))
         return;
 
-    if (fRelVelSqr > 0.0f && m_nActiveCollisionSounds != 300)
+    if (m_nActiveCollisionSounds != 300 && fRelVelSqr > 0.0f)
     {
         for (int i = 0; i < 2; i++)
         {
@@ -561,7 +563,9 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
     int OsshCategory;
     UInt32 OoshTimeMs;
 
-    if (!bForceSplash && fForcedVolumeOffsetdB == -100.0f && pPhysical->m_vecMoveSpeed.z > -0.1f)
+    // The line table puts the z test first (the member at column 32); the other two tests' order is the one that
+    // matches
+    if (pPhysical->m_vecMoveSpeed.z > -0.1f && fForcedVolumeOffsetdB == -100.0f && !bForceSplash)
         return;
 
     if (!bForceSplash && (AESoundManager.AreSoundsOfThisEventPlayingForThisEntityAndPhysical(1, this, pPhysical) ||
@@ -585,10 +589,10 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
             return;
         if (((CPed *)pPhysical)->GetPedIntelligence()->GetTaskSwim())
             return;
-        fEventVolume += -6.0f;
         OoshTimeMs += 166;
         fFrequencyScaling = 1.26f;
         OsshCategory = 2;
+        fEventVolume += -6.0f;
     }
     else if (pPhysical->GetIsTypeVehicle())
     {
@@ -598,17 +602,16 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
     }
     else
     {
-        fEventVolume += -12.0f;
         OoshTimeMs += 166;
         fFrequencyScaling = 1.26f;
         OsshCategory = 2;
+        fEventVolume += -12.0f;
     }
 
     if (fForcedVolumeOffsetdB > -100.0f)
         fEventVolume += fForcedVolumeOffsetdB;
     else
-        fEventVolume +=
-            CMaths::Max(CMaths::Log10(CMaths::Min(pPhysical->m_vecMoveSpeed.Magnitude(), 0.6f) / 0.6f) * 20.0f, -18.0f);
+        fEventVolume += MAX(CMaths::Log10(MIN(pPhysical->m_vecMoveSpeed.Magnitude(), 0.6f) / 0.6f) * 20.0f, -18.0f);
 
     ScratchSound.Initialise(2, 67, this, pPhysical->GetPosition(), fEventVolume, 2.5f, fFrequencyScaling, 1.0f, 0, 132,
                             0.0f, 0);
@@ -618,8 +621,8 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical, float fFor
 
     ScratchSound.Initialise(2, 66, this, pPhysical->GetPosition(), fEventVolume, 2.5f, 0.0f, 1.0f, 0, 132, 0.0f, 0);
     ScratchSound.RegisterWithPhysicalEntity(pPhysical);
-    ScratchSound.SetClientVariable(OoshTimeMs);
     ScratchSound.SetAudioEvent(OsshCategory);
+    ScratchSound.SetClientVariable(OoshTimeMs);
     AESoundManager.RequestNewSound(&ScratchSound);
 }
 
