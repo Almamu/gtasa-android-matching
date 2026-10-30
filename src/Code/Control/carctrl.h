@@ -11,6 +11,7 @@ class CVehicle;
 class CCarCtrl
 {
 public:
+    static bool bAllowEmergencyServicesToBeCreated;
     static void Init();
     static void UpdateCarCount(CVehicle *pVehicle, uint8 bRemove);
     static void GenerateRandomCars();
