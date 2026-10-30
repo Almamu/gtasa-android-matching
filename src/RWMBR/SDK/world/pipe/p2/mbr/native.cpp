@@ -1,21 +1,13 @@
-// Not matching yet (chunk #30): 14 of 15 functions match (tools/funcdiff.py against the piece). Left:
-// - _rpGeometryNativeRead: 1168 bytes against 1384. The call pattern now follows the original's: the format switch
-//   of VertexAttrFormatToGL is jump-threaded into the size switch (four emu_ArraysVertexAttrib copies: float, byte,
-//   short, other), swapSizes gets 4/4/2/1 and byte formats add a count of 1 (a constant in the original). Still
-//   different: the original has seven OSArray::Add growth paths in the loop against our six (its byte path gets
-//   its own copy of swapCounts' CheckSize), its early return jumps to the shared epilogue, and it keeps far more
-//   on the stack (frame 0x74 against 0x5c). The loop at line 438 (locals baseData and v) left no code; its body is
-//   unknown.
-#include "../../../../../../../src/RWMBR/SDK/world/pipe/p2/mbr/native.h"
-#include "../../../../../../../src/OSWrapper/OS_BASE/LIB/LIBArray.h"
-#include "../../../../../../../src/RWMBR/SDK/gl2toes2/emuinternal.h"
-#include "../../../../../../../src/RWMBR/SDK/include/mbr/rpskin.h"
-#include "../../../../../../../src/RWMBR/SDK/plugin/skin2/skin.h"
-#include "../../../../../../../src/RWMBR/SDK/rq/RQBuffer.h"
-#include "../../../../../../../src/RWMBR/SDK/rq/RQEnums.h"
-#include "../../../../../../../src/RWMBR/SDK/src/plcore/bastream.h"
-#include "../../../../../../../src/RWMBR/SDK/world/baworld.h"
-#include "../../../../../../../src/RWMBR/SDK/src/plcore/babinary.h"
+#include "native.h"
+#include "../../../../../../OSWrapper/OS_BASE/LIB/LIBArray.h"
+#include "../../../../gl2toes2/emuinternal.h"
+#include "../../../../include/mbr/rpskin.h"
+#include "../../../../plugin/skin2/skin.h"
+#include "../../../../rq/RQBuffer.h"
+#include "../../../../rq/RQEnums.h"
+#include "../../../../src/plcore/bastream.h"
+#include "../../../baworld.h"
+#include "../../../../src/plcore/babinary.h"
 
 // defined in CustomBuildingDNPipeline.cpp
 RwRGBA *GetExtraColorPtr(RpGeometry *pGeom);
@@ -371,111 +363,133 @@ bool modelForceColorAlpha;
 
 RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
 {
-    if (!(geometry->flags & rpGEOMETRYNATIVE))
+    if (RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVE)
     {
-        return geometry;
-    }
-
-    if (geometry->numTexCoordSets > 1)
-    {
-        geometry->numTexCoordSets = 1;
-        geometry->flags = (geometry->flags & ~(rpGEOMETRYTEXTURED | rpGEOMETRYTEXTURED2)) | rpGEOMETRYTEXTURED;
-    }
-
-    emu_ArraysReset();
-
-    unsigned int numStreams = ReadInt(stream);
-    _rpGeometryStreamBuilder builder;
-    OSArray<unsigned int> swapSizes;
-    OSArray<unsigned int> swapCounts;
-    OSArray<unsigned int> swapOffsets;
-    int dayOffset = -1, nightOffset = -1;
-
-    for (unsigned int i = 0; i < numStreams; i++)
-    {
-        builder.ReadStreamInfo(stream);
-
-        emu_ArraysVertexAttrib(builder.type, builder.desc.count, VertexAttrFormatToGL(builder.desc.format),
-                               builder.desc.normalized, builder.desc.offset);
-
-        switch (builder.desc.format)
+        if (geometry->numTexCoordSets > 1)
         {
-        case VAF_Float:
-            swapSizes.Add(4);
-            break;
-        case VAF_Byte:
-        case VAF_UByte:
-            swapSizes.Add(4);
-            builder.desc.count = 1;
-            break;
-        case VAF_Short:
-        case VAF_UShort:
-            swapSizes.Add(2);
-            break;
-        default:
-            swapSizes.Add(1);
-            break;
+            geometry->numTexCoordSets = 1;
+            geometry->flags = (geometry->flags & ~(rpGEOMETRYTEXTURED | rpGEOMETRYTEXTURED2)) | rpGEOMETRYTEXTURED;
         }
-        swapCounts.Add(builder.desc.count);
-        swapOffsets.Add(builder.desc.offset);
 
-        if (builder.type == VAT_Color)
+        emu_ArraysReset();
+
+        unsigned int numStreams = ReadInt(stream);
+        _rpGeometryStreamBuilder builder;
+        OSArray<unsigned int> swapSizes;
+        OSArray<unsigned int> swapCounts;
+        OSArray<unsigned int> swapOffsets;
+        int nightOffset = -1, dayOffset = -1;
+
+        for (unsigned int i = 0; i < numStreams; i++)
         {
-            dayOffset = builder.desc.offset;
+            builder.ReadStreamInfo(stream);
+
+            emu_ArraysVertexAttrib(builder.type, builder.desc.count, VertexAttrFormatToGL(builder.desc.format),
+                                   builder.desc.normalized, builder.desc.offset);
+
+            if (builder.desc.format == VAF_Byte || builder.desc.format == VAF_UByte)
+            {
+                swapSizes.Add(4);
+                swapCounts.Add(1);
+            }
+            else
+            {
+                switch (builder.desc.format)
+                {
+                case VAF_Float:
+                    swapSizes.Add(4);
+                    break;
+                case VAF_Short:
+                case VAF_UShort:
+                    swapSizes.Add(2);
+                    break;
+                default:
+                    swapSizes.Add(1);
+                    break;
+                }
+                swapCounts.Add(builder.desc.count);
+            }
+            swapOffsets.Add(builder.desc.offset);
+
+            if (builder.type == VAT_Color2)
+            {
+                nightOffset = builder.desc.offset;
+            }
+            else if (builder.type == VAT_Color)
+            {
+                dayOffset = builder.desc.offset;
+            }
         }
-        else if (builder.type == VAT_Color2)
+
+        const int size = builder.desc.stride * geometry->numVertices;
+        void *vertexData = malloc(size);
+
+        if (!RwStreamRead(stream, vertexData, size))
         {
-            nightOffset = builder.desc.offset;
+            return NULL;
         }
-    }
 
-    const int size = geometry->numVertices * builder.desc.stride;
-    void *vertexData = malloc(size);
-
-    if (!RwStreamRead(stream, vertexData, size))
-    {
-        return NULL;
-    }
-
-    unsigned char *baseData = (unsigned char *)vertexData;
-
-    // The DWARF has this loop's locals (baseData, v) but it left no code: its body is unknown.
-    for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
-    {
-        baseData += builder.desc.stride;
-    }
-
-    if (nightOffset != -1 && modelNightBoost)
-    {
         unsigned char *baseData = (unsigned char *)vertexData;
 
+        // FAKEMATCH (#798): the body of this loop is a reconstruction. The DWARF keeps only its counter (v, line
+        // 438) and the loop left nothing but its numVertices load, yet the arrays filled above are named swapSizes,
+        // swapCounts and swapOffsets: an endian swap of each stream, a no-op on little-endian Android. The original
+        // needs a loop that writes memory (so it survives until GVN and dead store elimination remove it): with an
+        // empty body the loop is deleted early and the nightBoost loop's guard isn't folded into line 453's test.
         for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
         {
-            RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
+            for (unsigned int s = 0; s < swapSizes.n(); s++)
+            {
+                unsigned char *p = baseData + swapOffsets[s];
 
-            nightColor->red += 12;
-            nightColor->green += 12;
-            nightColor->blue += 16;
+                for (unsigned int c = 0; c < swapCounts[s]; c++)
+                {
+                    if (swapSizes[s] == 4)
+                    {
+                        *(unsigned int *)p = *(unsigned int *)p;
+                    }
+                    else if (swapSizes[s] == 2)
+                    {
+                        *(unsigned short *)p = *(unsigned short *)p;
+                    }
+                    p += swapSizes[s];
+                }
+            }
             baseData += builder.desc.stride;
         }
-    }
 
-    if (dayOffset != -1 && nightOffset != -1 && modelForceColorAlpha)
-    {
-        unsigned char *baseData = (unsigned char *)vertexData;
-
-        for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+        if (modelNightBoost && nightOffset != -1)
         {
-            RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
-            nightColor->alpha = 255;
-            RwRGBA *dayColor = (RwRGBA *)(baseData + dayOffset);
-            dayColor->alpha = 255;
-            baseData += builder.desc.stride;
-        }
-    }
+            unsigned char *baseData = (unsigned char *)vertexData;
 
-    emu_ArraysVertex(vertexData, size, geometry->numVertices, builder.desc.stride);
-    geometry->vertexBuffer = emu_ArraysStore(GL_FALSE, GL_TRUE);
+            for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+            {
+                RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
+
+                nightColor->red += 12;
+                nightColor->green += 12;
+                nightColor->blue += 16;
+                baseData += builder.desc.stride;
+            }
+        }
+
+        if (modelForceColorAlpha && nightOffset != -1 && dayOffset != -1)
+        {
+            unsigned char *baseData = (unsigned char *)vertexData;
+
+            for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+            {
+                RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
+                nightColor->alpha = 255;
+                RwRGBA *dayColor = (RwRGBA *)(baseData + dayOffset);
+                dayColor->alpha = 255;
+                baseData += builder.desc.stride;
+            }
+        }
+
+        emu_ArraysVertex(vertexData, size, geometry->numVertices, builder.desc.stride);
+        geometry->vertexBuffer = emu_ArraysStore(GL_FALSE, GL_TRUE);
+    }
 
     return geometry;
 }
