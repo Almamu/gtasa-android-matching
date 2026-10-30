@@ -126,11 +126,10 @@ void _rpSkinGenericMatrixBlend(RwInt32 numVertices, const RwMatrixWeights *matri
 {
     RwInt32 i;
 
-    // The original's line 344 (these increments) is at column 11, which this doesn't reproduce; the counter's ++i is
-    // at its column 10 as here.
-    for (i = 0; i < numVertices;
-         vertices += stride, normals += stride,
-         ++i)
+    // The outputs advance by stride in the loop's increment and the inputs are indexed: walking the inputs by pointer
+    // gives the loop other induction variables. The original has the increments on lines of their own (344, the
+    // pointer advances, at column 11; 345, the counter, at column 10: a prefix ++i).
+    for (i = 0; i < numVertices; vertices += stride, normals += stride, ++i)
     {
         const RwUInt32 matrixIndices = matrixIndexMap[i];
         const RwMatrixWeights *matrixWeights = &matrixWeightsMap[i];
