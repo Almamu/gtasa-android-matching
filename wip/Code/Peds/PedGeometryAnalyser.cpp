@@ -1,4 +1,4 @@
-// Not matching yet (34 of 40 functions match with `tools/funcdiff.py`, and ComputeEntityBoundingBoxSegmentPlanes differs only
+// Not matching yet (35 of 40 functions match with `tools/funcdiff.py`, and ComputeEntityBoundingBoxSegmentPlanes differs only
 // in its tail call's offset; build it from `src/Code/Peds/` to check).
 // Functions are defined in source-line order: clang then places them in the original's order (first reference).
 // - ComputeEntityBoundingBoxCornersUncached: 1548 bytes against 1544. The original spills `corners` (frame 0x40) and
@@ -8,11 +8,13 @@
 // - ComputeRouteRoundEntityBoundingBox (the 4440-byte one): 4456 bytes. The structure follows the original; the
 //   prologue keeps vTargetPos in a register and spills fInitialPedRadius in the original, the other way round in ours,
 //   which spreads register differences; loop 1's multiplies are scheduled differently.
-// - IsWanderPathClear: 654 bytes against 650. The original loads both x/y pairs first, selects the z through a pointer
-//   and stores with stm. The `{ }` scope around fHeight/startPos/endPos isn't in the DWARF; it gives the 0x68 frame.
 // - CanPedJumpObstacle(ped, entity, normal, pos): same size; the original keeps one `return false` block at the end
-//   and the result in r0, ours puts the epilogue in the middle (result in r4).
-// - GetIsLineOfSightClear(ped, ...): same size; six vadds of `FromAdd(v1, wt)` come out wt + v1.
+//   and the result in r0, ours puts the epilogue in the middle (result in r4, the register that also holds the
+//   calls' `false` arguments; the original has those in r5). The final test is branches to the shared return blocks
+//   in the original; `if (...) return true;` forms give branches but 8 bytes more.
+// - GetIsLineOfSightClear(ped, ...): same size; six vadds of `FromAdd(v1, wt)` come out wt + v1. Reassociate orders
+//   the operands by rank, so the argument order in the source makes no difference: v1's loads (v1 is in memory,
+//   passed to IntersectRay) rank after `t`'s fdiv in the branch; the original's must come from an earlier block.
 #include "PedGeometryAnalyser.h"
 #include <float.h>
 #include "Ped.h"
@@ -1000,14 +1002,12 @@ int CPedGeometryAnalyser::IsWanderPathClear(const CVector &vStart, const CVector
     if (CMaths::Abs(vStart.z - vEnd.z) > fMaxHeightChange)
         return 0;
 
-    // FORK-NOTE: the scope isn't in the DWARF, but without it startPos/endPos don't share colPoint's stack slot
-    {
-        const float fHeight = vStart.z < vEnd.z ? vStart.z : vEnd.z;
-        CVector startPos(vStart.x, vStart.y, fHeight);
-        CVector endPos(vEnd.x, vEnd.y, fHeight);
-        if (!CWorld::GetIsLineOfSightClear(startPos, endPos, true, false, false, false, false, false, false))
-            return 1;
-    }
+    const float fHeight = vStart.z < vEnd.z ? vStart.z : vEnd.z;
+    CVector startPos = vStart;
+    CVector endPos = vEnd;
+    if (!CWorld::GetIsLineOfSightClear(CVector(startPos.x, startPos.y, fHeight), CVector(endPos.x, endPos.y, fHeight),
+                                       true, false, false, false, false, false, false))
+        return 1;
 
     CVector w = vEnd - vStart;
     const float l = w.Magnitude();
