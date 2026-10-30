@@ -87,11 +87,11 @@ float OS_GamepadAxis(unsigned int padId, unsigned int axisId)
     return lastGamepadAxis[padId][axisId];
 }
 
-// TODO: 4 bytes longer than the original: it keeps x in a register across the second track call and spills y, ours the other way
-// round (tried an early return, a result variable, &/* instead of &&).
+// The condition's columns (131:6, then the && at 131:48) put the gamepad type check first; clang still tests
+// touchId first.
 bool OS_GamepadTouchpad(unsigned int padId, unsigned int touchId, float *x, float *y)
 {
-    if (touchId < 2 && lastGamepadType[padId] == OSGT_XperiaPlay)
+    if (lastGamepadType[padId] == OSGT_XperiaPlay && touchId < 2)
     {
         int gamePadX, gamePadY;
         WarGamepad_GetGamepadTrack(padId, touchId, &gamePadX, &gamePadY);
@@ -99,7 +99,7 @@ bool OS_GamepadTouchpad(unsigned int padId, unsigned int touchId, float *x, floa
         *x = gamePadX;
         *y = gamePadY;
 
-        return *x != 0.0f && *y != 0.0f;
+        return (*x != 0 && *y != 0);
     }
     return false;
 }

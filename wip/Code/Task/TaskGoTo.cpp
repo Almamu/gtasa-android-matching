@@ -1,14 +1,12 @@
-// Not matching yet: 373 of the 383 functions in the compiled draft match (the whole unit is drafted, function
-// order and statics as in the original). Different sizes: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
-// register allocation round the route loops), CTaskComplexFollowNodeRoute::ComputePathNodes (1384/1408, the node loop
-// vectorises x/y). Same size, own differences: CTaskSimpleGoToPoint::ProcessPed (the vTarget/vPedPos loads come out
-// in the other registers), CTaskComplexGoToPointAiming::ControlSubTask (one fadd's operand order),
-// CTaskComplexFollowPointRoute::CreateSubTask (m_iMode == 3 || == 2 folded into a range check),
-// CTaskComplexWander::CreateNextSubTask (one block placed after the sequence block), CTaskComplexWander::UpdateDir
-// (iMin's compare), CTaskComplexWanderStandard::LookForChatPartners (one zero set later),
-// CTaskComplexFollowPatrolRoute::CreateFirstSubTask (this/pointer registers swapped),
-// CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares). Each has a TODO note. The late D1/D2
-// of ~CTaskComplexWander and ~CTaskComplexGoToPointAiming come out in the other order.
+// Not matching yet: 374 of the 383 functions in the compiled draft match (the whole unit is drafted, function
+// order and statics as in the original). Different size: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
+// register allocation round the route loops). Same size, own differences: CTaskSimpleGoToPoint::ProcessPed (the
+// vTarget/vPedPos loads come out in the other registers), CTaskComplexWander::CreateNextSubTask (one block placed
+// after the sequence block), CTaskComplexWander::UpdateDir (iMin's compare), CTaskComplexWanderStandard::
+// LookForChatPartners (one zero set later), CTaskComplexFollowPatrolRoute::CreateFirstSubTask (this/pointer registers
+// swapped), CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares). Each has a TODO note.
+// CTaskComplexFollowNodeRouteShooting's ControlSubTask and CreateFirstSubTask only differ in their branches to
+// functions of this unit (CreateFirstSubTask above is 8 bytes long).
 #include "TaskGoTo.h"
 #include "TaskBasic.h"
 #include "TaskCar.h"
@@ -644,8 +642,6 @@ CTask *CTaskComplexGoToPointAiming::CreateSubTask(const int iSubTaskType) const
     return pSubTask;
 }
 
-// TODO: same size; vecGunStrafe.MagnitudeSqr()'s fadd comes out as y*y + x*x (tried: the compare reversed, y negated
-// separately or with -1.0f *, the sum written out)
 CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed)
 {
     CTask *pReturnTask = m_pSubTask;
@@ -682,9 +678,9 @@ CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed)
             CVector2D vecGunStrafe;
             vecGunStrafe.x = DotProduct(vecToTarget, pPed->m_pMat->GetRight());
             vecGunStrafe.y = -DotProduct(vecToTarget, pPed->m_pMat->GetForward());
-            float fStrafeRange = m_fMoveTargetRadius;
-            if (vecGunStrafe.MagnitudeSqr() > fStrafeRange * fStrafeRange)
-                vecGunStrafe /= CMaths::Sqrt(vecGunStrafe.MagnitudeSqr());
+            float fStrafeRange = vecGunStrafe.MagnitudeSqr();
+            if (fStrafeRange > m_fMoveTargetRadius * m_fMoveTargetRadius)
+                vecGunStrafe /= CMaths::Sqrt(fStrafeRange);
             else
                 vecGunStrafe = CVector2D(0.0f, 0.0f);
             ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack())->ControlGunMove(&vecGunStrafe);
@@ -900,7 +896,6 @@ int CTaskComplexFollowPointRoute::GetSubTaskType()
     return iSubTaskType;
 }
 
-// TODO: same size; the mode test below
 CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType, CPed *pPed)
 {
     CTask *p = NULL;
@@ -909,34 +904,31 @@ CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType, CPed *pP
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
         p = new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false);
         break;
+    case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
+        p = new CTaskSimpleGoToPoint(m_iMoveState, m_pRoute->Get(m_iProgress), CTaskSimpleGoTo::ms_fTargetRadius, false,
+                                     m_bMustOvershootTarget);
+        break;
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE:
         p = new CTaskSimpleGoToPointFine(CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState),
                                          m_pRoute->Get(m_iProgress), 0.5f, NULL);
         if (m_bSlowingDown && m_pSubTask && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
             ((CTaskSimpleGoTo *)p)->SetTargetSideFlags(((CTaskSimpleGoTo *)m_pSubTask)->GetTargetSideFlags());
         break;
-    case CTaskTypes::TASK_NONE:
-        p = new CTaskSimpleNone();
-        break;
-    case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        p = new CTaskSimpleStandStill(CTaskSimpleStandStill::ms_iStandStillTime, false, false, 8.0f);
-        break;
-    case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
-        p = new CTaskSimpleGoToPoint(m_iMoveState, m_pRoute->Get(m_iProgress), CTaskSimpleGoTo::ms_fTargetRadius, false,
-                                     m_bMustOvershootTarget);
-        break;
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
     {
-        // TODO: the original tests m_iMode against 3 then 2 (cmp, cmpne), ours folds them into a range check (also
-        // as a switch, either case order, or as if/else-if chains)
-        float fSlowDownDistance;
-        if (m_iMode == 3 || m_iMode == 2)
-            fSlowDownDistance = 0.0f;
-        else
+        float fSlowDownDistance = m_fSlowDownDistance;
+        switch (m_iMode)
         {
-            fSlowDownDistance = m_fSlowDownDistance;
-            if (m_iMode == 1 && m_iRouteTraversals == 0)
+        case 1:
+            if (m_iRouteTraversals == 0)
                 fSlowDownDistance = 0.0f;
+            break;
+        case 2:
+            fSlowDownDistance = 0.0f;
+            break;
+        case 3:
+            fSlowDownDistance = 0.0f;
+            break;
         }
         bool bStopExactly = false;
         if (GetParent() && GetParent()->GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR)
@@ -945,6 +937,12 @@ CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType, CPed *pP
                                                    fSlowDownDistance, false, bStopExactly);
         break;
     }
+    case CTaskTypes::TASK_NONE:
+        p = new CTaskSimpleNone();
+        break;
+    case CTaskTypes::TASK_SIMPLE_STAND_STILL:
+        p = new CTaskSimpleStandStill(CTaskSimpleStandStill::ms_iStandStillTime, false, false, 8.0f);
+        break;
     }
     return p;
 }
@@ -1019,6 +1017,16 @@ int CTaskComplexFollowPointRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
     return iSubTaskType;
 }
 
+// TODO: 580 bytes against 572, register allocation only (the original keeps vPos in r11 and spills N and this round
+// the first loop, ours keeps N in r11). Codegen from this draft's own optimised IR (emitted as text, which drops
+// the use-list order, then compiled with -disable-llvm-passes) matches: the difference is the use-list order of the
+// first loop's induction variable (its i + 1 must not be the newest use, which LoopRotate makes it when the
+// increment's use is older than the Get(i0)/Get(i1) GEPs instcombine creates after inlining). Tried: i1 as
+// i + 1 == N ? 0 : i + 1 and variants, Get(i) for v0, direct m_routePoints indexing, ++i, N > i. i1 is (i + 1) % N:
+// the original's compare and select for it have no line (indvars' remainder elimination creates them unlocated).
+// The original reloads FLT_MAX for the second loop: `fMinDist = FLT_MAX;` before `if (iBestProgress == -1)` lines
+// that loop up with the original's but makes the function 584 bytes (and the functions after it that branch into
+// this unit lose their offsets), so it isn't in.
 CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
 {
     m_bNewRoute = false;
@@ -1029,11 +1037,10 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
         m_SpeedDecreaseAmt = 0.0f;
         m_SpeedIncreaseAmt = 0.0f;
     }
-    int iSubTaskType;
     if (m_pRoute->GetSize() == 0)
-        iSubTaskType = CTaskTypes::TASK_NONE;
+        return CreateSubTask(CTaskTypes::TASK_NONE, pPed);
     else if (pPed->m_nPedFlags.bInVehicle)
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_LEAVE_CAR;
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
     else
     {
         if (m_iMode != 0)
@@ -1046,7 +1053,7 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
             for (i = 0; i < N; i++)
             {
                 const int i0 = i;
-                const int i1 = i + 1 == N ? 0 : i + 1;
+                const int i1 = (i + 1) % N;
                 const CVector &v0 = m_pRoute->Get(i0);
                 const CVector &v1 = m_pRoute->Get(i1);
                 CVector w;
@@ -1070,9 +1077,6 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
                     }
                 }
             }
-            // TODO: the original reloads FLT_MAX for this loop's compare where ours keeps fMinDist (580 against 572;
-            // resetting fMinDist here gives 584, early returns for the first two cases too); the rest is register
-            // allocation (the original spills N and this round the loop)
             if (iBestProgress == -1)
             {
                 for (i = 0; i < N; i++)
@@ -1089,11 +1093,11 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
             }
             m_iProgress = iBestProgress;
         }
-        iSubTaskType = GetSubTaskType();
+        int iSubTaskType = GetSubTaskType();
         if (m_bUseBlending)
             iSubTaskType = CalcGoToTaskType(pPed, iSubTaskType);
+        return CreateSubTask(iSubTaskType, pPed);
     }
-    return CreateSubTask(iSubTaskType, pPed);
 }
 
 float CTaskComplexFollowPointRoute::CalcBlendRatio(CPed *ped, bool slowing)
@@ -1621,9 +1625,10 @@ bool CTaskComplexFollowNodeRoute::CanGoStraightThere(const CPed &ped, const CVec
     return CPedGeometryAnalyser::IsWanderPathClear(vStart, vTarget, m_fFollowNodeThresholdHeightChange, 4) == 4;
 }
 
-// TODO: 1384 bytes against 1408 (the loop's Node is a copy, as in the DWARF). The node loop (line 2835) differs: the original loads each node's coordinates
-// as three scalars and reloads vPos.y/z from the stack after storing them, ours vectorises x/y (an extra d10 and
-// stack slot shift every frame offset). The rest follows the line table.
+// Matches with CPathNode::GetCoors(CVector &) written as one assignment from a temporary CVector (pathfind.h).
+// In the original the node loop's vPos.z += 1.0f and CanGoStraightThere run even when the node is empty or its
+// region isn't loaded (vPos is then uninitialised), and the first test is one condition (dz, size and flag), not
+// nested ifs: the line table has both.
 void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
 {
     int i;
@@ -1640,26 +1645,23 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
         m_startNode = EmptyNodeAddress;
     }
     const float dz = CMaths::Abs(pPed->GetPosition().z - m_vTarget.z);
-    if (dz < m_fFollowNodeThresholdHeightChange)
+    if (dz < m_fFollowNodeThresholdHeightChange && m_pNodeRoute->GetSize() > 0 && !m_bKeepNodesHeadingAwayFromTarget)
     {
-        if (m_pNodeRoute->GetSize() > 0 && !m_bKeepNodesHeadingAwayFromTarget)
+        const CNodeAddress &Node = m_pNodeRoute->Get(0);
+        CVector vPos;
+        if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
         {
-            const CNodeAddress &Node = m_pNodeRoute->Get(0);
-            CVector vPos;
-            if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
-            {
-                CVector v1;
-                v1.FromSubtract(m_vTarget, pPed->GetPosition());
-                v1.z = 0.0f;
-                ThePaths.FindNodePointer(Node)->GetCoors(vPos);
-                CVector v2;
-                v2.FromSubtract(m_vTarget, vPos);
-                v2.z = 0.0f;
-                const float f1 = v1.Magnitude();
-                const float f2 = v2.Magnitude();
-                if (f2 > f1 + 3.0f)
-                    m_pNodeRoute->SetSize(0);
-            }
+            CVector v1;
+            v1.FromSubtract(m_vTarget, pPed->GetPosition());
+            v1.z = 0.0f;
+            ThePaths.FindNodePointer(Node)->GetCoors(vPos);
+            CVector v2;
+            v2.FromSubtract(m_vTarget, vPos);
+            v2.z = 0.0f;
+            const float f1 = v1.Magnitude();
+            const float f2 = v2.Magnitude();
+            if (f2 > f1 + 3.0f)
+                m_pNodeRoute->SetSize(0);
         }
     }
     else if (m_pNodeRoute->GetSize() > 0 && !m_bKeepNodesHeadingAwayFromTarget)
@@ -1688,15 +1690,13 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed)
             CNodeAddress Node = m_pNodeRoute->Get(i);
             CVector vPos;
             if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
-            {
                 ThePaths.FindNodePointer(Node)->GetCoors(vPos);
-                vPos.z += 1.0f;
-                if (CanGoStraightThere(*pPed, vPos, m_vTarget,
-                                       pPed->GetPedIntelligence()->GetFollowNodeThresholdDistance()))
-                {
-                    m_pNodeRoute->SetSize(i + 1);
-                    break;
-                }
+            vPos.z += 1.0f;
+            if (CanGoStraightThere(*pPed, vPos, m_vTarget,
+                                   pPed->GetPedIntelligence()->GetFollowNodeThresholdDistance()))
+            {
+                m_pNodeRoute->SetSize(i + 1);
+                break;
             }
         }
     }
@@ -2086,7 +2086,10 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed)
         CNodeAddress nextNode = m_NextNode;
         UpdatePathNodes(pPed, iDir, lastNode, nextNode, iNewDir);
         const uint8 iMax = iNewDir > m_iDir ? iNewDir : m_iDir;
-        // TODO: the original tests m_iDir >= iNewDir here (movhs); every spelling tried folds or flips it
+        // TODO: the original tests m_iDir >= iNewDir here (movhs); every spelling tried folds or flips it (all 64
+        // pairings of the 8 ternary spellings of iMax and iMin: InstCombine turns a uge test into ult with the arms
+        // swapped and EarlyCSE then merges it with iMax's test, or the backend reuses iMax's flags). The line table
+        // has iNewDir at 3409:23, m_iDir at 3409:31 and both tests at col 22, so the condition starts with a `(`.
         const uint8 iMin = m_iDir > iNewDir ? iNewDir : m_iDir;
         const uint8 iDiff = (8 - iMin + iMax) % 8;
         if (iDiff < 4)
@@ -2627,7 +2630,9 @@ void CTaskComplexWanderStandard::ScanForEffects(CPed *pPed)
 }
 
 // TODO: same size; the original sets the shared zero (result register, line-of-sight flags) right after IsVeryBusy
-// (its return reuses it), ours only before LaRiotsActiveHere. The condition's CFG doesn't change it.
+// (its return reuses it), ours only before LaRiotsActiveHere. The condition's CFG doesn't change it (also tried: the
+// speed test as its own if, the result through a bFound flag and break). In the original IsVeryBusy's branch goes
+// straight to the return (r4 already 0) while the speed test's goes to the loop exit's "r4 = 0"; ours sends both there.
 bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
 {
     if (!g_surfaceInfos.IsPavement(pPed->m_LastMaterialToHaveBeenStandingOn))
@@ -3141,7 +3146,10 @@ CTaskComplexGoToPointAnyMeans::~CTaskComplexGoToPointAnyMeans()
 }
 
 // TODO: same size; the original keeps a branch for the GO_TO_POINT_AND_STAND_STILL/FOLLOW_NODE_ROUTE compares where
-// ours if-converts them (itt ne).
+// ours if-converts them (itt ne). Merged case labels, either order, or a default setting TASK_NONE don't change it.
+// The DWARF has a local CTask *pNextSubTask (line 5402) and no iSubTaskType: the original likely assigns
+// pNextSubTask = CreateSubTask(...) in each case (the calls sunk into the one at 5430:18; the NULL return is the
+// function's last line, 5444), but that form (four case orders, ternary arguments) comes out 130-142 bytes.
 CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed)
 {
     int iSubTaskType;
