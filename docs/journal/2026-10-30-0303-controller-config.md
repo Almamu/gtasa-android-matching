@@ -5,7 +5,8 @@
 - `Code/Core/ControllerConfig.cpp` moved from `wip/` to `src/`: 57 of 58 functions match. The 58th,
   `CControllerConfigManager::AffectPadFromKeyBoard`, is the original's size and is taken from the original
   (`config/nonmatching.csv`). This closes chunk #123. `make` is identical.
-- No FAKEMATCH. Each fix follows the DWARF or the line table, or changes only an order the binary doesn't record:
+- One FAKEMATCH: `GetActionType`'s case-group order (cleanup issue #678). The other fixes follow the DWARF or the
+  line table, or change only an order the binary doesn't record:
   - `LoadSettings`: the draft returned the wrong value. The original returns `true` when the file is missing,
     invalid or older than version 8, and `false` only when an action number doesn't match. The body now sits in
     `if (FileIsValid) { ... if (SettingsVersionNumber >= 8) { ... } }` with one `return true;` at the end.

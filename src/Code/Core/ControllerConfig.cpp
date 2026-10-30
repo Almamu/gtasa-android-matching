@@ -783,6 +783,8 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(RwInt32 ButtonP
                 break;
             }
 
+            // The face-button switches count down like the first switch (whose lines go 16 to 5); only the else
+            // switch's order shows in the code: case 1 has to be last, or the early exits branch to another return.
             if (AllValidWinJoys.JoyStickNum[0].wVendorID == 0x3427 &&
                 AllValidWinJoys.JoyStickNum[0].wProductID == 0x1190)
             {
@@ -1319,6 +1321,8 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPre
                 break;
             }
 
+            // The face-button switches count down like the first switch (whose lines go 16 to 5); only the else
+            // switch's order shows in the code: case 1 has to be last, or the early exits branch to another return.
             if (AllValidWinJoys.JoyStickNum[0].wVendorID == 0x3427 &&
                 AllValidWinJoys.JoyStickNum[0].wProductID == 0x1190)
             {
@@ -1861,6 +1865,9 @@ bool CControllerConfigManager::GetIsKeyBlank(RwInt32 KeyToBeChecked, eController
 
 eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
 {
+    // FAKEMATCH: the case groups' order was picked for the literal pool of DeleteMatchingActionInitiators, which
+    // inlines this switch (5 of 120 orders match; IN_CAR_THIRD_PERSON can go anywhere); the out-of-line copy is a
+    // lookup table, so nothing in the binary confirms the order (#678).
     switch (Action)
     {
     case CAMERA_CHANGE_VIEW_ALL_SITUATIONS:
