@@ -1,10 +1,3 @@
-// Work in progress: 1 of 2 functions match (RtTileDefaultArchive). Left:
-// - RtTileRender (with _tkTileRender and _tkImageTileSetUpGlobals inlined): ours is 1288 bytes, the original 1292;
-//   the code is the same up to register allocation. The original keeps rwProjection in r11 through the tile loops
-//   and reloads tileCamera from its spill slot, ours does the opposite; and the original jump-threads the
-//   rasWidth/rasHeight failure past the `if (tileCamera)` test before RwCameraDestroy (two `ldr r0, [sp, #0x28]`
-//   at the end), which LazyValueInfo only allows if RwCameraCreate's call isn't in the block that dereferences
-//   tileCamera. No source shape tried splits that block.
 #include "../../include/mbr/rttilerd.h"
 #include <string.h>
 #include "../../src/baframe.h"
@@ -16,7 +9,6 @@
 #include "../../src/plcore/batypes.h"
 
 // HEADER-TEMP: RenderWare's camera macros, for src/bacamera.h
-#define RwCameraSetZRaster(_camera, _zRaster) (((_camera)->zBuffer = (_zRaster)), (_camera))
 #define RwCameraGetProjection(_camera) ((_camera)->projectionType)
 #define RwCameraGetViewWindow(_camera) (&((_camera)->viewWindow))
 #define RwCameraGetViewOffset(_camera) (&((_camera)->viewOffset))
@@ -67,7 +59,6 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
     stride = ((iWidth * 24) + 7) / 8;
     stride = (stride + 1) & ~1;
 
-    header.magic = 0x59a66a95;
     header.width = iWidth;
     header.height = iHeight;
     header.bitsPerPixel = 24;
@@ -76,12 +67,15 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
     header.mapType = 1;
     header.mapLength = 0;
 
-    for (i = (RwInt32)(sizeof(header) / sizeof(RwUInt32)) - 1; i >= 0; i--)
+    // The magic number isn't swapped: it's set after the loop (line 236 against the swap's 230), already big-endian
+    for (i = 1; i < (RwInt32)(sizeof(header) / sizeof(RwUInt32)); i++)
     {
         RwUInt32 value = ((RwUInt32 *)&header)[i];
 
         ((RwUInt32 *)&header)[i] = (value >> 24) | ((value >> 8) & 0xff00) | ((value << 8) & 0xff0000) | (value << 24);
     }
+
+    header.magic = 0x956aa659;
 
     tkGlobals->imageWidth = iWidth;
     tkGlobals->imageHeight = iHeight;
@@ -102,7 +96,8 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
 
         tkGlobals->imageBuffer = (RwInt32 *)RwMalloc(tkGlobals->imageBufferSize, 0);
 
-        memset(tkGlobals->imageBuffer, 0, tkGlobals->imageBufferSize);
+        // The original clears it with __aeabi_memclr, not memclr4: the pointer has lost RwInt32's alignment
+        memset((void *)tkGlobals->imageBuffer, 0, tkGlobals->imageBufferSize);
     }
     else
     {
@@ -136,6 +131,10 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
     void *usePData;
 
     result = NULL;
+    subRaster = NULL;
+    subZRaster = NULL;
+    imageTile = NULL;
+    newFrame = NULL;
 
     if ((tHeight <= 0) || (tWidth <= 0) || (iHeight <= 0) || (iWidth <= 0) || (iWidth < tWidth))
         return NULL;
@@ -146,29 +145,35 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
     if (((iWidth % tWidth) > 0) || ((iHeight % tHeight) > 0))
         return NULL;
 
+    tkGlobals.tileRenderType = tileRenderType;
+    tkGlobals.imageStream = NULL;
+    tkGlobals.imageBuffer = NULL;
+
+    tileCamera = RwCameraCreate();
+
+    rwProjection = RwCameraGetProjection(camera);
+
+    camRaster = RwCameraGetRaster(camera);
+    camZRaster = RwCameraGetZRaster(camera);
+
+    oldFrame = RwCameraGetFrame(camera);
+    oldLTM = RwFrameGetLTM(oldFrame);
+
+    oldView = RwCameraGetViewOffset(camera);
+    oldOffset.x = oldView->x;
+    oldOffset.y = oldView->y;
+
+    oldView = RwCameraGetViewWindow(camera);
+    oldWindow.x = oldView->x;
+    oldWindow.y = oldView->y;
+
+    // FAKEMATCH (#707): the line table has the code from here on one indent deeper (lines 365 on, against 343-359)
+    // after five lines without code, and the original jump-threads the rasWidth/rasHeight failure past
+    // `if (tileCamera)`, which LazyValueInfo only does if RwCameraCreate's call and the first dereference of
+    // tileCamera are in different blocks: so an `if` on something the compiler proves true. Which condition is a
+    // guess (camera was checked above; `tkGlobals.tileRenderType == rtTILERENDERSCALE` gives the same code).
+    if (camera)
     {
-        tkGlobals.tileRenderType = tileRenderType;
-        tkGlobals.imageStream = NULL;
-        tkGlobals.imageBuffer = NULL;
-
-        tileCamera = RwCameraCreate();
-
-        rwProjection = RwCameraGetProjection(camera);
-
-        camRaster = RwCameraGetRaster(camera);
-        camZRaster = RwCameraGetZRaster(camera);
-
-        oldFrame = RwCameraGetFrame(camera);
-        oldLTM = RwFrameGetLTM(oldFrame);
-
-        oldView = RwCameraGetViewOffset(camera);
-        oldOffset.x = oldView->x;
-        oldOffset.y = oldView->y;
-
-        oldView = RwCameraGetViewWindow(camera);
-        oldWindow.x = oldView->x;
-        oldWindow.y = oldView->y;
-
         tileCamera->beginUpdate = camera->beginUpdate;
         tileCamera->endUpdate = camera->endUpdate;
 
@@ -251,10 +256,10 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
 
                             RwCameraSetViewWindow(tileCamera, &newWindow);
 
-                            tmpWindow = newWindow;
+                            tmpWindow.y = newWindow.y;
 
-                            newWindow.x = tmpWindow.x * 2.0f;
-                            newWindow.y = tmpWindow.y * 2.0f;
+                            newWindow.x *= 2.0f;
+                            newWindow.y *= 2.0f;
 
                             if ((archiveCallBack == RtTileDefaultArchive) && pData)
                             {
@@ -268,14 +273,14 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
 
                             result = camera;
 
-                            imageYProgress = -(oldWindow.y - newWindow.y * 0.5f);
-                            invTileScaleY = oldWindow.y;
+                            newOffset.y = -(oldWindow.y - (newWindow.y * 0.5f));
+                            imageYProgress = oldWindow.y;
 
                             for (nY = 0; nY < tileScaleY; nY++)
                             {
                                 tmpWindow.x = newWindow.x * 0.5f;
-                                invTileScaleX = oldWindow.x;
-                                imageXProgress = oldWindow.x - tmpWindow.x;
+                                imageXProgress = oldWindow.x;
+                                newOffset.x = oldWindow.x - tmpWindow.x;
 
                                 for (nX = 0; nX < tileScaleX; nX++)
                                 {
@@ -284,18 +289,18 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
                                         RwV2d tmpV2d;
                                         RwV3d tmpV3d;
 
-                                        RwV3dScale(&tmpV3d, &oldLTM->right, imageXProgress);
+                                        RwV3dScale(&tmpV3d, &oldLTM->right, newOffset.x);
                                         RwV3dAdd(&newMatrix->pos, &tmpV3d, &oldLTM->pos);
 
-                                        RwV3dScale(&tmpV3d, &oldLTM->up, -imageYProgress);
+                                        RwV3dScale(&tmpV3d, &oldLTM->up, -newOffset.y);
                                         RwV3dAdd(&newMatrix->pos, &newMatrix->pos, &tmpV3d);
 
                                         RwMatrixOptimize(newMatrix, NULL);
 
                                         if (rwProjection == rwPERSPECTIVE)
                                         {
-                                            tmpV2d.x = oldOffset.x + imageXProgress;
-                                            tmpV2d.y = oldOffset.y + imageYProgress;
+                                            tmpV2d.x = oldOffset.x + newOffset.x;
+                                            tmpV2d.y = oldOffset.y + newOffset.y;
 
                                             RwCameraSetViewOffset(tileCamera, &tmpV2d);
                                         }
@@ -321,45 +326,44 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
                                         break;
                                     }
 
-                                    invTileScaleX -= newWindow.x * 0.5f;
+                                    imageXProgress -= (newWindow.x * 0.5f);
                                     tmpWindow.x = newWindow.x * 0.5f;
-                                    tmpWindow.x = (invTileScaleX < tmpWindow.x) ? invTileScaleX : tmpWindow.x;
+                                    tmpWindow.x = (imageXProgress < tmpWindow.x) ? imageXProgress : tmpWindow.x;
 
-                                    imageXProgress -= newWindow.x;
+                                    newOffset.x -= newWindow.x;
                                 }
 
                                 if (!result)
                                     break;
 
-                                invTileScaleY -= newWindow.y * 0.5f;
+                                imageYProgress -= (newWindow.y * 0.5f);
                                 tmpWindow.y = newWindow.y * 0.5f;
-                                tmpWindow.y = (invTileScaleY < tmpWindow.y) ? invTileScaleY : tmpWindow.y;
+                                tmpWindow.y = (imageYProgress < tmpWindow.y) ? imageYProgress : tmpWindow.y;
 
-                                imageYProgress += newWindow.y;
+                                newOffset.y += newWindow.y;
                             }
-
-                            RwFrameDestroy(newFrame);
                         }
                     }
-
-                    RwImageDestroy(imageTile);
                 }
-
-                RwRasterDestroy(subRaster);
             }
-
-            if (subZRaster)
-                RwRasterDestroy(subZRaster);
         }
-
-        if (tileCamera)
-            RwCameraDestroy(tileCamera);
-
-        if (tkGlobals.imageStream)
-            RwStreamClose(tkGlobals.imageStream, NULL);
-        if (tkGlobals.imageBuffer)
-            RwFree(tkGlobals.imageBuffer);
     }
+
+    if (newFrame)
+        RwFrameDestroy(newFrame);
+    if (imageTile)
+        RwImageDestroy(imageTile);
+    if (subRaster)
+        RwRasterDestroy(subRaster);
+    if (subZRaster)
+        RwRasterDestroy(subZRaster);
+    if (tileCamera)
+        RwCameraDestroy(tileCamera);
+
+    if (tkGlobals.imageStream)
+        RwStreamClose(tkGlobals.imageStream, NULL);
+    if (tkGlobals.imageBuffer)
+        RwFree(tkGlobals.imageBuffer);
 
     return result;
 }
@@ -435,7 +439,7 @@ RwImage *RtTileDefaultArchive(RwImage *image, RwInt32 x, RwInt32 y, void *pData)
         {
             RwStreamWrite(tkGlobals->imageStream, tkGlobals->imageBuffer, tkGlobals->imageBufferSize);
 
-            memset(tkGlobals->imageBuffer, 0, tkGlobals->imageBufferSize);
+            memset((void *)tkGlobals->imageBuffer, 0, tkGlobals->imageBufferSize);
         }
     }
 
