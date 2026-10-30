@@ -116,7 +116,7 @@ public:
     static uint32 GetCutsceneTimeInMilleseconds();
     static bool HasCutsceneFinished();
     static CObject *GetCutsceneObject(int32 i) { return ms_pCutsceneObjects[i]; }
-    static bool UsesLodMultiplier();
+    static bool UsesLodMultiplier() { return ms_useLodMultiplier; }
     static void AttachObjectToBone(CObject *pObject, CObject *pParent, int32 boneId);
     static void AttachObjectToFrame(CObject *pObject, CEntity *pParent, const char *pName);
     static void AttachObjectToParent(CObject *pObject, CEntity *pParent);

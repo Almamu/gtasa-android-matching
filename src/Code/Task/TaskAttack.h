@@ -295,7 +295,7 @@ public:
     CWeaponInfo *GetWeaponInfo() { return m_pWeaponInfo; }
     int8 GetCurrentCommand() const { return m_nLastCommand; }
     bool GetDoneFiring() const;
-    bool GetIsFiring() const;
+    bool GetIsFiring() const { return m_nLastCommand == 2 || m_nLastCommand == 3; }
     bool GetIsAiming() const;
     // the body is from its inlined copies (CPlayerPed::ProcessWeaponSwitch); command 4 has no name in the DWARF
     bool GetIsReloading() const { return m_nLastCommand == 4 && m_pAnim; }
@@ -997,7 +997,11 @@ public:
     static void FinishAnimGangDriveByCB(CAnimBlendAssociation *pAnim, void *pData);
     const CEntity *GetTargetEntity() const { return m_pTargetEntity; }
     void SetFromScriptCommand(const bool b) { m_bFromScriptCommand = b; }
-    void SetUpForCameraFire(CWeaponInfo *pWeaponInfo, int8 nShootDirn);
+    void SetUpForCameraFire(CWeaponInfo *pWeaponInfo, int8 nShootDirn)
+    {
+        m_pWeaponInfo = pWeaponInfo;
+        m_nFakeShootDirn = nShootDirn;
+    }
     void FireGun(CPed *pPed);
     virtual void Serialize()  // vtable 8
     {

@@ -235,3 +235,6 @@ protected:
 public:
     static bool CameraToIgnoreThisObject(CEntity *pObject);
 };
+
+// World.cpp (C linkage, unmangled in the original)
+extern "C" CColPoint gaTempSphereColPoints[32];
