@@ -52,6 +52,7 @@ class CColPoint
     friend class CVehicle;
     // CCarCtrl::DragCarToPoint reads m_vecPosition directly (no inlined accessor in its DWARF)
     friend class CCarCtrl;
+    friend class CAutomobile;
     // CCamera::CalculateGroundHeight reads m_vecPosition directly (no inlined accessor in its DWARF)
     friend class CCamera;
     CVector m_vecPosition;

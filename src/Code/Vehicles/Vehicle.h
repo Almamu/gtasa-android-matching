@@ -86,6 +86,16 @@ enum eOrdnanceType
     ORDNANCE_TYPE_SECONDARY,
 };
 
+// who created the vehicle (anonymous in the DWARF, Vehicle.h:109)
+enum
+{
+    UNUSED_VEHICLE,
+    RANDOM_VEHICLE,
+    MISSION_VEHICLE,
+    PARKED_VEHICLE,
+    PERMANENT_VEHICLE,
+};
+
 class CRideAnimData
 {
 public:

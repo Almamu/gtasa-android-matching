@@ -24,6 +24,12 @@ The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`); 
 same release. Both should be the same compiler build, so code generation should be identical. That's an assumption
 until the first functions match.
 
+**One known host difference (unconfirmed which `qsort` exactly):** LLVM's `array_pod_sort` calls the host C library's
+`qsort`, which is stable on glibc and not on Windows. Where records compare equal, the order differs, and it can change
+code: `CAutomobile::UpdateWheelMatrix` only matches with an MSVC-CRT-style `qsort` loaded into `ndk-clang`
+(`LD_PRELOAD`, `experiments/host-qsort/msqsort.c`); none of the 618 other `src/`/`wip/` units changed with it
+(2026-10-30). Not in `tools/cc.sh` yet. To confirm, compare against the Windows NDK r15c's `clang.exe` under wine.
+
 ## The PC version's compiler (phase 2)
 
 The PC version 1.0 executable was built with **Visual Studio .NET 2002 RTM**, with no service pack

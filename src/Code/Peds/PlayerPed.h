@@ -98,7 +98,7 @@ public:
     void SetPlayerMoveBlendRatio(CVector *pvecTarget);
     CPad *GetPadFromPlayer();
     Bool8 CanPlayerStartMission();
-    void SetDisablePlayerSprint(bool8 bSprintFlag);
+    void SetDisablePlayerSprint(bool8 bSprintFlag) { m_pPlayerData->m_bPlayerSprintDisabled = bSprintFlag; }
     CPed *FindPedToAttack();
     void ProcessGroupBehaviour(CPad *pPad);
     void ForceGroupToAlwaysFollow(bool bOn);

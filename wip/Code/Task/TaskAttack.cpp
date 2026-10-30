@@ -1,8 +1,7 @@
 // TaskAttack.cpp, first pass (chunk #165): most functions match; what's left:
 // - Not drafted: CTaskSimpleFight::ProcessPed, StartAnim, ChooseAttackPlayer, FightStrike, FightHitPed,
 //   FindTargetOnGround; CTaskSimpleUseGun::ProcessPed, AimGun; CTaskSimpleGunControl::ProcessPed;
-//   CTaskComplexReactToAttack::CreateFirstSubTask (CPad stick/d-pad tests); CTaskComplexKillPedOnFootArmed::
-//   CreateNextSubTask, ControlSubTask (it inlines ChangeFiringTask, ControlGunMove and CTaskSimpleDuck's
+//   CTaskComplexKillPedOnFootArmed::CreateNextSubTask, ControlSubTask (it inlines ChangeFiringTask, ControlGunMove and CTaskSimpleDuck's
 //   PassiveControlDuck).
 // - Drafted, not matching yet: each has a `// TODO:` or `// NONMATCHING:` line above it (mostly block layout and
 //   register allocation; DestroyCarMelee::CreateFirstSubTask only differs by the alignment padding before its
@@ -2202,13 +2201,55 @@ CTask *CTaskComplexReactToAttack::CreateNextSubTask(CPed *pPed)
     CTask *p = NULL;
     switch (m_pSubTask->GetTaskType())
     {
+    case CTaskTypes::TASK_SIMPLE_BE_HIT:
+    case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
+    case CTaskTypes::TASK_NONE:
+        p = CreateSubTask(CTaskTypes::TASK_FINISHED);
+        break;
     default:
         break;
     }
     return p;
 }
 
-// CREATEFIRST_RTA
+CTask *CTaskComplexReactToAttack::CreateFirstSubTask(CPed *pPed)
+{
+    m_bNewTarget = false;
+    CTask *pFirstSubTask = NULL;
+
+    if (pPed->IsPlayer() && m_eWeaponUsed >= WEAPONTYPE_DILDO1)
+    {
+        CPad *pPad = CPad::GetPad(0);
+        if (pPad->DisablePlayerControls == 0 &&
+            (pPad->GetTarget(false) || pPad->GetLeftStickX() || pPad->GetLeftStickY() || pPad->GetDPadUp() ||
+             pPad->GetDPadDown() || pPad->GetDPadLeft() || pPad->GetDPadRight()))
+            return CreateSubTask(CTaskTypes::TASK_NONE);
+    }
+
+    if (m_eHitZone == PED_SPHERE_CHEST)
+    {
+        if (pPed->m_nPedFlags.bCanBeShotInVehicle &&
+            (m_eWeaponUsed == WEAPONTYPE_SHOTGUN || m_eWeaponUsed == WEAPONTYPE_SPAS12_SHOTGUN ||
+             (m_eWeaponUsed == WEAPONTYPE_DESERT_EAGLE && !pPed->IsPlayer())))
+        {
+            CVector2D vec2DPedDist;
+            vec2DPedDist.x = m_pInflictor->GetPosition().x - pPed->GetPosition().x;
+            vec2DPedDist.y = m_pInflictor->GetPosition().y - pPed->GetPosition().y;
+            vec2DPedDist.Normalise();
+            pPed->SetIsStanding(false);
+            pPed->ApplyMoveForce(CVector(-5.0f * vec2DPedDist.x, -5.0f * vec2DPedDist.y, 5.0f));
+            pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP);
+        }
+        else if (m_eWeaponUsed <= WEAPONTYPE_KATANA && pPed->m_nHealth < 30.0f)
+            pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP);
+        else
+            pFirstSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_BE_HIT);
+    }
+    else
+        pFirstSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_BE_HIT);
+
+    return pFirstSubTask;
+}
 
 CTask *CTaskComplexReactToAttack::CreateSubTask(const int iSubTaskType)
 {

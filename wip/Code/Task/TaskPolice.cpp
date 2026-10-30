@@ -1555,25 +1555,24 @@ CTaskComplexCopInCar::~CTaskComplexCopInCar()
 
 bool CTaskComplexCopInCar::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
-    if (m_pSubTask == NULL)
-        return true;
-
-    // FAKEMATCH (#537): the DWARF has a bool local (ret) in a block; only an int compares the result with 1 after the
-    // pEvent test (cmp #1) as the original does
-    int ret = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
-    if (pEvent && ret == true)
+    if (m_pSubTask)
     {
-        if (pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed() &&
-            ((CEventDamage *)pEvent)->m_bWitnessedFirstHand && pPed->m_nPedFlags.bInVehicle &&
-            pPed->m_pMyVehicle == m_pCopVehicle && m_pCopVehicle && m_pCopVehicle->IsDriver(pPed) == true)
+        bool ret = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+        if (ret == true && pEvent)
         {
-            m_pCopVehicle->SetStatus(STATUS_ABANDONED);
-            m_pCopVehicle->AutoPilot.Mission = 0;
-            m_pCopVehicle->AutoPilot.CruiseSpeed = 0;
+            if (pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed() &&
+                ((CEventDamage *)pEvent)->m_bWitnessedFirstHand && pPed->m_nPedFlags.bInVehicle &&
+                pPed->m_pMyVehicle == m_pCopVehicle && m_pCopVehicle && m_pCopVehicle->IsDriver(pPed) == true)
+            {
+                m_pCopVehicle->SetStatus(STATUS_ABANDONED);
+                m_pCopVehicle->AutoPilot.Mission = 0;
+                m_pCopVehicle->AutoPilot.CruiseSpeed = 0;
+            }
+            return true;
         }
-        return true;
+        return ret;
     }
-    return ret;
+    return true;
 }
 
 CTask *CTaskComplexCopInCar::CreateFirstSubTask(CPed *pPed)
