@@ -11,3 +11,10 @@ be speculated, so it looks as if the source asks first.
 `CEventHandler::ComputeVehicleCollisionResponse` matched with `if (m_pPed->IsPlayer() == true && ...)` in the
 speed-above-threshold arm and `if (((m_pPed->IsPlayer() == true && ...) || !m_pPed->IsPlayer()) && ...)` in the
 `else if`: the first call of each is hoisted, the second one stays.
+
+The same goes for an assignment both arms start with, inlined getters and all. `CPlayerPed::DrawTriangleForMouseRecruitPed`
+(#160) computes the recruit's position plus 1 in z before the `GetPedType() == PEDTYPE_GANG1` test, but the DWARF
+puts that `GetPosition` (and its `operator+`) at a line inside the `if` body, and the original reloads the matrix
+pointer after the `cosf`/`sinf` calls in between, which ours, computing it once before the test, CSEs away. Writing
+`pos = m_pMouseLockOnRecruitPed->GetPosition() + CVector(0.0f, 0.0f, 1.0f);` at the start of both arms matched; the
+else arm's copy leaves no code, so the DWARF lists only one inlined `GetPosition`.
