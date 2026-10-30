@@ -1747,8 +1747,9 @@ def check(outdir, paths, emitter, jobs, partial=False):
         if ok and checks and not is_c:
             src2 = os.path.join(tmp, f"l{i}.cpp")
             with open(src2, "w") as f:
-                # libc++'s <math.h> first (it brings <type_traits>): the macros below would break its templates
-                f.write("#include <stddef.h>\n#include <math.h>\n"
+                # libc++'s <math.h> (it brings <type_traits>) and <new> first: the macros below would break their
+                # templates
+                f.write("#include <stddef.h>\n#include <math.h>\n#include <new>\n"
                         "#define private public\n#define protected public\n#define class struct\n")
                 f.write(f'#include "{os.path.abspath(os.path.join(outdir, path))}"\n')
                 f.write("\n".join(checks) + "\n")

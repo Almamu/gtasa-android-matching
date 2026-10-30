@@ -108,6 +108,7 @@ private:
     // not in the DWARF (friends never are): these read the private statics
     friend GxtChar *GetSavedGameDateAndTime(int SlotNumber);
     friend class C_PcSave;
+    friend class SaveSelectScreen;  // MobileMenu.cpp: SaveSelection::GetSaveName reads ms_Slots and ms_SlotFileName
     friend void Menu_ClearSlots();
     friend void Menu_PopulateSaves(bool ForceUpdate);
     static UInt32 ms_CheckSum;

@@ -86,7 +86,7 @@ public:
         MobileSettingType type;
         void Toggle();
         void Set(int32 with) { value = with; }
-        const char *GetValueName() const;
+        const char *GetValueName() const { return values[value - min]; }
     };
 private:
     static MobileSettings::Setting settings[37];
@@ -129,4 +129,39 @@ inline void MobileSettings::Toggle(MobileSetting setting)
 inline void MobileSettings::Set(MobileSetting setting, int32 with)
 {
     settings[setting].Set(with);
+}
+
+inline int32 MobileSettings::GetMin(MobileSetting setting)
+{
+    return settings[setting].min;
+}
+
+inline int32 MobileSettings::GetMax(MobileSetting setting)
+{
+    return settings[setting].max;
+}
+
+inline void MobileSettings::SetDefault(MobileSetting setting)
+{
+    settings[setting].value = settings[setting].defaultValue;
+}
+
+inline const char *MobileSettings::GetName(MobileSetting setting)
+{
+    return settings[setting].name;
+}
+
+inline MobileSettingType MobileSettings::GetType(MobileSetting setting)
+{
+    return settings[setting].type;
+}
+
+inline const char *MobileSettings::GetValueName(MobileSetting setting)
+{
+    return settings[setting].GetValueName();
+}
+
+inline bool MobileSettings::IsValid(MobileSetting setting)
+{
+    return settings[setting].value >= settings[setting].min && settings[setting].value <= settings[setting].max;
 }

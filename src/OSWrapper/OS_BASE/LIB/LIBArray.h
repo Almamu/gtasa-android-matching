@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <new>
 
 template <typename Type>
 struct OSArray
@@ -49,6 +50,17 @@ OSArray<Type>::OSArray()
 }
 
 template <typename Type>
+OSArray<Type>::OSArray(const OSArray<Type> &other)
+{
+    numAlloced = 0;
+    numEntries = 0;
+    dataPtr = NULL;
+    Reserve(other.numEntries);
+    for (unsigned int i = 0; i < other.numEntries; i++)
+        Add(other.dataPtr[i]);
+}
+
+template <typename Type>
 OSArray<Type>::~OSArray()
 {
     Dealloc();
@@ -58,7 +70,7 @@ template <typename Type>
 unsigned int OSArray<Type>::Add(const Type &Item)
 {
     CheckSize(numEntries + 1);
-    dataPtr[numEntries] = Item;
+    new (&dataPtr[numEntries]) Type(Item);
     numEntries++;
     return numEntries - 1;
 }
@@ -104,6 +116,14 @@ void OSArray<Type>::RemoveUnordered(unsigned int index)
 }
 
 template <typename Type>
+Type OSArray<Type>::Pop()
+{
+    Type item = dataPtr[numEntries - 1];
+    numEntries--;
+    return item;
+}
+
+template <typename Type>
 void OSArray<Type>::Clear()
 {
     for (unsigned int i = 0; i < numEntries; i++)
@@ -144,6 +164,12 @@ template <typename Type>
 Type &OSArray<Type>::operator[](unsigned int index)
 {
     return dataPtr[index];
+}
+
+template <typename Type>
+Type &OSArray<Type>::Last()
+{
+    return dataPtr[numEntries - 1];
 }
 
 template <typename Type>
