@@ -1,4 +1,4 @@
-// Work in progress: 30 of the unit's 37 functions match, plus the static initializer (specialfx.h's COLMISSION
+// Work in progress: 33 of the unit's 37 functions match, plus the static initializer (specialfx.h's COLMISSION
 // colours) and the CDecisionMakerTypes constructor it emits. Left:
 // - CTimeCycle::Initialise: the original's size; the original's literal pool has m_vBlueGrade's, m_vGreenGrade's and
 //   m_vRedGrade's GOT entries in that order where ours has them the other way round, which swaps two spill slots in
@@ -11,10 +11,7 @@
 // - CWeaponInfo::Initialise: the original's size; the original vectorises 0x1c-0x2b (m_animGroup to the fire offset's
 //   y) where ours vectorises from m_nFlags. The SLP vectoriser takes stores in windows of 16, so which stores share a
 //   window decides it (unconfirmed); tools/permuter.py found no order.
-// - CAnimManager::ReadAnimAssociationDefinitions: the original's size; only the order of the two zero moves for
-//   loadingAnims and pDef differs.
-// - CPopulation::LoadPedGroups: the original's size; only the order of `end = 0` and the line terminator store.
-// - CPopulation::LoadCarGroups: 456 bytes against 476; registers and the hoisting of the group table pointer differ.
+
 #include "Game.h"
 #include "Camera.h"
 #include "fileMgr.h"
@@ -2014,7 +2011,8 @@ void CAnimManager::ReadAnimAssociationDefinitions()
     CFileMgr::SetDir("");
     fid = CFileMgr::OpenFile("DATA\\ANIMGRP.DAT", "rb");
 
-    for (pLine = CFileLoader::LoadLine(fid); pLine; pLine = CFileLoader::LoadLine(fid))
+    int32 j;
+    while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
     {
         if (*pLine == '#' || *pLine == '\0')
             continue;
@@ -2308,8 +2306,8 @@ void CPopulation::LoadPedGroups()
     u_native fd;
     char line[1024];
     char modelname[256];
-    int32 start, end;
-    int32 pedgrp, pedsingroup, i;
+    int32 end, start;
+    int32 pedgrp, i, pedsingroup;
     CBaseModelInfo *pModelInfo;
 
     CFileMgr::ChangeDir("\\DATA\\");
@@ -2373,7 +2371,6 @@ void CPopulation::LoadPedGroups()
 
 void CPopulation::LoadCarGroups()
 {
-    u_native fd;
     char line[1024];
     char modelname[256];
     int32 start, end;
@@ -2381,14 +2378,12 @@ void CPopulation::LoadCarGroups()
     CBaseModelInfo *pModelInfo;
 
     CFileMgr::ChangeDir("\\DATA\\");
-    fd = CFileMgr::OpenFile("CARGRP.DAT", "r");
+    u_native fd = CFileMgr::OpenFile("CARGRP.DAT", "r");
     CFileMgr::ChangeDir("\\");
 
     cargrp = 0;
     while (CFileMgr::ReadLine(fd, line, sizeof(line)) == true)
     {
-        bool bIsAGroup = false;
-
         for (i = 0; line[i] != '\n'; i++)
         {
             if (line[i] == ',' || line[i] == '\r')
@@ -2424,10 +2419,9 @@ void CPopulation::LoadCarGroups()
                 SetCarGroupCar(cargrp, carsingroup, MI);
                 carsingroup++;
             }
-            bIsAGroup = true;
         }
 
-        if (bIsAGroup)
+        if (carsingroup > 0)
         {
             SetNumCarsInGroup(cargrp, carsingroup);
             for (i = carsingroup; i < 23; i++)
