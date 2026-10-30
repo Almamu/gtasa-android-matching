@@ -26,3 +26,8 @@ All 14 earlier emitted symbols still match, including aliases and compiler-gener
 (602/602 bytes in funcdiff). Render stays in wip/; a source-based complete WeaponEffects relink
 has not been established. Next: compare that flight-sprite region, use the DWARF declaration and
 line order to identify the remaining shape difference, then verify the full unit before promotion.
+
+Validation: full make relink remains byte-identical, changed-file formatting passes, and the
+draft-regression comparison against the upstream-main baseline passes with 7205 matching symbols,
+zero gained/lost and zero regressions. All sources/headers/config/tools outside this draft are unchanged.
+The local Nix-specific verify-pr sandbox was not run in the Ubuntu tool environment.
