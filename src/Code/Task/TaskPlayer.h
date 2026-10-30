@@ -63,9 +63,10 @@ public:
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT, GetTaskType());
     }
     static CTask *CreateTask();
+    // public: CTaskComplexUseGoggles::ControlSubTask calls it
+    void PlayerControlZelda(CPlayerPed *pPlayerPed, const bool bMoveOnly);
 private:
     void PlayIdleAnimations(CPlayerPed *pPlayerPed);
-    void PlayerControlZelda(CPlayerPed *pPlayerPed, const bool bMoveOnly);
     void PlayerControlZeldaWeapon(CPlayerPed *pPlayerPed);
     void PlayerControlFighter(CPlayerPed *pPlayerPed);
     void PlayerControlDucked(CPlayerPed *pPlayerPed);

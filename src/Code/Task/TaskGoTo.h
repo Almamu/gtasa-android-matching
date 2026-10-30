@@ -639,7 +639,7 @@ public:
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    const CVector &GetAttractPos() const;
+    const CVector &GetAttractPos() const { return m_vAttractPos; }
 };
 
 class CTaskComplexGoToPointAnyMeans : public CTaskComplex

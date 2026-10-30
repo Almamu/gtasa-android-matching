@@ -305,7 +305,12 @@ protected:
 class CTaskComplexLeaveCarAndDie : public CTaskComplexLeaveCar
 {
 public:
-    CTaskComplexLeaveCarAndDie(CVehicle *, const int, const int);
+    // inline: CTaskComplexDieInCar::CreateSubTask inlines it
+    CTaskComplexLeaveCarAndDie(CVehicle *pTargetVehicle, const int iTargetDoor, const int iDelayTime)
+        : CTaskComplexLeaveCar(pTargetVehicle, iTargetDoor, iDelayTime, false, true)
+    {
+        m_bDie = true;
+    }
     virtual ~CTaskComplexLeaveCarAndDie();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetTaskType() const;  // vtable 5
