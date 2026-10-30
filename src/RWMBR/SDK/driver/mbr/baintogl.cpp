@@ -1,13 +1,3 @@
-// WIP (chunk #9): 15 of 19 functions match. Left:
-// - _rwOpenGLRasterUnlock: 1128 bytes against 1148 (frame 0x7c against 0x8c). The mip-generation loops are a first
-//   draft; the inlined GetRQFormatForRaster becomes a tbb switch in ours where the original reads the .rodata
-//   lookup table, and makeMips is `(f < 2) & ((cFormat & 0x10) >> 4)` there.
-// - GetRQFormatForRaster: right code, but its lookup table sits in the function's constant island (adr) because
-//   our _rwOpenGLRasterUnlock doesn't use it (docs/decompiling.md §4.10).
-// - _rwOpenGLRasterLock: 652 bytes against 636; the block layout differs (the original places the camera case's body
-//   right after the type dispatch, then the texture case).
-// - _rwOpenGLGetRasterFormat: 194 bytes against 196; the shared RWERROR block is placed after the first case in ours
-//   and at the end in the original.
 #include "baintogl.h"
 #include "barstate.h"
 #include "../common/barwtyp.h"
@@ -88,7 +78,7 @@ static RwBool OpenGLRasterAllocatePixelsAndPalette(RwRaster *raster, RwBool allo
 
     if (raster->cpPixels == NULL)
     {
-        if (raster->cType & rwRASTERTYPETEXTURE)
+        if ((raster->cType & rwRASTERTYPEMASK) == rwRASTERTYPENORMAL)
         {
             raster->cpPixels = (RwUInt8 *)RwDriverMalloc(_rwOpenGLNextPowerOf2(raster->width) * 4 *
                                                          _rwOpenGLNextPowerOf2(raster->height));
@@ -375,19 +365,16 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
     switch (raster->cType & rwRASTERTYPEMASK)
     {
     case rwRASTERTYPECAMERA:
-    {
-        _rwGlRasterExt *rasParentExt;
-
-        if ((mipLevel == 0) && (raster->cpPixels == NULL))
+        if ((!raster->cpPixels) && (mipLevel == 0))
         {
-            rasParentExt = RASTEREXTFROMRASTER(rasterParent);
+            _rwGlRasterExt *rasParentExt = RASTEREXTFROMRASTER(rasterParent);
 
             if (rasterParent->cpPixels == NULL)
             {
                 RwInt32 y;
                 RwUInt8 *dstPixels;
 
-                rasterParent->cpPixels = (RwUInt8 *)RwDriverMalloc(rasterParent->height * rasterParent->stride);
+                rasterParent->cpPixels = (RwUInt8 *)RwDriverMalloc(rasterParent->stride * rasterParent->height);
 
                 dstPixels = rasterParent->cpPixels;
                 for (y = rasterParent->height - 1; y >= 0; y--)
@@ -410,15 +397,14 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
                 raster->privateFlags |= rwRASTERPIXELLOCKEDWRITE;
             }
 
-            raster->cpPixels = rasterParent->cpPixels + rasterParent->stride * raster->nOffsetY +
-                               (raster->depth / 8) * raster->nOffsetX;
+            raster->cpPixels =
+                rasterParent->cpPixels + (raster->nOffsetY * raster->stride) + (raster->nOffsetX * (raster->depth / 8));
 
             *cppPixels = raster->cpPixels;
 
             return TRUE;
         }
         break;
-    }
 
     case rwRASTERTYPENORMAL:
     case rwRASTERTYPETEXTURE:
@@ -428,36 +414,37 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
             _rwGlRasterExt *rasExt;
             RwRasterFormat format;
             RwInt32 bytesPerPixel;
-            RwUInt32 originalStride;
 
             format = (RwRasterFormat)RwRasterGetFormat(raster);
 
             if (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8))
             {
-                RWERROR((E_RW_INVRASTERFORMAT));
-                return FALSE;
+                bytesPerPixel = 1;
             }
-
-            switch (format & rwRASTERFORMATPIXELFORMATMASK)
+            else
             {
-            case rwRASTERFORMAT1555:
-            case rwRASTERFORMAT565:
-            case rwRASTERFORMAT4444:
-                bytesPerPixel = 2;
-                break;
-            case rwRASTERFORMAT8888:
-                bytesPerPixel = 4;
-                break;
-            case rwRASTERFORMAT888:
-                bytesPerPixel = 3;
-                break;
-            default:
-                RWERROR((E_RW_INVRASTERFORMAT));
-                return FALSE;
+                switch (format & rwRASTERFORMATPIXELFORMATMASK)
+                {
+                case rwRASTERFORMAT8888:
+                    bytesPerPixel = 4;
+                    break;
+                case rwRASTERFORMAT1555:
+                case rwRASTERFORMAT565:
+                case rwRASTERFORMAT4444:
+                    bytesPerPixel = 2;
+                    break;
+                case rwRASTERFORMAT888:
+                    bytesPerPixel = 3;
+                    break;
+                default:
+                    RWERROR((E_RW_INVRASTERFORMAT));
+                    return FALSE;
+                }
             }
 
             raster->originalWidth = raster->width;
             raster->originalHeight = raster->height;
+            RwUInt32 originalStride = raster->stride;
 
             if (!_rwOpenGLDescribeMipLevel(mipLevel, raster->width, raster->height, bytesPerPixel, &raster->width,
                                            &raster->height, &raster->stride))
@@ -473,7 +460,8 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
                 return FALSE;
             }
         }
-        else if (raster->cpPixels == NULL)
+
+        if (raster->cpPixels == NULL)
         {
             return TRUE;
         }
@@ -553,12 +541,13 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
     case rwRASTERTYPECAMERATEXTURE:
         if ((raster->parent == raster) && (raster->cpPixels != NULL))
         {
+            _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
+
             if (raster->privateFlags & rwRASTERPIXELLOCKEDWRITE)
             {
-                _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
                 RQTextureFormat f = GetRQFormatForRaster(raster);
                 bool makeMips =
-                    (f == TF_RGBA_8888 || f == TF_RGB_888) && (RwRasterGetFormat(raster) & rwRASTERFORMATAUTOMIPMAP);
+                    (RwRasterGetFormat(raster) & rwRASTERFORMATAUTOMIPMAP) && (f == TF_RGBA_8888 || f == TF_RGB_888);
 
                 if ((rasExt->tex == NULL) || (rasExt->tex->GetFormat() != f))
                 {
@@ -578,8 +567,8 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                     {
                         unsigned int lastWidth = nextWidth;
 
-                        nextHeight = (nextHeight >> 1) ? (nextHeight >> 1) : 1;
                         nextWidth = (nextWidth >> 1) ? (nextWidth >> 1) : 1;
+                        nextHeight = (nextHeight >> 1) ? (nextHeight >> 1) : 1;
 
                         curlevel++;
 
@@ -611,7 +600,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                                           2)
                                          << 24);
 
-                                    ((RwUInt32 *)data)[y * nextWidth + x] = newColor;
+                                    ((RwUInt32 *)raster->cpPixels)[y * nextWidth + x] = newColor;
                                 }
                             }
                         }
@@ -624,7 +613,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                             {
                                 for (int x = 0; x < nextWidth; x++)
                                 {
-                                    const int srcPixel = (y * 2) * stride + x * 6;
+                                    const int srcPixel = (y * stride + x * 3) * 2;
                                     RwUInt32 newColor;
 
                                     newColor = ((data[srcPixel + 0] + data[srcPixel + 3] + data[srcPixel + stride + 0] +
@@ -639,9 +628,9 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                                                  2)
                                                 << 16);
 
-                                    data[(y * nextWidth + x) * 3 + 0] = (RwUInt8)(newColor);
-                                    data[(y * nextWidth + x) * 3 + 1] = (RwUInt8)(newColor >> 8);
-                                    data[(y * nextWidth + x) * 3 + 2] = (RwUInt8)(newColor >> 16);
+                                    data[y * nextWidth * 3 + x * 3 + 0] = (RwUInt8)(newColor);
+                                    data[y * nextWidth * 3 + x * 3 + 1] = (RwUInt8)(newColor >> 8);
+                                    data[y * nextWidth * 3 + x * 3 + 2] = (RwUInt8)(newColor >> 16);
                                 }
                             }
                         }
@@ -700,6 +689,27 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
 
     switch (raster->cType)
     {
+    case rwRASTERTYPETEXTURE:
+        if (!(flags & rwRASTERFORMATPIXELFORMATMASK))
+        {
+            format |= rwRASTERFORMAT8888;
+            raster->depth = 32;
+        }
+        else if (flags & rwRASTERFORMAT888)
+        {
+            raster->depth = 24;
+        }
+        else if (flags & rwRASTERFORMAT8888)
+        {
+            raster->depth = 32;
+        }
+        else
+        {
+            RWERROR((E_RW_INVRASTERFORMAT));
+            return FALSE;
+        }
+        break;
+
     case rwRASTERTYPENORMAL:
     case rwRASTERTYPECAMERA:
     case rwRASTERTYPECAMERATEXTURE:
@@ -721,20 +731,18 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
 
         if (format == rwRASTERFORMATDEFAULT)
         {
-            if (zdepth == 16)
+            switch (zdepth)
             {
+            case 16:
                 format = rwRASTERFORMAT16;
-            }
-            else if (zdepth == 32)
-            {
-                format = rwRASTERFORMAT32;
-            }
-            else if (zdepth == 24)
-            {
+                break;
+            case 24:
                 format = rwRASTERFORMAT24;
-            }
-            else
-            {
+                break;
+            case 32:
+                format = rwRASTERFORMAT32;
+                break;
+            default:
                 RWERROR((E_RW_INVRASTERFORMAT));
                 return FALSE;
             }
@@ -748,27 +756,6 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
         raster->depth = zdepth;
         break;
     }
-
-    case rwRASTERTYPETEXTURE:
-        if (!(flags & rwRASTERFORMATPIXELFORMATMASK))
-        {
-            format |= rwRASTERFORMAT8888;
-            raster->depth = 32;
-        }
-        else if (flags & rwRASTERFORMAT888)
-        {
-            raster->depth = 24;
-        }
-        else if (flags & rwRASTERFORMAT8888)
-        {
-            raster->depth = 32;
-        }
-        else
-        {
-            RWERROR((E_RW_INVRASTERFORMAT));
-            return FALSE;
-        }
-        break;
 
     default:
         break;

@@ -58,7 +58,7 @@ public:
     void StartTimer(ELoadType type);
     void EndTimer(ELoadType type);
     void Render();
-    EProcessingLevel GetProcLevel();
+    EProcessingLevel GetProcLevel() { return m_eProcLevel; }
     bool GetInUse();
     void SetInUse(bool);
     bool IsForcingProcLevel();

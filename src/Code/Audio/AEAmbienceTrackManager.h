@@ -48,8 +48,12 @@ class CAEAmbienceTrackManager
     tAmbienceSettings m_RequestedSettings;
     tAmbienceSettings m_ActiveSettings;
 public:
-    CAEAmbienceTrackManager();
-    ~CAEAmbienceTrackManager();
+    CAEAmbienceTrackManager()
+    {
+        m_nHardwareClientHandle = -1;
+        Reset();
+    }
+    ~CAEAmbienceTrackManager() {}
     Bool8 Initialise(int HardwareClientHandle);
     void Service(int TrackPlayTime);
     void Reset();

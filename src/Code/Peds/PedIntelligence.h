@@ -425,7 +425,7 @@ class CDecisionMaker
     friend class CDecisionMakerTypes;
     CDecision m_decisions[41];
 public:
-    CDecisionMaker() {}
+    CDecisionMaker() { SetDefault(); }
     CDecisionMaker(const CDecisionMaker &);
     CDecisionMaker &operator=(const CDecisionMaker &src);
     void ClearDecisions();

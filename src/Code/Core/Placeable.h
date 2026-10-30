@@ -17,7 +17,12 @@ class CSimpleTransform
     CVector m_translate;
     float m_heading;
 public:
-    CSimpleTransform() {}
+    // zeroes: the original's copy in CEntity::GetIsBoundingBoxOnScreen inlines CVector(x, y, z) and clears all 16 bytes
+    CSimpleTransform()
+        : m_translate(0.0f, 0.0f, 0.0f),
+          m_heading(0.0f)
+    {
+    }
     explicit CSimpleTransform(const CMatrix &m)
     {
         m_translate = CVector(m.tx, m.ty, m.tz);
@@ -48,6 +53,9 @@ void TransformPoint(RwV3d &result, const CSimpleTransform &t, const RwV3d &v);
 void TransformPoints(RwV3d *pResult, int32 num, const CSimpleTransform &t, const RwV3d *pSource);
 // Defined in Placeable.cpp; that this header declares it is unconfirmed
 void TransformPoints(RwV3d *pResult, int32 num, const CMatrix &m, const RwV3d *pSource);
+// Defined in Placeable.cpp; that this header declares them is unconfirmed (CEntity::GetIsBoundingBoxOnScreen calls them)
+void TransformVectors(RwV3d *pResult, int32 num, const CSimpleTransform &t, const RwV3d *pSource);
+void TransformVectors(RwV3d *pResult, int32 num, const CMatrix &m, const RwV3d *pSource);
 
 class CPlaceable
 {
