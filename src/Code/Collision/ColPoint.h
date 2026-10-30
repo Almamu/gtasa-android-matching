@@ -50,6 +50,8 @@ class CColPoint
     friend class CPhysical;
     // CVehicle reads m_vecPosition and m_dataB's surface type directly (MakeDirty, AddWheelDirtAndWater)
     friend class CVehicle;
+    // CCarCtrl::DragCarToPoint reads m_vecPosition directly (no inlined accessor in its DWARF)
+    friend class CCarCtrl;
     // CPed::ProcessEntityCollision reads m_vecPosition, m_vecNormal and m_dataB.m_lighting directly
     friend class CPed;
     // CPedStuckChecker::TestPedStuck reads m_vecPosition directly (no inlined accessor in its DWARF)

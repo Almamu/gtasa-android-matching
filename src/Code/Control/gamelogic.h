@@ -74,3 +74,7 @@ public:
     static void StorePedsWeapons(CPed *pPed);
     static void RestorePedsWeapons(CPed *pPed);
 };
+
+// GameLogic.cpp globals (read by CCarCtrl::GenerateOneRandomCar)
+extern bool gbLARiots;
+extern bool gbLARiots_NoPoliceCars;
