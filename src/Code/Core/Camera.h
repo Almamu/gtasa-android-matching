@@ -339,6 +339,8 @@ class CCamera : public CPlaceable
 {
     // CGlass::CalcAlphaWithNormal reads m_cameraMatrix (protected in the DWARF); the DWARF records no friends
     friend class CGlass;
+    // CEntity::GetIsBoundingBoxOnScreen reads the frustum normals and plane offsets (protected in the DWARF)
+    friend class CEntity;
     // CClouds::VolumetricCloudsRender reads m_cameraMatrix too
     friend class CClouds;
     friend class CRenderer;

@@ -335,3 +335,4 @@ public:
 };
 
 extern CPathFind ThePaths;
+extern CNodeAddress EmptyNodeAddress;

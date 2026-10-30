@@ -1,12 +1,17 @@
 #pragma once
 
+#include "../Control/Route.h"
 #include "../Control/pathfind.h"
 #include "../Core/Endianness.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
+#include "../Peds/Ped.h"
 #include "Task.h"
 #include "TaskAnims.h"
 #include "TaskTimer.h"
+#include "TaskTypes.h"
+#include "../Core/Entity.h"
+#include "../SaveLoad/GenericGameStorage.h"
 
 class CColSphere;
 class CEntity;
@@ -24,6 +29,12 @@ class CTaskComplexWander;
 class CTaskSimpleGoToPoint;
 class CVector;
 class CVehicle;
+
+// savegame_overlay.cpp
+void ClassSerializeError(int expected, int actual);
+int GettPoolPedRef(CPed *ped);
+int GettPoolVehicleRef(CVehicle *vehicle);
+int GettPoolObjRef(CObject *object);
 
 class CTaskSimpleGoTo : public CTaskSimple
 {
@@ -56,8 +67,8 @@ public:
     const CVector &GetTarget() const { return m_vTarget; }
     float GetTargetRadius() const { return m_fTargetRadius; }
     int GetMoveState() const { return m_iMoveState; }
-    uint8 GetTargetSideFlags();
-    void SetTargetSideFlags(uint8 sf);
+    uint8 GetTargetSideFlags() { return m_TargetSideFlags; }
+    void SetTargetSideFlags(uint8 sf) { m_TargetSideFlags = sf; }
 protected:
     bool HasCircledTarget(CPed *pPed);
     void SetUpIK(CPed *pPed);
@@ -75,14 +86,18 @@ class CTaskSimpleGoToPoint : public CTaskSimpleGoTo
 public:
     CTaskSimpleGoToPoint(const int, const CVector &, const float, const bool, const bool);
     virtual ~CTaskSimpleGoToPoint();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleGoToPoint(m_iMoveState, m_vTarget, m_fTargetRadius, m_bSlowSmoothlyApproachTarget,
+                                        m_bMustOverShootTarget);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_GO_TO_POINT; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     bool WasTaskSuccessful() { return m_bSuccessful; }
     void SetMustOverShootTarget(const bool);
     bool GetMustOverShootTarget();
-    void SetDontCompleteThisFrame();
+    void SetDontCompleteThisFrame() { m_bDontCompleteThisFrame = true; }
 };
 
 class CTaskSimpleAchieveHeading : public CTaskSimple
@@ -98,13 +113,47 @@ private:
 public:
     CTaskSimpleAchieveHeading(const float, const float, const float);
     virtual ~CTaskSimpleAchieveHeading();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskSimpleAchieveHeading(m_fDesiredHeading, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     void SetHeading(const float fDesiredHeading, const float fHeadingChangeRateFrac, const float fHeadingTolerance,
-                    const bool bForce);
-    virtual void Serialize();  // vtable 8
+                    const bool bForce)
+    {
+        if (bForce || m_fDesiredHeading != fDesiredHeading || m_fHeadingChangeRateFrac != fHeadingChangeRateFrac ||
+            m_fHeadingTolerance != fHeadingTolerance)
+        {
+            m_fDesiredHeading = fDesiredHeading;
+            m_fHeadingChangeRateFrac = fHeadingChangeRateFrac;
+            m_fHeadingTolerance = fHeadingTolerance;
+        }
+    }
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fDesiredHeading, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fHeadingChangeRateFrac, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fHeadingTolerance, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     void SetUpIK(CPed *pPed);
@@ -127,15 +176,94 @@ protected:
 public:
     CTaskComplexGoToPointAiming(const int, const CVector &, CEntity *, CVector, const float, const float);
     virtual ~CTaskComplexGoToPointAiming();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointAiming(m_iMoveState, m_vecMovePos, m_pAimEntity, m_vecAimPos,
+                                               m_fMoveTargetRadius, m_fSlowDownDistance);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AIMING; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    void SetTarget(const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance, const bool bForce);
+    void SetTarget(const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance, const bool bForce)
+    {
+        if (bForce || m_vecMovePos != vTarget || m_fMoveTargetRadius != fTargetRadius ||
+            m_fSlowDownDistance != fSlowDownDistance)
+        {
+            m_vecMovePos = vTarget;
+            m_fMoveTargetRadius = fTargetRadius;
+            m_fSlowDownDistance = fSlowDownDistance;
+            m_bNewTarget = true;
+        }
+    }
     void SetMoveState(const int);
     int GetMoveState() const;
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AIMING)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (m_pAimEntity)
+            {
+                {
+                    int entityType = m_pAimEntity->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                }
+                switch (m_pAimEntity->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int ref = GettPoolPedRef((CPed *)m_pAimEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int ref = GettPoolVehicleRef((CVehicle *)m_pAimEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int ref = GettPoolObjRef((CObject *)m_pAimEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entityType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vecAimPos, sizeof(CVector));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vecMovePos, sizeof(CVector));
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AIMING, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType) const;
@@ -145,9 +273,85 @@ class CTaskComplexGoToPointShooting : public CTaskComplexGoToPointAiming
 {
 public:
     CTaskComplexGoToPointShooting(const int, const CVector &, CEntity *, CVector, const float, const float);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual ~CTaskComplexGoToPointShooting() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointShooting(m_iMoveState, m_vecMovePos, m_pAimEntity, m_vecAimPos,
+                                                 m_fMoveTargetRadius, m_fSlowDownDistance);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING; }  // vtable 5
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vecMovePos, sizeof(CVector));
+            if (m_pAimEntity)
+            {
+                {
+                    int entityType = m_pAimEntity->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                }
+                switch (m_pAimEntity->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int ref = GettPoolPedRef((CPed *)m_pAimEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int ref = GettPoolVehicleRef((CVehicle *)m_pAimEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_OBJECT:
+                {
+                    int ref = GettPoolObjRef((CObject *)m_pAimEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entityType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vecAimPos, sizeof(CVector));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fMoveTargetRadius, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fSlowDownDistance, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
@@ -169,8 +373,12 @@ protected:
 public:
     CTaskComplexGoToPointAndStandStill(const int, const CVector &, const float, const float, const bool, const bool);
     virtual ~CTaskComplexGoToPointAndStandStill();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointAndStandStill(m_iMoveState, m_vTarget, m_fTargetRadius, m_fSlowDownDistance,
+                                                      m_bMustOverShootTarget, m_bStopExactly);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
@@ -193,7 +401,38 @@ public:
     void SetTrackingEntity(bool b);
     void SelectMoveState(CTaskSimpleGoToPoint *pGoToPoint, CPed *pPed, float fRunDistance, float fSprintDistance) const;
     bool WasTaskSuccessful();
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, sizeof(CVector));
+            {
+                float tmp = m_fTargetRadius;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+            {
+                float tmp = m_fSlowDownDistance;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 protected:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
@@ -210,7 +449,11 @@ public:
     CTaskComplexGoToPointAndStandStillTimed(const int, const CVector &, const float, const float, const int);
     virtual ~CTaskComplexGoToPointAndStandStillTimed();  // vtable 0
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual CTask *Clone() const;  // vtable 2
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointAndStandStillTimed(m_iMoveState, m_vTarget, m_fTargetRadius,
+                                                           m_fSlowDownDistance, m_iTime);
+    }  // vtable 2
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     virtual void StopTimer(const CEvent *pEvent);  // vtable 6
@@ -219,10 +462,18 @@ public:
 class CTaskComplexGoToPointUntilCollisionAndStandStill : public CTaskComplexGoToPointAndStandStill
 {
 public:
-    CTaskComplexGoToPointUntilCollisionAndStandStill(const int, const CVector &, const float, const float);
-    virtual ~CTaskComplexGoToPointUntilCollisionAndStandStill();  // vtable 0
+    CTaskComplexGoToPointUntilCollisionAndStandStill(const int iMoveState, const CVector &vTarget,
+                                                     const float fTargetRadius, const float fSlowDownDistance)
+        : CTaskComplexGoToPointAndStandStill(iMoveState, vTarget, fTargetRadius, fSlowDownDistance, false, false)
+    {
+    }
+    virtual ~CTaskComplexGoToPointUntilCollisionAndStandStill() {}  // vtable 0
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual CTask *Clone() const;  // vtable 2
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointUntilCollisionAndStandStill(m_iMoveState, m_vTarget, m_fTargetRadius,
+                                                                    m_fSlowDownDistance);
+    }  // vtable 2
 };
 
 class CTaskComplexGoToPointAndStandStillAndAchieveHeading : public CTaskComplex
@@ -238,15 +489,58 @@ public:
     CTaskComplexGoToPointAndStandStillAndAchieveHeading(const int, const CVector &, const float, const float,
                                                         const float, const float);
     virtual ~CTaskComplexGoToPointAndStandStillAndAchieveHeading();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointAndStandStillAndAchieveHeading(
+            m_iMoveState, m_vTarget, m_fDesiredHeading, m_fTargetRadius, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
+    }  // vtable 2
+    virtual int GetTaskType() const
+    {
+        return CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL_AND_ACHIEVE_HEADING;
+    }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void SetTargetAndHeading(const CVector &vTarget, const float fTargetRadius, const float fDesiredHeading,
-                             const float fHeadingChangeRateFrac, const float fHeadingTolerance, const bool bForce);
+                             const float fHeadingChangeRateFrac, const float fHeadingTolerance, const bool bForce)
+    {
+        if (bForce || m_vTarget != vTarget || m_fTargetRadius != fTargetRadius ||
+            m_fDesiredHeading != fDesiredHeading || m_fHeadingChangeRateFrac != fHeadingChangeRateFrac ||
+            m_fHeadingTolerance != fHeadingTolerance)
+        {
+            m_vTarget = vTarget;
+            m_fTargetRadius = fTargetRadius;
+            m_fDesiredHeading = fDesiredHeading;
+            m_fHeadingChangeRateFrac = fHeadingChangeRateFrac;
+            m_fHeadingTolerance = fHeadingTolerance;
+            m_bNewTarget = true;
+        }
+    }
     void SetMoveState(const int);
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL_AND_ACHIEVE_HEADING)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, sizeof(CVector));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fDesiredHeading, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL_AND_ACHIEVE_HEADING,
+                                GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iSubTaskType);
@@ -281,15 +575,65 @@ public:
     CTaskComplexFollowPointRoute(const int, const CPointRoute &, const int, const float, const float, const bool,
                                  const bool, const bool);
     virtual ~CTaskComplexFollowPointRoute();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexFollowPointRoute(m_iMoveState, *m_pRoute, m_iMode, m_fTargetRadius, m_fSlowDownDistance,
+                                                m_bMustOvershootTarget, m_bUseBlending, m_bStandStillAfterMove);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void SetRoute(const CPointRoute &route, const float fTargetRadius, const float fSlowDownDistance,
                   const bool bForce);
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(m_pRoute, sizeof(CPointRoute));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMode, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fSlowDownDistance, 4);
+            {
+                bool tmp = m_bMustOvershootTarget;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 1);
+            }
+            {
+                bool tmp = m_bUseBlending;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 1);
+            }
+            {
+                bool tmp = m_bStandStillAfterMove;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 1);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, GetTaskType());
+    }
     static CTask *CreateTask();
 private:
     int GetSubTaskType();
@@ -335,8 +679,15 @@ public:
     CTaskComplexFollowNodeRoute(const int, const CVector &, const float, const float, const float, const bool,
                                 const int, const bool);
     virtual ~CTaskComplexFollowNodeRoute();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        CTaskComplexFollowNodeRoute *pClone = new CTaskComplexFollowNodeRoute(
+            m_iMoveState, m_vTarget, m_fTargetRadius, m_fSlowDownDistance, m_fFollowNodeThresholdHeightChange,
+            m_bKeepNodesHeadingAwayFromTarget, m_iTime, m_bUseBlending);
+        pClone->SetStartNode(m_startNode);
+        return pClone;
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -347,7 +698,50 @@ public:
     void SetTarget(const CPed *pPed, const CVector &vTarget, const float fTargetRadius, const float fSlowDownDistance,
                    const float fFollowNodeThresholdHeightChange, const bool bForce);
     void SetStartNode(const CNodeAddress &startNode) { m_startNode = startNode; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fSlowDownDistance, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fFollowNodeThresholdHeightChange, 4);
+            {
+                uint32 tmp = m_bKeepNodesHeadingAwayFromTarget;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iTime, 4);
+            {
+                uint32 tmp = m_bUseBlending;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&tmp, 4);
+            }
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, GetTaskType());
+    }
     static CTask *CreateTask();
 protected:
     int CalcGoToTaskType(CPed *pPed, int iSubTaskType);
@@ -388,7 +782,7 @@ public:
     virtual ~CTaskComplexWander();  // vtable 0
     virtual CTask *Clone() const = 0;  // vtable 2
     virtual int GetWanderType() const = 0;  // vtable 13
-    virtual int GetTaskType() const;  // vtable 5
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_WANDER; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
@@ -430,8 +824,15 @@ private:
 public:
     CTaskComplexAvoidOtherPedWhileWandering(CPed *, const CVector &, const int);
     virtual ~CTaskComplexAvoidOtherPedWhileWandering();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        CTaskComplexAvoidOtherPedWhileWandering *pClone =
+            new CTaskComplexAvoidOtherPedWhileWandering(m_pOtherPed, m_vTarget, m_iMoveState);
+        if (m_bMovingTarget)
+            pClone->SetMovingTarget();
+        return pClone;
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -439,7 +840,32 @@ public:
     CPed *GetOtherPed() const { return m_pOtherPed; }
     void SetMovingTarget() { m_bMovingTarget = true; }
     void SetQuitFlag() { m_bWantsToQuit = true; }
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING)
+        {
+            {
+                int ref = GettPoolPedRef(m_pOtherPed);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     void ComputeAvoidSphere(const CPed &ped, CColSphere &sphere);
@@ -468,8 +894,11 @@ private:
 public:
     CTaskComplexAvoidEntity(const int, CEntity *, const CVector &);
     virtual ~CTaskComplexAvoidEntity();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexAvoidEntity(m_iMoveState, m_pEntity, m_vTarget);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_AVOID_ENTITY; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -502,9 +931,12 @@ public:
           m_iMinNextScanTime(0)
     {
     }
-    virtual ~CTaskComplexWanderStandard();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetWanderType() const;  // vtable 13
+    virtual ~CTaskComplexWanderStandard() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexWanderStandard(m_iMoveState, m_iDir, m_bWanderSensibly);
+    }  // vtable 2
+    virtual int GetWanderType() const { return 0; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
     void SetNextScanTime(int32 time);
 private:
@@ -548,7 +980,7 @@ public:
         if (m_pTaskToPerform)
             delete m_pTaskToPerform;
     }  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
+    virtual CTask *Clone() const { return new CTaskComplexWanderCop(m_iMoveState, m_iDir); }  // vtable 2
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
@@ -575,9 +1007,12 @@ public:
           m_iMinNextStealCarScanTime(0)
     {
     }
-    virtual ~CTaskComplexWanderCriminal();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetWanderType() const;  // vtable 13
+    virtual ~CTaskComplexWanderCriminal() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexWanderCriminal(m_iMoveState, m_iDir, m_bWanderSensibly);
+    }  // vtable 2
+    virtual int GetWanderType() const { return 3; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
 private:
     void LookForCarsToSteal(CPed *pPed);
@@ -586,7 +1021,10 @@ private:
 class CTaskComplexWanderMedic : public CTaskComplexWander
 {
 public:
-    CTaskComplexWanderMedic(const int, const UINT8, const bool);
+    CTaskComplexWanderMedic(const int iMoveState, const UINT8 iDir, const bool bWanderSensibly = true)
+        : CTaskComplexWander(iMoveState, iDir, bWanderSensibly, ms_fTargetRadius)
+    {
+    }
     virtual ~CTaskComplexWanderMedic();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
     virtual int GetWanderType() const;  // vtable 13
@@ -601,9 +1039,12 @@ private:
     uint32 m_iTimeToNextScanForPunters;
 public:
     CTaskComplexWanderProstitute(const int, const UINT8, const bool);
-    virtual ~CTaskComplexWanderProstitute();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetWanderType() const;  // vtable 13
+    virtual ~CTaskComplexWanderProstitute() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexWanderProstitute(m_iMoveState, m_iDir, m_bWanderSensibly);
+    }  // vtable 2
+    virtual int GetWanderType() const { return 7; }  // vtable 13
     virtual void ScanForStuff(CPed *pPed);  // vtable 14
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
 };
@@ -613,11 +1054,14 @@ class CTaskComplexWanderGang : public CTaskComplexWander
 public:
     CTaskTimer m_timer;
     int32 m_minWanderTime;
-    CTaskComplexWanderGang(const int, const UINT8, int32, const bool, float);
-    virtual ~CTaskComplexWanderGang();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetWanderType() const;  // vtable 13
-    virtual void ScanForStuff(CPed *pPed);  // vtable 14
+    CTaskComplexWanderGang(const int, const UINT8, int32, const bool = true, float = ms_fTargetRadius);
+    virtual ~CTaskComplexWanderGang() {}  // vtable 0
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexWanderGang(m_iMoveState, m_iDir, m_minWanderTime, m_bWanderSensibly);
+    }  // vtable 2
+    virtual int GetWanderType() const { return 4; }  // vtable 13
+    virtual void ScanForStuff(CPed *pPed) {}  // vtable 14
     bool8 CanJoinGang();
     float GetDistanceSqToNode(CPed *pPed);
 };
@@ -633,13 +1077,17 @@ class CTaskComplexGoToAttractor : public CTaskComplex
 public:
     CTaskComplexGoToAttractor(CPedAttractor *, const CVector &, const float, const float, const int, const int);
     virtual ~CTaskComplexGoToAttractor();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToAttractor(m_pAttractor, m_vAttractPos, m_fAttractHeading, m_fAttractTime, m_iSlot,
+                                             m_iMoveState);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GO_TO_ATTRACTOR; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    const CVector &GetAttractPos() const;
+    const CVector &GetAttractPos() const { return m_vAttractPos; }
 };
 
 class CTaskComplexGoToPointAnyMeans : public CTaskComplex
@@ -658,13 +1106,48 @@ public:
     CTaskComplexGoToPointAnyMeans(const int, const CVector &, const float, const int);
     CTaskComplexGoToPointAnyMeans(const int, const CVector &, CVehicle *, const float, const int);
     virtual ~CTaskComplexGoToPointAnyMeans();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexGoToPointAnyMeans(m_iMoveState, m_vTarget, m_pTargetVehicle, m_fTargetRadius,
+                                                 m_iDesiredCarModel);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void SetTarget(const CVector &);
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
+            {
+                int ref = GettPoolVehicleRef(m_pTargetVehicle);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDesiredCarModel, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     CTask *CreateSubTask(const int iTaskType, CPed *pPed) const;
@@ -681,12 +1164,71 @@ public:
     CTaskComplexTurnToFaceEntityOrCoord(CEntity *, const float, const float);
     CTaskComplexTurnToFaceEntityOrCoord(const CVector &, const float, const float);
     virtual ~CTaskComplexTurnToFaceEntityOrCoord();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        if (m_bFacingEntity)
+            return new CTaskComplexTurnToFaceEntityOrCoord(m_pEntity, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
+        return new CTaskComplexTurnToFaceEntityOrCoord(m_vTarget, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY)
+        {
+            if (m_pEntity)
+            {
+                {
+                    int entityType = m_pEntity->GetType();
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+                }
+                switch (m_pEntity->GetType())
+                {
+                case ENTITY_TYPE_PED:
+                {
+                    int ref = GettPoolPedRef((CPed *)m_pEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                case ENTITY_TYPE_VEHICLE:
+                {
+                    int ref = GettPoolVehicleRef((CVehicle *)m_pEntity);
+                    if (UseDataFence)
+                        AddDataFence();
+                    CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+                    break;
+                }
+                }
+            }
+            else
+            {
+                int entityType = ENTITY_TYPE_NOTHING;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&entityType, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bFacingEntity, 1);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_vTarget, 12);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     float ComputeTargetHeading(CPed *pPed) const;
@@ -712,15 +1254,47 @@ private:
 public:
     CTaskComplexFollowPatrolRoute(const int, const CPatrolRoute &, const int, const float, const float);
     virtual ~CTaskComplexFollowPatrolRoute();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexFollowPatrolRoute(m_iMoveState, *m_pRoute, m_iMode, m_fTargetRadius,
+                                                 m_fSlowDownDistance);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FOLLOW_PATROL_ROUTE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
     void SetRoute(const CPatrolRoute &route, const float fTargetRadius, const float fSlowDownDistance,
                   const bool bForce);
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (CTaskTypes::TASK_COMPLEX_FOLLOW_PATROL_ROUTE == GetTaskType())
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMoveState, 2);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(m_pRoute, sizeof(CPatrolRoute));
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iMode, 2);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fTargetRadius, 4);
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_fSlowDownDistance, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_FOLLOW_PATROL_ROUTE, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 private:
     int GetSubTaskType();
@@ -742,7 +1316,7 @@ public:
     CTaskComplexGotoDoorAndOpen(const CVector &, const CVector &);
     virtual ~CTaskComplexGotoDoorAndOpen();  // vtable 0
     virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_GOTO_DOOR_AND_OPEN; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -757,10 +1331,15 @@ class CTaskComplexUseEntryExit : public CTaskComplex
     CEntryExit *m_pSpawnEE;
     uint8 m_bUsingEntryExit : 1;
 public:
-    CTaskComplexUseEntryExit(CEntryExit *);
-    virtual ~CTaskComplexUseEntryExit();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    CTaskComplexUseEntryExit(CEntryExit *pEE)
+        : m_pEE(pEE),
+          m_pSpawnEE(NULL),
+          m_bUsingEntryExit(false)
+    {
+    }
+    virtual ~CTaskComplexUseEntryExit() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexUseEntryExit(m_pEE); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_USE_ENTRYEXIT; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
@@ -787,8 +1366,15 @@ public:
                             const float, const bool, const int);
     virtual ~CTaskSimpleSlideToCoord();  // vtable 0
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        if (m_bRunningAnim)
+            return new CTaskSimpleSlideToCoord(m_vPos, m_fHeading, m_fSpeed, m_animName, m_animGroupName, m_flags,
+                                               m_fBlendDelta, m_bRunInSequence, m_iTime);
+        else
+            return new CTaskSimpleSlideToCoord(m_vPos, m_fHeading, m_fSpeed);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_SLIDE_TO_COORD; }  // vtable 5
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
 };
 
@@ -799,8 +1385,11 @@ class CTaskComplexInvestigateDisturbance : public CTaskComplex
 public:
     CTaskComplexInvestigateDisturbance(const CVector &, CEntity *);
     virtual ~CTaskComplexInvestigateDisturbance();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    virtual CTask *Clone() const
+    {
+        return new CTaskComplexInvestigateDisturbance(m_vTargetPos, m_pSourceEntity);
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_INVESTIGATE_DISTURBANCE; }  // vtable 5
     virtual bool MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent);  // vtable 7
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
@@ -816,11 +1405,33 @@ private:
     CPed *m_pTargetPed;
     CTaskTimer m_gunTimer;
 public:
-    CTaskComplexFollowNodeRouteShooting(const int, const CVector &, CPed *, const float, const float, const float,
-                                        const bool, const int);
-    virtual ~CTaskComplexFollowNodeRouteShooting();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
+    CTaskComplexFollowNodeRouteShooting(const int iMoveState, const CVector &vTarget, CPed *pTargetPed,
+                                        const float fTargetRadius, const float fSlowDownDistance,
+                                        const float fFollowNodeThresholdHeightChange,
+                                        const bool bKeepNodesHeadingAwayFromTarget, const int iTime)
+        : CTaskComplexFollowNodeRoute(iMoveState, vTarget, fTargetRadius, fSlowDownDistance,
+                                      fFollowNodeThresholdHeightChange, bKeepNodesHeadingAwayFromTarget, iTime, true),
+          m_pTargetPed(pTargetPed)
+    {
+        if (m_pTargetPed)
+            m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
+        if (m_iMoveState > PEDMOVE_RUN)
+            m_iMoveState = PEDMOVE_RUN;
+    }
+    virtual ~CTaskComplexFollowNodeRouteShooting()
+    {
+        if (m_pTargetPed)
+            m_pTargetPed->CleanUpOldReference((CEntity **)&m_pTargetPed);
+    }  // vtable 0
+    virtual CTask *Clone() const
+    {
+        CTaskComplexFollowNodeRouteShooting *pClone = new CTaskComplexFollowNodeRouteShooting(
+            m_iMoveState, m_vTarget, m_pTargetPed, m_fTargetRadius, m_fSlowDownDistance,
+            m_fFollowNodeThresholdHeightChange, m_bKeepNodesHeadingAwayFromTarget, m_iTime);
+        pClone->SetStartNode(m_startNode);
+        return pClone;
+    }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE_SHOOTING; }  // vtable 5
     virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
     virtual CTask *CreateFirstSubTask(CPed *pPed);  // vtable 11
     virtual CTask *ControlSubTask(CPed *pPed);  // vtable 12
