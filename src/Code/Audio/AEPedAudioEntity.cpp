@@ -1,8 +1,3 @@
-// Not matching yet (18 of 19 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAEPedAudioEntity::UpdateJetPack: same size, register allocation in the thrust if/else: the original keeps -17 in
-//   s20 (vpush d8-d10, ours d8-d9) and the roar-frequency clamp's conditional move sets the other operand first
-//   (statement orders, argument orders, clamp forms and ABS variants tried). Its unwind entry differs too, so
-//   `config/nonmatching.csv` can't stand in for it (tools/graft.py doesn't support a differing .ARM.extab entry).
 #include "AEPedAudioEntity.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -19,6 +14,32 @@
 #include "../Peds/PlayerPed.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/Weapon.h"
+
+// Not const: the DWARF types these file-scope tuning values as plain float (with `_ZL` linkage names). clang
+// reads them as loads that only fold to constants once GlobalOpt marks them constant, which is what gives
+// UpdateJetPack's roar-frequency clamps the original's block layout and registers (literals don't).
+static float AE_JETPACK_MASTER_VOLUME = 0.0f;
+static float AE_JETPACK_GAS_MIN_VOLUME = -100.0f;
+static float AE_JETPACK_GAS_MAX_VOLUME = -17.0f;
+static float AE_JETPACK_GAS_MIN_FREQ = 0.56f;
+static float AE_JETPACK_THRUST_MIN_VOLUME = -100.0f;
+static float AE_JETPACK_THRUST_MAX_VOLUME = -15.0f;
+static float AE_JETPACK_THRUST_MIN_FREQ = 0.93f;
+static float AE_JETPACK_THRUST_MAX_FREQ = 1.0f;
+static float AE_JETPACK_THRUST_FREQ_RANGE = AE_JETPACK_THRUST_MIN_FREQ - AE_JETPACK_THRUST_MAX_FREQ;
+static float AE_JETPACK_ROAR_MIN_VOLUME = 2.0f;
+static float AE_JETPACK_ROAR_MAX_VOLUME = 11.0f;
+static float AE_JETPACK_ROAR_MIN_FREQ = 0.4f;
+static float AE_JETPACK_ROAR_MAX_FREQ = 0.71f;
+static float AE_JETPACK_ROAR_FREQ_RANGE_ANGLE = 0.2f;
+static float AE_ROAR_DEC = -0.3f;
+static float AE_ROAR_INC = 0.3f;
+static float AE_ROAR_FREQ_INC = 0.031f;
+static float AE_ROAR_FREQ_DEC = -0.031f;
+static float AE_GAS_DEC = -7.1f;
+static float AE_GAS_INC = 6.0f;
+static float AE_THRUST_DEC = -5.0f;
+static float AE_THRUST_INC = 15.0f;
 
 void CAEPedAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolumeOffsetdB, float fRelativeFrequency,
                                       CPhysical *pTargetPhysical, UInt8 TargetSurfaceType,
@@ -1238,10 +1259,10 @@ void CAEPedAudioEntity::TurnOnJetPack()
 
     m_bJetPackOn = true;
 
-    m_fCurrentJetPackThrustVolume = -100.0f;
-    m_fCurrentJetPackGasVolume = -100.0f;
-    m_fCurrentJetPackRoarVolume = 2.0f;
-    m_fCurrentJetPackRoarFrequency = 0.4f;
+    m_fCurrentJetPackThrustVolume = AE_JETPACK_THRUST_MIN_VOLUME;
+    m_fCurrentJetPackGasVolume = AE_JETPACK_GAS_MIN_VOLUME;
+    m_fCurrentJetPackRoarVolume = AE_JETPACK_ROAR_MIN_VOLUME;
+    m_fCurrentJetPackRoarFrequency = AE_JETPACK_ROAR_MIN_FREQ;
 
     ScratchSound.Initialise(19, 26, this, m_pParentPed->GetPosition(), -100.0f, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
     ScratchSound.SetRelativeFrequency(1.0f);
@@ -1275,30 +1296,34 @@ void CAEPedAudioEntity::UpdateJetPack(float fThrust, float fAngle)
     {
         if (fThrust > 0.5f)
         {
-            m_fCurrentJetPackThrustVolume = MIN(m_fCurrentJetPackThrustVolume + 15.0f, -15.0f);
-            m_fCurrentJetPackGasVolume = MAX(m_fCurrentJetPackGasVolume + -7.1f, -100.0f);
-            m_fCurrentJetPackRoarVolume = MIN(m_fCurrentJetPackRoarVolume + 0.3f, 11.0f);
-            m_fCurrentJetPackRoarFrequency = MIN(m_fCurrentJetPackRoarFrequency + 0.031f, 0.71f);
+            m_fCurrentJetPackThrustVolume =
+                MIN(m_fCurrentJetPackThrustVolume + AE_THRUST_INC, AE_JETPACK_THRUST_MAX_VOLUME);
+            m_fCurrentJetPackGasVolume = MAX(m_fCurrentJetPackGasVolume + AE_GAS_DEC, AE_JETPACK_GAS_MIN_VOLUME);
+            m_fCurrentJetPackRoarVolume = MIN(m_fCurrentJetPackRoarVolume + AE_ROAR_INC, AE_JETPACK_ROAR_MAX_VOLUME);
+            m_fCurrentJetPackRoarFrequency =
+                MIN(m_fCurrentJetPackRoarFrequency + AE_ROAR_FREQ_INC, AE_JETPACK_ROAR_MAX_FREQ);
         }
         else
         {
-            m_fCurrentJetPackThrustVolume = MAX(m_fCurrentJetPackThrustVolume + -5.0f, -100.0f);
-            m_fCurrentJetPackGasVolume = MIN(m_fCurrentJetPackGasVolume + 6.0f, -17.0f);
-            m_fCurrentJetPackRoarVolume = MAX(m_fCurrentJetPackRoarVolume + -0.3f, 2.0f);
-            m_fCurrentJetPackRoarFrequency = MAX(m_fCurrentJetPackRoarFrequency + -0.031f, 0.4f);
+            m_fCurrentJetPackThrustVolume =
+                MAX(m_fCurrentJetPackThrustVolume + AE_THRUST_DEC, AE_JETPACK_THRUST_MIN_VOLUME);
+            m_fCurrentJetPackGasVolume = MIN(m_fCurrentJetPackGasVolume + AE_GAS_INC, AE_JETPACK_GAS_MAX_VOLUME);
+            m_fCurrentJetPackRoarVolume = MAX(m_fCurrentJetPackRoarVolume + AE_ROAR_DEC, AE_JETPACK_ROAR_MIN_VOLUME);
+            m_fCurrentJetPackRoarFrequency =
+                MAX(m_fCurrentJetPackRoarFrequency + AE_ROAR_FREQ_DEC, AE_JETPACK_ROAR_MIN_FREQ);
         }
 
-        fThrustFrequency = ABS(CMaths::Sin(fAngle)) * -0.069999993f + 1.0f;
-        fRoarFrequency = ABS(CMaths::Sin(fAngle)) * 0.2f + 1.0f;
-        fGasFrequency = 0.56f;
+        fThrustFrequency = ABS(CMaths::Sin(fAngle)) * AE_JETPACK_THRUST_FREQ_RANGE + AE_JETPACK_THRUST_MAX_FREQ;
+        fRoarFrequency = ABS(CMaths::Sin(fAngle)) * AE_JETPACK_ROAR_FREQ_RANGE_ANGLE + 1.0f;
+        fGasFrequency = AE_JETPACK_GAS_MIN_FREQ;
 
-        m_pJetPackThrustSound->SetEmittedVolume(m_fCurrentJetPackThrustVolume + 0.0f);
+        m_pJetPackThrustSound->SetEmittedVolume(m_fCurrentJetPackThrustVolume + AE_JETPACK_MASTER_VOLUME);
         m_pJetPackThrustSound->SetRelativeFrequency(fThrustFrequency);
 
-        m_pJetPackGasSound->SetEmittedVolume(m_fCurrentJetPackGasVolume + 0.0f);
+        m_pJetPackGasSound->SetEmittedVolume(m_fCurrentJetPackGasVolume + AE_JETPACK_MASTER_VOLUME);
         m_pJetPackGasSound->SetRelativeFrequency(fGasFrequency);
 
-        m_pJetPackRoarSound->SetEmittedVolume(m_fCurrentJetPackRoarVolume + 0.0f);
+        m_pJetPackRoarSound->SetEmittedVolume(m_fCurrentJetPackRoarVolume + AE_JETPACK_MASTER_VOLUME);
         m_pJetPackRoarSound->SetRelativeFrequency(fRoarFrequency * m_fCurrentJetPackRoarFrequency);
     }
 }
