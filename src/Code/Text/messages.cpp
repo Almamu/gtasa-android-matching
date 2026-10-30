@@ -1,10 +1,3 @@
-// Not matching yet: 23 of 29 functions match. Left:
-// - AddToPreviousBriefArray (4 bytes short): the original tests NumberOfPreviousBriefs for 0 before taking 1 off it on
-//   the path where the search stopped at an empty slot; adding that test here reorders the comparisons above it.
-// - GxtStringCompare (6 bytes long): the original peels the first comparison (reusing the first characters loaded
-//   for the lengths) and returns through one block; ours duplicates the return.
-// - ClearThisPrint (32 long), ClearThisBigPrint (12 long), InsertStringInString (8 short): not looked at in detail.
-// - InsertNumberInString (same size): differs from +0x71.
 #include "messages.h"
 #include "text.h"
 #include "../Control/script.h"
@@ -17,8 +10,8 @@
 extern "C" bool SkipBriefsClear;
 extern "C" float BigMessageInUse[8];
 
-UInt32 TextColourTable[7];
-UInt32 BrightTextColourTable[7];
+UInt32 TextColourTable[7] = {0xffb0b0b0, 0xffff0000, 0xff00ff00, 0xff3979a0, 0xffff00ff, 0xffffff00, 0xff000000};
+UInt32 BrightTextColourTable[7] = {0xffffffff, 0xffff8080, 0xff80ff80, 0xff8080ff, 0xffff80ff, 0xffffff80, 0xff808080};
 
 CQueuedMessage CMessages::BIGMessages[8][4];
 CQueuedMessage CMessages::BriefMessages[8];
@@ -96,7 +89,7 @@ Bool8 CMessages::GxtStringCompare(GxtChar *pGxtString1, GxtChar *pGxtString2, UI
         return false;
 
     loop = 0;
-    while (loop < NumOfCharsToCompare && pGxtString1[loop] != 0)
+    while (pGxtString1[loop] != 0 && loop < NumOfCharsToCompare)
     {
         if (pGxtString1[loop] != pGxtString2[loop])
             return false;
@@ -380,8 +373,8 @@ void CMessages::AddToPreviousBriefArray(const char *Label, GxtChar *pText, Int32
             PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert3 == NumToInsert3 &&
             PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert4 == NumToInsert4 &&
             PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert5 == NumToInsert5 &&
-            PreviousBriefs[NumberOfPreviousBriefs].pMessage == pText &&
             PreviousBriefs[NumberOfPreviousBriefs].NumberToInsert6 == NumToInsert6 &&
+            PreviousBriefs[NumberOfPreviousBriefs].pMessage == pText &&
             PreviousBriefs[NumberOfPreviousBriefs].pShortMessage == pShortText)
         {
             return;
@@ -390,14 +383,16 @@ void CMessages::AddToPreviousBriefArray(const char *Label, GxtChar *pText, Int32
         NumberOfPreviousBriefs++;
     }
 
-    if (NumberOfPreviousBriefs == 20)
-        copy_loop = 18;
-    else
-        copy_loop = NumberOfPreviousBriefs - 1;
-
-    for (; copy_loop >= 0; copy_loop--)
+    if (NumberOfPreviousBriefs > 0)
     {
-        PreviousBriefs[copy_loop + 1] = PreviousBriefs[copy_loop];
+        copy_loop = (NumberOfPreviousBriefs - 1);
+        if (copy_loop == 19)
+            copy_loop = 18;
+
+        for (; copy_loop >= 0; copy_loop--)
+        {
+            PreviousBriefs[copy_loop + 1] = PreviousBriefs[copy_loop];
+        }
     }
 
     if (Label)
@@ -444,8 +439,8 @@ void CMessages::InsertNumberInString(GxtChar *pOriginalString, Int32 NumberToIns
 {
     char NumberAsAsciiString[10];
     GxtChar NumberAsGxtString[10];
-    UInt32 NumberStringLength, OriginalStringLength;
-    UInt32 NewCharLoop, CharLoop, NumberCharLoop;
+    UInt32 NumberStringLength, OriginalStringLength, UpdatedStringLength;
+    UInt32 CharLoop, NewCharLoop, NumberCharLoop;
     GxtChar *pCurrChar;
     UInt8 NumberOfNumbersInserted;
 
@@ -467,20 +462,22 @@ void CMessages::InsertNumberInString(GxtChar *pOriginalString, Int32 NumberToIns
         OriginalStringLength++;
     }
 
+    UpdatedStringLength = OriginalStringLength;
+
     NumberOfNumbersInserted = 0;
     NewCharLoop = 0;
     CharLoop = 0;
-    while (CharLoop < OriginalStringLength)
+    while (CharLoop < UpdatedStringLength)
     {
         if (pOriginalString[CharLoop] == '~' && pOriginalString[CharLoop + 1] == '1' &&
             pOriginalString[CharLoop + 2] == '~')
         {
+            CharLoop += 3;
             for (NumberCharLoop = 0; NumberCharLoop < NumberStringLength; NumberCharLoop++)
             {
                 pNewString[NewCharLoop++] = NumberAsGxtString[NumberCharLoop];
             }
 
-            CharLoop += 3;
             NumberOfNumbersInserted++;
 
             switch (NumberOfNumbersInserted)
@@ -507,9 +504,7 @@ void CMessages::InsertNumberInString(GxtChar *pOriginalString, Int32 NumberToIns
         }
         else
         {
-            pNewString[NewCharLoop] = pOriginalString[CharLoop];
-            NewCharLoop++;
-            CharLoop++;
+            pNewString[NewCharLoop++] = pOriginalString[CharLoop++];
         }
     }
 
@@ -519,62 +514,64 @@ void CMessages::InsertNumberInString(GxtChar *pOriginalString, Int32 NumberToIns
 void CMessages::InsertStringInString(GxtChar *pBigString, GxtChar *pSmallString)
 {
     GxtChar TotalString[400];
+    UInt8 NumberOfSubstringsInserted;
     UInt16 BigStringLength, SmallStringLength, TotalLength;
-    UInt16 NewCharLoop, CharLoop, SmallStringCharLoop;
+    UInt16 CharLoop, NewCharLoop, SmallStringCharLoop;
     GxtChar *pCurrChar;
 
-    if (pBigString != NULL && pSmallString != NULL && pSmallString != (GxtChar *)-1)
+    if ((pBigString == NULL) || (pSmallString == NULL) || (pSmallString == (GxtChar *)-1))
+        return;
+
+    pCurrChar = pBigString;
+    BigStringLength = 0;
+    while (*pCurrChar != 0)
     {
-        pCurrChar = pBigString;
-        BigStringLength = 0;
-        while (*pCurrChar != 0)
-        {
-            pCurrChar++;
-            BigStringLength++;
-        }
+        pCurrChar++;
+        BigStringLength++;
+    }
 
-        pCurrChar = pSmallString;
-        SmallStringLength = 0;
-        while (*pCurrChar != 0)
-        {
-            pCurrChar++;
-            SmallStringLength++;
-        }
+    pCurrChar = pSmallString;
+    SmallStringLength = 0;
+    while (*pCurrChar != 0)
+    {
+        pCurrChar++;
+        SmallStringLength++;
+    }
 
-        TotalLength = BigStringLength + SmallStringLength;
+    TotalLength = (BigStringLength + SmallStringLength);
 
-        NewCharLoop = 0;
-        CharLoop = 0;
-        while (NewCharLoop < TotalLength)
+    NumberOfSubstringsInserted = 0;
+    NewCharLoop = 0;
+    CharLoop = 0;
+    while (NewCharLoop < TotalLength)
+    {
+        if (pBigString[CharLoop] == '~' && pBigString[CharLoop + 1] == 'a' && pBigString[CharLoop + 2] == '~')
         {
-            if (pBigString[CharLoop] == '~' && pBigString[CharLoop + 1] == 'a' && pBigString[CharLoop + 2] == '~')
+            NumberOfSubstringsInserted++;
+            CharLoop += 3;
+
+            for (SmallStringCharLoop = 0; SmallStringCharLoop < SmallStringLength; SmallStringCharLoop++)
             {
-                CharLoop += 3;
-
-                for (SmallStringCharLoop = 0; SmallStringCharLoop < SmallStringLength; SmallStringCharLoop++)
-                {
-                    TotalString[NewCharLoop++] = pSmallString[SmallStringCharLoop];
-                }
-            }
-            else
-            {
-                TotalString[NewCharLoop] = pBigString[CharLoop];
-                CharLoop++;
-                NewCharLoop++;
+                TotalString[NewCharLoop++] = pSmallString[SmallStringCharLoop];
             }
         }
-
-        TotalString[NewCharLoop] = 0;
-
-        for (CharLoop = 0; CharLoop < TotalLength; CharLoop++)
+        else
         {
-            pBigString[CharLoop] = TotalString[CharLoop];
+            TotalString[NewCharLoop++] = pBigString[CharLoop++];
         }
+    }
 
-        for (; CharLoop < 400; CharLoop++)
-        {
-            pBigString[CharLoop] = 0;
-        }
+    TotalString[NewCharLoop] = 0;
+
+    for (NewCharLoop = 0; NewCharLoop < TotalLength; NewCharLoop++)
+    {
+        pBigString[NewCharLoop] = TotalString[NewCharLoop];
+    }
+
+    while (NewCharLoop < 400)
+    {
+        pBigString[NewCharLoop] = 0;
+        NewCharLoop++;
     }
 }
 
@@ -774,18 +771,20 @@ void CMessages::ClearThisPrint(GxtChar *pText)
     Bool8 bAStringHasBeenCleared, bStringsMatch;
     GxtChar *HandyTextToClearPointer, *HandyBriefPointer;
 
-    do
+    bAStringHasBeenCleared = true;
+
+    while (bAStringHasBeenCleared)
     {
         bAStringHasBeenCleared = false;
         Index = 0;
         bStringsMatch = false;
 
-        while (!bStringsMatch && BriefMessages[Index].pMessage != NULL && Index < 8)
+        while (Index < 8 && BriefMessages[Index].pMessage != NULL && !bStringsMatch)
         {
             HandyTextToClearPointer = pText;
             HandyBriefPointer = BriefMessages[Index].pMessage;
 
-            while (!bStringsMatch && *HandyBriefPointer == *HandyTextToClearPointer)
+            while (*HandyBriefPointer == *HandyTextToClearPointer && !bStringsMatch)
             {
                 HandyBriefPointer++;
                 HandyTextToClearPointer++;
@@ -840,19 +839,20 @@ void CMessages::ClearThisPrint(GxtChar *pText)
                 BriefMessages[Index].pMessage = NULL;
             }
         }
-    } while (bAStringHasBeenCleared);
+    }
 }
 
 void CMessages::ClearThisBigPrint(GxtChar *pText)
 {
-    Int16 Index, CopyIndex, RowIndex;
+    Int16 RowIndex, Index, CopyIndex;
     Bool8 bAStringHasBeenCleared, bStringsMatch;
     GxtChar *HandyTextToClearPointer, *HandyBIGPointer;
 
-    bAStringHasBeenCleared = false;
+    bAStringHasBeenCleared = true;
 
-    do
+    while (bAStringHasBeenCleared)
     {
+        bAStringHasBeenCleared = false;
         RowIndex = 0;
         Index = 0;
         bStringsMatch = false;
@@ -864,7 +864,7 @@ void CMessages::ClearThisBigPrint(GxtChar *pText)
                 HandyTextToClearPointer = pText;
                 HandyBIGPointer = BIGMessages[RowIndex][Index].pMessage;
 
-                while (!bStringsMatch && *HandyBIGPointer == *HandyTextToClearPointer)
+                while (*HandyBIGPointer == *HandyTextToClearPointer && !bStringsMatch)
                 {
                     HandyBIGPointer++;
                     HandyTextToClearPointer++;
@@ -918,7 +918,7 @@ void CMessages::ClearThisBigPrint(GxtChar *pText)
                 BIGMessages[RowIndex][Index].pMessage = NULL;
             }
         }
-    } while (bAStringHasBeenCleared);
+    }
 }
 
 void CMessages::ClearThisBigPrintNow(UInt32 Row)
