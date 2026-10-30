@@ -345,8 +345,8 @@ public:
     void ResetNumTimesUsed() { m_NumTimesUsed = 0; }
     void IncreaseNumTimesUsed()
     {
-        if (m_NumTimesUsed < 127)
-            m_NumTimesUsed++;
+        // CCarCtrl::GenerateOneRandomCar's inlined copy: n <= 118 ? n + 1 : 120
+        m_NumTimesUsed = MIN(m_NumTimesUsed + 1, 120);
     }
     static RpMaterial *HasAlphaMaterialCB(RpMaterial *pMaterial, void *pData);
     static void SetEditableMaterials(RpClump *pClump);
