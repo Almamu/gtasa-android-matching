@@ -1,10 +1,3 @@
-// Doesn't match yet (56 of 57 functions match). Left:
-// - ProcessControl (1872 vs 1868 bytes): register allocation only. bIsAnimated lands in r6 where the original reuses
-//   pModelInfo's r5, so the buoyancy ApplyTurnForce copies CentreOfBuoyancy with ldrd/ldr instead of ldm r6/stm (the
-//   original has r5/r6 free there); a few later scratch registers differ too (the 0x44 flags around +0x1be, the
-//   m_nFlags load around +0x2b4). The line table and DWARF agree with the source as it is (lines 597-599 are one
-//   `if` whose last operand is GetRwObject(); `bIsAnimated = GetRwObject() != NULL`, `!= NULL` and a single bool
-//   expression change nothing).
 #include "Object.h"
 #include "BreakObject.h"
 #include "CutsceneObject.h"
@@ -55,6 +48,10 @@
 #include "../Vehicles/WaterCreatures.h"
 
 uint16 CObject::nNoTempObjects;
+int16 CObject::nBodyCastHealth = 1000;
+float CObject::fDistToNearestTree = 999999.9f;
+bool CObject::bArea51SamSiteDisabled;
+bool CObject::bAircraftCarrierSamSiteDisabled = true;
 
 CObject::CObject()
 {
@@ -450,8 +447,8 @@ void CObject::ProcessControl()
                 m_nPhysicalFlags.bDoGravity = false;
                 m_nFlags.bUsesCollision = false;
                 m_nFlags.bIsVisible = false;
-                m_nPhysicalFlags.bIgnoresExplosions = true;
                 SetMoveSpeed(0.0f, 0.0f, 0.0f);
+                m_nPhysicalFlags.bIgnoresExplosions = true;
 
                 DeleteRwObject();
             }
@@ -497,7 +494,10 @@ void CObject::ProcessControl()
         if (fSwingSpring != 0.0f && m_nObjectFlags.bWasDoorLocked)
             AudioEngine.ReportDoorMovement(this);
 
-        if (CMaths::Abs(fSwingSpring) < 0.01f && !GetIsStatic() && !GetIsStuck() &&
+        if (GetIsStatic() || GetIsStuck())
+            return;
+
+        if (CMaths::Abs(fSwingSpring) < 0.01f &&
             (m_nObjectFlags.bWasDoorLocked || CMaths::Abs(m_vecTurnSpeed.z) < 0.01f))
         {
             SetIsStatic(true);
