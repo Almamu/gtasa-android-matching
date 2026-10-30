@@ -23,7 +23,7 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 | zlib | **1.1.3** | `../../RWMBR/SDK/tool/png/zlib113/` | 75 | 26,556 | [zlib.net/fossils](https://zlib.net/fossils/) |
 | mpg123 (libmpg123) | **1.13.3** | `C:/Projects/OSWrapper/MPG123/mpg123-1.13.3/`, built as one unit through `../Android/MPG123.c` | 272 | 103,826 | [mpg123 1.13.3](https://sourceforge.net/projects/mpg123/files/mpg123/1.13.3/) |
 | IJG libjpeg | **6b** | `jpeg/` (uppercase 8.3 file names, compiled as C++) | 192 | 48,760 | [jpegsrc.v6b.tar.gz](https://www.ijg.org/files/jpegsrc.v6b.tar.gz) |
-| NVIDIA Tegra samples helpers: math, DDS, images, shaders, log, threads | Unconfirmed pack version | `C:/Projects/OSWrapper/OS_AND/BUILD/jnilibs/` `nv_math`, `nv_hhdds`, `nv_glesutil`, `nv_shader`, `nv_log`, `nv_thread` | 89 | 24,724 | NVIDIA Tegra Android Samples Pack `libs/jni/`. A later pack's copy is at [amitahire/Tegra_NDK_HeightMap](https://github.com/amitahire/Tegra_NDK_HeightMap/tree/master/RollingWave3/libs/jni) |
+| NVIDIA Tegra samples helpers: math, DDS, images, shaders, log, threads | **SDK v10.10** + the game's changes | `C:/Projects/OSWrapper/OS_AND/BUILD/jnilibs/` `nv_math`, `nv_hhdds`, `nv_glesutil`, `nv_shader`, `nv_log`, `nv_thread` | 89 | 24,724 | NVIDIA Tegra Android Samples Pack `libs/jni/`, from the copy in [amitahire/Tegra_NDK_HeightMap](https://github.com/amitahire/Tegra_NDK_HeightMap/tree/726c7809998e441aa0e0900b7520ce9fc73008ac/RollingWave3/libs/jni) (see [NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
 | **Total** | | | **1,477** | **491,788** | |
 
 ### Version evidence
@@ -41,8 +41,11 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 - **libjpeg 6b:** the `jpeg_compress_struct` layout is pre-v7 (has `script_space`, lacks v7's `scale_num`,
   `jpeg_width`, ...). It has `jpeg_write_m_header` and `jpeg_write_m_byte`, which 6a doesn't, and every libjpeg function
   in the binary exists in 6b. (Version 6 itself is no longer downloadable, but it predates 6a.)
-- **NVIDIA helpers:** every function in these six files exists by name in the later samples pack. Names don't prove
-  the code is identical, and the pack version the game used is unknown.
+- **NVIDIA helpers, SDK v10.10:** the files say `SDK Version: v10.10`, and with the changes below all 84 functions of
+  `nv_glesutil`, `nv_hhdds`, `nv_log`, `nv_math` and `nv_shader` are identical to the original's. `nv_thread`'s
+  `__sleep` is v10.10's retry loop (its locals, `ret`, `i`, `req_tmp`, `rem_tmp` and the inner `ret`, are in the
+  DWARF); the older packs' was recursive. The DWARF's file table also has v10.10's include paths
+  (`nv_glesutil/../nv_hhdds/nv_hhdds_internal.h`).
 
 ### Build notes
 
@@ -59,7 +62,7 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
   are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
   since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `build/thirdparty/jpeg-6b`
-  (`tools/configure.py`'s `INCLUDES`), so the build needs `tools/fetch-thirdparty.sh` for it too.
+  (`tools/configure.py`'s `FLAGS`), so the build needs `tools/fetch-thirdparty.sh` for it too.
 - **Mixed unity build:** the NVIDIA helpers are compiled into the OS wrapper's unity build
   (`../Android/OSWrapperInt.cpp`) together with War Drum's code. Functions are split by the source file they're
   declared in.
@@ -78,6 +81,47 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 | **Total** | | **2,364** | **425,732** | |
 
 If a source turns up for any of these (for example the old NVIDIA pack), move it to the table above.
+
+## NVIDIA Tegra helpers
+
+`nv_glesutil/nv_images`, `nv_hhdds`, `nv_log`, `nv_math` (`nv_math`, `nv_matrix`, `nv_quat`) and `nv_shader` are
+built from the samples pack's files; `nv_thread` is decompiled (below).
+
+- **Source:** NVIDIA no longer offers the samples pack. `tools/fetch-thirdparty.sh` fetches the 17 files the unit
+  includes from the copy of its `libs/jni` in a student project, [amitahire/Tegra_NDK_HeightMap](https://github.com/amitahire/Tegra_NDK_HeightMap)
+  (commit `726c780`, each file checked against its sha256), into `build/thirdparty/nvidia-tegra-v10.10`, then copies
+  them to `build/thirdparty/nvidia-tegra` and applies `thirdparty/nvidia-tegra/oswrapper.patch`. No other copy of
+  the pack's `libs/jni` was found; fatmingwang's engine repositories on GitHub have v10.10's `nv_hhdds`,
+  `nv_images` and `nv_log`, edited and flattened into one directory.
+- **How they're built:** in the OS wrapper's unity build (`Code/Android/OSWrapperInt.cpp`), each file's placeholder
+  at its original path (`OSWrapper/OS_AND/BUILD/jnilibs/nv_math/nv_matrix.cpp`) includes the pack's file
+  (`#include <nvidia-tegra/nv_math/nv_matrix.cpp>`). `tools/configure.py` gives the unit the original's include path
+  `OS_AND/BUILD/jnilibs` (`src/OSWrapper/OS_AND/BUILD/jnilibs`, War Drum's headers, first: the pack's files include
+  `<nv_file/nv_file.h>`, and the game's is War Drum's), then `build/thirdparty/nvidia-tegra` (the pack's own headers)
+  and `build/thirdparty`, and `-DNDEBUG`: the original's helpers have no `assert` calls left (`NvInvMatf`,
+  `NvMultMatf`).
+- **The game's changes** (`oswrapper.patch`, each from the original's code):
+  - War Drum's `NvFOpen(prefix, path, userOnly, checkAPK)`: `nv_hhdds.cpp` and `nv_shader.cpp` call it with
+    `("", path, false, true)`.
+  - `nv_shader_init()` takes nothing and is empty. `NVEventAppInit` (`ANDMain.cpp`) calls it before `NvUtilInit`,
+    which puts it where the original has it (clang creates a function where it's first used).
+  - No `extern "C"` in `nv_hhdds.h`, `nv_log.h`, `nv_log.cpp`: all their names are C++ names. (The pack's
+    `nv_file.c`, `nv_apk_file.c` and `nv_thread.c` became `.cpp` files too, and theirs are C++ names as well.)
+  - `NvMultRotRadMatf` writes its result directly. The pack's version ends by copying an uninitialised temporary over
+    it (its quaternion's `r` shadows the matrix `r`); the original has no copy, and its DWARF puts the function's
+    local `r` 3 lines closer to the function's start than the pack's source does. Whether NVIDIA or War Drum fixed it
+    is unknown.
+  - The mirror's own changes to `nv_shader.cpp` undone: `nv_load_program` logs the vertex shader too and binds no
+    attribute names (`position`, `colour`, ...: the student project's), and `nv_load_program_from_strings` isn't
+    there. The original has none of them.
+- **`nv_thread.cpp` is decompiled** (`wip/OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/`): the pack's `nv_thread.c` is C
+  (JNI calls through `(*vm)->`), and War Drum rewrote it as C++, with the `OSWrapper` log tag and thread naming in
+  `NVThreadSpawnProc`. Its `__sleep` is the pack's.
+- **C++14:** four `new[]` calls in `nv_hhdds.cpp` take an `int` count, and only `-std=gnu++14` (not `gnu++11`)
+  leaves out clang's negative-count check the original doesn't have (`docs/toolchain.md`).
+- **Not in `tools/verify-thirdparty.sh`:** the helpers only build inside the unity build, with War Drum's `nv_file`
+  inlined into them, so they're checked with it (`make compile`, `make report`'s `wip/` count, `tools/funcdiff.py` on
+  the compiled unit).
 
 ## libjpeg 6b configuration
 
@@ -148,4 +192,4 @@ Status:
 | zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream |
 | mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
 | libjpeg 6b | ✅ | ✅ | 🚧 186/189, with the configuration above |
-| NVIDIA helpers (math, DDS, images, shaders, log, threads) | ⬜ pack version unknown | ⬜ | ⬜ |
+| NVIDIA helpers (math, DDS, images, shaders, log, threads) | ✅ SDK v10.10 | ✅ (not `nv_thread`: decompiled) | ✅ 84/84 with the changes below, in the OS wrapper's unity build |

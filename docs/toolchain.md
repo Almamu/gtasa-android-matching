@@ -101,13 +101,14 @@ needs a function that depends on infinities.
 | Game code | C++ (`.cpp`) |
 | libjpeg | C++: the `.C` files (uppercase extension) were compiled as C++, so their symbols are mangled |
 | zlib, libpng, OpenAL Soft, mpg123 | C |
-| C++ standard | **C++11 or later**, in every C++ compile unit including libjpeg. libc++ defines `std::nullptr_t` as `decltype(nullptr)` (the DWARF has it in all 684 C++ units); in C++03 mode it would be a struct. Implicit move-assignment operators (`_ZN8ItemDataaSEOS_`) confirm it. C++11 vs 14, and `gnu++` vs `c++`, are **unconfirmed**: no C++14 library names appear, and every sample gives identical code from `c++98` to `gnu++14`. `tools/cc.sh` uses `-std=gnu++11`. Note this NDK's clang defaults to `gnu++98`, so the flag is needed |
+| C++ standard | **C++14** (`tools/cc.sh` uses `-std=gnu++14`; `gnu++` vs `c++` is **unconfirmed**). C++11 or later in every C++ compile unit including libjpeg: libc++ defines `std::nullptr_t` as `decltype(nullptr)` (the DWARF has it in all 684 C++ units); in C++03 mode it would be a struct. Implicit move-assignment operators (`_ZN8ItemDataaSEOS_`) confirm it. C++14 rather than 11: `new T[n]` with a signed `n` gets clang's negative-count check (`cmp.w r0, #-1; movle.w r0, #-1` before `_Znaj`) up to C++11 and not in C++14, and the original has no such check: NVIDIA's unmodified `nv_hhdds.cpp` (four of them, 2026-10-30) and the drafts that needed an unsigned cast before (`CBug::BeginField`, `BreakableStreamRead`, `war_game_service.cpp`). Switching to `gnu++14` kept `make` identical and lost no `wip/` draft a matching function. Note this NDK's clang defaults to `gnu++98`, so the flag is needed |
 | C standard | The 46 C units say `DW_LANG_C99` (clang reports that for C99 and later); the one `C89` unit is the prebuilt libgcc |
 | C++ library | **libc++** (`sources/cxx-stl/llvm-libc++`), not gnustl. `tools/cc.sh` adds its include paths (with `sources/android/support/include` and `llvm-libc++abi/include`, as ndk-build does for `c++_static`) to every C++ compile: its `<math.h>` has the `float` overloads the game calls (`acos(float)` inlines to `acosf` in `skeleton.cpp`, the DWARF's `_Z4acosf`). Adding them changed no unit that matched before, and libjpeg stays at 186/189 |
 
 ### Still unknown
 
-- C++11 vs C++14 and `gnu++` vs `c++`, and preprocessor defines (`NDEBUG`, the game's own configuration macros).
+- `gnu++14` vs `c++14`, and preprocessor defines (the game's own configuration macros; `NDEBUG` is confirmed for
+  the OS wrapper's unity build only, whose NVIDIA helpers have no `assert` calls left: `tools/configure.py`).
 - Whether any files have per-file overrides. None found so far. `Code/win/event.cpp`'s `PadHandler` looked like a
   candidate (it matched only at `-O3`) until its loops, written zero-based (`for (ButtonNum = 0; ButtonNum < 16; ...)`
   with `ButtonNum + 1` as the button), matched at `-O2`. That shape costs less in clang 5's full-unroll estimate, which
@@ -124,7 +125,7 @@ ndk-clang++ -target armv7-none-linux-androideabi \
   -D__ANDROID_API__=24 \
   -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp \
   -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno \
-  -std=gnu++11 -fno-exceptions -fno-rtti \
+  -std=gnu++14 -fno-exceptions -fno-rtti \
   -ffinite-math-only \
   -c file.cpp -o file.o
 ```

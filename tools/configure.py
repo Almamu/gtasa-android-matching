@@ -27,9 +27,15 @@ import sys
 SRC = "src"
 WIP = "wip"
 BUILD = "build"
-# third-party headers the game's own sources include, by source directory: the upstream trees that
-# tools/fetch-thirdparty.sh sets up with the game's configuration (Code/jpeg/jpeg.cpp includes libjpeg's jpeglib.h)
-INCLUDES = {"Code/jpeg/": [f"{BUILD}/thirdparty/jpeg-6b"]}
+# extra compile flags by source path prefix. Third-party headers the game's own sources include: the upstream trees
+# that tools/fetch-thirdparty.sh sets up with the game's configuration (Code/jpeg/jpeg.cpp includes libjpeg's
+# jpeglib.h). The OS wrapper's unity build compiles NVIDIA's Tegra helpers from build/thirdparty/nvidia-tegra
+# (<nvidia-tegra/nv_math/nv_matrix.cpp>), which include each other through the original's include path
+# OS_AND/BUILD/jnilibs: War Drum's headers there (src/) first, then the pack's own. It was a release build (no
+# assert calls are left in the helpers): NDEBUG
+FLAGS = {"Code/jpeg/": [f"-I{BUILD}/thirdparty/jpeg-6b"],
+         "Code/Android/OSWrapperInt.cpp": [f"-I{SRC}/OSWrapper/OS_AND/BUILD/jnilibs", f"-I{BUILD}/thirdparty/nvidia-tegra",
+                                           f"-I{BUILD}/thirdparty", "-DNDEBUG"]}
 
 
 def esc(path):
@@ -74,7 +80,7 @@ def main():
         objs.append(esc(obj))
         src = f"{SRC}/{u['source']}" if u["source"] else None
         opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
-        incs = "".join(f" -I{d}" for prefix, dirs in INCLUDES.items() if u["source"].startswith(prefix) for d in dirs)
+        incs = "".join(f" {f}" for prefix, flags in FLAGS.items() if u["source"].startswith(prefix) for f in flags)
         if src and os.path.isfile(src):
             decompiled.append(esc(obj))
             write_if_changed(mode_file, "src\n")

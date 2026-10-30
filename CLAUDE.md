@@ -64,7 +64,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **Next steps** (from the roadmap and journal):
   1. Work through the chunk issues (#1–#6 headers first, then units #7–#200; `docs/workflow.md`).
   2. Small open flag questions: `-fno-math-errno` on a library that calls libm (OpenAL Soft, mpg123), a virtual
-     call site, C++11 vs 14. (`-ffinite-math-only` on the OS wrapper is confirmed, `docs/toolchain.md`.)
+     call site. (`-ffinite-math-only` on the OS wrapper and C++14 are confirmed, `docs/toolchain.md`.)
 
 ## Environment
 
@@ -91,7 +91,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original flags |
 | `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
-| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink |
+| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink, and NVIDIA's Tegra helpers (SDK v10.10, with `thirdparty/nvidia-tegra/oswrapper.patch`) that the OS wrapper's unity build includes (84/84 there; not in `verify-thirdparty.sh`) |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
@@ -136,8 +136,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **`funcdiff.py` counts functions missing from the original as non-matching** (`?` lines). That usually means the
   name differs, e.g. a parameter type that mangles differently (`long` vs `int`).
 - **`-g` changes code generation** in this clang. Always compile with it.
-- **The game is C++11** (libc++'s `std::nullptr_t` is `decltype(nullptr)` in the DWARF), but this clang defaults to
-  `gnu++98`; `tools/cc.sh` passes `-std=gnu++11`.
+- **The game is C++14** (C++11 or later from libc++'s `std::nullptr_t`; 14 from `new T[int]`, which has no
+  negative-count check in the original), but this clang defaults to `gnu++98`; `tools/cc.sh` passes `-std=gnu++14`.
 - **Check struct layouts before blaming flags.** Compare member offsets from DWARF in the original against an object
   compiled with `-g`; that's how libjpeg's 1-byte `boolean` was found.
 - **Source shape matters**, not just logic: `LimitRadianAngle` only matched with the clamp written as

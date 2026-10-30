@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_util/nv_util.h"
+#include <nv_shader/nv_shader.h>
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_media/war_media.h"
 #include "OSWrapper/OS_BASE/LIB/LIBInput.h"
 #include "OSWrapper/OS_BASE/OS/OSEvent.h"
@@ -116,6 +117,7 @@ bool initGraphics()
 
 int32_t NVEventAppInit(int32_t argc, char **argv)
 {
+    nv_shader_init();
     NvUtilInit();
     return 0;
 }

@@ -1,1 +1,5 @@
-// OSWrapper/OS_AND/BUILD/jnilibs/nv_math/nv_matrix.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
+// OSWrapper/OS_AND/BUILD/jnilibs/nv_math/nv_matrix.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first
+// comment). NVIDIA's helper from the Tegra samples pack (SDK v10.10; third-party, not counted), not decompiled: the
+// pack's file, with the game's changes, from build/thirdparty/nvidia-tegra (tools/fetch-thirdparty.sh,
+// docs/third-party.md).
+#include <nvidia-tegra/nv_math/nv_matrix.cpp>
