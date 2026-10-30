@@ -1,9 +1,3 @@
-// Not matching yet (10 of 11 functions match with `tools/funcdiff.py`; build it from `src/Code/Peds/` to check):
-// - CPed::KillPedWithCar: 3300 bytes against 3308. From the `fImpulse > 12` path on, every call is at the original's
-//   offset. In the `fImpulse > 3`/`> 6` branch the original lays out the `m_vecDamageNormal.z < -0.8f` path first and
-//   tests `fImpulse > 6.0f`/IsPlayer()/`> 10.0f` after the body (two `.w` branches: the 8 bytes); inverted tests, a
-//   bool flag, early returns and split `||` terms all compile the same. Register allocation also differs around
-//   `DotProduct(pVehicle->m_vecMoveSpeed, forward)` (GVN keeps &m_vecMoveSpeed.y as a pointer phi, one spill).
 #include "Ped.h"
 #include "../Core/Crime.h"
 #include "../Core/Pad.h"
@@ -38,9 +32,9 @@ enum
 };
 
 RpClump *pNastyClump;
-float gArse1 = 0.0f;
-float gOldArse = 0.0f;
-float gArse2 = 0.0f;
+float gArse1 = 0.35f;
+float gOldArse = 300.0f;
+float gArse2 = 30.0f;
 
 RwObject *SetPedAtomicVisibilityCB(RwObject *pObject, void *pData)
 {
@@ -127,6 +121,11 @@ uint8 CPed::IsPedHeadAbovePos(float fTestHeight)
     return false;
 }
 
+// Same size as the original, taken from it (config/nonmatching.csv). Left: register allocation in the fImpulse > 12
+// path (the forward row and vecDelta swap s6/s8 and s10/s12 through three DotProducts), and the DotProduct < 0 arm
+// keeps its own `nHitType = WEAPONTYPE_RAMMEDBYCAR` copy: the original's tail merging shares it with the knock-up arm,
+// which ours does only when that arm's blocks come last before the join (swapping the knock-up and run-over arms,
+// against the line table).
 void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
 {
     int nActiveTaskType;
@@ -211,12 +210,8 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         else if (DotProduct(pVehicle->m_vecMoveSpeed, pVehicle->GetMatrix().GetForward()) < 0.0f)
         {
             if (CLocalisation::KnockDownPeds())
-            {
-                nUDLR = 0;
                 pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
-            }
-            else
-                nUDLR = 0;
+            nUDLR = 0;
             nHitType = WEAPONTYPE_RAMMEDBYCAR;
         }
         else
@@ -403,7 +398,9 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         Say(342, 0, 1.0f, false, false, false);
         bApplyForceToVehicle = true;
     }
-    else if ((fImpulse > 3.0f && m_vecDamageNormal.z < -0.8f) || (fImpulse > 6.0f && (!IsPlayer() || fImpulse > 10.0f)))
+    // The member test first: the original loads m_vecDamageNormal.z before testing fImpulse > 3.0f, which lays the
+    // (fImpulse > 6.0f ...) half out after the body; written fImpulse first, ours is 8 bytes shorter
+    else if ((m_vecDamageNormal.z < -0.8f && fImpulse > 3.0f) || (fImpulse > 6.0f && (!IsPlayer() || fImpulse > 10.0f)))
     {
         SetIsStanding(false);
 
