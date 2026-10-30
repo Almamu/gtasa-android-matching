@@ -1,12 +1,11 @@
 // Work in progress: every function of the unit is drafted, in the original's source order (DWARF lines), with the
 // unit's data and file-scope tuning values; all but these match (funcdiff; each has a NONMATCHING note in place):
 // - CamControl (13276 vs 13356 bytes, ~49% aligned), Process_FollowPed_SA (8384 vs 8304, ~77%),
-//   Process_FollowCar_SA (same size, ~90%: register allocation from line 4336 on), Process_AimWeapon (7168 vs 7188,
-//   ~82%), CCam::Process (3820 vs 3804: block layout of the player smoothing and the car look chain): logic drafted
-//   from the binary, codegen not there yet.
-// - Process_Rocket (the 31-bit m_LastHSMissileLOSTime test and store), CCam::Init (same size: which neighbouring
-//   stores the SLP vectorizer merges), Process_DW_BirdyCam (two movs swapped).
-// - LookLeft is laid out right before LookRight here (a short tail-call branch); the original places it later.
+//   Process_FollowCar_SA (same size, idiff 0.90: register allocation from line 4336 on), Process_AimWeapon (7168 vs
+//   7188, idiff 0.987: a register swap of the fight-aim angles, a spill, the in-vehicle driver test merged),
+//   CCam::Process (3744 vs 3804, idiff 0.936: the look-left/right chain's layout and the Mode switch's table).
+// - Process_Rocket (the 31-bit m_LastHSMissileLOSTime test and store), Process_DW_BirdyCam (two movs swapped: the
+//   lamp-post loop header's phi order, see its note).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -298,8 +297,10 @@ static CVector vecPedPosTrend(0.0f, 0.0f, 0.0f);
 
 void CCam::Process()
 {
-    // NONMATCHING: same size (3804) with this-independent stand-ins for the Process_* callees, 84% aligned: block
-    // layout of the player smoothing (line 630) and the look left/right/behind chain differ
+    // NONMATCHING: 3744 vs 3804 bytes, idiff 0.936: everything up to the Mode switch matches (its table is tbb here,
+    // tbh in the original, from the size); the look left/right/behind chain differs: the original keeps !bLookLeft in a
+    // register (eor) and lays out the look-right block before the look-left one, and loads DirectionWasLooking earlier
+    // in the FollowPed branch
     gIdleCam.IdleCamGeneralProcess();
 
     CVector ThisCamsTarget;
@@ -389,7 +390,7 @@ void CCam::Process()
             CVector vecNewPosEstimate, vecNewTrendEstimate;
             float fTimeScaledLevelSmooth, fTimeScaledTrendSmooth;
 
-            if (CTimer::GetTimeStep() < 0.2f || (vecPedPosEst - vecTargetPedPos).MagnitudeSqr() > 3.0f * 3.0f ||
+            if ((vecPedPosEst - vecTargetPedPos).MagnitudeSqr() > 3.0f * 3.0f || CTimer::GetTimeStep() < 0.2f ||
                 Using3rdPersonMouseCam() || TheCamera.GetCamDirectlyBehind() || TheCamera.m_bCamDirectlyInFront)
             {
                 vecNewPosEstimate = vecTargetPedPos;
@@ -453,8 +454,8 @@ void CCam::Process()
                 CamTargetEntity && (((CVehicle *)CamTargetEntity)->GetVehicleAppearance() == APR_HELI ||
                                     ((CVehicle *)CamTargetEntity)->GetVehicleAppearance() == APR_PLANE);
 
-            bool bLookLeft = !bIgnoreLeftRight && GetCurrentCameraPad()->GetLookLeft(true);
-            bool bLookRight = !bIgnoreLeftRight && GetCurrentCameraPad()->GetLookRight(true);
+            bool bLookLeft = bIgnoreLeftRight ? false : GetCurrentCameraPad()->GetLookLeft(true);
+            bool bLookRight = bIgnoreLeftRight ? false : GetCurrentCameraPad()->GetLookRight(true);
 
             if (GetCurrentCameraPad()->GetLookBehindForCar())
             {
@@ -678,7 +679,7 @@ void CCam::Process()
         }
         else if (DirectionIsLooking == 1)
         {
-            LookLeft();
+            LookRight(false);
         }
         else if (DirectionIsLooking == 2)
         {
@@ -809,8 +810,8 @@ bool CCam::GetWeaponFirstPersonOn()
 
 void CCam::Init()
 {
-    // NONMATCHING: 97% (measured with the file statics also written elsewhere): store merging differs, the strh of
-    // m_bCollisionChecksOn/m_bFixingBeta lands earlier and Beta..DistanceSpeed merge into one vst instead of Distance..CA_MAX_DISTANCE
+    // Statement order from the line table: BetaSpeed after m_fRealGroundDist (its store merges into Beta's strd),
+    // DistanceSpeed right after Distance (one vst with CA_MIN/MAX_DISTANCE), m_bFixingBeta after m_fTiltSpeed.
     gIdleCam.Reset(true);
 
     Mode = MODE_FOLLOWPED;
@@ -823,22 +824,24 @@ void CCam::Init()
     m_iDoCollisionCheckEveryNumOfFrames = 9;
     m_iFrameNumWereAt = 0;
     m_bCollisionChecksOn = true;
-    m_bFixingBeta = false;
     m_fRealGroundDist = 0.0f;
+    BetaSpeed = 0.0f;
     AlphaSpeed = 0.0f;
+
     m_fCameraHeightMultiplier = 0.75f;
     Distance = 30.0f;
+    DistanceSpeed = 0.0f;
     m_pLastCarEntered = NULL;
     m_pLastPedLookedAt = NULL;
     ResetStatics = true;
     ResetKeyboardStatics = true;
     Beta = 0.0f;
-    BetaSpeed = 0.0f;
     m_fTilt = 0.0f;
     m_fTiltSpeed = 0.0f;
-    DistanceSpeed = 0.0f;
+    m_bFixingBeta = false;
     CA_MIN_DISTANCE = 0.0f;
     CA_MAX_DISTANCE = 0.0f;
+
     LookingBehind = false;
     LookingLeft = false;
     LookingRight = false;
@@ -1295,9 +1298,12 @@ static TweakFloat AIMWEAPON_EXTRA_MELEE_FIGHTING_BETA = 70.0f;
 
 static TweakFloat AIMWEAPON_EXTRA_MELEE_ANGLE_RATE = 0.96f;
 
-// NONMATCHING: 7168 vs 7188 bytes (idiff ~0.82): register allocation (this/pPed in other registers, a different spill),
+// NONMATCHING: 7168 vs 7188 bytes (idiff 0.987): register allocation (this/pPed in other registers, a different spill),
 // which also stops one itt-ne if-conversion; the conditions at lines 2255 and 2259 get merged where the original
-// reloads m_pMyVehicle and pDriver
+// reloads m_pMyVehicle and pDriver (2255's columns: `&&` at 35, m_pMyVehicle at 44, `&&` at 57, pDriver at 80, so
+// `X && pPed->m_pMyVehicle && pPed->m_pMyVehicle->pDriver ...`; that form and `== NULL ||` change nothing). The
+// fight-aim angles' registers (alpha in s18, beta in s16 in the original) are swapped although lines 1912-1914 and
+// 1944/1945/1952-1954 have the draft's order.
 void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                              float SpeedVarDesired)
 {
@@ -3301,9 +3307,9 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     Front.Normalise();
 
     float fTempLength = (vecTargetCoords - m_aTargetHistoryPos[1]).Magnitude();
-    float fTargetDiff;
-    float fDiffMult;
-    float fDiffCap;
+    float fTargetDiff = 0.0f;
+    float fDiffMult = 0.0f;
+    float fDiffCap = 0.0f;
 
     float fTargetBeta = CMaths::ATan2(-Front.x, Front.y) - HALFPI;
     if (fTargetBeta < -PI)
@@ -3318,13 +3324,16 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     else if (fHeadingBeta < fTargetBeta - PI)
         fHeadingBeta += TWOPI;
 
-    fDiffMult = CARCAM_SET[nType].fDiffBetaSwing * CTimer::GetTimeStep();
-    fDiffCap = CARCAM_SET[nType].fDiffBetaSwingCap * CTimer::GetTimeStep();
     {
+        fDiffMult = CARCAM_SET[nType].fDiffBetaSwing * CTimer::GetTimeStep();
+        fDiffCap = CARCAM_SET[nType].fDiffBetaSwingCap * CTimer::GetTimeStep();
+
         float fAltSpeed = DotProduct(Front, pVehicle->GetMoveSpeed());
-        fDiffMult = CMaths::Min(fDiffMult * (pVehicle->GetMoveSpeed() - fAltSpeed * Front).Magnitude(), 1.0f);
+        fAltSpeed = (pVehicle->GetMoveSpeed() - fAltSpeed * Front).Magnitude();
+        fDiffMult = CMaths::Min(fDiffMult * fAltSpeed, 1.0f);
     }
-    fTargetDiff = CMaths::Max(CMaths::Min((fHeadingBeta - fTargetBeta) * fDiffMult, fDiffCap), -fDiffCap);
+
+    fTargetDiff = CMaths::Max(CMaths::Min(fDiffMult * (fHeadingBeta - fTargetBeta), fDiffCap), -fDiffCap);
 
     fTargetBeta += fTargetDiff;
 
@@ -13490,6 +13499,10 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
 bool CCam::Process_DW_BirdyCam(bool bCheckValid)
 {
     // NONMATCHING: same size; only "movs r5, #0; movs r0, #0" (i = 0, bOK = false before the lamp-post loop) come out swapped
+    // (the copies into the rotated loop header's phis). Swapping the two phis (i before bOK) in the optimised IR makes it
+    // match: LoopRotate's SSAUpdater puts them in reverse of the old header's order, which comes from SROA (i first
+    // in ours). Tried bOK == true/!= false, split declaration, ++i, bOK = true before the stores, if (!bOK) {...} else
+    // break; bOK in the for condition or i declared outside change the code.
     TheCamera.m_bUseNearClipScript = false;
 
     if (!CamTargetEntity || !CamTargetEntity->GetIsTypeVehicle())
