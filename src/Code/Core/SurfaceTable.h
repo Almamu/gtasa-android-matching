@@ -198,6 +198,18 @@ enum
     NUM_SURFACE_TYPES,
 };
 
+// adhesion groups (anonymous in the DWARF, SurfaceTable.h line 223)
+enum
+{
+    ADHESION_GROUP_RUBBER,
+    ADHESION_GROUP_HARD,
+    ADHESION_GROUP_ROAD,
+    ADHESION_GROUP_LOOSE,
+    ADHESION_GROUP_SAND,
+    ADHESION_GROUP_WET,
+    NUM_ADHESION_GROUPS,
+};
+
 typedef struct
 {
     int8 tyreGrip;

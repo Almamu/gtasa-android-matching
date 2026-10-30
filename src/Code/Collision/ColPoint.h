@@ -52,6 +52,7 @@ class CColPoint
     friend class CVehicle;
     // CCarCtrl::DragCarToPoint reads m_vecPosition directly (no inlined accessor in its DWARF)
     friend class CCarCtrl;
+    friend class CAutomobile;
     CVector m_vecPosition;
     float pad;
     CVector m_vecNormal;
