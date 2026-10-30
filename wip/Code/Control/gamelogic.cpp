@@ -1,7 +1,10 @@
 // Doesn't match yet: 26 of 29 functions match (the data and static initializer too).
-// - Update: 4808 bytes against 4832. In the WASTED and BUSTED cases (lines ~343-359 and ~550-566) the original reloads
-//   m_pMyVehicle between the GetStatus() != STATUS_WRECKED test and SetStatus(STATUS_ABANDONED), so the test isn't
-//   if-converted (8 bytes each); the third copy (case 3/4, line ~654) matches as written. Everything else lines up.
+// - Update: 4820 bytes against 4832 (the stack frame and the co-op push-apart code now match: a `CVector Temp` per
+//   case as the DWARF has it, and `VecToOther = -VecToOther;` on its own line, 833). Left: in the WASTED and BUSTED
+//   cases the original reloads m_pMyVehicle between the GetStatus() != STATUS_WRECKED test and
+//   SetStatus(STATUS_ABANDONED), so the test isn't if-converted; the third copy (case 3/4) matches as written. And one
+//   score clamp (original line 332, store at column 29, the select at column 31: a macro or call) is `subs; it lt` in
+//   the original, `subs; cmp #0; it le` in ours; MAX(0, x) instead of MAX(x, 0) doesn't change it.
 // - UpdateSkip: same size, only the literal pool order differs (the original puts the SkipState entries of the
 //   "SkipState = 0" stores at lines 1754/1759 and the case 3 block last).
 // - RestorePlayerStuffDuringResurrection: same size; the four stores of m_areaCode, bInPoliceStation, CGame::currArea
@@ -128,7 +131,6 @@ void CGameLogic::Update()
     CPlayerInfo *pPlayerInfo;
     UInt32 TimeSinceEvent, OldTimeSinceEvent;
     float NewHeading;
-    CVector NewCoors;
     CVector vCurrentPos;
 
     CStats::UpdateRespectStat(0);
@@ -220,6 +222,7 @@ void CGameLogic::Update()
         break;
     case 1:
     {
+        CVector Temp;
         CWeaponEffects::ClearCrossHairs();
 
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
@@ -282,11 +285,11 @@ void CGameLogic::Update()
                 CWorld::Players[0].pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
             }
 
-            CRestart::FindClosestHospitalRestartPoint(vCurrentPos, &NewCoors, &NewHeading);
+            CRestart::FindClosestHospitalRestartPoint(vCurrentPos, &Temp, &NewHeading);
 
             if (IsCoopGameGoingOn())
             {
-                NewCoors = vec2PlayerStartLocation;
+                Temp = vec2PlayerStartLocation;
                 NewHeading = f2PlayerStartHeading * 180.0f / PI;
                 RestorePedsWeapons(FindPlayerPed(0));
             }
@@ -296,7 +299,7 @@ void CGameLogic::Update()
 
             CWorld::Players[CWorld::PlayerInFocus].TimeLastEaten = 0;
 
-            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, NewCoors, NewHeading);
+            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, Temp, NewHeading);
 
             SortOutStreamingAndMemory(CWorld::Players[0].pPed->GetPosition(), CWorld::Players[0].pPed->GetHeading());
             TheCamera.ResetCamShakeForce();
@@ -325,6 +328,7 @@ void CGameLogic::Update()
     }
     case 2:
     {
+        CVector Temp;
         CWeaponEffects::ClearCrossHairs();
 
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
@@ -428,11 +432,11 @@ void CGameLogic::Update()
                 CWorld::Players[0].pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
             }
 
-            CRestart::FindClosestPoliceRestartPoint(vCurrentPos, &NewCoors, &NewHeading);
+            CRestart::FindClosestPoliceRestartPoint(vCurrentPos, &Temp, &NewHeading);
 
             if (IsCoopGameGoingOn())
             {
-                NewCoors = vec2PlayerStartLocation;
+                Temp = vec2PlayerStartLocation;
                 NewHeading = f2PlayerStartHeading * 180.0f / PI;
                 RestorePedsWeapons(FindPlayerPed(0));
             }
@@ -440,7 +444,7 @@ void CGameLogic::Update()
 
             PassTime(720);
 
-            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, NewCoors, NewHeading);
+            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, Temp, NewHeading);
 
             SortOutStreamingAndMemory(CWorld::Players[0].pPed->GetPosition(), CWorld::Players[0].pPed->GetHeading());
             TheCamera.ResetCamShakeForce();
@@ -469,6 +473,7 @@ void CGameLogic::Update()
     case 3:
     case 4:
     {
+        CVector Temp;
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
         TimeSinceEvent = CTimer::GetTimeInMilliseconds() - TimeOfLastEvent;
 
@@ -513,17 +518,17 @@ void CGameLogic::Update()
                 CWorld::Players[0].pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
             }
 
-            CRestart::FindClosestPoliceRestartPoint(vCurrentPos, &NewCoors, &NewHeading);
+            CRestart::FindClosestPoliceRestartPoint(vCurrentPos, &Temp, &NewHeading);
 
             if (IsCoopGameGoingOn())
             {
-                NewCoors = vec2PlayerStartLocation;
+                Temp = vec2PlayerStartLocation;
                 NewHeading = f2PlayerStartHeading * 180.0f / PI;
                 RestorePedsWeapons(FindPlayerPed(0));
             }
             Remove2ndPlayerIfPresent();
 
-            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, NewCoors, NewHeading);
+            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, Temp, NewHeading);
 
             SortOutStreamingAndMemory(CWorld::Players[0].pPed->GetPosition(), CWorld::Players[0].pPed->GetHeading());
             TheCamera.ResetCamShakeForce();
@@ -558,7 +563,8 @@ void CGameLogic::Update()
             VecToOther.Normalise();
 
             StopPlayerMovingFromDirection(0, VecToOther);
-            StopPlayerMovingFromDirection(1, -VecToOther);
+            VecToOther = -VecToOther;
+            StopPlayerMovingFromDirection(1, VecToOther);
         }
     }
 }
