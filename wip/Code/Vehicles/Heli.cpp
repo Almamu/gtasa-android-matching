@@ -1,7 +1,14 @@
 // Doesn't match yet. Of the 38 functions, 36 match:
-// - UpdateHelis is 32 bytes longer: the original vectorises the y/z part of the distance to the player (NEON vsub
-//   d16) in the removal check, and selects the model to test (488/497) with branches where ours uses an it-block.
+// - UpdateHelis is 40 bytes longer. The model test is two inlined HasModelLoaded calls (lines 1163/1164) picked by
+//   bCreateNewsHeli, and the chained height assignment stores m_LowestFlightHeight outside (its `=` at column 37);
+//   both now as the original. Left: the original keeps ReqNumHelis in r9 and zeroes it in place (ours copies it
+//   first), lays out the GenerateHeli slot tests differently (pHelis[1]'s store falls through to the shared
+//   RegisterReference), and vectorises the y/z part of the distance to the player (NEON vsub d16) in the removal
+//   check. The DWARF has CVector::Magnitude calling MagnitudeSqr (vector.h:28); writing Magnitude that way in
+//   src/Code/Maths/Vector.h didn't bring the vectorisation either (unconfirmed what does).
 // - PreRender is the same size; the temporary CVector(0, 3.5, -0.3) and offsetVec sit in each other's stack slots.
+//   The DWARF declares offsetVec on line 823 and has the multiplication on 824 (column 35); declaring it and
+//   assigning it in a second statement keeps the slots and costs 4 bytes.
 #include "Heli.h"
 #include "WaterLevel.h"
 #include "../Animation/AnimManager.h"
@@ -853,7 +860,7 @@ void CHeli::UpdateHelis()
     if (!CWanted::bUseNewsHeliInAdditionToPolice)
         bCreateNewsHeli = false;
 
-    if (CStreaming::HasModelLoaded(bCreateNewsHeli ? 488 : 497) &&
+    if ((bCreateNewsHeli ? CStreaming::HasModelLoaded(488) : CStreaming::HasModelLoaded(497)) &&
         CTimer::GetTimeInMilliseconds() > TestForNewRandomHelisTimer)
     {
         TestForNewRandomHelisTimer = CTimer::GetTimeInMilliseconds() + 15000;
@@ -905,7 +912,7 @@ void CHeli::UpdateHelis()
             else
             {
                 pHelis[C]->AutoPilot.Mission = 42;
-                pHelis[C]->m_MinHeightAboveTerrain = pHelis[C]->m_LowestFlightHeight = 100.0f;
+                pHelis[C]->m_LowestFlightHeight = pHelis[C]->m_MinHeightAboveTerrain = 100.0f;
             }
         }
     }
