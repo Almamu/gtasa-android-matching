@@ -1,17 +1,3 @@
-// WIP: 17/19 functions match (the other two are below); the header babinwor.h is in src/.
-// - RpWorldStreamWrite: same size; in the inlined WorldFindSize the numPolygons/numVertices accumulators get
-//   each other's registers (lr/r1 swapped), whatever the order of the counters' initialisation, increments,
-//   declarations or the w stores.
-// - PlaneSectorStreamRead: 4 bytes long; the original keeps the first version check's RWERROR as its own block
-//   (its RwError shares ps's stack slot), and tail-merges the four subtree version errors and the NOMEM error into
-//   one; ours merges the first one with the subtree ones too. Underneath it's register allocation: the original
-//   keeps planeSector in r4 (the return register's home), so the NULL returns need a `movs r4, #0` block placed
-//   just before the return block, which stops the first error's RwErrorSet call from being tail-merged; ours keeps
-//   planeSector in r6 and hoists the zero into r4. Not fixed by: nesting the body in `if (version ok) ... else
-//   error`, ending with `planeSector = NULL` or `return ... ? planeSector : NULL`.
-// What helped elsewhere in this unit: world sector first in the sector type tests (`type < 0`), the plane sector's
-// left subtree loaded before the right one is pushed (keeps clang from folding the loads into a pointer phi), and
-// the store order of the line table in WorldSectorStreamRead/RpWorldStreamRead.
 #include <string.h>
 #include "babinwor.h"
 #include "bamateri.h"
@@ -579,6 +565,8 @@ static const RpPlaneSector *PlaneSectorStreamWrite(const RpPlaneSector *planeSec
     return planeSector;
 }
 
+// Each subtree branch checks its own read (the line table has the merged compare as line 0); one check after the
+// if/else makes clang fold the last one into a select, and planeSector loses r4 (the return value's register).
 static RpPlaneSector *PlaneSectorStreamRead(RwStream *stream, RwUInt8 **binaryWorldMallocAddr, RpWorld *world,
                                             RwUInt32 flags)
 {
@@ -643,6 +631,11 @@ static RpPlaneSector *PlaneSectorStreamRead(RwStream *stream, RwUInt8 **binaryWo
         }
 
         planeSector->leftSubTree = (RpSector *)WorldSectorStreamRead(stream, binaryWorldMallocAddr, world, flags);
+
+        if (!planeSector->leftSubTree)
+        {
+            return NULL;
+        }
     }
     else
     {
@@ -658,11 +651,11 @@ static RpPlaneSector *PlaneSectorStreamRead(RwStream *stream, RwUInt8 **binaryWo
         }
 
         planeSector->leftSubTree = (RpSector *)PlaneSectorStreamRead(stream, binaryWorldMallocAddr, world, flags);
-    }
 
-    if (!planeSector->leftSubTree)
-    {
-        return NULL;
+        if (!planeSector->leftSubTree)
+        {
+            return NULL;
+        }
     }
 
     if (ps.rightIsWorldSector)
@@ -679,6 +672,11 @@ static RpPlaneSector *PlaneSectorStreamRead(RwStream *stream, RwUInt8 **binaryWo
         }
 
         planeSector->rightSubTree = (RpSector *)WorldSectorStreamRead(stream, binaryWorldMallocAddr, world, flags);
+
+        if (!planeSector->rightSubTree)
+        {
+            return NULL;
+        }
     }
     else
     {
@@ -694,11 +692,11 @@ static RpPlaneSector *PlaneSectorStreamRead(RwStream *stream, RwUInt8 **binaryWo
         }
 
         planeSector->rightSubTree = (RpSector *)PlaneSectorStreamRead(stream, binaryWorldMallocAddr, world, flags);
-    }
 
-    if (!planeSector->rightSubTree)
-    {
-        return NULL;
+        if (!planeSector->rightSubTree)
+        {
+            return NULL;
+        }
     }
 
     return planeSector;
@@ -707,8 +705,8 @@ static RpPlaneSector *PlaneSectorStreamRead(RwStream *stream, RwUInt8 **binaryWo
 static void WorldFindSize(const RpWorld *world, RwInt32 *numPolygons, RwInt32 *numVertices, RwInt32 *numPlaneSectors,
                           RwInt32 *numWorldSectors)
 {
-    RpSector *spaStack[rpWORLDMAXBSPDEPTH];
     RwInt32 nStack = 0;
+    RpSector *spaStack[rpWORLDMAXBSPDEPTH];
     RpSector *spSect = world->rootSector;
 
     *numPolygons = 0;
@@ -722,20 +720,20 @@ static void WorldFindSize(const RpWorld *world, RwInt32 *numPolygons, RwInt32 *n
         {
             RpWorldSector *worldSector = (RpWorldSector *)spSect;
 
-            *numPolygons += worldSector->numPolygons;
-            *numVertices += worldSector->numVertices;
             (*numWorldSectors)++;
+            (*numPolygons) += worldSector->numPolygons;
+            (*numVertices) += worldSector->numVertices;
 
             spSect = spaStack[nStack--];
         }
         else
         {
-            RpPlaneSector *planeSector = (RpPlaneSector *)spSect;
+            RpPlaneSector *pspPlane = (RpPlaneSector *)spSect;
 
             (*numPlaneSectors)++;
 
-            spSect = planeSector->leftSubTree;
-            spaStack[++nStack] = planeSector->rightSubTree;
+            spSect = pspPlane->leftSubTree;
+            spaStack[++nStack] = pspPlane->rightSubTree;
         }
     } while (nStack >= 0);
 }
@@ -765,7 +763,7 @@ RwUInt32 RpWorldStreamGetSize(const RpWorld *world)
 const RpWorld *RpWorldStreamWrite(const RpWorld *world, RwStream *stream)
 {
     _rpWorld w;
-    RwInt32 numVertices, numPolygons;
+    RwInt32 numPolygons, numVertices;
     RwInt32 numPlaneSectors, numWorldSectors;
     RwUInt32 flags;
 
@@ -788,8 +786,10 @@ const RpWorld *RpWorldStreamWrite(const RpWorld *world, RwStream *stream)
     w.invWorldOrigin.x = -world->worldOrigin.x;
     w.invWorldOrigin.y = -world->worldOrigin.y;
     w.invWorldOrigin.z = -world->worldOrigin.z;
-    w.numPolygons = numPolygons;
+    // numVertices read first, as the DWARF's local order (first DBG_VALUE) says; with the declaration order, it
+    // gives the counters' loop phis the original's registers
     w.numVertices = numVertices;
+    w.numPolygons = numPolygons;
     w.numPlaneSectors = numPlaneSectors;
     w.numWorldSectors = numWorldSectors;
     w.colSectorSize = 0;
