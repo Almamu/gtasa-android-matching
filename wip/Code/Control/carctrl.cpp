@@ -1,15 +1,11 @@
-// Not matching yet (chunk #83): all 122 functions are drafted from the binary; 128 of the object's 138 functions
-// (with the weak copies it emits) match. Not matching (6), each with a `// NONMATCHING:` note above it:
-//   GenerateCarCreationCoors2 (2932/2924): regalloc/scheduling in the prologue and loop preheader, and the dot-product
-//     test (the original computes (a & b) != (a | b) with orr/ands/cmp; ~25 boolean forms give teq or branches).
-//   ChooseModel (808/836): block layout and registers in the gang-car retry loop (a cleanup-destination switch the
-//     original keeps and ours jump-threads).
-//   SlowCarDownForPedsSectorList (1504/1524): MachineLICM hoists MAX(..., 0.0f)'s 0.0f into d11 in the original only.
+// Not matching yet (chunk #83): all 122 functions are drafted from the binary; 131 of the object's 138 functions
+// (with the weak copies it emits) match. Not matching (3), each with a `// NONMATCHING:` note above it:
 //   TestCollisionBetween2MovingRects (740/768): our per-axis clamp blocks are tail-merged, the original if-converts
 //     the second one.
 //   SteerAICarWithPhysicsFollowPath_Racing (3416/3420): the five loads after RemoveOnePathNode come before their
 //     stores in the original (an IR experiment doing that gives 0.991); no source shape found.
 //   CreateConvoy (1004/1008): a cbz where the original has cmp #0; beq (a DBG_VALUE between them in the original).
+// FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
 // Four more differ only in a tail call's b/b.w offset, which the assembler resolves inside the unit: they match once
 // every function before them has its original size (GetAIHeliToFlyInDirection, SteerAIHeliTowardsTargetCoors,
 // PickNextNodeAccordingStrategy, SteerAICarWithPhysics_OnlyMission).
@@ -245,11 +241,8 @@ Int32 CCarCtrl::FindSequenceElement(Int32 Element)
     }
 }
 
-// NONMATCHING: idiff ratio 0.875: register allocation and scheduling in the prologue and the loop preheader (MachineLICM'd GOT
-// loads and the aNodesFoundSoFar constructor stores interleave differently, different spills); the dot-product test
-// (original computes (a&b) != (a|b) as orr/ands/cmp, ours teq: !=, ==, ^, &&/|| pairs and two ifs all give teq, two
-// branches or a select). Branch weights on every conditional branch change nothing. CurrentNode is reread from aNodesFoundSoFar at the top of the loop: with
-// CurrentNode = NewNode at the end of the loop instead, clang keeps its two halves in separate registers (ratio 0.77)
+// The dot-product test is two `&&` clauses joined by `||` (the line table puts the `and` on line 537 and the `or`
+// on 538, both at the `&&` column); `DotPr <= RequiredDotProduct` in the second keeps the original's and/or/cmp.
 bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float DirectionY, float RequiredDotProduct,
                                          bool bRequiredInside, float CreationDistOnScreen, float CreationDistOffScreen,
                                          CVector *pResult, CNodeAddress *pFromNode, CNodeAddress *pToNode,
@@ -340,10 +333,15 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
         while (NodesFoundSoFar < 30 && DistanceAlongRoad < 230.0f)
         {
             CurrentNode = aNodesFoundSoFar[NodesFoundSoFar - 1];
+            // FAKEMATCH: pCurrentNode is computed before the region test only to get the node index's lshr into the
+            // loop's first block (then the index*28 isn't folded differently in the two blocks and MachineCSE keeps one
+            // pointer, as the original does). The DWARF contradicts this order: the original has an inlined
+            // IsRegionLoaded record here (whose load survives) and no FindNodePointer record; the pointer arithmetic is
+            // on the NumNeighbours line. The real shape is unknown (CurrentNode = NewNode at the loop's end: 0.78).
+            pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
 
-            pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             Int32 NumNeighbours = pCurrentNode->NumberAdjNodes;
 
             InitSequence(NumNeighbours);
@@ -446,7 +444,8 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
                 VecToPointX /= Length;
                 VecToPointY /= Length;
                 DotPr = VecToPointX * DirectionX + VecToPointY * DirectionY;
-                if ((DotPr > RequiredDotProduct) != bRequiredInside)
+                if (!((bRequiredInside && DotPr > RequiredDotProduct) ||
+                      (!bRequiredInside && DotPr <= RequiredDotProduct)))
                     return false;
 
                 {
@@ -1639,18 +1638,10 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
     pVehicle->AutoPilot.TempAction = 0;
 }
 
-// NONMATCHING: block layout/regalloc differ (CarRating kept in r8, not r4; returns go through r4 in the original). Two
-// jump-threading misses in the original that clang threads here: (1) after the dealers test the original re-tests the
-// GANGLAND cheat byte (cbnz r0) instead of jumping straight to the gang branch; (2) the gang-car retry loop keeps a
-// cleanup-destination switch (and #0xf; 0: re-roll, 10: Tries++, else return MI). The retry loop below is shaped after
-// (2): with return = dest 1, the C for-loop = 2-4, the RandomG while = 5-6, the outer while = 7-8 and the inner
-// while (TRUE) = 9-10, the break is cleanup destination 10, and the lines fit (if+return on 2289, Tries++ on 2293);
-// but clang still threads that switch away (ratio 0.599 vs 0.611 with a single while loop): JumpThreading threads the
-// re-roll edge (dest 0) straight to the loop body; the switch i4 on select(loaded, 1, 10) that the original keeps
-// (moveq/movne #10, ands #0xf) is still in our IR after CVP. Also tried: the dealers test written with a non-short-circuit
-// `!GANGLAND & (Random < Dealers / Total)` aligns the whole first part (cheat test first, vdiv after it, cbnz re-test
-// at the gang test; ratio 0.712), but there is no other evidence for `&`, so it is not used here; a !prof sweep over
-// every branch of that variant found no single weight that gets much closer (best 0.80).
+// The line table's columns give the conditions' shapes: the random number is compared first, with the population
+// counts cast with float(...) (`/` and `&&`/`||` columns), the cops' test is negated around the return (its
+// `*CarRating = 13` is one tab deeper) and the gang branch falls out of the if chain to the final `return -1` (no line
+// for a return after its retry loop): that leaves the cleanup-destination switch the original keeps in the retry loop.
 int32 CCarCtrl::ChooseModel(Int32 *CarRating)
 {
     Int32 MI, Tries;
@@ -1672,19 +1663,17 @@ int32 CCarCtrl::ChooseModel(Int32 *CarRating)
 
     float Random = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
 
-    if (!CCheat::IsCheatActive(CCheat::GANGLAND_CHEAT) && Random < CPopCycle::m_NumDealers_Cars / Total)
+    if (Random < float(CPopCycle::m_NumDealers_Cars) / Total && !CCheat::IsCheatActive(CCheat::GANGLAND_CHEAT))
     {
         // The dealers' cars
         *CarRating = 25;
         MI = CPopulation::GetCarGroupCar(28, 0);
-        if (!CStreaming::HasModelLoaded(MI))
-        {
-            return -1;
-        }
-        return MI;
+        if (CStreaming::HasModelLoaded(MI))
+            return MI;
+        return -1;
     }
-    else if (CCheat::IsCheatActive(CCheat::GANGLAND_CHEAT) ||
-             Random < (CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars) / Total)
+    else if (Random < float(CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars) / Total ||
+             CCheat::IsCheatActive(CCheat::GANGLAND_CHEAT))
     {
         // The gangs' cars
         if (CPopulation::m_bDontCreateRandomGangMembers)
@@ -1705,7 +1694,7 @@ int32 CCarCtrl::ChooseModel(Int32 *CarRating)
 
         Int32 RandomG = CGeneral::GetRandomNumberInRange(0, TotalGangStrength);
         Gang = 0;
-        while (RandomG > CPopCycle::m_pCurrZoneInfo->aGangStrengths[Gang])
+        while (CPopCycle::m_pCurrZoneInfo->aGangStrengths[Gang] < RandomG)
         {
             RandomG -= CPopCycle::m_pCurrZoneInfo->aGangStrengths[Gang];
             Gang++;
@@ -1739,17 +1728,16 @@ int32 CCarCtrl::ChooseModel(Int32 *CarRating)
             }
             Tries++;
         }
-        return -1;
     }
-    else if (Random < (CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars + CPopCycle::m_NumCops_Cars) / Total)
+    else if (Random <
+             float(CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars + CPopCycle::m_NumCops_Cars) / Total)
     {
         // The cops' cars
-        if (CGangWars::GangWarFightingGoingOn() || CPopulation::m_bDontCreateRandomCops)
+        if (!CGangWars::GangWarFightingGoingOn() && !CPopulation::m_bDontCreateRandomCops)
         {
-            return -1;
+            *CarRating = 13;
+            return ChoosePoliceCarModel(false);
         }
-        *CarRating = 13;
-        return ChoosePoliceCarModel(false);
     }
     else
     {
@@ -1762,6 +1750,8 @@ int32 CCarCtrl::ChooseModel(Int32 *CarRating)
 
         return CPopulation::m_AppropriateLoadedCars.PickRandomCar(true, false);
     }
+
+    return -1;
 }
 
 int32 CCarCtrl::ChooseCarModelToLoad(int32 CarGroup)
@@ -2280,19 +2270,14 @@ void CCarCtrl::SlowCarOnRailsDownForTrafficAndLights(CVehicle *pVehicle)
     }
 }
 
-// NONMATCHING: register allocation and stack slots differ: the original hoists MAX(..., 0.0f)'s 0.0f as a D register (d11, INSERT_SUBREG hoisted by MachineLICM) and spills fBrakingMinDist and ms_fMinAvoidSpeed; ours hoists only the S-register 0.0f, shared with GetForward().z's null-matrix 0.0f, and rematerialises it. Tried MAX/MIN operand orders and CPlaceable::GetForward body forms.
-// Pre-RA MachineLICM in ours hoists the VLDRS 0.0 (CSE'd with the GetForward phi's) and the IMPLICIT_DEF, but the COPY of
-// the IMPLICIT_DEF feeding the vmax's INSERT_SUBREG stays in the loop (a cheap instruction, refused by
-// CanCauseHighRegPressure), so the INSERT_SUBREG isn't invariant; the original hoisted both, so its FP pressure estimate in
-// that block was lower. No branch weight on any single conditional branch changes the result (sweep: ratio 0.863 throughout)
 void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, float MinX, float MinY, float MaxX,
                                             float MaxY, float *pMaxSpeed, float OriginalMaxSpeed)
 {
     float CarFrontSize, CarRightSize, DotFront, DotSide, VelFront;
     CVector Delta;
 
-    VelFront = DotProduct(pVehicle->GetMatrix().GetForward(), pVehicle->m_vecMoveSpeed);
     CarRightSize = CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x;
+    VelFront = DotProduct(pVehicle->GetMatrix().GetForward(), pVehicle->m_vecMoveSpeed);
 
     float fBrakingMinDist = VelFront * 50.0f * 4.0f;
     float fWarnPedMinDist = CMaths::Abs(VelFront) * 50.0f;
@@ -2303,11 +2288,11 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
         (pVehicle->AutoPilot.DrivingMode != 6 && pVehicle->AutoPilot.DrivingMode != 0) ||
         pVehicle->GetStatus() == STATUS_PHYSICS;
 
-    CPtrNode *pNode;
+    CPtrNode *pNode = list.GetHeadPtr();
 
     CarFrontSize = CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().y;
 
-    for (pNode = list.GetHeadPtr(); pNode;)
+    while (pNode)
     {
         CEntity *pEntity = (CEntity *)pNode->GetPtr();
         pNode = pNode->GetNextPtr();
@@ -2339,12 +2324,12 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
                         {
                             if (DotFront > CarFrontSize && DotFront - CarFrontSize < fBrakingMinDist)
                             {
+                                DotSide = CMaths::Abs(DotProduct(Delta, pVehicle->GetMatrix().GetRight()));
                                 if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
                                 {
                                     CarRightSize *= 1.6f;
                                 }
-                                DotSide = DotProduct(Delta, pVehicle->GetMatrix().GetRight());
-                                if (DotFront - CarFrontSize < 13.0f && CMaths::Abs(DotSide) <= CarRightSize + 0.5f)
+                                if (DotSide <= CarRightSize + 0.5f && DotFront - CarFrontSize < 13.0f)
                                 {
                                     *pMaxSpeed = MIN(*pMaxSpeed, MAX(1.0f, MAX(DotFront - CarFrontSize - 1.0f, 0.0f) /
                                                                                13.0f * OriginalMaxSpeed));
@@ -2386,8 +2371,8 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle, 
                                 CMaths::Abs(VelFront) > CVehiclePotentialCollisionScanner::ms_fMinAvoidSpeed &&
                                 CMaths::Abs(DotFront) - CarFrontSize < fWarnPedMinDist)
                             {
-                                DotSide = DotProduct(Delta, pVehicle->GetMatrix().GetRight());
-                                if (CMaths::Abs(DotSide) <= CarRightSize + 0.35f)
+                                DotSide = CMaths::Abs(DotProduct(Delta, pVehicle->GetMatrix().GetRight()));
+                                if (DotSide <= CarRightSize + 0.35f)
                                 {
                                     CEventPotentialGetRunOver new_event(pVehicle);
                                     pPed->GetPedIntelligence()->AddEvent(new_event, false);
