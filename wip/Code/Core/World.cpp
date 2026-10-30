@@ -9,7 +9,12 @@
 //   CEntity** phi: InstCombine's bitcast-of-phi fold on GetPtr's load), the original once (ldrd r4, fp, [fp]). The fold
 //   gives up when an incoming load has another use (unconfirmed, from LLVM 5's optimizeBitCastFromPhi). Tried: the
 //   copy's and the loads' order, a pThis copy, while (KeepUsingThisEntity || pNode), != NULL / == true / == false, an
-//   empty if-branch, a do-while, Bool8.
+//   empty if-branch, a do-while, Bool8. IR experiment: with the CEntity** phi deleted from our optimised IR (the
+//   entity loaded through a bitcast of the CPtrNode* phi instead) it's 520 bytes, and what's left is the loop test's
+//   compare order (the original compares pNode first, ours KeepUsingThisEntity). The fold happens in the InstCombine
+//   after JumpThreading; the `or` the `||` becomes already exists then (built by the module-level SimplifyCFG), so
+//   nothing threads, and every incoming load still has one use. The while's compares all sit at column 24 (the
+//   condition starts at column 9, `||` would be at 15), which none of the spellings tried explains.
 #include "World.h"
 #include "Debug.h"
 #include "Entity.h"
