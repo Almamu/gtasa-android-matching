@@ -2,15 +2,17 @@
 // - Not drafted yet (marked TODO below, all over 150 bytes): CTaskSimpleDead::ProcessPed, CTaskSimpleSitIdle::ProcessPed,
 //   CTaskComplexSunbathe::CreateNextSubTask/CreateSubTask/CreateFirstSubTask/
 //   ControlSubTask, CTaskComplexUseAttractor::CreateFirstSubTask, CTaskComplexUsePairedAttractor::CreateNextSubTask,
-//   CTaskComplexOnFire::ControlSubTask, CTaskSimplePlayerOnFire::ProcessPed, CTaskSimpleIKChain::ProcessPed,
+//   CTaskComplexOnFire::ControlSubTask, CTaskSimplePlayerOnFire::ProcessPed,
 //   CTaskComplexUseClosestFreeScriptedAttractor::ComputeClosestFreeScriptedEffect, CTaskComplexUseMobilePhone's
 //   MakeAbortable/CreateNextSubTask/CreateFirstSubTask/ControlSubTask, CTaskComplexInWater's CreateNextSubTask/
 //   CreateFirstSubTask.
 // - Drafted, not matching: about 40 (make compile; tools/funcdiff.py on build/cc/.../TaskBasic.o lists them). Most are
 //   register or block-order differences (DuckToggle::ProcessPed reloads m_pPedIntelligence each time, the
 //   ComplexDieInCar subtask functions, HitResponse/HitByGunResponse::CreateFirstSubTask, the IK constructors and
-//   Clones). Some only differ in a branch to another function of the unit (BeInGroup::ControlSubTask,
-//   WaitUntilAreaCodesMatch::ProcessPed): they need the original's layout, so every function before them.
+//   Clones; CTaskSimpleIKChain::ProcessPed is 4 bytes short: the original copies m_targetBlend to m_blend as an
+//   integer and stores m_blend before loading m_pIKChain). Some only differ in a branch to another function of the
+//   unit (BeInGroup::ControlSubTask, WaitUntilAreaCodesMatch::ProcessPed): they need the original's layout, so every
+//   function before them.
 // - CTaskComplexSunbathe's constructor uses "beach"/"sunbathe" through adr; the original loads them from .rodata,
 //   probably because the undrafted Sunbathe functions use them too (docs/symptoms string promotion).
 #include "TaskBasic.h"
@@ -2384,7 +2386,50 @@ IKChain_c *CTaskSimpleIKChain::GetIKChain()
     return m_pIKChain;
 }
 
-// TODO: CTaskSimpleIKChain::ProcessPed (352 bytes)
+bool CTaskSimpleIKChain::ProcessPed(CPed *pPed)
+{
+    const int32 timeStep = (int32)(CTimer::GetTimeStep() / 50.0f * 1000.0f);
+    if (m_pIKChain)
+    {
+        const int32 now = CTimer::GetTimeInMilliseconds();
+        if (m_time != -1 && now > m_endTime)
+        {
+            g_ikChainMan.RemoveIKChain(m_pIKChain);
+            m_pIKChain = NULL;
+            return true;
+        }
+        if (m_nonNullEntity && !m_pEntity)
+        {
+            m_nonNullEntity = false;
+            m_pIKChain->UpdateTarget(false);
+            BlendOut(250);
+        }
+        if (m_time != -1 && now >= m_endTime - m_blendTime)
+        {
+            m_targetBlend = 0.0f;
+            m_targetTime = m_endTime;
+        }
+        if (m_targetTime < now)
+            m_blend = m_targetBlend;
+        else
+            m_blend = m_blend + CMaths::Min(timeStep / (float)(m_targetTime - (now + timeStep)), 1.0f) *
+                                    (m_targetBlend - m_blend);
+        m_pIKChain->SetBlend(m_blend);
+        return false;
+    }
+    if (m_nonNullEntity && !m_pEntity)
+        return true;
+    if (!CreateIKChain(pPed))
+        return true;
+    const int32 now = CTimer::GetTimeInMilliseconds();
+    m_endTime = m_time;
+    if (m_time != -1)
+        m_endTime += now;
+    m_targetBlend = 1.0f;
+    m_targetTime = now + m_blendTime;
+    m_pIKChain->SetBlend(m_blend);
+    return false;
+}
 
 CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char *idString, CEntity *pEntity, int32 time, int32 offsetBoneTag,
                                          RwV3d offsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority)
