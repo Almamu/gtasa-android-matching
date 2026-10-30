@@ -1,7 +1,3 @@
-// Not matching yet (1 of 2 functions match with `tools/funcdiff.py`; build it from `src/Code/Interiors/` to check):
-// - Interior_c::FurnishBedroom: 2380 bytes against 2376. Every call and constant matches; in the two switch (wallId)
-//   blocks after the bedside tables the original merges cases 0/2 and 1/3 into shared tails keeping dir in r0 and
-//   infoPosY in r3, ours keeps dir in r6 and doesn't merge them (all 720 orders of each case's statements tried).
 #include "Interior.h"
 #include "FurnitureManager.h"
 #include "../Core/General.h"
@@ -20,7 +16,7 @@ void Interior_c::FurnishBedroom()
     {
         if (PlaceFurnitureOnWall(3, 1, m_style, 0.0f, 1, wallId, pos - 1, 0, NULL, NULL, NULL, NULL, NULL, NULL))
         {
-            int32 infoType, infoDir, infoPosX, infoPosY;
+            int32 infoType, infoPosX, infoPosY, infoDir;
             int32 tileX, tileY;
             switch (wallId)
             {
@@ -65,7 +61,7 @@ void Interior_c::FurnishBedroom()
 
     if (PlaceFurnitureOnWall(3, 1, m_style, 0.0f, 1, wallId, pos + 2, 0, NULL, NULL, NULL, NULL, NULL, NULL))
     {
-        int32 infoType, infoDir, infoPosX, infoPosY;
+        int32 infoType, infoPosX, infoPosY, infoDir;
         int32 tileX, tileY;
         switch (wallId)
         {
