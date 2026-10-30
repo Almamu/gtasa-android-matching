@@ -1,8 +1,18 @@
-// Doesn't match yet: ProcessCommands1400To1499 is 9332 bytes against 9308. Every case's code matches apart from
-// register allocation and block layout: in case 1456 (line intersection) the failure path's phi copies (r1 = 0) are
-// hoisted to the top of the split condition chain instead of sitting in a shared fail block placed out of line, and
-// two registers are swapped (x1 - x2 and y4); case 1483 has its time and task registers swapped; the out-of-line
-// blocks of 1416, 1482, 1485 and 1487 come in another order. The weak task methods it emits all match.
+// Doesn't match yet: ProcessCommands1400To1499 is 9332 bytes against 9308; tools/casediff.py (tooling PR #795)
+// aligns every case but three. Left:
+// - Case 1456 (line intersection): the failure path's phi copies (r1 = 0) are hoisted to the top of the split
+//   condition chain instead of sitting in a shared fail block placed out of line, the last test is if-converted, and
+//   two registers are swapped (a and temp_float8). The line table says the `X = X - 0.01` adjustments (lines
+//   2138-2145, column 17) and the big test (line 2148, terms ending at columns 31 and 57) sit at four tabs, one level
+//   deeper than the draft, inside something at three tabs that left no code; the success block's statement order
+//   changed nothing.
+// - Cases 1482/1483 share their tail; the original places 1483's out-of-line block first (so 1483 branches to the
+//   tail and 1482 falls into it). The out-of-line blocks of 1416, 1415/1416, 1482, 1485 and 1487 come in a second
+//   group after 1499's in the original (lower block frequency, so MachineBlockPlacement picks them later), where ours
+//   places them with the first.
+// Cases 1441/1442/1446/1447 use TempVec, VelocityVector and CurrentObjectSpeed as the DWARF's stack locations say
+// (TempVec sp+0x2f8, VelocityVector sp+0x2b8, CurrentObjectSpeed sp+0x30; NewCoors has no location), and only 1481
+// declares its own task pointer (the DWARF's only block-level pTask); the others use the function's.
 #include "script.h"
 #include "Route.h"
 #include "pathfind.h"
@@ -66,7 +76,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
     CVector TempVec;
     CVector NewCoors;
 
-    CVector ObjForwardVec, ObjRightVec, ObjUpVec;
+    CVector ObjRightVec, ObjUpVec, ObjForwardVec;
     CVector forwardVec, rightVec, upVec;
     CVector VelocityVector;
 
@@ -315,24 +325,24 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
     case 1441:
         CollectParameters(4);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
-        CurrentObjectSpeed = pObj->GetTurnSpeed();
+        TempVec = pObj->GetTurnSpeed();
         XComponent = *(float *)&ScriptParams[1];
         YComponent = *(float *)&ScriptParams[2];
         ZComponent = *(float *)&ScriptParams[3];
         XComponent /= 50.0f;
         YComponent /= 50.0f;
         ZComponent /= 50.0f;
-        TempVec = CVector(XComponent, YComponent, ZComponent);
-        TempVec = Multiply3x3(pObj->GetMatrix(), TempVec);
-        CurrentObjectSpeed.x += TempVec.x;
-        CurrentObjectSpeed.y += TempVec.y;
-        CurrentObjectSpeed.z += TempVec.z;
+        VelocityVector = CVector(XComponent, YComponent, ZComponent);
+        VelocityVector = Multiply3x3(pObj->GetMatrix(), VelocityVector);
+        TempVec.x += VelocityVector.x;
+        TempVec.y += VelocityVector.y;
+        TempVec.z += VelocityVector.z;
         if (pObj->m_nFlags.bIsStatic)
         {
             pObj->SetIsStatic(false);
             pObj->AddToMovingList();
         }
-        pObj->SetTurnSpeed(CurrentObjectSpeed);
+        pObj->SetTurnSpeed(TempVec);
         return 0;
     case 1442:
         CollectParameters(4);
@@ -343,16 +353,16 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         XComponent *= CTimer::GetTimeStep();
         YComponent *= CTimer::GetTimeStep();
         ZComponent *= CTimer::GetTimeStep();
-        TempVec = CVector(XComponent, YComponent, ZComponent);
-        TempVec = Multiply3x3(pObj->GetMatrix(), TempVec);
+        VelocityVector = CVector(XComponent, YComponent, ZComponent);
+        VelocityVector = Multiply3x3(pObj->GetMatrix(), VelocityVector);
         if (pObj->m_nFlags.bIsStatic)
         {
             pObj->SetIsStatic(false);
             pObj->AddToMovingList();
         }
-        XComponent = TempVec.x / 50.0f;
-        YComponent = TempVec.y / 50.0f;
-        ZComponent = TempVec.z / 50.0f;
+        XComponent = VelocityVector.x / 50.0f;
+        YComponent = VelocityVector.y / 50.0f;
+        ZComponent = VelocityVector.z / 50.0f;
         pObj->SetTurnSpeed(XComponent, YComponent, ZComponent);
         return 0;
     case 1443:
@@ -402,13 +412,13 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
     case 1446:
         CollectParameters(1);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
-        CurrentObjectSpeed = pObj->GetTurnSpeed();
-        CurrentObjectSpeed = Multiply3x3(CurrentObjectSpeed, pObj->GetMatrix());
-        XComponent = CurrentObjectSpeed.x * 50.0f;
+        TempVec = pObj->GetTurnSpeed();
+        TempVec = Multiply3x3(TempVec, pObj->GetMatrix());
+        XComponent = TempVec.x * 50.0f;
         *(float *)&ScriptParams[0] = XComponent;
-        YComponent = CurrentObjectSpeed.y * 50.0f;
+        YComponent = TempVec.y * 50.0f;
         *(float *)&ScriptParams[1] = YComponent;
-        ZComponent = CurrentObjectSpeed.z * 50.0f;
+        ZComponent = TempVec.z * 50.0f;
         *(float *)&ScriptParams[2] = ZComponent;
         StoreParameters(3);
         return 0;
@@ -419,28 +429,28 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
                     CVector(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]) * 0.02f;
         if (!pObj->m_nFlags.bIsStatic)
         {
-            NewCoors = pObj->GetMoveSpeed();
-            NewCoors.Normalise();
-            ObjForwardVec = NewCoors;
+            CurrentObjectSpeed = pObj->GetMoveSpeed();
+            CurrentObjectSpeed.Normalise();
+            ObjForwardVec = CurrentObjectSpeed;
             if (ObjForwardVec.z != 1.0f)
             {
                 ObjUpVec = CVector(0.0f, 0.0f, 1.0f);
-                ObjRightVec = CrossProduct(NewCoors, ObjUpVec);
+                ObjRightVec = CrossProduct(CurrentObjectSpeed, ObjUpVec);
                 ObjRightVec.Normalise();
                 ObjUpVec = CrossProduct(ObjRightVec, ObjForwardVec);
                 ObjUpVec.Normalise();
 
-                NewCoors = pObj->GetMoveSpeed();
-                NewCoors += TempCoors.x * ObjRightVec;
-                NewCoors += TempCoors.y * ObjForwardVec;
-                NewCoors += TempCoors.z * ObjUpVec;
+                CurrentObjectSpeed = pObj->GetMoveSpeed();
+                CurrentObjectSpeed += TempCoors.x * ObjRightVec;
+                CurrentObjectSpeed += TempCoors.y * ObjForwardVec;
+                CurrentObjectSpeed += TempCoors.z * ObjUpVec;
 
                 if (pObj->m_nFlags.bIsStatic)
                 {
                     pObj->SetIsStatic(false);
                     pObj->AddToMovingList();
                 }
-                pObj->SetMoveSpeed(NewCoors);
+                pObj->SetMoveSpeed(CurrentObjectSpeed);
             }
         }
         return 0;
@@ -601,7 +611,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iPauseTime = ScriptParams[1];
 
-        CTask *pTask = new CTaskSimplePause(iPauseTime);
+        pTask = new CTaskSimplePause(iPauseTime);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -611,7 +621,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iStandStillTime = ScriptParams[1];
 
-        CTask *pTask;
         if (iStandStillTime == -1)
             pTask = new CTaskSimpleStandStill(CTaskSimpleStandStill::ms_iStandStillTime, false, false, 8.0f);
         else if (iStandStillTime == -2)
@@ -628,7 +637,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iDirection = ScriptParams[1];
         const int iPauseTime = ScriptParams[2];
 
-        CTask *pTask = new CTaskComplexFallAndGetUp(iDirection, iPauseTime);
+        pTask = new CTaskComplexFallAndGetUp(iDirection, iPauseTime);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -638,8 +647,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int useplayerlaunchforce = ScriptParams[1];
 
-        CTaskComplexJump *pTask = new CTaskComplexJump(0);
-        pTask->SetUsePlayerLaunchForce(useplayerlaunchforce);
+        pTask = new CTaskComplexJump(0);
+        ((CTaskComplexJump *)pTask)->SetUsePlayerLaunchForce(useplayerlaunchforce);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -649,7 +658,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iTiredTime = ScriptParams[1];
 
-        CTask *pTask = new CTaskSimpleTired(iTiredTime);
+        pTask = new CTaskSimpleTired(iTiredTime);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -658,8 +667,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         CollectParameters(1);
         const int iPedID = ScriptParams[0];
 
-        CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f, 0.0f, false,
-                                           false, 0, false);
+        pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f, 0.0f, false, false, 0,
+                                    false);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -686,7 +695,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         else
         {
             RwV3d offset = {0.0f, 0.0f, 0.0f};
-            CTask *pTask = new CTaskSimpleTriggerLookAt(pOtherPed, iTime, 5, offset, true, 0.25f, 1000, 3);
+            pTask = new CTaskSimpleTriggerLookAt(pOtherPed, iTime, 5, offset, true, 0.25f, 1000, 3);
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTask);
         }
         return 0;
@@ -714,7 +723,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         else
         {
             RwV3d offset = {0.0f, 0.0f, 0.0f};
-            CTask *pTask = new CTaskSimpleTriggerLookAt(pVehicle, iTime, -1, offset, true, 0.25f, 1000, 3);
+            pTask = new CTaskSimpleTriggerLookAt(pVehicle, iTime, -1, offset, true, 0.25f, 1000, 3);
             CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTask);
         }
         return 0;
@@ -761,7 +770,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         CollectParameters(1);
         const int iPedID = ScriptParams[0];
 
-        CTask *pTask = new CTaskSimpleCower();
+        pTask = new CTaskSimpleCower();
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -776,7 +785,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         else if (iTime == -2)
             iTime = 999999;
 
-        CTask *pTask = new CTaskSimpleHandsUp(iTime);
+        pTask = new CTaskSimpleHandsUp(iTime);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -786,7 +795,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iTime = ScriptParams[1];
 
-        CTask *pTask;
         if (iTime == -2)
             pTask = new CTaskSimpleDuck(DUCK_STANDALONE, 0, -1);
         else if (iTime == -1)
@@ -803,7 +811,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         CollectParameters(1);
         const int iPedID = ScriptParams[0];
 
-        CTask *pTask = new CTaskSimpleUseAtm();
+        pTask = new CTaskSimpleUseAtm();
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -812,7 +820,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         CollectParameters(1);
         const int iPedID = ScriptParams[0];
 
-        CTask *pTask = new CTaskSimpleScratchHead();
+        pTask = new CTaskSimpleScratchHead();
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -845,7 +853,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         if (iSeat != -1)
             iTargetDoor = CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(*pVehicle, iSeat);
 
-        CTaskComplexEnterCarAsPassengerTimed *pTask;
         if (iTime == -2)
             pTask = new CTaskComplexEnterCarAsPassengerTimed(pVehicle, iTargetDoor, -1, true);
         else if (iTime == -1)
@@ -853,7 +860,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
                                                              CTaskComplexEnterCarAsPassengerTimed::ms_iTime, true);
         else
             pTask = new CTaskComplexEnterCarAsPassengerTimed(pVehicle, iTargetDoor, iTime, true);
-        pTask->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
+        ((CTaskComplexEnterCarAsPassengerTimed *)pTask)->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
         CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
@@ -867,14 +874,13 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
 
         pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
 
-        CTaskComplexEnterCarAsDriverTimed *pTask;
         if (iTime == -2)
             pTask = new CTaskComplexEnterCarAsDriverTimed(pVehicle, -1);
         else if (iTime == -1)
             pTask = new CTaskComplexEnterCarAsDriverTimed(pVehicle, CTaskComplexEnterCarAsDriverTimed::ms_iTime);
         else
             pTask = new CTaskComplexEnterCarAsDriverTimed(pVehicle, iTime);
-        pTask->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
+        ((CTaskComplexEnterCarAsDriverTimed *)pTask)->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
         CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
@@ -888,7 +894,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iVehicleID = ScriptParams[1];
 
         pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
-        CTask *pTask = new CTaskComplexLeaveCar(pVehicle, 0, 0, true, false);
+        pTask = new CTaskComplexLeaveCar(pVehicle, 0, 0, true, false);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -906,7 +912,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const float y = *(float *)&ScriptParams[3];
         const float z = *(float *)&ScriptParams[4];
 
-        CTask *pTask = new CTaskComplexLeaveCarAndFlee(pVehicle, CVector(x, y, z), 0, 0, false);
+        pTask = new CTaskComplexLeaveCarAndFlee(pVehicle, CVector(x, y, z), 0, 0, false);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -941,8 +947,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
 
         const int iDrivingStyle = ScriptParams[8];
 
-        CTask *pTask = new CTaskComplexDriveToPoint(pVehicle, vTarget, fCruiseSpeed, iMode, iDesiredCarModel, -1.0f,
-                                                    iDrivingStyle);
+        pTask = new CTaskComplexDriveToPoint(pVehicle, vTarget, fCruiseSpeed, iMode, iDesiredCarModel, -1.0f,
+                                             iDrivingStyle);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -958,7 +964,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         if (iVehicleID >= 0)
             pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
 
-        CTask *pTask = new CTaskComplexCarDriveWander(pVehicle, iDrivingStyle, fSpeed);
+        pTask = new CTaskComplexCarDriveWander(pVehicle, iDrivingStyle, fSpeed);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -976,7 +982,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const float fTargetRadius = CTaskComplexGoToPointAndStandStill::ms_fTargetRadius;
         const float fSlowDownDistance = CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance;
 
-        CTask *pTask;
         if (iTime == -2)
             pTask = new CTaskComplexGoToPointAndStandStill(iMoveState, vTarget, fTargetRadius, fSlowDownDistance, false,
                                                            true);
@@ -996,9 +1001,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const float fHeadingDegrees = *(float *)&ScriptParams[1];
         const float fHeadingRadians = fHeadingDegrees * PI / 180.0f;
 
-        CTask *pTask =
-            new CTaskSimpleAchieveHeading(fHeadingRadians, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
-                                          CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+        pTask = new CTaskSimpleAchieveHeading(fHeadingRadians, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                              CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -1024,10 +1028,9 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         const int iMoveState = ScriptParams[1];
         const int iMode = ScriptParams[2];
 
-        CTask *pTask =
-            new CTaskComplexFollowPointRoute(iMoveState, CTaskComplexFollowPointRoute::ms_pointRoute, iMode,
-                                             CTaskComplexFollowPointRoute::ms_fTargetRadius,
-                                             CTaskComplexFollowPointRoute::ms_fSlowDownDistance, false, true, true);
+        pTask = new CTaskComplexFollowPointRoute(iMoveState, CTaskComplexFollowPointRoute::ms_pointRoute, iMode,
+                                                 CTaskComplexFollowPointRoute::ms_fTargetRadius,
+                                                 CTaskComplexFollowPointRoute::ms_fSlowDownDistance, false, true, true);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -1046,8 +1049,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         else if (iMaxSeekTime == -1)
             iMaxSeekTime = 50000;
 
-        CTask *pTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(
-            pOtherPed, iMaxSeekTime, 1000, fSeekRadius, 2.0f, 2.0f, true, true);
+        pTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(pOtherPed, iMaxSeekTime, 1000, fSeekRadius,
+                                                                             2.0f, 2.0f, true, true);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -1063,7 +1066,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
 
         CVector vTarget(x, y, z);
 
-        CTask *pTask = new CTaskComplexFleePoint(vTarget, true, fSafeDistance, iFleeTime);
+        pTask = new CTaskComplexFleePoint(vTarget, true, fSafeDistance, iFleeTime);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
@@ -1077,9 +1080,9 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
 
         CPed *pOtherPed = CPools::GetPedPool().GetAt(iOtherPedID);
 
-        CTask *pTask = new CTaskComplexFleeEntity(pOtherPed, true, fSafeDistance, iFleeTime,
-                                                  CTaskComplexFleeEntity::ms_iEntityPosCheckPeriod,
-                                                  CTaskComplexFleeEntity::ms_fEntityPosChangeThreshold);
+        pTask = new CTaskComplexFleeEntity(pOtherPed, true, fSafeDistance, iFleeTime,
+                                           CTaskComplexFleeEntity::ms_iEntityPosCheckPeriod,
+                                           CTaskComplexFleeEntity::ms_fEntityPosChangeThreshold);
         GivePedScriptedTask(iPedID, pTask, CurrCommand);
         return 0;
     }
