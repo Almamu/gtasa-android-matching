@@ -73,23 +73,24 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed, CVector &vecOl
             m_fAngVel = fAngVel * 0.0f + m_fAngVel;
         else
             m_fAngVel = fAngVel * 0.025f + m_fAngVel;
-
-        {
-            float fRate = 0.98f;
-            if (TheCamera.m_WideScreenOn || (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-                                             ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
-                fRate = 0.95f;
-
-            m_fAngVel *= CMaths::Pow(fRate, CTimer::GetTimeStep());
-            m_fAngVel += m_fAngle * -0.06f * CTimer::GetTimeStep();
-        }
     }
     else
     {
-        // FAKEMATCH (#649): preserve the original conditional member read and the reload in the update.
-        if (CMaths::Abs(fAngVel) > 0.001f || CMaths::Abs(*(volatile float *)&m_fAngVel) > 0.001f)
-            m_fAngVel = fAngVel + *(volatile float *)&m_fAngVel;
+        if (CMaths::Abs(fAngVel) > 0.001f || CMaths::Abs(m_fAngVel) > 0.001f)
+            m_fAngVel = fAngVel + m_fAngVel;
+    }
 
+    if (m_nDirn & 0x40)
+    {
+        float fRate = 0.98f;
+        if (TheCamera.m_WideScreenOn ||
+            (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR && ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
+            fRate = 0.95f;
+        m_fAngVel *= CMaths::Pow(fRate, CTimer::GetTimeStep());
+        m_fAngVel += m_fAngle * -0.06f * CTimer::GetTimeStep();
+    }
+    else
+    {
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             m_fAngVel *= 0.98f;
         else if (pVehicle->GetModelIndex() == 544)
