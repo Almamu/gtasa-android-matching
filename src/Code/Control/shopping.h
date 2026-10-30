@@ -97,8 +97,9 @@ public:
     static void UpdateStats(int32 index, bool bIncrement);
     static int32 GetExtraInfo(uint32 key, int32 index);
     static const char *GetNameTag(uint32 key);
-    static int32 GetNumItemsInShop();
-    static int32 GetItemInShop(int32 index);
+    // inline: script10.cpp's copies are at shopping.h:95 and :96
+    static int32 GetNumItemsInShop() { return ms_numItemsInShop; }
+    static int32 GetItemInShop(int32 index) { return ms_shopContents[index]; }
     static const char *GetShopLoaded() { return ms_shopLoaded; }
     static void RemoveLoadedShop();
     static void RemoveLoadedPrices();

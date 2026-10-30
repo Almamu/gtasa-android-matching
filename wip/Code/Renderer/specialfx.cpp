@@ -1,20 +1,16 @@
 // Not matching yet (chunk #76). All 75 functions and the unit's data are drafted; what's left:
-// - CBrightLights::Render: 16 bytes short; Red, Green and Blue live in other registers and stack slots, and the
-//   original folds the last flicker case into the bit-test chain (itttt)
-// - CCheckpoints::Update: 20 bytes short; the original tests the second switch's cases as 8, 7, 6, ours as 6, 7, 8
-//   (case 7 falls through into case 8; default and case 5 entries didn't change it)
-// - C3dMarkers::PlaceMarker: 28 bytes long; nIdentifier and vecPosition swap registers (sb, sl), the blocks of the new
-//   marker's size and alpha are laid out elsewhere, and the original tests zCheck with cmp #1
-// - CBulletTraces::AddTrace(CVector *, CVector *, float, UInt32, UInt8): same size; the trace's TimeCreated/LifeTime
-//   strd comes after Opaqueness and Size, and Point2InCamSpace's dot products multiply in the other operand order
-//   (swapping DotProduct's arguments didn't change it)
+// - CBrightLights::Render: 16 bytes short; Green and Blue are loop-carried in registers (r11, r4) and Red in a stack
+//   slot in the original, ours keeps all three on the stack and hoists the 0xfd9 compare constant and the bit-test 1
+//   into registers instead (declaration orders of the locals don't change it)
+// - C3dMarkers::PlaceMarker: 28 bytes long; the original lays the new-marker branch's size and alpha code out in the
+//   middle of the existing-marker branch and shares tails between them (line table: 3519-3559 between 3359 and 3362);
+//   nIdentifier and vecPosition swap registers (sb, sl)
+// - CBulletTraces::AddTrace(CVector *, CVector *, float, UInt32, UInt8): same size; Point2InCamSpace's dot products
+//   multiply in the other operand order (no order of DotProduct's arguments changes it)
 // - CMirrors::RenderMirrorBuffer: same size; the original copies MirrorIndex into TempBufferRenderIndexList as three
-//   words, ours as a NEON doubleword plus a word (a loop and memcpy give the same)
-// - DirectionArrowSet: same size; the original stores the index/bActive at +0x8e in another order
-// - DirectionArrowsDraw: same size; frame 0x188 against the original's 0x180 (it copies the normal with ldm/stm)
-// - CMirrors::CreateBuffer: same size, push {r4, r5, r6, r7, lr} against {r4, r5, r7, lr}: ours keeps the
-//   reflBuffer address in r6 for the last two stores, the original reloads it from the GOT
-// - CMirrors::BeforeMainRender: 4 bytes longer; ours returns with pop.w {.., lr}; bx lr, the original pop {.., pc}
+//   word loads and stores, ours as a NEON doubleword plus a word: the C loop becomes a 12-byte memcpy (loop idiom),
+//   which the backend always lowers with a d register. Replacing the memcpy with six halfword copies in our IR gives
+//   the original exactly, but without the memcpy (written out, or -fno-builtin-memcpy) the Screen loop isn't unrolled
 #include "specialfx.h"
 #include "PostEffects.h"
 #include "../FrontEnd/hud_colour.h"
@@ -240,9 +236,8 @@ void C3dMarkers::DirectionArrowSet(CVector pos, float fSize, Int32 r, Int32 g, I
     if (n == -1)
         return;
 
+    pos.z += 3.0f;
     ms_directionArrows[n].pos = pos;
-
-    ms_directionArrows[n].pos.z = pos.z + 3.0f;
 
     ms_directionArrows[n].fSize = fSize;
 
@@ -289,7 +284,10 @@ void C3dMarkers::DirectionArrowsDraw()
             RwFrameSetIdentity(pFrame);
             RwFrameTranslate(pFrame, &pos, rwCOMBINEREPLACE);
 
-            CVector norm = ms_directionArrows[i].normal;
+            CVector norm;
+            norm.x = ms_directionArrows[i].normal.x;
+            norm.y = ms_directionArrows[i].normal.y;
+            norm.z = ms_directionArrows[i].normal.z;
 
             CMatrix m_mat(RwFrameGetMatrix(pFrame), false);
             m_mat.UpdateRW();
@@ -692,10 +690,10 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt
         aTraces[C].Start = *pStart;
         aTraces[C].End = *pEnd;
         aTraces[C].bIsUsed = true;
-        aTraces[C].LifeTime = LifeTimeArg;
         aTraces[C].TimeCreated = CTimer::GetTimeInMilliseconds();
         aTraces[C].Opaqueness = OpaquenessArg;
         aTraces[C].Size = SizeArg;
+        aTraces[C].LifeTime = LifeTimeArg;
     }
 
     {
@@ -1008,11 +1006,10 @@ void CBrightLights::Render()
         if (TempBufferIndicesStored > 4096 - 40 || TempBufferVerticesStored > 2048 - 40)
             RenderOutGeometryBuffer();
 
+        FlickerMin = (CGeneral::GetRandomNumber() & 255) * 0.2f;
         CurrentType = aBrightLights[CurrentLight].Type;
 
-        FlickerMin = (CGeneral::GetRandomNumber() & 255) * 0.2f;
-
-        switch (aBrightLights[CurrentLight].Type)
+        switch (CurrentType)
         {
         case 3:
         case 15:
@@ -2073,9 +2070,8 @@ void CCheckpoints::Update()
             m_aCheckPtArray[i].m_pointDir.Normalise();
         }
 
-        switch (m_aCheckPtArray[i].m_nType)
+        if (m_aCheckPtArray[i].m_nType == 6)
         {
-        case 6:
             if (m_aCheckPtArray[i].m_multiSize > 0.75f && m_aCheckPtArray[i].m_rotFlag)
                 m_aCheckPtArray[i].m_rotFlag = false;
             if (m_aCheckPtArray[i].m_multiSize < 0.0f && !m_aCheckPtArray[i].m_rotFlag)
@@ -2084,13 +2080,13 @@ void CCheckpoints::Update()
 
             if (m_aCheckPtArray[i].m_multiSize < 0.0f)
                 m_aCheckPtArray[i].m_nType = 257;
-            break;
-        case 7:
+        }
+        if (m_aCheckPtArray[i].m_nType == 7)
         {
             float x = playerPos.x - m_aCheckPtArray[i].m_pos.x;
             float y = playerPos.y - m_aCheckPtArray[i].m_pos.y;
-            x = CMaths::Abs(x);
-            y = CMaths::Abs(y);
+            x = ABS(x);
+            y = ABS(y);
             if (x * x + y * y <= m_aCheckPtArray[i].m_fSize * m_aCheckPtArray[i].m_fSize)
             {
                 m_aCheckPtArray[i].m_nType = 8;
@@ -2105,15 +2101,14 @@ void CCheckpoints::Update()
                 m_aCheckPtArray[i].m_multiSize += m_aCheckPtArray[i].m_rotFlag ? 0.02f : -0.02f;
 
                 m_aCheckPtArray[i].m_pos.z += m_aCheckPtArray[i].m_multiSize;
-                break;
             }
         }
-        case 8:
+        if (m_aCheckPtArray[i].m_nType == 8)
         {
             float x = playerPos.x - m_aCheckPtArray[i].m_pos.x;
             float y = playerPos.y - m_aCheckPtArray[i].m_pos.y;
-            x = CMaths::Abs(x);
-            y = CMaths::Abs(y);
+            x = ABS(x);
+            y = ABS(y);
             if (x * x + y * y > m_aCheckPtArray[i].m_fSize * m_aCheckPtArray[i].m_fSize)
             {
                 m_aCheckPtArray[i].m_nType = 7;
@@ -2123,8 +2118,6 @@ void CCheckpoints::Update()
 
             if (m_aCheckPtArray[i].m_pos.z > playerPos.z - 0.75f)
                 m_aCheckPtArray[i].m_pos.z += m_aCheckPtArray[i].m_multiSize;
-            break;
-        }
         }
     }
 }
@@ -2414,7 +2407,8 @@ void CMirrors::BeforeMainRender()
 
         Scene.camera->viewWindow.y = -Scene.camera->viewWindow.y;
 
-        if (RsCameraBeginUpdate(Scene.camera))
+        if (!RsCameraBeginUpdate(Scene.camera))
+            return;
         {
             bRenderingReflection = true;
             DefinedState();
@@ -2586,27 +2580,25 @@ void CMirrors::CreateBuffer()
     if (MobileSettings::Get(MS_CarReflections) == 3)
         needReflBuffer = 512;
 
-    if (needReflBuffer)
+    if (needReflBuffer && (reflBuffer[0] == NULL || RwRasterGetHeight(reflBuffer[0]) != needReflBuffer))
     {
-        if (reflBuffer[0] == NULL || RwRasterGetHeight(reflBuffer[0]) != needReflBuffer)
+        Int32 depth = RwRasterGetDepth(RwCameraGetRaster(Scene.camera));
+
+        if (reflBuffer[0])
         {
-            Int32 depth = RwRasterGetDepth(RwCameraGetRaster(Scene.camera));
-
-            if (reflBuffer[0])
-            {
-                RwRasterDestroy(reflBuffer[0]);
-                RwRasterDestroy(reflBuffer[1]);
-            }
-
-            reflBuffer[0] = RwRasterCreate(needReflBuffer, needReflBuffer, depth, rwRASTERTYPECAMERATEXTURE);
-            reflBuffer[1] = RwRasterCreate(needReflBuffer, needReflBuffer, depth, rwRASTERTYPEZBUFFER);
+            RwRasterDestroy(reflBuffer[0]);
+            RwRasterDestroy(reflBuffer[1]);
         }
+
+        reflBuffer[0] = RwRasterCreate(needReflBuffer, needReflBuffer, depth, rwRASTERTYPECAMERATEXTURE);
+        reflBuffer[1] = RwRasterCreate(needReflBuffer, needReflBuffer, depth, rwRASTERTYPEZBUFFER);
     }
-    else if (reflBuffer[0])
+    else if (!needReflBuffer && reflBuffer[0])
     {
         RwRasterDestroy(reflBuffer[0]);
         RwRasterDestroy(reflBuffer[1]);
         reflBuffer[0] = NULL;
+        reflBuffer[1] = NULL;
     }
 }
 
@@ -2726,8 +2718,8 @@ void CMirrors::RenderMirrorBuffer(bool withZ)
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], 216.0f, -45.0f, 1000.0f);
-        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], 216.0f, -45.0f, 1004.0f);
-        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[2], 216.0f, -39.0f, 1004.0f);
+        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], 216.0f, -45.0f, 1006.0f);
+        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[2], 216.0f, -39.0f, 1006.0f);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[3], 216.0f, -39.0f, 1000.0f);
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[0], 255, 255, 255, 255);
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[1], 255, 255, 255, 255);

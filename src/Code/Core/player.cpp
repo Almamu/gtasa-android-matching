@@ -1,0 +1,1647 @@
+#include "player.h"
+#include <string.h>
+#include "Camera.h"
+#include "Clock.h"
+#include "Fire.h"
+#include "Game.h"
+#include "General.h"
+#include "Pad.h"
+#include "Stats.h"
+#include "Timer.h"
+#include "Wanted.h"
+#include "World.h"
+#include "../Animation/CutsceneMgr.h"
+#include "../Audio/AEPoliceScannerAudioEntity.h"
+#include "../Control/carctrl.h"
+#include "../Control/cheat.h"
+#include "../Control/darkel.h"
+#include "../Control/entryexits.h"
+#include "../Control/gamelogic.h"
+#include "../Control/gangwars.h"
+#include "../Control/remote.h"
+#include "../FrontEnd/HID.h"
+#include "../FrontEnd/hud.h"
+#include "../FrontEnd/menusystem.h"
+#include "../Objects/Object.h"
+#include "../Peds/PedGeometryAnalyser.h"
+#include "../Peds/PedIntelligence.h"
+#include "../Peds/PlayerPed.h"
+#include "../Renderer/PlayerSkin.h"
+#include "../Renderer/Streaming.h"
+#include "../Task/TaskCarUtils.h"
+#include "../Text/messages.h"
+#include "../Text/text.h"
+#include "../Vehicles/Vehicle.h"
+#include "../Vehicles/cranes.h"
+#include "../Weapons/ProjectileInfo.h"
+#include "../Weapons/explosion.h"
+#include "../FrontEnd/MobileSettings.h"
+#include "../Renderer/Draw.h"
+#include "../Renderer/Coronas.h"
+#include "../Renderer/Sprite.h"
+#include "../skeleton/skeleton.h"
+#include "../Weapons/Weapon.h"
+#include "../Vehicles/Automobile.h"
+#include "../Vehicles/Bike.h"
+#include "../Control/bridge.h"
+#include "../Control/pathfind.h"
+#include "../Control/script.h"
+#include "../Core/Renderer.h"
+#include "../FrontEnd/TouchInterface.h"
+#include "../FrontEnd/WidgetButtonEnterCar.h"
+#include "../Renderer/zonecull.h"
+#include "../Task/TaskCar.h"
+#include "../Task/TaskJumpFall.h"
+#include "../Task/TaskPlayer.h"
+#include "../Task/TaskSecondary.h"
+#include "../Task/TaskTypes.h"
+#include "../Event/Events.h"
+
+void CamShakeNoPos(CCamera *pCamera, float fStrength);
+
+static CRGBA COLMISSIONMARKER(255, 0, 0, 255);
+static CRGBA COLMISSIONARROW(255, 255, 0, 255);
+static CRGBA COLMISSIONTUBE(255, 0, 0, 100);
+static CRGBA COLMISSIONTORUS(255, 0, 0, 255);
+
+CPlayerInfo::CPlayerInfo()
+{
+    m_pSkinTexture = NULL;
+    m_bParachuteReferenced = false;
+    m_nRequireParachuteTimer = 0;
+}
+
+void CPlayerInfo::Clear()
+{
+    pPed = NULL;
+    pRemoteVehicle = NULL;
+    if (pSpecCar)
+    {
+        pSpecCar->m_nPhysicalFlags.bUsingSpecialColModel = false;
+        pSpecCar = NULL;
+    }
+
+    Score = 0;
+    DisplayScore = 0;
+    PlayerState = 0;
+    CarDensityForCurrentZone = 0;
+    RoadDensityAroundPlayer = 1.0f;
+    bAfterRemoteVehicleExplosion = false;
+    bCreateRemoteVehicleExplosion = false;
+    bFadeAfterRemoteVehicleExplosion = false;
+
+    bTaxiTimerScore = false;
+    m_bTryingToExitCar = false;
+    TaxiTimer = 0;
+    vehicle_time_counter = CTimer::GetTimeInMilliseconds();
+
+    CollectablesPickedUp = 0;
+    TotalNumCollectables = 3;
+
+    LastTimeEnergyLost = 0;
+    LastTimeArmourLost = 0;
+    LastTimeBigGunFired = 0;
+    TimesUpsideDownInARow = 0;
+    TimesStuckInARow = 0;
+    nCarTwoWheelCounter = 0;
+    fCarTwoWheelDist = 0.0f;
+    nCarLess3WheelCounter = 0;
+    nBikeRearWheelCounter = 0;
+    fBikeRearWheelDist = 0.0f;
+    nBikeFrontWheelCounter = 0;
+    fBikeFrontWheelDist = 0.0f;
+    nTempBufferCounter = 0;
+    nBestCarTwoWheelsTimeMs = 0;
+    fBestCarTwoWheelsDistM = 0.0f;
+    nBestBikeWheelieTimeMs = 0;
+    fBestBikeWheelieDistM = 0.0f;
+    nBestBikeStoppieTimeMs = 0;
+    fBestBikeStoppieDistM = 0.0f;
+
+    DoesNotGetTired = false;
+    FastReload = false;
+    FireProof = false;
+    MaxHealth = 100;
+    MaxArmour = 100;
+    bGetOutOfJailFree = false;
+    bFreeHealthCare = false;
+    bCanDoDriveBy = true;
+
+    TimeOfLastCarExplosionCaused = 0;
+    ExplosionMultiplier = 0;
+    HavocCaused = 0;
+
+    // the player in focus's, not this one's
+    CWorld::Players[CWorld::PlayerInFocus].TimeLastEaten = 0;
+
+    CurrentChaseValue = 0.0f;
+
+    m_nLastBustMessageNumber = 1;
+    m_nBustedAudioStatus = 0;
+
+    bGetOject = false;
+    CrossHair.SwitchCrossHairOff();
+
+    m_nRequireParachuteTimer = 0;
+    if (m_bParachuteReferenced)
+        StreamParachuteWeapon(false);
+}
+
+void CPlayerInfo::SetLastTargetVehicle(CVehicle *pTargetVehicle)
+{
+    if (pLastTargetVehicle)
+        pLastTargetVehicle->CleanUpOldReference((CEntity **)&pLastTargetVehicle);
+    pLastTargetVehicle = pTargetVehicle;
+    if (pTargetVehicle)
+        pTargetVehicle->RegisterReference((CEntity **)&pLastTargetVehicle);
+}
+
+void CPlayerInfo::Process(Int32 PlayerNumber)
+{
+    CVector DropCoors, Delta;
+    CPad *pPad;
+    float MinX, MinY, MaxX, MaxY;
+    Int32 nLeft, nTop, nRight, nBottom;
+    Int32 LoopX, LoopY;
+    UInt32 CurrentTime, Difference;
+    Bool8 ResetTaxiTimer;
+
+    pPad = CPad::GetPad(PlayerNumber);
+
+    // taxi fares: a point for every second spent driving passengers around
+    if (bTaxiTimerScore && pPed->m_nPedFlags.bInVehicle &&
+        (pPed->m_pMyVehicle->GetModelIndex() == 438 || pPed->m_pMyVehicle->GetModelIndex() == 420) &&
+        pPed->m_pMyVehicle->pDriver == pPed && pPed->m_pMyVehicle->m_nNumPassengers)
+    {
+        CurrentTime = CTimer::GetTimeInMilliseconds();
+        Difference = CurrentTime - TaxiTimer;
+        if (Difference >= 1000)
+        {
+            while (CurrentTime - TaxiTimer >= 1000)
+            {
+                TaxiTimer += 1000;
+                Score++;
+            }
+        }
+    }
+    else
+        TaxiTimer = CTimer::GetTimeInMilliseconds();
+
+    // two-wheel, wheelie and stoppie records
+    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+    {
+        switch (pPed->m_pMyVehicle->GetBaseVehicleType())
+        {
+        case VEHICLE_TYPE_CAR:
+        {
+            CAutomobile *pCar = (CAutomobile *)pPed->m_pMyVehicle;
+
+            if (pCar->nNoOfContactWheels < 3)
+                nCarLess3WheelCounter += CTimer::GetTimeElapsedInMilliseconds();
+            else
+                nCarLess3WheelCounter = 0;
+
+            if (pCar->m_aRatioHistory[2] == 1.0f && pCar->m_aRatioHistory[3] == 1.0f)
+            {
+                if (pCar->m_aRatioHistory[0] < 1.0f && pCar->m_aRatioHistory[1] < 1.0f &&
+                    pCar->GetDamageImpulseMagnitude() == 0.0f)
+                {
+                    nCarTwoWheelCounter += CTimer::GetTimeElapsedInMilliseconds();
+                    fCarTwoWheelDist += pCar->m_fTrueDistanceTravelled;
+                    nTempBufferCounter =
+                        CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.5f, 0.0f);
+                }
+                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
+                else
+                {
+                    if (nCarTwoWheelCounter >= 2000)
+                    {
+                        nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
+                        fBestCarTwoWheelsDistM = fCarTwoWheelDist;
+                        CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
+                        CStats::SetNewRecordStat(12, fCarTwoWheelDist);
+                    }
+                    nCarTwoWheelCounter = 0;
+                    fCarTwoWheelDist = 0.0f;
+                    nTempBufferCounter = 0;
+                }
+            }
+            else if (pCar->m_aRatioHistory[0] == 1.0f && pCar->m_aRatioHistory[1] == 1.0f)
+            {
+                if (pCar->m_aRatioHistory[2] < 1.0f && pCar->m_aRatioHistory[3] < 1.0f &&
+                    pCar->GetDamageImpulseMagnitude() == 0.0f)
+                {
+                    nCarTwoWheelCounter += CTimer::GetTimeElapsedInMilliseconds();
+                    fCarTwoWheelDist += pCar->m_fTrueDistanceTravelled;
+                    nTempBufferCounter =
+                        CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.5f, 0.0f);
+                }
+                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
+                else
+                {
+                    if (nCarTwoWheelCounter >= 2000)
+                    {
+                        nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
+                        fBestCarTwoWheelsDistM = fCarTwoWheelDist;
+                        CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
+                        CStats::SetNewRecordStat(12, fCarTwoWheelDist);
+                    }
+                    nCarTwoWheelCounter = 0;
+                    fCarTwoWheelDist = 0.0f;
+                    nTempBufferCounter = 0;
+                }
+            }
+            else if (nCarTwoWheelCounter)
+            {
+                if (nCarTwoWheelCounter >= 2000)
+                {
+                    nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
+                    fBestCarTwoWheelsDistM = fCarTwoWheelDist;
+                    CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
+                    CStats::SetNewRecordStat(12, fCarTwoWheelDist);
+                }
+                nCarTwoWheelCounter = 0;
+                fCarTwoWheelDist = 0.0f;
+                nTempBufferCounter = 0;
+            }
+
+            nBikeRearWheelCounter = 0;
+            nBikeFrontWheelCounter = 0;
+            break;
+        }
+        case VEHICLE_TYPE_BIKE:
+        {
+            CBike *pBike = (CBike *)pPed->m_pMyVehicle;
+
+            if (pBike->m_aRatioHistory[0] == 1.0f && pBike->m_aRatioHistory[1] == 1.0f && nBikeFrontWheelCounter == 0)
+            {
+                // wheelie
+                if ((pBike->m_aRatioHistory[2] < 1.0f || pBike->m_aRatioHistory[3] < 1.0f) &&
+                    pBike->GetDamageImpulseMagnitude() == 0.0f)
+                {
+                    nBikeRearWheelCounter += CTimer::GetTimeElapsedInMilliseconds();
+                    fBikeRearWheelDist += pBike->m_fTrueDistanceTravelled;
+                    nTempBufferCounter =
+                        CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.2f, 0.0f);
+                }
+                else if (nBikeRearWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
+                else
+                {
+                    if (nBikeRearWheelCounter >= 5000)
+                    {
+                        nBestBikeWheelieTimeMs = nBikeRearWheelCounter;
+                        fBestBikeWheelieDistM = fBikeRearWheelDist;
+                        CStats::SetNewRecordStat(17, (Int32)(nBikeRearWheelCounter / 1000));
+                        CStats::SetNewRecordStat(10, fBikeRearWheelDist);
+                    }
+                    nBikeRearWheelCounter = 0;
+                    fBikeRearWheelDist = 0.0f;
+                    nTempBufferCounter = 0;
+                }
+            }
+            else if (nBikeRearWheelCounter)
+            {
+                if (nBikeRearWheelCounter >= 5000)
+                {
+                    nBestBikeWheelieTimeMs = nBikeRearWheelCounter;
+                    fBestBikeWheelieDistM = fBikeRearWheelDist;
+                    CStats::SetNewRecordStat(17, (Int32)(nBikeRearWheelCounter / 1000));
+                    CStats::SetNewRecordStat(10, fBikeRearWheelDist);
+                }
+                nBikeRearWheelCounter = 0;
+                fBikeRearWheelDist = 0.0f;
+                nTempBufferCounter = 0;
+            }
+            else if (pBike->m_aRatioHistory[2] == 1.0f && pBike->m_aRatioHistory[3] == 1.0f)
+            {
+                // stoppie
+                if ((pBike->m_aRatioHistory[0] < 1.0f || pBike->m_aRatioHistory[1] < 1.0f) &&
+                    pBike->GetDamageImpulseMagnitude() == 0.0f)
+                {
+                    nBikeFrontWheelCounter += CTimer::GetTimeElapsedInMilliseconds();
+                    fBikeFrontWheelDist += pBike->m_fTrueDistanceTravelled;
+                    nTempBufferCounter =
+                        CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.2f, 0.0f);
+                }
+                else if (nBikeFrontWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
+                else
+                {
+                    if (nBikeFrontWheelCounter >= 2000)
+                    {
+                        nBestBikeStoppieTimeMs = nBikeFrontWheelCounter;
+                        fBestBikeStoppieDistM = fBikeFrontWheelDist;
+                        CStats::SetNewRecordStat(18, (Int32)(nBikeFrontWheelCounter / 1000));
+                        CStats::SetNewRecordStat(11, fBikeFrontWheelDist);
+                    }
+                    nBikeFrontWheelCounter = 0;
+                    fBikeFrontWheelDist = 0.0f;
+                    nTempBufferCounter = 0;
+                }
+            }
+            else
+            {
+                if (nBikeFrontWheelCounter >= 2000)
+                {
+                    nBestBikeStoppieTimeMs = nBikeFrontWheelCounter;
+                    fBestBikeStoppieDistM = fBikeFrontWheelDist;
+                    CStats::SetNewRecordStat(18, (Int32)(nBikeFrontWheelCounter / 1000));
+                    CStats::SetNewRecordStat(11, fBikeFrontWheelDist);
+                }
+                nBikeFrontWheelCounter = 0;
+                fBikeFrontWheelDist = 0.0f;
+                nTempBufferCounter = 0;
+            }
+
+            nCarTwoWheelCounter = 0;
+            nCarLess3WheelCounter = 0;
+            break;
+        }
+        default:
+            nCarTwoWheelCounter = 0;
+            nCarLess3WheelCounter = 0;
+            nBikeRearWheelCounter = 0;
+            nBikeFrontWheelCounter = 0;
+            nTempBufferCounter = 0;
+            break;
+        }
+    }
+    else
+    {
+        nCarTwoWheelCounter = 0;
+        nCarLess3WheelCounter = 0;
+        nBikeRearWheelCounter = 0;
+        nBikeFrontWheelCounter = 0;
+        nTempBufferCounter = 0;
+    }
+
+    WorkOutEnergyFromHunger();
+
+    // the displayed score catches up with the real one
+    if (Score != DisplayScore)
+    {
+        Int32 Diff, AbsDiff, Change;
+        Diff = Score - DisplayScore;
+        AbsDiff = Diff < 0 ? -Diff : Diff;
+        if (AbsDiff > 100000)
+            Change = 12345;
+        else if (AbsDiff > 10000)
+            Change = 1234;
+        else if (AbsDiff > 1000)
+            Change = 123;
+        else if (AbsDiff > 50)
+            Change = 42;
+        else
+            Change = 1;
+        if (Diff < 0)
+            Change = -Change;
+        DisplayScore += Change;
+    }
+
+    pPed->m_nMaxHealth = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_MAX_HEALTH);
+    MaxHealth = pPed->m_nMaxHealth;
+
+    if (pPed->m_nPedFlags.bInVehicle && CStats::GetStatValue(223) >= 400.0f)
+        StreamParachuteWeapon(true);
+    else if (m_bParachuteReferenced)
+        StreamParachuteWeapon(false);
+
+    if (!(CTimer::m_FrameCounter & 0xf))
+    {
+        if (pPed->m_nPedFlags.bInVehicle)
+        {
+            RoadDensityAroundPlayer =
+                ThePaths.CalcRoadDensity(pPed->m_pMyVehicle->GetPosition().x, pPed->m_pMyVehicle->GetPosition().y);
+        }
+        else
+        {
+            RoadDensityAroundPlayer = ThePaths.CalcRoadDensity(pPed->GetPosition().x, pPed->GetPosition().y);
+        }
+    }
+    RoadDensityAroundPlayer = (RoadDensityAroundPlayer - 1.0f) * 0.6f + 1.0f;
+    RoadDensityAroundPlayer = CMaths::Max(RoadDensityAroundPlayer, 0.5f);
+    RoadDensityAroundPlayer = CMaths::Min(RoadDensityAroundPlayer, 1.45f);
+
+    bool CoopPassenger = false;
+    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+        CoopPassenger = pPed->m_pMyVehicle->IsPassenger(pPed);
+
+    if ((!TheCamera.IsTargetingActive(pPed) || CoopPassenger) && pPed->m_nPedFlags.bCanExitCar &&
+        !pPed->m_nPedFlags.bUsingMobilePhone)
+    {
+        m_bTryingToExitCar = false;
+
+        if (pPed->m_nPedFlags.bInVehicle && !pRemoteVehicle &&
+            (pPad->ExitVehicleJustDown(true, pPed->m_pMyVehicle, false, pPed->m_pMyVehicle->GetPosition()) == true ||
+             (m_bTryingToExitCar && pPad->GetExitVehicle() == true && pPed->m_nPedFlags.bInVehicle)))
+        {
+            // leave the vehicle
+            if (pPed->m_pMyVehicle->pEntityWeAreOnForVisibilityCheck &&
+                CBridge::ThisIsABridgeObjectMovingUp(
+                    pPed->m_pMyVehicle->pEntityWeAreOnForVisibilityCheck->GetModelIndex()))
+            {
+            }
+            else if (pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED &&
+                     pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED + 1 && pPed->m_pMyVehicle->m_eDoorLockState != 4)
+            {
+                CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
+                if (!pTaskActive || pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                {
+                    if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+                    {
+                        pPed->GetPedIntelligence()->AddTaskPrimary(
+                            new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false), false);
+                        pPed->m_nPedFlags.bTryingToReachDryLand = true;
+                    }
+                    else if (pPed->m_pMyVehicle->CanPedStepOutCar(false) ||
+                             pPed->m_pMyVehicle->CanPedJumpOutCar(pPed) == true)
+                    {
+                        pPed->GetPedIntelligence()->AddTaskPrimary(
+                            new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false), false);
+                        m_bTryingToExitCar = true;
+                        GivePlayerParachute();
+                        pPed->GetPlayerData()->m_bFreeAiming = false;
+                    }
+                    else if (pPed->m_pMyVehicle->GetStatus() == STATUS_PLAYER)
+                        m_bTryingToExitCar = true;
+                }
+                else
+                    m_bTryingToExitCar = true;
+            }
+        }
+        else if (!pPed->m_pAttachToEntity)
+        {
+            // pick something up or get into a vehicle
+            CObject *pStealObject = FindObjectToSteal(pPed);
+            CTask *pTask = pPed->GetPedIntelligence()->GetTaskManager()->GetSimplestActiveTask();
+            CTaskSimpleHoldEntity *pTaskHold = pPed->GetPedIntelligence()->GetTaskHold(false);
+
+            CTaskSimpleHoldEntity::m_nPutDownTimer =
+                MAX((Int32)(CTaskSimpleHoldEntity::m_nPutDownTimer - CTimer::GetTimeElapsedInMilliseconds()), 0);
+
+            if (pTask->GetTaskType() != 254 && !pPed->GetPedIntelligence()->GetTaskFighting() &&
+                !(pTaskHold && pTaskHold->GetEntityBeingHeld()))
+            {
+                if (pStealObject)
+                {
+                    CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
+                    if (!pTaskActive || (pTaskActive->GetTaskType() != 310 &&
+                                         pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true))
+                    {
+                        if (CTaskSimpleHoldEntity::m_nPutDownTimer == 0)
+                        {
+                            CTask *pTask = new CTaskComplexGoPickUpEntity(pStealObject, ANIM_CARRY_BOX);
+                            CEventScriptCommand cEvent(3, pTask, false);
+                            FindPlayerPed(-1)->GetPedIntelligence()->AddEvent(cEvent, false);
+                            bGetOject = true;
+                        }
+                    }
+                }
+                else
+                {
+                    CVehicle *pTargetVehicle = NULL;
+                    float CarCloseness = 0.0f;
+
+                    MinX = pPed->GetPosition().x - 10.0f;
+                    MaxX = pPed->GetPosition().x + 10.0f;
+                    MinY = pPed->GetPosition().y - 10.0f;
+                    MaxY = pPed->GetPosition().y + 10.0f;
+
+                    nLeft = CMaths::Floor(MinX / 50.0f + 60.0f);
+                    nBottom = CMaths::Floor(MinY / 50.0f + 60.0f);
+                    nRight = CMaths::Floor(MaxX / 50.0f + 60.0f);
+                    nTop = CMaths::Floor(MaxY / 50.0f + 60.0f);
+
+                    CWorld::AdvanceCurrentScanCode();
+
+                    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+                    {
+                        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+                        {
+                            FindClosestCarSectorList(CWorld::GetRepeatSector(LoopX, LoopY).GetOverlapVehiclePtrList(),
+                                                     pPed, MinX, MinY, MaxX, MaxY, &CarCloseness, &pTargetVehicle);
+                        }
+                    }
+
+                    if (pPed->GetPedIntelligence()->GetTaskJetPack())
+                    {
+                        CWidgetButtonEnterCar *pWidgetButtonEnterCar =
+                            (CWidgetButtonEnterCar *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_ENTER_CAR);
+                        if (pWidgetButtonEnterCar)
+                        {
+                            CVector vecVehicle;
+                            pWidgetButtonEnterCar->SetEnterCarVehicleType(-1, 0, false, vecVehicle, 370);
+                        }
+                        if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_ENTER_CAR, NULL, 1) == true)
+                            pPed->GetPedIntelligence()->GetTaskJetPack()->DropJetPack(pPed);
+                    }
+
+                    if (pTargetVehicle)
+                    {
+                        if (pTargetVehicle->GetVehicleType() == VEHICLE_TYPE_TRAILER &&
+                            pTargetVehicle->m_pTowingVehicle)
+                            pTargetVehicle = pTargetVehicle->m_pTowingVehicle;
+
+                        if (pTargetVehicle->CanBeDriven() == true)
+                        {
+                            if (pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+                            {
+                                if (!pTargetVehicle->pDriver)
+                                {
+                                    CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
+                                    if (!pTaskActive ||
+                                        pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+                                    {
+                                        if (pPad->ExitVehicleJustDown(!pPed->m_nPedFlags.bInVehicle, pTargetVehicle,
+                                                                      true, pTargetVehicle->GetPosition()) == true)
+                                            pPed->GetPedIntelligence()->AddTaskPrimary(
+                                                new CTaskComplexEnterCarAsDriver(pTargetVehicle), false);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
+                                if (pTaskActive && pTaskActive->GetTaskType() == 268 &&
+                                    pPed->GetPedIntelligence()->GetTaskSwim())
+                                {
+                                    if (pTargetVehicle->GetModelIndex() == 417 ||
+                                        pTargetVehicle->GetModelIndex() == 447 ||
+                                        pTargetVehicle->GetModelIndex() == 460 ||
+                                        pTargetVehicle->GetModelIndex() == 539)
+                                    {
+                                        if (CPad::GetPad(0)->ExitVehicleJustDown(true, pTargetVehicle, true,
+                                                                                 pTargetVehicle->GetPosition()) == true)
+                                        {
+                                            int iDoor = 0;
+                                            CVector vDoorPos;
+                                            if (CCarEnterExit::GetNearestCarDoor(*pPed, *pTargetVehicle, vDoorPos,
+                                                                                 iDoor) == true)
+                                            {
+                                                pPed->GetPedIntelligence()->GetTaskSwim()->SetPlayerSwimToTarget(
+                                                    vDoorPos, 5000);
+                                                pTaskActive = NULL;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                bool bFlameThrowerActive =
+                                    pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_FLAMETHROWER &&
+                                    pPed->GetPedIntelligence()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+                                bool bMinigunActive =
+                                    pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_MINIGUN &&
+                                    pPed->GetPedIntelligence()->GetTaskSecondary(TASK_SECONDARY_ATTACK);
+                                bool bJetPackActive = pPed->GetPedIntelligence()->GetTaskJetPack() != NULL;
+
+                                if (!pTaskActive ||
+                                    (!TheCamera.m_WideScreenOn &&
+                                     !(CCutsceneMgr::IsCutsceneRunning() || bFlameThrowerActive || bJetPackActive ||
+                                       bMinigunActive) &&
+                                     pTaskActive->GetTaskType() != 1022 && pTaskActive->GetTaskType() != 1303 &&
+                                     pTaskActive->GetTaskType() != 504 && pTaskActive->GetTaskType() != 401 &&
+                                     pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true))
+                                {
+                                    if (CWorld::Players[1].pPed && !CGameLogic::bPlayersCanBeInSeparateCars)
+                                    {
+                                        // two players: the second one gets in wherever the first one is
+                                        Int32 OtherPlayer = (PlayerNumber + 1) % 2;
+                                        CVehicle *pOtherGuyIsPassengerInThis = NULL;
+                                        CVehicle *pOtherGuyIsDriverInThis = NULL;
+                                        CTask *pDefaultTask =
+                                            CWorld::Players[OtherPlayer].pPed->GetPedIntelligence()->GetTaskDefault();
+                                        CTask *pPrimaryTask =
+                                            CWorld::Players[OtherPlayer].pPed->GetPedIntelligence()->GetTaskPrimary();
+                                        Int32 TaskType1 = pDefaultTask ? pDefaultTask->GetTaskType() : 0;
+                                        Int32 TaskType2 = pPrimaryTask ? pPrimaryTask->GetTaskType() : 0;
+
+                                        switch (TaskType2)
+                                        {
+                                        case 701:
+                                            pOtherGuyIsDriverInThis =
+                                                ((CTaskComplexEnterCar *)pPrimaryTask)->GetTargetVehicle();
+                                            break;
+                                        case 702:
+                                            pOtherGuyIsDriverInThis =
+                                                ((CTaskComplexStealCar *)pPrimaryTask)->GetTargetVehicle();
+                                            break;
+                                        case 703:
+                                            pOtherGuyIsDriverInThis =
+                                                ((CTaskComplexEnterCar *)pPrimaryTask)->GetTargetVehicle();
+                                            break;
+                                        case 715:
+                                            pOtherGuyIsDriverInThis =
+                                                ((CTaskComplexEnterBoatAsDriver *)pPrimaryTask)->GetTargetVehicle();
+                                            break;
+                                        }
+
+                                        if (TaskType2 == 1 || TaskType1 == 1 || TaskType1 == 709 || TaskType2 == 709)
+                                        {
+                                            pOtherGuyIsPassengerInThis =
+                                                CWorld::Players[OtherPlayer].pPed->m_pMyVehicle;
+                                            if (pOtherGuyIsPassengerInThis->pDriver ==
+                                                CWorld::Players[OtherPlayer].pPed)
+                                            {
+                                                pOtherGuyIsDriverInThis = pOtherGuyIsPassengerInThis;
+                                                pOtherGuyIsPassengerInThis = NULL;
+                                            }
+                                        }
+                                        if (TaskType2 == 700)
+                                            pOtherGuyIsPassengerInThis =
+                                                ((CTaskComplexEnterCar *)pPrimaryTask)->GetTargetVehicle();
+
+                                        if (pOtherGuyIsDriverInThis == pTargetVehicle)
+                                        {
+                                            if (pPad->ExitVehicleJustDown(true, NULL, true,
+                                                                          pTargetVehicle->GetPosition()) == true)
+                                                pPed->GetPedIntelligence()->AddTaskPrimary(
+                                                    new CTaskComplexEnterCarAsPassenger(pTargetVehicle, 0, false),
+                                                    false);
+                                        }
+                                        else if (pOtherGuyIsPassengerInThis == pTargetVehicle ||
+                                                 (!pOtherGuyIsDriverInThis && !pOtherGuyIsPassengerInThis))
+                                        {
+                                            if (pPad->ExitVehicleJustDown(true, NULL, true,
+                                                                          pTargetVehicle->GetPosition()) == true)
+                                                pPed->GetPedIntelligence()->AddTaskPrimary(
+                                                    new CTaskComplexEnterCarAsDriver(pTargetVehicle), false);
+                                        }
+                                    }
+                                    else if (pPad->ExitVehicleJustDown(!pPed->m_nPedFlags.bInVehicle && pPed->IsAlive(),
+                                                                       pTargetVehicle, true,
+                                                                       pTargetVehicle->GetPosition()) == true)
+                                    {
+                                        pPed->GetPedIntelligence()->AddTaskPrimary(
+                                            new CTaskComplexEnterCarAsDriver(pTargetVehicle), false);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    else
+        m_bTryingToExitCar = false;
+
+    // the RC vehicle blew up: fade out and back to the player
+    if (bAfterRemoteVehicleExplosion)
+    {
+        UInt32 TimeSinceLast = CTimer::GetPreviousTimeInMilliseconds() - TimeOfRemoteVehicleExplosion;
+        UInt32 TimeSince = CTimer::GetTimeInMilliseconds() - TimeOfRemoteVehicleExplosion;
+        if (TimeSinceLast < 1000 && TimeSince >= 1000 && !PlayerState && bFadeAfterRemoteVehicleExplosion)
+        {
+            TheCamera.SetFadeColour(0, 0, 0);
+            TheCamera.Fade(1.0f, 0);
+        }
+        if (TimeSince > 2000)
+        {
+            if (!PlayerState && bFadeAfterRemoteVehicleExplosion)
+            {
+                TheCamera.RestoreWithJumpCut();
+                TheCamera.SetFadeColour(0, 0, 0);
+                TheCamera.Fade(1.0f, 1);
+                TheCamera.Process();
+                CTimer::Stop();
+                CRenderer::RequestObjectsInFrustum(NULL, 0);
+                CStreaming::LoadAllRequestedModels(false);
+                CTimer::Update();
+            }
+            bAfterRemoteVehicleExplosion = false;
+            if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle)
+                CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->m_nFlags.bRemoveFromWorld = true;
+            CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = NULL;
+            if (FindPlayerVehicle(-1, false))
+                FindPlayerVehicle(-1, false)->SetStatus(STATUS_PLAYER);
+        }
+    }
+
+    // cars stuck upside down catch fire
+    if (!(CTimer::m_FrameCounter & 0x1f))
+    {
+        if (FindPlayerVehicle(-1, false) && pPed->m_nPedFlags.bInVehicle &&
+            FindPlayerVehicle(-1, false)->GetMatrix().GetUp().z < 0.0f &&
+            FindPlayerVehicle(-1, false)->m_vecMoveSpeed.Magnitude() < 0.05f &&
+            (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
+             FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT) &&
+            !FindPlayerVehicle(-1, false)->m_nPhysicalFlags.bIsInWater)
+        {
+            if (FindPlayerVehicle(-1, false)->GetMatrix().GetUp().z < -0.5f)
+                TimesUpsideDownInARow += 2;
+            else
+                TimesUpsideDownInARow++;
+
+            if (TimesUpsideDownInARow >= 7)
+            {
+                if (FindPlayerVehicle(-1, false)->m_nVehicleFlags.bCanBeDamaged)
+                {
+                    FindPlayerVehicle(-1, false)->m_nHealth =
+                        CMaths::Min(FindPlayerVehicle(-1, false)->m_nHealth, 249.0f);
+                    if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+                    {
+                        ((CAutomobile *)FindPlayerVehicle(-1, false))->Damage.SetEngineStatus(225);
+                        ((CAutomobile *)FindPlayerVehicle(-1, false))->pEntityThatSetUsOnFire = NULL;
+                    }
+                }
+            }
+        }
+        else
+            TimesUpsideDownInARow = 0;
+    }
+
+    // distance travelled stats
+    if (FindPlayerVehicle(-1, false))
+    {
+        if (FindPlayerVehicle(-1, false)->GetModelIndex() == 457)
+            CStats::IncrementStat(7, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+        else if (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_BMX)
+            CStats::IncrementStat(27, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+        else
+        {
+            if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_HELI)
+                CStats::IncrementStat(8, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+            if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_PLANE)
+                CStats::IncrementStat(9, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+            if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_CAR)
+                CStats::IncrementStat(4, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+            if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_BIKE)
+                CStats::IncrementStat(5, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+            if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_BOAT)
+                CStats::IncrementStat(6, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
+            if ((FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_PLANE ||
+                 FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_HELI) &&
+                FindPlayerVehicle(-1, false)->m_vecMoveSpeed.Magnitude() > 0.2f)
+                CStats::IncrementStat(169, CTimer::GetTimeStep() * 16.0f);
+        }
+
+        if (FindPlayerTrain(-1) == NULL && FindPlayerVehicle(-1, false)->m_vecMoveSpeed.MagnitudeSqr() > 0.0f)
+        {
+            switch (FindPlayerVehicle(-1, false)->GetVehicleAppearance())
+            {
+            case APR_HELI:
+            case APR_PLANE:
+                CStats::UpdateStatsWhenFlying(FindPlayerVehicle(-1, false));
+                break;
+            case APR_BOAT:
+                break;
+            case APR_BIKE:
+                if (FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX)
+                    CStats::UpdateStatsWhenOnMotorBike((CBike *)FindPlayerVehicle(-1, false));
+                break;
+            default:
+                CStats::UpdateStatsWhenDriving(FindPlayerVehicle(-1, false));
+                break;
+            }
+        }
+    }
+    else if (FindPlayerPed(-1)->m_fTrueDistanceTravelled > 0.0f)
+    {
+        if (pPed->GetPedIntelligence()->GetTaskSwim())
+        {
+            if (CPad::GetPad(0)->GetPedWalkLeftRight() ||
+                FindPlayerPed(-1)->ControlButtonSprint(SPRINT_ON_WATER) >= 1.0f ||
+                FindPlayerPed(-1)->GetPlayerData()->m_moveBlendRatio > 0.5f)
+                CStats::IncrementStat(26, FindPlayerPed(-1)->m_fTrueDistanceTravelled);
+        }
+        else if (pPed->GetPedIntelligence()->GetTaskJetPack())
+            CStats::IncrementStat(173, CTimer::GetTimeStep() * 16.0f);
+        else
+            CStats::IncrementStat(3, FindPlayerPed(-1)->m_fTrueDistanceTravelled);
+    }
+
+    // chase value: how hard the cops are after the player
+    if (!pPed->GetPlayerWanted()->GetWantedLevel() || CTheScripts::IsPlayerOnAMission())
+        CurrentChaseValue = 0.0f;
+    else
+    {
+        float ReqChaseValue, Delta;
+        static bool bPlayerHasMoved = true;
+        static bool bPlayerIsNearCarNodes = true;
+        static CVector OldCoors;
+
+        if (CTimer::GetTimeInMilliseconds() / 20000 != CTimer::GetPreviousTimeInMilliseconds() / 20000)
+        {
+            bPlayerHasMoved = (OldCoors - FindPlayerCoors(-1)).Magnitude() >= 10.0f;
+            OldCoors = FindPlayerCoors(-1);
+            CNodeAddress ResultNode =
+                ThePaths.FindNodeClosestToCoors(FindPlayerCoors(-1), 0, 60.0f, true, false, false, false, false);
+            bPlayerIsNearCarNodes = ResultNode.IsEmpty() == false;
+        }
+
+        switch (pPed->GetPlayerWanted()->GetWantedLevel())
+        {
+        case 1:
+            ReqChaseValue = 31.0f;
+            break;
+        case 2:
+            ReqChaseValue = 62.0f;
+            break;
+        case 3:
+            ReqChaseValue = 125.0f;
+            break;
+        case 4:
+            ReqChaseValue = 250.0f;
+            break;
+        case 5:
+            ReqChaseValue = 500.0f;
+            break;
+        case 6:
+            ReqChaseValue = 1000.0f;
+            break;
+        default:
+            ReqChaseValue = 0.0f;
+            break;
+        }
+        Delta = ReqChaseValue - CurrentChaseValue;
+        Delta *= CTimer::GetTimeStep() / 10000.0f;
+        if (Delta < 0.0f || (bPlayerHasMoved && bPlayerIsNearCarNodes && !CCullZones::NoPolice() &&
+                             CCullZones::PoliceAbandonCars() == false && CGame::currArea == 0))
+            CurrentChaseValue += Delta;
+    }
+
+    CrossHair.Update(PlayerNumber, pPad);
+
+    Score = MIN(Score, 999999999);
+    DisplayScore = MIN(DisplayScore, 999999999);
+}
+
+bool CPlayerInfo::IsPlayerInRemoteMode()
+{
+    return pRemoteVehicle || bAfterRemoteVehicleExplosion;
+}
+
+void CPlayerInfo::FindClosestCarSectorList(CPtrList &list, CPed *pPed, float MinX, float MinY, float MaxX, float MaxY,
+                                           float *pCloseness, CVehicle **ppClosestVehicle)
+{
+    float Distance;
+    CPtrNode *pNode;
+
+    for (pNode = list.GetHeadPtr(); pNode;)
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() && pEntity->GetUsesCollision() &&
+            pEntity->GetIsTypeVehicle())
+        {
+            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+            if (pEntity->GetStatus() != STATUS_WRECKED && pEntity->GetStatus() != STATUS_WRECKED + 1)
+            {
+                if (pEntity->GetMatrix().GetUp().z > 0.3f ||
+                    (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE))
+                {
+                    CVector vecBoundCentre = pEntity->GetBoundCentre();
+
+                    vecBoundCentre = pEntity->GetPosition();
+                    vecBoundCentre.z = vecBoundCentre.z - ((CVehicle *)pEntity)->GetHeightAboveRoad() + 1.0f;
+
+                    CVector vDiff;
+                    vDiff.FromSubtract(pPed->GetPosition(), vecBoundCentre);
+
+                    float fHeightDiff = DotProduct(vDiff, CVector(0.0f, 0.0f, 1.0f));
+
+                    bool bIgnoreHeightCheck = false;
+                    if (pEntity->GetModelIndex() == 577)
+                    {
+                        int iDoor = 0;
+                        CVector vDoorPos;
+                        if (CCarEnterExit::GetNearestCarDoor(*pPed, *(CVehicle *)pEntity, vDoorPos, iDoor) == true)
+                        {
+                            fHeightDiff = CMaths::Abs(pPed->GetPosition().z - vDoorPos.z);
+                            if (fHeightDiff < 1.0f)
+                                bIgnoreHeightCheck = true;
+                        }
+                    }
+
+                    if (bIgnoreHeightCheck || CMaths::Abs(fHeightDiff) < 2.0f ||
+                        (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
+                         ((vecBoundCentre.z < pPed->GetPosition().z &&
+                           vecBoundCentre.z > pPed->GetPosition().z - 4.0f) ||
+                          pPed->m_pEntityStandingOn == pEntity)))
+                    {
+                        if (((CVehicle *)pEntity)->m_nVehicleFlags.bConsideredByPlayer)
+                        {
+                            CVector vDiff;
+                            vDiff.FromSubtract(pPed->GetPosition(), pEntity->GetPosition());
+                            vDiff.z = 0.0f;
+                            Distance = vDiff.Magnitude();
+
+                            if (Distance > 10.0f &&
+                                CPedGeometryAnalyser::LiesInsideBoundingBox(*pPed, pPed->GetPosition(), *pEntity))
+                                Distance = 10.0f;
+
+                            if (Distance <= 10.0f)
+                            {
+                                if (!CCranes::IsThisCarBeingCarriedByAnyCrane((CVehicle *)pEntity))
+                                    EvaluateCarPosition(pEntity, pPed, Distance, pCloseness, ppClosestVehicle);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void CPlayerInfo::EvaluateCarPosition(CEntity *pEntity, CPed *pPed, float Distance, float *pCloseness,
+                                      CVehicle **ppClosestVehicle)
+{
+    float PedOrientation, CarOrientation, AngleDiff, Closeness;
+
+    PedOrientation = CGeneral::GetATanOfXY(pPed->GetMatrix().GetForward().x, pPed->GetMatrix().GetForward().y);
+    CarOrientation = CGeneral::GetATanOfXY(pEntity->GetPosition().x - pPed->GetPosition().x,
+                                           pEntity->GetPosition().y - pPed->GetPosition().y);
+    AngleDiff = PedOrientation - CarOrientation;
+    while (AngleDiff > PI)
+        AngleDiff -= TWOPI;
+    while (AngleDiff < -PI)
+        AngleDiff += TWOPI;
+
+    Closeness = (10.0f - Distance) * (1.0f - CMaths::Abs(AngleDiff) / TWOPI);
+
+    if (Closeness >= *pCloseness)
+    {
+        int iDoor = 0;
+        CVector vDoorPos;
+        if (CCarEnterExit::GetNearestCarDoor(*pPed, *(CVehicle *)pEntity, vDoorPos, iDoor) == true)
+        {
+            *pCloseness = Closeness;
+            *ppClosestVehicle = (CVehicle *)pEntity;
+        }
+    }
+}
+
+CObject *CPlayerInfo::FindObjectToSteal(CPed *pPed)
+{
+    CObject *pObject;
+    CObject *pBestObject = NULL;
+    float fBestValue = 1000.0f;
+
+    CVector vecTargetPos;
+    CVector vecTempOffset;
+
+    vecTempOffset = 0.5f * pPed->GetMatrix().GetForward();
+    vecTargetPos = vecTempOffset * 1.5f + pPed->GetPosition();
+
+    float MinX = vecTargetPos.x - 1.5f;
+    float MaxX = vecTargetPos.x + 1.5f;
+    float MinY = vecTargetPos.y - 1.5f;
+    float MaxY = vecTargetPos.y + 1.5f;
+
+    Int32 nLeft = MAX((Int32)CMaths::Floor(MinX / 50.0f + 60.0f), 0);
+    Int32 nBottom = MAX((Int32)CMaths::Floor(MinY / 50.0f + 60.0f), 0);
+    Int32 nRight = MIN((Int32)CMaths::Floor(MaxX / 50.0f + 60.0f), 119);
+    Int32 nTop = MIN((Int32)CMaths::Floor(MaxY / 50.0f + 60.0f), 119);
+
+    CWorld::AdvanceCurrentScanCode();
+
+    for (Int32 LoopY = nBottom; LoopY <= nTop; LoopY++)
+    {
+        for (Int32 LoopX = nLeft; LoopX <= nRight; LoopX++)
+        {
+            CPtrNode *pNode = CWorld::GetRepeatSector(LoopX, LoopY).GetOverlapObjectPtrList().GetHeadPtr();
+            while (pNode)
+            {
+                pObject = (CObject *)pNode->GetPtr();
+                pNode = pNode->GetNextPtr();
+
+                vecTempOffset = pObject->GetPosition() - vecTargetPos;
+
+                if (pObject->m_nObjectFlags.bIsStealable && pObject->GetScanCode() != CWorld::GetCurrentScanCode() &&
+                    vecTempOffset.MagnitudeSqr() < 1.5f * 1.5f)
+                {
+                    float fValue = CMaths::Abs(DotProduct(vecTempOffset, pPed->GetMatrix().GetRight())) * 3.0f;
+                    if (DotProduct(vecTempOffset, pPed->GetMatrix().GetForward()) < 0.0f)
+                        fValue += 10.0f - DotProduct(vecTempOffset, pPed->GetMatrix().GetForward());
+                    else
+                        fValue += DotProduct(vecTempOffset, pPed->GetMatrix().GetForward());
+
+                    if (fValue < fBestValue)
+                        pBestObject = pObject;
+                }
+            }
+        }
+    }
+    return pBestObject;
+}
+
+CVector CPlayerInfo::GetSpeed()
+{
+    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+        return pPed->m_pMyVehicle->m_vecMoveSpeed;
+    return pPed->m_vecMoveSpeed;
+}
+
+CVector CPlayerInfo::GetPos()
+{
+    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+        return pPed->m_pMyVehicle->GetPosition();
+    return pPed->GetPosition();
+}
+
+CVector FindPlayerCoors(Int32 Player)
+{
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+
+    CPlayerPed *pPed = CWorld::Players[Player].pPed;
+    if (pPed)
+        return CWorld::Players[Player].GetPos();
+    return CVector(0.0f, 0.0f, 0.0f);
+}
+
+const CVector &FindPlayerSpeed(Int32 Player)
+{
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+
+    if (CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle && CWorld::Players[Player].pPed->m_pMyVehicle)
+        return CWorld::Players[Player].pPed->m_pMyVehicle->GetMoveSpeed();
+    return CWorld::Players[Player].pPed->GetMoveSpeed();
+}
+
+CVehicle *FindPlayerVehicle(Int32 Player, bool bReturnRemoteVehicle)
+{
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+
+    CPlayerPed *pPed = CWorld::Players[Player].pPed;
+    if (!pPed || !pPed->m_nPedFlags.bInVehicle)
+        return NULL;
+
+    if (bReturnRemoteVehicle == true && CWorld::Players[Player].pRemoteVehicle)
+        return CWorld::Players[Player].pRemoteVehicle;
+    return pPed->m_pMyVehicle;
+}
+
+bool IsPlayerRemotePlane()
+{
+    Int32 Player = CWorld::PlayerInFocus;
+    if (CWorld::Players[Player].pPed)
+    {
+        if (!CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle)
+            return false;
+        if (CWorld::Players[Player].pRemoteVehicle &&
+            CWorld::Players[Player].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+            return true;
+    }
+    return false;
+}
+
+CEntity *FindPlayerEntity(Int32 Player)
+{
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+
+    if (CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle && CWorld::Players[Player].pPed->m_pMyVehicle)
+        return CWorld::Players[Player].pPed->m_pMyVehicle;
+    return CWorld::Players[Player].pPed;
+}
+
+CVehicle *FindPlayerTrain(Int32 Player)
+{
+    if (FindPlayerVehicle(Player, false) &&
+        FindPlayerVehicle(Player, false)->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
+        return FindPlayerVehicle(Player, false);
+    return NULL;
+}
+
+CPlayerPed *FindPlayerPed(Int32 Player)
+{
+    if (CHID::GetInstanceIndex() == 1)
+        return CWorld::Players[1].pPed;
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+    return CWorld::Players[Player].pPed;
+}
+
+CWanted *FindPlayerWanted(Int32 Player)
+{
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+    return CWorld::Players[Player].PlayerPedData.m_Wanted;
+}
+
+const CVector &FindPlayerCentreOfWorld(Int32 Player)
+{
+    if (Player < 0)
+        Player = CWorld::PlayerInFocus;
+
+    if (CCarCtrl::bCarsGeneratedAroundCamera)
+        return TheCamera.GetPosition();
+    if (CWorld::Players[Player].pRemoteVehicle)
+        return CWorld::Players[Player].pRemoteVehicle->GetPosition();
+    if (FindPlayerVehicle(-1, false))
+        return FindPlayerVehicle(-1, false)->GetPosition();
+    return CWorld::Players[Player].pPed->GetPosition();
+}
+
+static CVector NullVec(0.0f, 0.0f, 0.0f);
+
+const CVector &FindPlayerCentreOfWorld_NoSniperShift(Int32 Player)
+{
+    if (CCarCtrl::bCarsGeneratedAroundCamera)
+        return TheCamera.GetPosition();
+    if (CWorld::Players[Player].pRemoteVehicle)
+        return CWorld::Players[Player].pRemoteVehicle->GetPosition();
+    if (FindPlayerVehicle(Player, false))
+        return FindPlayerVehicle(Player, false)->GetPosition();
+    if (CWorld::Players[Player].pPed)
+        return CWorld::Players[Player].pPed->GetPosition();
+    return NullVec;
+}
+
+CVector FindPlayerCentreOfWorldForMap(Int32 Player)
+{
+    CPlayerPed *pPlayer = FindPlayerPed(Player);
+    CVector playerPosn(0.0f, 0.0f, 0.0f);
+
+    if (pPlayer)
+    {
+        playerPosn = FindPlayerCentreOfWorld(Player);
+        CEntryExitManager::GetPositionRelativeToOutsideWorld(playerPosn);
+    }
+    return playerPosn;
+}
+
+float FindPlayerHeading(Int32 Player)
+{
+    if (CWorld::Players[Player].pRemoteVehicle)
+        return CWorld::Players[Player].pRemoteVehicle->GetHeading();
+    if (FindPlayerVehicle(Player, false))
+        return FindPlayerVehicle(Player, false)->GetHeading();
+    return CWorld::Players[Player].pPed->GetHeading();
+}
+
+float FindPlayerHeight()
+{
+    return CWorld::Players[CWorld::PlayerInFocus].pPed->GetPosition().z;
+}
+
+Bool8 CPlayerInfo::IsRestartingAfterDeath()
+{
+    return PlayerState == 1;
+}
+
+Bool8 CPlayerInfo::IsRestartingAfterArrest()
+{
+    return PlayerState == 2;
+}
+
+Bool8 CPlayerInfo::IsRestartingAfterMissionFailed()
+{
+    return PlayerState == 3;
+}
+
+void CPlayerInfo::KillPlayer()
+{
+    if (PlayerState != 0)
+        return;
+
+    PlayerState = 1;
+    CDarkel::ResetOnPlayerDeath();
+    CMessages::AddBigMessage(TheText.Get("DEAD"), 4000, 2);
+    CStats::IncrementStat(135, 1.0f);
+    CGangWars::EndGangWar(false);
+}
+
+void CPlayerInfo::ArrestPlayer()
+{
+    if (PlayerState != 0)
+        return;
+
+    PlayerState = 2;
+    m_nBustedAudioStatus = 0;
+    CDarkel::ResetOnPlayerDeath();
+    CStats::IncrementStat(133, 1.0f);
+    CGangWars::EndGangWar(false);
+}
+
+void CPlayerInfo::WorkOutEnergyFromHunger()
+{
+    if (CCheat::IsCheatActive(76))
+        return;
+
+    static bool message_displayed = false;
+    static UInt8 lastGameClockHours = CClock::ms_nGameClockHours;
+    static UInt8 time_start_muscle_dec = 0;
+
+    if (CPad::GetPad(0)->DisablePlayerControls)
+        return;
+    if (CMenuSystem::NumMenusInUse() || TheCamera.m_WideScreenOn || CCutsceneMgr::IsCutsceneRunning())
+        return;
+    if (CGameLogic::IsCoopGameGoingOn() || pRemoteVehicle)
+        return;
+    if (!pPed || pPed->m_pAttachToEntity)
+        return;
+
+    if (CClock::ms_nGameClockHours != lastGameClockHours)
+    {
+        if (TimeLastEaten == 0)
+            time_start_muscle_dec = 0;
+        TimeLastEaten++;
+    }
+
+    if (TimeLastEaten > 48)
+    {
+        if (CClock::ms_nGameClockHours != lastGameClockHours)
+        {
+            pPed->Say(337, 0, 1.0f, false, false, false);
+            CPad::GetPad(0)->StartShake(400, 110, 0);
+
+            if (!message_displayed)
+            {
+                CHud::SetHelpMessage("NOTEAT", TheText.Get("NOTEAT"), true, false, true, 0);
+                message_displayed = true;
+            }
+            else
+            {
+                bool bFatReduced = false;
+                if (CStats::GetStatValue(21) > 0.0f)
+                {
+                    CStats::DecrementStat(21, 25.0f);
+                    CStats::DisplayScriptStatUpdateMessage(false, 21, 25.0f);
+                    if (!time_start_muscle_dec)
+                        time_start_muscle_dec = TimeLastEaten + 24;
+                    bFatReduced = true;
+                }
+
+                if (CStats::GetStatValue(23) > 0 &&
+                    (TimeLastEaten > time_start_muscle_dec || time_start_muscle_dec == 0))
+                {
+                    CStats::DecrementStat(23, 20.0f);
+                    CStats::DisplayScriptStatUpdateMessage(false, 23, 25.0f);
+                    bFatReduced = true;
+                }
+                if (!bFatReduced)
+                    pPed->m_nHealth -= 1.6;
+            }
+        }
+    }
+    else
+        message_displayed = false;
+
+    if (CClock::ms_nGameClockHours != lastGameClockHours)
+        lastGameClockHours = CClock::ms_nGameClockHours;
+}
+
+void CPlayerInfo::PlayerFailedCriticalMission()
+{
+    if (PlayerState != 0)
+        return;
+
+    PlayerState = 3;
+    CGameLogic::GameState = 3;
+    CGameLogic::TimeOfLastEvent = CTimer::GetTimeInMilliseconds();
+    CDarkel::ResetOnPlayerDeath();
+}
+
+void CPlayerInfo::CancelPlayerEnteringCars(CVehicle *pSpecificCar)
+{
+}
+
+void CPlayerInfo::MakePlayerSafe(bool bSafeState, float ExtinguishRange)
+{
+    CPad *pPad = pPed->GetPadFromPlayer();
+
+    if (bSafeState == true)
+    {
+        PlayerPedData.m_Wanted->m_EverybodyBackOff = true;
+        CWorld::StopAllLawEnforcersInTheirTracks();
+        pPad->DisablePlayerControls |= 0x20;
+        CPad::StopPadsShaking();
+
+        pPed->m_nPhysicalFlags.bOnlyDamagedByPlayer = true;
+        pPed->m_nPhysicalFlags.bNotDamagedByBullets = true;
+        pPed->m_nPhysicalFlags.bNotDamagedByFlames = true;
+        pPed->m_nPhysicalFlags.bIgnoresExplosions = true;
+        pPed->m_nPhysicalFlags.bNotDamagedByCollisions = true;
+        pPed->m_nPhysicalFlags.bNotDamagedByMelee = true;
+        pPed->GetPlayerData()->bCanBeDamaged = false;
+
+        pPed->ClearAdrenaline();
+        if (PlayerPedData.m_fSprintEnergy < 0.0f)
+            PlayerPedData.m_fSprintEnergy = 0.0f;
+
+        pPed->GetPedIntelligence()->ClearTasks(true, false);
+
+        gFireManager.ExtinguishPoint(GetPos(), ExtinguishRange);
+        CExplosion::RemoveAllExplosionsInArea(GetPos(), 4000.0f);
+        CProjectileInfo::RemoveAllProjectiles();
+        CWorld::SetAllCarsCanBeDamaged(false);
+        CWorld::ExtinguishAllCarFiresInArea(GetPos(), ExtinguishRange);
+        pPed->ClearWeaponTarget();
+        FindPlayerPed(-1)->GetPlayerData()->m_bFreeAiming = false;
+    }
+    else
+    {
+        PlayerPedData.m_Wanted->m_EverybodyBackOff = false;
+        pPad->DisablePlayerControls &= ~0x20;
+
+        pPed->m_nPhysicalFlags.bOnlyDamagedByPlayer = false;
+        pPed->m_nPhysicalFlags.bNotDamagedByBullets = false;
+        pPed->m_nPhysicalFlags.bNotDamagedByFlames = false;
+        pPed->m_nPhysicalFlags.bIgnoresExplosions = false;
+        pPed->m_nPhysicalFlags.bNotDamagedByCollisions = false;
+        pPed->m_nPhysicalFlags.bNotDamagedByMelee = false;
+        pPed->GetPlayerData()->bCanBeDamaged = true;
+
+        CWorld::SetAllCarsCanBeDamaged(true);
+    }
+}
+
+void CPlayerInfo::BlowUpRCBuggy(bool bCauseExplosion)
+{
+    if (!pRemoteVehicle || pRemoteVehicle->m_nFlags.bRemoveFromWorld)
+        return;
+
+    CRemote::TakeRemoteControlledCarFromPlayer(bCauseExplosion);
+    if (bCauseExplosion == true)
+        pRemoteVehicle->BlowUpCar(FindPlayerPed(-1), false);
+}
+
+void CPlayerInfo::SetPlayerSkin(const char *pSkinName)
+{
+    strncpy(m_skinName, pSkinName, 32);
+    LoadPlayerSkin();
+}
+
+void CPlayerInfo::LoadPlayerSkin()
+{
+    DeletePlayerSkin();
+    m_pSkinTexture = CPlayerSkin::GetSkinTexture(m_skinName);
+}
+
+void CPlayerInfo::DeletePlayerSkin()
+{
+    if (m_pSkinTexture)
+    {
+        RwTextureDestroy(m_pSkinTexture);
+        m_pSkinTexture = NULL;
+    }
+}
+
+void CPlayerInfo::AddHealth(Int32 Amount)
+{
+    pPed->m_nHealth = CMaths::Max(pPed->m_nHealth, CMaths::Min(pPed->m_nHealth + Amount, (float)MaxHealth));
+}
+
+void CPlayerInfo::StreamParachuteWeapon(bool bAllowParachute)
+{
+    if (CGameLogic::IsCoopGameGoingOn() == true && bAllowParachute)
+        return;
+
+    if (bAllowParachute == true)
+    {
+        if (pPed && pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle &&
+            (pPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+             pPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_HELI))
+        {
+            if (m_nRequireParachuteTimer > CTimer::GetTimeElapsedInMilliseconds())
+                m_nRequireParachuteTimer -= CTimer::GetTimeElapsedInMilliseconds();
+            else if (pPed->m_pMyVehicle->GetPosition().z - TheCamera.CalculateGroundHeight(0) > 50.0f)
+                m_nRequireParachuteTimer = 5000;
+            else
+                m_nRequireParachuteTimer = 0;
+        }
+
+        if (m_nRequireParachuteTimer)
+        {
+            CStreaming::RequestModel(371, STREAMING_MISSION_REQUIRED);
+            m_bParachuteReferenced = true;
+            return;
+        }
+    }
+
+    if (m_bParachuteReferenced)
+    {
+        CStreaming::SetModelIsDeletable(371);
+        m_bParachuteReferenced = false;
+        m_nRequireParachuteTimer = 0;
+    }
+}
+
+void CPlayerInfo::GivePlayerParachute()
+{
+    if (m_nRequireParachuteTimer && CStreaming::HasModelLoaded(371))
+    {
+        pPed->GiveWeapon(WEAPONTYPE_PARACHUTE, 1, true);
+        pPed->m_eStoredWeapon = WEAPONTYPE_PARACHUTE;
+    }
+}
+
+void CPlayerCrossHair::Update(Int32 PlayerIndex, CPad *pPad)
+{
+    if (!bActivated)
+        return;
+
+    TargetX += CTimer::GetTimeStep() * pPad->GetSteeringLeftRight() / 3000.0f;
+    if (MobileSettings::Get(MS_InvertLook))
+        TargetY += CTimer::GetTimeStep() * pPad->GetSteeringUpDown() / 3000.0f;
+    else
+        TargetY -= CTimer::GetTimeStep() * pPad->GetSteeringUpDown() / 3000.0f;
+
+    if (TargetX > 0.9f)
+        TargetX = 0.9f;
+    else if (TargetX < -0.9f)
+        TargetX = -0.9f;
+    if (TargetY > 0.9f)
+        TargetY = 0.9f;
+    else if (TargetY < -0.9f)
+        TargetY = -0.9f;
+
+    if (pPad->GetCarGunFired(false, false))
+    {
+        CamShakeNoPos(&TheCamera, 0.2f);
+
+        CVector TargetCoors;
+        TargetCoors =
+            TheCamera.m_cameraMatrix.GetForward() -
+            TheCamera.m_cameraMatrix.GetRight() * TargetX * CMaths::Tan(TheCamera.FindCamFOV() * (PI / 180.0f) * 0.5f) -
+            TheCamera.m_cameraMatrix.GetUp() *
+                (TargetY * CMaths::Tan(TheCamera.FindCamFOV() * (PI / 180.0f) * 0.5f) / CDraw::GetAspectRatio());
+        TargetCoors *= 200.0f;
+        TargetCoors += TheCamera.m_cameraMatrix.GetTranslate();
+
+        CWeapon tempWeapon(WEAPONTYPE_M4, 5000);
+        CVector vecFirePos = TheCamera.GetPosition();
+        bool bTemp = CWorld::Players[PlayerIndex].pPed->m_nPedFlags.bDoomAim;
+        CWorld::Players[PlayerIndex].pPed->m_nPedFlags.bDoomAim = false;
+        tempWeapon.FireInstantHit(CWorld::Players[PlayerIndex].pPed, &vecFirePos, &vecFirePos, NULL, &TargetCoors, NULL,
+                                  true, true);
+        CWorld::Players[PlayerIndex].pPed->m_nPedFlags.bDoomAim = bTemp;
+    }
+}
+
+static float OldTargetX[2][5];
+static float OldTargetY[2][5];
+static UInt32 OldTime[2][5];
+
+void CPlayerCrossHair::Render(Int32 PlayerIndex)
+{
+    Int32 Cor;  // unused, but in the DWARF
+
+    if (bActivated)
+    {
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVDESTALPHA);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[8]));
+
+        UInt32 R, G, B;
+        if (PlayerIndex == 0)
+        {
+            R = 0;
+            G = 255;
+            B = 50;
+        }
+        else
+        {
+            R = 50;
+            G = 0;
+            B = 255;
+        }
+
+        for (Int32 C = 4; C > 0; C--)
+        {
+            OldTargetX[PlayerIndex][C] = OldTargetX[PlayerIndex][C - 1];
+            OldTargetY[PlayerIndex][C] = OldTargetY[PlayerIndex][C - 1];
+            // reads row 2, past the end, not PlayerIndex's
+            OldTime[PlayerIndex][C] = OldTime[2][C - 1];
+        }
+        OldTargetX[PlayerIndex][0] = TargetX;
+        OldTargetY[PlayerIndex][0] = TargetY;
+        OldTime[PlayerIndex][0] = CTimer::GetTimeInMilliseconds();
+
+        for (Int32 C = 0; C < 5; C++)
+        {
+            float Rotation = PI / 4.0f;
+            float Scale = CMaths::Sin((OldTime[PlayerIndex][0] & 1023) * (TWOPI / 1024.0f)) * 0.2f + 1.0f;
+            for (Int32 Bla = 0; Bla < 3; Bla++)
+            {
+                for (Int32 Four = 0; Four < 4; Four++)
+                {
+                    float X = (1.0f + OldTargetX[PlayerIndex][C]) * RsGlobal.screenWidth * 0.5f +
+                              Scale * (Bla * 10.0f + 20.0f) * CMaths::Sin(Rotation + Four * (PI / 2.0f));
+                    float Y = (1.0f + OldTargetY[PlayerIndex][C]) * RsGlobal.screenHeight * 0.5f +
+                              Scale * (Bla * 10.0f + 20.0f) * CMaths::Cos(Rotation + Four * (PI / 2.0f));
+                    CSprite::RenderOneXLUSprite_Rotate_Aspect(X, Y, 10.0f, 15.0f, 15.0f, R, G, B, 255, 0.01f, 0.0f,
+                                                              255);
+                }
+            }
+            R /= 2;
+            G /= 2;
+            B /= 2;
+        }
+
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    }
+}
+
+CPlayerPedData::CPlayerPedData()
+{
+    m_Wanted = NULL;
+    m_pClothes = NULL;
+    m_MeleeWeaponAnimReferenced = ANIM_STD_PED;
+    m_MeleeWeaponAnimReferencedExtra = ANIM_STD_PED;
+    SetInitialState();
+    m_pSpecialAtomic = NULL;
+    m_FireHSMissilePressedTime = 0;
+    m_LastHSMissileTarget = NULL;
+    m_LastHSMissileLOSTime = 0;
+    m_bLastHSMissileLOS = true;
+}
+
+CPlayerPedData::~CPlayerPedData()
+{
+    if (m_Wanted)
+    {
+        delete m_Wanted;
+        m_Wanted = NULL;
+    }
+    if (m_pClothes)
+    {
+        delete m_pClothes;
+        m_pClothes = NULL;
+    }
+}
+
+void CPlayerPedData::SetInitialState()
+{
+    m_vecFightMovement = CVector2D(0.0f, 0.0f);
+    m_ArrestingOfficer = NULL;
+    m_moveBlendRatio = 0.0f;
+    m_nChosenWeapon = 0;
+    m_nStandStillTimer = 0;
+    m_bStoppedMoving = false;
+    m_bAdrenaline = false;
+    m_bHaveTargetSelected = false;
+    m_bFreeAiming = false;
+    m_nCarDangerCounter = 0;
+    m_nHitAnimDelayTimer = 0;
+    m_fAttackButtonCounter = 0.0f;
+    m_pDangerCar = NULL;
+    m_AdrenalineEndTime = 0;
+    m_nDrunkenness = 0;
+    m_bFadeDrunkenness = false;
+    m_nDrugLevel = 0;
+    m_nScriptLimitToGangSize = 99;
+    m_fFPSMoveHeading = 0.0f;
+    m_fLookPitch = 0.0f;
+    m_fSkateBoardSpeed = 0.0f;
+    m_fGunSpinSpeed = 0.0f;
+    m_fGunSpinAngle = 0.0f;
+    m_LastTimeFiring = 0;
+    m_nTargetBone = 0;
+    m_vecTargetBoneOffset = CVector(0.0f, 0.0f, 0.0f);
+    m_busFaresCollected = 0;
+    m_bPlayerSprintDisabled = false;
+    m_bDontAllowWeaponChange = false;
+    m_bInVehicleDontAllowWeaponChange = false;
+    m_bForceInteriorLighting = false;
+    m_DPadDownPressedInMilliseconds = 0;
+    m_DPadUpPressedInMilliseconds = 0;
+    m_JustBeenSnacking = false;
+    bCanBeDamaged = true;
+    m_bRenderWeapon = true;
+    m_playersGangActive = true;
+    m_wetness = 0;
+    m_fSprintEnergy = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_SPRINT_ENERGY);
+    m_fSprintControlCounter = 0.0f;
+    m_fBreath = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER);
+    m_bRequireHandleBreath = false;
+    m_FireHSMissilePressedTime = 0;
+    m_LastHSMissileTarget = NULL;
+    m_LastHSMissileLOSTime = 0;
+    m_bLastHSMissileLOS = true;
+    m_pCurrentProstitutePed = NULL;
+    m_pLastProstituteShagged = NULL;
+    m_nModelIndexOfLastBuildingShot = -1;
+}
+
+void CPlayerPedData::AllocateData()
+{
+    if (!m_Wanted)
+        m_Wanted = new CWanted();
+    m_Wanted->Initialise();
+
+    if (!m_pClothes)
+        m_pClothes = new CPedClothesDesc;
+    m_pClothes->Initialise();
+}
+
+void CPlayerPedData::DeAllocateData()
+{
+    delete m_Wanted;
+    m_Wanted = NULL;
+    delete m_pClothes;
+    m_pClothes = NULL;
+}

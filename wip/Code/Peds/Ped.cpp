@@ -4,16 +4,15 @@
 // Drafted but not matching: the constructor (CAEWeaponAudioEntity's inlined constructor stores m_bMiniGunSpinActive
 // alone and merges the next two bytes; ours merges the first two, whatever the order of its statements),
 // SetMoveAnimSpeed and SetMoveAnim (the original folds a clamp of the slope into per-case constants; the clamp's form
-// isn't found), CalculateNewVelocity, UpdatePosition, PositionAnyPedOutOfCollision, PositionAttachedPed (the
-// translation's stores come out in another order), Render (bRenderWeapon isn't kept as a 0/1 value), SetModelIndex
-// (literal pool one entry longer), SetCharCreatedBy (the inlined SetPedDefaultDecisionMaker's select comes out with the
-// other polarity), GiveWeapon (register allocation), OurPedCanSeeThisEntity, SetCurrentWeapon(int),
-// PutOnGoggles/TakeOffGoggles, AddWeaponModel, GiveDelayedWeapon, GetBikeRidingSkill, RemoveWeaponWhenEnteringVehicle
-// (both bike drive-by slots load slot 2, as the original does), ReplaceWeaponWhenExitingVehicle,
-// WorkOutHeadingForMovingFirstPerson, Teleport, GetHeadAndFootPositions, SpecialEntityPreCollisionStuff,
-// SpecialEntityCalcCollisionSteps. Several others (ClearWeapons, PreRender, SetAmmo, SetCurrentWeapon(eWeaponType),
-// ...) only differ in branches to functions of this unit, which line up once the whole unit is laid out as the
-// original.
+// isn't found), CalculateNewVelocity, UpdatePosition, PositionAnyPedOutOfCollision, Render (bRenderWeapon isn't kept
+// as a 0/1 value), GiveWeapon (register allocation), OurPedCanSeeThisEntity (the two line-of-sight calls merge now;
+// the result is `eor r0, #1` where the original selects 1 over a 0 it shares with the early `return false`),
+// IsPointerValid (same code, but the original places the `return false` block right after the range check),
+// AddWeaponModel ("molotov_flame" goes into its own literal pool: another, undrafted function of the unit must use
+// it too), SpecialEntityCalcCollisionSteps (the unarmed branch's float-to-int conversion is shared with the player
+// branches' in ours; the original converts in each). Several others (ClearWeapons, PreRender, TakeOffGoggles,
+// GiveDelayedWeapon, ReplaceWeaponWhenExitingVehicle, SetCurrentWeapon(int), ...) only differ in branches to
+// functions of this unit, which line up once the whole unit is laid out as the original.
 #include "Ped.h"
 #include "PedGroup.h"
 #include "PedIntelligence.h"
@@ -455,7 +454,7 @@ void CPed::SetModelIndex(uint32 index)
     m_motionAnimGroup = pModelInfo->GetMotionAnimGroup();
     CAnimManager::AddAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_IDLE);
 
-    if (CanUseTorsoWhenLooking())
+    if (!CanUseTorsoWhenLooking())
         m_ik.SetFlag(2);
 
     (*RPANIMBLENDCLUMPDATA(m_pRwObject))->SetVelocityPtr(&m_extractedVelocity.x);
@@ -475,10 +474,10 @@ void CPed::SetPedDefaultDecisionMaker()
 {
     if (IsPlayer())
         GetPedIntelligence()->SetPedDecisionMakerType(-2);
-    else if (CharCreatedBy == MISSION_CHAR)
-        GetPedIntelligence()->SetPedDecisionMakerType(-1);
-    else
+    else if (CharCreatedBy != MISSION_CHAR)  // the line table: the stats' decision maker (line 696) before -1 (700)
         GetPedIntelligence()->SetPedDecisionMakerType(m_pPedStats->m_iDefaultDecisionMaker);
+    else
+        GetPedIntelligence()->SetPedDecisionMakerType(-1);
 }
 
 void CPed::Update()
@@ -617,23 +616,15 @@ bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity, bool bForTargetingPurposes)
 
         if (bForTargetingPurposes == true)
         {
-            if (CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, true,
-                                           false, false, false, true))
-            {
-                return false;
-            }
+            return !CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, true,
+                                               false, false, false, true);
         }
         else
         {
-            if (CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, false,
-                                           false, false, false, false))
-            {
-                return false;
-            }
+            return !CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, false,
+                                               false, false, false, false);
         }
     }
-
-    return true;
 }
 
 void CPed::SortPeds(CPed **apPeds, int32 nStartIndex, int32 nEndIndex)
@@ -1064,17 +1055,16 @@ float CPed::WorkOutHeadingForMovingFirstPerson(float CurrentHeading)
         fStickX = CPad::GetPad(0)->GetPedWalkLeftRight();
         fStickY = CPad::GetPad(0)->GetPedWalkUpDown();
 
-        if (fStickY != 0.0f)
+        if (fStickY == 0.0f)
+        {
+            if (fStickX > 0.0f)
+                GetPlayerData()->m_fFPSMoveHeading = -HALFPI;
+            else if (fStickX < 0.0f)
+                GetPlayerData()->m_fFPSMoveHeading = HALFPI;
+        }
+        else
         {
             GetPlayerData()->m_fFPSMoveHeading = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -fStickX, fStickY);
-        }
-        else if (fStickX > 0.0f)
-        {
-            GetPlayerData()->m_fFPSMoveHeading = -HALFPI;
-        }
-        else if (fStickX < 0.0f)
-        {
-            GetPlayerData()->m_fFPSMoveHeading = HALFPI;
         }
 
         return CGeneral::LimitRadianAngle(GetPlayerData()->m_fFPSMoveHeading + CurrentHeading);
@@ -1468,7 +1458,7 @@ void CPed::PutOnGoggles()
 
         pWeapon->m_bDontPlaceInHand = true;
 
-        if (pWepInfo->m_nWeaponSlot == m_nCurrentWeapon)
+        if (pWeapon == GetWeapon())
             RemoveWeaponModel(modelId);
     }
 }
@@ -1489,7 +1479,7 @@ void CPed::TakeOffGoggles()
 
         pWeapon->m_bDontPlaceInHand = false;
 
-        if (pWepInfo->m_nWeaponSlot == m_nCurrentWeapon)
+        if (pWeapon == GetWeapon())
             AddWeaponModel(modelId);
     }
 }
@@ -1591,7 +1581,7 @@ void CPed::SetCurrentWeapon(int weaponSlot)
     if (weaponSlot == -1)
         return;
 
-    if (m_nCurrentWeapon != 0 && GetWeapon()->m_eWeaponType == WEAPONTYPE_UNARMED)
+    if (GetWeapon()->m_eWeaponType == WEAPONTYPE_UNARMED && m_nCurrentWeapon != 0)
         RemoveWeaponModel(CWeaponInfo::GetWeaponInfo(WEAPONTYPE_UNARMED, 1)->GetModelId());
 
     if (m_WeaponSlots[m_nCurrentWeapon].m_eWeaponType != WEAPONTYPE_UNARMED)
@@ -1634,11 +1624,9 @@ void CPed::SetAmmo(eWeaponType weaponType, UInt32 ammoQuantity)
     if (slot != -1)
     {
         m_WeaponSlots[slot].m_nAmmoTotal = ammoQuantity;
-        if (m_WeaponSlots[slot].m_nAmmoTotal > 99999)
-            m_WeaponSlots[slot].m_nAmmoTotal = 99999;
+        m_WeaponSlots[slot].m_nAmmoTotal = MIN(m_WeaponSlots[slot].m_nAmmoTotal, 99999);
 
-        if (m_WeaponSlots[slot].m_nAmmoInClip > m_WeaponSlots[slot].m_nAmmoTotal)
-            m_WeaponSlots[slot].m_nAmmoInClip = m_WeaponSlots[slot].m_nAmmoTotal;
+        m_WeaponSlots[slot].m_nAmmoInClip = MIN(m_WeaponSlots[slot].m_nAmmoTotal, m_WeaponSlots[slot].m_nAmmoInClip);
 
         if (m_WeaponSlots[slot].m_eState == WEAPONSTATE_OUT_OF_AMMO && m_WeaponSlots[slot].m_nAmmoTotal > 0)
             m_WeaponSlots[slot].m_eState = WEAPONSTATE_READY;
@@ -1874,12 +1862,12 @@ void CPed::SetWeaponSkill(eWeaponType weaponType, int8 weaponSkill)
 
 float CPed::GetBikeRidingSkill()
 {
+    float fBikeSkill = 0.0f;
     if (GetPlayerData())
-        return CMaths::Min(CStats::GetStatValue(229) / 1000.0f, 1.0f);
+        fBikeSkill = CMaths::Min(CStats::GetStatValue(229) / 1000.0f, 1.0f);
     else if (CharCreatedBy == MISSION_CHAR)
-        return 1.0f;
-    else
-        return 0.0f;
+        fBikeSkill = 1.0f;
+    return fBikeSkill;
 }
 
 void CPed::ShoulderBoneRotation(RpClump *pClump)
@@ -2093,12 +2081,14 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
         if (pObject->m_nObjectFlags.bLampPostCollision && pObject->GetMatrix().GetUp().z < 0.66f)
         {
             bSkipCol = true;
+            m_nPhysicalFlags.bSkipLineCol = true;
         }
         // 342: a model index (no model ids in the DWARF)
         else if (pObject->GetModelIndex() == 342 &&
                  pObject->GetMatrix().GetTranslate().z < GetMatrix().GetTranslate().z)
         {
             bSkipCol = true;
+            m_nPhysicalFlags.bSkipLineCol = true;
         }
         else if ((pObject->m_pObjectInfo->m_fUprootLimit > 0.0f || pPhysical->m_nPhysicalFlags.bInfiniteMass) &&
                  CMaths::Abs(pPhysical->m_vecMoveSpeed.x) < 0.001f &&
@@ -2116,6 +2106,7 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
              pPhysical->GetModelIndex() == 564)
     {
         bSkipCol = true;
+        m_nPhysicalFlags.bSkipLineCol = true;
     }
     else if (pPhysical->GetIsStuck())
     {
@@ -2130,13 +2121,14 @@ uint8 CPed::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &
 {
     uint8 nNumChecks;
 
-    if (m_pAttachToEntity ||
-        (!GetPlayerData() &&
-         m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::ms_fTimeStep < 0.3f * 0.3f))
+    // the line table's columns: `if(m_pAttachToEntity!=NULL || !GetPlayerData() && ...`, then
+    // `m_vecMoveSpeed.Magnitude()*CTimer::GetTimeStep()` (the speed's x load is then hoisted above the player test)
+    if (m_pAttachToEntity != NULL ||
+        !GetPlayerData() && m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep() < 0.3f * 0.3f)
         return 1;
 
     {
-        float fStepDist = CTimer::ms_fTimeStep * m_vecMoveSpeed.Magnitude();
+        float fStepDist = m_vecMoveSpeed.Magnitude() * CTimer::GetTimeStep();
 
         if (GetPlayerData())
         {
@@ -2248,9 +2240,16 @@ bool CPed::TurnBody()
 
 void CPed::Teleport(CVector NewCoors, Bool8 bClearOrientation)
 {
-    if (IsPlayer() || GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_LEAVE_CAR))
+    // two flushes (merged; the line table has the task test on its own line, 19 lines below the player test, at
+    // depth 2): the player test isn't folded into a pedtype range check
+    if (IsPlayer())
     {
         GetPedIntelligence()->FlushImmediately(true);
+    }
+    else
+    {
+        if (GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_LEAVE_CAR))
+            GetPedIntelligence()->FlushImmediately(true);
     }
 
     CWorld::Remove(this);
@@ -2525,27 +2524,27 @@ CEntity *CPed::AttachPedToEntity(CEntity *pEnt, CVector vecPos, uint16 nHeading,
     if (IsPlayer())
     {
         if (nWeaponType != WEAPONTYPE_UNARMED)
-        {
             GiveWeapon(nWeaponType, 30000, false);
-            GetPlayerData()->m_nChosenWeapon = nWeaponType;
-            ((CPlayerPed *)this)->MakeChangesForNewWeapon(nWeaponType);
+        GetPlayerData()->m_nChosenWeapon = nWeaponType;
+        ((CPlayerPed *)this)->MakeChangesForNewWeapon(nWeaponType);
 
-            if (nWeaponType == WEAPONTYPE_CAMERA)
-            {
-                TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
-            }
-            // 338: a model index (no model ids in the DWARF)
-            else if (pEnt->GetModelIndex() == 338 &&
-                     !CWeaponInfo::GetWeaponInfo(nWeaponType, 1)->IsWeaponFlagSet(WEAPONINFO_FIRSTPERSON))
-            {
-                TheCamera.SetNewPlayerWeaponMode(CCam::MODE_AIMWEAPON_ATTACHED, 0, 0);
-                GetPlayerData()->m_bFreeAiming = true;
-            }
-            else
-            {
-                TheCamera.SetNewPlayerWeaponMode(CCam::MODE_HELICANNON_1STPERSON, 0, 0);
-            }
+        if (nWeaponType == WEAPONTYPE_CAMERA)
+        {
+            TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
         }
+        // 338: a model index (no model ids in the DWARF)
+        else if (pEnt->GetModelIndex() == 338 &&
+                 !CWeaponInfo::GetWeaponInfo(nWeaponType, 1)->IsWeaponFlagSet(WEAPONINFO_FIRSTPERSON))
+        {
+            TheCamera.SetNewPlayerWeaponMode(CCam::MODE_AIMWEAPON_ATTACHED, 0, 0);
+            GetPlayerData()->m_bFreeAiming = true;
+        }
+        else
+        {
+            TheCamera.SetNewPlayerWeaponMode(CCam::MODE_HELICANNON_1STPERSON, 0, 0);
+        }
+
+        SetPedState(PED_SNIPER_MODE);
     }
     else
     {
@@ -2553,7 +2552,6 @@ CEntity *CPed::AttachPedToEntity(CEntity *pEnt, CVector vecPos, uint16 nHeading,
         SetCurrentWeapon(nWeaponType);
     }
 
-    SetPedState(PED_SNIPER_MODE);
     PositionAttachedPed();
 
     return pEnt;
@@ -2628,9 +2626,9 @@ void CPed::PositionAttachedPed()
         }
 
         CVector vecFinalPosition = Multiply3x3(newMatrix, vecAttachOffset) + newMatrix.GetTranslate();
-        newMatrix.GetTranslate().x = vecFinalPosition.x;
-        newMatrix.GetTranslate().y = vecFinalPosition.y;
-        newMatrix.GetTranslate().z = vecFinalPosition.z;
+        newMatrix.tx = vecFinalPosition.x;
+        newMatrix.ty = vecFinalPosition.y;
+        newMatrix.tz = vecFinalPosition.z;
 
         float fEntHeading = CMaths::ATan2(-newMatrix.GetForward().x, newMatrix.GetForward().y);
 
@@ -2639,6 +2637,8 @@ void CPed::PositionAttachedPed()
             float fAttachedHeading = fEntHeading;
             switch (m_nAttachLookDirn)
             {
+            case 0:  // the line table leaves room for it (cases at 8904, 8907, 8910); it orders the literal pool
+                break;
             case 1:
                 fAttachedHeading += HALFPI;
                 break;
@@ -3072,17 +3072,18 @@ void CPed::GetHeadAndFootPositions(CVector &vecPedHead, CVector &vecPedFeet, boo
     int32 nRightFootBoneID = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[10]->boneTag);
     RwMatrix *pMatRightFoot = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nRightFootBoneID];
 
-    vecPedFeet.x = (RwMatrixGetPos(pMatLeftFoot)->x + RwMatrixGetPos(pMatRightFoot)->x) * 0.5f;
-    vecPedFeet.y = (RwMatrixGetPos(pMatLeftFoot)->y + RwMatrixGetPos(pMatRightFoot)->y) * 0.5f;
-    vecPedFeet.z = (RwMatrixGetPos(pMatLeftFoot)->z + RwMatrixGetPos(pMatRightFoot)->z) * 0.5f;
+    vecPedFeet = CVector((RwMatrixGetPos(pMatLeftFoot)->x + RwMatrixGetPos(pMatRightFoot)->x) * 0.5f,
+                         (RwMatrixGetPos(pMatLeftFoot)->y + RwMatrixGetPos(pMatRightFoot)->y) * 0.5f,
+                         (RwMatrixGetPos(pMatLeftFoot)->z + RwMatrixGetPos(pMatRightFoot)->z) * 0.5f);
 
     if (bOffset)
     {
-        CVector vecOffsetHead(0.5f, 0.0f, 0.2f);
-        CVector vecOffsetFeet(-0.5f, 0.0f, -0.2f);
-
+        // FAKEMATCH (#706): the DWARF declares vecOffsetHead/vecOffsetFeet (lines 9488-9489) before tempVectorHead/
+        // tempVectorFeet (9491-9492); declared in that order, the two pairs swap stack slots
         CVector tempVectorHead(0.0f, 0.0f, 0.0f);
         CVector tempVectorFeet(0.0f, 0.0f, 0.0f);
+        CVector vecOffsetHead(0.5f, 0.0f, 0.2f);
+        CVector vecOffsetFeet(-0.5f, 0.0f, -0.2f);
 
         RwV3dTransformVectors((RwV3d *)&tempVectorHead, (RwV3d *)&vecOffsetHead, 1,
                               (RwMatrix *)&TheCamera.m_cameraMatrix);

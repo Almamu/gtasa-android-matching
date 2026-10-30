@@ -1,11 +1,14 @@
-// Not matching yet: 26 of 29 functions match. Left:
-// - RestoreInfoForCar (12 bytes short): the original loads m_nVehicleFlags (both words) before the m_fBrakePedal
-//   store and stores both words back after the handbrake test; ours loads after the brake store, so the high word's
-//   store is dropped and the zero constant lands in another register. Moving the handbrake statement before the brake
-//   store gets the two-word store but not the order.
-// - Load (8 bytes long): the original hoists pRecordingData out of the first loop (the swapped condition here does
-//   that) and its inlined SmoothRecording counts from 32 with one conversion, ours from 0 like the out-of-line copy.
-// - InterpolateInfoForCar (same size): the scaled matrix's loads and multiplies are scheduled in another order.
+// Not matching yet: 27 of 29 functions match. Left:
+// - RestoreInfoForCar (12 bytes short): the original stores both words of m_nVehicleFlags after the handbrake
+//   select (str.w lo; str.w hi), ours only the low word (the DAG sees the high word stored back unchanged and drops
+//   it), so the zero constant lands in another register (mov.w ip, #0 early in the original). Moving the flags load
+//   above the m_fBrakePedal store in the IR doesn't change it; an IR branch instead of the select (stores in a
+//   block of their own) does store both words, but as an strd. The line table has the handbrake on one line (945,
+//   select at the condition's column 6, load and store without a line), then if (bAnimEnd) at 947.
+// - InterpolateInfoForCar (same size): the scaled matrices' loads and multiplies are scheduled in another order
+//   (the original scales TempMatr2 one load-multiply-store at a time). The DWARF's CMatrix::Scale(float) is a loop
+//   (a block with a local i; matrix.h:207-209 each scale one component of vector i), but a loop in matrix.h compiles
+//   to the same code as the header's Scale(s, s, s).
 #include "record.h"
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
@@ -596,8 +599,8 @@ void CVehicleRecording::Load(RwStream *pStream, Int32 Index, Int32 FileSize)
     Int32 IndexInFile = 0;
     while (IndexInFile < StreamingArray[Index].RecordingDataSize)
     {
-        CVehicleStateEachFrame *pVehState =
-            (CVehicleStateEachFrame *)&StreamingArray[Index].pRecordingData[IndexInFile];
+        CVehicleStateEachFrame *pVehState = &((CVehicleStateEachFrame *)StreamingArray[Index]
+                                                  .pRecordingData)[IndexInFile / sizeof(CVehicleStateEachFrame)];
 
         if (pVehState->TimeInRecording == 0 && IndexInFile != 0)
         {
@@ -612,20 +615,19 @@ void CVehicleRecording::Load(RwStream *pStream, Int32 Index, Int32 FileSize)
 
 void CVehicleRecording::SmoothRecording(Int32 Index)
 {
-    Int32 IndexInArray;
     UInt8 *pRecording = StreamingArray[Index].pRecordingData;
 
-    IndexInArray = 0;
-    while (IndexInArray + sizeof(CVehicleStateEachFrame) <
-           StreamingArray[Index].RecordingDataSize - sizeof(CVehicleStateEachFrame))
+    Int32 IndexInArray = sizeof(CVehicleStateEachFrame);
+    while (IndexInArray < StreamingArray[Index].RecordingDataSize - sizeof(CVehicleStateEachFrame))
     {
-        CVehicleStateEachFrame *pOldState = (CVehicleStateEachFrame *)&pRecording[IndexInArray];
-        IndexInArray += sizeof(CVehicleStateEachFrame);
+        CVehicleStateEachFrame *pOldState =
+            (CVehicleStateEachFrame *)&pRecording[IndexInArray - sizeof(CVehicleStateEachFrame)];
         CVehicleStateEachFrame *pCurrentState = (CVehicleStateEachFrame *)&pRecording[IndexInArray];
         CVehicleStateEachFrame *pNewState =
             (CVehicleStateEachFrame *)&pRecording[IndexInArray + sizeof(CVehicleStateEachFrame)];
 
         pCurrentState->TimeInRecording = (pOldState->TimeInRecording + pNewState->TimeInRecording) * 0.5f;
+        IndexInArray += sizeof(CVehicleStateEachFrame);
     }
 }
 

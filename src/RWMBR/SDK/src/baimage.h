@@ -27,6 +27,12 @@ struct RwImage
     RwRGBA *palette;
 };
 
+#define RwImageGetWidth(_image) ((_image)->width)
+#define RwImageGetHeight(_image) ((_image)->height)
+#define RwImageGetDepth(_image) ((_image)->depth)
+#define RwImageSetStride(_image, _stride) ((_image)->stride = (_stride), (_image))
+#define RwImageSetPixels(_image, _pixels) ((_image)->cpPixels = (_pixels), (_image))
+
 typedef RwImage *(*RwImageCallBackRead)(const RwChar *);
 
 typedef RwImage *(*RwImageCallBackWrite)(RwImage *, const RwChar *);

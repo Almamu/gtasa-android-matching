@@ -1,9 +1,9 @@
-// Not matching yet: DrawStandardMenus is a rough draft (7.5 KB against 9 KB): the option values, save slots and
-// helper texts follow the line table, but the arrow, the sliders' mouse handling (lines 1631-1689) and the subtitle's
-// case 11/12 are approximations. SwitchToNewScreen is 300 bytes against 320: the original doesn't jump-thread its
-// -2/0/other tests, ours does. ProcessMenuOptions and ProcessUserInput only differ in the branch to it (they match
-// once it's the original's size). ProcessFileActions only differs in the literal pool's order (the two save error
-// messages' aScreens entries are swapped). The rest match.
+// Not matching yet: only DrawStandardMenus (8.1 KB against 9 KB; the rest match). The subtitle switch, the sliders'
+// mouse handling (lines 1621-1689) and the arrow's position (1552-1564) now follow the original's code and line
+// table; still off: the arrow's CRect (1569), the helper-text tests (1579-1611), the save-slot block (1064-1186) and
+// the loop's preheader (line 1013: the original hoists ~85 GOT loads and spills them, its frame is 0x250 against our
+// 0x200). Locals must follow the DWARF (tools/locals.py): there is no subtitle string, slot or bool8 flag local; the
+// slot index is tempOptionLoop (line 1089, in its own block), IsCloudSlot is declared at line 1081.
 #include "Frontend.h"
 #include "CloudSaves.h"
 #include "Menus.h"
@@ -470,7 +470,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
     if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
     {
-        const char *pSubtitle;
         CFont::SetWrapx(RsGlobal.screenWidth - 40);
         CFont::SetFontStyle(1);
         CFont::SetScale(StretchY(1.2f));
@@ -482,50 +481,52 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         {
         case 6:
             if (m_MainMenu)
-                pSubtitle = "FESZ_QQ";
+                pMainString = TheText.Get("FESZ_QQ");
             else
-                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+                pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
         case 35:
             if (m_MainMenu)
-                pSubtitle = "FEQ_SRW";
+                pMainString = TheText.Get("FEQ_SRW");
             else
-                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+                pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
         case 17:
             switch (CGenericGameStorage::GetSlot(gMobileMenu.SelectedSlot))
             {
             case 0:
-                pSubtitle = "FESZ_QO";
+                pMainString = TheText.Get("FESZ_QO");
                 break;
             case 2:
-                pSubtitle = "FESZ_QC";
+                pMainString = TheText.Get("FESZ_QC");
                 break;
             default:
-                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+                pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
                 break;
             }
             break;
         case 11:
-        case 12:
-            if (m_MainMenu && CurrentScreen == 11)
-                pSubtitle = "FES_LCG";
+            if (m_MainMenu)
+                pMainString = TheText.Get("FES_LCG");
             else
-                pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+                pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
+            break;
+        case 12:
+            pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
         default:
-            pSubtitle = aScreens[CurrentScreen].m_aEntries[0].m_szName;
+            pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
         }
-        CFont::PrintString(StretchX(60.0f), StretchY(97.0f), TheText.Get(pSubtitle));
+        CFont::PrintString(StretchX(60.0f), StretchY(97.0f), pMainString);
         CFont::SetWrapx(RsGlobal.screenWidth - 10);
         CFont::SetRightJustifyWrap(10.0f);
     }
 
-    bool8 bEditingControls = false;
+    OptionHighlighted = false;
     if (CurrentScreen == 39)
     {
-        bEditingControls = m_EditingControlOptions != false;
+        OptionHighlighted = m_EditingControlOptions;
         DrawContollerScreenExtraText(-8);
     }
 
@@ -871,27 +872,31 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 CFont::PrintString(RsGlobal.screenWidth - StretchX(40.0f), StretchY(pEntry->m_nY), pExtraString);
             }
 
-            if (pMainString && OptionLoop == CurrentOption && CurrentScreen != 2 && CurrentScreen != 5)
+            if (pMainString && OptionLoop == CurrentOption)
             {
-                if (ArrowPosition == 0)
+                if (CurrentScreen != 2 && CurrentScreen != 5)
                 {
-                    switch (pEntry->m_Unknown10[0])
+                    if (ArrowPosition == 0)
                     {
-                    case 2:
-                        ArrowPosition = RsGlobal.screenWidth - StretchX(pEntry->m_nX);
-                        break;
-                    case 1:
-                        ArrowPosition = StretchX(pEntry->m_nX);
-                        break;
-                    default:
-                        ArrowPosition = StretchX(pEntry->m_nX) - CFont::GetStringWidth(pMainString, true, false) / 2;
-                        break;
+                        switch (pEntry->m_Unknown10[0])
+                        {
+                        case 1:
+                            ArrowPosition = RsGlobal.screenWidth / 640.0f * pEntry->m_nX - StretchX(40.0f);
+                            break;
+                        case 2:
+                            ArrowPosition = RsGlobal.screenWidth / 640.0f * pEntry->m_nX + StretchX(40.0f);
+                            break;
+                        default:
+                            ArrowPosition = RsGlobal.screenWidth / 640.0f * pEntry->m_nX - StretchX(40.0f) -
+                                            CFont::GetStringWidth(pMainString, true, false) / 2;
+                            break;
+                        }
                     }
+                    if (InOptionsMenu && CurrentScreen != 13 && CurrentScreen != 14 && CurrentScreen != 18)
+                        FrontEndSprites[0].Draw(CRect(ArrowPosition - StretchX(32.0f), StretchY(pEntry->m_nY + 3),
+                                                      ArrowPosition - StretchX(8.0f), StretchY(pEntry->m_nY + 20)),
+                                                CRGBA(255, 255, 255, 255));
                 }
-                if (InOptionsMenu && CurrentScreen != 13 && CurrentScreen != 14 && CurrentScreen != 18)
-                    FrontEndSprites[0].Draw(CRect(ArrowPosition - StretchX(32.0f), StretchY(pEntry->m_nY + 3),
-                                                  ArrowPosition - StretchX(8.0f), StretchY(pEntry->m_nY + 20)),
-                                            CRGBA(255, 255, 255, 255));
             }
 
             if (m_PrefsResolution == m_PrefsResolutionDisp &&
@@ -938,45 +943,73 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             case 28:
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(95.0f), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), m_PrefsMusicVolume / 64.0f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption)
+                if (OptionLoop == CurrentOption && !OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(95.0f), StretchY(120.0f)))
                         MouseInBounds = 11;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(95.0f), StretchY(120.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(95.0f),
+                                        StretchY(120.0f)))
+                    {
                         MouseInBounds = 10;
+                        if (StretchX(500.0f) > MousePosX || StretchY(95.0f) > MousePosY || StretchY(120.0f) < MousePosY)
+                            MouseInBounds = 16;
+                    }
+                    else
+                        MouseInBounds = 16;
                 }
                 break;
             case 29:
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), m_PrefsSfxVolume / 64.0f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption)
+                if (OptionLoop == CurrentOption && !OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
                         MouseInBounds = 13;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(125.0f), StretchY(150.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(125.0f),
+                                        StretchY(150.0f)))
+                    {
                         MouseInBounds = 12;
+                        if (StretchX(500.0f) > MousePosX || StretchY(125.0f) > MousePosY ||
+                            StretchY(150.0f) < MousePosY)
+                            MouseInBounds = 16;
+                    }
+                    else
+                        MouseInBounds = 16;
                 }
                 break;
             case 64:
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), (m_PrefsLOD - 0.875f) / 0.875f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption)
+                if (OptionLoop == CurrentOption && !OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
                         MouseInBounds = 9;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(125.0f), StretchY(150.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(125.0f),
+                                        StretchY(150.0f)))
+                    {
                         MouseInBounds = 8;
+                        if (StretchX(500.0f) > MousePosX || StretchY(125.0f) > MousePosY ||
+                            StretchY(150.0f) < MousePosY)
+                            MouseInBounds = 16;
+                    }
+                    else
+                        MouseInBounds = 16;
                 }
                 break;
             case 65:
                 xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), CCamera::m_fMouseAccelHorzntl / 0.005f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption)
+                if (OptionLoop == CurrentOption && !OptionHighlighted)
                 {
                     if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
                         MouseInBounds = 15;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(600.0f), StretchY(125.0f), StretchY(150.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(125.0f),
+                                        StretchY(150.0f)))
+                    {
                         MouseInBounds = 14;
+                        if (StretchX(500.0f) > MousePosX)
+                            MouseInBounds = 16;
+                    }
                     else
                         MouseInBounds = 16;
                 }
@@ -1341,7 +1374,10 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
         m_PrefsResolutionDisp = m_PrefsResolution;
     }
 
-    if (newCurrentScreen != -2 && newCurrentScreen != 0)
+    // the && is at column 23 (with tabs), right after `newCurrentScreen`: the truthiness test comes first. It and
+    // the `!newCurrentScreen` below are one compare after CSE, which keeps clang from folding these tests into one
+    // switch with the -2/0 ones below
+    if (newCurrentScreen && newCurrentScreen != -2)
     {
         CurrentOption = 0;
         CurrentScreen = newCurrentScreen;
@@ -1351,16 +1387,18 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
     {
         if (m_MainMenu)
         {
+            // case 1 first: its block comes right after the dispatch, so it's compared last (35, 33, then 1, as in the
+            // original)
             switch (CurrentScreen)
             {
-            case 35:
-                CurrentOption = 2;
+            case 1:
+                CurrentOption = 0;
                 break;
             case 33:
                 CurrentOption = 1;
                 break;
-            case 1:
-                CurrentOption = 0;
+            case 35:
+                CurrentOption = 2;
                 break;
             default:
                 CurrentOption = aScreens[CurrentScreen].m_nParentOption;
@@ -1371,8 +1409,9 @@ void CMenuManager::SwitchToNewScreen(Int8 newCurrentScreen)
             CurrentOption = aScreens[CurrentScreen].m_nParentOption;
         CurrentScreen = aScreens[CurrentScreen].m_nParentScreen;
     }
-
-    if (newCurrentScreen == 0)
+    // the line table has this test at the start of its own line (column 6 with tabs): the original likely had the
+    // `else` on the line before. Two separate `if`s keep the -2 path's re-test of newCurrentScreen
+    else if (!newCurrentScreen)
     {
         CurrentScreen = aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTargetMenu;
         CurrentOption = 0;
@@ -1505,7 +1544,9 @@ void CMenuManager::ProcessFileActions()
             }
             if (SaveSucessFull == 0 && (found_pack || !CGame::bMissionPackGame))
                 SwitchToNewScreen(19);
-            else if (found_pack == false && CGame::bMissionPackGame)
+            // FAKEMATCH: `!= 0` instead of a truth test only puts this branch's aScreens entry (FES_NIM) first in
+            // the literal pool, as in the original; nothing in the line table or the DWARF confirms the spelling (#702)
+            else if (found_pack == false && CGame::bMissionPackGame != 0)
                 JumpToGenericMessageScreen(21, "FET_SG", "FES_NIM");
             else
                 JumpToGenericMessageScreen(21, "FET_SG", "FES_CMP");
