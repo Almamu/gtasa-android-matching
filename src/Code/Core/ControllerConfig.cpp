@@ -1,13 +1,3 @@
-// Not matching yet (chunk #123): all 58 functions drafted, 51 match. Left:
-// - InitDefaultControlConfiguration: 28 bytes short (7808 vs 7836); register choice (r4/r5) and scheduling around the
-//   keyboard-language branches differ. ClearSettingsAssociatedWithAction only differs by its tail branch to
-//   ResetSettingOrder, whose distance includes those 28 bytes.
-// - LoadSettings: same size; the result lives in r5 where the original has r0.
-// - AffectPadFromKeyBoard: same size; the operands of the orrs from the inlined MobileMenu::IsActive are swapped.
-// - DeleteMatchingActionInitiators: same code; only the literal pool's entry order differs (all point at
-//   ClearSettingsAssociatedWithAction's table).
-// - UpdateJoyInConfigMenus_ButtonDown/ButtonUp: same code; the early exits branch to the last return block where the
-//   original branches to the first case block's return. Early returns instead of nested ifs changed nothing.
 #include "controllerconfig.h"
 #include "Pad.h"
 #include "fileMgr.h"
@@ -95,43 +85,44 @@ bool CControllerConfigManager::LoadSettings(int FileHandle)
             FileIsValid = true;
     }
 
-    if (!FileIsValid)
-        return false;
-
-    CFileMgr::Seek(FileHandle, 0, 0);
-    CFileMgr::ReadEndian(FileHandle, &SettingsVersionNumber, 1);
-    if (SettingsVersionNumber < 8)
-        return false;
-
-    int ControllerAction;
-    int CheckControllerAction = 0;
-    int ControlNum;
-
-    for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
+    if (FileIsValid)
     {
-        for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
+        CFileMgr::Seek(FileHandle, 0, 0);
+        CFileMgr::ReadEndian(FileHandle, &SettingsVersionNumber, 1);
+        if (SettingsVersionNumber >= 8)
         {
-            CFileMgr::ReadEndian(FileHandle, &CheckControllerAction, 1);
-            if (ControllerAction != CheckControllerAction)
-                return false;
-            CFileMgr::Seek(FileHandle, sizeof(CControllerConfig), 1);
+            int ControllerAction;
+            int CheckControllerAction = 0;
+            int ControlNum;
+
+            for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
+            {
+                for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
+                {
+                    CFileMgr::ReadEndian(FileHandle, &CheckControllerAction, 1);
+                    if (ControllerAction != CheckControllerAction)
+                        return false;
+                    CFileMgr::Seek(FileHandle, sizeof(CControllerConfig), 1);
+                }
+            }
+
+            CFileMgr::Seek(FileHandle, 4, 0);
+            ControlsManager.MakeControllerActionsBlank();
+
+            for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
+            {
+                for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
+                {
+                    CFileMgr::Seek(FileHandle, 4, 1);
+                    CFileMgr::ReadEndian(FileHandle,
+                                         &ControlsManager.ConfigurationForAction[ControllerAction][ControlNum], 1);
+                }
+            }
+
+            if (ControlsManager.ConfigurationForAction[0][JOY_STICK].m_uiActionInitiator == NO_JOYBUTTONS)
+                ControlsManager.InitDefaultControlConfigJoyPad(32);
         }
     }
-
-    CFileMgr::Seek(FileHandle, 4, 0);
-    ControlsManager.MakeControllerActionsBlank();
-
-    for (ControlNum = KEYBOARD; ControlNum <= JOY_STICK; ControlNum++)
-    {
-        for (ControllerAction = 0; ControllerAction < NUM_OF_CONTROLLER_ACTIONS; ControllerAction++)
-        {
-            CFileMgr::Seek(FileHandle, 4, 1);
-            CFileMgr::ReadEndian(FileHandle, &ControlsManager.ConfigurationForAction[ControllerAction][ControlNum], 1);
-        }
-    }
-
-    if (ControlsManager.ConfigurationForAction[0][JOY_STICK].m_uiActionInitiator == NO_JOYBUTTONS)
-        ControlsManager.InitDefaultControlConfigJoyPad(32);
 
     return true;
 }
@@ -792,22 +783,24 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(RwInt32 ButtonP
                 break;
             }
 
+            // The face-button switches count down like the first switch (whose lines go 16 to 5); only the else
+            // switch's order shows in the code: case 1 has to be last, or the early exits branch to another return.
             if (AllValidWinJoys.JoyStickNum[0].wVendorID == 0x3427 &&
                 AllValidWinJoys.JoyStickNum[0].wProductID == 0x1190)
             {
                 switch (ButtonPress)
                 {
-                case 1:
-                    pPad->PCTempJoyState.ButtonTriangle = 255;
-                    break;
-                case 2:
-                    pPad->PCTempJoyState.ButtonCircle = 255;
+                case 4:
+                    pPad->PCTempJoyState.ButtonSquare = 255;
                     break;
                 case 3:
                     pPad->PCTempJoyState.ButtonCross = 255;
                     break;
-                case 4:
-                    pPad->PCTempJoyState.ButtonSquare = 255;
+                case 2:
+                    pPad->PCTempJoyState.ButtonCircle = 255;
+                    break;
+                case 1:
+                    pPad->PCTempJoyState.ButtonTriangle = 255;
                     break;
                 }
             }
@@ -815,17 +808,17 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(RwInt32 ButtonP
             {
                 switch (ButtonPress)
                 {
-                case 1:
-                    pPad->PCTempJoyState.ButtonCircle = 255;
-                    break;
-                case 2:
-                    pPad->PCTempJoyState.ButtonCross = 255;
+                case 4:
+                    pPad->PCTempJoyState.ButtonTriangle = 255;
                     break;
                 case 3:
                     pPad->PCTempJoyState.ButtonSquare = 255;
                     break;
-                case 4:
-                    pPad->PCTempJoyState.ButtonTriangle = 255;
+                case 2:
+                    pPad->PCTempJoyState.ButtonCross = 255;
+                    break;
+                case 1:
+                    pPad->PCTempJoyState.ButtonCircle = 255;
                     break;
                 }
             }
@@ -1328,22 +1321,24 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPre
                 break;
             }
 
+            // The face-button switches count down like the first switch (whose lines go 16 to 5); only the else
+            // switch's order shows in the code: case 1 has to be last, or the early exits branch to another return.
             if (AllValidWinJoys.JoyStickNum[0].wVendorID == 0x3427 &&
                 AllValidWinJoys.JoyStickNum[0].wProductID == 0x1190)
             {
                 switch (ButtonPress)
                 {
-                case 1:
-                    pPad->PCTempJoyState.ButtonTriangle = 0;
-                    break;
-                case 2:
-                    pPad->PCTempJoyState.ButtonCircle = 0;
+                case 4:
+                    pPad->PCTempJoyState.ButtonSquare = 0;
                     break;
                 case 3:
                     pPad->PCTempJoyState.ButtonCross = 0;
                     break;
-                case 4:
-                    pPad->PCTempJoyState.ButtonSquare = 0;
+                case 2:
+                    pPad->PCTempJoyState.ButtonCircle = 0;
+                    break;
+                case 1:
+                    pPad->PCTempJoyState.ButtonTriangle = 0;
                     break;
                 }
             }
@@ -1351,17 +1346,17 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPre
             {
                 switch (ButtonPress)
                 {
-                case 1:
-                    pPad->PCTempJoyState.ButtonCircle = 0;
-                    break;
-                case 2:
-                    pPad->PCTempJoyState.ButtonCross = 0;
+                case 4:
+                    pPad->PCTempJoyState.ButtonTriangle = 0;
                     break;
                 case 3:
                     pPad->PCTempJoyState.ButtonSquare = 0;
                     break;
-                case 4:
-                    pPad->PCTempJoyState.ButtonTriangle = 0;
+                case 2:
+                    pPad->PCTempJoyState.ButtonCross = 0;
+                    break;
+                case 1:
+                    pPad->PCTempJoyState.ButtonCircle = 0;
                     break;
                 }
             }
@@ -1434,15 +1429,16 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonUp_DebugStuff(RwInt
 void CControllerConfigManager::AffectPadFromKeyBoard()
 {
     int ActionNumber;
-    RwInt32 KeyFromArrayZero;
-    RwInt32 KeyFromArrayOne;
-    bool ProcessKeyDown = true;
+    RwInt32 KeyFromArrayZero = 0;
+    RwInt32 KeyFromArrayOne = 0;
+    bool ProcessKeyDown = false;
     RsKeyStatus ks;
 
-    if (CPad::GetMapPadOneToPadTwo())
-        ProcessKeyDown = false;
-    else if (gMobileMenu.IsActive())
-        ProcessKeyDown = false;
+    if (!CPad::GetMapPadOneToPadTwo())
+    {
+        if (!gMobileMenu.IsActive())
+            ProcessKeyDown = true;
+    }
 
     for (ActionNumber = 0; ActionNumber < NUM_OF_CONTROLLER_ACTIONS; ActionNumber++)
     {
@@ -1869,22 +1865,18 @@ bool CControllerConfigManager::GetIsKeyBlank(RwInt32 KeyToBeChecked, eController
 
 eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
 {
+    // FAKEMATCH: the case groups' order was picked for the literal pool of DeleteMatchingActionInitiators, which
+    // inlines this switch (5 of 120 orders match; IN_CAR_THIRD_PERSON can go anywhere); the out-of-line copy is a
+    // lookup table, so nothing in the binary confirms the order (#678).
     switch (Action)
     {
-    case PED_FIREWEAPON:
-    case PED_FIREWEAPON_ALT:
-    case GO_FORWARD:
-    case GO_BACK:
-    case GO_LEFT:
-    case GO_RIGHT:
-    case PED_SNIPER_ZOOM_IN:
-    case PED_SNIPER_ZOOM_OUT:
-    case PED_1RST_PERSON_LOOK_LEFT:
-    case PED_1RST_PERSON_LOOK_RIGHT:
-    case PED_LOCK_TARGET:
-    case PED_1RST_PERSON_LOOK_UP:
-    case PED_1RST_PERSON_LOOK_DOWN:
-        return FIRST_THIRD_PERSON;
+    case CAMERA_CHANGE_VIEW_ALL_SITUATIONS:
+    case NETWORK_TALK:
+    case TOGGLE_DPAD:
+    case SWITCH_DEBUG_CAM_ON:
+    case TAKE_SCREEN_SHOT:
+    case SHOW_MOUSE_POINTER_TOGGLE:
+        return COMMON_CONTROLS;
     case PED_CYCLE_WEAPON_RIGHT:
     case PED_CYCLE_WEAPON_LEFT:
     case PED_JUMPING:
@@ -1903,13 +1895,6 @@ eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
         return THIRD_PERSON;
     case VEHICLE_ENTER_EXIT:
         return IN_CAR_THIRD_PERSON;
-    case CAMERA_CHANGE_VIEW_ALL_SITUATIONS:
-    case NETWORK_TALK:
-    case TOGGLE_DPAD:
-    case SWITCH_DEBUG_CAM_ON:
-    case TAKE_SCREEN_SHOT:
-    case SHOW_MOUSE_POINTER_TOGGLE:
-        return COMMON_CONTROLS;
     case VEHICLE_FIREWEAPON:
     case VEHICLE_FIREWEAPON_ALT:
     case VEHICLE_STEER_LEFT:
@@ -1933,6 +1918,20 @@ eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
     case VEHICLE_TURRETUP:
     case VEHICLE_TURRETDOWN:
         return IN_CAR;
+    case PED_FIREWEAPON:
+    case PED_FIREWEAPON_ALT:
+    case GO_FORWARD:
+    case GO_BACK:
+    case GO_LEFT:
+    case GO_RIGHT:
+    case PED_SNIPER_ZOOM_IN:
+    case PED_SNIPER_ZOOM_OUT:
+    case PED_1RST_PERSON_LOOK_LEFT:
+    case PED_1RST_PERSON_LOOK_RIGHT:
+    case PED_LOCK_TARGET:
+    case PED_1RST_PERSON_LOOK_UP:
+    case PED_1RST_PERSON_LOOK_DOWN:
+        return FIRST_THIRD_PERSON;
     default:
         return NO_ACTION_TYPE;
     }
@@ -2271,9 +2270,9 @@ void CControllerConfigManager::SetControllerKeyAssociatedWithAction(e_Controller
                                                                     eControllerType ControllerArraytoEnter)
 {
     ResetSettingOrder(Action);
-    Int32 SetOrder = GetNumOfSettingsForAction(Action);
+    UInt32 SetOrder = GetNumOfSettingsForAction(Action) + 1;
     ConfigurationForAction[Action][ControllerArraytoEnter].m_uiActionInitiator = RwKeyCode;
-    ConfigurationForAction[Action][ControllerArraytoEnter].m_uiSetOrder = (eContSetOrder)(SetOrder + 1);
+    ConfigurationForAction[Action][ControllerArraytoEnter].m_uiSetOrder = (eContSetOrder)SetOrder;
 }
 
 Int32 CControllerConfigManager::GetMouseButtonAssociatedWithAction(e_ControllerAction Action)
