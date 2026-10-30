@@ -199,7 +199,7 @@ public:
             m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 0);
         }
     }
-    void SetMoveState(const int iMoveState);
+    void SetMoveState(const int iMoveState) { m_iMoveState = iMoveState; }
     bool AchievedSeekEntity() const { return m_bAchievedSeekEntity; }
     float GetSlowDownDistance() { return m_fSlowDownDistance; }
     void SetTrackingEntity(bool b) { m_bTrackingEntity = b; }
