@@ -1,16 +1,3 @@
-// Work in progress: every function is drafted; 55 of the 58 match, with the unit's data and its static initializer.
-// Left (the unit can move to src/ once LoadFromFile matches, with the two same-size ones in config/nonmatching.csv):
-// - LoadFromFile: 1280 bytes against 1340. Our build duplicates OpenFile into both arms of the bFullLoad test and
-//   threads the null-file check away on the bFullLoad path; the original keeps one OpenFile and one combined
-//   `nFileID == 0 && !bFullLoad` test. Nesting or reordering the test didn't change it. The scale chain's blocks are
-//   also placed differently (the original puts the three table-driven scales first and the other five after the
-//   position loop); an if/else-if chain compiles the same as the ?: chain.
-// - Clear: the original's size. The first loop's register use differs: the original keeps 0.0f in s16 and stores
-//   the delta as floats through a pointer, ours selects it in integer registers. Writing the delta as an if/else,
-//   zero-first or per component didn't reproduce it (per component gets the float stores but is 24 bytes long).
-//   The release test also reads the 0x100 flag with a word load and tst.w #0x100 where ours narrows it to a byte.
-// - GetWidgetValue2: the original's size; the original keeps pfValue1 in r4 and pfValue0 in r8 (ours r5/r8).
-//   Swapping the null tests, an early return or the zero stores' order didn't change it.
 #include "TouchInterface.h"
 #include "Widget.h"
 #include "WidgetButton.h"
@@ -106,9 +93,15 @@
 // away). Its name and that it's a constant at all are unconfirmed
 #define WIDGET_EDGE_OFFSET 0.0f
 
+// in the DWARF's order (which is also the .data and .bss order)
 CWidget *CTouchInterface::m_pWidgets[NUM_WIDGETS];
-char CTouchInterface::m_pszWidgetTextures[NUM_WIDGETS][128];
 WidgetPosition CTouchInterface::m_WidgetPosition[NUM_WIDGET_POSITIONS];
+bool CTouchInterface::m_bPinchZoom;
+int CTouchInterface::m_nMaxTouches = 4;
+bool CTouchInterface::m_bTouchDown[4];
+CVector2D CTouchInterface::m_vecCachedPos[4] = {CVector2D(0.0f, 0.0f)};
+CVector2D CTouchInterface::m_vecCachedDelta[4] = {CVector2D(0.0f, 0.0f)};
+char CTouchInterface::m_pszWidgetTextures[NUM_WIDGETS][128];
 const char *CTouchInterface::m_pszWidgetPositionNames[NUM_WIDGET_POSITIONS] = {
     "WIDGET_POSITION_ENTER_CAR",
     "WIDGET_POSITION_CAR_SHOOT",
@@ -249,11 +242,6 @@ const char *CTouchInterface::m_pszWidgetPositionNames[NUM_WIDGET_POSITIONS] = {
     "WIDGET_POSITION_SAVE_NOTIFICATION",
     "WIDGET_POSITION_REPLAY",
 };
-bool CTouchInterface::m_bPinchZoom;
-int CTouchInterface::m_nMaxTouches = 4;
-bool CTouchInterface::m_bTouchDown[4];
-CVector2D CTouchInterface::m_vecCachedPos[4] = {CVector2D(0.0f, 0.0f)};
-CVector2D CTouchInterface::m_vecCachedDelta[4] = {CVector2D(0.0f, 0.0f)};
 
 void CTouchInterface::LoadDefaultConfigFile()
 {
@@ -392,7 +380,9 @@ void CTouchInterface::LoadFromFile(const char *pszFilename, bool bFullLoad)
 
     u_native nFileID = CFileMgr::OpenFile(pszFilename, "rb");
 
-    if (nFileID == 0 && bFullLoad == false)
+    // bFullLoad first: tested second, the && folds into an `or` the optimizer threads into the if/else above, which
+    // duplicates OpenFile into both arms. The line table's && column (19) fits `bFullLoad==0` as the left operand
+    if (bFullLoad == 0 && nFileID == 0)
     {
         CFileMgr::SetDir("");
         return;
@@ -401,61 +391,68 @@ void CTouchInterface::LoadFromFile(const char *pszFilename, bool bFullLoad)
     int nWidgetPositions = 0;
     int nWidgetPositionsArray[NUM_WIDGET_POSITIONS];
 
-    char *pLine;
-    while ((pLine = CFileLoader::LoadLine(nFileID)) != NULL)
+    // pLine is declared on the while's line (DWARF), at function scope
+    while (char *pLine = CFileLoader::LoadLine(nFileID))
     {
-        if (*pLine == '\0')
-            continue;
-
-        if (strstr(pLine, "PositionAndScale"))
+        // the line table's columns put the PositionAndScale test one level deeper than this one
+        if (*pLine != '\0')
         {
-            char szPositionAndScale[256];
-            char szSemiColon[256];
-            char szWidgetname[256];
-            float fFloats[4];
+            if (strstr(pLine, "PositionAndScale"))
+            {
+                char szPositionAndScale[256];
+                char szSemiColon[256];
+                char szWidgetname[256];
+                float fFloats[4];
 
-            if (strstr(pLine, "SCALE_SMALLEST") || strstr(pLine, "SCALE_SMALLER") || strstr(pLine, "SCALE_SMALL") ||
-                strstr(pLine, "SCALE_MEDIUM") || strstr(pLine, "SCALE_LARGE") || strstr(pLine, "SCALE_LARGER") ||
-                strstr(pLine, "SCALE_LARGEST") || strstr(pLine, "SCALE_LARGEST_PHONE"))
-            {
-                char szScale[256];
-                sscanf(pLine, "%s %f %f %s %s %s", szPositionAndScale, &fFloats[0], &fFloats[1], szScale, szSemiColon,
-                       szWidgetname);
-                fFloats[2] = fFloats[3] = strstr(pLine, "SCALE_LARGEST_PHONE") ? SCALE_LARGEST_PHONE
-                                          : strstr(pLine, "SCALE_LARGEST")     ? SCALE_LARGEST
-                                          : strstr(pLine, "SCALE_LARGER")      ? SCALE_LARGER
-                                          : strstr(pLine, "SCALE_LARGE")       ? SCALE_LARGE
-                                          : strstr(pLine, "SCALE_SMALLEST")    ? SCALE_SMALLEST
-                                          : strstr(pLine, "SCALE_SMALLER")     ? SCALE_SMALLER
-                                          : strstr(pLine, "SCALE_MEDIUM")      ? SCALE_MEDIUM
-                                          : strstr(pLine, "SCALE_SMALL")       ? SCALE_SMALL
-                                                                               : 0.0f;
-            }
-            else
-            {
-                sscanf(pLine, "%s %f %f %f %f %s %s", szPositionAndScale, &fFloats[0], &fFloats[1], &fFloats[2],
-                       &fFloats[3], szSemiColon, szWidgetname);
-            }
-
-            for (int ndx = 0; ndx < NUM_WIDGET_POSITIONS; ndx++)
-            {
-                if (strcasecmp(szWidgetname, m_pszWidgetPositionNames[ndx]) == 0)
+                if (strstr(pLine, "SCALE_SMALLEST") || strstr(pLine, "SCALE_SMALLER") || strstr(pLine, "SCALE_SMALL") ||
+                    strstr(pLine, "SCALE_MEDIUM") || strstr(pLine, "SCALE_LARGE") || strstr(pLine, "SCALE_LARGER") ||
+                    strstr(pLine, "SCALE_LARGEST") || strstr(pLine, "SCALE_LARGEST_PHONE"))
                 {
-                    if (bFullLoad)
-                    {
-                        if (fFloats[0] < 160.0f)
-                            fFloats[0] += WIDGET_EDGE_OFFSET;
-                        else if (fFloats[0] > 480.0f)
-                            fFloats[0] -= WIDGET_EDGE_OFFSET;
-                        if (strcasecmp(szWidgetname, "WIDGET_POSITION_RADAR") == 0)
-                        {
-                            fFloats[0] += WIDGET_EDGE_OFFSET;
-                            fFloats[1] += WIDGET_EDGE_OFFSET;
-                        }
-                    }
+                    char szScale[256];
+                    sscanf(pLine, "%s %f %f %s %s %s", szPositionAndScale, &fFloats[0], &fFloats[1], szScale,
+                           szSemiColon, szWidgetname);
+                    fFloats[2] = strstr(pLine, "SCALE_LARGEST_PHONE") ? SCALE_LARGEST_PHONE
+                                 : strstr(pLine, "SCALE_LARGEST")     ? SCALE_LARGEST
+                                 : strstr(pLine, "SCALE_LARGER")      ? SCALE_LARGER
+                                 : strstr(pLine, "SCALE_LARGE")       ? SCALE_LARGE
+                                 : strstr(pLine, "SCALE_SMALLEST")    ? SCALE_SMALLEST
+                                 : strstr(pLine, "SCALE_SMALLER")     ? SCALE_SMALLER
+                                 : strstr(pLine, "SCALE_MEDIUM")      ? SCALE_MEDIUM
+                                 : strstr(pLine, "SCALE_SMALL")       ? SCALE_SMALL
+                                                                      : 0.0f;
+                    fFloats[3] = fFloats[2];
+                }
+                else
+                {
+                    sscanf(pLine, "%s %f %f %f %f %s %s", szPositionAndScale, &fFloats[0], &fFloats[1], &fFloats[2],
+                           &fFloats[3], szSemiColon, szWidgetname);
+                }
 
-                    m_WidgetPosition[ndx] = WidgetPosition(fFloats[0], fFloats[1], fFloats[2], fFloats[3]);
-                    break;
+                for (int ndx = 0; ndx < NUM_WIDGET_POSITIONS; ndx++)
+                {
+                    if (strcasecmp(szWidgetname, m_pszWidgetPositionNames[ndx]) == 0)
+                    {
+                        if (bFullLoad)
+                        {
+                            if (fFloats[0] < 160.0f)
+                                fFloats[0] += WIDGET_EDGE_OFFSET;
+                            else if (fFloats[0] > 480.0f)
+                                // the store stays: `-= WIDGET_EDGE_OFFSET` folds to x early and the store goes with it.
+                                // The original's spelling of this (a negative offset added) is unconfirmed
+                                fFloats[0] += -WIDGET_EDGE_OFFSET;
+                            if (strcasecmp(szWidgetname, "WIDGET_POSITION_RADAR") == 0)
+                            {
+                                fFloats[0] += WIDGET_EDGE_OFFSET;
+                                fFloats[1] += WIDGET_EDGE_OFFSET;
+                            }
+                        }
+
+                        m_WidgetPosition[ndx] = WidgetPosition(fFloats[0], fFloats[1], fFloats[2], fFloats[3]);
+                        // dead, but the counter's loop phi makes LoopSimplify split the line loop in two, which keeps
+                        // two copies of the LoadLine latch (as the original has); its exact use is unconfirmed
+                        nWidgetPositionsArray[nWidgetPositions++] = ndx;
+                        break;
+                    }
                 }
             }
         }
@@ -1720,7 +1717,8 @@ float CTouchInterface::GetWidgetValue(CTouchInterface::WidgetIDs WidgetID)
 
 void CTouchInterface::GetWidgetValue2(CTouchInterface::WidgetIDs WidgetID, float *pfValue0, float *pfValue1)
 {
-    if (pfValue0 && pfValue1 && m_pWidgets[WidgetID])
+    // the widget test first: the line table's columns (28, then 7) fit `if ( m_pWidgets[WidgetID] && pfValue0 && ...`
+    if (m_pWidgets[WidgetID] && pfValue0 && pfValue1)
     {
         if (CPad::GetPad(0)->DisablePlayerControls && !(m_pWidgets[WidgetID]->m_nFlags & 4))
         {
@@ -1897,7 +1895,11 @@ int CTouchInterface::GetNumTouches()
 void CTouchInterface::CreateListTextWidget(const char **pszEntries, int nNumEntries, CTouchInterface::WidgetIDs wId,
                                            bool bAlphabetize, bool bLocalize, bool bShowNumbers)
 {
-    DeleteWidget(wId);
+    if (m_pWidgets[wId])
+    {
+        delete m_pWidgets[wId];
+        m_pWidgets[wId] = NULL;
+    }
     float fWidth = wId != WIDGET_CAR_CHEATS ? 100.0f : 60.0f;
     WidgetPosition WidgetPos(320.0f, 220.0f, fWidth, 200.0f);
     m_pWidgets[wId] = new CWidgetListText(m_pszWidgetTextures[wId], WidgetPos, pszEntries, nNumEntries, bAlphabetize,
@@ -1908,7 +1910,11 @@ void CTouchInterface::CreateListTextWidget(const char **pszEntries, int nNumEntr
                                            WidgetPosition &WidgetPos, bool bAlphabetize, bool bLocalize,
                                            bool bShowNumbers)
 {
-    DeleteWidget(wId);
+    if (m_pWidgets[wId])
+    {
+        delete m_pWidgets[wId];
+        m_pWidgets[wId] = NULL;
+    }
     m_pWidgets[wId] = new CWidgetListText(m_pszWidgetTextures[wId], WidgetPos, pszEntries, nNumEntries, bAlphabetize,
                                           bLocalize, bShowNumbers);
 }
@@ -1916,7 +1922,11 @@ void CTouchInterface::CreateListTextWidget(const char **pszEntries, int nNumEntr
 void CTouchInterface::CreateShopWidget(const char *pszTitle, const char **pszEntries, int nNumEntries,
                                        WidgetPosition &WidgetPos, bool bShowThumbs)
 {
-    DeleteWidget(WIDGET_SHOP);
+    if (m_pWidgets[WIDGET_SHOP])
+    {
+        delete m_pWidgets[WIDGET_SHOP];
+        m_pWidgets[WIDGET_SHOP] = NULL;
+    }
     m_pWidgets[WIDGET_SHOP] = new CWidgetListShop(pszTitle, m_pszWidgetTextures[WIDGET_SHOP], WidgetPos, pszEntries,
                                                   nNumEntries, bShowThumbs);
 }

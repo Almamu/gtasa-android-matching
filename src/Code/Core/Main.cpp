@@ -1,14 +1,3 @@
-// Doesn't match yet: 31 of the unit's 32 functions match (with the static initializer). Left:
-// - RenderScene (672 bytes) is 8 bytes shorter in ours (664). Everything else in it matches: on the path where
-//   the first `CMirrors::TypeOfMirror != 3` test fails, the original keeps a redundant test of the known value
-//   (`movs r0, #3; cmp r0, #3; beq; b`) before the `TypeOfMirror == 3` test at line 3393, where ours threads the
-//   jump straight to the `MobileSettings::Get(MS_CarReflections)` test. Tried for that test: `!= 3 || Get == 3` in
-//   one condition (no second RenderFadingInEntities call, 676 bytes), a switch, nested and reversed ifs, an empty
-//   `if` with an `else`; and a switch or an empty `if` for the 3376 test. The water tests needed
-//   `if (bUnderWater || TypeOfMirror == 3) {} else` to put the float test first (an `&&` with `!bUnderWater`
-//   puts the `not` second, since instcombine orders operands by complexity).
-// - ToggleDebugFPS is its own 16-aligned .text input section in the piece (build/split/obj/.../Main.o): check
-//   that a compiled unit relinks identically when the unit moves to src/ (unconfirmed).
 #include "Game.h"
 #include "Camera.h"
 #include "Debug.h"
@@ -676,24 +665,19 @@ void RenderScene(bool setCamPos)
         if (CMirrors::TypeOfMirror != 3)
         {
             CRenderer::RenderFadingInUnderwaterEntities();
-
-            if (bUnderWater || CMirrors::TypeOfMirror == 3)
-            {
-            }
-            else
-            {
-                RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-                CWaterLevel::RenderWater();
-                RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
-            }
         }
 
-        if (CMirrors::TypeOfMirror == 3)
+        if (bUnderWater || CMirrors::TypeOfMirror == 3)
         {
-            if (MobileSettings::Get(MS_CarReflections) == 3)
-                CRenderer::RenderFadingInEntities();
         }
         else
+        {
+            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+            CWaterLevel::RenderWater();
+            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+        }
+
+        if (CMirrors::TypeOfMirror != 3 || MobileSettings::Get(MS_CarReflections) == 3)
             CRenderer::RenderFadingInEntities();
 
         g_breakMan.Render(false);
@@ -729,10 +713,10 @@ void RenderScene(bool setCamPos)
         {
             CClouds::RenderBottomFromHeight();
             CWeather::RenderRainStreaks();
-        }
 
-        if (MobileSettings::Get(MS_Visuals) == 3)
-            CCoronas::RenderSunReflection();
+            if (MobileSettings::Get(MS_Visuals) == 3)
+                CCoronas::RenderSunReflection();
+        }
 
         if (bUnderWater && CMirrors::TypeOfMirror != 3)
         {
