@@ -37,10 +37,11 @@ const char *findDataNextToken(const char *data)
     return foundToken;
 }
 
-// TODO: doesn't match yet (62 bytes against 68). Locals d, c, f (DWARF); the line table puts the outer loop test at
-// 115, the first-character compare at 118, the inner loop's "*c" test at 121, its compare at 123, "d = f" at 134.
-// The original still tests str[0] == 0 after the first-character compare and again after a mismatch ("cmp ip, #0"),
-// so its compiler didn't know str[0] != 0 there; every shape tried here lets clang drop those tests.
+// The line table puts the outer loop test at 115, the first-character compare at 118, the inner loop's "*c" test at
+// 121, "*f == *c" at 123 (its *f is loaded first), the shared increment at 126 (the second of the two increments, at
+// depth 5: inside the if) and a test of str[0] at 134 (column 8: an "if (" at depth 3) that the original still makes
+// after a mismatch. A check of "*c" alone there folds away (clang knows *c != 0 after a mismatch), so the line-134
+// test reads str itself; the "!*c" return before it leaves no code of its own (threaded into the loop's exits).
 const char *findDataMatch(const char *data, const char *str)
 {
     const char *d, *c, *f;
@@ -49,13 +50,23 @@ const char *findDataMatch(const char *data, const char *str)
     {
         if (*d == *str)
         {
-            for (c = str, f = d;; c++, f++)
+            c = str;
+            f = d;
+            while (*c)
             {
-                if (!*c)
-                    return d;
-                if (*f != *c)
+                if (*f == *c)
+                {
+                    f++;
+                    c++;
+                }
+                else
                     break;
             }
+            if (!*c)
+                return d;
+
+            if (!*str)
+                return d;
             d = f;
         }
         d++;
@@ -147,7 +158,13 @@ static void logExtensionsStrings(const char *exts)
 // TODO: same size as the original, three spots left:
 // - the two /proc/config.gz counters get each other's registers: only declaring conf_arch_tegra_count first fixes it
 //   (tried: condition order, += bool, both strstr before the increments, tmpbuf before/after), but the DWARF has
-//   conf_tegra_count on the line before, so that would be a FAKEMATCH;
+//   conf_tegra_count on the line before, so that would be a FAKEMATCH. Dropping the hasArchTegra/hasTegra locals
+//   (testing strstr directly) also fixes it, so their debug values steer it, but the DWARF lists both (517, 521, no
+//   location, the strstr inlined at 517). Tried without effect: "= strstr(...)" (implicit), "!= 0", "!!strstr",
+//   "NULL != strstr", const bool, "== true", "!= false", "? true : false", "+= b ? 1 : 0", ++x, x = x + 1, braces,
+//   unsigned counters, initialising the counters after tmpbuf, "NULL != gzgets" (513:18 fits it), for (;;) + break;
+//   the config line test is one "if (tmpbuf[0] != '#' && strstr(tmpbuf, "=y"))" (515:8, with the '#' compare at
+//   515:25, the "&&" column);
 // - the two pointer increments in the inlined findDataNextToken(findDataNextToken(...)) loops come out in the other
 //   order (writing findDataNextToken with its DWARF locals s/outstr changes nothing);
 // - "if (mts)" is a cbz where the original has cmp/beq (see NVEventGetNextEvent's note in nv_event.cpp).
@@ -280,9 +297,7 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
         char tmpbuf[512];
         while (gzgets(kernelConfig, tmpbuf, sizeof(tmpbuf)))
         {
-            if (tmpbuf[0] == '#')
-                continue;
-            if (strstr(tmpbuf, "=y"))
+            if (tmpbuf[0] != '#' && strstr(tmpbuf, "=y"))
             {
                 bool hasArchTegra = strstr(tmpbuf, "CONFIG_ARCH_TEGRA") != NULL;
                 if (hasArchTegra)

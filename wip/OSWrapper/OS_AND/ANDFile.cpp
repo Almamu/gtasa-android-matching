@@ -140,12 +140,15 @@ struct AndroidFile
             AsyncFlush();
         return NvFSize(readFileHandle);
     }
+    // The original loads readFileHandle before the subLength test (GVN reuses OS_FileSetPosition's load when there's
+    // nothing to flush): one NvFSeek per case, each reading it first; `subOffset + position`, as the columns say
+    // (156:33 the load, 156:43 the add). No local in the DWARF, so not a cached handle.
     OSFileError SetPositionAsync(int position)
     {
         if (readBuffer)
             AsyncFlush();
         if (subLength >= 0)
-            position += subOffset;
+            return NvFSeek(readFileHandle, subOffset + position, SEEK_SET) == 0 ? OSFE_NoError : OSFE_UnknownError;
         return NvFSeek(readFileHandle, position, SEEK_SET) == 0 ? OSFE_NoError : OSFE_UnknownError;
     }
     OSFileError AsyncState() { return readBuffer ? OSFE_IOPending : OSFE_NoError; }
@@ -164,24 +167,24 @@ struct AndroidFile
 
 AndroidFile *AndroidFile::firstAsyncFile;
 
-// TODO: same size; curFile and maxRead come out in swapped registers (r4/r5). Tried: for/while/do loops, the
-// first-file test inside or outside the deltaTime test, maxRead computed in one or two statements
+// The first file is updated before the loop: two UpdateRead calls (which the late passes merge into one, with no line;
+// the original's call has line 0) make the inline cost 225, so NVEventAppMain calls this rather than inlining it.
+// Columns: `curFile && deltaTime > 0` (203:14), the loop at 213:3; its next-file load is at 213:19 in the original, ours
+// at the member name (the original's loop text isn't known, but the code matches).
 void AND_FileUpdate(double deltaTime)
 {
     AsyncFileLock();
     AndroidFile *curFile = AndroidFile::firstAsyncFile;
     if (deltaTime <= 0.1)
         deltaTime = 0.1;
-    if (deltaTime > 0 && curFile)
+    if (curFile && deltaTime > 0)
     {
         int maxRead = (int)(deltaTime * 768.0 * 1024.0) * MaxAsyncReadMultiply;
         if (maxRead < 0x1400)
             maxRead = 0x1400;
-        do
-        {
+        curFile->UpdateRead(maxRead);
+        while ((curFile = curFile->nextAsyncFile))
             curFile->UpdateRead(maxRead);
-            curFile = curFile->nextAsyncFile;
-        } while (curFile);
     }
     AsyncFileUnlock();
 }
@@ -203,8 +206,10 @@ bool OS_FileFromApk(OSFile *intoFile)
     return NvFIsApkFile(((AndroidFile *)intoFile)->readFileHandle);
 }
 
-// TODO: 852 bytes against 844: register allocation; the original spills file and intoFile to the stack and keeps
-// filename and access in registers
+// basepathLen starts as strlen(BasePath) before the malloc (the original's strlen calls are shared: 275:16/35, and
+// the malloc line has its own `+ strlen(StorageRootBuffer) + 10`, 278:70/72/98), and the read case tests
+// `filename[0] == '/'` first (318:8 the load, 318:20 the compare, 318:27 the &&). strSize has no location in the
+// DWARF, as here.
 OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType access)
 {
     const bool useStorage = area == OSFDA_User || access == OSFAT_Write || access == OSFAT_ReadWrite;
@@ -215,19 +220,18 @@ OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filen
         filename += 2;
     if (!BasePath)
         BasePath = strdup("");
-    int strSize = strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10;
-    int basepathLen;
-    char *newPath = (char *)malloc(strSize);
+    int strSize = strlen(filename) + strlen(BasePath);
+    int basepathLen = strlen(BasePath);
+    char *newPath = (char *)malloc(strSize + strlen(StorageRootBuffer) + 10);
     if (useStorage)
     {
-        basepathLen = strlen(StorageRootBuffer) + strlen(BasePath) + 1;
+        basepathLen = strlen(StorageRootBuffer) + basepathLen + 1;
         sprintf(newPath, "%s/%s", StorageRootBuffer, BasePath);
         mkdir(newPath, 0777);
         strcat(newPath, filename);
     }
     else
     {
-        basepathLen = strlen(BasePath);
         strcpy(newPath, BasePath);
         strcat(newPath, filename);
     }
@@ -247,7 +251,7 @@ OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filen
     {
     case OSFAT_Read:
     case OSFAT_ReadAsync:
-        if (!useStorage && filename[0] == '/')
+        if (filename[0] == '/' && !useStorage)
             file->readFileHandle = NvFOpen(NULL, filename, false, true);
         if (!file->readFileHandle)
             file->readFileHandle = NvFOpen(BasePath, newPath + basepathLen, useStorage, true);
@@ -380,30 +384,25 @@ int OS_FileSize(OSFile file)
     return NvFSize(aFile->readFileHandle);
 }
 
-// TODO: 108 bytes against 176: the original keeps two inlined NvFSeek copies (one shared with SetPositionAsync for
-// subLength >= 0, one for the plain seek, which tests the result with a branch); ours merges them
 OSFileError OS_FileSetPosition(OSFile file, int position)
 {
-    OSFileError ret = OSFE_NoError;
     if (((AndroidFile *)file)->writeFileHandle)
     {
-        if (fseek(((AndroidFile *)file)->writeFileHandle, position, SEEK_SET) != 0)
-            ret = OSFE_UnknownError;
+        if (!fseek(((AndroidFile *)file)->writeFileHandle, position, SEEK_SET))
+            return OSFE_NoError;
     }
-    else if (!((AndroidFile *)file)->readFileHandle)
-        ret = OSFE_UnknownError;
-    else if (((AndroidFile *)file)->fileAsync)
-        ret = ((AndroidFile *)file)->SetPositionAsync(position);
-    else
+    else if (((AndroidFile *)file)->readFileHandle)
     {
+        if (((AndroidFile *)file)->fileAsync)
+            return ((AndroidFile *)file)->SetPositionAsync(position);
         AndroidFile *tFile = (AndroidFile *)file;
         if (tFile->subLength >= 0)
-            ret = NvFSeek(tFile->readFileHandle, position + tFile->subOffset, SEEK_SET) == 0 ? OSFE_NoError
-                                                                                             : OSFE_UnknownError;
-        else if (NvFSeek(tFile->readFileHandle, position, SEEK_SET) != 0)
-            ret = OSFE_UnknownError;
+            return NvFSeek(tFile->readFileHandle, tFile->subOffset + position, SEEK_SET) == 0 ? OSFE_NoError
+                                                                                              : OSFE_UnknownError;
+        if (!NvFSeek(tFile->readFileHandle, position, SEEK_SET))
+            return OSFE_NoError;
     }
-    return ret;
+    return OSFE_UnknownError;
 }
 
 int OS_FileGetPosition(OSFile file)

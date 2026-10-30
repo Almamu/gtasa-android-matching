@@ -101,8 +101,10 @@ struct ButtonContainer
     bool Update(bool clearInput);
 };
 
-// TODO: <3> and <16> match; <100> has the same code but lays out its blocks differently (the vectorised clear loop
-// right after the clear branch in the original, the pending-changes loop in ours) and is 4 bytes longer
+// The pending-changes loop isn't in an else: the line table has stoppedIndex (line 116) and the loop (117) at the
+// function's depth after the clear block, and both the clear loop and the clearInput == false branch jump to the
+// loop. The normal exit (Clear at line 151, the copies at 152) comes before the stopped branch (158-161) in the
+// lines, both a block deeper (column 9 for `curX =`). With an else, <100> laid out its blocks differently.
 template <int numButtons>
 bool ButtonContainer<numButtons>::Update(bool clearInput)
 {
@@ -126,55 +128,55 @@ bool ButtonContainer<numButtons>::Update(bool clearInput)
             curState[i] = OSPS_ButtonUp;
         }
     }
-    else
+    int stoppedIndex = -1;
+    for (unsigned int i = 0; i < pendingChanges.n(); i++)
     {
-        int stoppedIndex = -1;
-        for (unsigned int i = 0; i < pendingChanges.n(); i++)
+        int button = pendingChanges[i].buttonIndex;
+        if (curState[button] == pendingChanges[i].state)
+            continue;
+        if (curState[button] == OSPS_ButtonUp && pendingChanges[i].state == OSPS_ButtonReleased)
+            continue;
+        if (curState[button] == OSPS_ButtonDown)
         {
-            int button = pendingChanges[i].buttonIndex;
-            if (curState[button] == pendingChanges[i].state)
+            if (pendingChanges[i].state == OSPS_ButtonPressed)
                 continue;
-            if (curState[button] == OSPS_ButtonUp && pendingChanges[i].state == OSPS_ButtonReleased)
-                continue;
-            if (curState[button] == OSPS_ButtonDown)
-            {
-                if (pendingChanges[i].state == OSPS_ButtonPressed)
-                    continue;
-            }
-            else if (curState[button] == OSPS_ButtonReleased || curState[button] == OSPS_ButtonInvalid ||
-                     curState[button] == OSPS_ButtonPressed)
-            {
-                stoppedIndex = i;
-                break;
-            }
-            curState[button] = pendingChanges[i].state;
-            if (curState[button] == OSPS_ButtonReleased)
-            {
-                if ((float)(pendingChanges[i].timeStamp - lastUp[button]) < doubleClickDelay)
-                {
-                    if (abs(curX - lastUpX[button]) < (int)OS_ScreenGetWidth() / 10 &&
-                        abs(curY - lastUpY[button]) < (int)OS_ScreenGetWidth() / 10)
-                        doubleClicked[button] = true;
-                }
-                lastUp[button] = pendingChanges[i].timeStamp;
-                lastUpX[button] = curX;
-                lastUpY[button] = curY;
-            }
         }
-        if (stoppedIndex != -1)
+        else if (curState[button] == OSPS_ButtonReleased || curState[button] == OSPS_ButtonInvalid ||
+                 curState[button] == OSPS_ButtonPressed)
         {
-            curX = pendingChanges[stoppedIndex - 1].x;
-            curY = pendingChanges[stoppedIndex - 1].y;
-            curForce = pendingChanges[stoppedIndex - 1].force;
-            pendingChanges.Remove(0, stoppedIndex);
-            return false;
+            stoppedIndex = i;
+            break;
+        }
+        curState[button] = pendingChanges[i].state;
+        if (curState[button] == OSPS_ButtonReleased)
+        {
+            if ((float)(pendingChanges[i].timeStamp - lastUp[button]) < doubleClickDelay)
+            {
+                if (abs(curX - lastUpX[button]) < (int)OS_ScreenGetWidth() / 10 &&
+                    abs(curY - lastUpY[button]) < (int)OS_ScreenGetWidth() / 10)
+                    doubleClicked[button] = true;
+            }
+            lastUp[button] = pendingChanges[i].timeStamp;
+            lastUpX[button] = curX;
+            lastUpY[button] = curY;
         }
     }
-    pendingChanges.Clear();
-    curX = systemX;
-    curY = systemY;
-    curForce = systemForce;
-    return true;
+    if (stoppedIndex == -1)
+    {
+        pendingChanges.Clear();
+        curX = systemX;
+        curY = systemY;
+        curForce = systemForce;
+        return true;
+    }
+    else
+    {
+        curX = pendingChanges[stoppedIndex - 1].x;
+        curY = pendingChanges[stoppedIndex - 1].y;
+        curForce = pendingChanges[stoppedIndex - 1].force;
+        pendingChanges.Remove(0, stoppedIndex);
+        return false;
+    }
 }
 
 ButtonContainer<3> pointers[4];
