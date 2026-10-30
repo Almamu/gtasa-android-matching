@@ -1,11 +1,13 @@
-// Not matching yet (49 of 52 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAESound::GetSlowMoFrequencyScalingFactor: 80 bytes against 72. Ours keeps the 1.0 in a scratch register and
-//   selects over it; the original holds it in s16 from the entry (nested ifs, ternaries, `*=`, inverted tests tried).
-// - CAESoundManager::RequestNewSound: 236 bytes against 232. Ours sets the NULL result in r8; the original sets r0
-//   and jumps straight to the epilogue (loop/break, result variable and pointer forms tried).
-// - CAESoundManager::Service: same size; the inlined CalculateVolume subtracts the headroom once after the two paths
-//   join in the original (ours in each path), and the two inlined GetSlowMoFrequencyScalingFactor copies swap the
-//   1.0/0.5 constants between s16 and s18.
+// Not matching yet (51 of 52 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
+// - CAESoundManager::RequestNewSound: 236 bytes against 232. Ours sets the NULL result in r8 (the return phi is
+//   coalesced with `&m_VirtuallyPlayingSoundList[i]`) and jumps to a shared `mov r0, r8`; the original sets r0 and
+//   jumps past its `mov r0, r8`, which carries the found path's own line (1535), so its IR had two `ret`s: replacing
+//   ours's return phi by a `ret` in the found block matches (edited IR, through -O2 too). Clang emits one return
+//   block for two `return` statements, so the source shape that gives two rets is unknown. Tried: loop/break forms,
+//   while, continue, `for (Int16 i ...)`, a pointer local, IR block reorders, phi operand order.
+// Matched in batch 3: GetSlowMoFrequencyScalingFactor (the DWARF's non-const `static float
+// AE_SLOW_MO_FREQ_SCALING_FACTOR`, early returns), Service (CalculateVolume's locals declared at its top with one
+// `-= GetHeadroom()` after the if/else; SetFrameDelay(nFrameDelay - 1) after SetAudioHardwareAware).
 #include "AESoundManager.h"
 #include "AEAudioEntity.h"
 #include "AEAudioEnvironment.h"
@@ -14,6 +16,8 @@
 #include "../Core/Camera.h"
 #include "../Core/Entity.h"
 #include "../Core/Timer.h"
+
+static float AE_SLOW_MO_FREQ_SCALING_FACTOR = 0.5f;
 
 // unconfirmed: the names aren't in the DWARF; the bits are the ones the original tests in m_Environment
 enum
@@ -207,9 +211,9 @@ void CAESound::Initialise(Int16 BankSlotID, Int16 SoundID, CAEAudioEntity *pAudi
 
 void CAESound::NewVPSLentry()
 {
-    SetRequestedStopped(FALSE);
-    SetPhysicallyPlaying(FALSE);
     SetCurrentlyInUse(TRUE);
+    SetPhysicallyPlaying(FALSE);
+    SetRequestedStopped(FALSE);
     SetAudioHardwareAware(FALSE);
 
     m_fHeadroom = AEAudioHardware.GetSoundHeadroom(m_SoundID, m_BankSlotID);
@@ -455,19 +459,24 @@ void CAESound::UpdatePlayTime(Int16 VirtualChannelSoundLength, Int16 VirtualChan
 
 void CAESound::CalculateVolume()
 {
+    float Distance;
+    float NormalisedDistance;
+    CVector RelativePosition;
+
     if (GetFrontEnd())
     {
-        m_ListenerVolume = GetEmittedVolume() - GetHeadroom();
+        m_ListenerVolume = GetEmittedVolume();
     }
     else
     {
-        CVector RelativePosition;
         GetRelativePosition(&RelativePosition);
-        float Distance = RelativePosition.Magnitude();
-        float NormalisedDistance = Distance / GetRollOffFactor();
+        Distance = RelativePosition.Magnitude();
+        NormalisedDistance = Distance / GetRollOffFactor();
         m_ListenerVolume = GetEmittedVolume() + CAEAudioEnvironment::GetDistanceAttenuation(NormalisedDistance) +
-                           CAEAudioEnvironment::GetDirectionalMikeAttenuation(RelativePosition) - GetHeadroom();
+                           CAEAudioEnvironment::GetDirectionalMikeAttenuation(RelativePosition);
     }
+
+    m_ListenerVolume -= GetHeadroom();
 }
 
 void CAESound::GetRelativePosition(CVector *pRelativePosition)
@@ -513,17 +522,14 @@ float CAESound::GetRelativePlaybackFrequencyWithDoppler()
 
 float CAESound::GetSlowMoFrequencyScalingFactor()
 {
-    float fScalingFactor = 1.0f;
-
-    if (!GetUnpausable() && CTimer::GetIsSlowMotionActive() == true)
+    if (GetUnpausable())
+        return 1.0f;
+    if (CTimer::GetIsSlowMotionActive() == true)
     {
-        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 46)
-            fScalingFactor = 1.0f;
-        else
-            fScalingFactor = 0.5f;
+        if (TheCamera.Cams[TheCamera.ActiveCam].Mode != 46)
+            return AE_SLOW_MO_FREQ_SCALING_FACTOR;
     }
-
-    return fScalingFactor;
+    return 1.0f;
 }
 
 void CAESoundManager::Terminate()
@@ -864,16 +870,15 @@ void CAESoundManager::Service()
     {
         if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse())
         {
-            nFrameDelay = m_VirtuallyPlayingSoundList[i].GetFrameDelay();
             m_VirtuallyPlayingSoundList[i].SetAudioHardwareAware(TRUE);
+            nFrameDelay = m_VirtuallyPlayingSoundList[i].GetFrameDelay();
 
             if (nFrameDelay > 0)
             {
                 if (!(CTimer::m_UserPause || CTimer::m_CodePause || m_bManualPause) ||
                     m_VirtuallyPlayingSoundList[i].GetUnpausable())
                 {
-                    nFrameDelay--;
-                    m_VirtuallyPlayingSoundList[i].SetFrameDelay(nFrameDelay);
+                    m_VirtuallyPlayingSoundList[i].SetFrameDelay(nFrameDelay - 1);
                 }
             }
         }
