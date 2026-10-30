@@ -36,7 +36,7 @@ public:
     RwRaster *ShadowRasterRender(RwV2d *_vx);
     RwRaster *GetRwRenderRaster();
     RwTexture *GetRwRenderTexture();
-    RwCamera *GetRwCamera();
+    RwCamera *GetRwCamera() { return m_pShadowCamera; }
     operator RwCamera *();
     RwRaster *RasterResample(RwRaster *pSourceRaster);
     RwRaster *RasterBlur(RwRaster *pSourceRaster, int numPass);
