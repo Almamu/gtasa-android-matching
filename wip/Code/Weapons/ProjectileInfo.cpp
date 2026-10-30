@@ -3,11 +3,17 @@
 //   sphere setup are decoded; what's left is register allocation (the original keeps the owner in r10 and spills
 //   TimeExpires to the stack; ours keeps TimeExpires in a register) and the original tail-merging the identical
 //   FREEFALL_BOMB and FLARE cases (only the TimeExpires constant differs). Statement orders in those two cases didn't
-//   help.
-// - Update is 3596 bytes against the original's 3600, with a frame 0x18 bytes smaller: the original keeps more
-//   temporaries on the stack (CrossProduct's result is copied into vel before the *= 1.5, where ours writes it in
-//   place) and allocates the hoisted float constants and GOT pointers to other registers and slots. Writing
-//   `CVector vel; vel = CrossProduct(...)` makes it 3664 bytes.
+//   help. In the original both cases load the constant into r1 and jump into one shared tail (`ldr r0, [r0]` of
+//   the timer onwards, the TimeExpires add at the GetIsPhysical join); ours keeps FREEFALL's constant in r3 and adds
+//   it before the branch. Also tried (no change at all): `GetIsPhysical() == true`, `2000000 + time`, zeroing
+//   vecMoveSpeed before an `if` without `else`, `GetMoveSpeed()`, `CVector(0, 0, 0)`. Round-tripping the IR through
+//   `-S -emit-llvm` changes this function (2372 bytes), so IR experiments here need care.
+// - Update is 3664 bytes against the original's 3600. `CVector vel;` and `vel = CrossProduct(...)` are on separate
+//   lines as the DWARF says (vel declared on line 878, the call on 879); that gives the original's frame (0x110) and
+//   its copy of CrossProduct's result into vel, but is 64 bytes longer than `CVector vel = CrossProduct(...)` (3596
+//   bytes, frame 0x18 smaller). What's left: the original hoists more float constants and GOT pointers into
+//   registers at the top, and tail-merges the ROCKET case's line-of-sight test into ROCKET_HS's (ROCKET jumps to
+//   the shared call after setting up its arguments); ours keeps both copies.
 #include "ProjectileInfo.h"
 #include "explosion.h"
 #include "../Audio/AudioEngine.h"
@@ -496,7 +502,8 @@ void CProjectileInfo::Update()
                     CVector projVel = pProj->m_vecMoveSpeed;
                     projVel.Normalise();
 
-                    CVector vel = CrossProduct(projVel, vecRand);
+                    CVector vel;
+                    vel = CrossProduct(projVel, vecRand);
                     vel *= 1.5f;
 
                     g_fx.m_fxSysSmokeHuge->AddParticle(&pos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
