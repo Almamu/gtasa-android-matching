@@ -1,0 +1,272 @@
+// OSWrapper/OS_AND/ANDThread.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
+#include <errno.h>
+#include <pthread.h>
+#include <sched.h>
+#include <semaphore.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include "OSWrapper/OS_BASE/OS/OSMutex.h"
+#include "OSWrapper/OS_BASE/OS/OSSemaphore.h"
+#include "OSWrapper/OS_BASE/OS/OSThread.h"
+#include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
+
+pthread_key_t ANDThreadStorageKey;
+bool ANDThread_Initted;
+
+struct ANDThreadData
+{
+    unsigned int (*func)(void *);
+    void *functionData;
+    void *tlsData;
+    static void Destroy(void *toDestroy);
+};
+
+void ANDThreadData::Destroy(void *toDestroy)
+{
+    if (toDestroy)
+        free(toDestroy);
+}
+
+struct ANDThread
+{
+    char name[32];
+    ANDThreadData *data;
+    pthread_t threadHandle;
+    pthread_attr_t threadAttr;
+    bool isComplete;
+    bool isRunning;
+    unsigned int affinity;
+};
+
+void AND_ThreadInitialize()
+{
+    if (ANDThread_Initted)
+        return;
+    pthread_key_create(&ANDThreadStorageKey, ANDThreadData::Destroy);
+    ANDThreadData *mainData = (ANDThreadData *)malloc(sizeof(ANDThreadData));
+    mainData->func = NULL;
+    mainData->functionData = NULL;
+    mainData->tlsData = NULL;
+    pthread_setspecific(ANDThreadStorageKey, mainData);
+    ANDThread_Initted = true;
+}
+
+void AND_ThreadCleanup()
+{
+    pthread_key_delete(ANDThreadStorageKey);
+}
+
+void AND_CurrentThreadAffinityMask(const char *name, int cpuNo)
+{
+    pid_t pid = gettid();
+    int curMask;
+    int curBit;
+    int err;
+    int syscallres;
+    curMask = 3;
+    syscallres = syscall(__NR_sched_getaffinity, pid, sizeof(curMask), &curMask);
+    if (curMask != 1)
+    {
+        curBit = -1;
+        do
+        {
+            curBit++;
+            if (!(curMask & (1 << curBit)))
+                curBit = 0;
+            cpuNo--;
+        } while (cpuNo);
+        if (curBit < 16)
+        {
+            int mask = 1 << curBit;
+            err = syscall(__NR_sched_setaffinity, pid, sizeof(mask), &mask);
+        }
+    }
+}
+
+void *ANDRunThread(void *data)
+{
+    ANDThread *thread = (ANDThread *)data;
+    if (thread->affinity)
+        AND_CurrentThreadAffinityMask(thread->name, thread->affinity);
+    if (thread->name[0])
+        pthread_setname_np(thread->threadHandle, thread->name);
+    const ANDThreadData *threadData = thread->data;
+    pthread_setspecific(ANDThreadStorageKey, threadData);
+    thread->isRunning = true;
+    unsigned int ret = threadData->func(threadData->functionData);
+    thread->isComplete = true;
+    thread->isRunning = false;
+    return NULL;
+}
+
+OSThreadHandle OS_ThreadLaunch(OSThreadFunction function, void *functionData, unsigned int processorAffinity,
+                               const char *threadName, int joinable, OSThreadPriority priority)
+{
+    ANDThread *thread = (ANDThread *)malloc(sizeof(ANDThread));
+    ANDThreadData *threadData = (ANDThreadData *)malloc(sizeof(ANDThreadData));
+    threadData->func = function;
+    threadData->functionData = functionData;
+    threadData->tlsData = NULL;
+    if (threadName)
+        strcpy(thread->name, threadName);
+    else
+        strcpy(thread->name, "AppThread");
+    thread->data = threadData;
+    thread->threadHandle = 0;
+    thread->isComplete = false;
+    thread->isRunning = false;
+    thread->affinity = processorAffinity;
+    size_t stackSize = 0;
+    pthread_attr_init(&thread->threadAttr);
+    pthread_attr_getstacksize(&thread->threadAttr, &stackSize);
+    int minPrio = sched_get_priority_min(SCHED_OTHER);
+    int maxPrio = sched_get_priority_max(SCHED_OTHER);
+    sched_param schedParam;
+    pthread_attr_getschedparam(&thread->threadAttr, &schedParam);
+    switch (priority)
+    {
+    case OSTP_LOW:
+        schedParam.sched_priority = minPrio;
+        break;
+    case OSTP_NORMAL:
+        schedParam.sched_priority = minPrio + (maxPrio - minPrio) * 2 / 3;
+        break;
+    case OSTP_HIGH:
+        schedParam.sched_priority = minPrio + (maxPrio - minPrio) * 4 / 5;
+        break;
+    case OSTP_MAX:
+        schedParam.sched_priority = maxPrio;
+        break;
+    }
+    pthread_attr_setschedparam(&thread->threadAttr, &schedParam);
+    int ret = NVThreadSpawnJNIThread(&thread->threadHandle, &thread->threadAttr, thread->name, ANDRunThread, thread);
+    pthread_setschedparam(thread->threadHandle, SCHED_OTHER, &schedParam);
+    pthread_setname_np(thread->threadHandle, threadName);
+    return thread;
+}
+
+void OS_ThreadSetValue(void *withValue)
+{
+    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    if (data)
+        data->tlsData = withValue;
+}
+
+void *OS_ThreadGetValue()
+{
+    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    if (data)
+        return data->tlsData;
+    return NULL;
+}
+
+void OS_ThreadSetStackSize(unsigned int size)
+{
+}
+
+bool OS_ThreadIsRunning(OSThreadHandle thread)
+{
+    if (!thread)
+        return false;
+    return ((ANDThread *)thread)->isRunning;
+}
+
+void OS_ThreadWait(OSThreadHandle untilFinished)
+{
+    if (untilFinished)
+        pthread_join(((ANDThread *)untilFinished)->threadHandle, NULL);
+}
+
+void OS_ThreadClose(OSThreadHandle thread)
+{
+    pthread_attr_destroy(&((ANDThread *)thread)->threadAttr);
+    free(thread);
+}
+
+struct ANDMutex
+{
+    pthread_mutex_t mutex;
+    pthread_mutexattr_t attr;
+
+    ANDMutex()
+    {
+        pthread_mutexattr_init(&attr);
+        pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+        pthread_mutex_init(&mutex, &attr);
+    }
+    ~ANDMutex()
+    {
+        pthread_mutex_destroy(&mutex);
+        pthread_mutexattr_destroy(&attr);
+    }
+    void Obtain() { pthread_mutex_lock(&mutex); }
+    void Release() { pthread_mutex_unlock(&mutex); }
+};
+
+OSMutex OS_MutexCreate(const char *name)
+{
+    ANDMutex *ret = new ANDMutex;
+    return ret;
+}
+
+void OS_MutexDelete(OSMutex toDelete)
+{
+    if (toDelete)
+        delete (ANDMutex *)toDelete;
+}
+
+void OS_MutexObtain(OSMutex onMutex)
+{
+    ((ANDMutex *)onMutex)->Obtain();
+}
+
+void OS_MutexRelease(OSMutex fromMutex)
+{
+    ((ANDMutex *)fromMutex)->Release();
+}
+
+bool AND_ThreadOnMain()
+{
+    ANDThreadData *data = (ANDThreadData *)pthread_getspecific(ANDThreadStorageKey);
+    return data->func == NULL;
+}
+
+OSSemaphore OS_SemaphoreCreate()
+{
+    sem_t *sem = (sem_t *)malloc(sizeof(sem_t));
+    *sem = sem_t();
+    sem_init(sem, 0, 0);
+    return sem;
+}
+
+void OS_SemaphoreDelete(OSSemaphore toDelete)
+{
+    sem_destroy((sem_t *)toDelete);
+}
+
+void OS_SemaphorePost(OSSemaphore onSem)
+{
+    sem_post((sem_t *)onSem);
+}
+
+void OS_SemaphoreWait(OSSemaphore forSem)
+{
+    sem_wait((sem_t *)forSem);
+}
+
+bool OS_SemaphoreTryWait(OSSemaphore forSem)
+{
+    int ret = sem_trywait((sem_t *)forSem);
+    if (ret == -1 && errno == EAGAIN)
+        return false;
+    return true;
+}
+
+int OS_SemaphoreGet(OSSemaphore fromSem)
+{
+    int value = 0;
+    sem_getvalue((sem_t *)fromSem, &value);
+    return value;
+}

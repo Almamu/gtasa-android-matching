@@ -79,3 +79,11 @@ void OS_ScreenSwapBuffers();
 // defined in Android/OSWrapperInt.cpp; this header declaring them is unconfirmed
 unsigned int OS_ScreenGetWidth();
 unsigned int OS_ScreenGetHeight();
+
+// defined in OS_AND/ANDSystem.cpp; this header declaring them is unconfirmed
+int OS_SystemVersion();
+int OS_GetDeviceInfo(int index);
+const char *OS_SystemGetDeviceID();
+const char *OS_SystemGetBuildinfo(int index);
+const char *OS_SystemGetAppId();
+bool OS_DeviceIsTV();

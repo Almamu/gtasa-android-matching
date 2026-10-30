@@ -38,6 +38,9 @@ public:
     void ReadExisting(OSFile withHandle, int index, void *intoData, unsigned int size);
     static int FindFromStorage(const char *filename, ZIPFile **inZip);
     static OSFile OpenFromStorage(const char *filename, OSFileAccessType access);
+
+    // free functions of LIBZipFile.cpp that use its private members (unconfirmed: how the original granted access)
+    friend bool ZIP_AddStorage(ZIPFile *toAdd);
 };
 
 // defined in LIBZipFile.cpp; that this header declares it is unconfirmed

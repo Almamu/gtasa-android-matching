@@ -37,6 +37,8 @@ typedef enum
     OSFA_DataPatch,
 } OSFileArchive;
 
+typedef long long OSDate;
+
 // defined in OS_AND/ANDFile.cpp
 OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filename, OSFileAccessType access);
 OSFileError OS_FileClose(OSFile file);
@@ -46,3 +48,15 @@ int OS_FileSize(OSFile file);
 OSFileError OS_FileSetPosition(OSFile file, int position);
 int OS_FileGetPosition(OSFile file);
 OSFileError OS_FileWrite(OSFile file, const void *buffer, int numBytes);
+void OS_FileSetAsyncReadMultiple(int val);
+void OS_SetFilePathOffset(const char *offset);
+char *OS_FileGetArchiveName(OSFileArchive type);
+bool OS_FileFromApk(OSFile *intoFile);
+void OS_FileSubHandle(OSFile file, int offset, int length);
+OSFileError OS_FileGetState(OSFile file);
+OSFileError OS_FileFlush(OSFile file);
+OSFileError OS_FileRename(OSFileDataArea area, const char *oldFilename, const char *newFilename, bool overWrite);
+void OS_FileSetNoBackup(const char *filename);
+OSDate OS_FileGetDate(OSFileDataArea area, const char *filename);
+bool OS_FileCreateDirectory(OSFileDataArea area, const char *filepath);
+const char **OS_FileListUserFiles();

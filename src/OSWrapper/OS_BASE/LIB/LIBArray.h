@@ -80,6 +80,15 @@ unsigned int OSArray<Type>::AddArray(const Type *Items, unsigned int count)
     return numEntries - count;
 }
 
+// from its inlined copies in ZIPFile::Initialize (LIBZipFile.cpp)
+template <typename Type>
+unsigned int OSArray<Type>::AddUninit(unsigned int numToAdd)
+{
+    CheckSize(numEntries + numToAdd);
+    numEntries += numToAdd;
+    return numEntries - numToAdd;
+}
+
 template <typename Type>
 unsigned int OSArray<Type>::AddZeroed(unsigned int numToAdd)
 {
@@ -94,6 +103,14 @@ void OSArray<Type>::Remove(unsigned int index)
 {
     memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - 1 - index) * sizeof(Type));
     numEntries--;
+}
+
+// from its inlined copy in ButtonContainer<N>::Update (LIBInput.cpp)
+template <typename Type>
+void OSArray<Type>::Remove(unsigned int index, unsigned int count)
+{
+    memmove(&dataPtr[index], &dataPtr[index + count], (numEntries - index - count) * sizeof(Type));
+    numEntries -= count;
 }
 
 template <typename Type>
