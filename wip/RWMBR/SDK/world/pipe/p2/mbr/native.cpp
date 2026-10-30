@@ -1,11 +1,11 @@
-// Not matching yet (chunk #30): 12 of 15 functions match (tools/funcdiff.py against the piece). Left:
-// - _rpGeometryNativeWrite: 3396 bytes against 3432. Matches up to the skin block; the byte bone-weight loop is
-//   laid out differently (the original duplicates the products into both arms of the w3 test) and registers
-//   differ from there on.
-// - _rpGeometryNativeRead: 1096 bytes against 1384, a first draft. The original keeps the three OSArray locals
-//   (swapSizes, swapCounts, swapOffsets) and much more on the stack; what it adds to them per format is a guess.
-// - _rpGeometryStreamBuilder::WriteStreamInfo (weak): same size; the original returns true from the last write
-//   with its own epilogue, ours merges it with the failure return.
+// Not matching yet (chunk #30): 14 of 15 functions match (tools/funcdiff.py against the piece). Left:
+// - _rpGeometryNativeRead: 1168 bytes against 1384. The call pattern now follows the original's: the format switch
+//   of VertexAttrFormatToGL is jump-threaded into the size switch (four emu_ArraysVertexAttrib copies: float, byte,
+//   short, other), swapSizes gets 4/4/2/1 and byte formats add a count of 1 (a constant in the original). Still
+//   different: the original has seven OSArray::Add growth paths in the loop against our six (its byte path gets
+//   its own copy of swapCounts' CheckSize), its early return jumps to the shared epilogue, and it keeps far more
+//   on the stack (frame 0x74 against 0x5c). The loop at line 438 (locals baseData and v) left no code; its body is
+//   unknown.
 #include "../../../../../../../src/RWMBR/SDK/world/pipe/p2/mbr/native.h"
 #include "../../../../../../../src/OSWrapper/OS_BASE/LIB/LIBArray.h"
 #include "../../../../../../../src/RWMBR/SDK/gl2toes2/emuinternal.h"
@@ -42,19 +42,12 @@ struct _rpGeometryStreamBuilder
 
     bool WriteStreamInfo(RwStream *stream) const
     {
-        if (!WriteInt(stream, type))
-            return false;
-        if (!WriteInt(stream, desc.format))
-            return false;
-        if (!WriteInt(stream, desc.normalized))
-            return false;
-        if (!WriteInt(stream, desc.count))
-            return false;
-        if (!WriteInt(stream, desc.stride))
-            return false;
-        if (!WriteInt(stream, desc.offset))
-            return false;
-        return true;
+        if (WriteInt(stream, type) && WriteInt(stream, desc.format) && WriteInt(stream, desc.normalized) &&
+            WriteInt(stream, desc.count) && WriteInt(stream, desc.stride) && WriteInt(stream, desc.offset))
+        {
+            return true;
+        }
+        return false;
     }
 
     void ReadStreamInfo(RwStream *stream)
@@ -263,17 +256,22 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
 
             for (int i = 0; i < geometry->numVertices; i++)
             {
-                float normFactor = 255.0f;
-
-                if (boneWeights->w3 != 0.0f)
+                if (!boneWeights->w3)
                 {
-                    normFactor = 255.0f / (boneWeights->w0 + boneWeights->w1 + boneWeights->w2);
+                    outWeights[0] = (RwUInt8)(boneWeights->w0 * 255.0f);
+                    outWeights[1] = (RwUInt8)(boneWeights->w1 * 255.0f);
+                    outWeights[2] = (RwUInt8)(boneWeights->w2 * 255.0f);
+                    outWeights[3] = 0;
                 }
+                else
+                {
+                    float normFactor = 255.0f / (boneWeights->w0 + boneWeights->w1 + boneWeights->w2);
 
-                outWeights[0] = (RwUInt8)(boneWeights->w0 * normFactor);
-                outWeights[1] = (RwUInt8)(boneWeights->w1 * normFactor);
-                outWeights[2] = (RwUInt8)(boneWeights->w2 * normFactor);
-                outWeights[3] = 0;
+                    outWeights[0] = (RwUInt8)(boneWeights->w0 * normFactor);
+                    outWeights[1] = (RwUInt8)(boneWeights->w1 * normFactor);
+                    outWeights[2] = (RwUInt8)(boneWeights->w2 * normFactor);
+                    outWeights[3] = 0;
+                }
                 outWeights += 4;
                 boneWeights++;
             }
@@ -320,8 +318,8 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry)
         if (streams[i].ownsBuffer)
         {
             free(streams[i].buffer);
-            streams[i].ownsBuffer = false;
             streams[i].buffer = NULL;
+            streams[i].ownsBuffer = false;
         }
     }
 
@@ -405,6 +403,11 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
         case VAF_Float:
             swapSizes.Add(4);
             break;
+        case VAF_Byte:
+        case VAF_UByte:
+            swapSizes.Add(4);
+            builder.desc.count = 1;
+            break;
         case VAF_Short:
         case VAF_UShort:
             swapSizes.Add(2);
@@ -432,6 +435,14 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
     if (!RwStreamRead(stream, vertexData, size))
     {
         return NULL;
+    }
+
+    unsigned char *baseData = (unsigned char *)vertexData;
+
+    // The DWARF has this loop's locals (baseData, v) but it left no code: its body is unknown.
+    for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+    {
+        baseData += builder.desc.stride;
     }
 
     if (nightOffset != -1 && modelNightBoost)

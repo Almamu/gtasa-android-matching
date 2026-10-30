@@ -73,6 +73,8 @@ public:
     bool DoCloseDoorAfterGettingIn() const { return (m_specialFlags & 0x2) == 0; }
     bool DoOpenDoorBeforeGettingIn() const { return (m_specialFlags & 0x40) == 0; }
     bool RunSpecialLockedDoor() const { return (m_specialFlags & 0x20) != 0; }
+    // the body is from its inlined copy (CTaskSimpleCarDrive::ProcessArmBopping)
+    bool UseTruckDriveAnims() const { return (m_specialFlags & 0x8) != 0; }
 };
 
 class CVehicleAnimGroupData
@@ -112,5 +114,9 @@ public:
     static bool RunSpecialLockedDoor(const int groupIndex)
     {
         return m_vehicleAnimGroups[groupIndex].RunSpecialLockedDoor();
+    }
+    static bool UseTruckDriveAnims(const int groupIndex)
+    {
+        return m_vehicleAnimGroups[groupIndex].UseTruckDriveAnims();
     }
 };

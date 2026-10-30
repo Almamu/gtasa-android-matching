@@ -1,6 +1,6 @@
-#include "Code/Core/EntryInfoNode.h"
-#include "Code/Core/EntryInfoList.h"
-#include "Code/Core/Pools.h"
+#include "EntryInfoList.h"
+#include "EntryInfoNode.h"
+#include "Pools.h"
 
 void *CEntryInfoNode::operator new(size_t nSize)
 {
@@ -17,9 +17,9 @@ void CEntryInfoList::Flush()
     CEntryInfoNode *pNode = GetHeadPtr();
     while (pNode)
     {
-        CEntryInfoNode *pOldNode = pNode;
-        pNode = pNode->GetNextPtr();
-        pOldNode->Remove(*this);
-        delete pOldNode;
+        CEntryInfoNode *pNext = pNode->GetNextPtr();
+        pNode->Remove(*this);
+        delete pNode;
+        pNode = pNext;
     }
 }

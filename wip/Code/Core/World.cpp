@@ -1,20 +1,15 @@
-// Doesn't match yet: 85 of 89 functions match (with the static initializer and the array destructors); 83 of the
-// unit's 84 CWorld functions are drafted. Left:
-// - TriggerExplosionSectorList (2856 bytes) isn't drafted: vehicles (CEventKnockOffBike, InflictDamage, the
-//   sphere/box test for the impulse point), peds (CPedDamageResponseCalculator, CEventDamage), objects (glass, fire
-//   hydrants, fences, ATMs) and the impulses.
-// - GetIsLineOfSightClear: 4 bytes over. In the first and last Y loops of both diagonal halves (8 places) the original
-//   tests the inlined GetIsLineOfSightSectorClear's last call with "cmp r0, #0; beq" where ours has "cmp r0, #1; bne"
-//   (and one cbz); "== false" and "!= true" change nothing. Everything else matches.
+// Doesn't match yet: 88 of 90 functions match (with the static initializer and the array destructors); all 84 of the
+// unit's CWorld functions are drafted. Left:
 // - ProcessLineOfSight: same size; the two YWithThisX products before the X loops come out as vmul s0, s0, s20 where
-//   the original has vmul s0, s20, s0 (DiCo first). Writing DiCo first or last, or reassociating the sum, doesn't
-//   change it.
-// - ProcessVerticalLineSectorList_FillGlobeColPoints: 4 bytes over; the original keeps &LocalLine in a register and
-//   KeepUsingThisEntity in r8, ours swaps them and rebuilds the address (pEntity9 = NULL, the reset's position, the
-//   Sign shape and the copy form were tried).
-// - CameraToIgnoreThisObject: 4 bytes over. The case order that matches it out of line (case 0 written explicitly,
-//   cases 0-3 in order) breaks its inlined copy in GetIsLineOfSightSectorListClear, so the if-chain that matches the
-//   inlined copy is kept; every order of the four cases and of an if-chain was tried.
+//   the original has vmul s0, s20, s0 (DiCo first; GetIsLineOfSightClear's original has ours). The order is
+//   Reassociate's rank: ours ranks DiCo above the product (its loads are fresh in the else block; unconfirmed: the
+//   fRatio store between them and the entry's loads may be why). Writing DiCo first or last, reassociating the sum and
+//   declaring DiCo in each half (as the DWARF has it) don't change it.
+// - ProcessVerticalLineSectorList_FillGlobeColPoints: 4 bytes over; ours keeps the node twice (a CPtrNode* and a
+//   CEntity** phi: InstCombine's bitcast-of-phi fold on GetPtr's load), the original once (ldrd r4, fp, [fp]). The fold
+//   gives up when an incoming load has another use (unconfirmed, from LLVM 5's optimizeBitCastFromPhi). Tried: the
+//   copy's and the loads' order, a pThis copy, while (KeepUsingThisEntity || pNode), != NULL / == true / == false, an
+//   empty if-branch, a do-while, Bool8.
 #include "World.h"
 #include "Debug.h"
 #include "Entity.h"
@@ -76,6 +71,9 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../ModelInfo/PedModelInfo.h"
 #include "../Maths/Vector2D.h"
+#include "../Renderer/glass.h"
+#include "../Effects/fx.h"
+#include "Crime.h"
 #include <stdio.h>
 
 extern uint8 gCurCamColVars;
@@ -381,10 +379,10 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
     }
     else
     {
-        float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
-
         if (vecEnd.x > vecStart.x)
         {
+            float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
+
             int32 StartTileX = nStartX;
             int32 EndTileX = nEndX;
             int32 CurrentYTile = nStartY;
@@ -474,6 +472,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
         }
         else
         {
+            float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
+
             int32 StartTileX = nStartX;
             int32 EndTileX = nEndX;
             int32 CurrentYTile = nStartY;
@@ -639,10 +639,10 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
     }
     else
     {
-        float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
-
         if (vecEnd.x > vecStart.x)
         {
+            float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
+
             int32 StartTileX = nStartX;
             int32 EndTileX = nEndX;
             int32 CurrentYTile = nStartY;
@@ -728,6 +728,8 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
         }
         else
         {
+            float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
+
             int32 StartTileX = nStartX;
             int32 EndTileX = nEndX;
             int32 CurrentYTile = nStartY;
@@ -1219,6 +1221,300 @@ void CWorld::TriggerExplosion(const CVector &vecPosition, float fEffectRadius, f
                                        pExplodingEntity, pExplosionOwner, BlowUpQuick, DamagePercentage);
             TriggerExplosionSectorList(rsector.GetOverlapObjectPtrList(), vecPosition, fEffectRadius, fImpulseMagnitude,
                                        pExplodingEntity, pExplosionOwner, BlowUpQuick, DamagePercentage);
+        }
+    }
+}
+
+void CWorld::TriggerExplosionSectorList(CPtrList &list, const CVector &vecPosition, float fEffectRadius,
+                                        float fImpulseMagnitude, CEntity *pExplodingEntity, CEntity *pExplosionOwner,
+                                        bool BlowUpQuick, float DamagePercentage)
+{
+    float LocalStrength;
+
+    CPtrNode *pNode = list.GetHeadPtr();
+    while (pNode)
+    {
+        CPhysical *pPhysical = (CPhysical *)pNode->GetPtr();
+        pNode = pNode->GetNextPtr();
+
+        CVector vecPhysicalPosition = pPhysical->GetPosition();
+        CVector vecDistance = pPhysical->GetPosition() - vecPosition;
+        float fDistance = vecDistance.Magnitude();
+
+        if (fDistance < fEffectRadius)
+        {
+            if (pPhysical->GetIsTypeObject())
+            {
+                ((CObject *)pPhysical)->TryToExplode();
+            }
+
+            if (!pPhysical->GetIgnoresExplosions())
+            {
+                if (!pPhysical->GetIsTypePed() || !((CPed *)pPhysical)->m_nPedFlags.bInVehicle)
+                {
+                    if (pPhysical->GetIsStatic())
+                    {
+                        if (pPhysical->GetIsTypeObject())
+                        {
+                            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
+                                (((CObject *)pPhysical)->m_pObjectInfo->m_fUprootLimit < fImpulseMagnitude ||
+                                 pPhysical->GetModelIndex() == MI_FENCE || pPhysical->GetModelIndex() == MI_FENCE2))
+                            {
+                                if (CGlass::IsObjectGlass(pPhysical))
+                                {
+                                    CGlass::WindowRespondsToExplosion(pPhysical, vecPosition);
+                                }
+                                else
+                                {
+                                    pPhysical->SetIsStatic(false);
+                                    pPhysical->AddToMovingList();
+
+                                    if (pPhysical->GetModelIndex() == MI_FIRE_HYDRANT &&
+                                        !((CObject *)pPhysical)->m_nObjectFlags.bHasExploded)
+                                    {
+                                        g_fx.TriggerWaterHydrant(pPhysical->GetPosition());
+                                        ((CObject *)pPhysical)->m_nObjectFlags.bHasExploded = true;
+                                    }
+                                    else if (pPhysical->GetIsTypeObject() &&
+                                             !((CObject *)pPhysical)->m_pObjectInfo->m_causesExplosion)
+                                    {
+                                        ((CObject *)pPhysical)->m_nObjectFlags.bHasExploded = true;
+                                    }
+                                }
+                            }
+
+                            if (pPhysical->GetModelIndex() == MI_ATM && pExplosionOwner == FindPlayerPed(-1))
+                            {
+                                ((CObject *)pPhysical)->m_fHealth -= 2.0f * LocalStrength;
+                            }
+
+                            if (pPhysical->GetIsStatic())
+                            {
+                                LocalStrength = MIN(2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
+                                ((CObject *)pPhysical)
+                                    ->ObjectDamage(LocalStrength * 300.0f, NULL, NULL, pExplosionOwner,
+                                                   WEAPONTYPE_EXPLOSION);
+                            }
+                        }
+                        else if (pPhysical->m_nFlags.bUsesCollision)
+                        {
+                            pPhysical->SetIsStatic(false);
+                            pPhysical->AddToMovingList();
+                        }
+                    }
+
+                    if (pPhysical->m_nFlags.bUsesCollision && !pPhysical->GetIsStatic())
+                    {
+                        LocalStrength = MIN(2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
+                        float fForce = LocalStrength * fImpulseMagnitude * (pPhysical->m_fMass / 1400.0f);
+
+                        CVector vecForce = vecDistance / CMaths::Max(fDistance, 0.01f);
+                        if (vecForce.z < 0.0f)
+                            vecForce.z = 0.0f;
+
+                        if (pPhysical->GetIsTypeVehicle())
+                        {
+                            CVehicle *pVehicle = (CVehicle *)pPhysical;
+
+                            if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
+                            {
+                                if (pVehicle->pDriver)
+                                {
+                                    CEventKnockOffBike event(pVehicle, pVehicle->m_vecMoveSpeed, vecForce, 0.0f, 0.0f,
+                                                             WEAPONTYPE_EXPLOSION, 0, 0, NULL, true, false);
+                                    pVehicle->pDriver->GetPedIntelligence()->AddEvent(event, false);
+
+                                    int32 dir = pVehicle->pDriver->GetLocalDirection(CVector2D(vecForce));
+                                    CWeapon::GenerateDamageEvent(pVehicle->pDriver, pVehicle, WEAPONTYPE_EXPLOSION,
+                                                                 (int32)(LocalStrength * 1100.0f * DamagePercentage),
+                                                                 PED_SPHERE_CHEST, dir);
+                                }
+                            }
+
+                            if (pVehicle->GetStatus() == STATUS_SIMPLE)
+                            {
+                                CCarCtrl::SwitchVehicleToRealPhysics(pVehicle);
+                            }
+
+                            pVehicle->InflictDamage(pExplosionOwner, WEAPONTYPE_EXPLOSION,
+                                                    LocalStrength * 1100.0f * DamagePercentage,
+                                                    CVector(0.0f, 0.0f, 0.0f));
+
+                            if (BlowUpQuick)
+                            {
+                                if (pVehicle->DelayedExplosion)
+                                {
+                                    pVehicle->DelayedExplosion = pVehicle->DelayedExplosion / 10 + 1;
+                                }
+                            }
+
+                            CColSphere sphere;
+                            sphere.Set(fDistance, Multiply3x3(-vecDistance, pVehicle->GetMatrix()), 0, 0, 255);
+                            CColBox box;
+                            box.Set(pVehicle->GetColModel().GetBoundBoxMin(), pVehicle->GetColModel().GetBoundBoxMax(),
+                                    0, 0, 255);
+                            float fDistanceSqr = 100000.0f;
+                            CColPoint colPoint;
+
+                            CVector vecApplyPoint(0.0f, 0.0f, 0.0f);
+                            if (CCollision::ProcessSphereBox(sphere, box, colPoint, fDistanceSqr))
+                            {
+                                vecApplyPoint = Multiply3x3(pVehicle->GetMatrix(), colPoint.m_vecPosition);
+                                vecForce = Multiply3x3(pVehicle->GetMatrix(), -colPoint.m_vecNormal);
+
+                                if (vecForce.z < -0.2f)
+                                    vecForce.z = -0.2f;
+                                else if (vecForce.z < 0.2f && vecForce.z > 0.0f)
+                                    vecForce.z += 0.2f;
+
+                                fDistance = (vecApplyPoint + pVehicle->GetPosition() - vecPosition).Magnitude();
+                                LocalStrength = CMaths::Min(2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
+
+                                static float VEHICLE_EXPLOSION_THIS_EXPLODING_MULT = 0.2f;
+                                if (pVehicle == pExplodingEntity)
+                                    LocalStrength *= VEHICLE_EXPLOSION_THIS_EXPLODING_MULT;
+
+                                static float VEHICLE_EXPLOSION_STD_MASS = 3000.0f;
+                                LocalStrength = CMaths::Min(pVehicle->m_fMass / VEHICLE_EXPLOSION_STD_MASS, 1.0f) *
+                                                fImpulseMagnitude * LocalStrength;
+
+                                float fDrag =
+                                    DotProduct(pVehicle->GetSpeed(vecApplyPoint), vecForce) * pVehicle->m_fMass;
+                                if (fDrag > LocalStrength * 3.0f)
+                                {
+                                    LocalStrength = CMaths::Max(LocalStrength - fDrag, 0.0f);
+                                }
+
+                                vecForce *= LocalStrength;
+
+                                if (!pVehicle->m_nPhysicalFlags.bInfiniteMass)
+                                {
+                                    pVehicle->ApplyForce(vecForce, vecApplyPoint, true);
+                                }
+                            }
+
+                            if (pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+                            {
+                                vecApplyPoint += pVehicle->GetPosition();
+                                CVector vecNormal = -colPoint.m_vecNormal;
+
+                                pVehicle->VehicleDamage(1000.0f, 0, pExplosionOwner, &vecApplyPoint, &vecNormal,
+                                                        WEAPONTYPE_EXPLOSION);
+                            }
+                        }
+                        else if (pPhysical->GetIsTypePed())
+                        {
+                            CPed *pPed = (CPed *)pPhysical;
+                            int32 dir = pPed->GetLocalDirection(CVector2D(-vecForce.x, -vecForce.y));
+
+                            if (pPed->m_pAttachToEntity && pPed->m_pAttachToEntity->GetIsTypeVehicle() &&
+                                pPed->m_pAttachToEntity->GetStatus() == STATUS_WRECKED)
+                            {
+                                CPedDamageResponseCalculator damageResponseCalculator(
+                                    pExplosionOwner, 1000.0f, WEAPONTYPE_EXPLOSION, PED_SPHERE_CHEST, false);
+                                CEventDamage event(pExplosionOwner, CTimer::GetTimeInMilliseconds(),
+                                                   WEAPONTYPE_EXPLOSION, PED_SPHERE_CHEST, dir, false,
+                                                   pPed->m_nPedFlags.bInVehicle);
+                                if (event.AffectsPed(pPed))
+                                {
+                                    damageResponseCalculator.ComputeDamageResponse(pPed, event.m_pedDamageResponse,
+                                                                                   true);
+                                }
+                                else
+                                {
+                                    event.m_pedDamageResponse.SetDamageCalculated();
+                                }
+                                pPed->GetPedIntelligence()->AddEvent(event, false);
+                            }
+                            else
+                            {
+                                if (pPed->m_pAttachToEntity == NULL)
+                                {
+                                    if (fForce > pPed->m_fMass * 0.25f)
+                                        fForce = pPed->m_fMass * 0.25f;
+
+                                    float fDrag = pPed->m_fMass * DotProduct(pPed->m_vecMoveSpeed, vecForce);
+                                    if (fDrag > 2.0f * fForce)
+                                    {
+                                        fForce = CMaths::Max(fForce - fDrag, 0.0f);
+                                    }
+
+                                    vecForce *= fForce;
+
+                                    if (pPed->GetIsStanding() && pPed->GetUsesCollision())
+                                    {
+                                        vecForce.z += 4.0f;
+                                        pPed->SetIsStanding(false);
+                                    }
+                                    else
+                                    {
+                                        vecForce.z += pPed->m_fMass * 0.008f * CTimer::GetTimeStep();
+                                    }
+
+                                    pPed->ApplyMoveForce(vecForce);
+                                }
+
+                                CPedDamageResponseCalculator damageResponseCalculator(
+                                    pExplosionOwner, LocalStrength * 250.0f, WEAPONTYPE_EXPLOSION, PED_SPHERE_CHEST,
+                                    false);
+                                CEventDamage event(pExplosionOwner, CTimer::GetTimeInMilliseconds(),
+                                                   WEAPONTYPE_EXPLOSION, PED_SPHERE_CHEST, dir, false,
+                                                   pPed->m_nPedFlags.bInVehicle);
+                                if (event.AffectsPed(pPed))
+                                {
+                                    damageResponseCalculator.ComputeDamageResponse(pPed, event.m_pedDamageResponse,
+                                                                                   true);
+                                }
+                                else
+                                {
+                                    event.m_pedDamageResponse.SetDamageCalculated();
+                                }
+                                pPed->GetPedIntelligence()->AddEvent(event, false);
+                            }
+
+                            if (pExplosionOwner && pExplosionOwner->GetIsTypePed())
+                            {
+                                if (pPed->GetPedType() == PEDTYPE_COP)
+                                {
+                                    CCrime::ReportCrime(CRIME_SHOOT_COP, pPed, (CPed *)pExplosionOwner);
+                                }
+                                else
+                                {
+                                    CCrime::ReportCrime(CRIME_SHOOT_PED, pPed, (CPed *)pExplosionOwner);
+                                }
+                            }
+                        }
+                        else if (pPhysical->GetIsTypeObject())
+                        {
+                            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
+                                !pPhysical->m_nPhysicalFlags.bPoolBallPhysics)
+                            {
+                                if (vecForce.z < 0.1f)
+                                    vecForce.z = 0.2f;
+
+                                float fDrag = pPhysical->m_fMass * DotProduct(pPhysical->m_vecMoveSpeed, vecForce);
+                                if (fDrag > fForce * 4.0f)
+                                {
+                                    fForce = CMaths::Max(fForce - fDrag, 0.0f);
+                                }
+
+                                vecForce *= fForce;
+                                pPhysical->ApplyMoveForce(vecForce);
+
+                                float fHeight = pPhysical->GetBoundRadius() * 0.5f;
+                                CVector vecOffset(0.0f, 0.0f, fHeight);
+
+                                vecForce *= CMaths::Min(pPhysical->m_fTurnMass / pPhysical->m_fMass, 1.0f);
+                                pPhysical->ApplyTurnForce(vecForce, vecOffset);
+                            }
+
+                            ((CObject *)pPhysical)
+                                ->ObjectDamage(LocalStrength * 300.0f, NULL, NULL, pExplosionOwner,
+                                               WEAPONTYPE_EXPLOSION);
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -3664,12 +3960,21 @@ bool CWorld::CameraToIgnoreThisObject(CEntity *pObject)
 
         bool bPedMode = gCurCamColVars < 10;
 
-        if (flagCollide == 3)
-            return bPedMode;
-        else if (flagCollide == 2)
+        switch (flagCollide)
+        {
+        case 0:
+            return true;
+        case 1:
+            if (bPedMode)
+                return false;
+            return true;
+        case 2:
             return false;
-        else if (flagCollide == 1)
-            return !bPedMode;
+        case 3:
+            if (bPedMode)
+                return true;
+            return false;
+        }
         return true;
     }
 }

@@ -17,3 +17,9 @@ tested in value order doesn't rule out a chain. Fixed this way (#539, #542, #570
 CreateNextSubTask`, `CTaskSimplePlayerOnFoot::PlayerControlZelda`, `CPopulation::ArePedStatsCompatible` (the
 `< PEDSTAT_GANG1` test as `== PLAYER || == COP || == MEDIC || == FIRE`, which folds to an unsigned range check) and
 `CFont::Initialise`.
+
+An ordered test needs the sign extension as well. `ePedMoveState <= PEDMOVE_STILL` on an `int16` member loads it
+`ldrsh`. The original loads it `ldrh` and tests `cmp #1; bhi` (unsigned), which is
+`== PEDMOVE_NONE || == PEDMOVE_STILL`. In `CEventHandler::ComputePlayerCollisionWithPedResponse` this changed the
+code enough that it looked like a tail merge (72 bytes short). It and `ComputePedCollisionWithPedResponse` matched
+once the test was written that way (#116).

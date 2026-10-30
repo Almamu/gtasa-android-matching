@@ -33,6 +33,7 @@ enum
     ENTITY_TYPE_PED,
     ENTITY_TYPE_OBJECT,
     ENTITY_TYPE_DUMMY,
+    ENTITY_TYPE_NOTINPOOLS,  // 6: IsEntityPointerValid takes it as valid; the name is re3's, unconfirmed
 };
 enum
 {
