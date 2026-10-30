@@ -1,10 +1,3 @@
-// Not matching yet: 21 of 24 functions match (built with the src/ batexdb.h).
-// - TextureListing::GetMipCount: 4 bytes short; the original halves each side and compares the halved value
-//   (lsrs; cmp #1; it hi), clang folds ours into a compare of the unhalved one (cmp #3), whatever the form of the
-//   max (ternary, if, int/short types tried).
-// - TextureListing::GetTotalSize: inlines GetMipCount, the same difference.
-// - TextureListing::GetRQFormat: 12 bytes short; ours hoists the TF_RGBA_8888 (0) default into r0 before the switch,
-//   the original materialises it in each default block (tried a result variable instead of returns).
 #include "batexdb.h"
 
 #include <GLES2/gl2.h>
@@ -172,8 +165,8 @@ unsigned int TextureListing::GetMipCount() const
 
     while (curWidth + curHeight > 2)
     {
-        curWidth = curWidth / 2 > 1 ? curWidth / 2 : 1;
-        curHeight = curHeight / 2 > 1 ? curHeight / 2 : 1;
+        curWidth = (curWidth >> 1) > 1 ? (curWidth >> 1) : 1;
+        curHeight = (curHeight >> 1) > 1 ? (curHeight >> 1) : 1;
 
         curMipCount++;
     }
@@ -260,43 +253,45 @@ unsigned int TextureListing::GetRLESegSize() const
     return 4;
 }
 
+// The case order isn't in the line table; this one is tools/permuter.py --cases's, the order that gives the
+// original's compare tree and its three separate TF_RGBA_8888 blocks.
 RQTextureFormat TextureListing::GetRQFormat() const
 {
     switch (format)
     {
-    case GL_UNSIGNED_BYTE:
-        return TF_RGBA_8888;
     case GL_LUMINANCE:
         return TF_L_8;
+    case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
+        return TF_DXT5;
+    case GL_UNSIGNED_SHORT_5_5_5_1:
+        return TF_RGBA_5551;
     case GL_LUMINANCE_ALPHA:
         return TF_LA_88;
     case GL_UNSIGNED_SHORT_4_4_4_4:
         return TF_RGBA_4444;
-    case GL_UNSIGNED_SHORT_5_5_5_1:
-        return TF_RGBA_5551;
     case GL_UNSIGNED_SHORT_5_6_5:
         return TF_RGB_565;
-    case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
-        return TF_DXT1;
-    case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
-        return TF_DXT1A;
     case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
         return TF_DXT3;
-    case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
-        return TF_DXT5;
-    case GL_COMPRESSED_RGB_PVRTC_4BPPV1_IMG:
-        return TF_PVR_4BPP_RGB;
-    case GL_COMPRESSED_RGB_PVRTC_2BPPV1_IMG:
-        return TF_PVR_2BPP_RGB;
+    case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
+        return TF_DXT1A;
     case GL_COMPRESSED_RGBA_PVRTC_4BPPV1_IMG:
         return TF_PVR_4BPP_RGBA;
+    case GL_COMPRESSED_RGB_PVRTC_2BPPV1_IMG:
+        return TF_PVR_2BPP_RGB;
     case GL_COMPRESSED_RGBA_PVRTC_2BPPV1_IMG:
         return TF_PVR_2BPP_RGBA;
+    default:
+        return TF_RGBA_8888;
+    case GL_UNSIGNED_BYTE:
+        return TF_RGBA_8888;
+    case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
+        return TF_DXT1;
     case GL_ETC1_RGB8_OES:
         return TF_ETC1;
+    case GL_COMPRESSED_RGB_PVRTC_4BPPV1_IMG:
+        return TF_PVR_4BPP_RGB;
     }
-
-    return TF_RGBA_8888;
 }
 
 TextureListingContainer::~TextureListingContainer()

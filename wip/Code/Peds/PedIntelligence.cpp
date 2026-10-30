@@ -1,10 +1,8 @@
-// WIP (chunk #159): 169 compiled functions (with the inline event classes' members), 149 matching, in source order.
-// Not drafted yet: CPedStuckChecker::TestPedStuck, CPedAcquaintanceScanner::FindClosestAcquaintance,
-// CDecisionMakerTypesFileLoader::LoadDecisionMaker(name, decisionMaker), CCollisionEventScanner::ScanForCollisionEvents,
-// CInterestingEvents' constructor (per-type priority and duration tables; the 29-element init loop is vectorised
-// with runtime alias checks) and ScanForNearbyEntities, CEventScanner::ScanForEvents, the decision-maker name tables
-// and the data order (statics are defined up front, not where the original did).
-// Drafted but not matching:
+// WIP (chunk #159): every function of the unit is drafted (with the inline event classes' members), in the
+// original's function order. Left: the data order (statics are defined up front, not where the original did) and:
+// - CPedStuckChecker::TestPedStuck: the fZ1/fZ2 selects and the nPlaceOnGround chain's placement (see its comment).
+// - CPedAcquaintanceScanner::FindClosestAcquaintance: the acquaintance-type loop and the first loop's exit test.
+// - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.965).
 // - CEventScanner::ScanForEventsNow: the tail call's encoding only (layout); it passes undef arguments once
 //   ScanForVehiclePotentialCollisionEvents (which ignores them) is defined in the unit.
 // - CNearbyFireScanner::ScanForNearbyFires (same size): the original tests (pNearestFire && IsGoToTask) after the
@@ -57,6 +55,9 @@
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 #include "../Core/Pools.h"
 #include "../Core/Fire.h"
+#include "../Core/fileMgr.h"
+#include "../Core/ModelIndices.h"
+#include "PedGeometryAnalyser.h"
 #include "../Collision/ColSphere.h"
 #include "../Core/player.h"
 #include "../Objects/Object.h"
@@ -72,6 +73,7 @@
 #include "../Task/TaskTypes.h"
 #include "../Event/EventTypes.h"
 #include "../Vehicles/Bike.h"
+#include "../Clothes/clothes.h"
 
 const int CEntityScanner::ms_iScanPeriod = 16;
 const int CAttractorScanner::ms_iScanPeriod = 1500;
@@ -96,6 +98,9 @@ const int CObjectPotentialCollisionScanner::ms_iPeriod = 500;
 int CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod = 500;
 int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodDefinite = 3000;
 int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodMaybe = 200;
+char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {"m_empty.ped", "m_norm.ped", "m_tough.ped", "m_weak.ped",
+                                                           "m_steal.ped"};
+char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
 float CPedAcquaintanceScanner::ms_fThresholdDotProduct;
 const int32 CSexyPedScanner::ms_iScanPeriod = 500;
 const int32 CSexyPedScanner::ms_iSexyPedLatencyPeriod = 3000;
@@ -103,8 +108,8 @@ const int32 CSexyPedScanner::ms_fSexyPedRange = 100;
 const int CNearbyFireScanner::ms_iLatencyPeriod = 100;
 const float CNearbyFireScanner::ms_fNearbyFireRange = 20.0f;
 const float CNearbyFireScanner::ms_fPotentialWalkIntoFireRange = 4.0f;
-const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.0025f;
-const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.0025f;
+const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.05f * 0.05f;
+const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.05f * 0.05f;
 const float CPedIntelligence::ms_fSenseRange = 15.0f;
 const float CPedIntelligence::ms_fSenseRangeOfMissionPeds = 30.0f;
 const float CPedIntelligence::ms_fSenseRangeOfGangPeds = 40.0f;
@@ -127,6 +132,179 @@ CPedStuckChecker::CPedStuckChecker()
 {
     m_nStuckCounter = 0;
     m_nStuck = 0;
+}
+
+// NONMATCHING: the fZ1/fZ2 selects (the original if-converts a diamond, cmp r0, #1 / ite eq; ours speculates the
+// load), the placement of the nPlaceOnGround = 1/2 chain (the original lays it out at the end of the function) and
+// its SetPosition stores. Line 217 (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92)
+// and line 87's nSolution (unused, no location) aren't recovered beyond the declaration.
+bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
+{
+    if (!pPed->GetUsesCollision() || pPed->m_pAttachToEntity || pPed->GetPedState() == PED_DIE ||
+        pPed->GetPedState() == PED_DEAD)
+    {
+        m_nStuckCounter = 0;
+        m_nStuck = 0;
+        return false;
+    }
+
+    int32 nSolution;
+
+    if (pPed->GetIsStanding() || pPed->m_nPedFlags.bWasStanding ||
+        !((pPed->GetDamageEntity() && pPed->GetDamageImpulseMagnitude() > 0.0f) ||
+          (pPed->IsPlayer() == true && pPed->GetIsStuck())) ||
+        pPed->GetPedIntelligence()->GetTaskSwim() || pPed->GetPedIntelligence()->GetTaskJetPack() ||
+        pPed->GetPedIntelligence()->GetTaskClimb())
+    {
+        m_nStuckCounter = 0;
+        m_nStuck = 0;
+        return false;
+    }
+
+    {
+        CColPoint cCol1, cCol2;
+        float fZ1, fZ2;
+        CVector vecMoveDelta;
+        CVector vecCheckDelta;
+        CEntity *pEntity = NULL;
+
+        if (m_nStuckCounter == 0 || m_nStuckCounter > 10000)
+        {
+            m_nStuckCounter = 1;
+            m_nStuck = 0;
+            m_vecPreviousPos = pPed->GetPosition();
+            vecMoveDelta = CVector(0.0f, 0.0f, 0.0f);
+        }
+        else
+        {
+            vecMoveDelta = pPed->GetPosition() - m_vecPreviousPos;
+            m_nStuckCounter++;
+        }
+
+        if ((m_nStuckCounter > 50.0f / (MAX(CTimer::GetTimeStep(), 0.01f) * 4.0f) &&
+             vecMoveDelta.MagnitudeSqr() < m_nStuckCounter * 0.01f) ||
+            (pPed->m_nNoOfCollisionRecords > 1 &&
+             m_nStuckCounter > 50.0f / (MAX(CTimer::GetTimeStep(), 0.01f) * 2.0f) &&
+             CMaths::Abs(vecMoveDelta.z) < m_nStuckCounter * 0.004f))
+        {
+            if ((CTimer::m_FrameCounter + pPed->RandomSeed + 3) & 7)
+                m_nStuck = 1;
+            else
+            {
+                vecCheckDelta = pPed->GetPosition();
+                vecCheckDelta.z += 1.0f;
+                if (CWorld::ProcessVerticalLine(vecCheckDelta, pPed->GetPosition().z - 1.0f, cCol1, pEntity, true, true,
+                                                false, true, false, false, NULL) == true)
+                {
+                    if ((pPed->m_nPedFlags.bHeadStuckInCollision &&
+                         cCol1.m_vecPosition.z + 1.0f >= pPed->GetPosition().z) ||
+                        (pPed->GetDamageImpulseMagnitude() > 0.0f && pPed->GetDamageEntity() &&
+                         pPed->GetDamageEntity()->GetIsTypePed() && pPed->m_vecDamageNormal.z > 0.3f))
+                    {
+                    }
+                    else
+                    {
+                        vecCheckDelta.z = cCol1.m_vecPosition.z + 1.0f;
+                        pPed->SetPosition(vecCheckDelta);
+
+                        if (pPed->m_nPedFlags.bHeadStuckInCollision)
+                            pPed->m_nPedFlags.bHeadStuckInCollision = false;
+                    }
+
+                    pPed->SetIsStanding(true);
+                    m_nStuckCounter = 0;
+                    m_nStuck = 0;
+                }
+            }
+        }
+        else if (pPed->m_nNoOfCollisionRecords == 1 && pPed->m_aCollisionRecordPtrs[0] &&
+                 pPed->m_aCollisionRecordPtrs[0]->GetIsTypeBuilding() &&
+                 m_nStuckCounter > 50.0f / (MAX(CTimer::GetTimeStep(), 0.01f) * 2.0f) &&
+                 CMaths::Abs(vecMoveDelta.z) < m_nStuckCounter * 0.004f)
+        {
+            vecCheckDelta.x = -vecMoveDelta.y;
+            vecCheckDelta.y = vecMoveDelta.x;
+            vecCheckDelta.z = 1.0f;
+            vecCheckDelta.Normalise();
+
+            if (CWorld::ProcessVerticalLine(pPed->GetPosition() + vecCheckDelta, -20.0f, cCol1, pEntity, true, false,
+                                            false, false, false, false, NULL) &&
+                CWorld::GetIsLineOfSightClear(pPed->GetPosition(), pPed->GetPosition() + vecCheckDelta, true, true,
+                                              false, true, false, false, false) == true)
+                fZ1 = cCol1.m_vecPosition.z;
+            else
+                fZ1 = 5001.0f;
+
+            if (CWorld::ProcessVerticalLine(pPed->GetPosition() - vecCheckDelta, -20.0f, cCol2, pEntity, true, false,
+                                            false, false, false, false, NULL) &&
+                CWorld::GetIsLineOfSightClear(pPed->GetPosition(), pPed->GetPosition() - vecCheckDelta, true, true,
+                                              false, true, false, false, false) == true)
+                fZ2 = cCol2.m_vecPosition.z;
+            else
+                fZ2 = 5002.0f;
+
+            {
+                int16 nPlaceOnGround = 0;
+                if (fZ1 > 5000.0f && fZ2 > 5000.0f)
+                    nPlaceOnGround = -1;
+                else if (fZ1 < 5000.0f && fZ1 > pPed->GetPosition().z - 1.0f && (fZ2 < 5001.0f || fZ1 < fZ2))
+                    nPlaceOnGround = 1;
+                else if (fZ2 < 5001.0f && fZ2 > pPed->GetPosition().z - 1.0f)
+                    nPlaceOnGround = 2;
+
+                if (nPlaceOnGround > 0 && !pPed->m_nPedFlags.bHeadStuckInCollision &&
+                    !(pPed->GetDamageImpulseMagnitude() > 0.0f && pPed->GetDamageEntity() &&
+                      pPed->GetDamageEntity()->GetIsTypePed() && pPed->m_vecDamageNormal.z > 0.3f))
+                {
+                    if (nPlaceOnGround == 2)
+                        pPed->SetPosition(cCol2.m_vecPosition);
+                    else
+                        pPed->SetPosition(cCol1.m_vecPosition);
+
+                    pPed->GetPosition().z += 1.0f;
+                }
+
+                if (fZ1 < fZ2)
+                    vecCheckDelta = -1.0f * vecCheckDelta;
+
+                vecCheckDelta.z = 1.0f;
+                pPed->ApplyMoveForce(4.0f * vecCheckDelta);
+
+                if (nPlaceOnGround >= 0)
+                {
+                    pPed->SetPosition(pPed->GetPosition() + 0.25f * vecCheckDelta);
+                    pPed->m_fCurrentHeading =
+                        CGeneral::GetRadianAngleBetweenPoints(vecCheckDelta.x, vecCheckDelta.y, 0.0f, 0.0f);
+                    pPed->m_fDesiredHeading = pPed->m_fCurrentHeading =
+                        CGeneral::LimitRadianAngle(pPed->m_fCurrentHeading);
+                    pPed->SetOrientation(0.0f, 0.0f, pPed->m_fCurrentHeading);
+                }
+
+                m_nStuck = 2;
+            }
+        }
+    }
+
+    if (m_nStuck == 0)
+        return false;
+
+    bool bUnderWater = false;
+    if (pEventGroup->GetEventOfType(CEventTypes::EVENT_IN_WATER) &&
+        ((CEventInWater *)pEventGroup->GetEventOfType(CEventTypes::EVENT_IN_WATER))->GetBuoyancyFraction() > 1.0f)
+        bUnderWater = true;
+
+    if (bUnderWater)
+    {
+        pPed->SetIsStanding(false);
+        return false;
+    }
+
+    {
+        CEventStuckInAir event(pPed);
+        pEventGroup->Add(event, false);
+    }
+
+    return true;
 }
 
 CEntityScanner::CEntityScanner()
@@ -862,6 +1040,94 @@ void CPedAcquaintanceScanner::ScanForPedAcquaintanceEvents(CPed &ped, CEntity **
             CPed *pAcquaintancePed = NULL;
             int iAcquaintancePedScanType = -1;
             FindClosestAcquaintance(ped, -1, ppNearbyPeds, iMaxNumPeds, pAcquaintancePed, iAcquaintancePedScanType);
+        }
+    }
+}
+
+// NONMATCHING: the acquaintance-type loop (the original ORs the bit test into bIsOtherPedAcquaintance and tests it
+// in the latch after the type test; ours exits straight out of the loop), the first loop's exit test (blt; ours is
+// rewritten to bne) and register allocation. The original's IsAlive test is a cbnz with the latch duplicated.
+void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcquaintanceScanTypeExclusive,
+                                                      CEntity **ppNearbyPeds, const int iMaxNumPeds,
+                                                      CPed *&pAcquaintancePed, int &iAcquaintancePedScanType)
+{
+    CPed *pedsToScan[16];
+    int numPedsToScan = 0;
+
+    pAcquaintancePed = NULL;
+
+    int i;
+    for (i = 0; i < iMaxNumPeds; i++)
+    {
+        CEntity *pEntity = ppNearbyPeds[i];
+        if (pEntity)
+        {
+            CPed *pOtherPed = (CPed *)pEntity;
+            if (pOtherPed->IsAlive())
+            {
+                CVector vDiff = pOtherPed->GetPosition() - ped.GetPosition();
+                vDiff.Normalise();
+                const float fDot = DotProduct(vDiff, ped.GetMatrix().GetForward());
+                if (fDot > ms_fThresholdDotProduct || ped.m_nPedFlags.bInVehicle || pOtherPed->m_nPedFlags.bInVehicle)
+                {
+                    bool bIsOtherPedAcquaintance = false;
+                    if (iAcquaintanceScanTypeExclusive == -1 && pOtherPed->GetPedType() == PEDTYPE_COP)
+                        bIsOtherPedAcquaintance = true;
+
+                    int iAcquaintanceScanType;
+                    for (iAcquaintanceScanType = ACQUAINTANCE_TYPE_PED_HATE;
+                         iAcquaintanceScanType >= 0 && bIsOtherPedAcquaintance == false; iAcquaintanceScanType--)
+                    {
+                        if (iAcquaintanceScanTypeExclusive == -1 ||
+                            iAcquaintanceScanTypeExclusive == iAcquaintanceScanType)
+                        {
+                            const int32 nAcquaintanceBitField =
+                                ped.m_acquaintances.GetAcquaintances(iAcquaintanceScanType);
+                            if (CPedType::GetPedFlag(pOtherPed->GetPedType()) & nAcquaintanceBitField)
+                                bIsOtherPedAcquaintance = true;
+                        }
+                    }
+
+                    if (bIsOtherPedAcquaintance ||
+                        (CGameLogic::LaRiotsActiveHere() == true && CanJoinLARiot(ped, *pOtherPed) == true))
+                    {
+                        bool bHasEventResponseTask = false;
+                        if (pOtherPed->GetPedType() == PEDTYPE_COP)
+                            bHasEventResponseTask = true;
+                        else
+                        {
+                            // The original fills only four of the five entries and passes five, so HasResponse
+                            // also reads the uninitialised fifth one.
+                            int acquaintanceEvents[5];
+                            acquaintanceEvents[0] = CEventTypes::EVENT_ACQUAINTANCE_PED_HATE;
+                            acquaintanceEvents[1] = CEventTypes::EVENT_ACQUAINTANCE_PED_DISLIKE;
+                            acquaintanceEvents[2] = CEventTypes::EVENT_ACQUAINTANCE_PED_RESPECT;
+                            acquaintanceEvents[3] = CEventTypes::EVENT_ACQUAINTANCE_PED_IGNORE;
+                            bHasEventResponseTask =
+                                (CGameLogic::LaRiotsActiveHere() == true && CanJoinLARiot(ped, *pOtherPed) == true) ||
+                                CDecisionMakerTypes::GetDecisionMakerTypes()->HasResponse(ped, acquaintanceEvents, 5);
+                        }
+
+                        if (bHasEventResponseTask)
+                            pedsToScan[numPedsToScan++] = pOtherPed;
+                    }
+                }
+            }
+        }
+    }
+
+    int iAddedType = -1;
+    for (i = 0; i < numPedsToScan; i++)
+    {
+        if (iAddedType != ACQUAINTANCE_TYPE_PED_HATE)
+        {
+            CPed *pOtherPed = pedsToScan[i];
+            if (CPedGeometryAnalyser::CanPedTargetPed(
+                    ped, *pOtherPed, !(ped.m_nPedFlags.bInVehicle || pOtherPed->m_nPedFlags.bInVehicle)) == true)
+            {
+                iAddedType = ScanAcquaintanceTypes(ped, iAcquaintanceScanTypeExclusive, iAddedType, pOtherPed,
+                                                   pAcquaintancePed, iAcquaintancePedScanType);
+            }
         }
     }
 }
@@ -1647,6 +1913,79 @@ int CDecisionMakerTypesFileLoader::LoadDecisionMaker(const char *pFileName, cons
                                                                           indexToReplace);
 }
 
+bool CDecisionMakerTypesFileLoader::LoadDecisionMaker(const char *pFileName, CDecisionMaker &decisionMaker)
+{
+    char line[512];
+
+    CFileMgr::SetDir("data\\decision\\allowed\\");
+    const u_native fileID = CFileMgr::OpenFile(pFileName, "r");
+    CFileMgr::SetDir("");
+
+    if (fileID)
+    {
+        // The file's probability columns per event source, and its facial columns
+        const int iFriend = 2;
+        const int iThreat = 3;
+        const int iPlayer = 1;
+        const int iOther = 0;
+
+        const int iPanic = 0;
+        const int iSurprise = 1;
+        const int iCuriosity = 2;
+        const int iAnger = 3;
+        const int iHappy = 4;
+        const int iSad = 5;
+
+        // skip the header line
+        CFileMgr::ReadLine(fileID, line, 512);
+        while (CFileMgr::ReadLine(fileID, line, 512))
+        {
+            int iEventType;
+            int iNumChoices;
+            int tasks[6];
+            float probs[6][4];
+            int bools[6][2];
+            float facialProbs[6][6];
+
+            sscanf(
+                line,
+                "%d, %d, %d, %f, %f, %f, %f, %d, %d, %f, %f, %f, %f, %f, %f, %d, %f, %f, %f, %f, %d, %d, %f, %f, %f, "
+                "%f, %f, %f, %d, %f, %f, %f, %f, %d, %d, %f, %f, %f, %f, %f, %f, %d, %f, %f, %f, %f, %d, %d, %f, %f, "
+                "%f, %f, %f, %f, %d, %f, %f, %f, %f, %d, %d, %f, %f, %f, %f, %f, %f, %d, %f, %f, %f, %f, %d, %d, %f, "
+                "%f, %f, %f, %f, %f \n",
+                &iEventType, &iNumChoices, &tasks[0], &probs[0][iFriend], &probs[0][iThreat], &probs[0][iPlayer],
+                &probs[0][iOther], &bools[0][1], &bools[0][0], &facialProbs[0][iPanic], &facialProbs[0][iSurprise],
+                &facialProbs[0][iCuriosity], &facialProbs[0][iAnger], &facialProbs[0][iHappy], &facialProbs[0][iSad],
+                &tasks[1], &probs[1][iFriend], &probs[1][iThreat], &probs[1][iPlayer], &probs[1][iOther], &bools[1][1],
+                &bools[1][0], &facialProbs[1][iPanic], &facialProbs[1][iSurprise], &facialProbs[1][iCuriosity],
+                &facialProbs[1][iAnger], &facialProbs[1][iHappy], &facialProbs[1][iSad], &tasks[2], &probs[2][iFriend],
+                &probs[2][iThreat], &probs[2][iPlayer], &probs[2][iOther], &bools[2][1], &bools[2][0],
+                &facialProbs[2][iPanic], &facialProbs[2][iSurprise], &facialProbs[2][iCuriosity],
+                &facialProbs[2][iAnger], &facialProbs[2][iHappy], &facialProbs[2][iSad], &tasks[3], &probs[3][iFriend],
+                &probs[3][iThreat], &probs[3][iPlayer], &probs[3][iOther], &bools[3][1], &bools[3][0],
+                &facialProbs[3][iPanic], &facialProbs[3][iSurprise], &facialProbs[3][iCuriosity],
+                &facialProbs[3][iAnger], &facialProbs[3][iHappy], &facialProbs[3][iSad], &tasks[4], &probs[4][iFriend],
+                &probs[4][iThreat], &probs[4][iPlayer], &probs[4][iOther], &bools[4][1], &bools[4][0],
+                &facialProbs[4][iPanic], &facialProbs[4][iSurprise], &facialProbs[4][iCuriosity],
+                &facialProbs[4][iAnger], &facialProbs[4][iHappy], &facialProbs[4][iSad], &tasks[5], &probs[5][iFriend],
+                &probs[5][iThreat], &probs[5][iPlayer], &probs[5][iOther], &bools[5][1], &bools[5][0],
+                &facialProbs[5][iPanic], &facialProbs[5][iSurprise], &facialProbs[5][iCuriosity],
+                &facialProbs[5][iAnger], &facialProbs[5][iHappy], &facialProbs[5][iSad]);
+
+            CDecision decision;
+            decision.Set(tasks, probs, bools, facialProbs);
+
+            decisionMaker.AddDecision(CDecisionMakerTypes::GetDecisionMakerTypes()->GetEventIndex(iEventType),
+                                      decision);
+        }
+
+        CFileMgr::CloseFile(fileID);
+        return true;
+    }
+
+    return false;
+}
+
 void CDecisionMakerTypesFileLoader::UnloadDecisionMaker(const int iDecisionMakerIndex)
 {
     CDecisionMakerTypes::GetDecisionMakerTypes()->RemoveDecisionMaker(iDecisionMakerIndex);
@@ -1736,6 +2075,265 @@ void CMentalState::Process(const CPed &ped)
     m_iLastAngerAtPlayer = m_iAngerAtPlayer;
 }
 
+// NONMATCHING: only the player's fHitSpeed if/else chain differs (ratio 0.965 in idiff): clang sinks the three
+// DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block, the original keeps three separate
+// blocks (and folds the -1.0f * GetRight() negation into vsub). Comparing in each branch instead (three
+// KillPedWithCar calls, tail-merged) gets 0.996 but contradicts the line table (one compare at 3360, the clamp
+// at 3306 sunk to a single call).
+void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEventGroup)
+{
+    if (ped.GetDamageEntity() && ped.GetDamageImpulseMagnitude() != 0.0f)
+    {
+        const int iMoveState = ped.GetPedIntelligence()->GetMoveStateFromGoToTask();
+        switch (ped.GetDamageEntity()->GetType())
+        {
+        case ENTITY_TYPE_VEHICLE:
+            if (!m_bAlreadyHitByCar)
+            {
+                CVehicle *pVehicle = (CVehicle *)ped.GetDamageEntity();
+                float fVehicleSpeedSqr = pVehicle->m_vecMoveSpeed.MagnitudeSqr();
+                float fMinVel = ms_fMinVelToDamagePedSqr;
+                if (pVehicle->GetVehicleType() == VEHICLE_TYPE_TRAILER)
+                    fMinVel = ms_fTrailerMinVelToDamagePedSqr;
+
+                if (pVehicle->GetVehicleType() == VEHICLE_TYPE_TRAIN && pVehicle->m_nPhysicalFlags.bInfiniteMass &&
+                    ped.GetIsStuck() && ped.GetIsStanding() && !ped.m_pGroundPhysical && fVehicleSpeedSqr > 0.0001f)
+                {
+                    ped.KillPedWithCar(pVehicle, 15.0f, false);
+                }
+
+                if (fVehicleSpeedSqr > fMinVel)
+                {
+                    float fImpMag = ped.GetDamageImpulseMagnitude();
+                    if (ped.GetIsStanding())
+                    {
+                        float fPedVelAlongCol = DotProduct(CVector2D(ped.m_vecDamageNormal), ped.m_vecCurrentVelocity);
+                        if (fPedVelAlongCol < 0.0f)
+                            fImpMag = CMaths::Max(fImpMag + fPedVelAlongCol * ped.m_fMass, 0.0f);
+                    }
+
+                    if (ped.IsPlayer())
+                    {
+                        if (fImpMag > 20.0f)
+                            fImpMag = 20.0f;
+
+                        float fVehicleHeading = pVehicle->GetHeading();
+                        CVector bBoxVMin = pVehicle->GetColModel().GetBoundBoxMin();
+                        CVector bBoxVMax = pVehicle->GetColModel().GetBoundBoxMax();
+                        CVector bBoxCentre = (bBoxVMin + bBoxVMax) / 2.0f;
+                        bBoxCentre = pVehicle->GetMatrix() * bBoxCentre;
+                        bBoxCentre = bBoxCentre - ped.GetPosition();
+
+                        float theta = CMaths::ATan2(-bBoxCentre.x, bBoxCentre.y);
+                        float theta2 = CGeneral::LimitRadianAngle(fVehicleHeading - theta);
+                        float cornerAngle = CMaths::ATan2(bBoxVMax.x - bBoxVMin.x, bBoxVMax.y - bBoxVMin.y);
+
+                        CVector vecHitOffset = ped.GetPosition() - pVehicle->GetPosition();
+                        vecHitOffset.Normalise();
+                        float fHitSpeed;
+                        if (CMaths::Abs(theta2) < cornerAngle || CMaths::Abs(theta2) > PI - cornerAngle)
+                            fHitSpeed = DotProduct(vecHitOffset, pVehicle->m_vecMoveSpeed);
+                        else if (theta2 > 0.0f)
+                            fHitSpeed = DotProduct(-1.0f * pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
+                        else
+                            fHitSpeed = DotProduct(pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
+
+                        if (fHitSpeed > 0.1f)
+                            ped.KillPedWithCar(pVehicle, fImpMag, false);
+                    }
+                    else if (!ped.m_pAttachToEntity || ped.m_pAttachToEntity->GetType() != ENTITY_TYPE_VEHICLE)
+                    {
+                        ped.KillPedWithCar(pVehicle, ped.GetDamageImpulseMagnitude(), false);
+                    }
+                    else
+                    {
+                        const int iPedHitDir = CPedGeometryAnalyser::ComputePedHitSide(ped, *pVehicle);
+                        CPedDamageResponseCalculator damageResponseCalculator(
+                            pVehicle, ped.GetDamageImpulseMagnitude(), WEAPONTYPE_RAMMEDBYCAR, PED_SPHERE_CHEST, false);
+                        CEventDamage event(pVehicle, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_RAMMEDBYCAR,
+                                           PED_SPHERE_CHEST, iPedHitDir, false, ped.m_nPedFlags.bInVehicle);
+                        if (event.AffectsPed(&ped))
+                            damageResponseCalculator.ComputeDamageResponse(&ped, event.GetDamageResponseData(), true);
+                    }
+                }
+                else if (!ped.m_pAttachToEntity || ped.m_pAttachToEntity->GetType() != ENTITY_TYPE_VEHICLE)
+                {
+                    if (!ped.IsPlayer())
+                    {
+                        CEventVehicleCollision event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
+                                                     (CVehicle *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                                                     ped.m_vecDamagePos,
+                                                     ped.GetPedIntelligence()->GetMoveStateFromGoToTask());
+                        pEventGroup->Add(event, false);
+                    }
+                }
+                else
+                {
+                    const int iPedHitDir = CPedGeometryAnalyser::ComputePedHitSide(ped, *pVehicle);
+                    CPedDamageResponseCalculator damageResponseCalculator(
+                        pVehicle, ped.GetDamageImpulseMagnitude(), WEAPONTYPE_RAMMEDBYCAR, PED_SPHERE_CHEST, false);
+                    CEventDamage event(pVehicle, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_RAMMEDBYCAR,
+                                       PED_SPHERE_CHEST, iPedHitDir, false, ped.m_nPedFlags.bInVehicle);
+                    if (event.AffectsPed(&ped))
+                        damageResponseCalculator.ComputeDamageResponse(&ped, event.GetDamageResponseData(), true);
+                }
+            }
+            break;
+        case ENTITY_TYPE_PED:
+        {
+            CPed *pOtherPed = (CPed *)ped.GetDamageEntity();
+            const int iOtherPedMoveState = pOtherPed->GetPedIntelligence()->GetMoveStateFromGoToTask();
+            if (ped.IsPlayer())
+            {
+                CEventPlayerCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
+                                                   (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                                                   ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                pEventGroup->Add(event, false);
+                pOtherPed->Say(28, 0, 1.0f, false, false, false);
+            }
+            else if (pOtherPed->IsPlayer())
+            {
+                CEventPedCollisionWithPlayer event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
+                                                   (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                                                   ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                pEventGroup->Add(event, false);
+                ped.GetPedIntelligence()->IncrementAngerAtPlayer(1);
+                ped.Say(28, 0, 1.0f, false, false, false);
+                const int32 nAcquaintanceBitField = ped.m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_HATE);
+                if (CPedType::GetPedFlag(pOtherPed->GetPedType()) & nAcquaintanceBitField)
+                {
+                    CEventAcquaintancePedHate eventHate(pOtherPed);
+                    pEventGroup->Add(eventHate, false);
+                }
+            }
+            else
+            {
+                CEventPedCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
+                                                (CPed *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                                                ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                pEventGroup->Add(event, false);
+            }
+
+            if (!pOtherPed->GetDamageEntity())
+            {
+                CVector vOtherNorm = ped.m_vecDamageNormal;
+                vOtherNorm *= -1.0f;
+                if (pOtherPed->IsPlayer())
+                {
+                    CEventPlayerCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), &ped,
+                                                       vOtherNorm, ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                    pOtherPed->GetPedIntelligence()->AddEvent(event, false);
+                }
+                else if (ped.IsPlayer())
+                {
+                    CEventPedCollisionWithPlayer event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), &ped,
+                                                       vOtherNorm, ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                    pOtherPed->GetPedIntelligence()->AddEvent(event, false);
+                    pOtherPed->GetPedIntelligence()->IncrementAngerAtPlayer(1);
+                    const int32 nAcquaintanceBitField =
+                        pOtherPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_HATE);
+                    if (CPedType::GetPedFlag(ped.GetPedType()) & nAcquaintanceBitField)
+                    {
+                        CEventAcquaintancePedHate eventHate(&ped);
+                        pOtherPed->GetPedIntelligence()->AddEvent(eventHate, false);
+                    }
+                }
+                else
+                {
+                    CEventPedCollisionWithPed event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), &ped,
+                                                    vOtherNorm, ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
+                    pOtherPed->GetPedIntelligence()->AddEvent(event, false);
+                }
+            }
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            CObject *pDamageObj = (CObject *)ped.GetDamageEntity();
+            float fTempDamageImpuse = ped.GetDamageImpulseMagnitude();
+            if (ped.GetIsStanding() && !pDamageObj->GetIsStatic())
+            {
+                float fPedVelAlongCol = DotProduct(CVector2D(ped.m_vecDamageNormal), ped.m_vecCurrentVelocity);
+                if (fPedVelAlongCol < 0.0f)
+                    fTempDamageImpuse = CMaths::Max(fTempDamageImpuse + fPedVelAlongCol * ped.m_fMass, 0.0f);
+            }
+
+            static const float PED_OBJECT_COLLISION_DAMAGE_THRESHOLD = 1.0f;
+            static const float PLAYER_OBJECT_COLLISION_DAMAGE_THRESHOLD = 2.0f;
+            float fCollisionDamageThreshold = PED_OBJECT_COLLISION_DAMAGE_THRESHOLD;
+            if (ped.GetPlayerData())
+                fCollisionDamageThreshold = PLAYER_OBJECT_COLLISION_DAMAGE_THRESHOLD;
+
+            if (fTempDamageImpuse > fCollisionDamageThreshold && !pDamageObj->GetIsStatic() && ped.GetIsStanding() &&
+                pDamageObj != ped.m_pEntityStandingOn &&
+                !(pDamageObj->m_pAttachToEntity && pDamageObj == pDamageObj->m_pAttachToEntity))
+            {
+                static const float OBJECT_COLLISION_DAMAGE_MULTIPLIER = 10.0f;
+                fTempDamageImpuse *= OBJECT_COLLISION_DAMAGE_MULTIPLIER / fCollisionDamageThreshold;
+
+                int32 dir = ped.GetLocalDirection(-CVector2D::ConvertTo2D(ped.m_vecDamageNormal));
+                CWeapon::GenerateDamageEvent(&ped, ped.GetDamageEntity(), WEAPONTYPE_FALL, (int32)fTempDamageImpuse,
+                                             PED_SPHERE_CHEST, dir);
+                ped.m_pNOCollisionVehicle = ped.GetDamageEntity();
+            }
+            else
+            {
+                CEventObjectCollision event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(), pDamageObj,
+                                            ped.m_vecDamageNormal, ped.m_vecDamagePos, iMoveState);
+                pEventGroup->Add(event, false);
+            }
+            break;
+        }
+        case ENTITY_TYPE_BUILDING:
+        {
+            CEventBuildingCollision event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
+                                          (CBuilding *)ped.GetDamageEntity(), ped.m_vecDamageNormal, ped.m_vecDamagePos,
+                                          iMoveState);
+            pEventGroup->Add(event, false);
+            break;
+        }
+        }
+
+        if (ped.GetPlayerData() &&
+            (ped.GetDamageEntity()->GetIsTypeObject() || ped.GetDamageEntity()->GetIsTypeBuilding()) &&
+            ped.GetPlayerData()->m_pClothes->GetIsWearingBalaclava())
+        {
+            static const float PLAYER_BUMP_SOUND_THRESHOLD_MED = 3.0f;
+            static const float PLAYER_BUMP_SOUND_THRESHOLD_LOW = 1.0f;
+            static const float PLAYER_DOOR_SOUND_THRESHOLD = 0.04f;
+            static uint32 nLastBumpSoundEvent = 0;
+            static uint32 nLastDoorSoundEvent = 0;
+
+            float vol = 0.0f;
+            if (ped.GetDamageEntity()->GetIsPhysical() &&
+                ((CPhysical *)ped.GetDamageEntity())->m_nPhysicalFlags.bDoorPhysics)
+            {
+                if (CMaths::Abs(((CPhysical *)ped.GetDamageEntity())->m_vecTurnSpeed.z) > PLAYER_DOOR_SOUND_THRESHOLD &&
+                    CTimer::GetTimeInMilliseconds() > nLastDoorSoundEvent + 2000)
+                {
+                    nLastDoorSoundEvent = CTimer::GetTimeInMilliseconds();
+                    vol = 40.0f;
+                }
+            }
+            else if (ped.GetDamageImpulseMagnitude() > PLAYER_BUMP_SOUND_THRESHOLD_LOW &&
+                     CTimer::GetTimeInMilliseconds() > nLastBumpSoundEvent + 1000)
+            {
+                if (ped.GetDamageImpulseMagnitude() > PLAYER_BUMP_SOUND_THRESHOLD_MED)
+                    vol = 40.0f;
+                else
+                    vol = 30.0f;
+                nLastBumpSoundEvent = CTimer::GetTimeInMilliseconds();
+            }
+
+            if (vol > 0.0f)
+            {
+                CEventSoundQuiet eventNoise(&ped, vol, -1, CVector(0.0f, 0.0f, 0.0f));
+                GetEventGlobalGroup()->Add(eventNoise, false);
+            }
+        }
+    }
+    m_bAlreadyHitByCar = false;
+}
 CEventScanner::CEventScanner()
     : m_acquaintanceScanner(true, false, false)
 {
@@ -1755,6 +2353,111 @@ void CEventScanner::ScanForEventsNow(const CPed &ped, const int iScanType)
         m_vehicleCollisionScanner.ResetTimer();
         m_vehicleCollisionScanner.ScanForVehiclePotentialCollisionEvents(ped, pPedIntelligence->GetNearbyVehicles(),
                                                                          16);
+    }
+}
+
+void CEventScanner::ScanForEvents(CPed &ped)
+{
+    if (CTimer::GetTimeInMilliseconds() > (uint32)m_startTime)
+    {
+        CPedIntelligence &pedIntelligence = *ped.GetPedIntelligence();
+
+        m_vehicleCollisionScanner.ScanForVehiclePotentialCollisionEvents(ped, pedIntelligence.GetNearbyVehicles(), 16);
+
+        {
+            CPedPotentialCollisionScanner scanner;
+            scanner.ScanForPedPotentialCollisionEvents(ped, pedIntelligence.GetClosestPedInRange());
+        }
+
+        m_objectCollisionScanner.ScanForObjectPotentialCollisionEvents(ped);
+
+        m_acquaintanceScanner.ScanForPedAcquaintanceEvents(ped, pedIntelligence.GetNearbyPeds(), 16);
+
+        m_attractorScanner.ScanForAttractorsInRange(ped);
+
+        m_fireScanner.ScanForNearbyFires(ped);
+
+        {
+            CMentalState &mentalState = pedIntelligence.GetMentalState();
+            mentalState.Process(ped);
+        }
+
+        if (!ped.GetIsStanding() && (ped.m_nPedFlags.bIsInTheAir || CPedGeometryAnalyser::IsInAir(ped)))
+        {
+            CEventInAir event;
+            pedIntelligence.AddEvent(event, false);
+        }
+        else if (ped.m_nPedFlags.bIsInTheAir &&
+                 (!pedIntelligence.GetCurrentEvent() ||
+                  pedIntelligence.GetCurrentEvent()->GetEventType() != CEventTypes::EVENT_IN_AIR))
+        {
+            ped.m_nPedFlags.bIsInTheAir = false;
+        }
+
+        if (ped.m_pFire)
+        {
+            CEventOnFire event;
+            CTask *pCurrentTask;
+            if (!ped.IsPlayer() && (pCurrentTask = pedIntelligence.GetTaskActiveSimplest()) != NULL &&
+                !pCurrentTask->MakeAbortable(&ped, ABORT_PRIORITY_URGENT, &event))
+            {
+                CWeapon::GenerateDamageEvent(&ped, ped.m_pFire->m_pEntityStartedFire, WEAPONTYPE_FLAMETHROWER, 5,
+                                             PED_SPHERE_CHEST, 0);
+            }
+            else
+            {
+                pedIntelligence.AddEvent(event, false);
+            }
+        }
+
+        m_sexyPedScanner.ScanForSexyPedEvents(ped, pedIntelligence.GetNearbyPeds(), 16);
+
+        {
+            CPed *pTargetPed;
+            CTask *pTaskActive = ped.GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+            if (pTaskActive)
+            {
+                pTargetPed = ((CTaskComplexKillPedOnFoot *)pTaskActive)->GetTargetPed();
+                if (pTargetPed && pTargetPed->m_pEntityStandingOn && ped.m_pEntityStandingOn &&
+                    pTargetPed->m_pEntityStandingOn->GetAreaCode() != ped.m_pEntityStandingOn->GetAreaCode())
+                {
+                    CEventAreaCodes event(pTargetPed);
+                    ped.GetPedIntelligence()->AddEvent(event, false);
+                }
+            }
+        }
+
+        if (ped.m_pEntityStandingOn)
+        {
+            const int iModelIndex = ped.m_pEntityStandingOn->GetModelIndex();
+            if (iModelIndex == MI_ESCALATORSTEP || iModelIndex == MI_ESCALATORSTEP8)
+            {
+                CEventEscalator event;
+                ped.GetPedIntelligence()->AddEvent(event, false);
+            }
+        }
+
+        if (ped.m_nPedFlags.bInVehicle && ped.m_pMyVehicle &&
+            ped.m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT && !ped.IsPlayer() &&
+            FindPlayerPed(-1)->m_pEntityStandingOn == ped.m_pMyVehicle)
+        {
+            CEventPedEnteredMyVehicle event(FindPlayerPed(-1), ped.m_pMyVehicle, 10);
+            event.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_FLEE);
+            ped.GetPedIntelligence()->AddEvent(event, false);
+        }
+
+        if (ped.m_nHealth <= 0.0f && ped.IsAlive() == true)
+        {
+            if (CTimer::GetTimeInMilliseconds() > m_sDeadPedWalkingTimer)
+            {
+                CEventDamage testEventDam(NULL, 0, WEAPONTYPE_UNIDENTIFIED, PED_SPHERE_CHEST, 0, false, false);
+                if (!ped.GetPedIntelligence()->HasEventOfType(&testEventDam))
+                {
+                    CWeapon::GenerateDamageEvent(&ped, NULL, WEAPONTYPE_FALL, 10, PED_SPHERE_CHEST, 0);
+                    m_sDeadPedWalkingTimer = CTimer::GetTimeInMilliseconds() + 2000;
+                }
+            }
+        }
     }
 }
 
@@ -2738,6 +3441,93 @@ void CPedIntelligence::SortAndStaggerAllPedsEventScannerTimers()
 
 CInterestingEvents g_InterestingEvents;
 
+CInterestingEvents::CInterestingEvents()
+{
+    m_bIsActive = false;
+    m_bIgnoreEventsBehindPlayer = true;
+    m_bWaitForEventDurationToComplete = true;
+    m_bUseTimeDelayBeforeAddingSimilarEvent = true;
+    m_iLookingAtEvent = -1;
+    m_iLastScanTime = 0;
+    m_fEventRadius = 30.0f;
+    m_iCurrentFrameCounter = CTimer::m_FrameCounter - 1;
+
+    for (int e = 0; e < 8; e++)
+    {
+        m_Events[e].m_eType = ENone;
+        m_Events[e].m_iStartTime = 0;
+        m_Events[e].m_pEntity = NULL;
+    }
+
+    for (int i = 0; i < ENumCategories; i++)
+    {
+        m_NextTimeToAcceptEvents[i] = 0;
+
+        m_EventDurations[i] = 2000;
+        m_EventPriorities[i] = 5;
+    }
+
+    // priorities
+    m_EventPriorities[EPedGotKilled] = 10;
+    m_EventPriorities[EExplosion] = 10;
+    m_EventPriorities[ESwatTeamAbseiling] = 9;
+    m_EventPriorities[ECopKillingCriminal] = 9;
+    m_EventPriorities[EGangFight] = 9;
+    m_EventPriorities[EGangAttackingPed] = 9;
+    m_EventPriorities[EGunshotFired] = 9;
+    m_EventPriorities[EHelicopterOverhead] = 8;
+    m_EventPriorities[ECarJacking] = 7;
+    m_EventPriorities[EFistFight] = 6;
+    m_EventPriorities[ERoadRage] = 7;
+    m_EventPriorities[ECarCrash] = 8;
+    m_EventPriorities[EPedKnockedOffBike] = 9;
+    m_EventPriorities[EPedRunOver] = 9;
+    m_EventPriorities[EMadDriver] = 5;
+    m_EventPriorities[EPanickedPed] = 6;
+    m_EventPriorities[EEmergencyServicesArrived] = 6;
+    m_EventPriorities[EPedRevived] = 6;
+    m_EventPriorities[EPlaneFlyby] = 5;
+    m_EventPriorities[ESexyPed] = 4;
+    m_EventPriorities[ESexyCar] = 4;
+    m_EventPriorities[EGangMemberNearby] = 2;
+    m_EventPriorities[ECriminalNearby] = 2;
+    m_EventPriorities[ECopNearby] = 2;
+    m_EventPriorities[EProzzyNearby] = 2;
+    m_EventPriorities[EPedUsingAttractor] = 1;
+    m_EventPriorities[EPedSunbathing] = 1;
+    m_EventPriorities[EPedsChatting] = 1;
+
+    // durations
+    m_EventDurations[EPedGotKilled] = 4000;
+    m_EventDurations[EExplosion] = 4000;
+    m_EventDurations[ESwatTeamAbseiling] = 8000;
+    m_EventDurations[ECopKillingCriminal] = 6000;
+    m_EventDurations[EGangFight] = 6000;
+    m_EventDurations[EGangAttackingPed] = 6000;
+    m_EventDurations[EGunshotFired] = 5000;
+    m_EventDurations[EHelicopterOverhead] = 8000;
+    m_EventDurations[ECarJacking] = 6000;
+    m_EventDurations[EFistFight] = 5000;
+    m_EventDurations[ERoadRage] = 6000;
+    m_EventDurations[ECarCrash] = 6000;
+    m_EventDurations[EPedKnockedOffBike] = 6000;
+    m_EventDurations[EPedRunOver] = 6000;
+    m_EventDurations[EMadDriver] = 6000;
+    m_EventDurations[EPanickedPed] = 5000;
+    m_EventDurations[EEmergencyServicesArrived] = 8000;
+    m_EventDurations[EPedRevived] = 6000;
+    m_EventDurations[EPlaneFlyby] = 6000;
+    m_EventDurations[ESexyPed] = 3000;
+    m_EventDurations[ESexyCar] = 3000;
+    m_EventDurations[EGangMemberNearby] = 3000;
+    m_EventDurations[ECriminalNearby] = 3000;
+    m_EventDurations[ECopNearby] = 3000;
+    m_EventDurations[EProzzyNearby] = 3000;
+    m_EventDurations[EPedUsingAttractor] = 5000;
+    m_EventDurations[EPedSunbathing] = 5000;
+    m_EventDurations[EPedsChatting] = 5000;
+}
+
 CInterestingEvents::~CInterestingEvents()
 {
     for (int e = 0; e < 8; e++)
@@ -2747,6 +3537,116 @@ CInterestingEvents::~CInterestingEvents()
         {
             pEvent.m_pEntity->CleanUpOldReference(&pEvent.m_pEntity);
             pEvent.m_pEntity = NULL;
+        }
+    }
+}
+
+void CInterestingEvents::ScanForNearbyEntities()
+{
+    if (!g_InterestingEvents.IsActive())
+        return;
+
+    if (CTimer::GetTimeInMilliseconds() - m_iLastScanTime < ms_iScanFrequency)
+        return;
+
+    m_iLastScanTime = CTimer::GetTimeInMilliseconds();
+
+    CPlayerPed *pPlayerPed = FindPlayerPed(-1);
+
+    if (m_iCurrentFrameCounter != CTimer::m_FrameCounter)
+    {
+        m_iCurrentFrameCounter = CTimer::m_FrameCounter;
+        CVector vCameraOrigin = TheCamera.Cams[TheCamera.ActiveCam].Source;
+        m_ViewVec = pPlayerPed->GetPosition() - vCameraOrigin;
+        m_ViewVec.z = 0.0f;
+        if (m_ViewVec.NormaliseAndMag() == 0.0f)
+            m_ViewVec = pPlayerPed->GetMatrix().GetForward();
+
+        const float fRadiusSqr = m_fEventRadius * m_fEventRadius;
+        m_ScanOrigin = pPlayerPed->GetPosition() + m_ViewVec * m_fEventRadius;
+    }
+
+    const int iLeft = MAX((int32)CMaths::Floor((m_ScanOrigin.x - m_fEventRadius) / 50.0f + 60.0f), 0);
+    const int iBottom = MAX((int32)CMaths::Floor((m_ScanOrigin.y - m_fEventRadius) / 50.0f + 60.0f), 0);
+    const int iRight = MIN((int32)CMaths::Floor((m_ScanOrigin.x + m_fEventRadius) / 50.0f + 60.0f), 119);
+    const int iTop = MIN((int32)CMaths::Floor((m_ScanOrigin.y + m_fEventRadius) / 50.0f + 60.0f), 119);
+
+    CWorld::AdvanceCurrentScanCode();
+    pPlayerPed->SetScanCode(CWorld::GetCurrentScanCode());
+
+    int y;
+    for (y = iBottom; y <= iTop; y++)
+    {
+        for (int x = iLeft; x <= iRight; x++)
+        {
+            CRepeatSector &sector = CWorld::GetRepeatSector(x, y);
+
+            CPtrList *pPedPtrList = &sector.GetOverlapPedPtrList();
+            CPtrList *pVehiclePtrList = &sector.GetOverlapVehiclePtrList();
+            CPtrNode *pNode = pPedPtrList->GetHeadPtr();
+
+            while (pNode)
+            {
+                CPed *pPed = (CPed *)pNode->GetPtr();
+                pNode = pNode->GetNextPtr();
+
+                if (pPed->GetScanCode() != CWorld::GetCurrentScanCode())
+                {
+                    pPed->SetScanCode(CWorld::GetCurrentScanCode());
+
+                    if (pPed->GetPedState() == PED_DEAD)
+                        continue;
+
+                    CEntity *pInterstingEntity = pPed;
+                    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+                        pInterstingEntity = pPed->m_pMyVehicle;
+
+                    int iPedType = pPed->m_nPedType;
+                    switch (iPedType)
+                    {
+                    case PEDTYPE_CRIMINAL:
+                        g_InterestingEvents.Add(ECriminalNearby, pInterstingEntity);
+                        break;
+                    case PEDTYPE_COP:
+                        g_InterestingEvents.Add(ECopNearby, pInterstingEntity);
+                        break;
+                    case PEDTYPE_PROSTITUTE:
+                        g_InterestingEvents.Add(EProzzyNearby, pInterstingEntity);
+                        break;
+                    default:
+                        if (iPedType >= PEDTYPE_GANG1 && iPedType <= PEDTYPE_GANG10)
+                        {
+                            g_InterestingEvents.Add(EGangMemberNearby, pInterstingEntity);
+                        }
+                        break;
+                    }
+                }
+            }
+
+            pNode = pVehiclePtrList->GetHeadPtr();
+            while (pNode)
+            {
+                CVehicle *pVehicle = (CVehicle *)pNode->GetPtr();
+                pNode = pNode->GetNextPtr();
+
+                if (pVehicle->GetScanCode() != CWorld::GetCurrentScanCode())
+                {
+                    pVehicle->SetScanCode(CWorld::GetCurrentScanCode());
+
+                    if (pVehicle->m_nPhysicalFlags.bRenderScorched)
+                        continue;
+
+                    bool bMadDriver = false;
+                    if (pVehicle->pDriver)
+                    {
+                        if (pVehicle->AutoPilot.DrivingMode != 0 && pVehicle->AutoPilot.DrivingMode != 6)
+                            bMadDriver = true;
+                    }
+
+                    if (bMadDriver)
+                        g_InterestingEvents.Add(EMadDriver, pVehicle);
+                }
+            }
         }
     }
 }

@@ -19,7 +19,8 @@ first for the environment (NixOS: run everything through `direnv exec .`).
 4. **Source**: one file per unit at `src/<source>` (or `wip/<source>` while it doesn't match), functions defined in
    the original's source order (layout depends on it). Then `make diff`, and `tools/funcdiff.py ... -v -f MANGLED`
    for one function. Read the original with `tools/anno.py` (calls, GOT slots, strings, constants; `-l` for source
-   lines) and `tools/lines.py`; draft a big `switch` handler from `tools/switchcases.py`.
+   lines) and `tools/lines.py` (`--cols` for columns); draft a big `switch` handler from `tools/switchcases.py`
+   and compare it case by case with `tools/casediff.py`.
 5. **Iterate** with the symptom table in `docs/decompiling.md` §4 (and `docs/symptoms/`). `tools/idiff.py` aligns a
    large function instruction by instruction; `tools/permuter.py` searches statement order (`--cases` for case
    order, `--exhaustive` for every order). Never trust a result from a compile that failed: check funcdiff's

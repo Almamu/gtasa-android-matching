@@ -1,15 +1,14 @@
-// Doesn't match yet. Of the unit's 185 functions, 169 match; each one left has a TODO comment above it:
+// Doesn't match yet. Of the unit's 185 functions, 176 match; each one left has a TODO comment above it:
 // - CVehicle::CVehicle (C1/C2) is 28 bytes longer: the 0x4b2 bitfield isn't forwarded from line 297 to line 400 (GVN's
-//   MemDep 100-instruction scan limit), so the original's body has 7-8 fewer IR instructions before the m_upgrades
-//   memset; which statements is unknown.
-// - FlyingControl (8784 vs 9248 bytes) and ProcessBoatControl (4380 vs 4368) are full drafts whose code differs in
-//   scheduling and registers; FlyingControl's plane block is the least certain logic.
-// - Same size, not matching: DoSunGlare (return block placement), ProcessDrivingAnims (flag test order),
-//   DoBoatSplashes (clamp select), DoTailLightEffect (two phi copies), CanUseCameraHeightSetting (583 test inside the
-//   switch), GetPlaneGunsRateOfFire (447/464 tests if-converted; FirePlaneGuns inlines it),
-//   ScanAndMarkTargetForHeatSeekingMissile (the CPlane LOS bitfield reads oddly).
-// - SelectPlaneWeapon (and ProcessWeapons, which inlines it), GetPlaneWeaponFiringStatus and DoVehicleLights differ in
-//   size: tail merging and select shapes.
+//   MemDep 100-instruction scan limit; a limit of 107 gives the original), so the original's body has at least 7
+//   fewer IR instructions before the m_upgrades memset; which ones is unknown.
+// - FlyingControl (9160 vs 9248 bytes) and ProcessBoatControl (4380 vs 4368) are full drafts whose code differs in
+//   block order, scheduling and registers.
+// - Same size, not matching: DoSunGlare (return block placement), DoBoatSplashes (clamp select threaded),
+//   DoTailLightEffect (two phis in SROA's order; only a FAKEMATCH local order matches), GetPlaneWeaponFiringStatus
+//   (one compare: 1501/blo against 1500/bls).
+// - DoVehicleLights is 36 bytes short (registers and the bUse* phi blocks).
+// - This unit's author writes `if(` without a space, so an `if`'s condition starts at tabs+4 in the line table.
 #include "Vehicle.h"
 #include "Automobile.h"
 #include "Bike.h"
@@ -132,16 +131,21 @@ CRideAnimData::~CRideAnimData()
 {
 }
 
-// TODO: 28 bytes longer (868 vs 840). Everything is right but three optimisations the original got: the
-// BombOnBoard/OverrideLights/WinchType byte (0x4b2) is read at line 297 and written once at 400 (GVN forwarded the
-// first bitfield store; ours reloads it, which looks like MemDep's 100-instruction scan limit: removing the four
-// AutoPilot statements at 365-368 fixes it), the stores at 0x508-0x514 (lines 325-330) aren't SLP-vectorised (ours
-// are: the original's stores probably straddle one of SLP's 16-store chunks) and the inlined CAutoPilot constructor
-// stores are scheduled in another order. All three point at a different number of IR statements in the body (or
-// the AutoPilot constructor) than ours, which the binary doesn't show.
+// TODO: 28 bytes longer (868 vs 840), all from one missed optimisation: the BombOnBoard/OverrideLights/WinchType
+// byte (0x4b2) is read at line 297 and written once at 400 in the original (GVN forwarded the first bitfield store;
+// ours reloads it). At GVN time 105 IR instructions sit between that store and the load at line 400, over MemDep's
+// 100-instruction block scan limit: `-mllvm -memdep-block-scan-limit=107` gives the original's code (the SLP
+// vectorisation of 0x508-0x514 then goes away too), so the original's body has at least 7 fewer IR instructions
+// there. The original's stores and loads in that window are ours, so the difference is IR-only (GEPs CSE'd against
+// earlier stores, or a block boundary that lasts until GVN); empty loops at the code-less lines 337-348 and 369-375
+// are deleted before GVN. The shared `i`, SetUsesCollisionRecords at line 334, the timer before SetCollisionLighting
+// (call_lines 404/406) and CAutoPilot's chained InvertDir stores (AutoPilot.h:209) are from the DWARF and fix the
+// scheduling of the rest.
 CVehicle::CVehicle(UInt8 CreatedBy)
     : CPhysical()
 {
+    int32 i;
+
     fSteer = 0.0f;
 
     m_fSteerAngle = 0.0f;
@@ -227,7 +231,7 @@ CVehicle::CVehicle(UInt8 CreatedBy)
     m_nGettingInFlags = 0;
     m_nGettingOutFlags = 0;
     m_nMaxPassengers = 8;
-    for (int32 i = 0; i < m_nMaxPassengers; i++)
+    for (i = 0; i < m_nMaxPassengers; i++)
         pPassengers[i] = NULL;
 
     PacMansCollected = 0;
@@ -263,7 +267,6 @@ CVehicle::CVehicle(UInt8 CreatedBy)
     CarAlarmState = 0;
 
     m_eDoorLockState = CARLOCK_UNLOCKED;
-    SetUsesCollisionRecords(true);
 
     m_LastTimePrimaryFired = 0;
     m_LastTimeSecondaryFired = 0;
@@ -271,6 +274,8 @@ CVehicle::CVehicle(UInt8 CreatedBy)
     m_LastTimeGunFired = 0;
     LastDamagedWeaponType = -1;
     pLastDamageEntity = NULL;
+
+    SetUsesCollisionRecords(true);
 
     LastFrontHeight = 0.0f;
     LastRearHeight = 0.0f;
@@ -304,7 +309,7 @@ CVehicle::CVehicle(UInt8 CreatedBy)
 
     pCustomPlateTexture = NULL;
 
-    for (int32 i = 0; i < 15; i++)
+    for (i = 0; i < 15; i++)
         m_upgrades[i] = -1;
     m_wheelScale = 1.0f;
     m_windowsOpenFlags = 0;
@@ -317,8 +322,9 @@ CVehicle::CVehicle(UInt8 CreatedBy)
     WinchType = 0;
 
     SetBodyDirtLevel((float)(CGeneral::GetRandomNumber() % 15));
-    SetCollisionLighting(0x48);
     m_TimeOfCreation = CTimer::GetTimeInMilliseconds();
+
+    SetCollisionLighting(0x48);
 
     cachedTotalSteer = 0.0f;
 }
@@ -1312,32 +1318,19 @@ void CVehicle::ReduceVehicleDamage(float &fDamage)
     }
 }
 
-// TODO: same size. The original tests 583 after the switch on the zero-extended model (uxth, so the compare
-// isn't folded into the switch) and sends the cases' false to the shared `movs r0, #0; bx lr` of the outer tests;
-// ours folds 583 into the switch. A uint16 cast keeps it out but presets r0 = 0 and returns from each case (120
-// bytes); cases with `break` and a default return, an if/else or a bool local didn't help either.
+// Two `if (...) return false;` tests (the line table's columns are the first `||` of each condition, 2056:29 and
+// 2062:47): the model chain becomes a switch, all but its last compare (2071).
 bool CVehicle::CanUseCameraHeightSetting()
 {
     if (GetVehicleType() == VEHICLE_TYPE_CAR)
     {
-        if (!m_nVehicleFlags.bIsVan && !m_nVehicleFlags.bIsBus && !m_nVehicleFlags.bIsBig)
-        {
-            switch (GetModelIndex())
-            {
-            case 407:
-            case 416:
-            case 427:
-            case 432:
-            case 490:
-            case 528:
-            case 530:
-            case 544:
-            case 601:
-                return false;
-            }
-
-            return GetModelIndex() != 583;
-        }
+        if (m_nVehicleFlags.bIsVan || m_nVehicleFlags.bIsBus || m_nVehicleFlags.bIsBig)
+            return false;
+        if (GetModelIndex() == 407 || GetModelIndex() == 416 || GetModelIndex() == 427 || GetModelIndex() == 432 ||
+            GetModelIndex() == 490 || GetModelIndex() == 528 || GetModelIndex() == 530 || GetModelIndex() == 544 ||
+            GetModelIndex() == 601 || GetModelIndex() == 583)
+            return false;
+        return true;
     }
     return false;
 }
@@ -2260,9 +2253,14 @@ float CVehicle::HeightAboveCeiling(float Height, eFlightModel nType)
     return -1.0f;
 }
 
-// TODO: FlyingControl (lines 3581-4205, 9248 bytes) not drafted yet.
-
-// TODO: doesn't match yet (a first draft from the line table; see the notes in the function)
+// TODO: 9160 bytes against 9248. Fixed from the binary (second pass): the plane wing force above the ceiling is
+// MAX(1 - h/50, 0) * 0.008 * mass * timestep (HeightAboveCeiling inlined three times: the test and the MAX macro's
+// two arms), the heli lift tests and uses HeightAboveCeiling twice, the stall counter adds
+// GetTimeElapsedInMilliseconds(), the wind is subtracted from a zero vector with -= unless it's a mission vehicle,
+// the side-slip force is `vecRudderForce = right; vecRudderForce *= ...` (Vector.h's *= lines), and a vehicle whose
+// base type isn't a car always counts as in the air. Left: the bInAir test's branch order (the original tests the
+// Skimmer's model, then throttle <= 0 && speed <= 0.2 if-converted, then the water flag), the air speed being
+// SLP-vectorised in ours, and scheduling/registers throughout.
 void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitchControl, float fRollControl,
                              float fThrottleControl)
 {
@@ -2275,11 +2273,10 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
     if (GetStatus() == STATUS_PLAYER && pDriver && pDriver->IsPlayer())
         pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
 
-    CVector vecAirSpeed;
-    if (VehicleCreatedBy == 2)  // MISSION_VEHICLE
-        vecAirSpeed = CVector(0.0f, 0.0f, 0.0f);
-    else
-        vecAirSpeed = -(CWeather::WindDir * pFlyingHandling->fWindMult);
+    CVector vecAirSpeed(0.0f, 0.0f, 0.0f);
+    if (VehicleCreatedBy != 2)  // MISSION_VEHICLE
+        vecAirSpeed -= pFlyingHandling->fWindMult * CWeather::WindDir;
+
     vecAirSpeed += m_vecMoveSpeed;
 
     CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
@@ -2331,7 +2328,6 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
     case FLIGHTMODEL_PLANE_LOWPOWER:
     case FLIGHTMODEL_PLANE_GLIDER:
     {
-        // TODO: the parts marked "approx" below are read from the line table without the full block layout
         if (fYawControl == -9999.99f)
         {
             if (pPad)
@@ -2385,18 +2381,16 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         }
 
         bool bInAir = false;
-        if (GetBaseVehicleType() == VEHICLE_TYPE_CAR && GetModelIndex() != 539 &&
-            ((CAutomobile *)this)->m_aWheelRatios[0] == 1.0f && ((CAutomobile *)this)->m_aWheelRatios[1] == 1.0f &&
-            ((CAutomobile *)this)->m_aWheelRatios[2] == 1.0f && ((CAutomobile *)this)->m_aWheelRatios[3] == 1.0f)
-        {
-            // the Skimmer resting on the water with no throttle counts as not in the air
-            if (!(GetModelIndex() == 460 && fThrottleControl <= 0.0f && fForwardSpd <= 0.2f &&
-                  m_nPhysicalFlags.bIsInWater))
-                bInAir = true;
-        }
+        if (GetBaseVehicleType() != VEHICLE_TYPE_CAR ||
+            (GetModelIndex() != 539 && ((CAutomobile *)this)->m_aWheelRatios[0] == 1.0f &&
+             ((CAutomobile *)this)->m_aWheelRatios[1] == 1.0f && ((CAutomobile *)this)->m_aWheelRatios[2] == 1.0f &&
+             ((CAutomobile *)this)->m_aWheelRatios[3] == 1.0f &&
+             !(GetModelIndex() == 460 && m_nPhysicalFlags.bIsInWater && fThrottleControl <= 0.0f &&
+               fForwardSpd <= 0.2f)))
+            bInAir = true;
 
         float fThrust;
-        if (fThrottleControl > 0.0f || bInAir)
+        if (bInAir || fThrottleControl > 0.0f)
         {
             if (GetModelIndex() == 539)
                 fThrust = fThrottleControl * pFlyingHandling->fThrust;
@@ -2434,15 +2428,15 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
                 ((CAutomobile *)this)->m_nSuspensionHydraulics * HALFPI / CPlane::HARRIER_NOZZLE_ROTATE_LIMIT;
             vecThrust = CMaths::Cos(fNozzleAngle) * vecThrust + CMaths::Sin(fNozzleAngle) * GetMatrix().GetUp();
         }
-        ApplyMoveForce(fThrust * vecThrust * 0.008f * m_fMass * CTimer::GetTimeStep());
+        ApplyMoveForce(fThrust * (vecThrust * 0.008f) * m_fMass * CTimer::GetTimeStep());
 
         float fSideSlipAngle = DotProduct(vecAirSpeed, GetMatrix().GetRight());
-        CVector vecRudderForce =
-            GetMatrix().GetRight() * (-(fSideSlipAngle * pFlyingHandling->fSideSlipMult) * CMaths::Abs(fSideSlipAngle));
+        CVector vecRudderForce = GetMatrix().GetRight();
+        vecRudderForce *= -fSideSlipAngle * pFlyingHandling->fSideSlipMult * CMaths::Abs(fSideSlipAngle);
         ApplyMoveForce(m_fMass * vecRudderForce * CTimer::GetTimeStep());
 
-        vecRudderForce = GetSpeed(vecTailOffset);
-        fSideSlipAngle = -DotProduct(vecRudderForce, GetMatrix().GetRight());
+        vecRudderForce = GetMatrix().GetRight();
+        fSideSlipAngle = -DotProduct(GetSpeed(vecTailOffset), GetMatrix().GetRight());
         float fTempFwdSpd = fForwardSpd;
         if (GetModelIndex() == 539)
         {
@@ -2451,7 +2445,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             else
                 fTempFwdSpd = CMaths::Min(fForwardSpd, fThrust);
         }
-        ApplyTurnForce(GetMatrix().GetRight() *
+        ApplyTurnForce(vecRudderForce *
                            ((fTempFwdSpd * (fYawControl * pFlyingHandling->fYawMult) +
                              CMaths::Abs(fSideSlipAngle) * (pFlyingHandling->fYawStabilise * fSideSlipAngle)) *
                             m_fTurnMass * CTimer::GetTimeStep()),
@@ -2491,7 +2485,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         fAngleOfAttack = CMaths::ASin(CMaths::Clamp(
             DotProduct(vecAirSpeed, GetMatrix().GetUp()) / CMaths::Max(vecAirSpeed.Magnitude(), 0.01f), -1.0f, 1.0f));
         if (fAngleOfAttack < -0.733f && GetVehicleType() == VEHICLE_TYPE_PLANE)
-            ((CPlane *)this)->m_nStallCounter += (uint32)(CTimer::GetTimeStep() / 50.0f * 1000.0f);
+            ((CPlane *)this)->m_nStallCounter += CTimer::GetTimeElapsedInMilliseconds();
 
         float fFormLift = pFlyingHandling->fFormLiftMult;
         if (nType == FLIGHTMODEL_RCPLANE)
@@ -2505,12 +2499,9 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
         float fWingForce = (fFormLift - fAngleOfAttack * pFlyingHandling->fAttackLiftMult) * fForwardSpdSqr * m_fMass *
                            CTimer::GetTimeStep();
-        if (fWingForce > 0.0f && fWingForce > CTimer::GetTimeStep() * 0.008f * m_fMass)
-        {
-            float fHeight = HeightAboveCeiling(GetPosition().z, nType);
-            if (fHeight > 0.0f)
-                fWingForce = CMaths::Max(fHeight / -50.0f + 1.0f, 0.0f) * 0.008f * fWingForce;
-        }
+        if (fWingForce > CTimer::GetTimeStep() * 0.008f * m_fMass && HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
+            fWingForce = MAX(HeightAboveCeiling(GetPosition().z, nType) / -50.0f + 1.0f, 0.0f) * 0.008f * m_fMass *
+                         CTimer::GetTimeStep();
         ApplyMoveForce(fWingForce * GetMatrix().GetUp());
         break;
     }
@@ -2603,9 +2594,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             ApplyMoveForce(CTimer::GetTimeStep() *
                            (m_fMass * ((0.5f - m_vecMoveSpeed.z) * CVector(0.0f, 0.0f, 1.0f) * 0.008f)));
             fThrottleMult -= fSpeedThroRotor * pFlyingHandling->fThrustFallOff;
-            float fHeight = HeightAboveCeiling(GetPosition().z, nType);
-            if (fHeight > 0.0f)
-                fThrottleMult *= 10.0f / (fHeight + 10.0f);
+            if (HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
+                fThrottleMult *= 10.0f / (HeightAboveCeiling(GetPosition().z, nType) + 10.0f);
             ApplyMoveForce(vecLift * 0.008f * fThrottleMult * m_fMass * CTimer::GetTimeStep());
         }
 
@@ -3174,8 +3164,6 @@ void CVehicle::SetTransmissionRotation(RwFrame *pFrame, float fHeightLeft, float
         matrix.UpdateRW();
     }
 }
-
-// TODO: ProcessBoatControl (lines 4633-5300, 4368 bytes) not drafted yet.
 
 // TODO: 4380 bytes against 4368 (idiff ratio 0.78); the statements and blocks follow the original, but the register
 // allocation differs: bBoatInWater stays in r8 (the original spills it to [sp, #0x18]), bBoatHasHitWall is spilled
@@ -4470,10 +4458,8 @@ void CVehicle::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
     if (pAnimDriveBy == NULL)
         pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CAR_DRIVEBY_RIGHT_LO);
 
-    // TODO: same size; the original tests bLowVehicle first (through &m_nVehicleFlags kept in r6 since line 7327),
-    // then pAnimDriveBy, and lays the -4 blend-out block after the steering blocks
-    if (pAnimDriveBy == NULL && !m_nVehicleFlags.bLowVehicle && m_fGasPedal < 0.0f &&
-        GetVehicleAppearance() != APR_HELI && GetVehicleAppearance() != APR_PLANE)
+    if (!m_nVehicleFlags.bLowVehicle && m_fGasPedal < 0.0f && !pAnimDriveBy && GetVehicleAppearance() != APR_HELI &&
+        GetVehicleAppearance() != APR_PLANE)
     {
         if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_1STPERSON &&
             TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 1)
@@ -4484,7 +4470,7 @@ void CVehicle::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
     }
     else
     {
-        if (pAnimDriveBy == NULL && m_fSteerAngle != 0.0f)
+        if (m_fSteerAngle != 0.0f && pAnimDriveBy == NULL)
         {
             if (m_fSteerAngle > 0.0f)
             {
@@ -5506,35 +5492,48 @@ float CVehicle::GetFiringRateMultiplier()
     return 1.0f;
 }
 
-// TODO: same size; the original tests 447 and 464 with two beq where ours if-converts the second (it ne; cmpne)
-// TODO: same size; the original tests 447 and 464 with two beq to the 40 block where ours if-converts the second
-// test into `it ne; cmpne` (IfConverter, before which both cases already share one block). Tried: int iMillisecs and
-// float fMultiplier (the DWARF's locals), every case explicit (425/487/497 = 60, which the 30 case lines between
-// 9270 and 9301 suggest), separate 447 and 464 cases, case orders, if-chains, per-case returns
+// FAKEMATCH: the case order is one tools/permuter.py --cases found (nothing in the line table orders the cases: they
+// span lines 9270-9301, ten groups of three lines, so every model is its own case with the default among them);
+// sorted, reversed, alphabetical or grouped orders give the right size or 44-48 bytes more but not the original's
+// compare branches and literal pool order (#735).
 uint32 CVehicle::GetPlaneGunsRateOfFire()
 {
-    float fMult = GetFiringRateMultiplier();
-    float fRate = 60.0f;
+    float fMultiplier = GetFiringRateMultiplier();
+    int32 iMillisecs;
     switch (GetModelIndex())
     {
+    default:
+        iMillisecs = 60;
+        break;
+    case 497:
+        iMillisecs = 60;
+        break;
     case 447:
-    case 464:
-        fRate = 40.0f;
+        iMillisecs = 40;
         break;
-    case 476:
-        fRate = 80.0f;
-        break;
-    case 520:
-        fRate = 17.0f;
-        break;
-    case 548:
-        fRate = 100.0f;
+    case 425:
+        iMillisecs = 60;
         break;
     case 576:
-        fRate = 45.0f;
+        iMillisecs = 45;
+        break;
+    case 487:
+        iMillisecs = 60;
+        break;
+    case 476:
+        iMillisecs = 80;
+        break;
+    case 520:
+        iMillisecs = 17;
+        break;
+    case 464:
+        iMillisecs = 40;
+        break;
+    case 548:
+        iMillisecs = 100;
         break;
     }
-    return (int32)(fRate / fMult);
+    return (int32)(iMillisecs / fMultiplier);
 }
 
 static const CVector s_HunterGunPos(0.0f, 4.41f, -1.27f);
@@ -5663,49 +5662,52 @@ CVector CVehicle::GetPlaneOrdnancePosition(eOrdnanceType iType)
     return pos;
 }
 
-// TODO: closer shapes, not adopted (unconfirmed): `m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;` per case,
-// 447 and 464 as separate cases with identical bodies (gives the original's two beq and shared body) and 520's
-// ordnance test as `switch (iFireOrdnance) { case PRIMARY: 4; case SECONDARY: 3; }` (line 9492 holds both compares)
-// leave only the 425/576 case different: the original keeps its select as a branch sharing the final store, ours
-// if-converts it (134 bytes against 130)
-// TODO: 10 bytes short: the original stores m_SelectedWeapon once per case, from a select of 1 / the loaded value
-// (`cbz bFireGun` then ldrb), as if each `if (bFireGun)` store were speculated after an earlier store; writing
-// `m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon` in every case comes within 4 bytes (unconfirmed shape)
+// Every model is its own case (425/576 and 447/464 have identical bodies): the line table has the merged blocks at
+// line 0 (tail merging), and grouped labels if-convert the bFireGun selects. Each statement is a select, as the
+// columns show (9486:23 the condition, 9486:56 the loaded value); the 520 case's ordnance test is a switch (both
+// compares on line 9492). Unconfirmed: the ten lines 9476-9485 look short for four separate cases.
 void CVehicle::SelectPlaneWeapon(bool bFireGun, eOrdnanceType iFireOrdnance)
 {
     switch (GetModelIndex())
     {
     case 425:
+        m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;
+        m_SelectedWeapon = iFireOrdnance == ORDNANCE_TYPE_PRIMARY ? 4 : m_SelectedWeapon;
+        break;
     case 576:
-        if (bFireGun)
-            m_SelectedWeapon = 1;
-        if (iFireOrdnance == ORDNANCE_TYPE_PRIMARY)
-            m_SelectedWeapon = 4;
+        m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;
+        m_SelectedWeapon = iFireOrdnance == ORDNANCE_TYPE_PRIMARY ? 4 : m_SelectedWeapon;
         break;
     case 447:
+        m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;
+        break;
     case 464:
-        if (bFireGun)
-            m_SelectedWeapon = 1;
+        m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;
         break;
     case 476:
-        if (bFireGun)
-            m_SelectedWeapon = 1;
-        if (iFireOrdnance == ORDNANCE_TYPE_PRIMARY)
-            m_SelectedWeapon = 2;
+        m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;
+        m_SelectedWeapon = iFireOrdnance == ORDNANCE_TYPE_PRIMARY ? 2 : m_SelectedWeapon;
         break;
     case 520:
-        if (bFireGun)
-            m_SelectedWeapon = 1;
-        if (iFireOrdnance == ORDNANCE_TYPE_SECONDARY)
-            m_SelectedWeapon = 3;
-        else if (iFireOrdnance == ORDNANCE_TYPE_PRIMARY)
+        m_SelectedWeapon = bFireGun ? 1 : m_SelectedWeapon;
+        switch (iFireOrdnance)
+        {
+        case ORDNANCE_TYPE_PRIMARY:
             m_SelectedWeapon = 4;
+            break;
+        case ORDNANCE_TYPE_SECONDARY:
+            m_SelectedWeapon = 3;
+            break;
+        }
         break;
     }
 }
 
-// TODO: 12 bytes longer: our tail merging joins the 464 path's bFireGun = true with the default's bFireGun = false,
-// and the first delta_ms > 1500 test compares with 1501 (blo) where the original uses 1500 (bls)
+// TODO: same size; only the rocket path's `delta_ms > 1500` differs: ours is `cmp 1501; blo`, the original's
+// `cmp 1500; bls`. Early SimplifyCFG merges our pTarget == last test and the delta test into one `and` (the delta's
+// load and sub are sunk next to the first), and ISel splits it with an inverted setcc; the original keeps the delta
+// test as its own branch (its load comes after the first compare, its compare is at line 0). Nesting the test,
+// `!(delta_ms <= 1500)` and `1500 < delta_ms` didn't help.
 CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFireOrdnance)
 {
     int32 playerindex = CWorld::FindPlayerSlotWithVehiclePointer(this);
@@ -5742,7 +5744,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
             bFireGun = false;
             iFireOrdnance = ORDNANCE_TYPE_NONE;
         }
-        return NULL;
+        break;
     }
     case 520:
     {
@@ -5799,17 +5801,17 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
             uint32 delta_ms = time_ms - plane->m_FireMissilePressedTime;
             if (delta_ms > 1500)
             {
-                gCrossHair[0].m_bLockedOn = 1.0f;
                 gCrossHair[0].m_red = 255;
                 gCrossHair[0].m_green = 0;
                 gCrossHair[0].m_blue = 0;
+                gCrossHair[0].m_bLockedOn = 1.0f;
             }
             else
             {
-                gCrossHair[0].m_bLockedOn = 0.0f;
                 gCrossHair[0].m_red = 255;
                 gCrossHair[0].m_green = 255;
                 gCrossHair[0].m_blue = 255;
+                gCrossHair[0].m_bLockedOn = 0.0f;
             }
             gCrossHair[0].clearTargetTimer = 0;
             plane->m_pLastMissileTarget = pTarget;
@@ -5819,7 +5821,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
             plane->m_FireMissilePressedTime = 0;
             plane->m_pLastMissileTarget = NULL;
         }
-        return NULL;
+        break;
     }
     case 447:
     case 464:
@@ -6039,6 +6041,10 @@ void CVehicle::FireUnguidedMissile(eOrdnanceType iType, bool bUseFiringRate)
     }
 }
 
+// The original reads CPlane's 31-bit LOS time as `time == 0` and stores `now > 1` into it (the code tests the field's
+// low 31 bits for zero and stores 0 or 1; line 10017's column 48 is an operator after the member): kept as the binary
+// has it, though it looks like a slip for the plain time; the exact spelling is unconfirmed. bLOS is set in both
+// branches (line 10061 reads the plane's flag into it) and tested once at line 10069.
 CEntity *CVehicle::ScanAndMarkTargetForHeatSeekingMissile(CEntity *pPreferredExistingTarget)
 {
     CEntity *pTarget = CWeapon::PickTargetForHeatSeekingMissile(GetPosition(), GetMatrix().GetForward(), 1.2f, this,
@@ -6048,9 +6054,9 @@ CEntity *CVehicle::ScanAndMarkTargetForHeatSeekingMissile(CEntity *pPreferredExi
     if (GetVehicleType() == VEHICLE_TYPE_PLANE)
     {
         plane = (CPlane *)this;
-        iLastLosTime = plane->m_LastHSMissileLOSTime;
+        iLastLosTime = plane->m_LastHSMissileLOSTime == 0;
     }
-    bool bLOS;
+    bool bLOS = true;
     if (pTarget && CTimer::GetTimeInMilliseconds() - iLastLosTime > 1000)
     {
         bool bThisUsesCollision = m_nFlags.bUsesCollision;
@@ -6063,21 +6069,27 @@ CEntity *CVehicle::ScanAndMarkTargetForHeatSeekingMissile(CEntity *pPreferredExi
         pTarget->m_nFlags.bUsesCollision = bTargetUsesCollision;
         if (plane)
         {
+            plane->m_LastHSMissileLOSTime = CTimer::GetTimeInMilliseconds() > 1;
             plane->m_bLastHSMissileLOS = bLOS;
-            plane->m_LastHSMissileLOSTime = CTimer::GetTimeInMilliseconds();
         }
-        if (!bLOS)
-            pTarget = NULL;
     }
-    else if (plane && !plane->m_bLastHSMissileLOS)
+    else
+    {
+        if (plane)
+            bLOS = plane->m_bLastHSMissileLOS;
+    }
+
+    if (!bLOS)
         pTarget = NULL;
 
     if (pTarget && GetStatus() == STATUS_PLAYER)
     {
         CWeaponEffects::MarkTarget(0, pTarget->GetPosition(), 255, 255, 255, 100, 1.3f, 1);
-        return pTarget;
     }
-    CWeaponEffects::ClearCrossHairImmediately(0);
+    else
+    {
+        CWeaponEffects::ClearCrossHairImmediately(0);
+    }
     return pTarget;
 }
 
@@ -6564,8 +6576,7 @@ void CVehicle::DoReverseLightEffect(int32 lightId, CMatrix &matVehicle, bool8 is
 {
 }
 
-// TODO: 36 bytes short (idiff ratio 0.71). The original:
-// - stores the ZR-350 pop-up angle with a vmin before its `< 40 degrees` test (ours compares and selects);
+// TODO: 36 bytes short (idiff ratio 0.72). The original:
 // - keeps nLightFlags & 1 in a register for the reflection and rear-left tests (ours reloads a spilled bool);
 // - sets up two complete CPointLights::AddLight calls (fog 1 / fog 0) that share only the blx, and tests
 //   `bUseFR || bUseFL` with an orrs. The logic is the original's; the two rear lights both test RIGHT_TAIL_LIGHT
@@ -6622,14 +6633,14 @@ void CVehicle::DoVehicleLights(CMatrix &matVehicle, uint32 nLightFlags)
         if (m_nVehicleFlags.bLightsOn || bForcedOn || IsAlarmActivated())
         {
             ((CAutomobile *)this)->PropRotate =
-                CMaths::Min(((CAutomobile *)this)->PropRotate + 0.01f * CTimer::GetTimeStep(), 40.0f * PI / 180.0f);
+                CMaths::Min(40.0f * PI / 180.0f, ((CAutomobile *)this)->PropRotate + 0.01f * CTimer::GetTimeStep());
             if (((CAutomobile *)this)->PropRotate < 40.0f * PI / 180.0f)
                 return;
         }
         else if (((CAutomobile *)this)->PropRotate > 0.0f)
         {
             ((CAutomobile *)this)->PropRotate =
-                CMaths::Max(((CAutomobile *)this)->PropRotate - 0.01f * CTimer::GetTimeStep(), 0.0f);
+                CMaths::Max(0.0f, ((CAutomobile *)this)->PropRotate - 0.01f * CTimer::GetTimeStep());
         }
     }
 

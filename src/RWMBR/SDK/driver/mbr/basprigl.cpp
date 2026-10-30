@@ -1,14 +1,3 @@
-// WIP (chunk #9): 4 of 8 functions match (OpenGLLockAndCopyRasters, _rwOpenGLRasterRenderScaled,
-// _rwOpenGLRasterClear, _rwOpenGLSetRasterContext); _rwOpenGLRasterRender and _rwOpenGLRasterRenderFast only differ in
-// their tail-call offset to OpenGLRasterRenderFunc. Left:
-// - OpenGLRasterRenderFunc (with OpenGLRasterRenderAsTexturedQuad inlined): 1216 bytes against 1212. The block layout
-//   matches once the camera case is first in the destination switch. Register allocation differs from the prologue:
-//   the original keeps dstRect in r8 and spills ignoreAlpha with renderToSubRaster ([sp], [sp+4]); ours keeps
-//   ignoreAlpha in r8 and dstRect in r5. The original also loads RasterExtOffset (line 438) before
-//   emu_glEnable(GL_TEXTURE_2D) (439), ours after. The blit sizes only came close as floats computed up front
-//   (blitw = 2w / W, blith = -2h / H); savedViewport is unused (the original passes zeros to emu_glViewport).
-// - _rwOpenGLRasterClearRect: 836 bytes against 856, not compared in detail yet (the 888/8888 fill loops vectorise
-//   with vst3/vst4 in both).
 #include <string.h>
 
 #include "baintogl.h"
@@ -190,19 +179,17 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect, RwB
 
 static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstRect, RwBool scaled, RwBool ignoreAlpha)
 {
-    RwRaster *srcRasParent;
+    GLfloat blity, blitx, blith, blitw, xdelta, ydelta, xorig, yorig;
+
+    GLfloat parActualHeight, parActualWidth;
+
+    _rwGlRasterExt *rasExt;
+
     RwUInt32 twoN;
+
     RwRaster *dstRaster;
-    RwReal parActualHeight;
-    RwReal parActualWidth;
-    RwReal yorig;
-    RwReal xorig;
-    RwReal ydelta;
-    RwReal xdelta;
-    RwReal blitw;
-    RwReal blith;
-    RwReal blitx;
-    RwReal blity;
+
+    RwRaster *srcRasParent;
 
     srcRasParent = srcRaster;
     while (srcRasParent != srcRasParent->parent)
@@ -211,31 +198,28 @@ static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstR
     }
 
     twoN = _rwOpenGLNextPowerOf2(srcRasParent->width);
-    parActualWidth = (RwReal)twoN;
+    parActualWidth = (GLfloat)twoN;
     twoN = _rwOpenGLNextPowerOf2(srcRasParent->height);
-    parActualHeight = (RwReal)twoN;
+    parActualHeight = (GLfloat)twoN;
+    xorig = (GLfloat)srcRaster->nOffsetX / parActualWidth;
+    yorig = (GLfloat)srcRaster->nOffsetY / parActualHeight;
+    xdelta = (GLfloat)srcRaster->width / parActualWidth;
+    ydelta = (GLfloat)srcRaster->height / parActualHeight;
 
     dstRaster = CurrRasterTarget;
 
-    xorig = (RwReal)srcRaster->nOffsetX / parActualWidth;
-    yorig = (RwReal)srcRaster->nOffsetY / parActualHeight;
-    xdelta = (RwReal)srcRaster->width / parActualWidth;
-    ydelta = (RwReal)srcRaster->height / parActualHeight;
-
-    blitx = (RwReal)dstRect->x / (RwReal)dstRaster->width;
-    blitx = blitx + blitx - 1.0f;
-    blity = (RwReal)dstRect->y / (RwReal)dstRaster->height;
-    blity = blity + blity - 1.0f;
+    blitx = (GLfloat)dstRect->x / (GLfloat)dstRaster->width * 2.0f - 1.0f;
+    blity = -((GLfloat)dstRect->y / (GLfloat)dstRaster->height * 2.0f - 1.0f);
 
     if (scaled)
     {
-        blitw = (RwReal)(dstRect->w * 2) / (RwReal)dstRaster->width;
-        blith = -(RwReal)(dstRect->h * 2) / (RwReal)dstRaster->height;
+        blitw = (GLfloat)(dstRect->w * 2) / (GLfloat)dstRaster->width;
+        blith = -(GLfloat)(dstRect->h * 2) / (GLfloat)dstRaster->height;
     }
     else
     {
-        blitw = (RwReal)(srcRaster->width * 2) / (RwReal)dstRaster->width;
-        blith = -(RwReal)(srcRaster->height * 2) / (RwReal)dstRaster->height;
+        blitw = (GLfloat)(srcRaster->width * 2) / (GLfloat)dstRaster->width;
+        blith = -(GLfloat)(srcRaster->height * 2) / (GLfloat)dstRaster->height;
     }
 
     emu_glMatrixMode(GL_PROJECTION);
@@ -245,9 +229,10 @@ static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstR
     emu_glMatrixMode(GL_MODELVIEW);
     emu_glLoadIdentity();
 
+    rasExt = RASTEREXTFROMRASTER(srcRasParent);
     emu_glEnable(GL_TEXTURE_2D);
 
-    RASTEREXTFROMRASTER(srcRasParent)->tex->Select(0);
+    rasExt->tex->Select(0);
 
     renderQueue->QueueCommand(rqEnableDepthWrite);
     {
@@ -291,16 +276,16 @@ static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstR
     emu_glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
     emu_glTexCoord2f(xorig, yorig);
-    emu_glVertex2f(blitx, -blity);
+    emu_glVertex2f(blitx, blity);
 
     emu_glTexCoord2f(xorig, yorig + ydelta);
-    emu_glVertex2f(blitx, blith - blity);
+    emu_glVertex2f(blitx, blity + blith);
 
     emu_glTexCoord2f(xorig + xdelta, yorig + ydelta);
-    emu_glVertex2f(blitx + blitw, blith - blity);
+    emu_glVertex2f(blitx + blitw, blity + blith);
 
     emu_glTexCoord2f(xorig + xdelta, yorig);
-    emu_glVertex2f(blitx + blitw, -blity);
+    emu_glVertex2f(blitx + blitw, blity);
 
     emu_glEnd();
 
@@ -338,14 +323,14 @@ static RwBool OpenGLRasterRenderFunc(RwRaster *srcRaster, RwRect *dstRect, RwBoo
     case rwRASTERTYPECAMERA:
         switch (srcRaster->cType)
         {
+        case rwRASTERTYPECAMERA:
+            success = OpenGLLockAndCopyRasters(srcRaster, dstRect, scaled, ignoreAlpha);
+            break;
+
         case rwRASTERTYPENORMAL:
         case rwRASTERTYPETEXTURE:
         case rwRASTERTYPECAMERATEXTURE:
             success = OpenGLRasterRenderAsTexturedQuad(srcRaster, dstRect, scaled, ignoreAlpha);
-            break;
-
-        case rwRASTERTYPECAMERA:
-            success = OpenGLLockAndCopyRasters(srcRaster, dstRect, scaled, ignoreAlpha);
             break;
 
         default:
@@ -471,33 +456,40 @@ RwBool _rwOpenGLRasterClearRect(void *inOut, void *rectangle, RwInt32 value)
             RwInt32 y;
             RwUInt32 stride = raster->stride;
 
-            if ((format & rwRASTERFORMATPIXELFORMATMASK) == rwRASTERFORMAT888)
+            rasterData += rect.y * stride;
+
+            switch (format & rwRASTERFORMATPIXELFORMATMASK)
             {
+            case rwRASTERFORMAT888:
                 for (y = 0; y < rect.h; y++)
                 {
                     for (x = rect.x; x < rect.x + rect.w; x++)
                     {
-                        rasterData[(rect.y + y) * stride + x * 3 + 0] = (RwUInt8)(value >> 24);
-                        rasterData[(rect.y + y) * stride + x * 3 + 1] = (RwUInt8)(value >> 16);
-                        rasterData[(rect.y + y) * stride + x * 3 + 2] = (RwUInt8)(value >> 8);
+                        rasterData[x * 3 + 0] = (RwUInt8)(value >> 24);
+                        rasterData[x * 3 + 1] = (RwUInt8)(value >> 16);
+                        rasterData[x * 3 + 2] = (RwUInt8)(value >> 8);
                     }
+
+                    rasterData += stride;
                 }
-            }
-            else if ((format & rwRASTERFORMATPIXELFORMATMASK) == rwRASTERFORMAT8888)
-            {
+                break;
+
+            case rwRASTERFORMAT8888:
                 for (y = 0; y < rect.h; y++)
                 {
                     for (x = rect.x; x < rect.x + rect.w; x++)
                     {
-                        rasterData[(rect.y + y) * stride + x * 4 + 0] = (RwUInt8)(value >> 24);
-                        rasterData[(rect.y + y) * stride + x * 4 + 1] = (RwUInt8)(value >> 16);
-                        rasterData[(rect.y + y) * stride + x * 4 + 2] = (RwUInt8)(value >> 8);
-                        rasterData[(rect.y + y) * stride + x * 4 + 3] = (RwUInt8)(value);
+                        rasterData[x * 4 + 0] = (RwUInt8)(value >> 24);
+                        rasterData[x * 4 + 1] = (RwUInt8)(value >> 16);
+                        rasterData[x * 4 + 2] = (RwUInt8)(value >> 8);
+                        rasterData[x * 4 + 3] = (RwUInt8)(value);
                     }
+
+                    rasterData += stride;
                 }
-            }
-            else
-            {
+                break;
+
+            default:
                 RwRasterUnlock(raster);
                 return FALSE;
             }

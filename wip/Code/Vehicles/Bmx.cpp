@@ -1,4 +1,9 @@
-// Doesn't match yet. Of the 36 functions written, 33 match; ProcessAI isn't written yet.
+// Doesn't match yet. All 37 functions are written; 33 match.
+// - ProcessAI is 12 bytes longer: the lean-back force (lines 220-223) is computed in each branch of the model test in
+//   the original and only tail-merged by the code generator (from the add on, at line 0), where SimplifyCFG sinks ours
+//   into two selects before inlining; every spelling tried (one expression per branch, the gas factor alone, *=,
+//   operand orders) sinks the same. The original's jump table also covers status 9 (to the end of the switch), which
+//   an empty case doesn't keep.
 // - ProcessBunnyHop is 4 bytes longer: the original places the blend-out when the rider isn't the player (the
 //   else of the status test) right after the head and doesn't merge the inactive path's pAnimHop test with the
 //   disabled-controls path's; else/early-return shapes and a negated activity test didn't change ours.
@@ -25,6 +30,10 @@
 #include "../FrontEnd/WidgetHelpText.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PlayerPed.h"
+#include "../Control/carai.h"
+#include "../Control/carctrl.h"
+#include "../Core/Physical.h"
+#include <math.h>
 
 float BMX_SPRINT_LEANSTART = PI / 2.0f;
 float BMX_SPRINT_LEANMULT = 0.3f;
@@ -142,6 +151,291 @@ void CBmx::ProcessControl()
             m_fSprintLeanAngle *= 0.95f;
         }
     }
+}
+
+bool CBmx::ProcessAI(uint32 &nProcContFlags)
+{
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+
+    AutoPilot.SlowingDownForCar = false;
+    AutoPilot.SlowingDownForPed = false;
+
+    m_bIsFreewheeling = false;
+
+    switch (GetStatus())
+    {
+    case STATUS_PLAYER:
+        nProcContFlags += 2;
+        m_nBikeFlags.bGettingPickedUp = false;
+
+        if (pDriver && pDriver->IsPlayer())
+        {
+            ProcessControlInputs(pDriver->GetPedType());
+
+            CPad *pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+            CPlayerPed *pPlayerPed = (CPlayerPed *)pDriver;
+
+            float fLeanForce;
+            if (RideAnimData.m_fLeanFwd < 0.0f)
+            {
+                m_vecCOM.y = pHandling->CentreOfMass.y + RideAnimData.m_fLeanFwd * pBikeHandling->fLeanBakCOMMult;
+
+                if ((GetBrakePedal() == 0.0f && !GetIsHandbrakeOn()) || nNoOfContactWheels == 0)
+                {
+                    if (GetModelIndex() == 468)
+                        fLeanForce = (0.3f + 0.7f * GetGasPedal()) * RideAnimData.m_fLeanFwd * m_fTurnMass *
+                                     pBikeHandling->fLeanBakForceMult * CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+                    else
+                        fLeanForce = (0.5f + 0.5f * GetGasPedal()) * RideAnimData.m_fLeanFwd * m_fTurnMass *
+                                     pBikeHandling->fLeanBakForceMult * CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+
+                    ApplyTurnForce(-fLeanForce * CTimer::GetTimeStep() * GetMatrix().GetUp(),
+                                   m_vecCOM + GetMatrix().GetForward());
+                }
+            }
+            else
+            {
+                m_vecCOM.y = pHandling->CentreOfMass.y + RideAnimData.m_fLeanFwd * pBikeHandling->fLeanFwdCOMMult;
+
+                if (GetBrakePedal() < 0.0f || nNoOfContactWheels == 0)
+                {
+                    fLeanForce = RideAnimData.m_fLeanFwd * m_fTurnMass * pBikeHandling->fLeanFwdForceMult *
+                                 CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+                    ApplyTurnForce(-fLeanForce * CTimer::GetTimeStep() * GetMatrix().GetUp(),
+                                   m_vecCOM + GetMatrix().GetForward());
+                }
+            }
+
+            PruneReferences();
+
+            if (GetStatus() == STATUS_PLAYER)
+                DoDriveByShootings();
+
+            DoSoftGroundResistance(nProcContFlags);
+
+            if (m_aWheelRatios[0] == 1.0f && m_aWheelRatios[1] == 1.0f && m_aWheelRatios[2] == 1.0f &&
+                m_aWheelRatios[3] == 1.0f)
+            {
+                float fZRotSpeed = DotProduct(m_vecTurnSpeed, GetMatrix().GetUp());
+                if ((fZRotSpeed < 0.04f && pPad->GetSteeringLeftRight() < 0) ||
+                    (fZRotSpeed > -0.04f && pPad->GetSteeringLeftRight() > 0))
+                    ApplyTurnForce(pPad->GetSteeringLeftRight() / 128.0f * CTimer::GetTimeStep() * 0.002f *
+                                       m_fTurnMass * GetMatrix().GetRight(),
+                                   GetMatrix().GetForward());
+            }
+
+            if (fHackedBunnyHopTimer == 0.0f)
+                ProcessBunnyHop();
+
+            if (fabsf(m_fSteerAngle) < 0.0001f)
+                m_fSteerAngle = 0.0f;
+
+            bool bSprint = false;
+            if (pPlayerPed->GetPadFromPlayer()->GetAccelerate() && m_fSteerAngle == 0.0f)
+                bSprint = true;
+
+            CAnimBlendAssociation *pAnimSprint =
+                RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_SPRINT);
+            if (pPlayerPed->ControlButtonSprint(SPRINT_ON_BMX) > 1.2f ||
+                (pPlayerPed->GetButtonSprintResults(SPRINT_ON_BMX) > 1.0f && pAnimSprint &&
+                 pAnimSprint->GetBlendAmount() > 0.5f))
+            {
+                m_nBikeFlags.bPlayerBoost = true;
+                m_fControlPedaling = pPlayerPed->GetPlayerData()->m_fSprintControlCounter;
+            }
+            else if (bSprint)
+            {
+                m_nBikeFlags.bPlayerBoost = true;
+                m_fControlPedaling = 5.0001f;
+            }
+            else
+            {
+                pPlayerPed->HandleSprintEnergy(false,
+                                               CMaths::Max(0.5f, 1.0f + 0.5f * (pPad->GetAccelerate() / -255.0f)));
+                if (pPlayerPed->GetButtonSprintResults(SPRINT_ON_BMX) > 0.0f)
+                {
+                    m_fControlPedaling = 4.9f;
+                    if (GetGasPedal() == 0.0f && GetBrakePedal() == 0.0f)
+                        SetGasPedal(1.0f);
+                }
+                else if (pPlayerPed->GetPlayerData()->m_fSprintEnergy < 0.0f)
+                {
+                    if (pPad->GetAccelerateJustDown())
+                        m_fControlPedaling = 4.9f;
+                    else
+                        m_fControlPedaling = CMaths::Max(0.0f, m_fControlPedaling - 0.4f);
+                }
+                else
+                    m_fControlPedaling = 0.0f;
+            }
+
+            CStats::UpdateStatsWhenCycling(m_nBikeFlags.bPlayerBoost, this);
+
+            if (BombOnBoard == 1 || BombOnBoard == 2)
+            {
+                if (CPad::GetPad(0)->UseBomb())
+                    ActivateBomb();
+            }
+        }
+        break;
+    case STATUS_PLAYER_PLAYBACKFROMBUFFER:
+        nProcContFlags += 2;
+        break;
+    case STATUS_SIMPLE:
+        CCarAI::UpdateCarAI(this);
+        CPhysical::ProcessControl();
+        CCarCtrl::UpdateCarOnRails(this);
+
+        nNoOfContactWheels = 2;
+        m_nDriveWheelsOnGroundLastFrame = m_nDriveWheelsOnGround;
+        m_nDriveWheelsOnGround = 2;
+
+        pHandling->Transmission.CalculateGearForSimpleCar(AutoPilot.ActualSpeed / 50.0f, m_nCurrentGear);
+
+        m_aWheelPitchAngles[0] +=
+            ProcessWheelRotation(WS_ROLLING, GetMatrix().GetForward(), m_vecMoveSpeed, 0.5f * pModelInfo->m_wheelScale);
+        m_aWheelPitchAngles[1] += ProcessWheelRotation(WS_ROLLING, GetMatrix().GetForward(), m_vecMoveSpeed,
+                                                       0.5f * pModelInfo->m_wheelScaleRear);
+
+        PlayHornIfNecessary();
+        ReduceHornCounter();
+        m_nVehicleFlags.bVehicleColProcessed = false;
+        m_nVehicleFlags.bAudioChangingGear = false;
+        m_nBikeFlags.bWheelieForCamera = false;
+        m_fControlPedaling = 0.0f;
+        break;
+    case STATUS_PHYSICS:
+        CCarAI::UpdateCarAI(this);
+        CCarCtrl::SteerAICarWithPhysics(this);
+        PlayHornIfNecessary();
+        nProcContFlags += 2;
+        m_nBikeFlags.bWheelieForCamera = false;
+
+        if (m_nVehicleFlags.bIsBeingCarJacked)
+        {
+            SetGasPedal(0.0f);
+            SetBrakePedal(1.0f);
+            SetIsHandbrakeOn(true);
+        }
+        else
+            m_nBikeFlags.bGettingPickedUp = false;
+
+        if (m_fControlPedaling > 0.0f)
+        {
+            if (m_fControlPedaling > 5.0f)
+                m_fControlPedaling -= CTimer::GetTimeStep() * 0.02f;
+            else if (m_nVehicleFlags.bUseCarCheats)
+                m_fControlPedaling -= CTimer::GetTimeStep() * 0.02f;
+            else
+                m_fControlPedaling -= CTimer::GetTimeStep() * 0.01f;
+
+            if (m_fControlPedaling < 0.0f)
+                m_fControlPedaling = 0.0f;
+        }
+        break;
+    case STATUS_ABANDONED:
+        SetBrakePedal(0.0f);
+        if (m_vecMoveSpeed.MagnitudeSqr() < 0.01f || m_nBikeFlags.bOnSideStand)
+            SetIsHandbrakeOn(true);
+        else
+            SetIsHandbrakeOn(false);
+
+        SetGasPedal(0.0f);
+        m_cHorn = 0;
+
+        if ((pDriver || pPassengers[0] || m_nVehicleFlags.bIsBeingCarJacked) && !m_nBikeFlags.bOnSideStand)
+            nProcContFlags += 2;
+
+        RideAnimData.m_fAnimLeanLeft = 0.0f;
+        RideAnimData.m_fAnimLeanFwd = 0.0f;
+        m_nBikeFlags.bWheelieForCamera = false;
+        m_fControlPedaling = 0.0f;
+
+        if (m_nVehicleFlags.bIsBeingCarJacked)
+        {
+            SetGasPedal(0.0f);
+            SetBrakePedal(1.0f);
+            SetIsHandbrakeOn(true);
+        }
+        break;
+    case STATUS_PLAYER_REMOTE:
+        if (m_vecMoveSpeed.MagnitudeSqr() < 0.01f)
+        {
+            SetBrakePedal(1.0f);
+            SetIsHandbrakeOn(true);
+        }
+        else
+        {
+            SetBrakePedal(0.0f);
+            SetIsHandbrakeOn(false);
+        }
+        SetSteerAngle(0.0f);
+        SetGasPedal(0.0f);
+        m_cHorn = 0;
+        nProcContFlags += 2;
+        m_nBikeFlags.bWheelieForCamera = false;
+        m_fControlPedaling = 0.0f;
+        break;
+    case STATUS_PLAYER_DISABLED:  // in the original's jump table (to the end of the switch); dropped from ours
+        break;
+    case STATUS_WRECKED:
+        SetBrakePedal(0.05f);
+        SetIsHandbrakeOn(true);
+        SetSteerAngle(0.0f);
+        SetGasPedal(0.0f);
+        m_cHorn = 0;
+        m_nBikeFlags.bWheelieForCamera = false;
+        m_fControlPedaling = 0.0f;
+
+        RideAnimData.m_fAnimLeanLeft = 0.0f;
+        RideAnimData.m_fAnimLeanFwd = 0.0f;
+        break;
+    }
+
+    CAnimBlendAssociation *pAnimLean = NULL;
+    CAnimBlendAssociation *pAnimDriveBy = NULL;
+
+    if (pDriver)
+    {
+        pAnimLean = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_LEANF);
+        if (!pAnimLean || pAnimLean->GetBlendAmount() < 0.5f)
+            pAnimLean = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_LEANB);
+
+        pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_DRIVEBY_LHS);
+        if (!pAnimDriveBy || pAnimDriveBy->GetBlendAmount() < 0.5f)
+            pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_DRIVEBY_RHS);
+        if (!pAnimDriveBy || pAnimDriveBy->GetBlendAmount() < 0.5f)
+            pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_DRIVEBY_FORWARD);
+    }
+
+    if ((pAnimLean && pAnimLean->GetBlendAmount() > 0.5f) || (pAnimDriveBy && pAnimDriveBy->GetBlendAmount() > 0.5f))
+    {
+        SetGasPedal(0.0f);
+
+        if (!GetIsHandbrakeOn() && (m_aWheelRatios[0] < 1.0f || m_aWheelRatios[1] < 1.0f || m_aWheelRatios[2] < 1.0f ||
+                                    m_aWheelRatios[3] < 1.0f))
+            m_bIsFreewheeling = true;
+    }
+    else if (m_fControlPedaling > 5.0f && (m_aWheelRatios[2] < 1.0f || m_aWheelRatios[3] < 1.0f))
+    {
+        float fBoostPercentage =
+            DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()) / pHandling->Transmission.m_fMaxFlatVelocity * -1.5f +
+            2.4f;
+        if (fBoostPercentage > 2.0f)
+            fBoostPercentage = 2.0f;
+        else if (fBoostPercentage < 0.0f)
+            fBoostPercentage = 0.0f;
+
+        if (GetStatus() == STATUS_PLAYER)
+            fBoostPercentage *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BMX_SPRINT_SPEED);
+        else if (m_nVehicleFlags.bUseCarCheats)
+            fBoostPercentage *= 1.25f;
+
+        ApplyMoveForce(CTimer::GetTimeStep() * (fBoostPercentage * 0.25f * m_fMass * 0.008f) *
+                       GetMatrix().GetForward());
+    }
+
+    return true;
 }
 
 void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)

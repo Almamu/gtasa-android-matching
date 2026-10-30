@@ -137,6 +137,7 @@ public:
 CMatrix Invert(const CMatrix &m);
 CMatrix &Invert(const CMatrix &m, CMatrix &output);
 CMatrix operator*(const CMatrix &m1, const CMatrix &m2);
+CVector operator*(const CMatrix &m, const CVector &v);
 CMatrix operator+(const CMatrix &m1, const CMatrix &m2);
 
 inline CMatrix &CMatrix::operator*=(const CMatrix &m)

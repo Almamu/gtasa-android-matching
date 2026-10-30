@@ -215,13 +215,20 @@ class Object:
                         name = self.elf.get_section(sym["st_shndx"]).name
                     out[r["r_offset"]] = name
 
-    def function(self, name):
+    def symbol(self, name):
         for sym in self.symtab.iter_symbols():
             if sym.name == name and sym["st_info"]["type"] == "STT_FUNC" and sym["st_size"] and \
                     isinstance(sym["st_shndx"], int):
-                break
-        else:
-            raise KeyError(f"{name}: not in the object")
+                return sym
+        raise KeyError(f"{name}: not in the object")
+
+    def reader(self, name):
+        """read(offset, size) over the section holding function `name` (offsets as in its items)."""
+        data = self.elf.get_section(self.symbol(name)["st_shndx"]).data()
+        return lambda a, n: data[a:a + n]
+
+    def function(self, name):
+        sym = self.symbol(name)
         shndx = sym["st_shndx"]
         data = self.elf.get_section(shndx).data()
         start, size = sym["st_value"] & ~1, sym["st_size"]
@@ -233,6 +240,7 @@ class Object:
             for o in range(it.addr, it.addr + it.size):
                 if o in rel:
                     it.note = rel[o]
+                    it.target = None  # a relocated call or branch: its encoded target means nothing yet
                     break
             m = PCLDR.match(it.op_str)
             if not it.note and it.mnemonic.startswith("ldr") and m:  # the literal it loads names a symbol

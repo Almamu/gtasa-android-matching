@@ -3,6 +3,9 @@
 // their source order, the error codes returned) follows the original; what's left is code shape: the
 // cluster-of-interest search keeps a scaled index and a separate counter in the original, and
 // _PropDownElimPath keeps the output index in r11 across the recursive call.
+// _PropDownElimPath (2026-10-30): the original's _IoSpecSearch4Cluster loop keeps a 4*i induction variable (the
+// address is (4i)*3, and 4n is reused for outputClusters[n]) and has no n == numClustersOfInterest compare; a
+// break-and-return-i form, a ternary or if/else in either polarity, and a pointer to the chosen entry didn't help.
 #include "p2core.h"
 #include "p2define.h"
 #include "p2resort.h"
