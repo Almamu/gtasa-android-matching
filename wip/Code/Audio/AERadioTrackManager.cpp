@@ -1,22 +1,16 @@
-// Work in progress: every function is drafted and the unit's .text order is the original's; 29 of the 42 match
-// (CheckForMissionStatsChanges, QueueUpTracksForStation, ChooseTracksForStation, CheckForTrackConcatenation,
-// StopRadio, UpdateRadioVolumes and the rest). Left:
+// Work in progress: every function is drafted and the unit's .text order is the original's; 37 of the 42 match.
+// Left:
 // - The original's size, block layout or registers only: Service (the PlayTime == -8 test's blocks are laid out the
 //   other way round, and its jump tables follow), Reset (the history pointers' registers, two strd scheduled around a
-//   GOT load), DisplayRadioStationName (one vadd's operands swapped) and ChooseDJBanterIndex (only its tail call to
-//   ChooseDJBanterIndexFromList, whose offset follows ChooseTalkRadioShow's size).
+//   GOT load) and DisplayRadioStationName (one vadd's operands swapped; writing the sum the other way round doesn't
+//   change it, so InstCombine sees something else there).
 // - TrackRadioStation: 1432 bytes against 1436; the shared "return false" block sits after the hours test in the
 //   original and after the last elapsed-time test in ours.
-// - StartRadio(Int8, Int8, float, Bool8): 448 bytes against 420. The original stores StationID, BassSetting and
-//   BassFactor in both branches (jump threading on the Station > RS_MP3 test) and addresses them from
-//   &m_RequestedSettings.StationID with narrow stores; ours keeps one copy. Until it shrinks, it isn't inlined into
-//   CheckForStationRetuneDuringPause (232 bytes against 432), which the original does.
-// - ChooseMusicTrackIndex (328 against 360), ChooseIdentIndex (368 against 380), ChooseAdvertIndex (588 against 572),
-//   ChooseDJBanterIndexFromList (340 against 324) and ChooseTalkRadioShow (1568 against 1580; its show list matches):
-//   the original keeps the "track OK" flag in a register compared with 1 before the inlined IsRemovedTrack chain (in
-//   FromList the flag is even left unset on one path); ours jump-threads it, and the loops are laid out differently.
-//   Neither a while loop with the flag initialised false nor comparisons with TRUE kept the flag.
-// - CheckForStationRetune: 544 against 532, not compared in detail.
+// - CheckForStationRetune: 540 against 532. Everything else lines up; the script/next/last retune blocks differ. The
+//   original keeps each block's stores in source order (Previous, Pending, then DisplayNewStationName, LastRetuneTime,
+//   RetuneStartedThisFrame) and tail-merges the last three across all three blocks (line 0) and the Pending store
+//   across next/last; ours schedules the DisplayNewStationName store first, so less is merged. IR-level sinking
+//   (SimplifyCFG) doesn't apply: it needs at most one conditional predecessor, and the outer if adds more.
 #include "AERadioTrackManager.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -504,7 +498,8 @@ void CAERadioTrackManager::ResetStatistics()
 
 void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting, float BassFactor, Bool8 bSkipTrack)
 {
-    Station = MIN(Station, RS_OFF);
+    if (Station > RS_OFF)
+        Station = RS_OFF;
 
     if (CTimer::m_UserPause || CTimer::m_CodePause)
     {
@@ -515,10 +510,8 @@ void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting, float Bass
             return;
         }
     }
-    else if (IsRadioOn())
-        return;
 
-    if (Station <= RS_MP3 && AudioEngine.IsAmbienceTrackActive())
+    if (Station != RS_OFF && AudioEngine.IsAmbienceTrackActive())
     {
         if (!(CTimer::m_UserPause || CTimer::m_CodePause) && AudioEngine.DoesAmbienceTrackOverrideRadio())
         {
@@ -532,7 +525,7 @@ void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting, float Bass
     m_RequestedSettings.BassSetting = BassSetting;
     m_RequestedSettings.BassFactor = BassFactor;
 
-    if (Station > RS_MP3)
+    if (Station == RS_OFF)
     {
         for (Int32 i = 0; i < 5; i++)
         {
@@ -1304,12 +1297,16 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
 
 void CAERadioTrackManager::CheckForStationRetune()
 {
+    Int8 Station;
+    UInt32 CurrentTimeMs, PlayStartDelayTimeMs;
+
     if (m_ActiveSettings.StationID == RS_POLICE_BAND)
         return;
 
     m_bRetuneStartedThisFrame = false;
 
-    if ((m_nRadioStatus < RADIO_STOPPING || m_bStationChangePending || m_nRetunesPending || m_nPreviousRetunesPending ||
+    if ((m_nRadioStatus == RADIO_STARTING || m_nRadioStatus == RADIO_WAITING_TO_PLAY ||
+         m_nRadioStatus == RADIO_PLAYING || m_bStationChangePending || m_nRetunesPending || m_nPreviousRetunesPending ||
          m_ActiveSettings.StationID == RS_OFF) &&
         !AudioEngine.GetCutsceneTrackStatus() && IsVehicleRadioActive())
     {
@@ -1347,7 +1344,7 @@ void CAERadioTrackManager::CheckForStationRetune()
 
     if (m_nRetunesPending || m_nPreviousRetunesPending)
     {
-        Int8 Station = m_RequestedSettings.StationID + m_nRetunesPending;
+        Station = m_RequestedSettings.StationID + m_nRetunesPending;
         if (Station < 1)
             Station += RS_OFF;
         else if (Station > RS_OFF)
@@ -1355,10 +1352,10 @@ void CAERadioTrackManager::CheckForStationRetune()
 
         if (Station == RS_MP3)
         {
-            if (m_nRetunesPending < 1)
-                Station--;
-            else
+            if (m_nRetunesPending > 0)
                 Station++;
+            else
+                Station--;
         }
 
         if (Station == RS_OFF)
@@ -1366,7 +1363,7 @@ void CAERadioTrackManager::CheckForStationRetune()
             StopRadio(NULL, false);
             AudioEngine.ReportFrontendAudioEvent(38, 0.0f, 1.0f);
             AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
-            StartRadio(RS_OFF, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
+            StartRadio(Station, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
             m_nRetunesPending = 0;
             m_nPreviousRetunesPending = 0;
         }
@@ -1377,11 +1374,16 @@ void CAERadioTrackManager::CheckForStationRetune()
                 AudioEngine.ReportFrontendAudioEvent(37, 0.0f, 1.0f);
                 m_ActiveSettings.StationID = -1;
             }
-            StopRadio(NULL, false);
+            else
+                StopRadio(NULL, false);
             AudioEngine.ReportFrontendAudioEvent(34, 0.0f, 1.0f);
-            if (CTimer::GetTimeInMilliseconds() > m_nLastRetuneTimeMs + 1500 &&
-                CTimer::GetTimeInMilliseconds() >
-                    m_nLastPlayStartTimeMs + (TheCamera.GetAverageCameraSpeed() > 0.9f ? 4000 : 2000))
+            CurrentTimeMs = CTimer::GetTimeInMilliseconds();
+            if (TheCamera.GetAverageCameraSpeed() > 0.9f)
+                PlayStartDelayTimeMs = 4000;
+            else
+                PlayStartDelayTimeMs = 2000;
+            if (CurrentTimeMs > m_nLastRetuneTimeMs + 1500 &&
+                CurrentTimeMs > m_nLastPlayStartTimeMs + PlayStartDelayTimeMs)
             {
                 StartRadio(Station, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
                 m_nRetunesPending = 0;
@@ -1410,7 +1412,8 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
             AudioEngine.ReportFrontendAudioEvent(37, 0.0f, 1.0f);
             m_ActiveSettings.StationID = -1;
         }
-        AudioEngine.StopRadio(NULL, true);
+        else
+            AudioEngine.StopRadio(NULL, true);
         AudioEngine.ReportFrontendAudioEvent(34, 0.0f, 1.0f);
         if (CTimer::GetCurrentTimeInPauseMode() > m_nRetuneTimeMs + 700)
         {
@@ -1815,38 +1818,42 @@ void CAERadioTrackManager::CheckForTrackConcatenation()
 
 Int8 CAERadioTrackManager::ChooseMusicTrackIndex(Int8 Station)
 {
+    Bool8 bDuplicateTrack;
+    int DuplicateCheckCount = 0;
+    Int8 i, MusicTrackIndex;
+
     if (Station == RS_TALK)
         return ChooseTalkRadioShow();
 
-    Int8 Index;
-    Bool8 bTrackOK;
-    Int32 nTries = 0;
     do
     {
-        Index = CAEAudioUtility::GetRandomNumberInRange(0, gRadioNumMusicTracksPerStation[Station] - 1);
-        bTrackOK = true;
-        if (nTries++ < gRadioNumMusicTracksPerStation[Station] && gRadioNumMusicTracksPerStation[Station] >= 3)
+        MusicTrackIndex = CAEAudioUtility::GetRandomNumberInRange(0, gRadioNumMusicTracksPerStation[Station] - 1);
+        bDuplicateTrack = FALSE;
+        if (DuplicateCheckCount++ < gRadioNumMusicTracksPerStation[Station] &&
+            gRadioNumMusicTracksPerStation[Station] >= 3)
         {
-            for (Int8 i = 0; i < MIN(20, gRadioNumMusicTracksPerStation[Station] - 2); i++)
+            for (i = 0; i < MIN(20, gRadioNumMusicTracksPerStation[Station] - 2); i++)
             {
-                if (m_nMusicTrackIndexHistory[Station][i] == Index)
+                if (MusicTrackIndex == m_nMusicTrackIndexHistory[Station][i])
                 {
-                    bTrackOK = false;
+                    bDuplicateTrack = TRUE;
                     break;
                 }
             }
         }
-    } while (!bTrackOK || IsRemovedTrack(gRadioMusicTracks[Station][Index]));
+        if (IsRemovedTrack(gRadioMusicTracks[Station][MusicTrackIndex]))
+            bDuplicateTrack = TRUE;
+    } while (bDuplicateTrack);
 
-    return Index;
+    return MusicTrackIndex;
 }
 
 Int8 CAERadioTrackManager::ChooseTalkRadioShow()
 {
-    Int8 AvailableShows[NUM_TALK_SHOWS];
-    Int8 nShows = 0;
+    Bool8 bDuplicateTrack;
+    Int8 AvailableShows[NUM_TALK_SHOWS], i, nShows = 0, Index;
 
-    for (Int32 i = 0; i < NUM_TALK_SHOWS; i++)
+    for (i = 0; i < NUM_TALK_SHOWS; i++)
         AvailableShows[i] = -1;
 
     if (CStats::GetStatValue(310) && !CStats::GetStatValue(311))
@@ -1921,97 +1928,101 @@ Int8 CAERadioTrackManager::ChooseTalkRadioShow()
     else if (CStats::GetStatValue(181) == 4.0f)
         AvailableShows[nShows++] = TALK_SHOW_NEWS_11;
 
-    // the original picks the history length with the number of shows as a station index, and checks the show
-    // index itself with IsRemovedTrack
-    Int8 Index;
-    Bool8 bTrackOK;
-    Int32 nTries = 0;
+    int nTries = 0;
     do
     {
         Index = AvailableShows[CAEAudioUtility::GetRandomNumberInRange(0, nShows - 1)];
-        bTrackOK = true;
+        bDuplicateTrack = FALSE;
         if (nTries++ < gRadioNumMusicTracksPerStation[nShows] && nShows >= 2)
         {
-            for (Int8 i = 0; i < nShows - 1; i++)
+            for (i = 0; i < nShows - 1; i++)
             {
-                if (m_nMusicTrackIndexHistory[RS_TALK][i] == Index)
+                if (Index == m_nMusicTrackIndexHistory[RS_TALK][i])
                 {
-                    bTrackOK = false;
+                    bDuplicateTrack = TRUE;
                     break;
                 }
             }
         }
-    } while (!bTrackOK || IsRemovedTrack(Index));
+        if (IsRemovedTrack(Index))
+            bDuplicateTrack = TRUE;
+    } while (bDuplicateTrack);
 
     return Index;
 }
 
 Int32 CAERadioTrackManager::ChooseIdentIndex(Int8 Station)
 {
+    Bool8 bDuplicateTrack;
+    Int32 IdentIndex = -1, i;
+    int DuplicateCheckCount = 0;
+
     if (gRadioIdents[Station][0] == 1922)
         return -1;
 
-    Int32 Index;
-    Bool8 bTrackOK;
-    Int32 nTries = 0;
     do
     {
         do
         {
-            Index = CAEAudioUtility::GetRandomNumberInRange(gRadioIdents[Station][0], gRadioIdents[Station][1]);
-        } while (Station == RS_MODERN_HIP_HOP && Index == 1100 && CStats::GetStatValue(338) == 0.0f);
+            IdentIndex = CAEAudioUtility::GetRandomNumberInRange(gRadioIdents[Station][0], gRadioIdents[Station][1]);
+        } while (Station == RS_MODERN_HIP_HOP && IdentIndex == 1100 && CStats::GetStatValue(338) == 0.0f);
 
-        bTrackOK = true;
-        if (nTries++ < gRadioIdents[Station][1] - gRadioIdents[Station][0] &&
+        bDuplicateTrack = FALSE;
+        if (DuplicateCheckCount++ < gRadioIdents[Station][1] - gRadioIdents[Station][0] &&
             gRadioIdents[Station][1] - gRadioIdents[Station][0] >= 2)
         {
-            for (Int32 i = 0; i < MIN(8, gRadioIdents[Station][1] - gRadioIdents[Station][0] - 1); i++)
+            for (i = 0; i < MIN(8, gRadioIdents[Station][1] - gRadioIdents[Station][0] - 1); i++)
             {
-                if (m_nIdentIndexHistory[Station][i] == Index)
+                if (IdentIndex == m_nIdentIndexHistory[Station][i])
                 {
-                    bTrackOK = false;
+                    bDuplicateTrack = TRUE;
                     break;
                 }
             }
         }
-    } while (!bTrackOK || IsRemovedTrack(Index));
+        if (IsRemovedTrack(IdentIndex))
+            bDuplicateTrack = TRUE;
+    } while (bDuplicateTrack);
 
-    return Index;
+    return IdentIndex;
 }
 
 Int32 CAERadioTrackManager::ChooseAdvertIndex(Int8 Station)
 {
-    Int32 Index;
-    Bool8 bTrackOK;
-    Int32 nTries = 0;
+    Bool8 bDuplicateTrack;
+    Int32 AdvertIndex, i;
+    int DuplicateCheckCount = 0;
+
     do
     {
-        Index = CAEAudioUtility::GetRandomNumberInRange(gRadioAdverts[0], gRadioAdverts[1]);
+        AdvertIndex = CAEAudioUtility::GetRandomNumberInRange(gRadioAdverts[0], gRadioAdverts[1]);
 
-        bTrackOK = true;
-        for (Int32 i = 0; i < 23; i++)
+        bDuplicateTrack = FALSE;
+        for (i = 0; i < 23; i++)
         {
-            if (gnRadioStationRestrictedAdverts[Station][i] == Index)
+            if (AdvertIndex == gnRadioStationRestrictedAdverts[Station][i])
             {
-                bTrackOK = false;
+                bDuplicateTrack = TRUE;
                 break;
             }
         }
 
-        if (bTrackOK && nTries++ < 40)
+        if (!bDuplicateTrack && DuplicateCheckCount++ < 40)
         {
-            for (Int32 i = 0; i < 40; i++)
+            for (i = 0; i < 40; i++)
             {
-                if (m_nAdvertIndexHistory[Station][i] == Index)
+                if (AdvertIndex == m_nAdvertIndexHistory[Station][i])
                 {
-                    bTrackOK = false;
+                    bDuplicateTrack = TRUE;
                     break;
                 }
             }
         }
-    } while (!bTrackOK || IsRemovedTrack(Index));
+        if (IsRemovedTrack(AdvertIndex))
+            bDuplicateTrack = TRUE;
+    } while (bDuplicateTrack);
 
-    return Index;
+    return AdvertIndex;
 }
 
 Int32 CAERadioTrackManager::ChooseDJBanterIndex(Int8 Station)
@@ -2122,32 +2133,35 @@ Int32 CAERadioTrackManager::ChooseDJBanterIndex(Int8 Station)
 
 Int32 CAERadioTrackManager::ChooseDJBanterIndexFromList(Int8 Station, int (*DJBanterList)[2])
 {
+    Bool8 bDuplicateTrack = TRUE;
+    Int32 DJBanterIndex = -1, DJBanterOffsetIndex = 0, DJBanterStartOffset, NumDJBanterVariations, i;
+    int DuplicateCheckCount = 0;
+
     if (DJBanterList[Station][0] == 1922)
         return -1;
 
-    Int32 nRange = DJBanterList[Station][1] - DJBanterList[Station][0];
-    Int32 nStart = CAEAudioUtility::GetRandomNumberInRange(0, nRange);
+    NumDJBanterVariations = DJBanterList[Station][1] - DJBanterList[Station][0] + 1;
+    DJBanterStartOffset = CAEAudioUtility::GetRandomNumberInRange(0, NumDJBanterVariations - 1);
 
-    for (Int32 i = 0; i <= nRange; i++)
+    for (DJBanterOffsetIndex = 0; DJBanterOffsetIndex < NumDJBanterVariations; DJBanterOffsetIndex++)
     {
-        Int32 Index = (i + nStart) % (nRange + 1) + DJBanterList[Station][0];
-        Bool8 bTrackOK;
-        // the original reads gRadioDJBanterGN here whatever list it was given, and leaves bTrackOK unset when the
-        // history isn't checked
-        if (i < 15 && gRadioDJBanterGN[Station][1] - gRadioDJBanterGN[Station][0] >= 2)
+        DJBanterIndex = DJBanterList[Station][0] + (DJBanterOffsetIndex + DJBanterStartOffset) % NumDJBanterVariations;
+        bDuplicateTrack = FALSE;
+        if (DuplicateCheckCount++ < 15)
         {
-            bTrackOK = true;
-            for (Int32 j = 0; j < MIN(15, gRadioDJBanterGN[Station][1] - gRadioDJBanterGN[Station][0] - 1); j++)
+            for (i = 0; i < MIN(15, gRadioDJBanterGN[Station][1] - gRadioDJBanterGN[Station][0] - 1); i++)
             {
-                if (m_nDJBanterIndexHistory[Station][j] == Index)
+                if (DJBanterIndex == m_nDJBanterIndexHistory[Station][i])
                 {
-                    bTrackOK = false;
+                    bDuplicateTrack = TRUE;
                     break;
                 }
             }
         }
-        if (bTrackOK == true && !IsRemovedTrack(Index))
-            return Index;
+        if (IsRemovedTrack(DJBanterIndex))
+            bDuplicateTrack = TRUE;
+        if (!bDuplicateTrack)
+            return DJBanterIndex;
     }
 
     return -1;
