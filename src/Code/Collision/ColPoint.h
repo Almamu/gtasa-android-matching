@@ -48,6 +48,8 @@ class CColPoint
     friend class CWorld;
     // CPhysical reads m_vecPosition and m_dataA's piece type directly (no inlined accessor in its DWARF)
     friend class CPhysical;
+    // CPopulation::AddToPopulation reads m_vecPosition directly (no inlined accessor in its DWARF)
+    friend class CPopulation;
     // CVehicle reads m_vecPosition and m_dataB's surface type directly (MakeDirty, AddWheelDirtAndWater)
     friend class CVehicle;
     // CCarCtrl::DragCarToPoint reads m_vecPosition directly (no inlined accessor in its DWARF)

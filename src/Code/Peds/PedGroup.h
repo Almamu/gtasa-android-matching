@@ -317,10 +317,7 @@ public:
     ~CPedGroupPlacer() {}
     bool PlaceGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
                     const int iDefaultTaskAllocatorType) const;
-    static int ComputeRandomisedGangSize()
-    {
-        return ms_minGangSize + (int)(CGeneral::GetRandomNumber16() / 65536.0f * (ms_maxGangSize - ms_minGangSize));
-    }
+    static int ComputeRandomisedGangSize() { return CGeneral::GetRandomNumberInRange(ms_minGangSize, ms_maxGangSize); }
 private:
     bool PlaceFormationGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
                              const int iDefaultTaskAllocatorType) const;
