@@ -1,19 +1,3 @@
-// Not matching yet (chunk #89): all 72 functions and the static initializer are drafted; 63 functions match. Left:
-// - CGarage::Update: 228 bytes short, otherwise aligned case for case. Of the original's five
-//   CGarages::FindSafeHouseIndexForGarageType copies, the three with an inlined DIE (call lines 2476, 2493, 2494)
-//   are lookup tables as ours are; only the ones at 2305 (StoreAndRemoveCarsForThisHideOut after the door closes)
-//   and 2344 (RestoreCarsForThisHideOut) stay jump tables (tbh, "movs r0, #N" per case), with no inlined DIE and the
-//   caller's line on the switch. What makes those two different is unconfirmed; ruled out: the callee body's form,
-//   a ?: chain, identical if/else arms, sinking (docs/journal/2026-10-28-0507-switch-lookup-tables.md)
-// - only a call's encoding differs (bl vs. blx/b.w to the final address), which should settle once the unit links:
-//   CGarage::IsPlayerEntirelyInsideGarage, CGarages::IsThisCarWithinGarageArea, CGarages::Update
-// - CGarage::ThrowCarsNearDoorOutOfGarage: 20 bytes long; the original spills pool and i to the stack and keeps the
-//   move-speed pointers in registers, ours does the reverse
-// - StoreAndRemoveCarsForThisHideOut and ...ImpoundingGarage (same body): 8 bytes long; ours tests C < MaxNumStored
-//   together with the sphere check before the created-by check, the original after it, and spills differently
-// - TidyUpGarageClose: same size; the original tests IsEntityTouching3D's result with cmp #1/bne, ours with cmp #0
-//   (RestoreCar's `!HasVehicleUpgradeLoaded(...)` gives the cmp #1 form; here neither `!` nor `== true` does)
-// - FindDoorsWithGarage: same size; the "second door" block is laid out before the "nearer than the first" one
 #include "garages.h"
 #include <string.h>
 #include "../Audio/PC/GameAudioEvents.h"
@@ -93,7 +77,7 @@ CStoredCar CGarages::aCarsInSafeHouse[20][4];
 void CGarages::Init()
 {
     NumGarages = 0;
-    MessageEndTime = MessageStartTime = 0;
+    MessageStartTime = MessageEndTime = 0;
     PlayerInGarage = false;
     BombsAreFree = false;
     CarsCollected = 0;
@@ -104,7 +88,7 @@ void CGarages::Init()
     CrushedCarId = -1;
     LastTimeHelpMessage = 0;
     LastGaragePlayerWasIn = -1;
-    bDebugDisplayGarages = false;
+    NoResprays = false;
 
     for (Int32 C = 0; C < 4; C++)
     {
@@ -510,17 +494,14 @@ void CGarage::Update(Int32 MyIndex)
                     FindPlayerWanted(-1)->m_PoliceBackOffGarage = true;
                     CGarages::LastGaragePlayerWasIn = MyIndex;
                 }
-                else if (IsPlayerOutsideGarage(0.0f))
-                {
-                    if (CGarages::LastGaragePlayerWasIn == MyIndex)
-                    {
-                        FindPlayerWanted(-1)->m_PoliceBackOffGarage = false;
-                    }
-                }
-                else
+                else if (!IsPlayerOutsideGarage(0.0f))
                 {
                     FindPlayerWanted(-1)->m_PoliceBackOffGarage = true;
                     CGarages::LastGaragePlayerWasIn = MyIndex;
+                }
+                else if (CGarages::LastGaragePlayerWasIn == MyIndex)
+                {
+                    FindPlayerWanted(-1)->m_PoliceBackOffGarage = false;
                 }
 
                 if (FindPlayerVehicle(-1, false) &&
@@ -571,7 +552,6 @@ void CGarage::Update(Int32 MyIndex)
                             bChargeMoney = false;
                         }
 
-                        bChangedColour = false;
                         if (FindPlayerVehicle(-1, false) &&
                             (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
                              FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE))
@@ -585,12 +565,13 @@ void CGarage::Update(Int32 MyIndex)
                             if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
                             {
                                 ((CAutomobile *)FindPlayerVehicle(-1, false))->m_BlowUpTimer = 0.0f;
+                                FindPlayerVehicle(-1, false)->Fix();
                             }
                             else
                             {
                                 ((CBike *)FindPlayerVehicle(-1, false))->m_BlowUpTimer = 0.0f;
+                                FindPlayerVehicle(-1, false)->Fix();
                             }
-                            FindPlayerVehicle(-1, false)->Fix();
 
                             CStats::IncrementStat(138, 1.0f);
 
@@ -611,6 +592,7 @@ void CGarage::Update(Int32 MyIndex)
                                     -FindPlayerVehicle(-1, false)->GetMatrix().zx;
                             }
 
+                            bChangedColour = false;
                             CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
                             if (!((CAutomobile *)pPlayerVehicle)->m_nAutomobileFlags.bShouldNotChangeColour &&
                                 pPlayerVehicle->GetRemapIndex() < 0)
@@ -941,6 +923,18 @@ void CGarage::Update(Int32 MyIndex)
         }
         break;
 
+    // The original has cases for the garage types it no longer handles (the line table has a 447-line gap here and a
+    // 238-line one after GARAGE_FORCARTOCOMEOUTOF). Optimisation removes them, which moves the switch's last cases
+    // into their slots; that reorders instruction selection and so the literal pool (unconfirmed which labels and
+    // where: any 2+ no-op labels before the hideouts match)
+    case GARAGE_COLLECTORSITEMS:
+    case GARAGE_COLLECTSPECIFICCARS:
+    case GARAGE_COLLECTCARS_1:
+    case GARAGE_COLLECTCARS_2:
+    case GARAGE_COLLECTCARS_3:
+    case GARAGE_COLLECTCARS_4:
+        break;
+
     case GARAGE_FORCARTOCOMEOUTOF:
         switch (GetState())
         {
@@ -959,6 +953,12 @@ void CGarage::Update(Int32 MyIndex)
                 SetState(GSTATE_OPEN);
             break;
         }
+        break;
+
+    case GARAGE_60SECONDS:
+        break;
+
+    case GARAGE_CRUSHER:
         break;
 
     case GARAGE_MISSION_KEEPCAR:
@@ -1118,8 +1118,11 @@ void CGarage::Update(Int32 MyIndex)
             else if (Openness == 0.0f)
             {
                 SetState(GSTATE_CLOSED);
-                StoreAndRemoveCarsForThisHideOut(
-                    CGarages::aCarsInSafeHouse[CGarages::FindSafeHouseIndexForGarageType(Type)], 4);
+                if (Type != GARAGE_HIDEOUT_SEVENTEEN)
+                {
+                    StoreAndRemoveCarsForThisHideOut(
+                        CGarages::aCarsInSafeHouse[CGarages::FindSafeHouseIndexForGarageType(Type)], 4);
+                }
             }
             break;
 
@@ -1171,8 +1174,12 @@ void CGarage::Update(Int32 MyIndex)
                     }
                     else
                     {
-                        bDone = RestoreCarsForThisHideOut(
-                            CGarages::aCarsInSafeHouse[CGarages::FindSafeHouseIndexForGarageType(Type)]);
+                        bDone = true;
+                        if (Type != GARAGE_HIDEOUT_SEVENTEEN)
+                        {
+                            bDone = RestoreCarsForThisHideOut(
+                                CGarages::aCarsInSafeHouse[CGarages::FindSafeHouseIndexForGarageType(Type)]);
+                        }
 
                         if (bDone)
                         {
@@ -1625,7 +1632,7 @@ void CGarage::ThrowCarsNearDoorOutOfGarage(CVehicle *pException)
                 {
                     Center = pVehicle->GetMatrix() * pColData->GetSphere(ColSphere).m_vecCentre;
 
-                    if (IsPointInsideGarage(Center, 0.0f))
+                    if (!IsPointInsideGarage(Center, 0.0f))
                     {
                         CVector Diff;
 
@@ -2134,8 +2141,6 @@ void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars, Int32 Ma
         aStoredCars[C].ModelIndex = 0;
     }
 
-    MaxNumStored = MIN(MaxNumStored, 4);
-
     C = 0;
 
     CVehiclePool &pool = CPools::GetVehiclePool();
@@ -2149,16 +2154,16 @@ void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars, Int32 Ma
             // the vehicle created-by values have no enum in the DWARF: 2 is a mission vehicle
             if (pVehicle->GetVehicleCreatedBy() != 2)
             {
-                if (C < MaxNumStored && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
+                if (C < MIN(MaxNumStored, 4) && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
                 {
                     aStoredCars[C].StoreCar(pVehicle);
                     C++;
-
-                    CWorld::Players[CWorld::PlayerInFocus].CancelPlayerEnteringCars(pVehicle);
-
-                    CWorld::Remove(pVehicle);
-                    delete pVehicle;
                 }
+
+                CWorld::Players[CWorld::PlayerInFocus].CancelPlayerEnteringCars(pVehicle);
+
+                CWorld::Remove(pVehicle);
+                delete pVehicle;
             }
         }
     }
@@ -2178,8 +2183,6 @@ void CGarage::StoreAndRemoveCarsForThisImpoundingGarage(CStoredCar *aStoredCars,
         aStoredCars[C].ModelIndex = 0;
     }
 
-    MaxNumStored = MIN(MaxNumStored, 4);
-
     C = 0;
 
     CVehiclePool &pool = CPools::GetVehiclePool();
@@ -2193,16 +2196,16 @@ void CGarage::StoreAndRemoveCarsForThisImpoundingGarage(CStoredCar *aStoredCars,
             // the vehicle created-by values have no enum in the DWARF: 2 is a mission vehicle
             if (pVehicle->GetVehicleCreatedBy() != 2)
             {
-                if (C < MaxNumStored && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
+                if (C < MIN(MaxNumStored, 4) && !EntityHasASphereWayOutsideGarage(pVehicle, 1.0f))
                 {
                     aStoredCars[C].StoreCar(pVehicle);
                     C++;
-
-                    CWorld::Players[CWorld::PlayerInFocus].CancelPlayerEnteringCars(pVehicle);
-
-                    CWorld::Remove(pVehicle);
-                    delete pVehicle;
                 }
+
+                CWorld::Players[CWorld::PlayerInFocus].CancelPlayerEnteringCars(pVehicle);
+
+                CWorld::Remove(pVehicle);
+                delete pVehicle;
             }
         }
     }
@@ -2282,7 +2285,8 @@ bool CGarage::RestoreCarsForThisImpoundingGarage(CStoredCar *aStoredCars)
     {
         if (aStoredCars[C].ModelIndex)
         {
-            CVector Offset;
+            // Unused, but the original computed it from the garage: callers pass `this` (unconfirmed what it held)
+            CVector Offset(BaseX, BaseY, BaseZ);
 
             pVehicle = aStoredCars[C].RestoreCar();
 
