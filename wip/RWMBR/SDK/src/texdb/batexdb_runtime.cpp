@@ -1,7 +1,10 @@
 // Not matching yet: 35 of 43 functions match (built with the src/ batexdb.h, RQTexture.h and RenderQueue.h).
-// - TextureDatabaseRuntime::DeleteTextures: 4 bytes short; the original keeps the two status stores (S_Inactive,
-//   S_FullyLoaded) in separate blocks with 3 held in r4, ours merges them (tried a continue, separate loop forms).
-// - TextureDatabaseRuntime::UpdateStreaming: 172 bytes long; clang inlines DeleteTextures into it, the original
+// - TextureDatabaseRuntime::DeleteTextures: 8 bytes short. The line table puts `deleted += deletedAmt` (974) before
+//   the S_Inactive store (975), which keeps the two status stores in separate blocks as in the original; what's
+//   left is the loop: the original checks `toDelete && deletionQueue.n()` in one if-converted entry block and
+//   duplicates the n() check into both latches, ours keeps n() in a header block the S_Inactive latch jumps back to
+//   (tried int deleted, a break on !n(), Remove(numEntries - 1), a continue in the if).
+// - TextureDatabaseRuntime::UpdateStreaming: 180 bytes long; clang inlines DeleteTextures into it, the original
 //   calls it (it does inline it into the destructor). Probably follows from the DeleteTextures difference.
 // - ~TextureDatabaseRuntime (D1/D2): 8 bytes short, inlines DeleteTextures (the same difference).
 // - TextureDatabaseRuntime::SortEntries: 68 bytes short; register allocation from the prologue, and
@@ -208,8 +211,8 @@ unsigned int TextureDatabaseEntry::Delete()
 {
     if (instance->refCount == 1)
     {
-        unsigned int amt = RASTEREXTFROMRASTER(instance->raster)->tex->GetWidth() *
-                           RASTEREXTFROMRASTER(instance->raster)->tex->GetHeight();
+        _rwGlRasterExt *ext = RASTEREXTFROMRASTER(instance->raster);
+        unsigned int amt = ext->tex->GetWidth() * ext->tex->GetHeight();
 
         instance->refCount = 0;
         TextureAnnihilate(instance);
@@ -496,8 +499,8 @@ unsigned int TextureDatabaseRuntime::DeleteTextures(unsigned int toDelete)
 
         if (deletedAmt)
         {
-            entries[index].status = S_Inactive;
             deleted += deletedAmt;
+            entries[index].status = S_Inactive;
         }
         else
         {
