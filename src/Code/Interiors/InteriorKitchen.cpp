@@ -1,7 +1,3 @@
-// Not matching yet (1 of 2 functions match with `tools/funcdiff.py`; build it from `src/Code/Interiors/` to check):
-// - Interior_c::Kitchen_FurnishEdges: 1984 bytes against 2028. Every call matches in order and arguments; the
-//   original spills numUnitInfos, top, width, depth and right (frame 0x258, ours 0x250) and its door/window clamp
-//   block is a longer select chain with uxtb (clamp and min-selection shapes tried).
 #include "Interior.h"
 #include "FurnitureManager.h"
 #include "../Core/General.h"
@@ -56,21 +52,44 @@ void Interior_c::Kitchen_FurnishEdges()
     int32 top = m_box->m_depth - 1;
 
     int32 w, d;
-    bool8 topLeftCornerUnitValid;
-    bool8 topRightCornerUnitValid;
+    bool8 topLeftCornerUnitValid = false;
+    bool8 topRightCornerUnitValid = false;
     Furniture_c *pFurn = g_furnitureMan.GetFurniture(4, 7, m_style, m_box->m_status);
-    topLeftCornerUnitValid = PlaceFurniture(pFurn, left, top, 0.0f, 1, 1, &w, &d, false) != NULL;
-    topRightCornerUnitValid = PlaceFurniture(pFurn, right, top, 0.0f, 1, 0, &w, &d, false) != NULL;
+    if (PlaceFurniture(pFurn, left, top, 0.0f, 1, 1, &w, &d, false))
+    {
+        topLeftCornerUnitValid = true;
+    }
+    if (PlaceFurniture(pFurn, right, top, 0.0f, 1, 0, &w, &d, false))
+    {
+        topRightCornerUnitValid = true;
+    }
 
-    int32 leftTile = MAX(m_box->m_lDoorEnd, m_box->m_lWindowEnd);
+    int32 leftTile;
+    leftTile = MAX(m_box->m_lDoorEnd, m_box->m_lWindowEnd);
     leftTile = MAX(leftTile, 0);
 
-    int32 rightTile = MAX(m_box->m_rDoorEnd, m_box->m_rWindowEnd);
+    int32 rightTile;
+    rightTile = MAX(m_box->m_rDoorEnd, m_box->m_rWindowEnd);
     rightTile = MAX(rightTile, 0);
 
     int32 leftMin = leftTile;
     int32 rightMin = rightTile;
-    if (leftTile == 0 && rightTile == 0)
+    if (leftMin > 0 && rightMin > 0)
+    {
+        leftMin = leftTile;
+        rightMin = rightTile;
+    }
+    else if (rightMin > 0)
+    {
+        leftMin = 0;
+        rightMin = rightTile;
+    }
+    else if (leftMin > 0)
+    {
+        leftMin = leftTile;
+        rightMin = 0;
+    }
+    else
     {
         leftMin = CGeneral::GetRandomNumberInRange(0, top);
         rightMin = CGeneral::GetRandomNumberInRange(0, top);
@@ -137,7 +156,9 @@ void Interior_c::Kitchen_FurnishEdges()
         }
     }
 
-    for (currY = rightMin + 1; currY < top; currY++)
+    top--;
+
+    for (currY = rightMin + 1; currY <= top; currY++)
     {
         if (PlaceFurniture(pFurn, right, currY, 0.0f, 1, 3, &w, &d, false))
         {
