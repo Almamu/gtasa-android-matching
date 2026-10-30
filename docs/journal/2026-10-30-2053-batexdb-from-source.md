@@ -12,9 +12,14 @@
   say, which keeps the two status stores in separate blocks as in the original (180 bytes against 188; the loop's
   entry block and header duplication still differ, see the draft's first comment).
 
+- `TextureListingContainer::CreateRaster` matches (`batexdb_runtime.cpp` 36/43). The DWARF's `curWidth`/`curHeight`
+  locals (lines 199/200) are set from the listing and used in the `F_RUNTIME` block. The `alpha` store comes before
+  `cube` (lines 179/180, by their columns). The mip loop is a `do`/`while (++curMip < numMips)`: the original has no
+  zero-trip guard, and its compare is on line 217, column 2, a `while` on its own line.
+
 **Learned:**
 - An out-of-line copy of an inline helper (here `TextureDatabaseEntry::Delete`) carries its abstract DIE's locals
   (`ext`), which `tools/locals.py` on the callers doesn't show; `llvm-dwarfdump --debug-info=<abstract DIE>`.
 
 **Next:** `DeleteTextures`'s loop shape (then `UpdateStreaming` and the destructors should follow), `SortEntries`,
-`LoadFullTexture`, `Load`, `CreateRaster`.
+`LoadFullTexture`, `Load`.
