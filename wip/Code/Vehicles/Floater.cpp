@@ -2,6 +2,11 @@
 // the stack with ldrd/ldr and strd/str (its words land in r0, r6, r5) where the original has ldm/stm {r0, r5, r6}.
 // Register allocation; the clamp's form, argument shapes and the switch's case order (this one matches the jump
 // table) didn't change it.
+// Follow-up: same-line declaration permutations, loop initialiser/increment order, inverted collision guard,
+// MellowNormal's storage/const qualifiers and compound volume updates all keep the same mismatch. Explicit
+// offset locals grow it to 936 bytes (reusing existing vectors: 948). Component-copy/reference helpers and empty
+// asm constraints do not match either; no such workaround is kept. The backend allocates the offset words to
+// r0/r6/r5, preventing the original's ldm/stm r0/r5/r6; the other instructions align (268/271).
 #include "Floater.h"
 #include "Vehicle.h"
 #include "WaterLevel.h"
