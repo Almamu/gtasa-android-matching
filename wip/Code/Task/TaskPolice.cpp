@@ -1,15 +1,13 @@
-// Work in progress: 88 of 92 functions match; every function is drafted. Left:
-// - CTaskComplexKillCriminal::MakeAbortable: ours 384 bytes, the original 396. The original keeps the
-//   EVENT_VEHICLE_DAMAGE_COLLISION/EVENT_ACQUAINTANCE_PED_HATE pre-check (cmp #0x49; cmpne #0x24) in front of the second
-//   event switch and leaves EVENT_ACQUAINTANCE_PED_HATE's (dead) entry in that switch's table pointing at the handler;
-//   every shape tried (else-if, a nested if, the check shared by both paths, an if-chain instead of the switch) lets
-//   clang fold the pre-check into the switch.
+// Work in progress: 90 of 92 functions match; every function is drafted. Left:
 // - CTaskComplexKillCriminal::CreateNextSubTask: ours 1220 bytes, the original 1224; only block layout differs (the
 //   inlined CreateSubTask(TASK_FINISHED)'s NULL path and the leave-car distance test). Every case order was tried.
 // - CTaskComplexKillCriminal::ControlSubTask: ours 3136 bytes, the original 3220; the original keeps pPed on the
 //   stack ([sp, #0x10]) through the function, ours in r5.
-// - CTaskComplexCopInCar::CreateSubTask: the original's size and code; only the literal pool order differs (60.0f,
-//   0.9f and the pursuit vtable first in the original, the wander task's entries first in ours).
+// Shapes that mattered: MakeAbortable's event tests are `||` chains, not switches (the line table's columns for the
+// jump tables' range checks fall on an `||`), and the precheck is an `if` with the second chain in its `else if`, which
+// keeps clang from folding it into the second chain's table; CopInCar::CreateSubTask has an empty TASK_FINISHED case
+// first (removed by SimplifyCFG, which moves the last case into its slot and so sets the literal pool order; which
+// label it was is unconfirmed, any value no other case uses gives the same code).
 #include "TaskPolice.h"
 #include "TaskAnims.h"
 #include "TaskAttack.h"
@@ -840,33 +838,26 @@ bool CTaskComplexKillCriminal::MakeAbortable(CPed *pPed, const int iPriority, co
         const int iEvent = pEvent->GetEventType();
         if (pEvent->GetSourceEntity() == m_pCriminal && m_pCriminal)
         {
-            switch (iEvent)
+            if (iEvent == CEventTypes::EVENT_DAMAGE || iEvent == CEventTypes::EVENT_SHOT_FIRED ||
+                iEvent == CEventTypes::EVENT_GUN_AIMED_AT || iEvent == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE ||
+                iEvent == CEventTypes::EVENT_VEHICLE_DAMAGE_WEAPON ||
+                iEvent == CEventTypes::EVENT_VEHICLE_DAMAGE_COLLISION)
             {
-            case CEventTypes::EVENT_DAMAGE:
-            case CEventTypes::EVENT_SHOT_FIRED:
-            case CEventTypes::EVENT_GUN_AIMED_AT:
-            case CEventTypes::EVENT_ACQUAINTANCE_PED_HATE:
-            case CEventTypes::EVENT_VEHICLE_DAMAGE_WEAPON:
-            case CEventTypes::EVENT_VEHICLE_DAMAGE_COLLISION:
                 ((CEvent *)pEvent)->Tick();
                 return false;
             }
         }
         else
         {
-            if (iEvent == CEventTypes::EVENT_VEHICLE_DAMAGE_COLLISION ||
-                iEvent == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE)
+            if (iEvent == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE ||
+                iEvent == CEventTypes::EVENT_VEHICLE_DAMAGE_COLLISION)
             {
                 ((CEvent *)pEvent)->Tick();
                 return false;
             }
-            switch (iEvent)
+            else if (iEvent == CEventTypes::EVENT_DAMAGE || iEvent == CEventTypes::EVENT_VEHICLE_DAMAGE_WEAPON ||
+                     iEvent == CEventTypes::EVENT_SHOT_FIRED || iEvent == CEventTypes::EVENT_GUN_AIMED_AT)
             {
-            case CEventTypes::EVENT_DAMAGE:
-            case CEventTypes::EVENT_SHOT_FIRED:
-            case CEventTypes::EVENT_GUN_AIMED_AT:
-            case CEventTypes::EVENT_ACQUAINTANCE_PED_HATE:
-            case CEventTypes::EVENT_VEHICLE_DAMAGE_WEAPON:
                 if (pEvent->GetSourceEntity() && pEvent->GetSourceEntity()->GetType() == ENTITY_TYPE_PED &&
                     !((CPed *)pEvent->GetSourceEntity())->IsPlayer() && m_pCopPed)
                 {
@@ -1588,6 +1579,8 @@ CTask *CTaskComplexCopInCar::CreateSubTask(const int iSubTaskType, CPed *pPed) c
     CTask *pSubTask = NULL;
     switch (iSubTaskType)
     {
+    case CTaskTypes::TASK_FINISHED:
+        break;
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
         pSubTask = new CTaskSimpleCarDrive(m_pCopVehicle, NULL, false);
         break;
