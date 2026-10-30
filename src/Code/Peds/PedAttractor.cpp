@@ -1,15 +1,3 @@
-// Not matching yet (81 of 83 functions match with `tools/funcdiff.py`; build it from `src/Code/Peds/` to check):
-// - CPedAttractor::SetTaskForPed: 552 bytes against 592. When the ped isn't found, the original's copy of the new
-//   CPedTaskPair into the array also copies the temporary's three padding bytes from its stack slot (ldrb/ldrh from
-//   [r7, #-29..-31], strb/strh at +0x11/+0x13); ours drops them, and the blocks around that path come out differently.
-//   Assignments in the body, a temporary, copy-initialisation and field-by-field stores all give 552 bytes. The
-//   original's padding loads are SArray.h:61 (Add's copy) reading the temporary's own stack slot, so its temporary
-//   was never split into registers (SROA left it alone); what kept it in memory is still unknown (2026-10-28).
-// - CPedAttractorManager::RegisterPed(..., SArray &): same size; the original keeps the type switch's `default:`
-//   (NULL) as its own `movs r5, #0; b` block right after the "found" check, ours merges it with the NULL test after
-//   Add and places it at the end (a `config/nonmatching.csv` candidate once the rest matches).
-// - CPedAttractorManager::RegisterPedWithAttractor matches only by calling RegisterPed through an uninitialised
-//   manager pointer (FAKEMATCH in the function): the original passes whatever r0 holds as `this`.
 #include "PedAttractor.h"
 #include <stdio.h>
 #include "Ped.h"
@@ -28,6 +16,49 @@
 #include "../Task/TaskBasic.h"
 #include "../Task/TaskGoTo.h"
 #include "../Task/TaskTypes.h"
+
+SArray<const CTask *> CPedAttractor::ms_tasks;
+
+void CPedTaskPair::Flush()
+{
+    m_pPed = NULL;
+    delete m_pTask;
+    m_pTask = NULL;
+    m_iSlot = -1;
+}
+
+CPedAttractor::CPedAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState, const int iMaxNoOfPeds,
+                             const float fSpacing, const float fAchieveQueueTime, const float fAchieveQueueShuffleTime,
+                             const float fArriveRange, const float fHeadingRange, const float fDeltaPos,
+                             const float fDeltaHeading)
+    : m_pEffect(pEffect),
+      m_pEntity(pEntity),
+      m_iMaxNoOfPeds(iMaxNoOfPeds),
+      m_fSpacing(fSpacing),
+      m_fAchieveQueueTime(fAchieveQueueTime),
+      m_fAchieveQueueShuffleTime(fAchieveQueueShuffleTime),
+      m_fArriveRange(fArriveRange),
+      m_fHeadingRange(fHeadingRange),
+      m_fDeltaPos(fDeltaPos),
+      m_fDeltaHeading(fDeltaHeading),
+      m_iMoveState(iMoveState)
+{
+    if (m_pEntity)
+        m_pEntity->RegisterReference(&m_pEntity);
+
+    {
+        CMatrix m;
+        if (m_pEntity)
+            m = m_pEntity->GetMatrix();
+        else
+            m.SetScale(1.0f);
+        CPedAttractorManager::ComputeEffectPos(pEffect, m, m_vPos);
+        CPedAttractorManager::ComputeEffectQueueDir(pEffect, m, m_vQueueDir);
+        CPedAttractorManager::ComputeEffectUseDir(pEffect, m, m_vUseDir);
+
+        sprintf(m_scriptName, m_pEffect->attr.q.m_scriptName);
+    }
+}
 
 const int CPedShelterAttractor::ms_iMaxSlots = 5;
 const float CPedAttractorManager::ms_fInfluenceCosTheta = 0.25f;
@@ -124,49 +155,6 @@ const float CPedStepAttractor::ms_fDeltaHeading = 0.1f;
 
 const float CPedAttractorManager::ms_fSearchDistance = 15.0f;
 const float CPedAttractorManager::ms_fInfluenceDistance = 10.0f;
-
-SArray<const CTask *> CPedAttractor::ms_tasks;
-
-void CPedTaskPair::Flush()
-{
-    m_pPed = NULL;
-    delete m_pTask;
-    m_pTask = NULL;
-    m_iSlot = -1;
-}
-
-CPedAttractor::CPedAttractor(C2dEffect *pEffect, CEntity *pEntity, const int iMoveState, const int iMaxNoOfPeds,
-                             const float fSpacing, const float fAchieveQueueTime, const float fAchieveQueueShuffleTime,
-                             const float fArriveRange, const float fHeadingRange, const float fDeltaPos,
-                             const float fDeltaHeading)
-    : m_pEffect(pEffect),
-      m_pEntity(pEntity),
-      m_iMaxNoOfPeds(iMaxNoOfPeds),
-      m_fSpacing(fSpacing),
-      m_fAchieveQueueTime(fAchieveQueueTime),
-      m_fAchieveQueueShuffleTime(fAchieveQueueShuffleTime),
-      m_fArriveRange(fArriveRange),
-      m_fHeadingRange(fHeadingRange),
-      m_fDeltaPos(fDeltaPos),
-      m_fDeltaHeading(fDeltaHeading),
-      m_iMoveState(iMoveState)
-{
-    if (m_pEntity)
-        m_pEntity->RegisterReference(&m_pEntity);
-
-    {
-        CMatrix m;
-        if (m_pEntity)
-            m = m_pEntity->GetMatrix();
-        else
-            m.SetScale(1.0f);
-        CPedAttractorManager::ComputeEffectPos(pEffect, m, m_vPos);
-        CPedAttractorManager::ComputeEffectQueueDir(pEffect, m, m_vQueueDir);
-        CPedAttractorManager::ComputeEffectUseDir(pEffect, m, m_vUseDir);
-
-        sprintf(m_scriptName, m_pEffect->attr.q.m_scriptName);
-    }
-}
 
 int CPedAttractor::ComputeFreeSlot() const
 {
@@ -725,31 +713,29 @@ CPedAttractor *CPedAttractorManager::RegisterPedWithAttractor(CPed *pPed, C2dEff
     if (pEffect->m_type != ET_PEDQUEUE)
         return NULL;
 
-    // FAKEMATCH: the original calls RegisterPed with whatever r0 holds (iMoveState) as `this`; only an
-    // uninitialised pointer reproduces it. RegisterPed doesn't use `this`.
-    CPedAttractorManager *pUndefined;
+    // RegisterPed doesn't use `this`: DeadArgElim passes undef for it, so the calls leave r0 holding iMoveState.
     switch (pEffect->attr.q.m_type)
     {
     case QT_SEAT:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_seats);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_seats);
     case QT_ATM:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_atms);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_atms);
     case QT_BUS_STOP:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_stops);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_stops);
     case QT_PIZZA:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_pizzas);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_pizzas);
     case QT_SHELTER:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_shelters);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_shelters);
     case QT_TRIGGER_SCRIPT:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_triggerScripts);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_triggerScripts);
     case QT_LOOK_AT:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_lookAts);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_lookAts);
     case QT_SCRIPTED:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_scripted);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_scripted);
     case QT_PARK:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_parks);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_parks);
     case QT_STEP:
-        return pUndefined->RegisterPed(pPed, pEffect, pEntity, iMoveState, m_steps);
+        return RegisterPed(pPed, pEffect, pEntity, iMoveState, m_steps);
     }
     return NULL;
 }

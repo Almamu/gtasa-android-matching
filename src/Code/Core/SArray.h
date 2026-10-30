@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <new>
 
 template <typename Type>
 struct SArray
@@ -25,7 +26,7 @@ struct SArray
     unsigned int Add(const Type &Item)
     {
         CheckSize(numEntries + 1);
-        dataPtr[numEntries] = Item;
+        new (dataPtr + numEntries) Type(Item);
         return numEntries++;
     }
     unsigned int AddZeroed(unsigned int);
