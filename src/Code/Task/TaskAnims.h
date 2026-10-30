@@ -62,7 +62,8 @@ class CDefaultAnimCallback
 public:
     CDefaultAnimCallback();
     ~CDefaultAnimCallback();
-    static void DefaultAnimCB(CAnimBlendAssociation *pAnim, void *pData);
+    // inline (TaskAnims.h:95); the original keeps this unit's copy
+    static void DefaultAnimCB(CAnimBlendAssociation *pAnim, void *pData) {}
 };
 
 class CTaskSimpleAnim : public CTaskSimple
