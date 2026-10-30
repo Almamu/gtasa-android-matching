@@ -1,0 +1,1584 @@
+#include "hud.h"
+#include "Frontend.h"
+#include "HID.h"
+#include "Widget.h"
+#include "HoldEffect.h"
+#include "MobileMenu.h"
+#include "MobileSettings.h"
+#include "Radar.h"
+#include "TouchInterface.h"
+#include "WidgetButtonSkipCutscene.h"
+#include "WidgetHelpText.h"
+#include "hud_colour.h"
+#include "menusystem.h"
+#include "../Animation/CutsceneMgr.h"
+#include "../Control/entryexits.h"
+#include "../Control/gamelogic.h"
+#include "../Control/gangwars.h"
+#include "../Control/garages.h"
+#include "../Control/script.h"
+#include "../Core/Camera.h"
+#include "../Core/Debug.h"
+#include "../Core/Pad.h"
+#include "../Core/Game.h"
+#include "../Core/World.h"
+#include "../Core/player.h"
+#include "../Peds/PlayerPed.h"
+#include "../Peds/PedIntelligence.h"
+#include "../Peds/PopCycle.h"
+#include "../Core/user.h"
+#include "../Core/Timer.h"
+#include "../Maths/Maths.h"
+#include "../Renderer/font.h"
+#include "../Weapons/WeaponInfo.h"
+#include "../Task/TaskAttack.h"
+#include "../Renderer/Sprite.h"
+#include "../RwStuff/TxdStore.h"
+#include "../Text/text.h"
+#include "../Vehicles/Vehicle.h"
+#include "../Weapons/Weapon.h"
+#include "../ModelInfo/VehicleModelInfo.h"
+#include "../../RWMBR/SDK/src/plcore/baimmedi.h"
+#include "../../RWMBR/SDK/src/texdb/batexdb.h"
+#include "../../OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "../Text/messages.h"
+#include "../skeleton/skeleton.h"
+#include <stdio.h>
+#include <string.h>
+
+Int16 CHud::m_ItemToFlash;
+CSprite2d CHud::Sprites[6];
+GxtChar *CHud::m_pZoneName;
+GxtChar *CHud::m_pLastZoneName;
+GxtChar *CHud::m_ZoneToPrint;
+GxtChar CHud::m_Message[400];
+GxtChar CHud::m_BigMessage[8][128];
+GxtChar LastBigMessage[8][128];
+Int32 CHud::m_ZoneNameTimer;
+Int32 CHud::m_ZoneFadeTimer;
+Int32 CHud::m_ZoneState;
+bool CHud::m_Wants_To_Draw_Hud;
+bool CHud::m_Wants_To_Draw_3dMarkers;
+bool8 CHud::bDrawingVitalStats;
+GxtChar *CHud::m_pVehicleName;
+GxtChar *CHud::m_pLastVehicleName;
+Int32 CHud::m_VehicleNameTimer;
+Int32 CHud::m_VehicleFadeTimer;
+Int32 CHud::m_VehicleState;
+GxtChar *CHud::m_pVehicleNameToPrint;
+Int32 CHud::m_LastTimeEnergyLost;
+Int32 CHud::m_EnergyLostTimer;
+Int32 CHud::m_EnergyLostFadeTimer;
+Int32 CHud::m_EnergyLostState;
+Int32 CHud::m_LastDisplayScore;
+Int32 CHud::m_DisplayScoreTimer;
+Int32 CHud::m_DisplayScoreFadeTimer;
+Int32 CHud::m_DisplayScoreState;
+Int32 CHud::m_LastWanted;
+Int32 CHud::m_WantedTimer;
+Int32 CHud::m_WantedFadeTimer;
+Int32 CHud::m_WantedState;
+Int32 CHud::m_LastWeapon;
+Int32 CHud::m_WeaponTimer;
+Int32 CHud::m_WeaponFadeTimer;
+Int32 CHud::m_WeaponState;
+UInt32 CHud::m_LastBreathTime;
+bool8 CHud::bScriptDontDisplayRadar;
+bool8 CHud::bScriptForceDisplayWithCounters;
+bool8 CHud::bScriptDontDisplayVehicleName;
+bool8 CHud::bScriptDontDisplayAreaName;
+float BigMessageInUse[8];
+float BigMessageX[8];
+float BigMessageAlpha[8];
+Int16 OddJob2On;
+Int16 OddJob2Timer;
+float OddJob2XOffset;
+float OddJob2OffTimer;
+float PagerXOffset = 150.0f;
+
+// defined in ImplEnvMap.cpp
+void emu_GammaSet(unsigned char enabled);
+
+void CHud::Shutdown()
+{
+    for (int i = 0; i < 6; i++)
+        Sprites[i].Delete();
+
+    int32 slot = CTxdStore::FindTxdSlot("hud");
+    CTxdStore::RemoveTxdSlot(slot);
+}
+
+void CHud::ReInitialise()
+{
+    m_Wants_To_Draw_Hud = true;
+    m_Wants_To_Draw_3dMarkers = true;
+
+    m_ZoneNameTimer = 0;
+    m_pZoneName = NULL;
+    m_pLastZoneName = NULL;
+    m_ZoneState = 0;
+
+    m_pVehicleName = NULL;
+    m_pLastVehicleName = NULL;
+    m_pVehicleNameToPrint = NULL;
+
+    m_VehicleNameTimer = 0;
+    m_VehicleFadeTimer = 0;
+    m_VehicleState = 0;
+
+    memset(m_Message, 0, sizeof(m_Message));
+
+    for (int i = 0; i < 8; i++)
+        BigMessageInUse[i] = 0.0f;
+
+    memset(m_BigMessage, 0, sizeof(m_BigMessage));
+
+    bScriptDontDisplayRadar = false;
+    bScriptForceDisplayWithCounters = false;
+    bScriptDontDisplayVehicleName = false;
+    bScriptDontDisplayAreaName = false;
+    m_ItemToFlash = -1;
+
+    PagerXOffset = 150.0f;
+
+    OddJob2On = 0;
+    OddJob2Timer = 0;
+    OddJob2XOffset = 0.0f;
+    OddJob2OffTimer = 0.0f;
+
+    m_LastTimeEnergyLost = CWorld::Players[CWorld::PlayerInFocus].LastTimeEnergyLost;
+    m_EnergyLostTimer = 0;
+    m_EnergyLostFadeTimer = 0;
+    m_EnergyLostState = 5;
+    m_LastDisplayScore = CWorld::Players[CWorld::PlayerInFocus].DisplayScore;
+    m_DisplayScoreTimer = 0;
+    m_DisplayScoreFadeTimer = 0;
+    m_DisplayScoreState = 5;
+    m_LastWanted = 0;
+    m_WantedTimer = 0;
+    m_WantedFadeTimer = 0;
+    m_WantedState = 5;
+    m_LastWeapon = 0;
+    m_WeaponTimer = 0;
+    m_WeaponFadeTimer = 0;
+    m_WeaponState = 5;
+    m_LastBreathTime = 0;
+}
+
+void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle)
+{
+    m_ZoneNameTimer = 0;
+    m_pZoneName = NULL;
+    m_ZoneState = 0;
+
+    m_pVehicleName = NULL;
+
+    m_pVehicleNameToPrint = NULL;
+
+    m_VehicleNameTimer = 0;
+    m_VehicleFadeTimer = 0;
+    m_VehicleState = 0;
+
+    memset(m_Message, 0, sizeof(m_Message));
+
+    for (int i = 0; i < 8; i++)
+    {
+        if (BigMessageInUse[i] == 0.0f && (!bIgnoreMissionTitle || (i != 1 && i != 4)))
+            memset(m_BigMessage[i], 0, sizeof(m_BigMessage[i]));
+    }
+}
+
+float CHud::GetYPosBasedOnHealth(uint8 player, float initial_pos, int8 adjuster)
+{
+    if (CWorld::Players[player].MaxHealth <= 100)
+        initial_pos -= RsGlobal.screenHeight / 448.0f * adjuster;
+
+    return initial_pos;
+}
+
+void CHud::SetZoneName(GxtChar *pZoneName, bool8 forced)
+{
+    if (forced || (!CGame::currArea && !m_ZoneState))
+        m_pZoneName = pZoneName;
+}
+
+void CHud::SetHelpMessage(const char *helpLabel, GxtChar *pHelpMsg, bool bQuick, bool bDisplayForever, bool bAddToBrief,
+                          unsigned int nConditionFlag)
+{
+    CWidgetHelpText *pWidgetHelpText = (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT);
+
+    if (pWidgetHelpText)
+    {
+        if (pHelpMsg)
+            pWidgetHelpText->AddMessageToQueue(pHelpMsg, bDisplayForever, 0, 0.0f, 0.0f, nConditionFlag);
+        else
+            pWidgetHelpText->ClearQueue(false);
+    }
+
+    if (bAddToBrief)
+        CMessages::AddToPreviousBriefArray(helpLabel, pHelpMsg, -1, -1, -1, -1, -1, -1, NULL);
+}
+
+void CHud::SetHelpMessageStatUpdate(bool8 bIncrement, UInt16 nStatID, float fValue, float fMaxValue)
+{
+    CWidgetHelpText *pWidgetHelpText = (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT);
+
+    if (pWidgetHelpText)
+    {
+        GxtChar HelpMessage[400];
+
+        if (bIncrement)
+            sprintf(gString, "+");
+        if (!bIncrement)
+            sprintf(gString, "-");
+        AsciiToGxtChar(gString, HelpMessage);
+        pWidgetHelpText->AddMessageToQueue(HelpMessage, false, nStatID, fValue, fMaxValue, 0);
+    }
+}
+
+void CHud::SetVehicleName(GxtChar *pVehName)
+{
+    m_pVehicleName = pVehName;
+}
+
+void CHud::SetMessage(GxtChar *pMessage)
+{
+    UInt16 loop = 0;
+
+    if (pMessage)
+    {
+        while (loop < 400 && pMessage[loop] != 0)
+        {
+            m_Message[loop] = pMessage[loop];
+            loop++;
+        }
+    }
+    else
+        m_Message[0] = 0;
+
+    m_Message[loop] = 0;
+}
+
+void CHud::SetBigMessage(GxtChar *pMessage, UInt16 Row)
+{
+    if (BigMessageInUse[Row] == 0.0f)
+    {
+        UInt16 loop = 0, Changed;
+
+        if (Row == 5)
+        {
+            while (loop < 128 && pMessage[loop] != 0)
+            {
+                if (pMessage[loop] != LastBigMessage[Row][loop])
+                {
+                    OddJob2OffTimer = 0.0f;
+                    OddJob2On = 0;
+                }
+
+                m_BigMessage[Row][loop] = pMessage[loop];
+                LastBigMessage[Row][loop] = pMessage[loop];
+                loop++;
+            }
+        }
+        else
+        {
+            while (loop < 128 && pMessage[loop] != 0)
+            {
+                m_BigMessage[Row][loop] = pMessage[loop];
+                loop++;
+            }
+
+            pMessage[0] = 0;
+        }
+
+        m_BigMessage[Row][loop] = 0;
+        LastBigMessage[Row][loop] = 0;
+    }
+}
+
+void CHud::ResetWastedText()
+{
+    BigMessageInUse[2] = 0.0f;
+    m_BigMessage[2][0] = 0;
+
+    BigMessageInUse[0] = 0.0f;
+    m_BigMessage[0][0] = 0;
+}
+
+void CHud::DrawCrossHairs()
+{
+    CPlayerPed *pPlayerPed = CWorld::Players[CWorld::PlayerInFocus].pPed;
+
+    if (!pPlayerPed)
+        return;
+
+    // the camera-mode tests are == chains: the original loads CameraMode zero-extended (ldrh), which a switch
+    // (promoted to int, ldrsh) doesn't give
+    bool bOrig1stPersonMode = false;
+    Int16 CameraMode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
+    eWeaponType WeaponType = pPlayerPed->GetWeapon()->m_eWeaponType;
+
+    if (CameraMode == 16)
+    {
+        if (FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetModelIndex() == 520 ||
+                                             FindPlayerVehicle(-1, false)->GetModelIndex() == 425))
+            bOrig1stPersonMode = true;
+    }
+    else if (CameraMode == 7 || CameraMode == 8 || CameraMode == 34 || CameraMode == 45 || CameraMode == 46 ||
+             CameraMode == 51)
+    {
+        if (!pPlayerPed->GetWeapon()->IsTypeMelee())
+            bOrig1stPersonMode = true;
+    }
+
+    bool bExtraCrossHairMode = false;
+
+    if (CameraMode == 39 || CameraMode == 40 || CameraMode == 42 || CameraMode == 52)
+        bExtraCrossHairMode = true;
+
+    bool bDoFreeAimTarget = false;
+
+    if (!pPlayerPed->GetWeaponLockOnTarget() && pPlayerPed->GetPlayerData()->m_bFreeAiming &&
+        (!pPlayerPed->GetPedIntelligence()->GetTaskUseGun() ||
+         !pPlayerPed->GetPedIntelligence()->GetTaskUseGun()->GetSkipAim()))
+    {
+        if ((CameraMode == 53 || CameraMode == 55 || CameraMode == 65) && pPlayerPed->GetPedState() != 57 &&
+            pPlayerPed->GetPedState() != 59 &&
+            ((WeaponType >= WEAPONTYPE_FLAMETHROWER && WeaponType <= WEAPONTYPE_MINIGUN) ||
+             (WeaponType >= WEAPONTYPE_PISTOL && WeaponType <= WEAPONTYPE_COUNTRYRIFLE)))
+        {
+            bExtraCrossHairMode = CameraMode != 53 || !TheCamera.m_uiTransitionState;
+        }
+    }
+
+    if (bOrig1stPersonMode || bExtraCrossHairMode || CTheScripts::bDrawCrossHair != SCRIPT_CROSSHAIR_OFF)
+    {
+        float fCenterX = RsGlobal.screenWidth * 0.5f;
+        float fCenterY = RsGlobal.screenHeight * 0.5f;
+
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+
+        if (bExtraCrossHairMode && (CameraMode == 53 || CameraMode == 55 || CameraMode == 65))
+        {
+            float f3rdPersonAimX = CCamera::m_f3rdPersonCHairMultX * RsGlobal.screenWidth;
+            float f3rdPersonAimY = CCamera::m_f3rdPersonCHairMultY * RsGlobal.screenHeight;
+            float fScopeSizeMult = pPlayerPed->GetWeaponRadiusOnScreen();
+
+            if (fScopeSizeMult == 0.2f)
+                CSprite2d::DrawRect(
+                    CRect(f3rdPersonAimX - 1.0f, f3rdPersonAimY - 1.0f, f3rdPersonAimX + 1.0f, f3rdPersonAimY + 1.0f),
+                    CRGBA(255, 255, 255, 255));
+
+            float ch_size_y = fScopeSizeMult * (RsGlobal.screenHeight / 448.0f * 64.0f);
+            float ch_size_x = ch_size_y;
+
+            float ch_pos_x = f3rdPersonAimX + ch_size_x * 0.5f - ch_size_x;
+            float ch_pos_y = f3rdPersonAimY + ch_size_y * 0.5f - ch_size_y;
+
+            Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                            CRGBA(255, 255, 255, 255));
+            Sprites[1].Draw(
+                CRect(ch_pos_x + ch_size_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                CRGBA(255, 255, 255, 255));
+            Sprites[1].Draw(
+                CRect(ch_pos_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                CRGBA(255, 255, 255, 255));
+            Sprites[1].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f,
+                                  ch_pos_y + ch_size_y * 0.5f),
+                            CRGBA(255, 255, 255, 255));
+        }
+        else
+        {
+            if (CTheScripts::bDrawCrossHair != SCRIPT_CROSSHAIR_CAMERA &&
+                (CameraMode == 34 || CameraMode == 41 || CameraMode == 42 || CameraMode == 45))
+            {
+                float ch_size_y = RsGlobal.screenHeight / 448.0f * 64.0f;
+                float ch_size_x = ch_size_y;
+
+                float ch_pos_x = fCenterX - ch_size_x * 0.5f;
+                float ch_pos_y = fCenterY - ch_size_y * 0.5f;
+
+                Sprites[1].Draw(CRect(ch_pos_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                                CRGBA(255, 255, 255, 255));
+                Sprites[1].Draw(
+                    CRect(ch_pos_x + ch_size_x, ch_pos_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                    CRGBA(255, 255, 255, 255));
+                Sprites[1].Draw(
+                    CRect(ch_pos_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f, ch_pos_y + ch_size_y * 0.5f),
+                    CRGBA(255, 255, 255, 255));
+                Sprites[1].Draw(CRect(ch_pos_x + ch_size_x, ch_pos_y + ch_size_y, ch_pos_x + ch_size_x * 0.5f,
+                                      ch_pos_y + ch_size_y * 0.5f),
+                                CRGBA(255, 255, 255, 255));
+            }
+            else
+            {
+                float fSizex, fSizey;
+                float fOffsetx = 0.0f, fOffsety = 0.0f;
+                RwTexture *pTexture = NULL;
+
+                RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
+                float fScreenSize =
+                    RsGlobal.screenWidth > RsGlobal.screenHeight ? RsGlobal.screenHeight : RsGlobal.screenWidth;
+
+                if (WeaponType == WEAPONTYPE_CAMERA || WeaponType == WEAPONTYPE_SNIPERRIFLE ||
+                    CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA)
+                {
+                    fSizex =
+                        fScreenSize * (WeaponType == WEAPONTYPE_CAMERA
+                                           ? 0.275f
+                                           : (CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA ? 0.275f : 0.4f));
+                    fSizey = fSizex;
+
+                    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(WeaponType, 1);
+
+                    if (pWeaponInfo->m_modelId > 0 || CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA)
+                    {
+                        TextureDatabaseRuntime::Register(TextureDatabaseRuntime::GetDatabase("gta3"));
+
+                        pTexture = RwTextureRead(
+                            (WeaponType == WEAPONTYPE_CAMERA || CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA)
+                                ? "cameraCrosshair"
+                                : "SNIPERcrosshair",
+                            "");
+                    }
+                }
+                else
+                {
+                    if (CameraMode == 8 || CameraMode == 16 || CameraMode == 40 || CameraMode == 51 || CameraMode == 52)
+                    {
+                        fSizex = fScreenSize * 0.04f;
+                        fSizey = fSizex;
+                        fOffsetx = RsGlobal.screenWidth / 640.0f * 20.0f;
+                        fOffsety = RsGlobal.screenHeight / 448.0f * 20.0f;
+                        pTexture = Sprites[2].mpTexture;
+                    }
+                }
+
+                if (pTexture)
+                {
+                    if (CameraMode == 7)
+                    {
+                        CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth, fCenterY - fSizex + 1.0f),
+                                            CRGBA(0, 0, 0, 255));
+                        CSprite2d::DrawRect(
+                            CRect(0.0f, fCenterY + fSizex - 1.0f, RsGlobal.screenWidth, RsGlobal.screenHeight),
+                            CRGBA(0, 0, 0, 255));
+                        CSprite2d::DrawRect(CRect(0.0f, fCenterY - fSizex, fCenterX - fSizex + 1.0f, fCenterY + fSizex),
+                                            CRGBA(0, 0, 0, 255));
+                        CSprite2d::DrawRect(
+                            CRect(fCenterX + fSizex - 1.0f, fCenterY - fSizex, RsGlobal.screenWidth, fCenterY + fSizex),
+                            CRGBA(0, 0, 0, 255));
+                    }
+
+                    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+                    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+                    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(pTexture));
+
+                    const float pad1 = 0.0125f;
+                    const float pad2 = 0.0f;
+
+                    CSprite::RenderOneXLUSprite(
+                        fCenterX - fSizex * 0.5f - fOffsetx, fCenterY - fSizey * 0.5f - fOffsety, 10.0f, fSizex * 0.5f,
+                        fSizey * 0.5f, 255, 255, 255, 255, 0.01f, 255, false, false, pad1, pad2);
+                    CSprite::RenderOneXLUSprite(fCenterX + fSizex * 0.5f + fOffsetx,
+                                                fCenterY - fSizey * 0.5f - fOffsety, 10.0f, fSizex * 0.5f,
+                                                fSizey * 0.5f, 255, 255, 255, 255, 0.01f, 255, true, false, pad1, pad2);
+                    CSprite::RenderOneXLUSprite(fCenterX - fSizex * 0.5f - fOffsetx,
+                                                fCenterY + fSizey * 0.5f + fOffsety, 10.0f, fSizex * 0.5f,
+                                                fSizey * 0.5f, 255, 255, 255, 255, 0.01f, 255, false, true, pad1, pad2);
+                    CSprite::RenderOneXLUSprite(fCenterX + fSizex * 0.5f + fOffsetx,
+                                                fCenterY + fSizey * 0.5f + fOffsety, 10.0f, fSizex * 0.5f,
+                                                fSizey * 0.5f, 255, 255, 255, 255, 0.01f, 255, true, true, pad1, pad2);
+
+                    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+                }
+            }
+        }
+
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    }
+}
+
+void CHud::DrawVitalStats()
+{
+    if (TheCamera.m_WideScreenOn)
+        return;
+
+    CTouchInterface::IsReleased(CTouchInterface::WIDGET_VITAL_STATS, NULL, 2);
+}
+
+void CHud::DrawRadar()
+{
+    if (CEntryExitManager::GetEnterState() == 1 || CEntryExitManager::GetEnterState() == 2)
+        return;
+
+    if (m_ItemToFlash == 8 && CTimer::GetTimeInMilliseconds() % 350 <= 150)
+        return;
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+
+    CRadar::DrawMap();
+
+    {
+        CVehicle *pPlayerVehicle = FindPlayerVehicle(-1, false);
+
+        {
+            CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
+
+            if (pWidgetRadar)
+            {
+                float fX = pWidgetRadar->GetScreenRect().GetCenter().x;
+                float fY = pWidgetRadar->GetScreenRect().GetCenter().y;
+                float fSizeX = pWidgetRadar->GetScreenRect().Width() * 0.5f;
+                float fSizeY = pWidgetRadar->GetScreenRect().Height() * 0.5f;
+                uint8 nAlpha = FrontEndMenuManager.GetCurrentScreen() == 5 ? 255 : pWidgetRadar->GetAlpha();
+
+                if (pPlayerVehicle && pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE &&
+                    pPlayerVehicle->GetModelIndex() != 539)
+                {
+                    float angle =
+                        -0.7853982f - CMaths::ATan2(-pPlayerVehicle->GetMatrix().zx, pPlayerVehicle->GetMatrix().zz);
+                    CVector2D verts[4];
+
+                    for (int32 i = 0; i < 4; i++)
+                    {
+                        verts[i].x = fX + fSizeX * 1.6f * CMaths::Sin(angle + i * 1.5707964f);
+                        verts[i].y = fY + fSizeY * 1.6f * CMaths::Cos(angle + i * 1.5707964f);
+                    }
+
+                    Sprites[4].Draw(verts[1].x, verts[1].y, verts[0].x, verts[0].y, verts[2].x, verts[2].y, verts[3].x,
+                                    verts[3].y, CRGBA(255, 255, 255, nAlpha));
+                }
+
+                if ((pPlayerVehicle &&
+                     (pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+                      pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) &&
+                     pPlayerVehicle->GetModelIndex() != 539) ||
+                    FindPlayerPed(-1)->GetPedIntelligence()->GetUsingParachute() == true)
+                {
+                    float fCurrentHeight =
+                        (pPlayerVehicle ? (CEntity *)pPlayerVehicle : (CEntity *)FindPlayerPed(-1))->GetPosition().z;
+                    float fMaxHeight = fCurrentHeight > 200.0f ? 950.0f : 200.0f;
+
+                    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+
+                    float fThumbY = fY + fSizeY * 0.75f + fSizeY * (fCurrentHeight / fMaxHeight) * -1.5f;
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.25f - 2.0f, fY - fSizeY * 0.75f - 2.0f,
+                                              fX + fSizeX * 1.35f + 2.0f, fY + fSizeY * 0.75f + 2.0f),
+                                        CRGBA(0, 0, 0, nAlpha));
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.25f, fY - fSizeY * 0.75f, fX + fSizeX * 1.35f, fThumbY),
+                                        CRGBA(96, 96, 96, nAlpha));
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.25f, fThumbY, fX + fSizeX * 1.35f, fY + fSizeY * 0.75f),
+                                        CRGBA(240, 240, 240, nAlpha));
+
+                    CSprite2d::DrawRect(
+                        CRect(fX + fSizeX * 1.2f, fThumbY, fX + fSizeX * 1.4f, fThumbY + (int)(fSizeY * 0.05f)),
+                        CRGBA(0, 0, 0, nAlpha));
+
+                    CSprite2d::DrawRect(CRect(fX + fSizeX * 1.2f + 1.0f, fThumbY + 1.0f, fX + fSizeX * 1.4f - 1.0f,
+                                              fThumbY + (int)(fSizeY * 0.05f) - 1.0f),
+                                        CRGBA(255, 255, 255, nAlpha));
+                }
+
+                Sprites[3].Draw(CRect(fX - fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[3].Draw(CRect(fX + fSizeX * 1.02f, fY - fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[3].Draw(CRect(fX - fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+                Sprites[3].Draw(CRect(fX + fSizeX * 1.02f, fY + fSizeY * 1.02f, fX, fY), CRGBA(0, 0, 0, nAlpha));
+
+                if (pWidgetRadar->GetHoldEffect())
+                    pWidgetRadar->GetHoldEffect()->ExplicitRender();
+            }
+        }
+
+        CRadar::DrawBlips(-1.0f);
+    }
+}
+
+void CHud::DrawAreaName()
+{
+    if (m_pZoneName)
+    {
+        if (m_pZoneName != m_pLastZoneName)
+        {
+            switch (m_ZoneState)
+            {
+            case 0:
+                if ((!CTheScripts::bPlayerIsOffTheMap && CTheScripts::bDisplayHud) ||
+                    CEntryExitManager::GetEnterState() == 1 || CEntryExitManager::GetEnterState() == 2)
+                {
+                    m_ZoneState = 2;
+                    m_ZoneNameTimer = 0;
+                    m_ZoneFadeTimer = 0;
+                    m_ZoneToPrint = m_pZoneName;
+
+                    if (m_VehicleState == 1 || m_VehicleState == 2)
+                        m_VehicleState = 3;
+                }
+                break;
+            case 1:
+                m_ZoneState = 4;
+                m_ZoneNameTimer = 0;
+                break;
+            case 2:
+                m_ZoneState = 4;
+                m_ZoneNameTimer = 0;
+                break;
+            case 3:
+                m_ZoneState = 4;
+                m_ZoneNameTimer = 0;
+                break;
+            case 4:
+                m_ZoneNameTimer = 0;
+                break;
+            }
+
+            m_pLastZoneName = m_pZoneName;
+        }
+
+        float ZoneTextAlpha = 255.0f;
+
+        if (m_ZoneState)
+        {
+            switch (m_ZoneState)
+            {
+            case 2:
+                if (!TheCamera.GetFading() && TheCamera.GetScreenFadeStatus() != 2)
+                    m_ZoneFadeTimer += CTimer::GetTimeElapsedInMilliseconds();
+
+                if (m_ZoneFadeTimer > 1000)
+                {
+                    m_ZoneFadeTimer = 1000;
+                    m_ZoneState = 1;
+                }
+
+                if (TheCamera.GetScreenFadeStatus() == 2)
+                {
+                    m_ZoneState = 3;
+                    m_ZoneFadeTimer = 1000;
+                }
+                else
+                    ZoneTextAlpha = m_ZoneFadeTimer / 1000.0f * 255.0f;
+                break;
+            case 3:
+                if (!TheCamera.GetFading() && TheCamera.GetScreenFadeStatus() != 2)
+                    m_ZoneFadeTimer -= CTimer::GetTimeElapsedInMilliseconds();
+
+                if (m_ZoneFadeTimer < 0)
+                {
+                    m_ZoneFadeTimer = 0;
+                    m_ZoneState = 0;
+                }
+
+                if (TheCamera.GetScreenFadeStatus() == 2)
+                    m_ZoneFadeTimer = 1000;
+                else
+                    ZoneTextAlpha = m_ZoneFadeTimer / 1000.0f * 255.0f;
+                break;
+            case 4:
+                m_ZoneFadeTimer -= CTimer::GetTimeElapsedInMilliseconds();
+
+                if (m_ZoneFadeTimer < 0)
+                {
+                    m_ZoneFadeTimer = 0;
+                    m_ZoneState = 2;
+                    m_ZoneToPrint = m_pLastZoneName;
+                }
+
+                ZoneTextAlpha = m_ZoneFadeTimer / 1000.0f * 255.0f;
+                break;
+            case 1:
+                m_ZoneFadeTimer = 1000;
+
+                if (m_ZoneNameTimer > 3000)
+                {
+                    m_ZoneState = 3;
+                    m_ZoneFadeTimer = 1000;
+                }
+                break;
+            }
+
+            if (!m_Message[0] && BigMessageInUse[1] == 0.0f && BigMessageInUse[2] == 0.0f)
+            {
+                m_ZoneNameTimer += CTimer::GetTimeElapsedInMilliseconds();
+
+                CFont::SetProportional(true);
+                CFont::SetBackground(false, false);
+                CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.2f);
+                CFont::SetEdge(2);
+                CFont::SetOrientation(2);
+                CFont::SetRightJustifyWrap(RsGlobal.screenWidth / 640.0f * 180.0f);
+                CFont::SetDropColor(CRGBA(0, 0, 0, ZoneTextAlpha));
+                CFont::SetFontStyle(0);
+
+                if (CGangWars::bGangWarsActive && CPopCycle::m_pCurrZoneInfo && CPopCycle::m_pCurrZoneInfo->RadarRed &&
+                    CPopCycle::m_pCurrZoneInfo->RadarGreen && CPopCycle::m_pCurrZoneInfo->RadarBlue)
+                    CFont::SetColor(CRGBA(CPopCycle::m_pCurrZoneInfo->RadarRed, CPopCycle::m_pCurrZoneInfo->RadarGreen,
+                                          CPopCycle::m_pCurrZoneInfo->RadarBlue, ZoneTextAlpha));
+                else
+                    CFont::SetColor(HudColour.GetRGB(3, ZoneTextAlpha));
+
+                CFont::PrintString(
+                    CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 10.0f,
+                                RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+                    CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 30.0f,
+                                RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - CFont::GetHeight(false)),
+                    m_ZoneToPrint);
+                CFont::SetSlant(0.0f);
+            }
+            else
+                m_ZoneState = 3;
+        }
+    }
+}
+
+void CHud::DrawVehicleName()
+{
+    float VehicleNameTextAlpha;
+
+    if (m_pVehicleName == NULL)
+    {
+        m_VehicleState = 0;
+        m_VehicleNameTimer = 0;
+        m_VehicleFadeTimer = 0;
+        m_pLastVehicleName = NULL;
+    }
+    else
+    {
+        if (m_pVehicleName != m_pLastVehicleName)
+        {
+            switch (m_VehicleState)
+            {
+            case 0:
+                m_VehicleState = 2;
+                m_VehicleNameTimer = 0;
+                m_VehicleFadeTimer = 0;
+                m_pVehicleNameToPrint = m_pVehicleName;
+
+                if (m_ZoneState == 1 || m_ZoneState == 2)
+                    m_ZoneState = 3;
+                break;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+                m_VehicleState = 4;
+                m_VehicleNameTimer = 0;
+                break;
+            }
+
+            m_pLastVehicleName = m_pVehicleName;
+        }
+
+        if (m_VehicleState)
+        {
+            switch (m_VehicleState)
+            {
+            case 2:
+                m_VehicleFadeTimer += CTimer::GetTimeElapsedInMilliseconds();
+
+                if (m_VehicleFadeTimer > 1000)
+                {
+                    m_VehicleFadeTimer = 1000;
+                    m_VehicleState = 1;
+                }
+
+                VehicleNameTextAlpha = m_VehicleFadeTimer / 1000.0f * 255.0f;
+                break;
+            case 3:
+                m_VehicleFadeTimer -= CTimer::GetTimeElapsedInMilliseconds();
+
+                if (m_VehicleFadeTimer < 0)
+                {
+                    m_VehicleFadeTimer = 0;
+                    m_VehicleState = 0;
+                }
+
+                VehicleNameTextAlpha = m_VehicleFadeTimer / 1000.0f * 255.0f;
+                break;
+            case 4:
+                m_VehicleFadeTimer -= CTimer::GetTimeElapsedInMilliseconds();
+
+                if (m_VehicleFadeTimer < 0)
+                {
+                    m_VehicleFadeTimer = 0;
+                    m_VehicleNameTimer = 0;
+                    m_VehicleState = 2;
+                    m_pVehicleNameToPrint = m_pLastVehicleName;
+                }
+
+                VehicleNameTextAlpha = m_VehicleFadeTimer / 1000.0f * 255.0f;
+                break;
+            case 1:
+                VehicleNameTextAlpha = 255.0f;
+
+                if (m_VehicleNameTimer > 3000)
+                {
+                    m_VehicleState = 3;
+                    m_VehicleFadeTimer = 1000;
+                }
+                break;
+            }
+
+            if (!m_Message[0])
+            {
+                m_VehicleNameTimer += CTimer::GetTimeElapsedInMilliseconds();
+
+                CFont::SetProportional(true);
+                CFont::SetBackground(false, false);
+                CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.9f);
+                CFont::SetOrientation(2);
+                CFont::SetRightJustifyWrap(0.0f);
+                CFont::SetFontStyle(2);
+                CFont::SetEdge(1);
+                CFont::SetColor(HudColour.GetRGB(1, VehicleNameTextAlpha));
+                CFont::SetDropColor(CRGBA(0, 0, 0, VehicleNameTextAlpha));
+
+                if (CTheScripts::bDisplayHud)
+                    CFont::PrintString(
+                        CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 10.0f,
+                                    RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+                        CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 20.0f,
+                                    RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - CFont::GetHeight(false)),
+                        m_pVehicleNameToPrint);
+
+                CFont::SetSlant(0.0f);
+            }
+        }
+    }
+}
+
+void CHud::DrawMissionTimers()
+{
+    // the call is at the function's depth in the line table (an early return, not an if body)
+    if ((m_BigMessage[4][0] && !bScriptForceDisplayWithCounters) || CGarages::MessageIDString[0] ||
+        !CUserDisplay::OnscnTimer.ClockOrCountersToDisplay)
+        return;
+
+    CTouchInterface::IsReleased(CTouchInterface::WIDGET_MISSION_TIMERS, NULL, 2);
+}
+
+void CHud::DrawHelpText()
+{
+    if (CCutsceneMgr::IsCutsceneRunning() || CGarages::MessageIDString[0])
+        return;
+
+    CWidgetHelpText *pWidgetHelpText = (CWidgetHelpText *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_HELP_TEXT);
+
+    if (pWidgetHelpText)
+        pWidgetHelpText->Process();
+}
+
+void CHud::DrawScriptText(Bool8 bBeforeFade)
+{
+    GxtChar TempString[400];
+
+    CTheScripts::DrawScriptSpritesAndRectangles(bBeforeFade);
+
+    for (uint16 loop = 0; loop < 96; loop++)
+    {
+        if (CTheScripts::IntroTextLines[loop].ScriptTextLabel[0])
+        {
+            if (CTheScripts::IntroTextLines[loop].ScriptTextBeforeFade == bBeforeFade)
+            {
+                CFont::SetScale(CTheScripts::IntroTextLines[loop].ScriptTextYScale * (RsGlobal.screenHeight / 448.0f) *
+                                0.5f);
+                CFont::SetColor(CTheScripts::IntroTextLines[loop].ScriptTextColor);
+
+                CFont::SetJustify(CTheScripts::IntroTextLines[loop].ScriptTextJustify);
+
+                if (CTheScripts::IntroTextLines[loop].ScriptTextRightJustify)
+                    CFont::SetOrientation(2);
+                else if (CTheScripts::IntroTextLines[loop].ScriptTextCentre)
+                    CFont::SetOrientation(0);
+                else
+                    CFont::SetOrientation(1);
+
+                CFont::SetWrapx(CTheScripts::IntroTextLines[loop].ScriptTextWrapX * (RsGlobal.screenWidth / 640.0f));
+                CFont::SetCentreSize(CTheScripts::IntroTextLines[loop].ScriptTextCentreSize *
+                                     (RsGlobal.screenWidth / 640.0f));
+                CFont::SetBackground(CTheScripts::IntroTextLines[loop].ScriptTextBackgrnd, false);
+                CFont::SetBackgroundColor(CTheScripts::IntroTextLines[loop].ScriptTextBackgrndColor);
+                CFont::SetProportional(CTheScripts::IntroTextLines[loop].ScriptTextProportional);
+                CFont::SetDropColor(CTheScripts::IntroTextLines[loop].ScriptTextDropShadowColour);
+
+                if (CTheScripts::IntroTextLines[loop].ScriptTextEdge)
+                    CFont::SetEdge(CTheScripts::IntroTextLines[loop].ScriptTextEdge);
+                else
+                    CFont::SetDropShadowPosition(CTheScripts::IntroTextLines[loop].ScriptTextDropShadow);
+
+                CFont::SetFontStyle(CTheScripts::IntroTextLines[loop].ScriptTextFontStyle);
+
+                GxtChar *pString = TheText.Get(CTheScripts::IntroTextLines[loop].ScriptTextLabel);
+
+                CMessages::InsertNumberInString(pString, CTheScripts::IntroTextLines[loop].NumberToInsert1,
+                                                CTheScripts::IntroTextLines[loop].NumberToInsert2, -1, -1, -1, -1,
+                                                TempString);
+
+                CFont::PrintString(RsGlobal.screenWidth - (640.0f - CTheScripts::IntroTextLines[loop].ScriptTextAtX) *
+                                                              (RsGlobal.screenWidth / 640.0f),
+                                   RsGlobal.screenHeight - (448.0f - CTheScripts::IntroTextLines[loop].ScriptTextAtY) *
+                                                               (RsGlobal.screenHeight / 448.0f),
+                                   TempString);
+
+                CFont::SetEdge(0);
+            }
+        }
+    }
+}
+
+void CHud::DrawSubtitles()
+{
+    if (m_Message[0] && (!m_BigMessage[2][0] || CGameLogic::IsCoopGameGoingOn() == true))
+    {
+        if (m_VehicleState)
+            m_VehicleState = 3;
+        if (m_ZoneState)
+            m_ZoneState = 3;
+
+        CFont::SetBackground(false, false);
+        CFont::SetBackgroundColor(CRGBA(0, 0, 0, 128));
+        CFont::SetOrientation(0);
+        CFont::SetProportional(true);
+        CFont::SetDropShadowPosition(0);
+        CFont::SetFontStyle(1);
+        CFont::SetColor(CRGBA(225, 225, 225, 255));
+        CFont::SetDropShadowPosition(2);
+        CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+        CFont::SetEdge(1);
+
+        static bool8 AreWeInCutScene = false;
+
+        if (TheCamera.m_WideScreenOn)
+        {
+            AreWeInCutScene = true;
+
+            if (MobileSettings::Get(MS_Subtitles))
+            {
+                CFont::SetCentreSize(RsGlobal.screenWidth -
+                                     CMaths::Max(RsGlobal.screenWidth / 640.0f * 40.0f,
+                                                 RsGlobal.screenWidth * 0.0f + RsGlobal.screenWidth * 0.0f));
+
+                float fScale = (OS_SystemForm() == OSDF_Phone ? 1.02f : 0.85f) * (RsGlobal.screenHeight / 448.0f);
+
+                CFont::SetScale(fScale);
+
+                float BottomSafeArea;
+
+                float fBarTop =
+                    RsGlobal.screenHeight - CMaths::Max(TheCamera.GetCutsceneBarHeight(), RsGlobal.screenHeight * 0.0f);
+
+                if (TheCamera.GetCutsceneBarHeight() - RsGlobal.screenHeight * 0.0f >
+                    CFont::GetHeight(false) * CFont::GetNumberLines(RsGlobal.screenWidth * 0.5f, fBarTop, m_Message))
+                    CFont::PrintString(RsGlobal.screenWidth * 0.5f, fBarTop, m_Message);
+                else
+                    CFont::PrintString(
+                        RsGlobal.screenWidth * 0.5f,
+                        fBarTop + CFont::GetHeight(false) *
+                                      CFont::GetNumberLines(RsGlobal.screenWidth * 0.5f, fBarTop, m_Message) * -1.1f,
+                        m_Message);
+            }
+        }
+        else
+        {
+            if (AreWeInCutScene == true)
+                m_Message[0] = 0;
+
+            AreWeInCutScene = false;
+
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.22f);
+
+            if (CTheScripts::bUseMessageFormatting)
+            {
+                CFont::SetCentreSize(CTheScripts::MessageWidth * (RsGlobal.screenWidth / 640.0f));
+                CFont::PrintString(RsGlobal.screenWidth / 640.0f * CTheScripts::MessageCentre,
+                                   RsGlobal.screenHeight + RsGlobal.screenHeight / 448.0f * -105.0f +
+                                       RsGlobal.screenHeight / 448.0f * -2.0f,
+                                   m_Message);
+            }
+            else
+            {
+                CFont::SetCentreSize(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 280.0f);
+
+                if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_WAGER) &&
+                    CTouchInterface::GetWidget(CTouchInterface::WIDGET_WAGER)->GetEnabled() == true)
+                    CFont::SetCentreSize(
+                        RsGlobal.screenWidth -
+                        CTouchInterface::GetWidget(CTouchInterface::WIDGET_WAGER)->GetScreenRect().Width() * 2.5f);
+
+                if (CTouchInterface::GetWidget(CTouchInterface::WIDGET_SHOP) &&
+                    CTouchInterface::GetWidget(CTouchInterface::WIDGET_SHOP)->GetEnabled() == true)
+                    CFont::SetCentreSize(
+                        RsGlobal.screenWidth -
+                        CTouchInterface::GetWidget(CTouchInterface::WIDGET_SHOP)->GetScreenRect().Width() * 2.5f);
+
+                CFont::SetScale(RsGlobal.screenHeight / 448.0f);
+
+                int nHeight =
+                    CFont::GetHeight(false) * CFont::GetNumberLines(RsGlobal.screenWidth / 2, 0.0f, m_Message);
+                CFont::PrintString(RsGlobal.screenWidth * 0.5f,
+                                   RsGlobal.screenHeight - nHeight + RsGlobal.screenHeight / 448.0f * -25.0f,
+                                   m_Message);
+            }
+        }
+
+        CFont::SetDropShadowPosition(0);
+    }
+}
+
+void CHud::DrawSuccessFailedMessage()
+{
+    static float complete_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 10.0f;
+
+    if (m_BigMessage[0][0])
+    {
+        if (BigMessageInUse[0] != 0.0f)
+        {
+            CFont::SetBackground(false, false);
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.8);
+            CFont::SetProportional(true);
+            CFont::SetJustify(false);
+            CFont::SetOrientation(0);
+            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 590.0f);
+            CFont::SetFontStyle(3);
+            CFont::SetEdge(2);
+            CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[0]));
+            CFont::SetColor(HudColour.GetRGB(7, BigMessageAlpha[0]));
+
+            if (BigMessageX[0] < RsGlobal.screenWidth - 20)
+            {
+                BigMessageX[0] += CTimer::GetTimeElapsedInMilliseconds() * 0.3f;
+                BigMessageAlpha[0] += CTimer::GetTimeElapsedInMilliseconds() * 0.3f;
+
+                if (BigMessageAlpha[0] > 255.0f)
+                    BigMessageAlpha[0] = 255.0f;
+            }
+            else
+            {
+                BigMessageInUse[0] += CTimer::ms_fTimeStep;
+
+                if (BigMessageInUse[0] >= 120.0f)
+                {
+                    BigMessageInUse[0] = 120.0f;
+                    BigMessageAlpha[0] -= CTimer::GetTimeElapsedInMilliseconds() * 0.3f;
+                }
+
+                if (BigMessageAlpha[0] <= 0.0f)
+                {
+                    BigMessageAlpha[0] = 0.0f;
+                    m_BigMessage[0][0] = 0;
+                }
+            }
+
+            CFont::PrintString(RsGlobal.screenWidth / 2, complete_y_position, m_BigMessage[0]);
+        }
+        else
+        {
+            BigMessageX[0] = -60.0f;
+            BigMessageInUse[0] = 1.0f;
+            BigMessageAlpha[0] = 0.0f;
+
+            if (m_BigMessage[3][0] || m_BigMessage[5][0])
+                complete_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 10.0f +
+                                      RsGlobal.screenHeight / 448.0f * 25.0f;
+            else if (!m_BigMessage[2][0] &&
+                     CFont::GetNumberLines(RsGlobal.screenWidth / 2,
+                                           RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 10.0f,
+                                           m_BigMessage[0]) >= 2)
+                complete_y_position = RsGlobal.screenHeight / 2 + RsGlobal.screenHeight / 448.0f * -10.0f +
+                                      RsGlobal.screenHeight / 448.0f * -15.0f;
+            else
+                complete_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 10.0f;
+        }
+    }
+    else
+        BigMessageInUse[0] = 0.0f;
+}
+
+void CHud::DrawBustedWastedMessage()
+{
+    if (m_BigMessage[2][0])
+    {
+        static float wasted_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 30.0f;
+
+        if (BigMessageInUse[2] == 0.0f)
+        {
+            BigMessageInUse[2] = 1.0f;
+            BigMessageAlpha[2] = 0.0f;
+
+            if (m_VehicleState)
+                m_VehicleState = 0;
+            if (m_ZoneState)
+                m_ZoneState = 0;
+
+            wasted_y_position = RsGlobal.screenHeight / 2 - RsGlobal.screenHeight / 448.0f * 30.0f;
+        }
+        else
+        {
+            BigMessageAlpha[2] += CTimer::GetTimeElapsedInMilliseconds() * 0.4f;
+            BigMessageAlpha[2] = CMaths::Min(BigMessageAlpha[2], 255.0f);
+
+            CFont::SetBackground(false, false);
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 2.1f);
+            CFont::SetProportional(true);
+            CFont::SetJustify(false);
+            CFont::SetOrientation(0);
+            CFont::SetFontStyle(0);
+            CFont::SetEdge(3);
+            CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[2]));
+            CFont::SetColor(HudColour.GetRGB(5, BigMessageAlpha[2]));
+
+            CFont::PrintStringFromBottom(RsGlobal.screenWidth / 2, wasted_y_position, m_BigMessage[2]);
+        }
+    }
+    else
+        BigMessageInUse[2] = 0.0f;
+}
+
+void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
+{
+    if (CTheScripts::bDrawOddJobTitleBeforeFade == bBeforeFade)
+    {
+        if (!m_BigMessage[1][0] && m_BigMessage[4][0])
+        {
+            CFont::SetBackground(false, false);
+            CFont::SetJustify(false);
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.35f);
+            CFont::SetOrientation(0);
+            CFont::SetProportional(true);
+            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 350.0f);
+            CFont::SetFontStyle(2);
+            CFont::SetEdge(2);
+            CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+            CFont::SetColor(HudColour.GetRGBA(7));
+            CFont::PrintStringFromBottom(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 140.0f,
+                                         m_BigMessage[4]);
+        }
+    }
+
+    if (bBeforeFade)
+    {
+        if (m_BigMessage[6][0])
+        {
+            CFont::SetBackground(false, false);
+            CFont::SetJustify(false);
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.8f);
+            CFont::SetOrientation(0);
+            CFont::SetProportional(true);
+            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
+            CFont::SetFontStyle(3);
+            CFont::SetEdge(2);
+            CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+            CFont::SetColor(HudColour.GetRGBA(3));
+            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 60.0f, m_BigMessage[6]);
+        }
+
+        if (m_BigMessage[7][0])
+        {
+            CFont::SetBackground(false, false);
+            CFont::SetJustify(true);
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.8f);
+            CFont::SetOrientation(0);
+            CFont::SetProportional(true);
+            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
+            CFont::SetFontStyle(3);
+            CFont::SetEdge(0);
+            CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+            CFont::SetColor(HudColour.GetRGBA(3));
+            CFont::PrintString(RsGlobal.screenWidth / 2,
+                               CMaths::Max(RsGlobal.screenHeight * 0.025f, RsGlobal.screenHeight * 0.0f),
+                               m_BigMessage[7]);
+        }
+
+        if (m_BigMessage[3][0])
+        {
+            CFont::SetBackground(false, false);
+            CFont::SetJustify(false);
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.35f);
+            CFont::SetOrientation(0);
+            CFont::SetProportional(true);
+            CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
+            CFont::SetFontStyle(2);
+            CFont::SetEdge(2);
+            CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+            CFont::SetColor(HudColour.GetRGBA(7));
+            CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f, m_BigMessage[3]);
+        }
+
+        if (OddJob2OffTimer > 0.0f)
+            OddJob2OffTimer -= CTimer::GetTimeElapsedInMilliseconds();
+
+        if (m_BigMessage[5][0] && OddJob2OffTimer <= 0.0f)
+        {
+            switch (OddJob2On)
+            {
+            case 0:
+                OddJob2XOffset = 380.0f;
+                OddJob2On = 1;
+                break;
+            case 1:
+                if (OddJob2XOffset > 2.0f)
+                {
+                    float MoveAmount = OddJob2XOffset / 6.0f;
+                    MoveAmount = CMaths::Min(MoveAmount, 40.0f);
+                    OddJob2XOffset -= MoveAmount;
+                }
+                else
+                {
+                    OddJob2On = 2;
+                    OddJob2Timer = 0;
+                }
+                break;
+            case 2:
+                OddJob2Timer += CTimer::GetTimeElapsedInMilliseconds();
+
+                if (OddJob2Timer > 1500)
+                    OddJob2On = 3;
+                break;
+            case 3:
+            {
+                float MoveAmount = OddJob2XOffset / 5.0f;
+                MoveAmount = CMaths::Max(MoveAmount, 30.0f);
+                OddJob2XOffset -= MoveAmount;
+
+                if (OddJob2XOffset < -380.0f)
+                {
+                    OddJob2On = 0;
+                    OddJob2OffTimer = 5000.0f;
+                }
+                break;
+            }
+            }
+
+            if (!m_BigMessage[1][0])
+            {
+                CFont::SetBackground(false, false);
+                CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.35f);
+                CFont::SetOrientation(0);
+                CFont::SetProportional(true);
+                CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 500.0f);
+
+                CFont::SetFontStyle(2);
+                CFont::SetEdge(2);
+                CFont::SetDropColor(CRGBA(0, 0, 0, 255));
+
+                CFont::SetColor(HudColour.GetRGBA(5));
+                CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 217.0f, m_BigMessage[5]);
+            }
+        }
+    }
+}
+
+void CHud::DrawMissionTitle()
+{
+    if (m_BigMessage[1][0])
+    {
+        if (BigMessageInUse[1] == 0.0f)
+        {
+            BigMessageX[1] = -60.0f;
+            BigMessageInUse[1] = 1.0f;
+
+            m_ZoneState = 0;
+            m_ZoneFadeTimer = 0;
+
+            SetHelpMessage(NULL, NULL, false, false, false, 0);
+        }
+        else
+        {
+            CFont::SetBackground(false, false);
+
+            CFont::SetProportional(true);
+
+            CFont::SetRightJustifyWrap(0.0f);
+            CFont::SetOrientation(2);
+            CFont::SetFontStyle(3);
+
+            CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.3f);
+
+            if (BigMessageX[1] < RsGlobal.screenWidth - 20)
+            {
+                BigMessageX[1] += CTimer::GetTimeElapsedInMilliseconds() * 0.3f;
+                BigMessageAlpha[1] = 255.0f;
+            }
+            else
+            {
+                BigMessageInUse[1] += CTimer::ms_fTimeStep;
+
+                if (BigMessageInUse[1] >= 120.0f)
+                {
+                    BigMessageInUse[1] = 120.0f;
+                    BigMessageAlpha[1] -= CTimer::GetTimeElapsedInMilliseconds();
+                }
+
+                if (BigMessageAlpha[1] <= 0.0f)
+                {
+                    BigMessageAlpha[1] = 0.0f;
+                    m_BigMessage[1][0] = 0;
+                    BigMessageInUse[1] = 0.0f;
+                }
+            }
+
+            CFont::SetEdge(2);
+            CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[1]));
+
+            CFont::SetColor(HudColour.GetRGB(7, BigMessageAlpha[1]));
+
+            CFont::PrintStringFromBottom(CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 20.0f,
+                                                     RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
+                                         RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 115.0f,
+                                         m_BigMessage[1]);
+            CFont::SetEdge(0);
+        }
+    }
+    else
+        BigMessageInUse[1] = 0.0f;
+}
+
+void CHud::Draw()
+{
+    if (CWeapon::ms_bTakePhoto || gMobileMenu.IsActive())
+        return;
+
+    if (gbCineyCamProcessedOnFrame == CTimer::m_FrameCounter)
+        return;
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+    RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION, (void *)rwALPHATESTFUNCTIONGREATER);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+
+    if (!TheCamera.m_WideScreenOn)
+    {
+        DrawCrossHairs();
+
+        if (!bScriptDontDisplayVehicleName)
+            DrawVehicleName();
+
+        if (!bDrawingVitalStats)
+            DrawMissionTimers();
+    }
+
+    if (!bScriptDontDisplayRadar && !TheCamera.m_WideScreenOn)
+    {
+        CPad::GetPad(0)->GetDisplayScreenRecord();
+
+        bDrawingVitalStats = CPad::GetPad(0)->GetDisplayVitalStats(FindPlayerPed(-1));
+
+        if (bDrawingVitalStats)
+            DrawVitalStats();
+
+        DrawRadar();
+
+        static bool DisplayedHelperTextForTripSkip = false;
+
+        if (CGameLogic::SkipCanBeActivated())
+        {
+            if (!DisplayedHelperTextForTripSkip)
+                DisplayedHelperTextForTripSkip = true;
+        }
+        else
+            DisplayedHelperTextForTripSkip = false;
+    }
+
+    if (m_Wants_To_Draw_3dMarkers && !TheCamera.m_WideScreenOn)
+        CRadar::Draw3dMarkers();
+
+    if (CTimer::m_UserPause)
+        return;
+
+    emu_GammaSet(true);
+
+    if (!m_BigMessage[0][0])
+    {
+        if (CMenuSystem::NumMenusInUse())
+            CMenuSystem::Process(-99);
+
+        DrawScriptText(true);
+    }
+
+    if (CTheScripts::bDrawSubtitlesBeforeFade)
+        DrawSubtitles();
+
+    DrawOddJobMessage(true);
+    DrawSuccessFailedMessage();
+    DrawBustedWastedMessage();
+
+    emu_GammaSet(false);
+}
+
+void CHud::DrawAfterFade()
+{
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+
+    if (CTimer::m_UserPause || CWeapon::ms_bTakePhoto)
+        return;
+
+    emu_GammaSet(true);
+
+    if ((!FindPlayerVehicle(-1, false) || (FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_PLANE &&
+                                           FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_HELI)) &&
+        !CCutsceneMgr::IsCutsceneProcessing() && !gMobileMenu.IsActive() && !TheCamera.m_WideScreenOn &&
+        !bScriptDontDisplayAreaName)
+    {
+        if (m_VehicleState == 0)
+            DrawAreaName();
+    }
+
+    if (!m_BigMessage[0][0])
+        DrawScriptText(false);
+
+    emu_GammaSet(false);
+
+    if (CPad::GetPad(0)->GetRightMouseButtonOn() && CHID::GetInputType() != 2)
+        CTouchInterface::VisualizeAll(CPad::GetPad(0)->GetLeftMouseButtonOn());
+
+    CTouchInterface::DrawAll(true);
+
+    DrawHelpText();
+
+    CWidgetButtonSkipCutscene *pWidgetButtonSkipCutscene =
+        (CWidgetButtonSkipCutscene *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_SKIP_CUTSCENE);
+
+    if (pWidgetButtonSkipCutscene)
+        pWidgetButtonSkipCutscene->RenderExplicitly();
+
+    if (!CTheScripts::bDrawSubtitlesBeforeFade)
+        DrawSubtitles();
+
+    DrawMissionTitle();
+
+    DrawOddJobMessage(false);
+}
+
+float CHud::DrawFadeState(DRAW_FADE_STATE flag, RwBool change)
+{
+    int32 state;
+    int32 timer, fadeTimer;
+    float alpha = 255.0f;
+
+    switch (flag)
+    {
+    case DS_WANTED:
+        state = m_WantedState;
+        timer = m_WantedTimer;
+        fadeTimer = m_WantedFadeTimer;
+        break;
+    case DS_ENERGY_LOST:
+        state = m_EnergyLostState;
+        timer = m_EnergyLostTimer;
+        fadeTimer = m_EnergyLostFadeTimer;
+        break;
+    case DS_DISPLAY_SCORE:
+        state = m_DisplayScoreState;
+        timer = m_DisplayScoreTimer;
+        fadeTimer = m_DisplayScoreFadeTimer;
+        break;
+    case DS_WEAPON:
+        state = m_WeaponState;
+        timer = m_WeaponTimer;
+        fadeTimer = m_WeaponFadeTimer;
+        break;
+    }
+
+    if (change)
+    {
+        switch (state)
+        {
+        case 0:
+            fadeTimer = 0;
+        case 1:
+        case 3:
+            timer = 5;
+            state = 2;
+            break;
+        }
+    }
+
+    switch (state)
+    {
+    case 0:
+    case 5:
+        break;
+    default:
+        switch (state)
+        {
+        case 2:
+            fadeTimer += CTimer::GetTimeElapsedInMilliseconds();
+            if (fadeTimer > 1000)
+            {
+                fadeTimer = 1000;
+                state = 1;
+            }
+            alpha = fadeTimer / 1000.0f * 255.0f;
+            break;
+        case 3:
+            fadeTimer -= CTimer::GetTimeElapsedInMilliseconds();
+            if (fadeTimer < 0)
+            {
+                fadeTimer = 0;
+                state = 0;
+            }
+            alpha = fadeTimer / 1000.0f * 255.0f;
+            break;
+        case 1:
+            fadeTimer = 1000;
+            if (timer > 10000)
+            {
+                fadeTimer = 3000;
+                state = 3;
+            }
+            break;
+        }
+        timer += CTimer::GetTimeElapsedInMilliseconds();
+        break;
+    }
+
+    switch (flag)
+    {
+    case DS_WANTED:
+        m_WantedState = state;
+        m_WantedTimer = timer;
+        m_WantedFadeTimer = fadeTimer;
+        break;
+    case DS_ENERGY_LOST:
+        m_EnergyLostState = state;
+        m_EnergyLostTimer = timer;
+        m_EnergyLostFadeTimer = fadeTimer;
+        break;
+    case DS_DISPLAY_SCORE:
+        m_DisplayScoreState = state;
+        m_DisplayScoreTimer = timer;
+        m_DisplayScoreFadeTimer = fadeTimer;
+        break;
+    case DS_WEAPON:
+        m_WeaponState = state;
+        m_WeaponTimer = timer;
+        m_WeaponFadeTimer = fadeTimer;
+        break;
+    }
+
+    alpha = CMaths::Max(alpha, 0.0f);
+    alpha = CMaths::Min(alpha, 255.0f);
+
+    return alpha;
+}

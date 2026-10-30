@@ -1,23 +1,21 @@
-// Work in progress: 70 of the unit's 84 functions match (counting header inlines); every function is drafted. Left:
+// Work in progress: 78 of the unit's 84 functions match (counting header inlines); every function is drafted. Left:
 // - AddToPopulation (4216 bytes against 4204): first draft. Our loop over the group's peds is rotated (a guard
 //   before it), the original's isn't; the blocks after AddPed are laid out in another order; the stack is 8 bytes
 //   bigger.
-// - AddPedInCar: the original's size since UpdatePedCount matches; the original tests bDriver with cmp #1/bne, ours
-//   with cmp #0/beq, and keeps the fourth argument on the stack from the start.
 // - CreateWaitingCoppers (1248 against 1256): register allocation around the cop car loop (the original keeps 0
 //   in a register and rematerialises 0xffff, ours the other way round).
 // - Update: only the offset of its tail call to GeneratePedsAtStartOfGame differs, which follows the other
 //   functions' sizes.
-// - ManagePed: 692 bytes against 708, not compared in detail.
-// - TestSafeForRealObject: 572 against 576.
-// - ConvertAllObjectsToDummyObjects: the original's size; the original predicates the ConvertToDummyObject call
-//   (itt eq; blxeq), ours branches.
-// - PickRandomCar: the original's size; the original tests bOnlyPickNormalCars with cmp #1, ours with cbz.
-// - PickRiotRoadBlockCar: ours inlines PickRandomCar (696 bytes against 268); the original calls it.
-// - ChooseCivilianOccupation (472 against 540), ChooseCivilianCoupleOccupations (224 against 228),
-//   ChooseCivilianOccupationForVehicle (432 against 436): first drafts.
-// - GeneratePedsAtAttractors: 716 against 712; the original tests PedMICanBeCreatedAtThisAttractor's result with
-//   cbz, ours with cmp #1.
+// - ManagePed: 692 bytes against 708; the original tests CGangWars::GangWarFightingGoingOn in another block and
+//   lays out the GetIsOnScreen/TheCamera tests differently.
+// - TestSafeForRealObject: 572 against 576. The original loads the bound radius twice (line 1108 for nLeft..nTop,
+//   with no inlined accessor, and CEntity::GetBoundRadius for radius at 1118) and keeps both (d14 pushed); ours
+//   loads it once. The two loads aren't merged in the original, so something between them (or their TBAA access
+//   types) stops GVN; not found.
+// - ChooseCivilianOccupation: the original's size. The original tests HasModelLoaded before MI !=
+//   AvoidThisOccupation (ours has the two compares the other way round in the or SimplifyCFG builds: swapping them
+//   in the IR fixes it), and its MustHaveAnimGroup test's GetModelInfo is hoisted last (the branch's successors
+//   in the other order). The line table's columns say line 2474 sits at the same tab depth as 2471's if.
 #include "population.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Control/darkel.h"
@@ -598,10 +596,12 @@ void CPopulation::RemoveAllRandomPeds()
 
 void CPopulation::ConvertAllObjectsToDummyObjects()
 {
+    CObject *pObj;
     int32 i = CPools::GetObjectPool().GetSize();
+
     while (i--)
     {
-        CObject *pObj = CPools::GetObjectPool().GetSlot(i);
+        pObj = CPools::GetObjectPool().GetSlot(i);
         if (pObj && pObj->ObjectCreatedBy == GAME_OBJECT)
         {
             ConvertToDummyObject(pObj);
@@ -1131,38 +1131,45 @@ int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale
                                             bool bOnlyOnFoots, bool bTestForUsedOccupations, bool bAtAttractor,
                                             char *pAttractorScriptName)
 {
-    Int32 MaxUsage = (CGame::currArea && NumberOfPedsInUseInterior > 20) ? 5 : 3;
+    Int32 MaxUsage;
+    Int32 Usage, i;
+    Int32 MI;
+
+    MaxUsage = (CGame::currArea && NumberOfPedsInUseInterior > 20) ? 5 : 3;
 
     if (!bTestForUsedOccupations)
         MaxUsage = 7;
 
-    for (Int32 Usage = 0; Usage < MaxUsage; Usage++)
+    for (Usage = 0; Usage < MaxUsage; Usage++)
     {
-        for (Int32 i = 0; i < 8; i++)
+        for (i = 0; i < 8; i++)
         {
-            Int32 MI = CStreaming::ms_pedsLoaded[i];
+            MI = CStreaming::ms_pedsLoaded[i];
             if (MI >= 0 && CStreaming::HasModelLoaded(MI) && MI != AvoidThisOccupation &&
                 CModelInfo::GetModelInfo(MI)->GetNumRefs() == Usage)
             {
-                CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(MI);
                 if (!CPopCycle::PedIsAcceptableInCurrentZone(MI) && !CGame::currArea)
                     continue;
-                if (bOnlyOnFoots == true && !pModelInfo->GetFlag(0x1000))
+                if (bOnlyOnFoots == true && !((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(0x1000))
                     continue;
-                if (bMustBeMale == true && pModelInfo->GetDefaultPedType() != PEDTYPE_CIVMALE)
+                if (bMustBeMale == true && !IsMale(MI))
                     continue;
-                if (bMustBeFemale == true && pModelInfo->GetDefaultPedType() != PEDTYPE_CIVFEMALE)
+                if (bMustBeFemale == true && !IsFemale(MI))
                     continue;
-                if (MustHaveAnimGroup >= 0 && pModelInfo->GetMotionAnimGroup() != MustHaveAnimGroup)
+                if (MustHaveAnimGroup >= 0 &&
+                    ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetMotionAnimGroup() != MustHaveAnimGroup)
                     continue;
                 if (bAtAttractor == true && (!PedMICanBeCreatedAtAttractor(MI) ||
                                              PedMICanBeCreatedAtThisAttractor(MI, pAttractorScriptName) != true))
                     continue;
                 if (CGame::currArea && !PedMICanBeCreatedInInterior(MI))
                     continue;
-                if (compatibleWithThisPedStat >= 0 &&
-                    !ArePedStatsCompatible(pModelInfo->GetDefaultPedStats(), compatibleWithThisPedStat))
-                    continue;
+                if (compatibleWithThisPedStat >= 0)
+                {
+                    if (!ArePedStatsCompatible(((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetDefaultPedStats(),
+                                               compatibleWithThisPedStat))
+                        continue;
+                }
                 if (CWeather::Rain < 0.1f || !IsSunbather(MI))
                     return MI;
             }
@@ -1192,7 +1199,12 @@ void CPopulation::ChooseCivilianCoupleOccupations(Int32 &iPedMaleOccupation, Int
             NULL);
     }
 
-    if (iPedFemaleOccupation > -1)
+    if (iPedFemaleOccupation < 0)
+    {
+        iPedFemaleOccupation = -1;
+        iPedMaleOccupation = -1;
+    }
+    else
     {
         CPedModelInfo *pMaleModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iPedMaleOccupation);
         CPedModelInfo *pFemaleModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iPedFemaleOccupation);
@@ -1233,19 +1245,27 @@ int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale, CVehicle
                     if (MI >= 0 && CStreaming::HasModelLoaded(MI) &&
                         (Usage == 4 || CModelInfo::GetModelInfo(MI)->GetNumRefs() == Usage))
                     {
-                        CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(MI);
-                        if (CCheat::IsPopulationCheatActive() || (CPopCycle::PedIsAcceptableInCurrentZone(MI) == true &&
-                                                                  pModelInfo->CanPedDriveCars(1 << VehicleList)))
+                        if (CCheat::IsPopulationCheatActive() ||
+                            (CPopCycle::PedIsAcceptableInCurrentZone(MI) == true &&
+                             ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(1 << VehicleList)))
                         {
-                            if (bMustBeMale == true && pModelInfo->GetDefaultPedType() != PEDTYPE_CIVMALE)
+                            if (bMustBeMale == true && !IsMale(MI))
                                 continue;
+
                             if (Pass == 1)
                                 return MI;
-                            bool bAlreadyInCar = pVeh->pDriver && MI == pVeh->pDriver->GetModelIndex();
-                            bAlreadyInCar |= (pVeh->pPassengers[0] && MI == pVeh->pPassengers[0]->GetModelIndex()) |
-                                             (pVeh->pPassengers[1] && MI == pVeh->pPassengers[1]->GetModelIndex()) |
-                                             (pVeh->pPassengers[2] && MI == pVeh->pPassengers[2]->GetModelIndex());
-                            if (!bAlreadyInCar)
+
+                            bool bIdenticalPedInCar = false;
+                            if (pVeh->pDriver && MI == pVeh->pDriver->GetModelIndex())
+                                bIdenticalPedInCar = true;
+
+                            for (Int32 P = 0; P < 3; P++)
+                            {
+                                if (pVeh->pPassengers[P] && MI == pVeh->pPassengers[P]->GetModelIndex())
+                                    bIdenticalPedInCar = true;
+                            }
+
+                            if (!bIdenticalPedInCar)
                                 return MI;
                         }
                     }
@@ -1438,16 +1458,27 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
 
     Int32 DriverMI = FindSpecificDriverModelForCar_ToUse(pVehicle->GetModelIndex());
 
-    if (DriverMI >= 0 && bDriver == true && CStreaming::HasModelLoaded(DriverMI))
+    if (bDriver && DriverMI >= 0 && CStreaming::HasModelLoaded(DriverMI))
     {
         NewPedOccupation = DriverMI;
         NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(DriverMI))->GetDefaultPedType();
     }
     else
     {
-        // the vehicle model IDs are literals: there's no enum for them in the DWARF
+        // the vehicle model IDs are literals: there's no enum for them in the DWARF. The plain cop cars come first:
+        // their values are the ones set before the jump table; the other cop cases' order leaves no trace, and the
+        // line table puts all of them before the ambulance (2948), the fire truck (2954) and 570
         switch (pVehicle->GetModelIndex())
         {
+        case 430:  // predator
+        case 497:  // polmav
+        case 596:  // copcarla
+        case 597:  // copcarsf
+        case 598:  // copcarvg
+        case 599:  // copcarru
+            NewPedType = PEDTYPE_COP;
+            NewPedOccupation = COPTYPE_NORMAL;
+            break;
         case 427:  // enforcer
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_SWAT;
@@ -1464,15 +1495,6 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
         case 523:  // copbike
             NewPedType = PEDTYPE_COP;
             NewPedOccupation = COPTYPE_MOTORCYCLE;
-            break;
-        case 430:  // predator
-        case 497:  // polmav
-        case 596:  // copcarla
-        case 597:  // copcarsf
-        case 598:  // copcarvg
-        case 599:  // copcarru
-            NewPedType = PEDTYPE_COP;
-            NewPedOccupation = COPTYPE_NORMAL;
             break;
         case 416:  // ambulan
             NewPedType = PEDTYPE_MEDIC;
@@ -2421,17 +2443,17 @@ Int32 CPopulation::GeneratePedsAtAttractors(CVector Coors, float minRad, float m
                     if (dist > minDist && dist < maxDist)
                     {
                         Int32 MI;
-                        if (bInPoliceStation && CGeneral::GetRandomNumberInRange(0, 100) <= 70 &&
-                            PedMICanBeCreatedAtThisAttractor(CStreaming::GetDefaultCopModel(),
-                                                             pEffect->attr.q.m_scriptName))
-                        {
-                            decisionMaker = 1;
-                            MI = CStreaming::GetDefaultCopModel();
-                        }
-                        else
+                        if (!bInPoliceStation || CGeneral::GetRandomNumberInRange(0, 100) > 70 ||
+                            !PedMICanBeCreatedAtThisAttractor(CStreaming::GetDefaultCopModel(),
+                                                              pEffect->attr.q.m_scriptName))
                         {
                             MI = ChooseCivilianOccupation(false, false, -1, -1, -1, true, true, true,
                                                           pEffect->attr.q.m_scriptName);
+                        }
+                        else
+                        {
+                            MI = CStreaming::GetDefaultCopModel();
+                            decisionMaker = 1;
                         }
 
                         if (MI >= 1 && MI != 7)
@@ -2537,12 +2559,13 @@ Int32 CPopulation::PickGangCar(Int32 Gang)
 
 Int32 CPopulation::PickRiotRoadBlockCar()
 {
-    Int32 MI;
-    Int32 RandomGang = CGeneral::GetRandomNumberInRange(0, 10);
+    Int32 StartGang = CGeneral::GetRandomNumberInRange(0, 10);
 
     for (Int32 C = 0; C < 10; C++)
     {
-        MI = m_LoadedGangCars[(RandomGang + C) % 10].PickRandomCar(false, false);
+        Int32 GangToTry = (StartGang + C) % 10;
+
+        Int32 MI = m_LoadedGangCars[GangToTry].PickRandomCar(false, false);
         if (MI >= 0)
             return MI;
     }
@@ -2550,7 +2573,7 @@ Int32 CPopulation::PickRiotRoadBlockCar()
     // the vehicle lists are literals: the DWARF has no enum for them
     for (Int32 C = 0; C < 23; C++)
     {
-        MI = m_AppropriateLoadedCars.GetMember(C);
+        Int32 MI = m_AppropriateLoadedCars.GetMember(C);
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList())
         {
         case 5:
@@ -2564,7 +2587,7 @@ Int32 CPopulation::PickRiotRoadBlockCar()
 
     for (Int32 C = 0; C < 23; C++)
     {
-        MI = m_InAppropriateLoadedCars.GetMember(C);
+        Int32 MI = m_InAppropriateLoadedCars.GetMember(C);
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList())
         {
         case 5:
@@ -2677,7 +2700,9 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany, const bool bOnlyPickNorma
             }
         }
     }
-    else
+    // FAKEMATCH: a second if rather than an else (#690); with an else, LoopSimplify places the plain loop's preheader
+    // right after the test, and the original's cmp #1 / bne on bOnlyPickNormalCars becomes cbz
+    if (bOnlyPickNormalCars == false)
     {
         TotalFreq = 0;
         for (C = 0; C < Num; C++)

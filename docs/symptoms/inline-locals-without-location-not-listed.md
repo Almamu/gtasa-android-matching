@@ -18,3 +18,9 @@ abstract subprogram with every local and its line. `WorldCameraSync` (baworobj.c
 mismatch to matching once its inlined `WorldSyncCamera` used the locals listed there (`vViewPoint`, `plpPlanes`,
 `goBackToFront`, a `const RwBool isAtomic`, `outside`, `worldSector`, `base`, `viewPointIsHigher`) instead of the
 earlier draft's.
+**Also:** `tools/locals.py` lists only the locals an inlined *static* function's concrete copy kept. In `rphanim.cpp`,
+`HAnimHierarchyUpdateFramesOnly` (inlined into `RpHAnimHierarchyUpdateMatrices`) declares `nodeInfo` and
+`nodeInterpFrame` in its abstract DIE (`llvm-dwarfdump --debug-info=<abstract_origin offset> --show-children`) but not in
+the inlined instance. The draft without them indexed `hierarchy->pNodeInfo[iNode]` and recomputed the interpolated frame
+from `hierarchy->currentAnim` every iteration (`mla`, a reload after each call); walking both pointers as the caller's
+own loop does cut the function from 2320 to 2252 bytes (2244 in the original).
