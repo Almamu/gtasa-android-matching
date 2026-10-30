@@ -32,6 +32,9 @@ class CVehicle;
 
 // savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
+CPed *GetPoolPed(int slot);
+CVehicle *GetPoolVehicle(int slot);
+CObject *GetPoolObj(int slot);
 int GettPoolPedRef(CPed *ped);
 int GettPoolVehicleRef(CVehicle *vehicle);
 int GettPoolObjRef(CObject *object);
@@ -154,7 +157,23 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        float m_fDesiredHeading;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fDesiredHeading, sizeof(m_fDesiredHeading));
+        float m_fHeadingChangeRateFrac;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fHeadingChangeRateFrac, sizeof(m_fHeadingChangeRateFrac));
+        float m_fHeadingTolerance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fHeadingTolerance, sizeof(m_fHeadingTolerance));
+        CTask *task = new CTaskSimpleAchieveHeading(m_fDesiredHeading, m_fHeadingChangeRateFrac, m_fHeadingTolerance);
+        return task;
+    }
 private:
     void SetUpIK(CPed *pPed);
     void QuitIK(CPed *pPed);
@@ -264,7 +283,60 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AIMING, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        CEntity *m_pAimEntity = NULL;
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, sizeof(entType));
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pAimEntity = GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pAimEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pAimEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        CVector m_vecAimPos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecAimPos, sizeof(m_vecAimPos));
+        CVector m_vecMovePos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecMovePos, sizeof(m_vecMovePos));
+        CTask *task = new CTaskComplexGoToPointAiming(m_iMoveState, m_vecMovePos, m_pAimEntity, m_vecAimPos,
+                                                      CTaskComplexGoToPointAiming::ms_fTargetRadius,
+                                                      CTaskComplexGoToPointAiming::ms_fSlowDownDistance);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType) const;
 };
@@ -352,7 +424,67 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        CVector m_vecMovePos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecMovePos, sizeof(m_vecMovePos));
+        CEntity *m_pAimEntity = NULL;
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, sizeof(entType));
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pAimEntity = GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pAimEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        case ENTITY_TYPE_OBJECT:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pAimEntity = (CEntity *)GetPoolObj(slot);
+            break;
+        }
+        }
+        CVector m_vecAimPos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vecAimPos, sizeof(m_vecAimPos));
+        float m_fMoveTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fMoveTargetRadius, sizeof(m_fMoveTargetRadius));
+        float m_fSlowDownDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSlowDownDistance, sizeof(m_fSlowDownDistance));
+        CTask *task = new CTaskComplexGoToPointShooting(m_iMoveState, m_vecMovePos, m_pAimEntity, m_vecAimPos,
+                                                        m_fMoveTargetRadius, m_fSlowDownDistance);
+        return task;
+    }
 };
 
 class CTaskComplexGoToPointAndStandStill : public CTaskComplex
@@ -398,9 +530,9 @@ public:
     int GetMoveState() const { return m_iMoveState; }
     void SetMustOverShootTarget(const bool);
     bool GetMustOverShootTarget();
-    void SetTrackingEntity(bool b);
+    void SetTrackingEntity(bool b) { m_bTrackingEntity = b; }
     void SelectMoveState(CTaskSimpleGoToPoint *pGoToPoint, CPed *pPed, float fRunDistance, float fSprintDistance) const;
-    bool WasTaskSuccessful();
+    bool WasTaskSuccessful() { return m_bWasSuccessful; }
     virtual void Serialize()
     {
         {
@@ -433,7 +565,28 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        CVector m_vTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vTarget, sizeof(m_vTarget));
+        float m_fTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fTargetRadius, sizeof(m_fTargetRadius));
+        float m_fSlowDownDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSlowDownDistance, sizeof(m_fSlowDownDistance));
+        CTask *task = new CTaskComplexGoToPointAndStandStill(m_iMoveState, m_vTarget, m_fTargetRadius,
+                                                             m_fSlowDownDistance, false, false);
+        return task;
+    }
 protected:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
 };
@@ -541,7 +694,25 @@ public:
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL_AND_ACHIEVE_HEADING,
                                 GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        CVector m_vTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vTarget, sizeof(m_vTarget));
+        float m_fDesiredHeading;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fDesiredHeading, sizeof(m_fDesiredHeading));
+        CTask *task = new CTaskComplexGoToPointAndStandStillAndAchieveHeading(
+            m_iMoveState, m_vTarget, m_fDesiredHeading, CTaskSimpleGoTo::ms_fTargetRadius,
+            CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac, CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType);
 };
@@ -634,7 +805,45 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&iMoveState, sizeof(iMoveState));
+        if (UseDataFence)
+            ReadDataFence();
+        CPointRoute pRoute;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&pRoute, sizeof(pRoute));
+        int m_iMode;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMode, sizeof(m_iMode));
+        float m_fTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fTargetRadius, sizeof(m_fTargetRadius));
+        float m_fSlowDownDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSlowDownDistance, sizeof(m_fSlowDownDistance));
+        bool m_bMustOvershootTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bMustOvershootTarget, sizeof(m_bMustOvershootTarget));
+        bool m_bUseBlending;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bUseBlending, sizeof(m_bUseBlending));
+        bool m_bStandStillAfterMove;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bStandStillAfterMove, sizeof(m_bStandStillAfterMove));
+        CTask *task =
+            new CTaskComplexFollowPointRoute(iMoveState, pRoute, m_iMode, m_fTargetRadius, m_fSlowDownDistance,
+                                             m_bMustOvershootTarget, m_bUseBlending, m_bStandStillAfterMove);
+        return task;
+    }
 private:
     int GetSubTaskType();
     CTask *CreateSubTask(const int iTaskType, CPed *pPed);
@@ -742,7 +951,47 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        CVector m_vTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vTarget, sizeof(m_vTarget));
+        float m_fTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fTargetRadius, sizeof(m_fTargetRadius));
+        float m_fSlowDownDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSlowDownDistance, sizeof(m_fSlowDownDistance));
+        float m_fFollowNodeThresholdHeightChange;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fFollowNodeThresholdHeightChange,
+                                                    sizeof(m_fFollowNodeThresholdHeightChange));
+        uint32 m_bKeepNodesHeadingAwayFromTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bKeepNodesHeadingAwayFromTarget,
+                                                    sizeof(m_bKeepNodesHeadingAwayFromTarget));
+        int m_iTime;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iTime, sizeof(m_iTime));
+        int blend;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&blend, sizeof(blend));
+        CTask *task = new CTaskComplexFollowNodeRoute(m_iMoveState, m_vTarget, m_fTargetRadius, m_fSlowDownDistance,
+                                                      m_fFollowNodeThresholdHeightChange,
+                                                      m_bKeepNodesHeadingAwayFromTarget, m_iTime, blend);
+        return task;
+    }
 protected:
     int CalcGoToTaskType(CPed *pPed, int iSubTaskType);
     float CalcBlendRatio(CPed *ped, bool slowing);
@@ -866,7 +1115,24 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int slot;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+        CPed *m_pOtherPed = GetPoolPed(slot);
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        CVector m_vTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vTarget, sizeof(m_vTarget));
+        CTask *task = new CTaskComplexAvoidOtherPedWhileWandering(m_pOtherPed, m_vTarget, m_iMoveState);
+        return task;
+    }
 private:
     void ComputeAvoidSphere(const CPed &ped, CColSphere &sphere);
     bool ComputeDetourTarget(const CPed &ped);
@@ -1151,7 +1417,42 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_ANY_MEANS, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CVector m_vTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vTarget, sizeof(m_vTarget));
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        float m_fTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fTargetRadius, sizeof(m_fTargetRadius));
+        int slot;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+        CVehicle *veh = GetPoolVehicle(slot);
+        int m_iDesiredCarModel;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iDesiredCarModel, sizeof(m_iDesiredCarModel));
+        if (veh)
+        {
+            CTask *task =
+                new CTaskComplexGoToPointAnyMeans(m_iMoveState, m_vTarget, veh, m_fTargetRadius, m_iDesiredCarModel);
+            return task;
+        }
+        else
+        {
+            CTask *task =
+                new CTaskComplexGoToPointAnyMeans(m_iMoveState, m_vTarget, m_fTargetRadius, m_iDesiredCarModel);
+            return task;
+        }
+    }
 private:
     CTask *CreateSubTask(const int iTaskType, CPed *pPed) const;
 };
@@ -1232,7 +1533,57 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int entType;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&entType, sizeof(entType));
+        CEntity *m_pEntity = NULL;
+        switch (entType)
+        {
+        case ENTITY_TYPE_PED:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pEntity = GetPoolPed(slot);
+            break;
+        }
+        case ENTITY_TYPE_VEHICLE:
+        {
+            int slot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&slot, sizeof(slot));
+            m_pEntity = (CEntity *)GetPoolVehicle(slot);
+            break;
+        }
+        }
+        bool m_bFacingEntity;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bFacingEntity, sizeof(m_bFacingEntity));
+        CVector m_vTarget;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vTarget, sizeof(m_vTarget));
+        if (m_pEntity)
+        {
+            CTask *task =
+                new CTaskComplexTurnToFaceEntityOrCoord(m_pEntity, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                                        CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+            return task;
+        }
+        else
+        {
+            CTask *task =
+                new CTaskComplexTurnToFaceEntityOrCoord(m_vTarget, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
+                                                        CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
+            return task;
+        }
+    }
 private:
     float ComputeTargetHeading(CPed *pPed) const;
 };
@@ -1298,7 +1649,32 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_FOLLOW_PATROL_ROUTE, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int16 m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, sizeof(m_iMoveState));
+        if (UseDataFence)
+            ReadDataFence();
+        CPatrolRoute m_pRoute;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_pRoute, sizeof(m_pRoute));
+        int16 m_iMode;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMode, sizeof(m_iMode));
+        float m_fTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fTargetRadius, sizeof(m_fTargetRadius));
+        float m_fSlowDownDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSlowDownDistance, sizeof(m_fSlowDownDistance));
+        CTask *task =
+            new CTaskComplexFollowPatrolRoute(m_iMoveState, m_pRoute, m_iMode, m_fTargetRadius, m_fSlowDownDistance);
+        return task;
+    }
 private:
     int GetSubTaskType();
     CTask *CreateSubTask(const int iTaskType);

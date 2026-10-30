@@ -8,6 +8,7 @@
 #include "TaskTimer.h"
 #include "TaskTypes.h"
 #include "../Animation/AnimBlendAssociation.h"
+#include "../Animation/AnimManager.h"
 #include "../SaveLoad/GenericGameStorage.h"
 
 class CAnimBlendAssociation;
@@ -169,7 +170,35 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_NAMED_ANIM, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        if (UseDataFence)
+            ReadDataFence();
+        char m_animName[24];
+        CGenericGameStorage::LoadDataFromWorkBuffer(m_animName, sizeof(m_animName));
+        if (UseDataFence)
+            ReadDataFence();
+        char m_animGroupName[16];
+        CGenericGameStorage::LoadDataFromWorkBuffer(m_animGroupName, sizeof(m_animGroupName));
+        if (UseDataFence)
+            ReadDataFence();
+        int32 m_flags;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_flags, sizeof(m_flags));
+        if (UseDataFence)
+            ReadDataFence();
+        float m_fBlendDelta;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fBlendDelta, sizeof(m_fBlendDelta));
+        if (UseDataFence)
+            ReadDataFence();
+        int m_iTime;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iTime, sizeof(m_iTime));
+        CTask *task = NULL;
+        CAnimBlock *pAnimBlock = CAnimManager::GetAnimationBlock(m_animGroupName);
+        if (pAnimBlock && pAnimBlock->m_loaded)
+            task = new CTaskSimpleRunNamedAnim(m_animName, m_animGroupName, m_flags, m_fBlendDelta, -1, false, false,
+                                               false, false);
+        return task;
+    }
 protected:
     void StartAnim(CPed *pPed);
     void OffsetPedPosition(CPed *pPed);
@@ -283,10 +312,27 @@ public:
                              false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitFromFront(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_FRONT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_FRONT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitFromFront();
+        return task;
+    }
 };
 
 class CTaskSimpleHitFromBack : public CTaskSimpleRunAnim
@@ -298,10 +344,27 @@ public:
                              false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitFromBack(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BACK)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BACK, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitFromBack();
+        return task;
+    }
 };
 
 class CTaskSimpleHitFromBehind : public CTaskSimpleRunAnim
@@ -312,10 +375,27 @@ public:
                              "HitFromBehind", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitFromBehind(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BEHIND)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BEHIND, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitFromBehind();
+        return task;
+    }
 };
 
 class CTaskSimpleHitFromLeft : public CTaskSimpleRunAnim
@@ -327,10 +407,27 @@ public:
                              false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitFromLeft(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_LEFT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_LEFT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitFromLeft();
+        return task;
+    }
 };
 
 class CTaskSimpleHitFromRight : public CTaskSimpleRunAnim
@@ -342,10 +439,27 @@ public:
                              false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitFromRight(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_RIGHT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_RIGHT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitFromRight();
+        return task;
+    }
 };
 
 class CTaskSimpleHitByGunFromFront : public CTaskSimpleRunAnim
@@ -357,10 +471,27 @@ public:
                              "HitByGunFromFront", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitByGunFromFront(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_FRONT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_FRONT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitByGunFromFront();
+        return task;
+    }
 };
 
 class CTaskSimpleHitByGunFromRear : public CTaskSimpleRunAnim
@@ -372,10 +503,27 @@ public:
                              "HitByGunFromRear", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitByGunFromRear(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_BACK)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_BACK, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitByGunFromRear();
+        return task;
+    }
 };
 
 class CTaskSimpleHitByGunFromLeft : public CTaskSimpleRunAnim
@@ -387,10 +535,27 @@ public:
                              "HitByGunFromLeft", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitByGunFromLeft(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_LEFT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_LEFT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitByGunFromLeft();
+        return task;
+    }
 };
 
 class CTaskSimpleHitByGunFromRight : public CTaskSimpleRunAnim
@@ -402,10 +567,27 @@ public:
                              "HitByGunFromRight", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitByGunFromRight(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_RIGHT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BY_GUN_RIGHT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitByGunFromRight();
+        return task;
+    }
 };
 
 class CTaskSimpleHitWall : public CTaskSimpleRunAnim
@@ -415,10 +597,27 @@ public:
         : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HIT_WALL, 4.0f, CTaskTypes::TASK_SIMPLE_HIT_WALL, "HitWall", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleHitWall(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_WALL)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_WALL, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHitWall();
+        return task;
+    }
 };
 
 class CTaskSimpleCower : public CTaskSimpleRunAnim
@@ -444,17 +643,42 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_COWER, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleCower();
+        return task;
+    }
 };
 
 class CTaskSimpleHailTaxi : public CTaskSimpleRunAnim
 {
 public:
-    CTaskSimpleHailTaxi();
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    CTaskSimpleHailTaxi()
+        : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_HAILTAXI, 4.0f, CTaskTypes::TASK_SIMPLE_HAIL_TAXI, "HailTaxi",
+                             false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleHailTaxi(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HAIL_TAXI)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HAIL_TAXI, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleHailTaxi();
+        return task;
+    }
 };
 
 class CTaskSimpleScratchHead : public CTaskSimpleRunAnim
@@ -481,7 +705,11 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleScratchHead();
+        return task;
+    }
 };
 
 class CTaskSimpleUseAtm : public CTaskSimpleRunAnim
@@ -507,7 +735,11 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_USE_ATM, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleUseAtm();
+        return task;
+    }
 };
 
 class CTaskSimpleAbseil : public CTaskSimpleRunAnim
@@ -517,10 +749,27 @@ public:
         : CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_ABSEIL, 4.0f, CTaskTypes::TASK_SIMPLE_ABSEIL, "Abseil", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    virtual CTask *Clone() const { return new CTaskSimpleAbseil(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_ABSEIL)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_ABSEIL, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskSimpleAbseil();
+        return task;
+    }
 };
 
 class CTaskSimpleHandsUp : public CTaskSimpleRunTimedAnim
@@ -550,27 +799,91 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_HANDS_UP, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iDuration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iDuration, sizeof(m_iDuration));
+        CTask *task = new CTaskSimpleHandsUp(m_iDuration);
+        return task;
+    }
 };
 
 class CTaskSimpleChat : public CTaskSimpleRunTimedAnim
 {
 public:
-    CTaskSimpleChat(const int);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    CTaskSimpleChat(const int iDuration)
+        : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_CHAT, 4.0f, -4.0f, iDuration, CTaskTypes::TASK_SIMPLE_CHAT,
+                                  "Chat", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleChat(m_iDuration); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CHAT)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDuration, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_CHAT, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        int m_iDuration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iDuration, sizeof(m_iDuration));
+        CTask *task = new CTaskSimpleChat(m_iDuration);
+        return task;
+    }
 };
 
 class CTaskSimpleHailTaxiAndPause : public CTaskSimpleRunTimedAnim
 {
 public:
-    CTaskSimpleHailTaxiAndPause(const int);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    CTaskSimpleHailTaxiAndPause(const int iDuration)
+        : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_HAILTAXI, 4.0f, -4.0f, iDuration,
+                                  CTaskTypes::TASK_SIMPLE_HAIL_TAXI_PAUSE, "HailTaxiAndPause", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleHailTaxiAndPause(m_iDuration); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HAIL_TAXI_PAUSE)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDuration, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HAIL_TAXI_PAUSE, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        int m_iDuration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iDuration, sizeof(m_iDuration));
+        CTask *task = new CTaskSimpleHailTaxiAndPause(m_iDuration);
+        return task;
+    }
 };
 
 class CTaskSimpleLookAbout : public CTaskSimpleRunTimedAnim
@@ -600,17 +913,53 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_LOOK_ABOUT, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int m_iDuration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iDuration, sizeof(m_iDuration));
+        CTask *task = new CTaskSimpleLookAbout(m_iDuration);
+        return task;
+    }
 };
 
 class CTaskSimpleDetonate : public CTaskSimpleRunTimedAnim
 {
 public:
-    CTaskSimpleDetonate(const int);
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
-    static CTask *CreateTask();
+    CTaskSimpleDetonate(const int iDuration)
+        : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_DETONATE, 4.0f, -4.0f, iDuration,
+                                  CTaskTypes::TASK_SIMPLE_DETONATE, "Detonate", false)
+    {
+    }
+    virtual CTask *Clone() const { return new CTaskSimpleDetonate(m_iDuration); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_DETONATE)
+        {
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_iDuration, 4);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_DETONATE, GetTaskType());
+    }  // vtable 8
+    static CTask *CreateTask()
+    {
+        int m_iDuration;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iDuration, sizeof(m_iDuration));
+        CTask *task = new CTaskSimpleDetonate(m_iDuration);
+        return task;
+    }
 };
 
 class CTaskSimplePlayHandSignalAnim : public CTaskSimpleAnim
@@ -659,7 +1008,27 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_HANDSIGNAL_ANIM, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        AnimationId m_animId;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_animId, sizeof(m_animId));
+        float m_fBlendDelta;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fBlendDelta, sizeof(m_fBlendDelta));
+        bool8 m_useFatHands;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_useFatHands, sizeof(m_useFatHands));
+        bool8 m_bHoldLastFrame;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bHoldLastFrame, sizeof(m_bHoldLastFrame));
+        CTask *task = new CTaskSimplePlayHandSignalAnim(m_animId, m_fBlendDelta, m_useFatHands, m_bHoldLastFrame);
+        return task;
+    }
 private:
     void StartAnim(CPed *pPed);
 };
@@ -701,7 +1070,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_HANDSIGNAL_ANIM, GetTaskType());
     }  // vtable 8
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        AnimationId m_animId;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_animId, sizeof(m_animId));
+        float m_fBlendDelta;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fBlendDelta, sizeof(m_fBlendDelta));
+        CTask *task = new CTaskComplexPlayHandSignalAnim(m_animId, m_fBlendDelta);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType);
     AnimationId GetAnimIdForPed(CPed *pPed);

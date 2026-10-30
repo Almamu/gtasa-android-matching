@@ -24,6 +24,8 @@ class CHeli;
 class CVehicle;
 
 // savegame_overlay.cpp
+CVehicle *GetPoolVehicle(int slot);
+CPed *GetPoolPed(int slot);
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
 int GettPoolVehicleRef(CVehicle *vehicle);
@@ -72,7 +74,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_SIMPLE_GIVE_CPR, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *pInjuredPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            pInjuredPed = GetPoolPed(pslot);
+        }
+        CTask *task = new CTaskSimpleGiveCPR(new CAccident(pInjuredPed));
+        return task;
+    }
 private:
     CTaskSimpleGiveCPR(CAccident *);
     void StartAnim(CPed *pPed);
@@ -119,7 +133,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_TREAT_ACCIDENT, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *pInjuredPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            pInjuredPed = GetPoolPed(pslot);
+        }
+        CTask *task = new CTaskComplexTreatAccident(new CAccident(pInjuredPed));
+        return task;
+    }
 private:
     CTaskComplexTreatAccident(CAccident *);
     CTask *CreateSubTask(const int iSubTaskType, const CPed *pPed);
@@ -195,7 +221,31 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_MEDIC_TREAT_INJURED_PED, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CVehicle *m_pAmbulance;
+        {
+            int vslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&vslot, sizeof(vslot));
+            m_pAmbulance = GetPoolVehicle(vslot);
+        }
+        CPed *m_pColleague;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pColleague = GetPoolPed(pslot);
+        }
+        bool m_bIsDriver;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bIsDriver, sizeof(m_bIsDriver));
+        CTask *task = new CTaskComplexMedicTreatInjuredPed(m_pAmbulance, m_pColleague, m_bIsDriver);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType);
     void GetNearestAccident(const CVector &vPos);
@@ -319,7 +369,15 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_EXTINGUISH_FIRE_ON_FOOT, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CVector m_vFirePos;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_vFirePos, sizeof(m_vFirePos));
+        CTask *task = new CTaskComplexExtinguishFireOnFoot(m_vFirePos);
+        return task;
+    }
 private:
     CFire *FindNearestFire(CPed *pPed);
 };
