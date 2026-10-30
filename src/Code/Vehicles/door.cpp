@@ -349,22 +349,20 @@ void CBouncingPanel::ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector ve
     if (fReturnMult > -1.0f && fDampMult > -1.0f)
     {
         m_vecBounceTurnSpeed -= m_vecBounceAngle * fReturnMult * CTimer::GetTimeStep();
+        m_vecBounceTurnSpeed *= CMaths::Pow(fDampMult, CTimer::GetTimeStep());
     }
     else if (m_nBounceAxis == 2)
     {
         m_vecBounceTurnSpeed -= BOUNCE_HANGING_RETURN_MULT * m_vecBounceAngle * CTimer::GetTimeStep();
-        fDampMult = BOUNCE_HANGING_DAMP_MULT;
+        m_vecBounceTurnSpeed *= CMaths::Pow(BOUNCE_HANGING_DAMP_MULT, CTimer::GetTimeStep());
     }
     else
     {
         m_vecBounceTurnSpeed -= BOUNCE_SPRING_RETURN_MULT * m_vecBounceAngle * CTimer::GetTimeStep();
-        fDampMult = BOUNCE_SPRING_DAMP_MULT;
+        m_vecBounceTurnSpeed *= CMaths::Pow(BOUNCE_SPRING_DAMP_MULT, CTimer::GetTimeStep());
     }
 
-    // FAKEMATCH (#650): this local is absent from DWARF; reading before Pow fixes the z-product operand order.
-    float timeStep = CTimer::GetTimeStep();
-    m_vecBounceTurnSpeed *= CMaths::Pow(fDampMult, timeStep);
-    m_vecBounceAngle += m_vecBounceTurnSpeed * timeStep;
+    m_vecBounceAngle += m_vecBounceTurnSpeed * CTimer::GetTimeStep();
 
     switch ((uint16)m_nBounceAxis)
     {
