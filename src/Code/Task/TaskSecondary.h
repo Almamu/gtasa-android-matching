@@ -355,6 +355,17 @@ public:
     bool GetIsFinished() const { return m_bIsFinished; }
     bool GetIsAborting() { return m_bIsAborting; }
     void ForceStopMove();
+    // StopAimGun and StopFireGun: bodies from their inlined copies (CTaskSimpleUseGun::StartAnim)
+    bool StopAimGun()
+    {
+        return m_vecMoveCommand.x != 0.0f || m_vecMoveCommand.y != 0.0f || m_pDuckAnim == NULL ||
+               m_pDuckAnim->GetBlendAmount() < 1.0f || m_bIsAborting || m_nShotWhizzingCounter > 0;
+    }
+    bool StopFireGun()
+    {
+        return m_vecMoveCommand.x != 0.0f || m_pDuckAnim == NULL || m_pDuckAnim->GetBlendAmount() < 1.0f ||
+               m_bIsAborting || m_nShotWhizzingCounter > 0;
+    }
     void StartCountDown(uint8 nNumIdleFrames, bool bMax);
     bool SetControlType(uint8 nType);
     void SetDuckTimer(uint16 nLengthOfDuck);

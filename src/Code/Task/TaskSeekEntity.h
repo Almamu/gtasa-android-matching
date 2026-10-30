@@ -63,9 +63,18 @@ class CEntitySeekPosCalculatorRadiusAngleOffset : public CEntitySeekPosCalculato
     float m_fRadius;
     float m_fAngle;
 public:
-    CEntitySeekPosCalculatorRadiusAngleOffset();
-    CEntitySeekPosCalculatorRadiusAngleOffset(const float, const float);
-    ~CEntitySeekPosCalculatorRadiusAngleOffset();
+    // inline: CTaskComplexSeekCoverUntilTargetDead::CreateFirstSubTask inlines both constructors
+    CEntitySeekPosCalculatorRadiusAngleOffset()
+        : m_fRadius(0.0f),
+          m_fAngle(0.0f)
+    {
+    }
+    CEntitySeekPosCalculatorRadiusAngleOffset(const float fRadius, const float fAngle)
+        : m_fRadius(fRadius),
+          m_fAngle(fAngle)
+    {
+    }
+    ~CEntitySeekPosCalculatorRadiusAngleOffset() {}
     virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity, CVector &vSeekPos) const;  // vtable 0
     static int GetSeekType();
 };
