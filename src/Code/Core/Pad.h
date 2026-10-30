@@ -481,7 +481,7 @@ public:
     void DisableControlsFadeOut();
     void EnableControlsFadeOut();
     void DisableControlsScript();
-    void EnableControlsScript();
+    void EnableControlsScript() { DisablePlayerControls &= ~0x20; }
     void DisableControlsPhones() { DisablePlayerControls |= 0x40; }
     void EnableControlsPhones() { DisablePlayerControls &= ~0x40; }
     void DisableControlsCutscenes() { DisablePlayerControls |= 0x80; }

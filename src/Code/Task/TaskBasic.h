@@ -2108,3 +2108,26 @@ public:
     }
     static CTask *CreateTask();
 };
+
+class CTaskSimpleFinishBrain : public CTaskSimpleNone
+{
+public:
+    CTaskSimpleFinishBrain() {}
+    virtual ~CTaskSimpleFinishBrain() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskSimpleFinishBrain(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_SIMPLE_FINISH_BRAIN; }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_FINISH_BRAIN)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_FINISH_BRAIN, GetTaskType());
+    }
+};
