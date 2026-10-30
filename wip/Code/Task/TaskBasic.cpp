@@ -3,9 +3,8 @@
 //   CTaskComplexSunbathe::CreateNextSubTask/CreateSubTask/CreateFirstSubTask/
 //   ControlSubTask, CTaskComplexUseAttractor::CreateFirstSubTask, CTaskComplexUsePairedAttractor::CreateNextSubTask,
 //   CTaskComplexOnFire::ControlSubTask, CTaskSimplePlayerOnFire::ProcessPed,
-//   CTaskComplexUseClosestFreeScriptedAttractor::ComputeClosestFreeScriptedEffect, CTaskComplexUseMobilePhone's
-//   MakeAbortable/CreateNextSubTask/CreateFirstSubTask/ControlSubTask, CTaskComplexInWater's CreateNextSubTask/
-//   CreateFirstSubTask.
+//   CTaskComplexUseClosestFreeScriptedAttractor::ComputeClosestFreeScriptedEffect.
+// - CTaskComplexUseMobilePhone and CTaskComplexInWater now have all their functions drafted and matching.
 // - Drafted, not matching: about 40 (make compile; tools/funcdiff.py on build/cc/.../TaskBasic.o lists them). Most are
 //   register or block-order differences (DuckToggle::ProcessPed reloads m_pPedIntelligence each time, the
 //   ComplexDieInCar subtask functions, HitResponse/HitByGunResponse::CreateFirstSubTask, the IK constructors and
@@ -48,6 +47,8 @@
 #include "../Ragdoll/IKChain.h"
 #include "../Renderer/Streaming.h"
 #include "../ModelInfo/VehicleModelInfo.h"
+#include "../Peds/population.h"
+#include "../Core/Camera.h"
 #include "../Core/ModelIndices.h"
 #include "../Core/Physical.h"
 #include "../Core/Timer.h"
@@ -2753,7 +2754,40 @@ void CTaskComplexUseMobilePhone::RemovePhoneModel(CPed *pPed)
         pPed->GetPlayerData()->m_bDontAllowWeaponChange = false;
 }
 
-// TODO: CTaskComplexUseMobilePhone::MakeAbortable (312 bytes)
+bool CTaskComplexUseMobilePhone::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+{
+    bool rt = false;
+    if (iPriority == ABORT_PRIORITY_IMMEDIATE)
+    {
+        rt = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+        if (rt)
+        {
+            pPed->m_nPedFlags.bDontAcceptIKLookAts = false;
+            pPed->m_nPedFlags.bUsingMobilePhone = false;
+            if (pPed->m_eStoredWeapon != WEAPONTYPE_UNIDENTIFIED)
+                RemovePhoneModel(pPed);
+        }
+    }
+    else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_PAUSE)
+    {
+        pPed->m_nPedFlags.bDontAcceptIKLookAts = false;
+        pPed->m_nPedFlags.bUsingMobilePhone = false;
+        rt = true;
+    }
+    else
+    {
+        if (pEvent)
+        {
+            if (pEvent->GetEventType() == CEventTypes::EVENT_ON_FIRE && pPed->IsPlayer())
+                return true;
+            m_bIsAborting = true;
+        }
+        m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iDuration);
+        if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_PHONE_OUT)
+            m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+    }
+    return rt;
+}
 
 void CTaskComplexUseMobilePhone::Stop(CPed *pPed)
 {
@@ -2763,8 +2797,105 @@ void CTaskComplexUseMobilePhone::Stop(CPed *pPed)
     MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
 }
 
-// TODO: CTaskComplexUseMobilePhone::CreateNextSubTask (308 bytes), CreateFirstSubTask (240 bytes),
-// ControlSubTask (368 bytes)
+CTask *CTaskComplexUseMobilePhone::CreateNextSubTask(CPed *pPed)
+{
+    CTask *pNextSubTask = NULL;
+    switch (m_pSubTask->GetTaskType())
+    {
+    case CTaskTypes::TASK_SIMPLE_PHONE_IN:
+        if (m_iDuration >= 0)
+            m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iDuration);
+        pNextSubTask = new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_PHONE_TALK, 4.0f,
+                                              CTaskTypes::TASK_SIMPLE_PHONE_TALK, "PhoneChat", false);
+        break;
+    case CTaskTypes::TASK_SIMPLE_PHONE_TALK:
+        pNextSubTask = new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_PHONE_OUT, 4.0f, CTaskTypes::TASK_SIMPLE_PHONE_OUT,
+                                              "PhoneOut", false);
+        break;
+    case CTaskTypes::TASK_SIMPLE_PHONE_OUT:
+        if (!m_bQuit && m_bIsAborting)
+            pNextSubTask = new CTaskSimplePause(1000);
+        else
+        {
+            pPed->m_nPedFlags.bDontAcceptIKLookAts = false;
+            pPed->m_nPedFlags.bUsingMobilePhone = false;
+        }
+        break;
+    case CTaskTypes::TASK_SIMPLE_PAUSE:
+        m_bIsAborting = false;
+        m_timer.Unset();
+        if (m_bQuit)
+        {
+            pPed->m_nPedFlags.bDontAcceptIKLookAts = false;
+            pPed->m_nPedFlags.bUsingMobilePhone = false;
+        }
+        else
+            pNextSubTask = CreateFirstSubTask(pPed);
+        break;
+    }
+    return pNextSubTask;
+}
+
+CTask *CTaskComplexUseMobilePhone::CreateFirstSubTask(CPed *pPed)
+{
+    pPed->m_nPedFlags.bDontAcceptIKLookAts = true;
+    pPed->m_nPedFlags.bUsingMobilePhone = true;
+    if (pPed->IsPlayer())
+        ((CPlayerPed *)pPed)->ClearWeaponTarget();
+    if (pPed->m_eStoredWeapon == WEAPONTYPE_UNIDENTIFIED)
+    {
+        pPed->m_eStoredWeapon = pPed->GetWeapon()->GetWeaponType();
+        pPed->SetCurrentWeapon(WEAPONTYPE_UNARMED);
+    }
+    if (pPed->GetPlayerData())
+        pPed->GetPlayerData()->m_bDontAllowWeaponChange = true;
+    if (pPed->IsPlayer())
+        TheCamera.ClearPlayerWeaponMode();
+    CTaskSimpleStandStill taskStandStill(0, false, false, 8.0f);
+    taskStandStill.ProcessPed(pPed);
+    return new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_PHONE_IN, 4.0f, CTaskTypes::TASK_SIMPLE_PHONE_IN, "PhoneIn",
+                                  false);
+}
+
+CTask *CTaskComplexUseMobilePhone::ControlSubTask(CPed *pPed)
+{
+    CTask *pReturnTask = m_pSubTask;
+    if (pPed->GetPlayerData())
+        pPed->GetPlayerData()->m_bDontAllowWeaponChange = true;
+    if (m_pSubTask->GetTaskType() != CTaskTypes::TASK_SIMPLE_PAUSE)
+    {
+        CAnimBlendAssociation *pStartAnim =
+            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_PHONE_IN);
+        CAnimBlendAssociation *pEndAnim =
+            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_PHONE_OUT);
+        if (pStartAnim)
+        {
+            if (pStartAnim->GetCurrentTime() >= 0.85f)
+                pPed->AddWeaponModel(330);
+        }
+        else if (pEndAnim)
+        {
+            if (pEndAnim->GetCurrentTime() >= 1.566 && pEndAnim->GetCurrentTime() - pEndAnim->GetTimeStep() < 1.566)
+                RemovePhoneModel(pPed);
+        }
+        else if (m_timer.IsOutOfTime())
+            pReturnTask = new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_PHONE_OUT, 4.0f,
+                                                 CTaskTypes::TASK_SIMPLE_PHONE_OUT, "PhoneOut", false);
+    }
+    if (pPed->GetPlayerData())
+    {
+        pPed->GetPlayerData()->m_bPlayerSprintDisabled = true;
+        if (pPed->GetPlayerData()->m_fSprintEnergy < 0.0f)
+            pPed->GetPlayerData()->m_fSprintEnergy = 0.0f;
+        CTaskSimplePlayerOnFoot *pTaskPlayerOnFoot =
+            (CTaskSimplePlayerOnFoot *)pPed->GetPedIntelligence()->FindTaskByType(
+                CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT);
+        if (pTaskPlayerOnFoot)
+            pTaskPlayerOnFoot->PlayerControlZelda((CPlayerPed *)pPed, true);
+        pPed->GetPlayerData()->m_bPlayerSprintDisabled = false;
+    }
+    return pReturnTask;
+}
 
 CTaskComplexUseGoggles::CTaskComplexUseGoggles()
 {
@@ -2830,7 +2961,50 @@ CTaskComplexInWater::~CTaskComplexInWater()
 {
 }
 
-// TODO: CTaskComplexInWater::CreateNextSubTask (152 bytes), CreateFirstSubTask (260 bytes)
+CTask *CTaskComplexInWater::CreateNextSubTask(CPed *pPed)
+{
+    CTask *pNextSubTask = NULL;
+    switch (m_pSubTask->GetTaskType())
+    {
+    case CTaskTypes::TASK_SIMPLE_SWIM:
+    {
+        CTaskSimpleSwim *pTaskSwim = (CTaskSimpleSwim *)m_pSubTask;
+        if (pTaskSwim->m_pClimbEnt)
+        {
+            pPed->m_nPedFlags.bIsInTheAir = true;
+            uint8 nHeight = pTaskSwim->m_vecEdge.z - pPed->GetPosition().z < CTaskSimpleClimb::ms_fMinForStretchGrab
+                                ? CLIMB_PULLUP
+                                : CLIMB_GRAB;
+            pNextSubTask = new CTaskSimpleClimb(pTaskSwim->m_pClimbEnt, pTaskSwim->m_vecEdge, pTaskSwim->m_fEdgeHeading,
+                                                pTaskSwim->m_nEdgeSurfaceType, nHeight, false);
+        }
+        break;
+    }
+    }
+    return pNextSubTask;
+}
+
+CTask *CTaskComplexInWater::CreateFirstSubTask(CPed *pPed)
+{
+    if (pPed->IsPlayer() || CPopulation::IsSunbather(pPed->GetModelIndex()))
+        return new CTaskSimpleSwim(NULL, NULL);
+    if (pPed->m_nPedFlags.bDrownsInWater)
+        return new CTaskComplexDie(WEAPONTYPE_DROWNING, ANIM_STD_PED, ANIM_STD_DROWN, 4.0f, 0.0f, false, false, 0,
+                                   false);
+    CPedGroup *pThisPedsGroup = CPedGroups::GetPedsGroup(pPed);
+    if (pThisPedsGroup && pThisPedsGroup->GetGroupMembership()->GetLeader() &&
+        pThisPedsGroup->GetGroupMembership()->GetLeader()->GetPlayerData())
+        return new CTaskSimpleSwim(NULL, pThisPedsGroup->GetGroupMembership()->GetLeader());
+    if (pPed->GetCharCreatedBy() == MISSION_CHAR &&
+        pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_SIMPLE_GO_TO_POINT))
+    {
+        CVector vecTargetPos =
+            ((CTaskSimpleGoToPoint *)pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_SIMPLE_GO_TO_POINT))
+                ->GetTarget();
+        return new CTaskSimpleSwim(&vecTargetPos, NULL);
+    }
+    return new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_IDLE_SWIM, 8.0f, false);
+}
 
 CTask *CTaskComplexInWater::ControlSubTask(CPed *pPed)
 {
