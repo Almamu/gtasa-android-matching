@@ -32,7 +32,7 @@ public:
     virtual bool SetTowLink(CVehicle *pTractor, bool bWarpPosition);  // vtable 62
     virtual bool BreakTowLink();  // vtable 63
     void ScanForTowLink();
-    bool NoSupportRequired();
+    bool NoSupportRequired() { return m_fSupportExtension == -1000.0f; }
 protected:
     virtual int32 ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints);  // vtable 23
 };

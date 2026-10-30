@@ -187,7 +187,11 @@ private:
     static Bool8 s_HelicoptorsDisabled;
 public:
     CAEVehicleAudioEntity();
-    ~CAEVehicleAudioEntity();
+    ~CAEVehicleAudioEntity()
+    {
+        if (m_bInitialised)
+            Terminate();
+    }
     void AddAudioEvent(tAudioEvent AudioEvent, float fParam1);
     void AddAudioEvent(tAudioEvent AudioEvent, CEntity *pEntity);
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayTime);  // vtable 0

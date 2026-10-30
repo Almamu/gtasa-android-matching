@@ -218,6 +218,7 @@ public:
 private:
     // private in the DWARF, yet CStreaming's upgrade functions read it directly (a friend, unconfirmed as above)
     friend class CStreaming;
+    friend class CVehicle;
     static CVehicleModelInfo::CLinkedUpgradeList ms_linkedUpgrades;
 public:
     CVehicleModelInfo();
