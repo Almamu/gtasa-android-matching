@@ -1,17 +1,20 @@
-// Waiting in wip/: 13 of 17 functions match (with the static initializer, Init, UpdateWeatherRegion,
-// SetWeatherToAppropriateTypeNow, UpdateInTunnelness, ForecastWeather and the small ones). Left:
-// - Update (4856 bytes against 4784): the blocks are mostly right, but the original lays out the cold paths
-//   (the region else-chains of both inlined UpdateWeatherRegion copies, the ForcedWeatherType < 0 path,
+// Waiting in wip/: 14 of 17 functions match (with the static initializer, Init, UpdateWeatherRegion,
+// SetWeatherToAppropriateTypeNow, UpdateInTunnelness, ForecastWeather, AddSandStormParticles and the small ones).
+// Left:
+// - Update (4860 bytes against 4784, idiff ratio 0.85): the blocks are mostly right, but the original lays out the
+//   cold paths (the region else-chains of both inlined UpdateWeatherRegion copies, the ForcedWeatherType < 0 path,
 //   CloudCoverage += ..., the lightning else paths) at the end of the function, where ours keeps them inline.
-// - AddRain (1664 against 1660): the original keeps Pos in memory (reloaded for every splash) as if its address
-//   escaped, and converts Splash_Num before the loop check. The two store orders in the pPrevRain branches are
-//   taken from the tail the original shares.
-// - AddSandStormParticles (same size, one instruction): the original adds the random number first for z
-//   (`rand + RoughPos.z`) and second for x and y. AddRain's second block shows the same. Writing z either way
-//   compiles to RoughPos.z first here.
+// - AddRain (1664 against 1660): the original keeps Pos in memory (reloaded for every splash, SplashPos = Pos is
+//   a 12-byte memcpy) as if its address escaped; Pos and RoughPos share one stack slot (StackColoring), so only
+//   Pos's promotion is missing. It also calls sinf before cosf with Pos.x stored in between, and converts
+//   Splash_Num before the loop check. The two store orders in the pPrevRain branches are taken from the tail the
+//   original shares.
 // - RenderRainStreaks (same size, 552 of 553 instructions): the x part of the WindDir multiply has its operands
-//   commuted (vmul s1, s19, s1 against s1, s1, s19; y and z match), and the literal pool lands differently (the
-//   original has an island at +0x3fc). Tried both operand orders of both branches' scalar products.
+//   commuted (vmul s1, s19, s1 against s1, s1, s19; y and z match). The merged block's product of the two phis and
+//   the WindDir.x load tie on Reassociate's rank, so the operand order sinking left stays; the original must have
+//   had one more unmovable instruction (or phi) ahead of the load. Tried the scalar in a float local, the loads of
+//   y/z before the if, and both operand orders. The literal pool order also differs: the rainAlpha[i] == 0 check's
+//   constant comes 8 entries later in ours (its block is selected later).
 #include "weather.h"
 #include "specialfx.h"
 #include "zonecull.h"
@@ -585,9 +588,10 @@ void CWeather::AddSandStormParticles()
 
     if (CGeneral::GetRandomNumber() % 3 == 0)
     {
-        Pos.x = RoughPos.x + CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
-        Pos.y = RoughPos.y + CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
-        Pos.z = CGeneral::GetRandomNumberInRange(-2.0f, 5.0f) + RoughPos.z;
+        Pos = RoughPos;
+        Pos.x += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
+        Pos.y += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
+        Pos.z += CGeneral::GetRandomNumberInRange(-2.0f, 5.0f);
 
         CVector vel = WindDir * 25.0f;
 
