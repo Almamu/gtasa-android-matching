@@ -1,23 +1,32 @@
 // Work in progress (#73): every function is drafted; 33 of 45 match (with the static initializer and all the data),
 // and the .text function order is the original's.
 // Not matching yet:
-// - NightVision, DarknessFilter, CCTV, Fog and UnderWaterRipple: identical except their tail call to
-//   ImmediateModeRenderStatesReStore, whose offset depends on the sizes of the functions in between: Fog and
-//   DarknessFilter only need Render's size, NightVision also Radiosity's and SpeedFX's, CCTV and UnderWaterRipple also
-//   InfraredVision's and HeatHazeFX's.
-// - Render: 3580 bytes against 3656. The colour clamps (PE_CLAMP) come out one compare short each: the original tests
-//   x >= 255 first, then x <= 0, then selects min(x, 255); no ternary, Min/Max or if-statement form tried gives that
-//   (CMaths::Clamp/Min/Max become vmin/vmax). The original also keeps the FindPlayerSpeed().Magnitude() SpeedFX
-//   path as a cold block at the end of the function, with the SpeedFX calls sunk into one call site; ours inlines it.
-// - MobileRender: 3208 against 3292; the same clamps, otherwise a first draft.
+// - Tail calls whose offset depends on the sizes of the functions in between (the code is otherwise identical):
+//   Fog and DarknessFilter (need Render's size), NightVision (also Radiosity's and SpeedFX's), CCTV and
+//   UnderWaterRipple (also InfraredVision's and HeatHazeFX's), InfraredVision (its tail call to SetFilterMainColour)
+//   and SpeedFX (its tail call to ImmediateModeRenderStatesReStore).
+// - Render: 3580 bytes against 3656. Three things left:
+//   1. The colour clamps (PE_CLAMP) are MAX(MIN(x, 255), 0) jump-threaded: x >= 255 branches straight to the second
+//      MIN (a select of x or 255), x <= 0 gives 0. That shape needs the MIN in the condition to survive the first
+//      SimplifyCFG as a branch, i.e. its x arm must not be empty before inlining: an identity inline in that arm
+//      reproduces it exactly, `(((x) < (hi) ? peid(x) : (hi)) > (lo) ? ((x) < (hi) ? (x) : (hi)) : (lo))` with
+//      `static inline float peid(float v) { return v; }` (then 3636 bytes). What the original had there is unknown
+//      (the DWARF has no inlined call at those lines, so it left no instructions).
+//   2. Lines 2711-2716 (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values, after 14
+//      lines with no code, at two tabs like the clamps (lines 2688-2696). No self-assignment, cast, MIN or inline
+//      identity form tried keeps the second stores; they must survive DSE (so the value is only proven equal by GVN).
+//   3. The FindPlayerSpeed().Magnitude() SpeedFX path is a cold block at the end, with the SpeedFX calls sunk into
+//      one call site; ours inlines it.
+//   prefsMultiplier is 1.0f (a constant) for the whole function, and line 2688 reads
+//   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
+// - MobileRender: 3208 against 3292; the same clamps and re-stores, otherwise a first draft.
 // - Radiosity: 1708 against 1844; first draft from the vertex stores.
-// - SpeedFX: 984 against 1024; the original SLP-vectorises the two shake random numbers (a d-register pair), ours
-//   stays scalar.
 // - HeatHazeFX: 2508 against 2528; register allocation in the particle loop (hpY/the random shift swap r4 and r11),
-//   and the mask-mode branch bumps TempBufferIndicesStored before its index stores.
-// - InfraredVision: 504 against 512; the original keeps the loop counter in r8 and rematerialises 255 per
-//   iteration, ours keeps 255 in r8.
-// - ImmediateModeFilterStuffInitialize: the original's size; the zero constant is in another register.
+//   and the mask-mode branch bumps TempBufferIndicesStored before its index stores. The DWARF says bStencil is the
+//   constant true and the mask-mode block has debugR/G/B locals (255, 0, 0).
+// - ImmediateModeFilterStuffInitialize: the original's size; the original loads pRasterFrontBuffer after the vdiv
+//   (scheduling). The DWARF lists fScreenSizeX/Y (RwReal, line 1413: `(RwReal)ms_imf.sizeDrawBufferX` by its
+//   column) and iScreenSizeX/Y (Int32) locals the draft doesn't have; adding them changed nothing.
 #include "PostEffects.h"
 #include <math.h>
 #include "specialfx.h"
@@ -1043,12 +1052,12 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain)
 
     for (Int32 i = 1; i < 5; i++)
     {
-        float n = shift * i;
-        float m = n * 2.0f;
-        pDrawBuffer = ms_imf.pRasterDrawBuffer;
         DrawQuadSetUVs(ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV1, ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV1,
                        ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV2, ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV2);
-        DrawQuad(-n, -n, m + RsGlobal.screenWidth, m + RsGlobal.screenHeight, r, g, b, a, pDrawBuffer);
+        float n = i;
+        float m = shift;
+        DrawQuad(-m * n, -m * n, m * n * 2.0f + RsGlobal.screenWidth, m * n * 2.0f + RsGlobal.screenHeight, r, g, b, a,
+                 ms_imf.pRasterDrawBuffer);
     }
 
     DrawQuadSetDefaultUVs();
@@ -1682,11 +1691,15 @@ void CPostEffects::Fog()
 
 void CPostEffects::SpeedFX(float speed)
 {
-    bool bDrawFXAsStrips = false;
+    bool bDrawFXAsStrips = true;
+    bool bLeftView = false;
+    bool bRightView = false;
     Int32 stripWidth;
-    Int32 numStrips;
-    bool bLeftView = TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 1;
-    bool bRightView = TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 2;
+    Int32 numStrips = 1;
+    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 1)
+        bLeftView = true;
+    if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 2)
+        bRightView = true;
     RwRaster *pDrawBuffer;
     Int32 fxLoop, shift, speedFXShake;
 
@@ -1714,43 +1727,40 @@ void CPostEffects::SpeedFX(float speed)
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
 
-    float fU1Rand, fV1Rand, fU2Rand, fV2Rand;
+    float fU1Rand = 0.0f;
+    float fV1Rand = 0.0f;
+    float fU2Rand = 0.0f;
+    float fV2Rand = 0.0f;
     if (speedFXShake > 0)
     {
-        float fShakeTweak = speedFXShake / 250.0f;
-        float fShakeRange = 1.0f;
-        float fShakeRangeU = ms_imf.fFrontBufferU2 * fShakeTweak;
-        float fShakeRangeV = ms_imf.fFrontBufferV2 * fShakeTweak;
+        float fShakeTweak = 250.0f;
+        float fShakeRange = speedFXShake / fShakeTweak;
+        float fShakeRangeU = fShakeRange * ms_imf.fFrontBufferU2;
+        float fShakeRangeV = fShakeRange * ms_imf.fFrontBufferV2;
         fU1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeU);
         fV1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeV);
+        fU2Rand = fU1Rand;
+        fV2Rand = fV1Rand;
     }
-    else
-    {
-        fU1Rand = 0.0f;
-        fV1Rand = 0.0f;
-    }
-    fU2Rand = fU1Rand;
-    fV2Rand = fV1Rand;
 
     float fShiftTweak = shift;
     float fShiftU = ms_imf.fFrontBufferU2 * fShiftTweak / 400.0f;
     float fShiftV = ms_imf.fFrontBufferV2 * fShiftTweak / 400.0f;
-    float fv1uShift = 0.0f, fv1vShift = 0.0f, fv2uShift = 0.0f, fv2vShift = 0.0f;
-    float fv3uShift = 0.0f, fv3vShift = 0.0f, fv4uShift = 0.0f, fv4vShift = 0.0f;
+    float fv1uShift = fShiftU;
+    float fv1vShift = fShiftV;
+    float fv2uShift = -fShiftU;
+    float fv2vShift = fShiftV;
+    float fv3uShift = -fShiftU;
+    float fv3vShift = -fShiftV;
+    float fv4uShift = fShiftU;
+    float fv4vShift = -fShiftV;
 
     for (Int32 i = 0; i < fxLoop; i++)
     {
-        fv1uShift += fShiftU;
-        fv1vShift += fShiftV;
-        fv2uShift -= fShiftU;
-        fv2vShift += fShiftV;
-        fv3uShift -= fShiftU;
-        fv3vShift -= fShiftV;
-        fv4uShift += fShiftU;
-        fv4vShift -= fShiftV;
-
-        if (bLeftView || bRightView)
+        if (bLeftView)
         {
+            fv2uShift = 0.0f;
+            fv3uShift = 0.0f;
             fv1vShift = 0.0f;
             fv2vShift = 0.0f;
             fv3vShift = 0.0f;
@@ -1760,15 +1770,18 @@ void CPostEffects::SpeedFX(float speed)
             fU2Rand = 0.0f;
             fV2Rand = 0.0f;
         }
-        if (bLeftView)
-        {
-            fv2uShift = 0.0f;
-            fv3uShift = 0.0f;
-        }
         if (bRightView)
         {
             fv1uShift = 0.0f;
             fv4uShift = 0.0f;
+            fv1vShift = 0.0f;
+            fv2vShift = 0.0f;
+            fv3vShift = 0.0f;
+            fv4vShift = 0.0f;
+            fU1Rand = 0.0f;
+            fV1Rand = 0.0f;
+            fU2Rand = 0.0f;
+            fV2Rand = 0.0f;
         }
 
         // the last v takes the u shake, as in the original
@@ -1778,6 +1791,14 @@ void CPostEffects::SpeedFX(float speed)
                        ms_imf.fFrontBufferU1 + fv4uShift + fU1Rand, ms_imf.fFrontBufferV2 + fv4vShift - fU2Rand);
         DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 255, 255, 255, m_SpeedFXAlpha,
                  pRasterFrontBuffer);
+        fv1uShift += fShiftU;
+        fv1vShift += fShiftV;
+        fv2uShift -= fShiftU;
+        fv2vShift += fShiftV;
+        fv3uShift -= fShiftU;
+        fv3vShift -= fShiftV;
+        fv4uShift += fShiftU;
+        fv4vShift -= fShiftV;
     }
 
     DrawQuadSetDefaultUVs();
