@@ -1,16 +1,10 @@
-// Not matching yet (chunk #133): every function is drafted; 39 of the 51 match (tools/funcdiff.py against the piece).
+// Not matching yet (chunk #133): every function is drafted; 50 of the 51 match (tools/funcdiff.py against the piece).
 // Left:
-// - Only a short branch's or tail call's offset to CheckForStatsMessage differs (layout: LoadActionReactionStats,
-//   between them, is 4 bytes short): ModifyStat, IncrementStat, DecrementStat, SetNewRecordStat,
-//   ProcessReactionStatsOnIncrement, ProcessReactionStatsOnDecrement, RegisterFastestTime, RegisterBestPosition.
-// - LoadActionReactionStats: 196 bytes against 200; the original places the '#'/'\0' check after the loop body and
-//   compares '#' first (ours makes a two-case switch of it, 0 first). Loop shapes tried: while, for, do-while, break,
-//   continue, nested ifs, strlen; all compile the same.
-// - UpdateSexAppealStat: 436 against 428; the original sinks the two usingSexCheat stores into one block.
-// - GetFatAndMuscleModifier: 1280 against 1288; the original keeps the 0.8/1.0/0.5 clamps of the fight speed, in-air
-//   balance and damage cases as branches (a shared tail block, an IT block) where ours makes vmax/vmin.
 // - ConstructStatLine: 11824 against 11920; register allocation: the original keeps Index in its stack slot (co in
-//   r9, -99 in r8, three separately hoisted gString addresses for the STAT label's sprintf), ours keeps Index in r9.
+//   r9, -99 in r8, rematerialised after r8's other uses) and tail-duplicates the `Index += 2; store` blocks, ours
+//   keeps Index in r9 and rematerialises -99 at its uses. The loop's text matches the line table's columns
+//   (`while (pCurrent_category[co].stat_num != -99)`); co is DW_AT_const_value 0 in both.
+// LoadActionReactionStats matches through a FAKEMATCH (an inner while for '#' lines; see there).
 #include "Stats.h"
 #include "StatsDisplayList.h"
 #include "Timer.h"
@@ -1497,17 +1491,25 @@ void CStats::LoadActionReactionStats()
     CFileMgr::SetDir("");
     u_native fid = CFileMgr::OpenFile("DATA\\AR_STATS.DAT", "rb");
 
-    uint32 c_num;
+    uint32 c_num = 0;
     while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
     {
-        if (*pLine != '#' && *pLine != '\0')
+        // FAKEMATCH: the line table has one LoadLine call (line 2062) and the '#'/'\0' test on one line (2064),
+        // but the original's '#' edge is an inner loop's (branch weights put '#' first and the body above the
+        // test); a source variable whose value differs on the '\0' path (LoopSimplify's separateNestedLoop) is
+        // the likely cause, not found (#675)
+        while (*pLine == '#')
         {
-            sscanf(pLine, "%d %s %f", &num, name, &value);
-            c_num = num;
-            StatReactionValue[c_num] = value;
+            pLine = CFileLoader::LoadLine(fid);
+            if (pLine == NULL)
+                goto done;
         }
+        if (*pLine == '\0')
+            continue;
+        sscanf(pLine, "%d %s %f", &num, name, &value);
+        StatReactionValue[num] = value;
     }
-
+done:
     CFileMgr::CloseFile(fid);
 }
 
@@ -1639,6 +1641,9 @@ void CStats::UpdateSexAppealStat()
         case 3:
         case 9:
             break;
+        // a case label for the default: SimplifyCFG removes it and moves the last case into its slot, which gives the
+        // original's 0.3/0.1 literal order (8, 0 or both: unconfirmed)
+        case 8:
         default:
             Added_Car *= 0.5f;
             break;
@@ -1662,13 +1667,18 @@ void CStats::UpdateSexAppealStat()
 
     if (!CLoadingScreen::IsActive())
     {
+        // the else-if arm assigning Sex_Appeal_Total too is what lets SimplifyCFG sink both usingSexCheat stores
+        float _SexAppealTotal = Sex_Appeal_Total;
         if (CCheat::IsCheatActive(CCheat::SEXAPPEAL_CHEAT))
         {
             usingSexCheat = true;
             Sex_Appeal_Total = 1000.0f;
         }
         else if (usingSexCheat)
+        {
             usingSexCheat = false;
+            Sex_Appeal_Total = _SexAppealTotal;
+        }
     }
 
     SetStatValue(25, Sex_Appeal_Total);
@@ -1930,9 +1940,13 @@ void CStats::UpdateStatsAddToHealth(uint32 nAdd)
 
 float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
 {
-    const float BASE_FAT_LEVEL = 200.0f;
-    const float BASE_MUSCLE_LEVEL = 50.0f;
-    const float MAX_HEALTH_MULT = 220.0f;
+    // The tuning values are non-const function statics (the DWARF: plain float, no location, listed before
+    // fModifier, no lexical blocks for the cases): GlobalOpt folds them only after the early SimplifyCFG, which
+    // keeps the clamps as branches (tail-merged) instead of vmax/vmin. The negative jump and take-damage muscle/fat
+    // values with += give the original's operand order
+    static float BASE_FAT_LEVEL = 200.0f;
+    static float BASE_MUSCLE_LEVEL = 50.0f;
+    static float MAX_HEALTH_MULT = 220.0f;
 
     float fModifier = 1.0f;
 
@@ -1947,51 +1961,42 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
             fModifier = 0.0f;
         break;
     case STAT_MODIFIER_CLIMB_SPEED:
-    {
-        const float CLIMB_FAT_MULT = 0.4f;
-        const float CLIMB_MUSCLE_MULT = 0.2f;
+        static float CLIMB_FAT_MULT = 0.4f;
+        static float CLIMB_MUSCLE_MULT = 0.2f;
         fModifier = 1.0f - CLIMB_FAT_MULT * CMaths::Max((GetStatValue(21) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
         fModifier += (GetStatValue(23) - BASE_MUSCLE_LEVEL) * CLIMB_MUSCLE_MULT / 950.0f;
         if (fModifier < 0.7f)
             fModifier = 0.7f;
         break;
-    }
     case STAT_MODIFIER_JUMP_SPEED:
-    {
-        const float JUMP_FAT_MULT = 0.2f;
-        const float JUMP_MUSCLE_MULT = 0.1f;
+        static float JUMP_FAT_MULT = 0.2f;
+        static float JUMP_MUSCLE_MULT = -0.1f;
         fModifier = 1.0f - JUMP_FAT_MULT * CMaths::Max((GetStatValue(21) - BASE_FAT_LEVEL) / 800.0f, 0.0f);
-        fModifier -= (GetStatValue(23) - BASE_MUSCLE_LEVEL) * JUMP_MUSCLE_MULT / 950.0f;
+        fModifier += JUMP_MUSCLE_MULT * (GetStatValue(23) - BASE_MUSCLE_LEVEL) / 950.0f;
         if (fModifier < 0.8f)
             fModifier = 0.8f;
         break;
-    }
     case STAT_MODIFIER_FIGHT_SPEED:
-    {
-        const float FIGHT_FAT_MULT = 0.2f;
-        const float FIGHT_MUSCLE_MULT = 0.1f;
+        static float FIGHT_FAT_MULT = 0.2f;
+        static float FIGHT_MUSCLE_MULT = 0.1f;
         fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * FIGHT_FAT_MULT / 800.0f;
         fModifier -= (GetStatValue(23) - BASE_MUSCLE_LEVEL) * FIGHT_MUSCLE_MULT / 950.0f;
         if (fModifier < 0.8f)
             fModifier = 0.8f;
         break;
-    }
     case STAT_MODIFIER_FIGHT_DAMAGE:
-    {
-        const float FIGHTDAM_FAT_MULT = 0.5f;
-        const float FIGHTDAM_MUSCLE_MULT = 1.0f;
+        static float FIGHTDAM_FAT_MULT = 0.5f;
+        static float FIGHTDAM_MUSCLE_MULT = 1.0f;
         fModifier = 1.0f + (GetStatValue(21) - BASE_FAT_LEVEL) * FIGHTDAM_FAT_MULT / 800.0f;
         fModifier += (GetStatValue(23) - BASE_MUSCLE_LEVEL) * FIGHTDAM_MUSCLE_MULT / 950.0f;
         if (fModifier > 2.0f)
             fModifier = 2.0f;
         break;
-    }
     case STAT_MODIFIER_BMX_SPRINT_SPEED:
-    {
-        const float BMXSPRINT_FAT_MULT = 1.0f;
-        const float BMXSPRINT_MUSCLE_MULT = 0.5f;
-        const float BMXSPRINT_STAMINA_MULT = 0.5f;
-        const float BMXSPRINT_SKILL_MULT = 1.0f;
+        static float BMXSPRINT_FAT_MULT = 1.0f;
+        static float BMXSPRINT_MUSCLE_MULT = 0.5f;
+        static float BMXSPRINT_STAMINA_MULT = 0.5f;
+        static float BMXSPRINT_SKILL_MULT = 1.0f;
         fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * BMXSPRINT_FAT_MULT / 800.0f;
         fModifier += (GetStatValue(23) - BASE_MUSCLE_LEVEL) * BMXSPRINT_MUSCLE_MULT / 950.0f;
         fModifier += GetStatValue(22) / 1000.0f * BMXSPRINT_STAMINA_MULT;
@@ -2001,11 +2006,9 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         else if (fModifier < 0.25f)
             fModifier = 0.25f;
         break;
-    }
     case STAT_MODIFIER_BMX_BUNNYHOP:
-    {
-        const float BMXHOP_FAT_MULT = 0.5f;
-        const float BMXHOP_SKILL_MULT = 1.0f;
+        static float BMXHOP_FAT_MULT = 0.5f;
+        static float BMXHOP_SKILL_MULT = 1.0f;
         fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * BMXHOP_FAT_MULT / 800.0f;
         fModifier += GetStatValue(230) / 1000.0f * BMXHOP_SKILL_MULT;
         if (fModifier > 2.0f)
@@ -2013,19 +2016,14 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         else if (fModifier < 0.5f)
             fModifier = 0.5f;
         break;
-    }
     case STAT_MODIFIER_SPRINT_ENERGY:
-    {
-        const float SPRINT_MAX_TIME = 3000.0f;
+        static float SPRINT_MAX_TIME = 3000.0f;
         fModifier = GetStatValue(22) / 1000.0f * SPRINT_MAX_TIME + 150.0f;
         break;
-    }
     case STAT_MODIFIER_BREATH_UNDERWATER:
-    {
-        const float BREATH_MAX_TIME = 3000.0f;
+        static float BREATH_MAX_TIME = 3000.0f;
         fModifier = (GetStatValue(22) + GetStatValue(225)) / 2000.0f * BREATH_MAX_TIME + 1000.0f;
         break;
-    }
     case STAT_MODIFIER_MAX_HEALTH:
         fModifier = GetStatValue(24) / 1000.0f * MAX_HEALTH_MULT;
         break;
@@ -2033,44 +2031,34 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility)
         fModifier = MAX_HEALTH_MULT;
         break;
     case STAT_MODIFIER_BIKE_WHEELIE_MULT:
-    {
-        const float BIKE_WHEELIE_FORCE_MULT = 0.5f;
+        static float BIKE_WHEELIE_FORCE_MULT = 0.5f;
         fModifier = 1.0f + CMaths::Min(GetStatValue(229) / 1000.0f, 1.0f) * BIKE_WHEELIE_FORCE_MULT;
         break;
-    }
     case STAT_MODIFIER_BIKE_BALANCE_FORCE:
-    {
-        const float BIKE_BALANCE_FORCE_MULT = 0.3f;
+        static float BIKE_BALANCE_FORCE_MULT = 0.3f;
         fModifier = 1.0f + CMaths::Min(GetStatValue(229) / 1000.0f, 1.0f) * BIKE_BALANCE_FORCE_MULT;
         break;
-    }
     case STAT_MODIFIER_BIKE_BALANCE_DAMPING:
-    {
-        const float BIKE_BALANCE_DAMP_MULT = 0.25f;
+        static float BIKE_BALANCE_DAMP_MULT = 0.25f;
         fModifier = 1.0f + CMaths::Min(GetStatValue(229) / 1000.0f, 1.0f) * BIKE_BALANCE_DAMP_MULT;
         break;
-    }
     case STAT_MODIFIER_CAR_INAIR_BALANCE:
-    {
-        const float INAIR_DRIVING_SKILL_MULT = 0.5f;
-        const float INAIR_FAT_MULT = 0.5f;
+        static float INAIR_DRIVING_SKILL_MULT = 0.5f;
+        static float INAIR_FAT_MULT = 0.5f;
         fModifier = 1.0f + GetStatValue(160) / 1000.0f * INAIR_DRIVING_SKILL_MULT;
         fModifier += (GetStatValue(21) - BASE_FAT_LEVEL) * INAIR_FAT_MULT / 800.0f;
         if (fModifier > 1.0f)
             fModifier = 1.0f;
         break;
-    }
     case STAT_MODIFIER_TAKE_DAMAGE_MULT:
-    {
-        const float TAKE_DAMAGE_FAT_MULT = 0.5f;
-        const float TAKE_DAMAGE_MUSCLE_MULT = 0.25f;
-        fModifier = 1.0f - (GetStatValue(21) - BASE_FAT_LEVEL) * TAKE_DAMAGE_FAT_MULT / 800.0f;
-        fModifier -= (GetStatValue(23) - BASE_MUSCLE_LEVEL) * TAKE_DAMAGE_MUSCLE_MULT / 950.0f;
-        const float TAKE_DAMAGE_MIN_MOD = 0.5f;
+        static float TAKE_DAMAGE_FAT_MULT = -0.5f;
+        static float TAKE_DAMAGE_MUSCLE_MULT = -0.25f;
+        fModifier += TAKE_DAMAGE_FAT_MULT * (GetStatValue(21) - BASE_FAT_LEVEL) / 800.0f;
+        fModifier += TAKE_DAMAGE_MUSCLE_MULT * (GetStatValue(23) - BASE_MUSCLE_LEVEL) / 950.0f;
+        static float TAKE_DAMAGE_MIN_MOD = 0.5f;
         if (fModifier < TAKE_DAMAGE_MIN_MOD)
             fModifier = TAKE_DAMAGE_MIN_MOD;
         break;
-    }
     }
 
     return fModifier;
