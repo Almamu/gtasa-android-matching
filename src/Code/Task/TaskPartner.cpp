@@ -22,14 +22,6 @@
 #include "../Renderer/Streaming.h"
 #include <string.h>
 
-// The original defines this in TaskAnims.h:417 (a macro that makes the whole class inline); defined there, it
-// moves CTaskSimpleRunAnim's inline copies in TaskAnims.cpp, so until that class is inline too it's here.
-inline CTaskSimpleChat::CTaskSimpleChat(const int iDuration)
-    : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_CHAT, 4.0f, -4.0f, iDuration, CTaskTypes::TASK_SIMPLE_CHAT, "Chat",
-                              false)
-{
-}
-
 CTaskComplexPartner::CTaskComplexPartner(char *idString, CPed *pPartner, bool8 isLeader, float meetDist, bool8 fineTune,
                                          int32 numLoops, CVector targetPos)
 {

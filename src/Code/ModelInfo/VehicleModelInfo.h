@@ -219,6 +219,7 @@ private:
     // private in the DWARF, yet CStreaming's upgrade functions read it directly (a friend, unconfirmed as above)
     friend class CStreaming;
     friend class CVehicle;
+    friend class CRunningScript;  // script9.cpp's 1771 reads it directly (no accessor in the DWARF)
     static CVehicleModelInfo::CLinkedUpgradeList ms_linkedUpgrades;
 public:
     CVehicleModelInfo();
@@ -345,8 +346,8 @@ public:
     void ResetNumTimesUsed() { m_NumTimesUsed = 0; }
     void IncreaseNumTimesUsed()
     {
-        if (m_NumTimesUsed < 127)
-            m_NumTimesUsed++;
+        // CCarCtrl::GenerateOneRandomCar's inlined copy: n <= 118 ? n + 1 : 120
+        m_NumTimesUsed = MIN(m_NumTimesUsed + 1, 120);
     }
     static RpMaterial *HasAlphaMaterialCB(RpMaterial *pMaterial, void *pData);
     static void SetEditableMaterials(RpClump *pClump);

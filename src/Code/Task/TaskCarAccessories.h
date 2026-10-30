@@ -27,6 +27,7 @@ class CVehicle;
 
 void ClassSerializeError(int expected, int actual);
 int GettPoolVehicleRef(CVehicle *vehicle);
+CVehicle *GetPoolVehicle(int slot);
 
 class CTaskComplexGoToCarDoorAndStandStill : public CTaskComplex
 {
@@ -121,7 +122,43 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_GO_TO_CAR_DOOR_AND_STAND_STILL, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        int cslot;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&cslot, 4);
+        CVehicle *m_pTargetVehicle = GetPoolVehicle(cslot);
+        int m_iMoveState;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMoveState, 4);
+        bool m_bIsDriver;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_bIsDriver, 1);
+        int m_iTargetSeat;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iTargetSeat, 4);
+        float m_fTargetRadius;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fTargetRadius, 4);
+        float m_fSlowDownDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fSlowDownDistance, 4);
+        int m_iMaxSeekTime;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_iMaxSeekTime, 4);
+        // the original passes the saved seek time as the max seek distance and the default seek time
+        CTask *task = new CTaskComplexGoToCarDoorAndStandStill(m_pTargetVehicle, m_iMoveState, m_bIsDriver,
+                                                               m_iTargetSeat, m_fTargetRadius, m_fSlowDownDistance,
+                                                               m_iMaxSeekTime, ms_iMaxSeekTime);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed) const;
     bool IsVehicleInRange(const CPed &ped) const;
