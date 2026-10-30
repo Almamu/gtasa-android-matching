@@ -36,8 +36,8 @@ class CCamPathSplines
 {
 public:
     float *m_arr_PathData;
-    CCamPathSplines();
-    ~CCamPathSplines();
+    CCamPathSplines() { m_arr_PathData = NULL; }
+    ~CCamPathSplines() {}
 };
 
 class CCam
@@ -219,8 +219,8 @@ protected:
     CPed *m_pLastPedLookedAt;
     bool m_bFirstPersonRunAboutActive;
 public:
-    CCam();
-    ~CCam();
+    CCam() { Init(); }
+    ~CCam() {}
     void AvoidWallsTopDownPed(const CVector &, const CVector &, float *, float *, float);
     bool Using3rdPersonMouseCam();
     bool CollisionPointsVerticalLineCheck(const CVector &, const float &, const CVector &, const float, const float,
@@ -626,8 +626,8 @@ public:
         float m_LenMod;
         float m_TargetZMod;
         float m_PitchMod;
-        CVehicleCamTweak();
-        ~CVehicleCamTweak();
+        CVehicleCamTweak() { Reset(); }
+        ~CVehicleCamTweak() {}
         void Reset()
         {
             m_ModelId = -1;
@@ -663,7 +663,8 @@ public:
     void SetCamDirectlyBehind(bool bCamBehind)
     {
         m_bCamDirectlyBehind = bCamBehind;
-        m_bCamDirectlyInFront = false;
+        if (!bCamBehind)
+            m_bCamDirectlyInFront = false;
     }
     bool GetCamDirectlyBehind();
     void AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTargetPos, CVector &ResultantCameraPos,
@@ -903,8 +904,8 @@ public:
     float scaleReactionMax;
     int32 twitchFreq;
     float twitchVel;
-    CHandShaker();
-    ~CHandShaker();
+    CHandShaker() { SetDefaults(); }
+    ~CHandShaker() {}
     void Reset();
     void SetDefaults();
     void Process(float degree);

@@ -1,16 +1,3 @@
-// Work in progress: 14 of 16 functions match. Left:
-// - CAEPoliceScannerAudioEntity::Service: 1140 bytes against 1136. The instructions are identical; only the literal
-//   pool's entry order differs (so two loads become ldr.w). The original's pool says its blocks were selected in the
-//   order WAITING_TO_PLAY, LOADING (abort check, stopping check, then both FinishedPlayingScannerDialogue copies),
-//   WAITING_TO_PLAY_SPEECH. Tried: every case order, an if/else-if chain in every order, the LOADING case as nested
-//   ifs, "||" and stopping-first forms, "!s_bStoppingScanner" forms, a default case first/last, ternary vs if/else
-//   for s_fVolumeOffset, and the order of the last two WAITING_TO_PLAY stores. Writing the camera test by hand as
-//   "if (s_nScannerPlaybackState != AE_PS_IDLE && TheCamera.m_WideScreenOn) s_bStoppingScanner = true;" gives the
-//   original's size, but with two separate branches where the original has the inlined StopScanner(false)'s
-//   "cmp; it ne; cmpne", so that isn't the source either.
-// - AddAudioEvent: the original's size; only the area-sound test in the zone loop differs: the original compares
-//   "cmp r1, #0; bge", ours "cmp.w r1, #-1; bgt". Tried >= 0, !(x < 0), a nested if, a continue form, a loop
-//   condition and a while loop. Could go in config/nonmatching.csv once Service matches.
 #include "AEPoliceScannerAudioEntity.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -114,9 +101,10 @@ static const short gnPlayerVehicleColourLookup[127] = {
     10, 9,  1,  10, 10, 9,  6,  9,  1,  6,  8,  12, 1,  12, 10, 6,  10, 12, 9,  6,  12, 1,  11,
 };
 
+// Promoted into AddAudioEvent's literal pool (the original's _ZL27gbColouredVehicleTypeLookup symbol is there)
 static const Bool8 gbColouredVehicleTypeLookup[46] = {
-    1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1,
-    0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1,
+    0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1,
 };
 
 uint32 CAEPoliceScannerAudioEntity::s_NextNewScannerDialogueTime;
@@ -173,125 +161,131 @@ void CAEPoliceScannerAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, eCrimeTy
     if (!pZone)
         return;
 
+    // The line table puts the direction test (line 1021) inside the area test's block (1018-1019), so the rest of the
+    // function is in the loop: that keeps the found branch as the original's "cmp #0; bge". The final call's column
+    // (1179, five tabs) says it's nested deeper than here; which other blocks enclose it is unconfirmed.
+    // The line table puts the direction test (line 1021) inside the area test's block (1018-1019), so the rest of the
+    // function is in the loop: that keeps the found branch as the original's "cmp #0; bge". The final call's column
+    // (line 1179, five tabs) says it's nested deeper than here; which other blocks enclose it is unconfirmed.
     for (i = 0; i < 194; i++)
     {
         if (pZone->TextLabel == *(UInt64 *)gszCrimeAreaNameLookup[i] && gnCrimeAreaSoundLookup[i] >= 0)
-            break;
-    }
-
-    if (i >= 194)
-        return;
-
-    if (gbCrimeAreaWithDirectionsLookup[i])
-    {
-        fNorthSouthSize = pZone->y2 - pZone->y1;
-        fEastWestSize = pZone->x2 - pZone->x1;
-        fNorthSouthSegmentSize = fNorthSouthSize * 0.25f;
-        fEastWestSegmentSize = fEastWestSize * 0.25f;
-        fCentreY = fNorthSouthSize * 0.5f + pZone->y1;
-        fCentreX = fEastWestSize * 0.5f + pZone->x1;
-
-        if (vPosition.y > fCentreY + fNorthSouthSegmentSize)
         {
-            CrimeSlots[AE_PS_DIRECTION_SLOT1].BankID = 149;
-            CrimeSlots[AE_PS_DIRECTION_SLOT1].SoundID = 2;
-            bNorthOrSouthUsed = true;
-        }
-        else if (vPosition.y < fCentreY - fNorthSouthSegmentSize)
-        {
-            CrimeSlots[AE_PS_DIRECTION_SLOT1].BankID = 149;
-            CrimeSlots[AE_PS_DIRECTION_SLOT1].SoundID = 3;
-            bNorthOrSouthUsed = true;
-        }
-        else
-            bNorthOrSouthUsed = false;
-
-        if (vPosition.x > fCentreX + fEastWestSegmentSize)
-        {
-            CrimeSlots[AE_PS_DIRECTION_SLOT2].BankID = 149;
-            CrimeSlots[AE_PS_DIRECTION_SLOT2].SoundID = 1;
-        }
-        else if (vPosition.x < fCentreX - fEastWestSegmentSize)
-        {
-            CrimeSlots[AE_PS_DIRECTION_SLOT2].BankID = 149;
-            CrimeSlots[AE_PS_DIRECTION_SLOT2].SoundID = 4;
-        }
-        else if (!bNorthOrSouthUsed)
-        {
-            CrimeSlots[AE_PS_DIRECTION_SLOT2].BankID = 149;
-            CrimeSlots[AE_PS_DIRECTION_SLOT2].SoundID = 0;
-        }
-    }
-
-    CrimeSlots[AE_PS_AREA_SLOT].BankID = 147;
-    CrimeSlots[AE_PS_AREA_SLOT].SoundID = gnCrimeAreaSoundLookup[i];
-
-    pPlayerPed = NULL;
-    for (nPlayer = 0; nPlayer < 2; nPlayer++)
-    {
-        if (&FindPlayerWanted(nPlayer)->m_PoliceScannerAudioEntity == this)
-            pPlayerPed = FindPlayerPed(nPlayer);
-    }
-
-    if (pPlayerPed)
-    {
-        if (pPlayerPed->m_nPedFlags.bInVehicle)
-        {
-            pPlayerVehicle = pPlayerPed->m_pMyVehicle;
-
-            if (pPlayerVehicle)
+            if (gbCrimeAreaWithDirectionsLookup[i])
             {
-                PlayerVehicleType = pPlayerVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.VehicleAudioTypeForName;
+                fNorthSouthSize = pZone->y2 - pZone->y1;
+                fEastWestSize = pZone->x2 - pZone->x1;
+                fNorthSouthSegmentSize = fNorthSouthSize * 0.25f;
+                fEastWestSegmentSize = fEastWestSize * 0.25f;
+                fCentreY = fNorthSouthSize * 0.5f + pZone->y1;
+                fCentreX = fEastWestSize * 0.5f + pZone->x1;
 
-                if (PlayerVehicleType >= 0 && PlayerVehicleType < 46 && PlayerVehicleType != 5)
+                if (vPosition.y > fCentreY + fNorthSouthSegmentSize)
+                {
+                    CrimeSlots[AE_PS_DIRECTION_SLOT1].BankID = 149;
+                    CrimeSlots[AE_PS_DIRECTION_SLOT1].SoundID = 2;
+                    bNorthOrSouthUsed = true;
+                }
+                else if (vPosition.y < fCentreY - fNorthSouthSegmentSize)
+                {
+                    CrimeSlots[AE_PS_DIRECTION_SLOT1].BankID = 149;
+                    CrimeSlots[AE_PS_DIRECTION_SLOT1].SoundID = 3;
+                    bNorthOrSouthUsed = true;
+                }
+                else
+                    bNorthOrSouthUsed = false;
+
+                if (vPosition.x > fCentreX + fEastWestSegmentSize)
+                {
+                    CrimeSlots[AE_PS_DIRECTION_SLOT2].BankID = 149;
+                    CrimeSlots[AE_PS_DIRECTION_SLOT2].SoundID = 1;
+                }
+                else if (vPosition.x < fCentreX - fEastWestSegmentSize)
+                {
+                    CrimeSlots[AE_PS_DIRECTION_SLOT2].BankID = 149;
+                    CrimeSlots[AE_PS_DIRECTION_SLOT2].SoundID = 4;
+                }
+                else if (!bNorthOrSouthUsed)
+                {
+                    CrimeSlots[AE_PS_DIRECTION_SLOT2].BankID = 149;
+                    CrimeSlots[AE_PS_DIRECTION_SLOT2].SoundID = 0;
+                }
+            }
+
+            CrimeSlots[AE_PS_AREA_SLOT].BankID = 147;
+            CrimeSlots[AE_PS_AREA_SLOT].SoundID = gnCrimeAreaSoundLookup[i];
+
+            pPlayerPed = NULL;
+            for (nPlayer = 0; nPlayer < 2; nPlayer++)
+            {
+                if (&FindPlayerWanted(nPlayer)->m_PoliceScannerAudioEntity == this)
+                    pPlayerPed = FindPlayerPed(nPlayer);
+            }
+
+            if (pPlayerPed)
+            {
+                if (pPlayerPed->m_nPedFlags.bInVehicle)
+                {
+                    pPlayerVehicle = pPlayerPed->m_pMyVehicle;
+
+                    if (pPlayerVehicle)
+                    {
+                        PlayerVehicleType =
+                            pPlayerVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.VehicleAudioTypeForName;
+
+                        if (PlayerVehicleType >= 0 && PlayerVehicleType < 46 &&
+                            gnPlayerVehicleTypeLookup[PlayerVehicleType] != -1)
+                        {
+                            LastSeenSlots[0].BankID = 150;
+                            LastSeenSlots[0].SoundID = 7;
+                            LastSeenSlots[1].BankID = 150;
+
+                            if (PlayerVehicleType == 25 || PlayerVehicleType == 29 || PlayerVehicleType == 30 ||
+                                PlayerVehicleType == 37 || PlayerVehicleType == 41 || PlayerVehicleType == 34)
+                                LastSeenSlots[1].SoundID = 3;
+                            else
+                                LastSeenSlots[1].SoundID = 1;
+
+                            if (gbColouredVehicleTypeLookup[PlayerVehicleType])
+                            {
+                                if (pPlayerVehicle->GetRemapIndex() != -1)
+                                {
+                                    LastSeenSlots[3].BankID = 148;
+                                    LastSeenSlots[3].SoundID = 4;
+                                }
+                                else if (pPlayerVehicle->m_colour1 > 0 && pPlayerVehicle->m_colour1 < 127 &&
+                                         pPlayerVehicle->m_colour1 != 6)
+                                {
+                                    LastSeenSlots[3].BankID = 148;
+                                    LastSeenSlots[3].SoundID = gnPlayerVehicleColourLookup[pPlayerVehicle->m_colour1];
+                                }
+                            }
+
+                            LastSeenSlots[4].BankID = 152;
+                            LastSeenSlots[4].SoundID = gnPlayerVehicleTypeLookup[PlayerVehicleType];
+                        }
+                    }
+                }
+                else if (pPlayerPed->GetPedIntelligence()->GetTaskSwim())
                 {
                     LastSeenSlots[0].BankID = 150;
                     LastSeenSlots[0].SoundID = 7;
-                    LastSeenSlots[1].BankID = 150;
-
-                    if (PlayerVehicleType == 25 || PlayerVehicleType == 29 || PlayerVehicleType == 30 ||
-                        PlayerVehicleType == 37 || PlayerVehicleType == 41 || PlayerVehicleType == 34)
-                        LastSeenSlots[1].SoundID = 3;
-                    else
-                        LastSeenSlots[1].SoundID = 1;
-
-                    if (gbColouredVehicleTypeLookup[PlayerVehicleType])
-                    {
-                        if (pPlayerVehicle->GetRemapIndex() != -1)
-                        {
-                            LastSeenSlots[3].BankID = 148;
-                            LastSeenSlots[3].SoundID = 4;
-                        }
-                        else if (pPlayerVehicle->m_colour1 > 0 && pPlayerVehicle->m_colour1 < 127 &&
-                                 pPlayerVehicle->m_colour1 != 6)
-                        {
-                            LastSeenSlots[3].BankID = 148;
-                            LastSeenSlots[3].SoundID = gnPlayerVehicleColourLookup[pPlayerVehicle->m_colour1];
-                        }
-                    }
-
-                    LastSeenSlots[4].BankID = 152;
-                    LastSeenSlots[4].SoundID = gnPlayerVehicleTypeLookup[PlayerVehicleType];
+                    LastSeenSlots[4].BankID = 150;
+                    LastSeenSlots[4].SoundID = 2;
+                }
+                else if (!pPlayerPed->GetPedIntelligence()->GetTaskJetPack())
+                {
+                    LastSeenSlots[0].BankID = 150;
+                    LastSeenSlots[0].SoundID = 7;
+                    LastSeenSlots[4].BankID = 150;
+                    LastSeenSlots[4].SoundID = 4;
                 }
             }
-        }
-        else if (pPlayerPed->GetPedIntelligence()->GetTaskSwim())
-        {
-            LastSeenSlots[0].BankID = 150;
-            LastSeenSlots[0].SoundID = 7;
-            LastSeenSlots[4].BankID = 150;
-            LastSeenSlots[4].SoundID = 2;
-        }
-        else if (!pPlayerPed->GetPedIntelligence()->GetTaskJetPack())
-        {
-            LastSeenSlots[0].BankID = 150;
-            LastSeenSlots[0].SoundID = 7;
-            LastSeenSlots[4].BankID = 150;
-            LastSeenSlots[4].SoundID = 4;
+
+            PlayPoliceScannerDialogue(CrimeSlots, LastSeenSlots);
+            break;
         }
     }
-
-    PlayPoliceScannerDialogue(CrimeSlots, LastSeenSlots);
 }
 
 void CAEPoliceScannerAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
@@ -322,6 +316,16 @@ void CAEPoliceScannerAudioEntity::Service()
 
     switch (s_nScannerPlaybackState)
     {
+    case AE_PS_INITIALISED:
+        break;
+    case AE_PS_LOADING:
+        if (CTimer::GetTimeInMilliseconds() > s_nAbortPlaybackTime)
+            FinishedPlayingScannerDialogue();
+        else if (s_bStoppingScanner)
+            FinishedPlayingScannerDialogue();
+        else
+            LoadSlots();
+        break;
     case AE_PS_WAITING_TO_PLAY:
         if (s_bStoppingScanner)
             FinishedPlayingScannerDialogue();
@@ -333,14 +337,6 @@ void CAEPoliceScannerAudioEntity::Service()
             s_nPlaybackStartTime = CTimer::GetTimeInMilliseconds() + 300;
             s_nScannerPlaybackState = AE_PS_WAITING_TO_PLAY_SPEECH;
         }
-        break;
-    case AE_PS_LOADING:
-        if (CTimer::GetTimeInMilliseconds() > s_nAbortPlaybackTime)
-            FinishedPlayingScannerDialogue();
-        else if (s_bStoppingScanner)
-            FinishedPlayingScannerDialogue();
-        else
-            LoadSlots();
         break;
     case AE_PS_WAITING_TO_PLAY_SPEECH:
         if (s_bStoppingScanner)

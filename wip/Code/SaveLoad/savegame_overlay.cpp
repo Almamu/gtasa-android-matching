@@ -193,8 +193,6 @@ CObject *GetPoolObj(int slot)
 }
 
 extern "C" int8 gbCineyCamMessageDisplayed;
-extern "C" bool gbLARiots;
-extern "C" bool gbLARiots_NoPoliceCars;
 extern int CPIndex;
 extern "C" bool ForceGermanBuild;
 

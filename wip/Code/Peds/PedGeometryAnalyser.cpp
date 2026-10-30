@@ -1,4 +1,4 @@
-// Not matching yet (35 of 40 functions match with `tools/funcdiff.py`, and ComputeEntityBoundingBoxSegmentPlanes differs only
+// Not matching yet (36 of 40 functions match with `tools/funcdiff.py`, and ComputeEntityBoundingBoxSegmentPlanes differs only
 // in its tail call's offset; build it from `src/Code/Peds/` to check).
 // Functions are defined in source-line order: clang then places them in the original's order (first reference).
 // - ComputeEntityBoundingBoxCornersUncached: 1548 bytes against 1544. The original spills `corners` (frame 0x40) and
@@ -8,13 +8,11 @@
 // - ComputeRouteRoundEntityBoundingBox (the 4440-byte one): 4456 bytes. The structure follows the original; the
 //   prologue keeps vTargetPos in a register and spills fInitialPedRadius in the original, the other way round in ours,
 //   which spreads register differences; loop 1's multiplies are scheduled differently.
-// - CanPedJumpObstacle(ped, entity, normal, pos): same size; the original keeps one `return false` block at the end
-//   and the result in r0, ours puts the epilogue in the middle (result in r4, the register that also holds the
-//   calls' `false` arguments; the original has those in r5). The final test is branches to the shared return blocks
-//   in the original; `if (...) return true;` forms give branches but 8 bytes more.
 // - GetIsLineOfSightClear(ped, ...): same size; six vadds of `FromAdd(v1, wt)` come out wt + v1. Reassociate orders
 //   the operands by rank, so the argument order in the source makes no difference: v1's loads (v1 is in memory,
 //   passed to IntersectRay) rank after `t`'s fdiv in the branch; the original's must come from an earlier block.
+//   Before Reassociate, ours still reloads v1 (and normals[i]) in the branch: EarlyCSE doesn't reach past the iSide
+//   if/else merge blocks, so the original's loop body must reach the branch without such merges at that point.
 #include "PedGeometryAnalyser.h"
 #include <float.h>
 #include "Ped.h"
@@ -1126,7 +1124,8 @@ bool CPedGeometryAnalyser::CanPedJumpObstacle(const CPed &ped, const CEntity &en
         const float fGroundZ =
             CWorld::FindGroundZFor3DCoord(vLandTestPos.x, vLandTestPos.y, vLandTestPos.z, &bGroundFound, NULL);
         const float fDiff = vLandTestPos.z - fGroundZ;
-        return fDiff < 3.0f && bGroundFound;
+        if (bGroundFound && fDiff < 3.0f)
+            return true;
     }
 
     return false;

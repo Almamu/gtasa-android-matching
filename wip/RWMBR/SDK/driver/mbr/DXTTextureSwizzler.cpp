@@ -1,4 +1,4 @@
-// Work in progress: the whole unit is drafted; 10 of 15 functions match. Left:
+// Work in progress: the whole unit is drafted; 11 of 15 functions match. Left:
 // - dxtSwizzler_DecodeDXTColorBlock8888 (inline, emitted weak): 394 bytes against 466. The original tests
 //   doColorCompare before converting the two colours (cmp r3, #1 at the top) and keeps 0x700/0x1c/0xf800 in
 //   registers for From16To32's channel masks; no channel form tried (masked, shift-then-mask, both mixed) gets there.
@@ -7,8 +7,11 @@
 //   measure) gives 1816, so the rest is DecodeDXTColorBlock8888's own difference.
 // - dxtSwizzler_CreateUncompressedTexture16: 1260 bytes against 1216, frame 0x64 against 0x6c. Register
 //   allocation: the original keeps the newFormat reference in r10 and spills width * 2, ours the other way round.
-// - Both wrapped_glCompressedTexImage2D are the original's size: the RQTexture one allocates internalformat and
-//   height the other way round, the GLenum one swaps two instructions before the RGBA glTexImage2D call.
+// - wrapped_glCompressedTexImage2D(RQTexture *&, ...) is the original's size: it allocates internalformat and height
+//   the other way round, and the UNC format choice (a switch: line 984's row is at the statement's column) is
+//   (internalformat | 1) == DXT5 with a select in ours, two compares and branches in the original; the cases split,
+//   reordered, or with the DXT1 formats listed give the same code. (The GLenum overload matches: its RGBA call is
+//   the if's then-branch, line 1086, so the test is newFormat != GL_UNSIGNED_SHORT_5_6_5.)
 // Matched shapes worth knowing: the Or/AssignBlockToPixels templates index the colour table mask-then-shift
 // (`(b & 0x0C) >> 2`); the u16 decoder tests `!doColorCompare || colorTable[0] >= colorTable[1]` in that order.
 // The DXT-to-ATC index table (lut) comes out 4-aligned in .rodata.cst16 here too, with every function drafted; the
@@ -800,14 +803,15 @@ void wrapped_glCompressedTexImage2D(RQTexture *&target, GLint level, GLenum inte
             // fall through: PVR only takes square DXT1, the rest is decompressed
 
         case STF_UNC:
-            if (internalformat == GL_COMPRESSED_RGBA_S3TC_DXT3_EXT ||
-                internalformat == GL_COMPRESSED_RGBA_S3TC_DXT5_EXT)
+            switch (internalformat)
             {
+            case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
+            case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
                 format = TF_RGBA_4444;
-            }
-            else
-            {
+                break;
+            default:
                 format = TF_RGB_565;
+                break;
             }
             break;
 
@@ -897,13 +901,13 @@ void wrapped_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalf
 
         if (newData)
         {
-            if (newFormat == GL_UNSIGNED_SHORT_5_6_5)
+            if (newFormat != GL_UNSIGNED_SHORT_5_6_5)
             {
-                glTexImage2D(target, level, GL_RGB, width, height, 0, GL_RGB, newFormat, newData);
+                glTexImage2D(target, level, GL_RGBA, width, height, 0, GL_RGBA, newFormat, newData);
             }
             else
             {
-                glTexImage2D(target, level, GL_RGBA, width, height, 0, GL_RGBA, newFormat, newData);
+                glTexImage2D(target, level, GL_RGB, width, height, 0, GL_RGB, newFormat, newData);
             }
 
             free(newData);
