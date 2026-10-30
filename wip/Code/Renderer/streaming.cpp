@@ -1,25 +1,20 @@
-// Waiting in wip/: all 127 functions drafted, in source order; 83 match funcdiff (`make report` counts them). The
+// Waiting in wip/: all 127 functions drafted, in source order; 98 match funcdiff (`make report` counts them). The
 // unit can only move to src/ once every function has the original's size: tail calls and calls inside this unit
 // are resolved by the assembler, so their bytes depend on the whole layout. Several functions differ only in those
 // encodings (LoadInitialPeds, LoadInitialWeapons, LoadZoneVehicle, LoadSceneCollision, FlushRequestList,
-// RequestSpecialChar, RequestBigBuildings, RequestVehicleUpgrade, MakeSpaceFor, GetDiscInDrive). Left:
-// - Size differences: Update (924 against 936: the original lays the `!ms_disableStreaming` body out after the
-//   remote-vehicle block), RemoveModel (one callee-saved register fewer), RequestModel, GetNextFileOnCd,
-//   RequestModelStream, ConvertBufferToObject (the original places the COL/IPL/... branches right after the
-//   anim-block test), ProcessLoadingChannel, StreamOneNewCar, StreamZoneModels and StreamZoneModels_Gangs (first
-//   drafts; _Gangs vectorises its car-group search in the original), StreamAmbulanceAndMedic,
-//   StreamFireEngineAndFireman, RequestSpecialModel (the RemoveThisPed call is if-converted in ours),
-//   DeleteLeastUsedEntityRwObject, both ProcessEntitiesInSectorList.
-// - ProcessEntitiesInSectorList (both): the original evaluates IsInCurrentArea without short-circuit (both
-//   compares, orr, cmp #1) and keeps the bStreamingDontDelete test apart from the bIsVisible/bDontStream one.
-// - RequestModel: the original's switch tests READING/BIGFILE first, and its NOTLOADED tail stores `flags` itself
-//   into m_flags (strb r4) rather than or-ing it in.
-// - SetModelIsDeletable and its inlined copies (RemoveDodgyPedsFromRandomSlots, StreamPedsIntoRandomSlots,
-//   RemoveInappropriatePedModels, ClearSlots, PossiblyStreamCarOutAfterCreation, RemoveCurrentZonesModels,
-//   StreamCopModels, SetSpecialCharIsDeletable...), likewise SetMissionDoesntRequireModel: the original computes
-//   the cleared flags (and) before testing the old ones (tst); ours tests first. Same IR order (and, store, and #4);
-//   tried IsFlagSet, GetFlags, m_flags, `== 0` and an early return.
-// - CompareRequest (the two bound tests of a/b come out swapped), RequestFile (scheduling of the image load).
+// RequestSpecialChar, RequestBigBuildings, MakeSpaceFor, GetDiscInDrive, SetModelIsDeletable, StreamCopModels,
+// PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene...). Left:
+// - Size differences: RemoveModel (one callee-saved register fewer), GetNextFileOnCd, RequestModelStream,
+//   ConvertBufferToObject (the original places the COL/IPL/... branches right after the anim-block test),
+//   StreamOneNewCar, StreamZoneModels and StreamZoneModels_Gangs (first drafts; _Gangs vectorises its car-group
+//   search in the original), DeleteLeastUsedEntityRwObject.
+// - Same size: ProcessLoadingChannel (the error branch stores `error` before `status` in the original, but the line
+//   table has the status store first, and writing it first lets the IDLE/ERROR stores merge),
+//   RequestSpecialModel (PoolIndex and the slot offset swap registers in the ped loop), AddEntity (and #7/cmp #3
+//   against the original's and #6/cmp #2), RemoveCurrentZonesModels (scheduling at the start), CompareRequest
+//   (ours tests a > end before b > end; the line's columns say the text is `(CStreamingInfo **)a < sorted ||
+//   (CStreamingInfo **)b > sorted+numberOfEntries || ...` in this order), RequestFile (scheduling of the image
+//   load).
 // - Names the DWARF doesn't have are commented literals: the 0x20 streaming flag (LoadScene), model 7, car group 29
 //   (boats), ped groups 18-32, special characters at 290, the emergency and taxi models.
 #include "Streaming.h"
@@ -402,16 +397,15 @@ void CStreaming::Update()
             m_bBoatsNeeded = ThePaths.IsWaterNodeNearby(TheCamera.GetPosition(), 80.0f);
     }
 
-    if (!ms_disableStreaming)
+    // One condition over three lines (the line table's columns): `!ms_disableStreaming &&`, then
+    // `!CCutsceneMgr::IsCutsceneProcessing() && height < 50.0f`, then `&& CGame::currArea == 0`.
+    if (!ms_disableStreaming && !CCutsceneMgr::IsCutsceneProcessing() && height < 50.0f && CGame::currArea == 0)
     {
-        if (height < 50.0f && !CCutsceneMgr::IsCutsceneProcessing() && CGame::currArea == 0)
+        StreamVehiclesAndPeds_Always(FindPlayerCoors(-1));
+        if (!IsVeryBusy())
         {
-            StreamVehiclesAndPeds_Always(FindPlayerCoors(-1));
-            if (!IsVeryBusy())
-            {
-                StreamVehiclesAndPeds();
-                StreamZoneModels(FindPlayerCoors(-1));
-            }
+            StreamVehiclesAndPeds();
+            StreamZoneModels(FindPlayerCoors(-1));
         }
     }
 
@@ -609,11 +603,8 @@ void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, float CenterX, floa
             continue;
         pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
-        if (HasModelLoaded(pEntity->GetModelIndex()))
-            continue;
-        if (pEntity->m_nFlags.bStreamingDontDelete)
-            continue;
-        if (pEntity->m_nFlags.bIsVisible && !pEntity->m_nFlags.bDontStream && pEntity->IsInCurrentArea())
+        if (!CStreaming::HasModelLoaded(pEntity->GetModelIndex()) && !pEntity->m_nFlags.bStreamingDontDelete &&
+            pEntity->IsInCurrentArea() && pEntity->m_nFlags.bIsVisible && !pEntity->m_nFlags.bDontStream)
         {
             pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
             pTimeInfo = pModelInfo->GetTimeInfo();
@@ -654,11 +645,12 @@ void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag)
             continue;
         pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
-        if (HasModelLoaded(pEntity->GetModelIndex()))
-            continue;
-        if (pEntity->m_nFlags.bStreamingDontDelete)
-            continue;
-        if (pEntity->m_nFlags.bIsVisible && !pEntity->m_nFlags.bDontStream && pEntity->IsInCurrentArea())
+        // One condition, an operand per line: the columns of its first two lines fit
+        // `if(!CStreaming::HasModelLoaded(pEntity->GetModelIndex()) &&` and
+        // `!pEntity->m_nFlags.bStreamingDontDelete &&` exactly; IsInCurrentArea is called on the third line, the
+        // bitfields are tested on the fourth.
+        if (!CStreaming::HasModelLoaded(pEntity->GetModelIndex()) && !pEntity->m_nFlags.bStreamingDontDelete &&
+            pEntity->IsInCurrentArea() && pEntity->m_nFlags.bIsVisible && !pEntity->m_nFlags.bDontStream)
         {
             pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
             pTimeInfo = pModelInfo->GetTimeInfo();
@@ -813,6 +805,9 @@ void CStreaming::RequestModel(int32 index, int32 flags)
         ms_numModelsRequested++;
         if (flags & STREAMING_PRIORITY_REQUEST)
             ms_numPriorityRequests++;
+    default:
+        ms_aInfoForModel[index].ClearFlags();
+        ms_aInfoForModel[index].SetFlag(flags);
         ms_aInfoForModel[index].SetStatus(STREAMING_INCHANNEL);
         break;
     }
@@ -1150,9 +1145,9 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
     {
         if (ms_channel[ch].status == STATUS_LOADING_LARGEFILE)
         {
+            index = ms_channel[ch].currentLoading[0];
             ms_channel[ch].status = STATUS_IDLE;
-            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * 2048],
-                                   ms_channel[ch].currentLoading[0]);
+            FinishLoadingLargeFile(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[0] * 2048], index);
             ms_channel[ch].currentLoading[0] = -1;
         }
         else
@@ -2452,17 +2447,22 @@ void CStreaming::IHaveUsedStreamingMemory()
 {
 }
 
+// The flag test is an `&&` whose operator starts a continuation line (the surviving test's branch has column 3 on
+// the line after the `if`, here and in SetMissionDoesntRequireModel), one operand being the flag just cleared. Read
+// through GetModelFlags, the tests' loads reach instruction selection unforwarded, so the cleared flags are computed
+// before the old ones are tested, as in the original. All-IsFlagSet operands also match, but only with the other
+// flag first in each function (the columns rule the same order out); plain m_flags reads don't (unconfirmed which).
 void CStreaming::SetModelIsDeletable(int32 index)
 {
     ms_aInfoForModel[index].ClearFlag(STREAMING_GAME_REQUIRED);
-    if (!(ms_aInfoForModel[index].m_flags & STREAMING_MISSION_REQUIRED))
+    if (!(GetModelFlags(index) & STREAMING_GAME_REQUIRED) && !(GetModelFlags(index) & STREAMING_MISSION_REQUIRED))
     {
         if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
         {
             if (!ms_aInfoForModel[index].InList())
                 ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
         }
-        else if (!(ms_aInfoForModel[index].m_flags & STREAMING_KEEP_IN_MEMORY))
+        else if (!(GetModelFlags(index) & STREAMING_KEEP_IN_MEMORY))
             RemoveModel(index);
     }
 }
@@ -2474,14 +2474,14 @@ void CStreaming::SetModelTxdIsDeletable(int32 index)
 void CStreaming::SetMissionDoesntRequireModel(int32 index)
 {
     ms_aInfoForModel[index].ClearFlag(STREAMING_MISSION_REQUIRED);
-    if (!(ms_aInfoForModel[index].m_flags & STREAMING_GAME_REQUIRED))
+    if (!(GetModelFlags(index) & STREAMING_GAME_REQUIRED) && !(GetModelFlags(index) & STREAMING_MISSION_REQUIRED))
     {
         if (ms_aInfoForModel[index].GetStatus() == STREAMING_LOADED)
         {
             if (!ms_aInfoForModel[index].InList())
                 ms_aInfoForModel[index].AddToList(ms_pStartLoadedList);
         }
-        else if (!(ms_aInfoForModel[index].m_flags & STREAMING_KEEP_IN_MEMORY))
+        else if (!(GetModelFlags(index) & STREAMING_KEEP_IN_MEMORY))
             RemoveModel(index);
     }
 
@@ -2514,8 +2514,18 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
         for (PoolIndex = CPools::GetPedPool().GetSize(); PoolIndex-- && pModelInfo->GetNumRefs() > 0;)
         {
             pPed = CPools::GetPedPool().GetSlot(PoolIndex);
-            if (pPed && pPed->GetModelIndex() == index && !pPed->IsPlayer() && pPed->CanBeDeletedEvenInVehicle())
-                CTheScripts::RemoveThisPed(pPed);
+            // Nested ifs, each a level deeper (line table); `== false` from the IsPlayer call's column.
+            if (pPed)
+            {
+                if (pPed->GetModelIndex() == index)
+                {
+                    if (pPed->IsPlayer() == false)
+                    {
+                        if (pPed->CanBeDeletedEvenInVehicle())
+                            CTheScripts::RemoveThisPed(pPed);
+                    }
+                }
+            }
         }
 
         for (PoolIndex = CPools::GetObjectPool().GetSize(); PoolIndex-- && pModelInfo->GetNumRefs() > 0;)
@@ -2753,15 +2763,14 @@ bool CStreaming::StreamAmbulanceAndMedic(bool bInMemory)
     SetModelIsDeletable(gAmbulanceList[2]);
     SetModelIsDeletable(gAmbulanceList[3]);
 
-    if (level != LEVEL_GENERIC && bInMemory)
-    {
-        medic = gMedicList[level];
-        RequestModel(medic, STREAMING_KEEP_IN_MEMORY);
-        ambulance = gAmbulanceList[level];
-        RequestModel(ambulance, STREAMING_KEEP_IN_MEMORY);
-        if (HasModelLoaded(medic) && HasModelLoaded(ambulance))
-            return true;
-    }
+    if (level == LEVEL_GENERIC || !bInMemory)
+        return false;
+    medic = gMedicList[level];
+    RequestModel(medic, STREAMING_KEEP_IN_MEMORY);
+    ambulance = gAmbulanceList[level];
+    RequestModel(ambulance, STREAMING_KEEP_IN_MEMORY);
+    if (HasModelLoaded(medic) && HasModelLoaded(ambulance))
+        return true;
     return false;
 }
 
@@ -2780,15 +2789,14 @@ bool CStreaming::StreamFireEngineAndFireman(bool bInMemory)
     SetModelIsDeletable(gFireEngineList[2]);
     SetModelIsDeletable(gFireEngineList[3]);
 
-    if (level != LEVEL_GENERIC && bInMemory)
-    {
-        medic = gFiremanList[level];
-        RequestModel(medic, STREAMING_KEEP_IN_MEMORY);
-        ambulance = gFireEngineList[level];
-        RequestModel(ambulance, STREAMING_KEEP_IN_MEMORY);
-        if (HasModelLoaded(medic) && HasModelLoaded(ambulance))
-            return true;
-    }
+    if (level == LEVEL_GENERIC || !bInMemory)
+        return false;
+    medic = gFiremanList[level];
+    RequestModel(medic, STREAMING_KEEP_IN_MEMORY);
+    ambulance = gFireEngineList[level];
+    RequestModel(ambulance, STREAMING_KEEP_IN_MEMORY);
+    if (HasModelLoaded(medic) && HasModelLoaded(ambulance))
+        return true;
     return false;
 }
 
