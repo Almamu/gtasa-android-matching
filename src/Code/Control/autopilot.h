@@ -1,6 +1,8 @@
 #pragma once
 
 #include "pathfind.h"
+#include "../Core/General.h"
+#include "../Core/Timer.h"
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
@@ -65,8 +67,48 @@ public:
     CEntity *pObstructingEntity;
     Int8 RecordingNumber;
     Int8 Diversion;
-    CAutoPilot();
-    ~CAutoPilot();
+    CAutoPilot()
+    {
+        TimeToLeaveLink = 0;
+        TimeToGetToNextLink = 1000;
+        InvertDirOldLink = 1;
+        InvertDirNewLink = 1;
+        OldLane = 0;
+        NewLane = 0;
+        DrivingMode = 0;
+        Mission = 0;
+        TempAction = 0;
+        CruiseSpeed = 10;
+        ActualSpeed = CruiseSpeed;
+        SlowingDownForCar = false;
+        NumPathNodes = 0;
+        pTargetEntity = NULL;
+        LastTimeNotStuck = LastTimeMoving = CTimer::GetTimeInMilliseconds();
+        SlowingDownForPed = false;
+        bAlwaysInFastLane = false;
+        bAlwaysInSlowLane = false;
+        SpeedFromNodes = 0;
+        SpeedMultiplier = 1.0f;
+        RecordingNumber = -1;
+        bWarnTargetEntity = false;
+        AISwitchToStraightLineDistance = 20;
+        LastTimeWeStartedTempActReverse = 0;
+        WhatToTryForReverse = 0;
+        NumTimesWantingToChangeNodes = 0;
+        SpeedCheat = 0;
+        AimAheadOfTarget = 0;
+        FollowCarDistance = 10;
+        TargetReachedDist = 10;
+        Diversion = 0;
+        bDontGoAgainstTraffic = false;
+        bLeaveAfterAWhile = false;
+        bWaitForValidNodes = false;
+        bCarHasToReverseFirst = false;
+        LaneChangeCounter = (CGeneral::GetRandomNumber() & 7) + 2;
+        pObstructingEntity = NULL;
+        MaxSpeedBuffer = 0.0f;
+    }
+    ~CAutoPilot() {}
     void ModifySpeed(float NewSpeed);
     void RemoveOnePathNode();
     void SetMission(Int8 NewMission)

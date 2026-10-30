@@ -12,6 +12,7 @@ class CCarCtrl
 {
 public:
     static void Init();
+    static void UpdateCarCount(CVehicle *pVehicle, uint8 bRemove);
     static void GenerateRandomCars();
     static void RemoveDistantCars();
     static void RemoveCarsIfThePoolGetsFull();

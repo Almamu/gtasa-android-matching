@@ -48,6 +48,8 @@ class CColPoint
     friend class CWorld;
     // CPhysical reads m_vecPosition and m_dataA's piece type directly (no inlined accessor in its DWARF)
     friend class CPhysical;
+    // CVehicle reads m_vecPosition and m_dataB's surface type directly (MakeDirty, AddWheelDirtAndWater)
+    friend class CVehicle;
     CVector m_vecPosition;
     float pad;
     CVector m_vecNormal;

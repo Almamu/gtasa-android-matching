@@ -6,6 +6,13 @@
 
 class CColPoint;
 
+// friction effects (anonymous in the DWARF)
+enum
+{
+    FRICTION_FX_NONE,
+    FRICTION_FX_SPARKS,
+};
+
 // surface types (anonymous in the DWARF, SurfaceTable.h line 33)
 enum
 {

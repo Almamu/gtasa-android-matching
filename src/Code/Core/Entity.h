@@ -45,6 +45,11 @@ enum
     STATUS_WRECKED,
     STATUS_TRAIN_MOVING,  // 6 and 7 are the trains' statuses (train.cpp); the names are unconfirmed
     STATUS_TRAIN_NOT_MOVING,
+    STATUS_PLAYER_REMOTE,
+    STATUS_PLAYER_DISABLED,
+    STATUS_TRAILER,
+    STATUS_SIMPLE_TRAILER,
+    STATUS_GHOST,
 };
 #define AREA_CODE_ALL 13  // visible in every area
 #define LOD_CHILD_CANNOT_RENDER -128  // numLodChildrenRendered

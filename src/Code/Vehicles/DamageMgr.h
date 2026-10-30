@@ -6,6 +6,14 @@
 
 class CAutomobile;
 
+// wheel status (anonymous in the DWARF)
+enum
+{
+    DT_WHEEL_INTACT,
+    DT_WHEEL_BURST,
+    DT_WHEEL_MISSING,
+};
+
 typedef enum
 {
     FRONT_LEFT_WHEEL,

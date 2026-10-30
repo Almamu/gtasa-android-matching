@@ -148,7 +148,8 @@ public:
     }
     uint32 GetIsUpgrade() const { return (m_flags & MI_IS_UPGRADE) != 0; }
     uint32 GetIsReplacementUpgrade() const { return m_flags & MI_REPLACEMENT_UPGRADE; }
-    uint32 GetUpgradeId() const { return (m_flags >> MI_UPGRADE_ID_SHIFT) & 0x1f; }
+    // the mask before the shift: FindUpgradeCB tests it as `and 0x7c00; cmp lsr #10`
+    uint32 GetUpgradeId() const { return (m_flags & 0x7c00) >> MI_UPGRADE_ID_SHIFT; }
     void SetupVehicleUpgradeFlags(const char *pName);
 };
 
