@@ -63,7 +63,7 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
     tracking writes the shared `.git/config`, and with several agents at it `could not lock config file` comes up
     often (one `git push -u` even left the remote branch at the wrong commit);
   - a sandboxed git command can leave an empty, read-only `.git/config.lock` behind that blocks every worktree;
-    if it's empty and older than a minute, delete it;
+    only remove it after confirming no active Git process owns it, and that it is empty and stale;
   - don't use `git stash` (it's shared), and never let an agent run a branch-switching command in another checkout:
     tell each one its worktree's path and to `cd` there first. Helper agents an agent spawns should work on scratch
     copies, not in a worktree.
@@ -88,9 +88,10 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
 - **Two pull requests can each pass and still break `main` together.** A header declaration added by one and a local
   declaration added by another collided this way (#799: `gbLARiots` declared `extern "C"` in a draft and C++ in
   `gamelogic.h`), and two branches adding the same inline bodies to a class in different places gave duplicate
-  members. `make` stays identical (drafts aren't linked), but a draft stops compiling, its matching functions drop out
-  of the count, and every later pull request's compile check fails. After a burst of merges, `make compile` on `main`
-  is worth running.
+  members. `make` can stay identical because drafts aren't linked, while a draft stops compiling and its matching
+  functions drop out of the count. The build deliberately tolerates a failed `wip/` compile by creating an empty
+  object, so its exit status alone doesn't catch this. After a burst of merges, run `make compile` and `make report`
+  on `main`, inspect the compile log for errors and `doesn't compile, not counted`, and check the draft-match totals.
 - Commit, push, and open the pull request: the title starts with the issue number (`#142: ...`), the body says
   `Part of #N` while units remain in `wip/` and `Closes #N` when the chunk is done. CI runs the same checks; a
   maintainer merges.
