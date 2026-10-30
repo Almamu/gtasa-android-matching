@@ -1,14 +1,3 @@
-// Doesn't match yet: everything but the two command functions matches (the CTheScripts script-thing, sphere,
-// building-swap and invisibility-swap functions, the static initializer). ProcessCommands800To899 is the right size
-// (8272 bytes) and every case matches except case 886's loop preheader, where the original materialises
-// NewPedType's 6 before the call's 0 argument (mov.w r11, #6; movs r5, #0); ours has them the other way round.
-// ProcessCommands900To999 is 7388 bytes against 7428: case by case the code matches apart from the exit paths. The
-// original keeps a `movs r5, #0; b exit` tail in every case that ends in an unconditional return (65 of them), where
-// ours tail-merges them into the shared `movs r5, #0` block in front of the exit. Compiling ours with
-// -mllvm -tail-merge-threshold=70 gets closer (7464 bytes), so the original's exit block probably had too many
-// predecessors (>= 150) for BranchFolder to try; the source shape that gives it that many isn't known. Smaller
-// leftovers there: case 979 shares the UpdateCompareFlag call with other cases and keeps the orientation in an
-// integer register, and case 965 loads the vtable before the script parameters.
 #include "script.h"
 #include "carctrl.h"
 #include "garages.h"
@@ -102,9 +91,12 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
     Char TextLabel[10];
     CVector TempCoors;
     CVector PlayerPos;
+    // FAKEMATCH: the DWARF declares NewPedType (line 142) and NewPedOccupation (143) before Tries (144), but case
+    // 886's loop preheader only matches with Tries declared first (the order of the loop header's phis follows the
+    // allocas' order; with the DWARF's order the original's `mov.w r11, #6; movs r5, #0` come out swapped).
+    UInt16 Tries;
     ePedType NewPedType;
     UInt32 NewPedOccupation;
-    UInt16 Tries;
     Int32 CarPoolIndex, RandomCarIndex;
     CRGBA tempRGBA;
     float fHeading;
@@ -793,18 +785,15 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
         return 0;
     case 886:
         CollectParameters(3);
-        NewPedType = PEDTYPE_COP;
         Tries = 0;
-        while (Tries < 5)
+        NewPedType = PEDTYPE_COP;
+        while ((NewPedType != PEDTYPE_CIVMALE) && (NewPedType != PEDTYPE_CIVFEMALE) && (Tries < 5))
         {
             NewPedOccupation =
                 CPopulation::ChooseCivilianOccupation(false, false, -1, -1, -1, false, false, false, NULL);
             if (CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject())
                 NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))->GetDefaultPedType();
-            if (NewPedType != PEDTYPE_CIVMALE && NewPedType != PEDTYPE_CIVFEMALE)
-                Tries++;
-            else
-                break;
+            Tries++;
         }
         if (!CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject())
         {
@@ -1087,12 +1076,13 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 917:
         CollectParameters(5);
-        NewX = *(float *)&ScriptParams[0];
-        NewY = *(float *)&ScriptParams[1];
-        NewZ = *(float *)&ScriptParams[2];
-        if (NewZ <= -100.0f)
-            NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
-        CWorld::ClearExcitingStuffFromArea(CVector(NewX, NewY, NewZ), *(float *)&ScriptParams[3], ScriptParams[4]);
+        CentreX = *(float *)&ScriptParams[0];
+        CentreY = *(float *)&ScriptParams[1];
+        CentreZ = *(float *)&ScriptParams[2];
+        if (CentreZ <= -100.0f)
+            CentreZ = CWorld::FindGroundZForCoord(CentreX, CentreY);
+        CWorld::ClearExcitingStuffFromArea(CVector(CentreX, CentreY, CentreZ), *(float *)&ScriptParams[3],
+                                           ScriptParams[4]);
         return 0;
     case 918:
         CollectParameters(1);
@@ -1112,19 +1102,19 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     case 924:
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-        {
-            if (ScriptParams[1])
-                ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = true;
-            else
-                ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = false;
-        }
-        else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
         {
             if (ScriptParams[1])
                 ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bWaterTight = true;
             else
                 ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bWaterTight = false;
+        }
+        else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+        {
+            if (ScriptParams[1])
+                ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = true;
+            else
+                ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = false;
         }
         return 0;
     case 926:
@@ -1223,17 +1213,29 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         ReadTextLabelFromScript(GarageName, 8);
         GarageIndex = CGarages::FindGarageIndex(GarageName);
         if (GarageIndex >= 0)
-            UpdateCompareFlag(CGarages::IsGarageOpen(GarageIndex));
+        {
+            if (CGarages::IsGarageOpen(GarageIndex))
+                LatestCmpFlagResult = TRUE;
+            else
+                LatestCmpFlagResult = FALSE;
+        }
         else
-            UpdateCompareFlag(FALSE);
+            LatestCmpFlagResult = FALSE;
+        UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 945:
         ReadTextLabelFromScript(GarageName, 8);
         GarageIndex = CGarages::FindGarageIndex(GarageName);
         if (GarageIndex >= 0)
-            UpdateCompareFlag(CGarages::IsGarageClosed(GarageIndex));
+        {
+            if (CGarages::IsGarageClosed(GarageIndex))
+                LatestCmpFlagResult = TRUE;
+            else
+                LatestCmpFlagResult = FALSE;
+        }
         else
-            UpdateCompareFlag(FALSE);
+            LatestCmpFlagResult = FALSE;
+        UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 950:
         CollectParameters(6);
@@ -1294,6 +1296,8 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         else
             CWorld::bProcessCutsceneOnly = TRUE;
         return 0;
+    case 952:
+        break;
     case 954:
         CollectParameters(6);
         MinX = *(float *)&ScriptParams[0];
@@ -1426,7 +1430,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                 NewX = *(float *)&ScriptParams[0];
                 NewY = *(float *)&ScriptParams[1];
                 NewZ = *(float *)&ScriptParams[2];
-                NewZ += pNewVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
+                NewZ += pNewVehicle->GetHeightAboveRoad();
                 TempCoors = CVector(NewX, NewY, NewZ);
                 pNewVehicle->SetPosition(TempCoors);
                 pNewVehicle->SetHeading(*(float *)&ScriptParams[3] * PI / 180.0f);
@@ -1463,15 +1467,18 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CollectParameters(1);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         if (pObj)
-            UpdateCompareFlag(TRUE);
+            LatestCmpFlagResult = TRUE;
         else
-            UpdateCompareFlag(FALSE);
+            LatestCmpFlagResult = FALSE;
+        UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 971:
         CollectParameters(3);
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
         CTimer::Stop();
-        CStreaming::LoadScene(
-            CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]));
+        CStreaming::LoadScene(CVector(NewX, NewY, NewZ));
         CTimer::Update();
         return 0;
     case 972:
@@ -1485,7 +1492,11 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 974:
         CollectParameters(1);
-        UpdateCompareFlag(CTheScripts::StuckCars.HasCarBeenStuckForAWhile(ScriptParams[0]));
+        if (CTheScripts::StuckCars.HasCarBeenStuckForAWhile(ScriptParams[0]))
+            LatestCmpFlagResult = TRUE;
+        else
+            LatestCmpFlagResult = FALSE;
+        UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 975:
         CollectParameters(2);
@@ -1494,9 +1505,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     case 976:
         CollectParameters(1);
         if (AudioEngine.GetMissionAudioLoadingStatus(ScriptParams[0] - 1) == 1)
-            UpdateCompareFlag(TRUE);
+            LatestCmpFlagResult = TRUE;
         else
-            UpdateCompareFlag(FALSE);
+            LatestCmpFlagResult = FALSE;
+        UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 977:
         CollectParameters(1);
@@ -1504,7 +1516,11 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 978:
         CollectParameters(1);
-        UpdateCompareFlag(AudioEngine.IsMissionAudioSampleFinished(ScriptParams[0] - 1));
+        if (AudioEngine.IsMissionAudioSampleFinished(ScriptParams[0] - 1))
+            LatestCmpFlagResult = TRUE;
+        else
+            LatestCmpFlagResult = FALSE;
+        UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 979:
         CollectParameters(3);
@@ -1535,7 +1551,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
                 NewHeading = 0.0f;
                 LatestCmpFlagResult = FALSE;
             }
-            *(float *)&ScriptParams[3] = NewHeading;
+            ScriptParams[3] = *(Int32 *)&NewHeading;
             StoreParameters(4);
             UpdateCompareFlag(LatestCmpFlagResult);
         }
@@ -1577,7 +1593,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         CollectParameters(1);
         ActualIndex = CPickups::GetActualPickupIndex(ScriptParams[0]);
         BlipIndex = CRadar::GetActualBlipArrayIndex(CollectNextParameterWithoutIncreasingPC());
-        BlipIndex = CRadar::SetEntityBlip(BLIPTYPE_PICKUP, ActualIndex, 6, BLIPDISPLAY_BOTH, ScriptName);
+        BlipIndex = CRadar::SetEntityBlip(BLIPTYPE_PICKUP, ScriptParams[0], 6, BLIPDISPLAY_BOTH, ScriptName);
         CRadar::ChangeBlipScale(BlipIndex, 3);
         ScriptParams[0] = BlipIndex;
         StoreParameters(1);

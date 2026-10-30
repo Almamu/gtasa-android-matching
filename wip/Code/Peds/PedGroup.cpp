@@ -1,22 +1,23 @@
-// Not matching yet (chunk #157). Every function is drafted. Left:
+// Not matching yet (chunk #157). Every function is drafted (181/187 match, weak header copies included). Left:
 // - not emitted: CTaskSimpleNone's weak Clone, GetTaskType and deleting destructor (the original's TaskBasic.h has
 //   the class fully inline; ours declares the virtuals out of line, and making them inline touches every user).
-// - CGroupEventHandler::ComputeResponseLeaderEnteredCar (16 bytes long: from the start, the original keeps the
-//   membership in r1 and the follower count in r6 and builds the slot address with add/orr in each step, ours spills
-//   the group pointer; the line table puts the follower loop at lines 1765-1773).
+// - CGroupEventHandler::ComputeResponseLeaderEnteredCar (1664 bytes against 1676; the frame and the follower loops
+//   match since the main loop is `while (iMember < 7)` with `iMember++` after the follower load, as the line table
+//   says). Left: register allocation in the two inlined CountMembersExcludingLeader sums, bForceFront computed in
+//   r2/r3 and copied to r4, the passenger check's block placement (line 1811 is one `if(` at 6 tabs, columns 10/35/
+//   124/127, maybe a sibling of the 1804 `if` rather than an `else if`; 1809:9 is the quad-bike `cmpne #2`), and one
+//   latch compare (`cmp sl,#6; blt` against ours `cmp sl,#5; ble`).
 // - ComputeResponseLeaderExitedCar: with an if the AnimGroup range test gets a uxtb the original lacks; with a
 //   switch (the columns at line 1932 fit `switch(pVeh->pHandling->AnimGroup)` at three tabs) the test matches but
 //   the four hoisted CTaskSimpleNone vtable addresses and the loop counter take other stack slots and registers.
-// - CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks: "Chat" is promoted into the function's pool (adr)
-//   where the original loads it from .rodata.str (some other user of the string in the original unit, unknown; may
-//   resolve once the unit is linked from src/).
-// - CPedGroups::IsGroupLeader and IsInPlayersGroup (the original evaluates IsMember without branches, as a chain of
-//   moveq/orr; neither has DWARF).
+// - weak copies the headers now make this unit emit: CTaskSimpleChat::Serialize (156 bytes against 376) and
+//   CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>::ControlSubTask/CreateNextSubTask (the template's
+//   bodies in our header differ from the original's).
 // - the static initialiser: where the statics are defined is unconfirmed (the original initialises the allocators
 //   before ms_groups, yet puts ms_groups first in .bss).
 // - only the tail calls or branches the assembler resolves inside this draft's .text differ (they follow once the
-//   sizes above match): CGroupEventHandler::ComputeEventResponseTasks, CPedGroup::Process, RemoveAllFollowers and
-//   CPedGroups::RemoveAllFollowersFromGroup.
+//   sizes above match): CGroupEventHandler::ComputeEventResponseTasks (CPedGroup::Process, RemoveAllFollowers and
+//   CPedGroups::RemoveAllFollowersFromGroup match only while the sizes before them happen to line up).
 // - guesses, marked where they are: CPedGroups::Process's iDecisionMakerType sentinel, the d of ComputeDoDealResponse
 //   and ComputeGreetResponse, ComputeFleePedResponse's random range and PlaceChatGroup's radius formula. The leader
 //   slot is written as 7 where the columns suggest a named constant (`CPedGroupMembership::LEADER`-like, 27
@@ -1317,11 +1318,12 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
     }
 
     int iSeat = 0;
-    int iMember;
+    int iMember = 0;
     CPed *pLastFollower = pLeader;
-    for (iMember = 0; iMember < 7; iMember++)
+    while (iMember < 7)
     {
         CPed *pFollower = orderedMembership[iMember];
+        iMember++;
         if (pFollower)
         {
             if (iSeat < iNoOfSeats)
@@ -1332,11 +1334,8 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
                     bool bForceFront = false;
                     if (membership.CountMembersExcludingLeader() == 1)
                     {
-                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-                        {
-                            bForceFront = false;
-                        }
-                        else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
+                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
+                            pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
                         {
                             bForceFront = false;
                         }
@@ -1360,11 +1359,8 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
                     bool bForceFront = false;
                     if (membership.CountMembersExcludingLeader() == 1)
                     {
-                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-                        {
-                            bForceFront = false;
-                        }
-                        else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
+                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
+                            pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
                         {
                             bForceFront = false;
                         }
@@ -1394,6 +1390,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
                     }
                 }
                 iSeat++;
+                pLastFollower = pFollower;
             }
             else
             {
@@ -2869,9 +2866,13 @@ bool CPedGroups::IsGroupLeader(CPed *pPed)
 {
     for (int i = 0; i < 8; i++)
     {
-        if (ms_groups[i].GetGroupMembership()->IsLeader(pPed) && ms_activeGroups[i])
+        if (ms_activeGroups[i])
         {
-            return true;
+            CPedGroup &r = ms_groups[i];
+            if (r.GetGroupMembership()->IsLeader(pPed))
+            {
+                return true;
+            }
         }
     }
     return false;
@@ -2911,7 +2912,12 @@ bool CPedGroups::IsInPlayersGroup(const CPed *pPed)
     {
         return false;
     }
-    return ms_groups[0].GetGroupMembership()->IsMember(pPed);
+    CPedGroupMembership *pGroupMembership = ms_groups[0].GetGroupMembership();
+    if (pGroupMembership->IsMember(pPed))
+    {
+        return true;
+    }
+    return false;
 }
 
 bool CPedGroups::AreInSameGroup(const CPed *pPed1, const CPed *pPed2)

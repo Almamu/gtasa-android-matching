@@ -30,8 +30,9 @@ def is_end(it):
     return it.mnemonic.startswith("ldr") and it.op_str.startswith("pc,")
 
 
-def switches(items, orig, start):
-    """[(index of the tbb/tbh, base, count, {target address: [case values]}, default address or None)]."""
+def switches(items, read):
+    """[(index of the tbb/tbh, base, count, {target address: [case values]}, default address or None)].
+    `read(address, size)` gives the code's bytes (the tables are read from them)."""
     out = []
     for k, it in enumerate(items):
         if it.mnemonic not in ("tbb", "tbh"):
@@ -71,11 +72,61 @@ def switches(items, orig, start):
         width = 1 if it.mnemonic == "tbb" else 2
         targets = {}
         for i in range(count):
-            e = int.from_bytes(orig.m.read(table + width * i, width), "little")
+            e = int.from_bytes(read(table + width * i, width), "little")
             # the branch is relative to the tbb/tbh's pc, whatever register holds the table's address
             targets.setdefault(it.addr + 4 + 2 * e, []).append(base + i)
         out.append((k, base, count, targets, default))
     return out
+
+
+def cases(items, targets, default):
+    """Split a switch's code into blocks and follow each target: (block(address) -> [items], {target: [case
+    values, or 'default']}, {target: set of the block addresses it reaches}, {block address: how many targets
+    reach it})."""
+    code = [it for it in items if it.mnemonic not in (".word", ".short")]
+    idx = {it.addr: n for n, it in enumerate(code)}
+    leaders = set(targets) | ({default} if default else set())
+    for n, it in enumerate(code):
+        inside = it.target is not None and it.target in idx and it.mnemonic not in ("bl", "blx")
+        if inside:
+            leaders.add(it.target)
+        if (inside or is_end(it)) and n + 1 < len(code):
+            leaders.add(code[n + 1].addr)
+
+    def block(a):
+        out, n = [], idx[a]
+        while n < len(code):
+            it = code[n]
+            out.append(it)
+            if is_end(it) or (it.target is not None and it.target in idx and it.mnemonic not in ("bl", "blx")) \
+                    or (n + 1 < len(code) and code[n + 1].addr in leaders):
+                break
+            n += 1
+        return out
+
+    def reach(t):
+        seen, todo = set(), [t]
+        while todo:
+            a = todo.pop()
+            if a in seen or a not in idx:
+                continue
+            seen.add(a)
+            last = block(a)[-1]
+            if last.target is not None and last.target in idx and last.mnemonic not in ("bl", "blx"):
+                todo.append(last.target)
+            if not is_end(last) and idx[last.addr] + 1 < len(code):
+                todo.append(code[idx[last.addr] + 1].addr)
+        return seen
+
+    entries = {t: list(v) for t, v in targets.items()}
+    if default:
+        entries.setdefault(default, []).append("default")
+    reached = {t: reach(t) for t in entries}
+    count_of = {}
+    for s in reached.values():
+        for b in s:
+            count_of[b] = count_of.get(b, 0) + 1
+    return block, entries, reached, count_of
 
 
 def main():
@@ -90,7 +141,7 @@ def main():
 
     orig = armdis.Original(args.binary)
     start, size, items = orig.function(args.name)
-    sw = switches(items, orig, start)
+    sw = switches(items, orig.m.read)
     if not sw:
         sys.exit(f"{args.name}: no tbb/tbh switch found")
     if args.list:
@@ -99,54 +150,8 @@ def main():
                   f"{len(targets)} targets" + (f", default +{default - start:#x}" if default else ""))
         return 0
     k, base, count, targets, default = sw[args.nth]
-    code = [it for it in items if it.mnemonic not in (".word", ".short")]
-    idx = {it.addr: n for n, it in enumerate(code)}
+    block, entries, reached, count_of = cases(items, targets, default)
     lines = armdis.line_map(args.binary, start, size) if args.lines else {}
-
-    leaders = set(targets) | ({default} if default else set())
-    for n, it in enumerate(code):
-        inside = it.target is not None and it.target in idx
-        if inside:
-            leaders.add(it.target)
-        if (inside or is_end(it)) and n + 1 < len(code):
-            leaders.add(code[n + 1].addr)
-
-    def block(a):
-        out, n = [], idx[a]
-        while n < len(code):
-            it = code[n]
-            out.append(it)
-            if is_end(it) or (it.target is not None and it.target in idx) or \
-                    (n + 1 < len(code) and code[n + 1].addr in leaders):
-                break
-            n += 1
-        return out
-
-    def reach(t):
-        seen, todo = set(), [t]
-        while todo:
-            a = todo.pop()
-            if a in seen or a not in idx:
-                continue
-            seen.add(a)
-            blk = block(a)
-            last = blk[-1]
-            if last.target is not None and last.target in idx and last.mnemonic not in ("bl", "blx"):
-                todo.append(last.target)
-            if not is_end(last) and idx[last.addr] + 1 < len(code):
-                todo.append(code[idx[last.addr] + 1].addr)
-        return seen
-
-    entries = dict(targets)
-    if default and default not in entries:
-        entries[default] = ["default"]
-    elif default:
-        entries[default] = entries[default] + ["default"]
-    reached = {t: reach(t) for t in entries}
-    count_of = {}
-    for s in reached.values():
-        for b in s:
-            count_of[b] = count_of.get(b, 0) + 1
 
     def show(a):
         for it in block(a):

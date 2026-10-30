@@ -1,15 +1,17 @@
-// Not matching yet: 35 of 43 functions match (built with the src/ batexdb.h, RQTexture.h and RenderQueue.h).
-// - TextureDatabaseRuntime::DeleteTextures: 4 bytes short; the original keeps the two status stores (S_Inactive,
-//   S_FullyLoaded) in separate blocks with 3 held in r4, ours merges them (tried a continue, separate loop forms).
-// - TextureDatabaseRuntime::UpdateStreaming: 172 bytes long; clang inlines DeleteTextures into it, the original
+// Not matching yet: 36 of 43 functions match (built with the src/ batexdb.h, RQTexture.h and RenderQueue.h).
+// - TextureDatabaseRuntime::DeleteTextures: 8 bytes short. The line table puts `deleted += deletedAmt` (974) before
+//   the S_Inactive store (975), which keeps the two status stores in separate blocks as in the original; what's
+//   left is the loop: the original checks `toDelete && deletionQueue.n()` in one if-converted entry block and
+//   duplicates the n() check into both latches, ours keeps n() in a header block the S_Inactive latch jumps back to
+//   (tried int deleted, a break on !n(), Remove(numEntries - 1), a continue in the if).
+// - TextureDatabaseRuntime::UpdateStreaming: 180 bytes long; clang inlines DeleteTextures into it, the original
 //   calls it (it does inline it into the destructor). Probably follows from the DeleteTextures difference.
 // - ~TextureDatabaseRuntime (D1/D2): 8 bytes short, inlines DeleteTextures (the same difference).
 // - TextureDatabaseRuntime::SortEntries: 68 bytes short; register allocation from the prologue, and
 //   newDataOffsets.AddZeroed's realloc laid out in line where the original puts it after the copies.
-// - TextureDatabaseRuntime::LoadFullTexture: same size; this and entryIndex swap sb/sl.
+// - TextureDatabaseRuntime::LoadFullTexture: same size; this and entryIndex swap sb/sl (rasExt is now declared where
+//   it's set, line 703 in the DWARF, which changed nothing).
 // - TextureDatabaseRuntime::Load: 8 bytes long, from its first instructions.
-// - TextureListingContainer::CreateRaster: 4 bytes long; the original keeps the raster in r5 and spills less (its
-//   frame is 0xc against our 0x14); the mip loop is rotated differently.
 #include "batexdb.h"
 #include "../../../../Code/FrontEnd/loadingscreen.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSTime.h"
@@ -92,8 +94,8 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
     _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
 
     rasExt->dxtFormat = forEntry.alphaFormat != AF_None ? 5 : 1;
-    rasExt->cube = 0;
     rasExt->alpha = forEntry.alphaFormat != AF_None;
+    rasExt->cube = 0;
 
     RQTextureFormat destFormat = listing.GetRQFormat();
     const RwUInt32 numMips = listing.GetMipCount();
@@ -105,19 +107,20 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
     else
         rasExt->tex->SetWrap(WM_Clamp, WM_Clamp);
 
-    RwUInt32 curWidth;
-    RwUInt32 curHeight;
+    RwUInt32 curWidth = listing.width;
+    RwUInt32 curHeight = listing.height;
     RwUInt32 curMip;
     RwUInt8 *curData = (RwUInt8 *)data;
 
     if (forEntry.format == F_RUNTIME)
     {
-        raster->cpPixels = (RwUInt8 *)malloc(listing.width * listing.height * 4);
+        raster->cpPixels = (RwUInt8 *)malloc(curWidth * curHeight * 4);
         raster->privateFlags |= 0x100;
-        RQTexture::ConvertToRaw32(raster->cpPixels, (unsigned char *)data, listing.width, listing.height, destFormat);
+        RQTexture::ConvertToRaw32(raster->cpPixels, (unsigned char *)data, curWidth, curHeight, destFormat);
     }
 
-    for (curMip = 0; curMip < numMips; curMip++)
+    curMip = 0;
+    do
     {
         int mipSize = listing.GetMipSize(curMip);
 
@@ -125,7 +128,7 @@ RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forE
 
         if (mipSize > listing.GetMipSize(curMip + 1))
             curData += listing.GetMipSize(curMip);
-    }
+    } while (++curMip < numMips);
 
     rasExt->tex->SetMipMode(numMips == 1 ? MM_None : MM_LinearLinear);
     raster->dbEntry = (TextureDatabaseEntry *)&forEntry;
@@ -208,8 +211,8 @@ unsigned int TextureDatabaseEntry::Delete()
 {
     if (instance->refCount == 1)
     {
-        unsigned int amt = RASTEREXTFROMRASTER(instance->raster)->tex->GetWidth() *
-                           RASTEREXTFROMRASTER(instance->raster)->tex->GetHeight();
+        _rwGlRasterExt *ext = RASTEREXTFROMRASTER(instance->raster);
+        unsigned int amt = ext->tex->GetWidth() * ext->tex->GetHeight();
 
         instance->refCount = 0;
         TextureAnnihilate(instance);
@@ -275,8 +278,6 @@ RwTexture *TextureDatabaseRuntime::GetRWTexture(int entryNum)
 
 unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
 {
-    _rwGlRasterExt *rasExt;
-
     if (loadedFormat != DF_UNC)
     {
         TextureListingContainer cont;
@@ -349,7 +350,7 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
     }
 
     entries[entryIndex].status = S_FullyLoaded;
-    rasExt = RASTEREXTFROMRASTER(entries[entryIndex].instance->raster);
+    _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(entries[entryIndex].instance->raster);
 
     return rasExt->tex->GetWidth() * rasExt->tex->GetHeight();
 }
@@ -496,8 +497,8 @@ unsigned int TextureDatabaseRuntime::DeleteTextures(unsigned int toDelete)
 
         if (deletedAmt)
         {
-            entries[index].status = S_Inactive;
             deleted += deletedAmt;
+            entries[index].status = S_Inactive;
         }
         else
         {

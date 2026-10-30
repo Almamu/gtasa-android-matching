@@ -1,4 +1,4 @@
-// Work in progress: 28 of 37 functions match (and the .data: the name pointers, clothesTextureNames and the 390
+// Work in progress: 29 of 37 functions match (and the .data: the name pointers, clothesTextureNames and the 390
 // clothesIDs, read from the original). Left:
 // - BlendTextures (all three): written channel by channel from the pixel bytes, as the line table shows (the
 //   5-argument one keeps the first pixel's alpha, pDestPixels[3], for every pixel; the 7-argument one only locks
@@ -11,10 +11,11 @@
 //   (the original keeps two more d registers and a bigger frame).
 // - CopyGeometry (548/504): the original keeps the mt* arrays in memory (it reloads them in the vertex loop and
 //   stores them back after the second, increment-only loop); ours promotes them.
-// - CreateSkinnedClump (1400/1412): the original has one more GOT site for the change flags (ms_ratiosHaveChanged =
-//   false gets its own) and two more constants; PreprocessClothesDesc (1416/1428): same head, different block
-//   order for the ignore/exclusive searches (case order didn't change it).
-// - ConstructGeometryAndSkinArrays: the original's size; the original spills ppWeights at the start.
+// - PreprocessClothesDesc (1416/1428): same head, different block order for the ignore/exclusive searches (case
+//   order didn't change it).
+// - ConstructGeometryAndSkinArrays: the original's size; the original spills ppWeights at the start, ours copies it
+//   to ip and spills it before RpGeometryCreate (the loops' `continue` shape, the counts' order and the
+//   *ppGeometry = RpGeometryCreate(...) assignment follow the line table; none of them moved the spill).
 #include "ClothesBuilder.h"
 #include "OctTree.h"
 #include "clothes.h"
@@ -129,8 +130,8 @@ static void WorkOutRatios(CPedClothesDesc &clothesDesc, float &normal, float &fa
         float total = strength + fatness;
         if (total > 1.0f)
         {
-            strength /= total;
             fatness /= total;
+            strength /= total;
         }
         else
             normal = 1.0f - total;
@@ -357,15 +358,21 @@ RpClump *CClothesBuilder::CreateSkinnedClump(RpClump *pBones, RwTexDictionary *p
         clothesDesc.SetModel(feetDffName, CLOTHES_SHOES);
 
     ms_pOldClothesState = pOldClothesDesc;
-    if (pOldClothesDesc)
+    if (pOldClothesDesc == NULL)
     {
-        ms_textureHasChanged = false;
+        ms_ratiosHaveChanged = true;
+        ms_geometryHasChanged = true;
+        ms_textureHasChanged = true;
+    }
+    else
+    {
         ms_geometryHasChanged = false;
+        ms_textureHasChanged = false;
         if (clothesDesc.GetFatStat() != pOldClothesDesc->GetFatStat() ||
             clothesDesc.GetStrengthStat() != pOldClothesDesc->GetStrengthStat())
         {
-            ms_geometryHasChanged = true;
             ms_ratiosHaveChanged = true;
+            ms_geometryHasChanged = true;
         }
         else
             ms_ratiosHaveChanged = false;
@@ -386,12 +393,6 @@ RpClump *CClothesBuilder::CreateSkinnedClump(RpClump *pBones, RwTexDictionary *p
                 break;
             }
         }
-    }
-    else
-    {
-        ms_geometryHasChanged = true;
-        ms_ratiosHaveChanged = true;
-        ms_textureHasChanged = true;
     }
 
     if (!ms_ratiosHaveChanged && !ms_geometryHasChanged && !ms_textureHasChanged)
@@ -907,17 +908,18 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(RpHAnimHierarchy *pBoneHier
 
     for (i = 0; i < numModels; i++)
     {
+        if (pGeometrys[i] == NULL)
+            continue;
+
         RpGeometry *pSrcGeometry = pGeometrys[i];
-        if (pSrcGeometry)
-        {
-            numTris += pSrcGeometry->numTriangles;
-            numVerts += pSrcGeometry->numVertices;
-        }
+
+        numVerts += pSrcGeometry->numVertices;
+        numTris += pSrcGeometry->numTriangles;
     }
 
-    RpGeometry *pGeometry = RpGeometryCreate(
-        numVerts, numTris, rpGEOMETRYTRISTRIP | rpGEOMETRYTEXTURED | rpGEOMETRYNORMALS | rpGEOMETRYLIGHT);
-    *ppGeometry = pGeometry;
+    *ppGeometry = RpGeometryCreate(numVerts, numTris,
+                                   rpGEOMETRYTRISTRIP | rpGEOMETRYTEXTURED | rpGEOMETRYNORMALS | rpGEOMETRYLIGHT);
+    RpGeometry *pGeometry = *ppGeometry;
     RpMorphTarget *pMorphTarget = RpGeometryGetMorphTarget(pGeometry, 0);
     RwV3d *pVerts = RpMorphTargetGetVertices(pMorphTarget);
     RwV3d *pNormals = pMorphTarget->normals;
@@ -927,32 +929,31 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(RpHAnimHierarchy *pBoneHier
     vertOffset = 0;
     for (i = 0; i < numModels; i++)
     {
+        if (pGeometrys[i] == NULL)
+            continue;
+
         RpGeometry *pSrcGeometry = pGeometrys[i];
-        if (pSrcGeometry)
+        int32 numSrcVerts = pSrcGeometry->numVertices;
+        int32 numSrcTris = pSrcGeometry->numTriangles;
+        RpMorphTarget *pSrcMorphTarget = RpGeometryGetMorphTarget(pSrcGeometry, 0);
+
+        for (j = 0; j < numSrcVerts; j++)
         {
-            int32 numSrcVerts = pSrcGeometry->numVertices;
-            int32 numSrcTris = pSrcGeometry->numTriangles;
-            RpMorphTarget *pSrcMorphTarget = RpGeometryGetMorphTarget(pSrcGeometry, 0);
-
-            for (j = 0; j < numSrcVerts; j++)
-            {
-                *pVerts++ = RpMorphTargetGetVertices(pSrcMorphTarget)[j];
-                *pNormals++ = pSrcMorphTarget->normals[j];
-                *pTexCoords++ = RpGeometryGetVertexTexCoords(pSrcGeometry, rwTEXTURECOORDINATEINDEX0)[j];
-            }
-
-            RpTriangle *pSrcTri = RpGeometryGetTriangles(pSrcGeometry);
-            for (j = 0; j < numSrcTris; j++)
-            {
-                RpGeometryTriangleSetVertexIndices(pGeometry, pTri, pSrcTri->vertIndex[0] + vertOffset,
-                                                   pSrcTri->vertIndex[1] + vertOffset,
-                                                   pSrcTri->vertIndex[2] + vertOffset);
-                RpGeometryTriangleSetMaterial(pGeometry, pTri, pMaterials[i]);
-                pSrcTri++;
-                pTri++;
-            }
-            vertOffset += numSrcVerts;
+            *pVerts++ = RpMorphTargetGetVertices(pSrcMorphTarget)[j];
+            *pNormals++ = pSrcMorphTarget->normals[j];
+            *pTexCoords++ = RpGeometryGetVertexTexCoords(pSrcGeometry, rwTEXTURECOORDINATEINDEX0)[j];
         }
+
+        RpTriangle *pSrcTri = RpGeometryGetTriangles(pSrcGeometry);
+        for (j = 0; j < numSrcTris; j++)
+        {
+            RpGeometryTriangleSetVertexIndices(pGeometry, pTri, pSrcTri->vertIndex[0] + vertOffset,
+                                               pSrcTri->vertIndex[1] + vertOffset, pSrcTri->vertIndex[2] + vertOffset);
+            RpGeometryTriangleSetMaterial(pGeometry, pTri, pMaterials[i]);
+            pSrcTri++;
+            pTri++;
+        }
+        vertOffset += numSrcVerts;
     }
 
     RwSphere boundingSphere;
@@ -967,25 +968,25 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(RpHAnimHierarchy *pBoneHier
     RwMatrixWeights *pWeights = *ppWeights;
     for (i = 0; i < numModels; i++)
     {
-        RpGeometry *pSrcGeometry = pGeometrys[i];
-        if (pSrcGeometry)
-        {
-            RpSkin *pSrcSkin = RpSkinGeometryGetSkin(pSrcGeometry);
-            int32 numSrcVerts = pSrcGeometry->numVertices;
+        if (pGeometrys[i] == NULL)
+            continue;
 
-            BuildBoneIndexConversionTable(conversionTable, pBoneHier, i);
-            for (j = 0; j < numSrcVerts; j++)
-            {
-                BoneIndices *pSrc = (BoneIndices *)&RpSkinGetVertexBoneIndices(pSrcSkin)[j];
-                pIndices[j].b0 = conversionTable[pSrc->b0];
-                pIndices[j].b1 = conversionTable[pSrc->b1];
-                pIndices[j].b2 = conversionTable[pSrc->b2];
-                pIndices[j].b3 = conversionTable[pSrc->b3];
-                pWeights[j] = RpSkinGetVertexBoneWeights(pSrcSkin)[j];
-            }
-            pIndices += numSrcVerts;
-            pWeights += numSrcVerts;
+        RpGeometry *pSrcGeometry = pGeometrys[i];
+        RpSkin *pSrcSkin = RpSkinGeometryGetSkin(pSrcGeometry);
+        int32 numSrcVerts = pSrcGeometry->numVertices;
+
+        BuildBoneIndexConversionTable(conversionTable, pBoneHier, i);
+        for (j = 0; j < numSrcVerts; j++)
+        {
+            BoneIndices *pSrc = (BoneIndices *)&RpSkinGetVertexBoneIndices(pSrcSkin)[j];
+            pIndices[j].b0 = conversionTable[pSrc->b0];
+            pIndices[j].b1 = conversionTable[pSrc->b1];
+            pIndices[j].b2 = conversionTable[pSrc->b2];
+            pIndices[j].b3 = conversionTable[pSrc->b3];
+            pWeights[j] = RpSkinGetVertexBoneWeights(pSrcSkin)[j];
         }
+        pIndices += numSrcVerts;
+        pWeights += numSrcVerts;
     }
 }
 

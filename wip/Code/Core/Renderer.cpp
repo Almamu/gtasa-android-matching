@@ -1,16 +1,13 @@
-// Doesn't match yet: 39 of 50 functions match (with the static initializer; ScanWorld, the lighting functions,
+// Doesn't match yet: 41 of 50 functions match (with the static initializer; ScanWorld, the lighting functions,
 // ConstructRenderList/ConstructReflectionList, GetObjectsInFrustum, RequestObjectsInFrustum and the ScanSectorList_*
 // helpers among them). Left:
-// - PreRender: 20 bytes short; the original doesn't turn the two FadeDistMult switches into a lookup table (it stores
-//   each constant, and the two case-0 blocks are tail-merged), ours does.
-// - RenderEverythingBarRoads: 4 bytes short; the original sets bSniperMode in a branchy if/else (cmp 17, cmpne 15),
-//   ours as a select.
 // - AddEntityToRenderList (and its inlined copies): same size; the original loads the count's GOT entry before the
 //   array's in the shared tail that appends to the visible/lod list.
 // - ScanBigBuildingList: 4 bytes over; visState is tested == 1 first in the original, == 3 first in ours, and one
 //   literal pool entry more.
 // - ScanSectorList_ListModelsVisible: same size; the original keeps counting i when a list is NULL (the pointer
-//   isn't advanced, a bug the source has), ours exits the loop.
+//   isn't advanced, a bug the source has), ours exits the loop (LLVM knows the list stays NULL); an if-block instead
+//   of `continue`, a for/while inner loop and a while outer loop with i++ first didn't change that.
 // - RequestObjectsInDirection: same size; the identity matrix's stores are scheduled differently.
 // - SetupBigBuildingVisibility: 4 bytes over; the area check's early return is laid out inline in the original.
 // - SetupEntityVisibility (+8), SetupMapEntityVisibility (-88), ScanSectorList (+112), ProcessLodRenderLists (-56):
@@ -214,6 +211,8 @@ void CRenderer::PreRender()
         case 2:
             FadeDistMult = 0.6f;
             break;
+        default:
+            break;
         }
     }
     else
@@ -225,6 +224,8 @@ void CRenderer::PreRender()
             break;
         case 1:
             FadeDistMult = 0.5f;
+            break;
+        default:
             break;
         }
     }
@@ -350,12 +351,9 @@ void CRenderer::RenderEverythingBarRoads()
     if (CGame::currArea == AREA_MAIN_MAP)
         RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)140);
 
-    bool bSniperMode;
-    Int16 mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
-    if (mode == 17 || mode == 15)
-        bSniperMode = true;
-    else
-        bSniperMode = false;
+    bool InCutScene = false;
+    if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 17 || TheCamera.Cams[TheCamera.ActiveCam].Mode == 15)
+        InCutScene = true;
 
     for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++)
     {
@@ -394,8 +392,8 @@ void CRenderer::RenderEverythingBarRoads()
         CEntity *pEntity = (CEntity *)ms_aVisibleEntityPtrs[i];
         if (pEntity->GetIsTypeObject())
         {
-            if (bSniperMode == true && CVisibilityPlugins::InsertEntityIntoSortedList(
-                                           pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
+            if (InCutScene == true && CVisibilityPlugins::InsertEntityIntoSortedList(
+                                          pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
                 continue;
             RenderOneNonRoad(pEntity);
         }
@@ -406,24 +404,29 @@ void CRenderer::RenderEverythingBarRoads()
         CEntity *pEntity = (CEntity *)ms_aVisibleEntityPtrs[i];
         if (pEntity->GetIsTypeVehicle())
         {
-            bool bPutInBoatList = false;
+            bool bUnderwater = ((CPhysical *)pEntity)->m_nPhysicalFlags.bForceFullWaterCheck;
             if (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
             {
                 Int16 camMode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
                 if (camMode == 14 ||
                     (camMode == 16 && TheCamera.GetLookDirection() != 3 && TheCamera.GetLookDirection() != 0) ||
                     CVisibilityPlugins::GetClumpAlpha((RpClump *)pEntity->GetRwObject()) != 255)
-                    bPutInBoatList = true;
+                    bUnderwater = false;
+                else
+                    bUnderwater = true;
             }
-            if (bPutInBoatList)
+            if (bUnderwater)
             {
-                CVisibilityPlugins::InsertEntityIntoSortedList(
-                    pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude());
+                if (!CVisibilityPlugins::InsertEntityIntoUnderwaterList(
+                        pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
+                    RenderOneNonRoad(pEntity);
             }
-            else if (!((CPhysical *)pEntity)->m_nPhysicalFlags.bIsInWater ||
-                     !CVisibilityPlugins::InsertEntityIntoUnderwaterList(
-                         pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
-                RenderOneNonRoad(pEntity);
+            else
+            {
+                if (!CVisibilityPlugins::InsertEntityIntoSortedList(
+                        pEntity, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
+                    RenderOneNonRoad(pEntity);
+            }
         }
     }
 

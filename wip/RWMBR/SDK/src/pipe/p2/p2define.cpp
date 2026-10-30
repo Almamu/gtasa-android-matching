@@ -1,13 +1,17 @@
-// Not matching yet: 24 of 28 functions match. The other four are the original's size and differ in register
-// allocation or block layout only:
-// - PipelineCalcNumUniqueClusters: the inner loop's nodeDef/address registers (r2/r4) swap; the copy inlined into
-//   RxLockedPipeUnlock differs the same way, which shifts that function's registers from its start.
-// - RxLockedPipeAddFragment: only the NULLP/UNLOCKEDPIPE error tails are laid out differently (writing the errors
-//   as an if/else after the body fixes them but swaps the node/nodes registers in the loop).
-// - RxPipelineInsertDebugNode: the original keeps `after` in r4 and re-tests `before && after` in a block shared by
-//   both index paths; ours threads the jumps.
+// Not matching yet: 25 of 28 functions match. What's left:
+// - RxLockedPipeUnlock: 1380 bytes against 1368. CalcNodesOutputsCompactedMemSize (inlined) now has the DWARF's
+//   `i, size` locals (line 397) and a loop over the nodes; that gives the original's distributed arithmetic
+//   (numNodes * numOutputs * 4 + numNodes * 40), which the single product didn't, but the function grew 12 bytes
+//   elsewhere and the registers from its start still differ (numNodes in r8, nodes in lr in the original).
+// - RxLockedPipeAddFragment: the original's size; only the NULLP/UNLOCKEDPIPE error tails are laid out differently
+//   (writing the errors as an if/else after the body fixes them but swaps the node/nodes registers in the loop;
+//   `n, oldnumnodes` in the other order changes nothing).
+// - RxPipelineInsertDebugNode: the original's size; it keeps `after` in r4 and re-tests `before && after` in a block
+//   shared by both index paths; ours threads the jumps (the six orders of `i, j, numClustersToRequest`, line 3021,
+//   change nothing).
 // Findings: the parameter checks are written `pipeline && pipeline->locked && ...` (perm-tested), and
-// PipelineNode2Index returns -1 for an index past numNodes.
+// PipelineNode2Index returns -1 for an index past numNodes. PipelineCalcNumUniqueClusters matched with its
+// declarations on the DWARF's lines (newAddress and lastAddress on one line, then numUniqueClusters, then i, j).
 #include "p2define.h"
 #include "bapipe.h"
 #include "../../plcore/baerr.h"
@@ -55,10 +59,9 @@ void *StalacMiteAlloc(RwUInt32 size)
 
 RwUInt32 PipelineCalcNumUniqueClusters(RxPipeline *pipeline)
 {
+    RwUInt32 newAddress, lastAddress;
     RwUInt32 numUniqueClusters;
-    RwUInt32 newAddress;
     RwUInt32 i, j;
-    RwUInt32 lastAddress;
 
     numUniqueClusters = 0;
     lastAddress = 0;
@@ -203,9 +206,15 @@ static RwBool LockPipelineExpandData(RxPipeline *dstPipe, RxPipeline *srcPipe)
 
 static RwUInt32 CalcNodesOutputsCompactedMemSize(RxPipeline *pipeline)
 {
-    RwUInt32 i;
+    RwUInt32 i, size;
 
-    return pipeline->numNodes * (sizeof(RxPipelineNode) + pipeline->nodes->numOutputs * sizeof(RwUInt32));
+    size = pipeline->numNodes * sizeof(RxPipelineNode);
+    for (i = 0; i < pipeline->numNodes; i++)
+    {
+        size += pipeline->nodes->numOutputs * sizeof(RwUInt32);
+    }
+
+    return size;
 }
 
 static RwUInt32 CalcUnlockPersistentMemSize(RxPipeline *pipeline, RwUInt32 numClusters)

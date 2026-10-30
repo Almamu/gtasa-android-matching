@@ -152,8 +152,8 @@ class CPedPotentialCollisionScanner
 {
 public:
     static const float ms_fPedAvoidDistance;
-    CPedPotentialCollisionScanner();
-    ~CPedPotentialCollisionScanner();
+    CPedPotentialCollisionScanner() {}
+    ~CPedPotentialCollisionScanner() {}
     void ScanForPedPotentialCollisionEvents(const CPed &ped, CPed *pClosestPed) const;
 };
 
@@ -522,6 +522,11 @@ inline void CDecisionMaker::MakeDecision(const int index, const int iEventSource
                           iTaskTypeToSeek, iTask, iFacialTask);
 }
 
+inline void CDecisionMaker::AddDecision(const int index, const CDecision &decision)
+{
+    m_decisions[index] = decision;
+}
+
 inline void CDecisionMaker::FlushDecision(const int index)
 {
     m_decisions[index].SetDefault();
@@ -576,6 +581,11 @@ inline void CDecisionMakerTypes::SetDefaultRandomPedGroupDecisionMaker(const CDe
 inline void CDecisionMakerTypes::SetDefaultMissionPedGroupDecisionMaker(const CDecisionMaker &decisionMaker)
 {
     m_defaultMissionPedGroupDecisionMaker = decisionMaker;
+}
+
+inline int CDecisionMakerTypes::GetEventIndex(const int iEventType) const
+{
+    return m_eventIndices[iEventType];
 }
 
 class CDecisionMakerTypesFileLoader

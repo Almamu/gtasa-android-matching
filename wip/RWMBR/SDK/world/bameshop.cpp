@@ -1,7 +1,7 @@
-// Work in progress: every function is drafted; 10 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 11 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
-// RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, TriStripMarkTriUsed, _rpTriStripEdgeFindNext,
-// TriStripBinEntryArrayCreate). Left:
+// RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
+// _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate). Left:
 // - Drafts from the code, structure only: TriStripMeshGenerate (ours 3228 bytes, the original 3184; its inlined
 //   TriStripStripTris start-edge choice and attempt loop are approximations), BuildMeshGenerateExhaustiveTriStrip
 //   (2560 against 2668), _rpTriStripMeshCreateOutput (1690 against 1834: the joining state machine is read from the
@@ -15,8 +15,11 @@
 //   first), TriStripFollow (600 against 596), TriStripJoin (612 against 616; the original doesn't recheck stripPtr
 //   before the second search), RpTriStripDefaultCost (530 against 536, the fan test).
 // - Same size, register allocation only: RpBuildMeshGenerateTrivialTriStrip (the triangle pointer and the counter
-//   swap registers; tools/permuter.py over the loop body finds nothing), SortPolygonsInTriListMesh (two movs in
-//   the scalar remainder of the vectorised max loop).
+//   swap registers; tools/permuter.py over the loop body finds nothing; its declarations are already on the
+//   DWARF's lines, one per line).
+// - SortPolygonsInTriListMesh matches with maxVertex declared before i on line 335 (`maxVertex, i, numTriangles`,
+//   `maxVertex, numTriangles, i` and `numTriangles, maxVertex, i` all match; nothing tells them apart).
+//   TriStripJoin's declarations follow the DWARF's lines now (`i, j` first, line 1734), which changed nothing.
 // - _rpTriListMeshGenerate matches but for SortPolygons' pc-relative address in its literal pool, and the b.w
 //   wrappers (Preprocess, DefaultIgnoreWinding, ...) only for their branch offsets: both follow the layout.
 #include "bameshop.h"
@@ -240,7 +243,7 @@ static RpMesh *SortPolygonsInTriListMesh(RpMesh *mesh, RpMeshHeader *meshHeader 
                                          void *pData __attribute__((unused)))
 {
     RwUInt32 *vertexTagBuffer;
-    RwUInt32 i, maxVertex, numTriangles;
+    RwUInt32 maxVertex, i, numTriangles;
     RxVertexIndex *indices;
 
     indices = mesh->indices;
@@ -599,10 +602,10 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
 
 static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
 {
+    RwUInt32 i, j;
     TriStripListEntry *newStrip;
     TriStripListEntry *stripPtr;
     TriStripListEntry *next;
-    RwUInt32 i, j;
 
     if (!stripList->head)
     {
