@@ -32,6 +32,13 @@ class CVector;
 class CObject : public CPhysical
 {
 public:
+    enum
+    {
+        OBJECT_DOESNT_USE_SCRIPT_BRAIN,
+        OBJECT_SCRIPT_BRAIN_NOT_LOADED,
+        OBJECT_WAITING_FOR_SCRIPT_BRAIN_TO_LOAD,
+        OBJECT_RUNNING_SCRIPT_BRAIN,
+    };
     CPtrNodeDoubleLink *m_pControlListNode;
     UInt8 ObjectCreatedBy;
     UInt8 ObjectMessage;

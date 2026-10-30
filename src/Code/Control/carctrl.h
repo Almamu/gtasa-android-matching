@@ -45,6 +45,8 @@ public:
     static void SetUpDriverAndPassengersForVehicle(CVehicle *pNewVehicle, Int32 CarRating, Int32 MinPassengers,
                                                    bool bMustBeMale, bool bCriminal, Int32 MaxPassengers);
     static CVehicle *CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bool8 bAddToMissionCleanup);
+    static void SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, float NewZ, Bool8 bClearCarOrientation,
+                                     Bool8 bAddOffset);
     static CAutomobile *GenerateOneEmergencyServicesCar(UInt32 ModelIndex, CVector TargetCoors);
     static void RemoveFromInterestingVehicleList(CVehicle *pVeh);
     static bool IsThisVehicleInteresting(CVehicle *pVeh);

@@ -56,9 +56,18 @@ enum eSaveTypes
 };
 
 // cleanup_entity_struct::Type values: not in the DWARF (defines?); values from the code (CIplStore::LoadIpls)
+#define CLEANUP_UNUSED 0
 #define CLEANUP_CAR 1
 #define CLEANUP_CHAR 2
 #define CLEANUP_OBJECT 3
+// 4-12: values from CMissionCleanup::Process (the GetActualScriptThingIndex array each one uses); names made up
+#define CLEANUP_EFFECT_SYSTEM 4
+#define CLEANUP_PED_GROUP 5
+#define CLEANUP_SCRIPTED_2D_EFFECT 7
+#define CLEANUP_SEQUENCE_TASK 8
+#define CLEANUP_DECISION_MAKER 9
+#define CLEANUP_SEARCHLIGHT 11
+#define CLEANUP_CHECKPOINT 12
 #define CLEANUP_TEXTURE_DICTIONARY 13
 
 struct cleanup_entity_struct
