@@ -1,8 +1,7 @@
-// Partial draft: 45/54 emitted functions match (including inherited inline copies).
+// Partial draft: 46/55 emitted functions match (including inherited inline copies).
 // Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplyCollisionAlt,
 // both ApplySoftCollision and both ApplyFriction overloads, ProcessCollisionSectorList,
-// ProcessShiftSectorList, ProcessCollisionSectorList_SimpleCar, DettachEntityFromEntity,
-// PositionAttachedEntity.
+// ProcessShiftSectorList, ProcessCollisionSectorList_SimpleCar, PositionAttachedEntity.
 // Near misses: constructor (store scheduling), Add (+4 bytes), RemoveAndAdd (+32),
 // ApplyCollision(CEntity*) (audio-call argument scheduling), ApplySpringDampening (-4),
 // both AttachEntityToEntity overloads (-2 each), CanPhysicalBeDamaged (-2).
@@ -1245,6 +1244,80 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector *pVecPos, RtQuat
     m_pNOCollisionVehicle = m_pAttachToEntity;
     PositionAttachedEntity();
     return pEnt;
+}
+
+void CPhysical::DettachEntityFromEntity(float height, float direction, float strength, bool bMakeSpin)
+{
+    CEntity *pTempEnt = m_pAttachToEntity;
+    CVector vecTemp;
+    CMatrix matTemp, matNew;
+    CVector vecTempFront, vecTempRight, vecTempUp;
+
+    if (GetIsTypeVehicle() && pTempEnt && pTempEnt->GetIsTypeVehicle())
+    {
+        CColModel &thisCol = GetColModel();
+        CCollisionData *pColData = thisCol.GetCollisionData();
+        if (pColData)
+        {
+            uint32 nNumLines = pColData->m_nNoOfLines;
+            pColData->m_nNoOfLines = 0;
+            if (CCollision::ProcessColModels(GetMatrix(), thisCol, pTempEnt->GetMatrix(), pTempEnt->GetColModel(),
+                                             CWorld::m_aTempColPts, NULL, NULL, false))
+                m_pNOCollisionVehicle = pTempEnt;
+            else if (m_pNOCollisionVehicle == pTempEnt)
+                m_pNOCollisionVehicle = NULL;
+            pColData->m_nNoOfLines = nNumLines;
+        }
+        else if (m_pNOCollisionVehicle == pTempEnt)
+            m_pNOCollisionVehicle = NULL;
+    }
+    else
+        m_pNOCollisionVehicle = pTempEnt;
+
+    matTemp.ResetOrientation();
+    matTemp.RotateZ(direction);
+    matTemp.RotateX(height);
+    matNew = pTempEnt->GetMatrix();
+    matNew *= matTemp;
+    vecTemp = matNew.GetForward();
+    vecTemp *= strength;
+
+    CWorld::Remove(this);
+    SetIsStatic(false);
+    SetNeverGoStatic(false);
+    CWorld::Add(this);
+
+    if (m_nPhysicalFlags.bInfiniteMass)
+    {
+        if (GetIsTypeObject() && ((CObject *)this)->m_pObjectInfo->m_fMass < 99998.0f)
+        {
+            m_nPhysicalFlags.bInfiniteMass = false;
+            m_fMass = ((CObject *)this)->m_pObjectInfo->m_fMass;
+            m_fTurnMass = ((CObject *)this)->m_pObjectInfo->m_fTurnMass;
+        }
+        else
+        {
+            m_nPhysicalFlags.bInfiniteMassFixed = true;
+            m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
+            m_vecMoveSpeed = m_vecTurnSpeed;
+            bMakeSpin = false;
+        }
+    }
+
+    if (!m_nPhysicalFlags.bInfiniteMass && m_pAttachToEntity->GetIsPhysical())
+    {
+        m_vecMoveSpeed = ((CPhysical *)m_pAttachToEntity)->m_vecMoveSpeed;
+        m_vecMoveSpeed += vecTemp;
+    }
+    if (bMakeSpin)
+        ApplyTurnForce(vecTemp, vecTemp / 2.0f);
+
+    m_AttachQuat.imag.x = 0.0f;
+    m_AttachQuat.imag.y = 0.0f;
+    m_AttachQuat.imag.z = 0.0f;
+    m_AttachQuat.real = 0.0f;
+    m_pAttachToEntity = NULL;
+    m_vecAttachPosnOffset = CVector(0.0f, 0.0f, 0.0f);
 }
 
 void CPhysical::DettachAutoAttachedEntity()
