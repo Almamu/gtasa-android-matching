@@ -34,7 +34,7 @@ if [[ $lang == c++ ]]; then
   compiler=ndk-clang++
   # libc++ (docs/toolchain.md), as ndk-build adds it for APP_STL := c++_static: its <math.h> has the float overloads
   # the game calls (acos(float) inlines to acosf)
-  flags+=(-x c++ -std=gnu++11 -fno-exceptions -fno-rtti
+  flags+=(-x c++ -std=gnu++14 -fno-exceptions -fno-rtti
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++/include"
     -isystem "$ANDROID_NDK_HOME/sources/android/support/include"
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++abi/include")

@@ -1,6 +1,8 @@
 // OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see
-// its first comment). NVIDIA's helper from the Tegra samples pack (third-party, not counted), with War Drum's thread
-// naming in NVThreadSpawnProc; decompiled from the binary.
+// its first comment). NVIDIA's helper from the Tegra samples pack (SDK v10.10; third-party, not counted), decompiled
+// from the binary rather than taken from build/thirdparty like the other helpers: the pack's nv_thread.c is C, and War
+// Drum rewrote it as C++ (JNI calls through env->, the "OSWrapper" log tag) and added thread naming in
+// NVThreadSpawnProc. __sleep is the pack's, verbatim.
 #include <android/log.h>
 #include <jni.h>
 #include <pthread.h>
@@ -106,11 +108,26 @@ int NVThreadSpawnJNIThread(pthread_t *thread, const pthread_attr_t *attr, const 
 
 inline int __sleep(const struct timespec *req, struct timespec *rem)
 {
-    struct timespec temp_rem;
-    if (nanosleep(req, rem) == -1)
-        __sleep(rem, &temp_rem);
-    else
-        return 1;
+    int ret = 1;
+    int i;
+    static const int sleepTries = 2;
+
+    struct timespec req_tmp = {0}, rem_tmp = {0};
+
+    rem_tmp = *req;
+    for (i = 0; i < sleepTries; ++i)
+    {
+        req_tmp = rem_tmp;
+        int ret = nanosleep(&req_tmp, &rem_tmp);
+        if (ret == 0)
+        {
+            ret = 0;
+            break;
+        }
+    }
+    if (rem)
+        *rem = rem_tmp;
+    return ret;
 }
 
 int NVThreadSleep(unsigned long millisec)
@@ -120,6 +137,5 @@ int NVThreadSleep(unsigned long millisec)
     millisec = millisec - (sec * 1000);
     req.tv_sec = sec;
     req.tv_nsec = millisec * 1000000L;
-    __sleep(&req, &rem);
-    return 1;
+    return __sleep(&req, &rem);
 }

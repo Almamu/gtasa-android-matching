@@ -4,16 +4,19 @@
 // by address); a function called before its definition sits where it's first called, as clang creates it there.
 // Layout: each included file is at its original path under OSWrapper/ (wip/OSWrapper/... while the unit is a draft,
 // src/OSWrapper/... once it matches), included relative to this file; their headers are under src/OSWrapper/ and
-// are included as "OSWrapper/..." (the original's include paths -IC:/Projects/OSWrapper, OS_BASE/OS, OS_BASE/LIB
-// and OS_AND/BUILD/jnilibs aren't set for this unit).
+// are included as "OSWrapper/..." (the original's include paths -IC:/Projects/OSWrapper, OS_BASE/OS and OS_BASE/LIB
+// aren't set for this unit; OS_AND/BUILD/jnilibs is, for NVIDIA's helpers: tools/configure.py).
 //
 // What's left (2026-10-30: 419/455 functions match; each file's TODO comments say more):
-// - Empty: NVIDIA's third-party helpers nv_glesutil/nv_images, nv_hhdds, nv_log, nv_math (nv_math, nv_matrix,
-//   nv_quat) and nv_shader (~24 KB, not counted in progress; docs/third-party.md). Until they're in with the
-//   original's sizes, calls to local functions across them can't match: the nv_event JNI callbacks (NVEventJNIInit,
-//   Touch/Key/Accelerometer/Pause/Resume, QuitAndWait, SetWindowSize, NVLowMemory, MultiTouchEvent), NvUtilInit,
-//   OS_ThreadLaunch, the TouchSense constructor, LIB_InputEvent, NvFGets, ZIPFile::ReadExisting, OS_BillingUpdate,
-//   AND_GetJNI and LoadAllGamesFromCloud are otherwise identical. nv_thread.cpp (third-party) is drafted, 3 of 5.
+// - NVIDIA's third-party helpers (not counted; docs/third-party.md): nv_glesutil/nv_images, nv_hhdds, nv_log,
+//   nv_math (nv_math, nv_matrix, nv_quat) and nv_shader are the samples pack's files (SDK v10.10) with the game's
+//   changes, from build/thirdparty/nvidia-tegra (tools/fetch-thirdparty.sh); all 84 functions match. nv_thread.cpp
+//   is decompiled, 4 of 5 (NVThreadGetCurrentJNIEnv's literal pool is in another order).
+// - Calls to local functions across the unit only match once the whole layout does: the nv_event JNI callbacks
+//   (NVEventJNIInit, Touch/Key/Accelerometer/Pause/Resume, QuitAndWait, SetWindowSize, NVLowMemory,
+//   MultiTouchEvent), NvUtilInit, OS_ThreadLaunch, the TouchSense constructor, LIB_InputEvent, NvFGets,
+//   ZIPFile::ReadExisting, OS_BillingUpdate, NVThreadSpawnJNIThread, AND_GetJNI and LoadAllGamesFromCloud are
+//   otherwise identical, waiting for the codegen differences below (the helpers have the original's sizes now).
 // - Codegen left: OS_FileOpen, OS_FileSetPosition, AND_FileUpdate (and NVEventAppMain, which inlines it where the
 //   original calls it), ZIPFile::Initialize, NvFOpen, OS_GamepadTouchpad, OS_ConvertUTF16toUTF8,
 //   ButtonContainer<100>::Update, findDataMatch, NVEventGetNextEvent, nvGetSystemCapabilities.
