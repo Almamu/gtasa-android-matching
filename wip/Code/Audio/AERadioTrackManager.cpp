@@ -1,16 +1,18 @@
-// Work in progress: every function is drafted and the unit's .text order is the original's; 37 of the 42 match.
+// Work in progress: every function is drafted and the unit's .text order is the original's; 38 of the 42 match.
 // Left:
 // - The original's size, block layout or registers only: Service (the PlayTime == -8 test's blocks are laid out the
-//   other way round, and its jump tables follow), Reset (the history pointers' registers, two strd scheduled around a
-//   GOT load) and DisplayRadioStationName (one vadd's operands swapped; writing the sum the other way round doesn't
-//   change it, so InstCombine sees something else there).
+//   other way round, and its jump tables follow) and Reset (the history pointers' registers, two strd scheduled
+//   around a GOT load).
 // - TrackRadioStation: 1432 bytes against 1436; the shared "return false" block sits after the hours test in the
-//   original and after the last elapsed-time test in ours.
+//   original and after the last elapsed-time test in ours. The line table puts the 160000 test on an `else if(` line
+//   (column 10) with the RS_MP3 test inside it at depth 2; writing it as `else if (> ...) return false; else {...}`
+//   or `else if (<= ...) {...} else return false;` didn't move the block.
 // - CheckForStationRetune: 540 against 532. Everything else lines up; the script/next/last retune blocks differ. The
 //   original keeps each block's stores in source order (Previous, Pending, then DisplayNewStationName, LastRetuneTime,
 //   RetuneStartedThisFrame) and tail-merges the last three across all three blocks (line 0) and the Pending store
 //   across next/last; ours schedules the DisplayNewStationName store first, so less is merged. IR-level sinking
 //   (SimplifyCFG) doesn't apply: it needs at most one conditional predecessor, and the outer if adds more.
+//   IsVehicleRadioActive is defined at the file's line 3421 (the line table of the inlined copy).
 #include "AERadioTrackManager.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -866,7 +868,7 @@ void CAERadioTrackManager::DisplayRadioStationName()
                     CFont::SetColor(HudColour.GetRGBA(7));
                 CFont::PrintString(
                     IsWideAspect() ? 100.0f : 0.0f,
-                    CMaths::Min(RsGlobal.screenHeight / -448.0f * 20.0f + RsGlobal.screenHeight,
+                    CMaths::Min(RsGlobal.screenHeight - RsGlobal.screenHeight / 448.0f * 20.0f,
                                 RsGlobal.screenHeight - RsGlobal.screenHeight * 0.0f - CFont::GetHeight(false)),
                     pName);
                 CFont::RenderFontBuffer();
