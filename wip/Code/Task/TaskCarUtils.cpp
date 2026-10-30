@@ -211,7 +211,7 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle, const int iD
     float Length, ZCeiling, ZFloor;
     bool bReturnValue = false;
 
-    if (vehicle.UsesTandemSeating())
+    if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         if (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR)
             vecLocalSeatPosition = pModelInfo->GetBackSeatPosn();
@@ -454,7 +454,8 @@ bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle, 
 
     if (IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RF, pvecJackingPassengerDoor))
     {
-        if (vehicle.pPassengers[0] && !vehicle.UsesTandemSeating())
+        if (vehicle.pPassengers[0] &&
+            !(vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
         {
             if (CPedGroups::AreInSameGroup(vehicle.pPassengers[0], &ped) ||
                 vehicle.pPassengers[0]->m_nPedFlags.bDontDragMeOutCar || vehicle.GetVehicleCreatedBy() == 2)
@@ -491,7 +492,7 @@ bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle, 
 
 int CCarEnterExit::ComputeDoorFlag(const CVehicle &vehicle, const int iDoor, const bool bSettingFlags)
 {
-    if (bSettingFlags && vehicle.UsesTandemSeating())
+    if (bSettingFlags && (vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         switch (iDoor)
         {
@@ -528,7 +529,7 @@ int CCarEnterExit::ComputeDoorFlag(const CVehicle &vehicle, const int iDoor, con
 
 int CCarEnterExit::ComputeOppositeDoorFlag(const CVehicle &vehicle, const int iDoor, const bool bSettingFlags)
 {
-    if (bSettingFlags && vehicle.UsesTandemSeating())
+    if (bSettingFlags && (vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         switch (iDoor)
         {
@@ -566,7 +567,7 @@ int CCarEnterExit::ComputeOppositeDoorFlag(const CVehicle &vehicle, const int iD
 bool CCarEnterExit::IsDriverDoorFlag(const CVehicle &vehicle, const uint8 flag, const bool bSettingFlags)
 {
     bool bIsDriverDoor = false;
-    if (bSettingFlags && vehicle.UsesTandemSeating())
+    if (bSettingFlags && (vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         if (flag == 5)
             bIsDriverDoor = true;
@@ -591,7 +592,7 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
 
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(vehicle.GetModelIndex());
 
-    if (vehicle.UsesTandemSeating())
+    if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         if (iDoor == CAR_WINDSCREEN)
         {
@@ -786,7 +787,7 @@ bool CCarEnterExit::IsCarQuickJackPossible(const CVehicle &vehicle, const int iD
 
 bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle, const int iDoor, const CPed &ped)
 {
-    if (vehicle.UsesTandemSeating())
+    if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         switch (iDoor)
         {
@@ -842,7 +843,7 @@ CPed *CCarEnterExit::ComputeQuickJackedPed(const CVehicle &vehicle, const int iD
 CPed *CCarEnterExit::ComputeSlowJackedPed(const CVehicle &vehicle, const int iDoor)
 {
     CPed *pJackedPed = NULL;
-    if (vehicle.UsesTandemSeating())
+    if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         switch (iDoor)
         {
@@ -987,7 +988,7 @@ int CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(const CVehicle &vehicle, 
 
 int CCarEnterExit::ComputePassengerIndexFromCarDoor(const CVehicle &vehicle, const int iDoor)
 {
-    if (vehicle.UsesTandemSeating())
+    if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE || vehicle.UsesTandemSeating()))
     {
         switch (iDoor)
         {
@@ -1799,7 +1800,7 @@ void CCarEnterExit::QuitEnteringCar(CPed *pPed, CVehicle *pVehicle, const int iT
     if (pVehicle->m_nNumGettingIn)
         pVehicle->m_nNumGettingIn--;
 
-    if (pVehicle->UsesTandemSeating())
+    if ((pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE || pVehicle->UsesTandemSeating()))
     {
         if (iTargetDoor == CAR_DOOR_RF || iTargetDoor == CAR_DOOR_LF)
             pVehicle->ClearGettingInFlags(5);
