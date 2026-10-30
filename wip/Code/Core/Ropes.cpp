@@ -1,18 +1,22 @@
-// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5420 bytes, the original
-// 5468. Its calls come in the original's order; what differs:
-// - the heli winch's Min(m_fWinchHeight, 0.84f) block: the original places it in the middle of the crane-control
-//   code (reached by short branches), ours at the end of the function (22 bytes, with the long branches);
-// - RopeBaseSpeed: the original loads it into registers before Diff.Normalise() (s30/s23/s28) and reads it again
-//   from its stack slot for the +=; ours only loads it after the call (26 bytes). Moving the -= above Diff, or
-//   assigning GetSpeed's result into a declared RopeBaseSpeed, changes register allocation everywhere and doesn't
-//   bring that part closer;
-// - the original's vehicle pickup block follows the vehicle loop, ours sits at the end (same size);
-// - the prologue loads CTimer::ms_fTimeStep before TheCamera (swapping the DampingFactor and DistToCam statements
-//   doesn't change that).
-// The crane test, (RopeType == 4 || 5 || 7 || 6) && fMoveDistance > 0, comes out as the original's bit test
-// (1 << RopeType & 0xb0) plus a separate RopeType == 6. On the ped path GapZ reads CarriedObjectCoors, which nothing
-// sets there: the original reads whatever register it was given.
+// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5428 bytes, the original
+// 5468 (tools/idiff.py ratio 0.848). Everything up to the weight code matches but for register numbers; what differs
+// is register allocation from there on, which also moves blocks in the pickup code:
+// - the original keeps &m_pWinchCarriedObject in r8 (spilled to sp+0x74 for the pickup code), ours in r4;
+// - the original keeps the vehicle pointer offset 0xfffff5fa (hoisted to the pickup switch, ours too, at the IR level)
+//   in ip across the ped loop (copied to r8 around IsPlayer) and four object flags in registers or spill slots; ours
+//   rematerialises the constant and keeps one flag fewer, so its vehicle loop exit falls straight into the objects
+//   test and the vehicle pickup block lands among the object pickup blocks (the original's follows the vehicle loop);
+// - the ped test reloads m_pWinchCarriedObject in the original; ours reuses the value loaded for the carried-object
+//   test (load forwarded by GVN), so something between the two must differ in the source.
+// From the DWARF and not reproduced in code: static locals RelHookWeightHook and RelHookWeightCar (lines 653-654, no
+// location; probably the 0.06 and the car formula's constants). On the ped path GapZ reads CarriedObjectCoors,
+// which nothing sets there: the original reads whatever register it was given.
 // Wip sweep 1: the winch clamp as an if (no closer: the original uses vmin, so Min is right).
+// Sweep 2: the RopeType 1..7 test around the controls and pickup code (line 556, the original's early range check),
+// while (i--) pool loops, the -= of RopeBaseSpeed before Diff, DampingFactor's initialiser, the unused DWARF locals,
+// bCheckController and the Orientation countdown, all from the line table and the DWARF (0.736 -> 0.848). No closer:
+// the vehicle and object loops as one if instead of continues, i = 0 instead of break, the ped test's operand order,
+// case 5 dropped or a default added to the pickup switch.
 #include "ropes.h"
 #include "Camera.h"
 #include "General.h"
@@ -352,14 +356,13 @@ void CRope::Update()
 {
     Int32 Point;
     CVector OldCoors;
-    float DampingFactor;
+    float DampingFactor = CMaths::Pow(0.8f, CTimer::GetTimeStep());
     CPhysical *pWeightPhys;
     float fMoveDistance, RelHookWeight, GapZ;
     CVector NewWeightCoors, CarriedObjectCoors, RoofCoors;
+    CVector EndOfRopeCoors, EndOfRopeSpeed, EndOfRopeCoorsLittleHigher, ObjUp;
     Int32 i;
-    CVector EndOfRopeCoors;
 
-    DampingFactor = CMaths::Pow(0.8f, CTimer::GetTimeStep());
     float DistToCam = (TheCamera.GetPosition() - aCoors[0]).Magnitude2D();
     if (DistToCam < 200.0f)
     {
@@ -392,246 +395,233 @@ void CRope::Update()
             aSpeeds[Point] = (aCoors[Point] - OldCoors) / CTimer::GetTimeStep();
         }
 
-        if (DoControlsApply())
+        if (RopeType == 1 || RopeType == 2 || RopeType == 3 || RopeType == 4 || RopeType == 5 || RopeType == 6 ||
+            RopeType == 7)
         {
-            if (RopeType == 1 || RopeType == 2 || RopeType == 3)
+            if (DoControlsApply())
             {
-                int16 PadPosition = CPad::GetPad(0)->GetCarGunUpDown(false, NULL, 2500.0f, false);
-                if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI)
+                if (RopeType == 1 || RopeType == 2 || RopeType == 3)
                 {
-                    if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_HELICOPTER_MAGNET_UP, NULL, 1))
-                        PadPosition = -128;
-                    if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_HELICOPTER_MAGNET_DOWN, NULL, 1))
-                        PadPosition = 128;
-                }
-                if ((PadPosition < 0 && CTheScripts::bEnableCraneRaise) ||
-                    (PadPosition > 0 && CTheScripts::bEnableCraneLower))
-                    m_fWinchHeight += CTimer::GetTimeStep() * PadPosition * -0.00001f;
-                m_fWinchHeight = CMaths::Min(m_fWinchHeight, 0.84f);
-            }
-            else
-            {
-                if (CTheScripts::bEnableCraneRaise)
-                {
-                    if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_CRANE_UP, NULL, 1) == true)
-                        fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
-                    else
-                        fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonSquare() * 0.00001f;
-                    if ((RopeType == 4 || RopeType == 5 || RopeType == 7 || RopeType == 6) && fMoveDistance > 0.0f)
+                    int16 PadPosition = CPad::GetPad(0)->GetCarGunUpDown(false, NULL, 2500.0f, false);
+                    if (FindPlayerVehicle(-1, false) &&
+                        FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI)
                     {
-                        if (m_fWinchHeight + fMoveDistance < 0.9f)
-                            AudioEngine.ReportMissionAudioEvent(104, pConnectedTo, 0.0f, 1.0f);
+                        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_HELICOPTER_MAGNET_UP, NULL, 1))
+                            PadPosition = -128;
+                        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_HELICOPTER_MAGNET_DOWN, NULL, 1))
+                            PadPosition = 128;
                     }
-                    m_fWinchHeight += fMoveDistance;
-                }
-                if (CTheScripts::bEnableCraneLower)
-                {
-                    if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_CRANE_DOWN, NULL, 1) == true)
-                        fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
-                    else
-                        fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonCross() * 0.00001f;
-                    if ((RopeType == 4 || RopeType == 5 || RopeType == 7 || RopeType == 6) && fMoveDistance > 0.0f)
-                    {
-                        if (m_fWinchHeight - fMoveDistance > 0.01f)
-                            AudioEngine.ReportMissionAudioEvent(104, pConnectedTo, 0.0f, 1.0f);
-                    }
-                    m_fWinchHeight -= fMoveDistance;
-                }
-            }
-        }
-        m_fWinchHeight = CMaths::Min(CMaths::Max(m_fWinchHeight, 0.01f), 0.9f);
-
-        if (m_pWinchCarriedObject)
-        {
-            pWeightPhys = m_pWinchCarriedObject;
-            float LoadMass = pWeightPhys->GetMass();
-            if (pWeightPhys->GetModelIndex() == 428)
-                RelHookWeight = CMaths::Min(0.14125f, 0.5f);
-            else
-                RelHookWeight = CMaths::Min(LoadMass * 0.000108333326f + 0.06f, 0.5f);
-            pWeightPhys->m_nNoOfStaticFrames = 0;
-        }
-        else
-        {
-            pWeightPhys = m_pWinchHookObject;
-            m_pWinchHookObject->SetUsesCollision(true);
-            RelHookWeight = 0.06f;
-        }
-
-        if (pWeightPhys)
-        {
-            if (UpdateWeightInRope(pWeightPhys->GetPosition(), RelHookWeight, &NewWeightCoors) == true)
-            {
-                pWeightPhys->SetPosition(NewWeightCoors);
-                CVector WeightSpeed = pWeightPhys->GetMoveSpeed();
-                CVector OffsetOfRope = aCoors[0] - pConnectedTo->GetPosition();
-                CVector RopeBaseSpeed = pConnectedTo->GetSpeed(OffsetOfRope);
-                if (RopeType == 4 || RopeType == 5 || RopeType == 6 || RopeType == 7)
-                    RopeBaseSpeed = CVector(0.0f, 0.0f, 0.0f);
-                CVector Diff = pWeightPhys->GetPosition() - aCoors[0];
-                Diff.Normalise();
-                WeightSpeed -= RopeBaseSpeed;
-                float DotPr = DotProduct(WeightSpeed, Diff);
-                if (DotPr > 0.0f)
-                    WeightSpeed -= DotPr * Diff;
-                WeightSpeed += RopeBaseSpeed;
-                CVector SpeedChange = WeightSpeed - pWeightPhys->GetMoveSpeed();
-                pWeightPhys->SetMoveSpeed(pWeightPhys->GetMoveSpeed() + SpeedChange * (1.0f - RelHookWeight));
-                pConnectedTo->SetMoveSpeed(pConnectedTo->GetMoveSpeed() - SpeedChange * RelHookWeight);
-                if (m_pWinchCarriedObject)
-                {
-                    CMatrix OriginalMatrix(pWeightPhys->GetMatrix());
-                    pWeightPhys->GetMatrix().ForceUpVector(-Diff);
-                    CMatrix NewMatrix(pWeightPhys->GetMatrix());
-                    pWeightPhys->GetMatrix().GetRight().x =
-                        NewMatrix.GetRight().x * 0.1f + OriginalMatrix.GetRight().x * 0.9f;
-                    pWeightPhys->GetMatrix().GetRight().y =
-                        NewMatrix.GetRight().y * 0.1f + OriginalMatrix.GetRight().y * 0.9f;
-                    pWeightPhys->GetMatrix().GetRight().z =
-                        NewMatrix.GetRight().z * 0.1f + OriginalMatrix.GetRight().z * 0.9f;
-                    pWeightPhys->GetMatrix().GetForward().x =
-                        NewMatrix.GetForward().x * 0.1f + OriginalMatrix.GetForward().x * 0.9f;
-                    pWeightPhys->GetMatrix().GetForward().y =
-                        NewMatrix.GetForward().y * 0.1f + OriginalMatrix.GetForward().y * 0.9f;
-                    pWeightPhys->GetMatrix().GetForward().z =
-                        NewMatrix.GetForward().z * 0.1f + OriginalMatrix.GetForward().z * 0.9f;
-                    pWeightPhys->GetMatrix().GetUp().x = NewMatrix.GetUp().x * 0.1f + OriginalMatrix.GetUp().x * 0.9f;
-                    pWeightPhys->GetMatrix().GetUp().y = NewMatrix.GetUp().y * 0.1f + OriginalMatrix.GetUp().y * 0.9f;
-                    pWeightPhys->GetMatrix().GetUp().z = NewMatrix.GetUp().z * 0.1f + OriginalMatrix.GetUp().z * 0.9f;
+                    if ((PadPosition < 0 && CTheScripts::bEnableCraneRaise) ||
+                        (PadPosition > 0 && CTheScripts::bEnableCraneLower))
+                        m_fWinchHeight += CTimer::GetTimeStep() * PadPosition * -0.00001f;
+                    m_fWinchHeight = CMaths::Min(m_fWinchHeight, 0.84f);
                 }
                 else
-                    pWeightPhys->GetMatrix().ForceUpVector(-Diff);
-            }
-        }
-
-        if (m_pWinchCarriedObject)
-        {
-            m_pWinchHookObject->GetMatrix() = m_pWinchCarriedObject->GetMatrix();
-            m_pWinchHookObject->SetMoveSpeed(m_pWinchCarriedObject->GetMoveSpeed());
-            m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
-                                            CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(m_pWinchCarriedObject)));
-        }
-
-        EndOfRopeCoors = aCoors[31];
-
-        if (m_pWinchCarriedObject)
-        {
-            if (DoControlsApply() && CTheScripts::bEnableCraneRelease && CPad::GetPad(0)->CraneReleaseJustDown())
-                ReleasePickedUpObject();
-            if (m_pWinchCarriedObject && m_pWinchCarriedObject->m_nPhysicalFlags.bRenderScorched)
-                ReleasePickedUpObject();
-            if (m_pWinchCarriedObject && m_pWinchCarriedObject->GetIsTypeVehicle())
-            {
-                CVehicle *pCarriedVehicle = (CVehicle *)m_pWinchCarriedObject;
-                if (pCarriedVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && pCarriedVehicle->pDriver)
-                    ReleasePickedUpObject();
-            }
-        }
-        else if (m_WinchDisabled)
-            m_WinchDisabled--;
-        else
-        {
-            bool bPickUpCars = false;
-            bool bPickUpRCTiger = false;
-            bool bPickUpPeds = false;
-            bool bPickUpObjects1 = false;
-            bool bPickUpObjects2 = false;
-            bool bPickUpObjects3 = false;
-            bool bPickUpObjects4 = false;
-            bool bPickUpObjects5 = false;
-            bool bPickUpObjects6 = false;
-            bool bPickUpObjects7 = false;
-
-            switch (RopeType)
-            {
-            case 1:
-                bPickUpCars = true;
-                break;
-            case 2:
-                bPickUpPeds = true;
-                break;
-            case 3:
-                bPickUpCars = true;
-                bPickUpRCTiger = true;
-                bPickUpObjects4 = true;
-                break;
-            case 4:
-                bPickUpCars = true;
-                bPickUpObjects1 = true;
-                break;
-            case 5:
-                break;
-            case 6:
-                bPickUpCars = true;
-                bPickUpObjects3 = true;
-                break;
-            case 7:
-                bPickUpObjects2 = true;
-                break;
-            }
-
-            if (bPickUpCars)
-            {
-                CVehiclePool &VehPool = CPools::GetVehiclePool();
-                for (i = VehPool.GetSize() - 1; i >= 0; i--)
                 {
-                    CVehicle *pVehicle = VehPool.GetSlot(i);
-                    if (!pVehicle)
-                        continue;
-                    if (!(pVehicle->GetVehicleType() < VEHICLE_TYPE_QUADBIKE ||
-                          (pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && !pVehicle->pDriver) ||
-                          pVehicle->GetModelIndex() == 539 || pVehicle->GetModelIndex() == 473))
-                        continue;
-                    if (pVehicle->m_nPhysicalFlags.bRenderScorched || !pVehicle->m_nVehicleFlags.bWinchCanPickMeUp)
-                        continue;
-                    if (bPickUpRCTiger && pVehicle->GetModelIndex() != 564)
-                        continue;
-                    if (pVehicle->WinchType)
-                        continue;
-                    CarriedObjectCoors =
-                        pVehicle->GetMatrix() * CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle));
-                    float Dist = (CarriedObjectCoors - EndOfRopeCoors).Magnitude();
-                    if (Dist < 2.5f)
+                    bool bCheckController = true;
+                    if (CTheScripts::bEnableCraneRaise)
                     {
-                        m_pWinchCarriedObject = pVehicle;
-                        m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
-                        m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = true;
-                        if (pVehicle->GetStatus() == STATUS_SIMPLE)
-                            pVehicle->SetStatus(STATUS_PHYSICS);
-                        m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
-                                                        CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle)));
-                        m_pWinchHookObject->SetUsesCollision(false);
-                        GapZ = EndOfRopeCoors.z - CarriedObjectCoors.z;
-                        if (GapZ > 0.0f)
+                        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_CRANE_UP, NULL, 1) == true)
                         {
-                            m_fWinchHeight -= GapZ / m_RopeLength;
-                            m_fWinchHeight -= m_SegmentLength / m_RopeLength;
-                            m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                            fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
+                            bCheckController = false;
                         }
-                        break;
+                        if (bCheckController)
+                            fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonSquare() * 0.00001f;
+                        if ((RopeType == 4 || RopeType == 5 || RopeType == 7 || RopeType == 6) && fMoveDistance > 0.0f)
+                        {
+                            if (m_fWinchHeight + fMoveDistance < 0.9f)
+                                AudioEngine.ReportMissionAudioEvent(104, pConnectedTo, 0.0f, 1.0f);
+                        }
+                        m_fWinchHeight += fMoveDistance;
+                    }
+                    if (CTheScripts::bEnableCraneLower)
+                    {
+                        bCheckController = true;
+                        if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_CRANE_DOWN, NULL, 1) == true)
+                        {
+                            fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
+                            bCheckController = false;
+                        }
+                        if (bCheckController)
+                            fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonCross() * 0.00001f;
+                        if ((RopeType == 4 || RopeType == 5 || RopeType == 7 || RopeType == 6) && fMoveDistance > 0.0f)
+                        {
+                            if (m_fWinchHeight - fMoveDistance > 0.01f)
+                                AudioEngine.ReportMissionAudioEvent(104, pConnectedTo, 0.0f, 1.0f);
+                        }
+                        m_fWinchHeight -= fMoveDistance;
                     }
                 }
             }
+            m_fWinchHeight = CMaths::Min(CMaths::Max(m_fWinchHeight, 0.01f), 0.9f);
 
-            if (bPickUpPeds && !m_pWinchCarriedObject)
+            if (m_pWinchCarriedObject)
             {
-                CPedPool &PedPool = CPools::GetPedPool();
-                for (i = PedPool.GetSize() - 1; i >= 0; i--)
+                pWeightPhys = m_pWinchCarriedObject;
+                float LoadMass = pWeightPhys->GetMass();
+                if (pWeightPhys->GetModelIndex() == 428)
+                    RelHookWeight = CMaths::Min(0.14125f, 0.5f);
+                else
+                    RelHookWeight = CMaths::Min(LoadMass * 0.000108333326f + 0.06f, 0.5f);
+                pWeightPhys->m_nNoOfStaticFrames = 0;
+            }
+            else
+            {
+                pWeightPhys = m_pWinchHookObject;
+                m_pWinchHookObject->SetUsesCollision(true);
+                RelHookWeight = 0.06f;
+            }
+
+            if (pWeightPhys)
+            {
+                if (UpdateWeightInRope(pWeightPhys->GetPosition(), RelHookWeight, &NewWeightCoors) == true)
                 {
-                    CPed *pPed = PedPool.GetSlot(i);
-                    if (pPed && pPed->GetPedState() != PED_DEAD && !pPed->IsPlayer() && !pPed->m_nPedFlags.bInVehicle)
+                    pWeightPhys->SetPosition(NewWeightCoors);
+                    CVector WeightSpeed = pWeightPhys->GetMoveSpeed();
+                    CVector OffsetOfRope = aCoors[0] - pConnectedTo->GetPosition();
+                    CVector RopeBaseSpeed = pConnectedTo->GetSpeed(OffsetOfRope);
+                    if (RopeType == 4 || RopeType == 5 || RopeType == 6 || RopeType == 7)
+                        RopeBaseSpeed = CVector(0.0f, 0.0f, 0.0f);
+                    WeightSpeed -= RopeBaseSpeed;
+                    CVector Diff = pWeightPhys->GetPosition() - aCoors[0];
+                    Diff.Normalise();
+                    float DotPr = DotProduct(WeightSpeed, Diff);
+                    if (DotPr > 0.0f)
+                        WeightSpeed -= DotPr * Diff;
+                    WeightSpeed += RopeBaseSpeed;
+                    CVector SpeedChange = WeightSpeed - pWeightPhys->GetMoveSpeed();
+                    pWeightPhys->SetMoveSpeed(pWeightPhys->GetMoveSpeed() + SpeedChange * (1.0f - RelHookWeight));
+                    pConnectedTo->SetMoveSpeed(pConnectedTo->GetMoveSpeed() - SpeedChange * RelHookWeight);
+                    if (m_pWinchCarriedObject)
                     {
-                        CVector PickUpCoors = pPed->GetPosition();
-                        float Dist = (PickUpCoors - EndOfRopeCoors).Magnitude();
+                        CMatrix OriginalMatrix(pWeightPhys->GetMatrix());
+                        pWeightPhys->GetMatrix().ForceUpVector(-Diff);
+                        CMatrix NewMatrix(pWeightPhys->GetMatrix());
+                        pWeightPhys->GetMatrix().GetRight().x =
+                            NewMatrix.GetRight().x * 0.1f + OriginalMatrix.GetRight().x * 0.9f;
+                        pWeightPhys->GetMatrix().GetRight().y =
+                            NewMatrix.GetRight().y * 0.1f + OriginalMatrix.GetRight().y * 0.9f;
+                        pWeightPhys->GetMatrix().GetRight().z =
+                            NewMatrix.GetRight().z * 0.1f + OriginalMatrix.GetRight().z * 0.9f;
+                        pWeightPhys->GetMatrix().GetForward().x =
+                            NewMatrix.GetForward().x * 0.1f + OriginalMatrix.GetForward().x * 0.9f;
+                        pWeightPhys->GetMatrix().GetForward().y =
+                            NewMatrix.GetForward().y * 0.1f + OriginalMatrix.GetForward().y * 0.9f;
+                        pWeightPhys->GetMatrix().GetForward().z =
+                            NewMatrix.GetForward().z * 0.1f + OriginalMatrix.GetForward().z * 0.9f;
+                        pWeightPhys->GetMatrix().GetUp().x =
+                            NewMatrix.GetUp().x * 0.1f + OriginalMatrix.GetUp().x * 0.9f;
+                        pWeightPhys->GetMatrix().GetUp().y =
+                            NewMatrix.GetUp().y * 0.1f + OriginalMatrix.GetUp().y * 0.9f;
+                        pWeightPhys->GetMatrix().GetUp().z =
+                            NewMatrix.GetUp().z * 0.1f + OriginalMatrix.GetUp().z * 0.9f;
+                    }
+                    else
+                        pWeightPhys->GetMatrix().ForceUpVector(-Diff);
+                }
+            }
+
+            if (m_pWinchCarriedObject)
+            {
+                m_pWinchHookObject->GetMatrix() = m_pWinchCarriedObject->GetMatrix();
+                m_pWinchHookObject->SetMoveSpeed(m_pWinchCarriedObject->GetMoveSpeed());
+                m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
+                                                CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(m_pWinchCarriedObject)));
+            }
+
+            EndOfRopeCoors = aCoors[31];
+
+            if (m_pWinchCarriedObject)
+            {
+                if (DoControlsApply() && CTheScripts::bEnableCraneRelease && CPad::GetPad(0)->CraneReleaseJustDown())
+                    ReleasePickedUpObject();
+                if (m_pWinchCarriedObject && m_pWinchCarriedObject->m_nPhysicalFlags.bRenderScorched)
+                    ReleasePickedUpObject();
+                if (m_pWinchCarriedObject && m_pWinchCarriedObject->GetIsTypeVehicle())
+                {
+                    CVehicle *pCarriedVehicle = (CVehicle *)m_pWinchCarriedObject;
+                    if (pCarriedVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && pCarriedVehicle->pDriver)
+                        ReleasePickedUpObject();
+                }
+            }
+            else if (m_WinchDisabled)
+                m_WinchDisabled--;
+            else
+            {
+                bool bPickUpCars = false;
+                bool bPickUpRCTiger = false;
+                bool bPickUpPeds = false;
+                bool bPickUpObjects1 = false;
+                bool bPickUpObjects2 = false;
+                bool bPickUpObjects3 = false;
+                bool bPickUpObjects4 = false;
+                bool bPickUpObjects5 = false;
+                bool bPickUpObjects6 = false;
+                bool bPickUpObjects7 = false;
+
+                switch (RopeType)
+                {
+                case 1:
+                    bPickUpCars = true;
+                    break;
+                case 2:
+                    bPickUpPeds = true;
+                    break;
+                case 3:
+                    bPickUpCars = true;
+                    bPickUpRCTiger = true;
+                    bPickUpObjects4 = true;
+                    break;
+                case 4:
+                    bPickUpCars = true;
+                    bPickUpObjects1 = true;
+                    break;
+                case 5:
+                    break;
+                case 6:
+                    bPickUpCars = true;
+                    bPickUpObjects3 = true;
+                    break;
+                case 7:
+                    bPickUpObjects2 = true;
+                    break;
+                }
+
+                if (bPickUpCars)
+                {
+                    CVehiclePool &VehPool = CPools::GetVehiclePool();
+                    CVehicle *pVehicle;
+                    i = VehPool.GetSize();
+                    while (i--)
+                    {
+                        pVehicle = VehPool.GetSlot(i);
+                        if (!pVehicle)
+                            continue;
+                        if (!(pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR ||
+                              pVehicle->GetVehicleType() == VEHICLE_TYPE_MONSTERTRUCK ||
+                              (pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE && !pVehicle->pDriver) ||
+                              pVehicle->GetModelIndex() == 539 || pVehicle->GetModelIndex() == 473))
+                            continue;
+                        if (pVehicle->m_nPhysicalFlags.bRenderScorched || !pVehicle->m_nVehicleFlags.bWinchCanPickMeUp)
+                            continue;
+                        if (bPickUpRCTiger && pVehicle->GetModelIndex() != 564)
+                            continue;
+                        if (pVehicle->WinchType)
+                            continue;
+                        CarriedObjectCoors =
+                            pVehicle->GetMatrix() * CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle));
+                        float Dist = (CarriedObjectCoors - EndOfRopeCoors).Magnitude();
                         if (Dist < 2.5f)
                         {
-                            m_pWinchCarriedObject = pPed;
+                            m_pWinchCarriedObject = pVehicle;
                             m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
                             m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = true;
+                            if (pVehicle->GetStatus() == STATUS_SIMPLE)
+                                pVehicle->SetStatus(STATUS_PHYSICS);
                             m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
-                                                            CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pPed)));
+                                                            CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle)));
                             m_pWinchHookObject->SetUsesCollision(false);
-                            // the original's GapZ reads CarriedObjectCoors, which nothing sets on this path
                             GapZ = EndOfRopeCoors.z - CarriedObjectCoors.z;
                             if (GapZ > 0.0f)
                             {
@@ -643,95 +633,136 @@ void CRope::Update()
                         }
                     }
                 }
-            }
 
-            if ((bPickUpObjects1 || bPickUpObjects2 || bPickUpObjects3 || bPickUpObjects4 || bPickUpObjects5 ||
-                 bPickUpObjects6 || bPickUpObjects7) &&
-                !m_pWinchCarriedObject)
-            {
-                CObjectPool &ObjectPool = CPools::GetObjectPool();
-                for (i = ObjectPool.GetSize() - 1; i >= 0; i--)
+                if (bPickUpPeds && !m_pWinchCarriedObject)
                 {
-                    CObject *pObject = ObjectPool.GetSlot(i);
-                    if (!pObject || !pObject->m_nObjectFlags.bWinchCanPickMeUp)
-                        continue;
-                    if ((bPickUpObjects1 && (pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE1 ||
-                                             pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE2 ||
-                                             pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE3 ||
-                                             pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE4 ||
-                                             pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE5)) ||
-                        (bPickUpObjects2 && pObject->GetModelIndex() == MI_OBJECTFORBUILDINGSITECRANE1) ||
-                        (bPickUpObjects3 &&
-                         (pObject->GetModelIndex() == MI_QUARY_ROCK1 || pObject->GetModelIndex() == MI_QUARY_ROCK2 ||
-                          pObject->GetModelIndex() == MI_QUARY_ROCK3 || pObject->GetModelIndex() == MI_DEAD_TIED_COP) &&
-                         !pObject->m_pAttachToEntity) ||
-                        (bPickUpObjects4 &&
-                         (pObject->GetModelIndex() == MI_WONG_DISH || pObject->GetModelIndex() == MI_KMB_ROCK ||
-                          pObject->GetModelIndex() == MI_KMB_PLANK || pObject->GetModelIndex() == MI_KMB_BOMB)))
+                    CPedPool &PedPool = CPools::GetPedPool();
+                    CPed *pPed;
+                    i = PedPool.GetSize();
+                    while (i--)
                     {
-                        RoofCoors = pObject->GetMatrix() * CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pObject));
-                        Int32 Orientation = 0;
-                        if (pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE1 ||
-                            pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE2 ||
-                            pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE3 ||
-                            pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE5)
+                        pPed = PedPool.GetSlot(i);
+                        if (pPed && pPed->GetPedState() != PED_DEAD && !pPed->IsPlayer() &&
+                            !pPed->m_nPedFlags.bInVehicle)
                         {
-                            CVector RoofCoors2 =
-                                pObject->GetMatrix() * CVector(0.0f, 0.0f, -CRopes::FindPickUpHeight(pObject));
-                            if (RoofCoors2.z > RoofCoors.z)
+                            CVector PickUpCoors = pPed->GetPosition();
+                            float Dist = (PickUpCoors - EndOfRopeCoors).Magnitude();
+                            if (Dist < 2.5f)
                             {
-                                RoofCoors = RoofCoors2;
-                                Orientation = 2;
-                            }
-                            RoofCoors2 = pObject->GetMatrix() * CVector(CRopes::FindPickUpHeight(pObject), 0.0f, 0.0f);
-                            if (RoofCoors2.z > RoofCoors.z)
-                            {
-                                RoofCoors = RoofCoors2;
-                                Orientation = 3;
-                            }
-                            RoofCoors2 = pObject->GetMatrix() * CVector(-CRopes::FindPickUpHeight(pObject), 0.0f, 0.0f);
-                            if (RoofCoors2.z > RoofCoors.z)
-                            {
-                                RoofCoors = RoofCoors2;
-                                Orientation = 1;
+                                m_pWinchCarriedObject = pPed;
+                                m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
+                                m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = true;
+                                m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
+                                                                CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pPed)));
+                                m_pWinchHookObject->SetUsesCollision(false);
+                                // the original's GapZ reads CarriedObjectCoors, which nothing sets on this path
+                                GapZ = EndOfRopeCoors.z - CarriedObjectCoors.z;
+                                if (GapZ > 0.0f)
+                                {
+                                    m_fWinchHeight -= GapZ / m_RopeLength;
+                                    m_fWinchHeight -= m_SegmentLength / m_RopeLength;
+                                    m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                                }
+                                break;
                             }
                         }
-                        float Dist = (RoofCoors - EndOfRopeCoors).Magnitude();
-                        if (Dist < 2.5f)
+                    }
+                }
+
+                if ((bPickUpObjects1 || bPickUpObjects2 || bPickUpObjects3 || bPickUpObjects4 || bPickUpObjects5 ||
+                     bPickUpObjects6 || bPickUpObjects7) &&
+                    !m_pWinchCarriedObject)
+                {
+                    CObjectPool &ObjectPool = CPools::GetObjectPool();
+                    CObject *pObject;
+                    i = ObjectPool.GetSize();
+                    while (i--)
+                    {
+                        pObject = ObjectPool.GetSlot(i);
+                        if (!pObject || !pObject->m_nObjectFlags.bWinchCanPickMeUp)
+                            continue;
+                        if ((bPickUpObjects1 && (pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE1 ||
+                                                 pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE2 ||
+                                                 pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE3 ||
+                                                 pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE4 ||
+                                                 pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE5)) ||
+                            (bPickUpObjects2 && pObject->GetModelIndex() == MI_OBJECTFORBUILDINGSITECRANE1) ||
+                            (bPickUpObjects3 &&
+                             (pObject->GetModelIndex() == MI_QUARY_ROCK1 ||
+                              pObject->GetModelIndex() == MI_QUARY_ROCK2 ||
+                              pObject->GetModelIndex() == MI_QUARY_ROCK3 ||
+                              pObject->GetModelIndex() == MI_DEAD_TIED_COP) &&
+                             !pObject->m_pAttachToEntity) ||
+                            (bPickUpObjects4 &&
+                             (pObject->GetModelIndex() == MI_WONG_DISH || pObject->GetModelIndex() == MI_KMB_ROCK ||
+                              pObject->GetModelIndex() == MI_KMB_PLANK || pObject->GetModelIndex() == MI_KMB_BOMB)))
                         {
-                            m_pWinchCarriedObject = pObject;
-                            m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
-                            m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = true;
-                            m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
-                                                            CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pObject)));
-                            m_pWinchHookObject->SetUsesCollision(false);
-                            if (m_pWinchCarriedObject->GetIsStatic())
+                            RoofCoors = pObject->GetMatrix() * CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pObject));
+                            Int32 Orientation = 0;
+                            if (pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE1 ||
+                                pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE2 ||
+                                pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE3 ||
+                                pObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE5)
                             {
-                                m_pWinchCarriedObject->SetIsStatic(false);
-                                m_pWinchCarriedObject->AddToMovingList();
+                                CVector RoofCoors2 =
+                                    pObject->GetMatrix() * CVector(0.0f, 0.0f, -CRopes::FindPickUpHeight(pObject));
+                                if (RoofCoors2.z > RoofCoors.z)
+                                {
+                                    RoofCoors = RoofCoors2;
+                                    Orientation = 2;
+                                }
+                                RoofCoors2 =
+                                    pObject->GetMatrix() * CVector(CRopes::FindPickUpHeight(pObject), 0.0f, 0.0f);
+                                if (RoofCoors2.z > RoofCoors.z)
+                                {
+                                    RoofCoors = RoofCoors2;
+                                    Orientation = 3;
+                                }
+                                RoofCoors2 =
+                                    pObject->GetMatrix() * CVector(-CRopes::FindPickUpHeight(pObject), 0.0f, 0.0f);
+                                if (RoofCoors2.z > RoofCoors.z)
+                                {
+                                    RoofCoors = RoofCoors2;
+                                    Orientation = 1;
+                                }
                             }
-                            m_pWinchCarriedObject->SetNeverGoStatic(true);
-                            GapZ = EndOfRopeCoors.z - RoofCoors.z;
-                            if (GapZ > 0.0f)
+                            float Dist = (RoofCoors - EndOfRopeCoors).Magnitude();
+                            if (Dist < 2.5f)
                             {
-                                m_fWinchHeight -= GapZ / m_RopeLength;
-                                m_fWinchHeight -= m_SegmentLength / m_RopeLength;
-                                m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                                m_pWinchCarriedObject = pObject;
+                                m_pWinchCarriedObject->RegisterReference((CEntity **)&m_pWinchCarriedObject);
+                                m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = true;
+                                m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
+                                                                CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pObject)));
+                                m_pWinchHookObject->SetUsesCollision(false);
+                                if (m_pWinchCarriedObject->GetIsStatic())
+                                {
+                                    m_pWinchCarriedObject->SetIsStatic(false);
+                                    m_pWinchCarriedObject->AddToMovingList();
+                                }
+                                m_pWinchCarriedObject->SetNeverGoStatic(true);
+                                GapZ = EndOfRopeCoors.z - RoofCoors.z;
+                                if (GapZ > 0.0f)
+                                {
+                                    m_fWinchHeight -= GapZ / m_RopeLength;
+                                    m_fWinchHeight -= m_SegmentLength / m_RopeLength;
+                                    m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
+                                }
+                                while (Orientation > 0)
+                                {
+                                    Orientation--;
+                                    CVector Temp = -m_pWinchCarriedObject->GetMatrix().GetRight();
+                                    m_pWinchCarriedObject->GetMatrix().GetRight() =
+                                        m_pWinchCarriedObject->GetMatrix().GetUp();
+                                    m_pWinchCarriedObject->GetMatrix().GetUp() = Temp;
+                                }
+                                break;
                             }
-                            for (Int32 Turn = 0; Turn < Orientation; Turn++)
-                            {
-                                CVector Temp = -m_pWinchCarriedObject->GetMatrix().GetRight();
-                                m_pWinchCarriedObject->GetMatrix().GetRight() =
-                                    m_pWinchCarriedObject->GetMatrix().GetUp();
-                                m_pWinchCarriedObject->GetMatrix().GetUp() = Temp;
-                            }
-                            break;
                         }
                     }
                 }
             }
         }
-
         if (!bUpdatedThisFrame && aCoors[0].z < -50.0f)
             Remove();
         bUpdatedThisFrame = false;

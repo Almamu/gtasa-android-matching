@@ -1,10 +1,3 @@
-// Not matching yet (14 of 16 functions match with `tools/funcdiff.py`; build it from `src/Code/FrontEnd/` to check):
-// - DoProfileStats: 1128 bytes against 1136. The original computes the stat index for CStats::GetStatValue a second
-//   time inside the call block (movw r0, #0xffc1; add r0, r4; uxth); ours reuses the `i - 63` of the range test
-//   (`(unsigned)id < 82 || (id >= 120 && id <= 300)`). Unsigned forms, testing on `i`, computing `id` after the test
-//   and `i - 63u` either reuse it or give a signed `i < 145` compare.
-// - updateUsage: same size, register allocation only (the original keeps `background` in r11 and spills the
-//   DailyUse base; ours materialises a zero in r8 early).
 #include "Telemetry.h"
 #include <stdio.h>
 #include <string.h>
@@ -192,16 +185,22 @@ void DoProfileStats()
         }
         else
         {
-            int id = i - 63;
-            if ((unsigned int)id < 82 || (id >= 120 && id <= 300))
+            // Redundant (the chain above already left i >= 63), but it is what keeps the range test below on i - 63:
+            // InstCombine folds it away first, so `id >= 0` can't be folded against the `i < 63` branch any more.
+            // The line table agrees: `int id` is one level deeper than the else, and the line between has no code.
+            if (i >= 63)
             {
-                float val = CStats::GetStatValue(id);
-                if (val != ProfileData[i].lastValuef)
+                int id = i - 63;
+                if ((id >= 0 && id < 82) || (id >= 120 && id <= 300))
                 {
-                    if (id < 82)
-                        AddStat(i, val, 3, true);
-                    else
-                        AddStat(i, val, 4, true);
+                    float val = CStats::GetStatValue(id);
+                    if (WriteAllStats || val != ProfileData[i].lastValuef)
+                    {
+                        if (id < 82)
+                            AddStat(i, val, 3, true);
+                        else
+                            AddStat(i, val, 4, true);
+                    }
                 }
             }
         }
@@ -222,7 +221,7 @@ void updateUsage(bool background)
 
     if (lastTime != 0)
     {
-        int index = (curTime / 86400000) % 30;
+        int index = (curTime / (1000 * 60 * 60 * 24)) % 30;
         if (currentDayindex != index)
         {
             DailyUse[index] = 0;
@@ -230,11 +229,11 @@ void updateUsage(bool background)
             currentDayindex = index;
         }
 
-        int timeDiff = (curTime - lastTime) / 1000;
+        // No local for the difference in the DWARF, and its division is on line 0 (merged from both branches)
         if (background)
-            TimeInBackground[index] += timeDiff;
+            TimeInBackground[index] += (curTime - lastTime) / 1000;
         else
-            DailyUse[index] += timeDiff;
+            DailyUse[index] += (curTime - lastTime) / 1000;
 
         UpdateTelemetry();
     }
