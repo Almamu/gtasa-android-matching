@@ -286,9 +286,14 @@ public:
 class CEventPedCollisionWithPlayer : public CEventPedCollisionWithPed
 {
 public:
-    CEventPedCollisionWithPlayer(const uint16, const float, const CPed *, const CVector &, const CVector &, const int,
-                                 const int);
-    virtual ~CEventPedCollisionWithPlayer();  // vtable 0
+    CEventPedCollisionWithPlayer(const uint16 nPieceType, const float fImpulseMagnitude, const CPed *pOtherPed,
+                                 const CVector &vNormal, const CVector &vPos, const int iPedMoveState,
+                                 const int iOtherPedMoveState)
+        : CEventPedCollisionWithPed(nPieceType, fImpulseMagnitude, pOtherPed, vNormal, vPos, iPedMoveState,
+                                    iOtherPedMoveState)
+    {
+    }
+    virtual ~CEventPedCollisionWithPlayer() {}  // vtable 0
     virtual int GetEventType() const { return 3; }  // vtable 2
     virtual CEvent *Clone() const
     {
@@ -300,9 +305,14 @@ public:
 class CEventPlayerCollisionWithPed : public CEventPedCollisionWithPed
 {
 public:
-    CEventPlayerCollisionWithPed(const uint16, const float, const CPed *, const CVector &, const CVector &, const int,
-                                 const int);
-    virtual ~CEventPlayerCollisionWithPed();  // vtable 0
+    CEventPlayerCollisionWithPed(const uint16 nPieceType, const float fImpulseMagnitude, const CPed *pOtherPed,
+                                 const CVector &vNormal, const CVector &vPos, const int iPedMoveState,
+                                 const int iOtherPedMoveState)
+        : CEventPedCollisionWithPed(nPieceType, fImpulseMagnitude, pOtherPed, vNormal, vPos, iPedMoveState,
+                                    iOtherPedMoveState)
+    {
+    }
+    virtual ~CEventPlayerCollisionWithPed() {}  // vtable 0
     virtual int GetEventType() const { return 4; }  // vtable 2
     virtual CEvent *Clone() const
     {
@@ -844,7 +854,7 @@ public:
         : CEventAttractor(pEffect, pEntity, false)
     {
     }
-    virtual ~CEventScriptedAttractor();  // vtable 0
+    virtual ~CEventScriptedAttractor() {}  // vtable 0
     virtual int GetEventType() const { return 48; }  // vtable 2
     virtual CEvent *CloneEditable() const { return new CEventScriptedAttractor(m_pEffect, m_pEntity); }  // vtable 17
 };
