@@ -458,19 +458,17 @@ static void NVEventInsertNewest(NVEventQueue *q, NVEvent *ev)
     }
 }
 
-// TODO: NVEventGetNextEvent (which inlines this) only differs in a "cbz r0" where the original has "cmp r0, #0; beq"
-// for the m_processingPause test, though the target is in cbz range. LLVM 5's ARMConstantIslands only folds a cmp into
-// cbz when the branch kills CPSR, so the original's CFG lost the kill flag somewhere (tail duplication or branch
-// folding): a hint that the source shape around the lock/pause test differs, not found yet
+// The DWARF's local is retVal, declared at line 614 between the lock (613) and the pause test (615); declared after
+// the pause block, NVEventGetNextEvent (which inlines this) had a cbz where the original has "cmp r0, #0; beq".
 static int32_t NVEventRemoveOldest(NVEventQueue *q, NVEvent *ev, int waitMSecs)
 {
     pthread_mutex_lock(&q->m_mutex);
+    int32_t retVal = false;
     if (q->m_processingPause)
     {
         q->m_processingPause = false;
         signal(&q->m_javaSync);
     }
-    int32_t result = false;
     if (q->m_nextInsertIndex == q->m_headIndex)
     {
         if (waitMSecs == 0)
@@ -483,10 +481,10 @@ static int32_t NVEventRemoveOldest(NVEventQueue *q, NVEvent *ev, int waitMSecs)
     if (ev->m_type == NV_EVENT_PAUSE)
         q->m_processingPause = true;
     q->m_headIndex = (q->m_headIndex + 1) & NV_EVENT_QUEUE_MASK;
-    result = true;
+    retVal = true;
 out:
     pthread_mutex_unlock(&q->m_mutex);
-    return result;
+    return retVal;
 }
 
 int32_t NVEventGetNextEvent(NVEvent *ev, int waitMSecs)

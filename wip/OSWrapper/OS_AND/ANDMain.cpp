@@ -253,9 +253,6 @@ void AndroidPause()
     IsAndroidPaused = 1;
 }
 
-// TODO: matches (1520 bytes) only when AND_FileUpdate (ANDFile.cpp) isn't inlined here: the original calls it, and
-// ours inlines it (that draft's AND_FileUpdate still differs, registers swapped at +0x3a: its source shape, and with
-// it its inline cost, isn't the original's yet). Checked by declaring AND_FileUpdate noinline in a scratch unity
 int32_t NVEventAppMain(int32_t argc, char **argv)
 {
     bool quit = false;

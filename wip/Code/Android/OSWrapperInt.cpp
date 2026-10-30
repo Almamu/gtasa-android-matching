@@ -14,9 +14,8 @@
 //   Touch/Key/Accelerometer/Pause/Resume, QuitAndWait, SetWindowSize, NVLowMemory, MultiTouchEvent), NvUtilInit,
 //   OS_ThreadLaunch, the TouchSense constructor, LIB_InputEvent, NvFGets, ZIPFile::ReadExisting, OS_BillingUpdate,
 //   AND_GetJNI and LoadAllGamesFromCloud are otherwise identical. nv_thread.cpp (third-party) is drafted, 3 of 5.
-// - Codegen left: OS_FileOpen, OS_FileSetPosition, AND_FileUpdate (and NVEventAppMain, which inlines it where the
-//   original calls it), ZIPFile::Initialize, NvFOpen, OS_GamepadTouchpad, OS_ConvertUTF16toUTF8,
-//   ButtonContainer<100>::Update, findDataMatch, NVEventGetNextEvent, nvGetSystemCapabilities.
+// - Codegen left: NvFOpen (where the ReadApkAsZip load sits), OS_ConvertUTF16toUTF8 (the 3-byte case's middle byte
+//   isn't narrowed to 8 bits) and nvGetSystemCapabilities (two counters swap registers).
 // - FAKEMATCH: ProcessEvents' case order (ANDMain.cpp) and TouchSense::run's loop (TouchSenseImm.cpp).
 #include "../../OSWrapper/OS_AND/ANDDebug.cpp"
 #include "../../OSWrapper/OS_AND/ANDFile.cpp"

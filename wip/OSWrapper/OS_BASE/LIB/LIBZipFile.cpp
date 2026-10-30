@@ -71,8 +71,10 @@ ZIPFile::~ZIPFile()
     }
 }
 
-// TODO: same size; the only difference is "cmp r2, #0; beq" where the original has "cbz r2" (if (filenamelen),
-// +0xe8), which shifts everything after it
+// The header loop follows the line table: the seek and the signature read at the top of the loop (lines 173-176,
+// headerSig in the loop's block), and buffPos advanced in steps ("buffPos += 6" at line 180, column 11 is its
+// "+="). With the read repeated at the bottom, a DBG_VALUE of buffPos landed between "if (filenamelen)"'s compare
+// and branch, which kept ARMConstantIslands from folding them into a cbz.
 bool ZIPFile::Initialize(const char *withFilename)
 {
     OSFile zipFile;
@@ -144,28 +146,32 @@ bool ZIPFile::Initialize(const char *withFilename)
         }
     }
     unsigned int buffPos = 0;
-    OS_FileSetPosition(zipFile, 0);
-    unsigned int headerSig;
-    OS_FileRead(zipFile, &headerSig, 4);
-    while (headerSig == 0x04034b50)
+    while (true)
     {
+        OS_FileSetPosition(zipFile, buffPos);
+        unsigned int headerSig;
+        OS_FileRead(zipFile, &headerSig, 4);
+        if (headerSig != 0x04034b50)
+            break;
+        buffPos += 6;
+        OS_FileSetPosition(zipFile, buffPos);
         short bitFlag;
+        OS_FileRead(zipFile, &bitFlag, 2);
+        buffPos += 12;
+        OS_FileSetPosition(zipFile, buffPos);
         short filenamelen;
         short extralen;
         unsigned int compSize;
         unsigned int uncompSize;
-        char filename[128];
-        OS_FileSetPosition(zipFile, buffPos + 6);
-        OS_FileRead(zipFile, &bitFlag, 2);
-        OS_FileSetPosition(zipFile, buffPos + 18);
         OS_FileRead(zipFile, &compSize, 4);
         OS_FileRead(zipFile, &uncompSize, 4);
         OS_FileRead(zipFile, &filenamelen, 2);
         OS_FileRead(zipFile, &extralen, 2);
+        char filename[128];
         if (filenamelen)
             OS_FileRead(zipFile, filename, filenamelen);
         filename[filenamelen] = 0;
-        buffPos += filenamelen + extralen + 30;
+        buffPos += 12 + filenamelen + extralen;
         if (filenamelen && filename[filenamelen - 1] != '/' && filename[filenamelen - 1] != '\\')
         {
             ZipEntry newEntry;
@@ -183,8 +189,6 @@ bool ZIPFile::Initialize(const char *withFilename)
                 buffPos += 4;
             buffPos += 12;
         }
-        OS_FileSetPosition(zipFile, buffPos);
-        OS_FileRead(zipFile, &headerSig, 4);
     }
     entries.Shrink();
     SortEntries();
