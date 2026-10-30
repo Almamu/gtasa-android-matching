@@ -64,6 +64,23 @@ unsigned int OSArray<Type>::Add(const Type &Item)
 }
 
 template <typename Type>
+void OSArray<Type>::Reserve(unsigned int numItems)
+{
+    if (numItems > numAlloced)
+        Realloc(numItems);
+}
+
+template <typename Type>
+unsigned int OSArray<Type>::AddArray(const Type *Items, unsigned int count)
+{
+    CheckSize(numEntries + count);
+    for (unsigned int i = 0; i < count; i++)
+        (dataPtr + numEntries)[i] = Items[i];
+    numEntries += count;
+    return numEntries - count;
+}
+
+template <typename Type>
 unsigned int OSArray<Type>::AddZeroed(unsigned int numToAdd)
 {
     CheckSize(numEntries + numToAdd);
@@ -89,6 +106,8 @@ void OSArray<Type>::RemoveUnordered(unsigned int index)
 template <typename Type>
 void OSArray<Type>::Clear()
 {
+    for (unsigned int i = 0; i < numEntries; i++)
+        dataPtr[i].~Type();
     numEntries = 0;
 }
 
@@ -113,6 +132,12 @@ int OSArray<Type>::Find(const Type &Item)
             return i;
     }
     return -1;
+}
+
+template <typename Type>
+const Type &OSArray<Type>::operator[](unsigned int index) const
+{
+    return dataPtr[index];
 }
 
 template <typename Type>

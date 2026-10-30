@@ -1,16 +1,10 @@
-// Doesn't match yet (45 of 57 functions match). Left:
-// - ProcessControl (1872 vs 1868 bytes): the buoyancy ApplyTurnForce copies its offset with ldrd/ldr where the
-//   original uses ldm/stm, and bIsAnimated lands in r6, not r5.
-// - ProcessControlLogic (460 vs 464): the rope Z offset's not-found path is laid out as a branch, not a fall-through.
-// - TryToFreeUpTempObjects (132 vs 136; its inlined copies in both Create match): the original tests num before
-//   loading the pool's size; while/for/decrement-in-condition forms didn't reproduce it.
-// - ProcessSamSiteBehaviour (784 vs 800), ObjectDamage (1056 vs 1100), SpecialEntityPreCollisionStuff (676 vs 688),
-//   SpecialEntityCalcCollisionSteps (996 vs 1020), PreRender (600 vs 584): not looked at closely yet. PreRender's
-//   model checks load the index with ldrh (the original compares it unsigned) and push fewer registers.
-// - ProcessTrainCrossingBehaviour (624 vs 628): the inlined SetMatrixForTrainCrossing copies the up row with three
-//   separate ldr/str and the forward row with ldm/stm; ours merges both or loads the forward row with vldr d16.
-// - Render (132 vs 128): the original tests m_nParentModelIndex (ldrsh) before the bParentIsACar flag.
-// - ObjectFireDamage (same size): not looked at yet. LockDoor only differs by its branch to ResetDoorAngle.
+// Doesn't match yet (56 of 57 functions match). Left:
+// - ProcessControl (1872 vs 1868 bytes): register allocation only. bIsAnimated lands in r6 where the original reuses
+//   pModelInfo's r5, so the buoyancy ApplyTurnForce copies CentreOfBuoyancy with ldrd/ldr instead of ldm r6/stm (the
+//   original has r5/r6 free there); a few later scratch registers differ too (the 0x44 flags around +0x1be, the
+//   m_nFlags load around +0x2b4). The line table and DWARF agree with the source as it is (lines 597-599 are one
+//   `if` whose last operand is GetRwObject(); `bIsAnimated = GetRwObject() != NULL`, `!= NULL` and a single bool
+//   expression change nothing).
 #include "Object.h"
 #include "BreakObject.h"
 #include "CutsceneObject.h"
@@ -534,7 +528,7 @@ void CObject::ProcessControlLogic()
         if (RopeIndex >= 0)
         {
             RopeZOffset =
-                CRopes::aRopes[RopeIndex].m_RopeLength -
+                CRopes::aRopes[RopeIndex].m_fWinchHeight * CRopes::aRopes[RopeIndex].m_RopeLength -
                 CRopes::aRopes[RopeIndex].m_SegmentLength * (Int32)(CRopes::aRopes[RopeIndex].m_fWinchHeight * 32.0f) +
                 RopeZOffset;
             FixedAtNode = CRopes::aRopes[RopeIndex].m_fWinchHeight * 32.0f;
@@ -614,7 +608,7 @@ void CObject::PreRender()
     if (m_burnTimer > CTimer::GetTimeInMilliseconds())
         DoBurnEffect();
 
-    if ((GetModelIndex() == 1265 || GetModelIndex() == 1230) &&
+    if ((m_nModelIndex == 1265 || m_nModelIndex == 1230) &&
         (TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f)
     {
         float scale = 0.6f;
@@ -663,7 +657,7 @@ void CObject::Render()
     if (m_nObjectFlags.bDoPreRenderButDontRender)
         return;
 
-    if (m_nParentModelIndex != -1 && m_nObjectFlags.bParentIsACar && ObjectCreatedBy == TEMP_OBJECT)
+    if (m_nParentModelIndex != -1 && ObjectCreatedBy == TEMP_OBJECT && m_nObjectFlags.bParentIsACar)
     {
         CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nParentModelIndex);
         pModelInfo->SetRemapTexture(m_pRemapTexture);
@@ -744,12 +738,21 @@ void CObject::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingSh
                     objCol.GetBoundBoxMax().z < 1.0f)
                 {
                     CMatrix matInv;
-                    CVector vecCentre = GetMatrix() * (objCol.GetBoundBoxMax() - objCol.GetBoundBoxMin());
-                    if (vecCentre.z < pPhysical->GetPosition().z ||
-                        (matInv = Invert(pPhysical->GetMatrix(), matInv), (matInv * vecCentre).z < 0.0f))
+                    CVector vecCentre = objCol.GetBoundBoxMax() - objCol.GetBoundBoxMin();
+                    vecCentre = GetMatrix() * vecCentre;
+                    if (vecCentre.z < pPhysical->GetPosition().z)
                     {
                         bSkipCol = true;
                         m_pNOCollisionVehicle = pPhysical;
+                    }
+                    else
+                    {
+                        matInv = Invert(pPhysical->GetMatrix(), matInv);
+                        if ((matInv * vecCentre).z < 0.0f)
+                        {
+                            bSkipCol = true;
+                            m_pNOCollisionVehicle = pPhysical;
+                        }
                     }
                 }
             }
@@ -831,7 +834,14 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
         vecTemp = GetSpeed(vecTemp);
         vecTemp2 = GetSpeed(vecTemp2);
 
-        fStepDistSqr = (vecTemp.MagnitudeSqr() > vecTemp2.MagnitudeSqr() ? vecTemp : vecTemp2).MagnitudeSqr();
+        fStepDistSqr = CTimer::GetTimeStep() *
+                       (CTimer::GetTimeStep() *
+                        (vecTemp.MagnitudeSqr() > vecTemp2.MagnitudeSqr() ? vecTemp : vecTemp2).MagnitudeSqr());
+        if (fStepDistSqr < 0.09f)
+            return 1;
+
+        nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
+        return nNumChecks;
     }
     else if (m_nObjectFlags.bIsStealable || m_pObjectInfo->m_nCollisionSpecial == 4 ||
              m_pObjectInfo->m_nCollisionSpecial == 2)
@@ -853,15 +863,13 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
     }
     else
     {
-        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr();
+        fStepDistSqr = CTimer::GetTimeStep() * (CTimer::GetTimeStep() * m_vecMoveSpeed.MagnitudeSqr());
+        if (fStepDistSqr < 0.09f)
+            return 1;
+
+        nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
+        return nNumChecks;
     }
-
-    fStepDistSqr = CTimer::GetTimeStep() * (CTimer::GetTimeStep() * fStepDistSqr);
-    if (fStepDistSqr < 0.09f)
-        return 1;
-
-    nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.3f);
-    return nNumChecks;
 }
 
 void CObject::SetIsStatic(bool bIsStatic)
@@ -909,8 +917,13 @@ void CObject::ProcessSamSiteBehaviour()
         pPotentialTarget = NULL;
     }
 
-    if (pPotentialTarget && pPotentialTarget->GetPosition().z >= GetPosition().z - 2.0f &&
-        pPotentialTarget->GetPosition().y > 2100.0f)
+    if (pPotentialTarget && pPotentialTarget->GetPosition().z < this->GetPosition().z - 2.0f)
+        pPotentialTarget = NULL;
+
+    if (pPotentialTarget && pPotentialTarget->GetPosition().y > 2100.0f)
+        pPotentialTarget = NULL;
+
+    if (pPotentialTarget)
     {
         float DeltaX = pPotentialTarget->GetPosition().x - GetPosition().x;
         float DeltaY = pPotentialTarget->GetPosition().y - GetPosition().y;
@@ -922,7 +935,7 @@ void CObject::ProcessSamSiteBehaviour()
             DeltaRot += TWOPI;
 
         float MaxChange = CTimer::GetTimeStep() * 0.05f;
-        if (CMaths::Abs(DeltaRot) > MaxChange)
+        if (ABS(DeltaRot) > MaxChange)
         {
             if (DeltaRot < 0.0f)
                 ZRot -= MaxChange;
@@ -936,7 +949,6 @@ void CObject::ProcessSamSiteBehaviour()
     }
     else
     {
-        pPotentialTarget = NULL;
         ZRot += CTimer::GetTimeStep() * 0.005f;
     }
 
@@ -947,7 +959,7 @@ void CObject::ProcessSamSiteBehaviour()
     if (pPotentialTarget)
     {
         float Dist = (GetPosition() - pPotentialTarget->GetPosition()).Magnitude2D();
-        if (Dist < 120.0f && CMaths::Abs(DeltaRot) < 0.1f &&
+        if (Dist < 120.0f && ABS(DeltaRot) < 0.1f &&
             CTimer::GetTimeInMilliseconds() / 4000 != CTimer::GetPreviousTimeInMilliseconds() / 4000)
         {
             CVector Speed = GetMatrix().GetForward() + GetMatrix().GetUp();
@@ -959,17 +971,16 @@ void CObject::ProcessSamSiteBehaviour()
 
 void CObject::SetMatrixForTrainCrossing(CMatrix *pMatr, float Angle)
 {
-    CVector TempUp(0.0f, 0.0f, 1.0f);
-    CVector Forward = CrossProduct(CVector(0.0f, 0.0f, 1.0f), pMatr->GetRight());
-    CVector TempForward = TempUp * CMaths::Sin(Angle) + Forward * CMaths::Cos(Angle);
-    TempUp = CrossProduct(pMatr->GetRight(), TempForward);
+    CVector TempForward = CrossProduct(CVector(0.0f, 0.0f, 1.0f), pMatr->GetRight());
+    CVector Forward = CVector(0.0f, 0.0f, 1.0f) * CMaths::Sin(Angle) + TempForward * CMaths::Cos(Angle);
+    CVector TempUp = CrossProduct(pMatr->GetRight(), Forward);
 
     pMatr->xz = TempUp.x;
     pMatr->yz = TempUp.y;
     pMatr->zz = TempUp.z;
-    pMatr->xy = TempForward.x;
-    pMatr->yy = TempForward.y;
-    pMatr->zy = TempForward.z;
+    pMatr->xy = Forward.x;
+    pMatr->yy = Forward.y;
+    pMatr->zy = Forward.z;
 }
 
 void CObject::ProcessTrainCrossingBehaviour()
@@ -1052,29 +1063,27 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
 
     if (GetModelIndex() == MI_IMY_SHASH_WALL)
     {
-        CPed *pPedResponsible;
-        CVehicle *pVehicleResponsible;
+        CPed *pPedResponsible = NULL;
+        CVehicle *pVehicleResponsible = NULL;
 
-        if (pEntityResponsible == NULL)
-            return;
+        Bool8 bContinue = false;
 
-        if (pEntityResponsible->GetIsTypePed())
+        if (pEntityResponsible)
         {
-            pPedResponsible = (CPed *)pEntityResponsible;
-            if (!pPedResponsible->m_nPedFlags.bInVehicle)
-                return;
-            pVehicleResponsible = pPedResponsible->m_pMyVehicle;
-        }
-        else if (pEntityResponsible->GetIsTypeVehicle())
-        {
-            pVehicleResponsible = (CVehicle *)pEntityResponsible;
-        }
-        else
-        {
-            return;
+            if (pEntityResponsible->GetIsTypePed())
+            {
+                pPedResponsible = (CPed *)pEntityResponsible;
+                if (pPedResponsible->m_nPedFlags.bInVehicle)
+                    pVehicleResponsible = pPedResponsible->m_pMyVehicle;
+            }
+            else if (pEntityResponsible->GetIsTypeVehicle())
+                pVehicleResponsible = (CVehicle *)pEntityResponsible;
+
+            if (pVehicleResponsible && pVehicleResponsible->GetModelIndex() == 601)
+                bContinue = true;
         }
 
-        if (pVehicleResponsible == NULL || pVehicleResponsible->GetModelIndex() != 601)
+        if (!bContinue)
             return;
     }
 
@@ -1083,23 +1092,48 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
 
     LastDamagedWeaponType = WeaponUsed;
 
-    bool8 hasExploded = false;
+    uint8 nFrameGen;
+    bool8 nForceSwitch = false;
+    int32 fxSystemHitType = 0;
 
-    if (m_pObjectInfo->m_fCollisionDamageMultiplier * fImpulse > 150.0f || m_fHealth == 0.0f)
+    if (fImpulse * m_pObjectInfo->m_fCollisionDamageMultiplier > 150.0f || nForceSwitch || m_fHealth == 0.0f)
     {
         switch (m_nCollisionDamageEffect)
         {
+        case 200:
+        case 202:
+        {
+            RwV3d vel = {m_pObjectInfo->m_breakVelX, m_pObjectInfo->m_breakVelY, m_pObjectInfo->m_breakVelZ};
+            if (fImpulse * m_pObjectInfo->m_fCollisionDamageMultiplier > m_pObjectInfo->m_smashMult * 150.0f)
+                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
+            else
+                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 0);
+
+            m_nFlags.bIsVisible = false;
+            m_nFlags.bUsesCollision = false;
+            if (!GetIsStatic())
+                RemoveFromMovingList();
+            m_nFlags.bIsStatic = true;
+            SetIgnoresExplosions(true);
+            m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
+            m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
+            m_nObjectFlags.bHasBeenShattered = true;
+
+            DeleteRwObject();
+            fxSystemHitType = 1;
+            break;
+        }
         case 1:
             if (!m_nFlags.bRenderDamaged)
             {
                 DeleteRwObject();
-                hasExploded = true;
+                fxSystemHitType = 1;
             }
             m_nFlags.bRenderDamaged = true;
             break;
         case 20:
-            m_nFlags.bUsesCollision = false;
             m_nFlags.bIsVisible = false;
+            m_nFlags.bUsesCollision = false;
             if (!GetIsStatic())
                 RemoveFromMovingList();
             m_nFlags.bIsStatic = true;
@@ -1107,13 +1141,13 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
             m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
             SetIgnoresExplosions(true);
             DeleteRwObject();
-            hasExploded = true;
+            fxSystemHitType = 1;
             break;
         case 21:
             if (m_nFlags.bRenderDamaged)
             {
-                m_nFlags.bUsesCollision = false;
                 m_nFlags.bIsVisible = false;
+                m_nFlags.bUsesCollision = false;
                 if (!GetIsStatic())
                     RemoveFromMovingList();
                 m_nFlags.bIsStatic = true;
@@ -1121,7 +1155,7 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
                 m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
                 SetIgnoresExplosions(true);
                 DeleteRwObject();
-                hasExploded = true;
+                fxSystemHitType = 1;
             }
             else
             {
@@ -1129,49 +1163,24 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal, 
                 m_nFlags.bRenderDamaged = true;
             }
             break;
-        case 200:
-        case 202:
-        {
-            RwV3d vel = *(RwV3d *)&m_pObjectInfo->m_breakVelX;
-            if (m_pObjectInfo->m_fCollisionDamageMultiplier * fImpulse > m_pObjectInfo->m_smashMult * 150.0f)
-                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
-            else
-                g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 0);
-
-            m_nFlags.bUsesCollision = false;
-            m_nFlags.bIsVisible = false;
-            if (!GetIsStatic())
-                RemoveFromMovingList();
-            m_nFlags.bIsStatic = true;
-
-            m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
-            m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
-            SetIgnoresExplosions(true);
-            m_nObjectFlags.bHasBeenShattered = true;
-
-            DeleteRwObject();
-            hasExploded = true;
-            break;
-        }
         }
 
         if (!m_nFlags.bUsesCollision && !m_nFlags.bIsVisible)
             m_fHealth = 0.0f;
+    }
 
-        if (hasExploded == true)
-        {
-            if (TryToExplode())
-            {
-                AudioEngine.ReportObjectDestruction(this);
-                return;
-            }
-            AudioEngine.ReportObjectDestruction(this);
-        }
+    bool8 hasExploded = false;
+    if (fxSystemHitType == 1)
+    {
+        hasExploded = TryToExplode();
+        AudioEngine.ReportObjectDestruction(this);
+        if (hasExploded)
+            return;
     }
 
     if (m_pObjectInfo->m_fxMode != 0 &&
-        (m_pObjectInfo->m_fxMode == 3 || (m_pObjectInfo->m_fxMode == 1 && fImpulse > 30.0f && hasExploded == false) ||
-         (m_pObjectInfo->m_fxMode == 2 && hasExploded == true)))
+        (m_pObjectInfo->m_fxMode == 3 || (fxSystemHitType == 0 && m_pObjectInfo->m_fxMode == 1 && fImpulse > 30.0f) ||
+         (fxSystemHitType == 1 && m_pObjectInfo->m_fxMode == 2)))
     {
         FxSystem_c *pFxSys;
         if (m_pObjectInfo->m_fxOffset.x < -500.0f)
@@ -1292,7 +1301,7 @@ void CObject::ObjectFireDamage(float Amount, CEntity *pEntityResponsible)
                     if (!m_nObjectFlags.bHasBeenShattered)
                         AudioEngine.ReportObjectDestruction(this);
 
-                    RwV3d vel = *(RwV3d *)&m_pObjectInfo->m_breakVelX;
+                    RwV3d vel = {m_pObjectInfo->m_breakVelX, m_pObjectInfo->m_breakVelY, m_pObjectInfo->m_breakVelZ};
                     g_breakMan.Add(this, &vel, m_pObjectInfo->m_breakVelRand, 1);
 
                     m_nFlags.bUsesCollision = false;
@@ -1300,10 +1309,9 @@ void CObject::ObjectFireDamage(float Amount, CEntity *pEntityResponsible)
                     if (!GetIsStatic())
                         RemoveFromMovingList();
                     m_nFlags.bIsStatic = true;
-
+                    SetIgnoresExplosions(true);
                     m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
                     m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
-                    SetIgnoresExplosions(true);
                     m_nObjectFlags.bHasBeenShattered = true;
 
                     DeleteRwObject();
@@ -1350,13 +1358,15 @@ void CObject::Teleport(CVector NewCoors, Bool8 bClearOrientation)
 
 void CObject::TryToFreeUpTempObjects(int32 num)
 {
+    CObject *pObj;
     CObjectPool *pObjPool = &CPools::GetObjectPool();
     int32 i = pObjPool->GetSize();
+
     while (num > 0 && i)
     {
         i--;
-        CObject *pObj = pObjPool->GetSlot(i);
-        if (pObj && pObj->ObjectCreatedBy == TEMP_OBJECT && !pObj->IsVisible())
+        pObj = pObjPool->GetSlot(i);
+        if (pObj && pObj->ObjectCreatedBy == TEMP_OBJECT && pObj->IsVisible() == false)
         {
             CWorld::Remove(pObj);
             delete pObj;
