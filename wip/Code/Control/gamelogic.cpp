@@ -1,10 +1,14 @@
 // Doesn't match yet: 26 of 29 functions match (the data and static initializer too).
-// - Update: 4820 bytes against 4832 (the stack frame and the co-op push-apart code now match: a `CVector Temp` per
-//   case as the DWARF has it, and `VecToOther = -VecToOther;` on its own line, 833). Left: in the WASTED and BUSTED
-//   cases the original reloads m_pMyVehicle between the GetStatus() != STATUS_WRECKED test and
-//   SetStatus(STATUS_ABANDONED), so the test isn't if-converted; the third copy (case 3/4) matches as written. And one
-//   score clamp (original line 332, store at column 29, the select at column 31: a macro or call) is `subs; it lt` in
-//   the original, `subs; cmp #0; it le` in ours; MAX(0, x) instead of MAX(x, 0) doesn't change it.
+// - Update: 4816 bytes against 4832. The line table's columns show pPlayerInfo-> everywhere the draft had
+//   CWorld::Players[P]. / [0]. (the P loop, and all three restart cases; assigned &CWorld::Players[0] before the
+//   switch here, unconfirmed: a constant leaves no trace), and the WASTED penalty as two nested ifs (lines 319/322);
+//   with pPlayerInfo, the -100 score clamp written MAX(0, x - 100) matches (subs; it lt), while the Bribe one stays
+//   MAX(x - Bribe, 0) (cmp #0; it le). Left: in the WASTED and BUSTED cases the original reloads m_pMyVehicle and the
+//   status byte between the GetStatus() != STATUS_WRECKED test and SetStatus(STATUS_ABANDONED), so the test isn't
+//   if-converted; the third copy (case 3/4), with the same columns, matches as written. GVN removes ours; knobs that
+//   don't reproduce the reload: -memdep-block-scan-limit, -memdep-block-number-limit, -enable-load-pre=false.
+//   Line 556's CleanUpOldReference call sits at the statement's column (8), not the method name's: a macro or a
+//   static call (unconfirmed; same in all three copies).
 // - UpdateSkip: same size, only the literal pool order differs (the original puts the SkipState entries of the
 //   "SkipState = 0" stores at lines 1754/1759 and the case 3 block last).
 // - RestorePlayerStuffDuringResurrection: same size; the four stores of m_areaCode, bInPoliceStation, CGame::currArea
@@ -186,24 +190,24 @@ void CGameLogic::Update()
 
     for (Int32 P = 0; P < 2; P++)
     {
-        if (CWorld::Players[P].pPed && CWorld::Players[P].PlayerState == 0)
+        pPlayerInfo = &CWorld::Players[P];
+        if (pPlayerInfo->pPed && pPlayerInfo->PlayerState == 0)
         {
-            const CTask *pTaskSimplest = CWorld::Players[P].pPed->GetPedIntelligence()->GetTaskActiveSimplest();
+            const CTask *pTaskSimplest = pPlayerInfo->pPed->GetPedIntelligence()->GetTaskActiveSimplest();
 
-            if (CWorld::Players[P].pPed->GetPedState() == PED_DEAD ||
-                (CWorld::Players[P].pPed->GetPedState() == PED_DIE &&
-                 CWorld::Players[P].pPed->m_nPedFlags.bIsDyingStuck))
+            if (pPlayerInfo->pPed->GetPedState() == PED_DEAD ||
+                (pPlayerInfo->pPed->GetPedState() == PED_DIE && pPlayerInfo->pPed->m_nPedFlags.bIsDyingStuck))
             {
-                CWorld::Players[P].pPed->ClearAdrenaline();
-                CWorld::Players[P].KillPlayer();
+                pPlayerInfo->pPed->ClearAdrenaline();
+                pPlayerInfo->KillPlayer();
                 GameState = 1;
                 TimeOfLastEvent = CTimer::GetTimeInMilliseconds();
             }
-            if (CWorld::Players[P].pPed->GetPedState() == PED_ARRESTED)
+            if (pPlayerInfo->pPed->GetPedState() == PED_ARRESTED)
             {
-                CWorld::Players[P].pPed->ClearAdrenaline();
-                CWorld::Players[P].ArrestPlayer();
-                CWorld::Players[P].pPed->Say(15, 2300, 1.0f, true, true, true);
+                pPlayerInfo->pPed->ClearAdrenaline();
+                pPlayerInfo->ArrestPlayer();
+                pPlayerInfo->pPed->Say(15, 2300, 1.0f, true, true, true);
                 GameState = 2;
                 TimeOfLastEvent = CTimer::GetTimeInMilliseconds();
 
@@ -216,6 +220,7 @@ void CGameLogic::Update()
         }
     }
 
+    pPlayerInfo = &CWorld::Players[0];
     switch (GameState)
     {
     case 0:
@@ -236,40 +241,43 @@ void CGameLogic::Update()
 
         if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
         {
-            if (!IsCoopGameGoingOn() && bPenaltyForDeathApplies)
+            if (!IsCoopGameGoingOn())
             {
-                if (CWorld::Players[0].bFreeHealthCare)
+                if (bPenaltyForDeathApplies)
                 {
-                    CWorld::Players[0].bFreeHealthCare = false;
-                }
-                else
-                {
-                    if (CWorld::Players[0].Score > 0)
+                    if (pPlayerInfo->bFreeHealthCare)
                     {
-                        CWorld::Players[0].Score = MAX(CWorld::Players[0].Score - 100, 0);
+                        pPlayerInfo->bFreeHealthCare = false;
+                    }
+                    else
+                    {
+                        if (pPlayerInfo->Score > 0)
+                        {
+                            pPlayerInfo->Score = MAX(0, pPlayerInfo->Score - 100);
+                        }
                     }
                 }
             }
 
-            CWorld::Players[0].PlayerState = 0;
+            pPlayerInfo->PlayerState = 0;
             GameState = 0;
 
-            if (CWorld::Players[0].pPed->m_nPedFlags.bInVehicle && CWorld::Players[0].pPed->m_pMyVehicle)
+            if (pPlayerInfo->pPed->m_nPedFlags.bInVehicle && pPlayerInfo->pPed->m_pMyVehicle)
             {
-                if (CWorld::Players[0].pPed->m_pMyVehicle->pDriver == CWorld::Players[0].pPed)
+                if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    CWorld::Players[0].pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
-                        (CEntity **)&CWorld::Players[0].pPed->m_pMyVehicle->pDriver);
-                    CWorld::Players[0].pPed->m_pMyVehicle->pDriver = NULL;
+                    pPlayerInfo->pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
+                        (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
-                    if (CWorld::Players[0].pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
+                    if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
                     {
-                        CWorld::Players[0].pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
+                        pPlayerInfo->pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
                     }
                 }
                 else
                 {
-                    CWorld::Players[0].pPed->m_pMyVehicle->RemovePassenger(CWorld::Players[0].pPed);
+                    pPlayerInfo->pPed->m_pMyVehicle->RemovePassenger(pPlayerInfo->pPed);
                 }
             }
 
@@ -277,12 +285,12 @@ void CGameLogic::Update()
             CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
             CCarCtrl::ClearInterestingVehicleList();
             CGarages::CloseHideOutGaragesBeforeSave();
-            CWorld::ClearExcitingStuffFromArea(CWorld::Players[0].GetPos(), 4000.0f, true);
+            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
 
-            vCurrentPos = CWorld::Players[0].pPed->GetPosition();
-            if (CWorld::Players[0].pPed->m_pLastEntryExit)
+            vCurrentPos = pPlayerInfo->pPed->GetPosition();
+            if (pPlayerInfo->pPed->m_pLastEntryExit)
             {
-                CWorld::Players[0].pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
+                pPlayerInfo->pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
             }
 
             CRestart::FindClosestHospitalRestartPoint(vCurrentPos, &Temp, &NewHeading);
@@ -299,9 +307,9 @@ void CGameLogic::Update()
 
             CWorld::Players[CWorld::PlayerInFocus].TimeLastEaten = 0;
 
-            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, Temp, NewHeading);
+            RestorePlayerStuffDuringResurrection(pPlayerInfo->pPed, Temp, NewHeading);
 
-            SortOutStreamingAndMemory(CWorld::Players[0].pPed->GetPosition(), CWorld::Players[0].pPed->GetHeading());
+            SortOutStreamingAndMemory(pPlayerInfo->pPed->GetPosition(), pPlayerInfo->pPed->GetHeading());
             TheCamera.ResetCamShakeForce();
             TheCamera.SetMotionBlur(0, 0, 0, 0, 0);
             CPad::GetPad(0)->StopShaking(0);
@@ -340,29 +348,29 @@ void CGameLogic::Update()
             TheCamera.Fade(2.0f, 0);
         }
 
-        if (!CTheScripts::IsPlayerOnAMission() && !CWorld::Players[0].m_nBustedAudioStatus)
+        if (!CTheScripts::IsPlayerOnAMission() && !pPlayerInfo->m_nBustedAudioStatus)
         {
             Int32 RandomInt = CGeneral::GetRandomNumberInRange(0, 4);
             if (RandomInt == 0)
             {
-                CWorld::Players[0].m_nBustedAudioStatus = 1;
-                CWorld::Players[0].m_nLastBustMessageNumber = (CWorld::Players[0].m_nLastBustMessageNumber % 28) + 1;
+                pPlayerInfo->m_nBustedAudioStatus = 1;
+                pPlayerInfo->m_nLastBustMessageNumber = (pPlayerInfo->m_nLastBustMessageNumber % 28) + 1;
             }
             else
             {
-                CWorld::Players[0].m_nBustedAudioStatus = 2;
+                pPlayerInfo->m_nBustedAudioStatus = 2;
             }
         }
 
         if (TimeSinceEvent >= 4000 && !TheCamera.m_bFading)
         {
-            CWorld::Players[0].PlayerState = 0;
+            pPlayerInfo->PlayerState = 0;
             GameState = 0;
 
             if (!IsCoopGameGoingOn())
             {
                 Int32 Bribe;
-                switch (CWorld::Players[0].PlayerPedData.m_Wanted->m_WantedLevel)
+                switch (pPlayerInfo->PlayerPedData.m_Wanted->m_WantedLevel)
                 {
                 case 2:
                     Bribe = 200;
@@ -386,37 +394,37 @@ void CGameLogic::Update()
 
                 if (bPenaltyForArrestApplies)
                 {
-                    if (CWorld::Players[0].bGetOutOfJailFree)
+                    if (pPlayerInfo->bGetOutOfJailFree)
                     {
-                        CWorld::Players[0].bGetOutOfJailFree = false;
+                        pPlayerInfo->bGetOutOfJailFree = false;
                     }
                     else
                     {
-                        if (CWorld::Players[0].Score > 0)
+                        if (pPlayerInfo->Score > 0)
                         {
-                            CWorld::Players[0].Score = MAX(CWorld::Players[0].Score - Bribe, 0);
+                            pPlayerInfo->Score = MAX(pPlayerInfo->Score - Bribe, 0);
                         }
-                        CWorld::Players[0].pPed->ClearWeapons();
+                        pPlayerInfo->pPed->ClearWeapons();
                     }
                 }
             }
 
-            if (CWorld::Players[0].pPed->m_nPedFlags.bInVehicle && CWorld::Players[0].pPed->m_pMyVehicle)
+            if (pPlayerInfo->pPed->m_nPedFlags.bInVehicle && pPlayerInfo->pPed->m_pMyVehicle)
             {
-                if (CWorld::Players[0].pPed->m_pMyVehicle->pDriver == CWorld::Players[0].pPed)
+                if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    CWorld::Players[0].pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
-                        (CEntity **)&CWorld::Players[0].pPed->m_pMyVehicle->pDriver);
-                    CWorld::Players[0].pPed->m_pMyVehicle->pDriver = NULL;
+                    pPlayerInfo->pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
+                        (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
-                    if (CWorld::Players[0].pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
+                    if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
                     {
-                        CWorld::Players[0].pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
+                        pPlayerInfo->pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
                     }
                 }
                 else
                 {
-                    CWorld::Players[0].pPed->m_pMyVehicle->RemovePassenger(CWorld::Players[0].pPed);
+                    pPlayerInfo->pPed->m_pMyVehicle->RemovePassenger(pPlayerInfo->pPed);
                 }
             }
 
@@ -424,12 +432,12 @@ void CGameLogic::Update()
             CHud::SetHelpMessage(NULL, NULL, true, false, false, 0);
             CCarCtrl::ClearInterestingVehicleList();
             CGarages::CloseHideOutGaragesBeforeSave();
-            CWorld::ClearExcitingStuffFromArea(CWorld::Players[0].GetPos(), 4000.0f, true);
+            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
 
-            vCurrentPos = CWorld::Players[0].pPed->GetPosition();
-            if (CWorld::Players[0].pPed->m_pLastEntryExit)
+            vCurrentPos = pPlayerInfo->pPed->GetPosition();
+            if (pPlayerInfo->pPed->m_pLastEntryExit)
             {
-                CWorld::Players[0].pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
+                pPlayerInfo->pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
             }
 
             CRestart::FindClosestPoliceRestartPoint(vCurrentPos, &Temp, &NewHeading);
@@ -444,9 +452,9 @@ void CGameLogic::Update()
 
             PassTime(720);
 
-            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, Temp, NewHeading);
+            RestorePlayerStuffDuringResurrection(pPlayerInfo->pPed, Temp, NewHeading);
 
-            SortOutStreamingAndMemory(CWorld::Players[0].pPed->GetPosition(), CWorld::Players[0].pPed->GetHeading());
+            SortOutStreamingAndMemory(pPlayerInfo->pPed->GetPosition(), pPlayerInfo->pPed->GetHeading());
             TheCamera.ResetCamShakeForce();
             TheCamera.SetMotionBlur(0, 0, 0, 0, 0);
             CPad::GetPad(0)->StopShaking(0);
@@ -485,37 +493,37 @@ void CGameLogic::Update()
 
         if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
         {
-            CWorld::Players[0].PlayerState = 0;
+            pPlayerInfo->PlayerState = 0;
             GameState = 0;
 
-            if (CWorld::Players[0].pPed->m_nPedFlags.bInVehicle && CWorld::Players[0].pPed->m_pMyVehicle)
+            if (pPlayerInfo->pPed->m_nPedFlags.bInVehicle && pPlayerInfo->pPed->m_pMyVehicle)
             {
-                if (CWorld::Players[0].pPed->m_pMyVehicle->pDriver == CWorld::Players[0].pPed)
+                if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    CWorld::Players[0].pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
-                        (CEntity **)&CWorld::Players[0].pPed->m_pMyVehicle->pDriver);
-                    CWorld::Players[0].pPed->m_pMyVehicle->pDriver = NULL;
+                    pPlayerInfo->pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
+                        (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
-                    if (CWorld::Players[0].pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
+                    if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
                     {
-                        CWorld::Players[0].pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
+                        pPlayerInfo->pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
                     }
                 }
                 else
                 {
-                    CWorld::Players[0].pPed->m_pMyVehicle->RemovePassenger(CWorld::Players[0].pPed);
+                    pPlayerInfo->pPed->m_pMyVehicle->RemovePassenger(pPlayerInfo->pPed);
                 }
             }
 
             CMessages::ClearMessages(false);
             CCarCtrl::ClearInterestingVehicleList();
             CGarages::CloseHideOutGaragesBeforeSave();
-            CWorld::ClearExcitingStuffFromArea(CWorld::Players[0].GetPos(), 4000.0f, true);
+            CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(), 4000.0f, true);
 
-            vCurrentPos = CWorld::Players[0].pPed->GetPosition();
-            if (CWorld::Players[0].pPed->m_pLastEntryExit)
+            vCurrentPos = pPlayerInfo->pPed->GetPosition();
+            if (pPlayerInfo->pPed->m_pLastEntryExit)
             {
-                CWorld::Players[0].pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
+                pPlayerInfo->pPed->m_pLastEntryExit->GetPositionRelativeToOutsideWorld(vCurrentPos);
             }
 
             CRestart::FindClosestPoliceRestartPoint(vCurrentPos, &Temp, &NewHeading);
@@ -528,9 +536,9 @@ void CGameLogic::Update()
             }
             Remove2ndPlayerIfPresent();
 
-            RestorePlayerStuffDuringResurrection(CWorld::Players[0].pPed, Temp, NewHeading);
+            RestorePlayerStuffDuringResurrection(pPlayerInfo->pPed, Temp, NewHeading);
 
-            SortOutStreamingAndMemory(CWorld::Players[0].pPed->GetPosition(), CWorld::Players[0].pPed->GetHeading());
+            SortOutStreamingAndMemory(pPlayerInfo->pPed->GetPosition(), pPlayerInfo->pPed->GetHeading());
             TheCamera.ResetCamShakeForce();
             TheCamera.SetMotionBlur(0, 0, 0, 0, 0);
             CPad::GetPad(0)->StopShaking(0);
