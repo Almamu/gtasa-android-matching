@@ -1,18 +1,3 @@
-// Work in progress, not built: Code/Interiors/InteriorShop.cpp, 9 of its 10 functions matching.
-// Compile with -Isrc/Code/Interiors to check it.
-// Left: Shop_FurnishAisles (ours 576 bytes, the original 600; idiff ratio 0.83). The last two AddGotoPt calls take
-// `left + i` (i is declared outside its loop, line 492): the original's `mov.w sb, #3` is that value on the path that
-// skips the loop, and `m_width - 3` (line 540) its exit value. Everything else lines up but case 0's test: the
-// original folds `height <= 0` (a flag hoisted out of the i loop) into `i == width - 1` with `orrs`; ours drops it.
-// Why (from -mllvm -print-after-all): SimplifyCFG (before GVN) merges case 0's test with its j loop's rotated guard
-// into `or (icmp eq), (xor G, true)`, InstCombine inverts G (one use) into `m_depth <u 8`, the early return's own
-// compare, and GVN folds it to false. Compiling our IR (`-S -emit-llvm`) with `%flag = xor i1 G, true` where G is
-// the guard cases 1 and 2 share, OR'd into case 0's test, gives 600 bytes (only r4/r5/r6 and the line-490 `top`
-// differ): the original's case 0 negates a compare that has other uses, or merges after GVN. Shapes tried without
-// a change (576 bytes): the early return as || / two ifs / on right/top / on m_box, an enclosing if (552, worse);
-// case 0 as != / < / !(==) / else / break, with braces or not, the loop on height / top - bottom / bottom..top, the
-// i test in the loop's condition or body (unswitched, worse), `height > 0` added to the if, `bottom + height` and
-// `left + width` for top and right.
 #include "Interior.h"
 #include "FurnitureManager.h"
 #include "../Core/General.h"
@@ -300,15 +285,15 @@ void Interior_c::Shop_FurnishEdges()
 void Interior_c::Shop_FurnishAisles()
 {
     int32 left = 3;
-    int32 right = m_box->m_width - 3;
+    int32 right = m_box->m_width - 4;
 
     int32 bottom = 4;
-    int32 top = m_box->m_depth - 3;
+    int32 top = m_box->m_depth - 4;
 
-    int32 width = right - left;
-    int32 height = top - bottom;
+    int32 width = right - left + 1;
+    int32 height = top - bottom + 1;
 
-    if (width <= 0 || height <= 0)
+    if (right < left || top < bottom)
     {
         return;
     }
@@ -316,7 +301,7 @@ void Interior_c::Shop_FurnishAisles()
     int32 aisleSize = 4;
 
     AddGotoPt(left - 1, bottom - 1, -0.5f, -0.5f);
-    AddGotoPt(left - 1, top, -0.5f, 0.5f);
+    AddGotoPt(left - 1, top + 1, -0.5f, 0.5f);
 
     int32 i;
     for (i = 0; i < width; i++)
@@ -325,42 +310,51 @@ void Interior_c::Shop_FurnishAisles()
 
         int32 unitType = Shop_GetRandomUnitType();
 
-        switch (i % aisleSize)
+        if (i % aisleSize == 0)
         {
-        case 0:
-            if (i != width - 1)
+            if (i == width - 1)
+            {
+                // The original's lines here (502 to 508) left no code, but something was there: a loop the optimiser
+                // deletes (its scope and variable go with it, so the DWARF has no trace of it) keeps case 0's test
+                // from merging with its loop's guard until after GVN, which is what leaves the original's hoisted
+                // `top < bottom` flag OR'd into the test. An empty branch, a `continue` or a plain dead statement
+                // merges early and loses the flag. What the loop did is unknown; an empty body matches.
+                for (int32 j = 0; j < height; j++)
+                {
+                }
+            }
+            else
             {
                 for (int32 j = 0; j < height; j++)
                 {
                     currY += Shop_PlaceEdgeUnits(unitType, left + i, currY, 3);
                 }
             }
-            break;
-
-        case 1:
+        }
+        else if (i % aisleSize == 1)
+        {
             for (int32 j = 0; j < height; j++)
             {
                 currY += Shop_PlaceEdgeUnits(unitType, left + i, currY, 1);
             }
-            break;
-
-        case 2:
+        }
+        else if (i % aisleSize == 2)
+        {
             for (int32 j = 0; j < height; j++)
             {
                 Shop_AddShelfInfo(left + i, bottom + j, 3);
             }
-            break;
-
-        case 3:
+        }
+        else if (i % aisleSize == 3)
+        {
             SetTilesStatus(left + i, bottom, 1, height, 3, false);
             AddGotoPt(left + i, bottom - 1, -0.5f, -0.5f);
-            AddGotoPt(left + i, top, -0.5f, 0.5f);
-            break;
+            AddGotoPt(left + i, top + 1, -0.5f, 0.5f);
         }
     }
 
     AddGotoPt(left + i, bottom - 1, 0.5f, -0.5f);
-    AddGotoPt(left + i, top, 0.5f, 0.5f);
+    AddGotoPt(left + i, top + 1, 0.5f, 0.5f);
 }
 
 void Interior_c::Shop_FurnishCeiling()
