@@ -312,9 +312,22 @@ public:
                              "HitFromBehind", false)
     {
     }
-    virtual CTask *Clone() const;  // vtable 2
-    virtual bool IsInterruptable(const CPed *) const;  // vtable 11
-    virtual void Serialize();  // vtable 8
+    virtual CTask *Clone() const { return new CTaskSimpleHitFromBehind(); }  // vtable 2
+    virtual bool IsInterruptable(const CPed *) const { return false; }  // vtable 11
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_HIT_BEHIND)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_HIT_BEHIND, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 
