@@ -15,6 +15,30 @@ class CVehicle;
 class cTransmission;
 class cVehicleParams;
 
+enum
+{
+    AE_SOUND_ENGINE_OFF,
+    AE_SOUND_CAR_REV,
+    AE_SOUND_CAR_ID,
+    AE_SOUND_PLAYER_CRZ,
+    AE_SOUND_PLAYER_AC,
+    AE_SOUND_PLAYER_OFF,
+    AE_SOUND_PLAYER_REVERSE,
+    AE_SOUND_NITRO1,
+    AE_SOUND_NITRO2,
+    AE_SOUND_STEAM,
+    AE_SOUND_FUCKED,
+    AE_SOUND_MOVING_PARTS,
+    AE_SOUND_ENGINE_MAX
+};
+
+enum
+{
+    AE_VEHICLE_AUDIO_TYPE_CAR,
+    AE_VEHICLE_AUDIO_TYPE_BIKE,
+    AE_VEHICLE_AUDIO_TYPE_GENERIC
+};
+
 typedef struct
 {
     Int8 VehicleAudioType;
@@ -71,7 +95,27 @@ public:
     UInt8 NumDriveWheelsOnGround;
     UInt8 NumDriveWheelsOnGroundLastFrame;
     tWheelState *pWheelState;
-    cVehicleParams();
+    cVehicleParams()
+    {
+        nSpecificVehicleType = -1;
+        nBaseVehicleType = -1;
+        bDistanceCalculated = FALSE;
+        fDistSqr = 0.0f;
+        pVehicle = NULL;
+        pTransmission = NULL;
+        nModelIndexMinusOffset = 0;
+        fSpeed = 0.0f;
+        ThisAccel = 0;
+        ThisBrake = 0;
+        fAbsSpeed = 0.0f;
+        fSpeedRatio = 0.0f;
+        p_fGasPedalAudioRevs = NULL;
+        fPrevSpeed = 0.0f;
+        RealGear = 0;
+        bHandbrakeOn = FALSE;
+        fRealRevsRatio = 0.0f;
+        fWheelSpin = 0.0f;
+    }
 };
 
 class CAEVehicleAudioEntity : public CAEAudioEntity
