@@ -1,16 +1,3 @@
-// WIP: 54 of 57 functions match. Left:
-// - MatFXMaterialStreamRead (same size): two instructions in the dual case's NULL path are scheduled the other way
-//   round; it could go in config/nonmatching.csv once the other two match.
-// - RpMatFXMaterialSetBumpMapTexture (392 vs 388) and _rpMatFXTextureMaskCreate (548 vs 552): both inline
-//   GenBumpedTextureName. Its name loop matches; its oldName[] setup doesn't. The original branches: with a base
-//   texture it stores oldName[0] = base name, without one it stores oldName[1] = mask name, then both paths store
-//   oldName[j] = mask name with j = 1 or 0. Ours either merges the two branch stores into one indexed store, or keeps
-//   a loop for the mask name; neither gives the original's code.
-// The piece has RpMatFXMaterialDataSetFreeListCreateParams in a .text section of its own (the rest in a second
-// one); unconfirmed whether the compiled unit needs the same split to link identical.
-// Matched shapes: MatFXGetData as a loop over the passes; an explicit `case rpMATFXEFFECTNULL: break;` first in the
-// switches (MatFXMaterialStreamGetSize, MatFXMaterialDataClean, MatFXMaterialStreamRead); a local data pointer in the
-// EnableEffects functions; in MatFXMaterialCopy the bump map's frame and coefficient both read before either is set.
 #include <string.h>
 
 #include "../../os/mbr/ostypes.h"
@@ -812,11 +799,17 @@ static void GenBumpedTextureName(RwChar *bumpedTexName, const RwTexture *baseTex
 
     memset(bumpedTexName, 0, sizeof(RwChar) * rwTEXTUREBASENAMELENGTH);
 
-    j = 0;
+    // The two branches' last stores (oldName[1] and oldName[0] of the mask's name) are merged into one indexed store,
+    // as in the original, whose else (line 1670) stores oldName[1] first.
     if (baseTexture)
-        oldName[j++] = baseTexture->name;
-    for (; j < 2; j++)
-        oldName[j] = maskTexture->name;
+    {
+        oldName[0] = baseTexture->name;
+        oldName[1] = maskTexture->name;
+    }
+    else
+    {
+        oldName[0] = oldName[1] = maskTexture->name;
+    }
 
     newPtr = bumpedTexName;
 
@@ -887,7 +880,7 @@ RwTexture *_rpMatFXTextureMaskCreate(const RwTexture *baseTexture, const RwTextu
         }
     }
 
-    if (maskY != baseY || maskX != baseX)
+    if (baseY != maskY || baseX != maskX)
     {
         RwImage *resampleImage;
 
@@ -1175,18 +1168,25 @@ RpMaterial *RpMatFXMaterialSetBumpMapTexture(RpMaterial *material, RwTexture *bu
             if (dict)
             {
                 bumpMapData->texture = RwTexDictionaryFindNamedTexture(dict, bumpedName);
-                if (bumpMapData->texture)
-                    RwTextureAddRef(bumpMapData->texture);
             }
 
             if (bumpMapData->texture == NULL)
             {
                 bumpMapData->texture = _rpMatFXSetupBumpMapTexture(baseTexture, bumpTexture);
+
                 if (bumpMapData->texture == NULL)
+                {
                     return NULL;
+                }
 
                 if (dict)
+                {
                     RwTexDictionaryAddTexture(dict, bumpMapData->texture);
+                }
+            }
+            else
+            {
+                RwTextureAddRef(bumpMapData->texture);
             }
 
             bumpedRaster = RwTextureGetRaster(bumpMapData->texture);
