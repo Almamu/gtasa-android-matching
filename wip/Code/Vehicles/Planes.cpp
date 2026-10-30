@@ -1,11 +1,21 @@
-// Doesn't match yet. Of the 36 functions written, 34 match; ProcessFlyingCarStuff (line 635) and PreRender
-// (line 923) aren't written yet.
+// Doesn't match yet. All 38 functions are written; 34 match.
+// - ProcessFlyingCarStuff is the same size (idiff 0.85): register allocation and spill slots only. The original
+//   holds fDamageRatio in s19 and the pitch/roll factor -0.2 in s22 (ours swaps them) and has one more spill slot
+//   among the hoisted CTimer::ms_fTimeStep addresses; fDamageRatio's initialisation and spelling didn't change it.
+// - PreRender is the same size: in the landing-gear model switch, the original orders the phi copies in cases 553
+//   and 592 differently (vmov s20 / mov r8); declaration order, a default case, assignment order and case order
+//   didn't change it, and ascending case order is the only one that keeps the size. The wheel normals use
+//   CColPoint::GetNormal() and the bound box GetBoundBox() where the original reads the members directly.
 // - ProcessControlInputs is 16 bytes longer: the original converts the two steering values to float right after
 //   their calls and keeps them in s22/s24 (ours keeps the ints and converts them in the touch path), and schedules
 //   the roll/pitch/yaw smoothing and clamps differently.
 // - DoPlaneGenerationAndRemoval is 12 bytes longer: register allocation in the plane branch (ours needs r11 and
 //   reloads GenPlane_ModelIndex and the vehicle flags), and the original calls sinf before cosf there.
 #include "Planes.h"
+#include "../Maths/Quaternion.h"
+#include "../Renderer/Shadows.h"
+#include "../Collision/ColModel.h"
+#include "../Collision/ColLine.h"
 #include "Heli.h"
 #include "../Collision/ColBox.h"
 #include "../Collision/ColSphere.h"
@@ -469,6 +479,774 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
     }
 }
 
+float PLANE_DAMAGE_WAVE_COUNTER_VAR = 0.75f;
+
+void CPlane::ProcessFlyingCarStuff()
+{
+    if (CTimer::GetTimeStep() <= 0.0f)
+        return;
+
+    CVector vecSmokePosn;
+    m_nDamageControlWaveCounter += (uint32)(CTimer::GetTimeElapsedInMilliseconds() *
+                                            CGeneral::GetRandomNumberInRange(1.0f - PLANE_DAMAGE_WAVE_COUNTER_VAR,
+                                                                             1.0f + PLANE_DAMAGE_WAVE_COUNTER_VAR));
+    float fDamageControlSpeed = CMaths::Min(m_vecMoveSpeed.Magnitude() * 3.0f, 1.0f);
+
+    float fApplyYawControl = m_fYawControl;
+    float fApplyPitchControl = m_fPitchControl;
+    float fApplyRollControl = m_fRollControl;
+
+    if (m_nHealth < 250.0f && GetStatus() == STATUS_PLAYER)
+    {
+        Damage.SetAeroplaneCompStatus(12, 2);
+        Damage.SetAeroplaneCompStatus(13, 2);
+
+        fApplyYawControl += 0.5f;
+        if (CMaths::Abs(GetRoll()) < 3.0f * PI / 4.0f)
+            fApplyRollControl += 0.75f;
+        if (CMaths::Abs(GetRoll()) > PI / 2.0f)
+            fApplyPitchControl += 0.5f;
+    }
+
+    if (GetModelIndex() != 464)
+    {
+        for (int nComp = 12; nComp < 25; nComp++)
+        {
+            float fDamageRatio = 0.0f;
+            int nDamageLevel = Damage.GetAeroplaneCompStatus(nComp);
+
+            if (nDamageLevel > 0 && m_aCarNodes[nComp])
+            {
+                int nBounceIndex = -1;
+                for (int i = 0; i < 4; i++)  // reads past BouncingPanels[2] into ChassisDoor, as the original does
+                {
+                    if (nComp == BouncingPanels[i].m_nComponentIndex)
+                    {
+                        nBounceIndex = i;
+                        break;
+                    }
+                }
+
+                switch (nComp)
+                {
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                {
+                    static float PLANE_THROTTLE_DAMAGE_MULT = 0.2f;
+                    static float PLANE_THROTTLE_DAMAGE_VAR = 0.8f;
+                    static uint32 PLANE_THROTTLE_WAVE_PERIOD = 2500;
+
+                    if (m_fThrottleControl > 0.0f)
+                    {
+                        m_fThrottleControl +=
+                            PLANE_THROTTLE_DAMAGE_MULT * nDamageLevel * nDamageLevel * CTimer::GetTimeStep() *
+                            CGeneral::GetRandomNumberInRange(1.0f - PLANE_THROTTLE_DAMAGE_VAR,
+                                                             1.0f + PLANE_THROTTLE_DAMAGE_VAR) *
+                            (CMaths::Sin(m_nDamageControlWaveCounter * TWOPI / PLANE_THROTTLE_WAVE_PERIOD) - 1.0f);
+                    }
+
+                    fDamageRatio = 0.5f * nDamageLevel;
+                    break;
+                }
+                case 16:
+                {
+                    static float PLANE_YAW_DAMAGE_VAR = 0.05f;
+                    static float PLANE_YAW_DAMAGE_BOUNCEVAR = 0.002f;
+                    static float PLANE_YAW_DAMAGE_BOUNCEMULT = -10.0f;
+
+                    m_fYawControl *= (1.0f - 0.2f * nDamageLevel);
+                    m_fYawControl += nDamageLevel * nDamageLevel * fDamageControlSpeed *
+                                     CGeneral::GetRandomNumberInRange(-PLANE_YAW_DAMAGE_VAR, PLANE_YAW_DAMAGE_VAR) *
+                                     CTimer::GetTimeStep();
+                    fApplyYawControl = m_fYawControl;
+
+                    if (nBounceIndex >= 0)
+                    {
+                        BouncingPanels[nBounceIndex].m_vecBounceTurnSpeed.y +=
+                            nDamageLevel * nDamageLevel * fDamageControlSpeed *
+                            CGeneral::GetRandomNumberInRange(-PLANE_YAW_DAMAGE_BOUNCEVAR, PLANE_YAW_DAMAGE_BOUNCEVAR) *
+                            CTimer::GetTimeStep();
+
+                        fApplyYawControl +=
+                            PLANE_YAW_DAMAGE_BOUNCEMULT * BouncingPanels[nBounceIndex].m_vecBounceAngle.y;
+                    }
+
+                    fDamageRatio = 0.2f * nDamageLevel;
+                    break;
+                }
+                case 17:
+                case 18:
+                {
+                    static float PLANE_PITCH_DAMAGE_VAR = 0.05f;
+                    static float PLANE_PITCH_DAMAGE_BOUNCEVAR = 0.002f;
+                    static float PLANE_PITCH_DAMAGE_BOUNCEMULT = -10.0f;
+
+                    m_fPitchControl *= (1.0f - 0.2f * nDamageLevel);
+                    m_fPitchControl +=
+                        nDamageLevel * nDamageLevel * fDamageControlSpeed *
+                        CGeneral::GetRandomNumberInRange(-PLANE_PITCH_DAMAGE_VAR, PLANE_PITCH_DAMAGE_VAR) *
+                        CTimer::GetTimeStep();
+                    fApplyPitchControl = m_fPitchControl;
+
+                    if (nBounceIndex >= 0)
+                    {
+                        BouncingPanels[nBounceIndex].m_vecBounceTurnSpeed.y +=
+                            nDamageLevel * nDamageLevel * fDamageControlSpeed *
+                            CGeneral::GetRandomNumberInRange(-PLANE_PITCH_DAMAGE_BOUNCEVAR,
+                                                             PLANE_PITCH_DAMAGE_BOUNCEVAR) *
+                            CTimer::GetTimeStep();
+
+                        fApplyPitchControl +=
+                            PLANE_PITCH_DAMAGE_BOUNCEMULT * BouncingPanels[nBounceIndex].m_vecBounceAngle.y;
+                    }
+
+                    fDamageRatio = 0.15f * nDamageLevel;
+                    break;
+                }
+                case 19:
+                case 20:
+                {
+                    static float PLANE_ROLL_DAMAGE_VAR = 0.05f;
+                    static float PLANE_ROLL_DAMAGE_BOUNCEVAR = 0.002f;
+                    static float PLANE_ROLL_DAMAGE_BOUNCEMULT = 10.0f;
+
+                    m_fRollControl *= (1.0f - 0.2f * nDamageLevel);
+                    m_fRollControl += nDamageLevel * nDamageLevel * fDamageControlSpeed *
+                                      CGeneral::GetRandomNumberInRange(-PLANE_ROLL_DAMAGE_VAR, PLANE_ROLL_DAMAGE_VAR) *
+                                      CTimer::GetTimeStep();
+                    fApplyRollControl = m_fRollControl;
+
+                    if (nBounceIndex >= 0)
+                    {
+                        BouncingPanels[nBounceIndex].m_vecBounceTurnSpeed.y +=
+                            nDamageLevel * nDamageLevel * fDamageControlSpeed *
+                            CGeneral::GetRandomNumberInRange(-PLANE_ROLL_DAMAGE_BOUNCEVAR,
+                                                             PLANE_ROLL_DAMAGE_BOUNCEVAR) *
+                            CTimer::GetTimeStep();
+
+                        if (nComp == 19)
+                            fApplyRollControl +=
+                                PLANE_ROLL_DAMAGE_BOUNCEMULT * BouncingPanels[nBounceIndex].m_vecBounceAngle.y;
+                        else
+                            fApplyRollControl -=
+                                PLANE_ROLL_DAMAGE_BOUNCEMULT * BouncingPanels[nBounceIndex].m_vecBounceAngle.y;
+                    }
+
+                    fDamageRatio = 0.25f * nDamageLevel;
+                    break;
+                }
+                }
+
+                if (fDamageRatio > 0.0f && !m_nVehicleFlags.bIsDrowning &&
+                    (fDamageControlSpeed > 0.3f || (CGeneral::GetRandomNumber() & 7) == 0))
+                {
+                    CVector camToVeh = GetPosition() - TheCamera.GetPosition();
+                    float distToVehSqr = camToVeh.MagnitudeSqr();
+
+                    if ((distToVehSqr < 6400.0f || GetStatus() == STATUS_PLAYER) && m_aCarNodes[nComp])
+                    {
+                        vecSmokePosn = *m_pMat * CVector(RwFrameGetMatrix(m_aCarNodes[nComp])->pos);
+
+                        FxPrtMult_c fxMults(0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 1.0f, fDamageRatio);
+                        RwV3d velAdd = 0.25f * m_vecMoveSpeed * 50.0f;
+                        velAdd.x *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
+                        velAdd.y *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
+                        velAdd.z *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
+                        fxMults.m_life = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
+                        vecSmokePosn.x += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
+                        vecSmokePosn.y += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
+                        vecSmokePosn.z += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
+                        g_fx.m_fxSysSmokeHuge->AddParticle(&vecSmokePosn, &velAdd, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f,
+                                                           false);
+                    }
+                }
+            }
+        }
+    }
+
+    if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PHYSICS || GetStatus() == STATUS_PLAYER_REMOTE)
+    {
+        float fDesEngineSpeed = PLANE_STD_PROP_SPEED;
+        if (m_fThrottleControl > 0.0f)
+            fDesEngineSpeed += m_fThrottleControl * (PLANE_MAX_PROP_SPEED - PLANE_STD_PROP_SPEED);
+        else if (m_fThrottleControl < 0.0f)
+            fDesEngineSpeed += m_fThrottleControl * (PLANE_STD_PROP_SPEED - PLANE_MIN_PROP_SPEED);
+
+        if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE)
+        {
+            eFlightModel nType = GetModelIndex() == 464 ? FLIGHTMODEL_RCPLANE : FLIGHTMODEL_PLANE;
+            if (HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
+            {
+                fDesEngineSpeed *= CMaths::Max(0.0f, HeightAboveCeiling(GetPosition().z, nType) / 50.0f);
+                m_fThrottleControl =
+                    CMaths::Max(-1.0f, m_fThrottleControl + HeightAboveCeiling(GetPosition().z, nType) / -25.0f);
+            }
+        }
+
+        m_fEngineSpeed += (fDesEngineSpeed - m_fEngineSpeed) * PLANE_ROC_PROP_SPEED * CTimer::GetTimeStep();
+
+        if (m_nVehicleFlags.bIsDrowning)
+        {
+            m_fEngineSpeed = 0.0f;
+            m_fThrottleControl = 0.0f;
+            m_nVehicleFlags.bEngineOn = false;
+        }
+
+        if (GetModelIndex() == 464)
+        {
+            if (m_nVehicleFlags.bEngineOn && !m_nVehicleFlags.bIsDrowning)
+                FlyingControl(FLIGHTMODEL_RCPLANE, fApplyYawControl, fApplyPitchControl, fApplyRollControl,
+                              m_fThrottleControl);
+        }
+        else if (m_nVehicleFlags.bEngineOn &&
+                 (m_fEngineSpeed > PLANE_MIN_PROP_SPEED || m_vecMoveSpeed.MagnitudeSqr() > 0.05))
+        {
+            if (GetModelIndex() == 520 && GetStatus() == STATUS_PLAYER &&
+                m_nSuspensionHydraulics >= HARRIER_NOZZLE_SWITCH_LIMIT)
+            {
+                tFlyingHandlingData *pPlaneHandling = pFlyingHandling;
+                CVehicleModelInfo *pHeliModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(425);
+                pFlyingHandling = mod_HandlingManager.GetFlyingPointer(pHeliModelInfo->m_handlingId);
+
+                static float HARRIER_HOVER_THRUST_MULT = 0.25f;
+                if (m_fThrottleControl > 0.0f || !(nNoOfContactWheels > 3 || m_nPhysicalFlags.bForceFullWaterCheck))
+                    FlyingControl(FLIGHTMODEL_HELI, fApplyYawControl, fApplyPitchControl, -fApplyRollControl,
+                                  HARRIER_HOVER_THRUST_MULT * m_fThrottleControl);
+
+                pFlyingHandling = pPlaneHandling;
+            }
+            else
+                FlyingControl(FLIGHTMODEL_PLANE, fApplyYawControl, fApplyPitchControl, fApplyRollControl,
+                              m_fThrottleControl);
+        }
+    }
+    else
+    {
+        if (m_fEngineSpeed > 0.001f * CTimer::GetTimeStep())
+        {
+            if (m_fEngineSpeed > PLANE_STD_PROP_SPEED)
+                m_fEngineSpeed -= 0.003f * CTimer::GetTimeStep();
+            else
+                m_fEngineSpeed -= 0.001f * CTimer::GetTimeStep();
+
+            m_nNoOfStaticFrames = 0;
+        }
+        else
+        {
+            m_fEngineSpeed = 0.0f;
+            m_nVehicleFlags.bEngineOn = false;
+        }
+    }
+}
+
+void CPlane::PreRender()
+{
+    const int32 alpha = 255;
+    CQuaternion quat;
+    CMatrix matrix;
+    CVector posn;
+    CVector vecDirn;
+    CVector vecDamageSkewDirn;
+    CVector vecDamageSkewPos;
+    float fAngle;
+    RpAtomic *pRotorAtomic = NULL;
+    RpAtomic **ppAtomicData = &pRotorAtomic;
+    CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+    CColModel &colModel = GetColModel();
+
+    CVehicle::PreRender();
+
+    if (GetModelIndex() == 539)
+        DoHoverSuspensionRatios();
+
+    if (m_nVehicleFlags.bVehicleColProcessed)
+    {
+        DoBurstAndSoftGroundRatios();
+
+        for (int32 i = 0; i < 4; i++)
+        {
+            float ratio = 1.0f - m_fSuspensionLength[i] / m_fLineLength[i];
+            ratio = (m_aWheelRatios[i] - ratio) / (1.0f - ratio);
+
+            pModelInfo->GetWheelPosn(i, posn, true);
+            float fHeight = posn.z + pHandling->fSuspensionUpperLimit;
+
+            if (ratio > 0.0f)
+                fHeight -= ratio * m_fSuspensionLength[i];
+
+            if (fHeight > m_aWheelSuspensionHeights[i] ||
+                (m_nPhysicalFlags.bUsingSpecialColModel && (hFlagsLocal & 0x20000)))
+                m_aWheelSuspensionHeights[i] = fHeight;
+            else
+                m_aWheelSuspensionHeights[i] += (fHeight - m_aWheelSuspensionHeights[i]) * 0.75f;
+
+            if (GetModelIndex() == 592)
+            {
+                if (m_aWheelRatios[i] < 1.0f)
+                {
+                    float fGroundNormalFwd = DotProduct(m_aWheelColPoints[i].GetNormal(), GetMatrix().GetForward());
+                    m_aWheelPitchAngles[i] = -CMaths::ASin(MIN(MAX(fGroundNormalFwd, -1.0f), 1.0f));
+                }
+                else
+                    m_aWheelPitchAngles[i] *= 0.95f;
+            }
+        }
+    }
+
+    int nWheelOptions = 1;
+    UpdateWheelMatrix(4, nWheelOptions);
+    UpdateWheelMatrix(7, nWheelOptions);
+    UpdateWheelMatrix(2, nWheelOptions);
+    if (GetModelIndex() == 520)
+        nWheelOptions = 3;
+    UpdateWheelMatrix(5, nWheelOptions);
+
+    m_fPropellerAngle += m_fEngineSpeed * CTimer::GetTimeStep();
+    while (m_fPropellerAngle > TWOPI)
+        m_fPropellerAngle -= TWOPI;
+
+    if (GetStatus() < STATUS_ABANDONED)
+    {
+        if (m_aCarNodes[16])
+        {
+            matrix.Attach(RwFrameGetMatrix(m_aCarNodes[16]), false);
+            matrix.UpdateRW();
+
+            vecDirn = pModelInfo->GetPosnOnVehicle(VEHICLE_MISC_C_POSN);
+            if (vecDirn.x == 0.0f && vecDirn.y == 0.0f && vecDirn.z == 0.0f)
+                vecDirn.z = 1.0f;
+            else
+            {
+                vecDirn -= matrix.GetTranslate();
+                vecDirn.Normalise();
+            }
+
+            fAngle = m_fYawControl * (40.0f * PI / 180.0f);
+
+            quat.Set((RwV3d *)&vecDirn, fAngle);
+            quat.Get(matrix.GetRwMatrix());
+
+            if (GetModelIndex() == 539 && m_aCarNodes[24])
+            {
+                matrix.Attach(RwFrameGetMatrix(m_aCarNodes[24]), false);
+                matrix.UpdateRW();
+                quat.Get(matrix.GetRwMatrix());
+            }
+        }
+
+        if (m_aCarNodes[20])
+        {
+            float fExtendFlapsMult = 1.0f;
+            float fExtendFlapAngle = 0.0f;
+            if (pFlyingHandling->fGearDownLiftMult > 1.0f && CMaths::Abs(m_fLGearAngle) < 1.0f &&
+                (m_aCarNodes[21] || m_aCarNodes[22]))
+            {
+                fExtendFlapsMult = 1.0f + 0.5f * (1.0f - CMaths::Abs(m_fLGearAngle));
+                fExtendFlapAngle = 0.3f * (1.0f - CMaths::Abs(m_fLGearAngle));
+            }
+
+            matrix.Attach(RwFrameGetMatrix(m_aCarNodes[20]), false);
+            matrix.UpdateRW();
+
+            vecDirn = pModelInfo->GetPosnOnVehicle(VEHICLE_HOOKUP_POSN);
+            if (vecDirn.x == 0.0f && vecDirn.y == 0.0f && vecDirn.z == 0.0f)
+                vecDirn.x = 1.0f;
+            else
+            {
+                vecDirn -= matrix.GetTranslate();
+                vecDirn.Normalise();
+            }
+
+            fAngle = fExtendFlapAngle + m_fRollControl * (-30.0f * PI / 180.0f);
+
+            quat.Set((RwV3d *)&vecDirn, fAngle);
+            quat.Get(matrix.GetRwMatrix());
+            if (fExtendFlapsMult > 1.0f)
+            {
+                matrix.Update();
+                if (vecDirn.x == 1.0f)
+                    matrix.GetForward().y *= fExtendFlapsMult;
+                else if (pModelInfo->GetOriginalCompPosition(posn, 20))
+                {
+                    posn.y += (1.0f - fExtendFlapsMult) * (colModel.GetBoundBox().m_vecMax.y * 0.03f);
+                    matrix.SetTranslateOnly(posn);
+                }
+                matrix.UpdateRW();
+            }
+
+            if (m_aCarNodes[19])
+            {
+                matrix.Attach(RwFrameGetMatrix(m_aCarNodes[19]), false);
+                matrix.UpdateRW();
+
+                vecDirn.x = -vecDirn.x;
+
+                fAngle = m_fRollControl * (-30.0f * PI / 180.0f) - fExtendFlapAngle;
+
+                quat.Set((RwV3d *)&vecDirn, fAngle);
+                quat.Get(matrix.GetRwMatrix());
+                if (fExtendFlapsMult > 1.0f)
+                {
+                    matrix.Update();
+                    if (vecDirn.x == -1.0f)
+                        matrix.GetForward().y *= fExtendFlapsMult;
+                    else if (pModelInfo->GetOriginalCompPosition(posn, 19))
+                    {
+                        posn.y += (1.0f - fExtendFlapsMult) * (colModel.GetBoundBox().m_vecMax.y * 0.03f);
+                        matrix.SetTranslateOnly(posn);
+                    }
+                    matrix.UpdateRW();
+                }
+            }
+        }
+
+        if (m_aCarNodes[18])
+        {
+            matrix.Attach(RwFrameGetMatrix(m_aCarNodes[18]), false);
+            matrix.UpdateRW();
+
+            vecDirn = pModelInfo->GetPosnOnVehicle(VEHICLE_PEDARM_POSN);
+            if (vecDirn.x == 0.0f && vecDirn.y == 0.0f && vecDirn.z == 0.0f)
+                vecDirn.x = 1.0f;
+            else
+            {
+                vecDirn -= matrix.GetTranslate();
+                vecDirn.Normalise();
+            }
+
+            fAngle = m_fPitchControl * (-25.0f * PI / 180.0f);
+
+            quat.Set((RwV3d *)&vecDirn, fAngle);
+            quat.Get(matrix.GetRwMatrix());
+
+            if (m_aCarNodes[17])
+            {
+                matrix.Attach(RwFrameGetMatrix(m_aCarNodes[17]), false);
+                matrix.UpdateRW();
+
+                fAngle = m_fPitchControl * (25.0f * PI / 180.0f);
+
+                vecDirn.x = -vecDirn.x;
+                quat.Set((RwV3d *)&vecDirn, fAngle);
+                quat.Get(matrix.GetRwMatrix());
+            }
+        }
+    }
+
+    int32 nCompStatic = 12;
+    int32 nCompMoving = 13;
+    float fRotationDirn = 1.0f;
+    while (nCompStatic < 16)
+    {
+        if (m_aCarNodes[nCompStatic])
+        {
+            SetComponentRotation(m_aCarNodes[nCompStatic], 1, fRotationDirn * m_fPropellerAngle * 2.0f, true);
+
+            pRotorAtomic = NULL;
+            RwFrameForAllObjects(m_aCarNodes[nCompStatic], GetCurrentAtomicObjectCB, ppAtomicData);
+            if (pRotorAtomic)
+                SetComponentAtomicAlpha(pRotorAtomic, alpha);
+        }
+
+        if (m_aCarNodes[nCompMoving])
+        {
+            SetComponentRotation(m_aCarNodes[nCompMoving], 1, -fRotationDirn * m_fPropellerAngle, true);
+
+            pRotorAtomic = NULL;
+            RwFrameForAllObjects(m_aCarNodes[nCompMoving], GetCurrentAtomicObjectCB, ppAtomicData);
+            if (pRotorAtomic)
+                SetComponentAtomicAlpha(pRotorAtomic, 0);
+        }
+
+        nCompStatic += 2;
+        nCompMoving += 2;
+        fRotationDirn = -fRotationDirn;
+    }
+
+    int nMainGearAxis = -1;
+    int nSecondaryGearAxis = -1;
+    float fRetractAngleL = -85.0f * PI / 180.0f;
+    float fRetractAngleR = 85.0f * PI / 180.0f;
+    float fSecondRetractAngleL = 0.0f;
+    float fSecondRetractAngleR = 0.0f;
+    switch (GetModelIndex())
+    {
+    case 476:
+        nMainGearAxis = 1;
+        break;
+    case 519:
+    case 577:
+        nMainGearAxis = 1;
+        nSecondaryGearAxis = 0;
+        fSecondRetractAngleL = 130.0f * PI / 180.0f;
+        break;
+    case 520:
+        nMainGearAxis = 0;
+        fRetractAngleL = -90.0f * PI / 180.0f;
+        fRetractAngleR = -90.0f * PI / 180.0f;
+        nSecondaryGearAxis = 0;
+        fSecondRetractAngleL = -80.0f * PI / 180.0f;
+        fSecondRetractAngleR = 130.0f * PI / 180.0f;
+        break;
+    case 553:
+        nMainGearAxis = 0;
+        fRetractAngleL = 75.0f * PI / 180.0f;
+        fRetractAngleR = 75.0f * PI / 180.0f;
+        break;
+    case 592:
+        nMainGearAxis = 0;
+        fRetractAngleL = 130.0f * PI / 180.0f;
+        fRetractAngleR = 130.0f * PI / 180.0f;
+        nSecondaryGearAxis = 0;
+        fSecondRetractAngleL = -130.0f * PI / 180.0f;
+        break;
+    }
+
+    if (nMainGearAxis >= 0)
+    {
+        SetComponentRotation(m_aCarNodes[21], nMainGearAxis, fRetractAngleL * CMaths::Abs(m_fLGearAngle), true);
+        SetComponentRotation(m_aCarNodes[22], nMainGearAxis, fRetractAngleR * CMaths::Abs(m_fLGearAngle), true);
+    }
+    if (nSecondaryGearAxis >= 0)
+    {
+        SetComponentRotation(m_aCarNodes[23], nSecondaryGearAxis, fSecondRetractAngleL * CMaths::Abs(m_fLGearAngle),
+                             true);
+        if (fSecondRetractAngleR > 0.0f)
+            SetComponentRotation(m_aCarNodes[24], nSecondaryGearAxis, fSecondRetractAngleR * CMaths::Abs(m_fLGearAngle),
+                                 true);
+    }
+
+    if (GetModelIndex() == 592)
+    {
+        SetComponentRotation(m_aCarNodes[24], 0, ANDROM_COL_ANGLE_MULT * m_nSuspensionHydraulics, true);
+    }
+    else if (GetModelIndex() == 520)
+    {
+        float fNozzleAngle = m_nSuspensionHydraulics * HALFPI / HARRIER_NOZZLE_ROTATE_LIMIT;
+
+        SetComponentRotation(m_aCarNodes[6], 0, fNozzleAngle, true);
+        SetComponentRotation(m_aCarNodes[3], 0, fNozzleAngle, true);
+
+        if (m_nVehicleFlags.bEngineOn)
+        {
+            float thrust = (m_fThrottleControl + 1.0f) * 0.5f;
+
+            if (m_nSuspensionHydraulics >= HARRIER_NOZZLE_SWITCH_LIMIT)
+                DoHeliDustEffect(thrust, 2.0f);
+            else if (m_fxSysHeliDust)
+            {
+                m_fxSysHeliDust->Kill();
+                m_fxSysHeliDust = NULL;
+                m_heliDustRatio = 0.0f;
+            }
+
+            RwMatrix *pNozzleMat1 = RwFrameGetMatrix(m_aCarNodes[6]);
+            RwMatrix *pNozzleMat2 = RwFrameGetMatrix(m_aCarNodes[3]);
+
+            for (int32 i = 0; i < 4; i++)
+            {
+                RwMatrix *pParentMat = GetRwMatrix();
+                if (pParentMat && m_fxSysNozzle[i] == NULL)
+                {
+                    CVector offset(0.0f, 0.0f, 0.0f);
+                    m_fxSysNozzle[i] = g_fxMan.CreateFxSystem("jetthrust", (RwV3d *)&offset, pParentMat, false);
+                    if (m_fxSysNozzle[i])
+                    {
+                        m_fxSysNozzle[i]->Play();
+                        m_fxSysNozzle[i]->SetLocalParticles(true);
+                        m_fxSysNozzle[i]->CopyParentMatrix();
+                    }
+                }
+            }
+
+            if (m_fxSysNozzle[0])
+            {
+                CVector offset0(0.7f, -0.45f, 0.05f);
+                // the original passes the frame's RwMatrix itself as operator*'s CMatrix (no conversion is called)
+                CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat1;
+                m_fxSysNozzle[0]->SetMatrix((RwMatrix *)&nozzleMat);
+                m_fxSysNozzle[0]->SetOffsetPos((RwV3d *)&offset0);
+                m_fxSysNozzle[0]->SetConstTime(true, thrust);
+            }
+
+            if (m_fxSysNozzle[1])
+            {
+                CVector offset1(-0.82f, -0.45f, 0.05f);
+                CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat1;
+                m_fxSysNozzle[1]->SetMatrix((RwMatrix *)&nozzleMat);
+                m_fxSysNozzle[1]->SetOffsetPos((RwV3d *)&offset1);
+                m_fxSysNozzle[1]->SetConstTime(true, thrust);
+            }
+
+            if (m_fxSysNozzle[2])
+            {
+                CVector offset2(0.63f, -0.45f, 0.07f);
+                CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat2;
+                m_fxSysNozzle[2]->SetMatrix((RwMatrix *)&nozzleMat);
+                m_fxSysNozzle[2]->SetOffsetPos((RwV3d *)&offset2);
+                m_fxSysNozzle[2]->SetConstTime(true, thrust);
+            }
+
+            if (m_fxSysNozzle[3])
+            {
+                CVector offset3(-0.75f, -0.45f, 0.07f);
+                CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat2;
+                m_fxSysNozzle[3]->SetMatrix((RwMatrix *)&nozzleMat);
+                m_fxSysNozzle[3]->SetOffsetPos((RwV3d *)&offset3);
+                m_fxSysNozzle[3]->SetConstTime(true, thrust);
+            }
+        }
+        else
+        {
+            for (int32 i = 0; i < 4; i++)
+            {
+                if (m_fxSysNozzle[i])
+                {
+                    m_fxSysNozzle[i]->Kill();
+                    m_fxSysNozzle[i] = NULL;
+                }
+            }
+
+            if (m_fxSysHeliDust)
+            {
+                m_fxSysHeliDust->Kill();
+                m_fxSysHeliDust = NULL;
+                m_heliDustRatio = 0.0f;
+            }
+        }
+    }
+    else if (GetModelIndex() == 539)
+    {
+        if (m_aCarNodes[23])
+        {
+            CColModel &colModel = GetColModel();
+            CCollisionData *pColData = colModel.GetCollisionData();
+
+            CVector wheelPosn;
+            pModelInfo->GetWheelPosn(0, wheelPosn, false);
+            matrix.Attach(RwFrameGetMatrix(m_aCarNodes[23]), false);
+
+            const float SKIRT_DRAG_SHEAR_MULT = 2.0f;
+            const float SKIRT_DRAG_SHEAR_LIMIT = 0.3f;
+            matrix.GetUp().y = MAX(-SKIRT_DRAG_SHEAR_LIMIT,
+                                   MIN(SKIRT_DRAG_SHEAR_LIMIT,
+                                       SKIRT_DRAG_SHEAR_MULT * DotProduct(m_vecMoveSpeed, GetMatrix().GetForward())));
+            matrix.GetUp().x = MAX(-SKIRT_DRAG_SHEAR_LIMIT,
+                                   MIN(SKIRT_DRAG_SHEAR_LIMIT,
+                                       SKIRT_DRAG_SHEAR_MULT * DotProduct(m_vecMoveSpeed, GetMatrix().GetRight())));
+
+            const float SKIRT_LEAN_BLEND_RATE = 0.9f;
+            float fRate = CMaths::Pow(SKIRT_LEAN_BLEND_RATE, CTimer::GetTimeStep());
+
+            float fAveFwdDiffZ = ((m_aWheelSuspensionHeights[0] - m_aWheelSuspensionHeights[1]) +
+                                  (m_aWheelSuspensionHeights[2] - m_aWheelSuspensionHeights[3])) *
+                                 0.5f;
+            fAveFwdDiffZ /= pColData->m_pLineArray[0].m_vecStart.y - pColData->m_pLineArray[1].m_vecStart.y;
+
+            const float SKIRT_LEAN_SHEAR_FWD_LIMIT = 0.1f;
+            if (fAveFwdDiffZ > SKIRT_LEAN_SHEAR_FWD_LIMIT)
+                fAveFwdDiffZ = SKIRT_LEAN_SHEAR_FWD_LIMIT;
+            else if (fAveFwdDiffZ < -SKIRT_LEAN_SHEAR_FWD_LIMIT)
+                fAveFwdDiffZ = -SKIRT_LEAN_SHEAR_FWD_LIMIT;
+
+            matrix.GetForward().z = (1.0f - fRate) * fAveFwdDiffZ + fRate * matrix.GetForward().z;
+
+            float fAveRightDiffZ = ((m_aWheelSuspensionHeights[2] - m_aWheelSuspensionHeights[0]) +
+                                    (m_aWheelSuspensionHeights[3] - m_aWheelSuspensionHeights[1])) *
+                                   0.5f;
+            fAveRightDiffZ /= pColData->m_pLineArray[3].m_vecStart.x - pColData->m_pLineArray[1].m_vecStart.x;
+
+            const float SKIRT_LEAN_SHEAR_SIDE_LIMIT = 0.1f;
+            if (fAveRightDiffZ > SKIRT_LEAN_SHEAR_SIDE_LIMIT)
+                fAveRightDiffZ = SKIRT_LEAN_SHEAR_SIDE_LIMIT;
+            else if (fAveRightDiffZ < -SKIRT_LEAN_SHEAR_SIDE_LIMIT)
+                fAveRightDiffZ = -SKIRT_LEAN_SHEAR_SIDE_LIMIT;
+
+            matrix.GetRight().z = (1.0f - fRate) * fAveRightDiffZ + fRate * matrix.GetRight().z;
+
+            float fAveWheelZ = (m_aWheelSuspensionHeights[0] + m_aWheelSuspensionHeights[2] +
+                                m_aWheelSuspensionHeights[1] + m_aWheelSuspensionHeights[3]) *
+                               0.25f;
+            fAveWheelZ = 1.0f + (fAveWheelZ - wheelPosn.z) / (pModelInfo->m_wheelScale * -0.5f);
+
+            const float SKIRT_SCALE_Z_MAX_LIMIT = 1.3f;
+            fAveWheelZ = MIN(fAveWheelZ, SKIRT_SCALE_Z_MAX_LIMIT);
+
+            matrix.GetUp().z = fRate * matrix.GetUp().z + (1.0f - fRate) * fAveWheelZ;
+
+            matrix.UpdateRW();
+        }
+    }
+
+    const float PLANE_BOUNCE_PANEL_RETURN_MULT = 0.03f;
+    const float PLANE_BOUNCE_PANEL_DAMP_MULT = 0.98f;
+    for (int i = 0; i < 3; i++)
+    {
+        if (BouncingPanels[i].GetCompIndex() > -1)
+            BouncingPanels[i].ProcessPanel(this, m_aCarNodes[BouncingPanels[i].GetCompIndex()], m_vecOldMoveSpeed,
+                                           m_vecOldTurnSpeed, PLANE_BOUNCE_PANEL_RETURN_MULT,
+                                           PLANE_BOUNCE_PANEL_DAMP_MULT);
+    }
+
+    m_vecOldMoveSpeed = m_vecMoveSpeed + m_vecMoveFriction;
+    m_vecOldTurnSpeed = m_vecTurnSpeed + m_vecTurnFriction;
+
+    if (GetModelIndex() == 539)
+        CShadows::StoreShadowForVehicle(this, VEHICLE_SHADOW_CAR);
+    else if (GetModelIndex() == 577 || GetModelIndex() == 592)
+        CShadows::StoreShadowForVehicle(this, VEHICLE_SHADOW_HUGEPLANE);
+    else
+        CShadows::StoreShadowForVehicle(this, VEHICLE_SHADOW_PLANE);
+
+    if (!m_nVehicleFlags.bIsDrowning && GetModelIndex() != 464 && GetModelIndex() != 539)
+    {
+        float dotProd = DotProduct(m_vecMoveSpeed, GetMatrix().GetUp()) * (pFlyingHandling->fAttackLiftMult * 6400.0f);
+        dotProd = CMaths::Abs(dotProd) - 32.0f;
+        dotProd = MAX(dotProd, 0.0f);
+        uint8 alpha = dotProd;
+
+        CVector wingOffset = pModelInfo->GetPosnOnVehicle(VEHICLE_MISC_D_POSN);
+        CVector wingOffset2 = pModelInfo->GetPosnOnVehicle(VEHICLE_MISC_D_POSN);
+        wingOffset2.x -= 0.1f;
+
+        CVector wingPos1 = GetMatrix() * wingOffset;
+        CVector wingPos2 = GetMatrix() * wingOffset2;
+        CMotionBlurStreaks::RegisterStreak((u_native)this, 255, 255, 255, alpha, wingPos1, wingPos2);
+
+        wingOffset.x = -wingOffset.x;
+        wingOffset2.x = -wingOffset2.x;
+        wingPos1 = GetMatrix() * wingOffset;
+        wingPos2 = GetMatrix() * wingOffset2;
+        CMotionBlurStreaks::RegisterStreak((u_native)this + 1, 255, 255, 255, alpha, wingPos1, wingPos2);
+    }
+
+    if (m_fxActive)
+    {
+        if (GetModelIndex() == 512)
+        {
+            FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.4f, 1.0f, 1.0f, 0.2f);
+            CVector cropSprayOffset(0.0f, -0.5f, -0.5f);
+            CVector pos = GetMatrix() * cropSprayOffset;
+            CVector vel = m_vecMoveSpeed * 10.0f;
+            vel.z -= 3.0f;
+            g_fx.m_fxSysSmokeHuge->AddParticle((RwV3d *)&pos, (RwV3d *)&vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);
+        }
+        else if (GetModelIndex() == 513)
+        {
+            FxPrtMult_c fxMults(1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 1.0f, 0.3f);
+            CVector smokeOffset(0.0f, -5.0f, 0.0f);
+            CVector pos = GetMatrix() * smokeOffset;
+            CVector vel = m_vecMoveSpeed * 10.0f;
+            g_fx.m_fxSysSmokeHuge->AddParticle((RwV3d *)&pos, (RwV3d *)&vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, false);
+        }
+    }
+
+    if (GetModelIndex() == 460 && m_nPhysicalFlags.bIsInWater)
+        DoBoatSplashes(GunElevation);
+}
+
 void CPlane::Render()
 {
     DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 3000;
@@ -501,7 +1279,6 @@ void CPlane::SetupDamageAfterLoad()
     m_nVehicleFlags.bIsDamaged = false;
 }
 
-float PLANE_DAMAGE_WAVE_COUNTER_VAR = 0.75f;
 float PLANE_DAMAGE_THRESHHOLD = 500.0f;
 float PLANE_DAMAGE_SCALE_MASS = 10000.0f;
 float PLANE_DAMAGE_DESTROY_THRESHHOLD = 5000.0f;
