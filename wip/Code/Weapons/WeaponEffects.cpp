@@ -1,9 +1,24 @@
-// Partial draft: 14/14 emitted function symbols match (including constructor/destructor aliases).
-// Render (3924 bytes) is not reconstructed yet; the unit stays in wip/ until the complete relink matches.
+// Partial draft: 14/15 emitted function symbols match (602 bytes, including constructor/destructor aliases).
+// Render is complete but differs: 3900 bytes vs 3924, with the flight-sprite radius/clamp and border-call
+// scheduling still different. Its first float registers also differ (20/15/-15/3 hoisting), affecting the rest.
+// Boundary tests with the screen dimensions first reproduce the original block order. Radius multiply order,
+// clamp macros, lock-on flag spellings and sharing the border array between loops did not resolve the drift.
+// Keep in wip/ until Render matches and the complete relink is verified.
 #include "Code/Weapons/WeaponEffects.h"
 #include "Code/Core/Timer.h"
 #include "Code/RwStuff/TxdStore.h"
 #include "RWMBR/SDK/src/batextur.h"
+#include "Code/Core/Camera.h"
+#include "Code/Core/World.h"
+#include "Code/Core/player.h"
+#include "Code/Control/gamelogic.h"
+#include "Code/Peds/PlayerPed.h"
+#include "Code/Vehicles/Vehicle.h"
+#include "Code/Weapons/WeaponInfo.h"
+#include "Code/Renderer/Sprite.h"
+#include "Code/Maths/Vector2D.h"
+#include "Code/skeleton/skeleton.h"
+#include "RWMBR/SDK/src/plcore/baimmedi.h"
 
 CWeaponEffects gCrossHair[2];
 RwTexture *gpCrossHairTex;
@@ -91,4 +106,281 @@ void CWeaponEffects::ClearAllCrosshairs()
 {
     for (Int32 C = 0; C < 2; C++)
         ClearCrossHairImmediately(C);
+}
+
+void CWeaponEffects::Render()
+{
+    if (TheCamera.m_WideScreenOn)
+        return;
+
+    RwV3d ScreenCoords;
+    CVector2D triPts[3], centre;
+    float ScaleX, ScaleY;
+    static CEntity *pEntityTargetted;
+    static UInt32 TimeEntityFound;
+    static float increment[2];
+    static bool increFlag[2] = {true, true};
+
+    for (Int32 C = 0; C < 2; C++)
+    {
+        if (gCrossHair[C].clearTargetTimer && gCrossHair[C].clearTargetTimer < CTimer::GetTimeInMilliseconds())
+        {
+            gCrossHair[C].m_bRender = false;
+            gCrossHair[C].clearTargetTimer = 0;
+            increment[C] = 0.0f;
+        }
+        if (gCrossHair[C].clearTargetTimer != (uint32)-1)
+            increment[C] = 0.0f;
+        if (!CWorld::Players[C].pPed)
+            gCrossHair[C].m_bRender = false;
+        if (gCrossHair[C].m_bRender)
+        {
+            if (gCrossHair[C].m_type == 1)
+            {
+                CVector targetPos3d = gCrossHair[C].m_vecTargetPos;
+                if (CSprite::CalcScreenCoors(targetPos3d, &ScreenCoords, &ScaleX, &ScaleY, true, true) == true)
+                {
+                    float Mult = 20.0f / ScaleY;
+                    if (Mult > 1.0f)
+                    {
+                        ScaleX *= Mult;
+                        ScaleY *= Mult;
+                    }
+                    float SizeMult = 1.8f;
+                    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
+                    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
+                    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
+                    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+                    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+                    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCrossHairTexFlight[0]));
+                    Int32 i;
+                    float faBorderMult[2] = {0.95f, 1.05f};
+                    for (i = 0; i < 2; i++)
+                    {
+                        CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                            ScreenCoords.x, ScreenCoords.y, ScreenCoords.z,
+                            CMaths::Min(ScaleX, 28.0f) * SizeMult * faBorderMult[i],
+                            CMaths::Min(ScaleY, 20.0f) * SizeMult * faBorderMult[i], 0, 0, 0, 255, 0.01f, 0.0f, 255);
+                    }
+                    CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                        ScreenCoords.x, ScreenCoords.y, ScreenCoords.z, CMaths::Min(ScaleX, 28.0f) * SizeMult,
+                        CMaths::Min(ScaleY, 20.0f) * SizeMult, gCrossHair[C].m_red, gCrossHair[C].m_green,
+                        gCrossHair[C].m_blue, 255, 0.01f, 0.0f, gCrossHair[C].m_alpha);
+
+                    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCrossHairTexFlight[1]));
+                    static float newx, newy;
+                    float rotate = (CTimer::GetTimeInMilliseconds() % 1024) * (TWOPI / 1024.0f);
+                    gCrossHair[C].m_fRadius -= rotate * 20.0f;
+                    if (gCrossHair[C].m_fRadius < 0.0f)
+                        gCrossHair[C].m_fRadius = 0.0f;
+                    gCrossHair[C].m_bLockedOn = gCrossHair[C].m_fRadius == 0.0f;
+                    newx = CMaths::Sin(rotate) * gCrossHair[C].m_fRadius;
+                    newy = CMaths::Cos(rotate) * gCrossHair[C].m_fRadius;
+                    SizeMult = 0.8f;
+                    for (i = 0; i < 2; i++)
+                    {
+                        CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                            ScreenCoords.x - newx, ScreenCoords.y - newy, ScreenCoords.z,
+                            CMaths::Min(ScaleX, 28.0f) * SizeMult * faBorderMult[i],
+                            CMaths::Min(ScaleY, 20.0f) * SizeMult * faBorderMult[i], 0, 0, 0, 255, 0.01f, rotate, 255);
+                    }
+                    CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                        ScreenCoords.x - newx, ScreenCoords.y - newy, ScreenCoords.z,
+                        CMaths::Min(ScaleX, 28.0f) * SizeMult, CMaths::Min(ScaleY, 20.0f) * SizeMult,
+                        gCrossHair[C].m_red, gCrossHair[C].m_green, gCrossHair[C].m_blue, gCrossHair[C].m_alpha, 0.01f,
+                        rotate, 255);
+                    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
+                    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
+                }
+            }
+            else
+            {
+                RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
+                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
+                RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+                CSprite::CalcScreenCoors(gCrossHair[C].m_vecTargetPos, &ScreenCoords, &ScaleX, &ScaleY,
+                                         !CGameLogic::IsCoopGameGoingOn(), !CGameLogic::IsCoopGameGoingOn());
+                if (ScreenCoords.x > RsGlobal.screenWidth || ScreenCoords.x < 0.0f ||
+                    ScreenCoords.y > RsGlobal.screenHeight || ScreenCoords.y < 0.0f)
+                {
+                    if (CGameLogic::IsCoopGameGoingOn())
+                    {
+                        float TEST_EXTRA_TRI_SIZE = 1.5f;
+                        CVector vecCamOffset = gCrossHair[C].m_vecTargetPos - TheCamera.GetMatrix().GetTranslate();
+                        float fOffsetRight = DotProduct(vecCamOffset, TheCamera.GetMatrix().GetRight());
+                        float fOffsetUp = DotProduct(vecCamOffset, TheCamera.GetMatrix().GetUp());
+                        float fRadialAngle = CMaths::ATan2(fOffsetUp, fOffsetRight);
+                        float fTempCamSin = CMaths::Sin(fRadialAngle);
+                        float fTempCamCos = CMaths::Cos(fRadialAngle);
+                        vecCamOffset = gCrossHair[C].m_vecTargetPos - CWorld::Players[C].pPed->GetPosition();
+                        fOffsetRight = DotProduct(vecCamOffset, TheCamera.GetMatrix().GetRight());
+                        fOffsetUp = DotProduct(vecCamOffset, TheCamera.GetMatrix().GetUp());
+                        fRadialAngle = CMaths::ATan2(fOffsetUp, fOffsetRight);
+                        float fTempPedSin = CMaths::Sin(fRadialAngle);
+                        float fTempPedCos = CMaths::Cos(fRadialAngle);
+                        ScreenCoords.x = (1.0f - fTempCamCos) * (RsGlobal.screenWidth * 0.5f);
+                        ScreenCoords.y = (1.0f - fTempCamSin) * (RsGlobal.screenHeight * 0.5f);
+                        triPts[0].x = ScreenCoords.x + fTempPedCos * 15.0f + fTempPedSin * 7.5f;
+                        triPts[0].y = ScreenCoords.y + fTempPedSin * 15.0f - fTempPedCos * 7.5f;
+                        triPts[1].x = ScreenCoords.x + fTempPedCos * 15.0f - fTempPedSin * 7.5f;
+                        triPts[1].y = ScreenCoords.y + fTempPedSin * 15.0f + fTempPedCos * 7.5f;
+                        CSprite::RenderOneXLUSprite_Triangle(ScreenCoords.x, ScreenCoords.y, triPts[0].x, triPts[0].y,
+                                                             triPts[1].x, triPts[1].y, 2.5f, 0, 0, 0, 255, 1.0f, 255);
+                        ScreenCoords.x += fTempPedCos * 1.5;
+                        ScreenCoords.y += fTempPedSin * TEST_EXTRA_TRI_SIZE;
+                        triPts[0].x = ScreenCoords.x + (fTempPedCos * 15.0f + fTempPedSin * 7.5f) * 0.8f;
+                        triPts[0].y = ScreenCoords.y + (fTempPedSin * 15.0f - fTempPedCos * 7.5f) * 0.8f;
+                        triPts[1].x = ScreenCoords.x + (fTempPedCos * 15.0f - fTempPedSin * 7.5f) * 0.8f;
+                        triPts[1].y = ScreenCoords.y + (fTempPedSin * 15.0f + fTempPedCos * 7.5f) * 0.8f;
+                        CSprite::RenderOneXLUSprite_Triangle(
+                            ScreenCoords.x, ScreenCoords.y, triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y, 2.5f,
+                            gCrossHair[C].m_red, gCrossHair[C].m_green, gCrossHair[C].m_blue, 255, 1.0f, 255);
+                    }
+                }
+                else
+                {
+                    gCrossHair[C].m_fScale = CMaths::Min(1.2f, gCrossHair[C].m_fScale);
+                    gCrossHair[C].m_fScale = CMaths::Max(0.3f, gCrossHair[C].m_fScale);
+                    float fInnerRadius = gCrossHair[C].m_fScale * 5.0f;
+                    float fOuterRadius = gCrossHair[C].m_fScale * 25.0f;
+                    if (ScreenCoords.z < 2.5f)
+                        ScreenCoords.z = 2.5f;
+                    float fTargetSizeMult = CWorld::Players[C].pPed->GetWeaponRadiusOnScreen();
+                    if (fTargetSizeMult > 0.0f)
+                    {
+                        float TARGET_AIM_RADIUS_MULT = 30.0f;
+                        fInnerRadius = fTargetSizeMult * TARGET_AIM_RADIUS_MULT;
+                        fOuterRadius = fInnerRadius + gCrossHair[C].m_fScale * 20.0f;
+                    }
+                    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
+                    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+                    for (Int32 i = 0; i < 3; i++)
+                    {
+                        triPts[0].x = (fInnerRadius + increment[C]) *
+                                      CMaths::Sin(i * 120.0f * PI / 180.0f + gCrossHair[C].m_fRotate);
+                        triPts[0].y = (fInnerRadius + increment[C]) *
+                                      CMaths::Cos(i * 120.0f * PI / 180.0f + gCrossHair[C].m_fRotate);
+                        triPts[1].x = (fOuterRadius + increment[C]) *
+                                      CMaths::Sin((i * 120.0f + 15.0f) * PI / 180.0f + gCrossHair[C].m_fRotate);
+                        triPts[1].y = (fOuterRadius + increment[C]) *
+                                      CMaths::Cos((i * 120.0f + 15.0f) * PI / 180.0f + gCrossHair[C].m_fRotate);
+                        triPts[2].x = (fOuterRadius + increment[C]) *
+                                      CMaths::Sin((i * 120.0f - 15.0f) * PI / 180.0f + gCrossHair[C].m_fRotate);
+                        triPts[2].y = (fOuterRadius + increment[C]) *
+                                      CMaths::Cos((i * 120.0f - 15.0f) * PI / 180.0f + gCrossHair[C].m_fRotate);
+                        triPts[0].x = ScreenCoords.x - triPts[0].x;
+                        triPts[0].y = ScreenCoords.y - triPts[0].y;
+                        triPts[1].x = ScreenCoords.x - triPts[1].x;
+                        triPts[1].y = ScreenCoords.y - triPts[1].y;
+                        triPts[2].x = ScreenCoords.x - triPts[2].x;
+                        triPts[2].y = ScreenCoords.y - triPts[2].y;
+                        CSprite::RenderOneXLUSprite_Triangle(triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y,
+                                                             triPts[2].x, triPts[2].y, ScreenCoords.z, 0, 0, 0, 255,
+                                                             1.0f, gCrossHair[C].m_alpha);
+                        centre.x = (triPts[0].x + triPts[1].x + triPts[2].x) / 3.0f;
+                        centre.y = (triPts[0].y + triPts[1].y + triPts[2].y) / 3.0f;
+                        triPts[0].x = centre.x + (triPts[0].x - centre.x) * 0.75f;
+                        triPts[0].y = centre.y + (triPts[0].y - centre.y) * 0.75f;
+                        triPts[1].x = centre.x + (triPts[1].x - centre.x) * 0.75f;
+                        triPts[1].y = centre.y + (triPts[1].y - centre.y) * 0.75f;
+                        triPts[2].x = centre.x + (triPts[2].x - centre.x) * 0.75f;
+                        triPts[2].y = centre.y + (triPts[2].y - centre.y) * 0.75f;
+                        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+                        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+                        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+                        CSprite::RenderOneXLUSprite_Triangle(triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y,
+                                                             triPts[2].x, triPts[2].y, ScreenCoords.z,
+                                                             gCrossHair[C].m_red, gCrossHair[C].m_green,
+                                                             gCrossHair[C].m_blue, 255, 1.0f, gCrossHair[C].m_alpha);
+                    }
+                    if (gCrossHair[C].clearTargetTimer != 0 && gCrossHair[C].clearTargetTimer != (uint32)-1)
+                    {
+                        gCrossHair[C].m_fRotate += 0.75f;
+                        increment[C] += 2.0f;
+                        gCrossHair[C].m_fScale *= 0.9f;
+                    }
+                    else
+                        gCrossHair[C].m_fRotate += 0.05f;
+                    if (gCrossHair[C].m_fRotate > TWOPI)
+                        gCrossHair[C].m_fRotate = 0.0f;
+                    if (gCrossHair[C].clearTargetTimer == 0)
+                    {
+                        if (increFlag[C])
+                        {
+                            increment[C] += gCrossHair[C].m_fScale * 2.0f;
+                            if (increment[C] > gCrossHair[C].m_fScale * 20.0f)
+                                increFlag[C] = false;
+                        }
+                        else
+                        {
+                            increment[C] -= 2.0f;
+                            if (increment[C] < 0.0f)
+                                increFlag[C] = true;
+                        }
+                    }
+                }
+                RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)false);
+                RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
+                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
+            }
+        }
+    }
+    if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING)
+    {
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCrossHairTex));
+        CPed *p2ndPed = CWorld::Players[1].pPed;
+        if (CWorld::Players[0].pPed->m_pMyVehicle &&
+            CWorld::Players[0].pPed->m_pMyVehicle->pDriver != CWorld::Players[0].pPed)
+            p2ndPed = CWorld::Players[0].pPed;
+        if (p2ndPed->GetWeapon()->GetWeaponAmmoTotal())
+        {
+            CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                (TheCamera.Cams[TheCamera.ActiveCam].X_Targetting + 1.0f) * RsGlobal.screenWidth * 0.5f,
+                (TheCamera.Cams[TheCamera.ActiveCam].Y_Targetting + 1.0f) * RsGlobal.screenHeight * 0.5f, 100.0f, 20.0f,
+                20.0f, 255, 128, 0, 128, 0.01f, (CTimer::GetTimeInMilliseconds() % 1024) * (TWOPI / 1024.0f), 255);
+        }
+        CEntity *pLockOnTarget = NULL;
+        if (p2ndPed)
+        {
+            CWeaponInfo *pWeaponInfo =
+                CWeaponInfo::GetWeaponInfo(p2ndPed->GetWeapon()->GetWeaponType(), p2ndPed->GetWeaponSkill());
+            pLockOnTarget = CWeapon::FindNearestTargetEntityWithScreenCoors(
+                TheCamera.Cams[TheCamera.ActiveCam].X_Targetting, TheCamera.Cams[TheCamera.ActiveCam].Y_Targetting,
+                2.0f * pWeaponInfo->GetWeaponRange(), p2ndPed->GetPosition(), NULL, NULL);
+        }
+        if (pLockOnTarget != pEntityTargetted)
+        {
+            pEntityTargetted = pLockOnTarget;
+            TimeEntityFound = CTimer::GetTimeInMilliseconds();
+        }
+        if (pLockOnTarget && p2ndPed->GetWeapon()->GetWeaponAmmoTotal())
+        {
+            if (CSprite::CalcScreenCoors(pLockOnTarget->GetPosition(), &ScreenCoords, &ScaleX, &ScaleY, true, true) ==
+                true)
+            {
+                float Mult = 20.0f / ScaleY;
+                if (Mult > 1.0f)
+                {
+                    ScaleX *= Mult;
+                    ScaleY *= Mult;
+                }
+                Int32 TimeAlreadyTriggered = CTimer::GetTimeInMilliseconds() - TimeEntityFound;
+                float SizeMult = CMaths::Max(3.0f - TimeAlreadyTriggered / 512.0f, 1.0f);
+                Int32 Alpha = TimeAlreadyTriggered < 744 ? 70 + TimeAlreadyTriggered / 4 : 255;
+                CSprite::RenderOneXLUSprite_Rotate_Aspect(
+                    ScreenCoords.x, ScreenCoords.y, ScreenCoords.z, SizeMult * ScaleX, SizeMult * ScaleY, Alpha, 0, 0,
+                    Alpha, 0.01f, (CTimer::GetTimeInMilliseconds() % 1024) * (TWOPI / 1024.0f), 255);
+            }
+        }
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
+    }
+    for (Int32 C = 0; C < 2; C++)
+        CWorld::Players[C].CrossHair.Render(C);
 }
