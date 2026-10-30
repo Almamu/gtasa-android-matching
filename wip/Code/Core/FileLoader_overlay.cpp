@@ -1,4 +1,4 @@
-// Work in progress: 43 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
+// Work in progress: 45 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
 // - Layout-only: LoadLevel and AddTexDictionaries differ only in the pc-relative offset to MoveTexturesCB, which
 //   comes right once every function between them matches.
 // - LoadScene: 1796 bytes against 1740. The `path` keyword sets LOADING_IGNORE, which ends the file, so the
@@ -11,17 +11,16 @@
 //   original keeps it in .rodata. The original has no call on line 3823, so something there may use it.
 // - CObjectData::Initialise: the original's size. The loop's pointer is based at entry + 0x28 where ours uses
 //   entry + 0x50, and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the original.
-// - CStreaming::Init2 (under DRAFT_STREAMING_INIT2, see there): 4 bytes short; it inlines LoadCdDirectory()
-//   (below) and orders the zone/gang globals' GOT loads differently.
-// - CStreaming::LoadCdDirectory(const char *, int32): 4 bytes over; `prevModel = index` is scheduled before the
-//   SetNextModelOnCd test in the original, which then if-converts it.
-// - CStreaming::LoadCdDirectory(): 156 bytes against 180; the original tests the first file's name before the
-//   loop and again after the index test at the bottom.
+// - CStreaming::Init2 (under DRAFT_STREAMING_INIT2, see there): 4 bytes over. The original's SetFlag(2) in the
+//   model-info loop is a plain store of 2 (as in one of RequestModel's copies), where ours loads and ORs the flags;
+//   the zone/gang globals' GOT loads may also come in another order.
 // - LoadObjectTypes and ReloadPaths: the original's size; the "end" test compares pLine[0] and pLine[1] in one
 //   it-block and pLine[2] after it, where ours does pLine[0] alone and then the other two (ReloadPaths's
-//   registers also differ). strncmp and the for loop changed nothing; the while loop is needed for the size.
+//   registers also differ). strncmp and the for loop changed nothing; the while loop is needed for the size. The
+//   columns (terms 21 apart, the last compare at the condition's start) suggest parenthesized terms, which
+//   shouldn't change the IR (untested).
 // - LoadCollisionFile: 4 bytes over; the original reloads tempBuffer's address for each call and keeps the new
-//   CColModel in r4.
+//   CColModel in r4. Testing pModel apart from DoesItOwnTheColModel (lines 3120 and 3123) changed nothing.
 #include "FileLoader.h"
 #include "Debug.h"
 #include "fileMgr.h"
@@ -2304,85 +2303,84 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
         info.name[23] = '\0';
         pDot = strchr(info.name, '.');
 
-        if (pDot != NULL && pDot - info.name < 21)
-        {
-            *pDot = '\0';
-
-            if (!strncasecmp(pDot + 1, "DFF", 3))
-            {
-                gModelInfoAccelerator.GetEntry(&pModelInfo, &index, info.name);
-                if (pModelInfo == NULL)
-                {
-                    info.posn |= imgIndex << 24;
-                    ms_pExtraObjectsDir->AddItem(info);
-                    prevModel = -1;
-                    continue;
-                }
-            }
-            else if (!strncasecmp(pDot + 1, "TXD", 3))
-            {
-                index = CTxdStore::FindTxdSlot(info.name);
-                if (index == -1)
-                    index = CTxdStore::AddTxdSlot(info.name, pDirName, false);
-                index += 20000;
-            }
-            else if (!strncasecmp(pDot + 1, "COL", 3))
-            {
-                index = CColStore::FindColSlot(info.name);
-                if (index == -1)
-                    index = CColStore::AddColSlot(info.name);
-                index += 25000;
-            }
-            else if (!strncasecmp(pDot + 1, "IPL", 3))
-            {
-                index = CIplStore::FindIplSlot(info.name);
-                if (index == -1)
-                    index = CIplStore::AddIplSlot(info.name);
-                index += 25255;
-            }
-            else if (!strncasecmp(pDot + 1, "DAT", 3))
-            {
-                sscanf(&info.name[5], "%d", &index);
-                index += 25511;
-            }
-            else if (!strncasecmp(pDot + 1, "IFP", 3))
-            {
-                index = CAnimManager::RegisterAnimBlock(info.name) + 25575;
-            }
-            else if (!strncasecmp(pDot + 1, "RRR", 3))
-            {
-                index = CVehicleRecording::RegisterRecordingFile(info.name) + 25755;
-            }
-            else if (!strncasecmp(pDot + 1, "SCM", 3))
-            {
-                index = CTheScripts::StreamedScripts.RegisterScript(info.name) + 26230;
-            }
-            else
-            {
-                *pDot = '.';
-                prevModel = -1;
-                continue;
-            }
-
-            if (!ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
-            {
-                ms_aInfoForModel[index].SetCdImage(imgIndex);
-                if (info.realSize != 0)
-                    info.size = info.realSize;
-                ms_aInfoForModel[index].SetCdPosnAndSize(info.posn, info.size);
-                ms_aInfoForModel[index].ClearFlags();
-                if (prevModel != -1)
-                    ms_aInfoForModel[prevModel].SetNextModelOnCd(index);
-                prevModel = index;
-            }
-            else
-                prevModel = -1;
-        }
-        else
+        if (!(pDot != NULL && pDot - info.name < 21))
         {
             info.name[23] = '\0';
             prevModel = -1;
+            continue;
         }
+
+        *pDot = '\0';
+
+        if (!strncasecmp(pDot + 1, "DFF", 3))
+        {
+            gModelInfoAccelerator.GetEntry(&pModelInfo, &index, info.name);
+            if (pModelInfo == NULL)
+            {
+                info.posn |= imgIndex << 24;
+                ms_pExtraObjectsDir->AddItem(info);
+                prevModel = -1;
+                continue;
+            }
+        }
+        else if (!strncasecmp(pDot + 1, "TXD", 3))
+        {
+            index = CTxdStore::FindTxdSlot(info.name);
+            if (index == -1)
+                index = CTxdStore::AddTxdSlot(info.name, pDirName, false);
+            index += 20000;
+        }
+        else if (!strncasecmp(pDot + 1, "COL", 3))
+        {
+            index = CColStore::FindColSlot(info.name);
+            if (index == -1)
+                index = CColStore::AddColSlot(info.name);
+            index += 25000;
+        }
+        else if (!strncasecmp(pDot + 1, "IPL", 3))
+        {
+            index = CIplStore::FindIplSlot(info.name);
+            if (index == -1)
+                index = CIplStore::AddIplSlot(info.name);
+            index += 25255;
+        }
+        else if (!strncasecmp(pDot + 1, "DAT", 3))
+        {
+            sscanf(&info.name[5], "%d", &index);
+            index += 25511;
+        }
+        else if (!strncasecmp(pDot + 1, "IFP", 3))
+        {
+            index = CAnimManager::RegisterAnimBlock(info.name) + 25575;
+        }
+        else if (!strncasecmp(pDot + 1, "RRR", 3))
+        {
+            index = CVehicleRecording::RegisterRecordingFile(info.name) + 25755;
+        }
+        else if (!strncasecmp(pDot + 1, "SCM", 3))
+        {
+            index = CTheScripts::StreamedScripts.RegisterScript(info.name) + 26230;
+        }
+        else
+        {
+            *pDot = '.';
+            prevModel = -1;
+            continue;
+        }
+
+        if (!ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
+        {
+            ms_aInfoForModel[index].SetCdImage(imgIndex);
+            if (info.realSize != 0)
+                info.size = info.realSize;
+            ms_aInfoForModel[index].SetCdPosnAndSize(info.posn, info.size);
+            ms_aInfoForModel[index].ClearFlags();
+            if (prevModel != -1)
+                ms_aInfoForModel[prevModel].SetNextModelOnCd(index);
+            prevModel = index;
+        }
+        else
+            prevModel = -1;
     }
 
     free(infos);
@@ -2390,19 +2388,20 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
 
 void CStreaming::LoadCdDirectory()
 {
-    int32 prevModel;
+    int32 prevModel = -1;
     int32 i;
 
     ms_imageOffsets[0] = 0;
     for (i = 1; i < 6; i++)
         ms_imageOffsets[i] = -1;
 
-    for (i = 0; i < 8; i++)
+    i = 0;
+    while (ms_files[i].m_name[0] != '\0' && i < 8)
     {
-        if (ms_files[i].m_name[0] == '\0')
-            break;
         if (ms_files[i].m_bRegister)
             LoadCdDirectory(ms_files[i].m_name, i);
+        i++;
+
         CLoadingScreen::Pump();
     }
 
