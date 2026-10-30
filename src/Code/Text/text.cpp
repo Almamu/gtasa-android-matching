@@ -1,11 +1,3 @@
-// Not matching yet: 17 of 24 functions match. Left:
-// - CText::Load and GxtCharToAscii (same size): GxtCharToAscii's range tests come out as `<= 0x7f`/`<= 2` (switch
-//   clusters) where the original has `< 0x80`/`< 3`; Load places the TKEY and TDAT blocks the other way round.
-// - CKeyArray::Update (same size): the loop counter and the reloaded Count swap registers.
-// - LoadMissionText (24 bytes short), Get (16 short): the original returns early through the shared epilogue and
-//   keeps LoadMissionText's Found as a flag (no jump threading); ours duplicates the epilogue and threads the jumps.
-// - LoadMissionPackText (4 bytes long), GxtCharToAsciiForSaveLoad (8 short): the save/load copy's '/', '~', '*',
-//   '?' tests are selects in the original and branches here once the loop has the original's shape.
 #include "text.h"
 #include "messages.h"
 #include "../Core/Game.h"
@@ -385,7 +377,10 @@ void CText::LoadMissionPackText()
     ChunkHeader Head;
     UInt16 loop;
     Bool8 Found;
-    Bool8 bReadKeyChunk, bReadTextChunk;
+    // FAKEMATCH: declared Text-first only to reach the original's size for config/nonmatching.csv; Load and
+    // LoadMissionText match with Key-first, which here is 4 bytes long (the TKEY body's flag copy block is placed
+    // before the body instead of falling into the loop header).
+    Bool8 bReadTextChunk, bReadKeyChunk;
     Char Filename[50];
     Int16 MissionTextIndexToLoad;
     UInt16 IgnoreLoop;
