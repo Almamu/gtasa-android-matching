@@ -28,3 +28,11 @@ and Python environment instead of /nix/store. Game libraries, toolchain and buil
 Draft regression comparison against upstream main's unchanged source/header objects passes:
 7205 matching symbols, 14 gained, zero unchanged-draft regressions and zero changed-draft losses.
 The baseline CSV excludes the new draft; all baseline sources and headers are byte-identical to upstream main.
+
+`make report` passes. Broader `make diff` reports 521/522 source objects matching, with 75 existing
+original-function fallbacks. The sole object failure is TaskCar.o: the deleting destructor and Clone of
+CTaskComplexCarDriveMissionFleeScene, and CTaskSimpleCarDriveTimed::Clone. A fresh compile of TaskCar.cpp
+and headers extracted from untouched upstream main reproduces the same three mismatches (116/16,
+116/56 and 164/52 bytes respectively). No src/, headers, config or tools are changed by this PR.
+These baseline per-object differences do not prevent the whole-file relink from being identical;
+the broader diff check is recorded as failing, not reported as a pass.
