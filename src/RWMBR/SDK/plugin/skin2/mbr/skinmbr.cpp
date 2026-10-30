@@ -1,10 +1,3 @@
-// WIP: 12 of 13 functions match. Left: openglSkinAllInOneAtomicInstanceCB is 8 bytes short. Its emu_ArraysStore
-// argument (!UseSkinning(geometry), inlined) evaluates `numBones > RQMaxBones` and `UseGpuSkinning == 0` without a
-// branch in the original, ours branches. Every UseSkinning form tried either keeps that branch, or removes it but
-// then also changes UseSkinning's own out-of-line copy (it speculates the UseGpuSkinning load where the original
-// branches) and openglSkinAllInOneAtomicReinstanceCB (464 vs 472). With `if (skin == NULL || numBones >
-// RQMaxBones) return FALSE; return UseGpuSkinning;` and an RwBool return, the instance callback and UseSkinning are
-// both the original's size (literal pool order and one mov pair differ), but the reinstance callback isn't.
 #include <stdlib.h>
 #include <string.h>
 
@@ -394,14 +387,9 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
         RwUInt32 skinOffset = 0;
         bool skin4Weights = false;
 
-        if (reinstance)
-        {
-            baseVertexMem = (RwUInt8 *)emu_ArraysLock(instanceData->emuArrayRef);
-
-            if (UseSkinning(geometry))
-                skinOffset = instanceData->vertexStride - 8;
-        }
-        else
+        // The reinstance path is the else (line 915, after the instancing code); tested against FALSE, not with !,
+        // which would reuse the condition above and put the literal pool's entries in another order.
+        if (reinstance == FALSE)
         {
             emu_ArraysReset();
 
@@ -440,10 +428,14 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
 
                 if (skin4Weights)
                 {
+                    // FAKEMATCH: numVertices is declared before boneWeights (the DWARF has boneWeights on line 879,
+                    // numVertices on 881). Declared in that order, the scalar loop's count and pointer phis come out in
+                    // the original's order, which shows in the two copies ahead of the vectorised loop's remainder.
+                    unsigned int numVertices;
                     const RwMatrixWeights *boneWeights =
                         RpSkinGetVertexBoneWeights(RpSkinGeometryGetSkin((RpGeometry *)geometry));
+                    numVertices = instanceData->numVertices;
                     float largestWeight = 0.0f;
-                    unsigned int numVertices = instanceData->numVertices;
 
                     while (numVertices--)
                     {
@@ -470,6 +462,13 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
             instanceData->vertexDataSize = instanceData->vertexStride * instanceData->numVertices;
 
             baseVertexMem = (RwUInt8 *)RwMalloc(instanceData->vertexDataSize, 0);
+        }
+        else
+        {
+            baseVertexMem = (RwUInt8 *)emu_ArraysLock(instanceData->emuArrayRef);
+
+            if (UseSkinning(geometry))
+                skinOffset = instanceData->vertexStride - 8;
         }
 
         _rxOpenGLAllInOneAtomicInstanceVertexArray(instanceData, atomic, geometry, geomFlags, numTexCoords, reinstance,
@@ -545,7 +544,12 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
             emu_ArraysVertex(baseVertexMem, instanceData->vertexDataSize, instanceData->numVertices,
                              instanceData->vertexStride);
             emu_ArraysIndices(instanceData->indexData, GL_UNSIGNED_SHORT, instanceData->numIndices);
-            instanceData->emuArrayRef = emu_ArraysStore(!UseSkinning(geometry), GL_TRUE);
+            // Two calls (UseSkinning's call is on line 1035, emu_ArraysStore's on 1038), merged into one: the
+            // inlined UseSkinning then computes its result without a branch, as in the original.
+            if (UseSkinning(geometry))
+                instanceData->emuArrayRef = emu_ArraysStore(GL_FALSE, GL_TRUE);
+            else
+                instanceData->emuArrayRef = emu_ArraysStore(GL_TRUE, GL_TRUE);
         }
     }
 

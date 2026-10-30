@@ -1,9 +1,3 @@
-// WIP: 2 of 3 functions match (_rpSkinPrepareAtomicMatrix, _rpSkinPrepareAtomicMatrixWorldSpace). Left:
-// _rpSkinGenericMatrixBlend, 1964 bytes against 1960. Its arithmetic matches instruction for instruction; what
-// differs is the loop's pointers: the original walks originalVertices and originalNormals as two pointers (biased by
-// 4 and 8) and the outputs by a byte offset, ours shares one offset for both inputs and needs one more spill slot
-// (frame 0x20 against 0x1c). Indexing the inputs with [i], or walking the outputs too, didn't change that.
-// The weights are tested as integers (`cmp r0, #1; blt`), so they're read through WEIGHTBITS.
 #include "../../../os/mbr/ostypes.h"
 #include "../../../include/mbr/rpskin.h"
 #include "../../hanim/rphanim.h"
@@ -132,55 +126,54 @@ void _rpSkinGenericMatrixBlend(RwInt32 numVertices, const RwMatrixWeights *matri
 {
     RwInt32 i;
 
-    for (i = 0; i < numVertices; i++)
+    // The original's line 344 (these increments) is at column 11, which this doesn't reproduce; the counter's ++i is
+    // at its column 10 as here.
+    for (i = 0; i < numVertices;
+         vertices += stride, normals += stride,
+         ++i)
     {
         const RwUInt32 matrixIndices = matrixIndexMap[i];
         const RwMatrixWeights *matrixWeights = &matrixWeightsMap[i];
         const RwMatrix *matrix;
-        RwV3d *vertex = (RwV3d *)(vertices + i * stride);
-        RwV3d *normal = (RwV3d *)(normals + i * stride);
 
         if (WEIGHTBITS(matrixWeights->w0) > 0)
         {
             matrix = &matrixArray[matrixIndices & 0xFF];
-            BLENDPOINT(vertex, originalVertices, matrix, matrixWeights->w0, =);
+            BLENDPOINT((RwV3d *)vertices, &originalVertices[i], matrix, matrixWeights->w0, =);
             if (originalNormals)
             {
-                BLENDNORMAL(normal, originalNormals, matrix, matrixWeights->w0, =);
+                BLENDNORMAL((RwV3d *)normals, &originalNormals[i], matrix, matrixWeights->w0, =);
             }
 
             if (WEIGHTBITS(matrixWeights->w1) > 0)
             {
                 matrix = &matrixArray[(matrixIndices >> 8) & 0xFF];
-                BLENDPOINT(vertex, originalVertices, matrix, matrixWeights->w1, +=);
+                BLENDPOINT((RwV3d *)vertices, &originalVertices[i], matrix, matrixWeights->w1, +=);
                 if (originalNormals)
                 {
-                    BLENDNORMAL(normal, originalNormals, matrix, matrixWeights->w1, +=);
+                    BLENDNORMAL((RwV3d *)normals, &originalNormals[i], matrix, matrixWeights->w1, +=);
                 }
 
                 if (WEIGHTBITS(matrixWeights->w2) > 0)
                 {
                     matrix = &matrixArray[(matrixIndices >> 16) & 0xFF];
-                    BLENDPOINT(vertex, originalVertices, matrix, matrixWeights->w2, +=);
+                    BLENDPOINT((RwV3d *)vertices, &originalVertices[i], matrix, matrixWeights->w2, +=);
                     if (originalNormals)
                     {
-                        BLENDNORMAL(normal, originalNormals, matrix, matrixWeights->w2, +=);
+                        BLENDNORMAL((RwV3d *)normals, &originalNormals[i], matrix, matrixWeights->w2, +=);
                     }
 
                     if (WEIGHTBITS(matrixWeights->w3) > 0)
                     {
                         matrix = &matrixArray[(matrixIndices >> 24) & 0xFF];
-                        BLENDPOINT(vertex, originalVertices, matrix, matrixWeights->w3, +=);
+                        BLENDPOINT((RwV3d *)vertices, &originalVertices[i], matrix, matrixWeights->w3, +=);
                         if (originalNormals)
                         {
-                            BLENDNORMAL(normal, originalNormals, matrix, matrixWeights->w3, +=);
+                            BLENDNORMAL((RwV3d *)normals, &originalNormals[i], matrix, matrixWeights->w3, +=);
                         }
                     }
                 }
             }
         }
-
-        originalVertices++;
-        originalNormals++;
     }
 }
