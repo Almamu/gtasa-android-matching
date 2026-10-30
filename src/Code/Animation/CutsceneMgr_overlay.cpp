@@ -1,12 +1,3 @@
-// Doesn't match yet. Not decompiled (empty stubs below): LoadCutsceneData_preload (3316 bytes),
-// DeleteCutsceneData_overlay and Update_overlay. The stores in the preload stub only keep bCameraAvailable and
-// g_bCutSceneFinishing from being constant-folded, and LoadCutsceneData_overlay only differs because the stub inlines
-// into it.
-// - LoadCutsceneData_loading: 596 bytes against 620. In the particle effect loop the original computes the attached
-//   item's name address from the index (i * 0x6c + base + 0x30) on the no-atomic path and keeps it in a register from
-//   the skinned test on the other; ours uses the walked pointer for both (and its frame is 8 bytes smaller).
-// - Everything else matches with the stubs in place, including LoadCutsceneData_postload, HideRequestedObjects and
-//   the musicNameIdAssoc table (names and ids read from the original's .data.rel.ro).
 #include "CutsceneMgr.h"
 #include "AnimBlendAssocGroup.h"
 #include "AnimBlendAssociation.h"
@@ -29,6 +20,18 @@
 #include "../Text/messages.h"
 #include "AnimManager.h"
 #include "../Core/Wanted.h"
+#include "../Task/TaskCarAccessories.h"
+#include "../../RWMBR/SDK/src/plcore/rwstring.h"
+#include "../Core/TimeCycle.h"
+#include "../Core/Pad.h"
+#include "../Renderer/rubbish.h"
+#include "../Buildings/IplStore.h"
+#include "../Audio/AudioEngine.h"
+#include "../Audio/AEPedSpeechAudioEntity.h"
+#include "../Control/script.h"
+#include "../Text/text.h"
+#include "../Effects/fxSystem.h"
+#include "../../OSWrapper/OS_BASE/OS/OSTime.h"
 #include "../Core/Debug.h"
 #include "../Effects/fx.h"
 #include "../Effects/fxManager.h"
@@ -156,9 +159,385 @@ const char *GetNextLine(const char *p_cSource, char *p_cTarget, uint32 uMax)
 
 void CCutsceneMgr::LoadCutsceneData_preload()
 {
-    // not decompiled yet; the stores keep the two flags from being constant-folded
+    uint32 size, posn;
+    RwStream *pStream;
+    char *p_cTempData;
+    const char *p_cTempCurr;
+    char cTempLine[1024];
+    int32 iSpecialCharIndex;
+    int32 iSpecialModelIndex;
+    int32 i;
+
+    if (CGeneral::faststricmp(ms_cutsceneName, "finale"))
+    {
+        Int16 TrackID = FindCutsceneAudioTrackId(ms_cutsceneName);
+
+        if (TrackID != -1)
+            AudioEngine.PreloadCutsceneTrack(TrackID, true);
+    }
+
+    for (i = 300; i < 320; i++)
+    {
+        if (CModelInfo::GetModelInfo(i)->GetNumRefs() > 0)
+            continue;
+
+        if (CStreaming::HasModelLoaded(i))
+            CStreaming::RemoveModel(i);
+
+        CModelInfo::GetModelInfo(i)->SetModelName("&*%");
+    }
+
+    m_PrevExtraColour = CTimeCycle::m_ExtraColour;
+    m_PrevExtraColourOn = CTimeCycle::m_bExtraColourOn;
+    m_fPrevPedDensity = CPopulation::PedDensityMultiplier;
+    m_fPrevCarDensity = CCarCtrl::CarDensityMultiplier;
+
     g_bCutSceneFinishing = false;
-    bCameraAvailable = ms_cutsceneTimer != 0.0f;
+
+    ms_cutsceneOffset = CVector(0.0f, 0.0f, 0.0f);
+
+    ms_numTextOutput = 0;
+    ms_currTextOutput = 0;
+    ms_numLoadObjectNames = 0;
+    ms_numUncompressedCutsceneAnims = 0;
+    ms_numAttachObjectToBones = 0;
+    ms_iNumHiddenEntities = 0;
+    ms_iNumParticleEffects = 0;
+
+    for (i = 0; i < 8; i++)
+        ms_aUncompressedCutsceneAnims[i][0] = '\0';
+
+    for (i = 0; i < 50; i++)
+        ms_iModelIndex[i] = 0;
+
+    TheCamera.SetNearClipScript(0.1f);
+    CRubbish::SetVisibility(false);
+
+    CPlayerPed *pPlayerPed = FindPlayerPed(-1);
+    CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
+
+    pPlayerPed->GetPlayerWanted()->ClearQdCrimes();
+
+    pPlayerPed->m_nFlags.bIsVisible = false;
+    pPlayerPed->ResetSprintEnergy();
+    CPad::GetPad(0)->DisableControlsCutscenes();
+
+    pPlayer->MakePlayerSafe(true, 10000.0f);
+
+    sprintf(gString, "%s.CUT", ms_cutsceneName);
+
+    if (ms_pCutsceneDir->FindItem(gString, posn, size) == false)
+    {
+        LoadCutsceneData_postload();
+        return;
+    }
+
+    posn *= 2048;
+    size *= 2048;
+
+    p_cTempData = new char[size];
+
+    pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, "ANIM\\CUTS.IMG");
+
+    RwStreamSkip(pStream, posn);
+    RwStreamRead(pStream, p_cTempData, size);
+    RwStreamClose(pStream, NULL);
+
+    p_cTempCurr = p_cTempData;
+
+    bool bFoundExtraCol = false;
+    uint32 loadState = 0;
+
+    while ((p_cTempCurr = GetNextLine(p_cTempCurr, cTempLine, 1024)) != NULL)
+    {
+        if (CGeneral::faststrcmp(cTempLine, "end") == 0)
+        {
+            loadState = 0;
+        }
+        else
+        {
+            switch (loadState)
+            {
+            case 0:
+                if (CGeneral::faststrcmp(cTempLine, "info") == 0)
+                    loadState = 1;
+                if (CGeneral::faststrcmp(cTempLine, "model") == 0)
+                    loadState = 2;
+                if (CGeneral::faststrcmp(cTempLine, "text") == 0)
+                    loadState = 3;
+                if (CGeneral::faststrcmp(cTempLine, "uncompress") == 0)
+                    loadState = 4;
+                if (CGeneral::faststrcmp(cTempLine, "attach") == 0)
+                    loadState = 5;
+                if (CGeneral::faststrcmp(cTempLine, "remove") == 0)
+                    loadState = 6;
+                if (CGeneral::faststrcmp(cTempLine, "peffect") == 0)
+                    loadState = 7;
+                if (CGeneral::faststrcmp(cTempLine, "extracol") == 0)
+                    loadState = 8;
+                break;
+            case 8:
+                if (bFoundExtraCol == false)
+                {
+                    int32 iExtraCol;
+                    sscanf(cTempLine, "%d", &iExtraCol);
+
+                    if (iExtraCol)
+                    {
+                        iExtraCol--;
+                        CTimeCycle::StartExtraColour(iExtraCol, false);
+                        bFoundExtraCol = true;
+                    }
+                }
+                break;
+            case 1:
+                if (CGeneral::faststrncmp(cTempLine, "offset", 6) == 0)
+                {
+                    float fX, fY, fZ;
+
+                    sscanf(&cTempLine[7], "%f %f %f", &fX, &fY, &fZ);
+
+                    CPed *pPed = FindPlayerPed(-1);
+
+                    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
+                    {
+                        CTaskSimpleCarSetPedOut taskSetPedOutCar(pPed->m_pMyVehicle, 0, true);
+                        taskSetPedOutCar.SetIsWarpingPedOutOfCar();
+                        taskSetPedOutCar.ProcessPed(pPed);
+                    }
+
+                    SetCutsceneOffset(CVector(fX, fY, fZ));
+
+                    CIplStore::AddIplsNeededAtPosn(ms_cutsceneOffset);
+
+                    CStreaming::SetLoadVehiclesInLoadScene(false);
+                    CStreaming::LoadScene(CVector(fX, fY, fZ));
+                    CStreaming::SetLoadVehiclesInLoadScene(true);
+                }
+                break;
+            case 2:
+            {
+                uint32 type;
+                char cName[32];
+                char cAnimName[32];
+
+                char *p_cToken = strtok(cTempLine, " ,");
+                sscanf(p_cToken, "%d", &type);
+
+                p_cToken = strtok(NULL, " ,");
+                strcpy(cName, p_cToken);
+
+                p_cToken = strtok(NULL, " ,");
+
+                rwstrlwr(cName);
+
+                bool bFirst = true;
+
+                while (p_cToken)
+                {
+                    cAnimName[0] = '\0';
+
+                    strcpy(cAnimName, p_cToken);
+                    rwstrlwr(cAnimName);
+
+                    strcpy(ms_cLoadObjectName[ms_numLoadObjectNames], cName);
+                    strcpy(ms_cLoadAnimName[ms_numLoadObjectNames], cAnimName);
+
+                    if (bFirst)
+                    {
+                        ms_iModelIndex[ms_numLoadObjectNames] = 2;
+                        ms_bRepeatObject[ms_numLoadObjectNames] = false;
+                        bFirst = false;
+                    }
+                    else
+                    {
+                        ms_bRepeatObject[ms_numLoadObjectNames] = true;
+                        ms_iModelIndex[ms_numLoadObjectNames] = 3;
+                    }
+
+                    ms_numLoadObjectNames++;
+
+                    p_cToken = strtok(NULL, " ,");
+                }
+                break;
+            }
+            case 3:
+            {
+                uint32 begin, length;
+                char cName[8];
+                UInt8 loop;
+
+                sscanf(cTempLine, "%d,%d,%s", &begin, &length, cName);
+
+                loop = 0;
+                while (loop < strlen(cName))
+                {
+                    if ((cName[loop] >= 'a') && (cName[loop] <= 'z'))
+                        cName[loop] -= 32;
+
+                    loop++;
+                }
+
+                strcpy(ms_cTextOutput[ms_numTextOutput], cName);
+                ms_iTextStartTime[ms_numTextOutput] = begin;
+                ms_iTextDuration[ms_numTextOutput] = length;
+
+                ms_numTextOutput++;
+                break;
+            }
+            case 4:
+            {
+                char *p_cToken = strtok(cTempLine, " ,");
+                LoadAnimationUncompressed(p_cToken);
+                break;
+            }
+            case 5:
+            {
+                uint32 parent, child, boneid;
+
+                sscanf(cTempLine, "%d,%d,%d", &parent, &child, &boneid);
+
+                ms_iAttachObjectToBone[ms_numAttachObjectToBones][0] = parent;
+                ms_iAttachObjectToBone[ms_numAttachObjectToBones][1] = child;
+                ms_iAttachObjectToBone[ms_numAttachObjectToBones][2] = boneid;
+                ms_numAttachObjectToBones++;
+                break;
+            }
+            case 6:
+            {
+                char cObjectName[32];
+                float fXPos, fYPos, fZPos;
+
+                sscanf(cTempLine, "%f,%f,%f,%s", &fXPos, &fYPos, &fZPos, cObjectName);
+
+                ms_crToHideItems[ms_iNumHiddenEntities].m_fX = fXPos;
+                ms_crToHideItems[ms_iNumHiddenEntities].m_fY = fYPos;
+                ms_crToHideItems[ms_iNumHiddenEntities].m_fZ = fZPos;
+                strcpy(ms_crToHideItems[ms_iNumHiddenEntities].m_cObjectName, cObjectName);
+                ms_iNumHiddenEntities++;
+                break;
+            }
+            case 7:
+            {
+                char cEffectName[32];
+                char cItemAttach[32];
+
+                memset(cEffectName, 0, sizeof(cEffectName));
+                memset(cItemAttach, 0, sizeof(cItemAttach));
+
+                int32 iStartTime, iDuration;
+                int32 iObjectAttach;
+                float fPosX, fPosY, fPosZ;
+                float fDirX, fDirY, fDirZ;
+
+                char *p_cToken = strtok(cTempLine, ",");
+                strncpy(cEffectName, p_cToken, 31);
+                p_cToken = strtok(NULL, ",");
+                iStartTime = atoi(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                iDuration = atoi(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                iObjectAttach = atoi(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                strncpy(cItemAttach, p_cToken, 31);
+
+                p_cToken = strtok(NULL, ",");
+                fPosX = atof(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                fPosY = atof(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                fPosZ = atof(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                fDirX = atof(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                fDirY = atof(p_cToken);
+                p_cToken = strtok(NULL, ",");
+                fDirZ = atof(p_cToken);
+
+                ms_pParticleEffects[ms_iNumParticleEffects].mp_fxSystem = NULL;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_iStartTime = iStartTime;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_iDuration = iDuration;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_iObjectAttach = iObjectAttach;
+                strcpy(ms_pParticleEffects[ms_iNumParticleEffects].m_cItemAttach, cItemAttach);
+                ms_pParticleEffects[ms_iNumParticleEffects].m_fPosX = fPosX;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_fPosY = fPosY;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_fPosZ = fPosZ;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_fDirX = fDirX;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_fDirY = fDirY;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_fDirZ = fDirZ;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_bPlaying = false;
+                ms_pParticleEffects[ms_iNumParticleEffects].m_bPlayed = false;
+
+                strcpy(ms_pParticleEffects[ms_iNumParticleEffects].m_cEffectName, cEffectName);
+                ms_iNumParticleEffects++;
+                break;
+            }
+            }
+        }
+    }
+
+    delete[] p_cTempData;
+
+    if (bFoundExtraCol == false)
+        CTimeCycle::StopExtraColour(false);
+
+    for (i = 0; i < ms_numAppendObjectNames; i++)
+    {
+        strcpy(ms_cLoadObjectName[ms_numLoadObjectNames], ms_cAppendObjectName[i]);
+        strcpy(ms_cLoadAnimName[ms_numLoadObjectNames], ms_cAppendAnimName[i]);
+        ms_iModelIndex[ms_numLoadObjectNames] = 2;
+
+        ms_numLoadObjectNames++;
+    }
+
+    ms_numAppendObjectNames = 0;
+
+    if (ms_numLoadObjectNames == 0)
+    {
+        LoadCutsceneData_postload();
+        return;
+    }
+
+    iSpecialCharIndex = 0;
+    iSpecialModelIndex = 0;
+
+    for (i = 0; i < ms_numLoadObjectNames; i++)
+    {
+        if (strcasecmp(ms_cLoadObjectName[i], "csplay") == 0)
+        {
+            ms_iModelIndex[i] = 1;
+        }
+        else
+            switch (ms_iModelIndex[i])
+            {
+            case 2:
+            {
+                int32 index;
+                if (CModelInfo::GetModelInfo(ms_cLoadObjectName[i], &index))
+                {
+                    ms_iModelIndex[i] = index;
+                    CStreaming::RequestModel(index, 0x1c);
+                }
+                else
+                {
+                    ms_iModelIndex[i] = iSpecialModelIndex + 300;
+                    CStreaming::RequestSpecialModel(ms_iModelIndex[i], ms_cLoadObjectName[i], 0x1c);
+                    iSpecialModelIndex++;
+
+                    while (CStreaming::HasModelLoaded(iSpecialModelIndex + 300))
+                        iSpecialModelIndex++;
+                }
+                break;
+            }
+            case 3:
+                ms_iModelIndex[i] = ms_iModelIndex[i - 1];
+                break;
+            }
+    }
+
+    CStreaming::LoadAllRequestedModels(true);
+
+    ms_cutsceneLoadStatus = 1;
 }
 
 void CCutsceneMgr::HideRequestedObjects()
@@ -364,7 +743,120 @@ void CCutsceneMgr::LoadCutsceneData_overlay(const char *pName)
 
 void CCutsceneMgr::DeleteCutsceneData_overlay()
 {
-    // not decompiled yet
+    int32 i;
+
+    if (ms_cutsceneLoadStatus == 0)
+        return;
+
+    CTimer::Suspend();
+
+    CPopulation::PedDensityMultiplier = m_fPrevPedDensity;
+    CCarCtrl::CarDensityMultiplier = m_fPrevCarDensity;
+
+    if (m_PrevExtraColourOn)
+        CTimeCycle::StartExtraColour(m_PrevExtraColour, false);
+    else
+        CTimeCycle::StopExtraColour(false);
+
+    for (i = 0; i < ms_iNumHiddenEntities; i++)
+    {
+        if (ms_pHiddenEntities[i])
+        {
+            ms_pHiddenEntities[i]->CleanUpOldReference(&ms_pHiddenEntities[i]);
+            ms_pHiddenEntities[i]->SetIsVisible(true);
+        }
+    }
+
+    ms_iNumHiddenEntities = 0;
+
+    for (i = 0; i < ms_iNumParticleEffects; i++)
+    {
+        if (ms_pParticleEffects[i].mp_fxSystem)
+            g_fxMan.DestroyFxSystem(ms_pParticleEffects[i].mp_fxSystem);
+
+        ms_pParticleEffects[i].mp_fxSystem = NULL;
+    }
+
+    ms_iNumParticleEffects = 0;
+
+    CMessages::ClearMessages(false);
+    CRubbish::SetVisibility(true);
+
+    ms_cutsceneProcessing = false;
+    ms_useLodMultiplier = false;
+
+    ms_useCutsceneShadows = true;
+
+    while (ms_numCutsceneObjs--)
+    {
+        CWorld::Remove(ms_pCutsceneObjects[ms_numCutsceneObjs]);
+        ms_pCutsceneObjects[ms_numCutsceneObjs]->DeleteRwObject();
+        delete ms_pCutsceneObjects[ms_numCutsceneObjs];
+        ms_pCutsceneObjects[ms_numCutsceneObjs] = NULL;
+    }
+    ms_numCutsceneObjs = 0;
+
+    if (ms_animLoaded)
+        CAnimManager::RemoveLastAnimFile();
+    ms_animLoaded = false;
+
+    ms_cutsceneAssociations.DestroyAssociations();
+
+    ms_aUncompressedCutsceneAnims[0][0] = '\0';
+    ms_numUncompressedCutsceneAnims = 0;
+
+    if (bCameraAvailable)
+    {
+        TheCamera.RestoreWithJumpCut();
+        TheCamera.SetWideScreenOff();
+        TheCamera.DeleteCutSceneCamDataMemory();
+    }
+
+    CIplStore::ClearIplsNeededAtPosn();
+
+    ms_cutsceneLoadStatus = 0;
+    ms_running = false;
+
+    CPlayerPed *pPlayerPed = FindPlayerPed(-1);
+    CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
+
+    pPlayerPed->m_nFlags.bIsVisible = true;
+    CPad::GetPad(0)->EnableControlsCutscenes();
+
+    pPlayer->MakePlayerSafe(false, 10000.0f);
+
+    if (CGeneral::faststricmp(ms_cutsceneName, "finale"))
+    {
+        AudioEngine.StopCutsceneTrack(true);
+        AudioEngine.EnableEffectsLoading();
+        CAEPedSpeechAudioEntity::EnableAllPedSpeech();
+    }
+
+    CStreaming::EnableStreaming();
+    CWorld::bProcessCutsceneOnly = false;
+
+    if (bCameraAvailable)
+    {
+        if (TheCamera.GetScreenFadeStatus() == 2)
+            CGame::DrasticTidyUpMemory(true);
+        else
+            CGame::DrasticTidyUpMemory(false);
+    }
+
+    CPad::GetPad(0)->Clear(false, false);
+
+    for (int32 i = 0; i < ms_numLoadObjectNames; i++)
+    {
+        if (!CTheScripts::ScriptResourceManager.HasResourceBeenRequested(ms_iModelIndex[i], 2))
+            CStreaming::SetMissionDoesntRequireModel(ms_iModelIndex[i]);
+    }
+
+    CStreaming::SetMissionDoesntRequireModel(1);
+    CStreaming::StreamZoneModels(FindPlayerCoors(-1));
+
+    CTimer::Resume();
+
+    CStreaming::ForceLayerToRead(1);
 }
 
 RpAtomic *CalculateBoundingSphereRadiusCB(RpAtomic *pAtomic, void *data)
@@ -562,7 +1054,117 @@ void CCutsceneMgr::SetupCutsceneToStart()
 
 void CCutsceneMgr::Update_overlay()
 {
-    // not decompiled yet
+    int32 i;
+
+    CIplStore::AddIplsNeededAtPosn(ms_cutsceneOffset);
+
+    if (ms_cutsceneLoadStatus == 1)
+    {
+        CTimer::Suspend();
+        int startTime = OS_TimeMS();
+        LoadCutsceneData_loading();
+
+        CTimer::Resume();
+        return;
+    }
+
+    if (ms_cutsceneLoadStatus != 2)
+        return;
+
+    switch (ms_cutscenePlayStatus)
+    {
+    case 1:
+        SetupCutsceneToStart();
+        HideRequestedObjects();
+
+        if (CGeneral::faststricmp(ms_cutsceneName, "finale"))
+        {
+            AudioEngine.DisableEffectsLoading();
+            CAEPedSpeechAudioEntity::DisableAllPedSpeech();
+
+            AudioEngine.PlayPreloadedCutsceneTrack();
+        }
+
+        ms_cutscenePlayStatus++;
+        break;
+    case 2:
+    case 3:
+        ms_cutscenePlayStatus++;
+        break;
+    case 4:
+        ms_cutscenePlayStatus = 0;
+        break;
+    }
+
+    if (IsCutsceneRunning())
+    {
+        ms_cutsceneTimer += CTimer::GetTimeStepInSecondsNonClipped();
+
+        uint32 uTimeMilli = GetCutsceneTimeInMilleseconds();
+
+        for (i = 0; i < ms_iNumParticleEffects; i++)
+        {
+            if (ms_pParticleEffects[i].m_bPlaying && (ms_pParticleEffects[i].m_iDuration != -1))
+            {
+                if ((ms_pParticleEffects[i].mp_fxSystem) &&
+                    (uTimeMilli > ms_pParticleEffects[i].m_iStartTime + ms_pParticleEffects[i].m_iDuration))
+                {
+                    ms_pParticleEffects[i].mp_fxSystem->Stop();
+                    ms_pParticleEffects[i].m_bPlaying = false;
+                    ms_pParticleEffects[i].m_bPlayed = true;
+                }
+            }
+
+            if (ms_pParticleEffects[i].mp_fxSystem && !ms_pParticleEffects[i].m_bPlaying)
+            {
+                if ((uTimeMilli >= ms_pParticleEffects[i].m_iStartTime) && ms_pParticleEffects[i].m_bPlayed == false)
+                {
+                    ms_pParticleEffects[i].mp_fxSystem->Play();
+                    ms_pParticleEffects[i].m_bPlaying = true;
+                }
+            }
+        }
+
+        if (ms_currTextOutput < ms_numTextOutput)
+        {
+            if (uTimeMilli > ms_iTextStartTime[ms_currTextOutput])
+            {
+                GxtChar *pString = TheText.Get(ms_cTextOutput[ms_currTextOutput]);
+
+                CMessages::AddMessageJumpQ(ms_cTextOutput[ms_currTextOutput], pString,
+                                           ms_iTextDuration[ms_currTextOutput], 1, true);
+
+                ms_currTextOutput++;
+            }
+        }
+
+        for (i = 0; i < ms_numCutsceneObjs; i++)
+        {
+            CObject *pObject = ms_pCutsceneObjects[i];
+            int32 modelIndex = pObject->GetModelIndex();
+
+            if (modelIndex >= 300 && modelIndex < 320)
+                UpdateCutsceneObjectBoundingBox((RpClump *)pObject->GetRwObject(), modelIndex);
+        }
+
+        if (bCameraAvailable)
+        {
+            if (CGeneral::faststricmp(ms_cutsceneName, "finale") != 0 &&
+                TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FLYBY && ms_cutsceneLoadStatus == 2)
+            {
+                uint32 uiFinishTime = TheCamera.GetCutSceneFinishTime();
+
+                if (uTimeMilli + 1000 > uiFinishTime && !g_bCutSceneFinishing)
+                {
+                    g_bCutSceneFinishing = true;
+                    TheCamera.Fade(1.0f, 0);
+                }
+
+                if (IsCutsceneSkipButtonBeingPressed() == true)
+                    SkipCutscene();
+            }
+        }
+    }
 }
 
 void CCutsceneMgr::SkipCutscene()

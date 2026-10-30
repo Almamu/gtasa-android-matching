@@ -1,8 +1,3 @@
-// Doesn't match yet: 59 of 62 functions match. GetJapaneseWidth is 452 bytes against 456 (same code; the original
-// lays the width block out right after the jump table and shares one return with the 20.0 path) and
-// GetCharacterSize is 348 against 344 (the Japanese branch's multiply isn't merged with the shared one: sum * scale
-// against scale * sum). PrintChar is the same size but ors the language flags in another order in its inlined
-// GetJIndex; it could go in config/nonmatching.csv once the other two match.
 #include "font.h"
 #include "Sprite.h"
 #include "sprite2d.h"
@@ -188,19 +183,21 @@ bool IsPunctuation(GxtChar chr)
     return false;
 }
 
-// NOT MATCHING YET (452 bytes against 456): the code is the same, but the original keeps the width in s0 so the
-// punctuation path's `return 20.0f` shares its return, and places the width block before the Japanese punctuation
-// loop (its selects test ne/lo where ours test eq/hi)
 float GetJapaneseWidth(GxtChar Character, bool UseFullSpacePuntuation)
 {
     int Index = GetJIndex(Character);
     if (Character == ' ' || Character - ' ' == FullWidthSpaceChar)
         return 15.0f;
 
-    if (UseFullSpacePuntuation == true && IsPunctuation(Character))
+    // '$', '.' and ':' are punctuation but keep their own width: the original's jump table (IsPunctuation's switch,
+    // inlined) sends them to the width code. Tested before IsPunctuation, so the compares fold into its switch
+    if (UseFullSpacePuntuation == true && Character != '$' && Character != '.' && Character != ':' &&
+        IsPunctuation(Character))
         return 20.0f;
 
-    if (Character < 128 && CFont::UsingRussianLanguage && printingCredits)
+    // in this order (the line table's columns say so): `Character < 128` first gives one select of the or'd
+    // inverted tests instead of the original's three selects
+    if (CFont::UsingRussianLanguage && printingCredits && Character < 128)
         return JMet[Index].width * 1.5f;
     return JMet[Index].width;
 }
@@ -467,17 +464,17 @@ inline float CFont::GetCharacterSizeFromScript(GxtChar Character)
     return (edge + (float)Size[new_font].NonProportionalWidth) * scale;
 }
 
-// NOT MATCHING YET (348 bytes against 344): one instruction; the original's Japanese branch multiplies scale * sum
-// (vmul s0, s2, s0) like the other two, so all three share one vmul at the end; ours is sum * scale (Reassociate ranks
-// the select of the two scale loads the same as the sum)
 float CFont::GetCharacterSize(GxtChar Character, bool fromRenderState)
 {
     float Width;
     if (Details.Style == 2 && (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
     {
-        Width = (GetJapaneseWidth(Character + 32, UsingJapaneseLanguage) +
-                 (fromRenderState ? RenderState.EdgeAmount : Details.EdgeAmount)) *
-                (fromRenderState ? RenderState.ScaleX : Details.ScaleX);
+        // FAKEMATCH: two statements; the original's line table has one line and one column for the whole branch (a
+        // macro, most likely). The scale has to be loaded after the call and before the edge, so that Reassociate
+        // ranks it below the sum and the multiply is scale * sum like the other two branches' (one shared vmul); #669
+        Width = GetJapaneseWidth(Character + 32, UsingJapaneseLanguage);
+        Width = (fromRenderState ? RenderState.ScaleX : Details.ScaleX) *
+                (Width + (fromRenderState ? RenderState.EdgeAmount : Details.EdgeAmount));
     }
     else
     {
@@ -579,8 +576,11 @@ void CFont::InitPerFrame()
     CSprite::InitSpriteBuffer();
 }
 
-// NOT MATCHING YET (same size): one instruction; in the inlined GetJIndex the original ors the language flags as
-// (Korean | Japanese) | Russian, ours as (Japanese | Russian) | Korean (Reassociate's ranks of the flag loads)
+// Doesn't match (config/nonmatching.csv): same size; in the inlined GetJIndex the original ors the language flags as
+// (Korean | Japanese) | Russian, ours as (Japanese | Russian) | Korean. JumpThreading replaces GetJIndex's Russian load
+// with a phi of the condition's (load PRE, triggered by its `else if (UsingRussianLanguage)`), and Reassociate then
+// ranks the phi lowest. The PRE only happens because the load is at most 6 instructions from the top of its block:
+// the original had at least one more instruction there at that point (one that's gone later), unknown which
 void CFont::PrintChar(float x, float y, GxtChar Character)
 {
     if (y < -GetHeight(true) || y > RsGlobal.screenHeight || x < -GetCharacterSize(Character, true) ||
