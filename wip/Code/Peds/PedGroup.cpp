@@ -454,13 +454,6 @@ void CPedGroupDefaultTaskAllocatorStandStill::AllocateDefaultTasks(CPedGroup *pP
     }
 }
 
-// The original defines this in TaskAnims.h:417 (a macro that makes the whole class inline); see TaskPartner.cpp
-inline CTaskSimpleChat::CTaskSimpleChat(const int iDuration)
-    : CTaskSimpleRunTimedAnim(ANIM_STD_PED, ANIM_STD_CHAT, 4.0f, -4.0f, iDuration, CTaskTypes::TASK_SIMPLE_CHAT, "Chat",
-                              false)
-{
-}
-
 void CPedGroupDefaultTaskAllocatorChat::AllocateDefaultTasks(CPedGroup *pPedGroup, CPed *pPed) const
 {
     const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();

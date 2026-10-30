@@ -15,6 +15,11 @@ class CVector;
 // savegame_overlay.cpp
 void ClassSerializeError(int expected, int actual);
 int GettPoolPedRef(CPed *ped);
+class CObject;
+class CVehicle;
+CPed *GetPoolPed(int slot);
+CVehicle *GetPoolVehicle(int slot);
+CObject *GetPoolObj(int slot);
 
 class CTaskComplexInvestigateDeadPed : public CTaskComplex
 {
@@ -65,7 +70,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_INVESTIGATE_DEAD_PED, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *m_pDeadPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pDeadPed = GetPoolPed(pslot);
+        }
+        CTask *task = new CTaskComplexInvestigateDeadPed(m_pDeadPed);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
     void ComputeTargetPos(CPed *pPed, CVector &vTargetPos);
@@ -111,7 +128,19 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_REACT_TO_GUN_AIMED_AT, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *m_pAggressorPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pAggressorPed = GetPoolPed(pslot);
+        }
+        CTask *task = new CTaskComplexReactToGunAimedAt(m_pAggressorPed);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
@@ -184,7 +213,31 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_WAIT_FOR_BACKUP, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CPed *m_pAggressorPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pAggressorPed = GetPoolPed(pslot);
+        }
+        CPed *m_pBackupPed;
+        {
+            int pslot;
+            if (UseDataFence)
+                ReadDataFence();
+            CGenericGameStorage::LoadDataFromWorkBuffer(&pslot, sizeof(pslot));
+            m_pBackupPed = GetPoolPed(pslot);
+        }
+        float m_fWaitDistance;
+        if (UseDataFence)
+            ReadDataFence();
+        CGenericGameStorage::LoadDataFromWorkBuffer(&m_fWaitDistance, sizeof(m_fWaitDistance));
+        CTask *task = new CTaskComplexWaitForBackup(m_pAggressorPed, m_pBackupPed, m_fWaitDistance);
+        return task;
+    }
 private:
     CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
 };
@@ -214,7 +267,11 @@ public:
         else
             ClassSerializeError(CTaskTypes::TASK_COMPLEX_EXTINGUISH_FIRES, GetTaskType());
     }
-    static CTask *CreateTask();
+    static CTask *CreateTask()
+    {
+        CTask *task = new CTaskComplexExtinguishFires();
+        return task;
+    }
 private:
     CFire *GetNearestFire(CPed *pPed) const;
 };
