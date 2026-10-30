@@ -1,17 +1,3 @@
-// Work in progress: every function is drafted; 36 of 50 match (counting C1/C2 copies). Left:
-// - CPlayerInfo::Process: 7420 bytes against 7428, about 88% of the instructions line up
-//   (scratchpad idiff of the two). Known differences: the car two-wheel record code is laid out and shared
-//   differently (three copies of the record block where the original tail-merges them); the road density
-//   update recomputes the entity's position in the original; the chase-value test loads CGame::currArea after
-//   PoliceAbandonCars() and tests both together; the wheelie record's inner threshold compiles to
-//   `cmp #0x1388; blo` in the original; the sector bounds and the vehicle-stats chain differ in registers.
-// - CPlayerCrossHair::Render: 1004 bytes against 1016; same structure (including the read of OldTime[2][...],
-//   past the array's end), register allocation and the colour selects differ.
-// - FindObjectToSteal: 588 against 608 (the sector loop's addressing). WorkOutEnergyFromHunger: same size, the
-//   muscle/health blocks are laid out the other way round. Clear, the two constructors and SetInitialState: store
-//   order and merging of the zeroed members. FindPlayerSpeed/FindPlayerEntity: the vehicle-or-ped select's operand
-//   order. IsPlayerRemotePlane: 4 bytes long (the ped null test). FindPlayerCentreOfWorldForMap: same size,
-//   scheduling.
 #include "player.h"
 #include <string.h>
 #include "Camera.h"
@@ -97,8 +83,6 @@ void CPlayerInfo::Clear()
 
     Score = 0;
     DisplayScore = 0;
-    CollectablesPickedUp = 0;
-    TotalNumCollectables = 3;
     PlayerState = 0;
     CarDensityForCurrentZone = 0;
     RoadDensityAroundPlayer = 1.0f;
@@ -110,6 +94,9 @@ void CPlayerInfo::Clear()
     m_bTryingToExitCar = false;
     TaxiTimer = 0;
     vehicle_time_counter = CTimer::GetTimeInMilliseconds();
+
+    CollectablesPickedUp = 0;
+    TotalNumCollectables = 3;
 
     LastTimeEnergyLost = 0;
     LastTimeArmourLost = 0;
@@ -224,26 +211,17 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     nTempBufferCounter =
                         CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.5f, 0.0f);
                 }
-                else if (nCarTwoWheelCounter)
-                {
-                    if (nTempBufferCounter < 500)
-                        nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
-                    else
-                    {
-                        if (nCarTwoWheelCounter >= 2000)
-                        {
-                            nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
-                            fBestCarTwoWheelsDistM = fCarTwoWheelDist;
-                            CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
-                            CStats::SetNewRecordStat(12, fCarTwoWheelDist);
-                        }
-                        nCarTwoWheelCounter = 0;
-                        fCarTwoWheelDist = 0.0f;
-                        nTempBufferCounter = 0;
-                    }
-                }
+                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
+                    if (nCarTwoWheelCounter >= 2000)
+                    {
+                        nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
+                        fBestCarTwoWheelsDistM = fCarTwoWheelDist;
+                        CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
+                        CStats::SetNewRecordStat(12, fCarTwoWheelDist);
+                    }
                     nCarTwoWheelCounter = 0;
                     fCarTwoWheelDist = 0.0f;
                     nTempBufferCounter = 0;
@@ -259,26 +237,17 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     nTempBufferCounter =
                         CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.5f, 0.0f);
                 }
-                else if (nCarTwoWheelCounter)
-                {
-                    if (nTempBufferCounter < 500)
-                        nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
-                    else
-                    {
-                        if (nCarTwoWheelCounter >= 2000)
-                        {
-                            nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
-                            fBestCarTwoWheelsDistM = fCarTwoWheelDist;
-                            CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
-                            CStats::SetNewRecordStat(12, fCarTwoWheelDist);
-                        }
-                        nCarTwoWheelCounter = 0;
-                        fCarTwoWheelDist = 0.0f;
-                        nTempBufferCounter = 0;
-                    }
-                }
+                else if (nCarTwoWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
+                    if (nCarTwoWheelCounter >= 2000)
+                    {
+                        nBestCarTwoWheelsTimeMs = nCarTwoWheelCounter;
+                        fBestCarTwoWheelsDistM = fCarTwoWheelDist;
+                        CStats::SetNewRecordStat(19, (Int32)(nCarTwoWheelCounter / 1000));
+                        CStats::SetNewRecordStat(12, fCarTwoWheelDist);
+                    }
                     nCarTwoWheelCounter = 0;
                     fCarTwoWheelDist = 0.0f;
                     nTempBufferCounter = 0;
@@ -317,27 +286,20 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     nTempBufferCounter =
                         CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.2f, 0.0f);
                 }
-                else if (nBikeRearWheelCounter)
-                {
-                    if (nTempBufferCounter < 500)
-                        nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
-                    else
-                    {
-                        if (nBikeRearWheelCounter >= 5000)
-                        {
-                            nBestBikeWheelieTimeMs = nBikeRearWheelCounter;
-                            fBestBikeWheelieDistM = fBikeRearWheelDist;
-                            CStats::SetNewRecordStat(17, (Int32)(nBikeRearWheelCounter / 1000));
-                            CStats::SetNewRecordStat(10, fBikeRearWheelDist);
-                        }
-                        nBikeRearWheelCounter = 0;
-                        fBikeRearWheelDist = 0.0f;
-                    }
-                }
+                else if (nBikeRearWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
+                    if (nBikeRearWheelCounter >= 5000)
+                    {
+                        nBestBikeWheelieTimeMs = nBikeRearWheelCounter;
+                        fBestBikeWheelieDistM = fBikeRearWheelDist;
+                        CStats::SetNewRecordStat(17, (Int32)(nBikeRearWheelCounter / 1000));
+                        CStats::SetNewRecordStat(10, fBikeRearWheelDist);
+                    }
                     nBikeRearWheelCounter = 0;
                     fBikeRearWheelDist = 0.0f;
+                    nTempBufferCounter = 0;
                 }
             }
             else if (nBikeRearWheelCounter)
@@ -351,6 +313,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                 }
                 nBikeRearWheelCounter = 0;
                 fBikeRearWheelDist = 0.0f;
+                nTempBufferCounter = 0;
             }
             else if (pBike->m_aRatioHistory[2] == 1.0f && pBike->m_aRatioHistory[3] == 1.0f)
             {
@@ -363,30 +326,23 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                     nTempBufferCounter =
                         CMaths::Max(nTempBufferCounter + CTimer::GetTimeElapsedInMilliseconds() * -0.2f, 0.0f);
                 }
-                else if (nBikeFrontWheelCounter)
-                {
-                    if (nTempBufferCounter < 500)
-                        nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
-                    else
-                    {
-                        if (nBikeFrontWheelCounter >= 2000)
-                        {
-                            nBestBikeStoppieTimeMs = nBikeFrontWheelCounter;
-                            fBestBikeStoppieDistM = fBikeFrontWheelDist;
-                            CStats::SetNewRecordStat(18, (Int32)(nBikeFrontWheelCounter / 1000));
-                            CStats::SetNewRecordStat(11, fBikeFrontWheelDist);
-                        }
-                        nBikeFrontWheelCounter = 0;
-                        fBikeFrontWheelDist = 0.0f;
-                    }
-                }
+                else if (nBikeFrontWheelCounter > 0 && nTempBufferCounter < 500)
+                    nTempBufferCounter += CTimer::GetTimeElapsedInMilliseconds();
                 else
                 {
+                    if (nBikeFrontWheelCounter >= 2000)
+                    {
+                        nBestBikeStoppieTimeMs = nBikeFrontWheelCounter;
+                        fBestBikeStoppieDistM = fBikeFrontWheelDist;
+                        CStats::SetNewRecordStat(18, (Int32)(nBikeFrontWheelCounter / 1000));
+                        CStats::SetNewRecordStat(11, fBikeFrontWheelDist);
+                    }
                     nBikeFrontWheelCounter = 0;
                     fBikeFrontWheelDist = 0.0f;
+                    nTempBufferCounter = 0;
                 }
             }
-            else if (nBikeFrontWheelCounter)
+            else
             {
                 if (nBikeFrontWheelCounter >= 2000)
                 {
@@ -397,6 +353,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                 }
                 nBikeFrontWheelCounter = 0;
                 fBikeFrontWheelDist = 0.0f;
+                nTempBufferCounter = 0;
             }
 
             nCarTwoWheelCounter = 0;
@@ -454,8 +411,15 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
 
     if (!(CTimer::m_FrameCounter & 0xf))
     {
-        CEntity *pEntity = pPed->m_nPedFlags.bInVehicle ? (CEntity *)pPed->m_pMyVehicle : (CEntity *)pPed;
-        RoadDensityAroundPlayer = ThePaths.CalcRoadDensity(pEntity->GetPosition().x, pEntity->GetPosition().y);
+        if (pPed->m_nPedFlags.bInVehicle)
+        {
+            RoadDensityAroundPlayer =
+                ThePaths.CalcRoadDensity(pPed->m_pMyVehicle->GetPosition().x, pPed->m_pMyVehicle->GetPosition().y);
+        }
+        else
+        {
+            RoadDensityAroundPlayer = ThePaths.CalcRoadDensity(pPed->GetPosition().x, pPed->GetPosition().y);
+        }
     }
     RoadDensityAroundPlayer = (RoadDensityAroundPlayer - 1.0f) * 0.6f + 1.0f;
     RoadDensityAroundPlayer = CMaths::Max(RoadDensityAroundPlayer, 0.5f);
@@ -616,9 +580,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                             CVector vDoorPos;
                                             if (CCarEnterExit::GetNearestCarDoor(*pPed, *pTargetVehicle, vDoorPos,
                                                                                  iDoor) == true)
+                                            {
                                                 pPed->GetPedIntelligence()->GetTaskSwim()->SetPlayerSwimToTarget(
                                                     vDoorPos, 5000);
-                                            pTaskActive = NULL;
+                                                pTaskActive = NULL;
+                                            }
                                         }
                                     }
                                 }
@@ -672,7 +638,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                             break;
                                         }
 
-                                        if (TaskType2 == 709 || TaskType1 == 709 || TaskType1 == 1 || TaskType2 == 1)
+                                        if (TaskType2 == 1 || TaskType1 == 1 || TaskType1 == 709 || TaskType2 == 709)
                                         {
                                             pOtherGuyIsPassengerInThis =
                                                 CWorld::Players[OtherPlayer].pPed->m_pMyVehicle;
@@ -689,7 +655,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
 
                                         if (pOtherGuyIsDriverInThis == pTargetVehicle)
                                         {
-                                            if (pPad->ExitVehicleJustDown(true, pTargetVehicle, true,
+                                            if (pPad->ExitVehicleJustDown(true, NULL, true,
                                                                           pTargetVehicle->GetPosition()) == true)
                                                 pPed->GetPedIntelligence()->AddTaskPrimary(
                                                     new CTaskComplexEnterCarAsPassenger(pTargetVehicle, 0, false),
@@ -698,7 +664,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                                         else if (pOtherGuyIsPassengerInThis == pTargetVehicle ||
                                                  (!pOtherGuyIsDriverInThis && !pOtherGuyIsPassengerInThis))
                                         {
-                                            if (pPad->ExitVehicleJustDown(true, pTargetVehicle, true,
+                                            if (pPad->ExitVehicleJustDown(true, NULL, true,
                                                                           pTargetVehicle->GetPosition()) == true)
                                                 pPed->GetPedIntelligence()->AddTaskPrimary(
                                                     new CTaskComplexEnterCarAsDriver(pTargetVehicle), false);
@@ -806,9 +772,9 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
                 CStats::IncrementStat(5, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
             if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_BOAT)
                 CStats::IncrementStat(6, FindPlayerVehicle(-1, false)->m_fTrueDistanceTravelled);
-            if (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_PLANE ||
-                (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_HELI &&
-                 FindPlayerVehicle(-1, false)->m_vecMoveSpeed.Magnitude() > 0.2f))
+            if ((FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_PLANE ||
+                 FindPlayerVehicle(-1, false)->GetVehicleAppearance() == APR_HELI) &&
+                FindPlayerVehicle(-1, false)->m_vecMoveSpeed.Magnitude() > 0.2f)
                 CStats::IncrementStat(169, CTimer::GetTimeStep() * 16.0f);
         }
 
@@ -816,16 +782,15 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
         {
             switch (FindPlayerVehicle(-1, false)->GetVehicleAppearance())
             {
-            case APR_BIKE:
-                if (FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX)
-                    CStats::UpdateStatsWhenOnMotorBike((CBike *)FindPlayerVehicle(-1, false));
-                break;
             case APR_HELI:
             case APR_PLANE:
                 CStats::UpdateStatsWhenFlying(FindPlayerVehicle(-1, false));
                 break;
             case APR_BOAT:
-                CStats::UpdateStatsWhenFlying(FindPlayerVehicle(-1, false));
+                break;
+            case APR_BIKE:
+                if (FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX)
+                    CStats::UpdateStatsWhenOnMotorBike((CBike *)FindPlayerVehicle(-1, false));
                 break;
             default:
                 CStats::UpdateStatsWhenDriving(FindPlayerVehicle(-1, false));
@@ -853,6 +818,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
         CurrentChaseValue = 0.0f;
     else
     {
+        float ReqChaseValue, Delta;
         static bool bPlayerHasMoved = true;
         static bool bPlayerIsNearCarNodes = true;
         static CVector OldCoors;
@@ -861,40 +827,40 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
         {
             bPlayerHasMoved = (OldCoors - FindPlayerCoors(-1)).Magnitude() >= 10.0f;
             OldCoors = FindPlayerCoors(-1);
-            bPlayerIsNearCarNodes =
-                ThePaths.FindNodeClosestToCoors(FindPlayerCoors(-1), 0, 60.0f, true, false, false, false, false)
-                    .IsEmpty() == false;
+            CNodeAddress ResultNode =
+                ThePaths.FindNodeClosestToCoors(FindPlayerCoors(-1), 0, 60.0f, true, false, false, false, false);
+            bPlayerIsNearCarNodes = ResultNode.IsEmpty() == false;
         }
 
-        float TargetValue;
         switch (pPed->GetPlayerWanted()->GetWantedLevel())
         {
         case 1:
-            TargetValue = 31.0f;
+            ReqChaseValue = 31.0f;
             break;
         case 2:
-            TargetValue = 62.0f;
+            ReqChaseValue = 62.0f;
             break;
         case 3:
-            TargetValue = 125.0f;
+            ReqChaseValue = 125.0f;
             break;
         case 4:
-            TargetValue = 250.0f;
+            ReqChaseValue = 250.0f;
             break;
         case 5:
-            TargetValue = 500.0f;
+            ReqChaseValue = 500.0f;
             break;
         case 6:
-            TargetValue = 1000.0f;
+            ReqChaseValue = 1000.0f;
             break;
         default:
-            TargetValue = 0.0f;
+            ReqChaseValue = 0.0f;
             break;
         }
-        float Change = (TargetValue - CurrentChaseValue) * (CTimer::GetTimeStep() / 500.0f);
-        if (Change < 0.0f || (bPlayerHasMoved && bPlayerIsNearCarNodes && !CCullZones::NoPolice() &&
-                              !CCullZones::PoliceAbandonCars() && !CGame::currArea))
-            CurrentChaseValue += Change;
+        Delta = ReqChaseValue - CurrentChaseValue;
+        Delta *= CTimer::GetTimeStep() / 10000.0f;
+        if (Delta < 0.0f || (bPlayerHasMoved && bPlayerIsNearCarNodes && !CCullZones::NoPolice() &&
+                             CCullZones::PoliceAbandonCars() == false && CGame::currArea == 0))
+            CurrentChaseValue += Delta;
     }
 
     CrossHair.Update(PlayerNumber, pPad);
@@ -1044,14 +1010,16 @@ CObject *CPlayerInfo::FindObjectToSteal(CPed *pPed)
                 pObject = (CObject *)pNode->GetPtr();
                 pNode = pNode->GetNextPtr();
 
+                vecTempOffset = pObject->GetPosition() - vecTargetPos;
+
                 if (pObject->m_nObjectFlags.bIsStealable && pObject->GetScanCode() != CWorld::GetCurrentScanCode() &&
-                    (pObject->GetPosition() - vecTargetPos).MagnitudeSqr() < 1.5f * 1.5f)
+                    vecTempOffset.MagnitudeSqr() < 1.5f * 1.5f)
                 {
-                    vecTempOffset = pObject->GetPosition() - vecTargetPos;
-                    float fValue = DotProduct(vecTempOffset, pObject->GetMatrix().GetForward());
-                    if (fValue < 0.0f)
-                        fValue = 10.0f - fValue;
-                    fValue = CMaths::Abs(DotProduct(vecTempOffset, pObject->GetMatrix().GetRight())) * 3.0f + fValue;
+                    float fValue = CMaths::Abs(DotProduct(vecTempOffset, pPed->GetMatrix().GetRight())) * 3.0f;
+                    if (DotProduct(vecTempOffset, pPed->GetMatrix().GetForward()) < 0.0f)
+                        fValue += 10.0f - DotProduct(vecTempOffset, pPed->GetMatrix().GetForward());
+                    else
+                        fValue += DotProduct(vecTempOffset, pPed->GetMatrix().GetForward());
 
                     if (fValue < fBestValue)
                         pBestObject = pObject;
@@ -1092,10 +1060,9 @@ const CVector &FindPlayerSpeed(Int32 Player)
     if (Player < 0)
         Player = CWorld::PlayerInFocus;
 
-    CPlayerPed *pPed = CWorld::Players[Player].pPed;
-    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
-        return pPed->m_pMyVehicle->m_vecMoveSpeed;
-    return pPed->m_vecMoveSpeed;
+    if (CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle && CWorld::Players[Player].pPed->m_pMyVehicle)
+        return CWorld::Players[Player].pPed->m_pMyVehicle->GetMoveSpeed();
+    return CWorld::Players[Player].pPed->GetMoveSpeed();
 }
 
 CVehicle *FindPlayerVehicle(Int32 Player, bool bReturnRemoteVehicle)
@@ -1114,9 +1081,15 @@ CVehicle *FindPlayerVehicle(Int32 Player, bool bReturnRemoteVehicle)
 
 bool IsPlayerRemotePlane()
 {
-    if (FindPlayerVehicle(-1, false) && CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle &&
-        CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
-        return true;
+    Int32 Player = CWorld::PlayerInFocus;
+    if (CWorld::Players[Player].pPed)
+    {
+        if (!CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle)
+            return false;
+        if (CWorld::Players[Player].pRemoteVehicle &&
+            CWorld::Players[Player].pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
+            return true;
+    }
     return false;
 }
 
@@ -1125,10 +1098,9 @@ CEntity *FindPlayerEntity(Int32 Player)
     if (Player < 0)
         Player = CWorld::PlayerInFocus;
 
-    CPlayerPed *pPed = CWorld::Players[Player].pPed;
-    if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
-        return pPed->m_pMyVehicle;
-    return pPed;
+    if (CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle && CWorld::Players[Player].pPed->m_pMyVehicle)
+        return CWorld::Players[Player].pPed->m_pMyVehicle;
+    return CWorld::Players[Player].pPed;
 }
 
 CVehicle *FindPlayerTrain(Int32 Player)
@@ -1186,13 +1158,15 @@ const CVector &FindPlayerCentreOfWorld_NoSniperShift(Int32 Player)
 
 CVector FindPlayerCentreOfWorldForMap(Int32 Player)
 {
-    CVector vecPos(0.0f, 0.0f, 0.0f);
-    if (FindPlayerPed(Player))
+    CPlayerPed *pPlayer = FindPlayerPed(Player);
+    CVector playerPosn(0.0f, 0.0f, 0.0f);
+
+    if (pPlayer)
     {
-        vecPos = FindPlayerCentreOfWorld(Player);
-        CEntryExitManager::GetPositionRelativeToOutsideWorld(vecPos);
+        playerPosn = FindPlayerCentreOfWorld(Player);
+        CEntryExitManager::GetPositionRelativeToOutsideWorld(playerPosn);
     }
-    return vecPos;
+    return playerPosn;
 }
 
 float FindPlayerHeading(Int32 Player)
@@ -1297,8 +1271,8 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
                     bFatReduced = true;
                 }
 
-                if (CStats::GetStatValue(23) > 0.0f &&
-                    (time_start_muscle_dec == 0 || TimeLastEaten > time_start_muscle_dec))
+                if (CStats::GetStatValue(23) > 0 &&
+                    (TimeLastEaten > time_start_muscle_dec || time_start_muscle_dec == 0))
                 {
                     CStats::DecrementStat(23, 20.0f);
                     CStats::DisplayScriptStatUpdateMessage(false, 23, 25.0f);
@@ -1510,65 +1484,66 @@ static UInt32 OldTime[2][5];
 
 void CPlayerCrossHair::Render(Int32 PlayerIndex)
 {
-    Int32 Cor;
+    Int32 Cor;  // unused, but in the DWARF
 
-    if (!bActivated)
-        return;
-
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVDESTALPHA);
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[8]));
-
-    for (Cor = 4; Cor > 0; Cor--)
+    if (bActivated)
     {
-        OldTargetX[PlayerIndex][Cor] = OldTargetX[PlayerIndex][Cor - 1];
-        OldTargetY[PlayerIndex][Cor] = OldTargetY[PlayerIndex][Cor - 1];
-        // reads row 2, past the end, not PlayerIndex's
-        OldTime[PlayerIndex][Cor] = OldTime[2][Cor - 1];
-    }
-    OldTargetX[PlayerIndex][0] = TargetX;
-    OldTargetY[PlayerIndex][0] = TargetY;
-    OldTime[PlayerIndex][0] = CTimer::GetTimeInMilliseconds();
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVDESTALPHA);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[8]));
 
-    UInt32 R, G, B;
-    if (PlayerIndex == 0)
-    {
-        R = 0;
-        G = 255;
-        B = 50;
-    }
-    else
-    {
-        R = 50;
-        G = 0;
-        B = 255;
-    }
-
-    for (Int32 C = 0; C < 5; C++)
-    {
-        float Rotation = PI / 4.0f;
-        float Scale = CMaths::Sin((OldTime[PlayerIndex][0] & 1023) * (TWOPI / 1024.0f)) * 0.2f + 1.0f;
-        for (Int32 Bla = 0; Bla < 3; Bla++)
+        UInt32 R, G, B;
+        if (PlayerIndex == 0)
         {
-            for (Int32 Four = 0; Four < 4; Four++)
-            {
-                float X = Scale * (Bla * 10.0f + 20.0f) * CMaths::Cos(Rotation - Four * (PI / 2.0f)) +
-                          (OldTargetX[PlayerIndex][C] + 1.0f) * RsGlobal.screenWidth * 0.5f;
-                float Y = Scale * (Bla * 10.0f + 20.0f) * CMaths::Sin(Rotation - Four * (PI / 2.0f)) +
-                          (OldTargetY[PlayerIndex][C] + 1.0f) * RsGlobal.screenHeight * 0.5f;
-                CSprite::RenderOneXLUSprite_Rotate_Aspect(X, Y, 10.0f, 15.0f, 15.0f, R, G, B, 255, 0.01f, 0.0f, 255);
-            }
+            R = 0;
+            G = 255;
+            B = 50;
         }
-        R /= 2;
-        G /= 2;
-        B /= 2;
-    }
+        else
+        {
+            R = 50;
+            G = 0;
+            B = 255;
+        }
 
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+        for (Int32 C = 4; C > 0; C--)
+        {
+            OldTargetX[PlayerIndex][C] = OldTargetX[PlayerIndex][C - 1];
+            OldTargetY[PlayerIndex][C] = OldTargetY[PlayerIndex][C - 1];
+            // reads row 2, past the end, not PlayerIndex's
+            OldTime[PlayerIndex][C] = OldTime[2][C - 1];
+        }
+        OldTargetX[PlayerIndex][0] = TargetX;
+        OldTargetY[PlayerIndex][0] = TargetY;
+        OldTime[PlayerIndex][0] = CTimer::GetTimeInMilliseconds();
+
+        for (Int32 C = 0; C < 5; C++)
+        {
+            float Rotation = PI / 4.0f;
+            float Scale = CMaths::Sin((OldTime[PlayerIndex][0] & 1023) * (TWOPI / 1024.0f)) * 0.2f + 1.0f;
+            for (Int32 Bla = 0; Bla < 3; Bla++)
+            {
+                for (Int32 Four = 0; Four < 4; Four++)
+                {
+                    float X = (1.0f + OldTargetX[PlayerIndex][C]) * RsGlobal.screenWidth * 0.5f +
+                              Scale * (Bla * 10.0f + 20.0f) * CMaths::Sin(Rotation + Four * (PI / 2.0f));
+                    float Y = (1.0f + OldTargetY[PlayerIndex][C]) * RsGlobal.screenHeight * 0.5f +
+                              Scale * (Bla * 10.0f + 20.0f) * CMaths::Cos(Rotation + Four * (PI / 2.0f));
+                    CSprite::RenderOneXLUSprite_Rotate_Aspect(X, Y, 10.0f, 15.0f, 15.0f, R, G, B, 255, 0.01f, 0.0f,
+                                                              255);
+                }
+            }
+            R /= 2;
+            G /= 2;
+            B /= 2;
+        }
+
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    }
 }
 
 CPlayerPedData::CPlayerPedData()
@@ -1601,19 +1576,17 @@ CPlayerPedData::~CPlayerPedData()
 
 void CPlayerPedData::SetInitialState()
 {
-    m_ArrestingOfficer = NULL;
     m_vecFightMovement = CVector2D(0.0f, 0.0f);
+    m_ArrestingOfficer = NULL;
     m_moveBlendRatio = 0.0f;
     m_nChosenWeapon = 0;
-    m_nCarDangerCounter = 0;
     m_nStandStillTimer = 0;
-    m_nHitAnimDelayTimer = 0;
     m_bStoppedMoving = false;
     m_bAdrenaline = false;
     m_bHaveTargetSelected = false;
     m_bFreeAiming = false;
-    m_JustBeenSnacking = false;
-    m_bInVehicleDontAllowWeaponChange = false;
+    m_nCarDangerCounter = 0;
+    m_nHitAnimDelayTimer = 0;
     m_fAttackButtonCounter = 0.0f;
     m_pDangerCar = NULL;
     m_AdrenalineEndTime = 0;
@@ -1632,9 +1605,11 @@ void CPlayerPedData::SetInitialState()
     m_busFaresCollected = 0;
     m_bPlayerSprintDisabled = false;
     m_bDontAllowWeaponChange = false;
+    m_bInVehicleDontAllowWeaponChange = false;
     m_bForceInteriorLighting = false;
     m_DPadDownPressedInMilliseconds = 0;
     m_DPadUpPressedInMilliseconds = 0;
+    m_JustBeenSnacking = false;
     bCanBeDamaged = true;
     m_bRenderWeapon = true;
     m_playersGangActive = true;
