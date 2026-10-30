@@ -109,7 +109,7 @@ public:
     static void ClearPedTypeAcquaintances(int32 AcquaintanceType, int32 PedType);
     static bool IsFemaleType(const int32 PedTypeIndex)
     {
-        return PedTypeIndex == PEDTYPE_CIVFEMALE || PedTypeIndex == PEDTYPE_PROSTITUTE;
+        return PedTypeIndex == PEDTYPE_PROSTITUTE || PedTypeIndex == PEDTYPE_CIVFEMALE;
     }
     static bool IsGangType(const int32 PedTypeIndex)
     {

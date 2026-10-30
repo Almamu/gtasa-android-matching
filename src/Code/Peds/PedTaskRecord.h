@@ -38,4 +38,6 @@ public:
     static int GetStatus(const CPed *pPed);
     static CPedScriptedTaskRecordData *GetRecordAssociatedWithEvent(CEventScriptCommand *p);
     static CPedScriptedTaskRecordData *GetRecordAssociatedWithTask(CTask *p);
+    static void Save();
+    static void Load();
 };

@@ -1,4 +1,4 @@
-// Work in progress: all 53 of the unit's functions (both constructors counted) are drafted and 42 match
+// Work in progress: all 53 of the unit's functions (both constructors counted) are drafted and 43 match
 // (tools/funcdiff.py on the compiled draft).
 // Drafted, not matching:
 // - CTrain::ProcessControl: 5616 bytes against 5588, a first draft read from the line table; register allocation
@@ -15,10 +15,10 @@
 // - CreateMissionTrain: 908 against 920. The original computes !bIsMissionTrain and the flag bits once before the
 //   loop and lays the engine block (bEngine, *ppEngine) out right after the loop head; ours reloads them in the loop
 //   and also loads m_nVehicleFlags' second word. A do-while and the line table's statement order didn't change it.
-// - FindPositionOnTrackFromCoors: 1044 against 1076, a first draft. Which branch sets the lighting (the one where
-//   the train is more than 3 units from the segment) is read from the branch layout and may be wrong.
-// - FindClosestTrackNode: the original's size; in the if-converted update the ClosestNode move comes before the
-//   ClosestDist one in the original. No statement order changed it.
+// - FindPositionOnTrackFromCoors: 1084 against 1076. The segment test is 0.001 < t < 1.001 and the length is
+//   |Coors1 - Coors2| (both from the binary); the lighting branch (3 units or more from the segment) is confirmed by
+//   the line table. What's left is register allocation: the original keeps `this` in a stack slot and reloads
+//   TrainType after ProcessVerticalLine, and computes the first node's lighting before the second's GetCoors.
 // - FindMaximumSpeedToStopAtStations: the original's size; only independent loads are scheduled differently.
 // - SetNewTrainPosition: only its two tail calls' offsets differ, which follow the other functions' sizes.
 #include "train.h"
@@ -354,10 +354,8 @@ void PlayAnnouncement(UInt8 Event, UInt8 iStation)
 
 Int32 CTrain::FindClosestTrackNode(CVector Coors, Int32 *pTrackType)
 {
-    float ClosestDist = 99999.9f;
-    Int32 TestNode;
-    float Dist;
-    Int32 ClosestNode;
+    Int32 TestNode, ClosestNode;
+    float ClosestDist = 99999.9f, Dist;
 
     for (Int32 TrackType = 0; TrackType < 4; TrackType++)
     {
@@ -1709,9 +1707,9 @@ void CTrain::FindPositionOnTrackFromCoors()
         TrainCoors = GetPosition();
         TrainCoors.z = 0.0f;
 
-        Length = (Coors2 - Coors1).Magnitude();
+        Length = (Coors1 - Coors2).Magnitude();
         DistAlongSegment = DotProduct(TrainCoors - Coors1, Coors2 - Coors1) / (Length * Length);
-        if (DistAlongSegment > 0.0f && DistAlongSegment < 1.0f)
+        if (DistAlongSegment > 0.001f && DistAlongSegment < 1.001f)
         {
             PointOnLine = Coors1 + (Coors2 - Coors1) * DistAlongSegment;
             if ((PointOnLine - TrainCoors).Magnitude() < 3.0f)

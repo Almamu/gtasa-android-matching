@@ -1,19 +1,21 @@
-// Work in progress (#96): every function and case is drafted; 36 of the 39 function symbols in the compiled draft
-// match. Left:
+// Work in progress (#96): every function and case is drafted; 37 of the 39 function symbols in the compiled draft
+// match (CDecisionMaker's constructor, emitted from CDecisionMakerTypes' inlined GetDecisionMakerTypes, matches
+// now). Left:
 // - ProcessCommands1800To1899: 9,128 bytes against 9,020. The return structure, prologue and most cases now follow
 //   the original (compare per case with a script that splits both jump tables, see the 2026-10-30 journal entry).
 //   Still different: the frame (0x88 against 0x90; ZoneLabel sits at r7-0x66 in the original, so some locals are
 //   scoped or ordered differently), 1855's and 1854's search filters (the original has no FindPlayerPed call and
 //   tests the slot pointer against 0x448, flags at +0x1d and +0x40), 1811, 1814, 1847, 1873, 1882 (a few
 //   instructions each), and where the return value's `movs r4, #0` lands (tail merging differs in some cases).
-// - ProcessCommands1900To1999: 6,696 bytes against 6,676. The frame is 0xd8 against 0xc8 (the DWARF also has a
-//   function-scope `bool bFoundBeatInfo`, line 4165, that the draft doesn't declare); 1956 and 1963/1964 are
-//   approximate (the original inlines CVehicle::GetVehicleTowedByThisOne there); 1931/1944 use CEntity::GetType in
-//   the original; 1969 keeps the beat offset in ActualIndex (the DWARF has no other local for it); 1987-1990 read
-//   the object/vehicle through GetAt, whose null check the original drops because the result is dereferenced at
-//   once.
-// - CDecisionMaker's constructor is emitted (from CDecisionMakerTypes' inlined GetDecisionMakerTypes) and doesn't
-//   match (334 against 358); it isn't this unit's.
+// - ProcessCommands1900To1999: 6,680 bytes against 6,676; the frame matches now (0xc8) and the cases the comparison
+//   script (2026-10-30 journal) still flags are 1903, 1906, 1920, 1931, 1944, 1956-1958, 1961, 1963, 1969, 1971 and
+//   1985. 1956 and 1963/1964 are approximate (the original inlines CVehicle::GetVehicleTowedByThisOne there);
+//   1931/1944 use CEntity::GetType in the original; 1957 reads ScriptParams[2] before the pool lookup (no local for it
+//   in the DWARF); 1958 copies the tag's position with ldrd/ldr where ours uses ldm (TempCoors is split per float);
+//   1969 keeps the beat offset in ActualIndex (the DWARF has no other local for it). The DWARF's function-scope
+//   `bool bFoundBeatInfo` (line 4165) isn't declared yet.
+//   The 1800 handler's 1873 also loads all eight parameters before the pool lookup, with no case-scope locals in the
+//   DWARF.
 #include "script.h"
 #include "conversations.h"
 #include "remote.h"
@@ -1547,9 +1549,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         CollectParameters(2);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1])
-            pPed->m_nPedFlags.bTestForBlockedPositions = true;
+            pPed->m_nPedFlags.bThisPedIsATargetPriority = true;
         else
-            pPed->m_nPedFlags.bTestForBlockedPositions = false;
+            pPed->m_nPedFlags.bThisPedIsATargetPriority = false;
         return 0;
     case 1905:
         CollectParameters(2);
@@ -1669,8 +1671,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         return 0;
     case 1924:
         CollectParameters(4);
-        CWorld::Players[ScriptParams[0]].pPed->GetPlayerData()->m_pClothes->SetTextureAndModel(
-            ScriptParams[1], ScriptParams[2], ScriptParams[3]);
+        CWorld::Players[ScriptParams[0]].PlayerPedData.m_pClothes->SetTextureAndModel(ScriptParams[1], ScriptParams[2],
+                                                                                      ScriptParams[3]);
         return 0;
     case 1926:
         CollectParameters(6);
@@ -1731,8 +1733,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     {
         CollectParameters(2);
         const int iPedID = ScriptParams[0];
+        const bool bUsePlayerLaunchForce = ScriptParams[1] != 0;
         CTaskComplexClimb *pClimb = new CTaskComplexClimb();
-        pClimb->SetUsePlayerLaunchForce(ScriptParams[1] != 0);
+        pClimb->SetUsePlayerLaunchForce(bUsePlayerLaunchForce);
         GivePedScriptedTask(iPedID, pClimb, 1935);
         return 0;
     }
@@ -1789,16 +1792,16 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1949:
         if (CTheScripts::IsPlayerOnAMission())
             FindPlayerPed(-1)->SetWantedLevel(0);
-        CWaterLevel::ScriptWaterFogToggle(false);
         CRopes::GetPlayerToControlDockCrane();
+        CWaterLevel::ScriptWaterFogToggle(false);
         return 0;
     case 1950:
-        CWaterLevel::ScriptWaterFogToggle(false);
         CRopes::GetPlayerToControlBuildingSiteCrane();
+        CWaterLevel::ScriptWaterFogToggle(false);
         return 0;
     case 1951:
-        CWaterLevel::ScriptWaterFogToggle(true);
         CRopes::GetPlayerToNotControlAnyCranes();
+        CWaterLevel::ScriptWaterFogToggle(true);
         return 0;
     case 1952:
     {
@@ -1823,8 +1826,12 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     {
         CollectParameters(4);
         const int iPedID = ScriptParams[0];
-        pPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        pTask = new CTaskComplexSeekEntityAiming(pPed, *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]);
+        const int iOtherPedID = ScriptParams[1];
+        const float fSeekRadius = *(float *)&ScriptParams[2];
+        const float fAimRadius = *(float *)&ScriptParams[3];
+
+        CPed *pSecondPed = CPools::GetPedPool().GetAt(iOtherPedID);
+        pTask = new CTaskComplexSeekEntityAiming(pSecondPed, fSeekRadius, fAimRadius);
         GivePedScriptedTask(iPedID, pTask, 1955);
         return 0;
     }
@@ -1859,15 +1866,13 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     }
     case 1958:
         CollectParameters(3);
-        TempCoors = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
-        pTagEntity = CTagManager::GetNearestTag(TempCoors);
+        pTagEntity = CTagManager::GetNearestTag(
+            CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]));
         if (pTagEntity)
             TempCoors = pTagEntity->GetPosition();
         else
             TempCoors = CVector(-4000.0f, -4000.0f, -4000.0f);
-        *(float *)&ScriptParams[0] = TempCoors.x;
-        *(float *)&ScriptParams[1] = TempCoors.y;
-        *(float *)&ScriptParams[2] = TempCoors.z;
+        *(CVector *)&ScriptParams[0] = TempCoors;
         StoreParameters(3);
         return 0;
     case 1959:
@@ -2121,10 +2126,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1993:
     {
         CollectParameters(2);
-        const int iPedID = ScriptParams[0];
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[1]);
-        pTask = new CTaskComplexGoPickUpEntity(pObj, ANIM_STD_PED);
-        GivePedScriptedTask(iPedID, pTask, 1993);
+        pTask = new CTaskComplexGoPickUpEntity(pObj, ANIM_CARRY_BOX);
+        GivePedScriptedTask(ScriptParams[0], pTask, 1993);
         return 0;
     }
     case 1995:
@@ -2137,7 +2141,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         return 0;
     case 1996:
         CollectParameters(2);
-        CPad::GetPad(ScriptParams[0])->bDisablePlayerEnterCar = (ScriptParams[1] != 0);
+        CPad::GetPad(ScriptParams[0])->bDisablePlayerEnterCar = (ScriptParams[1] == 0);
         return 0;
     case 1997:
     {

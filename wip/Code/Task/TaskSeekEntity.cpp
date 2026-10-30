@@ -1,9 +1,15 @@
 // Not matching yet (67 of 72 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
 // - CFollowLeaderOffSets::CFollowLeaderOffSets (and _GLOBAL__sub_I, which inlines it): 240 bytes against 192. The
-//   original vectorises fewer of the 33 constant stores (four 16-byte stores, at +0x00, +0x44, +0x54, +0x6c); the
-//   statement order changes which ones (tools/permuter.py got to 42 differing instructions with a scrambled order).
-//   The DWARF has a float local `offset` (line 119) and the assignments on lines 132-154 through
-//   CVector2D::operator=.
+//   original vectorises fewer of the 33 constant stores (four 16-byte stores, at +0x00, +0x44, +0x54, +0x6c).
+//   The SLP vectorizer takes a block's stores to one object in chunks of 16, in program order, and vectorises each
+//   chunk's runs of consecutive addresses four at a time from the run's start. That model gives ours exactly (fScale,
+//   then the 32 floats in order: chunks {fScale, f0-f14}, {f15-f30}, {f31}). No order of 33 stores in x/y pairs gives
+//   the original's four: f16|f17 and f26|f27 (moving[0] and moving[5]) must each straddle a chunk start. One store
+//   order that does give it: fScale, f0-f6, f8-f10, f12-f14, f16, f26 | f11, f15, f17-f25, f27-f31 | f7 (fN = the
+//   float at +4N), so the original likely has more or differently ordered stores than one x/y pair per statement.
+//   The DWARF has a float local `offset` (line 119, in a lexical block, constant 0.25f) and the assignments on
+//   lines 132-154 through CVector2D::operator= (12 call sites left code: 132, 135-137, 139-141, 145, 148, 150, 152,
+//   154); rewriting them as `m_offsets[i] = CVector2D(...)` with `offset` (1.0f + offset = 1.25f) changes nothing.
 // - CTaskComplexFollowPedFootsteps::CreateNextSubTask: same size, the SEEK_ENTITY case's two tail calls merge into
 //   a select where the original branches to the shared STAND_STILL call (12 lines differ). Falling through from
 //   SEEK_ENTITY into a HIT_HEAD case gets that branch but loads the callee in the shared block (188 bytes).

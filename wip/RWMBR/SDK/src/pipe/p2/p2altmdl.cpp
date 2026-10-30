@@ -4,6 +4,9 @@
 // and reaches the other fields with negative offsets, ours at the cluster's start. The copy inlined into
 // _rxEmbeddedPacketBetweenPipelines matches. Tried: index or pointer loops, do-while/for/while shapes, a signed
 // counter, the clearing stores in other orders.
+// Also tried (2026-10-30): a pointer started at clusters[-1] and incremented at the top of the body matches
+// _rxPacketDestroy exactly (the IV then points at clusterRef), but nothing in the line table supports it (the body
+// is all on line 268, col 9, a macro; the increments are on 270 col 12, `while (--n);`), so it isn't used.
 #include "p2altmdl.h"
 #include "p2heap.h"
 

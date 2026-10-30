@@ -1,14 +1,17 @@
-// Not matching yet: 41 of the 44 functions match. LoadAnimFile(RwStream *, bool, const char (*)[32]) is drafted, 3380
+// Not matching yet: 42 of the 44 functions match. LoadAnimFile(RwStream *, bool, const char (*)[32]) is drafted, 3380
 // bytes (the original 3384), with the original's block structure; what's left is register and spill slot choice:
 // bLoadCompressed/pLoadUncompressed are spilled to sp+0x28/0x2c in the original (ours 0x1c/0x20), pAnimBlock to sp+0x1c,
 // the ANPK path's pLoadUncompressed walk swaps r5/r6, the strength-reduced compressed key pointers swap r5/r6, the
 // ANP3 switch's last case ends in cmp/bne where ours has cbnz (4 bytes), and the RT path's three quaternion |x| > 8
-// clamps are scheduled differently. BlendAnimation(RpClump *, AssocGroupId, AnimationId,
-// float) is 532 bytes (the original 544): the original keeps numAnims on the stack and doesn't merge its two
-// SetBlendDelta stores, ours sinks them into one; writing the blend-out test as GetBlendDelta() > X || !isPartial
-// gets the original's or of both conditions. BlendAnimation(RpClump *, CAnimBlendHierarchy *, int32, float) is the
-// same size (352): the original tests the association's hierarchy for NULL before comparing it with pHier and
-// keeps -1.0f in a register. Both set numAnims to 1 where we'd expect numAnims++ (the original stores 1).
+// clamps are scheduled differently. BlendAnimation(RpClump *, AssocGroupId, AnimationId, float) is the same size
+// (544, idiff ratio 0.971) and differs only in the facial test's polarity: the original compares the association's
+// facial bit with !isFacial (cmp.w r0, #-1; movgt; teq; bne to the blend test), ours with isFacial (cmp r0, #0; movlt;
+// teq; beq). The 'continue' shape follows the columns (lines 567 and 569 are both at depth 3); every '==' form of the
+// test (nested, 'else continue', operands swapped, negated) costs 20 bytes of register allocation elsewhere, every '!='
+// form (operands swapped, '== !isFacial', '^', an explicit '!= false' on isFacial) gives ours. Both BlendAnimations set
+// numAnims to 1 (the original stores 1, not an increment), and their blend-out tests read
+// '-delta * GetBlendAmount() < GetBlendDelta() || ...' (the columns: vnmul at the '*', the compare at the '<', the
+// isPartial test at the '||').
 #include "AnimManager.h"
 #include "AnimBlendAssocGroup.h"
 #include "AnimBlendAssociation.h"
@@ -276,7 +279,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, CAnimBlendH
     {
         pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
 
-        if (pAnim->GetAnimHierarchy() == pHier)
+        if (pAnim->GetAnimHierarchy() && pAnim->GetAnimHierarchy() == pHier)
         {
             pNewAnim = pAnim;
         }
@@ -284,7 +287,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, CAnimBlendH
         {
             if (pAnim->GetBlendAmount() > 0.0f)
             {
-                if (!isPartial || pAnim->GetBlendDelta() > -delta * pAnim->GetBlendAmount() ||
+                if (-delta * pAnim->GetBlendAmount() < pAnim->GetBlendDelta() || !isPartial ||
                     (pAnim->GetAnimHierarchy()->GetAnimBlock() &&
                      pAnim->GetAnimHierarchy()->GetAnimBlock() == pHier->GetAnimBlock()))
                 {
@@ -296,7 +299,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, CAnimBlendH
                 pAnim->SetBlendDelta(-1.0f);
             }
             pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
-            numAnims++;
+            numAnims = 1;
         }
     }
 
@@ -354,20 +357,20 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, AssocGroupI
         }
         else if (pAnim->IsFlagSet(ASSOC_PARTIAL) == isPartial)
         {
-            if (pAnim->IsFlagSet(ASSOC_FACIAL) == isFacial)
+            if (pAnim->IsFlagSet(ASSOC_FACIAL) != isFacial)
+                continue;
+
+            if (pAnim->GetBlendAmount() > 0.0f)
             {
-                if (pAnim->GetBlendAmount() > 0.0f)
-                {
-                    if (pAnim->GetBlendDelta() > -delta * pAnim->GetBlendAmount() || !isPartial)
-                        pAnim->SetBlendDelta(CMaths::Min(-delta * pAnim->GetBlendAmount(), -0.05f));
-                }
-                else
-                {
-                    pAnim->SetBlendDelta(-1.0f);
-                }
-                pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
-                numAnims = 1;
+                if (-delta * pAnim->GetBlendAmount() < pAnim->GetBlendDelta() || !isPartial)
+                    pAnim->SetBlendDelta(CMaths::Min(-delta * pAnim->GetBlendAmount(), -0.05f));
             }
+            else
+            {
+                pAnim->SetBlendDelta(-1.0f);
+            }
+            pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+            numAnims = 1;
         }
     }
 
@@ -375,7 +378,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, AssocGroupI
     {
         pNewAnim = AddAnimationAndSync(pClump, pSyncAnim, groupId, animId);
 
-        if (!isPartial && numAnims == 0)
+        if (numAnims == 0 && !isPartial)
         {
             pNewAnim->SetBlendAmount(1.0f);
             return pNewAnim;

@@ -1,4 +1,4 @@
-// Not matching yet (36 of 41 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
+// Not matching yet (37 of 41 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
 // - CTaskUtilityLineUpPedWithCar::ProcessPed: 4164 bytes against 4252. Everything up to the getout branch (lines
 //   2734-2772) matches; there the slerp blend comes out as NEON vector code (vld1.32 {d16,d17}, vmul q8) where the
 //   original is scalar, and its before-start/after-end copies are scalar loads. The getin branch, written the same
@@ -10,9 +10,15 @@
 //   iOffsetType a branch that the `bRearDoor && AnimGroup == 101` path jumps past; ours turns it into selects, and
 //   GVN's load PRE makes a phi [AnimGroup, 101] because the AnimGroup load sits behind the rear-door test. The result
 //   and pModelInfo also swap r4/r5.
-// - CCarEnterExit::IsClearToDriveAway and IsVehicleStealable (which inlines it): same size. `vDir *= scale` multiplies
-//   y as scale*y where ours has y*scale (one vmul), and IsVehicleStealable's final test becomes eor/orr where the
-//   original branches.
+// - CCarEnterExit::IsVehicleStealable: same size; its inlined IsClearToDriveAway's final test becomes eor/orr into a
+//   result register where the original branches (`cmp r1, r4; it ne; cmpne r0, #0; bne` to the shared `return
+//   false`, then `movs r0, #1` and its own epilogue). The DWARF names the parameter `vehicleToSteal` with a local
+//   `const CVehicle &vehicle` (line 1259) and puts upsideDownCarChecker (1264) and pPedGroup (1278) in nested
+//   lexical blocks, so the source nests the later tests; fully nested forms with `if (IsClearToDriveAway(vehicle))
+//   return true;` innermost get the branch but keep the result in r5 (400 bytes). Other return shapes of
+//   IsClearToDriveAway (which matches with all of them) didn't help.
+// IsClearToDriveAway matched with the line table's declaration order: `const CVector &vCentre =
+// vehicle.GetPosition();` (line 1305) before vDir, colPoint and `pColEntity = NULL` after the scale (1309-1310).
 #include "TaskCarUtils.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColLine.h"
@@ -918,17 +924,17 @@ bool CCarEnterExit::IsVehicleStealable(const CVehicle &vehicle, const CPed &ped)
 
 bool CCarEnterExit::IsClearToDriveAway(const CVehicle &vehicle)
 {
-    CColPoint colPoint;
-    CEntity *pColEntity;
     CColModel &colModel = CModelInfo::GetColModel(vehicle.GetModelIndex());
     const CBox &colBox = colModel.GetBoundBox();
     const float fLength = colBox.m_vecMax.y - colBox.m_vecMin.y;
+    const CVector &vCentre = vehicle.GetPosition();
     CVector vDir = vehicle.GetMatrix().GetForward();
     vDir *= fLength * 0.5f + 1.5f;
-    pColEntity = NULL;
-    CVector vCentre = vehicle.GetPosition() + vDir;
-    const bool bHit = CWorld::ProcessLineOfSight(vCentre, vehicle.GetPosition(), colPoint, pColEntity, true, true,
-                                                 false, false, false, true, true, false);
+
+    CColPoint colPoint;
+    CEntity *pColEntity = NULL;
+    const bool bHit = CWorld::ProcessLineOfSight(vCentre + vDir, vCentre, colPoint, pColEntity, true, true, false,
+                                                 false, false, true, true, false);
     return !bHit || pColEntity == &vehicle;
 }
 

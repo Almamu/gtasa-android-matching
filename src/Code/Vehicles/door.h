@@ -107,7 +107,7 @@ public:
     static float BOUNCE_VEL_CHANGE_LIMIT;
     static float BOUNCE_HANGING_DAMP_MULT;
     static float BOUNCE_HANGING_RETURN_MULT;
-    CBouncingPanel();
+    CBouncingPanel() { m_nComponentIndex = -1; }
     void ResetPanel();
     void SetPanel(int16 nIndex, int16 nAxis, float fMult);
     void ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector vecOldMoveSpeed, CVector vecOldTurnSpeed,

@@ -26,6 +26,8 @@ class CVehicle;
 class CVehicleModelInfo;
 class FxSystem_c;
 
+static const float BILLS_EXTENSION_LIMIT = 1.0f;  // Automobile.h:30
+
 class CAutomobile : public CVehicle
 {
 public:
