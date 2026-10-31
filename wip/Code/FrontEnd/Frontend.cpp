@@ -1229,6 +1229,11 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         m_PrefsDisplayHud = !m_PrefsDisplayHud;
         SaveSettings();
         break;
+    // two empty cases, here (lines 2061-2062 are free) and before case 3 (2098-2105): SimplifyCFG drops them and
+    // moves the last cases (70, then 14) into their slots, which gives the original's literal pool order; unconfirmed
+    // which values they were (any unhandled ones match)
+    case 34:
+        break;
     case 23:
         m_DisplayControllerOnFoot = !m_DisplayControllerOnFoot;
         break;
@@ -1244,10 +1249,6 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         break;
     case 32:
         ScrollRadioStations(LeftRight);
-        break;
-    // FAKEMATCH (#564): case 14 is at line 2152 (after case 12), but only matches the literal pool's order here
-    case 14:
-        CGame::bMissionPackGame = 0;
         break;
     case 36:
         bFrontEnd_ReloadObrTxtGxt = true;
@@ -1268,6 +1269,8 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         }
         InitialiseChangedLanguageSettings(false);
         SaveSettings();
+        break;
+    case 6:
         break;
     case 3:
     case 4:
@@ -1310,6 +1313,9 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         break;
     case 12:
         CGame::bMissionPackGame = CurrentSelectedMissionPack;
+        break;
+    case 14:
+        CGame::bMissionPackGame = 0;
         break;
     case 70:
         m_PrefsMarketing = !m_PrefsMarketing;

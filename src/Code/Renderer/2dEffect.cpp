@@ -437,6 +437,11 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
                 }
                 break;
             }
+            // an empty case (the line table has four more lines here than the cases need): SimplifyCFG drops it and
+            // moves the last case (ET_PEDQUEUE) into its slot, which sets the order LICM hoists the two buffer
+            // addresses in; unconfirmed which value it was
+            case ET_SUNGLARE:
+                break;
             case ET_TRIGGERPOINT:
             {
                 CTriggerPointAttr trigger;
@@ -447,38 +452,6 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
 
                     CTriggerPointAttr *attrTriggerPoint = &pEffects[i].attr.t;
                     attrTriggerPoint->Index = trigger.Index;
-                }
-                else
-                {
-                    bFail = true;
-                }
-                break;
-            }
-            // FAKEMATCH: the line table puts this case after ET_ESCALATOR; in that order two hoisted buffer addresses swap
-            case ET_PEDQUEUE:
-            {
-                PedQueueAttrFileStructure pedqueue;
-
-                if (effectFileSize == sizeof(PedQueueAttrFileStructure))
-                {
-                    RwStreamRead(pStream, &pedqueue, sizeof(PedQueueAttrFileStructure));
-                    SwapEndianness(&pedqueue);
-
-                    CPedQueueAttr *attrPedQueue = &pEffects[i].attr.q;
-                    attrPedQueue->m_queueDir.x = pedqueue.dx;
-                    attrPedQueue->m_queueDir.y = pedqueue.dy;
-                    attrPedQueue->m_queueDir.z = pedqueue.dz;
-                    attrPedQueue->m_useDir.x = pedqueue.dx2;
-                    attrPedQueue->m_useDir.y = pedqueue.dy2;
-                    attrPedQueue->m_useDir.z = pedqueue.dz2;
-                    attrPedQueue->m_forwardDir.x = pedqueue.dx3;
-                    attrPedQueue->m_forwardDir.y = pedqueue.dy3;
-                    attrPedQueue->m_forwardDir.z = pedqueue.dz3;
-                    attrPedQueue->m_type = pedqueue.type;
-                    attrPedQueue->m_interest = pedqueue.interest;
-                    attrPedQueue->m_lookAt = pedqueue.lookAt;
-                    attrPedQueue->m_flags = pedqueue.flags;
-                    strncpy(attrPedQueue->m_scriptName, pedqueue.cScriptName, 8);
                 }
                 else
                 {
@@ -505,6 +478,37 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
                     attrEscalator->Coors3X = escalator.Coors3X;
                     attrEscalator->Coors3Y = escalator.Coors3Y;
                     attrEscalator->Coors3Z = escalator.Coors3Z;
+                }
+                else
+                {
+                    bFail = true;
+                }
+                break;
+            }
+            case ET_PEDQUEUE:
+            {
+                PedQueueAttrFileStructure pedqueue;
+
+                if (effectFileSize == sizeof(PedQueueAttrFileStructure))
+                {
+                    RwStreamRead(pStream, &pedqueue, sizeof(PedQueueAttrFileStructure));
+                    SwapEndianness(&pedqueue);
+
+                    CPedQueueAttr *attrPedQueue = &pEffects[i].attr.q;
+                    attrPedQueue->m_queueDir.x = pedqueue.dx;
+                    attrPedQueue->m_queueDir.y = pedqueue.dy;
+                    attrPedQueue->m_queueDir.z = pedqueue.dz;
+                    attrPedQueue->m_useDir.x = pedqueue.dx2;
+                    attrPedQueue->m_useDir.y = pedqueue.dy2;
+                    attrPedQueue->m_useDir.z = pedqueue.dz2;
+                    attrPedQueue->m_forwardDir.x = pedqueue.dx3;
+                    attrPedQueue->m_forwardDir.y = pedqueue.dy3;
+                    attrPedQueue->m_forwardDir.z = pedqueue.dz3;
+                    attrPedQueue->m_type = pedqueue.type;
+                    attrPedQueue->m_interest = pedqueue.interest;
+                    attrPedQueue->m_lookAt = pedqueue.lookAt;
+                    attrPedQueue->m_flags = pedqueue.flags;
+                    strncpy(attrPedQueue->m_scriptName, pedqueue.cScriptName, 8);
                 }
                 else
                 {

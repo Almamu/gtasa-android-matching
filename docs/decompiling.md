@@ -73,7 +73,7 @@ The rows are grouped by family, roughly most likely first within each; each row 
 
 ### 4.1 Switches, case order and literal pools
 
-A `switch` (and an `if`/`else if` chain on one value, which SimplifyCFG turns into one) is lowered from the IR's block order: the order the cases are written decides the literal pool's order, which constant is preloaded before a jump table, the compare order of a lowered chain (often reversed) and which tails merge. With up to 8 case groups, `tools/permuter.py --cases --exhaustive` tries every order; `tools/switchcases.py` splits the original's table into cases.
+A `switch` (and an `if`/`else if` chain on one value, which SimplifyCFG turns into one) is lowered from the IR's block order: the order the cases are written decides the literal pool's order, which constant is preloaded before a jump table, the compare order of a lowered chain (often reversed) and which tails merge. With up to 8 case groups, `tools/permuter.py --cases --exhaustive` tries every order; `tools/switchcases.py` splits the original's table into cases. Before moving a case against the line table, try empty labels (`case V: break;`) in its gaps with `tools/emptycases.py`: SimplifyCFG drops each and moves the switch's last case into its slot.
 
 | Symptom | Try |
 |---|---|

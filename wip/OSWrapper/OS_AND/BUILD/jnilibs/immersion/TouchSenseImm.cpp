@@ -129,8 +129,7 @@ bool TouchSense::setIVTFile(const char *filename)
     int size = NvFSize(file);
     if (m_ivtBytes)
         delete[] m_ivtBytes;
-    // unsigned: the original has no check for a negative size
-    m_ivtBytes = new char[(unsigned int)size];
+    m_ivtBytes = new char[size];
     if (NvFRead(m_ivtBytes, 1, size, file) != size)
     {
         __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "Failed to read IVT data from \"%s\"!", filename);

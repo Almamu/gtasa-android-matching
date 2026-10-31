@@ -109,8 +109,7 @@ void CBug::BeginField(const char *name, const char *dtype)
     int offset;
 
     int size = name_len + type_len + 8;
-    // the allocation's length is unsigned (no check for a negative one); how the source made it so is unconfirmed
-    char *tmp = new char[(unsigned int)size];
+    char *tmp = new char[size];
 
     offset = 0;
     memcpy(tmp + offset, &name_len, sizeof(name_len));

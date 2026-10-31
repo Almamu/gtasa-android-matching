@@ -106,12 +106,10 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         CUserDisplay::OnscnTimer.ClearClock(VarIndex);
         return 0;
     }
-    // FAKEMATCH: the DWARF puts case 399 last (script2.cpp:2823), but only here, between 335 and 337, do the
-    // function's literal pool entries come out in the original's order (the code is the same either way); #460
-    case 399:
-        CollectParameters(1);
-        UpdateCompareFlag(CTheScripts::UpsideDownCars.HasCarBeenUpsideDownForAWhile(ScriptParams[0]) != FALSE);
-        return 0;
+    // an empty case (lines 977-1010 are free between 335 and 337): SimplifyCFG drops it and moves the last case (399)
+    // into its slot, which gives the original's literal pool order; unconfirmed which value it was
+    case 336:
+        break;
     case 337:
     {
         UInt16 VarIndex;
@@ -480,6 +478,10 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand)
         return 0;
     case 398:
         CollectParameters(1);
+        return 0;
+    case 399:
+        CollectParameters(1);
+        UpdateCompareFlag(CTheScripts::UpsideDownCars.HasCarBeenUpsideDownForAWhile(ScriptParams[0]) != FALSE);
         return 0;
     }
     return -1;
