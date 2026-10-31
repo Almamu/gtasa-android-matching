@@ -42,7 +42,7 @@ Still open:
 - #813 `IsItTimeForNewcam`: in line order with the 9-14 labels between 8 and 15 (lines 11625-11670 are free), the GOT
   entries come out in the original's order, but one float constant (15000.0, at +0x6e6) is loaded from the end pool
   where the original reuses the copy in the first constant island. No placement of up to three more labels (distinct
-  places) fixes it; a stacked-label run at `-k 3` is in this PR's comment on #813.
+  places, then with several at one place: 5456 placements) fixes it.
 - #233 `CPhoneInfo::Update`: no placement of up to five labels (VACANT..SCRIPT_DISABLED, QUIET_MESSAGEONCE) in the
   line-order switch matches; the differences there include the hoisting order and the blocks, so it needs another
   shape (the issue's if-chain ideas).
