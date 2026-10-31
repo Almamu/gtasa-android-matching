@@ -127,6 +127,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |
 | `tools/refheader.py Code/X/Y.h` | Copy a reference header (and what it includes) into `src/` to start a hand-written one |
 | `tools/gotrefs.py lib/armeabi-v7a/libGTASA.so MANGLED` | The globals a function of the original loads, in order |
+| `experiments/wine-clang/wcc.sh` (`tools/cc.sh`'s arguments), `measure.py`, `bisect.sh` | The original's host compiler, the Windows NDK r15c `clang.exe`, under wine: compile with it, compare every unit with `ndk-clang`, find the pass where they part. Only 2 `wip/` drafts differ (use-list order; `docs/toolchain.md#the-windows-host`); setup in its README |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
 ## Gotchas
