@@ -1,16 +1,8 @@
-// Not matching yet (55 of 58 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAEAudioHardware::RescaleChannelVolumes: 888 bytes against 892. The final channel loop reads
-//   m_pPhysicalAudioChannels as base + index and spills &m_fMusicFaderScalingFactor in the original (ours reaches both
-//   arrays through one pointer), and the 0x2/0x20 flag selects come out with the opposite polarity (ternaries,
-//   negations and if/else tried).
-// - GetBeatInfo: same size; the two backwards copy loops into BeatWindow test their exits in another beq/blt order.
-// - ResumeAllSounds: only its tail call's offset to RescaleChannelVolumes.
-// The HEADER-TEMP declarations at the top (CAEMP3BankLoader stand-in, OpenAL, SetFlags/SetSmoothFadeLimit inlines)
-// belong in their headers once this builds from src/.
 #include "AEAudioHardware.h"
 #include <string.h>
 #include "AEAudioChannel.h"
 #include "AEAudioUtility.h"
+#include "AEMP3BankLoader.h"
 #include "AEMP3TrackLoader.h"
 #include "AESmoothFadeThread.h"
 #include "AEStaticChannel.h"
@@ -19,59 +11,6 @@
 #include "../Maths/Maths.h"
 #include "../../OSWrapper/OAL/Soft/AL/al.h"
 #include "../../OSWrapper/OS_BASE/OS/OSMutex.h"
-
-// HEADER-TEMP: AEMP3BankLoader.h (no hand-written header yet)
-class CAEMP3BankLoader
-{
-    char m_data[0x30];  // CAEBankLoader's members, bankIsLoading, zipFiles, bankSlots
-
-public:
-    CAEMP3BankLoader();
-    virtual ~CAEMP3BankLoader();
-    Bool8 Initialise();
-    void LoadSoundBank(UInt16 BankID, Int16 BankSlotID);
-    Bool8 IsSoundBankLoaded(UInt16 BankID, Int16 BankSlotID);
-    float GetSoundHeadroom(UInt16 SoundID, Int16 BankSlotID);
-    UInt8 GetSoundBankLoadingStatus(UInt16 BankID, Int16 BankSlotID);
-    void LoadSound(UInt16 BankID, UInt16 SoundID, Int16 BankSlotID);
-    Bool8 IsSoundLoaded(UInt16 BankID, UInt16 SoundID, Int16 BankSlotID);
-    UInt8 GetSoundLoadingStatus(UInt16 BankID, UInt16 SoundID, Int16 BankSlotID);
-    OALBuffer *GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID, UInt16 *frequency);
-    int GetLoopOffset(UInt16 SoundID, Int16 BankSlotID);
-    void UpdateVirtualChannels(tVirtualChannelSettings *pSettings, Int16 *pSoundLengths, Int16 *pLoopTimes);
-    void Service();
-};
-
-// HEADER-TEMP: inline in the original's headers (AEAudioChannel.h:65, AESmoothFadeThread.h:84)
-inline void CAEAudioChannel::SetFlags(UInt32 dwFlags)
-{
-    m_dwFlags = dwFlags;
-}
-
-inline void CAESmoothFadeThread::SetSmoothFadeLimit(int nSmoothFades)
-{
-    m_nSmoothFades = nSmoothFades;
-}
-
-// HEADER-TEMP: missing from the partial OpenAL headers (AL/al.h, AL/alc.h; OpenAL 1.1 API) and ALc.c
-#define AL_VELOCITY 0x1006
-#define AL_ORIENTATION 0x100F
-#define AL_NONE 0
-#define ALC_FREQUENCY 0x1007
-extern "C"
-{
-    ALCdevice *alcOpenDevice(const ALCchar *devicename);
-    ALCcontext *alcCreateContext(ALCdevice *device, const ALCint *attrlist);
-    ALCboolean alcMakeContextCurrent(ALCcontext *context);
-    void alcDestroyContext(ALCcontext *context);
-    ALCboolean alcCloseDevice(ALCdevice *device);
-    void alListenerf(ALenum param, ALfloat value);
-    void alListener3f(ALenum param, ALfloat value1, ALfloat value2, ALfloat value3);
-    void alListenerfv(ALenum param, const ALfloat *values);
-    void alDistanceModel(ALenum distanceModel);
-}
-void AudioSetHRTF(ALCdevice *device, int value);
-void PauseOpenSLES(ALCdevice *Device, int value);
 
 CAEAudioHardware AEAudioHardware;
 
@@ -406,16 +345,22 @@ void CAEAudioHardware::RescaleChannelVolumes()
             }
         }
         else
-            fLoudestFrontend = CMaths::Max(m_fLoudestFrontendSoundVolumeLastFrame - 1.2f, fLoudestFrontend);
+            fLoudestFrontend = MAX(m_fLoudestFrontendSoundVolumeLastFrame - 1.2f, fLoudestFrontend);
     }
 
     for (Channel = 0; Channel < m_nNumAudioChannels; Channel++)
     {
-        if (!(m_nRequestedChannelSoundFlagsList[Channel] & 4))
-            m_fRequestedChannelVolumeList[Channel] -=
-                (m_nRequestedChannelSoundFlagsList[Channel] & 1) ? fLoudestFrontend : fLoudest;
+        if (m_nRequestedChannelSoundFlagsList[Channel] & 4)
+        {
+            m_fRequestedChannelVolumeList[Channel] = MIN(m_fRequestedChannelVolumeList[Channel], 0.0f);
+        }
         else
-            m_fRequestedChannelVolumeList[Channel] = CMaths::Min(m_fRequestedChannelVolumeList[Channel], 0.0f);
+        {
+            if (m_nRequestedChannelSoundFlagsList[Channel] & 1)
+                m_fRequestedChannelVolumeList[Channel] -= fLoudestFrontend;
+            else
+                m_fRequestedChannelVolumeList[Channel] -= fLoudest;
+        }
 
         m_fLinearChannelVolumeList[Channel] = CMaths::Pow(10.0f, m_fRequestedChannelVolumeList[Channel] / 20.0f);
 
@@ -451,20 +396,25 @@ void CAEAudioHardware::RescaleChannelVolumes()
         fCompressedHardwareScalingFactor = fCompressedHardwareScalingFactor * 16383.0f / fTotalCompressableVolume;
     }
 
-    fCompressedHardwareScalingFactor = CMaths::Min(fCompressedHardwareScalingFactor, 16383.0f);
+    if (fCompressedHardwareScalingFactor > 16383.0f)
+        fCompressedHardwareScalingFactor = 16383.0f;
 
     for (Channel = 0; Channel < m_nNumAudioChannels; Channel++)
     {
-        m_fLinearChannelVolumeList[Channel] *=
-            (m_nRequestedChannelSoundFlagsList[Channel] & 2) ? 16383.0f : fCompressedHardwareScalingFactor;
+        if (m_nRequestedChannelSoundFlagsList[Channel] & 2)
+            m_fLinearChannelVolumeList[Channel] *= 16383.0f;
+        else
+            m_fLinearChannelVolumeList[Channel] *= fCompressedHardwareScalingFactor;
 
-        m_fLinearChannelVolumeList[Channel] *= (m_nRequestedChannelSoundFlagsList[Channel] & 0x10)
-                                                   ? m_fMusicMasterScalingFactor * m_fMusicFaderScalingFactor
-                                                   : m_fEffectsMasterScalingFactor * m_fEffectsFaderScalingFactor;
+        if (m_nRequestedChannelSoundFlagsList[Channel] & 0x10)
+            m_fLinearChannelVolumeList[Channel] *= m_fMusicMasterScalingFactor * m_fMusicFaderScalingFactor;
+        else
+            m_fLinearChannelVolumeList[Channel] *= m_fEffectsMasterScalingFactor * m_fEffectsFaderScalingFactor;
 
-        m_fLinearChannelVolumeList[Channel] *= (m_nRequestedChannelSoundFlagsList[Channel] & 0x20)
-                                                   ? m_fStreamFaderScalingFactor
-                                                   : m_fNonStreamFaderScalingFactor;
+        if (m_nRequestedChannelSoundFlagsList[Channel] & 0x20)
+            m_fLinearChannelVolumeList[Channel] *= m_fStreamFaderScalingFactor;
+        else
+            m_fLinearChannelVolumeList[Channel] *= m_fNonStreamFaderScalingFactor;
 
         if (m_fLinearChannelVolumeList[Channel] == 0.0f)
         {
@@ -628,10 +578,14 @@ void CAEAudioHardware::GetBeatInfo(tBeatInfo *pComplexBeatInfo)
             if (BeatIndex != LastBeatIndex && BeatIndex >= 1)
                 gBeatInfo.BeatTypeThisFrame = pTrackBeatInfo[BeatIndex - 1].Type;
 
-            for (BeatIndex2 = 1; BeatIndex2 <= 10 && BeatIndex - BeatIndex2 >= 0; BeatIndex2++)
+            for (BeatIndex2 = 1; BeatIndex2 <= 10; BeatIndex2++)
             {
-                gBeatInfo.BeatWindow[10 - BeatIndex2].Time = pTrackBeatInfo[BeatIndex - BeatIndex2].Time - PlayTimeMs;
-                gBeatInfo.BeatWindow[10 - BeatIndex2].Type = pTrackBeatInfo[BeatIndex - BeatIndex2].Type;
+                if ((BeatIndex - BeatIndex2) >= 0)
+                {
+                    gBeatInfo.BeatWindow[10 - BeatIndex2].Time =
+                        pTrackBeatInfo[BeatIndex - BeatIndex2].Time - PlayTimeMs;
+                    gBeatInfo.BeatWindow[10 - BeatIndex2].Type = pTrackBeatInfo[BeatIndex - BeatIndex2].Type;
+                }
             }
 
             for (BeatIndex2 = 0; BeatIndex2 < 10 && BeatIndex + BeatIndex2 < 1000; BeatIndex2++)
@@ -646,12 +600,19 @@ void CAEAudioHardware::GetBeatInfo(tBeatInfo *pComplexBeatInfo)
 
             gBeatInfo.BeatNumber = BeatIndex;
         }
-        else if (BeatIndex >= 1)
+        else
         {
-            for (BeatIndex2 = 1; BeatIndex2 <= 10 && BeatIndex - BeatIndex2 >= 0; BeatIndex2++)
+            if (BeatIndex >= 1)
             {
-                gBeatInfo.BeatWindow[10 - BeatIndex2].Time = pTrackBeatInfo[BeatIndex - BeatIndex2].Time - PlayTimeMs;
-                gBeatInfo.BeatWindow[10 - BeatIndex2].Type = pTrackBeatInfo[BeatIndex - BeatIndex2].Type;
+                for (BeatIndex2 = 1; BeatIndex2 <= 10; BeatIndex2++)
+                {
+                    if ((BeatIndex - BeatIndex2) >= 0)
+                    {
+                        gBeatInfo.BeatWindow[10 - BeatIndex2].Time =
+                            pTrackBeatInfo[BeatIndex - BeatIndex2].Time - PlayTimeMs;
+                        gBeatInfo.BeatWindow[10 - BeatIndex2].Type = pTrackBeatInfo[BeatIndex - BeatIndex2].Type;
+                    }
+                }
             }
         }
     }

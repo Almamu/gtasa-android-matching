@@ -16,11 +16,14 @@ typedef float ALfloat;
 typedef double ALdouble;
 typedef void ALvoid;
 
+#define AL_NONE 0
 #define AL_PITCH 0x1003
 #define AL_POSITION 0x1004
+#define AL_VELOCITY 0x1006
 #define AL_LOOPING 0x1007
 #define AL_BUFFER 0x1009
 #define AL_GAIN 0x100A
+#define AL_ORIENTATION 0x100F
 #define AL_SOURCE_STATE 0x1010
 #define AL_PLAYING 0x1012
 #define AL_STOPPED 0x1014
@@ -48,6 +51,10 @@ extern "C"
     void alGenBuffers(ALsizei n, ALuint *buffers);
     void alDeleteBuffers(ALsizei n, const ALuint *buffers);
     void alBufferData(ALuint buffer, ALenum format, const ALvoid *data, ALsizei size, ALsizei freq);
+    void alListenerf(ALenum param, ALfloat value);
+    void alListener3f(ALenum param, ALfloat value1, ALfloat value2, ALfloat value3);
+    void alListenerfv(ALenum param, const ALfloat *values);
+    void alDistanceModel(ALenum distanceModel);
 
 #ifdef __cplusplus
 }
