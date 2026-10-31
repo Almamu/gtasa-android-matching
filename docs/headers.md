@@ -137,6 +137,15 @@ python tools/virtcheck.py lib/armeabi-v7a/libGTASA.so src/Code/Event/Events.h   
 - **Inline bodies can only be checked through their users**: none of the maths inlines exists out of line in the
   original. `inline_users.py` lists the smallest functions that inlined each one; reproducing one checks the inline's
   shape, and reading its disassembly often settles it (constants, operand order).
+- **An inline body's own calls are in the DWARF too**: every inlined copy records the inlines it called in turn
+  (`DW_TAG_inlined_subroutine` under the copy) and its locals, so `tools/dwcmp.py` over every compiled object, its
+  `in CALLER` lines counted by inline, shows which header bodies differ from the original's in every user (the
+  same code, another source): `CVector::Magnitude` calls `MagnitudeSqr()`, `CPool::GetSlot` tests the flag itself,
+  `CEntity::GetBoundRadius` goes through `CModelInfo::GetBoundingBox`
+  (`docs/journal/2026-10-31-1329-header-inline-calls.md`). A call whose code is only address arithmetic
+  (`CMatrix::GetTranslate`, `GetRight`) leaves no record where it folds into a load's offset, so its absence proves
+  nothing; a record in some copies and not others means it was called and folded away in the others
+  (`CBoundingBox::GetBoundRadius` in 24 of 34 copies).
 - File names keep the original case even where the original's own `#include`s disagree (it was built on Windows):
   `matrix.h` is lower case, `Quaternion.h` is not (`quaternion.h` in some units' DWARF).
 
