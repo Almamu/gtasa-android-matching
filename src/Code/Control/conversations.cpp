@@ -271,9 +271,7 @@ void CConversations::StartSettingUpConversation(CPed *pPed)
 
 void CConversations::DoneSettingUpConversation(bool bSuppressSubtitles)
 {
-    Int32 Node;
-
-    for (Node = 0; Node < m_SettingUpConversationNumNodes; Node++)
+    for (Int32 Node = 0; Node < m_SettingUpConversationNumNodes; Node++)
     {
         m_aTempNodes[Node].m_NodeYes = m_aTempNodes[Node].m_NodeNo = -1;
         for (Int32 LinkNode = 0; LinkNode < m_SettingUpConversationNumNodes; LinkNode++)
@@ -291,22 +289,31 @@ void CConversations::DoneSettingUpConversation(bool bSuppressSubtitles)
 
     CConversationForPed *pConv = FindFreeConversationSlot();
 
-    for (Node = 0; Node < m_SettingUpConversationNumNodes; Node++)
+    for (Int32 Node = 0; Node < m_SettingUpConversationNumNodes; Node++)
     {
         m_aTempNodes[Node].m_FinalSlot = FindFreeNodeSlot();
     }
 
-    for (Node = 0; Node < m_SettingUpConversationNumNodes; Node++)
+    for (Int32 Node = 0; Node < m_SettingUpConversationNumNodes; Node++)
     {
         strcpy(m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_Name, m_aTempNodes[Node].m_Name);
-        Int16 Yes = -1;
         if (m_aTempNodes[Node].m_NodeYes >= 0)
-            Yes = m_aTempNodes[m_aTempNodes[Node].m_NodeYes].m_FinalSlot;
-        m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_NodeYes = Yes;
-        Int16 No = -1;
+        {
+            m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_NodeYes = m_aTempNodes[m_aTempNodes[Node].m_NodeYes].m_FinalSlot;
+        }
+        else
+        {
+            m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_NodeYes = -1;
+        }
+
         if (m_aTempNodes[Node].m_NodeNo >= 0)
-            No = m_aTempNodes[m_aTempNodes[Node].m_NodeNo].m_FinalSlot;
-        m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_NodeNo = No;
+        {
+            m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_NodeNo = m_aTempNodes[m_aTempNodes[Node].m_NodeNo].m_FinalSlot;
+        }
+        else
+        {
+            m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_NodeNo = -1;
+        }
 
         m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_Speech = m_aTempNodes[Node].m_Speech;
         m_aNodes[m_aTempNodes[Node].m_FinalSlot].m_SpeechY = m_aTempNodes[Node].m_SpeechY;
