@@ -502,8 +502,8 @@ void WarGameService_notifyStateConflict(JNIEnv *env, jobject clazz, jint key, js
 {
     int localSize = env->GetArrayLength(localData);
     int remoteSize = env->GetArrayLength(remoteData);
-    unsigned char *local = new unsigned char[(unsigned int)localSize];
-    unsigned char *remote = new unsigned char[(unsigned int)remoteSize];
+    unsigned char *local = new unsigned char[localSize];
+    unsigned char *remote = new unsigned char[remoteSize];
     env->GetByteArrayRegion(localData, 0, localSize, (jbyte *)local);
     env->GetByteArrayRegion(remoteData, 0, remoteSize, (jbyte *)remote);
     unsigned char *result;
@@ -529,7 +529,7 @@ void WarGameService_notifyStateLoaded(JNIEnv *env, jobject clazz, jint status, j
     if (data)
     {
         size = env->GetArrayLength(data);
-        buffer = new unsigned char[(unsigned int)size];
+        buffer = new unsigned char[size];
         env->GetByteArrayRegion(data, 0, size, (jbyte *)buffer);
     }
     AND_OnStateLoaded((LIB_CloudLoadResultStatus)status, buffer, size);
@@ -550,13 +550,13 @@ void Java_com_wardrumstudios_utils_WarGameSerice_notifyConflict(JNIEnv *env, job
     {
         conflictsize = env->GetArrayLength(conflict);
         // the cast is unconfirmed: the DWARF says int, and a plain int count adds a negative check
-        conflictbuffer = new unsigned char[(unsigned int)conflictsize];
+        conflictbuffer = new unsigned char[conflictsize];
         env->GetByteArrayRegion(conflict, 0, conflictsize, (jbyte *)conflictbuffer);
     }
     if (latest)
     {
         latestsize = env->GetArrayLength(latest);
-        latestbuffer = new unsigned char[(unsigned int)latestsize];
+        latestbuffer = new unsigned char[latestsize];
         env->GetByteArrayRegion(latest, 0, latestsize, (jbyte *)latestbuffer);
     }
     AND_ResolveConflict(latestbuffer, latestsize, conflictbuffer, conflictsize);
@@ -646,7 +646,7 @@ void WarGameService_notifySnapshotSelected(JNIEnv *env, jobject clazz, jbyteArra
     if (data)
     {
         size = env->GetArrayLength(data);
-        buffer = new unsigned char[(unsigned int)size];
+        buffer = new unsigned char[size];
         env->GetByteArrayRegion(data, 0, size, (jbyte *)buffer);
     }
     AND_OnSnapshotSelected(buffer, size);
