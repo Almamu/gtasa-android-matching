@@ -2990,12 +2990,6 @@ bool CBike::IsRoomForPedToLeaveCar(uint32 nDoor, CVector *pvecCarJackOffset)
     return true;
 }
 
-void CBike::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
-{
-    if (!m_nFlags.bOffscreen || GetStatus() == STATUS_PLAYER)
-        ProcessRiderAnims(pPed, this, &RideAnimData, pBikeHandling, 0);
-}
-
 void CBike::GetCorrectedWorldDoorPosition(CVector &vecPosToRunTo, CVector vecAnimOffset, CVector vecSeatPos)
 {
     CVector vecRight = CrossProduct(GetMatrix().GetForward(), CVector(0.0f, 0.0f, 1.0f));
@@ -3016,6 +3010,12 @@ void CBike::GetCorrectedWorldDoorPosition(CVector &vecPosToRunTo, CVector vecAni
     vecPosToRunTo += vecUp * (vecSeatPos.z - vecAnimOffset.z);
 
     vecPosToRunTo += GetPosition();
+}
+
+void CBike::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
+{
+    if (!m_nFlags.bOffscreen || GetStatus() == STATUS_PLAYER)
+        ProcessRiderAnims(pPed, this, &RideAnimData, pBikeHandling, 0);
 }
 
 void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRideData,
