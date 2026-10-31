@@ -12,8 +12,9 @@
 //   `str r6, [sp, #0x6c]` (SelectionDAG store order; no construction variant changed it).
 // Once it matches, check `make` for the unit's sections: the piece has AddScriptEffectSystem in a .text of its own.
 // Moving the unit to src/ also needs CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>'s
-// ControlSubTask and CreateNextSubTask (TaskSeekEntity.h's template bodies; ours 1548/404 bytes, the original 1552/408)
-// to match: script9 is the first object that defines them, so its copies are the linked ones (`make` showed it).
+// ControlSubTask (TaskSeekEntity.h's template body: same size, the AttachPedToEntity argument stores pair differently;
+// CreateNextSubTask matches since #181's dangling-dbg.value fix) to match: script9 is the first object that defines
+// them, so its copies are the linked ones (`make` showed it).
 // Computing TempVec before GetAt in case 1666 alone gives that case the original's control flow and the function the
 // original's size (9,844), but contradicts the line table (2026-10-31 journal).
 #include "script.h"
