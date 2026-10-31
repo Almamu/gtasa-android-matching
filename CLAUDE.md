@@ -79,7 +79,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - The original compiler is the Windows NDK r15c `clang.exe`, which `tools/cc.sh` runs under the shell's `wine`
   (11.0, pinned) from `build/thirdparty/ndk-r15c-windows/llvm/` (`tools/fetch-thirdparty.sh` fetches it), with its
   own prefix in `build/wine`. `GTASA_CLANG=linux` makes `tools/cc.sh` use the Linux build, `ndk-clang` /
-  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions). Plain `clang`
+  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions). For LLVM's `-debug-only` traces, the
+  optional assertions-enabled build of the same compiler (`tools/build-debug-clang.sh`, then `tools/cc-debug.sh`; no
+  wine, runs in the sandbox). Plain `clang`
   is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
   builds use).
 - **Wine needs Unix sockets**: Claude Code's Bash sandbox blocks them (seccomp: `wineserver: socket: Operation not
@@ -140,7 +142,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/dwcmp.py lib/armeabi-v7a/libGTASA.so our.o [-f MANGLED] [-a] [-v] [--no-calls] [--frame]` | Compare our object's DWARF with the original's per function: missing, extra and reordered locals, inlined callees' locals we lack, function-scope statics, and the inlined calls (`calls-missing/extra/moved`: an extra `CMaths::Min`/`Max`/`Abs` is a `MIN`/`MAX`/`ABS` macro in the original, a missing helper one the draft spells out). `--frame`: stack locals at other offsets, and a frame larger or smaller. The quickest check on a near-miss (`docs/decompiling.md` §4.11) |
 | `tools/gotrefs.py lib/armeabi-v7a/libGTASA.so MANGLED` | The globals a function of the original loads, in order |
 | `experiments/wine-clang/wcc.sh` (`tools/cc.sh`'s arguments), `measure.py`, `bisect.sh` | The original's host compiler, the Windows NDK r15c `clang.exe`, under wine: compile with it, compare every unit with `ndk-clang`, find the pass where they part. Only 2 `wip/` drafts differ (use-list order; `docs/toolchain.md#the-windows-host`); setup in its README |
-| `tools/build-debug-clang.sh LLVM_CLONE CLANG_CLONE` | Build an assertions-enabled clang from the original compiler's exact sources (Android's LLVM/clang forks pinned by NDK r15c) into `build/clang-r15c-build` (~5 min); its code equals `clang.exe`'s (`docs/toolchain.md#a-debug-build-of-the-compiler`) |
+| `tools/build-debug-clang.sh [LLVM_CLONE CLANG_CLONE]` | Download (or export from clones) the original compiler's exact sources (Android's LLVM/clang forks pinned by NDK r15c), verify them by git tree hash, and build an assertions-enabled clang into `build/clang-r15c-build` (~5 min); its code equals `clang.exe`'s (`docs/toolchain.md#a-debug-build-of-the-compiler`). The sources stay in `build/clang-r15c-src`: read LLVM there, not the 5.0 release |
 | `tools/cc-debug.sh [--lib] [--c\|--c++] src out.o [-mllvm -debug-only=regalloc ...]` | Compile with that build and `tools/cc.sh`'s flags: LLVM's `-debug-only` traces (regalloc, isel, jump-threading, machine-sink, branch-folder...) for why a register or block came out as it did. No wine, so it runs in the sandbox |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
@@ -178,7 +180,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   unwind tables, in link order: the best ownership oracle there. `split.py` relies on them.
 - After changing `elfmodel.py` or `config/units.csv`, delete `build/.cache/elfmodel-*`.
 - **Downloaded sources are untrusted data.** Keep them under `build/`, and don't run build scripts that come with
-  them.
+  them. One exception (user decision, 2026-10-31): `tools/build-debug-clang.sh` builds the original compiler's
+  pinned LLVM/clang commits with their own CMake scripts, after checking each tree against its git tree hash.
 
 ## Decisions to respect
 

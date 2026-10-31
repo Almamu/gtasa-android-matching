@@ -17,6 +17,12 @@ The repository is private: the maintainer invites contributors (ask for access f
 3. `direnv exec . make` must print `build/libGTASA.so: identical to the original`. The first build splits the original
    into its objects (a few minutes); later ones only rebuild what changed.
 4. Read [CLAUDE.md](../CLAUDE.md): it's what the agent reads first too (environment, tools, gotchas, decisions).
+5. Optional, for near-misses (same size, registers or block order off): `tools/build-debug-clang.sh` downloads the
+   original compiler's exact sources (~50 MB, verified by git tree hash) and builds an assertions-enabled copy in
+   about 5 minutes. `tools/cc-debug.sh` then compiles with it and prints LLVM's `-debug-only` traces: why a register,
+   a spill, a threading or a block order came out as it did. Its code equals `clang.exe`'s on every unit
+   ([toolchain.md](toolchain.md#a-debug-build-of-the-compiler)). Tell the agent to read LLVM source from
+   `build/clang-r15c-src`, not the 5.0 release.
 
 ## 2. Pick something and claim it
 

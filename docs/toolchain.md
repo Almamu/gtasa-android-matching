@@ -41,10 +41,13 @@ thresholds and patterns may differ. To read them without touching a clone's chec
 ### A debug build of the compiler
 
 The NDK's clang is a release build, so LLVM's `-debug-only=<pass>` traces (register allocation, instruction
-selection, jump threading, machine sinking, branch folding...) are compiled out of it. `tools/build-debug-clang.sh
-LLVM_CLONE CLANG_CLONE` builds the pinned sources above with assertions on (Release, ARM only, GCC with libstdc++
-like `clang.exe`'s mingw build; ~5 minutes at `-j16`) into `build/clang-r15c-build`; `tools/cc-debug.sh` compiles
-with it using `tools/cc.sh`'s flags, plus any `-mllvm` options:
+selection, jump threading, machine sinking, branch folding...) are compiled out of it. `tools/build-debug-clang.sh`
+downloads the pinned sources above as gitiles tarballs (~50 MB; or exports them from clones given as arguments),
+checks each extracted tree against the commit's git tree hash (the tarballs aren't byte-stable, so no sha256), and
+builds them with assertions on (Release, ARM only, GCC with libstdc++ like `clang.exe`'s mingw build; ~5 minutes at
+`-j16`) into `build/clang-r15c-build`. This runs LLVM's own CMake scripts: the one exception to the rule against
+running downloaded build scripts (CLAUDE.md's Gotchas; user decision, 2026-10-31). `tools/cc-debug.sh` compiles with
+it using `tools/cc.sh`'s flags, plus any `-mllvm` options:
 
     tools/cc-debug.sh src/Code/Core/World.cpp /tmp/w.o -Isrc -mllvm -debug-only=regalloc 2> trace.txt
 
