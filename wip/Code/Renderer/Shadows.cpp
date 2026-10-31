@@ -967,33 +967,35 @@ bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacemen
 void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY, float ShiftUp, float Length,
                                   float Width, UInt32 Number)
 {
-    // FAKEMATCH (#566): the DWARF declares ShadowStrength in the block after the checks (line 1459), but the original reads
-    // the pole strength once, before AllocateMatrix, and uses it after; only a local initialised here does that
-    Int32 ShadowStrength = CTimeCycle::GetPoleShadowStrength();
-    if (ShadowStrength == 0)
+    if (CTimeCycle::GetPoleShadowStrength() == 0)
         return;
 
-    if (pPole->HasFullTransform() && pPole->GetMatrix().GetUp().z < 0.5f)
-        return;
+    {
+        CVector ShadowPos;
+        float DisplacementX, DisplacementY;
+        Int32 ShadowStrength;
 
-    float DisplacementX, DisplacementY;
-    ShadowStrength = (pPole->GetMatrix().GetUp().z - 0.5f) * ShadowStrength * 2.0f;
+        if (pPole->HasFullTransform() && pPole->GetMatrix().GetUp().z < 0.5f)
+            return;
 
-    CVector ShadowPos = pPole->GetPosition();
+        ShadowStrength = CTimeCycle::GetPoleShadowStrength() * (pPole->GetMatrix().GetUp().z - 0.5f) * 2.0f;
 
-    ShadowPos.x += pPole->GetMatrix().GetForward().x * OffsetY + pPole->GetMatrix().GetRight().x * OffsetX;
-    ShadowPos.y += pPole->GetMatrix().GetForward().y * OffsetY + pPole->GetMatrix().GetRight().y * OffsetX;
-    ShadowPos.z += ShiftUp;
+        ShadowPos = pPole->GetPosition();
 
-    DisplacementX = -(Length * 0.5f * CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].x);
-    DisplacementY = -(Length * 0.5f * CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].y);
-    ShadowPos.x += DisplacementX;
-    ShadowPos.y += DisplacementY;
+        ShadowPos.x += pPole->GetMatrix().GetForward().x * OffsetY + pPole->GetMatrix().GetRight().x * OffsetX;
+        ShadowPos.y += pPole->GetMatrix().GetForward().y * OffsetY + pPole->GetMatrix().GetRight().y * OffsetX;
+        ShadowPos.z += ShiftUp;
 
-    StoreStaticShadow((u_native)pPole + Number + 51, SHAD_TYPE_DARK, gpPostShadowTex, &ShadowPos, DisplacementX,
-                      DisplacementY, CTimeCycle::m_fShadowSideX[CTimeCycle::m_CurrentStoredValue] * Width,
-                      CTimeCycle::m_fShadowSideY[CTimeCycle::m_CurrentStoredValue] * Width,
-                      (Int16)(2 * ShadowStrength / 3), 0, 0, 0, 9.0f, 1.0f, 40.0f, false, 0.0f);
+        DisplacementX = -(Length * 0.5f * CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].x);
+        DisplacementY = -(Length * 0.5f * CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].y);
+        ShadowPos.x += DisplacementX;
+        ShadowPos.y += DisplacementY;
+
+        StoreStaticShadow((u_native)pPole + Number + 51, SHAD_TYPE_DARK, gpPostShadowTex, &ShadowPos, DisplacementX,
+                          DisplacementY, CTimeCycle::m_fShadowSideX[CTimeCycle::m_CurrentStoredValue] * Width,
+                          CTimeCycle::m_fShadowSideY[CTimeCycle::m_CurrentStoredValue] * Width,
+                          (Int16)(2 * ShadowStrength / 3), 0, 0, 0, 9.0f, 1.0f, 40.0f, false, 0.0f);
+    }
 }
 
 void CShadows::SetRenderModeForShadowType(UInt8 ShadowType)

@@ -169,9 +169,8 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                 if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR && pVehicle->GetStatus() == STATUS_ABANDONED &&
                     !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != 2)
                 {
-                    // FAKEMATCH (#603): the DWARF has no local; the difference has to be computed before the height test
-                    CVector diff = pVehicle->GetPosition() - pPed->GetPosition();
-                    if (CMaths::Abs(diff.z) < 5.0f && diff.MagnitudeSqr() < 300.0f)
+                    if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < 300.0f &&
+                        CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < 5.0f)
                     {
                         int32 timeToLean = CGeneral::GetRandomNumberInRange(10000, 25000);
                         CEventLeanOnVehicle *pEvent = new CEventLeanOnVehicle(pVehicle, timeToLean);

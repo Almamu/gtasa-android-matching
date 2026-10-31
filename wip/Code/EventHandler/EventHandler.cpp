@@ -942,7 +942,6 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEvent *pEvent, CTask *pTaskAct
             break;
         case CTaskTypes::TASK_COMPLEX_STEAL_CAR:
         {
-            // FAKEMATCH (#631): the DWARF lists pSeq only in the blocks at lines 1251 and 1285, not here
             CTaskComplexSequence *pSeq = new CTaskComplexSequence();
             m_pTaskEventResponse = pSeq;
             if ((CGeneral::GetRandomNumber() & 1023) > 512)
@@ -1008,11 +1007,10 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEvent *pEvent, CTask *pTaskAct
 
         if (pLeaveCar)
         {
-            // FAKEMATCH (#631): no pSeq here in the DWARF either; the sequence is held in a register across the calls
-            CTaskComplexSequence *pSeq = new CTaskComplexSequence();
-            pSeq->AddTask(pLeaveCar);
-            pSeq->AddTask(m_pTaskEventResponse);
-            m_pTaskEventResponse = pSeq;
+            CTaskComplexSequence *pSequence = new CTaskComplexSequence();
+            pSequence->AddTask(pLeaveCar);
+            pSequence->AddTask(m_pTaskEventResponse);
+            m_pTaskEventResponse = pSequence;
         }
     }
 }
