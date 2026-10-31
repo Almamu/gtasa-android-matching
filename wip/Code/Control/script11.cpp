@@ -1,7 +1,6 @@
-// Doesn't match yet. Matching: PlayAnimScriptCommand, the switch statement helpers but UseSwitchJumpTable, the
-// CScriptResourceManager and CStreamedScripts functions, the connect-LOD functions and the static initializer.
-// - UseSwitchJumpTable: 272 bytes against 264; the original's found-in-loop path shares the "Highest" exit with the
-//   post-loop test and compares Value > table (ite gt); about 100 loop shapes tried.
+// Doesn't match yet: 27 of 29 functions match. Matching: PlayAnimScriptCommand, the switch statement helpers (with
+// UseSwitchJumpTable: bFound declared before the UInt8s, as the DWARF has them), the CScriptResourceManager and
+// CStreamedScripts functions, the connect-LOD functions and the static initializer.
 // - ProcessCommands2000To2099: written in full, 8240 bytes against 8188. Every case is decoded; the frame is wrong
 //   (d8-d11 and 0xc0 bytes against d8-d10 and 0xb0), and some cases keep a pool null check the original dropped
 //   (2010 dereferences the GetAt result right away there, so clang removed the NULL path).
@@ -160,8 +159,8 @@ void CTheScripts::AddToSwitchJumpTable(Int32 NewValue, Int32 NewAddress)
 
 void CTheScripts::UseSwitchJumpTable(Int32 *pJumpAddress)
 {
-    UInt8 Lowest, Highest, CurrentCheckIndex;
     Bool8 bFound;
+    UInt8 Lowest, Highest, CurrentCheckIndex;
 
     *pJumpAddress = 0;
 
