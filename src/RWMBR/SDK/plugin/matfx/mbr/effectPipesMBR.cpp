@@ -351,12 +351,15 @@ static void openglMatFXApplyEnvMapES2(RxOpenGLMeshInstanceData *instanceData, co
     static const RwMatrix texMat = {{0.5f, 0.0f, 0.0f}, 0, {0.0f, -0.5f, 0.0f}, 0,
                                     {0.0f, 0.0f, 1.0f}, 0, {0.5f, 0.5f, 0.0f},  0};
 
-    // FAKEMATCH (#503): a local the DWARF doesn't have; the raster has to be read before GetMobileEffectSetting()
-    RwRaster *envRaster = RwTextureGetRaster(envMapData->texture);
+    RwTexture *envMapTexture;
+    RwRaster *envMapRaster;
+
+    envMapTexture = envMapData->texture;
+    envMapRaster = RwTextureGetRaster(envMapTexture);
 
     if (GetMobileEffectSetting())
     {
-        emu_SetEnvMap(RASTEREXTFROMRASTER(envRaster)->tex, envMapData->coef, 0);
+        emu_SetEnvMap(RASTEREXTFROMRASTER(envMapRaster)->tex, envMapData->coef, 0);
     }
 
     emu_glMatrixMode(GL_TEXTURE);

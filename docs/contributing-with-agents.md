@@ -31,14 +31,19 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
     ([symptoms/int8-switch-loaded-with-ldrb.md](symptoms/int8-switch-loaded-with-ldrb.md),
     [symptoms/bool-member-not-equal-true-tests-cmp-1.md](symptoms/bool-member-not-equal-true-tests-cmp-1.md));
     [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes) has the related rows.
-  - **Statement and store order** (an order the line table contradicts): #205, #207, #217, #442, #530, #551, #562,
-    #576.
+  - **Statement and store order** (an order the line table contradicts; see
+    [symptoms/store-order-from-unchained-stores.md](symptoms/store-order-from-unchained-stores.md) and
+    `tools/storeruns.py`): #442, #530, #576.
   - **Case order** (a `case` moved for the literal pool): #233, #242, #460, #564, #568.
   - **Declaration order** (locals against the DWARF's lines; usually mem2reg's processing order, see
     [symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md) and `tools/m2rorder.py`): #706, #802, #804, #809.
-  - **Extra locals or reads** (a value read early into a local the DWARF doesn't have): #275, #480, #484, #503, #537,
-    #566.
-  - **Duplicated or reshaped code** (a body repeated, a branch split): #239, #252, #487, #501, #510, #533.
+  - **Extra locals or reads** (a value read early into a local the DWARF doesn't have; check an inlined function's
+    `[abstract only]` locals and the line table's columns first, see
+    [symptoms/inlined-function-locals-are-abstract-only.md](symptoms/inlined-function-locals-are-abstract-only.md)):
+    #275, #484, #537.
+  - **Duplicated or reshaped code** (a body repeated, a branch split; line 0 on the shared code means the original
+    had two copies, see [symptoms/check-repeated-in-both-branches-has-no-line.md](symptoms/check-repeated-in-both-branches-has-no-line.md)):
+    #239, #501, #533, #609, #690, #697, #724, #732, #733.
   - **Others**: #203, #204, #206, #238, #254, #362, #372, #423, #440, #451, #452, #454, #463, #470.
 - **A near-miss draft in `wip/`**: units with one function (or two) left. Each file's first comment says what's left
   and what's been tried. As of 2026-10-27, one function left in:
