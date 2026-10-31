@@ -3,7 +3,18 @@
 // bLoadCompressed/pLoadUncompressed are spilled to sp+0x28/0x2c in the original (ours 0x1c/0x20), pAnimBlock to sp+0x1c,
 // the ANPK path's pLoadUncompressed walk swaps r5/r6, the strength-reduced compressed key pointers swap r5/r6, the
 // ANP3 switch's last case ends in cmp/bne where ours has cbnz (4 bytes), and the RT path's three quaternion |x| > 8
-// clamps are scheduled differently. BlendAnimation(RpClump *, AssocGroupId, AnimationId, float) is the same size
+// clamps are scheduled differently.
+// The cmp/bne is only in the first-node (bFirstNode, jump-threaded) copy of the switch: IR surgery shows it is a
+// constant dbg.value at the end of that copy's case 4 block, after the RwStreamRead call (it takes the branch's
+// SDNode order, so EmitSchedule puts its DBG_VALUE between the cmp and the bne); adding 'dbg.value(i8 0, bFirstNode)'
+// there gives the original's cmp/bne and nothing else. A dbg.value of an instruction can't do it (CodeGenPrepare's
+// placeDbgValues moves those next to their definitions), so it is a constant (or an argument). Candidate: the inlined
+// SetCompressed at line 1153 has its parameter as 'constu 0' (false) in the DWARF, though the store writes
+// (iType - 1 > 1): the original calls SetCompressed(false) and SetCompressed(true) in an if/else on iType (line 1152's
+// columns: iType at 11, the merged compare at 30) whose stores SimplifyCFG merged, and the other call's constant
+// dbg.values survive in case 4. None of the if/else spellings tried (== or !=, either branch first, bFirstNode = false
+// before or after) puts them there: ours drop them.
+// BlendAnimation(RpClump *, AssocGroupId, AnimationId, float) is the same size
 // (544, idiff ratio 0.971) and differs only in the facial test's polarity: the original compares the association's
 // facial bit with !isFacial (cmp.w r0, #-1; movgt; teq; bne to the blend test), ours with isFacial (cmp r0, #0; movlt;
 // teq; beq). The 'continue' shape follows the columns (lines 567 and 569 are both at depth 3); every '==' form of the

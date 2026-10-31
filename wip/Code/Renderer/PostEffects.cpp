@@ -20,7 +20,16 @@
 //   prefsMultiplier is 1.0f (a constant) for the whole function, and line 2688 reads
 //   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
 // - MobileRender: 3208 against 3292; the same clamps and re-stores, otherwise a first draft.
-// - Radiosity: 1708 against 1844; first draft from the vertex stores.
+// - Radiosity: 1748 against 1844 (idiff 0.637), rebuilt from the line table: statement order per line, the
+//   filter-state if/else (5436-5441), two separate strip-mode ifs (5453, 5494), the last render outside the
+//   renderPasses block (5527; the earlier draft skipped it when renderPasses <= 0), TempBufferVerticesStored += 2 per
+//   pass (the loops count down as in the original once nothing reads i). Left: the original keeps the second strip
+//   test after the non-strip loop (only the strip edge is threaded past it), so each loop has its own
+//   TempBufferVerticesStored update; ours threads both edges and shares one tail (if/else, the update in each loop
+//   or after it, == true: same). The first block's store order (5323-5324: v0's v, u, y, x, the index, z, then
+//   v1's u and v and v0's 1/z) and the frame (the original spills intensityLimit, intensity and filterPasses * 2 to
+//   sp+4..0xc) differ too. The vertex stores' columns differ per field (x +2, y +0, z +3 from the statement's
+//   indentation), so the original may not have used the RwIm2DVertexSet macros.
 #include "PostEffects.h"
 #include <math.h>
 #include "specialfx.h"
@@ -1432,14 +1441,18 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode)
 
 void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses, Int32 renderPasses, Int32 intensity)
 {
-    Int32 i;
+    Int32 i = 0;
     float u, v;
     Int32 downsampleSizeX = m_RadiosityPixelsX;
     Int32 downsampleSizeY = m_RadiosityPixelsY;
-    Int32 downsampleSizeLastX, downsampleSizeLastY;
-    Int32 finalSizeX, finalSizeY;
-    Int32 quadSizeX, quadSizeY;
-    Int32 quadPosX, quadPosY;
+    Int32 downsampleSizeLastX;
+    Int32 downsampleSizeLastY;
+    Int32 finalSizeX;
+    Int32 finalSizeY;
+    Int32 quadSizeX;
+    Int32 quadSizeY;
+    Int32 quadPosX = 0;
+    Int32 quadPosY = 0;
 
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
@@ -1451,59 +1464,69 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses, Int32 ren
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 
     TempBufferVerticesStored = 0;
-    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[0], 0.0f);
-    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[0], 0.0f);
-    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[0], 0.0f);
-    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-    RwIm2DVertexSetU(&TempVertexBuffer.m_2d[0], 0.0f, 1.0f);
-    RwIm2DVertexSetV(&TempVertexBuffer.m_2d[0], 0.0f, 1.0f);
-    if (m_bRadiosityStripCopyMode)
+    RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f, 1.0f);
+    RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f, 1.0f);
+    RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+    RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 1.0f, 1.0f);
+    RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 1.0f, 1.0f);
+    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
+                                1.0f / RwCameraGetNearClipPlane(Scene.camera));
+    if (!m_bRadiosityStripCopyMode)
     {
-        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[1], RsGlobal.screenWidth);
-        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[1], RsGlobal.screenHeight);
+        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], downsampleSizeX);
+        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], downsampleSizeY);
+        RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
+        RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                    1.0f / RwCameraGetNearClipPlane(Scene.camera));
     }
     else
     {
-        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[1], m_RadiosityPixelsX);
-        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[1], m_RadiosityPixelsY);
+        RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], RsGlobal.screenWidth);
+        RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], RsGlobal.screenHeight);
+        RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
+        RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                    1.0f / RwCameraGetNearClipPlane(Scene.camera));
     }
-    RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[1], 0.0f);
-    RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-    RwIm2DVertexSetU(&TempVertexBuffer.m_2d[1], 1.0f, 1.0f);
-    RwIm2DVertexSetV(&TempVertexBuffer.m_2d[1], 1.0f, 1.0f);
-    TempBufferVerticesStored = 0;
 
+    TempBufferVerticesStored = 0;
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
 
     if (filterPasses > 0)
     {
         RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
         for (i = 0; i < filterPasses; i++)
         {
             downsampleSizeLastX = downsampleSizeX;
             downsampleSizeLastY = downsampleSizeY;
-            downsampleSizeX = downsampleSizeX / 2;
-            downsampleSizeY = downsampleSizeY / 2;
+            downsampleSizeX /= 2;
+            downsampleSizeY /= 2;
 
-            RwIm2DVertex *pVertex = &TempVertexBuffer.m_2d[TempBufferVerticesStored + i * 2];
-            RwIm2DVertexSetScreenX(&pVertex[0], 0.0f);
-            RwIm2DVertexSetScreenY(&pVertex[0], 0.0f);
-            RwIm2DVertexSetScreenZ(&pVertex[0], 0.0f);
-            RwIm2DVertexSetU(&pVertex[0], m_RadiosityFilterUCorrection / (float)RwRasterGetWidth(pRasterFrontBuffer),
-                             1.0f);
-            RwIm2DVertexSetV(&pVertex[0], m_RadiosityFilterVCorrection / (float)RwRasterGetHeight(pRasterFrontBuffer),
-                             1.0f);
-            RwIm2DVertexSetRecipCameraZ(&pVertex[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-            RwIm2DVertexSetScreenX(&pVertex[1], 1 + downsampleSizeX);
-            RwIm2DVertexSetScreenY(&pVertex[1], 1 + downsampleSizeY);
-            RwIm2DVertexSetScreenZ(&pVertex[1], 0.0f);
-            RwIm2DVertexSetU(&pVertex[1], downsampleSizeLastX / (float)RwRasterGetWidth(pRasterFrontBuffer), 1.0f);
-            RwIm2DVertexSetV(&pVertex[1], downsampleSizeLastY / (float)RwRasterGetHeight(pRasterFrontBuffer), 1.0f);
-            RwIm2DVertexSetIntRGBA(&pVertex[0], 255, 255, 255, 255);
-            RwIm2DVertexSetIntRGBA(&pVertex[1], 255, 255, 255, 255);
-            RwIm2DVertexSetRecipCameraZ(&pVertex[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+            u = m_RadiosityFilterUCorrection / (float)RwRasterGetWidth(pRasterFrontBuffer);
+            v = m_RadiosityFilterVCorrection / (float)RwRasterGetHeight(pRasterFrontBuffer);
+            RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored], u, 1.0f);
+            RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored], v, 1.0f);
+            RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+            RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+            RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+            RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
+                                        1.0f / RwCameraGetNearClipPlane(Scene.camera));
+
+            u = downsampleSizeLastX / (float)RwRasterGetWidth(pRasterFrontBuffer);
+            v = downsampleSizeLastY / (float)RwRasterGetHeight(pRasterFrontBuffer);
+            RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], u, 1.0f);
+            RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], v, 1.0f);
+            RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 1 + downsampleSizeX);
+            RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 1 + downsampleSizeY);
+            RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
+            RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                        1.0f / RwCameraGetNearClipPlane(Scene.camera));
+            RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 255, 255, 255, 255);
+            RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 255, 255, 255, 255);
+            TempBufferVerticesStored += 2;
         }
-        TempBufferVerticesStored += filterPasses * 2;
     }
 
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
@@ -1511,6 +1534,7 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses, Int32 ren
 
     finalSizeX = downsampleSizeX;
     finalSizeY = downsampleSizeY;
+
     RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
     RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
     RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
@@ -1521,9 +1545,9 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses, Int32 ren
     RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
     RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
                                 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-    RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], intensityLimit, intensityLimit,
-                           intensityLimit, 128);
     RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored], intensityLimit, intensityLimit,
+                           intensityLimit, 128);
+    RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], intensityLimit, intensityLimit,
                            intensityLimit, 128);
     TempBufferVerticesStored += 2;
 
@@ -1533,66 +1557,75 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses, Int32 ren
             RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, TempVertexBuffer.m_2d, TempBufferVerticesStored);
         TempBufferVerticesStored = 0;
 
-        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER,
-                         (void *)(m_bRadiosityLinearFilter ? rwFILTERLINEAR : rwFILTERMIPNEAREST));
+        if (m_bRadiosityLinearFilter)
+            RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+        else
+            RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERMIPNEAREST);
 
         quadSizeX = RsGlobal.screenWidth;
         quadSizeY = RsGlobal.screenHeight;
-        quadPosX = 0;
-        quadPosY = 0;
-        u = finalSizeX;
-        v = finalSizeY;
+
         if (!m_bRadiosityStripCopyMode)
         {
-            for (i = 0; i < renderPasses; i++)
+            for (i = 0; i < renderPasses; i++, TempBufferVerticesStored += 2)
             {
-                RwIm2DVertex *pVertex = &TempVertexBuffer.m_2d[TempBufferVerticesStored + i * 2];
-                RwUInt8 c = m_bRadiosityDebug ? 255 : 0;
-                RwUInt8 a = m_bRadiosityDebug ? 255 : intensity;
-                RwIm2DVertexSetScreenX(&pVertex[0], quadPosX);
-                RwIm2DVertexSetScreenY(&pVertex[0], quadPosY);
-                RwIm2DVertexSetScreenZ(&pVertex[0], 0.0f);
-                RwIm2DVertexSetU(&pVertex[0], 0.0f, 1.0f);
-                RwIm2DVertexSetV(&pVertex[0], 0.0f, 1.0f);
-                RwIm2DVertexSetRecipCameraZ(&pVertex[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-                RwIm2DVertexSetScreenX(&pVertex[1], quadSizeX);
-                RwIm2DVertexSetScreenY(&pVertex[1], quadSizeY);
-                RwIm2DVertexSetScreenZ(&pVertex[1], 0.0f);
-                RwIm2DVertexSetU(&pVertex[1], u / RwRasterGetWidth(pRasterFrontBuffer), 1.0f);
-                RwIm2DVertexSetV(&pVertex[1], v / RwRasterGetHeight(pRasterFrontBuffer), 1.0f);
-                RwIm2DVertexSetIntRGBA(&pVertex[0], c, c, c, a);
-                RwIm2DVertexSetIntRGBA(&pVertex[1], c, c, c, a);
-                RwIm2DVertexSetRecipCameraZ(&pVertex[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
+                RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f, 1.0f);
+                RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f, 1.0f);
+                RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], quadPosX);
+                RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], quadPosY);
+                RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+                RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
+                                            1.0f / RwCameraGetNearClipPlane(Scene.camera));
+
+                u = finalSizeX / (float)RwRasterGetWidth(pRasterFrontBuffer);
+                v = finalSizeY / (float)RwRasterGetHeight(pRasterFrontBuffer);
+                RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], u, 1.0f);
+                RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], v, 1.0f);
+                RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], quadSizeX);
+                RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], quadSizeY);
+                RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
+                RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                            1.0f / RwCameraGetNearClipPlane(Scene.camera));
+                RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored], m_bRadiosityDebug ? 255 : 0,
+                                       m_bRadiosityDebug ? 255 : 0, m_bRadiosityDebug ? 255 : 0,
+                                       m_bRadiosityDebug ? 255 : intensity);
+                RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                       m_bRadiosityDebug ? 255 : 0, m_bRadiosityDebug ? 255 : 0,
+                                       m_bRadiosityDebug ? 255 : 0, m_bRadiosityDebug ? 255 : intensity);
             }
-            TempBufferVerticesStored += renderPasses * 2;
         }
-        else
+
+        if (m_bRadiosityStripCopyMode)
         {
             for (i = 0; i < renderPasses; i++)
             {
-                RwIm2DVertex *pVertex = &TempVertexBuffer.m_2d[TempBufferVerticesStored + i * 2];
-                RwIm2DVertexSetScreenX(&pVertex[0], quadPosX);
-                RwIm2DVertexSetScreenY(&pVertex[0], quadPosY);
-                RwIm2DVertexSetScreenZ(&pVertex[0], 0.0f);
-                RwIm2DVertexSetU(&pVertex[0], 0.0f, 1.0f);
-                RwIm2DVertexSetV(&pVertex[0], 0.0f, 1.0f);
-                RwIm2DVertexSetRecipCameraZ(&pVertex[0], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-                RwIm2DVertexSetScreenX(&pVertex[1], quadSizeX);
-                RwIm2DVertexSetScreenY(&pVertex[1], quadSizeY);
-                RwIm2DVertexSetScreenZ(&pVertex[1], 0.0f);
-                RwIm2DVertexSetU(&pVertex[1], u / RwRasterGetWidth(pRasterFrontBuffer), 1.0f);
-                RwIm2DVertexSetV(&pVertex[1], v / RwRasterGetHeight(pRasterFrontBuffer), 1.0f);
-                RwIm2DVertexSetIntRGBA(&pVertex[0], 0, 0, 0, intensity);
-                RwIm2DVertexSetIntRGBA(&pVertex[1], 0, 0, 0, intensity);
-                RwIm2DVertexSetRecipCameraZ(&pVertex[1], 1.0f / RwCameraGetNearClipPlane(Scene.camera));
-            }
-            TempBufferVerticesStored += renderPasses * 2;
-        }
+                RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f, 1.0f);
+                RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f, 1.0f);
+                RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored], quadPosX);
+                RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored], quadPosY);
+                RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0.0f);
+                RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored],
+                                            1.0f / RwCameraGetNearClipPlane(Scene.camera));
 
-        if (TempBufferVerticesStored > 2)
-            RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, TempVertexBuffer.m_2d, TempBufferVerticesStored);
-        TempBufferVerticesStored = 0;
+                u = finalSizeX / (float)RwRasterGetWidth(pRasterFrontBuffer);
+                v = finalSizeY / (float)RwRasterGetHeight(pRasterFrontBuffer);
+                RwIm2DVertexSetU(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], u, 1.0f);
+                RwIm2DVertexSetV(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], v, 1.0f);
+                RwIm2DVertexSetScreenX(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], quadSizeX);
+                RwIm2DVertexSetScreenY(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], quadSizeY);
+                RwIm2DVertexSetScreenZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0.0f);
+                RwIm2DVertexSetRecipCameraZ(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1],
+                                            1.0f / RwCameraGetNearClipPlane(Scene.camera));
+                RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored], 0, 0, 0, intensity);
+                RwIm2DVertexSetIntRGBA(&TempVertexBuffer.m_2d[TempBufferVerticesStored + 1], 0, 0, 0, intensity);
+                TempBufferVerticesStored += 2;
+            }
+        }
     }
+
+    if (TempBufferVerticesStored > 2)
+        RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, TempVertexBuffer.m_2d, TempBufferVerticesStored);
+    TempBufferVerticesStored = 0;
 
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
