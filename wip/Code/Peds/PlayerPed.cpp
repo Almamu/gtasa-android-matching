@@ -10,6 +10,8 @@
 //   columns: the region from 891 to 1023 is one tab deeper than here (an enclosing block), 917 and 944 are
 //   `if (pPad && ...)` at that depth (not inside `if (pPad)`: tried, no change), the move-state switch's lines put
 //   default (881), RUN (884), NONE (886) in that order
+//   (The lock-on target's type test is now the original's if/else-if chain from `GetIsTypePed()` (line 774, the
+//   DWARF's inlined call) instead of a switch: no byte change.)
 // - SetRealMoveAnim (2704 vs 2640 bytes): the first draft; `this` lives in sb in the original (spilled here) and the
 //   branch layout differs from the pRunStop part on
 // - ProcessWeaponSwitch (1272 vs 1352): the camera-mode tests are now || / && chains (the original loads the mode
@@ -21,6 +23,8 @@
 //   DWARF nests the ped loop's locals one block per test (pPed; FireType/vecPedToPlayer/fDistancePedToPlayer;
 //   vecPedHead..vecScreenCoorsFeet; fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as
 //   `if (...) {` instead of `continue` changed nothing (tried)
+//   The three to-player vectors are now written per component (the DWARF has no inlined operator- there, only two
+//   GetPosition copies): no byte change.
 // - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
 //   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
 //   original's)
@@ -386,9 +390,7 @@ void CPlayerPed::ProcessControl()
 
         CVector vecDrawTargetPos(0.0f, 0.0f, 0.0f);
         float targetHealth;
-        switch (GetWeaponLockOnTarget()->GetType())
-        {
-        case ENTITY_TYPE_PED:
+        if (GetWeaponLockOnTarget()->GetIsTypePed())
         {
             CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), GetWeaponSkill());
             CPed *pTargetPed = (CPed *)GetWeaponLockOnTarget();
@@ -421,9 +423,8 @@ void CPlayerPed::ProcessControl()
                 vecDrawTargetPos +=
                     (pTargetPed->m_pMyVehicle->m_vecMoveSpeed + pTargetPed->m_pMyVehicle->m_vecTurnSpeed) *
                     CTimer::GetTimeStep();
-            break;
         }
-        case ENTITY_TYPE_VEHICLE:
+        else if (GetWeaponLockOnTarget()->GetIsTypeVehicle())
         {
             CVehicle *pTargetVehicle = (CVehicle *)GetWeaponLockOnTarget();
             targetHealth = pTargetVehicle->m_nHealth / 1000.0f;
@@ -433,19 +434,17 @@ void CPlayerPed::ProcessControl()
                 vecDrawTargetPos =
                     pTargetVehicle->GetPosition() +
                     (pTargetVehicle->m_vecMoveSpeed + pTargetVehicle->m_vecTurnSpeed) * CTimer::GetTimeStep();
-            break;
         }
-        case ENTITY_TYPE_OBJECT:
+        else if (GetWeaponLockOnTarget()->GetIsTypeObject())
         {
             CObject *pTargetObj = (CObject *)GetWeaponLockOnTarget();
             targetHealth = pTargetObj->m_fHealth / 1000.0f;
             vecDrawTargetPos = pTargetObj->GetPosition() + pTargetObj->m_vecMoveSpeed * CTimer::GetTimeStep();
-            break;
         }
-        default:
+        else
+        {
             targetHealth = 1.0f;
             vecDrawTargetPos = GetWeaponLockOnTarget()->GetPosition();
-            break;
         }
 
         UInt8 Red, Green, Blue;
@@ -2017,7 +2016,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
             GetWeapon()->m_eWeaponType != WEAPONTYPE_KATANA && GetWeapon()->m_eWeaponType != WEAPONTYPE_KNIFE)
             continue;
 
-        CVector2D vecPedToPlayer = pPed->GetPosition() - GetPosition();
+        CVector2D vecPedToPlayer(pPed->GetPosition().x - GetPosition().x, pPed->GetPosition().y - GetPosition().y);
         float fDistancePedToPlayer = vecPedToPlayer.Magnitude();
         if (fDistancePedToPlayer > fTargetRange)
             continue;
@@ -2060,7 +2059,8 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
             if (pObject && pObject->CanBeTargetted() && !pObject->m_nObjectFlags.bHasExploded &&
                 pObject->GetRwObject() && CanIKReachThisTarget(pObject->GetPosition(), GetWeapon(), false))
             {
-                CVector2D vecObjectToPlayer = pObject->GetPosition() - GetPosition();
+                CVector2D vecObjectToPlayer(pObject->GetPosition().x - GetPosition().x,
+                                            pObject->GetPosition().y - GetPosition().y);
                 float fDistanceObjectToPlayer = vecObjectToPlayer.Magnitude();
                 if (fDistanceObjectToPlayer <= fTargetRange)
                 {
@@ -2100,7 +2100,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
                 if (vecGasTank != pVehicle->GetPosition() && pVehicle->m_nVehicleFlags.bCanBeDamaged &&
                     pVehicle->m_nHealth > 0.0f && CanIKReachThisTarget(vecGasTank, GetWeapon(), false))
                 {
-                    CVector2D vecVehicleToPlayer = vecGasTank - GetPosition();
+                    CVector2D vecVehicleToPlayer(vecGasTank.x - GetPosition().x, vecGasTank.y - GetPosition().y);
                     float fDistanceVehicleToPlayer = vecVehicleToPlayer.Magnitude();
                     if (fDistanceVehicleToPlayer <= fTargetRange)
                     {
