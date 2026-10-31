@@ -667,10 +667,9 @@ bool CTaskSimpleFightingControl::ProcessPed(CPed *pPed)
     return false;
 }
 
-// TODO: doesn't match yet (the original shares the final MOVE_FWD compare between the vehicle and other paths)
+// The DWARF has no result local: each branch returns its command
 int16 CTaskSimpleFightingControl::CalcMoveCommand(CPed *pPed)
 {
-    int16 nCommand = -1;
     if (m_pTargetEntity)
     {
         CVector vecDiff = m_pTargetEntity->GetPosition() - pPed->GetPosition();
@@ -683,28 +682,28 @@ int16 CTaskSimpleFightingControl::CalcMoveCommand(CPed *pPed)
         float fHeadingDiff = CMaths::Abs(fAngleDiff);
         if (fHeadingDiff > FIGHTING_MAX_HEADING_DIFF)
         {
-            nCommand = MCOMMAND_IDLE;
             m_nNextAttackTime += CTimer::GetTimeElapsedInMilliseconds();
+            return MCOMMAND_IDLE;
         }
         else if (m_pTargetEntity->GetIsTypePed())
         {
             bool bNecessaryMoveFwd = (CGeneral::GetRandomNumber() & 15) == 0;
             if (fRangeDiff - m_fAttackRange > 0.1f)
-                nCommand = MCOMMAND_MOVE_FWD;
+                return MCOMMAND_MOVE_FWD;
             else if (fRangeDiff - m_fAttackRange > -0.1f)
             {
                 if (bNecessaryMoveFwd)
-                    nCommand = MCOMMAND_SHUFFLE_FWD;
+                    return MCOMMAND_SHUFFLE_FWD;
             }
             else if (fRangeDiff < 0.8f)
             {
                 if (bNecessaryMoveFwd)
-                    nCommand = MCOMMAND_SHUFFLE_BACK;
+                    return MCOMMAND_SHUFFLE_BACK;
             }
             else if ((CGeneral::GetRandomNumber() & 63) == 0)
-                nCommand = MCOMMAND_SHUFFLE_LEFT;
+                return MCOMMAND_SHUFFLE_LEFT;
             else if ((CGeneral::GetRandomNumber() & 63) == 0)
-                nCommand = MCOMMAND_SHUFFLE_RIGHT;
+                return MCOMMAND_SHUFFLE_RIGHT;
         }
         else if (m_pTargetEntity->GetIsTypeVehicle())
         {
@@ -715,12 +714,12 @@ int16 CTaskSimpleFightingControl::CalcMoveCommand(CPed *pPed)
             int iSide = CPedGeometryAnalyser::ComputeEntityHitSide(pPed->GetPosition(), *m_pTargetEntity);
             float fDist = DotProduct(pPed->GetPosition(), normals[iSide]) + dists[iSide];
             if (fDist > 0.7f)
-                nCommand = MCOMMAND_MOVE_FWD;
+                return MCOMMAND_MOVE_FWD;
         }
         else if (fRangeDiff - m_fAttackRange > 0.3f)
-            nCommand = MCOMMAND_MOVE_FWD;
+            return MCOMMAND_MOVE_FWD;
     }
-    return nCommand;
+    return -1;
 }
 
 CTaskSimpleUseGun::CTaskSimpleUseGun(CEntity *pTargetEntity, CVector vecTarget, int8 nCommand, int16 nBurstLength,
