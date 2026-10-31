@@ -4,8 +4,7 @@
 //   Process_FollowCar_SA (same size, idiff 0.90: register allocation from line 4336 on), Process_AimWeapon (7168 vs
 //   7188, idiff 0.987: a register swap of the fight-aim angles, a spill, the in-vehicle driver test merged),
 //   CCam::Process (3744 vs 3804, idiff 0.936: the look-left/right chain's layout and the Mode switch's table).
-// - Process_Rocket (the 31-bit m_LastHSMissileLOSTime test and store), Process_DW_BirdyCam (two movs swapped: the
-//   lamp-post loop header's phi order, see its note).
+// - Process_Rocket (the 31-bit m_LastHSMissileLOSTime test and store).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -13498,11 +13497,6 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
 
 bool CCam::Process_DW_BirdyCam(bool bCheckValid)
 {
-    // NONMATCHING: same size; only "movs r5, #0; movs r0, #0" (i = 0, bOK = false before the lamp-post loop) come out swapped
-    // (the copies into the rotated loop header's phis). Swapping the two phis (i before bOK) in the optimised IR makes it
-    // match: LoopRotate's SSAUpdater puts them in reverse of the old header's order, which comes from SROA (i first
-    // in ours). Tried bOK == true/!= false, split declaration, ++i, bOK = true before the stores, if (!bOK) {...} else
-    // break; bOK in the for condition or i declared outside change the code.
     TheCamera.m_bUseNearClipScript = false;
 
     if (!CamTargetEntity || !CamTargetEntity->GetIsTypeVehicle())
@@ -13645,10 +13639,10 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
 
     if (!gbExitCam[camId])
     {
-        float s = (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f;
-        src.x = goingFrom.x + (goingTo.x - goingFrom.x) * s;
-        src.y = goingFrom.y + (goingTo.y - goingFrom.y) * s;
-        src.z = goingFrom.z + (goingTo.z - goingFrom.z) * s;
+        t = (CMaths::Sin((270.0f - t * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f;
+        src.x = goingFrom.x + (goingTo.x - goingFrom.x) * t;
+        src.y = goingFrom.y + (goingTo.y - goingFrom.y) * t;
+        src.z = goingFrom.z + (goingTo.z - goingFrom.z) * t;
     }
 
     float newFOV = 70.0f;
