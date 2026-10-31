@@ -28,13 +28,27 @@ import elfmodel  # noqa: E402
 ROW = re.compile(r"^\s*0x([0-9a-f]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+\s+\d+\s+\d+\s*(.*)$")
 
 
-def objdump(path, start=None, stop=None, symbol=None):
+def objdump(path, start=None, stop=None, section=None):
     cmd = ["llvm-objdump", "-d", "--no-show-raw-insn"]
     if start is not None:
         cmd += [f"--start-address={start:#x}", f"--stop-address={stop:#x}"]
-    if symbol:
-        cmd += [f"--disassemble-symbols={symbol}"]
+    if section:
+        cmd += [f"--section={section}"]
     return subprocess.run(cmd + [path], capture_output=True, text=True).stdout
+
+
+def symbol_range(path, symbol):
+    """(start, stop, section name) of a function symbol in one of our objects, or None. Disassembling by address
+    range rather than --disassemble-symbols keeps going past a tbb/tbh jump table (llvm-objdump stops at its $d)."""
+    from elftools.elf.elffile import ELFFile
+    with open(path, "rb") as f:
+        elf = ELFFile(f)
+        fn = next((s for s in elf.get_section_by_name(".symtab").iter_symbols() if s.name == symbol
+                   and s["st_size"] and s["st_info"]["type"] == "STT_FUNC"), None)
+        if fn is None:
+            return None
+        start = fn["st_value"] & ~1
+        return start, start + fn["st_size"], elf.get_section(fn["st_shndx"]).name
 
 
 def short(name):
@@ -140,7 +154,13 @@ def runs(path, start=None, stop=None, symbol=None, cols=False):
     rows = row_list(path, start, stop, symbol)
     addrs = [a for a, _ in rows]
     out = []
-    for l in (objdump(path, symbol=symbol) if symbol else objdump(path, start, stop)).splitlines():
+    section = None
+    if symbol:
+        r = symbol_range(path, symbol)
+        if r is None:
+            return []
+        start, stop, section = r
+    for l in objdump(path, start, stop, section).splitlines():
         m = re.match(r"^\s+([0-9a-f]+):\s+(.*)$", l)
         if not m:
             continue

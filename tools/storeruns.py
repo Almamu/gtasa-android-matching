@@ -24,7 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import elfmodel  # noqa: E402
-from lines import objdump, row_list  # noqa: E402
+from lines import objdump, row_list, symbol_range  # noqa: E402
 
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+(\S+)\s*(.*?)\s*(?:@.*)?$")
 STORE = re.compile(r"^(str|strb|strh|strd|vstr|vst1|stm|stmia)(\.\w+)?$")
@@ -174,7 +174,8 @@ def main():
         insns = instructions(objdump(args.binary, addr, addr + size))
         show(f"{name} (original)", find_runs(insns, row_list(args.binary, addr, addr + size), args.min))
         if args.obj:
-            insns = instructions(objdump(args.obj, symbol=name))
+            r = symbol_range(args.obj, name)
+            insns = instructions(objdump(args.obj, *r)) if r else []
             show(f"{name} (ours)", find_runs(insns, row_list(args.obj, 0, 0, symbol=name), args.min))
 
 
