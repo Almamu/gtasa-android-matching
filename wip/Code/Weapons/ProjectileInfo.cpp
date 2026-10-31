@@ -1,19 +1,13 @@
-// Doesn't match yet (11 of 13 functions match):
-// - AddProjectile is 2388 bytes against the original's 2384 (the DWARF's `physical` local, line 554, took 4). The two switches, the rocket aiming and the collision
-//   sphere setup are decoded; what's left is register allocation (the original keeps the owner in r10 and spills
-//   TimeExpires to the stack; ours keeps TimeExpires in a register) and the original tail-merging the identical
-//   FREEFALL_BOMB and FLARE cases (only the TimeExpires constant differs). Statement orders in those two cases didn't
-//   help. In the original both cases load the constant into r1 and jump into one shared tail (`ldr r0, [r0]` of
-//   the timer onwards, the TimeExpires add at the GetIsPhysical join); ours keeps FREEFALL's constant in r3 and adds
-//   it before the branch. Also tried (no change at all): `GetIsPhysical() == true`, `2000000 + time`, zeroing
-//   vecMoveSpeed before an `if` without `else`, `GetMoveSpeed()`, `CVector(0, 0, 0)`. Round-tripping the IR through
-//   `-S -emit-llvm` changes this function (2372 bytes), so IR experiments here need care.
-// - Update is 3664 bytes against the original's 3600. `CVector vel;` and `vel = CrossProduct(...)` are on separate
-//   lines as the DWARF says (vel declared on line 878, the call on 879); that gives the original's frame (0x110) and
-//   its copy of CrossProduct's result into vel, but is 64 bytes longer than `CVector vel = CrossProduct(...)` (3596
-//   bytes, frame 0x18 smaller). What's left: the original hoists more float constants and GOT pointers into
-//   registers at the top, and tail-merges the ROCKET case's line-of-sight test into ROCKET_HS's (ROCKET jumps to
-//   the shared call after setting up its arguments); ours keeps both copies.
+// Doesn't match yet (12 of 13 functions match):
+// - AddProjectile is 2348 bytes against the original's 2384: what's left is register allocation (the original keeps
+//   the owner in r10 and ProjType in r5, ours the other way round, so the owner's loads take 32-bit encodings in the
+//   original). The DWARF says fTransY and fTransZ are the constant 0 over the whole function (their location lists
+//   start at the first case, after CollisionSpecial, bDoGravity and Elasticity, before fSpeed), so the z speed is
+//   written inside the CVector (line 207's columns: `(0.4f + 0.4f*ThrowForce) * fSpeed`), not through fTransZ; with
+//   fTransZ assigned the function was 2388 bytes. Where fTransY/fTransZ's zeros come from is open (declared
+//   `= 0.0f` puts them first in the DWARF's order, before CollisionSpecial; the original has them after Elasticity).
+//   MOLOTOV's minimum speed is an `if (fSpeed < 0.2f)` on line 266 (no CMaths::Max in the DWARF). Earlier notes: the
+//   original tail-merges the identical FREEFALL_BOMB and FLARE cases (only the TimeExpires constant differs).
 #include "ProjectileInfo.h"
 #include "explosion.h"
 #include "../Audio/AudioEngine.h"
@@ -120,8 +114,8 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         mat.RotateZ(fHeading);
         mat.Translate(vecInitialPosition);
 
-        fTransZ = ThrowForce * 0.4f + 0.4f;
-        vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading), fTransZ * fSpeed);
+        vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading),
+                               (0.4f + 0.4f * ThrowForce) * fSpeed);
         Elasticity = 0.5f;
         CollisionSpecial = 5;
         break;
@@ -146,8 +140,8 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         mat.RotateZ(fHeading);
         mat.Translate(vecInitialPosition);
 
-        fTransZ = ThrowForce * 0.4f + 0.4f;
-        vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading), fTransZ * fSpeed);
+        vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading),
+                               (0.4f + 0.4f * ThrowForce) * fSpeed);
         if (pEntProjOwner->GetModelIndex() == 405)
             vecMoveSpeed += ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
 
@@ -158,15 +152,18 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     case WEAPONTYPE_MOLOTOV:
         TimeExpires = CTimer::GetTimeInMilliseconds() + 2000;
 
-        fSpeed = CMaths::Max(ThrowForce * 0.22f + 0.15f, 0.2f);
+        fSpeed = ThrowForce * 0.22f + 0.15f;
+
+        if (fSpeed < 0.2f)
+            fSpeed = 0.2f;
         fHeading = pEntProjOwner->GetHeading();
 
         mat.SetTranslate(0.0f, 0.0f, 0.0f);
         mat.RotateZ(fHeading);
         mat.Translate(vecInitialPosition);
 
-        fTransZ = ThrowForce * 0.2f + 0.4f;
-        vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading), fTransZ * fSpeed);
+        vecMoveSpeed = CVector(-fSpeed * CMaths::Sin(fHeading), fSpeed * CMaths::Cos(fHeading),
+                               (0.4f + 0.2f * ThrowForce) * fSpeed);
         break;
     case WEAPONTYPE_ROCKET:
     case WEAPONTYPE_ROCKET_HS:
@@ -262,14 +259,14 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
             if (!pColData)
             {
                 colModel.AllocateData(1, 0, 0, 0, 0, false);
-                colModel.GetCollisionData()->m_pSphereArray[0].Set(colModel.GetBoundRadius() * 0.75f,
+                colModel.GetCollisionData()->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
                                                                    colModel.GetBoundSphere().m_vecCentre, 56, 0, 255);
             }
             else if (pColData->m_nNoOfSpheres == 0 && pColData->m_pSphereArray == NULL)
             {
                 pColData->m_nNoOfSpheres = 1;
                 pColData->m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(sizeof(CColSphere));
-                pColData->m_pSphereArray[0].Set(colModel.GetBoundRadius() * 0.75f,
+                pColData->m_pSphereArray[0].Set(colModel.GetBoundSphere().m_fRadius * 0.75f,
                                                 colModel.GetBoundSphere().m_vecCentre, 56, 0, 255);
             }
         }
@@ -439,9 +436,6 @@ void CProjectileInfo::RemoveNotAdd(CEntity *pProjOwner, eWeaponType ProjType, CV
 
 void CProjectileInfo::Update()
 {
-    float A;
-    float D;
-
     for (int32 i = 0; i < 32; i++)
     {
         CProjectile *pProj = ms_apProjectile[i];
@@ -464,11 +458,13 @@ void CProjectileInfo::Update()
             pProj->m_fElasticity = 0.03f;
 
         {
-            CVector vecTestPos;
+            CVector vecTestPos = pProj->GetPosition() + pProj->m_vecMoveSpeed;
 
             if (pProjInfo->m_eProjectileType == WEAPONTYPE_TEARGAS)
             {
-                float fx, fy, fz;
+                float fx = 0.0f;
+                float fy = 0.0f;
+                float fz = 0.0f;
 
                 if (CTimer::GetTimeInMilliseconds() > pProjInfo->m_fTimeExpires - 17500)
                 {
@@ -491,7 +487,7 @@ void CProjectileInfo::Update()
                 for (int32 i = 0; i < numParticles; i++)
                 {
                     fxMults.m_red = fxMults.m_green = fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.25f, 0.5f);
-                    fxMults.m_size = CGeneral::GetRandomNumberInRange(0.08f, 0.12f);
+                    fxMults.m_life = CGeneral::GetRandomNumberInRange(0.08f, 0.12f);
 
                     CVector pos = pProj->GetPosition() - moveVec * (1.0f - (float)i / numParticles);
 
@@ -536,7 +532,7 @@ void CProjectileInfo::Update()
                 {
                 case WEAPONTYPE_ROCKET:
                 {
-                    pProj->m_vecMoveSpeed += pProj->GetMatrix().GetForward() * (CTimer::GetTimeStep() * 0.008f);
+                    pProj->m_vecMoveSpeed += CTimer::GetTimeStep() * 0.008f * pProj->GetMatrix().GetForward();
 
                     float Speed = pProj->m_vecMoveSpeed.Magnitude();
                     if (Speed > 9.9f)
@@ -662,18 +658,14 @@ void CProjectileInfo::Update()
                                 bSuperMissiles = pVeh->GetVehicleType() == VEHICLE_TYPE_PLANE;
                         }
 
-                        CVector OurPosInFuture;
+                        CVector OurPosInFuture = pProj->GetPosition() + 100.0f * pProj->m_vecMoveSpeed;
                         if (bSuperMissiles)
                             OurPosInFuture = pProj->GetPosition();
-                        else
-                            OurPosInFuture = pProj->GetPosition() + 100.0f * pProj->m_vecMoveSpeed;
 
                         float Dist = (pProj->GetPosition() - pMissileTarget->GetPosition()).Magnitude();
-                        float PredictTarget;
+                        float PredictTarget = CMaths::Min(Dist, 50.0f);
                         if (bSuperMissiles)
                             PredictTarget = CMaths::Min(Dist, 1.5f);
-                        else
-                            PredictTarget = CMaths::Min(Dist, 50.0f);
 
                         CVector PredictedTargetPos = pMissileTarget->GetPosition() +
                                                      PredictTarget * ((CPhysical *)pMissileTarget)->m_vecMoveSpeed;
@@ -686,24 +678,20 @@ void CProjectileInfo::Update()
                             Forward -= VisualForward * DotPr;
                         Forward.Normalise();
 
-                        float Accel;
-                        float Friction;
+                        float Accel = 0.009f;
+                        float Friction = 1.0f;
                         if (pProjInfo->m_pEntProjectileOwner == FindPlayerPed(-1) ||
                             pProjInfo->m_pEntProjectileOwner == FindPlayerVehicle(-1, false))
-                            Accel = 0.0117f;
-                        else
-                            Accel = 0.009f;
+                            Accel *= 1.3f;
 
+                        if (((CPhysical *)pMissileTarget)->m_vecMoveSpeed.Magnitude() > 0.8f)
+                            Accel *= 1.2f;
                         if (bSuperMissiles)
                         {
+                            float A;
+                            float D;
                             Friction = CMaths::Pow(0.95f, CTimer::GetTimeStep());
                             Accel = 0.15f;
-                        }
-                        else
-                        {
-                            if (((CPhysical *)pMissileTarget)->m_vecMoveSpeed.Magnitude() > 0.8f)
-                                Accel *= 1.2f;
-                            Friction = 1.0f;
                         }
 
                         pProj->m_vecMoveSpeed *= Friction;
