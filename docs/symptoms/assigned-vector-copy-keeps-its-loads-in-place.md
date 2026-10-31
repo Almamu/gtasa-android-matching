@@ -12,3 +12,13 @@ component (`CVector ThirdVec; ... ThirdVec = CrossProduct(Matrix.GetRight(), Mat
 ThirdVec.x; Matrix.yz = ThirdVec.y; Matrix.zz = ThirdVec.z;`), in
 `CCompressedMatrixNotAligned::DecompressIntoFullMatrix`. The line table shows it: the `ldm` on the assignment's `=`,
 the `stm` on the first component copy's `=`, the other two copies' lines with no code.
+
+**Also:** the same shape can decide code far from the copy. In `CVehicleRecording::RestoreInfoForCar` (record.cpp,
+`RestoreInfoForMatrix` inlined at its top), `CVector ThirdVec = CrossProduct(...)` left the bitfield store at the
+end (`m_nVehicleFlags.bIsHandbrakeOn`, an i64 read-modify-write) with only its low word stored: 424 bytes against 436,
+where the original also stores the unchanged high word. No spelling of the bitfield statement changed it; the IR
+showed it depends only on where the flags load sits relative to the stores before it (SelectionDAG node order), so
+an unrelated statement's IR shape can decide it. Declaring `CVector ThirdVec;` at the top (the DWARF's declaration
+line, 902) and assigning it at 912 (the `ldm` on the `=`, column 11) matched both `RestoreInfoForCar` and
+`InterpolateInfoForCar` (which inlines the same helper). Check the inlined helpers' DWARF locals (`tools/locals.py`
+lists them under the inlined call) when a function's difference doesn't move with its own statements.

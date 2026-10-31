@@ -1,14 +1,3 @@
-// Not matching yet: 27 of 29 functions match. Left:
-// - RestoreInfoForCar (12 bytes short): the original stores both words of m_nVehicleFlags after the handbrake
-//   select (str.w lo; str.w hi), ours only the low word (the DAG sees the high word stored back unchanged and drops
-//   it), so the zero constant lands in another register (mov.w ip, #0 early in the original). Moving the flags load
-//   above the m_fBrakePedal store in the IR doesn't change it; an IR branch instead of the select (stores in a
-//   block of their own) does store both words, but as an strd. The line table has the handbrake on one line (945,
-//   select at the condition's column 6, load and store without a line), then if (bAnimEnd) at 947.
-// - InterpolateInfoForCar (same size): the scaled matrices' loads and multiplies are scheduled in another order
-//   (the original scales TempMatr2 one load-multiply-store at a time). The DWARF's CMatrix::Scale(float) is a loop
-//   (a block with a local i; matrix.h:207-209 each scale one component of vector i), but a loop in matrix.h compiles
-//   to the same code as the header's Scale(s, s, s).
 #include "record.h"
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
@@ -371,6 +360,8 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame()
 
 void CVehicleRecording::RestoreInfoForMatrix(CMatrix &mat, CVehicleStateEachFrame *pCarState)
 {
+    CVector ThirdVec;
+
     mat.xx = pCarState->Matrix_xx / 127.0f;
     mat.yx = pCarState->Matrix_yx / 127.0f;
     mat.zx = pCarState->Matrix_zx / 127.0f;
@@ -378,7 +369,7 @@ void CVehicleRecording::RestoreInfoForMatrix(CMatrix &mat, CVehicleStateEachFram
     mat.yy = pCarState->Matrix_yy / 127.0f;
     mat.zy = pCarState->Matrix_zy / 127.0f;
 
-    CVector ThirdVec = CrossProduct(mat.GetRight(), mat.GetForward());
+    ThirdVec = CrossProduct(mat.GetRight(), mat.GetForward());
     mat.xz = ThirdVec.x;
     mat.yz = ThirdVec.y;
     mat.zz = ThirdVec.z;
