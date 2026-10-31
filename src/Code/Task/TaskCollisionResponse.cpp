@@ -1,29 +1,12 @@
-// Work in progress: 225 of the 235 functions in the compiled draft match (header inlines and weak copies included);
-// every function is drafted, and the .text order is the original's (WalkRoundCar::ControlSubTask is defined before
-// ComputeRoute, as the DWARF's lines have it, and WalkRoundObject::CreateNextSubTask calls CreateSubTask, which the
-// DWARF shows inlined there, so its out-of-line copy follows it). Left:
-// - CTaskSimpleKillPedWithCar::ProcessPed (same size): float register allocation in the opening dot products and
-//   col-model loads; the DWARF's inlined CModelInfo::GetColModel, the fCarWidth/fCarLengthToFront/fCarLengthToBack/
-//   fCarHeight declaration order (lines 799-802) and the lateral branch's const fCarLength local aren't applied yet
-// - CTaskComplexWalkRoundCar: ControlSubTask (472 against 480: the newTaskType test comes right after the distance
-//   test, the original has it after the forward dot product; tried every operand order, nested ifs and a bool local),
-//   CreateFirstSubTask (620 against 624: the original tests bIsBig and the dot product before distToClosestSide;
-//   the DWARF's locals are distToClosestSide, iDuration, mat, vecToFirst, l, dot, mindist, min_dot, pTaskEnterCar),
-//   ComputeRouteRoundBigCar (same size: block 2's v0 and vTargetPos stack slots swapped), ComputeRouteRoundSmallCar
-//   (same size: in the four plane tests the original loads each normal before the target); ComputeRoute only differs
-//   in its tail-call offset
-// - CTaskComplexWalkRoundBuildingAttempt::ComputeRoute (1184 against 1176: the original keeps &v1 in fp across the
-//   loop, and its compare/branch forms after the v1->v1Prime and v1Prime->target line-of-sight calls differ)
-// - CTaskComplexDiveFromAttachedEntityAndGetUp::CreateNextSubTask (tail-call offset)
-// - CTaskSimpleHitFromBehind::Serialize: the weak inline copy (discarded at link; AddDataFence and
-//   ClassSerializeError aren't inline in our headers)
-// In ComputeCrapRoute, crapRouteMag = 0.7f and crapRouteHalfMag = crapRouteMag * 0.5f are unconfirmed (only 0.35f is
-// in the code).
 // Matching shapes: two-case switches compare in reverse source order (cases written in the reverse of the original's
 // compare order); two adjacent member stores come out in reverse source order (the FinishAnim callbacks); a value
 // built in a local then stored once (DamageCarBonnet's bonnet speed); a helper called with constant arguments in both
 // arms of an if/else is only inlined with one call per arm, each assigning a local and breaking; call arguments
-// computed before `new` keep its result in r0 through the constructor.
+// computed before `new` keep its result in r0 through the constructor. The WalkRoundCar functions and
+// KillPedWithCar::ProcessPed follow the DWARF's locals and the line table's columns (the operand order of each
+// condition); a switch lookup table's holes hold its first case's value (KillPedWithCar's hit zones list case 5 first).
+// In ComputeCrapRoute, crapRouteMag = 0.7f and crapRouteHalfMag = crapRouteMag * 0.5f are unconfirmed (only 0.35f is
+// in the code).
 #include "TaskCollisionResponse.h"
 #include "TaskAnims.h"
 #include "TaskBasic.h"
@@ -570,33 +553,35 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
 
     const float fForwardSpeed = DotProduct(m_pVehicle->m_vecMoveSpeed, mat.GetForward());
 
-    CColModel &colModel = CModelInfo::GetModelInfo(m_pVehicle->m_nModelIndex)->GetColModel();
-    const float fCarWidth = colModel.GetBoundBoxMax().x * 0.99f;
-    const float fCarLengthToFront = colModel.GetBoundBoxMax().y;
-    const float fCarLengthToBack = colModel.GetBoundBoxMin().y;
-    const float fCarHeight = colModel.GetBoundBoxMax().z;
+    const float fCarWidth = CModelInfo::GetColModel(m_pVehicle->GetModelIndex()).GetBoundBoxMax().x;
+    const float fCarLengthToFront = CModelInfo::GetColModel(m_pVehicle->GetModelIndex()).GetBoundBoxMax().y;
+    const float fCarLengthToBack = CModelInfo::GetColModel(m_pVehicle->GetModelIndex()).GetBoundBoxMin().y;
+    const float fCarHeight = CModelInfo::GetColModel(m_pVehicle->GetModelIndex()).GetBoundBoxMax().z;
 
     int iPedHitSide = CPedGeometryAnalyser::ComputePedHitSide(*pPed, *m_pVehicle);
 
     int iPedPushDir;
     eWeaponType eHitType;
-    if (ABS(fDistLat) > fCarWidth)
+    if (CMaths::Abs(fDistLat) > fCarWidth * 0.99f)
     {
-        iPedPushDir = 1;
-        if (ABS(fDistLong) > ABS((fForwardSpeed > 0.0f ? fCarLengthToFront : fCarLengthToBack) * 0.85f))
+        if (fDistLat > 0.0f)
             iPedPushDir = 3;
-        if (ABS(fDistLong) >= ABS((fForwardSpeed > 0.0f ? fCarLengthToFront : fCarLengthToBack) * 0.85f))
-            eHitType = WEAPONTYPE_RAMMEDBYCAR;
         else
+            iPedPushDir = 1;
+
+        const float fCarLength = fForwardSpeed > 0.0f ? fCarLengthToFront : fCarLengthToBack;
+        if (CMaths::Abs(fDistLong) < CMaths::Abs(fCarLength * 0.85f))
         {
-            pPed->m_vecMoveSpeed =
-                CVector(m_pVehicle->m_vecMoveSpeed.x * 0.9f, m_pVehicle->m_vecMoveSpeed.y * 0.9f, 0.0f);
+            pPed->m_vecMoveSpeed = m_pVehicle->m_vecMoveSpeed * 0.9f;
+            pPed->m_vecMoveSpeed.z = 0.0f;
             if (CLocalisation::KnockDownPeds())
                 m_pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
             if (iPedHitSide == 1 || iPedHitSide == 3)
                 iPedHitSide = 0;
             eHitType = WEAPONTYPE_RUNOVERBYCAR;
         }
+        else
+            eHitType = WEAPONTYPE_RAMMEDBYCAR;
     }
     else if (fDistVert > 0.1f)
     {
@@ -656,7 +641,8 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
     }
     else
     {
-        pPed->m_vecMoveSpeed = CVector(m_pVehicle->m_vecMoveSpeed.x * 0.9f, m_pVehicle->m_vecMoveSpeed.y * 0.9f, 0.0f);
+        pPed->m_vecMoveSpeed = m_pVehicle->m_vecMoveSpeed * 0.9f;
+        pPed->m_vecMoveSpeed.z = 0.0f;
         if (iPedHitSide == 1 || iPedHitSide == 3)
             iPedHitSide = 0;
         if (CLocalisation::KnockDownPeds())
@@ -672,6 +658,9 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
                        pPed->m_nPedFlags.bInVehicle);
     switch (iPedPushDir)
     {
+    case 5:
+        event.SetHitZone(PED_SPHERE_HEAD);
+        break;
     case 1:
         event.SetHitZone(PED_SPHERE_UPPERARM_L);
         break;
@@ -680,9 +669,6 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed)
         break;
     case 4:
         event.SetHitZone(PED_SPHERE_MIDSECTION);
-        break;
-    case 5:
-        event.SetHitZone(PED_SPHERE_HEAD);
         break;
     }
     if (event.AffectsPed(pPed) == true)
@@ -820,48 +806,50 @@ CTask *CTaskComplexWalkRoundCar::CreateRouteTask(CPed *pPed)
 CTask *CTaskComplexWalkRoundCar::CreateFirstSubTask(CPed *pPed)
 {
     m_pPointRoute->Clear();
-    float fDist = ComputeRoute(pPed);
-    if (!m_pPointRoute->GetSize())
+    float distToClosestSide = ComputeRoute(pPed);
+    if (m_pPointRoute->GetSize() == 0)
         return NULL;
 
-    int iWalkRoundTime = m_iMoveState == PEDMOVE_WALK ? ms_iWalkRoundTimeWalking : ms_iWalkRoundTimeRunning;
+    int iDuration = m_iMoveState == PEDMOVE_WALK ? ms_iWalkRoundTimeWalking : ms_iWalkRoundTimeRunning;
     if (m_pVehicle->m_pVehicleBeingTowed || m_pVehicle->m_pTowingVehicle)
-        iWalkRoundTime = iWalkRoundTime * 4.0f;
-    m_timer.Set(CTimer::GetTimeInMilliseconds(), iWalkRoundTime);
-    m_VehiclePos = m_pVehicle->GetPosition();
-    const CMatrix *pVehicleMat = m_pVehicle->m_pMat;
-    m_VehicleForwardsVec = pVehicleMat->GetForward();
-    m_VehicleRightVec = pVehicleMat->GetRight();
+        iDuration = iDuration * 4.0f;
+    m_timer.Set(CTimer::GetTimeInMilliseconds(), iDuration);
 
-    CVector vDir = m_pPointRoute->Get(0) - pPed->GetPosition();
-    float fDistToFirst = vDir.NormaliseAndMag();
-    const float fDot = DotProduct(vDir, pPed->m_pMat->GetForward());
-    float fMinDist = 6.0f;
+    m_VehiclePos = m_pVehicle->GetPosition();
+    CMatrix &mat = m_pVehicle->GetMatrix();
+    m_VehicleForwardsVec = mat.GetForward();
+    m_VehicleRightVec = mat.GetRight();
+
+    CVector vecToFirst = m_pPointRoute->Get(0) - pPed->GetPosition();
+    float l = vecToFirst.NormaliseAndMag();
+    float dot = DotProduct(vecToFirst, pPed->GetMatrix().GetForward());
+
+    float mindist = 6.0f;
     if (m_iMoveState == PEDMOVE_RUN)
-        fMinDist = 4.0f;
+        mindist = 4.0f;
     if (m_iMoveState == PEDMOVE_WALK)
-        fMinDist = 2.0f;
+        mindist = 2.0f;
 
     if (pPed->IsPlayer() == true)
     {
-        CTask *pEnterTask = pPed->GetPedIntelligence()->GetTaskManager()->FindTaskByType(
-            TASK_PRIMARY_PRIMARY, CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
-        if (pEnterTask)
-            m_iEnterCarStartTime = *(int *)((uint8 *)pEnterTask + 0x4c);
+        CTaskComplexEnterCarAsDriver *pTaskEnterCar =
+            (CTaskComplexEnterCarAsDriver *)pPed->GetPedIntelligence()->FindTaskPrimaryByType(
+                CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
+        if (pTaskEnterCar)
+            m_iEnterCarStartTime = pTaskEnterCar->GetEnterCarStartTime();
     }
 
-    if (fDistToFirst > fMinDist && !m_pVehicle->m_nVehicleFlags.bIsBig)
-    {
-        if (fDot > 0.0f && fDist > fMinDist)
-            return CreateRouteTask(pPed);
-    }
+    const float min_dot = 0.0f;
+    if (!(m_pVehicle->m_nVehicleFlags.bIsBig) && l > mindist && distToClosestSide > mindist && dot > min_dot)
+        return CreateRouteTask(pPed);
 
-    CTaskSimpleStandStill standStill(0, false, false, 8.0f);
-    standStill.ProcessPed(pPed);
-    CVector vToFirst = m_pPointRoute->Get(0) - pPed->GetPosition();
-    float fHeading =
-        CGeneral::LimitRadianAngle(CGeneral::GetRadianAngleBetweenPoints(vToFirst.x, vToFirst.y, 0.0f, 0.0f));
-    return new CTaskSimpleAchieveHeading(fHeading, 1.0f, 0.1f);
+    CTaskSimpleStandStill task(0, false, false, 8.0f);
+    task.ProcessPed(pPed);
+    CVector w;
+    w.FromSubtract(m_pPointRoute->Get(0), pPed->GetPosition());
+    float fTargetHeading = CGeneral::GetRadianAngleBetweenPoints(w.x, w.y, 0.0f, 0.0f);
+    fTargetHeading = CGeneral::LimitRadianAngle(fTargetHeading);
+    return new CTaskSimpleAchieveHeading(fTargetHeading, 1.0f, 0.1f);
 }
 
 CTask *CTaskComplexWalkRoundCar::ControlSubTask(CPed *pPed)
@@ -872,43 +860,52 @@ CTask *CTaskComplexWalkRoundCar::ControlSubTask(CPed *pPed)
         return CreateFirstSubTask(pPed);
     }
 
-    int iNewSubTaskType;
-    bool bQuit;
-    if (pPed->IsPlayer() == true && m_pVehicle && m_iEnterCarStartTime != -1 &&
-        CCarEnterExit::IsPlayerToQuitCarEnter(*pPed, *m_pVehicle, m_iEnterCarStartTime, m_pSubTask) == true &&
-        m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE)
+    CTaskTypes::eTaskType newTaskType = CTaskTypes::TASK_NONE;
+
+    bool bIsPlayerToQuit = false;
+    if (pPed->IsPlayer() && m_pVehicle && m_iEnterCarStartTime != -1)
     {
-        iNewSubTaskType = CTaskTypes::TASK_FINISHED;
-        bQuit = true;
-    }
-    else
-    {
-        iNewSubTaskType = CTaskTypes::TASK_NONE;
-        if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE && m_timer.IsOutOfTime())
-            iNewSubTaskType = CTaskTypes::TASK_FINISHED;
-        bQuit = false;
+        if (CCarEnterExit::IsPlayerToQuitCarEnter(*pPed, *m_pVehicle, m_iEnterCarStartTime, m_pSubTask) == true &&
+            CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE == m_pSubTask->GetTaskType())
+        {
+            bIsPlayerToQuit = true;
+        }
     }
 
-    if (m_pVehicle)
+    if (bIsPlayerToQuit)
+    {
+        newTaskType = CTaskTypes::TASK_FINISHED;
+    }
+    else if (CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE == m_pSubTask->GetTaskType())
+    {
+        if (m_timer.IsOutOfTime())
+            newTaskType = CTaskTypes::TASK_FINISHED;
+    }
+
+    if (!m_pVehicle)
+        newTaskType = CTaskTypes::TASK_FINISHED;
+    else
     {
         CMatrix &mat = m_pVehicle->GetMatrix();
         CVector diff = m_VehiclePos - m_pVehicle->GetPosition();
-        if (diff.MagnitudeSqr() <= ms_fVehiclePosChangedThresholdSq &&
-            DotProduct(m_VehicleForwardsVec, mat.GetForward()) >= ms_fVehicleDotAngleChangedThreshold &&
-            iNewSubTaskType == CTaskTypes::TASK_NONE &&
-            DotProduct(m_VehicleRightVec, mat.GetRight()) >= ms_fVehicleDotAngleChangedThreshold)
-            return m_pSubTask;
+        if (diff.MagnitudeSqr() > ms_fVehiclePosChangedThresholdSq ||
+            DotProduct(m_VehicleForwardsVec, mat.GetForward()) < ms_fVehicleDotAngleChangedThreshold ||
+            DotProduct(m_VehicleRightVec, mat.GetRight()) < ms_fVehicleDotAngleChangedThreshold)
+            newTaskType = CTaskTypes::TASK_FINISHED;
     }
 
-    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
+    if (newTaskType != CTaskTypes::TASK_NONE)
     {
-        if (bQuit == true)
+        if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
         {
-            CTask *pTask = pPed->GetPedIntelligence()->GetTaskManager()->GetTask(TASK_PRIMARY_PRIMARY);
-            if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER)
-                pTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
+            if (bIsPlayerToQuit == true)
+            {
+                CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskPrimary();
+                if (pTaskActive && pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER)
+                    pTaskActive->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
+            }
+            return NULL;
         }
-        return NULL;
     }
     return m_pSubTask;
 }
@@ -940,7 +937,7 @@ float CTaskComplexWalkRoundCar::ComputeRouteRoundBigCar(const CPed *pPed)
     }
     else
     {
-        CVector vTargetPos, v0;
+        CVector v0, vTargetPos;
         float f = CPedGeometryAnalyser::ms_fPedNominalRadius;
         CPedGeometryAnalyser::ms_fPedNominalRadius = 0.7f;
         CPedGeometryAnalyser::ComputeClosestSurfacePoint(*pPed, *m_pVehicle, v0);
@@ -963,51 +960,51 @@ float CTaskComplexWalkRoundCar::ComputeRouteRoundBigCar(const CPed *pPed)
 
         f = CPedGeometryAnalyser::ms_fPedNominalRadius;
         CPedGeometryAnalyser::ms_fPedNominalRadius = 0.7f;
-        CPedGeometryAnalyser::ComputeClosestSurfacePoint(m_vTargetPos, *m_pVehicle, vTargetPos);
+        CPedGeometryAnalyser::ComputeClosestSurfacePoint(m_vTargetPos, *m_pVehicle, v0);
         CPedGeometryAnalyser::ms_fPedNominalRadius = f;
-        m_pPointRoute->Add(vTargetPos);
+        m_pPointRoute->Add(v0);
     }
     return 0.0f;
 }
 
 float CTaskComplexWalkRoundCar::ComputeRouteRoundSmallCar(const CPed *pPed)
 {
-    CVector vCorners[4];
-    CPedGeometryAnalyser::ComputeEntityBoundingBoxCorners(pPed->GetPosition().z, *m_pVehicle, vCorners);
-    CVector vNormals[4];
-    float fDs[4];
-    CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(pPed->GetPosition().z, *m_pVehicle, vNormals, fDs);
-    const int iSide = CPedGeometryAnalyser::ComputeEntityHitSide(*pPed, *m_pVehicle);
-    float fDist;
-    if (iSide != -1)
-        fDist = fDs[iSide] + DotProduct(vNormals[iSide], pPed->GetPosition());
+    float distToClosestSide;
+    int s;
+
+    CVector corners[4];
+    CVector normals[4];
+    float dists[4];
+    float dot_dists[4];
+
+    CPedGeometryAnalyser::ComputeEntityBoundingBoxCorners(pPed->GetPosition().z, *m_pVehicle, corners);
+    CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(pPed->GetPosition().z, *m_pVehicle, normals, dists);
+
+    int side = CPedGeometryAnalyser::ComputeEntityHitSide(*pPed, *m_pVehicle);
+    if (side != -1)
+        distToClosestSide = DotProduct(normals[side], pPed->GetPosition()) + dists[side];
     else
-        fDist = 0.0f;
+        distToClosestSide = 0.0f;
 
     if (m_bGoingForDoor)
     {
-        float fDists[4];
-        bool bInside = true;
-        for (int i = 0; i < 4; i++)
+        for (s = 0; s < 4; s++)
         {
-            fDists[i] = fDs[i] + DotProduct(vNormals[i], m_vTargetPos);
-            if (fDists[i] >= 0.0f)
-            {
-                bInside = false;
+            dot_dists[s] = DotProduct(normals[s], m_vTargetPos) + dists[s];
+            if (dot_dists[s] >= 0.0f)
                 break;
-            }
         }
-        if (bInside)
+        if (s == 4)
         {
-            const int iTargetSide = CPedGeometryAnalyser::ComputeEntityHitSide(m_vTargetPos, *m_pVehicle);
-            if (iTargetSide != -1)
-                m_vTargetPos += (0.05f - fDists[iTargetSide]) * vNormals[iTargetSide];
+            side = CPedGeometryAnalyser::ComputeEntityHitSide(m_vTargetPos, *m_pVehicle);
+            if (side != -1)
+                m_vTargetPos += normals[side] * (0.05f - dot_dists[side]);
         }
     }
 
     m_iDirectionGoingRoundCar = CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
         *pPed, *m_pVehicle, m_vTargetPos, *m_pPointRoute, m_iForceThisDirectionRoundCar);
-    return fDist;
+    return distToClosestSide;
 }
 
 const bool CTaskComplexWalkRoundCar::GoingForDoor() const
@@ -1169,16 +1166,24 @@ CTask *CTaskComplexWalkRoundBuildingAttempt::CreateFirstSubTask(CPed *pPed)
 
 void CTaskComplexWalkRoundBuildingAttempt::ComputeMoveDir(const CPed &ped, CVector &vMoveDir) const
 {
-    CVector vDiff = m_vTarget - ped.GetPosition();
+    CVector w;
+    w.FromSubtract(m_vTarget, ped.GetPosition());
+    w.z = 0.0f;
+
     vMoveDir = m_vNormal;
-    float fDot = vDiff.x * m_vNormal.x + vDiff.y * m_vNormal.y + m_vNormal.z * 0.0f;
+    const float dot = DotProduct(w, m_vNormal);
+    vMoveDir *= dot;
+    vMoveDir.FromSubtract(w, vMoveDir);
     vMoveDir.z = 0.0f;
-    vMoveDir.x = vDiff.x - vMoveDir.x * fDot;
-    vMoveDir.y = vDiff.y - vMoveDir.y * fDot;
-    if (vMoveDir.x * vMoveDir.x + vMoveDir.y * vMoveDir.y + 0.0f >= 1.0e-8f)
-        vMoveDir.Normalise();
-    else
+
+    if (vMoveDir.MagnitudeSqr() < 1.0e-8f)
+    {
         vMoveDir = ped.GetMatrix().GetRight();
+    }
+    else
+    {
+        vMoveDir.Normalise();
+    }
 }
 
 void CTaskComplexWalkRoundBuildingAttempt::AddNormalToMoveDir(CVector &vMoveDir) const
@@ -1189,9 +1194,9 @@ void CTaskComplexWalkRoundBuildingAttempt::AddNormalToMoveDir(CVector &vMoveDir)
 void CTaskComplexWalkRoundBuildingAttempt::ComputeRoute(const CPed &ped)
 {
     const CVector vHeightOffset(0.0f, 0.0f, 0.5f);
-    CVector vMoveDir, n, v1, v1Prime, v2, v2Prime, vInitialMoveDir, vMoveDirNormalised;
+    CVector vMoveDir, n, v1, v2, v1Prime, v2Prime, vInitialMoveDir, vMoveDirNormalised;
     int iBlockedSides = 0;
-    const int iMaxBlockedSides = m_bIsHeadOnCollision ? 2 : 1;
+    int iMaxBlockedSides = m_bIsHeadOnCollision ? 2 : 1;
 
     m_pRoute->Clear();
 
@@ -1206,8 +1211,8 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeRoute(const CPed &ped)
         {
             ComputeMoveDir(ped, vInitialMoveDir);
             vMoveDir = vInitialMoveDir;
-            const float fRandom = CGeneral::GetRandomNumberInRange(-0.2f, 0.2f) + m_iAttempts;
-            vMoveDir *= fRandom;
+            const float fRandom = CGeneral::GetRandomNumberInRange(-0.2f, 0.2f);
+            vMoveDir *= fRandom + m_iAttempts;
             vMoveDir *= (float)i;
             AddNormalToMoveDir(vMoveDir);
             vMoveDirNormalised = vMoveDir;
@@ -1218,7 +1223,7 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeRoute(const CPed &ped)
 
             v1.FromAdd(vMoveDir, m_vPos);
             v1.z -= vHeightOffset.z;
-            v2.FromSubtract(v1, vMoveDirNormalised);
+            v1Prime.FromSubtract(v1, vMoveDirNormalised);
 
             if (CWorld::GetIsLineOfSightClear(ped.GetPosition() - vHeightOffset, v1, true, false, false, false, false,
                                               false, false) == true)
@@ -1230,26 +1235,28 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeRoute(const CPed &ped)
                     m_bRouteComplete = true;
                     return;
                 }
-
-                v1Prime.FromSubtract(v1, n);
-                v2Prime.FromSubtract(v2, n);
-                if (CWorld::GetIsLineOfSightClear(v1, v1Prime, true, false, false, false, false, false, false) ==
-                        true &&
-                    CWorld::GetIsLineOfSightClear(v2, v2Prime, true, false, false, false, false, false, false) == true)
+                else
                 {
-                    if (!m_bCrapRouteComplete)
+                    v2.FromSubtract(v1, n);
+                    v2Prime.FromSubtract(v1Prime, n);
+                    if (CWorld::GetIsLineOfSightClear(v1, v2, true, false, false, false, false, false, false) == true &&
+                        CWorld::GetIsLineOfSightClear(v1Prime, v2Prime, true, false, false, false, false, false,
+                                                      false) == true)
                     {
-                        m_pCrapRoute->Clear();
-                        m_pCrapRoute->Add(v1);
-                        m_pCrapRoute->Add(v1Prime);
-                        m_bCrapRouteComplete = true;
-                    }
-                    if (CWorld::GetIsLineOfSightClear(v1Prime, m_vTarget, true, false, false, false, false, false,
-                                                      false))
-                    {
-                        m_pRoute->Add(v1);
-                        m_pRoute->Add(v1Prime);
-                        m_bRouteComplete = true;
+                        if (!m_bCrapRouteComplete)
+                        {
+                            m_pCrapRoute->Clear();
+                            m_pCrapRoute->Add(v1);
+                            m_pCrapRoute->Add(v2);
+                            m_bCrapRouteComplete = true;
+                        }
+                        if (CWorld::GetIsLineOfSightClear(v2, m_vTarget, true, false, false, false, false, false,
+                                                          false))
+                        {
+                            m_pRoute->Add(v1);
+                            m_pRoute->Add(v2);
+                            m_bRouteComplete = true;
+                        }
                     }
                 }
             }
@@ -1259,7 +1266,7 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeRoute(const CPed &ped)
             }
         }
 
-        if (iBlockedSides == iMaxBlockedSides && m_iAttempts == 1)
+        if (1 == m_iAttempts && iBlockedSides == iMaxBlockedSides)
             m_iAttempts = ms_iMaxAttempts;
     }
     else

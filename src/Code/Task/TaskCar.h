@@ -66,7 +66,7 @@ public:
     CVehicle *GetTargetVehicle() const { return m_pTargetVehicle; }
     CVector GetTargetPos();
     int GetTargetDoor() const;
-    int GetEnterCarStartTime() const;
+    int GetEnterCarStartTime() const { return m_iEnterCarStartTime; }
     void GetCameraStickModifier(CPed *pPed, float fCamDist, float &fAlpha, float &fBeta, float &fStickAlpha,
                                 float &fStickBeta);
     CVehicle *GetCameraAvoidVehicle();

@@ -28,6 +28,7 @@ public:
     static float GetRandomNumberInRange(float min, float max)
     {
         float num = GetRandomNumber() / 2147483648.0f;
+        return min + (max - min) * num;
         return (num * (max - min)) + min;
     }
     static int32 GetRandomNumberInRange(int32 min, int32 max)

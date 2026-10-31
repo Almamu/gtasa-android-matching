@@ -1,7 +1,13 @@
 // Work in progress: the whole unit is drafted; 11 of 15 functions match. Left:
-// - dxtSwizzler_DecodeDXTColorBlock8888 (inline, emitted weak): 394 bytes against 466. The original tests
-//   doColorCompare before converting the two colours (cmp r3, #1 at the top) and keeps 0x700/0x1c/0xf800 in
-//   registers for From16To32's channel masks; no channel form tried (masked, shift-then-mask, both mixed) gets there.
+// - dxtSwizzler_DecodeDXTColorBlock8888 (inline, emitted weak): 420 bytes against 466. The line table's columns
+//   give From16To32 as one return expression over lines 258-260 (the red and blue lines fit
+//   `(((src & 0xF800) | ((src & 0xF800) >> 5)) >> 8) |` and `((((src & 0x001F) << 3) | ((src & 0x001F) >> 2)) << 16)`
+//   exactly; the green line, with columns 19, 35, 58, 64 and 100, isn't reconstructed), the colours as
+//   `dxtBlock[1] * 256 + dxtBlock[0]` (lines 290, 291 and the test on 293), and the alpha section with a constant
+//   alphaConst (0xFF000000 in the DWARF) and `if (!hasAlpha)` nested in `if (colorTable[3] == 0)` (lines 318-329).
+//   What's left: the original never materialises the 16-bit colour (each channel masks the two bytes separately:
+//   (hi << 8) & 0x700, (lo >> 3) & 0x1c for green) and recomputes it for the compare after testing doColorCompare;
+//   ours keeps `hi << 8 | lo` and shares it with the compare, which it tests first.
 // - dxtSwizzler_CreateUncompressedTexture32: 1362 bytes against 1900. The original inlines DecodeDXTColorBlock8888
 //   into its DXT5 and DXT3 loops (the DXT1 loop calls it); ours inlines none. Forced inline (always_inline, only to
 //   measure) gives 1816, so the rest is DecodeDXTColorBlock8888's own difference.
@@ -220,11 +226,9 @@ inline void dxtSwizzler_DecodeDXTColorBlock(const u1 *dxtBlock, u2 *pixels, u4 p
 
 inline u4 From16To32(u2 srcColor)
 {
-    u4 r = ((srcColor & 0xF800) >> 8) | ((srcColor & 0xF800) >> 13);
-    u4 g = ((srcColor & 0x07E0) >> 3) | ((srcColor & 0x07E0) >> 9);
-    u4 b = ((srcColor & 0x001F) << 3) | ((srcColor & 0x001F) >> 2);
-
-    return r | (g << 8) | (b << 16);
+    return (((srcColor & 0xF800) | ((srcColor & 0xF800) >> 5)) >> 8) |
+           ((((srcColor & 0x07E0) >> 3) | ((srcColor & 0x07E0) >> 9)) << 8) |
+           ((((srcColor & 0x001F) << 3) | ((srcColor & 0x001F) >> 2)) << 16);
 }
 
 inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels, u4 pitch, bool doColorCompare,
@@ -232,10 +236,10 @@ inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels, 
 {
     u4 colorTable[4];
 
-    colorTable[0] = From16To32(dxtBlock[0] | (dxtBlock[1] << 8));
-    colorTable[1] = From16To32(dxtBlock[2] | (dxtBlock[3] << 8));
+    colorTable[0] = From16To32(dxtBlock[1] * 256 + dxtBlock[0]);
+    colorTable[1] = From16To32(dxtBlock[3] * 256 + dxtBlock[2]);
 
-    if (!doColorCompare || (dxtBlock[0] | (dxtBlock[1] << 8)) >= (dxtBlock[2] | (dxtBlock[3] << 8)))
+    if (!doColorCompare || (dxtBlock[1] * 256 + dxtBlock[0]) >= (dxtBlock[3] * 256 + dxtBlock[2]))
     {
         colorTable[2] = ((2 * (colorTable[0] & 0xFF) + (colorTable[1] & 0xFF)) / 3) |
                         (((2 * ((colorTable[0] >> 8) & 0xFF) + ((colorTable[1] >> 8) & 0xFF)) / 3) << 8) |
@@ -259,18 +263,17 @@ inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels, 
     }
     else
     {
-        {
-            const u4 alphaConst = hasAlpha ? 0 : 0xFF000000;
+        const u4 alphaConst = 0xFF000000;
 
-            if (colorTable[3] == 0)
-            {
+        if (colorTable[3] == 0)
+        {
+            if (!hasAlpha)
                 colorTable[3] = colorTable[2] | alphaConst;
-            }
             else
-            {
-                colorTable[3] |= 0xFF000000;
-            }
+                colorTable[3] = colorTable[2];
         }
+        else
+            colorTable[3] = colorTable[3] | alphaConst;
 
         colorTable[0] |= 0xFF000000;
         colorTable[1] |= 0xFF000000;

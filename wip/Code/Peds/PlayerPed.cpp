@@ -1,20 +1,26 @@
 // Work in progress (chunk #160). Every function is drafted.
 // Drafted but not matching:
-// - ProcessControl (3852 bytes, same size): only the block order at line 962: the original puts the ClearLookFlag
-//   call (both calls, sunk into one block, line 0) right after the PED_ATTACK test and sends the out-of-range
-//   branches (964) back up to it; here the shared call lands after the SetLookFlag part (tried: an else-if
-//   out-of-range branch, one || condition, one && condition). The columns confirm the if / else if / else shape
+// - ProcessControl (3852 bytes, same size): only the block order at line 962. Not the source shape: block placement
+//   ties there. The merged ClearLookFlag block (PED_ATTACK test, 50/50) has two more predecessors (the split
+//   `fAbsDiff` test, 25% and 33%), and their edge frequencies come out exactly a quarter of the candidate edge's
+//   (block A = 248 = 31 x the function's rarest block, which BFI scales to 8), so MachineBlockPlacement's
+//   `hasBetterLayoutPredecessor` (>=) rejects the fallthrough. `!prof` 51:49 on that branch in the IR (-S -emit-llvm,
+//   then -disable-llvm-passes) gives the original's code exactly, so the original's integer frequencies differ:
+//   some other branch of the function has other weights there (the rarest block sets the scale). Leads from the
+//   columns: the region from 891 to 1023 is one tab deeper than here (an enclosing block), 917 and 944 are
+//   `if (pPad && ...)` at that depth (not inside `if (pPad)`: tried, no change), the move-state switch's lines put
+//   default (881), RUN (884), NONE (886) in that order
 // - SetRealMoveAnim (2704 vs 2640 bytes): the first draft; `this` lives in sb in the original (spilled here) and the
 //   branch layout differs from the pRunStop part on
 // - ProcessWeaponSwitch (1272 vs 1352): the camera-mode tests are now || / && chains (the original loads the mode
 //   ldrh, which a switch can't give), but the jump tables are tbh in the original (their targets are far: the
 //   out-of-ammo part, line 1930, is laid out last there, early here); the 1795 flag tests are merged into one tst
 //   here (the columns put bit 11 and m_bDontAllowWeaponChange on one column, 117)
-// - ProcessAnimGroups (908 vs 944): the else-ifs at 2284/2309 are confirmed by the columns; what's left is how
-//   bRemoveStdMeleeCombo is carried (the original normalises it to 0/1 again before testing it with cmp #1)
-// - HandleTapToTarget (2300 vs 2288): register and constant-register choice from the start (s16/s22...)
-// - FindWeaponLockOnTarget (1464 vs 1468): cmp r4, #0 / bne in the original where we get cbnz after the range test
-//   (the branch and the code around it are otherwise identical)
+// - HandleTapToTarget (2300 vs 2288): register pressure in the ped loop: the original keeps 0.66 in a register and
+//   rematerialises 1.0 (vmov #1.0 at the vmin pair), keeps -this in r5; here 1.0 is hoisted and -this spilled. The
+//   DWARF nests the ped loop's locals one block per test (pPed; FireType/vecPedToPlayer/fDistancePedToPlayer;
+//   vecPedHead..vecScreenCoorsFeet; fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as
+//   `if (...) {` instead of `continue` changed nothing (tried)
 // - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
 //   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
 //   original's)
@@ -645,7 +651,7 @@ void CPlayerPed::ProcessControl()
             {
                 CPed *pPed = CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->GetMember(M);
                 if (pPed && CGeneral::GetRandomNumberInRange(0.0f, 1.0f) < 0.5f)
-                    pPed->Say(92, CGeneral::GetRandomNumberInRange(0, 1500) + 3000, 1.0f, false, false, false);
+                    pPed->Say(92, CGeneral::GetRandomNumberInRange(3000, 4500), 1.0f, false, false, false);
             }
         }
     }
@@ -799,10 +805,11 @@ void CPlayerPed::SetRealMoveAnim()
         {
             if (pIdleTired == NULL)
             {
-                AssocGroupId grp = CClothes::GetDefaultPlayerMotionGroup() == ANIM_PLAYER_FAT_PED
-                                       ? ANIM_PLAYER_FAT_TIRED_PED
-                                       : ANIM_STD_PED;
-                CAnimManager::BlendAnimation((RpClump *)m_pRwObject, grp, ANIM_STD_IDLE_TIRED, 4.0f)
+                CAnimManager::BlendAnimation((RpClump *)m_pRwObject,
+                                             CClothes::GetDefaultPlayerMotionGroup() == ANIM_PLAYER_FAT_PED
+                                                 ? ANIM_PLAYER_FAT_TIRED_PED
+                                                 : ANIM_STD_PED,
+                                             ANIM_STD_IDLE_TIRED, 4.0f)
                     ->SetFlag(ASSOC_RUNNING);
             }
         }
@@ -1444,75 +1451,66 @@ void CPlayerPed::ProcessAnimGroups()
     }
 
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill());
-    bool bRemoveStdMeleeCombo = true;
-    bool bRemoveExtraMeleeCombo = true;
-    AssocGroupId nAnimGrp;
+    bool bRemoveStdMeleeCombo = false;
+    bool bRemoveExtraMeleeCombo = false;
+    AssocGroupId nAnimGrp = ANIM_STD_PED;
 
     if (pWeaponInfo->GetWeaponFireType() == FIRETYPE_MELEE && !m_nPedFlags.bInVehicle)
     {
         if (pWeaponInfo->GetMeleeCombo() != MCOMBO_UNARMED_1)
         {
             nAnimGrp = CTaskSimpleFight::m_aComboData[pWeaponInfo->GetMeleeCombo() - MCOMBO_UNARMED_1].nAnimGroup;
-            if (nAnimGrp == GetPlayerData()->m_MeleeWeaponAnimReferenced)
+            if (nAnimGrp != GetPlayerData()->m_MeleeWeaponAnimReferenced)
             {
-                bRemoveStdMeleeCombo = false;
-            }
-            else
-            {
-                if (GetPlayerData()->m_MeleeWeaponAnimReferenced == ANIM_STD_PED)
-                    bRemoveStdMeleeCombo = false;
+                if (GetPlayerData()->m_MeleeWeaponAnimReferenced != ANIM_STD_PED)
+                    bRemoveStdMeleeCombo = true;
+
                 CAnimBlock *pAnimBlock = CAnimManager::GetAnimBlendAssoc(nAnimGrp)->GetAnimBlock();
                 if (pAnimBlock == NULL)
                     pAnimBlock = CAnimManager::GetAnimationBlock(CAnimManager::GetAnimBlockName(nAnimGrp));
+
                 int32 blockIndex = pAnimBlock - CAnimManager::ms_aAnimBlocks;
                 if (pAnimBlock->m_loaded != true)
-                {
                     CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
-                }
-                else
+                else if (GetPlayerData()->m_MeleeWeaponAnimReferenced == ANIM_STD_PED)
                 {
-                    if (GetPlayerData()->m_MeleeWeaponAnimReferenced == ANIM_STD_PED)
-                    {
-                        CAnimManager::AddAnimBlockRef(blockIndex);
-                        GetPlayerData()->m_MeleeWeaponAnimReferenced = nAnimGrp;
-                    }
+                    CAnimManager::AddAnimBlockRef(blockIndex);
+                    GetPlayerData()->m_MeleeWeaponAnimReferenced = nAnimGrp;
                 }
             }
         }
-        else if (GetPlayerData()->m_MeleeWeaponAnimReferenced == ANIM_STD_PED)
-            bRemoveStdMeleeCombo = false;
+        else if (GetPlayerData()->m_MeleeWeaponAnimReferenced != ANIM_STD_PED)
+            bRemoveStdMeleeCombo = true;
 
         if (m_nExtraMeleeCombo != MCOMBO_UNARMED_1)
         {
             nAnimGrp = CTaskSimpleFight::m_aComboData[m_nExtraMeleeCombo - MCOMBO_UNARMED_1].nAnimGroup;
-            if (nAnimGrp == GetPlayerData()->m_MeleeWeaponAnimReferencedExtra)
+            if (nAnimGrp != GetPlayerData()->m_MeleeWeaponAnimReferencedExtra)
             {
-                bRemoveExtraMeleeCombo = false;
-            }
-            else
-            {
-                if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra == ANIM_STD_PED)
-                    bRemoveExtraMeleeCombo = false;
+                if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra != ANIM_STD_PED)
+                    bRemoveExtraMeleeCombo = true;
+
                 CAnimBlock *pAnimBlock = CAnimManager::GetAnimBlendAssoc(nAnimGrp)->GetAnimBlock();
                 if (pAnimBlock == NULL)
                     pAnimBlock = CAnimManager::GetAnimationBlock(CAnimManager::GetAnimBlockName(nAnimGrp));
+
                 int32 blockIndex = pAnimBlock - CAnimManager::ms_aAnimBlocks;
                 if (pAnimBlock->m_loaded != true)
-                {
                     CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
-                }
-                else
+                else if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra == ANIM_STD_PED)
                 {
-                    if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra == ANIM_STD_PED)
-                    {
-                        CAnimManager::AddAnimBlockRef(blockIndex);
-                        GetPlayerData()->m_MeleeWeaponAnimReferencedExtra = nAnimGrp;
-                    }
+                    CAnimManager::AddAnimBlockRef(blockIndex);
+                    GetPlayerData()->m_MeleeWeaponAnimReferencedExtra = nAnimGrp;
                 }
             }
         }
-        else if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra == ANIM_STD_PED)
-            bRemoveExtraMeleeCombo = false;
+        else if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra != ANIM_STD_PED)
+            bRemoveExtraMeleeCombo = true;
+    }
+    else
+    {
+        bRemoveStdMeleeCombo = true;
+        bRemoveExtraMeleeCombo = true;
     }
 
     if (bRemoveStdMeleeCombo && GetPlayerData()->m_MeleeWeaponAnimReferenced)
@@ -1588,7 +1586,8 @@ bool CPlayerPed::FindWeaponLockOnTarget()
     CEntity *target = UseFreeAimMagnetize() ? m_pEntMagnetizeTarget : m_pEntLockOnTarget;
     if (target)
     {
-        CVector2D vec2DPedDistance = target->GetPosition() - GetPosition();
+        CVector2D vec2DPedDistance(target->GetPosition().x - GetPosition().x,
+                                   target->GetPosition().y - GetPosition().y);
         float fPedDistance = vec2DPedDistance.Magnitude();
         bool bGuyIsDead = false;
         if (target->GetIsTypePed() &&

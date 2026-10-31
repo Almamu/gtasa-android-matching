@@ -1,10 +1,15 @@
 // Work in progress: 9 of 10 functions match. Left:
-// - GetDataAsMips: 734 bytes against 720. The structure follows the line table (the first loop sums the mips' sizes
-//   width first; the second halves the height first, keeps lastWidth/lastHeight at function scope and updates them
-//   at the end; the alpha fix-up fills each zero-alpha corner from the first opaque one, one branch per source
-//   corner, which brought it from 666 to 734). What's left is register allocation and two more spill slots (frame
-//   0x54 against 0x4c): the original keeps width/height in r11/r8 and lastImage on the stack. Tried: fullSize via
-//   GetNumPixels (mla instead of mul+add), a running curPix pointer, &curImage[...] and split row/column offsets.
+// - GetDataAsMips: 706 bytes against 720. The shape now follows the line table: the first loop starts fullSize at 0
+//   and adds the level first (line 109, `fullSize += curWidth * curHeight * 4` at two tabs), then tests
+//   `curWidth != 1 || curHeight != 1` (111) and halves height then width (112, 113) and fixes width then height
+//   (115, 116) inside it, else breaks; the second loop halves and fixes in the same order (136-140); every alpha
+//   branch copies conditionally, also into lastUL (`if (lastUL[3] == 0) { memcpy(...); }`, lines 168, 172, 176 at
+//   column 28); the next level's start is `lastImage + curWidth * curHeight * 4` (191). The prologue now matches
+//   but for width and height swapping r8/r11 (the original keeps height in r8, the lastHeight phi); the order of
+//   the end-of-level updates and of lastWidth/lastHeight's declarations changes nothing (48 orders tried). The
+//   row and column offsets into lastImage (lines 155-158, all at the memcpy's column) aren't reconstructed: the
+//   original keeps lastImage + 4 and lastImage + lastWidth * 4 on the stack and indexes them by an offset that
+//   grows by 8 per pixel.
 // Matched shapes worth knowing: d3dToRQ only keeps its A8R8G8B8/X8R8G8B8 case (a separate range test) with the DXT
 // cases first in the switch; ReadTextureDataRaster compares `info.allPixelSize != RwStreamRead(...)` (size loaded
 // before the call) and picks destFormat with an if/else-if chain; the mip halving is `x > 2 ? x >> 1 : 1`; in the
@@ -97,25 +102,26 @@ RwUInt8 GetDataHasAlpha(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height)
 
 RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool hasAlpha)
 {
-    RwUInt32 fullSize = width * height * 4;
+    RwUInt32 fullSize = 0;
     RwUInt32 curWidth = width;
     RwUInt32 curHeight = height;
 
-    while (curWidth != 1 || curHeight != 1)
+    while (true)
     {
-        curWidth >>= 1;
-        if (curWidth == 0)
-        {
-            curWidth = 1;
-        }
-
-        curHeight >>= 1;
-        if (curHeight == 0)
-        {
-            curHeight = 1;
-        }
-
         fullSize += curWidth * curHeight * 4;
+
+        if (curWidth != 1 || curHeight != 1)
+        {
+            curHeight >>= 1;
+            curWidth >>= 1;
+
+            if (curWidth == 0)
+                curWidth = 1;
+            if (curHeight == 0)
+                curHeight = 1;
+        }
+        else
+            break;
     }
 
     RwUInt8 *ret = (RwUInt8 *)malloc(fullSize);
@@ -134,16 +140,13 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
     while (curWidth != 1 || curHeight != 1)
     {
         curHeight >>= 1;
-        if (curHeight == 0)
-        {
-            curHeight = 1;
-        }
-
         curWidth >>= 1;
+
         if (curWidth == 0)
-        {
             curWidth = 1;
-        }
+        if (curHeight == 0)
+            curHeight = 1;
+
         for (RwUInt32 y = 0; y < curHeight; y++)
         {
             for (RwUInt32 x = 0; x < curWidth; x++)
@@ -185,7 +188,10 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
                     }
                     else if (lastUR[3] != 0)
                     {
-                        memcpy(lastUL, lastUR, 4);
+                        if (lastUL[3] == 0)
+                        {
+                            memcpy(lastUL, lastUR, 4);
+                        }
                         if (lastLL[3] == 0)
                         {
                             memcpy(lastLL, lastUR, 4);
@@ -197,7 +203,10 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
                     }
                     else if (lastLL[3] != 0)
                     {
-                        memcpy(lastUL, lastLL, 4);
+                        if (lastUL[3] == 0)
+                        {
+                            memcpy(lastUL, lastLL, 4);
+                        }
                         if (lastUR[3] == 0)
                         {
                             memcpy(lastUR, lastLL, 4);
@@ -209,7 +218,10 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
                     }
                     else if (lastLR[3] != 0)
                     {
-                        memcpy(lastUL, lastLR, 4);
+                        if (lastUL[3] == 0)
+                        {
+                            memcpy(lastUL, lastLR, 4);
+                        }
                         if (lastUR[3] == 0)
                         {
                             memcpy(lastUR, lastLR, 4);

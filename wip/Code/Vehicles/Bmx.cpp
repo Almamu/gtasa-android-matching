@@ -1,15 +1,11 @@
-// Doesn't match yet. All 37 functions are written; 34 match.
-// - ProcessAI is 12 bytes longer: the lean-back force (lines 220-223) is computed in each branch of the model test in
-//   the original and only tail-merged by the code generator (from the add on, at line 0), where SimplifyCFG sinks ours
-//   into two selects before inlining; every spelling tried (one expression per branch, the gas factor alone, *=,
-//   operand orders) sinks the same. The original's jump table also covers status 9 (to the end of the switch), which
-//   an empty case doesn't keep.
-// - ProcessBunnyHop is 4 bytes longer: the original places the blend-out when the rider isn't the player (the
-//   else of the status test) right after the head and doesn't merge the inactive path's pAnimHop test with the
-//   disabled-controls path's; else/early-return shapes and a negated activity test didn't change ours.
-// - ProcessDrivingAnims is 4 bytes longer: block layout of the sprint/pedal blend paths (the original places the
-//   sprint blend right after its tests) and of the MTB pedal speed; the four lean/drive-by tests only keep the dot
-//   product in the condition in the order Abs(lean), leanFwd, speed, drive-by.
+// Doesn't match yet. All 37 functions are written; 36 match.
+// - ProcessAI is 12 bytes longer: the lean-back force (original lines 220-223) is computed in each branch of the model
+//   test in the original, which joins at the add (the add and what follows have line 0: the two branches stay apart
+//   in the IR until the add), where ours sinks both branches into two selects (the pre-inline SimplifyCFG sinks the
+//   fmul and the fadd, then folds the gas pedal's multiply into a select). Tried: one expression per branch, the gas
+//   factor alone, *=, operand orders, the member instead of GetGasPedal() in one branch (that keeps the original's
+//   shape until the post-inline SimplifyCFG, which sinks the load and fmul), a switch, a ternary, separate
+//   ApplyTurnForce calls per branch (bigger), Min's operands swapped; none keeps the fmul in the branches.
 #include "Bmx.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
@@ -173,7 +169,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
             CPad *pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
             CPlayerPed *pPlayerPed = (CPlayerPed *)pDriver;
 
-            float fLeanForce;
+            float fLeanForce = 0.0f;
             if (RideAnimData.m_fLeanFwd < 0.0f)
             {
                 m_vecCOM.y = pHandling->CentreOfMass.y + RideAnimData.m_fLeanFwd * pBikeHandling->fLeanBakCOMMult;
@@ -356,7 +352,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
             SetIsHandbrakeOn(true);
         }
         break;
-    case STATUS_PLAYER_REMOTE:
+    case STATUS_PLAYER_DISABLED:
         if (m_vecMoveSpeed.MagnitudeSqr() < 0.01f)
         {
             SetBrakePedal(1.0f);
@@ -373,8 +369,6 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
         nProcContFlags += 2;
         m_nBikeFlags.bWheelieForCamera = false;
         m_fControlPedaling = 0.0f;
-        break;
-    case STATUS_PLAYER_DISABLED:  // in the original's jump table (to the end of the switch); dropped from ours
         break;
     case STATUS_WRECKED:
         SetBrakePedal(0.05f);
@@ -448,6 +442,8 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
     if (pAnimHop)
     {
         m_fCrankAngle = pAnimHop->GetBlendAmount() * (PI / 2.0f) + (1.0f - pAnimHop->GetBlendAmount()) * m_fCrankAngle;
+        m_fPedalAngleL = -m_fCrankAngle;
+        m_fPedalAngleR = -m_fCrankAngle;
     }
     else
     {
@@ -492,7 +488,7 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
             }
 
             bool bJustBlendedAnim;
-            if (fPedalSpeed < fSprintSpeedMax && m_fControlPedaling > 5.0f)
+            if (m_fControlPedaling > 5.0f && fPedalSpeed < fSprintSpeedMax)
             {
                 if (pAnimSprint == NULL ||
                     (pAnimSprint->GetBlendAmount() < 1.0f && pAnimSprint->GetBlendDelta() <= 0.0f))
@@ -679,15 +675,17 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
                     m_nBikeFlags.bWheelieForCamera = true;
             }
         }
-    }
 
-    m_fPedalAngleL = m_fPedalAngleR = -m_fCrankAngle;
+        m_fPedalAngleL = -m_fCrankAngle;
+        m_fPedalAngleR = -m_fCrankAngle;
+    }
 }
 
 void CBmx::ProcessBunnyHop()
 {
-    CAnimBlendAssociation *pAnimHop =
-        pDriver ? RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_BUNNYHOP) : NULL;
+    CAnimBlendAssociation *pAnimHop = NULL;
+    if (pDriver)
+        pAnimHop = RpAnimBlendClumpGetAssociation((RpClump *)pDriver->m_pRwObject, ANIM_BIKE_BUNNYHOP);
 
     if (GetStatus() == STATUS_PLAYER && pDriver && pDriver->IsPlayer() == true)
     {
@@ -703,7 +701,7 @@ void CBmx::ProcessBunnyHop()
         }
 
         bool bPerformJump = pPad->GetBunnyHop();
-        if (bPerformJump || m_fControlJump > 0.0f)
+        if (m_fControlJump > 0.0f || bPerformJump)
         {
             CWidgetHelpText::ConditionSatisfied(32);
 

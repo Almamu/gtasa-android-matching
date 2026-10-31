@@ -1,11 +1,16 @@
 // Work in progress: 3 of 4 functions match. Left:
-// - DecodeDXTColorBlock (inline, emitted weak): 940 bytes against 874. Ours precomputes the dxtBlock + 4..7 and
+// - DecodeDXTColorBlock (inline, emitted weak): 938 bytes against 874. Ours precomputes the dxtBlock + 4..7 and
 //   pixels + pitch * k addresses before the 3/4-colour split and keeps them on the stack (frame 0x24 against 0x18);
 //   the original recomputes them in the shared OR section. Writing the OR section's rows as (pixels + pitch * k)[x]
-//   took it from 1066 to 940 (938 with the colour indices written mask-then-shift); other address forms (both sections, x first, shifts, (dxtBlock + 4)[i]) didn't help,
-//   nor if/else stores for the alpha section. The lines: colorTable[0..1] are 89-92 and 93-96 (one line per
-//   channel), the 4-colour mixes 99-106, the 3-colour mix one statement over 110-113, the alpha stores 121-139 and
-//   the ORs 142-160, one line per pixel.
+//   took it from 1066 to 940 (938 with the colour indices written mask-then-shift); other address forms (both
+//   sections, x first, shifts, (dxtBlock + 4)[i], pixels[pitch * k + x] (1058)) didn't help, nor if/else stores for
+//   the alpha section. The colours as `dxtBlock[1] * 256 + dxtBlock[0]` (columns 20, 38, 40 on lines 86, 87), the
+//   chained `colorTable[2] = colorTable[3] = ...` (one strd at 110:17) and `!doColorCompare || ...` (the `||` at
+//   column 22 on line 98) follow the line table and change nothing. The columns of the rows give the row index
+//   terms as six characters (`pixels[?????? + 0]`, line 126 and 147) and ten (`pixels[?????????? + 0]`, lines 131,
+//   136, 152, 157): not `pitch` and `pitch * 2`, which are five and nine; unconfirmed what they are.
+//   The lines: colorTable[0..1] are 89-92 and 93-96 (one line per channel), the 4-colour mixes 99-106, the
+//   3-colour mix one statement over 110-113, the alpha stores 121-139 and the ORs 142-160, one line per pixel.
 // Matched shapes: CreateUncompressedImage's DXT5 index crossing a byte is `(b >> 6) | ((next & 1) << 2)`; the XBOX
 // reader's DXT1 format is `alpha == 0 ? RGB : RGBA`.
 #include <stdlib.h>
@@ -59,13 +64,13 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
 {
     RwUInt32 colorTable[4];
 
-    RwUInt16 color1 = dxtBlock[0] | (dxtBlock[1] << 8);
-    RwUInt16 color2 = dxtBlock[2] | (dxtBlock[3] << 8);
+    RwUInt16 color1 = dxtBlock[1] * 256 + dxtBlock[0];
+    RwUInt16 color2 = dxtBlock[3] * 256 + dxtBlock[2];
 
     colorTable[0] = ((color1 >> 8) & 0xF8) | ((color1 << 5) & 0xFC00) | ((color1 << 19) & 0xF80000);
     colorTable[1] = ((color2 >> 8) & 0xF8) | ((color2 << 5) & 0xFC00) | ((color2 << 19) & 0xF80000);
 
-    if (colorTable[0] > colorTable[1] || !doColorCompare)
+    if (!doColorCompare || colorTable[0] > colorTable[1])
     {
         colorTable[2] = ((2 * ((color1 >> 8) & 0xF8) + ((color2 >> 8) & 0xF8)) / 3) |
                         (((2 * ((color1 >> 3) & 0xFC) + ((color2 >> 3) & 0xFC)) / 3) << 8) |
@@ -76,10 +81,9 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
     }
     else
     {
-        colorTable[2] = ((((color1 >> 8) & 0xF8) + ((color2 >> 8) & 0xF8)) / 2) |
-                        (((((color1 >> 3) & 0xFC) + ((color2 >> 3) & 0xFC)) / 2) << 8) |
-                        (((((color1 << 3) & 0xF8) + ((color2 << 3) & 0xF8)) / 2) << 16);
-        colorTable[3] = colorTable[2];
+        colorTable[2] = colorTable[3] = ((((color1 >> 8) & 0xF8) + ((color2 >> 8) & 0xF8)) / 2) |
+                                        (((((color1 >> 3) & 0xFC) + ((color2 >> 3) & 0xFC)) / 2) << 8) |
+                                        (((((color1 << 3) & 0xF8) + ((color2 << 3) & 0xF8)) / 2) << 16);
 
         {
             const int fullAlpha = 0xFF000000;

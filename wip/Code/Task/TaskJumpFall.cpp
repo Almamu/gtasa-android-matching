@@ -1,14 +1,18 @@
-// Draft: every function of the unit is drafted; funcdiff counts 195 of its 206 compiled functions as matching. Left:
-// - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessFall (the else-if block at
-//   source lines 443-447 is tail-duplicated differently; its columns suggest deeper nesting than the draft's),
-//   CTaskComplexInAirAndLand::ControlSubTask (ours returns a constant 0 on the null-subtask path where the original
-//   returns the loaded pointer) and CreateNextSubTask (a register swap in the move blend ratio compare),
-//   CTaskSimpleInAir::ProcessPed (same size, block layout), CTaskComplexStuckInAir::ControlSubTask (the inlined
-//   CTaskComplexJump constructor's stores are scheduled in another order; the constructor's line table confirms both
-//   members are in its init list), CTaskSimpleJump::StartLaunchAnim (one load scheduled earlier) and Launch (the jump
-//   force is a branch, not a select; the original hoists sinf), CTaskSimpleJetPack::ProcessThrust (registers);
+// Draft: every function of the unit is drafted; funcdiff counts 198 of its 206 compiled functions as matching. Left:
+// - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessFall (the original tail-duplicates
+//   the fall-anim lookups differently; the line table puts `if (!pFallingAnim)` (444) and the 0.8 test (447) at the
+//   if's depth, not in the else, and the stand-up lookups in one `if ((pAnim = ...) || (pAnim = ...))` over lines
+//   467-468; both shapes are in the draft and give the same code as before), CTaskComplexInAirAndLand::
+//   CreateNextSubTask (a register swap in the move blend ratio compare; four condition spellings give the same
+//   code), CTaskSimpleInAir::ProcessPed (same size, block layout), CTaskComplexStuckInAir::ControlSubTask (the
+//   inlined CTaskComplexJump constructor's stores are scheduled in another order; the constructor's line table
+//   confirms both members are in its init list), CTaskSimpleJetPack::ProcessThrust (registers);
 // - first drafts, close in size but not matched: CTaskSimpleClimb::ProcessPed and ScanToGrabSectorList,
 //   CTaskSimpleJetPack::ProcessControlInput.
+// CTaskSimpleJump::StartLaunchAnim matched with the RUN and WALK fallbacks as two ifs at function depth (2022, 2024:
+// the second if's branch is at column 5); Launch with fJumpUpForce initialised to the ped force and raised in an if
+// (2078-2079), and the ground-physical arm written `-fMinJumpSpeed * Sin(...) + ground.x` so both arms start with
+// the sinf call that SimplifyCFG hoists above the m_pGroundPhysical test.
 // CTaskComplexFallToDeath::CalcFall matched with the DWARF's block locals: testpt1/testpt2 and bClearAtChestHeight
 // (lines 1793-1799), then testpt3/testpt4 and bClearAtShinHeight (1807-1816) in a nested block, `testpt4 +=` on its
 // own line (1810).
@@ -405,21 +409,17 @@ void CTaskSimpleFall::ProcessFall(CPed *pPed)
             (pFallAnim->GetAnimId() == ANIM_STD_FALL_ONBACK || pFallAnim->GetAnimId() == ANIM_STD_FALL_ONFRONT))
             pFallingAnim = pFallAnim;
         else
-        {
             pFallingAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONBACK);
-            if (!pFallingAnim)
-                pFallingAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONFRONT);
+        if (!pFallingAnim)
+            pFallingAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONFRONT);
 
-            if (pFallAnim && !pFallingAnim && pFallAnim->GetCurrentTime() > pFallAnim->GetTotalTime() * 0.8f)
-            {
-                if (pFallAnim->IsFlagSet(0x800))
-                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL_ONFRONT,
-                                                 8.0f);
-                else
-                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL_ONBACK,
-                                                 8.0f);
-                return;
-            }
+        if (pFallAnim && !pFallingAnim && pFallAnim->GetCurrentTime() > pFallAnim->GetTotalTime() * 0.8f)
+        {
+            if (pFallAnim->IsFlagSet(0x800))
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL_ONFRONT, 8.0f);
+            else
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL_ONBACK, 8.0f);
+            return;
         }
 
         if (pFallingAnim && pFallingAnim->GetBlendAmount() > 0.3f && pFallingAnim->GetBlendDelta() >= 0.0f &&
@@ -433,11 +433,9 @@ void CTaskSimpleFall::ProcessFall(CPed *pPed)
     else if (pPed->m_nPedFlags.bIsStanding && !pPed->m_nPedFlags.bWasStanding &&
              (pPed->m_nPedFlags.bKnockedUpIntoAir || pPed->m_nPedFlags.bKnockedOffBike))
     {
-        CAnimBlendAssociation *pAnim =
-            RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONBACK);
-        if (!pAnim)
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONFRONT);
-        if (pAnim)
+        CAnimBlendAssociation *pAnim;
+        if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONBACK)) ||
+            (pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_FALL_ONFRONT)))
         {
             pPed->m_nPedFlags.bKnockedUpIntoAir = false;
             pAnim->SetSpeed(3.0f);
@@ -790,7 +788,7 @@ CTask *CTaskComplexInAirAndLand::ControlSubTask(CPed *pPed)
 {
     CTask *pNewSubtask = m_pSubTask;
 
-    if (pNewSubtask && !m_bIsFallingToDeath && pNewSubtask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
+    if (!m_bIsFallingToDeath && pNewSubtask && pNewSubtask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
     {
         CTaskSimpleInAir *pTaskInAir = (CTaskSimpleInAir *)m_pSubTask;
         if (!m_bDisableClimb && pTaskInAir->HasPedFoundEdge())
@@ -1424,11 +1422,9 @@ void CTaskSimpleJump::Launch(CPed *pPed)
     else
         fMinJumpSpeed = ms_fMinJumpSpeed;
 
-    float fJumpUpForce;
+    float fJumpUpForce = ms_fPedJumpForce;
     if (pPed->IsPlayer() || m_bUsePlayerLaunchForce)
         fJumpUpForce = ms_fPlayerPedJumpForce;
-    else
-        fJumpUpForce = ms_fPedJumpForce;
 
     if (pPed->GetPlayerData())
     {
@@ -1452,7 +1448,7 @@ void CTaskSimpleJump::Launch(CPed *pPed)
         if (pPed->m_pGroundPhysical)
         {
             pPed->m_vecMoveSpeed.x =
-                pPed->m_pGroundPhysical->m_vecMoveSpeed.x - fMinJumpSpeed * CMaths::Sin(pPed->m_fCurrentHeading);
+                -fMinJumpSpeed * CMaths::Sin(pPed->m_fCurrentHeading) + pPed->m_pGroundPhysical->m_vecMoveSpeed.x;
             pPed->m_vecMoveSpeed.y =
                 fMinJumpSpeed * CMaths::Cos(pPed->m_fCurrentHeading) + pPed->m_pGroundPhysical->m_vecMoveSpeed.y;
         }
@@ -1542,11 +1538,9 @@ bool CTaskSimpleJump::StartLaunchAnim(CPed *pPed)
 
     CAnimBlendAssociation *pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUNFAST);
     if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
-    {
         pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUN);
-        if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
-            pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_WALK);
-    }
+    if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
+        pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_WALK);
 
     float fAnimTime = 0.0f;
     if (pMoveAnim && pMoveAnim->GetBlendAmount() > 0.3f)
