@@ -1,21 +1,3 @@
-// Work in progress (#106): every function and case is drafted; 25 of the 26 function symbols in the compiled draft
-// match: the 15 CTheScripts searchlight/checkpoint/effect helpers, the static initializer, ProcessCommands1700To1799
-// and 8 weak copies from headers (CTaskComplexSeekEntity destructors and the like, not this unit's).
-// Left: ProcessCommands1600To1699, 9,852 bytes against 9,844; every case but three matches case by case.
-// - 1666/1668 (detach object/car): the original jump-threads GetAt's two failure edges straight to the end; ours
-//   keeps a `movs r0, #0; cmp; beq` block and merges the two cases' detach tails. The TempVec computations (lines
-//   3972-3974, before `if (pObj)` at 3978 in the line table) sit in GetAt's phi block, over JumpThreading's limit of
-//   6 instructions. Moving them inside `if (pObj)` gives the control flow (and 9,840 bytes) but contradicts the line
-//   table and still allocates the float registers differently; float locals, other GetAt forms and a single call
-//   with a bool argument don't help.
-// - 1651: the z store of vecDive merges into `stm r2!, {r0, r1, r6}` where the original has `strd` plus a later
-//   `str r6, [sp, #0x6c]` (SelectionDAG store order; no construction variant changed it).
-// Once it matches, check `make` for the unit's sections: the piece has AddScriptEffectSystem in a .text of its own.
-// script9 is the first object that defines CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>'s
-// methods, so its copies are the linked ones (`make` showed it); CreateNextSubTask and ControlSubTask match (#181's
-// dangling-dbg.value and per-branch boat-test fixes in TaskSeekEntity.h).
-// Computing TempVec before GetAt in case 1666 alone gives that case the original's control flow and the function the
-// original's size (9,844), but contradicts the line table (2026-10-31 journal).
 #include "script.h"
 #include "cheat.h"
 #include "conversations.h"
@@ -1528,7 +1510,9 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         CollectParameters(4);
         {
             const int iPedID = ScriptParams[0];
-            CVector vecDive(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], 0.0f);
+            NewX = *(float *)&ScriptParams[1];
+            NewY = *(float *)&ScriptParams[2];
+            CVector vecDive(NewX, NewY, 0.0f);
             vecDive.Normalise();
             pTask = new CTaskComplexEvasiveDiveAndGetUp(NULL, ScriptParams[3], vecDive, true);
             GivePedScriptedTask(iPedID, pTask, 1651);
@@ -1739,8 +1723,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
     case 1666:
         CollectParameters(5);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
-        TempVec.x = *(float *)&ScriptParams[1] * PI / 180.0f;
-        TempVec.y = -*(float *)&ScriptParams[2] * PI / 180.0f;
+        TempVec.x = *(float *)&ScriptParams[1];
+        TempVec.y = *(float *)&ScriptParams[2];
         TempVec.z = *(float *)&ScriptParams[3];
         if (pObj)
         {
@@ -1748,11 +1732,11 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
             {
                 if (ScriptParams[4])
                 {
-                    pObj->DettachEntityFromEntity(TempVec.x, TempVec.y, TempVec.z, true);
+                    pObj->DettachEntityFromEntity(TempVec.x * PI / 180.0f, -TempVec.y * PI / 180.0f, TempVec.z, true);
                 }
                 else
                 {
-                    pObj->DettachEntityFromEntity(TempVec.x, TempVec.y, TempVec.z, false);
+                    pObj->DettachEntityFromEntity(TempVec.x * PI / 180.0f, -TempVec.y * PI / 180.0f, TempVec.z, false);
                 }
             }
         }
@@ -1779,8 +1763,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
     case 1668:
         CollectParameters(5);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        TempVec.x = *(float *)&ScriptParams[1] * PI / 180.0f;
-        TempVec.y = -*(float *)&ScriptParams[2] * PI / 180.0f;
+        TempVec.x = *(float *)&ScriptParams[1];
+        TempVec.y = *(float *)&ScriptParams[2];
         TempVec.z = *(float *)&ScriptParams[3];
         if (pVehicle)
         {
@@ -1788,11 +1772,13 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
             {
                 if (ScriptParams[4])
                 {
-                    pVehicle->DettachEntityFromEntity(TempVec.x, TempVec.y, TempVec.z, true);
+                    pVehicle->DettachEntityFromEntity(TempVec.x * PI / 180.0f, -TempVec.y * PI / 180.0f, TempVec.z,
+                                                      true);
                 }
                 else
                 {
-                    pVehicle->DettachEntityFromEntity(TempVec.x, TempVec.y, TempVec.z, false);
+                    pVehicle->DettachEntityFromEntity(TempVec.x * PI / 180.0f, -TempVec.y * PI / 180.0f, TempVec.z,
+                                                      false);
                 }
             }
         }
