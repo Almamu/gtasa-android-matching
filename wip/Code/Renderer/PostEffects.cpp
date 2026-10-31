@@ -7,21 +7,29 @@
 //   and SpeedFX (its tail call to ImmediateModeRenderStatesReStore).
 // - Render: 3608 bytes against 3656 (idiff 0.920). The prologue, the colour clamps, the heat-haze chain (2917-2944)
 //   and the water block (2959-3026, rebuilt from its line table and DWARF locals) are the original's code. Left:
-//   1. Lines 2711-2716 (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values, after
-//      the clamps (2689-2696) and a gap with no code, at two tabs; their '=' columns are those of plain `col.red =`
-//      statements. Both the clamp's col2.blue store and 2716's survive in the same final block, so at DSE time they
-//      were in different blocks or something read col2.blue between them. Tried (no extra stores, all 3608 bytes):
-//      self-assignment (EarlyCSE removes it as a writeback right after SROA), `* prefsMultiplier`, `*= ...`,
-//      int/float MIN, MAX, MAX(MIN()), the clamp macro again, the union's col[] array either side, a RwRGBA&
-//      cast; the MAX(MIN()) float forms leave code (3728-3732). The six stores are the missing 24 bytes.
-//   2. SpeedFX (2767-2830): the fFwdSpeed path and the manual-speed else share `vmov r0, s0; blx SpeedFX` (2830,
-//      the fFwdSpeed path's vstr comes before the vmov), and the FindPlayerSpeed().Magnitude() block (2819-2823) is
-//      cold at the end, sharing only the blx. Ours schedules the vmov before the vstr, so the Magnitude path and the
-//      else share the vmov and the block stays inline (~-22 bytes net). The source variants tried (cutscene test
-//      inside or outside `if (pVehicle)`, `&&` order, separate if, the range test as ==3||..||==6) give the same
-//      bytes; the original's SpeedFXManualSpeedForThisFrame body clamps at 0 itself (PostEffects.h:428-430: a
-//      `fSpeed < 0.0f ? 0.0f : fSpeed`-like select at column 12, the store at 430), and 2800:12 is an
-//      `if (... > 1.0f)` MIN at seven tabs, but writing it so changed nothing either.
+//   1. Lines 2711-2716 (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values (the
+//      same registers as the clamps' stores), after the clamps (2689-2696) and a gap with no code. Both groups are at
+//      two tabs (2688's columns are too). Debug traces (2026-10-31 journal) show why every spelling tried dies: a
+//      right-hand side that InstCombine reduces to the field's own load is a no-op store (`X = load P; store X -> P`
+//      within 6 instructions) before GVN ever forwards the clamped value; a form InstCombine can't reduce (e.g.
+//      `(UInt8)MIN((float)col.red, 255.0f)`) is forwarded by GVN, and then the clamps' stores of col.red..col2.green
+//      survive (DSE is block-local and the clamps are still branches at DSE time) but col2.blue's is deleted (same
+//      block as 2716's) and the vmin code stays. So the original's right-hand sides only became the clamped value
+//      after GVN and their code went away after DSE (ADCE, the last SimplifyCFG/InstCombine), with a block boundary
+//      or a read between 2696 and 2716 at DSE time. Tried (no extra stores, all 3608 bytes): self-assignment,
+//      `* prefsMultiplier`, `*= ...`, int/float MIN, MAX, MAX(MIN()), MIN(MAX()), PE_CLAMP again (int and float),
+//      peid() forms, the union's col[] array either side, a RwRGBA& cast; float MIN/MAX(MIN()) forms leave code.
+//   2. SpeedFX (2767-2830): the fFwdSpeed path falls into the else's `vmov r0, s0; blx SpeedFX` (2830), the
+//      FindPlayerSpeed().Magnitude() block (2819-2823) is cold at the end, sharing only the blx (line 0: merged).
+//      The vmov keeps 2830:4, so it was never merged with code of another line: the fFwdSpeed path runs the 2830
+//      statement's own code (the same IR block or a clone), not a SpeedFX call of its own (that would merge to line
+//      0, as ours does); how the source routes it there is open. SimplifyCFG here never sinks void calls (canSinkInstructions wants one use), so the sharing is
+//      all machine-level. Ours shares one blx between the three paths and the vmov between Magnitude and else (~-22
+//      bytes). The fFwdSpeed clamp is now the DWARF's shape (fFwdSpeed's location list has the const 1.0f of an
+//      `if (fFwdSpeed > 1.0f) fFwdSpeed = 1.0f;`, SpeedFXManualSpeedForThisFrame clamps at 0 in PostEffects.h, no
+//      CMaths inlines); same bytes. Source variants tried (cutscene test inside or outside `if (pVehicle)`, `&&`
+//      order either way, separate if, braces, `bUseSpeedFX && pVehicle`, the range test as ==3||..||==6) give the
+//      same bytes.
 //   The DWARF has prefsMultiplier as const 1.0f for the whole function, and line 2688 reads
 //   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
 // - MobileRender: 3268 against 3292 (idiff 0.947); the same clamps and re-stores, otherwise a first draft.
@@ -667,8 +675,10 @@ void CPostEffects::Render()
                         float fFwdSpeed = DotProduct(pCar->m_vecMoveSpeed, pCar->GetMatrix().GetForward());
                         if (fFwdSpeed > 0.2f)
                         {
-                            SpeedFXManualSpeedForThisFrame(
-                                CMaths::Max(CMaths::Min(fFwdSpeed * 2.0f * (pCar->GetGasPedal() + 1.0f), 1.0f), 0.0f));
+                            fFwdSpeed = fFwdSpeed * 2.0f * (pCar->GetGasPedal() + 1.0f);
+                            if (fFwdSpeed > 1.0f)
+                                fFwdSpeed = 1.0f;
+                            SpeedFXManualSpeedForThisFrame(fFwdSpeed);
                             SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
                             bUseSpeedFX = false;
                         }
