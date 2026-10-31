@@ -43,7 +43,7 @@ public:
     void SetOriginalFrequency(UInt32 frequency);
     virtual void SetFrequencyScalingFactor(float fScalingFactor);
     UInt32 GetFlags();
-    void SetFlags(UInt32 dwFlags);
+    void SetFlags(UInt32 dwFlags) { m_dwFlags = dwFlags; }
 
 protected:
     void UpdateStatus();

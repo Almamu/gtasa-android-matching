@@ -53,7 +53,7 @@ public:
     void SetBufferVolume(OALSource *oalSource, float volume);
     void Enable();
     void Disable();
-    void SetSmoothFadeLimit(int nSmoothFades);
+    void SetSmoothFadeLimit(int nSmoothFades) { m_nSmoothFades = nSmoothFades; }
     uint64 GetTimeInMilliseconds();
 
 private:
