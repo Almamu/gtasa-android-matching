@@ -2,13 +2,20 @@
 // an if/else, lines 2272-2277, not a ternary; see the note at its condition). Left:
 // - DrawControllerBound (1944 bytes, the original 1948): only the row-Y induction variable left. LSR bases it on
 //   StartingYPos (TopBox = sxth(r5 + 1), CurrentYPos from r5); the original bases it on StartingYPos + 1
-//   (TopBox = sxth r5, CurrentYPos from r5 - 1), and the register allocation follows. Tried: TopBox/CurrentYPos
-//   operand orders and casts (SCEV-identical, no change), the NewLineSize switch shapes, IR-level reassociation.
+//   (TopBox = sxth r5, CurrentYPos from r5 - 1), and the register allocation follows. The cause is the order of
+//   OptionProcessing's phi's use list, nothing else in the IR: in our optimised IR (-S -emit-llvm
+//   -Xclang -emit-llvm-uselists) the TopBox mul is its last use, after the latch's OptionProcessing + 1; a
+//   uselistorder that puts the mul before the add (compiled with -Xclang -disable-llvm-passes) matches 1948/1948.
+//   Traced with -mllvm -opt-bisect-limit=N: Reassociate always relinks the mul (canonicalizeOperands swaps it, the
+//   rewrite swaps it back), LoopRotate's SSAUpdater reverses the whole list, and removing the latch's merge phi
+//   relinks the add. Tried without a change: every TopBox operand order, parenthesisation and cast, the latch
+//   duplicated before a continue, == operand orders, a default in the outer switch, for/while forms.
 //   The FET_EIG test is a stand-in: the original's -2 path reaches it and the rest of the != -1 branch skips it;
 //   the (== -1 || == -2) condition gives that CFG, as does ending the else branch with the latch and a continue
 //   followed by a plain if (OptionProcessing == ListSelection), which fits the line table's column better.
 //   From the DWARF: the loop counter is OptionProcessing and the action OptionToDisplay (names swapped from what
-//   they hold), the loop is a while (line 1069's column), FEC_QUE goes through NoOptionSetText, TimeForFlash = 1500.
+//   they hold), the loop is a while (line 1069's column), FEC_QUE goes through NoOptionSetText, TimeForFlash = 1500;
+//   the line table's columns put ListSelection first in TopBox's test (1184:7, && at 1184:41).
 #include "Frontend.h"
 #include "Menus.h"
 #include "../Audio/AudioEngine.h"
@@ -736,6 +743,8 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
 
         CurrentYPos += NewLineSize;
     }
+
+    GxtChar *ErrText;  // from the DWARF (line 992, no location): its use isn't in the code
 }
 
 void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen)
@@ -1046,7 +1055,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         Int32 textcolour;
 
-        if (OptionProcessing == ListSelection && !bOppositeScreen)
+        if (ListSelection == OptionProcessing && !bOppositeScreen)
         {
             Int16 TopBox = StartingYPos + OptionProcessing * NewLineSize + 1;
 
@@ -1309,6 +1318,7 @@ bool8 CMenuManager::CheckHover(Int32 bleft, Int32 bright, Int32 btop, Int32 bbot
 
 void CMenuManager::CentreMousePointer()
 {
+    RwV2d CenterOfScreen;  // from the DWARF (no location): the body isn't in the Android build
 }
 
 void CMenuManager::SaveSettings()
@@ -1917,6 +1927,9 @@ bool8 CMenuManager::CheckRedefineControlInput()
                 if (m_DeleteAllBoundControls)
                 {
                     AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+
+                    int ArraytoClear = 0;  // from the DWARF (line 2289, constant 0): its use isn't in the code
+
                     CanBeDefined = false;
                     m_DeleteAllNextDefine = true;
                     m_DeleteAllBoundControls = false;
