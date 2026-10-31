@@ -1,14 +1,3 @@
-// Doesn't match yet: 48 of 50 functions match (with the static initializer). Left:
-// - SetupMapEntityVisibility: 772 against 856 bytes, the draft's control flow is wrong. From the line table and
-//   registers: pRwObject is pModelInfo->GetRwObject() (BaseModelInfo.h inline at line 1498), not the entity's;
-//   lodDistUnscaled (line 1519) is the CMaths::Min of the unscaled LOD distance and lodDist, and line 1520 tests and
-//   divides that; line 1531 reads `if(pRwObject == NULL && pLod->GetNumLodChildren() > 1)` (the `&&` at column 23),
-//   line 1534 `if(dist + fadeDist - fadeDist < lodDist)` (operators at 11 and 22); line 1543 starts
-//   `if(pRwObject && dist + fadeDist - X < lodDist)` where X is the first 22 * GetFadeDistMult() (s0), not the
-//   fadeDist line 1521 changed. A flag (r10, no DWARF local) is 1 on the pLod-with-model path and the far-distance
-//   path and 0 otherwise, and line 1639 tests `(dist - fadeDist < lodDist) & flag`; line 1605 returns
-//   ENTITY_INVISIBLE when flag bit 0x80000 of the entity is set. Not finished.
-// - ScanSectorList: 1292 against 1180 bytes; control flow still differs (decoded from the listing, not finished).
 #include "Renderer.h"
 #include "Camera.h"
 #include "Clock.h"
@@ -80,10 +69,10 @@ int32 CRenderer::ms_nNoOfVisibleEntities;
 int32 CRenderer::ms_nNoOfVisibleLods;
 int32 CRenderer::ms_nNoOfInVisibleEntities;
 int32 CRenderer::ms_nNoOfVisibleSuperLods;
-u_native CRenderer::ms_aVisibleEntityPtrs[1000];
-u_native CRenderer::ms_aVisibleLodPtrs[1000];
-u_native CRenderer::ms_aVisibleSuperLodPtrs[50];
-u_native CRenderer::ms_aInVisibleEntityPtrs[150];
+u_native CRenderer::ms_aVisibleEntityPtrs[1000] __attribute__((aligned(64)));
+u_native CRenderer::ms_aVisibleLodPtrs[1000] __attribute__((aligned(64)));
+u_native CRenderer::ms_aVisibleSuperLodPtrs[50] __attribute__((aligned(64)));
+u_native CRenderer::ms_aInVisibleEntityPtrs[150] __attribute__((aligned(64)));
 bool CRenderer::m_loadingPriority;
 bool CRenderer::ms_bInTheSky;
 CEntity *CRenderer::m_pFirstPersonVehicle;
@@ -782,14 +771,19 @@ void CRenderer::AddEntityToRenderList(CEntity *pEntity, float dist)
     }
 }
 
+// The fade distance is a macro: line 1500's multiply and load share the initialiser's column (19), and lines
+// 1534/1543/1639 subtract the unchanged 22 * GetFadeDistMult() where fadeDist may have changed (the name is ours; line
+// 1639's `<` at column 41 says it is 15 characters long).
+#define LOD_FADE_LENGTH (22.0f * GetFadeDistMult())
+
 inline CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity, CBaseModelInfo *pModelInfo,
                                                                       float dist, bool doStream)
 {
-    RwObject *pRwObject = pEntity->GetRwObject();
+    RwObject *pRwObject = pModelInfo->GetRwObject();
     CEntity *pLod = pEntity->GetLod();
-    float fadeDist = 22.0f * GetFadeDistMult();
+    float fadeDist = LOD_FADE_LENGTH;
     float lodDist =
-        CMaths::Min(ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius(), pModelInfo->GetLodDistance());
+        CMaths::Min(pModelInfo->GetLodDistance(), ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius());
 
     if (!pEntity->m_nFlags.bTunnelTransition)
     {
@@ -801,40 +795,66 @@ inline CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *p
 
     if (pLod == NULL)
     {
-        float lodDistUnscaled = pModelInfo->GetLodDistanceUnscaled();
-        lodDist = CMaths::Min(ms_fFarClipPlane + pModelInfo->GetColModel().GetBoundRadius(), lodDistUnscaled);
+        float lodDistUnscaled = CMaths::Min(pModelInfo->GetLodDistanceUnscaled(), lodDist);
         if (lodDistUnscaled > 150.0f)
-            fadeDist = lodDistUnscaled / 15.0f + 10.0f;
+            fadeDist = (lodDistUnscaled / 15.0f) + 10.0f;
         if (pEntity->m_nFlags.bIsBIGBuilding)
             lodDist *= ms_lowLodDistScale;
     }
 
-    if (pRwObject == NULL)
+    if (pRwObject == NULL && pLod && pLod->GetNumLodChildren() > 1)
     {
-        if (pLod && pLod->GetNumLodChildren() > 1 && dist + 20.0f - fadeDist < lodDist)
+        if (dist + fadeDist - LOD_FADE_LENGTH < lodDist)
         {
             AddToLodRenderList(pEntity, dist);
             return ENTITY_STREAM_MODEL;
         }
     }
 
-    if (pRwObject == NULL)
+    if (pRwObject && dist + fadeDist - LOD_FADE_LENGTH < lodDist)
     {
-        if (dist - fadeDist < lodDist && pLod)
+        if (pEntity->GetRwObject() == NULL)
+            pEntity->CreateRwObject();
+        if (pEntity->GetRwObject() == NULL || !pEntity->m_nFlags.bIsVisible)
+            return ENTITY_INVISIBLE;
+        if (pEntity->GetIsOnScreen() && !pEntity->IsEntityOccluded())
         {
-            if (pEntity->GetRwObject() == NULL)
-                pEntity->CreateRwObject();
-            if (pEntity->GetRwObject() == NULL)
-                return ENTITY_INVISIBLE;
-            if (!pEntity->m_nFlags.bIsVisible)
-                return ENTITY_INVISIBLE;
-            if (!pEntity->GetIsOnScreen() || pEntity->IsEntityOccluded())
+            if (pModelInfo->GetAlpha() != 255)
+                pEntity->m_nFlags.bDistanceFade = true;
+            else
+                pEntity->m_nFlags.bDistanceFade = false;
+            if (pLod)
             {
-                if (!pModelInfo->GetHasBeenPreRendered())
-                    pModelInfo->SetAlpha(255);
-                pModelInfo->SetHasBeenPreRendered(false);
-                return ENTITY_INVISIBLE;
+                if (pModelInfo->GetAlpha() == 255)
+                    pLod->AddLodChildRendered();
+                if (pLod->GetNumLodChildren() > 1)
+                {
+                    AddToLodRenderList(pEntity, dist);
+                    return ENTITY_INVISIBLE;
+                }
             }
+            return ENTITY_VISIBLE;
+        }
+        else
+        {
+            if (!pModelInfo->GetHasBeenPreRendered())
+                pModelInfo->SetAlpha(255);
+            pModelInfo->SetHasBeenPreRendered(false);
+            return ENTITY_OFFSCREEN;
+        }
+    }
+
+    if (pEntity->m_nFlags.bDontStream)
+        return ENTITY_INVISIBLE;
+
+    if (pRwObject && dist - LOD_FADE_LENGTH < lodDist)
+    {
+        if (pEntity->GetRwObject() == NULL)
+            pEntity->CreateRwObject();
+        if (pEntity->GetRwObject() == NULL || !pEntity->m_nFlags.bIsVisible)
+            return ENTITY_INVISIBLE;
+        else if (pEntity->GetIsOnScreen() && !pEntity->IsEntityOccluded())
+        {
             pEntity->m_nFlags.bDistanceFade = true;
             if (pEntity->GetLod() && pEntity->GetLod()->GetNumLodChildren() > 1)
             {
@@ -844,42 +864,20 @@ inline CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *p
             AddEntityToRenderList(pEntity, dist);
             return ENTITY_INVISIBLE;
         }
-        if (dist - fadeDist - 10.0f < lodDist && doStream && pEntity->m_nFlags.bIsVisible)
-        {
-            if (pEntity->GetRwObject() == NULL)
-            {
-                pEntity->CreateRwObject();
-                return ENTITY_STREAM_MODEL;
-            }
-        }
-        return ENTITY_INVISIBLE;
-    }
-
-    if (dist + fadeDist - fadeDist < lodDist)
-    {
-        if (pEntity->GetRwObject() == NULL)
-            pEntity->CreateRwObject();
-        if (pEntity->GetRwObject() == NULL || !pEntity->m_nFlags.bIsVisible)
-            return ENTITY_INVISIBLE;
-        if (!pEntity->GetIsOnScreen() || pEntity->IsEntityOccluded())
+        else
         {
             if (!pModelInfo->GetHasBeenPreRendered())
                 pModelInfo->SetAlpha(255);
             pModelInfo->SetHasBeenPreRendered(false);
-            return ENTITY_OFFSCREEN;
+            return ENTITY_INVISIBLE;
         }
-        pEntity->m_nFlags.bDistanceFade = pModelInfo->GetAlpha() != 255;
-        if (pLod)
-        {
-            if (pModelInfo->GetAlpha() == 255)
-                pLod->AddLodChildRendered();
-            if (pLod->GetNumLodChildren() > 1)
-            {
-                AddToLodRenderList(pEntity, dist);
-                return ENTITY_INVISIBLE;
-            }
-        }
-        return ENTITY_VISIBLE;
+    }
+
+    if (dist - (LOD_FADE_LENGTH + (LOD_FADE_LENGTH + 10.0f)) < lodDist && doStream && pEntity->m_nFlags.bIsVisible)
+    {
+        if (pEntity->GetRwObject() == NULL)
+            pEntity->CreateRwObject();
+        return ENTITY_STREAM_MODEL;
     }
 
     return ENTITY_INVISIBLE;
@@ -1123,74 +1121,75 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
     ConstructPtrList(BlockX, BlockY);
 
     CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
-    for (i = 0; i < 5; i++)
+    i = 5;
+    while (i--)
     {
-        if (ppPtrListArray[i] == NULL)
-            continue;
-        pNode = ppPtrListArray[i]->GetHeadPtr();
-        while (pNode)
+        if (*ppPtrListArray != NULL)
         {
-            CEntity *pEntity = (CEntity *)pNode->GetPtr();
-            pNode = pNode->GetNextPtr();
-
-            if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
-                continue;
-            pEntity->SetScanCode(CWorld::GetCurrentScanCode());
-            pEntity->m_nFlags.bOffscreen = false;
-
-            visState = SetupEntityVisibility(pEntity, distance);
-            switch (visState)
+            pNode = (*ppPtrListArray)->GetHeadPtr();
+            while (pNode)
             {
-            case ENTITY_INVISIBLE:
-                if (CGlass::IsObjectGlass(pEntity))
+                CEntity *pEntity = (CEntity *)pNode->GetPtr();
+                pNode = pNode->GetNextPtr();
+
+                if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
+                    continue;
+                pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+                pEntity->m_nFlags.bOffscreen = false;
+
+                visState = SetupEntityVisibility(pEntity, distance);
+                switch (visState)
                 {
-                    float DistNotVisible;
-                    pEntity->m_nFlags.bOffscreen = true;
-                    if (!pEntity->m_nFlags.bHasPreRenderEffects)
-                        break;
-                    DiffX = ms_vecCameraPosition.x - pEntity->GetPosition().x;
-                    DistNotVisible = 30.0f;
-                    if (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
-                        DistNotVisible = 200.0f;
-                    if (DiffX > -DistNotVisible && DiffX < DistNotVisible)
+                case ENTITY_STREAM_MODEL:
+                    if (!CStreaming::IsStreamingDisabled() && pEntity->GetIsOnScreen() && !ms_bInTheSky)
                     {
-                        DiffY = ms_vecCameraPosition.y - pEntity->GetPosition().y;
-                        if (DiffY > -DistNotVisible && DiffY < DistNotVisible)
+                        bool bPriorityEntity = false;
+                        if (CStreaming::HasModelLoaded(pEntity->GetModelIndex()))
+                            bPriorityEntity = bPrioritySector;
+                        else
                         {
-                            if (ms_nNoOfInVisibleEntities < 149)
+                            if (pEntity->IsEntityOccluded() == false && bPrioritySector)
+                                bPriorityEntity = true;
+                            if (bPriorityEntity)
+                                m_loadingPriority = true;
+                        }
+                        if (bPriorityEntity || !m_loadingPriority || CStreaming::GetNumberModelsRequested() <= 0)
+                            CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                    }
+                    break;
+                case ENTITY_VISIBLE:
+                    AddEntityToRenderList(pEntity, distance);
+                    break;
+                case ENTITY_INVISIBLE:
+                    if (!CGlass::IsObjectGlass(pEntity))
+                        break;
+                case ENTITY_OFFSCREEN:
+                    pEntity->m_nFlags.bOffscreen = true;
+                    if (pEntity->m_nFlags.bHasPreRenderEffects)
+                    {
+                        float DistNotVisible;
+                        DiffX = ms_vecCameraPosition.x - pEntity->GetPosition().x;
+                        DistNotVisible = 30.0f;
+                        if (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
+                            DistNotVisible = 200.0f;
+                        if (DiffX > -DistNotVisible && DiffX < DistNotVisible)
+                        {
+                            DiffY = ms_vecCameraPosition.y - pEntity->GetPosition().y;
+                            if (DiffY > -DistNotVisible && DiffY < DistNotVisible)
                             {
-                                ms_aInVisibleEntityPtrs[ms_nNoOfInVisibleEntities] = (u_native)pEntity;
-                                ms_nNoOfInVisibleEntities++;
+                                if (ms_nNoOfInVisibleEntities < 149)
+                                {
+                                    ms_aInVisibleEntityPtrs[ms_nNoOfInVisibleEntities] = (u_native)pEntity;
+                                    ms_nNoOfInVisibleEntities++;
+                                }
                             }
                         }
                     }
+                    break;
                 }
-                break;
-            case ENTITY_VISIBLE:
-                AddEntityToRenderList(pEntity, distance);
-                break;
-            case ENTITY_OFFSCREEN:
-                if (CGlass::IsObjectGlass(pEntity))
-                {
-                }
-                break;
-            case ENTITY_STREAM_MODEL:
-                if (!CStreaming::IsStreamingDisabled() && pEntity->GetIsOnScreen() && !ms_bInTheSky)
-                {
-                    bool bPriorityEntity = false;
-                    if (CStreaming::HasModelLoaded(pEntity->GetModelIndex()))
-                        bPriorityEntity = bPrioritySector;
-                    else if (!pEntity->IsEntityOccluded() && bPrioritySector)
-                    {
-                        m_loadingPriority = true;
-                        bPriorityEntity = true;
-                    }
-                    if (bPriorityEntity || !m_loadingPriority || CStreaming::GetNumberModelsRequested() <= 0)
-                        CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
-                }
-                break;
             }
         }
+        ppPtrListArray++;
     }
 }
 
