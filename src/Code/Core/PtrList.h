@@ -152,30 +152,36 @@ inline void CPtrNodeDoubleLink::Remove(CPtrListDoubleLink &list)
         ((CPtrNodeDoubleLink *)m_pNext)->m_pPrevious = m_pPrevious;
 }
 
+// Both lists' copies record pNode at the body's top level (pNode then pPrev, PtrList.h:136-137 and 185), a loop at
+// 189 and an inlined GetPtr (CEntity::Remove, CEntity::DeleteRwObject)
 inline void CPtrListSingleLink::Remove(void *pPtr)
 {
+    CPtrNodeSingleLink *pNode = GetHeadPtr();
     CPtrNodeSingleLink *pPrev = NULL;
-    for (CPtrNodeSingleLink *pNode = GetHeadPtr(); pNode; pNode = (CPtrNodeSingleLink *)pNode->m_pNext)
+    while (pNode)
     {
-        if (pNode->m_pVoid == pPtr)
+        if (pNode->GetPtr() == pPtr)
         {
             pNode->Remove(*this, pPrev);
             delete pNode;
             return;
         }
         pPrev = pNode;
+        pNode = (CPtrNodeSingleLink *)pNode->m_pNext;
     }
 }
 
 inline void CPtrListDoubleLink::Remove(void *pPtr)
 {
-    for (CPtrNodeDoubleLink *pNode = GetHeadPtr(); pNode; pNode = (CPtrNodeDoubleLink *)pNode->m_pNext)
+    CPtrNodeDoubleLink *pNode = GetHeadPtr();
+    while (pNode)
     {
-        if (pNode->m_pVoid == pPtr)
+        if (pNode->GetPtr() == pPtr)
         {
             pNode->Remove(*this);
             delete pNode;
             return;
         }
+        pNode = (CPtrNodeDoubleLink *)pNode->m_pNext;
     }
 }

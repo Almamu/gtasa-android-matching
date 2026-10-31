@@ -798,7 +798,7 @@ public:
     bool IsInHearingRange(const CVector &vTarget) const;
     bool IsInSeeingRange(const CVector &vTarget) const;
     bool IsInSeeingRange(CEntity *entity) const;
-    float GetSenseRange() const { return CMaths::Max(m_fHearingRange, m_fSeeingRange); }
+    float GetSenseRange() const { return MAX(m_fHearingRange, m_fSeeingRange); }  // no CMaths::Max in its copies
     float CanSeeEntityWithLights(const CEntity *pTargetEnt, bool bHasSeenEnt) const;
     void SetInformRespectedFriends(const float f, const int N)
     {

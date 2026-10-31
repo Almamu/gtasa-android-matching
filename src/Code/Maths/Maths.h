@@ -31,7 +31,8 @@ public:
     static float Sqr(float f) { return f * f; }
     static float Sqrt(float f) { return sqrtf(f); }
     static float RecipSqrt(float f) { return RecipSqrt(1.0f, f); }
-    static float RecipSqrt(float n, float d) { return n / Sqrt(d); }
+    // sqrtf, not Sqrt: the original's copies record no CMaths::Sqrt in it (CVector::Normalise: Maths.h:191 only)
+    static float RecipSqrt(float n, float d) { return n / sqrtf(d); }
     static float Pow(float x, float y) { return powf(x, y); }
     static float Log10(float x) { return log10f(x); }
     static float Ceil(float f) { return ceilf(f); }
