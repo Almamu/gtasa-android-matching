@@ -63,7 +63,7 @@ jobs:
           path: |
             build/thirdparty/*.tar.gz
             build/thirdparty/ndk-r15c-windows
-          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh') }}
+          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh', 'thirdparty/ndk-r15c-windows/llvm.sha256') }}
 
       # before the original and the secrets are anywhere on the runner. The header dependency files are Makefile
       # fragments written from the pull request's sources: removed, so nothing of it is read by make from here on

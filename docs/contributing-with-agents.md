@@ -11,7 +11,9 @@ The repository is private: the maintainer invites contributors (ask for access f
 
 1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
    own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).
-2. `tools/fetch-thirdparty.sh`: zlib, libjpeg and the Windows NDK's `libgcc.a` the relink needs.
+2. `tools/fetch-thirdparty.sh`: zlib, libjpeg, the Windows NDK's `libgcc.a` the relink needs and its `clang.exe`,
+   the compiler `tools/cc.sh` runs under wine (the shell has wine; [toolchain.md](toolchain.md#the-windows-host)).
+   Wine needs Unix sockets, which Claude Code's Bash sandbox blocks: let the agent run builds outside it.
 3. `direnv exec . make` must print `build/libGTASA.so: identical to the original`. The first build splits the original
    into its objects (a few minutes); later ones only rebuild what changed.
 4. Read [CLAUDE.md](../CLAUDE.md): it's what the agent reads first too (environment, tools, gotchas, decisions).

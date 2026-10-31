@@ -63,4 +63,19 @@ if [[ ! -f $libgcc ]]; then
   mv "$libgcc.tmp" "$libgcc"
 fi
 echo "749c8afaa67b31a307b52d54ca1f16e1d156163a663c4c96cfdcbc685a7b03e2  $libgcc" | sha256sum -c --quiet
+# The original's compiler: the Windows NDK's clang.exe, which tools/cc.sh runs under wine (docs/toolchain.md), with
+# the DLL it needs and its builtin headers, in the NDK's layout (toolchains/llvm/prebuilt/windows-x86_64, ~62 MB of
+# the archive). Every file's sha256 is in thirdparty/ndk-r15c-windows/llvm.sha256
+llvm=$dest/ndk-r15c-windows/llvm
+sums=$PWD/thirdparty/ndk-r15c-windows/llvm.sha256
+if ! (cd "$llvm" 2>/dev/null && sha256sum -c --quiet "$sums" >/dev/null 2>&1); then
+  ndk=https://dl.google.com/android/repository/android-ndk-r15c-windows-x86_64.zip
+  win=android-ndk-r15c/toolchains/llvm/prebuilt/windows-x86_64
+  rm -rf "$llvm" "$llvm.tmp"
+  python3 tools/zipmember.py "$ndk" --tree "$win/lib64/clang/5.0.300080/include" "$llvm.tmp/lib64/clang/5.0.300080/include"
+  mkdir -p "$llvm.tmp/bin"
+  for f in clang.exe libwinpthread-1.dll; do python3 tools/zipmember.py "$ndk" "$win/bin/$f" "$llvm.tmp/bin/$f"; done
+  mv "$llvm.tmp" "$llvm"
+fi
+(cd "$llvm" && sha256sum -c --quiet "$sums")
 echo "sources in $dest"

@@ -59,7 +59,8 @@ def compile_one(out, obj, rule):
         o = os.path.join(out, tag, obj)
         os.makedirs(os.path.dirname(o), exist_ok=True)
         for attempt in range(2):  # wine occasionally fails a compile; retry once (the log keeps both)
-            p = subprocess.run(["bash", cc, *opts, src, o, *extra], cwd=ROOT, capture_output=True, text=True)
+            p = subprocess.run(["bash", cc, *opts, src, o, *extra], cwd=ROOT, capture_output=True, text=True,
+                               env={**os.environ, "GTASA_CLANG": "linux"})  # tools/cc.sh: ndk-clang
             with open(o + ".log", "a") as log:
                 log.write(f"--- attempt {attempt + 1}: exit {p.returncode}\n{p.stderr}")
             if not p.returncode:

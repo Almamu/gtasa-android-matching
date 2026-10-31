@@ -10,13 +10,13 @@ argument and not others (InstCombine's `isKnownNonNullFromDominatingCondition` l
 SimplifyCFG sinks different returns (`CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask`, 444 bytes against
 the original's 660).
 
-**Try:** compile the unit with the original's host compiler, the Windows NDK r15c `clang.exe` under wine
-(`experiments/wine-clang/wcc.sh`, same arguments as `tools/cc.sh`), before reshaping the source; `bisect.sh` there
+**Try:** `tools/cc.sh` compiles with the original's host compiler, the Windows NDK r15c `clang.exe` under wine,
+since 2026-10-31, so this shouldn't show up any more unless a unit is compiled with `GTASA_CLANG=linux` (the Linux
+`ndk-clang`). To tell a host difference from a source one, compare the two: `experiments/wine-clang/bisect.sh`
 finds the first pass where the two compilers' IR or use-list orders part. Equal elements go through a different
 unstable sort on each host: `qsort` (LLVM's `array_pod_sort`: glibc's is stable, Windows' isn't; `UpdateWheelMatrix`,
 which an MSVC-CRT-style `qsort` preloaded into `ndk-clang`, `experiments/host-qsort/msqsort.c`, also fixes; only
 16-byte elements matter there, probably instcombine's `SliceUpIllegalIntegerPHI` records) and, probably, `std::sort`
 (libc++ against mingw's libstdc++ 4.8, inlined into each binary so no preload helps; SROA's alloca slices in
 `CreateFirstSubTask`, which `clang.exe` builds at the original's size). Measured over every `src/` and `wip/` unit
-(2026-10-31), only these two units differ between the compilers; neither tool is in `tools/cc.sh` (a decision for
-the maintainer, `docs/toolchain.md#the-windows-host`).
+(2026-10-31), only these two units differ between the compilers (`docs/toolchain.md#the-windows-host`).
