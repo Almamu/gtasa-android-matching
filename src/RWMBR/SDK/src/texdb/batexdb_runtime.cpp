@@ -1,17 +1,3 @@
-// Not matching yet: 36 of 43 functions match (built with the src/ batexdb.h, RQTexture.h and RenderQueue.h).
-// - TextureDatabaseRuntime::DeleteTextures: 8 bytes short. The line table puts `deleted += deletedAmt` (974) before
-//   the S_Inactive store (975), which keeps the two status stores in separate blocks as in the original; what's
-//   left is the loop: the original checks `toDelete && deletionQueue.n()` in one if-converted entry block and
-//   duplicates the n() check into both latches, ours keeps n() in a header block the S_Inactive latch jumps back to
-//   (tried int deleted, a break on !n(), Remove(numEntries - 1), a continue in the if).
-// - TextureDatabaseRuntime::UpdateStreaming: 180 bytes long; clang inlines DeleteTextures into it, the original
-//   calls it (it does inline it into the destructor). Probably follows from the DeleteTextures difference.
-// - ~TextureDatabaseRuntime (D1/D2): 8 bytes short, inlines DeleteTextures (the same difference).
-// - TextureDatabaseRuntime::SortEntries: 68 bytes short; register allocation from the prologue, and
-//   newDataOffsets.AddZeroed's realloc laid out in line where the original puts it after the copies.
-// - TextureDatabaseRuntime::LoadFullTexture: same size; this and entryIndex swap sb/sl (rasExt is now declared where
-//   it's set, line 703 in the DWARF, which changed nothing).
-// - TextureDatabaseRuntime::Load: 8 bytes long, from its first instructions.
 #include "batexdb.h"
 #include "../../../../Code/FrontEnd/loadingscreen.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSTime.h"
@@ -294,7 +280,15 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
         OS_FileRead(streamFile, &size, 4);
         OS_FileRead(streamFile, &rleToken, 4);
 
-        if (rleToken)
+        if (!rleToken)
+        {
+            int mallocSize = (cont.dataSize + 3) & ~3;
+
+            cont.data = malloc(mallocSize);
+            memset(cont.data, 0, mallocSize);
+            OS_FileRead(streamFile, cont.data, cont.dataSize);
+        }
+        else
         {
             void *srcData = malloc(size - 4);
 
@@ -311,28 +305,20 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
                           cont.listing.GetRLESegSize(), rleToken);
             free(srcData);
         }
-        else
-        {
-            int mallocSize = (cont.dataSize + 3) & ~3;
-
-            cont.data = malloc(mallocSize);
-            memset(cont.data, 0, mallocSize);
-            OS_FileRead(streamFile, cont.data, cont.dataSize);
-        }
 
         if (cont.listing.hasMipChain && RQHasCap(RQC_LowMemory) && cont.listing.width > 4 &&
             categories[entries[entryIndex].category].onFootPriority != 10 && entries[entryIndex].format != F_RUNTIME)
         {
-            TextureListingContainer droppedMip = cont;
-
+            TextureListingContainer droppedMip;
+            memcpy(&droppedMip, &cont, sizeof(TextureListingContainer));
             droppedMip.ownsData = false;
-            droppedMip.listing.width = cont.listing.width / 2;
-            droppedMip.listing.height = cont.listing.height / 2;
+
+            droppedMip.listing.width /= 2;
+            droppedMip.listing.height /= 2;
 
             unsigned int newSize = droppedMip.listing.GetTotalSize();
-
-            droppedMip.dataSize = newSize;
             droppedMip.data = (RwUInt8 *)droppedMip.data + cont.dataSize - newSize;
+            droppedMip.dataSize = newSize;
 
             entries[entryIndex].LoadInstance(droppedMip);
         }
@@ -386,21 +372,21 @@ void TextureDatabaseRuntime::StreamFullTexture(unsigned int entryIndex)
 void TextureDatabaseRuntime::UpdateStreaming(float deltaTime, bool flush)
 {
     static int texelOverrun;
-    int texelsToStream = texelOverrun + (int)(GetTexelsPerSecond() * deltaTime);
+    int texelsToStream = (int)(GetTexelsPerSecond() * deltaTime) + texelOverrun;
 
-    if (storedTexels > GetMaxStorage() || flush)
+    if ((int)storedTexels > GetMaxStorage() || flush)
     {
         int desiredAmt = storedTexels - GetMaxStorage();
 
         if (texelsToStream > 0)
             desiredAmt += texelsToStream * 2;
 
-        for (int i = loaded.n() - 1; i >= 0 && (desiredAmt > 0 || flush); i--)
+        for (int i = loaded.n() - 1; i >= 0 && (flush || desiredAmt > 0); i--)
         {
             unsigned int deleted = loaded[i]->DeleteTextures(flush ? GetMaxStorage() : desiredAmt);
 
-            desiredAmt -= deleted;
             storedTexels -= deleted;
+            desiredAmt -= deleted;
         }
     }
 
@@ -409,13 +395,13 @@ void TextureDatabaseRuntime::UpdateStreaming(float deltaTime, bool flush)
 
     for (unsigned int priority = 0; priority < 3; priority++)
     {
-        for (int i = loaded.n() - 1; i >= 0 && (texelsToStream > 0 || flush); i--)
+        for (int i = loaded.n() - 1; i >= 0 && (flush || texelsToStream > 0); i--)
         {
             unsigned int streamed =
                 loaded[i]->UpdateTextureStreaming(flush ? GetMaxStorage() : texelsToStream, priority);
 
-            texelsToStream -= streamed;
             storedTexels += streamed;
+            texelsToStream -= streamed;
         }
     }
 
@@ -487,7 +473,7 @@ unsigned int TextureDatabaseRuntime::DeleteTextures(unsigned int toDelete)
 {
     unsigned int deleted = 0;
 
-    while (deleted < toDelete && deletionQueue.n())
+    while (deletionQueue.n() && deleted < toDelete)
     {
         unsigned int index = deletionQueue.Last();
 
@@ -712,21 +698,21 @@ void TextureDatabaseRuntime::SortEntries(bool justEntries)
 
     for (unsigned int i = 0; i < sortedArray.n(); i++)
     {
-        newEntries[i] = entries[sortedArray[i].index];
+        memcpy(&newEntries[i], &entries[sortedArray[i].index], sizeof(TextureDatabaseEntry));
 
         if (!justEntries)
         {
-            newThumbs[i] = thumbs[loadedFormat][sortedArray[i].index];
-            newDataOffsets[i] = fullDataOffsets[sortedArray[i].index];
+            memcpy(&newThumbs[i], &thumbs[loadedFormat][sortedArray[i].index], sizeof(TextureListingContainer));
+            memcpy(&newDataOffsets[i], &fullDataOffsets[sortedArray[i].index], sizeof(unsigned int));
         }
     }
 
-    memcpy(&entries[0], &newEntries[0], entries.n() * sizeof(TextureDatabaseEntry));
+    memcpy(&entries[0], &newEntries[0], sizeof(TextureDatabaseEntry) * entries.n());
 
     if (!justEntries)
     {
-        memcpy(&thumbs[loadedFormat][0], &newThumbs[0], entries.n() * sizeof(TextureListingContainer));
-        memcpy(&fullDataOffsets[0], &newDataOffsets[0], entries.n() * sizeof(unsigned int));
+        memcpy(&thumbs[loadedFormat][0], &newThumbs[0], sizeof(TextureListingContainer) * entries.n());
+        memcpy(&fullDataOffsets[0], &newDataOffsets[0], sizeof(unsigned int) * entries.n());
     }
 
     hashOffsets.Clear();
@@ -737,10 +723,8 @@ void TextureDatabaseRuntime::SortEntries(bool justEntries)
 
     for (unsigned int i = 0; i < entries.n(); i++)
     {
-        unsigned int hash = entries[i].nameHash % numHashes;
-
-        if (hashOffsets[hash] > i)
-            hashOffsets[hash] = i;
+        if (hashOffsets[entries[i].nameHash % numHashes] > i)
+            hashOffsets[entries[i].nameHash % numHashes] = i;
     }
 
     entries.Shrink();
@@ -752,7 +736,7 @@ void TextureDatabaseRuntime::SortEntries(bool justEntries)
         fullDataOffsets.Shrink();
     }
 
-    for (unsigned int i = 0; i < newThumbs.n(); i++)
+    for (unsigned int i = 0; i < sortedArray.n(); i++)
     {
         newThumbs[i].data = NULL;
         newThumbs[i].ownsData = false;
@@ -853,14 +837,14 @@ TextureDatabaseRuntime *TextureDatabaseRuntime::Load(const char *withName, bool 
     if (forcedFormat == DF_Default)
     {
         if (RQHasCap(RQC_PVR))
-            forcedFormat = DF_PVR;
+            loadedDB->loadedFormat = DF_PVR;
         else if (RQHasCap(RQC_DXT) || RQHasCap(RQC_ATC))
-            forcedFormat = DF_DXT;
+            loadedDB->loadedFormat = DF_DXT;
         else
-            forcedFormat = DF_ETC;
+            loadedDB->loadedFormat = DF_ETC;
     }
-
-    loadedDB->loadedFormat = forcedFormat;
+    else
+        loadedDB->loadedFormat = forcedFormat;
 
     if (!loadedDB->LoadEntries(true, false))
         return NULL;
@@ -876,15 +860,17 @@ TextureDatabaseRuntime *TextureDatabaseRuntime::Load(const char *withName, bool 
 
     for (unsigned int i = 0; i < loadedDB->entries.n(); i++)
     {
-        unsigned int detailIndex = loadedDB->entries[i].IsDetailTexture();
+        unsigned int detailIndex;
 
-        if (detailIndex)
+        if ((detailIndex = loadedDB->entries[i].IsDetailTexture()))
         {
-            if (detailIndex - 1 >= detailTextures.n())
-                detailTextures.AddZeroed(detailIndex - detailTextures.n());
+            detailIndex--;
 
-            detailTextures[detailIndex - 1] = loadedDB->GetRWTexture(i);
-            detailTextures[detailIndex - 1]->refCount++;
+            if (detailIndex >= detailTextures.n())
+                detailTextures.AddZeroed(detailIndex - detailTextures.n() + 1);
+
+            detailTextures[detailIndex] = loadedDB->GetRWTexture(i);
+            detailTextures[detailIndex]->refCount++;
         }
     }
 
