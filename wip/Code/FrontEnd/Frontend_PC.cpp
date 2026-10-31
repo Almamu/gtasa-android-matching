@@ -1,4 +1,5 @@
-// Work in progress: 18 of 20 functions match. Left:
+// Work in progress: 19 of 20 functions match (CheckRedefineControlInput through a FAKEMATCH: its controller type is
+// an if/else, lines 2272-2277, not a ternary; see the note at its condition). Left:
 // - DrawControllerBound (1944 bytes, the original 1948): only the row-Y induction variable left. LSR bases it on
 //   StartingYPos (TopBox = sxth(r5 + 1), CurrentYPos from r5); the original bases it on StartingYPos + 1
 //   (TopBox = sxth r5, CurrentYPos from r5 - 1), and the register allocation follows. Tried: TopBox/CurrentYPos
@@ -8,8 +9,6 @@
 //   followed by a plain if (OptionProcessing == ListSelection), which fits the line table's column better.
 //   From the DWARF: the loop counter is OptionProcessing and the action OptionToDisplay (names swapped from what
 //   they hold), the loop is a while (line 1069's column), FEC_QUE goes through NoOptionSetText, TimeForFlash = 1500.
-// - CheckRedefineControlInput (540 bytes, same size): the original keeps one zero in a register for KEYBOARD and the
-//   else branch's stores; ours rematerialises it. Could go in config/nonmatching.csv once the other one matches.
 #include "Frontend.h"
 #include "Menus.h"
 #include "../Audio/AudioEngine.h"
@@ -1905,7 +1904,10 @@ bool8 CMenuManager::CheckRedefineControlInput()
 
             eControllerType ControllerTypeJustUsed;
 
-            ControllerTypeJustUsed = MouseButtonJustClicked == NO_BUTTON ? JOY_STICK : MOUSE;
+            if (MouseButtonJustClicked == NO_BUTTON)
+                ControllerTypeJustUsed = JOY_STICK;
+            else
+                ControllerTypeJustUsed = MOUSE;
 
             if (*pControlEdit != rsNULL)
                 ControllerTypeJustUsed = KEYBOARD;
@@ -1921,7 +1923,10 @@ bool8 CMenuManager::CheckRedefineControlInput()
                 }
                 else
                 {
-                    if (JoyButtonJustClicked || MouseButtonJustClicked || *pControlEdit != rsNULL)
+                    // FAKEMATCH (#847): MouseButtonJustClicked tested before JoyButtonJustClicked (or *pControlEdit
+                    // first) gives the original's orrs of the two; the line's one column (2301:35) doesn't say the
+                    // operand order.
+                    if (MouseButtonJustClicked || JoyButtonJustClicked || *pControlEdit != rsNULL)
                         CheckCodesForControls(ControllerTypeJustUsed);
 
                     JustExitedRedefine = true;
