@@ -1,13 +1,18 @@
-// Doesn't match yet: 43 of 50 functions match (with the static initializer; ScanWorld, the lighting functions,
-// ConstructRenderList/ConstructReflectionList, GetObjectsInFrustum, RequestObjectsInFrustum and the ScanSectorList_*
-// helpers among them). Left:
-// - ScanSectorList_ListModelsVisible: same size; the original keeps counting i when a list is NULL (the pointer
-//   isn't advanced, a bug the source has), ours exits the loop (LLVM knows the list stays NULL); an if-block instead
-//   of `continue`, a for/while inner loop and a while outer loop with i++ first didn't change that.
-// - RequestObjectsInDirection: same size; the identity matrix's stores are scheduled differently.
-// - SetupBigBuildingVisibility: 4 bytes over; the area check's early return is laid out inline in the original.
-// - SetupEntityVisibility (+8), SetupMapEntityVisibility (-88), ScanSectorList (+112), ProcessLodRenderLists (-56):
-//   control flow still differs from the original (decoded from the listing, not finished).
+// Doesn't match yet: 47 of 50 functions match (with the static initializer). Left:
+// - SetupMapEntityVisibility: 772 against 856 bytes, the draft's control flow is wrong. From the line table and
+//   registers: pRwObject is pModelInfo->GetRwObject() (BaseModelInfo.h inline at line 1498), not the entity's;
+//   lodDistUnscaled (line 1519) is the CMaths::Min of the unscaled LOD distance and lodDist, and line 1520 tests and
+//   divides that; line 1531 reads `if(pRwObject == NULL && pLod->GetNumLodChildren() > 1)` (the `&&` at column 23),
+//   line 1534 `if(dist + fadeDist - fadeDist < lodDist)` (operators at 11 and 22); line 1543 starts
+//   `if(pRwObject && dist + fadeDist - X < lodDist)` where X is the first 22 * GetFadeDistMult() (s0), not the
+//   fadeDist line 1521 changed. A flag (r10, no DWARF local) is 1 on the pLod-with-model path and the far-distance
+//   path and 0 otherwise, and line 1639 tests `(dist - fadeDist < lodDist) & flag`; line 1605 returns
+//   ENTITY_INVISIBLE when flag bit 0x80000 of the entity is set. Not finished.
+// - ScanSectorList: 1292 against 1180 bytes; control flow still differs (decoded from the listing, not finished).
+// - ProcessLodRenderLists: 668 against 728 bytes. Written from the DWARF (pDoRenderList, pEntity, pLod, bAction;
+//   pModelInfo block locals) and the line table (while loops, `pDoRenderList++` at the end of each body, nested
+//   ifs). The do/while(bAction) loop still differs: the original's exit test is one `orr` of "list empty" and
+//   "no action" (r8 is !bAction), and it reloads ms_pLodRenderList only after the int8 stores and RequestModel.
 #include "Renderer.h"
 #include "Camera.h"
 #include "Clock.h"
@@ -792,7 +797,7 @@ inline CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *p
 
     if (!pEntity->m_nFlags.bTunnelTransition)
     {
-        if (pEntity->m_nFlags.bTunnel && !ms_bRenderTunnels)
+        if (!ms_bRenderTunnels && pEntity->m_nFlags.bTunnel)
             return ENTITY_INVISIBLE;
         if (!ms_bRenderOutsideTunnels && !pEntity->m_nFlags.bTunnel)
             return ENTITY_INVISIBLE;
@@ -893,7 +898,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
 
     if (pEntity->GetIsTypeVehicle() && !pEntity->m_nFlags.bTunnelTransition)
     {
-        if (pEntity->m_nFlags.bTunnel && !ms_bRenderTunnels)
+        if (!ms_bRenderTunnels && pEntity->m_nFlags.bTunnel)
             return ENTITY_INVISIBLE;
         if (!ms_bRenderOutsideTunnels && !pEntity->m_nFlags.bTunnel)
             return ENTITY_INVISIBLE;
@@ -903,31 +908,33 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
     {
         if (pModelInfo->GetModelType() != MI_TYPE_CLUMP && pModelInfo->GetModelType() != MI_TYPE_WEAPON)
         {
-            if (FindPlayerVehicle(-1, false) == pEntity && gbFirstPersonRunThisFrame)
+            if (FindPlayerVehicle(-1, false) == pEntity)
             {
                 CCam *pCam = &TheCamera.Cams[TheCamera.ActiveCam];
-                int32 lastCam = pCam->DirectionWasLooking;
-                if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() != VEHICLE_TYPE_BIKE ||
-                    !((CBike *)FindPlayerVehicle(-1, false))->m_nBikeFlags.bWheelieForCamera)
+
+                if (gbFirstPersonRunThisFrame)
                 {
-                    if (lastCam == 3)
-                        return ENTITY_OFFSCREEN;
-                    if (pEntity->GetModelIndex() == 432 || pEntity->GetModelIndex() == 437 ||
-                        TheCamera.m_bInATunnelAndABigVehicle)
-                        return ENTITY_OFFSCREEN;
-                    if (lastCam != 0)
+                    int32 lastCam = pCam->DirectionWasLooking;
+                    if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() != VEHICLE_TYPE_BIKE ||
+                        !((CBike *)FindPlayerVehicle(-1, false))->m_nBikeFlags.bWheelieForCamera)
                     {
-                        m_pFirstPersonVehicle = pEntity;
-                        return ENTITY_OFFSCREEN;
-                    }
-                    if (((CVehicle *)pEntity)->pHandling->mFlags & MF_NO_1STPERSON_LOOKBEHIND)
-                        return ENTITY_OFFSCREEN;
-                    if (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT ||
-                        pEntity->GetModelIndex() == 430 || pEntity->GetModelIndex() == 453 ||
-                        pEntity->GetModelIndex() == 454 || pEntity->GetModelIndex() == 460)
-                    {
-                        m_pFirstPersonVehicle = pEntity;
-                        return ENTITY_OFFSCREEN;
+                        if (lastCam == 3)
+                            return ENTITY_OFFSCREEN;
+                        if (pEntity->GetModelIndex() == 432 || pEntity->GetModelIndex() == 437 ||
+                            TheCamera.m_bInATunnelAndABigVehicle)
+                            return ENTITY_OFFSCREEN;
+                        // Line 1728 has the lastCam test at an `&&` column with pHandling 25 columns later, and
+                        // line 1738 is the only m_pFirstPersonVehicle store; the flags test's own column (1724:14)
+                        // is unexplained.
+                        if (lastCam == 0 && (((CVehicle *)pEntity)->pHandling->mFlags & MF_NO_1STPERSON_LOOKBEHIND))
+                            return ENTITY_OFFSCREEN;
+                        if (lastCam != 0 || ((CVehicle *)pEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BOAT ||
+                            pEntity->GetModelIndex() == 430 || pEntity->GetModelIndex() == 453 ||
+                            pEntity->GetModelIndex() == 454 || pEntity->GetModelIndex() == 460)
+                        {
+                            m_pFirstPersonVehicle = pEntity;
+                            return ENTITY_OFFSCREEN;
+                        }
                     }
                 }
             }
@@ -936,7 +943,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
                 return ENTITY_INVISIBLE;
             if (!pEntity->m_nFlags.bIsVisible && !(CMirrors::TypeOfMirror && pEntity->GetModelIndex() == 0))
                 return ENTITY_INVISIBLE;
-            if (!pEntity->IsInCurrentArea() && !pEntity->GetIsTypeVehicle())
+            if (!pEntity->IsInCurrentArea() && pEntity->GetIsTypeVehicle())
                 return ENTITY_INVISIBLE;
             if (!pEntity->GetIsOnScreen() || pEntity->IsEntityOccluded())
                 return ENTITY_OFFSCREEN;
@@ -953,13 +960,12 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
         otherModel = pTimeInfo->GetOtherTimeModel();
         if (!CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()))
         {
-            if (otherModel == -1 || CModelInfo::GetModelInfo(otherModel)->GetRwObject() == NULL)
-                doStream = false;
-            else
+            if (otherModel == -1 || CModelInfo::GetModelInfo(otherModel)->GetRwObject())
             {
                 pEntity->DeleteRwObject();
                 return ENTITY_INVISIBLE;
             }
+            doStream = false;
         }
         else
         {
@@ -967,8 +973,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity, fl
                 pModelInfo->SetAlpha(255);
         }
     }
-
-    if (pEntity->m_nFlags.bDontStream)
+    else if (pEntity->m_nFlags.bDontStream)
     {
         if (pEntity->GetRwObject() == NULL)
             return ENTITY_INVISIBLE;
@@ -1021,13 +1026,12 @@ CRenderer::VisibilityState CRenderer::SetupBigBuildingVisibility(CEntity *pEntit
         otherModel = pTimeInfo->GetOtherTimeModel();
         if (!CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()))
         {
-            if (otherModel == -1 || CModelInfo::GetModelInfo(otherModel)->GetRwObject() == NULL)
-                doStream = false;
-            else
+            if (otherModel == -1 || CModelInfo::GetModelInfo(otherModel)->GetRwObject())
             {
                 pEntity->DeleteRwObject();
                 return ENTITY_INVISIBLE;
             }
+            doStream = false;
         }
         else
         {
@@ -1057,11 +1061,8 @@ CRenderer::VisibilityState CRenderer::SetupBigBuildingVisibility(CEntity *pEntit
         else
             pEntity->ResetLodRenderedCounter();
         if (pEntity->GetRwObject() == NULL)
-        {
             pEntity->CreateRwObject();
-            return ENTITY_STREAM_MODEL;
-        }
-        return ENTITY_INVISIBLE;
+        return ENTITY_STREAM_MODEL;
     }
 
     VisibilityState rt = SetupMapEntityVisibility(pEntity, pModelInfo, dist, doStream);
@@ -1279,24 +1280,12 @@ void CRenderer::ScanPtrList_RequestModels(CPtrList &ptrList)
 void CRenderer::RequestObjectsInDirection(const CVector &posn, float heading, int32 flags)
 {
     RwMatrix matrix;
-    RwV3d xaxis = {1.0f, 0.0f, 0.0f};
-    RwV3d zaxis = {0.0f, 0.0f, 1.0f};
+    RwV3d xAxis = {1.0f, 0.0f, 0.0f};
+    RwV3d zAxis = {0.0f, 0.0f, 1.0f};
 
-    matrix.right.x = 1.0f;
-    matrix.right.y = 0.0f;
-    matrix.right.z = 0.0f;
-    matrix.up.x = 0.0f;
-    matrix.up.y = 1.0f;
-    matrix.up.z = 0.0f;
-    matrix.at.x = 0.0f;
-    matrix.at.y = 0.0f;
-    matrix.at.z = 1.0f;
-    matrix.pos.x = 0.0f;
-    matrix.pos.y = 0.0f;
-    matrix.pos.z = 0.0f;
-    matrix.flags = -1;
-    RwMatrixRotate(&matrix, &xaxis, 90.0f, rwCOMBINEREPLACE);
-    RwMatrixRotate(&matrix, &zaxis, heading * 180.0f / PI + 180.0f, rwCOMBINEPOSTCONCAT);
+    RwMatrixSetIdentityMacro(&matrix);
+    RwMatrixRotate(&matrix, &xAxis, 90.0f, rwCOMBINEREPLACE);
+    RwMatrixRotate(&matrix, &zAxis, heading * 180.0f / PI + 180.0f, rwCOMBINEPOSTCONCAT);
     RwMatrixTranslate(&matrix, &posn, rwCOMBINEPOSTCONCAT);
 
     RequestObjectsInFrustum(&matrix, 0x20);
@@ -1384,30 +1373,33 @@ void CRenderer::ScanSectorList_ListModels(Int32 BlockX, Int32 BlockY)
 
 void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY)
 {
-    int32 i;
+    int32 i = 5;
     CPtrNode *pNode;
 
     ConstructPtrList(BlockX, BlockY);
 
     CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
 
-    for (i = 0; i < 5; i++)
+    while (i--)
     {
-        if (*ppPtrListArray == NULL)
-            continue;
-
-        pNode = (*ppPtrListArray++)->GetHeadPtr();
-        while (pNode)
+        if (*ppPtrListArray)
         {
-            CEntity *pEntity = (CEntity *)pNode->GetPtr();
-            pNode = pNode->GetNextPtr();
-            if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
+            pNode = (*ppPtrListArray)->GetHeadPtr();
+            ppPtrListArray++;
+
+            while (pNode)
             {
-                pEntity->SetScanCode(CWorld::GetCurrentScanCode());
-                if (pEntity->IsInCurrentArea() && pEntity->IsVisible() == true)
+                CEntity *pEntity = (CEntity *)pNode->GetPtr();
+                pNode = pNode->GetNextPtr();
+
+                if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
                 {
-                    *gpEntityList = pEntity;
-                    gpEntityList++;
+                    pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+                    if (pEntity->IsInCurrentArea() && pEntity->IsVisible())
+                    {
+                        *gpEntityList = pEntity;
+                        gpEntityList++;
+                    }
                 }
             }
         }
@@ -1511,77 +1503,98 @@ void CRenderer::AddToLodDontRenderList(CEntity *pEntity, float dist)
 
 void CRenderer::ProcessLodRenderLists()
 {
-    EntityInfo *pInfo;
-    bool bChanged;
+    EntityInfo *pDoRenderList;
+    CEntity *pEntity;
+    CEntity *pLod;
+    bool bAction;
 
-    for (pInfo = GetLodRenderListBase(); pInfo != ms_pLodRenderList; pInfo++)
+    pDoRenderList = GetLodRenderListBase();
+    while (pDoRenderList != ms_pLodRenderList)
     {
-        CEntity *pEntity = pInfo->pEntity;
-        if (pEntity && !pEntity->m_nFlags.bIsVisible)
+        pEntity = pDoRenderList->pEntity;
+        if (pEntity)
         {
-            pEntity->ResetLodRenderedCounter();
-            pInfo->pEntity = NULL;
+            if (!pEntity->m_nFlags.bIsVisible)
+            {
+                pEntity->ResetLodRenderedCounter();
+                pDoRenderList->pEntity = NULL;
+            }
         }
+        pDoRenderList++;
     }
 
     do
     {
-        bChanged = false;
-        for (pInfo = GetLodRenderListBase(); pInfo != ms_pLodRenderList; pInfo++)
+        bAction = false;
+        pDoRenderList = GetLodRenderListBase();
+        while (pDoRenderList != ms_pLodRenderList)
         {
-            CEntity *pEntity = pInfo->pEntity;
-            if (pEntity == NULL)
-                continue;
-            if (pEntity->GetNumLodChildren() > 0 &&
-                pEntity->GetNumLodChildrenRendered() == pEntity->GetNumLodChildren())
+            pEntity = pDoRenderList->pEntity;
+            if (pEntity)
             {
-                pEntity->ResetLodRenderedCounter();
-                pInfo->pEntity = NULL;
-                bChanged = true;
-            }
-            else
-            {
-                CEntity *pLod = pEntity->GetLod();
-                if (pLod == NULL)
-                    continue;
-                if (CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetAlpha() != 255 &&
-                    pLod->CanLodChildRender() && pLod->m_nFlags.bDisplayedSuperLowLOD)
-                    pLod->ResetLodRenderedCounter();
-                if (pEntity->GetRwObject() == NULL)
+                if (pEntity->GetNumLodChildren() > 0 &&
+                    pEntity->GetNumLodChildrenRendered() == pEntity->GetNumLodChildren())
                 {
-                    if (pLod->m_nFlags.bDisplayedSuperLowLOD)
-                        pLod->SetLodChildCannotRender();
-                    pInfo->pEntity = NULL;
                     pEntity->ResetLodRenderedCounter();
-                    CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                    bAction = true;
+                    pDoRenderList->pEntity = NULL;
+                }
+                else
+                {
+                    pLod = pEntity->GetLod();
+                    if (pLod)
+                    {
+                        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+                        if (pModelInfo->GetAlpha() < 255 && pLod->CanLodChildRender() &&
+                            pLod->m_nFlags.bDisplayedSuperLowLOD)
+                            pLod->ResetLodRenderedCounter();
+                        if (pEntity->GetRwObject() == NULL)
+                        {
+                            if (pLod->m_nFlags.bDisplayedSuperLowLOD)
+                                pLod->SetLodChildCannotRender();
+                            pDoRenderList->pEntity = NULL;
+                            pEntity->ResetLodRenderedCounter();
+                            CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                        }
+                    }
                 }
             }
+            pDoRenderList++;
         }
-    } while (bChanged);
+    } while (bAction);
 
-    for (pInfo = GetLodRenderListBase(); pInfo != ms_pLodRenderList; pInfo++)
+    pDoRenderList = GetLodRenderListBase();
+    while (pDoRenderList != ms_pLodRenderList)
     {
-        CEntity *pEntity = pInfo->pEntity;
-        if (pEntity && pEntity->GetNumLodChildrenRendered() > 0)
+        pEntity = pDoRenderList->pEntity;
+        if (pEntity)
         {
-            pEntity->m_nFlags.bDisplayedSuperLowLOD = false;
-            pEntity->ResetLodRenderedCounter();
-            pInfo->pEntity = NULL;
+            if (pEntity->GetNumLodChildrenRendered() > 0)
+            {
+                pEntity->m_nFlags.bDisplayedSuperLowLOD = false;
+                pEntity->ResetLodRenderedCounter();
+                pDoRenderList->pEntity = NULL;
+            }
         }
+        pDoRenderList++;
     }
 
-    for (pInfo = GetLodRenderListBase(); pInfo != ms_pLodRenderList; pInfo++)
+    pDoRenderList = GetLodRenderListBase();
+    while (pDoRenderList != ms_pLodRenderList)
     {
-        CEntity *pEntity = pInfo->pEntity;
-        if (pEntity == NULL)
-            continue;
-        if (!pEntity->CanLodChildRender() || pEntity->GetNumLodChildrenRendered() == 0)
+        pEntity = pDoRenderList->pEntity;
+        if (pEntity)
         {
-            pEntity->m_nFlags.bDisplayedSuperLowLOD = true;
-            if (CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetAlpha() != 255)
-                pEntity->m_nFlags.bDistanceFade = true;
-            AddEntityToRenderList(pEntity, pInfo->dist);
+            if (!pEntity->CanLodChildRender() || pEntity->GetNumLodChildrenRendered() == 0)
+            {
+                CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+                pEntity->m_nFlags.bDisplayedSuperLowLOD = true;
+                if (pModelInfo->GetAlpha() < 255)
+                    pEntity->m_nFlags.bDistanceFade = true;
+                AddEntityToRenderList(pEntity, pDoRenderList->dist);
+            }
+            pEntity->ResetLodRenderedCounter();
         }
-        pEntity->ResetLodRenderedCounter();
+        pDoRenderList++;
     }
 }
