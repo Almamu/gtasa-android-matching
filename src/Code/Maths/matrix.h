@@ -89,27 +89,35 @@ public:
     void SetRotate(const CVector &);
     void SetRotate(const CQuaternion &q);
 
-    void Scale(float s) { Scale(s, s, s); }
-    // scales each vector's x, y and z components (C3dMarker::Render's Scale(1, 1, 20) only multiplies zx, zy, zz)
+    // Both loop over the three axes (right, forward, up), scaling each one's x, y and z: their copies record a local
+    // i in a block and no other call (matrix.h:205 and 215, C3dMarker::Render, whose Scale(1, 1, 20) only multiplies
+    // zx, zy, zz). How the original indexed the axes is unconfirmed
+    void Scale(float s)
+    {
+        for (int32 i = 0; i < 3; i++)
+        {
+            (&xx)[i * 4 + 0] *= s;
+            (&xx)[i * 4 + 1] *= s;
+            (&xx)[i * 4 + 2] *= s;
+        }
+    }
     void Scale(float sx, float sy, float sz)
     {
-        xx *= sx;
-        yx *= sy;
-        zx *= sz;
-        xy *= sx;
-        yy *= sy;
-        zy *= sz;
-        xz *= sx;
-        yz *= sy;
-        zz *= sz;
+        for (int32 i = 0; i < 3; i++)
+        {
+            (&xx)[i * 4 + 0] *= sx;
+            (&xx)[i * 4 + 1] *= sy;
+            (&xx)[i * 4 + 2] *= sz;
+        }
     }
     void Scale(const CVector &);
     void ScaleAll(float);
-    void Translate(float x, float y, float z)
+    // the DWARF names the parameters tx, ty, tz (matrix.h:242, its copies in CPlaceable::SetOrientation)
+    void Translate(float tx, float ty, float tz)
     {
-        tx += x;
-        ty += y;
-        tz += z;
+        this->tx += tx;
+        this->ty += ty;
+        this->tz += tz;
     }
     void Translate(const CVector &v) { Translate(v.x, v.y, v.z); }
     void RotateX(float a);

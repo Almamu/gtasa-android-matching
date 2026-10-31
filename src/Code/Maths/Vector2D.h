@@ -21,18 +21,7 @@ public:
         y = v.y;
     }
 
-    void Normalise()
-    {
-        float sq = MagnitudeSqr();
-        if (sq > 0.0f)
-        {
-            float invsqrt = CMaths::RecipSqrt(sq);
-            x *= invsqrt;
-            y *= invsqrt;
-        }
-        else
-            x = 1.0f;
-    }
+    void Normalise();
     // a unit-length copy (its one user: MobileMenu::Update). The original defines it in the class (Vector2D.h:27);
     // the body here follows its inlined copy, after operator* (unconfirmed how the original reached it)
     CVector2D Normal() const;
@@ -80,6 +69,17 @@ public:
         y = withY;
     }
 };
+
+// Defined after the class, as in the original (declared at Vector2D.h:25, its body from line 63); its copies record
+// the local MagSqr and an inlined operator*= (CAdjustableHUD::Update)
+inline void CVector2D::Normalise()
+{
+    float MagSqr = MagnitudeSqr();
+    if (MagSqr > 0.0f)
+        *this *= CMaths::RecipSqrt(MagSqr);
+    else
+        x = 1.0f;
+}
 
 inline float DotProduct(const CVector2D &v1, const CVector2D &v2)
 {

@@ -130,12 +130,17 @@ public:
     bool GetIsTypePed() const { return m_info.nType == ENTITY_TYPE_PED; }
     bool GetIsTypeObject() const { return m_info.nType == ENTITY_TYPE_OBJECT; }
     bool GetIsTypeDummy() const { return m_info.nType == ENTITY_TYPE_DUMMY; }
-    bool GetIsPhysical() const { return GetIsTypeVehicle() || GetIsTypePed() || GetIsTypeObject(); }
+    // reads the type itself: the original's copies record no GetIsType* in it (CWorld::Remove)
+    bool GetIsPhysical() const
+    {
+        return m_info.nType == ENTITY_TYPE_VEHICLE || m_info.nType == ENTITY_TYPE_PED ||
+               m_info.nType == ENTITY_TYPE_OBJECT;
+    }
     void SetType(int32 nType) { m_info.nType = nType; }
     int32 GetType() const { return m_info.nType; }
     void SetStatus(int32 nStatus) { m_info.nStatus = nStatus; }
     int32 GetStatus() const { return m_info.nStatus; }
-    bool TreatAsPlayerForCollisions() { return GetStatus() == STATUS_PLAYER; }
+    bool TreatAsPlayerForCollisions() { return m_info.nStatus == STATUS_PLAYER; }  // no GetStatus in its copies
     void SetUsesCollision(bool bUsesCollision) { m_nFlags.bUsesCollision = bUsesCollision; }
     bool GetUsesCollision() const { return m_nFlags.bUsesCollision; }
     void SetCollisionProcessed(bool bCollisionProcessed) { m_nFlags.bCollisionProcessed = bCollisionProcessed; }
@@ -273,5 +278,5 @@ public:
 
 inline float CEntity::GetBoundRadius() const
 {
-    return CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundRadius();
+    return CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundRadius();
 }

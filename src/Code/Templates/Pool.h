@@ -118,7 +118,7 @@ public:
     }
     void Delete(T *pT)
     {
-        int32 index = GetJustIndex(pT);
+        int32 index = (StorageType *)pT - m_aStorage;
         SetIsFree(index, true);
         if (index < m_nFreeIndex)
             m_nFreeIndex = index;
@@ -143,14 +143,18 @@ public:
         for (m_nFreeIndex = 0; !GetIsFree(m_nFreeIndex); m_nFreeIndex++)
             ;
     }
-    int32 GetIndex(T *pT) { return (GetJustIndex_NoFreeAssert(pT) << 8) | m_aFlags[GetJustIndex_NoFreeAssert(pT)]; }
+    int32 GetIndex(T *pT)
+    {
+        int32 index = (StorageType *)pT - m_aStorage;
+        return (index << 8) | m_aFlags[index];
+    }
     int32 GetJustIndex(T *pT) { return (StorageType *)pT - m_aStorage; }
     int32 GetJustIndex_NoFreeAssert(T *pT) { return (StorageType *)pT - m_aStorage; }
     void SetFlagsValue(Int32, UInt8);
     void StoreInMem(UInt8 **, UInt8 **);
     void CopyBackFromMem(UInt8 **, UInt8 **);
     void RemoveTempMem(UInt8 **, UInt8 **);
-    T *GetSlot(int32 index) { return GetIsFree(index) ? NULL : (T *)&m_aStorage[index]; }
+    T *GetSlot(int32 index) { return (m_aFlags[index] & 0x80) ? NULL : (T *)&m_aStorage[index]; }
     bool GetIsFree(int32 index) { return (m_aFlags[index] & 0x80) != 0; }
     int32 GetReference(int32 index) { return m_aFlags[index] & 0x7f; }
     UInt8 GetFlags(int32);

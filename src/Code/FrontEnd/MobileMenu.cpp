@@ -696,7 +696,7 @@ void MenuScreen::Render(int stackPos)
 void MenuScreen::PushScreen(MenuScreen *toPush, bool immediate)
 {
     if (gMobileMenu.screenStack.n())
-        toPush->SetPreviousScreen(gMobileMenu.screenStack[gMobileMenu.screenStack.n() - 1]);
+        toPush->SetPreviousScreen(gMobileMenu.screenStack.Last());
     gMobileMenu.AddScreen(toPush, immediate);
 }
 

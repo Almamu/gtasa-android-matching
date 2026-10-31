@@ -269,7 +269,8 @@ public:
         return m_vehicleType == VEHICLE_TYPE_BOAT ? m_pStructure->m_positions[VEHICLE_HEADLIGHTS_POSN]
                                                   : m_pStructure->m_positions[VEHICLE_FRONTSEAT_POSN];
     }
-    const CVector &GetBackSeatPosn() { return GetPosnOnVehicle(VEHICLE_BACKSEAT_POSN); }
+    // reads the slot itself: its copies record no GetPosnOnVehicle (GetMaximumNumberOfPassengersFromNumberOfDoors)
+    const CVector &GetBackSeatPosn() { return m_pStructure->m_positions[VEHICLE_BACKSEAT_POSN]; }
     void SetHandlingId(int32 id) { m_handlingId = id; }
     int32 GetHandlingId() { return m_handlingId; }
     void SetVehicleList(int32 id) { m_inList = id; }

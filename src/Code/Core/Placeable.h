@@ -93,9 +93,10 @@ public:
     {
         if (m_pMat)
         {
-            CVector pos = m_pMat->GetTranslate();
+            // the original's copies record the local vec and an inlined CMatrix::Translate(float, float, float)
+            CVector vec = m_pMat->GetTranslate();
             m_pMat->SetRotate(ax, ay, az);
-            m_pMat->GetTranslate() += pos;
+            m_pMat->Translate(vec.x, vec.y, vec.z);
         }
         else
             m_transform.SetHeading(az);
@@ -103,12 +104,15 @@ public:
     void SetOrientation(const CVector &);
     float GetRoll() const
     {
-        if (!m_pMat)
-            return 0.0f;
-        float len = CMaths::Sqrt(m_pMat->xx * m_pMat->xx + m_pMat->yx * m_pMat->yx);
-        if (m_pMat->zz < 0.0f)
-            len = -len;
-        return CMaths::ATan2(m_pMat->zx, len);
+        // the original's copies record fRoll in a block and an inlined Magnitude2D (CClouds::Render, Placeable.h:149-153)
+        if (m_pMat)
+        {
+            float fRoll = m_pMat->GetRight().Magnitude2D();
+            if (m_pMat->GetUp().z < 0.0f)
+                fRoll = -fRoll;
+            return CMaths::ATan2(m_pMat->zx, fRoll);
+        }
+        return 0.0f;
     }
     float GetHeading() const { return m_pMat ? CMaths::ATan2(-m_pMat->xy, m_pMat->yy) : m_transform.GetHeading(); }
     float GetReverseHeading() const
@@ -135,11 +139,16 @@ public:
         else
             TransformPoint(result, m_transform, vec);
     }
+    // the other's body written out: the original's copies record the local v and an inlined CVector(const RwV3d &),
+    // not the two-argument TransformIntoWorldSpace (CEntity::GetIsBoundingBoxOnScreen, Placeable.h:266-270)
     RwV3d TransformIntoWorldSpace(const RwV3d &vec) const
     {
-        RwV3d result;
-        TransformIntoWorldSpace(result, vec);
-        return result;
+        RwV3d v;
+        if (m_pMat)
+            v = *m_pMat * vec;
+        else
+            TransformPoint(v, m_transform, vec);
+        return v;
     }
     static void InitMatrixArray();
     static void ShutdownMatrixArray();

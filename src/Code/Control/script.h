@@ -716,9 +716,10 @@ inline Int32 CTheScripts::ReadInt32FromScript(UInt8 *&PC)
 
 inline UInt16 CTheScripts::ReadUInt16FromScript(UInt8 *&PC)
 {
-    UInt16 Value = *(UInt16 *)PC;
+    UInt16 NewVar;  // the original's copies record NewVar and CopyUnalignedInt16 (CRunningScript::ReadArrayInformation)
+    CopyUnalignedInt16(&NewVar, PC);
     PC += 2;
-    return Value;
+    return NewVar;
 }
 
 inline Int16 CTheScripts::ReadInt16FromScript(UInt8 *&PC)

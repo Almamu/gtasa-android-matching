@@ -51,10 +51,15 @@ public:
         delete[] m_pStore;
         m_pStore = NULL;
     }
+    // its copies record the local pLink (LinkList.h:128) and no GetNext (CVisibilityPlugins::InitAlphaAtomicList)
     void Clear()
     {
-        while (m_firstLink.GetNext() != &m_lastLink)
-            Remove(m_firstLink.GetNext());
+        CLink<T> *pLink = m_firstLink.m_pNext;
+        while (pLink != &m_lastLink)
+        {
+            Remove(pLink);
+            pLink = m_firstLink.m_pNext;
+        }
     }
     CLink<T> *Insert(const T &item)
     {

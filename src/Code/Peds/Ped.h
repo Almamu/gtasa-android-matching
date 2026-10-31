@@ -521,7 +521,8 @@ public:
     CEntity *GetEntityThatThisPedIsHolding();
     void DropEntityThatThisPedIsHolding(bool8 deleteObj);
     bool8 CanThrowEntityThatThisPedIsHolding();
-    bool DoesRenderAndPreRenderThroughVehicle() { return m_nPedState == PED_DRIVING; }
+    // its copies record GetPedState (CVehicle::RenderDriverAndPassengers)
+    bool DoesRenderAndPreRenderThroughVehicle() { return GetPedState() == PED_DRIVING; }
     bool PedIsInvolvedInConversation();
     bool PedIsReadyForConversation(bool bRandomConversation);
     bool PedCanPickUpPickUp();

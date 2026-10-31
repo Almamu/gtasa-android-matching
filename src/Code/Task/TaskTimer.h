@@ -49,7 +49,9 @@ public:
         if (m_bIsActive)
         {
             m_bIsStopped = true;
-            m_iDuration = m_iDuration - CTimer::GetTimeInMilliseconds() + m_iStartTime;
+            // the original's copies record GetTimeElapsed here; `m_iDuration -= GetTimeElapsed()` loads m_iDuration
+            // after the call and computes start - now first (CTaskComplexEnterCarAsDriverTimed::StopTimer)
+            m_iDuration = m_iDuration - GetTimeElapsed();
         }
     }
 };
