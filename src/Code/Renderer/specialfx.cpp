@@ -1,14 +1,3 @@
-// Not matching yet (chunk #76). All 75 functions and the unit's data are drafted; what's left:
-// - CBrightLights::Render: 16 bytes short; Green and Blue are loop-carried in registers (r11, r4) and Red in a stack
-//   slot in the original, ours keeps all three on the stack and hoists the 0xfd9 compare constant and the bit-test 1
-//   into registers instead (declaration orders of the locals don't change it)
-// - C3dMarkers::PlaceMarker: 28 bytes long; the original lays the new-marker branch's size and alpha code out in the
-//   middle of the existing-marker branch and shares tails between them (line table: 3519-3559 between 3359 and 3362);
-//   nIdentifier and vecPosition swap registers (sb, sl)
-// - CMirrors::RenderMirrorBuffer: same size; the original copies MirrorIndex into TempBufferRenderIndexList as three
-//   word loads and stores, ours as a NEON doubleword plus a word: the C loop becomes a 12-byte memcpy (loop idiom),
-//   which the backend always lowers with a d register. Replacing the memcpy with six halfword copies in our IR gives
-//   the original exactly, but without the memcpy (written out, or -fno-builtin-memcpy) the Screen loop isn't unrolled
 #include "specialfx.h"
 #include "PostEffects.h"
 #include "../FrontEnd/hud_colour.h"
@@ -60,15 +49,6 @@
 #include "zonecull.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 
-float TrafficLightsSide[6] = {-0.09f, 0.09f, 0.162f, 0.09f, -0.09f, -0.162f};
-float TrafficLightsUp[6] = {0.162f, 0.162f, 0.0f, -0.162f, -0.162f, 0.0f};
-UInt16 TrafficLightIndices[12] = {0, 1, 5, 1, 2, 3, 1, 3, 4, 1, 4, 5};
-CScreenDefinition Screens8Track[2] = {{-1331.953f, -221.898f, 1079.141f, -1331.953f, -189.898f, 1079.141f, -1331.953f,
-                                       -189.898f, 1067.141f, -1331.953f, -221.898f, 1067.141f},
-                                      {-1479.345f, -189.969f, 1079.141f, -1479.345f, -221.969f, 1079.141f, -1479.345f,
-                                       -221.969f, 1067.141f, -1479.345f, -189.969f, 1067.141f}};
-static RwImVertexIndex MirrorIndex[6] = {0, 1, 2, 0, 2, 3};
-
 CBulletTrace CBulletTraces::aTraces[16];
 CRegisteredMotionBlurStreak CMotionBlurStreaks::aStreaks[4];
 Int32 CBrightLights::NumBrightLights;
@@ -90,6 +70,8 @@ bool CSpecialFX::bVideoCam;
 bool CSpecialFX::bLiftCam;
 UInt32 CSpecialFX::SnapShotFrames;
 bool CSpecialFX::bSnapShotActive;
+
+static RwIm3DVertex StreakVertices[4];
 
 RwTexture *gpFinishFlagTex;
 
@@ -366,7 +348,6 @@ void C3dMarkers::DirectionArrowsDraw()
 }
 
 static RwImVertexIndex StreakIndexList[12];
-static RwIm3DVertex StreakVertices[4];
 
 void CSpecialFX::Init()
 {
@@ -971,6 +952,10 @@ void CRegisteredMotionBlurStreak::Render()
     }
 }
 
+float TrafficLightsSide[6] = {-0.09f, 0.09f, 0.162f, 0.09f, -0.09f, -0.162f};
+float TrafficLightsUp[6] = {0.162f, 0.162f, 0.0f, -0.162f, -0.162f, 0.0f};
+UInt16 TrafficLightIndices[12] = {0, 1, 5, 1, 2, 3, 1, 3, 4, 1, 4, 5};
+
 void CBrightLights::Init()
 {
     NumBrightLights = 0;
@@ -1055,8 +1040,10 @@ void CBrightLights::Render()
                 TempBufferRenderIndexList[TempBufferIndicesStored + Index] =
                     TempBufferVerticesStored + TrafficLightIndices[Index];
 
-            TempBufferVerticesStored += 6;
+            // the index count first: then both cases end alike and SimplifyCFG sinks their last index store into
+            // the shared tail, as in the original
             TempBufferIndicesStored += 12;
+            TempBufferVerticesStored += 6;
             break;
         case 13:
         case 14:
@@ -1087,8 +1074,8 @@ void CBrightLights::Render()
                     TempBufferVerticesStored + Index + 2;
             }
 
-            TempBufferVerticesStored += 8;
             TempBufferIndicesStored += 18;
+            TempBufferVerticesStored += 8;
             break;
         }
         }
@@ -1667,7 +1654,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
                                    float normalX, float normalY, float normalZ, bool zCheck)
 {
     const CVector vecTempPlayerPos = FindPlayerCentreOfWorld(0);
-    float fSizeMult;
+    float fSizeMult = 0.0f;  // unused: the DWARF has it at 0 for the whole function
     C3dMarker *pMarker = NULL;
 
     float fWaterLevel;
@@ -1765,14 +1752,15 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
 
         if (nType == 0 || nType == 3 || nType == 5 || nType == 6)
         {
-            fSizeMult = fSize;
             if (fCamRange < 25.0f)
             {
-                fSizeMult = fSize * 0.3f;
                 if (fCamRange > 5.0f)
-                    fSizeMult = fSize + (25.0f - fCamRange) * fSizeMult / (5.0f - 25.0f);
+                    pMarker->m_fStdSize = fSize + fSize * 0.3f * (25.0f - fCamRange) / (5.0f - 25.0f);
+                else
+                    pMarker->m_fStdSize = fSize - fSize * 0.3f;
             }
-            pMarker->m_fStdSize = fSize - fSizeMult;
+            else
+                pMarker->m_fStdSize = fSize;
         }
 
         if (nType != 3)
@@ -1805,23 +1793,7 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
             pMarker->SetZCoordinateIfNotUpToDate(vecPosition.z);
         }
 
-        if (nType == 1)
-        {
-            bFoundWaterHeight = false;
-            if (CWaterLevel::GetWaterLevelNoWaves(pMarker->m_mat.tx, pMarker->m_mat.ty, pMarker->m_mat.tz, &fWaterLevel,
-                                                  NULL, NULL))
-            {
-                if (fWaterLevel >= pMarker->m_mat.tz)
-                {
-                    pMarker->m_mat.tz = fWaterLevel;
-                    bFoundWaterHeight = true;
-                }
-            }
-
-            if (!bFoundWaterHeight)
-                pMarker->UpdateZCoordinate(vecTempPlayerPos, fSize);
-        }
-        else if (nType == 4 || nType == 2)
+        if (nType == 4 || nType == 2)
         {
             pMarker->m_mat.tx = vecPosition.x;
             pMarker->m_mat.ty = vecPosition.y;
@@ -1836,6 +1808,22 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
             {
                 pMarker->m_mat.tz = vecPosition.z;
             }
+        }
+        else if (nType == 1)
+        {
+            bFoundWaterHeight = false;
+            if (CWaterLevel::GetWaterLevelNoWaves(pMarker->m_mat.tx, pMarker->m_mat.ty, pMarker->m_mat.tz, &fWaterLevel,
+                                                  NULL, NULL))
+            {
+                if (fWaterLevel >= pMarker->m_mat.tz)
+                {
+                    pMarker->m_mat.tz = fWaterLevel;
+                    bFoundWaterHeight = true;
+                }
+            }
+
+            if (!bFoundWaterHeight)
+                pMarker->UpdateZCoordinate(vecTempPlayerPos, fSize);
         }
     }
     else
@@ -1872,14 +1860,15 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &
 
         if (nType == 0 || nType == 3 || nType == 5 || nType == 6)
         {
-            fSizeMult = fSize;
             if (fCamRange < 25.0f)
             {
-                fSizeMult = fSize * 0.3f;
                 if (fCamRange > 5.0f)
-                    fSizeMult = fSize + fSizeMult * (25.0f - fCamRange) / (5.0f - 25.0f);
+                    pMarker->m_fStdSize = fSize + fSize * 0.3f * (25.0f - fCamRange) / (5.0f - 25.0f);
+                else
+                    pMarker->m_fStdSize = fSize - fSize * 0.3f;
             }
-            pMarker->m_fStdSize = fSize - fSizeMult;
+            else
+                pMarker->m_fStdSize = fSize;
         }
 
         if (nType != 3)
@@ -2272,6 +2261,11 @@ void CCheckpoints::DeleteCP(uint32 nIdentifier, uint16 nType)
     }
 }
 
+CScreenDefinition Screens8Track[2] = {{-1331.953f, -221.898f, 1079.141f, -1331.953f, -189.898f, 1079.141f, -1331.953f,
+                                       -189.898f, 1067.141f, -1331.953f, -221.898f, 1067.141f},
+                                      {-1479.345f, -189.969f, 1079.141f, -1479.345f, -221.969f, 1079.141f, -1479.345f,
+                                       -221.969f, 1067.141f, -1479.345f, -189.969f, 1067.141f}};
+
 RwRaster *CMirrors::pBuffer;
 RwRaster *CMirrors::pZBuffer;
 RwRaster *CMirrors::reflBuffer[2];
@@ -2597,6 +2591,7 @@ void CMirrors::CreateBuffer()
     }
 }
 
+static RwImVertexIndex MirrorIndex[6] = {0, 1, 2, 0, 2, 3};
 static RwIm2DVertex MirrorVertex[4];
 
 void CMirrors::RenderMirrorBuffer(bool withZ)
@@ -2632,16 +2627,16 @@ void CMirrors::RenderMirrorBuffer(bool withZ)
         Int32 NumScreens = 2;
         CScreenDefinition *pScreenDefs = Screens8Track;
 
-        for (Int32 Screen = 0; Screen < NumScreens; Screen++)
+        // FAKEMATCH: the Screen loop is unrolled only when its body costs less than LLVM's full-unroll threshold, and
+        // indexing pScreenDefs[Screen] costs a few instructions too many (it unrolls with -unroll-threshold=157).
+        // Stepping the pointer is one cheaper form that gives the original's bytes; the DWARF (pScreenDefs without a
+        // location) doesn't say which form the original used. Cleanup: #936
+        for (Int32 Screen = 0; Screen < NumScreens; Screen++, pScreenDefs++)
         {
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], pScreenDefs[Screen].x1, pScreenDefs[Screen].y1,
-                               pScreenDefs[Screen].z1);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], pScreenDefs[Screen].x2, pScreenDefs[Screen].y2,
-                               pScreenDefs[Screen].z2);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[2], pScreenDefs[Screen].x3, pScreenDefs[Screen].y3,
-                               pScreenDefs[Screen].z3);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[3], pScreenDefs[Screen].x4, pScreenDefs[Screen].y4,
-                               pScreenDefs[Screen].z4);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], pScreenDefs->x1, pScreenDefs->y1, pScreenDefs->z1);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], pScreenDefs->x2, pScreenDefs->y2, pScreenDefs->z2);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[2], pScreenDefs->x3, pScreenDefs->y3, pScreenDefs->z3);
+            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[3], pScreenDefs->x4, pScreenDefs->y4, pScreenDefs->z4);
             RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[0], 255, 255, 255, 255);
             RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[1], 255, 255, 255, 255);
             RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[2], 255, 255, 255, 255);
@@ -2654,8 +2649,13 @@ void CMirrors::RenderMirrorBuffer(bool withZ)
             RwIm3DVertexSetV(&TempVertexBuffer.m_3d[2], 1.0f);
             RwIm3DVertexSetU(&TempVertexBuffer.m_3d[3], 0.0f);
             RwIm3DVertexSetV(&TempVertexBuffer.m_3d[3], 1.0f);
-            for (Int32 C = 0; C < 6; C++)
-                TempBufferRenderIndexList[C] = MirrorIndex[C];
+            // Two indices a pass: a one-index loop becomes a memcpy (loop idiom), copied through a d register. C's
+            // location list (1, 0, 1 over the same ranges as the original's) and the second copy's lack of rows agree
+            for (Int32 C = 0; C < 3; C++)
+            {
+                TempBufferRenderIndexList[C * 2] = MirrorIndex[C * 2];
+                TempBufferRenderIndexList[C * 2 + 1] = MirrorIndex[C * 2 + 1];
+            }
             TempBufferIndicesStored = 6;
             TempBufferVerticesStored = 4;
             if (RwIm3DTransform(TempVertexBuffer.m_3d, 4, NULL, rwIM3D_VERTEXUV))
@@ -2728,8 +2728,11 @@ void CMirrors::RenderMirrorBuffer(bool withZ)
         RwIm3DVertexSetV(&TempVertexBuffer.m_3d[2], 1.0f);
         RwIm3DVertexSetU(&TempVertexBuffer.m_3d[3], 0.0f);
         RwIm3DVertexSetV(&TempVertexBuffer.m_3d[3], 1.0f);
-        for (Int32 C = 0; C < 6; C++)
-            TempBufferRenderIndexList[C] = MirrorIndex[C];
+        for (Int32 C = 0; C < 3; C++)
+        {
+            TempBufferRenderIndexList[C * 2] = MirrorIndex[C * 2];
+            TempBufferRenderIndexList[C * 2 + 1] = MirrorIndex[C * 2 + 1];
+        }
         TempBufferIndicesStored = 6;
         TempBufferVerticesStored = 4;
         if (RwIm3DTransform(TempVertexBuffer.m_3d, 4, NULL, rwIM3D_VERTEXUV))
