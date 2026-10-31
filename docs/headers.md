@@ -178,19 +178,11 @@ Learned on the way (they apply to all units):
   and CodeGenPrepare raises a stack temporary's alignment to 8 for it. Where the original copies 3 words with
   `ldm`/`stm` (7 places after a `CrossProduct` call, e.g. `CVehicleRecording::RestoreInfoForMatrix`), the source
   copied component by component (`m.xz = up.x; ...`), which InstCombine turns into integer moves and the
-  load/store optimizer merges. **Open:** in `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` that shape
-  leaves 22 instructions different: the DAG scheduler puts the `ldm` after the inlined `Reorthogonalise`'s first
-  loads; no statement order, copy spelling or writing `Reorthogonalise` out changes it (`-mllvm -enable-misched=false`
-  doesn't either; it's the instruction-selection scheduler). Dumping the machine code after each pass
-  (`-mllvm -print-after-all -mllvm -filter-print-funcs=...`, on IR compiled with `-Xclang -disable-llvm-passes`)
-  confirms it: right after instruction selection the six float loads already follow the call and the copy's loads
-  come much later; the later passes keep that order. Reordering the IR changes nothing, nor does dropping the
-  `llvm.dbg.value` calls; making the copy's loads `volatile` puts them where the original has them (but as three
-  `ldr`s), so the original's loads probably had an ordering constraint ours lack. **Solved**: an empty memory barrier
-  (`__asm__ volatile("" ::: "memory")`) right after reading the vector's components reproduces the function exactly.
-  It emits no code; it only stops the compiler moving memory accesses across it. What the original had there is
-  unknown, so the source marks it as a stand-in. When `volatile` puts something in the right place but in the wrong
-  form, try a barrier.
+  load/store optimizer merges. In `CCompressedMatrixNotAligned::DecompressIntoFullMatrix` the vector must also be
+  a local declared apart and assigned (`CVector ThirdVec; ... ThirdVec = CrossProduct(...); m.xz = ThirdVec.x; ...`,
+  as the DWARF's `ThirdVec` on its own line says): initialising it from the call (`CVector up = CrossProduct(...)`)
+  left the `ldm` after the inlined `Reorthogonalise`'s first loads (22 instructions different), which an empty memory
+  barrier used to stand in for (`docs/symptoms/assigned-vector-copy-keeps-its-loads-in-place.md`).
 - `CMatrix::ConvertToEulerAngles`/`ConvertFromEulerAngles` are Ken Shoemake's Euler-angle code (Graphics Gems IV),
   `EulSafe`/`EulNext` string macros and all.
 

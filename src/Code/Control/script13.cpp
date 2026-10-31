@@ -1343,24 +1343,21 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand)
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 2648:
-        // FAKEMATCH: ModelIndex as the temporary for the mission number: storing ScriptParams[0] once after the if, with
-        // -1 from an else branch, is what gives the original's single store; the DWARF has no local for it; #470
+    {
+        LatestCmpFlagResult = FALSE;
+        int nSelectedEntry = -1;
         if (SkipToMissionNumber != -1)
         {
-            ModelIndex = SkipToMissionNumber;
+            LatestCmpFlagResult = TRUE;
+            nSelectedEntry = SkipToMissionNumber;
             SkipToMissionNumber = -1;
             DoMissionSkip = true;
-            LatestCmpFlagResult = TRUE;
         }
-        else
-        {
-            ModelIndex = -1;
-            LatestCmpFlagResult = FALSE;
-        }
-        ScriptParams[0] = ModelIndex;
+        ScriptParams[0] = nSelectedEntry;
         StoreParameters(1);
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
+    }
     case 2649:
         if (SkipToMissionPage != 0)
         {

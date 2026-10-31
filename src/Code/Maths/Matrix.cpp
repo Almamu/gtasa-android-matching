@@ -549,23 +549,24 @@ CMatrix operator+(const CMatrix &m1, const CMatrix &m2)
 
 void CCompressedMatrixNotAligned::DecompressIntoFullMatrix(CMatrix &Matrix)
 {
+    CVector ThirdVec;
+
     Matrix.xx = Matrix_xx / 127.0f;
     Matrix.yx = Matrix_yx / 127.0f;
     Matrix.zx = Matrix_zx / 127.0f;
     Matrix.xy = Matrix_xy / 127.0f;
     Matrix.yy = Matrix_yy / 127.0f;
     Matrix.zy = Matrix_zy / 127.0f;
-    CVector up = CrossProduct(*(CVector *)&Matrix.xx, Matrix.GetForward());
-    float ux = up.x, uy = up.y, uz = up.z;
-    // FAKEMATCH: the original kept these loads ahead of Reorthogonalise's (as volatile loads would), and an empty
-    // memory barrier here reproduces that exactly. It emits no code; what the original had here is unknown.
-    __asm__ volatile("" ::: "memory");
-    Matrix.xz = ux;
-    Matrix.yz = uy;
-    Matrix.zz = uz;
+
+    ThirdVec = CrossProduct(Matrix.GetRight(), Matrix.GetForward());
+    Matrix.xz = ThirdVec.x;
+    Matrix.yz = ThirdVec.y;
+    Matrix.zz = ThirdVec.z;
+
     Matrix.tx = CoorX;
     Matrix.ty = CoorY;
     Matrix.tz = CoorZ;
+
     Matrix.Reorthogonalise();
 }
 
