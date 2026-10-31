@@ -1,9 +1,7 @@
-// Doesn't match yet: ImageResampleGetSpan matches.
+// Doesn't match yet: ImageResampleGetSpan and RwImageCreateResample match.
 // - RwImageResample is the right size; in the inlined ImageResampleGetAvgPixel loop the original adds
 //   rrAdd + rrpCol (vadd q5, q7, q5) where ours adds rrpCol + rrAdd; writing RwRGBARealAdd(_rrpCol, &rrAdd, _rrpCol)
 //   there changes the whole function's vectorization instead.
-// - RwImageCreateResample is 130 bytes against 132: the original tests the resample result twice (once per path,
-//   both on the destination image's register); ours merges the two tests.
 #include "baresamp.h"
 #include "plcore/bacolor.h"
 
@@ -94,8 +92,10 @@ static void ImageResampleGetAvgPixel(const RwImage *_image, RwFixed _nXStart, Rw
 RwImage *RwImageResample(RwImage *dstImage, const RwImage *srcImage)
 {
     RwInt32 nX, nY;
-    RwFixed nXPos, nYPos;
-    RwFixed nXDelta, nYDelta;
+    RwFixed nXPos;
+    RwFixed nXDelta;
+    RwFixed nYPos;
+    RwFixed nYDelta;
     RwInt32 dstWidth, dstHeight;
     RwInt32 srcWidth, srcHeight;
 
@@ -148,52 +148,59 @@ RwImage *RwImageCreateResample(const RwImage *srcImage, RwInt32 width, RwInt32 h
     RwImage *dstImage;
 
     dstImage = RwImageCreate(width, height, 32);
-    if (dstImage)
+    if (!dstImage)
     {
-        if (RwImageAllocatePixels(dstImage))
-        {
-            if (srcImage->depth == 32)
-            {
-                if (RwImageResample(dstImage, srcImage))
-                {
-                    return dstImage;
-                }
-            }
-            else
-            {
-                RwImage *ipUse;
-
-                ipUse = RwImageCreate(srcImage->width, srcImage->height, 32);
-                if (ipUse)
-                {
-                    if (RwImageAllocatePixels(ipUse))
-                    {
-                        RwImage *result;
-
-                        RwImageCopy(ipUse, srcImage);
-                        result = RwImageResample(dstImage, ipUse);
-                        RwImageFreePixels(ipUse);
-                        RwImageDestroy(ipUse);
-
-                        if (result)
-                        {
-                            return result;
-                        }
-
-                        RwImageFreePixels(dstImage);
-                        RwImageDestroy(dstImage);
-                        return NULL;
-                    }
-
-                    RwImageDestroy(ipUse);
-                }
-            }
-
-            RwImageFreePixels(dstImage);
-        }
-
-        RwImageDestroy(dstImage);
+        return NULL;
     }
 
-    return NULL;
+    if (!RwImageAllocatePixels(dstImage))
+    {
+        RwImageDestroy(dstImage);
+        return NULL;
+    }
+
+    if (srcImage->depth != 32)
+    {
+        RwImage *ipUse;
+
+        ipUse = RwImageCreate(srcImage->width, srcImage->height, 32);
+        if (!ipUse)
+        {
+            RwImageFreePixels(dstImage);
+            RwImageDestroy(dstImage);
+            return NULL;
+        }
+
+        if (!RwImageAllocatePixels(ipUse))
+        {
+            RwImageDestroy(ipUse);
+            RwImageFreePixels(dstImage);
+            RwImageDestroy(dstImage);
+            return NULL;
+        }
+
+        RwImageCopy(ipUse, srcImage);
+        if (!RwImageResample(dstImage, ipUse))
+        {
+            RwImageFreePixels(ipUse);
+            RwImageDestroy(ipUse);
+            RwImageFreePixels(dstImage);
+            RwImageDestroy(dstImage);
+            return NULL;
+        }
+
+        RwImageFreePixels(ipUse);
+        RwImageDestroy(ipUse);
+    }
+    else
+    {
+        if (!RwImageResample(dstImage, srcImage))
+        {
+            RwImageFreePixels(dstImage);
+            RwImageDestroy(dstImage);
+            return NULL;
+        }
+    }
+
+    return dstImage;
 }

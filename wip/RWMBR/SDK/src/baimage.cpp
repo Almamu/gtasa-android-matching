@@ -562,9 +562,9 @@ void _rwImageSwapPath(RwChar **path, RwInt32 *size)
 static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 extraBytes, rwPathCallBack *callBack,
                                               void *data)
 {
-    RwChar *pathElement = RWIMAGEGLOBAL(imagePath);
     RwInt32 pathsize;
     RwChar *fullname;
+    RwChar *pathElement = RWIMAGEGLOBAL(imagePath);
 
     if (!_rwpathisabsolute(filename) && pathElement && pathElement[0])
     {
