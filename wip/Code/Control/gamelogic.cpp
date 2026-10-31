@@ -1,18 +1,17 @@
-// Doesn't match yet: 26 of 29 functions match (the data and static initializer too).
+// Doesn't match yet: 28 of 29 functions match (the data and static initializer too); the DWARF's locals and inlined
+// calls agree everywhere (tools/dwcmp.py).
 // - Update: 4816 bytes against 4832. The line table's columns show pPlayerInfo-> everywhere the draft had
 //   CWorld::Players[P]. / [0]. (the P loop, and all three restart cases; assigned &CWorld::Players[0] before the
 //   switch here, unconfirmed: a constant leaves no trace), and the WASTED penalty as two nested ifs (lines 319/322);
 //   with pPlayerInfo, the -100 score clamp written MAX(0, x - 100) matches (subs; it lt), while the Bribe one stays
 //   MAX(x - Bribe, 0) (cmp #0; it le). Left: in the WASTED and BUSTED cases the original reloads m_pMyVehicle and the
-//   status byte between the GetStatus() != STATUS_WRECKED test and SetStatus(STATUS_ABANDONED), so the test isn't
-//   if-converted; the third copy (case 3/4), with the same columns, matches as written. GVN removes ours; knobs that
-//   don't reproduce the reload: -memdep-block-scan-limit, -memdep-block-number-limit, -enable-load-pre=false.
-//   Line 556's CleanUpOldReference call sits at the statement's column (8), not the method name's: a macro or a
-//   static call (unconfirmed; same in all three copies).
-// - UpdateSkip: same size, only the literal pool order differs (the original puts the SkipState entries of the
-//   "SkipState = 0" stores at lines 1754/1759 and the case 3 block last).
-// - RestorePlayerStuffDuringResurrection: same size; the four stores of m_areaCode, bInPoliceStation, CGame::currArea
-//   and ms_entryExitStackPosn are scheduled in another order (no statement order of the five stores reproduces it).
+//   status byte between the GetStatus() != STATUS_WRECKED test and SetStatus(STATUS_ABANDONED) (but not pPed), so the
+//   test isn't if-converted; the third copy (case 3/4), with the same columns, matches as written. GVN removes ours;
+//   knobs that don't reproduce the reload: -memdep-block-scan-limit, -memdep-block-number-limit,
+//   -enable-load-pre=false; a lifetime.end of an escaped local inserted between them (IR surgery) doesn't either.
+//   Line 556's CleanUpOldReference call sits at the statement's column (8), not the method name's, and so does the
+//   reload of Players[0].pPed after it (ours carries the next line's): a macro whose expansion reads pPed after the
+//   call, or a static call (unconfirmed; same in all three copies). A macro that also stores NULL leaves two stores.
 #include "gamelogic.h"
 #include "carctrl.h"
 #include "cheat.h"
@@ -227,7 +226,6 @@ void CGameLogic::Update()
         break;
     case 1:
     {
-        CVector Temp;
         CWeaponEffects::ClearCrossHairs();
 
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
@@ -241,6 +239,8 @@ void CGameLogic::Update()
 
         if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
         {
+            CVector Temp;
+
             if (!IsCoopGameGoingOn())
             {
                 if (bPenaltyForDeathApplies)
@@ -336,7 +336,6 @@ void CGameLogic::Update()
     }
     case 2:
     {
-        CVector Temp;
         CWeaponEffects::ClearCrossHairs();
 
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
@@ -364,6 +363,8 @@ void CGameLogic::Update()
 
         if (TimeSinceEvent >= 4000 && !TheCamera.m_bFading)
         {
+            CVector Temp;
+
             pPlayerInfo->PlayerState = 0;
             GameState = 0;
 
@@ -481,7 +482,6 @@ void CGameLogic::Update()
     case 3:
     case 4:
     {
-        CVector Temp;
         OldTimeSinceEvent = CTimer::GetPreviousTimeInMilliseconds() - TimeOfLastEvent;
         TimeSinceEvent = CTimer::GetTimeInMilliseconds() - TimeOfLastEvent;
 
@@ -493,6 +493,8 @@ void CGameLogic::Update()
 
         if (TimeSinceEvent > 3000 && !TheCamera.m_bFading)
         {
+            CVector Temp;
+
             pPlayerInfo->PlayerState = 0;
             GameState = 0;
 
@@ -557,17 +559,20 @@ void CGameLogic::Update()
     }
     }
 
-    if (bLimitPlayerDistance && IsCoopGameGoingOn())
+    if (bLimitPlayerDistance && CWorld::Players[0].pPed && CWorld::Players[1].pPed)
     {
-        float DistBetweenPlayers =
+        CVector VecToOther;
+        float PlayerDist;
+
+        PlayerDist =
             CMaths::Sqrt((CWorld::Players[0].pPed->GetPosition().x - CWorld::Players[1].pPed->GetPosition().x) *
                              (CWorld::Players[0].pPed->GetPosition().x - CWorld::Players[1].pPed->GetPosition().x) +
                          (CWorld::Players[0].pPed->GetPosition().y - CWorld::Players[1].pPed->GetPosition().y) *
                              (CWorld::Players[0].pPed->GetPosition().y - CWorld::Players[1].pPed->GetPosition().y));
 
-        if (DistBetweenPlayers > MaxPlayerDistance)
+        if (PlayerDist > MaxPlayerDistance)
         {
-            CVector VecToOther = CWorld::Players[1].pPed->GetPosition() - CWorld::Players[0].pPed->GetPosition();
+            VecToOther = CWorld::Players[1].pPed->GetPosition() - CWorld::Players[0].pPed->GetPosition();
             VecToOther.Normalise();
 
             StopPlayerMovingFromDirection(0, VecToOther);
@@ -705,13 +710,15 @@ void CGameLogic::SortOutStreamingAndMemory(const CVector &posn, float heading)
 
 void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CVector NewCoors, float NewHeading)
 {
+    CPlayerInfo *pPlayer;
+
     ClearSkip(false);
 
     if (pPlayerPed->m_nHealth <= 0.0f)
         CStats::UpdateStatsOnRespawn();
 
-    CPlayerInfo *pPlayerInfo = pPlayerPed->GetPlayerInfoForThisPlayerPed();
-    pPlayerPed->m_nHealth = pPlayerInfo->MaxHealth;
+    pPlayer = pPlayerPed->GetPlayerInfoForThisPlayerPed();
+    pPlayerPed->m_nHealth = pPlayer->MaxHealth;
     pPlayerPed->m_nArmour = 0.0f;
     pPlayerPed->m_nFlags.bIsVisible = true;
     pPlayerPed->m_nTimeOfDeath = 0;
@@ -744,7 +751,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
 
     pPlayerPed->RestartNonPartialAnims();
 
-    pPlayerInfo->MakePlayerSafe(false, 10000.0f);
+    pPlayer->MakePlayerSafe(false, 10000.0f);
 
     pPlayerPed->m_nFlags.bRemoveFromWorld = false;
     pPlayerPed->ClearWeaponTarget();
@@ -765,10 +772,11 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     CWorld::ClearExcitingStuffFromArea(NewCoors, 4000.0f, true);
     pPlayerPed->RestoreHeadingRate();
 
+    pPlayerPed->SetAreaCode(AREA_MAIN_MAP);
     pPlayerPed->m_pLastEntryExit = NULL;
     CEntryExitManager::ClearEntryExitStack();
+
     CGame::currArea = AREA_MAIN_MAP;
-    pPlayerPed->SetAreaCode(AREA_MAIN_MAP);
     CPopulation::bInPoliceStation = false;
     CStreaming::RemoveBuildingsNotInArea(AREA_MAIN_MAP);
 
@@ -792,6 +800,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     CTimeCycle::StopExtraColour(false);
     CPostEffects::EffectsOff();
 
+    bool bRebuildPlayer = false;
     CPedClothesDesc *pClothes = pPlayerPed->GetPlayerData()->m_pClothes;
 
     if (pClothes->GetModel(9))
@@ -904,6 +913,8 @@ void CGameLogic::UpdateSkip()
 
     switch (SkipState)
     {
+    case 0:  // empty: gives the switch the original's case-list order (literal pool); the value (0 or 5) is unconfirmed
+        break;
     case 1:
     case 4:
         SkipCanBeActivated();
@@ -911,10 +922,13 @@ void CGameLogic::UpdateSkip()
     case 2:
         if (CTimer::GetTimeInMilliseconds() > SkipTimer)
         {
+            float Distance;
+            CVector2D Temp;
+
             CTimer::Suspend();
             CStreaming::LoadSceneCollision(SkipDestination);
             CStreaming::LoadScene(SkipDestination);
-            float Dist = (SkipDestination - FindPlayerCoors(-1)).Magnitude2D();
+            Distance = (SkipDestination - FindPlayerCoors(-1)).Magnitude2D();
 
             if (FindPlayerVehicle(-1, false))
             {
@@ -929,8 +943,8 @@ void CGameLogic::UpdateSkip()
                 {
                     ((CAutomobile *)FindPlayerVehicle(-1, false))->PlaceOnRoadProperly();
                 }
-                FindPlayerVehicle(-1, false)->SetMoveSpeed(0.4f *
-                                                           FindPlayerVehicle(-1, false)->GetMatrix().GetForward());
+                FindPlayerVehicle(-1, false)->SetMoveSpeed(FindPlayerVehicle(-1, false)->GetMatrix().GetForward() *
+                                                           0.4f);
                 TheCamera.Cams[TheCamera.ActiveCam].Beta = FindPlayerVehicle(-1, false)->GetHeading() - HALFPI;
             }
             else
@@ -944,7 +958,7 @@ void CGameLogic::UpdateSkip()
             SkipTimer = CTimer::GetTimeInMilliseconds() + 1500;
             CHud::SetMessage(NULL);
             CTimer::Resume();
-            PassTime(Dist / 20.0f + 23.0f);
+            PassTime(Distance / 20.0f + 23.0f);
             if (SkipToBeFinishedByScript)
             {
                 SkipState = 5;
