@@ -7,10 +7,16 @@
 //   Greedy's trace (cc-debug.sh -debug-only=regalloc, 2026-10-31): the -99 (t2MOVi16 65437, hoisted to the entry in
 //   both) has spill weight 2.325e-4 (halved for rematerialisation), Index (coalesced with the return value, so every
 //   `return 0` is a def) 2.387e-4: 2.6% apart. A heavier interval (w 3.3e-3) takes the -99's R8, the -99 can't evict
-//   Index and is split and rematerialised; the original's outcome needs Index lighter than the -99, so its loop body's
-//   block frequencies (or Index's use count) differ slightly. The inlined helpers now follow the DWARF (dwcmp clean:
-//   MaxListenTime/FavouriteStation, MinListenTime/LeastFavouriteStation, Percentage with the MIN macro at 875:15);
-//   the weights didn't move.
+//   Index and is split and rematerialised; the original's outcome needs Index lighter than the -99. The inlined
+//   helpers follow the DWARF (dwcmp clean); the weights didn't move.
+//   Branch weights (IR surgery: `!prof` on the frontend IR's branches, then the full pipeline, 2026-10-31): only the
+//   loop body's first test moves the weights much. `show` is a bool8 (unsigned char), so BranchProbabilityInfo's zero
+//   heuristic makes `show != 0` 20:12 likely; at 16:16 (or the GetStatValue test at 1:4) Index's weight drops below
+//   the -99's (ratio 0.96) and the function comes out at the original's 3344 instructions (11908 bytes, idiff 0.80
+//   against 0.65 now; the rest is stack-slot order). 18:14 through 12:20 give 11904-11964, none 11920. The
+//   SafeToShowThisStat test (inlined; its weight is lost to jump threading), the stat_num < 10/100 tests and the
+//   loop exit test don't flip it; `!details` 4:1 only narrows it (1.019). The source shape behind a 50/50 `show`
+//   test isn't found: the original tests it with ldrb/cbnz at 930:34 (the `||`), so it's compared with 0 like ours.
 // LoadActionReactionStats matches through a FAKEMATCH (an inner while for '#' lines; see there).
 #include "Stats.h"
 #include "StatsDisplayList.h"
