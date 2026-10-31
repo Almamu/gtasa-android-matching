@@ -498,6 +498,8 @@ void CAEPedSpeechAudioEntity::ReleasePlayerConversation()
 
 Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
 {
+    CVector RelativePosition;
+
     if (s_bAllSpeechDisabled)
         return false;
 
@@ -514,12 +516,16 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
         return false;
 
     // FAKEMATCH (#891): every ret of the original carries line 890 column 34, inside this block: a conditional branch
-    // with a return on both sides, which SimplifyCFG folds into an early ret that the other returns then share (so
-    // the reservation's failures branch back to it). The condition is dead code; this one is invented.
+    // whose two sides only become the same `return false` once the dead store to RelativePosition (the DWARF's local
+    // with no location) is gone, which SimplifyCFG then folds into an early ret that the other returns share (so the
+    // reservation's failures branch back to it). What the original tested and stored here is invented.
     if (s_bPedConversationHappening)
     {
         if (s_pConversationPed1 == pPed1 && s_pConversationPed2 == pPed2)
+        {
+            RelativePosition = pPed1->GetPosition() - pPed2->GetPosition();
             return false;
+        }
         return false;
     }
 
