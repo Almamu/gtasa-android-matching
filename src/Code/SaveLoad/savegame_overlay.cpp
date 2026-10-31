@@ -1,12 +1,8 @@
-// Not matching yet: 405 of the 418 functions match (`make compile`, then `make report`). Every function of the
-// .cpp itself matches (122, in source order, with the statics and data as in the original), and so do the
-// task headers' CreateTask bodies and inline virtuals this unit emits as COMDATs, and the 6 copies of
-// CTaskComplexSeekEntity<T>::CreateNextSubTask and ::ControlSubTask (src/Code/Task/TaskSeekEntity.h; their COMDAT
-// copies from this unit win the link). Left: 13 ::Serialize COMDAT copies (CTaskSimpleSay, CTaskSimpleCower, both
-// CTaskComplexSeekEntity ones, ...) inline AddDataFence, which this unit defines, where the original's call it; moved
-// to src/ (2026-10-31) the unit then links 0x50 bytes of .text longer and other units' Serialize copies differ in
-// `make`, so some of this unit's copies win the link. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in CPools::SaveVehiclePool, and the
-// unhandled first case label in CTask::CreateTask's switch.
+// Matches: every function this unit links, with the statics and data as in the original. Its COMDAT copies of the
+// task headers' ::Serialize bodies inline AddDataFence (defined here), as the original's discarded copies did (the
+// DWARF has 44 inlined AddDataFence ranges at address 0), so funcdiff reports them against the linked copies from
+// other units, which call it. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in
+// CPools::SaveVehiclePool (#809), and the unhandled first case label in CTask::CreateTask's switch (#810).
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"
 #include "../Audio/AudioEngine.h"
@@ -1023,7 +1019,7 @@ bool CPools::SaveVehiclePool()
     int32 ModelIndex;
     UInt32 NoOfSlots;
     CVehicle *pVehicle;
-    // FAKEMATCH: the DWARF puts PassengerFound on line 1231 and PassengerNumber on 1232, but only this order
+    // FAKEMATCH (#809): the DWARF puts PassengerFound on line 1231 and PassengerNumber on 1232, but only this order
     // matches (it sets the order the loop's PHIs are materialised in); the DWARF lists them in this order
     int PassengerNumber;
     bool PassengerFound;
@@ -3677,7 +3673,7 @@ CTask *CTask::CreateTask()
 
     switch (iTaskType)
     {
-    // FAKEMATCH: which label is unconfirmed. An unhandled label (the line table has a line for every enum value, so the original lists them, most
+    // FAKEMATCH (#810): which label is unconfirmed. An unhandled label (the line table has a line for every enum value, so the original lists them, most
     // probably commented out): SimplifyCFG drops it and moves the last case (FINISH_BRAIN) into its slot, which
     // changes the selection order of the case blocks; without it the Pause/AttractorRun/Sprint tails aren't
     // shared and the literal pool differs. Unconfirmed which value it was (0 or 1 both match; every unhandled
