@@ -7,11 +7,12 @@
 // - CTaskComplexUseMobilePhone and CTaskComplexInWater now have all their functions drafted and matching.
 // - Drafted, not matching: about 40 (make compile; tools/funcdiff.py on build/cc/.../TaskBasic.o lists them). Most are
 //   register or block-order differences (DuckToggle::ProcessPed reloads m_pPedIntelligence each time, the
-//   ComplexDieInCar subtask functions, HitResponse/HitByGunResponse::CreateFirstSubTask, the IK constructors and
+//   ComplexDieInCar's CreateFirstSubTask, HitResponse/HitByGunResponse::CreateFirstSubTask, the IK constructors and
 //   Clones; CTaskSimpleIKChain::ProcessPed is 4 bytes short: the original copies m_targetBlend to m_blend as an
 //   integer and stores m_blend before loading m_pIKChain). Some only differ in a branch to another function of the
-//   unit (BeInGroup::ControlSubTask, WaitUntilAreaCodesMatch::ProcessPed): they need the original's layout, so every
-//   function before them.
+//   unit (BeInGroup::ControlSubTask, WaitUntilAreaCodesMatch::ProcessPed, ComplexDieInCar::CreateNextSubTask, whose
+//   LEAVE_CAR_AND_DIE case falls into the DIE_IN_CAR case's call as the line table shows): they need the original's
+//   layout, so every function before them.
 // - CTaskComplexSunbathe's constructor uses "beach"/"sunbathe" through adr; the original loads them from .rodata,
 //   probably because the undrafted Sunbathe functions use them too (docs/symptoms string promotion).
 #include "TaskBasic.h"
@@ -437,18 +438,21 @@ CTask *CTaskComplexDieInCar::ControlSubTask(CPed *pPed)
 
 CTask *CTaskComplexDieInCar::CreateNextSubTask(CPed *pPed)
 {
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
-    case CTaskTypes::TASK_SIMPLE_DIE_IN_CAR:
-        return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
     case CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_DIE:
-        if (pPed->m_pMyVehicle)
-            return CreateSubTask(
-                pPed->m_nPedFlags.bInVehicle ? CTaskTypes::TASK_SIMPLE_DIE_IN_CAR : CTaskTypes::TASK_FINISHED, pPed);
-        return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-    default:
-        return NULL;
+        if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
+        {
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_DIE_IN_CAR, pPed);
+            break;
+        }
+        // fall through: the line table has this case's call (line 657, depth 2) shared with the vehicle-less path
+    case CTaskTypes::TASK_SIMPLE_DIE_IN_CAR:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        break;
     }
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexDieInCar::CreateSubTask(const int iSubTaskType, CPed *pPed) const
@@ -958,14 +962,17 @@ CTask *CTaskComplexSitDownThenIdleThenStandUp::ControlSubTask(CPed *pPed)
 {
     if (!m_animsReferenced && m_sitOnStep)
     {
-        int32 index = CAnimManager::GetAnimationBlockIndex("attractors");
-        if (CAnimManager::GetAnimationBlock(index)->m_loaded)
+        int32 blockIndex = CAnimManager::GetAnimationBlockIndex("attractors");
+        CAnimBlock *pAnimBlock = CAnimManager::GetAnimationBlock(blockIndex);
+        if (pAnimBlock->m_loaded != true)
         {
-            CAnimManager::AddAnimBlockRef(index);
-            m_animsReferenced = true;
+            CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
         else
-            CStreaming::RequestModel(index + RESOURCE_ID_IFP, STREAMING_KEEP_IN_MEMORY);
+        {
+            CAnimManager::AddAnimBlockRef(blockIndex);
+            m_animsReferenced = true;
+        }
     }
     return m_pSubTask;
 }
