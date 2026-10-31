@@ -1,4 +1,4 @@
-// Work in progress: all 53 of the unit's functions (both constructors counted) are drafted and 43 match
+// Work in progress: all 53 of the unit's functions (both constructors counted) are drafted and 46 match
 // (tools/funcdiff.py on the compiled draft).
 // Drafted, not matching:
 // - CTrain::ProcessControl: 5616 bytes against 5588, a first draft read from the line table; register allocation
@@ -8,21 +8,23 @@
 // - AddNearbyPedAsRandomPassenger: 1096 against 1112 (idiff 0.962; 1128 and 0.884 before vLocalDoorPos was
 //   declared with vWorldDoorPos and assigned later, as the DWARF's lines say). The original evaluates both side
 //   tests (fPedDist < 0 and > 0) and selects one on iSide without a branch; every shape tried branches.
-// - CTrain::CTrain: 604 against 612. The original hoists CTimer::m_snTimeInMilliseconds' GOT load above the second
-//   GetRandomNumber() (zero lives in fp, one more callee-saved register), and SetUsesCollision is a 64-bit
-//   read-modify-write (ldr/ldr/strd) where ours narrows it to 32 bits.
-// - ReadAndInterpretTrackFile: 676 against 680 (idiff 0.968). The `TrackType == 0` test is a cmp/bne in the
-//   original, a cbnz in ours, and Node/NumStations get each other's registers (r10/r11). The DWARF's unused locals
-//   (TempVec, VectorToNext, VectorPerp, FirstVector, TestColPoint, bFreshFile assigned in the load branch) don't
-//   change it.
-// - CreateMissionTrain: 908 against 920. The original computes !bIsMissionTrain and the flag bits once before the
-//   loop and lays the engine block (bEngine, *ppEngine) out right after the loop head; ours reloads them in the loop
-//   and also loads m_nVehicleFlags' second word. A do-while and the line table's statement order didn't change it.
-// - FindPositionOnTrackFromCoors: 1084 against 1076. The segment test is 0.001 < t < 1.001 and the length is
-//   |Coors1 - Coors2| (both from the binary); the lighting branch (3 units or more from the segment) is confirmed by
-//   the line table. What's left is register allocation: the original keeps `this` in a stack slot and reloads
-//   TrainType after ProcessVerticalLine, and computes the first node's lighting before the second's GetCoors.
-// - FindMaximumSpeedToStopAtStations: the original's size; only independent loads are scheduled differently.
+// - ReadAndInterpretTrackFile: 676 against 680 (idiff 0.991). Only the `TrackType == 0` test is left: a cmp/bne in
+//   the original, a cbnz in ours. The original's DBG_VALUE for Node (r10) sits between the cmp and the bne (its
+//   location list starts there), which keeps the cbz fold from happening; ours places Node's DBG_VALUE at its first
+//   use. The second loop's counter is C (the line table's column 18 fits `C < *pNumTrackNodes`, and C's location
+//   list is the counter's), bFreshFile/bProcessed are set as the DWARF's location lists say, and `Node, NumStations`
+//   in that order gives the original's registers.
+// - CreateMissionTrain: 932 against 920 (idiff 0.731, 0.686 before). The carriage loop is `while
+//   (TrainConfigs[TrainConfig][CarriageIndex])` (line 2297, column 9; InstCombine folds the entry test over the const
+//   table, so it looks like a do-while; CarriageIndex is const 0 in the DWARF and pTrainConfig unused), C is the
+//   second loop's counter, SetStatus comes before the flag stores (line 2304) and the link statements follow lines
+//   2363-2370. What's left: the original threads `pPreviousTrain == NULL` after the SetPosition block and lays the
+//   engine block (bEngine, *ppEngine) right after the loop head.
+// - FindPositionOnTrackFromCoors: 1084 against 1076. Coors1/Coors2 are set per component (GetCoorsX/GetCoorsY at
+//   lines 2955 and 2958, column 14 fits `Coors1.x = `), WagonLength uses CModelInfo::GetColModel(int) and
+//   WagonLength, bDir, light1 and light2 are initialised where they're declared (lines 2978, 2984, 2994, 2995).
+//   What's left is register allocation: the original keeps `this` in a stack slot and TrainType in r9 (reloaded
+//   after each ProcessVerticalLine), and schedules the lighting blend differently.
 // - SetNewTrainPosition: only its two tail calls' offsets differ, which follow the other functions' sizes.
 #include "train.h"
 #include "handlingMgr.h"
@@ -153,14 +155,14 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy)
     m_NumPassengersOnTrain = CGeneral::GetRandomNumber() & 3;
     m_NumPassengersToBoard = (CGeneral::GetRandomNumber() & 3) + 1;
     m_pRandomPedForTrain = NULL;
-    SetUsesCollision(true);
+
     m_nMaxPassengers = 5;
     m_nDoorTimer = CTimer::GetTimeInMilliseconds();
     DoorState = 0;
     TrainType = 0;
     PositionOnTrack = 0.0f;
     LinearSpeed = 0.0f;
-
+    SetUsesCollision(true);
     m_StopAtStationTimer = 0;
     m_nPhysicalFlags.bDontProcessCollisionOurSelves = true;
 
@@ -240,16 +242,19 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName, CTrainNode **ppTrackNode
                                        float *pTotalLengthOfTrack, Int32 TrackType)
 {
     Int32 nFileSize;
-    Int32 NumStations, Node;
+    Int32 Node, NumStations;
     float RunningLength, Length;
     Int32 C;
     int32 pos, fpos;
     bool bFreshFile, bProcessed;
     UInt8 *pFileBuffer;
 
+    bFreshFile = false;
+    bProcessed = false;
     NumStations = 0;
     if (*ppTrackNodes == NULL)
     {
+        bFreshFile = true;
         pFileBuffer = new UInt8[46384];
         CFileMgr::LoadFile(pFileName, pFileBuffer, 46384, "rb");
 
@@ -295,14 +300,14 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName, CTrainNode **ppTrackNode
     }
 
     RunningLength = 0.0f;
-    for (Node = 0; Node < *pNumTrackNodes; Node++)
+    for (C = 0; C < *pNumTrackNodes; C++)
     {
-        (*ppTrackNodes)[Node].SetLengthFromStart(RunningLength);
-        C = (Node + 1) % *pNumTrackNodes;
-        Length = CMaths::Sqrt(((*ppTrackNodes)[Node].GetCoorsX() - (*ppTrackNodes)[C].GetCoorsX()) *
-                                  ((*ppTrackNodes)[Node].GetCoorsX() - (*ppTrackNodes)[C].GetCoorsX()) +
-                              ((*ppTrackNodes)[Node].GetCoorsY() - (*ppTrackNodes)[C].GetCoorsY()) *
-                                  ((*ppTrackNodes)[Node].GetCoorsY() - (*ppTrackNodes)[C].GetCoorsY()));
+        (*ppTrackNodes)[C].SetLengthFromStart(RunningLength);
+        Length =
+            CMaths::Sqrt(((*ppTrackNodes)[C].GetCoorsX() - (*ppTrackNodes)[(C + 1) % *pNumTrackNodes].GetCoorsX()) *
+                             ((*ppTrackNodes)[C].GetCoorsX() - (*ppTrackNodes)[(C + 1) % *pNumTrackNodes].GetCoorsX()) +
+                         ((*ppTrackNodes)[C].GetCoorsY() - (*ppTrackNodes)[(C + 1) % *pNumTrackNodes].GetCoorsY()) *
+                             ((*ppTrackNodes)[C].GetCoorsY() - (*ppTrackNodes)[(C + 1) % *pNumTrackNodes].GetCoorsY()));
         RunningLength += Length;
     }
     *pTotalLengthOfTrack = RunningLength;
@@ -967,7 +972,15 @@ bool CTrain::FindMaximumSpeedToStopAtStations(float *pMaxSpeed)
     MinDistToStation = 10000.0f;
     for (Int32 Station = 0; Station < 6; Station++)
     {
-        DistToStation = StationDist[Station] - PositionOnTrack + (m_nTrainFlags.bDirection ? 40.0f : -40.0f);
+        DistToStation = StationDist[Station] - PositionOnTrack;
+        if (m_nTrainFlags.bDirection)
+        {
+            DistToStation += 40.0f;
+        }
+        else
+        {
+            DistToStation -= 40.0f;
+        }
         while (DistToStation > TotalLengthOfTrack[0] * 0.5f)
             DistToStation -= TotalLengthOfTrack[0];
         while (DistToStation < -TotalLengthOfTrack[0] * 0.5f)
@@ -1247,36 +1260,31 @@ static const Int32 TrainConfigs[16][16] = {
 void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 TrainConfig, CTrain **ppEngine,
                                 CTrain **ppLastCarriage, Int32 Node, Int32 TrackType, bool bIsMissionTrain)
 {
-    Int32 CarriageIndex;
-    const Int32 *pTrainConfig;
+    Int32 CarriageIndex = 0, *pTrainConfig;
     CTrain *pTrainsToBeAdded[16];
-    UInt32 NumTrainsToBeAdded;
-    float TrackDist;
-    CTrain *pPreviousTrain, *pNewTrain;
+    UInt32 NumTrainsToBeAdded = 0;
 
     if (Node < 0)
         Node = FindClosestTrackNode(StartCoors, &TrackType);
+    float TrackDist = pTrackNodes[TrackType][Node].GetLengthFromStart();
 
-    TrackDist = pTrackNodes[TrackType][Node].GetLengthFromStart();
-
-    pPreviousTrain = NULL;
-    NumTrainsToBeAdded = 0;
-    pTrainConfig = TrainConfigs[TrainConfig];
-    do
+    CTrain *pPreviousTrain = NULL, *pNewTrain;
+    while (TrainConfigs[TrainConfig][CarriageIndex])
     {
-        pNewTrain = new CTrain(*pTrainConfig, 4);
+        pNewTrain = new CTrain(TrainConfigs[TrainConfig][CarriageIndex], 4);
         pNewTrain->GetMatrix().SetTranslate(0.0f, 0.0f, 0.0f);
+
+        pNewTrain->SetStatus(STATUS_ABANDONED);
         pNewTrain->m_nVehicleFlags.bIsLocked = true;
         pNewTrain->CurrentNode = Node;
         pNewTrain->PositionOnTrack = TrackDist;
         pNewTrain->m_nTrainFlags.bMissionTrain = bIsMissionTrain;
         pNewTrain->m_nTrainFlags.bDirection = bDirection;
         pNewTrain->TrainType = TrackType;
-        pNewTrain->SetStatus(STATUS_ABANDONED);
         if (bIsMissionTrain)
             pNewTrain->m_nTrainFlags.bStopForStations = false;
 
-        if (bIsMissionTrain && pPreviousTrain == NULL)
+        if (bIsMissionTrain && !pPreviousTrain)
         {
             pNewTrain->SetPosition(StartCoors);
             pNewTrain->FindPositionOnTrackFromCoors();
@@ -1324,24 +1332,24 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection, UInt32 Trai
 
         pNewTrain->pLinkedToForward = pPreviousTrain;
         if (pPreviousTrain)
-        {
             pPreviousTrain->RegisterReference((CEntity **)&pNewTrain->pLinkedToForward);
-            pNewTrain->pLinkedToBackward = NULL;
+        pNewTrain->pLinkedToBackward = NULL;
+
+        if (pPreviousTrain)
+        {
             pPreviousTrain->pLinkedToBackward = pNewTrain;
             pNewTrain->RegisterReference((CEntity **)&pPreviousTrain->pLinkedToBackward);
         }
-        else
-            pNewTrain->pLinkedToBackward = NULL;
 
         pNewTrain->ProcessControl();
         pPreviousTrain = pNewTrain;
-        pTrainConfig++;
-    } while (*pTrainConfig);
+        CarriageIndex++;
+    }
 
-    for (CarriageIndex = NumTrainsToBeAdded - 1; CarriageIndex >= 0; CarriageIndex--)
+    for (Int32 C = NumTrainsToBeAdded - 1; C >= 0; C--)
     {
-        CWorld::Remove(pTrainsToBeAdded[CarriageIndex]);
-        CWorld::Add(pTrainsToBeAdded[CarriageIndex]);
+        CWorld::Remove(pTrainsToBeAdded[C]);
+        CWorld::Add(pTrainsToBeAdded[C]);
     }
 
     if ((*ppEngine)->GetModelIndex() != 449)
@@ -1703,9 +1711,11 @@ void CTrain::FindPositionOnTrackFromCoors()
     for (TrackNode = 0; TrackNode < NumTrackNodes[TrainType]; TrackNode++)
     {
         OtherTrackNode = (TrackNode + 1) % NumTrackNodes[TrainType];
-        Coors1 = pTrackNodes[TrainType][TrackNode].GetCoors();
-        Coors2 = pTrackNodes[TrainType][OtherTrackNode].GetCoors();
+        Coors1.x = pTrackNodes[TrainType][TrackNode].GetCoorsX();
+        Coors1.y = pTrackNodes[TrainType][TrackNode].GetCoorsY();
         Coors1.z = 0.0f;
+        Coors2.x = pTrackNodes[TrainType][OtherTrackNode].GetCoorsX();
+        Coors2.y = pTrackNodes[TrainType][OtherTrackNode].GetCoorsY();
         Coors2.z = 0.0f;
         TrainCoors = GetPosition();
         TrainCoors.z = 0.0f;
@@ -1717,32 +1727,27 @@ void CTrain::FindPositionOnTrackFromCoors()
             PointOnLine = Coors1 + (Coors2 - Coors1) * DistAlongSegment;
             if ((PointOnLine - TrainCoors).Magnitude() < 3.0f)
             {
-                float WagonLength;
-                bool bDir;
-
                 PositionOnTrack = pTrackNodes[TrainType][TrackNode].GetLengthFromStart() +
                                   (pTrackNodes[TrainType][OtherTrackNode].GetLengthFromStart() -
                                    pTrackNodes[TrainType][TrackNode].GetLengthFromStart()) *
                                       DistAlongSegment;
-                WagonLength = CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBox().m_vecMax.y -
-                              CModelInfo::GetModelInfo(GetModelIndex())->GetColModel().GetBoundBox().m_vecMin.y;
+                float WagonLength = CModelInfo::GetColModel(GetModelIndex()).GetBoundBox().m_vecMax.y -
+                                    CModelInfo::GetColModel(GetModelIndex()).GetBoundBox().m_vecMin.y;
                 PositionOnTrack += WagonLength * -0.5f;
                 if (PositionOnTrack < 0.0f)
                     PositionOnTrack += TotalLengthOfTrack[TrainType];
 
                 LinearSpeed = m_vecMoveSpeed.Magnitude();
-                bDir = DotProduct(m_vecMoveSpeed, Coors2 - Coors1) > 0.0f;
+                bool bDir = (DotProduct(m_vecMoveSpeed, Coors2 - Coors1) > 0.0f);
                 if (bDir == m_nTrainFlags.bDirection)
                     LinearSpeed = -LinearSpeed;
                 return;
             }
             else
             {
-                float light1, light2;
-
-                light1 =
+                float light1 =
                     CColTriangle::CalculateLighting(pTrackNodes[TrainType][TrackNode].GetLightingFromCollision(), 0.5f);
-                light2 = CColTriangle::CalculateLighting(
+                float light2 = CColTriangle::CalculateLighting(
                     pTrackNodes[TrainType][OtherTrackNode].GetLightingFromCollision(), 0.5f);
                 m_lightingFromCollision = light1 + (light2 - light1) * DistAlongSegment;
             }

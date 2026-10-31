@@ -1,19 +1,29 @@
 // Doesn't match yet. All 38 functions are written; 34 match.
-// - ProcessFlyingCarStuff is the same size (idiff 0.85): register allocation and spill slots only. The original
-//   holds fDamageRatio in s19 and the pitch/roll factor -0.2 in s22 (ours swaps them) and has one more spill slot
-//   among the hoisted CTimer::ms_fTimeStep addresses; fDamageRatio's initialisation and spelling didn't change it.
+// - ProcessFlyingCarStuff is the same size (idiff 0.85): register allocation and spill slots only (MIN for
+//   fDamageControlSpeed, as line 642's single column says, and m_nModelIndex where the DWARF has no GetModelIndex()
+//   didn't change it). The original holds fDamageRatio in s19 and the pitch/roll factor -0.2 in s22 (ours swaps
+//   them) and has one more spill slot among the hoisted CTimer::ms_fTimeStep addresses; fDamageRatio's
+//   initialisation and spelling didn't change it.
 // - PreRender is the same size: in the landing-gear model switch, the original orders the phi copies in cases 553
 //   and 592 differently (vmov s20 / mov r8); declaration order, a default case, assignment order and case order
 //   didn't change it, and ascending case order is the only one that keeps the size (tools/m2rorder.py: the join's phi
 //   order is fSecondRetractAngleR..nMainGearAxis, but the copies' order in the two cases contradicts a single phi
 //   order).
-// - ProcessControlInputs is 16 bytes longer: the original converts the two steering values to float right after
-//   their calls and keeps them in s22/s24 (ours keeps the ints and converts them in the touch path), and schedules
-//   the roll/pitch/yaw smoothing and clamps differently.
+// - ProcessControlInputs is the same size (idiff 0.984; 16 bytes longer before). The roll/pitch clamps use the
+//   MIN/MAX macros (every instruction of line 408 has column 19, the macro's), the wheel stores of the gear-up branch
+//   are one chained assignment (no loop counter in the DWARF; column 22 is the first `=`), and SetIsHandbrakeOn(false)
+//   comes before SetGasPedal(0.0f) (lines 581, 590). What's left is the yaw smoothing (lines 429-433): the original
+//   loads CTimer::ms_fTimeStep and m_fYawControl before the `== 539` branch, and every instruction of lines 430 and
+//   433 has column 19 (a macro, like the roll/pitch lines 405/406, which also have one column each). The hydraulics
+//   lines 549/558 are also one column each (31), but MAX there gives a compare and select where the original has
+//   vmax, so CMaths::Max stays (the DWARF lists no CMaths::Max inlined there).
 // - DoPlaneGenerationAndRemoval is 12 bytes longer (idiff 0.91): register allocation in the plane branch (ours needs
 //   r11 and swaps r4/r5), and the original tests `520 || bBigPlane` as (520, 592) then 577 where ours tests 520 then
 //   (592, 577); bBigPlane's spelling (order, |, if/else) didn't change it. The loop form of SetGearUp's wheel stores
 //   gives 4 bytes less but the DWARF has no loop counter there (and only line 1779 for the merged store).
+//   The DWARF has 6 CTimer::GetTimeInMilliseconds() (lines 1977, 2017, 2050, 2076, 2105, 2244): the case-0 early
+//   exit (line 1967) goes straight to the code after the switch (lines 2110-2117) without one, and line 2105 sets
+//   GenPlane_LastTimeGenerated after the generation; ours sets it in the early exit instead. Not tried yet.
 // - PreRender: the original doesn't list CColPoint::GetNormal()/CColModel::GetBoundBox() as inlined, but they leave no
 //   instructions (members are private, so they stay).
 #include "Planes.h"
@@ -308,7 +318,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
     m_fRollControl += (fRollControl - m_fRollControl) * (CTimer::GetTimeStep() * 0.069f);
     m_fPitchControl += (fPitchControl - m_fPitchControl) * (CTimer::GetTimeStep() * 0.069f);
 
-    m_fRollControl = CMaths::Min(CMaths::Max(m_fRollControl, -1.0f), 1.0f);
+    m_fRollControl = MIN(MAX(m_fRollControl, -1.0f), 1.0f);
     m_fPitchControl = MIN(MAX(m_fPitchControl, -1.0f), 1.0f);
 
     float fYawControl = CPad::GetPad(CtrlNum)->GetSteeringLeftRight() / 128.0f;
@@ -379,8 +389,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
         {
             m_fLGearAngle += CTimer::GetTimeStep() * 0.02f;
 
-            for (int32 i = 0; i < 4; i++)
-                Damage.m_Wheel[i] = 2;
+            Damage.m_Wheel[0] = Damage.m_Wheel[1] = Damage.m_Wheel[2] = Damage.m_Wheel[3] = 2;
         }
         else if (m_fLGearAngle == 1.0f)
         {
@@ -450,8 +459,9 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
             m_nSuspensionHydraulics = HARRIER_NOZZLE_ROTATE_LIMIT;
     }
 
-    SetGasPedal(0.0f);
     SetIsHandbrakeOn(false);
+
+    SetGasPedal(0.0f);
 
     if (fSpeed > 0.0f && CPad::GetPad(CtrlNum)->GetBrake())
     {
@@ -495,7 +505,7 @@ void CPlane::ProcessFlyingCarStuff()
     m_nDamageControlWaveCounter += (uint32)(CTimer::GetTimeElapsedInMilliseconds() *
                                             CGeneral::GetRandomNumberInRange(1.0f - PLANE_DAMAGE_WAVE_COUNTER_VAR,
                                                                              1.0f + PLANE_DAMAGE_WAVE_COUNTER_VAR));
-    float fDamageControlSpeed = CMaths::Min(m_vecMoveSpeed.Magnitude() * 3.0f, 1.0f);
+    float fDamageControlSpeed = MIN(m_vecMoveSpeed.Magnitude() * 3.0f, 1.0f);
 
     float fApplyYawControl = m_fYawControl;
     float fApplyPitchControl = m_fPitchControl;
@@ -681,7 +691,7 @@ void CPlane::ProcessFlyingCarStuff()
 
         if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE)
         {
-            eFlightModel nType = GetModelIndex() == 464 ? FLIGHTMODEL_RCPLANE : FLIGHTMODEL_PLANE;
+            eFlightModel nType = m_nModelIndex == 464 ? FLIGHTMODEL_RCPLANE : FLIGHTMODEL_PLANE;
             if (HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
             {
                 fDesEngineSpeed *= CMaths::Max(0.0f, HeightAboveCeiling(GetPosition().z, nType) / 50.0f);
@@ -699,7 +709,7 @@ void CPlane::ProcessFlyingCarStuff()
             m_nVehicleFlags.bEngineOn = false;
         }
 
-        if (GetModelIndex() == 464)
+        if (m_nModelIndex == 464)
         {
             if (m_nVehicleFlags.bEngineOn && !m_nVehicleFlags.bIsDrowning)
                 FlyingControl(FLIGHTMODEL_RCPLANE, fApplyYawControl, fApplyPitchControl, fApplyRollControl,
@@ -1560,15 +1570,15 @@ Int32 CPlane::CountPlanesAndHelis()
 
 bool CPlane::AreWeInNoPlaneZone()
 {
-    CVector CamPos = TheCamera.GetPosition();
+    CVector TestCoors = TheCamera.GetPosition();
 
-    if ((CamPos - CVector(-1073.0f, -675.0f, 50.0f)).Magnitude() < 200.0f)
+    if ((TestCoors - CVector(-1073.0f, -675.0f, 50.0f)).Magnitude() < 200.0f)
         return true;
 
-    if (CamPos.x > -2743.0f && CamPos.x < -2626.0f && CamPos.y > 1300.0f && CamPos.y < 2200.0f)
+    if (TestCoors.x > -2743.0f && TestCoors.x < -2626.0f && TestCoors.y > 1300.0f && TestCoors.y < 2200.0f)
         return true;
 
-    if (CamPos.x > -1668.0f && CamPos.x < -1122.0f && CamPos.y > 541.0f && CamPos.y < 1118.0f)
+    if (TestCoors.x > -1668.0f && TestCoors.x < -1122.0f && TestCoors.y > 541.0f && TestCoors.y < 1118.0f)
         return true;
 
     return false;
@@ -1576,12 +1586,12 @@ bool CPlane::AreWeInNoPlaneZone()
 
 bool CPlane::AreWeInNoBigPlaneZone()
 {
-    CVector CamPos = TheCamera.GetPosition();
+    CVector TestCoors = TheCamera.GetPosition();
 
-    if ((CamPos - CVector(1522.0f, -1237.0f, 0.0f)).Magnitude2D() < 800.0f)
+    if ((TestCoors - CVector(1522.0f, -1237.0f, 0.0f)).Magnitude2D() < 800.0f)
         return true;
 
-    if ((CamPos - CVector(-1836.0f, 659.0f, 0.0f)).Magnitude2D() < 800.0f)
+    if ((TestCoors - CVector(-1836.0f, 659.0f, 0.0f)).Magnitude2D() < 800.0f)
         return true;
 
     return false;
