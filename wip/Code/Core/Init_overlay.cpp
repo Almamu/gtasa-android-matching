@@ -1830,6 +1830,12 @@ void CCamera::Init()
     // Ruled out (2026-10-28): the line-table order with each of the 24 orders of the four Z extras (one vst1 carries
     // one line): ours vectorises GroundOne..OneZExtra at 0x224 instead of the four Z extras at 0x230. A chained
     // assignment can't apply (different values).
+    // Found (2026-10-31): the vst1 at 0x230 is the DAG's merge of the four Z extras (MergeConsecutiveStores): it only
+    // merges stores that hang off the same chain, sorted by offset from the lowest, so in the original the three
+    // TargetZoomGround stores (0x224-0x22c) weren't on the Z extras' chain when it merged. Lines 3996-3998 have no code,
+    // so only TargetZoomOneZExtra's line is known (3995, the merged store's). With the three other Z extras after
+    // TargetZoomZCloseIn the store sequence comes out as the original's, but merged from 0x224 (vst1) with the three
+    // as an stm at 0x234 (docs/symptoms/store-order-from-unchained-stores.md)
     Cams[0].m_fMinRealGroundDist = 1.85f;
     Cams[0].m_fTargetZoomOneZExtra = 0.06f;
     Cams[0].m_fTargetZoomTwoZExtra = -0.1f;
