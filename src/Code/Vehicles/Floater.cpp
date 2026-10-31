@@ -1,12 +1,3 @@
-// 10/11 functions match. Left: ProcessBuoyancyBoat is 4 bytes longer: ApplyTurnForce's offset vector is copied to
-// the stack with ldrd/ldr and strd/str (its words land in r0, r6, r5) where the original has ldm/stm {r0, r5, r6}.
-// Register allocation; the clamp's form, argument shapes and the switch's case order (this one matches the jump
-// table) didn't change it.
-// Follow-up: same-line declaration permutations, loop initialiser/increment order, inverted collision guard,
-// MellowNormal's storage/const qualifiers and compound volume updates all keep the same mismatch. Explicit
-// offset locals grow it to 936 bytes (reusing existing vectors: 948). Component-copy/reference helpers and empty
-// asm constraints do not match either; no such workaround is kept. The backend allocates the offset words to
-// r0/r6/r5, preventing the original's ldm/stm r0/r5/r6; the other instructions align (268/271).
 #include "Floater.h"
 #include "Vehicle.h"
 #include "WaterLevel.h"
@@ -420,8 +411,14 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVecto
 {
     CVector vec = pVehicle->GetPosition();
 
-    if (CWaterLevel::GetWaterLevel(vec.x, vec.y, vec.z, &fWaterLevel, pVehicle->m_nPhysicalFlags.bForceFullWaterCheck,
-                                   NULL))
+    // FAKEMATCH: the original gives this branch more than ~60% to the body (any weight from 3:2 up gives its register
+    // allocation, where ApplyTurnForce's offset vector is copied with ldm/stm r0, r5, r6; at 50/50 its words land in
+    // r0, r6, r5 and are copied with ldrd/ldr). Nothing in the source as the line table shows it (the call starts the
+    // condition, column 6) gives an i1 call result a branch weight in LLVM 5's heuristics (journal
+    // 2026-10-31, chunk #187's close).
+    if (__builtin_expect(CWaterLevel::GetWaterLevel(vec.x, vec.y, vec.z, &fWaterLevel,
+                                                    pVehicle->m_nPhysicalFlags.bForceFullWaterCheck, NULL),
+                         1))
     {
         mat = pVehicle->GetMatrix();
 
@@ -432,10 +429,10 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVecto
             CVector vecWaterLoc, vecWaterNorm;
             float x, y;
             int16 i, j;
-            float fCurrentVolume;
+            float fCurrentVolume = 0.0f;
             float fVolumeMult = 1.0f / ((MaxLimits.z - MinLimits.z) * 9.0f);
 
-            for (i = 0, x = MinLimits.x; i < 3; i++, x += xstep)
+            for (x = MinLimits.x, i = 0; i < 3; i++, x += xstep)
             {
                 for (j = 0, y = MinLimits.y; j < 3; j++, y += ystep)
                 {
@@ -449,18 +446,18 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVecto
 
                     switch (pVehicle->GetModelIndex())
                     {
-                    case 446:
-                    case 452:
-                    case 493:
-                    case 595:
-                        fVolMultiplier = fBoatVolumeDistributionSpeed[j][i];
+                    case 484:
+                        fVolMultiplier = fBoatVolumeDistributionSail[j][i];
                         break;
                     case 472:
                     case 473:
                         fVolMultiplier = fBoatVolumeDistributionDinghy[j][i];
                         break;
-                    case 484:
-                        fVolMultiplier = fBoatVolumeDistributionSail[j][i];
+                    case 446:
+                    case 452:
+                    case 493:
+                    case 595:
+                        fVolMultiplier = fBoatVolumeDistributionSpeed[j][i];
                         break;
                     default:
                         fVolMultiplier = fBoatVolumeDistribution[j][i];
