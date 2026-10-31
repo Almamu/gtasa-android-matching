@@ -4,10 +4,14 @@
 // encodings (LoadInitialPeds, LoadInitialWeapons, LoadZoneVehicle, LoadSceneCollision, FlushRequestList,
 // RequestSpecialChar, RequestBigBuildings, MakeSpaceFor, GetDiscInDrive, SetModelIsDeletable, StreamCopModels,
 // PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene...). Left:
-// - Size differences: RemoveModel (one callee-saved register fewer), GetNextFileOnCd, RequestModelStream,
-//   ConvertBufferToObject (the original places the COL/IPL/... branches right after the anim-block test),
-//   StreamOneNewCar (8 bytes: the taxi tests' last call is compared with 1 in the original), StreamZoneModels and StreamZoneModels_Gangs (first drafts; _Gangs vectorises its car-group
-//   search in the original), DeleteLeastUsedEntityRwObject.
+// - Size differences: RemoveModel (one callee-saved register fewer: the original keeps pModelInfo in r9 and
+//   index * 5 in r5; same logic and line depths), GetNextFileOnCd, RequestModelStream (4 bytes long),
+//   ConvertBufferToObject (the original places the COL/IPL/... branches right after the anim-block test; its
+//   line table spans 1608-2023, so much of the source is commented out), StreamZoneModels and
+//   StreamZoneModels_Gangs (first drafts; _Gangs vectorises its car-group search in the original),
+//   DeleteLeastUsedEntityRwObject (8 bytes: two more stack slots; the original reloads FadeDistMult's address
+//   from the stack in the loop and computes the fade distance as (lodDist + m) + (m + 10) with one multiply,
+//   columns 20/22/37/38 at line 4239, which suggests macros).
 // - Same size: ProcessLoadingChannel (the error branch stores `error` before `status` in the original, but the line
 //   table has the status store first, and writing it first lets the IDLE/ERROR stores merge),
 //   RequestSpecialModel (PoolIndex and the slot offset swap registers in the ped loop), AddEntity (and #7/cmp #3
@@ -248,7 +252,7 @@ bool CStreamingInfo::GetCdPosnAndSize(uint32 &posn, uint32 &size)
 {
     if (m_cdSize == 0)
         return false;
-    posn = GetCdPosn();
+    posn = m_cdPosn + CStreaming::ms_files[m_image].m_lsn;
     size = m_cdSize;
     return true;
 }
@@ -261,15 +265,19 @@ void CStreamingInfo::SetCdPosnAndSize(uint32 posn, uint32 size)
 
 const char *CStreaming::GetModelCDName(int32 index)
 {
-    static char name[64];
     uint32 posn, size;
 
-    if (!ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
-        return "txd";
-    strcpy(name, gCdImageNames[posn >> 24]);
-    name[strlen(name) - 4] = '\0';
-    rwstrlwr(name);
-    return strchr(name, '\\') + 1;
+    if (ms_aInfoForModel[index].GetCdPosnAndSize(posn, size))
+    {
+        int cd = posn >> 24;
+        static char name[64];
+        strcpy(name, gCdImageNames[cd]);
+        name[strlen(name) - 4] = '\0';
+        rwstrlwr(name);
+        return strchr(name, '\\') + 1;
+    }
+
+    return "txd";
 }
 
 bool CStreaming::IsInitialised()
@@ -1816,8 +1824,10 @@ void CStreaming::DeleteRwObjectsInSectorList(CPtrList &list, Int32 x, Int32 y)
 
         if (x < 0 || pEntity->LivesInThisNonOverlapSector(x, y))
         {
-            if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete)
-                pEntity->DeleteRwObject();
+            if (pEntity->m_nFlags.bImBeingRendered || pEntity->m_nFlags.bStreamingDontDelete)
+                continue;
+
+            pEntity->DeleteRwObject();
         }
     }
 }
@@ -2112,15 +2122,15 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly, uint32 ignoreF
 
             CVector distV;
             CEntity *pLod = pEntity->GetLod();
-            if (pLod)
-                distV = pLod->GetPosition();
-            else
-                distV = pEntity->GetPosition();
+            if (!pLod)
+                pLod = pEntity;
+
+            distV = pLod->GetPosition();
             distV -= TheCamera.GetPosition();
 
             pLod = pEntity;
-            while (pLod->GetLod())
-                pLod = pLod->GetLod();
+            while (pLod->m_pLod)
+                pLod = pLod->m_pLod;
 
             float dist = distV.Magnitude();
 
@@ -2341,11 +2351,10 @@ bool CStreaming::DeleteRwObjectsBehindCameraInSectorList(CPtrList &list, int32 m
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
         {
             pEntity->SetScanCode(CWorld::GetCurrentScanCode());
-            if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete &&
-                pEntity->GetRwObject())
+            if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete && pEntity->m_pRwObject)
             {
                 int32 index = pEntity->GetModelIndex();
-                if (ms_aInfoForModel[index].InList() && FindPlayerPed(-1)->m_pMyVehicle != pEntity)
+                if (ms_aInfoForModel[index].InList() && FindPlayerPed(-1)->m_pEntityStandingOn != pEntity)
                 {
                     pEntity->DeleteRwObject();
                     if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
@@ -2375,7 +2384,7 @@ bool CStreaming::DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list, int32 m
         {
             pEntity->SetScanCode(CWorld::GetCurrentScanCode());
             if (!pEntity->m_nFlags.bImBeingRendered && !pEntity->m_nFlags.bStreamingDontDelete &&
-                pEntity->GetRwObject() && (!pEntity->IsVisible() || pEntity->m_nFlags.bOffscreen))
+                pEntity->m_pRwObject && (!pEntity->IsVisible() || pEntity->m_nFlags.bOffscreen))
             {
                 int32 index = pEntity->GetModelIndex();
                 if (ms_aInfoForModel[index].InList())
@@ -3265,17 +3274,18 @@ void CStreaming::StreamOneNewCar()
                     else if (IsCarModelNeededInCurrentZone(438))
                         TaxiToLoad = 438;
                 }
+
+                if (TaxiToLoad != -1)
+                {
+                    MI = TaxiToLoad;
+                    LastLoadedTaxi = TaxiToLoad;
+                }
             }
 
-            if (TaxiToLoad == -1)
+            if (MI < 0)
             {
                 Int32 Group = CPopCycle::PickARandomGroupOfOtherPeds();
                 MI = CCarCtrl::ChooseCarModelToLoad(Group);
-            }
-            else
-            {
-                LastLoadedTaxi = TaxiToLoad;
-                MI = TaxiToLoad;
             }
         }
     }
