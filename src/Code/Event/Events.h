@@ -1721,7 +1721,7 @@ public:
     virtual float GetLocalSoundLevel() const { return m_Volume; }  // vtable 13
     virtual bool CanBeInterruptedBySameEvent() const { return true; }  // vtable 16
     float GetVolume() const;
-    int GetTimeHeard() const;
+    int GetTimeHeard() const { return m_iTimeHeard; }
     const CVector &GetTargetPosAtHeardTime() const { return m_vTargetPosAtHeardTime; }
 };
 

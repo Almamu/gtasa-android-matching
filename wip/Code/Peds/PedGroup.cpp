@@ -1,23 +1,20 @@
-// Not matching yet (chunk #157). Every function is drafted (181/187 match, weak header copies included). Left:
-// - not emitted: CTaskSimpleNone's weak Clone, GetTaskType and deleting destructor (the original's TaskBasic.h has
-//   the class fully inline; ours declares the virtuals out of line, and making them inline touches every user).
-// - CGroupEventHandler::ComputeResponseLeaderEnteredCar (1664 bytes against 1676; the frame and the follower loops
-//   match since the main loop is `while (iMember < 7)` with `iMember++` after the follower load, as the line table
-//   says). Left: register allocation in the two inlined CountMembersExcludingLeader sums, bForceFront computed in
-//   r2/r3 and copied to r4, the passenger check's block placement (line 1811 is one `if(` at 6 tabs, columns 10/35/
-//   124/127, maybe a sibling of the 1804 `if` rather than an `else if`; 1809:9 is the quad-bike `cmpne #2`), and one
-//   latch compare (`cmp sl,#6; blt` against ours `cmp sl,#5; ble`).
+// Not matching yet (chunk #157). Every function is drafted. Left:
+// - CGroupEventHandler::ComputeResponseLeaderEnteredCar: same size now (bForceFront computed from the bike/quad
+//   test, then tested in its own if with the passenger check negated, as line 1811's columns 10/35/124/127 spell
+//   it). Left: the loop preheader's schedule (the original computes the sequence-ID test's `ands` after the
+//   CTaskSimpleNone vtable loads) and the second latch compare (`cmp sl,#5; ble` against the original's
+//   `cmp sl,#6; blt`); ++iMember, += 1, `for (; iMember < 7;)`, orderedMembership[iMember++] and the seat test
+//   reversed change nothing.
 // - ComputeResponseLeaderExitedCar: with an if the AnimGroup range test gets a uxtb the original lacks; with a
 //   switch (the columns at line 1932 fit `switch(pVeh->pHandling->AnimGroup)` at three tabs) the test matches but
 //   the four hoisted CTaskSimpleNone vtable addresses and the loop counter take other stack slots and registers.
-// - weak copies the headers now make this unit emit: CTaskSimpleChat::Serialize (156 bytes against 376) and
-//   CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>::ControlSubTask/CreateNextSubTask (the template's
-//   bodies in our header differ from the original's).
+//   `== 15 || == 16` is the same as the range test.
+// - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
+//   original's is savegame_overlay.o's, with its inline helpers) and the CTaskComplexSeekEntity<Standard> copies.
 // - the static initialiser: where the statics are defined is unconfirmed (the original initialises the allocators
 //   before ms_groups, yet puts ms_groups first in .bss).
 // - only the tail calls or branches the assembler resolves inside this draft's .text differ (they follow once the
-//   sizes above match): CGroupEventHandler::ComputeEventResponseTasks (CPedGroup::Process, RemoveAllFollowers and
-//   CPedGroups::RemoveAllFollowersFromGroup match only while the sizes before them happen to line up).
+//   sizes above match): CGroupEventHandler::ComputeEventResponseTasks.
 // - guesses, marked where they are: CPedGroups::Process's iDecisionMakerType sentinel, the d of ComputeDoDealResponse
 //   and ComputeGreetResponse, ComputeFleePedResponse's random range and PlaceChatGroup's radius formula. The leader
 //   slot is written as 7 where the columns suggest a named constant (`CPedGroupMembership::LEADER`-like, 27
@@ -268,24 +265,24 @@ bool CPedGroupMembership::IsMember(const CPed *pMember) const
 
 int CPedGroupMembership::CountMembers() const
 {
-    int count = 0;
+    int iCountResult = 0;
     for (int i = 0; i < 8; i++)
     {
         if (m_pMembers[i])
-            count++;
+            iCountResult++;
     }
-    return count;
+    return iCountResult;
 }
 
 int CPedGroupMembership::CountMembersExcludingLeader() const
 {
-    int count = 0;
+    int iCountResult = 0;
     for (int i = 0; i < 7; i++)
     {
         if (m_pMembers[i])
-            count++;
+            iCountResult++;
     }
-    return count;
+    return iCountResult;
 }
 
 void CPedGroupMembership::Process()
@@ -859,31 +856,38 @@ const CTask *CPedGroupIntelligence::GetTaskScriptCommand(CPed *pPed) const
 
 const CTask *CPedGroupIntelligence::GetTaskDefault(CPed *pPed) const
 {
-    return GetTask(pPed, m_defaultPedTaskPairs);
+    CTask *pTask = GetTask(pPed, m_defaultPedTaskPairs);
+    return pTask;
 }
 
 CTask *CPedGroupIntelligence::GetTask(CPed *pPed, const CPedTaskPair *p) const
 {
-    for (int i = 0; i < 8; i++)
+    CTask *pTask = NULL;
+    int i;
+    for (i = 0; i < 8; i++)
     {
         if (p[i].m_pPed == pPed)
         {
-            return p[i].m_pTask;
+            pTask = p[i].m_pTask;
+            break;
         }
     }
-    return NULL;
+    return pTask;
 }
 
 int CPedGroupIntelligence::GetTaskSlot(CPed *pPed, const CPedTaskPair *p) const
 {
-    for (int i = 0; i < 8; i++)
+    int iSlot = -1;
+    int i;
+    for (i = 0; i < 8; i++)
     {
         if (p[i].m_pPed == pPed)
         {
-            return p[i].m_iSlot;
+            iSlot = p[i].m_iSlot;
+            break;
         }
     }
-    return -1;
+    return iSlot;
 }
 
 bool CPedGroupIntelligence::ReportFinishedTask(const CPed *pPed, const CTask &finishedTask)
@@ -1334,16 +1338,16 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
                     bool bForceFront = false;
                     if (membership.CountMembersExcludingLeader() == 1)
                     {
-                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
-                            pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
+                        bForceFront = pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE &&
+                                      pVehicle->GetVehicleType() != VEHICLE_TYPE_QUADBIKE;
+                    }
+                    if (bForceFront)
+                    {
+                        if (pVehicle->pPassengers[0] && pVehicle->pPassengers[0] != pFollower &&
+                            (membership.IsMember(pVehicle->pPassengers[0]) ||
+                             pVehicle->pPassengers[0]->m_nPedFlags.bDontDragMeOutCar))
                         {
                             bForceFront = false;
-                        }
-                        else if (pVehicle->pPassengers[0] == NULL || pVehicle->pPassengers[0] == pFollower ||
-                                 (!membership.IsMember(pVehicle->pPassengers[0]) &&
-                                  !pVehicle->pPassengers[0]->m_nPedFlags.bDontDragMeOutCar))
-                        {
-                            bForceFront = true;
                         }
                     }
 
@@ -1359,16 +1363,16 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
                     bool bForceFront = false;
                     if (membership.CountMembersExcludingLeader() == 1)
                     {
-                        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
-                            pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
+                        bForceFront = pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE &&
+                                      pVehicle->GetVehicleType() != VEHICLE_TYPE_QUADBIKE;
+                    }
+                    if (bForceFront)
+                    {
+                        if (pVehicle->pPassengers[0] && pVehicle->pPassengers[0] != pFollower &&
+                            (membership.IsMember(pVehicle->pPassengers[0]) ||
+                             pVehicle->pPassengers[0]->m_nPedFlags.bDontDragMeOutCar))
                         {
                             bForceFront = false;
-                        }
-                        else if (pVehicle->pPassengers[0] == NULL || pVehicle->pPassengers[0] == pFollower ||
-                                 (!membership.IsMember(pVehicle->pPassengers[0]) &&
-                                  !pVehicle->pPassengers[0]->m_nPedFlags.bDontDragMeOutCar))
-                        {
-                            bForceFront = true;
                         }
                     }
 

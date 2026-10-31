@@ -8,25 +8,29 @@
 //   calls (2074, 2161 shared by 2157/2181, 2251 shared by 2146/2247, 2262), ours tail-merges 2262's into another
 //   copy. The rest is register allocation from the prologue on (the original keeps the DotProducts' operands in
 //   s16-s30 and pOtherPed on the stack at sp+0x40, ours in r4/sl).
-// - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) tail-calls it, and the original drops the arguments
-//   the callees don't use (§4.4); it also inlines ComputePedSoundQuietResponse, whose TASK_NONE store stays a separate
-//   block in the original (ours merges it), while the original's out-of-line ComputePedSoundQuietResponse merges the
-//   two case stores into one (ours doesn't). No case order or if-chain fixes it.
+// - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) is now the same code (idiff 1.000, the inlined
+//   ComputePedSoundQuietResponse included); only its tail call to ComputePedCollisionWithPlayerResponse differs. The
+//   same goes for ComputeDamageResponse, ComputeVehicleDiedResponse and ComputeVehicleOnFireResponse: only branches
+//   to functions of this draft differ (the assembler resolves them inside its .text).
 // - ComputeVehiclePotentialCollisionResponse: same size, randNum and |fForwardSpeed| get swapped s0/s2 registers
-//   (the original computes the vabs before the rand's vcvt). Decl order, randNum's initialiser, the four chances'
-//   assignment order don't change it.
+//   (the original schedules the vabs before the rand's vcvt). Decl order, randNum's initialiser, the four chances'
+//   assignment order and General.h's GetRandomNumberInRange with its DWARF local `num` don't change it. The
+//   original's line table puts the chance if/else-if chain's conditions at columns 12 and 11 (4151, 4157), which no
+//   nesting of ours explains yet.
 // - ComputePersonalityResponseToDamage (84 bytes short: two of its FleeAnyMeans/SmartFleeEntity calls are
-//   tail-merged; no case order fixes it), ComputeKnockOffBikeResponse (4 bytes short: the in-air and die stores of the
-//   drowning branch are sunk into one).
-// - only the branches to functions of this draft differ (the assembler resolves them inside its .text):
-//   ComputeDamageResponse, ComputeVehicleDiedResponse, ComputeVehicleOnFireResponse.
+//   tail-merged; no case order fixes it), ComputeKnockOffBikeResponse (4 bytes short: our SimplifyCFG sinks the
+//   drowning branch's InAirAndLand and Die stores into one; the original keeps both. Rebuilt with the early returns
+//   the line table's columns show (g_InterestingEvents.Add and the drowning test at one tab): same code).
+// - ComputeSpecialResponse (8 bytes short): the original keeps the `str r5, [r4, #0x24]` of the four FindPlayerPed
+//   cases (and LeaveCarAndFlee's) apart, each with its own line; ours tail-merges them, and schedules the Run/Sprint
+//   attractors' m_iMoveState store after the vtable's GOT load where the original stores it first.
 // - not emitted: the weak Clone, GetTaskType, Serialize and deleting destructors of
 //   CTaskComplexCarDriveMissionFleeScene, CTaskComplexCarDriveMissionKillPed and
 //   CTaskComplexUseClosestFreeScriptedAttractorRun/Sprint (the original's headers have those virtuals inline).
-// - same code, other layout or registers: HandleEvents (the both-null response block comes after the bReady=false
-//   path in the original), ComputeSpecialResponse (the original doesn't tail-merge the stores of the cases that call
-//   FindPlayerPed), ComputePotentialPedCollideResponse (case block order; no case order matches).
-// - ComputePedSoundQuietResponse: an explicit 'default: break;' doesn't make clang sink the two case stores.
+// - same code, other layout: ComputePotentialPedCollideResponse (the original places the avoid case's block first
+//   and keeps a separate `beq` for the gang-follower test; no case order matches; this function's columns don't fit
+//   one tab per level).
+// - the SeekEntity template's ControlSubTask/CreateNextSubTask copies (TaskSeekEntity.h's TODOs).
 // - guesses, marked where they are: ComputeChatPartnerResponse's numLoops range, ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
 //   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md): that, not a tail
@@ -409,18 +413,25 @@ void CEventHandler::HandleEvents()
     {
         if (m_history.TakesPriorityOverCurrentEvent(*pHighestPriorityEvent))
         {
-            bool bReadyForNewTask = false;
+            bool bReadyForNewTask = true;
             CTask *pTaskActive = pPedIntelligence->GetTaskActive();
-            if (pTaskActive == NULL ||
-                pTaskActive->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, pHighestPriorityEvent) == true)
+            if (pTaskActive &&
+                pTaskActive->MakeAbortable(m_pPed, ABORT_PRIORITY_URGENT, pHighestPriorityEvent) == false)
+            {
+                bReadyForNewTask = false;
+            }
+            if (bReadyForNewTask == true)
             {
                 pPedIntelligence->StopTimers(pHighestPriorityEvent);
-                bReadyForNewTask = true;
             }
 
-            if (pAbortedTaskEventResponse == NULL && pTaskEventResponse == NULL)
+            if (!pAbortedTaskEventResponse && !pTaskEventResponse)
             {
-                if (bReadyForNewTask)
+                if (bReadyForNewTask == false)
+                {
+                    pHighestPriorityEvent->UnTick();
+                }
+                else
                 {
                     ComputeEventResponseTask(pHighestPriorityEvent, NULL);
                     if (m_pTaskEventResponse)
@@ -429,10 +440,6 @@ void CEventHandler::HandleEvents()
                     }
                     SetEventResponseTask(*pHighestPriorityEvent);
                     pPedIntelligence->RemoveEvent(pHighestPriorityEvent);
-                }
-                else
-                {
-                    pHighestPriorityEvent->UnTick();
                 }
             }
             else if (pAbortedTaskEventResponse && pTaskEventResponse == NULL)
@@ -3391,19 +3398,18 @@ void CEventHandler::ComputePedThreatBadlyLitResponse(CEvent *pEvent, CTask *pTas
 
 void CEventHandler::ComputePedSoundQuietResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest)
 {
-    CEventSoundQuiet *pEventSoundQuiet = (CEventSoundQuiet *)pEvent;
+    const CEventSoundQuiet *pEventSoundQuiet = (const CEventSoundQuiet *)pEvent;
     if (pEventSoundQuiet->GetSourceEntity())
     {
+        const int iSpotTime = pEventSoundQuiet->GetTimeHeard();
+        const CVector &vTargetPos = pEventSoundQuiet->GetTargetPosAtHeardTime();
         const int iTaskType = pEventSoundQuiet->GetResponseTaskType();
         switch (iTaskType)
         {
         case CTaskTypes::TASK_COMPLEX_INVESTIGATE_DISTURBANCE:
-        {
-            const CVector &vTargetPos = pEventSoundQuiet->GetTargetPosAtHeardTime();
             m_pTaskEventResponse =
                 new CTaskComplexInvestigateDisturbance(vTargetPos, pEventSoundQuiet->GetSourceEntity());
             break;
-        }
         case CTaskTypes::TASK_NONE:
             m_pTaskEventResponse = NULL;
             break;
@@ -3594,120 +3600,121 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent, CTask *pTaskActi
         return;
     }
 
-    if (pVehicle->pDriver == m_pPed || pVehicle->pPassengers[0] == m_pPed || pVehicle->pPassengers[1] == m_pPed ||
-        pVehicle->pPassengers[2] == m_pPed)
+    if (pVehicle->pDriver != m_pPed && pVehicle->pPassengers[0] != m_pPed && pVehicle->pPassengers[1] != m_pPed &&
+        pVehicle->pPassengers[2] != m_pPed)
     {
-        g_InterestingEvents.Add(CInterestingEvents::EPedKnockedOffBike, m_pPed);
+        return;
+    }
 
-        if (pEventKnockOffBike->SetPedSafePosition(m_pPed) == true)
+    g_InterestingEvents.Add(CInterestingEvents::EPedKnockedOffBike, m_pPed);
+
+    if (pEventKnockOffBike->SetPedSafePosition(m_pPed) == true)
+    {
+        pEventKnockOffBike->SetPedOutCar(m_pPed);
+    }
+    else
+    {
+        if (m_pPed->m_nPedFlags.bInVehicle)
         {
-            pEventKnockOffBike->SetPedOutCar(m_pPed);
+            m_pPed->SetUsesCollision(false);
+        }
+        return;
+    }
 
-            AnimationId nAnim = pEventKnockOffBike->CalcForcesAndAnims(m_pPed);
+    AnimationId nAnim = pEventKnockOffBike->CalcForcesAndAnims(m_pPed);
 
-            bool bAddEventDraggedOutCar = true;
+    bool bAddEventDraggedOutCar = true;
 
-            if (pEventKnockOffBike->GetWeaponUsed() == WEAPONTYPE_DROWNING)
-            {
-                m_pPed->SetIsStanding(false);
-                m_pPed->SetWasStanding(false);
-                m_pPed->m_nPedFlags.bIsInTheAir = true;
-                m_pPed->m_nPhysicalFlags.bIsInWater = true;
-                m_pPed->m_nPhysicalFlags.bForceFullWaterCheck = true;
+    if (pEventKnockOffBike->GetWeaponUsed() == WEAPONTYPE_DROWNING)
+    {
+        m_pPed->SetIsStanding(false);
+        m_pPed->SetWasStanding(false);
+        m_pPed->m_nPedFlags.bIsInTheAir = true;
+        m_pPed->m_nPhysicalFlags.bIsInWater = true;
+        m_pPed->m_nPhysicalFlags.bForceFullWaterCheck = true;
 
-                if (m_pPed->m_nHealth > 0.0f)
-                {
-                    m_pTaskEventResponse = new CTaskComplexInAirAndLand(false, false);
-                }
-                else
-                {
-                    m_pTaskEventResponse = new CTaskComplexDie(pEventKnockOffBike->GetWeaponUsed(), ANIM_STD_PED, nAnim,
-                                                               4.0f, 0.0f, false, false, 0, false);
-                }
-            }
-            else if (m_pPed->m_nHealth > 0.0f)
-            {
-                if (pEventKnockOffBike->GetWeaponUsed() != WEAPONTYPE_UNARMED)
-                {
-                    m_pTaskEventResponse = new CTaskComplexFallAndGetUp(nAnim, ANIM_STD_PED, iDownTime);
-
-                    CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(m_pPed);
-                    if (pPedGroup)
-                    {
-                        if (!pPedGroup->GetGroupMembership()->IsLeader(m_pPed) && !pEventKnockOffBike->GetWasDriver())
-                        {
-                            CPed *pLeader = pPedGroup->GetGroupMembership()->GetLeader();
-                            if (pLeader && pLeader->m_nPedFlags.bInVehicle &&
-                                pLeader->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_KNOCK_OFF_BIKE) ==
-                                    NULL)
-                            {
-                                CTaskComplexSequence *pSeq = new CTaskComplexSequence();
-                                pSeq->AddTask(m_pTaskEventResponse);
-                                pSeq->AddTask(new CTaskComplexEnterCarAsPassenger(pVehicle, 0, true));
-                                m_pTaskEventResponse = pSeq;
-                            }
-                        }
-                        else if (pPedGroup->GetGroupMembership()->IsLeader(m_pPed) == true)
-                        {
-                            CEventLeaderExitedCarAsDriver *pEventExit = new CEventLeaderExitedCarAsDriver();
-                            CEventGroupEvent eventGroupEvent(m_pPed, pEventExit);
-                            pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
-                        }
-                    }
-
-                    m_pPed->SetIsStanding(false);
-                }
-            }
-            else
-            {
-                if (nAnim == ANIM_STD_NUM)
-                {
-                    switch (pEventKnockOffBike->m_nDirn)
-                    {
-                    case 0:
-                        nAnim = ANIM_STD_BIKE_FALLBACK;
-                        break;
-                    case 1:
-                        nAnim = ANIM_STD_HIGHIMPACT_LEFT;
-                        break;
-                    case 2:
-                        nAnim = ANIM_STD_HIGHIMPACT_LEFT;
-                        break;
-                    case 3:
-                        nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
-                        break;
-                    }
-                }
-                m_pTaskEventResponse = new CTaskComplexDie(pEventKnockOffBike->GetWeaponUsed(), ANIM_STD_PED, nAnim,
-                                                           4.0f, 0.0f, false, false, 0, false);
-                m_pPed->SetIsStanding(false);
-                bAddEventDraggedOutCar = false;
-            }
-
-            if (bAddEventDraggedOutCar && pEventKnockOffBike->GetDraggingPed())
-            {
-                CEventDraggedOutCar event(pVehicle, pEventKnockOffBike->GetDraggingPed(),
-                                          pEventKnockOffBike->GetWasDriver());
-                m_pPed->GetPedIntelligence()->AddEvent(event, true);
-                if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-                {
-                    ((CBike *)pVehicle)->m_nBikeFlags.bOnSideStand = true;
-                }
-            }
-            else
-            {
-                if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-                {
-                    ((CBike *)pVehicle)->m_nBikeFlags.bOnSideStand = false;
-                }
-            }
+        if (m_pPed->m_nHealth > 0.0f)
+        {
+            m_pTaskEventResponse = new CTaskComplexInAirAndLand(false, false);
         }
         else
         {
-            if (m_pPed->m_nPedFlags.bInVehicle)
+            m_pTaskEventResponse = new CTaskComplexDie(pEventKnockOffBike->GetWeaponUsed(), ANIM_STD_PED, nAnim, 4.0f,
+                                                       0.0f, false, false, 0, false);
+        }
+    }
+    else if (m_pPed->m_nHealth > 0.0f)
+    {
+        if (pEventKnockOffBike->GetWeaponUsed() != WEAPONTYPE_UNARMED)
+        {
+            m_pTaskEventResponse = new CTaskComplexFallAndGetUp(nAnim, ANIM_STD_PED, iDownTime);
+
+            CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(m_pPed);
+            if (pPedGroup)
             {
-                m_pPed->SetUsesCollision(false);
+                if (!pPedGroup->GetGroupMembership()->IsLeader(m_pPed) && !pEventKnockOffBike->GetWasDriver())
+                {
+                    CPed *pLeader = pPedGroup->GetGroupMembership()->GetLeader();
+                    if (pLeader && pLeader->m_nPedFlags.bInVehicle &&
+                        pLeader->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_KNOCK_OFF_BIKE) == NULL)
+                    {
+                        CTaskComplexSequence *pSeq = new CTaskComplexSequence();
+                        pSeq->AddTask(m_pTaskEventResponse);
+                        pSeq->AddTask(new CTaskComplexEnterCarAsPassenger(pVehicle, 0, true));
+                        m_pTaskEventResponse = pSeq;
+                    }
+                }
+                else if (pPedGroup->GetGroupMembership()->IsLeader(m_pPed) == true)
+                {
+                    CEventLeaderExitedCarAsDriver *pEventExit = new CEventLeaderExitedCarAsDriver();
+                    CEventGroupEvent eventGroupEvent(m_pPed, pEventExit);
+                    pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
+                }
             }
+
+            m_pPed->SetIsStanding(false);
+        }
+    }
+    else
+    {
+        if (nAnim == ANIM_STD_NUM)
+        {
+            switch (pEventKnockOffBike->m_nDirn)
+            {
+            case 0:
+                nAnim = ANIM_STD_BIKE_FALLBACK;
+                break;
+            case 1:
+                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
+                break;
+            case 2:
+                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
+                break;
+            case 3:
+                nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
+                break;
+            }
+        }
+        m_pTaskEventResponse = new CTaskComplexDie(pEventKnockOffBike->GetWeaponUsed(), ANIM_STD_PED, nAnim, 4.0f, 0.0f,
+                                                   false, false, 0, false);
+        m_pPed->SetIsStanding(false);
+        bAddEventDraggedOutCar = false;
+    }
+
+    if (bAddEventDraggedOutCar && pEventKnockOffBike->GetDraggingPed())
+    {
+        CEventDraggedOutCar event(pVehicle, pEventKnockOffBike->GetDraggingPed(), pEventKnockOffBike->GetWasDriver());
+        m_pPed->GetPedIntelligence()->AddEvent(event, true);
+        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+        {
+            ((CBike *)pVehicle)->m_nBikeFlags.bOnSideStand = true;
+        }
+    }
+    else
+    {
+        if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+        {
+            ((CBike *)pVehicle)->m_nBikeFlags.bOnSideStand = false;
         }
     }
 }
