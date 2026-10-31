@@ -1,14 +1,15 @@
-// Not matching yet: 375 of the 383 functions in the compiled draft match (the whole unit is drafted, function
+// Not matching yet: 377 of the 383 functions in the compiled draft match (the whole unit is drafted, function
 // order and statics as in the original). Different size: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
-// register allocation round the route loops: the counter phi's use-list order decides it, but none of its 24 orders
-// in the optimised IR gives 572, only 568 or 580). Same size, own differences: CTaskSimpleGoToPoint::ProcessPed (the
-// vTarget/vPedPos loads come out in the other registers), CTaskComplexWander::CreateNextSubTask (one block placed
-// after the sequence block), CTaskComplexWanderStandard::LookForChatPartners (one zero set later),
-// CTaskComplexFollowPatrolRoute::CreateFirstSubTask (this/pointer registers swapped; wrapping the locals in the block
-// the DWARF has changes nothing), CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares; the
-// DWARF's pNextSubTask with a call per case gives 136 bytes). Each has a TODO note.
-// CTaskComplexFollowNodeRouteShooting's ControlSubTask and CreateFirstSubTask only differ in their branches to
-// functions of this unit (CreateFirstSubTask above is 8 bytes long).
+// register allocation round the route loops; its optimised IR emitted as text and compiled with
+// -disable-llvm-passes now gives 568, not 572). Same size, own differences:
+// CTaskComplexWanderStandard::LookForChatPartners (one zero set later), CTaskComplexFollowPatrolRoute::
+// CreateFirstSubTask (this/pointer registers swapped round the first loop: only the in-memory use-list order of the
+// loop counter differs, its optimised IR emitted as text and compiled with -disable-llvm-passes matches; the
+// frontend's IR through the whole pipeline doesn't, so a pass creates the uses in another order),
+// CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares; the DWARF's pNextSubTask with a call per
+// case gives 136 bytes). Each has a TODO note. CTaskComplexFollowNodeRouteShooting's ControlSubTask and
+// CreateFirstSubTask only differ in their branches to functions of this unit (CreateFirstSubTask above is 8 bytes
+// long).
 #include "TaskGoTo.h"
 #include "TaskBasic.h"
 #include "TaskCar.h"
@@ -163,8 +164,9 @@ bool CTaskSimpleGoToPoint::MakeAbortable(CPed *pPed, const int iPriority, const 
     return false;
 }
 
-// TODO: same size; vTarget and vPedPos are loaded into each other's registers for vDiff (tried: the two references
-// swapped, dz from GetPosition() or m_vTarget, vDir from the CVector constructor)
+// From the DWARF: vDir is declared before vDiff's FromSubtract (291, 292) and set per component; dz (293) is the
+// CMaths::Abs of the height difference (Abs is inlined at 293, its argument's vTarget.z at column 51); the heading goes
+// through SetDesiredHeading (inlined at 422)
 bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
 {
     pPed->m_ik.SetFlag(8);
@@ -189,9 +191,11 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
         const CVector &vPedPos = pPed->GetPosition();
         const CVector &vTarget = m_vTarget;
         CVector vDiff;
+        CVector2D vDir;
         vDiff.FromSubtract(vTarget, vPedPos);
-        CVector2D vDir(vDiff.x, vDiff.y);
-        const float dz = vPedPos.z - vTarget.z;
+        const float dz = CMaths::Abs(vPedPos.z - vTarget.z);
+        vDir.x = vDiff.x;
+        vDir.y = vDiff.y;
         const float fDistSqr = vDir.MagnitudeSqr();
         vDir.Normalise();
         if (pPed->GetPedIntelligence()->GetTaskDuck(false))
@@ -243,7 +247,7 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
         m_vLastPedPos = vPedPos;
         const bool bHasOverShotTarget = vDiff.x * vDiffLast.x + vDiff.y * vDiffLast.y < 0.0f;
         if (bInRange && !m_bDontCompleteThisFrame &&
-            (pPed->m_nPedFlags.bIgnoreHeightCheckOnGotoPointTask || CMaths::Abs(dz) < 2.0f) &&
+            (pPed->m_nPedFlags.bIgnoreHeightCheckOnGotoPointTask || dz < 2.0f) &&
             (bHasOverShotTarget || !m_bMustOverShootTarget))
         {
             m_bSuccessful = true;
@@ -270,7 +274,7 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
         }
         float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(vDir.x, vDir.y, 0.0f, 0.0f);
         fDesiredHeading = CGeneral::LimitRadianAngle(fDesiredHeading);
-        pPed->m_fDesiredHeading = fDesiredHeading;
+        pPed->SetDesiredHeading(fDesiredHeading);
     }
     if (m_bNewTarget)
     {
@@ -1868,9 +1872,9 @@ CTask *CTaskComplexWander::CreateFirstSubTask(CPed *pPed)
     return CreateSubTask(pPed, CTaskTypes::TASK_SIMPLE_GO_TO_POINT);
 }
 
-// TODO: same size; the scratch-head case's "valid nodes" go-to block is laid out after the sequence block (the
-// original has it before). The iSubTaskType local isn't in the DWARF: without it the four CreateSubTask calls are
-// inlined separately where the original made one call
+// The sequence branch returns its task: with `pSubTask = pTaskSeq;` it joins the else-if chain's four arms, the first
+// SimplifyCFG (before inlining) can't sink their CreateSubTask calls into one, and each is inlined. The chain's
+// conditions are else-ifs at the sequence test's depth (columns 22 and 40 of 3123 and 3127)
 CTask *CTaskComplexWander::CreateNextSubTask(CPed *pPed)
 {
     CTask *pSubTask = NULL;
@@ -1907,20 +1911,23 @@ CTask *CTaskComplexWander::CreateNextSubTask(CPed *pPed)
                 ComputeTargetPos(pPed, vTargetPos, m_NextNode);
                 CTask *pTaskGoTo = new CTaskSimpleGoToPoint(m_iMoveState, vTargetPos, m_targetRadius, false, false);
                 pTaskSeq->AddTask(pTaskGoTo);
-                pSubTask = pTaskSeq;
+                return pTaskSeq;
+            }
+            else if (!ValidNodes())
+            {
+                pSubTask = CreateSubTask(pPed, CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD);
+            }
+            else if (m_bWanderSensibly && ThePaths.TestForPedTrafficLight(m_LastNode, m_NextNode))
+            {
+                pSubTask = CreateSubTask(pPed, CTaskTypes::TASK_COMPLEX_OBSERVE_TRAFFIC_LIGHTS_AND_ACHIEVE_HEADING);
+            }
+            else if (m_bWanderSensibly && ThePaths.TestCrossesRoad(m_LastNode, m_NextNode))
+            {
+                pSubTask = CreateSubTask(pPed, CTaskTypes::TASK_COMPLEX_CROSS_ROAD_LOOK_AND_ACHIEVE_HEADING);
             }
             else
             {
-                int iSubTaskType;
-                if (!ValidNodes())
-                    iSubTaskType = CTaskTypes::TASK_SIMPLE_SCRATCH_HEAD;
-                else if (m_bWanderSensibly && ThePaths.TestForPedTrafficLight(m_LastNode, m_NextNode))
-                    iSubTaskType = CTaskTypes::TASK_COMPLEX_OBSERVE_TRAFFIC_LIGHTS_AND_ACHIEVE_HEADING;
-                else if (m_bWanderSensibly && ThePaths.TestCrossesRoad(m_LastNode, m_NextNode))
-                    iSubTaskType = CTaskTypes::TASK_COMPLEX_CROSS_ROAD_LOOK_AND_ACHIEVE_HEADING;
-                else
-                    iSubTaskType = CTaskTypes::TASK_SIMPLE_GO_TO_POINT;
-                pSubTask = CreateSubTask(pPed, iSubTaskType);
+                pSubTask = CreateSubTask(pPed, CTaskTypes::TASK_SIMPLE_GO_TO_POINT);
             }
         }
         break;
@@ -3147,7 +3154,10 @@ CTaskComplexGoToPointAnyMeans::~CTaskComplexGoToPointAnyMeans()
 // ours if-converts them (itt ne). Merged case labels, either order, or a default setting TASK_NONE don't change it.
 // The DWARF has a local CTask *pNextSubTask (line 5402) and no iSubTaskType: the original likely assigns
 // pNextSubTask = CreateSubTask(...) in each case (the calls sunk into the one at 5430:18; the NULL return is the
-// function's last line, 5444), but that form (four case orders, ternary arguments) comes out 130-142 bytes.
+// function's last line, 5444), but that form (four case orders, ternary arguments) comes out 130-142 bytes. With a
+// call per case (and `return pNextSubTask;`) it is 136: the FINISHED compares match, but the ENTER_CAR case's
+// vehicle test becomes a select tail-merged with the CREATE_CAR case's, whatever the arms' shape (if/else, a break
+// in the taken arm, a return); IR switch weights and phi orders didn't give the original either.
 CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed)
 {
     int iSubTaskType;
@@ -3516,76 +3526,81 @@ CTask *CTaskComplexFollowPatrolRoute::CreateNextSubTask(CPed *pPed)
     }
 }
 
+// TODO: same size, registers swapped round the first loop (see the first comment). The DWARF's block round the locals
+// (6400-6467) and the `for` at column 3 put everything after the empty-route test in an else; i1's compare and select
+// have no line (indvars' remainder elimination), so it's (i0 + 1) % N as in CTaskComplexFollowPointRoute
 CTask *CTaskComplexFollowPatrolRoute::CreateFirstSubTask(CPed *pPed)
 {
     m_bNewRoute = false;
 
     if (0 == m_pRoute->GetSize())
         return CreateSubTask(CTaskTypes::TASK_NONE);
-
-    int iBestProgress = -1;
-    float fMinDist = FLT_MAX;
-    int i;
-    const CVector &vPos = pPed->GetPosition();
-    const int N = m_pRoute->GetSize();
-    for (i = 0; i < N; i++)
-    {
-        const int i0 = i;
-        const int i1 = (i0 + 1 == N) ? 0 : i0 + 1;
-        const CVector &v0 = m_pRoute->Get(i0);
-        const CVector &v1 = m_pRoute->Get(i1);
-        CVector w;
-        w.FromSubtract(v1, v0);
-        const float l = w.Magnitude();
-        w.Normalise();
-        CVector vDiff;
-        vDiff.FromSubtract(vPos, v0);
-        const float t = DotProduct(vDiff, w);
-        if (t > 0.0f && t < l)
-        {
-            CVector p = w;
-            p *= t;
-            p += v0;
-            vDiff.FromSubtract(vPos, p);
-            const float f2 = vDiff.MagnitudeSqr();
-            if (f2 < fMinDist * fMinDist)
-            {
-                fMinDist = f2;
-                iBestProgress = i1;
-            }
-        }
-    }
-
-    if (-1 == iBestProgress)
-    {
-        fMinDist = FLT_MAX;
-        for (i = 0; i < N; i++)
-        {
-            CVector vDiff;
-            vDiff.FromSubtract(vPos, m_pRoute->Get(i));
-            const float f2 = vDiff.MagnitudeSqr();
-            if (f2 < fMinDist * fMinDist)
-            {
-                fMinDist = f2;
-                iBestProgress = i;
-            }
-        }
-    }
-
-    m_iProgress = iBestProgress;
-
-    if (m_bIsAborting)
-    {
-        m_bIsAborting = false;
-        return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE);
-    }
     else
     {
-        // the original clears the flag before the test: the store was hoisted from both branches (it carries the
-        // test's line)
-        m_bIsAborting = false;
-        const int iSubTaskType = GetSubTaskType();
-        return CreateSubTask(iSubTaskType);
+        int iBestProgress = -1;
+        float fMinDist = FLT_MAX;
+        int i;
+        const CVector &vPos = pPed->GetPosition();
+        const int N = m_pRoute->GetSize();
+        for (i = 0; i < N; i++)
+        {
+            const int i0 = i;
+            const int i1 = (i0 + 1) % N;
+            const CVector &v0 = m_pRoute->Get(i0);
+            const CVector &v1 = m_pRoute->Get(i1);
+            CVector w;
+            w.FromSubtract(v1, v0);
+            const float l = w.Magnitude();
+            w.Normalise();
+            CVector vDiff;
+            vDiff.FromSubtract(vPos, v0);
+            const float t = DotProduct(vDiff, w);
+            if (t > 0.0f && t < l)
+            {
+                CVector p = w;
+                p *= t;
+                p += v0;
+                vDiff.FromSubtract(vPos, p);
+                const float f2 = vDiff.MagnitudeSqr();
+                if (f2 < fMinDist * fMinDist)
+                {
+                    fMinDist = f2;
+                    iBestProgress = i1;
+                }
+            }
+        }
+
+        if (-1 == iBestProgress)
+        {
+            fMinDist = FLT_MAX;
+            for (i = 0; i < N; i++)
+            {
+                CVector vDiff;
+                vDiff.FromSubtract(vPos, m_pRoute->Get(i));
+                const float f2 = vDiff.MagnitudeSqr();
+                if (f2 < fMinDist * fMinDist)
+                {
+                    fMinDist = f2;
+                    iBestProgress = i;
+                }
+            }
+        }
+
+        m_iProgress = iBestProgress;
+
+        if (m_bIsAborting)
+        {
+            m_bIsAborting = false;
+            return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE);
+        }
+        else
+        {
+            // the original clears the flag before the test: the store was hoisted from both branches (it carries the
+            // test's line)
+            m_bIsAborting = false;
+            const int iSubTaskType = GetSubTaskType();
+            return CreateSubTask(iSubTaskType);
+        }
     }
 }
 
