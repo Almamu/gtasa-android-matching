@@ -259,8 +259,7 @@ class Object:
 def line_map(path, start, size, symbol=None):
     """{address: 'file:line'} for the first instruction of each line run (tools/lines.py's reading of the DWARF)."""
     import lines
-    text = lines.objdump(path, start, start + size) if symbol is None else lines.objdump(path, symbol=symbol)
     out = {}
-    for loc, ins in lines.runs(text):
+    for loc, ins in lines.runs(path, start, start + size, symbol):
         out.setdefault(int(ins[0][0], 16), loc)
     return out

@@ -8,12 +8,20 @@ filled in at link time. Everything else must be identical for a function to matc
     funcdiff.py lib/armeabi-v7a/libGTASA.so --matching build/wip.txt > build/wip-matching.csv
 
 The original's function table is cached in build/.cache, since parsing it takes a while.
+
+A static initializer is named after its source file (`_GLOBAL__sub_I_Vehicle.cpp`), so a scratch copy of a unit
+compiled under another name emits `_GLOBAL__sub_I_Vehicle_v2.cpp`. When an object's static initializer isn't in the
+original, it's compared with the one of the original object that holds the object's other functions (printed as
+`... as _GLOBAL__sub_I_Vehicle.cpp`). Sources named as the original's (the build, `--list`, `--matching`) never
+need it.
 """
 import argparse
 import csv
 import os
 import pickle
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from capstone import CS_ARCH_ARM, CS_MODE_THUMB, Cs
 from elftools.elf.elffile import ELFFile
@@ -22,6 +30,7 @@ from elftools.elf.sections import SymbolTableSection
 
 # ARM relocation types that only patch 2 bytes; everything else we see in code patches 4
 NARROW_RELOCS = {102, 103}  # R_ARM_THM_JUMP11, R_ARM_THM_JUMP8
+SINIT = "_GLOBAL__sub_I_"
 
 
 def symbols(elf):
@@ -90,6 +99,18 @@ def object_functions(elf):
                     mask[i - start] = 1
         funcs[sym.name] = (data[start:start + size], mask)
     return funcs
+
+
+def renamed_initializers(original, names, theirs):
+    """{our name: the original's} for an object's static initializer named after another file than the original
+    object's (a scratch copy compiled as foo_v2.cpp): the original's of the object holding the other functions in
+    `names`. {} when there's none or no telling which."""
+    lost = [n for n in names if n.startswith(SINIT) and n not in theirs]
+    if not lost:
+        return {}
+    import elfmodel
+    sinit = elfmodel.load(original).static_initializer([n for n in names if n in theirs])
+    return {n: sinit for n in lost} if sinit else {}
 
 
 def first_difference(ours, mask, theirs):
@@ -184,10 +205,12 @@ def main():
         return matching(theirs, [x for x in open(args.matching).read().splitlines() if x])
     if args.list:
         return per_object(theirs, [x for x in open(args.list).read().splitlines() if x] + args.objects)
-    ours = {}
+    ours, renamed = {}, {}
     for path in args.objects:
         with open(path, "rb") as f:
-            ours.update(object_functions(ELFFile(f)))
+            funcs = object_functions(ELFFile(f))
+        ours.update(funcs)
+        renamed.update(renamed_initializers(args.original, funcs, theirs))
 
     names = args.function or sorted(ours)
     matched = 0
@@ -198,7 +221,8 @@ def main():
             continue
         code, mask = ours[name]
         total_bytes += len(code)
-        candidates = theirs.get(name)
+        candidates = theirs.get(renamed.get(name, name))
+        alias = f" as {renamed[name]}" if name in renamed else ""
         if not candidates:
             print(f"?  {name}: not in original")
             continue
@@ -207,10 +231,10 @@ def main():
             matched += 1
             matched_bytes += len(code)
             if not args.quiet:
-                print(f"OK {name} ({len(code)} bytes)")
+                print(f"OK {name}{alias} ({len(code)} bytes)")
             continue
         best = max(range(len(candidates)), key=lambda i: diffs[i])
-        print(f"XX {name}: ours {len(code)} bytes, original {len(candidates[best])} bytes, "
+        print(f"XX {name}{alias}: ours {len(code)} bytes, original {len(candidates[best])} bytes, "
               f"first difference at +{diffs[best]:#x}")
         if args.verbose:
             show_diff(code, candidates[best])
