@@ -112,7 +112,6 @@ included (SHA-256 `798751ae…53adb7`). The loadable image was identical first; 
 and the original's DWARF copied per object, which the user chose over accurate debug info for now. About a minute.
 
 ```sh
-tools/fetch-thirdparty.sh                                              # once: the Windows NDK's libgcc.a
 python tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare   # build/split/obj, libGTASA.so, link.sh
 ```
 
@@ -157,7 +156,7 @@ line above:
 | Text sections start at the mapping symbol before their first unwind entry | When a section's first entries were merged away, its first surviving entry isn't its first function |
 | Common symbols are per object, in `.dynsym` order, without `--sort-common` | ld gives each object a `COMMON` block, in link order, walking its hash table |
 | A patched copy of `libOpenAL32.so` (`.bss` alignment lowered), and `DisabledEffects`'s common in an object linked after the libraries | `DisabledEffects` is 8-aligned and the only defined symbol with version index 0. Per ld.bfd 2.25's `elflink.c`, a common keeps version 0, and takes the library section's alignment, only if the library's definition came first; with the APK's library that alignment is 16. **Inferred**: the library on the original link line differed from the APK's, and the common followed it |
-| `libgcc.a` from the **Windows** NDK r15c | Same code as the Linux NDK's, but other debug info (its build directory and flags). The original was linked on Windows. `tools/fetch-thirdparty.sh` fetches just that member with HTTP range reads (`tools/zipmember.py`); without it, everything but libgcc's debug info and the `.debug_str` offsets after it matches |
+| `libgcc.a` from the **Windows** NDK r15c | Same code as the Linux NDK's, but other debug info (its build directory and flags). The original was linked on Windows. It's committed in `thirdparty/ndk-r15c-windows/libgcc.a` ([third-party.md](third-party.md#vendored-copies)); with the Linux NDK's, everything but libgcc's debug info and the `.debug_str` offsets after it matches |
 
 **Ownership matters**: which object first mentions a symbol decides `.dynstr` order, and the `$d` order decides
 `.symtab`. In the data sections and unwind tables, ownership is now **by input section**: one goes to the object of
@@ -174,7 +173,6 @@ right between two objects. `.bss` has no `$d`, so its ranges still run from anch
 compares it with the original:
 
 ```sh
-tools/fetch-thirdparty.sh   # once
 make                        # -> "build/libGTASA.so: identical to the original", or a per-section diff and an error
 ```
 
@@ -183,7 +181,7 @@ make                        # -> "build/libGTASA.so: identical to the original",
   split tools change (about a minute).
 - `tools/configure.py` writes `build/units.mk`: per unit, a rule that compiles `src/<source>` with `tools/cc.sh`
   (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies; the game sources that include a
-  third-party library's headers also get its configured tree under `build/thirdparty`, from `FLAGS` in
+  third-party library's headers also get its configured tree under `thirdparty/` (committed), from `FLAGS` in
   `configure.py`: `Code/jpeg/` gets libjpeg's, the OS wrapper's unity build NVIDIA's helpers) into `build/cc/` and grafts it (below)
   when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
   changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
