@@ -824,11 +824,11 @@ bool CPed::PositionAnyPedOutOfCollision()
     return true;
 }
 
-// NONMATCHING: same size, idiff ~0.70. The line table's columns give the enclosing if (line 1468:
-// `if(bForTargetingPurposes || (fDotProduct >= 0.0f) && vec2DTargetEntity.Magnitude() < 40.0f)`) and the final
-// `return false`. The original tail-merges the two calls (post-RA: each arm stores its own arguments) and returns a 0
-// it keeps in r4 (shared with the zero arguments) or 1 after `cmp r0, #0`; ours merges the calls in IR and
-// tail-duplicates the return. `return !ProcessLineOfSight(...)` in each arm gives `eor r0, #1` instead.
+// The line table's columns give the enclosing if (line 1468:
+// `if(bForTargetingPurposes || (fDotProduct >= 0.0f) && vec2DTargetEntity.Magnitude() < 40.0f)`) and each arm's
+// call un-negated (lines 1487 and 1497, column 7: `\t\t\tif(CWorld::ProcessLineOfSight(`): a hit returns false from
+// the arm and the scope ends with `return true`, so each call branches straight to the return with a 0 the original
+// keeps in r4 (branch folding merges the two calls after register allocation).
 bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity, bool bForTargetingPurposes)
 {
     float fDotProduct;
@@ -856,16 +856,18 @@ bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity, bool bForTargetingPurposes)
 
         if (bForTargetingPurposes == true)
         {
-            if (!CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, true,
-                                            false, false, false, true))
-                return true;
+            if (CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, true,
+                                           false, false, false, true))
+                return false;
         }
         else
         {
-            if (!CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, false,
-                                            false, false, false, false))
-                return true;
+            if (CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, false,
+                                           false, false, false, false))
+                return false;
         }
+
+        return true;
     }
 
     return false;
@@ -923,10 +925,10 @@ void CPed::SetMoveAnim()
         if (m_eMoveState >= PEDMOVE_WALK && (m_ik.GetSlopeAngle() > 0.01f || m_ik.GetSlopeAngle() < -0.01f))
         {
             AnimationId nAnim = ANIM_STD_WALK;
-            if (m_eMoveState == PEDMOVE_SPRINT)
-                nAnim = ANIM_STD_RUNFAST;
-            else if (m_eMoveState == PEDMOVE_RUN)
+            if (m_eMoveState == PEDMOVE_RUN)
                 nAnim = ANIM_STD_RUN;
+            else if (m_eMoveState == PEDMOVE_SPRINT)
+                nAnim = ANIM_STD_RUNFAST;
 
             pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, nAnim);
             if (pAnim && !m_nPedFlags.bMoveAnimSpeedHasBeenSetByTask)
@@ -950,10 +952,11 @@ void CPed::SetMoveAnim()
         CAnimBlendAssociation *pTempAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pRwObject, 0x10);
         while (pTempAnim)
         {
-            if (!pTempAnim->IsFlagSet(0x408))
+            // the DWARF's one inlined IsFlagSet has flag = const 8; SetBlendDelta is line 1736, SetFlag 1737
+            if (!pTempAnim->IsFlagSet(8) && !pTempAnim->IsFlagSet(0x400))
             {
-                pTempAnim->SetFlag(4);
                 pTempAnim->SetBlendDelta(-2.0f);
+                pTempAnim->SetFlag(4);
             }
             pTempAnim = RpAnimBlendGetNextAssociation(pTempAnim, 0x10);
         }
@@ -1000,19 +1003,15 @@ void CPed::SetMoveAnim()
 
 void CPed::SetMoveAnimSpeed(CAnimBlendAssociation *pAnim)
 {
-    float fSlope = m_ik.GetSlopeAngle();
-    if (fSlope > 0.3f)
-        fSlope = 0.3f;
-    else if (fSlope < -0.3f)
-        fSlope = -0.3f;
-
+    // no slope local in the DWARF: each SetSpeed clamps the slope itself, through macros (the clamp's instructions
+    // share column 26 of lines 1800 and 1804); each branch then folds the clamp into its own constants
     if (CharCreatedBy == MISSION_CHAR)
     {
-        pAnim->SetSpeed(1.0f + fSlope);
+        pAnim->SetSpeed(1.0f + MAX(-0.3f, MIN(0.3f, m_ik.GetSlopeAngle())));
     }
     else
     {
-        pAnim->SetSpeed(1.2f + fSlope - 0.4f * RandomSeed / 65535.0f);
+        pAnim->SetSpeed(1.2f + MAX(-0.3f, MIN(0.3f, m_ik.GetSlopeAngle())) - 0.4f * RandomSeed / 65535.0f);
     }
 }
 
@@ -1350,8 +1349,9 @@ void CPed::UpdatePosition()
 
             vecGroundVelocity =
                 m_pGroundPhysical->m_vecMoveSpeed + CrossProduct(m_pGroundPhysical->m_vecTurnSpeed, vecBoatOffset);
-            vecGroundVelocity -=
-                CTimer::GetTimeStep() * (vecBoatOffset * m_pGroundPhysical->m_vecTurnSpeed.MagnitudeSqr());
+            // the DWARF has an inlined operator+= on this line (2517), no -=
+            vecGroundVelocity +=
+                -CTimer::GetTimeStep() * (vecBoatOffset * m_pGroundPhysical->m_vecTurnSpeed.MagnitudeSqr());
 
             m_vecMoveSpeed.z = vecGroundVelocity.z;
         }
@@ -3601,11 +3601,14 @@ void CPed::Render()
         CEntity::Render();
     }
 
-    bool8 bRenderWeapon;
+    // the DWARF's location list: const 1, then const 0 (an assignment of FALSE); line 7847's compare at column 40:
+    // `\t\tif (GetPlayerData()->m_bRenderWeapon == FALSE)`
+    bool8 bRenderWeapon = true;
     if (GetPlayerData())
-        bRenderWeapon = GetPlayerData()->m_bRenderWeapon;
-    else
-        bRenderWeapon = true;
+    {
+        if (GetPlayerData()->m_bRenderWeapon == false)
+            bRenderWeapon = false;
+    }
 
     if (bRenderWeapon == true && m_pWeaponClump &&
         (!m_nPhysicalFlags.bIsInWater || !GetPedIntelligence()->GetTaskSwim()) &&
@@ -3619,7 +3622,7 @@ void CPed::Render()
 
     if (m_pGogglesClump)
     {
-        RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)GetRwObject());
+        RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pRwObject);
 
         RwMatrix *pNodeMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[RpHAnimIDGetIndex(pHierarchy, 5)];
 
@@ -3734,30 +3737,32 @@ void CPed::SpecialEntityPreCollisionStuff(CPhysical *pPhysical, bool bDoingShift
 
 uint8 CPed::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, bool &bDoPreCheckAtHalfSpeed)
 {
-    uint8 nNumChecks;
+    uint8 nNumChecks = 1;
 
-    // the line table's columns: `if(m_pAttachToEntity!=NULL || !GetPlayerData() && ...`, then
-    // `m_vecMoveSpeed.Magnitude()*CTimer::GetTimeStep()` (the speed's x load is then hoisted above the player test)
-    if (m_pAttachToEntity != NULL ||
-        !GetPlayerData() && m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep() < 0.3f * 0.3f)
-        return 1;
-
+    // the line table: one `return nNumChecks;` (line 8145, every ret's line; nNumChecks is `= const 1` in the DWARF)
+    // and the condition's first leaf at column 5, so the test is written the other way round, not negated with `!(`.
+    // Columns: `if(m_pAttachToEntity==NULL && (GetPlayerData() || ...` (the `&&` at 29, the inner first leaf at 49)
+    if (m_pAttachToEntity == NULL &&
+        (GetPlayerData() ||
+         m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep() >= 0.3f * 0.3f))
     {
         float fStepDist = m_vecMoveSpeed.Magnitude() * CTimer::GetTimeStep();
 
+        // lines 8134 and 8136: each statement's arithmetic shares one column, a macro's
         if (GetPlayerData())
         {
             if (m_pGroundPhysical)
-                nNumChecks =
-                    CMaths::Ceil(2.0f * fStepDist / 0.3f) < 4.0f ? 4.0f : CMaths::Ceil(2.0f * fStepDist / 0.3f);
+                nNumChecks = MAX(4.0f, CMaths::Ceil(2.0f * fStepDist / 0.3f));
             else
-                nNumChecks = CMaths::Ceil(fStepDist / 0.3f) < 2.0f ? 2.0f : CMaths::Ceil(fStepDist / 0.3f);
+                nNumChecks = MAX(2.0f, CMaths::Ceil(fStepDist / 0.3f));
         }
         else
-        {
-            nNumChecks = CMaths::Ceil(1.5f * fStepDist / 0.3f);
+            nNumChecks = (uint8)CMaths::Ceil((1.5f * fStepDist) / 0.3f);  // columns 42 and 53
+
+        // a second test (line 8141, two tabs; the store at 8142 at three): jump threading removes it, and threading
+        // copies the nNumChecks conversion into the non-player path, which then keeps its own
+        if (!GetPlayerData())
             m_fElasticity *= 2.0f;
-        }
     }
 
     return nNumChecks;
