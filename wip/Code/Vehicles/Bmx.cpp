@@ -1,4 +1,4 @@
-// Doesn't match yet. All 37 functions are written; 33 match.
+// Doesn't match yet. All 37 functions are written; 34 match.
 // - ProcessAI is 12 bytes longer: the lean-back force (lines 220-223) is computed in each branch of the model test in
 //   the original and only tail-merged by the code generator (from the add on, at line 0), where SimplifyCFG sinks ours
 //   into two selects before inlining; every spelling tried (one expression per branch, the gas factor alone, *=,
@@ -10,8 +10,6 @@
 // - ProcessDrivingAnims is 4 bytes longer: block layout of the sprint/pedal blend paths (the original places the
 //   sprint blend right after its tests) and of the MTB pedal speed; the four lean/drive-by tests only keep the dot
 //   product in the condition in the order Abs(lean), leanFwd, speed, drive-by.
-// - PreRender is the same size: the original keeps pColData in the spill slot after colModel's and stores it at the
-//   join after the suspension block; ours swaps the two slots.
 #include "Bmx.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
@@ -869,8 +867,8 @@ void CBmx::PreRender()
                 nWheelParticleFlags |= 4;
 
             float fTyreTouchSide = GetColModel().GetBoundBoxMin().z * 0.8f * CMaths::Sin(RideAnimData.m_fLeanAngle);
-            vecWheelColPoint = m_aWheelColPoints[nUseWheelLine].GetPosition();
-            vecWheelColPoint += fTyreTouchSide * GetMatrix().GetRight();
+            CVector vecRearWheelColPoint = m_aWheelColPoints[nUseWheelLine].GetPosition();
+            vecRearWheelColPoint += fTyreTouchSide * GetMatrix().GetRight();
 
             if (bWheelBloody[i])
                 nWheelParticleFlags |= 1;
@@ -881,7 +879,7 @@ void CBmx::PreRender()
             fOutsideVector = RideAnimData.m_fLeanAngle > 0.0f ? -1.0f : 1.0f;
 
             AddSingleWheelParticles(m_aWheelState[i], m_nWheelStatus[i], m_aRatioHistory[nUseWheelLine], fTempSpeed,
-                                    &m_aWheelColPoints[nUseWheelLine], &vecWheelColPoint, fOutsideVector, i,
+                                    &m_aWheelColPoints[nUseWheelLine], &vecRearWheelColPoint, fOutsideVector, i,
                                     aWheelSkidmarkType[i], &bWheelBloody[i], nWheelParticleFlags);
         }
     }
