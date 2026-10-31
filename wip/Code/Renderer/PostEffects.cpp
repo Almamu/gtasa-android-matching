@@ -1,4 +1,4 @@
-// Work in progress (#73): every function is drafted; 34 of 45 match (with the static initializer and all the data),
+// Work in progress (#73): every function is drafted; 35 of 45 match (with the static initializer and all the data),
 // and the .text function order is the original's.
 // Not matching yet:
 // - Tail calls whose offset depends on the sizes of the functions in between (the code is otherwise identical):
@@ -21,12 +21,6 @@
 //   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
 // - MobileRender: 3208 against 3292; the same clamps and re-stores, otherwise a first draft.
 // - Radiosity: 1708 against 1844; first draft from the vertex stores.
-// - ImmediateModeFilterStuffInitialize: the original's size; the code matches up to the raster sizes at the end,
-//   where the original loads and converts both sizes before the first logf (scheduling). The DWARF lists
-//   fScreenSizeX/Y (RwReal, line 1413: `(RwReal)ms_imf.sizeDrawBufferX` by its column) and iScreenSizeX/Y (Int32)
-//   locals the draft doesn't have; adding them changed nothing. Each quad vertex has two lines with no code between
-//   its ScreenZ and RecipCameraZ (lines 1487-1488 for quad[0]), drafted as U/V stores that DrawQuadSetDefaultUVs
-//   overwrites (so their values are unknown); they put the stores before the logf calls in the original's order.
 #include "PostEffects.h"
 #include <math.h>
 #include "specialfx.h"
@@ -302,6 +296,11 @@ void CPostEffects::ImmediateModeFilterStuffInitialize()
     ms_imf.sizeDrawBufferX = RwRasterGetWidth(ms_imf.pRasterDrawBuffer);
     ms_imf.sizeDrawBufferY = RwRasterGetHeight(ms_imf.pRasterDrawBuffer);
 
+    RwReal fScreenSizeX = (RwReal)ms_imf.sizeDrawBufferX;
+    RwReal fScreenSizeY = (RwReal)ms_imf.sizeDrawBufferY;
+    Int32 iScreenSizeX;
+    Int32 iScreenSizeY;
+
     RwIm2DVertexSetScreenX(&ms_imf.triangle[0], 0.0f);
     RwIm2DVertexSetScreenY(&ms_imf.triangle[0], 0.0f);
     RwIm2DVertexSetScreenZ(&ms_imf.triangle[0], ms_imf.screenZ);
@@ -309,7 +308,7 @@ void CPostEffects::ImmediateModeFilterStuffInitialize()
     RwIm2DVertexSetV(&ms_imf.triangle[0], 0.0f, ms_imf.recipCameraZ);
     RwIm2DVertexSetRecipCameraZ(&ms_imf.triangle[0], ms_imf.recipCameraZ);
 
-    RwIm2DVertexSetScreenX(&ms_imf.triangle[1], 2.0f * ms_imf.sizeDrawBufferX);
+    RwIm2DVertexSetScreenX(&ms_imf.triangle[1], 2.0f * fScreenSizeX);
     RwIm2DVertexSetScreenY(&ms_imf.triangle[1], 0.0f);
     RwIm2DVertexSetScreenZ(&ms_imf.triangle[1], ms_imf.screenZ);
     RwIm2DVertexSetU(&ms_imf.triangle[1], 2.0f, ms_imf.recipCameraZ);
@@ -317,7 +316,7 @@ void CPostEffects::ImmediateModeFilterStuffInitialize()
     RwIm2DVertexSetRecipCameraZ(&ms_imf.triangle[1], ms_imf.recipCameraZ);
 
     RwIm2DVertexSetScreenX(&ms_imf.triangle[2], 0.0f);
-    RwIm2DVertexSetScreenY(&ms_imf.triangle[2], 2.0f * ms_imf.sizeDrawBufferY);
+    RwIm2DVertexSetScreenY(&ms_imf.triangle[2], 2.0f * fScreenSizeY);
     RwIm2DVertexSetScreenZ(&ms_imf.triangle[2], ms_imf.screenZ);
     RwIm2DVertexSetU(&ms_imf.triangle[2], 0.0f, ms_imf.recipCameraZ);
     RwIm2DVertexSetV(&ms_imf.triangle[2], 2.0f, ms_imf.recipCameraZ);
@@ -331,6 +330,8 @@ void CPostEffects::ImmediateModeFilterStuffInitialize()
     RwIm2DVertexSetScreenX(&ms_imf.quad[0], 0.0f);
     RwIm2DVertexSetScreenY(&ms_imf.quad[0], 0.0f);
     RwIm2DVertexSetScreenZ(&ms_imf.quad[0], ms_imf.screenZ);
+    // The line table has two lines with no code here (1487-1488); without these stores (which
+    // DrawQuadSetDefaultUVs overwrites) the code differs, but their values are unknown.
     RwIm2DVertexSetU(&ms_imf.quad[0], 0.0f, ms_imf.recipCameraZ);
     RwIm2DVertexSetV(&ms_imf.quad[0], 0.0f, ms_imf.recipCameraZ);
     RwIm2DVertexSetRecipCameraZ(&ms_imf.quad[0], ms_imf.recipCameraZ);
@@ -363,10 +364,15 @@ void CPostEffects::ImmediateModeFilterStuffInitialize()
     DrawQuadSetDefaultUVs();
 
     RwRaster *pRaster = RwCameraGetRaster(Scene.camera);
-    RwInt32 logWidth = (RwUInt32)(log((float)RwRasterGetWidth(pRaster)) / log(2.0f));
-    RwInt32 logHeight = (RwUInt32)(log((float)RwRasterGetHeight(pRaster)) / log(2.0f));
-    RwInt32 w = (RwUInt32)pow(2.0f, (float)(logWidth + 1));
-    RwInt32 h = (RwUInt32)pow(2.0f, (float)(logHeight + 1));
+    iScreenSizeX = RwRasterGetWidth(pRaster);
+    iScreenSizeY = RwRasterGetHeight(pRaster);
+    RwInt32 logWidth, logHeight;
+    RwInt32 w;
+    RwInt32 h;
+    logWidth = (RwUInt32)(log((float)iScreenSizeX) / log(2.0f));
+    logHeight = (RwUInt32)(log((float)iScreenSizeY) / log(2.0f));
+    w = (RwUInt32)pow(2.0f, (float)(logWidth + 1));
+    h = (RwUInt32)pow(2.0f, (float)(logHeight + 1));
 
     ms_imf.fFrontBufferU1 = 0.0f;
     ms_imf.fFrontBufferV1 = 0.0f;
