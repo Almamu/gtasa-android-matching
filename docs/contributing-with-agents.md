@@ -11,9 +11,11 @@ The repository is private: the maintainer invites contributors (ask for access f
 
 1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
    own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).
-2. `tools/fetch-thirdparty.sh`: zlib, libjpeg, the Windows NDK's `libgcc.a` the relink needs and its `clang.exe`,
-   the compiler `tools/cc.sh` runs under wine (the shell has wine; [toolchain.md](toolchain.md#the-windows-host)).
-   Wine needs Unix sockets, which Claude Code's Bash sandbox blocks: let the agent run builds outside it.
+2. Nothing to download besides the game: zlib, libjpeg, NVIDIA's helpers, the Windows NDK's `libgcc.a` the relink
+   needs and its `clang.exe`, the compiler `tools/cc.sh` runs under wine (the shell has wine;
+   [toolchain.md](toolchain.md#the-windows-host)), are committed under `thirdparty/`
+   ([third-party.md](third-party.md#vendored-copies)). Wine needs Unix sockets, which Claude Code's Bash sandbox
+   blocks: let the agent run builds outside it.
 3. `direnv exec . make` must print `build/libGTASA.so: identical to the original`. The first build splits the original
    into its objects (a few minutes); later ones only rebuild what changed.
 4. Read [CLAUDE.md](../CLAUDE.md): it's what the agent reads first too (environment, tools, gotchas, decisions).
@@ -73,7 +75,7 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   for a `Part of` chunk, at the `wip/` file to continue.
 - **One agent per chunk**, and one at a time per checkout: agents build in the tree, so two in one checkout
   overwrite each other's build. Use a separate worktree per agent if you run more (see below).
-- **Several agents in parallel** (one `git worktree` each, with `lib/` symlinked and `build/thirdparty` copied, and
+- **Several agents in parallel** (one `git worktree` each, with `lib/` symlinked, and
   its own `VERIFY_DIR` for `tools/verify-pr.sh`): the worktrees share the main checkout's `.git`, so
   - create branches with `git switch --no-track -c ...` and push with `git push origin HEAD:refs/heads/<branch>`:
     tracking writes the shared `.git/config`, and with several agents at it `could not lock config file` comes up
