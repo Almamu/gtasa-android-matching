@@ -2672,7 +2672,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
     const bool bCanPedSeeCar =
         DotProduct(pVehicle->GetPosition() - m_pPed->GetPosition(), m_pPed->GetMatrix().GetForward()) > 0.0f;
 
-    bool bAchieveHeading = false;
+    bool bAchieveHeading = true;  // the DWARF has it as a constant 1
     const float sEdgeClipDist = 0.25f;
 
     CVector corners[4];
