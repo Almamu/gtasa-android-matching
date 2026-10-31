@@ -11,8 +11,9 @@ function of `our.o` (or each `-f` name) this prints what differs:
 
 - `missing:` locals the original has and ours doesn't (by name, every block of the function).
 - `extra:` locals ours has and the original doesn't.
-- `order:` the locals both have, in the original's order, when ours declares them in another one (sorted by
-  declaration line, then by the DWARF's listing order for those on one line, as `tools/locals.py` prints them).
+- `order:` the locals both have, in the original's order, when ours declares two of them the other way round (by
+  declaration line, and for those on one line in one block by the DWARF's listing order, as `tools/locals.py`
+  sorts them; locals on one line in different blocks, such as two expansions of one macro, aren't ordered).
 - `inlined-missing:` locals of inlined callees (`callee.local`) the original has and ours doesn't: an inline body
   that declares a local ours doesn't, or a call ours doesn't inline. Only locals (`DW_TAG_variable`) are compared
   here: the callees' parameters follow from their signatures, and the same constructor or accessor
@@ -36,9 +37,10 @@ from locals import VARS, Dwarf, first_line, parse  # noqa: E402
 
 
 class Local:
-    def __init__(self, scope, kind, name, line, rank):
-        # scope: () for the function's own locals (blocks included), (callee,) for an inlined callee's
-        self.scope, self.kind, self.name, self.line, self.rank = scope, kind, name, line, rank
+    def __init__(self, scope, kind, name, line, rank, block):
+        # scope: () for the function's own locals (blocks included), (callee,) for an inlined callee's;
+        # block: the DIE that lists it (locals on one line are only ordered within one block)
+        self.scope, self.kind, self.name, self.line, self.rank, self.block = scope, kind, name, line, rank, block
 
 
 def collect(d, die):
@@ -63,7 +65,8 @@ def collect(d, die):
                 if key in seen:
                     continue
                 seen.add(key)
-                out.append(Local(scope, c.tag, d.name(c), line(c), rank))
+                parent = d.get(o).parent if o is not None and d.get(o) is not None else node
+                out.append(Local(scope, c.tag, d.name(c), line(c), rank, parent.off))
             elif c.tag == "lexical_block":
                 walk(c, scope)
                 walk(d.origin(c), scope)
@@ -80,6 +83,23 @@ def collect(d, die):
 def own_locals(vs):
     """The function's own locals (not parameters, not its inlined calls'), in declaration order."""
     return sorted((v for v in vs if not v.scope and v.kind == "variable"), key=lambda v: (v.line, v.rank))
+
+
+def before(x, y):
+    """Whether x is declared before y: by line, and on one line by the listing order within one block (locals
+    from one macro expansion on one line in different blocks aren't ordered)."""
+    if x.line != y.line:
+        return x.line < y.line
+    return x.block == y.block and x.rank < y.rank
+
+
+def reordered(ours, orig):
+    """Whether two locals both lists have (by unique name) are declared the other way round in ours."""
+    names = [v.name for v in ours]
+    o = {v.name: v for v in orig if [w.name for w in orig].count(v.name) == 1}
+    u = {v.name: v for v in ours if names.count(v.name) == 1 and v.name in o}
+    common = list(u)
+    return any(before(u[x], u[y]) and before(o[y], o[x]) for x in common for y in common)
 
 
 def inlined_locals(vs):
@@ -110,9 +130,8 @@ def compare(orig, odie, ours, udie):
         notes.append("missing:" + ",".join(missing))
     if extra:
         notes.append("extra:" + ",".join(extra))
-    ca, cb = [n for n in ua if n in ub], [n for n in ub if n in ua]
-    if ca != cb and len(set(ca)) == len(ca):  # a name used twice can't be ordered by name
-        notes.append("order:" + ",".join(cb))
+    if reordered(own_locals(a), own_locals(b)):
+        notes.append("order:" + ",".join(n for n in ub if n in ua))
     im = sorted(inlined_locals(b) - inlined_locals(a))
     if im:
         notes.append("inlined-missing:" + ",".join(f"{f}.{v}" for f, v in im))
