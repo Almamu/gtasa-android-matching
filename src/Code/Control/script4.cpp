@@ -91,12 +91,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
     Char TextLabel[10];
     CVector TempCoors;
     CVector PlayerPos;
-    // FAKEMATCH: the DWARF declares NewPedType (line 142) and NewPedOccupation (143) before Tries (144), but case
-    // 886's loop preheader only matches with Tries declared first (the order of the loop header's phis follows the
-    // allocas' order; with the DWARF's order the original's `mov.w r11, #6; movs r5, #0` come out swapped).
-    UInt16 Tries;
     ePedType NewPedType;
     UInt32 NewPedOccupation;
+    UInt16 Tries;
     Int32 CarPoolIndex, RandomCarIndex;
     CRGBA tempRGBA;
     float fHeading;
@@ -553,7 +550,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand)
             }
             else
             {
-                pObj->Teleport(TempCoors, false);
+                // Built from the components, not copied: a copy is a temporary that SROA promotes as three more
+                // single-block allocas, which flips the order of case 886's loop phis (docs/symptoms/mem2reg-phi-order.md)
+                pObj->Teleport(CVector(TempCoors.x, TempCoors.y, TempCoors.z), false);
                 if (TempCoors.x == XDest && TempCoors.y == YDest && TempCoors.z == ZDest)
                     LatestCmpFlagResult = TRUE;
                 else

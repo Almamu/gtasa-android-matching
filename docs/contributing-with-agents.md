@@ -30,7 +30,8 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   - **Statement and store order** (an order the line table contradicts): #205, #207, #217, #442, #530, #551, #562,
     #576.
   - **Case order** (a `case` moved for the literal pool): #233, #242, #460, #564, #568.
-  - **Declaration order** (locals against the DWARF's lines): #219, #234, #446, #532.
+  - **Declaration order** (locals against the DWARF's lines; usually mem2reg's processing order, see
+    [symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md) and `tools/m2rorder.py`): #706, #802, #804, #809.
   - **Extra locals or reads** (a value read early into a local the DWARF doesn't have): #275, #480, #484, #503, #537,
     #566.
   - **Duplicated or reshaped code** (a body repeated, a branch split): #239, #252, #487, #501, #510, #533.

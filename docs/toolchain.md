@@ -29,6 +29,11 @@ until the first functions match.
 code: `CAutomobile::UpdateWheelMatrix` only matches with an MSVC-CRT-style `qsort` loaded into `ndk-clang`
 (`LD_PRELOAD`, `experiments/host-qsort/msqsort.c`); none of the 618 other `src/`/`wip/` units changed with it
 (2026-10-30). Not in `tools/cc.sh` yet. To confirm, compare against the Windows NDK r15c's `clang.exe` under wine.
+The Windows NDK r15c's `toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe` imports `qsort` from `msvcrt.dll`
+(its import table; checked 2026-10-30), so the host sort is msvcrt's; running it under wine is still to do. The
+preload doesn't explain the FAKEMATCHed declaration orders: none of the seven tested (#532, #706, #802, #804, #809,
+#812, #814) matched with the DWARF's order and the preload. Those come from mem2reg's processing order, which is
+deterministic ([symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md)).
 
 ## The PC version's compiler (phase 2)
 

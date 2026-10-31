@@ -240,10 +240,6 @@ void CAEPedAudioEntity::Terminate()
 
 void CAEPedAudioEntity::Service()
 {
-    // FAKEMATCH: the DWARF declares fShirtFlapMaxVol at line 440, after bIsParachuting; with fRatio as the first
-    // local, the two zero copies on the fRatio < 0.5 path come out in the other order (any local declared before
-    // fRatio fixes it)
-    float fShirtFlapMaxVol;
     float fRatio = 0.0f;
     float fLogRatio = 0.0f;
     float fShirtFlapVolume = -100.0f;
@@ -251,6 +247,7 @@ void CAEPedAudioEntity::Service()
     Bool8 bOnBike = false;
     Bool8 bAllowAirNoise = true;
     Bool8 bIsParachuting = false;
+    float fShirtFlapMaxVol;
     float fSkydiveRatio = 0.0f;
     float fParaDecelRatio = 0.0f;
 
@@ -266,7 +263,9 @@ void CAEPedAudioEntity::Service()
          (m_pParentPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
           m_pParentPed->m_pMyVehicle->IsOpenTopCar() == true)))
     {
-        float fForwardSpeed = m_pParentPed->m_pMyVehicle->m_vecMoveSpeed.Magnitude();
+        float fForwardSpeed = 0.0f;
+
+        fForwardSpeed = m_pParentPed->m_pMyVehicle->m_vecMoveSpeed.Magnitude();
 
         if (fForwardSpeed > 0.0f)
         {

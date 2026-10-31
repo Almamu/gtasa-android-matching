@@ -368,6 +368,10 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
     const RpGeometry *geometry;
     RwInt32 numTexCoords;
     RpGeometryFlag geomFlags;
+    RwInt32 numMorphTargets;
+    RwInt32 startMT;
+    RwInt32 endMT;
+    RwReal morphScale;
 
     atomic = (const RpAtomic *)object;
     geometry = RpAtomicGetGeometry(atomic);
@@ -375,6 +379,25 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
     geomFlags = (RpGeometryFlag)RpGeometryGetFlags(geometry);
 
     instanceData->vertexDesc = (RwUInt32)geomFlags;
+
+    // The DWARF lists these four locals (lines 760-766, no location) and the line table has no code on lines 789-819:
+    // dead morph target code. Its shape is a reconstruction (unconfirmed), but it has to assign each of the four in
+    // more than one block: mem2reg then can't take its quick path for them, and that sets the order of the
+    // largest-weight loop's phis below (docs/symptoms/mem2reg-phi-order.md).
+    if (RpGeometryGetNumMorphTargets(geometry) != 1)
+    {
+        numMorphTargets = RpGeometryGetNumMorphTargets(geometry);
+        startMT = atomic->interpolator.startMorphTarget;
+        endMT = atomic->interpolator.endMorphTarget;
+        morphScale = atomic->interpolator.recipTime * atomic->interpolator.position;
+    }
+    else
+    {
+        numMorphTargets = 1;
+        startMT = 0;
+        endMT = 0;
+        morphScale = 0.0f;
+    }
 
     if (geomFlags & rpGEOMETRYNATIVE)
     {
@@ -428,13 +451,9 @@ static RwBool openglSkinAllInOneAtomicInstanceCB(void *object, RxOpenGLMeshInsta
 
                 if (skin4Weights)
                 {
-                    // FAKEMATCH: numVertices is declared before boneWeights (the DWARF has boneWeights on line 879,
-                    // numVertices on 881). Declared in that order, the scalar loop's count and pointer phis come out in
-                    // the original's order, which shows in the two copies ahead of the vectorised loop's remainder.
-                    unsigned int numVertices;
                     const RwMatrixWeights *boneWeights =
                         RpSkinGetVertexBoneWeights(RpSkinGeometryGetSkin((RpGeometry *)geometry));
-                    numVertices = instanceData->numVertices;
+                    unsigned int numVertices = instanceData->numVertices;
                     float largestWeight = 0.0f;
 
                     while (numVertices--)
