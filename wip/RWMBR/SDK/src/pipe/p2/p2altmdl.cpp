@@ -1,14 +1,36 @@
-// Not matching yet: 1 of 3 functions (_rxEmbeddedPacketBetweenPipelines) matches. _rxPacketDestroy (same size)
-// and _rxEmbeddedPacketBetweenNodes (4 bytes short) differ only in the base register of the cluster-clearing
-// loop: the original's pointer points at the cluster's clusterRef (numAlloced in _rxEmbeddedPacketBetweenNodes)
-// and reaches the other fields with negative offsets, ours at the cluster's start. The copy inlined into
-// _rxEmbeddedPacketBetweenPipelines matches. Tried: index or pointer loops, do-while/for/while shapes, a signed
-// counter, the clearing stores in other orders.
-// Also tried (2026-10-30): a pointer started at clusters[-1] and incremented at the top of the body matches
-// _rxPacketDestroy exactly (the IV then points at clusterRef), but nothing in the line table supports it (the body
-// is all on line 268, col 9, a macro; the increments are on 270 col 12, `while (--n);`), so it isn't used.
+// Not matching yet: 2 of 3 functions match. _rxEmbeddedPacketBetweenNodes (4 bytes short) differs only in the base
+// register of the cluster-clearing loop: the original's pointer points at the cluster's numAlloced and reaches the
+// other fields with negative offsets, ours at the cluster's start. Tried: index or pointer loops, do-while/for/while
+// shapes, a signed counter, the clearing stores in other orders; (2026-10-31) the cluster as &clusters[n - 1],
+// &clusters[n] - 1, clusters - 1 + n and (&clusters[-1])[n], and n counting from numClusters - 1. Its whole body is
+// one macro in the original (every row is line 212, column 5; the DWARF's blocks hold outputIndex, nodeTo, packet,
+// outputMask and n, no cluster pointer).
+// _rxPacketDestroy matches with its cluster pointer started at clusters[-1] and advanced at the top of the loop body.
+// The DWARF backs a pointer that isn't the loop's induction variable: `cl` has no location in the original (out of
+// line and inlined), while a pointer started at clusters[0] and advanced at the bottom keeps one (it is the IV) and
+// gives the IV at the cluster's start; the original's pointer set-up and increment have no rows of their own (266:5,
+// the `do`, and 270:12, `--n`: instructions loop strength reduction made). The clearing is one macro (every row of the
+// body is line 268, column 9).
 #include "p2altmdl.h"
 #include "p2heap.h"
+
+// Clears one cluster of a packet (a macro: its body has one line row; the name is ours)
+#define RXPACKETCLUSTERRESET(_cl) \
+    { \
+        if ((_cl)->clusterRef != NULL) \
+        { \
+            if ((_cl)->data != NULL && !((_cl)->flags & rxCLFLAGS_EXTERNAL)) \
+            { \
+                RxHeapFree(_rxHeapGlobal, (_cl)->data); \
+            } \
+            (_cl)->flags = 0; \
+            (_cl)->stride = 0; \
+            (_cl)->data = NULL; \
+            (_cl)->numAlloced = 0; \
+            (_cl)->numUsed = 0; \
+            (_cl)->clusterRef = NULL; \
+        } \
+    }
 
 RxExecutionContext _rxExecCtxGlobal;
 
@@ -82,21 +104,7 @@ RxPipelineNode *_rxEmbeddedPacketBetweenNodes(RxPipeline *pipeline, RxPipelineNo
                     {
                         if (!(packet->slotsContinue[n] & outputMask))
                         {
-                            RxCluster *cl = &packet->clusters[n - 1];
-
-                            if (cl->clusterRef != NULL)
-                            {
-                                if (cl->data != NULL && !(cl->flags & rxCLFLAGS_EXTERNAL))
-                                {
-                                    RxHeapFree(_rxHeapGlobal, cl->data);
-                                }
-                                cl->flags = 0;
-                                cl->stride = 0;
-                                cl->data = NULL;
-                                cl->numAlloced = 0;
-                                cl->numUsed = 0;
-                                cl->clusterRef = NULL;
-                            }
+                            RXPACKETCLUSTERRESET(&packet->clusters[n - 1]);
                         }
                     } while (--n);
                 }
@@ -121,30 +129,19 @@ RxPipelineNode *_rxEmbeddedPacketBetweenNodes(RxPipeline *pipeline, RxPipelineNo
 
 void _rxPacketDestroy(RxPacket *packet)
 {
-    RxPipeline *pipeline = packet->pipeline;
+    RxPipeline *pipeline;
     RwUInt32 n;
     RxCluster *cl;
 
+    pipeline = packet->pipeline;
     pipeline->embeddedPacketState = rxPKST_UNUSED;
 
     n = packet->numClusters;
-    cl = &packet->clusters[0];
+    cl = &packet->clusters[-1];
     do
     {
-        if (cl->clusterRef != NULL)
-        {
-            if (cl->data != NULL && !(cl->flags & rxCLFLAGS_EXTERNAL))
-            {
-                RxHeapFree(_rxHeapGlobal, cl->data);
-            }
-            cl->flags = 0;
-            cl->stride = 0;
-            cl->data = NULL;
-            cl->numAlloced = 0;
-            cl->numUsed = 0;
-            cl->clusterRef = NULL;
-        }
         cl++;
+        RXPACKETCLUSTERRESET(cl);
     } while (--n);
 
     packet->flags = 0;
