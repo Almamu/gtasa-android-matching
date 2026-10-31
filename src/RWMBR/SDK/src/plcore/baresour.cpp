@@ -58,8 +58,8 @@ RwBool RwResourcesFreeResEntry(RwResEntry *entry)
         *entry->ownerRef = NULL;
     }
 
-    // FAKEMATCH (#487): RwFree in both branches; written once after the if, the if path doesn't reuse its GOT load of
-    // RwEngineInstance (4 bytes less, here and in the inlined copies)
+    // RwFree in both branches, as in the original: its line table has the two calls on different lines (233 and 246)
+    // and the shared blx at line 0, the mark of BranchFolding merging two copies' tails
     if (entry->link.next)
     {
         rwLinkListRemoveLLLink(&entry->link);

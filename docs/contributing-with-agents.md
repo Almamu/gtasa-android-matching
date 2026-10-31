@@ -11,7 +11,9 @@ The repository is private: the maintainer invites contributors (ask for access f
 
 1. Follow the README's [Getting started](../README.md#getting-started): the devenv shell (through direnv), and your
    own copy of the game with its native libraries extracted into `lib/` (they never go into the repository).
-2. `tools/fetch-thirdparty.sh`: zlib, libjpeg and the Windows NDK's `libgcc.a` the relink needs.
+2. `tools/fetch-thirdparty.sh`: zlib, libjpeg, the Windows NDK's `libgcc.a` the relink needs and its `clang.exe`,
+   the compiler `tools/cc.sh` runs under wine (the shell has wine; [toolchain.md](toolchain.md#the-windows-host)).
+   Wine needs Unix sockets, which Claude Code's Bash sandbox blocks: let the agent run builds outside it.
 3. `direnv exec . make` must print `build/libGTASA.so: identical to the original`. The first build splits the original
    into its objects (a few minutes); later ones only rebuild what changed.
 4. Read [CLAUDE.md](../CLAUDE.md): it's what the agent reads first too (environment, tools, gotchas, decisions).
@@ -24,17 +26,24 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   statement, an extra local, a cast) that's probably not what the original said. The job is to find the natural
   form; `make` must stay identical. They come in families, so one finding often closes several. Open ones as of
   2026-10-27 (`gh issue list -R Almamu/gtasa-android-matching --label cleanup --state open`):
-  - **Signedness and narrow loads** (a cast to get `ldrb`/`ldrh`): #432, #433, #448, #449, #465, #539, #542, #570,
-    #575. #539's thread records what's been ruled out; [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes)
-    has the related rows.
-  - **Statement and store order** (an order the line table contradicts): #205, #207, #217, #442, #530, #551, #562,
-    #576.
+  - **Signedness and narrow loads** (a cast to get `ldrb`/`ldrh`): #465. The rest were `switch`es that are
+    `if`/`else if` chains in the original, and `bool` tests written `!= true`
+    ([symptoms/int8-switch-loaded-with-ldrb.md](symptoms/int8-switch-loaded-with-ldrb.md),
+    [symptoms/bool-member-not-equal-true-tests-cmp-1.md](symptoms/bool-member-not-equal-true-tests-cmp-1.md));
+    [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes) has the related rows.
+  - **Statement and store order** (an order the line table contradicts; see
+    [symptoms/store-order-from-unchained-stores.md](symptoms/store-order-from-unchained-stores.md) and
+    `tools/storeruns.py`): #442, #530, #576.
   - **Case order** (a `case` moved for the literal pool): #233, #242, #460, #564, #568.
   - **Declaration order** (locals against the DWARF's lines; usually mem2reg's processing order, see
     [symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md) and `tools/m2rorder.py`): #706, #802, #804, #809.
-  - **Extra locals or reads** (a value read early into a local the DWARF doesn't have): #275, #480, #484, #503, #537,
-    #566.
-  - **Duplicated or reshaped code** (a body repeated, a branch split): #239, #252, #487, #501, #510, #533.
+  - **Extra locals or reads** (a value read early into a local the DWARF doesn't have; check an inlined function's
+    `[abstract only]` locals and the line table's columns first, see
+    [symptoms/inlined-function-locals-are-abstract-only.md](symptoms/inlined-function-locals-are-abstract-only.md)):
+    #275, #484, #537.
+  - **Duplicated or reshaped code** (a body repeated, a branch split; line 0 on the shared code means the original
+    had two copies, see [symptoms/check-repeated-in-both-branches-has-no-line.md](symptoms/check-repeated-in-both-branches-has-no-line.md)):
+    #239, #501, #533, #609, #690, #697, #724, #732, #733.
   - **Others**: #203, #204, #206, #238, #254, #362, #372, #423, #440, #451, #452, #454, #463, #470.
 - **A near-miss draft in `wip/`**: units with one function (or two) left. Each file's first comment says what's left
   and what's been tried. As of 2026-10-27, one function left in:

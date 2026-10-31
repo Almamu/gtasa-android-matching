@@ -64,8 +64,10 @@ Without direnv, run `devenv shell`. If devenv isn't installed, `.envrc` fetches 
 
 The shell provides:
 
-- `ndk-clang` / `ndk-clang++`: the original compiler, from NDK r15c. Named with a prefix so they don't shadow the
-  host LLVM. `$ANDROID_NDK_HOME` points at the NDK, and its GCC 4.9 binutils (`arm-linux-androideabi-*`,
+- `wine`, which `tools/cc.sh` runs the original compiler under: the Windows NDK r15c's `clang.exe`, which
+  `tools/fetch-thirdparty.sh` fetches (`docs/toolchain.md#the-windows-host`)
+- `ndk-clang` / `ndk-clang++`: the same compiler's Linux build, from NDK r15c (`GTASA_CLANG=linux tools/cc.sh`).
+  Named with a prefix so they don't shadow the host LLVM. `$ANDROID_NDK_HOME` points at the NDK, and its GCC 4.9 binutils (`arm-linux-androideabi-*`,
   `aarch64-linux-android-*`) are on `PATH`
 - `llvm-dwarfdump`, `llvm-objdump`, `llvm-readelf` and the rest of LLVM, plus GNU binutils
 - Ghidra, jadx (for `classes.dex`) and apktool

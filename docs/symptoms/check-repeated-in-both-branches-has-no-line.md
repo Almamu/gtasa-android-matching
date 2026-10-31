@@ -14,3 +14,9 @@ Also seen in `babinwor.cpp`'s `PlaneSectorStreamRead` (RenderWare): the `if (!pl
 check after each subtree's `if`/`else` is line 0 in the original, so it's in both branches. Written once after the
 `if`/`else`, the last one became a `select` (which clang lowers with the call's result as the zero), `planeSector`
 lost the return value's register and the error paths tail-merged differently (4 bytes longer).
+
+And `RwResourcesFreeResEntry` (#487): the line table has `RwFree(entry)` on two lines (233 in the `if
+(entry->link.next)` block, 246 after it) and the shared `ldr; mov; blx` at line 0, so the call was written in both
+branches. Not every merge leaves line 0: a call sunk by SimplifyCFG into the join keeps one copy's line (in
+`CTaskComplexUseEntryExit::CreateNextSubTask`, #724, the two `UseEntryExit(pPed)` calls give one inlined copy at the
+second call's line), so a single line there doesn't rule out a duplicate.

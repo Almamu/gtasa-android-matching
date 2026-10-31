@@ -685,18 +685,17 @@ void InteriorGroup_c::SetupPeds()
     if (m_pEntryExit == NULL || !g_interiorMan.m_activePeds)
         return;
 
-    // FAKEMATCH: the original loads m_groupType with ldrb (zero-extended) here; int8 alone gives ldrsb (like #433)
-    switch ((uint8)m_groupType)
+    if (m_groupType == 0)
     {
-    case 0:
         SetupHousePeds();
-        break;
-    case 1:
+    }
+    else if (m_groupType == 1)
+    {
         SetupShopPeds();
-        break;
-    case 2:
+    }
+    else if (m_groupType == 2)
+    {
         SetupOfficePeds();
-        break;
     }
 
     m_pedsSetup = true;
@@ -968,14 +967,15 @@ void InteriorGroup_c::ReferenceAnims()
     }
 
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-    // FAKEMATCH: the original compares the flag with 1 (cmp #1), as if it weren't a bool (same as #432)
-    if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+    if (pAnimBlock->m_loaded != true)
+    {
+        CStreaming::RequestAnimations(blockIndex, 8);
+    }
+    else
     {
         CAnimManager::AddAnimBlockRef(blockIndex);
         m_animsReferenced = true;
     }
-    else
-        CStreaming::RequestAnimations(blockIndex, 8);
 }
 
 void InteriorGroup_c::DereferenceAnims()

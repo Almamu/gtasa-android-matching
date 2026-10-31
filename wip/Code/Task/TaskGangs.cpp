@@ -169,9 +169,8 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
                 if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR && pVehicle->GetStatus() == STATUS_ABANDONED &&
                     !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != 2)
                 {
-                    // FAKEMATCH (#603): the DWARF has no local; the difference has to be computed before the height test
-                    CVector diff = pVehicle->GetPosition() - pPed->GetPosition();
-                    if (CMaths::Abs(diff.z) < 5.0f && diff.MagnitudeSqr() < 300.0f)
+                    if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < 300.0f &&
+                        CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < 5.0f)
                     {
                         int32 timeToLean = CGeneral::GetRandomNumberInRange(10000, 25000);
                         CEventLeanOnVehicle *pEvent = new CEventLeanOnVehicle(pVehicle, timeToLean);
@@ -309,14 +308,15 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!ShouldLoadGangAnims())
@@ -835,14 +835,15 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
@@ -1524,14 +1525,15 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
@@ -1891,14 +1893,15 @@ CTask *CTaskGangHasslePed::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
@@ -1997,14 +2000,15 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
@@ -2176,14 +2180,15 @@ CTask *CTaskComplexSignalAtPed::ControlSubTask(CPed *pPed)
         if (CTaskComplexGangLeader::ShouldLoadGangAnims())
         {
             int32 index = CAnimManager::GetAnimationBlockIndex("gangs");
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool (as in InteriorGroup)
-            if (*(uint8 *)&CAnimManager::GetAnimationBlock(index)->m_loaded == 1)
+            if (CAnimManager::GetAnimationBlock(index)->m_loaded != true)
+            {
+                CStreaming::RequestModel(index + RESOURCE_ID_IFP, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(index);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestModel(index + RESOURCE_ID_IFP, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
@@ -2350,14 +2355,15 @@ CTask *CTaskGoToVehicleAndLean::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
@@ -2705,14 +2711,15 @@ CTask *CTaskComplexGangJoinRespond::ControlSubTask(CPed *pPed)
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex("gangs");
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
+            {
+                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            }
+            else
             {
                 CAnimManager::AddAnimBlockRef(blockIndex);
                 m_animsReferenced = true;
             }
-            else
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
         }
     }
     else if (!CTaskComplexGangLeader::ShouldLoadGangAnims())

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Compile one file for armv7 with the original game's flags (docs/toolchain.md#compile-flags).
+# Compile one file for armv7 with the original game's flags (docs/toolchain.md#compile-flags), with the original's
+# compiler: the Windows NDK r15c clang.exe, under wine (docs/toolchain.md#the-windows-host).
 #
 #   tools/cc.sh [--lib] [--c|--c++] <source> <output.o> [extra flags...]
 #
 # --lib   third-party library flags (no -ffinite-math-only)
 # --c     compile as C (default: by extension, .c is C, everything else C++)
 # --c++   compile as C++ (libjpeg's .C files were compiled as C++)
+#
+# GTASA_CLANG=linux compiles with the Linux NDK's ndk-clang/ndk-clang++ instead: about twice as fast, no wine, and the
+# same code except where the host's unstable sorts decide it (a few functions; docs/toolchain.md#the-windows-host).
 set -euo pipefail
 
 lib=0 lang=
@@ -44,4 +48,44 @@ fi
 [[ $lib == 0 ]] && flags+=(-ffinite-math-only)
 
 mkdir -p "$(dirname "$out")"
-exec "$compiler" "${flags[@]}" -c "$src" -o "$out" "$@"
+case ${GTASA_CLANG:-windows} in
+  linux) exec "$compiler" "${flags[@]}" -c "$src" -o "$out" "$@" ;;
+  windows) ;;
+  *) echo "tools/cc.sh: GTASA_CLANG is windows (the default) or linux" >&2; exit 2 ;;
+esac
+
+# The Windows build of the same clang: the Linux one gives the same code but where LLVM's result depends on the order
+# in which the host's unstable sorts leave equal elements (msvcrt's qsort, libstdc++'s std::sort). Fetched by
+# tools/fetch-thirdparty.sh with its DLL and builtin headers (found next to it, as -resource-dir); the rest of the NDK
+# (sysroot, libc++) is the Linux one's, the same files, through wine's Z: drive. clang.exe compiles C++ too: the
+# language comes from -x.
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+clang=$repo/build/thirdparty/ndk-r15c-windows/llvm/bin/clang.exe
+[[ -f $clang ]] || { echo "tools/cc.sh: no $clang: run tools/fetch-thirdparty.sh (or set GTASA_CLANG=linux)" >&2; exit 2; }
+command -v wine >/dev/null || { echo "tools/cc.sh: wine isn't on PATH: run it in the devenv shell" >&2; exit 2; }
+
+# The build's own wine prefix, made by the first compile (quietly: no Mono or Gecko, no window), the others wait
+export WINEPREFIX=$repo/build/wine WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=' DISPLAY=
+if [[ ! -f $WINEPREFIX/.ready ]]; then
+  flock "$repo/build/wine.lock" bash -c '[[ -f $WINEPREFIX/.ready ]] || { rm -rf "$WINEPREFIX" &&
+    wineboot -i >/dev/null 2>&1 && wineserver -w && touch "$WINEPREFIX/.ready"; }'
+fi
+
+# clang.exe can't write a file whose path (plus its temporary file's suffix) is longer than Windows' MAX_PATH, 260
+# characters ("unable to open output file ...: 'Invalid argument'"): the object and the dependency file go to a short
+# temporary directory first. Paths in the dependency file are made Unix paths, should clang.exe write any Windows ones
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/cc.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+args=() depfile=
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -MF) depfile=$2; args+=(-MF "$tmp/d"); shift ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+wine "$clang" "${flags[@]}" -c "$src" -o "$tmp/o" "${args[@]}"
+if [[ -n $depfile ]]; then
+  sed -E 's#(^|[[:space:]])[A-Za-z]:\\#\1/#g; s#\\([^[:space:]])#/\1#g' "$tmp/d" > "$depfile"
+fi
+mv "$tmp/o" "$out"

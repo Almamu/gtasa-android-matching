@@ -1,11 +1,16 @@
-// Draft (chunk #168). Two functions don't match yet (different sizes, so they can't go in config/nonmatching.csv):
+// Draft (chunk #168). Two functions don't match yet (the second's size differs, so it can't go in
+// config/nonmatching.csv; the first's is the original's since the build uses clang.exe):
 // - CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask: the original inlines CreateSubTask at lines 169, 174,
 //   203 and 206 only; the other returns are merged into two calls with a phi'd task type (one non-tail call shared by
 //   the two m_iTargetSeat paths, one tail call at line 266 for the passenger's nearest-door paths). Ours sinks all
 //   fifteen returns into one call in the SimplifyCFG after InstCombine (before inlining), 444 bytes of the original's
 //   660. The DWARF's line order is driver (seat, then nearest door), then passenger nearest door (`if` at 215), then
 //   passenger seat (272). Lifetime markers and the `nonnull` attributes InstCombine puts on pPed decide which returns
-//   can be sunk together; a shape that keeps the inlined four apart is still unknown.
+//   can be sunk together; a shape that keeps the inlined four apart is still unknown. That was with the Linux
+//   ndk-clang: the original's compiler, the Windows NDK's clang.exe (tools/cc.sh's default since 2026-10-31), builds
+//   this source at 660 bytes, the original's code but for two swapped literal-pool entries (the loads at +0xe0 and
+//   +0x1e2): the 444 bytes were the host (pPed's use-list order after SROA,
+//   docs/symptoms/host-qsort-order-changes-phi-uses.md). What's left is the pool order.
 // - CTaskComplexCarSlowBeDraggedOutAndStandUp::CreateFirstSubTask: 2 bytes short. The original reloads pHandling and
 //   AnimGroup (and m_iTargetDoor) for the switch at line 5217 where ours reuses them, tests the door before
 //   AnimGroup == 16 at 5210, and keeps `this` in r5 (ours r6, pushing fp). Line 5201's columns (m_pMyVehicle at 14,

@@ -6,7 +6,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 
 | | Milestone | Notes |
 |---|---|---|
-| ✅ | Identify the compiler | Android clang 5.0.300080, NDK r15c. See [toolchain.md](toolchain.md) |
+| ✅ | Identify the compiler | Android clang 5.0.300080, NDK r15c, its Windows build (the build runs it under wine). See [toolchain.md](toolchain.md) |
 | ✅ | Check for debug info and symbols | Full DWARF v4 and symtab in both `libGTASA.so` builds. See [binaries.md](binaries.md) |
 | ✅ | Development environment | devenv with NDK r15c, LLVM, Ghidra, jadx, apktool, Python |
 | ✅ | Project and docs structure | `README.md`, `docs/` |

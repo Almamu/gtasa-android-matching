@@ -319,32 +319,32 @@ void CBouncingPanel::ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector ve
 
     float fLimit;
 
-    switch ((uint16)m_nBounceAxis)
+    if (m_nBounceAxis == 0)
     {
-    case 0:
         fLimit = m_fBounceApplyMult *
                  CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.y += fLimit;
         fLimit = m_fBounceApplyMult *
                  CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.z += fLimit;
-        break;
-    case 1:
+    }
+    else if (m_nBounceAxis == 1)
+    {
         fLimit = m_fBounceApplyMult *
                  CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.z, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.x += fLimit;
         fLimit = m_fBounceApplyMult *
                  CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.z += fLimit;
-        break;
-    case 2:
+    }
+    else if (m_nBounceAxis == 2)
+    {
         fLimit = m_fBounceApplyMult *
                  CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.y, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.x += fLimit;
         fLimit = m_fBounceApplyMult *
                  CMaths::Min(BOUNCE_VEL_CHANGE_LIMIT, CMaths::Max(vecAccel.x, -BOUNCE_VEL_CHANGE_LIMIT));
         m_vecBounceTurnSpeed.y += fLimit;
-        break;
     }
 
     if (fReturnMult > -1.0f && fDampMult > -1.0f)
@@ -365,20 +365,20 @@ void CBouncingPanel::ProcessPanel(CVehicle *pVehicle, RwFrame *pNode, CVector ve
 
     m_vecBounceAngle += m_vecBounceTurnSpeed * CTimer::GetTimeStep();
 
-    switch ((uint16)m_nBounceAxis)
+    if (m_nBounceAxis == 0)
     {
-    case 0:
         matrix.yx = m_vecBounceAngle.z;
         matrix.zx = m_vecBounceAngle.y;
-        break;
-    case 1:
+    }
+    else if (m_nBounceAxis == 1)
+    {
         matrix.xy = m_vecBounceAngle.z;
         matrix.zy = m_vecBounceAngle.x;
-        break;
-    case 2:
+    }
+    else if (m_nBounceAxis == 2)
+    {
         matrix.yz = m_vecBounceAngle.x;
         matrix.xz = m_vecBounceAngle.y;
-        break;
     }
 
     matrix.UpdateRW();

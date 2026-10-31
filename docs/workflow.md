@@ -162,6 +162,12 @@ compiler, and `make` reading the dependency files they produce):
 - afterwards its dependency files are deleted before anything outside reads the build directory, `make -q compile`
   checks nothing is left to compile, and the compiled objects are only read as data by `main`'s tools.
 
+The compiler is the Windows NDK's `clang.exe` under wine (`docs/toolchain.md#the-windows-host`), from the read-only
+`build/thirdparty`. Inside the sandbox wine makes its prefix in the fresh build directory and `wineserver`'s socket
+lives in the private `/tmp`; through its `Z:` drive it sees only the sandbox's filesystem. It needs no more than
+`ndk-clang` did: the bubblewrap flags are unchanged, and objects compiled inside are byte-identical to ones
+compiled outside.
+
 Its limits: the kernel is shared (a kernel or bubblewrap exploit would escape it), the sandbox can use as much CPU,
 memory and disk (in its build directory) as it likes, and the format check reads the pull request's files with
 `clang-format` outside it (it only parses them, as CI does). The `main` baseline build isn't sandboxed. bubblewrap

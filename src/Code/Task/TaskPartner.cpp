@@ -61,10 +61,8 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
         return NULL;
     }
 
-    // FAKEMATCH (#433): the original loads m_state with ldrb (zero-extended); int8 alone gives ldrsb
-    switch ((uint8)m_state)
+    if (m_state == PS_DOING_PARTNER_SEQ)
     {
-    case PS_DOING_PARTNER_SEQ:
         if (m_animsReferenced)
         {
             if (m_numLoops)
@@ -74,8 +72,9 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
             }
         }
         return NULL;
-
-    case PS_FINE_TUNING:
+    }
+    else if (m_state == PS_FINE_TUNING)
+    {
         if (!m_fineTune)
         {
             int32 partnerState = GetPartnerState();
@@ -130,8 +129,8 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
             }
         }
         return new CTaskSimpleStandStill(50, false, false, 8.0f);
-
-    case PS_AT_TARGET:
+    }
+    else if (m_state == PS_AT_TARGET)
     {
         int32 partnerState = GetPartnerState();
         if (partnerState == PS_AT_TARGET || partnerState == PS_FINE_TUNING)
@@ -152,8 +151,8 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
         }
         return new CTaskSimpleStandStill(50, false, false, 8.0f);
     }
-
-    case PS_GOING_TO_TARGET:
+    else if (m_state == PS_GOING_TO_TARGET)
+    {
         if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL)
         {
             return new CTaskComplexTurnToFaceEntityOrCoord(m_pPartner,
@@ -166,8 +165,9 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
             return new CTaskSimpleStandStill(50, false, false, 8.0f);
         }
         return NULL;
-
-    case PS_WAITING_FOR_TARGET_PT:
+    }
+    else if (m_state == PS_WAITING_FOR_TARGET_PT)
+    {
         if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL)
         {
             if (m_targetPos.x == 0.0f && m_targetPos.y == 0.0f)
@@ -179,8 +179,9 @@ CTask *CTaskComplexPartner::CreateNextSubTask(CPed *pPed)
             return new CTaskComplexGoToPointAndStandStill(PEDMOVE_WALK, m_targetPos, 0.1f, 0.0f, false, true);
         }
         return NULL;
-
-    case PS_WAITING_TO_SYNC:
+    }
+    else if (m_state == PS_WAITING_TO_SYNC)
+    {
         if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL)
         {
             if (m_isLeader)
@@ -366,15 +367,14 @@ void CTaskComplexPartner::StreamRequiredAnims()
 
     int32 blockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-    // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-    if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+    if (pAnimBlock->m_loaded != true)
     {
-        CAnimManager::AddAnimBlockRef(blockIndex);
-        m_animsReferenced = true;
+        CStreaming::RequestAnimations(blockIndex, 8);
     }
     else
     {
-        CStreaming::RequestAnimations(blockIndex, 8);
+        CAnimManager::AddAnimBlockRef(blockIndex);
+        m_animsReferenced = true;
     }
 }
 
@@ -418,15 +418,14 @@ void CTaskComplexPartnerDeal::StreamRequiredAnims()
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
             {
-                CAnimManager::AddAnimBlockRef(blockIndex);
-                m_animsReferenced = true;
+                CStreaming::RequestAnimations(blockIndex, 8);
             }
             else
             {
-                CStreaming::RequestAnimations(blockIndex, 8);
+                CAnimManager::AddAnimBlockRef(blockIndex);
+                m_animsReferenced = true;
             }
         }
     }
@@ -487,15 +486,14 @@ void CTaskComplexPartnerGreet::StreamRequiredAnims()
         {
             int32 blockIndex = CAnimManager::GetAnimationBlockIndex(m_animString);
             CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
-            // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-            if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+            if (pAnimBlock->m_loaded != true)
             {
-                CAnimManager::AddAnimBlockRef(blockIndex);
-                m_animsReferenced = true;
+                CStreaming::RequestAnimations(blockIndex, 8);
             }
             else
             {
-                CStreaming::RequestAnimations(blockIndex, 8);
+                CAnimManager::AddAnimBlockRef(blockIndex);
+                m_animsReferenced = true;
             }
         }
     }
