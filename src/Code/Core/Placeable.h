@@ -103,12 +103,14 @@ public:
     void SetOrientation(const CVector &);
     float GetRoll() const
     {
-        if (!m_pMat)
-            return 0.0f;
-        float len = CMaths::Sqrt(m_pMat->xx * m_pMat->xx + m_pMat->yx * m_pMat->yx);
-        if (m_pMat->zz < 0.0f)
-            len = -len;
-        return CMaths::ATan2(m_pMat->zx, len);
+        if (m_pMat)
+        {
+            float fRoll = m_pMat->GetRight().Magnitude2D();
+            if (m_pMat->zz < 0.0f)
+                fRoll = -fRoll;
+            return CMaths::ATan2(m_pMat->zx, fRoll);
+        }
+        return 0.0f;
     }
     float GetHeading() const { return m_pMat ? CMaths::ATan2(-m_pMat->xy, m_pMat->yy) : m_transform.GetHeading(); }
     float GetReverseHeading() const

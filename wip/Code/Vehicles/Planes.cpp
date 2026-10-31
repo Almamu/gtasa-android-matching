@@ -4,13 +4,18 @@
 //   among the hoisted CTimer::ms_fTimeStep addresses; fDamageRatio's initialisation and spelling didn't change it.
 // - PreRender is the same size: in the landing-gear model switch, the original orders the phi copies in cases 553
 //   and 592 differently (vmov s20 / mov r8); declaration order, a default case, assignment order and case order
-//   didn't change it, and ascending case order is the only one that keeps the size. The wheel normals use
-//   CColPoint::GetNormal() and the bound box GetBoundBox() where the original reads the members directly.
+//   didn't change it, and ascending case order is the only one that keeps the size (tools/m2rorder.py: the join's phi
+//   order is fSecondRetractAngleR..nMainGearAxis, but the copies' order in the two cases contradicts a single phi
+//   order).
 // - ProcessControlInputs is 16 bytes longer: the original converts the two steering values to float right after
 //   their calls and keeps them in s22/s24 (ours keeps the ints and converts them in the touch path), and schedules
 //   the roll/pitch/yaw smoothing and clamps differently.
-// - DoPlaneGenerationAndRemoval is 12 bytes longer: register allocation in the plane branch (ours needs r11 and
-//   reloads GenPlane_ModelIndex and the vehicle flags), and the original calls sinf before cosf there.
+// - DoPlaneGenerationAndRemoval is 12 bytes longer (idiff 0.91): register allocation in the plane branch (ours needs
+//   r11 and swaps r4/r5), and the original tests `520 || bBigPlane` as (520, 592) then 577 where ours tests 520 then
+//   (592, 577); bBigPlane's spelling (order, |, if/else) didn't change it. The loop form of SetGearUp's wheel stores
+//   gives 4 bytes less but the DWARF has no loop counter there (and only line 1779 for the merged store).
+// - PreRender: the original doesn't list CColPoint::GetNormal()/CColModel::GetBoundBox() as inlined, but they leave no
+//   instructions (members are private, so they stay).
 #include "Planes.h"
 #include "../Maths/Quaternion.h"
 #include "../Renderer/Shadows.h"
@@ -1465,8 +1470,10 @@ void CPlane::SetGearUp()
     m_fLGearAngle = 1.0f;
     m_fAirResistance = pFlyingHandling->fGearUpResMult * (pHandling->fDragCoeff * 0.5f / 1000.0f);
 
-    for (int32 i = 0; i < 4; i++)
-        Damage.m_Wheel[i] = 2;
+    Damage.m_Wheel[0] = 2;
+    Damage.m_Wheel[1] = 2;
+    Damage.m_Wheel[2] = 2;
+    Damage.m_Wheel[3] = 2;
 }
 
 void CPlane::SetGearDown()
@@ -1474,8 +1481,10 @@ void CPlane::SetGearDown()
     m_fLGearAngle = 0.0f;
     m_fAirResistance = pHandling->fDragCoeff * 0.5f / 1000.0f;
 
-    for (int32 i = 0; i < 4; i++)
-        Damage.m_Wheel[i] = 0;
+    Damage.m_Wheel[0] = 0;
+    Damage.m_Wheel[1] = 0;
+    Damage.m_Wheel[2] = 0;
+    Damage.m_Wheel[3] = 0;
 }
 
 void CPlane::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio, bool bPlaySoundSample)
