@@ -1,14 +1,20 @@
-// Not matching yet (chunk #90): all 93 functions are drafted and 84 match. Not matching (9):
+// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 86/94 (8 not matching):
 //   AddInteriorLink (360/112): our search loops are rotated and fully unrolled; the original's stay unrotated
 //     (header tests FreeLink > 5, the latch tests the load). Built with -mllvm -rotation-max-header-size=0 the
 //     shape is close (108 bytes), so something kept LoopRotate from rotating it. The line table puts every
 //     instruction of line 6443 (the loop) at column 2, which no while/for spelling tried gives: a macro?
-//   DoPathSearch (1268/1272), FindNodeClosestToCoors (1178/1182), FindNextNodeWandering (968/972): registers
-//     and scheduling. In DoPathSearch the original keeps pDistance in r4 so the three early exits share one
-//     `*pDistance = 100000.0f` tail (ours rematerialises the argument load in each and duplicates the tail), and
-//     its `this` spill slot sits below StartCoors' where ours is above.
-//   GeneratePedCreationCoors (1436/1428): the close-range test's three compares are merged (orr) where the
-//     original branches on each, and its rand test is `and #2; cmp #1; bhi`.
+//   DoPathSearch (same size, 1272): registers. The original keeps pDistance in r4 (rematerialised after the first
+//     FindNodeClosestToCoors) so the two `*pDistance = 100000.0f` exits after an empty node share one tail, and
+//     spills `this` below StartCoors' x, y (one ldm loads all three for the second call); ours spills `this` above
+//     them and rematerialises pDistance per exit. The DWARF's locals and inlined calls now agree (pCandidateNode
+//     is set once, right after the IsRegionLoaded test; CurrentRoughDist is declared before CurrentHashValue).
+//   FindNextNodeWandering (968/972): registers and spills (ours has 8 more bytes of frame). The structure follows
+//     the line table (2414 `if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))` first, pResultNode->SetEmpty()
+//     after the Sin/Cos); the original's DiffX/DiffY lines have one GetCoors on 2447 and two on 2451 (vectorised).
+//   GeneratePedCreationCoors (1436/1428): the close-range test's compares are merged (orr) where the original
+//     branches on each, and its tests are unsimplified (`eor #1; cmp #1` for bOnScreen, `and #2; cmp #1; bhi` for
+//     the rand test): shapes InstCombine never saw, as SelectionDAGBuilder's FindMergedConditions emits for an
+//     `and`/`or` chain of leaves. `& 3`, `% 4`, `<= 1`, `!bOnScreen` don't change ours.
 //   Find2NodesForCarCreation (812/852), RecordNodesClosestToCoors (288/300): RecordNodesClosestToCoors (inlined
 //     into Find2Nodes) has the original's shape but other spill slots and registers (the original spills
 //     SearchCoors' z, x, y to three separate slots and walks ClosestNodes with a post-incremented pointer); the
@@ -225,7 +231,7 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 {
     Int32 NumNodesToBeCleared;
     Int32 CandidateDist, Node;
-    Int32 CurrentRoughDist, CurrentHashValue, C;
+    Int32 CurrentHashValue, CurrentRoughDist, C;
     Int32 Neighbours, LanesGoingOurWay;
     Int32 dbgNodesProcessed;
     bool bStartNodeFound, bDontConsiderThisNeighbour;
@@ -322,6 +328,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 
                 if (IsRegionLoaded(CandidateNode))
                 {
+                    pCandidateNode = FindNodePointer(CandidateNode);
+
                     bDontConsiderThisNeighbour = false;
 
                     if (bDontGoAgainstTraffic == true)
@@ -345,10 +353,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                     }
 
                     if (!(CandidateNode == NodeToAvoid) && !bDontConsiderThisNeighbour &&
-                        (FindNodePointer(CandidateNode)->WaterNode == pCurrNode->WaterNode || bAmphibiousVehicle))
+                        (pCandidateNode->WaterNode == pCurrNode->WaterNode || bAmphibiousVehicle))
                     {
-                        pCandidateNode = FindNodePointer(CandidateNode);
-
                         CandidateDist = pCurrNode->DistanceToTarget + pAdjacentNodesDist[iRegionIndex][iNeighbourIndex];
 
                         if (CandidateDist < pCandidateNode->DistanceToTarget)
@@ -607,13 +613,18 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
         StartNode = FindNodeClosestToCoors(CurrentCoors, GraphType, 999999.9f, false, false, false, false, false);
     }
 
-    if (!StartNode.IsEmpty() && IsRegionLoaded(StartNode))
+    if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))
+    {
+        pResultNode->SetEmpty();
+        StartNode.SetEmpty();
+    }
+    else
     {
         pStartNode = FindNodePointer(StartNode);
-        pResultNode->SetEmpty();
-
         DirX = CMaths::Sin(Direction * (PI / 4.0f));
         DirY = CMaths::Cos(Direction * (PI / 4.0f));
+
+        pResultNode->SetEmpty();
 
         HighestDotProd = -999999.0f;
 
@@ -675,11 +686,6 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
 
         *pCurrentNode = StartNode;
     }
-    else
-    {
-        pResultNode->SetEmpty();
-        StartNode.SetEmpty();
-    }
 
     if (pResultNode->IsEmpty())
     {
@@ -721,14 +727,12 @@ UInt8 CPathFind::GeneratePedCreationCoors(float CentreX, float CentreY, float Mi
     bool bOnScreen, FoundGround;
     Int32 Node1;
     CPathNode *pNode1, *pTargetNode;
-    Int32 DensityWeAreLookingFor;
-
-    Region = FindRegionForCoors(CentreX, CentreY);
-
-    DensityWeAreLookingFor = CGeneral::GetRandomNumberInRange(0, 15);
+    Int32 DensityWeAreLookingFor = CGeneral::GetRandomNumberInRange(0, 15);
 
     TestDist = MaxRad + 30.0f;
-    OuterRingDistSqr = TestDist * TestDist;
+    TestDistSqr = TestDist * TestDist;
+
+    Region = FindRegionForCoors(CentreX, CentreY);
 
     for (Tries = 0; Tries < 300; Tries++)
     {
@@ -740,7 +744,7 @@ UInt8 CPathFind::GeneratePedCreationCoors(float CentreX, float CentreY, float Mi
             DistNode1 = (pNode1->GetCoors().x - CentreX) * (pNode1->GetCoors().x - CentreX) +
                         (pNode1->GetCoors().y - CentreY) * (pNode1->GetCoors().y - CentreY);
 
-            if (DistNode1 < OuterRingDistSqr && DensityWeAreLookingFor < pNode1->Density)
+            if (DistNode1 < TestDistSqr && DensityWeAreLookingFor < pNode1->Density)
             {
                 int32 adj = pNode1->NumberAdjNodes;
 
@@ -1045,6 +1049,8 @@ CNodeAddress CPathFind::FindNodeClosestToCoors(CVector SearchCoors, UInt8 GraphT
     float ClosestDist = CutoffDist, DistToBorderOfRegion;
     UInt16 Region;
 
+    ClosestNode.SetEmpty();
+
     CenterRegionX = FindXRegionForCoors(SearchCoors.x);
     CenterRegionY = FindYRegionForCoors(SearchCoors.y);
     Region = CenterRegionX + CenterRegionY * 8;
@@ -1236,7 +1242,7 @@ void CPathFind::RecordNodesClosestToCoors(CVector SearchCoors, UInt8 GraphType, 
                                           CNodeAddress *ClosestNodes, float CutoffDist, bool bIgnoreSwitchedOff,
                                           bool bIgnoreBetweenLevels, bool bWaterNode, bool bIgnoreInteriors)
 {
-    Int32 N, Region, StartNode, EndNode, Node;
+    Int32 Region, StartNode, EndNode, Node;
     CNodeAddress NodeFound;
 
     for (Region = 0; Region < 72; Region++)
@@ -1262,7 +1268,7 @@ void CPathFind::RecordNodesClosestToCoors(CVector SearchCoors, UInt8 GraphType, 
         }
     }
 
-    for (N = 0; N < NoOfNodes; N++)
+    for (Int32 N = 0; N < NoOfNodes; N++)
     {
         NodeFound = FindNodeClosestToCoors(SearchCoors, GraphType, CutoffDist, bIgnoreSwitchedOff, false, true,
                                            bWaterNode, bIgnoreInteriors);
@@ -2398,21 +2404,21 @@ CNodeAddress CPathFind::AddNodeToNewInterior(float X, float Y, float Z, bool bDo
 
 void CPathFind::AddInteriorLink(Int32 Node1, Int32 Node2)
 {
-    Int32 C;
+    Int32 FreeLink;
 
-    C = 0;
-    while (C < 6 && ConnectsToGiven[Node1][C] >= 0)
+    FreeLink = 0;
+    while (FreeLink < 6 && ConnectsToGiven[Node1][FreeLink] >= 0)
     {
-        C++;
+        FreeLink++;
     }
-    ConnectsToGiven[Node1][C] = Node2;
+    ConnectsToGiven[Node1][FreeLink] = Node2;
 
-    C = 0;
-    while (C < 6 && ConnectsToGiven[Node2][C] >= 0)
+    FreeLink = 0;
+    while (FreeLink < 6 && ConnectsToGiven[Node2][FreeLink] >= 0)
     {
-        C++;
+        FreeLink++;
     }
-    ConnectsToGiven[Node2][C] = Node1;
+    ConnectsToGiven[Node2][FreeLink] = Node1;
 }
 
 void CPathFind::AddInteriorLinkToExternalNode(Int32 Node, CNodeAddress ExternalNode)
