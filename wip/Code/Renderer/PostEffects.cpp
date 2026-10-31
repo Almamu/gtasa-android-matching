@@ -5,21 +5,26 @@
 //   Fog and DarknessFilter (need Render's size), NightVision (also Radiosity's and SpeedFX's), CCTV and
 //   UnderWaterRipple (also InfraredVision's), InfraredVision (its tail call to SetFilterMainColour)
 //   and SpeedFX (its tail call to ImmediateModeRenderStatesReStore).
-// - Render: 3580 bytes against 3656. Three things left:
-//   1. The colour clamps (PE_CLAMP) are MAX(MIN(x, 255), 0) jump-threaded: x >= 255 branches straight to the second
-//      MIN (a select of x or 255), x <= 0 gives 0. That shape needs the MIN in the condition to survive the first
-//      SimplifyCFG as a branch, i.e. its x arm must not be empty before inlining: an identity inline in that arm
-//      reproduces it exactly, `(((x) < (hi) ? peid(x) : (hi)) > (lo) ? ((x) < (hi) ? (x) : (hi)) : (lo))` with
-//      `static inline float peid(float v) { return v; }` (then 3636 bytes). What the original had there is unknown
-//      (the DWARF has no inlined call at those lines, so it left no instructions).
-//   2. Lines 2711-2716 (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values, after 14
-//      lines with no code, at two tabs like the clamps (lines 2688-2696). No self-assignment, cast, MIN or inline
-//      identity form tried keeps the second stores; they must survive DSE (so the value is only proven equal by GVN).
-//   3. The FindPlayerSpeed().Magnitude() SpeedFX path is a cold block at the end, with the SpeedFX calls sunk into
-//      one call site; ours inlines it.
-//   prefsMultiplier is 1.0f (a constant) for the whole function, and line 2688 reads
+// - Render: 3608 bytes against 3656 (idiff 0.920). The prologue, the colour clamps, the heat-haze chain (2917-2944)
+//   and the water block (2959-3026, rebuilt from its line table and DWARF locals) are the original's code. Left:
+//   1. Lines 2711-2716 (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values, after
+//      the clamps (2689-2696) and a gap with no code, at two tabs; their '=' columns are those of plain `col.red =`
+//      statements. Both the clamp's col2.blue store and 2716's survive in the same final block, so at DSE time they
+//      were in different blocks or something read col2.blue between them. Tried (no extra stores, all 3608 bytes):
+//      self-assignment (EarlyCSE removes it as a writeback right after SROA), `* prefsMultiplier`, `*= ...`,
+//      int/float MIN, MAX, MAX(MIN()), the clamp macro again, the union's col[] array either side, a RwRGBA&
+//      cast; the MAX(MIN()) float forms leave code (3728-3732). The six stores are the missing 24 bytes.
+//   2. SpeedFX (2767-2830): the fFwdSpeed path and the manual-speed else share `vmov r0, s0; blx SpeedFX` (2830,
+//      the fFwdSpeed path's vstr comes before the vmov), and the FindPlayerSpeed().Magnitude() block (2819-2823) is
+//      cold at the end, sharing only the blx. Ours schedules the vmov before the vstr, so the Magnitude path and the
+//      else share the vmov and the block stays inline (~-22 bytes net). The source variants tried (cutscene test
+//      inside or outside `if (pVehicle)`, `&&` order, separate if, the range test as ==3||..||==6) give the same
+//      bytes; the original's SpeedFXManualSpeedForThisFrame body clamps at 0 itself (PostEffects.h:428-430: a
+//      `fSpeed < 0.0f ? 0.0f : fSpeed`-like select at column 12, the store at 430), and 2800:12 is an
+//      `if (... > 1.0f)` MIN at seven tabs, but writing it so changed nothing either.
+//   The DWARF has prefsMultiplier as const 1.0f for the whole function, and line 2688 reads
 //   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
-// - MobileRender: 3208 against 3292; the same clamps and re-stores, otherwise a first draft.
+// - MobileRender: 3268 against 3292 (idiff 0.947); the same clamps and re-stores, otherwise a first draft.
 // - Radiosity: 1748 against 1844 (idiff 0.637), rebuilt from the line table: statement order per line, the
 //   filter-state if/else (5436-5441), two separate strip-mode ifs (5453, 5494), the last render outside the
 //   renderPasses block (5527; the earlier draft skipped it when renderPasses <= 0), TempBufferVerticesStored += 2 per
@@ -67,7 +72,14 @@
 
 #define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / 640.0f * (a))
 #define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
-#define PE_CLAMP(x, lo, hi) ((x) > (hi) ? (hi) : ((x) < (lo) ? (lo) : (x)))
+// FAKEMATCH: the original clamps are MAX(MIN(x, hi), lo) with the MIN in the condition kept as a branch until after
+// inlining (then jump-threaded); peid() is an invented identity inline that reproduces exactly that code (the DWARF
+// can't tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown.
+static inline float peid(float v)
+{
+    return v;
+}
+#define PE_CLAMP(x, lo, hi) (((x) < (hi) ? peid(x) : (hi)) > (lo) ? ((x) < (hi) ? (x) : (hi)) : (lo))
 
 // defined in Globals.cpp
 extern float gfLaRiotsLightMult;
@@ -560,7 +572,7 @@ void CPostEffects::Render()
     static float extraMultiplierLocal = SCREEN_EXTRA_MULT_BASE_CAP;
     static Int32 currentStrength;
     float extraMultiplier;
-    float prefsMultiplier;
+    float prefsMultiplier = 1.0f;
     float multiplier;
 
     if (m_bFog)
@@ -613,13 +625,11 @@ void CPostEffects::Render()
             SCREEN_EXTRA_MULT_BASE_MULT * (1.0f - extraMultiplierLocal / SCREEN_EXTRA_MULT_BASE_CAP) + 1.0f;
     }
 
-    prefsMultiplier = m_colour1Multiplier;
-    multiplier = extraMultiplier * prefsMultiplier;
+    multiplier = m_colour1Multiplier * extraMultiplier;
     col.red = PE_CLAMP(multiplier * col.red, 0.0f, 255.0f);
     col.green = PE_CLAMP(multiplier * col.green, 0.0f, 255.0f);
     col.blue = PE_CLAMP(multiplier * col.blue, 0.0f, 255.0f);
-    prefsMultiplier = m_colour2Multiplier;
-    multiplier = extraMultiplier * prefsMultiplier;
+    multiplier = m_colour2Multiplier * extraMultiplier;
     col2.red = PE_CLAMP(multiplier * col2.red, 0.0f, 255.0f);
     col2.green = PE_CLAMP(multiplier * col2.green, 0.0f, 255.0f);
     col2.blue = PE_CLAMP(multiplier * col2.blue, 0.0f, 255.0f);
@@ -648,27 +658,28 @@ void CPostEffects::Render()
                 Int32 vehicleType = pVehicle->GetVehicleType();
                 if (vehicleType >= 3 && vehicleType <= 6)
                     bUseSpeedFX = false;
-                else
+                else if (vehicleType == 0)
                 {
-                    if (vehicleType == 0)
+                    CAutomobile *pCar = (CAutomobile *)pVehicle;
+                    if ((pVehicle->hFlagsLocal & 0x80000) && pCar->m_fTyreTemp < 0.0f)
                     {
-                        CAutomobile *pCar = (CAutomobile *)pVehicle;
-                        if ((pVehicle->hFlagsLocal & 0x80000) && pCar->m_fTyreTemp < 0.0f)
+                        float fFwdSpeed = DotProduct(pCar->m_vecMoveSpeed, pCar->GetMatrix().GetForward());
+                        if (fFwdSpeed > 0.2f)
                         {
-                            float fFwdSpeed = DotProduct(pCar->m_vecMoveSpeed, pCar->GetMatrix().GetForward());
-                            if (fFwdSpeed > 0.2f)
-                            {
-                                SpeedFXManualSpeedForThisFrame(CMaths::Max(
-                                    CMaths::Min(fFwdSpeed * 2.0f * (pCar->GetGasPedal() + 1.0f), 1.0f), 0.0f));
-                                SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
-                                bUseSpeedFX = false;
-                            }
+                            SpeedFXManualSpeedForThisFrame(
+                                CMaths::Max(CMaths::Min(fFwdSpeed * 2.0f * (pCar->GetGasPedal() + 1.0f), 1.0f), 0.0f));
+                            SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
+                            bUseSpeedFX = false;
                         }
                     }
-                    if (bUseSpeedFX && !CCutsceneMgr::IsCutsceneRunning())
-                        SpeedFX(FindPlayerSpeed(-1).Magnitude());
                 }
             }
+            else
+                bUseSpeedFX = false;
+            if (CCutsceneMgr::IsCutsceneRunning())
+                bUseSpeedFX = false;
+            if (bUseSpeedFX)
+                SpeedFX(FindPlayerSpeed(-1).Magnitude());
         }
         else
             SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
@@ -716,40 +727,74 @@ void CPostEffects::Render()
             CCullZones::PlayerNoRain();
     }
 
-    if (CWeather::HeatHaze > 0.0f || m_bHeatHazeFX || g_fxMan.m_foundHeatHazeInfo ||
+    if (CWeather::HeatHaze > 0.0f || g_fxMan.m_foundHeatHazeInfo || m_bHeatHazeFX ||
         CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
     {
-        if (m_bHeatHazeFX || CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
+        if (m_bHeatHazeFX)
+        {
             HeatHazeFX(1.0f, false);
+        }
+        else if (CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
+        {
+            HeatHazeFX(1.0f, false);
+        }
         else if (CWeather::HeatHaze > 0.0f)
+        {
             HeatHazeFX(CWeather::HeatHazeFXControl, false);
+        }
         else if (g_fxMan.m_foundHeatHazeInfo)
+        {
             HeatHazeFX(1.0f, true);
+        }
     }
 
     static float gfWaterGreen;
+    float fWaterGreenMax = 24.0f;
+
     if (m_waterEnable || CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
     {
-        float fWaterGreenMax = 24.0f;
         float fDarknessMult = 1.0f;
+
         if (m_bWaterDepthDarkness)
         {
-            float fCurrentDepth = CMaths::Min(CWeather::WaterDepth, m_fWaterFullDarknessDepth);
+            float fCurrentDepth = CWeather::WaterDepth;
+            if (fCurrentDepth > m_fWaterFullDarknessDepth)
+                fCurrentDepth = m_fWaterFullDarknessDepth;
+
             fDarknessMult = 1.0f - fCurrentDepth / m_fWaterFullDarknessDepth;
         }
 
         RwRGBA col;
+        float fXoffsetFactor;
+
+        Int32 r = m_waterCol.red;
+        Int32 g = m_waterCol.green;
+        Int32 b = m_waterCol.blue;
+
         Int32 plusR = 184;
-        Int32 plusG = gfWaterGreen + 184.0f;
+        Int32 plusG = 184 + gfWaterGreen;
         Int32 plusB = 184;
-        gfWaterGreen = CMaths::Min(gfWaterGreen + CTimer::GetTimeStep(), fWaterGreenMax);
-        float fXoffsetFactor = gfWaterGreen / fWaterGreenMax;
-        Int32 r = MIN(m_waterCol.red + plusR, 255);
-        Int32 g = MIN(m_waterCol.green + plusG, 255);
-        Int32 b = MIN(m_waterCol.blue + plusB, 255);
-        col.red = fDarknessMult * r;
-        col.green = fDarknessMult * g;
-        col.blue = fDarknessMult * b;
+
+        r += plusR;
+        if (r > 255)
+            r = 255;
+        g += plusG;
+        if (g > 255)
+            g = 255;
+        b += plusB;
+        if (b > 255)
+            b = 255;
+
+        col.red = (float)r * fDarknessMult;
+        col.green = (float)g * fDarknessMult;
+        col.blue = (float)b * fDarknessMult;
+
+        gfWaterGreen += CTimer::GetTimeStep();
+        if (gfWaterGreen > fWaterGreenMax)
+            gfWaterGreen = fWaterGreenMax;
+
+        fXoffsetFactor = gfWaterGreen / fWaterGreenMax;
+
         UnderWaterRipple(col, m_xoffset * fXoffsetFactor * (RsGlobal.screenWidth / 640.0f),
                          m_yoffset * (RsGlobal.screenHeight / 448.0f), m_waterStrength, m_waterSpeed, m_waterFreq);
     }
@@ -818,7 +863,7 @@ void CPostEffects::MobileRender()
     static float extraMultiplierLocal = SCREEN_EXTRA_MULT_BASE_CAP;
     Int32 currentStrength;
     float extraMultiplier;
-    float prefsMultiplier;
+    float prefsMultiplier = 1.0f;
     float multiplier;
 
     CRGBA col(CTimeCycle::GetPostFx1Red(), CTimeCycle::GetPostFx1Green(), CTimeCycle::GetPostFx1Blue(),
@@ -867,13 +912,11 @@ void CPostEffects::MobileRender()
             SCREEN_EXTRA_MULT_BASE_MULT * (1.0f - extraMultiplierLocal / SCREEN_EXTRA_MULT_BASE_CAP) + 1.0f;
     }
 
-    prefsMultiplier = m_colour1Multiplier;
-    multiplier = extraMultiplier * prefsMultiplier;
+    multiplier = m_colour1Multiplier * extraMultiplier;
     col.red = PE_CLAMP(multiplier * col.red, 0.0f, 255.0f);
     col.green = PE_CLAMP(multiplier * col.green, 0.0f, 255.0f);
     col.blue = PE_CLAMP(multiplier * col.blue, 0.0f, 255.0f);
-    prefsMultiplier = m_colour2Multiplier;
-    multiplier = extraMultiplier * prefsMultiplier;
+    multiplier = m_colour2Multiplier * extraMultiplier;
     col2.red = PE_CLAMP(multiplier * col2.red, 0.0f, 255.0f);
     col2.green = PE_CLAMP(multiplier * col2.green, 0.0f, 255.0f);
     col2.blue = PE_CLAMP(multiplier * col2.blue, 0.0f, 255.0f);
