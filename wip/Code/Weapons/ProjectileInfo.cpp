@@ -1,5 +1,5 @@
 // Doesn't match yet (11 of 13 functions match):
-// - AddProjectile is 2392 bytes against the original's 2384. The two switches, the rocket aiming and the collision
+// - AddProjectile is 2388 bytes against the original's 2384 (the DWARF's `physical` local, line 554, took 4). The two switches, the rocket aiming and the collision
 //   sphere setup are decoded; what's left is register allocation (the original keeps the owner in r10 and spills
 //   TimeExpires to the stack; ours keeps TimeExpires in a register) and the original tail-merging the identical
 //   FREEFALL_BOMB and FLARE cases (only the TimeExpires constant differs). Statement orders in those two cases didn't
@@ -326,8 +326,9 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         }
     }
 
-    ms_apProjectile[i]->m_pNOCollisionVehicle = pEntProjOwner;
-    ms_apProjectile[i]->SetUsesCollisionRecords(true);
+    CPhysical *physical = ms_apProjectile[i];
+    physical->m_pNOCollisionVehicle = pEntProjOwner;
+    physical->SetUsesCollisionRecords(true);
 
     if (pEntProjOwner &&
         (pEntProjOwner->GetType() == ENTITY_TYPE_VEHICLE || pEntProjOwner->GetType() == ENTITY_TYPE_PED ||
