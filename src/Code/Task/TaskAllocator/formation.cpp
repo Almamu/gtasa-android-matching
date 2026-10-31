@@ -73,15 +73,14 @@ void CPedList::BuildListFromGroup_NotInCar_NoLeader(CPedGroupMembership *pGroupM
 
 void CPedList::BuildListOfPedsOfPedType(Int32 PedType)
 {
-    Int32 C;
-
     m_nMembers = 0;
 
-    CPedPool &PedPool = CPools::GetPedPool();
-    C = PedPool.GetSize();
-    while (C--)
+    CPedPool &pool = CPools::GetPedPool();
+    CPed *pPed;
+    Int32 i = pool.GetSize();
+    while (i--)
     {
-        CPed *pPed = PedPool.GetSlot(C);
+        pPed = pool.GetSlot(i);
         if (pPed)
         {
             if (pPed->GetPedType() == PedType)
@@ -89,9 +88,9 @@ void CPedList::BuildListOfPedsOfPedType(Int32 PedType)
         }
     }
 
-    for (C = m_nMembers; C < 30; C++)
+    for (i = m_nMembers; i < 30; i++)
     {
-        m_aMembers[C] = NULL;
+        m_aMembers[i] = NULL;
     }
 }
 
