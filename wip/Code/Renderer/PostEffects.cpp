@@ -75,6 +75,7 @@
 // FAKEMATCH: the original clamps are MAX(MIN(x, hi), lo) with the MIN in the condition kept as a branch until after
 // inlining (then jump-threaded); peid() is an invented identity inline that reproduces exactly that code (the DWARF
 // can't tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown.
+// Cleanup: #956.
 static inline float peid(float v)
 {
     return v;
@@ -603,9 +604,9 @@ void CPostEffects::Render()
         col2.blue = 64;
     }
 
-    col.red = col.red * gfLaRiotsLightMult;
-    col.green = col.green * gfLaRiotsLightMult;
-    col.blue = col.blue * gfLaRiotsLightMult;
+    col.red *= gfLaRiotsLightMult;
+    col.green *= gfLaRiotsLightMult;
+    col.blue *= gfLaRiotsLightMult;
 
     extraMultiplier = 1.0f;
     if (FindPlayerPed(-1))
@@ -890,9 +891,9 @@ void CPostEffects::MobileRender()
         col2.blue = 64;
     }
 
-    col.red = col.red * gfLaRiotsLightMult;
-    col.green = col.green * gfLaRiotsLightMult;
-    col.blue = col.blue * gfLaRiotsLightMult;
+    col.red *= gfLaRiotsLightMult;
+    col.green *= gfLaRiotsLightMult;
+    col.blue *= gfLaRiotsLightMult;
 
     extraMultiplier = 1.0f;
     if (FindPlayerPed(-1))
