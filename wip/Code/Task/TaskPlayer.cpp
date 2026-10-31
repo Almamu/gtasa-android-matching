@@ -1,21 +1,10 @@
-// Work in progress: 36 of the 39 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
+// Work in progress: 38 of the 39 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
 // separately); every function of the unit is drafted. Not matching yet:
 // - CTaskSimplePlayerOnFoot::ProcessPlayerWeapon: first draft from the binary (5352 bytes against 5364; idiff 0.45,
 //   mostly registers). Its block structure follows the Hex-Rays output; the line table (lines 184-897) puts the
 //   stealth-kill body (383-412) after the nAttackCombo else-if chain (339-350) and the no-target block (360-372), so
 //   the draft routes it through nAttackCombo == -1 (unconfirmed: the original's marker for it isn't known). The
 //   DWARF's location list for nAttackCombo (line 300) goes const 0, 0xc, 0xb, 2 along the code: a lead.
-// - CTaskSimpleSwim::ProcessControlInput: 2716 bytes against 2712. Only the dive-angle clamp at line 2054 is left:
-//   the original compares MIN(x, hi) with the lower bound (the MIN computed once, used twice); every macro, ternary
-//   and operand order tried compares x (InstCombine folds the outer compare into the inner select). Line 2054 is one
-//   statement at one column (19, a macro). The stick branch's m_fDiveSurfaceSpeed load is hoisted as in the original
-//   with the speed test first in each || (`m_fDiveSurfaceSpeed == 0.0f || vec2DStickVector.y > 0.0f`); the columns
-//   of 2036/2039 don't settle the operand order (unconfirmed).
-// - ProcessEffects: 1440 bytes against 1436. The original's DIVE block keeps the merged AddAudioEvent tail and the
-//   last foot block (2938-2943) branches into it; ours the other way round. The line table puts the DIVE code
-//   (2953-2961) after the BREAST/CRAWL code (2855-2943) and before UNDERWATER (2967-2992), with
-//   `m_playedDiveSplash = false` (2851) and the BREAST/CRAWL test (2855) two tabs deep; the shapes tried with that
-//   order (if/else-if chain, switch, `!= SWIM_DIVE` block) don't flip the merge. Also r5/r6 swapped from there on.
 #include "TaskPlayer.h"
 #include "TaskAttack.h"
 #include "TaskManager.h"
@@ -1542,6 +1531,12 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
 
     switch (m_nSwimState)
     {
+    // An empty case before DIVE: lines 1959-1963 hold no code, and SimplifyCFG's removal of a case that goes to the
+    // default moves the last case group (IDLE/BREAST/CRAWL) into its slot, which puts the UNDERWATER code before it in
+    // instruction selection's order: the literal pool's order. Which state it names is unconfirmed (JUMP or
+    // JUST_ENTERED_WATER give the same code).
+    case SWIM_JUMP:
+        break;
     case SWIM_DIVE:
         if (m_fDiveSurfaceSpeed > 0.0f)
             m_fDiveSurfaceSpeed = 0.0f;
@@ -1751,14 +1746,14 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
     }
     }
 
-    float fReturnRate = 0.92f;
+    float fReturnRate = 0.95f;
 
     if (m_fRollAngle > 0.01f || m_fRollAngle < -0.01f)
         m_fRollAngle *= CMaths::Pow(0.95f, CTimer::GetTimeStep());
     else
         m_fRollAngle = 0.0f;
 
-    if (m_nSwimState != SWIM_CRAWL && m_nSwimState != SWIM_UNDERWATER)
+    if (m_nSwimState != SWIM_UNDERWATER && m_nSwimState != SWIM_CRAWL)
     {
         if (m_fDiveAngle > 0.01f || m_fDiveAngle < -0.01f)
             m_fDiveAngle *= CMaths::Pow(0.95f, CTimer::GetTimeStep());
@@ -1766,7 +1761,12 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
             m_fDiveAngle = 0.0f;
     }
 
-    if (m_nSwimState == SWIM_JUMP || m_nSwimState == SWIM_DIVE)
+    // fReturnRate's location list is const 0.95 from here to the Pow (the else's assignment keeps the dive clamp's
+    // first InstCombine from folding its compare: one more block reachable from it, see
+    // docs/symptoms/clamp-compare-folded-when-few-blocks-follow.md)
+    if (m_nSwimState != SWIM_JUMP && m_nSwimState != SWIM_DIVE)
+        fReturnRate = 0.92f;
+    else
         fReturnRate = 0.95f;
 
     if (m_fRollTorso > 0.01f || m_fRollTorso < -0.01f || m_fPitchTorso > 0.01f || m_fPitchTorso < -0.01f)
@@ -1894,29 +1894,41 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
                 {
                     FxSystem_c *fxSysPtr = g_fxMan.CreateFxSystem("water_swim", pRHandPos, NULL, false);
                     if (fxSysPtr)
+                    {
                         fxSysPtr->PlayAndKill();
-                    pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+
+                        pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+                    }
                 }
                 if (CMaths::Abs(pLHandPos->z - pedZ) < 0.05f)
                 {
                     FxSystem_c *fxSysPtr = g_fxMan.CreateFxSystem("water_swim", pLHandPos, NULL, false);
                     if (fxSysPtr)
+                    {
                         fxSysPtr->PlayAndKill();
-                    pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+
+                        pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+                    }
                 }
                 if (CMaths::Abs(pRFootPos->z - pedZ) < 0.05f)
                 {
                     FxSystem_c *fxSysPtr = g_fxMan.CreateFxSystem("water_swim", pRFootPos, NULL, false);
                     if (fxSysPtr)
+                    {
                         fxSysPtr->PlayAndKill();
-                    pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+
+                        pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+                    }
                 }
                 if (CMaths::Abs(pLFootPos->z - pedZ) < 0.05f)
                 {
                     FxSystem_c *fxSysPtr = g_fxMan.CreateFxSystem("water_swim", pLFootPos, NULL, false);
                     if (fxSysPtr)
+                    {
                         fxSysPtr->PlayAndKill();
-                    pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+
+                        pPed->m_PedAudioEntity.AddAudioEvent(74, 0.0f, 1.0f, NULL, 0, 0, 0);
+                    }
                 }
             }
         }
