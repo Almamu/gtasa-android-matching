@@ -33,7 +33,7 @@ inline float CColTriangle::CalculateLighting(uint8 light, float Scale)
     float fDay = day * Scale / 15.0f;
     float fNight = night * Scale / 15.0f;
     float dnBalance = cbrGetDayNightBalanceParam();
-    return dnBalance * fNight + (1.0f - dnBalance) * fDay;
+    return fDay * (1.0f - dnBalance) + fNight * dnBalance;
 }
 
 class CColTrianglePlane
