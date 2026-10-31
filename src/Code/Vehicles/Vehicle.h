@@ -561,15 +561,15 @@ public:
     void SetMatrixForOrientation(float Orientation)
     {
         CMatrix &mat = GetMatrix();
-        mat.xz = 0.0f;
-        mat.yz = 0.0f;
-        mat.zx = 0.0f;
-        mat.zy = 0.0f;
-        mat.zz = 1.0f;
-        mat.yx = -CMaths::Cos(Orientation);
         mat.xx = CMaths::Sin(Orientation);
+        mat.yx = -CMaths::Cos(Orientation);
+        mat.zx = 0.0f;
         mat.xy = CMaths::Cos(Orientation);
         mat.yy = CMaths::Sin(Orientation);
+        mat.zy = 0.0f;
+        mat.xz = 0.0f;
+        mat.yz = 0.0f;
+        mat.zz = 1.0f;
     }
 protected:
     bool8 CustomCarPlate_TextureCreate(CVehicleModelInfo *pModelInfo);
