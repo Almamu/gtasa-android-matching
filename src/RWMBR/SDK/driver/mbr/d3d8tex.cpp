@@ -75,8 +75,9 @@ RwInt32 _rwD3D8FindCorrectRasterFormat(RwRasterType type, RwInt32 flags)
                     break;
 
                 case rwRASTERFORMATLUM8:
-                    // FAKEMATCH (#510): clearing LUM8 before setting 888 is a no-op; written so the LUM8 and 888 compares
-                    // aren't folded into one masked compare, and in this case order so they come out 0x400 first
+                    // two case bodies that only become the same after InstCombine (the original's shared orr is at line
+                    // 0, BranchFolding's merge of two copies); with the same body SimplifyCFG would merge the cases into
+                    // one masked compare
                     format &= ~rwRASTERFORMATLUM8;
                     format |= rwRASTERFORMAT888;
                     break;

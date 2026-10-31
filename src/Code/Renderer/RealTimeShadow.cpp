@@ -781,21 +781,26 @@ CShadowCamera *CRealTimeShadow::GetShadowCamera()
 
 RwTexture *CRealTimeShadow::Update()
 {
-    // FAKEMATCH: the same body in both branches gives the original's two compares (== 2, then == 1), where one
-    // `rpATOMIC || rpCLUMP` test becomes a range check; the DWARF has a single block (pAtomic, frame, matrix)
-    if (m_rpObjectType == rpCLUMP)
+    // a switch (the line table has its load at `switch(`'s column) with the same body in both cases, merged by the
+    // compiler (the merged call is at line 0)
+    switch (m_rpObjectType)
+    {
+    case rpCLUMP:
     {
         RpAtomic *pAtomic = (RpAtomic *)m_pPhysical->GetRwObject();
         RwFrame *frame = RpAtomicGetFrame(pAtomic);
         RwMatrix *matrix = RwFrameGetMatrix(frame);
         RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center, &m_ClumpBoundingSphere.center, 1, matrix);
     }
-    else if (m_rpObjectType == rpATOMIC)
+    break;
+    case rpATOMIC:
     {
         RpAtomic *pAtomic = (RpAtomic *)m_pPhysical->GetRwObject();
         RwFrame *frame = RpAtomicGetFrame(pAtomic);
         RwMatrix *matrix = RwFrameGetMatrix(frame);
         RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center, &m_ClumpBoundingSphere.center, 1, matrix);
+    }
+    break;
     }
 
     CPed *playerPed = NULL;

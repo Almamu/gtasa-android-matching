@@ -163,12 +163,10 @@ static void CameraBuildPerspClipPlanes(RwCamera *camera)
 
 static RwCamera *CameraBuildPerspViewMatrix(RwCamera *camera)
 {
-    // FAKEMATCH: the DWARF has no viewMatrix local here (only cameraLTM, scale and vVector), but only taking the
-    // matrix's address first lets CameraSync hoist it above the projection test, as the original does; #480
-    RwMatrix *viewMatrix = &camera->viewMatrix;
-    RwMatrix *cameraLTM = RwFrameGetLTMMacro(RwCameraGetFrame(camera));
     RwReal scale;
     RwV3d vVector;
+    const RwMatrix *cameraLTM = RwFrameGetLTMMacro(RwCameraGetFrame(camera));
+    RwMatrix *viewMatrix = &camera->viewMatrix;
 
     scale = camera->recipViewWindow.x * -0.5f;
     RwV3dScale(&vVector, &cameraLTM->right, scale);
@@ -291,12 +289,10 @@ static void CameraBuildParallelClipPlanes(RwCamera *camera)
 
 static RwCamera *CameraBuildParallelViewMatrix(RwCamera *camera)
 {
-    // FAKEMATCH: the DWARF has no viewMatrix local here (only cameraLTM, scale and vVector), but only taking the
-    // matrix's address first lets CameraSync hoist it above the projection test, as the original does; #480
-    RwMatrix *viewMatrix = &camera->viewMatrix;
-    RwMatrix *cameraLTM = RwFrameGetLTMMacro(RwCameraGetFrame(camera));
     RwReal scale;
     RwV3d vVector;
+    const RwMatrix *cameraLTM = RwFrameGetLTMMacro(RwCameraGetFrame(camera));
+    RwMatrix *viewMatrix = &camera->viewMatrix;
 
     scale = camera->recipViewWindow.x * -0.5f;
     RwV3dScale(&vVector, &cameraLTM->right, scale);
