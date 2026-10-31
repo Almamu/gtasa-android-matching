@@ -6,7 +6,7 @@
 // PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene...). Left:
 // - Size differences: RemoveModel (one callee-saved register fewer), GetNextFileOnCd, RequestModelStream,
 //   ConvertBufferToObject (the original places the COL/IPL/... branches right after the anim-block test),
-//   StreamOneNewCar, StreamZoneModels and StreamZoneModels_Gangs (first drafts; _Gangs vectorises its car-group
+//   StreamOneNewCar (8 bytes: the taxi tests' last call is compared with 1 in the original), StreamZoneModels and StreamZoneModels_Gangs (first drafts; _Gangs vectorises its car-group
 //   search in the original), DeleteLeastUsedEntityRwObject.
 // - Same size: ProcessLoadingChannel (the error branch stores `error` before `status` in the original, but the line
 //   table has the status store first, and writing it first lets the IDLE/ERROR stores merge),
@@ -1416,8 +1416,8 @@ void CStreaming::RequestModelStream(int32 ch)
             int32 animIndex = pModelInfo->GetAnimFileIndex();
             if (animIndex != -1)
             {
-                int32 status = ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus();
-                if (status != STREAMING_LOADED && status != STREAMING_READING)
+                if (ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus() != STREAMING_LOADED &&
+                    ms_aInfoForModel[animIndex + RESOURCE_ID_IFP].GetStatus() != STREAMING_READING)
                     break;
             }
         }
@@ -3232,51 +3232,51 @@ void CStreaming::StreamOneNewCar()
         MI = CCarCtrl::ChooseCarModelToLoad(33);
     else
     {
-        if (m_bBoatsNeeded &&
-            (CPopulation::m_LoadedBoats.CountMembers() < 2 ||
-             (CPopulation::m_LoadedBoats.CountMembers() <= 2 && (CGeneral::GetRandomNumber() & 7) == 3)))
+        MI = -1;
+        if (m_bBoatsNeeded)
         {
-            // car group 29: the boats (unnamed)
-            MI = CCarCtrl::ChooseCarModelToLoad(29);
-            if (MI >= 0)
+            if (CPopulation::m_LoadedBoats.CountMembers() < 2 ||
+                (CPopulation::m_LoadedBoats.CountMembers() <= 2 && (CGeneral::GetRandomNumber() & 7) == 3))
             {
-                RequestModel(MI, STREAMING_KEEP_IN_MEMORY);
-                CPopulation::LoadSpecificDriverModelsForCar(MI);
-                return;
+                // car group 29: the boats (unnamed)
+                MI = CCarCtrl::ChooseCarModelToLoad(29);
             }
         }
 
-        static UInt32 LastLoadedTaxi;
-        Int32 TaxiToLoad = -1;
-
-        // the taxis (models 420 and 438, unnamed)
-        if (!HasModelLoaded(420) && !HasModelLoaded(438))
+        if (MI < 0)
         {
-            if (LastLoadedTaxi == 420)
+            static UInt32 LastLoadedTaxi;
+            Int32 TaxiToLoad = -1;
+
+            // the taxis (models 420 and 438, unnamed)
+            if (!HasModelLoaded(420) && !HasModelLoaded(438))
             {
-                if (IsCarModelNeededInCurrentZone(438))
-                    TaxiToLoad = 438;
-                else if (IsCarModelNeededInCurrentZone(420))
-                    TaxiToLoad = 420;
+                if (LastLoadedTaxi == 420)
+                {
+                    if (IsCarModelNeededInCurrentZone(438))
+                        TaxiToLoad = 438;
+                    else if (IsCarModelNeededInCurrentZone(420))
+                        TaxiToLoad = 420;
+                }
+                else
+                {
+                    if (IsCarModelNeededInCurrentZone(420))
+                        TaxiToLoad = 420;
+                    else if (IsCarModelNeededInCurrentZone(438))
+                        TaxiToLoad = 438;
+                }
+            }
+
+            if (TaxiToLoad == -1)
+            {
+                Int32 Group = CPopCycle::PickARandomGroupOfOtherPeds();
+                MI = CCarCtrl::ChooseCarModelToLoad(Group);
             }
             else
             {
-                if (IsCarModelNeededInCurrentZone(420))
-                    TaxiToLoad = 420;
-                else if (IsCarModelNeededInCurrentZone(438))
-                    TaxiToLoad = 438;
+                LastLoadedTaxi = TaxiToLoad;
+                MI = TaxiToLoad;
             }
-        }
-
-        if (TaxiToLoad == -1)
-        {
-            Int32 Group = CPopCycle::PickARandomGroupOfOtherPeds();
-            MI = CCarCtrl::ChooseCarModelToLoad(Group);
-        }
-        else
-        {
-            LastLoadedTaxi = TaxiToLoad;
-            MI = TaxiToLoad;
         }
     }
 
