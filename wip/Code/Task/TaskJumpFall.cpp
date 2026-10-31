@@ -1,8 +1,7 @@
-// Draft: every function of the unit is drafted; funcdiff counts 195 of its 206 compiled functions as matching. Left:
+// Draft: every function of the unit is drafted; funcdiff counts 196 of its 206 compiled functions as matching. Left:
 // - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessFall (the else-if block at
 //   source lines 443-447 is tail-duplicated differently; its columns suggest deeper nesting than the draft's),
-//   CTaskComplexInAirAndLand::ControlSubTask (ours returns a constant 0 on the null-subtask path where the original
-//   returns the loaded pointer) and CreateNextSubTask (a register swap in the move blend ratio compare),
+//   CTaskComplexInAirAndLand::CreateNextSubTask (a register swap in the move blend ratio compare),
 //   CTaskSimpleInAir::ProcessPed (same size, block layout), CTaskComplexStuckInAir::ControlSubTask (the inlined
 //   CTaskComplexJump constructor's stores are scheduled in another order; the constructor's line table confirms both
 //   members are in its init list), CTaskSimpleJump::StartLaunchAnim (one load scheduled earlier) and Launch (the jump
@@ -790,7 +789,7 @@ CTask *CTaskComplexInAirAndLand::ControlSubTask(CPed *pPed)
 {
     CTask *pNewSubtask = m_pSubTask;
 
-    if (pNewSubtask && !m_bIsFallingToDeath && pNewSubtask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
+    if (!m_bIsFallingToDeath && pNewSubtask && pNewSubtask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
     {
         CTaskSimpleInAir *pTaskInAir = (CTaskSimpleInAir *)m_pSubTask;
         if (!m_bDisableClimb && pTaskInAir->HasPedFoundEdge())
