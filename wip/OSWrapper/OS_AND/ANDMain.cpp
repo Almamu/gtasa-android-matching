@@ -142,10 +142,32 @@ bool ProcessEvents(bool hasInput)
             AND_KeyboardEvent(ev.m_data.m_key.m_action == NV_KEYACTION_DOWN, ev.m_data.m_key.m_code,
                               ev.m_data.m_key.metaState, false);
             break;
-        // FAKEMATCH: the line table puts this case after NV_EVENT_ACCEL (lines 219-275, after 210); here, the
-        // literal pool (the hoisted windowSize GOT load) only comes out in the original's order with it second or
-        // third. In line order, tried without success: NV_EVENT_QUIT and default at every position, an if/else-if
-        // chain instead of the switch, the swap condition as one if or with !x/(int) casts, a loop for lastX/lastY
+        // empty cases (the line table has a few lines more between KEY and RESUME than they need): SimplifyCFG drops
+        // them and moves the last cases (LOMEM, then MULTITOUCH) into their slots, which gives the literal pool (the
+        // hoisted windowSize GOT load) the original's order; unconfirmed which values (CHAR and TOUCH are the
+        // unhandled ones) and where QUIT, which leaves no line, goes (anywhere before MULTITOUCH matches)
+        case NV_EVENT_CHAR:
+        case NV_EVENT_TOUCH:
+            break;
+        case NV_EVENT_QUIT:
+            return true;
+        case NV_EVENT_RESUME:
+            if (IsAndroidPaused)
+            {
+                initGraphics();
+                OS_ApplicationEvent(OSET_Resume, NULL);
+                IsAndroidPaused = 0;
+            }
+            break;
+        case NV_EVENT_PAUSE:
+            if (!IsAndroidPaused)
+                OS_ApplicationEvent(OSET_Pause, NULL);
+            IsAndroidPaused = 1;
+            WasAndroidPaused = 1;
+            break;
+        case NV_EVENT_ACCEL:
+            AND_GamepadUpdateAccelerometer(ev.m_data.m_accel.m_x, ev.m_data.m_accel.m_y, ev.m_data.m_accel.m_z);
+            break;
         case NV_EVENT_MULTITOUCH:
         {
             int pAction[2];
@@ -211,25 +233,6 @@ bool ProcessEvents(bool hasInput)
             lastY[1] = y[1];
             break;
         }
-        case NV_EVENT_RESUME:
-            if (IsAndroidPaused)
-            {
-                initGraphics();
-                OS_ApplicationEvent(OSET_Resume, NULL);
-                IsAndroidPaused = 0;
-            }
-            break;
-        case NV_EVENT_PAUSE:
-            if (!IsAndroidPaused)
-                OS_ApplicationEvent(OSET_Pause, NULL);
-            IsAndroidPaused = 1;
-            WasAndroidPaused = 1;
-            break;
-        case NV_EVENT_ACCEL:
-            AND_GamepadUpdateAccelerometer(ev.m_data.m_accel.m_x, ev.m_data.m_accel.m_y, ev.m_data.m_accel.m_z);
-            break;
-        case NV_EVENT_QUIT:
-            return true;
         case NV_EVENT_LOMEM:
             OS_ApplicationEvent(OSET_LowMemory, NULL);
             break;

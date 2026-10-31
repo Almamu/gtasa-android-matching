@@ -19,7 +19,7 @@
 //   otherwise identical, waiting for the codegen differences below (the helpers have the original's sizes now).
 // - Codegen left: NvFOpen (where the ReadApkAsZip load sits), OS_ConvertUTF16toUTF8 (the 3-byte case's middle byte
 //   isn't narrowed to 8 bits) and nvGetSystemCapabilities (two counters swap registers).
-// - FAKEMATCH: ProcessEvents' case order (ANDMain.cpp) and TouchSense::run's loop (TouchSenseImm.cpp).
+// - FAKEMATCH: TouchSense::run's loop (TouchSenseImm.cpp).
 #include "../../OSWrapper/OS_AND/ANDDebug.cpp"
 #include "../../OSWrapper/OS_AND/ANDFile.cpp"
 #include "../../OSWrapper/OS_AND/ANDGamepad.cpp"
