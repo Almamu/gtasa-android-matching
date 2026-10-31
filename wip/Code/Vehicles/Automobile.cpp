@@ -1,14 +1,9 @@
-// Doesn't match yet. Of the unit's 133 functions (its own plus the header inlines and weak copies it emits), 130
-// match; with an MSVC-CRT-style qsort loaded into clang (experiments/host-qsort/msqsort.c) all 133 do, and the whole
-// library then builds identical with this unit in src/ (checked 2026-10-30). The Windows NDK's clang.exe under wine
-// (experiments/wine-clang/, the original's host compiler) matches all 133 too (2026-10-31):
-// - UpdateWheelMatrix is 2112 vs 2064 bytes: the source is believed right; the difference is the order in which
-//   instcombine's PHI slicing sorts records (LLVM's array_pod_sort is the host's qsort, unstable on the original's
-//   Windows host), which changes a use-list order and what jump threading leaves (see its TODO and
-//   docs/symptoms/host-qsort-order-changes-phi-uses.md).
-// - NitrousControl and SetupDamageAfterLoad differ only in the offset of a tail call to a function of this unit,
-//   which follows from UpdateWheelMatrix's size.
-// Several shapes are FAKEMATCH (see each comment).
+// Ready for src/: all 133 functions match with the original's compiler, the Windows NDK's clang.exe (tools/cc.sh
+// since 2026-10-31), and the library builds identical with this unit in src/. It waits here until that toolchain
+// is on main, whose tools CI compiles pull requests with (branch automobile-from-source). The Linux
+// ndk-clang (GTASA_CLANG=linux) gets UpdateWheelMatrix 48 bytes longer, and so the offsets of NitrousControl's and
+// SetupDamageAfterLoad's tail calls: the host's qsort decides it (see UpdateWheelMatrix's comment and
+// docs/symptoms/host-qsort-order-changes-phi-uses.md). Several shapes are FAKEMATCH (see each comment).
 #include "Automobile.h"
 #include "Bike.h"
 #include "Boat.h"
@@ -4259,16 +4254,16 @@ static TweakFloat PLAYERCAR_WHEELTILT_MULT = -1.0f;
 static TweakFloat PLAYERCAR_WHEELSTEER_MULT = 0.6f;
 static TweakFloat KART_WHEEL_WIDTH_MULT = 3.0f;
 
-// TODO: 2112 vs 2064 bytes, ratio 0.836, with the toolchain as it is; the source is right: it matches byte for byte
-// (2064/2064) when clang runs with an MSVC-CRT-style qsort (LD_PRELOAD of a shared library with the CRT's qsort.c:
-// selection "shortsort" up to 8 elements, median-of-three quicksort above). The original was compiled on Windows
-// (DW_AT_comp_dir "C:\Projects\GTASANew\Code\AndNSight"), where LLVM's array_pod_sort (a plain qsort) isn't stable;
-// glibc's qsort is a stable mergesort. Only 16-byte elements matter here (preloading the MSVC sort for that width
-// alone also matches): instcombine's SliceUpIllegalIntegerPHI sorts its PHIUsageRecords {PHIId, Shift, Inst}
-// (equal keys for all the users of one bool PHI) and replaces the truncs in that order, which sets the use-list
-// order of the new i1 PHI of bFrontWheel, and so the order jump threading's SSAUpdater rewrites its uses in
-// (shortsort moves the first record to the end). Old analysis, from before that was known: after the wheel-width
-// chain (HF_WHEEL_*) ours keeps
+// Matches with clang.exe, the original's compiler (tools/cc.sh); with the Linux ndk-clang it's 2112 bytes of the
+// original's 2064 (ratio 0.836). The source is right: the difference is the host's qsort. The original was
+// compiled on Windows (DW_AT_comp_dir "C:\Projects\GTASANew\Code\AndNSight"), where LLVM's array_pod_sort (a plain
+// qsort) isn't stable; glibc's qsort is a stable mergesort (an MSVC-CRT-style qsort preloaded into ndk-clang also
+// matches: selection "shortsort" up to 8 elements, median-of-three quicksort above). Only 16-byte elements matter
+// here (preloading the MSVC sort for that width alone also matches): instcombine's SliceUpIllegalIntegerPHI sorts its
+// PHIUsageRecords {PHIId, Shift, Inst} (equal keys for all the users of one bool PHI) and replaces the truncs in that
+// order, which sets the use-list order of the new i1 PHI of bFrontWheel, and so the order jump threading's
+// SSAUpdater rewrites its uses in (shortsort moves the first record to the end). Old analysis (ndk-clang), from
+// before that was known: after the wheel-width chain (HF_WHEEL_*) ours keeps
 // bFrontWheel in a register as a PHI with constants (the original reloads its spill slot [sp, #0x18] at every use),
 // so the chain's tails (the 0.65/0.8/1.1 multiplies) don't merge as in the original. Mechanism (from
 // -print-after-all): the first jump threading threads the switch's merge block (the cases where fAckermanSteer

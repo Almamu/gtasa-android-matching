@@ -14,6 +14,10 @@ in
     # original toolchain: Android clang 5.0.300080 (NDK r15c)
     ndkClang
     ndkClangxx
+    # tools/cc.sh runs the original compiler, the Windows NDK r15c clang.exe, under wine (64-bit, the minimal build); flock
+    # serialises the creation of its prefix
+    wine64Packages.minimal
+    util-linux
 
     # archive / file inspection
     unzip
