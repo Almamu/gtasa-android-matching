@@ -1,15 +1,13 @@
-// Not matching yet: 377 of the 383 functions in the compiled draft match (the whole unit is drafted, function
+// Not matching yet: 378 of the 383 functions in the compiled draft match (the whole unit is drafted, function
 // order and statics as in the original). Different size: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
 // register allocation round the route loops; its optimised IR emitted as text and compiled with
 // -disable-llvm-passes now gives 568, not 572). Same size, own differences:
 // CTaskComplexWanderStandard::LookForChatPartners (one zero set later), CTaskComplexFollowPatrolRoute::
 // CreateFirstSubTask (this/pointer registers swapped round the first loop: only the in-memory use-list order of the
-// loop counter differs, its optimised IR emitted as text and compiled with -disable-llvm-passes matches; the
-// frontend's IR through the whole pipeline doesn't, so a pass creates the uses in another order),
-// CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares; the DWARF's pNextSubTask with a call per
-// case gives 136 bytes). Each has a TODO note. CTaskComplexFollowNodeRouteShooting's ControlSubTask and
-// CreateFirstSubTask only differ in their branches to functions of this unit (CreateFirstSubTask above is 8 bytes
-// long).
+// loop counter differs, see its TODO: LoopRotate reverses the counter's uses, so the add the frontend created first
+// ends up first in the list, where the original has a y or z GEP of Get(i0)). Each has a TODO note.
+// CTaskComplexFollowNodeRouteShooting's ControlSubTask and CreateFirstSubTask only differ in their branches to
+// functions of this unit (CreateFirstSubTask above is 8 bytes long).
 #include "TaskGoTo.h"
 #include "TaskBasic.h"
 #include "TaskCar.h"
@@ -3522,7 +3520,13 @@ CTask *CTaskComplexFollowPatrolRoute::CreateNextSubTask(CPed *pPed)
     }
 }
 
-// TODO: same size, registers swapped round the first loop (see the first comment). The DWARF's block round the locals
+// TODO: same size, registers swapped round the first loop (see the first comment). Which uses order matters, from
+// the final IR's `uselistorder` directive for the counter %i.0188 (all 24 orders compiled with -disable-llvm-passes):
+// it matches whenever the newest use (the list's head) is the y or z GEP of Get(i0), not the x GEP or the i + 1 add.
+// `-opt-bisect-limit` with -emit-llvm-uselists shows instcombine (after inlining) leaving [x, z, y GEPs, add, cmp]
+// and the first loop's rotation rewriting each use to the new phi in that order, which reverses it to [add, y, z,
+// x]: the add, the oldest use since the frontend, comes out first. A source shape where a y/z GEP's use is older
+// than the add's (or is recreated after rotation) isn't found yet. The DWARF's block round the locals
 // (6400-6467) and the `for` at column 3 put everything after the empty-route test in an else; i1's compare and select
 // have no line (indvars' remainder elimination), so it's (i0 + 1) % N as in CTaskComplexFollowPointRoute
 CTask *CTaskComplexFollowPatrolRoute::CreateFirstSubTask(CPed *pPed)
