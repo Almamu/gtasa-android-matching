@@ -44,21 +44,23 @@ void CQuaternion::Set(const RwMatrix &mat)
 
 void CQuaternion::Set(float ax, float ay, float az)
 {
-    // FAKEMATCH: statement order found with tools/permuter.py (w first, crsp late); likely Shoemake's Eul_ToQuat shape
-    float cr = CMaths::Cos(ax * 0.5f);
-    float cp = CMaths::Cos(ay * 0.5f);
-    float cy = CMaths::Cos(az * 0.5f);
-    float sr = CMaths::Sin(ax * 0.5f);
-    float sp = CMaths::Sin(ay * 0.5f);
-    float sy = CMaths::Sin(az * 0.5f);
-    float srsp = sr * sp;
-    float crcp = cr * cp;
-    float cpsr = cp * sr;
-    w = cy * crcp + sy * srsp;
-    x = crcp * sy - cy * srsp;
-    float crsp = cr * sp;
-    y = cy * cpsr + sy * crsp;
-    z = cy * crsp - cpsr * sy;
+    float cx = CMaths::Cos(ax * 0.5f);
+    float cy = CMaths::Cos(ay * 0.5f);
+    float cz = CMaths::Cos(az * 0.5f);
+
+    float sx = CMaths::Sin(ax * 0.5f);
+    float sy = CMaths::Sin(ay * 0.5f);
+    float sz = CMaths::Sin(az * 0.5f);
+
+    float cxcy = cx * cy;
+    float sxsy = sx * sy;
+    float sxcy = sx * cy;
+    float cxsy = cx * sy;
+
+    w = cz * cxcy + sz * sxsy;
+    x = cxcy * sz - cz * sxsy;
+    y = cz * sxcy + sz * cxsy;
+    z = cz * cxsy - sxcy * sz;
 }
 
 void CQuaternion::Set(RwV3d *pVec, float fRotation)

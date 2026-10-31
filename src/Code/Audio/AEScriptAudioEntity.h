@@ -36,9 +36,14 @@ class CAEScriptAudioEntity : public CAEAudioEntity
     CAEDoorAudioEntity m_DoorAudioEntity;
     CAEExplosionAudioEntity m_ExplosionAudioEntity;
 public:
-    // FAKEMATCH: the statement order is the one that gives the original's store order in _GLOBAL__sub_I; the DWARF
-    // puts these on AEScriptAudioEntity.h lines 65 (mesh gate, mini game time, crane volume), 66 (the two flags) and
-    // 67 (crane frequency, envelope phase, crane)
+    // FAKEMATCH (#442): the statement order is the one that gives the original's store order in _GLOBAL__sub_I; the
+    // DWARF puts these on AEScriptAudioEntity.h lines 65 (mesh gate, mini game time, crane volume), 66 (the two flags)
+    // and 67 (crane frequency, envelope phase, crane)
+    // Ruled out (2026-10-31): all 180 orders that keep that line grouping (each line's statements in every order, the
+    // flags chained either way or as two statements); every one differs only by the m_pCrane store, which comes out
+    // after the second strd instead of between the mesh gate and the flags. These stores all go to one object (the
+    // AudioEngine global), so the DAG unchains them (docs/symptoms/store-order-from-unchained-stores.md) and their
+    // order is the scheduler's: look for a difference in the stores before them (the other members' constructors)
     CAEScriptAudioEntity()
     {
         m_nMeshGateTriggerCount = 0;

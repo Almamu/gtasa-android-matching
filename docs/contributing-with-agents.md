@@ -31,8 +31,9 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
     ([symptoms/int8-switch-loaded-with-ldrb.md](symptoms/int8-switch-loaded-with-ldrb.md),
     [symptoms/bool-member-not-equal-true-tests-cmp-1.md](symptoms/bool-member-not-equal-true-tests-cmp-1.md));
     [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes) has the related rows.
-  - **Statement and store order** (an order the line table contradicts): #205, #207, #217, #442, #530, #551, #562,
-    #576.
+  - **Statement and store order** (an order the line table contradicts; see
+    [symptoms/store-order-from-unchained-stores.md](symptoms/store-order-from-unchained-stores.md) and
+    `tools/storeruns.py`): #442, #530, #576.
   - **Case order** (a `case` moved for the literal pool): #233, #242, #460, #564, #568.
   - **Declaration order** (locals against the DWARF's lines; usually mem2reg's processing order, see
     [symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md) and `tools/m2rorder.py`): #706, #802, #804, #809.

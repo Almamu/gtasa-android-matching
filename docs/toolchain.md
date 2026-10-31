@@ -89,6 +89,14 @@ Nor are the FAKEMATCHed declaration orders: none of the seven tested (#532, #706
 #812, #814) matched with the DWARF's order and the preload. Those come from mem2reg's processing order, which is
 deterministic ([symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md)).
 
+Store order is deterministic too (LLVM 5's source, checked with test functions on 2026-10-31): the DAG combiner
+re-chains a run of stores to one base past each other (`findBetterNeighborChains`), the first store of the run keeps
+its chain, and the bottom-up scheduler then emits a run of equal-priority stores with its first two swapped (and
+again every 19 stores, where `GatherAllAliases` gives up after 18 nodes); MemCpyOpt makes a `memset` of 4 or more
+same-byte stores, placed after the last one it scanned and with the second one's line
+([symptoms/store-order-from-unchained-stores.md](symptoms/store-order-from-unchained-stores.md),
+`tools/storeruns.py`). It's the "two stores to different members often come out in the reverse order" rule.
+
 ## The PC version's compiler (phase 2)
 
 The PC version 1.0 executable was built with **Visual Studio .NET 2002 RTM**, with no service pack
