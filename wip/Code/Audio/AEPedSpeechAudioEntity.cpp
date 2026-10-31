@@ -396,11 +396,8 @@ void CAEPedSpeechAudioEntity::Reset()
 
 Bool8 CAEPedSpeechAudioEntity::ReservePedConversationSpeechSlots()
 {
-    // FAKEMATCH (#532): i declared first (the DWARF has FirstFreeSlot, SecondFreeSlot, i); in the DWARF's order the two
-    // slots get each other's registers
     Int16 i;
-    Int16 FirstFreeSlot = -1;
-    Int16 SecondFreeSlot = -1;
+    Int16 FirstFreeSlot = -1, SecondFreeSlot = -1;
 
     for (i = 0; i < 5; i++)
     {

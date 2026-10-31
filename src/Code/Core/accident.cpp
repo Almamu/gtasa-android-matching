@@ -76,11 +76,9 @@ CAccident *CAccidentManager::GetNearestFreeAccident(const CVector &vPos, bool bC
 CAccident *CAccidentManager::GetNearestFreeAccidentExceptThisOne(const CVector &vPos, CAccident *exclude,
                                                                  bool bCorpseMustHaveHead)
 {
-    // FAKEMATCH: the DWARF lists the locals as i, fMinDistSquared, pNearestAccident, but that order zeroes i and
-    // pNearestAccident into each other's registers
     CAccident *pNearestAccident = NULL;
-    int i = 0;
     float fMinDistSquared = FLT_MAX;
+    int i = 0;
     while (i < 16)
     {
         CAccident *accident = &m_accidents[i];

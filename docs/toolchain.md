@@ -35,6 +35,12 @@ pool): eight of them, put back in line order, built the same with and without th
 `RpGeometry2dEffectStreamRead`, `CPhoneInfo::Update`, `ProcessEvents`). Their cause is in the source: empty case
 labels that SimplifyCFG removes ([symptoms](symptoms/case-out-of-line-order-needs-an-empty-label.md)).
 
+The Windows NDK r15c's `toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe` imports `qsort` from `msvcrt.dll`
+(its import table; checked 2026-10-30), so the host sort is msvcrt's; running it under wine is still to do. The
+preload doesn't explain the FAKEMATCHed declaration orders: none of the seven tested (#532, #706, #802, #804, #809,
+#812, #814) matched with the DWARF's order and the preload. Those come from mem2reg's processing order, which is
+deterministic ([symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md)).
+
 ## The PC version's compiler (phase 2)
 
 The PC version 1.0 executable was built with **Visual Studio .NET 2002 RTM**, with no service pack

@@ -134,12 +134,10 @@ void CPhoneInfo::Shutdown()
 
 int32 CPhoneInfo::FindNearestFreePhone(CVector *vecPos)
 {
-    // FAKEMATCH: the DWARF lists the locals as nNearestPhoneIndex, fNearest, i, fDistance (lines 179/180); only this
-    // order puts the two selects in the loop in the original's order
-    Int32 nNearestPhoneIndex = -1;
-    float fDistance;
-    float fNearest = 60.0f;
-    Int32 i;
+    // fDistance's initialiser matters: without it mem2reg promotes it on its quick path, which swaps the loop's
+    // phis (docs/symptoms/mem2reg-phi-order.md)
+    Int32 nNearestPhoneIndex = -1, i;
+    float fNearest = 60.0f, fDistance = 0.0f;
     CVector vecOffset;
 
     for (i = 0; i < nNumPhones; i++)
