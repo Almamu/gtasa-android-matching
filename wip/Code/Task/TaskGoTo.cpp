@@ -1,10 +1,12 @@
-// Not matching yet: 374 of the 383 functions in the compiled draft match (the whole unit is drafted, function
+// Not matching yet: 375 of the 383 functions in the compiled draft match (the whole unit is drafted, function
 // order and statics as in the original). Different size: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
-// register allocation round the route loops). Same size, own differences: CTaskSimpleGoToPoint::ProcessPed (the
+// register allocation round the route loops: the counter phi's use-list order decides it, but none of its 24 orders
+// in the optimised IR gives 572, only 568 or 580). Same size, own differences: CTaskSimpleGoToPoint::ProcessPed (the
 // vTarget/vPedPos loads come out in the other registers), CTaskComplexWander::CreateNextSubTask (one block placed
-// after the sequence block), CTaskComplexWander::UpdateDir (iMin's compare), CTaskComplexWanderStandard::
-// LookForChatPartners (one zero set later), CTaskComplexFollowPatrolRoute::CreateFirstSubTask (this/pointer registers
-// swapped), CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares). Each has a TODO note.
+// after the sequence block), CTaskComplexWanderStandard::LookForChatPartners (one zero set later),
+// CTaskComplexFollowPatrolRoute::CreateFirstSubTask (this/pointer registers swapped; wrapping the locals in the block
+// the DWARF has changes nothing), CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares; the
+// DWARF's pNextSubTask with a call per case gives 136 bytes). Each has a TODO note.
 // CTaskComplexFollowNodeRouteShooting's ControlSubTask and CreateFirstSubTask only differ in their branches to
 // functions of this unit (CreateFirstSubTask above is 8 bytes long).
 #include "TaskGoTo.h"
@@ -2085,12 +2087,8 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed)
         CNodeAddress lastNode = m_LastNode;
         CNodeAddress nextNode = m_NextNode;
         UpdatePathNodes(pPed, iDir, lastNode, nextNode, iNewDir);
-        const uint8 iMax = iNewDir > m_iDir ? iNewDir : m_iDir;
-        // TODO: the original tests m_iDir >= iNewDir here (movhs); every spelling tried folds or flips it (all 64
-        // pairings of the 8 ternary spellings of iMax and iMin: InstCombine turns a uge test into ult with the arms
-        // swapped and EarlyCSE then merges it with iMax's test, or the backend reuses iMax's flags). The line table
-        // has iNewDir at 3409:23, m_iDir at 3409:31 and both tests at col 22, so the condition starts with a `(`.
-        const uint8 iMin = m_iDir > iNewDir ? iNewDir : m_iDir;
+        const uint8 iMax = (iNewDir > m_iDir) ? iNewDir : m_iDir;
+        const uint8 iMin = (iMax == m_iDir) ? iNewDir : m_iDir;
         const uint8 iDiff = (8 - iMin + iMax) % 8;
         if (iDiff < 4)
             m_iDir = iDir;
