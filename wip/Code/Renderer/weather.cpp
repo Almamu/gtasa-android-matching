@@ -1,20 +1,20 @@
-// Waiting in wip/: 14 of 17 functions match (with the static initializer, Init, UpdateWeatherRegion,
-// SetWeatherToAppropriateTypeNow, UpdateInTunnelness, ForecastWeather, AddSandStormParticles and the small ones).
-// Left:
-// - Update (4860 bytes against 4784, idiff ratio 0.85): the blocks are mostly right, but the original lays out the
-//   cold paths (the region else-chains of both inlined UpdateWeatherRegion copies, the ForcedWeatherType < 0 path,
-//   CloudCoverage += ..., the lightning else paths) at the end of the function, where ours keeps them inline.
-// - AddRain (1664 against 1660): the original keeps Pos in memory (reloaded for every splash, SplashPos = Pos is
-//   a 12-byte memcpy) as if its address escaped; Pos and RoughPos share one stack slot (StackColoring), so only
-//   Pos's promotion is missing. It also calls sinf before cosf with Pos.x stored in between, and converts
-//   Splash_Num before the loop check. The two store orders in the pPrevRain branches are taken from the tail the
-//   original shares.
-// - RenderRainStreaks (same size, 552 of 553 instructions): the x part of the WindDir multiply has its operands
-//   commuted (vmul s1, s19, s1 against s1, s1, s19; y and z match). The merged block's product of the two phis and
-//   the WindDir.x load tie on Reassociate's rank, so the operand order sinking left stays; the original must have
-//   had one more unmovable instruction (or phi) ahead of the load. Tried the scalar in a float local, the loads of
-//   y/z before the if, and both operand orders. The literal pool order also differs: the rainAlpha[i] == 0 check's
-//   constant comes 8 entries later in ours (its block is selected later).
+// Waiting in wip/: 15 of 17 functions match (with the static initializer, Init, UpdateWeatherRegion,
+// SetWeatherToAppropriateTypeNow, UpdateInTunnelness, ForecastWeather, AddSandStormParticles, RenderRainStreaks and
+// the small ones). Left:
+// - Update (4860 bytes against 4784, idiff ratio 0.85): the original lays out the cold paths (the region else-chains
+//   of both inlined UpdateWeatherRegion copies, the ForcedWeatherType < 0 path, CloudCoverage += ..., the lightning
+//   else paths) at the end of the function, where ours keeps them inline. The draft's locals don't follow the
+//   DWARF's yet (tools/dwcmp.py): the original has DesiredRain, DesiredSandstorm, NewWindyness and OldWindyness at
+//   the top (line 233), pWeatherList (261) and OldLightingFlash (323) in their own blocks, MaxRainChange (425),
+//   Diff (426) and MaxSandstormChange (455), hhw01..04 constants, a block with hStart/hEnd/hCurrent/mCurrent/
+//   bMinuteUpdate/bFadeIn/bFadeOut/fFadeSpeed (606-622), VarIndex/VarInterp/Erratic and bPlayerInAir; the draft
+//   names and scopes them differently. Rebuilding it from the DWARF's locals and line table is the next step.
+// - AddRain (same size, 453 of 463 instructions): the original converts Splash_Num (Rain * 2) in the block before
+//   the outer loop's guard, where ours has InstCombine sink the fptosi into the loop preheader (its one use, the
+//   hoisted Splash_Num + 15, is there). Moving the fptosi back by IR surgery matches the whole function, so only
+//   that is left; the DWARF has no location for Splash_Num (ours has one), so the original's value may not have
+//   been the fptosi's at all. Tried the declaration order, Rain + Rain, non-const, and the j loop's bound written
+//   five ways. The pPrevRain branches' store orders are taken from the tail the original shares.
 #include "weather.h"
 #include "specialfx.h"
 #include "zonecull.h"
@@ -603,8 +603,6 @@ static bool pPrevRain;
 
 void CWeather::AddRain()
 {
-    static float rainAlpha;
-
     if (CCullZones::CamNoRain() || CCullZones::PlayerNoRain() || UnderWaterness > 0.0f ||
         CGame::currArea != AREA_MAIN_MAP || (FindPlayerPed(-1) && FindPlayerPed(-1)->GetAreaCode() != AREA_MAIN_MAP))
         return;
@@ -639,6 +637,8 @@ void CWeather::AddRain()
 
     if (Wind > 1.01f && !CCullZones::CamNoRain() && !CCullZones::PlayerNoRain() && UnderWaterness <= 0.0f)
         AddSandStormParticles();
+
+    static float rainAlpha;
 
     if (Rain > 0.1f || rainAlpha != 0.0f)
     {
@@ -704,13 +704,14 @@ void CWeather::AddRain()
 
         if (CGeneral::GetRandomNumber() % 3 == 0)
         {
-            RoughPos.x += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
-            RoughPos.y += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
-            RoughPos.z += CGeneral::GetRandomNumberInRange(-2.0f, 5.0f);
+            Pos = RoughPos;
+            Pos.x += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
+            Pos.y += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
+            Pos.z += CGeneral::GetRandomNumberInRange(-2.0f, 5.0f);
 
             CVector vel = WindDir * 15.0f;
 
-            g_fx.m_fxSysSand2->AddParticle(&RoughPos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
+            g_fx.m_fxSysSand2->AddParticle(&Pos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
         }
     }
 }
@@ -771,7 +772,7 @@ void CWeather::RenderRainStreaks()
         vec.x = xCoor[i] - TheCamera.GetPosition().x;
         vec.y = yCoor[i] - TheCamera.GetPosition().y;
         vec.z = zCoor[i] - TheCamera.GetPosition().z;
-        if (zCoor[i] <= 0 || rainAlpha[i] == 0 || vec.Magnitude() > 8.0f)
+        if (rainAlpha[i] == 0 || zCoor[i] <= 0 || vec.Magnitude() > 8.0f)
         {
             xCoor[i] = TheCamera.GetPosition().x + TheCamera.m_cameraMatrix.GetForward().x * 6.0f +
                        CGeneral::GetRandomNumberInRange(-2.5f, 2.5f);
@@ -786,11 +787,12 @@ void CWeather::RenderRainStreaks()
 
         if (i & 1)
         {
-            vec = 0.1f * Wind * WindDir;
+            vec = CVector(0.1f * Wind * WindDir.x, 0.1f * Wind * WindDir.y, 0.1f * Wind * WindDir.z);
         }
         else
         {
-            vec = Rain * 0.1f * Wind * WindDir;
+            vec =
+                CVector(Rain * 0.1f * Wind * WindDir.x, Rain * 0.1f * Wind * WindDir.y, Rain * 0.1f * Wind * WindDir.z);
         }
 
         y = yCoor[i];
