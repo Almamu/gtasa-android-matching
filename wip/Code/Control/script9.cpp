@@ -11,10 +11,9 @@
 // - 1651: the z store of vecDive merges into `stm r2!, {r0, r1, r6}` where the original has `strd` plus a later
 //   `str r6, [sp, #0x6c]` (SelectionDAG store order; no construction variant changed it).
 // Once it matches, check `make` for the unit's sections: the piece has AddScriptEffectSystem in a .text of its own.
-// Moving the unit to src/ also needs CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>'s
-// ControlSubTask (TaskSeekEntity.h's template body: same size, the AttachPedToEntity argument stores pair differently;
-// CreateNextSubTask matches since #181's dangling-dbg.value fix) to match: script9 is the first object that defines
-// them, so its copies are the linked ones (`make` showed it).
+// script9 is the first object that defines CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>'s
+// methods, so its copies are the linked ones (`make` showed it); CreateNextSubTask and ControlSubTask match (#181's
+// dangling-dbg.value and per-branch boat-test fixes in TaskSeekEntity.h).
 // Computing TempVec before GetAt in case 1666 alone gives that case the original's control flow and the function the
 // original's size (9,844), but contradicts the line table (2026-10-31 journal).
 #include "script.h"
