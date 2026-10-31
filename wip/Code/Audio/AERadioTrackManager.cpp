@@ -1,8 +1,8 @@
 // Work in progress: every function is drafted and the unit's .text order is the original's; 38 of the 42 match.
 // Left:
 // - The original's size, block layout or registers only: Service (the PlayTime == -8 test's blocks are laid out the
-//   other way round, and its jump tables follow) and Reset (the history pointers' registers, two strd scheduled
-//   around a GOT load).
+//   other way round, and its jump tables follow) and Reset (with the DWARF's function-scope `int i, i2` the history
+//   loops match; left: the strh of line 754 is scheduled after line 756's store in the original, before 748 in ours).
 // - TrackRadioStation: 1432 bytes against 1436; the shared "return false" block sits after the hours test in the
 //   original and after the last elapsed-time test in ours. The line table puts the 160000 test on an `else if(` line
 //   (column 10) with the RS_MP3 test inside it at depth 2; writing it as `else if (> ...) return false; else {...}`
@@ -366,32 +366,34 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
 
 void CAERadioTrackManager::Reset()
 {
+    int i, i2;
+
     m_bStationChangePending = false;
     m_bDisplayNewStationName = false;
 
     memcpy(m_nStationListenTimes, CStats::GetFullFavoriteRadioStationList(), sizeof(m_nStationListenTimes));
 
-    for (Int8 i = 0; i < NUM_RADIO_STATIONS; i++)
+    for (i = 0; i < NUM_RADIO_STATIONS; i++)
     {
-        for (Int32 j = 0; j < 20; j++)
-            m_nMusicTrackIndexHistory[i][j] = -1;
-        for (Int32 j = 0; j < 8; j++)
-            m_nIdentIndexHistory[i][j] = -1;
-        for (Int32 j = 0; j < 40; j++)
-            m_nAdvertIndexHistory[i][j] = -1;
-        for (Int32 j = 0; j < 15; j++)
-            m_nDJBanterIndexHistory[i][j] = -1;
+        for (i2 = 0; i2 < 20; i2++)
+            m_nMusicTrackIndexHistory[i][i2] = -1;
+        for (i2 = 0; i2 < 8; i2++)
+            m_nIdentIndexHistory[i][i2] = -1;
+        for (i2 = 0; i2 < 40; i2++)
+            m_nAdvertIndexHistory[i][i2] = -1;
+        for (i2 = 0; i2 < 15; i2++)
+            m_nDJBanterIndexHistory[i][i2] = -1;
 
         m_StationTrackingList[i].GameTimeWhenStartedMs = -1;
         m_StationTrackingList[i].GameTimeWhenStoppedMs = -1;
         m_StationTrackingList[i].GameClockDaysWhenStopped = -1;
         m_StationTrackingList[i].GameClockHoursWhenStopped = -1;
         m_StationTrackingList[i].OldPlayTimeMs = -1;
-        for (Int32 j = 0; j < 3; j++)
+        for (i2 = 0; i2 < 3; i2++)
         {
-            m_StationTrackingList[i].TrackingPeriodsMs[j] = 0;
-            m_StationTrackingList[i].OldTrackIDs[j] = -1;
-            m_StationTrackingList[i].OldTrackTypes[j] = RADIO_TRACK_TYPE_NONE;
+            m_StationTrackingList[i].TrackingPeriodsMs[i2] = 0;
+            m_StationTrackingList[i].OldTrackIDs[i2] = -1;
+            m_StationTrackingList[i].OldTrackTypes[i2] = RADIO_TRACK_TYPE_NONE;
         }
 
         m_nTracksSinceLastAdvertOrDJList[i] = 0;
@@ -400,7 +402,7 @@ void CAERadioTrackManager::Reset()
     m_RequestedSettings.StationID = CAEAudioUtility::GetRandomNumberInRange(1, 13);
     m_RequestedSettings.BassSetting = 0;
     m_RequestedSettings.TrackFlags = 2;
-    for (Int32 i = 0; i < 5; i++)
+    for (i = 0; i < 5; i++)
     {
         m_RequestedSettings.MusicTrackIndices[i] = -1;
         m_RequestedSettings.TrackIDs[i] = -1;
