@@ -5,11 +5,28 @@
 //   way, matches. Declaration and argument orders didn't change it.
 // - CCarEnterExit::GetNearestCarPassengerDoor: 1092 bytes against 1008. The structure follows the line table (the
 //   rear doors are checked after the tandem/front if-else, pModelInfo at function scope); ours spends the extra
-//   bytes normalising bFreeDoor (cmp/movne) at several merges and placing the 999.0 defaults.
+//   bytes normalising bFreeDoor (cmp/movne) at several merges and placing the 999.0 defaults. Traced (2026-10-31,
+//   cc-debug.sh -debug-only=instcombine): the first InstCombine's DFS reaches the merge after the tandem/front if-else
+//   (bFreeDoor.1) through the front-right else before the tandem path's first merge (bFreeDoor.0), so
+//   SliceUpIllegalIntegerPHI (i8 is illegal with ARM's n32) slices the web from bFreeDoor.1 and leaves bFreeDoor.0 an
+//   i8 phi read through `extract.t` truncs: those are the cmp/movne. `int bFreeDoor` (diagnostic only, the DWARF says
+//   bool) gives 1020 with the original's registers (r5, fp/sl, the [r7+16] reload), so the original's i1 web is the
+//   gap. UsesTandemSeating() at line 93 (same columns as 788, where the DWARF has it inlined), the line-74 `if`, and
+//   swapping the tandem/front blocks didn't change the slicing.
 // - CCarEnterExit::GetPositionToOpenCarDoor: 904 bytes against 908. The original keeps the front-door test of
 //   iOffsetType a branch that the `bRearDoor && AnimGroup == 101` path jumps past; ours turns it into selects, and
 //   GVN's load PRE makes a phi [AnimGroup, 101] because the AnimGroup load sits behind the rear-door test. The result
-//   and pModelInfo also swap r4/r5.
+//   and pModelInfo also swap r4/r5. Traced (2026-10-31, -print-after-all, -debug-only=simplifycfg): the pre-inliner
+//   SimplifyCFG folds the rear test (FoldTwoEntryPHINode) and then the front test into selects; the original's front
+//   test is still a branch at JumpThreading (LVI knows (iDoor|2)==11 on the `&& AnimGroup == 101` true edge and
+//   threads it to the rear select). The `movs r1, #0x65` is GVN: the 907 AnimGroup load is PRE'd into a phi and the
+//   second iteration's propagateEquality rewrites its true-edge incoming to 101; in the original the 883 load
+//   dominates the 907 one before GVN (no phi). `bRearDoor & (AnimGroup == 101)` (non-short-circuit) removes the 101
+//   but not the selects; 15 shapes of the iOffsetType chain (else-if with the explicit rear test, default 2,
+//   ternary, switch, nested) all stay at 904. bRearDoor's DW_AT_const_value 0 comes out of the draft as it is.
+//   Line 883's columns (ldrb 39, cmp 49) fit `if (bRearDoor && vehicle.pHandling->AnimGroup == 101)` if the load
+//   takes AnimGroup's column and the cmp the `==`'s (unconfirmed: ours puts them at `vehicle` and `&&`), and its orr
+//   (the rear test's `||`) is at 883:75, past the end of that text: unexplained.
 // CCarEnterExit::IsVehicleStealable matched with the DWARF's locals: the parameter is `vehicleToSteal` with a local
 // `CVehicle &vehicle` (line 1259), and upsideDownCarChecker (1264) and pPedGroup (1278) in nested blocks: two nested
 // ifs whose conditions chain the tests, `return true` innermost and one `return false` at the end.
