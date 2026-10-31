@@ -1,12 +1,3 @@
-// Doesn't match yet: 35 of 37 functions match (with their data).
-// - RwImageCopy is 356 bytes against 354 (360 before the wip sweep of 2026-10-28, which wrote ImageStraightCopy's
-//   palette test over two lines, `dest->palette && source->palette &&` / `(depth <= 8)`, as the line table has it:
-//   2209 for both palettes, 2210 for the depth). What's left: the original keeps the source image in r9 (ours in r12, spilled) and
-//   doesn't reload the destination height inside ImageStraightCopy's row loop; its flags update is two statements
-//   (`&= ~rwIMAGEGAMMACORRECTED` then `|= source & rwIMAGEGAMMACORRECTED`, as here).
-// - ImagePathForAllFullNames is the same size; only register allocation differs (the error code lives in r8, and
-//   the original spills `filename` right after the _rwpathisabsolute call). Its double rwstrchr call is what the
-//   original does (the first result is unused).
 #include "baimage.h"
 #include "plcore/babinary.h"
 #include "plcore/baerr.h"
@@ -564,57 +555,59 @@ static const RwChar *ImagePathForAllFullNames(const RwChar *filename, RwInt32 ex
 {
     RwInt32 pathsize;
     RwChar *fullname;
-    RwChar *pathElement = RWIMAGEGLOBAL(imagePath);
+    RwChar *pathElement;
 
-    if (!_rwpathisabsolute(filename) && pathElement && pathElement[0])
+    pathElement = RWIMAGEGLOBAL(imagePath);
+
+    if (_rwpathisabsolute(filename) || !pathElement || !pathElement[0])
     {
-        while (pathElement && pathElement[0])
+        pathsize = rwstrlen(filename) + extraBytes;
+
+        fullname = (RwChar *)ImageGetScratchMem(pathsize);
+        if (!fullname)
         {
-            RwChar *nextPathElement;
-            RwInt32 pathElementLength;
-
-            nextPathElement = rwstrchr(pathElement, ';');
-            nextPathElement = rwstrchr(pathElement, ';');
-            if (nextPathElement)
-            {
-                pathElementLength = nextPathElement - pathElement;
-                nextPathElement++;
-            }
-            else
-            {
-                pathElementLength = rwstrlen(pathElement);
-                nextPathElement = NULL;
-            }
-
-            pathsize = pathElementLength + extraBytes + rwstrlen(filename);
-
-            fullname = (RwChar *)ImageGetScratchMem(pathsize);
-            if (!fullname)
-            {
-                return NULL;
-            }
-
-            memcpy(fullname, pathElement, pathElementLength);
-            rwstrcpy(&fullname[pathElementLength], filename);
-
-            if (!callBack(fullname, data))
-            {
-                return NULL;
-            }
-
-            pathElement = nextPathElement;
+            return NULL;
         }
 
-        return NULL;
-    }
-
-    pathsize = rwstrlen(filename) + extraBytes;
-
-    fullname = (RwChar *)ImageGetScratchMem(pathsize);
-    if (fullname)
-    {
         rwstrcpy(fullname, filename);
         return callBack(fullname, data);
+    }
+
+    while (pathElement && pathElement[0])
+    {
+        RwChar *nextPathElement;
+        RwInt32 pathElementLength;
+
+        nextPathElement = rwstrchr(pathElement, ';');
+        nextPathElement = rwstrchr(pathElement, ';');
+        if (nextPathElement)
+        {
+            pathElementLength = nextPathElement - pathElement;
+            nextPathElement++;
+        }
+        else
+        {
+            pathElementLength = rwstrlen(pathElement);
+            nextPathElement = NULL;
+        }
+
+        pathsize = pathElementLength + extraBytes + rwstrlen(filename);
+
+        fullname = (RwChar *)ImageGetScratchMem(pathsize);
+        if (!fullname)
+        {
+            return NULL;
+        }
+
+        memcpy(fullname, pathElement, pathElementLength);
+        rwstrcpy(&fullname[pathElementLength], filename);
+
+        if (!callBack(fullname, data))
+        {
+            return NULL;
+        }
+
+        pathElement = nextPathElement;
     }
 
     return NULL;
@@ -883,7 +876,7 @@ static RwBool ImageStraightCopy(RwImage *ipDestin, const RwImage *ipSource)
         memcpy(ipDestin->palette, ipSource->palette, sizeof(RwRGBA) << ipDestin->depth);
     }
 
-    nSpanLength = ipDestin->width * ((ipDestin->depth + 7) >> 3);
+    nSpanLength = ((ipDestin->depth + 7) >> 3) * ipDestin->width;
     cpSrc = ipSource->cpPixels;
     cpDst = ipDestin->cpPixels;
     for (i = 0; i < ipDestin->height; i++)
@@ -898,14 +891,24 @@ static RwBool ImageStraightCopy(RwImage *ipDestin, const RwImage *ipSource)
 
 static RwBool ImageConvertDepth(RwImage *ipDestin, const RwImage *ipSource)
 {
-    RwBool result = TRUE;
-    RwInt32 height = ipDestin->height;
-    RwInt32 width = ipDestin->width;
-    const RwRGBA *rpSrcPalette = ipSource->palette;
-    const RwUInt8 *cpSrc = ipSource->cpPixels;
-    RwUInt8 *cpDst = ipDestin->cpPixels;
-    RwInt32 switchKey = (ipSource->depth << 8) | ipDestin->depth;
+    RwBool result = FALSE;
     RwInt32 i, j;
+    RwInt32 width;
+    RwInt32 height;
+    RwUInt32 switchKey;
+    RwUInt8 *cpDst;
+    const RwRGBA *rpSrcPalette;
+    const RwUInt8 *cpSrc;
+
+    width = ipDestin->width;
+    height = ipDestin->height;
+
+    rpSrcPalette = ipSource->palette;
+
+    cpSrc = ipSource->cpPixels;
+    cpDst = ipDestin->cpPixels;
+
+    switchKey = (ipSource->depth << 8) | ipDestin->depth;
 
     switch (switchKey)
     {
@@ -917,29 +920,31 @@ static RwBool ImageConvertDepth(RwImage *ipDestin, const RwImage *ipSource)
         for (i = 0; i < height; i++)
         {
             memcpy(cpDst, cpSrc, width);
-            cpDst += ipDestin->stride;
             cpSrc += ipSource->stride;
+            cpDst += ipDestin->stride;
         }
         break;
     case 0x420:
     case 0x820:
         for (i = 0; i < height; i++)
         {
+            RwRGBA *rpDst = (RwRGBA *)cpDst;
+
             for (j = 0; j < width; j++)
             {
-                ((RwRGBA *)cpDst)[j] = rpSrcPalette[cpSrc[j]];
+                rpDst[j] = rpSrcPalette[cpSrc[j]];
             }
-            cpDst += ipDestin->stride;
+
             cpSrc += ipSource->stride;
+            cpDst += ipDestin->stride;
         }
         break;
     default:
         RWERROR((E_RW_INVIMAGEFORMAT));
-        result = FALSE;
-        break;
+        return result;
     }
 
-    return result;
+    return TRUE;
 }
 
 RwImage *RwImageCopy(RwImage *destImage, const RwImage *sourceImage)
@@ -950,11 +955,14 @@ RwImage *RwImageCopy(RwImage *destImage, const RwImage *sourceImage)
     }
     else
     {
-        ImageConvertDepth(destImage, sourceImage);
+        if (!ImageConvertDepth(destImage, sourceImage))
+        {
+            destImage = NULL;
+        }
     }
 
     destImage->flags &= ~rwIMAGEGAMMACORRECTED;
-    destImage->flags |= (sourceImage->flags & rwIMAGEGAMMACORRECTED);
+    destImage->flags |= sourceImage->flags & rwIMAGEGAMMACORRECTED;
 
     return destImage;
 }

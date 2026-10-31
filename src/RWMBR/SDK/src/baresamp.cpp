@@ -1,7 +1,3 @@
-// Doesn't match yet: ImageResampleGetSpan and RwImageCreateResample match.
-// - RwImageResample is the right size; in the inlined ImageResampleGetAvgPixel loop the original adds
-//   rrAdd + rrpCol (vadd q5, q7, q5) where ours adds rrpCol + rrAdd; writing RwRGBARealAdd(_rrpCol, &rrAdd, _rrpCol)
-//   there changes the whole function's vectorization instead.
 #include "baresamp.h"
 #include "plcore/bacolor.h"
 
@@ -73,15 +69,17 @@ static void ImageResampleGetAvgPixel(const RwImage *_image, RwFixed _nXStart, Rw
         nPos = (rwFIXEDINTPART(_nYStart) << 16) + 0x10000;
         RwRGBARealScale(_rrpCol, _rrpCol, rwFIXEDTOREAL(nPos - _nYStart));
 
-        ImageResampleGetSpan(_image, _nXStart, _nXEnd, nPos, &rrAdd);
         while (rwFIXEDINTPART(nPos) != rwFIXEDINTPART(__nYEnd))
         {
-            RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);
-            nPos += 0x10000;
             ImageResampleGetSpan(_image, _nXStart, _nXEnd, nPos, &rrAdd);
+            RwRGBARealAdd(_rrpCol, &rrAdd, _rrpCol);
+
+            nPos += 0x10000;
         }
 
-        RwRGBARealScale(&rrAdd, &rrAdd, rwFIXEDTOREAL(__nYEnd - nPos));
+        ImageResampleGetSpan(_image, _nXStart, _nXEnd, nPos, &rrAdd);
+        nScale = rwFIXEDTOREAL(__nYEnd - nPos);
+        RwRGBARealScale(&rrAdd, &rrAdd, nScale);
         RwRGBARealAdd(_rrpCol, _rrpCol, &rrAdd);
     }
 
