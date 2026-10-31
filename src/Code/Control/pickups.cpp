@@ -1,17 +1,17 @@
-// Doesn't match yet: 50 of 52 functions match. Left:
-// - CPickup::Update (5720 bytes against 5656, idiff ratio 0.82): the generic collection code is now the DWARF's
-//   block with `bool bPickedUp` (line 1247): the touching tests set it, the later checks clear it, and
-//   `if (bPickedUp)` tests guard the rest (no more `do { } while (false)`); the mine cases have the DWARF's
-//   `VehiclePool`/`VehiclePool2`/`bTouchingSomeOne` locals. Their exact nesting is reconstructed from the line
-//   table's columns but not all of it is confirmed (1324/1435 are `cmp #1` tests of bPickedUp at 4 tabs; the
-//   1437-1443 condition and the 1445 shake test sit at 5-6 tabs). What differs: block layout around the type
-//   switch and the help-message code (1398-1413), register choice (`this` is sl in the original, r8 in ours) and
-//   8 more bytes of stack in ours (0x60 against 0x58).
-// - CreatePickupCoorsCloseToCoors (same size): one operand order, `vadd s6, s6, s10` (x*x + y*y first) where ours
-//   adds z*z first. Reassociate ranks the operands by the calls feeding them (sinf/cosf, then
-//   FindGroundZFor3DCoord), so z*z ranks lower and is swapped in front; the original's z chain must rank higher
-//   (something unmovable after the FindGroundZFor3DCoord call, unknown). The loop is `for (i = 0; i < 32; i++)`
-//   (the line-table column of its `++` suggests a 5-character bound, maybe a macro).
+// CPickups::CreatePickupCoorsCloseToCoors doesn't match (config/nonmatching.csv): one operand order, `vadd s6, s6,
+// s10` (x*x + y*y first) where ours adds z*z first. Reassociate ranks z*z one below x*x + y*y because
+// FindGroundZFor3DCoord directly follows cosf; IR surgery shows that one more unmovable instruction between the two
+// calls (a load or a lifetime marker) gives the original's order, but no source shape tried leaves one there. Its
+// x/y are `+=` on a copy of StartCoors (the line table puts the add and the store at the `+=`, the multiply at
+// `1.5f *`); the loop's `++` column suggests a 5-character bound, maybe a macro.
+// CPickup::Update's shapes from the binary and the line table: the tests after line 1100 use the DWARF's
+// `ModelIndex` (the sign-extended model index kept in a register), the frenzy test is `weaponType >= 0 && ...`
+// (unsigned compare; its `&&` at column 27), the empty-ammo slot test is the slots *other* than 1/3/4/5, the
+// touch-release and last-firing tests are siblings (the timer `if` at 8 tabs, not nested in `bPickedUp == true`),
+// and the camera test reads the model first (`== MI_PICKUP_CAMERA && pPlayerVehicle`, MI at column 47).
+// The empty `case PICKUP_IN_SHOP_OUT_OF_STOCK:` / `case PICKUP_SNAPSHOT:` labels give the type switch the original's
+// case order (literal pool and block layout; docs/decompiling.md 4.1); the values are unknowable, the places are
+// line-table gaps.
 // Names: the pickup types are not in the DWARF (pickups.h's enum, descriptive).
 // GenerateNewOne's shapes come from the line table: the search condition is `!(Type != A && Type != B &&
 // bPingOutOfPlayer == false)` (its first `&&` sits at column 46 behind `if (!(`, the bPingOutOfPlayer test at the
@@ -443,7 +443,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
         if (pObject)
         {
-            uint32 ModelIndex;
+            uint32 ModelIndex = pObject->GetModelIndex();
 
             if (Type >= PICKUP_MINE_INACTIVE && Type <= PICKUP_FLOATINGPACKAGE_FLOATING)
             {
@@ -554,9 +554,8 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
             else
             {
                 bool bPickedUp = false;
-                ModelIndex = pObject->GetModelIndex();
 
-                if (pObject->GetModelIndex() == MI_PICKUP_BRIBE)
+                if (ModelIndex == MI_PICKUP_BRIBE)
                 {
                     if (pPlayerVehicle)
                     {
@@ -575,13 +574,12 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                             bPickedUp = true;
                     }
                 }
-                else if (pObject->GetModelIndex() == MI_PICKUP_CAMERA)
+                else if (ModelIndex == MI_PICKUP_CAMERA)
                 {
                     bPickedUp = false;
                 }
-                else if ((pObject->GetModelIndex() == MI_PICKUP_SAVEGAME ||
-                          pObject->GetModelIndex() == MI_PICKUP_2P_KILLFRENZY ||
-                          pObject->GetModelIndex() == MI_PICKUP_2P_COOP) &&
+                else if ((ModelIndex == MI_PICKUP_SAVEGAME || ModelIndex == MI_PICKUP_2P_KILLFRENZY ||
+                          ModelIndex == MI_PICKUP_2P_COOP) &&
                          (!pPlayerPed->CanPlayerStartMission() || pPlayerVehicle))
                 {
                     bPickedUp = false;
@@ -614,9 +612,10 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         Type != PICKUP_ASSET_REVENUE && Type != PICKUP_PROPERTY_LOCKED &&
                         Type != PICKUP_PROPERTY_FORSALE && Type != PICKUP_MONEY_DOESNTDISAPPEAR)
                     {
-                        eWeaponType weaponType = CPickups::WeaponForModel(pObject->GetModelIndex());
+                        eWeaponType weaponType = CPickups::WeaponForModel(ModelIndex);
 
-                        if (weaponType < WEAPONTYPE_LAST_WEAPONTYPE && CDarkel::FrenzyOnGoing() == true)
+                        if (weaponType >= 0 && weaponType < WEAPONTYPE_LAST_WEAPONTYPE &&
+                            CDarkel::FrenzyOnGoing() == true)
                         {
                             bHelpMessageDisplayed = false;
                             bPickedUp = false;
@@ -633,8 +632,8 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                                     bPickedUp = false;
                                 }
                                 else if (PlayersWeaponInSlot == WEAPONTYPE_UNARMED ||
-                                         (pPlayerPed->m_WeaponSlots[Slot].m_nAmmoTotal == 0 &&
-                                          (Slot == 1 || Slot == 3 || Slot == 4 || Slot == 5)))
+                                         (pPlayerPed->m_WeaponSlots[Slot].m_nAmmoTotal == 0 && Slot != 1 && Slot != 3 &&
+                                          Slot != 4 && Slot != 5))
                                 {
                                     if (CTimer::GetTimeInMilliseconds() -
                                                 pPlayerPed->GetPlayerData()->m_LastTimeFiring <
@@ -681,13 +680,10 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                                         bPickedUp &=
                                             CTouchInterface::IsReleased((CTouchInterface::WidgetIDs)29, &vecOut, 6);
 
-                                    if (bPickedUp == true)
-                                    {
-                                        if (CTimer::GetTimeInMilliseconds() -
-                                                pPlayerPed->GetPlayerData()->m_LastTimeFiring <
-                                            1500)
-                                            bPickedUp = false;
-                                    }
+                                    if (CTimer::GetTimeInMilliseconds() -
+                                            pPlayerPed->GetPlayerData()->m_LastTimeFiring <
+                                        1500)
+                                        bPickedUp = false;
                                 }
                             }
                         }
@@ -696,15 +692,15 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
                 if (bPickedUp)
                 {
-                    if ((pObject->GetModelIndex() == MI_PICKUP_BODYARMOUR &&
+                    if ((ModelIndex == MI_PICKUP_BODYARMOUR &&
                          pPlayerPed->m_nArmour > CWorld::Players[PlayerNum].MaxArmour - 0.2f) ||
-                        (pObject->GetModelIndex() == MI_PICKUP_HEALTH &&
+                        (ModelIndex == MI_PICKUP_HEALTH &&
                          pPlayerPed->m_nHealth > CWorld::Players[PlayerNum].MaxHealth - 0.2f) ||
-                        (pObject->GetModelIndex() == MI_PICKUP_BRIBE && FindPlayerPed(0)->GetWantedLevel() == 0) ||
-                        (pObject->GetModelIndex() == MI_PICKUP_KILLFRENZY &&
+                        (ModelIndex == MI_PICKUP_BRIBE && FindPlayerPed(0)->GetWantedLevel() == 0) ||
+                        (ModelIndex == MI_PICKUP_KILLFRENZY &&
                          (CTheScripts::IsPlayerOnAMission() || CDarkel::FrenzyOnGoing() ||
                           !CLocalisation::KillFrenzy())) ||
-                        (pObject->GetModelIndex() == 370 && pPlayerPed->GetPedIntelligence()->GetTaskJetPack()) ||
+                        (ModelIndex == 370 && pPlayerPed->GetPedIntelligence()->GetTaskJetPack()) ||
                         (Type == PICKUP_ASSET_REVENUE && CurrentValue < 10.0f) ||
                         (Type == PICKUP_2P && CTheScripts::IsPlayerOnAMission()))
                         bPickedUp = false;
@@ -712,41 +708,45 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
                 if (bPickedUp)
                 {
-                    if (pObject->GetModelIndex() != MI_PICKUP_PROPERTY &&
-                        pObject->GetModelIndex() != MI_PICKUP_PROPERTY_FORSALE && Type != PICKUP_2P)
+                    if (ModelIndex != MI_PICKUP_PROPERTY && ModelIndex != MI_PICKUP_PROPERTY_FORSALE &&
+                        Type != PICKUP_2P)
                         CPad::GetPad(0)->StartShake(120, 100, 0);
 
-                    eWeaponType WeaponType = CPickups::WeaponForModel(pObject->GetModelIndex());
+                    eWeaponType weaponType = CPickups::WeaponForModel(ModelIndex);
 
                     switch (Type)
                     {
+                    // Two empty cases (lines 1455-1464 and 1648-1659 are free): SimplifyCFG drops them and moves the last
+                    // cases (PICKUP_2P, then PICKUP_PROPERTY_FORSALE) into their slots, the original's case order.
+                    case PICKUP_IN_SHOP_OUT_OF_STOCK:
+                        break;
                     case PICKUP_ON_STREET:
                     case PICKUP_ON_STREET_SLOW:
                         if (!CPickups::GivePlayerGoodiesWithPickUpMI(pObject->GetModelIndex(), PlayerNum))
                         {
-                            if (pPlayerPed->DoesPlayerWantNewWeapon(WeaponType, false) != true)
+                            if (pPlayerPed->DoesPlayerWantNewWeapon(weaponType, false) != true)
                                 break;
 
-                            if (WeaponType != WEAPONTYPE_UNARMED)
+                            if (weaponType != WEAPONTYPE_UNARMED)
                             {
                                 if (MonetaryValue == 0)
                                 {
                                     if (!bNoAmmo)
-                                        pPlayerPed->GiveDelayedWeapon(WeaponType, AmmoForWeapon_OnStreet[WeaponType]);
+                                        pPlayerPed->GiveDelayedWeapon(weaponType, AmmoForWeapon_OnStreet[weaponType]);
                                     else
-                                        pPlayerPed->GiveDelayedWeapon(WeaponType, 0);
+                                        pPlayerPed->GiveDelayedWeapon(weaponType, 0);
                                 }
                                 else
-                                    pPlayerPed->GiveDelayedWeapon(WeaponType, MonetaryValue);
+                                    pPlayerPed->GiveDelayedWeapon(weaponType, MonetaryValue);
 
                                 if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
                                     pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
                                     pPlayerPed->GetPlayerData()->m_nChosenWeapon =
-                                        pPlayerPed->GetWeaponSlot(WeaponType);
+                                        pPlayerPed->GetWeaponSlot(weaponType);
 
                                 AudioEngine.ReportFrontendAudioEvent(6, 0.0f, 1.0f);
                             }
-                            else if (pPlayerVehicle && pObject->GetModelIndex() == MI_PICKUP_CAMERA)
+                            else if (pObject->GetModelIndex() == MI_PICKUP_CAMERA && pPlayerVehicle)
                             {
                                 AudioEngine.ReportFrontendAudioEvent(11, 0.0f, 1.0f);
 
@@ -777,28 +777,28 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                     case PICKUP_ONCE_FOR_MISSION:
                         if (!CPickups::GivePlayerGoodiesWithPickUpMI(pObject->GetModelIndex(), PlayerNum))
                         {
-                            if (!pPlayerPed->DoesPlayerWantNewWeapon(WeaponType, false))
+                            if (!pPlayerPed->DoesPlayerWantNewWeapon(weaponType, false))
                             {
                                 ExtractAmmoFromPickup(pPlayerPed);
                                 break;
                             }
 
-                            if (WeaponType != WEAPONTYPE_UNARMED)
+                            if (weaponType != WEAPONTYPE_UNARMED)
                             {
                                 if (MonetaryValue == 0)
                                 {
                                     if (bNoAmmo)
-                                        pPlayerPed->GiveDelayedWeapon(WeaponType, 0);
+                                        pPlayerPed->GiveDelayedWeapon(weaponType, 0);
                                     else
-                                        pPlayerPed->GiveDelayedWeapon(WeaponType, AmmoForWeapon_OnStreet[WeaponType]);
+                                        pPlayerPed->GiveDelayedWeapon(weaponType, AmmoForWeapon_OnStreet[weaponType]);
                                 }
                                 else
-                                    pPlayerPed->GiveDelayedWeapon(WeaponType, MonetaryValue);
+                                    pPlayerPed->GiveDelayedWeapon(weaponType, MonetaryValue);
 
                                 if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
                                     pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
                                     pPlayerPed->GetPlayerData()->m_nChosenWeapon =
-                                        pPlayerPed->GetWeaponSlot(WeaponType);
+                                        pPlayerPed->GetWeaponSlot(weaponType);
                             }
 
                             if (pObject->GetModelIndex() != MI_PICKUP_SAVEGAME)
@@ -818,6 +818,9 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         pPlayerPed->Say(172, 0, 1.0f, false, false, false);
                         ReturnValue = true;
                         break;
+                    // The second empty case (see above).
+                    case PICKUP_SNAPSHOT:
+                        break;
                     case PICKUP_ASSET_REVENUE:
                         CWorld::Players[PlayerNum].Score += CurrentValue;
                         CurrentValue = 0.0f;
@@ -834,16 +837,16 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         break;
                     case PICKUP_PROPERTY_FORSALE:
                     {
-                        char TextLabel[16];
-                        strcpy(TextLabel, FindStringForTextIndex(TextIndex));
-                        ModifyStringLabelForControlSetting(TextLabel);
-                        CMessages::InsertNumberInString(TheText.Get(TextLabel), MonetaryValue, 0, 0, 0, 0, 0,
+                        char txtLabel[8];
+                        strcpy(txtLabel, FindStringForTextIndex(TextIndex));
+                        ModifyStringLabelForControlSetting(txtLabel);
+                        CMessages::InsertNumberInString(TheText.Get(txtLabel), MonetaryValue, 0, 0, 0, 0, 0,
                                                         gGxtString);
-                        CHud::SetHelpMessage(TextLabel, gGxtString, false, false, false, 0);
+                        CHud::SetHelpMessage(txtLabel, gGxtString, false, false, false, 0);
 
-                        CVector2D vecTouch(0.0f, 0.0f);
+                        CVector2D vecOut(0.0f, 0.0f);
                         if (CollectPickupBuffer ||
-                            CTouchInterface::IsReleased((CTouchInterface::WidgetIDs)28, &vecTouch, 6) == true)
+                            CTouchInterface::IsReleased((CTouchInterface::WidgetIDs)28, &vecOut, 6) == true)
                         {
                             if (CTheScripts::IsPlayerOnAMission())
                             {
@@ -877,7 +880,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
                         else if (!bHelpMessageDisplayed)
                         {
                             bHelpMessageDisplayed = true;
-                            CHud::SetHelpMessage("PU_2PLN", TheText.Get("PU_2PLN"), false, true, false, 0);
+                            CHud::SetHelpMessage("PU_2PLN", TheText.Get("PU_2PLN"), true, false, true, 0);
                         }
                         break;
                     }
@@ -1440,11 +1443,12 @@ void CPickups::CreatePickupCoorsCloseToCoors(float InX, float InY, float InZ, fl
 
     for (i = 0; i < 32; i++)
     {
+        PickUpCoors = StartCoors;
         RandomAngle = (CGeneral::GetRandomNumber() & 255) * (TWOPI / 256.0f);
-        PickUpCoors.x = InX + CMaths::Sin(RandomAngle) * 1.5f;
-        PickUpCoors.y = InY + CMaths::Cos(RandomAngle) * 1.5f;
+        PickUpCoors.x += 1.5f * CMaths::Sin(RandomAngle);
+        PickUpCoors.y += 1.5f * CMaths::Cos(RandomAngle);
 
-        PickUpCoors.z = CWorld::FindGroundZFor3DCoord(PickUpCoors.x, PickUpCoors.y, InZ, &bOnGround, NULL) + 0.5f;
+        PickUpCoors.z = 0.5f + CWorld::FindGroundZFor3DCoord(PickUpCoors.x, PickUpCoors.y, InZ, &bOnGround, NULL);
 
         if (bOnGround)
         {
