@@ -10,3 +10,6 @@ scheduled one instruction earlier, in a block of flag stores followed by a sette
 subroutine's `DW_AT_call_line` (`llvm-dwarfdump --name=MANGLED --show-children`) says where the call stands:
 `SetMoveSpeed(0, 0, 0)` was line 701, before `m_nPhysicalFlags.bIgnoresExplosions = true;` at 702, and that
 order matched (the permuter found it too).
+
+Also `CPhysical::RemoveAndAdd`: the DWARF's inlined `SetSectorPtr` (line 384) comes before `SetListPtr` (385);
+swapping the two calls matched it, a 32-byte difference that looked like register allocation.

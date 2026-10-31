@@ -1,11 +1,22 @@
-// Partial draft: 46/55 emitted functions match (including inherited inline copies).
+// Partial draft: 51/55 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
 // Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplyCollisionAlt,
 // both ApplySoftCollision and both ApplyFriction overloads, ProcessCollisionSectorList,
 // ProcessShiftSectorList, ProcessCollisionSectorList_SimpleCar, PositionAttachedEntity.
-// Near misses: constructor (store scheduling), Add (+4 bytes), RemoveAndAdd (+32),
-// ApplyCollision(CEntity*) (audio-call argument scheduling), ApplySpringDampening (-4),
-// both AttachEntityToEntity overloads (-2 each), CanPhysicalBeDamaged (-2).
-// Resume with anno.py/lines.py/idiff.py. AddToMovingList needs allocation/assignment before
+// Near misses:
+// - ApplyCollision(CEntity*): same size; the two ReportCollision calls' argument set-up is scheduled differently
+//   (the original divides early in the non-ped branch, late in the ped one; ours the other way round). The line
+//   table nests the vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`); nesting
+//   it didn't change the code.
+// - Both AttachEntityToEntity overloads (-2 each): the original tests pEnt's bInfiniteMass (ldrb) in its own branch
+//   before !bHangingPhysics (cbnz); ours folds the two into an `and i1` that Reassociate orders hanging-first (by
+//   rank), and loads pEnt's flags as a word. IR surgery (two branches) fixes the order but not the ldrb. Columns: the
+//   condition is `pEnt->GetIsPhysical() && <B>` on 5565 and `&& <17 chars> && GetIsTypeObject()` on 5566; the
+//   quaternion zeroing (5556) comes before m_pNOCollisionVehicle (5560), no change in code.
+// - CanPhysicalBeDamaged (-2): the original materialises the 1 twice where it stores true and returns true
+//   (movne r0,#1; strbne; movne r0,#1; bxne lr); ours reuses it. Moving the flamethrower case to the line table's
+//   place (6060, between bullets and explosions) and `*p = true; break;` / `return true;` shapes didn't do it.
+// Resume with anno.py/lines.py --cols/idiff.py. AddToMovingList needs allocation/assignment before
 // linking the node; DettachAutoAttachedEntity clears no-collision, parent, quaternion, offset
 // in that source-line order. ApplySpringDampeningOld is fully reconstructed and matches.
 #include "Physical.h"
@@ -64,11 +75,19 @@ CPhysical::CPhysical()
     for (UInt32 loop = 0; loop < 6; loop++)
         m_aCollisionRecordPtrs[loop] = NULL;
 
-    m_nDamagedPieceType = 0;
     m_fDamageImpulseMagnitude = 0.0f;
     m_pDamageEntity = NULL;
     m_vecDamageNormal = CVector(0.0f, 0.0f, 0.0f);
     m_vecDamagePos = CVector(0.0f, 0.0f, 0.0f);
+    m_nDamagedPieceType = 0;
+
+    // FAKEMATCH (#932): the line table has the quaternion's zeroing at line 196 (column 2, one statement), after
+    // m_pAttachToEntity (192), m_pNOCollisionVehicle (193) and the last flag write (194); it only matches here, before
+    // m_fPrevDistFromCam, where MemCpyOpt folds it into the same run of zero stores as the damage fields.
+    m_AttachQuat.imag.x = 0.0f;
+    m_AttachQuat.imag.y = 0.0f;
+    m_AttachQuat.imag.z = 0.0f;
+    m_AttachQuat.real = 0.0f;
 
     m_fPrevDistFromCam = 100.0f;
 
@@ -94,7 +113,6 @@ CPhysical::CPhysical()
     m_fTrueDistanceTravelled = 0.0f;
 
     m_nPhysicalFlags.bForceHitReturnFalse = false;
-    m_nPhysicalFlags.bDontProcessCollisionOurSelves = false;
     m_nPhysicalFlags.bNotDamagedByBullets = false;
     m_nPhysicalFlags.bNotDamagedByFlames = false;
     m_nPhysicalFlags.bNotDamagedByCollisions = false;
@@ -112,12 +130,8 @@ CPhysical::CPhysical()
 
     m_pAttachToEntity = NULL;
     m_pNOCollisionVehicle = NULL;
+    m_nPhysicalFlags.bDontProcessCollisionOurSelves = false;
     m_lightingFromCollision = 1.0f;
-
-    m_AttachQuat.imag.x = 0.0f;
-    m_AttachQuat.imag.y = 0.0f;
-    m_AttachQuat.imag.z = 0.0f;
-    m_AttachQuat.real = 0.0f;
 
     m_lightingFromPointLights = 0.0f;
     m_pRealTimeShadow = NULL;
@@ -159,35 +173,35 @@ void CPhysical::Add()
     int32 nRight = CMaths::Floor(rect.right / 50.0f + 60.0f);
     int32 nTop = CMaths::Floor(rect.top / 50.0f + 60.0f);
 
-    if (nLeft >= -120 && nLeft <= 120 && nBottom >= -120 && nBottom <= 120 && nRight >= -120 && nRight <= 120 &&
-        nTop >= -120 && nTop <= 120)
+    if (nLeft < -120 || nLeft > 120 || nBottom < -120 || nBottom > 120 || nRight < -120 || nRight > 120 ||
+        nTop < -120 || nTop > 120)
+        return;
+
+    for (int32 y = nBottom; y <= nTop; y++)
     {
-        for (int32 y = nBottom; y <= nTop; y++)
+        for (int32 x = nLeft; x <= nRight; x++)
         {
-            for (int32 x = nLeft; x <= nRight; x++)
+            CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
+
+            CPtrListDoubleLink *pList;
+            switch (GetType())
             {
-                CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
-
-                CPtrListDoubleLink *pList;
-                switch (GetType())
-                {
-                case ENTITY_TYPE_VEHICLE:
-                    pList = &rsector.GetOverlapVehiclePtrList();
-                    break;
-                case ENTITY_TYPE_PED:
-                    pList = &rsector.GetOverlapPedPtrList();
-                    break;
-                case ENTITY_TYPE_OBJECT:
-                    pList = &rsector.GetOverlapObjectPtrList();
-                    break;
-                default:
-                    pList = NULL;
-                    break;
-                }
-
-                CEntryInfoNode *pInfoNode = new CEntryInfoNode(&rsector, pList, pList->Add(this));
-                pInfoNode->Add(m_listEntryInfo);
+            case ENTITY_TYPE_VEHICLE:
+                pList = &rsector.GetOverlapVehiclePtrList();
+                break;
+            case ENTITY_TYPE_PED:
+                pList = &rsector.GetOverlapPedPtrList();
+                break;
+            case ENTITY_TYPE_OBJECT:
+                pList = &rsector.GetOverlapObjectPtrList();
+                break;
+            default:
+                pList = NULL;
+                break;
             }
+
+            CEntryInfoNode *pInfoNode = new CEntryInfoNode(&rsector, pList, pList->Add(this));
+            pInfoNode->Add(m_listEntryInfo);
         }
     }
 }
@@ -264,8 +278,8 @@ void CPhysical::RemoveAndAdd()
                 pOldList = pOldInfoNode->GetListPtr();
                 pNode->Remove(*pOldList);
                 pNode->Add(*pList);
-                pOldInfoNode->SetListPtr(pList);
                 pOldInfoNode->SetSectorPtr(&rsector);
+                pOldInfoNode->SetListPtr(pList);
                 pOldInfoNode = pOldInfoNode->GetNextPtr();
             }
             else if (pList)
@@ -1012,38 +1026,31 @@ bool CPhysical::ApplySpringDampening(float fDampeningScalar, float fSpringForce,
     float trueSpeed = DotProduct(GetSpeed(vecOffset), vecDirection);
 
     float timeStep = MIN(CTimer::GetTimeStep(), 3.0f);
-    float fImpulseMagnitude;
+    float fImpulseMagnitude = fDampeningScalar * timeStep;
 
-    fDampeningScalar *= timeStep;
     if (m_nPhysicalFlags.bExtraHeavy)
-        fDampeningScalar *= 2.0f;
+        fImpulseMagnitude *= 2.0f;
 
-    if (fDampeningScalar > DAMPING_LIMIT_IN_FRAME)
-        fDampeningScalar = DAMPING_LIMIT_IN_FRAME;
-    else if (fDampeningScalar < -DAMPING_LIMIT_IN_FRAME)
-        fDampeningScalar = -DAMPING_LIMIT_IN_FRAME;
+    if (fImpulseMagnitude > DAMPING_LIMIT_IN_FRAME)
+        fImpulseMagnitude = DAMPING_LIMIT_IN_FRAME;
+    else if (fImpulseMagnitude < -DAMPING_LIMIT_IN_FRAME)
+        fImpulseMagnitude = -DAMPING_LIMIT_IN_FRAME;
 
-    fImpulseMagnitude = -fSpeedAlongDirection * fDampeningScalar;
+    fImpulseMagnitude = -fSpeedAlongDirection * fImpulseMagnitude;
 
-    if (fImpulseMagnitude > 0.0f)
+    if (fImpulseMagnitude > 0.0f && trueSpeed + fImpulseMagnitude > 0.0f)
     {
-        if (trueSpeed + fImpulseMagnitude > 0.0f)
-        {
-            if (trueSpeed < 0.0f)
-                fImpulseMagnitude = -trueSpeed;
-            else
-                fImpulseMagnitude = 0.0f;
-        }
+        if (trueSpeed < 0.0f)
+            fImpulseMagnitude = -trueSpeed;
+        else
+            fImpulseMagnitude = 0.0f;
     }
-    else if (fImpulseMagnitude < 0.0f)
+    else if (fImpulseMagnitude < 0.0f && trueSpeed + fImpulseMagnitude < 0.0f)
     {
-        if (trueSpeed + fImpulseMagnitude < 0.0f)
-        {
-            if (trueSpeed > 0.0f)
-                fImpulseMagnitude = -trueSpeed;
-            else
-                fImpulseMagnitude = 0.0f;
-        }
+        if (trueSpeed > 0.0f)
+            fImpulseMagnitude = -trueSpeed;
+        else
+            fImpulseMagnitude = 0.0f;
     }
 
     CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
