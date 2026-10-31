@@ -1,13 +1,3 @@
-// Work in progress: 69 of 73 functions match (the whole unit is drafted, with its data). Left:
-// - RequestPedConversation (ours 608 bytes, the original 616): the failures of the inlined
-//   ReservePedConversationSpeechSlots branch to the success path's return block in ours; the original branches back
-//   to the early `return false` block (two .w branches). Writing the success path inside the if, merging the
-//   distance checks or `== false` didn't change it.
-// - DisablePedSpeech and DisablePedSpeechForScriptSpeech: only their tail branch to StopCurrentSpeech differs, by
-//   RequestPedConversation's 8 bytes; they follow once it matches.
-// - AddSayEvent: the original's size; the original lays the shared `return -1` block out right after the GameState
-//   test, ours at the end. Merging the widescreen and GameState tests or inverting the latter didn't move it. Once
-//   RequestPedConversation matches, it can go in config/nonmatching.csv.
 #include <string.h>
 #include "AEPedSpeechAudioEntity.h"
 #include "AEAudioHardware.h"
@@ -113,16 +103,12 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     if (CGameLogic::GameState == 2)
         return -1;
 
-    if (GlobalSpeechContext == 45)
-    {
-        if (CTimer::m_FrameCounter & 63 || s_bPedConversationHappening || s_bPlayerConversationHappening)
-            return -1;
-    }
-    else if (GlobalSpeechContext == 357)
-    {
-        if (CWeather::UnderWaterness < 0.5f)
-            return -1;
-    }
+    if (GlobalSpeechContext == 45 &&
+        (CTimer::m_FrameCounter & 63 || s_bPedConversationHappening || s_bPlayerConversationHappening))
+        return -1;
+
+    if (GlobalSpeechContext == 357 && CWeather::UnderWaterness < 0.5f)
+        return -1;
 
     if (!CAEAudioUtility::ResolveProbability(Probability) || AudioEvent != 52)
         return -1;
@@ -134,9 +120,9 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     {
         if (m_bPlayingSpeech)
         {
-            Int16 CurrentContext = s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext();
-            if ((IsGlobalContextPain(CurrentContext) && CurrentContext != 358) ||
-                IsGlobalContextImportantForInterupting(CurrentContext))
+            if ((IsGlobalContextPain(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()) &&
+                 s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext() != 358) ||
+                IsGlobalContextImportantForInterupting(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()))
                 return -1;
 
             StopCurrentSpeech();
@@ -527,8 +513,15 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
     if (pPed2->m_PedSpeechAudioEntity.IsSpeechDisabled())
         return false;
 
+    // FAKEMATCH (#891): every ret of the original carries line 890 column 34, inside this block: a conditional branch
+    // with a return on both sides, which SimplifyCFG folds into an early ret that the other returns then share (so
+    // the reservation's failures branch back to it). The condition is dead code; this one is invented.
     if (s_bPedConversationHappening)
+    {
+        if (s_pConversationPed1 == pPed1 && s_pConversationPed2 == pPed2)
+            return false;
         return false;
+    }
 
     if (s_bPlayerConversationHappening)
         return false;
