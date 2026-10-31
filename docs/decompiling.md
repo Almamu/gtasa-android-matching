@@ -509,6 +509,14 @@ When every function matches but `make` still differs, look here: data and static
 
 The DWARF and the line table are the closest thing to the source: `tools/locals.py` (locals, their types, blocks and declaration lines), `tools/lines.py` (statement order; `--cols` for columns) and `tools/anno.py -l`. What they leave out matters too: inlined calls that fold away leave no record, and the listing order of a scope's locals isn't their declaration order (`tools/locals.py` sorts them by declaration line and prints the listing position as `#N`). A function that was also inlined somewhere keeps its locals' names and lines on its abstract DIE, and the concrete copy lists only those that got a location: `tools/locals.py` follows `DW_AT_abstract_origin` and marks the others `[abstract only]`; they were still declared.
 
+**Compare our locals with the original's.** `tools/dwcmp.py lib/armeabi-v7a/libGTASA.so build/cc/.../unit.o [-f MANGLED] [-v]` lists, per function, the locals our object's DWARF has that the original's doesn't (`extra:`), the ones it lacks (`missing:`), those both have but declared in another order (`order:`), inlined callees' locals ours lacks and function-scope statics. Run it on a draft before reading the code: on a sweep of every near-miss it found 10 of 13 fixes. The usual causes, by how often they paid off:
+
+- **An extra local** is a temporary the source didn't name: write its expression inline (`CBulletTraces::AddTrace` repeats `*pStart - TheCamera.GetPosition()` in each `DotProduct`), or a dead local the draft gives a value.
+- **A missing local** is one the source declared, often unused or only in a block (`CBmx::PreRender`'s `vecRearWheelColPoint`): declare it on its DWARF line, with the initialiser the code shows.
+- **Another order** is declarations to swap, or (for locals on one line) the declaration order within the line (§4.9).
+
+A missing local paired with an extra one at the same place is usually a rename: give it the DWARF's name, which changes no code.
+
 **Columns.** Each line-table row also has a column (`tools/lines.py --cols`, for ours too with `--obj`). The original's source is indented with tabs, and a tab is one column, so a statement's column is its nesting depth + 1. Our sources are clang-formatted, so compare the original's columns with the text you think it had, not with ours. Seen so far:
 
 - An `if (` condition's first token is at tabs + 5 (tabs + 4 for authors who wrote `if(`).
