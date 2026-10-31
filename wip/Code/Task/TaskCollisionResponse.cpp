@@ -1,5 +1,7 @@
-// Work in progress: 222 of the 231 functions in the compiled draft match (header inlines and weak copies included);
-// every function is drafted. Left:
+// Work in progress: 225 of the 235 functions in the compiled draft match (header inlines and weak copies included);
+// every function is drafted, and the .text order is the original's (WalkRoundCar::ControlSubTask is defined before
+// ComputeRoute, as the DWARF's lines have it, and WalkRoundObject::CreateNextSubTask calls CreateSubTask, which the
+// DWARF shows inlined there, so its out-of-line copy follows it). Left:
 // - CTaskSimpleKillPedWithCar::ProcessPed (same size): float register allocation in the opening dot products and
 //   col-model loads; the DWARF's inlined CModelInfo::GetColModel, the fCarWidth/fCarLengthToFront/fCarLengthToBack/
 //   fCarHeight declaration order (lines 799-802) and the lateral branch's const fCarLength local aren't applied yet
@@ -862,16 +864,6 @@ CTask *CTaskComplexWalkRoundCar::CreateFirstSubTask(CPed *pPed)
     return new CTaskSimpleAchieveHeading(fHeading, 1.0f, 0.1f);
 }
 
-float CTaskComplexWalkRoundCar::ComputeRoute(const CPed *pPed)
-{
-    if (m_pVehicle->m_nVehicleFlags.bIsBig)
-    {
-        ComputeRouteRoundBigCar(pPed);
-        return 0.0f;
-    }
-    return ComputeRouteRoundSmallCar(pPed);
-}
-
 CTask *CTaskComplexWalkRoundCar::ControlSubTask(CPed *pPed)
 {
     if (m_bNewVehicle)
@@ -919,6 +911,16 @@ CTask *CTaskComplexWalkRoundCar::ControlSubTask(CPed *pPed)
         return NULL;
     }
     return m_pSubTask;
+}
+
+float CTaskComplexWalkRoundCar::ComputeRoute(const CPed *pPed)
+{
+    if (m_pVehicle->m_nVehicleFlags.bIsBig)
+    {
+        ComputeRouteRoundBigCar(pPed);
+        return 0.0f;
+    }
+    return ComputeRouteRoundSmallCar(pPed);
 }
 
 float CTaskComplexWalkRoundCar::ComputeRouteRoundBigCar(const CPed *pPed)
@@ -1447,7 +1449,7 @@ CTask *CTaskComplexWalkRoundObject::CreateNextSubTask(CPed *pPed)
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
     {
         if (m_pPointRoute->GetSize())
-            return CreateRouteTask(pPed);
+            return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
         CVector vClosestPoint;
         CPedGeometryAnalyser::ComputeClosestSurfacePoint(*pPed, *m_pObject, vClosestPoint);
         if (CPedGeometryAnalyser::ComputeEntityHitSide(vClosestPoint, *m_pObject) ==
@@ -1456,7 +1458,7 @@ CTask *CTaskComplexWalkRoundObject::CreateNextSubTask(CPed *pPed)
             m_pPointRoute->Add(vClosestPoint);
             CPedGeometryAnalyser::ComputeClosestSurfacePoint(m_vTargetPos, *m_pObject, vClosestPoint);
             m_pPointRoute->Add(vClosestPoint);
-            return CreateRouteTask(pPed);
+            return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
         }
         return new CTaskComplexGoToPointAndStandStill(
             PEDMOVE_WALK, vClosestPoint, CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
