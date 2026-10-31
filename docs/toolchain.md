@@ -38,6 +38,25 @@ thresholds and patterns may differ. To read them without touching a clone's chec
 `git -C llvm archive 40629e6d4dbb | tar -x -C build/clang-r15c-src/llvm` (and the same for clang); `git log
 --first-parent` from the `r300080` topic merge lists Android's changes.
 
+### A debug build of the compiler
+
+The NDK's clang is a release build, so LLVM's `-debug-only=<pass>` traces (register allocation, instruction
+selection, jump threading, machine sinking, branch folding...) are compiled out of it. `tools/build-debug-clang.sh
+LLVM_CLONE CLANG_CLONE` builds the pinned sources above with assertions on (Release, ARM only, GCC with libstdc++
+like `clang.exe`'s mingw build; ~5 minutes at `-j16`) into `build/clang-r15c-build`; `tools/cc-debug.sh` compiles
+with it using `tools/cc.sh`'s flags, plus any `-mllvm` options:
+
+    tools/cc-debug.sh src/Code/Core/World.cpp /tmp/w.o -Isrc -mllvm -debug-only=regalloc 2> trace.txt
+
+**Measured** (2026-10-31, 668 objects: every unit in `build/units.mk`, 48 newer `src/`/`wip/` sources, zlib with
+`--lib`): with `msqsort.so` preloaded (an MSVC-CRT-style `qsort`, `experiments/host-qsort/`, the wrapper's
+default) its code (allocated sections and relocations) and `.debug_loc` equal `clang.exe`'s on **668/668**. Without
+the preload it equals `ndk-clang`'s code on 667/668: the exception is `TaskCarAccessories.cpp`, where it gives
+`clang.exe`'s code, which supports the guess that libstdc++'s vs libc++'s unstable `std::sort` is the other host
+effect (#the-windows-host; which sort is still **unconfirmed**). A trace doesn't change the object, and assertions
+changed no code. Build notes: the only source edit is `CMP0051` set to `NEW` (CMake 4 refuses `OLD`); Android's own
+`clang/Config/config.h` configures the driver as Android's build did (hence the `lib64` symlink).
+
 ### The Windows host
 
 The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`), and so is ours: `tools/cc.sh` runs
