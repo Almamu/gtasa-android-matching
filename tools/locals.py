@@ -74,7 +74,7 @@ def parse(text, dies):
 
 class Dwarf:
     def __init__(self, binary):
-        self.binary, self.dies = binary, {}
+        self.binary, self.dies, self.starts = binary, {}, {}  # starts: CU offset -> {start address: subprogram}
 
     def dump(self, off):
         return subprocess.run(["llvm-dwarfdump", f"--debug-info={off:#x}", "-c", self.binary], capture_output=True,
@@ -85,17 +85,49 @@ class Dwarf:
             parse(self.dump(off), self.dies)  # a reference outside the unit dumped first (rare)
         return self.dies.get(off)
 
+    def lookup_dump(self, address):
+        return subprocess.run(["llvm-dwarfdump", f"--lookup={address:#x}", self.binary], capture_output=True,
+                              text=True).stdout
+
     def lookup(self, address):
-        """The concrete subprogram DIE for an address (its whole compile unit is parsed)."""
-        out = subprocess.run(["llvm-dwarfdump", f"--lookup={address:#x}", self.binary], capture_output=True,
-                             text=True).stdout
+        """The concrete subprogram DIE for an address (its whole compile unit is parsed).
+
+        `llvm-dwarfdump --lookup` prints the innermost subprogram *or inlined call* covering the address: for a
+        function whose first instruction comes from an inlined call it prints that `DW_TAG_inlined_subroutine`
+        and not the function. So the function is the compile unit's subprogram starting at the address, or
+        failing that the subprogram enclosing the DIE it printed."""
+        out = self.lookup_dump(address)
         cu = re.search(r"^(0x[0-9a-f]+): DW_TAG_compile_unit", out, re.M)
-        sub = re.search(r"^(0x[0-9a-f]+):\s+DW_TAG_subprogram", out, re.M)
-        if not sub:
+        sub = re.search(r"^(0x[0-9a-f]+):\s+DW_TAG_(?:subprogram|inlined_subroutine)", out, re.M)
+        if not cu or not sub:
             return None
-        if cu and int(cu.group(1), 16) not in self.dies:
-            parse(self.dump(int(cu.group(1), 16)), self.dies)
-        return self.get(int(sub.group(1), 16))
+        cu = int(cu.group(1), 16)
+        if cu not in self.dies:
+            parse(self.dump(cu), self.dies)
+        if cu not in self.starts:
+            self.starts[cu] = starts = {}
+            stack = [self.dies[cu]]
+            while stack:
+                die = stack.pop()
+                if die.tag == "subprogram":
+                    for lo in self.lows(die):
+                        starts.setdefault(lo, die)
+                stack.extend(c for c in die.children if c.tag in ("subprogram", "namespace", "class_type",
+                                                                    "structure_type", "union_type"))
+        die = self.starts[cu].get(address)
+        if die is not None:
+            return die
+        die = self.get(int(sub.group(1), 16))
+        while die is not None and die.tag != "subprogram":
+            die = die.parent
+        return die
+
+    @staticmethod
+    def lows(die):
+        """A concrete subprogram's start addresses (`DW_AT_low_pc`, or each of its `DW_AT_ranges`)."""
+        if "low_pc" in die.attrs:
+            return [int(first_line(die.attrs["low_pc"]), 16)]
+        return [int(a, 16) for a in re.findall(r"\[(0x[0-9a-f]+), 0x[0-9a-f]+\)", die.attrs.get("ranges", ""))]
 
     def origin(self, die):
         """The abstract DIE a concrete one stands for, or None."""
