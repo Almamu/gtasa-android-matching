@@ -1360,12 +1360,14 @@ bool CEventDamage::AffectsPed(CPed *pPed) const
         {
             CVector vDiff;
             vDiff.FromSubtract(((CEntity *)m_pInflictor)->GetPosition(), pPed->GetPosition());
+            // The DWARF lists fDist here (line 2433, before fLightLevel) with no location: a dead value, so the dot
+            // product below is tested directly. Its initialiser is unconfirmed.
+            const float fDist = vDiff.Magnitude();
             vDiff.Normalise();
             const float fLightLevel = pPed->GetPedIntelligence()->CanSeeEntityWithLights(m_pInflictor, false);
             if (fLightLevel <= 0.0f)
                 return false;
-            const float fDist = DotProduct(pPed->GetMatrix().GetForward(), vDiff);
-            if (fDist < CPedAcquaintanceScanner::ms_fThresholdDotProduct)
+            if (DotProduct(pPed->GetMatrix().GetForward(), vDiff) < CPedAcquaintanceScanner::ms_fThresholdDotProduct)
                 return false;
         }
     }

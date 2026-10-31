@@ -59,9 +59,8 @@ float CCurves::CalcSpeedScaleFactor(const CVector &startCoors, const CVector &en
                                                      endCoors.y, EndDirX, EndDirY);
     float DistToPoint2 = DistForLineToCrossOtherLine(endCoors.x, endCoors.y, -EndDirX, -EndDirY, startCoors.x,
                                                      startCoors.y, StartDirX, StartDirY);
-    float BendDistOneSegment, BendDist, BendDist_Time, TotalDist_Time;
-    float StraightDist1 = 0.0f;
-    float StraightDist2 = 0.0f;
+    // One line in the DWARF (its order there isn't): StraightDist1 and StraightDist2 first give mem2reg's phi order.
+    float StraightDist1 = 0.0f, StraightDist2 = 0.0f, BendDist, BendDist_Time, BendDistOneSegment, TotalDist_Time;
 
     if (DistToPoint1 > 0.0f && DistToPoint2 > 0.0f)
     {
@@ -86,17 +85,15 @@ void CCurves::CalcCurvePoint(const CVector &startCoors, const CVector &endCoors,
                              const CVector &endDir, float Time, Int32 TraverselTimeInMillis, CVector &resultCoor,
                              CVector &resultSpeed)
 {
-    float BendDist, BendDist_Time, CurrentDist_Time, Interpol, TotalDist_Time, OurTime;
-    float StraightDist1 = 0.0f;
-    float StraightDist2 = 0.0f;
+    Time = MAX(Time, 0.0f);
+    Time = MIN(Time, 1.0f);
+
+    // One line in the DWARF, as in CalcSpeedScaleFactor. Time itself is clamped (the line table's columns) and the
+    // speed below uses it: OurTime is declared but unused.
+    float StraightDist1 = 0.0f, StraightDist2 = 0.0f, BendDist, BendDist_Time, CurrentDist_Time, Interpol,
+          TotalDist_Time, OurTime;
     float BendDistOneSegment;
     CVector CoorsOnLine1, CoorsOnLine2;
-
-    OurTime = Time;
-    if (OurTime < 0.0f)
-        OurTime = 0.0f;
-    if (OurTime > 1.0f)
-        OurTime = 1.0f;
 
     float SpeedVariation = CalcSpeedVariationInBend(startCoors, endCoors, startDir.x, startDir.y, endDir.x, endDir.y);
 
@@ -117,7 +114,7 @@ void CCurves::CalcCurvePoint(const CVector &startCoors, const CVector &endCoors,
 
         TotalDist_Time = StraightDist1 + BendDist + StraightDist2;
 
-        CurrentDist_Time = OurTime * TotalDist_Time;
+        CurrentDist_Time = Time * TotalDist_Time;
 
         if (CurrentDist_Time < StraightDist1)
         {
@@ -143,7 +140,7 @@ void CCurves::CalcCurvePoint(const CVector &startCoors, const CVector &endCoors,
         BendDist = (startCoors - endCoors).Magnitude2D();
         BendDist_Time = BendDist / (1.0f - SpeedVariation);
 
-        CurrentDist_Time = CalcCorrectedDist(OurTime * BendDist_Time, BendDist_Time, SpeedVariation, &Interpol);
+        CurrentDist_Time = CalcCorrectedDist(Time * BendDist_Time, BendDist_Time, SpeedVariation, &Interpol);
 
         CoorsOnLine1 = startDir * CurrentDist_Time + startCoors;
         CoorsOnLine2 = endDir * (CurrentDist_Time - BendDist) + endCoors;
@@ -151,9 +148,9 @@ void CCurves::CalcCurvePoint(const CVector &startCoors, const CVector &endCoors,
         resultCoor = CoorsOnLine1 * (1.0f - Interpol) + CoorsOnLine2 * Interpol;
     }
 
-    resultSpeed.x = (StraightDist1 + BendDist + StraightDist2) * ((1.0f - OurTime) * startDir.x + OurTime * endDir.x) /
+    resultSpeed.x = (startDir.x * (1.0f - Time) + endDir.x * Time) * (BendDist + StraightDist1 + StraightDist2) /
                     (TraverselTimeInMillis * 0.001f);
-    resultSpeed.y = (StraightDist1 + BendDist + StraightDist2) * ((1.0f - OurTime) * startDir.y + OurTime * endDir.y) /
+    resultSpeed.y = (startDir.y * (1.0f - Time) + endDir.y * Time) * (BendDist + StraightDist1 + StraightDist2) /
                     (TraverselTimeInMillis * 0.001f);
     resultSpeed.z = 0.0f;
 }
