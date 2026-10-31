@@ -17,13 +17,20 @@
 //   433 has column 19 (a macro, like the roll/pitch lines 405/406, which also have one column each). The hydraulics
 //   lines 549/558 are also one column each (31), but MAX there gives a compare and select where the original has
 //   vmax, so CMaths::Max stays (the DWARF lists no CMaths::Max inlined there).
-// - DoPlaneGenerationAndRemoval is 12 bytes longer (idiff 0.91): register allocation in the plane branch (ours needs
-//   r11 and swaps r4/r5), and the original tests `520 || bBigPlane` as (520, 592) then 577 where ours tests 520 then
-//   (592, 577); bBigPlane's spelling (order, |, if/else) didn't change it. The loop form of SetGearUp's wheel stores
-//   gives 4 bytes less but the DWARF has no loop counter there (and only line 1779 for the merged store).
-//   The DWARF has 6 CTimer::GetTimeInMilliseconds() (lines 1977, 2017, 2050, 2076, 2105, 2244): the case-0 early
-//   exit (line 1967) goes straight to the code after the switch (lines 2110-2117) without one, and line 2105 sets
-//   GenPlane_LastTimeGenerated after the generation; ours sets it in the early exit instead. Not tried yet.
+// - DoPlaneGenerationAndRemoval is 4 bytes short (idiff 0.999, every instruction aligned): one tail merge. Ours
+//   merges the LaRiots block's last `str r0, [r1]; b` with the timer block (line 2105), which falls through into the
+//   exit when the control-flow optimizer runs (-debug-only=branchfolding: "which has fall-through from BB#78");
+//   the original keeps both. Matched so far from the line table: case 0's body sits in an if whose else is line
+//   2105's timer store (the early exit at line 1967 jumps there), `if (bBigPlane || (GenPlane_ModelIndex == 520))`
+//   (column 21 is the `||`, 24 the reload), the 520 test after that if/else (line 2231, same depth as 2217), the
+//   big-plane choice as `== 0 ? 577 : 592` (the original's select; the exact spelling at line 2082 is unconfirmed)
+//   and the heli's `CVector Coors, TargetCoors;` (StackColoring then shares Coors with the plane's TargetCoors as
+//   the original's offsets do; the DWARF lists both orders the same way).
+// - ProcessControlInputs' yaw smoothing (above), from the IR (lines 430/433). Our IR hoists the load of
+//   m_fYawControl, the fsub and the ms_fTimeStep load above the `== 539` branch (SimplifyCFG's
+//   HoistThenElseCodeToIf); the original keeps the fsub in each arm and only the two loads come out above the
+//   branch, probably hoisted at the MI level (BranchFolding's HoistCommonCode), so the arms' first IR instructions
+//   differ in the original: the macro's evaluation order is still unknown.
 // - PreRender: the original doesn't list CColPoint::GetNormal()/CColModel::GetBoundBox() as inlined, but they leave no
 //   instructions (members are private, so they stay).
 #include "Planes.h"
@@ -1605,111 +1612,112 @@ void CPlane::DoPlaneGenerationAndRemoval()
         switch (GenPlane_Status)
         {
         case 0:
-            if (NumPlanesAndHelis > 4 || CGame::currArea != 0 || AreWeInNoPlaneZone() ||
-                CCutsceneMgr::IsCutsceneProcessing())
+            if (!(NumPlanesAndHelis > 4 || CGame::currArea != 0 || AreWeInNoPlaneZone() ||
+                  CCutsceneMgr::IsCutsceneProcessing()))
             {
+                if (FindPlayerPed(-1)->GetWantedLevel() >= 4 && FindPlayerVehicle(-1, false) &&
+                    (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+                     FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI) &&
+                    FindPlayerVehicle(-1, false)->GetModelIndex() != 577 &&
+                    FindPlayerVehicle(-1, false)->GetModelIndex() != 592 &&
+                    CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 60000)
+                {
+                    Int32 NumPolicePlanes = 0;
+                    CVehiclePool &VehPool = CPools::GetVehiclePool();
+                    CVehicle *pVehicle;
+                    int32 i = VehPool.GetSize();
+                    while (i--)
+                    {
+                        pVehicle = VehPool.GetSlot(i);
+                        if (pVehicle)
+                        {
+                            if (pVehicle->AutoPilot.Mission == 59)
+                                NumPolicePlanes++;
+                        }
+                    }
+
+                    if (NumPolicePlanes < 1 || (NumPolicePlanes == 1 && FindPlayerPed(-1)->GetWantedLevel() >= 5))
+                    {
+                        GenPlane_ModelIndex = 520;
+                        GenPlane_Status = 1;
+                    }
+                }
+
+                if (NumPlanesAndHelis > 0)
+                    break;
+
+                if (GenPlane_Status == 0)
+                {
+                    if ((CWeather::WeatherRegion == 0 || CWeather::WeatherRegion == 4) &&
+                        CWeather::OldWeatherType != 19 && CWeather::NewWeatherType != 19 &&
+                        !(FindPlayerVehicle(-1, false) &&
+                          (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 3 ||
+                           FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 5)) &&
+                        CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 120000)
+                    {
+                        switch (CGeneral::GetRandomNumber() & 7)
+                        {
+                        case 0:
+                        case 1:
+                        case 2:
+                        case 3:
+                            GenPlane_ModelIndex = 476;
+                            break;
+                        case 4:
+                            GenPlane_ModelIndex = 512;
+                            break;
+                        case 5:
+                        case 6:
+                            GenPlane_ModelIndex = 511;
+                            break;
+                        case 7:
+                            GenPlane_ModelIndex = 476;
+                            break;
+                        }
+                        GenPlane_Status = 1;
+                    }
+                }
+
+                if (GenPlane_Status == 0 && CPopCycle::m_bCurrentZoneIsGangArea)
+                {
+                    if (!CTheScripts::IsPlayerOnAMission() &&
+                        CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 350000)
+                    {
+                        GenPlane_Status = 1;
+                        GenPlane_ModelIndex = 497;
+                    }
+                }
+
+                if (GenPlane_Status == 0)
+                {
+                    if (CGameLogic::LaRiotsActiveHere() == true)
+                    {
+                        GenPlane_Status = 1;
+                        GenPlane_ModelIndex = 497;
+                    }
+                    else if (GenPlane_Status == 0 && CWeather::WeatherRegion != 0 && CWeather::WeatherRegion != 4 &&
+                             !CPopCycle::m_bCurrentZoneIsGangArea && CWeather::OldWeatherType != 19 &&
+                             CWeather::NewWeatherType != 19 &&
+                             CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 200000 &&
+                             !AreWeInNoBigPlaneZone() &&
+                             !(FindPlayerVehicle(-1, false) &&
+                               (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 3 ||
+                                FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 5)))
+                    {
+                        GenPlane_ModelIndex = (CGeneral::GetRandomNumber() & 1) == 0 ? 577 : 592;
+                        GenPlane_Status = 1;
+                    }
+                }
+            }
+            else
                 GenPlane_LastTimeGenerated = CTimer::GetTimeInMilliseconds();
-                break;
-            }
-
-            if (FindPlayerPed(-1)->GetWantedLevel() >= 4 && FindPlayerVehicle(-1, false) &&
-                (FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
-                 FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_HELI) &&
-                FindPlayerVehicle(-1, false)->GetModelIndex() != 577 &&
-                FindPlayerVehicle(-1, false)->GetModelIndex() != 592 &&
-                CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 60000)
-            {
-                Int32 NumPolicePlanes = 0;
-                CVehiclePool &VehPool = CPools::GetVehiclePool();
-                CVehicle *pVehicle;
-                int32 i = VehPool.GetSize();
-                while (i--)
-                {
-                    pVehicle = VehPool.GetSlot(i);
-                    if (pVehicle)
-                    {
-                        if (pVehicle->AutoPilot.Mission == 59)
-                            NumPolicePlanes++;
-                    }
-                }
-
-                if (NumPolicePlanes < 1 || (NumPolicePlanes == 1 && FindPlayerPed(-1)->GetWantedLevel() >= 5))
-                {
-                    GenPlane_ModelIndex = 520;
-                    GenPlane_Status = 1;
-                }
-            }
-
-            if (NumPlanesAndHelis > 0)
-                break;
-
-            if (GenPlane_Status == 0)
-            {
-                if ((CWeather::WeatherRegion == 0 || CWeather::WeatherRegion == 4) && CWeather::OldWeatherType != 19 &&
-                    CWeather::NewWeatherType != 19 &&
-                    !(FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 3 ||
-                                                       FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 5)) &&
-                    CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 120000)
-                {
-                    switch (CGeneral::GetRandomNumber() & 7)
-                    {
-                    case 0:
-                    case 1:
-                    case 2:
-                    case 3:
-                        GenPlane_ModelIndex = 476;
-                        break;
-                    case 4:
-                        GenPlane_ModelIndex = 512;
-                        break;
-                    case 5:
-                    case 6:
-                        GenPlane_ModelIndex = 511;
-                        break;
-                    case 7:
-                        GenPlane_ModelIndex = 476;
-                        break;
-                    }
-                    GenPlane_Status = 1;
-                }
-            }
-
-            if (GenPlane_Status == 0 && CPopCycle::m_bCurrentZoneIsGangArea)
-            {
-                if (!CTheScripts::IsPlayerOnAMission() &&
-                    CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 350000)
-                {
-                    GenPlane_Status = 1;
-                    GenPlane_ModelIndex = 497;
-                }
-            }
-
-            if (GenPlane_Status == 0)
-            {
-                if (CGameLogic::LaRiotsActiveHere() == true)
-                {
-                    GenPlane_Status = 1;
-                    GenPlane_ModelIndex = 497;
-                }
-                else if (GenPlane_Status == 0 && CWeather::WeatherRegion != 0 && CWeather::WeatherRegion != 4 &&
-                         !CPopCycle::m_bCurrentZoneIsGangArea && CWeather::OldWeatherType != 19 &&
-                         CWeather::NewWeatherType != 19 &&
-                         CTimer::GetTimeInMilliseconds() > GenPlane_LastTimeGenerated + 200000 &&
-                         !AreWeInNoBigPlaneZone() &&
-                         !(FindPlayerVehicle(-1, false) && (FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 3 ||
-                                                            FindPlayerVehicle(-1, false)->GetVehicleAppearance() == 5)))
-                {
-                    GenPlane_ModelIndex = (CGeneral::GetRandomNumber() & 1) ? 592 : 577;
-                    GenPlane_Status = 1;
-                }
-            }
             break;
         case 1:
             if (CStreaming::HasModelLoaded(GenPlane_ModelIndex))
             {
                 if (GenPlane_ModelIndex == 497)
                 {
-                    CVector TargetCoors, Coors;
+                    CVector Coors, TargetCoors;
                     float PlaneOrientation, FlightHeight;
                     FindPlaneCreationCoors(&Coors, &TargetCoors, &PlaneOrientation, &FlightHeight, false);
 
@@ -1807,21 +1815,21 @@ void CPlane::DoPlaneGenerationAndRemoval()
                     pPlane->SetMoveSpeed(CMaths::Cos(PlaneOrientation) * FlightSpeed,
                                          CMaths::Sin(PlaneOrientation) * FlightSpeed, 0.0f);
                     pPlane->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
-                    if (GenPlane_ModelIndex == 520 || bBigPlane)
+                    if (bBigPlane || (GenPlane_ModelIndex == 520))
                     {
                         pPlane->ExtendedRemovalRange = 360;
                         if (bBigPlane)
                             pPlane->SetUsesCollision(false);
-
-                        if (GenPlane_ModelIndex == 520)
-                        {
-                            pPlane->AutoPilot.Mission = 59;
-                            pPlane->m_nSuspensionHydraulics = 0;
-                        }
                     }
                     else
                     {
                         pPlane->ExtendedRemovalRange = 150;
+                    }
+
+                    if (GenPlane_ModelIndex == 520)
+                    {
+                        pPlane->AutoPilot.Mission = 59;
+                        pPlane->m_nSuspensionHydraulics = 0;
                     }
                     pPlane->SetGearUp();
                     pPlane->SetEngineOn(true);
