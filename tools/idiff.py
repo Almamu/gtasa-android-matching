@@ -8,7 +8,8 @@ instruction or two. This aligns the two instruction streams (difflib) and prints
 `-C` lines of context, plus a similarity ratio. Branch targets and PC-relative offsets are ignored when aligning
 (they shift with everything before them), as are literal pool words; the original's side is annotated like
 tools/anno.py's (call targets, GOT slots, constants). `--all` prints the whole aligned listing; `-n` only the
-summary line per function.
+summary line per function. A static initializer named after another file than the original's (a scratch copy
+compiled as foo_v2.cpp) is compared with the original object's, as in tools/funcdiff.py.
 """
 import argparse
 import difflib
@@ -18,6 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import armdis  # noqa: E402
+import elfmodel  # noqa: E402
 
 IMM = re.compile(r"#-?(0x[0-9a-f]+|\d+)")
 CONDS = ("eq", "ne", "cs", "hs", "cc", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le")
@@ -95,7 +97,17 @@ def main():
     for name in args.names:
         try:
             _, _, ours = obj.function(name)
-            _, _, theirs = orig.function(name)
+            try:
+                _, _, theirs = orig.function(name)
+            except KeyError:
+                if not name.startswith("_GLOBAL__sub_I_"):
+                    raise
+                names = [s.name for s in obj.symtab.iter_symbols() if s["st_info"]["type"] == "STT_FUNC"]
+                sinit = elfmodel.load(args.binary).static_initializer(names)
+                if sinit is None:
+                    raise
+                _, _, theirs = orig.function(sinit)
+                name = f"{name} (as {sinit})"
         except KeyError as e:
             print(e.args[0])
             status = 1

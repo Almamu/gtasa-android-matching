@@ -8,9 +8,11 @@ the source's statement order, the line a branch or a shared return belongs to, a
 were can be read off the original. `--obj` does the same for one of our objects (compiled with -g), to compare the
 two line by line; `-c` prints only the line sequence (one line per run) instead of the instructions.
 
-`--cols` reads the line table itself (`llvm-dwarfdump --debug-line`, one compile unit) and groups the instructions
-by `file:line:column` instead: the column of each row, which `llvm-objdump -l` doesn't print. Columns tell the
-operand order of conditions and the nesting depth (see docs/decompiling.md §4.11).
+The runs come from the line table itself (`llvm-dwarfdump --debug-line`, one compile unit), every row of it:
+`file:0` runs are the rows for line 0, code the compiler made up or merged from several lines (a shared tail,
+spills, a hoisted load), which `llvm-objdump -l` folds into the line before. `--cols` groups by
+`file:line:column` instead: columns tell the operand order of conditions and the nesting depth (see
+docs/decompiling.md §4.11).
 """
 import argparse
 import bisect
@@ -27,7 +29,7 @@ ROW = re.compile(r"^\s*0x([0-9a-f]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+\s+\d+\s+\d+\s
 
 
 def objdump(path, start=None, stop=None, symbol=None):
-    cmd = ["llvm-objdump", "-d", "-l", "--no-show-raw-insn"]
+    cmd = ["llvm-objdump", "-d", "--no-show-raw-insn"]
     if start is not None:
         cmd += [f"--start-address={start:#x}", f"--stop-address={stop:#x}"]
     if symbol:
@@ -109,7 +111,7 @@ def row_list(path, start, stop, symbol=None):
                 if isinstance(sec, RelocationSection) and sec.name == ".rel.debug_line":
                     for r in sec.iter_relocations():
                         s = symtab.get_symbol(r["r_info_sym"])
-                        base = s["st_value"] if s["st_info"]["type"] != "STT_SECTION" else 0
+                        base = s["st_value"] & ~1 if s["st_info"]["type"] != "STT_SECTION" else 0
                         relocs[r["r_offset"]] = (s["st_shndx"], base)
         files, rows, sets = table(subprocess.run(["llvm-dwarfdump", "--debug-line", "-v", path],
                                                  capture_output=True, text=True).stdout)[0]
@@ -131,40 +133,26 @@ def row_list(path, start, stop, symbol=None):
     return out
 
 
-def col_runs(text, rows):
-    """runs() keyed by the line table's `file:line:column` instead of objdump's `file:line`."""
+def runs(path, start=None, stop=None, symbol=None, cols=False):
+    """(location, [(address, instruction)]) in address order for [start, stop) of the original (or `symbol` in one
+    of our objects): every instruction under the line-table row that covers it, as 'file:line' with the path
+    shortened ('file:line:column' with `cols`). Instructions before the first row are under '?'."""
+    rows = row_list(path, start, stop, symbol)
     addrs = [a for a, _ in rows]
     out = []
-    for l in text.splitlines():
+    for l in (objdump(path, symbol=symbol) if symbol else objdump(path, start, stop)).splitlines():
         m = re.match(r"^\s+([0-9a-f]+):\s+(.*)$", l)
         if not m:
             continue
         k = bisect.bisect_right(addrs, int(m.group(1), 16)) - 1
         loc = rows[k][1] if k >= 0 else "?"
+        if not cols and loc != "?":
+            loc = loc.rsplit(":", 1)[0]
         ins = re.sub(r"\s*@ imm = #-?0x[0-9a-f]+$", "", m.group(2)).strip().replace("\t", " ")
         if out and out[-1][0] == loc:
             out[-1][1].append((m.group(1), ins))
         else:
             out.append((loc, [(m.group(1), ins)]))
-    return out
-
-
-def runs(text):
-    """(location, [instructions]) in address order; location is 'file:line' with the path shortened."""
-    out, loc = [], None
-    for l in text.splitlines():
-        m = re.match(r"^; (.+):(\d+)$", l)
-        if m:
-            loc = f"{short(m.group(1))}:{m.group(2)}"
-            continue
-        m = re.match(r"^\s+([0-9a-f]+):\s+(.*)$", l)
-        if m and loc is not None:
-            ins = re.sub(r"\s*@ imm = #-?0x[0-9a-f]+$", "", m.group(2)).strip()
-            ins = re.sub(r"\t", " ", ins)
-            if out and out[-1][0] == loc:
-                out[-1][1].append((m.group(1), ins))
-            else:
-                out.append((loc, [(m.group(1), ins)]))
     return out
 
 
@@ -185,7 +173,7 @@ def main():
     ap.add_argument("names", nargs="+")
     ap.add_argument("--obj", help="also show this object's copy of each function")
     ap.add_argument("-c", action="store_true", help="only the sequence of lines")
-    ap.add_argument("--cols", action="store_true", help="group by line and column (from the line table)")
+    ap.add_argument("--cols", action="store_true", help="group by line and column")
     args = ap.parse_args()
     model = elfmodel.load(args.binary)
     funcs = {s.name: (s.value & ~1, s.size) for s in model.symtab if s.type == "FUNC"}
@@ -194,13 +182,9 @@ def main():
             print(f"{name}: not in the symbol table")
             continue
         addr, size = funcs[name]
-        text = objdump(args.binary, addr, addr + size)
-        rs = col_runs(text, row_list(args.binary, addr, addr + size)) if args.cols else runs(text)
-        show(f"{name} (original)", rs, args.c)
+        show(f"{name} (original)", runs(args.binary, addr, addr + size, cols=args.cols), args.c)
         if args.obj:
-            text = objdump(args.obj, symbol=name)
-            rs = col_runs(text, row_list(args.obj, 0, 0, symbol=name)) if args.cols else runs(text)
-            show(f"{name} (ours)", rs, args.c)
+            show(f"{name} (ours)", runs(args.obj, symbol=name, cols=args.cols), args.c)
 
 
 if __name__ == "__main__":
