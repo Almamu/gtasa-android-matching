@@ -1,9 +1,3 @@
-// Doesn't match yet: 50 of 51 functions match. TextureRasterDefaultBuildMipmaps is 490 bytes against 488: the
-// original keeps &mipArray[0] as a PHI that it spills once at the join after the three mipArray[0] set-up paths (the
-// join use here is the `if (!mipArray[0])` check; without any join use the address is rematerialised and the function
-// is 16 bytes short). Ours spills it inside the sourceImage-depth-32 path as well (`mov r5, r8` ends that block, where
-// the original has it first and tail-merges the spill store), 2 bytes more. TextureDefaultRead and _rwTextureOpen
-// match apart from the call and pool offsets this shifts.
 #include "batextur.h"
 #include "baimras.h"
 #include "baresamp.h"
@@ -583,46 +577,40 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
     RwUInt32 autoMipmap;
     RwRGBA MipPalette[256];
 
-    rasterWidth = raster->width;
-    rasterHeight = raster->height;
+    rasterWidth = RwRasterGetWidth(raster);
+    rasterHeight = RwRasterGetHeight(raster);
     rasterDepth = 32;
 
-    if (sourceImage)
+    if (!sourceImage)
     {
-        if (sourceImage->depth == 32)
+        mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, rasterDepth);
+        if (mipArray[0])
         {
-            mipArray[0] = sourceImage;
-        }
-        else
-        {
-            mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, rasterDepth);
-            if (!mipArray[0])
+            if (RwImageAllocatePixels(mipArray[0]) == NULL)
             {
                 return NULL;
             }
-
-            if (!RwImageAllocatePixels(mipArray[0]))
-            {
-                return NULL;
-            }
-
-            RwImageCopy(mipArray[0], sourceImage);
+            RwImageSetFromRaster(mipArray[0], raster);
         }
     }
     else
     {
-        mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, rasterDepth);
-        if (!mipArray[0])
+        if (RwImageGetDepth(sourceImage) != 32)
         {
-            return NULL;
+            mipArray[0] = RwImageCreate(rasterWidth, rasterHeight, rasterDepth);
+            if (mipArray[0])
+            {
+                if (RwImageAllocatePixels(mipArray[0]) == NULL)
+                {
+                    return NULL;
+                }
+                RwImageCopy(mipArray[0], sourceImage);
+            }
         }
-
-        if (!RwImageAllocatePixels(mipArray[0]))
+        else
         {
-            return NULL;
+            mipArray[0] = sourceImage;
         }
-
-        RwImageSetFromRaster(mipArray[0], raster);
     }
 
     if (!mipArray[0])
@@ -641,7 +629,8 @@ static RwRaster *TextureRasterDefaultBuildMipmaps(RwRaster *raster, RwImage *sou
 
         if (RwRasterLock(raster, (RwUInt8)mipLevel, rwRASTERLOCKREAD))
         {
-            mipArray[mipLevel] = RwImageCreateResample(mipArray[mipLevel - 1], raster->width, raster->height);
+            mipArray[mipLevel] =
+                RwImageCreateResample(mipArray[mipLevel - 1], RwRasterGetWidth(raster), RwRasterGetHeight(raster));
             RwRasterUnlock(raster);
         }
 
