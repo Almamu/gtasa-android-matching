@@ -1,13 +1,3 @@
-// Work in progress: 26 of 27 functions match. Left: LoadTask::TryLoadSound (1048 bytes, original 1064), only its
-// silence-trimming loops:
-// - the first loop: the original tests `*data > -testVal`, `dataSize > 1024` and `*data < testVal` as three branches
-//   (the line table's columns confirm that condition: `&&` at columns 28 and 47). Ours: the module-level SimplifyCFG
-//   folds the third test into the header's branch (after EarlyCSE merged the two loads of `*data`), and InstCombine
-//   then merges the two `*data` tests into one range check (`addw #0x7ff; uxth; cmp #0xffe`) ahead of the dataSize
-//   test. Nesting, parentheses, operand order, `data[0]` and a `for` didn't change it.
-// - the third loop (`end`): the original computes `end` as `data + (dataSize >> 1)` (`lsrs; add.w ..., lsl #1`) and
-//   peels the first `end[-1]` test; ours folds the shift into `bic #1` and keeps a plain loop. Probably the same
-//   cause as the first.
 #include "AEMP3BankLoader.h"
 #include "AEAudioUtility.h"
 #include "AEMP3Decoder.h"
@@ -150,7 +140,10 @@ struct LoadTask
         {
             const int testVal = 2048;
 
-            while (*data > -testVal && dataSize > 1024 && *data < testVal)
+            // The term orders follow the line table's columns: the dataSize test is the second `&&`'s in this
+            // loop (the two sample tests stay two branches) and the first `&&`'s in the third loop (where they
+            // fold into one range check)
+            while (*data > -testVal && *data < testVal && dataSize > 1024)
             {
                 data++;
                 dataSize -= 2;
@@ -162,11 +155,11 @@ struct LoadTask
                 dataSize += 2;
             }
 
-            short *end = data + dataSize / 2;
-            while (dataSize > 1024 && end[-1] > -testVal && end[-1] < testVal)
+            short *end = data + (dataSize / 2 - 1);
+            while (*end > -testVal && dataSize > 1024 && *end < testVal)
             {
-                end--;
                 dataSize -= 2;
+                end--;
             }
 
             intoSound.length = dataSize * 500 / intoSound.frequency;
