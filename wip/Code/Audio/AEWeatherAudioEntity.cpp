@@ -1,23 +1,17 @@
-// Not matching yet (3 of 5 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAEWeatherAudioEntity::UpdateParameters: 2740 bytes against 2764. In the wind-frequency step-down (line 408) the
-//   original computes `Max(sfOldFreqLeft - 0.1f, 1.0f)` as vcmpe + a predicated vorrgt into the 1.0 in s0 and keeps
-//   the "equal" path as its own block (SetRelativeFrequency(old) without storing sfOldFreqLeft); ours folds it into
-//   vmax (ternary, >=/<, if/else, diamonds and chained assignments tried).
-//   Deep dive 2026-10-31: the original's IR kept that MAX as a branch, not a select. In our -O2 IR (with
-//   `sfOldFreqLeft = MIN(...)` / `= MAX(...)` in the two arms and one SetRelativeFrequency(sfOldFreqLeft) at line 413,
-//   as the line table says), replacing `select (fcmp ogt a, 1.0), a, 1.0` by `br` to a block passing `a` (the false
-//   edge passing 1.0 straight to the shared store block's phi) and compiling backend-only matches all 2764 bytes:
-//   the if-converter predicates the phi copy (`vorrgt` is a widened COPY). SimplifyCFG's SpeculativelyExecuteBB
-//   refuses branches on an fcmp, so only FoldTwoEntryPHINode could have made the select: in the original something
-//   kept it from folding the MAX's diamond (a phi with more than two entries, or arms too costly to speculate).
-//   Dropping `nnan` from the fcmp instead gives 2764 bytes with `vmovgt.f32` for `vorrgt`. Not found: MIN/MAX
-//   argument orders, `fWindFreq` (the DWARF has it, no location) as the phi, nested else, a static bound.
+// Not matching yet (4 of 5 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
 // - CAEWeatherAudioEntity::AddAudioEvent: 652 bytes against 656, register allocation only: the original keeps the
-//   SetAudioEvent value (1, then 2) in r8 and rematerialises the -100.0 volume; ours keeps -100.0 in r8.
-//   The line table writes the frequency `0.4f *` (649:55) then `gfThunderFrequencyVariations[ThunderFrequencyIndex] *
-//   0.8909f` on the next line (650:3, 650:55), and the volume of the last two as `MIN(fEventVolume, 0.0f)` (a macro
-//   at 663:3); the original computes fEventVolume (`vol + Log10(...) * 20.0f`, line 639) only at its first use.
-//   Neither form changes the allocation (tried 2026-10-31).
+//   SetAudioEvent value (1, then 2) in r8 and rematerialises the -100.0 volume; ours keeps -100.0 in r8 (and 20.0 and
+//   0.8909 swap s18/s20). The line table writes the frequency `0.4f *` (649:55) then
+//   `gfThunderFrequencyVariations[ThunderFrequencyIndex] * 0.8909f` on the next line (650:3, 650:55), and the volume
+//   of the last two as `MIN(fEventVolume, 0.0f)` (a macro at 663:3); the original computes fEventVolume
+//   (`vol + Log10(...) * 20.0f`, line 639) only at its first use. Neither form changes the allocation (tried again
+//   2026-10-31: both, and fEventVolume computed just before the third Initialise, which is 20 bytes shorter). The
+//   DWARF has no statics for these constants (unlike the wind code's).
+// Matched 2026-10-31: UpdateParameters, once the wind code reads the DWARF's non-const statics (AE_WIND_*,
+// AE_SWITCH_PROBABILITY; no location, so GlobalOpt folds them late) and the frequency step writes sfOldFreqLeft with
+// MIN/MAX in each arm and calls SetRelativeFrequency(sfOldFreqLeft) once (fWindFreq stays declared and unused, as the
+// DWARF lists it with no location): the loads of the statics make the MIN/MAX diamonds too costly for the first
+// SimplifyCFG, and the line-408 MAX's false edge then reaches the shared store as a branch (vcmpe + vorrgt).
 #include "AEWeatherAudioEntity.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -41,10 +35,18 @@ Int16 CAEWeatherAudioEntity::m_snLastRainDropSoundID = 2;
 CAETwinLoopSoundEntity CAEWeatherAudioEntity::m_sRainSoundL;
 CAETwinLoopSoundEntity CAEWeatherAudioEntity::m_sRainSoundR;
 
+static float AE_WIND_MIN_VOLUME = -33.0f;
+static float AE_WIND_VOLUME_STEP_UP_SIZE = 0.6f;
+static float AE_WIND_VOLUME_STEP_DOWN_SIZE = 0.6f;
+static float AE_WIND_MAX_VOLUME = 21.0f;
+static float AE_WIND_MAX_FREQ = 1.2f;
+static float AE_WIND_FREQ_STEP_UP_SIZE = 0.1f;
+static float AE_WIND_FREQ_STEP_DOWN_SIZE = 0.1f;
 static float sfWindOffset;
 static bool sbWindOffset = true;
 static float sfWindFreq;
 static float sfOldFreqLeft = 1.0f;
+static float AE_SWITCH_PROBABILITY = 0.07f;
 static float fWindRatioLowerRange[3][2] = {{0.0f, 0.0f}, {0.3f, 0.4f}, {1.0001f, 0.5f}};
 static float fWindRatioUpperRange[3][2] = {{0.0f, 0.5f}, {0.3f, 1.0f}, {1.0001f, 1.0f}};
 
@@ -267,39 +269,31 @@ void CAEWeatherAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
             fWind = fWind > 0.0f ? fWind : 0.0f;
             fWindRatio = fWindRatioLower + (fWindRatioUpper - fWindRatioLower) * fWind;
 
-            if (CAEAudioUtility::ResolveProbability(0.07f))
+            if (CAEAudioUtility::ResolveProbability(AE_SWITCH_PROBABILITY))
                 sbWindOffset = !sbWindOffset;
 
-            sfWindOffset = fWindRatio * 21.0f * (sbWindOffset ? 1.0f : 0.0f);
-            sfWindFreq = fWindRatio * 1.2f * (sbWindOffset ? 1.0f : 0.0f);
+            sfWindOffset = fWindRatio * AE_WIND_MAX_VOLUME * (sbWindOffset ? 1.0f : 0.0f);
+            sfWindFreq = fWindRatio * AE_WIND_MAX_FREQ * (sbWindOffset ? 1.0f : 0.0f);
 
             if (CGame::currArea == 0)
             {
-                fMaxWindVolume = sfWindOffset + -33.0f;
+                fMaxWindVolume = sfWindOffset + AE_WIND_MIN_VOLUME;
 
                 if (pSound->GetEmittedVolume() < fMaxWindVolume)
-                    pSound->SetEmittedVolume(pSound->GetEmittedVolume() + 0.6f < fMaxWindVolume
-                                                 ? pSound->GetEmittedVolume() + 0.6f
+                    pSound->SetEmittedVolume(pSound->GetEmittedVolume() + AE_WIND_VOLUME_STEP_UP_SIZE < fMaxWindVolume
+                                                 ? pSound->GetEmittedVolume() + AE_WIND_VOLUME_STEP_UP_SIZE
                                                  : fMaxWindVolume);
                 else if (pSound->GetEmittedVolume() > fMaxWindVolume)
-                    pSound->SetEmittedVolume(pSound->GetEmittedVolume() - 0.6f > fMaxWindVolume
-                                                 ? pSound->GetEmittedVolume() - 0.6f
+                    pSound->SetEmittedVolume(pSound->GetEmittedVolume() - AE_WIND_VOLUME_STEP_DOWN_SIZE > fMaxWindVolume
+                                                 ? pSound->GetEmittedVolume() - AE_WIND_VOLUME_STEP_DOWN_SIZE
                                                  : fMaxWindVolume);
 
                 if (sfOldFreqLeft < sfWindFreq)
-                {
-                    fWindFreq = sfOldFreqLeft + 0.1f < sfWindFreq ? sfOldFreqLeft + 0.1f : sfWindFreq;
-                    sfOldFreqLeft = fWindFreq;
-                }
+                    sfOldFreqLeft = MIN(sfOldFreqLeft + AE_WIND_FREQ_STEP_UP_SIZE, sfWindFreq);
                 else if (sfOldFreqLeft > sfWindFreq)
-                {
-                    fWindFreq = sfOldFreqLeft - 0.1f > 1.0f ? sfOldFreqLeft - 0.1f : 1.0f;
-                    sfOldFreqLeft = fWindFreq;
-                }
-                else
-                    fWindFreq = sfOldFreqLeft;
+                    sfOldFreqLeft = MAX(sfOldFreqLeft - AE_WIND_FREQ_STEP_DOWN_SIZE, 1.0f);
 
-                pSound->SetRelativeFrequency(fWindFreq);
+                pSound->SetRelativeFrequency(sfOldFreqLeft);
             }
             else
             {
