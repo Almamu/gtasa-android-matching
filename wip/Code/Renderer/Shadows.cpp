@@ -1,20 +1,16 @@
-// Work in progress: 34 of the unit's 39 functions match (all are drafted). Left:
-// - CastShadowEntityXYZ (1796 against 1800; inline, a COMDAT copy, with IntersectEntityRenderTriangleCB inlined into
-//   it). The callback's ZCLIP is 0 (its DWARF value; the vShad z tests) and the normal offset is a literal -0.028:
-//   written straight into the three sums, Reassociate turns x + n * -0.028 into x - n * 0.028 and GVN reuses the
-//   caller's collNormalScaled; through the `offset` temporary (not in the DWARF) the multiply by -0.028 stays, as in
-//   the original. Left: the non-fade branch's imv[2] colour store is merged with the fade branch's (the original keeps
-//   three stores there), and the order of two hoisted GOT loads (TempBufferRenderIndexList, TempBufferVerticesStored).
+// Work in progress: 36 of the unit's 39 functions match (all are drafted). Left:
 // - CastShadowEntityXY (5548 against 5776): drafted from the binary (the three Sutherland-Hodgman passes against the
 //   triangle's edges, the plane z, the transform back, the poly bunch or the immediate render).
-// - StoreShadowForVehicle (1968 against 1964): only register allocation left; the original keeps the initial
-//   pShadowTexture in r8 and spills the switch's result at each case ([sp, #0x34]), ours keeps it in fp.
-// - RenderStoredShadows (1656 against 1652): rewritten to the DWARF's locals and the line table's nesting (the
-//   bRendered and Type/pTex tests as enclosing ifs); register allocation and the hoisted GOT loads' order left (the
-//   original keeps ShadowNum in r6 across the outer loop).
-// - StoreStaticShadow (784 against 780): the original's final `if (pFirstBunch) return true; return false;` is a
-//   branch to the return-true block it shares with the early returns, ours a select; its free-slot loop exit also
-//   keeps a `ShadowNum != 48` test (bne.w) that the original threads into the loop exit only.
+// - StoreShadowForVehicle (same size): only register allocation left. The original keeps the initial pShadowTexture
+//   in r8 and spills the second switch's result at each case ([sp, #0x34]); ours keeps the phi in fp until a spill
+//   before the GetUp().z test. Done: the body sits in `if (GetShadowStrength())` and `if (DistSqr < ...)` blocks (the
+//   DWARF's lexical blocks, `if(` columns 5 and 6), the second switch's cases in line order (bike 816, heli 841,
+//   planes 849, RC baron 857, car 865), the planes' texture before ShadowStrength (849/850), bDrawShadow (const 0)
+//   declared, _1_8_rad before pBike.
+// - RenderStoredShadows (1680 against 1652): the raster is RwTextureGetRaster(asShadowsStored[ShadowNum].pTex), not
+//   `tex` (the original reloads pTex from the array after SetRenderModeForShadowType); that cost 28 bytes of
+//   register allocation (the isAdditive chain's join gets copies), which was already off: the hoisted GOT loads'
+//   stack slots are 4 bytes apart from the original's and ShadowNum lives in r6 there.
 #include "Shadows.h"
 #include "RealTimeShadow.h"
 #include "color.h"
@@ -188,89 +184,92 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
                                  UInt8 Blue, float ShadowDepth, float TextureScale, float MaxDist, bool bFromTree,
                                  float Margin)
 {
-    float DistSqr = (pCoors->x - TheCamera.GetPosition().x) * (pCoors->x - TheCamera.GetPosition().x) +
-                    (pCoors->y - TheCamera.GetPosition().y) * (pCoors->y - TheCamera.GetPosition().y);
+    Int16 ShadowNum = 0;
+    float DistSqr, Dist, ShadowStrength;
 
-    if (DistSqr >= MaxDist * MaxDist && MaxDist != 0.0f)
-        return true;
+    DistSqr = (pCoors->x - TheCamera.GetPosition().x) * (pCoors->x - TheCamera.GetPosition().x) +
+              (pCoors->y - TheCamera.GetPosition().y) * (pCoors->y - TheCamera.GetPosition().y);
 
-    if (MaxDist != 0.0f)
+    if (DistSqr < MaxDist * MaxDist || MaxDist == 0.0f)
     {
-        float Dist = CMaths::Sqrt(DistSqr);
-        if (Dist >= MaxDist * 0.75f)
+        if (MaxDist != 0.0f)
         {
-            float ShadowStrength = 1.0f - (Dist - MaxDist * 0.75f) * (4.0f / MaxDist);
-            Brightness = Brightness * ShadowStrength;
-            Red = Red * ShadowStrength;
-            Green = Green * ShadowStrength;
-            Blue = Blue * ShadowStrength;
+            Dist = CMaths::Sqrt(DistSqr);
+            if (Dist >= MaxDist * 0.75f)
+            {
+                ShadowStrength = 1.0f - (Dist - MaxDist * 0.75f) * (4.0f / MaxDist);
+                Brightness = Brightness * ShadowStrength;
+                Red = Red * ShadowStrength;
+                Green = Green * ShadowStrength;
+                Blue = Blue * ShadowStrength;
+            }
+        }
+
+        while (ShadowNum < 48 && (aStaticShadows[ShadowNum].ID != ID || aStaticShadows[ShadowNum].pFirstBunch == NULL))
+        {
+            ShadowNum++;
+        }
+
+        if (ShadowNum < 48)
+        {
+            if ((CMaths::Abs(pCoors->x - aStaticShadows[ShadowNum].Coors.x) < Margin &&
+                 CMaths::Abs(pCoors->y - aStaticShadows[ShadowNum].Coors.y) < Margin) ||
+                (CMaths::Abs(pCoors->x - aStaticShadows[ShadowNum].Coors.x) < 0.05f &&
+                 CMaths::Abs(pCoors->y - aStaticShadows[ShadowNum].Coors.y) < 0.05f &&
+                 CMaths::Abs(pCoors->z - aStaticShadows[ShadowNum].Coors.z) < 2.0f &&
+                 aStaticShadows[ShadowNum].ForwardX == ForwardX && aStaticShadows[ShadowNum].ForwardY == ForwardY &&
+                 aStaticShadows[ShadowNum].SideX == SideX && aStaticShadows[ShadowNum].SideY == SideY))
+            {
+                aStaticShadows[ShadowNum].UpdatedThisFrame = true;
+                aStaticShadows[ShadowNum].Type = Type;
+                aStaticShadows[ShadowNum].pTex = pTexture;
+                aStaticShadows[ShadowNum].Brightness = Brightness;
+                aStaticShadows[ShadowNum].Red = Red;
+                aStaticShadows[ShadowNum].Green = Green;
+                aStaticShadows[ShadowNum].Blue = Blue;
+                aStaticShadows[ShadowNum].ShadowDepth = ShadowDepth;
+                aStaticShadows[ShadowNum].TextureScale = TextureScale;
+                aStaticShadows[ShadowNum].bFromTree = bFromTree;
+                aStaticShadows[ShadowNum].TimeAdded = CTimer::m_snTimeInMilliseconds;
+                return true;
+            }
+            aStaticShadows[ShadowNum].Free();
+        }
+        else
+        {
+            ShadowNum = 0;
+            while (ShadowNum < 48 && aStaticShadows[ShadowNum].pFirstBunch)
+            {
+                ShadowNum++;
+            }
+            if (ShadowNum == 48)
+                return true;
+        }
+
+        {
+            aStaticShadows[ShadowNum].ID = ID;
+            aStaticShadows[ShadowNum].Type = Type;
+            aStaticShadows[ShadowNum].pTex = pTexture;
+            aStaticShadows[ShadowNum].Brightness = Brightness;
+            aStaticShadows[ShadowNum].Red = Red;
+            aStaticShadows[ShadowNum].Green = Green;
+            aStaticShadows[ShadowNum].Blue = Blue;
+            aStaticShadows[ShadowNum].ShadowDepth = ShadowDepth;
+            aStaticShadows[ShadowNum].TextureScale = TextureScale;
+            aStaticShadows[ShadowNum].Coors = *pCoors;
+            aStaticShadows[ShadowNum].UpdatedThisFrame = true;
+            aStaticShadows[ShadowNum].bFromTree = bFromTree;
+            aStaticShadows[ShadowNum].ForwardX = ForwardX;
+            aStaticShadows[ShadowNum].ForwardY = ForwardY;
+            aStaticShadows[ShadowNum].SideX = SideX;
+            aStaticShadows[ShadowNum].SideY = SideY;
+            aStaticShadows[ShadowNum].TimeAdded = CTimer::m_snTimeInMilliseconds;
+            GeneratePolysForStaticShadow(ShadowNum);
+            if (aStaticShadows[ShadowNum].pFirstBunch == NULL)
+                return false;
         }
     }
-
-    Int16 C;
-    for (C = 0; C < 48; C++)
-    {
-        if (aStaticShadows[C].ID == ID && aStaticShadows[C].pFirstBunch)
-            break;
-    }
-
-    if (C < 48)
-    {
-        if ((CMaths::Abs(pCoors->x - aStaticShadows[C].Coors.x) < Margin &&
-             CMaths::Abs(pCoors->y - aStaticShadows[C].Coors.y) < Margin) ||
-            (CMaths::Abs(pCoors->x - aStaticShadows[C].Coors.x) < 0.05f &&
-             CMaths::Abs(pCoors->y - aStaticShadows[C].Coors.y) < 0.05f &&
-             CMaths::Abs(pCoors->z - aStaticShadows[C].Coors.z) < 2.0f && aStaticShadows[C].ForwardX == ForwardX &&
-             aStaticShadows[C].ForwardY == ForwardY && aStaticShadows[C].SideX == SideX &&
-             aStaticShadows[C].SideY == SideY))
-        {
-            aStaticShadows[C].Type = Type;
-            aStaticShadows[C].UpdatedThisFrame = true;
-            aStaticShadows[C].pTex = pTexture;
-            aStaticShadows[C].Brightness = Brightness;
-            aStaticShadows[C].Red = Red;
-            aStaticShadows[C].Green = Green;
-            aStaticShadows[C].Blue = Blue;
-            aStaticShadows[C].ShadowDepth = ShadowDepth;
-            aStaticShadows[C].TextureScale = TextureScale;
-            aStaticShadows[C].bFromTree = bFromTree;
-            aStaticShadows[C].TimeAdded = CTimer::m_snTimeInMilliseconds;
-            return true;
-        }
-        aStaticShadows[C].Free();
-    }
-    else
-    {
-        for (C = 0; C < 48; C++)
-        {
-            if (aStaticShadows[C].pFirstBunch == NULL)
-                break;
-        }
-        if (C == 48)
-            return true;
-    }
-
-    aStaticShadows[C].ID = ID;
-    aStaticShadows[C].Type = Type;
-    aStaticShadows[C].pTex = pTexture;
-    aStaticShadows[C].Brightness = Brightness;
-    aStaticShadows[C].Red = Red;
-    aStaticShadows[C].Green = Green;
-    aStaticShadows[C].Blue = Blue;
-    aStaticShadows[C].ShadowDepth = ShadowDepth;
-    aStaticShadows[C].TextureScale = TextureScale;
-    aStaticShadows[C].Coors = *pCoors;
-    aStaticShadows[C].UpdatedThisFrame = true;
-    aStaticShadows[C].bFromTree = bFromTree;
-    aStaticShadows[C].ForwardX = ForwardX;
-    aStaticShadows[C].ForwardY = ForwardY;
-    aStaticShadows[C].SideX = SideX;
-    aStaticShadows[C].SideY = SideY;
-    aStaticShadows[C].TimeAdded = CTimer::m_snTimeInMilliseconds;
-    GeneratePolysForStaticShadow(C);
-    if (aStaticShadows[C].pFirstBunch)
-        return true;
-    return false;
+    return true;
 }
 
 void CStaticShadow::Free()
@@ -323,7 +322,7 @@ void CShadows::RenderStoredShadows(bool renderAdditive)
 
             SetRenderModeForShadowType(asShadowsStored[ShadowNum].Type);
 
-            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(tex));
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(asShadowsStored[ShadowNum].pTex));
             RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
 
             for (int32 RenderShadowNum = ShadowNum; RenderShadowNum < ShadowsStoredToBeRendered; RenderShadowNum++)
@@ -600,215 +599,219 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
 {
     RwTexture *pShadowTexture = gpShadowCarTex;
 
-    if (CTimeCycle::GetShadowStrength() == 0)
-        return;
-
-    float ShadowDepth;
-    CVector ShadowPos = pVehicle->GetPosition();
-    CVector CamPos = TheCamera.GetPosition();
-
-    float DistSqr =
-        (ShadowPos.x - CamPos.x) * (ShadowPos.x - CamPos.x) + (ShadowPos.y - CamPos.y) * (ShadowPos.y - CamPos.y);
-    if (CCutsceneMgr::IsCutsceneRunning())
-        DistSqr /= TheCamera.LODDistMultiplier * TheCamera.LODDistMultiplier * 4.0f;
-
-    float fMAX_SHADOW_DISTANCE;
-    switch (VehicleShadowType)
+    if (CTimeCycle::GetShadowStrength())
     {
-    case VEHICLE_SHADOW_PLANE:
-    case VEHICLE_SHADOW_RCBARON:
-        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
-        break;
-    case VEHICLE_SHADOW_HELI:
-        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
-        break;
-    case VEHICLE_SHADOW_HUGEPLANE:
-        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 512.0f : 288.0f;
-        break;
-    default:
-        fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f;
-        if (DistSqr >= fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
-            return;
-        if (UseAdvancedShadows(pVehicle->GetVehicleType()))
+        float ShadowDepth;
+        CVector ShadowPos = pVehicle->GetPosition();
+        CVector CamPos = TheCamera.GetPosition();
+
+        float DistSqr =
+            (ShadowPos.x - CamPos.x) * (ShadowPos.x - CamPos.x) + (ShadowPos.y - CamPos.y) * (ShadowPos.y - CamPos.y);
+        if (CCutsceneMgr::IsCutsceneRunning())
+            DistSqr /= TheCamera.LODDistMultiplier * TheCamera.LODDistMultiplier * 4.0f;
+
+        float fMAX_SHADOW_DISTANCE;
+        bool bDrawShadow = false;
+        switch (VehicleShadowType)
         {
-            g_realTimeShadowMan.DoShadowThisFrame(pVehicle);
-            return;
+        case VEHICLE_SHADOW_PLANE:
+        case VEHICLE_SHADOW_RCBARON:
+            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
+            break;
+        case VEHICLE_SHADOW_HELI:
+            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
+            break;
+        case VEHICLE_SHADOW_HUGEPLANE:
+            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 512.0f : 288.0f;
+            break;
+        default:
+            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f;
+            if (DistSqr >= fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
+                return;
+            if (UseAdvancedShadows(pVehicle->GetVehicleType()))
+            {
+                g_realTimeShadowMan.DoShadowThisFrame(pVehicle);
+                return;
+            }
+            break;
         }
-        break;
-    }
 
-    if (DistSqr >= fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
-        return;
-
-    const float Dist = CMaths::Sqrt(DistSqr);
-    Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
-    if (Dist >= fMAX_SHADOW_DISTANCE * 0.75f)
-        ShadowStrength =
-            ((Dist - fMAX_SHADOW_DISTANCE * 0.75f) / (fMAX_SHADOW_DISTANCE * -0.25f) + 1.0f) * ShadowStrength;
-
-    const uint32 ModelIndex = pVehicle->GetModelIndex();
-    CColModel *pColModel = &pVehicle->GetColModel();
-    float ShadowLength = pColModel->GetBoundBoxMax().y - pColModel->GetBoundBoxMin().y;
-    float ShadowWidth = pColModel->GetBoundBoxMax().x - pColModel->GetBoundBoxMin().x;
-    float DisplaceScale = 1.0f;
-
-    switch (ModelIndex)
-    {
-    case 448:
-    case 461:
-    case 462:
-    case 481:
-    case 509:
-    case 510:
-    case 521:
-    case 522:
-        ShadowLength *= 1.2f;
-        DisplaceScale = 0.05f;
-        break;
-    case 417:
-    case 425:
-    case 447:
-    case 469:
-    case 487:
-    case 497:
-        ShadowWidth *= 3.0f;
-        ShadowLength *= 1.4f;
-        DisplaceScale = 0.5f;
-        break;
-    case 463:
-    case 468:
-    case 523:
-        ShadowLength *= 1.5f;
-        DisplaceScale = 0.03f;
-        break;
-    case 465:
-    case 501:
-        ShadowWidth *= 2.0f;
-        ShadowLength *= 1.5f;
-        DisplaceScale = 0.2f;
-        break;
-    case 539:
-        return;
-    }
-
-    float Displace = (ShadowLength * 0.5f - pColModel->GetBoundBoxMax().y) * DisplaceScale;
-    ShadowPos.x -= pVehicle->GetMatrix().GetForward().x * Displace;
-    ShadowPos.y -= pVehicle->GetMatrix().GetForward().y * Displace;
-
-    ShadowDepth = 4.5f;
-    switch (VehicleShadowType)
-    {
-    case VEHICLE_SHADOW_CAR:
-        pShadowTexture = gpShadowCarTex;
-        break;
-    case VEHICLE_SHADOW_BIKE:
-    {
-        CBike *pBike = (CBike *)pVehicle;
-        const float _1_8_rad = 16.0f / PI;
-        float scale = CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad + 1.0f;
-        // status 4: the original's value; its name is unconfirmed
-        if (pVehicle->GetStatus() == 4)
+        if (DistSqr < fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
         {
-            float fZet = CMaths::Abs(pVehicle->GetMatrix().GetRight().z);
-            if (fZet > 0.6f)
-                scale = scale + fZet * 4.0f;
-        }
-        ShadowWidth *= scale;
-        pShadowTexture = gpShadowBikeTex;
-        break;
-    }
-    case VEHICLE_SHADOW_HELI:
-        pShadowTexture = gpShadowHeliTex;
-        if (FindPlayerVehicle(-1, false) == pVehicle)
-            ShadowDepth = 50.0f;
-        break;
-    case VEHICLE_SHADOW_PLANE:
-    case VEHICLE_SHADOW_HUGEPLANE:
-        ShadowStrength = CTimeCycle::GetShadowStrength();
-        pShadowTexture = gpShadowBaronTex;
-        if (FindPlayerVehicle(-1, false) == pVehicle)
-            ShadowDepth = 50.0f;
-        break;
-    case VEHICLE_SHADOW_RCBARON:
-        ShadowWidth *= 2.2f;
-        ShadowLength *= 1.5f;
-        pShadowTexture = gpShadowBaronTex;
-        break;
-    }
+            const float Dist = CMaths::Sqrt(DistSqr);
+            Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
+            if (Dist >= fMAX_SHADOW_DISTANCE * 0.75f)
+                ShadowStrength =
+                    ((Dist - fMAX_SHADOW_DISTANCE * 0.75f) / (fMAX_SHADOW_DISTANCE * -0.25f) + 1.0f) * ShadowStrength;
 
-    CVector2D ParamL, ParamW;
-    ParamL.x = pVehicle->GetMatrix().GetForward().x;
-    ParamL.y = pVehicle->GetMatrix().GetForward().y;
+            const uint32 ModelIndex = pVehicle->GetModelIndex();
+            CColModel *pColModel = &pVehicle->GetColModel();
+            float ShadowLength = pColModel->GetBoundBoxMax().y - pColModel->GetBoundBoxMin().y;
+            float ShadowWidth = pColModel->GetBoundBoxMax().x - pColModel->GetBoundBoxMin().x;
+            float DisplaceScale = 1.0f;
 
-    CVector worldUpVec(0.0f, 0.0f, 1.0f);
-    CVector carRightVec = CrossProduct(pVehicle->GetMatrix().GetForward(), worldUpVec);
+            switch (ModelIndex)
+            {
+            case 448:
+            case 461:
+            case 462:
+            case 481:
+            case 509:
+            case 510:
+            case 521:
+            case 522:
+                ShadowLength *= 1.2f;
+                DisplaceScale = 0.05f;
+                break;
+            case 417:
+            case 425:
+            case 447:
+            case 469:
+            case 487:
+            case 497:
+                ShadowWidth *= 3.0f;
+                ShadowLength *= 1.4f;
+                DisplaceScale = 0.5f;
+                break;
+            case 463:
+            case 468:
+            case 523:
+                ShadowLength *= 1.5f;
+                DisplaceScale = 0.03f;
+                break;
+            case 465:
+            case 501:
+                ShadowWidth *= 2.0f;
+                ShadowLength *= 1.5f;
+                DisplaceScale = 0.2f;
+                break;
+            case 539:
+                return;
+            }
 
-    ParamW.x = carRightVec.x;
-    ParamW.y = carRightVec.y;
+            float Displace = (ShadowLength * 0.5f - pColModel->GetBoundBoxMax().y) * DisplaceScale;
+            ShadowPos.x -= pVehicle->GetMatrix().GetForward().x * Displace;
+            ShadowPos.y -= pVehicle->GetMatrix().GetForward().y * Displace;
 
-    float lengthParamW = CMaths::Sqrt(ParamW.x * ParamW.x + ParamW.y * ParamW.y);
-    if (lengthParamW < 0.5f)
-    {
-        ParamW.x = ParamW.x / lengthParamW * 0.5f;
-        ParamW.y = ParamW.y / lengthParamW * 0.5f;
-    }
-    if (pVehicle->GetMatrix().GetUp().z < 0.0f)
-    {
-        ParamW.x = -ParamW.x;
-        ParamW.y = -ParamW.y;
-    }
+            ShadowDepth = 4.5f;
+            switch (VehicleShadowType)
+            {
+            case VEHICLE_SHADOW_BIKE:
+            {
+                const float _1_8_rad = 16.0f / PI;
+                CBike *pBike = (CBike *)pVehicle;
+                float scale = CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad + 1.0f;
+                // status 4: the original's value; its name is unconfirmed
+                if (pVehicle->GetStatus() == 4)
+                {
+                    float fZet = CMaths::Abs(pVehicle->GetMatrix().GetRight().z);
+                    if (fZet > 0.6f)
+                        scale = scale + fZet * 4.0f;
+                }
+                ShadowWidth *= scale;
+                pShadowTexture = gpShadowBikeTex;
+                break;
+            }
+            case VEHICLE_SHADOW_HELI:
+                pShadowTexture = gpShadowHeliTex;
+                if (FindPlayerVehicle(-1, false) == pVehicle)
+                    ShadowDepth = 50.0f;
+                break;
+            case VEHICLE_SHADOW_PLANE:
+            case VEHICLE_SHADOW_HUGEPLANE:
+                pShadowTexture = gpShadowBaronTex;
+                ShadowStrength = CTimeCycle::GetShadowStrength();
+                if (FindPlayerVehicle(-1, false) == pVehicle)
+                    ShadowDepth = 50.0f;
+                break;
+            case VEHICLE_SHADOW_RCBARON:
+                ShadowWidth *= 2.2f;
+                ShadowLength *= 1.5f;
+                pShadowTexture = gpShadowBaronTex;
+                break;
+            case VEHICLE_SHADOW_CAR:
+                pShadowTexture = gpShadowCarTex;
+                break;
+            }
 
-    if (VehicleShadowType == VEHICLE_SHADOW_BIKE)
-    {
-        if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.6f)
-            ParamW = pVehicle->GetMatrix().GetUp();
-    }
-    else if (VehicleShadowType == VEHICLE_SHADOW_HELI)
-    {
-        if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.57f)
-            ParamW = pVehicle->GetMatrix().GetUp();
-        if (CMaths::Abs(pVehicle->GetMatrix().GetForward().z) > 0.57f)
-            ParamL = pVehicle->GetMatrix().GetUp();
-    }
+            CVector2D ParamL, ParamW;
+            ParamL.x = pVehicle->GetMatrix().GetForward().x;
+            ParamL.y = pVehicle->GetMatrix().GetForward().y;
 
-    bool bIsPlayerVehicle = false;
-    if (pVehicle->m_nVehicleFlags.bIsRCVehicle)
-        bIsPlayerVehicle = true;
-    else if (FindPlayerVehicle(-1, false) == pVehicle)
-        bIsPlayerVehicle = true;
+            CVector worldUpVec(0.0f, 0.0f, 1.0f);
+            CVector carRightVec = CrossProduct(pVehicle->GetMatrix().GetForward(), worldUpVec);
 
-    if (pVehicle->m_vecMoveSpeed.Magnitude() * CTimer::GetTimeStep() > 0.1f || bIsPlayerVehicle)
-    {
-        if (pVehicle->GetMatrix().GetUp().z > 0.0f)
-        {
-            StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
-                                    ShadowLength * 0.5f * ParamL.y, ShadowWidth * 0.5f * ParamW.x,
-                                    ShadowWidth * 0.5f * ParamW.y, ShadowStrength, ShadowStrength, ShadowStrength,
-                                    ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL, bIsPlayerVehicle);
-        }
-        else
-        {
-            StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
-                                    ShadowLength * 0.5f * ParamL.y, -(ShadowWidth * 0.5f * ParamW.x),
-                                    -(ShadowWidth * 0.5f * ParamW.y), ShadowStrength, ShadowStrength, ShadowStrength,
-                                    ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL, bIsPlayerVehicle);
-        }
-    }
-    else
-    {
-        if (pVehicle->GetMatrix().GetUp().z > 0.0f)
-        {
-            StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
-                              ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
-                              ShadowWidth * 0.5f * ParamW.x, ShadowWidth * 0.5f * ParamW.y, ShadowStrength,
-                              ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f, false, 0.1f);
-        }
-        else
-        {
-            StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
-                              ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
-                              -(ShadowWidth * 0.5f * ParamW.x), -(ShadowWidth * 0.5f * ParamW.y), ShadowStrength,
-                              ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f, false, 0.1f);
+            ParamW.x = carRightVec.x;
+            ParamW.y = carRightVec.y;
+
+            float lengthParamW = CMaths::Sqrt(ParamW.x * ParamW.x + ParamW.y * ParamW.y);
+            if (lengthParamW < 0.5f)
+            {
+                ParamW.x = ParamW.x / lengthParamW * 0.5f;
+                ParamW.y = ParamW.y / lengthParamW * 0.5f;
+            }
+            if (pVehicle->GetMatrix().GetUp().z < 0.0f)
+            {
+                ParamW.x = -ParamW.x;
+                ParamW.y = -ParamW.y;
+            }
+
+            if (VehicleShadowType == VEHICLE_SHADOW_BIKE)
+            {
+                if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.6f)
+                    ParamW = pVehicle->GetMatrix().GetUp();
+            }
+            else if (VehicleShadowType == VEHICLE_SHADOW_HELI)
+            {
+                if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.57f)
+                    ParamW = pVehicle->GetMatrix().GetUp();
+                if (CMaths::Abs(pVehicle->GetMatrix().GetForward().z) > 0.57f)
+                    ParamL = pVehicle->GetMatrix().GetUp();
+            }
+
+            bool bIsPlayerVehicle = false;
+            if (pVehicle->m_nVehicleFlags.bIsRCVehicle)
+                bIsPlayerVehicle = true;
+            else if (FindPlayerVehicle(-1, false) == pVehicle)
+                bIsPlayerVehicle = true;
+
+            if (pVehicle->m_vecMoveSpeed.Magnitude() * CTimer::GetTimeStep() > 0.1f || bIsPlayerVehicle)
+            {
+                if (pVehicle->GetMatrix().GetUp().z > 0.0f)
+                {
+                    StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
+                                            ShadowLength * 0.5f * ParamL.y, ShadowWidth * 0.5f * ParamW.x,
+                                            ShadowWidth * 0.5f * ParamW.y, ShadowStrength, ShadowStrength,
+                                            ShadowStrength, ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL,
+                                            bIsPlayerVehicle);
+                }
+                else
+                {
+                    StoreShadowToBeRendered(SHAD_TYPE_DARK, pShadowTexture, &ShadowPos, ShadowLength * 0.5f * ParamL.x,
+                                            ShadowLength * 0.5f * ParamL.y, -(ShadowWidth * 0.5f * ParamW.x),
+                                            -(ShadowWidth * 0.5f * ParamW.y), ShadowStrength, ShadowStrength,
+                                            ShadowStrength, ShadowStrength, ShadowDepth, bIsPlayerVehicle, 1.0f, NULL,
+                                            bIsPlayerVehicle);
+                }
+            }
+            else
+            {
+                if (pVehicle->GetMatrix().GetUp().z > 0.0f)
+                {
+                    StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
+                                      ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
+                                      ShadowWidth * 0.5f * ParamW.x, ShadowWidth * 0.5f * ParamW.y, ShadowStrength,
+                                      ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f, false, 0.1f);
+                }
+                else
+                {
+                    StoreStaticShadow((u_native)pVehicle + 1, SHAD_TYPE_DARK, pShadowTexture, &ShadowPos,
+                                      ShadowLength * 0.5f * ParamL.x, ShadowLength * 0.5f * ParamL.y,
+                                      -(ShadowWidth * 0.5f * ParamW.x), -(ShadowWidth * 0.5f * ParamW.y),
+                                      ShadowStrength, ShadowStrength, ShadowStrength, ShadowStrength, 4.5f, 1.0f, 0.0f,
+                                      false, 0.1f);
+                }
+            }
         }
     }
 }
@@ -1561,19 +1564,19 @@ struct ProjectionParam
 static CVector *IntersectEntityRenderTriangleCB(CVector *collTriangle, CVector *collNormal, void *data)
 {
     ProjectionParam *param = (ProjectionParam *)data;
-    CVector collVerts[3];
-    CVector vShad[3];
-    CVector newVerts[3];
+    RwV3d collVerts[3];
 
     RwV3dTransformPoints(collVerts, collTriangle, 3, &param->AtomicLTM);
 
     if (DotProduct(*collNormal, CVector(param->at)) > 0.0f)
         return collTriangle;
 
-    CVector offset = *collNormal * -0.028f;
-    newVerts[0] = collVerts[0] + offset;
-    newVerts[1] = collVerts[1] + offset;
-    newVerts[2] = collVerts[2] + offset;
+    RwV3d vShad[3];
+    CVector adj = *collNormal * -0.028f;
+    RwV3d newVerts[3];
+    RwV3dAdd(&newVerts[0], &collVerts[0], &adj);
+    RwV3dAdd(&newVerts[1], &collVerts[1], &adj);
+    RwV3dAdd(&newVerts[2], &collVerts[2], &adj);
     RwV3dTransformPoints(vShad, newVerts, 3, &param->invShdMatrix);
 
     const float ZCLIP = 0.0f;
@@ -1610,29 +1613,24 @@ static CVector *IntersectEntityRenderTriangleCB(CVector *collTriangle, CVector *
 
         if (param->fade)
         {
-            float fadeVal;
-            RwUInt8 C;
-
-            fadeVal = 1.0f - vShad[0].z * vShad[0].z;
-            C = fadeVal < 0.0f ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
-            RwIm3DVertexSetRGBA(&imv[0], C, C, C, C);
+            RwReal fadeVal = 1.0f - vShad[0].z * vShad[0].z;
+            RwUInt8 val = (fadeVal < 0.0f) ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[0], val, val, val, val);
 
             fadeVal = 1.0f - vShad[1].z * vShad[1].z;
-            C = fadeVal < 0.0f ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
-            RwIm3DVertexSetRGBA(&imv[1], C, C, C, C);
+            val = (fadeVal < 0.0f) ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[1], val, val, val, val);
 
             fadeVal = 1.0f - vShad[2].z * vShad[2].z;
-            C = fadeVal < 0.0f ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
-            RwIm3DVertexSetRGBA(&imv[2], C, C, C, C);
+            val = (fadeVal < 0.0f) ? 0 : (RwUInt8)(fadeVal * param->shadowValue);
+            RwIm3DVertexSetRGBA(&imv[2], val, val, val, val);
         }
         else
         {
-            RwIm3DVertexSetRGBA(&imv[0], param->shadowValue, param->shadowValue, param->shadowValue,
-                                param->shadowValue);
-            RwIm3DVertexSetRGBA(&imv[1], param->shadowValue, param->shadowValue, param->shadowValue,
-                                param->shadowValue);
-            RwIm3DVertexSetRGBA(&imv[2], param->shadowValue, param->shadowValue, param->shadowValue,
-                                param->shadowValue);
+            RwUInt8 val = param->shadowValue;
+            RwIm3DVertexSetRGBA(&imv[0], val, val, val, val);
+            RwIm3DVertexSetRGBA(&imv[1], val, val, val, val);
+            RwIm3DVertexSetRGBA(&imv[2], val, val, val, val);
         }
 
         pIndices[0] = 0;
