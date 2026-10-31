@@ -603,12 +603,19 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
     if (RenderState.Style == 2 &&
         (UsingKoreanLanguage || UsingRussianLanguage || (UsingJapaneseLanguage && IsJapanese)))
     {
+        wchar_t output;
+        float styleScale;
+        float HeightBase = 32.0f;
+        styleScale = 1.0f;
+        // FAKEMATCH: the DWARF has no `h` (its HeightBase and styleScale are the constants 32 and 1). Computing the
+        // height here puts an instruction before the inlined GetJIndex's language loads, so JumpThreading's
+        // six-instruction scan doesn't PRE UsingRussianLanguage's load; the original had something else there (#865).
+        float h = RenderState.ScaleY * HeightBase * styleScale * 0.5f;
         int JIndex = GetJIndex(Character + 32);
-        CSprite2d::AddToBuffer(CRect(x, y, x + GLOBAL_FONT_SCALE * (Width * (RenderState.ScaleX * 32.0f)),
-                                     y + RenderState.ScaleY * 32.0f * 0.5f),
-                               RenderState.Colour, JMet[JIndex].tu1, JMet[JIndex].tv1, JMet[JIndex].tu2,
-                               JMet[JIndex].tv2, JMet[JIndex].tu3, JMet[JIndex].tv3, JMet[JIndex].tu4,
-                               JMet[JIndex].tv4);
+        CSprite2d::AddToBuffer(
+            CRect(x, y, x + GLOBAL_FONT_SCALE * (Width * (RenderState.ScaleX * HeightBase * styleScale)), y + h),
+            RenderState.Colour, JMet[JIndex].tu1, JMet[JIndex].tv1, JMet[JIndex].tu2, JMet[JIndex].tv2,
+            JMet[JIndex].tu3, JMet[JIndex].tv3, JMet[JIndex].tu4, JMet[JIndex].tv4);
         return;
     }
 
