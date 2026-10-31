@@ -84,15 +84,16 @@ int NvAPKGetc(NvAPKFile *stream)
 
 char *NvAPKGets(char *s, int size, NvAPKFile *stream)
 {
-    char *buf = s;
-    while (size > 1 && NvAPKTell(stream) < NvAPKSize(stream))
+    int i;
+    char *d = s;
+    while (size > 1 && !NvAPKEOF(stream))
     {
-        NvAPKRead(buf, 1, 1, stream);
+        NvAPKRead(d, 1, 1, stream);
         size--;
-        if (*buf++ == '\n')
+        if (*d++ == '\n')
             size = 0;
     }
-    *buf = 0;
+    *d = 0;
     return s;
 }
 
