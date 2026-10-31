@@ -1622,21 +1622,31 @@ CTask *CTaskComplexSequence::CreateNextSubTask(CPed *pPed)
 
 CTask *CTaskComplexSequence::CreateNextSubTask(CPed *pPed, int &iProgress, int &iRepeatProgress)
 {
+    // the line table: pNextSubTask (3652), the increment (3661), the plain mode first (3662-3664), the repeat
+    // mode's wrap (3677-3683), its two clones at depths 2 and 3 (3687, 3693), one return (3704)
+    CTask *pNextSubTask = NULL;
     iProgress++;
-    if (m_iRepeatMode)
+    if (m_iRepeatMode == 0)
+    {
+        if (iProgress != 8 && m_tasks[iProgress])
+            pNextSubTask = m_tasks[iProgress]->Clone();
+    }
+    else
     {
         if (iProgress == 8 || !m_tasks[iProgress])
         {
             iProgress = 0;
             iRepeatProgress++;
         }
-        if (m_iRepeatMode == 1 || iRepeatProgress != m_iRepeatMode)
-            return m_tasks[iProgress]->Clone();
-        return NULL;
+        if (m_iRepeatMode == 1)
+            pNextSubTask = m_tasks[iProgress]->Clone();
+        else
+        {
+            if (iRepeatProgress != m_iRepeatMode)
+                pNextSubTask = m_tasks[iProgress]->Clone();
+        }
     }
-    if (iProgress != 8 && m_tasks[iProgress])
-        return m_tasks[iProgress]->Clone();
-    return NULL;
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexSequence::CreateFirstSubTask(CPed *pPed)
