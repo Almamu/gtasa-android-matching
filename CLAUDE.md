@@ -19,7 +19,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 ## Where things stand
 
 - **Compiler:** Android clang 5.0.300080 from **NDK r15c** (not r16b, which reports the same version string; the
-  DWARF paths say `android-ndk-r15c`).
+  DWARF paths say `android-ndk-r15c`), its **Windows build**: `tools/cc.sh` runs the Windows NDK's `clang.exe` under
+  wine, as the original was compiled on Windows (user decision, 2026-10-31). The Linux build (`ndk-clang`) differs
+  only where LLVM's result depends on the host's unstable sorts (`msvcrt`'s `qsort`, libstdc++'s `std::sort`):
+  `Automobile.cpp`'s `UpdateWheelMatrix` needs `clang.exe` (`docs/toolchain.md#the-windows-host`).
 - **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code and
   RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). C++ compiles get libc++'s
   include paths (`docs/toolchain.md`). Everything gets
@@ -73,8 +76,15 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - Run commands through direnv so they get the shell: `direnv exec . <command>`. Its first lines of output are devenv
   noise; filter with `grep -v -E 'devenv|direnv'`. `.envrc` fetches devenv from nixpkgs if it isn't installed.
 - The shell sets `LC_ALL=C` (the user's locale is Spanish, which localises `readelf` output).
-- The original compiler is `ndk-clang` / `ndk-clang++`, not plain `clang` (that's host LLVM 21, for inspection
-  only). `$ANDROID_NDK_HOME` points at NDK r15c.
+- The original compiler is the Windows NDK r15c `clang.exe`, which `tools/cc.sh` runs under the shell's `wine`
+  (11.0, pinned) from `build/thirdparty/ndk-r15c-windows/llvm/` (`tools/fetch-thirdparty.sh` fetches it), with its
+  own prefix in `build/wine`. `GTASA_CLANG=linux` makes `tools/cc.sh` use the Linux build, `ndk-clang` /
+  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions). Plain `clang`
+  is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
+  builds use).
+- **Wine needs Unix sockets**: Claude Code's Bash sandbox blocks them (seccomp: `wineserver: socket: Operation not
+  permitted` or "Bad system call"), so anything that compiles (`make`, `tools/cc.sh`, `tools/verify-pr.sh`) runs
+  outside it. `tools/verify-pr.sh`'s bubblewrap sandbox is fine.
 - **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
   (native libraries extracted from the APK). Everything under `build/` is generated.
 - **CI** uses `nix/ci-shell.nix` (devenv's build tools without Ghidra and the like, same nixpkgs pin): `nix-shell
@@ -88,10 +98,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 
 | Tool | Use |
 |---|---|
-| `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original flags |
+| `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original compiler (`clang.exe` under wine) and flags; `GTASA_CLANG=linux` for `ndk-clang` |
 | `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly |
-| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink, and NVIDIA's Tegra helpers (SDK v10.10, with `thirdparty/nvidia-tegra/oswrapper.patch`) that the OS wrapper's unity build includes (84/84 there; not in `verify-thirdparty.sh`) |
+| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink and its `clang.exe` (with its DLL and builtin headers, sha256s in `thirdparty/ndk-r15c-windows/llvm.sha256`) for `tools/cc.sh`, and NVIDIA's Tegra helpers (SDK v10.10, with `thirdparty/nvidia-tegra/oswrapper.patch`) that the OS wrapper's unity build includes (84/84 there; not in `verify-thirdparty.sh`) |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
@@ -103,7 +113,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
-| `tools/zipmember.py URL MEMBER OUT` | Fetch one file from a remote zip with HTTP range reads |
+| `tools/zipmember.py URL MEMBER OUT` / `URL --tree PREFIX OUTDIR` | Fetch one file (or a directory) from a remote zip with HTTP range reads |
 | `tools/units.py lib/armeabi-v7a/libGTASA.so` | Regenerate `config/units.csv`: the original objects in link order, with sources and code ranges |
 | `tools/dwarf2h.py lib/armeabi-v7a/libGTASA.so [--check] [--only Maths/]` | Generate headers from DWARF into `build/dwarf-headers` (~25 s); `--check` compiles each and checks layouts. `--check-src src` checks the hand-written headers instead. See `docs/headers.md` |
 | `tools/defsites.py lib/armeabi-v7a/libGTASA.so Code/Maths/ [--all]` | Where each function was defined: inline in a header (and the line) or out of line in a `.cpp` |
@@ -122,6 +132,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/release.py N [--note "..."] [--post]` | Park (release) chunk N: a "Released." comment saying where each unit stands (`src/`, a `wip/` draft with its first comment and matching count, not started); run it whenever you stop a chunk with work left, after its PR merges |
 | `tools/foldsymptoms.py [--dry-run]` | Fold the symptom files staged in `docs/symptoms/` into `docs/decompiling.md` §4: each becomes a row at the end of the table its `Family: 4.x` line names, is listed in the folder's README and deleted; refuses (changing nothing) files with no or an unknown family. A maintainer runs it now and then, as one PR |
 | `tools/lines.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [-c] [--cols]` | An original function's instructions grouped by source line (the DWARF line table): the source's statement order and layout; `--obj` shows ours the same way; `--cols` groups by line and column (operand order, nesting depth: `docs/decompiling.md` §4.11) |
+| `tools/storeruns.py lib/armeabi-v7a/libGTASA.so MANGLED... [--obj our.o] [--min 2]` | A function's runs of stores to one object in code order, with lines and columns, flagged where several share a location (a memset, a merge), and the source order LLVM 5's unchaining rule gives back (the first two of each run swapped, again every 19 stores); a run that disagrees with the line table has something else going on (`docs/symptoms/store-order-from-unchained-stores.md`) |
 | `tools/m2rorder.py SRC.cpp MANGLED [-I DIR] [--search A,B] [--split N:K] [-v]` | Why a loop's phis (or two locals' registers) come out in another order: simulates mem2reg's processing order from SROA's input, prints the real phi order, and with `--search` the alloca changes that give a wanted order (`docs/symptoms/mem2reg-phi-order.md`) |
 | `tools/inline_users.py lib/armeabi-v7a/libGTASA.so FILTER [--code]` | The smallest functions that inlined each inline function (to reproduce and check its body); `--code` disassembles the smallest |
 | `tools/inline_code.py lib/armeabi-v7a/libGTASA.so MANGLED... [-n 3]` | The code an inline function left in its users (from the DWARF's inlined-subroutine ranges), smallest copies first |

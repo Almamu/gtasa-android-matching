@@ -2958,9 +2958,9 @@ void CWorld::RemoveFallenPeds()
                 }
                 else
                 {
-                    // FAKEMATCH (#637): SetMoveSpeed is written in both branches below (the original tail-merges the
-                    // teleport branch into the other one's SetMoveSpeed); one call after the if/else, as in
-                    // RemoveFallenCars, comes out 20 bytes longer here
+                    // SetMoveSpeed in both branches: the original tail-merges the teleport branch into the other one's
+                    // call, and the inlined SetMoveSpeed it keeps is on line 4071, before the Teleport (4075), so it
+                    // isn't one call after the if/else as in RemoveFallenCars (4118, after its Teleport on 4116)
                     CNodeAddress NearestNode = ThePaths.FindNodeClosestToCoors(pPed->GetPosition(), 1, 999999.9f, false,
                                                                                false, false, false, false);
                     if (NearestNode.IsEmpty())
