@@ -15,8 +15,6 @@
 // - HandleTapToTarget (2300 vs 2288): register and constant-register choice from the start (s16/s22...)
 // - FindWeaponLockOnTarget (1464 vs 1468): cmp r4, #0 / bne in the original where we get cbnz after the range test
 //   (the branch and the code around it are otherwise identical)
-// - FindSprayableBuilding (same size): register choice for the zero arguments of FindObjectsInRange (the original's
-//   zero is r0, set at line 2459; ours is sb, also reused for pFoundEntity)
 // - MakeChangesForNewWeapon(int), ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function
 //   of this file, whose offset depends on the layout
 #include "PlayerPed.h"
@@ -1466,18 +1464,17 @@ void CPlayerPed::ProcessAnimGroups()
                 if (pAnimBlock == NULL)
                     pAnimBlock = CAnimManager::GetAnimationBlock(CAnimManager::GetAnimBlockName(nAnimGrp));
                 int32 blockIndex = pAnimBlock - CAnimManager::ms_aAnimBlocks;
-                // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-                if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+                if (pAnimBlock->m_loaded != true)
+                {
+                    CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                }
+                else
                 {
                     if (GetPlayerData()->m_MeleeWeaponAnimReferenced == ANIM_STD_PED)
                     {
                         CAnimManager::AddAnimBlockRef(blockIndex);
                         GetPlayerData()->m_MeleeWeaponAnimReferenced = nAnimGrp;
                     }
-                }
-                else
-                {
-                    CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
                 }
             }
         }
@@ -1499,18 +1496,17 @@ void CPlayerPed::ProcessAnimGroups()
                 if (pAnimBlock == NULL)
                     pAnimBlock = CAnimManager::GetAnimationBlock(CAnimManager::GetAnimBlockName(nAnimGrp));
                 int32 blockIndex = pAnimBlock - CAnimManager::ms_aAnimBlocks;
-                // FAKEMATCH (#432): the original compares the flag with 1 (cmp #1), as if it weren't a bool
-                if (*(uint8 *)&pAnimBlock->m_loaded == 1)
+                if (pAnimBlock->m_loaded != true)
+                {
+                    CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+                }
+                else
                 {
                     if (GetPlayerData()->m_MeleeWeaponAnimReferencedExtra == ANIM_STD_PED)
                     {
                         CAnimManager::AddAnimBlockRef(blockIndex);
                         GetPlayerData()->m_MeleeWeaponAnimReferencedExtra = nAnimGrp;
                     }
-                }
-                else
-                {
-                    CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
                 }
             }
         }
@@ -1575,7 +1571,7 @@ CEntity *CPlayerPed::FindSprayableBuilding()
         }
     }
 
-    if (pFoundEntity && LOSBlockedBetweenPeds(this, pFoundEntity) == true)
+    if (pFoundEntity == NULL || LOSBlockedBetweenPeds(this, pFoundEntity) == true)
         pFoundEntity = NULL;
 
     return pFoundEntity;

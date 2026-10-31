@@ -710,11 +710,7 @@ void CEntity::PreRender()
         }
         else
         {
-            // FAKEMATCH: the (uint16) cast makes the load zero-extended as in the original (ldrh, then sxth for the
-            // MI_BEACHBALL test); the original's exact expression is unknown (#718)
-            switch ((uint16)m_nModelIndex)
-            {
-            case 342:  // the grenade
+            if (m_nModelIndex == 342)  // the grenade
             {
                 CVector PointLeft, PointRight;
                 PointLeft = GetPosition() - TheCamera.m_cameraMatrix.GetRight() * 0.07f;
@@ -722,8 +718,7 @@ void CEntity::PreRender()
                 if (((CPhysical *)this)->m_vecMoveSpeed.Magnitude2D() > 0.03f)
                     CMotionBlurStreaks::RegisterStreak((u_native)this, 100, 100, 100, 255, PointLeft, PointRight);
             }
-            break;
-            case 344:  // the molotov
+            else if (m_nModelIndex == 344)  // the molotov
             {
                 CVector PointLeft, PointRight;
                 PointLeft = GetPosition() - TheCamera.m_cameraMatrix.GetRight() * 0.07f;
@@ -742,35 +737,31 @@ void CEntity::PreRender()
                         CMotionBlurStreaks::RegisterStreak((u_native)this, 255, 160, 100, 255, PointLeft, PointRight);
                 }
             }
-            break;
-            default:
-                if (m_nModelIndex == MI_BEACHBALL)
+            else if (m_nModelIndex == MI_BEACHBALL)
+            {
+                if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f)
                 {
-                    if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f)
-                    {
-                        CVector Temp = GetPosition();
-                        CShadows::StoreShadowToBeRendered(
-                            1, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f, CTimeCycle::GetShadowStrength(),
-                            CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
-                            CTimeCycle::GetShadowStrength(), 20.0f, false, 1.0f, NULL, false);
-                    }
+                    CVector Temp = GetPosition();
+                    CShadows::StoreShadowToBeRendered(1, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f,
+                                                      CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
+                                                      CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
+                                                      20.0f, false, 1.0f, NULL, false);
                 }
-                else if (m_nModelIndex == MI_MAGNOCRANE_HOOK || m_nModelIndex == MI_WRECKING_BALL ||
-                         m_nModelIndex == MI_CRANE_MAGNET || m_nModelIndex == MI_MINI_MAGNET ||
-                         m_nModelIndex == MI_CRANE_HARNESS)
+            }
+            else if (m_nModelIndex == MI_MAGNOCRANE_HOOK || m_nModelIndex == MI_WRECKING_BALL ||
+                     m_nModelIndex == MI_CRANE_MAGNET || m_nModelIndex == MI_MINI_MAGNET ||
+                     m_nModelIndex == MI_CRANE_HARNESS)
+            {
+                if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f)
                 {
-                    if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f)
-                    {
-                        CVector Temp = GetPosition();
-                        CShadows::StoreShadowToBeRendered(1, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f, 128, 128,
-                                                          128, 128, 50.0f, false, 1.0f, NULL, false);
-                    }
+                    CVector Temp = GetPosition();
+                    CShadows::StoreShadowToBeRendered(1, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f, 128, 128, 128,
+                                                      128, 50.0f, false, 1.0f, NULL, false);
                 }
-                else if (m_nModelIndex == MI_WINDSOCK)
-                {
-                    BuildWindSockMatrix();
-                }
-                break;
+            }
+            else if (m_nModelIndex == MI_WINDSOCK)
+            {
+                BuildWindSockMatrix();
             }
         }
         // fall through: objects can be traffic lights and street lights too

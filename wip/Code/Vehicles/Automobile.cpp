@@ -324,12 +324,8 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
     GunOrientation = 0.0f;
     GunElevation = 0.05f;
 
-    // the original compares the zero-extended 16-bit model index with 0xfffe (ldrh; cmp) and has no inlined
-    // GetModelIndex here: a switch on the field as uint16 (the cast is unconfirmed). Model -2 isn't a real model, so
-    // this case is dead code in the original.
-    switch ((uint16)m_nModelIndex)
-    {
-    case 0xfffe:
+    // Model -2 isn't a real model, so this test is dead code in the original
+    if (m_nModelIndex == -2)
     {
         RwObject *pWheel = GetFirstObject(m_aCarNodes[5]);
         rwObjectSetFlags(pWheel, 0);
@@ -345,12 +341,11 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy, UInt8 DoSuspensionLin
             matrix.SetTranslate(vecFLeft);
             matrix.UpdateRW();
         }
-        break;
     }
-    case 432:
+    else if (m_nModelIndex == 432)
+    {
         m_nPhysicalFlags.bNotDamagedByBullets = true;
         m_nPhysicalFlags.bIgnoresExplosions = true;
-        break;
     }
 
     m_pFxSysNitro1 = NULL;
@@ -1829,17 +1824,14 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
 
         fImpulse = fAffectHealthMult * fImpulse;
 
-        switch ((uint16)GetModelIndex())
+        if (m_nModelIndex == 428)  // securica
         {
-        case 428:  // securica
             if (GetDamageEntity() && GetDamageEntity()->GetStatus() == STATUS_PLAYER)
                 fImpulse *= 7.0f;
-            break;
-        case 465:  // rcraider
-        case 501:  // rcgoblin
-        case 564:  // rctiger
+        }
+        else if (m_nModelIndex == 465 || m_nModelIndex == 501 || m_nModelIndex == 564)  // rcraider, rcgoblin, rctiger
+        {
             fImpulse *= 30.0f;
-            break;
         }
 
         if (GetDamageEntity() && GetDamageEntity()->GetModelIndex() == 432)  // rhino
