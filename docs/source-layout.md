@@ -233,7 +233,8 @@ when the file doesn't match.
   `"AppThread"`, while at an odd one they're another section's, as for `savegame_overlay.o`'s strings after its
   16-aligned `""`, 2026-10-25; zeros after
   any other byte end a table, like the int table before `ClothesBuilder.o`'s strings, 2026-10-22, whose
-  `"player_torso"` takes `cheat.cpp`'s `"torso"`); the zeros after its last string are dropped when the next
+  `"player_torso"` takes `cheat.cpp`'s `"torso"`, and so do zeros after text bytes that no NUL comes before, like
+  the `1.0f` (`"\x80?"`) before `Shadows.o`'s strings, whose `"particle"` takes `specialfx.cpp`'s, 2026-10-31); the zeros after its last string are dropped when the next
   section's alignment puts them back. Sections of 8-aligned strings (clang's `.rodata.str1.8`: ARM aligns memcpy sources of 8 bytes or more), each string
   starting on an 8-byte boundary with only zeros between, are written as mergeable `.rodata.str1.8` the same way
   (2026-10-20, 20 pieces): ld merges and pads them per class, and a compiled unit's `.rodata.str1.8` alone in its class
