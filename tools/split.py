@@ -695,11 +695,15 @@ class Splitter:
         # padding) mean this section had a larger alignment, and wasn't clang's .rodata.str1.1. Zeros after a
         # non-text byte are the end of a table instead (an int's high bytes, ClothesBuilder.o's strings after one).
         # An odd start can't be a larger alignment's: the zeros are another section's (savegame_overlay.o's strings
-        # after its 16-aligned "")
+        # after its 16-aligned ""). Text bytes count as a string's only when a NUL (or the start of what was read)
+        # comes before them: a float's high bytes can be text too (1.0f's "\x80?" before Shadows.o's strings)
         before = self.m.read(start - 2, 2)
         if before == b"\0\0" and start % 2 == 0:
             back = bytes(self.m.read(start - 16, 16)).rstrip(b"\0")
-            if not back or 0x20 <= back[-1] < 0x7f:
+            text = len(back)
+            while text and 0x20 <= back[text - 1] < 0x7f:
+                text -= 1
+            if not back or (text < len(back) and (text == 0 or back[text - 1] == 0)):
                 return False
         return all(part and all(0x20 <= c < 0x7f or c in (9, 10, 13) for c in part)
                    for part in data[:-1].split(b"\0"))
