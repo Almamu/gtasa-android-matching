@@ -1,21 +1,18 @@
-// Work in progress: 79 of the unit's 84 functions match (counting header inlines); every function is drafted, in
-// the original's function order except MoveCarsAndPedsOutOfAbandonedZones (Update refers to it in lines 350-353,
-// which left no code; nothing calls it; the form isn't known). Left:
-// - AddToPopulation: the original's size, idiff 0.999; only the order of two `mov #-1` (the couple occupations on
-//   the cop path) differs (swapping the declarations or initialising them in one statement doesn't help). The
-//   loop's exit test after SetClumpAlpha (NumPedsInGroup <= 1) is a guess with no source line: see the function.
-// - Update: only the offset of its tail call to GeneratePedsAtStartOfGame differs (MoveCarsAndPedsOutOfAbandonedZones
-//   sits between them in the original).
+// Work in progress: 81 of the unit's 84 functions match (counting header inlines); every function is drafted, in
+// the original's function order. Left:
+// - AddToPopulation: the original's size, idiff 0.999; only the order of two `mov #-1` (the couple occupations' values
+//   on the cop path, r11 and r8, line 0) differs: the cop path jumps into code jump threading copied from line 1461,
+//   and the phis there come out in the other order (swapping the declarations or initialising them in one
+//   statement doesn't help). The loop's exit test after SetClumpAlpha (NumPedsInGroup <= 1) is a guess with no
+//   source line: see the function.
 // - ManagePed: 692 bytes against 708; the original doesn't thread the second GetIsOnScreen test (line 667) and keeps
 //   bRemovePed as a value tested at line 695; ours threads both. Line 663 holds the three Looking* tests and the
 //   bRemovePed assignment. Tried: `bRemovePed = !L && !R && !B;`, the early return as an enclosing if.
 // - TestSafeForRealObject: 572 against 576. The original loads the bound radius twice, back to back from the same
-//   address (line 1108 for nLeft..nTop, with no inlined accessor, and CEntity::GetBoundRadius for radius at 1118,
-//   which inlines CBoundingBox::GetBoundRadius) and keeps both (d14 pushed); ours merges them in GVN. Tried:
-//   `radius = pDummy->GetBoundRadius()`, `cCol.GetBoundSphere().m_fRadius`, moving GetBoundCentre (line 1119).
-// - ChooseCivilianOccupation: the original's size, idiff 0.990, conditions nested as the line table shows. Our
-//   `MI != AvoidThisOccupation` compare comes before HasModelLoaded's load: SimplifyCFG builds an `or` of the two
-//   before HasModelLoaded is inlined and Reassociate puts the lower-ranked compare first.
+//   address (line 1108 inside the MAX macros, with no inlined accessor, and CEntity::GetBoundRadius for radius at
+//   1118, which inlines CBoundingBox::GetBoundRadius) and keeps both (d14 pushed); ours merges them in GVN (lowering
+//   -memdep-block-scan-limit doesn't give the original's shape either). Tried: `cCol.GetBoundSphere().m_fRadius`,
+//   moving GetBoundCentre (line 1119).
 #include "population.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Control/darkel.h"
@@ -185,6 +182,10 @@ void CPopulation::Update(bool bAddPeds)
     ManagePopulation();
     RemovePedsIfThePoolGetsFull();
 
+    // lines 350-353 left no code: the call to this empty function is inlined away, but it places the function
+    // between RemovePedsIfThePoolGetsFull and GeneratePedsAtStartOfGame (first reference)
+    MoveCarsAndPedsOutOfAbandonedZones();
+
     if (m_CountDownToPedsAtStart)
     {
         if (--m_CountDownToPedsAtStart == 0)
@@ -213,7 +214,7 @@ void CPopulation::Update(bool bAddPeds)
                                          TheCamera.GenerationDistMultiplier * 42.5f * PedCreationDistMultiplier(),
                                          TheCamera.GenerationDistMultiplier * 50.5f * PedCreationDistMultiplier(),
                                          25.0f * PedCreationDistMultiplier() - 10.0f,
-                                         25.0f * PedCreationDistMultiplier(), CGame::currArea ? 7 : -1, 1);
+                                         25.0f * PedCreationDistMultiplier(), !CGame::currArea ? -1 : 7, 1);
             }
         }
     }
@@ -695,7 +696,7 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy)
     int32 nTop = MIN((Int32)CMaths::Floor((pDummy->GetPosition().y + cCol.GetBoundRadius()) / 50.0f + 60.0f), 120);
 
     CVector centre;
-    float radius = cCol.GetBoundRadius();
+    float radius = pDummy->GetBoundRadius();
     pDummy->GetBoundCentre(centre);
 
     int32 nNoOfCollisions;
@@ -1513,11 +1514,8 @@ bool CPopulation::PedMICanBeCreatedInInterior(Int32 MI)
     }
 }
 
-// NONMATCHING: two instructions swapped. The original tests HasModelLoaded before MI != AvoidThisOccupation; ours
-// tests MI != AvoidThisOccupation first: SimplifyCFG folds the two leaves into an `or` before inlining, then
-// Reassociate puts the lower-ranked compare (MI's, loaded in the loop header) first. The original's `or` must be
-// formed after Reassociate (or not at all). The nested ifs follow the line table (2471: MI >= 0 && HasModelLoaded &&
-// MI != Avoid; 2473-2475: one condition with GetNumRefs, the zone test and the CanPedDriveCars test).
+// The usage test comes before MI != AvoidThisOccupation on line 2471 (the inlined GetModelInfo is there); the
+// compare of AvoidThisOccupation is that if's last leaf (column 8, the condition's start).
 int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale, Int32 MustHaveAnimGroup,
                                             Int32 AvoidThisOccupation, Int32 compatibleWithThisPedStat,
                                             bool bOnlyOnFoots, bool bTestForUsedOccupations, bool bAtAttractor,
@@ -1538,10 +1536,10 @@ int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale
         {
             MI = CStreaming::ms_pedsLoaded[i];
 
-            if (MI >= 0 && CStreaming::HasModelLoaded(MI) && MI != AvoidThisOccupation)
+            if (MI >= 0 && CStreaming::HasModelLoaded(MI) && CModelInfo::GetModelInfo(MI)->GetNumRefs() == Usage &&
+                MI != AvoidThisOccupation)
             {
-                if (CModelInfo::GetModelInfo(MI)->GetNumRefs() == Usage &&
-                    (CPopCycle::PedIsAcceptableInCurrentZone(MI) || CGame::currArea) &&
+                if ((CPopCycle::PedIsAcceptableInCurrentZone(MI) || CGame::currArea) &&
                     (bOnlyOnFoots == false || ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(0x1000)))
                 {
                     if (bMustBeMale == false || IsMale(MI))
