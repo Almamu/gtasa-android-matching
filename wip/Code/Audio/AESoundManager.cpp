@@ -5,6 +5,14 @@
 //   ours's return phi by a `ret` in the found block matches (edited IR, through -O2 too). Clang emits one return
 //   block for two `return` statements, so the source shape that gives two rets is unknown. Tried: loop/break forms,
 //   while, continue, `for (Int16 i ...)`, a pointer local, IR block reorders, phi operand order.
+//   Deep dive 2026-10-31: `-mllvm -simplifycfg-dup-ret=true` gives the bytes but puts the found `mov r0, r8` on the
+//   closing brace (the original has the `return` line), so the found `ret` kept its branch's location: that is what
+//   SimplifyCFG does when it threads a scope-cleanup dispatch (`phi i1` of cleanup.dest) to the return block, as in
+//   `CTxdStore::FindTxdSlot` (two loops with `for (int32 i ...)`, two rets at -O2). 86 functions under `src/` get two
+//   rets at -O2; none found with RequestNewSound's shape (one loop, a call in the found path, function-scope `i`).
+//   The `return` is at column 6 (five tabs?) where the found path's statements are at depth 3, and 30 lines (1536 to
+//   1565) separate it from the closing brace: the original's shape around the return is still unknown. Also tried:
+//   an unused local in the for body or the if body (the DWARF would list it), code or an empty loop after the loop.
 // Matched in batch 3: GetSlowMoFrequencyScalingFactor (the DWARF's non-const `static float
 // AE_SLOW_MO_FREQ_SCALING_FACTOR`, early returns), Service (CalculateVolume's locals declared at its top with one
 // `-= GetHeadroom()` after the if/else; SetFrameDelay(nFrameDelay - 1) after SetAudioHardwareAware).
