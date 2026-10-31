@@ -1,10 +1,11 @@
 // Work in progress: every function of the unit is drafted, in the original's source order (DWARF lines), with the
 // unit's data and file-scope tuning values; all but these match (funcdiff; each has a NONMATCHING note in place):
-// - CamControl (13276 vs 13356 bytes, ~49% aligned), Process_FollowPed_SA (8384 vs 8304, ~77%),
-//   Process_FollowCar_SA (same size, idiff 0.90: register allocation from line 4336 on), Process_AimWeapon (7168 vs
-//   7188, idiff 0.987: a register swap of the fight-aim angles, a spill, the in-vehicle driver test merged),
-//   CCam::Process (3744 vs 3804, idiff 0.936: the look-left/right chain's layout and the Mode switch's table).
-// - Process_Rocket (the 31-bit m_LastHSMissileLOSTime test and store).
+// - CamControl (13276 vs 13356 bytes, ~49% aligned; dwcmp still lists missing/extra locals and CMaths::Min/Max
+//   calls the original has as macros), Process_FollowPed_SA (8384 vs 8304, ~80%), Process_FollowCar_SA (same size,
+//   idiff 0.90: register allocation from line 4336 on, its Beta load scheduled earlier), Process_AimWeapon (same
+//   size, idiff 0.993: only the fight-aim angles' registers swapped), CCam::Process (3744 vs 3804, idiff 0.951: the
+//   look-left/right chain keeps bLookLeft where the original keeps its negation, and the blocks' layout, which also
+//   makes the Mode switch's table tbb instead of tbh).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -296,7 +297,8 @@ static CVector vecPedPosTrend(0.0f, 0.0f, 0.0f);
 
 void CCam::Process()
 {
-    // NONMATCHING: 3744 vs 3804 bytes, idiff 0.936: everything up to the Mode switch matches (its table is tbb here,
+    // NONMATCHING: 3744 vs 3804 bytes, idiff 0.951 (the locals' initialisers, the unused FrontX/FrontY and Multiplier
+    // follow the DWARF's location lists): everything up to the Mode switch matches (its table is tbb here,
     // tbh in the original, from the size); the look left/right/behind chain differs: the original keeps !bLookLeft in a
     // register (eor) and lays out the look-right block before the look-left one, and loads DirectionWasLooking earlier
     // in the FollowPed branch
@@ -304,8 +306,8 @@ void CCam::Process()
 
     CVector ThisCamsTarget;
     float SpeedVarDesired = 0.0f;
-    float Multiplier, Length;
-    float FrontX, FrontY, SpeedX, SpeedY;
+    float Multiplier = 0.0f, Length = 0.0f;
+    float FrontX = 0.0f, FrontY = 0.0f, SpeedX = 0.0f, SpeedY = 0.0f;
     float TargetOrientation = 0.0f;
 
     if (CamTargetEntity == NULL)
@@ -353,11 +355,9 @@ void CCam::Process()
             TempFront.x = TempFront.x / Length;
             TempFront.y = TempFront.y / Length;
         }
-        FrontX = TempFront.x;
-        FrontY = TempFront.y;
 
-        SpeedX = FrontX * ((CPhysical *)CamTargetEntity)->GetMoveSpeed().x;
-        SpeedY = FrontY * ((CPhysical *)CamTargetEntity)->GetMoveSpeed().y;
+        SpeedX = TempFront.x * ((CPhysical *)CamTargetEntity)->GetMoveSpeed().x;
+        SpeedY = TempFront.y * ((CPhysical *)CamTargetEntity)->GetMoveSpeed().y;
 
         if (SpeedX + SpeedY > 0.0f)
         {
@@ -368,7 +368,8 @@ void CCam::Process()
             SpeedVarDesired = -MIN(CMaths::Sqrt(SpeedX * SpeedX + SpeedY * SpeedY) / 1.8f, 0.5f);
         }
 
-        SpeedVar = 0.895f * SpeedVar + 0.105f * SpeedVarDesired;
+        Multiplier = 0.895f;
+        SpeedVar = (1.0f - Multiplier) * SpeedVarDesired + Multiplier * SpeedVar;
 
         if (DirectionWasLooking != 3 &&
             !(GetCurrentCameraPad()->GetLookBehindForCar() && !GetCurrentCameraPad()->GetLookLeft(false) &&
@@ -409,7 +410,7 @@ void CCam::Process()
 
                 vecNewPosEstimate =
                     fTimeScaledLevelSmooth * vecTargetPedPos +
-                    (1.0f - fTimeScaledLevelSmooth) * (vecPedPosEst + CTimer::GetTimeStep() * vecPedPosTrend);
+                    (1.0f - fTimeScaledLevelSmooth) * (vecPedPosEst + vecPedPosTrend * CTimer::GetTimeStep());
                 vecNewPosEstimate.z = vecTargetPedPos.z;
 
                 vecNewTrendEstimate = fTimeScaledTrendSmooth * (vecNewPosEstimate - vecPedPosEst) /
@@ -1297,12 +1298,11 @@ static TweakFloat AIMWEAPON_EXTRA_MELEE_FIGHTING_BETA = 70.0f;
 
 static TweakFloat AIMWEAPON_EXTRA_MELEE_ANGLE_RATE = 0.96f;
 
-// NONMATCHING: 7168 vs 7188 bytes (idiff 0.987): register allocation (this/pPed in other registers, a different spill),
-// which also stops one itt-ne if-conversion; the conditions at lines 2255 and 2259 get merged where the original
-// reloads m_pMyVehicle and pDriver (2255's columns: `&&` at 35, m_pMyVehicle at 44, `&&` at 57, pDriver at 80, so
-// `X && pPed->m_pMyVehicle && pPed->m_pMyVehicle->pDriver ...`; that form and `== NULL ||` change nothing). The
-// fight-aim angles' registers (alpha in s18, beta in s16 in the original) are swapped although lines 1912-1914 and
-// 1944/1945/1952-1954 have the draft's order.
+// NONMATCHING: same size, idiff 0.993: only the fight-aim angles' registers are swapped (fDesFightAimAngleAlpha and
+// FIGHT_AIM_ANGLE_ALPHA in s16, the beta ones in s18; the original has them the other way round) although every
+// instruction lines up; swapping the IR's phis of the two (or of the statics' merged values) changes nothing, so it
+// comes from the allocator's order. Line 2255 is its own `if` with an empty body (its test re-reads m_pMyVehicle and
+// line 2259's columns repeat bInVehicle: `else if (bInVehicle && m_pMyVehicle && ...->pDriver == pPed)`).
 void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                              float SpeedVarDesired)
 {
@@ -1505,9 +1505,11 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
 
     pPed->UpdateRpHAnim();
 
-    vecTargetCoords.z = (pPed->GetPosition() + CVector(0.0f, 0.0f, 0.5f)).z + AIMWEAPON_SETTINGS[nAimType][4];
+    vecCamTargetPosZ.z = (pPed->GetPosition() + CVector(0.0f, 0.0f, 0.5f)).z + AIMWEAPON_SETTINGS[nAimType][4];
     if (FOV < 70.0f)
-        vecTargetCoords.z += CMaths::Min((70.0f - FOV) / (70.0f - AIMWEAPON_RIFLE1_ZOOM), 1.0f) * 0.1f;
+        vecCamTargetPosZ.z += CMaths::Min((70.0f - FOV) / (70.0f - AIMWEAPON_RIFLE1_ZOOM), 1.0f) * 0.1f;
+
+    vecTargetCoords.z = vecCamTargetPosZ.z;
 
     MOVED_Z = vecTargetCoords.z - MOVED_Z;
 
@@ -1576,7 +1578,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         }
         else
         {
-            float fDistToCam = CMaths::Min((vecTargetCoords - Source).Magnitude(), AIMWEAPON_SETTINGS[nAimType][0]);
+            float fDistToCam = MIN((vecTargetCoords - Source).Magnitude(), AIMWEAPON_SETTINGS[nAimType][0]);
             float fDistToPed = vecDelta.Magnitude();
             float fDistCamToPed = fDistToPed + fDistToCam;
 
@@ -1690,44 +1692,44 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         BetaSpeed = StickBetaOffset = fRate * BetaSpeed + (1.0f - fRate) * StickBetaOffset;
         AlphaSpeed = StickAlphaOffset = fRate * AlphaSpeed + (1.0f - fRate) * StickAlphaOffset;
 
-        if (pPed->m_nPedFlags.bInVehicle && (!pPed->m_pMyVehicle || pPed->m_pMyVehicle->pDriver == pPed))
+        if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle && pPed->m_pMyVehicle->pDriver != pPed)
         {
-            if (pPed->m_pMyVehicle && pPed->m_pMyVehicle->pDriver == pPed)
-            {
-                if (fStickX != 0.0f || fStickY != 0.0f)
-                    ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = 0;
-                else if (!GetCurrentCameraPad()->GetWeapon(pPed, true))
-                    ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER += CTimer::GetTimeElapsedInMilliseconds();
+        }
+        else if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle && pPed->m_pMyVehicle->pDriver == pPed)
+        {
+            if (fStickX != 0.0f || fStickY != 0.0f)
+                ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = 0;
+            else if (!GetCurrentCameraPad()->GetWeapon(pPed, true))
+                ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER += CTimer::GetTimeElapsedInMilliseconds();
 
-                if (ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER > ACQUIRED_FREEAIM_STATIC_LIM_A)
+            if (ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER > ACQUIRED_FREEAIM_STATIC_LIM_A)
+            {
+                ACQUIRED_FREEAIM_DIRECTION = false;
+                ACQUIRED_FREEAIM_PEDHEADING = pPed->m_fCurrentHeading - HALFPI + fAimAngleBeta;
+            }
+            else if (ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER > ACQUIRED_FREEAIM_STATIC_LIM_B)
+            {
+                float fAngleDiff = pPed->m_fCurrentHeading - HALFPI - fAimAngleBeta - Beta;
+                if (fAngleDiff > TWOPI)
+                    fAngleDiff -= TWOPI;
+                else if (fAngleDiff < -TWOPI)
+                    fAngleDiff += TWOPI;
+
+                if (fAngleDiff < (PI / 6.0f))
                 {
                     ACQUIRED_FREEAIM_DIRECTION = false;
+                    ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = ACQUIRED_FREEAIM_STATIC_LIM_A + 1;
                     ACQUIRED_FREEAIM_PEDHEADING = pPed->m_fCurrentHeading - HALFPI + fAimAngleBeta;
                 }
-                else if (ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER > ACQUIRED_FREEAIM_STATIC_LIM_B)
-                {
-                    float fAngleDiff = pPed->m_fCurrentHeading - HALFPI - fAimAngleBeta - Beta;
-                    if (fAngleDiff > TWOPI)
-                        fAngleDiff -= TWOPI;
-                    else if (fAngleDiff < -TWOPI)
-                        fAngleDiff += TWOPI;
-
-                    if (fAngleDiff < (PI / 6.0f))
-                    {
-                        ACQUIRED_FREEAIM_DIRECTION = false;
-                        ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = ACQUIRED_FREEAIM_STATIC_LIM_A + 1;
-                        ACQUIRED_FREEAIM_PEDHEADING = pPed->m_fCurrentHeading - HALFPI + fAimAngleBeta;
-                    }
-                    else
-                        ACQUIRED_FREEAIM_DIRECTION = true;
-                }
                 else
-                {
                     ACQUIRED_FREEAIM_DIRECTION = true;
+            }
+            else
+            {
+                ACQUIRED_FREEAIM_DIRECTION = true;
 
-                    if (GetCurrentCameraPad()->GetWeapon(pPed, true))
-                        ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = 0;
-                }
+                if (GetCurrentCameraPad()->GetWeapon(pPed, true))
+                    ACQUIRED_FREEAIM_INCAR_IDLE_COUNTER = 0;
             }
         }
 
@@ -1830,7 +1832,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
     float fDefaultDistFromPed = AIMWEAPON_SETTINGS[nAimType][0];
     if (Alpha > 0.0f)
         fDefaultDistFromPed +=
-            AIMWEAPON_SETTINGS[nAimType][1] * CMaths::Cos(CMaths::Min(Alpha * AIMWEAPON_SETTINGS[nAimType][2], HALFPI));
+            AIMWEAPON_SETTINGS[nAimType][1] * CMaths::Cos(MIN(Alpha * AIMWEAPON_SETTINGS[nAimType][2], HALFPI));
     else
         fDefaultDistFromPed += AIMWEAPON_SETTINGS[nAimType][1] * CMaths::Cos(Alpha);
 
@@ -1871,8 +1873,10 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_SPRAYCAN)
             CamDirection = CMaths::ATan2(-Front.x, Front.y) - fAimAngleBeta;
         else if (pPed->GetWeaponLockOnTarget())
-            CamDirection = CMaths::ATan2(-(pPed->GetWeaponLockOnTarget()->GetPosition() - pPed->GetPosition()).x,
-                                         (pPed->GetWeaponLockOnTarget()->GetPosition() - pPed->GetPosition()).y);
+        {
+            CVector vecDelta = pPed->GetWeaponLockOnTarget()->GetPosition() - pPed->GetPosition();
+            CamDirection = CMaths::ATan2(-vecDelta.x, vecDelta.y);
+        }
         else if (ACQUIRED_FREEAIM_DIRECTION == true)
             CamDirection = CMaths::ATan2(-Front.x, Front.y) - fAimAngleBeta;
 
@@ -1883,9 +1887,9 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
             pPed->SetHeading(CamDirection);
             pPed->UpdateRwMatrix();
         }
-    }
 
-    ((CPed *)TheCamera.pTargetEntity)->GetPlayerData()->m_fLookPitch = TheCamera.Find3rdPersonQuickAimPitch();
+        ((CPlayerPed *)TheCamera.pTargetEntity)->GetPlayerData()->m_fLookPitch = TheCamera.Find3rdPersonQuickAimPitch();
+    }
 
     ResetStatics = false;
 }
@@ -2814,17 +2818,17 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
             ->GetCameraStickModifier(pPed, fCamDistance, Alpha, Beta, StickAlphaOffset, StickBetaOffset);
     }
 
-    float fBetaRate = CMaths::Pow(PEDCAM_SET[nType].fDiffBetaRate, CTimer::GetTimeStep());
-    float fBetaCap = PEDCAM_SET[nType].fDiffBetaCap;
+    fDiffMult = CMaths::Pow(PEDCAM_SET[nType].fDiffBetaRate, CTimer::GetTimeStep());
+    fDiffCap = PEDCAM_SET[nType].fDiffBetaCap;
 
     fCamControlBetaSpeed += StickBetaOffset;
 
-    if (fCamControlBetaSpeed > fBetaCap)
-        fCamControlBetaSpeed = fBetaCap;
-    else if (fCamControlBetaSpeed < -fBetaCap)
-        fCamControlBetaSpeed = -fBetaCap;
+    if (fCamControlBetaSpeed > fDiffCap)
+        fCamControlBetaSpeed = fDiffCap;
+    else if (fCamControlBetaSpeed < -fDiffCap)
+        fCamControlBetaSpeed = -fDiffCap;
 
-    BetaSpeed = (1.0f - fBetaRate) * fCamControlBetaSpeed + fBetaRate * BetaSpeed;
+    BetaSpeed = (1.0f - fDiffMult) * fCamControlBetaSpeed + fDiffMult * BetaSpeed;
 
     if (CMaths::Abs(BetaSpeed) < 0.0001f)
         BetaSpeed = 0.0f;
@@ -2887,12 +2891,12 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     ClipBeta();
 
-    AlphaSpeed = fBetaRate * StickAlphaOffset + (1.0f - fBetaRate) * AlphaSpeed;
+    AlphaSpeed = fDiffMult * StickAlphaOffset + (1.0f - fDiffMult) * AlphaSpeed;
 
-    if (AlphaSpeed > fBetaCap)
-        AlphaSpeed = fBetaCap;
-    else if (AlphaSpeed < -fBetaCap)
-        AlphaSpeed = -fBetaCap;
+    if (AlphaSpeed > fDiffCap)
+        AlphaSpeed = fDiffCap;
+    else if (AlphaSpeed < -fDiffCap)
+        AlphaSpeed = -fDiffCap;
 
     if (CMaths::Abs(AlphaSpeed) < 0.0001f)
         AlphaSpeed = 0.0f;
@@ -3111,7 +3115,8 @@ extern bool gTopSphereCastTest;
 
 // NONMATCHING: same size (8044 bytes, once CameraColDetAndReact, which never reads `this`, is in the unit), idiff
 // ratio 0.90: same calls, globals, members and constants in the same order; the rest is register allocation (s19-s25
-// assigned differently from 4336 on) and stack slots (frame 0x90 vs 0x88)
+// assigned differently from 4336 on: the original loads Beta for line 4336 after the fAltSpeed arithmetic, we load it
+// before) and stack slots (frame 0x90 vs 0x88)
 void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                                 float SpeedVarDesired, bool bScriptSetAngles)
 {
@@ -3183,22 +3188,22 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     static float sBlendExtraPos = 0.0f;
     static TweakFloat BLEND_EXTRA_POS_RATE = 0.02f;
-    if (pVehicle->GetVehicleTowedByThisOne())
+    if (pVehicle->m_pVehicleBeingTowed)
     {
         if (sBlendExtraPos < 1.0f)
             sBlendExtraPos = CMaths::Min(sBlendExtraPos + BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep(), 1.0f);
 
         static TweakFloat TRAILER_CAMDIST_MULT = 0.5f;
         CarLength += sBlendExtraPos * TRAILER_CAMDIST_MULT *
-                     (pVehicle->GetVehicleTowedByThisOne()->GetColModel().GetBoundBoxMax() -
-                      pVehicle->GetVehicleTowedByThisOne()->GetColModel().GetBoundBoxMin())
+                     (pVehicle->m_pVehicleBeingTowed->GetColModel().GetBoundBoxMax() -
+                      pVehicle->m_pVehicleBeingTowed->GetColModel().GetBoundBoxMin())
                          .Magnitude();
-        CarHeight += sBlendExtraPos *
-                     (CMaths::Max(CarHeight, pVehicle->GetVehicleTowedByThisOne()->GetColModel().GetBoundBoxMax().z) -
-                      CarHeight);
+        CarHeight +=
+            sBlendExtraPos *
+            (CMaths::Max(CarHeight, pVehicle->m_pVehicleBeingTowed->GetColModel().GetBoundBoxMax().z) - CarHeight);
 
         vecTargetCoords = (1.0f - sBlendExtraPos * TRAILER_CAMDIST_MULT) * vecTargetCoords +
-                          (sBlendExtraPos * TRAILER_CAMDIST_MULT) * pVehicle->GetVehicleTowedByThisOne()->GetPosition();
+                          (sBlendExtraPos * TRAILER_CAMDIST_MULT) * pVehicle->m_pVehicleBeingTowed->GetPosition();
     }
     else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE || pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
     {
@@ -3244,7 +3249,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     float fTempMinFollowDist = CARCAM_SET[nType].fMinFollowDist;
     if (TheCamera.m_nCarZoom == 1 && (nType == 0 || nType == 1))
         fTempMinFollowDist *= 0.65f;
-    float fFollowDist = CMaths::Max(fCamDistance, fTempMinFollowDist);
+    float fFollowDist = MAX(fCamDistance, fTempMinFollowDist);
 
     CA_MAX_DISTANCE = fCamDistance;
     CA_MIN_DISTANCE = 3.5f;
@@ -3528,8 +3533,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         if (!TheCamera.GetCamDirectlyBehind())
         {
-            fVehicleTargetBeta +=
-                StickBetaOffset + BetaSpeed * CMaths::Min(CTimer::GetTimeElapsedInSeconds() * 100.0f, 1.0f);
+            fVehicleTargetBeta += StickBetaOffset + BetaSpeed * MIN(CTimer::GetTimeElapsedInSeconds() * 100.0f, 1.0f);
 
             if (fVehicleTargetBeta > PI)
                 fVehicleTargetBeta -= TWOPI;
@@ -3543,7 +3547,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
             if (fDiff < -PI)
                 fDiff += TWOPI;
 
-            StickBetaOffset = fDiff * CMaths::Min(CTimer::GetTimeElapsedInSeconds() * 12.5f, 1.0f);
+            StickBetaOffset = fDiff * MIN(CTimer::GetTimeElapsedInSeconds() * 12.5f, 1.0f);
         }
     }
     else
@@ -3595,8 +3599,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
             ResetKeyboardStatics = false;
         }
 
-        fVehicleTargetAlpha +=
-            StickAlphaOffset + fTargetDiff * CMaths::Min(CTimer::GetTimeElapsedInSeconds() * 45.0f, 1.0f);
+        fVehicleTargetAlpha += StickAlphaOffset + fTargetDiff * MIN(CTimer::GetTimeElapsedInSeconds() * 45.0f, 1.0f);
 
         if (fVehicleTargetAlpha > PI)
             fVehicleTargetAlpha -= TWOPI;
@@ -3612,7 +3615,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
             if (fDiff < -PI)
                 fDiff += TWOPI;
 
-            Alpha += fDiff * CMaths::Min(CTimer::GetTimeElapsedInSeconds() * 12.5f, 1.0f);
+            Alpha += fDiff * MIN(CTimer::GetTimeElapsedInSeconds() * 12.5f, 1.0f);
         }
     }
     else
@@ -5015,8 +5018,9 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
     ((CPed *)TheCamera.pTargetEntity)->m_fDesiredHeading = CamDirection;
 }
 
-// NONMATCHING: 1700 vs 1716 bytes, only the m_LastHSMissileLOSTime test/store differ: the original tests
-// "now - (m_LastHSMissileLOSTime == 0) > 1000" and stores "now > 1" into the 31-bit field (as if the field were a bool)
+// The original tests the 31-bit m_LastHSMissileLOSTime as `== 0` and stores `now > 1` into it (it tests the field's
+// low 31 bits for zero and stores 0 or 1), as CVehicle::ScanAndMarkTargetForHeatSeekingMissile does with CPlane's
+// copy: kept as the binary has it, though it looks like a slip for the plain time; the exact spelling is unconfirmed.
 void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired,
                           bool bHeatSeeking)
 {
@@ -5159,9 +5163,9 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation
 
             bool bLOS;
 
-            if (pTargetEntity && CTimer::GetTimeInMilliseconds() - pPlayerPedData->m_LastHSMissileLOSTime > 1000)
+            if (pTargetEntity && CTimer::GetTimeInMilliseconds() - (pPlayerPedData->m_LastHSMissileLOSTime == 0) > 1000)
             {
-                pPlayerPedData->m_LastHSMissileLOSTime = CTimer::GetTimeInMilliseconds();
+                pPlayerPedData->m_LastHSMissileLOSTime = CTimer::GetTimeInMilliseconds() > 1;
 
                 bool bThisUsesCollision = pPlayerPed->GetUsesCollision();
                 bool bTargetUsesCollision = pTargetEntity->GetUsesCollision();
@@ -12274,7 +12278,7 @@ void CCamera::CameraVehicleModeSpecialCases(CVehicle *pVehicle)
         CCollision::relVelCamCollisionVehiclesSqr = 0.1f * 0.1f;
     }
 
-    CVehicle *pTrailer = pVehicle->GetVehicleTowedByThisOne();
+    CVehicle *pTrailer = pVehicle->m_pVehicleBeingTowed;
     if (pTrailer)
     {
         m_pExtrasEntitysToIgnore[m_numExtrasEntitysToIgnore++] = pTrailer;
@@ -12358,6 +12362,8 @@ void CCamera::HandleCameraMotionForDuckingDuringAim(CPed *pPed, CVector *pSource
 
     if (ConsiderPedAsDucking(pPed))
     {
+        bool bPedIsMoving = pPed->GetMoveSpeed().MagnitudeSqr() > 0.001f * 0.001f;
+
         duckZModTo = -0.35f;
     }
 
