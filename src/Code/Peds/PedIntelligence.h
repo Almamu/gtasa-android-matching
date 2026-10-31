@@ -66,10 +66,14 @@ class CEntityScanner
 {
     friend class CPedIntelligence;
 public:
+    enum
+    {
+        MAX_NUM_ENTITIES = 16
+    };
     static const int ms_iScanPeriod;
 protected:
     CTickCounter m_timer;
-    CEntity *m_entities[16];
+    CEntity *m_entities[MAX_NUM_ENTITIES];
     CEntity *m_pClosestEntity;
 public:
     CEntityScanner();
@@ -773,7 +777,7 @@ public:
     CMentalState &GetMentalState() { return m_mentalState; }
     void IncrementAngerAtPlayer(const int iAnger) { m_mentalState.IncrementAnger(iAnger); }
     CEntity **GetNearbyPeds() { return m_pedScanner.GetEntitiesInRange(); }
-    int GetMaxNumPedsInRange() const;
+    int GetMaxNumPedsInRange() const { return CEntityScanner::MAX_NUM_ENTITIES; }
     CPed *GetClosestPedInRange() const { return m_pedScanner.GetClosestPedInRange(); }
     CEntity **GetNearbyVehicles() { return m_vehicleScanner.GetEntitiesInRange(); }
     int GetMaxNumVehiclesInRange() const;

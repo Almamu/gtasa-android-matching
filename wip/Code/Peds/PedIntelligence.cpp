@@ -18,23 +18,12 @@
 //   computed as !(prio < existing && !expired) in the original (ands/beq) vs (prio >= existing || expired) in ours.
 // - CVehicleScanner::ScanForVehiclesInRange: a return block's position only (CEntityScanner::ScanForEntitiesInRange
 //   matches with x declared before its loop, `int x; for (x = ...)`, as the DWARF's line for x says).
-// - FindRespectedFriendInInformRange (196 bytes against 188, idiff 0.977): written from the line table's columns
-//   (nested if(pNextPed) / if(nRespected & ...), i++ on its own line, if(f2 < (d * d)) { ...; break; } with the break
-//   at 4159:6); left: ours tests !bFoundFriendInRange at the loop top, the original doesn't, although its orr keeps
-//   the flag loop-carried. The columns of line 4145 fit while(i<N && i<m_iMaxNumFriendsToInform) (8-17), but without
-//   !bFoundFriendInRange the code shrinks to 176; i = N instead of the break gets 188 bytes at 0.88.
-//   Why the flag survives in ours: clang's cleanup slot for the break out of vDiff's scope keeps the flag a phi, and
-//   `!flag && i < N` becomes one `and i1` in the header (Early CSE dump), which JumpThreading can't thread; the original
-//   isn't rotated either (the header's i<=15 test runs at entry). Also tried: the flag in the middle (166 bytes) or
-//   last (166/206), `return true` in the loop (166), flag set without break / with continue (186-206), i = N with
-//   each flag position (166-188). The DWARF's `= const 0` for the flag is no evidence: ours has it too.
-//   IsScanPermitted matches except its tail call to this function (offset).
+// - IsScanPermitted: byte-identical except its tail call's offset to FindRespectedFriendInInformRange, which comes
+//   right once FindClosestAcquaintance (-16 bytes) and ScanAcquaintanceTypes (+36) match.
 // - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
 // - ProcessAfterPreRender: stack slot of newOffsetPos and the RwV3d copy into fxMat.pos.
 // - ProcessStaticCounter: the frame counter's wrap check jumps straight to the shared store in the original.
-// - CAttractorScanner::AddEffect: the weather test (the original tests the rain twice); ScanForAttractorsInPtrList:
-//   `ands` (original) vs `tst` (ours) on the GetIsStatic test only (other users of the inline have tst); the logic now
-//   follows the original (only objects are tested for bHasExploded/GetIsStatic, both at line 751).
+// - CAttractorScanner::AddEffect: the weather test (the original tests the rain twice).
 // - CPedAcquaintanceScanner::ScanAcquaintanceTypes: branch layout.
 // - ScanForNearbyFires: nesting the float/pNearestFire tests in an inner if (the 2.0f constant is on line 2415, ten
 //   lines after the if at 2405) gives the same code as the && chain.
@@ -658,7 +647,10 @@ void CAttractorScanner::ScanForAttractorsInPtrList(CPtrList &ptrList, const CPed
         if (pEntity->GetIsTypeObject())
         {
             bEnable = ((CObject *)pEntity)->m_nObjectFlags.bEnableDisabledAttractors;
-            if (((CObject *)pEntity)->m_nObjectFlags.bHasExploded || !pEntity->GetIsStatic())
+            // GetIsStatic() first: its load then sits in the first block, so SimplifyCFG merges both tests into one
+            // `or i1` branch; ISel splits it again with the `and` apart from its compare, which gives the original's
+            // `ands` (the binary still tests bHasExploded first).
+            if (!pEntity->GetIsStatic() || ((CObject *)pEntity)->m_nObjectFlags.bHasExploded)
                 continue;
         }
 
@@ -2610,9 +2602,11 @@ bool CPedIntelligence::FindRespectedFriendInInformRange()
     bool bFoundFriendInRange = false;
     const int32 nRespected = m_pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
     int i = 0;
-    const int N = 16;
+    // Not `= 16`: a constant would let the first SimplifyCFG fold the i < N header into the latch and rotate the loop;
+    // the original's header test runs at entry. The DWARF's N is a const int = 16; the inline leaves no code.
+    const int N = GetMaxNumPedsInRange();
     CEntity **ppNearbyPeds = GetNearbyPeds();
-    while (!bFoundFriendInRange && i < N && i < m_iMaxNumFriendsToInform)
+    while (i < N && i < m_iMaxNumFriendsToInform)
     {
         CPed *pNextPed = (CPed *)ppNearbyPeds[i];
         i++;
