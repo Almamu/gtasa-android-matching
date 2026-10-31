@@ -20,6 +20,24 @@ How the NDK was confirmed:
 The version string alone doesn't identify the NDK: r16b's clang reports the same `5.0.300080` (it's the LLVM revision
 both are based on). An earlier version of these docs wrongly named r16b for that reason.
 
+### The compiler's source
+
+NDK r15c's `toolchains/llvm/prebuilt/{linux,windows}-x86_64/repo.prop` both pin the sources the compiler was built
+from (checked 2026-10-31, the Windows one read from the Windows NDK zip):
+
+| Repository | Commit |
+|---|---|
+| `https://android.googlesource.com/platform/external/llvm` | `40629e6d4dbbaa22cf42174790b45a8075ed3971` |
+| `https://android.googlesource.com/platform/external/clang` | `d3aef9bb1abef05fe425b86e8023214d39fe6acd` |
+
+These are Android's forks: upstream **r300080** (merged as the topic `r300080` on 2017-04-27, five months before the
+LLVM 5.0 release) plus a few later merges on Android's `dev` branch. In LLVM: GVN Hoist disabled (it's off,
+`enable-gvn-hoist` defaults to false), the PR33031 fix to the stack-offset estimate for spills, an ArgPromotion fix;
+the rest are build changes. **Explain a mechanism from these trees, not from the 5.0 release**: pass order,
+thresholds and patterns may differ. To read them without touching a clone's checkout:
+`git -C llvm archive 40629e6d4dbb | tar -x -C build/clang-r15c-src/llvm` (and the same for clang); `git log
+--first-parent` from the `r300080` topic merge lists Android's changes.
+
 ### The Windows host
 
 The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`), and so is ours: `tools/cc.sh` runs
