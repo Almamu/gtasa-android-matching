@@ -117,8 +117,7 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData, RwInt
 
         int32 allocSize = offPTexture + sizePTexture;
 
-        // the cast is unconfirmed: without it, clang checks the size for overflow (the original doesn't)
-        *ppInfo = (BreakInfo_t *)new char[(uint32)allocSize];
+        *ppInfo = (BreakInfo_t *)new char[allocSize];
         BreakInfo_t *pInfo = *ppInfo;
 
         *pInfo = info;

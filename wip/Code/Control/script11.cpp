@@ -8,7 +8,6 @@
 // - ProcessCommands2100To2199: not decompiled yet (a stub below). Its cases 2116-2119 test a byte through
 //   GetPointerToScriptVariable, 2152-2156 call GetIndexOfGlobalVariable, 2161/2162 fill the switch jump table and
 //   UseSwitchJumpTable is inlined.
-// - LoadStreamedScript only matches with new UInt8[(UInt32)SizeInBytes] (a signed size adds a -1 check).
 #include "script.h"
 #include "carai.h"
 #include "darkel.h"
@@ -415,7 +414,7 @@ bool CStreamedScripts::LoadStreamedScript(RwStream *pStream, int32 StreamedScrip
     }
 
     streamed_script_struct *pScript = &ScriptStructures[StreamedScriptIndex];
-    ScriptStructures[StreamedScriptIndex].pStreamedScriptMemory = new UInt8[(UInt32)pScript->SizeInBytes];
+    ScriptStructures[StreamedScriptIndex].pStreamedScriptMemory = new UInt8[pScript->SizeInBytes];
     RwStreamRead(pStream, pScript->pStreamedScriptMemory, pScript->SizeInBytes);
     return true;
 }
