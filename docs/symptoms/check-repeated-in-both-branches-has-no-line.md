@@ -20,3 +20,7 @@ And `RwResourcesFreeResEntry` (#487): the line table has `RwFree(entry)` on two 
 branches. Not every merge leaves line 0: a call sunk by SimplifyCFG into the join keeps one copy's line (in
 `CTaskComplexUseEntryExit::CreateNextSubTask`, #724, the two `UseEntryExit(pPed)` calls give one inlined copy at the
 second call's line), so a single line there doesn't rule out a duplicate.
+
+`CBmx::ProcessDrivingAnims` (#186): the closing `m_fPedalAngleL/R = -m_fCrankAngle` has only its load at a line (720),
+the negation and both stores at line 0: the two statements end each branch of `if (pAnimHop) ... else ...`; written
+once after it (or chained), the negation was scheduled after the address add.

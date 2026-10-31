@@ -12,3 +12,8 @@ in the source even when clang tests them in another order. `CAutomobile::SetDoor
 at 53), `ProcessBuoyancy` (`GetUp().z > -0.5f` before `fBuoyancyFraction < 0.6f`), `PreRender`'s exhaust test
 (`bEngineOn && !(mFlags & MF_NO_EXHAUST) && speed && flags`: the handling flag is written second though tested last),
 and three conditions of `VehicleDamage` all matched or got closer that way.
+
+`CBmx::ProcessBunnyHop` (#186): the original tests `bPerformJump` first, but the `||` sits at column 28, which only
+fits `if(m_fControlJump > 0.0f || bPerformJump)`; that order matched (4 bytes: the inactive path's `pAnimHop` test
+was tail-duplicated instead of shared). `CBmx::ProcessDrivingAnims`: the `fPedalSpeed < fSprintSpeedMax` compare at
+column 48 puts it second, `m_fControlPedaling > 5.0f && fPedalSpeed < fSprintSpeedMax` (4 bytes, block layout).
