@@ -9,8 +9,8 @@
 //   float tests; ours before. Statement shapes tried: separate if/&& orders, a bool local; all canonicalise alike.
 // - CInterestingEvents::Add (same size): `ands r0, #1` vs `lsls` on the m_bIsActive test, and the replace test is
 //   computed as !(prio < existing && !expired) in the original (ands/beq) vs (prio >= existing || expired) in ours.
-// - CEntityScanner::ScanForEntitiesInRange and CVehicleScanner::ScanForVehiclesInRange: the y loop's back edge and a
-//   return block's position only.
+// - CVehicleScanner::ScanForVehiclesInRange: a return block's position only (CEntityScanner::ScanForEntitiesInRange
+//   matches with x declared before its loop, `int x; for (x = ...)`, as the DWARF's line for x says).
 // - IsFriendlyWith (and AreFriends): branch layout of the pedtype test only.
 // - FindRespectedFriendInInformRange: loop condition shape (the original rechecks i < 16 at the back edge).
 // - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
@@ -369,7 +369,8 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType, const CPed &ped
         int y;
         for (y = iBottom; y <= iTop; y++)
         {
-            for (int x = iLeft; x <= iRight; x++)
+            int x;
+            for (x = iLeft; x <= iRight; x++)
             {
                 CRepeatSector &sector = CWorld::GetRepeatSector(x, y);
 
