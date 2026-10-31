@@ -1,12 +1,10 @@
 // Not matching yet: 325 of the 337 functions match (`make compile`, then `make report`). Every function of the
 // .cpp itself matches (122, in source order, with the statics and data as in the original), and so do the
-// task headers' CreateTask bodies and inline virtuals this unit emits as COMDATs. Left: the 12 copies of
-// CTaskComplexSeekEntity<T>::CreateNextSubTask and ::ControlSubTask (src/Code/Task/TaskSeekEntity.h, 6 instances),
-// 4 bytes short each: the original tests with `cmp #0; beq` where ours has `cbz` (CreateNextSubTask's STAND_STILL
-// case, ControlSubTask's last m_pEntity test), probably an inline's debug values between the compare and the branch
-// (docs/symptoms/cmp-beq-instead-of-cbz-from-a-debug-value.md), and ControlSubTask's AttachPedToEntity argument
-// stores pair differently. Their COMDAT copies from this unit win the link, so the unit moves to src/ only once they
-// match. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in CPools::SaveVehiclePool, and the
+// task headers' CreateTask bodies and inline virtuals this unit emits as COMDATs, and the 6 copies of
+// CTaskComplexSeekEntity<T>::CreateNextSubTask (src/Code/Task/TaskSeekEntity.h). Left: the 6 copies of ::ControlSubTask,
+// same size, whose AttachPedToEntity argument stores pair differently (ours merges the 0.2f and weapon-type stores
+// into one strd; the template's TODO). Their COMDAT copies from this unit win the link, so the unit moves to src/ only
+// once they match. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in CPools::SaveVehiclePool, and the
 // unhandled first case label in CTask::CreateTask's switch.
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"

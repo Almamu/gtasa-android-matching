@@ -390,11 +390,13 @@ bool CTaskComplexSeekEntity<T>::MakeAbortable(CPed *pPed, const int iPriority, c
     return bMadeAbortable;
 }
 
-// TODO: 2 bytes short: ours tests pPed->m_pAttachToEntity (STAND_STILL case) with cbz, the original with cmp #0; beq
-// (everything else matches). The original's DWARF also differs there: both inlined CreateSubTask calls list
-// iSubTaskType with no location (ours: DW_AT_const_value), and pNextSubTask/pSubTask NULL ranges sit in other
-// blocks (TIRED / LEAVE_CAR), so the dbg.values (or block order at ISel) differ; swapped if/else, ?:, fallthrough into
-// DRIVE_TIMED, early returns, a default case and case reordering all still give cbz.
+// The TIRED case's `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away) and the case list's order (STAND_STILL
+// before TIRED, which the two empty labels give: SimplifyCFG's removeCase moves the last cases into their slots) are
+// what keeps the original's `cmp #0; beq` in the STAND_STILL test: instruction selection visits TIRED just before that
+// test, and the inline's dbg.value for pPed, left dangling there, is resolved by the test's load and emitted before
+// its branch (docs/symptoms/cbz-blocked-by-a-dangling-dbg-value.md). The DWARF agrees: pNextSubTask's NULL range sits
+// in the TIRED block and the STAND_STILL inline's pSubTask NULL range in the LEAVE_CAR block, as in the original. The
+// empty labels' values are unconfirmed (any value the switch doesn't handle gives the same code).
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::CreateNextSubTask(CPed *pPed)
 {
@@ -437,10 +439,14 @@ CTask *CTaskComplexSeekEntity<T>::CreateNextSubTask(CPed *pPed)
             }
             break;
         }
+        case CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY:
+        case CTaskTypes::TASK_COMPLEX_SEQUENCE:
+            break;
         case CTaskTypes::TASK_SIMPLE_TIRED:
         {
             typename TSeekEntityLate<T, CTaskSimpleStandStill>::Type standStill(-1, false, false, 8.0f);
             standStill.ProcessPed(pPed);
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
             break;
         }
         case CTaskTypes::TASK_SIMPLE_STAND_STILL:
@@ -502,8 +508,12 @@ CTask *CTaskComplexSeekEntity<T>::CreateFirstSubTask(CPed *pPed)
     return pFirstSubTask;
 }
 
-// TODO: 4 bytes short: the final m_pEntity test is cbz in ours (cmp #0; beq in the original), and the
-// AttachPedToEntity arguments get other registers (ours merges the 0.2f and weapon-type stores into one strd)
+// TODO: 2 bytes short: the AttachPedToEntity arguments get other registers (ours merges the 0.2f and weapon-type
+// stores into one strd; the original materialises 0.2f first and stores the weapon type before converting the
+// heading). The final m_pEntity test's `cmp #0; beq` comes from the m_pEntity == NULL branch's
+// `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away; its `this` dbg.value dangles into that test, as in
+// CreateNextSubTask's TIRED case); whether the m_bPlayTiredAnim branch's NULL is written the same way is unconfirmed
+// (same code either way).
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
 {
@@ -574,7 +584,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
         if (m_pEntity == NULL)
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-                pReturnTask = NULL;
+                pReturnTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         }
         else if (m_seekTimer.IsOutOfTime())
         {
