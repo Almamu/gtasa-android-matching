@@ -57,19 +57,13 @@ jobs:
 
       - uses: cachix/install-nix-action@v30
 
-      - name: Cache third-party sources
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/thirdparty/*.tar.gz
-            build/thirdparty/ndk-r15c-windows
-          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh', 'thirdparty/ndk-r15c-windows/llvm.sha256') }}
-
-      # before the original and the secrets are anywhere on the runner. The header dependency files are Makefile
-      # fragments written from the pull request's sources: removed, so nothing of it is read by make from here on
+      # before the original and the secrets are anywhere on the runner. The compiler and the third-party sources are
+      # main's, committed under thirdparty/ (the pull request's thirdparty/ isn't taken). The header dependency files
+      # are Makefile fragments written from the pull request's sources: removed, so nothing of it is read by make from
+      # here on
       - name: Compile
         run: |
-          nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" compile'
+          nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" compile'
           find build/cc -name '*.d' -delete
           nix-shell nix/ci-shell.nix --run 'make -q compile' || { echo "::error::compiling isn't finished"; exit 1; }
 
