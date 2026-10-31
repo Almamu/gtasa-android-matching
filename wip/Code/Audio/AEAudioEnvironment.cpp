@@ -8,6 +8,15 @@
 //   whatever the spelling (ternaries, ifs, CMaths::Clamp, macro-style min/max). The whole clamp is on line 157 at
 //   column 23, so it is most likely a macro; the three selects are InstCombine's result for MAX(0.0f, MIN(d, 0.5f))
 //   when the inner MIN has a single use, but ours CSEs the macro's two MINs first (journal 2026-10-30-1100).
+//   Lead (2026-10-31): the DWARF puts fDistToPlayer in s0 right after the vsqrt, before the `vadd -0.5` (at line 0,
+//   so made by a pass), so fDistToPlayer is the plain Magnitude() and the `- 0.5f` most likely belongs to the
+//   clamp's argument, with fDistToPlayer starting at 0.5f (InstCombine moves the subtraction into the phi, giving the
+//   original's phi of 0 and sqrt - 0.5). `MAX(0.0f, MIN(fDistToPlayer - 0.5f, 0.5f))` that way still gives
+//   vmin/vmax; spellings that keep the two MINs apart until InstCombine (`- 0.5f - 0.0f`, a double `- 0.5` in a
+//   float cast) give selects, but compare the first MIN with 0 instead of folding it (`foldOpIntoPhi` bails when
+//   the MIN's incoming value is itself a phi: InstCombine visits the `- 0.5f` first and moves it into the phi).
+//   Const globals for the constants didn't change anything. What the original's IR needs at InstCombine: the first
+//   MIN still a phi, in the block of the `0 > MIN` compare, with a non-phi incoming value (foldOpIntoPhi).
 // - GetPositionRelativeToCamera(CVector *, CPlaceable *) only differs in its branch into the one above.
 #include "AEAudioEnvironment.h"
 #include "audiozones.h"

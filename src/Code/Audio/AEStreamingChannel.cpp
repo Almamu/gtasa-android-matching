@@ -1,18 +1,3 @@
-// Not matching yet (26 of 27 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAEStreamingChannel::FillBuffer: 452 bytes against 456. The IsBadSample test: the original tests the masked high
-//   byte with two branches (`hi > 0xf800`, then `hi < 0x800`, the second on the caller's `while` line 911 col 6, the
-//   loop's branch location); InstCombine folds ours into one range check (sub 0x800; cmp 0xf000). Batch 3 found the
-//   original's IR kept `or (icmp ugt hi, 0xf800), (icmp ult hi, 0x800)` unfolded and the backend split it: putting
-//   that `or` into our -O2 IR and compiling backend-only gives 456 bytes and the first loop exactly. InstCombine only
-//   folds an or of two compares on the same value, so the original's two compares were on different values that
-//   only the backend merged; no source form found yet: `value < 0x800`, `(value >> 8) < 8`, `!(value & 0xf800)`
-//   and `>= 0xf900`/`<= 0x700` give 456 bytes with other compares. Also left: the second loop's low-byte test is
-//   `cmp #0xf1; blo` in the original (ours `cmp #0xf0; bls`), and the memclr/memmove address adds swap operands
-//   (`add r0, r5, sb` in the original).
-// - The pointer arithmetic in FillBuffer is written with integer casts (`(unsigned long)pBuf + dwBytes`); plain
-//   `(char *)pBuf + dwBytes` swaps the add operands.
-// - The DWARF's names for FillBuffer's locals: read, done, curSample, toRead, chopFront, amountRead, lastRead.
-//   IsBadSample (line 837) has no locals.
 #include "AEStreamingChannel.h"
 #include <stdlib.h>
 #include <string.h>
@@ -44,7 +29,9 @@ CAEStreamingChannel::CAEStreamingChannel(UInt16 channelID)
 
 CAEStreamingChannel::~CAEStreamingChannel()
 {
-    Stop(true);
+    // The virtual Stop(), inlined: calling Stop(true) directly declares it here and moves it up the object's .text
+    // (the module's function order is the order of first reference).
+    Stop();
 
     if (oalSource)
         oalSource->Release();
@@ -225,24 +212,29 @@ int CAEStreamingChannel::SetNextStream(CAEStreamingDecoder *stream)
 
 inline bool IsBadSample(unsigned short value)
 {
-    return ((value & 0xff00) > 0xf800 || (value & 0xff00) < 0x800 || (value & 0xff) < 8 || (value & 0xff) > 0xf8);
+    // The order of the terms is the line table's: the first `||` sits on the high byte's upper bound (838:36), the
+    // second line starts with the low byte's lower bound (839:29) and the high byte's lower bound comes last (its
+    // compare carries the caller's loop line). Two compares of the same value next to each other in the `||` chain
+    // are folded into one range check; apart, the high pair stays two branches as in the original.
+    // unconfirmed: the low pair's order (`< 0x0008` before `> 0x00f8`, with that term second) matches too.
+    return ((value & 0xff00) > 0xf800 || (value & 0x00ff) > 0x00f8 || (value & 0x00ff) < 0x0008 ||
+            (value & 0xff00) < 0x0800);
 }
 
 unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
 {
-    int bEnd;
-    unsigned long dwBytes = m_pCurrentStream->FillBuffer(pBuf, dwSize, &bEnd);
+    int done;
+    unsigned long read = m_pCurrentStream->FillBuffer(pBuf, dwSize, &done);
 
-    if (bEnd)
+    if (done)
     {
         if (m_bLoopTrack)
         {
-            bEnd = 0;
-            while (dwBytes < dwSize && !bEnd)
+            done = 0;
+            while (read < dwSize && !done)
             {
                 m_pCurrentStream->SetCursor(1);
-                dwBytes +=
-                    m_pCurrentStream->FillBuffer((void *)((unsigned long)pBuf + dwBytes), dwSize - dwBytes, &bEnd);
+                read += m_pCurrentStream->FillBuffer((void *)((unsigned long)pBuf + read), dwSize - read, &done);
             }
         }
         else if (m_pNextStream)
@@ -254,35 +246,40 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
                 m_pCurrentStream = m_pNextStream;
                 m_pNextStream = NULL;
 
-                unsigned short *pSample = (unsigned short *)((unsigned long)pBuf + dwBytes - 2);
-                while (dwBytes >= 2 && IsBadSample(*pSample))
+                unsigned short *curSample = (unsigned short *)((unsigned long)pBuf + read - 2);
+                while (read > 1 && IsBadSample(*curSample))
                 {
-                    pSample--;
-                    dwBytes -= 2;
+                    curSample--;
+                    read -= 2;
                 }
 
-                unsigned long dwRemaining = dwSize - dwBytes;
-                if (dwRemaining >= 0x480)
+                unsigned long toRead = dwSize - read;
+                if (toRead >= 0x480)
                 {
-                    dwRemaining = dwRemaining / 0x480 * 0x480;
-                    char *pDest = (char *)pBuf + dwBytes;
-                    unsigned long dwRead = m_pCurrentStream->FillBuffer(pDest, dwRemaining, &bEnd);
-                    for (unsigned long i = 0; i < dwRead; i += 2)
+                    toRead = toRead / 0x480 * 0x480;
+                    unsigned long lastRead;
+                    unsigned long amountRead =
+                        m_pCurrentStream->FillBuffer((void *)((unsigned long)pBuf + read), toRead, &done);
+                    unsigned short *curSample = (unsigned short *)((unsigned long)pBuf + read);
+                    unsigned long chopFront = 0;
+                    while (chopFront < amountRead && IsBadSample(*curSample))
                     {
-                        if (!IsBadSample(*(unsigned short *)(pDest + i)))
-                        {
-                            memmove(pDest, pDest + i, dwRead - i);
-                            dwBytes += dwRead - i;
-                            break;
-                        }
+                        chopFront += 2;
+                        curSample++;
+                    }
+                    if (chopFront < amountRead)
+                    {
+                        memmove((void *)((unsigned long)pBuf + read), (void *)((unsigned long)pBuf + read + chopFront),
+                                amountRead - chopFront);
+                        read += amountRead - chopFront;
                     }
                 }
             }
             else
             {
-                memset((char *)pBuf + dwBytes, 0, dwSize - dwBytes);
+                memset((void *)((unsigned long)pBuf + read), 0, dwSize - read);
                 m_bSilenced = true;
-                dwBytes = dwSize;
+                read = dwSize;
             }
         }
         else
@@ -295,7 +292,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
     if (m_pCurrentStream)
         m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
 
-    return dwBytes;
+    return read;
 }
 
 void CAEStreamingChannel::Service()

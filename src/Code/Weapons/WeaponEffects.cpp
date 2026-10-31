@@ -1,9 +1,3 @@
-// Partial draft: 14/15 emitted function symbols match (602 bytes, including constructor/destructor aliases).
-// Render is complete but differs: 3900 bytes vs 3924, with the flight-sprite radius/clamp and border-call
-// scheduling still different. Its first float registers also differ (20/15/-15/3 hoisting), affecting the rest.
-// Boundary tests with the screen dimensions first reproduce the original block order. Radius multiply order,
-// clamp macros, lock-on flag spellings and sharing the border array between loops did not resolve the drift.
-// Keep in wip/ until Render matches and the complete relink is verified.
 #include "Code/Weapons/WeaponEffects.h"
 #include "Code/Core/Timer.h"
 #include "Code/RwStuff/TxdStore.h"
@@ -146,6 +140,7 @@ void CWeaponEffects::Render()
                         ScaleX *= Mult;
                         ScaleY *= Mult;
                     }
+                    Int32 TimeAlreadyTriggered;  // unused: the DWARF lists it with no location
                     float SizeMult = 1.8f;
                     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
                     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
@@ -159,12 +154,12 @@ void CWeaponEffects::Render()
                     {
                         CSprite::RenderOneXLUSprite_Rotate_Aspect(
                             ScreenCoords.x, ScreenCoords.y, ScreenCoords.z,
-                            CMaths::Min(ScaleX, 28.0f) * SizeMult * faBorderMult[i],
-                            CMaths::Min(ScaleY, 20.0f) * SizeMult * faBorderMult[i], 0, 0, 0, 255, 0.01f, 0.0f, 255);
+                            SizeMult * CMaths::Min(28.0f, ScaleX) * faBorderMult[i],
+                            SizeMult * CMaths::Min(20.0f, ScaleY) * faBorderMult[i], 0, 0, 0, 255, 0.01f, 0.0f, 255);
                     }
                     CSprite::RenderOneXLUSprite_Rotate_Aspect(
-                        ScreenCoords.x, ScreenCoords.y, ScreenCoords.z, CMaths::Min(ScaleX, 28.0f) * SizeMult,
-                        CMaths::Min(ScaleY, 20.0f) * SizeMult, gCrossHair[C].m_red, gCrossHair[C].m_green,
+                        ScreenCoords.x, ScreenCoords.y, ScreenCoords.z, SizeMult * CMaths::Min(28.0f, ScaleX),
+                        SizeMult * CMaths::Min(20.0f, ScaleY), gCrossHair[C].m_red, gCrossHair[C].m_green,
                         gCrossHair[C].m_blue, 255, 0.01f, 0.0f, gCrossHair[C].m_alpha);
 
                     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCrossHairTexFlight[1]));
@@ -181,20 +176,21 @@ void CWeaponEffects::Render()
                     {
                         CSprite::RenderOneXLUSprite_Rotate_Aspect(
                             ScreenCoords.x - newx, ScreenCoords.y - newy, ScreenCoords.z,
-                            CMaths::Min(ScaleX, 28.0f) * SizeMult * faBorderMult[i],
-                            CMaths::Min(ScaleY, 20.0f) * SizeMult * faBorderMult[i], 0, 0, 0, 255, 0.01f, rotate, 255);
+                            SizeMult * CMaths::Min(28.0f, ScaleX) * faBorderMult[i],
+                            SizeMult * CMaths::Min(20.0f, ScaleY) * faBorderMult[i], 0, 0, 0, 255, 0.01f, rotate, 255);
                     }
                     CSprite::RenderOneXLUSprite_Rotate_Aspect(
                         ScreenCoords.x - newx, ScreenCoords.y - newy, ScreenCoords.z,
-                        CMaths::Min(ScaleX, 28.0f) * SizeMult, CMaths::Min(ScaleY, 20.0f) * SizeMult,
+                        SizeMult * CMaths::Min(28.0f, ScaleX), SizeMult * CMaths::Min(20.0f, ScaleY),
                         gCrossHair[C].m_red, gCrossHair[C].m_green, gCrossHair[C].m_blue, gCrossHair[C].m_alpha, 0.01f,
                         rotate, 255);
-                    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
-                    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
                 }
+                RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
+                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
             }
             else
             {
+                float m_fSpread = 1.0f;  // unused: the DWARF keeps it as a constant
                 RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
                 RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
                 RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
@@ -206,7 +202,7 @@ void CWeaponEffects::Render()
                 {
                     if (CGameLogic::IsCoopGameGoingOn())
                     {
-                        float TEST_EXTRA_TRI_SIZE = 1.5f;
+                        static float TEST_EXTRA_TRI_SIZE = 1.5f;
                         CVector vecCamOffset = gCrossHair[C].m_vecTargetPos - TheCamera.GetMatrix().GetTranslate();
                         float fOffsetRight = DotProduct(vecCamOffset, TheCamera.GetMatrix().GetRight());
                         float fOffsetUp = DotProduct(vecCamOffset, TheCamera.GetMatrix().GetUp());
@@ -219,22 +215,22 @@ void CWeaponEffects::Render()
                         fRadialAngle = CMaths::ATan2(fOffsetUp, fOffsetRight);
                         float fTempPedSin = CMaths::Sin(fRadialAngle);
                         float fTempPedCos = CMaths::Cos(fRadialAngle);
-                        ScreenCoords.x = (1.0f - fTempCamCos) * (RsGlobal.screenWidth * 0.5f);
-                        ScreenCoords.y = (1.0f - fTempCamSin) * (RsGlobal.screenHeight * 0.5f);
-                        triPts[0].x = ScreenCoords.x + fTempPedCos * 15.0f + fTempPedSin * 7.5f;
-                        triPts[0].y = ScreenCoords.y + fTempPedSin * 15.0f - fTempPedCos * 7.5f;
-                        triPts[1].x = ScreenCoords.x + fTempPedCos * 15.0f - fTempPedSin * 7.5f;
-                        triPts[1].y = ScreenCoords.y + fTempPedSin * 15.0f + fTempPedCos * 7.5f;
-                        CSprite::RenderOneXLUSprite_Triangle(ScreenCoords.x, ScreenCoords.y, triPts[0].x, triPts[0].y,
+                        triPts[2].x = (1.0f - fTempCamCos) * (RsGlobal.screenWidth * 0.5f);
+                        triPts[2].y = (1.0f - fTempCamSin) * (RsGlobal.screenHeight * 0.5f);
+                        triPts[0].x = triPts[2].x + fTempPedCos * 15.0f + fTempPedSin * 7.5f;
+                        triPts[0].y = triPts[2].y + fTempPedSin * 15.0f - fTempPedCos * 7.5f;
+                        triPts[1].x = triPts[2].x + fTempPedCos * 15.0f - fTempPedSin * 7.5f;
+                        triPts[1].y = triPts[2].y + fTempPedSin * 15.0f + fTempPedCos * 7.5f;
+                        CSprite::RenderOneXLUSprite_Triangle(triPts[2].x, triPts[2].y, triPts[0].x, triPts[0].y,
                                                              triPts[1].x, triPts[1].y, 2.5f, 0, 0, 0, 255, 1.0f, 255);
-                        ScreenCoords.x += fTempPedCos * 1.5;
-                        ScreenCoords.y += fTempPedSin * TEST_EXTRA_TRI_SIZE;
-                        triPts[0].x = ScreenCoords.x + (fTempPedCos * 15.0f + fTempPedSin * 7.5f) * 0.8f;
-                        triPts[0].y = ScreenCoords.y + (fTempPedSin * 15.0f - fTempPedCos * 7.5f) * 0.8f;
-                        triPts[1].x = ScreenCoords.x + (fTempPedCos * 15.0f - fTempPedSin * 7.5f) * 0.8f;
-                        triPts[1].y = ScreenCoords.y + (fTempPedSin * 15.0f + fTempPedCos * 7.5f) * 0.8f;
+                        triPts[2].x += fTempPedCos * 1.5;
+                        triPts[2].y += fTempPedSin * TEST_EXTRA_TRI_SIZE;
+                        triPts[0].x = triPts[2].x + (fTempPedCos * 15.0f + fTempPedSin * 7.5f) * 0.8f;
+                        triPts[0].y = triPts[2].y + (fTempPedSin * 15.0f - fTempPedCos * 7.5f) * 0.8f;
+                        triPts[1].x = triPts[2].x + (fTempPedCos * 15.0f - fTempPedSin * 7.5f) * 0.8f;
+                        triPts[1].y = triPts[2].y + (fTempPedSin * 15.0f + fTempPedCos * 7.5f) * 0.8f;
                         CSprite::RenderOneXLUSprite_Triangle(
-                            ScreenCoords.x, ScreenCoords.y, triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y, 2.5f,
+                            triPts[2].x, triPts[2].y, triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y, 2.5f,
                             gCrossHair[C].m_red, gCrossHair[C].m_green, gCrossHair[C].m_blue, 255, 1.0f, 255);
                     }
                 }
@@ -249,7 +245,7 @@ void CWeaponEffects::Render()
                     float fTargetSizeMult = CWorld::Players[C].pPed->GetWeaponRadiusOnScreen();
                     if (fTargetSizeMult > 0.0f)
                     {
-                        float TARGET_AIM_RADIUS_MULT = 30.0f;
+                        static float TARGET_AIM_RADIUS_MULT = 30.0f;
                         fInnerRadius = fTargetSizeMult * TARGET_AIM_RADIUS_MULT;
                         fOuterRadius = fInnerRadius + gCrossHair[C].m_fScale * 20.0f;
                     }
@@ -359,7 +355,7 @@ void CWeaponEffects::Render()
             pEntityTargetted = pLockOnTarget;
             TimeEntityFound = CTimer::GetTimeInMilliseconds();
         }
-        if (pLockOnTarget && p2ndPed->GetWeapon()->GetWeaponAmmoTotal())
+        if (p2ndPed->GetWeapon()->GetWeaponAmmoTotal() != 0 && pLockOnTarget)
         {
             if (CSprite::CalcScreenCoors(pLockOnTarget->GetPosition(), &ScreenCoords, &ScaleX, &ScaleY, true, true) ==
                 true)

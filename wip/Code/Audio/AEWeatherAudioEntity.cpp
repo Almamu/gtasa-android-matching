@@ -3,8 +3,21 @@
 //   original computes `Max(sfOldFreqLeft - 0.1f, 1.0f)` as vcmpe + a predicated vorrgt into the 1.0 in s0 and keeps
 //   the "equal" path as its own block (SetRelativeFrequency(old) without storing sfOldFreqLeft); ours folds it into
 //   vmax (ternary, >=/<, if/else, diamonds and chained assignments tried).
+//   Deep dive 2026-10-31: the original's IR kept that MAX as a branch, not a select. In our -O2 IR (with
+//   `sfOldFreqLeft = MIN(...)` / `= MAX(...)` in the two arms and one SetRelativeFrequency(sfOldFreqLeft) at line 413,
+//   as the line table says), replacing `select (fcmp ogt a, 1.0), a, 1.0` by `br` to a block passing `a` (the false
+//   edge passing 1.0 straight to the shared store block's phi) and compiling backend-only matches all 2764 bytes:
+//   the if-converter predicates the phi copy (`vorrgt` is a widened COPY). SimplifyCFG's SpeculativelyExecuteBB
+//   refuses branches on an fcmp, so only FoldTwoEntryPHINode could have made the select: in the original something
+//   kept it from folding the MAX's diamond (a phi with more than two entries, or arms too costly to speculate).
+//   Dropping `nnan` from the fcmp instead gives 2764 bytes with `vmovgt.f32` for `vorrgt`. Not found: MIN/MAX
+//   argument orders, `fWindFreq` (the DWARF has it, no location) as the phi, nested else, a static bound.
 // - CAEWeatherAudioEntity::AddAudioEvent: 652 bytes against 656, register allocation only: the original keeps the
 //   SetAudioEvent value (1, then 2) in r8 and rematerialises the -100.0 volume; ours keeps -100.0 in r8.
+//   The line table writes the frequency `0.4f *` (649:55) then `gfThunderFrequencyVariations[ThunderFrequencyIndex] *
+//   0.8909f` on the next line (650:3, 650:55), and the volume of the last two as `MIN(fEventVolume, 0.0f)` (a macro
+//   at 663:3); the original computes fEventVolume (`vol + Log10(...) * 20.0f`, line 639) only at its first use.
+//   Neither form changes the allocation (tried 2026-10-31).
 #include "AEWeatherAudioEntity.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
