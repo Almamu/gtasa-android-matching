@@ -14,7 +14,7 @@ struct sMenuEntry
     uint8 m_Unknown11;
     int16 m_nX;
     int16 m_nY;
-    uint8 m_Unknown10[2];
+    int8 m_Unknown10[2];
 };
 
 typedef struct

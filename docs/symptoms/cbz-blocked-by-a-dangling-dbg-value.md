@@ -20,3 +20,12 @@ same for the final `m_pEntity` test. The DWARF confirmed the shape: the NULL ran
 and of the STAND_STILL inline's `pSubTask` (LEAVE_CAR block) follow which block resolves each dangling NULL. To check
 a hypothesis, add the `dbg.value` to the optimised IR (`-S -emit-llvm`, compile with `-Xclang -disable-llvm-passes`)
 at the end of the block before the test, or reorder the switch's cases there.
+
+**Before looking for a dbg.value, read the line table.** A sweep of every `wip/` draft for this pattern (ours `cbz`
+facing the original's `cmp #0; b<cond>`, 2026-10-31) found 28 functions; in the two it could fix, the cause was the
+draft's shape, not a debug value. `CTaskComplexDieInCar::ControlSubTask` tested the timer with an extra
+`m_pauseTimer.IsSet() &&` where the original's `IsOutOfTime` inline (`TaskTimer.h:53`) starts with that same test,
+inside its own `if` at line 634; `CTaskComplexUseSequence::CreateNextSubTask`'s `cbnz` came from the inlined
+`CTaskComplexSequence::CreateNextSubTask`, whose plain mode the line table puts first (`if (m_iRepeatMode == 0)`) and
+whose clones sit at two depths. Such a test only comes out as `cmp`/`b` when its block or its neighbours differ (an
+if-converted `itt`, another branch target), so `tools/lines.py --cols` on both sides decides which case it is.

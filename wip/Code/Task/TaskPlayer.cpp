@@ -1,27 +1,21 @@
-// Work in progress: 30 of the 37 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
+// Work in progress: 36 of the 39 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
 // separately); every function of the unit is drafted. Not matching yet:
 // - CTaskSimplePlayerOnFoot::ProcessPlayerWeapon: first draft from the binary (5352 bytes against 5364; idiff 0.45,
 //   mostly registers). Its block structure follows the Hex-Rays output; the line table (lines 184-897) puts the
 //   stealth-kill body (383-412) after the nAttackCombo else-if chain (339-350) and the no-target block (360-372), so
-//   the draft routes it through nAttackCombo == -1 (unconfirmed: the original's marker for it isn't known).
-// - CTaskSimpleSwim::ProcessControlInput: first draft (2720 bytes against 2712, idiff 0.977). The two clamps the
-//   DWARF records no inline for (lines 2009/2045 and 2054) only give the original's flag/select pattern written as
-//   MAX(lo, MIN(hi, x)) (CMaths::Clamp, Min/Max and the ?: forms give vmin/vmax or branches); the 2054 one still
-//   compares the clamped value where ours compares x. In the stick branch the original loads m_fDiveSurfaceSpeed
-//   once before the MobileSettings::Get(MS_InvertLook) test, ours in each arm (five condition shapes tried).
-// - CTaskSimpleSwim::CTaskSimpleSwim (C1/C2): the original's size; the original stores m_fStopTimer/m_nSwimTimer
-//   (line 1644) before the bools/state word (line 1636), ours after. Clone, which inlines it, matches. The original's
-//   initialiser list has m_pTargetPed last (line 1647, after m_fStopTimer) and gaps (1637, 1641-1643, 1645-1646);
-//   in our IR memcpyopt turns the bools/state into one i32 store first and the 28 zero bytes from m_fDiveAngle into
-//   a memset after the timer stores. Unconfirmed what reorders them in the original.
-// - ProcessSwimAnims: the original's size; `m_loaded != true` (the cmp #1, as #834) fixed the first difference; left:
-//   the original branches around m_pClimbEnt->RegisterReference (line 2433, after `if (m_pClimbEnt)` on 2432) where
-//   ours predicates it.
-// - ProcessSwimmingResistance: the original's size; one spill of this is scheduled one instruction later.
-// - ProcessEffects: 1448 bytes against 1436; CreateFxSystem's out-of-line copy (emitted at the end of the original
-//   object, after ApplyRollAndPitch) isn't emitted here, so "water_ripples" goes in ProcessEffects' constant island
-//   instead of .rodata.str1.1; the fx PlayAndKill tests are predicated in ours, branches in the original; the
-//   original duplicates an AddAudioEvent call before a branch (+0x13e) where ours shares it.
+//   the draft routes it through nAttackCombo == -1 (unconfirmed: the original's marker for it isn't known). The
+//   DWARF's location list for nAttackCombo (line 300) goes const 0, 0xc, 0xb, 2 along the code: a lead.
+// - CTaskSimpleSwim::ProcessControlInput: 2716 bytes against 2712. Only the dive-angle clamp at line 2054 is left:
+//   the original compares MIN(x, hi) with the lower bound (the MIN computed once, used twice); every macro, ternary
+//   and operand order tried compares x (InstCombine folds the outer compare into the inner select). Line 2054 is one
+//   statement at one column (19, a macro). The stick branch's m_fDiveSurfaceSpeed load is hoisted as in the original
+//   with the speed test first in each || (`m_fDiveSurfaceSpeed == 0.0f || vec2DStickVector.y > 0.0f`); the columns
+//   of 2036/2039 don't settle the operand order (unconfirmed).
+// - ProcessEffects: 1440 bytes against 1436. The original's DIVE block keeps the merged AddAudioEvent tail and the
+//   last foot block (2938-2943) branches into it; ours the other way round. The line table puts the DIVE code
+//   (2953-2961) after the BREAST/CRAWL code (2855-2943) and before UNDERWATER (2967-2992), with
+//   `m_playedDiveSplash = false` (2851) and the BREAST/CRAWL test (2855) two tabs deep; the shapes tried with that
+//   order (if/else-if chain, switch, `!= SWIM_DIVE` block) don't flip the merge. Also r5/r6 swapped from there on.
 #include "TaskPlayer.h"
 #include "TaskAttack.h"
 #include "TaskManager.h"
@@ -1279,7 +1273,6 @@ CTaskSimpleSwim::CTaskSimpleSwim(const CVector *pTargetPos, CPed *pTargetPed)
     : CTaskSimple(),
       m_bAddedIdleAnim(false),
       m_bAnimsReferenced(false),
-      m_nSwimState(SWIM_IDLE),
       m_fControlSpeed(-1.0f),
       m_vecTargetPos(0.0f, 0.0f, 0.0f),
       m_pTargetPed(pTargetPed),
@@ -1293,6 +1286,7 @@ CTaskSimpleSwim::CTaskSimpleSwim(const CVector *pTargetPos, CPed *pTargetPed)
       m_fStopTimer(0.0f),
       m_nSwimTimer(0)
 {
+    m_nSwimState = SWIM_IDLE;
     m_nSwimAnim = ANIM_STD_NUM;
     if (pTargetPos)
         m_vecTargetPos = *pTargetPos;
@@ -1603,9 +1597,9 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed)
 
             m_fRollTorso += vec2DStickVector.x * 0.08f * CTimer::GetTimeStep();
 
-            if (MobileSettings::Get(MS_InvertLook) && (vec2DStickVector.y > 0.0f || m_fDiveSurfaceSpeed == 0.0f))
+            if (MobileSettings::Get(MS_InvertLook) && (m_fDiveSurfaceSpeed == 0.0f || vec2DStickVector.y > 0.0f))
                 m_fDiveAngle += vec2DStickVector.y * 0.02f * CTimer::GetTimeStep();
-            else if (!MobileSettings::Get(MS_InvertLook) && (vec2DStickVector.y < 0.0f || m_fDiveSurfaceSpeed == 0.0f))
+            else if (!MobileSettings::Get(MS_InvertLook) && (m_fDiveSurfaceSpeed == 0.0f || vec2DStickVector.y < 0.0f))
                 m_fDiveAngle += vec2DStickVector.y * -0.02f * CTimer::GetTimeStep();
 
             float fTorsoPitchAdd = vec2DStickVector.y;
@@ -1810,7 +1804,7 @@ void CTaskSimpleSwim::ApplyRollAndPitch(CPed *pPed)
     pPed->UpdateRwFrame();
 }
 
-inline void CTaskSimpleSwim::CreateFxSystem(CPed *pPed, RwMatrix *pMat)
+void CTaskSimpleSwim::CreateFxSystem(CPed *pPed, RwMatrix *pMat)
 {
     CVector offset(0.0f, 0.0f, 0.0f);
     m_pFxSys = g_fxMan.CreateFxSystem("water_ripples", &offset, pMat, false);
@@ -1821,7 +1815,7 @@ inline void CTaskSimpleSwim::CreateFxSystem(CPed *pPed, RwMatrix *pMat)
     }
 }
 
-inline void CTaskSimpleSwim::DestroyFxSystem()
+void CTaskSimpleSwim::DestroyFxSystem()
 {
     if (m_pFxSys)
     {
@@ -1957,12 +1951,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed)
 void CTaskSimpleSwim::ProcessSwimAnims(CPed *pPed)
 {
     CAnimBlendAssociation *pIdle = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_IDLE_SWIM);
-    if (m_bAddedIdleAnim)
-    {
-        if (pIdle && pIdle->GetBlendAmount() < 1.0f && pIdle->GetBlendDelta() <= 0.0f)
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_IDLE_SWIM, 8.0f);
-    }
-    else
+    if (!m_bAddedIdleAnim)
     {
         if (pIdle == NULL)
             pIdle = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_IDLE_SWIM, 8.0f);
@@ -1983,6 +1972,8 @@ void CTaskSimpleSwim::ProcessSwimAnims(CPed *pPed)
                 m_nSwimState = SWIM_UNDERWATER;
         }
     }
+    else if (pIdle && pIdle->GetBlendAmount() < 1.0f && pIdle->GetBlendDelta() <= 0.0f)
+        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_IDLE_SWIM, 8.0f);
 
     if (!m_bAnimsReferenced)
     {
@@ -2005,73 +1996,57 @@ void CTaskSimpleSwim::ProcessSwimAnims(CPed *pPed)
     CAnimBlendAssociation *pAnim;
     switch (m_nSwimState)
     {
-    case SWIM_IDLE:
-        if (m_nSwimAnim != ANIM_STD_IDLE_SWIM)
+    case SWIM_JUMP:
+        if (m_nSwimAnim == ANIM_SWIM_JUMP)
         {
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_BREAST)))
-                pAnim->SetBlendDelta(-1.0f);
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_CRAWL)))
-                pAnim->SetBlendDelta(-1.0f);
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_DIVE)))
-                pAnim->SetBlendDelta(-4.0f);
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_UWATER)))
-                pAnim->SetBlendDelta(-2.0f);
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_UWATER_IDLE)))
-                pAnim->SetBlendDelta(-2.0f);
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_JUMP)))
-                pAnim->SetBlendDelta(-4.0f);
-            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB)))
-                pAnim->SetBlendDelta(-4.0f);
-            m_nSwimAnim = ANIM_STD_IDLE_SWIM;
-        }
-        break;
-    case SWIM_BREAST:
-        if (m_nSwimAnim == ANIM_SWIM_BREAST)
-        {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_BREAST);
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_JUMP);
             if (pAnim == NULL)
                 m_nSwimState = SWIM_IDLE;
-            else if (pPed->IsPlayer() == true)
-                pAnim->SetSpeed(pPed->GetPlayerData()->m_moveBlendRatio);
-            else if (m_fControlSpeed > 0.0f && m_fControlSpeed <= 1.0f)
-                pAnim->SetSpeed(m_fControlSpeed);
+            else if (pAnim->GetCurrentTime() + pAnim->GetTimeStep() >= pAnim->GetTotalTime() * 0.25f)
+            {
+                pAnim =
+                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_CLIMB_GRAB, 8.0f);
+                pAnim->SetFlag(ASSOC_FADEOUTWHENDONE);
+                m_nSwimAnim = ANIM_STD_CLIMB_GRAB;
+            }
+        }
+        else if (m_nSwimAnim == ANIM_STD_CLIMB_GRAB)
+        {
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
+            if (pAnim == NULL)
+                m_nSwimState = SWIM_IDLE;
+            else
+            {
+                float fWaterZPos = 0.0f;
+                if (CWaterLevel::GetWaterLevel(pPed->GetPosition().x, pPed->GetPosition().y, pPed->GetPosition().z,
+                                               &fWaterZPos, true, NULL) == true &&
+                    fWaterZPos > pPed->GetPosition().z + 0.5f)
+                    m_nSwimState = SWIM_IDLE;
+            }
         }
         else
         {
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_BREAST, 2.0f);
-            m_nSwimAnim = ANIM_SWIM_BREAST;
-        }
-        break;
-    case SWIM_CRAWL:
-        if (m_nSwimAnim == ANIM_SWIM_CRAWL)
-        {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_CRAWL);
-            if (pAnim == NULL)
-                m_nSwimState = SWIM_IDLE;
-            else if (pPed->GetPlayerData())
-                pAnim->SetSpeed(CMaths::Max(1.0f, ((CPlayerPed *)pPed)->GetButtonSprintResults(SPRINT_ON_WATER)));
-            else if (m_fControlSpeed > 1.0f)
-                pAnim->SetSpeed(CMaths::Min(m_fControlSpeed - 1.0f, 1.5f));
-        }
-        else
-        {
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_CRAWL, 2.0f);
-            m_nSwimAnim = ANIM_SWIM_CRAWL;
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_JUMP, 8.0f);
+            m_nSwimAnim = ANIM_SWIM_JUMP;
+            pPed->m_vecMoveSpeed.z = 8.0f / pPed->m_fMass;
+            m_pClimbEnt = CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, true);
+            if (m_pClimbEnt)
+                m_pClimbEnt->RegisterReference(&m_pClimbEnt);
         }
         break;
     case SWIM_DIVE:
-        if (m_nSwimAnim == ANIM_SWIM_DIVE)
+        if (m_nSwimAnim != ANIM_SWIM_DIVE)
+        {
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_DIVE, 8.0f);
+            m_nSwimAnim = ANIM_SWIM_DIVE;
+        }
+        else
         {
             pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_DIVE);
             if (pAnim == NULL)
                 m_nSwimState = SWIM_IDLE;
             else if (pAnim->GetCurrentTime() == pAnim->GetTotalTime())
                 m_nSwimState = SWIM_UNDERWATER;
-        }
-        else
-        {
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_DIVE, 8.0f);
-            m_nSwimAnim = ANIM_SWIM_DIVE;
         }
         break;
     case SWIM_UNDERWATER:
@@ -2117,47 +2092,63 @@ void CTaskSimpleSwim::ProcessSwimAnims(CPed *pPed)
                 if (m_fDiveSurfaceSpeed > -2.0f)
                     m_fDiveAngle = SWIM_DIVE_UNDER_ANGLE * PI / 180.0f;
                 else
-                    m_fDiveAngle = 1.396f;
+                    m_fDiveAngle = 80.0f * PI / 180.0f;
                 m_fDiveSurfaceSpeed = 0.0f;
             }
         }
         break;
-    case SWIM_JUMP:
-        if (m_nSwimAnim == ANIM_SWIM_JUMP)
+    case SWIM_BREAST:
+        if (m_nSwimAnim != ANIM_SWIM_BREAST)
         {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_JUMP);
-            if (pAnim == NULL)
-                m_nSwimState = SWIM_IDLE;
-            else if (pAnim->GetCurrentTime() + pAnim->GetTimeStep() >= pAnim->GetTotalTime() * 0.25f)
-            {
-                pAnim =
-                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_CLIMB_GRAB, 8.0f);
-                pAnim->SetFlag(ASSOC_FADEOUTWHENDONE);
-                m_nSwimAnim = ANIM_STD_CLIMB_GRAB;
-            }
-        }
-        else if (m_nSwimAnim == ANIM_STD_CLIMB_GRAB)
-        {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
-            if (pAnim == NULL)
-                m_nSwimState = SWIM_IDLE;
-            else
-            {
-                float fWaterZPos = 0.0f;
-                if (CWaterLevel::GetWaterLevel(pPed->GetPosition().x, pPed->GetPosition().y, pPed->GetPosition().z,
-                                               &fWaterZPos, true, NULL) == true &&
-                    fWaterZPos > pPed->GetPosition().z + 0.5f)
-                    m_nSwimState = SWIM_IDLE;
-            }
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_BREAST, 2.0f);
+            m_nSwimAnim = ANIM_SWIM_BREAST;
         }
         else
         {
-            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_JUMP, 8.0f);
-            m_nSwimAnim = ANIM_SWIM_JUMP;
-            pPed->m_vecMoveSpeed.z = 8.0f / pPed->m_fMass;
-            m_pClimbEnt = CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, true);
-            if (m_pClimbEnt)
-                m_pClimbEnt->RegisterReference(&m_pClimbEnt);
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_BREAST);
+            if (pAnim == NULL)
+                m_nSwimState = SWIM_IDLE;
+            else if (pPed->IsPlayer() == true)
+                pAnim->SetSpeed(pPed->GetPlayerData()->m_moveBlendRatio);
+            else if (m_fControlSpeed > 0.0f && m_fControlSpeed <= 1.0f)
+                pAnim->SetSpeed(m_fControlSpeed);
+        }
+        break;
+    case SWIM_CRAWL:
+        if (m_nSwimAnim != ANIM_SWIM_CRAWL)
+        {
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_PED, ANIM_SWIM_CRAWL, 2.0f);
+            m_nSwimAnim = ANIM_SWIM_CRAWL;
+        }
+        else
+        {
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_CRAWL);
+            if (pAnim == NULL)
+                m_nSwimState = SWIM_IDLE;
+            else if (pPed->GetPlayerData())
+                pAnim->SetSpeed(CMaths::Max(1.0f, ((CPlayerPed *)pPed)->GetButtonSprintResults(SPRINT_ON_WATER)));
+            else if (m_fControlSpeed > 1.0f)
+                pAnim->SetSpeed(CMaths::Min(m_fControlSpeed - 1.0f, 1.5f));
+        }
+        break;
+    case SWIM_IDLE:
+        if (m_nSwimAnim != ANIM_STD_IDLE_SWIM)
+        {
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_BREAST)))
+                pAnim->SetBlendDelta(-1.0f);
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_CRAWL)))
+                pAnim->SetBlendDelta(-1.0f);
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_DIVE)))
+                pAnim->SetBlendDelta(-4.0f);
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_UWATER)))
+                pAnim->SetBlendDelta(-2.0f);
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_UWATER_IDLE)))
+                pAnim->SetBlendDelta(-2.0f);
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_JUMP)))
+                pAnim->SetBlendDelta(-4.0f);
+            if ((pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB)))
+                pAnim->SetBlendDelta(-4.0f);
+            m_nSwimAnim = ANIM_STD_IDLE_SWIM;
         }
         break;
     }
@@ -2165,6 +2156,11 @@ void CTaskSimpleSwim::ProcessSwimAnims(CPed *pPed)
     if (pPed->GetPlayerData() && (pPed->GetPlayerData()->m_moveBlendRatio > 0.5f || m_nSwimState == SWIM_UNDERWATER))
         CStats::UpdateStatsWhenSwimming(m_nSwimState == SWIM_UNDERWATER, m_nSwimState == SWIM_CRAWL);
 }
+
+// The DWARF lists these TweakFloats (lines 2603-2614) with the swim tuning values; only the heights are used here so far.
+static TweakFloat SWIM_IDLE_HEIGHT_BELOW_WATER = 0.55f;
+static TweakFloat SWIM_BREAST_HEIGHT_BELOW_WATER = 0.4f;
+static TweakFloat SWIM_CRAWL_HEIGHT_BELOW_WATER = 0.2f;
 
 void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
 {
@@ -2185,20 +2181,28 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
         fHeightBelowWater = 0.0f;
         if (pBreast)
         {
-            fHeightBelowWater = pBreast->GetBlendAmount() * 0.4f;
+            fHeightBelowWater = pBreast->GetBlendAmount() * SWIM_BREAST_HEIGHT_BELOW_WATER;
             fIdleBlend -= pBreast->GetBlendAmount();
         }
         if (pCrawl)
         {
-            fHeightBelowWater += pCrawl->GetBlendAmount() * 0.2f;
+            fHeightBelowWater += pCrawl->GetBlendAmount() * SWIM_CRAWL_HEIGHT_BELOW_WATER;
             fIdleBlend -= pCrawl->GetBlendAmount();
         }
         fIdleBlend = CMaths::Max(fIdleBlend, 0.0f);
-        fHeightBelowWater += fIdleBlend * 0.55f;
+        fHeightBelowWater += fIdleBlend * SWIM_IDLE_HEIGHT_BELOW_WATER;
         vecNewSpeed += pPed->GetMatrix().GetRight() * pPed->m_extractedVelocity.x / fTimeStep;
         vecNewSpeed += pPed->GetMatrix().GetForward() * pPed->m_extractedVelocity.y / fTimeStep;
         break;
     }
+    case SWIM_JUMP:
+        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
+        if (pAnim == NULL)
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_JUMP);
+        if (pAnim && pAnim->GetCurrentTime() < pAnim->GetTotalTime() &&
+            (pAnim->GetBlendAmount() >= 1.0f || pAnim->GetBlendDelta() > 0.0f))
+            pPed->ApplyMoveForce(0.0f, 0.0f, pPed->m_fMass * 0.0024f * CTimer::GetTimeStep());
+        return;
     case SWIM_DIVE:
         fHeightBelowWater = -1.0f;
         vecNewSpeed += pPed->GetMatrix().GetRight() * pPed->m_extractedVelocity.x / fTimeStep;
@@ -2215,14 +2219,6 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
         vecNewSpeed.z += pPed->m_extractedVelocity.y * CMaths::Sin(m_fDiveAngle) / fTimeStep;
         vecNewSpeed.z += 0.0075f;
         break;
-    case SWIM_JUMP:
-        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
-        if (pAnim == NULL)
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_SWIM_JUMP);
-        if (pAnim && pAnim->GetCurrentTime() < pAnim->GetTotalTime() &&
-            (pAnim->GetBlendAmount() >= 1.0f || pAnim->GetBlendDelta() > 0.0f))
-            pPed->ApplyMoveForce(0.0f, 0.0f, pPed->m_fMass * 0.0024f * CTimer::GetTimeStep());
-        return;
     default:
         fHeightBelowWater = -1.0f;
         break;
@@ -2242,7 +2238,8 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
             }
             else if (m_fDiveAngle < 0.0f)
             {
-                if (fWaterZPos < pPed->GetPosition().z - CMaths::Sin(m_fDiveAngle) + 0.65f)
+                float fFootPos = pPed->GetPosition().z - CMaths::Sin(m_fDiveAngle);
+                if (fWaterZPos < fFootPos + 0.65f)
                 {
                     m_fDiveSurfaceSpeed += CTimer::GetTimeStep() * 0.002f;
                     if (m_fDiveSurfaceSpeed > 0.05f)
@@ -2261,7 +2258,9 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
                 if (m_fDiveSurfaceSpeed < 0.025f)
                     m_fDiveSurfaceSpeed = CMaths::Min(m_fDiveSurfaceSpeed + CTimer::GetTimeStep() * 0.002f, 0.025f);
                 m_fDiveAngle += m_fDiveSurfaceSpeed * CTimer::GetTimeStep();
-                fHeightBelowWater = m_fDiveAngle / (PI / 4.0f) * 0.75f * 0.35f + 0.2f;
+                fHeightBelowWater = m_fDiveAngle / (PI / 4.0f) * 0.75f *
+                                        (SWIM_IDLE_HEIGHT_BELOW_WATER - SWIM_CRAWL_HEIGHT_BELOW_WATER) +
+                                    SWIM_CRAWL_HEIGHT_BELOW_WATER;
             }
             else if (m_fDiveSurfaceSpeed > 0.001f)
                 m_fDiveSurfaceSpeed *= 0.95f;
@@ -2272,12 +2271,12 @@ void CTaskSimpleSwim::ProcessSwimmingResistance(CPed *pPed)
         if (fHeightBelowWater > 0.0f)
         {
             fWaterZPos -= fHeightBelowWater + pPed->GetPosition().z;
-            float fDesiredSpeed =
+            float fReqZSpeed =
                 CMaths::Max(-0.1f * CTimer::GetTimeStep(),
                             CMaths::Min(0.1f * CTimer::GetTimeStep(), fWaterZPos / CTimer::GetTimeStep()));
             pPed->m_vecMoveSpeed.z +=
                 CMaths::Max(-0.02f * CTimer::GetTimeStep(),
-                            CMaths::Min(0.02f * CTimer::GetTimeStep(), fDesiredSpeed - pPed->m_vecMoveSpeed.z));
+                            CMaths::Min(0.02f * CTimer::GetTimeStep(), fReqZSpeed - pPed->m_vecMoveSpeed.z));
         }
     }
 

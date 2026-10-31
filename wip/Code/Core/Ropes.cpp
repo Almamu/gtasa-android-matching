@@ -24,6 +24,13 @@
 // bCheckController and the Orientation countdown, all from the line table and the DWARF (0.736 -> 0.848). No closer:
 // the vehicle and object loops as one if instead of continues, i = 0 instead of break, the ped test's operand order,
 // case 5 dropped or a default added to the pickup switch.
+// 2026-10-31 (deep44, tools/dwcmp.py): line 545 is `MAX(...)`, the macro (545:23 is one column for the add and the
+// vmax, and the DWARF has no inlined CMaths::Max there), and line 702 multiplies `RelHookWeight * SpeedChange` (the
+// DWARF's inlined operator*(float, const CVector &)). Both change only the debug info; the bytes stay the same. The
+// calls and globals come in the same order as the original's apart from the vehicle pickup block's position, and the
+// float constants are the same. Still different: bPickUpRCTiger and bPickUpPeds sit in two stack slots (one strd to
+// sp+0x78) in the original, where ours keeps one in ip; the original hoists 0xfffff5fa into ip before the switch's
+// jump table.
 #include "ropes.h"
 #include "Camera.h"
 #include "General.h"
@@ -396,7 +403,7 @@ void CRope::Update()
             aSpeeds[Point] = aSpeeds[Point - 1] * (1.0f - DampingFactor) + aSpeeds[Point] * DampingFactor;
             aCoors[Point].z += CTimer::GetTimeStep() * -0.15f;
             if (bSitOnGround)
-                aCoors[Point].z = CMaths::Max(aCoors[Point].z, GroundHeight + 0.3f);
+                aCoors[Point].z = MAX(aCoors[Point].z, GroundHeight + 0.3f);
             aCoors[Point] = aCoors[Point - 1] + (aCoors[Point] - aCoors[Point - 1]) *
                                                     (m_SegmentLength / (aCoors[Point] - aCoors[Point - 1]).Magnitude());
             aSpeeds[Point] = (aCoors[Point] - OldCoors) / CTimer::GetTimeStep();
@@ -501,7 +508,7 @@ void CRope::Update()
                     WeightSpeed += RopeBaseSpeed;
                     CVector SpeedChange = WeightSpeed - pWeightPhys->GetMoveSpeed();
                     pWeightPhys->SetMoveSpeed(pWeightPhys->GetMoveSpeed() + SpeedChange * (1.0f - RelHookWeight));
-                    pConnectedTo->SetMoveSpeed(pConnectedTo->GetMoveSpeed() - SpeedChange * RelHookWeight);
+                    pConnectedTo->SetMoveSpeed(pConnectedTo->GetMoveSpeed() - RelHookWeight * SpeedChange);
                     if (m_pWinchCarriedObject)
                     {
                         CMatrix OriginalMatrix(pWeightPhys->GetMatrix());
