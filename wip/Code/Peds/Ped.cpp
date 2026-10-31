@@ -3,15 +3,14 @@
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
 // - PositionPedOutOfCollision (idiff ~0.84), ProcessEntityCollision (~0.72), PreRenderAfterTest (~0.83): logic
 //   checked against the binary; block placement, register allocation and an if-conversion differ.
-// - The constructor (CAEWeaponAudioEntity's inlined constructor stores m_bMiniGunSpinActive alone and merges the
-//   next two bytes; ours merges the first two, whatever the order of its statements).
 // - SetMoveAnimSpeed and SetMoveAnim (the original folds a clamp of the slope into per-case constants; the clamp's
 //   form isn't found), CalculateNewVelocity, UpdatePosition, PositionAnyPedOutOfCollision, Render (bRenderWeapon
-//   isn't kept as a 0/1 value), GiveWeapon (register allocation), OurPedCanSeeThisEntity (the two line-of-sight
-//   calls merge now; the result is `eor r0, #1` where the original selects 1 over a 0 it shares with the early
-//   `return false`), IsPointerValid (same code, but the original places the `return false` block right after the
-//   range check), SpecialEntityCalcCollisionSteps (the unarmed branch's float-to-int conversion is shared with the
-//   player branches' in ours; the original converts in each).
+//   isn't kept as a 0/1 value), GiveWeapon (register allocation only: the original keeps `this` in r10 and the slot
+//   in r5; the ammo clamp is MIN on its own line, 6513), OurPedCanSeeThisEntity (see the function: the original
+//   keeps its 0 result in r4 across the one line-of-sight call), SpecialEntityCalcCollisionSteps (the unarmed
+//   branch's float-to-int conversion is shared with the player branches' in ours; the original converts in that
+//   branch. nNumChecks is `= const 1` in the DWARF, so the branches may not assign it; returning from them, or
+//   casting the unarmed value, doesn't help).
 // - ClearWeapons, GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang differ
 //   only in branches to other functions of this unit (offsets that follow the sizes of the functions that don't
 //   match yet).
@@ -824,6 +823,11 @@ bool CPed::PositionAnyPedOutOfCollision()
     return true;
 }
 
+// NONMATCHING: same size, idiff ~0.70. The line table's columns give the enclosing if (line 1468:
+// `if(bForTargetingPurposes || (fDotProduct >= 0.0f) && vec2DTargetEntity.Magnitude() < 40.0f)`) and the final
+// `return false`. The original tail-merges the two calls (post-RA: each arm stores its own arguments) and returns a 0
+// it keeps in r4 (shared with the zero arguments) or 1 after `cmp r0, #0`; ours merges the calls in IR and
+// tail-duplicates the return. `return !ProcessLineOfSight(...)` in each arm gives `eor r0, #1` instead.
 bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity, bool bForTargetingPurposes)
 {
     float fDotProduct;
@@ -835,9 +839,7 @@ bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity, bool bForTargetingPurposes)
 
     fDotProduct = vec2DTargetEntity.x * m_pMat->GetForward().x + vec2DTargetEntity.y * m_pMat->GetForward().y;
 
-    if (!bForTargetingPurposes && (fDotProduct < 0.0f || vec2DTargetEntity.Magnitude() >= 40.0f))
-        return false;
-
+    if (bForTargetingPurposes || (fDotProduct >= 0.0f) && vec2DTargetEntity.Magnitude() < 40.0f)
     {
         CColPoint colPoint;
         CEntity *pHitEntity;
@@ -853,15 +855,19 @@ bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity, bool bForTargetingPurposes)
 
         if (bForTargetingPurposes == true)
         {
-            return !CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, true,
-                                               false, false, false, true);
+            if (!CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, true,
+                                            false, false, false, true))
+                return true;
         }
         else
         {
-            return !CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, false,
-                                               false, false, false, false);
+            if (!CWorld::ProcessLineOfSight(vecMyPos, vecTargetPos, colPoint, pHitEntity, true, false, false, false,
+                                            false, false, false, false))
+                return true;
         }
     }
+
+    return false;
 }
 
 void CPed::SortPeds(CPed **apPeds, int32 nStartIndex, int32 nEndIndex)
@@ -2730,8 +2736,7 @@ int32 CPed::GiveWeapon(eWeaponType weaponType, UInt32 ammoQuantity, bool Generat
             return 10;
 
         m_WeaponSlots[nSlot].m_nAmmoTotal += ammoQuantity;
-        if (m_WeaponSlots[nSlot].m_nAmmoTotal > 99999)
-            m_WeaponSlots[nSlot].m_nAmmoTotal = 99999;
+        m_WeaponSlots[nSlot].m_nAmmoTotal = MIN(m_WeaponSlots[nSlot].m_nAmmoTotal, 99999);
         m_WeaponSlots[nSlot].Reload(this);
 
         if (m_WeaponSlots[nSlot].m_eState == WEAPONSTATE_OUT_OF_AMMO && m_WeaponSlots[nSlot].m_nAmmoTotal > 0)
@@ -3902,15 +3907,17 @@ bool IsPedPointerValid_NotInWorld(CPed *pPed)
 
 bool CPed::IsPointerValid()
 {
-    int32 Index = CPools::GetPedPool().GetIndex(this) >> 8;
+    int32 Index;
 
-    if (Index >= 0 && Index < 140)
-    {
-        if (m_listEntryInfo.GetHeadPtr() || this == FindPlayerPed(-1))
-            return true;
-    }
+    Index = CPools::GetPedPool().GetIndex(this) >> 8;
 
-    return false;
+    if (Index < 0 || Index >= 140)
+        return false;
+
+    if (m_listEntryInfo.GetHeadPtr() == NULL && this != FindPlayerPed(-1))
+        return false;
+
+    return true;
 }
 
 void CPed::SetPedPositionInCar()
