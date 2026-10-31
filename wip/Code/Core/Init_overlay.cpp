@@ -1,17 +1,20 @@
-// Work in progress: 33 of the unit's 37 functions match, plus the static initializer (specialfx.h's COLMISSION
-// colours) and the CDecisionMakerTypes constructor it emits. Left:
+// Work in progress: 34 of the unit's 37 functions match (35 with CPedStats::Initialise, see below), plus the static
+// initializer (specialfx.h's COLMISSION colours) and the CDecisionMakerTypes constructor it emits. Left:
+// - CTaskSimpleFight::LoadMeleeData: 1420 bytes against 1436. The source now follows the line table's columns
+//   (`*pLine`, strcmp(aTempName, name), START_COMBO/START_LEVELS inside an else block at depth 3, GetHitSound
+//   through its AudioEvent local) and the frame is the only difference: the original keeps &vecHitLevel in r5
+//   across the loop (ours rematerialises it as sp+0x50), so it spills nCurrentLine + 1 across the switch
+//   ([sp, #0x20], 8 more bytes of frame) where ours keeps it in r8 and hoists the "END_MELEE_DATA" address.
+//   Unconfirmed what makes the original keep the pointer; lines 5188-5198 (between the levels sscanf and the
+//   m_aHitOffset copy) carry no code.
 // - CTimeCycle::Initialise: the original's size; the original's literal pool has m_vBlueGrade's, m_vGreenGrade's and
 //   m_vRedGrade's GOT entries in that order where ours has them the other way round, which swaps two spill slots in
-//   the colour-grade loop. Reversing the *= statements or writing the w adjustment as an if made it worse.
-// - CTaskSimpleFight::LoadMeleeData: 1420 bytes against 1436; the original spills nCurrentLine + 1 across the
-//   switch and keeps &vecHitLevel in r5, where ours hoists the "%s %f %f %f" address into r8 and has a smaller frame.
-//   The `while`/`for` loop forms and an `if` around the body instead of `continue` changed nothing.
-// - CPedStats::Initialise: 140 bytes against 160; the original keeps &ms_apPedStats[i].m_iDefaultDecisionMaker as
-//   the loop's induction pointer and stores the fields in another order (no strd pairs).
-// - CWeaponInfo::Initialise: the original's size; the original vectorises 0x1c-0x2b (m_animGroup to the fire offset's
-//   y) where ours vectorises from m_nFlags. The SLP vectoriser takes stores in windows of 16, so which stores share a
-//   window decides it (unconfirmed); tools/permuter.py found no order.
-
+//   the colour-grade loop. The sscanf's arguments are one per line (3750-3761, red, green, blue) and the w
+//   adjustments match the columns, so the statements are as the original's; reversing the *= statements or
+//   writing the w adjustment as an if made it worse.
+// - CPedStats::Initialise matches (its loop counter is the DWARF's uint16) but its tail call to
+//   LoadDefaultDecisionMaker is resolved inside this object, so it differs by LoadMeleeData's 16 bytes until that
+//   one matches.
 #include "Game.h"
 #include "Camera.h"
 #include "fileMgr.h"
@@ -1441,7 +1444,7 @@ void CPedStats::Initialise()
 {
     ms_apPedStats = new CPedStats[PEDSTAT_NUM];
 
-    for (int32 i = 0; i < PEDSTAT_NUM; i++)
+    for (uint16 i = 0; i < PEDSTAT_NUM; i++)
     {
         ms_apPedStats[i].m_ePedStatType = PEDSTAT_PLAYER;
         strcpy(ms_apPedStats[i].m_sPedStatName, "PLAYER");
@@ -2046,9 +2049,7 @@ void CAnimManager::ReadAnimAssociationDefinitions()
 
 void CWeaponInfo::Initialise()
 {
-    int32 i;
-
-    for (i = 0; i < 80; i++)
+    for (int32 i = 0; i < 80; i++)
     {
         aWeaponInfo[i].m_eFireType = FIRETYPE_MELEE;
         aWeaponInfo[i].m_fTargetRange = 0.0f;
@@ -2056,12 +2057,12 @@ void CWeaponInfo::Initialise()
         aWeaponInfo[i].m_modelId = -1;
         aWeaponInfo[i].m_modelId2 = -1;
         aWeaponInfo[i].m_nWeaponSlot = -1;
-        aWeaponInfo[i].m_nFlags = 0;
         aWeaponInfo[i].m_animGroup = ANIM_STD_PED;
         aWeaponInfo[i].m_nAmmo = 0;
         aWeaponInfo[i].m_nDamage = 0;
         aWeaponInfo[i].m_vecFireOffset = CVector(0.0f, 0.0f, 0.0f);
         aWeaponInfo[i].m_SkillLevel = WEAPONSKILL_STD;
+        aWeaponInfo[i].m_nFlags = 0;
         aWeaponInfo[i].m_nReqStatLevel = 0;
         aWeaponInfo[i].m_fAccuracy = 1.0f;
         aWeaponInfo[i].m_fMoveSpeed = 1.0f;
@@ -2081,7 +2082,17 @@ void CWeaponInfo::Initialise()
         aWeaponInfo[i].m_nCombosAvailable = 1;
     }
 
-    memset(ms_aWeaponAimOffsets, 0, sizeof(ms_aWeaponAimOffsets));
+    for (int32 i = 0; i < 21; i++)
+    {
+        ms_aWeaponAimOffsets[i].fAimFromX = 0.0f;
+        ms_aWeaponAimOffsets[i].fAimFromZ = 0.0f;
+        ms_aWeaponAimOffsets[i].fDuckAimX = 0.0f;
+        ms_aWeaponAimOffsets[i].fDuckAimZ = 0.0f;
+        ms_aWeaponAimOffsets[i].nReloadSampleA = 0;
+        ms_aWeaponAimOffsets[i].nReloadSampleB = 0;
+        ms_aWeaponAimOffsets[i].nReloadSampleCrouchedA = 0;
+        ms_aWeaponAimOffsets[i].nReloadSampleCrouchedB = 0;
+    }
 
     LoadWeaponData();
 }
@@ -2467,8 +2478,8 @@ void CTaskSimpleFight::LoadMeleeData()
         m_aHitOffset[i] = CVector(0.0f, 0.75f, 0.0f);
     }
 
-    uint32 filePosn;
-    uint8 lineNo;
+    uint32 filePosn = 0;
+    uint8 lineNo = 0;
 
     char aDataType[32], aTempName[32];
     float fRange;
@@ -2489,7 +2500,7 @@ void CTaskSimpleFight::LoadMeleeData()
 
     while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
     {
-        if (pLine[0] == '#' || pLine[0] == '\0')
+        if (*pLine == '#' || *pLine == '\0')
             continue;
 
         if (!strncmp(pLine, "END_MELEE_DATA", 14))
@@ -2520,7 +2531,7 @@ void CTaskSimpleFight::LoadMeleeData()
                     sscanf(pLine, "%s %s", aDataType, aTempName);
                     for (int32 i = 0; i < CAnimManager::GetNumAnimAssocDefinitions(); i++)
                     {
-                        if (!strcmp(CAnimManager::GetAnimGroupName((AssocGroupId)i), aTempName))
+                        if (!strcmp(aTempName, CAnimManager::GetAnimGroupName((AssocGroupId)i)))
                         {
                             m_aComboData[nCurrentCombo].nAnimGroup = (AssocGroupId)i;
                             break;
@@ -2583,10 +2594,13 @@ void CTaskSimpleFight::LoadMeleeData()
                 }
             }
         }
-        else if (!strncmp(pLine, "START_COMBO", 11))
-            bReadingCombo = true;
-        else if (!strncmp(pLine, "START_LEVELS", 12))
-            bReadingLevels = true;
+        else
+        {
+            if (!strncmp(pLine, "START_COMBO", 11))
+                bReadingCombo = true;
+            else if (!strncmp(pLine, "START_LEVELS", 12))
+                bReadingLevels = true;
+        }
     }
 
     CFileMgr::CloseFile(fid);
@@ -2618,26 +2632,39 @@ uint8 CTaskSimpleFight::GetHitLevel(const char *pString)
 
 Int16 CTaskSimpleFight::GetHitSound(const int32 nHitSound)
 {
+    tAudioEvent AudioEvent;
     switch (nHitSound)
     {
     case 1:
-        return AUDIO_EVENT_PED_HIT_HIGH;
+        AudioEvent = AUDIO_EVENT_PED_HIT_HIGH;
+        break;
     case 2:
-        return AUDIO_EVENT_PED_HIT_LOW;
+        AudioEvent = AUDIO_EVENT_PED_HIT_LOW;
+        break;
     case 3:
-        return AUDIO_EVENT_PED_HIT_GROUND;
+        AudioEvent = AUDIO_EVENT_PED_HIT_GROUND;
+        break;
     case 4:
-        return AUDIO_EVENT_PED_HIT_GROUND_KICK;
+        AudioEvent = AUDIO_EVENT_PED_HIT_GROUND_KICK;
+        break;
     case 5:
-        return AUDIO_EVENT_PED_HIT_HIGH_UNARMED;
+        AudioEvent = AUDIO_EVENT_PED_HIT_HIGH_UNARMED;
+        break;
     case 6:
-        return AUDIO_EVENT_PED_HIT_LOW_UNARMED;
+        AudioEvent = AUDIO_EVENT_PED_HIT_LOW_UNARMED;
+        break;
     case 7:
-        return AUDIO_EVENT_PED_HIT_MARTIAL_PUNCH;
+        AudioEvent = AUDIO_EVENT_PED_HIT_MARTIAL_PUNCH;
+        break;
     case 8:
-        return AUDIO_EVENT_PED_HIT_MARTIAL_KICK;
+        AudioEvent = AUDIO_EVENT_PED_HIT_MARTIAL_KICK;
+        break;
+    default:
+        AudioEvent = AUDIO_EVENT_PED_HIT_LOW;
+        break;
     }
-    return AUDIO_EVENT_PED_HIT_LOW;
+
+    return AudioEvent;
 }
 
 void CAnimManager::Initialise()
