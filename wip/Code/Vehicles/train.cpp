@@ -5,8 +5,9 @@
 //   differs throughout. The derailed physics path's speed and distance limits (which constant goes with which
 //   status) and the forced slow-down's barrier test are guesses.
 // - DoTrainGenerationAndRemoval: 2852 against 2888, a first draft; the structure follows the line table.
-// - AddNearbyPedAsRandomPassenger: 1128 against 1112. The original evaluates both side tests (fPedDist < 0 and
-//   > 0) and selects one on iSide without a branch, and has one more stack slot; every shape tried branches.
+// - AddNearbyPedAsRandomPassenger: 1096 against 1112 (idiff 0.962; 1128 and 0.884 before vLocalDoorPos was
+//   declared with vWorldDoorPos and assigned later, as the DWARF's lines say). The original evaluates both side
+//   tests (fPedDist < 0 and > 0) and selects one on iSide without a branch; every shape tried branches.
 // - CTrain::CTrain: 604 against 612. The original hoists CTimer::m_snTimeInMilliseconds' GOT load above the second
 //   GetRandomNumber() (zero lives in fp, one more callee-saved register), and SetUsesCollision is a 64-bit
 //   read-modify-write (ldr/ldr/strd) where ours narrows it to 32 bits.
@@ -1181,12 +1182,12 @@ void CTrain::AddNearbyPedAsRandomPassenger()
     if (pClosestFreePed == NULL)
         return;
 
-    CVector vWorldDoorPos;
+    CVector vWorldDoorPos, vLocalDoorPos;
     int iDoor = 0;
     bool ret = CCarEnterExit::GetNearestCarDoor(*pClosestFreePed, *this, vWorldDoorPos, iDoor);
     CMatrix mInvTrainMat;
     Invert(GetMatrix(), mInvTrainMat);
-    CVector vLocalDoorPos = mInvTrainMat * vWorldDoorPos;
+    vLocalDoorPos = mInvTrainMat * vWorldDoorPos;
     if (iSide)
         vLocalDoorPos = vLocalDoorPos + GetMatrix().GetRight();
     else
