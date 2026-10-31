@@ -5,8 +5,6 @@
 // - C3dMarkers::PlaceMarker: 28 bytes long; the original lays the new-marker branch's size and alpha code out in the
 //   middle of the existing-marker branch and shares tails between them (line table: 3519-3559 between 3359 and 3362);
 //   nIdentifier and vecPosition swap registers (sb, sl)
-// - CBulletTraces::AddTrace(CVector *, CVector *, float, UInt32, UInt8): same size; Point2InCamSpace's dot products
-//   multiply in the other operand order (no order of DotProduct's arguments changes it)
 // - CMirrors::RenderMirrorBuffer: same size; the original copies MirrorIndex into TempBufferRenderIndexList as three
 //   word loads and stores, ours as a NEON doubleword plus a word: the C loop becomes a 12-byte memcpy (loop idiom),
 //   which the backend always lowers with a d register. Replacing the memcpy with six halfword copies in our IR gives
@@ -701,15 +699,12 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg, UInt
         float Inter, Dist;
         float fLinearVolumeScalingFactor, fVolumeScalingFactorDB;
 
-        CVector Point1 = *pStart - TheCamera.GetPosition();
-        CVector Point2 = *pEnd - TheCamera.GetPosition();
-
-        Point1InCamSpace.x = DotProduct(Point1, TheCamera.m_cameraMatrix.GetRight());
-        Point1InCamSpace.y = DotProduct(Point1, TheCamera.m_cameraMatrix.GetForward());
-        Point1InCamSpace.z = DotProduct(Point1, TheCamera.m_cameraMatrix.GetUp());
-        Point2InCamSpace.x = DotProduct(Point2, TheCamera.m_cameraMatrix.GetRight());
-        Point2InCamSpace.y = DotProduct(Point2, TheCamera.m_cameraMatrix.GetForward());
-        Point2InCamSpace.z = DotProduct(Point2, TheCamera.m_cameraMatrix.GetUp());
+        Point1InCamSpace.x = DotProduct(*pStart - TheCamera.GetPosition(), TheCamera.m_cameraMatrix.GetRight());
+        Point1InCamSpace.y = DotProduct(*pStart - TheCamera.GetPosition(), TheCamera.m_cameraMatrix.GetForward());
+        Point1InCamSpace.z = DotProduct(*pStart - TheCamera.GetPosition(), TheCamera.m_cameraMatrix.GetUp());
+        Point2InCamSpace.x = DotProduct(*pEnd - TheCamera.GetPosition(), TheCamera.m_cameraMatrix.GetRight());
+        Point2InCamSpace.y = DotProduct(*pEnd - TheCamera.GetPosition(), TheCamera.m_cameraMatrix.GetForward());
+        Point2InCamSpace.z = DotProduct(*pEnd - TheCamera.GetPosition(), TheCamera.m_cameraMatrix.GetUp());
 
         if (Point1InCamSpace.y * Point2InCamSpace.y < 0.0f)
         {
@@ -1667,108 +1662,6 @@ void C3dMarkers::PlaceMarkerCone(u_native nIdentifier, CVector &vecPosition, flo
     }
 }
 
-void CCheckpoint::Render()
-{
-    switch (m_nType)
-    {
-    case 0:
-    case 1:
-    case 2:
-    {
-        float fWaterLevel;
-        bool zCheck = true;
-
-        if (CWaterLevel::GetWaterLevelNoWaves(m_pos.x, m_pos.y, m_pos.z, &fWaterLevel, NULL, NULL))
-        {
-            if (fWaterLevel >= m_pos.z)
-            {
-                m_pos.z = fWaterLevel;
-                zCheck = false;
-            }
-        }
-
-        Int32 arrowRed = 255;
-        Int32 arrowGreen = 64;
-        Int32 arrowBlue = 64;
-        Int32 arrowAlpha = 255;
-
-        Int32 cylinderRed = rwColour.red;
-        Int32 cylinderGreen = rwColour.green;
-        Int32 cylinderBlue = rwColour.blue;
-        Int32 cylinderAlpha = rwColour.alpha;
-
-        bool bRenderArrow = true;
-
-        CVector aPos = m_pos;
-        aPos.z += 3.0f;
-        if (m_nType == 1)
-        {
-            bRenderArrow = false;
-            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpFinishFlagTex));
-            RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-            RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-            RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
-
-            RwV3d ScreenCoors;
-            float ScaleX, ScaleY;
-
-            if (CSprite::CalcScreenCoors(aPos, &ScreenCoors, &ScaleX, &ScaleY, false, true))
-            {
-                CSprite::RenderOneXLUSprite(ScreenCoors.x, ScreenCoors.y, ScreenCoors.z, m_fSize * ScaleX * 0.5f,
-                                            m_fSize * ScaleY * 0.5f, rwColour.red, rwColour.green, rwColour.blue, 255,
-                                            1.0f / ScreenCoors.z, rwColour.alpha, 0, 0, 0.0f, 0.0f);
-            }
-
-            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-            RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-            RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-        }
-
-        C3dMarkers::PlaceMarker(m_nIdentifier, 2, m_pos, m_fSize * 1.5f, cylinderRed, cylinderGreen, cylinderBlue,
-                                cylinderAlpha, m_nPulsePeriod, m_fPulseFraction, 1, 0.0f, 0.0f, 0.0f, zCheck);
-
-        if (bRenderArrow)
-        {
-            if (m_nType == 0)
-            {
-                C3dMarkers::DirectionArrowSet(m_pos, m_fSize / 1.6f, arrowRed, arrowGreen, arrowBlue, arrowAlpha,
-                                              -m_pointDir.x, -m_pointDir.y, -m_pointDir.z);
-            }
-        }
-        break;
-    }
-    case 3:
-        if ((FindPlayerCoors(-1) - m_pos).Magnitude() >= 2.0f * m_fSize)
-        {
-            C3dMarkers::PlaceMarker(m_nIdentifier, 4, m_pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
-                                    rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate, m_pointDir.x,
-                                    m_pointDir.y, m_pointDir.z, false);
-        }
-        break;
-    case 6:
-    {
-        CVector pos;
-        for (int32 i = 1; i < 4; i++)
-        {
-            pos = m_pos + (float)i * m_pointDir * m_multiSize;
-            C3dMarkers::PlaceMarker(m_nIdentifier, 4, pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
-                                    rwColour.alpha - 16 * i, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate,
-                                    m_pointDir.x, m_pointDir.y, m_pointDir.z, false);
-        }
-    }
-    case 4:
-    case 5:
-    case 7:
-    case 8:
-        C3dMarkers::PlaceMarker(m_nIdentifier, 4, m_pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
-                                rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate, m_pointDir.x,
-                                m_pointDir.y, m_pointDir.z, false);
-        break;
-    }
-}
-
 C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType, CVector &vecPosition, float fSize, uint8 r,
                                    uint8 g, uint8 b, uint8 a, uint16 nPeriod, float fPulseFrac, int16 nRotRate,
                                    float normalX, float normalY, float normalZ, bool zCheck)
@@ -2019,6 +1912,108 @@ C3dMarker *C3dMarkers::PlaceMarkerSet(u_native nIdentifier, uint16 nType, CVecto
                                      0.0f, 0.0f, false);
 
     return pMarker;
+}
+
+void CCheckpoint::Render()
+{
+    switch (m_nType)
+    {
+    case 0:
+    case 1:
+    case 2:
+    {
+        float fWaterLevel;
+        bool zCheck = true;
+
+        if (CWaterLevel::GetWaterLevelNoWaves(m_pos.x, m_pos.y, m_pos.z, &fWaterLevel, NULL, NULL))
+        {
+            if (fWaterLevel >= m_pos.z)
+            {
+                m_pos.z = fWaterLevel;
+                zCheck = false;
+            }
+        }
+
+        Int32 arrowRed = 255;
+        Int32 arrowGreen = 64;
+        Int32 arrowBlue = 64;
+        Int32 arrowAlpha = 255;
+
+        Int32 cylinderRed = rwColour.red;
+        Int32 cylinderGreen = rwColour.green;
+        Int32 cylinderBlue = rwColour.blue;
+        Int32 cylinderAlpha = rwColour.alpha;
+
+        bool bRenderArrow = true;
+
+        CVector aPos = m_pos;
+        aPos.z += 3.0f;
+        if (m_nType == 1)
+        {
+            bRenderArrow = false;
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpFinishFlagTex));
+            RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
+
+            RwV3d ScreenCoors;
+            float ScaleX, ScaleY;
+
+            if (CSprite::CalcScreenCoors(aPos, &ScreenCoors, &ScaleX, &ScaleY, false, true))
+            {
+                CSprite::RenderOneXLUSprite(ScreenCoors.x, ScreenCoors.y, ScreenCoors.z, m_fSize * ScaleX * 0.5f,
+                                            m_fSize * ScaleY * 0.5f, rwColour.red, rwColour.green, rwColour.blue, 255,
+                                            1.0f / ScreenCoors.z, rwColour.alpha, 0, 0, 0.0f, 0.0f);
+            }
+
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+            RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+            RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+        }
+
+        C3dMarkers::PlaceMarker(m_nIdentifier, 2, m_pos, m_fSize * 1.5f, cylinderRed, cylinderGreen, cylinderBlue,
+                                cylinderAlpha, m_nPulsePeriod, m_fPulseFraction, 1, 0.0f, 0.0f, 0.0f, zCheck);
+
+        if (bRenderArrow)
+        {
+            if (m_nType == 0)
+            {
+                C3dMarkers::DirectionArrowSet(m_pos, m_fSize / 1.6f, arrowRed, arrowGreen, arrowBlue, arrowAlpha,
+                                              -m_pointDir.x, -m_pointDir.y, -m_pointDir.z);
+            }
+        }
+        break;
+    }
+    case 3:
+        if ((FindPlayerCoors(-1) - m_pos).Magnitude() >= 2.0f * m_fSize)
+        {
+            C3dMarkers::PlaceMarker(m_nIdentifier, 4, m_pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
+                                    rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate, m_pointDir.x,
+                                    m_pointDir.y, m_pointDir.z, false);
+        }
+        break;
+    case 6:
+    {
+        CVector pos;
+        for (int32 i = 1; i < 4; i++)
+        {
+            pos = m_pos + (float)i * m_pointDir * m_multiSize;
+            C3dMarkers::PlaceMarker(m_nIdentifier, 4, pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
+                                    rwColour.alpha - 16 * i, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate,
+                                    m_pointDir.x, m_pointDir.y, m_pointDir.z, false);
+        }
+    }
+    case 4:
+    case 5:
+    case 7:
+    case 8:
+        C3dMarkers::PlaceMarker(m_nIdentifier, 4, m_pos, m_fSize, rwColour.red, rwColour.green, rwColour.blue,
+                                rwColour.alpha, m_nPulsePeriod, m_fPulseFraction, m_nRotateRate, m_pointDir.x,
+                                m_pointDir.y, m_pointDir.z, false);
+        break;
+    }
 }
 
 void CCheckpoints::Init()
