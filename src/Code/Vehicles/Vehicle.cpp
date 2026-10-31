@@ -1,9 +1,5 @@
-// Doesn't match yet. Of the unit's 185 functions, 184 match (one through a FAKEMATCH):
-// - FlyingControl (9256 vs 9248 bytes, idiff ratio 0.994) differs in an fdiv speculated into a select, an extra
-//   branch, one block's placement and some register naming (see its TODO).
-// - GetPlaneWeaponFiringStatus matches, but only with a FAKEMATCH (#735; an early-return form the columns contradict).
-// - This unit's author mostly writes `if(` without a space, so an `if`'s condition starts at tabs+4 in the line
-//   table (DoSunGlare, DoTailLightEffect and DoVehicleLights have `if (`, at tabs+5).
+// This unit's author mostly writes `if(` without a space, so an `if`'s condition starts at tabs+4 in the line table
+// (DoSunGlare, DoTailLightEffect and DoVehicleLights have `if (`, at tabs+5).
 #include "Vehicle.h"
 #include "Automobile.h"
 #include "Bike.h"
@@ -327,7 +323,7 @@ CVehicle::~CVehicle()
 
     CarAlarmState = 0;
 
-    DeleteRwObject();
+    CVehicle::DeleteRwObject();
 
     CRadar::ClearBlipForEntity(BLIPTYPE_CAR, CPools::GetVehiclePool().GetIndex(this));
 
@@ -2245,27 +2241,16 @@ float CVehicle::HeightAboveCeiling(float Height, eFlightModel nType)
     return -1.0f;
 }
 
-// TODO: 9256 bytes against 9248 (idiff ratio 0.994, 22 differing lines; was 9204, 0.591). Earlier passes fixed the
-// ceiling wing force, the heli lift, the stall counter, the wind term, the upright form-lift torque (MIN/MAX macros),
-// the angle of attack (two statements, -42 degrees) and the Skimmer test from the binary. Fifth pass, from the
-// DWARF's locals/inlined calls and the line table's columns (this author writes compact `a*b` and `if(`): the dodo
-// case is `vecRudderArm = forward; ... *= -4` and `vecRudderForce = right/up; vecRudderForce *= ...` statements
-// (no fSpeed local, `-1.0f*DotProduct(...)` gives the columns); the autogyro's fThrottleMult includes fThrust in both
-// branches (the multiply is sunk, line 0) and its rotor lift is `fRotorRotationSpeed *= MULT; -= FALLOFF*speed`; the
-// plane reuses fThrottleControl as the thrust (no fThrust local in the DWARF; both branches start with the
-// fThrust load, which is hoisted), with `else if(...)` / `else fThrottleControl = 0`, MAX macros for the fall-off;
-// vecTailOffset and fForwardSpd use vecRudderArm; fSideSlipAngle is `-DotProduct(...)` (plane and heli: keeps the
-// vnmul on mult*angle), the Vortex yaw term is duplicated in both branches of `if(GetModelIndex()==539)` and sunk
-// (line 0 instructions), fRollOffset starts at 1 with two `if(right.z > 0) fRollOffset = -1` (a 4-entry phi: no
-// selects, and this removed the SLP vectorisation of vecAirSpeed), the roll/pitch/wing forces go through
-// vecRudderForce, the wing force is `...*0.008f*ts*m_fMass`, the turn resistance is three Pow lines before
-// Multiply3x3 (their loads are hoisted above the call), and the reverse-thrust test is
-// DotProduct(forward, m_vecMoveSpeed) (columns). Left: (1) the RC plane's form-lift limit: our second SimplifyCFG
-// speculates the fdiv into a select (the original branches; line 3858's division is at column 65, so the statement
-// is longer than `fFormLift = LIMIT/fForwardSpdSqr;`: find it); (2) an extra bgt.w before the Skimmer's if-converted
-// speed test (operand order throttle-first is worse); (3) the MAX in the ceiling wing force: the original branches to
-// the 0.0 block (bge), ours to the other (ble); (4) d-register naming in the dodo's double tail-plane math. Both
-// spellings of the tail-plane formula (`0.05*(0.5+3.5*a)` fits the columns) give the same code.
+// Shapes from the DWARF's locals/inlined calls and the line table's columns (this author writes compact `a*b` and
+// `if(`): the dodo case is `vecRudderArm = forward; ... *= -4` and `vecRudderForce = right/up; vecRudderForce *= ...`
+// statements, its tail-plane lift is capped at 0.9 * 0.008f * time step * mass; the plane reuses fThrottleControl as the
+// thrust (no fThrust local in the DWARF), the Skimmer's in-air test is `GetModelIndex() != 460 || !bIsInWater || ...`
+// (columns 47 and 68), the Vortex yaw term is duplicated in both branches of `if(GetModelIndex()==539)` (line 0
+// instructions), fRollOffset starts at 1 (a 4-entry phi), the pitch torque negates the pitch term (unary minus), the RC
+// plane's form-lift limit is a static float (the DWARF puts it at function scope, before the parameters), and the
+// ceiling's wing force is MAX(0.0f, ...) (the original branches on oge). The speed limits assign the squared magnitude
+// to fLimitSpeedVals (its DWARF location is the MagnitudeSqr register) and compare with 2.25f and 0.04f (not 0.2f*0.2f,
+// which folds to a different float).
 void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitchControl, float fRollControl,
                              float fThrottleControl)
 {
@@ -2321,7 +2306,9 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         fTailPlane = (fAngleOfAttack * 3.5 + 0.5) * 0.05 * fRudderForceMag * m_fMass * CTimer::GetTimeStep();
         if ((GetStatus() == STATUS_PLAYER || GetStatus() == 8 /* STATUS_PLAYER_REMOTE */) &&
             fTailPlane > CTimer::GetTimeStep() * 0.008f * m_fMass && HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
-            fTailPlane = (fAngleOfAttack * 3.5 + 0.5) * 0.05 * fRudderForceMag * 0.0072 * m_fMass;
+            // Capped at 90% of gravity: the original multiplies the double-converted time step by 0.9 * 0.008f folded
+            // in double (0.0072000003) and the mass.
+            fTailPlane = 0.9 * 0.008f * CTimer::GetTimeStep() * m_fMass;
         vecRudderForce = fTailPlane * GetMatrix().GetUp();
         vecRudderArm = 2.0f * GetMatrix().GetUp() + vecCOM;
         ApplyMoveForce(vecRudderForce);
@@ -2393,8 +2380,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             (GetModelIndex() != 539 && ((CAutomobile *)this)->m_aWheelRatios[0] == 1.0f &&
              ((CAutomobile *)this)->m_aWheelRatios[1] == 1.0f && ((CAutomobile *)this)->m_aWheelRatios[2] == 1.0f &&
              ((CAutomobile *)this)->m_aWheelRatios[3] == 1.0f &&
-             !(GetModelIndex() == 460 && m_nPhysicalFlags.bIsInWater && fForwardSpd <= 0.2f &&
-               fThrottleControl <= 0.0f)))
+             (GetModelIndex() != 460 || !m_nPhysicalFlags.bIsInWater || fForwardSpd > 0.2f || fThrottleControl > 0.0f)))
             bInAir = true;
 
         if (bInAir || fThrottleControl > 0.0f)
@@ -2484,11 +2470,11 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
 
         vecRudderForce = GetMatrix().GetUp();
         float fAngleOfAttack = -1.0f * DotProduct(GetSpeed(vecTailOffset), GetMatrix().GetUp());
-        // FAKEMATCH (#735): the columns put fPitchMult (col 40) before fPitchStabilise (col 96) with the '-' at col 77, but
-        // `(mult*pitch*fwd - stab*a*Abs(a))` computes the opposite of the original's force (and gives vadd);
-        // stabilise-first (or `-(mult*pitch*fwd) + ...`, which shifts the columns by 2) gives its vnmul/vsub.
-        vecRudderForce *= (pFlyingHandling->fPitchStabilise * fAngleOfAttack * CMaths::Abs(fAngleOfAttack) -
-                           pFlyingHandling->fPitchMult * fPitchControl * fForwardSpd) *
+        // A unary minus on the pitch term: the line table has fPitchMult's load (col 40) and its multiplies before the
+        // operator (col 77, folded into the vsub) and fPitchStabilise (col 96) after it, and the original computes
+        // stabilise minus pitch.
+        vecRudderForce *= (-pFlyingHandling->fPitchMult * fPitchControl * fForwardSpd +
+                           pFlyingHandling->fPitchStabilise * fAngleOfAttack * CMaths::Abs(fAngleOfAttack)) *
                           m_fTurnMass * CTimer::GetTimeStep();
         ApplyTurnForce(vecRudderForce, vecTailOffset + vecCOM);
 
@@ -2500,7 +2486,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         float fFormLift = pFlyingHandling->fFormLiftMult;
         if (nType == FLIGHTMODEL_RCPLANE)
         {
-            const float LIMIT_RC_PLANE_FORM_LIFT = 0.004f;
+            // A static: the DWARF lists it first among the function's own children, with no location (folded).
+            static float LIMIT_RC_PLANE_FORM_LIFT = 0.004f;
             if (fFormLift * fForwardSpdSqr > LIMIT_RC_PLANE_FORM_LIFT)
                 fFormLift = LIMIT_RC_PLANE_FORM_LIFT / fForwardSpdSqr;
         }
@@ -2510,7 +2497,7 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         float fWingForce = (fFormLift - fAngleOfAttack * pFlyingHandling->fAttackLiftMult) * fForwardSpdSqr * m_fMass *
                            CTimer::GetTimeStep();
         if (fWingForce > CTimer::GetTimeStep() * 0.008f * m_fMass && HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
-            fWingForce = MAX(HeightAboveCeiling(GetPosition().z, nType) / -50.0f + 1.0f, 0.0f) * 0.008f *
+            fWingForce = MAX(0.0f, HeightAboveCeiling(GetPosition().z, nType) / -50.0f + 1.0f) * 0.008f *
                          CTimer::GetTimeStep() * m_fMass;
         vecRudderForce = fWingForce * GetMatrix().GetUp();
         ApplyMoveForce(vecRudderForce);
@@ -2814,12 +2801,11 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
         ApplyTurnForce(TurnForce, TurnOffset);
     }
 
-    float fLimitSpeedVals = 1.5f;
-    if (m_vecMoveSpeed.MagnitudeSqr() > fLimitSpeedVals * fLimitSpeedVals)
-        m_vecMoveSpeed = m_vecMoveSpeed * fLimitSpeedVals * (1.0f / m_vecMoveSpeed.Magnitude());
-    fLimitSpeedVals = 0.2f;
-    if (m_vecTurnSpeed.MagnitudeSqr() > fLimitSpeedVals * fLimitSpeedVals)
-        m_vecTurnSpeed = m_vecTurnSpeed * fLimitSpeedVals * (1.0f / m_vecTurnSpeed.Magnitude());
+    float fLimitSpeedVals = 0.0f;
+    if ((fLimitSpeedVals = m_vecMoveSpeed.MagnitudeSqr()) > 2.25f)
+        m_vecMoveSpeed = 1.5f * m_vecMoveSpeed / CMaths::Sqrt(fLimitSpeedVals);
+    if ((fLimitSpeedVals = m_vecTurnSpeed.MagnitudeSqr()) > 0.04f)
+        m_vecTurnSpeed = 0.2f * m_vecTurnSpeed / CMaths::Sqrt(fLimitSpeedVals);
 }
 
 static CColModel TestBladeCol;
@@ -4640,9 +4626,7 @@ void CVehicle::RemoveVehicleUpgrade(int32 modelId)
 
     int32 modelId2 = CVehicleModelInfo::ms_linkedUpgrades.FindOtherUpgrade(modelId);
     int32 id = pUpgradeInfo->GetUpgradeId();
-    if (!pUpgradeInfo->GetIsReplacementUpgrade())
-        RemoveUpgrade(id);
-    else
+    if (pUpgradeInfo->GetIsReplacementUpgrade())
     {
         RemoveReplacementUpgrade(id);
         if (id == 2)
@@ -4653,6 +4637,8 @@ void CVehicle::RemoveVehicleUpgrade(int32 modelId)
             RemoveReplacementUpgrade(7);
         }
     }
+    else
+        RemoveUpgrade(id);
     if (modelId2 != -1)
     {
         pUpgradeInfo = (CAtomicModelInfo *)CModelInfo::GetModelInfo(modelId2);
