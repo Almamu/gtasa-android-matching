@@ -1,8 +1,15 @@
 // WIP (chunk #159): every function of the unit is drafted (with the inline event classes' members), in the
 // original's function order. Left: the data order (statics are defined up front, not where the original did) and:
-// - CPedStuckChecker::TestPedStuck: the fZ1/fZ2 selects and the nPlaceOnGround chain's placement (see its comment).
+// - CPedStuckChecker::TestPedStuck: the fZ1/fZ2 selects and the nPlaceOnGround chain's placement (see its comment);
+//   fZ2, fZ1 are declared in the DWARF's order. The selects test the GetIsLineOfSightClear result with cmp r0, #1 in
+//   the original (a value LLVM didn't know to be 0/1), ours with cmp r0, #0. The DWARF also has SetOrientation (in
+//   Core/Placeable.h) as CVector vec = GetTranslate(); SetRotate(); m_pMat->Translate(vec) (CMatrix::Translate
+//   inlined, a local vec), ours uses +=; untested, the header is shared by 25 inlined copies.
 // - CPedAcquaintanceScanner::FindClosestAcquaintance: the acquaintance-type loop and the first loop's exit test.
-// - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.965).
+// - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.965): the first
+//   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; two phis). Swapping one
+//   DotProduct's arguments (A or C) blocks the sinking (2888 bytes, the original's size) but puts the fmul operands
+//   the other way round (0.95); the DWARF's nForceStep (uint16, const 0, line 3338) is now unused here.
 // - CEventScanner::ScanForEventsNow: the tail call's encoding only (layout); it passes undef arguments once
 //   ScanForVehiclePotentialCollisionEvents (which ignores them) is defined in the unit.
 // - CNearbyFireScanner::ScanForNearbyFires (same size): the original tests (pNearestFire && IsGoToTask) after the
@@ -12,7 +19,11 @@
 // - CVehicleScanner::ScanForVehiclesInRange: a return block's position only (CEntityScanner::ScanForEntitiesInRange
 //   matches with x declared before its loop, `int x; for (x = ...)`, as the DWARF's line for x says).
 // - IsFriendlyWith (and AreFriends): branch layout of the pedtype test only.
-// - FindRespectedFriendInInformRange: loop condition shape (the original rechecks i < 16 at the back edge).
+// - FindRespectedFriendInInformRange (196 bytes against 188, idiff 0.977): written from the line table's columns
+//   (nested if(pNextPed) / if(nRespected & ...), i++ on its own line, if(f2 < (d * d)) { ...; break; } with the break
+//   at 4159:6); left: ours tests !bFoundFriendInRange at the loop top, the original doesn't, although its orr keeps
+//   the flag loop-carried. The columns of line 4145 fit while(i<N && i<m_iMaxNumFriendsToInform) (8-17), but without
+//   !bFoundFriendInRange the code shrinks to 176; i = N instead of the break gets 188 bytes at 0.88.
 // - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
 // - ProcessAfterPreRender: stack slot of newOffsetPos and the RwV3d copy into fxMat.pos.
 // - ProcessStaticCounter: the frame counter's wrap check jumps straight to the shared store in the original.
@@ -162,7 +173,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 
     {
         CColPoint cCol1, cCol2;
-        float fZ1, fZ2;
+        float fZ2, fZ1;
         CVector vecMoveDelta;
         CVector vecCheckDelta;
         CEntity *pEntity = NULL;
@@ -2586,14 +2597,21 @@ bool CPedIntelligence::FindRespectedFriendInInformRange()
     CEntity **ppNearbyPeds = GetNearbyPeds();
     while (!bFoundFriendInRange && i < N && i < m_iMaxNumFriendsToInform)
     {
-        CPed *pNextPed = (CPed *)ppNearbyPeds[i++];
-        if (pNextPed && (CPedType::GetPedFlag(pNextPed->GetPedType()) & nRespected))
+        CPed *pNextPed = (CPed *)ppNearbyPeds[i];
+        i++;
+        if (pNextPed)
         {
-            CVector vDiff;
-            vDiff.FromSubtract(m_pPed->GetPosition(), pNextPed->GetPosition());
-            const float f2 = vDiff.MagnitudeSqr();
-            if (f2 < m_fMaxInformFriendDistance * m_fMaxInformFriendDistance)
-                bFoundFriendInRange = true;
+            if (nRespected & CPedType::GetPedFlag(pNextPed->GetPedType()))
+            {
+                CVector vDiff;
+                vDiff.FromSubtract(m_pPed->GetPosition(), pNextPed->GetPosition());
+                const float f2 = vDiff.MagnitudeSqr();
+                if (f2 < (m_fMaxInformFriendDistance * m_fMaxInformFriendDistance))
+                {
+                    bFoundFriendInRange = true;
+                    break;
+                }
+            }
         }
     }
     return bFoundFriendInRange;
