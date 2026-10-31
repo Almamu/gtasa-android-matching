@@ -8,9 +8,11 @@
 //   two lines (`&&` at the start of 6316); the inner nNoOfSphereIndicesB (6171) shadowing the outer one, the -1.0e8
 //   in aLineRatios and the unconditional fDistanceSqr reset (6517) are the original's. Matching it is likely a
 //   session of its own.
-// - TestLineBox_DW: same size; two operand swaps (vmul rd.z, r in the x block's z lines 2228 and 2236), whichever
-//   order the source gives (the IR keeps r first for rd.z, rd.y first for rd.y). The line table puts the `*` of
-//   lines 2227/2228 at column 13 and the `-` at 17, which doesn't fit `line.m_vecStart.y - rd.y * r`; unexplained.
+// - TestLineBox_DW: same size; one operand swap left (vmul rd.z, r in the x block's `+` z line, 2236). The columns
+//   (`*` at 13, the `-`/`+` at 17) give every y/z line as `rd.y * r + line.m_vecStart.y` and the `-` ones as
+//   `rd.y *-r + line.m_vecStart.y` (InstCombine turns the fneg into the fsub); that fixed the `-` line (2228). The
+//   `+` line's order is Reassociate's rank (rd.z's loads come after r's), so the original's IR must rank them
+//   differently; unexplained.
 // - CameraConeCastVsWorldCollision: 4 bytes short, registers: the original keeps pA in sl (32-bit encodings).
 //   Columns say `} while ((delta = highest - lowest) > lim);` and `ratio = lowest + delta*0.5f;`; neither changed
 //   the code.
@@ -845,16 +847,16 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
         if (b & 1)
         {
             r = d[2].x * recip;
-            y = line.m_vecStart.y - rd.y * r;
-            z = line.m_vecStart.z - r * rd.z;
+            y = rd.y * -r + line.m_vecStart.y;
+            z = rd.z * -r + line.m_vecStart.z;
             if (y > box.m_vecMin.y && y < box.m_vecMax.y && z > box.m_vecMin.z && z < box.m_vecMax.z)
                 return true;
         }
         if (b & 2)
         {
             r = d[0].x * recip;
-            y = line.m_vecStart.y + rd.y * r;
-            z = line.m_vecStart.z + r * rd.z;
+            y = rd.y * r + line.m_vecStart.y;
+            z = rd.z * r + line.m_vecStart.z;
             if (y > box.m_vecMin.y && y < box.m_vecMax.y && z > box.m_vecMin.z && z < box.m_vecMax.z)
                 return true;
         }
@@ -865,16 +867,16 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
         if (b & 4)
         {
             r = d[2].y * recip;
-            x = line.m_vecStart.x - r * rd.x;
-            z = line.m_vecStart.z - rd.z * r;
+            x = rd.x * -r + line.m_vecStart.x;
+            z = rd.z * -r + line.m_vecStart.z;
             if (x > box.m_vecMin.x && x < box.m_vecMax.x && z > box.m_vecMin.z && z < box.m_vecMax.z)
                 return true;
         }
         if (b & 8)
         {
             r = d[0].y * recip;
-            x = line.m_vecStart.x + r * rd.x;
-            z = line.m_vecStart.z + rd.z * r;
+            x = rd.x * r + line.m_vecStart.x;
+            z = rd.z * r + line.m_vecStart.z;
             if (x > box.m_vecMin.x && x < box.m_vecMax.x && z > box.m_vecMin.z && z < box.m_vecMax.z)
                 return true;
         }
@@ -885,16 +887,16 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
         if (b & 16)
         {
             r = d[2].z * recip;
-            x = line.m_vecStart.x - r * rd.x;
-            y = line.m_vecStart.y - rd.y * r;
+            x = rd.x * -r + line.m_vecStart.x;
+            y = rd.y * -r + line.m_vecStart.y;
             if (x > box.m_vecMin.x && x < box.m_vecMax.x && y > box.m_vecMin.y && y < box.m_vecMax.y)
                 return true;
         }
         if (b & 32)
         {
             r = d[0].z * recip;
-            x = line.m_vecStart.x + r * rd.x;
-            y = line.m_vecStart.y + rd.y * r;
+            x = rd.x * r + line.m_vecStart.x;
+            y = rd.y * r + line.m_vecStart.y;
             if (x > box.m_vecMin.x && x < box.m_vecMax.x && y > box.m_vecMin.y && y < box.m_vecMax.y)
                 return true;
         }
