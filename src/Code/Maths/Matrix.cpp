@@ -109,8 +109,9 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const
 
 CMatrix &CMatrix::operator=(const CMatrix &m)
 {
-    // FAKEMATCH: memmove reproduces how the copy is scheduled when inlined (the copy constructor); the original was
-    // more likely CopyOnlyMatrix(m) or a memcpy in another shape
+    // memmove, not CopyOnlyMatrix or memcpy (#204): the copy is one statement here (line 176, column 2) with no
+    // inlined CopyOnlyMatrix record, and only memmove's lowering chains every store after every load (all four
+    // vld1s come first, here and in the copy constructor; memcpy's stores interleave with them)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -118,7 +119,7 @@ CMatrix &CMatrix::operator=(const CMatrix &m)
 
 CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
 {
-    // FAKEMATCH: as operator=(const CMatrix &)
+    // memmove, as in operator=(const CMatrix &)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
