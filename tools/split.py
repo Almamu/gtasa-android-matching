@@ -11,7 +11,7 @@ everything else (branches, PC-relative references, debug info) is already final,
 its object did. Each piece is split into the original object's input sections, recovered from the $d mapping symbols
 ld added at the start of each (elf32-arm.c), so .symtab comes out the same too. The NDK's own objects (crtbegin_so,
 libandroid_support, libgcc, crtend_so) are linked from the NDK; libgcc.a from the Windows NDK, as the original was
-(tools/fetch-thirdparty.sh). With it, the relinked file is byte-identical to the original.
+(committed in thirdparty/ndk-r15c-windows). With it, the relinked file is byte-identical to the original.
 
 See docs/source-layout.md for why this reproduces the original, and the model in tools/elfmodel.py.
 """
@@ -36,14 +36,12 @@ TC = f"{NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
 PLAT = f"{NDK}/platforms/android-24/arch-arm/usr/lib"
 LD = f"{TC}/bin/arm-linux-androideabi-ld.bfd"
 SUPPORT = f"{NDK}/sources/cxx-stl/llvm-libc++/libs/armeabi-v7a/libandroid_support.a"
-LIBGCC = f"{TC}/lib/gcc/arm-linux-androideabi/4.9.x/armv7-a/libgcc.a"
 # The original was linked on Windows: its libgcc.a has the same code as the Linux NDK's, but its debug info names
-# other build directories and flags. tools/fetch-thirdparty.sh fetches it from the Windows NDK; without it the
-# relink still matches everything but libgcc's debug info (and the .debug_str offsets after it).
-WINDOWS_LIBGCC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "thirdparty",
-                              "ndk-r15c-windows", "libgcc.a")
-if os.path.exists(WINDOWS_LIBGCC):
-    LIBGCC = os.path.abspath(WINDOWS_LIBGCC)
+# other build directories and flags. It's committed in thirdparty/ndk-r15c-windows
+# (docs/third-party.md#vendored-copies); the Linux NDK's (f"{TC}/lib/gcc/arm-linux-androideabi/4.9.x/armv7-a/libgcc.a")
+# would match everything but libgcc's debug info (and the .debug_str offsets after it).
+LIBGCC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "thirdparty",
+                                      "ndk-r15c-windows", "libgcc.a"))
 # The original link line after the objects, from where each library's name and its members' symbols sit in
 # .dynstr (ld adds a library's name when it loads it): libandroid_support.a after -lSCAnd, libgcc.a between -llog
 # and -lEGL. Then the NDK driver's own -lgcc -ldl -lc -lgcc -ldl and crtend_so.o.
