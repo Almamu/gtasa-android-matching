@@ -426,14 +426,19 @@ CTask *CTaskComplexDieInCar::CreateFirstSubTask(CPed *pPed)
 
 CTask *CTaskComplexDieInCar::ControlSubTask(CPed *pPed)
 {
-    if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE && m_pauseTimer.IsSet() &&
-        m_pauseTimer.IsOutOfTime())
+    CTask *pReturnTask = m_pSubTask;
+    if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_DRIVE)
     {
-        if (pPed->GetCharCreatedBy() == MISSION_CHAR || pPed->m_pMyVehicle->CanPedStepOutCar(false))
-            return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_DIE, pPed);
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_DIE_IN_CAR, pPed);
+        // the line table puts the timer test at line 634, four lines below the task type's (630)
+        if (m_pauseTimer.IsOutOfTime())
+        {
+            if (pPed->GetCharCreatedBy() == MISSION_CHAR || pPed->m_pMyVehicle->CanPedStepOutCar(false))
+                pReturnTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_DIE, pPed);
+            else
+                pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_DIE_IN_CAR, pPed);
+        }
     }
-    return m_pSubTask;
+    return pReturnTask;
 }
 
 CTask *CTaskComplexDieInCar::CreateNextSubTask(CPed *pPed)
@@ -467,12 +472,12 @@ CTask *CTaskComplexDieInCar::CreateSubTask(const int iSubTaskType, CPed *pPed) c
         pSubTask = new CTaskComplexLeaveCarAndDie(pPed->m_pMyVehicle, 0, 0);
         break;
     case CTaskTypes::TASK_SIMPLE_DIE_IN_CAR:
-    {
-        const AnimationId animID =
-            pPed->m_pMyVehicle->IsDriver(pPed) ? ANIM_STD_DEAD_IN_CAR_LHS : ANIM_STD_DEAD_IN_CAR_RHS;
-        pSubTask = new CTaskSimpleDieInCar(ANIM_STD_PED, animID);
+        // the line table has the IsDriver test at line 692 and the two constructors at 694 and 698
+        if (pPed->m_pMyVehicle->IsDriver(pPed))
+            pSubTask = new CTaskSimpleDieInCar(ANIM_STD_PED, ANIM_STD_DEAD_IN_CAR_LHS);
+        else
+            pSubTask = new CTaskSimpleDieInCar(ANIM_STD_PED, ANIM_STD_DEAD_IN_CAR_RHS);
         break;
-    }
     }
     return pSubTask;
 }
