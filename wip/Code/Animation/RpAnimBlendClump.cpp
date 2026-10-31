@@ -1,8 +1,16 @@
-// Not matching yet: 35 of the 37 functions match. RpAnimBlendClumpGetMainAssociation (140 bytes, the original 168)
-// and RpAnimBlendClumpGetMainPartialAssociation (76, the original 88) are shorter: clang turns the 'new highest'
-// update into selects where the original branches and duplicates the loop latch into the update block; nested
-// ifs, continue, a for or while loop, a pAnim local (the DWARF has none) and reloading the blend amount all give
-// the same. RpAnimBlendClumpInit only differs in its literal pool (the static callbacks' addresses).
+// Not matching yet: 34 of the 37 functions match. RpAnimBlendClumpInit only differs in its literal pool (the static
+// callbacks' addresses). RpAnimBlendClumpGetMainAssociation (140 bytes, the original 168) and
+// RpAnimBlendClumpGetMainPartialAssociation (76, the original 88): in the original each update path ends in its own copy
+// of the loop latch (pList->pNext and the exit test), so ARM's if-converter never sees the update block as a triangle;
+// ours shares one latch and predicates the update (itt gt). Branch weights on the update branch (IR surgery with
+// !prof), the IR block order and the compare's polarity change nothing; nested ifs, continue, a for or while loop, a
+// pAnim local (the DWARF has none) and reloading the blend amount neither. Writing the advance in each path does it:
+// 'if (!A || B <= HighestVal) { pList = pList->pNext; continue; } <update> pList = pList->pNext;' matches
+// GetMainPartialAssociation byte for byte, and 'pList = pList->pNext; continue;' at the end of both of
+// GetMainAssociation's update blocks gives the original's size (idiff 0.839; HighestVal2nd and the loaded amount swap
+// s2/s4). Neither is used: the line table has no room for the extra statements (the draft's shape fits it exactly:
+// 656-657 condition, 658-661 update, 662 advance, 665 return). The columns don't settle it either: the condition at
+// 656 starts one column before the macro (656:8, the subs at 656:9), a leading '!' or '(' that the draft lacks.
 
 #include "RpAnimBlend.h"
 #include "AnimBlendAssociation.h"
@@ -28,11 +36,11 @@ static AnimBlendFrameData *pFrameDataFound;
 
 static void FrameFindByNameCBskin(AnimBlendFrameData *pFrameData, void *pData)
 {
-    const char *pBoneName = ConvertBoneTag2BoneName(pFrameData->boneTag);
+    const char *animName = ConvertBoneTag2BoneName(pFrameData->boneTag);
 
-    if (pBoneName)
+    if (animName)
     {
-        if (!CGeneral::faststricmp((const char *)pData, pBoneName))
+        if (!CGeneral::faststricmp((const char *)pData, animName))
             pFrameDataFound = pFrameData;
     }
 }
@@ -59,11 +67,11 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrame(RpClump *pClump, const char *pName
 
 static void FrameFindByHashKeyCBskin(AnimBlendFrameData *pFrameData, void *pData)
 {
-    const char *pBoneName = ConvertBoneTag2BoneName(pFrameData->boneTag);
+    const char *animName = ConvertBoneTag2BoneName(pFrameData->boneTag);
 
-    if (pBoneName)
+    if (animName)
     {
-        if (CKeyGen::GetUppercaseKey(pBoneName) == (uint32)pData)
+        if (CKeyGen::GetUppercaseKey(animName) == (uint32)pData)
             pFrameDataFound = pFrameData;
     }
 }
@@ -222,8 +230,8 @@ static void RpAnimBlendClumpInitNonSkinned(RpClump *pClump)
 
     pAnimBlendClump->SetNumberOfFrames(count);
 
-    AnimBlendFrameData *pFrameData = pAnimBlendClump->GetFrameDataArray();
-    RwFrameForAllChildren(pFrame, FrameForAllChildrenFillFrameArrayCBnonskin, &pFrameData);
+    AnimBlendFrameData *pFrameDataArray = pAnimBlendClump->GetFrameDataArray();
+    RwFrameForAllChildren(pFrame, FrameForAllChildrenFillFrameArrayCBnonskin, &pFrameDataArray);
 
     pAnimBlendClump->ForAllFrames(FrameInitCBnonskin, NULL);
 
@@ -240,8 +248,7 @@ void RpAnimBlendClumpInit(RpClump *pClump)
 
 bool RpAnimBlendClumpIsInitialized(RpClump *pClump)
 {
-    CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
-    return pAnimBlendClump && pAnimBlendClump->GetNumberOfFrames() != 0;
+    return *RPANIMBLENDCLUMPDATA(pClump) && (*RPANIMBLENDCLUMPDATA(pClump))->GetNumberOfFrames() != 0;
 }
 
 CAnimBlendAssociation *RpAnimBlendClumpAddAssociation(RpClump *pClump, CAnimBlendAssociation *pAssociation,
@@ -412,12 +419,10 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump, Int
     ListLink *pList = &pAnimBlendClump->m_list;
     while ((pList = pList->pNext) != NULL)
     {
-        CAnimBlendAssociation *pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
-
-        if (!pAnim->IsFlagSet(ASSOC_PARTIAL))
+        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
         {
             if (Counter++ == N)
-                return pAnim;
+                return ANIMBLENDASSOC_FROM_LINK(pList);
         }
     }
 
@@ -433,12 +438,10 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClu
     ListLink *pList = &pAnimBlendClump->m_list;
     while ((pList = pList->pNext) != NULL)
     {
-        CAnimBlendAssociation *pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
-
-        if (pAnim->IsFlagSet(ASSOC_PARTIAL))
+        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
         {
             if (Counter++ == N)
-                return pAnim;
+                return ANIMBLENDASSOC_FROM_LINK(pList);
         }
     }
 
@@ -449,10 +452,13 @@ CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump, uint
 {
     CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
 
-    for (ListLink *pList = pAnimBlendClump->m_list.pNext; pList; pList = pList->pNext)
+    ListLink *pList = pAnimBlendClump->m_list.pNext;
+    while (pList)
     {
-        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(flag))
-            return ANIMBLENDASSOC_FROM_LINK(pList);
+        CAnimBlendAssociation *pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
+        if (pAnim->IsFlagSet(flag))
+            return pAnim;
+        pList = pList->pNext;
     }
 
     return NULL;
@@ -460,10 +466,10 @@ CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump, uint
 
 CAnimBlendAssociation *RpAnimBlendGetNextAssociation(CAnimBlendAssociation *pAssociation)
 {
-    ListLink *pList = pAssociation->GetList()->pNext;
+    ListLink *pNextLink = pAssociation->GetList()->pNext;
 
-    if (pList)
-        return ANIMBLENDASSOC_FROM_LINK(pList);
+    if (pNextLink)
+        return ANIMBLENDASSOC_FROM_LINK(pNextLink);
 
     return NULL;
 }

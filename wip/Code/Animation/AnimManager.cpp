@@ -12,6 +12,15 @@
 // numAnims to 1 (the original stores 1, not an increment), and their blend-out tests read
 // '-delta * GetBlendAmount() < GetBlendDelta() || ...' (the columns: vnmul at the '*', the compare at the '<', the
 // isPartial test at the '||').
+// BlendAnimation, IR surgery: the original's IR computes !isFacial (icmp sgt i16 flags, -1) and branches to the blend
+// body on (!isFacial != facial bit); swapping only that into ours (and the branch's successors) matches the function.
+// The DWARF's blendOut (bool8, line 539, in a block covering the facial test and the blend body; location 1 at the
+// !isFacial computation, 0 from the teq on) is reproduced exactly, DBG_VALUE positions included, by 'bool8 blendOut
+// = true; if (facial != isFacial) blendOut = false;' then 'if (blendOut) {...}' or 'if (!blendOut) continue;', but every
+// such form (any spelling of the test, bool or bool8, do/while(0) with break, goto) gives 524 bytes: the blendOut
+// block keeps the else-if's merge block apart, so the header phi's incoming order changes and the latch is laid out
+// before the facial test. The columns put the facial test two levels below the else-if (536:11, 567:8), so something
+// at line 538 opens the block blendOut lives in; lines 540-566 left no code.
 #include "AnimManager.h"
 #include "AnimBlendAssocGroup.h"
 #include "AnimBlendAssociation.h"
