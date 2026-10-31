@@ -31,6 +31,12 @@ flipped, an alloca added or deleted). Then look for the source shape that makes 
 - `openglSkinAllInOneAtomicInstanceCB` (#812): the four morph target locals the DWARF lists (lines 760-766, no
   location) were missing; they need four allocas off the quick path (assigned in both branches of a dead `if`; the
   dead code's shape is a reconstruction).
+- `nvGetSystemCapabilities` (#32, OSWrapperInt): the `/proc/config.gz` counters swapped registers (and the final
+  `&&`'s compare order with them, whatever the source order of its terms) because the draft passed pointers straight
+  to the next call where the DWARF has locals that are reassigned (`findstr` holding each `findDataStringEOL` result,
+  `tmparch`/`tmppart` reassigned by both `findDataNextToken` calls, the meminfo block's `findstr += strlen(mts)`):
+  reassigned locals are off the quick path. The same meminfo shape also turned its `cbz` into the original's
+  `cmp`/`beq`.
 
 Two of the issues were the DWARF's *listing* order taken for the declaration order (§4.11): `#219`'s and `#532`'s
 sources already had or only needed the declaration lines' order.
