@@ -16,7 +16,6 @@
 // - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
 // - ProcessAfterPreRender: stack slot of newOffsetPos and the RwV3d copy into fxMat.pos.
 // - ProcessStaticCounter: the frame counter's wrap check jumps straight to the shared store in the original.
-// - CDecisionMakerTypes::HasResponse (same size): the loop's exit test.
 // - CAttractorScanner::AddEffect: the weather test (the original tests the rain twice); ScanForAttractorsInPtrList:
 //   tst vs ands on the static test.
 // - CPedAcquaintanceScanner::IsScanPermitted and ScanAcquaintanceTypes: branch layout.
@@ -1757,25 +1756,37 @@ int CDecisionMakerTypes::MakeDecision(const CPedGroup &pedGroup, const int iEven
 
 bool CDecisionMakerTypes::HasResponse(const CPed &ped, const int *pEventTypes, const int iNoOfEventTypes) const
 {
-    bool bHasResponse = false;
     const int iDecisionMakerType = ped.GetPedIntelligence()->GetPedDecisionMakerType();
-    for (int i = 0; i < iNoOfEventTypes && !bHasResponse; i++)
+
+    bool bHasResponse = false;
+    int i = 0;
+    while (i < iNoOfEventTypes && !bHasResponse)
     {
         const int iEventType = pEventTypes[i];
         const int index = m_eventIndices[iEventType];
+        i++;
+
         if (iDecisionMakerType == -2)
-            bHasResponse = m_defaultPlayerPedDecisionMaker.HasResponse(index);
+        {
+            const CDecisionMaker &decisionMaker = m_defaultPlayerPedDecisionMaker;
+            bHasResponse = decisionMaker.HasResponse(index);
+        }
         else if (iDecisionMakerType == -1)
         {
             if (ped.GetCharCreatedBy() == MISSION_CHAR)
-                bHasResponse = m_defaultMissionPedDecisionMaker.HasResponse(index);
+            {
+                const CDecisionMaker &decisionMaker = m_defaultMissionPedDecisionMaker;
+                bHasResponse = decisionMaker.HasResponse(index);
+            }
             else
-                bHasResponse = m_defaultRandomPedDecisionMaker.HasResponse(index);
+            {
+                const CDecisionMaker &decisionMaker = m_defaultRandomPedDecisionMaker;
+                bHasResponse = decisionMaker.HasResponse(index);
+            }
         }
         else
         {
-            const CDecisionMaker &decisionMaker = m_decisionMakers[iDecisionMakerType];
-            bHasResponse = decisionMaker.HasResponse(index);
+            bHasResponse = m_decisionMakers[iDecisionMakerType].HasResponse(index);
         }
     }
     return bHasResponse;
