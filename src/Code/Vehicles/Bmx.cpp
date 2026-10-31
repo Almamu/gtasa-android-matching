@@ -1,11 +1,3 @@
-// Doesn't match yet. All 37 functions are written; 36 match.
-// - ProcessAI is 12 bytes longer: the lean-back force (original lines 220-223) is computed in each branch of the model
-//   test in the original, which joins at the add (the add and what follows have line 0: the two branches stay apart
-//   in the IR until the add), where ours sinks both branches into two selects (the pre-inline SimplifyCFG sinks the
-//   fmul and the fadd, then folds the gas pedal's multiply into a select). Tried: one expression per branch, the gas
-//   factor alone, *=, operand orders, the member instead of GetGasPedal() in one branch (that keeps the original's
-//   shape until the post-inline SimplifyCFG, which sinks the load and fmul), a switch, a ternary, separate
-//   ApplyTurnForce calls per branch (bigger), Min's operands swapped; none keeps the fmul in the branches.
 #include "Bmx.h"
 #include "../Animation/AnimBlendAssociation.h"
 #include "../Animation/AnimManager.h"
@@ -28,15 +20,6 @@
 #include "../Control/carctrl.h"
 #include "../Core/Physical.h"
 #include <math.h>
-
-float BMX_SPRINT_LEANSTART = PI / 2.0f;
-float BMX_SPRINT_LEANMULT = 0.3f;
-float BMX_PEDAL_LEANSTART = 0.0f;
-float BMX_PEDAL_LEANMULT = 0.07f;
-float MTB_SPRINT_LEANMULT = 0.087f;
-float MTB_PEDAL_LEANMULT = 0.02f;
-
-static float fHackedBunnyHopTimer;
 
 CBmx::CBmx(int nModelIndex, UInt8 CreatedBy)
     : CBike(nModelIndex, CreatedBy)
@@ -100,6 +83,16 @@ CBmx::~CBmx()
 {
     m_VehicleAudioEntity.Terminate();
 }
+
+// Defined where the DWARF's decl_line puts them (after the destructor): the data sections' order follows.
+static float fHackedBunnyHopTimer;
+
+float BMX_SPRINT_LEANSTART = PI / 2.0f;
+float BMX_SPRINT_LEANMULT = 0.3f;
+float BMX_PEDAL_LEANSTART = 0.0f;
+float BMX_PEDAL_LEANMULT = 0.07f;
+float MTB_SPRINT_LEANMULT = 0.087f;
+float MTB_PEDAL_LEANMULT = 0.02f;
 
 void CBmx::ProcessControl()
 {
@@ -178,10 +171,10 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
                 {
                     if (GetModelIndex() == 468)
                         fLeanForce = (0.3f + 0.7f * GetGasPedal()) * RideAnimData.m_fLeanFwd * m_fTurnMass *
-                                     pBikeHandling->fLeanBakForceMult * CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+                                     pBikeHandling->fLeanBakForceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
                     else
                         fLeanForce = (0.5f + 0.5f * GetGasPedal()) * RideAnimData.m_fLeanFwd * m_fTurnMass *
-                                     pBikeHandling->fLeanBakForceMult * CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+                                     pBikeHandling->fLeanBakForceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
 
                     ApplyTurnForce(-fLeanForce * CTimer::GetTimeStep() * GetMatrix().GetUp(),
                                    m_vecCOM + GetMatrix().GetForward());
@@ -194,7 +187,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
                 if (GetBrakePedal() < 0.0f || nNoOfContactWheels == 0)
                 {
                     fLeanForce = RideAnimData.m_fLeanFwd * m_fTurnMass * pBikeHandling->fLeanFwdForceMult *
-                                 CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+                                 MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
                     ApplyTurnForce(-fLeanForce * CTimer::GetTimeStep() * GetMatrix().GetUp(),
                                    m_vecCOM + GetMatrix().GetForward());
                 }
@@ -423,8 +416,7 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags)
         else if (m_nVehicleFlags.bUseCarCheats)
             fBoostPercentage *= 1.25f;
 
-        ApplyMoveForce(CTimer::GetTimeStep() * (fBoostPercentage * 0.25f * m_fMass * 0.008f) *
-                       GetMatrix().GetForward());
+        ApplyMoveForce(fBoostPercentage * 0.25f * m_fMass * 0.008f * CTimer::GetTimeStep() * GetMatrix().GetForward());
     }
 
     return true;
