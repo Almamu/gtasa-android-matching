@@ -1,7 +1,14 @@
 // Doesn't match yet. Matching: the special anim group functions, IsVecIn2dAngledArea, IsVecIn3dAngledArea and
-// ProcessCommands2200To2299. ProcessCommands2300To2399 is the right size; only case 2361 stores CentreVec.x and .y
-// to the stack in the other order (the original stores x first; every statement order of the three components
-// tried gives y first). ProcessCommands2400To2499 isn't written yet (a stub below): its cases start at L4099.
+// ProcessCommands2200To2299. ProcessCommands2300To2399 is the right size; two cases differ:
+// - 2361 stores the rotation's x and y to the stack in the other order (the original stores x first; every statement
+//   order of the three components tried gives y first).
+// - 2332 and 2361 have TempVec's slot and the 4-byte/position slot swapped (sp+0x18 and sp+0x24). The DWARF puts
+//   TempVec at sp+0x24 (with pNearestEffect at sp+0x18) and gives CentreVec no location at all; 2332's assignment
+//   at 2736 is `TempVec = CVector(NewX, NewY, NewZ)` by its columns ('=' at 12, NewZ at 32), so these two cases use
+//   TempVec where the draft used CentreVec (which then never needs a stack slot, as in the DWARF). Before that change
+//   only 2361's store order differed; what orders the two stack slots is still open (wrapping 2332 in a case-level
+//   block and declaring TempVec before CentreVec don't do it).
+// ProcessCommands2400To2499 isn't written yet (a stub below): its cases start at L4099.
 #include "script.h"
 #include "conversations.h"
 #include "entryexits.h"
@@ -1140,7 +1147,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         fRadius = *(float *)&ScriptParams[3];
         ModelIndex = ScriptParams[4];
         ReadTextLabelFromScript(ScriptBrainName, 8);
-        CentreVec = CVector(NewX, NewY, NewZ);
+        TempVec = CVector(NewX, NewY, NewZ);
         if (ModelIndex == 0)
             ModelIndex = -1;
         else if (ModelIndex < 0)
@@ -1149,8 +1156,8 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
             C2dEffect *pNearestEffect = NULL;
             CEntity *pNearestEntity = NULL;
 
-            CAttractorScanner::GetClosestAttractorOfType(CentreVec, fRadius, ModelIndex, 5, ScriptBrainName, false,
-                                                         NULL, pNearestEffect, pNearestEntity);
+            CAttractorScanner::GetClosestAttractorOfType(TempVec, fRadius, ModelIndex, 5, ScriptBrainName, false, NULL,
+                                                         pNearestEffect, pNearestEntity);
             ScriptParams[0] = -1;
             if (pNearestEffect)
             {
@@ -1433,11 +1440,11 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         CollectParameters(8);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pObject = CPools::GetObjectPool().GetAt(ScriptParams[1]);
-        TempVec = CVector(*(float *)&ScriptParams[2], *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]);
-        CentreVec.x = *(float *)&ScriptParams[5] * PI / 180.0f;
-        CentreVec.y = *(float *)&ScriptParams[6] * PI / 180.0f;
-        CentreVec.z = *(float *)&ScriptParams[7] * PI / 180.0f;
-        pVehicle->AttachEntityToEntity(pObject, TempVec, CentreVec);
+        CentreVec = CVector(*(float *)&ScriptParams[2], *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]);
+        TempVec.x = *(float *)&ScriptParams[5] * PI / 180.0f;
+        TempVec.y = *(float *)&ScriptParams[6] * PI / 180.0f;
+        TempVec.z = *(float *)&ScriptParams[7] * PI / 180.0f;
+        pVehicle->AttachEntityToEntity(pObject, CentreVec, TempVec);
         return 0;
     case 2362:
         ReadTextLabelFromScript(TextLabel, 8);
