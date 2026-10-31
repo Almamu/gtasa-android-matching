@@ -234,12 +234,13 @@ RwImage *_rwImageSetFromRaster4444(RwImage *image, RwUInt8 *rasPixels, RwInt32 r
 
         for (x = 0; x < width; x++)
         {
-            RwUInt16 pixel = *npIn++;
+            RwUInt16 inPixel = *npIn++;
+            RwUInt32 pixelAs8888;
 
-            rpOut->blue = (RwUInt8)(pixel << 4);
-            rpOut->red = (RwUInt8)(pixel & 0xf0);
-            rpOut->green = (RwUInt8)(pixel & 0xf0);
-            rpOut->alpha = (RwUInt8)((pixel >> 4) & 0xf0);
+            rpOut->blue = (RwUInt8)(inPixel << 4);
+            rpOut->red = (RwUInt8)(inPixel & 0xf0);
+            rpOut->green = (RwUInt8)(inPixel & 0xf0);
+            rpOut->alpha = (RwUInt8)((inPixel >> 4) & 0xf0);
             rpOut++;
         }
 
