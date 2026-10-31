@@ -1,17 +1,13 @@
 // Draft of Code/Peds/Ped.cpp (chunk #154): every function of the unit is drafted, in the original's function order
 // (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
-// - PositionPedOutOfCollision (idiff ~0.84), ProcessEntityCollision (~0.72), PreRenderAfterTest (~0.83): logic
-//   checked against the binary; block placement, register allocation and an if-conversion differ.
-// - SetMoveAnimSpeed and SetMoveAnim (the original folds a clamp of the slope into per-case constants; the clamp's
-//   form isn't found), CalculateNewVelocity, UpdatePosition, PositionAnyPedOutOfCollision, Render (bRenderWeapon
-//   isn't kept as a 0/1 value), OurPedCanSeeThisEntity (see the function: the original
-//   keeps its 0 result in r4 across the one line-of-sight call), SpecialEntityCalcCollisionSteps (the unarmed
-//   branch's float-to-int conversion is shared with the player branches' in ours; the original converts in that
-//   branch. nNumChecks is `= const 1` in the DWARF, so the branches may not assign it; returning from them, or
-//   casting the unarmed value, doesn't help; nor does `uint8 nNumChecks = 1;` with the body under `if(!(...))` and
-//   one `return nNumChecks;` (the early exit's return is line 8145, the last), with the branches assigning or
-//   returning: 284 or 312 bytes).
+// - PositionPedOutOfCollision (idiff ~0.84), ProcessEntityCollision (~0.68, 112 bytes short; its inlined calls and
+//   locals now agree with the DWARF), PreRenderAfterTest (~0.83): logic checked against the binary; block placement,
+//   register allocation and an if-conversion differ.
+// - CalculateNewVelocity (1384 of 1388 bytes, ~0.81: the turn's tail and register allocation), UpdatePosition (~0.74:
+//   the original keeps m_pGroundPhysical in a scratch register; ours in r5, with one more callee-saved register; the
+//   max-change multiply is shared by the constant cases in the original), PositionAnyPedOutOfCollision, Render
+//   (bRenderWeapon: the original compares a 0/1 value with 1; ours jump-threads the constant).
 // - ClearWeapons, GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang differ
 //   only in branches to other functions of this unit (offsets that follow the sizes of the functions that don't
 //   match yet).
@@ -1154,6 +1150,9 @@ bool CPed::CanWeRunAndFireWithWeapon()
     return false;
 }
 
+// NONMATCHING: ~0.81. From the DWARF: the turn-rate clamps are an add then an `if` on the next line (lines 2207/2208,
+// the vmin at 2208:7; no inlined Min/Max), the slope clamps are macros (no inlined Clamp; vmax then vmin), the slope
+// test reads m_eMoveState (no inlined GetMoveState at 2290), and the turn test's IsPlayer is tested first (2231).
 void CPed::CalculateNewVelocity()
 {
     if (IsPedInControl())
@@ -1185,13 +1184,17 @@ void CPed::CalculateNewVelocity()
         if (fHeadingDiff > fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel))
         {
             m_fCurrentHeading += fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel);
-            m_fHeadingChangeRateAccel = CMaths::Min(m_fHeadingChangeRateAccel + 0.1f * CTimer::GetTimeStep(), 1.0f);
+            m_fHeadingChangeRateAccel += 0.1f * CTimer::GetTimeStep();
+            if (m_fHeadingChangeRateAccel > 1.0f)
+                m_fHeadingChangeRateAccel = 1.0f;
             bTurningAFAP = true;
         }
         else if (fHeadingDiff < -fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel))
         {
             m_fCurrentHeading -= fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel);
-            m_fHeadingChangeRateAccel = CMaths::Max(m_fHeadingChangeRateAccel - 0.1f * CTimer::GetTimeStep(), -1.0f);
+            m_fHeadingChangeRateAccel -= 0.1f * CTimer::GetTimeStep();
+            if (m_fHeadingChangeRateAccel < -1.0f)
+                m_fHeadingChangeRateAccel = -1.0f;
             bTurningAFAP = true;
         }
         else if (CMaths::Abs(fHeadingDiff) > 0.1f * fMaxHeadingChange && !IsPlayer())
@@ -1207,8 +1210,8 @@ void CPed::CalculateNewVelocity()
             bTurningAFAP = false;
         }
 
-        if ((GetMoveState() == PEDMOVE_NONE || GetMoveState() == PEDMOVE_STILL) && bTurningAFAP == true &&
-            !IsPlayer() && !GetPedIntelligence()->GetTaskUseGun() && !GetPedIntelligence()->GetTaskFighting())
+        if (!IsPlayer() && (GetMoveState() == PEDMOVE_NONE || GetMoveState() == PEDMOVE_STILL) &&
+            bTurningAFAP == true && !GetPedIntelligence()->GetTaskUseGun() && !GetPedIntelligence()->GetTaskFighting())
         {
             if (fHeadingDiff > 0.0f)
                 SetMoveState(PEDMOVE_TURN_L);
@@ -1231,16 +1234,16 @@ void CPed::CalculateNewVelocity()
         float fRate;
 
         if (GetPedState() == PED_DIE || m_nPedFlags.bFallenDown ||
-            (GetMoveState() >= PEDMOVE_WALK && !g_surfaceInfos.IsStairs(m_LastMaterialToHaveBeenStandingOn) &&
+            (m_eMoveState >= PEDMOVE_WALK && !g_surfaceInfos.IsStairs(m_LastMaterialToHaveBeenStandingOn) &&
              !m_nPedFlags.bPedHitWallLastFrame))
         {
             if (GetPedState() == PED_DIE || m_nPedFlags.bFallenDown)
-                m_ik.SetSlopeRollAngle(CMaths::ASin(CMaths::Clamp(fGroundNormalRight, -1.0f, 1.0f)));
+                m_ik.SetSlopeRollAngle(CMaths::ASin(MIN(MAX(fGroundNormalRight, -1.0f), 1.0f)));
             else
                 m_ik.SetSlopeRollAngle(0.0f);
 
             {
-                float fAngle = CMaths::ASin(CMaths::Clamp(fGroundNormalFwd, -1.0f, 1.0f));
+                float fAngle = CMaths::ASin(MIN(MAX(fGroundNormalFwd, -1.0f), 1.0f));
                 m_ik.SetSlopeAngle(fAngle * 0.25f + m_ik.GetSlopeAngle() * 0.75f);
             }
         }
@@ -1865,7 +1868,9 @@ void CPed::ProcessControl()
     }
 }
 
-// NONMATCHING: logic checked against the original (idiff ratio ~0.72). Left: register allocation (the original keeps
+// NONMATCHING: logic checked against the original (idiff ratio ~0.68). The bounding-box setters follow the DWARF's
+// inlined-call lines (each branch sets radius, max, min; after the collision test radius, min, max) and fHitGround
+// starts at const 0. Left: register allocation (the original keeps
 // pEntity in r8/sb and nNoOfCollisions in r3/sl), bGetAllCollisions is a select here where the original branches,
 // the blocked-positions block (the original keeps bUseUpperPoints/bUseLowerPoints as 0/1 values and sinks the four
 // flag stores into one), and some block placement.
@@ -1932,21 +1937,22 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
             bDoLegLine = true;
             pPedCol->SetBoundRadius(pColData->m_pLineArray[1].m_vecEnd.z);
             pPedCol->SetBoundBoxMaxZ(pColData->m_pLineArray[1].m_vecEnd.z);
+            pPedCol->SetBoundBoxMinZ(pColData->m_pLineArray[0].m_vecEnd.z);
         }
         else
         {
             pColData->m_nNoOfLines = 1;
             bDoLegLine = true;
-            pPedCol->SetBoundBoxMaxZ(0.95f);
             pPedCol->SetBoundRadius(CMaths::Abs(pColData->m_pLineArray[0].m_vecEnd.z));
+            pPedCol->SetBoundBoxMaxZ(0.95f);
+            pPedCol->SetBoundBoxMinZ(pColData->m_pLineArray[0].m_vecEnd.z);
         }
-        pPedCol->SetBoundBoxMinZ(pColData->m_pLineArray[0].m_vecEnd.z);
     }
     else
     {
         pColData->m_nNoOfLines = 0;
-        pPedCol->SetBoundBoxMaxZ(0.95f);
         pPedCol->SetBoundRadius(1.0f);
+        pPedCol->SetBoundBoxMaxZ(0.95f);
         pPedCol->SetBoundBoxMinZ(-1.0f);
     }
 
@@ -1961,9 +1967,9 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
     if (bDoLegLine)
     {
         pColData->m_nNoOfLines = 0;
-        pPedCol->SetBoundBoxMaxZ(0.95f);
         pPedCol->SetBoundRadius(1.0f);
         pPedCol->SetBoundBoxMinZ(-1.0f);
+        pPedCol->SetBoundBoxMaxZ(0.95f);
 
         if (aLegLineRatios[0] < 1.0f)
         {
@@ -2059,7 +2065,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
             }
 
             {
-                float fHitGround, fHurtSpdHorz = 0.33f, fHurtSpdVert = -0.25f;
+                float fHitGround = 0.0f, fHurtSpdHorz = 0.33f, fHurtSpdVert = -0.25f;
                 if (GetPedState() == PED_IDLE)
                 {
                     fHurtSpdHorz = 0.66f;
@@ -2238,7 +2244,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
         aColPoints[nNoOfCollisions].m_vecNormal.x = vecHitHead_LegNormal.x;
         aColPoints[nNoOfCollisions].m_vecNormal.y = vecHitHead_LegNormal.y;
         aColPoints[nNoOfCollisions].m_vecNormal.z = 0.0f;
-        aColPoints[nNoOfCollisions].m_vecNormal.Normalise();
+        aColPoints[nNoOfCollisions].GetNormal().Normalise();
 
         aColPoints[nNoOfCollisions].m_vecPosition = GetPosition() - 0.35f * aColPoints[nNoOfCollisions].m_vecNormal;
         nNoOfCollisions++;
