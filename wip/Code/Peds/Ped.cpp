@@ -2,12 +2,12 @@
 // (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
 // - PositionPedOutOfCollision (idiff ~0.84), ProcessEntityCollision (~0.68, 112 bytes short; its inlined calls and
-//   locals now agree with the DWARF), PreRenderAfterTest (~0.83): logic checked against the binary; block placement,
+//   locals now agree with the DWARF), PreRenderAfterTest (~0.84; its shadow block, lines 7214-7278, is laid out
+//   differently from the original): logic checked against the binary; block placement,
 //   register allocation and an if-conversion differ.
-// - CalculateNewVelocity (1384 of 1388 bytes, ~0.81: the turn's tail and register allocation), UpdatePosition (~0.74:
-//   the original keeps m_pGroundPhysical in a scratch register; ours in r5, with one more callee-saved register; the
-//   max-change multiply is shared by the constant cases in the original), PositionAnyPedOutOfCollision, Render
-//   (bRenderWeapon: the original compares a 0/1 value with 1; ours jump-threads the constant).
+// - CalculateNewVelocity (same size, ~0.98: one load of m_fDesiredHeading placed before a call in the original),
+//   PositionAnyPedOutOfCollision (~0.90: the order of its two distance tests), Render (bRenderWeapon: the original
+//   compares a 0/1 value with 1; ours jump-threads the constant).
 // - ClearWeapons, GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang differ
 //   only in branches to other functions of this unit (offsets that follow the sizes of the functions that don't
 //   match yet).
@@ -94,6 +94,8 @@
 #include "../Audio/PC/GameAudioEvents.h"
 #include "../Renderer/color.h"
 #include "../Vehicles/WaterLevel.h"
+
+#define DEGTORAD(x) ((x) * PI / 180.0f)
 
 // unconfirmed: none of these names is in the DWARF; the values are the ones the original uses (as in PedIK.cpp)
 enum
@@ -753,26 +755,32 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
     return bDone;
 }
 
+// NONMATCHING: ~0.90, 568 of 556 bytes. From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar starts at 0
+// (R9), line 1379 is `vecOldPosition = GetPosition();` (its load of .y survives with 1379:17), the (int) casts at
+// 1405:23/1415:26. The original never initialises vecBestPositionCar.z (s18 is undefined until a car is found; ours
+// loads 0.0), and its non-car test (line 1403) comes before the car test (1413), both at four tabs with their bodies
+// at six: the shape of that pair isn't found yet (flat `&&` tests and nested ifs give 560 bytes, ratio 0.5).
 bool CPed::PositionAnyPedOutOfCollision()
 {
     CVector vecPosition, vecOldPosition, vecDiff;
     CVector vecBestPosition(0.0f, 0.0f, 0.0f), vecBestPositionCar(0.0f, 0.0f, 0.0f);
     int fBestDistance = 999, fBestDistanceCar = 999;
-    float fAmount, fDistance;
+    float fAmount = 0.5f, fDistance;
     bool bFound = false;
     bool bFoundCar = false;
-    int nSteps;
-    CEntity *pCar;
+    int nSteps = 15;
+    CEntity *pCar = NULL;
 
-    vecPosition.y = GetPosition().y;
-    vecPosition.y += -3.5f;
+    vecOldPosition = GetPosition();
+
+    vecPosition.y = GetPosition().y - 3.5f;
     vecPosition.z = GetPosition().z;
 
-    for (int y = 0; y < 15; y++)
+    for (int y = 0; y < nSteps; y++)
     {
-        vecPosition.x = GetPosition().x + -3.5f;
+        vecPosition.x = GetPosition().x - 3.5f;
 
-        for (int x = 0; x < 15; x++)
+        for (int x = 0; x < nSteps; x++)
         {
             CPedPlacement::FindZCoorForPed(&vecPosition);
 
@@ -785,22 +793,22 @@ bool CPed::PositionAnyPedOutOfCollision()
                     if (fDistance < fBestDistanceCar)
                     {
                         bFoundCar = true;
-                        fBestDistanceCar = fDistance;
+                        fBestDistanceCar = (int)fDistance;
                         vecBestPositionCar = vecPosition;
                     }
                 }
                 else if (fDistance < fBestDistance)
                 {
-                    fBestDistance = fDistance;
+                    fBestDistance = (int)fDistance;
                     vecBestPosition = vecPosition;
                     bFound = true;
                 }
             }
 
-            vecPosition.x += 0.5f;
+            vecPosition.x += fAmount;
         }
 
-        vecPosition.y += 0.5f;
+        vecPosition.y += fAmount;
     }
 
     if (!bFound && !bFoundCar)
@@ -1150,9 +1158,18 @@ bool CPed::CanWeRunAndFireWithWeapon()
     return false;
 }
 
-// NONMATCHING: ~0.81. From the DWARF: the turn-rate clamps are an add then an `if` on the next line (lines 2207/2208,
-// the vmin at 2208:7; no inlined Min/Max), the slope clamps are macros (no inlined Clamp; vmax then vmin), the slope
-// test reads m_eMoveState (no inlined GetMoveState at 2290), and the turn test's IsPlayer is tested first (2231).
+// NONMATCHING: ~0.98, same size; only the load of m_fDesiredHeading differs: the original loads it (line 2179:18)
+// before the first LimitRadianAngle call and keeps it in r5, ours after the call (a call can't be crossed by a load,
+// so the original's IR had it first; neither `__attribute__((pure))` nor `const` on LimitRadianAngle gives it). From
+// the DWARF: the turn-rate clamps are an add then an `if` on the next line (lines 2207/2208, the vmin at 2208:7; no
+// inlined Min/Max), the slope clamps are macros (no inlined Clamp; vmax then vmin), the slope test reads
+// m_eMoveState (no inlined GetMoveState at 2290), and the turn test's IsPlayer is tested first (2231). From the
+// columns: DEGTORAD (2169: the load, multiply and divide at 23, the time step's multiply at 54), line 2231's
+// `(m_eMoveState == PEDMOVE_STILL ||` (the || at 52, tested first) and 2232's `&& bTurningAFAP && ...==NULL`
+// (bTurningAFAP's location list: const 0 from its declaration, const 1 in the first two branches), 2240's
+// `m_eMoveState == PEDMOVE_TURN_L ||` (|| at 42); the slope block's else at three tabs (2307:
+// `if(m_ik.GetSlopeAngle()!=0.f || m_ik.GetSlopeRollAngle()!=0.f)` gives 27/33/60), fRate `= const 0` at 2287, and
+// `m_ik.GetSlopeAngle() * fRate` (the multiply at 2311:44).
 void CPed::CalculateNewVelocity()
 {
     if (IsPedInControl())
@@ -1161,7 +1178,7 @@ void CPed::CalculateNewVelocity()
         float fMaxHeadingChange;
         bool bReverseDir;
 
-        fMaxHeadingChange = CTimer::GetTimeStep() * (m_fHeadingChangeRate * PI / 180.0f);
+        fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
 
         m_fCurrentHeading = CGeneral::LimitRadianAngle(m_fCurrentHeading);
         fBestHeading = CGeneral::LimitRadianAngle(m_fDesiredHeading);
@@ -1180,7 +1197,7 @@ void CPed::CalculateNewVelocity()
         else if (fHeadingDiff < 0.0f && m_fHeadingChangeRateAccel > 0.0f)
             m_fHeadingChangeRateAccel = -0.1f;
 
-        bool bTurningAFAP;
+        bool bTurningAFAP = false;
         if (fHeadingDiff > fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel))
         {
             m_fCurrentHeading += fMaxHeadingChange * CMaths::Abs(m_fHeadingChangeRateAccel);
@@ -1201,24 +1218,22 @@ void CPed::CalculateNewVelocity()
         {
             m_fCurrentHeading += fHeadingDiff * 0.5f;
             m_fHeadingChangeRateAccel *= 0.5f;
-            bTurningAFAP = false;
         }
         else
         {
             m_fCurrentHeading += fHeadingDiff;
             m_fHeadingChangeRateAccel = CMaths::Max(CMaths::Abs(fHeadingDiff) / fMaxHeadingChange, 0.1f);
-            bTurningAFAP = false;
         }
 
-        if (!IsPlayer() && (GetMoveState() == PEDMOVE_NONE || GetMoveState() == PEDMOVE_STILL) &&
-            bTurningAFAP == true && !GetPedIntelligence()->GetTaskUseGun() && !GetPedIntelligence()->GetTaskFighting())
+        if (!IsPlayer() && (m_eMoveState == PEDMOVE_STILL || GetMoveState() == PEDMOVE_NONE) && bTurningAFAP &&
+            GetPedIntelligence()->GetTaskUseGun() == NULL && GetPedIntelligence()->GetTaskFighting() == NULL)
         {
             if (fHeadingDiff > 0.0f)
                 SetMoveState(PEDMOVE_TURN_L);
             else
                 SetMoveState(PEDMOVE_TURN_R);
         }
-        else if (GetMoveState() == PEDMOVE_TURN_L || GetMoveState() == PEDMOVE_TURN_R)
+        else if (m_eMoveState == PEDMOVE_TURN_L || GetMoveState() == PEDMOVE_TURN_R)
         {
             SetMoveState(PEDMOVE_STILL);
         }
@@ -1231,7 +1246,7 @@ void CPed::CalculateNewVelocity()
 
     if (m_ik.IsFlagSet(PEDIK_SLOPE_PITCH))
     {
-        float fRate;
+        float fRate = 0.0f;
 
         if (GetPedState() == PED_DIE || m_nPedFlags.bFallenDown ||
             (m_eMoveState >= PEDMOVE_WALK && !g_surfaceInfos.IsStairs(m_LastMaterialToHaveBeenStandingOn) &&
@@ -1247,17 +1262,18 @@ void CPed::CalculateNewVelocity()
                 m_ik.SetSlopeAngle(fAngle * 0.25f + m_ik.GetSlopeAngle() * 0.75f);
             }
         }
-        else if (m_ik.GetSlopeAngle() != 0.0f || m_ik.GetSlopeRollAngle() != 0.0f)
+        else
         {
-            fRate = CMaths::Pow(0.9f, CTimer::GetTimeStep());
+            if (m_ik.GetSlopeAngle() != 0.0f || m_ik.GetSlopeRollAngle() != 0.0f)
+                fRate = CMaths::Pow(0.9f, CTimer::GetTimeStep());
 
             if (CMaths::Abs(m_ik.GetSlopeAngle()) > 0.01f)
-                m_ik.SetSlopeAngle(fRate * m_ik.GetSlopeAngle());
+                m_ik.SetSlopeAngle(m_ik.GetSlopeAngle() * fRate);
             else
                 m_ik.SetSlopeAngle(0.0f);
 
             if (CMaths::Abs(m_ik.GetSlopeRollAngle()) > 0.02f)
-                m_ik.SetSlopeRollAngle(fRate * m_ik.GetSlopeRollAngle());
+                m_ik.SetSlopeRollAngle(m_ik.GetSlopeRollAngle() * fRate);
             else
                 m_ik.SetSlopeRollAngle(0.0f);
         }
@@ -1351,10 +1367,10 @@ void CPed::UpdatePosition()
             vecBoatOffset -= m_pGroundPhysical->GetPosition();
 
             vecGroundVelocity =
-                m_pGroundPhysical->m_vecMoveSpeed + CrossProduct(m_pGroundPhysical->m_vecTurnSpeed, vecBoatOffset);
+                CrossProduct(m_pGroundPhysical->m_vecTurnSpeed, vecBoatOffset) + m_pGroundPhysical->m_vecMoveSpeed;
             // the DWARF has an inlined operator+= on this line (2517), no -=
             vecGroundVelocity +=
-                -CTimer::GetTimeStep() * (vecBoatOffset * m_pGroundPhysical->m_vecTurnSpeed.MagnitudeSqr());
+                -m_pGroundPhysical->m_vecTurnSpeed.MagnitudeSqr() * vecBoatOffset * CTimer::GetTimeStep();
 
             m_vecMoveSpeed.z = vecGroundVelocity.z;
         }
@@ -1402,23 +1418,28 @@ void CPed::UpdatePosition()
         !(m_pGroundPhysical->m_nPhysicalFlags.bInfiniteMass && !m_pGroundPhysical->m_nPhysicalFlags.bInfiniteMassFixed))
     {
         fChangeMagnitude = vecChange.Magnitude();
-        fMaxChangeMagnitude = 0.01f * CTimer::GetTimeStep();
 
+        // no default before the test: with the two `else` branches below, the original's lines put the
+        // `else if (m_nPedFlags.bFallenDown ...)` at 2594, and the constant cases share one multiply by the time step
         if (m_pGroundPhysical->GetIsTypeVehicle())
         {
             if (m_nPedState == PED_DIE)
             {
                 fMaxChangeMagnitude = 0.002f * CTimer::GetTimeStep();
             }
+            // lines 2580/2581: the bike test, then `&& ... MagnitudeSqr() > 0.2f*0.2f` (the compare at 2581:56; 0.2f*0.2f
+            // and the 0.0002 below are float products: 0x3d23d70b and 0x3951b718, not 0.04f or 0.0002f; which product
+            // gives the second is unconfirmed)
+            else if (((CVehicle *)m_pGroundPhysical)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
+                     m_pGroundPhysical->m_vecMoveSpeed.MagnitudeSqr() > 0.2f * 0.2f)
+                fMaxChangeMagnitude = 0.1f * 0.002f * CTimer::GetTimeStep();
             else if (((CVehicle *)m_pGroundPhysical)->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
-            {
-                if (((CVehicle *)m_pGroundPhysical)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
-                    m_pGroundPhysical->m_vecMoveSpeed.MagnitudeSqr() > 0.04f)
-                    fMaxChangeMagnitude = 0.0002f * CTimer::GetTimeStep();
-                else
-                    fMaxChangeMagnitude = fChangeMagnitude;
-            }
+                fMaxChangeMagnitude = fChangeMagnitude;
+            else
+                fMaxChangeMagnitude = 0.01f * CTimer::GetTimeStep();
         }
+        else
+            fMaxChangeMagnitude = 0.01f * CTimer::GetTimeStep();
 
         if (fChangeMagnitude > fMaxChangeMagnitude)
             vecChange *= fMaxChangeMagnitude / fChangeMagnitude;
@@ -3170,12 +3191,12 @@ void CPed::PreRenderAfterTest()
     if (!CTimer::bSkipProcessThisFrame)
     {
         // 38: the minigun (no weapon type names in the DWARF)
-        if (m_pWeaponClump && m_pPlayerData && GetWeapon()->GetWeaponType() == 38)
+        if (m_pWeaponClump && GetPlayerData() && GetWeapon()->GetWeaponType() == 38)
         {
             RwFrame *pBarrelFrame = CClumpModelInfo::GetFrameFromName(m_pWeaponClump, "minigun2");
             if (pBarrelFrame)
             {
-                float fAddAngle = m_pPlayerData->m_fGunSpinSpeed * CTimer::GetTimeStep() * 180.0f / 3.1415927f;
+                float fAddAngle = GetPlayerData()->m_fGunSpinSpeed * CTimer::GetTimeStep() * 180.0f / 3.1415927f;
                 RwMatrixRotate(RwFrameGetMatrix(pBarrelFrame), &CPedIK::XaxisIK, fAddAngle, rwCOMBINEPRECONCAT);
             }
         }
@@ -3306,8 +3327,8 @@ void CPed::PreRenderAfterTest()
         bOnBike = true;
 
     // 0: the torso's clothes model (no clothes model names in the DWARF)
-    if (m_pPlayerData && (GetPlayerData()->m_pClothes->GetModel(0) == CKeyGen::GetUppercaseKey("vest") ||
-                          GetPlayerData()->m_pClothes->GetModel(0) == CKeyGen::GetUppercaseKey("torso")))
+    if (GetPlayerData() && (GetPlayerData()->m_pClothes->GetModel(0) == CKeyGen::GetUppercaseKey("vest") ||
+                            GetPlayerData()->m_pClothes->GetModel(0) == CKeyGen::GetUppercaseKey("torso")))
     {
         bOnBike = false;
         bWindyDay = false;
@@ -3490,7 +3511,8 @@ void CPed::PreRenderAfterTest()
 
             CVector playerSpeed = FindPlayerSpeed(-1);
 
-            if (CMaths::Abs(playerSpeed.x) > 0.05f || CMaths::Abs(playerSpeed.y) > 0.05f)
+            // columns 7653:9/28/37 and 7654:6: `if ((ABS(playerSpeed.x) > 0.05f) ||` (no inlined CMaths::Abs)
+            if ((ABS(playerSpeed.x) > 0.05f) || (ABS(playerSpeed.y) > 0.05f))
                 bDisplaySplashes = FALSE;
             else if (m_nPedState == PED_FALL || m_nPedState == PED_DIE || m_nPedState == PED_DEAD ||
                      m_nPedState == PED_ATTACK || m_nPedState == PED_FIGHT)
@@ -3532,7 +3554,7 @@ void CPed::PreRenderAfterTest()
         }
     }
 
-    if (m_pPlayerData && GetPlayerData()->m_wetness > 0 && GetPlayerData()->m_waterCoverPerc < 30)
+    if (GetPlayerData() && GetPlayerData()->m_wetness > 0 && GetPlayerData()->m_waterCoverPerc < 30)
     {
         FxPrtMult_c fxMultsDrip(1.0f, 1.0f, 1.0f, 0.2f, 0.15f, 0.0f, 0.1f);
 
@@ -3552,6 +3574,12 @@ void CPed::PreRenderAfterTest()
         m_lightingFromCollision = m_pMyVehicle->m_lightingFromCollision;
 }
 
+// NONMATCHING: ~0.94. bRenderWeapon: the original keeps `GetPlayerData() ? m_bRenderWeapon : 1` and compares it with 1
+// (line 7853:20); ours jump-threads the constant edge. The pass dumps: InstCombine (before inlining) folds the
+// compare into the phi of constants [0, 1, 1] and jump threading threads it. InstCombine only does that when the phi
+// and the compare are in the same block and the phi's other incoming values aren't phis or values from a block with
+// a conditional branch (FoldOpIntoPhi), so the original's IR differed there; `else bRenderWeapon = TRUE`, a combined
+// `&&` test, a ternary and assigning the bit itself all give ours.
 void CPed::Render()
 {
     if (CMirrors::TypeOfMirror == 3)
