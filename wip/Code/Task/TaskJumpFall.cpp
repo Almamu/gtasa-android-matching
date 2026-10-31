@@ -1,4 +1,4 @@
-// Draft: every function of the unit is drafted; funcdiff counts 194 of its 206 compiled functions as matching. Left:
+// Draft: every function of the unit is drafted; funcdiff counts 195 of its 206 compiled functions as matching. Left:
 // - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessFall (the else-if block at
 //   source lines 443-447 is tail-duplicated differently; its columns suggest deeper nesting than the draft's),
 //   CTaskComplexInAirAndLand::ControlSubTask (ours returns a constant 0 on the null-subtask path where the original
@@ -8,8 +8,10 @@
 //   members are in its init list), CTaskSimpleJump::StartLaunchAnim (one load scheduled earlier) and Launch (the jump
 //   force is a branch, not a select; the original hoists sinf), CTaskSimpleJetPack::ProcessThrust (registers);
 // - first drafts, close in size but not matched: CTaskSimpleClimb::ProcessPed and ScanToGrabSectorList,
-//   CTaskSimpleJetPack::ProcessControlInput, CTaskComplexFallToDeath::CalcFall (16 bytes of stack more in the
-//   original).
+//   CTaskSimpleJetPack::ProcessControlInput.
+// CTaskComplexFallToDeath::CalcFall matched with the DWARF's block locals: testpt1/testpt2 and bClearAtChestHeight
+// (lines 1793-1799), then testpt3/testpt4 and bClearAtShinHeight (1807-1816) in a nested block, `testpt4 +=` on its
+// own line (1810).
 // Shapes read off the DWARF (locals' decl lines, inlined call lines, line table): CTaskSimpleFall::ProcessPed tests
 // m_bIsFinished first and returns from its block; CTaskSimpleLand::ProcessPed clears m_pAnim only when it played the
 // move anims; CTaskSimpleJetPack's constructor zeroes the thrust and leg fields in its body with chained assignments.
@@ -1360,14 +1362,19 @@ bool CTaskComplexFallToDeath::CalcFall(CPed *pPed, int &iFallDir, bool &bOverRai
 
         if (bNearEdge)
         {
-            if (CWorld::GetIsLineOfSightClear(testpt0 + vFallNudgeVec * 0.7f,
-                                              pPed->GetPosition() + CVector(0.0f, 0.0f, ms_PedChestHeightOffset), true,
-                                              true, false, true, false, false, false))
+            CVector testpt1 = testpt0 + vFallNudgeVec * 0.7f;
+            CVector testpt2 = pPed->GetPosition() + CVector(0.0f, 0.0f, ms_PedChestHeightOffset);
+            bool bClearAtChestHeight =
+                CWorld::GetIsLineOfSightClear(testpt1, testpt2, true, true, false, true, false, false, false);
+            if (bClearAtChestHeight)
             {
-                if (CWorld::GetIsLineOfSightClear(pPed->GetPosition() - CVector(0.0f, 0.0f, ms_PedShinHeightOffset),
-                                                  pPed->GetPosition() - CVector(0.0f, 0.0f, ms_PedShinHeightOffset) +
-                                                      vFallNudgeVec * ms_NearEdgeDist + vFallNudgeVec * 0.7f,
-                                                  true, true, false, true, false, false, false))
+                CVector testpt3 = pPed->GetPosition() - CVector(0.0f, 0.0f, ms_PedShinHeightOffset);
+                CVector testpt4 =
+                    pPed->GetPosition() - CVector(0.0f, 0.0f, ms_PedShinHeightOffset) + vFallNudgeVec * ms_NearEdgeDist;
+                testpt4 += vFallNudgeVec * 0.7f;
+                bool bClearAtShinHeight =
+                    CWorld::GetIsLineOfSightClear(testpt3, testpt4, true, true, false, true, false, false, false);
+                if (bClearAtShinHeight)
                     bOverRailing = false;
                 else
                     bOverRailing = true;
@@ -2545,6 +2552,8 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                 return pEntity;
             }
 
+            float fChangeInForwardPos =
+                DotProduct(CWorld::m_aTempColPts[0].GetPosition() - vecTargetPos, pPed->GetMatrix().GetForward());
             if (CWorld::m_aTempColPts[0].GetPieceTypeA() == 2 || CWorld::m_aTempColPts[0].GetPieceTypeA() == 3)
             {
             }
@@ -2554,9 +2563,7 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                     pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
                 return (CEntity *)1;
             }
-            else if (CWorld::m_aTempColPts[0].GetPosition().z > vecTargetPos.z ||
-                     DotProduct(CWorld::m_aTempColPts[0].GetPosition() - vecTargetPos, pPed->GetMatrix().GetForward()) <
-                         0.0f)
+            else if (CWorld::m_aTempColPts[0].GetPosition().z > vecTargetPos.z || fChangeInForwardPos < 0.0f)
             {
                 if (g_surfaceInfos.CanClimb(CWorld::m_aTempColPts[0].GetSurfaceTypeB()))
                 {
