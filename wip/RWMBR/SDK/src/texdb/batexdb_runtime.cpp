@@ -255,22 +255,22 @@ RwTexture *TextureDatabaseRuntime::GetRWTexture(int entryNum)
     {
         TextureDatabaseEntry &entry = entries[entryNum];
 
-        if (entry.GetInstance())
+        if (!entry.GetInstance())
         {
-            if (entry.status == S_Stopped)
+            if (entry.streamMode == SM_Immediate)
+            {
+                storedTexels += LoadFullTexture(entryNum);
+            }
+            else
+            {
+                entry.LoadInstance(thumbs[loadedFormat][entryNum]);
                 StreamFullTexture(entryNum);
-            else if (entry.status == S_LoadedCanDelete)
-                CancelDeletion(entryNum);
+            }
         }
-        else if (entry.streamMode == SM_Immediate)
-        {
-            storedTexels += LoadFullTexture(entryNum);
-        }
-        else
-        {
-            entry.LoadInstance(thumbs[loadedFormat][entryNum]);
+        else if (entry.status == S_Stopped)
             StreamFullTexture(entryNum);
-        }
+        else if (entry.status == S_LoadedCanDelete)
+            CancelDeletion(entryNum);
 
         return entry.GetInstance();
     }
