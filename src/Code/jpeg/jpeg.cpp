@@ -2,7 +2,7 @@
 #include <string.h>
 #include "../Core/dma.h"
 // the original includes "JPEGLIB.H" and "Jconfig.h" from this directory: libjpeg 6b's, configured for the game
-// (thirdparty/jpeg-6b, set up in build/thirdparty by tools/fetch-thirdparty.sh)
+// (committed in thirdparty/jpeg-6b, docs/third-party.md)
 #include "jpeglib.h"
 #include "../../OSWrapper/arch64define.h"
 #include "../../RWMBR/SDK/src/bacamera.h"

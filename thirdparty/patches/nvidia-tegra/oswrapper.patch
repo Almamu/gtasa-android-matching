@@ -1,5 +1,6 @@
-The game's changes to NVIDIA's Tegra samples pack helpers (SDK v10.10), as the original's code shows them, applied by
-tools/fetch-thirdparty.sh to the copy in amitahire/Tegra_NDK_HeightMap (docs/third-party.md):
+The game's changes to NVIDIA's Tegra samples pack helpers (SDK v10.10), as the original's code shows them, applied to
+the copy in amitahire/Tegra_NDK_HeightMap to make thirdparty/nvidia-tegra (tools/vendor-thirdparty.sh,
+docs/third-party.md); kept as the record of what differs from upstream:
 
 - nv_hhdds.cpp, nv_shader.cpp: War Drum's NvFOpen takes a prefix, the path and two flags (OSWrapper's nv_file.h);
   both call sites pass ("", path, false, true).

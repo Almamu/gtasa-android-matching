@@ -155,18 +155,21 @@ outside the sandbox: it's `main`'s own code). It prints a verdict per check: com
 What the sandbox guarantees for the compile, the only step where the pull request's files drive a program (the
 compiler, and `make` reading the dependency files they produce):
 - no network (`--unshare-all`), no other processes (new PID namespace), killed with the script;
-- the filesystem is only `/nix/store` and the worktree's sources, read-only, plus a fresh, empty build directory,
-  the one writable place, and `build/thirdparty` read-only. Not `$HOME`, `~/.config` (the decompilati.onl key), the
-  original in `lib/`, the split pieces or `build/.cache` (both made from the original), nor this checkout;
+- the filesystem is only `/nix/store` and the worktree (`main`'s tree with the pull request's sources, including
+  `main`'s committed `thirdparty/`), read-only, plus a fresh, empty build directory, the one writable place. Not
+  `$HOME`, `~/.config` (the decompilati.onl key), the original in `lib/`, the split pieces or `build/.cache` (both
+  made from the original), nor this checkout (but its `thirdparty/`, read-only, for a `main` from before that was
+  committed: below);
 - a cleared environment: `PATH` limited to `/nix/store`, `HOME=/tmp` on a private tmpfs;
 - afterwards its dependency files are deleted before anything outside reads the build directory, `make -q compile`
   checks nothing is left to compile, and the compiled objects are only read as data by `main`'s tools.
 
-The compiler is the Windows NDK's `clang.exe` under wine (`docs/toolchain.md#the-windows-host`), from the read-only
-`build/thirdparty`. Inside the sandbox wine makes its prefix in the fresh build directory and `wineserver`'s socket
-lives in the private `/tmp`; through its `Z:` drive it sees only the sandbox's filesystem. It needs no more than
-`ndk-clang` did: the bubblewrap flags are unchanged, and objects compiled inside are byte-identical to ones
-compiled outside.
+The compiler is the Windows NDK's `clang.exe` under wine (`docs/toolchain.md#the-windows-host`), `main`'s copy
+committed in `thirdparty/ndk-r15c-windows` (read-only; a `main` from before it was committed gets the verifying
+checkout's `thirdparty/` bound as `build/thirdparty`). Inside the sandbox wine makes its prefix in the fresh build
+directory and `wineserver`'s socket lives in the private `/tmp`; through its `Z:` drive it sees only the sandbox's
+filesystem. It needs no more than `ndk-clang` did: the bubblewrap flags are unchanged, and objects compiled inside
+are byte-identical to ones compiled outside.
 
 Its limits: the kernel is shared (a kernel or bubblewrap exploit would escape it), the sandbox can use as much CPU,
 memory and disk (in its build directory) as it likes, and the format check reads the pull request's files with
