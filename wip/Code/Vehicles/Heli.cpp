@@ -1,4 +1,4 @@
-// Doesn't match yet. Of the 38 functions, 36 match:
+// Doesn't match yet. Of the 38 functions, 37 match:
 // - UpdateHelis is 40 bytes longer. The model test is two inlined HasModelLoaded calls (lines 1163/1164) picked by
 //   bCreateNewsHeli, and the chained height assignment stores m_LowestFlightHeight outside (its `=` at column 37);
 //   both now as the original. Left: the original keeps ReqNumHelis in r9 and zeroes it in place (ours copies it
@@ -6,9 +6,6 @@
 //   RegisterReference), and vectorises the y/z part of the distance to the player (NEON vsub d16) in the removal
 //   check. The DWARF has CVector::Magnitude calling MagnitudeSqr (vector.h:28); writing Magnitude that way in
 //   src/Code/Maths/Vector.h didn't bring the vectorisation either (unconfirmed what does).
-// - PreRender is the same size; the temporary CVector(0, 3.5, -0.3) and offsetVec sit in each other's stack slots.
-//   The DWARF declares offsetVec on line 823 and has the multiplication on 824 (column 35); declaring it and
-//   assigning it in a second statement keeps the slots and costs 4 bytes.
 #include "Heli.h"
 #include "WaterLevel.h"
 #include "../Animation/AnimManager.h"
@@ -638,9 +635,9 @@ void CHeli::PreRender()
 
     if (m_bSearchLightOn && m_LightBrightness > 0.0f && CClock::GetIsTimeInRange(19, 6) == true)
     {
-        CVector offsetVec = GetMatrix() * CVector(0.0f, 3.5f, -0.3f);
-        AddHeliSearchLight(offsetVec, CVector(m_SearchLightX, m_SearchLightY, m_SearchLightZ), 20.0f, m_LightBrightness,
-                           (u_native)this + 11, true, true);
+        CVector offsetVec(0.0f, 3.5f, -0.3f);
+        AddHeliSearchLight(GetMatrix() * offsetVec, CVector(m_SearchLightX, m_SearchLightY, m_SearchLightZ), 20.0f,
+                           m_LightBrightness, (u_native)this + 11, true, true);
     }
 
     CColModel &colModel = GetColModel();
@@ -679,15 +676,12 @@ void CHeli::PreRender()
         DoHeliDustEffect(1.0f, 1.0f);
     }
 
-    const float EXTRA_HELI_ROTOR_SPIN_SPEED_MULT = 1.66f;
-    float fRotorSpeed;
+    static float EXTRA_HELI_ROTOR_SPIN_SPEED_MULT = 1.66f;
     if (GetModelIndex() == 469 || GetModelIndex() == 487 || GetModelIndex() == 488 || GetModelIndex() == 497 ||
         GetModelIndex() == 447)
-        fRotorSpeed = m_aWheelAngularVelocity[1] * EXTRA_HELI_ROTOR_SPIN_SPEED_MULT;
+        m_fMainRotorAngle -= m_aWheelAngularVelocity[1] * EXTRA_HELI_ROTOR_SPIN_SPEED_MULT * CTimer::GetTimeStep();
     else
-        fRotorSpeed = m_aWheelAngularVelocity[1];
-
-    m_fMainRotorAngle -= fRotorSpeed * CTimer::GetTimeStep();
+        m_fMainRotorAngle -= m_aWheelAngularVelocity[1] * CTimer::GetTimeStep();
     while (m_fMainRotorAngle < -2.0f * PI)
         m_fMainRotorAngle += 2.0f * PI;
 
