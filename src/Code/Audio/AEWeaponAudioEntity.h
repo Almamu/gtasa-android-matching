@@ -32,8 +32,10 @@ public:
           m_nLastGunFireTimeMs(0),
           m_pFlameThrowerIdleGasLoopSound(NULL)
     {
+        // three statements, as the line table has them (CPed's constructor merges the last two stores)
         m_nLastWeaponPlaneFrequencyIndex = 0;
-        m_bMiniGunSpinActive = m_bMiniGunFireActive = false;
+        m_bMiniGunSpinActive = false;
+        m_bMiniGunFireActive = false;
     }
     ~CAEWeaponAudioEntity() {}
     virtual void UpdateParameters(CAESound *pSound, Int16 PlayTime);  // vtable 0
