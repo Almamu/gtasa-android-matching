@@ -14,7 +14,9 @@
 //   original's phi of 0 and sqrt - 0.5). `MAX(0.0f, MIN(fDistToPlayer - 0.5f, 0.5f))` that way still gives
 //   vmin/vmax; spellings that keep the two MINs apart until InstCombine (`- 0.5f - 0.0f`, a double `- 0.5` in a
 //   float cast) give selects, but compare the first MIN with 0 instead of folding it (`foldOpIntoPhi` bails when
-//   the MIN's incoming value is itself a phi). Const globals for the constants didn't change anything.
+//   the MIN's incoming value is itself a phi: InstCombine visits the `- 0.5f` first and moves it into the phi).
+//   Const globals for the constants didn't change anything. What the original's IR needs at InstCombine: the first
+//   MIN still a phi, in the block of the `0 > MIN` compare, with a non-phi incoming value (foldOpIntoPhi).
 // - GetPositionRelativeToCamera(CVector *, CPlaceable *) only differs in its branch into the one above.
 #include "AEAudioEnvironment.h"
 #include "audiozones.h"
