@@ -92,7 +92,7 @@ def main():
                 os.write(fd, text.encode())
                 os.close(fd)
             obj = path[:-4] + ".o"
-            made.append(obj)
+            made.extend((obj, obj + ".d"))
             r = subprocess.run([os.path.join(TOOLS, "cc.sh"), "--c++", src, obj, "-iquote", "src/" + inc, "-Isrc", "-w"] + a.cflags.split(),
                                capture_output=True, text=True)
             if r.returncode:
