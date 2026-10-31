@@ -536,11 +536,9 @@ void CShadows::StoreShadowToBeRendered(UInt8 Type, CVector *pCoors, float Forwar
 {
     switch (Type)
     {
-    // FAKEMATCH (#568): the line table has case 6 last (line 535, after case 5 on 532); only written first does its literal
-    // pool entries come last, as in the original
-    case 6:
-        StoreShadowToBeRendered(SHAD_TYPE_DARK, gpBloodPoolTex, pCoors, ForwardX, ForwardY, SideX, SideY, Brightness,
-                                Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
+    // an empty case (lines 517-518 are free before case 1's on 519-521): SimplifyCFG drops it and moves the last case
+    // (6) into its slot, which gives the original's literal pool order
+    case 0:
         break;
     case 1:
         StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowCarTex, pCoors, ForwardX, ForwardY, SideX, SideY, Brightness,
@@ -561,6 +559,10 @@ void CShadows::StoreShadowToBeRendered(UInt8 Type, CVector *pCoors, float Forwar
     case 5:
         StoreShadowToBeRendered(SHAD_TYPE_ADDITIVE, gpShadowHeadLightsTex, pCoors, ForwardX, ForwardY, SideX, SideY,
                                 Brightness, Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
+        break;
+    case 6:
+        StoreShadowToBeRendered(SHAD_TYPE_DARK, gpBloodPoolTex, pCoors, ForwardX, ForwardY, SideX, SideY, Brightness,
+                                Red, Green, Blue, 15.0f, false, 1.0f, NULL, false);
         break;
     }
 }
