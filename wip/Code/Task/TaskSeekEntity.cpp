@@ -15,10 +15,11 @@
 //   SEEK_ENTITY into a HIT_HEAD case gets that branch but loads the callee in the shared block (188 bytes).
 // - CTaskComplexFollowPedFootsteps::ControlSubTask: same size, one instruction placed differently: in the jump-threaded
 //   Add(pos) for an empty route the original materialises the new size (movs r1, #1) before the three point stores,
-//   ours after the first. The `d2d < 1 && Abs(...) > 2` test matches with `CMaths::Abs(vec.z)` (vec is a copy of diff
-//   kept in memory, so the right-hand block has a load besides the fabs, isn't merged into an `and` by SimplifyCFG and
-//   Reassociate can't put the fabs compare first); with `diff.z` the compares come out swapped. Which variable the
-//   original reads is unconfirmed (equal values; the columns don't reach the argument).
+//   ours after the first. The locals follow the DWARF (no vLastDir, no `vec = diff` copies): `vec` is only written by
+//   FromSubtract(lastpos, last_but_one) on line 1159 (its location is sp+24 there), `diff` (sp+36) is the one
+//   normalised on 1162 and `d2` takes the second MagnitudeSqr (its location moves to s12 at the 1152 compare), so the
+//   `Abs(...) > 2` test reads `diff.z`; with these locals it comes out in the original's order too (the earlier draft
+//   needed `Abs(vec.z)` with vec a copy of diff for that). Same bytes as the earlier draft.
 #include "TaskSeekEntity.h"
 #include "../Collision/ColModel.h"
 #include "../Core/World.h"
@@ -706,7 +707,6 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
 
         pos = m_pTargetPed->GetPosition();
         diff = pos - pPed->GetPosition();
-        vec = diff;
         d2 = diff.MagnitudeSqr();
         d2d = diff.Magnitude2D();
 
@@ -721,7 +721,7 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
             else
                 return pNewSubTask;
         }
-        else if (d2 > ms_fSeekEntityRadius * ms_fSeekEntityRadius || (d2d < 1.0f && CMaths::Abs(vec.z) > 2.0f))
+        else if (d2 > ms_fSeekEntityRadius * ms_fSeekEntityRadius || (d2d < 1.0f && CMaths::Abs(diff.z) > 2.0f))
         {
             newTaskType = CTaskTypes::TASK_COMPLEX_SEEK_ENTITY;
         }
@@ -749,17 +749,16 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
                 {
                     lastpos = m_PointRoute->Get(m_PointRoute->GetSize() - 1);
                     diff = pos - lastpos;
-                    vec = diff;
-                    if (diff.MagnitudeSqr() > ms_fTooCloseRadius * ms_fTooCloseRadius)
+                    d2 = diff.MagnitudeSqr();
+                    if (d2 > ms_fTooCloseRadius * ms_fTooCloseRadius)
                     {
                         if (m_PointRoute->GetSize() >= 2)
                         {
                             last_but_one = m_PointRoute->Get(m_PointRoute->GetSize() - 2);
-                            CVector vLastDir;
-                            vLastDir.FromSubtract(lastpos, last_but_one);
-                            vLastDir.Normalise();
+                            vec.FromSubtract(lastpos, last_but_one);
                             vec.Normalise();
-                            if (DotProduct(vLastDir, vec) >= 0.95f)
+                            diff.Normalise();
+                            if (DotProduct(vec, diff) >= 0.95f)
                                 m_PointRoute->Remove(m_PointRoute->GetSize() - 1);
                         }
                         m_PointRoute->Add(pos);
@@ -771,7 +770,6 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
                 for (int i = 1; i < m_PointRoute->GetSize(); i++)
                 {
                     diff = m_PointRoute->Get(i) - lastpos;
-                    vec = diff;
                     total_length += diff.MagnitudeSqr();
                 }
                 total_length += (pPed->GetPosition() - m_pTargetPed->GetPosition()).MagnitudeSqr();
