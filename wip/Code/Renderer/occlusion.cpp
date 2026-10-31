@@ -1,7 +1,8 @@
 // Left (10 of 16 functions match):
-// - CEntity::IsEntityOccluded is 180 bytes short (3148 against 3328): the corner tests are decoded (bound box min,
+// - CEntity::IsEntityOccluded is 64 bytes over (3392 against 3328): the corner tests are decoded (bound box min,
 //   max, (min.x, max.y, max.z), (max.x, min.y, min.z), then for boxes over 60 x 60 x 30 (min.x, min.y, max.z) and
-//   (max.x, min.y, max.z)), but the bVisible chain and where the col model is reloaded need work.
+//   (max.x, min.y, max.z)). The DWARF has no Min/Max locals, so each corner reads GetColModel(...).GetBoundBoxMin()/
+//   Max() again (3148 bytes with the two references); the bVisible chain still needs work.
 // - COccluder::ProcessOneOccluder is 68 bytes short (4036 against 4104); the corner sums and face tests are decoded.
 // - COcclusion::AddOne and IsPositionOccluded are 4 bytes short: scheduling of the setter stores, and the original
 //   stores Pos to the stack only after the NumActiveOccluders check.
@@ -629,17 +630,15 @@ bool CEntity::IsEntityOccluded()
             {
                 bool bVisible = false;
                 COccVector OnScreenCoors;
-                const CVector &Min = CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin();
-                const CVector &Max = CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax();
 
-                CVector vTest = GetMatrix() * Min;
+                CVector vTest = GetMatrix() * CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin();
                 if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
                     !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(OnScreenCoors.x,
                                                                                         OnScreenCoors.y, 0.0f) ||
                     !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
                     bVisible = true;
 
-                vTest = GetMatrix() * Max;
+                vTest = GetMatrix() * CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax();
                 if (!bVisible)
                 {
                     if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
@@ -649,7 +648,9 @@ bool CEntity::IsEntityOccluded()
                         bVisible = true;
                 }
 
-                vTest = GetMatrix() * CVector(Min.x, Max.y, Max.z);
+                vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().x,
+                                              CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().y,
+                                              CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z);
                 if (!bVisible)
                 {
                     if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
@@ -659,7 +660,9 @@ bool CEntity::IsEntityOccluded()
                         bVisible = true;
                 }
 
-                vTest = GetMatrix() * CVector(Max.x, Min.y, Min.z);
+                vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().x,
+                                              CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().y,
+                                              CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().z);
                 if (!bVisible)
                 {
                     if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
@@ -671,16 +674,28 @@ bool CEntity::IsEntityOccluded()
 
                 if (!bVisible)
                 {
-                    if ((Max.x - Min.x > 60.0f || Max.y - Min.y > 60.0f) && Max.z - Min.z > 30.0f)
+                    if ((CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().x -
+                                 CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().x >
+                             60.0f ||
+                         CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().y -
+                                 CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().y >
+                             60.0f) &&
+                        CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z -
+                                CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().z >
+                            30.0f)
                     {
-                        vTest = GetMatrix() * CVector(Min.x, Min.y, Max.z);
+                        vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().x,
+                                                      CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().y,
+                                                      CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z);
                         if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
                             !COcclusion::aActiveOccluders[ActiveOcc].IsPointWithinOcclusionArea(
                                 OnScreenCoors.x, OnScreenCoors.y, 0.0f) ||
                             !COcclusion::aActiveOccluders[ActiveOcc].IsPointBehindOccluder(vTest, 0.0f))
                             bVisible = true;
 
-                        vTest = GetMatrix() * CVector(Max.x, Min.y, Max.z);
+                        vTest = GetMatrix() * CVector(CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().x,
+                                                      CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMin().y,
+                                                      CModelInfo::GetColModel(GetModelIndex()).GetBoundBoxMax().z);
                         if (!bVisible)
                         {
                             if (!CalcScreenCoors(vTest, &OnScreenCoors) ||
