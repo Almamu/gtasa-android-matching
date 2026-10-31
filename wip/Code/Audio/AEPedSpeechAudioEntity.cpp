@@ -1990,6 +1990,11 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     // Ruled out (2026-10-28): every order of the seven stores with m_PedType before m_bFemale (the line table:
     // 3096, 3098; 2520 orders), with the five bools separate or chained (whole, or the four at 0x98-0x9b) at every
     // position; the original stores m_bFemale (3098) and the merged bool word before m_PedType (3096).
+    // Found (2026-10-31): the original's word store at 0x98 and byte store at 0x9c share one location (3089:19), so the
+    // five bools are one 5-byte memset made by MemCpyOpt from the NextTimeCanSayPain memset onwards; a memset takes
+    // the line of the second store it merged, the first bool after that memset: m_bPlayingSpeech = false on its own
+    // line 3089 (1-tab indent, `=` at 19). Every order of the bools gives the same code; what's left is m_bFemale
+    // (3098) stored before m_PedType (3096) (docs/symptoms/store-order-from-unchained-stores.md)
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;

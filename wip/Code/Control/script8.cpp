@@ -1769,35 +1769,39 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand)
                         CEventLeaderEnteredCarAsDriver eventLeaderEnteredCar(pVeh);
                         eventLeaderEnteredCar.ComputeResponseTaskType(&CPedGroups::ms_groups[iGroupID]);
                         const int iTaskType = eventLeaderEnteredCar.GetResponseTaskType();
-                        // FAKEMATCH: the DWARF has both task type compares on one line (a switch?), but only this
-                        // shape, the second type first and negated, gives the original's literal pool order
-                        // (the case blocks are selected in the other order otherwise; the code is the same); #463
-                        if (iTaskType != CTaskTypes::TASK_GROUP_ENTER_CAR_AND_PERFORM_SEQUENCE)
+                        // The DWARF has both task type compares on the switch's line (6225) and ten lines without
+                        // code before the first case's body: an empty label there (its value is unknowable, any
+                        // unhandled one gives the same code) makes SimplifyCFG move the last case first (#463;
+                        // docs/symptoms/case-out-of-line-order-needs-an-empty-label.md)
+                        switch (iTaskType)
                         {
-                            if (iTaskType == CTaskTypes::TASK_GROUP_ENTER_CAR)
+                        case CTaskTypes::TASK_GROUP_EXIT_CAR:
+                            break;
+                        case CTaskTypes::TASK_GROUP_ENTER_CAR:
+                        {
+                            CTaskComplexEnterCarAsPassenger task(pVeh, 0, true);
+                            CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetScriptCommandTask(pPed, task);
+                            if (!pPed->m_nPedFlags.bHasGroupDriveTask)
                             {
-                                CTaskComplexEnterCarAsPassenger task(pVeh, 0, true);
-                                CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetScriptCommandTask(pPed,
-                                                                                                             task);
-                                if (!pPed->m_nPedFlags.bHasGroupDriveTask)
-                                {
-                                    pPed->m_nPedFlags.bHasGroupDriveTask = true;
-                                    CTaskComplexSequence taskSequence;
-                                    taskSequence.AddTask(new CTaskSimpleCarDrive(pVeh, NULL, true));
-                                    const CTask *pTaskDefault =
-                                        CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->GetTaskDefault(pPed);
-                                    if (pTaskDefault)
-                                        taskSequence.AddTask(pTaskDefault->Clone());
-                                    CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetDefaultTask(
-                                        pPed, taskSequence);
-                                }
+                                pPed->m_nPedFlags.bHasGroupDriveTask = true;
+                                CTaskComplexSequence taskSequence;
+                                taskSequence.AddTask(new CTaskSimpleCarDrive(pVeh, NULL, true));
+                                const CTask *pTaskDefault =
+                                    CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->GetTaskDefault(pPed);
+                                if (pTaskDefault)
+                                    taskSequence.AddTask(pTaskDefault->Clone());
+                                CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetDefaultTask(pPed,
+                                                                                                       taskSequence);
                             }
+                            break;
                         }
-                        else
+                        case CTaskTypes::TASK_GROUP_ENTER_CAR_AND_PERFORM_SEQUENCE:
                         {
                             CEventLeaderEnteredCarAsDriver *pEvent = new CEventLeaderEnteredCarAsDriver(pVeh);
                             CEventGroupEvent groupEvent(pLeader, pEvent);
                             CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->AddEvent(groupEvent);
+                            break;
+                        }
                         }
                     }
                 }

@@ -146,6 +146,29 @@ class Model:
     def u16(self, addr):
         return int.from_bytes(self.read(addr, 2), "little")
 
+    def static_initializer(self, names):
+        """The static initializer (`_GLOBAL__sub_I_<file>`) of the original object that holds most of the functions
+        `names` (by config/units.csv's code ranges), or None. Clang names it after the source file, so a copy of a
+        unit compiled under another name (foo_v2.cpp) emits `_GLOBAL__sub_I_foo_v2.cpp` for the same function."""
+        ranges = sorted((int(a, 16), int(b, 16), u["order"]) for u in self.units
+                        for a, b in (r.split("-") for r in u["text_ranges"].split()))
+        starts = [r[0] for r in ranges]
+
+        def unit(a):
+            i = bisect.bisect_right(starts, a) - 1
+            return ranges[i][2] if i >= 0 and a < ranges[i][1] else None
+
+        wanted = set(names)
+        votes = collections.Counter(unit(s.addr) for s in self.symtab
+                                    if s.type == "FUNC" and s.size and s.name in wanted)
+        votes.pop(None, None)
+        if not votes:
+            return None
+        o = votes.most_common(1)[0][0]
+        sinits = {s.name for s in self.symtab if s.type == "FUNC" and s.size and s.name.startswith("_GLOBAL__sub_I_")
+                  and unit(s.addr) == o}
+        return sinits.pop() if len(sinits) == 1 else None
+
     # -- ownership ---------------------------------------------------------------------------------------------------
 
     def _ownership(self):

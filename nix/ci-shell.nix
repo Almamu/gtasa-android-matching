@@ -30,6 +30,9 @@ pkgs.mkShell {
   packages = with pkgs; [
     ndkClang
     ndkClangxx
+    # tools/cc.sh: the Windows NDK clang.exe under wine, flock (as in devenv.nix)
+    wine64Packages.minimal
+    util-linux
     unzip
     binutils
     gnumake

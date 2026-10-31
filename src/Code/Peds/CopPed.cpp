@@ -183,10 +183,11 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
         return -1;
     m_aCriminalsImAfter[index] = pCriminal;
     pCriminal->RegisterReference((CEntity **)&m_aCriminalsImAfter[index]);
-    // FAKEMATCH: this order of the four statements was found by trying all 24; nothing else marks it as the original's
-    pCriminal->m_nPedFlags.bCullExtraFarAway = true;
-    pCriminal->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 300000;
+    // The line table's order (620, 623, 624, 625): the two flags share one bitfield word pair, so the first flag's line
+    // keeps the loads and the second's the stores; the columns (42 and 44, the `=`) say bWantedByPolice comes first
     pCriminal->m_nPedFlags.bWantedByPolice = true;
+    pCriminal->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 300000;
+    pCriminal->m_nPedFlags.bCullExtraFarAway = true;
     pCriminal->fRemoveRangeMultiplier = 0.3f;
     if (pCriminal->m_pMyVehicle)
     {

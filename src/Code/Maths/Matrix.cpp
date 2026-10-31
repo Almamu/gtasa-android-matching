@@ -109,8 +109,9 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const
 
 CMatrix &CMatrix::operator=(const CMatrix &m)
 {
-    // FAKEMATCH: memmove reproduces how the copy is scheduled when inlined (the copy constructor); the original was
-    // more likely CopyOnlyMatrix(m) or a memcpy in another shape
+    // memmove, not CopyOnlyMatrix or memcpy (#204): the copy is one statement here (line 176, column 2) with no
+    // inlined CopyOnlyMatrix record, and only memmove's lowering chains every store after every load (all four
+    // vld1s come first, here and in the copy constructor; memcpy's stores interleave with them)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -118,7 +119,7 @@ CMatrix &CMatrix::operator=(const CMatrix &m)
 
 CMatrix &CMatrix::operator=(const CMatrixSerialize &m)
 {
-    // FAKEMATCH: as operator=(const CMatrix &)
+    // memmove, as in operator=(const CMatrix &)
     memmove(this, &m, 64);
     UpdateRW();
     return *this;
@@ -389,50 +390,54 @@ void CMatrix::RotateZ(float a)
 
 void CMatrix::Rotate(float ax, float ay, float az)
 {
-    // this * the rotation SetRotate(ax, ay, az) builds.
-    // FAKEMATCH: the statement order was found with tools/permuter.py; it decides the order of the operands (see
-    // docs/headers.md), not the result. The original was surely written in a natural order with another shape.
-    float sX = CMaths::Sin(ax);
-    float cX = CMaths::Cos(ax);
-    float cY = CMaths::Cos(ay);
-    float sY = CMaths::Sin(ay);
-    float cZ = CMaths::Cos(az);
-    float sZ = CMaths::Sin(az);
-    float y3 = sX;
-    float rx = xx;
-    float z3 = cX * cY;
-    float x3 = -(cX * sY);
-    float ry = yx;
-    float sXsZ = sX * sZ;
-    float rz = zx;
-    float ux = xz;
-    float fx = xy;
-    float uy = yz;
-    float y2 = cX * cZ;
-    float px = tx;
-    float sXcZ = sX * cZ;
-    float uz = zz;
-    float py = ty;
-    float fy = yy;
-    float fz = zy;
-    float pz = tz;
-    float x1 = cY * cZ - sY * sXsZ;
-    float z1 = sY * cZ + cY * sXsZ;
-    float x2 = cY * sZ + sY * sXcZ;
-    float y1 = -(cX * sZ);
-    float z2 = sY * sZ - cY * sXcZ;
-    xx = x1 * rx + y1 * ry + z1 * rz;
-    yx = x2 * rx + y2 * ry + z2 * rz;
-    zx = x3 * rx + y3 * ry + z3 * rz;
-    xy = x1 * fx + y1 * fy + z1 * fz;
-    yy = x2 * fx + y2 * fy + z2 * fz;
-    zy = x3 * fx + y3 * fy + z3 * fz;
-    xz = x1 * ux + y1 * uy + z1 * uz;
-    yz = x2 * ux + y2 * uy + z2 * uz;
-    zz = x3 * ux + y3 * uy + z3 * uz;
-    tx = x1 * px + y1 * py + z1 * pz;
-    ty = x2 * px + y2 * py + z2 * pz;
-    tz = x3 * px + y3 * py + z3 * pz;
+    // The DWARF's locals: the rotation in mat, the product in tmp, then stored
+    float cax = CMaths::Cos(ax);
+    float sax = CMaths::Sin(ax);
+    float cay = CMaths::Cos(ay);
+    float say = CMaths::Sin(ay);
+    float caz = CMaths::Cos(az);
+    float saz = CMaths::Sin(az);
+
+    float saz_x_sax = saz * sax;
+    float caz_x_sax = caz * sax;
+
+    float mat[9];
+    mat[0] = cay * caz - saz_x_sax * say;
+    mat[1] = cay * saz + caz_x_sax * say;
+    mat[2] = -say * cax;
+    mat[3] = -saz * cax;
+    mat[4] = cax * caz;
+    mat[5] = sax;
+    mat[6] = say * caz + saz_x_sax * cay;
+    mat[7] = say * saz - caz_x_sax * cay;
+    mat[8] = cax * cay;
+
+    float tmp[12];
+    tmp[0] = mat[0] * xx + mat[3] * yx + mat[6] * zx;
+    tmp[1] = mat[1] * xx + mat[4] * yx + mat[7] * zx;
+    tmp[2] = mat[2] * xx + mat[5] * yx + mat[8] * zx;
+    tmp[3] = mat[0] * xy + mat[3] * yy + mat[6] * zy;
+    tmp[4] = mat[1] * xy + mat[4] * yy + mat[7] * zy;
+    tmp[5] = mat[2] * xy + mat[5] * yy + mat[8] * zy;
+    tmp[6] = mat[0] * xz + mat[3] * yz + mat[6] * zz;
+    tmp[7] = mat[1] * xz + mat[4] * yz + mat[7] * zz;
+    tmp[8] = mat[2] * xz + mat[5] * yz + mat[8] * zz;
+    tmp[9] = mat[0] * tx + mat[3] * ty + mat[6] * tz;
+    tmp[10] = mat[1] * tx + mat[4] * ty + mat[7] * tz;
+    tmp[11] = mat[2] * tx + mat[5] * ty + mat[8] * tz;
+
+    xx = tmp[0];
+    yx = tmp[1];
+    zx = tmp[2];
+    xy = tmp[3];
+    yy = tmp[4];
+    zy = tmp[5];
+    xz = tmp[6];
+    yz = tmp[7];
+    zz = tmp[8];
+    tx = tmp[9];
+    ty = tmp[10];
+    tz = tmp[11];
 }
 
 void CMatrix::Reorthogonalise()

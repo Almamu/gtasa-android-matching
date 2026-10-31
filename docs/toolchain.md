@@ -22,8 +22,9 @@ both are based on). An earlier version of these docs wrongly named r16b for that
 
 ### The Windows host
 
-The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`); we use the Linux-hosted one from the
-same release. Same LLVM revision, but not the same build: the Linux `clang` is linked against libc++ and glibc, the
+The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`), and so is ours: `tools/cc.sh` runs
+its `clang.exe` under wine (below). The Linux-hosted one from the same release (`ndk-clang`) has the same LLVM
+revision, but not the same build: the Linux `clang` is linked against libc++ and glibc, the
 Windows `clang.exe` was built by mingw-w64 GCC 4.8.3 (libstdc++ inside the executable) and imports `msvcrt.dll`'s
 `qsort`. **Measured** (2026-10-31, `experiments/wine-clang/`: `clang.exe` under wine with `tools/cc.sh`'s flags, on
 all 627 units with a source): 625 units build identical with both (every allocated section and relocation),
@@ -43,10 +44,41 @@ differ, both through **use-list order** (which unstable sort a pass's equal elem
   libc++'s and libstdc++'s unstable sorts leave equal elements in different orders. That sort is inlined into each
   `clang` binary, so no preload can emulate it.
 
-So a function stuck on a use-list order (a `nonnull` on some calls but not others, uses rewritten in another order,
-tails merged differently) may be the host: compile it with `experiments/wine-clang/wcc.sh` before reshaping the
-source. Neither `clang.exe` under wine nor the `qsort` preload is in `tools/cc.sh` (a decision for the maintainer:
-`clang.exe` is deterministic, ~2.5 times slower, and needs wine and the Windows NDK's `clang.exe`). The switch
+**So the build compiles with `clang.exe` under wine** (user decision, 2026-10-31; before, it used `ndk-clang` and
+these measurements were made with `experiments/wine-clang/`). The `qsort` preload was the other candidate; it was
+dropped because it covers only `qsort` (not `std::sort`, inlined into each binary) and is a reimplementation from
+memory of the CRT's sort, where `clang.exe` is the original's own program. How it runs:
+
+- `tools/fetch-thirdparty.sh` fetches `clang.exe`, the `libwinpthread-1.dll` next to it and its builtin headers
+  (`lib64/clang/5.0.300080/include`, the same files as the Linux NDK's) from the official
+  `android-ndk-r15c-windows-x86_64.zip` with HTTP range reads (`tools/zipmember.py --tree`; ~60 MB of the 850 MB
+  archive), each file checked against `thirdparty/ndk-r15c-windows/llvm.sha256`, into
+  `build/thirdparty/ndk-r15c-windows/llvm/` in the NDK's layout, so `clang.exe` finds its `-resource-dir` itself.
+  Nothing else of the Windows NDK is used: the sysroot and libc++ headers are the Linux NDK's
+  (`$ANDROID_NDK_HOME`), read through wine's `Z:` drive. `clang.exe` compiles C++ too (`-x c++`; `clang++.exe` is
+  the same program under another name).
+- `wine` (`wine64Packages.minimal`, wine 11.0, pinned by the Nix shells: `devenv.nix`, `nix/ci-shell.nix`) runs it.
+  `tools/cc.sh` keeps the build's own prefix in `build/wine` (made by the first compile: `wineboot`, without Mono,
+  Gecko or a window, serialised with `flock`), with `WINEDEBUG=-all`. The `-MF` dependency file and the object go
+  to a short temporary directory first: `clang.exe` can't write a path longer than Windows' 260-character
+  `MAX_PATH` (`unable to open output file ...: 'Invalid argument'`).
+- Deterministic: three runs gave identical objects, and objects compiled inside `tools/verify-pr.sh`'s bubblewrap
+  sandbox (another prefix, another `/tmp`) are byte-identical to ones compiled outside. Wine's `msvcrt.dll` is
+  Wine's own implementation, not Microsoft's; that its `qsort` orders equal elements as the original's host did is
+  shown only by `UpdateWheelMatrix` matching (**unconfirmed** in general; a wine update could in principle change
+  it, which is why the shells pin wine).
+- Cost (32 threads): a full `make compile` (628 objects) takes 33 s instead of 7 s; one unit 1.5 s instead of 0.9 s
+  for `Automobile.cpp`, 0.2–0.4 s instead of 0.04 s for a small one (wine's start-up). Wine only runs where Unix
+  sockets are allowed (`wineserver`): Claude Code's Bash sandbox blocks them with seccomp (`wineserver: socket:
+  Operation not permitted`, or "Bad system call"), so builds run outside it; bubblewrap without a seccomp filter (as
+  `tools/verify-pr.sh` uses it) is fine.
+- `GTASA_CLANG=linux tools/cc.sh ...` (or `GTASA_CLANG=linux make`, after touching what should rebuild) uses the
+  Linux `ndk-clang`/`ndk-clang++` instead: faster and without wine, for experiments and to tell a host difference
+  from a source one. `Automobile.cpp` gets 130 of its 133 functions with it, so with that unit in `src/` the library
+  isn't identical.
+
+A function stuck on a use-list order (a `nonnull` on some calls but not others, uses rewritten in another order,
+tails merged differently) is now compiled by the original's compiler, so look in the source first. The switch
 case-order FAKEMATCHes are not host differences: eight of them, put back in line order, built the same with and
 without the preload (`ProcessCommands300To399`, `StoreShadowToBeRendered`, `ProcessMenuOptions`,
 `ProcessFileActions`, `IsItTimeForNewcam`, `RpGeometry2dEffectStreamRead`, `CPhoneInfo::Update`, `ProcessEvents`).
@@ -56,6 +88,14 @@ Their cause is in the source: empty case labels that SimplifyCFG removes
 Nor are the FAKEMATCHed declaration orders: none of the seven tested (#532, #706, #802, #804, #809,
 #812, #814) matched with the DWARF's order and the preload. Those come from mem2reg's processing order, which is
 deterministic ([symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md)).
+
+Store order is deterministic too (LLVM 5's source, checked with test functions on 2026-10-31): the DAG combiner
+re-chains a run of stores to one base past each other (`findBetterNeighborChains`), the first store of the run keeps
+its chain, and the bottom-up scheduler then emits a run of equal-priority stores with its first two swapped (and
+again every 19 stores, where `GatherAllAliases` gives up after 18 nodes); MemCpyOpt makes a `memset` of 4 or more
+same-byte stores, placed after the last one it scanned and with the second one's line
+([symptoms/store-order-from-unchained-stores.md](symptoms/store-order-from-unchained-stores.md),
+`tools/storeruns.py`). It's the "two stores to different members often come out in the reverse order" rule.
 
 ## The PC version's compiler (phase 2)
 
@@ -78,7 +118,8 @@ Managed with [devenv](https://devenv.sh) (`devenv.nix`, `devenv.yaml`), loaded b
 
 | Tool | Purpose |
 |---|---|
-| `ndk-clang`, `ndk-clang++` | Original compiler, NDK r15c. Prefixed so it doesn't shadow the host LLVM |
+| `ndk-clang`, `ndk-clang++` | The Linux build of the original compiler, NDK r15c (`GTASA_CLANG=linux`). Prefixed so it doesn't shadow the host LLVM |
+| `wine` (11.0), `flock` | Run the Windows NDK's `clang.exe`, the compiler `tools/cc.sh` uses ([the Windows host](#the-windows-host)) |
 | `arm-linux-androideabi-*`, `aarch64-linux-android-*` | NDK GCC 4.9 binutils, on `PATH` |
 | `$ANDROID_NDK_HOME`, `$ANDROID_NDK_ROOT` | NDK root |
 | LLVM 21 (`llvm-dwarfdump`, `llvm-objdump`, `llvm-readelf`, ...) | Inspecting ARM/AArch64 ELF and DWARF |
@@ -159,7 +200,9 @@ ndk-clang++ -target armv7-none-linux-androideabi \
 
 Drop `-ffinite-math-only` for third-party libraries, and use `ndk-clang` for C files.
 
-`tools/cc.sh` wraps all of this: `tools/cc.sh [--lib] [--c|--c++] <source> <output.o>`.
+`tools/cc.sh` wraps all of this: `tools/cc.sh [--lib] [--c|--c++] <source> <output.o>`. It runs the same command line
+with the Windows NDK's `clang.exe` under wine instead of `ndk-clang++` ([the Windows host](#the-windows-host)), or with
+`ndk-clang`/`ndk-clang++` when `GTASA_CLANG=linux`.
 
 ## Checking a match
 

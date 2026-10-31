@@ -243,14 +243,17 @@ class Printer:
             self.out.append(f"{'':6}{'  ' * depth}}}")
 
     def plain(self, c, depth):
-        """A scope with no abstract DIE: the concrete tree names everything itself."""
+        """A scope with no abstract DIE: the concrete tree names everything itself. Its blocks and inlined calls
+        go in address order: the DWARF lists a scope's inlined calls after its blocks (an inlined call at the
+        top of a function comes after the block that holds the rest of it)."""
         vs = [v for v in c.children if v.tag in VARS]
         locs = [v for v in vs if v.tag == "variable"]
         self.variables(vs, depth, {v.off: (v, locs.index(v) + 1 if v in locs else None) for v in vs})
-        for ch in c.children:
+        scopes = [ch for ch in c.children if ch.tag in ("inlined_subroutine", "lexical_block")]
+        for ch in sorted(scopes, key=lambda ch: 1 << 40 if self.low(ch) is None else self.low(ch)):
             if ch.tag == "inlined_subroutine":
                 self.inlined(ch, depth)
-            elif ch.tag == "lexical_block":
+            else:
                 self.block(ch, depth)
 
     def block_origin(self, c):
