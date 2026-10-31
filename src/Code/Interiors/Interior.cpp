@@ -175,15 +175,12 @@ bool8 Interior_c::IsPtInside(RwV3d *pos, float widthBias, float depthBias, float
     RwV3d vec;
     RwV3dSub(&vec, pos, &m_mat.pos);
 
-    float dotWidth = RwV3dDotProduct(&vec, &m_mat.right);
-    // FAKEMATCH: the original's DWARF has no inlined DotProduct here (RwV3dDotProduct, like the other two, leaves
-    // the sum's operands swapped: instcombine sinks this one into the depth check's block)
-    float dotDepth = DotProduct(*(CVector *)&vec, *(CVector *)&m_mat.up);
-    float dotHeight = RwV3dDotProduct(&vec, &m_mat.at);
+    float dotWidth = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.right));
+    float dotDepth = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.up));
+    float dotHeight = CMaths::Abs(RwV3dDotProduct(&vec, &m_mat.at));
 
-    if (CMaths::Abs(dotWidth) <= m_box->m_width * 0.5f + widthBias &&
-        CMaths::Abs(dotDepth) <= m_box->m_depth * 0.5f + depthBias &&
-        CMaths::Abs(dotHeight) <= m_box->m_height * 0.5f + heightBias)
+    if (dotWidth <= m_box->m_width * 0.5f + widthBias && dotDepth <= m_box->m_depth * 0.5f + depthBias &&
+        dotHeight <= m_box->m_height * 0.5f + heightBias)
         return true;
 
     return false;
@@ -919,28 +916,25 @@ void Interior_c::SetTilesStatus(int32 x, int32 y, int32 w, int32 d, int32 status
             }
             else
             {
-                // FAKEMATCH: the DWARF has no such local; it makes the three status stores one block, as in the
-                // original (if/else and switch forms store in each branch, continue-based forms reorder the tests)
-                bool8 bSet = false;
                 if (force)
                 {
                     if (m_tiles[x + i][y + j] != 5 && m_tiles[x + i][y + j] != 7 && m_tiles[x + i][y + j] != 8)
-                        bSet = true;
+                        m_tiles[x + i][y + j] = status;
                 }
                 else
                 {
-                    if (m_tiles[x + i][y + j] == 0)
-                        bSet = true;
-                    else if (m_tiles[x + i][y + j] == 3)
+                    // The == 3 test comes first: the switch SimplifyCFG makes of the two tile tests keeps the first
+                    // one's line, which the original's line table has two lines above `status == 4`
+                    if (m_tiles[x + i][y + j] == 3)
                     {
                         if (status == 4)
-                            bSet = true;
+                            m_tiles[x + i][y + j] = status;
                         else if (status == 3)
                             return;
                     }
+                    else if (m_tiles[x + i][y + j] == 0)
+                        m_tiles[x + i][y + j] = status;
                 }
-                if (bSet)
-                    m_tiles[x + i][y + j] = status;
             }
         }
     }
