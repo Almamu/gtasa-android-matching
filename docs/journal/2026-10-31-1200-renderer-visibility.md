@@ -1,6 +1,6 @@
 # 2026-10-31: Renderer.cpp's visibility functions from the line table (#132)
 
-**Done:** `wip/Code/Core/Renderer.cpp` went from 43 to 47 of 50 matching functions. Three of the four were logic
+**Done:** `wip/Code/Core/Renderer.cpp` went from 43 to 48 of 50 matching functions. Most were logic
 slips in the draft, found by reading the original's branch targets and line-table columns:
 
 | Function | What fixed it |
@@ -10,8 +10,9 @@ slips in the draft, found by reading the original's branch targets and line-tabl
 | `SetupBigBuildingVisibility` | Two slips: out of the time range, `otherModel == -1 || GetModelInfo(otherModel)->GetRwObject()` deletes the object (the draft set `doStream = false` for -1), and an entity whose LOD child was rendered returns `ENTITY_STREAM_MODEL` whether or not it had to create its object |
 | `SetupEntityVisibility` | Three slips: `else if (bDontStream)` (column 10 at one tab: chained to the model-type tests, so time models skip it), the first-person store for anything that isn't a boat (`!= VEHICLE_TYPE_BOAT`), and `!IsInCurrentArea() && GetIsTypeVehicle()` (no `!`). Also `!ms_bRenderTunnels && bTunnel` by its columns and the DWARF's `pCam`/`lastCam` scopes |
 
-`ProcessLodRenderLists` was rewritten from the DWARF's locals and the line table (668 bytes against 728, the draft
-had 680); `SetupMapEntityVisibility`'s first comment now records what the listing says its control flow is.
+| `ProcessLodRenderLists` | Rewritten from the DWARF's locals (`pDoRenderList`, `pEntity`, `pLod`, `bAction`) and the line table (`while` loops with `pDoRenderList++` at the end of each body, nested `if (pEntity)`). The do/while's action path ends in `pDoRenderList++; continue;` with the LOD code after it, not in an `else` (lines 2844-2846 are at the `if`'s depth): that gives the original's `orr` exit test |
+
+`SetupMapEntityVisibility`'s first comment now records what the listing says its control flow is.
 
 **Learned:**
 
@@ -24,5 +25,5 @@ had 680); `SetupMapEntityVisibility`'s first comment now records what the listin
   them for codegen-only experiments.
 
 **Next:** `SetupMapEntityVisibility` from its first comment's notes (the flag in r10 looks like a jump-threaded
-condition, there's no DWARF local for it); `ScanSectorList` (+112 bytes); `ProcessLodRenderLists`'s do/while exit
-test.
+condition, there's no DWARF local for it; at the 1605 test it equals `pRwObject != NULL`, and line 1639's columns fit
+`if(pRwObject && dist - ...`); `ScanSectorList` (+112 bytes).

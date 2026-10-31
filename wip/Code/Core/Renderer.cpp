@@ -1,4 +1,4 @@
-// Doesn't match yet: 47 of 50 functions match (with the static initializer). Left:
+// Doesn't match yet: 48 of 50 functions match (with the static initializer). Left:
 // - SetupMapEntityVisibility: 772 against 856 bytes, the draft's control flow is wrong. From the line table and
 //   registers: pRwObject is pModelInfo->GetRwObject() (BaseModelInfo.h inline at line 1498), not the entity's;
 //   lodDistUnscaled (line 1519) is the CMaths::Min of the unscaled LOD distance and lodDist, and line 1520 tests and
@@ -9,10 +9,6 @@
 //   path and 0 otherwise, and line 1639 tests `(dist - fadeDist < lodDist) & flag`; line 1605 returns
 //   ENTITY_INVISIBLE when flag bit 0x80000 of the entity is set. Not finished.
 // - ScanSectorList: 1292 against 1180 bytes; control flow still differs (decoded from the listing, not finished).
-// - ProcessLodRenderLists: 668 against 728 bytes. Written from the DWARF (pDoRenderList, pEntity, pLod, bAction;
-//   pModelInfo block locals) and the line table (while loops, `pDoRenderList++` at the end of each body, nested
-//   ifs). The do/while(bAction) loop still differs: the original's exit test is one `orr` of "list empty" and
-//   "no action" (r8 is !bAction), and it reloads ms_pLodRenderList only after the int8 stores and RequestModel.
 #include "Renderer.h"
 #include "Camera.h"
 #include "Clock.h"
@@ -1538,24 +1534,24 @@ void CRenderer::ProcessLodRenderLists()
                     pEntity->ResetLodRenderedCounter();
                     bAction = true;
                     pDoRenderList->pEntity = NULL;
+                    pDoRenderList++;
+                    continue;
                 }
-                else
+
+                pLod = pEntity->GetLod();
+                if (pLod)
                 {
-                    pLod = pEntity->GetLod();
-                    if (pLod)
+                    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+                    if (pModelInfo->GetAlpha() < 255 && pLod->CanLodChildRender() &&
+                        pLod->m_nFlags.bDisplayedSuperLowLOD)
+                        pLod->ResetLodRenderedCounter();
+                    if (pEntity->GetRwObject() == NULL)
                     {
-                        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-                        if (pModelInfo->GetAlpha() < 255 && pLod->CanLodChildRender() &&
-                            pLod->m_nFlags.bDisplayedSuperLowLOD)
-                            pLod->ResetLodRenderedCounter();
-                        if (pEntity->GetRwObject() == NULL)
-                        {
-                            if (pLod->m_nFlags.bDisplayedSuperLowLOD)
-                                pLod->SetLodChildCannotRender();
-                            pDoRenderList->pEntity = NULL;
-                            pEntity->ResetLodRenderedCounter();
-                            CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
-                        }
+                        if (pLod->m_nFlags.bDisplayedSuperLowLOD)
+                            pLod->SetLodChildCannotRender();
+                        pDoRenderList->pEntity = NULL;
+                        pEntity->ResetLodRenderedCounter();
+                        CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
                     }
                 }
             }
