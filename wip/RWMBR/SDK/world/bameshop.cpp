@@ -1,25 +1,42 @@
-// Work in progress: every function is drafted; 11 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 12 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
 // RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
-// _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate). Left:
+// _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip). Left:
 // - Drafts from the code, structure only: TriStripMeshGenerate (ours 3228 bytes, the original 3184; its inlined
-//   TriStripStripTris start-edge choice and attempt loop are approximations), BuildMeshGenerateExhaustiveTriStrip
-//   (2560 against 2668), _rpTriStripMeshCreateOutput (1690 against 1834: the joining state machine is read from the
-//   line table; the gotos between its passes aren't reproduced), RpTriStripMeshTunnel (1536 against 1496, with the
-//   tunnel helpers inlined), RpTriStripMeshQuick (1148 against 1172: block layout of the main loop).
+//   TriStripStripTris start-edge choice and attempt loop are approximations; tools/dwcmp.py lists the DWARF's
+//   numAllocatedOutMeshes, bytes and indexSize locals and TriStripStripTris' cacheOffset, revBuildStrip, source and
+//   testResult as missing), BuildMeshGenerateExhaustiveTriStrip (2560 against 2668, the same missing locals),
+//   _rpTriStripMeshCreateOutput (1690 against 1834: the joining state machine is read from the line table; the gotos
+//   between its passes aren't reproduced), RpTriStripMeshTunnel (1536 against 1496, with the tunnel helpers
+//   inlined), RpTriStripMeshQuick (1148 against 1172: block layout of the main loop).
 // - RpBuildMeshGenerateTriStrip (600 against 616): our compiler turns the two material loops into nested "same
 //   material run" loops, the original keeps one flat loop; `i + 1 < numTriangles`, while forms and statement
 //   orders didn't change it.
+// - TriStripFollow (600 against 596): the line table has no TRIFREE ternaries. The original tests
+//   `currentAttempt <= 3` once in an if/else on lines 874 (picking bestTri: tri1 then tri2, used2 or used, with a
+//   break when neither is free), 940 (nextIsLast) and 979 (otherIsLast), and `addedTris++` is on line 906, before
+//   TriStripMarkTriUsed (909). The columns of 942/947/981/986 put a macro (one column for both free tests) in the
+//   second operand of `!nextEdge || ...`. Written that way (bestTri = NULL, `if (!bestTri) break;`) it grows to
+//   614 bytes, so the draft keeps the TRIFREE form for now.
+// - TriStripJoin (612 against 616): the line table puts rows of lines 1891-1892 inside the first search loop
+//   (line 1790) and rows of 1817-1863 between the searches, so the search loops are shaped differently from the
+//   draft's three while loops; not followed up yet.
 // - Register allocation, structure as in the line tables: _rpTriStripMeshCreate (632 against 640; the edge search
-//   keeps testEdge in r6, the original r8), _rpTriStripGetStrip (532 against 536; which index pointers are loaded
-//   first), TriStripFollow (600 against 596), TriStripJoin (612 against 616; the original doesn't recheck stripPtr
-//   before the second search), RpTriStripDefaultCost (530 against 536, the fan test).
+//   keeps testEdge in r6, the original r8 and keeps i spilled across the j loop; the condition's operands are written
+//   as the columns of lines 3005-3007 have them), RpTriStripDefaultCost (530 against 536: the while loop is at the
+//   function's top level, line 3987, after the nested ifs that set next2 and next3, as written now; what's left is
+//   the allocation in the inlined _rpTriStripPolygonSharedVertex4, where the original keeps i on the stack).
 // - Same size, register allocation only: RpBuildMeshGenerateTrivialTriStrip (the triangle pointer and the counter
-//   swap registers; tools/permuter.py over the loop body finds nothing; its declarations are already on the
-//   DWARF's lines, one per line).
+//   swap registers). The loop is `while (--numStrips >= 0)`: the original's IV start has the `--`'s column (12).
+//   Neither the phi order nor the use-list order of the triangle pointer's phi or of numTriangles (IR surgery,
+//   every permutation) changes the allocation.
+// - The single-exit vertex helpers: _rpTriStripPolygonSharedVertex2/3 and OtherSharedVertex2 jump to one return
+//   (`goto found`) and OtherVertex breaks out of its loop: the original loads the returned vertIndex[i] again at a
+//   single return point (one load after the phi of the addresses in _rpTriStripGetStrip), which an early `return`
+//   inside the loops doesn't give (the found load is the compare's); a break-and-test form doesn't match either.
 // - SortPolygonsInTriListMesh matches with maxVertex declared before i on line 335 (`maxVertex, i, numTriangles`,
 //   `maxVertex, numTriangles, i` and `numTriangles, maxVertex, i` all match; nothing tells them apart).
-//   TriStripJoin's declarations follow the DWARF's lines now (`i, j` first, line 1734), which changed nothing.
+//   TriStripJoin's declarations follow the DWARF's lines (`i, j` first, line 1734), which changed nothing.
 // - _rpTriListMeshGenerate matches but for SortPolygons' pc-relative address in its literal pool, and the b.w
 //   wrappers (Preprocess, DefaultIgnoreWinding, ...) only for their branch offsets: both follow the layout.
 #include "bameshop.h"
@@ -1161,13 +1178,14 @@ static RxVertexIndex _rpTriStripPolygonSharedVertex3(RpTriStripPolygon *polygon1
                 {
                     if (polygon1->vertIndex[i] == polygon3->vertIndex[k])
                     {
-                        return polygon1->vertIndex[i];
+                        goto found;
                     }
                 }
             }
         }
     }
 
+found:
     return polygon1->vertIndex[i];
 }
 
@@ -1181,11 +1199,12 @@ static RxVertexIndex _rpTriStripPolygonSharedVertex2(RpTriStripPolygon *polygon1
         {
             if (polygon1->vertIndex[i] == polygon2->vertIndex[j])
             {
-                return polygon1->vertIndex[i];
+                goto found;
             }
         }
     }
 
+found:
     return polygon1->vertIndex[i];
 }
 
@@ -1202,12 +1221,13 @@ static RxVertexIndex _rpTriStripPolygonOtherSharedVertex2(RpTriStripPolygon *pol
             {
                 if (polygon1->vertIndex[i] == polygon2->vertIndex[j])
                 {
-                    return polygon1->vertIndex[i];
+                    goto found;
                 }
             }
         }
     }
 
+found:
     return polygon1->vertIndex[i];
 }
 
@@ -1220,7 +1240,7 @@ static RxVertexIndex _rpTriStripPolygonOtherVertex(RpTriStripPolygon *polygon, R
     {
         if (polygon->vertIndex[i] != index1 && polygon->vertIndex[i] != index2)
         {
-            return polygon->vertIndex[i];
+            break;
         }
     }
 
@@ -1641,8 +1661,8 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
                 while (curr != end)
                 {
                     testEdge = rwLLLinkGetData(curr, _rpTriStripEdge, inVertexLink)->edge;
-                    if (index2 == testEdge->vert2 && !testEdge->poly2 &&
-                        _rpTriStripPolygonSharedVertices(poly, testEdge->poly1) == 2)
+                    if (index2 == testEdge->vert2 && NULL == testEdge->poly2 &&
+                        2 == _rpTriStripPolygonSharedVertices(poly, testEdge->poly1))
                     {
                         break;
                     }
@@ -1687,30 +1707,29 @@ static void _rpTriStripGetStrip(RwLLLink *link, RpTriStripPolygon **polygon1, Rp
 {
     *polygon1 = rwLLLinkGetData(link, RpTriStripPolygon, inEndLink);
     *polygon2 = RpTriStripPolygonFollowStrip(*polygon1, NULL);
-    if (*polygon2)
-    {
-        *polygon3 = RpTriStripPolygonFollowStrip(*polygon2, *polygon1);
-    }
-    else
+    if (!*polygon2)
     {
         *index1 = (*polygon1)->vertIndex[0];
         *index2 = (*polygon1)->vertIndex[1];
         *index3 = (*polygon1)->vertIndex[2];
         *polygon3 = NULL;
-        return;
-    }
-
-    if (!*polygon3)
-    {
-        *index3 = _rpTriStripPolygonSharedVertex2(*polygon1, *polygon2);
     }
     else
     {
-        *index3 = _rpTriStripPolygonSharedVertex3(*polygon1, *polygon2, *polygon3);
-    }
+        *polygon3 = RpTriStripPolygonFollowStrip(*polygon2, *polygon1);
+        if (!*polygon3)
+        {
+            *index3 = _rpTriStripPolygonSharedVertex2(*polygon1, *polygon2);
+        }
+        else
+        {
+            *index3 = _rpTriStripPolygonSharedVertex3(*polygon1, *polygon2, *polygon3);
+        }
 
-    *index2 = _rpTriStripPolygonOtherSharedVertex2(*polygon1, *polygon2, *index3);
-    *index1 = _rpTriStripPolygonOtherVertex(*polygon1, *index2, *index3);
+        *index2 = _rpTriStripPolygonOtherSharedVertex2(*polygon1, *polygon2, *index3);
+
+        *index1 = _rpTriStripPolygonOtherVertex(*polygon1, *index2, *index3);
+    }
 }
 
 static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh, RpTriStripData *data)
@@ -1955,7 +1974,7 @@ RpMeshHeader *RpBuildMeshGenerateTrivialTriStrip(RpBuildMesh *buildMesh, void *d
 
     FillStripEl = (RpMesh *)(result + 1);
     FillStripInds = (RxVertexIndex *)(FillStripEl + numStrips);
-    while (numStrips-- > 0)
+    while (--numStrips >= 0)
     {
         FillStripEl->indices = FillStripInds;
         FillStripEl->numIndices = 3;
@@ -2367,29 +2386,39 @@ RwUInt32 RpTriStripDefaultCost(RpTriStripPolygon *startPolygon, RwUInt32 testFra
         {
             next2->testFrame = testFrame;
             next3 = RpTriStripPolygonFollowStrip(next2, next);
-            while (next3)
-            {
-                next3->testFrame = testFrame;
-                if (_rpTriStripPolygonSharedVertex4(polygon, next, next2, next3))
-                {
-                    cost += 10000;
-                    afterFan = 1;
-                }
-                else if (afterFan)
-                {
-                    afterFan++;
-                }
-                else
-                {
-                    beforeFan++;
-                }
-
-                polygon = next;
-                next = next2;
-                next2 = next3;
-                next3 = RpTriStripPolygonFollowStrip(next2, next);
-            }
         }
+        else
+        {
+            next3 = NULL;
+        }
+    }
+    else
+    {
+        next2 = NULL;
+        next3 = NULL;
+    }
+
+    while (next3)
+    {
+        next3->testFrame = testFrame;
+        if (_rpTriStripPolygonSharedVertex4(polygon, next, next2, next3))
+        {
+            cost += 10000;
+            afterFan = 1;
+        }
+        else if (afterFan)
+        {
+            afterFan++;
+        }
+        else
+        {
+            beforeFan++;
+        }
+
+        polygon = next;
+        next = next2;
+        next2 = next3;
+        next3 = RpTriStripPolygonFollowStrip(next2, next);
     }
 
     return cost + RwMin(afterFan, beforeFan);
