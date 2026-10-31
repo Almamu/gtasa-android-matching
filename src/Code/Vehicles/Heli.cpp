@@ -1,11 +1,3 @@
-// Doesn't match yet. Of the 38 functions, 37 match:
-// - UpdateHelis is 40 bytes longer. The model test is two inlined HasModelLoaded calls (lines 1163/1164) picked by
-//   bCreateNewsHeli, and the chained height assignment stores m_LowestFlightHeight outside (its `=` at column 37);
-//   both now as the original. Left: the original keeps ReqNumHelis in r9 and zeroes it in place (ours copies it
-//   first), lays out the GenerateHeli slot tests differently (pHelis[1]'s store falls through to the shared
-//   RegisterReference), and vectorises the y/z part of the distance to the player (NEON vsub d16) in the removal
-//   check. The DWARF has CVector::Magnitude calling MagnitudeSqr (vector.h:28); writing Magnitude that way in
-//   src/Code/Maths/Vector.h didn't bring the vectorisation either (unconfirmed what does).
 #include "Heli.h"
 #include "WaterLevel.h"
 #include "../Animation/AnimManager.h"
@@ -872,6 +864,15 @@ void CHeli::UpdateHelis()
             {
                 pHelis[1] = pNewHeli;
                 pHelis[1]->RegisterReference((CEntity **)&pHelis[1]);
+            }
+            // FAKEMATCH: an empty loop. The original's reload of pHelis[0] before the removal loop (both slots full,
+            // or after RegisterReference) has no line-table row: GVN's load PRE inserted it (GVN gives it no DebugLoc,
+            // JumpThreading's PRE copies the load's line). GVN does that only with one unavailable predecessor, a
+            // block joining the three paths here; LoopDeletion leaves a deleted loop's preheader as that block until
+            // GVN. Some loop that left no code was here (lines 1184-1193 have no rows); its counter, bound and body
+            // are unknown.
+            for (Int32 C = 0; C < 2; C++)
+            {
             }
         }
     }
