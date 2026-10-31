@@ -1,17 +1,21 @@
-// Not matching yet (chunk #90): all 93 functions are drafted and 82 match. Not matching (11):
+// Not matching yet (chunk #90): all 93 functions are drafted and 84 match. Not matching (9):
 //   AddInteriorLink (360/112): our search loops are rotated and fully unrolled; the original's stay unrotated
 //     (header tests FreeLink > 5, the latch tests the load). Built with -mllvm -rotation-max-header-size=0 the
 //     shape is close (108 bytes), so something kept LoopRotate from rotating it. The line table puts every
 //     instruction of line 6443 (the loop) at column 2, which no while/for spelling tried gives: a macro?
 //   DoPathSearch (1268/1272), FindNodeClosestToCoors (1178/1182), FindNextNodeWandering (968/972): registers
-//     and scheduling.
+//     and scheduling. In DoPathSearch the original keeps pDistance in r4 so the three early exits share one
+//     `*pDistance = 100000.0f` tail (ours rematerialises the argument load in each and duplicates the tail), and
+//     its `this` spill slot sits below StartCoors' where ours is above.
 //   GeneratePedCreationCoors (1436/1428): the close-range test's three compares are merged (orr) where the
 //     original branches on each, and its rand test is `and #2; cmp #1; bhi`.
 //   Find2NodesForCarCreation (812/852), RecordNodesClosestToCoors (288/300): RecordNodesClosestToCoors (inlined
-//     into Find2Nodes) has the original's shape but other spill slots and registers; the line table says its
-//     second loop is `while (N < NoOfNodes)` (column 11) with an `if(` (column 6) and an else block.
+//     into Find2Nodes) has the original's shape but other spill slots and registers (the original spills
+//     SearchCoors' z, x, y to three separate slots and walks ClosestNodes with a post-incremented pointer); the
+//     line table says its second loop is `while (N < NoOfNodes)` (column 11) with an `if(` (column 6) and an else
+//     block, but five while/if/else spellings of it all compile to the same code as the for loop. In
+//     Find2Nodes the original keeps aNodes in memory where ours carries them in registers after unrolling.
 //   CountFloodFillGroups (366/390): the 0x80 select for the group colour isn't reproduced.
-//   SwitchRoadsOffInAreaForOneRegion (352/372), SwitchRoadsOffInArea (478/462): address hoisting.
 //   AddDynamicLinkBetween2Nodes_For1Node (614/590): rewritten from the line table (ToIndex at the end, the
 //     test on pNode->IndexAdjacentNodes); the copy loop's induction variables and the spills differ. The DWARF
 //     lists only one inlined GetRegion and no GetIndex: pNode may index Node's members directly.
@@ -254,13 +258,14 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
     {
         StartNode =
             FindNodeClosestToCoors(StartCoors, GraphType, CutoffDistForNodeSearch, false, false, false, bBoat, false);
-        if (StartNode.IsEmpty())
-        {
-            *pNumNodesGiven = 0;
-            if (pDistance)
-                *pDistance = 100000.0f;
-            return;
-        }
+    }
+
+    if (StartNode.IsEmpty())
+    {
+        *pNumNodesGiven = 0;
+        if (pDistance)
+            *pDistance = 100000.0f;
+        return;
     }
 
     if (StartNode == TargetNode)
@@ -946,15 +951,15 @@ void CPathFind::RemoveNodeFromList(CPathNode *pNode)
 
 void CPathFind::AddNodeToList(CPathNode *pNode, Int32 Dist)
 {
-    Int32 HashValue = FindHashValue(Dist);
+    Int16 HashEntry = FindHashValue(Dist);
 
-    pNode->SetNext(apHashTable[HashValue]);
-    pNode->SetPrevious((CPathNode *)&apHashTable[HashValue]);
+    pNode->SetNext(apHashTable[HashEntry]);
+    pNode->SetPrevious((CPathNode *)&apHashTable[HashEntry]);
 
-    if (apHashTable[HashValue])
-        apHashTable[HashValue]->SetPrevious(pNode);
+    if (apHashTable[HashEntry])
+        apHashTable[HashEntry]->SetPrevious(pNode);
 
-    apHashTable[HashValue] = pNode;
+    apHashTable[HashEntry] = pNode;
 
     pNode->DistanceToTarget = Dist;
 
@@ -1215,10 +1220,11 @@ void CPathFind::Find2NodesForCarCreation(CVector SearchCoors, CNodeAddress *Clos
 
 bool CPathFind::These2NodesAreAdjacent(CNodeAddress Node1, CNodeAddress Node2)
 {
-    for (Int32 C = 0; C < ThePaths.FindNodePointer(Node1)->NumberAdjNodes; C++)
+    CPathNode *pNode = ThePaths.FindNodePointer(Node1);
+
+    for (Int32 Neighbour = 0; Neighbour < pNode->NumberAdjNodes; Neighbour++)
     {
-        if (ThePaths.pAdjacentNodes[Node1.GetRegion()][ThePaths.FindNodePointer(Node1)->IndexAdjacentNodes + C] ==
-            Node2)
+        if (ThePaths.pAdjacentNodes[Node1.GetRegion()][pNode->IndexAdjacentNodes + Neighbour] == Node2)
         {
             return true;
         }
@@ -1625,7 +1631,8 @@ bool CPathFind::ThisNodeWillLeadIntoADeadEnd(CPathNode *pToNode, CPathNode *pFro
 void CPathFind::SwitchRoadsOffInArea(float MinX, float MaxX, float MinY, float MaxY, float MinZ, float MaxZ,
                                      bool SwitchRoadsOff, bool bCars, bool bBackToOriginal)
 {
-    Int32 Region, C, C2;
+    Int32 Region;
+    Int32 OldSwitch, ClearSwitch;
 
     for (Region = 0; Region < 64; Region++)
     {
@@ -1633,17 +1640,19 @@ void CPathFind::SwitchRoadsOffInArea(float MinX, float MaxX, float MinY, float M
                                          bBackToOriginal);
     }
 
-    for (C = 0; C < NumNodeSwitches; C++)
+    for (OldSwitch = 0; OldSwitch < NumNodeSwitches; OldSwitch++)
     {
-        if (NodeSwitches[C].MinX >= MinX && NodeSwitches[C].MinY >= MinY && NodeSwitches[C].MinZ >= MinZ &&
-            NodeSwitches[C].MaxX <= MaxX && NodeSwitches[C].MaxY <= MaxY && NodeSwitches[C].MaxZ <= MaxZ)
+        if (NodeSwitches[OldSwitch].MinX >= MinX && NodeSwitches[OldSwitch].MinY >= MinY &&
+            NodeSwitches[OldSwitch].MinZ >= MinZ && NodeSwitches[OldSwitch].MaxX <= MaxX &&
+            NodeSwitches[OldSwitch].MaxY <= MaxY && NodeSwitches[OldSwitch].MaxZ <= MaxZ)
         {
-            for (C2 = C; C2 < NumNodeSwitches - 1; C2++)
+            for (ClearSwitch = OldSwitch; ClearSwitch < NumNodeSwitches - 1; ClearSwitch++)
             {
-                NodeSwitches[C2] = NodeSwitches[C2 + 1];
+                // (sic) indexed by OldSwitch, not ClearSwitch: the original copies the same entry every time
+                NodeSwitches[OldSwitch] = NodeSwitches[OldSwitch + 1];
             }
             NumNodeSwitches--;
-            C--;
+            OldSwitch--;
         }
     }
 
@@ -1675,57 +1684,67 @@ void CPathFind::SwitchPedRoadsOffInArea(float MinX, float MaxX, float MinY, floa
 void CPathFind::SwitchRoadsOffInAreaForOneRegion(float MinX, float MaxX, float MinY, float MaxY, float MinZ, float MaxZ,
                                                  bool SwitchRoadsOff, bool bCars, Int32 Region, bool bBackToOriginal)
 {
-    CPathNode *pNextNode1, *pNextNode2;
+    Int32 StartNode, EndNode, Node;
 
     if (pNodes[Region])
     {
-        Int32 FirstNode, LastNode;
         if (bCars)
         {
-            FirstNode = 0;
-            LastNode = NumNodesCarNodes[Region];
+            StartNode = 0;
+            EndNode = NumNodesCarNodes[Region];
         }
         else
         {
-            FirstNode = NumNodesCarNodes[Region];
-            LastNode = NumNodes[Region];
+            StartNode = NumNodesCarNodes[Region];
+            EndNode = NumNodes[Region];
         }
 
-        for (Int32 Node = FirstNode; Node < LastNode; Node++)
+        for (Node = StartNode; Node < EndNode; Node++)
         {
             CPathNode *pNode = &pNodes[Region][Node];
-            CVector Coors = pNode->GetCoors();
 
-            if (Coors.x < MinX || Coors.x > MaxX)
-                continue;
-            if (Coors.y < MinY || Coors.y > MaxY)
-                continue;
-            if (Coors.z < MinZ || Coors.z > MaxZ)
-                continue;
-            if (!ThisNodeHasToBeSwitchedOff(pNode))
-                continue;
-
-            if (bBackToOriginal)
+            if (pNode->GetCoors().x >= MinX && pNode->GetCoors().x <= MaxX && pNode->GetCoors().y >= MinY &&
+                pNode->GetCoors().y <= MaxY && pNode->GetCoors().z >= MinZ && pNode->GetCoors().z <= MaxZ)
             {
-                if (pNode->SwitchedOff == pNode->SwitchedOffOriginal)
-                    continue;
-            }
-            else
-            {
-                if (pNode->SwitchedOff == SwitchRoadsOff)
-                    continue;
-            }
+                if (ThisNodeHasToBeSwitchedOff(pNode))
+                {
+                    bool bNeedsChanged = false;
 
-            SwitchOffNodeAndNeighbours(pNode, &pNextNode1, &pNextNode2, SwitchRoadsOff, bBackToOriginal);
+                    if (bBackToOriginal)
+                    {
+                        if (pNode->SwitchedOff != pNode->SwitchedOffOriginal)
+                            bNeedsChanged = true;
+                    }
+                    else
+                    {
+                        if (pNode->SwitchedOff != SwitchRoadsOff)
+                            bNeedsChanged = true;
+                    }
 
-            while (pNextNode1)
-            {
-                SwitchOffNodeAndNeighbours(pNextNode1, &pNextNode1, NULL, SwitchRoadsOff, bBackToOriginal);
-            }
+                    if (bNeedsChanged)
+                    {
+                        CPathNode *pNextNodeToBeSwitchedOff1, *pNextNodeToBeSwitchedOff2;
 
-            while (pNextNode2)
-            {
-                SwitchOffNodeAndNeighbours(pNextNode2, &pNextNode2, NULL, SwitchRoadsOff, bBackToOriginal);
+                        SwitchOffNodeAndNeighbours(pNode, &pNextNodeToBeSwitchedOff1, &pNextNodeToBeSwitchedOff2,
+                                                   SwitchRoadsOff, bBackToOriginal);
+
+                        CPathNode *pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff1;
+                        while (pNodeToBeSwitchedOff)
+                        {
+                            SwitchOffNodeAndNeighbours(pNodeToBeSwitchedOff, &pNextNodeToBeSwitchedOff1, NULL,
+                                                       SwitchRoadsOff, bBackToOriginal);
+                            pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff1;
+                        }
+
+                        pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff2;
+                        while (pNodeToBeSwitchedOff)
+                        {
+                            SwitchOffNodeAndNeighbours(pNodeToBeSwitchedOff, &pNextNodeToBeSwitchedOff2, NULL,
+                                                       SwitchRoadsOff, bBackToOriginal);
+                            pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff2;
+                        }
+                    }
+                }
             }
         }
     }
@@ -1936,30 +1955,30 @@ bool CPathFind::TestCrossesRoad(CNodeAddress Node1, CNodeAddress Node2)
 
 Int32 CPathFind::FindRegionForCoors(float X, float Y)
 {
-    Int32 RegionX = (X + 3000.0f) / 750.0f;
-    RegionX = MAX(RegionX, 0);
-    RegionX = MIN(RegionX, 7);
-    Int32 RegionY = (Y + 3000.0f) / 750.0f;
-    RegionY = MAX(RegionY, 0);
-    RegionY = MIN(RegionY, 7);
+    Int32 ResultX = (X + 3000.0f) / 750.0f;
+    ResultX = MAX(ResultX, 0);
+    ResultX = MIN(ResultX, 7);
+    Int32 ResultY = (Y + 3000.0f) / 750.0f;
+    ResultY = MAX(ResultY, 0);
+    ResultY = MIN(ResultY, 7);
 
-    return RegionX + RegionY * 8;
+    return ResultX + ResultY * 8;
 }
 
 Int32 CPathFind::FindXRegionForCoors(float X)
 {
-    Int32 RegionX = (X + 3000.0f) / 750.0f;
-    RegionX = MAX(RegionX, 0);
-    RegionX = MIN(RegionX, 7);
-    return RegionX;
+    Int32 ResultX = (X + 3000.0f) / 750.0f;
+    ResultX = MAX(ResultX, 0);
+    ResultX = MIN(ResultX, 7);
+    return ResultX;
 }
 
 Int32 CPathFind::FindYRegionForCoors(float Y)
 {
-    Int32 RegionY = (Y + 3000.0f) / 750.0f;
-    RegionY = MAX(RegionY, 0);
-    RegionY = MIN(RegionY, 7);
-    return RegionY;
+    Int32 ResultY = (Y + 3000.0f) / 750.0f;
+    ResultY = MAX(ResultY, 0);
+    ResultY = MIN(ResultY, 7);
+    return ResultY;
 }
 
 float CPathFind::FindXCoorsForRegion(Int32 Region)
