@@ -15,8 +15,9 @@
 // - HandleTapToTarget (2300 vs 2288): register and constant-register choice from the start (s16/s22...)
 // - FindWeaponLockOnTarget (1464 vs 1468): cmp r4, #0 / bne in the original where we get cbnz after the range test
 //   (the branch and the code around it are otherwise identical)
-// - MakeChangesForNewWeapon(int), ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function
-//   of this file, whose offset depends on the layout
+// - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
+//   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
+//   original's)
 #include "PlayerPed.h"
 #include <float.h>
 #include <string.h>
@@ -278,203 +279,6 @@ Bool8 CPlayerPed::CanPlayerStartMission()
         }
     }
     return false;
-}
-
-bool CPlayerPed::IsHidden() const
-{
-    if (m_nPedFlags.bInVehicle)
-        return false;
-    return GetLightingTotal() <= 0.05f;
-}
-
-void CPlayerPed::ReApplyMoveAnims()
-{
-    const AnimationId moveAnims[] = {ANIM_STD_WALK, ANIM_STD_RUN, ANIM_STD_RUNFAST, ANIM_STD_IDLE, ANIM_STD_STARTWALK};
-
-    for (int32 i = 0; i < 5; i++)
-    {
-        CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, moveAnims[i]);
-        if (pAnim)
-        {
-            CAnimBlendStaticAssociation *pNeededAnim =
-                CAnimManager::GetAnimAssociation(m_motionAnimGroup, moveAnims[i]);
-            if (pAnim->GetAnimHashKey() != pNeededAnim->GetAnimHashKey())
-            {
-                CAnimBlendAssociation *pNewAnim =
-                    CAnimManager::AddAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, moveAnims[i]);
-                pNewAnim->SetBlendDelta(pAnim->GetBlendDelta());
-                pNewAnim->SetBlendAmount(pAnim->GetBlendAmount());
-                pAnim->SetBlendDelta(-1000.0f);
-                pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
-            }
-        }
-    }
-}
-
-bool CPlayerPed::DoesPlayerWantNewWeapon(eWeaponType newWeapon, bool bInCar)
-{
-    CPad *pPad = GetPadFromPlayer();
-    int32 slot = CWeaponInfo::GetWeaponInfo(newWeapon, 1)->m_nWeaponSlot;
-    eWeaponType playersWeapon = m_WeaponSlots[slot].m_eWeaponType;
-
-    if (playersWeapon == newWeapon || playersWeapon == WEAPONTYPE_UNARMED)
-        return true;
-    if (bInCar)
-        return false;
-
-    // tests the flag twice, the second time negated (lines 1754-1756, an && on each); dead as written
-    if (GetPedIntelligence()->GetTaskJetPack() && slot == m_nCurrentWeapon &&
-        CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM &&
-        !(CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM))
-        return false;
-
-    if ((GetPedState() == PED_AIMGUN || GetPedState() == PED_ATTACK) && slot == m_nCurrentWeapon)
-        return false;
-
-    return true;
-}
-
-int nTestPlayerWeaponAccuracy = 95;
-float fTestPlayerWeaponReAimRate = 0.94f;
-
-void CPlayerPed::ProcessPlayerWeapon(CPad *pPad)
-{
-}
-
-void CPlayerPed::PickWeaponAllowedFor2Player()
-{
-    if (!m_WeaponSlots[GetPlayerData()->m_nChosenWeapon].CanBeUsedFor2Player())
-        GetPlayerData()->m_nChosenWeapon = 0;
-}
-
-void CPlayerPed::UpdateCameraWeaponModes(CPad *pPad)
-{
-    switch (GetWeapon()->m_eWeaponType)
-    {
-    case WEAPONTYPE_ROCKETLAUNCHER:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER, 0, 0);
-        break;
-    case WEAPONTYPE_ROCKETLAUNCHER_HS:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER_HS, 0, 0);
-        break;
-    case WEAPONTYPE_SNIPERRIFLE:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_SNIPER, 0, 0);
-        break;
-    case WEAPONTYPE_M4:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_M16_1STPERSON, 0, 0);
-        break;
-    case WEAPONTYPE_CAMERA:
-        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
-        break;
-    default:
-        TheCamera.ClearPlayerWeaponMode();
-        break;
-    }
-}
-
-void CPlayerPed::MakeChangesForNewWeapon(int weaponSlot)
-{
-    if (weaponSlot != -1)
-        MakeChangesForNewWeapon(m_WeaponSlots[weaponSlot].m_eWeaponType);
-}
-
-void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
-{
-    CWeapon *pCurrWeapon = GetWeapon();
-    pCurrWeapon->StopWeaponEffect();
-
-    if (GetPedState() == PED_SNIPER_MODE)
-        TheCamera.ClearPlayerWeaponMode();
-
-    SetCurrentWeapon(NewWeaponType);
-    GetPlayerData()->m_nChosenWeapon = m_nCurrentWeapon;
-    GetPlayerData()->m_fAttackButtonCounter = 0.0f;
-
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill());
-    GetWeapon()->m_nAmmoInClip = MIN(GetWeapon()->m_nAmmoTotal, (int32)pWeaponInfo->m_nAmmo);
-
-    if (!(pWeaponInfo->m_nFlags & WEAPONINFO_CANAIM))
-        ClearWeaponTarget();
-
-    if (!(pWeaponInfo->m_nFlags & WEAPONINFO_ONLYFREEAIM))
-        GetPlayerData()->m_bFreeAiming = false;
-
-    CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_WEAPON_ATTACK);
-    if (pAnim)
-        pAnim->SetFlag(ASSOC_FADEOUTWHENDONE | ASSOC_RUNNING);
-
-    TheCamera.ClearPlayerWeaponMode();
-}
-
-void CPlayerPed::ClearWeaponTarget()
-{
-    if (m_nPedType == PEDTYPE_PLAYER1 || m_nPedType == PEDTYPE_PLAYER2)
-    {
-        SetWeaponLockOnTarget(NULL);
-        TheCamera.ClearPlayerWeaponMode();
-        CWeaponEffects::ClearCrossHair(m_nPedType);
-    }
-}
-
-float CPlayerPed::GetWeaponRadiusOnScreen()
-{
-    eWeaponType weaponType = GetWeapon()->m_eWeaponType;
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(weaponType, GetWeaponSkill());
-    float fScopeSizeMult = 0.5f / pWeaponInfo->m_fAccuracy;
-
-    if (pWeaponInfo->m_eFireType == FIRETYPE_MELEE)
-        return 0.0f;
-
-    if (weaponType == WEAPONTYPE_SHOTGUN || weaponType == WEAPONTYPE_SAWNOFF_SHOTGUN ||
-        weaponType == WEAPONTYPE_SPAS12_SHOTGUN)
-    {
-        const float SCOPE_SHOTGUN_MULT = 1.0f;
-        fScopeSizeMult *= SCOPE_SHOTGUN_MULT;
-    }
-    else
-    {
-        const float SCOPE_RANGE_BASE = 15.0f;
-        const float SCOPE_BUTTON_COUNTER_MULT = 0.5f;
-        fScopeSizeMult *= MIN(SCOPE_RANGE_BASE / pWeaponInfo->m_fWeaponRange, 1.0f);
-        fScopeSizeMult *= 1.0f + SCOPE_BUTTON_COUNTER_MULT * GetPlayerData()->m_fAttackButtonCounter;
-        if (m_nPedFlags.bIsDucking)
-            fScopeSizeMult *= 0.5f;
-    }
-
-    return MAX(fScopeSizeMult, 0.2f);
-}
-
-bool CPlayerPed::PedCanBeTargettedVehicleWise(CPed *pPed)
-{
-    return true;
-}
-
-bool LOSBlockedBetweenPeds(CEntity *pPed1, CEntity *pPed2)
-{
-    CVector VecPos1(0.0f, 0.0f, 0.0f);
-    CVector VecPos2(0.0f, 0.0f, 0.0f);
-
-    if (pPed1->GetIsTypePed())
-    {
-        ((CPed *)pPed1)->GetBonePosition(VecPos1, 4 /* BONETAG_NECK */, false);
-        if (((CPed *)pPed1)->m_nPedFlags.bIsDucking)
-            VecPos1.z += 0.35f;
-    }
-    else
-    {
-        VecPos1 = pPed1->GetPosition();
-    }
-
-    if (pPed2->GetIsTypePed())
-        ((CPed *)pPed2)->GetBonePosition(VecPos2, 4 /* BONETAG_NECK */, false);
-    else
-        VecPos2 = pPed2->GetPosition();
-
-    CColPoint colPoint;
-    CEntity *pHitEntity = NULL;
-    bool bResult = CWorld::ProcessLineOfSight(VecPos1, VecPos2, colPoint, pHitEntity, true, false, false, true, false,
-                                              false, false, true);
-    return bResult && pHitEntity != pPed2;
 }
 
 void CPlayerPed::ProcessControl()
@@ -873,6 +677,37 @@ void CPlayerPed::ProcessControl()
     CHID::SetInstanceIndex(lastInstanceIndex);
 }
 
+bool CPlayerPed::IsHidden() const
+{
+    if (m_nPedFlags.bInVehicle)
+        return false;
+    return GetLightingTotal() <= 0.05f;
+}
+
+void CPlayerPed::ReApplyMoveAnims()
+{
+    const AnimationId moveAnims[] = {ANIM_STD_WALK, ANIM_STD_RUN, ANIM_STD_RUNFAST, ANIM_STD_IDLE, ANIM_STD_STARTWALK};
+
+    for (int32 i = 0; i < 5; i++)
+    {
+        CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, moveAnims[i]);
+        if (pAnim)
+        {
+            CAnimBlendStaticAssociation *pNeededAnim =
+                CAnimManager::GetAnimAssociation(m_motionAnimGroup, moveAnims[i]);
+            if (pAnim->GetAnimHashKey() != pNeededAnim->GetAnimHashKey())
+            {
+                CAnimBlendAssociation *pNewAnim =
+                    CAnimManager::AddAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, moveAnims[i]);
+                pNewAnim->SetBlendDelta(pAnim->GetBlendDelta());
+                pNewAnim->SetBlendAmount(pAnim->GetBlendAmount());
+                pAnim->SetBlendDelta(-1000.0f);
+                pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+            }
+        }
+    }
+}
+
 void CPlayerPed::SetRealMoveAnim()
 {
     CAnimBlendAssociation *pWalk = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_STD_WALK);
@@ -1200,6 +1035,36 @@ void CPlayerPed::SetRealMoveAnim()
     }
 }
 
+bool CPlayerPed::DoesPlayerWantNewWeapon(eWeaponType newWeapon, bool bInCar)
+{
+    CPad *pPad = GetPadFromPlayer();
+    int32 slot = CWeaponInfo::GetWeaponInfo(newWeapon, 1)->m_nWeaponSlot;
+    eWeaponType playersWeapon = m_WeaponSlots[slot].m_eWeaponType;
+
+    if (playersWeapon == newWeapon || playersWeapon == WEAPONTYPE_UNARMED)
+        return true;
+    if (bInCar)
+        return false;
+
+    // tests the flag twice, the second time negated (lines 1754-1756, an && on each); dead as written
+    if (GetPedIntelligence()->GetTaskJetPack() && slot == m_nCurrentWeapon &&
+        CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM &&
+        !(CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))->m_nFlags & WEAPONINFO_AIMWITHARM))
+        return false;
+
+    if ((GetPedState() == PED_AIMGUN || GetPedState() == PED_ATTACK) && slot == m_nCurrentWeapon)
+        return false;
+
+    return true;
+}
+
+int nTestPlayerWeaponAccuracy = 95;
+float fTestPlayerWeaponReAimRate = 0.94f;
+
+void CPlayerPed::ProcessPlayerWeapon(CPad *pPad)
+{
+}
+
 void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
 {
     if (!CDarkel::FrenzyOnGoing() && m_pAttachToEntity == NULL)
@@ -1366,6 +1231,142 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
         RemoveWeaponAnims(m_nCurrentWeapon, -1000.0f);
         MakeChangesForNewWeapon(GetPlayerData()->m_nChosenWeapon);
     }
+}
+
+void CPlayerPed::PickWeaponAllowedFor2Player()
+{
+    if (!m_WeaponSlots[GetPlayerData()->m_nChosenWeapon].CanBeUsedFor2Player())
+        GetPlayerData()->m_nChosenWeapon = 0;
+}
+
+void CPlayerPed::UpdateCameraWeaponModes(CPad *pPad)
+{
+    switch (GetWeapon()->m_eWeaponType)
+    {
+    case WEAPONTYPE_ROCKETLAUNCHER:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER, 0, 0);
+        break;
+    case WEAPONTYPE_ROCKETLAUNCHER_HS:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER_HS, 0, 0);
+        break;
+    case WEAPONTYPE_SNIPERRIFLE:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_SNIPER, 0, 0);
+        break;
+    case WEAPONTYPE_M4:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_M16_1STPERSON, 0, 0);
+        break;
+    case WEAPONTYPE_CAMERA:
+        TheCamera.SetNewPlayerWeaponMode(CCam::MODE_CAMERA, 0, 0);
+        break;
+    default:
+        TheCamera.ClearPlayerWeaponMode();
+        break;
+    }
+}
+
+void CPlayerPed::MakeChangesForNewWeapon(int weaponSlot)
+{
+    if (weaponSlot != -1)
+        MakeChangesForNewWeapon(m_WeaponSlots[weaponSlot].m_eWeaponType);
+}
+
+void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
+{
+    CWeapon *pCurrWeapon = GetWeapon();
+    pCurrWeapon->StopWeaponEffect();
+
+    if (GetPedState() == PED_SNIPER_MODE)
+        TheCamera.ClearPlayerWeaponMode();
+
+    SetCurrentWeapon(NewWeaponType);
+    GetPlayerData()->m_nChosenWeapon = m_nCurrentWeapon;
+    GetPlayerData()->m_fAttackButtonCounter = 0.0f;
+
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill());
+    GetWeapon()->m_nAmmoInClip = MIN(GetWeapon()->m_nAmmoTotal, (int32)pWeaponInfo->m_nAmmo);
+
+    if (!(pWeaponInfo->m_nFlags & WEAPONINFO_CANAIM))
+        ClearWeaponTarget();
+
+    if (!(pWeaponInfo->m_nFlags & WEAPONINFO_ONLYFREEAIM))
+        GetPlayerData()->m_bFreeAiming = false;
+
+    CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_WEAPON_ATTACK);
+    if (pAnim)
+        pAnim->SetFlag(ASSOC_FADEOUTWHENDONE | ASSOC_RUNNING);
+
+    TheCamera.ClearPlayerWeaponMode();
+}
+
+void CPlayerPed::ClearWeaponTarget()
+{
+    if (m_nPedType == PEDTYPE_PLAYER1 || m_nPedType == PEDTYPE_PLAYER2)
+    {
+        SetWeaponLockOnTarget(NULL);
+        TheCamera.ClearPlayerWeaponMode();
+        CWeaponEffects::ClearCrossHair(m_nPedType);
+    }
+}
+
+float CPlayerPed::GetWeaponRadiusOnScreen()
+{
+    eWeaponType weaponType = GetWeapon()->m_eWeaponType;
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(weaponType, GetWeaponSkill());
+    float fScopeSizeMult = 0.5f / pWeaponInfo->m_fAccuracy;
+
+    if (pWeaponInfo->m_eFireType == FIRETYPE_MELEE)
+        return 0.0f;
+
+    if (weaponType == WEAPONTYPE_SHOTGUN || weaponType == WEAPONTYPE_SAWNOFF_SHOTGUN ||
+        weaponType == WEAPONTYPE_SPAS12_SHOTGUN)
+    {
+        const float SCOPE_SHOTGUN_MULT = 1.0f;
+        fScopeSizeMult *= SCOPE_SHOTGUN_MULT;
+    }
+    else
+    {
+        const float SCOPE_RANGE_BASE = 15.0f;
+        const float SCOPE_BUTTON_COUNTER_MULT = 0.5f;
+        fScopeSizeMult *= MIN(SCOPE_RANGE_BASE / pWeaponInfo->m_fWeaponRange, 1.0f);
+        fScopeSizeMult *= 1.0f + SCOPE_BUTTON_COUNTER_MULT * GetPlayerData()->m_fAttackButtonCounter;
+        if (m_nPedFlags.bIsDucking)
+            fScopeSizeMult *= 0.5f;
+    }
+
+    return MAX(fScopeSizeMult, 0.2f);
+}
+
+bool CPlayerPed::PedCanBeTargettedVehicleWise(CPed *pPed)
+{
+    return true;
+}
+
+bool LOSBlockedBetweenPeds(CEntity *pPed1, CEntity *pPed2)
+{
+    CVector VecPos1(0.0f, 0.0f, 0.0f);
+    CVector VecPos2(0.0f, 0.0f, 0.0f);
+
+    if (pPed1->GetIsTypePed())
+    {
+        ((CPed *)pPed1)->GetBonePosition(VecPos1, 4 /* BONETAG_NECK */, false);
+        if (((CPed *)pPed1)->m_nPedFlags.bIsDucking)
+            VecPos1.z += 0.35f;
+    }
+    else
+    {
+        VecPos1 = pPed1->GetPosition();
+    }
+
+    if (pPed2->GetIsTypePed())
+        ((CPed *)pPed2)->GetBonePosition(VecPos2, 4 /* BONETAG_NECK */, false);
+    else
+        VecPos2 = pPed2->GetPosition();
+
+    CColPoint colPoint;
+    CEntity *pHitEntity = NULL;
+    bool bResult = CWorld::ProcessLineOfSight(VecPos1, VecPos2, colPoint, pHitEntity, true, false, false, true, false,
+                                              false, false, true);
+    return bResult && pHitEntity != pPed2;
 }
 
 void CPlayerPed::ProcessAnimGroups()
