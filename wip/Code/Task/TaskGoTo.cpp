@@ -3150,47 +3150,43 @@ CTaskComplexGoToPointAnyMeans::~CTaskComplexGoToPointAnyMeans()
         m_pTargetVehicle->CleanUpOldReference((CEntity **)&m_pTargetVehicle);
 }
 
-// TODO: same size; the original keeps a branch for the GO_TO_POINT_AND_STAND_STILL/FOLLOW_NODE_ROUTE compares where
-// ours if-converts them (itt ne). Merged case labels, either order, or a default setting TASK_NONE don't change it.
-// The DWARF has a local CTask *pNextSubTask (line 5402) and no iSubTaskType: the original likely assigns
-// pNextSubTask = CreateSubTask(...) in each case (the calls sunk into the one at 5430:18; the NULL return is the
-// function's last line, 5444), but that form (four case orders, ternary arguments) comes out 130-142 bytes. With a
-// call per case (and `return pNextSubTask;`) it is 136: the FINISHED compares match, but the ENTER_CAR case's
-// vehicle test becomes a select tail-merged with the CREATE_CAR case's, whatever the arms' shape (if/else, a break
-// in the taken arm, a return); IR switch weights and phi orders didn't give the original either.
+// The case order is the one that matches (52 of the 720 orders do): FOLLOW_NODE_ROUTE first, as the line table has
+// one simple case before ENTER_CAR's test (5409), and its block apart from GO_TO_POINT_AND_STAND_STILL's, so the first
+// branch folding (which merges a whole-block tail only into its layout neighbour or the fall-through into the call)
+// leaves them apart and the if-converter finds no triangle at the 0x387/0x38a compares; the rest follow the task
+// chain (enter, drive, leave, go to point) with CREATE_CAR last. The sunk call is CREATE_CAR's first one (the
+// original's 5430), so the original has more lines (comments?) round that case than this layout.
 CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed)
 {
-    int iSubTaskType;
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
+    case CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        break;
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER:
         if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
         else
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE;
-        break;
-    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT:
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_LEAVE_CAR;
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
+        break;
+    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, pPed);
+        break;
+    case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_CREATE_CAR_AND_GET_IN:
         if (pPed->m_nPedFlags.bInVehicle)
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
         else
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
         break;
-    case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
-        iSubTaskType = CTaskTypes::TASK_FINISHED;
-        break;
-    case CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE:
-        iSubTaskType = CTaskTypes::TASK_FINISHED;
-        break;
-    default:
-        return NULL;
     }
-    return CreateSubTask(iSubTaskType, pPed);
+    return pNextSubTask;
 }
 
 // Differs only in the tail call's offset to CreateSubTask (same unit, docs/symptoms/branch-to-a-function-of-the-same-unit.md).
