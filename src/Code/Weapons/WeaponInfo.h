@@ -217,7 +217,7 @@ public:
     AnimationId GetCrouchFireAnim();
     AnimationId GetCrouchReloadAnim()
     {
-        return IsWeaponFlagSet(WEAPONINFO_RELOAD) && IsWeaponFlagSet(WEAPONINFO_CROUCHFIRE) ? ANIM_WEAPON_RELOAD_CROUCH
+        return IsWeaponFlagSet(WEAPONINFO_CROUCHFIRE) && IsWeaponFlagSet(WEAPONINFO_RELOAD) ? ANIM_WEAPON_RELOAD_CROUCH
                                                                                             : ANIM_STD_WALK;
     }
     bool IsThrowWeapon();
