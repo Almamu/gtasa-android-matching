@@ -1,18 +1,15 @@
 // Work in progress (#96): every function and case is drafted; 37 of the 39 function symbols in the compiled draft
-// match. Left (compare per case with a script that splits both jump tables, see the 2026-10-30 journal entries):
-// - ProcessCommands1800To1899: 9,036 bytes against 9,020; the frame matches (0x90, from 1847's spill once its
-//   structure followed the line table). Still different: 1854's model filter (`GetModelIndex() == ScriptParams[4] ||
-//   (ScriptParams[4] < 0 && CanBeDeleted())`, logic as the original's) is laid out with the CanBeDeleted test out of
-//   line (+10 bytes; `== true` and other spellings didn't help), and 1891's pool lookup tests the handle with
-//   `cmp #-1; ble` where the original hoists the flags load and uses `cmp #0; blt` (+2 bytes, GetIndex is already
-//   before the IsThisAMissionScript test as the DWARF's inlined GetIndex line says).
-// - ProcessCommands1900To1999: 6,680 bytes against 6,676; the frame matches (0xc8) and the cases the comparison
-//   script still flags are 1903, 1906, 1920, 1931, 1944, 1956-1958, 1961, 1963, 1969 and 1985. 1956 and
-//   1963/1964 are approximate (the original inlines CVehicle::GetVehicleTowedByThisOne there); 1931/1944 use
-//   CEntity::GetType in the original; 1957 reads ScriptParams[2] before the pool lookup (no local for it in the
-//   DWARF); 1958 copies the tag's position with ldrd/ldr where ours uses ldm (TempCoors is split per float); 1969
-//   keeps the beat offset in ActualIndex (the DWARF has no other local for it). The DWARF's function-scope
-//   `bool bFoundBeatInfo` (line 4165) isn't declared yet.
+// match. Each of the two left differs from the original in one case only (compare per case with
+// tools/casediff.py):
+// - ProcessCommands1800To1899 (9,024 bytes against 9,020): 1891's pool lookup tests the handle with `cmp #-1; ble`
+//   where the original loads the pool pointer first, hoists the m_aFlags load above the test and uses `cmp #0; blt`;
+//   its GetIndex (line 3845, before the IsThisAMissionScript test) then reuses that flags load. Moving GetIndex into
+//   the if, `== true`, a local for the handle and a separate local for the index didn't help.
+// - ProcessCommands1900To1999 (6,664 bytes against 6,676): 1958 copies the tag's position (x, y, z merged after the
+//   if/else) with ldm/stm where the original uses ldrd/ldr and strd/str. IR surgery that only reorders the merge
+//   block's three phis to z, x, y matches the case; per-field stores, stores in each arm, NewX/NewY/NewZ and whole
+//   CVector copies all give x, y, z (TempCoors is an aggregate promoted after inlining, not modelled by
+//   tools/m2rorder.py).
 #include "script.h"
 #include "conversations.h"
 #include "remote.h"
@@ -1138,8 +1135,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
                 {
                     if (!pVehicle->GetIsLawEnforcer())
                     {
-                        if (pVehicle->GetModelIndex() == ScriptParams[4] ||
-                            (ScriptParams[4] < 0 && pVehicle->CanBeDeleted()))
+                        if ((pVehicle->GetModelIndex() == ScriptParams[4] || ScriptParams[4] < 0) &&
+                            pVehicle->CanBeDeleted())
                         {
                             TempVec = pVehicle->GetPosition();
                             Distance = (TempVec - CentreVec).Magnitude();
@@ -1552,6 +1549,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     RwMatrix *pRwMatrix;
     RwMatrix temp_matrix;
 
+    bool bFoundBeatInfo = false;
+
     switch (CurrCommand)
     {
     case 1900:
@@ -1600,13 +1599,16 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     {
         CollectParameters(4);
         const int iPedID = ScriptParams[0];
-        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
+
         int iMaxSeekTime = ScriptParams[2];
         const float fSeekRadius = *(float *)&ScriptParams[3];
+
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
+
         if (iMaxSeekTime < 0)
             iMaxSeekTime = 50000;
         pTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(pVehicle, iMaxSeekTime, 1000, fSeekRadius,
-                                                                             2.0f, 2.0f, false, true);
+                                                                             2.0f, 2.0f, true, true);
         GivePedScriptedTask(iPedID, pTask, 1906);
         return 0;
     }
@@ -1683,9 +1685,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
             pVehicle->AutoPilot.pTargetEntity->CleanUpOldReference(&pVehicle->AutoPilot.pTargetEntity);
         pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
         pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
-        pVehicle->AutoPilot.HooverDistFromTarget = temp_float;
-        pVehicle->AutoPilot.CruiseSpeed = 100;
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
+        pVehicle->AutoPilot.CruiseSpeed = 100;
+        pVehicle->AutoPilot.HooverDistFromTarget = temp_float;
         return 0;
     case 1921:
         CollectParameters(1);
@@ -1746,12 +1748,18 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pPhysical = pVehicle->QueryPickedUpEntityWithWinch();
         if (pPhysical)
         {
-            if (pPhysical->GetIsTypeObject())
-                ScriptParams[2] = CPools::GetObjectPool().GetIndex((CObject *)pPhysical);
-            else if (pPhysical->GetIsTypePed())
-                ScriptParams[1] = CPools::GetPedPool().GetIndex((CPed *)pPhysical);
-            else if (pPhysical->GetIsTypeVehicle())
+            switch (pPhysical->GetType())
+            {
+            case ENTITY_TYPE_VEHICLE:
                 ScriptParams[0] = CPools::GetVehiclePool().GetIndex((CVehicle *)pPhysical);
+                break;
+            case ENTITY_TYPE_PED:
+                ScriptParams[1] = CPools::GetPedPool().GetIndex((CPed *)pPhysical);
+                break;
+            case ENTITY_TYPE_OBJECT:
+                ScriptParams[2] = CPools::GetObjectPool().GetIndex((CObject *)pPhysical);
+                break;
+            }
         }
         StoreParameters(3);
         return 0;
@@ -1808,12 +1816,18 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pPhysical = pObj->GetObjectCarriedWithRope();
         if (pPhysical)
         {
-            if (pPhysical->GetIsTypeObject())
-                ScriptParams[2] = CPools::GetObjectPool().GetIndex((CObject *)pPhysical);
-            else if (pPhysical->GetIsTypePed())
-                ScriptParams[1] = CPools::GetPedPool().GetIndex((CPed *)pPhysical);
-            else if (pPhysical->GetIsTypeVehicle())
+            switch (pPhysical->GetType())
+            {
+            case ENTITY_TYPE_VEHICLE:
                 ScriptParams[0] = CPools::GetVehiclePool().GetIndex((CVehicle *)pPhysical);
+                break;
+            case ENTITY_TYPE_PED:
+                ScriptParams[1] = CPools::GetPedPool().GetIndex((CPed *)pPhysical);
+                break;
+            case ENTITY_TYPE_OBJECT:
+                ScriptParams[2] = CPools::GetObjectPool().GetIndex((CObject *)pPhysical);
+                break;
+            }
         }
         StoreParameters(3);
         return 0;
@@ -1871,16 +1885,24 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1956:
     {
         CollectParameters(1);
-        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        const int iPedID = ScriptParams[0];
+
+        pPed = CPools::GetPedPool().GetAt(iPedID);
+
         int iProgress1 = -1;
         int iProgress2 = -1;
-        if (CPedScriptedTaskRecord::GetStatus(pPed, 1560))
+        const int iStage = CPedScriptedTaskRecord::GetStatus(pPed, 1560);
+        if (iStage)
         {
-            CTask *pActiveTask = pPed->GetPedIntelligence()->GetTaskManager()->GetActiveTask();
-            if (pActiveTask && pActiveTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_SEQUENCE)
+            CTask *pTask = pPed->GetPedIntelligence()->GetTaskPrimary();
+
+            CTaskComplexUseSequence *pTaskSequence = (CTaskComplexUseSequence *)pTask;
+            iProgress1 = pTaskSequence->GetProgress1();
+
+            const CTask *pSubTask = pTaskSequence->GetSubTask();
+            if (pSubTask && pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_SEQUENCE)
             {
-                iProgress1 = ((CTaskComplexUseSequence *)pActiveTask)->GetProgress1();
-                iProgress2 = ((CTaskComplexUseSequence *)pActiveTask)->GetProgress2();
+                iProgress2 = ((const CTaskComplexUseSequence *)pSubTask)->GetProgress1();
             }
         }
         ScriptParams[0] = iProgress1;
@@ -1892,20 +1914,33 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     {
         CollectParameters(3);
         const int iPedID = ScriptParams[0];
-        pPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
-        pTask = new CTaskComplexKillPedOnFoot(pPed, ScriptParams[2], 0, 0, 0, 1);
+        const int iOtherPedID = ScriptParams[1];
+        const int iTime = ScriptParams[2];
+        CPed *pSecondPed = CPools::GetPedPool().GetAt(iOtherPedID);
+        pTask = new CTaskComplexKillPedOnFoot(pSecondPed, iTime, 0, 0, 0, 1);
         GivePedScriptedTask(iPedID, pTask, 1957);
         return 0;
     }
     case 1958:
         CollectParameters(3);
-        pTagEntity = CTagManager::GetNearestTag(
-            CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]));
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
+
+        pTagEntity = CTagManager::GetNearestTag(CVector(NewX, NewY, NewZ));
+
         if (pTagEntity)
+        {
             TempCoors = pTagEntity->GetPosition();
+        }
         else
+        {
             TempCoors = CVector(-4000.0f, -4000.0f, -4000.0f);
-        *(CVector *)&ScriptParams[0] = TempCoors;
+        }
+
+        *(float *)&ScriptParams[0] = TempCoors.x;
+        *(float *)&ScriptParams[1] = TempCoors.y;
+        *(float *)&ScriptParams[2] = TempCoors.z;
         StoreParameters(3);
         return 0;
     case 1959:
@@ -1941,12 +1976,21 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pVehicle = NULL;
         if (ScriptParams[1] != -1)
             pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
-        if (pTrailer == NULL)
-            LatestCmpFlagResult = (pVehicle->m_pVehicleBeingTowed != NULL);
-        else if (pVehicle == NULL)
-            LatestCmpFlagResult = (pTrailer->m_pTowingVehicle != NULL);
+        if (pTrailer)
+        {
+            if (pVehicle)
+            {
+                LatestCmpFlagResult = (pTrailer->m_pTowingVehicle == pVehicle);
+            }
+            else
+            {
+                LatestCmpFlagResult = (pTrailer->m_pTowingVehicle != NULL);
+            }
+        }
         else
-            LatestCmpFlagResult = (pTrailer->m_pTowingVehicle == pVehicle);
+        {
+            LatestCmpFlagResult = (pVehicle->GetVehicleTowedByThisOne() != NULL);
+        }
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
     case 1964:
@@ -1957,10 +2001,16 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         pVehicle = NULL;
         if (ScriptParams[1] != -1)
             pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
-        if (pTrailer == NULL)
-            pTrailer = pVehicle->m_pVehicleBeingTowed;
         if (pTrailer)
+        {
             pTrailer->BreakTowLink();
+        }
+        else
+        {
+            pTrailer = pVehicle->GetVehicleTowedByThisOne();
+            if (pTrailer)
+                pTrailer->BreakTowLink();
+        }
         return 0;
     case 1967:
         CollectParameters(1);
@@ -1976,43 +2026,37 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1969:
         CollectParameters(1);
         ActualIndex = ScriptParams[0];
+
         if (ActualIndex < 0)
         {
             pBeatInfo = AudioEngine.GetBeatInfo();
+
             if (pBeatInfo->bBeatInfoPresent)
             {
-                TimeSinceLastBeat = pBeatInfo->BeatWindow[ActualIndex + 10].Time;
-                ScriptParams[0] = TimeSinceLastBeat;
+                TimeTillNextBeat = pBeatInfo->BeatWindow[ActualIndex + 10].Time;
+                ScriptParams[0] = TimeTillNextBeat;
                 ScriptParams[1] = pBeatInfo->BeatWindow[ActualIndex + 10].Type;
                 ScriptParams[2] = pBeatInfo->BeatNumber;
-            }
-            else
-            {
-                ScriptParams[0] = -1;
-                ScriptParams[1] = -1;
-                ScriptParams[2] = -1;
+                bFoundBeatInfo = true;
             }
         }
         else if (ActualIndex != 0)
         {
             pBeatInfo = AudioEngine.GetBeatInfo();
+
             if (pBeatInfo->bBeatInfoPresent)
             {
                 TimeTillNextBeat = pBeatInfo->BeatWindow[ActualIndex + 9].Time;
                 ScriptParams[0] = TimeTillNextBeat;
                 ScriptParams[1] = pBeatInfo->BeatWindow[ActualIndex + 9].Type;
                 ScriptParams[2] = pBeatInfo->BeatNumber;
-            }
-            else
-            {
-                ScriptParams[0] = -1;
-                ScriptParams[1] = -1;
-                ScriptParams[2] = -1;
+                bFoundBeatInfo = true;
             }
         }
         else
         {
             pBeatInfo = AudioEngine.GetBeatInfo();
+
             if (pBeatInfo->bBeatInfoPresent)
             {
                 TimeTillNextBeat = pBeatInfo->BeatWindow[10].Time;
@@ -2024,25 +2068,30 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
                     ScriptParams[1] = pBeatInfo->BeatWindow[10].Type;
                     ScriptParams[2] = pBeatInfo->BeatNumber;
                 }
-                else if (ABS(TimeTillNextBeat) <= ABS(TimeSinceLastBeat))
-                {
-                    ScriptParams[0] = TimeTillNextBeat;
-                    ScriptParams[1] = pBeatInfo->BeatWindow[10].Type;
-                    ScriptParams[2] = pBeatInfo->BeatNumber;
-                }
                 else
                 {
-                    ScriptParams[0] = TimeSinceLastBeat;
-                    ScriptParams[1] = pBeatInfo->BeatWindow[9].Type;
-                    ScriptParams[2] = pBeatInfo->BeatNumber - 1;
+                    if (ABS(TimeTillNextBeat) <= ABS(TimeSinceLastBeat))
+                    {
+                        ScriptParams[0] = TimeTillNextBeat;
+                        ScriptParams[1] = pBeatInfo->BeatWindow[10].Type;
+                        ScriptParams[2] = pBeatInfo->BeatNumber;
+                    }
+                    else
+                    {
+                        ScriptParams[0] = TimeSinceLastBeat;
+                        ScriptParams[1] = pBeatInfo->BeatWindow[9].Type;
+                        ScriptParams[2] = pBeatInfo->BeatNumber - 1;
+                    }
                 }
+                bFoundBeatInfo = true;
             }
-            else
-            {
-                ScriptParams[0] = -1;
-                ScriptParams[1] = -1;
-                ScriptParams[2] = -1;
-            }
+        }
+
+        if (!bFoundBeatInfo)
+        {
+            ScriptParams[0] = -1;
+            ScriptParams[1] = -1;
+            ScriptParams[2] = -1;
         }
         StoreParameters(3);
         return 0;
