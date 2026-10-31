@@ -1,11 +1,10 @@
-// Draft (chunk #168). Two functions don't match yet with ndk-clang (different sizes, so they can't go in
-// config/nonmatching.csv):
-// - CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask matches when compiled by the Windows NDK's clang.exe
-//   (experiments/wine-clang/, the original's compiler): the passenger's nearest-door code (`if (m_iTargetSeat == 0)`,
+// Draft (chunk #168). One function doesn't match yet (2 bytes short, so it can't go in config/nonmatching.csv).
+// - CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask matches with the Windows NDK's clang.exe (the original's
+//   compiler, tools/cc.sh's default since 2026-10-31): the passenger's nearest-door code (`if (m_iTargetSeat == 0)`,
 //   lines 215-266 in the line table) comes before the passenger's seat code (272), and the functions are defined in
 //   the DWARF's order (CreateNextSubTask at 98, before MakeAbortable; CreateSubTask at 340, after
 //   ComputeRouteToDoor), which puts CreateSubTask before CreateFirstSubTask in .text as in the original (the tail
-//   call's offset). ndk-clang still sinks all fifteen returns into one call (444 bytes of the original's 660): the
+//   call's offset). With GTASA_CLANG=linux (ndk-clang) it still sinks all fifteen returns into one call (444 bytes of the original's 660): the
 //   host's qsort orders pPed's uses differently after SROA (docs/symptoms/host-qsort-order-changes-phi-uses.md).
 // - CTaskComplexCarSlowBeDraggedOutAndStandUp::CreateFirstSubTask: 2 bytes short with either compiler. The original
 //   reloads pHandling and AnimGroup (and m_iTargetDoor) for the switch at line 5217 where ours reuses them, tests the

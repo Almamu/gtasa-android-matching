@@ -1,10 +1,6 @@
-// Doesn't match yet: 41 of 50 functions match (with the static initializer; ScanWorld, the lighting functions,
+// Doesn't match yet: 43 of 50 functions match (with the static initializer; ScanWorld, the lighting functions,
 // ConstructRenderList/ConstructReflectionList, GetObjectsInFrustum, RequestObjectsInFrustum and the ScanSectorList_*
 // helpers among them). Left:
-// - AddEntityToRenderList (and its inlined copies): same size; the original loads the count's GOT entry before the
-//   array's in the shared tail that appends to the visible/lod list.
-// - ScanBigBuildingList: 4 bytes over; visState is tested == 1 first in the original, == 3 first in ours, and one
-//   literal pool entry more.
 // - ScanSectorList_ListModelsVisible: same size; the original keeps counting i when a list is NULL (the pointer
 //   isn't advanced, a bug the source has), ours exits the loop (LLVM knows the list stays NULL); an if-block instead
 //   of `continue`, a for/while inner loop and a while outer loop with i++ first didn't change that.
@@ -760,8 +756,7 @@ void CRenderer::ScanWorld()
 
 void CRenderer::AddEntityToRenderList(CEntity *pEntity, float dist)
 {
-    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-    pModelInfo->SetHasBeenPreRendered(false);
+    CModelInfo::GetModelInfo(pEntity->GetModelIndex())->SetHasBeenPreRendered(false);
 
     if (!pEntity->m_nFlags.bDistanceFade)
     {
@@ -1234,15 +1229,20 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
             pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
             visState = SetupBigBuildingVisibility(pEntity, distance);
-            if (visState == ENTITY_VISIBLE)
+
+            switch (visState)
             {
+            case ENTITY_STREAM_MODEL:
+                if (!CStreaming::IsStreamingDisabled() && !bPrioritySector)
+                {
+                    bool bPriorityEntity = false;
+                    CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                }
+                break;
+            case ENTITY_VISIBLE:
                 AddEntityToRenderList(pEntity, distance + 0.01f);
                 pEntity->m_nFlags.bOffscreen = false;
-            }
-            else if (visState == ENTITY_STREAM_MODEL)
-            {
-                if (!CStreaming::IsStreamingDisabled() && !bPrioritySector)
-                    CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+                break;
             }
         }
     }
