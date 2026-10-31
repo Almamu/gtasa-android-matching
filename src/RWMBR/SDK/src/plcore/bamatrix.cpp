@@ -399,10 +399,17 @@ RwReal _rwMatrixIdentityError(const RwMatrix *matrix)
     const RwV3d *mw = &matrix->pos;
     RwReal error_x, error_y, error_z, error_w;
 
-    error_x = (mx->x - ((RwReal)1)) * (mx->x - ((RwReal)1)) + mx->y * mx->y + mx->z * mx->z;
-    error_y = my->x * my->x + (my->y - ((RwReal)1)) * (my->y - ((RwReal)1)) + my->z * my->z;
-    error_z = (mz->z - ((RwReal)1)) * (mz->z - ((RwReal)1)) + (mz->x * mz->x + mz->y * mz->y);
+    error_x = mx->x - ((RwReal)1);
+    error_x = error_x * error_x + mx->y * mx->y + mx->z * mx->z;
+
+    error_y = my->y - ((RwReal)1);
+    error_y = my->x * my->x + error_y * error_y + my->z * my->z;
+
+    error_z = mz->z - ((RwReal)1);
+    error_z = error_z * error_z + (mz->x * mz->x + mz->y * mz->y);
+
     error_w = RwV3dDotProduct(mw, mw);
+
     result = error_x + error_y + error_z + error_w;
 
     return result;
