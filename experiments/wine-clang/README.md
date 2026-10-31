@@ -6,8 +6,8 @@ The original was compiled by the **Windows** NDK r15c's `clang.exe`; we compile 
 imports `msvcrt.dll`. This experiment compiles every unit with both and compares the results
 (`docs/toolchain.md#the-windows-host`).
 
-**Since 2026-10-31 the build itself compiles with `clang.exe` under wine** (`tools/cc.sh`; `tools/fetch-thirdparty.sh`
-puts it in `build/thirdparty/ndk-r15c-windows/llvm/bin/clang.exe`, a `WINE_CLANG` for these tools, with the wine of
+**Since 2026-10-31 the build itself compiles with `clang.exe` under wine** (`tools/cc.sh`; it's committed in
+`thirdparty/ndk-r15c-windows/llvm/bin/clang.exe`, a `WINE_CLANG` for these tools, with the wine of
 the devenv shell). `measure.py` and `bisect.sh` now get the Linux side from `GTASA_CLANG=linux tools/cc.sh`. The
 Windows NDK's builtin headers turned out identical to the Linux NDK's (`diff -r`, 2026-10-31).
 

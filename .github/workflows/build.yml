@@ -28,14 +28,6 @@ jobs:
 
       - uses: cachix/install-nix-action@v30
 
-      - name: Cache third-party sources
-        uses: actions/cache@v4
-        with:
-          path: |
-            build/thirdparty/*.tar.gz
-            build/thirdparty/ndk-r15c-windows
-          key: thirdparty-${{ hashFiles('tools/fetch-thirdparty.sh', 'thirdparty/ndk-r15c-windows/llvm.sha256') }}
-
       - name: Fetch the original's libraries
         env:
           APK_URL: ${{ secrets.APK_URL }}
@@ -50,7 +42,7 @@ jobs:
           ls -l lib/armeabi-v7a
 
       - name: Build and compare
-        run: nix-shell nix/ci-shell.nix --run 'tools/fetch-thirdparty.sh && make -j"$(nproc)" report'
+        run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report'
 
       - name: Summary
         if: always()

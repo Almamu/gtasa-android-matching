@@ -67,11 +67,12 @@ these measurements were made with `experiments/wine-clang/`). The `qsort` preloa
 dropped because it covers only `qsort` (not `std::sort`, inlined into each binary) and is a reimplementation from
 memory of the CRT's sort, where `clang.exe` is the original's own program. How it runs:
 
-- `tools/fetch-thirdparty.sh` fetches `clang.exe`, the `libwinpthread-1.dll` next to it and its builtin headers
-  (`lib64/clang/5.0.300080/include`, the same files as the Linux NDK's) from the official
-  `android-ndk-r15c-windows-x86_64.zip` with HTTP range reads (`tools/zipmember.py --tree`; ~60 MB of the 850 MB
-  archive), each file checked against `thirdparty/ndk-r15c-windows/llvm.sha256`, into
-  `build/thirdparty/ndk-r15c-windows/llvm/` in the NDK's layout, so `clang.exe` finds its `-resource-dir` itself.
+- `clang.exe`, the `libwinpthread-1.dll` next to it and its builtin headers (`lib64/clang/5.0.300080/include`, the
+  same files as the Linux NDK's) are **committed** in `thirdparty/ndk-r15c-windows/llvm/` (user decision,
+  2026-10-31; ~62 MB), in the NDK's layout, so `clang.exe` finds its `-resource-dir` itself. They were taken from
+  the official `android-ndk-r15c-windows-x86_64.zip` with HTTP range reads (`tools/zipmember.py --tree`; ~60 MB of
+  the 850 MB archive), each file checked against `thirdparty/ndk-r15c-windows/llvm.sha256`; provenance in
+  `thirdparty/ndk-r15c-windows/VENDOR.md` and [third-party.md](third-party.md#vendored-copies).
   Nothing else of the Windows NDK is used: the sysroot and libc++ headers are the Linux NDK's
   (`$ANDROID_NDK_HOME`), read through wine's `Z:` drive. `clang.exe` compiles C++ too (`-x c++`; `clang++.exe` is
   the same program under another name).
