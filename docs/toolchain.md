@@ -20,24 +20,40 @@ How the NDK was confirmed:
 The version string alone doesn't identify the NDK: r16b's clang reports the same `5.0.300080` (it's the LLVM revision
 both are based on). An earlier version of these docs wrongly named r16b for that reason.
 
+### The Windows host
+
 The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`); we use the Linux-hosted one from the
-same release. Both should be the same compiler build, so code generation should be identical. That's an assumption
-until the first functions match.
+same release. Same LLVM revision, but not the same build: the Linux `clang` is linked against libc++ and glibc, the
+Windows `clang.exe` was built by mingw-w64 GCC 4.8.3 (libstdc++ inside the executable) and imports `msvcrt.dll`'s
+`qsort`. **Measured** (2026-10-31, `experiments/wine-clang/`: `clang.exe` under wine with `tools/cc.sh`'s flags, on
+all 627 units with a source): 625 units build identical with both (every allocated section and relocation),
+including every `src/` unit, so none of `config/nonmatching.csv`'s functions is a host difference. Two `wip/` drafts
+differ, both through **use-list order** (which unstable sort a pass's equal elements go through):
 
-**One known host difference (unconfirmed which `qsort` exactly):** LLVM's `array_pod_sort` calls the host C library's
-`qsort`, which is stable on glibc and not on Windows. Where records compare equal, the order differs, and it can change
-code: `CAutomobile::UpdateWheelMatrix` only matches with an MSVC-CRT-style `qsort` loaded into `ndk-clang`
-(`LD_PRELOAD`, `experiments/host-qsort/msqsort.c`); none of the 618 other `src/`/`wip/` units changed with it
-(2026-10-30). Not in `tools/cc.sh` yet. To confirm, compare against the Windows NDK r15c's `clang.exe` under wine.
-It doesn't explain the switch case-order FAKEMATCHes (a case written out of the line table's order for the literal
-pool): eight of them, put back in line order, built the same with and without the preload (`ProcessCommands300To399`,
-`StoreShadowToBeRendered`, `ProcessMenuOptions`, `ProcessFileActions`, `IsItTimeForNewcam`,
-`RpGeometry2dEffectStreamRead`, `CPhoneInfo::Update`, `ProcessEvents`). Their cause is in the source: empty case
-labels that SimplifyCFG removes ([symptoms](symptoms/case-out-of-line-order-needs-an-empty-label.md)).
+- `Automobile.cpp`: `clang.exe` matches all 133 functions (`ndk-clang` 130: `UpdateWheelMatrix` and two whose
+  offsets follow from its size). An MSVC-CRT-style `qsort` preloaded into `ndk-clang` (`LD_PRELOAD`,
+  `experiments/host-qsort/msqsort.c`) does the same: LLVM's `array_pod_sort` is the host's `qsort`, stable on glibc,
+  not on Windows (instcombine's PHI slicing; [symptom](symptoms/host-qsort-order-changes-phi-uses.md)).
+- `TaskCarAccessories.cpp`: `CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask` is 444 bytes from
+  `ndk-clang` and 660 from `clang.exe`, the original's size and code but for two swapped literal-pool entries. The
+  `qsort` preload doesn't change it. The two compilers' IR first differs after SROA on the function: `pPed`'s 29
+  uses come out in another order, and InstCombine's `isKnownNonNullFromDominatingCondition` (which looks at a
+  value's first 20 users) then puts `nonnull` on different calls, which changes what SimplifyCFG sinks. Probably
+  (**unconfirmed**) SROA's `std::sort` of its alloca slices, which compare equal for every load of the same slot:
+  libc++'s and libstdc++'s unstable sorts leave equal elements in different orders. That sort is inlined into each
+  `clang` binary, so no preload can emulate it.
 
-The Windows NDK r15c's `toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe` imports `qsort` from `msvcrt.dll`
-(its import table; checked 2026-10-30), so the host sort is msvcrt's; running it under wine is still to do. The
-preload doesn't explain the FAKEMATCHed declaration orders: none of the seven tested (#532, #706, #802, #804, #809,
+So a function stuck on a use-list order (a `nonnull` on some calls but not others, uses rewritten in another order,
+tails merged differently) may be the host: compile it with `experiments/wine-clang/wcc.sh` before reshaping the
+source. Neither `clang.exe` under wine nor the `qsort` preload is in `tools/cc.sh` (a decision for the maintainer:
+`clang.exe` is deterministic, ~2.5 times slower, and needs wine and the Windows NDK's `clang.exe`). The switch
+case-order FAKEMATCHes are not host differences: eight of them, put back in line order, built the same with and
+without the preload (`ProcessCommands300To399`, `StoreShadowToBeRendered`, `ProcessMenuOptions`,
+`ProcessFileActions`, `IsItTimeForNewcam`, `RpGeometry2dEffectStreamRead`, `CPhoneInfo::Update`, `ProcessEvents`).
+Their cause is in the source: empty case labels that SimplifyCFG removes
+([symptoms](symptoms/case-out-of-line-order-needs-an-empty-label.md)).
+
+Nor are the FAKEMATCHed declaration orders: none of the seven tested (#532, #706, #802, #804, #809,
 #812, #814) matched with the DWARF's order and the preload. Those come from mem2reg's processing order, which is
 deterministic ([symptoms/mem2reg-phi-order.md](symptoms/mem2reg-phi-order.md)).
 

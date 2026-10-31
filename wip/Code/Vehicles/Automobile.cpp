@@ -1,6 +1,7 @@
 // Doesn't match yet. Of the unit's 133 functions (its own plus the header inlines and weak copies it emits), 130
 // match; with an MSVC-CRT-style qsort loaded into clang (experiments/host-qsort/msqsort.c) all 133 do, and the whole
-// library then builds identical with this unit in src/ (checked 2026-10-30):
+// library then builds identical with this unit in src/ (checked 2026-10-30). The Windows NDK's clang.exe under wine
+// (experiments/wine-clang/, the original's host compiler) matches all 133 too (2026-10-31):
 // - UpdateWheelMatrix is 2112 vs 2064 bytes: the source is believed right; the difference is the order in which
 //   instcombine's PHI slicing sorts records (LLVM's array_pod_sort is the host's qsort, unstable on the original's
 //   Windows host), which changes a use-list order and what jump threading leaves (see its TODO and
