@@ -44,7 +44,7 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   - **Duplicated or reshaped code** (a body repeated, a branch split; line 0 on the shared code means the original
     had two copies, see [symptoms/check-repeated-in-both-branches-has-no-line.md](symptoms/check-repeated-in-both-branches-has-no-line.md)):
     #239, #501, #533, #609, #690, #697, #724, #732, #733.
-  - **Others**: #203, #206, #238, #254, #362, #372, #423, #440, #454, #470, #728, #731, #807, #819 (findings on each issue: the line table and DWARF often say what the shape is not).
+  - **Others**: #206, #238, #254, #362, #372, #423, #440, #454, #728, #731, #807, #819 (findings on each issue: the line table and DWARF often say what the shape is not).
 - **A near-miss draft in `wip/`**: units with one function (or two) left. Each file's first comment says what's left
   and what's been tried. As of 2026-10-27, one function left in:
   `wip/Code/Animation/MemoryHeap.cpp` (29 of 30), `wip/Code/Audio/AEPedAudioEntity.cpp` (18 of 19),
