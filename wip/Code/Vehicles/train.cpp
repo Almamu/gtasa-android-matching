@@ -10,8 +10,10 @@
 // - CTrain::CTrain: 604 against 612. The original hoists CTimer::m_snTimeInMilliseconds' GOT load above the second
 //   GetRandomNumber() (zero lives in fp, one more callee-saved register), and SetUsesCollision is a 64-bit
 //   read-modify-write (ldr/ldr/strd) where ours narrows it to 32 bits.
-// - ReadAndInterpretTrackFile: 676 against 680. The `TrackType == 0` test is a cmp/bne in the original, a cbnz in
-//   ours, and Node/NumStations get each other's registers (r10/r11).
+// - ReadAndInterpretTrackFile: 676 against 680 (idiff 0.968). The `TrackType == 0` test is a cmp/bne in the
+//   original, a cbnz in ours, and Node/NumStations get each other's registers (r10/r11). The DWARF's unused locals
+//   (TempVec, VectorToNext, VectorPerp, FirstVector, TestColPoint, bFreshFile assigned in the load branch) don't
+//   change it.
 // - CreateMissionTrain: 908 against 920. The original computes !bIsMissionTrain and the flag bits once before the
 //   loop and lays the engine block (bEngine, *ppEngine) out right after the loop head; ours reloads them in the loop
 //   and also loads m_nVehicleFlags' second word. A do-while and the line table's statement order didn't change it.
@@ -124,7 +126,7 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy)
 
     hFlagsLocal = pHandling->hFlags;
 
-    CTrain::SetModelIndex(nModelIndex);
+    SetModelIndex(nModelIndex);
 
     if (GetModelIndex() == 570)
     {
@@ -257,7 +259,7 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName, CTrainNode **ppTrackNode
         gString[pos] = 0;
         fpos++;
 
-        if (strcmp(gString, "processed") == 0)
+        if (!strcmp("processed", gString))
         {
             pos = 0;
             while (pFileBuffer[fpos] != '\n')
