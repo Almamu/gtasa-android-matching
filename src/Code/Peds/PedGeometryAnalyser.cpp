@@ -1,23 +1,15 @@
-// Not matching yet (36 of 40 functions match with `tools/funcdiff.py`, and ComputeEntityBoundingBoxSegmentPlanes differs only
-// in its tail call's offset; build it from `src/Code/Peds/` to check).
+// GetIsLineOfSightClear(const CPed &, ...) is the original's (config/nonmatching.csv): same size; six vadds of
+// `FromAdd(v1, wt)` come out wt + v1. Reassociate orders a commutative float op's operands by rank (lower rank on the
+// left; a load's rank is its position among its block's memory instructions), so the source's argument order makes
+// no difference: v1's loads rank after `t`'s fdiv in the branch. ComputeRouteRoundEntityBoundingBox's two t's had the
+// same symptom, fixed by loading normals[i] before ds[i] (`DotProduct(...) + ds[i]` in fSide1/fSide2). The DWARF
+// disagrees with this loop in ways that may be the lead: bIntersection, bStartIsInside and bEndIsInside are constant
+// locals with value 1 (DW_AT_const_value: initialised true, never changed in code that survived; the draft has false /
+// uninitialised and returns bIntersection, while the original returns 0 at the end), i is a constant 0, and the loop
+// body spans lines 1451-1502 with gaps (1452 -> 1460, 1464, 1469, 1473, 1478, 1484, 1487, 1490, 1496, 1499, 1502)
+// the draft's statements don't fill; the iSide1 test's branch sits at the '>' column (1460:9) where iSide2's sits at
+// the if's (1469:6).
 // Functions are defined in source-line order: clang then places them in the original's order (first reference).
-// - ComputeEntityBoundingBoxCornersUncached: 1548 bytes against 1544. The original spills `corners` (frame 0x40) and
-//   keeps three loop addresses in registers in the sphere loop; ours doesn't (frame 0x38), and the sphere loop lands
-//   after the return. `pColData` assigned inside the condition is the only form that keeps the height test first
-//   (possibly not the original's source).
-// - ComputeRouteRoundEntityBoundingBox (the 4440-byte one): 4456 bytes. The structure follows the original; the
-//   prologue keeps vTargetPos in a register and spills fInitialPedRadius in the original, the other way round in ours,
-//   which spreads register differences; loop 1's multiplies are scheduled differently.
-// - GetIsLineOfSightClear(ped, ...): same size; six vadds of `FromAdd(v1, wt)` come out wt + v1. Reassociate orders
-//   the operands by rank, so the argument order in the source makes no difference: v1's loads (v1 is in memory,
-//   passed to IntersectRay) rank after `t`'s fdiv in the branch; the original's must come from an earlier block.
-//   Before Reassociate, ours still reloads v1 (and normals[i]) in the branch: EarlyCSE doesn't reach past the iSide
-//   if/else merge blocks, so the original's loop body must reach the branch without such merges at that point.
-//   The DWARF disagrees with the draft's loop in ways that may be the lead: bIntersection, bStartIsInside and
-//   bEndIsInside are constant locals with value 1 (DW_AT_const_value: initialised true, never changed in code that
-//   survived; the draft has false / uninitialised and returns bIntersection, while the original returns 0 at the end),
-//   i is a constant 0 (so it isn't the loop's index as written), and the loop body spans lines 1451-1502 with gaps
-//   (1452 -> 1460, 1464, 1469, 1473, 1478, 1484, 1487, 1490, 1496, 1499, 1502) the draft's statements don't fill.
 #include "PedGeometryAnalyser.h"
 #include <float.h>
 #include "Ped.h"
@@ -198,11 +190,11 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
     {
         const CMatrix &mat = entity.GetMatrix();
         CColModel &colModel = CModelInfo::GetColModel(entity.GetModelIndex());
-        CCollisionData *pColData;
+        CCollisionData *pColData = colModel.GetCollisionData();
 
         bool is_tall = colModel.GetBoundBox().m_vecMax.z - colModel.GetBoundBox().m_vecMin.z > 6.0f;
 
-        if (!is_tall || (pColData = colModel.GetCollisionData()) == NULL || entity.GetType() != ENTITY_TYPE_OBJECT ||
+        if (entity.GetType() != ENTITY_TYPE_OBJECT || pColData == NULL || !is_tall ||
             (!pColData->m_nNoOfBoxes && !pColData->m_nNoOfSpheres))
         {
             bbmin = colModel.GetBoundBox().m_vecMin;
@@ -336,22 +328,17 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(const float f
             OffsetWidth2 = SizeBBY * (MainVec.x * mat.yy - MainVec.y * mat.xy);
         }
 
-        OffsetLength = CMaths::Abs(OffsetLength1) + CMaths::Abs(OffsetLength2);
-        OffsetWidth = CMaths::Abs(OffsetWidth2) + CMaths::Abs(OffsetWidth1);
+        OffsetLength = ABS(OffsetLength1) + ABS(OffsetLength2);
+        OffsetWidth = ABS(OffsetWidth2) + ABS(OffsetWidth1);
 
         MainVecPerp = CVector(MainVec.y, -MainVec.x, 0.0f);
 
-        HigherPoint = HigherPoint + OffsetLength * MainVec;
-        LowerPoint = LowerPoint - OffsetLength * MainVec;
-        MainVecPerp = OffsetWidth * MainVecPerp;
+        corners[0] = HigherPoint + OffsetLength * MainVec - OffsetWidth * MainVecPerp;
+        corners[1] = LowerPoint - OffsetLength * MainVec - OffsetWidth * MainVecPerp;
+        corners[2] = LowerPoint - OffsetLength * MainVec + OffsetWidth * MainVecPerp;
+        corners[3] = HigherPoint + OffsetLength * MainVec + OffsetWidth * MainVecPerp;
 
-        corners[0] = HigherPoint - MainVecPerp;
-        corners[1] = LowerPoint - MainVecPerp;
-        corners[2] = LowerPoint + MainVecPerp;
-        corners[3] = HigherPoint + MainVecPerp;
-
-        for (i = 0; i < 4; i++)
-            corners[i].z = fHeight;
+        corners[0].z = corners[1].z = corners[2].z = corners[3].z = fHeight;
     }
 
     return true;
@@ -444,12 +431,12 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
                                                              const CVector &vTargetPos, CPointRoute &route,
                                                              int iForceDirection)
 {
+    route.Clear();
+
     CVector corners[4];
     CVector normals[4];
     float ds[4];
     int i;
-
-    route.Clear();
 
     float fInitialPedRadius = ms_fPedNominalRadius;
     ms_fPedNominalRadius = 0.175f;
@@ -487,9 +474,9 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
 
     for (i = 0; i < 4; i++)
     {
-        const float fSide1 = ds[i] + DotProduct(normals[i], vPos1);
+        const float fSide1 = DotProduct(normals[i], vPos1) + ds[i];
         const int iSide1 = fSide1 > fTolerance ? 1 : (fSide1 < -fTolerance ? -1 : 0);
-        const float fSide2 = ds[i] + DotProduct(normals[i], vPos2);
+        const float fSide2 = DotProduct(normals[i], vPos2) + ds[i];
         const int iSide2 = fSide2 > fTolerance ? 1 : (fSide2 < -fTolerance ? -1 : 0);
 
         if (iSide1 != -1 && iSide2 != -1)
@@ -536,10 +523,9 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
 
     int iPlane1 = -1;
     int iPlane2 = -1;
-
+    v = vPos1;
     w = vPos2 - vPos1;
     w.Normalise();
-    v = vPos1;
 
     for (i = 0; i < 4; i++)
     {
@@ -566,8 +552,12 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
     if (iPlane1 < 0 || iPlane2 < 0)
         return 0;
 
-    const int iTargetCorner1 = (iPlane2 + 3) % 4;
+    // FAKEMATCH: the DWARF declares iTargetCorner1 on line 926 and iTargetCorner2 on 927 (the original computes the
+    // +3 remainder first); declared in that order, the remainders are scheduled the other way round and the function
+    // is 4 bytes longer (Thumb register encodings). Only this order gives the original's IR order.
+    // Cleanup: #943.
     const int iTargetCorner2 = (iPlane2 + 4) % 4;
+    const int iTargetCorner1 = (iPlane2 + 3) % 4;
     const int iStartCorner1 = (iPlane1 + 3) % 4;
     const int iStartCorner2 = (iPlane1 + 4) % 4;
 
@@ -759,8 +749,10 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
         }
         else
         {
-            const float fRadiusBlockage1 = CModelInfo::GetColModel(pHitEntity1->GetModelIndex()).GetBoundRadius();
-            const float fRadiusBlockage2 = CModelInfo::GetColModel(pHitEntity2->GetModelIndex()).GetBoundRadius();
+            const float fRadiusBlockage1 =
+                CModelInfo::GetColModel(pHitEntity1->GetModelIndex()).GetBoundSphere().m_fRadius;
+            const float fRadiusBlockage2 =
+                CModelInfo::GetColModel(pHitEntity2->GetModelIndex()).GetBoundSphere().m_fRadius;
             if (fRadiusBlockage1 < fRadiusBlockage2)
                 iChosenPath = 1;
             else
