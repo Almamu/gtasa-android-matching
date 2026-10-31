@@ -1,18 +1,3 @@
-// Work in progress: every function is drafted and the unit's .text order is the original's; 38 of the 42 match.
-// Left:
-// - The original's size, block layout or registers only: Service (the PlayTime == -8 test's blocks are laid out the
-//   other way round, and its jump tables follow) and Reset (with the DWARF's function-scope `int i, i2` the history
-//   loops match; left: the strh of line 754 is scheduled after line 756's store in the original, before 748 in ours).
-// - TrackRadioStation: 1432 bytes against 1436; the shared "return false" block sits after the hours test in the
-//   original and after the last elapsed-time test in ours. The line table puts the 160000 test on an `else if(` line
-//   (column 10) with the RS_MP3 test inside it at depth 2; writing it as `else if (> ...) return false; else {...}`
-//   or `else if (<= ...) {...} else return false;` didn't move the block.
-// - CheckForStationRetune: 540 against 532. Everything else lines up; the script/next/last retune blocks differ. The
-//   original keeps each block's stores in source order (Previous, Pending, then DisplayNewStationName, LastRetuneTime,
-//   RetuneStartedThisFrame) and tail-merges the last three across all three blocks (line 0) and the Pending store
-//   across next/last; ours schedules the DisplayNewStationName store first, so less is merged. IR-level sinking
-//   (SimplifyCFG) doesn't apply: it needs at most one conditional predecessor, and the outer if adds more.
-//   IsVehicleRadioActive is defined at the file's line 3421 (the line table of the inlined copy).
 #include "AERadioTrackManager.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -264,7 +249,7 @@ void CAERadioTrackManager::Service(int TrackPlayTime)
         else if (m_ActiveSettings.PlayTime == -8)
         {
             if (m_ActiveSettings.PlayingTrackID == m_ActiveSettings.TrackIDs[1] ||
-                (m_ActiveSettings.TrackIDs[1] == -1 && m_ActiveSettings.PlayingTrackID == m_ActiveSettings.TrackIDs[0]))
+                (m_ActiveSettings.PlayingTrackID == m_ActiveSettings.TrackIDs[0] && m_ActiveSettings.TrackIDs[1] == -1))
             {
                 TrackIndex = 0;
                 QueueUpTracksForStation(m_ActiveSettings.StationID, &TrackIndex, RADIO_TRACK_TYPE_ADVERT,
@@ -428,10 +413,10 @@ void CAERadioTrackManager::Reset()
     m_nLastVehicleExitGameClockHours = -1;
     m_nLastVehicleStationID = -1;
     m_bReadyToRetune = false;
-    m_bPlayRadioDuringPause = false;
     m_nLastPlayStartTimeMs = 0;
     m_nRetuneStationID = -1;
     m_nRetuneTimeMs = 0;
+    m_bPlayRadioDuringPause = false;
     m_nScriptRetuneStationID = -1;
     m_bUseRadioAutoRetune = MobileSettings::Get(MS_Autotune);
     m_bUseBassEnhance = true;
@@ -1301,7 +1286,7 @@ void CAERadioTrackManager::CheckForMissionStatsChanges()
 
 void CAERadioTrackManager::CheckForStationRetune()
 {
-    Int8 Station;
+    Int8 NewStationID;
     UInt32 CurrentTimeMs, PlayStartDelayTimeMs;
 
     if (m_ActiveSettings.StationID == RS_POLICE_BAND)
@@ -1322,8 +1307,8 @@ void CAERadioTrackManager::CheckForStationRetune()
             m_nPreviousRetunesPending = m_nRetunesPending;
             m_nRetunesPending = m_nScriptRetuneStationID - m_RequestedSettings.StationID;
             m_nScriptRetuneStationID = -1;
-            m_bDisplayNewStationName = true;
             m_nLastRetuneTimeMs = CTimer::GetTimeInMilliseconds();
+            m_bDisplayNewStationName = true;
             m_bRetuneStartedThisFrame = true;
         }
         else if (CPad::GetPad(0)->NextStationJustUp() == true)
@@ -1331,8 +1316,8 @@ void CAERadioTrackManager::CheckForStationRetune()
             CWidgetHelpText::ConditionSatisfied(0x40);
             m_nPreviousRetunesPending = m_nRetunesPending;
             m_nRetunesPending++;
-            m_bDisplayNewStationName = true;
             m_nLastRetuneTimeMs = CTimer::GetTimeInMilliseconds();
+            m_bDisplayNewStationName = true;
             m_bRetuneStartedThisFrame = true;
         }
         else if (CPad::GetPad(0)->LastStationJustUp() == true)
@@ -1340,34 +1325,34 @@ void CAERadioTrackManager::CheckForStationRetune()
             CWidgetHelpText::ConditionSatisfied(0x40);
             m_nPreviousRetunesPending = m_nRetunesPending;
             m_nRetunesPending--;
-            m_bDisplayNewStationName = true;
             m_nLastRetuneTimeMs = CTimer::GetTimeInMilliseconds();
+            m_bDisplayNewStationName = true;
             m_bRetuneStartedThisFrame = true;
         }
     }
 
     if (m_nRetunesPending || m_nPreviousRetunesPending)
     {
-        Station = m_RequestedSettings.StationID + m_nRetunesPending;
-        if (Station < 1)
-            Station += RS_OFF;
-        else if (Station > RS_OFF)
-            Station -= RS_OFF;
+        NewStationID = m_RequestedSettings.StationID + m_nRetunesPending;
+        if (NewStationID < 1)
+            NewStationID += RS_OFF;
+        else if (NewStationID > RS_OFF)
+            NewStationID -= RS_OFF;
 
-        if (Station == RS_MP3)
+        if (NewStationID == RS_MP3)
         {
             if (m_nRetunesPending > 0)
-                Station++;
+                NewStationID++;
             else
-                Station--;
+                NewStationID--;
         }
 
-        if (Station == RS_OFF)
+        if (NewStationID == RS_OFF)
         {
             StopRadio(NULL, false);
             AudioEngine.ReportFrontendAudioEvent(38, 0.0f, 1.0f);
             AudioEngine.ReportFrontendAudioEvent(35, 0.0f, 1.0f);
-            StartRadio(Station, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
+            StartRadio(NewStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
             m_nRetunesPending = 0;
             m_nPreviousRetunesPending = 0;
         }
@@ -1389,7 +1374,7 @@ void CAERadioTrackManager::CheckForStationRetune()
             if (CurrentTimeMs > m_nLastRetuneTimeMs + 1500 &&
                 CurrentTimeMs > m_nLastPlayStartTimeMs + PlayStartDelayTimeMs)
             {
-                StartRadio(Station, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
+                StartRadio(NewStationID, m_ActiveSettings.BassSetting, m_ActiveSettings.BassFactor, false);
                 m_nRetunesPending = 0;
                 m_nPreviousRetunesPending = 0;
             }
@@ -1429,57 +1414,60 @@ void CAERadioTrackManager::CheckForStationRetuneDuringPause()
 
 Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
 {
-    Int8 TrackIndex = 0;
+    int i;
+    Int8 TrackIndex = 0, LastMonth;
+    Int32 GameClockDaysPassed, GameClockHoursPassed;
+    Int32 TotalTrackingPeriodMs = 0, CurrentTimeMs, TrackingTimeMs;
 
     if (m_StationTrackingList[Station].GameClockHoursWhenStopped >= 0 &&
         m_StationTrackingList[Station].GameClockDaysWhenStopped >= 0)
     {
-        Int32 nDays = CClock::GetGameClockDays() - m_StationTrackingList[Station].GameClockDaysWhenStopped;
-        if (nDays < 0)
+        GameClockDaysPassed = CClock::GetGameClockDays() - m_StationTrackingList[Station].GameClockDaysWhenStopped;
+        if (GameClockDaysPassed < 0)
         {
-            Int8 nMonth = CClock::GetGameClockMonths() - 1;
-            if (nMonth < 0)
-                nMonth += 12;
-            nDays += CClock::daysInMonth[nMonth];
+            LastMonth = CClock::GetGameClockMonths() - 1;
+            if (LastMonth < 0)
+                LastMonth += 12;
+            GameClockDaysPassed += CClock::daysInMonth[LastMonth];
         }
-        Int32 nHours =
-            CClock::GetGameClockHours() + nDays * 24 - m_StationTrackingList[Station].GameClockHoursWhenStopped;
-        if (nHours > 5)
+        GameClockHoursPassed = CClock::GetGameClockHours() + GameClockDaysPassed * 24 -
+                               m_StationTrackingList[Station].GameClockHoursWhenStopped;
+        if (GameClockHoursPassed > 5)
             return false;
     }
 
-    Int32 nElapsedMs = CMaths::Max(
-        (float)(Int32)(CTimer::GetTimeInMilliseconds() - m_StationTrackingList[Station].GameTimeWhenStoppedMs), 0.0f);
+    CurrentTimeMs = CTimer::GetTimeInMilliseconds();
+    TrackingTimeMs =
+        CMaths::Max((float)(CurrentTimeMs - m_StationTrackingList[Station].GameTimeWhenStoppedMs), 7000.0f);
     if (bSkipTrack)
-        nElapsedMs = CMaths::Max((float)nElapsedMs, (float)(m_StationTrackingList[Station].TrackingPeriodsMs[0] + 1));
+        TrackingTimeMs =
+            CMaths::Max((float)TrackingTimeMs, (float)(m_StationTrackingList[Station].TrackingPeriodsMs[0] + 1));
 
-    for (Int32 i = 0; i < 5; i++)
+    for (i = 0; i < 5; i++)
     {
         m_RequestedSettings.TrackIDs[i] = -1;
         m_RequestedSettings.TrackTypes[i] = RADIO_TRACK_TYPE_NONE;
         m_RequestedSettings.MusicTrackIndices[i] = -1;
     }
 
-    Int32 nPeriodStart;
-    Int32 nPeriodEnd = 0;
-    for (Int32 Slot = 0; Slot < 3; Slot++)
+    for (i = 0; i < 3; i++)
     {
-        nPeriodStart = nPeriodEnd;
-        nPeriodEnd += m_StationTrackingList[Station].TrackingPeriodsMs[Slot];
-        if (nElapsedMs <= nPeriodEnd)
+        TotalTrackingPeriodMs += m_StationTrackingList[Station].TrackingPeriodsMs[i];
+        if (TrackingTimeMs <= TotalTrackingPeriodMs)
         {
-            if (Slot == 0)
-                m_RequestedSettings.PlayTime = m_StationTrackingList[Station].OldPlayTimeMs + nElapsedMs;
+            if (i == 0)
+                m_RequestedSettings.PlayTime = m_StationTrackingList[Station].OldPlayTimeMs + TrackingTimeMs;
             else
-                m_RequestedSettings.PlayTime = nElapsedMs - nPeriodStart;
+                m_RequestedSettings.PlayTime =
+                    TrackingTimeMs - (TotalTrackingPeriodMs - m_StationTrackingList[Station].TrackingPeriodsMs[i]);
 
-            switch (m_StationTrackingList[Station].OldTrackTypes[Slot])
+            switch (m_StationTrackingList[Station].OldTrackTypes[i])
             {
             case RADIO_TRACK_TYPE_IDENT:
             case RADIO_TRACK_TYPE_ADVERT:
             case RADIO_TRACK_TYPE_DJ:
-                m_RequestedSettings.TrackIDs[0] = m_StationTrackingList[Station].OldTrackIDs[Slot];
-                m_RequestedSettings.TrackTypes[0] = m_StationTrackingList[Station].OldTrackTypes[Slot];
+                m_RequestedSettings.TrackIDs[0] = m_StationTrackingList[Station].OldTrackIDs[i];
+                m_RequestedSettings.TrackTypes[0] = m_StationTrackingList[Station].OldTrackTypes[i];
                 TrackIndex = 1;
                 if (Station == RS_MP3)
                     QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_RequestedSettings);
@@ -1487,8 +1475,8 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
                     QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_INTRO, &m_RequestedSettings);
                 break;
             case RADIO_TRACK_TYPE_OUTRO:
-                m_RequestedSettings.TrackIDs[0] = m_StationTrackingList[Station].OldTrackIDs[Slot];
-                m_RequestedSettings.TrackTypes[0] = m_StationTrackingList[Station].OldTrackTypes[Slot];
+                m_RequestedSettings.TrackIDs[0] = m_StationTrackingList[Station].OldTrackIDs[i];
+                m_RequestedSettings.TrackTypes[0] = m_StationTrackingList[Station].OldTrackTypes[i];
                 TrackIndex = 1;
                 if (Station == RS_POLICE_BAND)
                     QueueUpTracksForStation(RS_POLICE_BAND, &TrackIndex, RADIO_TRACK_TYPE_DJ, &m_RequestedSettings);
@@ -1501,17 +1489,17 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
                 }
                 break;
             case RADIO_TRACK_TYPE_INTRO:
-                for (Int32 i = 0; i < 3; i++)
+                for (int i2 = 0; i2 < 3; i2++)
                 {
-                    m_RequestedSettings.TrackIDs[i] = m_StationTrackingList[Station].OldTrackIDs[Slot + i];
-                    m_RequestedSettings.TrackTypes[i] = m_StationTrackingList[Station].OldTrackTypes[Slot + i];
+                    m_RequestedSettings.TrackIDs[i2] = m_StationTrackingList[Station].OldTrackIDs[i + i2];
+                    m_RequestedSettings.TrackTypes[i2] = m_StationTrackingList[Station].OldTrackTypes[i + i2];
                 }
                 break;
             case RADIO_TRACK_TYPE_USER:
-                for (Int32 i = 0; i < 2; i++)
+                for (int i2 = 0; i2 < 2; i2++)
                 {
-                    m_RequestedSettings.TrackIDs[i] = m_StationTrackingList[Station].OldTrackIDs[Slot + i];
-                    m_RequestedSettings.TrackTypes[i] = m_StationTrackingList[Station].OldTrackTypes[Slot + i];
+                    m_RequestedSettings.TrackIDs[i2] = m_StationTrackingList[Station].OldTrackIDs[i + i2];
+                    m_RequestedSettings.TrackTypes[i2] = m_StationTrackingList[Station].OldTrackTypes[i + i2];
                 }
                 if (m_RequestedSettings.TrackIDs[1] == -1)
                 {
@@ -1520,10 +1508,10 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
                 }
                 break;
             case RADIO_TRACK_TYPE_MUSIC:
-                for (Int32 i = 0; i < 2; i++)
+                for (int i2 = 0; i2 < 2; i2++)
                 {
-                    m_RequestedSettings.TrackIDs[i] = m_StationTrackingList[Station].OldTrackIDs[Slot + i];
-                    m_RequestedSettings.TrackTypes[i] = m_StationTrackingList[Station].OldTrackTypes[Slot + i];
+                    m_RequestedSettings.TrackIDs[i2] = m_StationTrackingList[Station].OldTrackIDs[i + i2];
+                    m_RequestedSettings.TrackTypes[i2] = m_StationTrackingList[Station].OldTrackTypes[i + i2];
                 }
                 break;
             default:
@@ -1533,7 +1521,7 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
         }
     }
 
-    if (nElapsedMs <= nPeriodEnd + 7000)
+    if (TrackingTimeMs <= (TotalTrackingPeriodMs + 7000))
     {
         if (Station == RS_MP3)
         {
@@ -1542,17 +1530,15 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
         }
         else
             QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_INTRO, &m_RequestedSettings);
-        m_RequestedSettings.PlayTime = CMaths::Min((float)(nElapsedMs - nPeriodEnd), 7000.0f);
+        m_RequestedSettings.PlayTime = CMaths::Min((float)(TrackingTimeMs - TotalTrackingPeriodMs), 5000.0f);
     }
-    else if (nElapsedMs <= nPeriodEnd + 155000)
+    else if (TrackingTimeMs <= (TotalTrackingPeriodMs + 155000))
     {
         QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_RequestedSettings);
-        m_RequestedSettings.PlayTime = nElapsedMs - 5000 - nPeriodEnd;
+        m_RequestedSettings.PlayTime = TrackingTimeMs - 5000 - TotalTrackingPeriodMs;
     }
-    else
+    else if (TrackingTimeMs <= (TotalTrackingPeriodMs + 160000))
     {
-        if (nElapsedMs > nPeriodEnd + 160000)
-            return false;
         if (Station == RS_MP3)
         {
             QueueUpTracksForStation(RS_MP3, &TrackIndex, RADIO_TRACK_TYPE_MUSIC, &m_RequestedSettings);
@@ -1565,27 +1551,24 @@ Bool8 CAERadioTrackManager::TrackRadioStation(Int8 Station, Bool8 bSkipTrack)
             AddMusicTrackIndexToHistory(Station, m_RequestedSettings.MusicTrackIndices[0]);
             if (Station == RS_POLICE_BAND)
                 QueueUpTracksForStation(RS_POLICE_BAND, &TrackIndex, RADIO_TRACK_TYPE_DJ, &m_RequestedSettings);
+            else if (CAEAudioUtility::ResolveProbability(0.5f))
+            {
+                if (CAEAudioUtility::ResolveProbability(0.5f))
+                    QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_IDENT, &m_RequestedSettings);
+                QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_INTRO, &m_RequestedSettings);
+            }
             else
             {
-                Bool8 bIdent = CAEAudioUtility::ResolveProbability(0.5f);
-                Bool8 bIdentFirst = CAEAudioUtility::ResolveProbability(0.5f);
-                if (bIdent)
-                {
-                    if (bIdentFirst)
-                        QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_IDENT, &m_RequestedSettings);
-                    QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_INTRO, &m_RequestedSettings);
-                }
-                else
-                {
-                    if (bIdentFirst)
-                        QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_IDENT, &m_RequestedSettings);
-                    if (!QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_DJ, &m_RequestedSettings))
-                        QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_ADVERT, &m_RequestedSettings);
-                }
+                if (CAEAudioUtility::ResolveProbability(0.5f))
+                    QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_IDENT, &m_RequestedSettings);
+                if (!QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_DJ, &m_RequestedSettings))
+                    QueueUpTracksForStation(Station, &TrackIndex, RADIO_TRACK_TYPE_ADVERT, &m_RequestedSettings);
             }
         }
-        m_RequestedSettings.PlayTime = nElapsedMs - 155000 - nPeriodEnd;
+        m_RequestedSettings.PlayTime = TrackingTimeMs - 155000 - TotalTrackingPeriodMs;
     }
+    else
+        return false;
 
     return true;
 }
