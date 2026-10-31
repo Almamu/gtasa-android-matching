@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fetch members of a remote zip with HTTP range reads (the central directory, then the members), without
-downloading the archive. Used for libgcc.a and clang.exe from the 850 MB Windows NDK (tools/fetch-thirdparty.sh).
+downloading the archive. Used for libgcc.a and clang.exe from the 850 MB Windows NDK (tools/vendor-thirdparty.sh --ndk).
 
     python tools/zipmember.py URL MEMBER OUT             one member, written to OUT
     python tools/zipmember.py URL --tree PREFIX OUTDIR    every file under PREFIX/, at its path below PREFIX in OUTDIR
