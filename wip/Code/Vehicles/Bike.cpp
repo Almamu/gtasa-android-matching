@@ -1,27 +1,35 @@
 // WIP (chunk #185). Every function is drafted.
 // Drafted but not matching:
 // - ProcessControl (12264 bytes, the original 12244; idiff ratio 0.79): drafted from the binary, statics fThrust and
-//   WheelState included. The original keeps a stack frame 8 bytes larger (every slot from sp+0x30 up is 8 higher), so
-//   spill slots and registers differ throughout; the side-stand bar-steer increment and the lean-up clamp are branches
-//   in the original where ours if-converts them, and the 1791 wheelie-damping block is laid out elsewhere.
-// - SetupSuspensionLines: the switch's phi defaults come from case 0, not case 2 as in the original (case order
-//   doesn't change it), and two spill slots swap.
-// - PlaceOnRoadProperly: RearPoint's multiply and add take their operands in the other order (fwd * CarLengthRear,
-//   pos + ...); every spelling tried canonicalises the same way.
+//   WheelState included. The original keeps a stack frame 8 bytes larger (every slot from sp+0x30 up is 8 higher).
+//   The DWARF's stack offsets of every named local (aWheelSpringForces, aWheelOffsets, vecForward, ...) are exactly 8
+//   higher than ours too, so the extra 8 bytes are spill slots below the locals, not a missing local; spill slots
+//   and registers differ throughout. The side-stand bar-steer increment and the lean-up clamp are branches in the
+//   original where ours if-converts them, and the 1791 wheelie-damping block is laid out elsewhere. Clamps are
+//   MIN/MAX macros where the DWARF has no inlined CMaths::Min/Max (all but fSurfaceShakePad's); same code. The
+//   original's DWARF also lists unused locals nBumpWheel and nWheelNum (uint16, const 0), fForwardSpeed and
+//   fMoveSpeedMag (no location), and inlines TreatAsPlayerForCollisions, GetDamageImpulseMagnitude/GetDamageEntity
+//   and CVector / float where ours spells them out.
+// - SetupSuspensionLines: the switch's phi defaults come from case 0, not case 2 as in the original, and two spill
+//   slots swap. Case order 2, 3, 0, 1 gets case 2's values before the tbb (ratio 0.945 to 0.959) but swaps the frame
+//   and scale address registers; the case blocks have no line of their own, so the source order is unconfirmed.
 // - DamageKnockOffRider: the skill scaling isn't tail-merged as in the original (1.0f - skill * k with k 0.5 or
 //   0.6), and the stack frame and scaling constants are laid out differently.
-// - ProcessBuoyancy (8 bytes long): the out-of-water path's flag stores; the original loads m_nPhysicalFlags before
-//   the branch and sinks only the m_nVehicleFlags store. fBuoyancyFraction's scaling multiply swaps operands.
 // - ProcessControlInputs (same size): the comedy-controls gas test is ((t >> 12) & 3) <= 2 in the original, and
 //   clang folds every spelling tried to (t & 0x3000) != 0x3000. SetIsHandbrakeOn(false) is placed after the two
 //   time tests so its store comes after them, as in the original; unconfirmed whether that's the source order.
 // - ProcessAI (same size): the wrecked case loads the vehicle flags two instructions later than ours.
 // - ProcessEntityCollision (same size): the wheel loop's induction variables take each other's registers.
-// - PreRender (64 bytes short): bDoFrontSkidSmoke is kept as a 4/0 flag value in the original, and nUseWheelLine
-//   is chosen with branches where ours uses conditional moves; the register allocation differs from there on.
+// - PreRender (3080 bytes, the original 3100): bDoFrontSkidSmoke starts false (the DWARF's const 0),
+//   nExtendToLine = -1 is declared before nUseWheelLine and each wheel-line choice is one || test (its operands'
+//   columns), as in the original. Left: the original hoists the 4/0 skid-smoke flag value out of the wheel loop and
+//   picks nUseWheelLine with branches where ours tests m_aWheelState[1] in the loop and uses conditional moves.
+//   The DWARF has no inlined CMaths::Min in PreRender, but the two wheel-ratio Mins written as MIN macros give 3116
+//   bytes (the suspension-history ones are MIN).
 // - ProcessRiderAnims (8 bytes short): the forward-speed dot product's last add is computed before
 //   GetBikeRidingSkill in the original and sunk after the knock-off events in ours, which shifts the registers;
-//   spill slots differ. fWheelieAngle's initial value (only >= 0.15 matters) is a guess.
+//   spill slots differ. The initial values of fBlendMult (1.0f), fForwardSpeed, fReqLeanLeft (0.0f) and
+//   fWheelieAngle (1.0f) are the DWARF location lists' first entries.
 #include "Bike.h"
 #include "../Control/cheat.h"
 #include "../Core/Entity.h"
@@ -450,9 +458,9 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
     {
         float fScaledFront = 0.6f;
         float fFrontDotProd = DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetForward());
-        if (CMaths::Abs(fFrontDotProd) > 0.85f)
+        if (ABS(fFrontDotProd) > 0.85f)
         {
-            fScaledFront = CMaths::Max(DotProduct(vecDamageNormal, CVector(0.0f, 0.0f, 1.0f)), 0.0f);
+            fScaledFront = MAX(DotProduct(vecDamageNormal, CVector(0.0f, 0.0f, 1.0f)), 0.0f);
             if (fScaledFront < 0.85f)
                 fScaledFront = 0.0f;
             fScaledFront = 0.6f + 7.0f * fScaledFront * fScaledFront;
@@ -478,10 +486,10 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
         if (pVehicle->pDriver && fFrontDotProd > 0.0f)
             fScaledFront *= 1.0f - pVehicle->pDriver->GetBikeRidingSkill() * 0.6f;
 
-        fFallImpulse *= fScaledFront * CMaths::Abs(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetForward())) +
-                        CMaths::Abs(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetRight())) * 0.45f +
-                        fScaledTop * CMaths::Max(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f) -
-                        fScaledBottom * CMaths::Min(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f);
+        fFallImpulse *= fScaledFront * ABS(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetForward())) +
+                        ABS(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetRight())) * 0.45f +
+                        fScaledTop * MAX(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f) -
+                        fScaledBottom * MIN(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f);
 
         if (pVehicle->pDriver->IsPlayer() && CCullZones::CamStairsForPlayer() &&
             CCullZones::FindZoneWithStairsAttributeForPlayer())
@@ -674,7 +682,7 @@ void CBike::ProcessBuoyancy()
 
         CVector vecOldMoveSpeed;
 
-        float fBuoyancyFraction = BuoyancyForce.z / (m_fMass * 0.008f * CMaths::Max(CTimer::GetTimeStep(), 0.01f));
+        float fBuoyancyFraction = BuoyancyForce.z / (m_fMass * 0.008f * MAX(CTimer::GetTimeStep(), 0.01f));
 
         if (m_fBuoyancyConstant < m_fMass * 0.008f)
             fBuoyancyFraction *= m_fMass * 0.008f * 1.05f / m_fBuoyancyConstant;
@@ -785,8 +793,8 @@ void CBike::ProcessBuoyancy()
     }
     else
     {
-        m_nVehicleFlags.bIsDrowning = false;
         m_nPhysicalFlags.bIsInWater = false;
+        m_nVehicleFlags.bIsDrowning = false;
         m_nPhysicalFlags.bForceFullWaterCheck = false;
     }
 }
@@ -834,8 +842,7 @@ void CBike::ProcessControl()
     if (GetStatus() == STATUS_SIMPLE)
         return;
 
-    if (m_nBikeFlags.bOnSideStand &&
-        (CMaths::Abs(GetMatrix().GetRight().z) > 0.35f || CMaths::Abs(GetMatrix().GetForward().z) > 0.5f))
+    if (m_nBikeFlags.bOnSideStand && (ABS(GetMatrix().GetRight().z) > 0.35f || ABS(GetMatrix().GetForward().z) > 0.5f))
         m_nBikeFlags.bOnSideStand = false;
 
     if ((nBikePCFlags & 2) || m_nBikeFlags.bGettingPickedUp || m_nBikeFlags.bOnSideStand)
@@ -853,9 +860,8 @@ void CBike::ProcessControl()
                 fBalanceSpeedMult = 88.0f;
                 if ((m_aWheelRatios[2] < 1.0f || m_aWheelRatios[3] < 1.0f) && GetMatrix().GetForward().z > 0.0f)
                     TurnResistance.x -=
-                        CMaths::Min(fWheelieDampingMult *
-                                        CMaths::Abs(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z),
-                                    fMinWheelieDampingMod);
+                        MIN(fWheelieDampingMult * ABS(pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z),
+                            fMinWheelieDampingMod);
                 else
                     TurnResistance.x = 0.88f;
             }
@@ -867,9 +873,8 @@ void CBike::ProcessControl()
                 fBalanceSpeedMult = 88.0f;
                 if (GetMatrix().GetForward().z < 0.0f)
                     TurnResistance.x *=
-                        CMaths::Min(fMinWheelieDampingMod,
-                                    fWheelieDampingMult *
-                                        CMaths::Abs(pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z)) +
+                        MIN(fMinWheelieDampingMod, fWheelieDampingMult * ABS(pBikeHandling->fStoppieBalancePoint -
+                                                                             GetMatrix().GetForward().z)) +
                         0.9f;
             }
         }
@@ -974,7 +979,7 @@ void CBike::ProcessControl()
     VehicleDamage(0.0f, 0, NULL, NULL, NULL, WEAPONTYPE_RAMMEDBYCAR);
 
     bool bStabiliseToVertical;
-    if (m_fDamageImpulseMagnitude > 0.0f && CMaths::Abs(DotProduct(m_vecDamageNormal, GetMatrix().GetRight())) > 0.5f &&
+    if (m_fDamageImpulseMagnitude > 0.0f && ABS(DotProduct(m_vecDamageNormal, GetMatrix().GetRight())) > 0.5f &&
         m_vecMoveSpeed.MagnitudeSqr() < 0.1f)
         bStabiliseToVertical = true;
     else
@@ -1260,8 +1265,7 @@ void CBike::ProcessControl()
             if (RideAnimData.m_fBarSteerAngle < 0.34906587f)
                 RideAnimData.m_fBarSteerAngle += 0.02617994f * CTimer::GetTimeStep();
         }
-        else if (CMaths::Abs(m_vecMoveSpeed.x) < 0.01f && CMaths::Abs(m_vecMoveSpeed.y) < 0.01f &&
-                 m_fSteerAngle == 0.0f)
+        else if (ABS(m_vecMoveSpeed.x) < 0.01f && ABS(m_vecMoveSpeed.y) < 0.01f && m_fSteerAngle == 0.0f)
             RideAnimData.m_fBarSteerAngle *= CMaths::Pow(0.96f, CTimer::GetTimeStep());
         else
         {
@@ -1278,14 +1282,14 @@ void CBike::ProcessControl()
                     g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[nRearWheelLine].GetSurfaceTypeB()) == 4)
                     fSteerLimitNotSkid *= pBikeHandling->fSlippySpeedSteerMult;
 
-                fSteerLimitNotSkid = CMaths::ASin(CMaths::Min(fSteerLimitNotSkid / (fSpeed * fSpeed), 1.0f)) /
+                fSteerLimitNotSkid = CMaths::ASin(MIN(fSteerLimitNotSkid / (fSpeed * fSpeed), 1.0f)) /
                                      (pHandling->fSteeringLock * PI / 180.0f);
 
                 if ((m_fSteerAngle < 0.0f && RideAnimData.m_fLeanAngle < 0.0f) ||
                     (m_fSteerAngle > 0.0f && RideAnimData.m_fLeanAngle > 0.0f))
                     fSteerLimitNotSkid *= 2.0f;
 
-                fSteerLimitNotSkid = CMaths::Min(fSteerLimitNotSkid, 1.0f);
+                fSteerLimitNotSkid = MIN(fSteerLimitNotSkid, 1.0f);
             }
 
             if (GetStatus() != STATUS_PLAYER)
@@ -1576,7 +1580,7 @@ void CBike::ProcessControl()
                     fSideForce = DotProduct(vecTempSpeed, m_vecGroundRight);
                 }
 
-                fSideForce /= CMaths::Max(CTimer::GetTimeStep(), 0.01f) * 0.008f;
+                fSideForce /= MAX(CTimer::GetTimeStep(), 0.01f) * 0.008f;
             }
 
             if (m_nWheelStatus[0] == 1)
@@ -1702,13 +1706,13 @@ void CBike::ProcessControl()
         fTempMoveSpeed = m_vecMoveSpeed.Magnitude();
         if (fBumpShakePad > 0.0f)
         {
-            uint8 nFreq = CMaths::Min(100.0f + fBumpShakePad * 200.0f * fTempMoveSpeed * 2000.0f / m_fMass, 250.0f);
+            uint8 nFreq = MIN(100.0f + fBumpShakePad * 200.0f * fTempMoveSpeed * 2000.0f / m_fMass, 250.0f);
             uint16 nLength = 20000.0f * CTimer::GetTimeStep() / nFreq;
             CPad::GetPad(0)->StartShake(nLength, nFreq, 0);
         }
         else
         {
-            uint8 nFreq = CMaths::Min(40.0f + fSurfaceShakePad * 150.0f * fTempMoveSpeed * 2000.0f / m_fMass, 200.0f);
+            uint8 nFreq = MIN(40.0f + fSurfaceShakePad * 150.0f * fTempMoveSpeed * 2000.0f / m_fMass, 200.0f);
             uint16 nLength = 5000.0f * CTimer::GetTimeStep() / nFreq;
             CPad::GetPad(0)->StartShake(nLength, nFreq, 0);
         }
@@ -1728,8 +1732,7 @@ void CBike::ProcessControl()
         m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
     }
     else if (!bSkipPhysics && (GetGasPedal() == 0.0f || GetStatus() == STATUS_WRECKED) &&
-             CMaths::Abs(m_vecMoveSpeed.x) < 0.005f && CMaths::Abs(m_vecMoveSpeed.y) < 0.005f &&
-             CMaths::Abs(m_vecMoveSpeed.z) < 0.005f &&
+             ABS(m_vecMoveSpeed.x) < 0.005f && ABS(m_vecMoveSpeed.y) < 0.005f && ABS(m_vecMoveSpeed.z) < 0.005f &&
              !(m_fDamageImpulseMagnitude > 0.0f && m_pDamageEntity == FindPlayerPed(-1)))
     {
         m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
@@ -1764,11 +1767,11 @@ void CBike::ProcessControl()
         {
             fWheelieStabiliseForce = pBikeHandling->fWheelieBalancePoint - GetMatrix().GetForward().z;
             if (fWheelieStabiliseForce > 0.15f)
-                fWheelieStabiliseForce = CMaths::Max(0.3f - fWheelieStabiliseForce, 0.0f);
+                fWheelieStabiliseForce = MAX(0.3f - fWheelieStabiliseForce, 0.0f);
             else if (fWheelieStabiliseForce < -0.08f)
-                fWheelieStabiliseForce = CMaths::Min(-0.14f - fWheelieStabiliseForce, 0.0f);
+                fWheelieStabiliseForce = MIN(-0.14f - fWheelieStabiliseForce, 0.0f);
 
-            fWheelieStabiliseForce *= pBikeHandling->fRearBalanceMult * CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+            fWheelieStabiliseForce *= pBikeHandling->fRearBalanceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
             fWheelieStabiliseForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_FORCE);
             ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass * GetMatrix().GetUp(),
                            vecCOM + GetMatrix().GetForward());
@@ -1794,11 +1797,11 @@ void CBike::ProcessControl()
         {
             fWheelieStabiliseForce = pBikeHandling->fStoppieBalancePoint - GetMatrix().GetForward().z;
             if (fWheelieStabiliseForce > 0.15f)
-                fWheelieStabiliseForce = CMaths::Max(0.3f - fWheelieStabiliseForce, 0.0f);
+                fWheelieStabiliseForce = MAX(0.3f - fWheelieStabiliseForce, 0.0f);
             else if (fWheelieStabiliseForce < -0.15f)
-                fWheelieStabiliseForce = CMaths::Min(-0.3f - fWheelieStabiliseForce, 0.0f);
+                fWheelieStabiliseForce = MIN(-0.3f - fWheelieStabiliseForce, 0.0f);
 
-            fWheelieStabiliseForce *= pBikeHandling->fFrontBalanceMult * CMaths::Min(m_vecMoveSpeed.Magnitude(), 0.1f);
+            fWheelieStabiliseForce *= pBikeHandling->fFrontBalanceMult * MIN(m_vecMoveSpeed.Magnitude(), 0.1f);
             fWheelieStabiliseForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_FORCE);
             ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass * GetMatrix().GetUp(),
                            vecCOM + GetMatrix().GetForward());
@@ -2091,35 +2094,31 @@ void CBike::PreRender()
 
     if (GetStatus() < STATUS_ABANDONED)
     {
-        bool8 bDoFrontSkidSmoke = true;
-        if (m_aWheelState[1] == WS_SKIDDING)
-            bDoFrontSkidSmoke = false;
+        bool8 bDoFrontSkidSmoke = false;
+        if (m_aWheelState[1] != WS_SKIDDING)
+            bDoFrontSkidSmoke = true;
 
         float fTempSpeed = m_vecMoveSpeed.Magnitude();
         float fOutsideVector;
         uint32 nWheelParticleFlags;
-        int32 nUseWheelLine, nExtendToLine;
+        int32 nExtendToLine = -1, nUseWheelLine;
         CVector vecWheelColPoint;
 
         for (int32 i = 0; i < 2; i++)
         {
             if (i == 0)
             {
-                if (m_aRatioHistory[0] < 1.0f)
+                if (m_aRatioHistory[0] < 1.0f || m_aRatioHistory[1] >= 1.0f)
                     nUseWheelLine = 0;
-                else if (m_aRatioHistory[1] < 1.0f)
-                    nUseWheelLine = 1;
                 else
-                    nUseWheelLine = 0;
+                    nUseWheelLine = 1;
             }
             else
             {
-                if (m_aRatioHistory[3] < 1.0f)
+                if (m_aRatioHistory[3] < 1.0f || m_aRatioHistory[2] >= 1.0f)
                     nUseWheelLine = 3;
-                else if (m_aRatioHistory[2] < 1.0f)
-                    nUseWheelLine = 2;
                 else
-                    nUseWheelLine = 3;
+                    nUseWheelLine = 2;
             }
 
             float fTyreTouchSide = GetColModel().GetBoundBoxMin().z * 0.8f * CMaths::Sin(RideAnimData.m_fLeanAngle);
@@ -2201,7 +2200,7 @@ void CBike::PreRender()
         vecWheelOffset.x = 0.0f;
         vecWheelOffset.y = 0.5f * (pColData->m_pLineArray[0].m_vecStart.y + pColData->m_pLineArray[1].m_vecStart.y);
         vecWheelOffset.z = pColData->m_pLineArray[0].m_vecStart.z -
-                           CMaths::Min(m_aRatioHistory[0], m_aRatioHistory[1]) * m_fSuspensionLength[0] -
+                           MIN(m_aRatioHistory[0], m_aRatioHistory[1]) * m_fSuspensionLength[0] -
                            0.5f * pModelInfo->GetWheelScale(true);
         vecWheelSpeed = GetSpeed(vecWheelOffset);
 
@@ -2215,7 +2214,7 @@ void CBike::PreRender()
         vecWheelOffset.x = 0.0f;
         vecWheelOffset.y = 0.5f * (pColData->m_pLineArray[2].m_vecStart.y + pColData->m_pLineArray[3].m_vecStart.y);
         vecWheelOffset.z = pColData->m_pLineArray[2].m_vecStart.z -
-                           CMaths::Min(m_aRatioHistory[2], m_aRatioHistory[3]) * m_fSuspensionLength[2] -
+                           MIN(m_aRatioHistory[2], m_aRatioHistory[3]) * m_fSuspensionLength[2] -
                            0.5f * pModelInfo->GetWheelScale(true);
         vecWheelSpeed = GetSpeed(vecWheelOffset);
 
@@ -2309,7 +2308,7 @@ void CBike::PreRender()
         matrix.Attach(RwFrameGetMatrix(m_aBikeNodes[1]), false);
         posn = matrix.GetTranslate();
         posn.z = colModel.GetBoundBoxMin().z * 0.9f * (1.0f - CMaths::Cos(RideAnimData.m_fLeanAngle));
-        matrix.SetRotateX(CMaths::Abs(RideAnimData.m_fLeanAngle) * -0.05f);
+        matrix.SetRotateX(ABS(RideAnimData.m_fLeanAngle) * -0.05f);
         matrix.RotateY(RideAnimData.m_fLeanAngle);
         matrix.Translate(posn);
         matrix.UpdateRW();
@@ -2486,7 +2485,7 @@ void CBike::ProcessControlInputs(uint8 CtrlNum)
 
     fSpeed = (CPad::GetPad(CtrlNum)->GetAccelerate() - CPad::GetPad(CtrlNum)->GetBrake()) / 255.0f;
 
-    if (CMaths::Abs(Forwardness) < 0.01f)
+    if (fabsf(Forwardness) < 0.01f)
     {
         if (CPad::GetPad(CtrlNum)->GetAccelerate() > 150 && CPad::GetPad(CtrlNum)->GetBrake() > 150 &&
             GetVehicleType() != VEHICLE_TYPE_BMX)
@@ -2894,12 +2893,12 @@ void CBike::PlaceOnRoadProperly()
     CEntity *TestEntity;
     CVector Up, HighPoint;
     float CarLengthFront = GetColModel().GetBoundBoxMax().y;
-    float CarLengthRear = GetColModel().GetBoundBoxMin().y;
+    float CarLengthRear = -GetColModel().GetBoundBoxMin().y;
 
     VecAlongLength = GetMatrix().GetForward();
 
-    RearPoint.x = GetPosition().x + VecAlongLength.x * CarLengthRear;
-    RearPoint.y = GetPosition().y + VecAlongLength.y * CarLengthRear;
+    RearPoint.x = GetPosition().x - VecAlongLength.x * CarLengthRear;
+    RearPoint.y = GetPosition().y - VecAlongLength.y * CarLengthRear;
 
     FrontPoint.x = GetPosition().x + VecAlongLength.x * CarLengthFront;
     FrontPoint.y = GetPosition().y + VecAlongLength.y * CarLengthFront;
@@ -2942,10 +2941,10 @@ void CBike::PlaceOnRoadProperly()
         RearPoint.z = GetPosition().z;
     }
 
-    Elevation = CMaths::ATan((FrontPoint.z - RearPoint.z) / (CarLengthFront - CarLengthRear));
+    Elevation = CMaths::ATan((FrontPoint.z - RearPoint.z) / (CarLengthFront + CarLengthRear));
 
-    GetMatrix().xx = (FrontPoint.y - RearPoint.y) / (CarLengthFront - CarLengthRear);
-    GetMatrix().yx = -(FrontPoint.x - RearPoint.x) / (CarLengthFront - CarLengthRear);
+    GetMatrix().xx = (FrontPoint.y - RearPoint.y) / (CarLengthFront + CarLengthRear);
+    GetMatrix().yx = -(FrontPoint.x - RearPoint.x) / (CarLengthFront + CarLengthRear);
     GetMatrix().zx = 0.0f;
     CosElevation = CMaths::Cos(Elevation);
     GetMatrix().xy = -CosElevation * GetMatrix().yx;
@@ -3037,8 +3036,8 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
         nNumWheelsOnGround = pCar->nNoOfContactWheels;
     }
 
-    float fBlendMult, fForwardSpeed;
-    float fReqLeanFwd = 0.0f, fReqLeanLeft;
+    float fBlendMult = 1.0f, fForwardSpeed = 0.0f;
+    float fReqLeanFwd = 0.0f, fReqLeanLeft = 0.0f;
 
     CAnimBlendAssociation *pAnimLeft;
     CAnimBlendAssociation *pAnimRight;
@@ -3088,7 +3087,7 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
         }
     }
 
-    if (CMaths::Abs(fForwardSpeed) < 0.02f && !pAnimDriveBy)
+    if (ABS(fForwardSpeed) < 0.02f && !pAnimDriveBy)
     {
         if (pAnimStop == NULL || (pAnimStop->GetBlendAmount() < 1.0f && pAnimStop->GetBlendDelta() <= 0.0f))
             pAnimStop = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pRideData->m_animGroup,
@@ -3143,21 +3142,19 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
     }
 
     if (pAnimStop)
-        fBlendMult = 1.0f - CMaths::Min(pAnimStop->GetBlendAmount() +
-                                            pAnimStop->GetBlendDelta() * CTimer::GetTimeStepInSecondsNonClipped(),
-                                        1.0f);
+        fBlendMult = 1.0f - MIN(pAnimStop->GetBlendAmount() +
+                                    pAnimStop->GetBlendDelta() * CTimer::GetTimeStepInSecondsNonClipped(),
+                                1.0f);
     else
         fBlendMult = 1.0f;
 
     if (pAnimDriveBy)
-        fBlendMult -=
-            CMaths::Min(fBlendMult, pAnimDriveBy->GetBlendAmount() +
-                                        pAnimDriveBy->GetBlendDelta() * CTimer::GetTimeStepInSecondsNonClipped());
+        fBlendMult -= MIN(fBlendMult, pAnimDriveBy->GetBlendAmount() +
+                                          pAnimDriveBy->GetBlendDelta() * CTimer::GetTimeStepInSecondsNonClipped());
 
     if (pAnimWalkBack)
-        fBlendMult -=
-            CMaths::Min(fBlendMult, pAnimWalkBack->GetBlendAmount() +
-                                        pAnimWalkBack->GetBlendDelta() * CTimer::GetTimeStepInSecondsNonClipped());
+        fBlendMult -= MIN(fBlendMult, pAnimWalkBack->GetBlendAmount() +
+                                          pAnimWalkBack->GetBlendDelta() * CTimer::GetTimeStepInSecondsNonClipped());
 
     fReqLeanLeft = pRideData->m_fLeanAngle / pBikeHandData->fFullAnimAngle;
 
@@ -3214,15 +3211,15 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
             }
 
             if (fWheelieAngle < 0.15f)
-                fReqLeanFwd = CMaths::Max(fReqLeanFwd, 0.25f);
+                fReqLeanFwd = MAX(fReqLeanFwd, 0.25f);
             else if (fForwardSpeed > 0.01f && pVehicle->m_fBrakePedal > 0.5f)
-                fReqLeanFwd = CMaths::Max(fReqLeanFwd, 0.1f);
+                fReqLeanFwd = MAX(fReqLeanFwd, 0.1f);
             else if (fReqLeanFwd <= 0.0f && pVehicle->m_fGasPedal > 0.5f &&
                      fForwardSpeed < pVehicle->pHandling->Transmission.m_fMaxFlatVelocity * 0.3f)
-                fReqLeanFwd = CMaths::Min(fReqLeanFwd, -0.3f);
+                fReqLeanFwd = MIN(fReqLeanFwd, -0.3f);
 
-            if (CMaths::Abs(fReqLeanLeft) > 0.3f)
-                fReqLeanFwd *= CMaths::Max(1.0f - (CMaths::Abs(fReqLeanLeft) - 0.3f) / 0.26f, 0.0f);
+            if (ABS(fReqLeanLeft) > 0.3f)
+                fReqLeanFwd *= MAX(1.0f - (ABS(fReqLeanLeft) - 0.3f) / 0.26f, 0.0f);
         }
     }
     else
@@ -3239,12 +3236,12 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
         pRideData->m_fAnimLeanFwd = 0.0f;
 
     float fLeanLeftBlend, fLeanFwdBlend;
-    if (CMaths::Abs(pRideData->m_fAnimLeanLeft) > 0.56f || !bIsPlayer)
+    if (ABS(pRideData->m_fAnimLeanLeft) > 0.56f || !bIsPlayer)
     {
         fLeanLeftBlend = 1.0f;
         fLeanFwdBlend = 0.0f;
     }
-    else if (CMaths::Abs(pRideData->m_fAnimLeanFwd) > 0.56f)
+    else if (ABS(pRideData->m_fAnimLeanFwd) > 0.56f)
     {
         fLeanLeftBlend = 0.0f;
         fLeanFwdBlend = 1.0f;
@@ -3259,8 +3256,8 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
             fLeanFwdBlend /= fTempTotal;
             fLeanLeftBlend /= fTempTotal;
         }
-        fLeanFwdBlend = CMaths::Abs(fLeanFwdBlend);
-        fLeanLeftBlend = CMaths::Abs(fLeanLeftBlend);
+        fLeanFwdBlend = ABS(fLeanFwdBlend);
+        fLeanLeftBlend = ABS(fLeanLeftBlend);
     }
 
     if (bIsPlayer)
