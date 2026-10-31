@@ -13,3 +13,10 @@ allocation in `CCarCtrl::SteerAICarWithPhysicsFollowPath` and `SteerPlayerWhilst
 `3.0` on a later line than the `if`). To find the branch: add `!prof` branch weights to each conditional branch of
 the emitted IR in turn (extreme weights, both directions) and compile it with `-x ir -Xclang -disable-llvm-passes`;
 only the guilty branch gives the match.
+
+Also `CWeaponEffects::Render` (WeaponEffects.cpp): the original tests the target pointer first and predicates the
+ammo load chain after it (`itttt ne` ... `it ne; cmpne`), where `pLockOnTarget && ammo` gives plain branches and
+62.5% for the null check. The source has `p2ndPed->GetWeapon()->GetWeaponAmmoTotal() != 0 && pLockOnTarget` (the
+null check's `cmp` sits on the `&&`'s column): SimplifyCFG folds the cheap pointer test into an `and i1` with the
+load's test, ISel splits it pointer-first with 81%, so the if-converter predicates the load chain and every float
+register in the function follows. Branch weights of 1:4 on that one branch matched the whole function first.
