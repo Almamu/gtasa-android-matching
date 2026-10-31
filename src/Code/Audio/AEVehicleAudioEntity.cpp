@@ -2561,10 +2561,8 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
 
     m_TimeLastServiced = CTimer::GetTimeInMilliseconds();
 
-    // FAKEMATCH (#730): the (UInt8) cast; the original loads m_State (Int8 in the DWARF) zero-extended (ldrb) for this switch
-    switch ((UInt8)m_State)
+    if (m_State == 1)
     {
-    case 1:
         if (NewState == 1)
         {
             m_State = 1;
@@ -2600,8 +2598,9 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
             CancelVehicleEngineSound(AE_SOUND_CAR_ID);
             CancelVehicleEngineSound(AE_SOUND_CAR_REV);
         }
-        break;
-    case 2:
+    }
+    else if (m_State == 2)
+    {
         if (NewState == 1)
         {
             m_State = 1;
@@ -2639,9 +2638,9 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
             CancelVehicleEngineSound(AE_SOUND_CAR_REV);
             CancelVehicleEngineSound(AE_SOUND_CAR_ID);
         }
-        break;
-    case AE_SOUND_ENGINE_OFF:
-    case AE_SOUND_FUCKED:
+    }
+    else if (m_State == AE_SOUND_ENGINE_OFF || m_State == AE_SOUND_FUCKED)
+    {
         if (NewState == 1)
         {
             if (m_State == AE_SOUND_ENGINE_OFF)
@@ -2666,11 +2665,9 @@ void CAEVehicleAudioEntity::ProcessDummyStateTransition(Int16 NewState, float fR
         }
         else
             m_State = AE_SOUND_ENGINE_OFF;
-        break;
-    default:
-        m_State = AE_SOUND_ENGINE_OFF;
-        break;
     }
+    else
+        m_State = AE_SOUND_ENGINE_OFF;
 }
 
 float CAEVehicleAudioEntity::GetVolumeForDummyIdle(float fRatio, float fFadeRatio)
@@ -2918,11 +2915,9 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
 
     s_pPlayerDriver = (CPlayerPed *)((CVehicle *)m_pGameEntity)->pDriver;
 
-    // FAKEMATCH (#730): the original loads VehicleAudioType (Int8 in the DWARF) zero-extended (ldrb) for this switch
-    switch ((UInt8)m_VehicleAudioSetting.VehicleAudioType)
+    if (m_VehicleAudioSetting.VehicleAudioType == AE_VEHICLE_AUDIO_TYPE_CAR ||
+        m_VehicleAudioSetting.VehicleAudioType == AE_VEHICLE_AUDIO_TYPE_BIKE)
     {
-    case AE_VEHICLE_AUDIO_TYPE_CAR:
-    case AE_VEHICLE_AUDIO_TYPE_BIKE:
         m_AudioGear = 0;
         m_CrzCount = 0.0f;
 
@@ -2960,10 +2955,10 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
                 m_State = 0;
             }
         }
-        break;
-    case 4:
-    case 5:
-    case 6:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 4 || m_VehicleAudioSetting.VehicleAudioType == 5 ||
+             m_VehicleAudioSetting.VehicleAudioType == 6)
+    {
         for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
             CancelVehicleEngineSound(i);
 
@@ -2987,8 +2982,9 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
 
         m_CurrentRotorFrequency = -1.0f;
         m_CurrentDummyEngineVolume = -100.0f;
-        break;
-    case AE_VEHICLE_AUDIO_TYPE_GENERIC:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == AE_VEHICLE_AUDIO_TYPE_GENERIC)
+    {
         m_fEventVolume = m_pAudioEventVolumes[77];
 
         if (AESoundManager.AreSoundsPlayingInBankSlot(40))
@@ -3004,16 +3000,18 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
 
         if (!AEAudioHardware.IsSoundBankLoaded(m_PlayerEngineBank, 40))
             AEAudioHardware.LoadSoundBank(m_PlayerEngineBank, 40);
-        break;
-    case 3:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 3)
+    {
         m_fEventVolume = m_pAudioEventVolumes[77];
 
         if (m_DummySlot == -1)
         {
             m_DummySlot = DemandBankSlot(m_DummyEngineBank);
         }
-        break;
-    case 8:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 8)
+    {
         m_fEventVolume = m_pAudioEventVolumes[77];
 
         if (AESoundManager.AreSoundsPlayingInBankSlot(40))
@@ -3026,8 +3024,9 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
 
         if (!AEAudioHardware.IsSoundBankLoaded(m_PlayerEngineBank, 40))
             AEAudioHardware.LoadSoundBank(m_PlayerEngineBank, 40);
-        break;
-    case 9:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 9)
+    {
         m_fEventVolume = m_pAudioEventVolumes[77];
 
         if (AESoundManager.AreSoundsPlayingInBankSlot(40))
@@ -3043,7 +3042,6 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver()
 
         if (!AEAudioHardware.IsSoundBankLoaded(m_PlayerEngineBank, 40))
             AEAudioHardware.LoadSoundBank(m_PlayerEngineBank, 40);
-        break;
     }
 }
 
@@ -3053,11 +3051,9 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
 
     m_bPlayerDriverAboutToExit = false;
 
-    // FAKEMATCH (#730): the (UInt8) cast; the original loads the type with ldrb here (ldrsb in JustWreckedVehicle)
-    switch ((UInt8)m_VehicleAudioSetting.VehicleAudioType)
+    if (m_VehicleAudioSetting.VehicleAudioType == AE_VEHICLE_AUDIO_TYPE_CAR ||
+        m_VehicleAudioSetting.VehicleAudioType == AE_VEHICLE_AUDIO_TYPE_BIKE)
     {
-    case AE_VEHICLE_AUDIO_TYPE_CAR:
-    case AE_VEHICLE_AUDIO_TYPE_BIKE:
         m_fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_GENERAL_VEHICLE_SOUND];
         m_fEventVolume += -1.5f;
 
@@ -3089,24 +3085,25 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
 
         PlayReverseSound(-1, 0.0f, 0.0f);
         m_AudioGear = 0;
-        break;
-    case 4:
-    case 5:
-    case 6:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 4 || m_VehicleAudioSetting.VehicleAudioType == 5 ||
+             m_VehicleAudioSetting.VehicleAudioType == 6)
+    {
         for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
         {
             CancelVehicleEngineSound(i);
         }
         m_CurrentRotorFrequency = -1.0f;
         m_CurrentDummyEngineVolume = -100.0f;
-        break;
-    case 9:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 9)
+    {
         m_fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_GENERAL_VEHICLE_SOUND];
         m_fEventVolume += -1.5f;
-        break;
-    case 8:
+    }
+    else if (m_VehicleAudioSetting.VehicleAudioType == 8)
+    {
         PlayTrainBrakeSound(-1, 0.0f, 0.0f);
-        break;
     }
 
     s_pPlayerDriver = NULL;

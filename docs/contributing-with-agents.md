@@ -24,9 +24,11 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   statement, an extra local, a cast) that's probably not what the original said. The job is to find the natural
   form; `make` must stay identical. They come in families, so one finding often closes several. Open ones as of
   2026-10-27 (`gh issue list -R Almamu/gtasa-android-matching --label cleanup --state open`):
-  - **Signedness and narrow loads** (a cast to get `ldrb`/`ldrh`): #432, #433, #448, #449, #465, #539, #542, #570,
-    #575. #539's thread records what's been ruled out; [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes)
-    has the related rows.
+  - **Signedness and narrow loads** (a cast to get `ldrb`/`ldrh`): #465. The rest were `switch`es that are
+    `if`/`else if` chains in the original, and `bool` tests written `!= true`
+    ([symptoms/int8-switch-loaded-with-ldrb.md](symptoms/int8-switch-loaded-with-ldrb.md),
+    [symptoms/bool-member-not-equal-true-tests-cmp-1.md](symptoms/bool-member-not-equal-true-tests-cmp-1.md));
+    [decompiling.md §4.7](decompiling.md#47-signedness-narrow-loads-and-integer-shapes) has the related rows.
   - **Statement and store order** (an order the line table contradicts): #205, #207, #217, #442, #530, #551, #562,
     #576.
   - **Case order** (a `case` moved for the literal pool): #233, #242, #460, #564, #568.

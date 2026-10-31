@@ -364,7 +364,7 @@ Without fast-math the source's order of float operations is kept, but LLVM's Rea
 
 ### 4.7 Signedness, narrow loads and integer shapes
 
-Whether a narrow value is loaded or extended signed or unsigned follows the type the IR sees at that point, which the source decides through casts, promotions, `switch` against `if` chains and which getter it reads through. Several open `cleanup` issues (#539, #542, #570, #575) are workarounds for this family.
+Whether a narrow value is loaded or extended signed or unsigned follows the type the IR sees at that point, which the source decides through casts, promotions, `switch` against `if` chains and which getter it reads through. The most common case: a signed `int8`/`int16` member the original loads `ldrb`/`ldrh` for a jump table or a set of compares was tested with an `if`/`else if` chain of `==` tests (or one `||` chain), not a `switch` (LLVM 5 can't narrow a switch on a sign-extended value; it narrows the chain's compares and merges them into a switch on the byte, which it zero-extends). A `(uint8)`/`(uint16)` cast there is a workaround, not the source (`symptoms/int8-switch-loaded-with-ldrb.md`; #433, #448, #539, #542, #570, #575, #718, #730).
 
 | Symptom | Try |
 |---|---|
