@@ -412,8 +412,12 @@ bool CCover::ShouldThisBuildingHaveItsCoverPointsCreated(CBuilding *pBuilding)
 
 CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, bool bForAttack)
 {
-    float BestDist = 99999.9f;
-    Int32 BestPoint = -1;
+    CVector PointCoors;
+    Int32 BestCoverPoint = -1;
+    float ClosestDist = 99999.9f;
+    float Distance_PointToPed;
+    float Distance_PedToTarget;
+    float Distance_PointToTarget;
 
     for (Int32 C = 0; C < 100; C++)
     {
@@ -421,44 +425,42 @@ CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, 
 
         if (m_aPoints[C].CanAccomodateAnotherPed())
         {
-            CVector Coors;
-
             switch (m_aPoints[C].m_Type)
             {
             case 1:
             case 2:
-                Coors = m_aPoints[C].m_pEntity->GetPosition();
+                PointCoors = m_aPoints[C].m_pEntity->GetPosition();
                 break;
             case 3:
-                Coors = m_aPoints[C].m_Coors;
+                PointCoors = m_aPoints[C].m_Coors;
                 break;
             }
 
             if (m_aPoints[C].m_Type != 3 ||
                 DotProduct(FindVectorFromDir(m_aPoints[C].m_CoverDirection), TargetCoors - m_aPoints[C].m_Coors) > 0.0f)
             {
-                if (CMaths::Abs(pPed->GetPosition().z - Coors.z) < 4.0f)
+                if (CMaths::Abs(pPed->GetPosition().z - PointCoors.z) < 4.0f)
                 {
-                    float Dist = (pPed->GetPosition() - Coors).Magnitude2D();
-                    if (Dist < 15.0f)
+                    Distance_PointToPed = (pPed->GetPosition() - PointCoors).Magnitude2D();
+                    if (Distance_PointToPed < 15.0f)
                     {
                         if (bForAttack)
                         {
-                            bool bCloser = Dist < BestDist;
-                            bool bInFront = (Coors - TargetCoors).Magnitude2D() <
-                                            (pPed->GetPosition() - TargetCoors).Magnitude2D() + 4.0f;
-                            if (bCloser && bInFront)
+                            Distance_PointToTarget = (PointCoors - TargetCoors).Magnitude2D();
+                            Distance_PedToTarget = (pPed->GetPosition() - TargetCoors).Magnitude2D();
+                            if (Distance_PointToPed < ClosestDist &&
+                                Distance_PointToTarget < Distance_PedToTarget + 4.0f)
                             {
-                                BestDist = Dist;
-                                BestPoint = C;
+                                ClosestDist = Distance_PointToPed;
+                                BestCoverPoint = C;
                             }
                         }
                         else
                         {
-                            if (Dist < BestDist)
+                            if (Distance_PointToPed < ClosestDist)
                             {
-                                BestDist = Dist;
-                                BestPoint = C;
+                                ClosestDist = Distance_PointToPed;
+                                BestCoverPoint = C;
                             }
                         }
                     }
@@ -467,10 +469,10 @@ CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, 
         }
     }
 
-    if (BestPoint >= 0)
+    if (BestCoverPoint >= 0)
     {
-        m_aPoints[BestPoint].ReserveCoverPointForPed(pPed);
-        return &m_aPoints[BestPoint];
+        m_aPoints[BestCoverPoint].ReserveCoverPointForPed(pPed);
+        return &m_aPoints[BestCoverPoint];
     }
 
     return NULL;
