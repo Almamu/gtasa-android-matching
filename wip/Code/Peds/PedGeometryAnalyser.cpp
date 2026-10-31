@@ -13,6 +13,11 @@
 //   passed to IntersectRay) rank after `t`'s fdiv in the branch; the original's must come from an earlier block.
 //   Before Reassociate, ours still reloads v1 (and normals[i]) in the branch: EarlyCSE doesn't reach past the iSide
 //   if/else merge blocks, so the original's loop body must reach the branch without such merges at that point.
+//   The DWARF disagrees with the draft's loop in ways that may be the lead: bIntersection, bStartIsInside and
+//   bEndIsInside are constant locals with value 1 (DW_AT_const_value: initialised true, never changed in code that
+//   survived; the draft has false / uninitialised and returns bIntersection, while the original returns 0 at the end),
+//   i is a constant 0 (so it isn't the loop's index as written), and the loop body spans lines 1451-1502 with gaps
+//   (1452 -> 1460, 1464, 1469, 1473, 1478, 1484, 1487, 1490, 1496, 1499, 1502) the draft's statements don't fill.
 #include "PedGeometryAnalyser.h"
 #include <float.h>
 #include "Ped.h"
@@ -401,11 +406,12 @@ void CPedGeometryAnalyser::ComputeEntityBoundingBoxSegmentPlanesUncachedAll(cons
 void CPedGeometryAnalyser::ComputeEntityBoundingBoxSegmentPlanesUncached(const CVector *in_corners, CVector &in_center,
                                                                          CVector *normals, float *ds)
 {
-    for (int i = 0; i < 4; i++)
+    int i;
+    for (i = 0; i < 4; i++)
     {
-        CVector d;
-        d.FromSubtract(in_corners[i], in_center);
-        normals[i] = CVector(-d.y, d.x, 0.0f);
+        CVector vDir;
+        vDir.FromSubtract(in_corners[i], in_center);
+        normals[i] = CVector(-vDir.y, vDir.x, 0.0f);
         ds[i] = -DotProduct(in_corners[i], normals[i]);
     }
 }
@@ -1145,11 +1151,12 @@ bool CPedGeometryAnalyser::CanPedJumpObstacle(const CPed &ped, const CEntity &en
 
 bool CPedGeometryAnalyser::CanPedTargetPoint(const CPed &ped, const CVector &vTarget, const bool bUseDirectionTest)
 {
-    CVector w;
-    w.FromSubtract(vTarget, ped.GetPosition());
-    if (bUseDirectionTest && DotProduct(w, ped.GetMatrix().GetForward()) < 0.0f)
+    const CVector &vPedDir = ped.GetMatrix().GetForward();
+    CVector vDiff;
+    vDiff.FromSubtract(vTarget, ped.GetPosition());
+    if (bUseDirectionTest && DotProduct(vDiff, vPedDir) < 0.0f)
         return false;
-    if (w.MagnitudeSqr() > 1600.0f)
+    if (vDiff.MagnitudeSqr() > 1600.0f)
         return false;
 
     CVector vEye = ped.GetPosition() + CVector(0.0f, 0.0f, 0.75f);
