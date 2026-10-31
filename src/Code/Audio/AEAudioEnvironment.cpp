@@ -1,23 +1,3 @@
-// Work in progress: 3 of 6 functions match (GetDistanceAttenuation, GetDirectionalMikeAttenuation,
-// GetReverbEnvironmentAndDepth; the data tables match). Left:
-// - GetDopplerRelativeFrequency: the original calls Get_Just_Switched_Status first but tests its result last
-//   (after the time and float tests, merged into one condition tree); every arrangement tried tests it first or
-//   second.
-// - GetPositionRelativeToCamera(CVector *, CVector *): everything but the boom mike clamp matches. The original
-//   clamps with three selects (two on d < 0.5f, one on d < 0) and no vmin/vmax; ours folds into vmax/vmin
-//   whatever the spelling (ternaries, ifs, CMaths::Clamp, macro-style min/max). The whole clamp is on line 157 at
-//   column 23, so it is most likely a macro; the three selects are InstCombine's result for MAX(0.0f, MIN(d, 0.5f))
-//   when the inner MIN has a single use, but ours CSEs the macro's two MINs first (journal 2026-10-30-1100).
-//   Lead (2026-10-31): the DWARF puts fDistToPlayer in s0 right after the vsqrt, before the `vadd -0.5` (at line 0,
-//   so made by a pass), so fDistToPlayer is the plain Magnitude() and the `- 0.5f` most likely belongs to the
-//   clamp's argument, with fDistToPlayer starting at 0.5f (InstCombine moves the subtraction into the phi, giving the
-//   original's phi of 0 and sqrt - 0.5). `MAX(0.0f, MIN(fDistToPlayer - 0.5f, 0.5f))` that way still gives
-//   vmin/vmax; spellings that keep the two MINs apart until InstCombine (`- 0.5f - 0.0f`, a double `- 0.5` in a
-//   float cast) give selects, but compare the first MIN with 0 instead of folding it (`foldOpIntoPhi` bails when
-//   the MIN's incoming value is itself a phi: InstCombine visits the `- 0.5f` first and moves it into the phi).
-//   Const globals for the constants didn't change anything. What the original's IR needs at InstCombine: the first
-//   MIN still a phi, in the block of the `0 > MIN` compare, with a non-phi incoming value (foldOpIntoPhi).
-// - GetPositionRelativeToCamera(CVector *, CPlaceable *) only differs in its branch into the one above.
 #include "AEAudioEnvironment.h"
 #include "audiozones.h"
 #include "../Core/Camera.h"
@@ -34,6 +14,97 @@ typedef struct
     Int8 Environment;
     Int32 Depth;
 } tReverbEnvironmentAndDepth;
+
+// Non-const statics, as the DWARF has them (no location: GlobalOpt folds them late, which keeps the boom mike clamp's
+// two MINs apart until InstCombine folds the outer MAX's compare into the first one)
+static float AE_COS_CONE_ANGLE = 0.707f;
+static float AE_COS_REAR_CONE_ANGLE = -0.707f;
+static float AE_MAX_DIRNL_MIKE_ATTN = -6.0f;
+static float AE_BOOM_MIKE_LENGTH = 0.5f;
+static float AE_MIN_MIKE_DIST_TO_PLAYER = 0.5f;
+static float AE_1ST_PERSON_PULLBACK_DIST = 2.0f;
+
+float CAEAudioEnvironment::GetDopplerRelativeFrequency(float fOldDistance, float fNewDistance,
+                                                       UInt32 TimeOldDistanceUpdated, UInt32 TimeNewDistanceUpdated,
+                                                       float fDopplerScale)
+{
+    float fDistanceChange;
+    float fRelativeVelocityMpS;
+    float fAbsRelativeVelocityMpS;
+    UInt32 TimeStep;
+
+    fDistanceChange = fNewDistance - fOldDistance;
+
+    if (TheCamera.Get_Just_Switched_Status() || TimeNewDistanceUpdated <= TimeOldDistanceUpdated ||
+        fDistanceChange == 0.0f || fDopplerScale == 0.0f)
+        return 1.0f;
+
+    TimeStep = TimeNewDistanceUpdated - TimeOldDistanceUpdated;
+
+    fRelativeVelocityMpS = fDistanceChange * 1000.0 / (float)TimeStep * fDopplerScale;
+
+    fAbsRelativeVelocityMpS = CMaths::Abs(fRelativeVelocityMpS);
+    if (fAbsRelativeVelocityMpS >= 340.0f)
+        return 1.0f;
+
+    if (fRelativeVelocityMpS >= 0.0f)
+        fRelativeVelocityMpS = CMaths::Min(fRelativeVelocityMpS, 35.0f);
+    else
+        fRelativeVelocityMpS = CMaths::Max(fRelativeVelocityMpS, -35.0f);
+
+    return 340.0f / (fRelativeVelocityMpS + 340.0f);
+}
+
+void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition, CVector *pOriginalPosition)
+{
+    CMatrix CameraMatrix;
+    CVector TranslatedPosition;
+    CVector CamToPlayer;
+    CVector MikePosition;
+    float fDistToPlayer;
+    float fBoomMikeLength;
+
+    if (pOriginalPosition)
+    {
+        switch (TheCamera.Cams[TheCamera.ActiveCam].Mode)
+        {
+        case 7:
+        case 8:
+        case 16:
+            CameraMatrix = TheCamera.GetMatrix();
+            MikePosition = TheCamera.GetPosition() - AE_1ST_PERSON_PULLBACK_DIST * CameraMatrix.GetForward();
+            break;
+
+        default:
+        {
+            CPlayerPed *pPlayer = FindPlayerPed(-1);
+            if (pPlayer)
+            {
+                CamToPlayer = pPlayer->GetPosition() - TheCamera.GetPosition();
+                fDistToPlayer = CamToPlayer.Magnitude();
+            }
+            else
+                fDistToPlayer = 0.5f;
+
+            fBoomMikeLength = MAX(0.0f, MIN(fDistToPlayer - AE_MIN_MIKE_DIST_TO_PLAYER, AE_BOOM_MIKE_LENGTH));
+            CameraMatrix = TheCamera.GetMatrix();
+            MikePosition = TheCamera.GetPosition() + fBoomMikeLength * CameraMatrix.GetForward();
+            break;
+        }
+        }
+
+        TranslatedPosition = *pOriginalPosition - MikePosition;
+
+        pRelativePosition->x = -DotProduct(TranslatedPosition, CameraMatrix.GetRight());
+        pRelativePosition->y = DotProduct(TranslatedPosition, CameraMatrix.GetForward());
+        pRelativePosition->z = DotProduct(TranslatedPosition, CameraMatrix.GetUp());
+    }
+}
+
+void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition, CPlaceable *pPlaceableObject)
+{
+    GetPositionRelativeToCamera(pRelativePosition, &pPlaceableObject->GetPosition());
+}
 
 // The table's values are from the original's data (generated from its bytes)
 static const float gAudioFreeSpacePathLoss[1280] = {
@@ -138,6 +209,40 @@ static const float gAudioFreeSpacePathLoss[1280] = {
     -84.16f, -84.19f, -84.21f, -84.24f, -84.26f, -84.29f,
 };
 
+float CAEAudioEnvironment::GetDistanceAttenuation(float fDistance)
+{
+    float fAttenuation;
+
+    if (fDistance >= 128.0f)
+        return -100.0f;
+
+    fAttenuation = gAudioFreeSpacePathLoss[(Int32)CMaths::Floor(fDistance * 10.0f)];
+
+    return fAttenuation;
+}
+
+float CAEAudioEnvironment::GetDirectionalMikeAttenuation(const CVector &RelativePosition)
+{
+    CVector vFront(0.0f, 1.0f, 0.0f);
+    float fCosAngle;
+    float fTranslatedRatio;
+
+    CVector RelativePositionNormalised = RelativePosition;
+    RelativePositionNormalised.Normalise();
+
+    fCosAngle = DotProduct(RelativePositionNormalised, vFront);
+
+    if (fCosAngle >= AE_COS_CONE_ANGLE)
+        return 0.0f;
+
+    if (fCosAngle <= AE_COS_REAR_CONE_ANGLE)
+        return AE_MAX_DIRNL_MIKE_ATTN;
+
+    fTranslatedRatio = (AE_COS_CONE_ANGLE - fCosAngle) / (AE_COS_CONE_ANGLE - AE_COS_REAR_CONE_ANGLE);
+
+    return fTranslatedRatio * AE_MAX_DIRNL_MIKE_ATTN;
+}
+
 tReverbEnvironmentAndDepth gAudioZoneToReverbEnvironmentMap[68] = {
     {AE_ENVIRONMENT_NOREVERB, -100},  {AE_ENVIRONMENT_PLAIN, -100},     {AE_ENVIRONMENT_FOREST, -100},
     {AE_ENVIRONMENT_CITY, -100},      {AE_ENVIRONMENT_LIVINGROOM, -12}, {AE_ENVIRONMENT_NOREVERB, -100},
@@ -163,121 +268,6 @@ tReverbEnvironmentAndDepth gAudioZoneToReverbEnvironmentMap[68] = {
     {AE_ENVIRONMENT_LIVINGROOM, -12}, {AE_ENVIRONMENT_LIVINGROOM, -12}, {AE_ENVIRONMENT_LIVINGROOM, -12},
     {AE_ENVIRONMENT_ROOM, -20},       {AE_ENVIRONMENT_LIVINGROOM, -12},
 };
-
-float CAEAudioEnvironment::GetDopplerRelativeFrequency(float fOldDistance, float fNewDistance,
-                                                       UInt32 TimeOldDistanceUpdated, UInt32 TimeNewDistanceUpdated,
-                                                       float fDopplerScale)
-{
-    float fDistanceChange;
-    float fRelativeVelocityMpS;
-    float fAbsRelativeVelocityMpS;
-    UInt32 TimeStep;
-
-    fDistanceChange = fNewDistance - fOldDistance;
-
-    if (TheCamera.Get_Just_Switched_Status() || TimeNewDistanceUpdated <= TimeOldDistanceUpdated ||
-        fDistanceChange == 0.0f || fDopplerScale == 0.0f)
-        return 1.0f;
-
-    TimeStep = TimeNewDistanceUpdated - TimeOldDistanceUpdated;
-
-    fRelativeVelocityMpS = fDistanceChange * 1000.0 / (float)TimeStep * fDopplerScale;
-
-    fAbsRelativeVelocityMpS = CMaths::Abs(fRelativeVelocityMpS);
-    if (fAbsRelativeVelocityMpS >= 340.0f)
-        return 1.0f;
-
-    if (fRelativeVelocityMpS >= 0.0f)
-        fRelativeVelocityMpS = CMaths::Min(fRelativeVelocityMpS, 35.0f);
-    else
-        fRelativeVelocityMpS = CMaths::Max(fRelativeVelocityMpS, -35.0f);
-
-    return 340.0f / (fRelativeVelocityMpS + 340.0f);
-}
-
-void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition, CVector *pOriginalPosition)
-{
-    CMatrix CameraMatrix;
-    CVector TranslatedPosition;
-    CVector CamToPlayer;
-    CVector MikePosition;
-    float fDistToPlayer;
-    float fBoomMikeLength;
-
-    if (pOriginalPosition)
-    {
-        switch (TheCamera.Cams[TheCamera.ActiveCam].Mode)
-        {
-        case 7:
-        case 8:
-        case 16:
-            CameraMatrix = TheCamera.GetMatrix();
-            MikePosition = TheCamera.GetPosition() - 2.0f * CameraMatrix.GetForward();
-            break;
-
-        default:
-        {
-            CPlayerPed *pPlayer = FindPlayerPed(-1);
-            fDistToPlayer = 0.0f;
-            if (pPlayer)
-            {
-                CamToPlayer = pPlayer->GetPosition() - TheCamera.GetPosition();
-                fDistToPlayer = CamToPlayer.Magnitude() - 0.5f;
-            }
-
-            fBoomMikeLength = fDistToPlayer < 0.5f ? (fDistToPlayer < 0.0f ? 0.0f : fDistToPlayer) : 0.5f;
-            CameraMatrix = TheCamera.GetMatrix();
-            MikePosition = fBoomMikeLength * CameraMatrix.GetForward() + TheCamera.GetPosition();
-            break;
-        }
-        }
-
-        TranslatedPosition = *pOriginalPosition - MikePosition;
-
-        pRelativePosition->x = -DotProduct(TranslatedPosition, CameraMatrix.GetRight());
-        pRelativePosition->y = DotProduct(TranslatedPosition, CameraMatrix.GetForward());
-        pRelativePosition->z = DotProduct(TranslatedPosition, CameraMatrix.GetUp());
-    }
-}
-
-void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition, CPlaceable *pPlaceableObject)
-{
-    GetPositionRelativeToCamera(pRelativePosition, &pPlaceableObject->GetPosition());
-}
-
-float CAEAudioEnvironment::GetDistanceAttenuation(float fDistance)
-{
-    float fAttenuation;
-
-    if (fDistance >= 128.0f)
-        return -100.0f;
-
-    fAttenuation = gAudioFreeSpacePathLoss[(Int32)CMaths::Floor(fDistance * 10.0f)];
-
-    return fAttenuation;
-}
-
-float CAEAudioEnvironment::GetDirectionalMikeAttenuation(const CVector &RelativePosition)
-{
-    CVector vFront(0.0f, 1.0f, 0.0f);
-    float fCosAngle;
-    float fTranslatedRatio;
-
-    CVector RelativePositionNormalised = RelativePosition;
-    RelativePositionNormalised.Normalise();
-
-    fCosAngle = DotProduct(RelativePositionNormalised, vFront);
-
-    if (fCosAngle >= 0.707f)
-        return 0.0f;
-
-    if (fCosAngle <= -0.707f)
-        return -6.0f;
-
-    fTranslatedRatio = (0.707f - fCosAngle) / 1.414f;
-
-    return fTranslatedRatio * -6.0f;
-}
 
 void CAEAudioEnvironment::GetReverbEnvironmentAndDepth(Int8 *pEnvironment, Int32 *pDepth)
 {
