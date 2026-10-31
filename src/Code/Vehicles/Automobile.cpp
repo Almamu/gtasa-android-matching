@@ -1,6 +1,4 @@
-// Ready for src/: all 133 functions match with the original's compiler, the Windows NDK's clang.exe (tools/cc.sh
-// since 2026-10-31), and the library builds identical with this unit in src/. It waits here until that toolchain
-// is on main, whose tools CI compiles pull requests with (branch automobile-from-source). The Linux
+// All 133 functions match with the original's compiler, the Windows NDK's clang.exe (tools/cc.sh). The Linux
 // ndk-clang (GTASA_CLANG=linux) gets UpdateWheelMatrix 48 bytes longer, and so the offsets of NitrousControl's and
 // SetupDamageAfterLoad's tail calls: the host's qsort decides it (see UpdateWheelMatrix's comment and
 // docs/symptoms/host-qsort-order-changes-phi-uses.md). Several shapes are FAKEMATCH (see each comment).
