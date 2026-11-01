@@ -2,27 +2,38 @@
 // - Fire: 24 bytes short. The original keeps pWeaponInfo in registers (r4, then r6) and spills bUseTimer to
 //   [sp, #0x14], storing it on every path into the post-switch block; ours spills pWeaponInfo and keeps bUseTimer in
 //   r4 (greedy register allocation). FireInstantHit and FireAreaEffect always return true, so IPSCCP drops their
-//   results' tests in both builds.
+//   results' tests in both builds. Lead: the original's DWARF gives bUseTimer DW_AT_const_value 1 (one DBG_VALUE
+//   only, like bWeaponFired), ours a location list (const 1, then const 0 from a `bUseTimer = false`): the
+//   original's false assignments (lines 350 and the area-effect case) left no dbg.value, so they reach the
+//   post-switch phi another way (unconfirmed which; look at how the two false paths are written).
 // - FireInstantHit: 28 bytes short (ratio 0.69). The original places the player-camera branch's pTargetPosn == NULL
-//   part (Find3rdPersonCamTargetVector, line 930 on) and the IK branch's ped/vehicle targeting (833-910) after the
-//   common tail, and spills pWeaponInfo to [sp, #0x4c]. The Find3rd block is followed there by its own copy of lines
-//   934-938 (fxShotVector = ...; Normalise(); if (fAccuracy != 0.0f)), far bigger than block placement's tail
-//   duplication threshold, so look for a source shape that repeats them. The gun-shell switch's skip path (all its
+//   part (Find3rdPersonCamTargetVector, line 930) and the IK branch's ped/vehicle targeting (833-910) after the
+//   function's return block, and spills pWeaponInfo to [sp, #0x4c]. Corrected: there is no second copy of lines
+//   934-938; the Find3rd block falls through into the shared 934-938 tail and the pTargetPosn != NULL block (932)
+//   jumps into it (b.w), as in ours; only the chain's position differs (ours puts it at +0x668, the original at
+//   +0xc0c), so it's block placement's chain order (block frequencies). The gun-shell switch's skip path (all its
 //   case bodies are line 0), the pellet retrace condition and the water test's ternary are unconfirmed shapes.
 // - DoBulletImpact: 16 bytes short (ratio 0.94). The object case's !GetIsStatic() force block is placed late in the
-//   original (with the GetIsStatic test duplicated and nIncrementalHit reloaded); the head-shot magBlood is an
-//   ite pair in the original, a select in ours; the original tail-duplicates the final if (pEntity && ...) test.
+//   original (if.end400, the 1871 test, gets nIncrementalHit reloaded into r6 and falls into the force block; the
+//   1868/1869 path has a tail-duplicated copy of the test and branches to it); ours keeps nIncrementalHit in r10
+//   from the ldrd and puts the force block after the 1869 path. The head-shot magBlood is an ite pair (a diamond
+//   joining the AddBlood block directly) in the original, a select in ours (the inner if/else keeps its own join).
+//   The fShootForce test is on one line (1874, `if (` at 6 tabs: the flags load at column 34 is the first bitfield's
+//   name, the merged 0xa0 test at 51 its `||`, so the first operand has a 16-character name: bPoolBallPhysics).
+//   A one-line ternary instead places the force block as the original does (same size, ratio 0.977) but keeps a
+//   branch on the first bit and contradicts those columns.
 // - FireInstantHitFromCar: same size (ratio 0.95). Only the non-bike block differs: the original loads origin.y and
 //   .z before .x for the += and the left operator- (isel scheduling; same IR shape as the bike block, which
-//   matches).
+//   matches). In ours the three loads are one cluster (ScheduleDAGSDNodes::ClusterNeighboringLoads); the original's
+//   x load is outside the y/z cluster in both blocks (a different chain or base for x). Not GVN PRE's pointer phis
+//   after the 1.8f branch: removing or reordering them in the IR changes nothing.
 // - FireProjectile: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after the
 //   grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
 //   split; the != chain written either way and as !(== || ==) changes nothing);
-// - CVehicle::DoDriveByShootings: 32 bytes short; the original shares RpAnimBlendClumpGetAssociation between the
-//   look-left and look-right branches only, ours tail-merges all three (branch folding: "Using common tail in BB#23
-//   for BB#20, BB#17"). The original's bCanShootFwd branch reloads r11 ([sp, #0xc]) again after its
-//   GetAssociation call, which breaks the common tail, so the cause is register allocation, not the IR (three
-//   calls, one shared BlendAnimation in both).
+// - CVehicle::DoDriveByShootings: same size (ratio 0.88) since the clump is read as pPlayerPed->m_pRwObject (the
+//   DWARF has no GetRwObject; column 64 of line 3842 is m_pRwObject after `(RpClump*)pPlayerPed->`). Left: the
+//   bike branch's nAnimIds spills come out [0], [1], group, [2] where the original has [2], [1], group, [0]
+//   (reversing the three nAnimIds phis in the IR gives 0.89), and bFireWeapon/bLookLeft swap r8 and r9.
 #include "Weapon.h"
 #include "BulletInfo.h"
 #include "explosion.h"
@@ -2067,7 +2078,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                         if (!pObj->GetIsStatic())
                         {
                             float fShootForce = -2.0f;
-                            if (pObj->m_nPhysicalFlags.bDoorPhysics || pObj->m_nPhysicalFlags.bPoolBallPhysics)
+                            if (pObj->m_nPhysicalFlags.bPoolBallPhysics || pObj->m_nPhysicalFlags.bDoorPhysics)
                                 fShootForce = -0.2f;
                             if (nIncrementalHit)
                                 fShootForce *= 0.2f;
@@ -2699,24 +2710,24 @@ void CVehicle::DoDriveByShootings()
     {
         if (bLookLeft)
         {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), nAnimIds[0]);
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, nAnimIds[0]);
             if (pAnim == NULL || pAnim->GetBlendDelta() < 0.0f)
                 pAnim =
-                    CAnimManager::BlendAnimation((RpClump *)pPlayerPed->GetRwObject(), nAnimGroup, nAnimIds[0], 16.0f);
+                    CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, nAnimGroup, nAnimIds[0], 16.0f);
         }
         else if (bLookRight)
         {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), nAnimIds[1]);
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, nAnimIds[1]);
             if (pAnim == NULL || pAnim->GetBlendDelta() < 0.0f)
                 pAnim =
-                    CAnimManager::BlendAnimation((RpClump *)pPlayerPed->GetRwObject(), nAnimGroup, nAnimIds[1], 16.0f);
+                    CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, nAnimGroup, nAnimIds[1], 16.0f);
         }
         else if (bCanShootFwd)
         {
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), nAnimIds[2]);
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, nAnimIds[2]);
             if (pAnim == NULL || pAnim->GetBlendDelta() < 0.0f)
                 pAnim =
-                    CAnimManager::BlendAnimation((RpClump *)pPlayerPed->GetRwObject(), nAnimGroup, nAnimIds[2], 16.0f);
+                    CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject, nAnimGroup, nAnimIds[2], 16.0f);
         }
 
         // 1: ABA_FLAG_ISPLAYING
@@ -2738,16 +2749,16 @@ void CVehicle::DoDriveByShootings()
     {
         pWeapon->Reload(NULL);
 
-        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), nAnimIds[0]);
+        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, nAnimIds[0]);
         if (pAnim)
             pAnim->SetBlendDelta(-8.0f);
 
-        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), nAnimIds[1]);
+        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, nAnimIds[1]);
         if (pAnim)
             pAnim->SetBlendDelta(-8.0f);
 
         if (bCanShootFwd)
-            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->GetRwObject(), nAnimIds[2]);
+            pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject, nAnimIds[2]);
         if (pAnim)
             pAnim->SetBlendDelta(-8.0f);
     }

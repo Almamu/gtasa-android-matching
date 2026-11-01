@@ -28,7 +28,8 @@
   allocation's split, not the IR.
 - `FireInstantHit`: in the original, the `pTargetPosn == NULL` (Find3rdPersonCamTargetVector) path is followed by
   its own copy of lines 934-938. That's too big for block placement's tail duplication, so the source may repeat
-  them (unconfirmed).
+  them (unconfirmed). **Corrected** in `2026-11-01-0327-weapon-pass3.md`: there is no second copy; the
+  `!= NULL` block jumps into the shared tail, and only the chain's position differs.
 
 **Next**
 - #196: `Fire`'s spill choice (`-debug-only=regalloc`: `bUseTimer` is the post-switch phi, `pWeaponInfo` the
