@@ -98,6 +98,7 @@ struct RpGeometry
 // macros aren't in the DWARF: RenderWare's
 #define RpGeometryGetMorphTarget(_geometry, _index) (&((_geometry)->morphTarget[(_index)]))
 #define RpGeometryGetTriangles(_geometry) ((_geometry)->triangles)
+#define RpGeometryGetNumVertices(_geometry) ((_geometry)->numVertices)
 #define RpGeometryGetPreLightColors(_geometry) ((_geometry)->preLitLum)
 #define RpGeometryGetVertexTexCoords(_geometry, _uvIndex) ((_geometry)->texCoords[(_uvIndex) - 1])
 #define RpMorphTargetGetVertices(_mt) ((_mt)->verts)
