@@ -1,17 +1,10 @@
-// Doesn't match yet: 28 of 29 functions match (the data and static initializer too); the DWARF's locals and inlined
-// calls agree everywhere (tools/dwcmp.py).
-// - Update: 4816 bytes against 4832. The line table's columns show pPlayerInfo-> everywhere the draft had
-//   CWorld::Players[P]. / [0]. (the P loop, and all three restart cases; assigned &CWorld::Players[0] before the
-//   switch here, unconfirmed: a constant leaves no trace), and the WASTED penalty as two nested ifs (lines 319/322);
-//   with pPlayerInfo, the -100 score clamp written MAX(0, x - 100) matches (subs; it lt), while the Bribe one stays
-//   MAX(x - Bribe, 0) (cmp #0; it le). Left: in the WASTED and BUSTED cases the original reloads m_pMyVehicle and the
-//   status byte between the GetStatus() != STATUS_WRECKED test and SetStatus(STATUS_ABANDONED) (but not pPed), so the
-//   test isn't if-converted; the third copy (case 3/4), with the same columns, matches as written. GVN removes ours;
-//   knobs that don't reproduce the reload: -memdep-block-scan-limit, -memdep-block-number-limit,
-//   -enable-load-pre=false; a lifetime.end of an escaped local inserted between them (IR surgery) doesn't either.
-//   Line 556's CleanUpOldReference call sits at the statement's column (8), not the method name's, and so does the
-//   reload of Players[0].pPed after it (ours carries the next line's): a macro whose expansion reads pPed after the
-//   call, or a static call (unconfirmed; same in all three copies). A macro that also stores NULL leaves two stores.
+// Update: the line table's columns show pPlayerInfo-> in the P loop and all three restart cases (assigned
+// &CWorld::Players[0] before the switch here, unconfirmed: a constant leaves no trace). Each case clears the driver's
+// reference with CLEAR_REFERENCE (Entity.h): the test and the call share the statement's row, and the `if`'s join
+// makes GVN PRE the next line's Players[0].pPed load (a row-less load after the call), which in the WASTED and BUSTED
+// cases leaves the vehicle and status byte reloaded before SetStatus(STATUS_ABANDONED).
+// DWARF differences left (same bytes; tools/dwcmp.py): CalcDistanceToForbiddenTrainCrossing's locals (Dist, Bridge in
+// the original; VecToBarrier here), StopPlayerMovingFromDirection's local order, and the static initializer's calls.
 #include "gamelogic.h"
 #include "carctrl.h"
 #include "cheat.h"
@@ -122,8 +115,8 @@ void CGameLogic::ResetStuffUponResurrection()
     TheCamera.SetMotionBlur(0, 0, 0, 0, 0);
     CPad::GetPad(0)->StopShaking(0);
     CReferences::RemoveReferencesToPlayer();
-    CPopulation::m_CountDownToPedsAtStart = 10;
     CCarCtrl::CountDownToCarsAtStart = 10;
+    CPopulation::m_CountDownToPedsAtStart = 10;
     CPad::GetPad(CWorld::PlayerInFocus)->DisablePlayerControls = 0;
     GameState = 0;
     TimeOfLastEvent = 0;
@@ -266,8 +259,7 @@ void CGameLogic::Update()
             {
                 if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    pPlayerInfo->pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
-                        (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    CLEAR_REFERENCE(pPlayerInfo->pPed->m_pMyVehicle->pDriver);
                     pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
                     if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
@@ -414,8 +406,7 @@ void CGameLogic::Update()
             {
                 if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    pPlayerInfo->pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
-                        (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    CLEAR_REFERENCE(pPlayerInfo->pPed->m_pMyVehicle->pDriver);
                     pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
                     if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
@@ -502,8 +493,7 @@ void CGameLogic::Update()
             {
                 if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed)
                 {
-                    pPlayerInfo->pPed->m_pMyVehicle->pDriver->CleanUpOldReference(
-                        (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
+                    CLEAR_REFERENCE(pPlayerInfo->pPed->m_pMyVehicle->pDriver);
                     pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
 
                     if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED)
@@ -584,7 +574,9 @@ void CGameLogic::Update()
 
 void CGameLogic::ForceDeathRestart()
 {
-    CWorld::Players[CWorld::PlayerInFocus].PlayerState = 1;
+    CPlayerInfo *pPlayerInfo = &CWorld::Players[CWorld::PlayerInFocus];
+
+    pPlayerInfo->PlayerState = 1;
     GameState = 1;
     TimeOfLastEvent = CTimer::GetTimeInMilliseconds() - 3001;
     TheCamera.SetFadeColour(0, 0, 0);
@@ -599,7 +591,7 @@ void CGameLogic::StopPlayerMovingFromDirection(Int32 Player, CVector VecToOther)
     {
         pPlayerPhysical = CWorld::Players[Player].pPed->m_pMyVehicle;
     }
-    else if (!CWorld::Players[Player].pPed->m_nPedFlags.bIsStanding &&
+    else if (!CWorld::Players[Player].pPed->GetIsStanding() &&
              !CWorld::Players[Player].pPed->GetPedIntelligence()->GetTaskJetPack())
     {
         return;
@@ -696,8 +688,8 @@ bool CGameLogic::Disable2ndControllerForDebug()
 void CGameLogic::SortOutStreamingAndMemory(const CVector &posn, float heading)
 {
     CTimer::Stop();
-    float FarClip = CTimeCycle::FindFarClipForCoors(posn);
-    RwCameraSetFarClipPlane(TheCamera, FarClip);
+    float farClip = CTimeCycle::FindFarClipForCoors(posn);
+    RwCameraSetFarClipPlane(TheCamera, farClip);
     CStreaming::FlushRequestList();
     CStreaming::DeleteRwObjectsAfterDeath(posn);
     CStreaming::RemoveUnusedModelsInLoadedList();
@@ -743,8 +735,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
     pPlayerPed->m_PedAudioEntity.TurnOffJetPack();
 
     pPlayerPed->m_nPedFlags.bInVehicle = false;
-    if (pPlayerPed->m_pMyVehicle)
-        pPlayerPed->m_pMyVehicle->CleanUpOldReference((CEntity **)&pPlayerPed->m_pMyVehicle);
+    CLEAR_REFERENCE(pPlayerPed->m_pMyVehicle);
     pPlayerPed->m_pMyVehicle = NULL;
 
     pPlayerPed->GetPlayerWanted()->Reset();
@@ -819,8 +810,8 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CV
 
 void CGameLogic::PassTime(UInt32 GameMinutes)
 {
-    Int32 Minutes = CClock::ms_nGameClockMinutes + GameMinutes;
-    Int32 Hours = CClock::ms_nGameClockHours;
+    Int32 Minutes = CClock::GetGameClockMinutes() + GameMinutes;
+    Int32 Hours = CClock::GetGameClockHours();
     Int32 Days = CClock::CurrentDay;
 
     while (Minutes >= 60)
@@ -1030,7 +1021,7 @@ void CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(bool bAlways)
         if (FindPlayerPed(-1)->GetPedIntelligence()->GetTaskSwim())
             return;
 
-        if (FindPlayerPed(-1)->GetPlayerWanted()->GetWantedLevel() > 3)
+        if (FindPlayerPed(-1)->GetWantedLevel() > 3)
             return;
 
         if (CStats::GetStatValue(181) <= 1.0f)
@@ -1103,21 +1094,24 @@ float CGameLogic::CalcDistanceToForbiddenTrainCrossing(CVector Point, CVector Fo
 
 Int32 CGameLogic::FindCityClosestToPoint(CVector Point)
 {
-    float DistLA = (Point - CVector(1670.0f, -1137.0f, 0.0f)).Magnitude2D();
-    float DistSF = (Point - CVector(-1810.0f, 884.0f, 0.0f)).Magnitude2D();
-    float DistVegas = (Point - CVector(2161.0f, 2140.0f, 0.0f)).Magnitude2D();
+    float NearestDist = (Point - CVector(1670.0f, -1137.0f, 0.0f)).Magnitude2D();
+    Int32 NearestCity = 1;
 
-    Int32 ClosestCity = 1;
-    float ClosestDist = DistLA;
-    if (DistVegas < ClosestDist)
+    float TestDist = (Point - CVector(2161.0f, 2140.0f, 0.0f)).Magnitude2D();
+    if (TestDist < NearestDist)
     {
-        ClosestCity = 3;
-        ClosestDist = DistVegas;
+        NearestDist = TestDist;
+        NearestCity = 3;
     }
-    if (DistSF < ClosestDist)
-        ClosestCity = 2;
 
-    return ClosestCity;
+    TestDist = (Point - CVector(-1810.0f, 884.0f, 0.0f)).Magnitude2D();
+    if (TestDist < NearestDist)
+    {
+        NearestDist = TestDist;
+        NearestCity = 2;
+    }
+
+    return NearestCity;
 }
 
 bool CGameLogic::LaRiotsActiveHere()
