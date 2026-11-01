@@ -29,6 +29,9 @@
   declarations in `TriStripStripTris`: the DWARF's nextEdge starts as the zero register at the inlined body's start
   and its listing order is what these initialisers give. 3240 -> 3200 bytes (the original 3184), idiff 0.82 -> 0.72:
   every stack offset moved (the original's frame is still 8 bytes larger).
+- `BuildMeshGenerateExhaustiveTriStrip`: `TriStripStripTrisExhaustive` initialises trisUsed, nextEdge, firstEdge,
+  offset and bestLength at their declarations (bestLength's first DWARF range is const 0): our DWARF's listing order
+  is now the original's exactly; the code doesn't change (2680 bytes, idiff 0.71).
 
 ## Learned
 
@@ -45,5 +48,5 @@
 - `TriStripFollow`: find what makes the original's not-last block come before the latch in the coalescer's order
   (edge counts or block numbers); once it has its size, `_rpTriStripMeshCreateOutput` matches too.
 - `TriStripMeshGenerate`/`BuildMeshGenerateExhaustiveTriStrip`: the frame (8 bytes larger in the original) and one
-  more hoisted GOT value in the material loop; the exhaustive helper's DWARF order starts bestLength, trisUsed,
-  firstEdge, nextEdge, edgelist, offset (not tried).
+  more hoisted GOT value in the material loop. Both inlined helpers still lack buildStrip's DWARF location (the
+  original has it, sharing a stack slot with newStrip).

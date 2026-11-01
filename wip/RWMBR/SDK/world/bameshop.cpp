@@ -32,6 +32,9 @@
 //   `while (currentAttempt < 4)` with `switch (currentAttempt++)`, `trisUsed += TriStripFollow(...)` restored from
 //   trisUsedTemp at the top of each attempt, and the last attempt's strip is built after
 //   `if (currentAttempt < 4) continue;`. Memcpy sizes are `stripLen * sizeof(RwUInt32)` as in the original.
+//   TriStripStripTrisExhaustive initialises trisUsed, nextEdge, firstEdge, offset and bestLength (0: the DWARF's
+//   first range for it is const 0) at their declarations: that gives the DWARF's listing order exactly
+//   (binListArray, bestLength, trisUsed, firstEdge, nextEdge, edgelist, offset, meshOpFreeLists, ...); same code.
 // - TriStripFollow (590 against 596, idiff 0.93): the structure is the line table's and the DWARF's locals match.
 //   What's left is the register coalescer's order: the original joins the not-last path's copy of nextEdge
 //   (TriStripGetTriEdge's result) into the latch phi first, so the latch ends with `mov r1, r0` and the turn path
@@ -2205,15 +2208,15 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
     Edge *edgelist = NULL;
     TriStripListEntry *newStrip, *buildStrip, *revBuildStrip;
     RwUInt32 i;
-    RwUInt32 trisUsed;
+    RwUInt32 trisUsed = 0;
     TriBinList binListArray[4];
     TriBinEntry **binEntryArray;
-    Edge *nextEdge;
-    Edge *firstEdge;
-    RwUInt32 offset;
+    Edge *nextEdge = NULL;
+    Edge *firstEdge = NULL;
+    RwUInt32 offset = 0;
     MeshOpFreeLists meshOpFreeLists;
     TriBinEntry *bestTri;
-    RwInt32 bestLength;
+    RwInt32 bestLength = 0;
 
     binListArray[0].head = NULL;
     binListArray[1].head = NULL;
@@ -2246,10 +2249,6 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
     revBuildStrip->stripLen = 0;
     revBuildStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * revBuildStrip->stripSize, 0);
 
-    trisUsed = 0;
-    firstEdge = NULL;
-    nextEdge = NULL;
-    offset = 0;
     while (trisUsed < numTris)
     {
         if (binListArray[0].head)
