@@ -53,8 +53,10 @@ jobs:
       - name: Drop the checkout's credentials
         run: git config --local --unset-all http.https://github.com/.extraheader || true
 
-      - name: Check the runner's Nix installation
-        run: nix-shell --version
+      - uses: cachix/install-nix-action@v30
+        with:
+          install_options: --no-daemon
+          enable_kvm: false
 
       # before the original and the secrets are anywhere on the runner. The compiler and the third-party sources are
       # main's, committed under thirdparty/ (the pull request's thirdparty/ isn't taken). The header dependency files
@@ -169,8 +171,10 @@ jobs:
       - name: Drop the checkout's credentials
         run: git config --local --unset-all http.https://github.com/.extraheader || true
 
-      - name: Check the runner's Nix installation
-        run: nix-shell --version
+      - uses: cachix/install-nix-action@v30
+        with:
+          install_options: --no-daemon
+          enable_kvm: false
 
       - name: Check the format
         run: |
