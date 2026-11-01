@@ -1,9 +1,11 @@
-// Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes too long (3408 against 3388): the original lays the
-// loop out with the on-version corona block at the top and the coordinate update (the inlined UpdateCoronaCoors)
-// after the directional-light test, and keeps `this` in r9 and LocalRandomSeed in r5; ours puts the update first.
-// Untried: the statement on line 2629 (its code is only a reload of the flags and `this`) and other shapes of the
-// on/off/update chain. CCoronas::RenderSunReflection is the same size and differs only in the order of two loop
-// counter increments (config/nonmatching.csv material once the unit builds). Everything else matches.
+// Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes short (3368 against 3388) and laid out differently.
+// The original keeps `this` in r9 (ours: r5) and rematerialises &OutVec/&Dir (sp+0xe0) where it's used, where ours
+// keeps that address in r10 across the loop; with the registers shifted, our coordinate-update and fog paths get extra
+// copy blocks, and the on-version corona block is placed before the loop latch instead of after it, so the loop isn't
+// rotated with it at the top. The light-flag chain, the flashiness switch and the riot switch match the original's code
+// and line-table columns, and every local's location list matches but LightFade's and ColourMult's (layout order).
+// CCoronas::RenderSunReflection is the same size and differs only in the order of two loop counter increments.
+// Everything else matches.
 
 #include "Coronas.h"
 #include "2DEffect.h"
@@ -895,7 +897,7 @@ void CEntity::ProcessLightsForEntity()
     bool ApplyOnVersion;
     bool ApplyOffVersion;
     bool UpdateCoors;
-    UInt32 WindowIndex;
+    UInt32 WindowIndex = 0;
     float TimeFade;
     float LightFade;
 
@@ -925,95 +927,112 @@ void CEntity::ProcessLightsForEntity()
 
         static const UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
 
-        UInt16 LocalRandomSeed = RandomSeed ^ RandomSeedRandomiser[C & 7];
+        UInt16 LocalRandomSeed = RandomSeed;
+        LocalRandomSeed ^= RandomSeedRandomiser[C & 7];
 
         switch (pEffect->m_type)
         {
         case ET_LIGHT:
+            ColourMult = 1.0f;
+
             TransformIntoWorldSpace(Pos, pEffect->m_posn);
 
-            if ((pEffect->attr.l.m_flags & 0x20) && (pEffect->attr.l.m_flags & 0x40))
+            ApplyOnVersion = false;
+            ApplyOffVersion = false;
+            ApplyLight = false;
+            UpdateCoors = false;
+            LightFade = 1.0f;
+
+            if ((pEffect->attr.l.m_flags & 0x20) != 0 && (pEffect->attr.l.m_flags & 0x40) != 0)
             {
                 ApplyLight = true;
-                LightFade = 1.0f;
             }
-            else if (TimeFade < 1.0f && (pEffect->attr.l.m_flags & 0x20))
+            else if ((pEffect->attr.l.m_flags & 0x20) != 0 && TimeFade < 1.0f)
             {
                 ApplyLight = true;
                 LightFade = 1.0f - TimeFade;
             }
-            else if (TimeFade > 0.0f && (pEffect->attr.l.m_flags & 0x40))
+            else if ((pEffect->attr.l.m_flags & 0x40) != 0 && TimeFade > 0.0f)
             {
                 ApplyLight = true;
                 LightFade = TimeFade;
-            }
-            else
-            {
-                ApplyLight = false;
-                LightFade = 1.0f;
             }
 
             if (pEffect->attr.l.m_flashiness == FL_RANDOM_OVERRIDE_IF_WET && CWeather::WetRoads > 0.5f)
                 ApplyLight = true;
 
-            ApplyOnVersion = false;
-            ApplyOffVersion = false;
-            UpdateCoors = false;
-
             if (ApplyLight)
             {
-                ApplyOnVersion = true;
-                ColourMult = 1.0f;
-
                 switch (pEffect->attr.l.m_flashiness)
                 {
                 case FL_CONSTANT:
+                    ApplyOnVersion = true;
                     break;
                 case FL_RANDOM:
                 case FL_RANDOM_OVERRIDE_IF_WET:
-                    if (((CTimer::GetTimeInMilliseconds() ^ LocalRandomSeed) & 0x60) == 0)
+                    if ((CTimer::GetTimeInMilliseconds() ^ LocalRandomSeed) & 0x60)
                     {
-                        ApplyOnVersion = false;
+                        ApplyOnVersion = true;
+                    }
+                    else
+                    {
                         ApplyOffVersion = true;
                     }
-                    if ((LocalRandomSeed ^ (CTimer::GetTimeInMilliseconds() >> 11)) & 3)
+
+                    if ((CTimer::GetTimeInMilliseconds() >> 11 ^ LocalRandomSeed) & 3)
                         ApplyOnVersion = true;
                     break;
                 case FL_ONCE_SECOND:
-                    if (((CTimer::GetTimeInMilliseconds() + C * 128) & 512) == 0)
+                    if ((CTimer::GetTimeInMilliseconds() + C * 128) & 512)
                     {
-                        ApplyOnVersion = false;
+                        ApplyOnVersion = true;
+                    }
+                    else
+                    {
                         UpdateCoors = true;
                     }
                     break;
                 case FL_TWICE_SECOND:
-                    if (((CTimer::GetTimeInMilliseconds() + C * 256) & 1024) == 0)
+                    if ((CTimer::GetTimeInMilliseconds() + C * 256) & 1024)
                     {
-                        ApplyOnVersion = false;
+                        ApplyOnVersion = true;
+                    }
+                    else
+                    {
                         UpdateCoors = true;
                     }
                     break;
                 case FL_FIVE_SECOND:
-                    if (((CTimer::GetTimeInMilliseconds() + C * 512) & 2048) == 0)
+                    if ((CTimer::GetTimeInMilliseconds() + C * 512) & 2048)
                     {
-                        ApplyOnVersion = false;
+                        ApplyOnVersion = true;
+                    }
+                    else
+                    {
                         UpdateCoors = true;
                     }
                     break;
                 case FL_RANDOM_FLASHINESS:
                     if ((LocalRandomSeed & 0xff) <= 16)
                     {
-                        if (((CTimer::GetTimeInMilliseconds() ^ (LocalRandomSeed << 3)) & 0x60) == 0)
+                        if ((CTimer::GetTimeInMilliseconds() ^ (LocalRandomSeed << 3)) & 0x60)
                         {
-                            ApplyOnVersion = false;
+                            ApplyOnVersion = true;
+                        }
+                        else
+                        {
                             ApplyOffVersion = true;
                         }
-                        if ((LocalRandomSeed ^ (CTimer::GetTimeInMilliseconds() >> 11)) & 3)
+
+                        if ((CTimer::GetTimeInMilliseconds() >> 11 ^ LocalRandomSeed) & 3)
                             ApplyOnVersion = true;
+                    }
+                    else
+                    {
+                        ApplyOnVersion = true;
                     }
                     break;
                 case FL_RED_LIGHTS_FOR_BRIDGE:
-                    ApplyOnVersion = false;
                     if (GetIsTypeObject())
                     {
                         CObject *pObj = (CObject *)this;
@@ -1028,15 +1047,19 @@ void CEntity::ProcessLightsForEntity()
                     break;
                 case FL_ALARM:
                     if (CBridge::ShouldLightsBeFlashing() == true)
-                        ApplyOnVersion = (CTimer::GetTimeInMilliseconds() & 511) < 60;
-                    else
-                        ApplyOnVersion = false;
+                    {
+                        if ((CTimer::GetTimeInMilliseconds() & 511) < 60)
+                        {
+                            ApplyOnVersion = true;
+                        }
+                    }
                     break;
                 case FL_ON_WHEN_RAINING:
                     if (CWeather::Rain > 0.0001f)
+                    {
                         ColourMult = CWeather::Rain;
-                    else
-                        ApplyOnVersion = false;
+                        ApplyOnVersion = true;
+                    }
                     break;
                 case FL_CYCLE_1:
                 case FL_CYCLE_2:
@@ -1049,7 +1072,7 @@ void CEntity::ProcessLightsForEntity()
                     TimeInCycle = TimeInCycle % 10000;
                     Int32 Zone = TimeInCycle * 9 / 10000;
                     float ValueWithinZone = (TimeInCycle - Zone * 1111) / 1111.0f;
-
+                    ApplyOnVersion = true;
                     switch (Zone)
                     {
                     case 0:
@@ -1068,28 +1091,32 @@ void CEntity::ProcessLightsForEntity()
                     }
                     break;
                 }
-                default:
-                    ApplyOnVersion = false;
-                    break;
                 }
             }
 
             if (CGameLogic::LaRiotsActiveHere() && ApplyOnVersion && !GetIsTypeVehicle())
             {
-                if ((LocalRandomSeed & 3) == 0)
+                switch (LocalRandomSeed & 3)
                 {
+                case 0:
                     ApplyOnVersion = false;
                     ApplyOffVersion = true;
-                }
-                else if ((LocalRandomSeed & 3) == 1)
-                {
+                    break;
+                case 1:
                     if ((CTimer::GetTimeInMilliseconds() ^ (LocalRandomSeed << 3)) & 0x60)
                     {
                         ApplyOnVersion = false;
                         ApplyOffVersion = true;
                     }
+                    break;
                 }
             }
+
+            // The original reads m_flags on this line (its load is the one the directional test below reuses) and
+            // WindowIndex stays 0 in the DWARF: a test whose body only sets the unused WindowIndex. Which flag it
+            // tests and what it stores aren't in the binary (unconfirmed).
+            if (pEffect->attr.l.m_flags & 0x8)
+                WindowIndex = C;
 
             if (ApplyOnVersion && (pEffect->attr.l.m_flags & 0x800))
             {
