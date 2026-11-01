@@ -239,7 +239,7 @@ void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize
             RwUInt32 n;
 
             // FAKEMATCH: `n < numElements - 1` fits the line table's column for `-` (41), but makes IndVarSimplify
-            // add an IV for numElements - 1 (298 bytes); `!=` needs no LFTR and gives the original's code.
+            // add an IV for numElements - 1 (298 bytes); `!=` needs no LFTR and gives the original's code (#1023).
             for (n = 0; n != numElements - 1; n++)
             {
                 RwUInt32 key;
