@@ -15,10 +15,14 @@ writes after the `if` belonged one level up (they run on every path, and the ori
 look where the original's branches go), and with the source's own structure there was nothing to PRE. Watch for
 `if(` without a space (the condition starts one column earlier) when reading the depth.
 
-**Also (unresolved):** `DecodeDXTColorBlock` in `xboxtex.cpp` (#10) shows the same mechanism across an if/else: the
-shared section after it reads `dxtBlock[4..7]` and `pixels + pitch * k`, which only the else arm (its alpha stores)
-already computes, so scalar PRE inserts the GEPs in the then arm and joins them with phis (`%arrayidx250.pre-phi`),
-and ours keeps the addresses on the stack (`ldrb r6, [sb, #4]!`) where the original addresses `[r0, #4]` each time.
-`-mllvm -enable-pre=false` (a diagnostic only) takes it from 932 to 872 bytes (the original's is 874). PRE gives up
-when the value is missing in more than one predecessor or available in none, so the original's source differs there;
-not found yet.
+**Also:** `DecodeDXTColorBlock` in `xboxtex.cpp` (#10) showed the same mechanism across an if/else: the shared
+section after it reads `dxtBlock[4..7]` and `pixels[pitch * k + x]`, which only the else arm (its alpha stores)
+already computes, so scalar PRE inserted the GEPs in the then arm and joined them with phis, and ours kept the
+addresses on the stack (932 bytes against 874). The original recomputes them in both sections, so at GVN time the
+shared section had a third predecessor that lacks them: the alpha stores sat in a conditional block of their own
+(`if (doColorCompare) { ... }` inside the else, always true there and folded after GVN, no line-table row left),
+which makes `performScalarPRE` give up (`NumWithout > 1`). The DWARF agrees on the nesting (fullAlpha's lexical block
+covers the alpha stores but not the colour mix before them), not on the condition, so it is a FAKEMATCH (#1081
+cleanup issue). An `else if (cond)` form folds before GVN and doesn't help. Once PRE was gone, the shared section
+also had to index `pixels[pitch * 2 + 1]` like the alpha stores (InstCombine's `or` for the odd column) rather than
+`(pixels + pitch * 2)[1]`, which only looked better while PRE was hoisting everything.

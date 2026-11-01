@@ -1,26 +1,7 @@
-// Work in progress: 3 of 4 functions match. Left:
-// - DecodeDXTColorBlock (inline, emitted weak): 932 bytes against 874. Ours precomputes the dxtBlock + 4..7 and
-//   pixels + pitch * k addresses before the 3/4-colour split and keeps them on the stack (frame 0x24 against 0x18);
-//   the original recomputes them in the shared OR section. That is GVN's scalar PRE: the OR section's GEPs are
-//   available in the 3-colour block (the alpha stores use the same ones) and missing in the 4-colour one, so GVN
-//   inserts them there and joins them with phis, which CodeGenPrepare can't sink into addressing modes. With
-//   `-mllvm -enable-pre=false` (a diagnostic only) ours is 872 bytes, first difference at +0x2de. PRE gives up when
-//   the value is missing in more than one predecessor of the OR section (or available in none), so the original's
-//   CFG or GEPs differ there; unconfirmed how. The colour mixes now read colorTable[0]/[1] through masks,
-//   `(colorTable[0] & 0x0000FF00) >> 8` with `1 *` coefficients: the original's mixes reuse the channel ands of the
-//   colorTable computation (r8-r11), and lines 112-113's columns fit (c0's `>>` at 39, the `+` at 46, c1's `>>` at
-//   81); the colour section is now the original's but for registers. Writing the OR section's rows as (pixels + pitch * k)[x]
-//   took it from 1066 to 940 (938 with the colour indices written mask-then-shift); other address forms (both
-//   sections, x first, shifts, (dxtBlock + 4)[i], pixels[pitch * k + x] (1058)) didn't help, nor if/else stores for
-//   the alpha section. The colours as `dxtBlock[1] * 256 + dxtBlock[0]` (columns 20, 38, 40 on lines 86, 87), the
-//   chained `colorTable[2] = colorTable[3] = ...` (one strd at 110:17) and `!doColorCompare || ...` (the `||` at
-//   column 22 on line 98) follow the line table and change nothing. The columns of the rows give the row index
-//   terms as six characters (`pixels[?????? + 0]`, line 126 and 147) and ten (`pixels[?????????? + 0]`, lines 131,
-//   136, 152, 157): not `pitch` and `pitch * 2`, which are five and nine; unconfirmed what they are.
-//   The lines: colorTable[0..1] are 89-92 and 93-96 (one line per channel), the 4-colour mixes 99-106, the
-//   3-colour mix one statement over 110-113, the alpha stores 121-139 and the ORs 142-160, one line per pixel.
-// Matched shapes: CreateUncompressedImage's DXT5 index crossing a byte is `(b >> 6) | ((next & 1) << 2)`; the XBOX
-// reader's DXT1 format is `alpha == 0 ? RGB : RGBA`.
+// Matched shapes worth knowing: the 3-colour arm's alpha stores sit in a block of their own that a branch skips
+// (see the FAKEMATCH in DecodeDXTColorBlock), and both the alpha and the OR sections index pixels[pitch * k + x];
+// CreateUncompressedImage's DXT5 index crossing a byte is `(b >> 6) | ((next & 1) << 2)`; the XBOX reader's DXT1
+// format is `alpha == 0 ? RGB : RGBA`.
 #include <stdlib.h>
 #include <string.h>
 
@@ -96,28 +77,36 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
             (((1 * ((colorTable[0] & 0x0000FF00) >> 8) + 1 * ((colorTable[1] & 0x0000FF00) >> 8)) / 2) << 8) |
             (((1 * ((colorTable[0] & 0x00FF0000) >> 16) + 1 * ((colorTable[1] & 0x00FF0000) >> 16)) / 2) << 16);
 
+        // FAKEMATCH (#1081): the guard is always true here (doColorCompare holds in this arm) and leaves no code. Some
+        // conditional block is needed: with a plain block GVN's scalar PRE makes the OR section's pixels/dxtBlock
+        // addresses partially redundant (available here, missing in the 4-colour arm), inserts them in the
+        // 4-colour arm and joins them with phis (932 bytes against 874); a branch around the alpha stores gives
+        // the OR section a third predecessor, so PRE gives up. The DWARF has fullAlpha in a nested lexical block
+        // that excludes the colour mix above (as here), but the alpha stores' columns put them at the else's
+        // depth, and the condition is unknown.
+        if (doColorCompare)
         {
             const int fullAlpha = 0xFF000000;
 
-            pixels[0] = ((dxtBlock[4] & 0x03) == 0x03) ? 0 : fullAlpha;
-            pixels[1] = ((dxtBlock[4] & 0x0C) == 0x0C) ? 0 : fullAlpha;
-            pixels[2] = ((dxtBlock[4] & 0x30) == 0x30) ? 0 : fullAlpha;
-            pixels[3] = ((dxtBlock[4] & 0xC0) == 0xC0) ? 0 : fullAlpha;
+            pixels[0] = (dxtBlock[4] & 0x03) == 0x03 ? 0 : fullAlpha;
+            pixels[1] = (dxtBlock[4] & 0x0C) == 0x0C ? 0 : fullAlpha;
+            pixels[2] = (dxtBlock[4] & 0x30) == 0x30 ? 0 : fullAlpha;
+            pixels[3] = (dxtBlock[4] & 0xC0) == 0xC0 ? 0 : fullAlpha;
 
-            pixels[pitch + 0] = ((dxtBlock[5] & 0x03) == 0x03) ? 0 : fullAlpha;
-            pixels[pitch + 1] = ((dxtBlock[5] & 0x0C) == 0x0C) ? 0 : fullAlpha;
-            pixels[pitch + 2] = ((dxtBlock[5] & 0x30) == 0x30) ? 0 : fullAlpha;
-            pixels[pitch + 3] = ((dxtBlock[5] & 0xC0) == 0xC0) ? 0 : fullAlpha;
+            pixels[pitch + 0] = (dxtBlock[5] & 0x03) == 0x03 ? 0 : fullAlpha;
+            pixels[pitch + 1] = (dxtBlock[5] & 0x0C) == 0x0C ? 0 : fullAlpha;
+            pixels[pitch + 2] = (dxtBlock[5] & 0x30) == 0x30 ? 0 : fullAlpha;
+            pixels[pitch + 3] = (dxtBlock[5] & 0xC0) == 0xC0 ? 0 : fullAlpha;
 
-            pixels[pitch * 2 + 0] = ((dxtBlock[6] & 0x03) == 0x03) ? 0 : fullAlpha;
-            pixels[pitch * 2 + 1] = ((dxtBlock[6] & 0x0C) == 0x0C) ? 0 : fullAlpha;
-            pixels[pitch * 2 + 2] = ((dxtBlock[6] & 0x30) == 0x30) ? 0 : fullAlpha;
-            pixels[pitch * 2 + 3] = ((dxtBlock[6] & 0xC0) == 0xC0) ? 0 : fullAlpha;
+            pixels[pitch * 2 + 0] = (dxtBlock[6] & 0x03) == 0x03 ? 0 : fullAlpha;
+            pixels[pitch * 2 + 1] = (dxtBlock[6] & 0x0C) == 0x0C ? 0 : fullAlpha;
+            pixels[pitch * 2 + 2] = (dxtBlock[6] & 0x30) == 0x30 ? 0 : fullAlpha;
+            pixels[pitch * 2 + 3] = (dxtBlock[6] & 0xC0) == 0xC0 ? 0 : fullAlpha;
 
-            pixels[pitch * 3 + 0] = ((dxtBlock[7] & 0x03) == 0x03) ? 0 : fullAlpha;
-            pixels[pitch * 3 + 1] = ((dxtBlock[7] & 0x0C) == 0x0C) ? 0 : fullAlpha;
-            pixels[pitch * 3 + 2] = ((dxtBlock[7] & 0x30) == 0x30) ? 0 : fullAlpha;
-            pixels[pitch * 3 + 3] = ((dxtBlock[7] & 0xC0) == 0xC0) ? 0 : fullAlpha;
+            pixels[pitch * 3 + 0] = (dxtBlock[7] & 0x03) == 0x03 ? 0 : fullAlpha;
+            pixels[pitch * 3 + 1] = (dxtBlock[7] & 0x0C) == 0x0C ? 0 : fullAlpha;
+            pixels[pitch * 3 + 2] = (dxtBlock[7] & 0x30) == 0x30 ? 0 : fullAlpha;
+            pixels[pitch * 3 + 3] = (dxtBlock[7] & 0xC0) == 0xC0 ? 0 : fullAlpha;
         }
     }
 
@@ -126,20 +115,20 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
     pixels[2] |= colorTable[(dxtBlock[4] & 0x30) >> 4];
     pixels[3] |= colorTable[(dxtBlock[4] & 0xC0) >> 6];
 
-    (pixels + pitch)[0] |= colorTable[dxtBlock[5] & 0x03];
-    (pixels + pitch)[1] |= colorTable[(dxtBlock[5] & 0x0C) >> 2];
-    (pixels + pitch)[2] |= colorTable[(dxtBlock[5] & 0x30) >> 4];
-    (pixels + pitch)[3] |= colorTable[(dxtBlock[5] & 0xC0) >> 6];
+    pixels[pitch + 0] |= colorTable[dxtBlock[5] & 0x03];
+    pixels[pitch + 1] |= colorTable[(dxtBlock[5] & 0x0C) >> 2];
+    pixels[pitch + 2] |= colorTable[(dxtBlock[5] & 0x30) >> 4];
+    pixels[pitch + 3] |= colorTable[(dxtBlock[5] & 0xC0) >> 6];
 
-    (pixels + pitch * 2)[0] |= colorTable[dxtBlock[6] & 0x03];
-    (pixels + pitch * 2)[1] |= colorTable[(dxtBlock[6] & 0x0C) >> 2];
-    (pixels + pitch * 2)[2] |= colorTable[(dxtBlock[6] & 0x30) >> 4];
-    (pixels + pitch * 2)[3] |= colorTable[(dxtBlock[6] & 0xC0) >> 6];
+    pixels[pitch * 2 + 0] |= colorTable[dxtBlock[6] & 0x03];
+    pixels[pitch * 2 + 1] |= colorTable[(dxtBlock[6] & 0x0C) >> 2];
+    pixels[pitch * 2 + 2] |= colorTable[(dxtBlock[6] & 0x30) >> 4];
+    pixels[pitch * 2 + 3] |= colorTable[(dxtBlock[6] & 0xC0) >> 6];
 
-    (pixels + pitch * 3)[0] |= colorTable[dxtBlock[7] & 0x03];
-    (pixels + pitch * 3)[1] |= colorTable[(dxtBlock[7] & 0x0C) >> 2];
-    (pixels + pitch * 3)[2] |= colorTable[(dxtBlock[7] & 0x30) >> 4];
-    (pixels + pitch * 3)[3] |= colorTable[(dxtBlock[7] & 0xC0) >> 6];
+    pixels[pitch * 3 + 0] |= colorTable[dxtBlock[7] & 0x03];
+    pixels[pitch * 3 + 1] |= colorTable[(dxtBlock[7] & 0x0C) >> 2];
+    pixels[pitch * 3 + 2] |= colorTable[(dxtBlock[7] & 0x30) >> 4];
+    pixels[pitch * 3 + 3] |= colorTable[(dxtBlock[7] & 0xC0) >> 6];
 }
 
 RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat, RwUInt32 width, RwUInt32 height, RwUInt8 hasAlpha)
