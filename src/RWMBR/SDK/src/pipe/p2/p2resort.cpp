@@ -1,10 +1,3 @@
-// Not matching yet: 1 of 2 functions match.
-// - _rx_rxRadixExchangeSort: 966 bytes against 942. _repartition's part matched register for register at one
-//   point (with the min-key search as a guarded for loop); the do-while-shaped min-key search (`for (;;)` with
-//   `if (i == 0) break`) reproduces the original's umin(n - 1, 4) - 1 start but changes the allocation of the rest.
-//   The insertion sort's outer loop tests the count at the end (`subs; bne`), as written here. SWAPELEMENTS's
-//   body is now the one _rxSelectionSort's DWARF and code fix (t1 = *_r first, _l given the first argument);
-//   check each call's arguments against the DWARF locations of _l and _r.
 #include "p2resort.h"
 
 #include <stddef.h>
@@ -53,33 +46,48 @@ struct tagStackEntry
     RwUInt32 bit;
 };
 
+#define PUSH(_l, _r, _bit) \
+    { \
+        stackptr->l = (_l); \
+        stackptr->r = (_r); \
+        stackptr->bit = (_bit); \
+        stackptr++; \
+    }
+
+#define POP(_l, _r, _bit) \
+    { \
+        stackptr--; \
+        (_l) = stackptr->l; \
+        (_r) = stackptr->r; \
+        (_bit) = stackptr->bit; \
+    }
+
+// From the line table: the stack pushes and pops are one line each (107:5, 111:9, 169:21); the three loops are
+// do-whiles (their branches carry the closing braces' columns: 149:13, 176:9, 182:5); the bit is shifted in the if's
+// condition (153:17 and 153:34). The original's columns are one level shallower from the savel/saver block on, but
+// the DWARF's block for them leaves out the pop (its ranges match this layout).
 static void _repartition(RwUInt8 *l, RwUInt8 *r, RwUInt32 elementSize, RwUInt32 elementKeyOffset,
                          RwUInt32 partitioningBit)
 {
     StackEntry stack[32], *stackptr;
 
-    stack[0].l = l;
-    stack[0].r = r;
-    stack[0].bit = partitioningBit;
-    stackptr = &stack[1];
+    stackptr = stack;
+    PUSH(l, r, partitioningBit);
 
     do
     {
-        stackptr--;
-        l = stackptr->l;
-        r = stackptr->r;
-        partitioningBit = stackptr->bit;
+        POP(l, r, partitioningBit);
 
         {
             RwUInt8 *savel, *saver;
 
             savel = l;
 
-            for (;;)
+            do
             {
                 saver = r;
 
-                for (;;)
+                do
                 {
                     while (!(KEY(l) & partitioningBit))
                     {
@@ -101,64 +109,51 @@ static void _repartition(RwUInt8 *l, RwUInt8 *r, RwUInt32 elementSize, RwUInt32 
                         }
                     }
 
-                    SWAPELEMENTS(r, l, elementSize);
+                    SWAPELEMENTS(l, r, elementSize);
 
                     l += elementSize;
                     r -= elementSize;
-
-                    if (l > r)
-                    {
-                        break;
-                    }
-                }
+                } while (l <= r);
 
             partitioned:
-                partitioningBit >>= 1;
-
-                if (!partitioningBit)
+                if ((partitioningBit >>= 1) == 0)
                 {
                     break;
                 }
 
                 {
                     RwUInt8 *defer_l = r + elementSize;
+                    RwUInt8 *defer_r = saver;
 
-                    if (saver >= defer_l + 5 * elementSize)
+                    if (defer_r >= defer_l + 5 * elementSize)
                     {
-                        stackptr->l = defer_l;
-                        stackptr->r = saver;
-                        stackptr->bit = partitioningBit;
-                        stackptr++;
+                        PUSH(defer_l, defer_r, partitioningBit);
                     }
-                }
 
-                r = l - elementSize;
-                l = savel;
-
-                if (r < savel + 5 * elementSize)
-                {
-                    break;
+                    r = l - elementSize;
+                    l = savel;
                 }
-            }
+            } while (r >= savel + 5 * elementSize);
         }
     } while (stackptr != stack);
 }
 
+// One line holds the outer loop's += (column 21) and its decrement (column 37): the advance and the test are the
+// while's condition, so the caller passes the whole count.
 static void _insertionsort(RwUInt8 *elements, RwUInt32 numElements, RwUInt32 elementSize, RwUInt32 elementKeyOffset)
 {
-    for (; numElements > 0; numElements--)
+    while (elements += elementSize, --numElements)
     {
         RwUInt32 keyToPlace;
         RwUInt8 *p;
 
-        elements += elementSize;
         keyToPlace = KEY(elements);
 
         p = elements;
 
         while (KEY(p - elementSize) > keyToPlace)
         {
-            SWAPELEMENTS(p, p - elementSize, elementSize);
+            SWAPELEMENTS(p - elementSize, p, elementSize);
             p -= elementSize;
         }
     }
@@ -169,55 +164,54 @@ void _rx_rxRadixExchangeSort(void *elements, RwUInt32 numElements, RwUInt32 elem
 {
     if (elements == NULL || elementKeyOffset + sizeof(RwUInt32) > elementSize || keyLo >= keyHi)
     {
-        return;
+        // Nothing here: the function has one return, at its end (the epilogue carries its line, column 5).
     }
-
-    if (numElements >= 6)
+    else
     {
-        _repartition((RwUInt8 *)elements, (RwUInt8 *)elements + (numElements - 1) * elementSize, elementSize,
-                     elementKeyOffset, 1 << _msbitpos(keyHi));
-    }
-
-    if (numElements >= 2)
-    {
-        RwUInt32 i;
-        RwUInt32 minKeyIndex, minKey;
-
-        minKeyIndex = numElements - 1;
-        if (minKeyIndex > 4)
+        if (numElements >= 6)
         {
-            minKeyIndex = 4;
+            _repartition((RwUInt8 *)elements, (RwUInt8 *)elements + (numElements - 1) * elementSize, elementSize,
+                         elementKeyOffset, 1 << _msbitpos(keyHi));
         }
 
-        minKey = KEY((RwUInt8 *)elements + minKeyIndex * elementSize);
-
-        i = minKeyIndex - 1;
-
-        for (;;)
+        if (numElements >= 2)
         {
-            RwUInt32 key = KEY((RwUInt8 *)elements + i * elementSize);
+            RwUInt32 i;
+            RwUInt32 minKeyIndex, minKey;
 
-            if (key < minKey)
+            minKeyIndex = numElements - 1;
+            if (minKeyIndex > 4)
             {
-                minKey = key;
-                minKeyIndex = i;
+                minKeyIndex = 4;
             }
 
-            if (i == 0)
+            minKey = KEY((RwUInt8 *)elements + minKeyIndex * elementSize);
+
+            i = minKeyIndex - 1;
+
+            do
             {
-                break;
+                RwUInt32 key;
+
+                key = KEY((RwUInt8 *)elements + i * elementSize);
+
+                if (key < minKey)
+                {
+                    minKey = key;
+                    minKeyIndex = i;
+                }
+            } while (i--);
+
+            if (minKeyIndex != 0)
+            {
+                SWAPELEMENTS((RwUInt8 *)elements, (RwUInt8 *)elements + minKeyIndex * elementSize, elementSize);
             }
 
-            i--;
+            _insertionsort((RwUInt8 *)elements, numElements, elementSize, elementKeyOffset);
         }
-
-        if (minKeyIndex != 0)
-        {
-            SWAPELEMENTS((RwUInt8 *)elements + minKeyIndex * elementSize, (RwUInt8 *)elements, elementSize);
-        }
-
-        _insertionsort((RwUInt8 *)elements, numElements - 1, elementSize, elementKeyOffset);
     }
+
+    return;
 }
 
 void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize, RwUInt32 elementKeyOffset,
@@ -225,9 +219,9 @@ void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize
 {
     if (elements == NULL || elementKeyOffset + sizeof(RwUInt32) > elementSize || keyLo >= keyHi || numElements < 2)
     {
-        return;
+        // As in _rx_rxRadixExchangeSort: one return, at the end.
     }
-
+    else
     {
         RwUInt8 *elem = (RwUInt8 *)elements;
 
@@ -260,4 +254,6 @@ void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize
             }
         } while (elem += elementSize, --numElements);
     }
+
+    return;
 }
