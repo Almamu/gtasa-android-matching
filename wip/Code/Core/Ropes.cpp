@@ -1,7 +1,23 @@
-// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5464 bytes, the original
-// 5468 (5432 before 2026-11-01; tools/idiff.py ratio 0.715 only because registers moved; with registers and
-// immediates ignored the instruction sequences agree 0.867, 0.857 before). Everything up to the pickup switch (line
-// 785) agrees instruction for instruction with registers ignored; every difference is in the pickup code.
+// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5484 bytes, the original
+// 5468 (5464 before deep190's FAKEMATCH below, 5432 before 2026-11-01). `tools/idiff.py -m` (registers ignored):
+// 0.938 (0.933 before); with registers 0.826 (0.715). Everything up to the pickup switch (line 785) agrees
+// instruction for instruction with registers ignored; what is left is register allocation, which is global here
+// (`this` is r11 in the original, r9 in ours, r10 before).
+// 2026-11-01 (deep190): the reloads of m_pWinchCarriedObject in case 2's ped test and case 7's objects test come from
+// the first JumpThreading NOT threading a merge after the switch: then at GVN the ped/objects loads have several
+// unavailable predecessors (the vehicle code's exits), no load PRE, and the second JumpThreading (after GVN) threads
+// the merges, leaving case 2 -> ped test and case 7 -> objects load with a reload, as in the original. A dead
+// statement costing more than 6 instructions at JumpThreading time (deleted by the InstCombine after it) does that:
+// after the switch (5476 bytes, `this` in r10, -m 0.937) or after the vehicle block (5484, `this` in r9, -m 0.938,
+// pre-switch register differences 204 -> 127: kept, marked FAKEMATCH). Which statement it is changes nothing (any
+// with cost >= 7 gives the same object); after the ped block, or at the end of the vehicle or ped block, it doesn't
+// give the reloads (the latter two tail-merge the GapZ code: 5408). The original keeps ConstantHoisting's base -2566
+// in r12 from the switch block through the ped loop (saved in r8 around IsPlayer) and the vehicle loop and the flags
+// on the stack; ours rematerialises -2566 (its interval has the lowest spill weight) and keeps two flags in r12/lr,
+// which also moves the vehicle pickup block after the objects code. Not it on top of the reloads (same object):
+// case 3 falling through into case 1, `default: break;`, no `case 5`, the vehicle type tests reordered, `i = 0`
+// instead of break. bCheckController = false now comes before the fMoveDistance assignment (the DWARF's
+// bCheckController location list =1 =0 =1 =0 now matches; same code).
 // 2026-11-01 (deep165): the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) ||
 // (bPickUpObjects6 && KMB_PLANK) || (bPickUpObjects7 && KMB_BOMB)`, one flag per model: lines 917-920 each hold one
 // model test (its MI_ global at column 60, as on 915), only 917 has a flag test (column 28: 5-7 equal 4 and fold), and
@@ -454,8 +470,8 @@ void CRope::Update()
                     {
                         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_CRANE_UP, NULL, 1) == true)
                         {
-                            fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
                             bCheckController = false;
+                            fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
                         }
                         if (bCheckController)
                             fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonSquare() * 0.00001f;
@@ -471,8 +487,8 @@ void CRope::Update()
                         bCheckController = true;
                         if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_CRANE_DOWN, NULL, 1) == true)
                         {
-                            fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
                             bCheckController = false;
+                            fMoveDistance = CTimer::GetTimeStep() * 0.00255f;
                         }
                         if (bCheckController)
                             fMoveDistance = CTimer::GetTimeStep() * CPad::GetPad(0)->GetButtonCross() * 0.00001f;
@@ -675,6 +691,12 @@ void CRope::Update()
                             }
                         }
                     }
+
+                    // FAKEMATCH: a dead statement (InstCombine deletes it) that keeps the first JumpThreading from
+                    // threading this merge, so case 2's ped test and case 7's objects test reload
+                    // m_pWinchCarriedObject as in the original; the statement itself is a guess (EndOfRopeSpeed is a
+                    // DWARF local nothing else uses; the original has two lines with no code here, 865-866)
+                    EndOfRopeSpeed = aSpeeds[31] * CTimer::GetTimeStep();
 
                     if (bPickUpPeds && !m_pWinchCarriedObject)
                     {
