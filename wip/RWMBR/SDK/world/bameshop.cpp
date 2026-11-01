@@ -1,44 +1,44 @@
-// Work in progress: every function is drafted; 12 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 15 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
 // RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
-// _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip). Left:
+// _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost,
+// RpTriStripMeshTunnel). Left:
+// - Same code but for a local call's offset (they match once the functions before the callee have their sizes):
+//   RpBuildMeshGenerateTriStrip (its bl to _rpTriStripMeshCreateOutput; _rpTriStripMeshCreate is 8 bytes short),
+//   _rpTriListMeshGenerate (SortPolygons' pc-relative address) and the b.w wrappers (Preprocess,
+//   DefaultIgnoreWinding, ...).
 // - Drafts from the code, structure only: TriStripMeshGenerate (ours 3228 bytes, the original 3184; its inlined
 //   TriStripStripTris start-edge choice and attempt loop are approximations; tools/dwcmp.py lists the DWARF's
 //   numAllocatedOutMeshes, bytes and indexSize locals and TriStripStripTris' cacheOffset, revBuildStrip, source and
 //   testResult as missing), BuildMeshGenerateExhaustiveTriStrip (2560 against 2668, the same missing locals),
 //   _rpTriStripMeshCreateOutput (1690 against 1834: the joining state machine is read from the line table; the gotos
-//   between its passes aren't reproduced), RpTriStripMeshTunnel (1536 against 1496, with the tunnel helpers
-//   inlined), RpTriStripMeshQuick (1148 against 1172: block layout of the main loop).
-// - RpBuildMeshGenerateTriStrip (600 against 616): our compiler turns the two material loops into nested "same
-//   material run" loops, the original keeps one flat loop; `i + 1 < numTriangles`, while forms and statement
-//   orders didn't change it.
-// - TriStripFollow (600 against 596): the line table has no TRIFREE ternaries. The original tests
-//   `currentAttempt <= 3` once in an if/else on lines 874 (picking bestTri: tri1 then tri2, used2 or used, with a
-//   break when neither is free), 940 (nextIsLast) and 979 (otherIsLast), and `addedTris++` is on line 906, before
-//   TriStripMarkTriUsed (909). The columns of 942/947/981/986 put a macro (one column for both free tests) in the
-//   second operand of `!nextEdge || ...`. Written that way (bestTri = NULL, `if (!bestTri) break;`) it grows to
-//   614 bytes, so the draft keeps the TRIFREE form for now.
-// - TriStripJoin (612 against 616): the line table puts rows of lines 1891-1892 inside the first search loop
-//   (line 1790) and rows of 1817-1863 between the searches, so the search loops are shaped differently from the
-//   draft's three while loops; not followed up yet.
-// - Register allocation, structure as in the line tables: _rpTriStripMeshCreate (632 against 640; the edge search
-//   keeps testEdge in r6, the original r8 and keeps i spilled across the j loop; the condition's operands are written
-//   as the columns of lines 3005-3007 have them), RpTriStripDefaultCost (530 against 536: the while loop is at the
-//   function's top level, line 3987, after the nested ifs that set next2 and next3, as written now; what's left is
-//   the allocation in the inlined _rpTriStripPolygonSharedVertex4, where the original keeps i on the stack).
+//   between its passes aren't reproduced). Read their line tables' columns as done for RpTriStripMeshQuick below.
+// - RpTriStripMeshQuick (1182 against 1172, idiff 0.98): rewritten from the line table's columns (the adjList search
+//   is a `while (i < 4)` at the top level with the processing in its `if (curr != end)`, restarting with `i = 0`:
+//   the original fully unrolls the four checks; `goto` and `i = -1` forms give the same code, the while form fits
+//   the line numbers to the return on 4341). Left: the original keeps the j loop's `test != NULL` and
+//   `rwLLLinkAttached` tests as two branches with `length = 1` between them, ours if-converts them into one; and
+//   the first strip walk's phi copies (one extra mov).
+// - TriStripFollow (590 against 596, idiff 0.93): the structure is the line table's (bestTri = NULL and the
+//   `currentAttempt <= 3` if/else on 874, `if (!bestTri) break;`, addedTris++ on 906, the EDGEFREE macros on
+//   942/947/981/986, turnResult FALSE/TRUE as the DWARF has them, the two v3 store tails merged at line 0) and the
+//   DWARF's locals match. Left: the latch's nextEdge phi: the original keeps it in r0 and copies it to the header's
+//   r1 in the latch; ours coalesces it with the header phi (register coalescer order: the latch has more edges than
+//   the not-last path's block). Phi orders in the header and the latch (IR surgery, all 144) change nothing.
+// - Register allocation, structure as in the line tables: _rpTriStripMeshCreate (632 against 640; spill slot order
+//   and where i is spilled differ, testEdge in r6 against r8; the original's degenerate test has one column, 2971:13,
+//   probably a macro).
 // - Same size, register allocation only: RpBuildMeshGenerateTrivialTriStrip (the triangle pointer and the counter
 //   swap registers). The loop is `while (--numStrips >= 0)`: the original's IV start has the `--`'s column (12).
 //   Neither the phi order nor the use-list order of the triangle pointer's phi or of numTriangles (IR surgery,
-//   every permutation) changes the allocation.
+//   every permutation) changes the allocation. The vertIndex loads have column 29 (ours 28): the right-hand side
+//   starts one column later than `*FillStripInds++ = meshTriangles->...` puts it.
 // - The single-exit vertex helpers: _rpTriStripPolygonSharedVertex2/3 and OtherSharedVertex2 jump to one return
 //   (`goto found`) and OtherVertex breaks out of its loop: the original loads the returned vertIndex[i] again at a
 //   single return point (one load after the phi of the addresses in _rpTriStripGetStrip), which an early `return`
 //   inside the loops doesn't give (the found load is the compare's); a break-and-test form doesn't match either.
 // - SortPolygonsInTriListMesh matches with maxVertex declared before i on line 335 (`maxVertex, i, numTriangles`,
 //   `maxVertex, numTriangles, i` and `numTriangles, maxVertex, i` all match; nothing tells them apart).
-//   TriStripJoin's declarations follow the DWARF's lines (`i, j` first, line 1734), which changed nothing.
-// - _rpTriListMeshGenerate matches but for SortPolygons' pc-relative address in its literal pool, and the b.w
-//   wrappers (Preprocess, DefaultIgnoreWinding, ...) only for their branch offsets: both follow the layout.
 #include "bameshop.h"
 #include <math.h>
 #include <stdlib.h>
@@ -143,6 +143,8 @@ struct _rpTriStripEdge
 #define TRIFREE(tri) ((currentAttempt <= 3) ? ((tri) && !(tri)->used2) : ((tri) && !(tri)->used))
 #define EDGEFREE2(edge) (((edge)->tri1 && !(edge)->tri1->used2) + ((edge)->tri2 && !(edge)->tri2->used2))
 #define EDGEFREE(edge) (((edge)->tri1 && !(edge)->tri1->used) + ((edge)->tri2 && !(edge)->tri2->used))
+// RenderWare's (not in the DWARF): one column for the whole test in the line tables
+#define rwLLLinkAttached(link) ((link)->next)
 #define RwMin(a, b) (((a) > (b)) ? (b) : (a))
 #define RwMax(a, b) (((a) > (b)) ? (a) : (b))
 
@@ -2555,7 +2557,7 @@ RpTriStripMesh *RpTriStripMeshTunnel(RpTriStripMesh *mesh, void *data)
 
 RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute__((unused)))
 {
-    RwLLLink *curr, *end;
+    RwLLLink *end, *curr;
     RwLinkList adjList[4];
     RwUInt32 i, j;
     RpTriStripPolygon *polygon;
@@ -2576,151 +2578,171 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
 
         polygon = rwLLLinkGetData(curr, RpTriStripPolygon, inUsedLink);
         adj = 0;
-        for (j = 0; j < polygon->numEdges; j++)
+        for (i = 0; i < polygon->numEdges; i++)
         {
-            edge = polygon->edges[j];
-            if ((edge->poly1 && edge->poly1 != polygon) || (edge->poly2 && edge->poly2 != polygon))
+            edge = polygon->edges[i];
+
+            if ((NULL != edge->poly1 && edge->poly1 != polygon) || (NULL != edge->poly2 && edge->poly2 != polygon))
             {
                 adj++;
             }
         }
-        rwLinkListAddLLLink(&adjList[adj], &polygon->inFreeLink);
 
+        rwLinkListAddLLLink(&adjList[adj], &polygon->inFreeLink);
         curr = rwLLLinkGetNext(curr);
     }
 
     testFrame = 0;
-    for (;;)
+
+    i = 0;
+    while (i < 4)
     {
-        RpTriStripEdge *edge, *next;
-        RpTriStripPolygon *test;
-        RxVertexIndex oldIndex;
+        curr = rwLinkListGetFirstLLLink(&adjList[i]);
+        end = rwLinkListGetTerminator(&adjList[i]);
 
-        for (i = 0; i < 4; i++)
+        if (curr != end)
         {
-            if (rwLinkListGetFirstLLLink(&adjList[i]) != rwLinkListGetTerminator(&adjList[i]))
+            RpTriStripEdge *edge, *next;
+            RpTriStripPolygon *test;
+            RxVertexIndex oldIndex;
+
+            bestLength = 0;
+            bestDir = 0;
+            polygon = rwLLLinkGetData(curr, RpTriStripPolygon, inFreeLink);
+
+            for (j = 0; j < 6; j++)
             {
-                break;
-            }
-        }
-        if (i == 4)
-        {
-            break;
-        }
+                RwUInt32 length;
 
-        polygon = rwLLLinkGetData(rwLinkListGetFirstLLLink(&adjList[i]), RpTriStripPolygon, inFreeLink);
-
-        bestLength = 0;
-        bestDir = 0;
-        for (j = 0; j < 6; j++)
-        {
-            RwUInt32 length;
-
-            edge = polygon->edges[j % 3];
-            test = edge->poly1 == polygon ? edge->poly2 : edge->poly1;
-            length = 1;
-            if (test && test->inFreeLink.next)
-            {
-                oldIndex = j < 3 ? edge->vert1 : edge->vert2;
-
-                testFrame++;
-                if (testFrame == 0)
+                length = 1;
+                edge = polygon->edges[j % 3];
+                test = polygon == edge->poly1 ? edge->poly2 : edge->poly1;
+                if (test != NULL && rwLLLinkAttached(&test->inFreeLink))
                 {
-                    testFrame = 1;
-                }
-                polygon->testFrame = testFrame;
-
-                while (test && test->testFrame != testFrame)
-                {
-                    test->testFrame = testFrame;
-                    next = _rpTriStripEdgeFindNext(edge, test, oldIndex, testFrame);
-                    length++;
-                    if (!next)
+                    oldIndex = j < 3 ? edge->vert1 : edge->vert2;
+                    testFrame++;
+                    if (testFrame == 0)
                     {
-                        break;
+                        testFrame = 1;
                     }
+                    polygon->testFrame = testFrame;
 
-                    oldIndex = (edge->vert1 == next->vert1 || edge->vert1 == next->vert2) ? edge->vert1 : edge->vert2;
-                    edge = next;
-                    test = next->poly1 == test ? next->poly2 : next->poly1;
+                    while (test != NULL && testFrame != test->testFrame)
+                    {
+                        test->testFrame = testFrame;
+                        length++;
+
+                        next = _rpTriStripEdgeFindNext(edge, test, oldIndex, testFrame);
+
+                        if (next)
+                        {
+                            if (edge->vert1 == next->vert1 || edge->vert1 == next->vert2)
+                            {
+                                oldIndex = edge->vert1;
+                            }
+                            else
+                            {
+                                oldIndex = edge->vert2;
+                            }
+
+                            test = test == next->poly1 ? next->poly2 : next->poly1;
+                            edge = next;
+                        }
+                        else
+                        {
+                            test = NULL;
+                        }
+                    }
                 }
-            }
 
-            if (length > bestLength)
-            {
-                bestLength = length;
-                bestDir = j;
-            }
-        }
-
-        rwLinkListRemoveLLLink(&polygon->inFreeLink);
-        rwLLLinkInitialize(&polygon->inFreeLink);
-
-        edge = polygon->edges[bestDir % 3];
-        test = edge->poly1 == polygon ? edge->poly2 : edge->poly1;
-        if (test && test->inFreeLink.next)
-        {
-            oldIndex = bestDir < 3 ? edge->vert1 : edge->vert2;
-            while (test && test->testFrame)
-            {
-                edge->strip = TRUE;
-                test->testFrame = 0;
-                rwLinkListRemoveLLLink(&test->inFreeLink);
-                rwLLLinkInitialize(&test->inFreeLink);
-
-                next = _rpTriStripEdgeFindNext(edge, test, oldIndex, 0);
-                if (!next)
+                if (length > bestLength)
                 {
-                    break;
+                    bestLength = length;
+                    bestDir = j;
                 }
-
-                oldIndex = (edge->vert1 == next->vert1 || edge->vert1 == next->vert2) ? edge->vert1 : edge->vert2;
-                rwLinkListRemoveLLLink(&test->inEndLink);
-                rwLLLinkInitialize(&test->inEndLink);
-                edge = next;
-                test = next->poly1 == test ? next->poly2 : next->poly1;
             }
-        }
 
-        {
-            RpTriStripPolygon *next, *curr, *prev;
+            rwLinkListRemoveLLLink(&polygon->inFreeLink);
+            rwLLLinkInitialize(&polygon->inFreeLink);
 
-            prev = NULL;
-            curr = polygon;
-            next = RpTriStripPolygonFollowStrip(curr, prev);
-            while (next)
+            edge = polygon->edges[bestDir % 3];
+            test = polygon == edge->poly1 ? edge->poly2 : edge->poly1;
+            if (test != NULL && rwLLLinkAttached(&test->inFreeLink))
             {
-                prev = curr;
-                curr = next;
+                oldIndex = bestDir < 3 ? edge->vert1 : edge->vert2;
+
+                while (test != NULL && 0 != test->testFrame)
+                {
+                    edge->strip = TRUE;
+                    test->testFrame = 0;
+
+                    rwLinkListRemoveLLLink(&test->inFreeLink);
+                    rwLLLinkInitialize(&test->inFreeLink);
+
+                    next = _rpTriStripEdgeFindNext(edge, test, oldIndex, 0);
+
+                    if (next)
+                    {
+                        if (edge->vert1 == next->vert1 || edge->vert1 == next->vert2)
+                        {
+                            oldIndex = edge->vert1;
+                        }
+                        else
+                        {
+                            oldIndex = edge->vert2;
+                        }
+
+                        rwLinkListRemoveLLLink(&test->inEndLink);
+                        rwLLLinkInitialize(&test->inEndLink);
+                        test = test == next->poly1 ? next->poly2 : next->poly1;
+                        edge = next;
+                    }
+                    else
+                    {
+                        test = NULL;
+                    }
+                }
+            }
+
+            {
+                RpTriStripPolygon *next, *curr, *prev;
+
+                prev = NULL;
+                curr = polygon;
                 next = RpTriStripPolygonFollowStrip(curr, prev);
-            }
-
-            next = prev;
-            while (curr)
-            {
-                RpTriStripPolygon *temp;
-
-                for (j = 0; j < 3; j++)
+                while (next)
                 {
-                    edge = curr->edges[j];
-                    temp = edge->poly1 == curr ? edge->poly2 : edge->poly1;
-                    if (temp && temp->inFreeLink.next)
+                    prev = curr;
+                    curr = next;
+                    next = RpTriStripPolygonFollowStrip(curr, prev);
+                }
+                next = prev;
+                while (curr)
+                {
+                    for (j = 0; j < 3; j++)
                     {
-                        rwLinkListRemoveLLLink(&temp->inFreeLink);
-                        rwLLLinkInitialize(&temp->inFreeLink);
-                        rwLinkListAddLLLink(&adjList[_rpTriStripPolygonAdjCount(temp)], &temp->inFreeLink);
+                        RpTriStripPolygon *temp;
+
+                        temp = curr == curr->edges[j]->poly1 ? curr->edges[j]->poly2 : curr->edges[j]->poly1;
+                        if (temp != NULL && rwLLLinkAttached(&temp->inFreeLink))
+                        {
+                            rwLinkListRemoveLLLink(&temp->inFreeLink);
+                            rwLLLinkInitialize(&temp->inFreeLink);
+                            rwLinkListAddLLLink(&adjList[_rpTriStripPolygonAdjCount(temp)], &temp->inFreeLink);
+                        }
                     }
-                }
 
-                if (!next)
-                {
-                    break;
+                    prev = curr;
+                    curr = next;
+                    next = curr ? RpTriStripPolygonFollowStrip(curr, prev) : NULL;
                 }
-
-                temp = RpTriStripPolygonFollowStrip(next, curr);
-                curr = next;
-                next = temp;
             }
+
+            i = 0;
+        }
+        else
+        {
+            i++;
         }
     }
 
