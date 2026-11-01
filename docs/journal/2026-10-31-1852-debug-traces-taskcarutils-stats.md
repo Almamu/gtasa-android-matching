@@ -11,7 +11,8 @@
 
 ## Learned
 
-- **`GetNearestCarPassengerDoor` (1092/1008) is a bool phi web sliced from the wrong end**
+- **`GetNearestCarPassengerDoor` (1092/1008) is a bool phi web sliced from the wrong end** (corrected in
+  `2026-10-31-2001-traces-follow-up.md`: the original slices from the same phi; its three failing edges share one block)
   (`docs/symptoms/bool-phi-web-sliced-from-a-later-merge.md`): `-debug-only=instcombine` shows `SLICING UP PHI` start
   at `bFreeDoor.1` (the merge after the tandem/front if-else, reached first by InstCombine's DFS through the else),
   leaving `bFreeDoor.0` an `i8` phi read through `extract.t`, the cmp/movne normalisations. `int bFreeDoor`

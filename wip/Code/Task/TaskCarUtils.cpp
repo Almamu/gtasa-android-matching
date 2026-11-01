@@ -5,14 +5,23 @@
 //   way, matches. Declaration and argument orders didn't change it.
 // - CCarEnterExit::GetNearestCarPassengerDoor: 1092 bytes against 1008. The structure follows the line table (the
 //   rear doors are checked after the tandem/front if-else, pModelInfo at function scope); ours spends the extra
-//   bytes normalising bFreeDoor (cmp/movne) at several merges and placing the 999.0 defaults. Traced (2026-10-31,
-//   cc-debug.sh -debug-only=instcombine): the first InstCombine's DFS reaches the merge after the tandem/front if-else
-//   (bFreeDoor.1) through the front-right else before the tandem path's first merge (bFreeDoor.0), so
-//   SliceUpIllegalIntegerPHI (i8 is illegal with ARM's n32) slices the web from bFreeDoor.1 and leaves bFreeDoor.0 an
-//   i8 phi read through `extract.t` truncs: those are the cmp/movne. `int bFreeDoor` (diagnostic only, the DWARF says
-//   bool) gives 1020 with the original's registers (r5, fp/sl, the [r7+16] reload), so the original's i1 web is the
-//   gap. UsesTandemSeating() at line 93 (same columns as 788, where the DWARF has it inlined), the line-74 `if`, and
-//   swapping the tandem/front blocks didn't change the slicing.
+//   bytes normalising bFreeDoor (cmp/movne) at several merges and placing the 999.0 defaults. The first InstCombine
+//   (cc-debug.sh -debug-only=instcombine) slices the i8 phi web from bFreeDoor.1 (the merge after the tandem/front
+//   if-else) and leaves bFreeDoor.0 (after the tandem's first door) an i8 phi read through `extract.t` truncs. The
+//   original does the same (corrected 2026-10-31): it also normalises bFreeDoor.0 once, `cmp r5, #0; it ne; movne r5,
+//   #1` at 0x507768, but in one block reached only by the tandem's second door's three failing tests (and the
+//   threaded passenger test of the first door), which also sets that door's 999.0 defaults. Ours puts a trunc in
+//   each of the three tests' blocks (the incoming blocks of bFreeDoor.1), so the cmp/movne runs before each branch
+//   and moves bFreeDoor to another register. IR surgery (a non-empty block joining the three failing edges before
+//   SROA, the success path going past it) gives 1012; so does writing that door as one `if (A && B && C) {...}
+//   else {...}` whose else only stores to promoted locals (`v2DToBackRight.x = 999.0f; ...` or even `bFreeDoor =
+//   bFreeDoor;`): the else block survives the first SimplifyCFG and holds the single trunc. Not used: the line table
+//   has that door's three tests on lines 109, 111 and 113 (each line's first operand at the `||` column of a nested
+//   if, as for lines 95-99 and 125-129), and their last branches at 109:68, 111:71, 113:88, past the end of the
+//   draft's lines, where clang puts an `&&`'s column (the RHS of an `||` that is the LHS of an `&&` branches at the
+//   `&&`'s column); the same columns at lines 78/80 (the AnimGroup 15/16 case) are unexplained, and an `&&` chain
+//   puts its last operand's branch at the condition's start, not at 113:88. `int bFreeDoor` (diagnostic, the DWARF
+//   says bool) gives 1020.
 // - CCarEnterExit::GetPositionToOpenCarDoor: 904 bytes against 908. The original keeps the front-door test of
 //   iOffsetType a branch that the `bRearDoor && AnimGroup == 101` path jumps past; ours turns it into selects, and
 //   GVN's load PRE makes a phi [AnimGroup, 101] because the AnimGroup load sits behind the rear-door test. The result
@@ -23,10 +32,16 @@
 //   second iteration's propagateEquality rewrites its true-edge incoming to 101; in the original the 883 load
 //   dominates the 907 one before GVN (no phi). `bRearDoor & (AnimGroup == 101)` (non-short-circuit) removes the 101
 //   but not the selects; 15 shapes of the iOffsetType chain (else-if with the explicit rear test, default 2,
-//   ternary, switch, nested) all stay at 904. bRearDoor's DW_AT_const_value 0 comes out of the draft as it is.
-//   Line 883's columns (ldrb 39, cmp 49) fit `if (bRearDoor && vehicle.pHandling->AnimGroup == 101)` if the load
-//   takes AnimGroup's column and the cmp the `==`'s (unconfirmed: ours puts them at `vehicle` and `&&`), and its orr
-//   (the rear test's `||`) is at 883:75, past the end of that text: unexplained.
+//   ternary, switch, nested) all stay at 904, and so do the chain in a bare `{ int iOffsetType; ... }` block (912
+//   with iOffsetType left unset on the 101 path, 916 with `iOffsetType = 1` there: the original's 101 path does go
+//   through the rear select). bRearDoor's DW_AT_const_value 0 comes out of the draft as it is. Columns: iOffsetType
+//   (line 893) is in a lexical block that covers the whole non-bike branch from line 883's first instruction
+//   ([0x507d26,0x507d86) and [0x507ec6,0x508056)); line 890's fSeatOffsetDist (col 50) is one tab deeper than 883
+//   (the else's statement); 894's `||` is at 29 and 898's at 34, which fit `if (iDoor == CAR_DOOR_RF || iDoor ==
+//   CAR_DOOR_LF)` and `else if (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR)` (the explicit rear test) one tab
+//   deeper than the draft's chain (tab-indented draft: 28). Line 883's ldrb (39) and cmp (49) are AnimGroup's and
+//   `==`'s columns of `if (bRearDoor && vehicle.pHandling->AnimGroup == 101)`, where ours puts the merged test at the
+//   `&&` (17); its orr (the rear test) at 883:75 is past the end of that text: unexplained.
 // CCarEnterExit::IsVehicleStealable matched with the DWARF's locals: the parameter is `vehicleToSteal` with a local
 // `CVehicle &vehicle` (line 1259), and upsideDownCarChecker (1264) and pPedGroup (1278) in nested blocks: two nested
 // ifs whose conditions chain the tests, `return true` innermost and one `return false` at the end.
