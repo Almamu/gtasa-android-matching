@@ -14,7 +14,8 @@
 #      the regression check;
 #   2. format: main's tools/format.sh --check on the pull request's sources (clang-format only reads them);
 #   3. compile: `make compile` inside a bubblewrap sandbox: no network, no $HOME, nothing of the original (lib/,
-#      the split pieces, build/.cache) and no keys (~/.config); /nix/store and the sources read-only, a fresh build
+#      the split pieces, build/.cache) and no keys (~/.config); /nix/store and main's tree (with the compiler and
+#      the third-party sources committed under thirdparty/) read-only, a fresh build
 #      directory the only writable place. The compiler and the Makefile fragments (.d files) the pull request's
 #      sources produce never run outside it, and the .d files are deleted before anything else reads build/;
 #   4. outside the sandbox, main's tools graft, link and compare the compiled objects (data) with the original, write
@@ -41,8 +42,7 @@ done
 [[ -n ${ANDROID_NDK_HOME:-} ]] || { echo "run it in the devenv shell: direnv exec . tools/verify-pr.sh ..." >&2; exit 2; }
 bwrap=${BWRAP:-$(command -v bwrap || true)}
 [[ -n $bwrap ]] || { echo "bubblewrap (bwrap) is needed for the sandbox: it's in devenv.nix" >&2; exit 2; }
-[[ -f $repo/lib/armeabi-v7a/libGTASA.so && -d $repo/build/thirdparty ]] ||
-  { echo "needs the original in lib/ and tools/fetch-thirdparty.sh's build/thirdparty in $repo" >&2; exit 2; }
+[[ -f $repo/lib/armeabi-v7a/libGTASA.so ]] || { echo "needs the original in lib/ in $repo" >&2; exit 2; }
 
 say() { printf '\n== %s\n' "$*"; }
 git -C "$repo" fetch -q origin main
@@ -66,7 +66,15 @@ else
 fi
 rm -f "$tree/lib"
 mkdir -p "$tree/build"
-[[ -e $tree/build/thirdparty ]] || ln -s "$repo/build/thirdparty" "$tree/build/thirdparty"
+# The compiler, libgcc.a and the third-party sources are main's, committed under thirdparty/ (never the pull
+# request's: tools/ci-pr-files.sh only takes src/, wip/ and config/nonmatching.csv). A main from before they were
+# committed read them from build/thirdparty, laid out the same: it gets this checkout's thirdparty/ there
+legacy=
+[[ -L $tree/build/thirdparty ]] && rm -f "$tree/build/thirdparty"
+if [[ ! -f $tree/thirdparty/ndk-r15c-windows/llvm/bin/clang.exe ]]; then
+  legacy=1
+  ln -s "$repo/thirdparty" "$tree/build/thirdparty"
+fi
 [[ -d $tree/build/.cache ]] || { [[ -d $repo/build/.cache ]] && cp -a "$repo/build/.cache" "$tree/build/.cache"; } || true
 # the build's own outputs, from the base or an earlier run; the split pieces and caches stay
 clean_build() {
@@ -106,7 +114,12 @@ clean_build
   while read -r d; do mkdir -p "$d"; done)
 stage=$verify/stage
 rm -rf "$stage"
-mkdir -p "$stage/thirdparty"
+mkdir -p "$stage"
+legacy_bind=()
+if [[ -n $legacy ]]; then
+  mkdir -p "$stage/thirdparty"
+  legacy_bind=(--ro-bind "$repo/thirdparty" "$tree/build/thirdparty")
+fi
 path=$(tr ':' '\n' <<<"$PATH" | grep '^/nix/store/' | paste -sd: -)
 compile=ok
 "$bwrap" --unshare-all --die-with-parent --new-session \
@@ -114,7 +127,7 @@ compile=ok
   --ro-bind /nix/store /nix/store \
   --ro-bind "$tree" "$tree" \
   --bind "$stage" "$tree/build" \
-  --ro-bind "$repo/build/thirdparty" "$tree/build/thirdparty" \
+  "${legacy_bind[@]}" \
   --proc /proc --dev /dev \
   --symlink "$(readlink -f "$(command -v bash)")" /bin/sh \
   --symlink "$(readlink -f "$(command -v env)")" /usr/bin/env \
@@ -124,7 +137,7 @@ compile=ok
   make -j"$jobs" compile >"$verify/compile.log" 2>&1 || compile=failed
 # Makefile fragments written from the pull request's sources: never read outside the sandbox
 find "$stage" -name '*.d' -delete
-rmdir "$stage/thirdparty"
+[[ -z $legacy ]] || rmdir "$stage/thirdparty"
 for f in cc units units.mk .sources decompiled.txt wip.txt; do
   [[ -e $stage/$f ]] && mv "$stage/$f" "$tree/build/$f"
 done

@@ -27,15 +27,16 @@ import sys
 SRC = "src"
 WIP = "wip"
 BUILD = "build"
+THIRDPARTY = "thirdparty"
 # extra compile flags by source path prefix. Third-party headers the game's own sources include: the upstream trees
-# that tools/fetch-thirdparty.sh sets up with the game's configuration (Code/jpeg/jpeg.cpp includes libjpeg's
-# jpeglib.h). The OS wrapper's unity build compiles NVIDIA's Tegra helpers from build/thirdparty/nvidia-tegra
-# (<nvidia-tegra/nv_math/nv_matrix.cpp>), which include each other through the original's include path
-# OS_AND/BUILD/jnilibs: War Drum's headers there (src/) first, then the pack's own. It was a release build (no
-# assert calls are left in the helpers): NDEBUG
-FLAGS = {"Code/jpeg/": [f"-I{BUILD}/thirdparty/jpeg-6b"],
-         "Code/Android/OSWrapperInt.cpp": [f"-I{SRC}/OSWrapper/OS_AND/BUILD/jnilibs", f"-I{BUILD}/thirdparty/nvidia-tegra",
-                                           f"-I{BUILD}/thirdparty", "-DNDEBUG"]}
+# committed under thirdparty/ with the game's configuration (Code/jpeg/jpeg.cpp includes libjpeg's jpeglib.h;
+# docs/third-party.md#vendored-copies). The OS wrapper's unity build compiles NVIDIA's Tegra helpers from
+# thirdparty/nvidia-tegra (<nvidia-tegra/nv_math/nv_matrix.cpp>), which include each other through the original's
+# include path OS_AND/BUILD/jnilibs: War Drum's headers there (src/) first, then the pack's own. It was a release
+# build (no assert calls are left in the helpers): NDEBUG
+FLAGS = {"Code/jpeg/": [f"-I{THIRDPARTY}/jpeg-6b"],
+         "Code/Android/OSWrapperInt.cpp": [f"-I{SRC}/OSWrapper/OS_AND/BUILD/jnilibs", f"-I{THIRDPARTY}/nvidia-tegra",
+                                           f"-I{THIRDPARTY}", "-DNDEBUG"]}
 
 
 def esc(path):

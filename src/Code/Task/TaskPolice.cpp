@@ -90,7 +90,7 @@ bool CTaskSimpleArrestPed::MakeAbortable(CPed *pPed, const int iPriority, const 
     if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE)
     {
         CEventDamage *pEventDamage = (CEventDamage *)pEvent;
-        if (pEventDamage->HasKilledPed() && pEventDamage->m_bWitnessedFirstHand)
+        if (pEventDamage->HasKilledPed())
         {
             if (m_pArrestedPed->m_nPedFlags.bInVehicle)
                 m_pArrestedPed->SetPedState(PED_DRIVING);
@@ -1625,8 +1625,8 @@ bool CTaskComplexCopInCar::MakeAbortable(CPed *pPed, const int iPriority, const 
         if (ret == true && pEvent)
         {
             if (pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed() &&
-                ((CEventDamage *)pEvent)->m_bWitnessedFirstHand && pPed->m_nPedFlags.bInVehicle &&
-                pPed->m_pMyVehicle == m_pCopVehicle && m_pCopVehicle && m_pCopVehicle->IsDriver(pPed) == true)
+                pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle == m_pCopVehicle && m_pCopVehicle &&
+                m_pCopVehicle->IsDriver(pPed) == true)
             {
                 m_pCopVehicle->SetStatus(STATUS_ABANDONED);
                 m_pCopVehicle->AutoPilot.Mission = 0;

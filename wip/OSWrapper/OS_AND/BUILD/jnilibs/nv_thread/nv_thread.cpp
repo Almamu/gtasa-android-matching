@@ -1,6 +1,6 @@
 // OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see
 // its first comment). NVIDIA's helper from the Tegra samples pack (SDK v10.10; third-party, not counted), decompiled
-// from the binary rather than taken from build/thirdparty like the other helpers: the pack's nv_thread.c is C, and War
+// from the binary rather than taken from thirdparty/ like the other helpers: the pack's nv_thread.c is C, and War
 // Drum rewrote it as C++ (JNI calls through env->, the "OSWrapper" log tag) and added thread naming in
 // NVThreadSpawnProc. __sleep is the pack's, verbatim.
 #include <android/log.h>
