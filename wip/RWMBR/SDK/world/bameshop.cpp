@@ -141,6 +141,8 @@ struct _rpTriStripEdge
 
 // RenderWare's (not in the DWARF): a triangle is used for the current attempt
 #define TRIFREE(tri) ((currentAttempt <= 3) ? ((tri) && !(tri)->used2) : ((tri) && !(tri)->used))
+#define EDGEFREE2(edge) (((edge)->tri1 && !(edge)->tri1->used2) + ((edge)->tri2 && !(edge)->tri2->used2))
+#define EDGEFREE(edge) (((edge)->tri1 && !(edge)->tri1->used) + ((edge)->tri2 && !(edge)->tri2->used))
 #define RwMin(a, b) (((a) > (b)) ? (b) : (a))
 #define RwMax(a, b) (((a) > (b)) ? (a) : (b))
 
@@ -424,16 +426,22 @@ static TriBinEntry **TriStripBinEntryArrayCreate(RwUInt32 numTris, MeshOpFreeLis
 
 static Edge *TriStripGetTriEdge(TriBinEntry *binEntry, RwUInt16 v1, RwUInt16 v2)
 {
-    RwUInt32 i;
-
-    for (i = 0; i < 3; i++)
+    if ((binEntry->edge[0]->v1 == v1 && binEntry->edge[0]->v2 == v2) ||
+        (binEntry->edge[0]->v1 == v2 && binEntry->edge[0]->v2 == v1))
     {
-        Edge *edge = binEntry->edge[i];
+        return binEntry->edge[0];
+    }
 
-        if ((edge->v1 == v1 && edge->v2 == v2) || (edge->v1 == v2 && edge->v2 == v1))
-        {
-            return edge;
-        }
+    if ((binEntry->edge[1]->v1 == v1 && binEntry->edge[1]->v2 == v2) ||
+        (binEntry->edge[1]->v1 == v2 && binEntry->edge[1]->v2 == v1))
+    {
+        return binEntry->edge[1];
+    }
+
+    if ((binEntry->edge[2]->v1 == v1 && binEntry->edge[2]->v2 == v2) ||
+        (binEntry->edge[2]->v1 == v2 && binEntry->edge[2]->v2 == v1))
+    {
+        return binEntry->edge[2];
     }
 
     return NULL;
@@ -530,11 +538,15 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
 
     addedTris = 0;
     otherEdge = NULL;
+    nextIsLast = FALSE;
+    otherIsLast = FALSE;
 
     while (nextEdge)
     {
         TriBinEntry *bestTri;
-        RwUInt16 v1, v2, v3;
+        RwUInt16 v1;
+        RwUInt16 v2;
+        RwUInt16 v3;
 
         if (strip->stripLen & 1)
         {
@@ -547,18 +559,36 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
             v2 = strip->strip[strip->stripLen - 1];
         }
 
-        if (TRIFREE(nextEdge->tri1))
+        bestTri = NULL;
+        if (currentAttempt <= 3)
         {
-            bestTri = nextEdge->tri1;
-        }
-        else if (TRIFREE(nextEdge->tri2))
-        {
-            bestTri = nextEdge->tri2;
+            if (nextEdge->tri1 && !nextEdge->tri1->used2)
+            {
+                bestTri = nextEdge->tri1;
+            }
+            else if (nextEdge->tri2 && !nextEdge->tri2->used2)
+            {
+                bestTri = nextEdge->tri2;
+            }
         }
         else
         {
+            if (nextEdge->tri1 && !nextEdge->tri1->used)
+            {
+                bestTri = nextEdge->tri1;
+            }
+            else if (nextEdge->tri2 && !nextEdge->tri2->used)
+            {
+                bestTri = nextEdge->tri2;
+            }
+        }
+
+        if (!bestTri)
+        {
             break;
         }
+
+        addedTris++;
 
         TriStripMarkTriUsed(bestTri, binListArray, currentAttempt);
 
@@ -578,11 +608,20 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
 
         prevEdge = nextEdge;
         nextEdge = TriStripGetTriEdge(bestTri, strip->strip[strip->stripLen - 1], v3);
-        addedTris++;
 
-        nextIsLast = !nextEdge || !(TRIFREE(nextEdge->tri1) + TRIFREE(nextEdge->tri2));
+        if (currentAttempt <= 3)
+        {
+            nextIsLast = !nextEdge || !EDGEFREE2(nextEdge);
+        }
+        else
+        {
+            nextIsLast = !nextEdge || !EDGEFREE(nextEdge);
+        }
+
         if (nextIsLast)
         {
+            turnResult = FALSE;
+
             if (bestTri->edge[0] != prevEdge && bestTri->edge[0] != nextEdge)
             {
                 otherEdge = bestTri->edge[0];
@@ -596,22 +635,46 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
                 otherEdge = bestTri->edge[2];
             }
 
-            otherIsLast = !otherEdge || !(TRIFREE(otherEdge->tri1) + TRIFREE(otherEdge->tri2));
-            turnResult = !otherIsLast && !(strip->stripLen & 1);
-            if (!turnResult)
+            if (currentAttempt <= 3)
+            {
+                otherIsLast = !otherEdge || !EDGEFREE2(otherEdge);
+            }
+            else
+            {
+                otherIsLast = !otherEdge || !EDGEFREE(otherEdge);
+            }
+
+            if (!otherIsLast)
+            {
+                if (strip->stripLen & 1)
+                {
+                    strip->strip[strip->stripLen] = v3;
+                    strip->stripLen++;
+                    return addedTris;
+                }
+                else
+                {
+                    turnResult = TRUE;
+                    strip->strip[strip->stripLen] = strip->strip[strip->stripLen - 2];
+                    strip->stripLen++;
+
+                    strip->strip[strip->stripLen] = v3;
+                    strip->stripLen++;
+                    nextEdge = otherEdge;
+                }
+            }
+            else
             {
                 strip->strip[strip->stripLen] = v3;
                 strip->stripLen++;
                 return addedTris;
             }
-
-            strip->strip[strip->stripLen] = strip->strip[strip->stripLen - 2];
-            strip->stripLen++;
-            nextEdge = otherEdge;
         }
-
-        strip->strip[strip->stripLen] = v3;
-        strip->stripLen++;
+        else
+        {
+            strip->strip[strip->stripLen] = v3;
+            strip->stripLen++;
+        }
     }
 
     return addedTris;
@@ -660,7 +723,7 @@ static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
             if (newStrip->strip[newStrip->stripLen - 1] == tempStrip->strip[0])
             {
                 j = 0;
-                if (maintainWinding && (newStrip->stripLen & 1))
+                if ((newStrip->stripLen & 1) && maintainWinding)
                 {
                     newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 1];
                     j = 1;
@@ -677,12 +740,16 @@ static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
             {
                 if (newStrip->strip[newStrip->stripLen - 2] == tempStrip->strip[0])
                 {
-                    newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 2];
-                    j = 1;
-                    if (maintainWinding && !(newStrip->stripLen & 1))
+                    if (!(newStrip->stripLen & 1) && maintainWinding)
                     {
+                        newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 2];
                         newStrip->strip[newStrip->stripLen + 1] = tempStrip->strip[0];
                         j = 2;
+                    }
+                    else
+                    {
+                        newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 2];
+                        j = 1;
                     }
                     break;
                 }
@@ -693,13 +760,18 @@ static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
         if (!tempStrip)
         {
             tempStrip = stripPtr;
-            newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 1];
-            newStrip->strip[newStrip->stripLen + 1] = tempStrip->strip[0];
-            j = 2;
-            if (maintainWinding && (newStrip->stripLen & 1))
+            if ((newStrip->stripLen & 1) && maintainWinding)
             {
+                newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 1];
+                newStrip->strip[newStrip->stripLen + 1] = tempStrip->strip[0];
                 newStrip->strip[newStrip->stripLen + 2] = tempStrip->strip[0];
                 j = 3;
+            }
+            else
+            {
+                newStrip->strip[newStrip->stripLen] = newStrip->strip[newStrip->stripLen - 1];
+                newStrip->strip[newStrip->stripLen + 1] = tempStrip->strip[0];
+                j = 2;
             }
         }
 
@@ -712,7 +784,7 @@ static RwBool TriStripJoin(TriStripList *stripList, RwBool maintainWinding)
         RwFree(tempStrip->strip);
         tempStrip->strip = NULL;
 
-        if (tempStrip == stripPtr)
+        if (stripPtr == tempStrip)
         {
             next = stripPtr->next;
             RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), stripPtr);
@@ -1152,7 +1224,8 @@ static RwBool _rpTriStripPolygonSharedVertex4(RpTriStripPolygon *poly1, RpTriStr
                     }
                 }
 
-                if (l < poly4->numEdges)
+                /* The original tests l against poly3's edge count (RenderWare's bug, kept) */
+                if (l < poly3->numEdges)
                 {
                     return TRUE;
                 }
@@ -1303,20 +1376,18 @@ static void _rpTriStripMeshComplementTunnel(RpTriStripMesh *mesh, RpTriStripTunn
 
 static RwBool _rpTriStripTunnelCheckStrips(RpTriStripTunnel *tunnel)
 {
+    RpTriStripPolygon *curr, *polygon, *next, *temp;
     RwUInt32 i;
-    RpTriStripPolygon *curr;
-    RpTriStripPolygon *polygon;
-    RpTriStripPolygon *next;
 
     for (i = 0; i < tunnel->length; i += 2)
     {
         polygon = tunnel->polygons[i];
         curr = tunnel->polygons[i | 1];
         next = RpTriStripPolygonFollowStrip(curr, polygon);
-        while (next && next != polygon)
-        {
-            RpTriStripPolygon *temp = RpTriStripPolygonFollowStrip(next, curr);
 
+        while (next && polygon != next)
+        {
+            temp = RpTriStripPolygonFollowStrip(next, curr);
             curr = next;
             next = temp;
         }
@@ -1333,17 +1404,15 @@ static RwBool _rpTriStripTunnelCheckStrips(RpTriStripTunnel *tunnel)
 static RwUInt32 _rpTriStripTunnelCost(RpTriStripTunnel *tunnel, RpTriStripTunnelData *tunnelData)
 {
     static RwUInt32 testFrame = 1;
-    RwUInt32 cost;
     RwUInt32 i;
-    RpTriStripPolygon *polygon;
-    RpTriStripPolygon *next;
-    RpTriStripPolygon *next2;
+    RwUInt32 cost;
+    RpTriStripPolygon *polygon, *next, *next2;
 
     cost = 0;
     for (i = 0; i <= tunnel->length; i++)
     {
         polygon = tunnel->polygons[i];
-        if (polygon->testFrame != testFrame)
+        if (testFrame != polygon->testFrame)
         {
             next = RpTriStripPolygonFollowStrip(polygon, NULL);
             while (next)
@@ -1372,21 +1441,22 @@ static RwBool _rpTriStripTunnelValid(RpTriStripTunnel *tunnel, RpTriStripTunnelD
     }
 
     _rpTriStripTunnelEdges(tunnel);
-    if (!_rpTriStripTunnelCheckStrips(tunnel))
+    result = _rpTriStripTunnelCheckStrips(tunnel);
+
+    if (!result || tunnel->length < 2)
     {
         _rpTriStripTunnelEdges(tunnel);
-        return FALSE;
     }
-
-    if (tunnel->length < 2)
+    else
     {
-        _rpTriStripTunnelEdges(tunnel);
-        return TRUE;
-    }
+        RwUInt32 oldCost, newCost;
 
-    result = _rpTriStripTunnelCost(tunnel, tunnelData);
-    _rpTriStripTunnelEdges(tunnel);
-    result = _rpTriStripTunnelCost(tunnel, tunnelData) > (RwUInt32)result;
+        newCost = _rpTriStripTunnelCost(tunnel, tunnelData);
+        _rpTriStripTunnelEdges(tunnel);
+        oldCost = _rpTriStripTunnelCost(tunnel, tunnelData);
+
+        result = oldCost > newCost;
+    }
 
     return result;
 }
@@ -1402,21 +1472,20 @@ static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelDa
     RwBool strip;
 
     top = stack;
-    polygon = tunnel->polygons[0];
-    for (i = 0; i < polygon->numEdges; i++)
+    for (i = 0; i < tunnel->polygons[0]->numEdges; i++)
     {
-        edge = polygon->edges[i];
+        edge = tunnel->polygons[0]->edges[i];
+
         if (!edge->strip)
         {
-            RpTriStripPolygon *other = edge->poly1 == polygon ? edge->poly2 : edge->poly1;
+            polygon = tunnel->polygons[0] == edge->poly1 ? edge->poly2 : edge->poly1;
 
-            if (other)
+            if (polygon)
             {
                 top->edge = edge;
-                top->polygon = other;
+                top->polygon = polygon;
                 top->length = 1;
                 top++;
-                polygon = tunnel->polygons[0];
             }
         }
     }
@@ -1424,6 +1493,7 @@ static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelDa
     while (top > stack)
     {
         top--;
+
         tunnel->length = top->length;
         tunnel->edges[tunnel->length - 1] = top->edge;
         tunnel->polygons[tunnel->length] = top->polygon;
@@ -1440,9 +1510,11 @@ static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelDa
             for (i = 0; i < polygon->numEdges; i++)
             {
                 edge = polygon->edges[i];
-                if (edge->strip == strip && edge != tunnel->edges[tunnel->length - 1])
+
+                if (strip == edge->strip && edge != tunnel->edges[tunnel->length - 1])
                 {
-                    top->polygon = edge->poly1 == polygon ? edge->poly2 : edge->poly1;
+                    top->polygon = polygon == edge->poly1 ? edge->poly2 : edge->poly1;
+
                     if (top->polygon)
                     {
                         for (j = 0; j <= tunnel->length; j++)
@@ -1455,8 +1527,8 @@ static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelDa
 
                         if (j > tunnel->length)
                         {
-                            top->edge = edge;
                             top->length = tunnel->length + 1;
+                            top->edge = edge;
                             top++;
                         }
                     }
@@ -2708,17 +2780,17 @@ RpMeshHeader *RpBuildMeshGenerateTriStrip(RpBuildMesh *buildMesh, void *data)
 
     materialStart = 0;
     materialNum = 0;
-    for (i = 0; i + 1 < buildMesh->numTriangles; i++)
+    for (i = 1; i < buildMesh->numTriangles; i++)
     {
-        if (triangles[i]->material != triangles[i + 1]->material)
+        if (triangles[i - 1]->material != triangles[i]->material)
         {
-            meshes[materialNum] = _rpTriStripMeshCreate(&triangles[materialStart], i - materialStart + 1);
+            meshes[materialNum] = _rpTriStripMeshCreate(&triangles[materialStart], i - materialStart);
             triStripData->stripCB(meshes[materialNum], triStripData->data);
             materialNum++;
-            materialStart = i + 1;
+            materialStart = i;
         }
     }
-    meshes[materialNum] = _rpTriStripMeshCreate(&triangles[materialStart], i - materialStart + 1);
+    meshes[materialNum] = _rpTriStripMeshCreate(&triangles[materialStart], i - materialStart);
     triStripData->stripCB(meshes[materialNum], triStripData->data);
 
     header = (RpMeshHeader *)RwMalloc(
@@ -2732,25 +2804,26 @@ RpMeshHeader *RpBuildMeshGenerateTriStrip(RpBuildMesh *buildMesh, void *data)
     mesh = (RpMesh *)(header + 1);
     indices = (RxVertexIndex *)(mesh + numMaterials);
     materialNum = 0;
-    for (i = 0; i + 1 < buildMesh->numTriangles; i++)
+    for (i = 1; i < buildMesh->numTriangles; i++)
     {
-        if (triangles[i]->material != triangles[i + 1]->material)
+        if (triangles[i - 1]->material != triangles[i]->material)
         {
             mesh->indices = indices;
-            mesh->material = triangles[i]->material;
+            mesh->material = triangles[i - 1]->material;
             _rpTriStripMeshCreateOutput(meshes[materialNum], mesh, triStripData);
-            materialNum++;
-            header->totalIndicesInMesh += mesh->numIndices;
             indices += mesh->numIndices;
+            header->totalIndicesInMesh += mesh->numIndices;
             mesh++;
+            materialNum++;
         }
     }
     mesh->indices = indices;
-    mesh->material = triangles[i]->material;
+    mesh->material = triangles[i - 1]->material;
     _rpTriStripMeshCreateOutput(meshes[materialNum], mesh, triStripData);
+    indices += mesh->numIndices;
     header->totalIndicesInMesh += mesh->numIndices;
 
-    header = (RpMeshHeader *)RwRealloc(header, (RwUInt8 *)(indices + mesh->numIndices) - (RwUInt8 *)header, 0);
+    header = (RpMeshHeader *)RwRealloc(header, (RwUInt8 *)indices - (RwUInt8 *)header, 0);
 
     mesh = (RpMesh *)(header + 1);
     indices = (RxVertexIndex *)(mesh + numMaterials);
