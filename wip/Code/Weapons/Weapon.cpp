@@ -1,4 +1,7 @@
-// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 43 match. Left (all codegen so far):
+// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 43 match. Left (all codegen so far;
+// FireInstantHitFromCar and FireProjectile are same-size candidates for config/nonmatching.csv once Fire and
+// FireInstantHit reach the original's sizes). Fire's grenade force clamp is `MAX` then `if (fForce > 1.0f) fForce =
+// 1.0f;` (fForce's location list ends with the constant 1.0, as in the original; same code):
 // - Fire: 32 bytes short (ratio 0.77); the code lines up except registers. The original keeps pWeaponInfo in
 //   registers (r4, then r6 from the switch dispatch) and spills bUseTimer to [sp, #0x14] (a store on each path into
 //   the post-switch block); ours keeps bUseTimer (the post-switch phi, 17 defs, weight 1.17e-4 against
@@ -15,8 +18,14 @@
 //   bUseTimer's DW_AT_const_value 1 (no DBG_VALUE 0 at all, where ours has one in the pistol case's then-block and
 //   one after FireAreaEffect) is still unexplained: `if (FireAreaEffect(...)) bUseTimer = false;` and
 //   `bUseTimer = !(pistol test)` don't remove ours (the second reaches 1928 bytes but turns the pistol test into an
-//   eor, not the original's branches). DBG_VALUEs don't change this function's code: deleting ours from the IR
-//   changes nothing.
+//   eor, not the original's branches; `bUseTimer = !pThisPed || (bInVehicle && (!GetTaskActive() || type !=
+//   DRIVEBY));` keeps the branches and the size but changes nothing else). DBG_VALUEs don't change this function's
+//   code: deleting ours from the IR changes nothing. The deciding step in the greedy trace (pass 7): the interval
+//   loaded in the switch dispatch (`ldrd` of pTargetPosn/pAltPosn, weight 1.41e-4) finds r4 held by bUseTimer's
+//   phi (1.17e-4) and r9 by pWeaponInfo (8.2e-5) and evicts the cheaper, pWeaponInfo; the original splits
+//   pWeaponInfo into r6 around the switch instead and spills bUseTimer. Before that, the sin/cos argument held
+//   across sinf (line 283) evicts `this` from r4 (ours: this r8, the original r9). Not it (same 1896 bytes): the
+//   reload test as `&&` of both counts, `> 0 ... else return false`, `< 1`, `&& total > 0 ... else if`.
 // - FireInstantHit: 24 bytes short (ratio 0.72). The original places the player-camera branch's pTargetPosn == NULL
 //   part (Find3rdPersonCamTargetVector, line 930) and the IK branch's ped/vehicle targeting (833-910) after the
 //   function's return block, and spills pWeaponInfo to [sp, #0x4c] (and nNumPellets to [sp, #0x40]); pTargetEnt has
@@ -35,6 +44,9 @@
 //   original hoists above the tbb), pistols, shotguns; both floats start at 0, every case sets both, and the AK
 //   case sets them after its counter test (the location lists then equal the original's: 0, 0.25/0.2, 0.45/0.3).
 //   The pellet retrace condition and the water test's ternary are unconfirmed shapes.
+//   `if (pTargetPosn) copy; else Find3rd...;` gives the same code. In the original pTargetEnt is loaded into r2 in
+//   the GetSkipAim test's block (line 794) and kept to the IK test (825); ours reloads it there with pTargetPosn
+//   (one ldrd).
 // - FireInstantHitFromCar: same size (ratio 0.99), scheduling only. The bike-with-driver block's += after
 //   RwV3dTransformPoints: the original loads origin.y and .z, then the time step, multiplies y, z, x and loads x last;
 //   ours loads z, the time step, multiplies y, x, z, loads x, then y. The non-bike block's end (two ldr/ldrd of the
@@ -319,7 +331,8 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
             CVector vecDiff = *pTargetPosn - pEntity->GetPosition();
             float fForce = (vecDiff.Magnitude() - 10.0f) * 0.1f;
             fForce = MAX(fForce, 0.2f);
-            fForce = MIN(fForce, 1.0f);
+            if (fForce > 1.0f)
+                fForce = 1.0f;
             bWeaponFired = FireProjectile(pEntity, pBarrelPosn, pTargetEnt, pTargetPosn, fForce);
         }
         else if (pEntity == FindPlayerPed(-1))
