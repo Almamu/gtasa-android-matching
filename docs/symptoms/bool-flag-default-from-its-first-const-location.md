@@ -14,3 +14,8 @@ an uninitialised local that starts as `constu 0x0` was initialised to zero. `CPl
 became `if (nAnimGrp != referenced) { if (referenced != ANIM_STD_PED) bRemove = true; ... }` and `else if
 (referenced != ANIM_STD_PED) bRemove = true;`, with `else { both = true; }` for the non-melee path. 908 to 944 bytes,
 matching.
+
+The same holds for float locals: `CPlane::PreRender`'s `fRetractAngleL`/`fRetractAngleR` start as `constu 0x0` at
+the gear switch although the code preloads -85/85 degrees before it, so they are declared `= 0.0f` and the cases
+476 and 519/577 set them to -85/85 explicitly (the preload is those cases' constants, hoisted); the location lists
+(and the DWARF's local order) then matched exactly.
