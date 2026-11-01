@@ -1,4 +1,4 @@
-// Work in progress (chunk #81). All 61 functions drafted, 58 match. Not matching yet:
+// Work in progress (chunk #81). All 61 functions drafted, 60 match. Not matching yet:
 // - ProcessColModels: drafted from the binary (all calls in the original's order), 6240 bytes against 6340, ratio
 //   0.53: mostly registers and spills (the original's frame is 8 bytes bigger and keeps pColDataA/B, colModelA and
 //   matB in callee-saved registers longer). Two condition shapes differ: the original tests nNoOfSphereIndicesA == 0
@@ -6,16 +6,11 @@
 //   bReturnAllCollisions (cbz) before nNoOfCollisions < 31 where ours tests the count first. The line table's
 //   columns say 6315/6316 is one `if (bReturnAllCollisions && nNoOfCollisions < 31 && <piece type> <= 2)` split over
 //   two lines (`&&` at the start of 6316); the inner nNoOfSphereIndicesB (6171) shadowing the outer one, the -1.0e8
-//   in aLineRatios and the unconditional fDistanceSqr reset (6517) are the original's. Matching it is likely a
-//   session of its own.
-// - TestLineBox_DW: same size; one operand swap left (vmul rd.z, r in the x block's `+` z line, 2236). The columns
-//   (`*` at 13, the `-`/`+` at 17) give every y/z line as `rd.y * r + line.m_vecStart.y` and the `-` ones as
-//   `rd.y *-r + line.m_vecStart.y` (InstCombine turns the fneg into the fsub); that fixed the `-` line (2228). The
-//   `+` line's order is Reassociate's rank (rd.z's loads come after r's), so the original's IR must rank them
-//   differently; unexplained.
-// - CameraConeCastVsWorldCollision: 4 bytes short, registers: the original keeps pA in sl (32-bit encodings).
-//   Columns say `} while ((delta = highest - lowest) > lim);` and `ratio = lowest + delta*0.5f;`; neither changed
-//   the code.
+//   in aLineRatios and the unconditional fDistanceSqr reset (6517) are the original's. The DWARF's location lists
+//   also disagree: the original's bCollided is const 0 from the function's start (line 6076, so `= false` at the
+//   declaration; no byte change alone) and has one 1/0 range fewer than ours, and fDistanceSqr/fSuspensionDistSqr/
+//   fCollisionDistSqr (6397-6399) get their first values in the reverse order. Matching it is likely a session of
+//   its own.
 // - .bss (once in src/): gbTryDoubleSidedCollision has to be defined before SphereCastVsEntity, which emits it before
 //   CheckCameraCollisionVehicles' statics; the original has it at 0x3110, after gpVehicleGettingInto.
 #include "Collision.h"
@@ -825,14 +820,20 @@ bool CCollision::ProcessLineSphere(const CColLine &line, const CColSphere &spher
 
 bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
 {
-    CVector d[4] = {box.m_vecMax - line.m_vecStart, line.m_vecEnd - box.m_vecMin, line.m_vecStart - box.m_vecMin,
-                    box.m_vecMax - line.m_vecEnd};
+    // One element per line, as the DWARF's inlined operator- calls (lines 2208-2211) have them: the order sets the
+    // order of the loads, and so Reassociate's ranks (rd.z * r in the x block).
+    // clang-format off
+    CVector d[4] = {box.m_vecMax - line.m_vecStart,
+                    line.m_vecStart - box.m_vecMin,
+                    box.m_vecMax - line.m_vecEnd,
+                    line.m_vecEnd - box.m_vecMin};
+    // clang-format on
 
     uint32 *p = (uint32 *)d;
-    int32 s = (p[6] >> 31) | ((p[0] >> 30) & 2) | ((p[7] >> 29) & 4) | ((p[1] >> 28) & 8) | ((p[8] >> 27) & 16) |
-              ((p[2] >> 26) & 32);
-    int32 e = (p[3] >> 31) | ((p[9] >> 30) & 2) | ((p[4] >> 29) & 4) | ((p[10] >> 28) & 8) | ((p[5] >> 27) & 16) |
-              ((p[11] >> 26) & 32);
+    int32 s = ((p[0] >> 30) & 2) | ((p[1] >> 28) & 8) | ((p[2] >> 26) & 32) | (p[3] >> 31) | ((p[4] >> 29) & 4) |
+              ((p[5] >> 27) & 16);
+    int32 e = ((p[6] >> 30) & 2) | ((p[7] >> 28) & 8) | ((p[8] >> 26) & 32) | (p[9] >> 31) | ((p[10] >> 29) & 4) |
+              ((p[11] >> 27) & 16);
     if (e & s)
         return false;
     if (e * s == 0)
@@ -846,7 +847,7 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
         recip = 1.0f / rd.x;
         if (b & 1)
         {
-            r = d[2].x * recip;
+            r = d[1].x * recip;
             y = rd.y * -r + line.m_vecStart.y;
             z = rd.z * -r + line.m_vecStart.z;
             if (y > box.m_vecMin.y && y < box.m_vecMax.y && z > box.m_vecMin.z && z < box.m_vecMax.z)
@@ -866,7 +867,7 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
         recip = 1.0f / rd.y;
         if (b & 4)
         {
-            r = d[2].y * recip;
+            r = d[1].y * recip;
             x = rd.x * -r + line.m_vecStart.x;
             z = rd.z * -r + line.m_vecStart.z;
             if (x > box.m_vecMin.x && x < box.m_vecMax.x && z > box.m_vecMin.z && z < box.m_vecMax.z)
@@ -886,7 +887,7 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box)
         recip = 1.0f / rd.z;
         if (b & 16)
         {
-            r = d[2].z * recip;
+            r = d[1].z * recip;
             x = rd.x * -r + line.m_vecStart.x;
             y = rd.y * -r + line.m_vecStart.y;
             if (x > box.m_vecMin.x && x < box.m_vecMax.x && y > box.m_vecMin.y && y < box.m_vecMax.y)
@@ -2935,7 +2936,7 @@ bool CCollision::CameraConeCastVsWorldCollision(CColSphere *pA, CColSphere *pB, 
     if (bCollided)
     {
         CVector toCamera = pB->m_vecCentre - pA->m_vecCentre;
-        float ratio = 1.0f;
+        float ratio;
         float lowest = minDist;
         float highest = 1.0f;
 
@@ -2951,7 +2952,7 @@ bool CCollision::CameraConeCastVsWorldCollision(CColSphere *pA, CColSphere *pB, 
 
         do
         {
-            ratio = delta * 0.5f + lowest;
+            ratio = lowest + delta * 0.5f;
             predSph.m_fRadius = rad * ratio;
             CVector player2Camera2 = toCamera * ratio;
             int32 numWrite = 0;
@@ -2968,9 +2969,7 @@ bool CCollision::CameraConeCastVsWorldCollision(CColSphere *pA, CColSphere *pB, 
             {
                 lowest = ratio;
             }
-
-            delta = highest - lowest;
-        } while (delta > lim);
+        } while ((delta = highest - lowest) > lim);
 
         *pDist = ratio;
         gLastRadiusUsedInCollisionPreventionOfCamera = predSph.m_fRadius;
