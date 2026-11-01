@@ -55,10 +55,10 @@ public:
     }
     void normalizeXYZ()
     {
-        float inv = 1.0f / sqrtf(x * x + y * y + z * z);
-        x *= inv;
-        y *= inv;
-        z *= inv;
+        float iW = 1.0f / sqrtf(x * x + y * y + z * z);
+        x *= iW;
+        y *= iW;
+        z *= iW;
     }
     // returns whether anything changed; written with != and ||, emu_glLightfv only matches that way (the == form
     // changes its branch probabilities, so one compare gets if-converted)
