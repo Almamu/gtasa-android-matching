@@ -29,10 +29,9 @@ existing tools.
   `build/cc/wip`), 68 have the same mnemonic sequence as the original: registers only. Some are bytes off
   (`CCollision::CameraConeCastVsWorldCollision` 356 against 360; an older `CWeapon::DoWeaponEffect` draft 300
   against 284), the case the option is for.
-- `CWeapon::Fire` (`wip/Code/Weapons/Weapon.cpp`, 32 bytes short): 26 instructions only in the original, 11 only
+- `CWeapon::Fire` (`wip/Code/Weapons/Weapon.cpp`, 32 bytes short): 26 instructions only in the original, 10 only
   in ours, among them the original's stores and reloads of `[sp, #0x14]`, the `bUseTimer` spill the draft's first
-  comment describes; `--loclists` shows the same
-  story from the DWARF (`pWeaponInfo` r4 against our r9/sp+0x14, `bUseTimer` `const=1` against our `=1 =0`).
+  comment describes; `--loclists` shows the same story from the DWARF (`pWeaponInfo` r4 against our r9/sp+0x14, `bUseTimer` `const=1` against our `=1 =0`).
 - `CVehicle::DoDriveByShootings` (same size, 2 instructions apart): `-m` shows the original's extra `str r0, [sp,
   #0x14]` at line 3747 and `--loclists` that the original's `nAnimIds` starts as `=202 sp+0x14` where ours begins
   with a composite; the draft's `bCanShootFwd = true;` in one branch still leaves our DWARF `const=0` (the original
