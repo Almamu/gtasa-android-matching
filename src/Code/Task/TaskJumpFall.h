@@ -844,10 +844,24 @@ public:
         : CTaskComplexJump(1)
     {
     }
-    virtual ~CTaskComplexClimb();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    // inline virtuals: the original emits the vtable and these with script10.o (no key function)
+    virtual ~CTaskComplexClimb() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexClimb(); }  // vtable 2
+    virtual int GetTaskType() const { return CTaskTypes::TASK_COMPLEX_CLIMB; }  // vtable 5
+    virtual void Serialize()
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_CLIMB)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_CLIMB, GetTaskType());
+    }  // vtable 8
     static CTask *CreateTask();
 };
 

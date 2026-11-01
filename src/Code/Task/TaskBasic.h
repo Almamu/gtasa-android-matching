@@ -2075,10 +2075,26 @@ public:
     {
         m_iMoveState = 6;  // PEDMOVE_RUN: Ped.h's eMoveState isn't visible here
     }
-    virtual ~CTaskComplexUseClosestFreeScriptedAttractorRun();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual ~CTaskComplexUseClosestFreeScriptedAttractorRun() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexUseClosestFreeScriptedAttractorRun(); }  // vtable 2
+    virtual int GetTaskType() const
+    {
+        return CTaskTypes::TASK_COMPLEX_USE_CLOSEST_FREE_SCRIPTED_ATTRACTOR_RUN;
+    }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_CLOSEST_FREE_SCRIPTED_ATTRACTOR_RUN)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_USE_CLOSEST_FREE_SCRIPTED_ATTRACTOR_RUN, GetTaskType());
+    }
     static CTask *CreateTask()
     {
         CTask *task = new CTaskComplexUseClosestFreeScriptedAttractorRun();
@@ -2094,10 +2110,26 @@ public:
     {
         m_iMoveState = 7;  // PEDMOVE_SPRINT
     }
-    virtual ~CTaskComplexUseClosestFreeScriptedAttractorSprint();  // vtable 0
-    virtual CTask *Clone() const;  // vtable 2
-    virtual int GetTaskType() const;  // vtable 5
-    virtual void Serialize();  // vtable 8
+    virtual ~CTaskComplexUseClosestFreeScriptedAttractorSprint() {}  // vtable 0
+    virtual CTask *Clone() const { return new CTaskComplexUseClosestFreeScriptedAttractorSprint(); }  // vtable 2
+    virtual int GetTaskType() const
+    {
+        return CTaskTypes::TASK_COMPLEX_USE_CLOSEST_FREE_SCRIPTED_ATTRACTOR_SPRINT;
+    }  // vtable 5
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_CLOSEST_FREE_SCRIPTED_ATTRACTOR_SPRINT)
+        {
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_COMPLEX_USE_CLOSEST_FREE_SCRIPTED_ATTRACTOR_SPRINT, GetTaskType());
+    }
     static CTask *CreateTask()
     {
         CTask *task = new CTaskComplexUseClosestFreeScriptedAttractorSprint();
