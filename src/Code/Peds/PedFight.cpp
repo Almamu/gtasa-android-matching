@@ -121,11 +121,11 @@ uint8 CPed::IsPedHeadAbovePos(float fTestHeight)
     return false;
 }
 
-// Same size as the original, taken from it (config/nonmatching.csv). Left: register allocation in the fImpulse > 12
-// path (the forward row and vecDelta swap s6/s8 and s10/s12 through three DotProducts), and the DotProduct < 0 arm
-// keeps its own `nHitType = WEAPONTYPE_RAMMEDBYCAR` copy: the original's tail merging shares it with the knock-up arm,
-// which ours does only when that arm's blocks come last before the join (swapping the knock-up and run-over arms,
-// against the line table).
+// From the DWARF: fPedSidePos and fPedRelativeHeight are initialised with their DotProducts on their declaration
+// lines (420, 421; the knock-up test reuses the height), nHitType starts as WEAPONTYPE_RAMMEDBYCAR and nUDLR as 0
+// (their first location-list entries), fAnimBlendSpeed/fAnimPlaySpeed start as 8 and 1 and the blend speed's + 4 is
+// in each arm, bAffectsPed is a flag set in the AffectsPed branch, and the fScale constants are statics (float, no
+// location, listed before every local).
 void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
 {
     int nActiveTaskType;
@@ -169,20 +169,20 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
 
     CVector vecDelta = GetPosition() - pVehicle->GetPosition();
     AnimationId nAnim = ANIM_STD_NUM;
-    float fAnimBlendSpeed;
-    float fAnimPlaySpeed;
+    float fAnimBlendSpeed = 8.0f;
+    float fAnimPlaySpeed = 1.0f;
     bool bApplyForceToVehicle = false;
 
     if (fImpulse > 12.0f && !IsPlayer())
     {
-        uint8 nUDLR;
+        uint8 nUDLR = 0;
         uint8 nForceUD = CGeneral::GetRandomNumber() & 3;
-        eWeaponType nHitType;
+        eWeaponType nHitType = WEAPONTYPE_RAMMEDBYCAR;
 
         if (FindPlayerVehicle(-1, false) == pVehicle)
         {
-            uint8 nFreq = CMaths::Min(
-                pVehicle->m_vecMoveSpeed.Magnitude() * 100.0f * 2000.0f / pVehicle->m_fMass + 80.0f, 250.0f);
+            uint8 nFreq =
+                MIN(pVehicle->m_vecMoveSpeed.Magnitude() * 100.0f * 2000.0f / pVehicle->m_fMass + 80.0f, 250.0f);
             uint16 nLength = 40000 / nFreq;
             CPad::GetPad(0)->StartShake(nLength, nFreq, 0);
         }
@@ -193,30 +193,27 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         int32 dirOffset = GetLocalDirection(dir2d);
 
         float fCarRightSize = pVehicle->GetColModel().GetBoundBox().m_vecMax.x;
-        float fPedSidePos;
-        float fPedRelativeHeight;
+        float fPedSidePos = DotProduct(vecDelta, pVehicle->GetMatrix().GetRight());
+        float fPedRelativeHeight = DotProduct(vecDelta, pVehicle->GetMatrix().GetUp());
 
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_TRAIN)
         {
+            nUDLR = 2;
             m_vecMoveSpeed = pVehicle->m_vecMoveSpeed * 0.9f;
             m_vecMoveSpeed.z = 0.0f;
             if (dirOffset == 1 || dirOffset == 3)
                 dirOffset = 2;
             if (CLocalisation::KnockDownPeds())
                 pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
-            nUDLR = 2;
             nHitType = WEAPONTYPE_RUNOVERBYCAR;
         }
         else if (DotProduct(pVehicle->m_vecMoveSpeed, pVehicle->GetMatrix().GetForward()) < 0.0f)
         {
             if (CLocalisation::KnockDownPeds())
                 pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
-            nUDLR = 0;
-            nHitType = WEAPONTYPE_RAMMEDBYCAR;
         }
         else
         {
-            fPedSidePos = DotProduct(vecDelta, pVehicle->GetMatrix().GetRight());
             if (CMaths::Abs(fPedSidePos) > fCarRightSize * 0.99f)
             {
                 if (fPedSidePos > 0.0f)
@@ -224,7 +221,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                 else
                     nUDLR = 3;
 
-                if (CMaths::Abs(DotProduct(vecDelta, pVehicle->GetMatrix().GetForward())) <
+                if (ABS(DotProduct(vecDelta, pVehicle->GetMatrix().GetForward())) <
                     pVehicle->GetColModel().GetBoundBox().m_vecMax.y * 0.85f)
                 {
                     m_vecMoveSpeed = pVehicle->m_vecMoveSpeed * 0.9f;
@@ -239,9 +236,10 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                 if (CLocalisation::KnockDownPeds())
                     pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
             }
-            else if ((nForceUD == 0 || (nForceUD != 1 && DotProduct(vecDelta, pVehicle->GetMatrix().GetUp()) > 0.1f)) &&
+            else if ((nForceUD == 0 || (nForceUD != 1 && fPedRelativeHeight > 0.1f)) &&
                      !(pVehicle->pHandling->mFlags & 8))
             {
+                nUDLR = 1;
                 float fVehicleFront = pVehicle->GetColModel().GetBoundBox().m_vecMax.y;
                 float fVehicleRear = pVehicle->GetColModel().GetBoundBox().m_vecMin.y;
                 float fVehicleTop = pVehicle->GetColModel().GetBoundBox().m_vecMax.z;
@@ -303,18 +301,17 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                 vecDelta = GetPosition() - pVehicle->GetPosition();
                 if (CLocalisation::KnockDownPeds())
                     pVehicle->m_VehicleAudioEntity.AddAudioEvent(122, 0.0f);
-                nUDLR = 1;
                 nHitType = WEAPONTYPE_RAMMEDBYCAR;
             }
             else
             {
+                nUDLR = 2;
                 m_vecMoveSpeed = pVehicle->m_vecMoveSpeed * 0.9f;
                 m_vecMoveSpeed.z = 0.0f;
                 if (dirOffset == 1 || dirOffset == 3)
                     dirOffset = 2;
                 if (CLocalisation::KnockDownPeds())
                     pVehicle->m_VehicleAudioEntity.AddAudioEvent(119, 0.0f);
-                nUDLR = 2;
                 nHitType = WEAPONTYPE_RUNOVERBYCAR;
             }
         }
@@ -361,22 +358,19 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         if (event.AffectsPed(this))
         {
             if (nHitType == WEAPONTYPE_RAMMEDBYCAR)
-            {
-                fAnimPlaySpeed = 1.0f;
-                fAnimBlendSpeed = pVehicle->m_vecMoveSpeed.Magnitude() * 8.0f;
-            }
+                fAnimBlendSpeed = pVehicle->m_vecMoveSpeed.Magnitude() * 8.0f + 4.0f;
             else
             {
-                fAnimBlendSpeed = pVehicle->m_vecMoveSpeed.Magnitude() * 12.0f;
+                fAnimBlendSpeed = pVehicle->m_vecMoveSpeed.Magnitude() * 12.0f + 4.0f;
                 fAnimPlaySpeed = pVehicle->m_vecMoveSpeed.Magnitude() * 16.0f + 1.0f;
             }
 
             damageResponseCalculator.ComputeDamageResponse(this, event.GetDamageResponseData(), true);
-            event.SetAnimInfo(ANIM_STD_PED, nAnim, fAnimBlendSpeed + 4.0f, fAnimPlaySpeed);
+            event.SetAnimInfo(ANIM_STD_PED, nAnim, fAnimBlendSpeed, fAnimPlaySpeed);
             if (bAddAnims)
             {
                 CAnimBlendAssociation *pAnim =
-                    CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, nAnim, fAnimBlendSpeed + 4.0f);
+                    CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, nAnim, fAnimBlendSpeed);
                 pAnim->SetSpeed(fAnimPlaySpeed);
                 event.SetAnimAdded();
             }
@@ -417,9 +411,10 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
                            dirOffset, false, m_nPedFlags.bInVehicle);
         nAnim = (AnimationId)(ANIM_STD_HIGHIMPACT_FRONT + dirOffset);
 
-        bool bAffectsPed = event.AffectsPed(this);
-        if (bAffectsPed)
+        bool bAffectsPed = false;
+        if (event.AffectsPed(this) == true)
         {
+            bAffectsPed = true;
             damageResponseCalculator.ComputeDamageResponse(this, event.GetDamageResponseData(), true);
             event.SetAnimInfo(ANIM_STD_PED, nAnim, 8.0f, 1.0f);
             if (bAddAnims)
@@ -462,10 +457,10 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims)
         bApplyForceToVehicle = true;
     }
 
-    const float fScaleMass = 1600.0f;
-    const float fScaleImpact = -0.5f;
-    const float fScaleImpactBikes = -0.75f;
-    const float fScaleOffset = 0.25f;
+    static float fScaleMass = 1600.0f;
+    static float fScaleImpact = -0.5f;
+    static float fScaleImpactBikes = -0.75f;
+    static float fScaleOffset = 0.25f;
 
     if (bApplyForceToVehicle)
     {

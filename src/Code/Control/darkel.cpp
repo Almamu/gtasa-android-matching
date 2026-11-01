@@ -687,6 +687,9 @@ UInt8 CDarkel::CalcFade(UInt32 Time, UInt32 Start, UInt32 End)
     return 0;
 }
 
+// The chosen slot's if/else has the SetCurrentWeapon call in both arms (the rows after the 950/955 stores carry those
+// lines): sinking it late leaves a select of the two constants that InstCombine would otherwise rewrite to reuse the
+// slot's weapon type as the 0
 void CDarkel::DealWithWeaponChangeAtEndOfFrenzy()
 {
     eWeaponType RealWeaponType = WeaponType;
@@ -717,9 +720,18 @@ void CDarkel::DealWithWeaponChangeAtEndOfFrenzy()
     if (FindPlayerVehicle(-1, false))
     {
         FindPlayerPed(-1)->RemoveWeaponModel(
-            CWeaponInfo::GetWeaponInfo(FindPlayerPed(-1)->GetWeapon()->m_eWeaponType, 1)->GetModelId());
-        FindPlayerPed(-1)->GetPlayerData()->m_nChosenWeapon = FindPlayerPed(-1)->m_WeaponSlots[4].m_eWeaponType ? 4 : 0;
-        FindPlayerPed(-1)->SetCurrentWeapon(FindPlayerPed(-1)->GetPlayerData()->m_nChosenWeapon);
-        FindPlayerPed(-1)->MakeChangesForNewWeapon(FindPlayerPed(-1)->GetWeapon()->m_eWeaponType);
+            CWeaponInfo::GetWeaponInfo(FindPlayerPed(-1)->GetWeapon()->GetWeaponType(), 1)->GetModelId());
+
+        if (FindPlayerPed(-1)->m_WeaponSlots[4].m_eWeaponType == WEAPONTYPE_UNARMED)
+        {
+            FindPlayerPed(-1)->GetPlayerData()->m_nChosenWeapon = 0;
+            FindPlayerPed(-1)->SetCurrentWeapon(FindPlayerPed(-1)->GetPlayerData()->m_nChosenWeapon);
+        }
+        else
+        {
+            FindPlayerPed(-1)->GetPlayerData()->m_nChosenWeapon = 4;
+            FindPlayerPed(-1)->SetCurrentWeapon(FindPlayerPed(-1)->GetPlayerData()->m_nChosenWeapon);
+        }
+        FindPlayerPed(-1)->MakeChangesForNewWeapon(FindPlayerPed(-1)->GetWeapon()->GetWeaponType());
     }
 }
