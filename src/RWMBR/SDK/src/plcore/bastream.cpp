@@ -1,7 +1,3 @@
-// Not matching yet: 8 of 9 functions match.
-// - RwStreamClose: 4 bytes short; the memory case's stores into the RwMemory are branched over in ours, if-converted
-//   (itttt ne) in the original, with returnValue = TRUE materialised again in that block; where returnValue is set
-//   (declaration, each case) makes no difference.
 #include "bastream.h"
 #include "baerr.h"
 #include "balibtyp.h"
@@ -328,32 +324,39 @@ RwStream *RwStreamSkip(RwStream *stream, RwUInt32 offset)
 
 RwBool RwStreamClose(RwStream *stream, void *pData)
 {
-    RwBool returnValue;
+    RwBool result;
 
     switch (stream->type)
     {
     case rwSTREAMFILE:
-        returnValue = TRUE;
+        result = TRUE;
         break;
     case rwSTREAMFILENAME:
-        returnValue = (RwFclose(stream->Type.file.fpFile) == 0);
+        result = (RwFclose(stream->Type.file.fpFile) == 0);
         break;
     case rwSTREAMMEMORY:
-        returnValue = TRUE;
+    {
+        RwMemory *mepMem = (RwMemory *)pData;
 
-        if (pData && stream->accessType != rwSTREAMREAD)
+        if (stream->accessType != rwSTREAMREAD)
         {
-            ((RwMemory *)pData)->start = stream->Type.memory.memBlock;
-            ((RwMemory *)pData)->length = stream->Type.memory.position;
+            if (mepMem)
+            {
+                mepMem->start = stream->Type.memory.memBlock;
+                mepMem->length = stream->Type.memory.position;
+            }
         }
+
+        result = TRUE;
         break;
+    }
     case rwSTREAMCUSTOM:
         if (stream->Type.custom.sfnclose)
         {
             stream->Type.custom.sfnclose(stream->Type.custom.data);
         }
 
-        returnValue = TRUE;
+        result = TRUE;
         break;
     default:
         RWERROR((E_RW_INVSTREAMTYPE));
@@ -365,7 +368,7 @@ RwBool RwStreamClose(RwStream *stream, void *pData)
         RwFreeListFree(RWSTREAMGLOBAL(streamFreeList), stream);
     }
 
-    return returnValue;
+    return result;
 }
 
 RwStream *RwStreamOpen(RwStreamType type, RwStreamAccessType accessType, const void *pData)

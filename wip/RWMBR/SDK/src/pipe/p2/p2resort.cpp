@@ -1,10 +1,10 @@
-// Not matching yet: both functions are close in structure but differ in register allocation and size.
-// - _rx_rxRadixExchangeSort: 968 bytes against 942. _repartition's part matched register for register at one
+// Not matching yet: 1 of 2 functions match.
+// - _rx_rxRadixExchangeSort: 966 bytes against 942. _repartition's part matched register for register at one
 //   point (with the min-key search as a guarded for loop); the do-while-shaped min-key search (`for (;;)` with
 //   `if (i == 0) break`) reproduces the original's umin(n - 1, 4) - 1 start but changes the allocation of the rest.
-//   The insertion sort's outer loop tests the count at the end (`subs; bne`), as written here.
-// - _rxSelectionSort: 292 bytes against 282. The original tests numElements < 2 after the key offset check; ours
-//   hoists it above (every form of the checks tried does), and the outer loop's shape isn't settled.
+//   The insertion sort's outer loop tests the count at the end (`subs; bne`), as written here. SWAPELEMENTS's
+//   body is now the one _rxSelectionSort's DWARF and code fix (t1 = *_r first, _l given the first argument);
+//   check each call's arguments against the DWARF locations of _l and _r.
 #include "p2resort.h"
 
 #include <stddef.h>
@@ -21,10 +21,10 @@
         { \
             RwUInt32 t1, t0; \
 \
-            t0 = *(RwUInt32 *)_l; \
             t1 = *(RwUInt32 *)_r; \
-            *(RwUInt32 *)_l = t1; \
+            t0 = *(RwUInt32 *)_l; \
             *(RwUInt32 *)_r = t0; \
+            *(RwUInt32 *)_l = t1; \
             _l += sizeof(RwUInt32); \
             _r += sizeof(RwUInt32); \
             _elementSize -= sizeof(RwUInt32); \
@@ -167,12 +167,7 @@ static void _insertionsort(RwUInt8 *elements, RwUInt32 numElements, RwUInt32 ele
 void _rx_rxRadixExchangeSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize, RwUInt32 elementKeyOffset,
                              RwUInt32 keyLo, RwUInt32 keyHi)
 {
-    if (elements == NULL)
-    {
-        return;
-    }
-
-    if ((elementKeyOffset + sizeof(RwUInt32)) > elementSize || keyLo >= keyHi)
+    if (elements == NULL || elementKeyOffset + sizeof(RwUInt32) > elementSize || keyLo >= keyHi)
     {
         return;
     }
@@ -228,17 +223,7 @@ void _rx_rxRadixExchangeSort(void *elements, RwUInt32 numElements, RwUInt32 elem
 void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize, RwUInt32 elementKeyOffset,
                       RwUInt32 keyLo, RwUInt32 keyHi)
 {
-    if (elements == NULL)
-    {
-        return;
-    }
-
-    if ((elementKeyOffset + sizeof(RwUInt32)) > elementSize)
-    {
-        return;
-    }
-
-    if (numElements < 2 || keyLo >= keyHi)
+    if (elements == NULL || elementKeyOffset + sizeof(RwUInt32) > elementSize || keyLo >= keyHi || numElements < 2)
     {
         return;
     }
@@ -248,31 +233,31 @@ void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize
 
         do
         {
-            RwUInt32 minKey = KEY(elem);
+            RwUInt32 minKey = *(RwUInt32 *)(elem + elementKeyOffset);
             RwUInt8 *minKeyPtr = NULL;
-            RwUInt8 *scan = elem + elementSize;
+            RwUInt8 *scan = elem;
             RwUInt32 n;
 
-            numElements--;
-            for (n = 0; n < numElements; n++)
+            // FAKEMATCH: `n < numElements - 1` fits the line table's column for `-` (41), but makes IndVarSimplify
+            // add an IV for numElements - 1 (298 bytes); `!=` needs no LFTR and gives the original's code (#1023).
+            for (n = 0; n != numElements - 1; n++)
             {
-                RwUInt32 key = KEY(scan);
+                RwUInt32 key;
+
+                scan += elementSize;
+                key = *(RwUInt32 *)(scan + elementKeyOffset);
 
                 if (key < minKey)
                 {
                     minKey = key;
                     minKeyPtr = scan;
                 }
-
-                scan += elementSize;
             }
 
-            if (minKeyPtr != NULL)
+            if (minKeyPtr)
             {
-                SWAPELEMENTS(elem, minKeyPtr, elementSize);
+                SWAPELEMENTS(minKeyPtr, elem, elementSize);
             }
-
-            elem += elementSize;
-        } while (numElements);
+        } while (elem += elementSize, --numElements);
     }
 }
