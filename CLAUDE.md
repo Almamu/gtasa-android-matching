@@ -57,9 +57,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
   `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Live on decompilati.onl as
   `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`).
-- **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `pr.yml` only triggers `verify.yml`
-  (`workflow_run`, main's copy), which compiles the pull request's `src/` with main's tools before the original is on
-  the runner, then fetches it, links, compares and posts `verify / match`. `.github/CODEOWNERS` covers everything else.
+- **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `verify.yml`
+  uses `pull_request_target` so main's trusted workflow runs on the self-hosted runner. It compiles the pull request's
+  `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match`.
+  `.github/CODEOWNERS` covers everything else.
   Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap
   sandbox; both also fail a change that costs other `wip/` drafts matching functions (`tools/wipcheck.py`).
 - **Not started:** the PC port. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,

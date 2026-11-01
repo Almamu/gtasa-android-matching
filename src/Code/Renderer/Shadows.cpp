@@ -1,26 +1,3 @@
-// Work in progress: 36 of the unit's 39 functions match (all are drafted). Left:
-// - CastShadowEntityXY (5740 against 5776): the shape is from the line table now (#75 traces pass): the clip loops'
-//   `if (Distance > 0)` branch is a `switch (InOrOut)` with a copy in each of cases 0, 1 and 2 (merged by tail
-//   merging), the other branch a one-case switch; the interpolation stores texture x, y then list x, y with
-//   `[PointsOnToList++]` on the last; the triangle loop is `Tri < EndTri` with EndTri = endIndex + 1 or the triangle
-//   count, inside `if (bDoThisSegment)`, the tests are nested ifs (columns 5 to 10 tabs), the first list is written
-//   as List[0]/Texture[0], `*lightingMult` reads pColData->m_pTriangleArray[Tri] again (columns 27/39/61) and the
-//   bunch takes `if (pEmptyBunchList)`. Left: register allocation. The original hoists the static Texture's address
-//   into r9 and Vtx1's (sp + 0x9c), spills i and NumSect (frame 0xa8 against our 0xa0) and so keeps the i loop's
-//   test block 3 instructions long; ours is 2, so (probably: unconfirmed) block placement tail-duplicates it into the
-//   preheader and rotates the section block to the end of the function (the -debug-only=block-placement trace shows
-//   the rotation). The hoisted GOT loads (RenderBuffer's inlined counters) come in another order.
-// - StoreShadowForVehicle (same size): only register allocation left. The original keeps the initial pShadowTexture
-//   in r8 and spills the second switch's result at each case ([sp, #0x34]); ours keeps the phi in fp until a spill
-//   before the GetUp().z test. Done: the body sits in `if (GetShadowStrength())` and `if (DistSqr < ...)` blocks (the
-//   DWARF's lexical blocks, `if(` columns 5 and 6), the second switch's cases in line order (bike 816, heli 841,
-//   planes 849, RC baron 857, car 865), the planes' texture before ShadowStrength (849/850), bDrawShadow (const 0)
-//   declared, _1_8_rad before pBike, ParamW/ParamL = GetUp() per component (no inlined CVector2D::operator= in the
-//   DWARF; that left the code as it was).
-// - RenderStoredShadows (1680 against 1652): the raster is RwTextureGetRaster(asShadowsStored[ShadowNum].pTex), not
-//   `tex` (the original reloads pTex from the array after SetRenderModeForShadowType); that cost 28 bytes of
-//   register allocation (the isAdditive chain's join gets copies), which was already off: the hoisted GOT loads'
-//   stack slots are 4 bytes apart from the original's and ShadowNum lives in r6 there.
 #include "Shadows.h"
 #include "RealTimeShadow.h"
 #include "color.h"
@@ -74,12 +51,6 @@ CPolyBunch *CShadows::pEmptyBunchList;
 CPermanentShadow CShadows::aPermanentShadows[48];
 
 static RwImVertexIndex ShadowIndexList[24];
-
-float MAX_DISTANCE_PED_SHADOWS = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 15.0f;
-float MAX_DISTANCE_PED_SHADOWS_SQR = MAX_DISTANCE_PED_SHADOWS * MAX_DISTANCE_PED_SHADOWS;
-
-int32 RenderBuffer::IndicesToBeStored;
-int32 RenderBuffer::VerticesToBeStored;
 
 void CShadows::Init()
 {
@@ -282,264 +253,6 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
     return true;
 }
 
-void CStaticShadow::Free()
-{
-    if (pFirstBunch)
-    {
-        CPolyBunch *pOldEmptyBunchList = CShadows::pEmptyBunchList;
-        CShadows::pEmptyBunchList = pFirstBunch;
-        CPolyBunch *pCurrentBunch = pFirstBunch;
-        while (pCurrentBunch->pNext)
-            pCurrentBunch = pCurrentBunch->pNext;
-        pCurrentBunch->pNext = pOldEmptyBunchList;
-    }
-    pFirstBunch = NULL;
-    ID = 0;
-}
-
-void CShadows::RenderStoredShadows(bool renderAdditive)
-{
-    CVector ShadowPos;
-    CColPoint TestColPoint;
-    UInt8 lightingMult;
-
-    RenderBuffer::ClearRenderBuffer();
-
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-    RwRenderStateSet((RwRenderState)30, (void *)0);
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-
-    for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
-        asShadowsStored[ShadowNum].bRendered = false;
-
-    const bool useFullAlpha = MobileSettings::Get(MS_Shadows) == 2 && CGame::currArea == 0 && !renderAdditive;
-
-    for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
-    {
-        if (asShadowsStored[ShadowNum].bRendered == false)
-        {
-            RwTexture *tex = asShadowsStored[ShadowNum].pTex;
-            const bool isAdditive = asShadowsStored[ShadowNum].Type == SHAD_TYPE_ADDITIVE || tex == gpBloodPoolTex ||
-                                    tex == gpShadowHeadLightsTex || tex == gpShadowHeadLightsTex2 ||
-                                    tex == gpShadowExplosionTex;
-
-            const bool skipDraw = (isAdditive != renderAdditive);
-
-            SetRenderModeForShadowType(asShadowsStored[ShadowNum].Type);
-
-            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(asShadowsStored[ShadowNum].pTex));
-            RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-
-            for (int32 RenderShadowNum = ShadowNum; RenderShadowNum < ShadowsStoredToBeRendered; RenderShadowNum++)
-            {
-                if (asShadowsStored[ShadowNum].Type == asShadowsStored[RenderShadowNum].Type &&
-                    asShadowsStored[ShadowNum].pTex == asShadowsStored[RenderShadowNum].pTex)
-                {
-                    if (!skipDraw)
-                    {
-                        float MaxDeltaX = CMaths::Abs(asShadowsStored[RenderShadowNum].ForwardX) +
-                                          CMaths::Abs(asShadowsStored[RenderShadowNum].SideX);
-                        float MaxDeltaY = CMaths::Abs(asShadowsStored[RenderShadowNum].ForwardY) +
-                                          CMaths::Abs(asShadowsStored[RenderShadowNum].SideY);
-
-                        if (asShadowsStored[RenderShadowNum].pRealTimeShadow)
-                        {
-                            MaxDeltaX +=
-                                asShadowsStored[RenderShadowNum].pRealTimeShadow->m_ClumpWorldBoundingSphere.radius;
-                            MaxDeltaY +=
-                                asShadowsStored[RenderShadowNum].pRealTimeShadow->m_ClumpWorldBoundingSphere.radius;
-                        }
-
-                        ShadowPos = asShadowsStored[RenderShadowNum].Coors;
-
-                        float XMin = ShadowPos.x - MaxDeltaX;
-                        float XMax = ShadowPos.x + MaxDeltaX;
-                        float YMin = ShadowPos.y - MaxDeltaY;
-                        float YMax = ShadowPos.y + MaxDeltaY;
-
-                        int32 nLeft = MAX((int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
-                        int32 nBottom = MAX((int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
-                        int32 nRight = MIN((int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
-                        int32 nTop = MIN((int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
-
-                        CWorld::AdvanceCurrentScanCode();
-
-                        CStoredShadow *pShadow = &asShadowsStored[RenderShadowNum];
-                        UInt16 Brightness = useFullAlpha ? 255 : pShadow->Brightness;
-                        UInt8 Red = useFullAlpha ? 255 : pShadow->Red;
-                        UInt8 Green = useFullAlpha ? 255 : pShadow->Green;
-                        UInt8 Blue = useFullAlpha ? 255 : pShadow->Blue;
-
-                        if (pShadow->pRealTimeShadow && MobileSettings::Get(MS_Shadows) == 2)
-                            Brightness = Brightness * pShadow->pRealTimeShadow->m_fadeVal / 100;
-
-                        for (int32 LoopY = nBottom; LoopY <= nTop; LoopY++)
-                        {
-                            for (int32 LoopX = nLeft; LoopX <= nRight; LoopX++)
-                            {
-                                CSector &sector = CWorld::GetSector(LoopX, LoopY);
-                                if (pShadow->pRealTimeShadow)
-                                {
-                                    CastRealTimeShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax,
-                                                                 YMax, &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
-                                                                 pShadow->SideX, pShadow->SideY, Brightness, Red, Green,
-                                                                 Blue, pShadow->ShadowDepth, pShadow->TextureScale,
-                                                                 NULL, pShadow->pRealTimeShadow, &lightingMult);
-                                }
-                                else if (pShadow->bIsPlayer)
-                                {
-                                    CastPlayerShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax,
-                                                               YMax, &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
-                                                               pShadow->SideX, pShadow->SideY, Brightness, Red, Green,
-                                                               Blue, pShadow->ShadowDepth, pShadow->TextureScale, NULL,
-                                                               &lightingMult, pShadow->Type);
-                                }
-                                else
-                                {
-                                    CastShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax,
-                                                         &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
-                                                         pShadow->SideX, pShadow->SideY, Brightness, Red, Green, Blue,
-                                                         pShadow->ShadowDepth, pShadow->TextureScale, NULL,
-                                                         &lightingMult, pShadow->Type);
-                                }
-                            }
-                        }
-                    }
-                    asShadowsStored[RenderShadowNum].bRendered = true;
-                }
-            }
-            RenderBuffer::RenderStuffInBuffer();
-        }
-    }
-
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
-
-    if (renderAdditive)
-        ShadowsStoredToBeRendered = 0;
-}
-
-void CShadows::RenderStaticShadows(bool renderAdditive)
-{
-    RenderBuffer::ClearRenderBuffer();
-
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet((RwRenderState)30, (void *)0);
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-
-    for (Int32 C = 0; C < 48; C++)
-        aStaticShadows[C].bRendered = false;
-
-    for (Int32 C = 0; C < 48; C++)
-    {
-        if (!aStaticShadows[C].pFirstBunch || aStaticShadows[C].bRendered)
-            continue;
-
-        SetRenderModeForShadowType(aStaticShadows[C].Type);
-        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(aStaticShadows[C].pTex));
-
-        for (Int32 C2 = C; C2 < 48; C2++)
-        {
-            if (!aStaticShadows[C2].pFirstBunch)
-                continue;
-
-            const bool isAdditive =
-                aStaticShadows[C2].Type == SHAD_TYPE_ADDITIVE || aStaticShadows[C2].pTex == gpBloodPoolTex ||
-                aStaticShadows[C2].pTex == gpShadowHeadLightsTex || aStaticShadows[C2].pTex == gpShadowHeadLightsTex2 ||
-                aStaticShadows[C2].pTex == gpShadowExplosionTex;
-
-            const bool skipDraw = isAdditive != renderAdditive;
-
-            if (aStaticShadows[C].Type != aStaticShadows[C2].Type || aStaticShadows[C].pTex != aStaticShadows[C2].pTex)
-                continue;
-
-            if (!skipDraw)
-            {
-                for (CPolyBunch *pBunch = aStaticShadows[C2].pFirstBunch; pBunch; pBunch = pBunch->pNext)
-                {
-                    UInt8 r, g, b;
-                    AffectColourWithLighting(aStaticShadows[C2].Type, aStaticShadows[C2].lightingMult,
-                                             aStaticShadows[C2].Red, aStaticShadows[C2].Green, aStaticShadows[C2].Blue,
-                                             &r, &g, &b);
-
-                    RwImVertexIndex *pIndex;
-                    RwIm3DVertex *pVertex;
-                    RenderBuffer::StartStoring((pBunch->NumPoints - 2) * 3, pBunch->NumPoints, &pIndex, &pVertex);
-                    Int32 QuickAlpha = aStaticShadows[C2].Brightness * (1.0f - CWeather::Foggyness * 0.5f);
-
-                    for (Int32 i = 0; i < pBunch->NumPoints; i++)
-                    {
-                        RwIm3DVertexSetRGBA(&pVertex[i], r, g, b, QuickAlpha);
-                        RwIm3DVertexSetU(&pVertex[i], pBunch->nTextureX[i] * 0.005f);
-                        RwIm3DVertexSetV(&pVertex[i], pBunch->nTextureY[i] * 0.005f);
-                        RwIm3DVertexSetPos(&pVertex[i], pBunch->Coors[i].x, pBunch->Coors[i].y,
-                                           pBunch->Coors[i].z + 0.06f);
-                    }
-                    for (Int32 i = 0; i < (pBunch->NumPoints - 2) * 3; i++)
-                        pIndex[i] = ShadowIndexList[i];
-
-                    RenderBuffer::StopStoring();
-                }
-            }
-            aStaticShadows[C2].bRendered = true;
-        }
-        RenderBuffer::RenderStuffInBuffer();
-    }
-
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-}
-
-void CShadows::GeneratePolysForStaticShadow(Int16 ShadowNum)
-{
-    CVector ShadowPos;
-    float MaxDeltaX, MaxDeltaY;
-    Int32 nLeft, nRight, nTop, nBottom, LoopX, LoopY;
-    float XMin, XMax, YMin, YMax;
-
-    MaxDeltaX = CMaths::Abs(aStaticShadows[ShadowNum].ForwardX) + CMaths::Abs(aStaticShadows[ShadowNum].SideX);
-    MaxDeltaY = CMaths::Abs(aStaticShadows[ShadowNum].ForwardY) + CMaths::Abs(aStaticShadows[ShadowNum].SideY);
-
-    ShadowPos = aStaticShadows[ShadowNum].Coors;
-
-    XMin = ShadowPos.x - MaxDeltaX;
-    XMax = ShadowPos.x + MaxDeltaX;
-    YMin = ShadowPos.y - MaxDeltaY;
-    YMax = ShadowPos.y + MaxDeltaY;
-
-    nLeft = MAX((Int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
-    nBottom = MAX((Int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
-    nRight = MIN((Int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
-    nTop = MIN((Int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
-
-    CWorld::AdvanceCurrentScanCode();
-
-    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
-    {
-        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
-        {
-            CSector &sector = CWorld::GetSector(LoopX, LoopY);
-            CastShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax, &ShadowPos,
-                                 aStaticShadows[ShadowNum].ForwardX, aStaticShadows[ShadowNum].ForwardY,
-                                 aStaticShadows[ShadowNum].SideX, aStaticShadows[ShadowNum].SideY, 0, 0, 0, 0,
-                                 aStaticShadows[ShadowNum].ShadowDepth, aStaticShadows[ShadowNum].TextureScale,
-                                 &aStaticShadows[ShadowNum].pFirstBunch, &aStaticShadows[ShadowNum].lightingMult, 0);
-        }
-    }
-}
-
-// the texture types' names aren't in the DWARF
 void CShadows::StoreShadowToBeRendered(UInt8 Type, CVector *pCoors, float ForwardX, float ForwardY, float SideX,
                                        float SideY, Int16 Brightness, UInt8 Red, UInt8 Green, UInt8 Blue)
 {
@@ -602,6 +315,23 @@ void CShadows::StoreShadowToBeRendered(UInt8 Type, RwTexture *pTexture, CVector 
     pStoredShadow->TextureScale = TextureScale;
     pStoredShadow->pRealTimeShadow = pRealTimeShadow;
     ShadowsStoredToBeRendered++;
+}
+
+bool UseAdvancedShadows(Int32 Type)
+{
+    if (MobileSettings::Get(MS_Shadows) == 2)
+    {
+        switch (Type)
+        {
+        case 0:
+        case 1:
+        case 9:
+        case 10:
+        case 11:
+            return true;
+        }
+    }
+    return false;
 }
 
 // the model indices' names aren't in the headers
@@ -766,16 +496,16 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
                 ParamW.y = -ParamW.y;
             }
 
-            if (VehicleShadowType == VEHICLE_SHADOW_BIKE)
+            switch (VehicleShadowType)
             {
+            case VEHICLE_SHADOW_BIKE:
                 if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.6f)
                 {
                     ParamW.x = pVehicle->GetMatrix().GetUp().x;
                     ParamW.y = pVehicle->GetMatrix().GetUp().y;
                 }
-            }
-            else if (VehicleShadowType == VEHICLE_SHADOW_HELI)
-            {
+                break;
+            case VEHICLE_SHADOW_HELI:
                 if (CMaths::Abs(pVehicle->GetMatrix().GetRight().z) > 0.57f)
                 {
                     ParamW.x = pVehicle->GetMatrix().GetUp().x;
@@ -786,6 +516,9 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
                     ParamL.x = pVehicle->GetMatrix().GetUp().x;
                     ParamL.y = pVehicle->GetMatrix().GetUp().y;
                 }
+                break;
+            default:
+                break;
             }
 
             bool bIsPlayerVehicle = false;
@@ -860,6 +593,9 @@ void CShadows::StoreCarLightShadow(CVehicle *pCar, Int32 ID, RwTexture *pTexture
     }
 }
 
+float MAX_DISTANCE_PED_SHADOWS = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 15.0f;
+float MAX_DISTANCE_PED_SHADOWS_SQR = MAX_DISTANCE_PED_SHADOWS * MAX_DISTANCE_PED_SHADOWS;
+
 void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX, float ShadowDisplacementY,
                                        float ShadowFrontX, float ShadowFrontY, float ShadowSideX, float ShadowSideY)
 {
@@ -896,28 +632,6 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
     StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowPedTex, &ShadowPos, ShadowFrontX, ShadowFrontY, ShadowSideX,
                             ShadowSideY, Brightness, Brightness, Brightness, Brightness, 4.0f, false, 1.0f, NULL,
                             pPlayer == pPed);
-}
-
-void CShadows::CalcPedShadowValues(CVector UnitVecToLight, float *pShadowFrontX, float *pShadowFrontY,
-                                   float *pShadowSideX, float *pShadowSideY, float *pShadowDisplacementX,
-                                   float *pShadowDisplacementY)
-{
-    *pShadowFrontX = -UnitVecToLight.x;
-    *pShadowFrontY = -UnitVecToLight.y;
-    float Length = CMaths::Sqrt(*pShadowFrontX * *pShadowFrontX + *pShadowFrontY * *pShadowFrontY);
-    float Mult = (Length + 1.0f) / Length;
-    *pShadowFrontX *= Mult;
-    *pShadowFrontY *= Mult;
-    *pShadowSideX = -UnitVecToLight.y / Length;
-    *pShadowSideY = UnitVecToLight.x / Length;
-    *pShadowDisplacementX = -UnitVecToLight.x;
-    *pShadowDisplacementY = -UnitVecToLight.y;
-    *pShadowFrontX *= 0.5f;
-    *pShadowFrontY *= 0.5f;
-    *pShadowSideX *= 0.5f;
-    *pShadowSideY *= 0.5f;
-    *pShadowDisplacementX *= 0.5f;
-    *pShadowDisplacementY *= 0.5f;
 }
 
 bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacementX, float ShadowDisplacementY,
@@ -986,6 +700,10 @@ bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacemen
     return true;
 }
 
+void CShadows::StoreShadowForTree(CEntity *pTree)
+{
+}
+
 void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY, float ShiftUp, float Length,
                                   float Width, UInt32 Number)
 {
@@ -1040,6 +758,248 @@ void CShadows::SetRenderModeForShadowType(UInt8 ShadowType)
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCCOLOR);
         break;
+    }
+}
+
+void CShadows::RenderStoredShadows(bool renderAdditive)
+{
+    CVector ShadowPos;
+    CColPoint TestColPoint;
+    UInt8 lightingMult;
+
+    RenderBuffer::ClearRenderBuffer();
+
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSet((RwRenderState)30, (void *)0);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
+    for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
+        asShadowsStored[ShadowNum].bRendered = false;
+
+    const bool useFullAlpha = MobileSettings::Get(MS_Shadows) == 2 && CGame::currArea == 0 && !renderAdditive;
+
+    for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
+    {
+        if (asShadowsStored[ShadowNum].bRendered == false)
+        {
+            RwTexture *tex = asShadowsStored[ShadowNum].pTex;
+            const bool isAdditive = asShadowsStored[ShadowNum].Type == SHAD_TYPE_ADDITIVE || tex == gpBloodPoolTex ||
+                                    tex == gpShadowHeadLightsTex || tex == gpShadowHeadLightsTex2 ||
+                                    tex == gpShadowExplosionTex;
+
+            const bool skipDraw = (isAdditive != renderAdditive);
+
+            SetRenderModeForShadowType(asShadowsStored[ShadowNum].Type);
+
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(asShadowsStored[ShadowNum].pTex));
+            RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+
+            for (int32 RenderShadowNum = ShadowNum; RenderShadowNum < ShadowsStoredToBeRendered; RenderShadowNum++)
+            {
+                if (asShadowsStored[ShadowNum].Type == asShadowsStored[RenderShadowNum].Type &&
+                    asShadowsStored[ShadowNum].pTex == asShadowsStored[RenderShadowNum].pTex)
+                {
+                    if (!skipDraw)
+                    {
+                        float MaxDeltaX = CMaths::Abs(asShadowsStored[RenderShadowNum].ForwardX) +
+                                          CMaths::Abs(asShadowsStored[RenderShadowNum].SideX);
+                        float MaxDeltaY = CMaths::Abs(asShadowsStored[RenderShadowNum].ForwardY) +
+                                          CMaths::Abs(asShadowsStored[RenderShadowNum].SideY);
+
+                        if (asShadowsStored[RenderShadowNum].pRealTimeShadow)
+                        {
+                            MaxDeltaX +=
+                                asShadowsStored[RenderShadowNum].pRealTimeShadow->m_ClumpWorldBoundingSphere.radius;
+                            MaxDeltaY +=
+                                asShadowsStored[RenderShadowNum].pRealTimeShadow->m_ClumpWorldBoundingSphere.radius;
+                        }
+
+                        ShadowPos = asShadowsStored[RenderShadowNum].Coors;
+
+                        float XMin = ShadowPos.x - MaxDeltaX;
+                        float XMax = ShadowPos.x + MaxDeltaX;
+                        float YMin = ShadowPos.y - MaxDeltaY;
+                        float YMax = ShadowPos.y + MaxDeltaY;
+
+                        int32 nLeft = MAX((int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
+                        int32 nBottom = MAX((int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
+                        int32 nRight = MIN((int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
+                        int32 nTop = MIN((int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
+
+                        CWorld::AdvanceCurrentScanCode();
+
+                        CStoredShadow *pShadow = &asShadowsStored[RenderShadowNum];
+                        UInt16 Brightness = useFullAlpha ? 255 : pShadow->Brightness;
+                        UInt8 Red = useFullAlpha ? 255 : pShadow->Red;
+                        UInt8 Green = useFullAlpha ? 255 : pShadow->Green;
+                        UInt8 Blue = useFullAlpha ? 255 : pShadow->Blue;
+
+                        if (pShadow->pRealTimeShadow && MobileSettings::Get(MS_Shadows) == 2)
+                            Brightness = Brightness * pShadow->pRealTimeShadow->m_fadeVal / 100;
+
+                        for (int32 LoopY = nBottom; LoopY <= nTop; LoopY++)
+                        {
+                            for (int32 LoopX = nLeft; LoopX <= nRight; LoopX++)
+                            {
+                                CSector &sector = CWorld::GetSector(LoopX, LoopY);
+                                if (pShadow->pRealTimeShadow)
+                                {
+                                    CastRealTimeShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax,
+                                                                 YMax, &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
+                                                                 pShadow->SideX, pShadow->SideY, Brightness, Red, Green,
+                                                                 Blue, pShadow->ShadowDepth, pShadow->TextureScale,
+                                                                 NULL, pShadow->pRealTimeShadow, &lightingMult);
+                                }
+                                else if (pShadow->bIsPlayer)
+                                {
+                                    CastPlayerShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax,
+                                                               YMax, &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
+                                                               pShadow->SideX, pShadow->SideY, Brightness, Red, Green,
+                                                               Blue, pShadow->ShadowDepth, pShadow->TextureScale, NULL,
+                                                               &lightingMult, asShadowsStored[ShadowNum].Type);
+                                }
+                                else
+                                {
+                                    CastShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax,
+                                                         &ShadowPos, pShadow->ForwardX, pShadow->ForwardY,
+                                                         pShadow->SideX, pShadow->SideY, Brightness, Red, Green, Blue,
+                                                         pShadow->ShadowDepth, pShadow->TextureScale, NULL,
+                                                         &lightingMult, asShadowsStored[ShadowNum].Type);
+                                }
+                            }
+                        }
+                    }
+                    asShadowsStored[RenderShadowNum].bRendered = true;
+                }
+            }
+            RenderBuffer::RenderStuffInBuffer();
+        }
+    }
+
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+
+    if (renderAdditive)
+        ShadowsStoredToBeRendered = 0;
+}
+
+void CShadows::RenderStaticShadows(bool renderAdditive)
+{
+    RenderBuffer::ClearRenderBuffer();
+
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSet((RwRenderState)30, (void *)0);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+
+    for (Int32 C = 0; C < 48; C++)
+        aStaticShadows[C].bRendered = false;
+
+    for (Int32 C = 0; C < 48; C++)
+    {
+        if (!aStaticShadows[C].pFirstBunch || aStaticShadows[C].bRendered)
+            continue;
+
+        SetRenderModeForShadowType(aStaticShadows[C].Type);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(aStaticShadows[C].pTex));
+
+        for (Int32 C2 = C; C2 < 48; C2++)
+        {
+            if (!aStaticShadows[C2].pFirstBunch)
+                continue;
+
+            const bool isAdditive =
+                aStaticShadows[C2].Type == SHAD_TYPE_ADDITIVE || aStaticShadows[C2].pTex == gpBloodPoolTex ||
+                aStaticShadows[C2].pTex == gpShadowHeadLightsTex || aStaticShadows[C2].pTex == gpShadowHeadLightsTex2 ||
+                aStaticShadows[C2].pTex == gpShadowExplosionTex;
+
+            const bool skipDraw = isAdditive != renderAdditive;
+
+            if (aStaticShadows[C].Type != aStaticShadows[C2].Type || aStaticShadows[C].pTex != aStaticShadows[C2].pTex)
+                continue;
+
+            if (!skipDraw)
+            {
+                for (CPolyBunch *pBunch = aStaticShadows[C2].pFirstBunch; pBunch; pBunch = pBunch->pNext)
+                {
+                    UInt8 r, g, b;
+                    AffectColourWithLighting(aStaticShadows[C2].Type, aStaticShadows[C2].lightingMult,
+                                             aStaticShadows[C2].Red, aStaticShadows[C2].Green, aStaticShadows[C2].Blue,
+                                             &r, &g, &b);
+
+                    RwImVertexIndex *pIndex;
+                    RwIm3DVertex *pVertex;
+                    RenderBuffer::StartStoring((pBunch->NumPoints - 2) * 3, pBunch->NumPoints, &pIndex, &pVertex);
+                    Int32 QuickAlpha = aStaticShadows[C2].Brightness * (1.0f - CWeather::Foggyness * 0.5f);
+
+                    for (Int32 i = 0; i < pBunch->NumPoints; i++)
+                    {
+                        RwIm3DVertexSetRGBA(&pVertex[i], r, g, b, QuickAlpha);
+                        RwIm3DVertexSetU(&pVertex[i], pBunch->nTextureX[i] * 0.005f);
+                        RwIm3DVertexSetV(&pVertex[i], pBunch->nTextureY[i] * 0.005f);
+                        RwIm3DVertexSetPos(&pVertex[i], pBunch->Coors[i].x, pBunch->Coors[i].y,
+                                           pBunch->Coors[i].z + 0.06f);
+                    }
+                    for (Int32 i = 0; i < (pBunch->NumPoints - 2) * 3; i++)
+                        pIndex[i] = ShadowIndexList[i];
+
+                    RenderBuffer::StopStoring();
+                }
+            }
+            aStaticShadows[C2].bRendered = true;
+        }
+        RenderBuffer::RenderStuffInBuffer();
+    }
+
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+}
+
+void CShadows::GeneratePolysForStaticShadow(Int16 ShadowNum)
+{
+    CVector ShadowPos;
+    float MaxDeltaX, MaxDeltaY;
+    Int32 nLeft, nRight, nTop, nBottom, LoopX, LoopY;
+    float XMin, XMax, YMin, YMax;
+
+    MaxDeltaX = CMaths::Abs(aStaticShadows[ShadowNum].ForwardX) + CMaths::Abs(aStaticShadows[ShadowNum].SideX);
+    MaxDeltaY = CMaths::Abs(aStaticShadows[ShadowNum].ForwardY) + CMaths::Abs(aStaticShadows[ShadowNum].SideY);
+
+    ShadowPos = aStaticShadows[ShadowNum].Coors;
+
+    XMin = ShadowPos.x - MaxDeltaX;
+    XMax = ShadowPos.x + MaxDeltaX;
+    YMin = ShadowPos.y - MaxDeltaY;
+    YMax = ShadowPos.y + MaxDeltaY;
+
+    nLeft = MAX((Int32)CMaths::Floor(XMin / 50.0f + 60.0f), 0);
+    nBottom = MAX((Int32)CMaths::Floor(YMin / 50.0f + 60.0f), 0);
+    nRight = MIN((Int32)CMaths::Floor(XMax / 50.0f + 60.0f), 119);
+    nTop = MIN((Int32)CMaths::Floor(YMax / 50.0f + 60.0f), 119);
+
+    CWorld::AdvanceCurrentScanCode();
+
+    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    {
+        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        {
+            CSector &sector = CWorld::GetSector(LoopX, LoopY);
+            CastShadowSectorList(sector.GetOverlapBuildingPtrList(), XMin, YMin, XMax, YMax, &ShadowPos,
+                                 aStaticShadows[ShadowNum].ForwardX, aStaticShadows[ShadowNum].ForwardY,
+                                 aStaticShadows[ShadowNum].SideX, aStaticShadows[ShadowNum].SideY, 0, 0, 0, 0,
+                                 aStaticShadows[ShadowNum].ShadowDepth, aStaticShadows[ShadowNum].TextureScale,
+                                 &aStaticShadows[ShadowNum].pFirstBunch, &aStaticShadows[ShadowNum].lightingMult, 0);
+        }
     }
 }
 
@@ -1111,6 +1071,7 @@ void CShadows::CastPlayerShadowSectorList(CPtrList &list, float XMin, float YMin
     }
 }
 
+// the texture types' names aren't in the DWARF
 void CShadows::CastRealTimeShadowSectorList(CPtrList &list, float XMin, float YMin, float XMax, float YMax,
                                             CVector *pShadowPos, float ForwardX, float ForwardY, float SideX,
                                             float SideY, Int16 Brightness, UInt8 Red, UInt8 Green, UInt8 Blue,
@@ -1143,27 +1104,6 @@ void CShadows::CastRealTimeShadowSectorList(CPtrList &list, float XMin, float YM
             }
         }
     }
-}
-
-bool UseAdvancedShadows(Int32 Type)
-{
-    if (MobileSettings::Get(MS_Shadows) == 2)
-    {
-        switch (Type)
-        {
-        case 0:
-        case 1:
-        case 9:
-        case 10:
-        case 11:
-            return true;
-        }
-    }
-    return false;
-}
-
-void CShadows::StoreShadowForTree(CEntity *pTree)
-{
 }
 
 void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, float XMax, float YMax, CVector *pShadowPos,
@@ -1287,11 +1227,10 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                             pToTexture = Texture[ToList];
                                             pFromTexture = Texture[FromList];
 
-                                            DeltaX = Vtx2.x - Vtx1.x;
-                                            DeltaY = Vtx2.y - Vtx1.y;
-
                                             for (Int32 Point = 0; Point < PointsOnFromList; Point++)
                                             {
+                                                DeltaX = Vtx2.x - Vtx1.x;
+                                                DeltaY = Vtx2.y - Vtx1.y;
                                                 Distance = (pFromList[Point].x - Vtx1.x) * DeltaY -
                                                            (pFromList[Point].y - Vtx1.y) * DeltaX;
                                                 if (Distance > 0.0f)
@@ -1391,12 +1330,12 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                             pFromTexture = Texture[FromList];
                                             pToTexture = Texture[ToList];
 
-                                            DeltaX = Vtx3.x - Vtx2.x;
-                                            DeltaY = Vtx3.y - Vtx2.y;
                                             InOrOut = 0;
                                             PointsOnToList = 0;
                                             for (Int32 Point = 0; Point < PointsOnFromList; Point++)
                                             {
+                                                DeltaX = Vtx3.x - Vtx2.x;
+                                                DeltaY = Vtx3.y - Vtx2.y;
                                                 Distance = (pFromList[Point].x - Vtx2.x) * DeltaY -
                                                            (pFromList[Point].y - Vtx2.y) * DeltaX;
                                                 if (Distance > 0.0f)
@@ -1496,12 +1435,12 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin, floa
                                             pFromTexture = Texture[FromList];
                                             pToTexture = Texture[ToList];
 
-                                            DeltaX = Vtx1.x - Vtx3.x;
-                                            DeltaY = Vtx1.y - Vtx3.y;
                                             InOrOut = 0;
                                             PointsOnToList = 0;
                                             for (Int32 Point = 0; Point < PointsOnFromList; Point++)
                                             {
+                                                DeltaX = Vtx1.x - Vtx3.x;
+                                                DeltaY = Vtx1.y - Vtx3.y;
                                                 Distance = (pFromList[Point].x - Vtx3.x) * DeltaY -
                                                            (pFromList[Point].y - Vtx3.y) * DeltaX;
                                                 if (Distance > 0.0f)
@@ -1880,70 +1819,6 @@ void CShadows::UpdateStaticShadows()
     }
 }
 
-void CShadows::GunShotSetsOilOnFire(const CVector *pShotStart, const CVector *pShotEnd)
-{
-    float SmallestDist = 1.0f;
-    Int32 NearestOilSlick = -1;
-    CVector ShotStart = *pShotStart;
-    CVector ShotEnd = *pShotEnd;
-
-    ShotStart.z *= 0.27f;
-    ShotEnd.z *= 0.27f;
-
-    for (Int32 C = 0; C < 48; C++)
-    {
-        if (aPermanentShadows[C].Type == SHAD_TYPE_SCRIPT_OIL || aPermanentShadows[C].Type == SHAD_TYPE_OIL)
-        {
-            CVector OilCoors = aPermanentShadows[C].Coors;
-            OilCoors.z *= 0.27f;
-            float Dist = CCollision::DistToLine(&ShotStart, &ShotEnd, &OilCoors);
-            if (Dist < SmallestDist)
-            {
-                SmallestDist = Dist;
-                NearestOilSlick = C;
-            }
-        }
-    }
-
-    if (NearestOilSlick >= 0)
-    {
-        aPermanentShadows[NearestOilSlick].Type = SHAD_TYPE_OIL_BURNING;
-        gFireManager.StartFire(aPermanentShadows[NearestOilSlick].Coors, 1.8f, false, NULL, 2000, 0, true);
-    }
-}
-
-void CShadows::RenderIndicatorShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX,
-                                     float ForwardY, float SideX, float SideY, Int16 Brightness)
-{
-    float Size = MAX(ForwardX, -SideY);
-    CVector Pos = *pCoors;
-    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.8f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
-                               COLMISSIONMARKER.blue, 255, 2048, 0.2f, 0);
-    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.9f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
-                               COLMISSIONMARKER.blue, 255, 2048, 0.2f, 0);
-    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size, COLMISSIONMARKER.red, COLMISSIONMARKER.green, COLMISSIONMARKER.blue,
-                               255, 2048, 0.2f, 0);
-}
-
-void CShadows::AffectColourWithLighting(uint8 shadowType, uint8 lightingMult, uint8 origR, uint8 origG, uint8 origB,
-                                        uint8 *r, uint8 *g, uint8 *b)
-{
-    float colMult;
-    if (shadowType == SHAD_TYPE_ADDITIVE)
-        colMult = 1.0f;
-    else
-    {
-        float dayNightLightingMult = 1.0f - cbrGetDayNightBalanceParam();
-        dayNightLightingMult = dayNightLightingMult * 0.6f + 0.4f;
-        float polyLightingMult = CColTriangle::CalculateLighting(lightingMult, 0.5f);
-        polyLightingMult = polyLightingMult * 0.7f + 0.3f;
-        colMult = MIN(dayNightLightingMult, polyLightingMult);
-    }
-    *r = origR * colMult;
-    *g = origG * colMult;
-    *b = origB * colMult;
-}
-
 void CShadows::UpdatePermanentShadows()
 {
     static Int32 lastSetting = -1;
@@ -2084,8 +1959,77 @@ void CShadows::RemoveOilInArea(float MinX, float MaxX, float MinY, float MaxY)
     }
 }
 
+void CShadows::GunShotSetsOilOnFire(const CVector *pShotStart, const CVector *pShotEnd)
+{
+    float SmallestDist = 1.0f;
+    Int32 NearestOilSlick = -1;
+    CVector ShotStart = *pShotStart;
+    CVector ShotEnd = *pShotEnd;
+
+    ShotStart.z *= 0.27f;
+    ShotEnd.z *= 0.27f;
+
+    for (Int32 C = 0; C < 48; C++)
+    {
+        if (aPermanentShadows[C].Type == SHAD_TYPE_SCRIPT_OIL || aPermanentShadows[C].Type == SHAD_TYPE_OIL)
+        {
+            CVector OilCoors = aPermanentShadows[C].Coors;
+            OilCoors.z *= 0.27f;
+            float Dist = CCollision::DistToLine(&ShotStart, &ShotEnd, &OilCoors);
+            if (Dist < SmallestDist)
+            {
+                SmallestDist = Dist;
+                NearestOilSlick = C;
+            }
+        }
+    }
+
+    if (NearestOilSlick >= 0)
+    {
+        aPermanentShadows[NearestOilSlick].Type = SHAD_TYPE_OIL_BURNING;
+        gFireManager.StartFire(aPermanentShadows[NearestOilSlick].Coors, 1.8f, false, NULL, 2000, 0, true);
+    }
+}
+
+void CStaticShadow::Free()
+{
+    if (pFirstBunch)
+    {
+        CPolyBunch *pOldEmptyBunchList = CShadows::pEmptyBunchList;
+        CShadows::pEmptyBunchList = pFirstBunch;
+        CPolyBunch *pCurrentBunch = pFirstBunch;
+        while (pCurrentBunch->pNext)
+            pCurrentBunch = pCurrentBunch->pNext;
+        pCurrentBunch->pNext = pOldEmptyBunchList;
+    }
+    pFirstBunch = NULL;
+    ID = 0;
+}
+
 void CShadows::PrintDebugPoly(CVector *pVect1, CVector *pVect2, CVector *pVect3)
 {
+}
+
+void CShadows::CalcPedShadowValues(CVector UnitVecToLight, float *pShadowFrontX, float *pShadowFrontY,
+                                   float *pShadowSideX, float *pShadowSideY, float *pShadowDisplacementX,
+                                   float *pShadowDisplacementY)
+{
+    *pShadowFrontX = -UnitVecToLight.x;
+    *pShadowFrontY = -UnitVecToLight.y;
+    float Length = CMaths::Sqrt(*pShadowFrontX * *pShadowFrontX + *pShadowFrontY * *pShadowFrontY);
+    float Mult = (Length + 1.0f) / Length;
+    *pShadowFrontX *= Mult;
+    *pShadowFrontY *= Mult;
+    *pShadowSideX = -UnitVecToLight.y / Length;
+    *pShadowSideY = UnitVecToLight.x / Length;
+    *pShadowDisplacementX = -UnitVecToLight.x;
+    *pShadowDisplacementY = -UnitVecToLight.y;
+    *pShadowFrontX *= 0.5f;
+    *pShadowFrontY *= 0.5f;
+    *pShadowSideX *= 0.5f;
+    *pShadowSideY *= 0.5f;
+    *pShadowDisplacementX *= 0.5f;
+    *pShadowDisplacementY *= 0.5f;
 }
 
 // model 441's name isn't confirmed
@@ -2164,10 +2108,13 @@ void CShadows::TidyUpShadows()
         aPermanentShadows[C].Type = SHAD_TYPE_NONE;
 }
 
+int32 RenderBuffer::IndicesToBeStored;
+int32 RenderBuffer::VerticesToBeStored;
+
 void RenderBuffer::ClearRenderBuffer()
 {
-    TempBufferVerticesStored = 0;
     TempBufferIndicesStored = 0;
+    TempBufferVerticesStored = 0;
 }
 
 void RenderBuffer::StartStoring(int32 IndicesWeNeed, int32 VerticesWeNeed, RwImVertexIndex **ppIndex,
@@ -2211,4 +2158,36 @@ void RenderBuffer::RenderStuffInBuffer()
         }
     }
     ClearRenderBuffer();
+}
+
+void CShadows::RenderIndicatorShadow(u_native ID, UInt8 Type, RwTexture *pTexture, CVector *pCoors, float ForwardX,
+                                     float ForwardY, float SideX, float SideY, Int16 Brightness)
+{
+    float Size = MAX(ForwardX, -SideY);
+    CVector Pos = *pCoors;
+    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.8f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+                               COLMISSIONMARKER.blue, 255, 2048, 0.2f, 0);
+    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.9f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+                               COLMISSIONMARKER.blue, 255, 2048, 0.2f, 0);
+    C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size, COLMISSIONMARKER.red, COLMISSIONMARKER.green, COLMISSIONMARKER.blue,
+                               255, 2048, 0.2f, 0);
+}
+
+void CShadows::AffectColourWithLighting(uint8 shadowType, uint8 lightingMult, uint8 origR, uint8 origG, uint8 origB,
+                                        uint8 *r, uint8 *g, uint8 *b)
+{
+    float colMult;
+    if (shadowType == SHAD_TYPE_ADDITIVE)
+        colMult = 1.0f;
+    else
+    {
+        float dayNightLightingMult = 1.0f - cbrGetDayNightBalanceParam();
+        dayNightLightingMult = dayNightLightingMult * 0.6f + 0.4f;
+        float polyLightingMult = CColTriangle::CalculateLighting(lightingMult, 0.5f);
+        polyLightingMult = polyLightingMult * 0.7f + 0.3f;
+        colMult = MIN(dayNightLightingMult, polyLightingMult);
+    }
+    *r = origR * colMult;
+    *g = origG * colMult;
+    *b = origB * colMult;
 }

@@ -117,10 +117,9 @@ The original can't be in the repository (it's copyrighted), so CI fetches it wit
 `APK_PASSWORD`). The repository is private and the maintainer invites contributors, but their pull requests are
 treated as untrusted all the same: nothing a pull request brings may run where those secrets or the original are.
 
-- **`pr.yml`** runs on every pull request with the pull request's own copy and no secrets, and does nothing but finish:
-  it's the trigger.
-- **`verify.yml`** starts when `pr.yml` finishes (`workflow_run`, which always uses the default branch's copy of
-  `verify.yml`). Two jobs, each on a checkout of `main` (the Makefile, the tools, `config/units.csv`,
+- **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
+  cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's
+  `[self-hosted, Linux, X64]` runner labels. Two jobs, each on a checkout of `main` (the Makefile, the tools, `config/units.csv`,
   `.clang-format`) that takes from the pull request only `src/`, `wip/` and `config/nonmatching.csv`, as data
   (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
   `nonmatching.csv`'s rows, which end up in recipes):
@@ -138,11 +137,11 @@ treated as untrusted all the same: nothing a pull request brings may run where t
   - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
     `.clang-format` the pull request adds under `src/` changes nothing) and posts **`verify / format`**, listing
     the files to format in the run's summary ([Formatting](#formatting)).
-- **`build.yml`** builds and compares `main` itself (pushes and manual runs) and uploads the progress report
-  (`docs/progress-tracking.md`) and the drafts' baseline for the check above.
+- **`build.yml`** builds and compares `main` itself (pushes and manual runs) on the same self-hosted runner labels and
+  uploads the progress report (`docs/progress-tracking.md`) and the drafts' baseline for the check above.
 
-A pull request can change `pr.yml` but not what `verify.yml` does; if it removes the trigger, `verify / match` and
-`verify / format` never arrive and it can't merge. Changes to `verify.yml` only take effect once merged.
+The pull request cannot change the `verify.yml` workflow used for its own run; edits to that workflow take effect
+on later runs after they merge into the base branch.
 
 **Locally: `tools/verify-pr.sh`.** The same checks without GitHub Actions (the fallback while it can't run, and a
 way to check a branch before opening a pull request): `direnv exec . tools/verify-pr.sh 42` for pull request #42, or
