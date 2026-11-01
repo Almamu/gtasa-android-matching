@@ -1,18 +1,14 @@
 // Draft. Written but not matching:
-// - WaterLevelInitialise (16 bytes over: the sscanf arguments and stack slots match; pLine is allocated to r9 where
-//   the original has r8, two spill slots swap, and the CRenPar flow conversions are scheduled into other float
-//   registers. The line table puts the character test at depth 2 with Flags declared beside the floats (a `continue`
-//   shape), and the quad call passes X1, Y1... with no casts; neither changes the code).
-// - TestLineAgainstWater (4 bytes over: the same GOT loads; BlockMaxX is allocated to r9 where the original has r1,
-//   which shifts every spill slot by 4).
-// - RenderWater (16 bytes short): the block ranges are initialised at their declarations (the DWARF's location lists
-//   give them their 0.0/1.0 values from the top of the loop body), and the highlight shifts take both random numbers
-//   first (U's store is reloaded after V's rand(), lines 2247-2250). Left: the out-of-world test, which the original
-//   compiles as `X > 11 || Y > 11` (cmp/cmple) then `(X | Y) < 0`, where ours folds each coordinate into an unsigned
-//   range check (only a reread of the array in the `< 0` test, or a literal `(BlockX | BlockY) < 0`, keeps them
-//   apart: no evidence for either), and the `else if (BlockY == 11)` block, which the original turns into selects.
+// - TestLineAgainstWater (4 bytes over; the logic is checked against the binary): the same instructions and GOT
+//   loads, but BlockMaxX is allocated to r9 where the original has r1 (the greedy allocator lets BlockMaxY evict it
+//   from r1, and the first m_aQuads GOT value then keeps r1 where the original spills it), which shifts every spill
+//   slot by 4. Not the switch's empty cases or default, the || term order, an if/else instead of `continue`, or a
+//   single branch weight (IR surgery: none matches). Unexplained columns: 1569:20 puts the whole block conversion
+//   on one column (a macro?), and the out-of-world tests' `&&` sit at 1581:46 and 1585:75, which the draft's text
+//   doesn't reach.
 // - RenderHighDetailWaterTriangle_OneLayer (same size, 33 instructions differ: the delta subtractions after the
-//   loop guard are scheduled in another order; statement order inside the X1 == X3 branches changes nothing).
+//   loop guard are scheduled in another order; none of the 720 orders of the six float deltas, kept the same in both
+//   X1 == X3 branches, changes it).
 // - ChangeWaterConfiguration only differs in its tail call to WaterLevelInitialise, which the assembler resolves:
 //   right once every function has its size.
 // Verified from the DWARF (llvm-dwarfdump --debug-info=OFFSET: the tools miss definition DIEs without a linkage
@@ -202,10 +198,11 @@ void CWaterLevel::WaterLevelInitialise()
                        &X3, &Y3, &Z3, &flowX3, &flowY3, &Big3, &Small3, &X4, &Y4, &Z4, &flowX4, &flowY4, &Big4,
                        &Small4) == 28)
             {
-                AddWaterLevelQuad((Int32)X1, (Int32)Y1, CRenPar(Z1, Big1, Small1, flowX1, flowY1), (Int32)X2, (Int32)Y2,
-                                  CRenPar(Z2, Big2, Small2, flowX2, flowY2), (Int32)X3, (Int32)Y3,
-                                  CRenPar(Z3, Big3, Small3, flowX3, flowY3), (Int32)X4, (Int32)Y4,
-                                  CRenPar(Z4, Big4, Small4, flowX4, flowY4), Flags);
+                // The first corner takes the second's flowY (a slip in the game: flowY1 is read and never used).
+                CWaterLevel::AddWaterLevelQuad(X1, Y1, CRenPar(Z1, Big1, Small1, flowX1, flowY2), X2, Y2,
+                                               CRenPar(Z2, Big2, Small2, flowX2, flowY2), X3, Y3,
+                                               CRenPar(Z3, Big3, Small3, flowX3, flowY3), X4, Y4,
+                                               CRenPar(Z4, Big4, Small4, flowX4, flowY4), Flags);
             }
             else
             {
@@ -213,9 +210,9 @@ void CWaterLevel::WaterLevelInitialise()
                                     &Y1, &Z1, &flowX1, &flowY1, &Big1, &Small1, &X2, &Y2, &Z2, &flowX2, &flowY2, &Big2,
                                     &Small2, &X3, &Y3, &Z3, &flowX3, &flowY3, &Big3, &Small3, &Flags);
 
-                AddWaterLevelTriangle((Int32)X1, (Int32)Y1, CRenPar(Z1, Big1, Small1, flowX1, flowY1), (Int32)X2,
-                                      (Int32)Y2, CRenPar(Z2, Big2, Small2, flowX2, flowY2), (Int32)X3, (Int32)Y3,
-                                      CRenPar(Z3, Big3, Small3, flowX3, flowY3), Flags);
+                CWaterLevel::AddWaterLevelTriangle(X1, Y1, CRenPar(Z1, Big1, Small1, flowX1, flowY1), X2, Y2,
+                                                   CRenPar(Z2, Big2, Small2, flowX2, flowY2), X3, Y3,
+                                                   CRenPar(Z3, Big3, Small3, flowX3, flowY3), Flags);
             }
         }
     }
@@ -950,58 +947,60 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
                         return true;
                     }
                 }
-                continue;
             }
-
-            UInt16 Value = m_QuadsAndTrianglesInEachBlock[BlockX][BlockY];
-            Int32 Index;
-
-            switch (Value >> 14)
+            else
             {
-            case 1:
-            {
-                CWaterQuad *pQ = &m_aQuads[Value & 0x3fff];
-                float Diff1 = StartCoors.z;
-                float Diff2 = EndCoors.z;
-                if (Diff1 * Diff2 < 0.0f)
+                // Index's location list starts at the constant -1 before the switch.
+                UInt16 Value = m_QuadsAndTrianglesInEachBlock[BlockX][BlockY];
+                Int32 Index = -1;
+
+                switch (Value >> 14)
                 {
-                    *pPenetrationPoint =
-                        StartCoors + (EndCoors - StartCoors) * (CMaths::Abs(StartCoors.z) / (MaxCoors.z - MinCoors.z));
-                    if (pPenetrationPoint->x >= m_aVertices[pQ->Index1].m_X &&
-                        pPenetrationPoint->x <= m_aVertices[pQ->Index2].m_X &&
-                        pPenetrationPoint->y >= m_aVertices[pQ->Index1].m_Y &&
-                        pPenetrationPoint->y <= m_aVertices[pQ->Index3].m_Y)
-                    {
-                        return true;
-                    }
-                }
-                break;
-            }
-            case 3:
-                Index = Value & 0x3fff;
-                while (m_QuadsAndTrianglesList[Index] >> 14)
+                case 1:
                 {
-                    if ((m_QuadsAndTrianglesList[Index] >> 14) == 1)
+                    CWaterQuad *pQ = &m_aQuads[Value & 0x3fff];
+                    float Diff1 = StartCoors.z;
+                    float Diff2 = EndCoors.z;
+                    if (Diff1 * Diff2 < 0.0f)
                     {
-                        CWaterQuad *pQ = &m_aQuads[m_QuadsAndTrianglesList[Index] & 0x3fff];
-                        float Diff1 = StartCoors.z;
-                        float Diff2 = EndCoors.z;
-                        if (Diff1 * Diff2 < 0.0f)
+                        *pPenetrationPoint = StartCoors + (EndCoors - StartCoors) *
+                                                              (CMaths::Abs(StartCoors.z) / (MaxCoors.z - MinCoors.z));
+                        if (pPenetrationPoint->x >= m_aVertices[pQ->Index1].m_X &&
+                            pPenetrationPoint->x <= m_aVertices[pQ->Index2].m_X &&
+                            pPenetrationPoint->y >= m_aVertices[pQ->Index1].m_Y &&
+                            pPenetrationPoint->y <= m_aVertices[pQ->Index3].m_Y)
                         {
-                            *pPenetrationPoint = StartCoors + (EndCoors - StartCoors) * (CMaths::Abs(StartCoors.z) /
-                                                                                         (MaxCoors.z - MinCoors.z));
-                            if (pPenetrationPoint->x >= m_aVertices[pQ->Index1].m_X &&
-                                pPenetrationPoint->x <= m_aVertices[pQ->Index2].m_X &&
-                                pPenetrationPoint->y >= m_aVertices[pQ->Index1].m_Y &&
-                                pPenetrationPoint->y <= m_aVertices[pQ->Index3].m_Y)
-                            {
-                                return true;
-                            }
+                            return true;
                         }
                     }
-                    Index++;
+                    break;
                 }
-                break;
+                case 3:
+                    Index = Value & 0x3fff;
+                    while (m_QuadsAndTrianglesList[Index] >> 14)
+                    {
+                        if ((m_QuadsAndTrianglesList[Index] >> 14) == 1)
+                        {
+                            CWaterQuad *pQ = &m_aQuads[m_QuadsAndTrianglesList[Index] & 0x3fff];
+                            float Diff1 = StartCoors.z;
+                            float Diff2 = EndCoors.z;
+                            if (Diff1 * Diff2 < 0.0f)
+                            {
+                                *pPenetrationPoint = StartCoors + (EndCoors - StartCoors) * (CMaths::Abs(StartCoors.z) /
+                                                                                             (MaxCoors.z - MinCoors.z));
+                                if (pPenetrationPoint->x >= m_aVertices[pQ->Index1].m_X &&
+                                    pPenetrationPoint->x <= m_aVertices[pQ->Index2].m_X &&
+                                    pPenetrationPoint->y >= m_aVertices[pQ->Index1].m_Y &&
+                                    pPenetrationPoint->y <= m_aVertices[pQ->Index3].m_Y)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                        Index++;
+                    }
+                    break;
+                }
             }
         }
     }
@@ -1189,54 +1188,39 @@ void CWaterLevel::RenderWater()
         bool bDetailed = (TheCamera.GetPosition() -
                           CVector((BlockX + 0.5f) * 500.0f - 3000.0f, (BlockY + 0.5f) * 500.0f - 3000.0f, 0.0f))
                              .Magnitude2D() < 600.0f;
-        bool bBlockOne = false;
+        bool bBlockOne = true;
         bool bBlockTwo = false;
         float BlockOneXMin = 0.0f, BlockOneXMax = 1.0f;
         float BlockOneYMin = 0.0f, BlockOneYMax = 1.0f;
         float BlockTwoXMin = 0.0f, BlockTwoXMax = 1.0f;
         float BlockTwoYMin = 0.0f, BlockTwoYMax = 1.0f;
 
-        if (BlockX > 11 || BlockY > 11 || BlockX < 0 || BlockY < 0)
+        // bBlockOne's location list starts at 1, turns 0 on the in-world path and 1 again on an edge. The in-world
+        // test with both sign tests first is what keeps the original's `(X | Y) < 0` apart from the `> 11` tests.
+        if (BlockX >= 0 && BlockY >= 0 && BlockX < 12 && BlockY < 12)
         {
-            bBlockOne = true;
-            BlockOneXMin = 0.0f;
-            BlockOneXMax = 1.0f;
-            BlockOneYMin = 0.0f;
-            BlockOneYMax = 1.0f;
-        }
-        else
-        {
+            bBlockOne = false;
             if (BlockX == 0)
             {
                 bBlockOne = true;
                 BlockOneXMin = 0.0f;
                 BlockOneXMax = 0.04f;
-                BlockOneYMin = 0.0f;
-                BlockOneYMax = 1.0f;
             }
             else if (BlockX == 11)
             {
                 bBlockOne = true;
                 BlockOneXMin = 0.96f;
                 BlockOneXMax = 1.0f;
-                BlockOneYMin = 0.0f;
-                BlockOneYMax = 1.0f;
             }
             if (BlockY == 0)
             {
                 bBlockTwo = true;
-                BlockTwoXMin = 0.0f;
-                BlockTwoXMax = 1.0f;
-                BlockTwoYMin = 0.0f;
                 BlockTwoYMax = 0.04f;
             }
             else if (BlockY == 11)
             {
                 bBlockTwo = true;
-                BlockTwoXMin = 0.0f;
-                BlockTwoXMax = 1.0f;
                 BlockTwoYMin = 0.96f;
-                BlockTwoYMax = 1.0f;
             }
         }
 
