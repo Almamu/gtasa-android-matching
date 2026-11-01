@@ -1,7 +1,7 @@
-// Partial draft: 52/55 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 53/56 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
 // Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplyCollisionAlt,
-// both ApplySoftCollision and both ApplyFriction overloads, ProcessCollisionSectorList,
+// ApplySoftCollision(CPhysical*) and both ApplyFriction overloads, ProcessCollisionSectorList,
 // ProcessShiftSectorList, ProcessCollisionSectorList_SimpleCar, PositionAttachedEntity.
 // Near misses:
 // - ApplyCollision(CEntity*): same size; the two ReportCollision calls' argument set-up is scheduled differently
@@ -978,6 +978,79 @@ float SOFTCOL_DEPTH_MULT = 2.0f;
 float SOFTCOL_SPEED_MULT = 0.95f;
 float SOFTCOL_SPEED_MULT2 = 1.05f;
 float SOFTCOL_CARLINE_SPEED_MULT = 0.4f;
+
+bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude)
+{
+    if (m_nPhysicalFlags.bPedPhysics)
+        ApplyCollision(pEntity, colPoint, fImpulseMagnitude);
+
+    CVector vecOffset = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+    CVector vecSpeed = GetSpeed(vecOffset);
+    CVector vecCollisionNormal = colPoint.GetNormal();
+    float SPEED_MULT = SOFTCOL_SPEED_MULT;
+
+    if (GetIsTypeVehicle() && ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_MONSTERTRUCK)
+    {
+        float fNormComponent = DotProduct(vecCollisionNormal, GetMatrix().GetUp());
+        if (fNormComponent < -0.9f)
+            return false;
+
+        if (fNormComponent < 0.0f)
+        {
+            vecCollisionNormal -= fNormComponent * GetMatrix().GetUp();
+            vecCollisionNormal.Normalise();
+        }
+        else if (fNormComponent > 0.5f)
+        {
+            SPEED_MULT = SOFTCOL_SPEED_MULT2;
+        }
+    }
+
+    float fSpeedAlongNormal = DotProduct(vecSpeed, vecCollisionNormal);
+
+    float fTurnMass;
+    CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
+    if (m_nPhysicalFlags.bHangingPhysics)
+        vecCOM = CVector(0.0f, 0.0f, 0.0f);
+
+    float fMass =
+        1.0f / (1.0f / m_fMass + CrossProduct(vecOffset - vecCOM, vecCollisionNormal).MagnitudeSqr() / m_fTurnMass);
+
+    if (GetIsTypeVehicle() && ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_CAR &&
+        colPoint.GetPieceTypeA() >= 13 && colPoint.GetPieceTypeA() <= 16)
+    {
+        fImpulseMagnitude = colPoint.GetDepth() * SOFTCOL_DEPTH_MULT * fMass * 0.008f * CTimer::GetTimeStep();
+        if (fSpeedAlongNormal < 0.0f)
+            fImpulseMagnitude -= fSpeedAlongNormal * SOFTCOL_CARLINE_SPEED_MULT * fMass;
+
+        float fTempNormal = DotProduct(vecCollisionNormal, GetMatrix().GetRight());
+        vecCollisionNormal -= fTempNormal * 0.9f * GetMatrix().GetRight();
+    }
+    else
+    {
+        fImpulseMagnitude =
+            SOFTCOL_DEPTH_MULT * MIN(SOFTCOL_DEPTH_MIN, colPoint.GetDepth()) * fMass * 0.008f * CTimer::GetTimeStep();
+        if (fSpeedAlongNormal < 0.0f)
+            fImpulseMagnitude -= SPEED_MULT * fSpeedAlongNormal * fMass;
+        else
+        {
+            fImpulseMagnitude = 0.0f;
+            return false;
+        }
+    }
+
+    if (fImpulseMagnitude != 0.0f)
+    {
+        CVector vecForce = vecCollisionNormal * fImpulseMagnitude;
+        ApplyForce(vecForce, vecOffset, true);
+
+        if (fImpulseMagnitude < 0.0f)
+            fImpulseMagnitude = -fImpulseMagnitude;
+        return true;
+    }
+
+    return false;
+}
 
 float DAMPING_LIMIT_IN_FRAME = 0.25f;
 float DAMPING_LIMIT_OF_SPRING_FORCE = 0.999f;

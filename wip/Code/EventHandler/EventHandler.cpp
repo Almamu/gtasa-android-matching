@@ -14,10 +14,12 @@
 // - ComputePersonalityResponseToDamage (84 bytes short): two of its FleeAnyMeans/SmartFleeEntity copies are
 //   tail-merged; the original's copies load the globals in other orders (per-copy DAG schedules), and this/pInflictor
 //   swap sl/sb from the prologue on. No case order fixes it.
-// - same code, other layout: ComputePotentialPedCollideResponse. The original places the avoid case's block first
-//   and tests the gang follower twice (`cmp; beq`, then the GetLeader load predicated `itt ne` inside the pGangLeader
-//   block, 5310). The switch's column (5292:2) puts it at one tab, outside the `if (pOtherPed)` (an early return?);
-//   neither that, bMovingTarget in the condition nor a select for pGangLeader changes the code.
+// - PedCollisionWithPlayer's register allocation, per the 2026-11-01 notes: its two non-walking "Say; LookAt; if
+//   (sameGang)" copies (2157-2161, 2258-2262) differ only by a reload of sameGang from the stack (sp+0x3c) the
+//   original needs in one of them, so the tail merge follows the spills; the entry block already schedules the
+//   bBudgeOutOfWayOfPlayer compares after the first FindTaskByType call in the original, before it in ours.
+// - PersonalityResponseToDamage's FleeAnyMeans copies: the original's copies load the seven statics in five different
+//   orders (GOT loads 0x1a8, 0x2f8, 0x3b8, 0x4d6, 0x578), ours in one, so other tails merge.
 // - ComputeVehiclePotentialCollisionResponse matches through a FAKEMATCH (FakeRefGet, issue #995).
 // - not emitted: the weak Clone, GetTaskType, Serialize and deleting destructors of
 //   CTaskComplexCarDriveMissionFleeScene, CTaskComplexCarDriveMissionKillPed and
@@ -3469,70 +3471,72 @@ void CEventHandler::ComputePotentialPedCollideResponse(CEvent *pEvent, CTask *pT
 {
     const CEventPotentialWalkIntoPed *pEventWalkIntoPed = (const CEventPotentialWalkIntoPed *)pEvent;
     CPed *pOtherPed = pEventWalkIntoPed->GetOtherPed();
-    if (pOtherPed)
+    if (pOtherPed == NULL)
     {
-        int iMoveState = PEDMOVE_WALK;
-        if (CTask::IsGoToTask(pTaskActiveSimplest))
-        {
-            iMoveState = pEventWalkIntoPed->GetMoveState();
-        }
+        return;
+    }
 
-        const int iTaskType = pEventWalkIntoPed->GetResponseTaskType();
-        switch (iTaskType)
+    int iMoveState = PEDMOVE_WALK;
+    if (CTask::IsGoToTask(pTaskActiveSimplest))
+    {
+        iMoveState = pEventWalkIntoPed->GetMoveState();
+    }
+
+    const int iTaskType = pEventWalkIntoPed->GetResponseTaskType();
+    switch (iTaskType)
+    {
+    case CTaskTypes::TASK_NONE:
+        m_pTaskEventResponse = NULL;
+        break;
+    case CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING:
+    {
+        CTaskComplexGangFollower *pTaskGangFollower =
+            (CTaskComplexGangFollower *)m_pPed->GetPedIntelligence()->FindTaskActiveByType(
+                CTaskTypes::TASK_COMPLEX_GANG_FOLLOWER);
+        bool bMovingTarget = (pTaskGangFollower != NULL);
+        if (iMoveState >= PEDMOVE_JOG && bMovingTarget)
         {
-        case CTaskTypes::TASK_NONE:
-            m_pTaskEventResponse = NULL;
-            break;
-        case CTaskTypes::TASK_COMPLEX_AVOID_OTHER_PED_WHILE_WANDERING:
-        {
-            CTaskComplexGangFollower *pTaskGangFollower =
-                (CTaskComplexGangFollower *)m_pPed->GetPedIntelligence()->FindTaskActiveByType(
-                    CTaskTypes::TASK_COMPLEX_GANG_FOLLOWER);
-            bool bMovingTarget = (pTaskGangFollower != NULL);
-            if (iMoveState >= PEDMOVE_JOG && pTaskGangFollower)
+            CPed *pGangLeader = pTaskGangFollower->GetLeader();
+            if (bMovingTarget && pGangLeader)
             {
-                CPed *pGangLeader = pTaskGangFollower->GetLeader();
-                if (pGangLeader)
+                int iLeaderMoveState;
+                if (pGangLeader->GetPlayerData())
                 {
-                    int iLeaderMoveState;
-                    if (pGangLeader->GetPlayerData())
+                    iLeaderMoveState = pGangLeader->GetMoveState();
+                }
+                else
+                {
+                    iLeaderMoveState = pGangLeader->GetPedIntelligence()->GetMoveStateFromGoToTask();
+                }
+                TTaskComplexSeekEntityBase *pTaskSeekEntity =
+                    (TTaskComplexSeekEntityBase *)m_pPed->GetPedIntelligence()->FindTaskActiveByType(
+                        CTaskTypes::TASK_COMPLEX_SEEK_ENTITY);
+                if (iLeaderMoveState <= PEDMOVE_JOG && pTaskSeekEntity)
+                {
+                    CVector vDiff = pGangLeader->GetPosition() - m_pPed->GetPosition();
+                    vDiff.z = 0.0f;
+                    float fDistSqr = vDiff.MagnitudeSqr();
+                    float fSeekSlowDownDistSqr =
+                        pTaskSeekEntity->GetSlowDownDistance() * pTaskSeekEntity->GetSlowDownDistance();
+                    if (fDistSqr - fSeekSlowDownDistSqr < fSeekSlowDownDistSqr)
                     {
-                        iLeaderMoveState = pGangLeader->GetMoveState();
-                    }
-                    else
-                    {
-                        iLeaderMoveState = pGangLeader->GetPedIntelligence()->GetMoveStateFromGoToTask();
-                    }
-                    TTaskComplexSeekEntityBase *pTaskSeekEntity =
-                        (TTaskComplexSeekEntityBase *)m_pPed->GetPedIntelligence()->FindTaskActiveByType(
-                            CTaskTypes::TASK_COMPLEX_SEEK_ENTITY);
-                    if (iLeaderMoveState <= PEDMOVE_JOG && pTaskSeekEntity)
-                    {
-                        CVector vDiff = pGangLeader->GetPosition() - m_pPed->GetPosition();
-                        vDiff.z = 0.0f;
-                        float fDistSqr = vDiff.MagnitudeSqr();
-                        float fSeekSlowDownDistSqr =
-                            pTaskSeekEntity->GetSlowDownDistance() * pTaskSeekEntity->GetSlowDownDistance();
-                        if (fDistSqr - fSeekSlowDownDistSqr < fSeekSlowDownDistSqr)
-                        {
-                            iMoveState = PEDMOVE_WALK;
-                        }
+                        iMoveState = PEDMOVE_WALK;
                     }
                 }
             }
-            const CVector &vTarget = pEventWalkIntoPed->GetTarget();
-            m_pTaskEventResponse = new CTaskComplexAvoidOtherPedWhileWandering(pOtherPed, vTarget, iMoveState);
-            if (bMovingTarget)
-            {
-                ((CTaskComplexAvoidOtherPedWhileWandering *)m_pTaskEventResponse)->SetMovingTarget();
-            }
-            break;
         }
-        case CTaskTypes::TASK_COMPLEX_PARTNER_SHOVE:
-            m_pTaskEventResponse =
-                new CTaskComplexPartnerShove("CompPotPedCollResp", pOtherPed, true, 0.5f, 1, CVector(0.0f, 0.0f, 0.0f));
-            break;
+        const CVector &vTarget = pEventWalkIntoPed->GetTarget();
+        m_pTaskEventResponse = new CTaskComplexAvoidOtherPedWhileWandering(pOtherPed, vTarget, iMoveState);
+        if (bMovingTarget)
+        {
+            ((CTaskComplexAvoidOtherPedWhileWandering *)m_pTaskEventResponse)->SetMovingTarget();
         }
+        break;
+    }
+    case CTaskTypes::TASK_COMPLEX_PARTNER_SHOVE:
+        m_pTaskEventResponse =
+            new CTaskComplexPartnerShove("CompPotPedCollResp", pOtherPed, true, 0.5f, 1, CVector(0.0f, 0.0f, 0.0f));
+        break;
     }
 }
 
