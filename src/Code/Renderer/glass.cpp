@@ -89,17 +89,35 @@ void CFallingGlassPane::Update()
 
     if (CTimer::GetTimeInMilliseconds() >= TimeOfActivation)
     {
-        Matrix.GetTranslate().x += (bWindScreen ? WINDSCREENSLOMO : SLOMO) * (MoveSpeed.x * CTimer::GetTimeStep());
-        Matrix.GetTranslate().y += (bWindScreen ? WINDSCREENSLOMO : SLOMO) * (MoveSpeed.y * CTimer::GetTimeStep());
-        Matrix.GetTranslate().z += (bWindScreen ? WINDSCREENSLOMO : SLOMO) * (MoveSpeed.z * CTimer::GetTimeStep());
-        MoveSpeed.z -= (bWindScreen ? 0.01f : 0.02f) * CTimer::GetTimeStep();
+        // An if/else whose arms SimplifyCFG merges: the line table gives the whole block the condition's row (185:7)
+        // and keeps one GetTimeStep on the line after next; a ternary per factor commutes the 0.01/0.02 multiply
+        if (bWindScreen)
+        {
+            Matrix.GetTranslate().x += WINDSCREENSLOMO * (MoveSpeed.x * CTimer::GetTimeStep());
+            Matrix.GetTranslate().y += WINDSCREENSLOMO * (MoveSpeed.y * CTimer::GetTimeStep());
+            Matrix.GetTranslate().z += WINDSCREENSLOMO * (MoveSpeed.z * CTimer::GetTimeStep());
+            MoveSpeed.z -= 0.01f * CTimer::GetTimeStep();
+        }
+        else
+        {
+            Matrix.GetTranslate().x += SLOMO * (MoveSpeed.x * CTimer::GetTimeStep());
+            Matrix.GetTranslate().y += SLOMO * (MoveSpeed.y * CTimer::GetTimeStep());
+            Matrix.GetTranslate().z += SLOMO * (MoveSpeed.z * CTimer::GetTimeStep());
+            MoveSpeed.z -= 0.02f * CTimer::GetTimeStep();
+        }
 
         CVector vec = CrossProduct(Spin, Matrix.GetRight());
-        Matrix.GetRight() += vec;
+        Matrix.xx += vec.x;
+        Matrix.yx += vec.y;
+        Matrix.zx += vec.z;
         vec = CrossProduct(Spin, Matrix.GetForward());
-        Matrix.GetForward() += vec;
+        Matrix.xy += vec.x;
+        Matrix.yy += vec.y;
+        Matrix.zy += vec.z;
         vec = CrossProduct(Spin, Matrix.GetUp());
-        Matrix.GetUp() += vec;
+        Matrix.xz += vec.x;
+        Matrix.yz += vec.y;
+        Matrix.zz += vec.z;
 
         if (Matrix.GetTranslate().z < GroundZ)
         {
