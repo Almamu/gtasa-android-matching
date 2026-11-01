@@ -137,7 +137,7 @@ inline bool IsCloudy(Int16 WeatherType)
 
 inline bool IsRainy(Int16 WeatherType)
 {
-    return WeatherType == WEATHER_RAINY_SF || WeatherType == WEATHER_RAINY_COUNTRYSIDE;
+    return WeatherType == WEATHER_RAINY_COUNTRYSIDE || WeatherType == WEATHER_RAINY_SF;
 }
 
 inline bool IsSandStorm(Int16 WeatherType)
