@@ -9,6 +9,9 @@ the game, so they have DWARF compile units and debug info like the game code. On
 - Third-party code that we can get the source for is **not decompiled and not counted** in progress. We build it from
   upstream source instead. It still has to match, because a matching `libGTASA.so` needs it, so each library is
   verified against the original once (see [Verifying a library](#verifying-a-library)).
+- The upstream sources the build uses, with our changes applied, and the toolchain binaries that aren't in the Nix
+  shells are **committed under `thirdparty/`** (user decision, 2026-10-31): nothing is downloaded but the game
+  ([Vendored copies](#vendored-copies)).
 - Third-party code with **no available source** is decompiled and counted, like game code. RenderWare is counted as
   its own area.
 
@@ -61,8 +64,8 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
   once the libraries are built from upstream.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
   are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
-  since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `build/thirdparty/jpeg-6b`
-  (`tools/configure.py`'s `FLAGS`), so the build needs `tools/fetch-thirdparty.sh` for it too.
+  since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `thirdparty/jpeg-6b`
+  (`tools/configure.py`'s `FLAGS`).
 - **Mixed unity build:** the NVIDIA helpers are compiled into the OS wrapper's unity build
   (`../Android/OSWrapperInt.cpp`) together with War Drum's code. Functions are split by the source file they're
   declared in.
@@ -87,20 +90,20 @@ If a source turns up for any of these (for example the old NVIDIA pack), move it
 `nv_glesutil/nv_images`, `nv_hhdds`, `nv_log`, `nv_math` (`nv_math`, `nv_matrix`, `nv_quat`) and `nv_shader` are
 built from the samples pack's files; `nv_thread` is decompiled (below).
 
-- **Source:** NVIDIA no longer offers the samples pack. `tools/fetch-thirdparty.sh` fetches the 17 files the unit
-  includes from the copy of its `libs/jni` in a student project, [amitahire/Tegra_NDK_HeightMap](https://github.com/amitahire/Tegra_NDK_HeightMap)
-  (commit `726c780`, each file checked against its sha256), into `build/thirdparty/nvidia-tegra-v10.10`, then copies
-  them to `build/thirdparty/nvidia-tegra` and applies `thirdparty/nvidia-tegra/oswrapper.patch`. No other copy of
+- **Source:** NVIDIA no longer offers the samples pack. The 17 files the unit includes are from the copy of its
+  `libs/jni` in a student project, [amitahire/Tegra_NDK_HeightMap](https://github.com/amitahire/Tegra_NDK_HeightMap)
+  (commit `726c780`, each file checked against its sha256 in `tools/vendor-thirdparty.sh`), committed in
+  `thirdparty/nvidia-tegra` with `thirdparty/patches/nvidia-tegra/oswrapper.patch` applied. No other copy of
   the pack's `libs/jni` was found; fatmingwang's engine repositories on GitHub have v10.10's `nv_hhdds`,
   `nv_images` and `nv_log`, edited and flattened into one directory.
 - **How they're built:** in the OS wrapper's unity build (`Code/Android/OSWrapperInt.cpp`), each file's placeholder
   at its original path (`OSWrapper/OS_AND/BUILD/jnilibs/nv_math/nv_matrix.cpp`) includes the pack's file
   (`#include <nvidia-tegra/nv_math/nv_matrix.cpp>`). `tools/configure.py` gives the unit the original's include path
   `OS_AND/BUILD/jnilibs` (`src/OSWrapper/OS_AND/BUILD/jnilibs`, War Drum's headers, first: the pack's files include
-  `<nv_file/nv_file.h>`, and the game's is War Drum's), then `build/thirdparty/nvidia-tegra` (the pack's own headers)
-  and `build/thirdparty`, and `-DNDEBUG`: the original's helpers have no `assert` calls left (`NvInvMatf`,
+  `<nv_file/nv_file.h>`, and the game's is War Drum's), then `thirdparty/nvidia-tegra` (the pack's own headers)
+  and `thirdparty`, and `-DNDEBUG`: the original's helpers have no `assert` calls left (`NvInvMatf`,
   `NvMultMatf`).
-- **The game's changes** (`oswrapper.patch`, each from the original's code):
+- **The game's changes** (`thirdparty/patches/nvidia-tegra/oswrapper.patch`, each from the original's code):
   - War Drum's `NvFOpen(prefix, path, userOnly, checkAPK)`: `nv_hhdds.cpp` and `nv_shader.cpp` call it with
     `("", path, false, true)`.
   - `nv_shader_init()` takes nothing and is empty. `NVEventAppInit` (`ANDMain.cpp`) calls it before `NvUtilInit`,
@@ -129,7 +132,7 @@ Recovered by building with every combination of the `jmorecfg.h` switches and ke
 (the source files missing from the binary gave the starting point). With these settings (and `__ANDROID_API__=24`, see [toolchain.md](toolchain.md#confirmed)) 186 of 189 functions
 match.
 
-`jconfig.h`:
+`jconfig.h` (ours: 6b's `configure` makes one; committed in `thirdparty/jpeg-6b/`):
 
 ```c
 #define HAVE_PROTOTYPES
@@ -141,7 +144,8 @@ match.
 typedef unsigned char boolean;  /* stock 6b uses int; the original structs have 1-byte booleans */
 ```
 
-`jmorecfg.h` changes from stock 6b:
+`jmorecfg.h` changes from stock 6b (applied in `thirdparty/jpeg-6b/`; the diff is
+`thirdparty/patches/jpeg-6b/jmorecfg.h.patch`):
 
 | Setting | Stock | Original |
 |---|---|---|
@@ -173,9 +177,8 @@ headers were API 24's, where `stderr` is a symbol):
 
 ## Verifying a library
 
-For the libraries done so far, this is scripted: `tools/fetch-thirdparty.sh` downloads the sources into
-`build/thirdparty` (checking their hashes) and applies our configuration from `thirdparty/`, then
-`tools/verify-thirdparty.sh` builds them with the original flags and diffs them.
+For the libraries done so far, this is scripted: `tools/verify-thirdparty.sh` builds the copies committed in
+`thirdparty/` with the original flags and diffs them.
 
 1. Get the upstream source for the identified version.
 2. Build it with the original toolchain and flags (and as a unity build where the original was one).
@@ -193,3 +196,47 @@ Status:
 | mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
 | libjpeg 6b | ✅ | ✅ | 🚧 186/189, with the configuration above |
 | NVIDIA helpers (math, DDS, images, shaders, log, threads) | ✅ SDK v10.10 | ✅ (not `nv_thread`: decompiled) | ✅ 84/84 with the changes below, in the OS wrapper's unity build |
+
+## Vendored copies
+
+Everything the build needs that isn't the game or in the Nix shells is **committed under `thirdparty/`** (user
+decision, 2026-10-31; before, `tools/fetch-thirdparty.sh` downloaded it into `build/thirdparty`). A checkout builds
+with nothing but the game's `lib/`; CI fetches only the APK. The layout is the one `build/thirdparty` had:
+
+| Directory | What | Upstream | Our changes |
+|---|---|---|---|
+| `thirdparty/zlib-1.1.3/` | the 14 sources the original has, their headers, `README` | `zlib-1.1.3.tar.gz` from zlib.net/fossils | none |
+| `thirdparty/jpeg-6b/` | the 37 library sources the original has, their headers, `README` | `jpegsrc.v6b.tar.gz` from ijg.org | our `jconfig.h`; `jmorecfg.h` ([configuration](#libjpeg-6b-configuration)) |
+| `thirdparty/nvidia-tegra/` | the 17 samples pack files the OS wrapper's unity build includes | amitahire/Tegra_NDK_HeightMap at `726c780` | the game's ([NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
+| `thirdparty/ndk-r15c-windows/` | `llvm/bin/clang.exe`, `libwinpthread-1.dll`, `llvm/lib64/clang/5.0.300080/include/` (the original's compiler, [toolchain.md](toolchain.md#the-windows-host)) and `libgcc.a` (the relink's, [source-layout.md](source-layout.md#the-relink)), ~67 MB | `android-ndk-r15c-windows-x86_64.zip` (dl.google.com) | none |
+
+- **Provenance:** each directory's `VENDOR.md` gives the upstream URL, the archive's (or each file's) sha256, which
+  files were taken and which were left out. The NDK files' sha256s are in `thirdparty/ndk-r15c-windows/llvm.sha256`
+  and its `VENDOR.md`.
+- **Our changes are applied in place;** `thirdparty/patches/` keeps them as diffs against upstream
+  (`jpeg-6b/jmorecfg.h.patch`, `nvidia-tegra/oswrapper.patch`), the record of what differs. Change a vendored file
+  and its patch together.
+- **Left out:** whatever the build doesn't use: build scripts and makefiles (none of upstream's build scripts are
+  run), example programs, applications, test data and most documentation; the library sources the original doesn't
+  have (libjpeg's integer DCTs, progressive Huffman, quantisers, other memory managers); the rest of the samples
+  pack; the rest of the NDK. Each `VENDOR.md` lists them.
+- **Licences:** zlib's licence (`thirdparty/zlib-1.1.3/README`, `zlib.h`) and the IJG licence
+  (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") allow redistribution with their notices, which are kept. The NDK
+  binaries are under the NDK's licences: LLVM/Clang's University of Illinois/NCSA licence, the GPL with the GCC
+  Runtime Library Exception for `libgcc.a`, MinGW-w64 winpthreads' MIT-style licence for `libwinpthread-1.dll`, and
+  the Android SDK terms the NDK zip comes under. **The NVIDIA helpers' licence is unconfirmed:** their headers say
+  "Copyright (c) 2007-2012, NVIDIA CORPORATION. All rights reserved." with a warranty disclaimer and no
+  redistribution terms, and the copy they're from is a third party's GitHub repository of NVIDIA's samples pack,
+  without the pack's licence agreement. Check it (the pack's EULA) before the repository is published.
+- **Updating or checking them:** `tools/vendor-thirdparty.sh` (maintenance only; the build never runs it) downloads
+  the upstream files into `build/vendor/` (checking every sha256), applies `thirdparty/patches/` (and copies our
+  `jconfig.h`), takes the files the build uses and diffs the result with `thirdparty/`; the NDK binaries are checked
+  against their sha256s, and downloaded again only with `--ndk` (~62 MB of range reads, `tools/zipmember.py`).
+  `--update` writes the result over `thirdparty/` instead (keeping the `VENDOR.md` files): to move to another
+  version, change the URL, sha256 or file list there, run it with `--update`, update the `VENDOR.md` and check with
+  `make` and `tools/verify-thirdparty.sh`. Downloads are untrusted data: the script only unpacks, patches and
+  compares them, and keeps them under `build/`.
+- **Pull requests can't change them for CI:** CI's verify workflow and `tools/verify-pr.sh` take only `src/`, `wip/`
+  and `config/nonmatching.csv` from a pull request, so the compiler and the libraries are always `main`'s
+  ([workflow.md](workflow.md#ci)). A change to `thirdparty/` is a change to the build, reviewed as such
+  (`.github/CODEOWNERS`).

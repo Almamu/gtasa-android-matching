@@ -7,18 +7,19 @@
 // are included as "OSWrapper/..." (the original's include paths -IC:/Projects/OSWrapper, OS_BASE/OS and OS_BASE/LIB
 // aren't set for this unit; OS_AND/BUILD/jnilibs is, for NVIDIA's helpers: tools/configure.py).
 //
-// What's left (2026-10-30: 419/455 functions match; each file's TODO comments say more):
+// What's left (2026-10-31: 419/455 functions match; each file's TODO comments say more):
 // - NVIDIA's third-party helpers (not counted; docs/third-party.md): nv_glesutil/nv_images, nv_hhdds, nv_log,
 //   nv_math (nv_math, nv_matrix, nv_quat) and nv_shader are the samples pack's files (SDK v10.10) with the game's
-//   changes, from build/thirdparty/nvidia-tegra (tools/fetch-thirdparty.sh); all 84 functions match. nv_thread.cpp
+//   changes, committed in thirdparty/nvidia-tegra; all 84 functions match. nv_thread.cpp
 //   is decompiled, 4 of 5 (NVThreadGetCurrentJNIEnv's literal pool is in another order).
 // - Calls to local functions across the unit only match once the whole layout does: the nv_event JNI callbacks
 //   (NVEventJNIInit, Touch/Key/Accelerometer/Pause/Resume, QuitAndWait, SetWindowSize, NVLowMemory,
 //   MultiTouchEvent), NvUtilInit, OS_ThreadLaunch, the TouchSense constructor, LIB_InputEvent, NvFGets,
-//   ZIPFile::ReadExisting, OS_BillingUpdate, NVThreadSpawnJNIThread, AND_GetJNI and LoadAllGamesFromCloud are
-//   otherwise identical, waiting for the codegen differences below (the helpers have the original's sizes now).
-// - Codegen left: NvFOpen (where the ReadApkAsZip load sits), OS_ConvertUTF16toUTF8 (the 3-byte case's middle byte
-//   isn't narrowed to 8 bits) and nvGetSystemCapabilities (two counters swap registers).
+//   ZIPFile::ReadExisting, OS_BillingUpdate, NVThreadSpawnJNIThread, AND_GetJNI, LoadAllGamesFromCloud and
+//   nvGetSystemCapabilities (its calls to logExtensionsStrings) are otherwise identical, waiting for the codegen
+//   differences below (the helpers have the original's sizes now).
+// - Codegen left: NvFOpen (where the ReadApkAsZip load sits) and OS_ConvertUTF16toUTF8 (the 3-byte case's middle
+//   byte isn't narrowed to 8 bits).
 // - FAKEMATCH: TouchSense::run's loop (TouchSenseImm.cpp).
 #include "../../OSWrapper/OS_AND/ANDDebug.cpp"
 #include "../../OSWrapper/OS_AND/ANDFile.cpp"

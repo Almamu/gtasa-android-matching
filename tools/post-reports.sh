@@ -7,8 +7,9 @@
 #
 # The API key is read from ~/.config/gtadecomp-key (KEY_FILE); posted commits are recorded in
 # ~/.config/gtadecomp-posted (POSTED_FILE) so they aren't sent twice. The worktree (WORKTREE, default
-# ../gtasa-report next to this repository) shares lib/, build/thirdparty and a copy of build/.cache with this tree,
-# and builds into its own build/, so it can run while this tree builds.
+# ../gtasa-report next to this repository) shares lib/ and a copy of build/.cache with this tree, and builds into its
+# own build/, so it can run while this tree builds. Commits from before the third-party files were committed under
+# thirdparty/ read them from build/thirdparty: the worktree's points at this tree's thirdparty/ (the same layout).
 set -euo pipefail
 
 repo=$(git rev-parse --show-toplevel)
@@ -43,9 +44,9 @@ if [[ ! -d $wt ]]; then
     git -C "$repo" worktree add -q --detach "$wt" "${pending[0]}"
     mkdir -p "$wt/build"
     ln -s "$repo/lib" "$wt/lib"
-    ln -s "$repo/build/thirdparty" "$wt/build/thirdparty"
     [[ -d $repo/build/.cache ]] && cp -a "$repo/build/.cache" "$wt/build/.cache"
 fi
+[[ -d $wt/build/thirdparty && ! -L $wt/build/thirdparty ]] || ln -sfn "$repo/thirdparty" "$wt/build/thirdparty"
 
 for sha in "${pending[@]}"; do
     subject=$(git -C "$repo" log -1 --format=%s "$sha")
