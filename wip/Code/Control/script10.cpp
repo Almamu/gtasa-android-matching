@@ -1,13 +1,13 @@
-// Work in progress (#96): every function and case is drafted; 38 of the 39 function symbols in the compiled draft
-// match. ProcessCommands1900To1999 (6,664 bytes against 6,676) differs in case 1958 only (tools/casediff.py): it
-// copies the tag's position (x, y, z merged after the if/else) with ldm/stm where the original uses ldrd/ldr and
-// strd/str. IR surgery that only reorders the merge block's three phis to z, x, y matches the case. The phis come
-// from SROA's run after inlining (TempCoors's three slices); per-field stores, stores in each arm (not sunk: the
-// ScriptParams addresses are constants), NewX/NewY/NewZ, a whole CVector copy into ScriptParams, TempCoors set before
-// the if, a chained -4000 assignment and the function's locals as the DWARF has them all give x, y, z. A ternary
-// (`TempCoors = pTagEntity ? pTagEntity->GetPosition() : CVector(...)`) gives the original's size with x and y
-// swapped, but the line table has an if (5412) and the assignment on its own line (5414). The original's store block
-// has no line (merged instructions get none in LLVM 5), ours has the stores' lines: unconfirmed what merged them.
+// Work in progress (#96): every function and case is drafted, and all 39 function symbols of the compiled draft
+// match (ProcessCommands1900To1999's case 1958 through a FAKEMATCH, #970). It can't move to src/ yet: built from
+// src/, the object emits other inline functions than the original's (make differs, 4 symbols fewer):
+// - the original emits CTaskComplexClimb's vtable and its inline virtuals (Serialize, deleting destructor,
+//   GetTaskType, Clone: TaskJumpFall.h declares them out of line, so ours only references the vtable);
+// - ours emits CDecisionMakerTypes's and CDecisionMaker's constructors (inline in PedIntelligence.h; the original
+//   calls CDecisionMakerTypes::CDecisionMakerTypes() out of line) and CTask::StopTimer, CTaskSimple::GetSubTask and
+//   CTaskSimple::IsSimpleTask (the original only references them);
+// - the COMDAT CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>::ControlSubTask differs (same size; also
+//   in TaskPolice.o): unconfirmed whether the linked copy then comes from script10 (nonmatching.csv could take it).
 #include "script.h"
 #include "conversations.h"
 #include "remote.h"
@@ -1949,18 +1949,27 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
 
         pTagEntity = CTagManager::GetNearestTag(CVector(NewX, NewY, NewZ));
 
+        // FAKEMATCH (#970): the original's store block has no line row, so the stores were written in both arms
+        // and sunk with merged locations (that part is evidence). Their order (z first) and the else arm's field
+        // assignments between its z store and its x/y stores are not: they keep the z stores apart until after the
+        // SROA that runs after inlining, so z's merge phi is made last and goes in front of x's and y's, which
+        // mem2reg can't do for three slices of one alloca (docs/symptoms/merge-phi-order-from-late-store-sinking.md).
         if (pTagEntity)
         {
             TempCoors = pTagEntity->GetPosition();
+            ScriptParams[2] = *(Int32 *)&TempCoors.z;
+            ScriptParams[0] = *(Int32 *)&TempCoors.x;
+            ScriptParams[1] = *(Int32 *)&TempCoors.y;
         }
         else
         {
-            TempCoors = CVector(-4000.0f, -4000.0f, -4000.0f);
+            TempCoors.z = -4000.0f;
+            ScriptParams[2] = *(Int32 *)&TempCoors.z;
+            TempCoors.x = -4000.0f;
+            TempCoors.y = -4000.0f;
+            ScriptParams[0] = *(Int32 *)&TempCoors.x;
+            ScriptParams[1] = *(Int32 *)&TempCoors.y;
         }
-
-        *(float *)&ScriptParams[0] = TempCoors.x;
-        *(float *)&ScriptParams[1] = TempCoors.y;
-        *(float *)&ScriptParams[2] = TempCoors.z;
         StoreParameters(3);
         return 0;
     case 1959:
