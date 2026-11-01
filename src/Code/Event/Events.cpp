@@ -1448,7 +1448,7 @@ bool CEventDamage::IsSameEventForAI(CEventDamage *pOther)
 
 void CEventDamage::ProcessDamage(CPed *pPed) const
 {
-    int iBodyPartToRemove;
+    int iBodyPartToRemove = 0;
     ComputeBodyPartToRemove(iBodyPartToRemove);
     if (iBodyPartToRemove)
         pPed->RemoveBodyPart(iBodyPartToRemove, m_iPedHitDir);
@@ -1478,6 +1478,12 @@ void CEventDamage::ComputeBodyPartToRemove(int &iBodyPartToRemove) const
     case WEAPONTYPE_PARACHUTE:
         if (m_pedDamageResponse.m_bInstantKill)
             iBodyPartToRemove = 2;
+        break;
+    // Empty cases (the line table leaves 11 lines more than the labels need here): SimplifyCFG drops them and moves
+    // the last case (WEAPONTYPE_EXPLOSION) into their slot, which puts the inlined copy's switch lookup table first
+    // in ProcessDamage's literal pool. The values are a guess (any value the switch sends to its default will do).
+    case WEAPONTYPE_PISTOL:
+    case WEAPONTYPE_PISTOL_SILENCED:
         break;
     case WEAPONTYPE_DESERT_EAGLE:
     case WEAPONTYPE_SHOTGUN:
