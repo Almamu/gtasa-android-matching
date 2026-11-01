@@ -1,36 +1,14 @@
-// Waiting in wip/: all 127 functions drafted, in source order; 110 match funcdiff (`make report` counts them). The
-// unit can only move to src/ once every function has the original's size: tail calls and calls inside this unit
-// are resolved by the assembler, so their bytes depend on the whole layout. Many functions differ only in those
-// encodings (LoadInitialPeds, LoadInitialWeapons, LoadZoneVehicle, FlushRequestList, RequestSpecialChar,
-// RequestBigBuildings, MakeSpaceFor, GetDiscInDrive, SetModelIsDeletable, StreamCopModels,
-// PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene, RequestFile...). Left:
-// - Size difference: RequestModelStream (8 bytes short), register allocation only: the instructions and blocks are
-//   the original's, but the original keeps the 0xffff constant in lr through the request loop (rematerialised after
-//   each call), index in r6 (r4 in ours, from the first loop on) and totalSize in r3, spilled around the calls;
-//   ours gives lr to a split piece of totalSize, so the constant's region split finds "no positive bundles" for lr
-//   (`-debug-only=regalloc`). The original's `totalSize + size` at the top of the store block (before the stores of
-//   lines 2742/2743) isn't a source order: the post-RA scheduler (on for Thumb2) hoists it once it gets a register
-//   of its own (docs/symptoms/instruction-above-earlier-lines-from-the-post-ra-scheduler.md); in ours it overwrites
-//   totalSize, which the bufferOffset store still reads. The loop body isn't one tab deeper than the rest of the
-//   function: the whole function after the first GetNextFileOnCd is inside `if (index != -1)` (the while and for at
-//   column 3, ms_bLoadingBigModel and ms_numModelsRequested-- at depth 3), which doesn't change the code. Ruled out
-//   by IR surgery on our optimised IR (none gives the original): any order of the loop's six phis, the IR order of
-//   the add inside its block, every single move of one block to another place (1369 orders; block order barely
-//   changes the allocation), swapping the operands of each commutative instruction (42), strong branch weights on
-//   each branch in turn (52). Not it in the source: dead code using bCopyToHardDrive/aIndex/numIndex in the line
-//   gaps (2744-2748, 2795-2805), a guard around the stores, `pToLoad` as the loop condition (the for's `++` at
-//   column 35 fits `i < 16 && pToLoad` as well as a spacing-only change of `i < 16 && index != -1`). Next: compare
-//   the queue order of the first four hinted intervals (ch, startPosn, totalSize, index): if index were dequeued
-//   before totalSize it would get r6 as in the original.
-// - Same size: ProcessLoadingChannel (the error branch stores `error` before `status` in the original, but the line
-//   table has the status store first; written first, the GEP of `ms_channel[ch].status` starts both arms of
-//   `if (status == 0)` and SimplifyCFG hoists it above the branch), RequestSpecialModel (PoolIndex and the slot
-//   offset swap registers in the ped loop), RemoveCurrentZonesModels (scheduling at the start), CompareRequest (the
-//   original tests a < sorted, b > end, b < sorted, a > end; ours a < sorted, then a > end, b < sorted, b > end:
-//   Reassociate sorts the merged `or` of the last three by rank and b > end ties with a > end. Not it: any order of
-//   the four terms (24), void/pointer casts on each (81), nested ifs, a local end, `&sorted[numberOfEntries]`).
-// - Names the DWARF doesn't have are commented literals: the 0x20 streaming flag (LoadScene), model 7, car group 29
-//   (boats), ped groups 18-32, special characters at 290, the emergency and taxi models.
+// Builds from src/. Two same-size functions are taken from the original (config/nonmatching.csv):
+// - ProcessLoadingChannel: the error branch stores `error` before `status` in the original, but the line table has the
+//   status store first (line 2324, then 2325); written first, the GEP of `ms_channel[ch].status` starts both arms of
+//   `if (status == 0)` and SimplifyCFG hoists it above the branch. The success loop's preheader also loads the
+//   ms_memoryUsed GOT entry first in ours (MachineLICM order), after the bufferOffset row's GEP in the original.
+// - CompareRequest: the original tests a < sorted, b > end, b < sorted, a > end; ours a < sorted, then a > end,
+//   b < sorted, b > end: Reassociate sorts the merged `or` of the last three by rank and b > end ties with a > end.
+//   Not it: any order of the four terms (24), void/pointer casts on each (81), nested ifs, a local end,
+//   `&sorted[numberOfEntries]`.
+// Names the DWARF doesn't have are commented literals: the 0x20 streaming flag (LoadScene), model 7, car group 29
+// (boats), ped groups 18-32, special characters at 290, the emergency and taxi models.
 #include "Streaming.h"
 #include "../../RWMBR/SDK/src/plcore/bastream.h"
 #include "../../RWMBR/SDK/src/plcore/rwstring.h"
@@ -397,7 +375,7 @@ void CStreaming::Update()
     height = TheCamera.CalculateGroundHeight(0);
     height = TheCamera.GetPosition().z - height;
 
-    if (!CRenderer::IsLoadingPriority() && !ms_disableStreaming)
+    if (!ms_disableStreaming && !CRenderer::IsLoadingPriority())
     {
         if (height < 50.0f || CWorld::Players[0].pRemoteVehicle)
         {
@@ -533,9 +511,10 @@ int32 CStreaming::GetDiscInDrive()
     {
         CdStreamSync(0);
         ProcessLoadingChannel(0);
-        if (ms_channel[0].status == STATUS_LOADING_LARGEFILE)
-            ProcessLoadingChannel(0);
     }
+
+    if (ms_channel[0].status == STATUS_LOADING_LARGEFILE)
+        ProcessLoadingChannel(0);
 
     if (status != 0)
         return -1;
@@ -1445,10 +1424,25 @@ void CStreaming::RequestModelStream(int32 ch)
             ms_channel[ch].currentLoading[i] = index;
             ms_channel[ch].bufferOffset[i] = totalSize;
 
+            // FAKEMATCH: dead PS2 hard-drive code (folded away after mem2reg). The original's loop phi order
+            // (index, totalSize, bIsLoadingLargeFile, bIsLoadingPed, i) needs bOnHardDrive, bCopyToHardDrive and
+            // numIndex (all DW_AT_const_value 0) each stored in a second block, so that mem2reg takes the phi path
+            // for them before reaching i (docs/symptoms/dead-stores-to-const-locals-reorder-loop-phis.md); the
+            // statements themselves are a guess (the line gaps 2744-2748 hold something that left no code; #1105).
+            if (bCopyToHardDrive)
+            {
+                aIndex[numIndex++] = index;
+                bOnHardDrive = true;
+                bCopyToHardDrive = false;
+            }
+
             totalSize += size;
 
             if (totalSize > ms_streamingBufferSize && i > 0)
+            {
+                totalSize -= size;
                 break;
+            }
 
             if (index < RESOURCE_ID_TXD)
             {
@@ -1857,14 +1851,14 @@ void CStreaming::RemoveBigBuildings()
 
 void CStreaming::RequestBigBuildings(const CVector &posn)
 {
-    CBuildingPool &pool = CPools::GetBuildingPool();
     int32 i;
-    float farPlane;
+
+    CBuildingPool &pool = CPools::GetBuildingPool();
     CEntity *pEntity;
+    i = pool.GetSize();
+    float farPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
 
-    farPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
-
-    for (i = pool.GetSize(); i--;)
+    while (i--)
     {
         pEntity = pool.GetSlot(i);
         if (pEntity && pEntity->m_nFlags.bIsBIGBuilding)
@@ -2521,7 +2515,9 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
 
     if (pModelInfo->GetNumRefs() > 0)
     {
-        for (PoolIndex = CPools::GetPedPool().GetSize(); PoolIndex-- && pModelInfo->GetNumRefs() > 0;)
+        PoolIndex = CPools::GetPedPool().GetSize();
+
+        while ((PoolIndex--) && pModelInfo->GetNumRefs() > 0)
         {
             pPed = CPools::GetPedPool().GetSlot(PoolIndex);
             // Nested ifs, each a level deeper (line table); `== false` from the IsPlayer call's column.
@@ -2538,14 +2534,22 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
             }
         }
 
-        for (PoolIndex = CPools::GetObjectPool().GetSize(); PoolIndex-- && pModelInfo->GetNumRefs() > 0;)
+        PoolIndex = CPools::GetObjectPool().GetSize();
+
+        while ((PoolIndex--) && pModelInfo->GetNumRefs() > 0)
         {
             pObj = CPools::GetObjectPool().GetSlot(PoolIndex);
-            if (pObj && pObj->GetModelIndex() == index && pObj->CanBeDeleted())
+            if (pObj)
             {
-                CWorld::Remove(pObj);
-                CWorld::RemoveReferencesToDeletedObject(pObj);
-                delete pObj;
+                if (pObj->GetModelIndex() == index)
+                {
+                    if (pObj->CanBeDeleted())
+                    {
+                        CWorld::Remove(pObj);
+                        CWorld::RemoveReferencesToDeletedObject(pObj);
+                        delete pObj;
+                    }
+                }
             }
         }
     }
@@ -3120,8 +3124,8 @@ void CStreaming::RemoveCurrentZonesModels()
         {
             SetModelIsDeletable(ms_pedsLoaded[i]);
             SetModelTxdIsDeletable(ms_pedsLoaded[i]);
+            ms_pedsLoaded[i] = -1;
         }
-        ms_pedsLoaded[i] = -1;
     }
     ms_numPedsLoaded = 0;
 
