@@ -20,6 +20,46 @@ How the NDK was confirmed:
 The version string alone doesn't identify the NDK: r16b's clang reports the same `5.0.300080` (it's the LLVM revision
 both are based on). An earlier version of these docs wrongly named r16b for that reason.
 
+### The compiler's source
+
+NDK r15c's `toolchains/llvm/prebuilt/{linux,windows}-x86_64/repo.prop` both pin the sources the compiler was built
+from (checked 2026-10-31, the Windows one read from the Windows NDK zip):
+
+| Repository | Commit |
+|---|---|
+| `https://android.googlesource.com/platform/external/llvm` | `40629e6d4dbbaa22cf42174790b45a8075ed3971` |
+| `https://android.googlesource.com/platform/external/clang` | `d3aef9bb1abef05fe425b86e8023214d39fe6acd` |
+
+These are Android's forks: upstream **r300080** (merged as the topic `r300080` on 2017-04-27, five months before the
+LLVM 5.0 release) plus a few later merges on Android's `dev` branch. In LLVM: GVN Hoist disabled (it's off,
+`enable-gvn-hoist` defaults to false), the PR33031 fix to the stack-offset estimate for spills, an ArgPromotion fix;
+the rest are build changes. **Explain a mechanism from these trees, not from the 5.0 release**: pass order,
+thresholds and patterns may differ. To read them without touching a clone's checkout:
+`git -C llvm archive 40629e6d4dbb | tar -x -C build/clang-r15c-src/llvm` (and the same for clang); `git log
+--first-parent` from the `r300080` topic merge lists Android's changes.
+
+### A debug build of the compiler
+
+The NDK's clang is a release build, so LLVM's `-debug-only=<pass>` traces (register allocation, instruction
+selection, jump threading, machine sinking, branch folding...) are compiled out of it. `tools/build-debug-clang.sh`
+downloads the pinned sources above as gitiles tarballs (~50 MB; or exports them from clones given as arguments),
+checks each extracted tree against the commit's git tree hash (the tarballs aren't byte-stable, so no sha256), and
+builds them with assertions on (Release, ARM only, GCC with libstdc++ like `clang.exe`'s mingw build; ~5 minutes at
+`-j16`) into `build/clang-r15c-build`. This runs LLVM's own CMake scripts: the one exception to the rule against
+running downloaded build scripts (CLAUDE.md's Gotchas; user decision, 2026-10-31). `tools/cc-debug.sh` compiles with
+it using `tools/cc.sh`'s flags, plus any `-mllvm` options:
+
+    tools/cc-debug.sh src/Code/Core/World.cpp /tmp/w.o -Isrc -mllvm -debug-only=regalloc 2> trace.txt
+
+**Measured** (2026-10-31, 668 objects: every unit in `build/units.mk`, 48 newer `src/`/`wip/` sources, zlib with
+`--lib`): with `msqsort.so` preloaded (an MSVC-CRT-style `qsort`, `experiments/host-qsort/`, the wrapper's
+default) its code (allocated sections and relocations) and `.debug_loc` equal `clang.exe`'s on **668/668**. Without
+the preload it equals `ndk-clang`'s code on 667/668: the exception is `TaskCarAccessories.cpp`, where it gives
+`clang.exe`'s code, which supports the guess that libstdc++'s vs libc++'s unstable `std::sort` is the other host
+effect (#the-windows-host; which sort is still **unconfirmed**). A trace doesn't change the object, and assertions
+changed no code. Build notes: the only source edit is `CMP0051` set to `NEW` (CMake 4 refuses `OLD`); Android's own
+`clang/Config/config.h` configures the driver as Android's build did (hence the `lib64` symlink).
+
 ### The Windows host
 
 The original was built with the Windows-hosted NDK (`prebuilt/windows-x86_64`), and so is ours: `tools/cc.sh` runs
