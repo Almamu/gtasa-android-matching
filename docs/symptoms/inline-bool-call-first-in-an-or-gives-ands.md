@@ -20,3 +20,8 @@ exactly 25 characters between them: `!pPed->GetUsesCollision()`. Written `bIsInW
 bCoorsFrozenByScript || ...`, SimplifyCFG folds the frozen test into the collision test's block (`and i1`, the bit
 test first) and the in-water block keeps its own branch; written in code order, the two bit tests of one word fold
 into one `tst` instead and the function is 4 bytes longer.
+
+Also with a plain bool member: `CInterestingEvents::Add` (PedIntelligence.cpp) tests `pEntity` first and then
+`m_bIsActive` with `itt ne; ldrbne; andsne r0, r0, #1; beq`; `if (!pEntity || !m_bIsActive)` gives `lslsne` instead.
+`if (!m_bIsActive || !pEntity)` matches, and the line table agrees: the `||` sits at column 18, twelve characters
+(`!m_bIsActive`) after the condition's start.
