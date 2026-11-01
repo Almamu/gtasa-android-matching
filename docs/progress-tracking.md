@@ -5,7 +5,7 @@ how it gets reported.
 
 **Status:** the report generator (`tools/report.py`, `make report`) and the CI workflow
 (`.github/workflows/build.yml`) run on the repository's self-hosted Linux runner, with the APK fetched from a
-password-protected copy. The worker has Nix preinstalled; the workflow uses `nix-shell` for pinned build tools. Live:
+password-protected copy. The workflow installs Nix in single-user mode and uses `nix-shell` for pinned build tools. Live:
 the project is [grand-theft-auto-san-andreas-android-v2-10](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10), fed by the GitHub App from `main`'s runs; its badges are at the top of the
 [README](../README.md) (`https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10.svg`, and `/matching.svg`, `/functions.svg`, `/linked.svg`).
 

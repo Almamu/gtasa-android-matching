@@ -26,8 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the runner's Nix installation
-        run: nix-shell --version
+      - uses: cachix/install-nix-action@v30
+        with:
+          install_options: --no-daemon
+          enable_kvm: false
 
       - name: Fetch the original's libraries
         env:
