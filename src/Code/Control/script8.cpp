@@ -1,15 +1,3 @@
-// Doesn't match yet: ProcessCommands1400To1499 is 9332 bytes against 9308; tools/casediff.py (tooling PR #795)
-// aligns every case but three. Left:
-// - Case 1456 (line intersection): the failure path's phi copies (r1 = 0) are hoisted to the top of the split
-//   condition chain instead of sitting in a shared fail block placed out of line, the last test is if-converted, and
-//   two registers are swapped (a and temp_float8). The line table says the `X = X - 0.01` adjustments (lines
-//   2138-2145, column 17) and the big test (line 2148, terms ending at columns 31 and 57) sit at four tabs, one level
-//   deeper than the draft, inside something at three tabs that left no code; the success block's statement order
-//   changed nothing.
-// - Cases 1482/1483 share their tail; the original places 1483's out-of-line block first (so 1483 branches to the
-//   tail and 1482 falls into it). The out-of-line blocks of 1416, 1415/1416, 1482, 1485 and 1487 come in a second
-//   group after 1499's in the original (lower block frequency, so MachineBlockPlacement picks them later), where ours
-//   places them with the first.
 // Cases 1441/1442/1446/1447 use TempVec, VelocityVector and CurrentObjectSpeed as the DWARF's stack locations say
 // (TempVec sp+0x2f8, VelocityVector sp+0x2b8, CurrentObjectSpeed sp+0x30; NewCoors has no location), and only 1481
 // declares its own task pointer (the DWARF's only block-level pTask); the others use the function's.
@@ -47,6 +35,7 @@
 #include "../Ragdoll/IKChain.h"
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/pointlights.h"
+#include "../Renderer/specialfx.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Task/TaskAnims.h"
 #include "../Task/TaskAttack.h"
@@ -121,6 +110,11 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
     {
     case 1403:
         return 0;
+    // An empty label the switch drops (SimplifyCFG's removeCase moves its last case, 1499, into this slot): the
+    // original's literal pool has 1499's entries after the lowest cases'. The value is unknowable; the line table
+    // has a 127-line gap between the switch (line 291) and the first case with code (419).
+    case 1404:
+        break;
     case 1405:
         return 0;
     case 1406:
@@ -492,20 +486,16 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         temp_float7 = *(float *)&ScriptParams[6];
         temp_float8 = *(float *)&ScriptParams[7];
 
-        NewX = -1000000.0f;
-        NewY = -1000000.0f;
-        LatestCmpFlagResult = FALSE;
+        temp_float9 = temp_float1 - temp_float3;
+        if (temp_float9 == 0.0f)
+            temp_float9 = 0.000001f;
 
-        a = temp_float1 - temp_float3;
-        if (a == 0.0f)
-            a = 0.000001f;
+        temp_float10 = temp_float5 - temp_float7;
+        if (temp_float10 == 0.0f)
+            temp_float10 = 0.000001f;
 
-        b = temp_float5 - temp_float7;
-        if (b == 0.0f)
-            b = 0.000001f;
-
-        m1 = (temp_float2 - temp_float4) / a;
-        m2 = (temp_float6 - temp_float8) / b;
+        m1 = (temp_float2 - temp_float4) / temp_float9;
+        m2 = (temp_float6 - temp_float8) / temp_float10;
 
         c1 = temp_float2 - temp_float1 * m1;
         c2 = temp_float6 - temp_float5 * m2;
@@ -514,75 +504,76 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand)
         determinant2 = c1 - c2;
         determinant3 = c1 * m2 - m1 * c2;
 
+        LatestCmpFlagResult = TRUE;
         if (determinant1 != 0.0f)
         {
             if (temp_float1 - temp_float3 == 0.0f)
-                temp_float9 = temp_float1;
+                NewX = temp_float1;
             else
-                temp_float9 = determinant2 / determinant1;
+                NewX = determinant2 / determinant1;
 
             if (temp_float2 - temp_float4 == 0.0f)
-                temp_float10 = temp_float2;
+                NewY = temp_float2;
             else
-                temp_float10 = determinant3 / determinant1;
+                NewY = determinant3 / determinant1;
 
             if (temp_float1 > temp_float3)
             {
-                MaxX = temp_float1;
-                MinX = temp_float3;
-            }
-            else
-            {
-                MaxX = temp_float3;
-                MinX = temp_float1;
+                temp_float = temp_float1;
+                temp_float1 = temp_float3;
+                temp_float3 = temp_float;
             }
             if (temp_float2 > temp_float4)
             {
-                MaxY = temp_float2;
-                MinY = temp_float4;
-            }
-            else
-            {
-                MaxY = temp_float4;
-                MinY = temp_float2;
+                temp_float = temp_float2;
+                temp_float2 = temp_float4;
+                temp_float4 = temp_float;
             }
             if (temp_float5 > temp_float7)
             {
-                c = temp_float5;
-                d = temp_float7;
-            }
-            else
-            {
-                c = temp_float7;
-                d = temp_float5;
+                temp_float = temp_float5;
+                temp_float5 = temp_float7;
+                temp_float7 = temp_float;
             }
             if (temp_float6 > temp_float8)
             {
-                MaxZ = temp_float6;
-                MinZ = temp_float8;
+                temp_float = temp_float6;
+                temp_float6 = temp_float8;
+                temp_float8 = temp_float;
+            }
+
+            temp_float1 -= 0.01;
+            temp_float2 -= 0.01;
+            temp_float3 += 0.01;
+            temp_float4 += 0.01;
+            temp_float5 -= 0.01;
+            temp_float6 -= 0.01;
+            temp_float7 += 0.01;
+            temp_float8 += 0.01;
+
+            // FAKEMATCH: the original's first test keeps the success block as its branch's first successor (an `fcmp
+            // uge`, not InstCombine's canonical `ult` towards the fail block), which MachineBlockPlacement needs to lay
+            // the test chain out inline. Only a negation evaluated as a value gives that; the line table's column 31
+            // for the first `&&` fits `if ((NewX >= temp_float1) && ...` (or `!(NewX < temp_float1)`) without the cast
+            // (cleanup issue #1015).
+            if ((bool)!(NewX < temp_float1) && (NewX <= temp_float3) && (NewX >= temp_float5) &&
+                (NewX <= temp_float7) && (NewY >= temp_float2) && (NewY <= temp_float4) && (NewY >= temp_float6) &&
+                (NewY <= temp_float8))
+            {
+                LatestCmpFlagResult = TRUE;
             }
             else
             {
-                MaxZ = temp_float8;
-                MinZ = temp_float6;
+                NewX = -1000000.0f;
+                NewY = -1000000.0f;
+                LatestCmpFlagResult = FALSE;
             }
-
-            MinX -= 0.01;
-            MinY -= 0.01;
-            MaxX += 0.01;
-            MaxY += 0.01;
-            d -= 0.01;
-            MinZ -= 0.01;
-            c += 0.01;
-            MaxZ += 0.01;
-
-            if (temp_float9 >= MinX && temp_float9 <= MaxX && temp_float9 >= d && temp_float9 <= c &&
-                temp_float10 >= MinY && temp_float10 <= MaxY && temp_float10 >= MinZ && temp_float10 <= MaxZ)
-            {
-                NewX = temp_float9;
-                NewY = temp_float10;
-                LatestCmpFlagResult = TRUE;
-            }
+        }
+        else
+        {
+            NewX = -1000000.0f;
+            NewY = -1000000.0f;
+            LatestCmpFlagResult = FALSE;
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         ScriptParams[0] = *(Int32 *)&NewX;
