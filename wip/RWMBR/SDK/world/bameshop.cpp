@@ -1709,8 +1709,9 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
         poly->vertIndex[1] = triangles[i]->vertIndex[1];
         poly->vertIndex[2] = triangles[i]->vertIndex[2];
 
-        if (poly->vertIndex[2] != poly->vertIndex[0] && poly->vertIndex[0] != poly->vertIndex[1] &&
-            poly->vertIndex[1] != poly->vertIndex[2])
+        /* Bitwise &: one branch in the IR (50%), which gives the edge search the original's frequency */
+        if ((poly->vertIndex[0] != poly->vertIndex[1]) & (poly->vertIndex[1] != poly->vertIndex[2]) &
+            (poly->vertIndex[2] != poly->vertIndex[0]))
         {
             rwLinkListAddLLLink(&mesh->polygonUsedList, &poly->inUsedLink);
             rwLinkListAddLLLink(&mesh->polygonEndList, &poly->inEndLink);
@@ -2624,7 +2625,7 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
                 {
                     oldIndex = j < 3 ? edge->vert1 : edge->vert2;
                     testFrame++;
-                    if (testFrame == 0)
+                    if (!testFrame)
                     {
                         testFrame = 1;
                     }
@@ -2708,7 +2709,7 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
             }
 
             {
-                RpTriStripPolygon *next, *curr, *prev;
+                RpTriStripPolygon *prev, *curr, *next;
 
                 prev = NULL;
                 curr = polygon;
@@ -2719,7 +2720,7 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
                     curr = next;
                     next = RpTriStripPolygonFollowStrip(curr, prev);
                 }
-                next = prev;
+
                 while (curr)
                 {
                     for (j = 0; j < 3; j++)
@@ -2735,9 +2736,9 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
                         }
                     }
 
-                    prev = curr;
-                    curr = next;
-                    next = curr ? RpTriStripPolygonFollowStrip(curr, prev) : NULL;
+                    next = curr;
+                    curr = prev;
+                    prev = curr ? RpTriStripPolygonFollowStrip(curr, next) : NULL;
                 }
             }
 
