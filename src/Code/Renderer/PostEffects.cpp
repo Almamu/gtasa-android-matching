@@ -1,37 +1,12 @@
-// Work in progress (#73): every function is drafted; 36 of 45 match (with the static initializer and all the data),
-// and the .text function order is the original's.
-// Not matching yet:
-// - Tail calls whose offset depends on the sizes of the functions in between (the code is otherwise identical):
-//   Fog and DarknessFilter (need Render's size), NightVision (also SpeedFX's), CCTV and
-//   UnderWaterRipple (also InfraredVision's), InfraredVision (its tail call to SetFilterMainColour)
-//   and SpeedFX (its tail call to ImmediateModeRenderStatesReStore).
-// - Render: 3632 bytes against 3656 (idiff 0.996): everything but the six re-stores below is the original's code
-//   (the SpeedFX block and its tail were fixed 2026-11-01, see that day's journal). Left: lines 2711-2716
-//   (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values (the same registers as the
-//   clamps' stores), after the clamps (2689-2696) and a gap with no code. Both groups are at two tabs (2688's columns
-//   are too). Why every spelling tried dies (debug traces, 2026-10-31 journal): a right-hand side that InstCombine
-//   reduces to the field's own load is a no-op store (`X = load P; store X -> P` within 6 instructions) before GVN
-//   ever forwards the clamped value; a form InstCombine can't reduce is forwarded by GVN, but col2.blue's clamp store
-//   then dies in DSE (same block as 2716's) unless the right-hand side is still a branch at DSE time, and its code
-//   stays. So the original's right-hand sides only became the clamped value after GVN and their code went away after
-//   DSE (ADCE, the last SimplifyCFG/InstCombine). Nearest so far: `col.red = (UInt8)PE_CLAMP((float)col.red, 0.0f,
-//   255.0f);` keeps all twelve stores (its `> 0` half is a branch until GVN: the arm's load, uitofp and the MIN
-//   select cost more than SimplifyCFG's 2), but leaves `vcvt; vmin` per channel: the MIN is a min/max idiom by then,
-//   and InstCombine doesn't fold an fcmp that feeds such a select (visitFCmpInst), so `uitofp(x) < 255.0f` never
-//   becomes `x != 255`. With `prefsMultiplier *` inside, the MIN folds before GVN and the whole re-store dies with
-//   it. Also tried (no extra stores, or code left): self-assignment, `* prefsMultiplier`, `*= ...`, int/float MIN,
-//   MAX, MAX(MIN()), MIN(MAX()) (macros and CMaths), PE_CLAMP (int and float), `x += -0.0f`, ternaries on a flag or
-//   on the field itself, the union's col[] array either side, a RwRGBA& cast.
-//   The DWARF has prefsMultiplier as const 1.0f for the whole function, and line 2688 reads
-//   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
-// - MobileRender: 3268 against 3292 (idiff 0.985); the same clamps and re-stores. Its colour-normalise, camera-flash
-//   and pause blocks now follow the line table's columns and the DWARF (no `flash` local: `red.w += MIN(camFlash,
-//   1.0f)` per channel after an if-clamp at 0; `red.x *= (colNorm.x + 1.5f) * 0.4f`; RQMin for pauseAmt; pauseAmt
-//   declared before the brightness block); same bytes. Also left: red/green/blue's stack slots (0x1c/0x3c) swapped.
-// Radiosity matches: the first vertex pair is set up in both arms of the strip-mode if/else (the hoisted stores have
-// no line in the original), the debug colours are an if/else (sunk stores, no line), and the strip-mode block is a
-// separate `if (renderPasses > 0 && m_bRadiosityStripCopyMode)` after the renderPasses block (the && at column 23),
-// whose loop reads RsGlobal directly (quadSizeX/Y are only read by the other loop: no DWARF location).
+// Render and MobileRender clamp the two post-effect colours (PE_CLAMP below), then clamp each field again to 0..255
+// (2711-2716, MobileRender 3222-3227): the second clamp leaves only a store of the first one's register. That needs
+// its right-hand side to stay a branch until GVN forwards the first clamp's value and DSE has run (so the first clamp's
+// stores survive), and to fold away afterwards: PE_CLAMP with peid() around every use of x does exactly that, and
+// plain spellings don't (docs/symptoms/re-store-of-a-just-stored-value-dies-before-gvn.md).
+// Radiosity: the first vertex pair is set up in both arms of the strip-mode if/else (the hoisted stores have no line in
+// the original), the debug colours are an if/else (sunk stores, no line), and the strip-mode block is a separate
+// `if (renderPasses > 0 && m_bRadiosityStripCopyMode)` after the renderPasses block (the && at column 23), whose loop
+// reads RsGlobal directly (quadSizeX/Y are only read by the other loop: no DWARF location).
 #include "PostEffects.h"
 #include <math.h>
 #include "specialfx.h"
@@ -70,14 +45,15 @@
 #define SCREEN_SCALE_X(a) ((float)RsGlobal.screenWidth / 640.0f * (a))
 #define SCREEN_SCALE_Y(a) ((float)RsGlobal.screenHeight / 448.0f * (a))
 // FAKEMATCH: the original clamps are MAX(MIN(x, hi), lo) with the MIN in the condition kept as a branch until after
-// inlining (then jump-threaded); peid() is an invented identity inline that reproduces exactly that code (the DWARF
-// can't tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown.
+// inlining (then jump-threaded), and the re-clamps of a field's own value (Render 2711-2716) keep their branches until
+// GVN; peid() is an invented identity inline around every use of x that reproduces exactly that code (the DWARF can't
+// tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown.
 // Cleanup: #956.
 static inline float peid(float v)
 {
     return v;
 }
-#define PE_CLAMP(x, lo, hi) (((x) < (hi) ? peid(x) : (hi)) > (lo) ? ((x) < (hi) ? (x) : (hi)) : (lo))
+#define PE_CLAMP(x, lo, hi) ((peid(x) < (hi) ? peid(x) : (hi)) > (lo) ? (peid(x) < (hi) ? peid(x) : (hi)) : (lo))
 
 // defined in Globals.cpp
 extern float gfLaRiotsLightMult;
@@ -632,6 +608,13 @@ void CPostEffects::Render()
     col2.green = PE_CLAMP(multiplier * col2.green, 0.0f, 255.0f);
     col2.blue = PE_CLAMP(multiplier * col2.blue, 0.0f, 255.0f);
 
+    col.red = PE_CLAMP(col.red, 0.0f, 255.0f);
+    col.green = PE_CLAMP(col.green, 0.0f, 255.0f);
+    col.blue = PE_CLAMP(col.blue, 0.0f, 255.0f);
+    col2.red = PE_CLAMP(col2.red, 0.0f, 255.0f);
+    col2.green = PE_CLAMP(col2.green, 0.0f, 255.0f);
+    col2.blue = PE_CLAMP(col2.blue, 0.0f, 255.0f);
+
     if (m_bColorEnable)
         ColourFilter(col, col2);
 
@@ -736,7 +719,7 @@ void CPostEffects::Render()
             CCullZones::PlayerNoRain();
     }
 
-    if (CWeather::HeatHaze > 0.0f || g_fxMan.m_foundHeatHazeInfo || m_bHeatHazeFX ||
+    if (m_bHeatHazeFX || CWeather::HeatHaze > 0.0f || g_fxMan.m_foundHeatHazeInfo ||
         CWeather::UnderWaterness >= GetWaterFXStartUnderWaterness())
     {
         if (m_bHeatHazeFX)
@@ -774,7 +757,7 @@ void CPostEffects::Render()
         }
 
         RwRGBA col;
-        float fXoffsetFactor;
+        float fXoffsetFactor = 1.0f;
 
         Int32 r = m_waterCol.red;
         Int32 g = m_waterCol.green;
@@ -819,16 +802,22 @@ void CPostEffects::Render()
     {
         if (gMobileMenu.IsActive())
         {
-            m_bSavePhotoFromScript = false;
             CWeapon::ms_bTakePhoto = false;
+            m_bSavePhotoFromScript = false;
         }
-        else if (done_wait_one_frame)
+        else if (done_wait_one_frame == false)
+        {
+            if (FrontEndMenuManager.m_PrefsSavePhotosToGallery)
+                m_SavePhotoInGallery = true;
+            done_wait_one_frame = true;
+        }
+        else
         {
             done_wait_one_frame = false;
             CTimer::Suspend();
             if (m_SavePhotoInGallery == true)
             {
-                bool8 createdDir;
+                bool8 createdDir = false;
                 CVisibilityPlugins::RenderWeaponPedsForPC();
                 CVisibilityPlugins::ResetWeaponPedsForPC();
                 CFileMgr::SetDirMyDocuments();
@@ -851,12 +840,6 @@ void CPostEffects::Render()
             m_SavePhotoInGallery = false;
             CWeapon::ms_bTakePhoto = false;
             m_bSavePhotoFromScript = false;
-        }
-        else
-        {
-            if (FrontEndMenuManager.m_PrefsSavePhotosToGallery)
-                m_SavePhotoInGallery = true;
-            done_wait_one_frame = true;
         }
     }
 }
@@ -930,11 +913,18 @@ void CPostEffects::MobileRender()
     col2.green = PE_CLAMP(multiplier * col2.green, 0.0f, 255.0f);
     col2.blue = PE_CLAMP(multiplier * col2.blue, 0.0f, 255.0f);
 
+    col.red = PE_CLAMP(col.red, 0.0f, 255.0f);
+    col.green = PE_CLAMP(col.green, 0.0f, 255.0f);
+    col.blue = PE_CLAMP(col.blue, 0.0f, 255.0f);
+    col2.red = PE_CLAMP(col2.red, 0.0f, 255.0f);
+    col2.green = PE_CLAMP(col2.green, 0.0f, 255.0f);
+    col2.blue = PE_CLAMP(col2.blue, 0.0f, 255.0f);
+
     {
         RQVector colNorm(col.red * col.alpha + col2.red * col2.alpha, col.green * col.alpha + col2.green * col2.alpha,
                          col.blue * col.alpha + col2.blue * col2.alpha, 0.0f);
         colNorm.normalizeXYZ();
-        colNorm *= 1.7320508f;
+        colNorm *= 1.732f;
         red.x *= (colNorm.x + 1.5f) * 0.4f;
         green.y *= (colNorm.y + 1.5f) * 0.4f;
         blue.z *= (colNorm.z + 1.5f) * 0.4f;
@@ -983,8 +973,8 @@ void CPostEffects::MobileRender()
             green *= 0.125f;
             red *= 6.0f;
             blue *= 6.0f;
-            red.w += m_fInfraredVisionSwitchOnFXCount * 0.017f;
             blue.w += m_fInfraredVisionSwitchOnFXCount * 0.017f;
+            red.w += m_fInfraredVisionSwitchOnFXCount * 0.017f;
         }
         else if (m_fInfraredVisionSwitchOnFXCount != m_fNightVisionSwitchOnFXTime)
         {
@@ -1065,8 +1055,7 @@ void CPostEffects::MobileRender()
     else
     {
         emu_SetAltRTGrading(red, green, blue);
-        blurAmt += pauseAmt * 3.4f;
-        emu_SetAltBlurAmt(blurAmt);
+        emu_SetAltBlurAmt(blurAmt + pauseAmt * 3.4f);
     }
 }
 
