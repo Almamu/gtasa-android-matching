@@ -3,11 +3,18 @@
 //   allocation: the original keeps the newFormat reference in r10 and spills width * 2 (sp+0xc) and pitch (sp+0x50,
 //   in both branches of the `(width | height) & 3` test), ours keeps pitch in fp. Both Max calls are inlined at line
 //   551 (the malloc's), none on the pitch line; writing them in one malloc expression, in any order, changes nothing.
+//   Also: the original's DXT1 loop calls the decoder once before the loop with the newFormat value just stored and
+//   reloads it at the bottom (GVN load PRE across the back edge), ours reloads it each iteration and rematerialises
+//   the newFormat reference (the original keeps it in r10); the newData malloc is `width * height * sizeof(u2)` by
+//   its columns (537:35, 537:44; reassociation gives width * 2 first), and `width % 4 != 0 || height % 4 != 0` fits
+//   line 546's `||` at column 21: neither changes 16's or 32's code.
 // - wrapped_glCompressedTexImage2D(RQTexture *&, ...) is the original's size: it allocates internalformat and height
 //   the other way round, and the UNC format choice (a switch: line 984's row is at the statement's column) is
 //   (internalformat | 1) == DXT5 with a select in ours, two compares and branches in the original; the cases split,
-//   reordered, or with the DXT1 formats listed give the same code. (The GLenum overload matches: its RGBA call is
-//   the if's then-branch, line 1086, so the test is newFormat != GL_UNSIGNED_SHORT_5_6_5.)
+//   reordered, or with the DXT1 formats listed give the same code (a `goto` from the UNC default to the outer default
+//   gives a branch instead of the select, but `(internalformat >> 1) == 0x41f9`, not two compares). (The GLenum
+//   overload matches: its RGBA call is the if's then-branch, line 1086, so the test is newFormat !=
+//   GL_UNSIGNED_SHORT_5_6_5.)
 // Matched shapes worth knowing: the Or/AssignBlockToPixels templates index the colour table mask-then-shift
 // (`(b & 0x0C) >> 2`); the u16 decoder tests `!doColorCompare || colorTable[0] >= colorTable[1]` in that order.
 // From16To32's green is three terms, `(src & 0x0700) >> 3 | (src & 0x00E0) >> 3 | (src & 0x0700) >> 9` (the columns
