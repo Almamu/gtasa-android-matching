@@ -1,17 +1,19 @@
 // Draft of Code/Task/TaskBasic.cpp (chunk #166), functions in the original's source order. What's left:
-// - Not drafted yet (marked TODO below): CTaskSimpleDead::ProcessPed (1280 bytes; a slope-angle block and the blood
-//   puddle loop at lines 1107-1184).
+// - CTaskSimpleDie::ProcessPed (ours 212 bytes, the original 208): the original tests bIsInWater and
+//   bCoorsFrozenByScript as two bit tests of one word load (`tst #0x100`, `lsls #0x12`) and falls through from the
+//   GetUsesCollision test (`ldr; ands; beq`) into the bIsStanding chain; ours merges the two tests into one byte test
+//   (SimplifyCFG's FoldBranchToCommonDest after the first InstCombine, then InstCombine merges the masks) and moves
+//   the bIsStanding chain to the end. -mllvm -bonus-inst-threshold=0 gives the two tests but not the layout. Tried
+//   without a change: operand groupings, `== true`/`!= 0`/(bool) on the bit tests, `== false` forms, a nested if,
+//   GetIsStanding() (the columns suggest it: `|| (pPed->GetIsStanding() && (pPed->m_pGroundPhysical==NULL || ...`
+//   on line 414), the bit tests through inline helpers. An `or i1` of the two tests at ISel doesn't help either
+//   (SelectionDAGBuilder merges `!= 0` tests), so the original reached ISel with two branches. The columns
+//   (412:58 for bIsInWater's load, 413:3 and 413:32 for the two tests) put a 25-character operand between two `||`s
+//   on line 413, which `pPed->m_nPhysicalFlags.bCoorsFrozenByScript` isn't.
+// - CTaskSimpleWaitUntilAreaCodesMatch::ProcessPed only differs in its tail call's distance: it matches once Die has
+//   the original's size.
 // - The eight CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies funcdiff lists belong to savegame_overlay.o (the
 //   original keeps its COMDAT copies, which inline AddDataFence); they aren't this unit's.
-// - Drafted, not matching (make compile; tools/funcdiff.py on build/cc/wip/.../TaskBasic.o):
-//   - CTaskSimpleDie::ProcessPed: the original tests bIsInWater and bCoorsFrozenByScript as two bit tests of one word
-//     load, ours merges them into one byte test: SimplifyCFG's FoldBranchToCommonDest folds the bit-13 test's block
-//     (one bonus `and`) into the bit-8 test's and InstCombine merges the masks. With -mllvm -bonus-inst-threshold=0
-//     the two tests come out as the original's, so in the original that fold never happened; what stops it is
-//     unknown (the GetUsesCollision test is also `ldr; ands; beq` there, falling through to the bIsStanding chain).
-//   - CTaskSimplePlayerOnFire::ProcessPed (same size): only the not-killed arm's `return false` differs; the
-//     original sets the 0 in a block after the Say call (`cbz` to `movs r6, #0; b <end>`), ours before the test.
-//   - CTaskSimpleWaitUntilAreaCodesMatch::ProcessPed only differs in its tail call's distance (layout).
 // - CTaskComplexUseSequence::CreateFirstSubTask matches with a FAKEMATCH test order (see there; cleanup #1000), and
 //   CTaskComplexSunbathe::CreateFirstSubTask with a FAKEMATCH second `return NULL` (cleanup #1008).
 #include "TaskBasic.h"
@@ -58,6 +60,11 @@
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Vehicles/WaterLevel.h"
+#include "../Core/Accident.h"
+#include "../Renderer/Shadows.h"
+#include "../Renderer/HierarchyIds.h"
+#include "TaskCarUtils.h"
 #include <string.h>
 #include <float.h>
 
@@ -669,7 +676,145 @@ CTaskSimpleDead::~CTaskSimpleDead()
 {
 }
 
-// TODO: CTaskSimpleDead::ProcessPed (1280 bytes)
+bool CTaskSimpleDead::ProcessPed(CPed *pPed)
+{
+    bool bSetSlopeAngles = false;
+    bool bTargetedByPlayer = false;
+    if (m_bFirstTime)
+    {
+        if (pPed->m_nPedFlags.bInVehicle)
+        {
+            const int iTargetDoor = CCarEnterExit::ComputeTargetDoorToExit(*pPed->m_pMyVehicle, *pPed);
+            if (iTargetDoor == CAR_DOOR_LF || iTargetDoor == CAR_DOOR_LR)
+            {
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_DEAD_IN_CAR_LHS,
+                                             4.0f);
+            }
+            else
+            {
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_DEAD_IN_CAR_RHS,
+                                             4.0f);
+            }
+        }
+        pPed->SetPedState(PED_DEAD);
+        m_bFirstTime = false;
+        if (pPed->GetIsStanding() || pPed->GetWasStanding())
+            bSetSlopeAngles = true;
+        if (FindPlayerPed(0)->GetWeaponLockOnTarget() == pPed ||
+            (FindPlayerPed(1) && FindPlayerPed(1)->GetWeaponLockOnTarget() == pPed))
+            bTargetedByPlayer = true;
+        if (!this->m_bHasDrowned && !pPed->m_pGroundPhysical && !bTargetedByPlayer)
+            pPed->SetUsesCollision(false);
+        pPed->m_nHealth = 0.0f;
+        pPed->RemoveWeaponModel(CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)->GetModelId());
+        pPed->m_nCurrentWeapon = 0;
+        if (!pPed->IsPlayer())
+        {
+            pPed->RemoveWeaponAnims(0, -1000.0f);
+            pPed->CreateDeadPedWeaponPickups();
+            pPed->CreateDeadPedMoney();
+        }
+        CEventDeadPed event(pPed, m_bHasDrowned, m_iTimeOfDeath);
+        GetEventGlobalGroup()->Add(event, false);
+        GetAccidentManager()->ReportAccident(pPed);
+    }
+    if (!m_bFirstTime && m_bHasDrowned && pPed->GetIsStanding())
+    {
+        pPed->SetUsesCollision(false);
+        m_bHasDrowned = false;
+        CAnimBlendAssociation *pAnim =
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_HIT_FLOOR_FRONT, 8.0f);
+        pAnim->ClearFlag(ASSOC_FADEOUTWHENDONE);
+        bSetSlopeAngles = true;
+    }
+    else if (pPed->GetUsesCollision() && !m_bHasDrowned && pPed->GetIsStanding() && pPed->m_pGroundPhysical == NULL)
+    {
+        if (FindPlayerPed(0)->GetWeaponLockOnTarget() == pPed ||
+            (FindPlayerPed(1) && FindPlayerPed(1)->GetWeaponLockOnTarget() == pPed))
+            bTargetedByPlayer = true;
+        if (!bTargetedByPlayer)
+        {
+            pPed->SetUsesCollision(false);
+            bSetSlopeAngles = true;
+        }
+    }
+    if (bSetSlopeAngles)
+    {
+        float fGroundNormalFwd = DotProduct(pPed->m_vecGroundNormal, pPed->GetMatrix().GetForward());
+        float fGroundNormalRight = DotProduct(pPed->m_vecGroundNormal, pPed->GetMatrix().GetRight());
+        pPed->m_ik.SetSlopeRollAngle(CMaths::ASin(MIN(MAX(fGroundNormalRight, -1.0f), 1.0f)));
+        pPed->m_ik.SetSlopeAngle(CMaths::ASin(MIN(MAX(fGroundNormalFwd, -1.0f), 1.0f)));
+    }
+    pPed->DeadPedMakesTyresBloody();
+    if (CLocalisation::Blood() && !m_bHasDrowned)
+    {
+        UInt32 TimeSinceDeath = CTimer::GetTimeInMilliseconds() - m_iTimeOfDeath;
+        float fBloodRadius;
+        if (TimeSinceDeath < 2000)
+            fBloodRadius = 0.0f;
+        else if (TimeSinceDeath > 7000)
+            fBloodRadius = 5000 * 0.00015f;
+        else
+            fBloodRadius = (TimeSinceDeath - 2000) * 0.00015f;
+        int i;
+        const int N = 16;
+        CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
+        for (i = 0; i < N; i++)
+        {
+            CEntity *pNearbyEntity = ppNearbyEntities[i];
+            if (pNearbyEntity)
+            {
+                CPed *pNearbyPed = (CPed *)pNearbyEntity;
+                CVector vDiff;
+                vDiff.FromSubtract(pNearbyPed->GetPosition(), pPed->GetPosition());
+                if (vDiff.MagnitudeSqr() < fBloodRadius * fBloodRadius)
+                {
+                    pNearbyPed->m_nTimeOfDeath = 200;
+                    pNearbyPed->m_nPedFlags.bDoBloodyFootprints = true;
+                }
+            }
+        }
+        if (TimeSinceDeath > 2000 && !m_bBloodPuddleCreated)
+        {
+            CVector TempVec = pPed->GetPosition();
+            if (TimeSinceDeath - 2000 <= CTimer::GetTimeInMilliseconds() - CTimer::GetPreviousTimeInMilliseconds())
+            {
+                float WaterZ;
+                if (CWaterLevel::GetWaterLevelNoWaves(pPed->GetPosition().x, pPed->GetPosition().y,
+                                                      pPed->GetPosition().z, &WaterZ, NULL, NULL) == true)
+                {
+                    if (pPed->GetPosition().z <= WaterZ)
+                        m_bBloodPuddleCreated = true;
+                }
+            }
+            if (!m_bBloodPuddleCreated && CLocalisation::Blood())
+            {
+                if (TimeSinceDeath - 2000 < 5000)
+                    CShadows::StoreStaticShadow((u_native)this + 17, SHAD_TYPE_DARK, gpBloodPoolTex, &TempVec,
+                                                0.00015f * (TimeSinceDeath - 2000), 0.0f, 0.0f,
+                                                -0.00015f * (TimeSinceDeath - 2000), 255, 200, 0, 0, 4.0f, 1.0f, 40.0f,
+                                                false, 0.0f);
+                else
+                {
+                    CShadows::AddPermanentShadow(SHAD_TYPE_DARK, gpBloodPoolTex, &TempVec, 5000 * 0.00015f, 0.0f, 0.0f,
+                                                 -5000 * 0.00015f, 255, 200, 0, 0, 4.0f, 40000, 1.0f);
+                    m_bBloodPuddleCreated = true;
+                }
+            }
+        }
+    }
+    if (m_bHasDrowned)
+    {
+        pPed->SetIsStanding(false);
+        pPed->SetWasStanding(false);
+    }
+    else
+    {
+        pPed->m_ik.SetFlag(8);
+        pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+    }
+    return false;
+}
 
 CTaskSimpleTired::CTaskSimpleTired(const int iDuration)
     : m_iDuration(iDuration),
@@ -2715,28 +2860,31 @@ bool CTaskSimplePlayerOnFire::ProcessPed(CPed *pPed)
 
     if (CWorld::Players[0].pPed == pPed && CWorld::Players[0].FireProof)
         return false;
-
-    CPedDamageResponse damageResponse;
-    CTaskComplexOnFire::ComputeFireDamage(pPed, damageResponse);
-    if (damageResponse.m_bKilled)
+    else
     {
-        if (!m_bAddedDamageEvent)
+        CPedDamageResponse damageResponse;
+        CTaskComplexOnFire::ComputeFireDamage(pPed, damageResponse);
+        if (damageResponse.m_bKilled)
+        {
+            if (!m_bAddedDamageEvent)
+            {
+                if (CLocalisation::PedsOnFire())
+                    pPed->Say(346, 0, 0.1f, 0, 0, 0);
+                CEventDamage event(NULL, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FLAMETHROWER, PED_SPHERE_CHEST, 0,
+                                   false, pPed->m_nPedFlags.bInVehicle);
+                event.m_pedDamageResponse = damageResponse;
+                pPed->GetPedIntelligence()->AddEvent(event, false);
+                m_bAddedDamageEvent = true;
+                return false;
+            }
+            else
+                return true;
+        }
+        else
         {
             if (CLocalisation::PedsOnFire())
                 pPed->Say(346, 0, 0.1f, 0, 0, 0);
-            CEventDamage event(NULL, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FLAMETHROWER, PED_SPHERE_CHEST, 0,
-                               false, pPed->m_nPedFlags.bInVehicle);
-            event.m_pedDamageResponse = damageResponse;
-            pPed->GetPedIntelligence()->AddEvent(event, false);
-            m_bAddedDamageEvent = true;
         }
-        else
-            return true;
-    }
-    else
-    {
-        if (CLocalisation::PedsOnFire())
-            pPed->Say(346, 0, 0.1f, 0, 0, 0);
     }
     return false;
 }
