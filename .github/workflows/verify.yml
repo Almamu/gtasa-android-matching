@@ -50,11 +50,11 @@ jobs:
         run: tools/setup-nix-portable.sh
 
       - name: Take the pull request's sources
-        run: nix-shell nix/ci-shell.nix --run "tools/ci-pr-files.sh $HEAD_SHA"
+        run: tools/ci-pr-files.sh "$HEAD_SHA"
 
       # the compiler reads the pull request's files: leave it no credentials to read
       - name: Drop the checkout's credentials
-        run: nix-shell nix/ci-shell.nix --run 'git config --local --unset-all http.https://github.com/.extraheader || true'
+        run: git config --local --unset-all http.https://github.com/.extraheader || true
 
       # before the original and the secrets are anywhere on the runner. The compiler and the third-party sources are
       # main's, committed under thirdparty/ (the pull request's thirdparty/ isn't taken). The header dependency files
@@ -167,10 +167,10 @@ jobs:
         run: tools/setup-nix-portable.sh
 
       - name: Take the pull request's sources
-        run: nix-shell nix/format-shell.nix --run "tools/ci-pr-files.sh $HEAD_SHA"
+        run: tools/ci-pr-files.sh "$HEAD_SHA"
 
       - name: Drop the checkout's credentials
-        run: nix-shell nix/format-shell.nix --run 'git config --local --unset-all http.https://github.com/.extraheader || true'
+        run: git config --local --unset-all http.https://github.com/.extraheader || true
 
       - name: Check the format
         run: |
