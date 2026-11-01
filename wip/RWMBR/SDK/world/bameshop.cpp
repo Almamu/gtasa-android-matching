@@ -1,36 +1,32 @@
-// Work in progress: every function is drafted; 15 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 18 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
 // RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
 // _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost,
-// RpTriStripMeshTunnel). Left:
+// RpTriStripMeshTunnel, _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip). Left:
 // - Same code but for a local call's offset (they match once the functions before the callee have their sizes):
-//   RpBuildMeshGenerateTriStrip (its bl to _rpTriStripMeshCreateOutput; _rpTriStripMeshCreate is 8 bytes short),
 //   _rpTriListMeshGenerate (SortPolygons' pc-relative address) and the b.w wrappers (Preprocess,
 //   DefaultIgnoreWinding, ...).
-// - Drafts from the code, structure only: TriStripMeshGenerate (ours 3228 bytes, the original 3184; its inlined
-//   TriStripStripTris start-edge choice and attempt loop are approximations; tools/dwcmp.py lists the DWARF's
-//   numAllocatedOutMeshes, bytes and indexSize locals and TriStripStripTris' cacheOffset, revBuildStrip, source and
-//   testResult as missing), BuildMeshGenerateExhaustiveTriStrip (2560 against 2668, the same missing locals),
-//   _rpTriStripMeshCreateOutput (1690 against 1834: the joining state machine is read from the line table; the gotos
-//   between its passes aren't reproduced). Read their line tables' columns as done for RpTriStripMeshQuick below.
-// - RpTriStripMeshQuick (1182 against 1172, idiff 0.98): rewritten from the line table's columns (the adjList search
-//   is a `while (i < 4)` at the top level with the processing in its `if (curr != end)`, restarting with `i = 0`:
-//   the original fully unrolls the four checks; `goto` and `i = -1` forms give the same code, the while form fits
-//   the line numbers to the return on 4341). Left: the original keeps the j loop's `test != NULL` and
-//   `rwLLLinkAttached` tests as two branches with `length = 1` between them, ours if-converts them into one; and
-//   the first strip walk's phi copies (one extra mov).
+// - Drafts from the code, structure only: TriStripMeshGenerate (ours 3228 bytes, the original 3184, idiff 0.45; its
+//   inlined TriStripStripTris start-edge choice and attempt loop are approximations; tools/dwcmp.py lists the
+//   DWARF's numAllocatedOutMeshes, bytes and indexSize locals and TriStripStripTris' cacheOffset, revBuildStrip,
+//   source and testResult as missing, and our outMesh as extra), BuildMeshGenerateExhaustiveTriStrip (2560 against
+//   2668, idiff 0.44, the same missing locals), _rpTriStripMeshCreateOutput (1690 against 1834, idiff 0.38: the
+//   joining state machine is read from the line table; the gotos between its passes aren't reproduced). Read their
+//   line tables' columns as done for RpTriStripMeshQuick.
 // - TriStripFollow (590 against 596, idiff 0.93): the structure is the line table's (bestTri = NULL and the
 //   `currentAttempt <= 3` if/else on 874, `if (!bestTri) break;`, addedTris++ on 906, the EDGEFREE macros on
 //   942/947/981/986, turnResult FALSE/TRUE as the DWARF has them, the two v3 store tails merged at line 0) and the
 //   DWARF's locals match. Left: the latch's nextEdge phi: the original keeps it in r0 and copies it to the header's
 //   r1 in the latch; ours coalesces it with the header phi (register coalescer order: the latch has more edges than
 //   the not-last path's block). Phi orders in the header and the latch (IR surgery, all 144) change nothing.
-// - Register allocation, structure as in the line tables: _rpTriStripMeshCreate (632 against 640, idiff 0.95):
-//   `poly++` is inside the degenerate test's if (3037:13; degenerate triangles reuse the slot), which fixed the
-//   spills; left: the original keeps testEdge in r8 (wide loads/stores, the 8 bytes) where ours uses r6, and the
-//   inlined _rpTriStripPolygonSharedVertices' vertIndex pointer in r0. The degenerate test has one column, 2971:13,
-//   probably a macro; the edge test is `index2 == testEdge->vert2` / `&& NULL == testEdge->poly2` /
-//   `&& 2 == _rpTriStripPolygonSharedVertices(...)` on three lines (3005-3007).
+// - _rpTriStripMeshCreate matches with the degenerate test as one IR branch, `(v0 != v1) & (v1 != v2) & (v2 != v0)`
+//   (one column, 2971:13, and isel splits it into the original's branches in the v2/v0, v0/v1, v1/v2 order): its
+//   50% probability (against 25% for an `&&` chain's two branches) raises the edge search's frequency so that
+//   testEdge evicts i rather than vertices (r8, not r6). RpTriStripMeshQuick matches with `if (!testFrame)` (a
+//   select with the constant as the tied operand, so `length`'s 1 is CSE'd into it and hoisted between the j loop's
+//   two tests), and the backward strip walk carrying curr and prev (`next = curr; curr = prev; prev = curr ?
+//   RpTriStripPolygonFollowStrip(curr, next) : NULL;`, no `next = prev;`, declared `*prev, *curr, *next`), which
+//   gives the forward walk's rotated loop the original's phi order.
 // - Same size, register allocation only: RpBuildMeshGenerateTrivialTriStrip (the triangle pointer and the counter
 //   swap registers). The loop is `while (--numStrips >= 0)`: the original's IV start has the `--`'s column (12).
 //   Neither the phi order nor the use-list order of the triangle pointer's phi or of numTriangles (IR surgery,
