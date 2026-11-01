@@ -1,6 +1,6 @@
 # DXTTextureSwizzler.cpp builds from src/: chunk #10 done
 
-Chunk #10 (RWMBR/SDK/driver/mbr), a third deep-dive session after #1076 and #1082, stacked on #1082.
+Chunk #10 (RWMBR/SDK/driver/mbr), a third deep-dive session after #1076 and #1082.
 
 ## Done
 
@@ -36,4 +36,4 @@ Chunk #10 (RWMBR/SDK/driver/mbr), a third deep-dive session after #1076 and #108
 
 ## Next
 
-- #10 is done once #1082 and this merge. #1081 (xboxtex's guard FAKEMATCH) stays open.
+- #10 is done once this merges. #1081 (xboxtex's guard FAKEMATCH) stays open.
