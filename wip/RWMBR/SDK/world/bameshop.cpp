@@ -25,9 +25,12 @@
 //   DWARF's locals match. Left: the latch's nextEdge phi: the original keeps it in r0 and copies it to the header's
 //   r1 in the latch; ours coalesces it with the header phi (register coalescer order: the latch has more edges than
 //   the not-last path's block). Phi orders in the header and the latch (IR surgery, all 144) change nothing.
-// - Register allocation, structure as in the line tables: _rpTriStripMeshCreate (632 against 640; spill slot order
-//   and where i is spilled differ, testEdge in r6 against r8; the original's degenerate test has one column, 2971:13,
-//   probably a macro).
+// - Register allocation, structure as in the line tables: _rpTriStripMeshCreate (632 against 640, idiff 0.95):
+//   `poly++` is inside the degenerate test's if (3037:13; degenerate triangles reuse the slot), which fixed the
+//   spills; left: the original keeps testEdge in r8 (wide loads/stores, the 8 bytes) where ours uses r6, and the
+//   inlined _rpTriStripPolygonSharedVertices' vertIndex pointer in r0. The degenerate test has one column, 2971:13,
+//   probably a macro; the edge test is `index2 == testEdge->vert2` / `&& NULL == testEdge->poly2` /
+//   `&& 2 == _rpTriStripPolygonSharedVertices(...)` on three lines (3005-3007).
 // - Same size, register allocation only: RpBuildMeshGenerateTrivialTriStrip (the triangle pointer and the counter
 //   swap registers). The loop is `while (--numStrips >= 0)`: the original's IV start has the `--`'s column (12).
 //   Neither the phi order nor the use-list order of the triangle pointer's phi or of numTriangles (IR surgery,
@@ -1764,9 +1767,9 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles, Rw
                     edge++;
                 }
             }
-        }
 
-        poly++;
+            poly++;
+        }
     }
 
     RwFree(edges);
