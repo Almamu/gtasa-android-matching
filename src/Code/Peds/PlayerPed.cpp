@@ -1,31 +1,3 @@
-// Work in progress (chunk #160). Every function is drafted.
-// Drafted but not matching:
-// - ProcessControl (3852 bytes, same size): only the block order at line 962. Not the source shape: block placement
-//   ties there. The merged ClearLookFlag block (PED_ATTACK test, 50/50) has two more predecessors (the split
-//   `fAbsDiff` test, 25% and 33%), and their edge frequencies come out exactly a quarter of the candidate edge's
-//   (block A = 248 = 31 x the function's rarest block, which BFI scales to 8), so MachineBlockPlacement's
-//   `hasBetterLayoutPredecessor` (>=) rejects the fallthrough. `!prof` 51:49 on that branch in the IR (-S -emit-llvm,
-//   then -disable-llvm-passes) gives the original's code exactly, so the original's integer frequencies differ:
-//   some other branch of the function has other weights there (the rarest block sets the scale). Leads from the
-//   columns: the region from 891 to 1023 is one tab deeper than here (an enclosing block), 917 and 944 are
-//   `if (pPad && ...)` at that depth (not inside `if (pPad)`: tried, no change), the move-state switch's lines put
-//   default (881), RUN (884), NONE (886) in that order
-//   (The lock-on target's type test is now the original's if/else-if chain from `GetIsTypePed()` (line 774, the
-//   DWARF's inlined call) instead of a switch: no byte change.)
-// - HandleTapToTarget (2296 vs 2288): register allocation in the ped loop only (the object and vehicle loops align).
-//   The greedy allocator (-debug-only=regalloc) evicts 0.66 (weight 5.5e-5, rematerialised at the compare) for the
-//   {1.0, undef} D register the two vmin share (7.3e-5); the original rematerialises 1.0 instead
-//   (`vmov s6, #1.0; vmov.f64 d5, d3`) and keeps 0.66 and -this (r5). The DWARF nests the ped loop's locals one
-//   block per test (pPed; FireType/vecPedToPlayer/fDistancePedToPlayer; vecPedHead..vecScreenCoorsFeet;
-//   fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as `if (...) {` instead of `continue`
-//   changed nothing (tried). The columns put 2 more characters between `-` and `/` in lines 3189 and 3190 than here
-//   (`1.0f - CMaths::Min(x / k, 1.0f)`); unconfirmed what
-//   The fPct line (3201) shows the same: 2 more characters between `-` and `/` and 1 more before the second `-`,
-//   so probably spacing (no code effect), not a cast. The fPct `if` at 3203 has column 14, one tab deeper than
-//   fPct's line: an enclosing block that left no code (as in SetRealMoveAnim, whose extra tabs were real `if`s)
-// - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
-//   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
-//   original's)
 #include "PlayerPed.h"
 #include <float.h>
 #include <string.h>
@@ -689,7 +661,7 @@ bool CPlayerPed::IsHidden() const
 
 void CPlayerPed::ReApplyMoveAnims()
 {
-    const AnimationId moveAnims[] = {ANIM_STD_WALK, ANIM_STD_RUN, ANIM_STD_RUNFAST, ANIM_STD_IDLE, ANIM_STD_STARTWALK};
+    AnimationId moveAnims[] = {ANIM_STD_WALK, ANIM_STD_RUN, ANIM_STD_RUNFAST, ANIM_STD_IDLE, ANIM_STD_STARTWALK};
 
     for (int32 i = 0; i < 5; i++)
     {
@@ -2019,7 +1991,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
 
         eFireType FireType =
             CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), GetWeaponSkill())->GetWeaponFireType();
-        if (FireType == FIRETYPE_MELEE && pPed->GetPedType() != PEDTYPE_GANG2 &&
+        if (pPed->GetPedType() != PEDTYPE_GANG2 && FireType == FIRETYPE_MELEE &&
             GetWeapon()->GetWeaponType() != WEAPONTYPE_KATANA && GetWeapon()->GetWeaponType() != WEAPONTYPE_KNIFE)
             continue;
 
@@ -2120,7 +2092,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
                             true)
                         {
                             float fTouchDistance;
-                            if (GetTouchDistance(bDebug, fTapX, fTapY, RsGlobal.screenHeight * 0.125f,
+                            if (GetTouchDistance(bDebug, fTapX, fTapY, RsGlobal.screenHeight * 0.04f,
                                                  vecScreenCoordsMiddle, vecScreenCoordsMiddle, &fTouchDistance))
                             {
                                 float fDistanceScore = 1.0f - CMaths::Min(fDistanceVehicleToPlayer / 20.0f, 1.0f);
