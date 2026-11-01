@@ -1,4 +1,4 @@
-// Work in progress: 45 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
+// Work in progress: 46 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
 // - Layout-only: LoadLevel and AddTexDictionaries differ only in the pc-relative offset to MoveTexturesCB, which
 //   comes right once every function between them matches.
 // - LoadScene: 1796 bytes against 1740. The `path` keyword sets LOADING_IGNORE, which ends the file, so the
@@ -9,18 +9,23 @@
 //   two quoted names are guessed (the DWARF has no index local for them).
 // - MatchAllModelStrings: 4460 bytes against 4488. Ours promotes "wong_dish" into the literal pool, where the
 //   original keeps it in .rodata. The original has no call on line 3823, so something there may use it.
-// - CObjectData::Initialise: the original's size. The loop's pointer is based at entry + 0x28 where ours uses
-//   entry + 0x50, and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the original.
+// - CObjectData::Initialise: the original's size. The search loop's pointer is based at entry + 0x28 where ours
+//   uses entry + 0x50, and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the original. The
+//   pointer base is Loop Strength Reduction's choice: its trace (-debug-only=loop-reduce) finds 25 uses, calls the
+//   search space too complex and narrows it, keeping {ms_aObjectInfo + 80,+,80} (offsets 0, then -76..-4 after
+//   the increment); the original's base 40 bytes lower (offsets +40, then -36..+36) has smaller immediates, so
+//   its narrowing kept another register: its uses or their order differ somewhere (the increment is at 3574:32).
 // - CStreaming::Init2 (under DRAFT_STREAMING_INIT2, see there): 4 bytes over. The original's SetFlag(2) in the
 //   model-info loop is a plain store of 2 (as in one of RequestModel's copies), where ours loads and ORs the flags;
 //   the zone/gang globals' GOT loads may also come in another order.
 // - LoadObjectTypes and ReloadPaths: the original's size; the "end" test compares pLine[0] and pLine[1] in one
 //   it-block and pLine[2] after it, where ours does pLine[0] alone and then the other two (ReloadPaths's
 //   registers also differ). strncmp and the for loop changed nothing; the while loop is needed for the size. The
-//   columns (terms 21 apart, the last compare at the condition's start) suggest parenthesized terms, which
-//   shouldn't change the IR (untested).
-// - LoadCollisionFile: 4 bytes over; the original reloads tempBuffer's address for each call and keeps the new
-//   CColModel in r4. Testing pModel apart from DoesItOwnTheColModel (lines 3120 and 3123) changed nothing.
+//   columns give `*pLine == 'e' && *(pLine+1) == 'n' && *(pLine+2) == 'd'` at three tabs. The if-converter trace
+//   (-debug-only=ifcvt) shows ours converting the second and third terms' blocks (Triangle false, head = the
+//   pLine[1] block) where the original converts the first two. ReloadPaths also misses the '\0'/'#' test's
+//   if-conversion (cmp; it ne; cmpne): before ifcvt, ours has two copy blocks (mov r5, r9 for pathNode's phi), one
+//   per critical edge, where the original's two branches reach one.
 #include "FileLoader.h"
 #include "Debug.h"
 #include "fileMgr.h"
@@ -1775,29 +1780,37 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level)
         CFileMgr::Read_old(fileId, (char *)tempBuffer, tag.size - 24);
 
         pModel = CModelInfo::GetModelInfo(colModelName, NULL);
-        if (pModel && pModel->DoesItOwnTheColModel())
+        if (pModel)
         {
-            CColModel *pColModel = &pModel->GetColModel();
-            if (!pModel->HasColModel())
+            if (pModel->DoesItOwnTheColModel())
             {
-                CColModel *pColModel = new CColModel;
-                pModel->SetColModel(pColModel, true);
-            }
+                // The new CColModel goes into a second pColModel, so the outer one stays NULL on that path (the
+                // original sets r11 to 0 after SetColModel and passes it on). The DWARF has HasColModel's load and no
+                // GetColModel: GetColModel is only on the other path, where its load folds into HasColModel's.
+                CColModel *pColModel = NULL;
+                if (!pModel->HasColModel())
+                {
+                    CColModel *pColModel = new CColModel;
+                    pModel->SetColModel(pColModel, true);
+                }
+                else
+                    pColModel = &pModel->GetColModel();
 
-            switch (iCollType)
-            {
-            case 0:
-                LoadCollisionModel(tempBuffer, *pColModel, colModelName);
-                break;
-            case 1:
-                LoadCollisionModelVer2(tempBuffer, tag.size - 24, *pColModel, colModelName);
-                break;
-            case 2:
-                LoadCollisionModelVer3(tempBuffer, tag.size - 24, *pColModel, colModelName);
-                break;
-            }
+                switch (iCollType)
+                {
+                case 0:
+                    LoadCollisionModel(tempBuffer, *pColModel, colModelName);
+                    break;
+                case 1:
+                    LoadCollisionModelVer2(tempBuffer, tag.size - 24, *pColModel, colModelName);
+                    break;
+                case 2:
+                    LoadCollisionModelVer3(tempBuffer, tag.size - 24, *pColModel, colModelName);
+                    break;
+                }
 
-            pColModel->SetLevel(level);
+                pColModel->SetLevel(level);
+            }
         }
     }
 

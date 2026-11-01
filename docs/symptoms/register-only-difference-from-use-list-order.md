@@ -10,4 +10,5 @@ if it matches, the difference is the in-memory use-list order (text IR drops it)
 `-Xclang -emit-llvm-uselists`, list the orders with the NDK's `llvm-dis -preserve-ll-uselistorder`, and keep one
 `uselistorder` directive at a time to find the value that matters; `-mllvm -opt-bisect-limit` finds the pass that
 reorders it. `CTaskComplexFollowPointRoute::CreateFirstSubTask` (TaskGoTo.cpp): only the first loop's induction
-variable mattered (LoopRotate reverses its use list); the source shape that gives the original's order isn't found yet.
+variable mattered (LoopRotate reverses its use list); the source shape was `i0 = i % N`
+(`loop-index-modulo-reattaches-uses-after-rotation.md`).

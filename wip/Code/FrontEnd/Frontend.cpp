@@ -1,12 +1,12 @@
 // Not matching yet: only DrawStandardMenus (8980 bytes against 9016, idiff ratio 0.81; the rest match). Its logic
-// now follows the original: every entry is aScreens[CurrentScreen].m_aEntries[OptionLoop] spelled out (no pEntry
-// local in the DWARF; each mention is its own GOT load, hoisted and spilled, which is what the original's 0x250
-// frame holds), starting_count is set before the loop and tested as OptionLoop == 1 && starting_count == 1, the
-// slot block uses tempOptionLoop with the cloud tests written out (IsCloudSlot stays false), the empty-slot path
-// sets ArrowPosition = StretchX(40.0f), the ON/OFF cases are if/else pairs in the original's case order, and the
-// arrow's CRect, the AA (m_PrefsAntiAliasingDisp) and helper-text (CurrentScreen 27 or 4) tests are the original's.
-// Left: register allocation (the original keeps this in r8 and spills OptionLoop at sp+0x16c, ours keeps
-// OptionLoop in r8 and this in r4), which shifts the preheader's constant loads and the encodings.
+// follows the original and the locals' constant locations agree with the DWARF's (OptionHighlighted starts true
+// and goes false when m_EditingControlOptions, Y starts at 0 at the top, starting_count is set by an if/else so it
+// has no location, IsCloudSlot is assigned the cloud-slot test (the orr on its own line) and used by the colour
+// test, xbound/y_pos start at 0 and the sliders' Y is StretchY(y_pos)). Left: register allocation only (the
+// original keeps this in r8, OptionLoop in r4 spilled around the save-slot block and ArrowPosition in r4 in the
+// arrow code; ours keeps this in r4, OptionLoop in r8, ArrowPosition on the stack). Pre-RA differences that remain:
+// MachineLICM hoists the CRGBA alpha 0xff (one vreg, CSE'd) and 70.0 early in ours, while the original
+// materialises each 0xff at its own line and hoists 70.0 last; see the journal entry of 2026-11-01.
 #include "Frontend.h"
 #include "CloudSaves.h"
 #include "Menus.h"
@@ -450,6 +450,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     bool OptionHighlighted;
     UInt32 PIXELSPERLINE = 29;
 
+    Y = 0.0f;
+    OptionHighlighted = true;
+
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
     CFont::SetOrientation(1);
@@ -526,10 +529,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
         CFont::SetRightJustifyWrap(10.0f);
     }
 
-    OptionHighlighted = false;
     if (CurrentScreen == 39)
     {
-        OptionHighlighted = m_EditingControlOptions;
+        if (m_EditingControlOptions)
+            OptionHighlighted = false;
         DrawContollerScreenExtraText(-8);
     }
 
@@ -537,10 +540,11 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     Int32 MenuOptionStartingY = 130;
     Int32 MenuOptionTextSpace = 30;
     int16 ArrowPosition = 0;
-    Int32 starting_count = 0;
+    Int32 starting_count;
     if (aScreens[CurrentScreen].m_aEntries[0].m_nAction == 1)
         starting_count = 1;
-    Y = 0.0f;
+    else
+        starting_count = 0;
     for (OptionLoop = 0; OptionLoop < 12; OptionLoop++)
     {
         pMainString = NULL;
@@ -617,6 +621,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
                 int tempOptionLoop;
                 tempOptionLoop = OptionLoop == 1 ? 8 : OptionLoop - 2;
+                IsCloudSlot = tempOptionLoop == 6 || tempOptionLoop == 7;
                 if ((tempOptionLoop == 6 || tempOptionLoop == 7) && IsSCCloudAvailable() == true)
                 {
                     if (NewSCCloudSaveAvailable(tempOptionLoop - 6) == true)
@@ -660,7 +665,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 
                 if ((tempOptionLoop == 8 || tempOptionLoop == 9) && OptionLoop == CurrentOption)
                     CFont::SetColor(CRGBA(0, 204, 255, 255));
-                else if ((tempOptionLoop == 6 || tempOptionLoop == 7) && OptionLoop != CurrentOption)
+                else if (IsCloudSlot && OptionLoop != CurrentOption)
                     CFont::SetColor(CloudColor);
             }
             else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 == 12)
@@ -1018,22 +1023,24 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 }
             }
 
-            Int32 xbound;
-            int8 y_pos;
+            Int32 xbound = 0;
+            int8 y_pos = 0;
             switch (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction)
             {
             case 28:
-                xbound = DisplaySlider(StretchX(500.0f), StretchY(95.0f), StretchY(4.0f), StretchY(20.0f),
+                y_pos = 95;
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), m_PrefsMusicVolume / 64.0f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption && !OptionHighlighted)
+                if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
-                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(95.0f), StretchY(120.0f)))
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
                         MouseInBounds = 11;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(95.0f),
-                                        StretchY(120.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
+                                        StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 10;
-                        if (StretchX(500.0f) > MousePosX || StretchY(95.0f) > MousePosY || StretchY(120.0f) < MousePosY)
+                        if (StretchX(500.0f) > MousePosX || StretchY(y_pos) > MousePosY ||
+                            StretchY(y_pos + 25) < MousePosY)
                             MouseInBounds = 16;
                     }
                     else
@@ -1041,18 +1048,19 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 }
                 break;
             case 29:
-                xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
+                y_pos = 125;
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), m_PrefsSfxVolume / 64.0f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption && !OptionHighlighted)
+                if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
-                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
                         MouseInBounds = 13;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(125.0f),
-                                        StretchY(150.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
+                                        StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 12;
-                        if (StretchX(500.0f) > MousePosX || StretchY(125.0f) > MousePosY ||
-                            StretchY(150.0f) < MousePosY)
+                        if (StretchX(500.0f) > MousePosX || StretchY(y_pos) > MousePosY ||
+                            StretchY(y_pos + 25) < MousePosY)
                             MouseInBounds = 16;
                     }
                     else
@@ -1060,18 +1068,19 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 }
                 break;
             case 64:
-                xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
+                y_pos = 125;
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), (m_PrefsLOD - 0.875f) / 0.875f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption && !OptionHighlighted)
+                if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
-                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
                         MouseInBounds = 9;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(125.0f),
-                                        StretchY(150.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
+                                        StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 8;
-                        if (StretchX(500.0f) > MousePosX || StretchY(125.0f) > MousePosY ||
-                            StretchY(150.0f) < MousePosY)
+                        if (StretchX(500.0f) > MousePosX || StretchY(y_pos) > MousePosY ||
+                            StretchY(y_pos + 25) < MousePosY)
                             MouseInBounds = 16;
                     }
                     else
@@ -1079,14 +1088,15 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 }
                 break;
             case 65:
-                xbound = DisplaySlider(StretchX(500.0f), StretchY(125.0f), StretchY(4.0f), StretchY(20.0f),
+                y_pos = 125;
+                xbound = DisplaySlider(StretchX(500.0f), StretchY(y_pos), StretchY(4.0f), StretchY(20.0f),
                                        StretchX(100.0f), CCamera::m_fMouseAccelHorzntl / 0.005f, StretchX(3.0f));
-                if (OptionLoop == CurrentOption && !OptionHighlighted)
+                if (OptionLoop == CurrentOption && OptionHighlighted)
                 {
-                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(125.0f), StretchY(150.0f)))
+                    if (CheckHover(0, xbound - StretchX(3.0f), StretchY(y_pos), StretchY(y_pos + 25)))
                         MouseInBounds = 15;
-                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(125.0f),
-                                        StretchY(150.0f)))
+                    else if (CheckHover(xbound + StretchX(3.0f), StretchX(RsGlobal.screenWidth), StretchY(y_pos),
+                                        StretchY(y_pos + 25)))
                     {
                         MouseInBounds = 14;
                         if (StretchX(500.0f) > MousePosX)

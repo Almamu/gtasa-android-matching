@@ -8,12 +8,15 @@
 // constant dbg.value at the end of that copy's case 4 block, after the RwStreamRead call (it takes the branch's
 // SDNode order, so EmitSchedule puts its DBG_VALUE between the cmp and the bne); adding 'dbg.value(i8 0, bFirstNode)'
 // there gives the original's cmp/bne and nothing else. A dbg.value of an instruction can't do it (CodeGenPrepare's
-// placeDbgValues moves those next to their definitions), so it is a constant (or an argument). Candidate: the inlined
-// SetCompressed at line 1153 has its parameter as 'constu 0' (false) in the DWARF, though the store writes
-// (iType - 1 > 1): the original calls SetCompressed(false) and SetCompressed(true) in an if/else on iType (line 1152's
-// columns: iType at 11, the merged compare at 30) whose stores SimplifyCFG merged, and the other call's constant
-// dbg.values survive in case 4. None of the if/else spellings tried (== or !=, either branch first, bFirstNode = false
-// before or after) puts them there: ours drop them.
+// placeDbgValues moves those next to their definitions), so it is a constant (or an argument).
+// The draft now has the original's if/else of SetCompressed(false)/SetCompressed(true) (its DWARF matches: one inlined
+// SetCompressed at the condition's next line, parameter 'constu 0, bit_piece 1 0', from SROA's dbg.value of the
+// zero-extended bool argument) and the two function-local enums the DWARF lists. Traced with the debug compiler
+// (-print-after-all): the true call's dbg.value lives until the SimplifyCFG after CVP, which hoists the false one
+// into the store's block and drops it; the loop peel (which makes the first-node copy) comes later. Not tried to the
+// end: where else a constant dbg.value could come from (a default or TYPE_UNKNOWN case changes nothing). Also from
+// the DWARF: size and animSize are DW_AT_const_value 0 (initialised, unused), but 'size = 0, animSize = 0' on their
+// declaration lists animSize before animIndex, the original after bLoadThisAnimCompressed; left out.
 // BlendAnimation(RpClump *, AssocGroupId, AnimationId, float) is the same size
 // (544, idiff ratio 0.971) and differs only in the facial test's polarity: the original compares the association's
 // facial bit with !isFacial (cmp.w r0, #-1; movgt; teq; bne to the blend test), ours with isFacial (cmp r0, #0; movlt;
@@ -31,7 +34,8 @@
 // such form (any spelling of the test, bool or bool8, do/while(0) with break, goto) gives 524 bytes: the blendOut
 // block keeps the else-if's merge block apart, so the header phi's incoming order changes and the latch is laid out
 // before the facial test. The columns put the facial test two levels below the else-if (536:11, 567:8), so something
-// at line 538 opens the block blendOut lives in; lines 540-566 left no code.
+// at line 538 opens the block blendOut lives in; lines 540-566 left no code. 'bool8 blendOut = true; if (isFacial)
+// blendOut = false;' and a facial test against blendOut (the original computes !isFacial in the loop) give 524-528.
 #include "AnimManager.h"
 #include "AnimBlendAssocGroup.h"
 #include "AnimBlendAssociation.h"
@@ -612,6 +616,16 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
     {
         bool bBlockAllocInfo = false;
 
+        // both function-local enums are in the DWARF (AnimKeyType at line 1026, the CANIMBLEN flags at 1096)
+        enum AnimKeyType
+        {
+            TYPE_UNKNOWN,
+            TYPE_ROT,
+            TYPE_ROT_TRANS,
+            TYPE_ROT_COMPRESSED,
+            TYPE_ROT_TRANS_COMPRESSED
+        };
+
         if (!strncmp(anpkblock.tag, "ANP3", 4))
             bBlockAllocInfo = true;
 
@@ -652,6 +666,12 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
             int32 iFlags;
             uint8 *pPreAlloc;
 
+            enum
+            {
+                CANIMBLEN_FLAG_NONE,
+                CANIMBLEN_FLAG_COMPRESSED
+            };
+
             CAnimBlendHierarchy *pAnim = &ms_aAnimations[animIndex++];
 
             RwStreamRead(pStream, cNameBuffer, 24);
@@ -662,7 +682,7 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                 RwStreamReadInt32(pStream, &iAllocSize, sizeof(int32));
                 RwStreamReadInt32(pStream, &iFlags, sizeof(int32));
 
-                pAnim->SetCompressed(iFlags & 1);
+                pAnim->SetCompressed(iFlags & CANIMBLEN_FLAG_COMPRESSED);
 
                 pPreAlloc = (uint8 *)CMemoryMgr::Malloc(iAllocSize);
             }
@@ -695,31 +715,37 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                 if (bFirstNode)
                 {
                     bFirstNode = false;
-                    pAnim->SetCompressed(iType != 1 && iType != 2);
+                    // an if/else (lines 1152-1155): the DWARF keeps one inlined SetCompressed (line 1153) whose
+                    // parameter is DW_OP_constu 0 (a 1-bit piece), as this gives; the columns (iType at 1152:11, the
+                    // merged compare at the '||', 1152:30) fit the parenthesised compares
+                    if ((iType == TYPE_ROT) || (iType == TYPE_ROT_TRANS))
+                        pAnim->SetCompressed(false);
+                    else
+                        pAnim->SetCompressed(true);
                 }
 
                 switch (iType)
                 {
-                case 1:
+                case TYPE_ROT:
                     pAnimSeq->SetNumFrames(iNumKeys, false, false, pPreAlloc);
                     RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CAnimBlendKeyFrameNoTrans);
                     break;
-                case 2:
+                case TYPE_ROT_TRANS:
                     pAnimSeq->SetNumFrames(iNumKeys, true, false, pPreAlloc);
                     RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CAnimBlendKeyFrame));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CAnimBlendKeyFrame);
                     break;
-                case 3:
+                case TYPE_ROT_COMPRESSED:
                     pAnimSeq->SetNumFrames(iNumKeys, false, true, pPreAlloc);
                     RwStreamRead(pStream, pAnimSeq->m_pKeyFrames,
                                  iNumKeys * sizeof(CCompressedAnimBlendKeyFrameNoTrans));
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrameNoTrans);
                     break;
-                case 4:
+                case TYPE_ROT_TRANS_COMPRESSED:
                     pAnimSeq->SetNumFrames(iNumKeys, true, true, pPreAlloc);
                     RwStreamRead(pStream, pAnimSeq->m_pKeyFrames, iNumKeys * sizeof(CCompressedAnimBlendKeyFrame));
                     if (bBlockAllocInfo)

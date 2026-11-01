@@ -8,7 +8,13 @@
 // 14:25 fit `} else if (utf16[src] < 0x800) {`. charWidth is set first in each case (an alloca store at a block's end
 // stops the first SimplifyCFG's sinking; the original sinks the stores pairwise). An `(unsigned char)` cast on the
 // middle byte narrows it (ratio 0.948) but contradicts its columns. Tried: operand orders, + instead of |, masks
-// after the shift, casts on the lead bytes.
+// after the shift, casts on the lead bytes. 2026-10-31: the original computes the middle byte from the loop's one
+// load (lsrs r4, r2, #6 on the uxth'd char, then a bfi with the trailing byte's 0x3FFFFFE: an i8 "or -128", what
+// instcombine's trunc-of-logic narrowing gives when the "& 0xFC0" stays on the shared i32 zext); ours reloads
+// utf16[src] after the lead byte's store (EarlyCSE can't look past it), and that single-use zext lets instcombine
+// move the and into i16, which blocks the narrowing. So the original's middle byte must not reload at that point.
+// Also unexplained: the original's retVal has no location at all (ours: constant 1, then 0 after the break), so it
+// may never be assigned; the loop line's 9:27 (the null test) and 9:30 (the load) put "&&" at column 27.
 int OS_ConvertUTF16toUTF8(unsigned short *utf16, unsigned char *utf8, int bufferLen)
 {
     bool retVal = true;

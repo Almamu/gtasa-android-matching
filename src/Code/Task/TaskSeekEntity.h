@@ -508,12 +508,15 @@ CTask *CTaskComplexSeekEntity<T>::CreateFirstSubTask(CPed *pPed)
     return pFirstSubTask;
 }
 
-// TODO: 2 bytes short: the AttachPedToEntity arguments get other registers (ours merges the 0.2f and weapon-type
-// stores into one strd; the original materialises 0.2f first and stores the weapon type before converting the
-// heading). The final m_pEntity test's `cmp #0; beq` comes from the m_pEntity == NULL branch's
-// `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away; its `this` dbg.value dangles into that test, as in
-// CreateNextSubTask's TIRED case); whether the m_bPlayTiredAnim branch's NULL is written the same way is unconfirmed
-// (same code either way).
+// Each branch of the boat test casts and checks its own pVehicleStandingOn (the DWARF's one copy is the else-if's,
+// line 574, two lines after its condition; the first branch's was tail-merged away). With a single `if
+// (pBoatStandingOn)` check after both branches, InstCombine's optimizeBitCastFromPhi gave the call's CEntity * its own
+// phi chain (the incoming loads have one use each), a second register in the call's block: one GPR fewer live across
+// the AttachPedToEntity argument stores, so the DAG scheduler put the heading's vcvt (VTOUIZS, which has unmodeled side
+// effects) before them and the four stores paired into two strd (2026-10-31 journal). The final m_pEntity test's
+// `cmp #0; beq` comes from the m_pEntity == NULL branch's `CreateSubTask(TASK_FINISHED, pPed)` (NULL, inlined away;
+// its `this` dbg.value dangles into that test, as in CreateNextSubTask's TIRED case); whether the m_bPlayTiredAnim
+// branch's NULL is written the same way is unconfirmed (same code either way).
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
 {
@@ -530,19 +533,23 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed)
                     (pPed->m_pGroundPhysical == pTargetPed->m_pGroundPhysical ||
                      pPed->m_pEntityStandingOn == pTargetPed->m_pGroundPhysical))
                 {
-                    pBoatStandingOn = (CVehicle *)pTargetPed->m_pGroundPhysical;
+                    CVehicle *pVehicleStandingOn = (CVehicle *)pTargetPed->m_pGroundPhysical;
+
+                    if (pVehicleStandingOn->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+                    {
+                        pBoatStandingOn = pVehicleStandingOn;
+                    }
                 }
                 else if (pTargetPed->m_pEntityStandingOn && pTargetPed->m_pEntityStandingOn->GetIsTypeVehicle() &&
                          (pPed->m_pGroundPhysical == pTargetPed->m_pEntityStandingOn ||
                           pPed->m_pEntityStandingOn == pTargetPed->m_pEntityStandingOn))
                 {
-                    pBoatStandingOn = (CVehicle *)pTargetPed->m_pEntityStandingOn;
-                }
-                if (pBoatStandingOn)
-                {
-                    CVehicle *pVehicleStandingOn = pBoatStandingOn;
-                    if (pVehicleStandingOn->GetBaseVehicleType() != VEHICLE_TYPE_BOAT)
-                        pBoatStandingOn = NULL;
+                    CVehicle *pVehicleStandingOn = (CVehicle *)pTargetPed->m_pEntityStandingOn;
+
+                    if (pVehicleStandingOn->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+                    {
+                        pBoatStandingOn = pVehicleStandingOn;
+                    }
                 }
             }
             if (pPed->m_pAttachToEntity && pBoatStandingOn == NULL)

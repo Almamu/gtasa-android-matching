@@ -1,24 +1,25 @@
-// Not matching yet (chunk #90): all 93 functions are drafted and 84 match. Not matching (9):
-//   AddInteriorLink (360/112): our search loops are rotated and fully unrolled; the original's stay unrotated
-//     (header tests FreeLink > 5, the latch tests the load). Built with -mllvm -rotation-max-header-size=0 the
-//     shape is close (108 bytes), so something kept LoopRotate from rotating it. The line table puts every
-//     instruction of line 6443 (the loop) at column 2, which no while/for spelling tried gives: a macro?
-//   DoPathSearch (1268/1272), FindNodeClosestToCoors (1178/1182), FindNextNodeWandering (968/972): registers
-//     and scheduling. In DoPathSearch the original keeps pDistance in r4 so the three early exits share one
-//     `*pDistance = 100000.0f` tail (ours rematerialises the argument load in each and duplicates the tail), and
-//     its `this` spill slot sits below StartCoors' where ours is above.
-//   GeneratePedCreationCoors (1436/1428): the close-range test's three compares are merged (orr) where the
-//     original branches on each, and its rand test is `and #2; cmp #1; bhi`.
+// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 89/94 (5 not matching):
+//   DoPathSearch (same size, 1272): registers. The original keeps pDistance in r4 (rematerialised after the first
+//     FindNodeClosestToCoors) so the two `*pDistance = 100000.0f` exits after an empty node share one tail, and
+//     spills `this` below StartCoors' x, y (one ldm loads all three for the second call); ours spills `this` above
+//     them and rematerialises pDistance per exit. The DWARF's locals and inlined calls now agree (pCandidateNode
+//     is set once, right after the IsRegionLoaded test; CurrentRoughDist is declared before CurrentHashValue).
+//   FindNextNodeWandering (968/972): registers and spills (ours has 8 more bytes of frame). The structure follows
+//     the line table (2414 `if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))` first, pResultNode->SetEmpty()
+//     after the Sin/Cos); the original's DiffX/DiffY lines have one GetCoors on 2447 and two on 2451 (vectorised).
 //   Find2NodesForCarCreation (812/852), RecordNodesClosestToCoors (288/300): RecordNodesClosestToCoors (inlined
 //     into Find2Nodes) has the original's shape but other spill slots and registers (the original spills
-//     SearchCoors' z, x, y to three separate slots and walks ClosestNodes with a post-incremented pointer); the
-//     line table says its second loop is `while (N < NoOfNodes)` (column 11) with an `if(` (column 6) and an else
-//     block, but five while/if/else spellings of it all compile to the same code as the for loop. In
-//     Find2Nodes the original keeps aNodes in memory where ours carries them in registers after unrolling.
-//   CountFloodFillGroups (366/390): the 0x80 select for the group colour isn't reproduced.
+//     SearchCoors' z, x, y to three separate slots and walks ClosestNodes with a post-incremented pointer and a
+//     count-down); the line table says its second loop is `while (N < NoOfNodes)` (column 11) with an `if(`
+//     (column 6) and an else block at depth 3 (4030 FindNodePointer(...)->AlreadyFound, 4031 the store, whose `=`
+//     is at column 32), but while/if/else spellings with return, break or `N = NoOfNodes` compile to the for
+//     loop's code; `NoOfNodes = N;` reaches 300 bytes but stops Find2Nodes inlining it. In Find2Nodes the original
+//     keeps aNodes in memory where ours carries them in registers after unrolling.
 //   AddDynamicLinkBetween2Nodes_For1Node (614/590): rewritten from the line table (ToIndex at the end, the
-//     test on pNode->IndexAdjacentNodes); the copy loop's induction variables and the spills differ. The DWARF
-//     lists only one inlined GetRegion and no GetIndex: pNode may index Node's members directly.
+//     test on pNode->IndexAdjacentNodes); the copy loop's induction variables and the spills differ: the original
+//     subtracts 12 from the FreeBlock search's incremented index once (`subs r1, #0xc` with the copy loop's line)
+//     and spills it as ToIndex, ours folds the -12 into each copy's address. The DWARF lists only one inlined
+//     GetRegion (6713) and no GetIndex: pNode may index Node's members directly; Region (6714) reads no inline.
 #include "pathfind.h"
 #include "Route.h"
 #include "../Core/Camera.h"
@@ -225,7 +226,7 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 {
     Int32 NumNodesToBeCleared;
     Int32 CandidateDist, Node;
-    Int32 CurrentRoughDist, CurrentHashValue, C;
+    Int32 CurrentHashValue, CurrentRoughDist, C;
     Int32 Neighbours, LanesGoingOurWay;
     Int32 dbgNodesProcessed;
     bool bStartNodeFound, bDontConsiderThisNeighbour;
@@ -322,6 +323,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 
                 if (IsRegionLoaded(CandidateNode))
                 {
+                    pCandidateNode = FindNodePointer(CandidateNode);
+
                     bDontConsiderThisNeighbour = false;
 
                     if (bDontGoAgainstTraffic == true)
@@ -345,10 +348,8 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                     }
 
                     if (!(CandidateNode == NodeToAvoid) && !bDontConsiderThisNeighbour &&
-                        (FindNodePointer(CandidateNode)->WaterNode == pCurrNode->WaterNode || bAmphibiousVehicle))
+                        (pCandidateNode->WaterNode == pCurrNode->WaterNode || bAmphibiousVehicle))
                     {
-                        pCandidateNode = FindNodePointer(CandidateNode);
-
                         CandidateDist = pCurrNode->DistanceToTarget + pAdjacentNodesDist[iRegionIndex][iNeighbourIndex];
 
                         if (CandidateDist < pCandidateNode->DistanceToTarget)
@@ -493,8 +494,10 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType)
     {
         CurrentColour++;
 
-        pSearchNode = NULL;
-        for (Int32 SearchRegion = 0; SearchRegion < 64 && !pSearchNode; SearchRegion++)
+        Int32 SearchRegion = 0;
+        Int32 SearchNode;
+
+        while (1)
         {
             switch (GraphType)
             {
@@ -508,21 +511,23 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType)
                 break;
             }
 
-            for (Int32 SearchNode = StartNode; SearchNode < EndNode; SearchNode++)
+            for (SearchNode = StartNode; SearchNode < EndNode; SearchNode++)
             {
-                if (pNodes[SearchRegion][SearchNode].Group == 0)
+                pSearchNode = &pNodes[SearchRegion][SearchNode];
+                if (pSearchNode->Group == 0)
                 {
-                    pSearchNode = &pNodes[SearchRegion][SearchNode];
-                    break;
+                    goto FoundNode;
                 }
             }
+            SearchRegion++;
+            if (SearchRegion >= 64)
+            {
+                return;
+            }
         }
-
-        if (!pSearchNode)
-            return;
-
-        pSearchNode->Group = CurrentColour;
+    FoundNode:
         pSearchNode->SetNext(NULL);
+        pSearchNode->Group = CurrentColour;
         pToDoList = pSearchNode;
 
         while (pToDoList)
@@ -539,6 +544,8 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType)
                 if (pCandidateNode->Group == 0)
                 {
                     pCandidateNode->Group = CurrentColour;
+                    if (pCandidateNode->Group == 0)
+                        pCandidateNode->Group = 128;
                     pCandidateNode->SetNext(pToDoList);
                     pToDoList = pCandidateNode;
                 }
@@ -607,13 +614,18 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
         StartNode = FindNodeClosestToCoors(CurrentCoors, GraphType, 999999.9f, false, false, false, false, false);
     }
 
-    if (!StartNode.IsEmpty() && IsRegionLoaded(StartNode))
+    if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))
+    {
+        pResultNode->SetEmpty();
+        StartNode.SetEmpty();
+    }
+    else
     {
         pStartNode = FindNodePointer(StartNode);
-        pResultNode->SetEmpty();
-
         DirX = CMaths::Sin(Direction * (PI / 4.0f));
         DirY = CMaths::Cos(Direction * (PI / 4.0f));
+
+        pResultNode->SetEmpty();
 
         HighestDotProd = -999999.0f;
 
@@ -675,11 +687,6 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
 
         *pCurrentNode = StartNode;
     }
-    else
-    {
-        pResultNode->SetEmpty();
-        StartNode.SetEmpty();
-    }
 
     if (pResultNode->IsEmpty())
     {
@@ -721,14 +728,12 @@ UInt8 CPathFind::GeneratePedCreationCoors(float CentreX, float CentreY, float Mi
     bool bOnScreen, FoundGround;
     Int32 Node1;
     CPathNode *pNode1, *pTargetNode;
-    Int32 DensityWeAreLookingFor;
-
-    Region = FindRegionForCoors(CentreX, CentreY);
-
-    DensityWeAreLookingFor = CGeneral::GetRandomNumberInRange(0, 15);
+    Int32 DensityWeAreLookingFor = CGeneral::GetRandomNumberInRange(0, 15);
 
     TestDist = MaxRad + 30.0f;
-    OuterRingDistSqr = TestDist * TestDist;
+    TestDistSqr = TestDist * TestDist;
+
+    Region = FindRegionForCoors(CentreX, CentreY);
 
     for (Tries = 0; Tries < 300; Tries++)
     {
@@ -740,7 +745,7 @@ UInt8 CPathFind::GeneratePedCreationCoors(float CentreX, float CentreY, float Mi
             DistNode1 = (pNode1->GetCoors().x - CentreX) * (pNode1->GetCoors().x - CentreX) +
                         (pNode1->GetCoors().y - CentreY) * (pNode1->GetCoors().y - CentreY);
 
-            if (DistNode1 < OuterRingDistSqr && DensityWeAreLookingFor < pNode1->Density)
+            if (DistNode1 < TestDistSqr && DensityWeAreLookingFor < pNode1->Density)
             {
                 int32 adj = pNode1->NumberAdjNodes;
 
@@ -784,9 +789,9 @@ UInt8 CPathFind::GeneratePedCreationCoors(float CentreX, float CentreY, float Mi
                                         bOnScreen = TheCamera.IsSphereVisible(Coors, 2.0f);
                                     }
 
-                                    if ((Dist > MinRad && Dist < MaxRad * 2.0f && bOnScreen) ||
-                                        (Dist < MaxRadClose && Dist > MinRadClose && bOnScreen == false &&
-                                         (CGeneral::GetRandomNumber() & 2) < 2))
+                                    if ((bOnScreen && Dist > MinRad && Dist < MaxRad * 2.0f) ||
+                                        (!bOnScreen && Dist > MinRadClose && Dist < MaxRadClose &&
+                                         (CGeneral::GetRandomNumber() & 3) < 2))
                                     {
                                         *pFromNode = pNode1->Address;
                                         *pToNode = pTargetNode->Address;
@@ -1045,6 +1050,8 @@ CNodeAddress CPathFind::FindNodeClosestToCoors(CVector SearchCoors, UInt8 GraphT
     float ClosestDist = CutoffDist, DistToBorderOfRegion;
     UInt16 Region;
 
+    ClosestNode.SetEmpty();
+
     CenterRegionX = FindXRegionForCoors(SearchCoors.x);
     CenterRegionY = FindYRegionForCoors(SearchCoors.y);
     Region = CenterRegionX + CenterRegionY * 8;
@@ -1236,7 +1243,7 @@ void CPathFind::RecordNodesClosestToCoors(CVector SearchCoors, UInt8 GraphType, 
                                           CNodeAddress *ClosestNodes, float CutoffDist, bool bIgnoreSwitchedOff,
                                           bool bIgnoreBetweenLevels, bool bWaterNode, bool bIgnoreInteriors)
 {
-    Int32 N, Region, StartNode, EndNode, Node;
+    Int32 Region, StartNode, EndNode, Node;
     CNodeAddress NodeFound;
 
     for (Region = 0; Region < 72; Region++)
@@ -1262,7 +1269,7 @@ void CPathFind::RecordNodesClosestToCoors(CVector SearchCoors, UInt8 GraphType, 
         }
     }
 
-    for (N = 0; N < NoOfNodes; N++)
+    for (Int32 N = 0; N < NoOfNodes; N++)
     {
         NodeFound = FindNodeClosestToCoors(SearchCoors, GraphType, CutoffDist, bIgnoreSwitchedOff, false, true,
                                            bWaterNode, bIgnoreInteriors);
@@ -2398,21 +2405,23 @@ CNodeAddress CPathFind::AddNodeToNewInterior(float X, float Y, float Z, bool bDo
 
 void CPathFind::AddInteriorLink(Int32 Node1, Int32 Node2)
 {
-    Int32 C;
+    Int32 FreeLink;
 
-    C = 0;
-    while (C < 6 && ConnectsToGiven[Node1][C] >= 0)
+    // The slot is tested before the bound (reading ConnectsToGiven[Node1][6] when all six are used): with the bound
+    // first, LoopRotate rotates and unrolls the loops where the original's stay unrotated.
+    FreeLink = 0;
+    while (ConnectsToGiven[Node1][FreeLink] >= 0 && FreeLink < 6)
     {
-        C++;
+        FreeLink++;
     }
-    ConnectsToGiven[Node1][C] = Node2;
+    ConnectsToGiven[Node1][FreeLink] = Node2;
 
-    C = 0;
-    while (C < 6 && ConnectsToGiven[Node2][C] >= 0)
+    FreeLink = 0;
+    while (ConnectsToGiven[Node2][FreeLink] >= 0 && FreeLink < 6)
     {
-        C++;
+        FreeLink++;
     }
-    ConnectsToGiven[Node2][C] = Node1;
+    ConnectsToGiven[Node2][FreeLink] = Node1;
 }
 
 void CPathFind::AddInteriorLinkToExternalNode(Int32 Node, CNodeAddress ExternalNode)

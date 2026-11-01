@@ -9,7 +9,8 @@
 //   Traced with -mllvm -opt-bisect-limit=N: Reassociate always relinks the mul (canonicalizeOperands swaps it, the
 //   rewrite swaps it back), LoopRotate's SSAUpdater reverses the whole list, and removing the latch's merge phi
 //   relinks the add. Tried without a change: every TopBox operand order, parenthesisation and cast, the latch
-//   duplicated before a continue, == operand orders, a default in the outer switch, for/while forms.
+//   duplicated before a continue, == operand orders, a default in the outer switch, for/while forms, the
+//   NewLineSize switch's case order (the DWARF puts default before case 1; no code change).
 //   The FET_EIG test is a stand-in: the original's -2 path reaches it and the rest of the != -1 branch skips it;
 //   the (== -1 || == -2) condition gives that CFG, as does ending the else branch with the latch and a continue
 //   followed by a plain if (OptionProcessing == ListSelection), which fits the line table's column better.
@@ -759,11 +760,13 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
         else
             NewLineSize = 11;
         break;
-    case 1:
-        NewLineSize = 13;
-        break;
+    // default before case 1: the DWARF's NewLineSize is DW_AT_const_value 13, the one constant dbg.value left;
+    // SimplifyCFG drops the dbg.value of whichever empty case block comes first (0 is left with case 1 first)
     default:
         NewLineSize = 0;
+        break;
+    case 1:
+        NewLineSize = 13;
         break;
     }
 
