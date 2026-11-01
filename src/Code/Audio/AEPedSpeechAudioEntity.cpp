@@ -801,14 +801,14 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
             {
                 if (pMember->GetPedType() == PEDTYPE_GANG2)
                     bGangBanging = true;
-                // FAKEMATCH (#533): each voice paired with the ped type, in this order (found by trying them); written as
-                // (37 || 32 || 26) && type == 3 the loop is cheap enough that clang fully unrolls it
-                else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 26 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
-                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
-                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3))
+                // FAKEMATCH (#533): a single conditional expression preserves the loop and the original's
+                // one-line test shape, but the operator and voice ordering remain unconfirmed.
+                else if (pMember->m_PedSpeechAudioEntity.m_VoiceID == 26
+                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
+                         : pMember->m_PedSpeechAudioEntity.m_VoiceID == 37
+                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
+                             : pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
+                                   pMember->m_PedSpeechAudioEntity.m_PedType == 3)
                     bGangBanging = true;
             }
         }
