@@ -1,17 +1,16 @@
-// Waiting in wip/: all 127 functions drafted, in source order; 98 match funcdiff (`make report` counts them). The
+// Waiting in wip/: all 127 functions drafted, in source order; 106 match funcdiff (`make report` counts them). The
 // unit can only move to src/ once every function has the original's size: tail calls and calls inside this unit
-// are resolved by the assembler, so their bytes depend on the whole layout. Several functions differ only in those
-// encodings (LoadInitialPeds, LoadInitialWeapons, LoadZoneVehicle, LoadSceneCollision, FlushRequestList,
-// RequestSpecialChar, RequestBigBuildings, MakeSpaceFor, GetDiscInDrive, SetModelIsDeletable, StreamCopModels,
+// are resolved by the assembler, so their bytes depend on the whole layout. Many functions differ only in those
+// encodings (LoadInitialPeds, LoadInitialWeapons, LoadZoneVehicle, FlushRequestList, RequestSpecialChar,
+// RequestBigBuildings, MakeSpaceFor, GetDiscInDrive, SetModelIsDeletable, StreamCopModels,
 // PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene...). Left:
-// - Size differences: RemoveModel (one callee-saved register fewer: the original keeps pModelInfo in r9 and
-//   index * 5 in r5; same logic and line depths), GetNextFileOnCd, RequestModelStream (4 bytes long),
-//   ConvertBufferToObject (the original places the COL/IPL/... branches right after the anim-block test; its
-//   line table spans 1608-2023, so much of the source is commented out), StreamZoneModels and
-//   StreamZoneModels_Gangs (first drafts; _Gangs vectorises its car-group search in the original),
-//   DeleteLeastUsedEntityRwObject (8 bytes: two more stack slots; the original reloads FadeDistMult's address
-//   from the stack in the loop and computes the fade distance as (lodDist + m) + (m + 10) with one multiply,
-//   columns 20/22/37/38 at line 4239, which suggests macros).
+// - Size differences, all register allocation as far as the line table and DWARF show:
+//   - RequestModelStream (8 bytes short): totalSize and the 0xffff constant swap roles; the original computes
+//     `totalSize + size` into a new register before the currentLoading/bufferOffset stores (lines 2742-2749 are one
+//     tab deeper than the loop body: some block the draft doesn't have, unknown which).
+//   - StreamZoneModels (36 bytes short) and StreamZoneModels_Gangs (8 bytes short): everything outside the gang
+//     loops is identical; in the gang loops the original spills one more register (the translation-array pointer)
+//     and the AddToList inlined from SetModelIsDeletable keeps both products live.
 // - Same size: ProcessLoadingChannel (the error branch stores `error` before `status` in the original, but the line
 //   table has the status store first, and writing it first lets the IDLE/ERROR stores merge),
 //   RequestSpecialModel (PoolIndex and the slot offset swap registers in the ped loop), AddEntity (and #7/cmp #3
@@ -843,7 +842,7 @@ void CStreaming::RemoveModel(int32 index)
                     }
                 }
             }
-            else if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
+            if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
                 RemoveCarModel(index);
         }
         else if (index < RESOURCE_ID_COL)
@@ -950,58 +949,56 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         modelNightBoost = index == 16757 || index == 17003 || index == 17198;
         modelForceColorAlpha = index == 13675;
 
-        if (animBlockIndex != -1)
+        if (animBlockIndex == -1 || CAnimManager::GetAnimationBlock(animBlockIndex)->m_loaded)
         {
-            if (!CAnimManager::GetAnimationBlock(animBlockIndex)->m_loaded)
+            if (animBlockIndex != -1)
+                CAnimManager::AddAnimBlockRef(animBlockIndex);
+
+            CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary(), GetModelCDName(index));
+
+            if (pModelInfo->GetRwModelType() == rpATOMIC)
+            {
+                RtDict *pUVDict = NULL;
+                RwChunkHeaderInfo chunkHeader;
+
+                RwStreamReadChunkHeaderInfo(pStream, &chunkHeader);
+                if (chunkHeader.type == rwID_UVANIMDICT)
+                {
+                    pUVDict = RtDictSchemaStreamReadDict(&_rpUVAnimDictSchema, pStream);
+                    RtDictSchemaSetCurrentDict(&_rpUVAnimDictSchema, pUVDict);
+                }
+                RwStreamClose(pStream, &memInfo);
+                RwStream *pStream =
+                    _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
+                rt = CFileLoader::LoadAtomicFile(pStream, index);
+                if (pUVDict)
+                    RtDictDestroy(pUVDict);
+            }
+            else
+            {
+                if (pModelInfo->GetModelType() == MI_TYPE_PED)
+                {
+                }
+                rt = CFileLoader::LoadClumpFile(pStream, index);
+            }
+
+            if (ms_aInfoForModel[index].GetStatus() != STREAMING_BIGFILE)
+            {
+                if (animBlockIndex != -1)
+                    CAnimManager::RemoveAnimBlockRefWithoutDelete(animBlockIndex);
+                if (rt == true && pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
+                    AddToLoadedVehiclesList(index);
+            }
+
+            if (!rt)
             {
                 RemoveModel(index);
                 RequestModel(index, pHasLoaded->GetFlags());
                 RwStreamClose(pStream, &memInfo);
                 return false;
             }
-            CAnimManager::AddAnimBlockRef(animBlockIndex);
-        }
-
-        CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary(), GetModelCDName(index));
-
-        if (pModelInfo->GetRwModelType() == rpATOMIC)
-        {
-            RtDict *pUVDict = NULL;
-            RwChunkHeaderInfo chunkHeader;
-
-            RwStreamReadChunkHeaderInfo(pStream, &chunkHeader);
-            if (chunkHeader.type == rwID_UVANIMDICT)
-            {
-                pUVDict = RtDictSchemaStreamReadDict(&_rpUVAnimDictSchema, pStream);
-                RtDictSchemaSetCurrentDict(&_rpUVAnimDictSchema, pUVDict);
-            }
-            else
-            {
-                RwStreamClose(pStream, &memInfo);
-                RwStream *pStream =
-                    _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
-            }
-            rt = CFileLoader::LoadAtomicFile(pStream, index);
-            if (pUVDict)
-                RtDictDestroy(pUVDict);
         }
         else
-        {
-            if (pModelInfo->GetModelType() == MI_TYPE_PED)
-            {
-            }
-            rt = CFileLoader::LoadClumpFile(pStream, index);
-        }
-
-        if (ms_aInfoForModel[index].GetStatus() != STREAMING_BIGFILE)
-        {
-            if (animBlockIndex != -1)
-                CAnimManager::RemoveAnimBlockRefWithoutDelete(animBlockIndex);
-            if (rt == true && pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
-                AddToLoadedVehiclesList(index);
-        }
-
-        if (!rt)
         {
             RemoveModel(index);
             RequestModel(index, pHasLoaded->GetFlags());
@@ -1271,13 +1268,13 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
                 continue;
         }
 
-        posn = pRequest->GetCdPosn();
+        posn = ms_aInfoForModel[index].GetCdPosn();
         if (posn < firstPosnOnCd)
         {
             firstPosnOnCd = posn;
             firstOnCdIndex = index;
         }
-        if (posn >= cdPosn && posn < nextPosnOnCd)
+        if (posn < nextPosnOnCd && posn >= cdPosn)
         {
             nextPosnOnCd = posn;
             nextOnCdIndex = index;
@@ -1380,14 +1377,14 @@ void CStreaming::RequestModelStream(int32 ch)
     if (index == -1)
         return;
 
-    while (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR &&
-           !ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED |
+    while (!ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED |
                                               STREAMING_KEEP_IN_MEMORY) &&
+           index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR &&
            !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP))
     {
         RemoveModel(index);
-        ms_aInfoForModel[index].GetCdPosnAndSize(posn, size);
-        index = GetNextFileOnCd(posn + size, true);
+        ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
+        index = GetNextFileOnCd(startPosn + size, true);
         if (index == -1)
             return;
     }
@@ -1402,15 +1399,14 @@ void CStreaming::RequestModelStream(int32 ch)
     }
 
     totalSize = 0;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < 16 && index != -1; i++)
     {
-        pToLoad = &ms_aInfoForModel[index];
-        if (pToLoad->GetStatus() != STREAMING_INCHANNEL)
+        if (ms_aInfoForModel[index].GetStatus() != STREAMING_INCHANNEL)
             break;
 
-        pToLoad->GetCdPosnAndSize(posn, size);
+        ms_aInfoForModel[index].GetCdPosnAndSize(posn, size);
 
-        if (ms_numPriorityRequests != 0 && !pToLoad->IsFlagSet(STREAMING_PRIORITY_REQUEST))
+        if (ms_numPriorityRequests != 0 && !ms_aInfoForModel[index].IsFlagSet(STREAMING_PRIORITY_REQUEST))
             break;
 
         if (index < RESOURCE_ID_TXD)
@@ -1442,7 +1438,7 @@ void CStreaming::RequestModelStream(int32 ch)
 
         totalSize += size;
 
-        if (i > 0 && totalSize > ms_streamingBufferSize)
+        if (totalSize > ms_streamingBufferSize && i > 0)
             break;
 
         if (index < RESOURCE_ID_TXD)
@@ -1458,21 +1454,16 @@ void CStreaming::RequestModelStream(int32 ch)
                 bIsLoadingLargeFile = true;
         }
 
-        pToLoad->SetStatus(STREAMING_READING);
-        pToLoad->RemoveFromList();
+        ms_aInfoForModel[index].SetStatus(STREAMING_READING);
+        ms_aInfoForModel[index].RemoveFromList();
         ms_numModelsRequested--;
-        if (pToLoad->IsFlagSet(STREAMING_PRIORITY_REQUEST))
+        if (ms_aInfoForModel[index].IsFlagSet(STREAMING_PRIORITY_REQUEST))
         {
-            pToLoad->ClearFlag(STREAMING_PRIORITY_REQUEST);
+            ms_aInfoForModel[index].ClearFlag(STREAMING_PRIORITY_REQUEST);
             ms_numPriorityRequests--;
         }
 
-        index = pToLoad->GetNextModelOnCd();
-        if (index == -1)
-        {
-            i++;
-            break;
-        }
+        index = ms_aInfoForModel[index].GetNextModelOnCd();
     }
 
     for (; i < 16; i++)
@@ -2128,11 +2119,11 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly, uint32 ignoreF
             distV = pLod->GetPosition();
             distV -= TheCamera.GetPosition();
 
+            float dist = distV.Magnitude();
+
             pLod = pEntity;
             while (pLod->m_pLod)
                 pLod = pLod->m_pLod;
-
-            float dist = distV.Magnitude();
 
             if (bLoadingScene || (bVisibleOnly && !pLod->GetIsOnScreen()) || !pEntity->IsInCurrentArea() ||
                 dist > lodDist + 22.0f * GetFadeDistMult() + (22.0f * GetFadeDistMult() + 10.0f) ||
@@ -2140,8 +2131,8 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly, uint32 ignoreF
             {
                 if (ms_aInfoForModel[index].InList() && !ms_aInfoForModel[index].IsFlagSet(ignoreFlags))
                 {
-                    if (pPlayerPed == NULL || !pPlayerPed->m_nPedFlags.bInVehicle ||
-                        pPlayerPed->m_pMyVehicle != pEntity)
+                    if (pPlayerPed == NULL || pPlayerPed->m_nPedFlags.bInVehicle ||
+                        pPlayerPed->m_pEntityStandingOn != pEntity)
                     {
                         pEntity->DeleteRwObject();
                         if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
@@ -2833,8 +2824,8 @@ void CStreaming::StreamZoneModels(const CVector &posn)
             {
                 SetModelIsDeletable(ms_pedsLoaded[i]);
                 SetModelTxdIsDeletable(ms_pedsLoaded[i]);
+                ms_pedsLoaded[i] = -1;
             }
-            ms_pedsLoaded[i] = -1;
         }
 
         ms_currentZoneType = CPopCycle::m_pCurrZoneInfo->ZonePopulationType;
@@ -2864,7 +2855,8 @@ void CStreaming::StreamZoneModels(const CVector &posn)
         IndexToBeRemoved = -1;
         for (i = 0; i < 8; i++)
         {
-            if (ms_pedsLoaded[i] == -1 || CModelInfo::GetModelInfo(ms_pedsLoaded[i])->GetNumRefs() == 0)
+            index = ms_pedsLoaded[i];
+            if (index == -1 || CModelInfo::GetModelInfo(index)->GetNumRefs() == 0)
             {
                 IndexToBeRemoved = i;
                 break;
@@ -2873,23 +2865,26 @@ void CStreaming::StreamZoneModels(const CVector &posn)
 
         if (IndexToBeRemoved != -1)
         {
-            index = CPopCycle::PickPedMIToStreamInForCurrentZone();
-            if (index != ms_pedsLoaded[IndexToBeRemoved] && index >= 0)
+            index2 = CPopCycle::PickPedMIToStreamInForCurrentZone();
+            if (index2 != index && index2 >= 0)
             {
-                RequestModel(index, STREAMING_GAME_REQUIRED | STREAMING_KEEP_IN_MEMORY);
-                ms_aInfoForModel[index].ClearFlag(STREAMING_GAME_REQUIRED);
+                RequestModel(index2, STREAMING_GAME_REQUIRED | STREAMING_KEEP_IN_MEMORY);
+                ms_aInfoForModel[index2].ClearFlag(STREAMING_GAME_REQUIRED);
                 if (ms_numPedsLoaded == 8)
                 {
-                    SetModelIsDeletable(ms_pedsLoaded[IndexToBeRemoved]);
-                    SetModelTxdIsDeletable(ms_pedsLoaded[IndexToBeRemoved]);
+                    SetModelIsDeletable(index);
+                    SetModelTxdIsDeletable(index);
                     ms_pedsLoaded[IndexToBeRemoved] = -1;
                 }
                 else
+                {
                     ms_numPedsLoaded++;
+                }
 
-                for (index2 = 0; ms_pedsLoaded[index2] >= 0; index2++)
-                    ;
-                ms_pedsLoaded[index2] = index;
+                i = 0;
+                while (ms_pedsLoaded[i] >= 0)
+                    i++;
+                ms_pedsLoaded[i] = index2;
                 timeBeforeNextLoad = 300;
             }
         }
@@ -2917,14 +2912,14 @@ void CStreaming::StreamZoneModels(const CVector &posn)
 
                 for (Int32 Index = 0; Index < NumPedsInGroup; Index++)
                 {
-                    if ((Index == OldInMemory1 || Index == OldInMemory2) && Index != NewInMemory1 &&
-                        Index != NewInMemory2)
+                    if ((Index == OldInMemory1 || Index == OldInMemory2) &&
+                        !(Index == NewInMemory1 || Index == NewInMemory2))
                     {
                         SetModelIsDeletable(CPopulation::GetPedGroupPed(i + 18, Index, 0));
                         SetModelTxdIsDeletable(CPopulation::GetPedGroupPed(i + 18, Index, 0));
                     }
-                    if ((Index == NewInMemory1 || Index == NewInMemory2) && Index != OldInMemory1 &&
-                        Index != OldInMemory2)
+                    if ((Index == NewInMemory1 || Index == NewInMemory2) &&
+                        !(Index == OldInMemory1 || Index == OldInMemory2))
                         RequestModel(CPopulation::GetPedGroupPed(i + 18, Index, 0), STREAMING_GAME_REQUIRED);
                 }
             }
@@ -2972,6 +2967,7 @@ void CStreaming::StreamZoneModels_Gangs(const CVector &posn)
                 RequestModel(CPopulation::GetPedGroupPed(
                                  i + 18, (CurrentGangMemberToLoad + 1) % CPopulation::GetNumPedsInGroup(i + 18, 0), 0),
                              STREAMING_KEEP_IN_MEMORY);
+                ms_loadedGangs |= mask;
             }
             else if (!(requiredGangs & mask) && (ms_loadedGangs & mask))
             {
@@ -2980,17 +2976,20 @@ void CStreaming::StreamZoneModels_Gangs(const CVector &posn)
                     SetModelIsDeletable(CPopulation::GetPedGroupPed(i + 18, C, 0));
                     SetModelTxdIsDeletable(CPopulation::GetPedGroupPed(i + 18, C, 0));
                 }
+                ms_loadedGangs &= ~mask;
             }
 
-            if ((requiredGangCars & mask) && CPopulation::m_LoadedGangCars[i].CountMembers() == 0)
+            if (CPopulation::m_LoadedGangCars[i].CountMembers() > 0)
+                continue;
+
+            if ((requiredGangCars & mask) && !(ms_loadedGangCars & mask))
             {
                 Int32 RandomIndex = CGeneral::GetRandomNumber() % CPopulation::GetNumCarsInGroup(i + 18);
                 Int32 MI = CPopulation::GetCarGroupCar(i + 18, RandomIndex);
                 if (!HasModelLoaded(MI))
                     RequestModel(MI, STREAMING_KEEP_IN_MEMORY);
             }
-
-            if (!(requiredGangCars & mask) && (ms_loadedGangCars & mask))
+            else if (!(requiredGangCars & mask) && (ms_loadedGangCars & mask))
             {
                 CLoadedCarGroup TempList = CPopulation::m_LoadedGangCars[i];
                 for (Int32 C = 0; C < TempList.CountMembers(); C++)
@@ -3026,7 +3025,6 @@ void CStreaming::StreamZoneModels_Gangs(const CVector &posn)
             }
         }
 
-        ms_loadedGangs = requiredGangs;
         ms_loadedGangCars = requiredGangCars;
     }
 }
