@@ -292,19 +292,19 @@ public:
     bool ControlGun(CPed *pPed, CEntity *pTargetEntity, int8 nCommand);
     bool PlayerPassiveControlGun();
     bool ControlGunMove(CVector2D *pMoveVec);
-    void SetBurstLength(int16 nBurstLength);
+    void SetBurstLength(int16 nBurstLength) { m_nBurstLength = nBurstLength; }
     virtual bool SetPedPosition(CPed *pPed);  // vtable 10
     CEntity *GetTargetEntity() const;
     CWeaponInfo *GetWeaponInfo() { return m_pWeaponInfo; }
     int8 GetCurrentCommand() const { return m_nLastCommand; }
-    bool GetDoneFiring() const;
+    bool GetDoneFiring() const { return m_bFiredGun && m_nLastCommand != 2 && m_nLastCommand != 3; }
     bool GetIsFiring() const { return m_nLastCommand == 2 || m_nLastCommand == 3; }
     bool GetIsAiming() const;
     // the body is from its inlined copies (CPlayerPed::ProcessWeaponSwitch); command 4 has no name in the DWARF
     bool GetIsReloading() const { return m_nLastCommand == 4 && m_pAnim; }
-    bool GetIsFinished() const;
+    bool GetIsFinished() const { return m_bIsFinished; }
     bool GetSkipAim() const { return m_bSkipAim; }
-    bool IsLineOfSightBlocked();
+    bool IsLineOfSightBlocked() { return m_bBlockedLOS; }
     void SetLineOfSightBlocked(bool);
     void StartCountDown(uint8 nNumIdleFrames, bool bMax);
     void ClearAnim(CPed *pPed);
@@ -491,7 +491,7 @@ public:
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     void SetAimImmediate(const bool b) { m_bAimImmediate = b; }
     int8 GetFiringTask();
-    bool IsLineOfSightBlocked();
+    bool IsLineOfSightBlocked() { return m_bBlockedLOS; }
     void ChangeFiringTask(int8 nFiringTask, CEntity *pTargetEntity, CVector *pTargetPos, CVector *pMoveTarget);
     virtual void Serialize()  // vtable 8
     {
