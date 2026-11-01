@@ -10,3 +10,9 @@ don't match.
 clang merges two cheap float compares into an `or` and splits it again, cheapest first. `CCam::Process`'s player
 smoothing (the `operator-`/`MagnitudeSqr` records on line 629, `GetTimeStep` and the other calls on 630) went from 0.849
 to 0.936 with the distance written first.
+
+The same holds for integer tests: `CPedIntelligence::IsFriendlyWith` tests the respect bitmask (`tst`) before the
+ped-type compare, but line 4864's columns (`m_pPed` at 11, the `||`s at 56 and 88, the last `&` at 106) give
+`return ((m_pPed->GetPedType() == otherPed.GetPedType()) || (nBitFieldRespect & pedflag) || (nBitFieldLike & pedflag));`,
+and only that order shares the `return true` block (86 bytes against 88; `AreFriends`, which inlines it twice, matches
+with it).

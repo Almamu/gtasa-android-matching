@@ -1,10 +1,11 @@
-// Not matching yet: 325 of the 337 functions match (`make compile`, then `make report`). Every function of the
+// Not matching yet: 405 of the 418 functions match (`make compile`, then `make report`). Every function of the
 // .cpp itself matches (122, in source order, with the statics and data as in the original), and so do the
 // task headers' CreateTask bodies and inline virtuals this unit emits as COMDATs, and the 6 copies of
-// CTaskComplexSeekEntity<T>::CreateNextSubTask (src/Code/Task/TaskSeekEntity.h). Left: the 6 copies of ::ControlSubTask,
-// same size, whose AttachPedToEntity argument stores pair differently (ours merges the 0.2f and weapon-type stores
-// into one strd; the template's TODO). Their COMDAT copies from this unit win the link, so the unit moves to src/ only
-// once they match. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in CPools::SaveVehiclePool, and the
+// CTaskComplexSeekEntity<T>::CreateNextSubTask and ::ControlSubTask (src/Code/Task/TaskSeekEntity.h; their COMDAT
+// copies from this unit win the link). Left: 13 ::Serialize COMDAT copies (CTaskSimpleSay, CTaskSimpleCower, both
+// CTaskComplexSeekEntity ones, ...) inline AddDataFence, which this unit defines, where the original's call it; moved
+// to src/ (2026-10-31) the unit then links 0x50 bytes of .text longer and other units' Serialize copies differ in
+// `make`, so some of this unit's copies win the link. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in CPools::SaveVehiclePool, and the
 // unhandled first case label in CTask::CreateTask's switch.
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"
