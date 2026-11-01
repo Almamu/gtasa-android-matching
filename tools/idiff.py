@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Align our copy of a function with the original's instruction by instruction, and show where they differ.
 
-    python tools/idiff.py lib/armeabi-v7a/libGTASA.so our.o MANGLED... [-C 2] [--all] [-n]
+    python tools/idiff.py lib/armeabi-v7a/libGTASA.so our.o MANGLED... [-C 2] [--all] [-n] [-m [-l]]
 
 tools/funcdiff.py reports the first differing byte, which says little once a large function has drifted by an
 instruction or two. This aligns the two instruction streams (difflib) and prints only the regions that differ, with
@@ -10,12 +10,25 @@ instruction or two. This aligns the two instruction streams (difflib) and prints
 tools/anno.py's (call targets, GOT slots, constants). `--all` prints the whole aligned listing; `-n` only the
 summary line per function. A static initializer named after another file than the original's (a scratch copy
 compiled as foo_v2.cpp) is compared with the original object's, as in tools/funcdiff.py.
+
+`-m` (`--mnemonics`) aligns by mnemonic only: registers, immediates and offsets are ignored, narrow and wide
+encodings (`.n`/`.w`) and the flag-setting `s` of data-processing instructions (`movs`/`mov.w`, which follows from
+whether the registers are low) are folded, `nop`s (alignment padding) left out, and calls compare by callee. Where
+the two sides then still differ, one has instructions the other lacks: missing or extra code, not register
+allocation (Thumb-2 encodings make a register difference change the size, so a function bytes short can have every
+instruction). Each instruction is printed with its source line (`file:line` from each side's line table), and a
+table follows with the instructions only one side has per original source line: `+N` the original has N the draft
+lacks, `-N` the other way round (attributed to the original instruction aligned just before them). `-l` prints
+only that table. Register-dependent forms still differ: `cbz rN` (low registers, short forward branches) against
+`cmp rN, #0; beq`, and a spill or reload.
 """
 import argparse
+import bisect
 import difflib
 import os
 import re
 import sys
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import armdis  # noqa: E402
@@ -23,6 +36,9 @@ import elfmodel  # noqa: E402
 
 IMM = re.compile(r"#-?(0x[0-9a-f]+|\d+)")
 CONDS = ("eq", "ne", "cs", "hs", "cc", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le")
+# data-processing instructions whose 16-bit encodings set the flags (`movs r0, r1`) where a high register makes
+# them 32-bit and flagless (`mov.w r8, r1`, `mov r8, r1`)
+FLAGS = re.compile(r"^(mov|mvn|add|adc|sub|sbc|rsb|and|orr|orn|eor|bic|lsl|lsr|asr|ror|mul|neg)s$")
 
 
 def key(it):
@@ -41,46 +57,119 @@ def key(it):
     return f"{mn} {ops}"
 
 
-def fmt(it, note=True):
+def callee(note):
+    """A call's target as both sides name it: ours by its relocation's symbol, the original's through the PLT
+    or its symbol table (`name+0x4` when it lands inside one)."""
+    return re.sub(r"(@plt|\+0x[0-9a-f]+)$", "", note.split()[-1]) if note else "?"
+
+
+def mkey(it):
+    """The mnemonic only (`-m`): no operands, no `.n`/`.w`, no flag-setting `s`; calls by callee."""
+    if it.mnemonic in (".word", ".short"):
+        return ".data"
+    mn = it.mnemonic
+    if mn.endswith((".w", ".n")):
+        mn = mn[:-2]
+    if mn.startswith("blx") and it.op_str.startswith("#"):
+        mn = "bl" + mn[3:]
+    mn = FLAGS.sub(r"\1", mn)
+    if it.is_branch() and it.note:
+        return f"{mn} {callee(it.note)}"  # a call, or a tail call (a branch out of the function)
+    if mn == "addw" and ", pc," in it.op_str:
+        return "adr"
+    return mn
+
+
+def fmt(it, note=True, line=None):
     if it is None:
         return ""
     n = f"  {it.note}" if note and it.note and it.mnemonic != ".word" else ""
-    return f"{it.offset:5x}: {it.text}{n}"
+    where = f"{line(it):>22} " if line else ""
+    return f"{where}{it.offset:5x}: {it.text}{n}"
 
 
-def compare(name, ours, orig, context, everything, quiet):
-    a = [i for i in ours if i.mnemonic not in (".word", ".short")]
-    b = [i for i in orig if i.mnemonic not in (".word", ".short")]
-    sm = difflib.SequenceMatcher(None, [key(i) for i in a], [key(i) for i in b], autojunk=False)
+def liner(path, start, size, symbol=None):
+    """A function giving each item's source line (`file:line`, without the directories), from the line table."""
+    runs = sorted(armdis.line_map(path, start, size, symbol).items())
+    addrs = [a for a, _ in runs]
+
+    def line(it):
+        k = bisect.bisect_right(addrs, it.addr) - 1
+        return runs[k][1].rsplit("/", 1)[-1] if k >= 0 else "?"
+
+    return line
+
+
+def per_line(sm, a, b, line_a, line_b):
+    """{the original's line: [original-only count, ours-only count, {our lines}]} for the unaligned instructions.
+    Ours are attributed to the original instruction aligned just before them (the first one at the top)."""
+    out = {}
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            continue
+        for y in b[j1:j2]:
+            out.setdefault(line_b(y), [0, 0, Counter()])[0] += 1
+        if i2 > i1:
+            at = line_b(b[j1 - 1]) if j1 > 0 else line_b(b[0])
+            row = out.setdefault(at, [0, 0, Counter()])
+            row[1] += i2 - i1
+            row[2].update(line_a(x) for x in a[i1:i2])
+    return out
+
+
+def line_order(loc):
+    f, _, n = loc.rpartition(":")
+    return (f, int(n)) if n.isdigit() else (loc, 0)
+
+
+def compare(name, ours, orig, context, everything, quiet, mnem=None):
+    """`mnem`: (our line function, the original's) to align by mnemonic and print source lines; None for the
+    default alignment. `quiet`: 1 for only the summary, 2 (with `mnem`) for the summary and the per-line table."""
+    skip = (".word", ".short", "nop") if mnem else (".word", ".short")  # by mnemonic: alignment padding too
+    a = [i for i in ours if i.mnemonic not in skip]
+    b = [i for i in orig if i.mnemonic not in skip]
+    k = mkey if mnem else key
+    sm = difflib.SequenceMatcher(None, [k(i) for i in a], [k(i) for i in b], autojunk=False)
     same = sum(n for _, _, n in sm.get_matching_blocks())
     head = (f"== {name}: ours {len(a)} instructions ({sum(i.size for i in ours)} bytes), original {len(b)} "
             f"({sum(i.size for i in orig)} bytes); {same} aligned, ratio {sm.ratio():.3f}")
+    if mnem:
+        head += f"; by mnemonic: {len(b) - same} only in the original, {len(a) - same} only in ours"
     print(head)
-    if quiet:
+    if quiet == 1:
         return
-    w = 64
+    line_a, line_b = mnem or (None, None)
+    w = 64 + (23 if mnem else 0)
     ops = sm.get_opcodes()
-    for k, (tag, i1, i2, j1, j2) in enumerate(ops):
+    for n_op, (tag, i1, i2, j1, j2) in enumerate(ops if quiet != 2 else []):
         if tag == "equal":
             if everything:
                 for x, y in zip(a[i1:i2], b[j1:j2]):
-                    print(f"    {fmt(x):{w}} {fmt(y)}")
+                    print(f"    {fmt(x, line=line_a):{w}} {fmt(y, line=line_b)}")
                 continue
             n = i2 - i1
-            lead = min(context, n) if k > 0 else 0
-            trail = min(context, n - lead) if k + 1 < len(ops) else 0
+            lead = min(context, n) if n_op > 0 else 0
+            trail = min(context, n - lead) if n_op + 1 < len(ops) else 0
             for x, y in zip(a[i1:i1 + lead], b[j1:j1 + lead]):
-                print(f"    {fmt(x):{w}} {fmt(y)}")
+                print(f"    {fmt(x, line=line_a):{w}} {fmt(y, line=line_b)}")
             if n > lead + trail:
                 print(f"    ... {n - lead - trail} aligned")
             for x, y in zip(a[i2 - trail:i2], b[j2 - trail:j2]):
-                print(f"    {fmt(x):{w}} {fmt(y)}")
+                print(f"    {fmt(x, line=line_a):{w}} {fmt(y, line=line_b)}")
             continue
         mark = {"replace": "!", "delete": "<", "insert": ">"}[tag]
         for m in range(max(i2 - i1, j2 - j1)):
             x = a[i1 + m] if i1 + m < i2 else None
             y = b[j1 + m] if j1 + m < j2 else None
-            print(f"  {mark} {fmt(x):{w}} {fmt(y)}")
+            print(f"  {mark} {fmt(x, line=line_a):{w}} {fmt(y, line=line_b)}")
+    if mnem and same < max(len(a), len(b)):
+        rows = per_line(sm, a, b, line_a, line_b)
+        print("  by the original's line: +N only in the original, -N only in ours (our lines)")
+        for loc in sorted(rows, key=line_order):
+            orig_only, ours_only, where = rows[loc]
+            ls = ", ".join(loc_a + (f" x{c}" if c > 1 else "")
+                           for loc_a, c in sorted(where.items(), key=lambda r: line_order(r[0])))
+            print(f"    {loc:28} +{orig_only:<3} -{ours_only:<3}" + (f"  ({ls})" if ls else ""))
 
 
 def main():
@@ -91,14 +180,19 @@ def main():
     ap.add_argument("-C", "--context", type=int, default=2, help="aligned lines around each difference")
     ap.add_argument("--all", action="store_true", help="the whole aligned listing")
     ap.add_argument("-n", action="store_true", help="only the summary line")
+    ap.add_argument("-m", "--mnemonics", action="store_true",
+                    help="align by mnemonic only (registers and operands ignored), with source lines")
+    ap.add_argument("-l", "--lines", action="store_true", help="with -m: only the summary and the per-line table")
     args = ap.parse_args()
+    if args.lines and not args.mnemonics:
+        ap.error("-l needs -m")
     orig, obj = armdis.Original(args.binary), armdis.Object(args.obj)
     status = 0
     for name in args.names:
         try:
-            _, _, ours = obj.function(name)
+            ostart, osize, ours = obj.function(name)
             try:
-                _, _, theirs = orig.function(name)
+                start, size, theirs = orig.function(name)
             except KeyError:
                 if not name.startswith("_GLOBAL__sub_I_"):
                     raise
@@ -106,13 +200,16 @@ def main():
                 sinit = elfmodel.load(args.binary).static_initializer(names)
                 if sinit is None:
                     raise
-                _, _, theirs = orig.function(sinit)
+                start, size, theirs = orig.function(sinit)
                 name = f"{name} (as {sinit})"
         except KeyError as e:
             print(e.args[0])
             status = 1
             continue
-        compare(name, ours, theirs, args.context, args.all, args.n)
+        mnem = None
+        if args.mnemonics:
+            mnem = (liner(args.obj, ostart, osize, symbol=name.split()[0]), liner(args.binary, start, size))
+        compare(name, ours, theirs, args.context, args.all, 2 if args.lines else 1 if args.n else 0, mnem)
     return status
 
 

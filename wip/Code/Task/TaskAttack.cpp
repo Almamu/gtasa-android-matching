@@ -1,8 +1,9 @@
-// TaskAttack.cpp, first pass (chunk #165): most functions match; what's left:
-// - Not drafted: CTaskSimpleFight::ProcessPed, StartAnim, FightStrike, FightHitPed,
-//   FindTargetOnGround; CTaskSimpleUseGun::ProcessPed, AimGun; CTaskSimpleGunControl::ProcessPed;
-//   CTaskComplexKillPedOnFootArmed::CreateNextSubTask, ControlSubTask (it inlines ChangeFiringTask, ControlGunMove and CTaskSimpleDuck's
-//   PassiveControlDuck).
+// TaskAttack.cpp (chunk #165): most functions match; what's left:
+// - Not drafted: CTaskSimpleUseGun::ProcessPed, AimGun; CTaskSimpleGunControl::ProcessPed;
+//   CTaskComplexKillPedOnFootArmed::CreateNextSubTask, ControlSubTask (it inlines ChangeFiringTask, ControlGunMove and
+//   CTaskSimpleDuck's PassiveControlDuck).
+// - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
+//   the table into that function's literal pool (adr) and FightHitPed stops matching.
 // - ChooseAttackPlayer matches with marked target-scan/register workarounds; cleanup #1072 tracks its natural form.
 // - Drafted, not matching yet: each has a `// TODO:` or `// NONMATCHING:` line above it (mostly block layout and
 //   register allocation; DestroyCarMelee::CreateFirstSubTask only differs by the alignment padding before its
@@ -56,6 +57,11 @@
 #include "../Core/Crime.h"
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
 #include "../Core/Pad.h"
+#include "../Core/Haptics.h"
+#include "../FrontEnd/HID.h"
+#include "../Renderer/glass.h"
+#include "../Collision/Collision.h"
+#include "../ModelInfo/PedModelInfo.h"
 #include "TaskSecondary.h"
 #include "TaskGangs.h"
 #include "../ModelInfo/VehicleModelInfo.h"
@@ -72,6 +78,7 @@
 #include "../Control/gamelogic.h"
 
 // defined in this unit (.data); the merged draft must define these with the original values
+static const UInt32 AE_DOUBLE_HIT_DELAYS_MS[3] = {300, 400, 500};
 extern int CHAIN_COUNT_LIMIT;
 extern float FIGHT_CONTROL_TIME_TO_IDLE;
 extern float FIGHT_CONTROL_BLOCK_CHANCE;
@@ -159,6 +166,200 @@ bool CTaskSimpleFight::MakeAbortable(CPed *pPed, const int iPriority, const CEve
     return false;
 }
 
+// TODO: doesn't match yet (same size and shape; m_nComboSet and m_nLastCommand loaded at line 361 get r3/r0
+// instead of r0/r1, and the rotation carries through the block and attack paths)
+bool CTaskSimpleFight::ProcessPed(CPed *pPed)
+{
+    if (m_bIsFinished)
+    {
+        if (m_pIdleAnim)
+        {
+            m_pIdleAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+            if (m_pIdleAnim->GetBlendAmount() > 0.0f && m_pIdleAnim->GetBlendDelta() >= 0.0f)
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_IDLE,
+                                             8.0f);
+            m_pIdleAnim = NULL;
+        }
+        return true;
+    }
+
+    if (m_nComboSet == MCOMBO_IDLE || !m_bIsInControl)
+        m_nIdleCounter += CTimer::GetTimeElapsedInMilliseconds();
+    else
+        m_nIdleCounter = 0;
+
+    if (!m_bIsInControl &&
+        (m_nNextCommand < MCOMMAND_END_SLOW || (m_pAnim && m_pAnim->GetAnimId() == ANIM_STD_FIGHT_2IDLE)))
+        return false;
+
+    if (m_pIdleAnim == NULL && (m_nLastCommand == MCOMMAND_END_SLOW || m_nLastCommand == MCOMMAND_END_QUICK ||
+                                m_nLastCommand == MCOMMAND_END_RUNAWAY || m_nLastCommand == MCOMMAND_END_SPRINTAWAY))
+    {
+        m_bIsFinished = true;
+    }
+    else if (m_pIdleAnim == NULL && m_pAnim == NULL && (pPed->GetMoveState() < PEDMOVE_JOG || !pPed->IsPlayer()))
+    {
+        m_nComboSet = GetAvailableComboSet(pPed, MCOMMAND_IDLE);
+        m_pIdleAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+                                                   m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
+                                                   ANIM_MELEE_IDLE, 4.0f);
+        m_pIdleAnim->SetDeleteCallback(FinishMeleeAnimCB, this);
+        pPed->SetMoveState(PEDMOVE_STILL);
+        pPed->m_eMoveStateAnim = PEDMOVE_STILL;
+        m_nComboSet = MCOMBO_IDLE;
+        m_nLastCommand = MCOMMAND_IDLE;
+    }
+
+    if (m_nRequiredAnimGroup != ANIM_MELEE_UNARMED_1 && !m_bAnimsReferenced)
+        GetAvailableComboSet(pPed, -1);
+
+    if (m_pAnim)
+    {
+        if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(154);
+        if (pPed == FindPlayerPed(-1) && pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
+            CHaptics::StartContinuousEffect(2, 116);
+
+        if (m_nComboSet <= MCOMBO_END)
+        {
+            float SHUFFLE_SIDE_END_TIME = 0.4f;
+            if ((m_nLastCommand == MCOMMAND_SHUFFLE_LEFT || m_nLastCommand == MCOMMAND_SHUFFLE_RIGHT) &&
+                m_pAnim->GetCurrentTime() / m_pAnim->GetTotalTime() > SHUFFLE_SIDE_END_TIME &&
+                m_pAnim->GetBlendDelta() > -4.0f)
+                m_pAnim->SetBlendDelta(-4.0f);
+            else if (m_nLastCommand == MCOMMAND_MOVE_FWD)
+            {
+                if (m_nNextCommand == MCOMMAND_MOVE_FWD)
+                    m_nNextCommand = MCOMMAND_IDLE;
+                else if (m_pAnim->GetBlendDelta() > -4.0f)
+                    m_pAnim->SetBlendDelta(-4.0f);
+            }
+        }
+        else if (m_nLastCommand == MCOMMAND_BLOCK)
+        {
+            tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
+            if (m_nNextCommand == MCOMMAND_BLOCK && m_pAnim->IsFlagSet(ASSOC_RUNNING))
+            {
+                if ((m_pAnim->GetCurrentTime() < currentCombo.aBlockLoopStart &&
+                     m_pAnim->GetCurrentTime() + m_pAnim->GetTimeStep() >= currentCombo.aBlockLoopStart) ||
+                    (m_pAnim->GetCurrentTime() < currentCombo.aBlockLoopEnd &&
+                     m_pAnim->GetCurrentTime() + m_pAnim->GetTimeStep() >= currentCombo.aBlockLoopEnd))
+                {
+                    m_pAnim->ClearFlag(ASSOC_RUNNING);
+                    m_pAnim->SetCurrentTime(currentCombo.aBlockLoopStart);
+                }
+            }
+            else if (m_nNextCommand != MCOMMAND_BLOCK)
+            {
+                if (!m_pAnim->IsFlagSet(ASSOC_RUNNING))
+                {
+                    if (m_pAnim->GetBlendAmount() > 0.0f && m_pAnim->GetBlendDelta() >= 0.0f)
+                        m_pAnim->SetBlendDelta(-4.0f);
+                }
+
+                if (m_nNextCommand >= MCOMMAND_ATTACK_1)
+                {
+                    m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+                    m_pAnim = NULL;
+                }
+            }
+
+            if (m_nNextCommand == MCOMMAND_BLOCK)
+                m_nNextCommand = MCOMMAND_IDLE;
+        }
+        else if (m_pAnim->GetBlendAmount() > 0.9f && m_pAnim->GetBlendDelta() >= 0.0f)
+        {
+            tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
+            if (m_pAnim->GetCurrentTime() > currentCombo.aFireTime[m_nCurrentMove] &&
+                m_pAnim->GetCurrentTime() - m_pAnim->GetTimeStep() < currentCombo.aFireTime[m_nCurrentMove])
+            {
+                pPed->m_PedAudioEntity.AddAudioEvent(60, 0.0f, 1.0f, NULL, 0, currentCombo.aHitSound[m_nCurrentMove],
+                                                     0);
+                if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
+                    pPed->m_PedAudioEntity.AddAudioEvent(60, 0.0f, 1.0f, NULL, 0,
+                                                         currentCombo.aHitSound[m_nCurrentMove],
+                                                         AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
+
+                if (m_nNextCommand >= MCOMMAND_ATTACK_1 && m_nNextCommand <= MCOMMAND_ATTACK_4)
+                    m_nNextCommand = MCOMMAND_IDLE;
+
+                if (currentCombo.aHitLevel[m_nCurrentMove] != 7)
+                {
+                    CVector vec = pPed->GetMatrix() * m_aHitOffset[currentCombo.aHitLevel[m_nCurrentMove]];
+                    if (m_nCurrentMove == MATTACK_MOVING)
+                        vec += CTimer::GetTimeStep() * pPed->m_vecMoveSpeed;
+                    FightStrike(pPed, vec);
+                }
+            }
+            else if (m_pAnim->GetCurrentTime() >= currentCombo.aComboTime[m_nCurrentMove] &&
+                     m_nNextCommand >= MCOMMAND_ATTACK_1 && m_nNextCommand <= MCOMMAND_ATTACK_4)
+            {
+                if (m_nCurrentMove == MATTACK_1 || m_nCurrentMove == MATTACK_2)
+                {
+                    m_nComboSet = GetAvailableComboSet(pPed, m_nNextCommand);
+                    if (pPed->IsPlayer())
+                        StartAnim(pPed, ChooseAttackPlayer(pPed));
+                    else
+                        StartAnim(pPed, m_nCurrentMove + 1);
+                }
+                else if (m_nCurrentMove == MATTACK_GROUND)
+                {
+                    if (pPed->IsPlayer() && ChooseAttackPlayer(pPed) == MATTACK_GROUND)
+                        StartAnim(pPed, MATTACK_GROUND);
+                }
+                else if (m_nCurrentMove == MATTACK_MOVING)
+                {
+                    if (m_nNextCommand == MCOMMAND_ATTACK_2 && pPed->IsPlayer())
+                        m_pAnim->SetCurrentTime(currentCombo.aFireTime[m_nCurrentMove] - 0.01f);
+                    else
+                    {
+                        m_nComboSet = GetAvailableComboSet(pPed, m_nNextCommand);
+                        if (pPed->IsPlayer())
+                            StartAnim(pPed, ChooseAttackPlayer(pPed));
+                        else
+                            StartAnim(pPed, m_nCurrentMove + 1);
+                    }
+                }
+            }
+        }
+    }
+    else
+    {
+        if (pPed->IsPlayer() && m_nIdleCounter > m_nIdlePeriod && m_nNextCommand == MCOMMAND_IDLE &&
+            m_nComboSet == MCOMBO_IDLE)
+            m_nNextCommand = MCOMMAND_END_SLOW;
+
+        if ((m_nNextCommand != MCOMMAND_IDLE || m_nComboSet != MCOMBO_IDLE) && m_nLastCommand != MCOMMAND_END_RUNAWAY)
+        {
+            m_nComboSet = GetAvailableComboSet(pPed, m_nNextCommand);
+            if (pPed->IsPlayer())
+            {
+                if (m_nNextCommand >= MCOMMAND_MOVE_FWD && m_nNextCommand <= MCOMMAND_MOVE_RIGHT)
+                    SetPlayerMoveAnim((CPlayerPed *)pPed);
+                else
+                    StartAnim(pPed, ChooseAttackPlayer(pPed));
+            }
+            else
+                StartAnim(pPed, ChooseAttackAI(pPed));
+        }
+    }
+
+    if (m_pTargetEntity)
+    {
+        CVector vecDir = m_pTargetEntity->GetPosition() - pPed->GetPosition();
+        pPed->m_fDesiredHeading = CMaths::ATan2(-vecDir.x, vecDir.y);
+    }
+    else if (pPed->IsPlayer() && CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD &&
+             ((CPlayerPed *)pPed)->GetPadFromPlayer()->GetTarget(false) == true)
+    {
+        CVector vecCamFwd = TheCamera.Cams[0].Front;
+        pPed->m_fDesiredHeading = CMaths::ATan2(-vecCamFwd.x, vecCamFwd.y);
+    }
+
+    m_bIsInControl = false;
+    return false;
+}
+
 bool CTaskSimpleFight::ControlFight(CEntity *pTargetEntity, int8 nCommand)
 {
     m_bIsInControl = true;
@@ -239,6 +440,179 @@ float CTaskSimpleFight::GetStrikeDamage(CPed *pPed)
         }
     }
     return fStrikeDamage;
+}
+
+void CTaskSimpleFight::StartAnim(CPed *pPed, int nNewMove)
+{
+    if (nNewMove < 0)
+    {
+        m_nNextCommand = MCOMMAND_IDLE;
+        return;
+    }
+
+    if (m_pAnim)
+    {
+        m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+        m_pAnim = NULL;
+    }
+
+    switch (m_nNextCommand)
+    {
+    case MCOMMAND_ATTACK_1:
+    case MCOMMAND_ATTACK_2:
+    case MCOMMAND_ATTACK_3:
+    case MCOMMAND_ATTACK_4:
+        m_nCurrentMove = nNewMove;
+        m_nContinueStrike = 1;
+        m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+                                               m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
+                                               (AnimationId)(ANIM_MELEE_ATTACK_1 + m_nCurrentMove), 8.0f);
+        m_pAnim->SetFinishCallback(FinishMeleeAnimCB, this);
+        if (m_nCurrentMove == 3 && m_pAnim->GetCurrentTime() != 0.0f)
+            m_pAnim->SetCurrentTime(m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].aGroundLoopStart);
+        if (pPed->GetPlayerData())
+        {
+            m_pAnim->SetSpeed(CStats::GetFatAndMuscleModifier(STAT_MODIFIER_FIGHT_SPEED));
+            if (m_nCurrentMove <= 3)
+                pPed->SetMoveState(PEDMOVE_STILL);
+        }
+        break;
+    case MCOMMAND_IDLE:
+        m_nComboSet = MCOMBO_IDLE;
+        m_nCurrentMove = 0;
+        m_nContinueStrike = 0;
+        if (pPed->GetMoveState() < PEDMOVE_WALK || !pPed->IsPlayer())
+        {
+            m_nComboSet = GetAvailableComboSet(pPed, MCOMMAND_IDLE);
+            if (m_pIdleAnim == NULL)
+            {
+                m_pIdleAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+                                                           m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
+                                                           ANIM_MELEE_IDLE, 8.0f);
+                m_pIdleAnim->SetDeleteCallback(FinishMeleeAnimCB, this);
+            }
+            else if (m_pIdleAnim->GetBlendAmount() < 1.0f && m_pIdleAnim->GetBlendDelta() <= 0.0f)
+            {
+                m_pIdleAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+                                                           m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
+                                                           ANIM_MELEE_IDLE, 8.0f);
+            }
+            if (pPed->IsPlayer())
+            {
+                pPed->GetPlayerData()->m_vecFightMovement = CVector2D(0.0f, 0.0f);
+                SetPlayerMoveAnim((CPlayerPed *)pPed);
+            }
+            m_nComboSet = MCOMBO_IDLE;
+        }
+        else
+            m_bIsFinished = true;
+        break;
+    case MCOMMAND_MOVE_FWD:
+    case MCOMMAND_MOVE_LEFT:
+    case MCOMMAND_MOVE_BACK:
+    case MCOMMAND_MOVE_RIGHT:
+    case MCOMMAND_SHUFFLE_FWD:
+    case MCOMMAND_SHUFFLE_LEFT:
+    case MCOMMAND_SHUFFLE_BACK:
+    case MCOMMAND_SHUFFLE_RIGHT:
+        if (!pPed->IsPlayer())
+        {
+            m_nContinueStrike = 0;
+            m_nComboSet = MCOMBO_MOVE;
+            if (m_nNextCommand == MCOMMAND_SHUFFLE_FWD)
+            {
+                m_nCurrentMove = 0;
+                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                                       ANIM_STD_FIGHT_SHUFFLE_F, 8.0f);
+            }
+            else if (m_nNextCommand == MCOMMAND_SHUFFLE_BACK)
+            {
+                m_nCurrentMove = 2;
+                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                                       ANIM_STD_FIGHT_SHUFFLE_B, 8.0f);
+            }
+            else
+            {
+                if (m_nNextCommand == MCOMMAND_SHUFFLE_LEFT)
+                    m_nCurrentMove = 1;
+                else if (m_nNextCommand == MCOMMAND_SHUFFLE_RIGHT)
+                    m_nCurrentMove = 2;
+                else
+                    m_nCurrentMove = m_nNextCommand - MCOMMAND_MOVE_FWD;
+                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                                       (AnimationId)(ANIM_STD_MELEE_FWD + m_nCurrentMove), 8.0f);
+            }
+            if (m_nNextCommand == MCOMMAND_MOVE_FWD)
+            {
+                m_pAnim->SetDeleteCallback(FinishMeleeAnimCB, this);
+                m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+            }
+            else
+            {
+                m_pAnim->ClearFlag(ASSOC_REPEAT);
+                m_pAnim->ClearFlag(ASSOC_MOVEMENT);
+                m_pAnim->SetFlag(ASSOC_FADEOUTWHENDONE);
+                m_pAnim->SetFinishCallback(FinishMeleeAnimCB, this);
+            }
+        }
+        break;
+    case MCOMMAND_BLOCK:
+        m_nCurrentMove = 0;
+        m_nContinueStrike = 0;
+        if (!(m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags & 0x200))
+            m_nComboSet = MCOMBO_UNARMED_1;
+        m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+                                               m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nAnimGroup,
+                                               ANIM_MELEE_BLOCK, 8.0f);
+        m_pAnim->SetFinishCallback(FinishMeleeAnimCB, this);
+        break;
+    case MCOMMAND_END_SLOW:
+    case MCOMMAND_END_QUICK:
+    case MCOMMAND_END_RUNAWAY:
+    case MCOMMAND_END_SPRINTAWAY:
+    case MCOMMAND_END_DUCK:
+    {
+        int8 nStoredCommand = m_nNextCommand;
+        if (pPed->GetPlayerData())
+        {
+            pPed->GetPlayerData()->m_vecFightMovement = CVector2D(0.0f, 0.0f);
+            SetPlayerMoveAnim((CPlayerPed *)pPed);
+            if (nStoredCommand == MCOMMAND_END_SPRINTAWAY)
+                pPed->GetPlayerData()->m_moveBlendRatio = 2.0f;
+            else if (nStoredCommand == MCOMMAND_END_RUNAWAY)
+                pPed->GetPlayerData()->m_moveBlendRatio = 1.0f;
+        }
+        else
+        {
+            if (nStoredCommand == MCOMMAND_END_SPRINTAWAY)
+                pPed->SetMoveState(PEDMOVE_RUN);
+            else if (nStoredCommand == MCOMMAND_END_RUNAWAY)
+                pPed->SetMoveState(PEDMOVE_WALK);
+            else
+                pPed->SetMoveState(PEDMOVE_STILL);
+            pPed->m_eMoveStateAnim = pPed->GetMoveState();
+        }
+        if (nStoredCommand == MCOMMAND_END_SPRINTAWAY)
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_RUN, 8.0f);
+        else if (nStoredCommand == MCOMMAND_END_RUNAWAY)
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_WALK, 8.0f);
+        else if (nStoredCommand == MCOMMAND_END_QUICK)
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_IDLE, 4.0f);
+        else if (nStoredCommand == MCOMMAND_END_DUCK && pPed->m_nPedFlags.bIsDucking &&
+                 pPed->GetPedIntelligence()->GetTaskDuck(true))
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_WEAPON_CROUCH, 4.0f);
+        else
+            CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, pPed->m_motionAnimGroup, ANIM_STD_IDLE, 2.0f);
+        if (m_pIdleAnim)
+            m_pIdleAnim->ClearFlag(ASSOC_RUNNING);
+        else
+            m_bIsFinished = true;
+        m_nNextCommand = MCOMMAND_END_RUNAWAY;
+        break;
+    }
+    }
+    m_nLastCommand = m_nNextCommand;
+    m_nNextCommand = MCOMMAND_IDLE;
 }
 
 // TODO: doesn't match yet (block layout: the return-0 paths are placed differently)
@@ -384,6 +758,132 @@ void CTaskSimpleFight::SetPlayerMoveAnim(CPlayerPed *pPlayerPed)
     m_nNextCommand = MCOMMAND_IDLE;
 }
 
+CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPoint, CVector &vecDelta,
+                                    int16 nColPieceType)
+{
+    if (pHitPed->IsPlayer() &&
+        pHitPed->GetPedIntelligence()->GetTaskActive()->GetTaskType() == CTaskTypes::TASK_SIMPLE_GET_UP)
+        return NULL;
+
+    if (pHitPed->GetPedIntelligence()->GetTaskFighting() &&
+        pHitPed->GetPedIntelligence()->GetTaskFighting()->BeHitWhileBlocking(pHitPed, pPed, m_nComboSet,
+                                                                             m_nCurrentMove) == true)
+    {
+        tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
+        pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aAltHitSound[m_nCurrentMove], -9.0f, 1.0f, pHitPed, 0, 0, 0);
+        if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aAltHitSound[m_nCurrentMove], -9.0f, 1.0f, pHitPed, 0, 0,
+                                                 AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
+        return NULL;
+    }
+
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
+    int32 nStrikeDamage = GetStrikeDamage(pPed);
+    CVector vecStrikePos;
+    m_nContinueStrike = -1;
+
+    int nDirn = CPedGeometryAnalyser::ComputePedShotSide(*pHitPed, pPed->GetPosition());
+    bool bHitPed = CWeapon::GenerateDamageEvent(pHitPed, pPed, pPed->GetWeapon()->GetWeaponType(), nStrikeDamage,
+                                                (ePedPieceTypes)nColPieceType, nDirn);
+
+    if (pPed == FindPlayerPed(-1) && bHitPed)
+    {
+        int eWeaponType = FindPlayerPed(-1)->GetWeapon()->GetWeaponType();
+        switch (eWeaponType)
+        {
+        case WEAPONTYPE_UNARMED:
+            CHaptics::PlayEffect(2, 6);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 10:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+            CHaptics::PlayEffect(2, 9);
+            break;
+        }
+    }
+
+    if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
+        pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+
+    if (nDirn == 0)
+    {
+        if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
+        {
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0, 0);
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0,
+                                                 AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
+        }
+        else if (m_nComboSet == MCOMBO_UNARMED_4 && m_nCurrentMove == MATTACK_2)
+        {
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0,
+                                                 AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0,
+                                                 AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove] * 2.8f);
+        }
+        else
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0, 0);
+    }
+    else
+    {
+        pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aAltHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0, 0);
+        if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 && m_nCurrentMove <= MATTACK_3)
+            pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aAltHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitPed, 0, 0,
+                                                 AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
+    }
+
+    if (pPed->IsPlayer())
+        pPed->Say(89, 0, 1.0f, 0, 0, 0);
+
+    CEventSoundQuiet eventNoise(pPed, 55.0f, -1, CVector(0.0f, 0.0f, 0.0f));
+    GetEventGlobalGroup()->Add(eventNoise, false);
+
+    int32 bloodChance;
+    if (m_nComboSet == MCOMBO_BBALLBAT || m_nComboSet == MCOMBO_KNIFE || m_nComboSet == MCOMBO_GOLFCLUB ||
+        m_nComboSet == MCOMBO_SWORD || m_nComboSet == MCOMBO_CHAINSAW)
+        bloodChance = 100;
+    else if (m_nComboSet == MCOMBO_UNARMED_1 && m_nCurrentMove == MATTACK_MOVING)
+        bloodChance = -1;
+    else
+        bloodChance = 100.0f - pHitPed->GetHealth();
+
+    if (CGeneral::GetRandomNumberInRange(0, 100) < bloodChance)
+    {
+        CVector bloodPos = vecHitPoint;
+        CVector bloodDir = pPed->GetPosition() - pHitPed->GetPosition();
+        bloodDir.Normalise();
+        if (!pHitPed->IsAlive())
+        {
+            bloodDir.x = 0.0f;
+            bloodDir.y = 0.0f;
+            bloodDir.z = 2.0f;
+        }
+        int32 numBlood;
+        if (m_nComboSet >= MCOMBO_BBALLBAT && m_nComboSet <= MCOMBO_CHAINSAW)
+        {
+            numBlood = 16;
+            if (pHitPed->IsAlive())
+                bloodDir *= 1.5f;
+        }
+        else
+            numBlood = 8;
+        g_fx.AddBlood(bloodPos, bloodDir, numBlood, pHitPed->m_lightingFromCollision);
+    }
+
+    return bHitPed ? pHitPed : NULL;
+}
+
 void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHitPoint, CVector &vecDelta,
                                    int16 nColPieceType, UInt8 nColSurfaceType)
 {
@@ -469,6 +969,159 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
                                              nColSurfaceType, 0, 0);
     }
     g_fx.AddPunchImpact(vecHitPoint, vecNormal, 4);
+}
+
+// TODO: doesn't match yet (8 bytes long; the frame is 12 bytes larger, the loop's invariants are spilled in another
+// order and vecDelta/fSphereDist aren't kept in d10-d13 as in the original)
+uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
+{
+    CVector vecDelta;
+    CVector vecPed2HitPed, vecTemp;
+    float fTempDist;
+    uint8 nHit = false;
+    uint8 nColPieceType = 0;
+    uint8 nSwingMissed = true;
+    float fBoundCentreDist, fSphereDist;
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
+
+    CMatrix matTestPoint;
+
+    if (pPed == FindPlayerPed(-1) && pPed->GetWeapon()->GetWeaponType() != WEAPONTYPE_UNARMED)
+        CGlass::BreakGlassPhysically(vec, currentCombo.aRadius[m_nCurrentMove]);
+
+    CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CEntity **ppCloseCars = pPed->GetPedIntelligence()->GetNearbyVehicles();
+    CEntity *ppCloseObjects[16];
+    int16 nNumObj = 0;
+    CPed *pConnectWithPed = NULL;
+    if (pPed->IsPlayer())
+        CWorld::FindObjectsInRange(vec, 5.0f, true, &nNumObj, 16, ppCloseObjects, false, false, false, true, false);
+
+    FightSetUpCol(currentCombo.aRadius[m_nCurrentMove]);
+    CMatrix matTestStrike(pPed->GetMatrix());
+    matTestStrike.SetTranslateOnly(vec);
+
+    for (int i = 0; i < 2 * CEntityScanner::MAX_NUM_ENTITIES + nNumObj; i++)
+    {
+        CEntity *pCloseEntity;
+        CPed *pHitPed = NULL;
+        CVehicle *pHitCar = NULL;
+        CObject *pHitObj = NULL;
+        if (i < CEntityScanner::MAX_NUM_ENTITIES)
+        {
+            pCloseEntity = ppClosePeds[i];
+            pHitPed = (CPed *)pCloseEntity;
+        }
+        else if (i < 2 * CEntityScanner::MAX_NUM_ENTITIES)
+        {
+            pCloseEntity = ppCloseCars[i - CEntityScanner::MAX_NUM_ENTITIES];
+            pHitCar = (CVehicle *)pCloseEntity;
+        }
+        else
+        {
+            pCloseEntity = ppCloseObjects[i - 2 * CEntityScanner::MAX_NUM_ENTITIES];
+            pHitObj = (CObject *)pCloseEntity;
+        }
+
+        if (pCloseEntity == NULL)
+            continue;
+
+        fSphereDist = currentCombo.aRadius[m_nCurrentMove] + pCloseEntity->GetBoundRadius();
+        if (pHitPed && currentCombo.aHitLevel[m_nCurrentMove] > 3)
+            fSphereDist += currentCombo.aRadius[m_nCurrentMove] * 0.5f;
+
+        if ((pHitPed && (pHitPed->GetUsesCollision() || pHitPed->IsAlive() == false ||
+                         (pHitPed->m_nPedFlags.bInVehicle && pHitPed->m_pMyVehicle &&
+                          pHitPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE))) ||
+            (pHitCar && pHitCar->GetBaseVehicleType() == VEHICLE_TYPE_CAR) || (pHitObj && pHitObj->GetUsesCollision()))
+        {
+            if (pHitPed)
+                fTempDist = (pCloseEntity->GetBoundCentre() - vec).Magnitude2DSqr();
+            else
+                fTempDist = (pCloseEntity->GetBoundCentre() - vec).MagnitudeSqr();
+
+            if (fTempDist < fSphereDist * fSphereDist)
+            {
+                if (pHitPed)
+                {
+                    int nCountLoops = 0;
+                    CColModel *pColModel = ((CPedModelInfo *)CModelInfo::GetModelInfo(pHitPed->m_nModelIndex))
+                                               ->AnimatePedColModelSkinnedWorld((RpClump *)pHitPed->m_pRwObject);
+                    CCollisionData *pColData = pColModel->GetCollisionData();
+                    nHit = false;
+                    while (nCountLoops < 2)
+                    {
+                        for (int j = 0; j < pColData->m_nNoOfSpheres; j++)
+                        {
+                            vecDelta = pColData->m_pSphereArray[j].m_vecCentre - vec;
+                            fTempDist = vecDelta.MagnitudeSqr();
+                            fSphereDist = pColData->m_pSphereArray[j].m_fRadius + currentCombo.aRadius[m_nCurrentMove];
+                            fSphereDist *= fSphereDist;
+                            if (fTempDist < fSphereDist)
+                            {
+                                CPed *pTempPed = FightHitPed(pPed, pHitPed, vec, vecDelta, 3);
+                                if (pTempPed)
+                                    pConnectWithPed = pTempPed;
+                                nSwingMissed = false;
+                                nHit = true;
+                                break;
+                            }
+                        }
+                        if (!nHit && currentCombo.aHitLevel[m_nCurrentMove] > 3)
+                        {
+                            vec += pPed->GetMatrix().GetForward() * 1.5f * currentCombo.aRadius[m_nCurrentMove];
+                            nCountLoops++;
+                        }
+                        else
+                            nCountLoops = 10;
+                    }
+                }
+                else
+                {
+                    int32 nNumCols = CCollision::ProcessColModels(
+                        matTestStrike, m_sStrikeColModel, pCloseEntity->GetMatrix(), pCloseEntity->GetColModel(),
+                        CWorld::m_aTempColPts, NULL, NULL, false);
+                    if (nNumCols > 0)
+                    {
+                        if (pHitCar)
+                            FightHitCar(pPed, pHitCar, CWorld::m_aTempColPts[0].GetPosition(),
+                                        CWorld::m_aTempColPts[0].GetNormal(), CWorld::m_aTempColPts[0].GetPieceTypeB(),
+                                        CWorld::m_aTempColPts[0].GetSurfaceTypeB());
+                        else if (pHitObj)
+                            FightHitObj(pPed, pHitObj, CWorld::m_aTempColPts[0].GetPosition(),
+                                        CWorld::m_aTempColPts[0].GetNormal(), nColPieceType,
+                                        CWorld::m_aTempColPts[0].GetSurfaceTypeB());
+                    }
+                }
+            }
+        }
+    }
+
+    if (nSwingMissed)
+    {
+        if (pPed->IsPlayer())
+        {
+            CEventSoundQuiet eventNoise(pPed, 40.0f, -1, CVector(0.0f, 0.0f, 0.0f));
+            GetEventGlobalGroup()->Add(eventNoise, false);
+        }
+    }
+
+    if (m_nComboSet == MCOMBO_UNARMED_4 && m_nCurrentMove == MATTACK_2 && m_pAnim)
+    {
+        CAnimBlendAssociation *pBeKneedAnim = NULL;
+        if (pConnectWithPed)
+            pBeKneedAnim = RpAnimBlendClumpGetAssociation((RpClump *)pConnectWithPed->m_pRwObject, ANIM_MELEE_HIT_2);
+        if (pBeKneedAnim == NULL)
+        {
+            m_pAnim->SetBlendDelta(-4.0f);
+            m_pAnim->ClearFlag(ASSOC_RUNNING);
+            m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+        }
+    }
+
+    pPed->m_vecWeaponPrevPos = vec;
+    return false;
 }
 
 void CTaskSimpleFight::FightSetUpCol(float fRadius)
@@ -626,6 +1279,111 @@ int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
     if (fRandAttack > 0.5f && (nCurrentComboFlags & 1))
         return MATTACK_2;
     return MATTACK_1;
+}
+
+bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed)
+{
+    if (!CLocalisation::KickingWhenDown())
+        return false;
+
+    CVector vecTorsoPos(0.0f, 0.0f, 0.0f);
+    float fGroundRangeFwd = m_aHitOffset[2].y + m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].aRadius[3];
+    float fGroundRangeSide = fGroundRangeFwd + 0.2f;
+    fGroundRangeFwd += 0.4f;
+
+    if (m_pTargetEntity)
+    {
+        if (m_pTargetEntity->GetIsTypePed())
+        {
+            ((CPed *)m_pTargetEntity)->GetBonePosition((RwV3d &)vecTorsoPos, 3, false);
+
+            bool bPedOnGround = false;
+            if (((CPed *)m_pTargetEntity)->IsAlive() == false || vecTorsoPos.z < pPed->GetPosition().z - 0.2f)
+                bPedOnGround = true;
+            else if (((CPed *)m_pTargetEntity)->m_nPedFlags.bIsDucking)
+            {
+                bPedOnGround = true;
+                fGroundRangeFwd -= 0.4f;
+            }
+
+            if (bPedOnGround)
+            {
+                CTask *pTaskSimplest = ((CPed *)m_pTargetEntity)->GetPedIntelligence()->GetTaskActiveSimplest();
+                if (pTaskSimplest && pTaskSimplest->GetTaskType() == CTaskTypes::TASK_SIMPLE_FALL &&
+                    ((CTaskSimpleFall *)pTaskSimplest)->GetAnim() &&
+                    ((CTaskSimpleFall *)pTaskSimplest)->GetAnim()->GetCurrentTime() <
+                        ((CTaskSimpleFall *)pTaskSimplest)->GetAnim()->GetTotalTime())
+                    return false;
+
+                if (CMaths::Abs(DotProduct(m_pTargetEntity->GetPosition() - pPed->GetPosition(),
+                                           m_pTargetEntity->GetMatrix().GetForward())) < fGroundRangeFwd &&
+                    CMaths::Abs(DotProduct(m_pTargetEntity->GetPosition() - pPed->GetPosition(),
+                                           m_pTargetEntity->GetMatrix().GetRight())) < fGroundRangeSide)
+                    return true;
+            }
+        }
+        else if (m_pTargetEntity == pPed->m_pGroundPhysical)
+            return true;
+    }
+
+    if (m_pTargetEntity == NULL && pPed->IsPlayer())
+    {
+        bool bDeadPed = false;
+        bool bLivePed = false;
+        float fHeading;
+        float fHeadingDiff;
+        CVector vecDelta;
+        CPed *pTestPed;
+        CPed *pStoredPed = NULL;
+        float fStoredHeading = 0.0f;
+        float fStoredHeadingDiff = PI;
+        CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+        for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
+        {
+            pTestPed = (CPed *)ppClosePeds[i];
+            if (pTestPed == NULL)
+                continue;
+
+            pTestPed->GetBonePosition((RwV3d &)vecTorsoPos, 3, false);
+            if (pTestPed->GetPedState() == PED_DEAD || vecTorsoPos.z < pPed->GetPosition().z - 0.2f)
+            {
+                vecDelta = pTestPed->GetPosition() - pPed->GetPosition();
+                if (CMaths::Abs(DotProduct(vecDelta, pTestPed->m_pMat->GetForward())) < fGroundRangeFwd &&
+                    CMaths::Abs(DotProduct(vecDelta, pTestPed->m_pMat->GetRight())) < fGroundRangeSide)
+                {
+                    fHeading = CMaths::ATan2(-vecDelta.x, vecDelta.y);
+                    fHeadingDiff = fHeading - pPed->GetCurrentHeading();
+                    if (fHeadingDiff < -PI)
+                        fHeadingDiff += TWOPI;
+                    else if (fHeadingDiff > PI)
+                        fHeadingDiff -= TWOPI;
+                    fHeadingDiff = ABS(fHeadingDiff);
+
+                    if (fHeadingDiff < PI / 3.0f)
+                    {
+                        if (pStoredPed == NULL || (pStoredPed->m_nHealth > 0.0f ? fHeadingDiff < fStoredHeadingDiff
+                                                                                : (fHeadingDiff < fStoredHeadingDiff ||
+                                                                                   pTestPed->m_nHealth > 0.0f)))
+                        {
+                            pStoredPed = pTestPed;
+                            fStoredHeading = fHeading;
+                            fStoredHeadingDiff = fHeadingDiff;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (pStoredPed)
+        {
+            pPed->SetDesiredHeading(fStoredHeading);
+            return true;
+        }
+        if (pPed->m_pGroundPhysical && pPed->m_pGroundPhysical->GetIsTypeVehicle() &&
+            ((CVehicle *)pPed->m_pGroundPhysical)->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+            return true;
+    }
+    return false;
 }
 
 void CTaskSimpleFight::FinishMeleeAnimCB(CAnimBlendAssociation *pAnim, void *pData)
