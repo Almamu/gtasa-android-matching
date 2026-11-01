@@ -4,6 +4,13 @@
 //   r9, -99 in r8, rematerialised after r8's other uses) and tail-duplicates the `Index += 2; store` blocks, ours
 //   keeps Index in r9 and rematerialises -99 at its uses. The loop's text matches the line table's columns
 //   (`while (pCurrent_category[co].stat_num != -99)`); co is DW_AT_const_value 0 in both.
+//   Greedy's trace (cc-debug.sh -debug-only=regalloc, 2026-10-31): the -99 (t2MOVi16 65437, hoisted to the entry in
+//   both) has spill weight 2.325e-4 (halved for rematerialisation), Index (coalesced with the return value, so every
+//   `return 0` is a def) 2.387e-4: 2.6% apart. A heavier interval (w 3.3e-3) takes the -99's R8, the -99 can't evict
+//   Index and is split and rematerialised; the original's outcome needs Index lighter than the -99, so its loop body's
+//   block frequencies (or Index's use count) differ slightly. The inlined helpers now follow the DWARF (dwcmp clean:
+//   MaxListenTime/FavouriteStation, MinListenTime/LeastFavouriteStation, Percentage with the MIN macro at 875:15);
+//   the weights didn't move.
 // LoadActionReactionStats matches through a FAKEMATCH (an inner while for '#' lines; see there).
 #include "Stats.h"
 #include "StatsDisplayList.h"
@@ -353,36 +360,36 @@ Int32 *CStats::GetFullFavoriteRadioStationList()
 
 Int32 CStats::FindMostFavoriteRadioStation()
 {
-    Int32 mostFavourite = 1;
-    Int32 mostTime = 0;
+    Int32 MaxListenTime = 0;
+    Int32 FavouriteStation = 1;
 
     for (Int32 i = 1; i < 13; i++)
     {
-        if (FavoriteRadioStationList[i] > mostTime)
+        if (FavoriteRadioStationList[i] > MaxListenTime)
         {
-            mostTime = FavoriteRadioStationList[i];
-            mostFavourite = i;
+            MaxListenTime = FavoriteRadioStationList[i];
+            FavouriteStation = i;
         }
     }
 
-    return mostFavourite;
+    return FavouriteStation;
 }
 
 Int32 CStats::FindLeastFavoriteRadioStation()
 {
-    Int32 leastFavourite = 1;
-    Int32 leastTime = FavoriteRadioStationList[1];
+    Int32 MinListenTime = FavoriteRadioStationList[1];
+    Int32 LeastFavouriteStation = 1;
 
     for (Int32 i = 2; i < 12; i++)
     {
-        if (FavoriteRadioStationList[i] < leastTime)
+        if (FavoriteRadioStationList[i] < MinListenTime)
         {
-            leastTime = FavoriteRadioStationList[i];
-            leastFavourite = i;
+            MinListenTime = FavoriteRadioStationList[i];
+            LeastFavouriteStation = i;
         }
     }
 
-    return leastFavourite;
+    return LeastFavouriteStation;
 }
 
 GxtChar *CStats::FindCriminalRatingString()
@@ -551,14 +558,15 @@ Int32 CStats::FindCriminalRatingNumber()
 
 float CStats::GetPercentageProgress()
 {
-    float percentDone;
+    float Percentage;
 
     if (GetStatValue(1) == 0.0f)
-        percentDone = 0.0f;
+        Percentage = 0.0f;
     else
-        percentDone = GetStatValue(0) * 100.0f / GetStatValue(1);
+        Percentage = GetStatValue(0) * 100.0f / GetStatValue(1);
 
-    return CMaths::Min(percentDone, 100.0f);
+    Percentage = MIN(Percentage, 100.0f);
+    return Percentage;
 }
 
 // Each of ConstructStatLine's lines keeps its locals, its index check and its BuildStatLine on one source line in
