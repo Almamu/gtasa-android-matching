@@ -8,7 +8,7 @@
 #
 # Run it through the devenv shell (direnv exec . tools/verify-pr.sh 42). It works in a worktree of origin/main kept at
 # ../gtasa-verify (VERIFY_DIR), so main's Makefile and tools do the work, and takes only src/, wip/ and
-# config/nonmatching.csv from the pull request, as data (tools/ci-pr-files.sh). Then:
+# config/nonmatching.csv from the pull request, as data (with the refusals CI's tools/ci-pr-files.sh applies). Then:
 #
 #   1. base: main's own build (trusted code), once per main commit: its build/wip-matching.csv and wip/ are kept for
 #      the regression check;
@@ -96,10 +96,17 @@ if [[ ! -f $verify/base/$main.csv ]]; then
   cp "$tree/build/wip-matching.csv" "$verify/base/$main.csv"
 fi
 
-# take the pull request's files as data, with this checkout's copy of the script (a full clone: no shallow fetch)
+# take the pull request's files as data, from the local clone (CI's tools/ci-pr-files.sh checks a separate checkout
+# against the GitHub API's tree instead, and needs a token), with the same refusals: symlinks, submodules and file
+# names outside a plain set of characters (names end up in make rules and shell recipes)
 say "taking src/, wip/ and config/nonmatching.csv from $what"
-cp "$here/ci-pr-files.sh" "$tree/tools/ci-pr-files.sh"
-(cd "$tree" && tools/ci-pr-files.sh "$sha" | sed 's/^::error:://')
+paths=(src config/nonmatching.csv)
+git -C "$tree" cat-file -e "$sha":wip 2>/dev/null && paths+=(wip)
+bad=$(git -C "$tree" ls-tree -r --full-tree "$sha" -- "${paths[@]}" |
+  awk -F'\t' '$1 !~ /^100(644|755) blob / || $2 !~ /^[A-Za-z0-9_.\/ -]+$/ { print $2 }')
+[[ -z $bad ]] || { echo "the pull request has files CI won't build (symlinks, submodules or unusual names): $bad" >&2; exit 1; }
+rm -rf "$tree/src" "$tree/wip"
+git -C "$tree" checkout "$sha" -- "${paths[@]}"
 
 # 2. format
 format=ok
