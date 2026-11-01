@@ -1,27 +1,13 @@
-// Work in progress: 68 of the 70 functions in the compiled draft match, with all of the unit's data (the airstrip table,
-// the blip sprite file names, the triangle-fan indices) and its static initializer, and the functions come out in the
-// original object's order. Every function is drafted. Left:
-// - DrawEntityBlip (4232 vs 4240 bytes, 86% of the instructions aligned): the BLIPTYPE_CHAR case, the sprite/blip
-//   tail (`if (!bDrawSpriteBlip) { if (!nBlipSprite) {...} } else if (nBlipSprite) {...}`, lines 1289-1394), the
-//   searchlight radius and the runway sprite angles follow the original; everything after the switch sits in
-//   `if(pEntity || pSearchLight || ...)` (line 1135: `||` at column 13, pSearchLight's bool at 16, the nested ifs at
-//   two tabs; the order of pPickup and bAirStrip in it is unconfirmed, this one aligns best). Still different: which of
-//   pEntity and pSearchLight gets r5 (the original also keeps `pSearchLight != NULL` as a bool in r10); the
-//   runway-light test at line 1309, where the original loads gMobileMenu.DisplayingMap in a block of its own (columns
-//   26 and 40 for `DisplayingMap &&`, then 82 and 94 for the Distance compare, so about 30 columns of something in
-//   between that folds away) and places the light's draw after the legend call.
-// - DrawRotatingRadarSprite (same size, 70% aligned): the original calls cosf/sinf in the order cos3, sin3, sin0,
-//   cos2, sin2, cos1, sin1, cos0 (corner 3 first, the widget rect's width after the first three calls); ours cos2,
-//   sin2, cos1, sin1, sin0, cos3, sin3, cos0. The columns give the same expressions as the draft
-//   (`fXPos + (CMaths::Cos(angle+i*HALFPI) *temp.x + CMaths::Sin(angle+i*HALFPI) *temp.y) * fScale`, only the spacing
-//   differs); temp's member stores, `HALFPI * i`, and the y row as `Cos * temp.y - Sin * temp.x` changed nothing.
-// Unconfirmed: the colour values (8 for coord blips, 7 for the coord-blip appearance colour, 1 for entity blips),
-// the sprite ids (4 north, 41 waypoint, 56 runway light, 57 runway, the contact sprites in DrawBlips), the camera
-// mode 1 and the model ids (539, 553) are literals, since the DWARF has no enum for them. DrawCoordBlip passes
-// false as GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0 there, so it can't
-// read bFriendly); the else branch's form is unconfirmed. Three shapes rest on indirect evidence: the empty cases
-// in Draw3dMarkers, the toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see
-// their comments).
+// Unconfirmed: the colour values (8 for coord blips, 7 for the coord-blip appearance colour, 1 for entity blips), the
+// sprite ids (4 north, 41 waypoint, 56 runway light, 57 runway, the contact sprites in DrawBlips), the camera mode 1
+// and the model ids (539, 553) are literals, since the DWARF has no enum for them. DrawCoordBlip passes false as
+// GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0 there, so it can't read
+// bFriendly); the else branch's form is unconfirmed. Three shapes rest on indirect evidence: the empty cases in
+// Draw3dMarkers, the toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see their
+// comments). DrawEntityBlip's `if(pEntity || pSearchLight || pPickup || bAirStrip)`: the order of the last two terms
+// is unconfirmed (both match). Locals that still differ from the DWARF (tools/dwcmp.py): CalculateCachedSinCos
+// (OriginalFrontVect, OriginalHeadingAngle), DrawMap (speed), SetRadarMarkerState (pVehicle, pPed, pObj), and the
+// inlined calls in DrawCoordBlip and InitFrontEndMap (#1031).
 #include "Radar.h"
 #include "hud.h"
 #include "Frontend.h"
@@ -178,9 +164,9 @@ void CRadar::Initialise()
 
 void CRadar::Shutdown()
 {
-    for (int32 i = 0; i < 64; i++)
+    for (int32 Counter = 0; Counter < 64; Counter++)
     {
-        RadarBlipSprites[i].Delete();
+        RadarBlipSprites[Counter].Delete();
     }
     RemoveRadarSections();
     circleTex.Delete();
@@ -190,9 +176,9 @@ void CRadar::LoadTextures()
 {
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("hud"), NULL);
-    for (int32 i = 0; i < 64; i++)
+    for (int32 Counter = 0; Counter < 64; Counter++)
     {
-        RadarBlipSprites[i].SetTexture(RadarBlipSpriteFilenames[i].pBitmapFileName);
+        RadarBlipSprites[Counter].SetTexture(RadarBlipSpriteFilenames[Counter].pBitmapFileName);
     }
     circleTex.SetTexture("target256");
     CTxdStore::PopCurrentTxd();
@@ -200,11 +186,16 @@ void CRadar::LoadTextures()
 
 int32 CRadar::GetNewUniqueBlipIndex(int32 ArrayIndex)
 {
+    int32 UniqueId;
+
     if (ms_RadarTrace[ArrayIndex].ReferenceIndex < 0xfffe)
         ms_RadarTrace[ArrayIndex].ReferenceIndex++;
     else
         ms_RadarTrace[ArrayIndex].ReferenceIndex = 1;
-    return ArrayIndex | (ms_RadarTrace[ArrayIndex].ReferenceIndex << 16);
+
+    // line 309: `UniqueId = ArrayIndex | ...` (the `|` at column 24), returned on its own line
+    UniqueId = ArrayIndex | (ms_RadarTrace[ArrayIndex].ReferenceIndex << 16);
+    return UniqueId;
 }
 
 int32 CRadar::GetActualBlipArrayIndex(int32 Index)
@@ -580,8 +571,6 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
     int32 ActualPickupIndex;
     CPickup *pPickup = NULL;
     CVector WorldPosition;
-    static bool8 dont_display = false;
-    float Distance;
 
     switch (ms_RadarTrace[BlipIndex].BlipType)
     {
@@ -617,13 +606,20 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
         break;
     case BLIPTYPE_AIRSTRIP:
         bAirStrip = true;
+        break;
+    }
+
+    // dont_display and Distance are declared after the switch (DWARF lines 1129-1130; the pickup case ends at 1120),
+    // and Distance is computed under its own test (lines 1132-1133): with it in the airstrip case, jump threading
+    // builds the join's pEntity/pSearchLight phis in the other order and the two swap r5 and r9
+    static bool8 dont_display = false;
+    float Distance;
+    if (bAirStrip)
         Distance =
             CMaths::Sqrt((airstrip_table[airstrip_location].pos_x - FindPlayerVehicle(-1, false)->GetPosition().x) *
                              (airstrip_table[airstrip_location].pos_x - FindPlayerVehicle(-1, false)->GetPosition().x) +
                          (airstrip_table[airstrip_location].pos_y - FindPlayerVehicle(-1, false)->GetPosition().y) *
                              (airstrip_table[airstrip_location].pos_y - FindPlayerVehicle(-1, false)->GetPosition().y));
-        break;
-    }
 
     if (pEntity || pSearchLight || pPickup || bAirStrip)
     {
@@ -676,8 +672,9 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
             else
                 dont_display = false;
         }
-        else if (pPickup)
+        else
         {
+            // a plain else: the original doesn't test pPickup here (`else if (pPickup)` keeps a cbz)
             WorldPosition = pPickup->GetCoors();
         }
 
@@ -772,8 +769,11 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                                 pSearchLight->Radius * (pWidgetRadar->GetScreenRect().Width() / m_radarRange) * 0.6f;
                             CSprite2d::DrawCircleAtNearClip(CVector2D(screenPt.x, screenPt.y), new_rad,
                                                             CRGBA(0, 0, 0, 150), 15);
+                            // the inner ring is one 640th of the screen width smaller: the original adds the
+                            // quotient by -640 (its literal pool has -640.0; the division and the width's load share
+                            // column 94, a macro's mark)
                             CSprite2d::DrawCircleAtNearClip(CVector2D(screenPt.x, screenPt.y),
-                                                            new_rad - RsGlobal.screenWidth / -640.0f,
+                                                            new_rad + RsGlobal.screenWidth / -640.0f,
                                                             CRGBA(220, 220, 220, 200), 15);
                         }
                     }
@@ -782,7 +782,10 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
 
                 if (bAirStrip)
                 {
-                    if (!gMobileMenu.DisplayingMap && Distance < 500.0f && radarPt.Magnitude() < 0.9f)
+                    // line 1309: DisplayingMap's test in a block of its own (columns 26 and 40), then the Distance
+                    // compare (82 and 94); the magnitude test comes between them in the source (its compare has line
+                    // 0) and is evaluated last. The original's middle term is 12 characters longer than this one
+                    if (!gMobileMenu.DisplayingMap && radarPt.Magnitude() < 0.9f && Distance < 500.0f)
                         DrawRotatingRadarSprite(&RadarBlipSprites[56], screenPt.x, screenPt.y, 0.0f, 1.0f,
                                                 CRGBA(255, 255, 255, nWidgetAlpha));
 
@@ -797,6 +800,9 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                                                            : airstrip_table[airstrip_location].dir - 90.0f;
                         DrawRotatingRadarSprite(&RadarBlipSprites[57], screenPt.x, screenPt.y, dir * PI / 180.0f, 2.0f,
                                                 CRGBA(255, 255, 255, nWidgetAlpha));
+                        // inlined at line 1326, in the block with dir: the other branch's call is tail-merged with
+                        // the zoom path's DrawRotatingRadarSprite and returns
+                        AddBlipToLegendList(false, 57);
                     }
                     else if (!dont_display)
                     {
@@ -805,9 +811,6 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetA
                                                     gTransformHeading,
                                                 2.0f, CRGBA(255, 255, 255, nWidgetAlpha));
                     }
-
-                    if (gMobileMenu.DisplayingMap)
-                        AddBlipToLegendList(false, 57);
                 }
                 else
                 {
@@ -1301,13 +1304,15 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColou
 int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition, UInt32 nColour, eBlipDisplay DispFlag,
                                      Char *pScriptName)
 {
-    int32 BlipIndex = SetCoordBlip(BlpType, vecPosition, nColour, DispFlag, pScriptName);
-    if (BlipIndex != -1)
+    Int32 UniqueIndex, ActualIndex;
+
+    UniqueIndex = SetCoordBlip(BlpType, vecPosition, nColour, DispFlag, pScriptName);
+    if (UniqueIndex != -1)
     {
-        int32 ActualIndex = GetActualBlipArrayIndex(BlipIndex);
+        ActualIndex = GetActualBlipArrayIndex(UniqueIndex);
         ms_RadarTrace[ActualIndex].bShortRange = true;
     }
-    return BlipIndex;
+    return UniqueIndex;
 }
 
 int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour, eBlipDisplay DispFlag,
@@ -1363,10 +1368,10 @@ void CRadar::ClearActualBlip(int32 ActualIndex)
 
 void CRadar::ClearBlipForEntity(eBlipType BlpType, Int32 IndexInPool)
 {
-    for (int32 i = 0; i < 250; i++)
+    for (UInt32 ActualIndex = 0; ActualIndex < 250; ActualIndex++)
     {
-        if (ms_RadarTrace[i].BlipType == BlpType && ms_RadarTrace[i].PoolIndex == IndexInPool)
-            ClearActualBlip(i);
+        if (ms_RadarTrace[ActualIndex].BlipType == BlpType && ms_RadarTrace[ActualIndex].PoolIndex == IndexInPool)
+            ClearActualBlip(ActualIndex);
     }
 }
 
@@ -1623,24 +1628,27 @@ void CRadar::ShowRadarTraceWithHeight(float fXPos, float fYPos, UInt32 Size, UIn
 
 void CRadar::ShowRadarMarker(CVector vecTargetPos, UInt32 nColour, float fScale)
 {
-    float fOuter = fScale * 1.4f;
-    float fInner = fScale * 0.5f;
+    CVector TempVec1, TempVec2;
 
-    CVector vecStart = vecTargetPos + fOuter * TheCamera.m_cameraMatrix.GetUp();
-    CVector vecEnd = vecTargetPos + fInner * TheCamera.m_cameraMatrix.GetUp();
-    CTheScripts::ScriptDebugLine3D(vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, nColour, nColour);
+    TempVec1 = vecTargetPos + (fScale * 1.4f) * TheCamera.m_cameraMatrix.GetUp();
+    TempVec2 = vecTargetPos + (fScale * 0.5f) * TheCamera.m_cameraMatrix.GetUp();
+    CTheScripts::ScriptDebugLine3D(TempVec1.x, TempVec1.y, TempVec1.z, TempVec2.x, TempVec2.y, TempVec2.z, nColour,
+                                   nColour);
 
-    vecStart = vecTargetPos - fOuter * TheCamera.m_cameraMatrix.GetUp();
-    vecEnd = vecTargetPos - fInner * TheCamera.m_cameraMatrix.GetUp();
-    CTheScripts::ScriptDebugLine3D(vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, nColour, nColour);
+    TempVec1 = vecTargetPos - (fScale * 1.4f) * TheCamera.m_cameraMatrix.GetUp();
+    TempVec2 = vecTargetPos - (fScale * 0.5f) * TheCamera.m_cameraMatrix.GetUp();
+    CTheScripts::ScriptDebugLine3D(TempVec1.x, TempVec1.y, TempVec1.z, TempVec2.x, TempVec2.y, TempVec2.z, nColour,
+                                   nColour);
 
-    vecStart = vecTargetPos + fOuter * TheCamera.m_cameraMatrix.GetRight();
-    vecEnd = vecTargetPos + fInner * TheCamera.m_cameraMatrix.GetRight();
-    CTheScripts::ScriptDebugLine3D(vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, nColour, nColour);
+    TempVec1 = vecTargetPos + (fScale * 1.4f) * TheCamera.m_cameraMatrix.GetRight();
+    TempVec2 = vecTargetPos + (fScale * 0.5f) * TheCamera.m_cameraMatrix.GetRight();
+    CTheScripts::ScriptDebugLine3D(TempVec1.x, TempVec1.y, TempVec1.z, TempVec2.x, TempVec2.y, TempVec2.z, nColour,
+                                   nColour);
 
-    vecStart = vecTargetPos - fOuter * TheCamera.m_cameraMatrix.GetRight();
-    vecEnd = vecTargetPos - fInner * TheCamera.m_cameraMatrix.GetRight();
-    CTheScripts::ScriptDebugLine3D(vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, nColour, nColour);
+    TempVec1 = vecTargetPos - (fScale * 1.4f) * TheCamera.m_cameraMatrix.GetRight();
+    TempVec2 = vecTargetPos - (fScale * 0.5f) * TheCamera.m_cameraMatrix.GetRight();
+    CTheScripts::ScriptDebugLine3D(TempVec1.x, TempVec1.y, TempVec1.z, TempVec2.x, TempVec2.y, TempVec2.z, nColour,
+                                   nColour);
 }
 
 UInt32 CRadar::GetRadarTraceColour(UInt32 nColourIndex, bool8 bBrightness, bool8 bFriend)
@@ -1681,9 +1689,6 @@ void CRadar::SetRadarMarkerState(int32 ActualIndex, Bool8 NewState)
 void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos, float fYPos, float angle, float fScalingFactor,
                                      CRGBA colour)
 {
-    CVector2D verts[4];
-    CVector2D temp(0.0f, 1.0f);
-
     if (gMobileMenu.DisplayingMap)
     {
         fXPos = (RsGlobal.screenHeight / 448.0f) * fXPos;
@@ -1691,8 +1696,12 @@ void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos, float fYPo
         LimitToMap(&fXPos, &fYPos);
     }
 
-    CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    if (pWidgetRadar)
+    // verts and temp are declared after the map block (DWARF lines 2992-2993, the block's `if` is at 2984), and
+    // pWidgetRadar in the if's condition (its own lexical block; the test's column is the name's)
+    CVector2D verts[4];
+    CVector2D temp(0.0f, 1.0f);
+
+    if (CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR))
     {
         float fScale = pWidgetRadar->GetScreenRect().Width() * 0.1f * fScalingFactor;
 
@@ -1705,7 +1714,8 @@ void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos, float fYPo
                 fYPos + (-CMaths::Sin(angle + i * HALFPI) * temp.x + CMaths::Cos(angle + i * HALFPI) * temp.y) * fScale;
         }
 
-        pSprite->Draw(verts[0].x, verts[0].y, verts[1].x, verts[1].y, verts[2].x, verts[2].y, verts[3].x, verts[3].y,
+        // the corners go to Draw in Z order (3, 2, 0, 1): the original passes the corner at angle + 3 * HALFPI first
+        pSprite->Draw(verts[3].x, verts[3].y, verts[2].x, verts[2].y, verts[0].x, verts[0].y, verts[1].x, verts[1].y,
                       colour);
     }
 }
@@ -1771,51 +1781,55 @@ void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos)
 
 void CRadar::SetupRadarRect(int32 x, int32 y)
 {
-    y = 11 - y;
-    m_radarRect.left = (x - 1) * 500 - 3000;
-    m_radarRect.top = (y + 2) * 500 - 3000;
-    m_radarRect.right = (x + 2) * 500 - 3000;
-    m_radarRect.bottom = (y - 1) * 500 - 3000;
+    int32 tx, ty;
+
+    tx = x;
+    ty = 11 - y;
+
+    m_radarRect.left = (tx - 1) * 500 - 3000;
+    m_radarRect.top = (ty + 2) * 500 - 3000;
+    m_radarRect.right = (tx + 2) * 500 - 3000;
+    m_radarRect.bottom = (ty - 1) * 500 - 3000;
 }
 
 bool ClipRadarTileCoords(int32 &x, int32 &y)
 {
-    bool bClipped = false;
+    bool bOffMap = false;
     if (x < 0)
     {
         x = 0;
-        bClipped = true;
+        bOffMap = true;
     }
     else if (x > 11)
     {
         x = 11;
-        bClipped = true;
+        bOffMap = true;
     }
     if (y < 0)
     {
         y = 0;
-        bClipped = true;
+        bOffMap = true;
     }
     else if (y > 11)
     {
         y = 11;
-        bClipped = true;
+        bOffMap = true;
     }
-    return bClipped;
+    return bOffMap;
 }
 
 void CRadar::RequestMapSection(int32 x, int32 y)
 {
     if (!ClipRadarTileCoords(x, y))
     {
-        int32 index = x + y * 12;
-        if (gRadarTextures[index] == NULL)
+        int32 tex = x + y * 12;
+        if (gRadarTextures[tex] == NULL)
         {
             TextureDatabaseRuntime::Register(TextureDatabaseRuntime::GetDatabase("gta3"));
             char name[32];
-            snprintf(name, 32, "radar%02d", index);
-            gRadarTextures[index] = TextureDatabaseRuntime::GetTexture(name);
-            gRadarTextures[index]->refCount++;
+            snprintf(name, 32, "radar%02d", tex);
+            gRadarTextures[tex] = TextureDatabaseRuntime::GetTexture(name);
+            gRadarTextures[tex]->refCount++;
         }
     }
 }
@@ -1824,20 +1838,20 @@ void CRadar::RemoveMapSection(int32 x, int32 y)
 {
     if (x >= 0 && x <= 11 && y >= 0 && y <= 11)
     {
-        int32 index = x + y * 12;
-        if (gRadarTextures[index])
+        int32 tex = x + y * 12;
+        if (gRadarTextures[tex])
         {
-            RwTextureDestroy(gRadarTextures[index]);
-            gRadarTextures[index] = NULL;
+            RwTextureDestroy(gRadarTextures[tex]);
+            gRadarTextures[tex] = NULL;
         }
     }
 }
 
 void CRadar::RemoveRadarSections()
 {
-    for (int32 x = 0; x < 12; x++)
-        for (int32 y = 0; y < 12; y++)
-            RemoveMapSection(x, y);
+    for (int32 i = 0; i < 12; i++)
+        for (int32 j = 0; j < 12; j++)
+            RemoveMapSection(i, j);
 }
 
 void CRadar::StreamRadarSections(int32 x, int32 y)
@@ -1865,15 +1879,21 @@ bool IsPointInsideRadar(const CVector2D &pt)
 
 void GetTextureCorners(int32 x, int32 y, CVector2D *pVerts)
 {
-    y = 11 - y;
-    pVerts[0].x = x * 500 - 3000;
-    pVerts[0].y = y * 500 - 3000;
-    pVerts[1].x = x * 500 - 2500;
-    pVerts[1].y = y * 500 - 3000;
-    pVerts[2].x = x * 500 - 2500;
-    pVerts[2].y = y * 500 - 2500;
-    pVerts[3].x = x * 500 - 3000;
-    pVerts[3].y = y * 500 - 2500;
+    int32 tx, ty;
+
+    tx = x;
+    ty = 11 - y;
+
+    // the far corners as (t + 1) * 500 - 3000: lines 3298 and 3301 have their code at the `*` (column 23, four
+    // columns after line 3296's `tx * 500`)
+    pVerts[0].x = tx * 500 - 3000;
+    pVerts[0].y = ty * 500 - 3000;
+    pVerts[1].x = (tx + 1) * 500 - 3000;
+    pVerts[1].y = ty * 500 - 3000;
+    pVerts[2].x = (tx + 1) * 500 - 3000;
+    pVerts[2].y = (ty + 1) * 500 - 3000;
+    pVerts[3].x = tx * 500 - 3000;
+    pVerts[3].y = (ty + 1) * 500 - 3000;
 }
 
 int32 LineRadarBoxCollision(CVector2D &result, const CVector2D &start, const CVector2D &end)
@@ -1997,10 +2017,10 @@ int32 CRadar::ClipRadarPoly(CVector2D *pClipVerts, const CVector2D *pVerts)
 
     if (num == 0)
     {
-        float m1 = (pVerts[0].y - pVerts[1].y) / (pVerts[0].x - pVerts[1].x);
-        float m2 = (pVerts[0].y - pVerts[3].y) / (pVerts[0].x - pVerts[3].x);
-        if ((pVerts[0].x * m1 - pVerts[0].y) * (m1 * pVerts[3].x - pVerts[3].y) < 0.0f &&
-            (pVerts[0].x * m2 - pVerts[0].y) * (pVerts[1].x * m2 - pVerts[1].y) < 0.0f)
+        float a1 = (pVerts[0].y - pVerts[1].y) / (pVerts[0].x - pVerts[1].x);
+        float a2 = (pVerts[0].y - pVerts[3].y) / (pVerts[0].x - pVerts[3].x);
+        if ((pVerts[0].x * a1 - pVerts[0].y) * (a1 * pVerts[3].x - pVerts[3].y) < 0.0f &&
+            (pVerts[0].x * a2 - pVerts[0].y) * (pVerts[1].x * a2 - pVerts[1].y) < 0.0f)
         {
             for (i = 0; i < 4; i++)
                 pClipVerts[i] = radarCorners[i];
@@ -2083,9 +2103,8 @@ void CRadar::DrawRadarSectionMap(int32 x, int32 y, CRect Pos, float opacity)
         {
             RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
             RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(pTexture));
-            UInt8 nAlpha = opacity * 255.0f;
-            CSprite2d::SetVertices(Pos, CRGBA(255, 255, 255, nAlpha), CRGBA(255, 255, 255, nAlpha),
-                                   CRGBA(255, 255, 255, nAlpha), CRGBA(255, 255, 255, nAlpha));
+            CSprite2d::SetVertices(Pos, CRGBA(255, 255, 255, opacity * 255.0f), CRGBA(255, 255, 255, opacity * 255.0f),
+                                   CRGBA(255, 255, 255, opacity * 255.0f), CRGBA(255, 255, 255, opacity * 255.0f));
             RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, CSprite2d::maVertices, 4);
         }
     }
@@ -2153,42 +2172,49 @@ void CRadar::DrawRadarGangOverlay(bool bFullMap)
             return;
     }
 
-    for (int32 i = 0; i < CTheZones::TotalNumberOfNavigationZones; i++)
+    for (Int32 C = 0; C < CTheZones::TotalNumberOfNavigationZones; C++)
     {
-        UInt16 ZoneInfoIndex = CTheZones::NavigationZoneArray[i].ZoneInfoIndex;
-        if (ZoneInfoIndex)
+        UInt16 ZoneInfoI = CTheZones::NavigationZoneArray[C].ZoneInfoIndex;
+        if (ZoneInfoI)
         {
-            if (CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarMode &&
-                CGangWars::CanPlayerStartAGangWarHere(&CTheZones::ZoneInfoArray[ZoneInfoIndex]))
+            if (CTheZones::ZoneInfoArray[ZoneInfoI].RadarMode &&
+                CGangWars::CanPlayerStartAGangWarHere(&CTheZones::ZoneInfoArray[ZoneInfoI]))
             {
-                rect.left = CTheZones::NavigationZoneArray[i].x1;
-                rect.right = CTheZones::NavigationZoneArray[i].x2;
-                rect.top = CTheZones::NavigationZoneArray[i].y2;
-                rect.bottom = CTheZones::NavigationZoneArray[i].y1;
+                rect.left = CTheZones::NavigationZoneArray[C].x1;
+                rect.right = CTheZones::NavigationZoneArray[C].x2;
+                rect.top = CTheZones::NavigationZoneArray[C].y2;
+                rect.bottom = CTheZones::NavigationZoneArray[C].y1;
 
-                switch (CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarMode)
+                switch (CTheZones::ZoneInfoArray[ZoneInfoI].RadarMode)
                 {
                 case 1:
                     DrawAreaOnRadar(rect,
-                                    CRGBA(CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarRed,
-                                          CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarGreen,
-                                          CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarBlue,
-                                          CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarAlpha),
+                                    CRGBA(CTheZones::ZoneInfoArray[ZoneInfoI].RadarRed,
+                                          CTheZones::ZoneInfoArray[ZoneInfoI].RadarGreen,
+                                          CTheZones::ZoneInfoArray[ZoneInfoI].RadarBlue,
+                                          CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha),
                                     bFullMap);
                     break;
                 case 2:
                 {
-                    UInt32 nTime;
+                    // FlashingAlpha is declared on line 3795 and set from the Sin on 3800; the time has no local (the
+                    // DWARF has none) and the original selects the counter's address and loads it once at 3797:24
+                    // (a macro's column). A ternary there selects the other way round; this if/else matches
+                    // (unconfirmed)
+                    UInt8 FlashingAlpha;
                     if (gMobileMenu.DisplayingMap)
-                        nTime = CTimer::m_snTimeInMillisecondsPauseMode;
+                        FlashingAlpha =
+                            (CMaths::Sin((CTimer::m_snTimeInMillisecondsPauseMode & 1023) * (TWOPI / 1024.0f)) * 0.5f +
+                             0.5f) *
+                            CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha;
                     else
-                        nTime = CTimer::m_snTimeInMilliseconds;
-                    UInt8 nAlpha = (CMaths::Sin((nTime & 1023) * (TWOPI / 1024.0f)) * 0.5f + 0.5f) *
-                                   CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarAlpha;
+                        FlashingAlpha =
+                            (CMaths::Sin((CTimer::m_snTimeInMilliseconds & 1023) * (TWOPI / 1024.0f)) * 0.5f + 0.5f) *
+                            CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha;
                     DrawAreaOnRadar(rect,
-                                    CRGBA(CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarRed,
-                                          CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarGreen,
-                                          CTheZones::ZoneInfoArray[ZoneInfoIndex].RadarBlue, nAlpha),
+                                    CRGBA(CTheZones::ZoneInfoArray[ZoneInfoI].RadarRed,
+                                          CTheZones::ZoneInfoArray[ZoneInfoI].RadarGreen,
+                                          CTheZones::ZoneInfoArray[ZoneInfoI].RadarBlue, FlashingAlpha),
                                     bFullMap);
                     break;
                 }
@@ -2313,8 +2339,8 @@ void CRadar::DrawRadarMap()
 
 void CRadar::StreamRadarSections(const CVector &posn)
 {
-    int32 x = CMaths::Floor((posn.x + 3000.0f) / 500.0f);
-    int32 y = CMaths::Ceil(11.0f - (posn.y + 3000.0f) / 500.0f);
+    int32 tileX = CMaths::Floor((posn.x + 3000.0f) / 500.0f);
+    int32 tileY = CMaths::Ceil(11.0f - (posn.y + 3000.0f) / 500.0f);
     if (!CStreaming::IsStreamingDisabled())
-        StreamRadarSections(x, y);
+        StreamRadarSections(tileX, tileY);
 }
