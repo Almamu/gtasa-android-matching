@@ -1,7 +1,9 @@
 // Draft. Not written yet: RenderWakeSegment.
 // Written but not matching (most differ in register allocation or block layout only):
-// - WaterLevelInitialise (float registers of the CRenPar flow conversions), AddWaveToResult(float, ...),
-//   TestLineAgainstWater, RenderWater, RenderWaterFog, RenderBoatWakes.
+// - WaterLevelInitialise (float registers of the CRenPar flow conversions), TestLineAgainstWater (the original
+//   loads m_aVertices' and m_aQuads' addresses twice into separate stack slots), RenderWater, RenderBoatWakes.
+// - RenderWaterFog (12 bytes short): the original flushes when n + 1 == 2046 behind a separate n < 0 test
+//   (`cmp r4, #0; blt`), which neither `n == maxVertices` nor `n >= maxVertices` gives.
 // - RenderHighDetailWaterTriangle (4 bytes: the original spills P1's second word where ours rematerialises X3; the
 //   line table puts the _OneLayer call at depth 1 after an early return, as written).
 // - RenderFlatWaterRectangle (84 bytes short: both recursions are tail-call-eliminated into a loop that re-tests
@@ -656,17 +658,19 @@ void CWaterLevel::AddWaveToResult(float x, float y, float *pWaterZ, float BigWav
             CalculateWavesOnlyForCoordinate(BaseX, BaseY, BigWavesAmpl, SmallWavesAmpl, &Val1);
             CalculateWavesOnlyForCoordinate(BaseX + 2, BaseY, BigWavesAmpl, SmallWavesAmpl, &Val2);
             CalculateWavesOnlyForCoordinate(BaseX, BaseY + 2, BigWavesAmpl, SmallWavesAmpl, &Val3);
-            *pWaterZ += Val1 + AlongX * (Val2 - Val1) + AlongY * (Val3 - Val1);
+            *pWaterZ += Val1 + (Val2 - Val1) * AlongX + (Val3 - Val1) * AlongY;
+            *pNormal = CrossProduct(CVector(2.0f, 0.0f, Val2 - Val1), CVector(0.0f, 2.0f, Val3 - Val1));
+            pNormal->Normalise();
         }
         else
         {
             CalculateWavesOnlyForCoordinate(BaseX + 2, BaseY + 2, BigWavesAmpl, SmallWavesAmpl, &Val1);
             CalculateWavesOnlyForCoordinate(BaseX, BaseY + 2, BigWavesAmpl, SmallWavesAmpl, &Val2);
             CalculateWavesOnlyForCoordinate(BaseX + 2, BaseY, BigWavesAmpl, SmallWavesAmpl, &Val3);
-            *pWaterZ += Val1 + (1.0f - AlongX) * (Val2 - Val1) + (1.0f - AlongY) * (Val3 - Val1);
+            *pWaterZ += Val1 + (Val2 - Val1) * (1.0f - AlongX) + (Val3 - Val1) * (1.0f - AlongY);
+            *pNormal = CrossProduct(CVector(-2.0f, 0.0f, Val2 - Val1), CVector(0.0f, -2.0f, Val3 - Val1));
+            pNormal->Normalise();
         }
-        *pNormal = CrossProduct(CVector(-2.0f, 0.0f, Val2 - Val1), CVector(0.0f, -2.0f, Val3 - Val1));
-        pNormal->Normalise();
     }
     else
     {
@@ -675,14 +679,14 @@ void CWaterLevel::AddWaveToResult(float x, float y, float *pWaterZ, float BigWav
             CalculateWavesOnlyForCoordinate(BaseX, BaseY, BigWavesAmpl, SmallWavesAmpl, &Val1);
             CalculateWavesOnlyForCoordinate(BaseX + 2, BaseY, BigWavesAmpl, SmallWavesAmpl, &Val2);
             CalculateWavesOnlyForCoordinate(BaseX, BaseY + 2, BigWavesAmpl, SmallWavesAmpl, &Val3);
-            *pWaterZ += Val1 + AlongX * (Val2 - Val1) + AlongY * (Val3 - Val1);
+            *pWaterZ += Val1 + (Val2 - Val1) * AlongX + (Val3 - Val1) * AlongY;
         }
         else
         {
             CalculateWavesOnlyForCoordinate(BaseX + 2, BaseY + 2, BigWavesAmpl, SmallWavesAmpl, &Val1);
             CalculateWavesOnlyForCoordinate(BaseX, BaseY + 2, BigWavesAmpl, SmallWavesAmpl, &Val2);
             CalculateWavesOnlyForCoordinate(BaseX + 2, BaseY, BigWavesAmpl, SmallWavesAmpl, &Val3);
-            *pWaterZ += Val1 + (1.0f - AlongX) * (Val2 - Val1) + (1.0f - AlongY) * (Val3 - Val1);
+            *pWaterZ += Val1 + (Val2 - Val1) * (1.0f - AlongX) + (Val3 - Val1) * (1.0f - AlongY);
         }
     }
 }
@@ -2695,7 +2699,10 @@ void CWaterLevel::RenderWaterFog()
     if (gbPlayerIsInsideWaterFog == true)
     {
         fWaterFogInsideFader += m_fWaterFogInsideFadeSpeed * CTimer::GetTimeStep();
-        fWaterFogInsideFader = CMaths::Min(fWaterFogInsideFader, 1.0f);
+        if (fWaterFogInsideFader > 1.0f)
+        {
+            fWaterFogInsideFader = 1.0f;
+        }
         fWaterFogVolumeLeaveFadeWaitTimer = 40.0f;
     }
     else
@@ -2735,7 +2742,7 @@ void CWaterLevel::RenderWaterFog()
     CPostEffects::ImmediateModeRenderStatesStore();
     CPostEffects::ImmediateModeRenderStatesSet();
 
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
 
     Int32 n = 0;
@@ -2783,7 +2790,7 @@ void CWaterLevel::RenderWaterFog()
                                     m_WaterFogCol.blue, alpha);
                 n++;
 
-                if (n >= maxVertices)
+                if (n == maxVertices)
                 {
                     if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, NULL, transformFlags))
                     {
