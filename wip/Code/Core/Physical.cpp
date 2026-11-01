@@ -1088,6 +1088,160 @@ float SOFTCOL_SPEED_MULT = 0.95f;
 float SOFTCOL_SPEED_MULT2 = 1.05f;
 float SOFTCOL_CARLINE_SPEED_MULT = 0.4f;
 
+bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude, CVector &vecMoveInc,
+                                  CVector &vecTurnInc)
+{
+    if (m_pAttachToEntity && m_pAttachToEntity->GetIsPhysical() && m_pAttachToEntity->GetType() != ENTITY_TYPE_PED)
+    {
+        float fTempImpulseMagnitude = 0.0f;
+        CColPoint tempAttachCol;
+
+        ((CPhysical *)m_pAttachToEntity)->ApplySoftCollision(pEntity, colPoint, fTempImpulseMagnitude);
+    }
+
+    if (m_nPhysicalFlags.bPedPhysics)
+    {
+        float fSpeedAlongNormal = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        if (fSpeedAlongNormal < 0.0f)
+        {
+            fImpulseMagnitude = -fSpeedAlongNormal * m_fMass;
+            {
+                CVector vecForce = colPoint.GetNormal() * fImpulseMagnitude;
+                ApplyMoveForce(vecForce);
+            }
+
+            AudioEngine.ReportCollision(this, pEntity, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitude / m_fMass,
+                                        1.0f, false, false);
+            return true;
+        }
+    }
+    else
+    {
+        CVector vecOffset = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+
+        CVector vecSpeed = GetSpeed(vecOffset);
+
+        if (m_nPhysicalFlags.bUsingSpecialColModel && GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeA() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+        {
+            vecSpeed += ((CVehicle *)this)->AddMovingCollisionSpeed(vecOffset);
+        }
+
+        CVector vecCollisionNormal = colPoint.GetNormal();
+
+        float fSpeedAlongNormal = DotProduct(vecSpeed, vecCollisionNormal);
+
+        if (fSpeedAlongNormal < 0.0f)
+        {
+            float fTurnMass = m_fTurnMass;
+            CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
+            if (m_nPhysicalFlags.bHangingPhysics)
+            {
+                vecCOM.x = 0.0f;
+                vecCOM.y = 0.0f;
+                vecCOM.z = 0.0f;
+            }
+
+            float fMass = 1.0f / (1.0f / m_fMass +
+                                  CrossProduct(vecOffset - vecCOM, vecCollisionNormal).MagnitudeSqr() / m_fTurnMass);
+
+            float fSpeedLimit = CTimer::GetTimeStep() * 0.008f;
+            int16 nMaybeDoLessBouncyCollision = 0;
+            if (GetIsTypeObject())
+            {
+                nMaybeDoLessBouncyCollision = 1;
+                fSpeedLimit *= 1.3f;
+            }
+            else if (GetIsTypeVehicle() && !m_nPhysicalFlags.bIsInWater)
+            {
+                if (((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
+                    (m_info.nStatus == STATUS_ABANDONED || m_info.nStatus == STATUS_WRECKED))
+                {
+                    nMaybeDoLessBouncyCollision = 3;
+                    fSpeedLimit *= 1.7f;
+                }
+                else if (((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+                {
+                    nMaybeDoLessBouncyCollision = 4;
+                    fSpeedLimit *= 1.5f;
+                }
+                else if (GetMatrix().GetUp().z < -0.3f)
+                {
+                    nMaybeDoLessBouncyCollision = 2;
+                    fSpeedLimit *= 1.4f;
+                }
+            }
+
+            float fSpeedForAudio = 1.0f;
+            if (nMaybeDoLessBouncyCollision == 1 && !GetHasContacted() && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
+                CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
+            {
+                fImpulseMagnitude = -0.98f * fSpeedAlongNormal * fMass;
+                fSpeedForAudio = 0.0f;
+            }
+
+            if ((nMaybeDoLessBouncyCollision == 2 || nMaybeDoLessBouncyCollision == 3) &&
+                CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit &&
+                CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
+            {
+                fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
+                fSpeedForAudio = 0.0f;
+            }
+            else if (nMaybeDoLessBouncyCollision == 4 && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
+                     CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
+            {
+                fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
+                fSpeedForAudio = 0.0f;
+            }
+            else if (GetIsTypeVehicle() && ((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
+                     (colPoint.GetSurfaceTypeB() == SURFACE_TYPE_WOOD_SOLID || vecCollisionNormal.z < 0.5f))
+            {
+                fImpulseMagnitude = -(1.0f + 2.0f * m_fElasticity) * fSpeedAlongNormal * fMass;
+            }
+            else
+            {
+                fImpulseMagnitude = -(1.0f + m_fElasticity) * fSpeedAlongNormal * fMass;
+            }
+
+            CVector vecForce = vecCollisionNormal * fImpulseMagnitude;
+
+            if (m_nPhysicalFlags.bHangingPhysics || m_nPhysicalFlags.bDoorPhysics || m_nPhysicalFlags.bPoolBallPhysics)
+            {
+                ApplyForce(vecForce, vecOffset, true);
+            }
+            else
+            {
+                CVector vecMoveForce = vecForce / m_fMass;
+                if (GetIsTypeVehicle())
+                {
+                    if (GetHasHitWall() &&
+                        (m_vecMoveSpeed.MagnitudeSqr() > 0.1f ||
+                         !(pEntity->GetIsTypeBuilding() || ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)))
+                        vecMoveInc += vecMoveForce;
+                    else
+                        vecMoveInc += vecMoveForce * 1.2f;
+
+                    vecForce *= 0.8f;
+                }
+                else
+                    vecMoveInc += vecMoveForce;
+
+                CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
+                CVector vecTurnForce = CrossProduct(vecOffset - vecCOM, vecForce) / m_fTurnMass;
+                vecTurnInc += vecTurnForce;
+            }
+
+            AudioEngine.ReportCollision(this, pEntity, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitude / fMass,
+                                        fSpeedForAudio, false, false);
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude)
 {
     if (m_nPhysicalFlags.bPedPhysics)
