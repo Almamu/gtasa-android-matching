@@ -1730,6 +1730,9 @@ def check(outdir, paths, emitter, jobs, partial=False):
 
     cc = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cc.sh")
     tmp = tempfile.mkdtemp(prefix="dwarf2h-")
+    # the Linux NDK clang: these are syntax and layout checks, the same with either build, and they include the
+    # headers by absolute path, which the Windows clang.exe under wine reads as a path on its own drive
+    env = dict(os.environ, GTASA_CLANG="linux")
 
     def one(i, path):
         is_c = all(d.get("lang") == "c" for d in emitter.by_file[path] if "lang" in d) and \
@@ -1739,7 +1742,7 @@ def check(outdir, paths, emitter, jobs, partial=False):
         with open(src, "w") as f:
             f.write(f'#include "{os.path.abspath(os.path.join(outdir, path))}"\n')
         r = subprocess.run([cc, src, os.devnull, "-fsyntax-only", "-w", "-ferror-limit=5"],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=env)
         ok = r.returncode == 0
         err = r.stderr if not ok else ""
         checks = layout_checks(emitter, path, defined_in(os.path.join(outdir, path)) if partial else None)
@@ -1754,7 +1757,7 @@ def check(outdir, paths, emitter, jobs, partial=False):
                 f.write(f'#include "{os.path.abspath(os.path.join(outdir, path))}"\n')
                 f.write("\n".join(checks) + "\n")
             r = subprocess.run([cc, src2, os.devnull, "-fsyntax-only", "-w", "-ferror-limit=0"],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, env=env)
             cok = r.returncode == 0
             if not cok:
                 err = r.stderr
@@ -1765,7 +1768,7 @@ def check(outdir, paths, emitter, jobs, partial=False):
         with open(path, "w") as f:
             f.write(src)
         r = subprocess.run([cc, path, os.devnull, "-fsyntax-only", "-w", "-ferror-limit=5"],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=env)
         return name, r.returncode == 0, n, r.stderr
 
     results, instances = {}, {}
