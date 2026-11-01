@@ -1,13 +1,3 @@
-// Doesn't match yet (12 of 13 functions match):
-// - AddProjectile is 2348 bytes against the original's 2384: what's left is register allocation (the original keeps
-//   the owner in r10 and ProjType in r5, ours the other way round, so the owner's loads take 32-bit encodings in the
-//   original). The DWARF says fTransY and fTransZ are the constant 0 over the whole function (their location lists
-//   start at the first case, after CollisionSpecial, bDoGravity and Elasticity, before fSpeed), so the z speed is
-//   written inside the CVector (line 207's columns: `(0.4f + 0.4f*ThrowForce) * fSpeed`), not through fTransZ; with
-//   fTransZ assigned the function was 2388 bytes. Where fTransY/fTransZ's zeros come from is open (declared
-//   `= 0.0f` puts them first in the DWARF's order, before CollisionSpecial; the original has them after Elasticity).
-//   MOLOTOV's minimum speed is an `if (fSpeed < 0.2f)` on line 266 (no CMaths::Max in the DWARF). Earlier notes: the
-//   original tail-merges the identical FREEFALL_BOMB and FLARE cases (only the TimeExpires constant differs).
 #include "ProjectileInfo.h"
 #include "explosion.h"
 #include "../Audio/AudioEngine.h"
@@ -123,6 +113,11 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
         TimeExpires = CTimer::GetTimeInMilliseconds() + 2000;
 
+        // Unused: the DWARF has fTransY/fTransZ as the constant 0 from this case's first instruction to the end, and
+        // lists them after Elasticity (a zero at the declarations would come first).
+        fTransY = 0.0f;
+        fTransZ = 0.0f;
+
         if (ThrowForce == 0.0f)
             fSpeed = 0.0f;
         else
@@ -188,11 +183,12 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
         {
             int TempActiveCam = TheCamera.ActiveCam;
             CVector Right;
+            // Two assignments per line in the original (line 311's columns: `mat.xy = ...Front.x;  mat.xz = ...Up.x;`)
             mat.xy = TheCamera.Cams[TempActiveCam].Front.x;
-            mat.yy = TheCamera.Cams[TempActiveCam].Front.y;
-            mat.zy = TheCamera.Cams[TempActiveCam].Front.z;
             mat.xz = TheCamera.Cams[TempActiveCam].Up.x;
+            mat.yy = TheCamera.Cams[TempActiveCam].Front.y;
             mat.yz = TheCamera.Cams[TempActiveCam].Up.y;
+            mat.zy = TheCamera.Cams[TempActiveCam].Front.z;
             mat.zz = TheCamera.Cams[TempActiveCam].Up.z;
             Right = CrossProduct(TheCamera.Cams[TempActiveCam].Up, TheCamera.Cams[TempActiveCam].Front);
             mat.xx = Right.x;
@@ -327,13 +323,27 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner, eWeaponType ProjType
     physical->m_pNOCollisionVehicle = pEntProjOwner;
     physical->SetUsesCollisionRecords(true);
 
-    if (pEntProjOwner &&
-        (pEntProjOwner->GetType() == ENTITY_TYPE_VEHICLE || pEntProjOwner->GetType() == ENTITY_TYPE_PED ||
-         pEntProjOwner->GetType() == ENTITY_TYPE_OBJECT))
-    {
-        if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-            ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
-    }
+    // A switch: one GetType, every compare on the `switch` line and the three bodies tail-merged into line 0. The
+    // first case's block is the one switch lowering lets fall through, so it's tested last: OBJECT (type 4) is
+    // tested last in the original (VEHICLE first would test it last instead).
+    if (pEntProjOwner)
+        switch (pEntProjOwner->GetType())
+        {
+        case ENTITY_TYPE_OBJECT:
+            if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
+                ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+            break;
+        case ENTITY_TYPE_VEHICLE:
+            if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
+                ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+            break;
+        case ENTITY_TYPE_PED:
+            if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
+                ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+            break;
+        default:
+            break;
+        }
 
     if (ProjType == WEAPONTYPE_ROCKET_HS)
     {
