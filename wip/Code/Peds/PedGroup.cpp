@@ -4,11 +4,23 @@
 //   it). Left: the loop preheader's schedule (the original computes the sequence-ID test's `ands` after the
 //   CTaskSimpleNone vtable loads) and the second latch compare (`cmp sl,#5; ble` against the original's
 //   `cmp sl,#6; blt`); ++iMember, += 1, `for (; iMember < 7;)`, orderedMembership[iMember++] and the seat test
-//   reversed change nothing.
+//   reversed change nothing. The latch compare is ISel's: the debug compiler's loop-simplify trace shows
+//   SeparateNestedLoop splitting the while loop on iSeat's phi (outer preds: the preheader for.cond25 and the
+//   seated path's if.end161), and placeSplitBlockCarefully moves the new while.cond.outer after if.end161 (the
+//   first outer pred whose next block, if.else163, is in the loop), so ISel sees the latch's exit as the layout
+//   successor and inverts the compare. The original's outer header must have stayed elsewhere (a block before
+//   the header that is an outer pred, or no outer pred followed by a loop block); which source shape does that
+//   is unconfirmed.
 // - ComputeResponseLeaderExitedCar: with an if the AnimGroup range test gets a uxtb the original lacks; with a
 //   switch (the columns at line 1932 fit `switch(pVeh->pHandling->AnimGroup)` at three tabs) the test matches but
 //   the four hoisted CTaskSimpleNone vtable addresses and the loop counter take other stack slots and registers.
-//   `== 15 || == 16` is the same as the range test.
+//   `== 15 || == 16` is the same as the range test. IR surgery on the `== 15 || == 16` form's optimised IR
+//   (only `add i8`/`icmp ult i8` replaced by a zext and the same in i32) matches all 716 bytes, so the original
+//   formed the range on i32 (before InstCombine narrowed the compares) but kept the `||` form's two-branch CFG
+//   (the switch and `(UInt32)(A - 15) <= 1` forms give one branch, and the inner fire tests' branches then
+//   canonicalise the other way, which reorders the hoisted values' spills). `A - 15 == 0 || A - 15 == 1` matches
+//   too, but its columns don't: the original's subs/cmp/bhi share one column (1932:71, an `||`/`&&` like the
+//   merged compare's) with the load at 1932:11 and pHandling at 1932:17.
 // - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
 //   original's is savegame_overlay.o's, with its inline helpers) and the CTaskComplexSeekEntity<Standard> copies.
 // - the static initialiser: where the statics are defined is unconfirmed (the original initialises the allocators
