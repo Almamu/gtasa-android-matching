@@ -1,19 +1,6 @@
-// Partial draft: 60/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 62/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
 // Same size, not matching:
-// - ApplyCollision(CPhysical*) and ApplySoftCollision(CPhysical*) (idiff ratio 0.999/0.998): only the three vmuls of
-//   `vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB)` in the ped/non-ped case: the original
-//   multiplies (normal, f), ours (f, normal). The text is the line table's (the '/' at column 60 of 2403 and 3299 in
-//   the original). Ours gets the order from Reassociate's operand canonicalisation (the fdiv outranks the normal's
-//   loads, which EarlyCSE shared with vecForceA's), so in the original something kept the normal's loads ranked at
-//   least as high at that point (a later load of the normal, or a lower-ranked divisor); not found.
-//   Both functions are otherwise checked against the binary: in ApplyCollision(CPhysical*)'s ped/ped case each
-//   ReportCollision is inside its `!bInfiniteMass && !bCoorsFrozenByScript` block (the original skips the report
-//   for a frozen ped); ApplySoftCollision(CPhysical*) clears bThisStandingOnPhysical with
-//   bPhysicalMovingInfiniteMass, as ApplyCollision(CPhysical*) does. The forces are `(Va2 - Va) * Ma` and
-//   `-(Vb2 - Vb) * Mb` (columns 30/36 and 31/37). The ped/ped forces are kept in vecSpeedA/vecSpeedB (both have no
-//   location): that by-value use types every vecSpeedA/B component as an integer, as the original's ldrd/vmov show;
-//   unverified which local the original reuses.
 // - ApplyCollision(CEntity*): the two ReportCollision calls' argument set-up is scheduled differently (the original
 //   divides early in the non-ped branch, late in the ped one; ours the other way round). The line table nests the
 //   vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`); nesting it didn't change
@@ -57,7 +44,21 @@
 //   test reuses the `and` of line 5551 (`ands r1, r0, #0x40` kept live to 5566:23). Columns: `pEnt->GetIsPhysical()
 //   && <B>` on 5565, `\t&& !m_nPhysicalFlags.bHangingPhysics && GetIsTypeObject())` on 5566 (the cbnz at the
 //   bHangingPhysics member's column 23).
-// Matching since the last pass (see the journal): ApplySpeed (the time step read as CTimer::GetTimeStep() in each
+//   Pass 7: the original's test order fits a fold that never happened before GVN. 5566:2 (pEnt's bInfiniteMass) is
+//   the `&&` that starts line 5566 and 5566:23 is the hanging test's own column, so the original's IR kept the B and
+//   C tests as separate branches up to ISel, with the hanging test's condition being line 5551's icmp (a block with
+//   only `br %cmp5551` can't be folded: FoldBranchToCommonDest wants the condition in the block). That needs the
+//   hanging test's load not to be forwarded by EarlyCSE (ours forwards it from the 5563 reload, so the block is
+//   `and`+icmp and folds at the SimplifyCFG after EarlyCSE). IR surgery on our optimised IR (swapping the `and i1`,
+//   splitting it into two branches, or an `or` of the inverted tests) always gives the word load and if-converts the
+//   hanging and type tests together: ARM's late SimplifyCFG (bonus threshold -1, ARMPassConfig::addIRPasses) merges a
+//   branch-only block back. Not found what blocks EarlyCSE there; tried the quaternion zeroing before the
+//   no-collision link (the line order 5556/5560: no change), `== false`, `this->`, m_pAttachToEntity for pEnt, a
+//   separate `if (!bInfiniteMass && ...)` (204 bytes) and a `?:` for the tilt offset (206).
+// Matching since pass 6: ApplyCollision(CPhysical*) and ApplySoftCollision(CPhysical*), with the ped/non-ped
+// vecForceB written `colPoint.GetNormal() * -(fImpulseMagnitudeB / MassMultB)`: the negated quotient is ordered
+// second, so the vmuls take the normal first (the '/' stays at column 60).
+// Matching since pass 5: ApplySpeed (the time step read as CTimer::GetTimeStep() in each
 // test, `>=` for the door's crossing time), ProcessCollision (its tail call's offset), PositionAttachedEntity (the
 // 406/530 detach rules with bForceDetach, ResetOrientation + Rotate, SetUsesCollision after the 363 detach),
 // ProcessCollisionSectorList_SimpleCar (`else if` after the lamp-post test, pPhysical declared before the
@@ -2815,7 +2816,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
-            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+            vecForceB = colPoint.GetNormal() * -(fImpulseMagnitudeB / MassMultB);
 
             if (!m_nPhysicalFlags.bInfiniteMass)
             {
@@ -3547,7 +3548,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
             fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
-            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+            vecForceB = colPoint.GetNormal() * -(fImpulseMagnitudeB / MassMultB);
 
             if (!m_nPhysicalFlags.bInfiniteMass)
             {
