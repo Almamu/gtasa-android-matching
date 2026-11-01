@@ -2,6 +2,7 @@
 """Compare the locals and inlined calls in our object's DWARF with the original's, function by function.
 
     python tools/dwcmp.py lib/armeabi-v7a/libGTASA.so our.o [-f MANGLED]... [-a] [-v] [--no-calls] [--frame]
+        [--loclists]
 
 Our objects are compiled with `-g`, so they carry the same kind of DWARF as the original: every function's locals
 with their declaration lines and blocks. Where the two lists differ, the draft declares something the source
@@ -36,6 +37,21 @@ function of `our.o` (or each `-f` name) this prints what differs:
   sit N bytes from the original's (a frame larger or smaller by a spill slot or a local), and `frame:N` for the N
   locals that sit elsewhere after that shift, one line each with both offsets (`-` where a side keeps it in a
   register or doesn't have it). `-v` lists every stack local.
+- `--loclists`: `loclists:NAMES` for the function's own parameters and locals (not its inlined calls') whose
+  location has another shape than the original's, two lines each (`loc!`) with both shapes. A shape is the
+  location list's entries in address order with runs of one kind folded: `=N` a constant (`DW_OP_constu N,
+  DW_OP_stack_value`; a float's bits also as `(1.0f)`), a register (`r4`, `d8`; `r1/r2` for a run over several),
+  a stack slot (`sp+0x14`), `{...}` a composite of pieces (`_` for a piece with no location), `expr` anything
+  computed, followed by the number of ranges in `[N]`; `const=N` is a `DW_AT_const_value` (one value over the
+  whole scope) and `-` no location at all. The kinds are compared (constants by value, registers and slots by
+  kind), not the ranges. These show statement shapes the list of locals can't: `=0 =1` against `const=0` is a
+  flag that starts false and is set by `if (...) x = true;` where the draft assigns the condition (`x = a == b;`,
+  `CProjectileInfo::Update`'s `bSuperMissiles`), `const=1` against `=1 =0` assignments the draft has and the
+  original's DWARF doesn't, a leading `=0` only one side has an initialiser at the declaration (or a loop's first
+  value written another way), `-` against a register a value only one side kept (an expression the other names,
+  or writes again). Register against stack slot is register allocation, often a consequence of the rest. `-v`
+  prints every local's shapes. Matching units show such differences too (the code can come out the same from another
+  source), so read them as hints.
 
 Names are compared, not types or lines (our lines aren't the original's). A local the draft named differently
 shows up as one missing and one extra: renaming it changes no code, but the DWARF's name is the source's. Functions
@@ -45,6 +61,7 @@ no DWARF in the original (or not in our object) print `no DWARF`.
 import argparse
 import os
 import re
+import struct
 import subprocess
 import sys
 from collections import Counter
@@ -290,6 +307,129 @@ def compare_frame(orig, odie, ours, udie):
     return rows, shifts.most_common(1)[0][0] if shifts else 0
 
 
+LOCENTRY = re.compile(r"^\[(0x[0-9a-f]+), (0x[0-9a-f]+)\): (.*)$")
+PIECE = re.compile(r",?\s*DW_OP_(?:bit_)?piece 0x[0-9a-f]+(?: 0x[0-9a-f]+)?\s*,?\s*")
+
+
+def loc_piece(expr):
+    """One piece of a location expression as (kind, what it shows): `=N` for a constant (`DW_OP_constu N,
+    DW_OP_stack_value`), `reg` for a register (r5, d8), `sp` for a stack slot (sp+24), `addr` for a static,
+    `expr` for anything computed (`r4+0x30`: an address into an object), `_` for a piece with no location."""
+    e = expr.strip().strip(",").strip()
+    if not e:
+        return "_", "_"
+    m = re.fullmatch(r"DW_OP_(?:const[0-9]?[su]|lit)\s*(-?(?:0x[0-9a-f]+|\d+))?(?:, DW_OP_stack_value)?", e)
+    if m and "stack_value" in e:
+        v = int(m.group(1), 0) if m.group(1) else int(re.search(r"lit(\d+)", e).group(1))
+        s = f"={v}" if -0x10000 < v < 0x10000 else f"={v:#x}"
+        if 0x10000 <= v <= 0xFFFFFFFF:  # a float's bits, most likely
+            return s, f"{s}({struct.unpack('<f', struct.pack('<I', v))[0]:.7g}f)"
+        return s, s
+    m = re.fullmatch(r"DW_OP_regx? (\w+)", e)
+    if m:
+        return "reg", m.group(1).lower()
+    m = re.fullmatch(r"DW_OP_breg13 SP([+-]\d+)", e)
+    if m:
+        n = int(m.group(1))
+        return "sp", f"sp{'+' if n >= 0 else '-'}{abs(n):#x}"
+    if e.startswith("DW_OP_addr"):
+        return "addr", "addr"
+    short = re.sub(r"DW_OP_(?:b?reg\w* )?", "", e).replace("plus_uconst ", "+").replace(", ", "").lower()
+    return "expr", short
+
+
+def loc_shape(attrs):
+    """A variable's location as ([kinds], [what each shows], number of ranges): a location list's entries in
+    address order (empty ranges left out), each a piece or `{piece,piece}` for a composite, with runs of one
+    kind folded into one. A `DW_AT_const_value` is `const=N` (constant over the whole scope), a single expression
+    one entry with no ranges (None), no location `-`."""
+    if "const_value" in attrs:
+        v = first_line(attrs["const_value"])
+        return [f"const={v}"], [f"const={v}"], None
+    loc = attrs.get("location")
+    if loc is None:
+        return ["-"], ["-"], None
+    loc = loc.strip()
+    if loc.endswith(")") and loc.count(")") > loc.count("("):
+        loc = loc[:-1]
+    entries, ranges = [], 0
+    lines = loc.split("\n")
+    if re.match(r"^0x[0-9a-f]+:", lines[0]):
+        for l in lines[1:]:
+            m = LOCENTRY.match(l.strip())
+            if m and m.group(1) != m.group(2):
+                entries.append(m.group(3))
+                ranges += 1
+    else:
+        entries, ranges = [loc], None
+    kinds, shows = [], []
+    for e in entries:
+        parts = [loc_piece(p) for p in PIECE.split(e)] if "piece" in e else [loc_piece(e)]
+        if "piece" in e and parts and parts[-1][0] == "_":
+            parts = parts[:-1]  # the split leaves an empty tail after the last DW_OP_piece
+        k = parts[0][0] if len(parts) == 1 else "{" + ",".join(p[0] for p in parts) + "}"
+        s = parts[0][1] if len(parts) == 1 else "{" + ",".join(p[1] for p in parts) + "}"
+        if not kinds or kinds[-1] != k:
+            kinds.append(k)
+            shows.append(s)
+        elif shows[-1].split("/")[-1] != s:  # one kind, another register or slot: show both
+            shows[-1] += "/" + s
+    return kinds or ["-"], shows or ["-"], ranges
+
+
+def loclists(d, die):
+    """The function's own parameters and locals (in its blocks, not its inlined calls') as (name, declaration
+    line, kinds, shows, ranges), in declaration order. A local only the abstract DIE lists has no location (`-`)."""
+    out, seen = [], set()
+
+    def walk(node):
+        if node is None:
+            return
+        rank = 0
+        for c in node.children:
+            if c.tag in VARS:
+                o = c.ref("abstract_origin")
+                key = o if o is not None else c.off
+                rank += 1
+                if key in seen:
+                    continue
+                seen.add(key)
+                s = first_line(d.attr(c, "decl_line"))
+                out.append((d.name(c), int(s) if s.isdigit() else 0, rank, c.tag) + loc_shape(c.attrs))
+            elif c.tag == "lexical_block":
+                walk(c)
+                walk(d.origin(c))
+
+    walk(die)
+    walk(d.origin(die))
+    out.sort(key=lambda v: (v[3] != "formal_parameter", v[1], v[2]))
+    return [(n, line, k, s, r) for n, line, _, _, k, s, r in out]
+
+
+def compare_loclists(orig, odie, ours, udie):
+    """Each parameter and local of either side as (name, the original's (line, kinds, shows, ranges) or None,
+    ours, whether both have it and the kinds differ), in the original's order; locals of one name are paired in
+    order. One only one side has is `missing:`/`extra:` already."""
+    a, b = loclists(orig, odie), loclists(ours, udie)
+    rows, used = [], set()
+    for name, line, k, s, r in a:
+        j = next((j for j, v in enumerate(b) if v[0] == name and j not in used), None)
+        if j is None:
+            rows.append((name, (line, k, s, r), None, False))
+            continue
+        used.add(j)
+        rows.append((name, (line, k, s, r), b[j][1:], k != b[j][2]))
+    rows += [(v[0], None, v[1:], False) for j, v in enumerate(b) if j not in used]
+    return rows
+
+
+def loc_text(side):
+    if side is None:
+        return "(none)"
+    _, _, shows, ranges = side
+    return " ".join(shows) + (f"  [{ranges}]" if ranges is not None else "")
+
+
 def demangle(names):
     """Names demangled without their parameters, for printing."""
     names = sorted(set(names))
@@ -347,6 +487,8 @@ def main():
                     help="print both lists of locals with their lines (and with --frame, every stack local)")
     ap.add_argument("--no-calls", dest="calls", action="store_false", help="don't compare the inlined calls")
     ap.add_argument("--frame", action="store_true", help="also compare the locals' stack offsets")
+    ap.add_argument("--loclists", action="store_true",
+                    help="also compare the shapes of the locals' location lists (constants, registers, slots)")
     args = ap.parse_args()
     m = elfmodel.load(args.binary)
     addr = {s.name: s.value & ~1 for s in m.symtab if s.type == "FUNC" and s.size}
@@ -367,6 +509,9 @@ def main():
             notes.append(f"frame-shift:{shift:+d}")
         if moved:
             notes.append(f"frame:{len(moved)}")
+        locs = compare_loclists(orig, odie, ours, funcs[n]) if args.loclists else []
+        if any(r[3] for r in locs):
+            notes.append("loclists:" + ",".join(r[0] for r in locs if r[3]))
         if not notes and not args.all:
             continue
         print(f"{n}\t" + ("\t".join(notes) if notes else "OK"))
@@ -377,6 +522,11 @@ def main():
             print(s)
         for scope, name, o, u, _ in rows if args.verbose else moved:
             print(f"    frame  original {sp(o):12}  ours {sp(u):12}  " + ".".join([dm[s] for s in scope] + [name]))
+        for name, o, u, differs in locs:
+            if differs or args.verbose:
+                line = f":{o[0]}" if o and o[0] else ""
+                print(f"    loc{'!' if differs else ' '} {name}{line}\n          original {loc_text(o)}\n"
+                      f"          ours     {loc_text(u)}")
 
 
 if __name__ == "__main__":

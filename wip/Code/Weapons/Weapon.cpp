@@ -1,4 +1,4 @@
-// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 41 match. Left (all codegen so far):
+// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 42 match. Left (all codegen so far):
 // - Fire: 32 bytes short (ratio 0.77); the code lines up except registers. The original keeps pWeaponInfo in
 //   registers (r4, then r6 from the switch dispatch) and spills bUseTimer to [sp, #0x14] (a store on each path into
 //   the post-switch block); ours keeps bUseTimer (the post-switch phi, 17 defs, weight 1.17e-4 against
@@ -10,30 +10,42 @@
 //   are 2 and 12 characters longer than written: unconfirmed); bWeaponFired is declared without a value and set
 //   before the switch (the original's only DBG_VALUE for it comes after offset's: DWARF order bUseTimer, pThisPed,
 //   pWeaponInfo, offset, bWeaponFired; setting it in the detonator and default cases instead gives the same).
-//   bUseTimer's DW_AT_const_value 1 (the false assignments left no DBG_VALUE) is still unexplained, but DBG_VALUEs
-//   don't change this function's code: deleting ours from the IR changes nothing.
-// - FireInstantHit: 28 bytes short (ratio 0.69). The original places the player-camera branch's pTargetPosn == NULL
+//   The pistol case's test is one line in the original (349: `if(pThisPed && (!...bInVehicle || (...GetTaskActive()
+//   && ...GetTaskType()==TASK_SIMPLE_GANG_DRIVEBY)))`, columns 24/57/109/161/174 fit it exactly).
+//   bUseTimer's DW_AT_const_value 1 (no DBG_VALUE 0 at all, where ours has one in the pistol case's then-block and
+//   one after FireAreaEffect) is still unexplained: `if (FireAreaEffect(...)) bUseTimer = false;` and
+//   `bUseTimer = !(pistol test)` don't remove ours (the second reaches 1928 bytes but turns the pistol test into an
+//   eor, not the original's branches). DBG_VALUEs don't change this function's code: deleting ours from the IR
+//   changes nothing.
+// - FireInstantHit: 24 bytes short (ratio 0.72). The original places the player-camera branch's pTargetPosn == NULL
 //   part (Find3rdPersonCamTargetVector, line 930) and the IK branch's ped/vehicle targeting (833-910) after the
-//   function's return block, and spills pWeaponInfo to [sp, #0x4c]. There is no second copy of lines 934-938; the
+//   function's return block, and spills pWeaponInfo to [sp, #0x4c] (and nNumPellets to [sp, #0x40]); pTargetEnt has
+//   a register location in the original's DWARF, none in ours. There is no second copy of lines 934-938; the
 //   Find3rd block falls through into the shared 934-938 tail and the pTargetPosn != NULL block (932) jumps into it
 //   (b.w), as in ours; only the chain's position differs (ours +0x668, the original +0xc0c), so it's block
-//   placement's chain order. 8 of the 28 bytes: in the TargetWeaponRangeMultiplier copy inlined at line 861 the
+//   placement's chain order. 8 of the bytes: in the TargetWeaponRangeMultiplier copy inlined at line 861 the
 //   original keeps pTargetEnt in r2, so its `ldr r0, [r2, #0x5a0]` (4413) and the attached vehicle's
 //   `ldr r0, [r0, #0x5a0]` (4435) stay apart; ours reloads pTargetEnt from [r7, #8] each time, both become
 //   `ldr r0, [r0, #0x5a0]` and branch folding merges them (dwcmp: "call missing GetBaseVehicleType line 4435").
-//   TargetWeaponRangeMultiplier now has the line table's nested ifs and 4433's pVeh (same code out of line). The
-//   gun-shell switch's skip path (all its case bodies are line 0), the pellet retrace condition and the water
-//   test's ternary are unconfirmed shapes.
-// - DoBulletImpact: 16 bytes short (ratio 0.94). The object case's !GetIsStatic() force block is placed late in the
-//   original (if.end400, the 1871 test, gets nIncrementalHit reloaded into r6 and falls into the force block; the
-//   1868/1869 path has a tail-duplicated copy of the test and branches to it); ours keeps nIncrementalHit in r10
-//   from the ldrd and puts the force block after the 1869 path. The head-shot magBlood (an ite pair in the
-//   original) is `magBlood = 16; if (health < 0) magBlood = 32;`: the 16 gets line 0 as in the original, where an
-//   if/else had SimplifyCFG sink both stores into a select.
-//   The fShootForce test is on one line (1874, `if (` at 6 tabs: the flags load at column 34 is the first bitfield's
-//   name, the merged 0xa0 test at 51 its `||`, so the first operand has a 16-character name: bPoolBallPhysics).
-//   A one-line ternary instead places the force block as the original does (same size, ratio 0.977) but keeps a
-//   branch on the first bit and contradicts those columns.
+//   Settled by the DWARF (pass 5): fAccuracy/pThisPed/pUseGunTask are declared with their null values and the if
+//   has no else (lines 771-788 leave no room for one); both `CVector vecRight, vecUp;` pairs are declared in that
+//   order (the frame offsets: 874's vecRight at +152, 943's vecUp at +272); bDoGunFlash starts true and is cleared
+//   (its location list is 1 then 0; gives the original's it eq/moveq); the gun-shell switch starts with the AK case
+//   (its static counter is declared at 1177, 7 lines after the switch), then the Uzi case (whose constants the
+//   original hoists above the tbb), pistols, shotguns; both floats start at 0, every case sets both, and the AK
+//   case sets them after its counter test (the location lists then equal the original's: 0, 0.25/0.2, 0.45/0.3).
+//   The pellet retrace condition and the water test's ternary are unconfirmed shapes.
+// - DoBulletImpact: 20 bytes short (ratio 0.94). The shake at the end is CPad::GetPad(pPed->GetPedType()) (the
+//   original calls GetPad with the ped type still in r0 from the PLAYER1/PLAYER2 test; the draft passed 0). The
+//   object case's !GetIsStatic() force block is placed late in the original (if.end400, the 1871 test, gets
+//   nIncrementalHit reloaded into r6 and falls into the force block; the 1868/1869 path has a tail-duplicated copy
+//   of the test and branches to it); ours keeps nIncrementalHit in r10 from the ldrd and puts the force block after
+//   the 1869 path. The head-shot magBlood (an ite pair in the original) is `magBlood = 16; if (health < 0)
+//   magBlood = 32;`: the 16 gets line 0 as in the original, where an if/else had SimplifyCFG sink both stores into a
+//   select. The fShootForce test is on one line (1874, `if (` at 6 tabs: the flags load at column 34 is the first
+//   bitfield's name, the merged 0xa0 test at 51 its `||`, so the first operand has a 16-character name:
+//   bPoolBallPhysics). A one-line ternary instead places the force block as the original does (same size, ratio
+//   0.977) but keeps a branch on the first bit and contradicts those columns.
 // - FireInstantHitFromCar: same size (ratio 0.95). Only the non-bike block differs: the original loads origin.y and
 //   .z before .x for the += and the left operator- (isel scheduling; same IR shape as the bike block, which
 //   matches). In ours the three loads are one cluster (ScheduleDAGSDNodes::ClusterNeighboringLoads); the original's
@@ -42,10 +54,6 @@
 // - FireProjectile: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after the
 //   grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
 //   split; the != chain written either way and as !(== || ==) changes nothing);
-// - CVehicle::DoDriveByShootings: same size (ratio 0.88) since the clump is read as pPlayerPed->m_pRwObject (the
-//   DWARF has no GetRwObject; column 64 of line 3842 is m_pRwObject after `(RpClump*)pPlayerPed->`). Left: the
-//   bike branch's nAnimIds spills come out [0], [1], group, [2] where the original has [2], [1], group, [0]
-//   (reversing the three nAnimIds phis in the IR gives 0.89), and bFireWeapon/bLookLeft swap r8 and r9.
 #include "Weapon.h"
 #include "BulletInfo.h"
 #include "explosion.h"
@@ -517,9 +525,9 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
     if (pAltPosn)
         vecShotOrigin = *pAltPosn;
 
-    float fAccuracy;
-    CPed *pThisPed;
-    CTaskSimpleUseGun *pUseGunTask;
+    float fAccuracy = 0.0f;
+    CPed *pThisPed = NULL;
+    CTaskSimpleUseGun *pUseGunTask = NULL;
     if (pEntity->GetIsTypePed())
     {
         pThisPed = (CPed *)pEntity;
@@ -528,12 +536,6 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
         if (pThisPed->GetPlayerData() && pThisPed->m_nPedFlags.bIsDucking)
             fAccuracy *= 0.5f;
         pUseGunTask = pThisPed->GetPedIntelligence()->GetTaskUseGun();
-    }
-    else
-    {
-        fAccuracy = 0.0f;
-        pThisPed = NULL;
-        pUseGunTask = NULL;
     }
 
     if (m_eWeaponType == WEAPONTYPE_SHOTGUN || m_eWeaponType == WEAPONTYPE_SAWNOFF_SHOTGUN ||
@@ -603,7 +605,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
 
             fAccuracy = CGeneral::GetRandomNumberInRange(CMaths::Min(fAccuracy * 0.5f, 0.2f), fAccuracy);
 
-            CVector vecUp, vecRight;
+            CVector vecRight, vecUp;
             if (TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON ||
                 TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON_FROMCAR)
             {
@@ -668,7 +670,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
             fAccuracy *= MIN(1.0f, 3.0f * fPlayerAimScaleDist / pWeaponInfo->GetWeaponRange());
             fAccuracy *= fPlayerAimScale * pThisPed->GetPlayerData()->m_fAttackButtonCounter;
 
-            CVector vecUp, vecRight;
+            CVector vecRight, vecUp;
             if (TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON ||
                 TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON_FROMCAR)
             {
@@ -797,40 +799,42 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
     if (bCreateGunFx)
     {
         float fGunShellSize = 0.0f;
-        float fGunShellPosAdd = 0.2f;
+        float fGunShellPosAdd = 0.0f;
 
         switch (m_eWeaponType)
         {
-        case WEAPONTYPE_PISTOL:
-        case WEAPONTYPE_PISTOL_SILENCED:
-        case WEAPONTYPE_DESERT_EAGLE:
-        case WEAPONTYPE_SNIPERRIFLE:
-            fGunShellSize = 0.25f;
-            break;
-        case WEAPONTYPE_SHOTGUN:
-        case WEAPONTYPE_SAWNOFF_SHOTGUN:
-        case WEAPONTYPE_SPAS12_SHOTGUN:
-            fGunShellSize = 0.45f;
-            fGunShellPosAdd = 0.3f;
-            break;
         case WEAPONTYPE_AK47:
         case WEAPONTYPE_M4:
         case WEAPONTYPE_MINIGUN:
         {
-            fGunShellSize = 0.25f;
-            fGunShellPosAdd = 0.65f;
             static uint8 counter = 0;
             if (pWeaponInfo->GetWeaponFiringRate() < 50)
             {
                 if (++counter & 1)
-                    fGunShellSize = 0.0f;
+                    break;
             }
+            fGunShellSize = 0.25f;
+            fGunShellPosAdd = 0.65f;
             break;
         }
         case WEAPONTYPE_MICRO_UZI:
         case WEAPONTYPE_MP5:
         case WEAPONTYPE_TEC9:
             fGunShellSize = 0.3f;
+            fGunShellPosAdd = 0.2f;
+            break;
+        case WEAPONTYPE_PISTOL:
+        case WEAPONTYPE_PISTOL_SILENCED:
+        case WEAPONTYPE_DESERT_EAGLE:
+        case WEAPONTYPE_SNIPERRIFLE:
+            fGunShellSize = 0.25f;
+            fGunShellPosAdd = 0.2f;
+            break;
+        case WEAPONTYPE_SHOTGUN:
+        case WEAPONTYPE_SAWNOFF_SHOTGUN:
+        case WEAPONTYPE_SPAS12_SHOTGUN:
+            fGunShellSize = 0.45f;
+            fGunShellPosAdd = 0.3f;
             break;
         default:
             break;
@@ -841,9 +845,9 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
             CPointLights::AddLight(0, vecShotGunBarrel, CVector(0.0f, 0.0f, 0.0f), 3.0f, 0.25f, 0.22f, 0.0f, 0, false,
                                    NULL);
 
-            bool bDoGunFlash = false;
-            if (!pEntity->GetIsTypePed() || ((CPed *)pEntity)->m_pWeaponFlashFrame == NULL)
-                bDoGunFlash = true;
+            bool bDoGunFlash = true;
+            if (pEntity->GetIsTypePed() && ((CPed *)pEntity)->m_pWeaponFlashFrame)
+                bDoGunFlash = false;
 
             g_fx.TriggerGunshot(pEntity, vecShotGunBarrel, fxShotVector, bDoGunFlash);
 
@@ -2134,9 +2138,9 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
         CPed *pPed = (CPed *)pEntity;
         if (pPed->GetPedType() == PEDTYPE_PLAYER1 || pPed->GetPedType() == PEDTYPE_PLAYER2)
         {
-            CPad::GetPad(0)->StartShake_Distance(240, 128, FindPlayerPed(-1)->GetPosition().x,
-                                                 FindPlayerPed(-1)->GetPosition().y,
-                                                 FindPlayerPed(-1)->GetPosition().z);
+            CPad::GetPad(pPed->GetPedType())
+                ->StartShake_Distance(240, 128, FindPlayerPed(-1)->GetPosition().x, FindPlayerPed(-1)->GetPosition().y,
+                                      FindPlayerPed(-1)->GetPosition().z);
         }
     }
 }
@@ -2672,11 +2676,11 @@ void CVehicle::DoDriveByShootings()
 
     if (GetRideAnimData())
     {
+        bCanShootFwd = true;
         nAnimGroup = GetRideAnimData()->m_animGroup;
         nAnimIds[0] = ANIM_BIKE_DRIVEBY_LHS;
         nAnimIds[1] = ANIM_BIKE_DRIVEBY_RHS;
         nAnimIds[2] = ANIM_BIKE_DRIVEBY_FORWARD;
-        bCanShootFwd = true;
     }
     else if (m_nVehicleFlags.bLowVehicle)
     {
@@ -2703,21 +2707,24 @@ void CVehicle::DoDriveByShootings()
 
     pWeapon->Update(NULL);
 
-    bool bLookLeft;
-    bool bLookRight;
+    bool bLookLeft = false;
+    bool bLookRight = false;
     CAnimBlendAssociation *pAnim = NULL;
 
-    if (TheCamera.m_bObbeCinematicCarCamOn ||
-        TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING ||
-        TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOPDOWN)
+    if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOPDOWN || TheCamera.m_bObbeCinematicCarCamOn ||
+        TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING)
     {
-        bLookLeft = pPad->GetLookLeft(true);
-        bLookRight = pPad->GetLookRight(true);
+        if (pPad->GetLookLeft(true))
+            bLookLeft = true;
+        if (pPad->GetLookRight(true))
+            bLookRight = true;
     }
     else
     {
-        bLookLeft = TheCamera.Cams[TheCamera.ActiveCam].LookingLeft;
-        bLookRight = TheCamera.Cams[TheCamera.ActiveCam].LookingRight;
+        if (TheCamera.Cams[TheCamera.ActiveCam].LookingLeft)
+            bLookLeft = true;
+        if (TheCamera.Cams[TheCamera.ActiveCam].LookingRight)
+            bLookRight = true;
     }
 
     if (((bCanShootFwd && bFireWeapon) || (!bCanShootFwd && (bLookLeft || bLookRight))) && pWeapon->m_nAmmoTotal > 0)
