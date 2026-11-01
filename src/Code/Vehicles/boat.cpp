@@ -817,64 +817,65 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
 
     if (m_aBoatNodes[1])
     {
-        RpAtomic *pAtomic = NULL;
+        RpAtomic *pCurrentAtomic = NULL;
+        RpAtomic **ppAtomicData = &pCurrentAtomic;
 
-        RwFrameForAllObjects(m_aBoatNodes[1], GetBoatAtomicObjectCB, &pAtomic);
-        if (pAtomic)
-        {
-            CObject *pObject = new CObject();
+        RwFrameForAllObjects(m_aBoatNodes[1], GetBoatAtomicObjectCB, ppAtomicData);
+        if (pCurrentAtomic == NULL)
+            return;
 
-            if (pObject)
-            {
-                pObject->SetModelIndexNoCreate(379);
+        CObject *pComponent = new CObject();
 
-                pObject->RefModelInfo(GetModelIndex());
+        if (pComponent == NULL)
+            return;
 
-                RwMatrix *pMatrix = RwFrameGetLTM(m_aBoatNodes[1]);
-                RwFrame *pFrame = RwFrameCreate();
+        pComponent->SetModelIndexNoCreate(379);
 
-                pAtomic = RpAtomicClone(pAtomic);
-                *RwFrameGetMatrix(pFrame) = *pMatrix;
-                RpAtomicSetFrame(pAtomic, pFrame);
+        pComponent->RefModelInfo(m_nModelIndex);
 
-                CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, NULL);
+        RwMatrix *pMatrix = RwFrameGetLTM(m_aBoatNodes[1]);
+        RwFrame *pFrame = RwFrameCreate();
 
-                pObject->AttachToRwObject((RwObject *)pAtomic, true);
-                pObject->m_nFlags.bDontStream = true;
+        pCurrentAtomic = RpAtomicClone(pCurrentAtomic);
+        *RwFrameGetMatrix(pFrame) = *pMatrix;
+        RpAtomicSetFrame(pCurrentAtomic, pFrame);
 
-                pObject->SetMass(10.0f);
-                pObject->SetTurnMass(25.0f);
-                pObject->SetAirResistance(0.99f);
-                pObject->SetElasticity(0.1f);
-                pObject->SetBuoyancyConstant(0.008f * 10.0f / 0.75f);
+        CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, NULL);
 
-                CObject::nNoTempObjects++;
-                pObject->ObjectCreatedBy = TEMP_OBJECT;
-                pObject->SetIsStatic(false);
-                pObject->m_nObjectFlags.bIsPickUp = false;
+        pComponent->AttachToRwObject((RwObject *)pCurrentAtomic, true);
+        pComponent->m_nFlags.bDontStream = true;
 
-                pObject->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 20000;
+        pComponent->SetMass(10.0f);
+        pComponent->SetTurnMass(25.0f);
+        pComponent->SetAirResistance(0.99f);
+        pComponent->SetElasticity(0.1f);
+        pComponent->SetBuoyancyConstant(0.008f * 10.0f / 0.75f);
 
-                pObject->m_vecMoveSpeed = m_vecMoveSpeed;
-                pObject->m_vecMoveSpeed.z = GetMatrix().GetUp().z > 0.0f ? 0.3f : 0.0f;
+        CObject::nNoTempObjects++;
+        pComponent->ObjectCreatedBy = TEMP_OBJECT;
+        pComponent->SetIsStatic(false);
+        pComponent->m_nObjectFlags.bIsPickUp = false;
 
-                pObject->m_vecTurnSpeed = m_vecTurnSpeed * 2.0f;
-                pObject->m_vecTurnSpeed.x = 0.5f;
+        pComponent->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 20000;
 
-                CVector vecTemp = pObject->GetPosition() - GetPosition();
-                vecTemp.Normalise();
-                if (GetMatrix().GetUp().z > 0.0f)
-                    vecTemp += GetMatrix().GetUp();
-                pObject->GetMatrix().Translate(vecTemp);
+        pComponent->m_vecMoveSpeed = m_vecMoveSpeed;
+        pComponent->m_vecMoveSpeed.z = GetMatrix().GetUp().z > 0.0f ? 0.3f : 0.0f;
 
-                CWorld::Add(pObject);
+        pComponent->m_vecTurnSpeed = m_vecTurnSpeed * 2.0f;
+        pComponent->m_vecTurnSpeed.x = 0.5f;
 
-                pAtomic = NULL;
-                RwFrameForAllObjects(m_aBoatNodes[1], GetBoatAtomicObjectCB, &pAtomic);
-                if (pAtomic)
-                    RpAtomicSetFlags(pAtomic, 0);
-            }
-        }
+        CVector vecTemp = pComponent->GetPosition() - GetPosition();
+        vecTemp.Normalise();
+        if (GetMatrix().GetUp().z > 0.0f)
+            vecTemp += GetMatrix().GetUp();
+        pComponent->GetMatrix().Translate(vecTemp);
+
+        CWorld::Add(pComponent);
+
+        pCurrentAtomic = NULL;
+        RwFrameForAllObjects(m_aBoatNodes[1], GetBoatAtomicObjectCB, ppAtomicData);
+        if (pCurrentAtomic)
+            RpAtomicSetFlags(pCurrentAtomic, 0);
     }
 }
 
