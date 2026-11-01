@@ -1,28 +1,3 @@
-// Work in progress: 35 of the unit's 37 functions match (36 with CPedStats::Initialise, see below), plus the static
-// initializer (specialfx.h's COLMISSION colours) and the CDecisionMakerTypes constructor it emits. Left:
-// - CTaskSimpleFight::LoadMeleeData: 1420 bytes against 1436. The source now follows the line table's columns
-//   (`*pLine`, strcmp(aTempName, name), START_COMBO/START_LEVELS inside an else block at depth 3, GetHitSound
-//   through its AudioEvent local) and the frame is the only difference: the original keeps &vecHitLevel in r5
-//   across the loop (ours rematerialises it as sp+0x50), so it spills nCurrentLine + 1 across the switch
-//   ([sp, #0x20], 8 more bytes of frame) where ours keeps it in r8 and hoists the "END_MELEE_DATA" address.
-//   Unconfirmed what makes the original keep the pointer; lines 5188-5198 (between the levels sscanf and the
-//   m_aHitOffset copy) carry no code. What was ruled out (debug-compiler traces and IR surgery, 2026-11-01):
-//   - the IR's shape of &vecHitLevel.x: ours is a zero GEP that CodeGenPrepare turns into a bitcast and sinks into
-//     the sscanf block; making it a cross-block value (codegen only) changes nothing, MachineLICM hoists the frame
-//     address anyway and greedy rematerialises it (its spill weight, 1.5e-4, loses to the hoisted END_COMBO and
-//     END_MELEE_DATA addresses, 1.8e-4 and 3.3e-4);
-//   - block order: the original tests '#' first and falls through to the LoadLine latch, which in switch lowering
-//     means the latch (while.cond.backedge) follows the test block at isel; ours is placed after the END_COMBO block
-//     (LoopSimplify puts the unique backedge block after the header's last predecessor in use-list order, and ours
-//     makes the '#'/'\0' switch at the second SimplifyCFG, newer than the other backedges). Moving it there, or
-//     keeping the `||` as two branches, gives the original's size and layout up to the loop body but not its
-//     registers. So the remaining difference is in what greedy sees (weights, sizes), not yet traced to a source
-//     shape.
-// - CPedStats::Initialise matches (its loop counter is the DWARF's uint16) but its tail call to
-//   LoadDefaultDecisionMaker is resolved inside this object, so it differs by LoadMeleeData's 16 bytes until that
-//   one matches.
-// Style seen in the columns (no code impact): `if(` without a space; the case-1 loop header is 5 columns shorter than
-// ours (probably `for(int32 i=0; i<...; i++)`, unconfirmed).
 #include "Game.h"
 #include "Camera.h"
 #include "fileMgr.h"
@@ -351,142 +326,6 @@ bool CGame::InitialiseCoreDataAfterRW()
         return true;
 
     return false;
-}
-
-void CTempColModels::Initialise()
-{
-    CCollisionData *pColData;
-
-    ms_colModelBBox.GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelBBox.GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
-    ms_colModelBBox.m_level = LEVEL_GENERIC;
-
-    ms_colModelCutObj[0].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelCutObj[0].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
-    ms_colModelCutObj[0].m_level = LEVEL_GENERIC;
-
-    ms_colModelCutObj[1].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelCutObj[1].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
-    ms_colModelCutObj[1].m_level = LEVEL_GENERIC;
-
-    ms_colModelCutObj[2].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelCutObj[2].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
-    ms_colModelCutObj[2].m_level = LEVEL_GENERIC;
-
-    ms_colModelCutObj[3].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelCutObj[3].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
-    ms_colModelCutObj[3].m_level = LEVEL_GENERIC;
-
-    ms_colModelCutObj[4].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelCutObj[4].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
-    ms_colModelCutObj[4].m_level = LEVEL_GENERIC;
-
-    ms_colModelPed1.AllocateData(3, 0, 2, 0, 0, false);
-    pColData = ms_colModelPed1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
-    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
-    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
-    pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
-    pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
-    pColData->m_nNoOfLines = 0;
-    ms_colModelPed1.GetBoundSphere().Set(1.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelPed1.GetBoundBox().Set(CVector(-0.35f, -0.35f, -1.0f), CVector(0.35f, 0.35f, 0.95f));
-    ms_colModelPed1.m_level = LEVEL_GENERIC;
-
-    ms_colModelPed2.AllocateData(9, 0, 2, 0, 0, false);
-    pColData = ms_colModelPed2.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
-    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
-    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
-    pColData->m_pSphereArray[3].Set(0.13f, CVector(0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
-    pColData->m_pSphereArray[4].Set(0.13f, CVector(0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
-    pColData->m_pSphereArray[5].Set(0.13f, CVector(-0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
-    pColData->m_pSphereArray[6].Set(0.13f, CVector(-0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
-    pColData->m_pSphereArray[7].Set(0.2f, CVector(0.0f, 0.5f, 1.45f - 1.0f), 62, PED_SPHERE_LEG_R, 255);
-    pColData->m_pSphereArray[8].Set(0.35f, CVector(0.0f, 0.55f, 1.2f - 1.0f), 62, PED_SPHERE_MIDSECTION, 255);
-    pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
-    pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
-    pColData->m_nNoOfLines = 0;
-    ms_colModelPed2.GetBoundSphere().Set(1.0f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelPed2.GetBoundBox().Set(CVector(-0.35f, -0.35f, -1.0f), CVector(0.35f, 0.9f, 0.95f));
-    ms_colModelPed2.m_level = LEVEL_GENERIC;
-
-    ms_colModelDoor1.AllocateData(3, 0, 0, 0, 0, false);
-    pColData = ms_colModelDoor1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, -0.25f, -0.35f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.0f, -0.95f, -0.35f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.25f, CVector(0.0f, -0.6f, 0.25f), 64, 0, 255);
-    ms_colModelDoor1.GetBoundSphere().Set(1.5f, CVector(0.0f, -0.6f, 0.0f));
-    ms_colModelDoor1.GetBoundBox().Set(CVector(-0.3f, 0.0f, -0.6f), CVector(0.3f, -1.2f, 0.6f));
-    ms_colModelDoor1.m_level = LEVEL_GENERIC;
-
-    ms_colModelBumper1.AllocateData(4, 0, 0, 0, 0, false);
-    pColData = ms_colModelBumper1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.85f, -0.05f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.4f, 0.05f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.4f, 0.05f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.85f, -0.05f, 0.0f), 64, 0, 255);
-    ms_colModelBumper1.GetBoundSphere().Set(2.2f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelBumper1.GetBoundBox().Set(CVector(-1.2f, -0.3f, -0.2f), CVector(1.2f, 0.3f, 0.2f));
-    ms_colModelBumper1.m_level = LEVEL_GENERIC;
-
-    ms_colModelPanel1.AllocateData(4, 0, 0, 0, 0, false);
-    pColData = ms_colModelPanel1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.15f, 0.45f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.15f, -0.45f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.15f, -0.45f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.15f, 0.45f, 0.0f), 64, 0, 255);
-    ms_colModelPanel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelPanel1.GetBoundBox().Set(CVector(-0.3f, -0.6f, -0.15f), CVector(0.3f, 0.6f, 0.15f));
-    ms_colModelPanel1.m_level = LEVEL_GENERIC;
-
-    ms_colModelBonnet1.AllocateData(4, 0, 0, 0, 0, false);
-    pColData = ms_colModelBonnet1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, 0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, 0.9f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, 0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, 0.9f, 0.0f), 64, 0, 255);
-    ms_colModelBonnet1.GetBoundSphere().Set(1.7f, CVector(0.0f, 0.5f, 0.0f));
-    ms_colModelBonnet1.GetBoundBox().Set(CVector(-0.7f, -0.2f, -0.3f), CVector(0.7f, 1.2f, 0.3f));
-    ms_colModelBonnet1.m_level = LEVEL_GENERIC;
-
-    ms_colModelBoot1.AllocateData(4, 0, 0, 0, 0, false);
-    pColData = ms_colModelBoot1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, -0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, -0.6f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, -0.1f, 0.0f), 64, 0, 255);
-    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, -0.6f, 0.0f), 64, 0, 255);
-    ms_colModelBoot1.GetBoundSphere().Set(1.4f, CVector(0.0f, -0.4f, 0.0f));
-    ms_colModelBoot1.GetBoundBox().Set(CVector(-0.7f, -0.9f, -0.3f), CVector(0.7f, 0.2f, 0.3f));
-    ms_colModelBoot1.m_level = LEVEL_GENERIC;
-
-    ms_colModelWheel1.AllocateData(2, 0, 0, 0, 0, false);
-    pColData = ms_colModelWheel1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.35f, CVector(-0.3f, 0.0f, 0.0f), 60, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.3f, 0.0f, 0.0f), 60, 0, 255);
-    ms_colModelWheel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
-    ms_colModelWheel1.GetBoundBox().Set(CVector(-0.7f, -0.4f, -0.4f), CVector(0.7f, 0.4f, 0.4f));
-    ms_colModelWheel1.m_level = LEVEL_GENERIC;
-
-    ms_colModelBodyPart1.AllocateData(2, 0, 0, 0, 0, false);
-    pColData = ms_colModelBodyPart1.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.2f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.2f, CVector(0.8f, 0.0f, 0.0f), 62, 0, 255);
-    ms_colModelBodyPart1.GetBoundSphere().Set(0.7f, CVector(0.4f, 0.0f, 0.0f));
-    ms_colModelBodyPart1.GetBoundBox().Set(CVector(-0.3f, -0.3f, -0.3f), CVector(1.1f, 0.3f, 0.3f));
-    ms_colModelBodyPart1.m_level = LEVEL_GENERIC;
-
-    ms_colModelBodyPart2.AllocateData(2, 0, 0, 0, 0, false);
-    pColData = ms_colModelBodyPart2.GetCollisionData();
-    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
-    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.5f, 0.0f, 0.0f), 62, 0, 255);
-    ms_colModelBodyPart2.GetBoundSphere().Set(0.5f, CVector(0.25f, 0.0f, 0.0f));
-    ms_colModelBodyPart2.GetBoundBox().Set(CVector(-0.2f, -0.2f, -0.2f), CVector(0.7f, 0.2f, 0.2f));
-    ms_colModelBodyPart2.m_level = LEVEL_GENERIC;
-
-    ms_colModelWeapon.SetBoundRadius(0.25f);
-    ms_colModelWeapon.SetBoundBoxMin(CVector(-0.25f, -0.25f, -0.25f));
-    ms_colModelWeapon.SetBoundBoxMax(CVector(0.25f, 0.25f, 0.25f));
 }
 
 bool CGame::Init1(const char *pDatFile)
@@ -887,6 +726,152 @@ void CHud::Initialise()
 
     CTxdStore::PopCurrentTxd();
     ReInitialise();
+}
+
+void CTempColModels::Initialise()
+{
+    CCollisionData *pColData;
+
+    ms_colModelBBox.GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelBBox.GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelBBox.m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[0].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[0].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[0].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[1].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[1].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[1].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[2].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[2].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[2].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[3].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[3].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[3].m_level = LEVEL_GENERIC;
+
+    ms_colModelCutObj[4].GetBoundSphere().Set(2.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelCutObj[4].GetBoundBox().Set(CVector(-2.0f, -2.0f, -2.0f), CVector(2.0f, 2.0f, 2.0f));
+    ms_colModelCutObj[4].m_level = LEVEL_GENERIC;
+
+    ms_colModelPed1.AllocateData(3, 0, 2, 0, 0, false);
+    pColData = ms_colModelPed1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
+    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
+    pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
+    pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
+    pColData->m_nNoOfLines = 0;
+    ms_colModelPed1.GetBoundSphere().Set(1.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelPed1.GetBoundBox().Set(CVector(-0.35f, -0.35f, -1.0f), CVector(0.35f, 0.35f, 0.95f));
+    ms_colModelPed1.m_level = LEVEL_GENERIC;
+
+    ms_colModelPed2.AllocateData(9, 0, 2, 0, 0, false);
+    pColData = ms_colModelPed2.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(0.0f, 0.0f, 0.8f - 1.0f), 62, PED_COL_SPHERE_LEG, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.0f, 0.0f, 1.2f - 1.0f), 62, PED_COL_SPHERE_MID, 255);
+    pColData->m_pSphereArray[2].Set(0.35f, CVector(0.0f, 0.0f, 1.6f - 1.0f), 62, PED_COL_SPHERE_HEAD, 255);
+    pColData->m_pSphereArray[3].Set(0.13f, CVector(0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
+    pColData->m_pSphereArray[4].Set(0.13f, CVector(0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_R, 255);
+    pColData->m_pSphereArray[5].Set(0.13f, CVector(-0.18f, 0.35f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
+    pColData->m_pSphereArray[6].Set(0.13f, CVector(-0.18f, 0.5f, 0.75f), 62, PED_SPHERE_UPPERARM_L, 255);
+    pColData->m_pSphereArray[7].Set(0.2f, CVector(0.0f, 0.5f, 1.45f - 1.0f), 62, PED_SPHERE_LEG_R, 255);
+    pColData->m_pSphereArray[8].Set(0.35f, CVector(0.0f, 0.55f, 1.2f - 1.0f), 62, PED_SPHERE_MIDSECTION, 255);
+    pColData->m_pLineArray[0].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, -1.0f));
+    pColData->m_pLineArray[1].Set(CVector(0.0f, 0.0f, 0.0f), CVector(0.0f, 0.0f, 1.0f));
+    pColData->m_nNoOfLines = 0;
+    ms_colModelPed2.GetBoundSphere().Set(1.0f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelPed2.GetBoundBox().Set(CVector(-0.35f, -0.35f, -1.0f), CVector(0.35f, 0.9f, 0.95f));
+    ms_colModelPed2.m_level = LEVEL_GENERIC;
+
+    ms_colModelDoor1.AllocateData(3, 0, 0, 0, 0, false);
+    pColData = ms_colModelDoor1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, -0.25f, -0.35f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.0f, -0.95f, -0.35f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.25f, CVector(0.0f, -0.6f, 0.25f), 64, 0, 255);
+    ms_colModelDoor1.GetBoundSphere().Set(1.5f, CVector(0.0f, -0.6f, 0.0f));
+    ms_colModelDoor1.GetBoundBox().Set(CVector(-0.3f, 0.0f, -0.6f), CVector(0.3f, -1.2f, 0.6f));
+    ms_colModelDoor1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBumper1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelBumper1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.85f, -0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.4f, 0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.4f, 0.05f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.85f, -0.05f, 0.0f), 64, 0, 255);
+    ms_colModelBumper1.GetBoundSphere().Set(2.2f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelBumper1.GetBoundBox().Set(CVector(-1.2f, -0.3f, -0.2f), CVector(1.2f, 0.3f, 0.2f));
+    ms_colModelBumper1.m_level = LEVEL_GENERIC;
+
+    ms_colModelPanel1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelPanel1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.15f, 0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.15f, -0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.15f, CVector(-0.15f, -0.45f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.15f, CVector(-0.15f, 0.45f, 0.0f), 64, 0, 255);
+    ms_colModelPanel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelPanel1.GetBoundBox().Set(CVector(-0.3f, -0.6f, -0.15f), CVector(0.3f, 0.6f, 0.15f));
+    ms_colModelPanel1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBonnet1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelBonnet1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, 0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, 0.9f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, 0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, 0.9f, 0.0f), 64, 0, 255);
+    ms_colModelBonnet1.GetBoundSphere().Set(1.7f, CVector(0.0f, 0.5f, 0.0f));
+    ms_colModelBonnet1.GetBoundBox().Set(CVector(-0.7f, -0.2f, -0.3f), CVector(0.7f, 1.2f, 0.3f));
+    ms_colModelBonnet1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBoot1.AllocateData(4, 0, 0, 0, 0, false);
+    pColData = ms_colModelBoot1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(-0.4f, -0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(-0.4f, -0.6f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[2].Set(0.2f, CVector(0.4f, -0.1f, 0.0f), 64, 0, 255);
+    pColData->m_pSphereArray[3].Set(0.2f, CVector(0.4f, -0.6f, 0.0f), 64, 0, 255);
+    ms_colModelBoot1.GetBoundSphere().Set(1.4f, CVector(0.0f, -0.4f, 0.0f));
+    ms_colModelBoot1.GetBoundBox().Set(CVector(-0.7f, -0.9f, -0.3f), CVector(0.7f, 0.2f, 0.3f));
+    ms_colModelBoot1.m_level = LEVEL_GENERIC;
+
+    ms_colModelWheel1.AllocateData(2, 0, 0, 0, 0, false);
+    pColData = ms_colModelWheel1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.35f, CVector(-0.3f, 0.0f, 0.0f), 60, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.35f, CVector(0.3f, 0.0f, 0.0f), 60, 0, 255);
+    ms_colModelWheel1.GetBoundSphere().Set(1.4f, CVector(0.0f, 0.0f, 0.0f));
+    ms_colModelWheel1.GetBoundBox().Set(CVector(-0.7f, -0.4f, -0.4f), CVector(0.7f, 0.4f, 0.4f));
+    ms_colModelWheel1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBodyPart1.AllocateData(2, 0, 0, 0, 0, false);
+    pColData = ms_colModelBodyPart1.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.2f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.2f, CVector(0.8f, 0.0f, 0.0f), 62, 0, 255);
+    ms_colModelBodyPart1.GetBoundSphere().Set(0.7f, CVector(0.4f, 0.0f, 0.0f));
+    ms_colModelBodyPart1.GetBoundBox().Set(CVector(-0.3f, -0.3f, -0.3f), CVector(1.1f, 0.3f, 0.3f));
+    ms_colModelBodyPart1.m_level = LEVEL_GENERIC;
+
+    ms_colModelBodyPart2.AllocateData(2, 0, 0, 0, 0, false);
+    pColData = ms_colModelBodyPart2.GetCollisionData();
+    pColData->m_pSphereArray[0].Set(0.15f, CVector(0.0f, 0.0f, 0.0f), 62, 0, 255);
+    pColData->m_pSphereArray[1].Set(0.15f, CVector(0.5f, 0.0f, 0.0f), 62, 0, 255);
+    ms_colModelBodyPart2.GetBoundSphere().Set(0.5f, CVector(0.25f, 0.0f, 0.0f));
+    ms_colModelBodyPart2.GetBoundBox().Set(CVector(-0.2f, -0.2f, -0.2f), CVector(0.7f, 0.2f, 0.2f));
+    ms_colModelBodyPart2.m_level = LEVEL_GENERIC;
+
+    ms_colModelWeapon.SetBoundRadius(0.25f);
+    ms_colModelWeapon.SetBoundBoxMin(CVector(-0.25f, -0.25f, -0.25f));
+    ms_colModelWeapon.SetBoundBoxMax(CVector(0.25f, 0.25f, 0.25f));
+}
+
+void cHandlingDataMgr::Initialise()
+{
+    LoadHandlingData();
+    m_fCoefficientOfRestitution = 0.1f;
+    m_fWheelFriction = 0.9f;
+    m_aResistanceTable[0] = 1.0f;
+    m_aResistanceTable[1] = 0.8f;
+    m_aResistanceTable[2] = 0.98f;
 }
 
 void cHandlingDataMgr::LoadHandlingData()
@@ -1438,16 +1423,6 @@ void cHandlingDataMgr::LoadHandlingData()
     CFileMgr::CloseFile(fid);
 }
 
-void cHandlingDataMgr::Initialise()
-{
-    LoadHandlingData();
-    m_fCoefficientOfRestitution = 0.1f;
-    m_fWheelFriction = 0.9f;
-    m_aResistanceTable[0] = 1.0f;
-    m_aResistanceTable[1] = 0.8f;
-    m_aResistanceTable[2] = 0.98f;
-}
-
 void CPedStats::Initialise()
 {
     ms_apPedStats = new CPedStats[PEDSTAT_NUM];
@@ -1511,6 +1486,38 @@ void CPedStats::LoadPedStats()
     CFileMgr::CloseFile(fid);
 }
 
+void CDecisionMakerTypes::LoadEventIndices(int *pMap, const char *pName)
+{
+    int i;
+
+    for (i = 0; i < 96; i++)
+    {
+        pMap[i] = 0;
+    }
+
+    CFileMgr::SetDir("");
+    CFileMgr::SetDir("data\\decision\\");
+    const u_native fileID = CFileMgr::OpenFile(pName, "r");
+    CFileMgr::SetDir("");
+
+    int index = 0;
+    char line[256];
+
+    while (CFileMgr::ReadLine(fileID, line, 256) == true)
+    {
+        if (line[0] != '\n' && line[0] != '\0')
+        {
+            int iEventType;
+            char eventName[256];
+            sscanf(line, "%s %d", eventName, &iEventType);
+            pMap[iEventType] = index;
+            index++;
+        }
+    }
+
+    CFileMgr::CloseFile(fileID);
+}
+
 void CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker()
 {
     CDecisionMakerTypes::GetDecisionMakerTypes()->LoadEventIndices();
@@ -1553,38 +1560,6 @@ void CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker()
 
     LoadDecisionMaker("RANDOM.grp", 1, false, -1);
     LoadDecisionMaker("RANDOM2.grp", 1, false, -1);
-}
-
-void CDecisionMakerTypes::LoadEventIndices(int *pMap, const char *pName)
-{
-    int i;
-
-    for (i = 0; i < 96; i++)
-    {
-        pMap[i] = 0;
-    }
-
-    CFileMgr::SetDir("");
-    CFileMgr::SetDir("data\\decision\\");
-    const u_native fileID = CFileMgr::OpenFile(pName, "r");
-    CFileMgr::SetDir("");
-
-    int index = 0;
-    char line[256];
-
-    while (CFileMgr::ReadLine(fileID, line, 256) == true)
-    {
-        if (line[0] != '\n' && line[0] != '\0')
-        {
-            int iEventType;
-            char eventName[256];
-            sscanf(line, "%s %d", eventName, &iEventType);
-            pMap[iEventType] = index;
-            index++;
-        }
-    }
-
-    CFileMgr::CloseFile(fileID);
 }
 
 void CTimeCycle::Initialise(bool bPalFile)
@@ -1817,7 +1792,10 @@ void CPopCycle::Initialise()
 
 void CCamera::Init()
 {
-    memset(&m_bAboveGroundTrainNodesLoaded, 0, sizeof(CCamera) - sizeof(CPlaceable));
+    // a byte pointer: the original clears it with __aeabi_memclr (alignment 1), where a member's address gives
+    // __aeabi_memclr4. The line table splits it over two lines (the address at 3968:25, the call at 3969:15),
+    // whose exact spelling is unconfirmed
+    memset((uint8 *)this + sizeof(CPlaceable), 0, sizeof(CCamera) - sizeof(CPlaceable));
 
     TheCamera.InitialiseScriptableComponents();
 
@@ -2017,6 +1995,16 @@ void CCamera::Init()
     m_bResetOldMatrix = true;
 }
 
+void CAnimManager::Initialise()
+{
+    ms_numAnimations = 0;
+    ms_numAnimBlocks = 0;
+    ms_numAnimAssocDefinitions = 118;
+    ms_animCache.Init(50);
+    ReadAnimAssociationDefinitions();
+    RegisterAnimBlock("ped");
+}
+
 void CAnimManager::ReadAnimAssociationDefinitions()
 {
     bool loadingAnims = false;
@@ -2052,6 +2040,196 @@ void CAnimManager::ReadAnimAssociationDefinitions()
                 else
                     AddAnimToAssocDefinition(pDef, name);
             }
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+}
+
+void InitModelIndices()
+{
+    MI_TRAFFICLIGHTS = -1;
+    MI_TRAFFICLIGHTS_VERTICAL = -1;
+    MI_TRAFFICLIGHTS_MIAMI = -1;
+    MI_TRAFFICLIGHTS_VEGAS = -1;
+    MI_TRAFFICLIGHTS_TWOVERTICAL = -1;
+    MI_SINGLESTREETLIGHTS1 = -1;
+    MI_SINGLESTREETLIGHTS2 = -1;
+    MI_SINGLESTREETLIGHTS3 = -1;
+    MI_DOUBLESTREETLIGHTS = -1;
+    MI_STREETLAMP1 = -1;
+    MI_STREETLAMP2 = -1;
+    MODELID_CRANE_1 = -1;
+    MODELID_CRANE_2 = -1;
+    MODELID_CRANE_3 = -1;
+    MODELID_CRANE_4 = -1;
+    MODELID_CRANE_5 = -1;
+    MODELID_CRANE_6 = -1;
+    MI_PARKINGMETER = -1;
+    MI_PARKINGMETER2 = -1;
+    MI_MALLFAN = -1;
+    MI_HOTELFAN_NIGHT = -1;
+    MI_HOTELFAN_DAY = -1;
+    MI_HOTROOMFAN = -1;
+    MI_PHONEBOOTH1 = -1;
+    MI_WASTEBIN = -1;
+    MI_BIN = -1;
+    MI_POSTBOX1 = -1;
+    MI_NEWSSTAND = -1;
+    MI_TRAFFICCONE = -1;
+    MI_DUMP1 = -1;
+    MI_ROADWORKBARRIER1 = -1;
+    MI_ROADBLOCKFUCKEDCAR1 = -1;
+    MI_ROADBLOCKFUCKEDCAR2 = -1;
+    MI_BUSSIGN1 = -1;
+    MI_NOPARKINGSIGN1 = -1;
+    MI_PHONESIGN = -1;
+    MI_FIRE_HYDRANT = -1;
+    MI_COLLECTABLE1 = -1;
+    MI_MONEY = -1;
+    MI_CARMINE = -1;
+    MI_NAUTICALMINE = -1;
+    MI_TELLY = -1;
+    MI_BRIEFCASE = -1;
+    MI_GLASS1 = -1;
+    MI_GLASS8 = -1;
+    MI_EXPLODINGBARREL = -1;
+    MI_PICKUP_ADRENALINE = -1;
+    MI_PICKUP_BODYARMOUR = -1;
+    MI_PICKUP_INFO = -1;
+    MI_PICKUP_HEALTH = -1;
+    MI_PICKUP_PROPERTY = -1;
+    MI_PICKUP_PROPERTY_FORSALE = -1;
+    MI_PICKUP_BONUS = -1;
+    MI_PICKUP_BRIBE = -1;
+    MI_PICKUP_KILLFRENZY = -1;
+    MI_PICKUP_CAMERA = -1;
+    MI_PICKUP_PARACHUTE = -1;
+    MI_PICKUP_REVENUE = -1;
+    MI_PICKUP_SAVEGAME = -1;
+    MI_PICKUP_CLOTHES = -1;
+    MI_PICKUP_2P_KILLFRENZY = -1;
+    MI_PICKUP_2P_COOP = -1;
+    MI_BOLLARDLIGHT = -1;
+    MI_PARACHUTE_BACKPACK = -1;
+    MI_OYSTER = -1;
+    MI_HORSESHOE = -1;
+    MI_LAMPPOST1 = -1;
+    MI_MLAMPPOST = -1;
+    MI_BARRIER1 = -1;
+    MI_LITTLEHA_POLICE = -1;
+    MI_TELPOLE02 = -1;
+    MI_TRAFFICLIGHT01 = -1;
+    MI_PARKBENCH = -1;
+    MI_LIGHTBEAM = -1;
+    MI_AIRPORTRADAR = -1;
+    MI_RCBOMB = -1;
+    MI_BEACHBALL = -1;
+    MI_SANDCASTLE1 = -1;
+    MI_SANDCASTLE2 = -1;
+    MI_JELLYFISH = -1;
+    MI_JELLYFISH01 = -1;
+    MI_FISH1SINGLE = -1;
+    MI_FISH1S = -1;
+    MI_FISH2SINGLE = -1;
+    MI_FISH2S = -1;
+    MI_FISH3SINGLE = -1;
+    MI_FISH3S = -1;
+    MI_TURTLE = -1;
+    MI_DOLPHIN = -1;
+    MI_SHARK = -1;
+    MI_SUBMARINE = -1;
+    MI_ESCALATORSTEP = -1;
+    MI_ESCALATORSTEP8 = -1;
+    MI_LOUNGE_WOOD_UP = -1;
+    MI_LOUNGE_TOWEL_UP = -1;
+    MI_LOUNGE_WOOD_DN = -1;
+    MI_LOTION = -1;
+    MI_BEACHTOWEL01 = -1;
+    MI_BEACHTOWEL02 = -1;
+    MI_BEACHTOWEL03 = -1;
+    MI_BEACHTOWEL04 = -1;
+    MI_BLIMP_NIGHT = -1;
+    MI_BLIMP_DAY = -1;
+    MI_YT_MAIN_BODY = -1;
+    MI_YT_MAIN_BODY2 = -1;
+    MI_TRAFFICLIGHTS_3 = -1;
+    MI_TRAFFICLIGHTS_4 = -1;
+    MI_TRAFFICLIGHTS_5 = -1;
+    MI_TRAFFICLIGHTS_GAY = -1;
+    MI_IMY_SHASH_WALL = -1;
+    MI_HYDRAULICS = -1;
+    MI_STEREO_UPGRADE = -1;
+    MI_BASKETBALL = -1;
+    MI_POOL_CUE_BALL = -1;
+    MI_PUNCHBAG = -1;
+    MI_IMY_GRAY_CRATE = -1;
+}
+
+void CStreaming::ReadIniFile()
+{
+    char *pLine;
+    char *pToken1;
+    char *pToken2;
+    bool memFound = false;
+
+    u_native fid = CFileMgr::OpenFile("stream.ini", "r");
+
+    while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
+    {
+        if (*pLine == '\0' || *pLine == '#')
+            continue;
+
+        pToken1 = strtok(pLine, " ,\t");
+        pToken2 = strtok(NULL, " ,\t");
+        if (!strcasecmp(pToken1, "memory") && !memFound)
+        {
+            ms_memoryAvailable = atoi(pToken2) * 1024;
+        }
+        else if (!strcasecmp(pToken1, "devkit_memory"))
+        {
+            ms_memoryAvailable = atoi(pToken2) * 1024;
+            memFound = true;
+        }
+        else if (!strcasecmp(pToken1, "vehicles"))
+        {
+            desiredNumVehiclesLoaded = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "dontbuildpaths"))
+        {
+            bDontBuildPaths = true;
+        }
+        else if (!strcasecmp(pToken1, "pe_lightchangerate"))
+        {
+            CPostEffects::SCREEN_EXTRA_MULT_CHANGE_RATE = atof(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_lightingbasecap"))
+        {
+            CPostEffects::SCREEN_EXTRA_MULT_BASE_CAP = atof(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_lightingbasemult"))
+        {
+            CPostEffects::SCREEN_EXTRA_MULT_BASE_MULT = atof(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_leftx"))
+        {
+            CPostEffects::m_colourLeftUOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_rightx"))
+        {
+            CPostEffects::m_colourRightUOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_topy"))
+        {
+            CPostEffects::m_colourTopVOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_bottomy"))
+        {
+            CPostEffects::m_colourBottomVOffset = atoi(pToken2);
+        }
+        else if (!strcasecmp(pToken1, "pe_bRadiosity"))
+        {
+            CPostEffects::m_bRadiosity = atoi(pToken2) != 0;
         }
     }
 
@@ -2612,6 +2790,11 @@ void CTaskSimpleFight::LoadMeleeData()
             else if (!strncmp(pLine, "START_LEVELS", 12))
                 bReadingLevels = true;
         }
+
+        // the DWARF has lineNo as a constant 0: the increment is dead, but it gives every pass that doesn't
+        // `continue` one common tail (lines 5284-5291 have no code), which puts the loop's latch after the
+        // '#'/'\0' test as in the original (a dead filePosn++ compiles the same)
+        lineNo++;
     }
 
     CFileMgr::CloseFile(fid);
@@ -2676,204 +2859,4 @@ Int16 CTaskSimpleFight::GetHitSound(const int32 nHitSound)
     }
 
     return AudioEvent;
-}
-
-void CAnimManager::Initialise()
-{
-    ms_numAnimations = 0;
-    ms_numAnimBlocks = 0;
-    ms_numAnimAssocDefinitions = 118;
-    ms_animCache.Init(50);
-    ReadAnimAssociationDefinitions();
-    RegisterAnimBlock("ped");
-}
-
-void InitModelIndices()
-{
-    MI_TRAFFICLIGHTS = -1;
-    MI_TRAFFICLIGHTS_VERTICAL = -1;
-    MI_TRAFFICLIGHTS_MIAMI = -1;
-    MI_TRAFFICLIGHTS_VEGAS = -1;
-    MI_TRAFFICLIGHTS_TWOVERTICAL = -1;
-    MI_TRAFFICLIGHTS_3 = -1;
-    MI_TRAFFICLIGHTS_4 = -1;
-    MI_TRAFFICLIGHTS_5 = -1;
-    MI_TRAFFICLIGHTS_GAY = -1;
-    MI_SINGLESTREETLIGHTS1 = -1;
-    MI_SINGLESTREETLIGHTS2 = -1;
-    MI_SINGLESTREETLIGHTS3 = -1;
-    MI_DOUBLESTREETLIGHTS = -1;
-    MI_STREETLAMP1 = -1;
-    MI_STREETLAMP2 = -1;
-    MODELID_CRANE_1 = -1;
-    MODELID_CRANE_2 = -1;
-    MODELID_CRANE_3 = -1;
-    MODELID_CRANE_4 = -1;
-    MODELID_CRANE_5 = -1;
-    MODELID_CRANE_6 = -1;
-    MI_PARKINGMETER = -1;
-    MI_PARKINGMETER2 = -1;
-    MI_MALLFAN = -1;
-    MI_HOTELFAN_NIGHT = -1;
-    MI_HOTELFAN_DAY = -1;
-    MI_HOTROOMFAN = -1;
-    MI_PHONEBOOTH1 = -1;
-    MI_WASTEBIN = -1;
-    MI_BIN = -1;
-    MI_POSTBOX1 = -1;
-    MI_NEWSSTAND = -1;
-    MI_TRAFFICCONE = -1;
-    MI_DUMP1 = -1;
-    MI_ROADWORKBARRIER1 = -1;
-    MI_ROADBLOCKFUCKEDCAR1 = -1;
-    MI_ROADBLOCKFUCKEDCAR2 = -1;
-    MI_BUSSIGN1 = -1;
-    MI_NOPARKINGSIGN1 = -1;
-    MI_PHONESIGN = -1;
-    MI_FIRE_HYDRANT = -1;
-    MI_COLLECTABLE1 = -1;
-    MI_MONEY = -1;
-    MI_CARMINE = -1;
-    MI_NAUTICALMINE = -1;
-    MI_TELLY = -1;
-    MI_BRIEFCASE = -1;
-    MI_GLASS1 = -1;
-    MI_GLASS8 = -1;
-    MI_EXPLODINGBARREL = -1;
-    MI_PICKUP_ADRENALINE = -1;
-    MI_PICKUP_BODYARMOUR = -1;
-    MI_PICKUP_INFO = -1;
-    MI_PICKUP_HEALTH = -1;
-    MI_PICKUP_BONUS = -1;
-    MI_PICKUP_BRIBE = -1;
-    MI_PICKUP_KILLFRENZY = -1;
-    MI_PICKUP_CAMERA = -1;
-    MI_PICKUP_PARACHUTE = -1;
-    MI_PICKUP_REVENUE = -1;
-    MI_PICKUP_SAVEGAME = -1;
-    MI_PICKUP_PROPERTY = -1;
-    MI_PICKUP_PROPERTY_FORSALE = -1;
-    MI_PICKUP_CLOTHES = -1;
-    MI_PICKUP_2P_KILLFRENZY = -1;
-    MI_PICKUP_2P_COOP = -1;
-    MI_BOLLARDLIGHT = -1;
-    MI_LAMPPOST1 = -1;
-    MI_MLAMPPOST = -1;
-    MI_BARRIER1 = -1;
-    MI_LITTLEHA_POLICE = -1;
-    MI_TELPOLE02 = -1;
-    MI_TRAFFICLIGHT01 = -1;
-    MI_PARKBENCH = -1;
-    MI_LIGHTBEAM = -1;
-    MI_AIRPORTRADAR = -1;
-    MI_RCBOMB = -1;
-    MI_BEACHBALL = -1;
-    MI_SANDCASTLE1 = -1;
-    MI_SANDCASTLE2 = -1;
-    MI_JELLYFISH = -1;
-    MI_JELLYFISH01 = -1;
-    MI_FISH1SINGLE = -1;
-    MI_FISH1S = -1;
-    MI_FISH2SINGLE = -1;
-    MI_FISH2S = -1;
-    MI_FISH3SINGLE = -1;
-    MI_FISH3S = -1;
-    MI_TURTLE = -1;
-    MI_DOLPHIN = -1;
-    MI_SHARK = -1;
-    MI_SUBMARINE = -1;
-    MI_ESCALATORSTEP = -1;
-    MI_ESCALATORSTEP8 = -1;
-    MI_LOUNGE_WOOD_UP = -1;
-    MI_LOUNGE_TOWEL_UP = -1;
-    MI_LOUNGE_WOOD_DN = -1;
-    MI_LOTION = -1;
-    MI_BEACHTOWEL01 = -1;
-    MI_BEACHTOWEL02 = -1;
-    MI_BEACHTOWEL03 = -1;
-    MI_BEACHTOWEL04 = -1;
-    MI_BLIMP_NIGHT = -1;
-    MI_BLIMP_DAY = -1;
-    MI_YT_MAIN_BODY = -1;
-    MI_YT_MAIN_BODY2 = -1;
-    MI_IMY_SHASH_WALL = -1;
-    MI_PARACHUTE_BACKPACK = -1;
-    MI_OYSTER = -1;
-    MI_HORSESHOE = -1;
-    MI_HYDRAULICS = -1;
-    MI_STEREO_UPGRADE = -1;
-    MI_BASKETBALL = -1;
-    MI_POOL_CUE_BALL = -1;
-    MI_PUNCHBAG = -1;
-    MI_IMY_GRAY_CRATE = -1;
-}
-
-void CStreaming::ReadIniFile()
-{
-    char *pLine;
-    char *pToken1;
-    char *pToken2;
-    bool memFound = false;
-
-    u_native fid = CFileMgr::OpenFile("stream.ini", "r");
-
-    while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
-    {
-        if (*pLine == '\0' || *pLine == '#')
-            continue;
-
-        pToken1 = strtok(pLine, " ,\t");
-        pToken2 = strtok(NULL, " ,\t");
-        if (!strcasecmp(pToken1, "memory") && !memFound)
-        {
-            ms_memoryAvailable = atoi(pToken2) * 1024;
-        }
-        else if (!strcasecmp(pToken1, "devkit_memory"))
-        {
-            ms_memoryAvailable = atoi(pToken2) * 1024;
-            memFound = true;
-        }
-        else if (!strcasecmp(pToken1, "vehicles"))
-        {
-            desiredNumVehiclesLoaded = atoi(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "dontbuildpaths"))
-        {
-            bDontBuildPaths = true;
-        }
-        else if (!strcasecmp(pToken1, "pe_lightchangerate"))
-        {
-            CPostEffects::SCREEN_EXTRA_MULT_CHANGE_RATE = atof(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_lightingbasecap"))
-        {
-            CPostEffects::SCREEN_EXTRA_MULT_BASE_CAP = atof(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_lightingbasemult"))
-        {
-            CPostEffects::SCREEN_EXTRA_MULT_BASE_MULT = atof(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_leftx"))
-        {
-            CPostEffects::m_colourLeftUOffset = atoi(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_rightx"))
-        {
-            CPostEffects::m_colourRightUOffset = atoi(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_topy"))
-        {
-            CPostEffects::m_colourTopVOffset = atoi(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_bottomy"))
-        {
-            CPostEffects::m_colourBottomVOffset = atoi(pToken2);
-        }
-        else if (!strcasecmp(pToken1, "pe_bRadiosity"))
-        {
-            CPostEffects::m_bRadiosity = atoi(pToken2) != 0;
-        }
-    }
-
-    CFileMgr::CloseFile(fid);
 }
