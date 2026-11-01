@@ -37,6 +37,7 @@ pkgs.mkShell {
     binutils
     gnumake
     curl
+    git
     llvmPackages.llvm
     (python3.withPackages (ps: with ps; [ pyelftools capstone ]))
   ];
