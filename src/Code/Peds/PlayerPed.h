@@ -40,7 +40,7 @@ public:
     static void ReactivatePlayerPed(int32 nPlayerNum);
     void SetInitialState(bool bReplay);
     virtual void ProcessControl();  // vtable 11
-    virtual void SetMoveAnim();  // vtable 24
+    virtual void SetMoveAnim() {}  // vtable 24
     void ReApplyMoveAnims();
     void SetRealMoveAnim();
     void ResetSprintEnergy();
