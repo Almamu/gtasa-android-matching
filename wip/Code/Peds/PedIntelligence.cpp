@@ -1,32 +1,26 @@
 // WIP (chunk #159): every function of the unit is drafted (with the inline event classes' members), in the
 // original's function order. Left: the data order (statics are defined up front, not where the original did) and:
-// - CPedStuckChecker::TestPedStuck: the fZ1/fZ2 selects and the nPlaceOnGround chain's placement (see its comment);
-//   fZ2, fZ1 are declared in the DWARF's order. The selects test the GetIsLineOfSightClear result with cmp r0, #1 in
-//   the original (a value LLVM didn't know to be 0/1), ours with cmp r0, #0. The DWARF also has SetOrientation (in
-//   Core/Placeable.h) as CVector vec = GetTranslate(); SetRotate(); m_pMat->Translate(vec) (CMatrix::Translate
-//   inlined, a local vec), ours uses +=; untested, the header is shared by 25 inlined copies.
+// - CPedStuckChecker::TestPedStuck (4 bytes over): the fZ1/fZ2 selects only (see its comment). The DWARF also has
+//   SetOrientation (in Core/Placeable.h) as CVector vec = GetTranslate(); SetRotate(); m_pMat->Translate(vec)
+//   (CMatrix::Translate inlined, a local vec), ours uses +=; untested, the header is shared by 25 inlined copies.
 // - CPedAcquaintanceScanner::FindClosestAcquaintance (16 bytes short): the acquaintance-type loop. The original keeps
 //   bIsOtherPedAcquaintance's `or` in the loop body (GVN didn't learn it's false there from the loop test); every shape
-//   tried (for/while, break before/after the decrement, |=, ||, an else around the loop) lets GVN fold it, except
-//   `type--; if (b) break;` with no entry test, which has the size but runs the body once for a cop. Also the first
-//   loop's latch is tail-duplicated after the IsAlive test in the original (cbnz), not in ours.
-// - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.965): the first
-//   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; two phis). Swapping one
+//   tried (for/while, break before/after the decrement, |=, ||, an else around the loop, `while (!b)` with the type
+//   test as a break, do-while) lets GVN fold it, except `type--; if (b) break;` with no entry test, which has the
+//   size but runs the body once for a cop. Its DWARF location list for the flag is const 0, then const 1 from the
+//   bit test on (no register range): the `b = true` store survived as a dbg.value. Also the first loop's latch is
+//   tail-duplicated after the IsAlive test in the original (cbnz), not in ours.
+// - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.966): the first
+//   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; one phi each). Swapping one
 //   DotProduct's arguments (A or C) blocks the sinking (2888 bytes, the original's size) but puts the fmul operands
-//   the other way round (0.95); the DWARF's nForceStep (uint16, const 0, line 3338) is now unused here.
+//   the other way round (0.95). The DWARF puts the third DotProduct at line 3353, eight lines after the second (3345),
+//   and has nForceStep (uint16, const 0, line 3338, declared here but unused): what sat between them is unknown.
 // - CEventScanner::ScanForEventsNow: the tail call's encoding only (layout); it passes undef arguments once
 //   ScanForVehiclePotentialCollisionEvents (which ignores them) is defined in the unit.
-// - CInterestingEvents::Add (same size): `ands r0, #1` vs `lsls` on the m_bIsActive test, and the replace test is
-//   computed as !(prio < existing && !expired) in the original (ands/beq) vs (prio >= existing || expired) in ours.
 // - IsScanPermitted: byte-identical except its tail call's offset to FindRespectedFriendInInformRange, which comes
 //   right once FindClosestAcquaintance (-16 bytes) matches.
-// - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
-// - ProcessAfterPreRender: stack slot of newOffsetPos and the RwV3d copy into fxMat.pos.
-// - CAttractorScanner::AddEffect: the weather test (the original tests the type twice: EarlyCSE folds our second
-//   compare, which InstCombine made identical to the first; the DWARF has one IsRaining inline there, at line 778).
-// - The four-argument LoadDecisionMaker: our CDecisionMaker constructor is inlined, the original calls it.
-// - CDecisionMakerTypes::AddEventResponse: the tail call's encoding only (layout).
-// - CDecisionMakerTypes' constructor is a weak copy (the kept one is script.o's) and differs; it isn't this unit's.
+// - CDecisionMaker's constructor is a weak copy (the kept one is another unit's, 358 bytes) and differs; it isn't
+//   this unit's.
 #include "PedIntelligence.h"
 #include "Ped.h"
 #include "PedAttractor.h"
@@ -138,10 +132,12 @@ CPedStuckChecker::CPedStuckChecker()
     m_nStuck = 0;
 }
 
-// NONMATCHING: the fZ1/fZ2 selects (the original if-converts a diamond, cmp r0, #1 / ite eq; ours speculates the
-// load), the placement of the nPlaceOnGround = 1/2 chain (the original lays it out at the end of the function) and
-// its SetPosition stores. Line 217 (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92)
-// and line 87's nSolution (unused, no location) aren't recovered beyond the declaration.
+// NONMATCHING: only the fZ1/fZ2 selects (4 bytes over): the original branches on the GetIsLineOfSightClear result
+// (cmp r0, #1, a diamond if-converted late to ite eq / vldreq / vldrne), ours speculates the cCol.z load into a select
+// (cmp r0, #0 / vmovne): the pre-inline SimplifyCFG folds the diamond behind the &&'s cleanup.done block. `== true`,
+// `!= false`, no comparison and an `fZ1 = 5001.0f` default all keep the select (a ternary is longer). Line 217
+// (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92) and line 87's nSolution
+// (unused, no location) aren't recovered beyond the declaration.
 bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 {
     if (!pPed->GetUsesCollision() || pPed->m_pAttachToEntity || pPed->GetPedState() == PED_DIE ||
@@ -251,7 +247,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                 int16 nPlaceOnGround = 0;
                 if (fZ1 > 5000.0f && fZ2 > 5000.0f)
                     nPlaceOnGround = -1;
-                else if (fZ1 < 5000.0f && fZ1 > pPed->GetPosition().z - 1.0f && (fZ2 < 5001.0f || fZ1 < fZ2))
+                else if (fZ1 > pPed->GetPosition().z - 1.0f && fZ1 < 5000.0f && (fZ2 < 5001.0f || fZ1 < fZ2))
                     nPlaceOnGround = 1;
                 else if (fZ2 < 5001.0f && fZ2 > pPed->GetPosition().z - 1.0f)
                     nPlaceOnGround = 2;
@@ -665,7 +661,7 @@ void CAttractorScanner::AddEffect(C2dEffect *pEffect, CEntity *pEntity, const CP
 {
     const int iEffectType = pEffect->attr.q.m_type;
 
-    if ((iEffectType == QT_SHELTER && CWeather::IsRaining()) || (iEffectType != QT_SHELTER && !CWeather::IsRaining()))
+    if ((CWeather::IsRaining() && iEffectType == QT_SHELTER) || (!CWeather::IsRaining() && iEffectType != QT_SHELTER))
     {
         CVector vEffectPos;
         if (pEntity)
@@ -1096,8 +1092,7 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcqu
                         iAcquaintanceScanType--;
                     }
 
-                    if (bIsOtherPedAcquaintance ||
-                        (CGameLogic::LaRiotsActiveHere() == true && CanJoinLARiot(ped, *pOtherPed) == true))
+                    if (bIsOtherPedAcquaintance || (CGameLogic::LaRiotsActiveHere() && CanJoinLARiot(ped, *pOtherPed)))
                     {
                         bool bHasEventResponseTask = false;
                         if (pOtherPed->GetPedType() == PEDTYPE_COP)
@@ -1112,7 +1107,7 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcqu
                             acquaintanceEvents[2] = CEventTypes::EVENT_ACQUAINTANCE_PED_RESPECT;
                             acquaintanceEvents[3] = CEventTypes::EVENT_ACQUAINTANCE_PED_IGNORE;
                             bHasEventResponseTask =
-                                (CGameLogic::LaRiotsActiveHere() == true && CanJoinLARiot(ped, *pOtherPed) == true) ||
+                                (CGameLogic::LaRiotsActiveHere() && CanJoinLARiot(ped, *pOtherPed)) ||
                                 CDecisionMakerTypes::GetDecisionMakerTypes()->HasResponse(ped, acquaintanceEvents, 5);
                         }
 
@@ -2104,7 +2099,7 @@ void CMentalState::Process(const CPed &ped)
     m_iLastAngerAtPlayer = m_iAngerAtPlayer;
 }
 
-// NONMATCHING: only the player's fHitSpeed if/else chain differs (ratio 0.965 in idiff): clang sinks the three
+// NONMATCHING: only the player's fHitSpeed if/else chain differs (ratio 0.966 in idiff): clang sinks the three
 // DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block, the original keeps three separate
 // blocks (and folds the -1.0f * GetRight() negation into vsub). Comparing in each branch instead (three
 // KillPedWithCar calls, tail-merged) gets 0.996 but contradicts the line table (one compare at 3360, the clamp
@@ -2160,6 +2155,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                         CVector vecHitOffset = ped.GetPosition() - pVehicle->GetPosition();
                         vecHitOffset.Normalise();
                         float fHitSpeed;
+                        uint16 nForceStep = 0;  // unused (the DWARF has it, const 0)
                         if (CMaths::Abs(theta2) < cornerAngle || CMaths::Abs(theta2) > PI - cornerAngle)
                             fHitSpeed = DotProduct(vecHitOffset, pVehicle->m_vecMoveSpeed);
                         else if (theta2 > 0.0f)
@@ -2324,7 +2320,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
         }
 
         if (ped.GetPlayerData() &&
-            (ped.GetDamageEntity()->GetIsTypeObject() || ped.GetDamageEntity()->GetIsTypeBuilding()) &&
+            (ped.GetDamageEntity()->GetIsTypeBuilding() || ped.GetDamageEntity()->GetIsTypeObject()) &&
             ped.GetPlayerData()->m_pClothes->GetIsWearingBalaclava())
         {
             static const float PLAYER_BUMP_SOUND_THRESHOLD_MED = 3.0f;
@@ -2885,38 +2881,38 @@ void CPedIntelligence::FlushImmediately(const bool bRestartDefaultTasks)
     CTask *pTask = GetTaskPrimary();
     CTask *pTaskGroup = NULL;
     if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_BE_IN_GROUP)
+    {
         pTaskGroup = pTask->Clone();
+    }
 
-    CTask *pTaskHold = GetTaskHold(true);
+    pTask = GetTaskHold(true);
+    CTask *pTaskHold = NULL;
     int32 objCreatedBy = -1;
     bool bVisible = false;
-    if (pTaskHold && pTaskHold->GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY)
+    if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY)
     {
-        CTaskSimpleHoldEntity *pHoldEntityTask = (CTaskSimpleHoldEntity *)pTaskHold;
+        CTaskSimpleHoldEntity *pHoldEntityTask = (CTaskSimpleHoldEntity *)pTask;
         if (pHoldEntityTask->GetEntityBeingHeld())
         {
             if (pHoldEntityTask->GetEntityBeingHeld()->GetIsTypeObject())
             {
                 objCreatedBy = ((CObject *)pHoldEntityTask->GetEntityBeingHeld())->ObjectCreatedBy;
                 bVisible = pHoldEntityTask->GetEntityBeingHeld()->m_nFlags.bIsVisible;
-                pTaskHold = pTaskHold->Clone();
+                pTaskHold = pTask->Clone();
             }
             else
             {
-                pTaskHold = pTaskHold->Clone();
+                pTaskHold = pTask->Clone();
             }
         }
-        else
-            pTaskHold = NULL;
     }
-    else
-        pTaskHold = NULL;
 
-    CTask *pTaskFacial = GetTaskSecondaryFacialComplex();
-    if (pTaskFacial && pTaskFacial->GetTaskType() == CTaskTypes::TASK_COMPLEX_FACIAL)
-        pTaskFacial = pTaskFacial->Clone();
-    else
-        pTaskFacial = NULL;
+    pTask = GetTaskSecondaryFacialComplex();
+    CTask *pTaskFacial = NULL;
+    if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FACIAL)
+    {
+        pTaskFacial = pTask->Clone();
+    }
 
     m_eventGroup.Flush(true);
     m_eventHandler.FlushImmediately();
@@ -3073,7 +3069,7 @@ void CPedIntelligence::ProcessAfterPreRender()
     {
         if (pWeapon->m_pWeaponFxSys)
         {
-            RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
+            RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->GetRwObject());
             int32 boneId = RpHAnimIDGetIndex(pHierarchy, 24);
             RwMatrix *pPedHandMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId];
 
@@ -3082,7 +3078,9 @@ void CPedIntelligence::ProcessAfterPreRender()
             RwV3dTransformPoint(&newOffsetPos, &offsetPos, pPedHandMat);
 
             RwMatrix fxMat = *m_pPed->GetRwMatrix();
-            fxMat.pos = newOffsetPos;
+            fxMat.pos.x = newOffsetPos.x;
+            fxMat.pos.y = newOffsetPos.y;
+            fxMat.pos.z = newOffsetPos.z;
 
             RwMatrixUpdate(&fxMat);
             pWeapon->m_pWeaponFxSys->SetMatrix(&fxMat);
@@ -3702,7 +3700,7 @@ void CInterestingEvents::ScanForNearbyEntities()
 
 void CInterestingEvents::Add(CInterestingEvents::EType eType, CEntity *pEntity)
 {
-    if (!pEntity || !m_bIsActive)
+    if (!m_bIsActive || !pEntity)
         return;
 
     CVector vCameraOrigin = TheCamera.Cams[TheCamera.ActiveCam].Source;
@@ -3742,16 +3740,16 @@ void CInterestingEvents::Add(CInterestingEvents::EType eType, CEntity *pEntity)
     if (bLOS == true)
     {
         uint32 iTimeMs = CTimer::GetTimeInMilliseconds();
-        const int iPriority = m_EventPriorities[eType];
-        const bool bCanAddNewEventOfType = iTimeMs > m_NextTimeToAcceptEvents[eType];
+        int iPriority = m_EventPriorities[eType];
+        bool bCanAddNewEventOfType = iTimeMs > m_NextTimeToAcceptEvents[eType];
 
         for (int e = 0; e < 8; e++)
         {
             TInterestingEvent &pEvent = m_Events[e];
 
-            const bool bLookingAtThisEvent = (m_iLookingAtEvent == e);
+            bool bLookingAtThisEvent = (m_iLookingAtEvent == e);
 
-            const bool bDurationExpired = iTimeMs > pEvent.m_iStartTime + m_EventDurations[pEvent.m_eType];
+            bool bDurationExpired = iTimeMs > pEvent.m_iStartTime + m_EventDurations[pEvent.m_eType];
 
             if (pEvent.m_pEntity == NULL)
             {
@@ -3759,11 +3757,11 @@ void CInterestingEvents::Add(CInterestingEvents::EType eType, CEntity *pEntity)
                 pEvent.m_pEntity = NULL;
             }
 
-            const EType eExistingType = (EType)pEvent.m_eType;
-            const int iExistingPriority = m_EventPriorities[eExistingType];
+            EType eExistingType = (EType)pEvent.m_eType;
+            int iExistingPriority = m_EventPriorities[eExistingType];
 
             if (eExistingType == ENone ||
-                (!bLookingAtThisEvent && bCanAddNewEventOfType && (iPriority >= iExistingPriority || bDurationExpired)))
+                ((iPriority >= iExistingPriority || bDurationExpired) && bCanAddNewEventOfType && !bLookingAtThisEvent))
             {
                 if (pEvent.m_pEntity)
                     pEvent.m_pEntity->CleanUpOldReference(&pEvent.m_pEntity);

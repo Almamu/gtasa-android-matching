@@ -1,23 +1,35 @@
 // Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 41 match. Left (all codegen so far):
-// - Fire: 24 bytes short. The original keeps pWeaponInfo in registers (r4, then r6) and spills bUseTimer to
-//   [sp, #0x14], storing it on every path into the post-switch block; ours spills pWeaponInfo and keeps bUseTimer in
-//   r4 (greedy register allocation). FireInstantHit and FireAreaEffect always return true, so IPSCCP drops their
-//   results' tests in both builds. Lead: the original's DWARF gives bUseTimer DW_AT_const_value 1 (one DBG_VALUE
-//   only, like bWeaponFired), ours a location list (const 1, then const 0 from a `bUseTimer = false`): the
-//   original's false assignments (lines 350 and the area-effect case) left no dbg.value, so they reach the
-//   post-switch phi another way (unconfirmed which; look at how the two false paths are written).
+// - Fire: 32 bytes short (ratio 0.77); the code lines up except registers. The original keeps pWeaponInfo in
+//   registers (r4, then r6 from the switch dispatch) and spills bUseTimer to [sp, #0x14] (a store on each path into
+//   the post-switch block); ours keeps bUseTimer (the post-switch phi, 17 defs, weight 1.17e-4 against
+//   pWeaponInfo's 8.2e-5 in -debug-only=regalloc) in r4 and spills pWeaponInfo. FireInstantHit and FireAreaEffect
+//   always return true, so IPSCCP drops their results' tests in both builds. Settled: the Say line's test is
+//   `bPlayerFired && pTargetEnt && ...` (the draft's `pTargetEnt && bPlayerFired` let SimplifyCFG fold the two tests
+//   into one or; this order gives the original's cbz/cmp #1 pair and makes the post-switch part identical but for
+//   registers; the columns, first && at 23 and third at 79 from a condition at 8, still say the first two operands
+//   are 2 and 12 characters longer than written: unconfirmed); bWeaponFired is declared without a value and set
+//   before the switch (the original's only DBG_VALUE for it comes after offset's: DWARF order bUseTimer, pThisPed,
+//   pWeaponInfo, offset, bWeaponFired; setting it in the detonator and default cases instead gives the same).
+//   bUseTimer's DW_AT_const_value 1 (the false assignments left no DBG_VALUE) is still unexplained, but DBG_VALUEs
+//   don't change this function's code: deleting ours from the IR changes nothing.
 // - FireInstantHit: 28 bytes short (ratio 0.69). The original places the player-camera branch's pTargetPosn == NULL
 //   part (Find3rdPersonCamTargetVector, line 930) and the IK branch's ped/vehicle targeting (833-910) after the
-//   function's return block, and spills pWeaponInfo to [sp, #0x4c]. Corrected: there is no second copy of lines
-//   934-938; the Find3rd block falls through into the shared 934-938 tail and the pTargetPosn != NULL block (932)
-//   jumps into it (b.w), as in ours; only the chain's position differs (ours puts it at +0x668, the original at
-//   +0xc0c), so it's block placement's chain order (block frequencies). The gun-shell switch's skip path (all its
-//   case bodies are line 0), the pellet retrace condition and the water test's ternary are unconfirmed shapes.
+//   function's return block, and spills pWeaponInfo to [sp, #0x4c]. There is no second copy of lines 934-938; the
+//   Find3rd block falls through into the shared 934-938 tail and the pTargetPosn != NULL block (932) jumps into it
+//   (b.w), as in ours; only the chain's position differs (ours +0x668, the original +0xc0c), so it's block
+//   placement's chain order. 8 of the 28 bytes: in the TargetWeaponRangeMultiplier copy inlined at line 861 the
+//   original keeps pTargetEnt in r2, so its `ldr r0, [r2, #0x5a0]` (4413) and the attached vehicle's
+//   `ldr r0, [r0, #0x5a0]` (4435) stay apart; ours reloads pTargetEnt from [r7, #8] each time, both become
+//   `ldr r0, [r0, #0x5a0]` and branch folding merges them (dwcmp: "call missing GetBaseVehicleType line 4435").
+//   TargetWeaponRangeMultiplier now has the line table's nested ifs and 4433's pVeh (same code out of line). The
+//   gun-shell switch's skip path (all its case bodies are line 0), the pellet retrace condition and the water
+//   test's ternary are unconfirmed shapes.
 // - DoBulletImpact: 16 bytes short (ratio 0.94). The object case's !GetIsStatic() force block is placed late in the
 //   original (if.end400, the 1871 test, gets nIncrementalHit reloaded into r6 and falls into the force block; the
 //   1868/1869 path has a tail-duplicated copy of the test and branches to it); ours keeps nIncrementalHit in r10
-//   from the ldrd and puts the force block after the 1869 path. The head-shot magBlood is an ite pair (a diamond
-//   joining the AddBlood block directly) in the original, a select in ours (the inner if/else keeps its own join).
+//   from the ldrd and puts the force block after the 1869 path. The head-shot magBlood (an ite pair in the
+//   original) is `magBlood = 16; if (health < 0) magBlood = 32;`: the 16 gets line 0 as in the original, where an
+//   if/else had SimplifyCFG sink both stores into a select.
 //   The fShootForce test is on one line (1874, `if (` at 6 tabs: the flags load at column 34 is the first bitfield's
 //   name, the merged 0xa0 test at 51 its `||`, so the first operand has a 16-character name: bPoolBallPhysics).
 //   A one-line ternary instead places the force block as the original does (same size, ratio 0.977) but keeps a
@@ -204,7 +216,7 @@ void CWeapon::Shutdown()
 bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, CEntity *pTargetEnt,
                    CVector *pTargetPosn, CVector *pAltPosn)
 {
-    bool bWeaponFired = true;
+    bool bWeaponFired;
     bool bUseTimer = true;
     CVector offset(0.0f, 0.0f, 0.6f);
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, WEAPONSKILL_STD);
@@ -240,9 +252,11 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
         Reload(NULL);
     }
 
+    bWeaponFired = true;
     switch (m_eWeaponType)
     {
     case WEAPONTYPE_SNIPERRIFLE:
+
         if (pThisPed && pThisPed->GetPedType() == PEDTYPE_PLAYER1 &&
             TheCamera.PlayerWeaponMode.Mode == CCam::MODE_SNIPER)
             bWeaponFired = FireSniper(pThisPed, pTargetEnt, pTargetPosn);
@@ -389,7 +403,8 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
 
             ((CPed *)pEntity)->m_PedWeaponAudioEntity.AddAudioEvent(145);
 
-            if (pTargetEnt && bPlayerFired && pTargetEnt->GetIsTypePed() && m_eWeaponType != WEAPONTYPE_PISTOL_SILENCED)
+            if (bPlayerFired && pTargetEnt && pTargetEnt->GetIsTypePed() && m_eWeaponType != WEAPONTYPE_PISTOL_SILENCED)
+
                 ((CPed *)pEntity)->Say(182, 200, 1.0f, false, false, false);
         }
 
@@ -1946,10 +1961,9 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
 
                 if (pColPoint->GetPieceTypeB() == PED_SPHERE_HEAD)
                 {
+                    magBlood = 16;
                     if (pHitPed->m_nHealth < 0.0f)
                         magBlood = 32;
-                    else
-                        magBlood = 16;
                 }
 
                 g_fx.AddBlood(pColPoint->GetPosition(), pColPoint->GetNormal(), magBlood,
@@ -3212,11 +3226,17 @@ float CWeapon::TargetWeaponRangeMultiplier(CEntity *pTarget, CEntity *pOwner)
         else if (pTarget->GetType() == ENTITY_TYPE_PED)
         {
             CPed *pPed = (CPed *)pTarget;
-            if (pPed->m_pMyVehicle && pPed->m_pMyVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
-                return 3.0f;
-            if (pPed->m_pAttachToEntity && pPed->m_pAttachToEntity->GetIsTypeVehicle() &&
-                ((CVehicle *)pPed->m_pAttachToEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
-                return 3.0f;
+            if (pPed->m_pMyVehicle)
+            {
+                if (pPed->m_pMyVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
+                    return 3.0f;
+            }
+            if (pPed->m_pAttachToEntity && pPed->m_pAttachToEntity->GetIsTypeVehicle())
+            {
+                CVehicle *pVeh = (CVehicle *)pPed->m_pAttachToEntity;
+                if (pVeh->GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
+                    return 3.0f;
+            }
         }
 
         if (pOwner->GetIsTypePed() && ((CPed *)pOwner)->IsPlayer())
