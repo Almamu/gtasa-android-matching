@@ -22,19 +22,32 @@
 //   the original the other way round (`-debug-only=regalloc`: the constant's live range is the longer one, so it is
 //   allocated first); the ped branch's ReportCollision divides early, as in ApplyCollision(CEntity*).
 // Drafted, not matching:
-// - ProcessCollisionSectorList (+116 bytes, ratio 0.28): logic checked against the binary branch by branch. The
-//   list loop is `while (count--)` over a switch whose case 0 is the loop exit (buildings, vehicles, objects, peds;
-//   pList starts NULL); entities that aren't touching clear the no-collision vehicle links (4861-4864). Buildings and
+// - ProcessCollisionSectorList (+128 bytes, idiff ratio 0.68; it was +116 at ratio 0.28 with the wrong layout):
+//   logic checked against the binary branch by branch. The list loop is `while (count--)` over a switch whose case 0
+//   is the loop exit (buildings, vehicles, objects, peds) and whose default sets pList to NULL (the original's
+//   `movs r0, #0; ldr sb, [r0]`; without it pList is live around the loop and the loop isn't rotated as in the
+//   original); entities that aren't touching clear the no-collision vehicle links (4861-4864). Buildings and
 //   bInfiniteMassFixed/bForceBuildingCol entities collide with ApplyCollisionAlt/ApplySoftCollision(CEntity*) and the
 //   friction rules for boats (base type 5), trains, wrecked and parked vehicles and model 441; physical entities go
 //   through the four HasContacted cases (bDone set by each applied collision, as its location list and the lines
-//   between ApplyCollision and its fMaxImpulse show), then KillPedWithCar/ObjectDamage. bReturnTrueAtEnd is set when
-//   CWorld::bSecondShift. The frictions are zeroed by two assignments (the original's memset).
-//   Left: the original keeps `this` in a stack slot (sp+0xbc, every inlined `this` in the DWARF) and hoists other
-//   float constants (1.0, 20.0, 0.2, 0.6; ours 20.0, 0.2, 0.6, 0.3, 0.707); ours moves more floats through core
-//   registers (vmov 78 against 49). Line 4266:29 puts GetIsTouching 22 characters after a leading `&&`, as in
-//   `&& (bIsTouching=pEntity->GetIsTouching(centre, radius)))` (bIsTouching is const 1 in the DWARF); that single-if
-//   shape with `else if (!bIsTouching)` cost 36 bytes, unverified.
+//   between ApplyCollision and its fMaxImpulse show), then KillPedWithCar/ObjectDamage (WEAPONTYPE_RUNOVERBYCAR, 50,
+//   in all six calls; the walking-ped test is against 0.05f * 0.05f, the original's 0x3b23d70b). The impulse maxima
+//   are `if (fImpulse > fMax) fMax = fImpulse;` (column 13, an `if(`, holds the load and the vmax; MAX() gave the
+//   vmax operands the other way round). The and-chains follow their columns: `bForceHitReturnFalse && !bSwitchOffCol
+//   && nNoOfCollisions > 0` (second `&&` at 66) and `GetIsTypeObject() && m_nCollisionDamageEffect && fMaxImpulse >
+//   20.0f` (second `&&` at 88). bReturnTrueAtEnd is set when CWorld::bSecondShift. The frictions are zeroed by two
+//   assignments (the original's memset).
+//   Left: register allocation. The original keeps &centre in a callee-saved register, `this` in a stack slot
+//   (sp+0xbc) and 0 in r5 rematerialised on every path to the latch, and gives 1.0 a register while 0.3/0.707 are
+//   loaded at their uses; ours keeps the sector list in r5 and 0.3/0.707 in registers, which then rotate through
+//   s17-s31 around the physical loops' SetDamagedPieceRecord calls (46 vmov.f32 against 9; the greedy allocator
+//   splits them for the vmax d-register pairs). Also: the first bSecondShift test becomes `bReturnTrueAtEnd |=` in
+//   ours (SimplifyCFG's FoldTwoEntryPHINode on the cleanup block of the scope's CVectors, before inlining), a
+//   separate store block in the original; `nNoOfCollisions == 0 && m_pNOCollisionVehicle == pEntity` and the
+//   SwitchVehicleToRealPhysics call are if-converted in ours, branches placed elsewhere in the original. Line
+//   4266:29 puts GetIsTouching 22 characters after a leading `&&` (bIsTouching is const 1 in the DWARF), but a
+//   single `if` with `(bIsTouching = ...)` and `else if (!bIsTouching)` tests the stale flag when the first tests
+//   fail, which the original doesn't (it goes to the next node), so the draft keeps the nested `if`.
 // - Both AttachEntityToEntity overloads (-2 each): the original tests pEnt's bInfiniteMass (ldrb) in its own branch
 //   before !bHangingPhysics (cbnz); ours folds the two into an `and i1` (SimplifyCFG's FoldBranchToCommonDest at the
 //   first SimplifyCFG after EarlyCSE: the hanging test's block is one `and` + icmp of the flags EarlyCSE reused from
@@ -1356,6 +1369,9 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
         case 3:
             pList = &sector.GetOverlapBuildingPtrList();
             break;
+        default:
+            pList = NULL;
+            break;
         }
 
         CPtrNode *pNode = pList->GetHeadPtr();
@@ -1405,7 +1421,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                         if (!bSkipTest)
                         {
                             nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
-                            if (m_nPhysicalFlags.bForceHitReturnFalse && nNoOfCollisions > 0 && !bSwitchOffCol)
+                            if (m_nPhysicalFlags.bForceHitReturnFalse && !bSwitchOffCol && nNoOfCollisions > 0)
                                 return true;
                             else if (nNoOfCollisions == 0 && m_pNOCollisionVehicle == pEntity &&
                                      FindPlayerPed(-1) == this)
@@ -1439,7 +1455,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                                vecMoveSpeedIncrement, vecTurnSpeedIncrement))
                                     {
                                         nDone++;
-                                        fMaxImpulse = MAX(fMaxImpulse, fImpulseMagnitudeA);
+                                        if (fImpulseMagnitudeA > fMaxImpulse)
+                                            fMaxImpulse = fImpulseMagnitudeA;
 
                                         if (!(GetIsTypeVehicle() &&
                                               ((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
@@ -1471,7 +1488,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                                vecMoveSpeedIncrement, vecTurnSpeedIncrement))
                                     {
                                         nDone++;
-                                        fMaxImpulse = MAX(fMaxImpulse, fImpulseMagnitudeA);
+                                        if (fImpulseMagnitudeA > fMaxImpulse)
+                                            fMaxImpulse = fImpulseMagnitudeA;
 
                                         float fAdhesiveLimit =
                                             g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
@@ -1549,8 +1567,9 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 }
                             }
 
-                            if (pEntity->GetIsTypeObject() && fMaxImpulse > 20.0f &&
-                                ((CObject *)pEntity)->m_nCollisionDamageEffect)
+                            if (pEntity->GetIsTypeObject() && ((CObject *)pEntity)->m_nCollisionDamageEffect &&
+                                fMaxImpulse > 20.0f)
+
                                 ((CObject *)pEntity)
                                     ->ObjectDamage(fMaxImpulse, &aColPoints[0].m_vecPosition,
                                                    &aColPoints[0].m_vecNormal, this, (eWeaponType)55);
@@ -1596,8 +1615,10 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                             fImpulseMagnitudeB))
                                     {
                                         bDone = true;
-                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
-                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+                                        if (fImpulseMagnitudeA > fMaxImpulseA)
+                                            fMaxImpulseA = fImpulseMagnitudeA;
+                                        if (fImpulseMagnitudeB > fMaxImpulseB)
+                                            fMaxImpulseB = fImpulseMagnitudeB;
 
                                         SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
@@ -1631,8 +1652,10 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                             fImpulseMagnitudeB))
                                     {
                                         bDone = true;
-                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
-                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+                                        if (fImpulseMagnitudeA > fMaxImpulseA)
+                                            fMaxImpulseA = fImpulseMagnitudeA;
+                                        if (fImpulseMagnitudeB > fMaxImpulseB)
+                                            fMaxImpulseB = fImpulseMagnitudeB;
 
                                         SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
@@ -1692,8 +1715,10 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                             fImpulseMagnitudeB))
                                     {
                                         bDone = true;
-                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
-                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+                                        if (fImpulseMagnitudeA > fMaxImpulseA)
+                                            fMaxImpulseA = fImpulseMagnitudeA;
+                                        if (fImpulseMagnitudeB > fMaxImpulseB)
+                                            fMaxImpulseB = fImpulseMagnitudeB;
 
                                         SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
@@ -1745,8 +1770,10 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                                             fImpulseMagnitudeB))
                                     {
                                         bDone = true;
-                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
-                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+                                        if (fImpulseMagnitudeA > fMaxImpulseA)
+                                            fMaxImpulseA = fImpulseMagnitudeA;
+                                        if (fImpulseMagnitudeB > fMaxImpulseB)
+                                            fMaxImpulseB = fImpulseMagnitudeB;
 
                                         SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                         pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
@@ -1776,7 +1803,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
 
                             if (pEntity->GetIsTypePed() && GetIsTypeVehicle() &&
                                 (!((CPed *)pEntity)->IsPlayer() ||
-                                 (pEntity->m_nFlags.bHasHitWall && m_vecMoveSpeed.MagnitudeSqr() > 0.0025f)))
+                                 (pEntity->m_nFlags.bHasHitWall && m_vecMoveSpeed.MagnitudeSqr() > 0.05f * 0.05f)))
+
                                 ((CPed *)pEntity)->KillPedWithCar((CVehicle *)this, fMaxImpulseB, false);
                             else if (GetIsTypePed() && pEntity->GetIsTypeVehicle() &&
                                      ((CVehicle *)pEntity)->GetVehicleType() == VEHICLE_TYPE_TRAIN &&
@@ -1789,7 +1817,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 if (fMaxImpulseB > 20.0f && ((CObject *)pEntity)->m_nCollisionDamageEffect)
                                     ((CObject *)pEntity)
                                         ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
-                                                       &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RAMMEDBYCAR);
+                                                       &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RUNOVERBYCAR);
                                 else if (((CObject *)pEntity)->m_nCollisionDamageEffect >= 20)
                                 {
                                     CMatrix matInv;
@@ -1803,7 +1831,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                     if (GetPosition().z > vecCentre.z)
                                         ((CObject *)pEntity)
                                             ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
-                                                           &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RAMMEDBYCAR);
+                                                           &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RUNOVERBYCAR);
                                     else
                                     {
                                         matInv = Invert(GetMatrix(), matInv);
@@ -1811,7 +1839,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                             ((CObject *)pEntity)
                                                 ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
                                                                &aColPoints[0].m_vecNormal, this,
-                                                               WEAPONTYPE_RAMMEDBYCAR);
+                                                               WEAPONTYPE_RUNOVERBYCAR);
                                     }
                                 }
                             }
@@ -1820,7 +1848,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                 if (fMaxImpulseB > 20.0f && ((CObject *)this)->m_nCollisionDamageEffect)
                                     ((CObject *)this)
                                         ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
-                                                       &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RAMMEDBYCAR);
+                                                       &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RUNOVERBYCAR);
                                 else if (((CObject *)this)->m_nCollisionDamageEffect >= 20)
                                 {
                                     CMatrix matInv;
@@ -1831,7 +1859,8 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                     if (vecCentre.z < pEntity->GetPosition().z)
                                         ((CObject *)this)
                                             ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
-                                                           &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RAMMEDBYCAR);
+                                                           &aColPoints[0].m_vecNormal, pEntity,
+                                                           WEAPONTYPE_RUNOVERBYCAR);
                                     else
                                     {
                                         matInv = Invert(pPhysical->GetMatrix(), matInv);
@@ -1839,7 +1868,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                             ((CObject *)this)
                                                 ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
                                                                &aColPoints[0].m_vecNormal, pEntity,
-                                                               WEAPONTYPE_RAMMEDBYCAR);
+                                                               WEAPONTYPE_RUNOVERBYCAR);
                                     }
                                 }
                             }

@@ -1,22 +1,3 @@
-// Work in progress: 32 of 37 functions match (and the .data: the name pointers, clothesTextureNames and the 390
-// clothesIDs, read from the original). Left:
-// - BlendTextures (all three): written channel by channel from the pixel bytes, as the line table shows (the
-//   5-argument one keeps the first pixel's alpha, pDestPixels[3], for every pixel; the 7-argument one only locks
-//   and unlocks pSrc2 when it isn't pSrc). 250/252, 362/364, 500/492: Loop Strength Reduction gives ours a
-//   separate byte-offset induction variable where the original indexes [base, i, lsl #2] off i; no source shape
-//   tried (pointer locals per pixel, RwRGBA casts, direct indexing) changed that. The stores' columns (red's `=`
-//   at 19, the others at 23) fit `pDestPixels[i*4+1]`-style indexing, not walked pointers. The DWARF's
-//   pSrcPixels2/pDestPixels2 copies are still missing here.
-// - BlendGeometry, 2 names (2628/2732): written like the 3-name one (which matches): every mt* pointer is walked
-//   (`->` accesses, ten increments at the end), AddBoneWeight gets &boneWeights[0]/&boneIndices[0]. The
-//   original keeps the bone-indices pointer in one register (r8 = base + 4i, computed before the first
-//   AddBoneWeight's test) and the weights base in r4 across the loop, with i spilled; ours folds base + 4i into
-//   the first uses' addressing modes and keeps i in r8. LSR's search space is "too complex" (23 uses) there.
-// - ConstructGeometryAndSkinArrays: the original's size; the original spills ppWeights at the start, ours copies it
-//   to ip and spills it before RpGeometryCreate (the loops' `continue` shape, the counts' order and the
-//   *ppGeometry = RpGeometryCreate(...) assignment follow the line table; none of them moved the spill).
-// - WorkOutRatios (inlined in CreateSkinnedClump): the original's DWARF has no inlined CMaths::Max/Min there, but
-//   MAX/MIN macros call CStats::GetStatValue twice and break CreateSkinnedClump; the real spelling is unknown.
 #include "ClothesBuilder.h"
 #include "OctTree.h"
 #include "clothes.h"
@@ -121,6 +102,11 @@ void CClothesBuilder::RequestGeometry(int32 index, uint32 key)
 
 static void WorkOutRatios(CPedClothesDesc &clothesDesc, float &normal, float &fatness, float &strength)
 {
+    // FAKEMATCH (#1083): the original has no inlined CMaths::Max/Min here. Its line table says: fatStat from GetFatStat()
+    // and muscleStat from GetStatValue(23) on two lines, then `fatStat -= 200.0f`, two if-clamps to 0, fatness from
+    // an if/else on `fatStat < 0.0f` (/ 1600 or / 800, the vdiv merged on line 0), `strength = muscleStat / 1000`,
+    // two if-clamps to 1, `normal = 1.0f - (fatness + strength)` and `if (fatness + strength > 1.0f)` with a block
+    // declaring `total`. Written that way, LLVM folds the `fatStat < 0.0f` test after the clamp (the original keeps it).
     float fatStat = CMaths::Max(clothesDesc.GetFatStat() + -200.0f, 0.0f);
     float muscleStat = CMaths::Max(CStats::GetStatValue(23), 0.0f);
 
@@ -494,26 +480,28 @@ void AddPlayerTexture(RwTexDictionary *pTargetTxd, RwTexture *pTexture)
 void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd, uint32 *pTextureKeys, float normal, float fatness,
                                         float strength)
 {
-    RwTexture *pTattoos = NULL;
     int32 i;
-    RwTexture *pTexture;
-    RwTexture *pNormal;
-    RwTexture *pFat;
-    RwTexture *pRipped;
-    uint32 faceKey;
+    RwTexture *pTattoos = NULL;
 
     for (i = CLOTHES_TEX_TATTOOS1; i <= CLOTHES_TEX_TATTOOS9; i++)
         pTattoos = PutOnClothes(pTattoos, GetClothesTexture(pTextureKeys[i], NULL), true);
+
+    int32 legsTxdIndex;
+    int32 faceTxdIndex;
+    int32 feetTxdIndex;
 
     if (fatness < 0.0f)
     {
         normal += fatness;
         fatness = 0.0f;
     }
+
+    RwTexture *pTexture;
+
     // torso
-    pNormal = GetClothesTexture(CKeyGen::GetUppercaseKey(torsoTxdName), torsoTex);
-    pFat = GetClothesTexture(CKeyGen::GetUppercaseKey(torsoTxdName), fatTorsoTex);
-    pRipped = GetClothesTexture(CKeyGen::GetUppercaseKey(torsoTxdName), rippedTorsoTex);
+    RwTexture *pNormal = GetClothesTexture(CKeyGen::GetUppercaseKey(torsoTxdName), torsoTex);
+    RwTexture *pFat = GetClothesTexture(CKeyGen::GetUppercaseKey(torsoTxdName), fatTorsoTex);
+    RwTexture *pRipped = GetClothesTexture(CKeyGen::GetUppercaseKey(torsoTxdName), rippedTorsoTex);
     pTexture = CopyTexture(pNormal);
     if (pTattoos)
     {
@@ -537,7 +525,7 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd, uint32 *pTe
     AddPlayerTexture(pTargetTxd, pTexture);
 
     // face
-    faceKey = pTextureKeys[CLOTHES_TEX_HEAD];
+    uint32 faceKey = pTextureKeys[CLOTHES_TEX_HEAD];
     if (faceKey == 0)
         faceKey = CKeyGen::GetUppercaseKey(faceTxdName);
     pNormal = GetClothesTexture(faceKey, faceTex);
@@ -563,14 +551,39 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd, uint32 *pTe
     AddPlayerTexture(pTargetTxd, pTexture);
 
     // accessories
-    for (i = CLOTHES_TEX_NECKLACE; i <= CLOTHES_TEX_EXTRA1; i++)
+    pTexture = PutOnClothes(NULL, GetClothesTexture(pTextureKeys[CLOTHES_TEX_NECKLACE], NULL), false);
+    if (pTexture)
     {
-        pTexture = PutOnClothes(NULL, GetClothesTexture(pTextureKeys[i], NULL), false);
-        if (pTexture)
-        {
-            RwTextureSetName(pTexture, clothesTextureNames[i - 8]);
-            AddPlayerTexture(pTargetTxd, pTexture);
-        }
+        RwTextureSetName(pTexture, clothesTextureNames[5]);
+        AddPlayerTexture(pTargetTxd, pTexture);
+    }
+
+    pTexture = PutOnClothes(NULL, GetClothesTexture(pTextureKeys[CLOTHES_TEX_WATCH], NULL), false);
+    if (pTexture)
+    {
+        RwTextureSetName(pTexture, clothesTextureNames[6]);
+        AddPlayerTexture(pTargetTxd, pTexture);
+    }
+
+    pTexture = PutOnClothes(NULL, GetClothesTexture(pTextureKeys[CLOTHES_TEX_GLASSES], NULL), false);
+    if (pTexture)
+    {
+        RwTextureSetName(pTexture, clothesTextureNames[7]);
+        AddPlayerTexture(pTargetTxd, pTexture);
+    }
+
+    pTexture = PutOnClothes(NULL, GetClothesTexture(pTextureKeys[CLOTHES_TEX_HAT], NULL), false);
+    if (pTexture)
+    {
+        RwTextureSetName(pTexture, clothesTextureNames[8]);
+        AddPlayerTexture(pTargetTxd, pTexture);
+    }
+
+    pTexture = PutOnClothes(NULL, GetClothesTexture(pTextureKeys[CLOTHES_TEX_EXTRA1], NULL), false);
+    if (pTexture)
+    {
+        RwTextureSetName(pTexture, clothesTextureNames[9]);
+        AddPlayerTexture(pTargetTxd, pTexture);
     }
 }
 
@@ -674,9 +687,15 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1, 
         mtTexCoords[0]->u = mtTexCoords[0]->u * r1 + mtTexCoords[1]->u * r2 + mtTexCoords[2]->u * r3;
         mtTexCoords[0]->v = mtTexCoords[0]->v * r1 + mtTexCoords[1]->v * r2 + mtTexCoords[2]->v * r3;
 
-        boneWeights[0] = boneWeights[1] = boneWeights[2] = boneWeights[3] = boneWeights[4] = 0.0f;
-
-        boneIndices[0] = boneIndices[1] = boneIndices[2] = boneIndices[3] = 0;
+        boneWeights[0] = 0.0f;
+        boneWeights[1] = 0.0f;
+        boneWeights[2] = 0.0f;
+        boneWeights[3] = 0.0f;
+        boneWeights[4] = 0.0f;
+        boneIndices[0] = 0;
+        boneIndices[1] = 0;
+        boneIndices[2] = 0;
+        boneIndices[3] = 0;
 
         AddBoneWeight(&boneWeights[0], &boneIndices[0], mtVertexWeights[0]->w0 * r1, mtBoneIndices[0]->b0);
         AddBoneWeight(&boneWeights[0], &boneIndices[0], mtVertexWeights[0]->w1 * r1, mtBoneIndices[0]->b1);
@@ -770,7 +789,11 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1, 
         mtTexCoords[0]->u = mtTexCoords[0]->u * r1 + mtTexCoords[1]->u * r2;
         mtTexCoords[0]->v = mtTexCoords[0]->v * r1 + mtTexCoords[1]->v * r2;
 
-        boneWeights[0] = boneWeights[1] = boneWeights[2] = boneWeights[3] = boneWeights[4] = 0.0f;
+        boneWeights[0] = 0.0f;
+        boneWeights[1] = 0.0f;
+        boneWeights[2] = 0.0f;
+        boneWeights[3] = 0.0f;
+        boneWeights[4] = 0.0f;
 
         AddBoneWeight(&boneWeights[0], &boneIndices[0], mtVertexWeights[0]->w0 * r1, mtBoneIndices[0]->b0);
         AddBoneWeight(&boneWeights[0], &boneIndices[0], mtVertexWeights[0]->w1 * r1, mtBoneIndices[0]->b1);
@@ -927,6 +950,9 @@ void CClothesBuilder::ConstructGeometryArray(RpGeometry **ppGeometry, uint32 *pM
     }
 }
 
+// Not matching (config/nonmatching.csv): the original spills ppWeights in the entry block, ours copies it to ip and
+// spills it before RpGeometryCreate. The original's DWARF has no stack location for ppWeights (ours has sp+0x10), so
+// the value it spills is probably not the parameter's own register.
 void CClothesBuilder::ConstructGeometryAndSkinArrays(RpHAnimHierarchy *pBoneHier, RpGeometry **ppGeometry,
                                                      RwMatrixWeights **ppWeights, uint32 **ppIndices, uint32 numModels,
                                                      RpGeometry **pGeometrys, RpMaterial **pMaterials)
@@ -1138,24 +1164,28 @@ void CClothesBuilder::BlendTextures(RwTexture *pDest, RwTexture *pSrc, float r1,
     CTimer::Suspend();
     uint8 *pSrcPixels = RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREAD);
     uint8 *pDestPixels = RwRasterLock(pDestRaster, 0, rwRASTERLOCKREADWRITE);
+    uint8 *pSrcPixels2 = pSrcPixels;
+    uint8 *pDestPixels2 = pDestPixels;
 
     for (i = 0; i < RwRasterGetWidth(pSrcRaster) * RwRasterGetHeight(pSrcRaster); i++)
     {
-        destColour.red = pDestPixels[i * 4];
-        destColour.green = pDestPixels[i * 4 + 1];
-        destColour.blue = pDestPixels[i * 4 + 2];
-        // the original reads the first pixel's alpha, not this one's
+        destColour.red = pDestPixels2[0];
+        destColour.green = pDestPixels2[1];
+        destColour.blue = pDestPixels2[2];
+        // pDestPixels, not the walked pDestPixels2: every pixel gets the first pixel's alpha (as in the original)
         destColour.alpha = pDestPixels[3];
-        srcColour.red = pSrcPixels[i * 4];
-        srcColour.green = pSrcPixels[i * 4 + 1];
-        srcColour.blue = pSrcPixels[i * 4 + 2];
+        srcColour.red = pSrcPixels2[0];
+        srcColour.green = pSrcPixels2[1];
+        srcColour.blue = pSrcPixels2[2];
         destColour.red = destColour.red * r1 + srcColour.red * r2;
         destColour.green = destColour.green * r1 + srcColour.green * r2;
         destColour.blue = destColour.blue * r1 + srcColour.blue * r2;
-        pDestPixels[i * 4] = destColour.red;
-        pDestPixels[i * 4 + 1] = destColour.green;
-        pDestPixels[i * 4 + 2] = destColour.blue;
-        pDestPixels[i * 4 + 3] = destColour.alpha;
+        pDestPixels2[0] = destColour.red;
+        pDestPixels2[1] = destColour.green;
+        pDestPixels2[2] = destColour.blue;
+        pDestPixels2[3] = destColour.alpha;
+        pSrcPixels2 += 4;
+        pDestPixels2 += 4;
     }
 
     RwRasterUnlock(pSrcRaster);
@@ -1177,30 +1207,32 @@ void CClothesBuilder::BlendTextures(RwTexture *pDest, RwTexture *pSrc, RwTexture
 
     CTimer::Suspend();
     uint8 *pSrcPixels = RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREAD);
-    uint8 *pSrc2Pixels;
-    if (pSrc != pSrc2)
-        pSrc2Pixels = RwRasterLock(pSrc2Raster, 0, rwRASTERLOCKREAD);
-    else
-        pSrc2Pixels = pSrcPixels;
+    uint8 *pSrc2Pixels = pSrc == pSrc2 ? pSrcPixels : RwRasterLock(pSrc2Raster, 0, rwRASTERLOCKREAD);
     uint8 *pDestPixels = RwRasterLock(pDestRaster, 0, rwRASTERLOCKREADWRITE);
+    uint8 *pSrcPixels2 = pSrcPixels;
+    uint8 *pSrc2Pixels2 = pSrc2Pixels;
+    uint8 *pDestPixels2 = pDestPixels;
 
     for (i = 0; i < RwRasterGetWidth(pSrcRaster) * RwRasterGetHeight(pSrcRaster); i++)
     {
-        destColour.red = pDestPixels[i * 4];
-        destColour.green = pDestPixels[i * 4 + 1];
-        destColour.blue = pDestPixels[i * 4 + 2];
-        srcColour.red = pSrcPixels[i * 4];
-        srcColour.green = pSrcPixels[i * 4 + 1];
-        srcColour.blue = pSrcPixels[i * 4 + 2];
-        src2Colour.red = pSrc2Pixels[i * 4];
-        src2Colour.green = pSrc2Pixels[i * 4 + 1];
-        src2Colour.blue = pSrc2Pixels[i * 4 + 2];
+        destColour.red = pDestPixels2[0];
+        destColour.green = pDestPixels2[1];
+        destColour.blue = pDestPixels2[2];
+        srcColour.red = pSrcPixels2[0];
+        srcColour.green = pSrcPixels2[1];
+        srcColour.blue = pSrcPixels2[2];
+        src2Colour.red = pSrc2Pixels2[0];
+        src2Colour.green = pSrc2Pixels2[1];
+        src2Colour.blue = pSrc2Pixels2[2];
         destColour.red = destColour.red * r1 + srcColour.red * r2 + src2Colour.red * r3;
         destColour.green = destColour.green * r1 + srcColour.green * r2 + src2Colour.green * r3;
         destColour.blue = destColour.blue * r1 + srcColour.blue * r2 + src2Colour.blue * r3;
-        pDestPixels[i * 4] = destColour.red;
-        pDestPixels[i * 4 + 1] = destColour.green;
-        pDestPixels[i * 4 + 2] = destColour.blue;
+        pDestPixels2[0] = destColour.red;
+        pDestPixels2[1] = destColour.green;
+        pDestPixels2[2] = destColour.blue;
+        pSrcPixels2 += 4;
+        pSrc2Pixels2 += 4;
+        pDestPixels2 += 4;
     }
 
     RwRasterUnlock(pSrcRaster);
@@ -1229,30 +1261,40 @@ void CClothesBuilder::BlendTextures(RwTexture *pDest, RwTexture *pSrc, RwTexture
     uint8 *pSrc2Pixels = RwRasterLock(pSrc2Raster, 0, rwRASTERLOCKREAD);
     uint8 *pDestPixels = RwRasterLock(pDestRaster, 0, rwRASTERLOCKREADWRITE);
     uint8 *pTattooPixels = RwRasterLock(pTattooRaster, 0, rwRASTERLOCKREAD);
+    uint8 *pSrcPixels2 = pSrcPixels;
+    uint8 *pSrc2Pixels2 = pSrc2Pixels;
+    uint8 *pDestPixels2 = pDestPixels;
+    uint8 *pTattooPixels2 = pTattooPixels;
 
     for (i = 0; i < RwRasterGetWidth(pSrcRaster) * RwRasterGetHeight(pSrcRaster); i++)
     {
-        destColour.red = pDestPixels[i * 4];
-        destColour.green = pDestPixels[i * 4 + 1];
-        destColour.blue = pDestPixels[i * 4 + 2];
-        srcColour.red = pSrcPixels[i * 4];
-        srcColour.green = pSrcPixels[i * 4 + 1];
-        srcColour.blue = pSrcPixels[i * 4 + 2];
-        src2Colour.red = pSrc2Pixels[i * 4];
-        src2Colour.green = pSrc2Pixels[i * 4 + 1];
-        src2Colour.blue = pSrc2Pixels[i * 4 + 2];
+        destColour.red = pDestPixels2[0];
+        destColour.green = pDestPixels2[1];
+        destColour.blue = pDestPixels2[2];
+        srcColour.red = pSrcPixels2[0];
+        srcColour.green = pSrcPixels2[1];
+        srcColour.blue = pSrcPixels2[2];
+        src2Colour.red = pSrc2Pixels2[0];
+        src2Colour.green = pSrc2Pixels2[1];
+        src2Colour.blue = pSrc2Pixels2[2];
+        tattooColour.red = pTattooPixels2[0];
+        tattooColour.green = pTattooPixels2[1];
+        tattooColour.blue = pTattooPixels2[2];
+        tattooColour.alpha = pTattooPixels2[3];
         destColour.red = destColour.red * r1 + srcColour.red * r2 + src2Colour.red * r3;
         destColour.green = destColour.green * r1 + srcColour.green * r2 + src2Colour.green * r3;
         destColour.blue = destColour.blue * r1 + srcColour.blue * r2 + src2Colour.blue * r3;
-        {
-            uint8 alpha = pTattooPixels[i * 4 + 3];
-            destColour.red = (pTattooPixels[i * 4] - destColour.red) * alpha / 255.0f + destColour.red;
-            destColour.green = (pTattooPixels[i * 4 + 1] - destColour.green) * alpha / 255.0f + destColour.green;
-            destColour.blue = (pTattooPixels[i * 4 + 2] - destColour.blue) * alpha / 255.0f + destColour.blue;
-        }
-        pDestPixels[i * 4] = destColour.red;
-        pDestPixels[i * 4 + 1] = destColour.green;
-        pDestPixels[i * 4 + 2] = destColour.blue;
+        uint8 alpha = tattooColour.alpha;
+        destColour.red += ((tattooColour.red - destColour.red) * alpha / 255.0f);
+        destColour.green += ((tattooColour.green - destColour.green) * alpha / 255.0f);
+        destColour.blue += ((tattooColour.blue - destColour.blue) * alpha / 255.0f);
+        pDestPixels2[0] = destColour.red;
+        pDestPixels2[1] = destColour.green;
+        pDestPixels2[2] = destColour.blue;
+        pSrcPixels2 += 4;
+        pSrc2Pixels2 += 4;
+        pDestPixels2 += 4;
+        pTattooPixels2 += 4;
     }
 
     RwRasterUnlock(pSrcRaster);

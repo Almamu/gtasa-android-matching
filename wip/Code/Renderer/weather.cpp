@@ -1,14 +1,16 @@
 // Waiting in wip/: 15 of 17 functions match (with the static initializer, Init, UpdateWeatherRegion,
 // SetWeatherToAppropriateTypeNow, UpdateInTunnelness, ForecastWeather, AddSandStormParticles, RenderRainStreaks and
 // the small ones). Left:
-// - Update (4860 bytes against 4784, idiff ratio 0.85): the original lays out the cold paths (the region else-chains
-//   of both inlined UpdateWeatherRegion copies, the ForcedWeatherType < 0 path, CloudCoverage += ..., the lightning
-//   else paths) at the end of the function, where ours keeps them inline. The draft's locals don't follow the
-//   DWARF's yet (tools/dwcmp.py): the original has DesiredRain, DesiredSandstorm, NewWindyness and OldWindyness at
-//   the top (line 233), pWeatherList (261) and OldLightingFlash (323) in their own blocks, MaxRainChange (425),
-//   Diff (426) and MaxSandstormChange (455), hhw01..04 constants, a block with hStart/hEnd/hCurrent/mCurrent/
-//   bMinuteUpdate/bFadeIn/bFadeOut/fFadeSpeed (606-622), VarIndex/VarInterp/Erratic and bPlayerInAir; the draft
-//   names and scopes them differently. Rebuilding it from the DWARF's locals and line table is the next step.
+// - Update (4776 bytes against 4784, idiff ratio 0.999; its locals and inlined calls agree with the DWARF's,
+//   tools/dwcmp.py): rebuilt from the DWARF, every block but one matches, the cold paths included. Left: the
+//   heat haze fade-in's clamp. In the original the fade-in and fade-out blocks each keep their own
+//   `HeatHazeFXControl = fHeatHaze` store (only its last `ldr; vstr` is tail-merged); ours has the first
+//   SimplifyCFG sink both stores into one block (SinkThenElseCodeToEnd: the join has one conditional predecessor,
+//   the `else if`'s false edge), so the fade-in branches into the fade-out's `str r1, [r0]` and is 8 bytes short.
+//   Tried: a separate `if` for the fade-out (no sinking, but the fade-in path isn't threaded past it: 4788 bytes),
+//   `else { if (...) }`, `== true` tests, a local assignment after either store (only delays the sinking to the
+//   second SimplifyCFG). The original's join must have had a second conditional or a store-less predecessor; the
+//   line table puts the fade-out test (`hCurrent >= hEnd`, the compare at 648:7) at the start of a depth-2 `if`.
 // - AddRain (same size, 453 of 463 instructions): the original converts Splash_Num (Rain * 2) in the block before
 //   the outer loop's guard, where ours has InstCombine sink the fptosi into the loop preheader (its one use, the
 //   hoisted Splash_Num + 15, is there). Moving the fptosi back by IR surgery matches the whole function, so only
@@ -146,10 +148,13 @@ void CWeather::Init()
 
 void CWeather::Update()
 {
+    float NewInterpolationValue;
+    float DesiredRain, DesiredSandstorm, NewWindyness, OldWindyness;
+
     if (!(CTimer::m_FrameCounter & 15))
         UpdateWeatherRegion(NULL);
 
-    float NewInterpolationValue = (CClock::GetGameClockSeconds() / 60.0f + CClock::GetGameClockMinutes()) / 60.0f;
+    NewInterpolationValue = (CClock::GetGameClockMinutes() + CClock::GetGameClockSeconds() / 60.0f) / 60.0f;
 
     if (NewInterpolationValue < InterpolationValue)
     {
@@ -163,7 +168,8 @@ void CWeather::Update()
             {
                 WeatherTypeInList = (WeatherTypeInList + 1) % 64;
 
-                NewWeatherType = FindWeatherTypesList()[WeatherTypeInList];
+                Int8 *pWeatherList = FindWeatherTypesList();
+                NewWeatherType = pWeatherList[WeatherTypeInList];
             }
         }
         else
@@ -174,33 +180,26 @@ void CWeather::Update()
 
     InterpolationValue = NewInterpolationValue;
 
-    if ((NewWeatherType == WEATHER_RAINY_COUNTRYSIDE || NewWeatherType == WEATHER_RAINY_SF) &&
-        (OldWeatherType == WEATHER_RAINY_COUNTRYSIDE || OldWeatherType == WEATHER_RAINY_SF) &&
-        !CCullZones::CamNoRain() && !CCullZones::PlayerNoRain() && UnderWaterness <= 0.0f &&
-        CGame::currArea == AREA_MAIN_MAP)
+    if (IsRainy(NewWeatherType) && IsRainy(OldWeatherType) && !CCullZones::CamNoRain() &&
+        !(CCullZones::PlayerNoRain()) && UnderWaterness <= 0.0f && CGame::currArea == AREA_MAIN_MAP)
     {
         if (LightningBurst)
         {
             if ((CGeneral::GetRandomNumber() & 255) < 24)
             {
                 LightningBurst = false;
-
                 LightningDuration = WEATHER_MIN(CTimer::m_FrameCounter - LightningStart, 20u);
-
-                WhenToPlayLightningSound = CTimer::GetTimeInMilliseconds() + 150 * (20 - LightningDuration);
-
+                WhenToPlayLightningSound = CTimer::GetTimeInMilliseconds() + (20 - LightningDuration) * 150;
                 LightningFlash = false;
             }
             else
             {
                 if (CTimer::GetTimeInMilliseconds() - LightningFlashLastChange > 50)
                 {
-                    bool bOldLightningFlash = LightningFlash;
+                    bool OldLightingFlash = LightningFlash;
                     LightningFlash = CGeneral::GetRandomNumber() & 1;
-                    if (LightningFlash != bOldLightningFlash)
-                    {
+                    if (LightningFlash != OldLightingFlash)
                         LightningFlashLastChange = CTimer::GetTimeInMilliseconds();
-                    }
                 }
             }
         }
@@ -221,11 +220,10 @@ void CWeather::Update()
     }
     else
     {
-        LightningFlash = false;
-        LightningBurst = false;
+        LightningBurst = LightningFlash = false;
     }
 
-    if (WhenToPlayLightningSound && CTimer::GetTimeInMilliseconds() > WhenToPlayLightningSound)
+    if (WhenToPlayLightningSound != 0 && CTimer::GetTimeInMilliseconds() > WhenToPlayLightningSound)
     {
         m_WeatherAudioEntity.AddAudioEvent(141);
 
@@ -249,35 +247,39 @@ void CWeather::Update()
             WetRoads = 0.0f;
     }
 
-    float NewRain = 0.0f;
+    DesiredRain = 0.0f;
     if (IsRainy(NewWeatherType))
-        NewRain = InterpolationValue;
+        DesiredRain = InterpolationValue;
     if (IsRainy(OldWeatherType))
-        NewRain += 1.0f - InterpolationValue;
+        DesiredRain += 1.0f - InterpolationValue;
 
-    float Variation = 0.7f + 0.1f * ((CTimer::GetTimeInMilliseconds() >> 13) & 3);
-    NewRain *= Variation;
+    DesiredRain *= 0.7f + 0.1f * ((CTimer::GetTimeInMilliseconds() >> 13) & 3);
 
-    float MaxChange = CTimer::GetTimeStep() * 0.005f;
-    float Diff = NewRain - Rain;
-    if (CMaths::Abs(Diff) < MaxChange)
-        Rain = NewRain;
+    float MaxRainChange = CTimer::GetTimeStep() * 0.005f;
+    float Diff = DesiredRain - Rain;
+    if (CMaths::Abs(Diff) < MaxRainChange)
+        Rain = DesiredRain;
+    else if (Diff > 0.0f)
+        Rain += MaxRainChange;
     else
-        Rain += (Diff > 0.0f) ? MaxChange : -MaxChange;
+        Rain -= MaxRainChange;
 
-    float NewSandstorm = 0.0f;
-    if (IsSandStorm(NewWeatherType))
-        NewSandstorm = InterpolationValue;
-    if (IsSandStorm(OldWeatherType))
-        NewSandstorm += 1.0f - InterpolationValue;
+    DesiredSandstorm = 0.0f;
+    if (NewWeatherType == WEATHER_SANDSTORM_DESERT)
+        DesiredSandstorm = InterpolationValue;
+    if (OldWeatherType == WEATHER_SANDSTORM_DESERT)
+        DesiredSandstorm += 1.0f - InterpolationValue;
 
-    NewSandstorm *= Variation;
+    DesiredSandstorm *= 0.7f + 0.1f * ((CTimer::GetTimeInMilliseconds() >> 13) & 3);
 
-    Diff = NewSandstorm - Sandstorm;
-    if (CMaths::Abs(Diff) < MaxChange)
-        Sandstorm = NewSandstorm;
+    float MaxSandstormChange = CTimer::GetTimeStep() * 0.005f;
+    Diff = DesiredSandstorm - Sandstorm;
+    if (CMaths::Abs(Diff) < MaxSandstormChange)
+        Sandstorm = DesiredSandstorm;
+    else if (Diff > 0.0f)
+        Sandstorm += MaxSandstormChange;
     else
-        Sandstorm += (Diff > 0.0f) ? MaxChange : -MaxChange;
+        Sandstorm -= MaxSandstormChange;
 
     if (IsSunny(OldWeatherType) || IsExtraSunny(OldWeatherType))
         CloudCoverage = 0.0f;
@@ -290,7 +292,9 @@ void CWeather::Update()
         Foggyness = 1.0f - InterpolationValue;
     else
         Foggyness = 0.0f;
-    if (NewWeatherType == WEATHER_SANDSTORM_DESERT || NewWeatherType == WEATHER_FOGGY_SF)
+    // FOGGY_SF first: the other order lets the second jump threading duplicate the Foggyness_SF block for this
+    // test's false edge (the original computes it once after the join); the line table can't tell the order
+    if (NewWeatherType == WEATHER_FOGGY_SF || NewWeatherType == WEATHER_SANDSTORM_DESERT)
         Foggyness += InterpolationValue;
 
     if (OldWeatherType == WEATHER_FOGGY_SF)
@@ -309,118 +313,127 @@ void CWeather::Update()
 
     if (IsCloudy(OldWeatherType) && IsSunny(NewWeatherType) && InterpolationValue < 0.5f &&
         CClock::GetGameClockHours() > 6 && CClock::GetGameClockHours() < 21)
-        Rainbow = 1.0f - CMaths::Abs(InterpolationValue - 0.25f) * 4.0f;
+        Rainbow = 1.0f - ABS(InterpolationValue - 0.25f) * 4.0f;
     else
         Rainbow = 0.0f;
 
-    if (IsSunny(OldWeatherType) || IsExtraSunny(OldWeatherType))
+    if (IsExtraSunny(OldWeatherType) || IsSunny(OldWeatherType))
         SunGlare = 1.0f - InterpolationValue;
     else
         SunGlare = 0.0f;
-    if (IsSunny(NewWeatherType) || IsExtraSunny(NewWeatherType))
+    if (IsExtraSunny(NewWeatherType) || IsSunny(NewWeatherType))
         SunGlare += InterpolationValue;
 
     if (SunGlare > 0.0f)
     {
-        float SunZ = CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z;
-        SunGlare *= WEATHER_MIN(SunZ * 7.0f, 1.0f);
+        float SunHeight = CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z;
+        SunGlare *= WEATHER_MIN(SunHeight * 7.0f, 1.0f);
         SunGlare = WEATHER_MIN(WEATHER_MAX(SunGlare, 0.0f), 1.0f);
 
         if (!CSpecialFX::bSnapShotActive)
-        {
             SunGlare *= 1.0f - (CGeneral::GetRandomNumber() & 31) * 0.007f;
-        }
     }
 
-    if (OldWeatherType == WEATHER_EXTRASUNNY_LA || OldWeatherType == WEATHER_EXTRASUNNY_VEGAS ||
-        OldWeatherType == WEATHER_EXTRASUNNY_DESERT || OldWeatherType == WEATHER_SUNNY_DESERT)
+    const Int32 hhw01 = WEATHER_SUNNY_DESERT;
+    const Int32 hhw02 = WEATHER_EXTRASUNNY_DESERT;
+    const Int32 hhw03 = WEATHER_EXTRASUNNY_VEGAS;
+    const Int32 hhw04 = WEATHER_EXTRASUNNY_LA;
+
+    if (OldWeatherType == hhw01 || OldWeatherType == hhw02 || OldWeatherType == hhw03 || OldWeatherType == hhw04)
         HeatHaze = 1.0f - InterpolationValue;
     else
         HeatHaze = 0.0f;
-    if (NewWeatherType == WEATHER_EXTRASUNNY_LA || NewWeatherType == WEATHER_EXTRASUNNY_VEGAS ||
-        NewWeatherType == WEATHER_EXTRASUNNY_DESERT || NewWeatherType == WEATHER_SUNNY_DESERT)
+    if (NewWeatherType == hhw01 || NewWeatherType == hhw02 || NewWeatherType == hhw03 || NewWeatherType == hhw04)
         HeatHaze += InterpolationValue;
 
     if (HeatHaze > 0.0f)
     {
-        static float fHeatHaze;
+        Int32 hStart = CPostEffects::m_HeatHazeFXHourOfDayStart;
+        Int32 hEnd = CPostEffects::m_HeatHazeFXHourOfDayEnd;
+
+        Int32 hCurrent = CClock::ms_nGameClockHours;
+        Int32 mCurrent = CClock::ms_nGameClockMinutes;
         static Int32 mLast = -1;
 
-        Int32 HourStart = CPostEffects::m_HeatHazeFXHourOfDayStart;
-        Int32 HourEnd = CPostEffects::m_HeatHazeFXHourOfDayEnd;
-        Int32 Hours = CClock::GetGameClockHours();
-        Int32 Minutes = CClock::GetGameClockMinutes();
+        static float fHeatHaze;
+
+        bool bMinuteUpdate = false;
+        if (mCurrent != mLast)
+            bMinuteUpdate = true;
 
         HeatHazeFXControl = 0.0f;
 
-        float FadeSpeed = CPostEffects::m_fHeatHazeFXFadeSpeed;
+        bool bFadeIn = false;
+        bool bFadeOut = false;
+        float fFadeSpeed = CPostEffects::m_fHeatHazeFXFadeSpeed;
 
-        bool bInTimeRange = Hours >= HourStart && Hours < HourEnd;
+        if (hCurrent >= hStart && hCurrent < hEnd)
+            bFadeIn = true;
 
-        if (CGame::currArea == AREA_MAIN_MAP && FindPlayerPed(-1)->GetAreaCode() == AREA_MAIN_MAP &&
-            !CCullZones::CamNoRain() && !CCullZones::PlayerNoRain())
+        if (CGame::currArea != AREA_MAIN_MAP || FindPlayerPed(-1)->GetAreaCode() != AREA_MAIN_MAP ||
+            CCullZones::CamNoRain() || CCullZones::PlayerNoRain())
         {
-            if (bInTimeRange)
-            {
-                if (mLast != Minutes)
-                    fHeatHaze += FadeSpeed;
-                if (fHeatHaze > 1.0f)
-                    fHeatHaze = 1.0f;
-                HeatHazeFXControl = fHeatHaze;
-            }
-            else if (Hours >= HourEnd)
-            {
-                if (mLast != Minutes)
-                    fHeatHaze -= FadeSpeed;
-                if (fHeatHaze < 0.0f)
-                    fHeatHaze = 0.0f;
-                HeatHazeFXControl = fHeatHaze;
-            }
+            fFadeSpeed = CPostEffects::m_fHeatHazeFXInsideBuildingFadeSpeed;
+            bFadeIn = false;
+            bFadeOut = true;
         }
-        else
-        {
-            FadeSpeed = CPostEffects::m_fHeatHazeFXInsideBuildingFadeSpeed;
 
-            if (mLast != Minutes)
-                fHeatHaze -= FadeSpeed;
+        if (bFadeIn)
+        {
+            if (bMinuteUpdate)
+                fHeatHaze += fFadeSpeed;
+            if (fHeatHaze > 1.0f)
+                fHeatHaze = 1.0f;
+
+            HeatHazeFXControl = fHeatHaze;
+        }
+        else if (hCurrent >= hEnd || bFadeOut)
+        {
+            if (bMinuteUpdate)
+                fHeatHaze -= fFadeSpeed;
             if (fHeatHaze < 0.0f)
                 fHeatHaze = 0.0f;
+
             HeatHazeFXControl = fHeatHaze;
         }
 
-        HeatHazeFXControl = HeatHaze * HeatHazeFXControl;
-        mLast = Minutes;
+        HeatHazeFXControl *= HeatHaze;
+
+        mLast = mCurrent;
     }
 
-    float WaterFogAlpha = CTimeCycle::m_CurrentColours.m_nWaterFogAlpha / 100.0f;
     static bool bMaximumWaterFogIntensityReached;
     static float fWaterFogProcessed;
+    float fWaterFogCurrent = CTimeCycle::GetWaterFogIntensityPercent() / 100.0f;
 
-    if (CTimeCycle::m_CurrentColours.m_nWaterFogAlpha == 0)
+    if (CTimeCycle::GetWaterFogIntensityPercent() == 0)
         fWaterFogProcessed = 0.0f;
-    else if (CTimeCycle::m_CurrentColours.m_nWaterFogAlpha >= 95)
+    if (CTimeCycle::GetWaterFogIntensityPercent() >= 95)
         bMaximumWaterFogIntensityReached = true;
 
-    if (bMaximumWaterFogIntensityReached)
+    if (!bMaximumWaterFogIntensityReached)
     {
-        if (WaterFogAlpha < fWaterFogProcessed)
-            fWaterFogProcessed = WaterFogAlpha;
-        if (fWaterFogProcessed <= 0.0f)
-            bMaximumWaterFogIntensityReached = false;
+        if (fWaterFogCurrent > fWaterFogProcessed)
+            fWaterFogProcessed = fWaterFogCurrent;
     }
     else
     {
-        if (WaterFogAlpha > fWaterFogProcessed)
-            fWaterFogProcessed = WaterFogAlpha;
+        if (fWaterFogCurrent < fWaterFogProcessed)
+            fWaterFogProcessed = fWaterFogCurrent;
+        if (fWaterFogProcessed <= 0.0f)
+            bMaximumWaterFogIntensityReached = false;
     }
 
     WaterFogFXControl = fWaterFogProcessed * 1.4f;
-    WaterFogFXControl = WEATHER_MAX(WaterFogFXControl, 0.0f);
-    WaterFogFXControl = WEATHER_MIN(WaterFogFXControl, 1.0f);
 
-    float WindOld = Windyness[OldWeatherType];
-    float WindNew = Windyness[NewWeatherType];
-    Wind = WindNew * InterpolationValue + WindOld * (1.0f - InterpolationValue);
+    if (WaterFogFXControl < 0.0f)
+        WaterFogFXControl = 0.0f;
+    if (WaterFogFXControl > 1.0f)
+        WaterFogFXControl = 1.0f;
+
+    OldWindyness = Windyness[OldWeatherType];
+    NewWindyness = Windyness[NewWeatherType];
+    Wind = (1.0f - InterpolationValue) * OldWindyness + InterpolationValue * NewWindyness;
 
     WindClipped = WEATHER_MIN(Wind, 1.0f);
 
@@ -429,72 +442,73 @@ void CWeather::Update()
     static const float DyingDown[16] = {1.0f, 0.5f, 1.0f, 0.2f, 0.4f, 1.0f, 1.0f, 1.0f,
                                         1.0f, 0.8f, 0.0f, 1.0f, 1.0f, 0.7f, 1.0f, 1.0f};
 
-    CVector BaseWind(WindClipped * 0.7f, WindClipped * 0.7f, 0.0f);
+    WindDir.x = WindClipped * 0.7f;
+    WindDir.y = WindClipped * 0.7f;
+    WindDir.z = 0.0f;
 
-    UInt32 Time = CTimer::GetTimeInMilliseconds();
-    float Fraction = (Time & 1023) / 1024.0f;
-    Fraction = 0.5f - CMaths::Cos(Fraction * PI) * 0.5f;
-    Int32 Index = Time >> 10;
-    WindDir.x =
-        BaseWind.x + WindClipped * 0.4f *
-                         (WindVariation[Index & 15] * (1.0f - Fraction) + Fraction * WindVariation[(Index + 1) & 15]);
-    WindDir.y = BaseWind.y +
-                WindClipped * 0.4f *
-                    ((1.0f - Fraction) * WindVariation[(Index + 3) & 15] + Fraction * WindVariation[(Index + 4) & 15]);
-    WindDir.z = BaseWind.z +
-                WindClipped * 0.2f *
-                    ((1.0f - Fraction) * WindVariation[(Index + 6) & 15] + Fraction * WindVariation[(Index + 7) & 15]);
+    Int32 VarIndex;
+    float VarInterp, Erratic;
 
-    float Gust = (WindClipped - 0.5f) * 0.4f;
-    if (Gust > 0.0f)
+    VarIndex = (CTimer::GetTimeInMilliseconds() >> 10) % 16;
+    VarInterp = (CTimer::GetTimeInMilliseconds() & 1023) / 1024.0f;
+    VarInterp = 0.5f - 0.5f * CMaths::Cos(VarInterp * PI);
+    WindDir.x += WindClipped * 0.4f *
+                 (WindVariation[VarIndex] * (1.0f - VarInterp) + WindVariation[(VarIndex + 1) % 16] * VarInterp);
+    WindDir.y +=
+        WindClipped * 0.4f *
+        (WindVariation[(VarIndex + 3) % 16] * (1.0f - VarInterp) + WindVariation[(VarIndex + 4) % 16] * VarInterp);
+    WindDir.z +=
+        WindClipped * 0.2f *
+        (WindVariation[(VarIndex + 6) % 16] * (1.0f - VarInterp) + WindVariation[(VarIndex + 7) % 16] * VarInterp);
+
+    Erratic = (WindClipped - 0.5f) * 0.4f;
+    if (Erratic > 0.0f)
     {
-        Fraction = (Time & 255) / 256.0f;
-        Index = Time >> 8;
+        VarIndex = (CTimer::GetTimeInMilliseconds() >> 8) % 16;
+        VarInterp = (CTimer::GetTimeInMilliseconds() & 255) / 256.0f;
         WindDir.x +=
-            Gust * (WindVariation[(Index + 1) & 15] * Fraction + WindVariation[Index & 15] * (1.0f - Fraction));
-        WindDir.y +=
-            Gust * ((1.0f - Fraction) * WindVariation[(Index + 3) & 15] + Fraction * WindVariation[(Index + 4) & 15]);
-        WindDir.z +=
-            Gust * ((1.0f - Fraction) * WindVariation[(Index + 6) & 15] + Fraction * WindVariation[(Index + 7) & 15]);
+            Erratic * (WindVariation[VarIndex] * (1.0f - VarInterp) + WindVariation[(VarIndex + 1) % 16] * VarInterp);
+        WindDir.y += Erratic * (WindVariation[(VarIndex + 3) % 16] * (1.0f - VarInterp) +
+                                WindVariation[(VarIndex + 4) % 16] * VarInterp);
+        WindDir.z += Erratic * (WindVariation[(VarIndex + 6) % 16] * (1.0f - VarInterp) +
+                                WindVariation[(VarIndex + 7) % 16] * VarInterp);
     }
 
-    Fraction = (Time & 2047) / 2048.0f;
-    Fraction = 0.5f - CMaths::Cos(Fraction * PI) * 0.5f;
-    Index = Time >> 11;
-    WindDir *= DyingDown[(Index + 1) & 15] * Fraction + DyingDown[Index & 15] * (1.0f - Fraction);
+    VarIndex = (CTimer::GetTimeInMilliseconds() >> 11) % 16;
+    VarInterp = (CTimer::GetTimeInMilliseconds() & 2047) / 2048.0f;
+    VarInterp = 0.5f - 0.5f * CMaths::Cos(VarInterp * PI);
+    WindDir *= DyingDown[VarIndex] * (1.0f - VarInterp) + DyingDown[(VarIndex + 1) % 16] * VarInterp;
 
     Wavyness = WEATHER_MIN(WindClipped + 0.3f, 1.0f);
 
     Rain = WEATHER_MIN(Rain, 1.0f - UnderWaterness);
 
-    float NightFactor;
     if (CClock::GetGameClockHours() > 20)
-        NightFactor = 1.0f;
+        TrafficLightsBrightness = 1.0f;
     else if (CClock::GetGameClockHours() == 20)
-        NightFactor = CClock::GetGameClockMinutes() / 60.0f;
+        TrafficLightsBrightness = CClock::GetGameClockMinutes() / 60.0f;
     else if (CClock::GetGameClockHours() > 6)
-        NightFactor = 0.0f;
+        TrafficLightsBrightness = 0.0f;
     else if (CClock::GetGameClockHours() == 6)
-        NightFactor = 1.0f - CClock::GetGameClockMinutes() / 60.0f;
+        TrafficLightsBrightness = 1.0f - CClock::GetGameClockMinutes() / 60.0f;
     else
-        NightFactor = 1.0f;
+        TrafficLightsBrightness = 1.0f;
 
     HeadLightsSpectrum = WEATHER_MIN(WEATHER_MAX(Foggyness, Rain), 1.0f);
 
-    TrafficLightsBrightness = WEATHER_MAX(NightFactor, WetRoads);
+    TrafficLightsBrightness = WEATHER_MAX(TrafficLightsBrightness, WetRoads);
     TrafficLightsBrightness = WEATHER_MAX(TrafficLightsBrightness, Foggyness);
     TrafficLightsBrightness = WEATHER_MAX(TrafficLightsBrightness, Rain);
 
     AddRain();
 
-    bool bNotUsingCamera =
-        FindPlayerPed(-1)->GetPedIntelligence()->GetTaskManager()->GetSimplestActiveTask() == NULL ||
-        FindPlayerPed(-1)->GetPedIntelligence()->GetTaskManager()->GetSimplestActiveTask()->GetTaskType() != 254;
+    bool bPlayerInAir = FindPlayerPed(-1)->GetPedIntelligence()->GetTaskActiveSimplest() == NULL ||
+                        FindPlayerPed(-1)->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() != 254;
 
-    if ((IsExtraSunny(NewWeatherType) || IsSunny(NewWeatherType)) && CGame::currArea == AREA_MAIN_MAP &&
+    if ((IsSunny(NewWeatherType) || IsExtraSunny(NewWeatherType)) && CGame::currArea == AREA_MAIN_MAP &&
         !CCutsceneMgr::IsCutsceneRunning())
     {
-        if (!(CTimer::m_FrameCounter & 7) && !bNotUsingCamera)
+        if (!(CTimer::m_FrameCounter & 7) && !bPlayerInAir)
             FindPlayerPed(-1);
     }
 

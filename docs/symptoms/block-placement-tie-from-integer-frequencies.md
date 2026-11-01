@@ -15,3 +15,9 @@ round differently, so the difference is in some other branch's weights in the fu
 block), not at the block. `-mllvm -view-machine-block-freq-propagation-dags=integer -mllvm
 -view-bfi-func-name=MANGLED` writes the frequencies as `.dot` files (with `TMPDIR` pointed at the scratch folder;
 it then tries to open a viewer). `CPlayerPed::ProcessControl`'s `ClearLookFlag` block at line 962: still open.
+
+Many ties at once: `CWeather::Update` had about ten cold paths inline (both inlined `UpdateWeatherRegion` else-chains,
+`ForcedWeatherType < 0`, `CloudCoverage +=`, lightning else paths) that the original lays out at the end; the
+`-debug-only=block-placement` trace showed each rejected as a `non-cold CFG conflict` at exactly the threshold
+(`F/6 * 0.8` against `2F/3 * 0.2`). Rebuilding the rest of the function from the DWARF (its locals, blocks and the
+heat haze code's shape) changed the rarest block and every one of them fell into place.

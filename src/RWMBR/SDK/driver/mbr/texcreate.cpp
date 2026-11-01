@@ -1,21 +1,11 @@
-// Work in progress: 9 of 10 functions match. Left:
-// - GetDataAsMips: 706 bytes against 720. The shape now follows the line table: the first loop starts fullSize at 0
-//   and adds the level first (line 109, `fullSize += curWidth * curHeight * 4` at two tabs), then tests
-//   `curWidth != 1 || curHeight != 1` (111) and halves height then width (112, 113) and fixes width then height
-//   (115, 116) inside it, else breaks; the second loop halves and fixes in the same order (136-140); every alpha
-//   branch copies conditionally, also into lastUL (`if (lastUL[3] == 0) { memcpy(...); }`, lines 168, 172, 176 at
-//   column 28); the next level's start is `lastImage + curWidth * curHeight * 4` (191). The prologue now matches
-//   but for width and height swapping r8/r11 (the original keeps height in r8, the lastHeight phi); the order of
-//   the end-of-level updates and of lastWidth/lastHeight's declarations changes nothing (48 orders tried). The
-//   row and column offsets into lastImage (lines 155-158, all at the memcpy's column) aren't reconstructed: the
-//   original keeps lastImage + 4 and lastImage + lastWidth * 4 on the stack and indexes them by an offset that
-//   grows by 8 per pixel.
-// Matched shapes worth knowing: d3dToRQ only keeps its A8R8G8B8/X8R8G8B8 case (a separate range test) with the DXT
-// cases first in the switch; ReadTextureDataRaster compares `info.allPixelSize != RwStreamRead(...)` (size loaded
-// before the call) and picks destFormat with an if/else-if chain; the mip halving is `x > 2 ? x >> 1 : 1`; in the
-// D3D9 reader rasterHandled is set at the start of the handled block, the face count is computed once
-// (`face = cube == 0 ? 1 : 6; face != 0; face--`), the RGB swap walks a pointer, and the cpPixels copy tests
-// privateFlags first.
+// Matched shapes worth knowing: GetDataAsMips' lastImage offsets group the column term, `((y * 2 + 1) * lastWidth + (x
+// * 2 + 1)) * 4` (written `... + x * 2 + 1)` LSR picks other induction variables and the function is 14 bytes short),
+// and its loops are `while (true)` with the halving in an if/else-break, as the line table's columns put the tests at
+// two tabs; d3dToRQ only keeps its A8R8G8B8/X8R8G8B8 case (a separate range test) with the DXT cases first in the
+// switch; ReadTextureDataRaster compares `info.allPixelSize != RwStreamRead(...)` (size loaded before the call) and
+// picks destFormat with an if/else-if chain; the mip halving is `x > 2 ? x >> 1 : 1`; in the D3D9 reader rasterHandled
+// is set at the start of the handled block, the face count is computed once (`face = cube == 0 ? 1 : 6; face != 0;
+// face--`), the RGB swap walks a pointer, and the cpPixels copy tests privateFlags first.
 #include <stdlib.h>
 #include <string.h>
 
@@ -137,15 +127,20 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
     RwUInt32 lastWidth = curWidth;
     RwUInt32 lastHeight = curHeight;
 
-    while (curWidth != 1 || curHeight != 1)
+    while (true)
     {
-        curHeight >>= 1;
-        curWidth >>= 1;
+        if (curWidth != 1 || curHeight != 1)
+        {
+            curHeight >>= 1;
+            curWidth >>= 1;
 
-        if (curWidth == 0)
-            curWidth = 1;
-        if (curHeight == 0)
-            curHeight = 1;
+            if (curWidth == 0)
+                curWidth = 1;
+            if (curHeight == 0)
+                curHeight = 1;
+        }
+        else
+            break;
 
         for (RwUInt32 y = 0; y < curHeight; y++)
         {
@@ -163,10 +158,10 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
                 }
                 else
                 {
-                    memcpy(lastUL, lastImage + ((y * 2) * lastWidth + x * 2) * 4, 4);
-                    memcpy(lastUR, lastImage + ((y * 2) * lastWidth + x * 2 + 1) * 4, 4);
-                    memcpy(lastLL, lastImage + ((y * 2 + 1) * lastWidth + x * 2) * 4, 4);
-                    memcpy(lastLR, lastImage + ((y * 2 + 1) * lastWidth + x * 2 + 1) * 4, 4);
+                    memcpy(lastUL, lastImage + ((y * 2) * lastWidth + (x * 2)) * 4, 4);
+                    memcpy(lastUR, lastImage + ((y * 2) * lastWidth + (x * 2 + 1)) * 4, 4);
+                    memcpy(lastLL, lastImage + ((y * 2 + 1) * lastWidth + (x * 2)) * 4, 4);
+                    memcpy(lastLR, lastImage + ((y * 2 + 1) * lastWidth + (x * 2 + 1)) * 4, 4);
                 }
 
                 if (hasAlpha)
@@ -243,7 +238,7 @@ RwUInt8 *GetDataAsMips(RwUInt8 *imageData, RwUInt32 width, RwUInt32 height, bool
         lastWidth = curWidth;
         lastHeight = curHeight;
         lastImage = curImage;
-        curImage += curWidth * curHeight * 4;
+        curImage = lastImage + curWidth * curHeight * 4;
     }
 
     return ret;
