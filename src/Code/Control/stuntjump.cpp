@@ -1,10 +1,3 @@
-// Not matching yet: CStuntJumpManager::Update is 4 bytes longer than the original. In the JUMP_INACTIVE case clang
-// folds the pVehicle == NULL test into the m_bActive test (and narrows the bInVehicle test to a byte), where the
-// original keeps it with the bInVehicle test as one predicated pair after the PlayerState test; early returns,
-// nested ifs, one && chain and a switch on PlayerState all give the same. The other 7 functions match.
-// Retried in the wip sweep (batch 2): `!(pVehicle && bInVehicle)`, `(pVehicle == NULL) | !bInVehicle`
-// (16 bytes shorter), `== false`, an empty-then if/else; the null test is still hoisted into the m_bActive test.
-
 #include "stuntjump.h"
 #include "../Audio/AudioEngine.h"
 #include "../Core/Camera.h"
@@ -81,7 +74,9 @@ void CStuntJumpManager::Update()
         if (pPlayerInfo->PlayerState != 0)
             return;
 
-        if (pVehicle == NULL || !pPlayerPed->m_nPedFlags.bInVehicle)
+        // The flag first: its 32-bit load and `ands` sit in the second, predicated block (the line table's columns
+        // put the flag's test before the null test, inside parentheses).
+        if (!(pPlayerPed->m_nPedFlags.bInVehicle) || pVehicle == NULL)
             return;
 
         if (pVehicle->GetVehicleAppearance() == APR_BOAT)
@@ -136,7 +131,10 @@ void CStuntJumpManager::Update()
             return;
         }
 
-        bool bRestore = false;
+        // FAKEMATCH (#1162): the DWARF says bool. As a bool, InstCombine slices its i8 phis into i1 ones (all their users are
+        // truncs), and the bInVehicle test becomes lsls/moveq instead of the original's `orn`/`and #1` with a final
+        // `cbz`; as a uint8 the phis stay i8 and everything matches. The bool spelling that keeps them i8 isn't found.
+        uint8 bRestore = false;
 
         if (pVehicle->m_nNoOfCollisionRecords != 0 && m_iTimer >= 100)
         {

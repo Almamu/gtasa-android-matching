@@ -11,3 +11,7 @@ whichever way they are declared, so the listing doesn't decide it.
 merges each with the next slot whose lifetime doesn't overlap; with `CVector Coors, TargetCoors;` the heli's Coors
 took the plane branch's TargetCoors slot and its TargetCoors the plane's PlaneOrientation, as the original's offsets
 say (`-mllvm -debug-only=stackcoloring` prints the slots and the merges, "Merging #0 and slots #9 together").
+
+`COccluder::ProcessOneOccluder` (`occlusion.cpp`): the DWARF lists `Pos`, `VecX`, `VecY`, `VecZ` on line 644 and
+the original's frame has `VecX` highest, then `VecY`, then `Pos`; `CVector VecX, VecY, VecZ, Pos;` gives that frame
+(`dwcmp.py --frame`), `Pos, VecX, VecY, VecZ` doesn't.

@@ -339,9 +339,9 @@ bool VectorInBox(CVector2D toCheck, CVector2D ul, CVector2D lr)
 
 RwTexture *GetTexture(const char *name)
 {
-    RwTexture *tex = TextureDatabaseRuntime::GetTexture(name);
-    tex->refCount++;
-    return tex;
+    RwTexture *ret = TextureDatabaseRuntime::GetTexture(name);
+    ret->refCount++;
+    return ret;
 }
 
 void DestroyTexture(RwTexture *&tex)

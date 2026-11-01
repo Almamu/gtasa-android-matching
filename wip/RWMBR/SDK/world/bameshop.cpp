@@ -1,12 +1,13 @@
-// Work in progress: every function is drafted; 21 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 24 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
-// RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
-// _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost,
-// RpTriStripMeshTunnel, _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip,
-// _rpTriListMeshGenerate, TriStripFollow (FAKEMATCH loop condition), _rpTriStripMeshCreateOutput). Left:
-// - Same code but for a local call's offset (they match once the functions between caller and callee have their
-//   sizes): the b.w wrappers (Preprocess, DefaultIgnoreWinding, ...), behind TriStripMeshGenerate and
-//   BuildMeshGenerateExhaustiveTriStrip.
+// RpBuildMeshGenerateExhaustiveTriStrip, the Preprocess, DefaultIgnoreWinding and PreprocessIgnoreWinding
+// wrappers, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed, _rpTriStripEdgeFindNext,
+// TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost, RpTriStripMeshTunnel,
+// _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip, _rpTriListMeshGenerate, TriStripFollow
+// (FAKEMATCH loop condition), _rpTriStripMeshCreateOutput). Left:
+// - BuildMeshGenerateExhaustiveTriStrip (ours 2680 bytes, the original 2668, idiff 0.71): the only size left.
+//   TriStripMeshGenerate (3184 bytes) is the original's code but for its calls to the static functions after
+//   BuildMeshGenerateExhaustiveTriStrip (12 bytes off), and so is ExhaustiveIgnoreWinding's b.w.
 // - _rpTriStripMeshCreateOutput is rebuilt from the line table and matches: the joining passes
 //   are plain loops (the tail blocks before the loop head are only their last statements, placed there); the first
 //   pass flips the winding and joins (`*indices = indices[-1]; indices++;` then `*indices++ = index1;`, the columns'
@@ -18,25 +19,29 @@
 //   `*index = index1;`: the original's inlined loops start the found-vertex phi from the index1 argument (an
 //   uninitialised out value made testIndex live around the whole outer loop: 1936 bytes, idiff 0.24 -> 1834,
 //   matching). The helpers' compares are written `index1 == polygon->vertIndex[i]` (columns).
-// - TriStripMeshGenerate (ours 3200 bytes, the original 3184, idiff 0.72) and BuildMeshGenerateExhaustiveTriStrip
-//   (2680 against 2668, idiff 0.71) are rebuilt from the line tables' columns and have every DWARF local (dwcmp
-//   OK). TriStripStripTris initialises trisUsed, trisUsedTemp, nextEdge, firstEdge and bestSize at their
-//   declarations: the DWARF's nextEdge starts as the shared zero register (r10) at the inlined body's start, and
-//   the DWARF's listing order (binListArray, bestSize, edgelist, trisUsed, trisUsedTemp, nextEdge, firstEdge,
-//   meshOpFreeLists, i, binEntryArray, bestOffset, ...) is what these initialisers give (ours lists currentAttempt
-//   second and has no buildStrip location; the original lists them last). This moves nextEdge/firstEdge into
-//   loop-carried stack slots as in the original (3240 -> 3200 bytes); the idiff ratio falls (0.82 -> 0.72) because
-//   every stack offset now differs: the original's frame is still 8 bytes larger (0xe0 against 0xd8). Both
-//   hoist the same 17 RwEngineInstance/meshModule loads out of the material loop; the original keeps the
-//   material's triangle count in r0 and spills it around TriStripBinEntryArrayCreate ([sp, #0xa8]), ours keeps it
-//   in r8 (and the shared zero in r6, the original's r10). In TriStripStripTris the single-triangle strip is newStrip and the
-//   working strips buildStrip/revBuildStrip, the start edge goes to bestOffset, the attempts are
-//   `while (currentAttempt < 4)` with `switch (currentAttempt++)`, `trisUsed += TriStripFollow(...)` restored from
-//   trisUsedTemp at the top of each attempt, and the last attempt's strip is built after
-//   `if (currentAttempt < 4) continue;`. Memcpy sizes are `stripLen * sizeof(RwUInt32)` as in the original.
-//   TriStripStripTrisExhaustive initialises trisUsed, nextEdge, firstEdge, offset and bestLength (0: the DWARF's
-//   first range for it is const 0) at their declarations: that gives the DWARF's listing order exactly
-//   (binListArray, bestLength, trisUsed, firstEdge, nextEdge, edgelist, offset, meshOpFreeLists, ...); same code.
+// - TriStripMeshGenerate matches (but for the call offsets above). Its attempts loop is a label and two
+//   `goto nextAttempt;`: the line table puts the loop body (`for (j = 0; ...)` 1231:13, `switch (currentAttempt++)`
+//   1237:13) at the else block's depth, where a while or do loop would indent it; the while loop gave 3200 bytes
+//   (an 8-byte larger frame in the original). The label's place (before `trisUsed = trisUsedTemp;`) isn't pinned
+//   down: that statement leaves no row. The rest of the size and the frame slots came from DWARF evidence shared
+//   with BuildMeshGenerateExhaustiveTriStrip: `RpMesh *outMeshInfo = NULL;` (the original's only location for it is
+//   r10 at `outMeshes[i] = NULL`: a null pointer's dbg.value left dangling until the next use of that constant),
+//   `triList = NULL;` after its RwFree and `x = NULL;` after the last three (the line gaps; they flip these allocas
+//   off mem2reg's quick path, which puts tempTriPtr's phi before i's and swaps their spill slots as in the
+//   original), numOutMeshes/numAllocatedOutMeshes initialised at their declarations and `triPointerIndex = 0;`
+//   before the material loop (the DWARF's listing order), the last loop's memcpy size in meshSize (its r2 range;
+//   the original has no second indexSize), `newStrip->stripSize = buildStrip->stripLen + revBuildStrip->stripLen
+//   - 2` and `sizeof(RwUInt32) * buildStrip->stripLen` (columns), `**tempTriPtr++` (column 27) and
+//   `while (NULL != stripList.head)` (column 34). Still unexplained there: cacheOffset has a location in ours and
+//   none in the original (whose second bestOffset slot, sp+0x84, holds the cached value).
+// - BuildMeshGenerateExhaustiveTriStrip: TriStripStripTrisExhaustive initialises trisUsed, nextEdge, firstEdge,
+//   offset and bestLength (0: the DWARF's first range for it is const 0) at their declarations (the DWARF's listing
+//   order). The 12 bytes are register allocation: the original keeps numTris in sl and spills bestLength, bestTri
+//   and offset around the search loop's compare; ours gives sl to bestLength (the regalloc trace: offset, weight
+//   0.98, evicts numTris, 0.58, from r10). No change to the search loop's statements moved it (the six orders of
+//   the best-update, `bestLength < length`, `length` written four ways, `startTrisUsed = trisUsed;`,
+//   `while (NULL != entry)`, `buildStrip = NULL;`/`revBuildStrip = NULL;` after the frees: all 2680). Unread
+//   columns: TriStripFollow's call is at 1581:33 and the `+ 1` at 1590:43 (`length` spans more lines than ours).
 // - TriStripFollow matches, but through a FAKEMATCH: `while (!nextIsLast && nextEdge)` with `nextIsLast = FALSE;`
 //   on the turn path. The 6 missing bytes were the register coalescer's order: the original joins the not-last
 //   path's copy of nextEdge (TriStripGetTriEdge's result) into the latch phi first, so the latch ends with
@@ -482,8 +487,8 @@ static Edge *TriStripGetTriEdge(TriBinEntry *binEntry, RwUInt16 v1, RwUInt16 v2)
 
 static void TriStripMarkTriUsed(TriBinEntry *tri, TriBinList *binListArray, RwInt32 currentAttempt)
 {
+    RwUInt8 i;
     TriBinEntry *newTri;
-    RwUInt32 i;
 
     if (currentAttempt <= 3)
     {
@@ -982,128 +987,125 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
             {
                 currentAttempt = 3;
             }
-            while (currentAttempt < 4)
+        nextAttempt:
+            trisUsed = trisUsedTemp;
+            for (j = 0; j < numTris; j++)
             {
-                trisUsed = trisUsedTemp;
-                for (j = 0; j < numTris; j++)
+                binEntryArray[j]->used2 = binEntryArray[j]->used;
+            }
+
+            switch (currentAttempt++)
+            {
+            case 0:
+                offset = cacheOffset;
+                break;
+            case 1:
+                offset = (cacheOffset + 1) % 3;
+                break;
+            case 2:
+                offset = (cacheOffset + 2) % 3;
+                break;
+            default:
+                offset = bestOffset;
+                break;
+            }
+
+            switch (offset)
+            {
+            case 0:
+                nextEdge = binListArray[i].head->edge[1];
+                firstEdge = binListArray[i].head->edge[0];
+                break;
+            case 1:
+                nextEdge = binListArray[i].head->edge[2];
+                firstEdge = binListArray[i].head->edge[1];
+                break;
+            case 2:
+                nextEdge = binListArray[i].head->edge[0];
+                firstEdge = binListArray[i].head->edge[2];
+                break;
+            }
+
+            source = &triList[binListArray[i].head->tri];
+
+            buildStrip->strip[0] = source->vertIndex[(0 + offset) % 3];
+            buildStrip->strip[1] = source->vertIndex[(1 + offset) % 3];
+            buildStrip->strip[2] = source->vertIndex[(2 + offset) % 3];
+            buildStrip->stripLen = 3;
+
+            TriStripMarkTriUsed(binListArray[i].head, binListArray, currentAttempt);
+            trisUsed++;
+
+            trisUsed += TriStripFollow(buildStrip, nextEdge, binListArray, triList, currentAttempt);
+
+            if (currentAttempt <= 3)
+            {
+                testResult = EDGEFREE2(firstEdge);
+            }
+            else
+            {
+                testResult = EDGEFREE(firstEdge);
+            }
+            if (testResult)
+            {
+                revBuildStrip->strip[0] = buildStrip->strip[1];
+                revBuildStrip->strip[1] = buildStrip->strip[0];
+                revBuildStrip->stripLen = 2;
+                trisUsed += TriStripFollow(revBuildStrip, firstEdge, binListArray, triList, currentAttempt);
+
+                if (revBuildStrip->stripLen & 1)
                 {
-                    binEntryArray[j]->used2 = binEntryArray[j]->used;
+                    revBuildStrip->strip[revBuildStrip->stripLen] = revBuildStrip->strip[revBuildStrip->stripLen - 2];
+                    revBuildStrip->stripLen++;
                 }
 
-                switch (currentAttempt++)
+                if (trisUsed > bestSize)
                 {
-                case 0:
-                    offset = cacheOffset;
-                    break;
-                case 1:
-                    offset = (cacheOffset + 1) % 3;
-                    break;
-                case 2:
-                    offset = (cacheOffset + 2) % 3;
-                    break;
-                default:
-                    offset = bestOffset;
-                    break;
+                    bestSize = trisUsed;
+                    bestOffset = offset;
                 }
 
-                switch (offset)
+                if (currentAttempt < 4)
                 {
-                case 0:
-                    nextEdge = binListArray[i].head->edge[1];
-                    firstEdge = binListArray[i].head->edge[0];
-                    break;
-                case 1:
-                    nextEdge = binListArray[i].head->edge[2];
-                    firstEdge = binListArray[i].head->edge[1];
-                    break;
-                case 2:
-                    nextEdge = binListArray[i].head->edge[0];
-                    firstEdge = binListArray[i].head->edge[2];
-                    break;
+                    goto nextAttempt;
                 }
 
-                source = &triList[binListArray[i].head->tri];
-
-                buildStrip->strip[0] = source->vertIndex[(0 + offset) % 3];
-                buildStrip->strip[1] = source->vertIndex[(1 + offset) % 3];
-                buildStrip->strip[2] = source->vertIndex[(2 + offset) % 3];
-                buildStrip->stripLen = 3;
-
-                TriStripMarkTriUsed(binListArray[i].head, binListArray, currentAttempt);
-                trisUsed++;
-
-                trisUsed += TriStripFollow(buildStrip, nextEdge, binListArray, triList, currentAttempt);
-
-                if (currentAttempt <= 3)
+                newStrip = (TriStripListEntry *)RwFreeListAlloc(RWMESHGLOBAL(triStripListEntryFreeList), 0);
+                newStrip->next = stripList->head;
+                stripList->head = newStrip;
+                newStrip->stripSize = buildStrip->stripLen + revBuildStrip->stripLen - 2;
+                newStrip->stripLen = 0;
+                newStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * newStrip->stripSize, 0);
+                while (revBuildStrip->stripLen > 2)
                 {
-                    testResult = EDGEFREE2(firstEdge);
+                    newStrip->strip[newStrip->stripLen] = revBuildStrip->strip[revBuildStrip->stripLen - 1];
+                    newStrip->stripLen++;
+                    revBuildStrip->stripLen--;
                 }
-                else
+                memcpy(&newStrip->strip[newStrip->stripLen], buildStrip->strip,
+                       sizeof(RwUInt32) * buildStrip->stripLen);
+                newStrip->stripLen = newStrip->stripSize;
+            }
+            else
+            {
+                if (trisUsed > bestSize)
                 {
-                    testResult = EDGEFREE(firstEdge);
+                    bestSize = trisUsed;
+                    bestOffset = offset;
                 }
-                if (testResult)
+
+                if (currentAttempt < 4)
                 {
-                    revBuildStrip->strip[0] = buildStrip->strip[1];
-                    revBuildStrip->strip[1] = buildStrip->strip[0];
-                    revBuildStrip->stripLen = 2;
-                    trisUsed += TriStripFollow(revBuildStrip, firstEdge, binListArray, triList, currentAttempt);
-
-                    if (revBuildStrip->stripLen & 1)
-                    {
-                        revBuildStrip->strip[revBuildStrip->stripLen] =
-                            revBuildStrip->strip[revBuildStrip->stripLen - 2];
-                        revBuildStrip->stripLen++;
-                    }
-
-                    if (trisUsed > bestSize)
-                    {
-                        bestSize = trisUsed;
-                        bestOffset = offset;
-                    }
-
-                    if (currentAttempt < 4)
-                    {
-                        continue;
-                    }
-
-                    newStrip = (TriStripListEntry *)RwFreeListAlloc(RWMESHGLOBAL(triStripListEntryFreeList), 0);
-                    newStrip->next = stripList->head;
-                    stripList->head = newStrip;
-                    newStrip->stripSize = revBuildStrip->stripLen + buildStrip->stripLen - 2;
-                    newStrip->stripLen = 0;
-                    newStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * newStrip->stripSize, 0);
-                    while (revBuildStrip->stripLen > 2)
-                    {
-                        newStrip->strip[newStrip->stripLen] = revBuildStrip->strip[revBuildStrip->stripLen - 1];
-                        newStrip->stripLen++;
-                        revBuildStrip->stripLen--;
-                    }
-                    memcpy(&newStrip->strip[newStrip->stripLen], buildStrip->strip,
-                           buildStrip->stripLen * sizeof(RwUInt32));
-                    newStrip->stripLen = newStrip->stripSize;
+                    goto nextAttempt;
                 }
-                else
-                {
-                    if (trisUsed > bestSize)
-                    {
-                        bestSize = trisUsed;
-                        bestOffset = offset;
-                    }
 
-                    if (currentAttempt < 4)
-                    {
-                        continue;
-                    }
-
-                    newStrip = (TriStripListEntry *)RwFreeListAlloc(RWMESHGLOBAL(triStripListEntryFreeList), 0);
-                    newStrip->next = stripList->head;
-                    stripList->head = newStrip;
-                    newStrip->stripSize = buildStrip->stripLen;
-                    newStrip->stripLen = buildStrip->stripLen;
-                    newStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * buildStrip->stripLen, 0);
-                    memcpy(newStrip->strip, buildStrip->strip, buildStrip->stripLen * sizeof(RwUInt32));
-                }
+                newStrip = (TriStripListEntry *)RwFreeListAlloc(RWMESHGLOBAL(triStripListEntryFreeList), 0);
+                newStrip->next = stripList->head;
+                stripList->head = newStrip;
+                newStrip->stripSize = buildStrip->stripLen;
+                newStrip->stripLen = buildStrip->stripLen;
+                newStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * buildStrip->stripLen, 0);
+                memcpy(newStrip->strip, buildStrip->strip, buildStrip->stripLen * sizeof(RwUInt32));
             }
         }
     }
@@ -1134,11 +1136,11 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
     RpBuildMeshTriangle *triList;
     TriStripList stripList;
     TriStripListEntry *stripPtr;
-    RwUInt16 numOutMeshes;
-    RwUInt16 numAllocatedOutMeshes;
+    RwUInt16 numOutMeshes = 0;
+    RwUInt16 numAllocatedOutMeshes = 0;
     RxVertexIndex *stripMeshInds;
     RpMesh **outMeshes;
-    RpMesh *outMeshInfo;
+    RpMesh *outMeshInfo = NULL;
     RwUInt32 totalIndices;
 
     triPointers = (RpBuildMeshTriangle **)RwMalloc(sizeof(RpBuildMeshTriangle *) * mesh->numTriangles, 0);
@@ -1195,17 +1197,15 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
     RWMESHGLOBAL(triStripListEntryFreeList) =
         RwFreeListCreate(sizeof(TriStripListEntry), (mesh->numTriangles / 10) + 5, 4);
 
-    numOutMeshes = 0;
-    numAllocatedOutMeshes = 0;
     tempTriPtr = triPointers;
+    triPointerIndex = 0;
     stripList.head = NULL;
     for (i = 0; i < numMats; i++)
     {
         triList = (RpBuildMeshTriangle *)RwMalloc(sizeof(RpBuildMeshTriangle) * outMeshInfo[i].numIndices, 0);
-        triPointerIndex = 0;
         for (j = 0; j < outMeshInfo[i].numIndices; j++)
         {
-            triList[j] = *(*tempTriPtr++);
+            triList[j] = **tempTriPtr++;
         }
 
         TriStripStripTris(triList, outMeshInfo[i].numIndices, &stripList, preprocess);
@@ -1231,7 +1231,7 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
             stripPtr = stripPtr->next;
         }
 
-        while (stripList.head)
+        while (NULL != stripList.head)
         {
             stripPtr = stripList.head;
             stripList.head = stripPtr->next;
@@ -1241,6 +1241,7 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
         }
 
         RwFree(triList);
+        triList = NULL;
     }
 
     RwFreeListDestroy(RWMESHGLOBAL(triStripListEntryFreeList));
@@ -1269,13 +1270,11 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
     stripMeshInds = (RxVertexIndex *)(meshEl + numOutMeshes);
     for (i = 0; i < numOutMeshes; i++)
     {
-        RwUInt32 indexSize;
-
         meshEl->indices = stripMeshInds;
         meshEl->numIndices = outMeshes[i]->numIndices;
         meshEl->material = outMeshes[i]->material;
-        indexSize = sizeof(RxVertexIndex) * outMeshes[i]->numIndices;
-        memcpy(stripMeshInds, outMeshes[i]->indices, indexSize);
+        meshSize = (sizeof(RxVertexIndex) * outMeshes[i]->numIndices);
+        memcpy(stripMeshInds, outMeshes[i]->indices, meshSize);
         stripMeshInds += meshEl->numIndices;
         RwFree(outMeshes[i]);
         outMeshes[i] = NULL;
@@ -1283,8 +1282,13 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
     }
 
     RwFree(triPointers);
+    triPointers = NULL;
+
     RwFree(outMeshes);
+    outMeshes = NULL;
+
     RwFree(outMeshInfo);
+    outMeshInfo = NULL;
 
     return result;
 }
@@ -2395,7 +2399,7 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
                 newStrip = (TriStripListEntry *)RwFreeListAlloc(RWMESHGLOBAL(triStripListEntryFreeList), 0);
                 newStrip->next = stripList->head;
                 stripList->head = newStrip;
-                newStrip->stripSize = revBuildStrip->stripLen + buildStrip->stripLen - 2;
+                newStrip->stripSize = buildStrip->stripLen + revBuildStrip->stripLen - 2;
                 newStrip->stripLen = 0;
                 newStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * newStrip->stripSize, 0);
                 while (revBuildStrip->stripLen > 2)
@@ -2405,7 +2409,7 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
                     revBuildStrip->stripLen--;
                 }
                 memcpy(&newStrip->strip[newStrip->stripLen], buildStrip->strip,
-                       buildStrip->stripLen * sizeof(RwUInt32));
+                       sizeof(RwUInt32) * buildStrip->stripLen);
                 newStrip->stripLen = newStrip->stripSize;
             }
             else
@@ -2448,11 +2452,11 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
     RpBuildMeshTriangle *triList;
     TriStripList stripList;
     TriStripListEntry *stripPtr;
-    RwUInt16 numOutMeshes;
-    RwUInt16 numAllocatedOutMeshes;
+    RwUInt16 numOutMeshes = 0;
+    RwUInt16 numAllocatedOutMeshes = 0;
     RxVertexIndex *stripMeshInds;
     RpMesh **outMeshes;
-    RpMesh *outMeshInfo;
+    RpMesh *outMeshInfo = NULL;
     RwUInt32 totalIndices;
 
     triPointers = (RpBuildMeshTriangle **)RwMalloc(sizeof(RpBuildMeshTriangle *) * buildMesh->numTriangles, 0);
@@ -2509,17 +2513,15 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
     RWMESHGLOBAL(triStripListEntryFreeList) =
         RwFreeListCreate(sizeof(TriStripListEntry), (buildMesh->numTriangles / 10) + 5, 4);
 
-    numOutMeshes = 0;
-    numAllocatedOutMeshes = 0;
     tempTriPtr = triPointers;
+    triPointerIndex = 0;
     stripList.head = NULL;
     for (i = 0; i < numMats; i++)
     {
         triList = (RpBuildMeshTriangle *)RwMalloc(sizeof(RpBuildMeshTriangle) * outMeshInfo[i].numIndices, 0);
-        triPointerIndex = 0;
         for (j = 0; j < outMeshInfo[i].numIndices; j++)
         {
-            triList[j] = *(*tempTriPtr++);
+            triList[j] = **tempTriPtr++;
         }
 
         TriStripStripTrisExhaustive(triList, outMeshInfo[i].numIndices, &stripList);
@@ -2545,7 +2547,7 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
             stripPtr = stripPtr->next;
         }
 
-        while (stripList.head)
+        while (NULL != stripList.head)
         {
             stripPtr = stripList.head;
             stripList.head = stripPtr->next;
@@ -2555,6 +2557,7 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
         }
 
         RwFree(triList);
+        triList = NULL;
     }
 
     RwFreeListDestroy(RWMESHGLOBAL(triStripListEntryFreeList));
@@ -2583,13 +2586,11 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
     stripMeshInds = (RxVertexIndex *)(meshEl + numOutMeshes);
     for (i = 0; i < numOutMeshes; i++)
     {
-        RwUInt32 indexSize;
-
         meshEl->indices = stripMeshInds;
         meshEl->numIndices = outMeshes[i]->numIndices;
         meshEl->material = outMeshes[i]->material;
-        indexSize = sizeof(RxVertexIndex) * outMeshes[i]->numIndices;
-        memcpy(stripMeshInds, outMeshes[i]->indices, indexSize);
+        meshSize = (sizeof(RxVertexIndex) * outMeshes[i]->numIndices);
+        memcpy(stripMeshInds, outMeshes[i]->indices, meshSize);
         stripMeshInds += meshEl->numIndices;
         RwFree(outMeshes[i]);
         outMeshes[i] = NULL;
@@ -2597,8 +2598,13 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
     }
 
     RwFree(triPointers);
+    triPointers = NULL;
+
     RwFree(outMeshes);
+    outMeshes = NULL;
+
     RwFree(outMeshInfo);
+    outMeshInfo = NULL;
 
     return result;
 }

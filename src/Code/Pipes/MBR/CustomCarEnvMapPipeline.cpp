@@ -1,12 +1,3 @@
-// 46 of 47 functions match. Left: CCustomCarEnvMapPipeline::CustomPipeRenderCB (ours 1368 bytes, the original 1408).
-// Its logic is decoded (blown-up atomics, the reflection pass via SetReflMap or SetEnvMapTexture, the shadow pass's
-// texture test) and the start matches; what differs is register allocation and block layout in the mesh loop (the
-// original reloads bRenderBlownUpAtomic from the stack at the loop head and places the "skip this mesh" block before
-// it). The bitwise `&` in the MS_CarReflections test brought it from 202 to 141 differing instructions.
-// Wip sweep 1: oldDiff and oldAmb are now read before the colour shifts (lines 565-566 before 568-570, as the line
-//   table has them), which lets them reuse the material pointer: 346 of 457 instructions align (was 342). What's left
-//   is mostly block placement: the original puts the raster-skip continue block (lines 684-688: the alpha-modulate
-//   disable and instanceData++) at the loop head.
 #include "CustomCarEnvMapPipeline.h"
 #include "CustomPipelinesCommon.h"
 #include "../../FrontEnd/MobileSettings.h"
@@ -277,7 +268,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
     const bool bNoExtraPasses = (CVisibilityPlugins::GetAtomicId(pAtomic) & 0x6000) != 0;
     const bool bNoExtraPassesDmg = (CVisibilityPlugins::GetAtomicId(pAtomic) & 0x4000) != 0;
 
-    bool bRenderBlownUpAtomic;
+    bool bRenderBlownUpAtomic = false;
 
     const uint32 flagsLightDirect = RpLightGetFlags(pDirect);
 
@@ -361,11 +352,11 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
         bool useEnvMap = allowReflections && (matPassMask & 3);
 
-        float shininess = pEnvMatData ? pEnvMatData->GetfShininess() : 0.0f;
+        float shininess = pEnvMatData == NULL ? 0.0f : pEnvMatData->GetfShininess();
 
-        if (MobileSettings::Get(MS_CarReflections) > 1 && (shininess < 0.9) & (matPassMask == 4) & allowReflections)
+        if ((shininess < 0.9) & (matPassMask == 4) & allowReflections && MobileSettings::Get(MS_CarReflections) > 1)
         {
-            if (!(matColor->red >= 240 && matColor->green >= 240 && matColor->blue >= 240) && matColor->red != 0)
+            if ((matColor->red < 240 || matColor->green < 240 || matColor->blue < 240) && matColor->red != 0)
             {
                 if (instanceData->material->texture == NULL ||
                     strstr(instanceData->material->texture->name, "interior") == NULL)
@@ -376,7 +367,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             }
         }
 
-        if (useEnvMap && pEnvMatData)
+        if (useEnvMap & (pEnvMatData != NULL))
         {
             if (carLodLerp < 1.0f)
             {
@@ -479,7 +470,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             emu_DisableAlphaModulate();
         }
 
-        if (carLodLerp < 1.0f && useEnvMap && pEnvMatData)
+        if ((carLodLerp < 1.0f) & (useEnvMap & (pEnvMatData != NULL)))
             ResetEnvMap();
     }
 }

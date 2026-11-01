@@ -361,7 +361,7 @@ void RQ_Command_rqSelectShader(char *&qData)
         do
         {
             GLint uniformID;
-            unsigned int uniformIndex;
+            unsigned int uniformIndex = -1;
             if (ct == RQCT_Bones)
                 uniformID = shad->bonesLocation;
             else

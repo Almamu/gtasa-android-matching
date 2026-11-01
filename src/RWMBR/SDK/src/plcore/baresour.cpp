@@ -115,58 +115,66 @@ RwResEntry *RwResourcesAllocateResEntry(void *owner, RwResEntry **ownerRef, RwIn
                                         RwResEntryDestroyNotify destroyNotify)
 {
     RwResEntry *entry;
+    RwBool exhaustedOptions = FALSE;
 
-    while ((RWRESOURCESGLOBAL(res.currentSize) + size) > RWRESOURCESGLOBAL(res.maxSize))
+    while (!exhaustedOptions)
     {
-        RwLinkList *list = RWRESOURCESGLOBAL(res.freeEntries);
-        RwLLLink *cur = rwLinkListGetLastLLLink(list);
+        RwLLLink *end, *cur;
 
-        if (cur != rwLinkListGetTerminator(list))
+        if ((RWRESOURCESGLOBAL(res.currentSize) + size) <= RWRESOURCESGLOBAL(res.maxSize))
+        {
+            entry = (RwResEntry *)RwMalloc(sizeof(RwResEntry) + size, 0);
+            if (!entry)
+            {
+                RWERROR((E_RW_NOMEM, sizeof(RwResEntry) + size));
+                return NULL;
+            }
+
+            rwLinkListAddLLLink(RWRESOURCESGLOBAL(res.usedEntries), &entry->link);
+            entry->owner = owner;
+            entry->size = size;
+            entry->ownerRef = ownerRef;
+            entry->destroyNotify = destroyNotify;
+            RWRESOURCESGLOBAL(res.currentSize) += size;
+
+            if (ownerRef)
+            {
+                *ownerRef = entry;
+            }
+
+            return entry;
+        }
+
+        cur = rwLinkListGetLastLLLink(RWRESOURCESGLOBAL(res.freeEntries));
+        end = rwLinkListGetTerminator(RWRESOURCESGLOBAL(res.freeEntries));
+        if (cur != end)
         {
             RwResourcesFreeResEntry(rwLLLinkGetData(cur, RwResEntry, link));
         }
         else
         {
-            list = RWRESOURCESGLOBAL(res.usedEntries);
-            cur = rwLinkListGetLastLLLink(list);
-
-            if (cur == rwLinkListGetTerminator(list))
+            cur = rwLinkListGetLastLLLink(RWRESOURCESGLOBAL(res.usedEntries));
+            end = rwLinkListGetTerminator(RWRESOURCESGLOBAL(res.usedEntries));
+            if (cur != end)
             {
-                if (ownerRef)
-                {
-                    *ownerRef = NULL;
-                }
-
-                RWERROR((E_RW_INSUFFICIENTRESOURCES, size));
-                return NULL;
+                entry = rwLLLinkGetData(cur, RwResEntry, link);
+                RWRESOURCESGLOBAL(res.reusageSize) += entry->size;
+                RwResourcesFreeResEntry(entry);
             }
-
-            entry = rwLLLinkGetData(cur, RwResEntry, link);
-            RWRESOURCESGLOBAL(res.reusageSize) += entry->size;
-            RwResourcesFreeResEntry(entry);
+            else
+            {
+                exhaustedOptions = TRUE;
+            }
         }
     }
 
-    entry = (RwResEntry *)RwMalloc(sizeof(RwResEntry) + size, 0);
-    if (!entry)
-    {
-        RWERROR((E_RW_NOMEM, sizeof(RwResEntry) + size));
-        return NULL;
-    }
-
-    rwLinkListAddLLLink(RWRESOURCESGLOBAL(res.usedEntries), &entry->link);
-    entry->size = size;
-    entry->owner = owner;
-    entry->ownerRef = ownerRef;
-    entry->destroyNotify = destroyNotify;
-    RWRESOURCESGLOBAL(res.currentSize) += size;
-
     if (ownerRef)
     {
-        *ownerRef = entry;
+        *ownerRef = NULL;
     }
 
-    return entry;
+    RWERROR((E_RW_INSUFFICIENTRESOURCES, size));
+    return NULL;
 }
 
 RwBool RwResourcesSetArenaSize(RwUInt32 size)
