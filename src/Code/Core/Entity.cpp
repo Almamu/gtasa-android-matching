@@ -1360,8 +1360,11 @@ void CEntity::CalculateBBProjection(CVector *pPoint1, CVector *pPoint2, CVector 
     float TotalSizeY = LengthYProj * SizeBBY * 2.0f;
     float TotalSizeZ = LengthZProj * SizeBBZ * 2.0f;
 
-    float OffsetLength, OffsetLength1, OffsetLength2;
-    float OffsetWidth, OffsetWidth1, OffsetWidth2;
+    // The declaration order on each line sets the order of the merge block's phis, and so Reassociate's rank for
+    // OffsetLength: declared before its parts, the MainVec.x * OffsetLength product below comes out commuted. The DWARF
+    // only gives the lines; parts first on both is one of the orders that match
+    float OffsetLength1, OffsetLength2, OffsetLength;
+    float OffsetWidth1, OffsetWidth2, OffsetWidth;
     CVector MainVec, MainVecPerp;
     CVector HigherPoint, LowerPoint;
 
