@@ -5,12 +5,13 @@
 //   checked against the binary; block placement, register allocation and an if-conversion differ.
 // - SetMoveAnimSpeed and SetMoveAnim (the original folds a clamp of the slope into per-case constants; the clamp's
 //   form isn't found), CalculateNewVelocity, UpdatePosition, PositionAnyPedOutOfCollision, Render (bRenderWeapon
-//   isn't kept as a 0/1 value), GiveWeapon (register allocation only: the original keeps `this` in r10 and the slot
-//   in r5; the ammo clamp is MIN on its own line, 6513), OurPedCanSeeThisEntity (see the function: the original
+//   isn't kept as a 0/1 value), OurPedCanSeeThisEntity (see the function: the original
 //   keeps its 0 result in r4 across the one line-of-sight call), SpecialEntityCalcCollisionSteps (the unarmed
 //   branch's float-to-int conversion is shared with the player branches' in ours; the original converts in that
 //   branch. nNumChecks is `= const 1` in the DWARF, so the branches may not assign it; returning from them, or
-//   casting the unarmed value, doesn't help).
+//   casting the unarmed value, doesn't help; nor does `uint8 nNumChecks = 1;` with the body under `if(!(...))` and
+//   one `return nNumChecks;` (the early exit's return is line 8145, the last), with the branches assigning or
+//   returning: 284 or 312 bytes).
 // - ClearWeapons, GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang differ
 //   only in branches to other functions of this unit (offsets that follow the sizes of the functions that don't
 //   match yet).
@@ -2760,7 +2761,7 @@ int32 CPed::GiveWeapon(eWeaponType weaponType, UInt32 ammoQuantity, bool Generat
         m_WeaponSlots[nSlot].Initialise(weaponType, ammoQuantity, this);
 
         if (nSlot == m_nCurrentWeapon && !m_nPedFlags.bInVehicle)
-            AddWeaponModel(CWeaponInfo::GetWeaponInfo(m_WeaponSlots[nSlot].GetWeaponType(), 1)->GetModelId());
+            AddWeaponModel(CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), 1)->GetModelId());
     }
 
     if (m_WeaponSlots[nSlot].m_eState != WEAPONSTATE_OUT_OF_AMMO)
