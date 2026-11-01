@@ -1,6 +1,21 @@
 // Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5464 bytes, the original
 // 5468 (5432 before 2026-11-01; tools/idiff.py ratio 0.715 only because registers moved; with registers and
-// immediates ignored the instruction sequences agree 0.867, 0.857 before).
+// immediates ignored the instruction sequences agree 0.867, 0.857 before). Everything up to the pickup switch (line
+// 785) agrees instruction for instruction with registers ignored; every difference is in the pickup code.
+// 2026-11-01 (deep165): the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) ||
+// (bPickUpObjects6 && KMB_PLANK) || (bPickUpObjects7 && KMB_BOMB)`, one flag per model: lines 917-920 each hold one
+// model test (its MI_ global at column 60, as on 915), only 917 has a flag test (column 28: 5-7 equal 4 and fold), and
+// one branch sense changes to the original's (`cmp #1; bne` instead of `cmp #0; beq`); before, 5-7 only appeared in the
+// outer test. `pVehicle->WinchType == 0` (834:24 is 10 columns after the condition start: no `!`; same code). The
+// columns also show the original's spacing (`while(i--)`, `if(pVehicle`, `if ( (bPickUpObjects1 || ...)`, `if ( (
+// !bPickUpRCTiger) || (...) )`, `(!pPed->IsPlayer())`), which doesn't change code. On the reloads: a compiler barrier
+// (experiment only) right after the switch reloads the member in case 2 and lifts the register-blind agreement from
+// 0.920 to 0.926, with -2566 then kept in a register through the vehicle loop as in the original, so the reload drives
+// much of the register allocation; JumpThreading traces show the first pass threads the switch's merge (cost 0) and
+// the merge after the vehicle block (cost 0) in ours, so the original must differ there. Not it either: case 3
+// falling through into `case 1: bPickUpCars = true;` (same bytes; the DWARF's bPickUpCars range does then start in
+// case 4's block, as the original's starts in the case 4/6 tail), `bPickUpCars && !m_pWinchCarriedObject` (adds a
+// test), -memdep-block-scan-limit=4..40.
 // 2026-11-01 (deep159): the hook-follows-the-carried-object block (`if (m_pWinchCarriedObject) { hook matrix, speed,
 // position }`, lines 725-729) sits inside `if (pWeightPhys)`, after the UpdateWeightInRope block: 725:9 is an `if (`
 // condition four tabs deep, one deeper than 676:8 (`if (pWeightPhys)`) and 738:8, and the original's null-pWeightPhys
@@ -629,7 +644,7 @@ void CRope::Update()
                             {
                                 if (!bPickUpRCTiger || pVehicle->GetModelIndex() == 564)
                                 {
-                                    if (!pVehicle->WinchType)
+                                    if (pVehicle->WinchType == 0)
                                     {
                                         RoofCoors = pVehicle->GetMatrix() *
                                                     CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pVehicle));
@@ -721,10 +736,10 @@ void CRope::Update()
                                       pObject->GetModelIndex() == MI_QUARY_ROCK3 ||
                                       pObject->GetModelIndex() == MI_DEAD_TIED_COP) &&
                                      !pObject->m_pAttachToEntity) ||
-                                    (bPickUpObjects4 && (pObject->GetModelIndex() == MI_WONG_DISH ||
-                                                         pObject->GetModelIndex() == MI_KMB_ROCK ||
-                                                         pObject->GetModelIndex() == MI_KMB_PLANK ||
-                                                         pObject->GetModelIndex() == MI_KMB_BOMB)))
+                                    (bPickUpObjects4 && (pObject->GetModelIndex() == MI_WONG_DISH)) ||
+                                    (bPickUpObjects5 && (pObject->GetModelIndex() == MI_KMB_ROCK)) ||
+                                    (bPickUpObjects6 && (pObject->GetModelIndex() == MI_KMB_PLANK)) ||
+                                    (bPickUpObjects7 && (pObject->GetModelIndex() == MI_KMB_BOMB)))
                                 {
                                     RoofCoors =
                                         pObject->GetMatrix() * CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pObject));

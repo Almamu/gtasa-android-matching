@@ -1,16 +1,13 @@
 // Draft of Code/Peds/Ped.cpp (chunk #154): every function of the unit is drafted, in the original's function order
 // (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
-// - Sizes differ: ProcessEntityCollision (~0.78, 36 bytes long): block placement and register allocation (the
-//   original spills &m_nPedFlags and keeps `this` in fp; ours keeps the address in sb). PositionPedOutOfCollision
-//   (~0.99, 48 bytes short): the on-its-side and bike-door tails, merged by branch folding here. Render (8 bytes
-//   short; bRenderWeapon: the original branches on an i1 phi that ours threads). PreRenderAfterTest (~0.96, 4 bytes
-//   long: the neck-blood block is laid out at the end of the function, a successor-order tie).
-// - Same size: CalculateNewVelocity (~0.98: one load of m_fDesiredHeading placed before a call in the original),
-//   PositionAnyPedOutOfCollision (~0.95: the 0 and 1 argument registers swapped, two spill stores in the other order).
-// - GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang (and ClearWeapons, as
-//   sizes change) differ only in branches to other functions of this unit (offsets that follow the sizes of the
-//   functions that don't match yet).
+// - Size differs: ProcessEntityCollision (~0.93, 12 bytes short): block-placement ties in the blocked-position loop
+//   (the original rotates it with the train block on top) and the GetIsStuck test's successor order; nudging the
+//   bInfiniteMass branch and one blocked-flag branch by a 15:16 weight in the IR gives the original's size (0.993).
+// - Same size: PositionAnyPedOutOfCollision (~0.95: the 0 and 1 argument registers swapped, two spill stores in the
+//   other order; the original's first GetPosition().y load is the dead vecOldPosition copy's, 1379:17, ours 1381's).
+// - GetWeaponSkill, GiveDelayedWeapon and ClearWeapons differ only in branches to other functions of this unit
+//   (offsets that follow ProcessEntityCollision's size).
 #include "Ped.h"
 #include "PedGroup.h"
 #include "PedIntelligence.h"
@@ -561,13 +558,13 @@ bool CPed::CanSeeEntity(CEntity *pEntity, float viewAngle)
     return AngleDiff < viewAngle || AngleDiff > TWOPI - viewAngle;
 }
 
-// NONMATCHING: ~0.99, 2524 of 2572 bytes. From the line table: every test is `if(!CheckCollision() &&
-// CWorld::GetIsLineOfSightClear(...))` (CheckCollision at column 7 or 8, `&&` at 24/25), with `bDone = true` (and
-// `break` in the loop) as the body; the bike's other door is an `else if` testing the vehicle type before the doors
-// (`&&` at 41:67, the paren at 70); the vehicle's speeds are reset when `GetBaseVehicleType() != BIKE || bUseNodes`
-// (1189:60; the old draft reset them only for bikes, which also cost `this` its register). Left: the original
-// normalises the bike block's bDone at its closing brace (1055:3, `cmp; movne #1`), which keeps its tail apart from
-// the on-its-side one; ours has no normalisation, so branch folding merges the two CheckCollision/line-of-sight tails.
+// From the line table: every test is `if(!CheckCollision() && CWorld::GetIsLineOfSightClear(...))` (CheckCollision at
+// column 7 or 8, `&&` at 24/25), with `bDone = true` (and `break` in the loop) as the body; the vehicle's speeds are
+// reset when `GetBaseVehicleType() != BIKE || bUseNodes` (1189:60). The bike's other door is a separate
+// `if(!bDone && pTestVehicle->GetBaseVehicleType()==VEHICLE_TYPE_BIKE && (nDoor==CAR_DOOR_LF || nDoor==CAR_DOOR_LR))`
+// at two tabs (its second `&&` at 1041:70, the `||` at 93: the `==`s are written without spaces), not an `else if`:
+// the read of bDone is what keeps the bike block's join (and its `cmp; movne #1` at the closing brace, 1055:3) apart
+// from the on-its-side tail.
 bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNodes)
 {
     CVehicle *pTestVehicle;
@@ -611,8 +608,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         if (!CheckCollision() &&
             CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
             bDone = true;
-        else if (pTestVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
-                 (nDoor == CAR_DOOR_LF || nDoor == CAR_DOOR_LR))
+
+        if (!bDone && pTestVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
+            (nDoor == CAR_DOOR_LF || nDoor == CAR_DOOR_LR))
         {
             int nOtherDoor = CAR_DOOR_RF;
             if (nDoor == CAR_DOOR_LR)
@@ -1173,9 +1171,11 @@ bool CPed::CanWeRunAndFireWithWeapon()
     return false;
 }
 
-// NONMATCHING: ~0.98, same size; only the load of m_fDesiredHeading differs: the original loads it (line 2179:18)
-// before the first LimitRadianAngle call and keeps it in r5, ours after the call (a call can't be crossed by a load,
-// so the original's IR had it first; neither `__attribute__((pure))` nor `const` on LimitRadianAngle gives it). From
+// m_fDesiredHeading is read into fBestHeading before the first LimitRadianAngle call (the original loads it there and
+// keeps it in r5; the load carries the second call's column, 2179:18, as a float argument's load does, and
+// fBestHeading has no location before that call, so there's no extra local), and the walking branch's roll ends with an
+// unconditional `m_ik.SetSlopeRollAngle(0.0f)` (line 2331, at the branch's level: the scaled roll's store branches to
+// the zero store, shared with 2321's). From
 // the DWARF: the turn-rate clamps are an add then an `if` on the next line (lines 2207/2208, the vmin at 2208:7; no
 // inlined Min/Max), the slope clamps are macros (no inlined Clamp; vmax then vmin), the slope test reads
 // m_eMoveState (no inlined GetMoveState at 2290), and the turn test's IsPlayer is tested first (2231). From the
@@ -1195,8 +1195,9 @@ void CPed::CalculateNewVelocity()
 
         fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
 
+        fBestHeading = m_fDesiredHeading;
         m_fCurrentHeading = CGeneral::LimitRadianAngle(m_fCurrentHeading);
-        fBestHeading = CGeneral::LimitRadianAngle(m_fDesiredHeading);
+        fBestHeading = CGeneral::LimitRadianAngle(fBestHeading);
 
         if (m_fCurrentHeading + PI < fBestHeading)
             fBestHeading -= TWOPI;
@@ -1300,10 +1301,8 @@ void CPed::CalculateNewVelocity()
             float fRate = CMaths::Pow(0.9f, CTimer::GetTimeStep());
             m_ik.SetSlopeRollAngle(m_ik.GetSlopeRollAngle() * fRate);
         }
-        else
-        {
-            m_ik.SetSlopeRollAngle(0.0f);
-        }
+        // no else in the original: the scaled roll is overwritten at once (line 2331, right after the block's brace)
+        m_ik.SetSlopeRollAngle(0.0f);
     }
 
     fGroundNormalFwd = CMaths::Sqrt(CMaths::Max(1.0f - fGroundNormalFwd * fGroundNormalFwd, 0.0f));
@@ -1904,15 +1903,22 @@ void CPed::ProcessControl()
     }
 }
 
-// NONMATCHING: logic checked against the original (idiff ratio ~0.78, 3980 of 3944 bytes). The bounding-box setters
+// NONMATCHING: logic checked against the original (idiff ratio ~0.93, 3932 of 3944 bytes). The bounding-box setters
 // follow the DWARF's inlined-call lines and fHitGround starts at const 0. From the line table: `bGetAllCollisions =
 // false` then `if(GetIsStuck() && (...)) bGetAllCollisions = true;` (DWARF const 0 then const 1, the `&&` at 3739:18);
-// the blocked-position tests are `piece==X && flag` chains at three tabs (`&&` at 3961:60, 3963:65, 3965:60, 3967:65)
-// whose flags drop a fallen ped (bUseBlockedPoints, const 1 in the DWARF, so the fallen path is threaded to the
-// removal); the removal is `if(i < nNoOfCollisions - 1)` (the `-` at 3970:27) with the decrement after it; line 4050
-// writes the normal's x through GetNormal(). Left: register allocation (the original spills &m_nPedFlags at once and
-// keeps `this` in fp; ours keeps the address in sb and `this` in r4 until the blocked-position loop evicts it) and the
-// placement of the hit-head block (3932-3936) and the bOnBoat=false tail, which the original lays out before the loop.
+// the hit-head block is `if(GetIsStanding() && m_fHitHeadHeight < GetPosition().z + fTopOfCol)` inside the 3930 block
+// (`&&` at 3934:25, `.z` at 61, `+` at 63) with `GetMatrix().tz = m_fHitHeadHeight - fTopOfCol;` (3936: `=` at 22, `-`
+// at 41, no inlined call); fHitGround and the landing code are in the `aLegLineRatios[0] < 1.0f` block itself (the
+// DWARF's scope holding fHitGround also holds bDownwardCollision's; 3865's `if(` at three tabs); the blocked-position
+// tests are `piece==X && flag` chains at three tabs (`&&` at 3961:60, 3963:65, 3965:60, 3967:65) whose flags drop a
+// fallen ped (bUseBlockedPoints, const 1 in the DWARF, so the fallen path is threaded to the removal); the removal is
+// `if(i < nNoOfCollisions - 1)` (the `-` at 3970:27) with the decrement after it; line 4050 writes the normal's x
+// through GetNormal(). Left: block placement. In the blocked-position loop, the train test's block takes the latch as
+// its layout successor in the original (ours: a "CFG conflict" with the bInfiniteMass branch's edge to the latch, at
+// exactly a quarter of its own edge's frequency), so the original's loop is rotated with the train block on top; the
+// GetIsStuck test keeps its chain as first successor in the original (ours: InstCombine's `ne` -> `eq` swap). A 15:16
+// weight on the bInfiniteMass branch and on one blocked-flag branch in the IR gives 3944 bytes (0.993); no source
+// change tried so far moves them (the columns match the draft's terms throughout).
 int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
     float aLegLineRatios[2] = {1.0f, 1.0f};
@@ -2104,76 +2110,73 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     m_nPedFlags.bHitSteepSlope = true;
             }
 
+            float fHitGround = 0.0f, fHurtSpdHorz = 0.33f, fHurtSpdVert = -0.25f;
+            if (GetPedState() == PED_IDLE)
             {
-                float fHitGround = 0.0f, fHurtSpdHorz = 0.33f, fHurtSpdVert = -0.25f;
-                if (GetPedState() == PED_IDLE)
-                {
-                    fHurtSpdHorz = 0.66f;
-                    fHurtSpdVert = -0.375f;
-                }
-
-                CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_STD_FALL);
-
-                CVector vecLandSpeed = m_vecMoveSpeed;
-                if (pEntity->GetIsPhysical())
-                    vecLandSpeed -= ((CPhysical *)pEntity)->m_vecMoveSpeed;
-
-                if (!GetWasStanding() &&
-                    ((vecLandSpeed.Magnitude2D() > fHurtSpdHorz && !m_nPedFlags.bPushedAlongByCar) ||
-                     vecLandSpeed.z < fHurtSpdVert) &&
-                    m_pNOCollisionVehicle != pEntity && m_pMyVehicle != pEntity)
-                {
-                    float fHorzThreshHold = 0.25f;
-                    float fVertThreshHold = -0.25f;
-                    if (g_surfaceInfos.IsSoftLanding(aLegColPoints[0].GetSurfaceTypeB()))
-                    {
-                        fHorzThreshHold = 0.375f;
-                        fVertThreshHold = -0.375f;
-                    }
-
-                    float fHitGroundHorz = CMaths::Max(vecLandSpeed.Magnitude2D() - fHorzThreshHold, 0.0f) * 100.0f;
-                    fHitGround = fHitGroundHorz + CMaths::Max(fVertThreshHold - vecLandSpeed.z, 0.0f) * 400.0f;
-
-                    if (vecLandSpeed.z < -0.6f)
-                        fHitGround = 500.0f;
-
-                    uint8 dir = 2;
-                    if (vecLandSpeed.x > 0.01f || vecLandSpeed.x < -0.01f || vecLandSpeed.y > 0.01f ||
-                        vecLandSpeed.y < -0.01f)
-                        dir = GetLocalDirection(-1.0f * vecLandSpeed);
-
-                    CEventDamage event(pEntity, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FALL, PED_SPHERE_CHEST, dir,
-                                       false, false);
-                    if (event.AffectsPed(this))
-                    {
-                        CPedDamageResponseCalculator damageResponseCalculator(pEntity, fHitGround, WEAPONTYPE_FALL,
-                                                                              PED_SPHERE_CHEST, false);
-                        damageResponseCalculator.ComputeDamageResponse(this, event.GetDamageResponseData(), true);
-                        GetPedIntelligence()->AddEvent(event, false);
-                    }
-                }
-                else if (pAnim && !GetWasStanding() && vecLandSpeed.z < -0.016f * CTimer::GetTimeStep() &&
-                         m_pMyVehicle != pEntity)
-                {
-                    CEventDamage event(pEntity, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FALL, PED_SPHERE_CHEST, 2,
-                                       false, false);
-                    if (event.AffectsPed(this))
-                    {
-                        CPedDamageResponseCalculator damageResponseCalculator(pEntity, 15.0f, WEAPONTYPE_FALL,
-                                                                              PED_SPHERE_CHEST, false);
-                        damageResponseCalculator.ComputeDamageResponse(this, event.GetDamageResponseData(), true);
-                        GetPedIntelligence()->AddEvent(event, false);
-                    }
-                }
-
-                m_vecMoveSpeed.z = 0.0f;
-                SetIsStanding(true);
-
-                if (GetMatrix().GetTranslate().z > fOldZPos + 0.1f && pColData->m_nNoOfLines == 0 && IsPlayer())
-                    nNoOfCollisions =
-                        CCollision::ProcessColModels(GetMatrix(), *pPedCol, pEntity->GetMatrix(),
-                                                     pEntity->GetColModel(), aColPoints, NULL, NULL, false);
+                fHurtSpdHorz = 0.66f;
+                fHurtSpdVert = -0.375f;
             }
+
+            CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_STD_FALL);
+
+            CVector vecLandSpeed = m_vecMoveSpeed;
+            if (pEntity->GetIsPhysical())
+                vecLandSpeed -= ((CPhysical *)pEntity)->m_vecMoveSpeed;
+
+            if (!GetWasStanding() &&
+                ((vecLandSpeed.Magnitude2D() > fHurtSpdHorz && !m_nPedFlags.bPushedAlongByCar) ||
+                 vecLandSpeed.z < fHurtSpdVert) &&
+                m_pNOCollisionVehicle != pEntity && m_pMyVehicle != pEntity)
+            {
+                float fHorzThreshHold = 0.25f;
+                float fVertThreshHold = -0.25f;
+                if (g_surfaceInfos.IsSoftLanding(aLegColPoints[0].GetSurfaceTypeB()))
+                {
+                    fHorzThreshHold = 0.375f;
+                    fVertThreshHold = -0.375f;
+                }
+
+                float fHitGroundHorz = CMaths::Max(vecLandSpeed.Magnitude2D() - fHorzThreshHold, 0.0f) * 100.0f;
+                fHitGround = fHitGroundHorz + CMaths::Max(fVertThreshHold - vecLandSpeed.z, 0.0f) * 400.0f;
+
+                if (vecLandSpeed.z < -0.6f)
+                    fHitGround = 500.0f;
+
+                uint8 dir = 2;
+                if (vecLandSpeed.x > 0.01f || vecLandSpeed.x < -0.01f || vecLandSpeed.y > 0.01f ||
+                    vecLandSpeed.y < -0.01f)
+                    dir = GetLocalDirection(-1.0f * vecLandSpeed);
+
+                CEventDamage event(pEntity, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FALL, PED_SPHERE_CHEST, dir,
+                                   false, false);
+                if (event.AffectsPed(this))
+                {
+                    CPedDamageResponseCalculator damageResponseCalculator(pEntity, fHitGround, WEAPONTYPE_FALL,
+                                                                          PED_SPHERE_CHEST, false);
+                    damageResponseCalculator.ComputeDamageResponse(this, event.GetDamageResponseData(), true);
+                    GetPedIntelligence()->AddEvent(event, false);
+                }
+            }
+            else if (pAnim && !GetWasStanding() && vecLandSpeed.z < -0.016f * CTimer::GetTimeStep() &&
+                     m_pMyVehicle != pEntity)
+            {
+                CEventDamage event(pEntity, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FALL, PED_SPHERE_CHEST, 2,
+                                   false, false);
+                if (event.AffectsPed(this))
+                {
+                    CPedDamageResponseCalculator damageResponseCalculator(pEntity, 15.0f, WEAPONTYPE_FALL,
+                                                                          PED_SPHERE_CHEST, false);
+                    damageResponseCalculator.ComputeDamageResponse(this, event.GetDamageResponseData(), true);
+                    GetPedIntelligence()->AddEvent(event, false);
+                }
+            }
+
+            m_vecMoveSpeed.z = 0.0f;
+            SetIsStanding(true);
+
+            if (GetMatrix().GetTranslate().z > fOldZPos + 0.1f && pColData->m_nNoOfLines == 0 && IsPlayer())
+                nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), *pPedCol, pEntity->GetMatrix(),
+                                                               pEntity->GetColModel(), aColPoints, NULL, NULL, false);
         }
         else
         {
@@ -2184,8 +2187,8 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                 {
                     m_fHitHeadHeight = aLegColPoints[1].m_vecPosition.z;
 
-                    if (GetIsStanding() && aLegColPoints[1].m_vecPosition.z < fTopOfCol + GetPosition().z)
-                        GetMatrix().GetTranslate().z = aLegColPoints[1].m_vecPosition.z - fTopOfCol;
+                    if (GetIsStanding() && m_fHitHeadHeight < GetPosition().z + fTopOfCol)
+                        GetMatrix().tz = m_fHitHeadHeight - fTopOfCol;
                 }
             }
             m_nPedFlags.bOnBoat = false;
@@ -3173,12 +3176,11 @@ void CPed::PreRender()
         PreRenderAfterTest();
 }
 
-// NONMATCHING: ~0.96, 4 bytes long: block placement of the neck-blood block (line 7592) only. The original lays the
-// chain out inline (bRemoveHead's branch has the next test as its first successor, and the limb test comes before
-// the bIsDyingStuck test); ours canonicalises the bRemoveHead test to `== 0` (its skip block first, a 50/50 tie that
-// the first successor wins, so the chain goes to the end of the function) and Reassociate puts the bIsDyingStuck
-// test first in the `and` SimplifyCFG makes of the limb and bIsDyingStuck tests (it ranks the i128 flags load of the
-// bRemoveHead block below the limb load). Swapping that branch by hand in the IR lays the chain out as the original.
+// The neck-blood test (7592) is `m_nPedFlags.bRemoveHead && m_nLimbRemoveIndex==X && GetPedState()!=PED_DEAD &&
+// !m_nPedFlags.bIsDyingStuck && (CTimer::m_FrameCounter & 4)` (the columns: `&&` at 30, 62, 89 and 119, the load at 33,
+// CTimer at 123; the 23 characters between the second and third `&&` are `GetPedState()!=PED_DEAD`, the 26 after the
+// third `!m_nPedFlags.bIsDyingStuck`). Reassociate puts the bIsDyingStuck bit test before the state compare in both;
+// with the state test before it in the source the limb test stays first and the chain is laid out inline.
 // From the DWARF and the columns: the area code is part of shouldUseRealTimeShadow (GetAreaCode inlined at 7199, the
 // `&&` at 7199:109), realTimeShadowFailed is only ever set to const 1 (`if (m_pRealTimeShadow == NULL)`), 7278 is
 // `!shouldUseRealTimeShadow || realTimeShadowFailed` (|| at 33), the fallback tests `!m_nPedFlags.bInVehicle ||
@@ -3505,7 +3507,7 @@ void CPed::PreRenderAfterTest()
     }
 
     // bleed from the neck every fourth frame once the head is off
-    if (m_nPedFlags.bRemoveHead && m_nLimbRemoveIndex == 2 && !m_nPedFlags.bIsDyingStuck && GetPedState() != PED_DEAD &&
+    if (m_nPedFlags.bRemoveHead && m_nLimbRemoveIndex == 2 && GetPedState() != PED_DEAD && !m_nPedFlags.bIsDyingStuck &&
         (CTimer::m_FrameCounter & 4))
     {
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pRwObject);
@@ -3601,14 +3603,12 @@ void CPed::PreRenderAfterTest()
         m_lightingFromCollision = m_pMyVehicle->m_lightingFromCollision;
 }
 
-// NONMATCHING: ~0.94, 8 bytes short. bRenderWeapon: the original branches on `GetPlayerData() ? !(bit == FALSE) : 1`
-// with `cmp r0, #1`, which is how a branch on an i1 phi comes out (PreRenderAfterTest's bOnBike does the same), and
-// the bit's ubfx carries 7847:40 (the `== FALSE`): so the original's final IR is the i1 phi that InstCombine's
-// FoldOpIntoPhi makes of `bRenderWeapon == TRUE` once the inner if is a select, branched on without being threaded.
-// Ours folds earlier (the module-level InstCombine, while the phi is still [0, 1, 1]) and SimplifyCFG's
-// FoldCondBranchOnPHI then threads the constant edges. What kept the original's phi from being threaded (a use of the
-// phi outside its block, or a larger block) isn't known; `else bRenderWeapon = TRUE`, a combined `&&` test, a ternary
-// and assigning the bit itself all give ours. Also left: the goggles' matrix copy is scheduled differently.
+// The weapon test is `if(m_pWeaponClump && bRenderWeapon == TRUE` (7853: the final branch at the condition's start,
+// 5, and the bRenderWeapon compare at 20, the `&&`'s column: SimplifyCFG folds the two into an `and` that codegen
+// splits back, compare first, so the i1 phi isn't threaded), then `\t&& (!m_nPhysicalFlags.bIsInWater || ...)` (7854:
+// `||` at 35) and `\t&& !GetPedIntelligence()->GetTaskHold(false))` (7855: the `&&` at 2). The goggles' offset is
+// transformed by pNodeMatrix, the bone's matrix (the original passes r3, the node matrix, to RwV3dTransformPoints;
+// the frame's matrix is only the copy's destination and the position's).
 void CPed::Render()
 {
     if (CMirrors::TypeOfMirror == 3)
@@ -3673,7 +3673,7 @@ void CPed::Render()
             bRenderWeapon = false;
     }
 
-    if (bRenderWeapon == true && m_pWeaponClump &&
+    if (m_pWeaponClump && bRenderWeapon == true &&
         (!m_nPhysicalFlags.bIsInWater || !GetPedIntelligence()->GetTaskSwim()) &&
         !GetPedIntelligence()->GetTaskHold(false))
     {
@@ -3696,7 +3696,7 @@ void CPed::Render()
 
         CVector vec(0.0f, 0.084f, 0.0f);
 
-        RwV3dTransformPoints((RwV3d *)&vec, (RwV3d *)&vec, 1, pGogglesMatrix);
+        RwV3dTransformPoints((RwV3d *)&vec, (RwV3d *)&vec, 1, pNodeMatrix);
 
         pGogglesMatrix->pos = *(RwV3d *)&vec;
 
