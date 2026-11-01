@@ -1,13 +1,21 @@
-// Partial draft: 62/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 64/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
 // Same size, not matching:
 // - ApplyCollision(CEntity*): the two ReportCollision calls' argument set-up is scheduled differently (the original
 //   divides early in the non-ped branch, late in the ped one; ours the other way round). The line table nests the
 //   vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`); nesting it didn't change
 //   the code. The report's division is at column 152 of 1901/1949, so its arguments are spelt shorter than ours.
+//   Getters for the surface types (as the matching calls of ApplyCollision(CPhysical*) spell them) don't move it.
+//   The final order is the post-RA scheduler's (the call block is tail-merged before it runs).
 // - ApplyCollisionAlt: the greedy allocator gives the 1.0 constant (shared with fSpeedForAudio) S16 and fMass S18,
 //   the original the other way round (`-debug-only=regalloc`: the constant's live range is the longer one, so it is
 //   allocated first); the ped branch's ReportCollision divides early, as in ApplyCollision(CEntity*).
+//   Pass 8: nMaybeDoLessBouncyCollision's =2/=3 debug values are lost at the first SimplifyCFG after inlining: the
+//   JumpThreading before it threads `== 2 || == 3`, so the `*= 1.7f`/`*= 1.4f` blocks are the only predecessors of
+//   the Abs tests and SinkCommonCodeFromPredecessors sinks the fmul (phi of the constants), emptying the blocks. In
+//   the original the constants are loaded at 2764:18/2774:18 (the `*=`), so those blocks kept their fmul to ISel and
+//   the shared vmul (0:18) is the machine tail merge: the threading or the sinking happened later or not at all.
+//   Not found what keeps it (tried `== 3 || == 2`, the `*=` before the assignment, fSpeedForAudio declared earlier).
 // Drafted, not matching:
 // - ProcessCollisionSectorList (+128 bytes, idiff ratio 0.68; it was +116 at ratio 0.28 with the wrong layout):
 //   logic checked against the binary branch by branch. The list loop is `while (count--)` over a switch whose case 0
@@ -35,26 +43,10 @@
 //   4266:29 puts GetIsTouching 22 characters after a leading `&&` (bIsTouching is const 1 in the DWARF), but a
 //   single `if` with `(bIsTouching = ...)` and `else if (!bIsTouching)` tests the stale flag when the first tests
 //   fail, which the original doesn't (it goes to the next node), so the draft keeps the nested `if`.
-// - Both AttachEntityToEntity overloads (-2 each): the original tests pEnt's bInfiniteMass (ldrb) in its own branch
-//   before !bHangingPhysics (cbnz); ours folds the two into an `and i1` (SimplifyCFG's FoldBranchToCommonDest at the
-//   first SimplifyCFG after EarlyCSE: the hanging test's block is one `and` + icmp of the flags EarlyCSE reused from
-//   the 5563 reload, cheap enough to speculate) that Reassociate orders hanging-first. The ldrb is SimplifySetCC's
-//   load narrowing, which needs the `and` to have one use: IR surgery that only splits or swaps the `and i1` leaves
-//   a dead second setcc (SelectionDAGBuilder's inverted branch) and keeps the word load. In the original the hanging
-//   test reuses the `and` of line 5551 (`ands r1, r0, #0x40` kept live to 5566:23). Columns: `pEnt->GetIsPhysical()
-//   && <B>` on 5565, `\t&& !m_nPhysicalFlags.bHangingPhysics && GetIsTypeObject())` on 5566 (the cbnz at the
-//   bHangingPhysics member's column 23).
-//   Pass 7: the original's test order fits a fold that never happened before GVN. 5566:2 (pEnt's bInfiniteMass) is
-//   the `&&` that starts line 5566 and 5566:23 is the hanging test's own column, so the original's IR kept the B and
-//   C tests as separate branches up to ISel, with the hanging test's condition being line 5551's icmp (a block with
-//   only `br %cmp5551` can't be folded: FoldBranchToCommonDest wants the condition in the block). That needs the
-//   hanging test's load not to be forwarded by EarlyCSE (ours forwards it from the 5563 reload, so the block is
-//   `and`+icmp and folds at the SimplifyCFG after EarlyCSE). IR surgery on our optimised IR (swapping the `and i1`,
-//   splitting it into two branches, or an `or` of the inverted tests) always gives the word load and if-converts the
-//   hanging and type tests together: ARM's late SimplifyCFG (bonus threshold -1, ARMPassConfig::addIRPasses) merges a
-//   branch-only block back. Not found what blocks EarlyCSE there; tried the quaternion zeroing before the
-//   no-collision link (the line order 5556/5560: no change), `== false`, `this->`, m_pAttachToEntity for pEnt, a
-//   separate `if (!bInfiniteMass && ...)` (204 bytes) and a `?:` for the tilt offset (206).
+// Matching since pass 8: both AttachEntityToEntity overloads, with the condition's last two terms in the order
+// `GetIsTypeObject() && !m_nPhysicalFlags.bHangingPhysics` (5566:23 / 5620:23, the hanging test's branch, is the `&&`
+// after `\t&& GetIsTypeObject()`): the early fold puts both in an `and i1` that Reassociate orders hanging-first, and
+// the split branches' probabilities let the if-converter predicate the stores.
 // Matching since pass 6: ApplyCollision(CPhysical*) and ApplySoftCollision(CPhysical*), with the ped/non-ped
 // vecForceB written `colPoint.GetNormal() * -(fImpulseMagnitudeB / MassMultB)`: the negated quotient is ordered
 // second, so the vmuls take the normal first (the '/' stays at column 60).
@@ -4159,8 +4151,8 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector vecPos, CVector 
 
     if (m_nPhysicalFlags.bInfiniteMass)
         m_nPhysicalFlags.bInfiniteMassFixed = false;
-    else if (pEnt->GetIsPhysical() && ((CPhysical *)pEnt)->m_nPhysicalFlags.bInfiniteMass &&
-             !m_nPhysicalFlags.bHangingPhysics && GetIsTypeObject())
+    else if (pEnt->GetIsPhysical() && ((CPhysical *)pEnt)->m_nPhysicalFlags.bInfiniteMass && GetIsTypeObject() &&
+             !m_nPhysicalFlags.bHangingPhysics)
     {
         m_nPhysicalFlags.bInfiniteMass = true;
         m_fMass = 99999.9f;
@@ -4384,8 +4376,8 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector *pVecPos, RtQuat
 
     if (m_nPhysicalFlags.bInfiniteMass)
         m_nPhysicalFlags.bInfiniteMassFixed = false;
-    else if (pEnt->GetIsPhysical() && ((CPhysical *)pEnt)->m_nPhysicalFlags.bInfiniteMass &&
-             !m_nPhysicalFlags.bHangingPhysics && GetIsTypeObject())
+    else if (pEnt->GetIsPhysical() && ((CPhysical *)pEnt)->m_nPhysicalFlags.bInfiniteMass && GetIsTypeObject() &&
+             !m_nPhysicalFlags.bHangingPhysics)
     {
         m_nPhysicalFlags.bInfiniteMass = true;
         m_fMass = 99999.9f;
