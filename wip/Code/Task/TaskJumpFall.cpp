@@ -1,14 +1,21 @@
-// Draft: every function of the unit is drafted; funcdiff counts 198 of its 206 compiled functions as matching. Left:
+// Draft: every function of the unit is drafted; funcdiff counts 199 of its 206 compiled functions as matching. Left:
 // - same size or nearly, layout/scheduling/registers only: CTaskSimpleFall::ProcessFall (the original tail-duplicates
 //   the fall-anim lookups differently; the line table puts `if (!pFallingAnim)` (444) and the 0.8 test (447) at the
 //   if's depth, not in the else, and the stand-up lookups in one `if ((pAnim = ...) || (pAnim = ...))` over lines
 //   467-468; both shapes are in the draft and give the same code as before), CTaskComplexInAirAndLand::
 //   CreateNextSubTask (a register swap in the move blend ratio compare; four condition spellings give the same
-//   code), CTaskSimpleInAir::ProcessPed (same size, block layout), CTaskComplexStuckInAir::ControlSubTask (the
-//   inlined CTaskComplexJump constructor's stores are scheduled in another order; the constructor's line table
-//   confirms both members are in its init list), CTaskSimpleJetPack::ProcessThrust (registers);
+//   code), CTaskSimpleInAir::ProcessPed (same size, block layout), CTaskSimpleJetPack::ProcessThrust (1588 against
+//   1584 bytes, the original's frame now: the leg-swing fChange is initialised with the DotProduct (4028, 4041) and
+//   zeroed in an `if(` whose `||` sits at column 27; vecForce is `-Sin * Forward + Cos * Up` (two float*CVector
+//   inlines at 4001/4002) clamped by an if (4006), the strafe force starts from GetRight(); left: the original
+//   doesn't keep &m_vecMoveSpeed in r8, and the DWARF's GetMoveSpeed inline at line 4024 isn't placed: every
+//   placement tried gives the same code);
 // - first drafts, close in size but not matched: CTaskSimpleClimb::ProcessPed and ScanToGrabSectorList,
 //   CTaskSimpleJetPack::ProcessControlInput.
+// CTaskComplexStuckInAir::ControlSubTask matched with the stand-still case's logic from the line table's columns
+// (`if(` without a space: the IsPedStuckInAir test at 4415 is the then-branch, the player-pad block at 4420 inside
+// it, and SetIsStanding/bIsInTheAir/the anim blend-out loop (4441-4450) after the pad block, so they run whenever the
+// ped is stuck, not only on a jump; GetRwObject for the clump).
 // CTaskSimpleJump::StartLaunchAnim matched with the RUN and WALK fallbacks as two ifs at function depth (2022, 2024:
 // the second if's branch is at column 5); Launch with fJumpUpForce initialised to the ped force and raised in an if
 // (2078-2079), and the ground-physical arm written `-fMinJumpSpeed * Sin(...) + ground.x` so both arms start with
@@ -3102,9 +3109,10 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
 
         if (m_nThrustFwd > 0)
         {
-            CVector vecForce = -(pPed->GetMatrix().GetForward() * CMaths::Sin(m_fThrustAngle)) +
+            CVector vecForce = -CMaths::Sin(m_fThrustAngle) * pPed->GetMatrix().GetForward() +
                                CMaths::Cos(m_fThrustAngle) * pPed->GetMatrix().GetUp();
-            vecForce.z = CMaths::Min(vecForce.z, 0.75f);
+            if (vecForce.z > 0.75f)
+                vecForce.z = 0.75f;
 
             float fThrustLimit;
             if (pPed->GetPosition().z > TheCamera.CalculateGroundHeight(2) + 100.0f)
@@ -3118,18 +3126,16 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
         }
 
         if (m_fThrustStrafe != 0.0f)
-            pPed->ApplyMoveForce(m_fThrustStrafe * pPed->GetMatrix().GetRight() * 0.008f * THRUST_STRAFE *
+            pPed->ApplyMoveForce(pPed->GetMatrix().GetRight() * m_fThrustStrafe * 0.008f * THRUST_STRAFE *
                                  pPed->m_fMass * CTimer::GetTimeStep());
     }
 
     CVector vecSpeedDelta = (pPed->m_vecMoveSpeed - vecPreThrustSpeed) + (pPed->m_vecMoveSpeed - m_vecOldSpeed);
     float fDampMult = CMaths::Pow(LEG_SWING_DAMP_FRAC, CTimer::GetTimeStep());
 
-    float fChange;
+    float fChange = DotProduct(vecSpeedDelta, pPed->GetMatrix().GetForward());
     if (pPed->GetIsStanding() || pPed->m_nPedFlags.bWasStanding)
         fChange = 0.0f;
-    else
-        fChange = DotProduct(vecSpeedDelta, pPed->GetMatrix().GetForward());
 
     m_fLegSwingFwdSpeed -= LEG_SWING_DELTA_V_MULT * fChange;
     m_fLegSwingFwdSpeed -= CMaths::Sin(m_fLegSwingFwd) * LEG_SWING_GRAVITY_MULT * CTimer::GetTimeStep();
@@ -3141,10 +3147,9 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
     else if (m_fLegSwingFwd < -LEG_SWING_MAX_ANGLE)
         m_fLegSwingFwd = -LEG_SWING_MAX_ANGLE;
 
+    fChange = DotProduct(vecSpeedDelta, pPed->GetMatrix().GetRight());
     if (pPed->GetIsStanding() || pPed->m_nPedFlags.bWasStanding)
         fChange = 0.0f;
-    else
-        fChange = DotProduct(vecSpeedDelta, pPed->GetMatrix().GetRight());
 
     m_fLegSwingSideSpeed -= LEG_SWING_DELTA_V_MULT * fChange;
     m_fLegSwingSideSpeed -= CMaths::Sin(m_fLegSwingSide) * LEG_SWING_GRAVITY_MULT * CTimer::GetTimeStep();
@@ -3472,36 +3477,40 @@ CTask *CTaskComplexStuckInAir::ControlSubTask(CPed *pPed)
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        if (!pPed->GetPedIntelligence()->IsPedStuckInAir())
-            pNewSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-        else if (pPed->GetPlayerData())
+        if (pPed->GetPedIntelligence()->IsPedStuckInAir())
         {
-            CPad *pPad = ((CPlayerPed *)pPed)->GetPadFromPlayer();
-            float fStickX = pPad->GetPedWalkLeftRight();
-            float fStickY = pPad->GetPedWalkUpDown();
-            if (fStickX != 0.0f || fStickY != 0.0f)
+            if (pPed->GetPlayerData())
             {
-                float fNewHeading = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -fStickX, fStickY);
-                fNewHeading -= TheCamera.Orientation;
-                fNewHeading = CGeneral::LimitRadianAngle(fNewHeading);
-                pPed->m_fDesiredHeading = fNewHeading;
-            }
-
-            if (pPad->JumpJustDown())
-            {
-                pNewSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_JUMP, pPed);
-                pPed->m_nPedFlags.bIsStanding = true;
-                pPed->m_nPedFlags.bIsInTheAir = false;
-
-                CAnimBlendAssociation *pAnim;
-                for (int i = ANIM_STD_JUMP_LAUNCH; i <= ANIM_STD_FALL_GLIDE; i++)
+                CPad *pPad = ((CPlayerPed *)pPed)->GetPadFromPlayer();
+                float fStickX = pPad->GetPedWalkLeftRight();
+                float fStickY = pPad->GetPedWalkUpDown();
+                if (fStickX != 0.0f || fStickY != 0.0f)
                 {
-                    pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, i);
-                    if (pAnim && pAnim->GetBlendAmount() > 0.0f && pAnim->GetBlendDelta() >= 0.0f)
-                        pAnim->SetBlendDelta(-8.0f);
+                    float fNewHeading = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -fStickX, fStickY);
+                    fNewHeading -= TheCamera.Orientation;
+                    fNewHeading = CGeneral::LimitRadianAngle(fNewHeading);
+                    pPed->m_fDesiredHeading = fNewHeading;
+                }
+
+                if (pPad->JumpJustDown())
+                {
+                    pNewSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_JUMP, pPed);
                 }
             }
+
+            pPed->SetIsStanding(true);
+            pPed->m_nPedFlags.bIsInTheAir = false;
+
+            CAnimBlendAssociation *pAnim;
+            for (int i = ANIM_STD_JUMP_LAUNCH; i <= ANIM_STD_FALL_GLIDE; i++)
+            {
+                pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->GetRwObject(), i);
+                if (pAnim && pAnim->GetBlendAmount() > 0.0f && pAnim->GetBlendDelta() >= 0.0f)
+                    pAnim->SetBlendDelta(-8.0f);
+            }
         }
+        else
+            pNewSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
         if (m_pSubTask->GetSubTask() && m_pSubTask->GetSubTask()->GetTaskType() == CTaskTypes::TASK_SIMPLE_FALL &&
