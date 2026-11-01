@@ -1,8 +1,31 @@
-// Partial draft: 56/64 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 56/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
-// Not drafted: ApplyCollision(CPhysical*) (7148 bytes), ApplySoftCollision(CPhysical*) (5496),
-// ProcessCollisionSectorList (5264; lines 4205-4884, the SimpleCar version's cases plus soft/building collisions).
 // Drafted, not matching:
+// - ApplyCollision(CPhysical*) (-48 bytes, idiff ratio 0.77): drafted from the binary; the DWARF's inlined calls agree
+//   (but for the CVector constructors every operator* shows here). Set-up: MassMultA/B (the towed vehicle's mass ratio
+//   for a vehicle, 10 for a ped standing on the other), bPhysicalMovingInfiniteMass also for an attached entity that
+//   isn't hanging, the lamp-post normal; static paths for peds (uproot limit < 9999) and others (fSmashMult 3 for bikes,
+//   ObjectDamage, `GetIsStuck() && m_nFlags.bHasHitWall`, glass, hydrant, parking meters, TEST_HIT_TREE_FORCE_MULT);
+//   the four cases with door-physics masses and SUPERPOWERCAR_CHEAT. The ped/ped case keeps its forces in
+//   vecSpeedA/vecSpeedB (both have no location): that by-value use is what types every vecSpeedA/B component as an
+//   integer, as the original's ldrd/vmov show (vecForceA there gave float registers and 300 bytes less; unverified
+//   which local the original reuses). Left: register choices (bPhysicalMovingInfiniteMass spilled in the original),
+//   and the ped/ped `!bInfiniteMass && !bCoorsFrozenByScript` test, which ours merges with ApplyMoveForce's
+//   door/hanging test (0x2064) where the original keeps 0x2004 and 0x60 apart.
+// - ProcessCollisionSectorList (+116 bytes, ratio 0.28): logic checked against the binary branch by branch. The
+//   list loop is `while (count--)` over a switch whose case 0 is the loop exit (buildings, vehicles, objects, peds;
+//   pList starts NULL); entities that aren't touching clear the no-collision vehicle links (4861-4864). Buildings and
+//   bInfiniteMassFixed/bForceBuildingCol entities collide with ApplyCollisionAlt/ApplySoftCollision(CEntity*) and the
+//   friction rules for boats (base type 5), trains, wrecked and parked vehicles and model 441; physical entities go
+//   through the four HasContacted cases, then KillPedWithCar/ObjectDamage. bReturnTrueAtEnd is set when
+//   CWorld::bSecondShift. The frictions are zeroed by two assignments (the original's memset), not a chained one.
+//   Left: ours moves more floats through core registers (vmov 78 against 49, vorr 10 against 2), pList and
+//   nNoOfSoftCollisions sit 4-8 bytes higher in the frame.
+// - ApplySoftCollision(CPhysical*) (+48 bytes, ratio 0.58): mass multipliers, the static-entity path (non-objects
+//   first, then object uprooting, glass, hydrant, parking meters, havoc stat) and the four ped/non-ped cases; the
+//   ped/ped forces in vecSpeedA/vecSpeedB as in ApplyCollision(CPhysical*) (+228 bytes, closer). Unverified shapes:
+//   the `if (Va - Vcog < 0.0f)` blocks (an early return gives the same code), MIN(Vb, 0.0f) (no CMaths::Min in the
+//   DWARF). Left: block placement of the set-up's MassMultA else-branch and register choices.
 // - ProcessCollision: byte-identical except its tail call to RemoveAndAdd, a branch inside the unit whose offset
 //   matches once ApplySpeed (between the two) has the original's size.
 // - ApplySpeed (-16 bytes): pool-ball (crossing times, pockets from the 0.06 margins, cushion friction) and door
@@ -11,8 +34,9 @@
 //   the speed first in both (operand swaps, `else`-less ifs and GetPosition() didn't change it).
 // - PositionAttachedEntity (-52 bytes): drafted from the binary; the detach conditions (forklift 530, dumper 406,
 //   parent damage) are written with a `goto Detach` (bForceDetach is const 0 in the DWARF); unverified shape.
-// - ProcessCollisionSectorList_SimpleCar (+44 bytes): logic checked branch by branch against the binary (four
-//   HasContacted cases; friction only after a collision was applied; the first entity with collisions returns true).
+// - ProcessCollisionSectorList_SimpleCar (+32 bytes; zeroing the frictions in two assignments took 12 off): logic
+//   checked branch by branch against the binary (four HasContacted cases; friction only after a collision was
+//   applied; the first entity with collisions returns true).
 //   The outer loop is `while (count--)` over a switch (objects, then vehicles), as the pre-decrement tests show; pList
 //   starts NULL (the original's `movs r1, #0`); pNode is the `for`'s (its DWARF block), which took 64 bytes off. Ours
 //   still hoists `&m_vecMoveFriction`/`&m_vecTurnFriction` to the entry (frame 0x50 against 0x48); the DWARF's
@@ -54,6 +78,7 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/PlayerPed.h"
 #include "../Task/TaskJumpFall.h"
 #include "../Renderer/zonecull.h"
 #include "TimeCycle.h"
@@ -70,6 +95,10 @@
 #include "../Effects/fx.h"
 #include "../Control/carctrl.h"
 #include "General.h"
+#include "Stats.h"
+#include "../Renderer/glass.h"
+#include "../Control/pickups.h"
+#include "../Control/cheat.h"
 
 CPhysical::CPhysical()
 {
@@ -1289,6 +1318,563 @@ bool CPhysical::CheckCollision_SimpleCar()
     return false;
 }
 
+extern float PHYSICAL_CAR_FRICTION_MULT;
+extern float PHYSICAL_CARCAR_FRICTION_MULT;
+extern float PHYSICAL_CAR_FRICTION_SPEED_LIMSQR;
+extern float PHYSICAL_CAR_FRICTION_TURN_LIMSQR;
+
+bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
+{
+    static CColPoint aColPoints[32];
+    int32 count = 4;
+    float fImpulseMagnitudeA = -1.0f, fImpulseMagnitudeB = -1.0f;
+    Int32 nNoOfCollisions, nNoOfSoftCollisions, i = 0;
+    CPtrList *pList = NULL;
+    bool bSkipTest = false;
+    bool bSwitchOffCol = false;
+    bool bForceBuildingCol = false;
+    bool bIsTouching = true;
+    bool bReturnTrueAtEnd = false;
+    bool bForceSoftCollision = false;
+
+    CVector centre;
+
+    float radius = GetBoundRadius();
+
+    GetBoundCentre(centre);
+
+    CSector &sector = CWorld::GetSector(x, y);
+    CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
+
+    while (count--)
+    {
+        switch (count)
+        {
+        case 0:
+            pList = &rsector.GetOverlapPedPtrList();
+            break;
+        case 1:
+            pList = &rsector.GetOverlapObjectPtrList();
+            break;
+        case 2:
+            pList = &rsector.GetOverlapVehiclePtrList();
+            break;
+        case 3:
+            pList = &sector.GetOverlapBuildingPtrList();
+            break;
+        }
+
+        CPtrNode *pNode = pList->GetHeadPtr();
+        while (pNode)
+        {
+            CEntity *pEntity = (CEntity *)pNode->GetPtr();
+            pNode = pNode->GetNextPtr();
+
+            if (pEntity != this && pEntity->GetUsesCollision() &&
+                pEntity->GetScanCode() != CWorld::GetCurrentScanCode())
+            {
+                if (pEntity->GetIsTouching(centre, radius))
+                {
+                    bSkipTest = false;
+                    bSwitchOffCol = false;
+                    bForceBuildingCol = false;
+                    bForceSoftCollision = false;
+                    m_nPhysicalFlags.bSkipLineCol = false;
+
+                    if (pEntity->GetIsTypeBuilding())
+                    {
+                        bSwitchOffCol = false;
+                        if (m_nPhysicalFlags.bHangingPhysics && GetIsStuck())
+                            bForceSoftCollision = true;
+
+                        if (m_nPhysicalFlags.bInfiniteMass &&
+                            (!GetIsTypeVehicle() || ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_TRAIN))
+                            bSkipTest = true;
+                        else if (m_pAttachToEntity && m_pAttachToEntity->GetIsPhysical() &&
+                                 ((CPhysical *)m_pAttachToEntity)->m_nPhysicalFlags.bInfiniteMass)
+                            bSkipTest = true;
+                        else if (m_pNOCollisionVehicle == pEntity)
+                            bSkipTest = true;
+                        else if (m_nPhysicalFlags.bPoolBallPhysics && !m_nPhysicalFlags.bDoGravity)
+                            bSkipTest = true;
+                        else if (m_nPhysicalFlags.bFlyer && GetStatus() != STATUS_PLAYER &&
+                                 GetStatus() != STATUS_PLAYER_REMOTE && pEntity->DoesNotCollideWithFlyers())
+                            bSkipTest = true;
+                    }
+                    else
+                        SpecialEntityPreCollisionStuff((CPhysical *)pEntity, false, bSkipTest, bSwitchOffCol,
+                                                       bForceBuildingCol, bForceSoftCollision);
+
+                    if (!GetUsesCollision() || bSwitchOffCol || bSkipTest)
+                    {
+                        pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+                        if (!bSkipTest)
+                        {
+                            nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
+                            if (m_nPhysicalFlags.bForceHitReturnFalse && nNoOfCollisions > 0 && !bSwitchOffCol)
+                                return true;
+                            else if (nNoOfCollisions == 0 && m_pNOCollisionVehicle == pEntity &&
+                                     FindPlayerPed(-1) == this)
+                                m_pNOCollisionVehicle = NULL;
+                        }
+                    }
+                    else if (pEntity->GetIsTypeBuilding() ||
+                             ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMassFixed || bForceBuildingCol)
+                    {
+                        pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+                        nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
+
+                        if (nNoOfCollisions > 0)
+                        {
+                            uint8 nDone = 0;
+                            float fMaxImpulse = 0.0f;
+                            CVector vecMoveSpeedIncrement(0.0f, 0.0f, 0.0f);
+                            CVector vecTurnSpeedIncrement(0.0f, 0.0f, 0.0f);
+
+                            if (GetHasContacted())
+                            {
+                                for (i = 0; i < nNoOfCollisions; i++)
+                                {
+                                    if (bForceSoftCollision ||
+                                        (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16))
+                                    {
+                                        ApplySoftCollision(pEntity, aColPoints[i], fImpulseMagnitudeA);
+                                    }
+                                    else if (ApplyCollisionAlt(pEntity, aColPoints[i], fImpulseMagnitudeA,
+                                                               vecMoveSpeedIncrement, vecTurnSpeedIncrement))
+                                    {
+                                        nDone++;
+                                        fMaxImpulse = MAX(fMaxImpulse, fImpulseMagnitudeA);
+
+                                        if (!(GetIsTypeVehicle() &&
+                                              ((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
+                                              aColPoints[i].GetSurfaceTypeB() == SURFACE_TYPE_WOOD_SOLID))
+                                            SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                for (i = 0; i < nNoOfCollisions; i++)
+                                {
+                                    if (bForceSoftCollision ||
+                                        (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16))
+                                    {
+                                        if (ApplySoftCollision(pEntity, aColPoints[i], fImpulseMagnitudeA))
+                                        {
+                                            if (aColPoints[i].GetSurfaceTypeA() != SURFACE_TYPE_WHEELBASE ||
+                                                aColPoints[i].GetSurfaceTypeB() != SURFACE_TYPE_WHEELBASE)
+                                            {
+                                                float fAdhesiveLimit = g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]);
+
+                                                if (ApplyFriction(fAdhesiveLimit, aColPoints[i]))
+                                                    SetHasContacted(true);
+                                            }
+                                        }
+                                    }
+                                    else if (ApplyCollisionAlt(pEntity, aColPoints[i], fImpulseMagnitudeA,
+                                                               vecMoveSpeedIncrement, vecTurnSpeedIncrement))
+                                    {
+                                        nDone++;
+                                        fMaxImpulse = MAX(fMaxImpulse, fImpulseMagnitudeA);
+
+                                        float fAdhesiveLimit =
+                                            g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                        if (GetIsTypeVehicle())
+                                        {
+                                            if (((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
+                                                aColPoints[i].GetSurfaceTypeB() == SURFACE_TYPE_WOOD_SOLID)
+                                                fAdhesiveLimit = 0.0f;
+                                            else
+                                                SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+
+                                            if (GetModelIndex() == 441)
+                                                fAdhesiveLimit *= 0.2f;
+                                            else if (((CVehicle *)this)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
+                                            {
+                                                if (aColPoints[i].m_vecNormal.z > 0.6f)
+                                                {
+                                                    if (g_surfaceInfos.GetAdhesionGroup(
+                                                            aColPoints[i].GetSurfaceTypeB()) == ADHESION_GROUP_LOOSE ||
+                                                        g_surfaceInfos.GetAdhesionGroup(
+                                                            aColPoints[i].GetSurfaceTypeB()) == ADHESION_GROUP_SAND)
+                                                        fAdhesiveLimit *= 3.0f;
+                                                }
+                                                else
+                                                    fAdhesiveLimit = 0.0f;
+                                            }
+                                            else if (((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_TRAIN)
+                                                ;
+                                            else if (GetStatus() == STATUS_WRECKED)
+                                                fAdhesiveLimit *= 3.0f;
+                                            else if (GetMatrix().GetUp().z > 0.3f &&
+                                                     m_vecMoveSpeed.MagnitudeSqr() <
+                                                         PHYSICAL_CAR_FRICTION_SPEED_LIMSQR &&
+                                                     m_vecTurnSpeed.MagnitudeSqr() < PHYSICAL_CAR_FRICTION_TURN_LIMSQR)
+                                                fAdhesiveLimit = 0.0f;
+                                            else if (GetStatus() == STATUS_ABANDONED ||
+                                                     DotProduct(aColPoints[i].m_vecNormal, GetMatrix().GetUp()) <
+                                                         0.707f)
+                                                fAdhesiveLimit *=
+                                                    PHYSICAL_CAR_FRICTION_MULT * fImpulseMagnitudeA / m_fMass;
+
+                                            if (GetIsTypeVehicle() &&
+                                                ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_TRAIN)
+                                                fAdhesiveLimit *= 2.0f;
+
+                                            if (ApplyFriction(fAdhesiveLimit, aColPoints[i]))
+                                                SetHasContacted(true);
+                                        }
+                                        else
+                                        {
+                                            fAdhesiveLimit *= PHYSICAL_CAR_FRICTION_MULT * fImpulseMagnitudeA;
+
+                                            SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+
+                                            if (ApplyFriction(fAdhesiveLimit, aColPoints[i]))
+                                                SetHasContacted(true);
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (nDone)
+                            {
+                                m_vecMoveSpeed += vecMoveSpeedIncrement / (float)nDone;
+                                m_vecTurnSpeed += vecTurnSpeedIncrement / (float)nDone;
+
+                                if (!CWorld::bNoMoreCollisionTorque && TreatAsPlayerForCollisions() &&
+                                    m_info.nType == ENTITY_TYPE_VEHICLE && ABS(m_vecMoveSpeed.x) > 0.2f &&
+                                    ABS(m_vecMoveSpeed.y) > 0.2f && !m_nPhysicalFlags.bIsInWater)
+                                {
+                                    m_vecMoveFriction.x += -0.3f * vecMoveSpeedIncrement.x / nNoOfCollisions;
+                                    m_vecMoveFriction.y += -0.3f * vecMoveSpeedIncrement.y / nNoOfCollisions;
+                                    m_vecTurnFriction += -0.3f * vecTurnSpeedIncrement / nNoOfCollisions;
+                                }
+                            }
+
+                            if (pEntity->GetIsTypeObject() && fMaxImpulse > 20.0f &&
+                                ((CObject *)pEntity)->m_nCollisionDamageEffect)
+                                ((CObject *)pEntity)
+                                    ->ObjectDamage(fMaxImpulse, &aColPoints[0].m_vecPosition,
+                                                   &aColPoints[0].m_vecNormal, this, (eWeaponType)55);
+
+                            if (CWorld::bSecondShift)
+                                bReturnTrueAtEnd = true;
+                            else
+                                return true;
+                        }
+                    }
+                    else
+                    {
+                        pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+                        nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
+
+                        CPhysical *pPhysical = (CPhysical *)pEntity;
+
+                        if (nNoOfCollisions > 0)
+                        {
+                            bool bDone = false;
+                            float fMaxImpulseA = 0.0f;
+                            float fMaxImpulseB = 0.0f;
+
+                            nNoOfSoftCollisions = 0;
+
+                            if (GetHasContacted() && pEntity->GetHasContacted())
+                            {
+                                for (i = 0; i < nNoOfCollisions; i++)
+                                {
+                                    if (bForceSoftCollision ||
+                                        (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16) ||
+                                        (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                    {
+                                        nNoOfSoftCollisions++;
+                                        ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                           fImpulseMagnitudeB);
+                                        if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                            pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                             -1.0f);
+                                    }
+                                    else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                            fImpulseMagnitudeB))
+                                    {
+                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
+                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+
+                                        SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                        pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                         -1.0f);
+                                    }
+                                }
+                            }
+                            else if (GetHasContacted())
+                            {
+                                CVector vecOldMoveFriction = m_vecMoveFriction;
+                                CVector vecOldTurnFriction = m_vecTurnFriction;
+
+                                SetHasContacted(false);
+                                m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
+                                m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
+
+                                for (i = 0; i < nNoOfCollisions; i++)
+                                {
+                                    if (bForceSoftCollision ||
+                                        (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16) ||
+                                        (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                    {
+                                        nNoOfSoftCollisions++;
+                                        ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                           fImpulseMagnitudeB);
+                                        if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                            pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                             -1.0f);
+                                    }
+                                    else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                            fImpulseMagnitudeB))
+                                    {
+                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
+                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+
+                                        SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                        pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                         -1.0f);
+
+                                        float fAdhesiveLimit =
+                                            g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                        if (GetIsTypeVehicle() && pEntity->GetIsTypeVehicle() &&
+                                            (m_vecMoveSpeed.MagnitudeSqr() > PHYSICAL_CAR_FRICTION_SPEED_LIMSQR ||
+                                             m_vecTurnSpeed.MagnitudeSqr() > PHYSICAL_CAR_FRICTION_TURN_LIMSQR))
+                                            fAdhesiveLimit *= PHYSICAL_CARCAR_FRICTION_MULT * fImpulseMagnitudeA;
+
+                                        if (pEntity->GetIsStatic())
+                                        {
+                                            if (ApplyFriction(fAdhesiveLimit, aColPoints[i]))
+                                                SetHasContacted(true);
+                                        }
+                                        else if (ApplyFriction(pPhysical, fAdhesiveLimit, aColPoints[i]))
+                                        {
+                                            SetHasContacted(true);
+                                            pEntity->SetHasContacted(true);
+                                        }
+                                    }
+                                }
+
+                                if (!GetHasContacted())
+                                {
+                                    SetHasContacted(true);
+                                    m_vecMoveFriction = vecOldMoveFriction;
+                                    m_vecTurnFriction = vecOldTurnFriction;
+                                }
+                            }
+                            else if (pEntity->GetHasContacted())
+                            {
+                                CVector vecOldMoveFriction = pPhysical->m_vecMoveFriction;
+                                CVector vecOldTurnFriction = pPhysical->m_vecTurnFriction;
+
+                                pEntity->SetHasContacted(false);
+                                pPhysical->m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
+                                pPhysical->m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
+
+                                for (i = 0; i < nNoOfCollisions; i++)
+                                {
+                                    if (bForceSoftCollision ||
+                                        (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16) ||
+                                        (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                                    {
+                                        nNoOfSoftCollisions++;
+                                        ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                           fImpulseMagnitudeB);
+                                        if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                            pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                             -1.0f);
+                                    }
+                                    else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                            fImpulseMagnitudeB))
+                                    {
+                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
+                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+
+                                        SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                        pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                         -1.0f);
+
+                                        float fAdhesiveLimit =
+                                            g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                        if (GetIsTypeVehicle() && pEntity->GetIsTypeVehicle() &&
+                                            (m_vecMoveSpeed.MagnitudeSqr() > PHYSICAL_CAR_FRICTION_SPEED_LIMSQR ||
+                                             m_vecTurnSpeed.MagnitudeSqr() > PHYSICAL_CAR_FRICTION_TURN_LIMSQR))
+                                            fAdhesiveLimit *= PHYSICAL_CARCAR_FRICTION_MULT * fImpulseMagnitudeA;
+
+                                        if (pEntity->GetIsStatic())
+                                        {
+                                            if (ApplyFriction(fAdhesiveLimit, aColPoints[i]))
+                                                SetHasContacted(true);
+                                        }
+                                        else if (ApplyFriction(pPhysical, fAdhesiveLimit, aColPoints[i]))
+                                        {
+                                            SetHasContacted(true);
+                                            pEntity->SetHasContacted(true);
+                                        }
+                                    }
+                                }
+
+                                if (!pEntity->GetHasContacted())
+                                {
+                                    pEntity->SetHasContacted(true);
+                                    pPhysical->m_vecMoveFriction = vecOldMoveFriction;
+                                    pPhysical->m_vecTurnFriction = vecOldTurnFriction;
+                                }
+                            }
+                            else
+                            {
+                                for (i = 0; i < nNoOfCollisions; i++)
+                                {
+                                    if (bForceSoftCollision ||
+                                        (aColPoints[i].GetPieceTypeA() >= 13 && aColPoints[i].GetPieceTypeA() <= 16))
+                                    {
+                                        nNoOfSoftCollisions++;
+                                        ApplySoftCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                           fImpulseMagnitudeB);
+                                        if (aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16)
+                                            pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                             -1.0f);
+                                    }
+                                    else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
+                                                            fImpulseMagnitudeB))
+                                    {
+                                        fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
+                                        fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
+
+                                        SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                        pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i],
+                                                                         -1.0f);
+
+                                        float fAdhesiveLimit =
+                                            g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                        if (GetIsTypeVehicle() && pEntity->GetIsTypeVehicle() &&
+                                            (m_vecMoveSpeed.MagnitudeSqr() > PHYSICAL_CAR_FRICTION_SPEED_LIMSQR ||
+                                             m_vecTurnSpeed.MagnitudeSqr() > PHYSICAL_CAR_FRICTION_TURN_LIMSQR))
+                                            fAdhesiveLimit *= PHYSICAL_CARCAR_FRICTION_MULT * fImpulseMagnitudeA;
+
+                                        if (pEntity->GetIsStatic())
+                                        {
+                                            if (ApplyFriction(fAdhesiveLimit, aColPoints[i]))
+                                                SetHasContacted(true);
+                                        }
+                                        else if (ApplyFriction(pPhysical, fAdhesiveLimit, aColPoints[i]))
+                                        {
+                                            SetHasContacted(true);
+                                            pEntity->SetHasContacted(true);
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (pEntity->GetIsTypePed() && GetIsTypeVehicle() &&
+                                (!((CPed *)pEntity)->IsPlayer() ||
+                                 (pEntity->m_nFlags.bHasHitWall && m_vecMoveSpeed.MagnitudeSqr() > 0.0025f)))
+                                ((CPed *)pEntity)->KillPedWithCar((CVehicle *)this, fMaxImpulseB, false);
+                            else if (GetIsTypePed() && pEntity->GetIsTypeVehicle() &&
+                                     ((CVehicle *)pEntity)->GetVehicleType() == VEHICLE_TYPE_TRAIN &&
+                                     (DotProduct(pPhysical->m_vecMoveSpeed, m_vecDamageNormal) > 0.2f ||
+                                      (((CPed *)this)->m_nPedFlags.bFallenDown &&
+                                       pPhysical->m_vecMoveSpeed.MagnitudeSqr() > 0.0005f)))
+                                ((CPed *)this)->KillPedWithCar((CVehicle *)pEntity, 2.0f * fMaxImpulseA, false);
+                            else if (pEntity->GetIsTypeObject() && pEntity->GetUsesCollision() && GetIsTypeVehicle())
+                            {
+                                if (fMaxImpulseB > 20.0f && ((CObject *)pEntity)->m_nCollisionDamageEffect)
+                                    ((CObject *)pEntity)
+                                        ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
+                                                       &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RAMMEDBYCAR);
+                                else if (((CObject *)pEntity)->m_nCollisionDamageEffect >= 20)
+                                {
+                                    CMatrix matInv;
+                                    CVector vecCentre = CModelInfo::GetModelInfo(pEntity->m_nModelIndex)
+                                                            ->GetBoundingBox()
+                                                            .GetBoundBoxMax() -
+                                                        CModelInfo::GetModelInfo(pEntity->m_nModelIndex)
+                                                            ->GetBoundingBox()
+                                                            .GetBoundBoxMin();
+                                    vecCentre = pPhysical->GetMatrix() * vecCentre;
+                                    if (GetPosition().z > vecCentre.z)
+                                        ((CObject *)pEntity)
+                                            ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
+                                                           &aColPoints[0].m_vecNormal, this, WEAPONTYPE_RAMMEDBYCAR);
+                                    else
+                                    {
+                                        matInv = Invert(GetMatrix(), matInv);
+                                        if ((matInv * vecCentre).z < 0.0f)
+                                            ((CObject *)pEntity)
+                                                ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
+                                                               &aColPoints[0].m_vecNormal, this,
+                                                               WEAPONTYPE_RAMMEDBYCAR);
+                                    }
+                                }
+                            }
+                            else if (GetIsTypeObject() && GetUsesCollision() && pEntity->GetIsTypeVehicle())
+                            {
+                                if (fMaxImpulseB > 20.0f && ((CObject *)this)->m_nCollisionDamageEffect)
+                                    ((CObject *)this)
+                                        ->ObjectDamage(fMaxImpulseB, &aColPoints[0].m_vecPosition,
+                                                       &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RAMMEDBYCAR);
+                                else if (((CObject *)this)->m_nCollisionDamageEffect >= 20)
+                                {
+                                    CMatrix matInv;
+                                    CVector vecCentre =
+                                        CModelInfo::GetModelInfo(m_nModelIndex)->GetBoundingBox().GetBoundBoxMax() -
+                                        CModelInfo::GetModelInfo(m_nModelIndex)->GetBoundingBox().GetBoundBoxMin();
+                                    vecCentre = GetMatrix() * vecCentre;
+                                    if (vecCentre.z < pEntity->GetPosition().z)
+                                        ((CObject *)this)
+                                            ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
+                                                           &aColPoints[0].m_vecNormal, pEntity, WEAPONTYPE_RAMMEDBYCAR);
+                                    else
+                                    {
+                                        matInv = Invert(pPhysical->GetMatrix(), matInv);
+                                        if ((matInv * vecCentre).z < 0.0f)
+                                            ((CObject *)this)
+                                                ->ObjectDamage(50.0f, &aColPoints[0].m_vecPosition,
+                                                               &aColPoints[0].m_vecNormal, pEntity,
+                                                               WEAPONTYPE_RAMMEDBYCAR);
+                                    }
+                                }
+                            }
+
+                            if (pEntity->GetStatus() == STATUS_SIMPLE)
+                            {
+                                pEntity->SetStatus(STATUS_PHYSICS);
+                                if (pEntity->GetIsTypeVehicle())
+                                    CCarCtrl::SwitchVehicleToRealPhysics((CVehicle *)pEntity);
+                            }
+
+                            if (CWorld::bSecondShift)
+                                bReturnTrueAtEnd = true;
+                            else if (nNoOfCollisions > nNoOfSoftCollisions)
+                                return true;
+                        }
+                    }
+                }
+                else
+                {
+                    if (m_pNOCollisionVehicle == pEntity && m_pAttachToEntity != pEntity)
+                        m_pNOCollisionVehicle = NULL;
+                    if (pEntity->GetIsPhysical() && ((CPhysical *)pEntity)->m_pNOCollisionVehicle == this &&
+                        ((CPhysical *)pEntity)->m_pAttachToEntity != this)
+                        ((CPhysical *)pEntity)->m_pNOCollisionVehicle = NULL;
+                }
+            }
+        }
+    }
+
+    return bReturnTrueAtEnd;
+}
+
 float PHYSICAL_SHIFT_SPEED_DAMP = 0.707f;
 
 bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
@@ -1359,7 +1945,8 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
                         CVector vecOldTurnFriction = m_vecTurnFriction;
 
                         SetHasContacted(false);
-                        m_vecMoveFriction = m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
+                        m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
+                        m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
 
                         for (i = 0; i < nNoOfCollisions; i++)
                         {
@@ -1391,7 +1978,8 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
                         CVector vecOldTurnFriction = pPhysical->m_vecTurnFriction;
 
                         pEntity->SetHasContacted(false);
-                        pPhysical->m_vecMoveFriction = pPhysical->m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
+                        pPhysical->m_vecMoveFriction = CVector(0.0f, 0.0f, 0.0f);
+                        pPhysical->m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
 
                         for (i = 0; i < nNoOfCollisions; i++)
                         {
@@ -1843,6 +2431,583 @@ bool CPhysical::ApplyCollision(CEntity *pEntity, CColPoint &colPoint, float &fIm
     return false;
 }
 
+bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA,
+                               float &fImpulseMagnitudeB)
+{
+    CVector vecOffsetA;
+    CVector vecOffsetB;
+    CVector vecSpeedA;
+    CVector vecSpeedB;
+    CVector vecForceA;
+    CVector vecForceB;
+    float Vb, Va;
+    float Va2, Vb2;
+    float Vcog;
+    float E;
+    float Mb, Ma;
+    float TurnMassA, TurnMassB;
+    float MassMultA;
+    float MassMultB;
+    bool bThisStandingOnPhysical = false;
+    bool bPhysicalStandingOnThis = false;
+    bool bPhysicalMovingInfiniteMass = false;
+
+    if (pPhysical->m_nPhysicalFlags.bPedPhysics && !m_nPhysicalFlags.bDoorPhysics)
+    {
+        MassMultA = 10.0f;
+        if (pPhysical->GetIsTypePed() && ((CPed *)pPhysical)->m_pGroundPhysical == this)
+            bPhysicalStandingOnThis = true;
+    }
+    else
+    {
+        if (m_nPhysicalFlags.bExtraHeavy)
+            MassMultA = 2.0f;
+        else
+            MassMultA = 1.0f;
+    }
+
+    if (m_nPhysicalFlags.bPedPhysics)
+    {
+        if (GetIsTypePed() && ((CPed *)this)->IsPlayer() && pPhysical->GetIsTypeVehicle() &&
+            (pPhysical->GetStatus() == STATUS_ABANDONED || pPhysical->GetStatus() == STATUS_WRECKED ||
+             m_nFlags.bHasHitWall))
+            MassMultB = 1.0f / (MAX(pPhysical->m_fMass - 2000.0f, 0.0f) * 0.0002f + 1.0f);
+        else if (!pPhysical->m_nPhysicalFlags.bDoorPhysics)
+            MassMultB = 10.0f;
+        else
+            MassMultB = 1.0f;
+
+        if (GetIsTypePed() && ((CPed *)this)->m_pGroundPhysical == pPhysical)
+        {
+            MassMultB = 10.0f;
+            bThisStandingOnPhysical = true;
+        }
+    }
+    else if (GetIsTypeVehicle() && ((CVehicle *)this)->m_pVehicleBeingTowed)
+        MassMultB = (((CVehicle *)this)->m_pVehicleBeingTowed->m_fMass + m_fMass) / m_fMass;
+    else
+    {
+        if (pPhysical->m_nPhysicalFlags.bExtraHeavy)
+            MassMultB = 2.0f;
+        else
+            MassMultB = 1.0f;
+    }
+
+    if ((pPhysical->m_nPhysicalFlags.bInfiniteMass && !pPhysical->m_nPhysicalFlags.bInfiniteMassFixed) ||
+        (!pPhysical->m_nPhysicalFlags.bHangingPhysics && pPhysical->m_pAttachToEntity))
+    {
+        bThisStandingOnPhysical = false;
+        bPhysicalMovingInfiniteMass = true;
+    }
+
+    CVector vecCOMa = Multiply3x3(GetMatrix(), m_vecCOM);
+    CVector vecCOMb = Multiply3x3(pPhysical->GetMatrix(), pPhysical->m_vecCOM);
+
+    if (m_nPhysicalFlags.bHangingPhysics)
+        vecCOMa = CVector(0.0f, 0.0f, 0.0f);
+
+    if (pPhysical->m_nPhysicalFlags.bHangingPhysics)
+        vecCOMb = CVector(0.0f, 0.0f, 0.0f);
+
+    if ((GetIsTypeVehicle() && pPhysical->GetIsTypeObject() &&
+         ((CObject *)pPhysical)->m_nObjectFlags.bLampPostCollision) ||
+        (pPhysical->GetIsTypeVehicle() && GetIsTypeObject() && ((CObject *)this)->m_nObjectFlags.bLampPostCollision))
+        colPoint.GetNormal().z = 0.0f;
+
+    if (pPhysical->GetIsStatic() && !bPhysicalMovingInfiniteMass)
+    {
+        if (m_nPhysicalFlags.bPedPhysics)
+        {
+            float fSpeedAlongNormal = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+            if (fSpeedAlongNormal < 0.0f)
+            {
+                if (!pPhysical->GetIsTypeObject())
+                {
+                    if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                        pPhysical->SetIsStatic(false);
+                    else
+                        return ApplyCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
+                }
+                else
+                {
+                    CObject *pObject = (CObject *)pPhysical;
+
+                    fImpulseMagnitudeA = -fSpeedAlongNormal * m_fMass;
+                    fImpulseMagnitudeB = fImpulseMagnitudeA;
+
+                    if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
+                        pObject->m_pObjectInfo->m_fUprootLimit < 9999.0f &&
+                        fImpulseMagnitudeA > pObject->m_pObjectInfo->m_fUprootLimit)
+                    {
+                        if (CGlass::IsObjectGlass(pObject))
+                            CGlass::WindowRespondsToCollision(pObject, fImpulseMagnitudeA, m_vecMoveSpeed,
+                                                              colPoint.m_vecPosition, false);
+                        else if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                        {
+                            pPhysical->SetIsStatic(false);
+                            CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
+                            CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 30 + 30);
+                        }
+                    }
+                    else
+                        return ApplyCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
+                }
+            }
+        }
+        else
+        {
+            vecOffsetA = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+            vecSpeedA = GetSpeed(vecOffsetA);
+            if (m_nPhysicalFlags.bUsingSpecialColModel && GetIsTypeVehicle() &&
+                colPoint.GetSurfaceTypeA() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+                vecSpeedA += ((CVehicle *)this)->AddMovingCollisionSpeed(vecOffsetA);
+
+            float fSpeedAlongNormal = DotProduct(vecSpeedA, colPoint.GetNormal());
+
+            if (fSpeedAlongNormal < 0.0f)
+            {
+                if (!pPhysical->GetIsTypeObject())
+                {
+                    if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                    {
+                        pPhysical->SetIsStatic(false);
+                        CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
+                        CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 30 + 30);
+                    }
+                    else
+                        return ApplyCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
+                }
+                else
+                {
+                    CObject *pObject = (CObject *)pPhysical;
+
+                    float fMass =
+                        1.0f / (1.0f / m_fMass +
+                                CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / m_fTurnMass);
+
+                    if (!GetHasHitWall())
+                        fSpeedAlongNormal *= 1.0f + m_fElasticity;
+
+                    fImpulseMagnitudeA = -fSpeedAlongNormal * fMass;
+                    fImpulseMagnitudeB = fImpulseMagnitudeA;
+
+                    float fSmashMult = 1.0f;
+                    if (GetIsTypeVehicle() && ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_BIKE)
+                        fSmashMult = 3.0f;
+
+                    if (pObject->m_nCollisionDamageEffect && fSmashMult * fImpulseMagnitudeA > 20.0f)
+                    {
+                        pObject->ObjectDamage(fSmashMult * fImpulseMagnitudeA, &colPoint.m_vecPosition,
+                                              &colPoint.GetNormal(), this, (eWeaponType)55);
+                        if (!pObject->m_nFlags.bUsesCollision)
+                        {
+                            if (!m_nPhysicalFlags.bInfiniteMass)
+                                ApplyForce(colPoint.GetNormal() * fImpulseMagnitudeA /
+                                               (2.0f * pObject->m_pObjectInfo->m_fCollisionDamageMultiplier),
+                                           vecOffsetA, true);
+
+                            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(),
+                                                        colPoint.GetSurfaceTypeB(), colPoint.m_vecPosition,
+                                                        &colPoint.GetNormal(),
+                                                        fImpulseMagnitudeA / fMass * 2.0f *
+                                                            pObject->m_pObjectInfo->m_fCollisionDamageMultiplier,
+                                                        1.0f, false, false);
+                            return false;
+                        }
+                    }
+
+                    if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
+                        pObject->m_pObjectInfo->m_fUprootLimit < 9999.0f &&
+                        (fImpulseMagnitudeA > pObject->m_pObjectInfo->m_fUprootLimit ||
+                         (GetIsStuck() && m_nFlags.bHasHitWall)))
+                    {
+                        if (CGlass::IsObjectGlass(pObject))
+                            CGlass::WindowRespondsToCollision(pObject, fImpulseMagnitudeA, m_vecMoveSpeed,
+                                                              colPoint.m_vecPosition, false);
+                        else
+                            pPhysical->SetIsStatic(false);
+
+                        if (pObject->GetModelIndex() == MI_FIRE_HYDRANT && !pObject->m_nObjectFlags.bHasExploded)
+                        {
+                            g_fx.TriggerWaterHydrant(pObject->GetPosition());
+                            pObject->m_nObjectFlags.bHasExploded = true;
+                        }
+                        else if ((pObject->GetModelIndex() == MI_PARKINGMETER ||
+                                  pObject->GetModelIndex() == MI_PARKINGMETER2) &&
+                                 !pObject->m_nObjectFlags.bHasExploded)
+                        {
+                            CPickups::CreateSomeMoney(pObject->GetPosition(), CGeneral::GetRandomNumber() % 100);
+                            pObject->m_nObjectFlags.bHasExploded = true;
+                        }
+                        else if (pObject->GetIsTypeObject() && !pObject->m_pObjectInfo->m_causesExplosion)
+                            pObject->m_nObjectFlags.bHasExploded = true;
+
+                        if (!m_nPhysicalFlags.bInfiniteMass && pObject->m_pObjectInfo->m_fUprootLimit > 200.0f)
+                        {
+                            static const float TEST_HIT_TREE_FORCE_MULT = 0.2f;
+                            ApplyForce(TEST_HIT_TREE_FORCE_MULT * colPoint.GetNormal() * fImpulseMagnitudeA, vecOffsetA,
+                                       true);
+                        }
+                    }
+                    else
+                    {
+                        if (CGlass::IsObjectGlass(pObject))
+                            CGlass::WindowRespondsToSoftCollision(pObject, fImpulseMagnitudeA);
+
+                        return ApplyCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
+                    }
+                }
+            }
+        }
+
+        if (pPhysical->GetIsStatic())
+            return false;
+
+        if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            pPhysical->AddToMovingList();
+    }
+
+    if (m_nPhysicalFlags.bPedPhysics && pPhysical->m_nPhysicalFlags.bPedPhysics)
+    {
+        Va = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        Vb = DotProduct(pPhysical->m_vecMoveSpeed, colPoint.GetNormal());
+
+        Ma = m_fMass;
+        Mb = pPhysical->m_fMass;
+
+        bool bForceSecondPedResponse = false;
+
+        if (m_nPhysicalFlags.bInfiniteMass || m_nPhysicalFlags.bCoorsFrozenByScript)
+        {
+            Vcog = Va;
+            bForceSecondPedResponse = true;
+        }
+        else if (pPhysical->m_nPhysicalFlags.bInfiniteMass || pPhysical->m_nPhysicalFlags.bCoorsFrozenByScript)
+            Vcog = Vb;
+        else if (((CPed *)this)->m_nPedFlags.bPushOtherPeds)
+        {
+            static const float PED_PUSH_PED_MULT = 4.0f;
+            Vcog = (PED_PUSH_PED_MULT * Ma * Va + Mb * Vb) / (PED_PUSH_PED_MULT * Ma + Mb);
+            bForceSecondPedResponse = true;
+        }
+        else
+            Vcog = MIN(Vb, 0.0f);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+
+            vecSpeedA = colPoint.GetNormal() * fImpulseMagnitudeA;
+            if (!m_nPhysicalFlags.bInfiniteMass && !m_nPhysicalFlags.bCoorsFrozenByScript)
+                ApplyMoveForce(vecSpeedA);
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+
+            if (bForceSecondPedResponse)
+            {
+                if (pPhysical->GetHasHitWall())
+                    Vb2 = Vcog;
+                else
+                    Vb2 = Vcog - E * (Vb - Vcog);
+
+                fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+                vecSpeedB = colPoint.GetNormal() * -fImpulseMagnitudeB;
+                if (!pPhysical->m_nPhysicalFlags.bInfiniteMass && !pPhysical->m_nPhysicalFlags.bCoorsFrozenByScript)
+                {
+                    if (pPhysical->GetIsInSafePosition())
+                        pPhysical->UnsetIsInSafePosition();
+
+                    pPhysical->ApplyMoveForce(vecSpeedB);
+                }
+
+                AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                            colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb,
+                                            1.0f, false, false);
+            }
+            return true;
+        }
+    }
+    else if (m_nPhysicalFlags.bPedPhysics)
+    {
+        vecOffsetB = colPoint.m_vecPosition - pPhysical->GetMatrix().GetTranslate();
+        vecSpeedB = pPhysical->GetSpeed(vecOffsetB);
+        if (pPhysical->m_nPhysicalFlags.bUsingSpecialColModel && pPhysical->GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeB() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedB += ((CVehicle *)pPhysical)->AddMovingCollisionSpeed(vecOffsetB);
+
+        Va = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        Vb = DotProduct(vecSpeedB, colPoint.GetNormal());
+
+        Ma = MassMultA * m_fMass;
+        if (pPhysical->m_nPhysicalFlags.bDoorPhysics)
+            Mb = 1.0f / (CrossProduct(vecOffsetB - vecCOMb, colPoint.GetNormal()).MagnitudeSqr() /
+                         (MassMultB * pPhysical->m_fTurnMass));
+        else
+            Mb = 1.0f / (1.0f / (MassMultB * pPhysical->m_fMass) +
+                         CrossProduct(vecOffsetB - vecCOMb, colPoint.GetNormal()).MagnitudeSqr() /
+                             (MassMultB * pPhysical->m_fTurnMass));
+
+        if (bPhysicalMovingInfiniteMass)
+            Vcog = Vb;
+        else
+            Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            if (pPhysical->GetHasHitWall())
+                Vb2 = Vcog;
+            else
+                Vb2 = Vcog - E * (Vb - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+            vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
+            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+
+            if (!m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (vecForceA.z < 0.0f)
+                    vecForceA.z = 0.0f;
+
+                if (bThisStandingOnPhysical)
+                {
+                    vecForceA.x *= 2.0f;
+                    vecForceA.y *= 2.0f;
+                }
+
+                ApplyMoveForce(vecForceA);
+            }
+
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass && !bThisStandingOnPhysical)
+            {
+                if (pPhysical->GetIsInSafePosition())
+                    pPhysical->UnsetIsInSafePosition();
+
+                pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
+            }
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+            AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb, 1.0f,
+                                        false, false);
+            return true;
+        }
+    }
+    else if (pPhysical->m_nPhysicalFlags.bPedPhysics)
+    {
+        vecOffsetA = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+        vecSpeedA = GetSpeed(vecOffsetA);
+        if (m_nPhysicalFlags.bUsingSpecialColModel && GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeA() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedA += ((CVehicle *)this)->AddMovingCollisionSpeed(vecOffsetA);
+
+        Va = DotProduct(vecSpeedA, colPoint.GetNormal());
+        Vb = DotProduct(pPhysical->m_vecMoveSpeed, colPoint.GetNormal());
+
+        if (m_nPhysicalFlags.bDoorPhysics)
+            Ma = 1.0f /
+                 (CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / (MassMultA * m_fTurnMass));
+        else
+            Ma = 1.0f /
+                 (1.0f / (MassMultA * m_fMass) +
+                  CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / (MassMultA * m_fTurnMass));
+        Mb = MassMultB * pPhysical->m_fMass;
+
+        Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            if (pPhysical->GetHasHitWall())
+                Vb2 = Vcog;
+            else
+                Vb2 = Vcog - E * (Vb - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+            vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
+            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+
+            if (!m_nPhysicalFlags.bInfiniteMass && !bPhysicalStandingOnThis)
+            {
+                if (vecForceA.z < 0.0f)
+                    vecForceA.z = 0.0f;
+                ApplyForce(vecForceA, vecOffsetA, true);
+            }
+
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (vecForceB.z < 0.0f)
+                {
+                    if (CMaths::Abs(Va) < 0.01)
+                        vecForceB *= 0.5f;
+                    vecForceB.z = 0.0f;
+                }
+
+                if (bPhysicalStandingOnThis)
+                {
+                    vecForceB.x *= 2.0f;
+                    vecForceB.y *= 2.0f;
+                }
+
+                if (pPhysical->GetIsInSafePosition())
+                    pPhysical->UnsetIsInSafePosition();
+
+                pPhysical->ApplyMoveForce(vecForceB);
+            }
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+            AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb, 1.0f,
+                                        false, false);
+            return true;
+        }
+    }
+    else
+    {
+        vecOffsetA = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+        vecOffsetB = colPoint.m_vecPosition - pPhysical->GetMatrix().GetTranslate();
+
+        vecSpeedA = GetSpeed(vecOffsetA);
+        if (m_nPhysicalFlags.bUsingSpecialColModel && GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeA() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedA += ((CVehicle *)this)->AddMovingCollisionSpeed(vecOffsetA);
+
+        vecSpeedB = pPhysical->GetSpeed(vecOffsetB);
+        if (pPhysical->m_nPhysicalFlags.bUsingSpecialColModel && pPhysical->GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeB() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedB += ((CVehicle *)pPhysical)->AddMovingCollisionSpeed(vecOffsetB);
+
+        Va = DotProduct(vecSpeedA, colPoint.GetNormal());
+        Vb = DotProduct(vecSpeedB, colPoint.GetNormal());
+
+        if (m_nPhysicalFlags.bDoorPhysics)
+            Ma = 1.0f /
+                 (CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / (MassMultA * m_fTurnMass));
+        else
+            Ma = 1.0f /
+                 (1.0f / (MassMultA * m_fMass) +
+                  CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / (MassMultA * m_fTurnMass));
+
+        if (pPhysical->m_nPhysicalFlags.bDoorPhysics)
+            Mb = 1.0f / (CrossProduct(vecOffsetB - vecCOMb, colPoint.GetNormal()).MagnitudeSqr() /
+                         (MassMultB * pPhysical->m_fTurnMass));
+        else
+            Mb = 1.0f / (1.0f / (MassMultB * pPhysical->m_fMass) +
+                         CrossProduct(vecOffsetB - vecCOMb, colPoint.GetNormal()).MagnitudeSqr() /
+                             (MassMultB * pPhysical->m_fTurnMass));
+
+        Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            if (pPhysical->GetHasHitWall())
+                Vb2 = Vcog;
+            else
+                Vb2 = Vcog - E * (Vb - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+            vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
+            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+
+            if (GetIsTypeVehicle() && !GetHasHitWall() && !m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (colPoint.GetNormal().z < 0.7f)
+                    vecForceA.z *= 0.3f;
+
+                if (GetStatus() == STATUS_PLAYER)
+                    vecOffsetA *= 0.8f;
+
+                if (CWorld::bNoMoreCollisionTorque)
+                    ApplyFrictionForce(-0.3f * vecForceA, vecOffsetA);
+            }
+
+            if (pPhysical->GetIsTypeVehicle() && !pPhysical->GetHasHitWall() &&
+                !pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (colPoint.GetNormal().z > -0.7f)
+                    vecForceB.z *= 0.3f;
+
+                if (pPhysical->GetStatus() == STATUS_PLAYER)
+                    vecOffsetB *= 0.8f;
+
+                if (CWorld::bNoMoreCollisionTorque)
+                    pPhysical->ApplyFrictionForce(-0.3f * vecForceB, vecOffsetB);
+            }
+
+            if (CCheat::IsCheatActive(CCheat::SUPERPOWERCAR_CHEAT))
+            {
+                if (FindPlayerVehicle(-1, false) == this && pPhysical->GetIsTypeVehicle() &&
+                    ((CVehicle *)pPhysical)->GetVehicleCreatedBy() != MISSION_VEHICLE)
+                    pPhysical->m_nPhysicalFlags.bDoGravity = false;
+
+                if (FindPlayerVehicle(-1, false) == pPhysical && GetIsTypeVehicle() &&
+                    ((CVehicle *)this)->GetVehicleCreatedBy() != MISSION_VEHICLE)
+                    m_nPhysicalFlags.bDoGravity = false;
+            }
+
+            if (!m_nPhysicalFlags.bInfiniteMass)
+                ApplyForce(vecForceA, vecOffsetA, true);
+
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (pPhysical->GetIsInSafePosition())
+                    pPhysical->UnsetIsInSafePosition();
+
+                pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
+            }
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+            AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb, 1.0f,
+                                        false, false);
+            return true;
+        }
+    }
+
+    return false;
+}
+
 float SOFTCOL_DEPTH_MIN = 0.5f;
 float SOFTCOL_DEPTH_MULT = 2.0f;
 float SOFTCOL_SPEED_MULT = 0.95f;
@@ -2071,6 +3236,477 @@ bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float 
         if (fImpulseMagnitude < 0.0f)
             fImpulseMagnitude = -fImpulseMagnitude;
         return true;
+    }
+
+    return false;
+}
+
+bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA,
+                                   float &fImpulseMagnitudeB)
+{
+    CVector vecOffsetA;
+    CVector vecOffsetB;
+    CVector vecSpeedA;
+    CVector vecSpeedB;
+    CVector vecForceA;
+    CVector vecForceB;
+    float Vb, Va;
+    float Va2, Vb2;
+    float Vcog;
+    float E;
+    float Ma, Mb;
+    float MassMultA, MassMultB;
+    float TurnMassA, TurnMassB;
+    bool bThisStandingOnPhysical = false;
+    bool bPhysicalStandingOnThis = false;
+    bool bPhysicalMovingInfiniteMass = false;
+
+    if (pPhysical->m_nPhysicalFlags.bPedPhysics && !m_nPhysicalFlags.bDoorPhysics && !m_nPhysicalFlags.bHangingPhysics)
+    {
+        MassMultA = 10.0f;
+        if (((CPed *)pPhysical)->m_pGroundPhysical == this)
+            bPhysicalStandingOnThis = true;
+    }
+    else
+    {
+        if (m_nPhysicalFlags.bExtraHeavy)
+            MassMultA = 2.0f;
+        else
+            MassMultA = 1.0f;
+    }
+
+    if (m_nPhysicalFlags.bPedPhysics && !pPhysical->m_nPhysicalFlags.bDoorPhysics &&
+        !pPhysical->m_nPhysicalFlags.bHangingPhysics)
+    {
+        MassMultB = 10.0f;
+        if (GetIsTypePed() && ((CPed *)this)->IsPlayer() && pPhysical->GetIsTypeVehicle() &&
+            (pPhysical->GetStatus() == STATUS_ABANDONED || pPhysical->GetStatus() == STATUS_WRECKED ||
+             m_nFlags.bHasHitWall))
+            MassMultB = 1.0f / (MAX(pPhysical->m_fMass - 2000.0f, 0.0f) * 0.0002f + 1.0f);
+
+        if (GetIsTypePed() && ((CPed *)this)->m_pGroundPhysical == pPhysical)
+            bThisStandingOnPhysical = true;
+    }
+    else
+    {
+        if (pPhysical->m_nPhysicalFlags.bExtraHeavy)
+            MassMultB = 2.0f;
+        else
+            MassMultB = 1.0f;
+    }
+
+    if (pPhysical->m_nPhysicalFlags.bInfiniteMass && !pPhysical->m_nPhysicalFlags.bInfiniteMassFixed)
+        bPhysicalMovingInfiniteMass = true;
+
+    CVector vecCOMa = Multiply3x3(GetMatrix(), m_vecCOM);
+    CVector vecCOMb = Multiply3x3(pPhysical->GetMatrix(), pPhysical->m_vecCOM);
+
+    if (m_nPhysicalFlags.bHangingPhysics)
+        vecCOMa = CVector(0.0f, 0.0f, 0.0f);
+
+    if (pPhysical->m_nPhysicalFlags.bHangingPhysics)
+        vecCOMb = CVector(0.0f, 0.0f, 0.0f);
+
+    if (pPhysical->GetIsStatic() && !bPhysicalMovingInfiniteMass)
+    {
+        if (m_nPhysicalFlags.bPedPhysics)
+            return ApplySoftCollision((CEntity *)pPhysical, colPoint, fImpulseMagnitudeA);
+
+        vecOffsetA = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+        vecSpeedA = GetSpeed(vecOffsetA);
+
+        float fSpeedAlongNormal = DotProduct(vecSpeedA, colPoint.GetNormal());
+
+        if (fSpeedAlongNormal < 0.0f)
+        {
+            if (!pPhysical->GetIsTypeObject())
+            {
+                if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                {
+                    pPhysical->SetIsStatic(false);
+                    CWorld::Players[CWorld::PlayerInFocus].HavocCaused += 2;
+                    CStats::IncrementStat(125, CGeneral::GetRandomNumber() % 30 + 30);
+                }
+            }
+            else
+            {
+                CObject *pObject = (CObject *)pPhysical;
+
+                float fMass =
+                    1.0f / (1.0f / m_fMass +
+                            CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / m_fTurnMass);
+
+                if (!GetHasHitWall())
+                    fSpeedAlongNormal *= 1.0f + m_fElasticity;
+
+                fImpulseMagnitudeA = -fSpeedAlongNormal * fMass;
+                fImpulseMagnitudeB = fImpulseMagnitudeA;
+
+                if (pObject->m_nCollisionDamageEffect && fImpulseMagnitudeA > 20.0f)
+                {
+                    pObject->ObjectDamage(fImpulseMagnitudeA, &colPoint.m_vecPosition, &colPoint.GetNormal(), this,
+                                          (eWeaponType)55);
+                    if (!pObject->m_nFlags.bUsesCollision)
+                    {
+                        if (!m_nPhysicalFlags.bInfiniteMass)
+                        {
+                            ApplyForce(0.2f * colPoint.GetNormal() * fImpulseMagnitudeA, vecOffsetA, true);
+                        }
+
+                        AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(),
+                                                    colPoint.GetSurfaceTypeB(), colPoint.m_vecPosition,
+                                                    &colPoint.GetNormal(), fImpulseMagnitudeA * 0.2f / fMass, 1.0f,
+                                                    false, false);
+                        return false;
+                    }
+                }
+
+                if ((fImpulseMagnitudeA > pObject->m_pObjectInfo->m_fUprootLimit || GetIsStuck()) &&
+                    !pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                {
+                    if (CGlass::IsObjectGlass(pObject))
+                        CGlass::WindowRespondsToCollision(pObject, fImpulseMagnitudeA, m_vecMoveSpeed,
+                                                          colPoint.m_vecPosition, false);
+                    else if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                        pPhysical->SetIsStatic(false);
+
+                    if (pObject->GetModelIndex() == MI_FIRE_HYDRANT && !pObject->m_nObjectFlags.bHasExploded)
+                    {
+                        g_fx.TriggerWaterHydrant(pObject->GetPosition());
+                        pObject->m_nObjectFlags.bHasExploded = true;
+                    }
+                    else if ((pObject->GetModelIndex() == MI_PARKINGMETER ||
+                              pObject->GetModelIndex() == MI_PARKINGMETER2) &&
+                             !pObject->m_nObjectFlags.bHasExploded)
+                    {
+                        CPickups::CreateSomeMoney(pObject->GetPosition(), CGeneral::GetRandomNumber() % 100);
+                        pObject->m_nObjectFlags.bHasExploded = true;
+                    }
+                    else if (pObject->GetIsTypeObject() &&
+                             !CModelInfo::GetModelInfo(pObject->GetModelIndex())->AsAtomicModelInfoPtr())
+                        pObject->m_nObjectFlags.bHasExploded = true;
+                }
+                else
+                {
+                    if (CGlass::IsObjectGlass(pObject))
+                        CGlass::WindowRespondsToSoftCollision(pObject, fImpulseMagnitudeA);
+
+                    vecForceA = colPoint.GetNormal() * fImpulseMagnitudeA;
+                    if (GetIsTypeVehicle() && colPoint.GetNormal().z < 0.7f)
+                        vecForceA.z *= 0.3f;
+
+                    if (!m_nPhysicalFlags.bInfiniteMass)
+                        ApplyForce(vecForceA, vecOffsetA, !GetIsTypeVehicle() || !CWorld::bNoMoreCollisionTorque);
+
+                    AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                                colPoint.m_vecPosition, &colPoint.GetNormal(),
+                                                fImpulseMagnitudeA / fMass, 1.0f, false, false);
+                    return true;
+                }
+            }
+        }
+
+        if (pPhysical->GetIsStatic())
+            return false;
+
+        if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            pPhysical->AddToMovingList();
+    }
+
+    if (m_nPhysicalFlags.bPedPhysics && pPhysical->m_nPhysicalFlags.bPedPhysics)
+    {
+        Va = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        Vb = DotProduct(pPhysical->m_vecMoveSpeed, colPoint.GetNormal());
+
+        Ma = m_fMass;
+        Mb = pPhysical->m_fMass;
+
+        bool bForceSecondPedResponse = false;
+
+        if (((CPed *)this)->GetPedState() == PED_FOLLOW_PATH)
+        {
+            Vcog = (2.0f * Ma * Va + Mb * Vb) / (2.0f * Ma + Mb);
+            bForceSecondPedResponse = true;
+        }
+        else
+            Vcog = MIN(Vb, 0.0f);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+
+            vecSpeedA = colPoint.GetNormal() * fImpulseMagnitudeA;
+            if (!m_nPhysicalFlags.bInfiniteMass)
+                ApplyMoveForce(vecSpeedA);
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+
+            if (bForceSecondPedResponse && Vb - Vcog < 0.0f)
+            {
+                if (pPhysical->GetHasHitWall())
+                    Vb2 = Vcog;
+                else
+                    Vb2 = Vcog - E * (Vb - Vcog);
+
+                fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+                vecSpeedB = colPoint.GetNormal() * -fImpulseMagnitudeB;
+                if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                    pPhysical->ApplyMoveForce(vecSpeedB);
+
+                AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                            colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb,
+                                            1.0f, false, false);
+            }
+            return true;
+        }
+    }
+    else if (m_nPhysicalFlags.bPedPhysics)
+    {
+        vecOffsetB = colPoint.m_vecPosition - pPhysical->GetMatrix().GetTranslate();
+        vecSpeedB = pPhysical->GetSpeed(vecOffsetB);
+        if (pPhysical->m_nPhysicalFlags.bUsingSpecialColModel && pPhysical->GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeB() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedB += ((CVehicle *)pPhysical)->AddMovingCollisionSpeed(vecOffsetB);
+
+        Va = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        Vb = DotProduct(vecSpeedB, colPoint.GetNormal());
+
+        Ma = MassMultA * m_fMass;
+        Mb = 1.0f / (1.0f / (MassMultB * pPhysical->m_fMass) +
+                     CrossProduct(vecOffsetB - vecCOMb, colPoint.GetNormal()).MagnitudeSqr() /
+                         (MassMultB * pPhysical->m_fTurnMass));
+
+        if (bPhysicalMovingInfiniteMass)
+            Vcog = Vb;
+        else
+            Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            if (pPhysical->GetHasHitWall())
+                Vb2 = Vcog;
+            else
+                Vb2 = Vcog - E * (Vb - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+            vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
+            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+
+            if (!m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (vecForceA.z < 0.0f)
+                    vecForceA.z = 0.0f;
+
+                if (bThisStandingOnPhysical && !bPhysicalMovingInfiniteMass)
+                {
+                    vecForceA.x *= 2.0f;
+                    vecForceA.y *= 2.0f;
+                }
+
+                ApplyMoveForce(vecForceA);
+            }
+
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
+                !(bThisStandingOnPhysical && !bPhysicalMovingInfiniteMass))
+                pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+            AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb, 1.0f,
+                                        false, false);
+            return true;
+        }
+    }
+    else if (pPhysical->m_nPhysicalFlags.bPedPhysics)
+    {
+        vecOffsetA = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+        vecSpeedA = GetSpeed(vecOffsetA);
+        if (m_nPhysicalFlags.bUsingSpecialColModel && GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeA() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedA += ((CVehicle *)this)->AddMovingCollisionSpeed(vecOffsetA);
+
+        Va = DotProduct(vecSpeedA, colPoint.GetNormal());
+        Vb = DotProduct(pPhysical->m_vecMoveSpeed, colPoint.GetNormal());
+
+        Ma = 1.0f /
+             (1.0f / (MassMultA * m_fMass) +
+              CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / (MassMultA * m_fTurnMass));
+        Mb = MassMultB * pPhysical->m_fMass;
+
+        Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            if (pPhysical->GetHasHitWall())
+                Vb2 = Vcog;
+            else
+                Vb2 = Vcog - E * (Vb - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+            vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
+            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+
+            if (!m_nPhysicalFlags.bInfiniteMass && !bPhysicalStandingOnThis)
+            {
+                if (vecForceA.z < 0.0f)
+                    vecForceA.z = 0.0f;
+                ApplyForce(vecForceA, vecOffsetA, true);
+            }
+
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (vecForceB.z < 0.0f)
+                {
+                    if (CMaths::Abs(Va) < 0.01)
+                        vecForceB *= 0.5f;
+                    vecForceB.z = 0.0f;
+                }
+
+                if (bPhysicalStandingOnThis)
+                {
+                    vecForceB.x *= 2.0f;
+                    vecForceB.y *= 2.0f;
+                }
+
+                pPhysical->ApplyMoveForce(vecForceB);
+            }
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+            AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb, 1.0f,
+                                        false, false);
+            return true;
+        }
+    }
+    else
+    {
+        vecOffsetA = colPoint.m_vecPosition - GetMatrix().GetTranslate();
+        vecOffsetB = colPoint.m_vecPosition - pPhysical->GetMatrix().GetTranslate();
+
+        vecSpeedA = GetSpeed(vecOffsetA);
+        if (m_nPhysicalFlags.bUsingSpecialColModel && GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeA() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedA += ((CVehicle *)this)->AddMovingCollisionSpeed(vecOffsetA);
+
+        vecSpeedB = pPhysical->GetSpeed(vecOffsetB);
+        if (pPhysical->m_nPhysicalFlags.bUsingSpecialColModel && pPhysical->GetIsTypeVehicle() &&
+            colPoint.GetSurfaceTypeB() == SURFACE_TYPE_CAR_MOVINGCOMPONENT)
+            vecSpeedB += ((CVehicle *)pPhysical)->AddMovingCollisionSpeed(vecOffsetB);
+
+        Va = DotProduct(vecSpeedA, colPoint.GetNormal());
+        Vb = DotProduct(vecSpeedB, colPoint.GetNormal());
+
+        Ma = 1.0f /
+             (1.0f / (MassMultA * m_fMass) +
+              CrossProduct(vecOffsetA - vecCOMa, colPoint.GetNormal()).MagnitudeSqr() / (MassMultA * m_fTurnMass));
+        Mb = 1.0f / (1.0f / (MassMultB * pPhysical->m_fMass) +
+                     CrossProduct(vecOffsetB - vecCOMb, colPoint.GetNormal()).MagnitudeSqr() /
+                         (MassMultB * pPhysical->m_fTurnMass));
+
+        Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog < 0.0f)
+        {
+            E = (m_fElasticity + pPhysical->m_fElasticity) * 0.5f;
+
+            if (GetHasHitWall())
+                Va2 = Vcog;
+            else
+                Va2 = Vcog - E * (Va - Vcog);
+
+            if (pPhysical->GetHasHitWall())
+                Vb2 = Vcog;
+            else
+                Vb2 = Vcog - E * (Vb - Vcog);
+
+            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+
+            vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
+            vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
+
+            if (GetIsTypeVehicle() && !GetHasHitWall())
+            {
+                if (colPoint.GetNormal().z < 0.7f)
+                    vecForceA.z *= 0.3f;
+
+                if (GetStatus() == STATUS_PLAYER)
+                    vecOffsetA *= 0.8f;
+
+                if (CWorld::bNoMoreCollisionTorque)
+                    ApplyFrictionForce(-0.3f * vecForceA, vecOffsetA);
+            }
+
+            if (pPhysical->GetIsTypeVehicle() && !pPhysical->GetHasHitWall())
+            {
+                if (colPoint.GetNormal().z > -0.7f)
+                    vecForceB.z *= 0.3f;
+
+                if (pPhysical->GetStatus() == STATUS_PLAYER)
+                    vecOffsetB *= 0.8f;
+
+                if (CWorld::bNoMoreCollisionTorque)
+                    pPhysical->ApplyFrictionForce(-0.3f * vecForceB, vecOffsetB);
+            }
+
+            if (!m_nPhysicalFlags.bInfiniteMass)
+                ApplyForce(vecForceA, vecOffsetA, true);
+
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+            {
+                if (pPhysical->GetIsInSafePosition())
+                {
+                    pPhysical->m_vecMoveSpeed *= -1.0f;
+                    pPhysical->m_vecTurnSpeed *= -1.0f;
+                    pPhysical->ApplySpeed();
+                    pPhysical->m_vecMoveSpeed *= -1.0f;
+                    pPhysical->m_vecTurnSpeed *= -1.0f;
+                    pPhysical->SetIsInSafePosition(false);
+                }
+
+                pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
+            }
+
+            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
+                                        false, false);
+            AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb, 1.0f,
+                                        false, false);
+            return true;
+        }
     }
 
     return false;

@@ -1,16 +1,14 @@
-// Not matching yet: 2 of 3 functions match. _rxEmbeddedPacketBetweenNodes (4 bytes short) differs only in the base
-// register of the cluster-clearing loop: the original's pointer points at the cluster's numAlloced and reaches the
-// other fields with negative offsets, ours at the cluster's start. Tried: index or pointer loops, do-while/for/while
-// shapes, a signed counter, the clearing stores in other orders; (2026-10-31) the cluster as &clusters[n - 1],
-// &clusters[n] - 1, clusters - 1 + n and (&clusters[-1])[n], and n counting from numClusters - 1. Its whole body is
-// one macro in the original (every row is line 212, column 5; the DWARF's blocks hold outputIndex, nodeTo, packet,
-// outputMask and n, no cluster pointer).
 // _rxPacketDestroy matches with its cluster pointer started at clusters[-1] and advanced at the top of the loop body.
 // The DWARF backs a pointer that isn't the loop's induction variable: `cl` has no location in the original (out of
 // line and inlined), while a pointer started at clusters[0] and advanced at the bottom keeps one (it is the IV) and
 // gives the IV at the cluster's start; the original's pointer set-up and increment have no rows of their own (266:5,
 // the `do`, and 270:12, `--n`: instructions loop strength reduction made). The clearing is one macro (every row of the
 // body is line 268, column 9).
+// _rxEmbeddedPacketBetweenNodes: its whole body is one macro in the original (every row is line 212, column 5; the
+// DWARF's blocks hold outputIndex, nodeTo, packet, outputMask and n, no cluster pointer). Its clearing loop's base
+// register (the cluster's numAlloced) comes from LSR's tie-break on the use-list order of `n - 1`
+// (docs/symptoms/lsr-base-register-from-use-list-order.md); the macro's one-word flags/stride clear gets it and is a
+// FAKEMATCH (#1062).
 #include "p2altmdl.h"
 #include "p2heap.h"
 
@@ -23,8 +21,8 @@
             { \
                 RxHeapFree(_rxHeapGlobal, (_cl)->data); \
             } \
-            (_cl)->flags = 0; \
-            (_cl)->stride = 0; \
+            /* FAKEMATCH: flags and stride cleared as one word (#1062) */ \
+            *(RwUInt32 *)&(_cl)->flags = 0; \
             (_cl)->data = NULL; \
             (_cl)->numAlloced = 0; \
             (_cl)->numUsed = 0; \
