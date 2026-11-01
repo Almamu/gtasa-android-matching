@@ -4,7 +4,9 @@
 //     the second one.
 //   SteerAICarWithPhysicsFollowPath_Racing (3416/3420): the five loads after RemoveOnePathNode come before their
 //     stores in the original (an IR experiment doing that gives 0.991); no source shape found.
-//   CreateConvoy (1004/1008): a cbz where the original has cmp #0; beq (a DBG_VALUE between them in the original).
+//   CreateConvoy (1004/1008): a cbz where the original has cmp #0; beq. The DBG_VALUE between them comes from a
+//     dangling dbg.value of pLeader at the top of its block (IR surgery adding one matches); probably the `this` of an
+//     inlined pLeader->GetMoveSpeed() that ADCE drops in ours (see its note).
 // FindMaxSteerAngle (inlined everywhere) has the DWARF's locals (Speed, MaxForSpeed, BaseVal; MIN as a macro: no
 // CMaths::Min is inlined in the original); same bytes either way.
 // FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
@@ -2541,7 +2543,13 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
 // them before it), so they are defaults set there and the middle case doesn't set MinValN; MaxValN never holds MinValN's
 // register, so it is computed in one statement (`MaxValN = MinValN - ...`), not copied first. Left: the original's
 // MaxValN has no constant location in the clamp's then-block (ours has `=1` there), so its clamp block may differ from
-// ours in a way that also stops the merge (unknown)
+// ours in a way that also stops the merge (unknown). How the merge happens (2026-11-01, -debug-only=branch-folder and the
+// MIR after PEI): each clamp's then-block is [s22 = 1.0; s24 = s26 (MinVal1's phi copy); b if.end] and its skipped edge
+// is a split block [s24 = s26; b if.end]; the two then-blocks share a 2-instruction tail (3 with the stripped branch),
+// enough for BranchFolder, and once merged the cmp blocks (vcmpe; vmrs; blt) share successors and merge too. The
+// original's shared `vmov.f64 d12, d13; b` block fits a tail of only the phi copy, i.e. the then-blocks not identical or
+// the clamp's own join kept as a block. IR surgery giving each clamp its own join block (phi of 1.0 and the value, then
+// br to if.end) doesn't do it: codegen's SimplifyCFG turns that two-entry phi into a select and the clamp into vmin.f32
 float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs, float HisSpeedX, float HisSpeedY,
                                                  CVector *pOurFront, CVector *pHisFront)
 {
@@ -9769,14 +9777,21 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
 }
 
 // NONMATCHING: the vehicle type test's cmp r0, #0; beq is a cbz in ours (2 bytes); everything else matches. LLVM 5's
-// constant-island pass only forms cbz when the tCMPi8 is right before the Bcc, so the original had a DBG_VALUE between
-// them (SelectionDAG emits a dbg.value of a cross-block value that nothing else in the block uses after the cmp; seen in
-// DragCarToPoint). Which dbg.value is unknown: DWARF locations and inlined calls are identical to ours. Tried a switch
-// (either case order), if car / else if bike, IR with a dbg.value before the switch or between an icmp and its br.
-// The line table (cmps on 13049, bike call 13050, car call 13052) fits this if / else if..
-// The only DWARF difference: the leader's inlined SetMoveSpeed has `this` in r11 for its range in the original, undef in
-// ours (the CPhysical* bitcast dies in InstCombine); IR surgery restoring it gives the original's DWARF but not the cmp.
-// A constant dbg.value just before the switch lands before the type load, not between the cmp and the branch
+// constant-island pass only forms cbz when the tCMPi8 is right before the Bcc, so the original has a DBG_VALUE between
+// them. How it gets there (found with IR surgery, 2026-11-01): ScheduleDAGSDNodes::EmitSchedule places a block's debug
+// values by IR order, walking them in the order they were created, and stops at the first one whose order is already
+// behind it; that one and every later one go "before the terminator", i.e. between the cmp and the beq. A dbg.value of
+// an argument (pLeader) at the top of the SetPosition.exit block (before SetMoveSpeed's memcpy) dangles until pLeader's
+// first use in the block (the GetStatus load) and is created after the later ones: adding
+// `dbg.value(<any variable>, %pLeader)` there to the -O2 IR matches the function (1008/1008). It must belong to a scope
+// with no code (no DWARF range at the beq in the original), so the natural candidate is the `this` of an inlined
+// `pLeader->GetMoveSpeed()` at line 13043 (`SetMoveSpeed(pLeader->GetMoveSpeed())`). In ours that dbg.value exists
+// (InstCombine salvages it to %pLeader) but ADCE drops it: LICM hoists GetMoveSpeed's only instruction (the GEP) out of
+// the loop and clears its location, so GetMoveSpeed's scope has no live instruction. What kept that scope alive in the
+// original is unknown. Earlier tries: a switch (either case order), if car / else if bike, IR with a dbg.value before
+// the switch or between an icmp and its br, a constant dbg.value before the switch (lands before the type load). The
+// line table (cmps on 13049, bike call 13050, car call 13052) fits this if / else if. Also unexplained: the leader's
+// inlined SetMoveSpeed (13038) has `this` in r11 in the original, undef in ours (SROA deletes the CPhysical* GEP).
 bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
 {
     int32 numVehiclesInConvoy;
