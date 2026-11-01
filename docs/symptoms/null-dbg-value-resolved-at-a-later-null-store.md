@@ -13,3 +13,11 @@ at the next use of the same typed null constant, in reverse post-order. Only the
 use survives, so the local whose `= NULL` comes last before the first use of that null wins. A trailing
 `x = NULL;` after the last use never resolves and leaves no location, so it can't be told apart this way (but see
 mem2reg's quick path, `dead-stores-to-const-locals-reorder-loop-phis.md`).
+
+The use that resolves it can be a compare that folds the null into an immediate (`cmp r6, #0`): within one block
+every null pointer, whatever its type, is the same SelectionDAG constant, so the location is the register some other
+null in the block was materialised in. bameshop's free loops (`while (NULL != stripList.head) { ...;
+stripPtr->strip = NULL; RwFreeListFree(..., stripPtr); }`) give `stripPtr` a last range in the register of the
+`strip = NULL` store, from that store to the loop's end: a `stripPtr = NULL;` at the end of the body, resolved by the
+latch's `NULL != stripList.head` test. The same files' `buildStrip = NULL;` after the inlined strip builder's frees
+resolves in the caller, at a block that only materialises a null `TriStripListEntry *` for a phi.
