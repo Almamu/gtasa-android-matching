@@ -8,28 +8,20 @@
 //   calls (2074, 2161 shared by 2157/2181, 2251 shared by 2146/2247, 2262), ours tail-merges 2262's into another
 //   copy. The rest is register allocation from the prologue on (the original keeps the DotProducts' operands in
 //   s16-s30 and pOtherPed on the stack at sp+0x40, ours in r4/sl).
-// - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) is now the same code (idiff 1.000, the inlined
-//   ComputePedSoundQuietResponse included); only its tail call to ComputePedCollisionWithPlayerResponse differs. The
-//   same goes for ComputeDamageResponse, ComputeVehicleDiedResponse and ComputeVehicleOnFireResponse: only branches
-//   to functions of this draft differ (the assembler resolves them inside its .text).
-// - ComputeVehiclePotentialCollisionResponse: same size, randNum and |fForwardSpeed| get swapped s0/s2 registers
-//   (the original schedules the vabs before the rand's vcvt). Decl order, randNum's initialiser, the four chances'
-//   assignment order and General.h's GetRandomNumberInRange with its DWARF local `num` don't change it. The
-//   original's line table puts the chance if/else-if chain's conditions at columns 12 and 11 (4151, 4157), which no
-//   nesting of ours explains yet.
-// - ComputePersonalityResponseToDamage (84 bytes short: two of its FleeAnyMeans/SmartFleeEntity calls are
-//   tail-merged; no case order fixes it), ComputeKnockOffBikeResponse (4 bytes short: our SimplifyCFG sinks the
-//   drowning branch's InAirAndLand and Die stores into one; the original keeps both. Rebuilt with the early returns
-//   the line table's columns show (g_InterestingEvents.Add and the drowning test at one tab): same code).
-// - ComputeSpecialResponse (8 bytes short): the original keeps the `str r5, [r4, #0x24]` of the four FindPlayerPed
-//   cases (and LeaveCarAndFlee's) apart, each with its own line; ours tail-merges them, and schedules the Run/Sprint
-//   attractors' m_iMoveState store after the vtable's GOT load where the original stores it first.
+// - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) is the same code (idiff 1.000); only its tail call
+//   to ComputePedCollisionWithPlayerResponse differs. ComputeDamageResponse and ComputeVehicleOnFireResponse: only
+//   branches to functions of this draft differ (the assembler resolves them inside its .text).
+// - ComputePersonalityResponseToDamage (84 bytes short): two of its FleeAnyMeans/SmartFleeEntity copies are
+//   tail-merged; the original's copies load the globals in other orders (per-copy DAG schedules), and this/pInflictor
+//   swap sl/sb from the prologue on. No case order fixes it.
+// - same code, other layout: ComputePotentialPedCollideResponse. The original places the avoid case's block first
+//   and tests the gang follower twice (`cmp; beq`, then the GetLeader load predicated `itt ne` inside the pGangLeader
+//   block, 5310). The switch's column (5292:2) puts it at one tab, outside the `if (pOtherPed)` (an early return?);
+//   neither that, bMovingTarget in the condition nor a select for pGangLeader changes the code.
+// - ComputeVehiclePotentialCollisionResponse matches through a FAKEMATCH (FakeRefGet, issue #995).
 // - not emitted: the weak Clone, GetTaskType, Serialize and deleting destructors of
 //   CTaskComplexCarDriveMissionFleeScene, CTaskComplexCarDriveMissionKillPed and
 //   CTaskComplexUseClosestFreeScriptedAttractorRun/Sprint (the original's headers have those virtuals inline).
-// - same code, other layout: ComputePotentialPedCollideResponse (the original places the avoid case's block first
-//   and keeps a separate `beq` for the gang-follower test; no case order matches; this function's columns don't fit
-//   one tab per level).
 // - the SeekEntity template's ControlSubTask/CreateNextSubTask copies (TaskSeekEntity.h's TODOs).
 // - guesses, marked where they are: ComputeChatPartnerResponse's numLoops range, ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
@@ -2651,6 +2643,16 @@ void CEventHandler::ComputeDeadPedResponse(CEvent *pEvent, CTask *pTaskActive, C
     }
 }
 
+// FAKEMATCH: the original's fDiveChance phi comes before the other three chances' (it reaches the loads of
+// ComputeVehiclePotentialCollisionResponse's chance constants last, which decides the s0/s2 allocation of randNum and
+// |fForwardSpeed|): fDiveChance is promoted in a later SROA batch than fCentreWidth/fStepChance/fNoAvoidChance, as
+// when it is passed by reference to an inline function. No such function is known (an inlined call that leaves no
+// instructions leaves no DWARF), so this helper stands in for it (cleanup issue #995).
+static inline float FakeRefGet(const float &f)
+{
+    return f;
+}
+
 void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTask *pTaskActive,
                                                              CTask *pTaskActiveSimplest)
 {
@@ -2769,7 +2771,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
             }
             else
             {
-                if (randNum < fDiveChance)
+                if (randNum < FakeRefGet(fDiveChance))
                 {
                     float fHeading =
                         CGeneral::GetRadianAngleBetweenPoints(pVehicle->GetPosition().x, pVehicle->GetPosition().y,
@@ -3643,7 +3645,32 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent, CTask *pTaskActi
                                                        0.0f, false, false, 0, false);
         }
     }
-    else if (m_pPed->m_nHealth > 0.0f)
+    else if (m_pPed->m_nHealth <= 0.0f)
+    {
+        if (nAnim == ANIM_STD_NUM)
+        {
+            switch (pEventKnockOffBike->m_nDirn)
+            {
+            case 0:
+                nAnim = ANIM_STD_BIKE_FALLBACK;
+                break;
+            case 1:
+                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
+                break;
+            case 2:
+                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
+                break;
+            case 3:
+                nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
+                break;
+            }
+        }
+        m_pTaskEventResponse = new CTaskComplexDie(pEventKnockOffBike->GetWeaponUsed(), ANIM_STD_PED, nAnim, 4.0f, 0.0f,
+                                                   false, false, 0, false);
+        m_pPed->SetIsStanding(false);
+        bAddEventDraggedOutCar = false;
+    }
+    else
     {
         if (pEventKnockOffBike->GetWeaponUsed() != WEAPONTYPE_UNARMED)
         {
@@ -3674,31 +3701,6 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent, CTask *pTaskActi
 
             m_pPed->SetIsStanding(false);
         }
-    }
-    else
-    {
-        if (nAnim == ANIM_STD_NUM)
-        {
-            switch (pEventKnockOffBike->m_nDirn)
-            {
-            case 0:
-                nAnim = ANIM_STD_BIKE_FALLBACK;
-                break;
-            case 1:
-                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
-                break;
-            case 2:
-                nAnim = ANIM_STD_HIGHIMPACT_LEFT;
-                break;
-            case 3:
-                nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
-                break;
-            }
-        }
-        m_pTaskEventResponse = new CTaskComplexDie(pEventKnockOffBike->GetWeaponUsed(), ANIM_STD_PED, nAnim, 4.0f, 0.0f,
-                                                   false, false, 0, false);
-        m_pPed->SetIsStanding(false);
-        bAddEventDraggedOutCar = false;
     }
 
     if (bAddEventDraggedOutCar && pEventKnockOffBike->GetDraggingPed())
@@ -4381,6 +4383,9 @@ void CEventHandler::ComputeSpecialResponse(CEvent *pEvent, CTask *pTaskActive, C
     case CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT:
         m_pTaskEventResponse = new CTaskComplexKillPedOnFoot(FindPlayerPed(-1), -1, 0, 0, 0, true);
         break;
+    case CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL:
+        m_pTaskEventResponse = NULL;
+        break;
     case CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY:
         m_pTaskEventResponse = new CTaskComplexSmartFleeEntity(
             FindPlayerPed(-1), false, CTaskComplexSmartFleeEntity::ms_fSafeDistance,
@@ -4423,9 +4428,6 @@ void CEventHandler::ComputeSpecialResponse(CEvent *pEvent, CTask *pTaskActive, C
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE:
         m_pTaskEventResponse = new CTaskComplexCarDriveMissionFleeScene(NULL);
-        break;
-    case CTaskTypes::TASK_COMPLEX_KILL_CRIMINAL:
-        m_pTaskEventResponse = NULL;
         break;
     }
 }
