@@ -1,21 +1,26 @@
 // Work in progress: every function of the unit is drafted, in the original's source order (DWARF lines), with the
 // unit's data and file-scope tuning values; all but these match (funcdiff; each has a NONMATCHING note in place):
-// - CamControl (13412 vs 13356 bytes, idiff 0.642; its locals and inlined calls now follow the DWARF except five
+// - CamControl (13412 vs 13356 bytes, idiff 0.657; its locals and inlined calls now follow the DWARF except five
 //   folded function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...
-//   MaxPlayerToCameraDist, whose values aren't recoverable; what's left is block layout: the original places the
+//   MaxPlayerToCameraDist, whose values aren't recoverable; it makes the same calls and reads the same globals; what's
+//   left is block layout and register allocation: the original places the
 //   jump-cut/transition code and the function's tail before the FOLLOWPED arm and the car zoom input after the ped
 //   garage code, ours the other way round, which also puts a literal pool mid-function; the block-placement trace shows the first
 //   split at the `&& pTargetEntity->GetIsTypePed()` test of the jump-cut mode list (line 10521/10527): a 50/50
 //   branch whose tie goes to its first successor, the true block, where the original falls through to the else-if
 //   chain; inverting that branch in the IR gives 13376 bytes, idiff 0.671; the source shape that does it isn't
 //   found; in the original that true block (`mov r10, #1` at +0xe34) is one block shared with both mode switches'
-//   edges for PED_DEAD_BABY/ARRESTCAM_ONE/ARRESTCAM_TWO/LIGHTHOUSE, ours sets the flag on each edge, and line 10622's
+//   edges for PED_DEAD_BABY/ARRESTCAM_ONE/ARRESTCAM_TWO/LIGHTHOUSE and the FOLLOWPED arm's two `= true` tails (the
+//   control-flow optimiser's tail merge, which runs before block placement, so placement sees a block with many
+//   predecessors), ours sets the flag in r0 before the mode switch's `tbh`, and line 10622's
 //   `NeedToDoAJumpCutForGameCam = true` is a `moveq r10, #1` there and an `orr` here: making that one IR block alone
-//   changes nothing, likely CodeGenPrepare folding it back), Process_FollowPed_SA (8348 vs 8304, idiff 0.841),
+//   changes nothing, likely CodeGenPrepare folding it back. Also open: bJustNotArrested is spilled here and kept in
+//   r8 there (the frame is 8 bytes bigger)),
 //   Process_FollowCar_SA (same size, idiff 0.90: register allocation from line 4336 on, its Beta load scheduled
 //   earlier; the frame is 0x90 here, 0x88 there: 8 more bytes of spill slots, which shift the vector locals),
-//   CCam::Process (3792 vs 3804, idiff 0.973: the look-left/right chain keeps bLookLeft where the original keeps its
-//   negation, which also places the look-right block first).
+//   CCam::Process (same size, idiff 0.994: a copy and a store scheduled the other way round twice, `add r1, sp, #0x10`
+//   rematerialised before Process_1rstPersonPedOnPC/Process_1stPerson there, and DirectionIsLooking's load after
+//   LookRight scheduled before TheCamera's there).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -311,12 +316,9 @@ static CVector vecPedPosTrend(0.0f, 0.0f, 0.0f);
 
 void CCam::Process()
 {
-    // NONMATCHING: 3792 vs 3804 bytes, idiff 0.973 (the locals' initialisers, the unused FrontX/FrontY and Multiplier
-    // follow the DWARF's location lists): the original keeps !bLookLeft in a register (an eor right after
-    // GetLookLeft, at the ternary's 710:22) and places the look-right block before the look-left one. Writing the
-    // negation as a value (`!(bIgnoreLeftRight || !GetLookLeft(true))`, or a negated ternary) gives the original's size
-    // and idiff 0.992, but the columns (GetLookLeft at 710:72, 27 characters after the ternary's start) fit only the
-    // plain ternary, so the negation must come from elsewhere; not found. What's left after it: `add r1, sp, #0x10`
+    // NONMATCHING: same size (3804 bytes), idiff 0.994 (the locals' initialisers, the unused FrontX/FrontY and
+    // Multiplier follow the DWARF's location lists): what's left is scheduling: the 0.0f copy into s18 before the
+    // fixed-vector's z load, `movs r0, #0` before the SpeedVarDesired constant at line 677, `add r1, sp, #0x10`
     // rematerialised before Process_1rstPersonPedOnPC/Process_1stPerson, and DirectionIsLooking's load scheduled
     // before TheCamera's after the look calls
     gIdleCam.IdleCamGeneralProcess();
@@ -471,8 +473,11 @@ void CCam::Process()
                 CamTargetEntity && (((CVehicle *)CamTargetEntity)->GetVehicleAppearance() == APR_HELI ||
                                     ((CVehicle *)CamTargetEntity)->GetVehicleAppearance() == APR_PLANE);
 
-            bool bLookLeft = bIgnoreLeftRight ? false : GetCurrentCameraPad()->GetLookLeft(true);
-            bool bLookRight = bIgnoreLeftRight ? false : GetCurrentCameraPad()->GetLookRight(true);
+            // an int ternary (FALSE, or a plain 0: the code can't tell) converted to bool: its `!= 0` reaches
+            // InstCombine as an icmp, which inverts the chain's branch and folds into the phi as the original's
+            // `eor r6, r1, #1` (!bLookLeft, look-right block first); `false` keeps bLookLeft and the look-left block first
+            bool bLookLeft = bIgnoreLeftRight ? FALSE : GetCurrentCameraPad()->GetLookLeft(true);
+            bool bLookRight = bIgnoreLeftRight ? FALSE : GetCurrentCameraPad()->GetLookRight(true);
 
             if (GetCurrentCameraPad()->GetLookBehindForCar())
             {
@@ -2489,10 +2494,6 @@ static TweakFloat JETPACK_CAM_ALPHA_EXTRA = -0.34906587f;
 void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                                 float SpeedVarDesired, bool bScriptSetAngles)
 {
-    // NONMATCHING: 8348 vs 8304 bytes, idiff 0.841; the frame is 0x98 against 0xa0 (spills), mostly register
-    // allocation/spills, block layout, the inlined ResetDuckingSystem keeps its pPed null check, and
-    // gForceCamBehindPlayer isn't reloaded at 3478. The idle-cam test at 3902 tests !nType before
-    // WhoIsInControlOfTheCamera where the original tests it after (the columns: the && at 34, the member at 47)
     if (!CamTargetEntity->GetIsTypePed())
         return;
 
@@ -2695,12 +2696,14 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
     float fTargetDiff = 0.0f;
     float fDiffMult = 0.0f;
     float fDiffCap = 0.0f;
-    if (CMaths::Abs(fHeadingBeta - fTargetBeta) < HEADING_TOWARD_PLAYER_BETA_LIMIT || fForceCamBetaMult != 0.0f ||
-        gForceCamBehindPlayer)
+    // gForceCamBehindPlayer before fForceCamBetaMult here and below: the line table's || columns (3478:80/105,
+    // 3482:28) fit that order; the other one tests the two the other way round
+    if (CMaths::Abs(fHeadingBeta - fTargetBeta) < HEADING_TOWARD_PLAYER_BETA_LIMIT || gForceCamBehindPlayer ||
+        fForceCamBetaMult != 0.0f)
     {
         fDiffMult = PEDCAM_SET[nType].fDiffBetaSwing * CTimer::GetTimeStep();
         fDiffCap = CTimer::GetTimeStep() * PEDCAM_SET[nType].fDiffBetaSwingCap;
-        if (fForceCamBetaMult != 0.0f || gForceCamBehindPlayer)
+        if (gForceCamBehindPlayer || fForceCamBetaMult != 0.0f)
         {
             static float FORCE_CAM_SPEED_MULT = 0.5f;
             fDiffMult = MIN(fDiffMult * FORCE_CAM_SPEED_MULT, 1.0f);
@@ -2809,8 +2812,8 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
             StickBetaOffset = -pPad->GetPedWalkLeftRight();
     }
 
-    if ((StickBetaOffset != 0.0f || StickAlphaOffset != 0.0f) && !pPad->GetPedWalkLeftRight() &&
-        !pPad->GetPedWalkUpDown())
+    // both offsets tested as bools, alpha first: each load and compare carries its variable's column (3606:7, 3606:27)
+    if ((StickAlphaOffset || StickBetaOffset) && !pPad->GetPedWalkLeftRight() && !pPad->GetPedWalkUpDown())
     {
         CPed *pPlayerPed = FindPlayerPed(0);
         CVector playerForward = pPlayerPed->GetMatrix().GetForward();
@@ -2824,10 +2827,10 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
         }
     }
 
-    StickBetaOffset = StickBetaOffset * (AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickBetaOffset)) *
+    // the right-hand sides start with the sensitivity (its load at 3619:21, the two multiplies at :42 and :65)
+    StickBetaOffset = AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickBetaOffset) * StickBetaOffset *
                       (FOV / 80.0f * 0.0714285746f);
-    StickAlphaOffset = StickAlphaOffset *
-                       (AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickAlphaOffset)) *
+    StickAlphaOffset = AIMWEAPON_STICK_SENS * AIMWEAPON_STICK_SENS * CMaths::Abs(StickAlphaOffset) * StickAlphaOffset *
                        (FOV / 80.0f * 0.042857144f);
 
     if (pIntelligence->GetTaskClimb())
@@ -3065,7 +3068,9 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
     GetVectorsReadyForRW();
 
     bool bProcessedIdleCam = false;
-    if (TheCamera.WhoIsInControlOfTheCamera != 1 && !nType && pPed->GetIsStanding() &&
+    // the nType test comes first (WhoIsInControlOfTheCamera at 3902:47, after a 28-character first operand whose
+    // spelling is unknown: `!nType` is equivalent)
+    if (!nType && TheCamera.WhoIsInControlOfTheCamera != 1 && pPed->GetIsStanding() &&
         !CGameLogic::IsCoopGameGoingOn() && !TheCamera.m_bFOVScript && !TheCamera.m_bVectorMoveScript &&
         !TheCamera.m_bVectorTrackScript)
     {
@@ -7053,7 +7058,7 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
 
 extern bool gbModelViewer;
 
-// NONMATCHING: 13276 bytes vs 13356; ~49% of the instructions align (idiff), block layout and register allocation differ
+// NONMATCHING: 13412 bytes vs 13356, idiff 0.657: block layout and register allocation differ (the file's first comment)
 void CCamera::CamControl()
 {
     static Int16 ReqMode;
@@ -8026,7 +8031,10 @@ void CCamera::CamControl()
     LastPedState = PlayerPed->GetPedState();
     if (bJustArrested)
     {
-        ReqMode = ThePickedArrestMode = CCam::MODE_ARRESTCAM_ONE;
+        // two statements (ResetStatics is at 10190, two lines after ReqMode's store at 10188): ReqMode's store comes
+        // first in the IR, and the original stores the shrunk ThePickedArrestMode flag before it
+        ReqMode = CCam::MODE_ARRESTCAM_ONE;
+        ThePickedArrestMode = CCam::MODE_ARRESTCAM_ONE;
         Cams[ActiveCam].ResetStatics = true;
     }
     else if (PlayerPed->GetPedState() == PED_ARRESTED)
@@ -8034,7 +8042,9 @@ void CCamera::CamControl()
         ReqMode = ThePickedArrestMode;
     }
 
-    if (PlayerPed->GetPedState() == PED_DEAD)
+    // read through CWorld::Players again, not PlayerPed: the original reloads the pointer after the arrest stores, and
+    // PlayerPed's DWARF location ends at its first GetPedState
+    if (CWorld::Players[CWorld::PlayerInFocus].pPed->GetPedState() == PED_DEAD)
     {
         m_bObbeCinematicCarCamOn = false;
         if (Cams[ActiveCam].Mode == CCam::MODE_PED_DEAD_BABY)
@@ -8208,9 +8218,15 @@ void CCamera::CamControl()
         }
         else if (ReqMode == CCam::MODE_CAM_ON_A_STRING || ReqMode == CCam::MODE_BEHINDBOAT)
         {
-            if (Cams[ActiveCam].Mode == CCam::MODE_TOPDOWN || Cams[ActiveCam].Mode == CCam::MODE_TOP_DOWN_PED ||
-                Cams[ActiveCam].Mode == CCam::MODE_1STPERSON)
+            // a switch: its compares sit at 10445:4 (the statement) with the mode at :12, and its load is an ldrsh
+            switch (Cams[ActiveCam].Mode)
+            {
+            case CCam::MODE_TOPDOWN:
+            case CCam::MODE_TOP_DOWN_PED:
+            case CCam::MODE_1STPERSON:
                 NeedToDoAJumpCutForGameCam = true;
+                break;
+            }
         }
         else if (ReqMode == CCam::MODE_FIXED)
         {
@@ -8222,8 +8238,13 @@ void CCamera::CamControl()
              ReqMode == CCam::MODE_AIMWEAPON_ATTACHED) &&
             pTargetEntity && pTargetEntity->GetIsTypePed())
         {
-            bool bIsUsingJetPack = ((CPed *)pTargetEntity)->GetPedIntelligence()->GetTaskJetPack() != NULL;
-            if (ReqMode == CCam::MODE_AIMWEAPON && (bIsUsingJetPack || Cams[ActiveCam].Mode == CCam::MODE_FOLLOWPED))
+            // the DWARF has bIsUsingJetPack as const 0 throughout (its `= true` block folded into a select), the call is
+            // at 10466:88 (after `if (pTargetEntity->GetIsTypePed() && `), and the original goes on only without a
+            // jetpack and in FOLLOWPED
+            bool bIsUsingJetPack = false;
+            if (pTargetEntity->GetIsTypePed() && ((CPed *)pTargetEntity)->GetPedIntelligence()->GetTaskJetPack())
+                bIsUsingJetPack = true;
+            if (ReqMode == CCam::MODE_AIMWEAPON && Cams[ActiveCam].Mode == CCam::MODE_FOLLOWPED && !bIsUsingJetPack)
             {
                 float fTargetBeta;
                 if (CHID::GetInputType() == 2)
@@ -8278,12 +8299,15 @@ void CCamera::CamControl()
         else if (ReqMode == CCam::MODE_FOLLOWPED)
         {
             bool JumpCutForSyphons = false;
-            if (Cams[ActiveCam].Mode == CCam::MODE_AIMWEAPON && ((CPed *)pTargetEntity)->CanWeRunAndFireWithWeapon() &&
-                !((CPed *)pTargetEntity)->m_nPedFlags.bIsDucking)
+            if (Cams[ActiveCam].Mode == CCam::MODE_AIMWEAPON)
             {
-                float fPedHeading;
-                if (CHID::GetInputType() == 2)
-                    m_bJustCameOutOfGarage = true;
+                if (((CPed *)pTargetEntity)->CanWeRunAndFireWithWeapon() &&
+                    !((CPed *)pTargetEntity)->m_nPedFlags.bIsDucking)
+                {
+                    float fPedHeading;
+                    if (CHID::GetInputType() == 2)
+                        m_bJustCameOutOfGarage = true;
+                }
             }
             if (Cams[ActiveCam].Mode == CCam::MODE_TOPDOWN || Cams[ActiveCam].Mode == CCam::MODE_SNIPER ||
                 Cams[ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER || Cams[ActiveCam].Mode == CCam::MODE_1STPERSON ||
