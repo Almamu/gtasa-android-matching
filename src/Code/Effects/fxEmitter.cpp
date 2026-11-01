@@ -270,6 +270,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
         return;
     }
 
+    RwImVertexIndex axisVertexIndices[4];
     RwV3d prtUp, prtRight, prtAt;
     RwRaster *pRaster = RwTextureGetRaster(m_texturePtr);
     RwRaster *pNewRaster = NULL;
@@ -628,6 +629,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
         return;
     }
 
+    RwImVertexIndex axisVertexIndices[4];
     RwV3d prtUp, prtRight, prtAt;
     RwRaster *pRaster = RwTextureGetRaster(m_texturePtr);
     RwRaster *pNewRaster = NULL;
