@@ -1,35 +1,32 @@
-// Work in progress: 50 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
-// - LoadScene: the original's size; two moves swapped after the path header's sscanf (`movs r0, #0` for pathNode
-//   and `mov.w r8, #7` for status). Swapping the loop latch's two phis (pathNode, status) in the optimised IR
-//   matches the whole function, and SROA's mem2reg already gives that order: tools/m2rorder.py finds no small change
-//   to the alloca population that puts status's phi first (it needs four more non-quick-path allocas declared before
-//   status). ReloadPaths has the same pair the other way round in both its preheader and latch copies.
+// Work in progress: 52 of the unit's 55 functions match, and all of them are drafted. Left (all the original's size):
+// - LoadScene: two moves swapped after the path header's sscanf (`movs r0, #0` for pathNode and `mov.w r8, #7` for
+//   status). Swapping the loop latch's two phis (pathNode, status) in the optimised IR matches the whole function,
+//   and SROA's mem2reg already gives that order: tools/m2rorder.py finds no small change to the alloca population
+//   that puts status's phi first (it needs about four more non-quick-path allocas declared before status, since
+//   pFilename and pLine chain-pull status forward at the first quick-path removal). Untested leads: the LOADING_IGNORE
+//   exit (the jump table sends case 1 straight to CloseFile; written as a `goto`, unconfirmed), and the while's
+//   LoadLine call sitting at column 18 (ReloadPaths' and LoadObjectTypes' at 17: one more character before it).
 //   The source shape is from the line table: the keyword tests are `if(` for "inst" (2266) and an `else if(` chain
 //   from "mult" on (2269...), at three tabs inside `if(status == LOADING_NOTHING)`; the "end" test and a
-//   `switch(status)` (2318:5) sit in its `else` (the independent "inst" `if` is what removes ours' `and #0xf` on the
-//   switch condition and splits the keyword tests into the original's two jump tables). LOADING_IGNORE leaves the
-//   loop (the jump table sends it to CloseFile): written as a `goto` (unconfirmed; no flag local in the DWARF). The
-//   empty-line test's instructions are all at 2256:6, so it is probably a macro (cosmetic).
-// - CObjectData::Initialise: the original's size. The search loop's pointer is based at entry + 0x28 where ours
-//   uses entry + 0x50, and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the original. The
-//   pointer base is Loop Strength Reduction's choice: its trace (-debug-only=loop-reduce) finds 25 uses, calls the
-//   search space too complex and narrows it, keeping {ms_aObjectInfo + 80,+,80} (offsets 0, then -76..-4 after
-//   the increment); the original's base 40 bytes lower (offsets +40, then -36..+36) has smaller immediates, so
-//   its narrowing kept another register: its uses or their order differ somewhere (the increment is at 3574:32).
-// - CStreaming::Init2 (under DRAFT_STREAMING_INIT2, see there): 4 bytes over. The original's SetFlag(2) in the
-//   model-info loop is a plain store of 2 (`strb r8, [r6, #-10]` right after the AsAtomicModelInfoPtr virtual
-//   call, the whole of the inlined SetFlag's range; streaming.h:160:36 like every other copy, which do load and
-//   OR), where ours loads and ORs the flags. Nothing in the DWARF explains a known-zero flags byte there.
-// - LoadObjectTypes and ReloadPaths: the original's size; the "end" test compares pLine[0] and pLine[1] in one
-//   it-block and pLine[2] after it, where ours does pLine[0] alone and then the other two (ReloadPaths's
-//   registers also differ). strncmp and the for loop changed nothing; the while loop is needed for the size. The
-//   columns give `*pLine == 'e' && *(pLine+1) == 'n' && *(pLine+2) == 'd'` at three tabs. The if-converter trace
-//   (-debug-only=ifcvt) shows ours converting the second and third terms' blocks (Triangle false, head = the
-//   pLine[1] block) where the original converts the first two. ReloadPaths also misses the '\0'/'#' test's
-//   if-conversion (cmp; it ne; cmpne): before ifcvt, ours has two copy blocks (mov r5, r9 for pathNode's phi), one
-//   per critical edge, where the original's two branches reach one. In LoadObjectTypes the case bodies' calls sit
-//   at column 14 (five tabs plus eight characters), so something precedes each call (not `index = `: the DWARF
-//   has index as const -1); `int32 pathNode = -1, pathId;` fixes ReloadPaths's preheader copies but not the rest.
+//   `switch(status)` (2318:5) sit in its `else`; case INSTANCES is `pEntity = LoadObjectInstance(pLine);` (2321:16)
+//   and `gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;` (2323:43).
+// - ReloadPaths: the "end" test's third compare is placed after the loop's top (ours) instead of before the latch,
+//   the '\0'/'#' test isn't if-converted (cbz), and the latch copies differ. No order of the header or latch phis
+//   matches (IR surgery, all 36), so the CFG itself differs. The DWARF's listing (lineNum, status, currentMlo,
+//   pathNode, ...) and its constants (lineNum and currentMlo 0) say `int32 lineNum = 0;`, `int32 currentMlo = 0;`,
+//   `int32 pathNode = -1, pathId;`, but those initialisers alone make it 4 bytes longer (registers r5/r9 swap), and
+//   with a dead `lineNum++` in the loop 4 bytes shorter (the header copies then match): something else dead in the
+//   loop is missing, as LoadObjectTypes' index tracking was (lines 882-886, five lines between the `continue` and
+//   `if(status == LOADING_NOTHING)`, have no code; LoadObjectTypes has the same gap). The `switch(status)` with one
+//   case is from the columns (905:5, the case body at five tabs).
+// - CObjectData::Initialise: the search loop's pointer is based at entry + 0x28 where ours uses entry + 0x50
+//   (Loop Strength Reduction's choice: its trace, -debug-only=loop-reduce, finds 25 uses, narrows the search space and
+//   keeps {ms_aObjectInfo + 80,+,80}), and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the
+//   original. Line-table facts not yet used: `loop++` is its own statement (3605:11, written as `else loop++;`), the
+//   loop's entry test and pointer increment are at 3574:32, SetDynamicIndex(loop) at 3601 (so line 3600 holds
+//   something before it), SetDynamicIndex(nObjectIndex) at 3611 (3610 before it). The DWARF has bFound as a
+//   constant 1 (ours has no location): its `false` never reaches the DWARF, so the found/not-found logic may be
+//   shaped differently (`if (loop == nObjectIndex)` after the loop instead of `!bFound` costs 32 bytes).
 #include "FileLoader.h"
 #include "Debug.h"
 #include "fileMgr.h"
@@ -377,13 +374,13 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
     };
 
     char *pLine;
-    int32 lineNum;
+    int32 lineNum = 0;
     IDELoadingStatus status = LOADING_NOTHING;
-    int32 currentMlo;
-    int32 pathId, pathNode = -1;
+    int32 currentMlo = 0;
+    int32 pathNode = -1, pathId;
     int32 pathType;
-    int32 maxIndex;
-    int32 minIndex;
+    int32 maxIndex = -1;
+    int32 minIndex = 0x7ffffff;
     int32 index;
 
     u_native id = CFileMgr::OpenFile(pFilename, "rb");
@@ -425,28 +422,33 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
         }
         else
         {
+            // index, minIndex and maxIndex: the DWARF has them as constants (-1, 0x7ffffff, -1, index's first
+            // value late in the loop), and the model loaders' calls sit after `index = ` (column 14). The
+            // tracking is dead code (nothing reads maxIndex or minIndex), so its exact shape is a reconstruction;
+            // without it the "end" test isn't if-converted as in the original.
+            index = -1;
             switch (status)
             {
             case LOADING_OBJECTS:
-                LoadObject(pLine);
+                index = LoadObject(pLine);
                 break;
             case LOADING_TIMEOBJS:
-                LoadTimeObject(pLine);
+                index = LoadTimeObject(pLine);
                 break;
             case LOADING_WEAPONS:
-                LoadWeaponObject(pLine);
+                index = LoadWeaponObject(pLine);
                 break;
             case LOADING_CLUMP:
-                LoadClumpObject(pLine);
+                index = LoadClumpObject(pLine);
                 break;
             case LOADING_ANIMATED_CLUMP:
-                LoadAnimatedClumpObject(pLine);
+                index = LoadAnimatedClumpObject(pLine);
                 break;
             case LOADING_VEHICLES:
-                LoadVehicleObject(pLine);
+                index = LoadVehicleObject(pLine);
                 break;
             case LOADING_PEDS:
-                LoadPedObject(pLine);
+                index = LoadPedObject(pLine);
                 break;
             case LOADING_PATHS:
                 if (pathNode == -1)
@@ -474,6 +476,10 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
                 LoadTXDParent(pLine);
                 break;
             }
+            if (index > maxIndex)
+                maxIndex = index;
+            if (index < minIndex)
+                minIndex = index;
         }
     }
 
@@ -514,28 +520,36 @@ void CFileLoader::ReloadPaths(const char *pFilename)
                 ThePaths.AllocatePathFindInfoMem();
             }
         }
-        else if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'd')
+        else
         {
-            status = LOADING_NOTHING;
-        }
-        else if (status == LOADING_PATHS)
-        {
-            if (pathNode == -1)
+            if (*pLine == 'e' && *(pLine + 1) == 'n' && *(pLine + 2) == 'd')
             {
-                pathId = LoadPathHeader(pLine, pathType);
-                pathNode = 0;
+                status = LOADING_NOTHING;
             }
             else
             {
-                if (pathType == 0)
-                    LoadPedPathNode(pLine, pathId, pathNode);
-                else if (pathType == 1)
-                    LoadCarPathNode(pLine, pathId, pathNode, false);
-                else if (pathType == 2)
-                    LoadCarPathNode(pLine, pathId, pathNode, true);
-                pathNode++;
-                if (pathNode == 12)
-                    pathNode = -1;
+                switch (status)
+                {
+                case LOADING_PATHS:
+                    if (pathNode == -1)
+                    {
+                        pathId = LoadPathHeader(pLine, pathType);
+                        pathNode = 0;
+                    }
+                    else
+                    {
+                        if (pathType == 0)
+                            LoadPedPathNode(pLine, pathId, pathNode);
+                        else if (pathType == 1)
+                            LoadCarPathNode(pLine, pathId, pathNode, false);
+                        else if (pathType == 2)
+                            LoadCarPathNode(pLine, pathId, pathNode, true);
+                        pathNode++;
+                        if (pathNode == 12)
+                            pathNode = -1;
+                    }
+                    break;
+                }
             }
         }
     }
@@ -1987,6 +2001,10 @@ static void AddBuildingInstancesToWorld(uint32 extra)
     for (i = 0; i < gNumLoadedBuildings; i++)
     {
         pEntity = gpLoadedBuildings[i];
+        {
+            // the DWARF has pModel (line 3418) in a block of its own here, with no code left
+            CBaseModelInfo *pModel = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+        }
         CWorld::Add(pEntity);
     }
 }
@@ -2180,9 +2198,8 @@ void CStreaming::Init()
     Init2();
 }
 
-// Not compiled yet: with Init2 defined here, the assembler resolves CStreaming::Init's tail branch to it, and
-// that only matches once the functions between them are laid out as in the original.
-#ifdef DRAFT_STREAMING_INIT2
+// With Init2 defined here, the assembler resolves CStreaming::Init's tail branch to it: Init only matches while
+// every function between them has the original's size.
 void CStreaming::Init2()
 {
     int32 i;
@@ -2243,6 +2260,9 @@ void CStreaming::Init2()
         if (pModelInfo && pModelInfo->GetRwObject())
         {
             CAtomicModelInfo *pAtomicModelInfo = pModelInfo->AsAtomicModelInfoPtr();
+            // The original stores a plain 2: its SetFlag ORs into a known zero. Line 4178, between the virtual call
+            // (4177) and SetFlag (4179), left no code (a dead store).
+            ms_aInfoForModel[i].ClearFlags();
             ms_aInfoForModel[i].SetFlag(2);
             ms_aInfoForModel[i].SetStatus(STREAMING_LOADED);
             if (pAtomicModelInfo)
@@ -2299,7 +2319,6 @@ void CStreaming::Init2()
 
     ms_bIsInitialised = true;
 }
-#endif
 
 void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
 {
@@ -2557,7 +2576,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
             else
             {
                 bFound = false;
-                for (loop = 0; loop < nObjectIndex; loop++)
+                for (loop = 0; loop < nObjectIndex;)
                 {
                     if (info.m_fMass == ms_aObjectInfo[loop].m_fMass &&
                         info.m_fTurnMass == ms_aObjectInfo[loop].m_fTurnMass &&
@@ -2587,6 +2606,8 @@ void CObjectData::Initialise(char *pFilename, bool bReload)
                         bFound = true;
                         break;
                     }
+                    else
+                        loop++;  // its own statement (line 3605, six tabs)
                 }
 
                 if (!bFound)
