@@ -12,24 +12,22 @@
 //   default (881), RUN (884), NONE (886) in that order
 //   (The lock-on target's type test is now the original's if/else-if chain from `GetIsTypePed()` (line 774, the
 //   DWARF's inlined call) instead of a switch: no byte change.)
-// - SetRealMoveAnim (2704 vs 2640 bytes): the first draft; `this` lives in sb in the original (spilled here) and the
-//   branch layout differs from the pRunStop part on. tools/dwcmp.py lists the leads: the original has no inlined
-//   GetPadFromPlayer at ~1370/1377 (one pad pointer reused), no CTimer::SetTimeScale (the scale is written
-//   directly, 1642-1657), SetBlendDelta at 1598 before 1599 (swapped here) and two more at 1622/1623, and
-//   SetFlag at 1347 / GetMoveState at 1512 in other places than here
-// - ProcessWeaponSwitch (1272 vs 1352): the camera-mode tests are now || / && chains (the original loads the mode
-//   ldrh, which a switch can't give), but the jump tables are tbh in the original (their targets are far: the
-//   out-of-ammo part, line 1930, is laid out last there, early here); the 1795 flag tests are merged into one tst
-//   here (the columns put bit 11 and m_bDontAllowWeaponChange on one column, 117)
-// - HandleTapToTarget (2300 vs 2288): register pressure in the ped loop: the original keeps 0.66 in a register and
-//   rematerialises 1.0 (vmov #1.0 at the vmin pair), keeps -this in r5; here 1.0 is hoisted and -this spilled. The
-//   DWARF nests the ped loop's locals one block per test (pPed; FireType/vecPedToPlayer/fDistancePedToPlayer;
-//   vecPedHead..vecScreenCoorsFeet; fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as
-//   `if (...) {` instead of `continue` changed nothing (tried)
-//   The three to-player vectors are now written per component (the DWARF has no inlined operator- there, only two
-//   GetPosition copies): no byte change. In the original's loop 0.35, 0.65 and 0.66 are hoisted and 1.0 is
-//   rematerialised (`vmov s6, #1.0; vmov.f64 d5, d3` before the vmin pair); here 1.0 is hoisted and 0.66 isn't
-//   (MachineLICM; unconfirmed why). The columns put line 3189's `-` at 36, seven tabs deep.
+// - SetRealMoveAnim (2524 vs 2640 bytes): the statements now follow the DWARF's inlined calls and the line table
+//   (dwcmp lists no difference but 1622/1623, below). Left: register allocation and block placement. The original
+//   keeps pStartWalk in r10 and spills pSprint (sp+0x2c); here the reverse. The original lays the else-if chain's
+//   blocks (1341, 1433, 1382...) before the adrenaline tail (1640); here the tail follows the first branch (1329).
+//   1622/1623: the original keeps each branch's SetBlendDelta stores and tail-merges the SetMoveState calls with
+//   1565/1567's; here the `< 1` and `< 2` branches' stores and calls merge (the `movs r1, #imm` is scheduled above the
+//   stores). Lines 1325-1334 are one tab deeper than the if at 1325 (SetMoveState at column 4, the inner if at 7):
+//   some enclosing block that left no code; unconfirmed what
+// - HandleTapToTarget (2296 vs 2288): register allocation in the ped loop only (the object and vehicle loops align).
+//   The greedy allocator (-debug-only=regalloc) evicts 0.66 (weight 5.5e-5, rematerialised at the compare) for the
+//   {1.0, undef} D register the two vmin share (7.3e-5); the original rematerialises 1.0 instead
+//   (`vmov s6, #1.0; vmov.f64 d5, d3`) and keeps 0.66 and -this (r5). The DWARF nests the ped loop's locals one
+//   block per test (pPed; FireType/vecPedToPlayer/fDistancePedToPlayer; vecPedHead..vecScreenCoorsFeet;
+//   fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as `if (...) {` instead of `continue`
+//   changed nothing (tried). The columns put 2 more characters between `-` and `/` in lines 3189 and 3190 than here
+//   (`1.0f - CMaths::Min(x / k, 1.0f)`); unconfirmed what
 // - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
 //   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
 //   original's)
@@ -754,15 +752,15 @@ void CPlayerPed::SetRealMoveAnim()
     {
         if (pRunStop1)
         {
+            pRunStop1->SetFlag(ASSOC_DELETEFADEDOUT);
             pRunStop1->SetBlendAmount(1.0f);
             pRunStop1->SetBlendDelta(-8.0f);
-            pRunStop1->SetFlag(ASSOC_DELETEFADEDOUT);
         }
         else
         {
+            pRunStop2->SetFlag(ASSOC_DELETEFADEDOUT);
             pRunStop2->SetBlendAmount(1.0f);
             pRunStop2->SetBlendDelta(-8.0f);
-            pRunStop2->SetFlag(ASSOC_DELETEFADEDOUT);
         }
         RestoreHeadingRate();
 
@@ -771,11 +769,10 @@ void CPlayerPed::SetRealMoveAnim()
         pIdle->SetBlendAmount(0.0f);
         pIdle->SetBlendDelta(8.0f);
     }
-    else if (pSprint == NULL && GetPlayerData()->m_moveBlendRatio == 0.0f)
+    else if (GetPlayerData()->m_moveBlendRatio == 0.0f && pSprint == NULL)
     {
-        if (GetPadFromPlayer()->GetForceCameraBehindPlayer() == true ||
-            (GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL) != 0.0f &&
-             TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FOLLOWPED))
+        if (GetPadFromPlayer()->GetForceCameraBehindPlayer() && GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL) &&
+            TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FOLLOWPED)
         {
             const float PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT = 1.0f / 128.0f;
             if (GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL) < 0.0f)
@@ -783,7 +780,7 @@ void CPlayerPed::SetRealMoveAnim()
                 if (pLeft == NULL || pLeft->GetBlendDelta() < 0.0f ||
                     (pLeft->GetBlendDelta() <= 0.0f && pLeft->GetBlendAmount() < 1.0f))
                     pLeft = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_L, 16.0f);
-                pLeft->SetSpeed(ABS(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
+                pLeft->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
                                 PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT);
             }
             else
@@ -791,7 +788,7 @@ void CPlayerPed::SetRealMoveAnim()
                 if (pRight == NULL || pRight->GetBlendDelta() < 0.0f ||
                     (pRight->GetBlendDelta() <= 0.0f && pRight->GetBlendAmount() < 1.0f))
                     pRight = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_R, 16.0f);
-                pRight->SetSpeed(ABS(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
+                pRight->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
                                  PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT);
             }
 
@@ -819,8 +816,8 @@ void CPlayerPed::SetRealMoveAnim()
         }
         else if (pIdleTired && pIdleTired->GetBlendAmount() > 0.0f && pIdleTired->GetBlendDelta() >= 0.0f)
         {
-            pIdleTired->SetBlendDelta(-2.0f);
             pIdleTired->ClearFlag(ASSOC_RUNNING);
+            pIdleTired->SetBlendDelta(-2.0f);
         }
 
         SetMoveState(PEDMOVE_STILL);
@@ -829,14 +826,14 @@ void CPlayerPed::SetRealMoveAnim()
     {
         if (pIdle)
         {
-            if (pStartWalk)
+            if (!pStartWalk)
             {
-                pStartWalk->SetBlendAmount(1.0f);
-                pStartWalk->SetBlendDelta(0.0f);
+                pStartWalk = CAnimManager::AddAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_STARTWALK);
             }
             else
             {
-                pStartWalk = CAnimManager::AddAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_STARTWALK);
+                pStartWalk->SetBlendAmount(1.0f);
+                pStartWalk->SetBlendDelta(0.0f);
             }
             if (pWalk)
                 pWalk->SetCurrentTime(0.0f);
@@ -879,21 +876,18 @@ void CPlayerPed::SetRealMoveAnim()
             pRun->SetBlendAmount(0.0f);
         }
 
-        if (pStartWalk)
+        if (pStartWalk && (!pStartWalk->IsFlagSet(ASSOC_RUNNING) ||
+                           pStartWalk->GetCurrentTime() + pStartWalk->GetTimeStep() >= pStartWalk->GetTotalTime()))
         {
-            if (pStartWalk->IsFlagSet(ASSOC_RUNNING) &&
-                pStartWalk->GetCurrentTime() + pStartWalk->GetTimeStep() < pStartWalk->GetTotalTime())
-            {
-                if (GetMoveState() == PEDMOVE_SPRINT)
-                    SetMoveState(PEDMOVE_STILL);
-            }
-            else
-            {
-                delete pStartWalk;
-                pWalk->SetFlag(ASSOC_RUNNING);
-                pRun->SetFlag(ASSOC_RUNNING);
-                pStartWalk = NULL;
-            }
+            delete pStartWalk;
+            pWalk->SetFlag(ASSOC_RUNNING);
+            pRun->SetFlag(ASSOC_RUNNING);
+            pStartWalk = NULL;
+        }
+
+        if (pStartWalk && GetMoveState() == PEDMOVE_SPRINT)
+        {
+            SetMoveState(PEDMOVE_STILL);
         }
 
         if (pSprint && (GetMoveState() != PEDMOVE_SPRINT || GetPlayerData()->m_moveBlendRatio < 0.4f))
@@ -903,7 +897,7 @@ void CPlayerPed::SetRealMoveAnim()
                 pSprint->SetBlendDelta(-1000.0f);
                 pSprint->SetFlag(ASSOC_DELETEFADEDOUT);
             }
-            else if (pSprint->GetBlendAmount() < 0.8f && pSprint->GetBlendDelta() < 0.0f)
+            else if (pSprint->GetBlendDelta() < 0.0f && pSprint->GetBlendAmount() < 0.8f)
             {
                 if (GetPlayerData()->m_moveBlendRatio < 1.0f)
                 {
@@ -926,8 +920,8 @@ void CPlayerPed::SetRealMoveAnim()
                     pRunStop2->SetDeleteCallback(RestoreHeadingRateCB, this);
                 }
                 SetHeadingRate(0.0f);
-                pSprint->SetBlendDelta(-1000.0f);
                 pSprint->SetFlag(ASSOC_DELETEFADEDOUT);
+                pSprint->SetBlendDelta(-1000.0f);
                 pWalk->ClearFlag(ASSOC_RUNNING);
                 pRun->ClearFlag(ASSOC_RUNNING);
                 pWalk->SetBlendAmount(0.0f);
@@ -937,8 +931,8 @@ void CPlayerPed::SetRealMoveAnim()
             }
             else if (pSprint->GetBlendDelta() >= 0.0f)
             {
-                pSprint->SetBlendDelta(-1.0f);
                 pSprint->SetFlag(ASSOC_DELETEFADEDOUT);
+                pSprint->SetBlendDelta(-1.0f);
                 pRun->SetBlendDelta(1.0f);
             }
 
@@ -956,30 +950,33 @@ void CPlayerPed::SetRealMoveAnim()
         }
         else if (GetMoveState() == PEDMOVE_SPRINT)
         {
-            if (pSprint)
+            if (!pSprint)
             {
-                if (pSprint->GetBlendDelta() < 0.0f)
+                if (pRun->GetBlendAmount() < 1.0f)
                 {
-                    pSprint->SetBlendDelta(2.0f);
-                    pRun->SetBlendDelta(-2.0f);
+                    if (pWalk->GetBlendAmount() == 0.0f && pRun->GetBlendAmount() == 0.0f)
+                        pWalk->SetBlendAmount(1.0f);
+
+                    if (pRun->GetBlendDelta() <= 0.0f)
+                        pRun =
+                            CAnimManager::BlendAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_RUN, 4.0f);
+
+                    GetPlayerData()->m_moveBlendRatio = 1.0f + pRun->GetBlendDelta();
                 }
+                else
+                {
+                    pSprint =
+                        CAnimManager::BlendAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_RUNFAST, 2.0f);
+                }
+            }
+            else if (pSprint->GetBlendDelta() < 0.0f)
+            {
+                pSprint->SetBlendDelta(2.0f);
+                pRun->SetBlendDelta(-2.0f);
+            }
+
+            if (pSprint)
                 CStats::UpdateStatsWhenSprinting();
-            }
-            else if (pRun->GetBlendAmount() < 1.0f)
-            {
-                if (pRun->GetBlendAmount() == 0.0f && pWalk->GetBlendAmount() == 0.0f)
-                    pWalk->SetBlendAmount(1.0f);
-                if (pRun->GetBlendDelta() <= 0.0f)
-                    pRun = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_RUN, 4.0f);
-                GetPlayerData()->m_moveBlendRatio = pRun->GetBlendDelta() + 1.0f;
-            }
-            else
-            {
-                pSprint =
-                    CAnimManager::BlendAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_RUNFAST, 2.0f);
-                if (pSprint)
-                    CStats::UpdateStatsWhenSprinting();
-            }
         }
         else if (GetPlayerData()->m_moveBlendRatio < 1.0f)
         {
@@ -1013,7 +1010,7 @@ void CPlayerPed::SetRealMoveAnim()
         if (CTimer::GetTimeInMilliseconds() > GetPlayerData()->m_AdrenalineEndTime && !CCheat::IsCheatActive(0x4f))
         {
             GetPlayerData()->m_bAdrenaline = false;
-            CTimer::SetTimeScale(1.0f);
+            CTimer::ms_fTimeScale = 1.0f;
             if (pStartWalk)
                 pStartWalk->SetSpeed(1.0f);
             if (pWalk)
@@ -1025,7 +1022,7 @@ void CPlayerPed::SetRealMoveAnim()
         }
         else
         {
-            CTimer::SetTimeScale(1.0f / 3.0f);
+            CTimer::ms_fTimeScale = 1.0f / 3.0f;
             if (pStartWalk)
                 pStartWalk->SetSpeed(2.0f);
             if (pWalk)
@@ -1081,7 +1078,7 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
     if (!CDarkel::FrenzyOnGoing() && m_pAttachToEntity == NULL)
     {
         if (GetWeaponLockOnTarget() == NULL && !GetPlayerData()->m_bFreeAiming &&
-            !GetPlayerData()->m_bInVehicleDontAllowWeaponChange && !GetPlayerData()->m_bDontAllowWeaponChange &&
+            !GetPlayerData()->m_bDontAllowWeaponChange && !GetPlayerData()->m_bInVehicleDontAllowWeaponChange &&
             !GetPedIntelligence()->GetTaskJetPack())
         {
             if (pPad->CycleWeaponRightJustDown() == true)
@@ -1197,9 +1194,10 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
             }
             else if (GetPedIntelligence()->GetTaskJetPack())
             {
-                if (m_WeaponSlots[2].m_eWeaponType == WEAPONTYPE_UNARMED || m_WeaponSlots[2].m_nAmmoTotal <= 0)
+                if (m_WeaponSlots[2].m_eWeaponType != WEAPONTYPE_UNARMED && m_WeaponSlots[2].m_nAmmoTotal > 0)
+                    GetPlayerData()->m_nChosenWeapon = 2;
+                else
                     return;
-                GetPlayerData()->m_nChosenWeapon = 2;
             }
             else if (m_WeaponSlots[5].m_eWeaponType != WEAPONTYPE_UNARMED)
             {
@@ -1216,22 +1214,23 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
             else
             {
                 GetPlayerData()->m_nChosenWeapon = m_nCurrentWeapon - 1;
-                while (true)
+            }
+
+            while (true)
+            {
+                if (GetPlayerData()->m_nChosenWeapon < 0)
                 {
-                    if (GetPlayerData()->m_nChosenWeapon < 0)
-                    {
-                        GetPlayerData()->m_nChosenWeapon = 0;
-                        break;
-                    }
-                    if (GetPlayerData()->m_nChosenWeapon == 5 &&
-                        m_WeaponSlots[GetPlayerData()->m_nChosenWeapon].m_eWeaponType == WEAPONTYPE_BASEBALLBAT)
-                        break;
-                    if (m_WeaponSlots[GetPlayerData()->m_nChosenWeapon].m_nAmmoTotal > 0 &&
-                        (GetPlayerData()->m_nChosenWeapon < WEAPONTYPE_GRENADE ||
-                         GetPlayerData()->m_nChosenWeapon > WEAPONTYPE_MOLOTOV))
-                        break;
-                    GetPlayerData()->m_nChosenWeapon--;
+                    GetPlayerData()->m_nChosenWeapon = 0;
+                    break;
                 }
+                if (GetPlayerData()->m_nChosenWeapon == 5 &&
+                    m_WeaponSlots[GetPlayerData()->m_nChosenWeapon].m_eWeaponType == WEAPONTYPE_BASEBALLBAT)
+                    break;
+                if (m_WeaponSlots[GetPlayerData()->m_nChosenWeapon].m_nAmmoTotal > 0 &&
+                    (GetPlayerData()->m_nChosenWeapon < WEAPONTYPE_GRENADE ||
+                     GetPlayerData()->m_nChosenWeapon > WEAPONTYPE_MOLOTOV))
+                    break;
+                GetPlayerData()->m_nChosenWeapon--;
             }
         }
     }
@@ -2059,7 +2058,9 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
     if (FireType != FIRETYPE_MELEE || GetWeapon()->GetWeaponType() == WEAPONTYPE_KATANA)
     {
         CObjectPool &ObjectPool = CPools::GetObjectPool();
-        for (int ndx = 0; ndx < ObjectPool.GetSize(); ndx++)
+        nPoolSize = ObjectPool.GetSize();
+
+        for (int ndx = 0; ndx < nPoolSize; ndx++)
         {
             CObject *pObject = ObjectPool.GetSlot(ndx);
             if (pObject && pObject->CanBeTargetted() && !pObject->m_nObjectFlags.bHasExploded &&
@@ -2097,7 +2098,9 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
     if (FireType != FIRETYPE_MELEE)
     {
         CVehiclePool &VehiclePool = CPools::GetVehiclePool();
-        for (int ndx = 0; ndx < VehiclePool.GetSize(); ndx++)
+        nPoolSize = VehiclePool.GetSize();
+
+        for (int ndx = 0; ndx < nPoolSize; ndx++)
         {
             CVehicle *pVehicle = VehiclePool.GetSlot(ndx);
             if (pVehicle)
