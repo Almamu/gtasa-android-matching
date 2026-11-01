@@ -1,16 +1,16 @@
 // Draft of Code/Peds/Ped.cpp (chunk #154): every function of the unit is drafted, in the original's function order
 // (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
-// - PositionPedOutOfCollision (idiff ~0.84), ProcessEntityCollision (~0.68, 112 bytes short; its inlined calls and
-//   locals now agree with the DWARF), PreRenderAfterTest (~0.84; its shadow block, lines 7214-7278, is laid out
-//   differently from the original): logic checked against the binary; block placement,
-//   register allocation and an if-conversion differ.
-// - CalculateNewVelocity (same size, ~0.98: one load of m_fDesiredHeading placed before a call in the original),
-//   PositionAnyPedOutOfCollision (~0.90: the order of its two distance tests), Render (bRenderWeapon: the original
-//   compares a 0/1 value with 1; ours jump-threads the constant).
-// - ClearWeapons, GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang differ
-//   only in branches to other functions of this unit (offsets that follow the sizes of the functions that don't
-//   match yet).
+// - ProcessEntityCollision (~0.78, 36 bytes long): block placement and register allocation (the original spills
+//   &m_nPedFlags and keeps `this` in fp; ours keeps the address in sb). PreRenderAfterTest (~0.84; its shadow block,
+//   lines 7214-7278, is laid out differently from the original). PositionPedOutOfCollision (~0.99, 48 bytes short):
+//   the on-its-side and bike-door tails, merged by branch folding here.
+// - Same size: CalculateNewVelocity (~0.98: one load of m_fDesiredHeading placed before a call in the original),
+//   PositionAnyPedOutOfCollision (~0.95: the 0 and 1 argument registers swapped, two spill stores in the other order).
+//   Render (8 bytes short; bRenderWeapon: the original compares a 0/1 value with 1; ours jump-threads the constant).
+// - GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang (and ClearWeapons, as
+//   sizes change) differ only in branches to other functions of this unit (offsets that follow the sizes of the
+//   functions that don't match yet).
 #include "Ped.h"
 #include "PedGroup.h"
 #include "PedIntelligence.h"
@@ -561,11 +561,13 @@ bool CPed::CanSeeEntity(CEntity *pEntity, float viewAngle)
     return AngleDiff < viewAngle || AngleDiff > TWOPI - viewAngle;
 }
 
-// NONMATCHING: logic checked against the original; idiff ratio ~0.84. The original keeps the on-its-side and the
-// bike's other-door tests (`bDone = !CheckCollision() && GetIsLineOfSightClear(...)`) as separate blocks and
-// normalises the merged bDone (`cmp; movne #1`, line 1055); ours sinks the two identical tails into one block. The
-// original also tests bUseNodes with `cmp #1` at line 1189 (ours `cmp #0`), keeps `this` in r5 and spills bUseNodes
-// at once, and returns from the bike branch in place.
+// NONMATCHING: ~0.99, 2524 of 2572 bytes. From the line table: every test is `if(!CheckCollision() &&
+// CWorld::GetIsLineOfSightClear(...))` (CheckCollision at column 7 or 8, `&&` at 24/25), with `bDone = true` (and
+// `break` in the loop) as the body; the bike's other door is an `else if` testing the vehicle type before the doors
+// (`&&` at 41:67, the paren at 70); the vehicle's speeds are reset when `GetBaseVehicleType() != BIKE || bUseNodes`
+// (1189:60; the old draft reset them only for bikes, which also cost `this` its register). Left: the original
+// normalises the bike block's bDone at its closing brace (1055:3, `cmp; movne #1`), which keeps its tail apart from
+// the on-its-side one; ours has no normalisation, so branch folding merges the two CheckCollision/line-of-sight tails.
 bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNodes)
 {
     CVehicle *pTestVehicle;
@@ -598,17 +600,19 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         vecTestPedPos = vecCarPosition;
         vecTestPedPos.z += ColModel.GetBoundBox().m_vecMax.x + 1.0f;
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
     else if (nDoor != 0)
     {
         vecTestPedPos = CCarEnterExit::GetPositionToOpenCarDoor(*pTestVehicle, nDoor);
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
-        if (!bDone && (nDoor == CAR_DOOR_LF || nDoor == CAR_DOOR_LR) &&
-            pTestVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
+        else if (pTestVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
+                 (nDoor == CAR_DOOR_LF || nDoor == CAR_DOOR_LR))
         {
             int nOtherDoor = CAR_DOOR_RF;
             if (nDoor == CAR_DOOR_LR)
@@ -616,8 +620,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
 
             vecTestPedPos = CCarEnterExit::GetPositionToOpenCarDoor(*pTestVehicle, nOtherDoor);
             SetPosition(vecTestPedPos);
-            bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false,
-                                                                       false, true, false, false, false);
+            if (!CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
+                                                                   true, false, false, false))
+                bDone = true;
         }
     }
 
@@ -633,8 +638,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         float fCurrentSide = DotProduct(vecOrigPedPos - vecCarPosition, pTestVehicle->GetMatrix().GetRight());
         vecTestPedPos = vecOrigPedPos + (fCarWidth - fCurrentSide) * pTestVehicle->GetMatrix().GetRight();
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
 
     if (!bDone)
@@ -646,10 +652,12 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
             vecTestPedPos = vecCarPosition + fCarWidth * pTestVehicle->GetMatrix().GetRight() +
                             (fStartY + i * fAddY) * pTestVehicle->GetMatrix().GetForward();
             SetPosition(vecTestPedPos);
-            bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false,
-                                                                       false, true, false, false, false);
-            if (bDone)
+            if (!CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
+                                                                   true, false, false, false))
+            {
+                bDone = true;
                 break;
+            }
         }
     }
 
@@ -658,8 +666,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         vecTestPedPos =
             vecCarPosition + (ColModel.GetBoundBox().m_vecMin.y - 0.355f) * pTestVehicle->GetMatrix().GetForward();
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
 
     if (!bDone)
@@ -667,8 +676,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         vecTestPedPos =
             vecCarPosition + (ColModel.GetBoundBox().m_vecMax.y + 0.355f) * pTestVehicle->GetMatrix().GetForward();
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
 
     if (!bDone)
@@ -676,8 +686,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         vecTestPedPos = vecCarPosition - fCarWidth * pTestVehicle->GetMatrix().GetRight() +
                         ColModel.GetBoundBox().m_vecMin.y * pTestVehicle->GetMatrix().GetForward();
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
 
     if (!bDone)
@@ -685,8 +696,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         vecTestPedPos = vecCarPosition - fCarWidth * pTestVehicle->GetMatrix().GetRight() +
                         ColModel.GetBoundBox().m_vecMax.y * pTestVehicle->GetMatrix().GetForward();
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
 
     if (!bDone && pTestVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
@@ -694,8 +706,9 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         vecTestPedPos = vecCarPosition + ColModel.GetBoundBox().m_vecMax.z * pTestVehicle->GetMatrix().GetUp();
         vecTestPedPos.z += 1.0f;
         SetPosition(vecTestPedPos);
-        bDone = !CheckCollision() && CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false,
-                                                                   true, false, false, false);
+        if (!CheckCollision() &&
+            CWorld::GetIsLineOfSightClear(vecCarPosition, vecTestPedPos, true, false, false, true, false, false, false))
+            bDone = true;
     }
 
     CWorld::pIgnoreEntity = NULL;
@@ -708,7 +721,7 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
         m_vecMoveSpeed = vecZero;
         m_vecTurnSpeed = vecZero;
 
-        if (pTestVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE && bUseNodes)
+        if (pTestVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE || bUseNodes)
         {
             pTestVehicle->m_vecMoveSpeed = vecZero;
             pTestVehicle->m_vecTurnSpeed = vecZero;
@@ -755,15 +768,16 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
     return bDone;
 }
 
-// NONMATCHING: ~0.90, 568 of 556 bytes. From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar starts at 0
-// (R9), line 1379 is `vecOldPosition = GetPosition();` (its load of .y survives with 1379:17), the (int) casts at
-// 1405:23/1415:26. The original never initialises vecBestPositionCar.z (s18 is undefined until a car is found; ours
-// loads 0.0), and its non-car test (line 1403) comes before the car test (1413), both at four tabs with their bodies
-// at six: the shape of that pair isn't found yet (flat `&&` tests and nested ifs give 560 bytes, ratio 0.5).
+// NONMATCHING: same size, ~0.95. From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar starts at 0
+// (R9), line 1379 is `vecOldPosition = GetPosition();`, the (int) casts at 1405:23/1415:26. The best positions are
+// uninitialised (the original never sets vecBestPositionCar.z, and one zero register fills every spilled undefined
+// component); the non-car test (1403) and the car test (1413) are at five tabs with their bodies at six, under
+// `if(pCar == NULL)`/`else`; the tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Left: the
+// constant 0 and 1 arguments get sb/fp the other way round, and the undefined x/y spill stores come in the other order.
 bool CPed::PositionAnyPedOutOfCollision()
 {
     CVector vecPosition, vecOldPosition, vecDiff;
-    CVector vecBestPosition(0.0f, 0.0f, 0.0f), vecBestPositionCar(0.0f, 0.0f, 0.0f);
+    CVector vecBestPosition, vecBestPositionCar;
     int fBestDistance = 999, fBestDistanceCar = 999;
     float fAmount = 0.5f, fDistance;
     bool bFound = false;
@@ -788,7 +802,16 @@ bool CPed::PositionAnyPedOutOfCollision()
             {
                 fDistance = (vecPosition - GetPosition()).MagnitudeSqr();
                 pCar = CWorld::TestSphereAgainstWorld(vecPosition, 0.6f, this, false, true, false, false, false, false);
-                if (pCar)
+                if (pCar == NULL)
+                {
+                    if (fDistance < fBestDistance)
+                    {
+                        fBestDistance = (int)fDistance;
+                        vecBestPosition = vecPosition;
+                        bFound = true;
+                    }
+                }
+                else
                 {
                     if (fDistance < fBestDistanceCar)
                     {
@@ -796,12 +819,6 @@ bool CPed::PositionAnyPedOutOfCollision()
                         fBestDistanceCar = (int)fDistance;
                         vecBestPositionCar = vecPosition;
                     }
-                }
-                else if (fDistance < fBestDistance)
-                {
-                    fBestDistance = (int)fDistance;
-                    vecBestPosition = vecPosition;
-                    bFound = true;
                 }
             }
 
@@ -811,21 +828,19 @@ bool CPed::PositionAnyPedOutOfCollision()
         vecPosition.y += fAmount;
     }
 
-    if (!bFound && !bFoundCar)
-        return false;
-
-    if (bFound)
+    if (bFound || bFoundCar)
     {
-        SetPosition(vecBestPosition);
+        if (bFound)
+            SetPosition(vecBestPosition);
+        else
+        {
+            CVector bBoxVMax = pCar->GetColModel().GetBoundBox().m_vecMax;
+            vecBestPositionCar.z += bBoxVMax.z;
+            SetPosition(vecBestPositionCar);
+        }
+        return true;
     }
-    else
-    {
-        CVector bBoxVMax = pCar->GetColModel().GetBoundBox().m_vecMax;
-        vecBestPositionCar.z += bBoxVMax.z;
-        SetPosition(vecBestPositionCar);
-    }
-
-    return true;
+    return false;
 }
 
 // The line table's columns give the enclosing if (line 1468:
@@ -1889,12 +1904,15 @@ void CPed::ProcessControl()
     }
 }
 
-// NONMATCHING: logic checked against the original (idiff ratio ~0.68). The bounding-box setters follow the DWARF's
-// inlined-call lines (each branch sets radius, max, min; after the collision test radius, min, max) and fHitGround
-// starts at const 0. Left: register allocation (the original keeps
-// pEntity in r8/sb and nNoOfCollisions in r3/sl), bGetAllCollisions is a select here where the original branches,
-// the blocked-positions block (the original keeps bUseUpperPoints/bUseLowerPoints as 0/1 values and sinks the four
-// flag stores into one), and some block placement.
+// NONMATCHING: logic checked against the original (idiff ratio ~0.78, 3980 of 3944 bytes). The bounding-box setters
+// follow the DWARF's inlined-call lines and fHitGround starts at const 0. From the line table: `bGetAllCollisions =
+// false` then `if(GetIsStuck() && (...)) bGetAllCollisions = true;` (DWARF const 0 then const 1, the `&&` at 3739:18);
+// the blocked-position tests are `piece==X && flag` chains at three tabs (`&&` at 3961:60, 3963:65, 3965:60, 3967:65)
+// whose flags drop a fallen ped (bUseBlockedPoints, const 1 in the DWARF, so the fallen path is threaded to the
+// removal); the removal is `if(i < nNoOfCollisions - 1)` (the `-` at 3970:27) with the decrement after it; line 4050
+// writes the normal's x through GetNormal(). Left: register allocation (the original spills &m_nPedFlags at once and
+// keeps `this` in fp; ours keeps the address in sb and `this` in r4 until the blocked-position loop evicts it) and the
+// placement of the hit-head block (3932-3936) and the bOnBoat=false tail, which the original lays out before the loop.
 int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
     float aLegLineRatios[2] = {1.0f, 1.0f};
@@ -1977,8 +1995,9 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
         pPedCol->SetBoundBoxMinZ(-1.0f);
     }
 
-    bool bGetAllCollisions =
-        GetIsStuck() && (pEntity->GetIsTypeBuilding() || ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass);
+    bool bGetAllCollisions = false;
+    if (GetIsStuck() && (pEntity->GetIsTypeBuilding() || ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass))
+        bGetAllCollisions = true;
 
     int32 nNoOfCollisions =
         CCollision::ProcessColModels(GetMatrix(), *pPedCol, pEntity->GetMatrix(), pEntity->GetColModel(), aColPoints,
@@ -2190,25 +2209,22 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     bUseUpperPoints = false;
             }
 
-            if (bUseBlockedPoints)
-            {
-                if (bUseUpperPoints && aColPoints[i].GetPieceTypeA() == PED_SPHERE_UPPERARM_R)
-                    m_nPedFlags.bRightArmBlocked = true;
-                else if (bUseUpperPoints && aColPoints[i].GetPieceTypeA() == PED_SPHERE_UPPERARM_L)
-                    m_nPedFlags.bLeftArmBlocked = true;
-                else if (aColPoints[i].GetPieceTypeA() == PED_SPHERE_LEG_R)
-                    m_nPedFlags.bDuckRightArmBlocked = true;
-                else if (bUseLowerPoints && aColPoints[i].GetPieceTypeA() == PED_SPHERE_MIDSECTION)
-                    m_nPedFlags.bMidriffBlockedForJump = true;
-            }
+            if (aColPoints[i].GetPieceTypeA() == PED_SPHERE_UPPERARM_R && bUseUpperPoints && bUseBlockedPoints)
+                m_nPedFlags.bRightArmBlocked = true;
+            else if (aColPoints[i].GetPieceTypeA() == PED_SPHERE_UPPERARM_L && bUseUpperPoints && bUseBlockedPoints)
+                m_nPedFlags.bLeftArmBlocked = true;
+            else if (aColPoints[i].GetPieceTypeA() == PED_SPHERE_LEG_R && bUseBlockedPoints)
+                m_nPedFlags.bDuckRightArmBlocked = true;
+            else if (aColPoints[i].GetPieceTypeA() == PED_SPHERE_MIDSECTION && bUseLowerPoints && bUseBlockedPoints)
+                m_nPedFlags.bMidriffBlockedForJump = true;
 
-            nNoOfCollisions--;
-            if (i < nNoOfCollisions)
+            if (i < nNoOfCollisions - 1)
             {
-                for (int j = i; j < nNoOfCollisions; j++)
+                for (int j = i; j < nNoOfCollisions - 1; j++)
                     aColPoints[j] = aColPoints[j + 1];
                 i--;
             }
+            nNoOfCollisions--;
         }
         else if (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->GetVehicleType() == VEHICLE_TYPE_TRAIN &&
                  ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)
@@ -2262,7 +2278,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 
     if (vecHitHead_LegNormal.z < 1.0f)
     {
-        aColPoints[nNoOfCollisions].m_vecNormal.x = vecHitHead_LegNormal.x;
+        aColPoints[nNoOfCollisions].GetNormal().x = vecHitHead_LegNormal.x;
         aColPoints[nNoOfCollisions].m_vecNormal.y = vecHitHead_LegNormal.y;
         aColPoints[nNoOfCollisions].m_vecNormal.z = 0.0f;
         aColPoints[nNoOfCollisions].GetNormal().Normalise();
