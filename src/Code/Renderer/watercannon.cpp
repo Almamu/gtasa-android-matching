@@ -1,12 +1,3 @@
-// 10 of 12 functions match. Left:
-// - CAutomobile::FireTruckControl (1528 bytes, original 1532): the original computes this + 4 (GetPosition's
-//   m_placement fallback) once at the entry and reuses it for the fire path's and line 699's GetPosition, places the
-//   fire path's second half (from GetHeading's no-matrix case) after the camera-mode stub instead of at the end, and
-//   tests the status with bic/uxtb (an 8-bit and) where ours uses and #0xf8. None of: GetCarGunFired assigned
-//   directly, an early return instead of else-if, an if-form GetHeading, uint8 GetStatus changes it.
-// - CWaterCannon::Render (same size): i * i is a plain mul (ours smulbb) and the loop exit compares the old counter
-//   with 30 (ours: the new one, sign-extended, with 31), as if the original's Int16 counter were widened; tried the
-//   counter test before/after the increment, in the while condition, and as a break.
 #include "watercannon.h"
 #include "../Collision/ColPoint.h"
 #include "../Core/Camera.h"
@@ -50,8 +41,8 @@ void CWaterCannon::Init()
 
     for (Int32 i = 0; i < 3; i++)
     {
-        Int32 vertexOff = i * 4;
         Int32 indexOff = i * 6;
+        Int32 vertexOff = i * 4;
 
         WaterCannonIndexList[indexOff + 0] = vertexOff + 0;
         WaterCannonIndexList[indexOff + 1] = vertexOff + 1;
@@ -74,20 +65,20 @@ void CWaterCannon::Update_OncePerFrame(Int16 StreamNumber)
         aPointsUsed[PointClosestToOrigin] = false;
     }
 
-    for (Point = 0; Point < 32; Point++)
+    for (i = 0; i < 32; i++)
     {
-        if (aPointsUsed[Point])
+        if (aPointsUsed[i])
         {
-            aSpeed[Point].z -= CTimer::ms_fTimeStep * 0.004f;
-            aPoints[Point] += aSpeed[Point] * CTimer::ms_fTimeStep;
+            aSpeed[i].z -= CTimer::ms_fTimeStep * 0.004f;
+            aPoints[i] += aSpeed[i] * CTimer::ms_fTimeStep;
         }
     }
 
-    for (Point = 0; Point < 32; Point++)
+    for (i = 0; i < 32; i++)
     {
-        if (aPointsUsed[Point])
+        if (aPointsUsed[i])
         {
-            gFireManager.ExtinguishPointWithWater(aPoints[Point], 2.0f, 0.5f);
+            gFireManager.ExtinguishPointWithWater(aPoints[i], 2.0f, 0.5f);
         }
     }
 
@@ -96,9 +87,9 @@ void CWaterCannon::Update_OncePerFrame(Int16 StreamNumber)
         PushPeds();
     }
 
-    for (i = 0; i < 32; i++)
+    for (Point = 0; Point < 32; Point++)
     {
-        if (aPointsUsed[i])
+        if (aPointsUsed[Point])
             return;
     }
 
@@ -142,7 +133,9 @@ void CWaterCannon::Render()
     m_AEWaterCannonAudioEntity.ClearSplashInfo();
 
     i = 0;
-    while (!bFinished)
+    // the original's bound is an 18-character expression (the line table puts !bFinished at column 35), likely a
+    // named constant for 32 - 1 (unconfirmed)
+    while (i < 31 && !bFinished)
     {
         if (aPointsUsed[Index] && aPointsUsed[NextIndex])
         {
@@ -234,8 +227,7 @@ void CWaterCannon::Render()
             }
         }
 
-        if (++i >= 31)
-            bFinished = true;
+        i++;
 
         Index = NextIndex;
         NextIndex = Index - 1;
@@ -261,12 +253,12 @@ void CWaterCannon::PushPeds()
     {
         if (aPointsUsed[i])
         {
-            MinX = CMaths::Min(MinX, aPoints[i].x);
-            MaxX = CMaths::Max(MaxX, aPoints[i].x);
-            MinY = CMaths::Min(MinY, aPoints[i].y);
-            MaxY = CMaths::Max(MaxY, aPoints[i].y);
-            MinZ = CMaths::Min(MinZ, aPoints[i].z);
-            MaxZ = CMaths::Max(MaxZ, aPoints[i].z);
+            MinX = MIN(MinX, aPoints[i].x);
+            MaxX = MAX(MaxX, aPoints[i].x);
+            MinY = MIN(MinY, aPoints[i].y);
+            MaxY = MAX(MaxY, aPoints[i].y);
+            MinZ = MIN(MinZ, aPoints[i].z);
+            MaxZ = MAX(MaxZ, aPoints[i].z);
         }
     }
 
@@ -389,7 +381,8 @@ void CWaterCannons::Render()
 void CAutomobile::FireTruckControl(CFire *pFire)
 {
     bool bFireWaterCannon = false;
-    CVector vecOffset;
+    // unused (no location in the DWARF), but its GetPosition left this + 4 at the entry, shared with the later ones
+    CVector vecOffset = GetPosition();
 
     if (this == FindPlayerVehicle(-1, false))
     {
@@ -430,16 +423,12 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         else if (GunOrientation > PI)
             GunOrientation -= TWOPI;
 
-        float fMin, fMax;
+        float fMin = DEGTORAD(-20.0f);
+        float fMax = DEGTORAD(20.0f);
         if (GetModelIndex() == 601)
         {
             fMin = DEGTORAD(-10.0f);
             fMax = DEGTORAD(35.0f);
-        }
-        else
-        {
-            fMin = DEGTORAD(-20.0f);
-            fMax = DEGTORAD(20.0f);
         }
 
         if (GunElevation < fMin)
@@ -450,49 +439,54 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         if (CPad::GetPad(0)->GetCarGunFired(true, false))
             bFireWaterCannon = true;
     }
-    else if (pFire && GetStatus() == STATUS_PHYSICS)
+    else
     {
-        float fHeadingToFire =
-            CMaths::ATan2(-(pFire->m_vLocation.x - GetPosition().x), pFire->m_vLocation.y - GetPosition().y);
-        float fHeadingOfTruck = GetHeading();
+        // a nested if, not an else-if: the line table's columns put it a level deeper (as its body), and the status
+        // test comes first (pFire's test at the condition's start, GetStatus()'s == at column 19)
+        if (GetStatus() == STATUS_PHYSICS && pFire)
+        {
+            float fHeadingToFire =
+                CMaths::ATan2(-(pFire->m_vLocation.x - GetPosition().x), pFire->m_vLocation.y - GetPosition().y);
+            float fHeadingOfTruck = GetHeading();
 
-        if (fHeadingToFire > fHeadingOfTruck + PI)
-            fHeadingToFire -= TWOPI;
-        else if (fHeadingToFire < fHeadingOfTruck - PI)
-            fHeadingToFire += TWOPI;
+            if (fHeadingToFire > fHeadingOfTruck + PI)
+                fHeadingToFire -= TWOPI;
+            else if (fHeadingToFire < fHeadingOfTruck - PI)
+                fHeadingToFire += TWOPI;
 
-        float fDesiredOrientation = fHeadingToFire - fHeadingOfTruck;
+            float fDesiredOrientation = fHeadingToFire - fHeadingOfTruck;
 
-        if (fDesiredOrientation > GunOrientation + PI)
-            fDesiredOrientation -= TWOPI;
-        else if (fDesiredOrientation < GunOrientation - PI)
-            fDesiredOrientation += TWOPI;
+            if (fDesiredOrientation > GunOrientation + PI)
+                fDesiredOrientation -= TWOPI;
+            else if (fDesiredOrientation < GunOrientation - PI)
+                fDesiredOrientation += TWOPI;
 
-        float fDiff = fDesiredOrientation - GunOrientation;
-        float fMaxChange = CTimer::GetTimeStep() * 0.01f;
+            float fDiff = fDesiredOrientation - GunOrientation;
+            float fMaxChange = CTimer::GetTimeStep() * 0.01f;
 
-        if (CMaths::Abs(fDiff) < fMaxChange)
-            GunOrientation = fDesiredOrientation;
-        else
-            GunOrientation += (fDiff > 0.0f) ? fMaxChange : -fMaxChange;
+            if (CMaths::Abs(fDiff) < fMaxChange)
+                GunOrientation = fDesiredOrientation;
+            else
+                GunOrientation += (fDiff > 0.0f) ? fMaxChange : -fMaxChange;
 
-        GunElevation = CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) * 6.28f / 4096.0f) * 0.15f + 0.0f;
+            GunElevation = CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) * 6.28f / 4096.0f) * 0.15f + 0.0f;
 
-        bFireWaterCannon = true;
+            bFireWaterCannon = true;
+        }
     }
 
     if (bFireWaterCannon)
     {
-        CVector Offset, Speed, XFormed;
+        CVector Offset, XFormed, Speed;
 
         if (m_aCarNodes[20])
         {
-            vecOffset = RwFrameGetLTM(m_aCarNodes[20])->pos;
+            XFormed = RwFrameGetLTM(m_aCarNodes[20])->pos;
         }
         else
         {
             Offset = CVector(0.0f, 1.5f, 1.8f);
-            vecOffset = GetMatrix() * Offset;
+            XFormed = GetMatrix() * Offset;
         }
 
         Offset = CVector(-CMaths::Sin(GunOrientation) * CMaths::Cos(GunElevation),
@@ -501,11 +495,14 @@ void CAutomobile::FireTruckControl(CFire *pFire)
 
         if (m_aCarNodes[20])
         {
-            vecOffset += Speed * ((GetModelIndex() == 601) ? 2.0f : 1.2f);
+            if (GetModelIndex() == 601)
+                XFormed += 2.0f * Speed;
+            else
+                XFormed += 1.2f * Speed;
 
-            Offset = vecOffset - GetPosition();
+            Offset = XFormed - GetPosition();
             Offset = GetSpeed(Offset);
-            vecOffset += CTimer::GetTimeStep() * Offset;
+            XFormed += Offset * CTimer::GetTimeStep();
         }
 
         Speed.z += (CGeneral::GetRandomNumber() & 15) * 0.001f;
@@ -515,6 +512,6 @@ void CAutomobile::FireTruckControl(CFire *pFire)
         vehSpeed.z *= 0.3f;
         Speed += vehSpeed;
 
-        CWaterCannons::UpdateOne((UInt32)this, &vecOffset, &Speed);
+        CWaterCannons::UpdateOne((UInt32)this, &XFormed, &Speed);
     }
 }
