@@ -18,18 +18,29 @@
 //   computed as !(prio < existing && !expired) in the original (ands/beq) vs (prio >= existing || expired) in ours.
 // - CVehicleScanner::ScanForVehiclesInRange: a return block's position only (CEntityScanner::ScanForEntitiesInRange
 //   matches with x declared before its loop, `int x; for (x = ...)`, as the DWARF's line for x says).
-// - IsFriendlyWith (and AreFriends): branch layout of the pedtype test only.
 // - FindRespectedFriendInInformRange (196 bytes against 188, idiff 0.977): written from the line table's columns
 //   (nested if(pNextPed) / if(nRespected & ...), i++ on its own line, if(f2 < (d * d)) { ...; break; } with the break
 //   at 4159:6); left: ours tests !bFoundFriendInRange at the loop top, the original doesn't, although its orr keeps
 //   the flag loop-carried. The columns of line 4145 fit while(i<N && i<m_iMaxNumFriendsToInform) (8-17), but without
 //   !bFoundFriendInRange the code shrinks to 176; i = N instead of the break gets 188 bytes at 0.88.
+//   Why the flag survives in ours: clang's cleanup slot for the break out of vDiff's scope keeps the flag a phi, and
+//   `!flag && i < N` becomes one `and i1` in the header (Early CSE dump), which JumpThreading can't thread; the original
+//   isn't rotated either (the header's i<=15 test runs at entry). Also tried: the flag in the middle (166 bytes) or
+//   last (166/206), `return true` in the loop (166), flag set without break / with continue (186-206), i = N with
+//   each flag position (166-188). The DWARF's `= const 0` for the flag is no evidence: ours has it too.
+//   IsScanPermitted matches except its tail call to this function (offset).
 // - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
 // - ProcessAfterPreRender: stack slot of newOffsetPos and the RwV3d copy into fxMat.pos.
 // - ProcessStaticCounter: the frame counter's wrap check jumps straight to the shared store in the original.
 // - CAttractorScanner::AddEffect: the weather test (the original tests the rain twice); ScanForAttractorsInPtrList:
-//   tst vs ands on the static test.
-// - CPedAcquaintanceScanner::IsScanPermitted and ScanAcquaintanceTypes: branch layout.
+//   `ands` (original) vs `tst` (ours) on the GetIsStatic test only (other users of the inline have tst); the logic now
+//   follows the original (only objects are tested for bHasExploded/GetIsStatic, both at line 751).
+// - CPedAcquaintanceScanner::ScanAcquaintanceTypes: branch layout.
+// - ScanForNearbyFires: nesting the float/pNearestFire tests in an inner if (the 2.0f constant is on line 2415, ten
+//   lines after the if at 2405) gives the same code as the && chain.
+// - ProcessStaticCounter: writing the `> tolerance` test as `else if` after the wrap check keeps the wrap's store
+//   apart (no select) but stores the incremented value before the branch (ratio unchanged); defining the tolerances
+//   after the function (a load instead of a frontend constant) changes nothing: the select forms after InstCombine.
 // - The four-argument LoadDecisionMaker: our CDecisionMaker constructor is inlined, the original calls it.
 // - CDecisionMakerTypes::AddEventResponse: the tail call's encoding only (layout).
 // - CDecisionMakerTypes' constructor is a weak copy (the kept one is script.o's) and differs; it isn't this unit's.
@@ -647,19 +658,18 @@ void CAttractorScanner::ScanForAttractorsInPtrList(CPtrList &ptrList, const CPed
         if (pEntity->GetIsTypeObject())
         {
             bEnable = ((CObject *)pEntity)->m_nObjectFlags.bEnableDisabledAttractors;
+            if (((CObject *)pEntity)->m_nObjectFlags.bHasExploded || !pEntity->GetIsStatic())
+                continue;
         }
-        if ((!pEntity->GetIsTypeObject() || !((CObject *)pEntity)->m_nObjectFlags.bHasExploded) &&
-            pEntity->GetIsStatic())
+
+        CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+        for (int k = 0; k < pBaseModel->GetNum2dEffects(); k++)
         {
-            CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-            for (int k = 0; k < pBaseModel->GetNum2dEffects(); k++)
+            C2dEffect *pEffect = pBaseModel->Get2dEffect(k);
+            if (pEffect->m_type == ET_PEDQUEUE)
             {
-                C2dEffect *pEffect = pBaseModel->Get2dEffect(k);
-                if (pEffect->m_type == ET_PEDQUEUE)
-                {
-                    if (!(pEffect->attr.q.m_flags & 1) || bEnable)
-                        AddEffect(pEffect, pEntity, ped);
-                }
+                if (!(pEffect->attr.q.m_flags & 1) || bEnable)
+                    AddEffect(pEffect, pEntity, ped);
             }
         }
     }
@@ -1266,21 +1276,28 @@ bool CPedAcquaintanceScanner::AddAcquaintanceEvent(const CPed &ped, const int iA
 
 bool CPedAcquaintanceScanner::IsScanPermitted(const CPed &ped) const
 {
-    bool bIsPermitted = false;
+    // DWARF: bIsPermitted has no value before the mission block (declared, assigned there), and each flag test is
+    // `a && b` setting it to true (the original materialises both as 0/1 before the orr).
+    bool bIsPermitted;
 
-    if (ped.IsAlive() != true)
+    if (!ped.IsAlive())
         return false;
 
-    if (ped.GetCharCreatedBy() == MISSION_CHAR && !m_bActivatedEverywhere)
+    if (ped.GetCharCreatedBy() == MISSION_CHAR)
     {
-        if (ped.m_nPedFlags.bInVehicle)
-            bIsPermitted = m_bActivatedInVehicle;
+        if (!m_bActivatedEverywhere)
+        {
+            bIsPermitted = false;
 
-        if (CPedScriptedTaskRecord::GetStatus(&ped))
-            bIsPermitted |= m_bActivatedDuringScriptCommands;
+            if (ped.m_nPedFlags.bInVehicle && m_bActivatedInVehicle)
+                bIsPermitted = true;
 
-        if (bIsPermitted != true)
-            return false;
+            if (CPedScriptedTaskRecord::GetStatus(&ped) && m_bActivatedDuringScriptCommands)
+                bIsPermitted = true;
+
+            if (!bIsPermitted)
+                return false;
+        }
     }
 
     CEvent *pEvent = ped.GetPedIntelligence()->GetCurrentEvent();
@@ -3100,7 +3117,8 @@ bool CPedIntelligence::IsFriendlyWith(const CPed &otherPed) const
     const int nBitFieldRespect = m_pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
     const int nBitFieldLike = m_pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_LIKE);
     const int32 pedflag = CPedType::GetPedFlag(otherPed.GetPedType());
-    return (nBitFieldRespect & pedflag) || m_pPed->GetPedType() == otherPed.GetPedType() || (nBitFieldLike & pedflag);
+    return ((m_pPed->GetPedType() == otherPed.GetPedType()) || (nBitFieldRespect & pedflag) ||
+            (nBitFieldLike & pedflag));
 }
 
 bool CPedIntelligence::IsThreatenedBy(const CPed &otherPed) const
