@@ -1,13 +1,3 @@
-// Work in progress (#96): every function and case is drafted, and all 39 function symbols of the compiled draft
-// match (ProcessCommands1900To1999's case 1958 through a FAKEMATCH, #970). It can't move to src/ yet: built from
-// src/, the object emits other inline functions than the original's (make differs, 4 symbols fewer):
-// - the original emits CTaskComplexClimb's vtable and its inline virtuals (Serialize, deleting destructor,
-//   GetTaskType, Clone: TaskJumpFall.h declares them out of line, so ours only references the vtable);
-// - ours emits CDecisionMakerTypes's and CDecisionMaker's constructors (inline in PedIntelligence.h; the original
-//   calls CDecisionMakerTypes::CDecisionMakerTypes() out of line) and CTask::StopTimer, CTaskSimple::GetSubTask and
-//   CTaskSimple::IsSimpleTask (the original only references them);
-// - the COMDAT CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>::ControlSubTask differs (same size; also
-//   in TaskPolice.o): unconfirmed whether the linked copy then comes from script10 (nonmatching.csv could take it).
 #include "script.h"
 #include "conversations.h"
 #include "remote.h"
