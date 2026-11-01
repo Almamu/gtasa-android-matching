@@ -1996,8 +1996,7 @@ bool CTaskComplexLeaveCar::MakeAbortable(CPed *pPed, const int iPriority, const 
             }
         }
         else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_CAR_WAIT_TO_SLOW_DOWN && pEvent &&
-                 pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed() &&
-                 ((CEventDamage *)pEvent)->m_bWitnessedFirstHand)
+                 pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed())
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, pEvent) == true)
             {
@@ -2009,8 +2008,7 @@ bool CTaskComplexLeaveCar::MakeAbortable(CPed *pPed, const int iPriority, const 
             }
         }
         else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_GET_UP_AND_STAND_STILL && pEvent &&
-                 pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed() &&
-                 ((CEventDamage *)pEvent)->m_bWitnessedFirstHand)
+                 pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE && ((CEventDamage *)pEvent)->HasKilledPed())
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, pEvent) == true)
             {

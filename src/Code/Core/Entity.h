@@ -170,6 +170,8 @@ public:
     void SetIplIndex(uint8 index) { m_iplIndex = index; }
     // CIplStore reads m_iplIndex directly (no inline accessor in its DWARF)
     friend class CIplStore;
+    // CStreaming::DeleteLeastUsedEntityRwObject walks m_pLod directly (no inlined GetLod in its LOD loop)
+    friend class CStreaming;
     uint8 GetIplIndex() { return m_iplIndex; }
     virtual void SetModelIndex(uint32 index);  // vtable 6
     virtual void SetModelIndexNoCreate(uint32 index);  // vtable 7
