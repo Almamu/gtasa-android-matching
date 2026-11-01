@@ -1,13 +1,13 @@
 // Draft of Code/Peds/Ped.cpp (chunk #154): every function of the unit is drafted, in the original's function order
 // (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
-// - ProcessEntityCollision (~0.78, 36 bytes long): block placement and register allocation (the original spills
-//   &m_nPedFlags and keeps `this` in fp; ours keeps the address in sb). PreRenderAfterTest (~0.84; its shadow block,
-//   lines 7214-7278, is laid out differently from the original). PositionPedOutOfCollision (~0.99, 48 bytes short):
-//   the on-its-side and bike-door tails, merged by branch folding here.
+// - Sizes differ: ProcessEntityCollision (~0.78, 36 bytes long): block placement and register allocation (the
+//   original spills &m_nPedFlags and keeps `this` in fp; ours keeps the address in sb). PositionPedOutOfCollision
+//   (~0.99, 48 bytes short): the on-its-side and bike-door tails, merged by branch folding here. Render (8 bytes
+//   short; bRenderWeapon: the original branches on an i1 phi that ours threads). PreRenderAfterTest (~0.96, 4 bytes
+//   long: the neck-blood block is laid out at the end of the function, a successor-order tie).
 // - Same size: CalculateNewVelocity (~0.98: one load of m_fDesiredHeading placed before a call in the original),
 //   PositionAnyPedOutOfCollision (~0.95: the 0 and 1 argument registers swapped, two spill stores in the other order).
-//   Render (8 bytes short; bRenderWeapon: the original compares a 0/1 value with 1; ours jump-threads the constant).
 // - GetWeaponSkill, GiveDelayedWeapon, GiveWeaponAtStartOfFight and GiveWeaponWhenJoiningGang (and ClearWeapons, as
 //   sizes change) differ only in branches to other functions of this unit (offsets that follow the sizes of the
 //   functions that don't match yet).
@@ -3173,10 +3173,17 @@ void CPed::PreRender()
         PreRenderAfterTest();
 }
 
-// NONMATCHING: block placement and if-conversion only (idiff ratio 0.83): the original lays the fallback ped shadow
-// (StoreShadowForPedObject) and the real-time shadow block inline right after the area check, keeps the neck-blood
-// block (bRemoveHead) inline before the rain splashes, and branches on the player speed's x and y separately; ours
-// moves these blocks out of line and predicates the y test. Logic and constants are checked against the binary.
+// NONMATCHING: ~0.96, 4 bytes long: block placement of the neck-blood block (line 7592) only. The original lays the
+// chain out inline (bRemoveHead's branch has the next test as its first successor, and the limb test comes before
+// the bIsDyingStuck test); ours canonicalises the bRemoveHead test to `== 0` (its skip block first, a 50/50 tie that
+// the first successor wins, so the chain goes to the end of the function) and Reassociate puts the bIsDyingStuck
+// test first in the `and` SimplifyCFG makes of the limb and bIsDyingStuck tests (it ranks the i128 flags load of the
+// bRemoveHead block below the limb load). Swapping that branch by hand in the IR lays the chain out as the original.
+// From the DWARF and the columns: the area code is part of shouldUseRealTimeShadow (GetAreaCode inlined at 7199, the
+// `&&` at 7199:109), realTimeShadowFailed is only ever set to const 1 (`if (m_pRealTimeShadow == NULL)`), 7278 is
+// `!shouldUseRealTimeShadow || realTimeShadowFailed` (|| at 33), the fallback tests `!m_nPedFlags.bInVehicle ||
+// leavingCar` (7281: 22/33) and 7224 `(MobileSettings::Get(MS_Shadows) == 2 && leavingCar)` (&& at 75; the setting is
+// then loaded once before the branch, as the original does).
 void CPed::PreRenderAfterTest()
 {
     if (GetPedIntelligence()->GetTaskSwim())
@@ -3250,10 +3257,11 @@ void CPed::PreRenderAfterTest()
                     enteringCar = true;
             }
 
-            bool8 shouldUseRealTimeShadow = MobileSettings::Get(MS_Shadows) == 2 || GetPedType() == PEDTYPE_PLAYER1;
+            bool8 shouldUseRealTimeShadow =
+                (MobileSettings::Get(MS_Shadows) == 2 || GetPedType() == PEDTYPE_PLAYER1) && GetAreaCode() == 0;
             bool8 realTimeShadowFailed = false;
 
-            if (shouldUseRealTimeShadow && GetAreaCode() == 0)
+            if (shouldUseRealTimeShadow)
             {
                 CVector shadowPos;
                 GetBonePosition(shadowPos, 0, false);
@@ -3267,7 +3275,7 @@ void CPed::PreRenderAfterTest()
 
                     if (!m_nPhysicalFlags.bIsInWater)
                     {
-                        if (!m_nPedFlags.bInVehicle || (leavingCar && MobileSettings::Get(MS_Shadows) == 2))
+                        if (!m_nPedFlags.bInVehicle || (MobileSettings::Get(MS_Shadows) == 2 && leavingCar))
                             shadowAllowed = true;
                         else
                         {
@@ -3299,15 +3307,16 @@ void CPed::PreRenderAfterTest()
                         if (shadowAllowed)
                         {
                             g_realTimeShadowMan.DoShadowThisFrame(this);
-                            realTimeShadowFailed = m_pRealTimeShadow == NULL;
+                            if (m_pRealTimeShadow == NULL)
+                                realTimeShadowFailed = true;
                         }
                     }
                 }
             }
 
-            if (!shouldUseRealTimeShadow || GetAreaCode() != 0 || realTimeShadowFailed)
+            if (!shouldUseRealTimeShadow || realTimeShadowFailed)
             {
-                if (leavingCar || !m_nPedFlags.bInVehicle)
+                if (!m_nPedFlags.bInVehicle || leavingCar)
                 {
                     CShadows::StoreShadowForPedObject(
                         this, CTimeCycle::m_fShadowDisplacementX[CTimeCycle::m_CurrentStoredValue],
@@ -3331,7 +3340,9 @@ void CPed::PreRenderAfterTest()
     RwMatrix *pMatrix;
     int32 nBone;
 
-    bool bOnBike = false, bWindyDay = false;
+    // declared in this order: the clothes test's stores and the `||` test then put bOnBike in r9 first, as the original
+    // (the DWARF lists the two in the other order either way)
+    bool bWindyDay = false, bOnBike = false;
     float fWindMod = 1.0f;
     if (IsPlayer() && CWindModifiers::FindWindModifier(GetPosition(), &fWindMod, &fWindMod) &&
         !CCullZones::PlayerNoRain())
@@ -3590,12 +3601,14 @@ void CPed::PreRenderAfterTest()
         m_lightingFromCollision = m_pMyVehicle->m_lightingFromCollision;
 }
 
-// NONMATCHING: ~0.94. bRenderWeapon: the original keeps `GetPlayerData() ? m_bRenderWeapon : 1` and compares it with 1
-// (line 7853:20); ours jump-threads the constant edge. The pass dumps: InstCombine (before inlining) folds the
-// compare into the phi of constants [0, 1, 1] and jump threading threads it. InstCombine only does that when the phi
-// and the compare are in the same block and the phi's other incoming values aren't phis or values from a block with
-// a conditional branch (FoldOpIntoPhi), so the original's IR differed there; `else bRenderWeapon = TRUE`, a combined
-// `&&` test, a ternary and assigning the bit itself all give ours.
+// NONMATCHING: ~0.94, 8 bytes short. bRenderWeapon: the original branches on `GetPlayerData() ? !(bit == FALSE) : 1`
+// with `cmp r0, #1`, which is how a branch on an i1 phi comes out (PreRenderAfterTest's bOnBike does the same), and
+// the bit's ubfx carries 7847:40 (the `== FALSE`): so the original's final IR is the i1 phi that InstCombine's
+// FoldOpIntoPhi makes of `bRenderWeapon == TRUE` once the inner if is a select, branched on without being threaded.
+// Ours folds earlier (the module-level InstCombine, while the phi is still [0, 1, 1]) and SimplifyCFG's
+// FoldCondBranchOnPHI then threads the constant edges. What kept the original's phi from being threaded (a use of the
+// phi outside its block, or a larger block) isn't known; `else bRenderWeapon = TRUE`, a combined `&&` test, a ternary
+// and assigning the bit itself all give ours. Also left: the goggles' matrix copy is scheduled differently.
 void CPed::Render()
 {
     if (CMirrors::TypeOfMirror == 3)
@@ -4665,7 +4678,7 @@ void CPed::GetBonePosition(RwV3d &posn, uint32 boneTag, bool bCalledFromCamera)
         return;
     }
 
-    pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)GetRwObject());
+    pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)m_pRwObject);
     if (pHierarchy == NULL)
     {
         *(CVector *)&posn = GetPosition();

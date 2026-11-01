@@ -1,18 +1,11 @@
-// Work in progress: 81 of the unit's 84 functions match (counting header inlines); every function is drafted, in
-// the original's function order. Left:
-// - AddToPopulation: the original's size, idiff 0.999; only the order of two `mov #-1` (the couple occupations' values
-//   on the cop path, r11 and r8, line 0) differs: the cop path jumps into code jump threading copied from line 1461,
-//   and the phis there come out in the other order (swapping the declarations or initialising them in one
-//   statement doesn't help). The loop's exit test after SetClumpAlpha (NumPedsInGroup <= 1) is a guess with no
-//   source line: see the function.
-// - ManagePed: 692 bytes against 708; the original doesn't thread the second GetIsOnScreen test (line 667) and keeps
-//   bRemovePed as a value tested at line 695; ours threads both. Line 663 holds the three Looking* tests and the
-//   bRemovePed assignment. Tried: `bRemovePed = !L && !R && !B;`, the early return as an enclosing if.
-// - TestSafeForRealObject: 572 against 576. The original loads the bound radius twice, back to back from the same
-//   address (line 1108 inside the MAX macros, with no inlined accessor, and CEntity::GetBoundRadius for radius at
-//   1118, which inlines CBoundingBox::GetBoundRadius) and keeps both (d14 pushed); ours merges them in GVN (lowering
-//   -memdep-block-scan-limit doesn't give the original's shape either). Tried: `cCol.GetBoundSphere().m_fRadius`,
-//   moving GetBoundCentre (line 1119).
+// CPopulation::AddToPopulation doesn't match (config/nonmatching.csv): same size, idiff 0.999; only the order of two
+// `mov #-1` differs (the couple occupations' values on the cop path, r11 and r8, line 0). Those values are phis GVN
+// creates when it forwards the occupations' loads (they live in memory: ChooseCivilianCoupleOccupations takes them by
+// reference); its SSAUpdater puts each new phi first in its block, so the order follows the order GVN meets the loads.
+// The original has the female phi first in the join after line 1389 and the male one first in the cop path's join
+// before line 1461, which no single order of the loads at line 1479 gives (testing the female occupation first there
+// fixes the cop path and swaps the other). The loop's exit test after SetClumpAlpha (NumPedsInGroup <= 1) is a guess
+// with no source line: see the function.
 #include "population.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Control/darkel.h"
@@ -342,93 +335,95 @@ void CPopulation::ManageDummy(CDummy *pDummy, const CVector &vecCentre)
 
 void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre)
 {
-    if (pPed->IsPlayer())
-        return;
-
-    if (pPed->CanBeDeleted() && !pPed->m_nPedFlags.bInVehicle &&
-        !(pPed->m_pAttachToEntity && pPed->m_pAttachToEntity->GetType() == ENTITY_TYPE_VEHICLE))
+    // the columns at line 560 have a `!` before the call: the body is nested, not an early return
+    if (!pPed->IsPlayer())
     {
-        int32 timeSinceDead = CTimer::GetTimeInMilliseconds() - pPed->m_nTimeOfDeath;
-        if (pPed->GetPedState() == PED_DEAD &&
-            (timeSinceDead > 30000 || (CDarkel::FrenzyOnGoing() && timeSinceDead > 15000) ||
-             (timeSinceDead > 8000 && CGangWars::GangWarFightingGoingOn() == true)))
+        if (pPed->CanBeDeleted() && !pPed->m_nPedFlags.bInVehicle &&
+            !(pPed->m_pAttachToEntity && pPed->m_pAttachToEntity->GetType() == ENTITY_TYPE_VEHICLE))
         {
-            pPed->m_nPedFlags.bFadeOut = true;
-        }
-
-        if (pPed->m_nPedFlags.bFadeOut && CVisibilityPlugins::GetClumpAlpha((RpClump *)pPed->GetRwObject()) == 0)
-        {
-            RemovePed(pPed);
-        }
-        else
-        {
-            float DiffX = pPed->GetPosition().x - vecCentre.x;
-            float DiffY = pPed->GetPosition().y - vecCentre.y;
-            float Dist = CMaths::Sqrt(DiffX * DiffX + DiffY * DiffY);
-            bool bRemovePed = false;
-
+            int32 timeSinceDead = CTimer::GetTimeInMilliseconds() - pPed->m_nTimeOfDeath;
+            if (pPed->GetPedState() == PED_DEAD &&
+                (timeSinceDead > 30000 || (CDarkel::FrenzyOnGoing() && timeSinceDead > 15000) ||
+                 (timeSinceDead > 8000 && CGangWars::GangWarFightingGoingOn() == true)))
             {
-                float fDist = pPed->fRemoveRangeMultiplier * Dist;
-                if (pPed->GetPedType() >= PEDTYPE_GANG1 && pPed->GetPedType() <= PEDTYPE_GANG10)
-                {
-                    fDist -= 30.0f;
-                }
-                else if (pPed->m_nPedFlags.bDeadPedInFrontOfCar && pPed->m_pMyAccidentVehicle)
-                {
-                    fDist = 0.0f;
-                }
+                pPed->m_nPedFlags.bFadeOut = true;
+            }
 
-                if (TheCamera.GenerationDistMultiplier <= 0.0001f)
-                    return;
+            if (pPed->m_nPedFlags.bFadeOut && CVisibilityPlugins::GetClumpAlpha((RpClump *)pPed->GetRwObject()) == 0)
+            {
+                RemovePed(pPed);
+            }
+            else
+            {
+                float DiffX = pPed->GetPosition().x - vecCentre.x;
+                float DiffY = pPed->GetPosition().y - vecCentre.y;
+                float Dist = CMaths::Sqrt(DiffX * DiffX + DiffY * DiffY);
+                bool bRemovePed = false;
 
-                if (fDist > 105.0f * TheCamera.GenerationDistMultiplier * PedCreationDistMultiplier())
                 {
-                    bRemovePed = true;
-                }
-                else if (!pPed->m_nPedFlags.bCullExtraFarAway &&
-                         fDist > 75.5f * PedCreationDistMultiplier() * TheCamera.GenerationDistMultiplier)
-                {
-                    bRemovePed = true;
-                }
-                else if (fDist > 25.0f * PedCreationDistMultiplier())
-                {
-                    bool bPedIsOnScreen = pPed->GetIsOnScreen();
-
-                    if (!bPedIsOnScreen && CTimer::GetTimeInMilliseconds() > pPed->DontUseSmallerRemovalRange)
+                    float fDist = pPed->fRemoveRangeMultiplier * Dist;
+                    if (pPed->GetPedType() >= PEDTYPE_GANG1 && pPed->GetPedType() <= PEDTYPE_GANG10)
                     {
-                        // the camera modes are literals: no enum for them is in the DWARF
-                        if (TheCamera.Cams[TheCamera.ActiveCam].Mode != 7 &&
-                            TheCamera.Cams[TheCamera.ActiveCam].Mode != 39 &&
-                            TheCamera.Cams[TheCamera.ActiveCam].Mode != 46)
+                        fDist -= 30.0f;
+                    }
+                    else if (pPed->m_nPedFlags.bDeadPedInFrontOfCar && pPed->m_pMyAccidentVehicle)
+                    {
+                        fDist = 0.0f;
+                    }
+
+                    if (TheCamera.GenerationDistMultiplier <= 0.0001f)
+                        return;
+
+                    if (fDist > 105.0f * TheCamera.GenerationDistMultiplier * PedCreationDistMultiplier())
+                    {
+                        bRemovePed = true;
+                    }
+                    else if (!pPed->m_nPedFlags.bCullExtraFarAway &&
+                             fDist > 75.5f * PedCreationDistMultiplier() * TheCamera.GenerationDistMultiplier)
+                    {
+                        bRemovePed = true;
+                    }
+                    else if (fDist > 25.0f * PedCreationDistMultiplier())
+                    {
+                        bool bPedIsOnScreen = pPed->GetIsOnScreen();
+
+                        // the time test comes first (the member at column 54, the `&&` at 81, which the on-screen test
+                        // takes): written the other way round, jump threading merges this test with line 667's
+                        if (CTimer::GetTimeInMilliseconds() > pPed->DontUseSmallerRemovalRange && !bPedIsOnScreen)
                         {
-                            if (!TheCamera.Cams[TheCamera.ActiveCam].LookingLeft &&
-                                !TheCamera.Cams[TheCamera.ActiveCam].LookingRight &&
-                                !TheCamera.Cams[TheCamera.ActiveCam].LookingBehind)
+                            // the camera modes are literals: no enum for them is in the DWARF. The Looking* tests are
+                            // a continuation of the same condition (line 663 starts at the condition's column, 12)
+                            if (TheCamera.Cams[TheCamera.ActiveCam].Mode != 7 &&
+                                TheCamera.Cams[TheCamera.ActiveCam].Mode != 39 &&
+                                TheCamera.Cams[TheCamera.ActiveCam].Mode != 46 &&
+                                (!TheCamera.Cams[TheCamera.ActiveCam].LookingLeft) &&
+                                (!TheCamera.Cams[TheCamera.ActiveCam].LookingRight) &&
+                                (!TheCamera.Cams[TheCamera.ActiveCam].LookingBehind))
                             {
                                 bRemovePed = true;
                             }
                         }
-                    }
 
-                    if (bPedIsOnScreen == true)
+                        if (bPedIsOnScreen == true)
+                        {
+                            pPed->DontUseSmallerRemovalRange =
+                                CTimer::GetTimeInMilliseconds() + (pPed->GetPedType() == PEDTYPE_COP ? 10000 : 4000);
+                        }
+                    }
+                    else
                     {
                         pPed->DontUseSmallerRemovalRange =
                             CTimer::GetTimeInMilliseconds() + (pPed->GetPedType() == PEDTYPE_COP ? 10000 : 4000);
                     }
                 }
-                else
-                {
-                    pPed->DontUseSmallerRemovalRange =
-                        CTimer::GetTimeInMilliseconds() + (pPed->GetPedType() == PEDTYPE_COP ? 10000 : 4000);
-                }
-            }
 
-            if (bRemovePed == true)
-            {
-                if (pPed->GetIsOnScreen() == true)
-                    pPed->m_nPedFlags.bFadeOut = true;
-                else
-                    RemovePed(pPed);
+                if (bRemovePed == true)
+                {
+                    if (pPed->GetIsOnScreen() == true)
+                        pPed->m_nPedFlags.bFadeOut = true;
+                    else
+                        RemovePed(pPed);
+                }
             }
         }
     }
@@ -748,10 +743,10 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
     CPed *pFirstPed, *pThisPed;
     bool FoundGround;
     Int32 PlayerForGeneration = CWorld::PlayerInFocus;
-    bool bIsSecurityGuard;
+    bool bIsSecurityGuard = false;
     UInt8 MaxCopsInPursuit;
     CPlayerInfo *pPlayer = &CWorld::Players[PlayerForGeneration];
-    bool bMorePedsNeeded;
+    bool bMorePedsNeeded = false;  // the DWARF has const_value 0 for both flags
 
     if (CGangWars::DontCreateCivilians() || CCheat::IsCheatActive(CCheat::WASTELAND_CHEAT))
         return false;
@@ -1956,6 +1951,8 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
 
 CPed *CPopulation::AddExistingPedInCar(CPed *pPed, CVehicle *pVehicle)
 {
+    // the original's `bx lr` is at a return statement (line 3102, column 2) and leaves r0 alone
+    return pPed;
 }
 
 void CPopulation::UpdatePedCount(CPed *pPed, UInt8 AddOrSub)
