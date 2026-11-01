@@ -1,8 +1,15 @@
-// Partial draft: 53/56 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 55/60 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
-// Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplyCollisionAlt,
-// ApplySoftCollision(CPhysical*) and both ApplyFriction overloads, ProcessCollisionSectorList,
-// ProcessShiftSectorList, ProcessCollisionSectorList_SimpleCar, PositionAttachedEntity.
+// Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplySoftCollision(CPhysical*),
+// ProcessCollisionSectorList, ProcessShiftSectorList, PositionAttachedEntity.
+// Drafted, not matching:
+// - ProcessCollisionSectorList_SimpleCar (+108 bytes): logic checked branch by branch against the binary (four
+//   HasContacted cases; friction only after a collision was applied; the first entity with collisions returns true),
+//   but ours hoists the scan-code and g_surfaceInfos loads and keeps more on the stack (frame 0x70 against 0x48).
+//   The outer loop is `while (count--)` over a switch (objects, then vehicles), as the pre-decrement tests show.
+// - ApplyCollisionAlt (same size): the greedy allocator gives the 1.0 constant (shared with fSpeedForAudio) S16 and
+//   fMass S18, the original the other way round (`-debug-only=regalloc`: the constant's live range is the longer one,
+//   so it is allocated first); the ped branch's ReportCollision divides early, as in ApplyCollision(CEntity*) below.
 // Near misses:
 // - ApplyCollision(CEntity*): same size; the two ReportCollision calls' argument set-up is scheduled differently
 //   (the original divides early in the non-ped branch, late in the ped one; ours the other way round). The line
@@ -50,6 +57,7 @@
 #include "Timer.h"
 #include "../Renderer/RealTimeShadow.h"
 #include "../Effects/fx.h"
+#include "../Control/carctrl.h"
 #include "General.h"
 
 CPhysical::CPhysical()
@@ -852,6 +860,169 @@ bool CPhysical::CheckCollision_SimpleCar()
 }
 
 float PHYSICAL_SHIFT_SPEED_DAMP = 0.707f;
+
+bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
+{
+    static CColPoint aColPoints[32];
+    CPtrList *pList;
+    int32 count = 2;
+    float fImpulseMagnitudeA = -1.0f, fImpulseMagnitudeB = -1.0f;
+    Int32 nNoOfCollisions, i = 0;
+    uint8 nAllHalfSpeedCollisions;
+    bool bSwitchOffCol = false;
+
+    if (!GetUsesCollision())
+        return false;
+
+    CVector centre;
+
+    float radius = GetBoundRadius();
+
+    GetBoundCentre(centre);
+
+    while (count--)
+    {
+        switch (count)
+        {
+        case 0:
+            pList = &pSectorList->GetOverlapVehiclePtrList();
+            break;
+        case 1:
+            pList = &pSectorList->GetOverlapObjectPtrList();
+            break;
+        }
+
+        CPtrNode *pNode = pList->GetHeadPtr();
+        while (pNode)
+        {
+            CEntity *pEntity = (CEntity *)pNode->GetPtr();
+            pNode = pNode->GetNextPtr();
+
+            if (pEntity->GetIsTypeObject() && ((CObject *)pEntity)->m_nObjectFlags.bLampPostCollision &&
+                pEntity->GetMatrix().GetUp().z < 0.66f)
+                continue;
+
+            if (pEntity != this && pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
+                pEntity->GetUsesCollision() && pEntity->GetIsTouching(centre, radius))
+            {
+                pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+
+                nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
+
+                if (nNoOfCollisions > 0)
+                {
+                    CPhysical *pPhysical = (CPhysical *)pEntity;
+
+                    if (GetHasContacted() && pEntity->GetHasContacted())
+                    {
+                        for (i = 0; i < nNoOfCollisions; i++)
+                        {
+                            if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
+                            {
+                                SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
+                            }
+                        }
+                    }
+                    else if (GetHasContacted())
+                    {
+                        CVector vecOldMoveFriction = m_vecMoveFriction;
+                        CVector vecOldTurnFriction = m_vecTurnFriction;
+
+                        SetHasContacted(false);
+                        m_vecMoveFriction = m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
+
+                        for (i = 0; i < nNoOfCollisions; i++)
+                        {
+                            if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
+                            {
+                                SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
+
+                                float fAdhesiveLimit = g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                if (ApplyFriction(pPhysical, fAdhesiveLimit, aColPoints[i]))
+                                {
+                                    SetHasContacted(true);
+                                    pEntity->SetHasContacted(true);
+                                }
+                            }
+                        }
+
+                        if (!GetHasContacted())
+                        {
+                            m_vecMoveFriction = vecOldMoveFriction;
+                            m_vecTurnFriction = vecOldTurnFriction;
+                            SetHasContacted(true);
+                        }
+                    }
+                    else if (pEntity->GetHasContacted())
+                    {
+                        CVector vecOldMoveFriction = pPhysical->m_vecMoveFriction;
+                        CVector vecOldTurnFriction = pPhysical->m_vecTurnFriction;
+
+                        pEntity->SetHasContacted(false);
+                        pPhysical->m_vecMoveFriction = pPhysical->m_vecTurnFriction = CVector(0.0f, 0.0f, 0.0f);
+
+                        for (i = 0; i < nNoOfCollisions; i++)
+                        {
+                            if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
+                            {
+                                SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
+
+                                float fAdhesiveLimit = g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                if (ApplyFriction(pPhysical, fAdhesiveLimit, aColPoints[i]))
+                                {
+                                    SetHasContacted(true);
+                                    pEntity->SetHasContacted(true);
+                                }
+                            }
+                        }
+
+                        if (!pEntity->GetHasContacted())
+                        {
+                            pPhysical->m_vecMoveFriction = vecOldMoveFriction;
+                            pPhysical->m_vecTurnFriction = vecOldTurnFriction;
+                            pEntity->SetHasContacted(true);
+                        }
+                    }
+                    else
+                    {
+                        for (i = 0; i < nNoOfCollisions; i++)
+                        {
+                            if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
+                            {
+                                SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
+                                pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
+
+                                float fAdhesiveLimit = g_surfaceInfos.GetAdhesiveLimit(aColPoints[i]) / nNoOfCollisions;
+
+                                if (ApplyFriction(pPhysical, fAdhesiveLimit, aColPoints[i]))
+                                {
+                                    SetHasContacted(true);
+                                    pEntity->SetHasContacted(true);
+                                }
+                            }
+                        }
+                    }
+
+                    if (pEntity->GetStatus() == STATUS_SIMPLE)
+                    {
+                        pEntity->SetStatus(STATUS_PHYSICS);
+                        if (pEntity->GetIsTypeVehicle())
+                            CCarCtrl::SwitchVehicleToRealPhysics((CVehicle *)pEntity);
+                    }
+
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
 
 void CPhysical::ProcessShift()
 {
