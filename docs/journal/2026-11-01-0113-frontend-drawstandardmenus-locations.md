@@ -30,7 +30,7 @@
 - An instruction whose line is a statement with no branch of its own, followed by a compare on the next `if` line,
   is a condition CSE'd from an assignment to a local whose location vanished
   (`docs/symptoms/cse-condition-line-from-an-assignment.md`).
-- What is left is register allocation, and the traces show it starts before the allocator:
+- What is left is register allocation, and the traces show it starts before the allocator (corrected 2026-11-01-1450: it was source, see that entry; the `0xff` reasoning below is wrong):
   - `cc-debug.sh -mllvm -debug-only=regalloc`: `this` is dequeued first (hinted to `r0`, the largest range) and takes
     `r4`; `OptionLoop` has no hint, so it waits for all the hinted ranges and can't evict `this`
     (4.84e-3 against 7.94e-3). In the original `this` is in `r8`, `OptionLoop` in `r4` but spilled around the

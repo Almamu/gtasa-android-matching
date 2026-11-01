@@ -1,12 +1,3 @@
-// Not matching yet: only DrawStandardMenus (8980 bytes against 9016, idiff ratio 0.81; the rest match). Its logic
-// follows the original and the locals' constant locations agree with the DWARF's (OptionHighlighted starts true
-// and goes false when m_EditingControlOptions, Y starts at 0 at the top, starting_count is set by an if/else so it
-// has no location, IsCloudSlot is assigned the cloud-slot test (the orr on its own line) and used by the colour
-// test, xbound/y_pos start at 0 and the sliders' Y is StretchY(y_pos)). Left: register allocation only (the
-// original keeps this in r8, OptionLoop in r4 spilled around the save-slot block and ArrowPosition in r4 in the
-// arrow code; ours keeps this in r4, OptionLoop in r8, ArrowPosition on the stack). Pre-RA differences that remain:
-// MachineLICM hoists the CRGBA alpha 0xff (one vreg, CSE'd) and 70.0 early in ours, while the original
-// materialises each 0xff at its own line and hoists 70.0 last; see the journal entry of 2026-11-01.
 #include "Frontend.h"
 #include "CloudSaves.h"
 #include "Menus.h"
@@ -359,6 +350,14 @@ void CMenuManager::DrawBackground()
     if (!TexturesLoaded)
         return;
 
+    // FAKEMATCH: the original's lines 731-772 leave no code but declare backgroundToDraw (uint8, line 737) and
+    // BackGroundBox (CRect, line 741), both without a location, and its function order has StretchX before StretchY
+    // and PrintMap before DrawStandardMenus (clang places a function where it is first referenced). This dead code
+    // stands in for what the original computed and threw away, referencing them in that order.
+    uint8 backgroundToDraw = CurrentScreen;
+    CRect BackGroundBox(StretchX(0.0f), StretchY(0.0f), StretchX(640.0f), StretchY(448.0f));
+    PrintMap();
+
     CSprite2d::DrawRect(CRect(-5.0f, -5.0f, RsGlobal.screenWidth + 5, RsGlobal.screenHeight + 5), CRGBA(0, 0, 0, 255));
 
     if (CurrentScreen == 34)
@@ -421,7 +420,7 @@ void CMenuManager::DrawBackground()
         MessageScreen("FEA_SMP", false, false);
 
         static int anim_x = 320;
-        static bool8 dir;
+        static int dir;
         if (CTimer::m_FrameCounter & 4)
         {
             anim_x -= dir ? 1 : -1;
@@ -549,6 +548,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     {
         pMainString = NULL;
         pExtraString = NULL;
+        ArrowPosition = 0;
 
         if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 >= 1 &&
             aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 <= 10)
@@ -644,7 +644,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 else if (CGenericGameStorage::GetSlot(tempOptionLoop) == 2)
                     pMainString = TheText.Get("FESZ_CS");
 
-                if (pMainString == NULL || pMainString[0] == 0)
+                if (pMainString == NULL || !pMainString[0])
                 {
                     if (tempOptionLoop == 6 || tempOptionLoop == 7)
                     {
@@ -663,7 +663,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     ArrowPosition = StretchX(40.0f);
                 }
 
-                if ((tempOptionLoop == 8 || tempOptionLoop == 9) && OptionLoop == CurrentOption)
+                if ((tempOptionLoop == 8 || tempOptionLoop == 9) && OptionLoop != CurrentOption)
                     CFont::SetColor(CRGBA(0, 204, 255, 255));
                 else if (IsCloudSlot && OptionLoop != CurrentOption)
                     CFont::SetColor(CloudColor);
@@ -685,18 +685,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             }
             else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown9 == 13)
             {
-                switch (m_ControlMethod)
-                {
-                case 0:
+                if (m_ControlMethod == 0)
                     pMainString = TheText.Get("FEC_MOU");
-                    break;
-                case 1:
+                else if (m_ControlMethod == 1)
                     pMainString = TheText.Get("FEJ_TIT");
-                    break;
-                case 2:
+                else if (m_ControlMethod == 2)
                     pMainString = TheText.Get("FEC_MOU");
-                    break;
-                }
             }
             else
                 pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName);
@@ -925,7 +919,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 MobileSetting curSetting =
                     (MobileSetting)(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction - 71);
                 pExtraString = TheText.Get(MobileSettings::GetValueName(curSetting));
-                if (curSetting == 3 && MobileSettings::Get(curSetting) == -1)
+                if (curSetting == MS_SteerType && MobileSettings::Get(MS_SteerType) == -1)
                     pExtraString = TheText.Get("FET_NOT");
                 break;
             }
@@ -1107,12 +1101,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 }
                 break;
             }
-        }
 
-        if (pMainString)
-            Y += CFont::GetNumberLines(60.0f, Y, pMainString) * PIXELSPERLINE;
-        if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction == 32)
-            Y += 70.0f;
+            if (pMainString)
+                Y += CFont::GetNumberLines(60.0f, Y, pMainString) * PIXELSPERLINE;
+
+            if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction == 32)
+                Y += 70.0f;
+        }
     }
 }
 
