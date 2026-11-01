@@ -34,9 +34,14 @@ float GetZVal(float ScreenZ)
     float zFar = CDraw::GetFarClipZ();
     float zNear = CDraw::GetNearClipZ();
     float zDiff = zFar - zNear;
-    float WVal = ScreenZ * 0.95f - 1.0f;
 
-    return (2.0f * zFar * zNear / zDiff - WVal * ((zFar + zNear) / zDiff)) / -WVal;
+    ScreenZ = ScreenZ * 0.95f - 1.0f;
+
+    const float ZVal1 = ScreenZ * ((zFar + zNear) / zDiff);
+    const float ZVal2 = 2.0f * zFar * zNear / zDiff;
+
+    const float WVal = -ScreenZ;
+    return (ZVal2 - ZVal1) / WVal;
 }
 
 void CSprite::Initialise()
@@ -142,9 +147,10 @@ void CSprite::InitSpriteBuffer2D()
 void CSprite::RenderBufferedOneXLUSprite(float ScreenX, float ScreenY, float ScreenZ, float SizeX, float SizeY, UInt8 R,
                                          UInt8 G, UInt8 B, Int16 Intensity16, float RecipZ, UInt8 Alpha)
 {
-    RwReal x[4], y[4], u[4], v[4];
+    // Line 340, before the arrays' declaration (349): the store precedes their lifetime markers in the entry block
+    CSprite::m_bFlushSpriteBufferSwitchZTest = false;
 
-    m_bFlushSpriteBufferSwitchZTest = false;
+    RwReal x[4], y[4], u[4], v[4];
 
     x[0] = ScreenX - SizeX;
     x[1] = ScreenX - SizeX;

@@ -136,8 +136,8 @@ void CFireManager::Update()
         {
             float Angle = CGeneral::GetRandomNumberInRange(0.0f, TWOPI);
             float distAway = CGeneral::GetRandomNumberInRange(35.0f, 60.0f);
-            CVector Coors = TheCamera.GetPosition();
-            Coors += CVector(CMaths::Sin(Angle) * distAway, CMaths::Cos(Angle) * distAway, 10.0f);
+            CVector Coors(CMaths::Sin(Angle) * distAway, CMaths::Cos(Angle) * distAway, 10.0f);
+            Coors += TheCamera.GetPosition();
 
             bool bGroundFound;
             CEntity *pEnt;
@@ -147,17 +147,20 @@ void CFireManager::Update()
             camToPt.Normalise();
             float dot = DotProduct(camToPt, TheCamera.GetForward());
 
-            if (pEnt && bGroundFound && pEnt->m_nFlags.bDontCastShadowsOn && Coors.z > 0.5f)
+            if (pEnt && pEnt->m_nFlags.bDontCastShadowsOn)
             {
-                if (dot > 0.2 || CGeneral::GetRandomTrueFalse())
+                if (bGroundFound && Coors.z > 0.5f)
                 {
-                    FxSystem_c *pFxSys = g_fxMan.CreateFxSystem("riot_smoke", &Coors, NULL, true);
-                    if (pFxSys)
-                        pFxSys->PlayAndKill();
-                }
-                else
-                {
-                    StartFire(Coors, CGeneral::GetRandomNumberInRange(0.5f, 1.0f), false, NULL, 30000, 5, false);
+                    if (dot > 0.2 || CGeneral::GetRandomTrueFalse())
+                    {
+                        FxSystem_c *pFxSys = g_fxMan.CreateFxSystem("riot_smoke", &Coors, NULL, true);
+                        if (pFxSys)
+                            pFxSys->PlayAndKill();
+                    }
+                    else
+                    {
+                        StartFire(Coors, CGeneral::GetRandomNumberInRange(0.5f, 1.0f), false, NULL, 30000, 5, false);
+                    }
                 }
             }
         }
@@ -189,13 +192,16 @@ void CFireManager::Update()
             }
         }
 
+        // The original reads m_Fires[BiggestFire].m_vLocation in the loop below (its loads aren't hoisted), so this
+        // copy is dead (GroupCenter keeps no location).
         GroupCenter = m_Fires[BiggestFire].m_vLocation;
         TotalWeight = 0;
         float TotalStrength = 0.0f;
 
         for (Int32 C = 0; C < 60; C++)
         {
-            if (!bFireUsed[C] && m_Fires[C].m_bActive && (m_Fires[C].m_vLocation - GroupCenter).Magnitude2D() < 6.0f)
+            if (!bFireUsed[C] && m_Fires[C].m_bActive &&
+                (m_Fires[C].m_vLocation - m_Fires[BiggestFire].m_vLocation).Magnitude2D() < 6.0f)
             {
                 TotalStrength += m_Fires[C].m_Strength;
                 Int32 Weight = CMaths::Ceil(m_Fires[C].m_Strength);
@@ -207,17 +213,17 @@ void CFireManager::Update()
 
         if (TotalWeight != 0 && TotalStrength > 4.0f)
         {
-            UInt8 R2, G2, B2;
-            float Size = TotalStrength - 6.0f + 3.0f < 7.0f ? TotalStrength - 6.0f + 3.0f : 7.0f;
+            // Declared on lines 371-373 of the original but unused: the colours are computed in the call (line 379).
+            UInt8 R2;
+            UInt8 G2;
+            UInt8 B2;
+            float Size = MIN(TotalStrength - 6.0f + 3.0f, 7.0f);
             float Random = CGeneral::GetRandomNumberInRange(0.6f, 1.0f);
             CVector TempCoors = m_Fires[BiggestFire].m_vLocation;
             TempCoors.z += 5.0f;
-            R2 = Random * 64.0f;
-            G2 = Random * 50.0f;
-            B2 = Random * 32.0f;
             CShadows::StoreStaticShadow((u_native)&m_Fires[BiggestFire], 2, gpShadowExplosionTex, &TempCoors,
-                                        Size * 1.2f, 0.0f, 0.0f, Size * -1.2f, 0, R2, G2, B2, 10.0f, 1.0f, 40.0f, false,
-                                        0.0f);
+                                        Size * 1.2f, 0.0f, 0.0f, Size * -1.2f, 0, 64 * Random, 50 * Random, 32 * Random,
+                                        10.0f, 1.0f, 40.0f, false, 0.0f);
         }
     }
 }

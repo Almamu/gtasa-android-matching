@@ -4,27 +4,40 @@
 
 void _rwRGBAFromImage8(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *image, RwInt32 size)
 {
-    RwInt32 red = 0, green = 0, blue = 0, alpha = 0;
-    RwInt32 x, y;
-
-    for (y = 0; y < (1 << size); y++)
+    RwInt32 red, green, blue, alpha;
+    RwInt32 y, x;
+    RwRGBA *palette = image->palette;
+    RwInt32 useSize = 1 << size;
+    // Lines 109-112 of the original: the four sums are zeroed as statements (no rows of their own).
+    red = 0;
+    green = 0;
+    blue = 0;
+    alpha = 0;
+    for (y = 0; y < useSize; y++)
     {
-        for (x = 0; x < (1 << size); x++)
-        {
-            const RwRGBA *col = &image->palette[pixel[x]];
+        const RwUInt8 *cur = pixel;
 
-            red += col->red;
-            green += col->green;
-            blue += col->blue;
-            alpha += col->alpha;
+        for (x = 0; x < useSize; x++)
+        {
+            // cur is bumped (LSR folds it into pixel + x, so it keeps no location); indexing it with x gives
+            // other phis and registers for the four sums.
+            const RwRGBA *colIn = &palette[*cur++];
+
+            red += colIn->red;
+            green += colIn->green;
+            blue += colIn->blue;
+            alpha += colIn->alpha;
         }
+
         pixel += image->stride;
     }
 
-    colOut->red = (RwUInt8)(red >> (size * 2));
-    colOut->green = (RwUInt8)(green >> (size * 2));
-    colOut->blue = (RwUInt8)(blue >> (size * 2));
-    colOut->alpha = (RwUInt8)(alpha >> (size * 2));
+    size *= 2;
+
+    colOut->red = (RwUInt8)(red >> size);
+    colOut->green = (RwUInt8)(green >> size);
+    colOut->blue = (RwUInt8)(blue >> size);
+    colOut->alpha = (RwUInt8)(alpha >> size);
 }
 
 void _rwRGBAFromImage32(RwRGBA *colOut, const RwUInt8 *pixel, const RwImage *image, RwInt32 size)

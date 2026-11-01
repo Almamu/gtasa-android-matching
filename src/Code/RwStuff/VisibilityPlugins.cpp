@@ -358,15 +358,17 @@ RpAtomic *CVisibilityPlugins::RenderWheelAtomicCB(RpAtomic *pAtomic)
 
 RpAtomic *CVisibilityPlugins::RenderObjNormalAtomic(RpAtomic *pAtomic)
 {
-    RwMatrix *pMatrix = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
+    RwMatrix *pAtomMatrix = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
+    RwV3d result;
+    float len;
 
-    RwV3d camToObj;
-    RwV3dSub(&camToObj, RwMatrixGetPos(pMatrix), ms_pCameraPosn);
+    RwV3dSub(&result, RwMatrixGetPos(pAtomMatrix), ms_pCameraPosn);
 
-    float dist = RwV3dLength(&camToObj);
+    len = RwV3dLength(&result);
 
-    float dot = RwV3dDotProduct(RwMatrixGetUp(pMatrix), &camToObj);
-    if (dist > 8.0f && dot < -0.3f * dist)
+    // Line 820's columns put the dot product test first (LLVM swaps the two tests).
+    float dotProduct = RwV3dDotProduct(&result, RwMatrixGetUp(pAtomMatrix));
+    if (dotProduct < -0.3f * len && len > 8.0f)
         return pAtomic;
 
     AtomicDefaultRenderCallBack(pAtomic);
