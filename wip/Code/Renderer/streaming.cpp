@@ -1,26 +1,34 @@
-// Waiting in wip/: all 127 functions drafted, in source order; 109 match funcdiff (`make report` counts them). The
+// Waiting in wip/: all 127 functions drafted, in source order; 110 match funcdiff (`make report` counts them). The
 // unit can only move to src/ once every function has the original's size: tail calls and calls inside this unit
 // are resolved by the assembler, so their bytes depend on the whole layout. Many functions differ only in those
 // encodings (LoadInitialPeds, LoadInitialWeapons, LoadZoneVehicle, FlushRequestList, RequestSpecialChar,
 // RequestBigBuildings, MakeSpaceFor, GetDiscInDrive, SetModelIsDeletable, StreamCopModels,
-// PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene...). Left:
+// PossiblyStreamCarOutAfterCreation, SetSpecialCharIsDeletable, LoadScene, RequestFile...). Left:
 // - Size difference: RequestModelStream (8 bytes short), register allocation only: the instructions and blocks are
 //   the original's, but the original keeps the 0xffff constant in lr through the request loop (rematerialised after
-//   each call) and totalSize in r3 with `totalSize + size` in a new register; ours gives lr to totalSize. The
-//   loop body isn't one tab deeper than the rest of the function: the whole function after the first
-//   GetNextFileOnCd is inside `if (index != -1)` (the while and for at column 3, ms_bLoadingBigModel and
-//   ms_numModelsRequested-- at depth 3), which doesn't change the code. Not it either: any order of the request
-//   loop's six phis (none gives 1116 bytes), the add before the stores, a guard around the stores, `pToLoad` as the
-//   loop condition (the for's `++` at column 35 fits `i < 16 && pToLoad` as well as a spacing-only change of
-//   `i < 16 && index != -1`). Next: the greedy trace's split of the 0xffff interval (`RS_Split`, cascade 6: lr has
-//   "no positive bundles" because totalSize took it first).
+//   each call), index in r6 (r4 in ours, from the first loop on) and totalSize in r3, spilled around the calls;
+//   ours gives lr to a split piece of totalSize, so the constant's region split finds "no positive bundles" for lr
+//   (`-debug-only=regalloc`). The original's `totalSize + size` at the top of the store block (before the stores of
+//   lines 2742/2743) isn't a source order: the post-RA scheduler (on for Thumb2) hoists it once it gets a register
+//   of its own (docs/symptoms/instruction-above-earlier-lines-from-the-post-ra-scheduler.md); in ours it overwrites
+//   totalSize, which the bufferOffset store still reads. The loop body isn't one tab deeper than the rest of the
+//   function: the whole function after the first GetNextFileOnCd is inside `if (index != -1)` (the while and for at
+//   column 3, ms_bLoadingBigModel and ms_numModelsRequested-- at depth 3), which doesn't change the code. Ruled out
+//   by IR surgery on our optimised IR (none gives the original): any order of the loop's six phis, the IR order of
+//   the add inside its block, every single move of one block to another place (1369 orders; block order barely
+//   changes the allocation), swapping the operands of each commutative instruction (42), strong branch weights on
+//   each branch in turn (52). Not it in the source: dead code using bCopyToHardDrive/aIndex/numIndex in the line
+//   gaps (2744-2748, 2795-2805), a guard around the stores, `pToLoad` as the loop condition (the for's `++` at
+//   column 35 fits `i < 16 && pToLoad` as well as a spacing-only change of `i < 16 && index != -1`). Next: compare
+//   the queue order of the first four hinted intervals (ch, startPosn, totalSize, index): if index were dequeued
+//   before totalSize it would get r6 as in the original.
 // - Same size: ProcessLoadingChannel (the error branch stores `error` before `status` in the original, but the line
-//   table has the status store first, and writing it first lets the IDLE/ERROR stores merge),
-//   RequestSpecialModel (PoolIndex and the slot offset swap registers in the ped loop), AddEntity (and #7/cmp #3
-//   against the original's and #6/cmp #2), RemoveCurrentZonesModels (scheduling at the start), CompareRequest
-//   (ours tests a > end before b > end; the line's columns say the text is `(CStreamingInfo **)a < sorted ||
-//   (CStreamingInfo **)b > sorted+numberOfEntries || ...` in this order), RequestFile (scheduling of the image
-//   load).
+//   table has the status store first; written first, the GEP of `ms_channel[ch].status` starts both arms of
+//   `if (status == 0)` and SimplifyCFG hoists it above the branch), RequestSpecialModel (PoolIndex and the slot
+//   offset swap registers in the ped loop), RemoveCurrentZonesModels (scheduling at the start), CompareRequest (the
+//   original tests a < sorted, b > end, b < sorted, a > end; ours a < sorted, then a > end, b < sorted, b > end:
+//   Reassociate sorts the merged `or` of the last three by rank and b > end ties with a > end. Not it: any order of
+//   the four terms (24), void/pointer casts on each (81), nested ifs, a local end, `&sorted[numberOfEntries]`).
 // - Names the DWARF doesn't have are commented literals: the 0x20 streaming flag (LoadScene), model 7, car group 29
 //   (boats), ped groups 18-32, special characters at 290, the emergency and taxi models.
 #include "Streaming.h"
@@ -2049,7 +2057,7 @@ void CStreaming::MakeSpaceFor(int32 bytes)
 
 CLink<CEntity *> *CStreaming::AddEntity(CEntity *pEntity)
 {
-    if (pEntity->GetIsTypePed())
+    if (pEntity->GetIsTypePed() || pEntity->GetIsTypeVehicle())
         return NULL;
 
     CLink<CEntity *> *pLink = ms_rwObjectInstances.Insert(pEntity);
@@ -2603,11 +2611,15 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, i
 {
     uint32 oldSize, oldPosn;
 
-    if (ms_aInfoForModel[index].GetCdPosnAndSize(oldPosn, oldSize) && oldSize == size &&
-        oldPosn == (posn | (image << 24)))
+    posn |= image << 24;
+
+    if (ms_aInfoForModel[index].GetCdPosnAndSize(oldPosn, oldSize))
     {
-        RequestModel(index, flags);
-        return;
+        if (oldPosn == posn && oldSize == size)
+        {
+            RequestModel(index, flags);
+            return;
+        }
     }
 
     RemoveModel(index);
