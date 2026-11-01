@@ -5,8 +5,10 @@
 //   results' tests in both builds.
 // - FireInstantHit: 28 bytes short (ratio 0.69). The original places the player-camera branch's pTargetPosn == NULL
 //   part (Find3rdPersonCamTargetVector, line 930 on) and the IK branch's ped/vehicle targeting (833-910) after the
-//   common tail, and spills pWeaponInfo to [sp, #0x4c]. The gun-shell switch's skip path (all its case bodies are
-//   line 0), the pellet retrace condition and the water test's ternary are unconfirmed shapes.
+//   common tail, and spills pWeaponInfo to [sp, #0x4c]. The Find3rd block is followed there by its own copy of lines
+//   934-938 (fxShotVector = ...; Normalise(); if (fAccuracy != 0.0f)), far bigger than block placement's tail
+//   duplication threshold, so look for a source shape that repeats them. The gun-shell switch's skip path (all its
+//   case bodies are line 0), the pellet retrace condition and the water test's ternary are unconfirmed shapes.
 // - DoBulletImpact: 16 bytes short (ratio 0.94). The object case's !GetIsStatic() force block is placed late in the
 //   original (with the GetIsStatic test duplicated and nIncrementalHit reloaded); the head-shot magBlood is an
 //   ite pair in the original, a select in ours; the original tail-duplicates the final if (pEntity && ...) test.
@@ -892,7 +894,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
                 }
             }
 
-            if (pHitEntity->GetIsTypeVehicle() || pHitEntity->GetIsTypePed())
+            if (pHitEntity->GetIsTypePed() || pHitEntity->GetIsTypeVehicle())
             {
                 if ((aPelletLineRatios[0] == 1.0f || (float)nCountHits / (float)nNumPellets < 0.5f) &&
                     nLookSpreadShots < 2)
@@ -1959,7 +1961,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                     ((CVehicle *)pHitEntity)->BurstTyre(pColPoint->GetPieceTypeB(), true);
                     g_fx.AddTyreBurst(pColPoint->GetPosition(), pColPoint->GetNormal());
 
-                    if (pEntity && pEntity->GetIsTypePed())
+                    if (pEntity && pEntity->GetType() == ENTITY_TYPE_PED)
                     {
                         CVehicle *pVeh = (CVehicle *)pHitEntity;
                         if (pVeh->pDriver)
