@@ -12,7 +12,7 @@
   negated scalar (`docs/symptoms/negated-scalar-times-vector-commutes-its-vmuls.md`, PR #1132), here a negated
   quotient.
 
-**Learned (AttachEntityToEntity, still -2 bytes each):**
+**Learned (AttachEntityToEntity, still -2 bytes each):** **Corrected in 2026-11-01-2305-physical-pass8-and-term-columns.md: 5566:23 is the `&&` after `GetIsTypeObject()`, the type test comes before the hanging test, and both overloads match.**
 
 - The original's columns fit `pEnt->GetIsPhysical() && <pEnt's bInfiniteMass>` on 5565 and
   `\t&& !m_nPhysicalFlags.bHangingPhysics && GetIsTypeObject())` on 5566: pEnt's test branches at 5566:2 (the `&&`
