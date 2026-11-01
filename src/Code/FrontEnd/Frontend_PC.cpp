@@ -1,22 +1,3 @@
-// Work in progress: 19 of 20 functions match (CheckRedefineControlInput through a FAKEMATCH: its controller type is
-// an if/else, lines 2272-2277, not a ternary; see the note at its condition). Left:
-// - DrawControllerBound (1944 bytes, the original 1948): only the row-Y induction variable left. LSR bases it on
-//   StartingYPos (TopBox = sxth(r5 + 1), CurrentYPos from r5); the original bases it on StartingYPos + 1
-//   (TopBox = sxth r5, CurrentYPos from r5 - 1), and the register allocation follows. The cause is the order of
-//   OptionProcessing's phi's use list, nothing else in the IR: in our optimised IR (-S -emit-llvm
-//   -Xclang -emit-llvm-uselists) the TopBox mul is its last use, after the latch's OptionProcessing + 1; a
-//   uselistorder that puts the mul before the add (compiled with -Xclang -disable-llvm-passes) matches 1948/1948.
-//   Traced with -mllvm -opt-bisect-limit=N: Reassociate always relinks the mul (canonicalizeOperands swaps it, the
-//   rewrite swaps it back), LoopRotate's SSAUpdater reverses the whole list, and removing the latch's merge phi
-//   relinks the add. Tried without a change: every TopBox operand order, parenthesisation and cast, the latch
-//   duplicated before a continue, == operand orders, a default in the outer switch, for/while forms, the
-//   NewLineSize switch's case order (the DWARF puts default before case 1; no code change).
-//   The FET_EIG test is a stand-in: the original's -2 path reaches it and the rest of the != -1 branch skips it;
-//   the (== -1 || == -2) condition gives that CFG, as does ending the else branch with the latch and a continue
-//   followed by a plain if (OptionProcessing == ListSelection), which fits the line table's column better.
-//   From the DWARF: the loop counter is OptionProcessing and the action OptionToDisplay (names swapped from what
-//   they hold), the loop is a while (line 1069's column), FEC_QUE goes through NoOptionSetText, TimeForFlash = 1500;
-//   the line table's columns put ListSelection first in TopBox's test (1184:7, && at 1184:41).
 #include "Frontend.h"
 #include "Menus.h"
 #include "../Audio/AudioEngine.h"
@@ -80,7 +61,7 @@ void CMenuManager::UserInput()
             DisplayTheMouse = true;
     }
 
-    static Int8 oldOption;
+    static Int8 oldOption = -99;  // .data: 0x9d
     Int8 oldMouseOption;
 
     oldOption = CurrentOption;
@@ -790,6 +771,10 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
         break;
     }
 
+    // a second OptionProcessing = 0 before line 1067's call: the DWARF's OptionProcessing has a constant-0 location
+    // in the tail-call path that skips the loop (a dbg.value after the call would be dropped with the tail call)
+    OptionProcessing = 0;
+
     StretchY(StartingYPos);
 
     while (OptionProcessing < NumOptions)
@@ -910,10 +895,18 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                 OptionToDisplay = -1;
                 break;
             case 36:
-                OptionToDisplay = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_LEFT;
+                // if/else, not a ternary: the original's OptionToDisplay has no location for the select (a ternary's
+                // store adds a register location before the phi's spill)
+                if (m_ControlMethod == 0)
+                    OptionToDisplay = -1;
+                else
+                    OptionToDisplay = PED_1RST_PERSON_LOOK_LEFT;
                 break;
             case 37:
-                OptionToDisplay = m_ControlMethod == 0 ? -1 : PED_1RST_PERSON_LOOK_RIGHT;
+                if (m_ControlMethod == 0)
+                    OptionToDisplay = -1;
+                else
+                    OptionToDisplay = PED_1RST_PERSON_LOOK_RIGHT;
                 break;
             case 38:
                 OptionToDisplay = PED_1RST_PERSON_LOOK_UP;
@@ -1056,17 +1049,23 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
             break;
         }
 
-        Int32 textcolour;
+        // textcolour is never read: the DWARF's location list is 255 from line 1184's test, 0 from the join after it
+        Int32 textcolour = 255;
 
         if (ListSelection == OptionProcessing && !bOppositeScreen)
         {
-            Int16 TopBox = StartingYPos + OptionProcessing * NewLineSize + 1;
+            // ListSelection, not OptionProcessing (equal here): GVN replaces the load with OptionProcessing only after
+            // InstCombine has removed the latch's merge phi, so the mul becomes the counter's newest use and LSR
+            // bases the row IV on StartingYPos + 1 as the original does (OptionProcessing gives StartingYPos)
+            Int16 TopBox = StartingYPos + ListSelection * NewLineSize + 1;
 
             CSprite2d::DrawRect(CRect(StretchX(260.0f), StretchY(TopBox), RsGlobal.screenWidth - StretchX(20.0f),
                                       StretchY(TopBox + 10)),
                                 CRGBA(172, 203, 241, 255));
             CFont::SetColor(CRGBA(255, 255, 255, 255));
         }
+
+        textcolour = 0;
 
         CFont::SetOrientation(1);
         CFont::SetScale(StretchY(0.6f));
@@ -1103,70 +1102,70 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
                 if (!bOppositeScreen)
                     CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_CMP"));
             }
-            else
+            else if (NumOfOptionsFoundWithOrder == 0)
             {
-                if (NumOfOptionsFoundWithOrder == 0)
+                MenuIsAbleToQuit = false;
+
+                if (OptionProcessing != ListSelection)
                 {
-                    MenuIsAbleToQuit = false;
+                    CFont::SetColor(CRGBA(200, 50, 50, 255));
 
-                    if (OptionProcessing != ListSelection)
-                    {
-                        CFont::SetColor(CRGBA(200, 50, 50, 255));
-
-                        if (!bOppositeScreen)
-                            CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_UNB"));
-                    }
-                    else if (!m_EditingControlOptions)
-                    {
-                        CFont::SetColor(CRGBA(200, 50, 50, 255));
-
-                        if (!bOppositeScreen)
-                            CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_UNB"));
-                    }
+                    if (!bOppositeScreen)
+                        CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_UNB"));
                 }
-
-                if (OptionProcessing == ListSelection)
+                else if (!m_EditingControlOptions)
                 {
-                    OptionToChange = OptionToDisplay;
+                    CFont::SetColor(CRGBA(200, 50, 50, 255));
 
-                    if (m_EditingControlOptions)
-                    {
-                        static bool8 ColourSwitch = false;
-                        static UInt32 LastFlash = 0;
-
-                        if (GETTIMEINMILLISECONDS() - LastFlash > 150)
-                        {
-                            ColourSwitch = !ColourSwitch;
-                            LastFlash = GETTIMEINMILLISECONDS();
-                        }
-
-                        if (ColourSwitch)
-                        {
-                            CFont::SetColor(CRGBA(0, 0, 0, 255));
-                            NoOptionSetText = TheText.Get("FEC_QUE");
-
-                            if (!bOppositeScreen)
-                                CFont::PrintString(x_pos, CurrentYPos, NoOptionSetText);
-                        }
-
-                        if (!m_DeleteAllBoundControls)
-                            DisplayHelperText((char *)"FET_RIG");
-                        else
-                            DisplayHelperText((char *)"FET_CIG");
-
-                        CanBeDefined = true;
-                    }
-                    else
-                    {
-                        DisplayHelperText((char *)"FET_CIG");
-                        CanBeDefined = false;
-                        m_DeleteAllBoundControls = false;
-                    }
+                    if (!bOppositeScreen)
+                        CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_UNB"));
                 }
             }
         }
 
-        if ((OptionToDisplay == -1 || OptionToDisplay == -2) && OptionProcessing == ListSelection)
+        // line 1248's columns: ListSelection loaded at 25, the branch at the && at 39 (OptionProcessing==ListSelection
+        // && ..., depth 2); the -1 and -2 paths load ListSelection on this line and compare it on FET_EIG's (1285:7),
+        // so FET_EIG is this if's else. The rest of the condition folds away (unconfirmed: any test that is false
+        // for -1 and -2 and known true after the != -1, != -2 tests above gives the same code)
+        if (OptionProcessing == ListSelection && OptionToDisplay != -1 && OptionToDisplay != -2)
+        {
+            OptionToChange = OptionToDisplay;
+
+            if (m_EditingControlOptions)
+            {
+                static bool8 ColourSwitch = false;
+                static UInt32 LastFlash = 0;
+
+                if (GETTIMEINMILLISECONDS() - LastFlash > 150)
+                {
+                    ColourSwitch = !ColourSwitch;
+                    LastFlash = GETTIMEINMILLISECONDS();
+                }
+
+                if (ColourSwitch)
+                {
+                    CFont::SetColor(CRGBA(0, 0, 0, 255));
+                    NoOptionSetText = TheText.Get("FEC_QUE");
+
+                    if (!bOppositeScreen)
+                        CFont::PrintString(x_pos, CurrentYPos, NoOptionSetText);
+                }
+
+                if (!m_DeleteAllBoundControls)
+                    DisplayHelperText((char *)"FET_RIG");
+                else
+                    DisplayHelperText((char *)"FET_CIG");
+
+                CanBeDefined = true;
+            }
+            else
+            {
+                DisplayHelperText((char *)"FET_CIG");
+                CanBeDefined = false;
+                m_DeleteAllBoundControls = false;
+            }
+        }
+        else if (OptionProcessing == ListSelection)
             DisplayHelperText((char *)"FET_EIG");
 
         OptionProcessing++;
