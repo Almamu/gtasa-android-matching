@@ -1,8 +1,10 @@
 // TaskAttack.cpp (chunk #165): most functions match; what's left:
-// - Four functions only differ by an in-unit tail call's offset (b.w), which follows once the unit's layout is
-//   complete: KillPedOnFootArmed::ControlSubTask (its switch has a FAKEMATCH empty case, label unknown, that fixes
-//   the literal pool's order), KillPedOnFoot::CreateNextSubTask, DestroyCarMelee::CreateFirstSubTask and
-//   CTaskSimpleUseGun::ClearAnim.
+// - Four functions are still a few bytes off (FightStrike, BeHitWhileBlocking, GetAvailableComboSet,
+//   SeekCoverUntilTargetDead::CreateFirstSubTask): the unit can't move to src/ until they have their size. Five more
+//   are the original's size (CTaskSimpleFight::ProcessPed, FightHitObj, ChooseAttackAI, GangDriveBy::ProcessPed,
+//   BeHitWhileMoving::StartAnim).
+// - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
+//   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
 //   the table into that function's literal pool (adr) and FightHitPed stops matching.
 // - ChooseAttackPlayer matches with marked target-scan/register workarounds; cleanup #1072 tracks its natural form.
@@ -385,7 +387,10 @@ float CTaskSimpleFight::GetRange() const
     return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].fGroupRange;
 }
 
-// TODO: doesn't match yet (the switch's blocks are laid out differently)
+// TODO: 12 bytes short: the original's switch is a tbb table over 7..12 whose KNIFE (9) entry skips the m_nComboSet
+// tests (jump-threaded into the case's last test, which line 547 makes `nAttackCombo == MCOMBO_KNIFE && (... ||
+// ...)` at columns 38/72); ours has one destination for 8..12. A `case MCOMBO_KNIFE:` label falling through gets the
+// table (264 bytes) but no threading: LVI only threads on the switch's own value (an i32 sext here, the test's i8)
 bool CTaskSimpleFight::BeHitWhileBlocking(CPed *pPed, CPed *pAttacker, int8 nAttackCombo, int8 nAttackMove)
 {
     if (m_nLastCommand == MCOMMAND_BLOCK && m_pAnim && !m_pAnim->IsFlagSet(ASSOC_RUNNING) &&
@@ -619,7 +624,9 @@ void CTaskSimpleFight::StartAnim(CPed *pPed, int nNewMove)
     m_nNextCommand = MCOMMAND_IDLE;
 }
 
-// TODO: doesn't match yet (block layout: the return-0 paths are placed differently)
+// TODO: 4 bytes long: the original threads the not-IDLE/BLOCK edge of line 824 past the IDLE test (`bne` to a
+// `mov r9, #4` before the next block); ours if-converts it (ite). Early return, function-scope pWeaponInfo/nComboSet
+// and line 824's `nNextCommand != MCOMMAND_ATTACK_2 && ...` follow the DWARF and columns (no byte change)
 int8 CTaskSimpleFight::GetAvailableComboSet(CPed *pPed, int8 nNextCommand)
 {
     int32 blockIndex;
@@ -640,56 +647,51 @@ int8 CTaskSimpleFight::GetAvailableComboSet(CPed *pPed, int8 nNextCommand)
         }
         return MCOMBO_IDLE;
     }
-    if (nNextCommand == MCOMMAND_IDLE || nNextCommand == MCOMMAND_BLOCK ||
-        (nNextCommand >= MCOMMAND_ATTACK_1 && nNextCommand <= MCOMMAND_ATTACK_4))
+    if (nNextCommand != MCOMMAND_IDLE && nNextCommand != MCOMMAND_BLOCK &&
+        (nNextCommand < MCOMMAND_ATTACK_1 || nNextCommand > MCOMMAND_ATTACK_4))
+        return MCOMBO_IDLE;
+
+    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
+    int8 nComboSet = pWeaponInfo->GetMeleeCombo();
+    if (nNextCommand == MCOMMAND_ATTACK_2)
+        nComboSet = pPed->m_nExtraMeleeCombo;
+    if (nNextCommand != MCOMMAND_ATTACK_2 && nComboSet == MCOMBO_UNARMED_1 &&
+        (nNextCommand == MCOMMAND_IDLE || nNextCommand == MCOMMAND_BLOCK))
+        nComboSet = pPed->m_nExtraMeleeCombo;
+    if (nNextCommand == MCOMMAND_IDLE && !(m_aComboData[nComboSet - MCOMBO_UNARMED_1].nFlags & 0x400))
+        return MCOMBO_UNARMED_1;
+    if (m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup != ANIM_MELEE_UNARMED_1)
     {
-        int8 nComboSet;
-        CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
-        if (nNextCommand == MCOMMAND_ATTACK_2)
-            nComboSet = pPed->m_nExtraMeleeCombo;
+        if (m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup != m_nRequiredAnimGroup)
+        {
+            if (m_bAnimsReferenced)
+            {
+                CAnimManager::RemoveAnimBlockRef(CAnimManager::GetAnimBlendAssoc(m_nRequiredAnimGroup)->GetAnimBlock() -
+                                                 CAnimManager::ms_aAnimBlocks);
+                m_bAnimsReferenced = false;
+            }
+            m_nRequiredAnimGroup = m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup;
+        }
+        else if (m_bAnimsReferenced)
+            return nComboSet;
+        pAnimBlock = CAnimManager::GetAnimBlendAssoc(m_nRequiredAnimGroup)->GetAnimBlock();
+        if (pAnimBlock == NULL)
+            pAnimBlock = CAnimManager::GetAnimationBlock(CAnimManager::GetAnimBlockName(m_nRequiredAnimGroup));
+        blockIndex = pAnimBlock - CAnimManager::ms_aAnimBlocks;
+        if (pAnimBlock->m_loaded)
+        {
+            CAnimManager::AddAnimBlockRef(blockIndex);
+            m_bAnimsReferenced = true;
+        }
         else
         {
-            nComboSet = pWeaponInfo->GetMeleeCombo();
-            if (nComboSet == MCOMBO_UNARMED_1 && (nNextCommand == MCOMMAND_IDLE || nNextCommand == MCOMMAND_BLOCK))
-                nComboSet = pPed->m_nExtraMeleeCombo;
-            if (nNextCommand == MCOMMAND_IDLE && !(m_aComboData[nComboSet - MCOMBO_UNARMED_1].nFlags & 0x400))
-                return MCOMBO_UNARMED_1;
+            CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
+            if (m_nNextCommand >= MCOMMAND_ATTACK_1 && m_nNextCommand <= MCOMMAND_ATTACK_4)
+                m_nNextCommand = MCOMMAND_ATTACK_1;
+            nComboSet = MCOMBO_UNARMED_1;
         }
-        if (m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup != ANIM_MELEE_UNARMED_1)
-        {
-            if (m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup != m_nRequiredAnimGroup)
-            {
-                if (m_bAnimsReferenced)
-                {
-                    CAnimManager::RemoveAnimBlockRef(
-                        CAnimManager::GetAnimBlendAssoc(m_nRequiredAnimGroup)->GetAnimBlock() -
-                        CAnimManager::ms_aAnimBlocks);
-                    m_bAnimsReferenced = false;
-                }
-                m_nRequiredAnimGroup = m_aComboData[nComboSet - MCOMBO_UNARMED_1].nAnimGroup;
-            }
-            else if (m_bAnimsReferenced)
-                return nComboSet;
-            pAnimBlock = CAnimManager::GetAnimBlendAssoc(m_nRequiredAnimGroup)->GetAnimBlock();
-            if (pAnimBlock == NULL)
-                pAnimBlock = CAnimManager::GetAnimationBlock(CAnimManager::GetAnimBlockName(m_nRequiredAnimGroup));
-            blockIndex = pAnimBlock - CAnimManager::ms_aAnimBlocks;
-            if (pAnimBlock->m_loaded)
-            {
-                CAnimManager::AddAnimBlockRef(blockIndex);
-                m_bAnimsReferenced = true;
-            }
-            else
-            {
-                CStreaming::RequestAnimations(blockIndex, STREAMING_KEEP_IN_MEMORY);
-                if (m_nNextCommand >= MCOMMAND_ATTACK_1 && m_nNextCommand <= MCOMMAND_ATTACK_4)
-                    m_nNextCommand = MCOMMAND_ATTACK_1;
-                nComboSet = MCOMBO_UNARMED_1;
-            }
-        }
-        return nComboSet;
     }
-    return MCOMBO_IDLE;
+    return nComboSet;
 }
 
 void CTaskSimpleFight::SetPlayerMoveAnim(CPlayerPed *pPlayerPed)
@@ -977,8 +979,9 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
     g_fx.AddPunchImpact(vecHitPoint, vecNormal, 4);
 }
 
-// TODO: doesn't match yet (8 bytes long; the frame is 12 bytes larger, the loop's invariants are spilled in another
-// order and vecDelta/fSphereDist aren't kept in d10-d13 as in the original)
+// TODO: 8 bytes long; the frame is 12 bytes larger: ours keeps &vec in a second register (SetTranslateOnly's three
+// loads aren't one ldm as in the original) and vecDelta isn't on the stack. fBoundCentreDist/fSphereDist/nColPieceType
+// now have the DWARF's location lists
 uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
 {
     CVector vecDelta;
@@ -987,7 +990,7 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
     uint8 nHit = false;
     uint8 nColPieceType = 0;
     uint8 nSwingMissed = true;
-    float fBoundCentreDist, fSphereDist;
+    float fBoundCentreDist = 0.0f, fSphereDist = 0.0f;
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
     tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
 
@@ -1043,11 +1046,11 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
             (pHitCar && pHitCar->GetBaseVehicleType() == VEHICLE_TYPE_CAR) || (pHitObj && pHitObj->GetUsesCollision()))
         {
             if (pHitPed)
-                fTempDist = (pCloseEntity->GetBoundCentre() - vec).Magnitude2DSqr();
+                fBoundCentreDist = (pCloseEntity->GetBoundCentre() - vec).Magnitude2DSqr();
             else
-                fTempDist = (pCloseEntity->GetBoundCentre() - vec).MagnitudeSqr();
+                fBoundCentreDist = (pCloseEntity->GetBoundCentre() - vec).MagnitudeSqr();
 
-            if (fTempDist < fSphereDist * fSphereDist)
+            if (fBoundCentreDist < fSphereDist * fSphereDist)
             {
                 if (pHitPed)
                 {
@@ -1066,7 +1069,8 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
                             fSphereDist *= fSphereDist;
                             if (fTempDist < fSphereDist)
                             {
-                                CPed *pTempPed = FightHitPed(pPed, pHitPed, vec, vecDelta, 3);
+                                nColPieceType = 3;
+                                CPed *pTempPed = FightHitPed(pPed, pHitPed, vec, vecDelta, nColPieceType);
                                 if (pTempPed)
                                     pConnectWithPed = pTempPed;
                                 nSwingMissed = false;
@@ -2145,7 +2149,6 @@ void CTaskSimpleUseGun::StartCountDown(uint8 nNumIdleFrames, bool bMax)
     m_bFiredGun = false;
 }
 
-// NONMATCHING: only the tail call to AbortIK (b.w) differs, until the unit's layout is complete
 void CTaskSimpleUseGun::ClearAnim(CPed *pPed)
 {
     if (m_pAnim && m_pAnim->GetBlendAmount() > 0.0f && m_pAnim->GetBlendDelta() >= 0.0f)
@@ -2303,8 +2306,6 @@ void CTaskSimpleUseGun::StartAnim(CPed *pPed)
     m_nNextCommand = GCOMMAND_NONE;
 }
 
-// Doesn't match (1032 bytes, original 1044): ours keeps &m_bMoveControl in a register from the first test to the
-// final store, which costs a spill of pAnimFwd; the control flow and block order otherwise follow the original
 void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
 {
     float fMoveLength = 0.0f, fRealMoveLength = 0.0f;
@@ -2324,6 +2325,8 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
         if (pDuck && m_nLastCommand >= GCOMMAND_FIRE && m_nLastCommand <= GCOMMAND_RELOAD)
             pDuck->ForceStopMove();
         m_vecMoveCommand = CVector2D(0.0f, 0.0f);
+        m_bMoveControl = false;
+        return;
     }
     else
     {
@@ -2371,6 +2374,8 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
                     pAnimRight->SetCurrentTime(0.0f);
             }
             m_vecMoveCommand = CVector2D(0.0f, 0.0f);
+            m_bMoveControl = false;
+            return;
         }
         else if (m_pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
         {
@@ -2401,12 +2406,8 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
                         CMaths::Max(pAnimStance->GetBlendAmount() + -8.0f * CTimer::GetTimeStep() / 50.0f, 0.0f));
                 }
                 fBlendAmountForMovement =
-                    pAnimStance->GetBlendAmount() + pAnimStance->GetBlendDelta() * CTimer::GetTimeStep() / 50.0f;
-                if (fBlendAmountForMovement > 1.0f)
-                    fBlendAmountForMovement = 1.0f;
-                else if (fBlendAmountForMovement < 0.0f)
-                    fBlendAmountForMovement = 0.0f;
-                fBlendAmountForMovement = 1.0f - fBlendAmountForMovement;
+                    1.0f - MAX(0.0f, MIN(1.0f, pAnimStance->GetBlendAmount() +
+                                                   pAnimStance->GetBlendDelta() * CTimer::GetTimeStep() / 50.0f));
             }
             else
                 fBlendAmountForMovement = 1.0f;
@@ -2424,10 +2425,10 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
                 if (pAnimRight == NULL)
                     pAnimRight =
                         CAnimManager::AddAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_WEAPON_RIGHT);
-                pAnimRight->SetBlendDelta(0.0f);
                 pAnimRight->SetBlendAmount(fBlendX);
-                pAnimRight->SetFlag(ASSOC_RUNNING);
+                pAnimRight->SetBlendDelta(0.0f);
                 pAnimRight->SetSpeed(fRealMoveLength * m_pWeaponInfo->GetMoveSpeed());
+                pAnimRight->SetFlag(ASSOC_RUNNING);
             }
             else if (fBlendX < 0.0f)
             {
@@ -2439,11 +2440,10 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
                 if (pAnimLeft == NULL)
                     pAnimLeft =
                         CAnimManager::AddAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_WEAPON_LEFT);
-                fBlendX = -fBlendX;
+                pAnimLeft->SetBlendAmount(-fBlendX);
                 pAnimLeft->SetBlendDelta(0.0f);
-                pAnimLeft->SetBlendAmount(fBlendX);
-                pAnimLeft->SetFlag(ASSOC_RUNNING);
                 pAnimLeft->SetSpeed(fRealMoveLength * m_pWeaponInfo->GetMoveSpeed());
+                pAnimLeft->SetFlag(ASSOC_RUNNING);
             }
 
             if (fBlendY < 0.0f)
@@ -2456,11 +2456,10 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
                 if (pAnimFwd == NULL)
                     pAnimFwd =
                         CAnimManager::AddAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_WEAPON_FWD);
-                fBlendY = -fBlendY;
+                pAnimFwd->SetBlendAmount(-fBlendY);
                 pAnimFwd->SetBlendDelta(0.0f);
-                pAnimFwd->SetBlendAmount(fBlendY);
-                pAnimFwd->SetFlag(ASSOC_RUNNING);
                 pAnimFwd->SetSpeed(fRealMoveLength * m_pWeaponInfo->GetMoveSpeed());
+                pAnimFwd->SetFlag(ASSOC_RUNNING);
             }
             else if (fBlendY > 0.0f)
             {
@@ -2472,10 +2471,10 @@ void CTaskSimpleUseGun::SetMoveAnim(CPed *pPed)
                 if (pAnimBack == NULL)
                     pAnimBack =
                         CAnimManager::AddAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_WEAPON_BACK);
-                pAnimBack->SetBlendDelta(0.0f);
                 pAnimBack->SetBlendAmount(fBlendY);
-                pAnimBack->SetFlag(ASSOC_RUNNING);
+                pAnimBack->SetBlendDelta(0.0f);
                 pAnimBack->SetSpeed(fRealMoveLength * m_pWeaponInfo->GetMoveSpeed());
+                pAnimBack->SetFlag(ASSOC_RUNNING);
             }
 
             if (m_nLastCommand == GCOMMAND_AIM && m_pAnim && m_pAnim->GetBlendAmount() > 0.0f &&
@@ -3908,7 +3907,6 @@ void CTaskComplexKillPedOnFoot::AbortIK(CPed *pPed)
 
 const uint32 CTaskComplexKillPedOnFoot::ms_iCheckRoomToLeaveCarFreq = 2000;
 
-// NONMATCHING: only the tail call to CreateSubTask (b.w) differs, until the unit's layout is complete
 CTask *CTaskComplexKillPedOnFoot::CreateNextSubTask(CPed *pPed)
 {
     CTask *p = NULL;
@@ -5004,7 +5002,6 @@ bool CTaskComplexKillPedOnFootArmed::IsPedInLeaderFiringLine(CPed *pPed) const
     return false;
 }
 
-// NONMATCHING: only the tail call to CreateSubTask (b.w) differs, until the unit's layout is complete
 CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
 {
     CTask *pNewSubtask = m_pSubTask;
@@ -5150,7 +5147,6 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
     return pNewSubtask;
 }
 
-// NONMATCHING: same instructions and blocks, but the register allocation differs (this in sb, pPed in r5)
 CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPed *pPed)
 {
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
@@ -5197,12 +5193,13 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPe
         float fTimeLapsed = 0.0f;
         if (m_iNeedToMoveInCloserTime)
             fTimeLapsed = CTimer::GetTimeInMilliseconds() - m_iNeedToMoveInCloserTime;
+        float fRadius;
+        CVector vTargetPos = m_pTargetPed->GetPosition();
         if (fTimeLapsed < fMinTime)
             pSubTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(m_pTargetPed, 50000, 1000,
                                                                                     fMaxRadius, 2.0f, 2.0f, true, true);
         else if (fTimeLapsed > fMaxTime)
         {
-            const CVector &vTargetPos = m_pTargetPed->GetPosition();
             CVector vDir;
             vDir.FromSubtract(m_pTargetPed->GetPosition(), pPed->GetPosition());
             vDir.z = 0.0f;
@@ -5229,7 +5226,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPe
         }
         else
         {
-            float fRadius = (fTimeLapsed - fMinTime) * (fMinRadius - fMaxRadius) / (fMaxTime - fMinTime) + fMaxRadius;
+            fRadius = (fTimeLapsed - fMinTime) * (fMinRadius - fMaxRadius) / (fMaxTime - fMinTime) + fMaxRadius;
             pSubTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>(m_pTargetPed, 50000, 1000, fRadius,
                                                                                     2.0f, 2.0f, true, true);
         }
@@ -5237,9 +5234,16 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPe
         {
             if (pPed->GetPedType() == PEDTYPE_COP)
             {
-                if (pPed->Say(FindPlayerWanted(-1)->m_nCopsInPursuit >= 2 ? 43 : 199, 0, 1.0f, false, false, false) >
-                    -1)
-                    m_pTargetPed->Say(44, 3500, 1.0f, false, false, false);
+                if (FindPlayerWanted(-1)->m_nCopsInPursuit >= 2)
+                {
+                    if (pPed->Say(43, 0, 1.0f, false, false, false) > -1)
+                        m_pTargetPed->Say(44, 3500, 1.0f, false, false, false);
+                }
+                else
+                {
+                    if (pPed->Say(199, 0, 1.0f, false, false, false) > -1)
+                        m_pTargetPed->Say(44, 3500, 1.0f, false, false, false);
+                }
             }
             else if (CPedGroups::GetPedsGroup(pPed))
                 pPed->Say(43, 0, 1.0f, false, false, false);
@@ -5395,12 +5399,12 @@ bool CTaskSimpleGangDriveBy::MakeAbortable(CPed *pPed, const int iPriority, cons
     return false;
 }
 
-// NONMATCHING: 4 bytes short; the weapon-info null test and the m_nRequiredAnimGroup test aren't if-converted / far as in
-// the original (`cbz` in ours), and the AimGun call is laid out after the flag test instead of after the blend test
+// TODO: same size; the AimGun call is laid out after the flag test instead of after the blend test: an exact tie in
+// MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >= freq(P1->AimGun) * 0.2, 0.1 both)
 bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
 {
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
-    if (pWeaponInfo == NULL || pWeaponInfo->GetWeaponFireType() != FIRETYPE_INSTANT_HIT)
+    if (pWeaponInfo && pWeaponInfo->GetWeaponFireType() != FIRETYPE_INSTANT_HIT)
         return true;
     if (pPed->m_pMyVehicle && pPed->m_pMyVehicle->CanPedLeanOut(pPed) != true)
         return true;
@@ -5460,9 +5464,9 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         NoWindow:
             m_nRequiredAnimGroup = ANIM_GANG_DRIVEBY;
         }
+        if (!pPed->IsPlayer() && pPed->m_pWeaponClump == NULL)
+            pPed->AddWeaponModel(CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)->GetModelId());
     }
-    if (!pPed->IsPlayer() && pPed->m_pWeaponClump == NULL)
-        pPed->AddWeaponModel(CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1)->GetModelId());
     if (pPed->IsPlayer() == true)
         PlayerTarget(pPed);
     else
@@ -6234,7 +6238,6 @@ bool CTaskComplexDestroyCarMelee::MakeAbortable(CPed *pPed, const int iPriority,
     }
 }
 
-// TODO: matches except the tail call's offset to CreateSubTask (16-byte alignment padding in the original's layout)
 CTask *CTaskComplexDestroyCarMelee::CreateFirstSubTask(CPed *pPed)
 {
     CTask *pFirstSubTask;
@@ -7103,7 +7106,10 @@ CTask *CTaskComplexSeekCoverUntilTargetDead::CreateNextSubTask(CPed *pPed)
 
 // TODO: the original tests m_pTargetPed and m_pCoverPed in one IT block and keeps one register fewer (this in r4,
 // pPed in r5, reused for the result); the line table puts the body inside `if (m_pTargetPed && m_pCoverPed)`
-// (RegisterReference at depth 2) with one return at the end, which alone doesn't change the code
+// (RegisterReference at depth 2) with one return at the end, which alone doesn't change the code. Why ours is 16
+// bytes long: MachineCSE reuses the second test's `mov 0` (the NULL result's phi operand) for the sequence
+// constructor's zero stores, so PHIElimination splits the return edges into a `mov r8, #0` block and nothing is
+// if-converted; the original materialises the body's zero itself (`mov.w r1, #0`)
 CTask *CTaskComplexSeekCoverUntilTargetDead::CreateFirstSubTask(CPed *pPed)
 {
     if (m_pTargetPed)
