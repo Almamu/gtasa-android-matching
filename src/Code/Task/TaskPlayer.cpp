@@ -1,22 +1,3 @@
-// Work in progress: 38 of the 39 functions in the compiled draft match (C1/C2, D0/D1/D2 and header inlines counted
-// separately); every function of the unit is drafted. Not matching yet:
-// - CTaskSimplePlayerOnFoot::ProcessPlayerWeapon (5360 bytes against 5364; idiff 0.93, the first 1331 instructions
-//   align). Rebuilt block by block from the line table (lines 184-897) and the columns; logic fixes from the binary:
-//   the melee chain (stealth kill inside `if (nAttackCombo)`, the heavy-weapon check as its own `if`, GetMeleeAttack
-//   before the chainsaw test), the USE switch (detonator case first), rocket launchers (not flamethrower/minigun) in
-//   the projectile case, `offset = GetMatrix() * offset`, the reload else-if chain with GetCrouchReloadAnim(),
-//   ControlGun(7) before PlayerPassiveControlGun, bFallenDown/PED_DEAD for targetOnGround, the look-at condition, the
-//   pointer's low bit stored in m_bHaveTargetSelected. Left:
-//   - Line 634 (`pTargetVehicle || pTargetPed || rifle || flamethrower`): the original keeps the two pointer tests as
-//     one two-case `or` (cmp/cmpeq) tested before the weapon types; ours merges all four in the first SimplifyCFG and
-//     InstCombine puts the weapon-type compare first. Every operand order and grouping tried gives ours. The layout
-//     after it (638 and 712-731 blocks) follows from this.
-//   - Line 664 is `pTargetVehicle == NULL && pTargetPed == NULL` (column 34; `!a && !b` gets CSE'd with 634's `or`
-//     and costs the cmp/cmpeq the original repeats there).
-//   - Unconfirmed: the stealth kill's nAttackCombo value (-1; jump threading removed the test at line 380, which only
-//     left the sign extension the CTaskSimpleFight constructor shares), and the look-at condition's grouping (line
-//     854: one line in the original, with columns that fit `currTarget && (A) || (B)`, which keeps a NULL-target path
-//     ours can't drop; `currTarget && (A || B)` gives the original's code).
 #include "TaskPlayer.h"
 #include "TaskAttack.h"
 #include "TaskManager.h"
@@ -171,6 +152,15 @@ void CheckForTargetToPutHandsUp(CPlayerPed *pPlayerPed, CPed *pTargetPed)
     }
 }
 
+// Same size as the original, taken from it (config/nonmatching.csv); the code of every block matches. Left: block
+// placement. The original lays out the else-else after line 712 (`!ONLYFREEAIM || ...`) after the 533-536 blocks, and
+// the `IsLockOnMode()` false path of line 626 after the 533 task-use-gun call; ours places both first, as their block
+// frequencies come out a few percent higher than the blocks the original picks (0.00198 against 0.00191:
+// `-debug-only=block-placement`), which also turns line 712's CANAIM retest (`cmp r0, #0; beq`) into a `cbz`.
+// Unconfirmed: the stealth kill's nAttackCombo value (-1: jump threading removed the test at line 380, leaving only the
+// sign extension the CTaskSimpleFight constructor shares), and the look-at condition's grouping (line 854: one line,
+// with columns that fit `currTarget && (A) || (B)`, which keeps a NULL-target path the original doesn't have;
+// `currTarget && (A || B)` gives the original's code).
 void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
 {
     if (CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA)
@@ -554,15 +544,24 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
         if (WeaponType != WEAPONTYPE_COUNTRYRIFLE && WeaponType != WEAPONTYPE_FLAMETHROWER &&
             WeaponType != WEAPONTYPE_MINIGUN)
         {
-            if ((MobileSettings::IsLockOnMode() || CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD) && !pTargetVehicle &&
-                !pTargetPed)
+            if ((MobileSettings::IsLockOnMode() || CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD) && !pTargetPed &&
+                !pTargetVehicle)
                 pPlayerPed->FindWeaponLockOnTarget();
         }
 
-        if (!pPlayerPed->GetPlayerData()->m_bFreeAiming && pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM))
+        if (pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM) && !pPlayerPed->GetPlayerData()->m_bFreeAiming)
         {
-            if (pTargetVehicle || pTargetPed || WeaponType == WEAPONTYPE_COUNTRYRIFLE ||
-                WeaponType == WEAPONTYPE_FLAMETHROWER)
+            if (!pTargetVehicle && !pTargetPed && WeaponType != WEAPONTYPE_COUNTRYRIFLE &&
+                WeaponType != WEAPONTYPE_FLAMETHROWER)
+            {
+                int nTargeting = pPad->GetEnterTargeting();
+                if (nTargeting == true || m_nLastFrameProcessed < CTimer::m_FrameCounter - 1)
+                {
+                    pPlayerPed->FindWeaponLockOnTarget();
+                    pPlayerPed->GetPlayerData()->m_bFreeAiming = true;
+                }
+            }
+            else
             {
                 if (CMaths::Abs(pPad->AimWeaponLeftRight(pPlayerPed, NULL)) <= 100.0f ||
                     CGameLogic::IsCoopGameGoingOn() == true)
@@ -589,15 +588,6 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
                         pPlayerPed->FindNextWeaponLockOnTarget(pPlayerPed->m_pEntLockOnTarget, true);
                     if (pPad->ShiftTargetRightJustDown() == true)
                         pPlayerPed->FindNextWeaponLockOnTarget(pPlayerPed->m_pEntLockOnTarget, false);
-                }
-            }
-            else
-            {
-                int nTargeting = pPad->GetEnterTargeting();
-                if (nTargeting == true || m_nLastFrameProcessed < CTimer::m_FrameCounter - 1)
-                {
-                    pPlayerPed->FindWeaponLockOnTarget();
-                    pPlayerPed->GetPlayerData()->m_bFreeAiming = true;
                 }
             }
         }

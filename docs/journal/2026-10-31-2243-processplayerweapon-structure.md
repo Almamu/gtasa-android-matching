@@ -33,7 +33,8 @@ table and columns (`tools/lines.py --cols`, grouped by line), with logic fixes t
   (`docs/symptoms/not-null-and-not-null-shares-an-earlier-or.md`). Line 664's column fits `== NULL`; it costs ratio
   for now (0.960 to 0.933) because the layout after line 634 still differs.
 
-**Next:** line 634 (`pTargetVehicle || pTargetPed || WeaponType == RIFLE || == FLAMETHROWER`): the original keeps
+**Next:** (Corrected in `2026-10-31-2359-taskplayer-closed.md`: line 634 is the negated test with the arms
+swapped, `!pTargetVehicle && !pTargetPed && WeaponType != ... && != ...`, as the line order of the arms shows.) Line 634 (`pTargetVehicle || pTargetPed || WeaponType == RIFLE || == FLAMETHROWER`): the original keeps
 the pointer tests as a two-case `or` tested first, ours merges all four in the first SimplifyCFG (alloca loads are
 speculatable) and InstCombine's reassociation puts the folded weapon-type compare first; every operand order and
 grouping tried (`|`, parentheses, `!= NULL`) gives ours. `-print-after-all` from the first SimplifyCFG on, against
