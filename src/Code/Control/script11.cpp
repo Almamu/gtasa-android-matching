@@ -1,23 +1,3 @@
-// Doesn't match yet: 27 of 29 functions match. Matching: PlayAnimScriptCommand, the switch statement helpers (with
-// UseSwitchJumpTable: bFound declared before the UInt8s, as the DWARF has them), the CScriptResourceManager and
-// CStreamedScripts functions, the connect-LOD functions and the static initializer.
-// - ProcessCommands2000To2099: written in full, at the original's size (8188 bytes) with the original's frame; one
-//   register differs: the dead result of case 2032's `while (i--)` test (`adds r5, r3, #1` against r0). The
-//   assertions build's -debug-only=regalloc shows why: ModelIndex (a global range) takes R0 before that one-
-//   instruction range is assigned, and is evicted from R0 only afterwards (by the GetPosition pointer), so the dead
-//   def gets R5; the original's allocation order left R0 free. Where LatestCmpFlagResult = FALSE goes, `while (i--
-//   != 0)` or a `for` don't change it. The line table puts the loop's decrement at column 12 and its test at 18,
-//   which no shape tried reproduces (ours: the `i` and the `while`). Shapes read off the line table's columns and
-//   the DWARF's locals: 2005's TempVec (the force, SROA'd: no location) and vecDiff (normalised copy), fRadius;
-//   2010's TempVec = m_vecTurnSpeed and VelocityVector for the Multiply3x3 result (2011 too); 2020/2058/2064 copy
-//   through a CVector and store `ScriptParams[N] = *(Int32 *)&v.x` (column 21/22: the stores' `=` and the deref);
-//   2031's block-local tempVec; 2033/2034 through pPlayer; 2068's NewX/NewY/NewZ (line 2647); 2083's temp_float
-//   (or XComponent: both fit the columns); 2030 and 2070 set their bitfields in an if/else (the original selects
-//   between an orr and a bic; SetKindaStayInSamePlaceFlag is inlined twice, lines 2736 and 2740); 2042 calls the
-//   crane before the fog toggle (lines 1952/1953); 2049 reads FOV (CCam+0x8c), not m_fIdealAlpha.
-// - ProcessCommands2100To2199: not decompiled yet (a stub below). Its cases 2116-2119 test a byte through
-//   GetPointerToScriptVariable, 2152-2156 call GetIndexOfGlobalVariable, 2161/2162 fill the switch jump table and
-//   UseSwitchJumpTable is inlined.
 #include "script.h"
 #include "carai.h"
 #include "darkel.h"
@@ -37,6 +17,22 @@
 #include "../Core/player.h"
 #include "../Core/ropes.h"
 #include "../Core/zones.h"
+#include "../Core/KeyGen.h"
+#include "../Core/TimeCycle.h"
+#include "../Core/user.h"
+#include "carctrl.h"
+#include "gangwars.h"
+#include "record.h"
+#include "shopping.h"
+#include "../Clothes/clothes.h"
+#include "../Effects/fxSystem.h"
+#include "../Event/EventGroup.h"
+#include "../Event/Events.h"
+#include "../Interiors/InteriorManager.h"
+#include "../Renderer/birds.h"
+#include "../Task/TaskSeekEntity.h"
+#include "../Animation/RpAnimBlend.h"
+#include "../Animation/AnimBlendAssociation.h"
 #include "../Core/ModelIndices.h"
 #include "../FrontEnd/Radar.h"
 #include "../Maths/Maths.h"
@@ -889,7 +885,10 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         CObjectPool &ObjPool = CPools::GetObjectPool();
         CObject *pObject;
         i = ObjPool.GetSize();
-        while (i--)
+        // FAKEMATCH (#1006): the original ends the loop on a match, but how is unclear: with `while (i--)` and a
+        // `break`, the dead test of `i--` takes R5 instead of R0. The line table has the loop's decrement at column
+        // 12 and its test at 18 (tab layout), which neither form reproduces exactly.
+        while (i-- && !LatestCmpFlagResult)
         {
             pObject = ObjPool.GetSlot(i);
             if (pObject && pObject->m_nObjectFlags.bHasBeenShattered && pObject->GetModelIndex() == ModelIndex)
@@ -898,7 +897,6 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
                 if (vecDiff.Magnitude() <= fRadius)
                 {
                     LatestCmpFlagResult = TRUE;
-                    break;
                 }
             }
         }
@@ -1548,5 +1546,803 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
 // not decompiled yet
 Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand)
 {
+    Int16 ZoneIndex;
+    Char ZoneLabel[10];
+    CPed *pPed, *pSecondPed;
+    CVehicle *pVehicle, *pTrailer;
+    CObject *pObj;
+    CPlayerInfo *pPlayer;
+    float NewX, NewY, NewZ;
+    float XComponent, YComponent, ZComponent;
+    Bool8 LatestCmpFlagResult;
+    CVector TempVec, vCarUp, vecTarget;
+    Int32 *pGlobalVar;
+    Int32 *pLocalVar;
+    CZone *pZone;
+    CTask *pTask;
+    float FloatDamage;
+    float fRadius;
+    UInt8 MaxPossibleParametersForThisCommand;
+    UInt32 loop;
+    Int32 JumpAddress;
+    Int32 ModelIndex, ArrayIndex;
+    Int32 EntryExitID;
+    CEntryExit *pEntryExit;
+    UInt16 GlobalVarIndex;
+    CVector TempCoors;
+    Char ScriptBrainName[10];
+    Char AnimName[24];
+    CAnimBlendAssociation *pAnim;
+    Char ClothesTextureName[16];
+    Char ClothesModelName[16];
+    float temp_float;
+    Int32 FXSystemIndex, ActualIndex;
+
+    switch (CurrCommand)
+    {
+    case 2100:
+        CollectParameters(2);
+        TheCamera.Cams[TheCamera.ActiveCam].DoCamBump(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1]);
+        return 0;
+    case 2101:
+        ScriptParams[0] = CClock::ms_nGameClockDays;
+        ScriptParams[1] = CClock::ms_nGameClockMonths;
+        StoreParameters(2);
+        return 0;
+    case 2102:
+        CollectParameters(1);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        ReadTextLabelFromScript(AnimName, 24);
+        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+        CollectParameters(1);
+        if (pAnim)
+        {
+            pAnim->SetSpeed(*(float *)&ScriptParams[0]);
+        }
+        return 0;
+    case 2103:
+        CollectParameters(1);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        ReadTextLabelFromScript(AnimName, 24);
+        LatestCmpFlagResult = FALSE;
+        if (pObj->m_pRwObject && RwObjectGetType(pObj->m_pRwObject) == rpCLUMP &&
+            RpAnimBlendClumpIsInitialized((RpClump *)pObj->m_pRwObject))
+        {
+            if (RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName))
+            {
+                LatestCmpFlagResult = TRUE;
+            }
+        }
+        UpdateCompareFlag(LatestCmpFlagResult);
+        return 0;
+    case 2104:
+        return 0;
+    case 2105:
+        CollectParameters(1);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        ReadTextLabelFromScript(AnimName, 24);
+        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+        temp_float = 0.0f;
+        if (pAnim)
+        {
+            temp_float = pAnim->GetCurrentTime() / pAnim->GetTotalTime();
+        }
+        ScriptParams[0] = *(Int32 *)&temp_float;
+        StoreParameters(1);
+        return 0;
+    case 2106:
+        CollectParameters(1);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        ReadTextLabelFromScript(AnimName, 24);
+        pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+        CollectParameters(1);
+        if (pAnim)
+        {
+            pAnim->SetCurrentTime(*(float *)&ScriptParams[0] * pAnim->GetTotalTime());
+        }
+        return 0;
+    case 2107:
+        return 0;
+    case 2108:
+        CollectParameters(4);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        pPed->SetMoveSpeed(*(float *)&ScriptParams[1] / 50.0f, *(float *)&ScriptParams[2] / 50.0f,
+                           *(float *)&ScriptParams[3] / 50.0f);
+        return 0;
+    case 2109:
+    {
+        CollectParameters(1);
+        const CVector &TempVel = CPools::GetPedPool().GetAt(ScriptParams[0])->GetMoveSpeed();
+        temp_float = TempVel.x * 50.0f;
+        ScriptParams[0] = *(Int32 *)&temp_float;
+        temp_float = TempVel.y * 50.0f;
+        ScriptParams[1] = *(Int32 *)&temp_float;
+        temp_float = TempVel.z * 50.0f;
+        ScriptParams[2] = *(Int32 *)&temp_float;
+        StoreParameters(3);
+    }
+        return 0;
+    case 2110:
+        CollectParameters(4);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        CWorld::Remove(pPed);
+        pPed->SetOrientation(*(float *)&ScriptParams[1] * PI / 180.0f, *(float *)&ScriptParams[2] * PI / 180.0f,
+                             *(float *)&ScriptParams[3] * PI / 180.0f);
+        CWorld::Add(pPed);
+        return 0;
+    case 2111:
+        CollectParameters(1);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        *(float *)&ScriptParams[0] = pVehicle->GetMatrix().zz;
+        StoreParameters(1);
+        return 0;
+    case 2112:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pVehicle->SetAreaCode(ScriptParams[1]);
+        return 0;
+    case 2113:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pVehicle->m_SelectedWeapon = ScriptParams[1];
+        return 0;
+    case 2114:
+        CollectParameters(1);
+        ScriptParams[0] = CTheZones::GetLevelPlayerIsIn();
+        StoreParameters(1);
+        return 0;
+    case 2115:
+        CollectParameters(3);
+        TempVec.x = *(float *)&ScriptParams[0];
+        TempVec.y = *(float *)&ScriptParams[1];
+        TempVec.z = *(float *)&ScriptParams[2];
+        pZone = CTheZones::FindSmallestZoneForPosition(&TempVec, TRUE);
+        strncpy((Char *)GetPointerToScriptVariable(2), (Char *)&pZone->TextLabel, 8);
+        return 0;
+    case 2116:
+        pGlobalVar = GetPointerToScriptVariable(2);
+        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        return 0;
+    case 2117:
+        pGlobalVar = GetPointerToScriptVariable(1);
+        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        return 0;
+    case 2118:
+        pGlobalVar = GetPointerToScriptVariable(2);
+        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        return 0;
+    case 2119:
+        pGlobalVar = GetPointerToScriptVariable(1);
+        UpdateCompareFlag(*(Bool8 *)pGlobalVar == FALSE);
+        return 0;
+    case 2120:
+        return 0;
+    case 2121:
+        return 0;
+    case 2122:
+        return 0;
+    case 2123:
+        return 0;
+    case 2124:
+        return 0;
+    case 2125:
+        CollectParameters(1);
+        if (ScriptParams[0])
+        {
+            g_interiorMan.ActivatePeds(TRUE);
+        }
+        else
+        {
+            g_interiorMan.ActivatePeds(FALSE);
+        }
+        return 0;
+    case 2126:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        if (ScriptParams[1])
+        {
+            pVehicle->m_nVehicleFlags.bVehicleCanBeTargetted = TRUE;
+        }
+        else
+        {
+            pVehicle->m_nVehicleFlags.bVehicleCanBeTargetted = FALSE;
+        }
+        return 0;
+    case 2127:
+        return 0;
+    case 2128:
+        CollectParameters(2);
+        pSecondPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        pTask = new CTaskComplexFollowPedFootsteps(pSecondPed);
+        GivePedScriptedTask(ScriptParams[0], pTask, CurrCommand);
+        return 0;
+    case 2129:
+        CollectParameters(3);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        FloatDamage = (float)ScriptParams[1];
+        if (ScriptParams[2])
+        {
+            if (pPed->m_nArmour < FloatDamage)
+            {
+                FloatDamage -= pPed->m_nArmour;
+                pPed->m_nArmour = 0.0f;
+            }
+            else
+            {
+                pPed->m_nArmour -= FloatDamage;
+                FloatDamage = 0.0f;
+            }
+        }
+        pPed->m_nHealth -= FloatDamage;
+        if (pPed->m_nHealth <= 0.0f)
+        {
+            pPed->m_nHealth = 0.0f;
+            CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, (AssocGroupId)0, (AnimationId)15, 4.0f, 0.0f, false,
+                                               false, 0, false);
+            CEventScriptCommand event(3, pTask, false);
+            pPed->GetPedIntelligence()->AddEvent(event, false);
+        }
+        return 0;
+    case 2130:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        if (ScriptParams[1])
+        {
+            ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
+        }
+        else
+        {
+            ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged = FALSE;
+        }
+        return 0;
+    case 2131:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pVehicle->AutoPilot.TargetReachedDist = ScriptParams[1];
+        return 0;
+    case 2133:
+        CollectParameters(4);
+        if (ScriptParams[0] != -1)
+        {
+            pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        }
+        else
+        {
+            pPed = NULL;
+        }
+        TempVec.x = *(float *)&ScriptParams[1];
+        TempVec.y = *(float *)&ScriptParams[2];
+        TempVec.z = *(float *)&ScriptParams[3];
+        *(float *)&ScriptParams[0] = GetEventGlobalGroup()->GetSoundLevel(pPed, TempVec);
+        StoreParameters(1);
+        return 0;
+    case 2134:
+        CollectParameters(2);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        if (ScriptParams[1])
+        {
+            pPed->m_nPedFlags.bNotAllowedToDuck = FALSE;
+        }
+        else
+        {
+            pPed->m_nPedFlags.bNotAllowedToDuck = TRUE;
+        }
+        return 0;
+    case 2135:
+        return 0;
+    case 2136:
+        CollectParameters(3);
+        CTheScripts::fCameraHeadingWhenPlayerIsAttached = *(float *)&ScriptParams[1] * PI / 180.0f;
+        CTheScripts::fCameraHeadingStepWhenPlayerIsAttached = *(float *)&ScriptParams[2] * PI / 180.0f;
+        return 0;
+    case 2137:
+        CollectParameters(2);
+        pSecondPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        pTask = new CTaskComplexWalkAlongsidePed(pSecondPed, 10.0f);
+        GivePedScriptedTask(ScriptParams[0], pTask, CurrCommand);
+        return 0;
+    case 2138:
+        CollectParameters(4);
+        TempVec.x = *(float *)&ScriptParams[1];
+        TempVec.y = *(float *)&ScriptParams[2];
+        TempVec.z = *(float *)&ScriptParams[3];
+        UpdateCompareFlag(CCarCtrl::ScriptGenerateOneEmergencyServicesCar(ScriptParams[0], TempVec));
+        return 0;
+    case 2139:
+    {
+        CollectParameters(2);
+        const int iPedID = ScriptParams[0];
+
+        if (-1 != iPedID)
+        {
+            pPed = CPools::GetPedPool().GetAt(iPedID);
+            CTaskSimpleSetKindaStayInSamePlace task(ScriptParams[1] != 0);
+            task.ProcessPed(pPed);
+        }
+        else
+        {
+            pTask = new CTaskSimpleSetKindaStayInSamePlace(ScriptParams[1] != 0);
+            CTaskSequences::ms_taskSequence[CTaskSequences::ms_iActiveSequence].AddTask(pTask);
+        }
+    }
+        return 0;
+    case 2140:
+        return 0;
+    case 2141:
+        return 0;
+    case 2142:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        CVehicleRecording::StartPlaybackRecordedCar(pVehicle, ScriptParams[1], false, true);
+        return 0;
+    case 2143:
+        return 0;
+    case 2144:
+        CollectParameters(2);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        pPed->SetAreaCode(ScriptParams[1]);
+        if (ScriptParams[1] == 0)
+        {
+            pPed->m_pLastEntryExit = NULL;
+            if (pPed->IsPlayer())
+            {
+                CEntryExitManager::ClearEntryExitStack();
+                CTimeCycle::StopExtraColour(false);
+            }
+        }
+        return 0;
+    case 2145:
+        CollectParameters(1);
+        UpdateCompareFlag(CTheScripts::fCameraHeadingStepWhenPlayerIsAttached == 0.0f);
+        return 0;
+    case 2146:
+        return 0;
+    case 2147:
+        return 0;
+    case 2148:
+        CollectParameters(4);
+        EntryExitID = CEntryExitManager::FindNearestEntryExit(
+            CVector2D(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1]), *(float *)&ScriptParams[2], -1);
+        pEntryExit = CEntryExitManager::GetEntryExit(EntryExitID);
+        if (ScriptParams[3])
+        {
+            pEntryExit->flags |= 0x100;
+            if (pEntryExit->pLink)
+            {
+                pEntryExit->pLink->flags |= 0x100;
+            }
+        }
+        else
+        {
+            pEntryExit->flags &= ~0x100;
+            if (pEntryExit->pLink)
+            {
+                pEntryExit->pLink->flags &= ~0x100;
+            }
+        }
+        return 0;
+    case 2150:
+    {
+        Int16 NumOfEntities;
+        CEntity *pEntityArray[16];
+        CEntity *pClosestObj;
+        float ClosestDist;
+        CVector ObjPos, DiffVector;
+        float Radius;
+        float ObjDistance;
+
+        CollectParameters(4);
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
+        Radius = *(float *)&ScriptParams[3];
+        pClosestObj = NULL;
+        ClosestDist = Radius * 2.0f;
+        CWorld::FindObjectsInRange(CVector(NewX, NewY, NewZ), Radius, true, &NumOfEntities, 16, pEntityArray, false,
+                                   false, false, true, false);
+        for (loop = 0; loop < NumOfEntities; loop++)
+        {
+            pObj = (CObject *)pEntityArray[loop];
+            if (pObj->GetIsTypeObject() && pObj->m_nObjectFlags.bIsStealable)
+            {
+                ObjPos = pObj->GetPosition();
+                DiffVector = ObjPos - CVector(NewX, NewY, NewZ);
+                ObjDistance = DiffVector.Magnitude();
+                if (ObjDistance < ClosestDist)
+                {
+                    pClosestObj = pObj;
+                    ClosestDist = ObjDistance;
+                }
+            }
+        }
+        if (pClosestObj)
+        {
+            ScriptParams[0] = CPools::GetObjectPool().GetIndex((CObject *)pClosestObj);
+        }
+        else
+        {
+            ScriptParams[0] = -1;
+        }
+        StoreParameters(1);
+    }
+        return 0;
+    case 2151:
+        CollectParameters(1);
+        UpdateCompareFlag(g_interiorMan.IsGroupActive(ScriptParams[0]) != 0);
+        return 0;
+    case 2152:
+        GlobalVarIndex = GetIndexOfGlobalVariable();
+        return 0;
+    case 2153:
+        GlobalVarIndex = GetIndexOfGlobalVariable();
+        return 0;
+    case 2154:
+        return 0;
+    case 2155:
+        GlobalVarIndex = GetIndexOfGlobalVariable();
+        return 0;
+    case 2156:
+        GlobalVarIndex = GetIndexOfGlobalVariable();
+        return 0;
+    case 2157:
+        return 0;
+    case 2158:
+        return 0;
+    case 2159:
+        return 0;
+    case 2160:
+        return 0;
+    case 2161:
+    case 2162:
+        if (CurrCommand == 2161)
+        {
+            CollectParameters(4);
+            CTheScripts::ValueToCheckInSwitchStatement = ScriptParams[0];
+            CTheScripts::NumberOfEntriesStillToReadForSwitch = ScriptParams[1] * 2;
+            if (ScriptParams[2])
+            {
+                CTheScripts::SwitchDefaultExists = TRUE;
+            }
+            else
+            {
+                CTheScripts::SwitchDefaultExists = FALSE;
+            }
+            CTheScripts::SwitchDefaultAddress = ScriptParams[3];
+            MaxPossibleParametersForThisCommand = 14;
+        }
+        else
+        {
+            MaxPossibleParametersForThisCommand = 18;
+        }
+        CollectParameters(MaxPossibleParametersForThisCommand);
+        if (CTheScripts::NumberOfEntriesStillToReadForSwitch > MaxPossibleParametersForThisCommand)
+        {
+            for (loop = 0; loop < MaxPossibleParametersForThisCommand; loop += 2)
+            {
+                CTheScripts::AddToSwitchJumpTable(ScriptParams[loop], ScriptParams[loop + 1]);
+            }
+            CTheScripts::NumberOfEntriesStillToReadForSwitch -= MaxPossibleParametersForThisCommand;
+        }
+        else
+        {
+            for (loop = 0; loop < CTheScripts::NumberOfEntriesStillToReadForSwitch; loop += 2)
+            {
+                CTheScripts::AddToSwitchJumpTable(ScriptParams[loop], ScriptParams[loop + 1]);
+            }
+            CTheScripts::NumberOfEntriesStillToReadForSwitch = 0;
+        }
+        if (CTheScripts::NumberOfEntriesStillToReadForSwitch == 0)
+        {
+            CTheScripts::UseSwitchJumpTable(&JumpAddress);
+            UpdatePC(JumpAddress);
+        }
+        return 0;
+    case 2163:
+        CollectParameters(1);
+        CVehicleRecording::RemoveRecordingFile(ScriptParams[0]);
+        return 0;
+    case 2164:
+        ReadTextLabelFromScript(ZoneLabel, 8);
+        CollectParameters(1);
+        ZoneIndex = CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
+        if (0 > ZoneIndex)
+        {
+            return 0;
+        }
+        CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].ZonePopulationRace =
+            ScriptParams[0];
+        return 0;
+    case 2165:
+        CollectParameters(2);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
+        if (ScriptParams[1])
+        {
+            pObj->m_nPhysicalFlags.bOnlyDamagedByPlayer = TRUE;
+        }
+        else
+        {
+            pObj->m_nPhysicalFlags.bOnlyDamagedByPlayer = FALSE;
+        }
+        return 0;
+    case 2166:
+        CollectParameters(8);
+        NewX = (float)ScriptParams[0];
+        NewY = (float)ScriptParams[1];
+        NewZ = (float)ScriptParams[2];
+        XComponent = (float)ScriptParams[3];
+        YComponent = (float)ScriptParams[4];
+        ZComponent = (float)ScriptParams[5];
+        TempVec = CVector(NewX, NewY, NewZ);
+        CBirds::CreateNumberOfBirds(TempVec, CVector(XComponent, YComponent, ZComponent), ScriptParams[6],
+                                    ScriptParams[7], false);
+        return 0;
+    case 2167:
+        return 0;
+    case 2168:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pVehicle->SetBodyDirtLevel(*(float *)&ScriptParams[1]);
+        return 0;
+    case 2169:
+        CollectParameters(1);
+        if (ScriptParams[0])
+        {
+            CGangWars::SetGangWarsActive(true);
+        }
+        else
+        {
+            CGangWars::SetGangWarsActive(false);
+        }
+        return 0;
+    case 2170:
+        UpdateCompareFlag(CGangWars::GangWarGoingOn());
+        return 0;
+    case 2171:
+        CollectParameters(1);
+        pPlayer = &CWorld::Players[ScriptParams[0]];
+        ReadTextLabelFromScript(ClothesTextureName, 16);
+        ReadTextLabelFromScript(ClothesModelName, 16);
+        CollectParameters(1);
+        pPlayer->PlayerPedData.m_pClothes->SetTextureAndModel(ClothesTextureName, ClothesModelName, ScriptParams[0]);
+        CShopping::SetPlayerHasBought(CKeyGen::GetUppercaseKey(ClothesTextureName));
+        return 0;
+    case 2172:
+        CShopping::RemoveLoadedShop();
+        return 0;
+    case 2173:
+    {
+        CollectParameters(2);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+
+        if (iGroupID >= 0 && iGroupID < 8)
+        {
+            int iSequenceID = ScriptParams[1];
+            if (iSequenceID != -1)
+            {
+                iSequenceID = CTheScripts::GetActualScriptThingIndex(iSequenceID, 4);
+            }
+            CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetGroupSequenceTaskID(iSequenceID);
+        }
+    }
+        return 0;
+    case 2174:
+        CollectParameters(2);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        if (ScriptParams[1])
+        {
+            pPed->m_nPedFlags.bDoesntDropWeaponsWhenDead = FALSE;
+        }
+        else
+        {
+            pPed->m_nPedFlags.bDoesntDropWeaponsWhenDead = TRUE;
+        }
+        return 0;
+    case 2175:
+        CollectParameters(2);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        if (ScriptParams[1])
+        {
+            pPed->m_nPedFlags.bNeverLeavesGroup = TRUE;
+        }
+        else
+        {
+            pPed->m_nPedFlags.bNeverLeavesGroup = FALSE;
+        }
+        return 0;
+    case 2176:
+        return 0;
+    case 2177:
+        CollectParameters(2);
+        CPad::GetPad(ScriptParams[0])->bDisablePlayerFireWeapon = (ScriptParams[1] == 0);
+        return 0;
+    case 2178:
+        return 0;
+    case 2179:
+        CollectParameters(3);
+        FXSystemIndex = ScriptParams[0];
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
+        ActualIndex = CTheScripts::GetActualScriptThingIndex(FXSystemIndex, 1);
+        if (ActualIndex >= 0)
+        {
+            if (CTheScripts::ScriptEffectSystemArray[ActualIndex].pFXSystem)
+            {
+                CTheScripts::ScriptEffectSystemArray[ActualIndex].pFXSystem->AttachToBone(pPed, ScriptParams[2]);
+            }
+        }
+        return 0;
+    case 2180:
+        CollectParameters(1);
+        ScriptParams[0] = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript(ScriptParams[0]);
+        ReadTextLabelFromScript(ScriptBrainName, 8);
+        CTheScripts::ScriptsForBrains.AddNewStreamedScriptBrainForCodeUse(ScriptParams[0], ScriptBrainName, 5);
+        return 0;
+    case 2181:
+        return 0;
+    case 2182:
+        return 0;
+    case 2183:
+        CollectParameters(3);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        temp_float = *(float *)&ScriptParams[2];
+        pPed->m_nAttachLookDirn = ScriptParams[1];
+        pPed->m_fAttachHeadingLimit = temp_float * PI / 180.0f;
+        return 0;
+    case 2184:
+    {
+        int32 BlipIndex;
+
+        CollectParameters(1);
+        BlipIndex = CRadar::GetActualBlipArrayIndex(CollectNextParameterWithoutIncreasingPC());
+        BlipIndex = CRadar::SetEntityBlip(BLIPTYPE_CHAR, ScriptParams[0], 1, BLIPDISPLAY_BOTH, ScriptName);
+        CRadar::ChangeBlipScale(BlipIndex, 3);
+        ScriptParams[0] = BlipIndex;
+        StoreParameters(1);
+    }
+        return 0;
+    case 2185:
+        CollectParameters(1);
+        pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+        pVehicle = NULL;
+        if (pPed->m_nPedFlags.bInVehicle)
+        {
+            pVehicle = pPed->m_pMyVehicle;
+        }
+        if (pVehicle)
+        {
+            TempCoors = pVehicle->GetPosition();
+        }
+        else
+        {
+            pPed->GetBonePosition(TempCoors, 1, false);
+        }
+        ScriptParams[0] = *(Int32 *)&TempCoors.x;
+        ScriptParams[1] = *(Int32 *)&TempCoors.y;
+        ScriptParams[2] = *(Int32 *)&TempCoors.z;
+        StoreParameters(3);
+        return 0;
+    case 2186:
+        PlayAnimScriptCommand(CurrCommand);
+        return 0;
+    case 2187:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        temp_float = *(float *)&ScriptParams[1];
+        if (pVehicle->pHandling == NULL)
+        {
+            return 0;
+        }
+        if (pVehicle->pHandling->fDragCoeff > 0.01f)
+        {
+            temp_float *= pVehicle->pHandling->fDragCoeff * 0.5f / 1000.0f;
+        }
+        else
+        {
+            temp_float *= pVehicle->pHandling->fDragCoeff;
+        }
+        pVehicle->m_fAirResistance = temp_float;
+        return 0;
+    case 2188:
+        CollectParameters(4);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        CCarCtrl::SetCoordsOfScriptCar(pVehicle, *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
+                                       *(float *)&ScriptParams[3], FALSE, FALSE);
+        return 0;
+    case 2189:
+    {
+        Int16 NumOfEntities;
+        CEntity *pEntityArray[16];
+        CEntity *pClosestObj;
+        float ClosestDist;
+        CVector ObjPos, DiffVector;
+        float Radius;
+        UInt16 loop;
+        float ObjDistance;
+
+        CollectParameters(6);
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
+        if (NewZ <= -100.0f)
+        {
+            NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
+        }
+        Radius = *(float *)&ScriptParams[3];
+        pClosestObj = NULL;
+        ClosestDist = Radius * 2.0f;
+        ModelIndex = ScriptParams[4];
+        if (ModelIndex < 0)
+        {
+            ModelIndex = -ModelIndex;
+            ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+        }
+        CWorld::FindObjectsOfTypeInRange(ModelIndex, CVector(NewX, NewY, NewZ), Radius, true, &NumOfEntities, 16,
+                                         pEntityArray, true, false, false, true, true);
+        for (loop = 0; loop < NumOfEntities; loop++)
+        {
+            ObjPos = pEntityArray[loop]->GetPosition();
+            DiffVector = ObjPos - CVector(NewX, NewY, NewZ);
+            ObjDistance = DiffVector.Magnitude();
+            if (ObjDistance < ClosestDist)
+            {
+                pClosestObj = pEntityArray[loop];
+                ClosestDist = ObjDistance;
+            }
+        }
+        if (pClosestObj)
+        {
+            if (ScriptParams[5])
+            {
+                pClosestObj->m_nFlags.bUsesCollision = TRUE;
+            }
+            else
+            {
+                pClosestObj->m_nFlags.bUsesCollision = FALSE;
+            }
+        }
+    }
+        return 0;
+    case 2190:
+        CClock::OffsetClockByADay(TRUE);
+        return 0;
+    case 2191:
+        return 0;
+    case 2192:
+    {
+        UInt16 VarIndex = GetIndexOfGlobalVariable();
+        CollectParameters(1);
+        CUserDisplay::OnscnTimer.SetClockBeepCountdownSecs(VarIndex, ScriptParams[0]);
+    }
+        return 0;
+    case 2193:
+        return 0;
+    case 2194:
+        return 0;
+    case 2195:
+        CollectParameters(2);
+        pTrailer = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[1]);
+        if (pTrailer && pVehicle)
+        {
+            pTrailer->SetTowLink(pVehicle, true);
+        }
+        return 0;
+    case 2196:
+        return 0;
+    case 2197:
+        return 0;
+    case 2198:
+        return 0;
+    case 2199:
+        CollectParameters(2);
+        pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+        pObj = CPools::GetObjectPool().GetAt(ScriptParams[1]);
+        LatestCmpFlagResult = FALSE;
+        if (pVehicle)
+        {
+            LatestCmpFlagResult = pVehicle->GetHasCollidedWith(pObj);
+        }
+        UpdateCompareFlag(LatestCmpFlagResult);
+        return 0;
+    }
     return -1;
 }
