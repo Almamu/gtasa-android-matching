@@ -1,32 +1,3 @@
-// Work in progress: 52 of the unit's 55 functions match, and all of them are drafted. Left (all the original's size):
-// - LoadScene: two moves swapped after the path header's sscanf (`movs r0, #0` for pathNode and `mov.w r8, #7` for
-//   status). Swapping the loop latch's two phis (pathNode, status) in the optimised IR matches the whole function,
-//   and SROA's mem2reg already gives that order: tools/m2rorder.py finds no small change to the alloca population
-//   that puts status's phi first (it needs about four more non-quick-path allocas declared before status, since
-//   pFilename and pLine chain-pull status forward at the first quick-path removal). Untested leads: the LOADING_IGNORE
-//   exit (the jump table sends case 1 straight to CloseFile; written as a `goto`, unconfirmed), and the while's
-//   LoadLine call sitting at column 18 (ReloadPaths' and LoadObjectTypes' at 17: one more character before it).
-//   The source shape is from the line table: the keyword tests are `if(` for "inst" (2266) and an `else if(` chain
-//   from "mult" on (2269...), at three tabs inside `if(status == LOADING_NOTHING)`; the "end" test and a
-//   `switch(status)` (2318:5) sit in its `else`; case INSTANCES is `pEntity = LoadObjectInstance(pLine);` (2321:16)
-//   and `gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;` (2323:43).
-// - ReloadPaths: the "end" test's third compare is placed after the loop's top (ours) instead of before the latch,
-//   the '\0'/'#' test isn't if-converted (cbz), and the latch copies differ. No order of the header or latch phis
-//   matches (IR surgery, all 36), so the CFG itself differs. The DWARF's listing (lineNum, status, currentMlo,
-//   pathNode, ...) and its constants (lineNum and currentMlo 0) say `int32 lineNum = 0;`, `int32 currentMlo = 0;`,
-//   `int32 pathNode = -1, pathId;`, but those initialisers alone make it 4 bytes longer (registers r5/r9 swap), and
-//   with a dead `lineNum++` in the loop 4 bytes shorter (the header copies then match): something else dead in the
-//   loop is missing, as LoadObjectTypes' index tracking was (lines 882-886, five lines between the `continue` and
-//   `if(status == LOADING_NOTHING)`, have no code; LoadObjectTypes has the same gap). The `switch(status)` with one
-//   case is from the columns (905:5, the case body at five tabs).
-// - CObjectData::Initialise: the search loop's pointer is based at entry + 0x28 where ours uses entry + 0x50
-//   (Loop Strength Reduction's choice: its trace, -debug-only=loop-reduce, finds 25 uses, narrows the search space and
-//   keeps {ms_aObjectInfo + 80,+,80}), and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the
-//   original. Line-table facts not yet used: `loop++` is its own statement (3605:11, written as `else loop++;`), the
-//   loop's entry test and pointer increment are at 3574:32, SetDynamicIndex(loop) at 3601 (so line 3600 holds
-//   something before it), SetDynamicIndex(nObjectIndex) at 3611 (3610 before it). The DWARF has bFound as a
-//   constant 1 (ours has no location): its `false` never reaches the DWARF, so the found/not-found logic may be
-//   shaped differently (`if (loop == nObjectIndex)` after the loop instead of `!bFound` costs 32 bytes).
 #include "FileLoader.h"
 #include "Debug.h"
 #include "fileMgr.h"
@@ -115,8 +86,9 @@ void LoadingScreenLoadingFile(const char *pFilename)
 
 void PrintGapsInModelInfoArray()
 {
-    int32 i;
-    int32 start;
+    // the DWARF has i and start as the constants 0 and -1; whatever used them left no code
+    int32 i = 0;
+    int32 start = -1;
 }
 
 void MatchAllModelStrings();
@@ -499,10 +471,10 @@ void CFileLoader::ReloadPaths(const char *pFilename)
     };
 
     char *pLine;
-    int32 lineNum;
+    int32 lineNum = 0;
     IDELoadingStatus status = LOADING_NOTHING;
-    int32 currentMlo;
-    int32 pathId, pathNode = -1;
+    int32 currentMlo = 0;
+    int32 pathNode = -1, pathId;
     int32 pathType;
 
     u_native id = CFileMgr::OpenFile(pFilename, "r");
@@ -514,7 +486,7 @@ void CFileLoader::ReloadPaths(const char *pFilename)
 
         if (status == LOADING_NOTHING)
         {
-            if (pLine[0] == 'p' && pLine[1] == 'a' && pLine[2] == 't' && pLine[3] == 'h')
+            if (*pLine == 'p' && *(pLine + 1) == 'a' && *(pLine + 2) == 't' && *(pLine + 3) == 'h')
             {
                 status = LOADING_PATHS;
                 ThePaths.AllocatePathFindInfoMem();
@@ -551,6 +523,12 @@ void CFileLoader::ReloadPaths(const char *pFilename)
                     break;
                 }
             }
+            // A dead count (the DWARF has lineNum as a constant 0 and no code on the lines after the loop's last
+            // statement): InstCombine deletes it, but until then its phi changes the CFG passes' decisions, and with
+            // it the "end" test's block placement, the '\0'/'#' test's if-conversion and the phi order match. Its
+            // place is a reconstruction: at the end of the case (before `break`) matches too, after the switch or
+            // at the end of the loop body doesn't.
+            lineNum++;
         }
     }
 
@@ -1280,6 +1258,7 @@ void CFileLoader::Load2dEffect(const char *pLine)
 static int32 gNumLoadedBuildings;
 static CEntity *gpLoadedBuildings[4096];
 
+// The LoadLine call's column 18, one more than ReloadPaths' 17, is only a space: `while ((` against `while((`.
 void CFileLoader::LoadScene(const char *pFilename)
 {
     enum IPLLoadingStatus
@@ -1414,6 +1393,11 @@ void CFileLoader::LoadScene(const char *pFilename)
                     LoadTimeCyclesModifier(pLine);
                     break;
                 }
+                // FAKEMATCH: a dead statement after the switch (#1142). Some statement here keeps a join block every
+                // handled line passes through until SimplifyCFG folds it, which puts the loop latch's status and
+                // pathNode phis in the original's order (as ReloadPaths' dead lineNum++ does); any one matches and
+                // leaves the DWARF as the original's, but this function has no unused local to show which it was.
+                pEntity = NULL;
             }
         }
     }
@@ -2009,11 +1993,178 @@ static void AddBuildingInstancesToWorld(uint32 extra)
     }
 }
 
+// Defined in the original's source order (DWARF line 3431, before ScaleLODDistance and MatchAllModelStrings): the
+// functions come out in the order of their first reference (LoadLevel's calls), but each one's string literals in the
+// order the bodies are compiled, and this sscanf format precedes MatchAllModelStrings' names in .rodata.
+void CObjectData::Initialise(char *pFilename, bool bReload)
+{
+    UInt32 loop;
+    Bool8 bFound;
+
+    ms_aObjectInfo[0].m_fMass = 99999.0f;
+    ms_aObjectInfo[0].m_fTurnMass = 99999.0f;
+    ms_aObjectInfo[0].m_fAirResistance = 0.99f;
+    ms_aObjectInfo[0].m_fElasticity = 0.1f;
+    ms_aObjectInfo[0].m_fBuoyancyConstant = 99999.0f * 0.008f * (100.0f / 50.0f);
+    ms_aObjectInfo[0].m_fUprootLimit = 0.0f;
+    ms_aObjectInfo[0].m_fCollisionDamageMultiplier = 1.0f;
+    ms_aObjectInfo[0].m_nCollisionDamageEffect = 0;
+    ms_aObjectInfo[0].m_nCollisionSpecial = 0;
+    ms_aObjectInfo[0].m_CamAvoidThis = 2;
+
+    ms_aObjectInfo[1] = ms_aObjectInfo[0];
+    ms_aObjectInfo[1].m_CamAvoidThis = 0;
+
+    ms_aObjectInfo[2] = ms_aObjectInfo[0];
+    ms_aObjectInfo[2].m_nCollisionSpecial = 4;
+
+    ms_aObjectInfo[3] = ms_aObjectInfo[0];
+    ms_aObjectInfo[3].m_nCollisionSpecial = 4;
+    ms_aObjectInfo[3].m_CamAvoidThis = 0;
+
+    ms_aObjectInfo[4] = ms_aObjectInfo[0];
+    ms_aObjectInfo[4].m_nCollisionSpecial = 5;
+
+    u_native fid;
+    char *pLine;
+
+    CFileMgr::SetDir("");
+    fid = CFileMgr::OpenFile(pFilename, "rb");
+
+    int32 nObjectIndex = 5;
+
+    for (pLine = CFileLoader::LoadLine(fid); pLine; pLine = CFileLoader::LoadLine(fid))
+    {
+        if (*pLine == '\0' || *pLine == ';')
+            continue;
+
+        if (*pLine == '*')
+            break;
+
+        // No reference to the new entry: the DWARF has no such local, and the columns (memset's address at 3476:11,
+        // each sscanf argument's member at 34 on its own line) spell ms_aObjectInfo[nObjectIndex] out every time. A
+        // reference changes the search loop's pointer base (Loop Strength Reduction's entry + 0x50, not + 0x28).
+        memset(&ms_aObjectInfo[nObjectIndex], 0, sizeof(CObjectInfo));
+
+        char name[256];
+        char fxName[256];
+        int32 fxMode;
+        int32 causesExplosion;
+        float fPercentSubmerged;
+        UInt32 Num1, Num2, CamAvoid, produceSparks = 0;
+
+        sscanf(pLine, "%s %f %f %f %f %f %f %f %d %d %d %d %d %f %f %f %s %f %f %f %f %f %d %d", name,
+               &ms_aObjectInfo[nObjectIndex].m_fMass, &ms_aObjectInfo[nObjectIndex].m_fTurnMass,
+               &ms_aObjectInfo[nObjectIndex].m_fAirResistance, &ms_aObjectInfo[nObjectIndex].m_fElasticity,
+               &fPercentSubmerged, &ms_aObjectInfo[nObjectIndex].m_fUprootLimit,
+               &ms_aObjectInfo[nObjectIndex].m_fCollisionDamageMultiplier, &Num1, &Num2, &CamAvoid, &causesExplosion,
+               &fxMode, &ms_aObjectInfo[nObjectIndex].m_fxOffset.x, &ms_aObjectInfo[nObjectIndex].m_fxOffset.y,
+               &ms_aObjectInfo[nObjectIndex].m_fxOffset.z, fxName, &ms_aObjectInfo[nObjectIndex].m_smashMult,
+               &ms_aObjectInfo[nObjectIndex].m_breakVelX, &ms_aObjectInfo[nObjectIndex].m_breakVelY,
+               &ms_aObjectInfo[nObjectIndex].m_breakVelZ, &ms_aObjectInfo[nObjectIndex].m_breakVelRand,
+               &ms_aObjectInfo[nObjectIndex].m_gunBreakMode, &produceSparks);
+
+        ms_aObjectInfo[nObjectIndex].m_pFxSysBP = NULL;
+        ms_aObjectInfo[nObjectIndex].m_fxMode = fxMode;
+        if (fxMode > 0)
+            ms_aObjectInfo[nObjectIndex].m_pFxSysBP = g_fxMan.FindFxSystemBP(fxName);
+
+        ms_aObjectInfo[nObjectIndex].m_fBuoyancyConstant =
+            ms_aObjectInfo[nObjectIndex].m_fMass * 0.008f * (100.0f / fPercentSubmerged);
+        ms_aObjectInfo[nObjectIndex].m_nCollisionDamageEffect = Num1;
+        ms_aObjectInfo[nObjectIndex].m_nCollisionSpecial = Num2;
+        ms_aObjectInfo[nObjectIndex].m_CamAvoidThis = CamAvoid;
+        ms_aObjectInfo[nObjectIndex].m_causesExplosion = causesExplosion;
+        ms_aObjectInfo[nObjectIndex].m_produceSparks = produceSparks;
+
+        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(name, NULL);
+        if (pModelInfo)
+        {
+            if (ms_aObjectInfo[nObjectIndex].m_fMass == ms_aObjectInfo[0].m_fMass &&
+                ms_aObjectInfo[nObjectIndex].m_fCollisionDamageMultiplier ==
+                    ms_aObjectInfo[0].m_fCollisionDamageMultiplier &&
+                ms_aObjectInfo[nObjectIndex].m_nCollisionDamageEffect == ms_aObjectInfo[0].m_nCollisionDamageEffect &&
+                (ms_aObjectInfo[nObjectIndex].m_nCollisionSpecial == ms_aObjectInfo[0].m_nCollisionSpecial ||
+                 ms_aObjectInfo[nObjectIndex].m_nCollisionSpecial == ms_aObjectInfo[2].m_nCollisionSpecial))
+            {
+                if (ms_aObjectInfo[nObjectIndex].m_nCollisionSpecial == ms_aObjectInfo[0].m_nCollisionSpecial)
+                {
+                    // SetDynamicIndex(1) is inlined at 3558 and (0) at 3560 (and (3) at 3565, (2) at 3567): the test is
+                    // for zero (`!` instead keeps the second pair from being if-converted)
+                    if (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == 0)
+                        pModelInfo->SetDynamicIndex(1);
+                    else
+                        pModelInfo->SetDynamicIndex(0);
+                }
+                else
+                {
+                    if (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == 0)
+                        pModelInfo->SetDynamicIndex(3);
+                    else
+                        pModelInfo->SetDynamicIndex(2);
+                }
+            }
+            else
+            {
+                bFound = false;
+                // The columns put the while (3574:32 is its `&&`) at four tabs and the if at five; `bFound = true;`
+                // sits at 3600, before SetDynamicIndex(loop) (3601): only then does the DWARF's constant 1 for bFound
+                // come back.
+                loop = 0;
+                while (loop < nObjectIndex && !bFound)
+                {
+                    if ((ms_aObjectInfo[nObjectIndex].m_fMass == ms_aObjectInfo[loop].m_fMass) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fTurnMass == ms_aObjectInfo[loop].m_fTurnMass) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fAirResistance == ms_aObjectInfo[loop].m_fAirResistance) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fElasticity == ms_aObjectInfo[loop].m_fElasticity) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fBuoyancyConstant ==
+                         ms_aObjectInfo[loop].m_fBuoyancyConstant) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fUprootLimit == ms_aObjectInfo[loop].m_fUprootLimit) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fCollisionDamageMultiplier ==
+                         ms_aObjectInfo[loop].m_fCollisionDamageMultiplier) &&
+                        (ms_aObjectInfo[nObjectIndex].m_nCollisionDamageEffect ==
+                         ms_aObjectInfo[loop].m_nCollisionDamageEffect) &&
+                        (ms_aObjectInfo[nObjectIndex].m_nCollisionSpecial ==
+                         ms_aObjectInfo[loop].m_nCollisionSpecial) &&
+                        (ms_aObjectInfo[nObjectIndex].m_CamAvoidThis == ms_aObjectInfo[loop].m_CamAvoidThis) &&
+                        (ms_aObjectInfo[nObjectIndex].m_causesExplosion == ms_aObjectInfo[loop].m_causesExplosion) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fxMode == ms_aObjectInfo[loop].m_fxMode) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fxOffset.x == ms_aObjectInfo[loop].m_fxOffset.x) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fxOffset.y == ms_aObjectInfo[loop].m_fxOffset.y) &&
+                        (ms_aObjectInfo[nObjectIndex].m_fxOffset.z == ms_aObjectInfo[loop].m_fxOffset.z) &&
+                        (ms_aObjectInfo[nObjectIndex].m_pFxSysBP == ms_aObjectInfo[loop].m_pFxSysBP) &&
+                        (ms_aObjectInfo[nObjectIndex].m_smashMult == ms_aObjectInfo[loop].m_smashMult) &&
+                        (ms_aObjectInfo[nObjectIndex].m_breakVelX == ms_aObjectInfo[loop].m_breakVelX) &&
+                        (ms_aObjectInfo[nObjectIndex].m_breakVelY == ms_aObjectInfo[loop].m_breakVelY) &&
+                        (ms_aObjectInfo[nObjectIndex].m_breakVelZ == ms_aObjectInfo[loop].m_breakVelZ) &&
+                        (ms_aObjectInfo[nObjectIndex].m_breakVelRand == ms_aObjectInfo[loop].m_breakVelRand) &&
+                        (ms_aObjectInfo[nObjectIndex].m_gunBreakMode == ms_aObjectInfo[loop].m_gunBreakMode) &&
+                        (ms_aObjectInfo[nObjectIndex].m_produceSparks == ms_aObjectInfo[loop].m_produceSparks))
+                    {
+                        bFound = true;
+                        pModelInfo->SetDynamicIndex(loop);
+                    }
+                    else
+                        loop++;
+                }
+
+                if (!bFound)
+                {
+                    pModelInfo->SetDynamicIndex(nObjectIndex);
+                    nObjectIndex++;
+                }
+            }
+        }
+    }
+
+    CFileMgr::CloseFile(fid);
+}
+
 void ScaleLODDistance(uint16 index)
 {
-    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
-    if (pModelInfo)
-        pModelInfo->SetLodDistance(pModelInfo->GetLodDistance() * 1.5f);
+    CBaseModelInfo *info = CModelInfo::GetModelInfo(index);
+    if (info)
+        info->SetLodDistance(info->GetLodDistance() * 1.5f);
 }
 
 void MatchAllModelStrings()
@@ -2320,6 +2471,29 @@ void CStreaming::Init2()
     ms_bIsInitialised = true;
 }
 
+void CStreaming::LoadCdDirectory()
+{
+    int32 prevModel = -1;
+    int32 i;
+
+    ms_imageOffsets[0] = 0;
+    for (i = 1; i < 6; i++)
+        ms_imageOffsets[i] = -1;
+
+    i = 0;
+    while (ms_files[i].m_name[0] != '\0' && i < 8)
+    {
+        if (ms_files[i].m_bRegister)
+            LoadCdDirectory(ms_files[i].m_name, i);
+        i++;
+
+        CLoadingScreen::Pump();
+    }
+
+    ms_lastImageRead = 0;
+    ms_imageSize /= 2048;
+}
+
 void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
 {
     u_native fid;
@@ -2447,180 +2621,11 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
     free(infos);
 }
 
-void CStreaming::LoadCdDirectory()
-{
-    int32 prevModel = -1;
-    int32 i;
-
-    ms_imageOffsets[0] = 0;
-    for (i = 1; i < 6; i++)
-        ms_imageOffsets[i] = -1;
-
-    i = 0;
-    while (ms_files[i].m_name[0] != '\0' && i < 8)
-    {
-        if (ms_files[i].m_bRegister)
-            LoadCdDirectory(ms_files[i].m_name, i);
-        i++;
-
-        CLoadingScreen::Pump();
-    }
-
-    ms_lastImageRead = 0;
-    ms_imageSize /= 2048;
-}
-
 struct RemapInfo
 {
     const char *name;
     const char *texture;
 };
-
-void CObjectData::Initialise(char *pFilename, bool bReload)
-{
-    UInt32 loop;
-    Bool8 bFound;
-
-    ms_aObjectInfo[0].m_fMass = 99999.0f;
-    ms_aObjectInfo[0].m_fTurnMass = 99999.0f;
-    ms_aObjectInfo[0].m_fAirResistance = 99999.0f;
-    ms_aObjectInfo[0].m_fElasticity = 99999.0f;
-    ms_aObjectInfo[0].m_fBuoyancyConstant = 99999.0f * 0.008f * (100.0f / 50.0f);
-    ms_aObjectInfo[0].m_fUprootLimit = 0.0f;
-    ms_aObjectInfo[0].m_fCollisionDamageMultiplier = 1.0f;
-    ms_aObjectInfo[0].m_nCollisionDamageEffect = 0;
-    ms_aObjectInfo[0].m_nCollisionSpecial = 0;
-    ms_aObjectInfo[0].m_CamAvoidThis = 2;
-
-    ms_aObjectInfo[1] = ms_aObjectInfo[0];
-    ms_aObjectInfo[1].m_CamAvoidThis = 0;
-
-    ms_aObjectInfo[2] = ms_aObjectInfo[0];
-    ms_aObjectInfo[2].m_nCollisionSpecial = 4;
-
-    ms_aObjectInfo[3] = ms_aObjectInfo[0];
-    ms_aObjectInfo[3].m_nCollisionSpecial = 4;
-    ms_aObjectInfo[3].m_CamAvoidThis = 0;
-
-    ms_aObjectInfo[4] = ms_aObjectInfo[0];
-    ms_aObjectInfo[4].m_nCollisionSpecial = 5;
-
-    u_native fid;
-    char *pLine;
-
-    CFileMgr::SetDir("");
-    fid = CFileMgr::OpenFile(pFilename, "rb");
-
-    int32 nObjectIndex = 5;
-
-    for (pLine = CFileLoader::LoadLine(fid); pLine; pLine = CFileLoader::LoadLine(fid))
-    {
-        if (*pLine == '\0' || *pLine == ';')
-            continue;
-
-        if (*pLine == '*')
-            break;
-
-        CObjectInfo &info = ms_aObjectInfo[nObjectIndex];
-        memset(&info, 0, sizeof(CObjectInfo));
-
-        char name[256];
-        char fxName[256];
-        int32 fxMode;
-        int32 causesExplosion;
-        float fPercentSubmerged;
-        UInt32 Num1, Num2, CamAvoid, produceSparks = 0;
-
-        sscanf(pLine, "%s %f %f %f %f %f %f %f %d %d %d %d %d %f %f %f %s %f %f %f %f %f %d %d", name, &info.m_fMass,
-               &info.m_fTurnMass, &info.m_fAirResistance, &info.m_fElasticity, &fPercentSubmerged, &info.m_fUprootLimit,
-               &info.m_fCollisionDamageMultiplier, &Num1, &Num2, &CamAvoid, &causesExplosion, &fxMode,
-               &info.m_fxOffset.x, &info.m_fxOffset.y, &info.m_fxOffset.z, fxName, &info.m_smashMult, &info.m_breakVelX,
-               &info.m_breakVelY, &info.m_breakVelZ, &info.m_breakVelRand, &info.m_gunBreakMode, &produceSparks);
-
-        info.m_pFxSysBP = NULL;
-        info.m_fxMode = fxMode;
-        if (fxMode > 0)
-            info.m_pFxSysBP = g_fxMan.FindFxSystemBP(fxName);
-
-        info.m_fBuoyancyConstant = info.m_fMass * 0.008f * (100.0f / fPercentSubmerged);
-        info.m_nCollisionDamageEffect = Num1;
-        info.m_nCollisionSpecial = Num2;
-        info.m_CamAvoidThis = CamAvoid;
-        info.m_causesExplosion = causesExplosion;
-        info.m_produceSparks = produceSparks;
-
-        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(name, NULL);
-        if (pModelInfo)
-        {
-            if (info.m_fMass == ms_aObjectInfo[0].m_fMass &&
-                info.m_fCollisionDamageMultiplier == ms_aObjectInfo[0].m_fCollisionDamageMultiplier &&
-                info.m_nCollisionDamageEffect == ms_aObjectInfo[0].m_nCollisionDamageEffect &&
-                (info.m_nCollisionSpecial == ms_aObjectInfo[0].m_nCollisionSpecial ||
-                 info.m_nCollisionSpecial == ms_aObjectInfo[2].m_nCollisionSpecial))
-            {
-                if (info.m_nCollisionSpecial == ms_aObjectInfo[0].m_nCollisionSpecial)
-                {
-                    if (info.m_CamAvoidThis)
-                        pModelInfo->SetDynamicIndex(0);
-                    else
-                        pModelInfo->SetDynamicIndex(1);
-                }
-                else
-                {
-                    if (info.m_CamAvoidThis)
-                        pModelInfo->SetDynamicIndex(2);
-                    else
-                        pModelInfo->SetDynamicIndex(3);
-                }
-            }
-            else
-            {
-                bFound = false;
-                for (loop = 0; loop < nObjectIndex;)
-                {
-                    if (info.m_fMass == ms_aObjectInfo[loop].m_fMass &&
-                        info.m_fTurnMass == ms_aObjectInfo[loop].m_fTurnMass &&
-                        info.m_fAirResistance == ms_aObjectInfo[loop].m_fAirResistance &&
-                        info.m_fElasticity == ms_aObjectInfo[loop].m_fElasticity &&
-                        info.m_fBuoyancyConstant == ms_aObjectInfo[loop].m_fBuoyancyConstant &&
-                        info.m_fUprootLimit == ms_aObjectInfo[loop].m_fUprootLimit &&
-                        info.m_fCollisionDamageMultiplier == ms_aObjectInfo[loop].m_fCollisionDamageMultiplier &&
-                        info.m_nCollisionDamageEffect == ms_aObjectInfo[loop].m_nCollisionDamageEffect &&
-                        info.m_nCollisionSpecial == ms_aObjectInfo[loop].m_nCollisionSpecial &&
-                        info.m_CamAvoidThis == ms_aObjectInfo[loop].m_CamAvoidThis &&
-                        info.m_causesExplosion == ms_aObjectInfo[loop].m_causesExplosion &&
-                        info.m_fxMode == ms_aObjectInfo[loop].m_fxMode &&
-                        info.m_fxOffset.x == ms_aObjectInfo[loop].m_fxOffset.x &&
-                        info.m_fxOffset.y == ms_aObjectInfo[loop].m_fxOffset.y &&
-                        info.m_fxOffset.z == ms_aObjectInfo[loop].m_fxOffset.z &&
-                        info.m_pFxSysBP == ms_aObjectInfo[loop].m_pFxSysBP &&
-                        info.m_smashMult == ms_aObjectInfo[loop].m_smashMult &&
-                        info.m_breakVelX == ms_aObjectInfo[loop].m_breakVelX &&
-                        info.m_breakVelY == ms_aObjectInfo[loop].m_breakVelY &&
-                        info.m_breakVelZ == ms_aObjectInfo[loop].m_breakVelZ &&
-                        info.m_breakVelRand == ms_aObjectInfo[loop].m_breakVelRand &&
-                        info.m_gunBreakMode == ms_aObjectInfo[loop].m_gunBreakMode &&
-                        info.m_produceSparks == ms_aObjectInfo[loop].m_produceSparks)
-                    {
-                        pModelInfo->SetDynamicIndex(loop);
-                        bFound = true;
-                        break;
-                    }
-                    else
-                        loop++;  // its own statement (line 3605, six tabs)
-                }
-
-                if (!bFound)
-                {
-                    pModelInfo->SetDynamicIndex(nObjectIndex);
-                    nObjectIndex++;
-                }
-            }
-        }
-    }
-
-    CFileMgr::CloseFile(fid);
-}
 
 void CVehicleModelInfo::SetupCommonData()
 {
@@ -2651,7 +2656,9 @@ void CVehicleModelInfo::SetupCommonData()
 
     CCarFXRenderer::InitialiseDirtTexture();
 
-    static const RemapInfo infos[36] = {
+    // Not static or const: the DWARF gives infos no location and the original has no symbol for it, so it's a
+    // local whose initialiser LLVM reads in place (a static or const one becomes a local symbol in .data).
+    RemapInfo infos[36] = {
         {"blade", "blade92body256a"},       {"blade", "blade92body256b"},       {"blade", "blade92body256c"},
         {"broadway", "broadway92body256a"}, {"broadway", "broadway92body256b"}, {"camper", "camper1"},
         {"elegy", "elegy1body256"},         {"elegy", "elegy2body256"},         {"elegy", "elegy3body256"},
@@ -2924,14 +2931,18 @@ void CVehicleModelInfo::LoadVehicleColours()
 
 Int32 CPopulation::FindPedRaceFromName(char *NameString)
 {
-    for (int32 CharToInspect = 0; CharToInspect < 2; CharToInspect++)
+    // The DWARF has CharToInspect as a char at function scope and C as an Int32 in the loop's block: C is the
+    // counter (NameString[C] at 5687:19).
+    char CharToInspect;
+
+    for (Int32 C = 0; C < 2; C++)
     {
-        char C = NameString[CharToInspect];
+        CharToInspect = NameString[C];
 
-        if (C >= 'a' && C <= 'z')
-            C += 'A' - 'a';
+        if (CharToInspect >= 'a' && CharToInspect <= 'z')
+            CharToInspect += 'A' - 'a';
 
-        switch (C)
+        switch (CharToInspect)
         {
         case 'B':
             return 1;
