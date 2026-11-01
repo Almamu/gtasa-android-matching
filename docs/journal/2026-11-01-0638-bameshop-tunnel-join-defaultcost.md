@@ -22,6 +22,10 @@
   `currentAttempt <= 3` if/else picking bestTri, `if (!bestTri) break;`, `addedTris++` on 906, one macro per edge
   for the free-triangle sum, turnResult FALSE/TRUE where the DWARF has them, two copies of the `v3` store tail);
   `TriStripGetTriEdge` is three ifs (no `i` in its DWARF; rows 607/613/619). The DWARF's locals now match.
+- `_rpTriStripMeshCreate` (632 against 640, idiff 0.91 -> 0.95): `poly++` is inside the degenerate test's `if`
+  (its `adds r3, #0x34` has 3037:13, one level deeper than the loop body, and the degenerate branch jumps past it),
+  so degenerate triangles reuse the slot; that was a logic slip, and it fixed the spill differences. Left: testEdge
+  in r6 where the original has r8 (the 8 bytes are its wide encodings).
 - `RpTriStripMeshQuick` (1148 against 1172 -> 1182, idiff 0.26 -> 0.98): rewritten from the columns (the adjList
   search loop with the processing inside `if (curr != end)`, `test != NULL && rwLLLinkAttached(...)` tests,
   `if (next) {...} else { test = NULL; }` in both strip walks, `0 != test->testFrame`).
@@ -39,6 +43,6 @@
 ## Next
 
 - `RpTriStripMeshQuick`: the j loop's two tests stay separate branches in the original (`length = 1` between them).
-- `_rpTriStripMeshCreate` (8 bytes short): spill slot order; then `RpBuildMeshGenerateTriStrip` matches too.
+- `_rpTriStripMeshCreate` (8 bytes short): testEdge's register; then `RpBuildMeshGenerateTriStrip` matches too.
 - `_rpTriStripMeshCreateOutput`, `TriStripMeshGenerate`, `BuildMeshGenerateExhaustiveTriStrip`: read their columns
   the same way (the drafts are from the code).
