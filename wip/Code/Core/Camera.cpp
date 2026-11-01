@@ -1,19 +1,17 @@
 // Work in progress: every function of the unit is drafted, in the original's source order (DWARF lines), with the
 // unit's data and file-scope tuning values; all but these match (funcdiff; each has a NONMATCHING note in place):
-// - CamControl (13328 vs 13356 bytes, idiff 0.781, 0.855 by mnemonic; its locals' scopes (the DWARF's lexical-block
-//   nesting), initial values (location lists) and stack frame now follow the DWARF, except five folded function-scope
-//   statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist, whose values
-//   aren't recoverable; it makes the same calls and reads the same globals; what's left is block layout: in the
-//   original one `mov r10, #1` block (+0xe34) is shared, through the control-flow optimiser's tail merge (before
-//   block placement), by the jump-cut mode switches' PED_DEAD_BABY/ARRESTCAM_ONE/ARRESTCAM_TWO/LIGHTHOUSE edges and
-//   the FOLLOWPED arm's `= true` tails, ours sets the flag before the switch's `tbh`, so placement puts the FOLLOWPED
-//   arm (line 10572 on) and the car zoom input elsewhere (an earlier pass: the first split is the 50/50
-//   `&& pTargetEntity->GetIsTypePed()` test at 10521/10527, whose tie goes to the true block; inverting that branch
-//   in the IR helped); line 10622's `= true` is a `moveq r10, #1` there and an `orr` here; NeedToDoAJumpCutForGameCam's
-//   location list has one `=1` range more here; and the train path's `ReqMode = MODE_BEHINDCAR` (9101) jumps
-//   straight to the cooperative-cam test here, where the original shares line 9995's store tail (`strh`,
-//   `mov r10, #0`) and goes through the PretendPlayerInAGarage normalisation at 10112:3, the `}` of
-//   `if (!m_bIdleOn)`),
+// - CamControl (same size, 13356 bytes, idiff 0.890, 0.965 by mnemonic; its locals' scopes, initial values, stack
+//   frame and every location list now follow the DWARF, except five folded function-scope statics at the original's
+//   lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist, whose values aren't recoverable; it makes
+//   the same calls and reads the same globals; what's left is block layout and an r9/r10 swap: the train path's
+//   `ReqMode = MODE_BEHINDCAR` (9101) and the "neither ped nor vehicle" path jump straight to the cooperative-cam test
+//   here, where the original sends them (and its ped weapon-mode paths, with PretendPlayerInAGarage materialised as
+//   `mov r10, #0`) through one block at 10112:3 (the `}` of `if (!m_bIdleOn)`) that normalises PretendPlayerInAGarage
+//   (`cmp r10, #0; movne r10, #1`): there the i8 phi of the flag survives at the vehicle/ped chain's end until GVN,
+//   here InstCombine's SliceUpIllegalIntegerPHI puts the `icmp ne` in the ped block's last block (7984's `}`) and
+//   the chain's end block folds away; no source shape for it found yet. The rest follows from that placement: the
+//   ped weapon-mode block (9999 on) and the ped garage code (9740-9790) are laid out elsewhere, and PretendPlayerInAGarage
+//   and NeedToDoAJumpCutForGameCam are in r9 here, r10 there),
 //   Process_FollowCar_SA (same size, idiff 0.90: register allocation from line 4336 on, its Beta load scheduled
 //   earlier; the frame is 0x90 here, 0x88 there: 8 more bytes of spill slots, which shift the vector locals),
 //   CCam::Process (same size, idiff 0.994: a copy and a store scheduled the other way round twice, `add r1, sp, #0x10`
@@ -7056,7 +7054,8 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
 
 extern bool gbModelViewer;
 
-// NONMATCHING: 13412 bytes vs 13356, idiff 0.657: block layout and register allocation differ (the file's first comment)
+// NONMATCHING: same size (13356 bytes), idiff 0.890: block layout and register allocation differ (the file's first
+// comment)
 void CCamera::CamControl()
 {
     static Int16 ReqMode;
@@ -7716,13 +7715,15 @@ void CCamera::CamControl()
                                     DoorFront.Normalise();
                                     if (pZoneLikeAGarage)
                                     {
-                                        CamDistanceAwayForGarage = MAX(ABS(pZoneLikeAGarage->ZoneDef.Vec1X) +
-                                                                           ABS(pZoneLikeAGarage->ZoneDef.Vec2X),
-                                                                       ABS(pZoneLikeAGarage->ZoneDef.Vec1Y) +
-                                                                           ABS(pZoneLikeAGarage->ZoneDef.Vec2Y)) *
-                                                                       0.7f +
-                                                                   3.75f;
-                                        TheCamPosition = CenterOfGarage + CamDistanceAwayForGarage * DoorFront;
+                                        // `3.75f +` at 9813:44, `0.7f *` at :50, the MAX at :51
+                                        CamDistanceAwayForGarage =
+                                            3.75f + 0.7f * MAX(ABS(pZoneLikeAGarage->ZoneDef.Vec1X) +
+                                                                   ABS(pZoneLikeAGarage->ZoneDef.Vec2X),
+                                                               ABS(pZoneLikeAGarage->ZoneDef.Vec1Y) +
+                                                                   ABS(pZoneLikeAGarage->ZoneDef.Vec2Y));
+                                        // the other order than the other three arms: SimplifyCFG then sinks only their
+                                        // products (CamDistanceAwayForGarage's location list keeps its `= 3.75f`)
+                                        TheCamPosition = CamDistanceAwayForGarage * DoorFront + CenterOfGarage;
                                     }
                                     else
                                     {
@@ -7742,7 +7743,8 @@ void CCamera::CamControl()
                                 TheCamPosition = CenterOfDoorTwo + CamDistanceAwayForGarage * DoorFront;
                             }
 
-                            if (!PretendPlayerInAGarage && m_nPedZoom == ZOOM_FOUR)
+                            // m_nPedZoom at 9835:13, the `&&` at :35
+                            if (m_nPedZoom == ZOOM_FOUR && !PretendPlayerInAGarage)
                             {
                                 TheCamPosition = CenterOfGarage;
                                 TheCamPosition.z += FindPlayerPed(-1)->GetPosition().z + 2.1f;
@@ -8361,12 +8363,13 @@ void CCamera::CamControl()
             }
         }
         else if (ReqMode == CCam::MODE_PED_DEAD_BABY || ReqMode == CCam::MODE_ARRESTCAM_ONE ||
-                 ReqMode == CCam::MODE_ARRESTCAM_TWO || ReqMode == CCam::MODE_LIGHTHOUSE)
+                 ReqMode == CCam::MODE_ARRESTCAM_TWO || ReqMode == CCam::MODE_LIGHTHOUSE ||
+                 // one `= true` block for all five (NeedToDoAJumpCutForGameCam's location list, the shared
+                 // `mov r10, #1`); the mode test is the `&&`'s first operand (10622:64)
+                 (Cams[ActiveCam].Mode == CCam::MODE_PED_DEAD_BABY && ReqMode != CCam::MODE_PED_DEAD_BABY))
         {
             NeedToDoAJumpCutForGameCam = true;
         }
-        else if (ReqMode != CCam::MODE_PED_DEAD_BABY && Cams[ActiveCam].Mode == CCam::MODE_PED_DEAD_BABY)
-            NeedToDoAJumpCutForGameCam = true;
 
         if (ReqMode != Cams[ActiveCam].Mode && Cams[ActiveCam].CamTargetEntity == NULL)
             NeedToDoAJumpCutForGameCam = true;
