@@ -1,38 +1,34 @@
 # Check a pull request's decompiled units against the original and report the result on it as the "verify / match"
-# commit status, and its sources' format as "verify / format" (docs/workflow.md#ci). It starts when pr.yml finishes and runs main's copy of this workflow, the
-# Makefile and the tools; from the pull request it takes only src/, wip/ and config/nonmatching.csv, as data
-# (tools/ci-pr-files.sh). Nothing from the pull request runs here, and the order keeps its files away from what's
-# worth protecting:
+# commit status, and its sources' format as "verify / format" (docs/workflow.md#ci). pull_request_target uses the
+# base branch's workflow, so this trusted copy runs on the self-hosted runner. It takes only src/, wip/ and
+# config/nonmatching.csv from the pull request, as data (tools/ci-pr-files.sh). Nothing from the pull request's
+# workflow or scripts runs here, and the order keeps its files away from what's worth protecting:
 #
 #   1. main's Makefile compiles the pull request's src/ while the runner has no original and no secrets, and the
 #      checkout's token is gone (the compiler only reads the sources)
 #   2. only then are the original's libraries fetched, and main's Makefile links the compiled objects with its pieces
 #      and compares (nothing is compiled any more)
 #
-# workflow_run only uses the copy of this file on the default branch: changes to it take effect once merged.
+# pull_request_target only uses the copy of this file on the base branch: changes to it take effect once merged.
 name: verify
 
 on:
-  workflow_run:
-    workflows: [pr]
-    types: [completed]
+  pull_request_target:
 
 permissions: {}
 
 concurrency:
-  group: verify-${{ github.event.workflow_run.head_sha }}
+  group: verify-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
 env:
   NIX_BUILD_SHELL: bash  # else nix-shell fetches a whole nixpkgs channel for bashInteractive
-  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
   match:
-    # a cancelled trigger was superseded by a newer push, which gets its own run
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     permissions:
       contents: read
@@ -46,7 +42,7 @@ jobs:
           gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=pending -f context="verify / match" \
             -f description="compiling and comparing" -f target_url="$RUN_URL"
 
-      - uses: actions/checkout@v4  # the default branch: main's Makefile and tools
+      - uses: actions/checkout@v4  # pull_request_target checks out the trusted base branch (main)
 
       - name: Take the pull request's sources
         run: tools/ci-pr-files.sh "$HEAD_SHA"
@@ -114,8 +110,7 @@ jobs:
 
   format:
     # main's .clang-format and tools/format.sh on the pull request's src/ and wip/; clang-format only reads them
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     permissions:
       contents: read
