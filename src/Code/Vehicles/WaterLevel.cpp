@@ -1,18 +1,9 @@
-// Draft. Written but not matching:
-// - TestLineAgainstWater (4 bytes over; the logic is checked against the binary): the same instructions and GOT
-//   loads, but BlockMaxX is allocated to r9 where the original has r1 (the greedy allocator lets BlockMaxY evict it
-//   from r1, and the first m_aQuads GOT value then keeps r1 where the original spills it), which shifts every spill
-//   slot by 4. Not the switch's empty cases or default, the || term order, an if/else instead of `continue`, or a
-//   single branch weight (IR surgery: none matches). Unexplained columns: 1569:20 puts the whole block conversion
-//   on one column (a macro?), and the out-of-world tests' `&&` sit at 1581:46 and 1585:75, which the draft's text
-//   doesn't reach.
-// - RenderHighDetailWaterTriangle_OneLayer (same size, 33 instructions differ: the delta subtractions after the
-//   loop guard are scheduled in another order; none of the 720 orders of the six float deltas, kept the same in both
-//   X1 == X3 branches, changes it).
-// - ChangeWaterConfiguration only differs in its tail call to WaterLevelInitialise, which the assembler resolves:
-//   right once every function has its size.
+// Builds from src/; every function matches.
 // Verified from the DWARF (llvm-dwarfdump --debug-info=OFFSET: the tools miss definition DIEs without a linkage
 // name): FindNearestWaterAndItsFlow's locals, the _OneLayer renderers' Try = 7 and declaration places.
+// TestLineAgainstWater's line table leaves two columns unexplained: the out-of-world tests' `&&` at 1581:46 and
+// 1585:75 sit further right than this text reaches, and 1569-1572 put each block conversion's divide, add and
+// conversion on the statement's first column, as a macro would (a macro changes no code: not written).
 #include "WaterLevel.h"
 #include "../Collision/ColPoint.h"
 #include "../Core/Camera.h"
@@ -127,20 +118,6 @@ void LittleTest();
 // defined in EmuCustomShader.cpp
 void emu_SetWater(unsigned char enabled);
 void emu_SetWaterTime(float val);
-
-extern "C"
-{
-    UInt8 TempColourBufferR[2048];
-    UInt8 TempColourBufferG[2048];
-    UInt8 TempColourBufferB[2048];
-    Int32 TempColourBufferIndex;
-    Int32 CameraRangeMinX;
-    Int32 CameraRangeMaxX;
-    Int32 CameraRangeMinY;
-    Int32 CameraRangeMaxY;
-    uint8 nMaskAlpha = 230;
-    float aAlphaFade[5] = {0.4f, 1.0f, 0.2f, 1.0f, 0.4f};
-}
 
 void CWaterLevel::WaterLevelInitialise()
 {
@@ -950,12 +927,18 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
             }
             else
             {
-                // Index's location list starts at the constant -1 before the switch.
+                // Index's location list starts at the constant -1 before the switch. The empty `case 0` (two lines
+                // between the switch and case 1's pQ, which the inner switch lacks) is what lets the spill choices
+                // come out as the original's; the list walk sits after the switch in an `if` (its condition's row,
+                // a line before the loop's, ends case 3's block) and its body in a switch of its own (pQ at the
+                // inner case's depth).
                 UInt16 Value = m_QuadsAndTrianglesInEachBlock[BlockX][BlockY];
                 Int32 Index = -1;
 
                 switch (Value >> 14)
                 {
+                case 0:
+                    break;
                 case 1:
                 {
                     CWaterQuad *pQ = &m_aQuads[Value & 0x3fff];
@@ -977,9 +960,16 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
                 }
                 case 3:
                     Index = Value & 0x3fff;
-                    while (m_QuadsAndTrianglesList[Index] >> 14)
+                    break;
+                }
+
+                if (Index != -1)
+                {
+                    while ((m_QuadsAndTrianglesList[Index] >> 14) != 0)
                     {
-                        if ((m_QuadsAndTrianglesList[Index] >> 14) == 1)
+                        switch (m_QuadsAndTrianglesList[Index] >> 14)
+                        {
+                        case 1:
                         {
                             CWaterQuad *pQ = &m_aQuads[m_QuadsAndTrianglesList[Index] & 0x3fff];
                             float Diff1 = StartCoors.z;
@@ -996,10 +986,11 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors, CVe
                                     return true;
                                 }
                             }
+                            break;
+                        }
                         }
                         Index++;
                     }
-                    break;
                 }
             }
         }
@@ -1532,6 +1523,14 @@ void CWaterLevel::RenderHighDetailWaterTriangle(Int32 X1, Int32 Y1, CRenPar P1, 
                                            SizeInPolys);
 }
 
+extern "C"
+{
+    UInt8 TempColourBufferR[2048];
+    UInt8 TempColourBufferG[2048];
+    UInt8 TempColourBufferB[2048];
+    Int32 TempColourBufferIndex;
+}
+
 void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2, Int32 Y2, CRenPar P2,
                                                          Int32 X3, Int32 Y3, CRenPar P3, Int32 WaterLayer,
                                                          Int32 PolysNeeded, Int32 VerticesNeeded, Int32 SizeInPolys)
@@ -1547,7 +1546,9 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
     float StartBigWaves, StartSmallWaves;
     int32 DeltaCoorsXDirX, DeltaCoorsYDirY;
     float DeltaCoorsXDirZ, DeltaCoorsYDirZ;
-    float DeltaBigWavesYDir, DeltaSmallWavesYDir, DeltaBigWavesXDir, DeltaSmallWavesXDir;
+    // Declared in the order they're assigned (the DWARF has them on one line, in no particular order: its listing
+    // follows the first dbg.values); the order sets the merge block's phis, and the deltas' schedule after it.
+    float DeltaBigWavesXDir, DeltaBigWavesYDir, DeltaSmallWavesXDir, DeltaSmallWavesYDir;
 
     if (X1 == X3)
     {
@@ -2043,26 +2044,26 @@ void CWaterLevel::RenderFlatWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX, Int3
     RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], BaseTextureU);
     RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], BaseTextureV);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], MinX, Y1, P1.m_Z + HeightOffset);
-    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], (UInt8)(WaterColorDebug.red * Shading),
-                        (UInt8)(WaterColorDebug.green * Shading), (UInt8)(WaterColorDebug.blue * Shading), Alpha);
+    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], (UInt8)(WaterColor.red * Shading),
+                        (UInt8)(WaterColor.green * Shading), (UInt8)(WaterColor.blue * Shading), Alpha);
 
     RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], BaseTextureU + (MaxX - MinX) * DiffTexture);
     RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], BaseTextureV);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], MaxX, Y1, P2.m_Z + HeightOffset);
-    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], (UInt8)(WaterColorDebug.red * Shading),
-                        (UInt8)(WaterColorDebug.green * Shading), (UInt8)(WaterColorDebug.blue * Shading), Alpha);
+    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], (UInt8)(WaterColor.red * Shading),
+                        (UInt8)(WaterColor.green * Shading), (UInt8)(WaterColor.blue * Shading), Alpha);
 
     RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], BaseTextureU);
     RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], BaseTextureV + (Y2 - Y1) * DiffTexture);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], MinX, Y2, P3.m_Z + HeightOffset);
-    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], (UInt8)(WaterColorDebug.red * Shading),
-                        (UInt8)(WaterColorDebug.green * Shading), (UInt8)(WaterColorDebug.blue * Shading), Alpha);
+    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], (UInt8)(WaterColor.red * Shading),
+                        (UInt8)(WaterColor.green * Shading), (UInt8)(WaterColor.blue * Shading), Alpha);
 
     RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], BaseTextureU + (MaxX - MinX) * DiffTexture);
     RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], BaseTextureV + (Y2 - Y1) * DiffTexture);
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], MaxX, Y2, P4.m_Z + HeightOffset);
-    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], (UInt8)(WaterColorDebug.red * Shading),
-                        (UInt8)(WaterColorDebug.green * Shading), (UInt8)(WaterColorDebug.blue * Shading), Alpha);
+    RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], (UInt8)(WaterColor.red * Shading),
+                        (UInt8)(WaterColor.green * Shading), (UInt8)(WaterColor.blue * Shading), Alpha);
 
     TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 0;
     TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored + 1;
@@ -2073,6 +2074,14 @@ void CWaterLevel::RenderFlatWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX, Int3
 
     TempBufferVerticesStored += 4;
     TempBufferIndicesStored += 6;
+}
+
+extern "C"
+{
+    Int32 CameraRangeMinX;
+    Int32 CameraRangeMaxX;
+    Int32 CameraRangeMinY;
+    Int32 CameraRangeMaxY;
 }
 
 void CWaterLevel::SetCameraRange()
@@ -2411,12 +2420,25 @@ void CWaterLevel::FindNearestWaterAndItsFlow()
     TheCamera.HeightOfNearestWater = HeightOfNearestWaterIgnoringFlatWater;
 }
 
+// Defined here, as the DWARF says (line 4389): .data then has the static AlphaMain (first used by RenderWater)
+// before it, as in the original.
+extern "C"
+{
+    uint8 nMaskAlpha = 230;
+}
+
 void CWaterLevel::RenderTransparentWater()
 {
     if (!CGame::CanSeeWaterFromCurrArea())
     {
         return;
     }
+}
+
+// DWARF line 4714, just before RenderWakeSegment.
+extern "C"
+{
+    float aAlphaFade[5] = {0.4f, 1.0f, 0.2f, 1.0f, 0.4f};
 }
 
 void CWaterLevel::RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D &vecC, CVector2D &vecD, float &fWidthA,
