@@ -1,14 +1,6 @@
-// Draft of Code/Peds/Ped.cpp (chunk #154): every function of the unit is drafted, in the original's function order
-// (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
-// .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
-// - Size differs: ProcessEntityCollision (~0.93, 12 bytes short; its DWARF agrees with dwcmp --loclists): three
-//   block-placement ties that break the other way in the original (the GetIsStuck test's successor order, the blocked-
-//   position loop's rotation with the train block on top, the MIDSECTION block); a 12:20 weight on the stuck test,
-//   the bInfiniteMass test and the MIDSECTION test in the IR gives the original's size (0.998).
-// - Same size: PositionAnyPedOutOfCollision (~0.95, its DWARF agrees: the 0 and 1 argument registers swapped, two
-//   spill stores in the other order).
-// - GetWeaponSkill, GiveDelayedWeapon and ClearWeapons differ only in branches to other functions of this unit
-//   (offsets that follow ProcessEntityCollision's size).
+// Code/Peds/Ped.cpp (chunk #154), in the original's function order (definitions follow the original's DWARF lines,
+// and the order the functions are first referenced in matches its .text order). CPed::PositionAnyPedOutOfCollision
+// doesn't match (config/nonmatching.csv): see the comment above it.
 #include "Ped.h"
 #include "PedGroup.h"
 #include "PedIntelligence.h"
@@ -767,13 +759,14 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
     return bDone;
 }
 
-// NONMATCHING: same size, ~0.95. From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar starts at 0
-// (R9), line 1379 is `vecOldPosition = GetPosition();`, the (int) casts at 1405:23/1415:26. The best positions are
-// uninitialised (the original never sets vecBestPositionCar.z, and one zero register fills every spilled undefined
-// component); the non-car test (1403) and the car test (1413) are at five tabs with their bodies at six, under
-// `if(pCar == NULL)`/`else`; the tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Left: the
-// constant 0 and 1 arguments get sb/fp the other way round, and the undefined x/y spill stores come in the other order.
-// Line 1381 reads vecOldPosition.y: no GetPosition is inlined at 1381 in the DWARF and the load carries 1379:17.
+// In config/nonmatching.csv (same size, ~0.95). From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar
+// starts at 0 (R9), line 1379 is `vecOldPosition = GetPosition();`, the (int) casts at 1405:23/1415:26. The best
+// positions are uninitialised (the original never sets vecBestPositionCar.z, and one zero register fills every spilled
+// undefined component); the non-car test (1403) and the car test (1413) are at five tabs with their bodies at six,
+// under `if(pCar == NULL)`/`else`; the tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Left: the
+// constant 0 and 1 arguments get sb/fp the other way round (greedy assigns the 0, the heavier, first and evicts it into
+// r11), and the undefined x/y spill stores come in the other order. Line 1381 reads vecOldPosition.y: no GetPosition is
+// inlined at 1381 in the DWARF and the load carries 1379:17.
 bool CPed::PositionAnyPedOutOfCollision()
 {
     CVector vecPosition, vecOldPosition, vecDiff;
@@ -1905,26 +1898,24 @@ void CPed::ProcessControl()
     }
 }
 
-// NONMATCHING: logic checked against the original (idiff ratio ~0.93, 3932 of 3944 bytes). The bounding-box setters
-// follow the DWARF's inlined-call lines and fHitGround starts at const 0. From the line table: `bGetAllCollisions =
-// false` then `if(GetIsStuck() && (...)) bGetAllCollisions = true;` (DWARF const 0 then const 1, the `&&` at 3739:18);
-// the hit-head block is `if(GetIsStanding() && m_fHitHeadHeight < GetPosition().z + fTopOfCol)` inside the 3930 block
-// (`&&` at 3934:25, `.z` at 61, `+` at 63) with `GetMatrix().tz = m_fHitHeadHeight - fTopOfCol;` (3936: `=` at 22, `-`
-// at 41, no inlined call); fHitGround and the landing code are in the `aLegLineRatios[0] < 1.0f` block itself (the
-// DWARF's scope holding fHitGround also holds bDownwardCollision's; 3865's `if(` at three tabs); the blocked-position
-// tests are `piece==X && flag` chains at three tabs (`&&` at 3961:60, 3963:65, 3965:60, 3967:65) whose flags drop a
-// fallen ped (bUseBlockedPoints, const 1 in the DWARF, so the fallen path is threaded to the removal); the removal is
-// `if(i < nNoOfCollisions - 1)` (the `-` at 3970:27) with the decrement after it; line 4050 writes the normal's x
-// through GetNormal(). Left: block placement. In the blocked-position loop, the train test's block takes the latch as
-// its layout successor in the original (ours: a "CFG conflict" with the bInfiniteMass branch's edge to the latch, at
-// exactly a quarter of its own edge's frequency), so the original's loop is rotated with the train block on top; the
-// GetIsStuck test keeps its chain as first successor in the original (ours: InstCombine's `ne` -> `eq` swap, and the
-// frequency check against the bInfiniteMass edge is an exact tie), and the original tail-duplicates the flag stores'
-// `movs r5, #0x2c` with the MIDSECTION block in line. 12:20 weights in the IR on the stuck test, the bInfiniteMass
-// test (or the train test) and the MIDSECTION test give 3944 bytes (0.998; left: r6 around 3865/3905). Single
-// nudges upstream (`z > fOldZPos + 0.1f`, IsPlayer) also flip the MIDSECTION tie, through the loop's integer block
-// frequencies: the cause may be anywhere before the loop. PLAYER_LIGHTING_CHANGE_RATE is a `static float` (DWARF:
-// type float, no location, at function scope), mag2d starts at const 0, GetNormal() is inlined at 3985.
+// The bounding-box setters follow the DWARF's inlined-call lines and fHitGround starts at const 0. From the line table:
+// `bGetAllCollisions = false` then `if(GetIsStuck() && (...)) bGetAllCollisions = true;` (DWARF const 0 then const 1,
+// the `&&` at 3739:18); the player's lighting blend is `fChangeRate*CalculateLighting(...) + (1.0f - fChangeRate)*
+// m_lightingFromCollision` (3767: `*` at 43, `+` at 109, `-` at 117, `*` at 131); the fall-damage else-if tests
+// `!GetWasStanding()` before pAnim (3905: its first `&&` at 30, 17 columns after the condition's start; with pAnim
+// first, block frequencies round the other way and three layout ties in the blocked-position loop and the GetIsStuck
+// test flip, 12 bytes); the hit-head block is `if(GetIsStanding() && m_fHitHeadHeight < GetPosition().z + fTopOfCol)`
+// inside the 3930 block (`&&` at 3934:25, `.z` at 61, `+` at 63) with `GetMatrix().tz = m_fHitHeadHeight - fTopOfCol;`
+// (3936: `=` at 22, `-` at 41, no inlined call); fHitGround and the landing code are in the `aLegLineRatios[0] < 1.0f`
+// block itself (the DWARF's scope holding fHitGround also holds bDownwardCollision's; 3865's `if(` at three tabs); the
+// blocked-position tests are `piece==X && flag` chains at three tabs (`&&` at 3961:60, 3963:65, 3965:60, 3967:65)
+// whose flags drop a fallen ped (bUseBlockedPoints, const 1 in the DWARF, so the fallen path is threaded to the
+// removal); the removal is `if(i < nNoOfCollisions - 1)` (the `-` at 3970:27) with the decrement after it; line 4050
+// writes the normal's x through GetNormal(). PLAYER_LIGHTING_CHANGE_RATE is a `static float` (DWARF: type float, no
+// location, at function scope), mag2d starts at const 0, GetNormal() is inlined at 3985. Unconfirmed: line 3865 puts
+// the `>` at 71, 14 columns right of `if(!GetWasStanding() && ((vecLandSpeed.Magnitude2D() > `, and 3905 puts the `*`
+// at 84, 18 columns right of `else if(!GetWasStanding() && pAnim && vecLandSpeed.z < -0.016f*`: text that leaves no
+// code (a folded term, a macro), not found.
 int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
     float aLegLineRatios[2] = {1.0f, 1.0f};
@@ -2040,8 +2031,8 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     static float PLAYER_LIGHTING_CHANGE_RATE = 0.1f;
                     float fChangeRate = PLAYER_LIGHTING_CHANGE_RATE * CTimer::GetTimeStep();
                     m_lightingFromCollision =
-                        (1.0f - fChangeRate) * m_lightingFromCollision +
-                        fChangeRate * CColTriangle::CalculateLighting(aLegColPoints[0].m_dataB.m_lighting, 0.5f);
+                        fChangeRate * CColTriangle::CalculateLighting(aLegColPoints[0].m_dataB.m_lighting, 0.5f) +
+                        (1.0f - fChangeRate) * m_lightingFromCollision;
                 }
                 else
                     m_lightingFromCollision =
@@ -2163,7 +2154,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
                     GetPedIntelligence()->AddEvent(event, false);
                 }
             }
-            else if (pAnim && !GetWasStanding() && vecLandSpeed.z < -0.016f * CTimer::GetTimeStep() &&
+            else if (!GetWasStanding() && pAnim && vecLandSpeed.z < -0.016f * CTimer::GetTimeStep() &&
                      m_pMyVehicle != pEntity)
             {
                 CEventDamage event(pEntity, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FALL, PED_SPHERE_CHEST, 2,
