@@ -6,7 +6,9 @@ was the original's size: the 8 in `savegame_overlay` and the ones in `script8`, 
 each branch casts its own `pVehicleStandingOn` and keeps it only if `GetBaseVehicleType() == VEHICLE_TYPE_BOAT`,
 instead of one `if (pBoatStandingOn)` check after both. `script9` still has `ProcessCommands1600To1699`; moved to
 `src/` as a test, `savegame_overlay` doesn't link identically yet (13 `::Serialize` COMDAT copies inline
-`AddDataFence`, which it defines; its first comment says more).
+`AddDataFence`, which it defines; its first comment says more). (**Corrected** in
+`2026-10-31-2028-savegame-overlay-in-src-152.md`: those copies are discarded ones and inline `AddDataFence` in the
+original too; the link differed from an unexported `ShowSaveLog`.)
 
 **Learned:** with the assertions-enabled compiler (`-debug-only=isel,pre-RA-sched`, `-print-after-all
 -filter-print-funcs=`):

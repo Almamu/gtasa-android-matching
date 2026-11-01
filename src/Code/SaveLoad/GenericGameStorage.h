@@ -15,6 +15,7 @@ GxtChar *GetSavedGameDateAndTime(int SlotNumber);
 // defined in savegame_overlay.cpp; that this header declares them is unconfirmed
 extern bool IsMissionSave;
 extern bool UseDataFence;
+extern const bool ShowSaveLog;  // external in the DWARF (savegame_overlay.cpp:114)
 void ResetFenceCount();
 void AddDataFence();
 void ReadDataFence();
