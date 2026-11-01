@@ -1,13 +1,3 @@
-// Not matching yet: 378 of the 383 functions in the compiled draft match (the whole unit is drafted, function
-// order and statics as in the original). Different size: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
-// register allocation round the route loops; its optimised IR emitted as text and compiled with
-// -disable-llvm-passes now gives 568, not 572). Same size, own differences:
-// CTaskComplexWanderStandard::LookForChatPartners (one zero set later), CTaskComplexFollowPatrolRoute::
-// CreateFirstSubTask (this/pointer registers swapped round the first loop: only the in-memory use-list order of the
-// loop counter differs, see its TODO: LoopRotate reverses the counter's uses, so the add the frontend created first
-// ends up first in the list, where the original has a y or z GEP of Get(i0)). Each has a TODO note.
-// CTaskComplexFollowNodeRouteShooting's ControlSubTask and CreateFirstSubTask only differ in their branches to
-// functions of this unit (CreateFirstSubTask above is 8 bytes long).
 #include "TaskGoTo.h"
 #include "TaskBasic.h"
 #include "TaskCar.h"
@@ -1021,16 +1011,10 @@ int CTaskComplexFollowPointRoute::CalcGoToTaskType(CPed *pPed, int iSubTaskType)
     return iSubTaskType;
 }
 
-// TODO: 580 bytes against 572, register allocation only (the original keeps vPos in r11 and spills N and this round
-// the first loop, ours keeps N in r11). Codegen from this draft's own optimised IR (emitted as text, which drops
-// the use-list order, then compiled with -disable-llvm-passes) matches: the difference is the use-list order of the
-// first loop's induction variable (its i + 1 must not be the newest use, which LoopRotate makes it when the
-// increment's use is older than the Get(i0)/Get(i1) GEPs instcombine creates after inlining). Tried: i1 as
-// i + 1 == N ? 0 : i + 1 and variants, Get(i) for v0, direct m_routePoints indexing, ++i, N > i. i1 is (i + 1) % N:
-// the original's compare and select for it have no line (indvars' remainder elimination creates them unlocated).
-// The original reloads FLT_MAX for the second loop: `fMinDist = FLT_MAX;` before `if (iBestProgress == -1)` lines
-// that loop up with the original's but makes the function 584 bytes (and the functions after it that branch into
-// this unit lose their offsets), so it isn't in.
+// i0 is i % N as i1 is (i + 1) % N: indvars' remainder elimination replaces i % N by i after the loop's rotation, which
+// reattaches the Get(i0) GEPs to the counter as its newest uses (LSR then picks the original's base and registers);
+// i1's compare and select have no line in the original, as remainder elimination leaves them. The second loop's
+// FLT_MAX is reloaded: the reset sits before the `if`, which is the line after the first loop in the original.
 CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
 {
     m_bNewRoute = false;
@@ -1056,7 +1040,7 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
             const int N = m_pRoute->GetSize();
             for (i = 0; i < N; i++)
             {
-                const int i0 = i;
+                const int i0 = i % N;
                 const int i1 = (i + 1) % N;
                 const CVector &v0 = m_pRoute->Get(i0);
                 const CVector &v1 = m_pRoute->Get(i1);
@@ -1081,6 +1065,7 @@ CTask *CTaskComplexFollowPointRoute::CreateFirstSubTask(CPed *pPed)
                     }
                 }
             }
+            fMinDist = FLT_MAX;
             if (iBestProgress == -1)
             {
                 for (i = 0; i < N; i++)
@@ -2632,10 +2617,12 @@ void CTaskComplexWanderStandard::ScanForEffects(CPed *pPed)
 {
 }
 
-// TODO: same size; the original sets the shared zero (result register, line-of-sight flags) right after IsVeryBusy
-// (its return reuses it), ours only before LaRiotsActiveHere. The condition's CFG doesn't change it (also tried: the
-// speed test as its own if, the result through a bFound flag and break). In the original IsVeryBusy's branch goes
-// straight to the return (r4 already 0) while the speed test's goes to the loop exit's "r4 = 0"; ours sends both there.
+// Same size, in config/nonmatching.csv: the original materialises the result's 0 in IsVeryBusy's block (before the
+// compare) and both IsVeryBusy and LaRiotsActiveHere branch straight to the return. Ours materialises one per block at
+// isel; MachineCSE won't merge LaRiotsActiveHere's (its only use is the phi copy) but merges the line-of-sight call's
+// hoisted zero arguments into it (the preheader's immediate predecessor), so IsVeryBusy's single-use zero is sunk onto
+// its split edge and tail-merged with the loop exit's. Not changed by: the speed test as its own if or nested, the
+// two calls as separate ifs, `== true` tests, the speed compare reversed, a bFound flag and break.
 bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
 {
     if (!g_surfaceInfos.IsPavement(pPed->m_LastMaterialToHaveBeenStandingOn))
@@ -3520,15 +3507,10 @@ CTask *CTaskComplexFollowPatrolRoute::CreateNextSubTask(CPed *pPed)
     }
 }
 
-// TODO: same size, registers swapped round the first loop (see the first comment). Which uses order matters, from
-// the final IR's `uselistorder` directive for the counter %i.0188 (all 24 orders compiled with -disable-llvm-passes):
-// it matches whenever the newest use (the list's head) is the y or z GEP of Get(i0), not the x GEP or the i + 1 add.
-// `-opt-bisect-limit` with -emit-llvm-uselists shows instcombine (after inlining) leaving [x, z, y GEPs, add, cmp]
-// and the first loop's rotation rewriting each use to the new phi in that order, which reverses it to [add, y, z,
-// x]: the add, the oldest use since the frontend, comes out first. A source shape where a y/z GEP's use is older
-// than the add's (or is recreated after rotation) isn't found yet. The DWARF's block round the locals
-// (6400-6467) and the `for` at column 3 put everything after the empty-route test in an else; i1's compare and select
-// have no line (indvars' remainder elimination), so it's (i0 + 1) % N as in CTaskComplexFollowPointRoute
+// i0 is i % N (as in CTaskComplexFollowPointRoute::CreateFirstSubTask): indvars replaces it by i after the first
+// loop's rotation, so Get(i0)'s y and z GEPs become the counter's newest uses, which the register choice round the
+// loop depends on (with i0 = i, rotation reverses the counter's uses and leaves i + 1 newest). The DWARF's block
+// round the locals (6400-6467) and the `for` at column 3 put everything after the empty-route test in an else.
 CTask *CTaskComplexFollowPatrolRoute::CreateFirstSubTask(CPed *pPed)
 {
     m_bNewRoute = false;
@@ -3544,8 +3526,8 @@ CTask *CTaskComplexFollowPatrolRoute::CreateFirstSubTask(CPed *pPed)
         const int N = m_pRoute->GetSize();
         for (i = 0; i < N; i++)
         {
-            const int i0 = i;
-            const int i1 = (i0 + 1) % N;
+            const int i0 = i % N;
+            const int i1 = (i + 1) % N;
             const CVector &v0 = m_pRoute->Get(i0);
             const CVector &v1 = m_pRoute->Get(i1);
             CVector w;

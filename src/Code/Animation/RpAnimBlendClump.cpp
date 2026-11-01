@@ -1,17 +1,3 @@
-// Not matching yet: 34 of the 37 functions match. RpAnimBlendClumpInit only differs in its literal pool (the static
-// callbacks' addresses). RpAnimBlendClumpGetMainAssociation (140 bytes, the original 168) and
-// RpAnimBlendClumpGetMainPartialAssociation (76, the original 88): in the original each update path ends in its own copy
-// of the loop latch (pList->pNext and the exit test), so ARM's if-converter never sees the update block as a triangle;
-// ours shares one latch and predicates the update (itt gt). Branch weights on the update branch (IR surgery with
-// !prof), the IR block order and the compare's polarity change nothing; nested ifs, continue, a for or while loop, a
-// pAnim local (the DWARF has none) and reloading the blend amount neither. Writing the advance in each path does it:
-// 'if (!A || B <= HighestVal) { pList = pList->pNext; continue; } <update> pList = pList->pNext;' matches
-// GetMainPartialAssociation byte for byte, and 'pList = pList->pNext; continue;' at the end of both of
-// GetMainAssociation's update blocks gives the original's size (idiff 0.839; HighestVal2nd and the loaded amount swap
-// s2/s4). Neither is used: the line table has no room for the extra statements (the draft's shape fits it exactly:
-// 656-657 condition, 658-661 update, 662 advance, 665 return). The columns don't settle it either: the condition at
-// 656 starts one column before the macro (656:8, the subs at 656:9), a leading '!' or '(' that the draft lacks.
-
 #include "RpAnimBlend.h"
 #include "AnimBlendAssociation.h"
 #include "AnimBlendClumpData.h"
@@ -358,8 +344,8 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation(RpClump *pClump, CAnim
 
     CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
 
-    ListLink *pList = pAnimBlendClump->m_list.pNext;
-    while (pList)
+    ListLink *pList = &pAnimBlendClump->m_list;
+    while ((pList = pList->pNext) != NULL)
     {
         if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL))
         {
@@ -376,7 +362,6 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation(RpClump *pClump, CAnim
                 HighestVal2nd = ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount();
             }
         }
-        pList = pList->pNext;
     }
 
     if (pp2ndAnim)
@@ -395,16 +380,16 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainPartialAssociation(RpClump *pClump
 
     CAnimBlendClumpData *pAnimBlendClump = *RPANIMBLENDCLUMPDATA(pClump);
 
-    ListLink *pList = pAnimBlendClump->m_list.pNext;
-    while (pList)
+    ListLink *pList = &pAnimBlendClump->m_list;
+    while ((pList = pList->pNext) != NULL)
     {
-        if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL) &&
-            ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount() > HighestVal)
-        {
-            pHighestAnim = ANIMBLENDASSOC_FROM_LINK(pList);
-            HighestVal = ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount();
-        }
-        pList = pList->pNext;
+        // the condition's columns (the compare at 656:8, the macro at 656:9, the '||' at 656:85) put a '!' right
+        // before the first macro; an if (A && B) around the update gives the same code
+        if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ASSOC_PARTIAL) ||
+            ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount() <= HighestVal)
+            continue;
+        pHighestAnim = ANIMBLENDASSOC_FROM_LINK(pList);
+        HighestVal = ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount();
     }
 
     return pHighestAnim;

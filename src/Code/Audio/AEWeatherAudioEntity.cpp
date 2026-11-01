@@ -1,13 +1,7 @@
-// Not matching yet (4 of 5 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAEWeatherAudioEntity::AddAudioEvent: 652 bytes against 656, register allocation only: the original keeps the
-//   SetAudioEvent value (1, then 2) in r8 and rematerialises the -100.0 volume; ours keeps -100.0 in r8 (and 20.0 and
-//   0.8909 swap s18/s20). The line table writes the frequency `0.4f *` (649:55) then
-//   `gfThunderFrequencyVariations[ThunderFrequencyIndex] * 0.8909f` on the next line (650:3, 650:55), and the volume
-//   of the last two as `MIN(fEventVolume, 0.0f)` (a macro at 663:3); the original computes fEventVolume
-//   (`vol + Log10(...) * 20.0f`, line 639) only at its first use. Neither form changes the allocation (tried again
-//   2026-10-31: both, and fEventVolume computed just before the third Initialise, which is 20 bytes shorter). The
-//   DWARF has no statics for these constants (unlike the wind code's).
-// Matched 2026-10-31: UpdateParameters, once the wind code reads the DWARF's non-const statics (AE_WIND_*,
+// AddAudioEvent: the right-hand thunder sounds (the second and fourth Initialise) play at `0.4f *
+// gfThunderFrequencyVariations[...]` with no `* 0.8909f`: the line table has a single multiply for them (655:55,
+// 669:68) where the left ones have two (649:55 and 650:55, 663:68 and 664:55).
+// UpdateParameters: the wind code reads the DWARF's non-const statics (AE_WIND_*,
 // AE_SWITCH_PROBABILITY; no location, so GlobalOpt folds them late) and the frequency step writes sfOldFreqLeft with
 // MIN/MAX in each arm and calls SetRelativeFrequency(sfOldFreqLeft) once (fWindFreq stays declared and unused, as the
 // DWARF lists it with no location): the loads of the statics make the MIN/MAX diamonds too costly for the first
@@ -494,8 +488,7 @@ void CAEWeatherAudioEntity::AddAudioEvent(tAudioEvent AudioEvent)
                 LocalSound.SetAudioEvent(1);
                 AESoundManager.RequestNewSound(&LocalSound);
                 LocalSound.Initialise(4, 4, this, vRight65, -100.0f, 1.0f,
-                                      gfThunderFrequencyVariations[ThunderFrequencyIndex] * 0.4f * 0.8909f, 1.0f, 0, 7,
-                                      0.0f, 0);
+                                      gfThunderFrequencyVariations[ThunderFrequencyIndex] * 0.4f, 1.0f, 0, 7, 0.0f, 0);
                 LocalSound.SetAudioEvent(1);
                 AESoundManager.RequestNewSound(&LocalSound);
 
@@ -505,8 +498,8 @@ void CAEWeatherAudioEntity::AddAudioEvent(tAudioEvent AudioEvent)
                 LocalSound.SetAudioEvent(2);
                 AESoundManager.RequestNewSound(&LocalSound);
                 LocalSound.Initialise(4, 1, this, vRight65, fEventVolume < 0.0f ? fEventVolume : 0.0f, 1.0f,
-                                      gfThunderFrequencyVariations[ThunderFrequencyIndex] * 0.4f * 0.8909f, 1.0f, 0,
-                                      0x407, 0.0f, 0);
+                                      gfThunderFrequencyVariations[ThunderFrequencyIndex] * 0.4f, 1.0f, 0, 0x407, 0.0f,
+                                      0);
                 LocalSound.SetAudioEvent(2);
                 AESoundManager.RequestNewSound(&LocalSound);
             }
