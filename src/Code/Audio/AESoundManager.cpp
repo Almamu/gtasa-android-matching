@@ -1,20 +1,3 @@
-// Not matching yet (51 of 52 functions match with `tools/funcdiff.py`; build it from `src/Code/Audio/` to check):
-// - CAESoundManager::RequestNewSound: 236 bytes against 232. Ours sets the NULL result in r8 (the return phi is
-//   coalesced with `&m_VirtuallyPlayingSoundList[i]`) and jumps to a shared `mov r0, r8`; the original has two rets:
-//   the found `mov r0, r8` at 1535:6 and the not-found `movs r0, #0` on the closing brace (1566:1), the epilogue
-//   tail-merged at line 0. 2026-11-01 (debug-compiler traces): 1535:6 is a depth-1 `if (` after the loop, as in
-//   AreSoundsPlayingInBankSlot (1607:6) and AreSoundsOfThisEventPlayingForThisEntity (1658:6). Ending the found branch
-//   with `break;` and writing `if (i < 300) return &m_VirtuallyPlayingSoundList[i]; return NULL;` after the loop gives
-//   exactly that layout (SimplifyCFG threads the loop's own compare; SimplifyCondBranchToTwoReturns builds the found
-//   `ret` with the `if`'s DebugLoc), but 200 bytes: the post-loop index reuses the loop condition's `sext` (EarlyCSE),
-//   so the module-level InstCombine can't sink it into the body (it needs one use), LoopRotate makes it an i32 phi
-//   and LSR a pointer IV. `(UInt16)i` in the post-loop return keeps the loop identical (only the return differs).
-//   Still needed: a post-loop return that doesn't use the loop's `sext(i)` before that InstCombine. No help from 45
-//   loop/post-loop condition and if/else combinations, do/while forms, unused locals in the for body or the if,
-//   for-scoped `i`, a pointer local, dead conditions (see the 2026-11-01-0353 journal entry).
-// Matched in batch 3: GetSlowMoFrequencyScalingFactor (the DWARF's non-const `static float
-// AE_SLOW_MO_FREQ_SCALING_FACTOR`, early returns), Service (CalculateVolume's locals declared at its top with one
-// `-= GetHeadroom()` after the if/else; SetFrameDelay(nFrameDelay - 1) after SetAudioHardwareAware).
 #include "AESoundManager.h"
 #include "AEAudioEntity.h"
 #include "AEAudioEnvironment.h"
@@ -904,12 +887,19 @@ CAESound *CAESoundManager::RequestNewSound(CAESound *pRequestedSound)
             pRequestedSound->UnregisterWithPhysicalEntity();
             m_VirtuallyPlayingSoundList[i].NewVPSLentry();
 
-            AEAudioHardware.RequestVirtualChannelSoundInfo(i, m_VirtuallyPlayingSoundList[i].m_SoundID,
-                                                           m_VirtuallyPlayingSoundList[i].m_BankSlotID);
+            // The accessors (no code of their own left, as in the original's DWARF): reading `.m_SoundID` directly
+            // lets the module-level InstCombine fold its GEP onto the loop's `sext(i)`, which then can't be sunk
+            // into the loop body and LoopRotate turns it into an i32 phi (a pointer IV, 200 bytes).
+            AEAudioHardware.RequestVirtualChannelSoundInfo(i, m_VirtuallyPlayingSoundList[i].GetSoundID(),
+                                                           m_VirtuallyPlayingSoundList[i].GetBankSlotID());
 
-            return &m_VirtuallyPlayingSoundList[i];
+            break;
         }
     }
+
+    // 1535:6: the found `ret` carries this `if`'s location (SimplifyCondBranchToTwoReturns)
+    if (i < 300)
+        return &m_VirtuallyPlayingSoundList[i];
 
     return NULL;
 }

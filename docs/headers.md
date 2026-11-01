@@ -357,9 +357,10 @@ upstream header) and completes the two partial headers of the `AEStreamingDecode
 `AEStreamingDecoder.h`). 167 headers pass `--check-src`; 9/9 audio vtables match; `tools/virtcheck.py` finds the
 6 in-class audio virtuals matching and no misplaced bodies; the library is identical. **Confirmed**: `CAESound`'s
 `GetCurrentlyInUse`, `GetBankSlotID`, `GetPhysicallyPlaying`, `GetAudioEvent` and `GetpAudioEntity`, through
-`CAESoundManager::AreSoundsPlayingInBankSlot` and `AreSoundsOfThisEventPlayingForThisEntity`. Both match, and wait in
-`wip/Code/Audio/AESoundManager.cpp`; their found-flag is a `Bool8`, since a `bool` gives another loop shape. The rest
-of the accessors are plain field reads and writes (**unconfirmed**). `CAESound::GetFrontEnd` and
+`CAESoundManager::AreSoundsPlayingInBankSlot` and `AreSoundsOfThisEventPlayingForThisEntity`. Both match, in
+`src/Code/Audio/AESoundManager.cpp`; their found-flag is a `Bool8`, since a `bool` gives another loop shape. `GetSoundID` and `GetBankSlotID` also through
+`CAESoundManager::RequestNewSound` (they leave no code of their own there, but direct field reads give other code).
+The rest of the accessors are plain field reads and writes (**unconfirmed**). `CAESound::GetFrontEnd` and
 `CAEDataStream::Seek`/`Close` are inline functions defined in their `.cpp` files, so the headers only declare them.
 
 ## Next
