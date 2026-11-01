@@ -4,11 +4,18 @@
 //   folded function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...
 //   MaxPlayerToCameraDist, whose values aren't recoverable; what's left is block layout: the original places the
 //   jump-cut/transition code and the function's tail before the FOLLOWPED arm and the car zoom input after the ped
-//   garage code, ours the other way round, which also puts a literal pool mid-function), Process_FollowPed_SA (8384 vs 8304, ~80%), Process_FollowCar_SA (same size,
-//   idiff 0.90: register allocation from line 4336 on, its Beta load scheduled earlier), Process_AimWeapon (same
-//   size, idiff 0.993: only the fight-aim angles' registers swapped), CCam::Process (3744 vs 3804, idiff 0.951: the
-//   look-left/right chain keeps bLookLeft where the original keeps its negation, and the blocks' layout, which also
-//   makes the Mode switch's table tbb instead of tbh).
+//   garage code, ours the other way round, which also puts a literal pool mid-function; the block-placement trace shows the first
+//   split at the `&& pTargetEntity->GetIsTypePed()` test of the jump-cut mode list (line 10521/10527): a 50/50
+//   branch whose tie goes to its first successor, the true block, where the original falls through to the else-if
+//   chain; inverting that branch in the IR gives 13376 bytes, idiff 0.671; the source shape that does it isn't
+//   found; in the original that true block (`mov r10, #1` at +0xe34) is one block shared with both mode switches'
+//   edges for PED_DEAD_BABY/ARRESTCAM_ONE/ARRESTCAM_TWO/LIGHTHOUSE, ours sets the flag on each edge, and line 10622's
+//   `NeedToDoAJumpCutForGameCam = true` is a `moveq r10, #1` there and an `orr` here: making that one IR block alone
+//   changes nothing, likely CodeGenPrepare folding it back), Process_FollowPed_SA (8348 vs 8304, idiff 0.841),
+//   Process_FollowCar_SA (same size, idiff 0.90: register allocation from line 4336 on, its Beta load scheduled
+//   earlier; the frame is 0x90 here, 0x88 there: 8 more bytes of spill slots, which shift the vector locals),
+//   CCam::Process (3792 vs 3804, idiff 0.973: the look-left/right chain keeps bLookLeft where the original keeps its
+//   negation, which also places the look-right block first).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -85,6 +92,10 @@
 #include "../Task/TaskPlayer.h"
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskTypes.h"
+
+// Process_AimWeapon's lines 1961-1962 put every operation of `x * PI / 180.0f` at the expression's first column: a macro
+// (its name is unconfirmed; PedIK.cpp's has the same body)
+#define DEGTORAD(x) ((x) * PI / 180.0f)
 
 // defined further down (Camera.cpp:16228-16229), used earlier
 extern uint8 gCurCamColVars;
@@ -300,11 +311,14 @@ static CVector vecPedPosTrend(0.0f, 0.0f, 0.0f);
 
 void CCam::Process()
 {
-    // NONMATCHING: 3744 vs 3804 bytes, idiff 0.951 (the locals' initialisers, the unused FrontX/FrontY and Multiplier
-    // follow the DWARF's location lists): everything up to the Mode switch matches (its table is tbb here,
-    // tbh in the original, from the size); the look left/right/behind chain differs: the original keeps !bLookLeft in a
-    // register (eor) and lays out the look-right block before the look-left one, and loads DirectionWasLooking earlier
-    // in the FollowPed branch
+    // NONMATCHING: 3792 vs 3804 bytes, idiff 0.973 (the locals' initialisers, the unused FrontX/FrontY and Multiplier
+    // follow the DWARF's location lists): the original keeps !bLookLeft in a register (an eor right after
+    // GetLookLeft, at the ternary's 710:22) and places the look-right block before the look-left one. Writing the
+    // negation as a value (`!(bIgnoreLeftRight || !GetLookLeft(true))`, or a negated ternary) gives the original's size
+    // and idiff 0.992, but the columns (GetLookLeft at 710:72, 27 characters after the ternary's start) fit only the
+    // plain ternary, so the negation must come from elsewhere; not found. What's left after it: `add r1, sp, #0x10`
+    // rematerialised before Process_1rstPersonPedOnPC/Process_1stPerson, and DirectionIsLooking's load scheduled
+    // before TheCamera's after the look calls
     gIdleCam.IdleCamGeneralProcess();
 
     CVector ThisCamsTarget;
@@ -501,7 +515,7 @@ void CCam::Process()
         {
             if (GetCurrentCameraPad()->GetLookBehindForPed())
             {
-                if (bNotTransitioning && DirectionWasLooking != 0)
+                if (DirectionWasLooking != 0 && bNotTransitioning)
                     TheCamera.m_bJust_Switched = true;
                 DirectionIsLooking = 0;
             }
@@ -1301,11 +1315,8 @@ static TweakFloat AIMWEAPON_EXTRA_MELEE_FIGHTING_BETA = 70.0f;
 
 static TweakFloat AIMWEAPON_EXTRA_MELEE_ANGLE_RATE = 0.96f;
 
-// NONMATCHING: same size, idiff 0.993: only the fight-aim angles' registers are swapped (fDesFightAimAngleAlpha and
-// FIGHT_AIM_ANGLE_ALPHA in s16, the beta ones in s18; the original has them the other way round) although every
-// instruction lines up; swapping the IR's phis of the two (or of the statics' merged values) changes nothing, so it
-// comes from the allocator's order. Line 2255 is its own `if` with an empty body (its test re-reads m_pMyVehicle and
-// line 2259's columns repeat bInVehicle: `else if (bInVehicle && m_pMyVehicle && ...->pDriver == pPed)`).
+// Line 2255 is its own `if` with an empty body (its test re-reads m_pMyVehicle and line 2259's columns repeat
+// bInVehicle: `else if (bInVehicle && m_pMyVehicle && ...->pDriver == pPed)`).
 void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                              float SpeedVarDesired)
 {
@@ -1424,8 +1435,14 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
             FIGHT_AIM_TOWARD_TARGET = fRate * FIGHT_AIM_TOWARD_TARGET + (1.0f - fRate) * fDesFightAimTowardTarget;
         }
 
-        fAimAngleBeta = FIGHT_AIM_ANGLE_BETA * PI / 180.0f;
-        fAimAngleAlpha = FIGHT_AIM_ANGLE_ALPHA * PI / 180.0f;
+        // the statics are read into the locals first, alpha first (the DWARF has fAimAngleBeta in the static's register
+        // from the merge block's start, and alpha's load must come first for GVN to insert its reload on the
+        // ResetStatics-false, transition path first: that sets the merged values' register order), then converted
+        fAimAngleAlpha = FIGHT_AIM_ANGLE_ALPHA;
+        fAimAngleBeta = FIGHT_AIM_ANGLE_BETA;
+
+        fAimAngleBeta = DEGTORAD(fAimAngleBeta);
+        fAimAngleAlpha = DEGTORAD(fAimAngleAlpha);
     }
     else
     {
@@ -2472,8 +2489,10 @@ static TweakFloat JETPACK_CAM_ALPHA_EXTRA = -0.34906587f;
 void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                                 float SpeedVarDesired, bool bScriptSetAngles)
 {
-    // NONMATCHING: logic complete, ~0.77 instruction similarity (idiff); mostly register allocation/spills, block
-    // layout, the inlined ResetDuckingSystem keeps its pPed null check, and gForceCamBehindPlayer isn't reloaded at 3478
+    // NONMATCHING: 8348 vs 8304 bytes, idiff 0.841; the frame is 0x98 against 0xa0 (spills), mostly register
+    // allocation/spills, block layout, the inlined ResetDuckingSystem keeps its pPed null check, and
+    // gForceCamBehindPlayer isn't reloaded at 3478. The idle-cam test at 3902 tests !nType before
+    // WhoIsInControlOfTheCamera where the original tests it after (the columns: the && at 34, the member at 47)
     if (!CamTargetEntity->GetIsTypePed())
         return;
 
@@ -2496,7 +2515,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     float distToPlayer = PEDCAM_SET[nType].fBaseCamDist;
 
-    if (TheCamera.m_nPedZoom == ZOOM_THREE && !pPed->GetIsStanding())
+    if (!pPed->GetIsStanding() && TheCamera.m_nPedZoom == ZOOM_THREE)
     {
         bool bIsParachuting = pIntelligence->GetUsingParachute();
         if (bIsParachuting)

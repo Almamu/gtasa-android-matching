@@ -1,25 +1,20 @@
-// Draft. Written but not matching (most differ in register allocation or block layout only):
-// - WaterLevelInitialise (16 bytes over: the sscanf arguments and stack slots match; the CRenPar flow conversions
-//   are scheduled into other float registers, and the undef padding words of the four CRenPar temporaries are
-//   spilled in another order).
+// Draft. Written but not matching:
+// - WaterLevelInitialise (16 bytes over: the sscanf arguments and stack slots match; pLine is allocated to r9 where
+//   the original has r8, two spill slots swap, and the CRenPar flow conversions are scheduled into other float
+//   registers. The line table puts the character test at depth 2 with Flags declared beside the floats (a `continue`
+//   shape), and the quad call passes X1, Y1... with no casts; neither changes the code).
 // - TestLineAgainstWater (4 bytes over: the same GOT loads; BlockMaxX is allocated to r9 where the original has r1,
-//   which shifts every spill slot by 4; the line table puts the in-world code in an else block, which changes
-//   nothing here).
-// - RenderWater (52 bytes short): the first block loop now follows the line table (else-if chains: line 2176's
-//   condition is at the column of an `else if`; one declaration line per Min/Max pair; the last loop indexes the
-//   arrays with no BlockX/BlockY locals, as the DWARF has none there). Left: the out-of-world test, which the original
+//   which shifts every spill slot by 4).
+// - RenderWater (16 bytes short): the block ranges are initialised at their declarations (the DWARF's location lists
+//   give them their 0.0/1.0 values from the top of the loop body), and the highlight shifts take both random numbers
+//   first (U's store is reloaded after V's rand(), lines 2247-2250). Left: the out-of-world test, which the original
 //   compiles as `X > 11 || Y > 11` (cmp/cmple) then `(X | Y) < 0`, where ours folds each coordinate into an unsigned
-//   range check (the column of its first `||`, 19, fits a first term `BlockX > 11`, but reordering the terms
-//   changes nothing).
-// - RenderHighDetailWaterTriangle (4 bytes: the original spills P1's second word where ours rematerialises X3; the
-//   line table puts the _OneLayer call at depth 1 after an early return, as written; CenterPos is declared as
-//   `= CVector(...)` per the columns, no change).
-// - RenderFlatWaterRectangle (84 bytes short: both recursions are tail-call-eliminated into a loop that re-tests
-//   bSplitBigPolys in both; the interpolations are scheduled differently).
-// - The two RenderHighDetail*_OneLayer: their case 0 colour comes from WaterColor converted per channel; the
-//   colour arguments now go through (UInt8) like the flat renderers' (no masks in the original).
-// - RenderWaterRectangle and ChangeWaterConfiguration only differ in their tail calls to functions of this unit
-//   (SetUpWaterFog, WaterLevelInitialise), which the assembler resolves: right once every function has its size.
+//   range check (only a reread of the array in the `< 0` test, or a literal `(BlockX | BlockY) < 0`, keeps them
+//   apart: no evidence for either), and the `else if (BlockY == 11)` block, which the original turns into selects.
+// - RenderHighDetailWaterTriangle_OneLayer (same size, 33 instructions differ: the delta subtractions after the
+//   loop guard are scheduled in another order; statement order inside the X1 == X3 branches changes nothing).
+// - ChangeWaterConfiguration only differs in its tail call to WaterLevelInitialise, which the assembler resolves:
+//   right once every function has its size.
 // Verified from the DWARF (llvm-dwarfdump --debug-info=OFFSET: the tools miss definition DIEs without a linkage
 // name): FindNearestWaterAndItsFlow's locals, the _OneLayer renderers' Try = 7 and declaration places.
 #include "WaterLevel.h"
@@ -1196,12 +1191,12 @@ void CWaterLevel::RenderWater()
                              .Magnitude2D() < 600.0f;
         bool bBlockOne = false;
         bool bBlockTwo = false;
-        float BlockOneXMin, BlockOneXMax;
-        float BlockOneYMin, BlockOneYMax;
-        float BlockTwoXMin, BlockTwoXMax;
-        float BlockTwoYMin, BlockTwoYMax;
+        float BlockOneXMin = 0.0f, BlockOneXMax = 1.0f;
+        float BlockOneYMin = 0.0f, BlockOneYMax = 1.0f;
+        float BlockTwoXMin = 0.0f, BlockTwoXMax = 1.0f;
+        float BlockTwoYMin = 0.0f, BlockTwoYMax = 1.0f;
 
-        if (BlockX < 0 || BlockX > 11 || BlockY < 0 || BlockY > 11)
+        if (BlockX > 11 || BlockY > 11 || BlockX < 0 || BlockY < 0)
         {
             bBlockOne = true;
             BlockOneXMin = 0.0f;
@@ -1304,8 +1299,9 @@ void CWaterLevel::RenderWater()
     float R;
 
     TextureShiftHighLightU = CGeneral::GetRandomNumberInRange(0.0f, 0.01f);
+    TextureShiftHighLightV = CGeneral::GetRandomNumberInRange(0.0f, 0.01f);
     TextureShiftHighLightU += CMaths::Sin(Arg) * 0.1f;
-    TextureShiftHighLightV = CMaths::Cos(Arg) * 0.1f + CGeneral::GetRandomNumberInRange(0.0f, 0.01f);
+    TextureShiftHighLightV += CMaths::Cos(Arg) * 0.1f;
 
     WaterColor.red = CTimeCycle::GetWaterRed();
     WaterColor.green = CTimeCycle::GetWaterGreen();
@@ -1556,21 +1552,50 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
                                                          Int32 X3, Int32 Y3, CRenPar P3, Int32 WaterLayer,
                                                          Int32 PolysNeeded, Int32 VerticesNeeded, Int32 SizeInPolys)
 {
-    RenderAndEmptyRenderBuffer();
-
     TempColourBufferIndex = 0;
+
+    RenderAndEmptyRenderBuffer();
 
     const float invSizeInPolys = 1.0f / SizeInPolys;
 
-    int32 StartCoorsX = X1, StartCoorsY = Y1;
-    float StartCoorsZ = P1.m_Z;
-    float StartBigWaves = P1.GetBigWaves(), StartSmallWaves = P1.GetSmallWaves();
-    int32 DeltaCoorsXDirX = (X2 - X1) / SizeInPolys, DeltaCoorsYDirY = (Y3 - Y1) / SizeInPolys;
-    float DeltaCoorsXDirZ = (P2.m_Z - P1.m_Z) * invSizeInPolys, DeltaCoorsYDirZ = (P3.m_Z - P1.m_Z) * invSizeInPolys;
-    float DeltaBigWavesXDir = (P2.GetBigWaves() - P1.GetBigWaves()) * invSizeInPolys,
-          DeltaBigWavesYDir = (P3.GetBigWaves() - P1.GetBigWaves()) * invSizeInPolys,
-          DeltaSmallWavesXDir = (P2.GetSmallWaves() - P1.GetSmallWaves()) * invSizeInPolys,
-          DeltaSmallWavesYDir = (P3.GetSmallWaves() - P1.GetSmallWaves()) * invSizeInPolys;
+    int32 StartCoorsX = X1, StartCoorsY;
+    float StartCoorsZ;
+    float StartBigWaves, StartSmallWaves;
+    int32 DeltaCoorsXDirX, DeltaCoorsYDirY;
+    float DeltaCoorsXDirZ, DeltaCoorsYDirZ;
+    float DeltaBigWavesYDir, DeltaSmallWavesYDir, DeltaBigWavesXDir, DeltaSmallWavesXDir;
+
+    if (X1 == X3)
+    {
+        StartCoorsY = Y1;
+        StartCoorsZ = P1.m_Z;
+        DeltaCoorsXDirX = (X2 - X1) / SizeInPolys;
+        DeltaCoorsYDirY = (Y3 - Y1) / SizeInPolys;
+        DeltaCoorsXDirZ = (P2.m_Z - P1.m_Z) * invSizeInPolys;
+        DeltaCoorsYDirZ = (P3.m_Z - P1.m_Z) * invSizeInPolys;
+        StartBigWaves = P1.GetBigWaves();
+        StartSmallWaves = P1.GetSmallWaves();
+        DeltaBigWavesXDir = (P2.GetBigWaves() - P1.GetBigWaves()) * invSizeInPolys;
+        DeltaBigWavesYDir = (P3.GetBigWaves() - P1.GetBigWaves()) * invSizeInPolys;
+        DeltaSmallWavesXDir = (P2.GetSmallWaves() - P1.GetSmallWaves()) * invSizeInPolys;
+        DeltaSmallWavesYDir = (P3.GetSmallWaves() - P1.GetSmallWaves()) * invSizeInPolys;
+    }
+    else
+    {
+        StartCoorsX = X2;
+        StartCoorsY = Y2;
+        StartCoorsZ = P2.m_Z;
+        DeltaCoorsXDirX = (X1 - X2) / SizeInPolys;
+        DeltaCoorsYDirY = (Y3 - Y2) / SizeInPolys;
+        DeltaCoorsXDirZ = (P1.m_Z - P2.m_Z) * invSizeInPolys;
+        DeltaCoorsYDirZ = (P3.m_Z - P2.m_Z) * invSizeInPolys;
+        StartBigWaves = P2.GetBigWaves();
+        StartSmallWaves = P2.GetSmallWaves();
+        DeltaBigWavesXDir = (P1.GetBigWaves() - P2.GetBigWaves()) * invSizeInPolys;
+        DeltaBigWavesYDir = (P3.GetBigWaves() - P2.GetBigWaves()) * invSizeInPolys;
+        DeltaSmallWavesXDir = (P1.GetSmallWaves() - P2.GetSmallWaves()) * invSizeInPolys;
+        DeltaSmallWavesYDir = (P3.GetSmallWaves() - P2.GetSmallWaves()) * invSizeInPolys;
+    }
 
     uint8 Alpha;
     float BaseTextureU, BaseTextureV;
@@ -1578,14 +1603,14 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
     switch (WaterLayer)
     {
     case 0:
-        BaseTextureU = X1 * 0.08f + TextureShiftU;
-        BaseTextureV = Y1 * 0.08f + TextureShiftV;
+        BaseTextureU = StartCoorsX * 0.08f + TextureShiftU;
+        BaseTextureV = StartCoorsY * 0.08f + TextureShiftV;
         BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
         BaseTextureV = BaseTextureV - CMaths::Floor(BaseTextureV);
         break;
     case 1:
-        BaseTextureU = X1 * 0.04f + TextureShiftSecondU;
-        BaseTextureV = Y1 * 0.04f + TextureShiftSecondV;
+        BaseTextureU = StartCoorsX * 0.04f + TextureShiftSecondU;
+        BaseTextureV = StartCoorsY * 0.04f + TextureShiftSecondV;
         BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
         BaseTextureV = BaseTextureV - CMaths::Floor(BaseTextureV);
         break;
@@ -1655,12 +1680,12 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(Int32 X1, Int32 Y1, CRe
                 TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored - 1;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 2] =
-                    TempBufferVerticesStored - (SizeInPolys - YLoop) - 3;
+                    TempBufferVerticesStored - (SizeInPolys - YLoop + 3);
                 TempBufferRenderIndexList[TempBufferIndicesStored + 3] = TempBufferVerticesStored;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 4] =
                     TempBufferVerticesStored - (SizeInPolys - YLoop) - 2;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 5] =
-                    TempBufferVerticesStored - (SizeInPolys - YLoop) - 3;
+                    TempBufferVerticesStored - (SizeInPolys - YLoop + 3);
                 TempBufferIndicesStored += 6;
             }
 
@@ -1815,9 +1840,9 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(Int32 MinX, Int32 MaxX
                                                           Int32 PolysNeeded, Int32 VerticesNeeded, Int32 XSizeInPolys,
                                                           Int32 YSizeInPolys)
 {
-    RenderAndEmptyRenderBuffer();
-
     TempColourBufferIndex = 0;
+
+    RenderAndEmptyRenderBuffer();
 
     const int32 Corner1CoorsX = MinX;
     const int32 Corner1CoorsY = Y1;
@@ -1977,8 +2002,9 @@ void CWaterLevel::RenderFlatWaterRectangle(Int32 MinX, Int32 MaxX, Int32 Y1, Int
             Int32 SplitY = (Y1 + Y2) / 2;
             RenderFlatWaterRectangle(MinX, MaxX, Y1, SplitY, P1, P2, CRenPar::Interpolate(P1, P3, 0.5f),
                                      CRenPar::Interpolate(P2, P4, 0.5f));
+            // The original passes P2 as the third corner (not P3): its tail-call loop carries the old P2 there.
             RenderFlatWaterRectangle(MinX, MaxX, SplitY, Y2, CRenPar::Interpolate(P1, P3, 0.5f),
-                                     CRenPar::Interpolate(P2, P4, 0.5f), P3, P4);
+                                     CRenPar::Interpolate(P2, P4, 0.5f), P2, P4);
             return;
         }
     }
