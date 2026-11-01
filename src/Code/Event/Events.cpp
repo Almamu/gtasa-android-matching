@@ -1419,18 +1419,18 @@ bool CEventDamage::AffectsPedGroup(CPedGroup *pPedGroup) const
 
 bool CEventDamage::TakesPriorityOver(const CEvent &otherEvent) const
 {
-    if (otherEvent.GetEventType() == CEventTypes::EVENT_IN_WATER && HasKilledPed() && m_bWitnessedFirstHand)
+    if (otherEvent.GetEventType() == CEventTypes::EVENT_IN_WATER && HasKilledPed())
         return true;
-    if (otherEvent.GetEventType() == CEventTypes::EVENT_ON_FIRE && HasKilledPed() && m_bWitnessedFirstHand)
+    if (otherEvent.GetEventType() == CEventTypes::EVENT_ON_FIRE && HasKilledPed())
         return true;
-    if (otherEvent.GetEventType() == CEventTypes::EVENT_KNOCK_OFF_BIKE && HasKilledPed() && m_bWitnessedFirstHand)
+    if (otherEvent.GetEventType() == CEventTypes::EVENT_KNOCK_OFF_BIKE && HasKilledPed())
         return true;
     if (m_pInflictor && m_pInflictor->GetIsTypePed() && ((CPed *)m_pInflictor)->IsPlayer() &&
         otherEvent.GetEventType() == CEventTypes::EVENT_DAMAGE)
     {
         if (otherEvent.GetSourceEntity() != m_pInflictor)
             return true;
-        if (HasKilledPed() && m_bWitnessedFirstHand)
+        if (HasKilledPed())
             return true;
     }
     else if (otherEvent.GetEventType() == CEventTypes::EVENT_DAMAGE &&

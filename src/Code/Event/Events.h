@@ -495,7 +495,8 @@ public:
     virtual bool TakesPriorityOver(const CEvent &otherEvent) const;  // vtable 12
     virtual bool CanBeInterruptedBySameEvent() const { return true; }  // vtable 16
     bool IsSameEventForAI(CEventDamage *pEvent);
-    bool HasKilledPed() const { return m_pedDamageResponse.m_bKilled; }
+    // The original's inlined copies test both (Events.h:691, m_bWitnessedFirstHand at column 73).
+    bool HasKilledPed() const { return m_pedDamageResponse.m_bKilled && m_bWitnessedFirstHand; }
     void ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage);
     void ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage);
     void ComputeHeadShot(bool &bHeadShot) const;

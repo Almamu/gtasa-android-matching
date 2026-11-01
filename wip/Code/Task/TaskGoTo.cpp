@@ -1,15 +1,13 @@
-// Not matching yet: 377 of the 383 functions in the compiled draft match (the whole unit is drafted, function
+// Not matching yet: 378 of the 383 functions in the compiled draft match (the whole unit is drafted, function
 // order and statics as in the original). Different size: CTaskComplexFollowPointRoute::CreateFirstSubTask (580/572,
 // register allocation round the route loops; its optimised IR emitted as text and compiled with
 // -disable-llvm-passes now gives 568, not 572). Same size, own differences:
 // CTaskComplexWanderStandard::LookForChatPartners (one zero set later), CTaskComplexFollowPatrolRoute::
 // CreateFirstSubTask (this/pointer registers swapped round the first loop: only the in-memory use-list order of the
-// loop counter differs, its optimised IR emitted as text and compiled with -disable-llvm-passes matches; the
-// frontend's IR through the whole pipeline doesn't, so a pass creates the uses in another order),
-// CTaskComplexGoToPointAnyMeans::CreateNextSubTask (if-converted compares; the DWARF's pNextSubTask with a call per
-// case gives 136 bytes). Each has a TODO note. CTaskComplexFollowNodeRouteShooting's ControlSubTask and
-// CreateFirstSubTask only differ in their branches to functions of this unit (CreateFirstSubTask above is 8 bytes
-// long).
+// loop counter differs, see its TODO: LoopRotate reverses the counter's uses, so the add the frontend created first
+// ends up first in the list, where the original has a y or z GEP of Get(i0)). Each has a TODO note.
+// CTaskComplexFollowNodeRouteShooting's ControlSubTask and CreateFirstSubTask only differ in their branches to
+// functions of this unit (CreateFirstSubTask above is 8 bytes long).
 #include "TaskGoTo.h"
 #include "TaskBasic.h"
 #include "TaskCar.h"
@@ -3150,47 +3148,43 @@ CTaskComplexGoToPointAnyMeans::~CTaskComplexGoToPointAnyMeans()
         m_pTargetVehicle->CleanUpOldReference((CEntity **)&m_pTargetVehicle);
 }
 
-// TODO: same size; the original keeps a branch for the GO_TO_POINT_AND_STAND_STILL/FOLLOW_NODE_ROUTE compares where
-// ours if-converts them (itt ne). Merged case labels, either order, or a default setting TASK_NONE don't change it.
-// The DWARF has a local CTask *pNextSubTask (line 5402) and no iSubTaskType: the original likely assigns
-// pNextSubTask = CreateSubTask(...) in each case (the calls sunk into the one at 5430:18; the NULL return is the
-// function's last line, 5444), but that form (four case orders, ternary arguments) comes out 130-142 bytes. With a
-// call per case (and `return pNextSubTask;`) it is 136: the FINISHED compares match, but the ENTER_CAR case's
-// vehicle test becomes a select tail-merged with the CREATE_CAR case's, whatever the arms' shape (if/else, a break
-// in the taken arm, a return); IR switch weights and phi orders didn't give the original either.
+// The case order is the one that matches (52 of the 720 orders do): FOLLOW_NODE_ROUTE first, as the line table has
+// one simple case before ENTER_CAR's test (5409), and its block apart from GO_TO_POINT_AND_STAND_STILL's, so the first
+// branch folding (which merges a whole-block tail only into its layout neighbour or the fall-through into the call)
+// leaves them apart and the if-converter finds no triangle at the 0x387/0x38a compares; the rest follow the task
+// chain (enter, drive, leave, go to point) with CREATE_CAR last. The sunk call is CREATE_CAR's first one (the
+// original's 5430), so the original has more lines (comments?) round that case than this layout.
 CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed)
 {
-    int iSubTaskType;
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
+    case CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
+        break;
     case CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER:
         if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
         else
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE;
-        break;
-    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT:
-        iSubTaskType = CTaskTypes::TASK_COMPLEX_LEAVE_CAR;
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
+        break;
+    case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, pPed);
+        break;
+    case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
         break;
     case CTaskTypes::TASK_SIMPLE_CREATE_CAR_AND_GET_IN:
         if (pPed->m_nPedFlags.bInVehicle)
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT, pPed);
         else
-            iSubTaskType = CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE;
+            pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE, pPed);
         break;
-    case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
-        iSubTaskType = CTaskTypes::TASK_FINISHED;
-        break;
-    case CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE:
-        iSubTaskType = CTaskTypes::TASK_FINISHED;
-        break;
-    default:
-        return NULL;
     }
-    return CreateSubTask(iSubTaskType, pPed);
+    return pNextSubTask;
 }
 
 // Differs only in the tail call's offset to CreateSubTask (same unit, docs/symptoms/branch-to-a-function-of-the-same-unit.md).
@@ -3526,7 +3520,13 @@ CTask *CTaskComplexFollowPatrolRoute::CreateNextSubTask(CPed *pPed)
     }
 }
 
-// TODO: same size, registers swapped round the first loop (see the first comment). The DWARF's block round the locals
+// TODO: same size, registers swapped round the first loop (see the first comment). Which uses order matters, from
+// the final IR's `uselistorder` directive for the counter %i.0188 (all 24 orders compiled with -disable-llvm-passes):
+// it matches whenever the newest use (the list's head) is the y or z GEP of Get(i0), not the x GEP or the i + 1 add.
+// `-opt-bisect-limit` with -emit-llvm-uselists shows instcombine (after inlining) leaving [x, z, y GEPs, add, cmp]
+// and the first loop's rotation rewriting each use to the new phi in that order, which reverses it to [add, y, z,
+// x]: the add, the oldest use since the frontend, comes out first. A source shape where a y/z GEP's use is older
+// than the add's (or is recreated after rotation) isn't found yet. The DWARF's block round the locals
 // (6400-6467) and the `for` at column 3 put everything after the empty-route test in an else; i1's compare and select
 // have no line (indvars' remainder elimination), so it's (i0 + 1) % N as in CTaskComplexFollowPointRoute
 CTask *CTaskComplexFollowPatrolRoute::CreateFirstSubTask(CPed *pPed)

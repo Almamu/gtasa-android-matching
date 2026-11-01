@@ -27,14 +27,25 @@ static char foundToken[128];
 
 const char *findDataNextToken(const char *data)
 {
+    const char *s;
+    const char *outstr = NULL;
+    int len = 0;
+
     while (charIsSeparator(*data))
         data++;
-    int len = 0;
-    while (!charIsSeparator(data[len]))
+
+    s = data;
+
+    while (!charIsSeparator(*s))
+    {
+        s++;
         len++;
+    }
+
     strncpy(foundToken, data, len);
     foundToken[len] = '\0';
-    return foundToken;
+    outstr = foundToken;
+    return outstr;
 }
 
 // The line table puts the outer loop test at 115, the first-character compare at 118, the inner loop's "*c" test at
@@ -105,8 +116,13 @@ static char findStringTempData[4096];
 const char *findDataStringEOL(const char *data, const char *str)
 {
     int len = 0;
-    while (data[len] != '\0' && data[len] != '\n' && data[len] != '\r')
+    const char *d = data;
+    while (*d != '\0' && *d != '\n' && *d != '\r')
+    {
+        d++;
         len++;
+    }
+
     strncpy(findStringTempData, data, len);
     findStringTempData[len] = '\0';
     return findDataString(findStringTempData, str, len);
@@ -155,19 +171,16 @@ static void logExtensionsStrings(const char *exts)
     }
 }
 
-// TODO: same size as the original, three spots left:
-// - the two /proc/config.gz counters get each other's registers: only declaring conf_arch_tegra_count first fixes it
-//   (tried: condition order, += bool, both strstr before the increments, tmpbuf before/after), but the DWARF has
-//   conf_tegra_count on the line before, so that would be a FAKEMATCH. Dropping the hasArchTegra/hasTegra locals
-//   (testing strstr directly) also fixes it, so their debug values steer it, but the DWARF lists both (517, 521, no
-//   location, the strstr inlined at 517). Tried without effect: "= strstr(...)" (implicit), "!= 0", "!!strstr",
-//   "NULL != strstr", const bool, "== true", "!= false", "? true : false", "+= b ? 1 : 0", ++x, x = x + 1, braces,
-//   unsigned counters, initialising the counters after tmpbuf, "NULL != gzgets" (513:18 fits it), for (;;) + break;
-//   the config line test is one "if (tmpbuf[0] != '#' && strstr(tmpbuf, "=y"))" (515:8, with the '#' compare at
-//   515:25, the "&&" column);
-// - the two pointer increments in the inlined findDataNextToken(findDataNextToken(...)) loops come out in the other
-//   order (writing findDataNextToken with its DWARF locals s/outstr changes nothing);
-// - "if (mts)" is a cbz where the original has cmp/beq (see NVEventGetNextEvent's note in nv_event.cpp).
+// Same code as the original; only its calls to logExtensionsStrings differ, waiting for the unit's layout (the draft's
+// first comment). The shapes come from the DWARF's locals and the line table's columns: the cpuinfo block's findstr
+// (432) holds each findDataStringEOL result (calls at 435, 439 and 444, tests at 440:8 and, one level deeper, 445:9;
+// 436:33 is the "!=" after NULL), tmparch/tmppart (461, 465 at column 25: declarations) are reassigned by the two
+// findDataNextToken calls (462, 463), and the meminfo block declares mts and findstr (488, 489: the call at 489:25),
+// advances findstr at 492:12 (the "+=") and stores at depth 4 (496:27), inside a test of tok that folds away. The
+// reassigned pointers are allocas mem2reg can't promote on its quick path, which puts the config.gz counters' phis
+// (and registers) in the original's order (tools/m2rorder.py); the meminfo shape also gives the "if (findstr)" its
+// cmp/beq. findDataNextToken's and findDataStringEOL's loops step a pointer and len together (94:4 "s++", 95:6
+// "len++"; 195/196), which gives the inlined copies' increment order.
 void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
 {
     char databuf[4096];
@@ -256,20 +269,29 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
         char arch[32];
         char part[32];
         const char *features = findDataString(databuf, "Features", dataLen);
+        const char *findstr;
         if (features)
         {
-            syscaps->cpu_has_neon = findDataStringEOL(features, "neon") != NULL;
-            if (findDataStringEOL(features, "vfpv4"))
+            findstr = findDataStringEOL(features, "neon");
+            syscaps->cpu_has_neon = NULL != findstr;
+            findstr = findDataStringEOL(features, "vfpv4");
+            if (findstr)
                 syscaps->cpu_vfp_version = 4;
-            else if (findDataStringEOL(features, "vfpv3"))
-                syscaps->cpu_vfp_version = 3;
+            else
+            {
+                findstr = findDataStringEOL(features, "vfpv3");
+                if (findstr)
+                    syscaps->cpu_vfp_version = 3;
+            }
         }
 
-        const char *findstr = findDataString(databuf, "CPU architecture", dataLen);
-        const char *tmparch = findDataNextToken(findDataNextToken(findstr + 16));
+        const char *tmparch = findDataString(databuf, "CPU architecture", dataLen);
+        tmparch = findDataNextToken(tmparch + 16);
+        tmparch = findDataNextToken(tmparch);
         strcpy(arch, tmparch);
-        findstr = findDataString(databuf, "CPU part", dataLen);
-        const char *tmppart = findDataNextToken(findDataNextToken(findstr + 8));
+        const char *tmppart = findDataString(databuf, "CPU part", dataLen);
+        tmppart = findDataNextToken(tmppart + 8);
+        tmppart = findDataNextToken(tmppart);
         strcpy(part, tmppart);
         if (arch[0] && part[0])
         {
@@ -281,11 +303,16 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
     dataLen = readDataFile("/proc/meminfo", databuf, sizeof(databuf));
     if (dataLen > 10)
     {
-        const char *mts = findDataString(databuf, "MemTotal:", dataLen);
-        if (mts)
+        const char *mts = "MemTotal:";
+        const char *findstr = findDataString(databuf, mts, dataLen);
+        if (findstr)
         {
-            const char *tok = findDataNextToken(mts + 9);
-            syscaps->mem_total_mb = atoi(tok) / 1024;
+            findstr += strlen(mts);
+            const char *tok = findDataNextToken(findstr);
+            if (tok)
+            {
+                syscaps->mem_total_mb = atoi(tok) / 1024;
+            }
         }
     }
 
@@ -307,7 +334,7 @@ void nvGetSystemCapabilities(NvSysCaps *syscaps, bool getGLESFeatures)
                     conf_tegra_count++;
             }
         }
-        if (conf_arch_tegra_count > 0 && conf_tegra_count > 2)
+        if (conf_tegra_count > 2 && conf_arch_tegra_count > 0)
             syscaps->cpu_is_tegra = 1;
         gzclose(kernelConfig);
     }

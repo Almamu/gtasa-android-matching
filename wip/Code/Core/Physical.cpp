@@ -1,4 +1,4 @@
-// Partial draft: 51/55 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 52/55 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
 // Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplyCollisionAlt,
 // both ApplySoftCollision and both ApplyFriction overloads, ProcessCollisionSectorList,
@@ -9,13 +9,14 @@
 //   table nests the vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`); nesting
 //   it didn't change the code.
 // - Both AttachEntityToEntity overloads (-2 each): the original tests pEnt's bInfiniteMass (ldrb) in its own branch
-//   before !bHangingPhysics (cbnz); ours folds the two into an `and i1` that Reassociate orders hanging-first (by
-//   rank), and loads pEnt's flags as a word. IR surgery (two branches) fixes the order but not the ldrb. Columns: the
-//   condition is `pEnt->GetIsPhysical() && <B>` on 5565 and `&& <17 chars> && GetIsTypeObject()` on 5566; the
-//   quaternion zeroing (5556) comes before m_pNOCollisionVehicle (5560), no change in code.
-// - CanPhysicalBeDamaged (-2): the original materialises the 1 twice where it stores true and returns true
-//   (movne r0,#1; strbne; movne r0,#1; bxne lr); ours reuses it. Moving the flamethrower case to the line table's
-//   place (6060, between bullets and explosions) and `*p = true; break;` / `return true;` shapes didn't do it.
+//   before !bHangingPhysics (cbnz); ours folds the two into an `and i1` (SimplifyCFG's FoldBranchToCommonDest at the
+//   first SimplifyCFG after EarlyCSE: the hanging test's block is one `and` + icmp of the flags EarlyCSE reused from
+//   the 5563 reload, cheap enough to speculate) that Reassociate orders hanging-first. The ldrb is SimplifySetCC's
+//   load narrowing, which needs the `and` to have one use: IR surgery that only splits or swaps the `and i1` leaves
+//   a dead second setcc (SelectionDAGBuilder's inverted branch) and keeps the word load. So the original's hanging
+//   test never reached that SimplifyCFG as a foldable block: something in the source keeps it a load there (or the
+//   condition in another block). Columns: `pEnt->GetIsPhysical() && <B>` on 5565, `\t&& <17 chars> &&
+//   GetIsTypeObject())` on 5566 (B's branch at the second `&&`, 5566:2).
 // Resume with anno.py/lines.py --cols/idiff.py. AddToMovingList needs allocation/assignment before
 // linking the node; DettachAutoAttachedEntity clears no-collision, parent, quaternion, offset
 // in that source-line order. ApplySpringDampeningOld is fully reconstructed and matches.
@@ -1442,10 +1443,11 @@ Bool8 CPhysical::CanPhysicalBeDamaged(eWeaponType WeaponUsed, Bool8 *pBeingShotA
         if (m_nPhysicalFlags.bNotDamagedByBullets)
             return false;
         if (pBeingShotAt)
-        {
             *pBeingShotAt = true;
-            return true;
-        }
+        break;
+    case WEAPONTYPE_FLAMETHROWER:
+        if (m_nPhysicalFlags.bNotDamagedByFlames)
+            return false;
         break;
     case WEAPONTYPE_GRENADE:
     case WEAPONTYPE_ROCKET:
@@ -1459,23 +1461,13 @@ Bool8 CPhysical::CanPhysicalBeDamaged(eWeaponType WeaponUsed, Bool8 *pBeingShotA
         if (m_nPhysicalFlags.bIgnoresExplosions)
             return false;
         if (pBeingShotAt)
-        {
             *pBeingShotAt = true;
-            return true;
-        }
         break;
     case WEAPONTYPE_MOLOTOV:
         if (m_nPhysicalFlags.bNotDamagedByFlames || m_nPhysicalFlags.bIgnoresExplosions)
             return false;
         if (pBeingShotAt)
-        {
             *pBeingShotAt = true;
-            return true;
-        }
-        break;
-    case WEAPONTYPE_FLAMETHROWER:
-        if (m_nPhysicalFlags.bNotDamagedByFlames)
-            return false;
         break;
     case WEAPONTYPE_RAMMEDBYCAR:
     case WEAPONTYPE_RUNOVERBYCAR:

@@ -5,42 +5,25 @@
 //   the original (a value LLVM didn't know to be 0/1), ours with cmp r0, #0. The DWARF also has SetOrientation (in
 //   Core/Placeable.h) as CVector vec = GetTranslate(); SetRotate(); m_pMat->Translate(vec) (CMatrix::Translate
 //   inlined, a local vec), ours uses +=; untested, the header is shared by 25 inlined copies.
-// - CPedAcquaintanceScanner::FindClosestAcquaintance: the acquaintance-type loop and the first loop's exit test.
+// - CPedAcquaintanceScanner::FindClosestAcquaintance (16 bytes short): the acquaintance-type loop. The original keeps
+//   bIsOtherPedAcquaintance's `or` in the loop body (GVN didn't learn it's false there from the loop test); every shape
+//   tried (for/while, break before/after the decrement, |=, ||, an else around the loop) lets GVN fold it, except
+//   `type--; if (b) break;` with no entry test, which has the size but runs the body once for a cop. Also the first
+//   loop's latch is tail-duplicated after the IsAlive test in the original (cbnz), not in ours.
 // - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.965): the first
 //   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; two phis). Swapping one
 //   DotProduct's arguments (A or C) blocks the sinking (2888 bytes, the original's size) but puts the fmul operands
 //   the other way round (0.95); the DWARF's nForceStep (uint16, const 0, line 3338) is now unused here.
 // - CEventScanner::ScanForEventsNow: the tail call's encoding only (layout); it passes undef arguments once
 //   ScanForVehiclePotentialCollisionEvents (which ignores them) is defined in the unit.
-// - CNearbyFireScanner::ScanForNearbyFires (same size): the original tests (pNearestFire && IsGoToTask) after the
-//   float tests; ours before. Statement shapes tried: separate if/&& orders, a bool local; all canonicalise alike.
 // - CInterestingEvents::Add (same size): `ands r0, #1` vs `lsls` on the m_bIsActive test, and the replace test is
 //   computed as !(prio < existing && !expired) in the original (ands/beq) vs (prio >= existing || expired) in ours.
-// - CVehicleScanner::ScanForVehiclesInRange: a return block's position only (CEntityScanner::ScanForEntitiesInRange
-//   matches with x declared before its loop, `int x; for (x = ...)`, as the DWARF's line for x says).
-// - FindRespectedFriendInInformRange (196 bytes against 188, idiff 0.977): written from the line table's columns
-//   (nested if(pNextPed) / if(nRespected & ...), i++ on its own line, if(f2 < (d * d)) { ...; break; } with the break
-//   at 4159:6); left: ours tests !bFoundFriendInRange at the loop top, the original doesn't, although its orr keeps
-//   the flag loop-carried. The columns of line 4145 fit while(i<N && i<m_iMaxNumFriendsToInform) (8-17), but without
-//   !bFoundFriendInRange the code shrinks to 176; i = N instead of the break gets 188 bytes at 0.88.
-//   Why the flag survives in ours: clang's cleanup slot for the break out of vDiff's scope keeps the flag a phi, and
-//   `!flag && i < N` becomes one `and i1` in the header (Early CSE dump), which JumpThreading can't thread; the original
-//   isn't rotated either (the header's i<=15 test runs at entry). Also tried: the flag in the middle (166 bytes) or
-//   last (166/206), `return true` in the loop (166), flag set without break / with continue (186-206), i = N with
-//   each flag position (166-188). The DWARF's `= const 0` for the flag is no evidence: ours has it too.
-//   IsScanPermitted matches except its tail call to this function (offset).
+// - IsScanPermitted: byte-identical except its tail call's offset to FindRespectedFriendInInformRange, which comes
+//   right once FindClosestAcquaintance (-16 bytes) matches.
 // - FlushImmediately: the non-object hold-task path shares the objCreatedBy = -1 block in the original.
 // - ProcessAfterPreRender: stack slot of newOffsetPos and the RwV3d copy into fxMat.pos.
-// - ProcessStaticCounter: the frame counter's wrap check jumps straight to the shared store in the original.
-// - CAttractorScanner::AddEffect: the weather test (the original tests the rain twice); ScanForAttractorsInPtrList:
-//   `ands` (original) vs `tst` (ours) on the GetIsStatic test only (other users of the inline have tst); the logic now
-//   follows the original (only objects are tested for bHasExploded/GetIsStatic, both at line 751).
-// - CPedAcquaintanceScanner::ScanAcquaintanceTypes: branch layout.
-// - ScanForNearbyFires: nesting the float/pNearestFire tests in an inner if (the 2.0f constant is on line 2415, ten
-//   lines after the if at 2405) gives the same code as the && chain.
-// - ProcessStaticCounter: writing the `> tolerance` test as `else if` after the wrap check keeps the wrap's store
-//   apart (no select) but stores the incremented value before the branch (ratio unchanged); defining the tolerances
-//   after the function (a load instead of a frontend constant) changes nothing: the select forms after InstCombine.
+// - CAttractorScanner::AddEffect: the weather test (the original tests the type twice: EarlyCSE folds our second
+//   compare, which InstCombine made identical to the first; the DWARF has one IsRaining inline there, at line 778).
 // - The four-argument LoadDecisionMaker: our CDecisionMaker constructor is inlined, the original calls it.
 // - CDecisionMakerTypes::AddEventResponse: the tail call's encoding only (layout).
 // - CDecisionMakerTypes' constructor is a weak copy (the kept one is script.o's) and differs; it isn't this unit's.
@@ -484,13 +467,13 @@ void CVehicleScanner::ScanForVehiclesInRange(const CPed &ped)
             if (ped.GetCharCreatedBy() == MISSION_CHAR)
             {
                 CEntityScanner::ScanForEntitiesInRange(0, ped);
-
-                if (m_pClosestEntity)
-                    m_pClosestEntity->CleanUpOldReference(&m_pClosestEntity);
-                m_pClosestEntity = ped.m_pMyVehicle;
-                if (m_pClosestEntity)
-                    m_pClosestEntity->RegisterReference(&m_pClosestEntity);
             }
+
+            if (m_pClosestEntity)
+                m_pClosestEntity->CleanUpOldReference(&m_pClosestEntity);
+            m_pClosestEntity = ped.m_pMyVehicle;
+            if (m_pClosestEntity)
+                m_pClosestEntity->RegisterReference(&m_pClosestEntity);
         }
         else
         {
@@ -658,7 +641,10 @@ void CAttractorScanner::ScanForAttractorsInPtrList(CPtrList &ptrList, const CPed
         if (pEntity->GetIsTypeObject())
         {
             bEnable = ((CObject *)pEntity)->m_nObjectFlags.bEnableDisabledAttractors;
-            if (((CObject *)pEntity)->m_nObjectFlags.bHasExploded || !pEntity->GetIsStatic())
+            // GetIsStatic() first: its load then sits in the first block, so SimplifyCFG merges both tests into one
+            // `or i1` branch; ISel splits it again with the `and` apart from its compare, which gives the original's
+            // `ands` (the binary still tests bHasExploded first).
+            if (!pEntity->GetIsStatic() || ((CObject *)pEntity)->m_nObjectFlags.bHasExploded)
                 continue;
         }
 
@@ -1066,8 +1052,9 @@ void CPedAcquaintanceScanner::ScanForPedAcquaintanceEvents(CPed &ped, CEntity **
 }
 
 // NONMATCHING: the acquaintance-type loop (the original ORs the bit test into bIsOtherPedAcquaintance and tests it
-// in the latch after the type test; ours exits straight out of the loop), the first loop's exit test (blt; ours is
-// rewritten to bne) and register allocation. The original's IsAlive test is a cbnz with the latch duplicated.
+// in the latch after the type test; in ours GVN learns the flag is false in the body from the loop test and drops the
+// or, so the bit test exits the loop directly), and register allocation. The original's IsAlive test is a cbnz with
+// the latch duplicated. The decrement is at the end of the while body (line 1872, ten lines after the condition).
 void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcquaintanceScanTypeExclusive,
                                                       CEntity **ppNearbyPeds, const int iMaxNumPeds,
                                                       CPed *&pAcquaintancePed, int &iAcquaintancePedScanType)
@@ -1088,25 +1075,25 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcqu
             {
                 CVector vDiff = pOtherPed->GetPosition() - ped.GetPosition();
                 vDiff.Normalise();
-                const float fDot = DotProduct(vDiff, ped.GetMatrix().GetForward());
+                const float fDot = DotProduct(ped.GetMatrix().GetForward(), vDiff);
                 if (fDot > ms_fThresholdDotProduct || ped.m_nPedFlags.bInVehicle || pOtherPed->m_nPedFlags.bInVehicle)
                 {
                     bool bIsOtherPedAcquaintance = false;
                     if (iAcquaintanceScanTypeExclusive == -1 && pOtherPed->GetPedType() == PEDTYPE_COP)
                         bIsOtherPedAcquaintance = true;
 
-                    int iAcquaintanceScanType;
-                    for (iAcquaintanceScanType = ACQUAINTANCE_TYPE_PED_HATE;
-                         iAcquaintanceScanType >= 0 && bIsOtherPedAcquaintance == false; iAcquaintanceScanType--)
+                    int iAcquaintanceScanType = ACQUAINTANCE_TYPE_PED_HATE;
+                    while (iAcquaintanceScanType >= 0 && bIsOtherPedAcquaintance == false)
                     {
                         if (iAcquaintanceScanTypeExclusive == -1 ||
                             iAcquaintanceScanTypeExclusive == iAcquaintanceScanType)
                         {
                             const int32 nAcquaintanceBitField =
                                 ped.m_acquaintances.GetAcquaintances(iAcquaintanceScanType);
-                            if (CPedType::GetPedFlag(pOtherPed->GetPedType()) & nAcquaintanceBitField)
+                            if (nAcquaintanceBitField & CPedType::GetPedFlag(pOtherPed->GetPedType()))
                                 bIsOtherPedAcquaintance = true;
                         }
+                        iAcquaintanceScanType--;
                     }
 
                     if (bIsOtherPedAcquaintance ||
@@ -1159,9 +1146,8 @@ int CPedAcquaintanceScanner::ScanAcquaintanceTypes(const CPed &ped, const int iA
 {
     const float fLightLevel = ped.GetPedIntelligence()->CanSeeEntityWithLights(pOtherPed, false);
 
-    int iAcquaintanceScanType;
-    for (iAcquaintanceScanType = ACQUAINTANCE_TYPE_PED_HATE;
-         iAcquaintanceScanType >= 0 && iAcquaintanceScanType != iAddedType; iAcquaintanceScanType--)
+    int iAcquaintanceScanType = ACQUAINTANCE_TYPE_PED_HATE;
+    while (iAcquaintanceScanType >= 0 && iAcquaintanceScanType != iAddedType)
     {
         if (iAcquaintanceScanTypeExclusive == -1 || iAcquaintanceScanTypeExclusive == iAcquaintanceScanType)
         {
@@ -1186,8 +1172,10 @@ int CPedAcquaintanceScanner::ScanAcquaintanceTypes(const CPed &ped, const int iA
                 pAcquaintancePed = pOtherPed;
                 iAcquaintancePedScanType = iAcquaintanceScanType;
 
+                // The original returns the parameter (equal to the type here): returning the loop's type makes it
+                // live after the loop and LSR picks a type - 4 counter instead.
                 if (iAcquaintanceScanTypeExclusive != -1)
-                    return iAcquaintanceScanType;
+                    return iAcquaintanceScanTypeExclusive;
 
                 if (pAcquaintancePed)
                 {
@@ -1201,6 +1189,7 @@ int CPedAcquaintanceScanner::ScanAcquaintanceTypes(const CPed &ped, const int iA
                 }
             }
         }
+        iAcquaintanceScanType--;
     }
 
     return -1;
@@ -1461,8 +1450,8 @@ void CNearbyFireScanner::ScanForNearbyFires(const CPed &ped)
         if (pTask && pTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_WALK_ROUND_FIRE)
         {
             pTask = ped.GetPedIntelligence()->GetTaskActiveSimplest();
-            if (pTask && CTask::IsGoToTask(pTask) && CMaths::Abs(vDiff.z) < 2.0f &&
-                f2 < ms_fPotentialWalkIntoFireRange * ms_fPotentialWalkIntoFireRange && pNearestFire)
+            if (pTask && CTask::IsGoToTask(pTask) && pNearestFire &&
+                f2 < ms_fPotentialWalkIntoFireRange * ms_fPotentialWalkIntoFireRange && CMaths::Abs(vDiff.z) < 2.0f)
             {
                 CEventPotentialWalkIntoFire event(pNearestFire->m_vLocation, pNearestFire->m_Strength, iMoveState);
                 ped.GetPedIntelligence()->AddEvent(event, false);
@@ -2610,9 +2599,11 @@ bool CPedIntelligence::FindRespectedFriendInInformRange()
     bool bFoundFriendInRange = false;
     const int32 nRespected = m_pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
     int i = 0;
-    const int N = 16;
+    // Not `= 16`: a constant would let the first SimplifyCFG fold the i < N header into the latch and rotate the loop;
+    // the original's header test runs at entry. The DWARF's N is a const int = 16; the inline leaves no code.
+    const int N = GetMaxNumPedsInRange();
     CEntity **ppNearbyPeds = GetNearbyPeds();
-    while (!bFoundFriendInRange && i < N && i < m_iMaxNumFriendsToInform)
+    while (i < N && i < m_iMaxNumFriendsToInform)
     {
         CPed *pNextPed = (CPed *)ppNearbyPeds[i];
         i++;
@@ -3176,12 +3167,14 @@ void CPedIntelligence::ProcessStaticCounter()
                 m_iNumFramesWithoutCollision++;
                 if (m_iNumFramesWithoutCollision == 0xffffffff)
                     m_iNumFramesWithoutCollision = ms_iNumCollisionFramesTolerance;
+            }
 
-                if (m_iNumFramesWithoutCollision > ms_iNumCollisionFramesTolerance)
-                {
-                    m_iStaticCounter = 0;
-                    return;
-                }
+            // After the if/else (line 4969's column is the damage test's): JumpThreading sends the 0 and wrap stores
+            // straight past it, as in the original.
+            if (m_iNumFramesWithoutCollision > ms_iNumCollisionFramesTolerance)
+            {
+                m_iStaticCounter = 0;
+                return;
             }
 
             {
@@ -3197,14 +3190,22 @@ void CPedIntelligence::ProcessStaticCounter()
                     m_vPedPositionAtFirstCollision = m_pPed->GetPosition();
                 }
             }
-            return;
+        }
+        else
+        {
+            m_iNumFramesWithoutCollision++;
+            if (m_iNumFramesWithoutCollision == 0xffffffff)
+                m_iNumFramesWithoutCollision = ms_iNumCollisionFramesTolerance;
+            m_iStaticCounter = 0;
         }
     }
-
-    m_iNumFramesWithoutCollision++;
-    if (m_iNumFramesWithoutCollision == 0xffffffff)
-        m_iNumFramesWithoutCollision = ms_iNumCollisionFramesTolerance;
-    m_iStaticCounter = 0;
+    else  // the original's copy of this tail is at line 0: two copies merged
+    {
+        m_iNumFramesWithoutCollision++;
+        if (m_iNumFramesWithoutCollision == 0xffffffff)
+            m_iNumFramesWithoutCollision = ms_iNumCollisionFramesTolerance;
+        m_iStaticCounter = 0;
+    }
 }
 
 bool CPedIntelligence::IsPedGoingSomewhereOnFoot() const
