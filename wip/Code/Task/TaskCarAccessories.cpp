@@ -1,20 +1,20 @@
-// Draft (chunk #168). Two functions don't match yet (the second's size differs, so it can't go in
-// config/nonmatching.csv; the first's is the original's since the build uses clang.exe):
-// - CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask: the original inlines CreateSubTask at lines 169, 174,
-//   203 and 206 only; the other returns are merged into two calls with a phi'd task type (one non-tail call shared by
-//   the two m_iTargetSeat paths, one tail call at line 266 for the passenger's nearest-door paths). Ours sinks all
-//   fifteen returns into one call in the SimplifyCFG after InstCombine (before inlining), 444 bytes of the original's
-//   660. The DWARF's line order is driver (seat, then nearest door), then passenger nearest door (`if` at 215), then
-//   passenger seat (272). Lifetime markers and the `nonnull` attributes InstCombine puts on pPed decide which returns
-//   can be sunk together; a shape that keeps the inlined four apart is still unknown. That was with the Linux
-//   ndk-clang: the original's compiler, the Windows NDK's clang.exe (tools/cc.sh's default since 2026-10-31), builds
-//   this source at 660 bytes, the original's code but for two swapped literal-pool entries (the loads at +0xe0 and
-//   +0x1e2): the 444 bytes were the host (pPed's use-list order after SROA,
-//   docs/symptoms/host-qsort-order-changes-phi-uses.md). What's left is the pool order.
-// - CTaskComplexCarSlowBeDraggedOutAndStandUp::CreateFirstSubTask: 2 bytes short. The original reloads pHandling and
-//   AnimGroup (and m_iTargetDoor) for the switch at line 5217 where ours reuses them, tests the door before
-//   AnimGroup == 16 at 5210, and keeps `this` in r5 (ours r6, pushing fp). Line 5201's columns (m_pMyVehicle at 14,
-//   pHandling at 50, AnimGroup at 61) don't fit the condition as written.
+// Draft (chunk #168). One function doesn't match yet (2 bytes short, so it can't go in config/nonmatching.csv).
+// - CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask matches with the Windows NDK's clang.exe (the original's
+//   compiler, tools/cc.sh's default since 2026-10-31): the passenger's nearest-door code (`if (m_iTargetSeat == 0)`,
+//   lines 215-266 in the line table) comes before the passenger's seat code (272), and the functions are defined in
+//   the DWARF's order (CreateNextSubTask at 98, before MakeAbortable; CreateSubTask at 340, after
+//   ComputeRouteToDoor), which puts CreateSubTask before CreateFirstSubTask in .text as in the original (the tail
+//   call's offset). With GTASA_CLANG=linux (ndk-clang) it still sinks all fifteen returns into one call (444 bytes of the original's 660): the
+//   host's qsort orders pPed's uses differently after SROA (docs/symptoms/host-qsort-order-changes-phi-uses.md).
+// - CTaskComplexCarSlowBeDraggedOutAndStandUp::CreateFirstSubTask: 2 bytes short with either compiler. The original
+//   reloads pHandling and AnimGroup (and m_iTargetDoor) for the switch at line 5217 where ours reuses them, tests the
+//   door before AnimGroup == 16 at 5210, and keeps `this` in r5 (ours r6, pushing fp). Line 5201's columns
+//   (m_pMyVehicle at 14, pHandling at 50, AnimGroup at 61) fit `if (pPed->m_pMyVehicle && pPed->m_pMyVehicle->
+//   pHandling->AnimGroup == 15 ...` exactly (the 22 characters of ` && pPed->m_pMyVehicle`), and the original has no
+//   null test left. With clang.exe, that null test on 5201 alone gives the original's code up to the 5210 test
+//   (the reload after the calls, no if-converted SetRadioStation call; the null test is gone) but loads AnimGroup again
+//   at 5210 and reuses it for the switch (204 bytes); also guarding 5210 (`if (pPed->m_pMyVehicle) { 5201; 5210 }`,
+//   or one condition) gives the original's 5210 and switch reloads but keeps the null test (202 bytes).
 #include "TaskCarAccessories.h"
 #include "TaskCarUtils.h"
 #include "TaskAnims.h"
@@ -103,6 +103,36 @@ CTaskComplexGoToCarDoorAndStandStill::~CTaskComplexGoToCarDoorAndStandStill()
         delete m_RouteToDoor;
 }
 
+CTask *CTaskComplexGoToCarDoorAndStandStill::CreateNextSubTask(CPed *pPed)
+{
+    CTask *p = NULL;
+    switch (m_pSubTask->GetTaskType())
+    {
+    case CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE:
+        m_vTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
+        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
+        break;
+    case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
+    {
+        const float dz = CMaths::Abs(((CTaskSimpleGoToPoint *)m_pSubTask)->GetTarget().z - pPed->GetPosition().z);
+        if (((CTaskSimpleGoToPoint *)m_pSubTask)->WasTaskSuccessful() & (dz < 3.0f))
+            m_bAchievedTargetDoor = true;
+        break;
+    }
+    case CTaskTypes::TASK_SIMPLE_GO_TO_POINT_NEAR_CAR_DOOR_UNTIL_DOOR_NOT_IN_USE:
+        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_WAIT_FOR_DOOR_NOT_TO_BE_IN_USE, pPed);
+        break;
+    case CTaskTypes::TASK_SIMPLE_CAR_WAIT_FOR_DOOR_NOT_TO_BE_IN_USE:
+        p = CreateFirstSubTask(pPed);
+        break;
+    case CTaskTypes::TASK_SIMPLE_PAUSE:
+        if (m_bTryingToEnterInWater && (m_vTarget - pPed->GetPosition()).Magnitude2D() < 0.5f)
+            m_bAchievedTargetDoor = true;
+        break;
+    }
+    return p;
+}
+
 bool CTaskComplexGoToCarDoorAndStandStill::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
     if (m_bTryingToEnterInWater && m_pSubTask && m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_PAUSE && pEvent &&
@@ -152,83 +182,80 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::CreateFirstSubTask(CPed *pPed)
         }
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
     }
-    if (m_iTargetSeat)
+    if (m_iTargetSeat == 0)
     {
-        const int iPassengerIndex = CCarEnterExit::ComputePassengerIndexFromCarDoor(*m_pTargetVehicle, m_iTargetSeat);
-        if (m_pTargetVehicle->pPassengers[iPassengerIndex] &&
-            m_pTargetVehicle->pPassengers[iPassengerIndex]->m_nPedFlags.bDontDragMeOutCar)
-            return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
-        m_iTargetDoor = m_iTargetSeat;
-        m_vTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
-        m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
-        bool blocked = CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, m_vTarget);
-        if (blocked)
+        bool bRequirePassengerSeatNotBeingUsed = true;
+        bool bRequirePassengerDoorNotBeingUsed = true;
+        bool bRequirePassengerDoorNotBlocked = true;
+        if (CCarEnterExit::GetNearestCarPassengerDoor(
+                *pPed, *m_pTargetVehicle, m_vTarget, m_iTargetDoor, bRequirePassengerSeatNotBeingUsed,
+                bRequirePassengerDoorNotBeingUsed, bRequirePassengerDoorNotBlocked))
         {
-            ComputeRouteToDoor(*pPed);
-            return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
+            m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
+            bool blocked =
+                CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, m_vTarget);
+            if (blocked)
+            {
+                ComputeRouteToDoor(*pPed);
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
+            }
+            return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
         }
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
+        bRequirePassengerDoorNotBeingUsed = false;
+        if (CCarEnterExit::GetNearestCarPassengerDoor(
+                *pPed, *m_pTargetVehicle, m_vTarget, m_iTargetDoor, bRequirePassengerSeatNotBeingUsed,
+                bRequirePassengerDoorNotBeingUsed, bRequirePassengerDoorNotBlocked))
+        {
+            bool blocked =
+                CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, m_vTarget);
+            if (blocked)
+            {
+                ComputeRouteToDoor(*pPed);
+                return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
+            }
+            return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT_NEAR_CAR_DOOR_UNTIL_DOOR_NOT_IN_USE, pPed);
+        }
+        return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
     }
-    bool bRequirePassengerSeatNotBeingUsed = true;
-    bool bRequirePassengerDoorNotBeingUsed = true;
-    bool bRequirePassengerDoorNotBlocked = true;
-    if (CCarEnterExit::GetNearestCarPassengerDoor(*pPed, *m_pTargetVehicle, m_vTarget, m_iTargetDoor,
-                                                  bRequirePassengerSeatNotBeingUsed, bRequirePassengerDoorNotBeingUsed,
-                                                  bRequirePassengerDoorNotBlocked))
+    const int iPassengerIndex = CCarEnterExit::ComputePassengerIndexFromCarDoor(*m_pTargetVehicle, m_iTargetSeat);
+    if (m_pTargetVehicle->pPassengers[iPassengerIndex] &&
+        m_pTargetVehicle->pPassengers[iPassengerIndex]->m_nPedFlags.bDontDragMeOutCar)
+        return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+    m_iTargetDoor = m_iTargetSeat;
+    m_vTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
+    m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
+    bool blocked = CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, m_vTarget);
+    if (blocked)
     {
-        m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
-        bool blocked = CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, m_vTarget);
-        if (blocked)
-        {
-            ComputeRouteToDoor(*pPed);
-            return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
-        }
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
+        ComputeRouteToDoor(*pPed);
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
     }
-    bRequirePassengerDoorNotBeingUsed = false;
-    if (CCarEnterExit::GetNearestCarPassengerDoor(*pPed, *m_pTargetVehicle, m_vTarget, m_iTargetDoor,
-                                                  bRequirePassengerSeatNotBeingUsed, bRequirePassengerDoorNotBeingUsed,
-                                                  bRequirePassengerDoorNotBlocked))
-    {
-        bool blocked = CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(*pPed, *m_pTargetVehicle, m_vTarget);
-        if (blocked)
-        {
-            ComputeRouteToDoor(*pPed);
-            return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE, pPed);
-        }
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT_NEAR_CAR_DOOR_UNTIL_DOOR_NOT_IN_USE, pPed);
-    }
-    return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
+    return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
 }
 
-CTask *CTaskComplexGoToCarDoorAndStandStill::CreateNextSubTask(CPed *pPed)
+void CTaskComplexGoToCarDoorAndStandStill::ComputeRouteToDoor(const CPed &ped)
 {
-    CTask *p = NULL;
-    switch (m_pSubTask->GetTaskType())
-    {
-    case CTaskTypes::TASK_COMPLEX_FOLLOW_POINT_ROUTE:
-        m_vTarget = CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
-        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
-        break;
-    case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
-    {
-        const float dz = CMaths::Abs(((CTaskSimpleGoToPoint *)m_pSubTask)->GetTarget().z - pPed->GetPosition().z);
-        if (((CTaskSimpleGoToPoint *)m_pSubTask)->WasTaskSuccessful() & (dz < 3.0f))
-            m_bAchievedTargetDoor = true;
-        break;
-    }
-    case CTaskTypes::TASK_SIMPLE_GO_TO_POINT_NEAR_CAR_DOOR_UNTIL_DOOR_NOT_IN_USE:
-        p = CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_WAIT_FOR_DOOR_NOT_TO_BE_IN_USE, pPed);
-        break;
-    case CTaskTypes::TASK_SIMPLE_CAR_WAIT_FOR_DOOR_NOT_TO_BE_IN_USE:
-        p = CreateFirstSubTask(pPed);
-        break;
-    case CTaskTypes::TASK_SIMPLE_PAUSE:
-        if (m_bTryingToEnterInWater && (m_vTarget - pPed->GetPosition()).Magnitude2D() < 0.5f)
-            m_bAchievedTargetDoor = true;
-        break;
-    }
-    return p;
+    if (!m_RouteToDoor)
+        m_RouteToDoor = new CPointRoute;
+    m_RouteToDoor->Clear();
+    const int ped_side = CPedGeometryAnalyser::ComputeEntityHitSide(ped.GetPosition(), *m_pTargetVehicle);
+    const int door_side = CPedGeometryAnalyser::ComputeEntityHitSide(m_vTarget, *m_pTargetVehicle);
+    CVector normals[4];
+    float dists[4];
+    float d;
+    CVector proj_pedpos, proj_doorpos;
+    CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(ped.GetPosition().z, *m_pTargetVehicle, normals, dists);
+    proj_pedpos.FromAdd(ped.GetPosition(),
+                        normals[ped_side] * -(dists[ped_side] + DotProduct(normals[ped_side], ped.GetPosition())));
+    proj_doorpos.FromAdd(m_vTarget,
+                         normals[door_side] * -(dists[door_side] + DotProduct(normals[door_side], m_vTarget)));
+    CPointRoute tmproute;
+    CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(ped, proj_pedpos, *m_pTargetVehicle, proj_doorpos,
+                                                             tmproute, 0);
+    m_RouteToDoor->Add(proj_pedpos);
+    for (int i = 0; i < tmproute.GetSize(); i++)
+        m_RouteToDoor->Add(tmproute.Get(i));
+    m_RouteToDoor->Add(proj_doorpos);
 }
 
 CTask *CTaskComplexGoToCarDoorAndStandStill::CreateSubTask(const int iSubTaskType, CPed *pPed) const
@@ -261,31 +288,6 @@ CTask *CTaskComplexGoToCarDoorAndStandStill::CreateSubTask(const int iSubTaskTyp
         break;
     }
     return pSubTask;
-}
-
-void CTaskComplexGoToCarDoorAndStandStill::ComputeRouteToDoor(const CPed &ped)
-{
-    if (!m_RouteToDoor)
-        m_RouteToDoor = new CPointRoute;
-    m_RouteToDoor->Clear();
-    const int ped_side = CPedGeometryAnalyser::ComputeEntityHitSide(ped.GetPosition(), *m_pTargetVehicle);
-    const int door_side = CPedGeometryAnalyser::ComputeEntityHitSide(m_vTarget, *m_pTargetVehicle);
-    CVector normals[4];
-    float dists[4];
-    float d;
-    CVector proj_pedpos, proj_doorpos;
-    CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(ped.GetPosition().z, *m_pTargetVehicle, normals, dists);
-    proj_pedpos.FromAdd(ped.GetPosition(),
-                        normals[ped_side] * -(dists[ped_side] + DotProduct(normals[ped_side], ped.GetPosition())));
-    proj_doorpos.FromAdd(m_vTarget,
-                         normals[door_side] * -(dists[door_side] + DotProduct(normals[door_side], m_vTarget)));
-    CPointRoute tmproute;
-    CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(ped, proj_pedpos, *m_pTargetVehicle, proj_doorpos,
-                                                             tmproute, 0);
-    m_RouteToDoor->Add(proj_pedpos);
-    for (int i = 0; i < tmproute.GetSize(); i++)
-        m_RouteToDoor->Add(tmproute.Get(i));
-    m_RouteToDoor->Add(proj_doorpos);
 }
 
 CTask *CTaskComplexGoToCarDoorAndStandStill::ControlSubTask(CPed *pPed)

@@ -3,14 +3,13 @@
 // compare's constant sits at its operator's column, the last leaf at the condition's start; game code is
 // tab-indented): several `&&` orders that compile swapped came from them.
 // Drafted but not matching:
-// - ProcessControl (12236 bytes, the original 12244; idiff ratio 0.994; frame and spill slots now the original's):
-//   left are (a) `if (m_fGasPedal < 0.0f && m_aWheelState[1] == WS_SPINNING) m_aWheelState[1] = WS_ROLLING;` (line
-//   3016): the original's selects nest the other way (gas outer, state inner: the `and`'s operands in the other order,
-//   e.g. a later rank for the state compare; swapped operands, nested ifs and a memcpy for line 3013's copy don't give
-//   it); (b) the bump-shake block (original lines 3124-3144): the `fWheelRatioDiff > fBumpShakePad` test is on its own
-//   line 3144, 20 lines below, and is a branch where ours if-converts; (c) the m_vecOldSpeedForPlayback store order
-//   (2895: z, x, y); (d) a few commuted vmul operands (CrossProduct/operator* inlines, line 1788's ApplyMoveForce
-//   chain). The original's DWARF also lists unused locals nBumpWheel and nWheelNum (uint16, const 0), fForwardSpeed and
+// - ProcessControl (12240 bytes, the original 12244; idiff ratio 0.999): only line 3355's
+//   `fSideForce * GetMatrix().GetRight()` is left: the original's three vmuls take the matrix component first. A
+//   negation on fSideForce's path (InstCombine folds it into multiplies built in its own order) gives that order, but
+//   the original's location list has fSideForce's positive dot product in D0, as ours does; ranks can't explain it
+//   (the reloaded matrix component ranks after the two calls). The rest of the size gap is constant-pool placement
+//   (-0.08f/-0.14f sit in an earlier pool in ours). The original's DWARF also lists
+//   unused locals nBumpWheel and nWheelNum (uint16, const 0), fForwardSpeed and
 //   fMoveSpeedMag (no location), and inlines TreatAsPlayerForCollisions, GetDamageImpulseMagnitude/GetDamageEntity and
 //   CMaths::Sqrt where ours spells them out.
 // - SetupSuspensionLines: the switch's phi defaults come from case 0, not case 2 as in the original, and two spill
@@ -1557,14 +1556,14 @@ void CBike::ProcessControl()
             else if (nNoOfContactWheels == 0)
                 fSideForce =
                     m_fSteerAngle / (pHandling->fSteeringLock * PI / 180.0f) * -0.5f * 0.008f * CTimer::GetTimeStep();
-            else if (!m_nPhysicalFlags.bInfiniteMass)
-                fSideForce = DotProduct(m_vecMoveSpeed - vecOrigMoveSpeed, m_vecGroundRight);
-            else
+            else if (m_nPhysicalFlags.bInfiniteMass)
             {
                 CVector vecTempSpeed = vecOrigMoveSpeed - m_vecOldSpeedForPlayback;
                 m_vecOldSpeedForPlayback = vecOrigMoveSpeed;
                 fSideForce = DotProduct(vecTempSpeed, m_vecGroundRight);
             }
+            else
+                fSideForce = DotProduct(m_vecMoveSpeed - vecOrigMoveSpeed, m_vecGroundRight);
 
             fSideForce /= MAX(CTimer::GetTimeStep(), 0.01f) * 0.008f;
 
@@ -1603,8 +1602,8 @@ void CBike::ProcessControl()
 
         RideAnimData.m_fLeanAngle = RideAnimData.m_fDesiredLeanAngle;
 
-        m_aWheelState[0] = WheelState[0];
-        m_aWheelState[1] = WheelState[1];
+        for (i = 0; i < 2; i++)
+            m_aWheelState[i] = WheelState[i];
 
         if (m_fGasPedal < 0.0f && m_aWheelState[1] == WS_SPINNING)
             m_aWheelState[1] = WS_ROLLING;
@@ -1655,16 +1654,15 @@ void CBike::ProcessControl()
     float fVelSqr = m_vecMoveSpeed.MagnitudeSqr();
     for (i = 0; i < 4; i++)
     {
-        float fWheelRatioDiff = m_aRatioHistory[i] - m_aWheelRatios[i];
+        float fWheelRatioDiff;
+        fWheelRatioDiff = m_aRatioHistory[i] - m_aWheelRatios[i];
         if (fVelSqr > 0.04f && i == 0 && fWheelRatioDiff > 0.3f)
         {
-            if (GetStatus() == STATUS_PLAYER)
+            if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PHYSICS)
             {
                 if (fWheelRatioDiff > fBumpShakePad)
                     fBumpShakePad = fWheelRatioDiff;
             }
-            else if (fWheelRatioDiff > fBumpShakePad && GetStatus() == STATUS_PHYSICS)
-                fBumpShakePad = fWheelRatioDiff;
         }
 
         if (m_aWheelRatios[i] < 1.0f && GetStatus() == STATUS_PLAYER)
@@ -1727,7 +1725,7 @@ void CBike::ProcessControl()
 
     if ((nBikePCFlags & 2) || m_nBikeFlags.bGettingPickedUp || m_nBikeFlags.bOnSideStand)
     {
-        float fDotProd = DotProduct(m_vecAveGroundNormal, GetMatrix().GetRight());
+        float fDotProd = DotProduct(GetMatrix().GetRight(), m_vecAveGroundNormal);
         if (fDotProd > 1.0f)
             fDotProd = 1.0f;
         else if (fDotProd < -1.0f)
@@ -1767,14 +1765,12 @@ void CBike::ProcessControl()
                            vecCOM + GetMatrix().GetForward());
 
             float fSpeedMag = m_vecMoveSpeed.Magnitude();
-            static const float WHEELIE_STEER_MOVE_FORCE_MULT = 0.01f;
-            ApplyMoveForce(fSpeedMag * (m_fMass *
-                                        (pBikeHandling->fWheelieSteerMult *
-                                         (RideAnimData.m_fBarSteerAngle *
-                                          (CTimer::GetTimeStep() * (fSpeedMag * WHEELIE_STEER_MOVE_FORCE_MULT)))) *
-                                        GetMatrix().GetRight()));
+            static float WHEELIE_STEER_MOVE_FORCE_MULT = 0.01f;
+            ApplyMoveForce(WHEELIE_STEER_MOVE_FORCE_MULT * fSpeedMag * CTimer::GetTimeStep() *
+                           RideAnimData.m_fBarSteerAngle * pBikeHandling->fWheelieSteerMult * m_fMass *
+                           GetMatrix().GetRight() * fSpeedMag);
 
-            static const float WHEELIE_STEER_LEAN_ANGLE_MULT = -0.1f;
+            static float WHEELIE_STEER_LEAN_ANGLE_MULT = -0.1f;
             RideAnimData.m_fLeanAngle +=
                 CTimer::GetTimeStep() * WHEELIE_STEER_LEAN_ANGLE_MULT * RideAnimData.m_fBarSteerAngle;
         }
@@ -1792,9 +1788,9 @@ void CBike::ProcessControl()
             ApplyTurnForce(CTimer::GetTimeStep() * 0.5f * fWheelieStabiliseForce * m_fTurnMass * GetMatrix().GetUp(),
                            vecCOM + GetMatrix().GetForward());
 
-            static const float STOPPIE_RUDDER_EFFECT_MULT = -0.05f;
-            float fSideForce = DotProduct(m_vecMoveSpeed, GetMatrix().GetRight()) *
-                               (m_fTurnMass * STOPPIE_RUDDER_EFFECT_MULT * CTimer::GetTimeStep());
+            static float STOPPIE_RUDDER_EFFECT_MULT = -0.05f;
+            float fSideForce = DotProduct(m_vecMoveSpeed, GetMatrix().GetRight());
+            fSideForce *= (STOPPIE_RUDDER_EFFECT_MULT * m_fTurnMass * CTimer::GetTimeStep());
             CVector vecFlatFwd = CrossProduct(CVector(0.0f, 0.0f, 1.0f), GetMatrix().GetRight());
             vecFlatFwd.Normalise();
             ApplyTurnForce(fSideForce * GetMatrix().GetRight(), -vecFlatFwd);
