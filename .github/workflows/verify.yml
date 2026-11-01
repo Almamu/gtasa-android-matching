@@ -46,15 +46,28 @@ jobs:
 
       - uses: actions/checkout@v4  # pull_request_target checks out the trusted base branch (main)
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: pr-source
+          persist-credentials: false
+
       - name: Set up rootless Nix
         run: tools/setup-nix-portable.sh
 
       - name: Take the pull request's sources
-        run: tools/ci-pr-files.sh "$HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: nix-shell nix/ci-shell.nix --run "tools/ci-pr-files.sh '$GITHUB_WORKSPACE/pr-source' '$HEAD_SHA'"
+
+      - name: Remove the pull request checkout
+        if: always()
+        run: rm -rf pr-source
 
       # the compiler reads the pull request's files: leave it no credentials to read
       - name: Drop the checkout's credentials
-        run: git config --local --unset-all http.https://github.com/.extraheader || true
+        run: |
+          "$NP_GIT" config --local --unset-all http.https://github.com/.extraheader || true
 
       # before the original and the secrets are anywhere on the runner. The compiler and the third-party sources are
       # main's, committed under thirdparty/ (the pull request's thirdparty/ isn't taken). The header dependency files
@@ -163,14 +176,27 @@ jobs:
 
       - uses: actions/checkout@v4  # the default branch: main's .clang-format and tools/format.sh
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: pr-source
+          persist-credentials: false
+
       - name: Set up rootless Nix
         run: tools/setup-nix-portable.sh
 
       - name: Take the pull request's sources
-        run: tools/ci-pr-files.sh "$HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: nix-shell nix/format-shell.nix --run "tools/ci-pr-files.sh '$GITHUB_WORKSPACE/pr-source' '$HEAD_SHA'"
+
+      - name: Remove the pull request checkout
+        if: always()
+        run: rm -rf pr-source
 
       - name: Drop the checkout's credentials
-        run: git config --local --unset-all http.https://github.com/.extraheader || true
+        run: |
+          "$NP_GIT" config --local --unset-all http.https://github.com/.extraheader || true
 
       - name: Check the format
         run: |
