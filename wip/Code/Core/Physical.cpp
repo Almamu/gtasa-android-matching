@@ -1,8 +1,16 @@
-// Partial draft: 55/60 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 56/64 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
-// Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplySoftCollision(CPhysical*),
-// ProcessCollisionSectorList, ProcessShiftSectorList, PositionAttachedEntity.
+// Not drafted: ApplyCollision(CPhysical*) (7148 bytes), ApplySoftCollision(CPhysical*) (5496),
+// ProcessCollisionSectorList (5264; lines 4205-4884, the SimpleCar version's cases plus soft/building collisions).
 // Drafted, not matching:
+// - ProcessCollision: byte-identical except its tail call to RemoveAndAdd, a branch inside the unit whose offset
+//   matches once ApplySpeed (between the two) has the original's size.
+// - ApplySpeed (-16 bytes): pool-ball (crossing times, pockets from the 0.06 margins, cushion friction) and door
+//   (DOOR_LIMIT_ANGLE/BOUNCE_MULT statics) paths checked against the binary. Left: the original and-folds the first
+//   crossing test (`vcmpe pos, max; itt gt; vcmpegt speed, #0`) and tests the speed first in the else-if; ours tests
+//   the speed first in both (operand swaps, `else`-less ifs and GetPosition() didn't change it).
+// - PositionAttachedEntity (-52 bytes): drafted from the binary; the detach conditions (forklift 530, dumper 406,
+//   parent damage) are written with a `goto Detach` (bForceDetach is const 0 in the DWARF); unverified shape.
 // - ProcessCollisionSectorList_SimpleCar (+44 bytes): logic checked branch by branch against the binary (four
 //   HasContacted cases; friction only after a collision was applied; the first entity with collisions returns true).
 //   The outer loop is `while (count--)` over a switch (objects, then vehicles), as the pre-decrement tests show; pList
