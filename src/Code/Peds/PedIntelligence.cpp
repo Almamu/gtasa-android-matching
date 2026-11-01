@@ -1,18 +1,3 @@
-// WIP (chunk #159): every function of the unit is drafted (with the inline event classes' members), in the
-// original's function order. Left: the data order (statics are defined up front, not where the original did) and:
-// - CPedStuckChecker::TestPedStuck (4 bytes short): one tail-duplicated `movs r0, #2; b` (see its comment). IR
-//   surgery shows it is the block order: with the m_nStuck = 2 block moved after the m_nStuck == 0 test's block in
-//   the optimised IR, the function matches; no source shape found that gives that order.
-// - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.966): the first
-//   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; one phi each). With
-//   -mllvm -simplifycfg-sink-common=false the function matches, so that sink is the only difference. Swapping one
-//   DotProduct's arguments (A or C) blocks the sinking (2888 bytes, the original's size) but puts the fmul operands
-//   the other way round (0.95). The DWARF puts the third DotProduct at line 3353, eight lines after the second (3345),
-//   and has nForceStep (uint16, const 0, line 3338, declared here but unused): what sat between them is unknown.
-// - CEventScanner::ScanForEventsNow: the tail call's encoding only (layout); it passes undef arguments once
-//   ScanForVehiclePotentialCollisionEvents (which ignores them) is defined in the unit.
-// - CDecisionMaker's constructor is a weak copy (the kept one is another unit's, 358 bytes) and differs; it isn't
-//   this unit's.
 #include "PedIntelligence.h"
 #include "Ped.h"
 #include "PedAttractor.h"
@@ -65,6 +50,8 @@
 #include "../Vehicles/Bike.h"
 #include "../Clothes/clothes.h"
 
+CDecisionMakerTypes *CDecisionMakerTypes::m_pPedDecisionTypes;
+
 const int CEntityScanner::ms_iScanPeriod = 16;
 const int CAttractorScanner::ms_iScanPeriod = 1500;
 const int CAttractorScanner::ms_iScanLatency = 3000;
@@ -85,38 +72,6 @@ const int CBuildingPotentialCollisionScanner::ms_iPeriod = 500;
 const float CObjectPotentialCollisionScanner::ms_fObjectAvoidDistance = 7.5f;
 const float CObjectPotentialCollisionScanner::ms_fMinIntersectionLength = 0.5f;
 const int CObjectPotentialCollisionScanner::ms_iPeriod = 500;
-int CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod = 500;
-int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodDefinite = 3000;
-int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodMaybe = 200;
-char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {"m_empty.ped", "m_norm.ped", "m_tough.ped", "m_weak.ped",
-                                                           "m_steal.ped"};
-char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
-float CPedAcquaintanceScanner::ms_fThresholdDotProduct;
-const int32 CSexyPedScanner::ms_iScanPeriod = 500;
-const int32 CSexyPedScanner::ms_iSexyPedLatencyPeriod = 3000;
-const int32 CSexyPedScanner::ms_fSexyPedRange = 100;
-const int CNearbyFireScanner::ms_iLatencyPeriod = 100;
-const float CNearbyFireScanner::ms_fNearbyFireRange = 20.0f;
-const float CNearbyFireScanner::ms_fPotentialWalkIntoFireRange = 4.0f;
-const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.05f * 0.05f;
-const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.05f * 0.05f;
-const float CPedIntelligence::ms_fSenseRange = 15.0f;
-const float CPedIntelligence::ms_fSenseRangeOfMissionPeds = 30.0f;
-const float CPedIntelligence::ms_fSenseRangeOfGangPeds = 40.0f;
-const float CPedIntelligence::ms_fFollowNodeThresholdDistance = 30.0f;
-int CPedIntelligence::ms_iDesiredMoveState = 6;
-const int CPedIntelligence::ms_iStaticCounterStuckCount = 30;
-const uint32 CPedIntelligence::ms_iNumCollisionFramesTolerance = 4;
-const float CPedIntelligence::ms_iStaticCountColPosToleranceSqr = 0.0625f;
-const uint32 CInterestingEvents::ms_iScanFrequency = 500;
-
-float LIGHT_AI_LEVEL_MAX = 0.3f;
-float LIGHT_AI_SCALE_RANGE = 30.0f;
-float LIGHT_AI_SCALE_RANGE2 = 50.0f;
-float LIGHT_AI_SCALE_MIN = 0.5f;
-float LIGHT_AI_SCALE_MIN_SEEN = 2.0f;
-float LIGHT_AI_SCALE_THRESHOLD_DIST = 1.0f;
-float STEALTH_KILL_RANGE = 2.5f;
 
 CPedStuckChecker::CPedStuckChecker()
 {
@@ -124,20 +79,14 @@ CPedStuckChecker::CPedStuckChecker()
     m_nStuck = 0;
 }
 
-// NONMATCHING (4 bytes short): the original tail-duplicates the `m_nStuck = 2` block (movs r0, #2; b) into
-// SetOrientation's matrix path; ours keeps one copy. Branch folding gives the merged `strh` tail to the block that
-// falls through to the m_nStuck == 0 test (PredBB), here the m_nStuck = 2 block, which then falls through and isn't
-// tail-duplicated (the post-RA tail duplicator skips blocks that fall through, MBP skips single-successor ones). Moving
-// that block after the test's block in the optimised IR (IR surgery) matches the whole function; no source shape found
-// that gives that order. Two more clues: the original's `movs r0, #1` (m_nStuck = 1) and the test's `ldrh` have no
-// location (line 0), ours have lines. Line 117's columns (8, 12, 14, 31, 33) give the negated frame test with the
-// 3 first; line 138 (the merged 32-bit store's, m_nStuckCounter's) after SetIsStanding at 136 puts m_nStuck = 0
-// first; the columns put nPlaceOnGround in the else-if body (no inner block). The fZ1/fZ2 selects match: the z is
-// read through CColPoint::GetPosition() (line 160's `.z` is at column 31 either way), a call the pre-inline
-// SimplifyCFG can't speculate, so the diamond survives until the else block has two predecessors (then only one
-// instruction may be speculated, and GEP + load are two) and is if-converted late to ite eq / vldreq / vldrne. Line
-// 217 (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92) and line 87's nSolution
-// (unused, no location) aren't recovered beyond the declaration.
+// Line 117's columns (8, 12, 14, 31, 33) give the negated frame test with the 3 first; line 138 (the merged 32-bit
+// store's, m_nStuckCounter's) after SetIsStanding at 136 puts m_nStuck = 0 first; the columns put nPlaceOnGround in the
+// else-if body (no inner block). The location lists give nSolution, fZ2 and fZ1 their initial 0s and the frame block's
+// fZ1 = 1.0f / fZ2 = z - fZ1 (a const 1.0 entry from that block's start, fZ2 in s0 across ProcessVerticalLine). The
+// fZ1/fZ2 selects match: the z is read through CColPoint::GetPosition() (line 160's `.z` is at column 31 either way),
+// a call the pre-inline SimplifyCFG can't speculate, so the diamond survives until the else block has two predecessors
+// (then only one instruction may be speculated, and GEP + load are two) and is if-converted late to ite eq / vldreq /
+// vldrne. Line 217 (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92) isn't recovered.
 bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 {
     if (!pPed->GetUsesCollision() || pPed->m_pAttachToEntity || pPed->GetPedState() == PED_DIE ||
@@ -148,7 +97,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
         return false;
     }
 
-    int32 nSolution;
+    int32 nSolution = 0;
 
     if (pPed->GetIsStanding() || pPed->m_nPedFlags.bWasStanding ||
         !((pPed->GetDamageEntity() && pPed->GetDamageImpulseMagnitude() > 0.0f) ||
@@ -163,7 +112,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 
     {
         CColPoint cCol1, cCol2;
-        float fZ2, fZ1;
+        float fZ2 = 0.0f, fZ1 = 0.0f;
         CVector vecMoveDelta;
         CVector vecCheckDelta;
         CEntity *pEntity = NULL;
@@ -189,10 +138,12 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
         {
             if (!((3 + pPed->RandomSeed + CTimer::m_FrameCounter) & 7))
             {
+                fZ1 = 1.0f;
                 vecCheckDelta = pPed->GetPosition();
-                vecCheckDelta.z += 1.0f;
-                if (CWorld::ProcessVerticalLine(vecCheckDelta, pPed->GetPosition().z - 1.0f, cCol1, pEntity, true, true,
-                                                false, true, false, false, NULL) == true)
+                vecCheckDelta.z += fZ1;
+                fZ2 = pPed->GetPosition().z - fZ1;
+                if (CWorld::ProcessVerticalLine(vecCheckDelta, fZ2, cCol1, pEntity, true, true, false, true, false,
+                                                false, NULL) == true)
                 {
                     if ((pPed->m_nPedFlags.bHeadStuckInCollision &&
                          cCol1.m_vecPosition.z + 1.0f >= pPed->GetPosition().z) ||
@@ -215,7 +166,11 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                 }
             }
             else
-                m_nStuck = 1;
+                // FAKEMATCH: the original's `else m_nStuck = 1;` (cleanup #1127). With it the m_nStuck = 2 block is the
+                // layout predecessor of the m_nStuck == 0 test, gets the merged strh tail and falls through, so it isn't
+                // tail-duplicated into SetOrientation's matrix path as in the original (4 bytes short). The goto puts
+                // this store's block after it, which is all IR surgery needed to match.
+                goto stuck1;
         }
         else if (pPed->m_nNoOfCollisionRecords == 1 && pPed->m_aCollisionRecordPtrs[0] &&
                  pPed->m_aCollisionRecordPtrs[0]->GetIsTypeBuilding() &&
@@ -279,6 +234,11 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
             }
 
             m_nStuck = 2;
+        }
+        if (0)
+        {
+        stuck1:
+            m_nStuck = 1;
         }
     }
 
@@ -1026,6 +986,17 @@ void CObjectPotentialCollisionScanner::ScanForObjectPotentialCollisionEvents(con
     }
 }
 
+int CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod = 500;
+int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodDefinite = 3000;
+int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodMaybe = 200;
+float CPedAcquaintanceScanner::ms_fThresholdDotProduct;
+const int32 CSexyPedScanner::ms_iScanPeriod = 500;
+const int32 CSexyPedScanner::ms_iSexyPedLatencyPeriod = 3000;
+const int32 CSexyPedScanner::ms_fSexyPedRange = 100;
+const int CNearbyFireScanner::ms_iLatencyPeriod = 100;
+const float CNearbyFireScanner::ms_fNearbyFireRange = 20.0f;
+const float CNearbyFireScanner::ms_fPotentialWalkIntoFireRange = 4.0f;
+
 void CPedAcquaintanceScanner::ScanForPedAcquaintanceEvents(CPed &ped, CEntity **ppNearbyPeds, const int iMaxNumPeds)
 {
     if (!m_timer.IsSet())
@@ -1683,6 +1654,13 @@ void CDecisionSimple::MakeDecision(const int iTaskTypeToSeek, int16 &iTaskType, 
     }
 }
 
+bool CDecisionMakerTypes::m_bIsActive[20];
+UInt16 CDecisionMakerTypes::ScriptReferenceIndex[20];
+uint8 CDecisionMakerTypes::m_types[20];
+char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {"m_empty.ped", "m_norm.ped", "m_tough.ped", "m_weak.ped",
+                                                           "m_steal.ped"};
+char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
+
 void CDecisionMakerTypes::LoadEventIndices()
 {
     LoadEventIndices(m_eventIndices, "PedEvent.txt");
@@ -2104,6 +2082,9 @@ void CMentalState::Process(const CPed &ped)
 // the function matches byte for byte, so that sink is the only difference. Comparing in each branch instead (three
 // KillPedWithCar calls, tail-merged) gets 0.996 but contradicts the line table (one compare at 3360, the clamp
 // at 3306 sunk to a single call).
+const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.05f * 0.05f;
+const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.05f * 0.05f;
+
 void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEventGroup)
 {
     if (ped.GetDamageEntity() && ped.GetDamageImpulseMagnitude() != 0.0f)
@@ -2161,7 +2142,15 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                         else if (theta2 > 0.0f)
                             fHitSpeed = DotProduct(-1.0f * pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
                         else
+                        {
                             fHitSpeed = DotProduct(pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
+                            // FAKEMATCH (cleanup #1126): stops the first SimplifyCFG after inlining from sinking
+                            // the three DotProducts' z term into the join (the function matches with
+                            // -simplifycfg-sink-common=false); the following InstCombine makes the -1 arm end in an
+                            // fsub, so nothing sinks later. The DWARF puts this DotProduct at line 3353, eight lines
+                            // after the second, with no code between: what stopped the sink is unknown.
+                            __builtin_assume(fHitSpeed < FLT_MAX);
+                        }
 
                         if (fHitSpeed > 0.1f)
                             ped.KillPedWithCar(pVehicle, fImpMag, false);
@@ -2359,6 +2348,9 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
     }
     m_bAlreadyHitByCar = false;
 }
+
+uint32 CEventScanner::m_sDeadPedWalkingTimer;
+
 CEventScanner::CEventScanner()
     : m_acquaintanceScanner(true, false, false)
 {
@@ -2490,6 +2482,19 @@ void CEventScanner::Clear()
 {
     m_attractorScanner.Clear();
 }
+
+const float CPedIntelligence::ms_fSenseRange = 15.0f;
+const float CPedIntelligence::ms_fSenseRangeOfMissionPeds = 30.0f;
+const float CPedIntelligence::ms_fSenseRangeOfGangPeds = 40.0f;
+const float CPedIntelligence::ms_fFollowNodeThresholdDistance = 30.0f;
+int CPedIntelligence::ms_iDesiredMoveState = 6;
+const int CPedIntelligence::ms_iStaticCounterStuckCount = 30;
+float LIGHT_AI_LEVEL_MAX = 0.3f;
+float LIGHT_AI_SCALE_RANGE = 30.0f;
+float LIGHT_AI_SCALE_RANGE2 = 50.0f;
+float LIGHT_AI_SCALE_MIN = 0.5f;
+float LIGHT_AI_SCALE_MIN_SEEN = 2.0f;
+float LIGHT_AI_SCALE_THRESHOLD_DIST = 1.0f;
 
 CPedIntelligence::CPedIntelligence(CPed *pPed)
     : m_pPed(pPed),
@@ -3145,6 +3150,9 @@ bool CPedIntelligence::AreFriends(const CPed &ped1, const CPed &ped2)
     return ped1.GetPedIntelligence()->IsFriendlyWith(ped2) || ped2.GetPedIntelligence()->IsFriendlyWith(ped1);
 }
 
+const uint32 CPedIntelligence::ms_iNumCollisionFramesTolerance = 4;
+const float CPedIntelligence::ms_iStaticCountColPosToleranceSqr = 0.0625f;
+
 void CPedIntelligence::ProcessStaticCounter()
 {
     CTask *pTaskSimplest = GetTaskActiveSimplest();
@@ -3235,6 +3243,8 @@ void CPedIntelligence::FlushIntelligence()
     m_pedScanner.Clear();
     m_eventScanner.Clear();
 }
+
+float STEALTH_KILL_RANGE = 2.5f;
 
 bool CPedIntelligence::TestForStealthKill(CPed *pTargetPed, bool bAboutToDoKill)
 {
@@ -3590,6 +3600,8 @@ CInterestingEvents::~CInterestingEvents()
         }
     }
 }
+
+const uint32 CInterestingEvents::ms_iScanFrequency = 500;
 
 void CInterestingEvents::ScanForNearbyEntities()
 {
