@@ -1,4 +1,4 @@
-// Work in progress: 34 of the unit's 37 functions match (35 with CPedStats::Initialise, see below), plus the static
+// Work in progress: 35 of the unit's 37 functions match (36 with CPedStats::Initialise, see below), plus the static
 // initializer (specialfx.h's COLMISSION colours) and the CDecisionMakerTypes constructor it emits. Left:
 // - CTaskSimpleFight::LoadMeleeData: 1420 bytes against 1436. The source now follows the line table's columns
 //   (`*pLine`, strcmp(aTempName, name), START_COMBO/START_LEVELS inside an else block at depth 3, GetHitSound
@@ -6,23 +6,23 @@
 //   across the loop (ours rematerialises it as sp+0x50), so it spills nCurrentLine + 1 across the switch
 //   ([sp, #0x20], 8 more bytes of frame) where ours keeps it in r8 and hoists the "END_MELEE_DATA" address.
 //   Unconfirmed what makes the original keep the pointer; lines 5188-5198 (between the levels sscanf and the
-//   m_aHitOffset copy) carry no code.
-// - CTimeCycle::Initialise: the original's size; the original's literal pool has m_vBlueGrade's, m_vGreenGrade's and
-//   m_vRedGrade's GOT entries in that order where ours has them the other way round, which swaps two spill slots in
-//   the colour-grade loop. The sscanf's arguments are one per line (3750-3761, red, green, blue) and the w
-//   adjustments match the columns, so the statements are as the original's; reversing the *= statements or
-//   writing the w adjustment as an if made it worse. What decides it (debug-compiler traces, 2026-11-01): the
-//   inner IV's use-list order after GVN (`%indvars.iv`, the widened Weathers): LSR builds its fixups from it, so it
-//   expands the per-colour `uglygep`s blue first, isel then numbers the GOT loads red, green, blue and the spill
-//   slots follow. Reordering that use list in the optimised IR (a `uselistorder` with the three colour groups
-//   reversed, codegen only) gives the original's bytes exactly. Also unexplained: LSR's new IV increment
-//   (`add r8, #0x170`) takes the latch compare's location, column 37 (`<`) in ours, but 3745:17 in the original,
-//   whose `for` is at column 3 (`for (Weathers = 0; Weathers < 8; ...)` would put `<` at 31, `=` at 17), while the
-//   TIMECYC loop's inner header (3654, `++` at 44) is exactly that text. So the colour loop's inner header (or how
-//   its exit compare is written) probably differs; `++Weathers`, `!= 8` and `<= 7` didn't change the code.
+//   m_aHitOffset copy) carry no code. What was ruled out (debug-compiler traces and IR surgery, 2026-11-01):
+//   - the IR's shape of &vecHitLevel.x: ours is a zero GEP that CodeGenPrepare turns into a bitcast and sinks into
+//     the sscanf block; making it a cross-block value (codegen only) changes nothing, MachineLICM hoists the frame
+//     address anyway and greedy rematerialises it (its spill weight, 1.5e-4, loses to the hoisted END_COMBO and
+//     END_MELEE_DATA addresses, 1.8e-4 and 3.3e-4);
+//   - block order: the original tests '#' first and falls through to the LoadLine latch, which in switch lowering
+//     means the latch (while.cond.backedge) follows the test block at isel; ours is placed after the END_COMBO block
+//     (LoopSimplify puts the unique backedge block after the header's last predecessor in use-list order, and ours
+//     makes the '#'/'\0' switch at the second SimplifyCFG, newer than the other backedges). Moving it there, or
+//     keeping the `||` as two branches, gives the original's size and layout up to the loop body but not its
+//     registers. So the remaining difference is in what greedy sees (weights, sizes), not yet traced to a source
+//     shape.
 // - CPedStats::Initialise matches (its loop counter is the DWARF's uint16) but its tail call to
 //   LoadDefaultDecisionMaker is resolved inside this object, so it differs by LoadMeleeData's 16 bytes until that
 //   one matches.
+// Style seen in the columns (no code impact): `if(` without a space; the case-1 loop header is 5 columns shorter than
+// ours (probably `for(int32 i=0; i<...; i++)`, unconfirmed).
 #include "Game.h"
 #include "Camera.h"
 #include "fileMgr.h"
@@ -1684,28 +1684,31 @@ void CTimeCycle::Initialise(bool bPalFile)
 
     fid = CFileMgr::OpenFile("data/colorcycle.dat", "rb");
 
-    for (i = 0; i < 23; i++)
+    // the counters swap roles here: Weathers (Int16) counts the hours and i (int) the weathers. The inner loop's exit
+    // compare is at 3745:17, `<` of `for (i = 0; i < 8; i++)`, and with Weathers as the outer counter the inner IV's
+    // use list (which LSR expands the colour addresses from) comes out as the original's
+    for (Weathers = 0; Weathers < 23; Weathers++)
     {
-        for (Weathers = 0; Weathers < 8; Weathers++)
+        for (i = 0; i < 8; i++)
         {
             pLine = CFileLoader::LoadLine(fid);
 
-            sscanf(pLine, "%f %f %f %f %f %f %f %f %f %f %f %f", &m_vRedGrade[Weathers][i].x,
-                   &m_vRedGrade[Weathers][i].y, &m_vRedGrade[Weathers][i].z, &m_vRedGrade[Weathers][i].w,
-                   &m_vGreenGrade[Weathers][i].x, &m_vGreenGrade[Weathers][i].y, &m_vGreenGrade[Weathers][i].z,
-                   &m_vGreenGrade[Weathers][i].w, &m_vBlueGrade[Weathers][i].x, &m_vBlueGrade[Weathers][i].y,
-                   &m_vBlueGrade[Weathers][i].z, &m_vBlueGrade[Weathers][i].w);
+            sscanf(pLine, "%f %f %f %f %f %f %f %f %f %f %f %f", &m_vRedGrade[i][Weathers].x,
+                   &m_vRedGrade[i][Weathers].y, &m_vRedGrade[i][Weathers].z, &m_vRedGrade[i][Weathers].w,
+                   &m_vGreenGrade[i][Weathers].x, &m_vGreenGrade[i][Weathers].y, &m_vGreenGrade[i][Weathers].z,
+                   &m_vGreenGrade[i][Weathers].w, &m_vBlueGrade[i][Weathers].x, &m_vBlueGrade[i][Weathers].y,
+                   &m_vBlueGrade[i][Weathers].z, &m_vBlueGrade[i][Weathers].w);
 
-            float redAmt = m_vRedGrade[Weathers][i].x + m_vRedGrade[Weathers][i].y + m_vRedGrade[Weathers][i].z;
-            m_vRedGrade[Weathers][i].w -= redAmt > 1.7f ? (redAmt - 1.7f) * 0.13f : 0.0f;
-            float greenAmt = m_vGreenGrade[Weathers][i].x + m_vGreenGrade[Weathers][i].y + m_vGreenGrade[Weathers][i].z;
-            m_vGreenGrade[Weathers][i].w -= greenAmt > 1.7f ? (greenAmt - 1.7f) * 0.13f : 0.0f;
-            float blueAmt = m_vBlueGrade[Weathers][i].x + m_vBlueGrade[Weathers][i].y + m_vBlueGrade[Weathers][i].z;
-            m_vBlueGrade[Weathers][i].w -= blueAmt > 1.7f ? (blueAmt - 1.7f) * 0.13f : 0.0f;
+            float redAmt = m_vRedGrade[i][Weathers].x + m_vRedGrade[i][Weathers].y + m_vRedGrade[i][Weathers].z;
+            m_vRedGrade[i][Weathers].w -= redAmt > 1.7f ? (redAmt - 1.7f) * 0.13f : 0.0f;
+            float greenAmt = m_vGreenGrade[i][Weathers].x + m_vGreenGrade[i][Weathers].y + m_vGreenGrade[i][Weathers].z;
+            m_vGreenGrade[i][Weathers].w -= greenAmt > 1.7f ? (greenAmt - 1.7f) * 0.13f : 0.0f;
+            float blueAmt = m_vBlueGrade[i][Weathers].x + m_vBlueGrade[i][Weathers].y + m_vBlueGrade[i][Weathers].z;
+            m_vBlueGrade[i][Weathers].w -= blueAmt > 1.7f ? (blueAmt - 1.7f) * 0.13f : 0.0f;
 
-            m_vRedGrade[Weathers][i] *= 0.67f;
-            m_vGreenGrade[Weathers][i] *= 0.67f;
-            m_vBlueGrade[Weathers][i] *= 0.67f;
+            m_vRedGrade[i][Weathers] *= 0.67f;
+            m_vGreenGrade[i][Weathers] *= 0.67f;
+            m_vBlueGrade[i][Weathers] *= 0.67f;
         }
     }
 
