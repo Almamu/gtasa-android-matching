@@ -5,34 +5,26 @@
 //   Fog and DarknessFilter (need Render's size), NightVision (also SpeedFX's), CCTV and
 //   UnderWaterRipple (also InfraredVision's), InfraredVision (its tail call to SetFilterMainColour)
 //   and SpeedFX (its tail call to ImmediateModeRenderStatesReStore).
-// - Render: 3608 bytes against 3656 (idiff 0.920). The prologue, the colour clamps, the heat-haze chain (2917-2944)
-//   and the water block (2959-3026, rebuilt from its line table and DWARF locals) are the original's code. Left:
-//   1. Lines 2711-2716 (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values (the
-//      same registers as the clamps' stores), after the clamps (2689-2696) and a gap with no code. Both groups are at
-//      two tabs (2688's columns are too). Debug traces (2026-10-31 journal) show why every spelling tried dies: a
-//      right-hand side that InstCombine reduces to the field's own load is a no-op store (`X = load P; store X -> P`
-//      within 6 instructions) before GVN ever forwards the clamped value; a form InstCombine can't reduce (e.g.
-//      `(UInt8)MIN((float)col.red, 255.0f)`) is forwarded by GVN, and then the clamps' stores of col.red..col2.green
-//      survive (DSE is block-local and the clamps are still branches at DSE time) but col2.blue's is deleted (same
-//      block as 2716's) and the vmin code stays. So the original's right-hand sides only became the clamped value
-//      after GVN and their code went away after DSE (ADCE, the last SimplifyCFG/InstCombine), with a block boundary
-//      or a read between 2696 and 2716 at DSE time. Tried (no extra stores, all 3608 bytes): self-assignment,
-//      `* prefsMultiplier`, `*= ...`, int/float MIN, MAX, MAX(MIN()), MIN(MAX()), PE_CLAMP again (int and float),
-//      peid() forms, the union's col[] array either side, a RwRGBA& cast; float MIN/MAX(MIN()) forms leave code.
-//   2. SpeedFX (2767-2830): the fFwdSpeed path falls into the else's `vmov r0, s0; blx SpeedFX` (2830), the
-//      FindPlayerSpeed().Magnitude() block (2819-2823) is cold at the end, sharing only the blx (line 0: merged).
-//      The vmov keeps 2830:4, so it was never merged with code of another line: the fFwdSpeed path runs the 2830
-//      statement's own code (the same IR block or a clone), not a SpeedFX call of its own (that would merge to line
-//      0, as ours does); how the source routes it there is open. SimplifyCFG here never sinks void calls (canSinkInstructions wants one use), so the sharing is
-//      all machine-level. Ours shares one blx between the three paths and the vmov between Magnitude and else (~-22
-//      bytes). The fFwdSpeed clamp is now the DWARF's shape (fFwdSpeed's location list has the const 1.0f of an
-//      `if (fFwdSpeed > 1.0f) fFwdSpeed = 1.0f;`, SpeedFXManualSpeedForThisFrame clamps at 0 in PostEffects.h, no
-//      CMaths inlines); same bytes. Source variants tried (cutscene test inside or outside `if (pVehicle)`, `&&`
-//      order either way, separate if, braces, `bUseSpeedFX && pVehicle`, the range test as ==3||..||==6) give the
-//      same bytes.
+// - Render: 3632 bytes against 3656 (idiff 0.996): everything but the six re-stores below is the original's code
+//   (the SpeedFX block and its tail were fixed 2026-11-01, see that day's journal). Left: lines 2711-2716
+//   (MobileRender: 3222-3227) store col.red ... col2.blue again with the clamped values (the same registers as the
+//   clamps' stores), after the clamps (2689-2696) and a gap with no code. Both groups are at two tabs (2688's columns
+//   are too). Why every spelling tried dies (debug traces, 2026-10-31 journal): a right-hand side that InstCombine
+//   reduces to the field's own load is a no-op store (`X = load P; store X -> P` within 6 instructions) before GVN
+//   ever forwards the clamped value; a form InstCombine can't reduce is forwarded by GVN, but col2.blue's clamp store
+//   then dies in DSE (same block as 2716's) unless the right-hand side is still a branch at DSE time, and its code
+//   stays. So the original's right-hand sides only became the clamped value after GVN and their code went away after
+//   DSE (ADCE, the last SimplifyCFG/InstCombine). Nearest so far: `col.red = (UInt8)PE_CLAMP((float)col.red, 0.0f,
+//   255.0f);` keeps all twelve stores (its `> 0` half is a branch until GVN: the arm's load, uitofp and the MIN
+//   select cost more than SimplifyCFG's 2), but leaves `vcvt; vmin` per channel: the MIN is a min/max idiom by then,
+//   and InstCombine doesn't fold an fcmp that feeds such a select (visitFCmpInst), so `uitofp(x) < 255.0f` never
+//   becomes `x != 255`. With `prefsMultiplier *` inside, the MIN folds before GVN and the whole re-store dies with
+//   it. Also tried (no extra stores, or code left): self-assignment, `* prefsMultiplier`, `*= ...`, int/float MIN,
+//   MAX, MAX(MIN()), MIN(MAX()) (macros and CMaths), PE_CLAMP (int and float), `x += -0.0f`, ternaries on a flag or
+//   on the field itself, the union's col[] array either side, a RwRGBA& cast.
 //   The DWARF has prefsMultiplier as const 1.0f for the whole function, and line 2688 reads
 //   `multiplier = m_colour1Multiplier * extraMultiplier` by its columns.
-// - MobileRender: 3268 against 3292 (idiff 0.947); the same clamps and re-stores. Its colour-normalise, camera-flash
+// - MobileRender: 3268 against 3292 (idiff 0.985); the same clamps and re-stores. Its colour-normalise, camera-flash
 //   and pause blocks now follow the line table's columns and the DWARF (no `flash` local: `red.w += MIN(camFlash,
 //   1.0f)` per channel after an if-clamp at 0; `red.x *= (colNorm.x + 1.5f) * 0.4f`; RQMin for pauseAmt; pauseAmt
 //   declared before the brightness block); same bytes. Also left: red/green/blue's stack slots (0x1c/0x3c) swapped.
@@ -676,8 +668,10 @@ void CPostEffects::Render()
                             if (fFwdSpeed > 1.0f)
                                 fFwdSpeed = 1.0f;
                             SpeedFXManualSpeedForThisFrame(fFwdSpeed);
-                            SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
-                            bUseSpeedFX = false;
+                            // The original's code for this path falls into the else's statement: its
+                            // `vmov r0, s0` keeps that statement's line (2830:4), and the cutscene test
+                            // (2819-2821) is skipped without a flag.
+                            goto manualSpeed;
                         }
                     }
                 }
@@ -690,12 +684,19 @@ void CPostEffects::Render()
                 SpeedFX(FindPlayerSpeed(-1).Magnitude());
         }
         else
+        {
+        manualSpeed:
             SpeedFX(m_fSpeedFXManualSpeedCurrentFrame);
+        }
     }
 
-    m_bSpeedFXUserFlagCurrentFrame = true;
     m_fSpeedFXManualSpeedCurrentFrame = 0.0f;
-    m_bInCutscene = CCutsceneMgr::IsCutsceneRunning() | CCutsceneMgr::IsCutsceneProcessing();
+    m_bSpeedFXUserFlagCurrentFrame = true;
+    // `||` (2840:40): the branch on ms_running lets JumpThreading build a phi of it with the cutscene test's load
+    // (2819), as the original does; the store has no row of its own (speculated), so it isn't `= A || B`.
+    m_bInCutscene = false;
+    if (CCutsceneMgr::IsCutsceneRunning() || CCutsceneMgr::IsCutsceneProcessing())
+        m_bInCutscene = true;
 
     if (m_bNightVision)
     {
@@ -948,7 +949,7 @@ void CPostEffects::MobileRender()
     }
 
     m_bInCutscene = false;
-    if (CCutsceneMgr::IsCutsceneRunning() | CCutsceneMgr::IsCutsceneProcessing())
+    if (CCutsceneMgr::IsCutsceneRunning() || CCutsceneMgr::IsCutsceneProcessing())
         m_bInCutscene = true;
     else
     {
