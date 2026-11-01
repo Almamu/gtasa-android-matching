@@ -1,36 +1,38 @@
-// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5432 bytes, the original
-// 5468 (tools/idiff.py ratio 0.798; with registers ignored the instruction sequences agree 0.916, 0.908 before). The
-// draft now follows the DWARF and the line table where they say something (2026-10-31): case 3 also sets
-// bPickUpObjects5..7 (the original's DWARF has location lists, not const 0, for them, identical to bPickUpObjects4's
-// and bPickUpRCTiger's, and const 0 for bPickUpObjects1/2: ours now gives exactly that pattern); the static locals
-// RelHookWeightHook/RelHookWeightCar (lines 653-654) in `Min(0.5f, RelHookWeightHook + LoadMass * RelHookWeightCar)`
-// (one Min at line 663, the + at column 57 and the * at 68) with LoadMass = 750 for model 428; the clamp as Max then
-// Min (lines 649/650); the vehicle code computes RoofCoors (837:21 is a nine-letter name's `=`, 837:45 the `*`); the
-// three pool loops as nested positive ifs (`pVehicle &&` at 829:20, `pObject &&` at 912:19, the found code eleven
-// tabs deep); `else { if (m_WinchDisabled) ... else { ... } }` (768:9, 770:21). Only case 3's flags change the code.
-// What differs is register allocation and block placement in the pickup code:
-// - the original keeps &m_pWinchCarriedObject in r8, spills it to sp+0x74 at the pickup switch and reloads
-//   m_pWinchCarriedObject for the ped test and case 7's objects test; ours keeps the value loaded for line 738's
-//   test (GVN forwards it once jump threading has sent case 2 straight to the ped test). Putting the two reloads
-//   back in our final IR changes nothing else, so they are a symptom, not the cause;
-// - the original hoists the vehicle loop's constants (0xfffff5fa in ip from the switch on, 0xfffffe9c, ~0x172) and
-//   places the vehicle pickup block right after the vehicle loop; ours rematerialises them and puts that block at
-//   the end. No single branch's weights (every conditional branch of the IR, 1:2000 both ways) bring it closer.
-// Not closer (2026-10-31): case 3's assignments in other orders, the objects if in a bare block or the ped if's else,
-// -mllvm -jump-threading-threshold=0..4 on this draft (2 gave 0.877 on the earlier one).
-// Wip sweep 1: the winch clamp as an if (no closer: the original uses vmin, so Min is right).
-// Sweep 2: the RopeType 1..7 test around the controls and pickup code (line 556, the original's early range check),
-// while (i--) pool loops, the -= of RopeBaseSpeed before Diff, DampingFactor's initialiser, the unused DWARF locals,
-// bCheckController and the Orientation countdown, all from the line table and the DWARF (0.736 -> 0.848). No closer:
-// the vehicle and object loops as one if instead of continues, i = 0 instead of break, the ped test's operand order,
-// case 5 dropped or a default added to the pickup switch.
-// 2026-10-31 (deep44, tools/dwcmp.py): line 545 is `MAX(...)`, the macro (545:23 is one column for the add and the
-// vmax, and the DWARF has no inlined CMaths::Max there), and line 702 multiplies `RelHookWeight * SpeedChange` (the
-// DWARF's inlined operator*(float, const CVector &)). Both change only the debug info; the bytes stay the same. The
-// calls and globals come in the same order as the original's apart from the vehicle pickup block's position, and the
-// float constants are the same. Still different: bPickUpRCTiger and bPickUpPeds sit in two stack slots (one strd to
-// sp+0x78) in the original, where ours keeps one in ip; the original hoists 0xfffff5fa into ip before the switch's
-// jump table.
+// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5464 bytes, the original
+// 5468 (5432 before 2026-11-01; tools/idiff.py ratio 0.715 only because registers moved; with registers and
+// immediates ignored the instruction sequences agree 0.867, 0.857 before).
+// 2026-11-01 (deep159): the hook-follows-the-carried-object block (`if (m_pWinchCarriedObject) { hook matrix, speed,
+// position }`, lines 725-729) sits inside `if (pWeightPhys)`, after the UpdateWeightInRope block: 725:9 is an `if (`
+// condition four tabs deep, one deeper than 676:8 (`if (pWeightPhys)`) and 738:8, and the original's null-pWeightPhys
+// path branches straight to line 738's load (0x412e9a beq.w 0x413236). Ours had it at the outer level, so that path
+// re-tested m_pWinchCarriedObject and GVN turned line 738's load into a phi. Line 981 negates (`GetUp() = -Temp`): the
+// DWARF's inlined operator-(CVector) is at 981 and Temp (979) is a plain copy of GetRight(); same bytes.
+// What still differs is register allocation in the pickup code:
+// - the original reloads m_pWinchCarriedObject (through &m_pWinchCarriedObject spilled to sp+0x74) for case 2's ped
+//   test and case 7's objects test; ours still uses line 738's value, because the first JumpThreading threads case 2
+//   through `if (bPickUpCars)` to the ped test before GVN, which then forwards the load. The original's reloads mean
+//   the merge block after the switch wasn't threaded before GVN there (JumpThreading refuses a loop header or a block
+//   of more than 6 instructions), so with the vehicle code's three exits the load had several unavailable
+//   predecessors and no PRE. Forcing the reloads (a volatile read, experiment only) gives 5476 bytes and 0.871
+//   register-blind: the reloads are real but not the whole story. What source shape stops that threading is open;
+//   not it: `default: break;`, no `case 5`, `bPickUpCars == true`, `m_pWinchCarriedObject == NULL`, the vehicle type
+//   tests reordered as `CAR || (BIKE && !pDriver) || MONSTERTRUCK` (which the columns 71/137/146 of line 829 fit:
+//   `pDriver` at 137, the `||` after its `)` at 146; same code, the three type tests become one switch either way);
+// - the original keeps the vehicle loop's flags (bPickUpRCTiger, bPickUpObjects1/3) on the stack across the vehicle
+//   loop and holds -2566 (0xfffff5fa, ConstantHoisting's base, materialised in the switch block in both) in r12 from
+//   the switch through the ped loop and the vehicle loop, the model-info table in lr and ~0x172 in r2; ours keeps two
+//   flags in ip/lr (greedy's region split finds R12/LR free in the loop: costs 0.0615 against 0.087 for R3, a tie
+//   between R12 and LR) and rematerialises the rest. The vehicle pickup block's placement follows from that (the
+//   original's loop exit needs restores, so the pickup block is laid out after it).
+// Earlier notes (2026-10-31): case 3 also sets bPickUpObjects5..7 (location lists like bPickUpObjects4's, const 0 for
+// bPickUpObjects1/2); the static locals RelHookWeightHook/RelHookWeightCar (lines 653-654) in
+// `Min(0.5f, RelHookWeightHook + LoadMass * RelHookWeightCar)` with LoadMass = 750 for model 428; the clamp as Max then
+// Min (lines 649/650); the vehicle code computes RoofCoors (837:21, 837:45); the three pool loops as nested positive
+// ifs (`pVehicle &&` at 829:20, `pObject &&` at 912:19); `else { if (m_WinchDisabled) ... else { ... } }` (768:9,
+// 770:21); line 545 is the `MAX` macro and line 702 `RelHookWeight * SpeedChange` (debug info only). Not closer:
+// case 3's assignments in other orders, the objects if in a bare block or the ped if's else,
+// -jump-threading-threshold=0..4, `!prof` weights 1:2000 on any single branch, the winch clamp as an if, the vehicle
+// and object loops as one if instead of continues, i = 0 instead of break, the ped test's operand order.
 #include "ropes.h"
 #include "Camera.h"
 #include "General.h"
@@ -536,14 +538,14 @@ void CRope::Update()
                     else
                         pWeightPhys->GetMatrix().ForceUpVector(-Diff);
                 }
-            }
-
-            if (m_pWinchCarriedObject)
-            {
-                m_pWinchHookObject->GetMatrix() = m_pWinchCarriedObject->GetMatrix();
-                m_pWinchHookObject->SetMoveSpeed(m_pWinchCarriedObject->GetMoveSpeed());
-                m_pWinchHookObject->SetPosition(m_pWinchCarriedObject->GetMatrix() *
-                                                CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(m_pWinchCarriedObject)));
+                if (m_pWinchCarriedObject)
+                {
+                    m_pWinchHookObject->GetMatrix() = m_pWinchCarriedObject->GetMatrix();
+                    m_pWinchHookObject->SetMoveSpeed(m_pWinchCarriedObject->GetMoveSpeed());
+                    m_pWinchHookObject->SetPosition(
+                        m_pWinchCarriedObject->GetMatrix() *
+                        CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(m_pWinchCarriedObject)));
+                }
             }
 
             EndOfRopeCoors = aCoors[31];
@@ -780,10 +782,10 @@ void CRope::Update()
                                         while (Orientation > 0)
                                         {
                                             Orientation--;
-                                            CVector Temp = -m_pWinchCarriedObject->GetMatrix().GetRight();
+                                            CVector Temp = m_pWinchCarriedObject->GetMatrix().GetRight();
                                             m_pWinchCarriedObject->GetMatrix().GetRight() =
                                                 m_pWinchCarriedObject->GetMatrix().GetUp();
-                                            m_pWinchCarriedObject->GetMatrix().GetUp() = Temp;
+                                            m_pWinchCarriedObject->GetMatrix().GetUp() = -Temp;
                                         }
                                         break;
                                     }
