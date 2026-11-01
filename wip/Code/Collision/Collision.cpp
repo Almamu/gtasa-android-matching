@@ -1,20 +1,19 @@
 // Work in progress (chunk #81). All 61 functions drafted, 60 match. Not matching yet:
 // - ProcessColModels: drafted from the binary (all calls in the original's order), 6240 bytes against 6340, ratio
-//   0.56: mostly registers and spills (the original's frame is 8 bytes bigger and keeps pColDataA/B, colModelA and
-//   matB in callee-saved registers longer, reloading them after loops). Matched from the line table's columns
-//   (2026-11-01): the disk loops subtract the disc centre from vecTempColPt in place (no inlined operator-, which
-//   the DWARF doesn't have), the first one inside a bare block; the bReturnAllCollisions tests keep their own `cbz`
-//   only when the count test after them can't fold into their branch (`nNoOfCollisions + 1 < 32`: the `+ 1` is
-//   CSE'd with the increment, a second use that stops FoldBranchToCommonDest; the spelling is unconfirmed, only
-//   that the test computes n + 1); the `if (n < 31) ... else break;` shapes and the bCollided assignments in the
-//   sphere-B box loop follow the columns and location lists (bCollided's six const ranges now agree). Left: the
-//   original tests nNoOfSphereIndicesA == 0 (line 6152) on its own branch to an out-of-line block that tests B and
-//   the line count (`itt eq`), where ours merges A and B into an `orr` (FoldBranchToCommonDest at the first
-//   SimplifyCFG; `B <= 0` stops it but lays the tests out inline, unconfirmed); the triangle sections loop
-//   re-evaluates GetNoOfColModelSections() through branches where ours if-converts it; the DWARF lists
-//   fCollisionDistSqr/fSuspensionDistSqr/fDistanceSqr (6397-6399) in reverse order, all starting at one address.
-//   Per-call segment sizes (instructions between calls) put the shortfall in the loop entries of 6106-6199 (+14),
-//   the sphere-A loop entry (+7) and the disk sphere/box loops (+16).
+//   0.60 (0.85 by mnemonic): what's left is mostly spill code (the original's frame is 8 bytes bigger; it keeps
+//   pColDataB in r9 and spills matB/colModelB, where ours keeps those two and spills pColDataB). Matched from the
+//   line table's columns and the location lists (2026-11-01): the disk loops subtract the disc centre from
+//   vecTempColPt in place, the first one inside a bare block; the bReturnAllCollisions tests (`nNoOfCollisions + 1
+//   < 32`, the `+ 1` spelling unconfirmed); the `if (n < 31) ... else break;` shapes and bCollided's assignments;
+//   the four nests the location lists say count with j outside and i inside (6270, 6595, 6710, 6756); the disk
+//   loop's `pSphere = &pColDataA->m_pDiskArray[i];` (line 6396, column 27: a lone load ahead of the declarations)
+//   and its SetDataA(pSphere->m_data) calls (the original keeps &disk.m_data across opaque calls; the three
+//   distance locals' DWARF order now agrees). Left: the original tests nNoOfSphereIndicesA == 0 (line 6152, column
+//   28) on its own branch to an out-of-line block that tests B and the line count (`itt eq`, all at column 58),
+//   where ours merges A and B into an `orr`: `B <= 0` or `A < 1` keep them apart (6276-6292 bytes, ratio 0.62) but
+//   lay the tests out inline and the columns don't support them; the triangle sections loop's
+//   GetNoOfColModelSections() goes through branches in the original because its load block also reloads pColDataB
+//   (a spill), so ifcvt finds it too long: a register-allocation effect, not a source shape.
 // - .bss (once in src/): gbTryDoubleSidedCollision has to be defined before SphereCastVsEntity, which emits it before
 //   CheckCameraCollisionVehicles' statics; the original has it at 0x3110, after gpVehicleGettingInto.
 #include "Collision.h"
@@ -2012,32 +2011,32 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
     int32 nNoOfCollisions = 0;
     aColPoints[nNoOfCollisions].SetDepth(-1.0f);
 
-    for (i = 0; i < nNoOfSphereIndicesA; i++)
+    for (j = 0; j < nNoOfSphereIndicesA; j++)
     {
-        pSphere = &pColDataA->m_pSphereArray[aSphereIndicesA[i]];
+        pSphere = &pColDataA->m_pSphereArray[aSphereIndicesA[j]];
         float fDistanceSqr = 1.0e24f;
         bCollided = false;
 
-        for (j = 0; j < nNoOfSphereIndicesB; j++)
+        for (i = 0; i < nNoOfSphereIndicesB; i++)
         {
-            if (aSphereIndicesB[j] < pColDataB->m_nNoOfSpheres)
+            if (aSphereIndicesB[i] < pColDataB->m_nNoOfSpheres)
             {
-                if (ProcessSphereSphere(aSpheresA[aSphereIndicesA[i]], pColDataB->m_pSphereArray[aSphereIndicesB[j]],
+                if (ProcessSphereSphere(aSpheresA[aSphereIndicesA[j]], pColDataB->m_pSphereArray[aSphereIndicesB[i]],
                                         aColPoints[nNoOfCollisions], fDistanceSqr))
                     bCollided = true;
             }
             else if (pColDataB->m_useDisksNotLines && pColDataB->m_nNoOfDisks)
             {
-                if (ProcessSphereSphere(aSpheresA[aSphereIndicesA[i]],
-                                        pColDataB->m_pDiskArray[aSphereIndicesB[j] - pColDataB->m_nNoOfSpheres],
+                if (ProcessSphereSphere(aSpheresA[aSphereIndicesA[j]],
+                                        pColDataB->m_pDiskArray[aSphereIndicesB[i] - pColDataB->m_nNoOfSpheres],
                                         aColPoints[nNoOfCollisions], fDistanceSqr))
                     bCollided = true;
             }
         }
 
-        for (j = 0; j < nNoOfBoxIndicesB; j++)
+        for (i = 0; i < nNoOfBoxIndicesB; i++)
         {
-            if (ProcessSphereBox(aSpheresA[aSphereIndicesA[i]], pColDataB->m_pBoxArray[aBoxIndicesB[j]],
+            if (ProcessSphereBox(aSpheresA[aSphereIndicesA[j]], pColDataB->m_pBoxArray[aBoxIndicesB[i]],
                                  aColPoints[nNoOfCollisions], fDistanceSqr))
             {
                 aColPoints[nNoOfCollisions].SetDataA(pSphere->m_data);
@@ -2053,11 +2052,11 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
             }
         }
 
-        for (j = 0; j < nNoOfTriangleIndicesB; j++)
+        for (i = 0; i < nNoOfTriangleIndicesB; i++)
         {
-            if (ProcessSphereTriangle(aSpheresA[aSphereIndicesA[i]], pColDataB->m_pTriCompressedVectorArray,
-                                      pColDataB->m_pTriangleArray[aTriangleIndicesB[j]],
-                                      pColDataB->m_pTrianglePlaneArray[aTriangleIndicesB[j]],
+            if (ProcessSphereTriangle(aSpheresA[aSphereIndicesA[j]], pColDataB->m_pTriCompressedVectorArray,
+                                      pColDataB->m_pTriangleArray[aTriangleIndicesB[i]],
+                                      pColDataB->m_pTrianglePlaneArray[aTriangleIndicesB[i]],
                                       aColPoints[nNoOfCollisions], fDistanceSqr))
             {
                 bCollided = true;
@@ -2107,6 +2106,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
 
             if (TestSphereBox(aSpheresA[i], colModelB.GetBoundBox()))
             {
+                pSphere = &pColDataA->m_pDiskArray[i];
                 float fDistanceSqr = 1.0e24f;
                 float fSuspensionDistSqr = 1.0e24f;
                 float fCollisionDistSqr = 1.0e24f;
@@ -2133,7 +2133,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
                                 aLineRatios[i] = fWheelOffsetCalc;
                                 aLineColPoints[i] = aColPoints[nNoOfCollisions];
                                 aLineColPoints[i].SetDepth(aColPoints[nNoOfCollisions].GetDepth());
-                                aLineColPoints[i].SetDataA(pColDataA->m_pDiskArray[i].m_data);
+                                aLineColPoints[i].SetDataA(pSphere->m_data);
                             }
                         }
                         fDistanceSqr = 1.0e24f;
@@ -2163,7 +2163,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
                                 if (fWheelOffsetCalc - aLineRatios[i] > pColDataA->m_pDiskArray[i].m_fRadius * 0.35f)
                                 {
                                     fCollisionDistSqr = fDistanceSqr;
-                                    aColPoints[nNoOfCollisions].SetDataA(pColDataA->m_pDiskArray[i].m_data);
+                                    aColPoints[nNoOfCollisions].SetDataA(pSphere->m_data);
                                     bCollided = true;
                                 }
 
@@ -2171,13 +2171,13 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
                                 aLineRatios[i] = fWheelOffsetCalc;
                                 aLineColPoints[i] = aColPoints[nNoOfCollisions];
                                 aLineColPoints[i].SetDepth(aColPoints[nNoOfCollisions].GetDepth());
-                                aLineColPoints[i].SetDataA(pColDataA->m_pDiskArray[i].m_data);
+                                aLineColPoints[i].SetDataA(pSphere->m_data);
                             }
                         }
                         else if (fDistanceSqr < fCollisionDistSqr)
                         {
                             fCollisionDistSqr = fDistanceSqr;
-                            aColPoints[nNoOfCollisions].SetDataA(pColDataA->m_pDiskArray[i].m_data);
+                            aColPoints[nNoOfCollisions].SetDataA(pSphere->m_data);
                             bCollided = true;
                         }
                     }
@@ -2238,38 +2238,38 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
             nNoOfLineIndicesA++;
         }
 
-        for (i = 0; i < nNoOfLineIndicesA; i++)
+        for (j = 0; j < nNoOfLineIndicesA; j++)
         {
-            aCollided[i] = false;
+            aCollided[j] = false;
 
-            for (j = 0; j < nNoOfSphereIndicesB; j++)
+            for (i = 0; i < nNoOfSphereIndicesB; i++)
             {
-                if (ProcessLineSphere(aLinesA[aLineIndicesA[i]], pColDataB->m_pSphereArray[aSphereIndicesB[j]],
-                                      aLineColPoints[aLineIndicesA[i]], aLineRatios[aLineIndicesA[i]]))
-                    aCollided[i] = true;
+                if (ProcessLineSphere(aLinesA[aLineIndicesA[j]], pColDataB->m_pSphereArray[aSphereIndicesB[i]],
+                                      aLineColPoints[aLineIndicesA[j]], aLineRatios[aLineIndicesA[j]]))
+                    aCollided[j] = true;
             }
 
-            for (j = 0; j < nNoOfBoxIndicesB; j++)
+            for (i = 0; i < nNoOfBoxIndicesB; i++)
             {
-                if (ProcessLineBox(aLinesA[aLineIndicesA[i]], pColDataB->m_pBoxArray[aBoxIndicesB[j]],
-                                   aLineColPoints[aLineIndicesA[i]], aLineRatios[aLineIndicesA[i]]))
-                    aCollided[i] = true;
+                if (ProcessLineBox(aLinesA[aLineIndicesA[j]], pColDataB->m_pBoxArray[aBoxIndicesB[i]],
+                                   aLineColPoints[aLineIndicesA[j]], aLineRatios[aLineIndicesA[j]]))
+                    aCollided[j] = true;
             }
 
-            for (j = 0; j < nNoOfTriangleIndicesB; j++)
+            for (i = 0; i < nNoOfTriangleIndicesB; i++)
             {
-                if (ProcessLineTriangle(aLinesA[aLineIndicesA[i]], pColDataB->m_pTriCompressedVectorArray,
-                                        pColDataB->m_pTriangleArray[aTriangleIndicesB[j]],
-                                        pColDataB->m_pTrianglePlaneArray[aTriangleIndicesB[j]],
-                                        aLineColPoints[aLineIndicesA[i]], aLineRatios[aLineIndicesA[i]], NULL))
-                    aCollided[i] = true;
+                if (ProcessLineTriangle(aLinesA[aLineIndicesA[j]], pColDataB->m_pTriCompressedVectorArray,
+                                        pColDataB->m_pTriangleArray[aTriangleIndicesB[i]],
+                                        pColDataB->m_pTrianglePlaneArray[aTriangleIndicesB[i]],
+                                        aLineColPoints[aLineIndicesA[j]], aLineRatios[aLineIndicesA[j]], NULL))
+                    aCollided[j] = true;
             }
 
-            if (aCollided[i])
+            if (aCollided[j])
             {
-                aLineColPoints[aLineIndicesA[i]].SetPosition(matB * aLineColPoints[aLineIndicesA[i]].GetPosition());
-                aLineColPoints[aLineIndicesA[i]].SetNormal(
-                    Multiply3x3(matB, aLineColPoints[aLineIndicesA[i]].GetNormal()));
+                aLineColPoints[aLineIndicesA[j]].SetPosition(matB * aLineColPoints[aLineIndicesA[j]].GetPosition());
+                aLineColPoints[aLineIndicesA[j]].SetNormal(
+                    Multiply3x3(matB, aLineColPoints[aLineIndicesA[j]].GetNormal()));
             }
         }
     }
@@ -2323,16 +2323,16 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
         {
             aColPoints[nNoOfCollisions].SetDepth(-1.0f);
 
-            for (i = 0; i < nNoOfSphereIndicesB - nNoOfDiskIndicesB; i++)
+            for (j = 0; j < nNoOfSphereIndicesB - nNoOfDiskIndicesB; j++)
             {
                 float fDistanceSqr = 1.0e24f;
                 bCollided = false;
 
-                for (j = 0; j < nNoOfTriangleIndicesA; j++)
+                for (i = 0; i < nNoOfTriangleIndicesA; i++)
                 {
-                    if (ProcessSphereTriangle(aSpheresB[aSphereIndicesB[i]], pColDataA->m_pTriCompressedVectorArray,
-                                              pColDataA->m_pTriangleArray[aTriangleIndicesA[j]],
-                                              pColDataA->m_pTrianglePlaneArray[aTriangleIndicesA[j]],
+                    if (ProcessSphereTriangle(aSpheresB[aSphereIndicesB[j]], pColDataA->m_pTriCompressedVectorArray,
+                                              pColDataA->m_pTriangleArray[aTriangleIndicesA[i]],
+                                              pColDataA->m_pTrianglePlaneArray[aTriangleIndicesA[i]],
                                               aColPoints[nNoOfCollisions], fDistanceSqr))
                         bCollided = true;
                 }
@@ -2355,19 +2355,19 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
 
         if (nNoOfBoxIndicesA)
         {
-            for (i = 0; i < nNoOfSphereIndicesB - nNoOfDiskIndicesB; i++)
+            for (j = 0; j < nNoOfSphereIndicesB - nNoOfDiskIndicesB; j++)
             {
                 float fDistanceSqr = 1.0e24f;
-                pSphere = &pColDataB->m_pSphereArray[aSphereIndicesB[i]];
+                pSphere = &pColDataB->m_pSphereArray[aSphereIndicesB[j]];
                 bCollided = false;
 
-                for (j = 0; j < nNoOfBoxIndicesA; j++)
+                for (i = 0; i < nNoOfBoxIndicesA; i++)
                 {
-                    if (ProcessSphereBox(aSpheresB[aSphereIndicesB[i]], pColDataA->m_pBoxArray[aBoxIndicesA[j]],
+                    if (ProcessSphereBox(aSpheresB[aSphereIndicesB[j]], pColDataA->m_pBoxArray[aBoxIndicesA[i]],
                                          aColPoints[nNoOfCollisions], fDistanceSqr))
                     {
                         bCollided = true;
-                        aColPoints[nNoOfCollisions].SetDataA(pColDataA->m_pBoxArray[aBoxIndicesA[j]].m_data);
+                        aColPoints[nNoOfCollisions].SetDataA(pColDataA->m_pBoxArray[aBoxIndicesA[i]].m_data);
                         aColPoints[nNoOfCollisions].SetDataB(pSphere->m_data);
                         aColPoints[nNoOfCollisions].SetNormal(-1.0f * aColPoints[nNoOfCollisions].GetNormal());
 
