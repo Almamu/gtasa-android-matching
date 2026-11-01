@@ -403,6 +403,7 @@ public:
         return m_vecMoveCommand.x != 0.0f || m_pDuckAnim == NULL || m_pDuckAnim->GetBlendAmount() < 1.0f ||
                m_bIsAborting || m_nShotWhizzingCounter > 0;
     }
+    void PassiveControlDuck() { m_bIsInControl = true; }
     void StartCountDown(uint8 nNumIdleFrames, bool bMax);
     bool SetControlType(uint8 nType);
     void SetDuckTimer(uint16 nLengthOfDuck);
