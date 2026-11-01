@@ -1238,27 +1238,29 @@ void CClouds::MovingFog_Update()
     if (MovingFog_GetFXIntensity() == 0.0f)
         return;
 
-    CVector camPos = TheCamera.GetPosition();
-    CVector posCamera = camPos;
+    CVector posCamera = TheCamera.GetPosition();
 
-    Int32 numFog = 50;
+    float fNearClip;
+    float fDistanceMax = 60.0f;
+
+    CVector wind = MovingFog_GetWind();
+
+    int numFog = 50;
     if (MobileSettings::Get(MS_Visuals) == 0)
         numFog = 25;
     if (MobileSettings::Get(MS_Visuals) == 1)
         numFog = numFog * 3 / 4;
 
-    CVector wind = MovingFog_GetWind();
-
     for (Int32 i = 0; i < numFog; i++)
     {
+        float fDistance = (ms_mf.pos[i] - posCamera).Magnitude();
+
         if (ms_mf.bUsed[i])
         {
-            float dist = (ms_mf.pos[i] - posCamera).Magnitude();
-
             ms_mf.pos[i].x += wind.x * ms_mf.fSpeedFactor[i];
             ms_mf.pos[i].y += wind.y * ms_mf.fSpeedFactor[i];
 
-            if (dist > 60.0f)
+            if (fDistance > fDistanceMax)
             {
                 ms_mf.fAlpha[i] -= CTimer::GetTimeStep();
                 if (ms_mf.fAlpha[i] <= 0.0f)
@@ -1273,7 +1275,7 @@ void CClouds::MovingFog_Update()
         }
         else
         {
-            MovingFog_Create(&camPos);
+            MovingFog_Create(&posCamera);
         }
     }
 }

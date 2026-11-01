@@ -1036,14 +1036,14 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(RpHAnimHierarchy *pBoneHier
         for (j = 0; j < numSrcVerts; j++)
         {
             BoneIndices *pSrc = (BoneIndices *)&RpSkinGetVertexBoneIndices(pSrcSkin)[j];
-            pIndices[j].b0 = conversionTable[pSrc->b0];
-            pIndices[j].b1 = conversionTable[pSrc->b1];
-            pIndices[j].b2 = conversionTable[pSrc->b2];
-            pIndices[j].b3 = conversionTable[pSrc->b3];
-            pWeights[j] = RpSkinGetVertexBoneWeights(pSrcSkin)[j];
+            pIndices->b0 = conversionTable[pSrc->b0];
+            pIndices->b1 = conversionTable[pSrc->b1];
+            pIndices->b2 = conversionTable[pSrc->b2];
+            pIndices->b3 = conversionTable[pSrc->b3];
+            *pWeights = *(RpSkinGetVertexBoneWeights(pSrcSkin) + j);
+            pIndices++;
+            pWeights++;
         }
-        pIndices += numSrcVerts;
-        pWeights += numSrcVerts;
     }
 }
 
