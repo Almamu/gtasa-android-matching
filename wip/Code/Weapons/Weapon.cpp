@@ -1,4 +1,4 @@
-// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 42 match. Left (all codegen so far):
+// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 43 match. Left (all codegen so far):
 // - Fire: 32 bytes short (ratio 0.77); the code lines up except registers. The original keeps pWeaponInfo in
 //   registers (r4, then r6 from the switch dispatch) and spills bUseTimer to [sp, #0x14] (a store on each path into
 //   the post-switch block); ours keeps bUseTimer (the post-switch phi, 17 defs, weight 1.17e-4 against
@@ -35,22 +35,13 @@
 //   original hoists above the tbb), pistols, shotguns; both floats start at 0, every case sets both, and the AK
 //   case sets them after its counter test (the location lists then equal the original's: 0, 0.25/0.2, 0.45/0.3).
 //   The pellet retrace condition and the water test's ternary are unconfirmed shapes.
-// - DoBulletImpact: 20 bytes short (ratio 0.94). The shake at the end is CPad::GetPad(pPed->GetPedType()) (the
-//   original calls GetPad with the ped type still in r0 from the PLAYER1/PLAYER2 test; the draft passed 0). The
-//   object case's !GetIsStatic() force block is placed late in the original (if.end400, the 1871 test, gets
-//   nIncrementalHit reloaded into r6 and falls into the force block; the 1868/1869 path has a tail-duplicated copy
-//   of the test and branches to it); ours keeps nIncrementalHit in r10 from the ldrd and puts the force block after
-//   the 1869 path. The head-shot magBlood (an ite pair in the original) is `magBlood = 16; if (health < 0)
-//   magBlood = 32;`: the 16 gets line 0 as in the original, where an if/else had SimplifyCFG sink both stores into a
-//   select. The fShootForce test is on one line (1874, `if (` at 6 tabs: the flags load at column 34 is the first
-//   bitfield's name, the merged 0xa0 test at 51 its `||`, so the first operand has a 16-character name:
-//   bPoolBallPhysics). A one-line ternary instead places the force block as the original does (same size, ratio
-//   0.977) but keeps a branch on the first bit and contradicts those columns.
-// - FireInstantHitFromCar: same size (ratio 0.95). Only the non-bike block differs: the original loads origin.y and
-//   .z before .x for the += and the left operator- (isel scheduling; same IR shape as the bike block, which
-//   matches). In ours the three loads are one cluster (ScheduleDAGSDNodes::ClusterNeighboringLoads); the original's
-//   x load is outside the y/z cluster in both blocks (a different chain or base for x). Not GVN PRE's pointer phis
-//   after the 1.8f branch: removing or reordering them in the IR changes nothing.
+// - FireInstantHitFromCar: same size (ratio 0.99), scheduling only. The bike-with-driver block's += after
+//   RwV3dTransformPoints: the original loads origin.y and .z, then the time step, multiplies y, z, x and loads x last;
+//   ours loads z, the time step, multiplies y, x, z, loads x, then y. The non-bike block's end (two ldr/ldrd of the
+//   saved pointers before the vstr's in the original, after them in ours) follows. In ours the loads are one cluster
+//   (ScheduleDAGSDNodes::ClusterNeighboringLoads); the original's x load is outside the y/z cluster (a different chain
+//   or base for x). Not GVN PRE's pointer phis after the 1.8f branch: removing or reordering them in the IR changes
+//   nothing.
 // - FireProjectile: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after the
 //   grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
 //   split; the != chain written either way and as !(== || ==) changes nothing);
@@ -2083,30 +2074,30 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
                         pObj->ObjectDamage(50.0f, &pColPoint->GetPosition(), &pColPoint->GetNormal(), pEntity,
                                            m_eWeaponType);
                 }
-                else
+                else if (!pObj->m_nPhysicalFlags.bInfiniteMass &&
+                         pObj->m_pObjectInfo->m_fCollisionDamageMultiplier < 99.9f)
                 {
-                    if (!pObj->m_nPhysicalFlags.bInfiniteMass &&
-                        pObj->m_pObjectInfo->m_fCollisionDamageMultiplier < 99.9f)
+                    if (pObj->GetIsStatic() && pObj->m_pObjectInfo->m_fUprootLimit <= 0.0f)
                     {
-                        if (pObj->GetIsStatic() && pObj->m_pObjectInfo->m_fUprootLimit <= 0.0f)
-                        {
-                            pObj->SetIsStatic(false);
-                            pObj->AddToMovingList();
-                        }
-                        if (!pObj->GetIsStatic())
-                        {
-                            float fShootForce = -2.0f;
-                            if (pObj->m_nPhysicalFlags.bPoolBallPhysics || pObj->m_nPhysicalFlags.bDoorPhysics)
-                                fShootForce = -0.2f;
-                            if (nIncrementalHit)
-                                fShootForce *= 0.2f;
-                            pObj->ApplyForce(fShootForce * pColPoint->GetNormal(),
-                                             pColPoint->GetPosition() - pObj->GetPosition(), true);
-                        }
+                        pObj->SetIsStatic(false);
+                        pObj->AddToMovingList();
+                    }
+                    if (!pObj->GetIsStatic())
+                    {
+                        float fShootForce = -2.0f;
+                        if (pObj->m_nPhysicalFlags.bPoolBallPhysics || pObj->m_nPhysicalFlags.bDoorPhysics)
+                            fShootForce = -0.2f;
+                        if (nIncrementalHit)
+                            fShootForce *= 0.2f;
+                        pObj->ApplyForce(fShootForce * pColPoint->GetNormal(),
+                                         pColPoint->GetPosition() - pObj->GetPosition(), true);
                     }
                     pObj->ObjectDamage(50.0f, &pColPoint->GetPosition(), &pColPoint->GetNormal(), pEntity,
                                        m_eWeaponType);
                 }
+                else
+                    pObj->ObjectDamage(50.0f, &pColPoint->GetPosition(), &pColPoint->GetNormal(), pEntity,
+                                       m_eWeaponType);
                 break;
             }
             default:

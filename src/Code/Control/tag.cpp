@@ -161,8 +161,9 @@ CEntity *CTagManager::GetNearestTag(const CVector &posn)
 {
     float nearestDist = FLT_MAX;
     int32 nearestTag = -1;
+    int32 i = ms_numTags;
 
-    for (int32 i = ms_numTags; i--;)
+    while (i--)
     {
         const CVector &tagPosn = ms_tagDesc[i].m_pEntity->GetPosition();
         float dx = posn.x - tagPosn.x;

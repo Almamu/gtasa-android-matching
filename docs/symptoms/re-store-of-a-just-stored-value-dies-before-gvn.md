@@ -17,3 +17,10 @@ time and went away after it (ADCE, the last SimplifyCFG/InstCombine). A form Ins
 `(UInt8)MIN((float)col.red, 255.0f)`, shows the middle step: GVN forwards it, the earlier stores in other blocks
 survive, but its code stays. Open in `CPostEffects::Render` 2711-2716 and `MobileRender` 3222-3227 (the draft's first
 comment lists the spellings tried).
+
+Nearest spelling found (2026-11-01): `col.red = (UInt8)PE_CLAMP((float)col.red, 0.0f, 255.0f);` (the draft's
+clamp macro) keeps every store, the clamps' and the re-stores': its `> 0` half becomes `icmp eq x, 0` and stays a
+branch until GVN because its arm (load, uitofp, the MIN select) costs more than SimplifyCFG's threshold of 2. But
+`vcvt; vmin` stay: by then the MIN is a select of the fcmp's own operands, and `visitFCmpInst` leaves an fcmp that
+feeds a min/max select alone, so `uitofp(x) < 255.0f` never becomes `x != 255` and the select never folds. With a
+`prefsMultiplier *` inside, the MIN folds before GVN and the re-store dies again.
