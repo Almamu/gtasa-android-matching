@@ -12,14 +12,6 @@
 //   default (881), RUN (884), NONE (886) in that order
 //   (The lock-on target's type test is now the original's if/else-if chain from `GetIsTypePed()` (line 774, the
 //   DWARF's inlined call) instead of a switch: no byte change.)
-// - SetRealMoveAnim (2524 vs 2640 bytes): the statements now follow the DWARF's inlined calls and the line table
-//   (dwcmp lists no difference but 1622/1623, below). Left: register allocation and block placement. The original
-//   keeps pStartWalk in r10 and spills pSprint (sp+0x2c); here the reverse. The original lays the else-if chain's
-//   blocks (1341, 1433, 1382...) before the adrenaline tail (1640); here the tail follows the first branch (1329).
-//   1622/1623: the original keeps each branch's SetBlendDelta stores and tail-merges the SetMoveState calls with
-//   1565/1567's; here the `< 1` and `< 2` branches' stores and calls merge (the `movs r1, #imm` is scheduled above the
-//   stores). Lines 1325-1334 are one tab deeper than the if at 1325 (SetMoveState at column 4, the inner if at 7):
-//   some enclosing block that left no code; unconfirmed what
 // - HandleTapToTarget (2296 vs 2288): register allocation in the ped loop only (the object and vehicle loops align).
 //   The greedy allocator (-debug-only=regalloc) evicts 0.66 (weight 5.5e-5, rematerialised at the compare) for the
 //   {1.0, undef} D register the two vmin share (7.3e-5); the original rematerialises 1.0 instead
@@ -28,6 +20,9 @@
 //   fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as `if (...) {` instead of `continue`
 //   changed nothing (tried). The columns put 2 more characters between `-` and `/` in lines 3189 and 3190 than here
 //   (`1.0f - CMaths::Min(x / k, 1.0f)`); unconfirmed what
+//   The fPct line (3201) shows the same: 2 more characters between `-` and `/` and 1 more before the second `-`,
+//   so probably spacing (no code effect), not a cast. The fPct `if` at 3203 has column 14, one tab deeper than
+//   fPct's line: an enclosing block that left no code (as in SetRealMoveAnim, whose extra tabs were real `if`s)
 // - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
 //   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
 //   original's)
@@ -777,16 +772,22 @@ void CPlayerPed::SetRealMoveAnim()
             const float PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT = 1.0f / 128.0f;
             if (GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL) < 0.0f)
             {
+                // FAKEMATCH (#1042): `&` for `&&`. The original's amount compare has no row of its own (line 0 at
+                // its block start): CodeGenPrepare split an `and` there, as it does this `&`'s. But the line table
+                // gives the `delta <= 0` branch the `&&`'s column, which `&` doesn't.
                 if (pLeft == NULL || pLeft->GetBlendDelta() < 0.0f ||
-                    (pLeft->GetBlendDelta() <= 0.0f && pLeft->GetBlendAmount() < 1.0f))
+                    (pLeft->GetBlendDelta() <= 0.0f & pLeft->GetBlendAmount() < 1.0f))
                     pLeft = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_L, 16.0f);
                 pLeft->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
                                 PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT);
             }
             else
             {
+                // FAKEMATCH (#1042): `&` for `&&`. The original's amount compare has no row of its own (line 0 at
+                // its block start): CodeGenPrepare split an `and` there, as it does this `&`'s. But the line table
+                // gives the `delta <= 0` branch the `&&`'s column, which `&` doesn't.
                 if (pRight == NULL || pRight->GetBlendDelta() < 0.0f ||
-                    (pRight->GetBlendDelta() <= 0.0f && pRight->GetBlendAmount() < 1.0f))
+                    (pRight->GetBlendDelta() <= 0.0f & pRight->GetBlendAmount() < 1.0f))
                     pRight = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_R, 16.0f);
                 pRight->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
                                  PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT);
@@ -795,8 +796,7 @@ void CPlayerPed::SetRealMoveAnim()
             if (pIdle && pIdle->GetBlendAmount() <= 0.01f)
                 delete pIdle;
         }
-
-        if (pIdle == NULL)
+        else if (pIdle == NULL)
             CAnimManager::BlendAnimation((RpClump *)m_pRwObject, m_motionAnimGroup, ANIM_STD_IDLE, 4.0f);
 
         if (GetPlayerData()->m_fSprintEnergy < 0.0f && !GetPedIntelligence()->GetTaskFighting() &&
@@ -806,12 +806,13 @@ void CPlayerPed::SetRealMoveAnim()
         {
             if (pIdleTired == NULL)
             {
-                CAnimManager::BlendAnimation((RpClump *)m_pRwObject,
-                                             CClothes::GetDefaultPlayerMotionGroup() == ANIM_PLAYER_FAT_PED
-                                                 ? ANIM_PLAYER_FAT_TIRED_PED
-                                                 : ANIM_STD_PED,
-                                             ANIM_STD_IDLE_TIRED, 4.0f)
-                    ->SetFlag(ASSOC_RUNNING);
+                if (CClothes::GetDefaultPlayerMotionGroup() == ANIM_PLAYER_FAT_PED)
+                    pIdleTired = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_PLAYER_FAT_TIRED_PED,
+                                                              ANIM_STD_IDLE_TIRED, 4.0f);
+                else
+                    pIdleTired =
+                        CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_IDLE_TIRED, 4.0f);
+                pIdleTired->SetFlag(ASSOC_RUNNING);
             }
         }
         else if (pIdleTired && pIdleTired->GetBlendAmount() > 0.0f && pIdleTired->GetBlendDelta() >= 0.0f)
@@ -885,9 +886,10 @@ void CPlayerPed::SetRealMoveAnim()
             pStartWalk = NULL;
         }
 
-        if (pStartWalk && GetMoveState() == PEDMOVE_SPRINT)
+        if (GetMoveState() == PEDMOVE_SPRINT)
         {
-            SetMoveState(PEDMOVE_STILL);
+            if (pStartWalk)
+                SetMoveState(PEDMOVE_STILL);
         }
 
         if (pSprint && (GetMoveState() != PEDMOVE_SPRINT || GetPlayerData()->m_moveBlendRatio < 0.4f))
