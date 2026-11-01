@@ -16,3 +16,10 @@ just before that block's `br` in the optimised IR (drop the `uselistorder` lines
 compile with `-Xclang -disable-llvm-passes`. Then look for the source of a constant there: an inlined call with a
 constant argument whose code was merged away (in LoadAnimFile, probably the `SetCompressed(true)` of an if/else whose
 `false` twin is the one the DWARF keeps, with `constu 0` as its parameter); the source shape is still unknown.
+
+Update (2026-11-01): `bFirstNode = false;` right after case 4's `RwStreamRead` reproduces it in `LoadAnimFile` (no
+code, the DWARF stays the same) and is in `src/` as a FAKEMATCH (cleanup #1085): the `dbg.value` sits at the end of
+both copies of the case, but only the peeled copy gets the `DBG_VALUE` between the compare and the branch (in the
+other the spill reload of the tested value comes after it). The same statement at the end of the loop body, after or
+before the switch, or before case 4's `break` doesn't do it; in every case it changes the peeling. The original's
+statement is still unknown.
