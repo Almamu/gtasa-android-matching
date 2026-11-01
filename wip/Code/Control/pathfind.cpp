@@ -1,26 +1,24 @@
-// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 91/94 (3 not matching):
+// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 92/94 (2 not matching):
 //   DoPathSearch (same size, 1272): registers. The original keeps pDistance in r4 (rematerialised after the first
 //     FindNodeClosestToCoors) so the two `*pDistance = 100000.0f` exits after an empty node share one tail, and
 //     spills `this` below StartCoors' x, y (one ldm loads all three for the second call); ours spills `this` above
-//     them and rematerialises pDistance per exit. The DWARF's locals and inlined calls now agree (pCandidateNode
-//     is set once, right after the IsRegionLoaded test; CurrentRoughDist is declared before CurrentHashValue).
-//   FindNextNodeWandering (968/972): registers and spills (ours has 8 more bytes of frame). The structure follows
-//     the line table (2394 `if (!StartNode.IsEmpty())` at the top level, 2414 `if (StartNode.IsEmpty() ||
-//     !IsRegionLoaded(StartNode))` first, pResultNode->SetEmpty() after the Sin/Cos, the operand orders the columns
-//     give: `DiffX * DirX + DiffY * DirY`, `CMaths::Abs(DiffY)*2.0f`, `-DiffX*2.0f`, `Max(7.0f, Width/8.0f)`, the
-//     last loop through AdjNode after `if (!IsRegionLoaded(OriginalNode)) return;`); none of these changed the code.
-//     The original's 2405 line is ~200 columns long (more conditions than ours?), and its DiffX/DiffY lines have
-//     one GetCoors on 2447 and two on 2451 (SLP-vectorised; ours keeps one record). Next: -debug-only=regalloc.
-//   AddDynamicLinkBetween2Nodes_For1Node (614/590): rewritten from the line table (ToIndex at the end, the
-//     test on pNode->IndexAdjacentNodes); the copy loop's induction variables and the spills differ. It's LSR: the
-//     copy loop is processed first, and ours builds its destination addresses from the search loop's existing
-//     FreeBlock phi ({NumAdj,+,12}, free in LSR's cost model), adding IVs to the search loop. The original uses one
-//     IV {ToIndex,+,1} whose start is expanded once as the search loop's post-increment value minus 12 (`subs r1,
-//     #0xc` with the copy loop's line 6730:3) and keeps a single IV in the search loop, so the FreeBlock phi was
-//     not an existing phi for the copy loop's LSR (FreeBlock has no DWARF location: LSR deleted it). An LCSSA phi
-//     in IR surgery (ToIndex opaque) gets 586 bytes, closer but not it. Unsolved: what source makes that phi
-//     differ. The DWARF lists only one inlined GetRegion (6713) and no GetIndex: pNode may index Node's members
-//     directly; Region (6714) reads no inline.
+//     them and rematerialises pDistance per exit. dwcmp --frame: the original spills pTargetNode (sp+0x1c) where
+//     ours spills CurrentRoughDist (sp+0x24). The DWARF's locals and inlined calls agree (pCandidateNode is set once,
+//     right after the IsRegionLoaded test).
+//   FindNextNodeWandering (968/972): ours has 8 more bytes of frame. In the original StartNode stays one i32 (r11)
+//     from the FindNodeClosestToCoors merge to `*pCurrentNode = StartNode` (2500), and the merge after the call
+//     (2414's `StartNode.IsEmpty()` test) is shared by the call path and the "near enough" path. Ours: the first
+//     jump threading threads the near path past that test (its value is known non-empty from the 2394 test or the
+//     `if (StartNode.IsEmpty())` before the call), which leaves StartNode as two i16 phis (lo/hi) recombined with a
+//     pkhbt and spilled before the loop. Tried without effect: OriginalNode/StartNode assigned separately (2391's load
+//     has the column of `OriginalNode =`), StartNode = CNodeAddress()/Set() in the far block, GetRegion()/OriginalNode
+//     tests at 2394/2414. Two calls (one in the far block, one in an else) aren't merged: CVP marks the far call's
+//     `this` nonnull, so SimplifyCFG's sinking sees different call attributes (1016 bytes). Computing pStartNode
+//     before the 2414 test keeps the test shared (ratio 0.75 -> 0.78) but gives 960 bytes; no line-table support.
+//     The structure follows the line table (2394 `if (!StartNode.IsEmpty())` at the top level, 2405's far test and
+//     2407's call at depth 2, `DiffX * DirX + DiffY * DirY`, `CMaths::Abs(DiffY)*2.0f`, `-DiffX*2.0f`, `Max(7.0f,
+//     Width/8.0f)`, the last loop through AdjNode after `if (!IsRegionLoaded(OriginalNode)) return;`). 2405's Width
+//     conversion has column 153 and Width 185: the node expression before `->Width` is 30 characters long.
 #include "pathfind.h"
 #include "Route.h"
 #include "../Core/Camera.h"
@@ -2622,15 +2620,19 @@ void CPathFind::AddDynamicLinkBetween2Nodes_For1Node(CNodeAddress Node, CNodeAdd
 
     if (pNode->IndexAdjacentNodes < NumAdjNodesOnList[Region])
     {
-        Int32 FreeBlock = NumAdjNodesOnList[Region];
+        // FreeBlock counts blocks of 12: the original's FreeBlock has no DWARF location (LSR replaced its {0,+,1}
+        // phi with one {NumAdj,+,12} IV whose increment has the while's line), and the copy loop starts its index
+        // IV from that IV minus 12. Searching by index (FreeBlock += 12) leaves the phi for the copy loop's LSR to
+        // reuse (two IVs, 614 bytes).
+        Int32 FreeBlock = 0;
 
-        while (!pAdjacentNodes[Region][FreeBlock].IsEmpty())
+        while (!pAdjacentNodes[Region][NumAdjNodesOnList[Region] + FreeBlock * 12].IsEmpty())
         {
-            FreeBlock += 12;
+            FreeBlock++;
         }
 
         FromIndex = pNode->IndexAdjacentNodes;
-        ToIndex = FreeBlock;
+        ToIndex = NumAdjNodesOnList[Region] + FreeBlock * 12;
 
         for (Int32 C = 0; C < pNode->NumberAdjNodes; C++)
         {
