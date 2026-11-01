@@ -13,7 +13,10 @@
 //   (The lock-on target's type test is now the original's if/else-if chain from `GetIsTypePed()` (line 774, the
 //   DWARF's inlined call) instead of a switch: no byte change.)
 // - SetRealMoveAnim (2704 vs 2640 bytes): the first draft; `this` lives in sb in the original (spilled here) and the
-//   branch layout differs from the pRunStop part on
+//   branch layout differs from the pRunStop part on. tools/dwcmp.py lists the leads: the original has no inlined
+//   GetPadFromPlayer at ~1370/1377 (one pad pointer reused), no CTimer::SetTimeScale (the scale is written
+//   directly, 1642-1657), SetBlendDelta at 1598 before 1599 (swapped here) and two more at 1622/1623, and
+//   SetFlag at 1347 / GetMoveState at 1512 in other places than here
 // - ProcessWeaponSwitch (1272 vs 1352): the camera-mode tests are now || / && chains (the original loads the mode
 //   ldrh, which a switch can't give), but the jump tables are tbh in the original (their targets are far: the
 //   out-of-ammo part, line 1930, is laid out last there, early here); the 1795 flag tests are merged into one tst
@@ -24,7 +27,9 @@
 //   vecPedHead..vecScreenCoorsFeet; fMinTouchDistance/fTouchDistance; the scores; fPct): nesting the tests as
 //   `if (...) {` instead of `continue` changed nothing (tried)
 //   The three to-player vectors are now written per component (the DWARF has no inlined operator- there, only two
-//   GetPosition copies): no byte change.
+//   GetPosition copies): no byte change. In the original's loop 0.35, 0.65 and 0.66 are hoisted and 1.0 is
+//   rematerialised (`vmov s6, #1.0; vmov.f64 d5, d3` before the vmin pair); here 1.0 is hoisted and 0.66 isn't
+//   (MachineLICM; unconfirmed why). The columns put line 3189's `-` at 36, seven tabs deep.
 // - ForceGroupToAlwaysFollow, SetPlayerMoveBlendRatio: only a branch to a function of this file, whose offset
 //   depends on the layout (the functions are defined in the DWARF's line order, so the .text order is the
 //   original's)
@@ -1175,9 +1180,9 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
             }
         }
 
-        if (CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, 1)->GetWeaponFireType() != FIRETYPE_MELEE &&
+        if (CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), 1)->GetWeaponFireType() != FIRETYPE_MELEE &&
             GetWeapon()->m_nAmmoTotal <= 0 &&
-            !(pPad->GetWeapon(this, true) && GetWeapon()->m_eWeaponType == WEAPONTYPE_MINIGUN))
+            !(pPad->GetWeapon(this, true) && GetWeapon()->GetWeaponType() == WEAPONTYPE_MINIGUN))
         {
             if (TheCamera.PlayerWeaponMode.Mode == CCam::MODE_SNIPER ||
                 TheCamera.PlayerWeaponMode.Mode == CCam::MODE_ROCKETLAUNCHER ||
@@ -1185,7 +1190,7 @@ void CPlayerPed::ProcessWeaponSwitch(CPad *pPad)
                 TheCamera.PlayerWeaponMode.Mode == CCam::MODE_ROCKETLAUNCHER_HS)
                 return;
 
-            if (GetWeapon()->m_eWeaponType == WEAPONTYPE_DETONATOR &&
+            if (GetWeapon()->GetWeaponType() == WEAPONTYPE_DETONATOR &&
                 m_WeaponSlots[8].m_eWeaponType == WEAPONTYPE_REMOTE_SATCHEL_CHARGE)
             {
                 GetPlayerData()->m_nChosenWeapon = 1;
@@ -1306,11 +1311,11 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
 
 void CPlayerPed::ClearWeaponTarget()
 {
-    if (m_nPedType == PEDTYPE_PLAYER1 || m_nPedType == PEDTYPE_PLAYER2)
+    if (GetPedType() == PEDTYPE_PLAYER1 || GetPedType() == PEDTYPE_PLAYER2)
     {
         SetWeaponLockOnTarget(NULL);
         TheCamera.ClearPlayerWeaponMode();
-        CWeaponEffects::ClearCrossHair(m_nPedType);
+        CWeaponEffects::ClearCrossHair(GetPedType());
     }
 }
 
@@ -1988,12 +1993,13 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
     float fMinTouchDistanceCar = RsGlobal.screenHeight * 0.125f;
     float fBestScore = 0.0f;
     CEntity *pTargetEntity = NULL;
-    eFireType FireType = CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill())->GetWeaponFireType();
+    eFireType FireType =
+        CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), GetWeaponSkill())->GetWeaponFireType();
     CPedPool &PedPool = CPools::GetPedPool();
     int32 nPoolSize = PedPool.GetSize();
     bool bTargetHead = false;
     float fTargetRange =
-        CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill(GetWeapon()->m_eWeaponType))
+        CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), GetWeaponSkill(GetWeapon()->GetWeaponType()))
             ->GetTargetRange();
 
     for (int ndx = 0; ndx < nPoolSize; ndx++)
@@ -2011,9 +2017,9 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
         }
 
         eFireType FireType =
-            CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill())->GetWeaponFireType();
+            CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), GetWeaponSkill())->GetWeaponFireType();
         if (FireType == FIRETYPE_MELEE && pPed->GetPedType() != PEDTYPE_GANG2 &&
-            GetWeapon()->m_eWeaponType != WEAPONTYPE_KATANA && GetWeapon()->m_eWeaponType != WEAPONTYPE_KNIFE)
+            GetWeapon()->GetWeaponType() != WEAPONTYPE_KATANA && GetWeapon()->GetWeaponType() != WEAPONTYPE_KNIFE)
             continue;
 
         CVector2D vecPedToPlayer(pPed->GetPosition().x - GetPosition().x, pPed->GetPosition().y - GetPosition().y);
@@ -2050,7 +2056,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
         }
     }
 
-    if (FireType != FIRETYPE_MELEE || GetWeapon()->m_eWeaponType == WEAPONTYPE_KATANA)
+    if (FireType != FIRETYPE_MELEE || GetWeapon()->GetWeaponType() == WEAPONTYPE_KATANA)
     {
         CObjectPool &ObjectPool = CPools::GetObjectPool();
         for (int ndx = 0; ndx < ObjectPool.GetSize(); ndx++)
@@ -2129,7 +2135,7 @@ void CPlayerPed::HandleTapToTarget(float fTapX, float fTapY, bool bDebug)
         }
     }
 
-    if (GetWeapon()->m_eWeaponType == WEAPONTYPE_SPRAYCAN)
+    if (GetWeapon()->GetWeaponType() == WEAPONTYPE_SPRAYCAN)
     {
         CEntity *pFoundEntity = FindSprayableBuilding();
         if (pFoundEntity)
@@ -2521,10 +2527,12 @@ bool CPlayerPed::DoesTargetHaveToBeBroken(CEntity *pTargetEnt, CWeapon *pWeapon)
 
 bool CPlayerPed::CanIKReachThisTarget(CVector Target, CWeapon *pWeapon, bool bTestYaw)
 {
-    if (!(CWeaponInfo::GetWeaponInfo(pWeapon->m_eWeaponType, GetWeaponSkill(pWeapon->m_eWeaponType))->m_nFlags &
+    if (!(CWeaponInfo::GetWeaponInfo(pWeapon->GetWeaponType(), GetWeaponSkill(pWeapon->GetWeaponType()))->m_nFlags &
           WEAPONINFO_AIMWITHARM))
     {
-        float FlatDist = CVector2D(Target - GetMatrix().GetTranslate()).Magnitude();
+        float FlatDist =
+            CMaths::Sqrt((Target.x - GetMatrix().GetTranslate().x) * (Target.x - GetMatrix().GetTranslate().x) +
+                         (Target.y - GetMatrix().GetTranslate().y) * (Target.y - GetMatrix().GetTranslate().y));
         if (GetMatrix().GetTranslate().z - Target.z > FlatDist)
             return false;
     }
