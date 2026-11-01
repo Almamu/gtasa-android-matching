@@ -1,7 +1,7 @@
 // TaskAttack.cpp (chunk #165): most functions match; what's left:
-// - SeekCoverUntilTargetDead::CreateFirstSubTask is 16 bytes long: the unit can't move to src/ until it has its size.
-//   Five more are the original's size (CTaskSimpleFight::ProcessPed, FightHitObj, ChooseAttackAI,
-//   GangDriveBy::ProcessPed, BeHitWhileMoving::StartAnim).
+// - Every function has the original's size; four differ (CTaskSimpleFight::ProcessPed: register rotation,
+//   ChooseAttackAI: the order of line 1661's merged tests, GangDriveBy::ProcessPed: an AimGun block-placement tie,
+//   BeHitWhileMoving::StartAnim: case 2's fall test): at most two may go to config/nonmatching.csv for the move.
 // - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
 //   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
@@ -227,7 +227,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
 
         if (m_nComboSet <= MCOMBO_END)
         {
-            float SHUFFLE_SIDE_END_TIME = 0.4f;
+            static const float SHUFFLE_SIDE_END_TIME = 0.4f;
             if ((m_nLastCommand == MCOMMAND_SHUFFLE_LEFT || m_nLastCommand == MCOMMAND_SHUFFLE_RIGHT) &&
                 m_pAnim->GetCurrentTime() / m_pAnim->GetTotalTime() > SHUFFLE_SIDE_END_TIME &&
                 m_pAnim->GetBlendDelta() > -4.0f)
@@ -940,20 +940,22 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
     g_fx.AddPunchImpact(vecHitPoint, vecDelta, 4);
 }
 
-// TODO: same size; ours keeps &m_WeaponSlots in a register for both GetWeapon() calls after ObjectDamage (pHitObj
-// lands in sl, not r6). The line table has `if (m_nCollisionDamageEffect >= 200)` (line 1236) as its own statement
-// before an `else if` (1240) with the other two tests, which alone doesn't change the code. In the original the two
-// GetWeapon() addresses aren't shared (`add r0, r5, idx; ldr [r0, #0x5a4]` twice: DAGCombine reassociates the 0x5a4
-// only when `pPed + 0x5a4` has one use, so they look like separate IR blocks), and the DWARF's lexical block for
-// currentCombo starts at line 1265's chainsaw test. fShootForce's `= -0.5f; if (...) = -0.1f` follows its location
-// list
+// The ObjectDamage call has no line (the original's `blx` is a line-0 row with a location-list label): three copies,
+// one per branch of the `>= 200` / `else if` (line 1240) / `else` chain, that BranchFolding tail-merges, merging
+// their locations. Its GetWeapon() is then in another block than the chainsaw test's, so `pPed + 0x5a4` isn't
+// shared. The chainsaw test is at depth 2 (column 6) inside currentCombo's lexical block. fShootForce's
+// `= -0.5f; if (...) = -0.1f` follows its location list
 void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHitPoint, CVector &vecDelta,
                                    int16 nColPieceType, UInt8 nColSurfaceType)
 {
     CVector vecNormal = vecDelta;
     float fStrikeDamage = GetStrikeDamage(pPed);
-    if (pHitObj->m_nCollisionDamageEffect < 200 && !pHitObj->m_nPhysicalFlags.bInfiniteMass &&
-        pHitObj->m_pObjectInfo->m_fCollisionDamageMultiplier < 99.9f)
+    if (pHitObj->m_nCollisionDamageEffect >= 200)
+    {
+        pHitObj->ObjectDamage(fStrikeDamage * 10.0f, &vecHitPoint, &vecNormal, pPed,
+                              pPed->GetWeapon()->GetWeaponType());
+    }
+    else if (!pHitObj->m_nPhysicalFlags.bInfiniteMass && pHitObj->m_pObjectInfo->m_fCollisionDamageMultiplier < 99.9f)
     {
         if (pHitObj->GetIsStatic() && pHitObj->m_pObjectInfo->m_fUprootLimit <= 0.0f)
         {
@@ -967,11 +969,17 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
                 fShootForce = -0.1f;
             pHitObj->ApplyForce(fShootForce * vecNormal, vecHitPoint - pHitObj->GetPosition(), true);
         }
+        pHitObj->ObjectDamage(fStrikeDamage * 10.0f, &vecHitPoint, &vecNormal, pPed,
+                              pPed->GetWeapon()->GetWeaponType());
     }
-    pHitObj->ObjectDamage(fStrikeDamage * 10.0f, &vecHitPoint, &vecNormal, pPed, pPed->GetWeapon()->GetWeaponType());
-    if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
-        pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
+    else
     {
+        pHitObj->ObjectDamage(fStrikeDamage * 10.0f, &vecHitPoint, &vecNormal, pPed,
+                              pPed->GetWeapon()->GetWeaponType());
+    }
+    {
+        if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
+            pPed->m_PedWeaponAudioEntity.AddAudioEvent(155);
         tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
         pPed->m_PedAudioEntity.AddAudioEvent(currentCombo.aHitSound[m_nCurrentMove], 0.0f, 1.0f, pHitObj,
                                              nColSurfaceType, 0, 0);
@@ -1263,9 +1271,12 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
     return nChosenMove;
 }
 
-// TODO: same size; block placement: the original falls through from the `& 2` test into the target-ped chain (its
-// `& 2` is an `ands` on the unextended flags, ours a `tst` on the zero-extended copy shared with `& 0x40`), ours into
-// the FindTargetOnGround test; the line table has the 1666 chain at depth 2 and the ground test at depth 2 too.
+// TODO: same size. IR surgery: the original's line 1661 is one block, `or i1 %fcmp, %tobool` (fRandAttack's test
+// first, the `& 2` test on the i8 flags) with the flags' zext above it in the rand() block; swapping that `or`'s
+// operands in IR built from a variant with `int nTmp = nCurrentComboFlags;` before the test gives the original's
+// bytes. In ours the zext is shared with the `& 0x40` test, so FoldBranchToCommonDest can't move it (two bonus
+// instructions) and the tests stay apart; with a dominating zext they merge early and Reassociate puts the
+// lower-ranked `& 2` test first. The source that merges them in fcmp-first order isn't found.
 // nCurrentComboFlags is one statement (line 1653, no location in the DWARF: a ternary, not `= 0` and an `if`)
 int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
 {
@@ -3362,7 +3373,11 @@ void CTaskSimpleBeHitWhileMoving::FinishAnimBeHitWhileMovingCB(CAnimBlendAssocia
     pTask->m_bIsFinished = true;
 }
 
-// TODO: same size; the original compares m_nDirn as 1, 3, 2 and lays out case 2 first (no case order helps)
+// TODO: same size; the original compares m_nDirn as 1, 3, 2 and lays out case 2 first, its case 2 branching on the
+// rand() & 1 test itself (`ands`, then nAnim = 26 + 8 * bit): the fall test (line 4431, depth 2) was resolved into
+// that select's condition, ours compares nAnim (cmp #0x1f). The DWARF has no bFall local (only nAnim and
+// iCurrentAnimId), so line 4431 tests nAnim; `< ANIM_STD_HIT_FRONT` and `<= ANIM_STD_HIGHIMPACT_RIGHT` give the same
+// code, the three `!=` tests and an `==` chain are longer, and an if/else for case 2 is 36 bytes short
 void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed)
 {
     AnimationId nAnim;
@@ -3370,40 +3385,27 @@ void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed)
     if ((m_nHitLevel == MHIT_LEVEL_HIGH_LONG || m_nHitLevel == MHIT_LEVEL_GROUND) &&
         ((!pPed->IsPlayer() && (CGeneral::GetRandomNumber() & 1)) || (CGeneral::GetRandomNumber() & 7) == 0))
     {
-        bool bFall;
         switch (m_nDirn)
         {
         case 1:
             nAnim = ANIM_STD_HIGHIMPACT_LEFT;
-            bFall = true;
             break;
         case 2:
-            bFall = (CGeneral::GetRandomNumber() & 1) == 0;
-            nAnim = bFall ? ANIM_STD_HIGHIMPACT_BACK : ANIM_STD_HIT_BACK;
+            nAnim = (CGeneral::GetRandomNumber() & 1) ? ANIM_STD_HIT_BACK : ANIM_STD_HIGHIMPACT_BACK;
             break;
         case 3:
             nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
-            bFall = true;
             break;
         default:
             if (m_nHitLevel == MHIT_LEVEL_GROUND)
-            {
                 nAnim = ANIM_STD_KO_SHOT_STOMACH;
-                bFall = true;
-            }
             else if (CGeneral::GetRandomNumber() & 1)
-            {
                 nAnim = ANIM_STD_HIT_WALK;
-                bFall = false;
-            }
             else
-            {
-                bFall = (CGeneral::GetRandomNumber() & 1) == 0;
-                nAnim = bFall ? ANIM_STD_KO_SHOT_FACE : ANIM_STD_HIT_FRONT;
-            }
+                nAnim = (CGeneral::GetRandomNumber() & 1) ? ANIM_STD_HIT_FRONT : ANIM_STD_KO_SHOT_FACE;
             break;
         }
-        if (bFall)
+        if (nAnim < ANIM_STD_HIT_FRONT)
         {
             if (pPed->m_pAttachToEntity == NULL)
             {
@@ -5396,6 +5398,8 @@ bool CTaskSimpleGangDriveBy::MakeAbortable(CPed *pPed, const int iPriority, cons
     return false;
 }
 
+// GetHealth() is the field (no inlined call in the DWARF), nGroup isn't a local and nDoor starts at 0 (its location
+// list), with no byte change.
 // TODO: same size; the AimGun call is laid out after the flag test instead of after the blend test: an exact tie in
 // MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >= freq(P1->AimGun) * 0.2, 0.1 both)
 bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
@@ -5411,7 +5415,7 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         m_nLOSCheckTime = CTimer::GetTimeInMilliseconds() + CGeneral::GetRandomNumberInRange(0, 1000);
     if (m_pWeaponInfo == NULL)
         m_pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
-    if (!pPed->m_nPedFlags.bInVehicle || !pPed->m_pMyVehicle || pPed->GetHealth() < 1.0f)
+    if (!pPed->m_nPedFlags.bInVehicle || !pPed->m_pMyVehicle || pPed->m_nHealth < 1.0f)
     {
         MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
         return true;
@@ -5427,18 +5431,18 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         }
         else if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
         {
-            AssocGroupId nGroup = ANIM_BIKE_DRIVEBY;
             if (((CBike *)pPed->m_pMyVehicle)->RideAnimData.m_animGroup == ANIM_BIKE_PED &&
                 pPed->m_pMyVehicle->pDriver == pPed)
-                nGroup = ANIM_COP_DRIVEBY;
-            m_nRequiredAnimGroup = nGroup;
+                m_nRequiredAnimGroup = ANIM_COP_DRIVEBY;
+            else
+                m_nRequiredAnimGroup = ANIM_BIKE_DRIVEBY;
             m_bSeatRHS = false;
         }
         else
         {
             if (pPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
             {
-                uint8 nDoor;
+                uint8 nDoor = 0;
                 if (pPed->m_pMyVehicle->pPassengers[0] == pPed)
                 {
                     nDoor = 8;
@@ -7101,16 +7105,10 @@ CTask *CTaskComplexSeekCoverUntilTargetDead::CreateNextSubTask(CPed *pPed)
     return CreateFirstSubTask(pPed);
 }
 
-// TODO: the original tests m_pTargetPed and m_pCoverPed in one IT block and keeps one register fewer (this in r4,
-// pPed in r5, reused for the result); the line table puts the body inside `if (m_pTargetPed && m_pCoverPed)`
-// (`&&` at column 17, RegisterReference at depth 2) with one return at the end (line 10536), which alone doesn't
-// change the code. Why ours is 16 bytes long: MachineCSE reuses the second test's `mov 0` (the NULL result's phi
-// operand, used only by a COPY) for the sequence constructor's zero stores (its block is that test's successor),
-// so PHIElimination splits the return edges into a `mov r8, #0` block. IR surgery: with the second test's phi
-// operand a non-constant (the loaded, null m_pCoverPed) everything but the IT block matches (368 bytes, this in r4,
-// result in r5), so the original's second test edge doesn't materialise its own NULL. No source shape found yet
-// (`!a || !b` early return, `else return NULL`, a result local: no change). The original also folds the second
-// test's address (`[r4, #0x14]`): CodeGenPrepare sinks it only when `this` is used in that block
+// The condition tests m_pCoverPed first (line 10518's columns: the cover load at the condition's start, the target
+// test at the `&&`): SimplifyCFG speculates the cheap target test into the first block (an `or` of both), and
+// SelectionDAGBuilder splits the `or` back into two branches with the target test first, so the cover load lands in
+// the second one with the shared NULL.
 CTask *CTaskComplexSeekCoverUntilTargetDead::CreateFirstSubTask(CPed *pPed)
 {
     if (m_pTargetPed)
@@ -7119,7 +7117,7 @@ CTask *CTaskComplexSeekCoverUntilTargetDead::CreateFirstSubTask(CPed *pPed)
         m_pCoverPed->CleanUpOldReference((CEntity **)&m_pCoverPed);
     m_pCoverPed = GetCoverPed(pPed);
     m_pTargetPed = GetTargetPed();
-    if (m_pTargetPed && m_pCoverPed)
+    if (m_pCoverPed && m_pTargetPed)
     {
         m_pTargetPed->RegisterReference((CEntity **)&m_pTargetPed);
         m_pCoverPed->RegisterReference((CEntity **)&m_pCoverPed);
