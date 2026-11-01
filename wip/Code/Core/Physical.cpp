@@ -1,63 +1,54 @@
-// Partial draft: 56/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
+// Partial draft: 60/67 emitted functions match (including inherited inline copies); the constructor is a FAKEMATCH
 // (the quaternion's zeroing moved before m_fPrevDistFromCam, see its comment).
+// Same size, not matching:
+// - ApplyCollision(CPhysical*) and ApplySoftCollision(CPhysical*) (idiff ratio 0.999/0.998): only the three vmuls of
+//   `vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB)` in the ped/non-ped case: the original
+//   multiplies (normal, f), ours (f, normal). The text is the line table's (the '/' at column 60 of 2403 and 3299 in
+//   the original). Ours gets the order from Reassociate's operand canonicalisation (the fdiv outranks the normal's
+//   loads, which EarlyCSE shared with vecForceA's), so in the original something kept the normal's loads ranked at
+//   least as high at that point (a later load of the normal, or a lower-ranked divisor); not found.
+//   Both functions are otherwise checked against the binary: in ApplyCollision(CPhysical*)'s ped/ped case each
+//   ReportCollision is inside its `!bInfiniteMass && !bCoorsFrozenByScript` block (the original skips the report
+//   for a frozen ped); ApplySoftCollision(CPhysical*) clears bThisStandingOnPhysical with
+//   bPhysicalMovingInfiniteMass, as ApplyCollision(CPhysical*) does. The forces are `(Va2 - Va) * Ma` and
+//   `-(Vb2 - Vb) * Mb` (columns 30/36 and 31/37). The ped/ped forces are kept in vecSpeedA/vecSpeedB (both have no
+//   location): that by-value use types every vecSpeedA/B component as an integer, as the original's ldrd/vmov show;
+//   unverified which local the original reuses.
+// - ApplyCollision(CEntity*): the two ReportCollision calls' argument set-up is scheduled differently (the original
+//   divides early in the non-ped branch, late in the ped one; ours the other way round). The line table nests the
+//   vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`); nesting it didn't change
+//   the code. The report's division is at column 152 of 1901/1949, so its arguments are spelt shorter than ours.
+// - ApplyCollisionAlt: the greedy allocator gives the 1.0 constant (shared with fSpeedForAudio) S16 and fMass S18,
+//   the original the other way round (`-debug-only=regalloc`: the constant's live range is the longer one, so it is
+//   allocated first); the ped branch's ReportCollision divides early, as in ApplyCollision(CEntity*).
 // Drafted, not matching:
-// - ApplyCollision(CPhysical*) (-48 bytes, idiff ratio 0.77): drafted from the binary; the DWARF's inlined calls agree
-//   (but for the CVector constructors every operator* shows here). Set-up: MassMultA/B (the towed vehicle's mass ratio
-//   for a vehicle, 10 for a ped standing on the other), bPhysicalMovingInfiniteMass also for an attached entity that
-//   isn't hanging, the lamp-post normal; static paths for peds (uproot limit < 9999) and others (fSmashMult 3 for bikes,
-//   ObjectDamage, `GetIsStuck() && m_nFlags.bHasHitWall`, glass, hydrant, parking meters, TEST_HIT_TREE_FORCE_MULT);
-//   the four cases with door-physics masses and SUPERPOWERCAR_CHEAT. The ped/ped case keeps its forces in
-//   vecSpeedA/vecSpeedB (both have no location): that by-value use is what types every vecSpeedA/B component as an
-//   integer, as the original's ldrd/vmov show (vecForceA there gave float registers and 300 bytes less; unverified
-//   which local the original reuses). Left: register choices (bPhysicalMovingInfiniteMass spilled in the original),
-//   and the ped/ped `!bInfiniteMass && !bCoorsFrozenByScript` test, which ours merges with ApplyMoveForce's
-//   door/hanging test (0x2064) where the original keeps 0x2004 and 0x60 apart.
 // - ProcessCollisionSectorList (+116 bytes, ratio 0.28): logic checked against the binary branch by branch. The
 //   list loop is `while (count--)` over a switch whose case 0 is the loop exit (buildings, vehicles, objects, peds;
 //   pList starts NULL); entities that aren't touching clear the no-collision vehicle links (4861-4864). Buildings and
 //   bInfiniteMassFixed/bForceBuildingCol entities collide with ApplyCollisionAlt/ApplySoftCollision(CEntity*) and the
 //   friction rules for boats (base type 5), trains, wrecked and parked vehicles and model 441; physical entities go
-//   through the four HasContacted cases, then KillPedWithCar/ObjectDamage. bReturnTrueAtEnd is set when
-//   CWorld::bSecondShift. The frictions are zeroed by two assignments (the original's memset), not a chained one.
-//   Left: ours moves more floats through core registers (vmov 78 against 49, vorr 10 against 2), pList and
-//   nNoOfSoftCollisions sit 4-8 bytes higher in the frame.
-// - ApplySoftCollision(CPhysical*) (+48 bytes, ratio 0.58): mass multipliers, the static-entity path (non-objects
-//   first, then object uprooting, glass, hydrant, parking meters, havoc stat) and the four ped/non-ped cases; the
-//   ped/ped forces in vecSpeedA/vecSpeedB as in ApplyCollision(CPhysical*) (+228 bytes, closer). Unverified shapes:
-//   the `if (Va - Vcog < 0.0f)` blocks (an early return gives the same code), MIN(Vb, 0.0f) (no CMaths::Min in the
-//   DWARF). Left: block placement of the set-up's MassMultA else-branch and register choices.
-// - ProcessCollision: byte-identical except its tail call to RemoveAndAdd, a branch inside the unit whose offset
-//   matches once ApplySpeed (between the two) has the original's size.
-// - ApplySpeed (-16 bytes): pool-ball (crossing times, pockets from the 0.06 margins, cushion friction) and door
-//   (DOOR_LIMIT_ANGLE/BOUNCE_MULT statics) paths checked against the binary. Left: the original and-folds the first
-//   crossing test (`vcmpe pos, max; itt gt; vcmpegt speed, #0`) and tests the speed first in the else-if; ours tests
-//   the speed first in both (operand swaps, `else`-less ifs and GetPosition() didn't change it).
-// - PositionAttachedEntity (-52 bytes): drafted from the binary; the detach conditions (forklift 530, dumper 406,
-//   parent damage) are written with a `goto Detach` (bForceDetach is const 0 in the DWARF); unverified shape.
-// - ProcessCollisionSectorList_SimpleCar (+32 bytes; zeroing the frictions in two assignments took 12 off): logic
-//   checked branch by branch against the binary (four HasContacted cases; friction only after a collision was
-//   applied; the first entity with collisions returns true).
-//   The outer loop is `while (count--)` over a switch (objects, then vehicles), as the pre-decrement tests show; pList
-//   starts NULL (the original's `movs r1, #0`); pNode is the `for`'s (its DWARF block), which took 64 bytes off. Ours
-//   still hoists `&m_vecMoveFriction`/`&m_vecTurnFriction` to the entry (frame 0x50 against 0x48); the DWARF's
-//   `bDone` (5242, 0 then 1 from the first applied collision) isn't placed.
-// - ApplyCollisionAlt (same size): the greedy allocator gives the 1.0 constant (shared with fSpeedForAudio) S16 and
-//   fMass S18, the original the other way round (`-debug-only=regalloc`: the constant's live range is the longer one,
-//   so it is allocated first); the ped branch's ReportCollision divides early, as in ApplyCollision(CEntity*) below.
-// Near misses:
-// - ApplyCollision(CEntity*): same size; the two ReportCollision calls' argument set-up is scheduled differently
-//   (the original divides early in the non-ped branch, late in the ped one; ours the other way round). The line
-//   table nests the vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`); nesting
-//   it didn't change the code.
+//   through the four HasContacted cases (bDone set by each applied collision, as its location list and the lines
+//   between ApplyCollision and its fMaxImpulse show), then KillPedWithCar/ObjectDamage. bReturnTrueAtEnd is set when
+//   CWorld::bSecondShift. The frictions are zeroed by two assignments (the original's memset).
+//   Left: the original keeps `this` in a stack slot (sp+0xbc, every inlined `this` in the DWARF) and hoists other
+//   float constants (1.0, 20.0, 0.2, 0.6; ours 20.0, 0.2, 0.6, 0.3, 0.707); ours moves more floats through core
+//   registers (vmov 78 against 49). Line 4266:29 puts GetIsTouching 22 characters after a leading `&&`, as in
+//   `&& (bIsTouching=pEntity->GetIsTouching(centre, radius)))` (bIsTouching is const 1 in the DWARF); that single-if
+//   shape with `else if (!bIsTouching)` cost 36 bytes, unverified.
 // - Both AttachEntityToEntity overloads (-2 each): the original tests pEnt's bInfiniteMass (ldrb) in its own branch
 //   before !bHangingPhysics (cbnz); ours folds the two into an `and i1` (SimplifyCFG's FoldBranchToCommonDest at the
 //   first SimplifyCFG after EarlyCSE: the hanging test's block is one `and` + icmp of the flags EarlyCSE reused from
 //   the 5563 reload, cheap enough to speculate) that Reassociate orders hanging-first. The ldrb is SimplifySetCC's
 //   load narrowing, which needs the `and` to have one use: IR surgery that only splits or swaps the `and i1` leaves
-//   a dead second setcc (SelectionDAGBuilder's inverted branch) and keeps the word load. So the original's hanging
-//   test never reached that SimplifyCFG as a foldable block: something in the source keeps it a load there (or the
-//   condition in another block). Columns: `pEnt->GetIsPhysical() && <B>` on 5565, `\t&& <17 chars> &&
-//   GetIsTypeObject())` on 5566 (B's branch at the second `&&`, 5566:2).
+//   a dead second setcc (SelectionDAGBuilder's inverted branch) and keeps the word load. In the original the hanging
+//   test reuses the `and` of line 5551 (`ands r1, r0, #0x40` kept live to 5566:23). Columns: `pEnt->GetIsPhysical()
+//   && <B>` on 5565, `\t&& !m_nPhysicalFlags.bHangingPhysics && GetIsTypeObject())` on 5566 (the cbnz at the
+//   bHangingPhysics member's column 23).
+// Matching since the last pass (see the journal): ApplySpeed (the time step read as CTimer::GetTimeStep() in each
+// test, `>=` for the door's crossing time), ProcessCollision (its tail call's offset), PositionAttachedEntity (the
+// 406/530 detach rules with bForceDetach, ResetOrientation + Rotate, SetUsesCollision after the 363 detach),
+// ProcessCollisionSectorList_SimpleCar (`else if` after the lamp-post test, pPhysical declared before the
+// `nNoOfCollisions > 0` test, SetHasContacted before the friction restores).
 // Resume with anno.py/lines.py --cols/idiff.py. AddToMovingList needs allocation/assignment before
 // linking the node; DettachAutoAttachedEntity clears no-collision, parent, quaternion, offset
 // in that source-line order. ApplySpringDampeningOld is fully reconstructed and matches.
@@ -543,10 +534,11 @@ void CPhysical::ApplySpeed()
     {
         if (m_nPhysicalFlags.bDoGravity)
         {
-            if (GetMatrix().tz + fTimeStep * m_vecMoveSpeed.z < CWorld::SnookerTableMin.z)
+            if (GetMatrix().tz + m_vecMoveSpeed.z * CTimer::GetTimeStep() < CWorld::SnookerTableMin.z)
             {
                 GetMatrix().tz = CWorld::SnookerTableMin.z;
-                m_vecMoveSpeed = m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
+                m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
+                m_vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
             }
         }
         else
@@ -554,15 +546,17 @@ void CPhysical::ApplySpeed()
             float fCrossTimeX = 1000.0f;
             float fCrossTimeY = 1000.0f;
 
-            if (GetMatrix().tx + fTimeStep * m_vecMoveSpeed.x > CWorld::SnookerTableMax.x && m_vecMoveSpeed.x > 0.0f)
+            if (GetMatrix().tx + m_vecMoveSpeed.x * CTimer::GetTimeStep() > CWorld::SnookerTableMax.x &&
+                m_vecMoveSpeed.x > 0.0f)
                 fCrossTimeX = (CWorld::SnookerTableMax.x - GetMatrix().tx) / m_vecMoveSpeed.x;
-            else if (GetMatrix().tx + fTimeStep * m_vecMoveSpeed.x < CWorld::SnookerTableMin.x &&
+            else if (GetMatrix().tx + m_vecMoveSpeed.x * CTimer::GetTimeStep() < CWorld::SnookerTableMin.x &&
                      m_vecMoveSpeed.x < 0.0f)
                 fCrossTimeX = (CWorld::SnookerTableMin.x - GetMatrix().tx) / m_vecMoveSpeed.x;
 
-            if (GetMatrix().ty + fTimeStep * m_vecMoveSpeed.y > CWorld::SnookerTableMax.y && m_vecMoveSpeed.y > 0.0f)
+            if (GetMatrix().ty + m_vecMoveSpeed.y * CTimer::GetTimeStep() > CWorld::SnookerTableMax.y &&
+                m_vecMoveSpeed.y > 0.0f)
                 fCrossTimeY = (CWorld::SnookerTableMax.y - GetMatrix().ty) / m_vecMoveSpeed.y;
-            else if (GetMatrix().ty + fTimeStep * m_vecMoveSpeed.y < CWorld::SnookerTableMin.y &&
+            else if (GetMatrix().ty + m_vecMoveSpeed.y * CTimer::GetTimeStep() < CWorld::SnookerTableMin.y &&
                      m_vecMoveSpeed.y < 0.0f)
                 fCrossTimeY = (CWorld::SnookerTableMin.y - GetMatrix().ty) / m_vecMoveSpeed.y;
 
@@ -664,13 +658,13 @@ void CPhysical::ApplySpeed()
 
         float fCrossTimeZ = -1000.0f;
         if (m_vecTurnSpeed.z > 0.0f &&
-            fCurrentHeading + m_vecTurnSpeed.z * fTimeStep > fOriginalHeading + DOOR_LIMIT_ANGLE)
+            fCurrentHeading + m_vecTurnSpeed.z * CTimer::GetTimeStep() > fOriginalHeading + DOOR_LIMIT_ANGLE)
             fCrossTimeZ = (fOriginalHeading + DOOR_LIMIT_ANGLE - fCurrentHeading) / m_vecTurnSpeed.z;
         else if (m_vecTurnSpeed.z < 0.0f &&
-                 fCurrentHeading + m_vecTurnSpeed.z * fTimeStep < fOriginalHeading - DOOR_LIMIT_ANGLE)
+                 fCurrentHeading + m_vecTurnSpeed.z * CTimer::GetTimeStep() < fOriginalHeading - DOOR_LIMIT_ANGLE)
             fCrossTimeZ = (fOriginalHeading - DOOR_LIMIT_ANGLE - fCurrentHeading) / m_vecTurnSpeed.z;
 
-        if (fCrossTimeZ > -fTimeStep)
+        if (fCrossTimeZ >= -fTimeStep)
         {
             CTimer::SetTimeStep(fCrossTimeZ);
             ApplyTurnSpeed();
@@ -1601,6 +1595,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                     else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                             fImpulseMagnitudeB))
                                     {
+                                        bDone = true;
                                         fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
                                         fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
 
@@ -1635,6 +1630,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                     else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                             fImpulseMagnitudeB))
                                     {
+                                        bDone = true;
                                         fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
                                         fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
 
@@ -1695,6 +1691,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                     else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                             fImpulseMagnitudeB))
                                     {
+                                        bDone = true;
                                         fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
                                         fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
 
@@ -1747,6 +1744,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y)
                                     else if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                                             fImpulseMagnitudeB))
                                     {
+                                        bDone = true;
                                         fMaxImpulseA = MAX(fMaxImpulseA, fImpulseMagnitudeA);
                                         fMaxImpulseB = MAX(fMaxImpulseB, fImpulseMagnitudeB);
 
@@ -1915,18 +1913,20 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
 
             if (pEntity->GetIsTypeObject() && ((CObject *)pEntity)->m_nObjectFlags.bLampPostCollision &&
                 pEntity->GetMatrix().GetUp().z < 0.66f)
-                continue;
-
-            if (pEntity != this && pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
-                pEntity->GetUsesCollision() && pEntity->GetIsTouching(centre, radius))
+            {
+            }
+            else if (pEntity != this && pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
+                     pEntity->GetUsesCollision() && pEntity->GetIsTouching(centre, radius))
             {
                 pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
                 nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
 
+                CPhysical *pPhysical = (CPhysical *)pEntity;
+
                 if (nNoOfCollisions > 0)
                 {
-                    CPhysical *pPhysical = (CPhysical *)pEntity;
+                    bool bDone = false;
 
                     if (GetHasContacted() && pEntity->GetHasContacted())
                     {
@@ -1934,6 +1934,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
                         {
                             if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
                             {
+                                bDone = true;
                                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
                             }
@@ -1952,6 +1953,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
                         {
                             if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
                             {
+                                bDone = true;
                                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
 
@@ -1967,9 +1969,9 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
 
                         if (!GetHasContacted())
                         {
+                            SetHasContacted(true);
                             m_vecMoveFriction = vecOldMoveFriction;
                             m_vecTurnFriction = vecOldTurnFriction;
-                            SetHasContacted(true);
                         }
                     }
                     else if (pEntity->GetHasContacted())
@@ -1985,6 +1987,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
                         {
                             if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
                             {
+                                bDone = true;
                                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
 
@@ -2000,9 +2003,9 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
 
                         if (!pEntity->GetHasContacted())
                         {
+                            pEntity->SetHasContacted(true);
                             pPhysical->m_vecMoveFriction = vecOldMoveFriction;
                             pPhysical->m_vecTurnFriction = vecOldTurnFriction;
-                            pEntity->SetHasContacted(true);
                         }
                     }
                     else
@@ -2011,6 +2014,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
                         {
                             if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA, fImpulseMagnitudeB))
                             {
+                                bDone = true;
                                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity, aColPoints[i], 1.0f);
                                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this, aColPoints[i], -1.0f);
 
@@ -2494,7 +2498,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
     }
 
     if ((pPhysical->m_nPhysicalFlags.bInfiniteMass && !pPhysical->m_nPhysicalFlags.bInfiniteMassFixed) ||
-        (!pPhysical->m_nPhysicalFlags.bHangingPhysics && pPhysical->m_pAttachToEntity))
+        (pPhysical->m_pAttachToEntity && !pPhysical->m_nPhysicalFlags.bHangingPhysics))
     {
         bThisStandingOnPhysical = false;
         bPhysicalMovingInfiniteMass = true;
@@ -2702,15 +2706,17 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             else
                 Va2 = Vcog - E * (Va - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
 
             vecSpeedA = colPoint.GetNormal() * fImpulseMagnitudeA;
             if (!m_nPhysicalFlags.bInfiniteMass && !m_nPhysicalFlags.bCoorsFrozenByScript)
+            {
                 ApplyMoveForce(vecSpeedA);
 
-            AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
-                                        colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma, 1.0f,
-                                        false, false);
+                AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
+                                            colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeA / Ma,
+                                            1.0f, false, false);
+            }
 
             if (bForceSecondPedResponse)
             {
@@ -2719,7 +2725,7 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                 else
                     Vb2 = Vcog - E * (Vb - Vcog);
 
-                fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+                fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
                 vecSpeedB = colPoint.GetNormal() * -fImpulseMagnitudeB;
                 if (!pPhysical->m_nPhysicalFlags.bInfiniteMass && !pPhysical->m_nPhysicalFlags.bCoorsFrozenByScript)
@@ -2728,11 +2734,11 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
                         pPhysical->UnsetIsInSafePosition();
 
                     pPhysical->ApplyMoveForce(vecSpeedB);
-                }
 
-                AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
-                                            colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb,
-                                            1.0f, false, false);
+                    AudioEngine.ReportCollision(pPhysical, this, colPoint.GetSurfaceTypeB(), colPoint.GetSurfaceTypeA(),
+                                                colPoint.m_vecPosition, &colPoint.GetNormal(), fImpulseMagnitudeB / Mb,
+                                                1.0f, false, false);
+                }
             }
             return true;
         }
@@ -2776,8 +2782,8 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             else
                 Vb2 = Vcog - E * (Vb - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
-            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
+            fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
             vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
@@ -2849,8 +2855,8 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             else
                 Vb2 = Vcog - E * (Vb - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
-            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
+            fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
             vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
@@ -2942,8 +2948,8 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
             else
                 Vb2 = Vcog - E * (Vb - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
-            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
+            fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
             vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
@@ -3296,7 +3302,10 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
     }
 
     if (pPhysical->m_nPhysicalFlags.bInfiniteMass && !pPhysical->m_nPhysicalFlags.bInfiniteMassFixed)
+    {
+        bThisStandingOnPhysical = false;
         bPhysicalMovingInfiniteMass = true;
+    }
 
     CVector vecCOMa = Multiply3x3(GetMatrix(), m_vecCOM);
     CVector vecCOMb = Multiply3x3(pPhysical->GetMatrix(), pPhysical->m_vecCOM);
@@ -3440,7 +3449,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
             else
                 Va2 = Vcog - E * (Va - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
 
             vecSpeedA = colPoint.GetNormal() * fImpulseMagnitudeA;
             if (!m_nPhysicalFlags.bInfiniteMass)
@@ -3457,7 +3466,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 else
                     Vb2 = Vcog - E * (Vb - Vcog);
 
-                fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+                fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
                 vecSpeedB = colPoint.GetNormal() * -fImpulseMagnitudeB;
                 if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
@@ -3505,8 +3514,8 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
             else
                 Vb2 = Vcog - E * (Vb - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
-            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
+            fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
             vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
@@ -3516,7 +3525,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 if (vecForceA.z < 0.0f)
                     vecForceA.z = 0.0f;
 
-                if (bThisStandingOnPhysical && !bPhysicalMovingInfiniteMass)
+                if (bThisStandingOnPhysical)
                 {
                     vecForceA.x *= 2.0f;
                     vecForceA.y *= 2.0f;
@@ -3525,8 +3534,7 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
                 ApplyMoveForce(vecForceA);
             }
 
-            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
-                !(bThisStandingOnPhysical && !bPhysicalMovingInfiniteMass))
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass && !bThisStandingOnPhysical)
                 pPhysical->ApplyForce(vecForceB, vecOffsetB, true);
 
             AudioEngine.ReportCollision(this, pPhysical, colPoint.GetSurfaceTypeA(), colPoint.GetSurfaceTypeB(),
@@ -3570,8 +3578,8 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
             else
                 Vb2 = Vcog - E * (Vb - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
-            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
+            fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
             vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
@@ -3651,8 +3659,8 @@ bool CPhysical::ApplySoftCollision(CPhysical *pPhysical, CColPoint &colPoint, fl
             else
                 Vb2 = Vcog - E * (Vb - Vcog);
 
-            fImpulseMagnitudeA = Ma * (Va2 - Va);
-            fImpulseMagnitudeB = -Mb * (Vb2 - Vb);
+            fImpulseMagnitudeA = (Va2 - Va) * Ma;
+            fImpulseMagnitudeB = -(Vb2 - Vb) * Mb;
 
             vecForceA = colPoint.GetNormal() * (fImpulseMagnitudeA / MassMultA);
             vecForceB = colPoint.GetNormal() * (-fImpulseMagnitudeB / MassMultB);
@@ -4169,13 +4177,17 @@ void CPhysical::PositionAttachedEntity()
             newMatrix = GetMatrix();
         else
         {
-            tempMatrix.SetRotate(m_vecAttachTiltOffset);
+            tempMatrix.ResetOrientation();
+            tempMatrix.Rotate(m_vecAttachTiltOffset);
 
             newMatrix = sourceMatrix;
             newMatrix *= tempMatrix;
         }
 
-        newMatrix.GetTranslate() = Multiply3x3(sourceMatrix, m_vecAttachPosnOffset) + sourceMatrix.GetTranslate();
+        CVector vecFinalPosition = Multiply3x3(sourceMatrix, m_vecAttachPosnOffset) + sourceMatrix.GetTranslate();
+        newMatrix.tx = vecFinalPosition.x;
+        newMatrix.ty = vecFinalPosition.y;
+        newMatrix.tz = vecFinalPosition.z;
     }
 
     SetMatrix(newMatrix);
@@ -4196,29 +4208,31 @@ void CPhysical::PositionAttachedEntity()
             CAutomobile *pParentCar = (CAutomobile *)m_pAttachToEntity;
             bool bForceDetach = false;
 
-            if (m_pAttachToEntity->GetModelIndex() == 530)
-            {
-                if (pParentCar->m_nSuspensionHydraulics == 0 && pParentCar->m_nOldSuspensionHydraulics != 0)
-                    goto Detach;
-            }
-            else if (m_pAttachToEntity->GetModelIndex() == 406)
+            if (m_pAttachToEntity->GetModelIndex() == 406)
             {
                 if (pParentCar->m_nSuspensionHydraulics != 0 &&
                     pParentCar->m_nSuspensionHydraulics != pParentCar->m_nOldSuspensionHydraulics)
-                    goto Detach;
+                    bForceDetach = true;
+                else if (GetDamageImpulseMagnitude() > 0.0f && GetDamageEntity() &&
+                         GetDamageEntity()->GetIsTypeBuilding())
+                    bForceDetach = true;
+            }
+            else if (m_pAttachToEntity->GetModelIndex() == 530)
+            {
+                if (pParentCar->m_nSuspensionHydraulics == 0 && pParentCar->m_nOldSuspensionHydraulics != 0)
+                    bForceDetach = true;
+                else if (GetDamageImpulseMagnitude() > 0.1f * m_fMass && GetDamageEntity() &&
+                         GetDamageEntity()->GetIsTypeBuilding())
+                    bForceDetach = true;
             }
 
-            if (GetDamageImpulseMagnitude() > 0.1f * m_fMass && GetDamageEntity() &&
-                GetDamageEntity()->GetIsTypeBuilding())
-                goto Detach;
-
-            if ((pParentCar->GetDamageImpulseMagnitude() > 0.0f && pParentCar->GetMatrix().GetUp().z < 0.1f) ||
+            if (bForceDetach ||
+                (pParentCar->GetDamageImpulseMagnitude() > 0.0f && pParentCar->GetMatrix().GetUp().z < 0.1f) ||
                 (pParentCar->GetDamageImpulseMagnitude() > 1.0f && pParentCar->GetMatrix().GetForward().z > 0.87f) ||
                 (pParentCar->GetDamageImpulseMagnitude() > 500.0f &&
                  DotProduct(pParentCar->m_vecDamageNormal, pParentCar->GetMatrix().GetUp()) < 0.7f &&
                  pParentCar->m_vecMoveSpeed.MagnitudeSqr() < 0.09f))
             {
-            Detach:
                 CEntity *pTempEnt = m_pAttachToEntity;
                 DettachAutoAttachedEntity();
                 if (!m_nPhysicalFlags.bInfiniteMass)
@@ -4249,6 +4263,7 @@ void CPhysical::PositionAttachedEntity()
         if (!m_pAttachToEntity->GetUsesCollision())
         {
             DettachAutoAttachedEntity();
+            SetUsesCollision(true);
             return;
         }
     }
@@ -4264,7 +4279,7 @@ void CPhysical::PositionAttachedEntity()
             vecDelta *= 2.0f / vecDelta.Magnitude();
 
         CVector vecNewVel = vecDelta / CMaths::Max(CTimer::GetTimeStep(), 1.0f);
-        vecDelta = vecNewVel - vecOrigVel;
+        vecDelta = vecNewVel - m_vecMoveSpeed;
         SetMoveSpeed(vecNewVel);
 
         vecDelta *= -m_fMass;
@@ -4277,7 +4292,7 @@ void CPhysical::PositionAttachedEntity()
             if (m_pAttachToEntity->GetUsesCollision() &&
                 !((CPhysical *)m_pAttachToEntity)->m_nPhysicalFlags.bInfiniteMass)
                 ((CPhysical *)m_pAttachToEntity)
-                    ->ApplyForce(-vecDelta, GetPosition() + vecPos - m_pAttachToEntity->GetPosition(), true);
+                    ->ApplyForce(-vecDelta, vecPos + GetPosition() - m_pAttachToEntity->GetPosition(), true);
 
             static const float HANGING_ATTACH_APPLY_TURNSPEED_MULT = 0.00001f;
             static const float HANGING_ATTACH_APPLY_TURNSPEED_CAP = 0.5f;
