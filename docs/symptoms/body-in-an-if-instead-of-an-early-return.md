@@ -13,3 +13,8 @@ not after `if (!a && !b && !c) return;`. The columns of the `||` operators confi
 function, a bool declared on one line and set on another (`bool bExtraCrossHairMode = false;` then
 `if (...) bExtraCrossHairMode = true;`, two different declaration and statement lines) had to be written that way,
 not as `bool b = a || c;`.
+
+A smaller case: in `COcclusion::AddOne` ours was 4 bytes short because the original has two `pop` blocks, one at the
+end of the `!bInterior` path and one shared by every early return; ours had one. Writing both capacity checks as
+`if (NumOccludersOnMap < 1000) { ... }` and `if (NumInteriorOccludersOnMap < 40) { ... }` instead of
+`if (... >= 1000) return;` gave the second `pop` (only both together did).
