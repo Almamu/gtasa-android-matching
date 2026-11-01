@@ -1,22 +1,3 @@
-// Not matching yet (chunk #173). Left:
-// - the header's CreateTask functions aren't inline yet. Their bodies (only inlined into CTask::CreateTask, Task.cpp)
-//   start with a data-fence read (`if (UseDataFence) { UseDataFence = false; LoadDataFromWorkBuffer(.., 2); ... }`)
-//   that no hand-written header has yet; they can only be checked once Task.cpp is decompiled.
-// - ProstituteSolicit::IsTaskValid is 4 bytes short: SimplifyCFG folds the bInVehicle and bIsBeingArrested tests into
-//   one branch (FoldBranchToCommonDest; after EarlyCSE both tests read the one i128 load of CPedFlags' storage unit);
-//   the original tests them with two branches (separate loads of the words at 0x484 and 0x48c) and returns from the
-//   second directly (`popmi`), sharing that return (and the m_pMyVehicle test's) with the pPunterPed/pPlayerPed
-//   tests, while bInVehicle's goes with the later tests. Its line table has the pPlayerPed compare at line 0,
-//   bInVehicle at 4745 (`== false` at column 56, the member at 45) and line 4746 with the m_pMyVehicle load at
-//   column 16 and the arrested test at 29 (`pPunterPed->m_pMyVehicle && ` at three tabs would put `&&` there).
-//   Tried without effect: one `||` condition, `else if` chains, nesting the rest under `if (pPunterPed && pPunterPed
-//   == pPlayerPed)` with a final `return false`, the arrested flag in a local, `== true` / `!= false`,
-//   `bIsBeingArrested || !m_pMyVehicle`, and (as a probe only) reading either flag's word through a uint32 pointer
-//   (still folded).
-// - ProstituteSolicit::CreateFirstSubTask only differs in its tail branch to CreateSubTask, which depends on where the
-//   function lands in the object (it should match once IsTaskValid does).
-// - The CTaskComplexSeekEntity<...> instances emitted here are TaskSeekEntity.h's templates: they follow that header
-//   (worked on with TaskSeekEntity.cpp).
 #include "TaskGangs.h"
 #include "TaskBasic.h"
 #include "TaskGoTo.h"
@@ -68,28 +49,6 @@
 
 // defined in Entity.cpp
 bool IsEntityPointerValid(CEntity *pEntity);
-
-const float CTaskComplexGangFollower::ms_fDistFromLeaderCanStop = 8.0f;
-const float CTaskComplexGangFollower::ms_fDistFromLeaderCanStopSqr = 64.0f;
-const float CTaskComplexGangFollower::ms_fTargetSlowDownDist = 5.0f;
-const float CTaskComplexGangFollower::ms_fTargetSlowDownDistSqr = 25.0f;
-const float CTaskComplexGangFollower::ms_fLeaderIsMovingDeltaDistSqr = 9.0f;
-const int CTaskComplexGangFollower::ms_iMaxStaticCounter = 8;
-uint32 CTaskComplexGangFollower::ms_nUseClimbing = 1;
-
-const float CTaskComplexProstituteSolicit::ms_fMaxSolicitDistanceSqr = 100.0f;
-const int CTaskComplexProstituteSolicit::ms_iGiveUpTime = 10000;
-const float CTaskComplexProstituteSolicit::ms_fMaxSolicitSpeedSqr = 4.0f;
-const float CTaskComplexProstituteSolicit::ms_fSlowEnoughSpeedForSexSqr = 0.5625f;
-const float CTaskComplexProstituteSolicit::ms_fMinSecludedDistForSexSqr = 400.0f;
-const float CTaskComplexProstituteSolicit::ms_fTooCloseDistForSexSqr = 56.25f;
-const int CTaskComplexProstituteSolicit::ms_iScanForPedsFreq = 1000;
-const float CTaskComplexProstituteSolicit::ms_fGiveUpDistanceSqr = 16.0f;
-const int CTaskComplexProstituteSolicit::ms_iChargePerSec = 2;
-const int CTaskComplexProstituteSolicit::ms_iHealthPerSec = 2;
-const int CTaskComplexProstituteSolicit::ms_iShagFreqSlow = 850;
-const int CTaskComplexProstituteSolicit::ms_iShagFreqMid = 450;
-const int CTaskComplexProstituteSolicit::ms_iShagFreqFast = 120;
 
 ///////////////////////////////////////////////////////////////////////////////
 // CTaskComplexGangLeader
@@ -151,165 +110,6 @@ CTask *CTaskComplexGangLeader::CreateNextSubTask(CPed *pPed)
 CTask *CTaskComplexGangLeader::CreateFirstSubTask(CPed *pPed)
 {
     return CreateNextSubTask(pPed);
-}
-
-void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
-{
-    if (m_scanTimer.IsSet() && !m_scanTimer.IsOutOfTime())
-        return;
-
-    int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
-    if (randNum < 5)
-    {
-        CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
-        for (int32 i = 0; i < 16; i++)
-        {
-            CEntity *pEntity = ppEntitiesInRange[i];
-            if (pEntity)
-            {
-                CVehicle *pVehicle = (CVehicle *)pEntity;
-                // 2: a mission vehicle (VehicleCreatedBy has no names in the DWARF)
-                if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR && pVehicle->GetStatus() == STATUS_ABANDONED &&
-                    !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != 2)
-                {
-                    if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < 300.0f &&
-                        CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < 5.0f)
-                    {
-                        int32 timeToLean = CGeneral::GetRandomNumberInRange(10000, 25000);
-                        CEventLeanOnVehicle *pEvent = new CEventLeanOnVehicle(pVehicle, timeToLean);
-                        CEventGroupEvent groupEvent(pPed, pEvent);
-                        m_pPedGroup->GetGroupIntelligence()->AddEvent(groupEvent);
-                        m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 60000);
-                    }
-                }
-            }
-        }
-    }
-    else if (randNum == 20)
-    {
-        CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
-        for (int32 i = 0; i < 16; i++)
-        {
-            CEntity *pEntity = ppEntitiesInRange[i];
-            if (pEntity)
-            {
-                CPed *pOtherPed = (CPed *)pEntity;
-                if (pOtherPed->GetCharCreatedBy() == RANDOM_CHAR && pPed->GetPedType() == pOtherPed->GetPedType())
-                {
-                    CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pOtherPed);
-                    if (pPedGroup == m_pPedGroup)
-                        continue;
-                    if (pOtherPed->m_nPedFlags.bInVehicle)
-                        continue;
-                    if (CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup]
-                            .GetGroupMembership()
-                            ->IsMember(pOtherPed))
-                        continue;
-
-                    CTaskComplexWander *pWanderTask =
-                        (CTaskComplexWander *)pPed->GetPedIntelligence()->FindTaskActiveByType(
-                            CTaskTypes::TASK_COMPLEX_WANDER);
-                    if (pWanderTask && pWanderTask->GetWanderType() == 4 &&
-                        !((CTaskComplexWanderGang *)pWanderTask)->CanJoinGang())
-                        continue;
-
-                    if (!pPedGroup)
-                    {
-                        int32 groupId = CPedGroups::GetGroupId(m_pPedGroup);
-                        if (m_pPedGroup->GetGroupMembership()->CountMembersExcludingLeader() < 7)
-                        {
-                            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
-                                                      false);
-                            pOtherPed->GetPedIntelligence()->AddEvent(event, false);
-                            m_pPedGroup->GetGroupMembership()->AddFollower(pOtherPed);
-                            m_pPedGroup->Process();
-                        }
-                    }
-
-                    CPed *pClosestPed = NULL;
-                    float closestDistSq = 1000000000.0f;
-                    const CPedGroupMembership &membership = *m_pPedGroup->GetGroupMembership();
-                    for (int32 i = 0; i < 8; i++)
-                    {
-                        CPed *pMember = membership.GetMember(i);
-                        if (pMember && pMember != pOtherPed)
-                        {
-                            CVector vec = pOtherPed->GetPosition() - pMember->GetPosition();
-                            float distSq = vec.MagnitudeSqr();
-                            if (distSq < closestDistSq)
-                            {
-                                closestDistSq = distSq;
-                                pClosestPed = pMember;
-                            }
-                        }
-                    }
-
-                    if (closestDistSq <= 100.0f && closestDistSq >= 16.0f)
-                    {
-                        int32 greetType = CGeneral::GetRandomNumberInRange(0, 7);
-                        CEventCreatePartnerTask event1(greetType, pClosestPed, true, 0.5f);
-                        pOtherPed->GetPedIntelligence()->AddEvent(event1, false);
-                        CEventCreatePartnerTask event2(greetType, pOtherPed, false, 0.5f);
-                        pClosestPed->GetPedIntelligence()->AddEvent(event2, false);
-                    }
-                    m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 10000);
-                    return;
-                }
-            }
-        }
-    }
-}
-
-AnimationId CTaskComplexGangLeader::GetDrinkAnim(CPed *pPed)
-{
-    switch (pPed->GetModelIndex())
-    {
-    case 103:
-    case 105:
-        return ANIM_GANG_DRINK_FAT;
-    }
-    return ANIM_GANG_DRINK;
-}
-
-AnimationId CTaskComplexGangLeader::GetSmokeAnim(CPed *pPed)
-{
-    switch (pPed->GetModelIndex())
-    {
-    case 103:
-    case 105:
-        return ANIM_GANG_SMOKE_FAT;
-    }
-    return ANIM_GANG_SMOKE;
-}
-
-AnimationId CTaskComplexGangLeader::GetRandomGangAmbientAnim(CPed *pPed, CEntity *objectBeingHeld)
-{
-    if (objectBeingHeld)
-    {
-        if (objectBeingHeld->m_nModelIndex == MI_GANG_DRINK)
-        {
-            if (CGeneral::GetRandomTrueFalse())
-                return GetDrinkAnim(pPed);
-            else
-            {
-                int32 randNum = CGeneral::GetRandomNumberInRange(0, 4);
-                return (AnimationId)(ANIM_GANG_TALK_A + randNum);
-            }
-        }
-        else if (objectBeingHeld->m_nModelIndex == MI_GANG_SMOKE)
-        {
-            if (CGeneral::GetRandomTrueFalse())
-                return GetSmokeAnim(pPed);
-            else
-            {
-                // The DWARF has this randNum with no code: it merged with the one below.
-                int32 randNum = CGeneral::GetRandomNumberInRange(0, 8);
-                return (AnimationId)(ANIM_GANG_TALK_A + randNum);
-            }
-        }
-    }
-    int32 randNum = CGeneral::GetRandomNumberInRange(0, 8);
-    return (AnimationId)(ANIM_GANG_TALK_A + randNum);
 }
 
 CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
@@ -476,6 +276,165 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed)
     return m_pSubTask;
 }
 
+void CTaskComplexGangLeader::ScanForStuff(CPed *pPed)
+{
+    if (m_scanTimer.IsSet() && !m_scanTimer.IsOutOfTime())
+        return;
+
+    int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
+    if (randNum < 5)
+    {
+        CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
+        for (int32 i = 0; i < 16; i++)
+        {
+            CEntity *pEntity = ppEntitiesInRange[i];
+            if (pEntity)
+            {
+                CVehicle *pVehicle = (CVehicle *)pEntity;
+                // 2: a mission vehicle (VehicleCreatedBy has no names in the DWARF)
+                if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR && pVehicle->GetStatus() == STATUS_ABANDONED &&
+                    !pVehicle->m_nVehicleFlags.bHasGangLeaningOn && pVehicle->GetVehicleCreatedBy() != 2)
+                {
+                    if ((pVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() < 300.0f &&
+                        CMaths::Abs(pVehicle->GetPosition().z - pPed->GetPosition().z) < 5.0f)
+                    {
+                        int32 timeToLean = CGeneral::GetRandomNumberInRange(10000, 25000);
+                        CEventLeanOnVehicle *pEvent = new CEventLeanOnVehicle(pVehicle, timeToLean);
+                        CEventGroupEvent groupEvent(pPed, pEvent);
+                        m_pPedGroup->GetGroupIntelligence()->AddEvent(groupEvent);
+                        m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 60000);
+                    }
+                }
+            }
+        }
+    }
+    else if (randNum == 20)
+    {
+        CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
+        for (int32 i = 0; i < 16; i++)
+        {
+            CEntity *pEntity = ppEntitiesInRange[i];
+            if (pEntity)
+            {
+                CPed *pOtherPed = (CPed *)pEntity;
+                if (pOtherPed->GetCharCreatedBy() == RANDOM_CHAR && pPed->GetPedType() == pOtherPed->GetPedType())
+                {
+                    CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pOtherPed);
+                    if (pPedGroup == m_pPedGroup)
+                        continue;
+                    if (pOtherPed->m_nPedFlags.bInVehicle)
+                        continue;
+                    if (CPedGroups::ms_groups[FindPlayerPed(-1)->GetPlayerData()->m_PlayerGroup]
+                            .GetGroupMembership()
+                            ->IsMember(pOtherPed))
+                        continue;
+
+                    CTaskComplexWander *pWanderTask =
+                        (CTaskComplexWander *)pPed->GetPedIntelligence()->FindTaskActiveByType(
+                            CTaskTypes::TASK_COMPLEX_WANDER);
+                    if (pWanderTask && pWanderTask->GetWanderType() == 4 &&
+                        !((CTaskComplexWanderGang *)pWanderTask)->CanJoinGang())
+                        continue;
+
+                    if (!pPedGroup)
+                    {
+                        int32 groupId = CPedGroups::GetGroupId(m_pPedGroup);
+                        if (m_pPedGroup->GetGroupMembership()->CountMembersExcludingLeader() < 7)
+                        {
+                            CEventScriptCommand event(TASK_PRIMARY_PRIMARY, new CTaskComplexBeInGroup(groupId, false),
+                                                      false);
+                            pOtherPed->GetPedIntelligence()->AddEvent(event, false);
+                            m_pPedGroup->GetGroupMembership()->AddFollower(pOtherPed);
+                            m_pPedGroup->Process();
+                        }
+                    }
+
+                    CPed *pClosestPed = NULL;
+                    float closestDistSq = 1000000000.0f;
+                    const CPedGroupMembership &membership = *m_pPedGroup->GetGroupMembership();
+                    for (int32 i = 0; i < 8; i++)
+                    {
+                        CPed *pMember = membership.GetMember(i);
+                        if (pMember && pMember != pOtherPed)
+                        {
+                            CVector vec = pOtherPed->GetPosition() - pMember->GetPosition();
+                            float distSq = vec.MagnitudeSqr();
+                            if (distSq < closestDistSq)
+                            {
+                                closestDistSq = distSq;
+                                pClosestPed = pMember;
+                            }
+                        }
+                    }
+
+                    if (closestDistSq <= 100.0f && closestDistSq >= 16.0f)
+                    {
+                        int32 greetType = CGeneral::GetRandomNumberInRange(0, 7);
+                        CEventCreatePartnerTask event1(greetType, pClosestPed, true, 0.5f);
+                        pOtherPed->GetPedIntelligence()->AddEvent(event1, false);
+                        CEventCreatePartnerTask event2(greetType, pOtherPed, false, 0.5f);
+                        pClosestPed->GetPedIntelligence()->AddEvent(event2, false);
+                    }
+                    m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), 10000);
+                    return;
+                }
+            }
+        }
+    }
+}
+
+AnimationId CTaskComplexGangLeader::GetDrinkAnim(CPed *pPed)
+{
+    switch (pPed->GetModelIndex())
+    {
+    case 103:
+    case 105:
+        return ANIM_GANG_DRINK_FAT;
+    }
+    return ANIM_GANG_DRINK;
+}
+
+AnimationId CTaskComplexGangLeader::GetSmokeAnim(CPed *pPed)
+{
+    switch (pPed->GetModelIndex())
+    {
+    case 103:
+    case 105:
+        return ANIM_GANG_SMOKE_FAT;
+    }
+    return ANIM_GANG_SMOKE;
+}
+
+AnimationId CTaskComplexGangLeader::GetRandomGangAmbientAnim(CPed *pPed, CEntity *objectBeingHeld)
+{
+    if (objectBeingHeld)
+    {
+        if (objectBeingHeld->m_nModelIndex == MI_GANG_DRINK)
+        {
+            if (CGeneral::GetRandomTrueFalse())
+                return GetDrinkAnim(pPed);
+            else
+            {
+                int32 randNum = CGeneral::GetRandomNumberInRange(0, 4);
+                return (AnimationId)(ANIM_GANG_TALK_A + randNum);
+            }
+        }
+        else if (objectBeingHeld->m_nModelIndex == MI_GANG_SMOKE)
+        {
+            if (CGeneral::GetRandomTrueFalse())
+                return GetSmokeAnim(pPed);
+            else
+            {
+                // The DWARF has this randNum with no code: it merged with the one below.
+                int32 randNum = CGeneral::GetRandomNumberInRange(0, 8);
+                return (AnimationId)(ANIM_GANG_TALK_A + randNum);
+            }
+        }
+    }
+    int32 randNum = CGeneral::GetRandomNumberInRange(0, 8);
+    return (AnimationId)(ANIM_GANG_TALK_A + randNum);
+}
+
 bool8 CTaskComplexGangLeader::ShouldLoadGangAnims()
 {
     CVehicle *pVehicle = CWorld::Players[CWorld::PlayerInFocus].pPed->m_pMyVehicle;
@@ -558,6 +517,14 @@ CPed *CTaskComplexGangLeader::TryToPassObject(CPed *pPed, CPedGroup *pPedGroup)
 
 ///////////////////////////////////////////////////////////////////////////////
 // CTaskComplexGangFollower
+
+const float CTaskComplexGangFollower::ms_fDistFromLeaderCanStop = 8.0f;
+const float CTaskComplexGangFollower::ms_fDistFromLeaderCanStopSqr = 64.0f;
+const float CTaskComplexGangFollower::ms_fTargetSlowDownDist = 5.0f;
+const float CTaskComplexGangFollower::ms_fTargetSlowDownDistSqr = 25.0f;
+const float CTaskComplexGangFollower::ms_fLeaderIsMovingDeltaDistSqr = 9.0f;
+const int CTaskComplexGangFollower::ms_iMaxStaticCounter = 8;
+uint32 CTaskComplexGangFollower::ms_nUseClimbing = 1;
 
 CTaskComplexGangFollower::CTaskComplexGangFollower(CPedGroup *pPedGroup, CPed *pLeader, uint8 groupMembershipIndex,
                                                    CVector offsetPos, float targetRadius)
@@ -1064,19 +1031,19 @@ CTaskSimpleGoToPointFine::~CTaskSimpleGoToPointFine()
 {
 }
 
+bool CTaskSimpleGoToPointFine::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+{
+    QuitIK(pPed);
+    Finish(pPed);
+    return true;
+}
+
 void CTaskSimpleGoToPointFine::Finish(CPed *pPed)
 {
     pPed->SetMoveState(PEDMOVE_STILL);
     pPed->SetMoveAnim();
     pPed->SetMoveState((eMoveState)m_iMoveState);
     pPed->SetMoveAnim();
-}
-
-bool CTaskSimpleGoToPointFine::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
-{
-    QuitIK(pPed);
-    Finish(pPed);
-    return true;
 }
 
 bool CTaskSimpleGoToPointFine::ProcessPed(CPed *pPed)
@@ -2758,6 +2725,20 @@ CTask *CTaskComplexGangJoinRespond::ControlSubTask(CPed *pPed)
 ///////////////////////////////////////////////////////////////////////////////
 // CTaskComplexProstituteSolicit
 
+const float CTaskComplexProstituteSolicit::ms_fMaxSolicitDistanceSqr = 100.0f;
+const int CTaskComplexProstituteSolicit::ms_iGiveUpTime = 10000;
+const float CTaskComplexProstituteSolicit::ms_fMaxSolicitSpeedSqr = 4.0f;
+const float CTaskComplexProstituteSolicit::ms_fSlowEnoughSpeedForSexSqr = 0.5625f;
+const float CTaskComplexProstituteSolicit::ms_fMinSecludedDistForSexSqr = 400.0f;
+const float CTaskComplexProstituteSolicit::ms_fTooCloseDistForSexSqr = 56.25f;
+const int CTaskComplexProstituteSolicit::ms_iScanForPedsFreq = 1000;
+const float CTaskComplexProstituteSolicit::ms_fGiveUpDistanceSqr = 16.0f;
+const int CTaskComplexProstituteSolicit::ms_iChargePerSec = 2;
+const int CTaskComplexProstituteSolicit::ms_iHealthPerSec = 2;
+const int CTaskComplexProstituteSolicit::ms_iShagFreqSlow = 850;
+const int CTaskComplexProstituteSolicit::ms_iShagFreqMid = 450;
+const int CTaskComplexProstituteSolicit::ms_iShagFreqFast = 120;
+
 CTaskComplexProstituteSolicit::CTaskComplexProstituteSolicit(CPed *pPunterPed)
     : CTaskComplex()
 {
@@ -2820,9 +2801,7 @@ bool CTaskComplexProstituteSolicit::IsTaskValid(CPed *pProzzyPed, CPed *pPunterP
 
     if (pPunterPed->m_nPedFlags.bInVehicle == false)
         return false;
-    if (pPunterPed->m_nPedFlags.bIsBeingArrested)
-        return false;
-    if (!pPunterPed->m_pMyVehicle)
+    if (!pPunterPed->m_pMyVehicle || pPunterPed->m_nPedFlags.bIsBeingArrested)
         return false;
 
     if (pPunterPed->GetPlayerData()->m_pCurrentProstitutePed &&
