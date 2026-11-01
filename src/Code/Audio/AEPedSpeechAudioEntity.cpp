@@ -120,9 +120,10 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     {
         if (m_bPlayingSpeech)
         {
-            if ((IsGlobalContextPain(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()) &&
-                 s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext() != 358) ||
-                IsGlobalContextImportantForInterupting(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()))
+            if (IsGlobalContextPain(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext())
+                    ? s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext() != 358
+                    : IsGlobalContextImportantForInterupting(
+                          s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()))
                 return -1;
 
             StopCurrentSpeech();
@@ -185,10 +186,9 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     m_bFrontEnd = bFrontEnd;
     m_bForceAudible = bForceAudible;
 
-    CPed *pPed = (CPed *)m_pGameEntity;
-    if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
+    if (((CPed *)m_pGameEntity)->m_pMyVehicle && ((CPed *)m_pGameEntity)->m_nPedFlags.bInVehicle)
     {
-        if (pPed->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
+        if (((CPed *)m_pGameEntity)->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
         {
             if (GlobalSpeechContext != 337)
                 m_bFrontEnd = true;
@@ -801,14 +801,14 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
             {
                 if (pMember->GetPedType() == PEDTYPE_GANG2)
                     bGangBanging = true;
-                // FAKEMATCH (#533): each voice paired with the ped type, in this order (found by trying them); written as
-                // (37 || 32 || 26) && type == 3 the loop is cheap enough that clang fully unrolls it
-                else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 26 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
-                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
-                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
-                          pMember->m_PedSpeechAudioEntity.m_PedType == 3))
+                // FAKEMATCH (#533): a single conditional expression preserves the loop and the original's
+                // one-line test shape, but the operator and voice ordering remain unconfirmed.
+                else if (pMember->m_PedSpeechAudioEntity.m_VoiceID == 26
+                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
+                         : pMember->m_PedSpeechAudioEntity.m_VoiceID == 37
+                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
+                             : pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
+                                   pMember->m_PedSpeechAudioEntity.m_PedType == 3)
                     bGangBanging = true;
             }
         }

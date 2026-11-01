@@ -610,22 +610,29 @@ void CSprite2d::DrawAnyRect(float X1, float Y1, float X2, float Y2, float X3, fl
 void CSprite2d::DrawCircleAtNearClip(const CVector2D &CenterOfCircle, float Radius, const CRGBA &rgba,
                                      int NumOfSectionsToCircle)
 {
+    int counter;
+    float AngleWeAreAt = 0.0f;
+    float NumDegreesEachSection = 0.0f;
+
     RwIm2DVertexSetScreenX(&maVertices[0], CenterOfCircle.x);
     RwIm2DVertexSetScreenY(&maVertices[0], CenterOfCircle.y);
     RwIm2DVertexSetScreenZ(&maVertices[0], NearScreenZ);
     RwIm2DVertexSetRecipCameraZ(&maVertices[0], RecipNearClip);
     RwIm2DVertexSetU(&maVertices[0], 0.5f, RecipNearClip);
     RwIm2DVertexSetV(&maVertices[0], 0.5f, RecipNearClip);
+
+    // The original stores rhw a second time here (line 953, the store DSE keeps; its load stays on line 948)
+    RwIm2DVertexSetRecipCameraZ(&maVertices[0], RecipNearClip);
     RwIm2DVertexSetIntRGBA(&maVertices[0], rgba.red, rgba.green, rgba.blue, rgba.alpha);
 
-    float NumDegreesEachSection = 360 / NumOfSectionsToCircle;
+    NumDegreesEachSection = 360 / NumOfSectionsToCircle;
 
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
-    for (int counter = 0; counter < NumOfSectionsToCircle; counter++)
+    for (counter = 0; counter < NumOfSectionsToCircle; counter++)
     {
-        float AngleWeAreAt = counter * NumDegreesEachSection * PI / 180.0f;
+        AngleWeAreAt = counter * NumDegreesEachSection * PI / 180.0f;
 
         RwIm2DVertexSetScreenX(&maVertices[1], CenterOfCircle.x + CMaths::CosTabel(AngleWeAreAt) * Radius);
         RwIm2DVertexSetScreenY(&maVertices[1], CenterOfCircle.y + CMaths::SinTabel(AngleWeAreAt) * Radius);

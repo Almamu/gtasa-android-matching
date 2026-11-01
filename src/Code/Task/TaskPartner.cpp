@@ -1333,9 +1333,8 @@ CTask *CTaskComplexBeInCouple::ControlSubTask(CPed *pPed)
     CVector pedToTarget = m_pPed->GetPosition() - pPed->GetPosition();
     pedToTarget.z = 0.0f;
     float pedPedDistSqr = pedToTarget.MagnitudeSqr();
-    float giveUpDistSqr = m_giveUpDist * m_giveUpDist;
 
-    if (!pTheirActiveTask || !pMyActiveTask || pedPedDistSqr > giveUpDistSqr)
+    if (pedPedDistSqr > m_giveUpDist * m_giveUpDist || !pMyActiveTask || !pTheirActiveTask)
     {
         AbortArmIK(pPed);
         return NULL;
