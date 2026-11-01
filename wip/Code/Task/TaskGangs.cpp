@@ -2,24 +2,19 @@
 // - the header's CreateTask functions aren't inline yet. Their bodies (only inlined into CTask::CreateTask, Task.cpp)
 //   start with a data-fence read (`if (UseDataFence) { UseDataFence = false; LoadDataFromWorkBuffer(.., 2); ... }`)
 //   that no hand-written header has yet; they can only be checked once Task.cpp is decompiled.
-// - ProstituteSolicit::IsTaskValid is 4 bytes short: clang folds the bInVehicle and bIsBeingArrested tests into one
-//   masked compare (both come from one load of the flags' storage); the original tests them with two branches and
-//   returns from the second directly (`popmi`), sharing that return (and the m_pMyVehicle test's) with the
-//   pPunterPed/pPlayerPed tests, while bInVehicle's goes with the later tests. Its line table has the pPlayerPed
-//   compare at line 0 (merged from two places?), bInVehicle at 4745 (`== false` at column 56, the member at 45) and
-//   the m_pMyVehicle test at 4746 (column 16, bIsBeingArrested's test at 29). Tried without effect: one `||`
-//   condition, `else if` chains, nesting the rest under `if (pPunterPed && pPunterPed == pPlayerPed)` with a final
-//   `return false`, the arrested flag in a local.
-// - ProstituteSolicit::ControlSubTask is 8 bytes longer. The original keeps the flags it loads for the
-//   `m_bCopNearby && pWanted` test (5197) in r0 and reuses them at 5204 (GVN load PRE, the reload after
-//   SetWantedLevel has line 0); ours reloads. The `if (bPadQuitPressed || ...)` body is jump-threaded in both; in
-//   ours the else-if's `m_iShagTimeLeft = 0` (5230) is sunk with the two `= 8000` stores into one store through a
-//   pointer phi (SimplifyCFG sinking), so &m_iShagTimeLeft lives in r5 and the 5227 path uses a pre-indexed load;
-//   the original keeps the 5230 store in its block and only merges the 8000 stores (line 0). Also 5304's
-//   m_bDoSexAudio test is `ldrh`/`ands #0x200` in the original, a byte load in ours. The ApplyTurnForce call at 5293
-//   is a single inlined call in the DWARF; ours picks the position with a `?:` on each component (the DWARF has one
-//   pPed->GetPosition()). ProstituteSolicit::CreateFirstSubTask only differs in its tail branch to CreateSubTask,
-//   which depends on where the function lands in the object (it matches once ControlSubTask does).
+// - ProstituteSolicit::IsTaskValid is 4 bytes short: SimplifyCFG folds the bInVehicle and bIsBeingArrested tests into
+//   one branch (FoldBranchToCommonDest; after EarlyCSE both tests read the one i128 load of CPedFlags' storage unit);
+//   the original tests them with two branches (separate loads of the words at 0x484 and 0x48c) and returns from the
+//   second directly (`popmi`), sharing that return (and the m_pMyVehicle test's) with the pPunterPed/pPlayerPed
+//   tests, while bInVehicle's goes with the later tests. Its line table has the pPlayerPed compare at line 0,
+//   bInVehicle at 4745 (`== false` at column 56, the member at 45) and line 4746 with the m_pMyVehicle load at
+//   column 16 and the arrested test at 29 (`pPunterPed->m_pMyVehicle && ` at three tabs would put `&&` there).
+//   Tried without effect: one `||` condition, `else if` chains, nesting the rest under `if (pPunterPed && pPunterPed
+//   == pPlayerPed)` with a final `return false`, the arrested flag in a local, `== true` / `!= false`,
+//   `bIsBeingArrested || !m_pMyVehicle`, and (as a probe only) reading either flag's word through a uint32 pointer
+//   (still folded).
+// - ProstituteSolicit::CreateFirstSubTask only differs in its tail branch to CreateSubTask, which depends on where the
+//   function lands in the object (it should match once IsTaskValid does).
 // - The CTaskComplexSeekEntity<...> instances emitted here are TaskSeekEntity.h's templates: they follow that header
 //   (worked on with TaskSeekEntity.cpp).
 #include "TaskGangs.h"
@@ -3198,15 +3193,14 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
                     m_bHadEnough = true;
                     m_iShagTimeLeft = 0;
                 }
-                else
+                else if (!bPadQuitPressed)
                 {
-                    if (!bPadQuitPressed)
-                    {
-                        GxtChar *pString = TheText.Get("PROS_01");
-                        CMessages::AddMessage("PROS_01", pString, 3000, 1, true);
-                    }
+                    GxtChar *pString = TheText.Get("PROS_01");
+                    CMessages::AddMessage("PROS_01", pString, 3000, 1, true);
                     m_iShagTimeLeft = 8000;
                 }
+                else
+                    m_iShagTimeLeft = 8000;
             }
             else
             {
@@ -3243,7 +3237,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed)
 
                     m_pPunterPed->m_pMyVehicle->m_VehicleAudioEntity.AddAudioEvent(AUDIO_EVENT_SUSPENSION_BOUNCE, 0.0f);
 
-                    if (iRand > RAND_MAX / 8 && m_bDoSexAudio)
+                    if (m_bDoSexAudio && iRand > RAND_MAX / 8)
                     {
                         if ((uint16)iRand < 255)
                             pPed->Say(112, 0, 0.5f, false, false, false);

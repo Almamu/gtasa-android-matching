@@ -11,7 +11,15 @@
 //   m_vRedGrade's GOT entries in that order where ours has them the other way round, which swaps two spill slots in
 //   the colour-grade loop. The sscanf's arguments are one per line (3750-3761, red, green, blue) and the w
 //   adjustments match the columns, so the statements are as the original's; reversing the *= statements or
-//   writing the w adjustment as an if made it worse.
+//   writing the w adjustment as an if made it worse. What decides it (debug-compiler traces, 2026-11-01): the
+//   inner IV's use-list order after GVN (`%indvars.iv`, the widened Weathers): LSR builds its fixups from it, so it
+//   expands the per-colour `uglygep`s blue first, isel then numbers the GOT loads red, green, blue and the spill
+//   slots follow. Reordering that use list in the optimised IR (a `uselistorder` with the three colour groups
+//   reversed, codegen only) gives the original's bytes exactly. Also unexplained: LSR's new IV increment
+//   (`add r8, #0x170`) takes the latch compare's location, column 37 (`<`) in ours, but 3745:17 in the original,
+//   whose `for` is at column 3 (`for (Weathers = 0; Weathers < 8; ...)` would put `<` at 31, `=` at 17), while the
+//   TIMECYC loop's inner header (3654, `++` at 44) is exactly that text. So the colour loop's inner header (or how
+//   its exit compare is written) probably differs; `++Weathers`, `!= 8` and `<= 7` didn't change the code.
 // - CPedStats::Initialise matches (its loop counter is the DWARF's uint16) but its tail call to
 //   LoadDefaultDecisionMaker is resolved inside this object, so it differs by LoadMeleeData's 16 bytes until that
 //   one matches.
