@@ -1,22 +1,38 @@
-// Draft: every function of the unit is drafted; funcdiff counts 202 of its 206 compiled functions as matching. Left:
+// Draft: every function of the unit is drafted; funcdiff counts 203 of its 206 compiled functions as matching. Left:
 // - CTaskSimpleClimb::ProcessPed (2484 against 2496 bytes): everything matches but the `else if
 //   (m_pClimbEnt->GetIsTypeVehicle())` test after the abort (line 2498): the original reloads the type byte and tests
 //   it again on every path (`ldrb; and; cmp #2; it eq; streq`), ours has GVN reuse the abort condition's type load and
-//   jump-threads the store (12 bytes). The shapes tried (an independent if, braces) give the same code; unknown what
-//   kept GVN from the load in the original.
+//   jump-threads the store (12 bytes). The shapes tried (an independent if, braces, casting m_pClimbEnt to
+//   CPhysical/CVehicle in the abort condition or at 2498) give the same code; GVN's trace shows it removes the
+//   2498 load as fully redundant (same m_pClimbEnt value, must-alias GEP); not jump threading's load scan (a lower
+//   -available-load-scan-limit changes nothing). Unknown what kept GVN from it in the original.
 // - CTaskSimpleClimb::ScanToGrabSectorList (2020 against 2000 bytes): restructured from the line table (the scan-code
 //   and entity tests nest instead of `continue`, fDistance, GetBoundRadius, `vecDiff.z = 0` then `vecNormal *= -1.0f`,
 //   SetTranslateOnly(vecTargetPos)); the piece-type tests are switches lowered to bit tests in the original (the
 //   branches at column 7 of lines 3278, 3289, 3294, 3299, 3363: `switch` keywords at six tabs?), still written as
 //   ifs and gotos here; register allocation and block order differ from the start of the loop.
+// - CTaskSimpleClimb::ScanToGrabSectorList: rewriting the piece tests as switches (one at 3278 with `case 2: case 3:
+//   break;`, `case 0: case 1:` returning 1 and the rest under `default:`, switches for 16/4/10, 5/11/17 and 6/12/18 under
+//   `if(!bLaunch || nFatPed > 0)` (3292, its || at column 19) and `if(nFatPed > 1 || ...)` (3297, || at 22), a final
+//   switch for 0-4/10 at 3363) grew it to 2080 bytes: the switch layout isn't right yet.
 // - CTaskSimpleJetPack::ProcessThrust (1588 against 1584 bytes): the original's frame; the DWARF's GetMoveSpeed inline
 //   at line 4024 covers the late `add r6, r5, #0x48` (Physical.h:169, so the reference's GEP is shared with the
 //   later m_vecMoveSpeed uses and rematerialised late), ours keeps &m_vecMoveSpeed in r8 from the speed delta on;
 //   every placement of GetMoveSpeed() in line 4024 tried gives the same code. Line 4024's column 50 puts
 //   m_vecOldSpeed in the first parenthesis, `(v - m_vecOldSpeed) + (v - vecPreThrustSpeed)`, but that order swaps
-//   the vadd's operands (the draft keeps the other order).
-// - CTaskSimpleInAir::ProcessPed (same size, block layout): the DWARF has vecStart built with CVector(x, y, z)
-//   (1081, an ldm/stm copy) and no operator+ for vecEnd (1082); not tried.
+//   the vadd's operands (the draft keeps the other order). GetMoveSpeed() in either operand or in
+//   `m_vecOldSpeed = ` (4059, whose copy reads through the same r6) changes nothing. Also left: both fChange clamps
+//   (4029, 4042) come out as `vmov s17, 0; it eq; vmoveq s17, dot` where the original has `it ne; vmovne s19, 0`
+//   (SimplifyCFG's select(eq, dot, 0) here; a ternary, `|` or `== true` don't flip it).
+// CTaskSimpleInAir::ProcessPed matched from the line table's columns: vecStart and vecEnd are built from
+// `pPed->GetMatrix().tx/ty/tz` (1081:47 and 1082:89 are the `tx`/`tz` members after `= CVector(`), the jump branch's
+// GetAssociation fallback and the BlendAnimation test are sibling ifs (1111, 1114 at three tabs, so a fading glide
+// anim is blended again), the last branch is `else { if(!m_pAnim) ...; if(...) ... }` (1136, 1139), the ground test is
+// `if(!bHitGround) {abseil test} else {landing test}` (1186-1209), `if(pParent==NULL || ...)` (1251:20) and `else
+// if(m_fEdgeHeading < -1000.0f && pParent)` (1259:38: a `!pParent` there gets CSE'd with the 1251 test into a flag),
+// and the climb-grab force is `0.008f * 0.35f` (the pool word 0x3b378035; a 0.0028f literal is one ulp lower).
+// ProcessThrust's drag is `dragDv = 1.0f - ...Magnitude()` (4056) and `SetMoveSpeed(v * CMaths::Pow(dragDv, ts))`
+// (4057: the DWARF's Pow inline line).
 // CTaskSimpleJetPack::ProcessControlInput matched from the line table and the DWARF's inlines: vec2DStickVector is
 // divided by 128 with `v = v / 128.0f` at the start of the keyboard and the plain branches (3780, 3820), the camera
 // front is flipped with `*= -1.0f`, the second keyboard block is `if (GetBrake) -1; else if (GetAccelerate ||
@@ -891,8 +907,8 @@ bool CTaskSimpleInAir::MakeAbortable(CPed *pPed, const int iPriority, const CEve
 
 bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
 {
-    CVector vecStart = pPed->GetMatrix().GetTranslate();
-    CVector vecEnd = vecStart + CVector(0.0f, 0.0f, -4.0f);
+    CVector vecStart = CVector(pPed->GetMatrix().tx, pPed->GetMatrix().ty, pPed->GetMatrix().tz);
+    CVector vecEnd = CVector(pPed->GetMatrix().tx, pPed->GetMatrix().ty, pPed->GetMatrix().tz - 4.0f);
     CColPoint colPt;
     CEntity *pEntity;
 
@@ -914,11 +930,9 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
         {
             m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_JUMP_GLIDE);
             if (!m_pAnim)
-            {
                 m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
-                if (!m_pAnim || (m_pAnim->GetBlendAmount() < 1.0f && m_pAnim->GetBlendDelta() <= 0.0f))
-                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_JUMP_GLIDE, 4.0f);
-            }
+            if (!m_pAnim || (m_pAnim->GetBlendAmount() < 1.0f && m_pAnim->GetBlendDelta() <= 0.0f))
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_JUMP_GLIDE, 4.0f);
         }
         else if (m_bIsFallingToDeath)
         {
@@ -931,9 +945,10 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
                 m_pAnim->SetBlendAmount(1.0f);
             }
         }
-        else if (!m_pAnim)
+        else
         {
-            m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
+            if (!m_pAnim)
+                m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_CLIMB_GRAB);
             if (!m_pAnim || (m_pAnim->GetBlendAmount() < 1.0f && m_pAnim->GetBlendDelta() <= 0.0f))
                 m_pAnim =
                     CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL_GLIDE, 4.0f);
@@ -947,7 +962,9 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
         m_pAnim->GetCurrentTime() < m_pAnim->GetTotalTime() &&
         (m_pAnim->GetBlendAmount() >= 1.0f || m_pAnim->GetBlendDelta() > 0.0f))
     {
-        pPed->ApplyMoveForce(0.0f, 0.0f, pPed->m_fMass * 0.0028f * CTimer::GetTimeStep());
+        // 0.008f * 0.35f rounds to the original's pool word (0x3b378035); a 0.0028f literal is one ulp lower. The
+        // factors' spelling is unknown (the line's columns put a 50-character expression before `*pPed->m_fMass`).
+        pPed->ApplyMoveForce(0.0f, 0.0f, 0.008f * 0.35f * pPed->m_fMass * CTimer::GetTimeStep());
     }
     else if ((pPed->m_vecMoveSpeed.z <= 0.0f ||
               (pPed->m_vecMoveSpeed.x == 0.0f && pPed->m_vecMoveSpeed.y == 0.0f && pPed->m_vecMoveSpeed.z == 0.0f)) &&
@@ -976,7 +993,20 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
                 m_iNumStuckFrames = 0;
         }
 
-        if (bHitGround)
+        if (!bHitGround)
+        {
+            if (pPed->GetPedState() != PED_ABSEIL_FROM_HELI)
+            {
+                if (pPed->m_vecMoveSpeed.z < -0.1f && m_pAnim && m_pAnim->GetAnimId() != ANIM_STD_FALL)
+                {
+                    m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+                    m_pAnim =
+                        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL, 4.0f);
+                    m_pAnim->SetDeleteCallback(DeleteInAirAnimCB, this);
+                }
+            }
+        }
+        else
         {
             if (pPed->GetMatrix().GetTranslate().z - colPt.GetPosition().z < 1.3f || pPed->GetIsStanding() ||
                 pPed->m_pAttachToEntity)
@@ -991,15 +1021,6 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
 
                 pPed->m_nPedFlags.bIsInTheAir = false;
                 return true;
-            }
-        }
-        else if (pPed->GetPedState() != PED_ABSEIL_FROM_HELI)
-        {
-            if (pPed->m_vecMoveSpeed.z < -0.1f && m_pAnim && m_pAnim->GetAnimId() != ANIM_STD_FALL)
-            {
-                m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
-                m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_FALL, 4.0f);
-                m_pAnim->SetDeleteCallback(DeleteInAirAnimCB, this);
             }
         }
     }
@@ -1022,12 +1043,12 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed)
         if (GetParent() && GetParent()->GetTaskType() == CTaskTypes::TASK_COMPLEX_IN_AIR_AND_LAND)
             pParent = (CTaskComplexInAirAndLand *)GetParent();
 
-        if (!pParent || !pParent->IsClimbDisabled())
+        if (pParent == NULL || !pParent->IsClimbDisabled())
         {
             m_pClimbEnt = CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, false);
             if (m_pClimbEnt)
                 m_pClimbEnt->RegisterReference(&m_pClimbEnt);
-            else if (pParent && m_fEdgeHeading < -1000.0f)
+            else if (m_fEdgeHeading < -1000.0f && pParent)
                 pParent->DisableClimb();
         }
     }
@@ -3212,8 +3233,8 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
 
     m_fLegTwist *= fDampMult;
 
-    float dragDv = CMaths::Pow(1.0f - THRUST_MOVE_DAMPING * pPed->m_vecMoveSpeed.Magnitude(), CTimer::GetTimeStep());
-    pPed->SetMoveSpeed(pPed->m_vecMoveSpeed * dragDv);
+    float dragDv = 1.0f - THRUST_MOVE_DAMPING * pPed->m_vecMoveSpeed.Magnitude();
+    pPed->SetMoveSpeed(pPed->m_vecMoveSpeed * CMaths::Pow(dragDv, CTimer::GetTimeStep()));
 
     m_vecOldSpeed = pPed->m_vecMoveSpeed;
 
