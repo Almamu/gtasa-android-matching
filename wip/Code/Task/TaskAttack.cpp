@@ -1,8 +1,7 @@
 // TaskAttack.cpp (chunk #165): most functions match; what's left:
-// - Four functions are still a few bytes off (FightStrike, BeHitWhileBlocking, GetAvailableComboSet,
-//   SeekCoverUntilTargetDead::CreateFirstSubTask): the unit can't move to src/ until they have their size. Five more
-//   are the original's size (CTaskSimpleFight::ProcessPed, FightHitObj, ChooseAttackAI, GangDriveBy::ProcessPed,
-//   BeHitWhileMoving::StartAnim).
+// - SeekCoverUntilTargetDead::CreateFirstSubTask is 16 bytes long: the unit can't move to src/ until it has its size.
+//   Five more are the original's size (CTaskSimpleFight::ProcessPed, FightHitObj, ChooseAttackAI,
+//   GangDriveBy::ProcessPed, BeHitWhileMoving::StartAnim).
 // - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
 //   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
@@ -387,10 +386,10 @@ float CTaskSimpleFight::GetRange() const
     return m_aComboData[m_nComboSet - MCOMBO_UNARMED_1 < 0 ? 0 : m_nComboSet - MCOMBO_UNARMED_1].fGroupRange;
 }
 
-// TODO: 12 bytes short: the original's switch is a tbb table over 7..12 whose KNIFE (9) entry skips the m_nComboSet
-// tests (jump-threaded into the case's last test, which line 547 makes `nAttackCombo == MCOMBO_KNIFE && (... ||
-// ...)` at columns 38/72); ours has one destination for 8..12. A `case MCOMBO_KNIFE:` label falling through gets the
-// table (264 bytes) but no threading: LVI only threads on the switch's own value (an i32 sext here, the test's i8)
+// The line table fits an `if` chain, not a switch: line 542's `||` at column 37, line 543's load at 7 (`if(` at depth
+// 3), 547 an `else if(` with `nAttackCombo==MCOMBO_KNIFE &&` at 38, 552 an `else if(` at depth 2 whose last term
+// (column 11) is the move test. SimplifyCFG builds the switch on the i8 value, so LVI threads the KNIFE edge past
+// line 543's first term into 547's range test (the tbb's separate KNIFE entry).
 bool CTaskSimpleFight::BeHitWhileBlocking(CPed *pPed, CPed *pAttacker, int8 nAttackCombo, int8 nAttackMove)
 {
     if (m_nLastCommand == MCOMMAND_BLOCK && m_pAnim && !m_pAnim->IsFlagSet(ASSOC_RUNNING) &&
@@ -399,24 +398,17 @@ bool CTaskSimpleFight::BeHitWhileBlocking(CPed *pPed, CPed *pAttacker, int8 nAtt
         bool bBreakBlock = false;
         if (DotProduct(pAttacker->GetPosition() - pPed->GetPosition(), pPed->m_pMat->GetForward()) < 0.3f)
             bBreakBlock = true;
-        switch (nAttackCombo)
+        if (nAttackCombo == MCOMBO_BBALLBAT || nAttackCombo == MCOMBO_KNIFE || nAttackCombo == MCOMBO_GOLFCLUB ||
+            nAttackCombo == MCOMBO_SWORD || nAttackCombo == MCOMBO_CHAINSAW)
         {
-        case MCOMBO_BBALLBAT:
-        case MCOMBO_KNIFE:
-        case MCOMBO_GOLFCLUB:
-        case MCOMBO_SWORD:
-        case MCOMBO_CHAINSAW:
-            if (m_nComboSet == MCOMBO_KNIFE || m_nComboSet < MCOMBO_BBALLBAT || m_nComboSet > MCOMBO_CHAINSAW)
-            {
-                if (nAttackCombo != MCOMBO_KNIFE || m_nComboSet < MCOMBO_BBALLBAT || m_nComboSet > MCOMBO_CHAINSAW)
-                    bBreakBlock = true;
-            }
-            break;
-        case MCOMBO_UNARMED_4:
-            if (nAttackMove == MATTACK_2)
+            if (nAttackCombo != MCOMBO_KNIFE &&
+                (m_nComboSet == MCOMBO_KNIFE || m_nComboSet < MCOMBO_BBALLBAT || m_nComboSet > MCOMBO_CHAINSAW))
                 bBreakBlock = true;
-            break;
+            else if (nAttackCombo == MCOMBO_KNIFE && (m_nComboSet < MCOMBO_BBALLBAT || m_nComboSet > MCOMBO_CHAINSAW))
+                bBreakBlock = true;
         }
+        else if (nAttackCombo == MCOMBO_UNARMED_4 && nAttackMove == MATTACK_2)
+            bBreakBlock = true;
         if (!bBreakBlock)
         {
             m_pAnim->SetFlag(ASSOC_RUNNING);
@@ -624,9 +616,9 @@ void CTaskSimpleFight::StartAnim(CPed *pPed, int nNewMove)
     m_nNextCommand = MCOMMAND_IDLE;
 }
 
-// TODO: 4 bytes long: the original threads the not-IDLE/BLOCK edge of line 824 past the IDLE test (`bne` to a
-// `mov r9, #4` before the next block); ours if-converts it (ite). Early return, function-scope pWeaponInfo/nComboSet
-// and line 824's `nNextCommand != MCOMMAND_ATTACK_2 && ...` follow the DWARF and columns (no byte change)
+// Line 824's inner test is `nNextCommand == MCOMMAND_BLOCK || nNextCommand == MCOMMAND_IDLE` (BLOCK first): in the
+// other order (mechanism not traced) the not-IDLE/BLOCK edge isn't jump-threaded past line
+// 827's IDLE test (an ite, 4 bytes long)
 int8 CTaskSimpleFight::GetAvailableComboSet(CPed *pPed, int8 nNextCommand)
 {
     int32 blockIndex;
@@ -656,7 +648,7 @@ int8 CTaskSimpleFight::GetAvailableComboSet(CPed *pPed, int8 nNextCommand)
     if (nNextCommand == MCOMMAND_ATTACK_2)
         nComboSet = pPed->m_nExtraMeleeCombo;
     if (nNextCommand != MCOMMAND_ATTACK_2 && nComboSet == MCOMBO_UNARMED_1 &&
-        (nNextCommand == MCOMMAND_IDLE || nNextCommand == MCOMMAND_BLOCK))
+        (nNextCommand == MCOMMAND_BLOCK || nNextCommand == MCOMMAND_IDLE))
         nComboSet = pPed->m_nExtraMeleeCombo;
     if (nNextCommand == MCOMMAND_IDLE && !(m_aComboData[nComboSet - MCOMBO_UNARMED_1].nFlags & 0x400))
         return MCOMBO_UNARMED_1;
@@ -785,7 +777,9 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed, CVector &vecHitPo
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), 1);
     tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
     int32 nStrikeDamage = GetStrikeDamage(pPed);
-    CVector vecStrikePos;
+    // Inferred: the DWARF's vecStrikePos (line 982) has no location, but the callers store vecDelta before the call,
+    // so dead argument elimination saw a use of it; `vecHitPoint + vecDelta` (the sphere's centre) matches FightStrike
+    CVector vecStrikePos = vecHitPoint + vecDelta;
     m_nContinueStrike = -1;
 
     int nDirn = CPedGeometryAnalyser::ComputePedShotSide(*pHitPed, pPed->GetPosition());
@@ -948,7 +942,11 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar, CVector &vecHi
 
 // TODO: same size; ours keeps &m_WeaponSlots in a register for both GetWeapon() calls after ObjectDamage (pHitObj
 // lands in sl, not r6). The line table has `if (m_nCollisionDamageEffect >= 200)` (line 1236) as its own statement
-// before an `else if` (1240) with the other two tests, which alone doesn't change the code
+// before an `else if` (1240) with the other two tests, which alone doesn't change the code. In the original the two
+// GetWeapon() addresses aren't shared (`add r0, r5, idx; ldr [r0, #0x5a4]` twice: DAGCombine reassociates the 0x5a4
+// only when `pPed + 0x5a4` has one use, so they look like separate IR blocks), and the DWARF's lexical block for
+// currentCombo starts at line 1265's chainsaw test. fShootForce's `= -0.5f; if (...) = -0.1f` follows its location
+// list
 void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHitPoint, CVector &vecDelta,
                                    int16 nColPieceType, UInt8 nColSurfaceType)
 {
@@ -964,7 +962,9 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
         }
         if (!pHitObj->GetIsStatic())
         {
-            float fShootForce = !pHitObj->m_nPhysicalFlags.bPoolBallPhysics ? -0.5f : -0.1f;
+            float fShootForce = -0.5f;
+            if (pHitObj->m_nPhysicalFlags.bPoolBallPhysics)
+                fShootForce = -0.1f;
             pHitObj->ApplyForce(fShootForce * vecNormal, vecHitPoint - pHitObj->GetPosition(), true);
         }
     }
@@ -979,9 +979,6 @@ void CTaskSimpleFight::FightHitObj(CPed *pPed, CObject *pHitObj, CVector &vecHit
     g_fx.AddPunchImpact(vecHitPoint, vecNormal, 4);
 }
 
-// TODO: 8 bytes long; the frame is 12 bytes larger: ours keeps &vec in a second register (SetTranslateOnly's three
-// loads aren't one ldm as in the original) and vecDelta isn't on the stack. fBoundCentreDist/fSphereDist/nColPieceType
-// now have the DWARF's location lists
 uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec)
 {
     CVector vecDelta;
@@ -1268,12 +1265,12 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
 
 // TODO: same size; block placement: the original falls through from the `& 2` test into the target-ped chain (its
 // `& 2` is an `ands` on the unextended flags, ours a `tst` on the zero-extended copy shared with `& 0x40`), ours into
-// the FindTargetOnGround test; the line table has the 1666 chain at depth 2 and the ground test at depth 2 too
+// the FindTargetOnGround test; the line table has the 1666 chain at depth 2 and the ground test at depth 2 too.
+// nCurrentComboFlags is one statement (line 1653, no location in the DWARF: a ternary, not `= 0` and an `if`)
 int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
 {
-    uint8 nCurrentComboFlags = 0;
-    if (m_nComboSet >= MCOMBO_UNARMED_1)
-        nCurrentComboFlags = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags;
+    uint8 nCurrentComboFlags =
+        m_nComboSet >= MCOMBO_UNARMED_1 ? m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags : 0;
     if (m_nComboSet >= MCOMBO_UNARMED_2 && m_nComboSet <= MCOMBO_UNARMED_4)
         nCurrentComboFlags &= pPed->m_nExtraMeleeComboFlags;
     float fRandAttack = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
@@ -7106,10 +7103,14 @@ CTask *CTaskComplexSeekCoverUntilTargetDead::CreateNextSubTask(CPed *pPed)
 
 // TODO: the original tests m_pTargetPed and m_pCoverPed in one IT block and keeps one register fewer (this in r4,
 // pPed in r5, reused for the result); the line table puts the body inside `if (m_pTargetPed && m_pCoverPed)`
-// (RegisterReference at depth 2) with one return at the end, which alone doesn't change the code. Why ours is 16
-// bytes long: MachineCSE reuses the second test's `mov 0` (the NULL result's phi operand) for the sequence
-// constructor's zero stores, so PHIElimination splits the return edges into a `mov r8, #0` block and nothing is
-// if-converted; the original materialises the body's zero itself (`mov.w r1, #0`)
+// (`&&` at column 17, RegisterReference at depth 2) with one return at the end (line 10536), which alone doesn't
+// change the code. Why ours is 16 bytes long: MachineCSE reuses the second test's `mov 0` (the NULL result's phi
+// operand, used only by a COPY) for the sequence constructor's zero stores (its block is that test's successor),
+// so PHIElimination splits the return edges into a `mov r8, #0` block. IR surgery: with the second test's phi
+// operand a non-constant (the loaded, null m_pCoverPed) everything but the IT block matches (368 bytes, this in r4,
+// result in r5), so the original's second test edge doesn't materialise its own NULL. No source shape found yet
+// (`!a || !b` early return, `else return NULL`, a result local: no change). The original also folds the second
+// test's address (`[r4, #0x14]`): CodeGenPrepare sinks it only when `this` is used in that block
 CTask *CTaskComplexSeekCoverUntilTargetDead::CreateFirstSubTask(CPed *pPed)
 {
     if (m_pTargetPed)
