@@ -1,6 +1,6 @@
 # 2026-11-01: Physical.cpp: ProcessShiftSectorList matches; ProcessCollision, ApplySpeed, PositionAttachedEntity drafted (chunk #128)
 
-**Done:** `wip/Code/Core/Physical.cpp` from 55/60 to 56/64 (stacked on #1045).
+**Done:** `wip/Code/Core/Physical.cpp` from 55/60 (#1045) to 56/64.
 
 - `ProcessShiftSectorList` (1240 bytes) drafted from the binary and matching. The four lists come from a
   `while (count--)` switch with its cases written in ascending order (buildings, vehicles, peds, objects): the
