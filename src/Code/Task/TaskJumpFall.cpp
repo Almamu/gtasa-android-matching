@@ -1,29 +1,21 @@
-// Draft: every function of the unit is drafted; funcdiff counts 203 of its 206 compiled functions as matching. Left:
-// - CTaskSimpleClimb::ProcessPed (2484 against 2496 bytes): everything matches but the `else if
-//   (m_pClimbEnt->GetIsTypeVehicle())` test after the abort (line 2498): the original reloads the type byte and tests
-//   it again on every path (`ldrb; and; cmp #2; it eq; streq`), ours has GVN reuse the abort condition's type load and
-//   jump-threads the store (12 bytes). The shapes tried (an independent if, braces, casting m_pClimbEnt to
-//   CPhysical/CVehicle in the abort condition or at 2498) give the same code; GVN's trace shows it removes the
-//   2498 load as fully redundant (same m_pClimbEnt value, must-alias GEP); not jump threading's load scan (a lower
-//   -available-load-scan-limit changes nothing). Unknown what kept GVN from it in the original.
-// - CTaskSimpleClimb::ScanToGrabSectorList (2020 against 2000 bytes): restructured from the line table (the scan-code
-//   and entity tests nest instead of `continue`, fDistance, GetBoundRadius, `vecDiff.z = 0` then `vecNormal *= -1.0f`,
-//   SetTranslateOnly(vecTargetPos)); the piece-type tests are switches lowered to bit tests in the original (the
-//   branches at column 7 of lines 3278, 3289, 3294, 3299, 3363: `switch` keywords at six tabs?), still written as
-//   ifs and gotos here; register allocation and block order differ from the start of the loop.
-// - CTaskSimpleClimb::ScanToGrabSectorList: rewriting the piece tests as switches (one at 3278 with `case 2: case 3:
-//   break;`, `case 0: case 1:` returning 1 and the rest under `default:`, switches for 16/4/10, 5/11/17 and 6/12/18 under
-//   `if(!bLaunch || nFatPed > 0)` (3292, its || at column 19) and `if(nFatPed > 1 || ...)` (3297, || at 22), a final
-//   switch for 0-4/10 at 3363) grew it to 2080 bytes: the switch layout isn't right yet.
-// - CTaskSimpleJetPack::ProcessThrust (1588 against 1584 bytes): the original's frame; the DWARF's GetMoveSpeed inline
-//   at line 4024 covers the late `add r6, r5, #0x48` (Physical.h:169, so the reference's GEP is shared with the
-//   later m_vecMoveSpeed uses and rematerialised late), ours keeps &m_vecMoveSpeed in r8 from the speed delta on;
-//   every placement of GetMoveSpeed() in line 4024 tried gives the same code. Line 4024's column 50 puts
-//   m_vecOldSpeed in the first parenthesis, `(v - m_vecOldSpeed) + (v - vecPreThrustSpeed)`, but that order swaps
-//   the vadd's operands (the draft keeps the other order). GetMoveSpeed() in either operand or in
-//   `m_vecOldSpeed = ` (4059, whose copy reads through the same r6) changes nothing. Also left: both fChange clamps
-//   (4029, 4042) come out as `vmov s17, 0; it eq; vmoveq s17, dot` where the original has `it ne; vmovne s19, 0`
-//   (SimplifyCFG's select(eq, dot, 0) here; a ternary, `|` or `== true` don't flip it).
+// Every function matches but CTaskSimpleClimb::ScanToGrabSectorList, which is the original's size and taken from the
+// original (config/nonmatching.csv): its piece-type tests are switches (the line table's branches at column 7 of
+// 3289, 3294 and 3299 and column 8 of 3363 are `switch` keywords), but our gotos out of the switches leave a
+// cleanup-destination dispatch (`movs r0, #5` and a test of it) the original lacks, the loop-invariant
+// bLaunch/nFatPed flags are hoisted in the inverse sense (the original keeps `bLaunch && nFatPed < 1` and
+// `(nFatPed == 1 && bLaunch) || nFatPed < 1`), the frame is 8 bytes smaller and pPed lives in another register:
+// the original likely has no gotos (#1153). 3277/3278 is one `if` over two lines (GetPieceTypeA at 3277, the range check
+// at 3278 column 7), 3284 and 3286 are at seven and six tabs.
+// CTaskSimpleClimb::ProcessPed's vehicle test after the abort is `m_pClimbEnt && m_pClimbEnt->GetIsTypeVehicle()`
+// (2498): the redundant null test makes jump threading split the block before GVN, so the type load's address is a
+// phi GVN can't translate and the original's reload stays. Its offsets switch follows the original's two pointer
+// tables in .data.rel.ro (hanging while grabbing or pulling up, at the edge while standing up or vaulting).
+// CTaskSimpleJetPack::ProcessThrust: `vecPreThrustSpeed = pPed->GetMoveSpeed()`, line 4024 as
+// `(pPed->GetMoveSpeed() - m_vecOldSpeed) + (pPed->GetMoveSpeed() - vecPreThrustSpeed)` (m_vecOldSpeed at column 50)
+// and `m_vecOldSpeed = pPed->GetMoveSpeed()` (so the late copy reads through GetMoveSpeed's GEP, rematerialised at
+// Physical.h:169), `fThrustLimit = 1.0f` then an if (its location list starts at 1.0), and the fChange clamps test
+// `GetWasStanding()` (a getter call at the first InstCombine keeps the || chain's polarity, giving the original's
+// `it ne; vmovne`).
 // CTaskSimpleInAir::ProcessPed matched from the line table's columns: vecStart and vecEnd are built from
 // `pPed->GetMatrix().tx/ty/tz` (1081:47 and 1082:89 are the `tx`/`tz` members after `= CVector(`), the jump branch's
 // GetAssociation fallback and the BlendAnimation test are sibling ifs (1111, 1114 at three tabs, so a fading glide
@@ -67,8 +59,8 @@
 // CTaskComplexFallToDeath::CreateFirstSubTask's knocked-back test after the switch is written as an unsigned compare
 // with 3 (what the code does; the original's spelling isn't known).
 // fHorz and fVert in CTaskSimpleClimb::ProcessPed aren't DWARF locals (the original reads two pointer tables).
-// The CreateTask functions are header inlines emitted elsewhere. The functions are in source order except where
-// defsites.py says otherwise (TestForClimb sits among CTaskSimpleInAir's functions in the original).
+// The CreateTask functions are header inlines emitted elsewhere. The functions are defined in the DWARF's line order
+// (CTaskComplexFallAndStayDown::CreateNextSubTask calls CreateSubTask, which moves it up in .text).
 #include "TaskJumpFall.h"
 #include "TaskBasic.h"
 #include "TaskCollisionResponse.h"
@@ -133,8 +125,6 @@
 bool IsVehiclePointerValid(CVehicle *pVeh);
 
 static CColPoint aTempPedColPts[32];
-
-float CTaskSimpleClimb::ms_fMinForStretchGrab = 1.4f;
 
 CTaskSimpleGetUp::CTaskSimpleGetUp()
     : CTaskSimple(),
@@ -709,7 +699,8 @@ CTask *CTaskComplexFallAndStayDown::CreateNextSubTask(CPed *pPed)
     switch (m_pSubTask->GetTaskType())
     {
     case CTaskTypes::TASK_SIMPLE_FALL:
-        pNextSubTask = NULL;
+        // a direct call: the original emits CreateSubTask before CreateFirstSubTask
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
         break;
     }
     return pNextSubTask;
@@ -1459,6 +1450,142 @@ CTaskSimpleJump::~CTaskSimpleJump()
         m_pClimbEnt->CleanUpOldReference(&m_pClimbEnt);
 }
 
+bool CTaskSimpleJump::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
+{
+    if (m_pAnim)
+    {
+        m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+        m_pAnim->SetBlendDelta(-4.0f);
+    }
+
+    if (iPriority == ABORT_PRIORITY_IMMEDIATE)
+        return true;
+    return false;
+}
+
+bool CTaskSimpleJump::ProcessPed(CPed *pPed)
+{
+    if (m_bIsFinished)
+    {
+        if ((pPed->IsPlayer() || m_bForceEdgeSearch) && CGame::currArea == 0)
+            m_pClimbEnt = CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, true);
+
+        if (!m_pClimbEnt)
+            HasPedHitHead(pPed);
+
+        if (m_bHasHitHead)
+        {
+            if (pPed->IsPlayer())
+            {
+                CEventSoundQuiet eventFootstepNoise(pPed, 45.0f, -1, CVector(0.0f, 0.0f, 0.0f));
+                GetEventGlobalGroup()->Add(eventFootstepNoise, false);
+            }
+        }
+        else
+            Launch(pPed);
+        return true;
+    }
+
+    if (!m_pAnim)
+    {
+        if (StartLaunchAnim(pPed))
+        {
+            m_bHasPedJumped = true;
+            return m_bIsFinished;
+        }
+        else
+        {
+            m_bHasPedJumped = false;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CTaskSimpleJump::HasPedHitHead(CPed *pPed)
+{
+    if (pPed->GetIsStuck() || pPed->GetPedIntelligence()->GetCurrentEventType() == CEventTypes::EVENT_STUCK_IN_AIR)
+        return false;
+
+    CEntity *pHitHead = NULL;
+    CColModel &colModel = CModelInfo::GetColModel(pPed->GetModelIndex());
+    CCollisionData *pColData = colModel.GetCollisionData();
+
+    CVector vecTemp = pPed->GetPosition() + pPed->GetMatrix().GetForward() * 0.25f;
+    vecTemp.z += pColData->m_pSphereArray[2].m_vecCentre.z + 0.25f;
+    m_bFacingWall = CWorld::TestSphereAgainstWorld(vecTemp, 0.25f, NULL, true, true, false, true, false, false) != NULL;
+
+    vecTemp = pPed->GetPosition();
+    CVector vecTestPos(0.0f, 0.0f, 0.75f);
+    vecTestPos = pPed->GetMatrix() * vecTestPos;
+    pPed->SetPosition(vecTestPos);
+
+    for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
+        pColData->m_pSphereArray[i].m_fRadius = 0.3f;
+
+    if (pPed->TestCollision(false))
+        m_bHasHitHead = true;
+
+    pPed->SetPosition(vecTemp);
+
+    for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
+        pColData->m_pSphereArray[i].m_fRadius = 0.35f;
+
+    return m_bHasHitHead;
+}
+
+bool CTaskSimpleJump::StartLaunchAnim(CPed *pPed)
+{
+    m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_JUMP_LAUNCH);
+    if (m_pAnim)
+        return false;
+
+    m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_JUMP_LAUNCH_R);
+    if (m_pAnim)
+        return false;
+
+    if (g_surfaceInfos.IsSteepSlope(pPed->m_LastMaterialToHaveBeenStandingOn))
+    {
+        if (DotProduct(pPed->GetMatrix().GetForward(), pPed->m_vecGroundNormal) < 0.0f)
+        {
+            pPed->m_ik.SetFlag(8);
+            return false;
+        }
+    }
+    else if (pPed->IsPlayer() &&
+             !CGameLogic::IsPlayerAllowedToGoInThisDirection((CPlayerPed *)pPed, pPed->GetMatrix().GetForward(), 5.0f))
+    {
+        pPed->m_ik.SetFlag(8);
+        return false;
+    }
+
+    CAnimBlendAssociation *pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUNFAST);
+    if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
+        pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUN);
+    if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
+        pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_WALK);
+
+    float fAnimTime = 0.0f;
+    if (pMoveAnim && pMoveAnim->GetBlendAmount() > 0.3f)
+    {
+        fAnimTime = pMoveAnim->GetCurrentTime() / pMoveAnim->GetTotalTime();
+        fAnimTime += 0.367f;
+        if (fAnimTime > 1.0f)
+            fAnimTime -= 1.0f;
+    }
+
+    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                           fAnimTime < 0.5f ? ANIM_STD_JUMP_LAUNCH : ANIM_STD_JUMP_LAUNCH_R, 8.0f);
+
+    if (pPed->GetPlayerData())
+        m_pAnim->SetSpeed(CStats::GetFatAndMuscleModifier(STAT_MODIFIER_JUMP_SPEED));
+
+    m_pAnim->SetFinishCallback(FinishAnimLaunchCB, this);
+
+    pPed->m_fDesiredHeading = pPed->m_fCurrentHeading;
+    return true;
+}
+
 void CTaskSimpleJump::Launch(CPed *pPed)
 {
     CAnimBlendAssociation *pRunAnim;
@@ -1557,142 +1684,6 @@ void CTaskSimpleJump::Launch(CPed *pPed)
             pPed->m_nPedFlags.bDoBloodyFootprints = false;
         }
     }
-}
-
-bool CTaskSimpleJump::StartLaunchAnim(CPed *pPed)
-{
-    m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_JUMP_LAUNCH);
-    if (m_pAnim)
-        return false;
-
-    m_pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_JUMP_LAUNCH_R);
-    if (m_pAnim)
-        return false;
-
-    if (g_surfaceInfos.IsSteepSlope(pPed->m_LastMaterialToHaveBeenStandingOn))
-    {
-        if (DotProduct(pPed->GetMatrix().GetForward(), pPed->m_vecGroundNormal) < 0.0f)
-        {
-            pPed->m_ik.SetFlag(8);
-            return false;
-        }
-    }
-    else if (pPed->IsPlayer() &&
-             !CGameLogic::IsPlayerAllowedToGoInThisDirection((CPlayerPed *)pPed, pPed->GetMatrix().GetForward(), 5.0f))
-    {
-        pPed->m_ik.SetFlag(8);
-        return false;
-    }
-
-    CAnimBlendAssociation *pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUNFAST);
-    if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
-        pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_RUN);
-    if (!pMoveAnim || pMoveAnim->GetBlendAmount() < 0.3f)
-        pMoveAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_STD_WALK);
-
-    float fAnimTime = 0.0f;
-    if (pMoveAnim && pMoveAnim->GetBlendAmount() > 0.3f)
-    {
-        fAnimTime = pMoveAnim->GetCurrentTime() / pMoveAnim->GetTotalTime();
-        fAnimTime += 0.367f;
-        if (fAnimTime > 1.0f)
-            fAnimTime -= 1.0f;
-    }
-
-    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
-                                           fAnimTime < 0.5f ? ANIM_STD_JUMP_LAUNCH : ANIM_STD_JUMP_LAUNCH_R, 8.0f);
-
-    if (pPed->GetPlayerData())
-        m_pAnim->SetSpeed(CStats::GetFatAndMuscleModifier(STAT_MODIFIER_JUMP_SPEED));
-
-    m_pAnim->SetFinishCallback(FinishAnimLaunchCB, this);
-
-    pPed->m_fDesiredHeading = pPed->m_fCurrentHeading;
-    return true;
-}
-
-bool CTaskSimpleJump::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
-{
-    if (m_pAnim)
-    {
-        m_pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
-        m_pAnim->SetBlendDelta(-4.0f);
-    }
-
-    if (iPriority == ABORT_PRIORITY_IMMEDIATE)
-        return true;
-    return false;
-}
-
-bool CTaskSimpleJump::ProcessPed(CPed *pPed)
-{
-    if (m_bIsFinished)
-    {
-        if ((pPed->IsPlayer() || m_bForceEdgeSearch) && CGame::currArea == 0)
-            m_pClimbEnt = CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading, m_nEdgeSurfaceType, true);
-
-        if (!m_pClimbEnt)
-            HasPedHitHead(pPed);
-
-        if (m_bHasHitHead)
-        {
-            if (pPed->IsPlayer())
-            {
-                CEventSoundQuiet eventFootstepNoise(pPed, 45.0f, -1, CVector(0.0f, 0.0f, 0.0f));
-                GetEventGlobalGroup()->Add(eventFootstepNoise, false);
-            }
-        }
-        else
-            Launch(pPed);
-        return true;
-    }
-
-    if (!m_pAnim)
-    {
-        if (StartLaunchAnim(pPed))
-        {
-            m_bHasPedJumped = true;
-            return m_bIsFinished;
-        }
-        else
-        {
-            m_bHasPedJumped = false;
-            return true;
-        }
-    }
-    return false;
-}
-
-bool CTaskSimpleJump::HasPedHitHead(CPed *pPed)
-{
-    if (pPed->GetIsStuck() || pPed->GetPedIntelligence()->GetCurrentEventType() == CEventTypes::EVENT_STUCK_IN_AIR)
-        return false;
-
-    CEntity *pHitHead = NULL;
-    CColModel &colModel = CModelInfo::GetColModel(pPed->GetModelIndex());
-    CCollisionData *pColData = colModel.GetCollisionData();
-
-    CVector vecTemp = pPed->GetPosition() + pPed->GetMatrix().GetForward() * 0.25f;
-    vecTemp.z += pColData->m_pSphereArray[2].m_vecCentre.z + 0.25f;
-    m_bFacingWall = CWorld::TestSphereAgainstWorld(vecTemp, 0.25f, NULL, true, true, false, true, false, false) != NULL;
-
-    vecTemp = pPed->GetPosition();
-    CVector vecTestPos(0.0f, 0.0f, 0.75f);
-    vecTestPos = pPed->GetMatrix() * vecTestPos;
-    pPed->SetPosition(vecTestPos);
-
-    for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
-        pColData->m_pSphereArray[i].m_fRadius = 0.3f;
-
-    if (pPed->TestCollision(false))
-        m_bHasHitHead = true;
-
-    pPed->SetPosition(vecTemp);
-
-    for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
-        pColData->m_pSphereArray[i].m_fRadius = 0.35f;
-
-    return m_bHasHitHead;
 }
 
 void CTaskSimpleJump::FinishAnimLaunchCB(CAnimBlendAssociation *pAnim, void *pData)
@@ -1860,6 +1851,8 @@ float CTaskSimpleClimb::ms_fStandUpOffsetHorz = 0.15f;
 float CTaskSimpleClimb::ms_fStandUpOffsetVert = 1.0f;
 float CTaskSimpleClimb::ms_fVaultOffsetHorz = 0.5f;
 float CTaskSimpleClimb::ms_fVaultOffsetVert = 0.0f;
+// defined after the offsets (the DWARF's order), first used in CTaskSimpleInAir::ProcessPed: it starts .data
+float CTaskSimpleClimb::ms_fMinForStretchGrab = 1.4f;
 
 CTaskSimpleClimb::CTaskSimpleClimb(CEntity *pClimbEnt, const CVector &vecTarget, float fHeading, uint8 nSurfaceType,
                                    int8 nHeight, const bool bForceClimb)
@@ -1942,154 +1935,6 @@ void CTaskSimpleClimb::StartSpeech(CPed *pPed) const
     }
 }
 
-void CTaskSimpleClimb::DeleteAnimClimbCB(CAnimBlendAssociation *pAnim, void *pData)
-{
-    CTaskSimpleClimb *pTask = (CTaskSimpleClimb *)pData;
-    pTask->m_pAnim = NULL;
-}
-
-void CTaskSimpleClimb::GetCameraTargetPos(CPed *pPed, CVector &vecTarget)
-{
-    vecTarget = pPed->GetPosition();
-
-    if (m_pAnim)
-    {
-        float fAnimProgress = m_pAnim->GetCurrentTime() / m_pAnim->GetTotalTime();
-        CVector vecDiff;
-
-        switch (m_pAnim->GetAnimId())
-        {
-        case ANIM_STD_CLIMB_PULLUP:
-            vecDiff.x = fAnimProgress * ms_fAtEdgeOffsetHorz;
-            vecDiff.z = fAnimProgress * ms_fAtEdgeOffsetVert;
-
-            vecDiff.x += (1.0f - fAnimProgress) * ms_fHangingOffsetHorz;
-            vecDiff.z += (1.0f - fAnimProgress) * ms_fHangingOffsetVert;
-            break;
-        case ANIM_STD_CLIMB_STANDUP:
-            vecDiff.x = fAnimProgress * ms_fStandUpOffsetHorz;
-            vecDiff.z = fAnimProgress * ms_fStandUpOffsetVert;
-
-            vecDiff.x += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetHorz;
-            vecDiff.z += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetVert;
-            break;
-        case ANIM_STD_CLIMB_VAULTOVER:
-            vecDiff.x = fAnimProgress * ms_fVaultOffsetHorz;
-            vecDiff.z = fAnimProgress * ms_fVaultOffsetVert;
-
-            vecDiff.x += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetHorz;
-            vecDiff.z += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetVert;
-            break;
-        case ANIM_STD_CLIMB_STANDFINISH:
-            vecDiff.x = ms_fStandUpOffsetHorz;
-            vecDiff.z = ms_fStandUpOffsetVert;
-            break;
-        case ANIM_STD_FALL_GLIDE:
-        case ANIM_STD_CLIMB_VAULTFINISH:
-            vecDiff.x = ms_fVaultOffsetHorz;
-            vecDiff.z = ms_fVaultOffsetVert;
-            break;
-        default:
-            return;
-        }
-
-        float fTempHoldHeading = m_fHandholdHeading;
-        CVector vecTempHoldPos = m_vecHandholdPos;
-        if (m_pClimbEnt->GetIsPhysical())
-        {
-            vecTempHoldPos = m_pClimbEnt->GetMatrix() * vecTempHoldPos;
-            fTempHoldHeading += m_pClimbEnt->GetHeading();
-        }
-
-        vecTarget = vecTempHoldPos;
-        vecTarget.x -= vecDiff.x * CMaths::Sin(fTempHoldHeading);
-        vecTarget.y += vecDiff.x * CMaths::Cos(fTempHoldHeading);
-        vecTarget.z += vecDiff.z;
-    }
-}
-
-void CTaskSimpleClimb::GetCameraStickModifier(CPed *pPed, float &fAlpha, float &fBeta, float &fStickAlpha,
-                                              float &fStickBeta)
-{
-    if (m_pAnim && m_pAnim->GetAnimId() == ANIM_STD_CLIMB_VAULTOVER)
-    {
-        if (m_nFallAfterVault < 0)
-        {
-            float fTempHoldHeading = m_fHandholdHeading;
-            CVector vecTargetPos = m_vecHandholdPos;
-            if (m_pClimbEnt->GetIsPhysical())
-            {
-                vecTargetPos = m_pClimbEnt->GetMatrix() * vecTargetPos;
-                fTempHoldHeading += m_pClimbEnt->GetHeading();
-            }
-
-            vecTargetPos.x -= CMaths::Sin(fTempHoldHeading) * ms_fVaultOffsetHorz;
-            vecTargetPos.y += CMaths::Cos(fTempHoldHeading) * ms_fVaultOffsetHorz;
-            vecTargetPos.z += ms_fVaultOffsetVert;
-
-            CColPoint colPointStand;
-            CEntity *pStandEnt = NULL;
-            if (CWorld::ProcessVerticalLine(vecTargetPos, vecTargetPos.z - 3.0f, colPointStand, pStandEnt, true, true,
-                                            false, true, false, false, NULL))
-                m_nFallAfterVault = CMaths::Max(vecTargetPos.z - colPointStand.GetPosition().z - 1.0f, 0.0f) * 10.0f;
-            else
-                m_nFallAfterVault = 20;
-        }
-
-        float fAlphaTarget = m_nFallAfterVault > 8 ? -0.6f : -0.1f;
-        if (fAlpha > fAlphaTarget)
-            fStickAlpha = CMaths::Max((fAlpha - fAlphaTarget) * -0.05f, -0.05f);
-    }
-    else if (m_pAnim && m_pAnim->GetAnimId() == ANIM_STD_CLIMB_IDLE)
-    {
-        float fPedBeta = pPed->GetHeading() - HALFPI;
-        if (fPedBeta > fBeta + PI)
-            fPedBeta -= TWOPI;
-        else if (fPedBeta < fBeta - PI)
-            fPedBeta += TWOPI;
-
-        if (fPedBeta > fBeta + HALFPI + 0.2f)
-            fStickBeta = 0.02f;
-        else if (fPedBeta > fBeta + HALFPI && fStickBeta < 0.0f)
-            fStickBeta = 0.0f;
-        else if (fPedBeta < fBeta - HALFPI - 0.2f)
-            fStickBeta = -0.02f;
-        else if (fPedBeta < fBeta - HALFPI && fStickBeta > 0.0f)
-            fStickBeta = 0.0f;
-    }
-}
-
-CEntity *CTaskSimpleClimb::TestForClimb(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
-                                        bool bLaunch)
-{
-    CEntity *pGrabEnt = ScanToGrab(pPed, vecTargetPos, fGrabHeading, nSurfaceType, bLaunch, false, false, NULL);
-    if (pGrabEnt)
-    {
-        float fTemp;
-        CVector vecTemp;
-        uint8 nTemp;
-
-        CVector vecTempHoldPos = vecTargetPos;
-        float fTempHoldHeading = fGrabHeading;
-        if (pGrabEnt->GetIsPhysical())
-        {
-            vecTempHoldPos = pGrabEnt->GetMatrix() * vecTempHoldPos;
-            fTempHoldHeading += pGrabEnt->GetHeading();
-        }
-
-        vecTempHoldPos.x -= CMaths::Sin(fTempHoldHeading) * ms_fAtEdgeOffsetHorz;
-        vecTempHoldPos.y += CMaths::Cos(fTempHoldHeading) * ms_fAtEdgeOffsetHorz;
-        vecTempHoldPos.z += ms_fAtEdgeOffsetVert;
-
-        if (ScanToGrab(pPed, vecTemp, fTemp, nTemp, false, true, false, &vecTempHoldPos))
-        {
-            fGrabHeading = -9999.9f;
-            return NULL;
-        }
-    }
-    return pGrabEnt;
-}
-
 bool CTaskSimpleClimb::ProcessPed(CPed *pPed)
 {
     if (m_bIsFinished)
@@ -2107,7 +1952,7 @@ bool CTaskSimpleClimb::ProcessPed(CPed *pPed)
         MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
         return true;
     }
-    else if (m_pClimbEnt->GetIsTypeVehicle())
+    else if (m_pClimbEnt && m_pClimbEnt->GetIsTypeVehicle())
     {
         pPed->m_pNOCollisionVehicle = m_pClimbEnt;
     }
@@ -2141,20 +1986,22 @@ bool CTaskSimpleClimb::ProcessPed(CPed *pPed)
         CVector vecDiff;
         switch (m_nHeightForPos)
         {
+        // the original's lookup tables (.data.rel.ro): hanging while grabbing and pulling up, at the edge while
+        // standing up or vaulting, the stand-up and vault offsets once finished
         case CLIMB_GRAB:
+        case CLIMB_PULLUP:
             vecDiff.x = ms_fHangingOffsetHorz;
             vecDiff.z = ms_fHangingOffsetVert;
             break;
-        case CLIMB_PULLUP:
+        case CLIMB_STANDUP:
+        case CLIMB_VAULT:
             vecDiff.x = ms_fAtEdgeOffsetHorz;
             vecDiff.z = ms_fAtEdgeOffsetVert;
             break;
-        case CLIMB_STANDUP:
         case CLIMB_FINISHED:
             vecDiff.x = ms_fStandUpOffsetHorz;
             vecDiff.z = ms_fStandUpOffsetVert;
             break;
-        case CLIMB_VAULT:
         case CLIMB_FINISHED_V:
             vecDiff.x = ms_fVaultOffsetHorz;
             vecDiff.z = ms_fVaultOffsetVert;
@@ -2424,6 +2271,154 @@ void CTaskSimpleClimb::StartAnim(CPed *pPed)
     }
 }
 
+void CTaskSimpleClimb::DeleteAnimClimbCB(CAnimBlendAssociation *pAnim, void *pData)
+{
+    CTaskSimpleClimb *pTask = (CTaskSimpleClimb *)pData;
+    pTask->m_pAnim = NULL;
+}
+
+void CTaskSimpleClimb::GetCameraTargetPos(CPed *pPed, CVector &vecTarget)
+{
+    vecTarget = pPed->GetPosition();
+
+    if (m_pAnim)
+    {
+        float fAnimProgress = m_pAnim->GetCurrentTime() / m_pAnim->GetTotalTime();
+        CVector vecDiff;
+
+        switch (m_pAnim->GetAnimId())
+        {
+        case ANIM_STD_CLIMB_PULLUP:
+            vecDiff.x = fAnimProgress * ms_fAtEdgeOffsetHorz;
+            vecDiff.z = fAnimProgress * ms_fAtEdgeOffsetVert;
+
+            vecDiff.x += (1.0f - fAnimProgress) * ms_fHangingOffsetHorz;
+            vecDiff.z += (1.0f - fAnimProgress) * ms_fHangingOffsetVert;
+            break;
+        case ANIM_STD_CLIMB_STANDUP:
+            vecDiff.x = fAnimProgress * ms_fStandUpOffsetHorz;
+            vecDiff.z = fAnimProgress * ms_fStandUpOffsetVert;
+
+            vecDiff.x += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetHorz;
+            vecDiff.z += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetVert;
+            break;
+        case ANIM_STD_CLIMB_VAULTOVER:
+            vecDiff.x = fAnimProgress * ms_fVaultOffsetHorz;
+            vecDiff.z = fAnimProgress * ms_fVaultOffsetVert;
+
+            vecDiff.x += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetHorz;
+            vecDiff.z += (1.0f - fAnimProgress) * ms_fAtEdgeOffsetVert;
+            break;
+        case ANIM_STD_CLIMB_STANDFINISH:
+            vecDiff.x = ms_fStandUpOffsetHorz;
+            vecDiff.z = ms_fStandUpOffsetVert;
+            break;
+        case ANIM_STD_FALL_GLIDE:
+        case ANIM_STD_CLIMB_VAULTFINISH:
+            vecDiff.x = ms_fVaultOffsetHorz;
+            vecDiff.z = ms_fVaultOffsetVert;
+            break;
+        default:
+            return;
+        }
+
+        float fTempHoldHeading = m_fHandholdHeading;
+        CVector vecTempHoldPos = m_vecHandholdPos;
+        if (m_pClimbEnt->GetIsPhysical())
+        {
+            vecTempHoldPos = m_pClimbEnt->GetMatrix() * vecTempHoldPos;
+            fTempHoldHeading += m_pClimbEnt->GetHeading();
+        }
+
+        vecTarget = vecTempHoldPos;
+        vecTarget.x -= vecDiff.x * CMaths::Sin(fTempHoldHeading);
+        vecTarget.y += vecDiff.x * CMaths::Cos(fTempHoldHeading);
+        vecTarget.z += vecDiff.z;
+    }
+}
+
+void CTaskSimpleClimb::GetCameraStickModifier(CPed *pPed, float &fAlpha, float &fBeta, float &fStickAlpha,
+                                              float &fStickBeta)
+{
+    if (m_pAnim && m_pAnim->GetAnimId() == ANIM_STD_CLIMB_VAULTOVER)
+    {
+        if (m_nFallAfterVault < 0)
+        {
+            float fTempHoldHeading = m_fHandholdHeading;
+            CVector vecTargetPos = m_vecHandholdPos;
+            if (m_pClimbEnt->GetIsPhysical())
+            {
+                vecTargetPos = m_pClimbEnt->GetMatrix() * vecTargetPos;
+                fTempHoldHeading += m_pClimbEnt->GetHeading();
+            }
+
+            vecTargetPos.x -= CMaths::Sin(fTempHoldHeading) * ms_fVaultOffsetHorz;
+            vecTargetPos.y += CMaths::Cos(fTempHoldHeading) * ms_fVaultOffsetHorz;
+            vecTargetPos.z += ms_fVaultOffsetVert;
+
+            CColPoint colPointStand;
+            CEntity *pStandEnt = NULL;
+            if (CWorld::ProcessVerticalLine(vecTargetPos, vecTargetPos.z - 3.0f, colPointStand, pStandEnt, true, true,
+                                            false, true, false, false, NULL))
+                m_nFallAfterVault = CMaths::Max(vecTargetPos.z - colPointStand.GetPosition().z - 1.0f, 0.0f) * 10.0f;
+            else
+                m_nFallAfterVault = 20;
+        }
+
+        float fAlphaTarget = m_nFallAfterVault > 8 ? -0.6f : -0.1f;
+        if (fAlpha > fAlphaTarget)
+            fStickAlpha = CMaths::Max((fAlpha - fAlphaTarget) * -0.05f, -0.05f);
+    }
+    else if (m_pAnim && m_pAnim->GetAnimId() == ANIM_STD_CLIMB_IDLE)
+    {
+        float fPedBeta = pPed->GetHeading() - HALFPI;
+        if (fPedBeta > fBeta + PI)
+            fPedBeta -= TWOPI;
+        else if (fPedBeta < fBeta - PI)
+            fPedBeta += TWOPI;
+
+        if (fPedBeta > fBeta + HALFPI + 0.2f)
+            fStickBeta = 0.02f;
+        else if (fPedBeta > fBeta + HALFPI && fStickBeta < 0.0f)
+            fStickBeta = 0.0f;
+        else if (fPedBeta < fBeta - HALFPI - 0.2f)
+            fStickBeta = -0.02f;
+        else if (fPedBeta < fBeta - HALFPI && fStickBeta > 0.0f)
+            fStickBeta = 0.0f;
+    }
+}
+
+CEntity *CTaskSimpleClimb::TestForClimb(CPed *pPed, CVector &vecTargetPos, float &fGrabHeading, uint8 &nSurfaceType,
+                                        bool bLaunch)
+{
+    CEntity *pGrabEnt = ScanToGrab(pPed, vecTargetPos, fGrabHeading, nSurfaceType, bLaunch, false, false, NULL);
+    if (pGrabEnt)
+    {
+        float fTemp;
+        CVector vecTemp;
+        uint8 nTemp;
+
+        CVector vecTempHoldPos = vecTargetPos;
+        float fTempHoldHeading = fGrabHeading;
+        if (pGrabEnt->GetIsPhysical())
+        {
+            vecTempHoldPos = pGrabEnt->GetMatrix() * vecTempHoldPos;
+            fTempHoldHeading += pGrabEnt->GetHeading();
+        }
+
+        vecTempHoldPos.x -= CMaths::Sin(fTempHoldHeading) * ms_fAtEdgeOffsetHorz;
+        vecTempHoldPos.y += CMaths::Cos(fTempHoldHeading) * ms_fAtEdgeOffsetHorz;
+        vecTempHoldPos.z += ms_fAtEdgeOffsetVert;
+
+        if (ScanToGrab(pPed, vecTemp, fTemp, nTemp, false, true, false, &vecTempHoldPos))
+        {
+            fGrabHeading = -9999.9f;
+            return NULL;
+        }
+    }
+    return pGrabEnt;
+}
+
 bool CTaskSimpleClimb::TestForVault(CPed *pPed, CVector &vecHoldPos, float fHoldHeading)
 {
     float fTemp;
@@ -2614,25 +2609,35 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                         {
                             if (g_surfaceInfos.CanClimb(CWorld::m_aTempColPts[0].GetSurfaceTypeB()))
                             {
-                                if (CWorld::m_aTempColPts[0].GetPieceTypeA() == 16)
-                                    goto restore;
-                                if (CWorld::m_aTempColPts[0].GetPieceTypeA() == 4 ||
-                                    CWorld::m_aTempColPts[0].GetPieceTypeA() == 10)
+                                switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
                                 {
+                                case 16:
+                                    goto restore;
+                                case 4:
+                                case 10:
                                     if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
                                         pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
                                     return (CEntity *)1;
                                 }
 
-                                if (!(bLaunch && nFatPed < 1) && (CWorld::m_aTempColPts[0].GetPieceTypeA() == 5 ||
-                                                                  CWorld::m_aTempColPts[0].GetPieceTypeA() == 11 ||
-                                                                  CWorld::m_aTempColPts[0].GetPieceTypeA() == 17))
-                                    goto test;
-                                if (!((nFatPed == 1 && bLaunch) || nFatPed < 1) &&
-                                    (CWorld::m_aTempColPts[0].GetPieceTypeA() == 6 ||
-                                     CWorld::m_aTempColPts[0].GetPieceTypeA() == 12 ||
-                                     CWorld::m_aTempColPts[0].GetPieceTypeA() == 18))
-                                    goto restore;
+                                if (!bLaunch || nFatPed > 0)
+                                    switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
+                                    {
+                                    case 5:
+                                    case 11:
+                                    case 17:
+                                        goto test;
+                                    }
+                                // FAKEMATCH: spelled to reach the original's size (2000 bytes) for nonmatching.csv; the original
+                                // hoists `(nFatPed == 1 && bLaunch) || nFatPed < 1`, which only the || at column 22 supports (#1153)
+                                if (!(nFatPed < 1 || (bLaunch && nFatPed == 1)))
+                                    switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
+                                    {
+                                    case 6:
+                                    case 12:
+                                    case 18:
+                                        goto restore;
+                                    }
 
                                 vecNormal = CWorld::m_aTempColPts[0].GetNormal();
                                 if (vecNormal.x > 0.05f || vecNormal.x < -0.05f || vecNormal.y > 0.05f ||
@@ -2693,13 +2698,14 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                             }
                         }
                     test:
-                        if (CWorld::m_aTempColPts[0].GetPieceTypeA() == 0 ||
-                            CWorld::m_aTempColPts[0].GetPieceTypeA() == 1 ||
-                            CWorld::m_aTempColPts[0].GetPieceTypeA() == 2 ||
-                            CWorld::m_aTempColPts[0].GetPieceTypeA() == 3 ||
-                            CWorld::m_aTempColPts[0].GetPieceTypeA() == 4 ||
-                            CWorld::m_aTempColPts[0].GetPieceTypeA() == 10)
+                        switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
                         {
+                        case 0:
+                        case 1:
+                        case 2:
+                        case 3:
+                        case 4:
+                        case 10:
                             if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
                                 pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
                             return (CEntity *)1;
@@ -3144,13 +3150,29 @@ void CTaskSimpleJetPack::ProcessControlInput(CPlayerPed *pPlayerPed)
         pPlayerPed->GetPlayerData()->m_moveBlendRatio = 0.0f;
 }
 
+void CTaskSimpleJetPack::DropJetPack(CPed *pPed)
+{
+    if (!m_bIsFinished)
+    {
+        CVector vecPickUpPos;
+        CPickups::CreatePickupCoorsCloseToCoors(pPed->GetPosition().x, pPed->GetPosition().y, pPed->GetPosition().z,
+                                                &vecPickUpPos.x, &vecPickUpPos.y, &vecPickUpPos.z);
+        CPickups::GenerateNewOne(vecPickUpPos, 370, PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, true, NULL);
+    }
+
+    MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
+    m_nThrustStop = 0;
+    m_nThrustFwd = 0;
+    m_fThrustStrafe = 0.0f;
+}
+
 void CTaskSimpleJetPack::ProcessControlAI(CPed *pPed)
 {
 }
 
 void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
 {
-    CVector vecPreThrustSpeed = pPed->m_vecMoveSpeed;
+    CVector vecPreThrustSpeed = pPed->GetMoveSpeed();
     if (m_nThrustStop)
     {
         pPed->ApplyMoveForce(pPed->GetMatrix().GetUp() * 0.008f * pPed->m_fMass * CTimer::GetTimeStep());
@@ -3184,12 +3206,10 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
             if (vecForce.z > 0.75f)
                 vecForce.z = 0.75f;
 
-            float fThrustLimit;
+            float fThrustLimit = 1.0f;
             if (pPed->GetPosition().z > TheCamera.CalculateGroundHeight(2) + 100.0f)
                 fThrustLimit = CMaths::Max(
                     (pPed->GetPosition().z - (TheCamera.CalculateGroundHeight(2) + 100.0f)) / -20.0f + 1.0f, 0.0f);
-            else
-                fThrustLimit = 1.0f;
 
             pPed->ApplyMoveForce(vecForce * 0.008f * fThrustLimit * THRUST_FULL * pPed->m_fMass *
                                  CTimer::GetTimeStep());
@@ -3200,11 +3220,11 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
                                  pPed->m_fMass * CTimer::GetTimeStep());
     }
 
-    CVector vecSpeedDelta = (pPed->m_vecMoveSpeed - vecPreThrustSpeed) + (pPed->m_vecMoveSpeed - m_vecOldSpeed);
+    CVector vecSpeedDelta = (pPed->GetMoveSpeed() - m_vecOldSpeed) + (pPed->GetMoveSpeed() - vecPreThrustSpeed);
     float fDampMult = CMaths::Pow(LEG_SWING_DAMP_FRAC, CTimer::GetTimeStep());
 
     float fChange = DotProduct(vecSpeedDelta, pPed->GetMatrix().GetForward());
-    if (pPed->GetIsStanding() || pPed->m_nPedFlags.bWasStanding)
+    if (pPed->GetIsStanding() || pPed->GetWasStanding())
         fChange = 0.0f;
 
     m_fLegSwingFwdSpeed -= LEG_SWING_DELTA_V_MULT * fChange;
@@ -3218,7 +3238,7 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
         m_fLegSwingFwd = -LEG_SWING_MAX_ANGLE;
 
     fChange = DotProduct(vecSpeedDelta, pPed->GetMatrix().GetRight());
-    if (pPed->GetIsStanding() || pPed->m_nPedFlags.bWasStanding)
+    if (pPed->GetIsStanding() || pPed->GetWasStanding())
         fChange = 0.0f;
 
     m_fLegSwingSideSpeed -= LEG_SWING_DELTA_V_MULT * fChange;
@@ -3236,29 +3256,13 @@ void CTaskSimpleJetPack::ProcessThrust(CPed *pPed)
     float dragDv = 1.0f - THRUST_MOVE_DAMPING * pPed->m_vecMoveSpeed.Magnitude();
     pPed->SetMoveSpeed(pPed->m_vecMoveSpeed * CMaths::Pow(dragDv, CTimer::GetTimeStep()));
 
-    m_vecOldSpeed = pPed->m_vecMoveSpeed;
+    m_vecOldSpeed = pPed->GetMoveSpeed();
 
     if (!m_bIsFinished)
     {
         pPed->m_PedAudioEntity.TurnOnJetPack();
         pPed->m_PedAudioEntity.UpdateJetPack(m_nThrustFwd, m_fThrustAngle);
     }
-}
-
-void CTaskSimpleJetPack::DropJetPack(CPed *pPed)
-{
-    if (!m_bIsFinished)
-    {
-        CVector vecPickUpPos;
-        CPickups::CreatePickupCoorsCloseToCoors(pPed->GetPosition().x, pPed->GetPosition().y, pPed->GetPosition().z,
-                                                &vecPickUpPos.x, &vecPickUpPos.y, &vecPickUpPos.z);
-        CPickups::GenerateNewOne(vecPickUpPos, 370, PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, true, NULL);
-    }
-
-    MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
-    m_nThrustStop = 0;
-    m_nThrustFwd = 0;
-    m_fThrustStrafe = 0.0f;
 }
 
 void CTaskSimpleJetPack::ApplyRollAndPitch(CPed *pPed)
