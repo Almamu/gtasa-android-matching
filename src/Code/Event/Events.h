@@ -461,6 +461,7 @@ class CEventDamage : public CEventEditableResponse
     friend class CWorld;
     // CVehicle::BladeColSectorList too
     friend class CVehicle;
+    friend class CTaskSimplePlayerOnFire;
     CEntity *m_pInflictor;
     uint32 m_nDamageTime;
     eWeaponType m_eWeaponUsed;

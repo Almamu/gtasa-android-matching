@@ -50,7 +50,12 @@ public:
     static void SpeedFX(float speed);
     static void SpeedFXUserFlag(bool);
     static void SpeedFXDisableForThisFrame() { m_bSpeedFXUserFlagCurrentFrame = false; }
-    static void SpeedFXManualSpeedForThisFrame(float fSpeed) { m_fSpeedFXManualSpeedCurrentFrame = fSpeed; }
+    static void SpeedFXManualSpeedForThisFrame(float fSpeed)
+    {
+        fSpeed = fSpeed < 0.0f ? 0.0f : fSpeed;
+
+        m_fSpeedFXManualSpeedCurrentFrame = fSpeed;
+    }
     static float GetWaterFXStartUnderWaterness() { return m_fWaterFXStartUnderWaterness; }
     static void FilterFX_StoreAndSetDayNightBalance();
     static void FilterFX_RestoreDayNightBalance();

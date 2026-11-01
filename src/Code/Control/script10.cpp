@@ -1,15 +1,3 @@
-// Work in progress (#96): every function and case is drafted; 37 of the 39 function symbols in the compiled draft
-// match. Each of the two left differs from the original in one case only (compare per case with
-// tools/casediff.py):
-// - ProcessCommands1800To1899 (9,024 bytes against 9,020): 1891's pool lookup tests the handle with `cmp #-1; ble`
-//   where the original loads the pool pointer first, hoists the m_aFlags load above the test and uses `cmp #0; blt`;
-//   its GetIndex (line 3845, before the IsThisAMissionScript test) then reuses that flags load. Moving GetIndex into
-//   the if, `== true`, a local for the handle and a separate local for the index didn't help.
-// - ProcessCommands1900To1999 (6,664 bytes against 6,676): 1958 copies the tag's position (x, y, z merged after the
-//   if/else) with ldm/stm where the original uses ldrd/ldr and strd/str. IR surgery that only reorders the merge
-//   block's three phis to z, x, y matches the case; per-field stores, stores in each arm, NewX/NewY/NewZ and whole
-//   CVector copies all give x, y, z (TempCoors is an aggregate promoted after inlining, not modelled by
-//   tools/m2rorder.py).
 #include "script.h"
 #include "conversations.h"
 #include "remote.h"
@@ -772,6 +760,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->SetEngineOn(true);
         return 0;
+    case 1809:
+    case 1810:
+        return 0;
     case 1811:
     {
         CollectParameters(10);
@@ -851,6 +842,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CollectParameters(1);
         CConversations::StartSettingUpConversation(CPools::GetPedPool().GetAt(ScriptParams[0]));
         return 0;
+    case 1816:
+        return 0;
     case 1817:
         CConversations::DoneSettingUpConversation(false);
         return 0;
@@ -863,6 +856,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         UpdateCompareFlag(CConversations::IsConversationAtNode(TestNode, pPed));
         return 0;
     }
+    case 1819:
+    case 1820:
+    case 1821:
+        return 0;
     case 1822:
         CollectParameters(1);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
@@ -873,6 +870,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CollectParameters(2);
         pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
         pObj->m_fHealth = ScriptParams[1];
+        return 0;
+    case 1824:
+    case 1825:
+    case 1826:
         return 0;
     case 1827:
         CollectParameters(2);
@@ -911,6 +912,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->AutoPilot.CruiseSpeed = 100;
         return 0;
+    case 1829:
+        return 0;
     case 1830:
         CollectParameters(4);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
@@ -946,6 +949,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         pTargetEntity->RegisterReference(&pVehicle->AutoPilot.pTargetEntity);
         ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
         pVehicle->AutoPilot.CruiseSpeed = 100;
+        return 0;
+    case 1832:
         return 0;
     case 1833:
     {
@@ -1103,6 +1108,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         }
         UpdateCompareFlag(LatestCmpFlagResult);
         return 0;
+    case 1848:
+    case 1849:
+    case 1850:
+        return 0;
     case 1851:
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
@@ -1116,6 +1125,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         ((CAutomobile *)pVehicle)
             ->Damage.ApplyDamage((CAutomobile *)pVehicle, (tComponent)(ScriptParams[1] + 5), DAMAGE_THESHOLD, 1.0f);
+        return 0;
+    case 1853:
         return 0;
     case 1854:
         CollectParameters(5);
@@ -1194,6 +1205,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         ScriptParams[0] = RandomPedIndex;
         StoreParameters(1);
         return 0;
+    case 1856:
+        return 0;
     case 1857:
         CollectParameters(1);
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
@@ -1216,6 +1229,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
                                   *(float *)&ScriptParams[4], *(float *)&ScriptParams[5]);
         pVehicle->AutoPilot.SetMission(47);
         return 0;
+    case 1860:
+        return 0;
     case 1861:
         CollectParameters(1);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
@@ -1231,6 +1246,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     case 1863:
         CollectParameters(3);
         CPedType::ClearPedTypeAsAcquaintance(ScriptParams[0], ScriptParams[1], CPedType::GetPedFlag(ScriptParams[2]));
+        return 0;
+    case 1864:
         return 0;
     case 1865:
     {
@@ -1374,6 +1391,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         }
         return 0;
     }
+    case 1880:
+    case 1881:
+        return 0;
     case 1882:
     {
         CollectParameters(1);
@@ -1462,6 +1482,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             }
         }
         return 0;
+    case 1892:
+    case 1893:
+    case 1894:
+        return 0;
     case 1895:
         ReadTextLabelFromScript(ZoneLabel, 8);
         CollectParameters(1);
@@ -1471,6 +1495,12 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].ZonePopulationType =
             ScriptParams[0];
         return 0;
+    // 1896 and 1897 go to the default in the original's table: empty cases that SimplifyCFG drops, moving the last
+    // case (1899) into their slot of the case list, which gives the original's literal pool order for 1898/1899
+    // (either label alone does it; the no-op labels are in numeric order, as in script7.cpp, so that 1899 is last)
+    case 1896:
+    case 1897:
+        break;
     case 1898:
         ReadTextLabelFromScript(ZoneLabel, 8);
         CollectParameters(1);
@@ -1487,43 +1517,20 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
             CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex].ZoneInfoIndex].DealerStrength;
         StoreParameters(1);
         return 0;
-    case 1809:
-    case 1810:
-    case 1816:
-    case 1819:
-    case 1820:
-    case 1821:
-    case 1824:
-    case 1825:
-    case 1826:
-    case 1829:
-    case 1832:
-    case 1848:
-    case 1849:
-    case 1850:
-    case 1853:
-    case 1856:
-    case 1860:
-    case 1864:
-    case 1880:
-    case 1881:
-    case 1892:
-    case 1893:
-    case 1894:
-        return 0;
     }
     return -1;
 }
 
 Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
 {
+    Bool8 LatestCmpFlagResult;
     Int16 ZoneIndex;
     Char ZoneLabel[10];
-    Bool8 LatestCmpFlagResult;
     CPed *pPed;
     CVehicle *pVehicle, *pTrailer, *pSecondVehicle;
     CObject *pObj;
-    CEntity *pTargetEntity, *pTagEntity;
+    CEntity *pTargetEntity;
+    CEntity *pTagEntity;
     CPhysical *pPhysical;
     CBaseModelInfo *pModelInfo;
     CVehicleModelInfo *pVehicleModelInfo;
@@ -1541,11 +1548,11 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     Int32 *pGlobalVar;
     float fRopeHeight;
     Int32 SearchLightIndex;
+    tBeatInfo *pBeatInfo;
+    Int32 TimeTillNextBeat, TimeSinceLastBeat;
     float MinX, MinY, MinZ;
     float MaxX, MaxY, MaxZ;
     CQuaternion temp_quat(0.0f, 0.0f, 0.0f, 0.0f);
-    tBeatInfo *pBeatInfo;
-    Int32 TimeTillNextBeat, TimeSinceLastBeat;
     RwMatrix *pRwMatrix;
     RwMatrix temp_matrix;
 
@@ -1691,7 +1698,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         return 0;
     case 1921:
         CollectParameters(1);
-        ScriptParams[0] = CWeaponInfo::GetWeaponInfo((eWeaponType)ScriptParams[0], 1)->m_modelId;
+        ScriptParams[0] = CWeaponInfo::GetWeaponInfo((eWeaponType)ScriptParams[0], 1)->GetModelId();
         StoreParameters(1);
         return 0;
     case 1922:
@@ -1766,8 +1773,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     case 1932:
     {
         CollectParameters(1);
-        const char *pNameTag = CShopping::GetNameTag(ScriptParams[0]);
-        strncpy((char *)GetPointerToScriptVariable(2), pNameTag, 8);
+        const char *pItemName = CShopping::GetNameTag(ScriptParams[0]);
+        strncpy((char *)GetPointerToScriptVariable(2), pItemName, 8);
         return 0;
     }
     case 1935:
@@ -1775,9 +1782,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         CollectParameters(2);
         const int iPedID = ScriptParams[0];
         const bool bUsePlayerLaunchForce = ScriptParams[1] != 0;
-        CTaskComplexClimb *pClimb = new CTaskComplexClimb();
-        pClimb->SetUsePlayerLaunchForce(bUsePlayerLaunchForce);
-        GivePedScriptedTask(iPedID, pClimb, 1935);
+        pTask = new CTaskComplexClimb();
+        ((CTaskComplexClimb *)pTask)->SetUsePlayerLaunchForce(bUsePlayerLaunchForce);
+        GivePedScriptedTask(iPedID, pTask, 1935);
         return 0;
     }
     case 1936:
@@ -1854,21 +1861,24 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
     {
         CollectParameters(4);
         const int iPedID = ScriptParams[0];
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 4);
-        if (ActualIndex >= 0 && ActualIndex < 64)
+        const int iTaskID = CTheScripts::GetActualScriptThingIndex(ScriptParams[1], 4);
+        const int iProgress1 = ScriptParams[2];
+        const int iProgress2 = ScriptParams[3];
+        if (iTaskID >= 0 && iTaskID < 64)
         {
-            const int iProgress1 = ScriptParams[2];
-            const int iProgress2 = ScriptParams[3];
-            CTaskComplexUseSequence *pSequence = new CTaskComplexUseSequence(ActualIndex);
-            pSequence->SetProgress(iProgress1, iProgress2);
-            GivePedScriptedTask(iPedID, pSequence, 1952);
+            CTaskComplexUseSequence *pTask = new CTaskComplexUseSequence(iTaskID);
+            pTask->SetProgress(iProgress1, iProgress2);
+            GivePedScriptedTask(iPedID, pTask, 1952);
         }
         return 0;
     }
     case 1953:
+    {
         CollectParameters(1);
-        CPedIntelligence::ms_iDesiredMoveState = ScriptParams[0];
+        const int iNextDesiredEnterCarMoveState = ScriptParams[0];
+        CPedIntelligence::ms_iDesiredMoveState = iNextDesiredEnterCarMoveState;
         return 0;
+    }
     case 1955:
     {
         CollectParameters(4);
@@ -1929,18 +1939,27 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
 
         pTagEntity = CTagManager::GetNearestTag(CVector(NewX, NewY, NewZ));
 
+        // FAKEMATCH (#970): the original's store block has no line row, so the stores were written in both arms
+        // and sunk with merged locations (that part is evidence). Their order (z first) and the else arm's field
+        // assignments between its z store and its x/y stores are not: they keep the z stores apart until after the
+        // SROA that runs after inlining, so z's merge phi is made last and goes in front of x's and y's, which
+        // mem2reg can't do for three slices of one alloca (docs/symptoms/merge-phi-order-from-late-store-sinking.md).
         if (pTagEntity)
         {
             TempCoors = pTagEntity->GetPosition();
+            ScriptParams[2] = *(Int32 *)&TempCoors.z;
+            ScriptParams[0] = *(Int32 *)&TempCoors.x;
+            ScriptParams[1] = *(Int32 *)&TempCoors.y;
         }
         else
         {
-            TempCoors = CVector(-4000.0f, -4000.0f, -4000.0f);
+            TempCoors.z = -4000.0f;
+            ScriptParams[2] = *(Int32 *)&TempCoors.z;
+            TempCoors.x = -4000.0f;
+            TempCoors.y = -4000.0f;
+            ScriptParams[0] = *(Int32 *)&TempCoors.x;
+            ScriptParams[1] = *(Int32 *)&TempCoors.y;
         }
-
-        *(float *)&ScriptParams[0] = TempCoors.x;
-        *(float *)&ScriptParams[1] = TempCoors.y;
-        *(float *)&ScriptParams[2] = TempCoors.z;
         StoreParameters(3);
         return 0;
     case 1959:
@@ -2019,10 +2038,14 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         StoreParameters(1);
         return 0;
     case 1968:
-        strncpy(IPLName, CShopping::GetShopLoaded(), 8);
-        MakeUpperCase(IPLName);
-        strncpy((char *)GetPointerToScriptVariable(2), IPLName, 8);
+    {
+        const char *pShopName = CShopping::GetShopLoaded();
+        char UpperCaseShopName[8];
+        strncpy(UpperCaseShopName, pShopName, 8);
+        MakeUpperCase(UpperCaseShopName);
+        strncpy((char *)GetPointerToScriptVariable(2), UpperCaseShopName, 8);
         return 0;
+    }
     case 1969:
         CollectParameters(1);
         ActualIndex = ScriptParams[0];
@@ -2096,11 +2119,13 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         StoreParameters(3);
         return 0;
     case 1971:
+    {
         CollectParameters(2);
-        ActualIndex = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
-        if (ActualIndex >= 0 && ActualIndex < 8)
-            CPedGroups::ms_groups[ActualIndex].GetGroupIntelligence()->SetDefaultTaskAllocatorType(ScriptParams[1]);
+        const int iGroupID = CTheScripts::GetActualScriptThingIndex(ScriptParams[0], 8);
+        if (iGroupID >= 0 && iGroupID < 8)
+            CPedGroups::ms_groups[iGroupID].GetGroupIntelligence()->SetDefaultTaskAllocatorType(ScriptParams[1]);
         return 0;
+    }
     case 1972:
         CollectParameters(2);
         if (ScriptParams[1])

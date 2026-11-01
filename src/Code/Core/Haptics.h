@@ -13,5 +13,8 @@ public:
         TouchSense::instance()->playBuiltinEffect(level, effectIndex, 115, 20);
     }
     static void StopContinuousEffect() { TouchSense::instance()->stopContinuousEffect(); }
-    static void StartContinuousEffect(int level, int effectIndex);
+    static void StartContinuousEffect(int level, int effectIndex)
+    {
+        TouchSense::instance()->startContinuousBuiltinEffect(level, effectIndex, 115, 20);
+    }
 };
