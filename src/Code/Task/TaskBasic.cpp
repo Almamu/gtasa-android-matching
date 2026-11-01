@@ -1,21 +1,9 @@
-// Draft of Code/Task/TaskBasic.cpp (chunk #166), functions in the original's source order. What's left:
-// - CTaskSimpleDie::ProcessPed (ours 212 bytes, the original 208): the original tests bIsInWater and
-//   bCoorsFrozenByScript as two bit tests of one word load (`tst #0x100`, `lsls #0x12`) and falls through from the
-//   GetUsesCollision test (`ldr; ands; beq`) into the bIsStanding chain; ours merges the two tests into one byte test
-//   (SimplifyCFG's FoldBranchToCommonDest after the first InstCombine, then InstCombine merges the masks) and moves
-//   the bIsStanding chain to the end. -mllvm -bonus-inst-threshold=0 gives the two tests but not the layout. Tried
-//   without a change: operand groupings, `== true`/`!= 0`/(bool) on the bit tests, `== false` forms, a nested if,
-//   GetIsStanding() (the columns suggest it: `|| (pPed->GetIsStanding() && (pPed->m_pGroundPhysical==NULL || ...`
-//   on line 414), the bit tests through inline helpers. An `or i1` of the two tests at ISel doesn't help either
-//   (SelectionDAGBuilder merges `!= 0` tests), so the original reached ISel with two branches. The columns
-//   (412:58 for bIsInWater's load, 413:3 and 413:32 for the two tests) put a 25-character operand between two `||`s
-//   on line 413, which `pPed->m_nPhysicalFlags.bCoorsFrozenByScript` isn't.
-// - CTaskSimpleWaitUntilAreaCodesMatch::ProcessPed only differs in its tail call's distance: it matches once Die has
-//   the original's size.
-// - The eight CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies funcdiff lists belong to savegame_overlay.o (the
-//   original keeps its COMDAT copies, which inline AddDataFence); they aren't this unit's.
+// Code/Task/TaskBasic.cpp, functions in the original's source order.
 // - CTaskComplexUseSequence::CreateFirstSubTask matches with a FAKEMATCH test order (see there; cleanup #1000), and
 //   CTaskComplexSunbathe::CreateFirstSubTask with a FAKEMATCH second `return NULL` (cleanup #1008).
+// - CTaskSimpleIKChain::Clone passes a guessed string literal for the module's name counter (FAKEMATCH, cleanup #1021).
+// - The CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies the original keeps are savegame_overlay.o's (they inline
+//   AddDataFence); this unit's own copies are discarded as COMDATs.
 #include "TaskBasic.h"
 #include "TaskAnims.h"
 #include "TaskManager.h"
@@ -67,6 +55,8 @@
 #include "TaskCarUtils.h"
 #include <string.h>
 #include <float.h>
+
+const int CTaskSimpleStandStill::ms_iStandStillTime = 20000;
 
 CTaskSimpleStandStill::CTaskSimpleStandStill(const int iDuration, const bool bForever, const bool bTillStopped,
                                              float fIdleBlendDelta)
@@ -305,6 +295,9 @@ bool CTaskSimpleDie::MakeAbortable(CPed *pPed, const int iPriority, const CEvent
     return false;
 }
 
+// The original's line 413 has its `||`s at columns 3 and 32, with `!pPed->GetUsesCollision()` (25 characters)
+// between them: written before bCoorsFrozenByScript, whose test SimplifyCFG then folds into the collision test's
+// block (so the code tests it first); line 414's columns give `(pPed->GetIsStanding() && (pPed->m_pGroundPhysical==NULL`.
 bool CTaskSimpleDie::ProcessPed(CPed *pPed)
 {
     pPed->m_ik.SetFlag(8);
@@ -312,10 +305,10 @@ bool CTaskSimpleDie::ProcessPed(CPed *pPed)
     {
         pPed->m_nPedFlags.bIsDyingStuck = true;
         if (!m_bSentDeathEvent &&
-            (pPed->m_nPhysicalFlags.bIsInWater || pPed->m_nPhysicalFlags.bCoorsFrozenByScript ||
-             !pPed->GetUsesCollision() ||
-             (pPed->m_nPedFlags.bIsStanding && (!pPed->m_pGroundPhysical || pPed->IsPlayer() ||
-                                                pPed->m_pGroundPhysical->m_nPhysicalFlags.bInfiniteMass))))
+            (pPed->m_nPhysicalFlags.bIsInWater || !pPed->GetUsesCollision() ||
+             pPed->m_nPhysicalFlags.bCoorsFrozenByScript ||
+             (pPed->GetIsStanding() && (pPed->m_pGroundPhysical == NULL || pPed->IsPlayer() ||
+                                        pPed->m_pGroundPhysical->m_nPhysicalFlags.bInfiniteMass))))
         {
             CEventDeath event(m_animID == ANIM_STD_DROWN);
             pPed->GetPedIntelligence()->AddEvent(event, false);
@@ -1085,6 +1078,8 @@ void CTaskSimpleStandUp::StartAnim(CPed *pPed)
     m_pAnim->SetFinishCallback(FinishAnimStandUpCB, this);
 }
 
+const int CTaskComplexSitDownThenIdleThenStandUp::ms_iDuration = 20000;
+
 CTaskComplexSitDownThenIdleThenStandUp::CTaskComplexSitDownThenIdleThenStandUp(const int iDuration, bool8 sitOnStep,
                                                                                bool8 doInstantly)
     : m_iDuration(iDuration),
@@ -1098,7 +1093,8 @@ CTaskComplexSitDownThenIdleThenStandUp::~CTaskComplexSitDownThenIdleThenStandUp(
 {
     if (m_animsReferenced)
     {
-        CAnimManager::RemoveAnimBlockRef(CAnimManager::GetAnimationBlockIndex("attractors"));
+        int32 blockIndex = CAnimManager::GetAnimationBlockIndex("attractors");
+        CAnimManager::RemoveAnimBlockRef(blockIndex);
         m_animsReferenced = false;
     }
 }
@@ -2194,7 +2190,7 @@ void CTaskComplexSequence::AddTask(const int index, CTask *pTask)
         delete pTask;
 }
 
-int CTaskSequences::ms_iActiveSequence;
+int CTaskSequences::ms_iActiveSequence = -1;
 bool CTaskSequences::ms_bIsOpened[64];
 CTaskComplexSequence CTaskSequences::ms_taskSequence[64];
 
@@ -2416,6 +2412,8 @@ void CTaskComplexBeInGroup::MonitorSecondaryGroupTask(CPed *pPed)
         }
     }
 }
+
+const int CTaskComplexUsePairedAttractor::ms_iUseAttractorAloneTime = 10000;
 
 CTaskComplexUsePairedAttractor::CTaskComplexUsePairedAttractor(CPedAttractor *pPedAttractor)
     : m_pPedAttractor(pPedAttractor),
@@ -2750,6 +2748,10 @@ CTask *CTaskComplexUseScriptedAttractor::ControlSubTask(CPed *pPed)
     return m_pSubTask;
 }
 
+const int CTaskComplexOnFire::ms_iMaxFleeTime = 100000;
+const float CTaskComplexOnFire::ms_fSafeDistance = 1000.0f;
+const float CTaskComplexOnFire::ms_fHealthRate = 500.0f;
+
 CTaskComplexOnFire::CTaskComplexOnFire()
 {
 }
@@ -2758,14 +2760,19 @@ CTaskComplexOnFire::~CTaskComplexOnFire()
 {
 }
 
+// The DWARF has a local pNextSubTask (line 4711), the switch spans lines 4712-4723 and the original emits
+// CreateSubTask before CreateFirstSubTask, so a case here called it (with a type it returns NULL for, inlined away).
+// Which cases the switch had is unconfirmed: none left code.
 CTask *CTaskComplexOnFire::CreateNextSubTask(CPed *pPed)
 {
+    CTask *pNextSubTask = NULL;
     switch (m_pSubTask->GetTaskType())
     {
-    default:
+    case CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY:
+        pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
         break;
     }
-    return NULL;
+    return pNextSubTask;
 }
 
 CTask *CTaskComplexOnFire::CreateFirstSubTask(CPed *pPed)
@@ -3054,8 +3061,11 @@ CTaskSimpleIKChain::~CTaskSimpleIKChain()
 
 CTask *CTaskSimpleIKChain::Clone() const
 {
+    // FAKEMATCH: the ignored idString is a guessed literal (cleanup #1021): the original module created one more
+    // uniquely named global (a string literal, as in OSWrapperInt.cpp) before ms_entries's array destructor, which is
+    // __cxx_global_array_dtor.16 in the original and .15 without it. Where that literal was isn't known.
     CTaskSimpleIKChain *pClone =
-        new CTaskSimpleIKChain(NULL, m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity, m_offsetBoneTag,
+        new CTaskSimpleIKChain("Clone", m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity, m_offsetBoneTag,
                                m_offsetPos, m_speed, m_time, m_blendTime);
     if (m_pIKChain)
     {
@@ -3154,12 +3164,12 @@ bool CTaskSimpleIKChain::ProcessPed(CPed *pPed)
 CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char *idString, CEntity *pEntity, int32 time, int32 offsetBoneTag,
                                          RwV3d offsetPos, bool8 useTorso, float speed, int32 blendTime, int32 priority)
 {
-    RwV3d effectorVec = {0.0f, 0.05f, 0.0f};
+    RwV3d dir = {0.0f, 0.05f, 0.0f};
     m_time = time;
     m_blendTime = blendTime;
     m_pIKChain = NULL;
     m_effectorBoneTag = 5;  // BONETAG_HEAD
-    m_effectorVec = effectorVec;
+    m_effectorVec = dir;
     m_pEntity = pEntity;
     m_offsetBoneTag = offsetBoneTag;
     m_offsetPos = offsetPos;
@@ -3893,6 +3903,8 @@ bool CTaskSimpleWaitUntilLeaderAreaCodesMatch::ProcessPed(CPed *pPed)
     return false;
 }
 
+CScriptedBrainTaskStoreEntry CScriptedBrainTaskStore::ms_entries[48];
+
 CTask *CScriptedBrainTaskStore::SetTask(CPed *pPed, CTask *pTask)
 {
     bool bFound = false;
@@ -4046,5 +4058,3 @@ CTask *CTaskComplexUseScriptedBrain::ControlSubTask(CPed *pPed)
     }
     return m_pSubTask;
 }
-
-CScriptedBrainTaskStoreEntry CScriptedBrainTaskStore::ms_entries[48];
