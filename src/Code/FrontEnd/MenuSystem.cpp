@@ -1,9 +1,3 @@
-// 27 of 29 functions match. Left: CMenuSystem::DisplayStandardMenu is 2384 bytes against 2388: the same
-// instructions except the register of `y` in the border block (the original keeps it in r10 from the entry through
-// the column loop and stores it after DrawWindow; ours splits it and stores it before the call). Statement order,
-// separate ifs, ternaries, loop forms and initialiser placement don't move it (nor swapping the two assignments in
-// the column loop, 2026-10-28: the original's line 502 holds the if and both assignments on one line). Display only
-// differs by its branch to DisplayStandardMenu.
 #include "menusystem.h"
 #include "Frontend.h"
 #include "HID.h"
@@ -460,51 +454,51 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
                                               HudColour.value[13].green - colour_fade,
                                               HudColour.value[13].blue - colour_fade, 255));
                 }
-            }
 
-            if (MenuNumber[id]->Item[Column][count][0])
-            {
-                GxtChar TempString[400];
-                CMessages::InsertNumberInString(TheText.Get(MenuNumber[id]->Item[Column][count]),
-                                                MenuNumber[id]->FirstNumberToInsert[Column][count],
-                                                MenuNumber[id]->SecondNumberToInsert[Column][count], -1, -1, -1, -1,
-                                                TempString);
-
-                CFont::SetOrientation(MenuNumber[id]->ItemOrientation[Column]);
-
-                float adptsize = 1.0f;
-                CFont::SetScale(RsGlobal.screenHeight / 448.0f);
-
-                float width = CFont::GetStringWidth(TempString, true, false);
-                while (width > MenuNumber[id]->ColumnSize[Column])
+                if (MenuNumber[id]->Item[Column][count][0])
                 {
-                    adptsize -= 0.01f;
-                    CFont::SetScale(adptsize * (RsGlobal.screenHeight / 448.0f));
-                    width = CFont::GetStringWidth(TempString, true, false);
-                }
+                    GxtChar TempString[400];
+                    CMessages::InsertNumberInString(TheText.Get(MenuNumber[id]->Item[Column][count]),
+                                                    MenuNumber[id]->FirstNumberToInsert[Column][count],
+                                                    MenuNumber[id]->SecondNumberToInsert[Column][count], -1, -1, -1, -1,
+                                                    TempString);
 
-                uint16 total_column_width = 0;
+                    CFont::SetOrientation(MenuNumber[id]->ItemOrientation[Column]);
 
-                for (uint8 c = 0; c < Column; c++)
-                    total_column_width += MenuNumber[id]->ColumnSize[c];
+                    float adptsize = 1.0f;
+                    CFont::SetScale(RsGlobal.screenHeight / 448.0f);
 
-                switch (MenuNumber[id]->ItemOrientation[Column])
-                {
-                case 2:
-                    CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
-                                           total_column_width + MenuNumber[id]->ColumnSize[Column],
-                                       MenuNumber[id]->y_pos + y, TempString);
-                    break;
-                case 0:
-                    CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
-                                           total_column_width + MenuNumber[id]->ColumnSize[Column] * 0.5f,
-                                       MenuNumber[id]->y_pos + y, TempString);
-                    break;
-                default:
-                    CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
-                                           total_column_width,
-                                       MenuNumber[id]->y_pos + y, TempString);
-                    break;
+                    float width = CFont::GetStringWidth(TempString, true, false);
+                    while (width > MenuNumber[id]->ColumnSize[Column])
+                    {
+                        adptsize -= 0.01f;
+                        CFont::SetScale(adptsize * (RsGlobal.screenHeight / 448.0f));
+                        width = CFont::GetStringWidth(TempString, true, false);
+                    }
+
+                    uint16 total_column_width = 0;
+
+                    for (uint8 c = 0; c < Column; c++)
+                        total_column_width += MenuNumber[id]->ColumnSize[c];
+
+                    switch (MenuNumber[id]->ItemOrientation[Column])
+                    {
+                    case 2:
+                        CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
+                                               total_column_width + MenuNumber[id]->ColumnSize[Column],
+                                           MenuNumber[id]->y_pos + y, TempString);
+                        break;
+                    case 0:
+                        CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
+                                               total_column_width + MenuNumber[id]->ColumnSize[Column] * 0.5f,
+                                           MenuNumber[id]->y_pos + y, TempString);
+                        break;
+                    default:
+                        CFont::PrintString(MenuNumber[id]->x_pos + RsGlobal.screenWidth / 640.0f * 10.0f +
+                                               total_column_width,
+                                           MenuNumber[id]->y_pos + y, TempString);
+                        break;
+                    }
                 }
             }
         }
