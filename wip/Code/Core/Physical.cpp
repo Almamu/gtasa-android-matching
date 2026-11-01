@@ -49,6 +49,8 @@
 #include "SurfaceTable.h"
 #include "Timer.h"
 #include "../Renderer/RealTimeShadow.h"
+#include "../Effects/fx.h"
+#include "General.h"
 
 CPhysical::CPhysical()
 {
@@ -483,6 +485,113 @@ void CPhysical::ApplyTurnSpeed()
             GetMatrix().tz += vec.z;
         }
     }
+}
+
+bool CPhysical::ApplyFriction(float fAdhesiveLimit, CColPoint &colPoint)
+{
+    if (m_nPhysicalFlags.bInfiniteMass)
+        return false;
+
+    if (m_nPhysicalFlags.bPedPhysics)
+    {
+        float fSpeedAlongNormal = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+
+        CVector vecSpeedAlongSurface = m_vecMoveSpeed - colPoint.GetNormal() * fSpeedAlongNormal;
+        float fSpeedAlongSurface = vecSpeedAlongSurface.Magnitude();
+
+        if (fSpeedAlongSurface > 0.0f)
+        {
+            CVector vecNormalAlongSurface = vecSpeedAlongSurface / fSpeedAlongSurface;
+
+            float fImpulseMagnitude = -fSpeedAlongSurface;
+
+            fAdhesiveLimit *= CTimer::GetTimeStep() / m_fMass;
+            if (fImpulseMagnitude < -fAdhesiveLimit)
+                fImpulseMagnitude = -fAdhesiveLimit;
+
+            CVector vecForce = vecNormalAlongSurface * fImpulseMagnitude;
+            vecForce.z = 0.0f;
+
+            m_vecMoveFriction += vecForce;
+            return true;
+        }
+        return false;
+    }
+    else
+    {
+        CVector vecOffset = colPoint.GetPosition() - GetMatrix().GetTranslate();
+
+        CVector vecSpeed = GetSpeed(vecOffset);
+
+        float fSpeedAlongNormal = DotProduct(vecSpeed, colPoint.GetNormal());
+
+        CVector vecSpeedAlongSurface = vecSpeed - colPoint.GetNormal() * fSpeedAlongNormal;
+        float fSpeedAlongSurface = vecSpeedAlongSurface.Magnitude();
+
+        if (fSpeedAlongSurface > 0.0f)
+        {
+            CVector vecNormalAlongSurface = vecSpeedAlongSurface / fSpeedAlongSurface;
+
+            CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
+            float fMass = 1.0f / (1.0f / m_fMass +
+                                  CrossProduct(vecOffset - vecCOM, vecNormalAlongSurface).MagnitudeSqr() / m_fTurnMass);
+
+            float fImpulseMagnitude = -fSpeedAlongSurface * fMass;
+
+            if (fImpulseMagnitude < -fAdhesiveLimit)
+                fImpulseMagnitude = -fAdhesiveLimit;
+
+            CVector vecForce = vecNormalAlongSurface * fImpulseMagnitude;
+
+            ApplyFrictionForce(vecForce, vecOffset);
+
+            if (fSpeedAlongSurface > 0.1f)
+            {
+                if (g_surfaceInfos.GetFrictionEffect(colPoint.GetSurfaceTypeB()) != FRICTION_FX_NONE)
+                {
+                    if (g_surfaceInfos.GetFrictionEffect(colPoint.GetSurfaceTypeA()) == FRICTION_FX_SPARKS ||
+                        GetIsTypeVehicle())
+                    {
+                        if (!(GetIsTypeVehicle() && ((CVehicle *)this)->GetVehicleType() == VEHICLE_TYPE_BMX &&
+                              ((CVehicle *)this)->pDriver &&
+                              CMaths::Abs(DotProduct(colPoint.GetNormal(), GetMatrix().GetRight())) < 0.8667f))
+                        {
+                            const float TWEAK_FRICTION_SPARK_CREATION_MOVESPEED = 0.25f;
+                            CVector vecMoveSpeed =
+                                fSpeedAlongSurface * TWEAK_FRICTION_SPARK_CREATION_MOVESPEED * vecNormalAlongSurface;
+
+                            const float TWEAK_FRICTION_SPARK_MOVESPEED = 12.5f;
+                            float sparkSpeed = fSpeedAlongSurface * TWEAK_FRICTION_SPARK_MOVESPEED;
+                            CVector sparkDir = vecNormalAlongSurface;
+
+                            const float TWEAK_FRICTION_ADD_OUTWARD_NORMAL = 0.1f;
+                            sparkDir += TWEAK_FRICTION_ADD_OUTWARD_NORMAL * colPoint.GetNormal();
+
+                            const float TWEAK_FRICTION_SPARK_DIRECTION = 0.2f;
+                            const int TWEAK_FRICTION_NUM_SPARKS = 8;
+
+                            CVector vec = CrossProduct(colPoint.GetNormal(), m_vecMoveSpeed);
+                            vec.Normalise();
+
+                            for (int32 i = 0; i < TWEAK_FRICTION_NUM_SPARKS; i++)
+                            {
+                                CVector sparkPos = colPoint.GetPosition() +
+                                                   CGeneral::GetRandomNumberInRange(-TWEAK_FRICTION_SPARK_DIRECTION,
+                                                                                    TWEAK_FRICTION_SPARK_DIRECTION) *
+                                                       vec;
+
+                                g_fx.AddSparks(sparkPos, sparkDir, sparkSpeed, 1, vecMoveSpeed, false, 0.1f, 1.0f);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        else
+            return false;
+    }
+
+    return true;
 }
 
 void CPhysical::UnsetIsInSafePosition()
@@ -1166,6 +1275,204 @@ float PHYSICAL_CAR_FRICTION_MULT = 150.0f;
 float PHYSICAL_CARCAR_FRICTION_MULT = 1.0f;
 float PHYSICAL_CAR_FRICTION_SPEED_LIMSQR = 0.02f;
 float PHYSICAL_CAR_FRICTION_TURN_LIMSQR = 0.01f;
+
+bool CPhysical::ApplyFriction(CPhysical *pPhysical, float fAdhesiveLimit, CColPoint &colPoint)
+{
+    if (m_nPhysicalFlags.bPedPhysics && pPhysical->m_nPhysicalFlags.bPedPhysics)
+    {
+        float fSpeedAlongNormalA = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        float fSpeedAlongNormalB = DotProduct(pPhysical->m_vecMoveSpeed, colPoint.GetNormal());
+
+        CVector vecSpeedAlongSurfaceA = m_vecMoveSpeed - colPoint.GetNormal() * fSpeedAlongNormalA;
+        CVector vecSpeedAlongSurfaceB = pPhysical->m_vecMoveSpeed - colPoint.GetNormal() * fSpeedAlongNormalB;
+        float Va = vecSpeedAlongSurfaceA.Magnitude();
+        float Vb = vecSpeedAlongSurfaceB.Magnitude();
+
+        CVector vecNormalAlongSurface = vecSpeedAlongSurfaceA / Va;
+
+        float Ma = m_fMass;
+        float Mb = pPhysical->m_fMass;
+
+        float Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog > 0.0f)
+        {
+            float fImpulseMagnitudeA = (Vcog - Va) * Ma;
+            float fImpulseMagnitudeB = (Vcog - Vb) * Mb;
+
+            fAdhesiveLimit *= CTimer::GetTimeStep();
+            if (fImpulseMagnitudeA < -fAdhesiveLimit)
+                fImpulseMagnitudeA = -fAdhesiveLimit;
+
+            CVector vecForceA = vecNormalAlongSurface * fImpulseMagnitudeA;
+            CVector vecForceB = vecNormalAlongSurface * fImpulseMagnitudeB;
+
+            ApplyFrictionMoveForce(vecForceA);
+            pPhysical->ApplyFrictionMoveForce(vecForceB);
+            return true;
+        }
+        return false;
+    }
+    else if (m_nPhysicalFlags.bPedPhysics)
+    {
+        if (pPhysical->GetIsTypeVehicle())
+            return false;
+
+        CVector vecOffsetB = colPoint.GetPosition() - pPhysical->GetMatrix().GetTranslate();
+
+        CVector vecSpeedB = pPhysical->GetSpeed(vecOffsetB);
+
+        float fSpeedAlongNormalA = DotProduct(m_vecMoveSpeed, colPoint.GetNormal());
+        float fSpeedAlongNormalB = DotProduct(vecSpeedB, colPoint.GetNormal());
+
+        CVector vecSpeedAlongSurfaceA = m_vecMoveSpeed - colPoint.GetNormal() * fSpeedAlongNormalA;
+        CVector vecSpeedAlongSurfaceB = vecSpeedB - colPoint.GetNormal() * fSpeedAlongNormalB;
+        float Va = vecSpeedAlongSurfaceA.Magnitude();
+        float Vb = vecSpeedAlongSurfaceB.Magnitude();
+
+        CVector vecNormalAlongSurface = vecSpeedAlongSurfaceA / Va;
+
+        float Ma = m_fMass;
+        CVector vecCOMb = Multiply3x3(pPhysical->GetMatrix(), pPhysical->m_vecCOM);
+        float Mb =
+            1.0f / (1.0f / pPhysical->m_fMass +
+                    CrossProduct(vecOffsetB - vecCOMb, vecNormalAlongSurface).MagnitudeSqr() / pPhysical->m_fTurnMass);
+
+        float Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog > 0.0f)
+        {
+            float fImpulseMagnitudeA = (Vcog - Va) * Ma;
+            float fImpulseMagnitudeB = (Vcog - Vb) * Mb;
+
+            fAdhesiveLimit *= CTimer::GetTimeStep();
+            if (fImpulseMagnitudeA < -fAdhesiveLimit)
+                fImpulseMagnitudeA = -fAdhesiveLimit;
+
+            if (fImpulseMagnitudeB > fAdhesiveLimit)
+                fImpulseMagnitudeB = fAdhesiveLimit;
+
+            CVector vecForceA = vecNormalAlongSurface * fImpulseMagnitudeA;
+            CVector vecForceB = vecNormalAlongSurface * fImpulseMagnitudeB;
+
+            ApplyFrictionMoveForce(vecForceA);
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                pPhysical->ApplyFrictionForce(vecForceB, vecOffsetB);
+            return true;
+        }
+        return false;
+    }
+    else if (pPhysical->m_nPhysicalFlags.bPedPhysics)
+    {
+        if (GetIsTypeVehicle())
+            return false;
+
+        CVector vecOffsetA = colPoint.GetPosition() - GetMatrix().GetTranslate();
+
+        CVector vecSpeedA = GetSpeed(vecOffsetA);
+
+        float fSpeedAlongNormalA = DotProduct(vecSpeedA, colPoint.GetNormal());
+        float fSpeedAlongNormalB = DotProduct(pPhysical->m_vecMoveSpeed, colPoint.GetNormal());
+
+        CVector vecSpeedAlongSurfaceA = vecSpeedA - colPoint.GetNormal() * fSpeedAlongNormalA;
+        CVector vecSpeedAlongSurfaceB = pPhysical->m_vecMoveSpeed - colPoint.GetNormal() * fSpeedAlongNormalB;
+        float Va = vecSpeedAlongSurfaceA.Magnitude();
+        float Vb = vecSpeedAlongSurfaceB.Magnitude();
+
+        CVector vecNormalAlongSurface = vecSpeedAlongSurfaceA / Va;
+
+        CVector vecCOMa = Multiply3x3(GetMatrix(), m_vecCOM);
+        float Ma = 1.0f / (1.0f / m_fMass +
+                           CrossProduct(vecOffsetA - vecCOMa, vecNormalAlongSurface).MagnitudeSqr() / m_fTurnMass);
+        float Mb = pPhysical->m_fMass;
+
+        float Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog > 0.0f)
+        {
+            float fImpulseMagnitudeA = (Vcog - Va) * Ma;
+            float fImpulseMagnitudeB = (Vcog - Vb) * Mb;
+
+            fAdhesiveLimit *= CTimer::GetTimeStep();
+            if (fImpulseMagnitudeA < -fAdhesiveLimit)
+                fImpulseMagnitudeA = -fAdhesiveLimit;
+
+            if (fImpulseMagnitudeB > fAdhesiveLimit)
+                fImpulseMagnitudeB = fAdhesiveLimit;
+
+            CVector vecForceA = vecNormalAlongSurface * fImpulseMagnitudeA;
+            CVector vecForceB = vecNormalAlongSurface * fImpulseMagnitudeB;
+
+            if (!m_nPhysicalFlags.bInfiniteMass)
+                ApplyFrictionForce(vecForceA, vecOffsetA);
+            pPhysical->ApplyFrictionMoveForce(vecForceB);
+            return true;
+        }
+        return false;
+    }
+    else
+    {
+        CVector vecOffsetA = colPoint.GetPosition() - GetMatrix().GetTranslate();
+        CVector vecOffsetB = colPoint.GetPosition() - pPhysical->GetMatrix().GetTranslate();
+
+        CVector vecSpeedA = GetSpeed(vecOffsetA);
+        CVector vecSpeedB = pPhysical->GetSpeed(vecOffsetB);
+
+        float fSpeedAlongNormalA = DotProduct(vecSpeedA, colPoint.GetNormal());
+        float fSpeedAlongNormalB = DotProduct(vecSpeedB, colPoint.GetNormal());
+
+        // TEST_FRICTION_SIDE_LIMIT_SPEED is unused: the DWARF has it with no location, so its value is unknown.
+        // The DOTPROD bound is the float 0x3e10cb2a, one ulp above the nearest float to 0.1414 (so perhaps written as
+        // a product such as 1.414f * 0.1f); the literal below gives those bits.
+        float TEST_FRICTION_SIDE_LIMIT_MULT = 0.05f;
+        float TEST_FRICTION_SIDE_LIMIT_DOTPROD = 0.14140001f;
+        float TEST_FRICTION_SIDE_LIMIT_SPEED;
+        if (CMaths::Abs(fSpeedAlongNormalA) < TEST_FRICTION_SIDE_LIMIT_DOTPROD)
+            fAdhesiveLimit *= TEST_FRICTION_SIDE_LIMIT_MULT;
+
+        CVector vecSpeedAlongSurfaceA = vecSpeedA - colPoint.GetNormal() * fSpeedAlongNormalA;
+        CVector vecSpeedAlongSurfaceB = vecSpeedB - colPoint.GetNormal() * fSpeedAlongNormalB;
+        float Va = vecSpeedAlongSurfaceA.Magnitude();
+        float Vb = vecSpeedAlongSurfaceB.Magnitude();
+
+        CVector vecNormalAlongSurface = vecSpeedAlongSurfaceA / Va;
+
+        CVector vecCOMa = Multiply3x3(GetMatrix(), m_vecCOM);
+        float Ma = 1.0f / (1.0f / m_fMass +
+                           CrossProduct(vecOffsetA - vecCOMa, vecNormalAlongSurface).MagnitudeSqr() / m_fTurnMass);
+
+        CVector vecCOMb = Multiply3x3(pPhysical->GetMatrix(), pPhysical->m_vecCOM);
+        float Mb =
+            1.0f / (1.0f / pPhysical->m_fMass +
+                    CrossProduct(vecOffsetB - vecCOMb, vecNormalAlongSurface).MagnitudeSqr() / pPhysical->m_fTurnMass);
+
+        float Vcog = (Ma * Va + Mb * Vb) / (Ma + Mb);
+
+        if (Va - Vcog > 0.0f)
+        {
+            float fImpulseMagnitudeA = (Vcog - Va) * Ma;
+            float fImpulseMagnitudeB = (Vcog - Vb) * Mb;
+
+            if (fImpulseMagnitudeA < -fAdhesiveLimit)
+                fImpulseMagnitudeA = -fAdhesiveLimit;
+
+            if (fImpulseMagnitudeB > fAdhesiveLimit)
+                fImpulseMagnitudeB = fAdhesiveLimit;
+
+            CVector vecForceA = vecNormalAlongSurface * fImpulseMagnitudeA;
+            CVector vecForceB = vecNormalAlongSurface * fImpulseMagnitudeB;
+
+            if (!m_nPhysicalFlags.bInfiniteMass)
+                ApplyFrictionForce(vecForceA, vecOffsetA);
+            if (!pPhysical->m_nPhysicalFlags.bInfiniteMass)
+                pPhysical->ApplyFrictionForce(vecForceB, vecOffsetB);
+            return true;
+        }
+        return false;
+    }
+
+    return false;
+}
 
 int32 CPhysical::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
