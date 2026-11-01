@@ -120,9 +120,10 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     {
         if (m_bPlayingSpeech)
         {
-            if ((IsGlobalContextPain(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()) &&
-                 s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext() != 358) ||
-                IsGlobalContextImportantForInterupting(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()))
+            if (IsGlobalContextPain(s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext())
+                    ? s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext() != 358
+                    : IsGlobalContextImportantForInterupting(
+                          s_PedSpeechSlots[m_PedSpeechSlotID].GetGlobalSpeechContext()))
                 return -1;
 
             StopCurrentSpeech();
@@ -185,10 +186,9 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 GlobalS
     m_bFrontEnd = bFrontEnd;
     m_bForceAudible = bForceAudible;
 
-    CPed *pPed = (CPed *)m_pGameEntity;
-    if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
+    if (((CPed *)m_pGameEntity)->m_pMyVehicle && ((CPed *)m_pGameEntity)->m_nPedFlags.bInVehicle)
     {
-        if (pPed->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
+        if (((CPed *)m_pGameEntity)->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
         {
             if (GlobalSpeechContext != 337)
                 m_bFrontEnd = true;
