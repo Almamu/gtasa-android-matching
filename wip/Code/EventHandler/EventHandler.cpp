@@ -1,23 +1,26 @@
 // Not matching yet (chunk #116). Left:
-// - ComputePedCollisionWithPlayerResponse: 2456 bytes (the original 2584), idiff ratio 0.34, but the control flow
-//   now checked against the binary block by block: the same branches, calls and bPedShouldAvoidOtherPed (r8) values
-//   (1 after each gang-follower copy and for 'gang follower && sameGang && !(pTaskActiveSimplest && bBudge...)',
-//   sameGang when neither that nor the go-to route applies, 0 after the route), the evasive steps of the "can't move"
-//   branches tail-merged into one (the DWARF keeps lexical blocks only at 2170 and 2322), the move-state tests
-//   recomputed inline (bit test 0xd0: WALK, RUN, SPRINT). The calls differ by one: the original keeps four LookAt
-//   calls (2074, 2161 shared by 2157/2181, 2251 shared by 2146/2247, 2262), ours tail-merges 2262's into another
-//   copy. The rest is register allocation from the prologue on (the original keeps the DotProducts' operands in
-//   s16-s30 and pOtherPed on the stack at sp+0x40, ours in r4/sl).
+// - ComputePedCollisionWithPlayerResponse: 2560 bytes (the original 2584), idiff ratio 0.71. Fixed (2026-11-01, pass
+//   4): the three gang-follower conditions test !bBudgeOutOfWayOfPlayer (the original branches to the offset/radius
+//   body when eOtherPedMoveState is NOT walk/run/sprint: its bit test 0xd0 jumps there on a clear bit), and the
+//   "gang follower && sameGang" else-if's last term is !(bBudge && pTaskActiveSimplest) (that order gives the original's
+//   frame, 0xa8; pTaskActiveSimplest first: ratio 0.50, 2608 bytes). Left: the original tests 'pTaskGangFollower &&
+//   sameGang' first, then 'pTaskActiveSimplest != NULL & bBudge' (a tst whose icmp carries the IsGoToTask line's
+//   location, 2136:25) and jumps straight to the IsGoToTask call (jump-threaded past its null test); ours folds both
+//   into one 'or' at the SimplifyCFG after the first InstCombine, tests the tst first and doesn't thread. So the
+//   original kept the two tests in separate blocks; the source behind that is unknown (all orders of the three terms
+//   and of the inner pair, '!a || !b' forms, '= sameGang' bodies and Say/LookAt copies inside each branch were tried).
+//   IR surgery (the two tests split into blocks, the second's true edge straight to the IsGoToTask call) gives ratio
+//   0.82 at the same 2560 bytes. What's left then is in the gang-follower bodies: the original computes
+//   'fDist + 0.1f' twice (predicated inside 'if (pTaskGoTo)', again for pTaskSeekEntity), ours once before the
+//   branch, and the original doesn't if-convert 'if (pTaskAvoidPed) SetQuitFlag()' (a branch, its join placed at the
+//   function's end). The columns of 2118/2122 ('+' one column right of 'fDist + ') and of 2136 (condition at :25, &&
+//   at :45, the call at :48: 3 more than an `else if (` at three tabs) are unexplained.
 // - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) is the same code (idiff 1.000); only its tail call
 //   to ComputePedCollisionWithPlayerResponse differs. ComputeDamageResponse and ComputeVehicleOnFireResponse: only
 //   branches to functions of this draft differ (the assembler resolves them inside its .text).
 // - ComputePersonalityResponseToDamage (84 bytes short): two of its FleeAnyMeans/SmartFleeEntity copies are
 //   tail-merged; the original's copies load the globals in other orders (per-copy DAG schedules), and this/pInflictor
 //   swap sl/sb from the prologue on. No case order fixes it.
-// - PedCollisionWithPlayer's register allocation, per the 2026-11-01 notes: its two non-walking "Say; LookAt; if
-//   (sameGang)" copies (2157-2161, 2258-2262) differ only by a reload of sameGang from the stack (sp+0x3c) the
-//   original needs in one of them, so the tail merge follows the spills; the entry block already schedules the
-//   bBudgeOutOfWayOfPlayer compares after the first FindTaskByType call in the original, before it in ours.
 // - PersonalityResponseToDamage's FleeAnyMeans copies: the original's copies load the seven statics in five different
 //   orders (GOT loads 0x1a8, 0x2f8, 0x3b8, 0x4d6, 0x578), ours in one, so other tails merge.
 // - ComputeVehiclePotentialCollisionResponse matches through a FAKEMATCH (FakeRefGet, issue #995).
@@ -1514,7 +1517,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
         if (ePedMoveState == PEDMOVE_WALK || ePedMoveState == PEDMOVE_RUN || ePedMoveState == PEDMOVE_SPRINT)
         {
             if (pTaskGangFollower && pTaskSeekEntity && (pTaskAvoidPed || pTaskGoTo) && sameGang &&
-                bBudgeOutOfWayOfPlayer)
+                !bBudgeOutOfWayOfPlayer)
             {
                 CVector vOffset = m_pPed->GetPosition() - pTaskGangFollower->GetLeader()->GetPosition();
                 vOffset.z = 0.0f;
@@ -1534,7 +1537,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 }
                 bPedShouldAvoidOtherPed = true;
             }
-            else if (pTaskGangFollower && sameGang && !(pTaskActiveSimplest && bBudgeOutOfWayOfPlayer))
+            else if (pTaskGangFollower && sameGang && !(bBudgeOutOfWayOfPlayer && pTaskActiveSimplest))
             {
                 bPedShouldAvoidOtherPed = true;
             }
@@ -1594,7 +1597,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
         if (ePedMoveState == PEDMOVE_WALK || ePedMoveState == PEDMOVE_RUN || ePedMoveState == PEDMOVE_SPRINT)
         {
             if (pTaskGangFollower && pTaskSeekEntity && (pTaskAvoidPed || pTaskGoTo) && sameGang &&
-                bBudgeOutOfWayOfPlayer)
+                !bBudgeOutOfWayOfPlayer)
             {
                 CVector vOffset = m_pPed->GetPosition() - pTaskGangFollower->GetLeader()->GetPosition();
                 vOffset.z = 0.0f;
@@ -1614,7 +1617,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 }
                 bPedShouldAvoidOtherPed = true;
             }
-            else if (pTaskGangFollower && sameGang && !(pTaskActiveSimplest && bBudgeOutOfWayOfPlayer))
+            else if (pTaskGangFollower && sameGang && !(bBudgeOutOfWayOfPlayer && pTaskActiveSimplest))
             {
                 bPedShouldAvoidOtherPed = true;
             }
@@ -1660,7 +1663,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
 
     if (bPedShouldAvoidOtherPed)
     {
-        if (pTaskGangFollower && pTaskSeekEntity && (pTaskAvoidPed || pTaskGoTo) && sameGang && bBudgeOutOfWayOfPlayer)
+        if (pTaskGangFollower && pTaskSeekEntity && (pTaskAvoidPed || pTaskGoTo) && sameGang && !bBudgeOutOfWayOfPlayer)
         {
             CVector vOffset = m_pPed->GetPosition() - pTaskGangFollower->GetLeader()->GetPosition();
             vOffset.z = 0.0f;
