@@ -119,7 +119,9 @@ treated as untrusted all the same: nothing a pull request brings may run where t
 
 - **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
   cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's
-  `[self-hosted, Linux, X64]` runner labels. Two jobs, each on a checkout of `main` (the Makefile, the tools, `config/units.csv`,
+  `[self-hosted, Linux, X64]` runner labels; the worker has Nix installed already and provides build tools through
+  `nix-shell`. Status updates use the GitHub API, and the draft baseline uses `actions/download-artifact`, so these
+  workflows don't need the `gh` CLI or elevated install permissions. Two jobs, each on a checkout of `main` (the Makefile, the tools, `config/units.csv`,
   `.clang-format`) that takes from the pull request only `src/`, `wip/` and `config/nonmatching.csv`, as data
   (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
   `nonmatching.csv`'s rows, which end up in recipes):
@@ -130,8 +132,7 @@ treated as untrusted all the same: nothing a pull request brings may run where t
     2. fetches the original and runs `make report`, which only splits, grafts, links and compares;
     3. checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching function,
        against `main`'s last successful build (`build.yml` uploads its `build/wip-matching.csv` and `wip/` as the
-       `wip_matching` artifact). **Unconfirmed**: added while Actions couldn't run; check it on the first pull
-       request once it can;
+       `wip_matching` artifact); if no successful build artifact exists, it warns and skips the draft comparison;
     4. posts the result on the pull request's head commit as the **`verify / match`** commit status, with a link
        to the run and the progress summary.
   - **format** runs `tools/format.sh --check` with `main`'s `.clang-format` (passed explicitly, so a
