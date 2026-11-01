@@ -21,8 +21,9 @@
   location list (object 1, upside-down vehicle 2, bike 3, boat 4). The object case's -0.98 impulse is overwritten by
   the elasticity one (the original's logic: its dead store survives, LLVM 5's DSE is block-local). Left: the greedy
   allocator's choice between the 1.0 constant and fMass (S16/S18), and the ped call's argument schedule.
-- `ProcessCollisionSectorList_SimpleCar` (1204 bytes) drafted from the binary, +108 bytes: the logic is checked
-  branch by branch, the shape (hoisting, frame size) isn't.
+- `ProcessCollisionSectorList_SimpleCar` (1204 bytes) drafted from the binary, +44 bytes: the logic is checked
+  branch by branch; declaring pNode in the node loop's `for` (the DWARF's block for it) took 64 bytes off, and pList
+  starts NULL (`movs r1, #0`). Left: ours hoists the friction members' addresses to the entry.
 
 **Learned:** the negated clamp (symptom file `negated-clamp-keeps-a-select.md`): InstCombine's fneg-fcmp fold drops
 the compare's fast-math flags, so the select isn't turned into `vmin`/`vmax`.

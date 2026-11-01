@@ -3,10 +3,12 @@
 // Not drafted: ApplySpeed, ProcessCollision, ApplyCollision(CPhysical*), ApplySoftCollision(CPhysical*),
 // ProcessCollisionSectorList, ProcessShiftSectorList, PositionAttachedEntity.
 // Drafted, not matching:
-// - ProcessCollisionSectorList_SimpleCar (+108 bytes): logic checked branch by branch against the binary (four
-//   HasContacted cases; friction only after a collision was applied; the first entity with collisions returns true),
-//   but ours hoists the scan-code and g_surfaceInfos loads and keeps more on the stack (frame 0x70 against 0x48).
-//   The outer loop is `while (count--)` over a switch (objects, then vehicles), as the pre-decrement tests show.
+// - ProcessCollisionSectorList_SimpleCar (+44 bytes): logic checked branch by branch against the binary (four
+//   HasContacted cases; friction only after a collision was applied; the first entity with collisions returns true).
+//   The outer loop is `while (count--)` over a switch (objects, then vehicles), as the pre-decrement tests show; pList
+//   starts NULL (the original's `movs r1, #0`); pNode is the `for`'s (its DWARF block), which took 64 bytes off. Ours
+//   still hoists `&m_vecMoveFriction`/`&m_vecTurnFriction` to the entry (frame 0x50 against 0x48); the DWARF's
+//   `bDone` (5242, 0 then 1 from the first applied collision) isn't placed.
 // - ApplyCollisionAlt (same size): the greedy allocator gives the 1.0 constant (shared with fSpeedForAudio) S16 and
 //   fMass S18, the original the other way round (`-debug-only=regalloc`: the constant's live range is the longer one,
 //   so it is allocated first); the ped branch's ReportCollision divides early, as in ApplyCollision(CEntity*) below.
@@ -864,7 +866,7 @@ float PHYSICAL_SHIFT_SPEED_DAMP = 0.707f;
 bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
 {
     static CColPoint aColPoints[32];
-    CPtrList *pList;
+    CPtrList *pList = NULL;
     int32 count = 2;
     float fImpulseMagnitudeA = -1.0f, fImpulseMagnitudeB = -1.0f;
     Int32 nNoOfCollisions, i = 0;
@@ -892,8 +894,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList)
             break;
         }
 
-        CPtrNode *pNode = pList->GetHeadPtr();
-        while (pNode)
+        for (CPtrNode *pNode = pList->GetHeadPtr(); pNode;)
         {
             CEntity *pEntity = (CEntity *)pNode->GetPtr();
             pNode = pNode->GetNextPtr();
