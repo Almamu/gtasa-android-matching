@@ -1,25 +1,26 @@
-// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 89/94 (5 not matching):
+// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 91/94 (3 not matching):
 //   DoPathSearch (same size, 1272): registers. The original keeps pDistance in r4 (rematerialised after the first
 //     FindNodeClosestToCoors) so the two `*pDistance = 100000.0f` exits after an empty node share one tail, and
 //     spills `this` below StartCoors' x, y (one ldm loads all three for the second call); ours spills `this` above
 //     them and rematerialises pDistance per exit. The DWARF's locals and inlined calls now agree (pCandidateNode
 //     is set once, right after the IsRegionLoaded test; CurrentRoughDist is declared before CurrentHashValue).
 //   FindNextNodeWandering (968/972): registers and spills (ours has 8 more bytes of frame). The structure follows
-//     the line table (2414 `if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))` first, pResultNode->SetEmpty()
-//     after the Sin/Cos); the original's DiffX/DiffY lines have one GetCoors on 2447 and two on 2451 (vectorised).
-//   Find2NodesForCarCreation (812/852), RecordNodesClosestToCoors (288/300): RecordNodesClosestToCoors (inlined
-//     into Find2Nodes) has the original's shape but other spill slots and registers (the original spills
-//     SearchCoors' z, x, y to three separate slots and walks ClosestNodes with a post-incremented pointer and a
-//     count-down); the line table says its second loop is `while (N < NoOfNodes)` (column 11) with an `if(`
-//     (column 6) and an else block at depth 3 (4030 FindNodePointer(...)->AlreadyFound, 4031 the store, whose `=`
-//     is at column 32), but while/if/else spellings with return, break or `N = NoOfNodes` compile to the for
-//     loop's code; `NoOfNodes = N;` reaches 300 bytes but stops Find2Nodes inlining it. In Find2Nodes the original
-//     keeps aNodes in memory where ours carries them in registers after unrolling.
+//     the line table (2394 `if (!StartNode.IsEmpty())` at the top level, 2414 `if (StartNode.IsEmpty() ||
+//     !IsRegionLoaded(StartNode))` first, pResultNode->SetEmpty() after the Sin/Cos, the operand orders the columns
+//     give: `DiffX * DirX + DiffY * DirY`, `CMaths::Abs(DiffY)*2.0f`, `-DiffX*2.0f`, `Max(7.0f, Width/8.0f)`, the
+//     last loop through AdjNode after `if (!IsRegionLoaded(OriginalNode)) return;`); none of these changed the code.
+//     The original's 2405 line is ~200 columns long (more conditions than ours?), and its DiffX/DiffY lines have
+//     one GetCoors on 2447 and two on 2451 (SLP-vectorised; ours keeps one record). Next: -debug-only=regalloc.
 //   AddDynamicLinkBetween2Nodes_For1Node (614/590): rewritten from the line table (ToIndex at the end, the
-//     test on pNode->IndexAdjacentNodes); the copy loop's induction variables and the spills differ: the original
-//     subtracts 12 from the FreeBlock search's incremented index once (`subs r1, #0xc` with the copy loop's line)
-//     and spills it as ToIndex, ours folds the -12 into each copy's address. The DWARF lists only one inlined
-//     GetRegion (6713) and no GetIndex: pNode may index Node's members directly; Region (6714) reads no inline.
+//     test on pNode->IndexAdjacentNodes); the copy loop's induction variables and the spills differ. It's LSR: the
+//     copy loop is processed first, and ours builds its destination addresses from the search loop's existing
+//     FreeBlock phi ({NumAdj,+,12}, free in LSR's cost model), adding IVs to the search loop. The original uses one
+//     IV {ToIndex,+,1} whose start is expanded once as the search loop's post-increment value minus 12 (`subs r1,
+//     #0xc` with the copy loop's line 6730:3) and keeps a single IV in the search loop, so the FreeBlock phi was
+//     not an existing phi for the copy loop's LSR (FreeBlock has no DWARF location: LSR deleted it). An LCSSA phi
+//     in IR surgery (ToIndex opaque) gets 586 bytes, closer but not it. Unsolved: what source makes that phi
+//     differ. The DWARF lists only one inlined GetRegion (6713) and no GetIndex: pNode may index Node's members
+//     directly; Region (6714) reads no inline.
 #include "pathfind.h"
 #include "Route.h"
 #include "../Core/Camera.h"
@@ -591,21 +592,22 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
     if (pCurrentNode)
     {
         OriginalNode = StartNode = *pCurrentNode;
+    }
 
-        if (!StartNode.IsEmpty())
+    // The line table has this test at the function's top level (2394:6), not inside `if (pCurrentNode)`.
+    if (!StartNode.IsEmpty())
+    {
+        if (!IsRegionLoaded(StartNode))
         {
-            if (!IsRegionLoaded(StartNode))
-            {
-                pResultNode->SetEmpty();
-                *pDirectionFound = 0;
-                return;
-            }
+            pResultNode->SetEmpty();
+            *pDirectionFound = 0;
+            return;
+        }
 
-            pStartNode = FindNodePointer(StartNode);
-            if ((CurrentCoors - pStartNode->GetCoors()).Magnitude() > CMaths::Max(pStartNode->Width / 8.0f, 7.0f))
-            {
-                StartNode.SetEmpty();
-            }
+        pStartNode = FindNodePointer(StartNode);
+        if ((CurrentCoors - pStartNode->GetCoors()).Magnitude() > CMaths::Max(7.0f, pStartNode->Width / 8.0f))
+        {
+            StartNode.SetEmpty();
         }
     }
 
@@ -648,7 +650,7 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
                     DiffX /= Length;
                     DiffY /= Length;
 
-                    DotProd = DirX * DiffX + DirY * DiffY;
+                    DotProd = DiffX * DirX + DiffY * DirY;
                     if (DotProd >= HighestDotProd)
                     {
                         HighestDotProd = DotProd;
@@ -656,7 +658,7 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
 
                         if (DiffX >= 0.0f)
                         {
-                            if (DiffX > 2.0f * CMaths::Abs(DiffY))
+                            if (DiffX > CMaths::Abs(DiffY) * 2.0f)
                                 *pDirectionFound = 2;
                             else if (DiffY > DiffX * 2.0f)
                                 *pDirectionFound = 0;
@@ -669,9 +671,9 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
                         }
                         else
                         {
-                            if (-DiffX > 2.0f * CMaths::Abs(DiffY))
+                            if ((-DiffX) > CMaths::Abs(DiffY) * 2.0f)
                                 *pDirectionFound = 6;
-                            else if (DiffY > DiffX * -2.0f)
+                            else if (DiffY > -DiffX * 2.0f)
                                 *pDirectionFound = 0;
                             else if (DiffY < DiffX * 2.0f)
                                 *pDirectionFound = 4;
@@ -696,19 +698,18 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
 
     if (*pResultNode == OriginalNode && !OriginalNode.IsEmpty())
     {
-        if (IsRegionLoaded(OriginalNode))
-        {
-            CPathNode *pSourceNode = FindNodePointer(OriginalNode);
+        if (!IsRegionLoaded(OriginalNode))
+            return;
 
-            for (Int32 N = 0; N < pSourceNode->NumberAdjNodes; N++)
+        CPathNode *pSourceNode = FindNodePointer(OriginalNode);
+
+        for (Int32 N = 0; N < pSourceNode->NumberAdjNodes; N++)
+        {
+            AdjNode = pAdjacentNodes[pSourceNode->Address.GetRegion()][pSourceNode->IndexAdjacentNodes + N];
+            if (IsRegionLoaded(AdjNode))
             {
-                if (IsRegionLoaded(
-                        pAdjacentNodes[pSourceNode->Address.GetRegion()][pSourceNode->IndexAdjacentNodes + N]))
-                {
-                    *pResultNode =
-                        pAdjacentNodes[pSourceNode->Address.GetRegion()][pSourceNode->IndexAdjacentNodes + N];
-                    return;
-                }
+                *pResultNode = AdjNode;
+                return;
             }
         }
     }
@@ -1216,7 +1217,9 @@ void CPathFind::Find2NodesForCarCreation(CVector SearchCoors, CNodeAddress *Clos
     {
         if (!aNodes[C].IsEmpty())
         {
-            if (!These2NodesAreAdjacent(aNodes[0], aNodes[C]))
+            // *ClosestNode, not aNodes[0]: the original reloads ThePaths from the GOT in each unrolled copy (a load
+            // through a pointer argument isn't hoisted out of the loop, so the GEPs stay per iteration).
+            if (!These2NodesAreAdjacent(*ClosestNode, aNodes[C]))
             {
                 *OtherNode = aNodes[C];
                 return;
@@ -1269,7 +1272,11 @@ void CPathFind::RecordNodesClosestToCoors(CVector SearchCoors, UInt8 GraphType, 
         }
     }
 
-    for (Int32 N = 0; N < NoOfNodes; N++)
+    // N counts down (the line table: `while (N > 0)`'s `>` at 4020:11, the store's `=` at 4031:32 after the 27
+    // characters of `ClosestNodes[NoOfNodes - N]`; the DWARF's N is const 4 then 3 in Find2NodesForCarCreation).
+    // The empty branch could equally be `break;` or `N = 0;` (same code and DWARF).
+    Int32 N = NoOfNodes;
+    while (N > 0)
     {
         NodeFound = FindNodeClosestToCoors(SearchCoors, GraphType, CutoffDist, bIgnoreSwitchedOff, false, true,
                                            bWaterNode, bIgnoreInteriors);
@@ -1277,9 +1284,12 @@ void CPathFind::RecordNodesClosestToCoors(CVector SearchCoors, UInt8 GraphType, 
         {
             return;
         }
-
-        FindNodePointer(NodeFound)->AlreadyFound = true;
-        ClosestNodes[N] = NodeFound;
+        else
+        {
+            FindNodePointer(NodeFound)->AlreadyFound = true;
+            ClosestNodes[NoOfNodes - N] = NodeFound;
+            N--;
+        }
     }
 }
 
