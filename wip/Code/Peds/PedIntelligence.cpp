@@ -1,15 +1,7 @@
 // WIP (chunk #159): every function of the unit is drafted (with the inline event classes' members), in the
 // original's function order. Left: the data order (statics are defined up front, not where the original did) and:
-// - CPedStuckChecker::TestPedStuck (4 bytes over): the fZ1/fZ2 selects only (see its comment). The DWARF also has
-//   SetOrientation (in Core/Placeable.h) as CVector vec = GetTranslate(); SetRotate(); m_pMat->Translate(vec)
-//   (CMatrix::Translate inlined, a local vec), ours uses +=; untested, the header is shared by 25 inlined copies.
-// - CPedAcquaintanceScanner::FindClosestAcquaintance (16 bytes short): the acquaintance-type loop. The original keeps
-//   bIsOtherPedAcquaintance's `or` in the loop body (GVN didn't learn it's false there from the loop test); every shape
-//   tried (for/while, break before/after the decrement, |=, ||, an else around the loop, `while (!b)` with the type
-//   test as a break, do-while) lets GVN fold it, except `type--; if (b) break;` with no entry test, which has the
-//   size but runs the body once for a cop. Its DWARF location list for the flag is const 0, then const 1 from the
-//   bit test on (no register range): the `b = true` store survived as a dbg.value. Also the first loop's latch is
-//   tail-duplicated after the IsAlive test in the original (cbnz), not in ours.
+// - CPedStuckChecker::TestPedStuck (4 bytes short): one tail-duplicated `movs r0, #2; b` (see its comment); the
+//   selects match.
 // - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.966): the first
 //   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; one phi each). Swapping one
 //   DotProduct's arguments (A or C) blocks the sinking (2888 bytes, the original's size) but puts the fmul operands
@@ -17,8 +9,6 @@
 //   and has nForceStep (uint16, const 0, line 3338, declared here but unused): what sat between them is unknown.
 // - CEventScanner::ScanForEventsNow: the tail call's encoding only (layout); it passes undef arguments once
 //   ScanForVehiclePotentialCollisionEvents (which ignores them) is defined in the unit.
-// - IsScanPermitted: byte-identical except its tail call's offset to FindRespectedFriendInInformRange, which comes
-//   right once FindClosestAcquaintance (-16 bytes) matches.
 // - CDecisionMaker's constructor is a weak copy (the kept one is another unit's, 358 bytes) and differs; it isn't
 //   this unit's.
 #include "PedIntelligence.h"
@@ -132,10 +122,13 @@ CPedStuckChecker::CPedStuckChecker()
     m_nStuck = 0;
 }
 
-// NONMATCHING: only the fZ1/fZ2 selects (4 bytes over): the original branches on the GetIsLineOfSightClear result
-// (cmp r0, #1, a diamond if-converted late to ite eq / vldreq / vldrne), ours speculates the cCol.z load into a select
-// (cmp r0, #0 / vmovne): the pre-inline SimplifyCFG folds the diamond behind the &&'s cleanup.done block. `== true`,
-// `!= false`, no comparison and an `fZ1 = 5001.0f` default all keep the select (a ternary is longer). Line 217
+// NONMATCHING (4 bytes short): the original tail-duplicates the `m_nStuck = 2` block (movs r0, #2; b) into
+// SetOrientation's matrix path; ours keeps one copy, because the block falls through into the common m_nStuck store
+// before block placement (the post-RA tail duplicator only duplicates blocks ending in a branch), so in the original
+// some block sat between them in IR order; not found. The fZ1/fZ2 selects match: the z is read through
+// CColPoint::GetPosition() (line 160's `.z` is at column 31 either way), a call the pre-inline SimplifyCFG can't
+// speculate, so the diamond survives until the else block has two predecessors (then only one instruction may be
+// speculated, and GEP + load are two) and is if-converted late to ite eq / vldreq / vldrne. Line 217
 // (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92) and line 87's nSolution
 // (unused, no location) aren't recovered beyond the declaration.
 bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
@@ -231,7 +224,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                                             false, false, false, false, NULL) &&
                 CWorld::GetIsLineOfSightClear(pPed->GetPosition(), pPed->GetPosition() + vecCheckDelta, true, true,
                                               false, true, false, false, false) == true)
-                fZ1 = cCol1.m_vecPosition.z;
+                fZ1 = cCol1.GetPosition().z;
             else
                 fZ1 = 5001.0f;
 
@@ -239,7 +232,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                                             false, false, false, false, NULL) &&
                 CWorld::GetIsLineOfSightClear(pPed->GetPosition(), pPed->GetPosition() - vecCheckDelta, true, true,
                                               false, true, false, false, false) == true)
-                fZ2 = cCol2.m_vecPosition.z;
+                fZ2 = cCol2.GetPosition().z;
             else
                 fZ2 = 5002.0f;
 
@@ -1047,10 +1040,11 @@ void CPedAcquaintanceScanner::ScanForPedAcquaintanceEvents(CPed &ped, CEntity **
     }
 }
 
-// NONMATCHING: the acquaintance-type loop (the original ORs the bit test into bIsOtherPedAcquaintance and tests it
-// in the latch after the type test; in ours GVN learns the flag is false in the body from the loop test and drops the
-// or, so the bit test exits the loop directly), and register allocation. The original's IsAlive test is a cbnz with
-// the latch duplicated. The decrement is at the end of the while body (line 1872, ten lines after the condition).
+// The first loop's increment is a statement after the load (line 1832, its `adds` right after the load of line 1831).
+// The acquaintance-type loop tests the flag first: InstCombine keeps the latch's `!b` as an xor under an and, which
+// GVN doesn't see through, so the flag isn't folded to false and its `or` stays (the type test written first becomes
+// an or of b, which GVN does propagate). The riot/response test is an if (line 1893's branch at the `((` column),
+// which sets the block frequencies that put the outer riot test after the loop.
 void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcquaintanceScanTypeExclusive,
                                                       CEntity **ppNearbyPeds, const int iMaxNumPeds,
                                                       CPed *&pAcquaintancePed, int &iAcquaintancePedScanType)
@@ -1061,9 +1055,10 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcqu
     pAcquaintancePed = NULL;
 
     int i;
-    for (i = 0; i < iMaxNumPeds; i++)
+    for (i = 0; i < iMaxNumPeds;)
     {
         CEntity *pEntity = ppNearbyPeds[i];
+        i++;
         if (pEntity)
         {
             CPed *pOtherPed = (CPed *)pEntity;
@@ -1079,7 +1074,7 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcqu
                         bIsOtherPedAcquaintance = true;
 
                     int iAcquaintanceScanType = ACQUAINTANCE_TYPE_PED_HATE;
-                    while (iAcquaintanceScanType >= 0 && bIsOtherPedAcquaintance == false)
+                    while (!bIsOtherPedAcquaintance && iAcquaintanceScanType >= 0)
                     {
                         if (iAcquaintanceScanTypeExclusive == -1 ||
                             iAcquaintanceScanTypeExclusive == iAcquaintanceScanType)
@@ -1106,9 +1101,9 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(CPed &ped, const int iAcqu
                             acquaintanceEvents[1] = CEventTypes::EVENT_ACQUAINTANCE_PED_DISLIKE;
                             acquaintanceEvents[2] = CEventTypes::EVENT_ACQUAINTANCE_PED_RESPECT;
                             acquaintanceEvents[3] = CEventTypes::EVENT_ACQUAINTANCE_PED_IGNORE;
-                            bHasEventResponseTask =
-                                (CGameLogic::LaRiotsActiveHere() && CanJoinLARiot(ped, *pOtherPed)) ||
-                                CDecisionMakerTypes::GetDecisionMakerTypes()->HasResponse(ped, acquaintanceEvents, 5);
+                            if ((CGameLogic::LaRiotsActiveHere() && CanJoinLARiot(ped, *pOtherPed)) ||
+                                CDecisionMakerTypes::GetDecisionMakerTypes()->HasResponse(ped, acquaintanceEvents, 5))
+                                bHasEventResponseTask = true;
                         }
 
                         if (bHasEventResponseTask)

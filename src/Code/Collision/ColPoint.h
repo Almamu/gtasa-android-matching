@@ -59,7 +59,8 @@ class CColPoint
     friend class CCamera;
     // CPed::ProcessEntityCollision reads m_vecPosition, m_vecNormal and m_dataB.m_lighting directly
     friend class CPed;
-    // CPedStuckChecker::TestPedStuck reads m_vecPosition directly (no inlined accessor in its DWARF)
+    // CPedStuckChecker::TestPedStuck reads m_vecPosition directly, except fZ1 and fZ2 (through GetPosition(): an
+    // inlined getter that leaves no instructions has no inlined-subroutine entry)
     friend class CPedStuckChecker;
     CVector m_vecPosition;
     float pad;

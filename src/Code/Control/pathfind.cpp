@@ -1,24 +1,3 @@
-// Not matching yet (chunk #90): all 93 functions are drafted; funcdiff counts 92/94 (2 not matching):
-//   DoPathSearch (same size, 1272): registers. The original keeps pDistance in r4 (rematerialised after the first
-//     FindNodeClosestToCoors) so the two `*pDistance = 100000.0f` exits after an empty node share one tail, and
-//     spills `this` below StartCoors' x, y (one ldm loads all three for the second call); ours spills `this` above
-//     them and rematerialises pDistance per exit. dwcmp --frame: the original spills pTargetNode (sp+0x1c) where
-//     ours spills CurrentRoughDist (sp+0x24). The DWARF's locals and inlined calls agree (pCandidateNode is set once,
-//     right after the IsRegionLoaded test).
-//   FindNextNodeWandering (968/972): ours has 8 more bytes of frame. In the original StartNode stays one i32 (r11)
-//     from the FindNodeClosestToCoors merge to `*pCurrentNode = StartNode` (2500), and the merge after the call
-//     (2414's `StartNode.IsEmpty()` test) is shared by the call path and the "near enough" path. Ours: the first
-//     jump threading threads the near path past that test (its value is known non-empty from the 2394 test or the
-//     `if (StartNode.IsEmpty())` before the call), which leaves StartNode as two i16 phis (lo/hi) recombined with a
-//     pkhbt and spilled before the loop. Tried without effect: OriginalNode/StartNode assigned separately (2391's load
-//     has the column of `OriginalNode =`), StartNode = CNodeAddress()/Set() in the far block, GetRegion()/OriginalNode
-//     tests at 2394/2414. Two calls (one in the far block, one in an else) aren't merged: CVP marks the far call's
-//     `this` nonnull, so SimplifyCFG's sinking sees different call attributes (1016 bytes). Computing pStartNode
-//     before the 2414 test keeps the test shared (ratio 0.75 -> 0.78) but gives 960 bytes; no line-table support.
-//     The structure follows the line table (2394 `if (!StartNode.IsEmpty())` at the top level, 2405's far test and
-//     2407's call at depth 2, `DiffX * DirX + DiffY * DirY`, `CMaths::Abs(DiffY)*2.0f`, `-DiffX*2.0f`, `Max(7.0f,
-//     Width/8.0f)`, the last loop through AdjNode after `if (!IsRegionLoaded(OriginalNode)) return;`). 2405's Width
-//     conversion has column 153 and Width 185: the node expression before `->Width` is 30 characters long.
 #include "pathfind.h"
 #include "Route.h"
 #include "../Core/Camera.h"
@@ -63,11 +42,12 @@ void BitfieldError(char *, char *, int)
 }
 
 template <class T>
-void SwapEndianness(T *)
+void SwapEndianness(T *);
+
+template <>
+void SwapEndianness(CPathNode *)
 {
 }
-
-template void SwapEndianness<CPathNode>(CPathNode *);
 
 void CPathFind::Init()
 {
@@ -218,6 +198,10 @@ void CPathFind::ComputeRoute(const UInt8 GraphType, const CVector &StartCoors, c
         route.Add(NodesFound[C]);
 }
 
+// In config/nonmatching.csv (same size, registers): the original keeps pDistance in r4 (rematerialised after the
+// first FindNodeClosestToCoors) so the two `*pDistance = 100000.0f` exits after an empty node share one tail, and
+// spills `this` below StartCoors' x, y (one ldm loads all three for the second call); ours spills `this` above them
+// and rematerialises pDistance per exit. The DWARF's locals and inlined calls agree.
 void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress StartNode, CVector TargetCoors,
                              CNodeAddress *pNodeList, Int16 *pNumNodesGiven, Int32 NumNodesRequested, float *pDistance,
                              float CutoffDistForNodeSearch, CNodeAddress *pGivenTargetNode, float MaxSearchDistance,
@@ -589,31 +573,33 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
 
     if (pCurrentNode)
     {
-        OriginalNode = StartNode = *pCurrentNode;
+        OriginalNode = *pCurrentNode;
     }
 
-    // The line table has this test at the function's top level (2394:6), not inside `if (pCurrentNode)`.
-    if (!StartNode.IsEmpty())
+    if (pCurrentNode && !pCurrentNode->IsEmpty())
     {
-        if (!IsRegionLoaded(StartNode))
+        if (!IsRegionLoaded(*pCurrentNode))
         {
             pResultNode->SetEmpty();
             *pDirectionFound = 0;
             return;
         }
 
-        pStartNode = FindNodePointer(StartNode);
-        if ((CurrentCoors - pStartNode->GetCoors()).Magnitude() > CMaths::Max(7.0f, pStartNode->Width / 8.0f))
+        // FAKEMATCH: the near path must reach the IsEmpty test below without passing a test of StartNode and with a
+        // value jump threading can't relate to the test above (else it threads the near path past that test and
+        // StartNode ends up as two halves, spilled: 8 more bytes of frame), so a goto skips the call. The original's
+        // call is at depth 2 (2407:15), one tab deeper than here; no structured form found (#1075).
+        if ((CurrentCoors - FindNodePointer(*pCurrentNode)->GetCoors()).Magnitude() <=
+            CMaths::Max(7.0f, FindNodePointer(*pCurrentNode)->Width / 8.0f))
         {
-            StartNode.SetEmpty();
+            StartNode = *pCurrentNode;
+            goto StartNodeFound;
         }
     }
 
-    if (StartNode.IsEmpty())
-    {
-        StartNode = FindNodeClosestToCoors(CurrentCoors, GraphType, 999999.9f, false, false, false, false, false);
-    }
+    StartNode = FindNodeClosestToCoors(CurrentCoors, GraphType, 999999.9f, false, false, false, false, false);
 
+StartNodeFound:
     if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))
     {
         pResultNode->SetEmpty();
