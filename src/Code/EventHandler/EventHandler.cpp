@@ -1,37 +1,11 @@
-// Not matching yet (chunk #116). Left:
-// - ComputePedCollisionWithPlayerResponse: 2560 bytes (the original 2584), idiff ratio 0.71. Fixed (2026-11-01, pass
-//   4): the three gang-follower conditions test !bBudgeOutOfWayOfPlayer (the original branches to the offset/radius
-//   body when eOtherPedMoveState is NOT walk/run/sprint: its bit test 0xd0 jumps there on a clear bit), and the
-//   "gang follower && sameGang" else-if's last term is !(bBudge && pTaskActiveSimplest) (that order gives the original's
-//   frame, 0xa8; pTaskActiveSimplest first: ratio 0.50, 2608 bytes). Left: the original tests 'pTaskGangFollower &&
-//   sameGang' first, then 'pTaskActiveSimplest != NULL & bBudge' (a tst whose icmp carries the IsGoToTask line's
-//   location, 2136:25) and jumps straight to the IsGoToTask call (jump-threaded past its null test); ours folds both
-//   into one 'or' at the SimplifyCFG after the first InstCombine, tests the tst first and doesn't thread. So the
-//   original kept the two tests in separate blocks; the source behind that is unknown (all orders of the three terms
-//   and of the inner pair, '!a || !b' forms, '= sameGang' bodies and Say/LookAt copies inside each branch were tried).
-//   IR surgery (the two tests split into blocks, the second's true edge straight to the IsGoToTask call) gives ratio
-//   0.82 at the same 2560 bytes. What's left then is in the gang-follower bodies: the original computes
-//   'fDist + 0.1f' twice (predicated inside 'if (pTaskGoTo)', again for pTaskSeekEntity), ours once before the
-//   branch, and the original doesn't if-convert 'if (pTaskAvoidPed) SetQuitFlag()' (a branch, its join placed at the
-//   function's end). The columns of 2118/2122 ('+' one column right of 'fDist + ') and of 2136 (condition at :25, &&
-//   at :45, the call at :48: 3 more than an `else if (` at three tabs) are unexplained.
-// - waiting on that: ComputeEventResponseTask(CEvent *, CTask *) is the same code (idiff 1.000); only its tail call
-//   to ComputePedCollisionWithPlayerResponse differs. ComputeDamageResponse and ComputeVehicleOnFireResponse: only
-//   branches to functions of this draft differ (the assembler resolves them inside its .text).
-// - ComputePersonalityResponseToDamage (84 bytes short): two of its FleeAnyMeans/SmartFleeEntity copies are
-//   tail-merged; the original's copies load the globals in other orders (per-copy DAG schedules), and this/pInflictor
-//   swap sl/sb from the prologue on. No case order fixes it.
-// - PersonalityResponseToDamage's FleeAnyMeans copies: the original's copies load the seven statics in five different
-//   orders (GOT loads 0x1a8, 0x2f8, 0x3b8, 0x4d6, 0x578), ours in one, so other tails merge.
-// - ComputeVehiclePotentialCollisionResponse matches through a FAKEMATCH (FakeRefGet, issue #995).
-// - not emitted: the weak Clone, GetTaskType, Serialize and deleting destructors of
-//   CTaskComplexCarDriveMissionFleeScene, CTaskComplexCarDriveMissionKillPed and
-//   CTaskComplexUseClosestFreeScriptedAttractorRun/Sprint (the original's headers have those virtuals inline).
-// - the SeekEntity template's ControlSubTask/CreateNextSubTask copies (TaskSeekEntity.h's TODOs).
+// CEventHandler (chunk #116). Notes:
+// - ComputeEventResponseTask(CEvent *, CTask *) is in config/nonmatching.csv: same size, two identical tail-call case
+//   blocks (ComputeSpecialResponse, ComputeGotKnockedOverByCarResponse) are laid out in swapped places.
+// - FAKEMATCHes: ComputeVehiclePotentialCollisionResponse (FakeRefGet, issue #995); ComputePedCollisionWithPlayerResponse's
+//   IsGoToTask else-if is one condition where the line table has two statements (issue #1064).
 // - guesses, marked where they are: ComputeChatPartnerResponse's numLoops range, ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
-//   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md): that, not a tail
-//   merge, was ComputePlayerCollisionWithPedResponse's difference.
+//   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md).
 #include "EventHandler.h"
 #include "../Core/Timer.h"
 #include "../Event/Events.h"
@@ -592,17 +566,14 @@ void CEventHandler::ComputeEventResponseTask(CEvent *pEvent, CTask *pAbortedTask
     case CEventTypes::EVENT_SCRIPTED_ATTRACTOR:
         ComputeAttractorResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
-    case CEventTypes::EVENT_VEHICLE_TO_STEAL:
-        ComputeVehicleToStealResponse(pEvent, pTaskActive, pTaskActiveSimplest);
-        break;
     case CEventTypes::EVENT_POTENTIAL_WALK_INTO_PED:
         ComputePotentialPedCollideResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
     case CEventTypes::EVENT_PED_ENTERED_MY_VEHICLE:
         ComputePedEnteredVehicleResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
-    case CEventTypes::EVENT_COP_CAR_BEING_STOLEN:
-        ComputeCopCarBeingStolenResponse(pEvent, pTaskActive, pTaskActiveSimplest);
+    case CEventTypes::EVENT_VEHICLE_TO_STEAL:
+        ComputeVehicleToStealResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
     case CEventTypes::EVENT_KNOCK_OFF_BIKE:
         ComputeKnockOffBikeResponse(pEvent, pTaskActive, pTaskActiveSimplest);
@@ -630,6 +601,9 @@ void CEventHandler::ComputeEventResponseTask(CEvent *pEvent, CTask *pAbortedTask
     case CEventTypes::EVENT_ACQUAINTANCE_PED_HATE:
     case CEventTypes::EVENT_ACQUAINTANCE_PED_DISLIKE:
         ComputePedThreatResponse(pEvent, pTaskActive, pTaskActiveSimplest);
+        break;
+    case CEventTypes::EVENT_SEEN_COP:
+        ComputeSeenCopResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
     case CEventTypes::EVENT_ACQUAINTANCE_PED_HATE_BADLY_LIT:
         ComputePedThreatBadlyLitResponse(pEvent, pTaskActive, pTaskActiveSimplest);
@@ -679,6 +653,9 @@ void CEventHandler::ComputeEventResponseTask(CEvent *pEvent, CTask *pAbortedTask
     case CEventTypes::EVENT_VEHICLE_ON_FIRE:
         ComputeVehicleOnFireResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
+    case CEventTypes::EVENT_COP_CAR_BEING_STOLEN:
+        ComputeCopCarBeingStolenResponse(pEvent, pTaskActive, pTaskActiveSimplest);
+        break;
     case CEventTypes::EVENT_VEHICLE_DAMAGE_WEAPON:
     case CEventTypes::EVENT_VEHICLE_DAMAGE_COLLISION:
         ComputeVehicleDamageResponse(pEvent, pTaskActive, pTaskActiveSimplest);
@@ -701,17 +678,14 @@ void CEventHandler::ComputeEventResponseTask(CEvent *pEvent, CTask *pAbortedTask
     case CEventTypes::EVENT_SHOT_FIRED_WHIZZED_BY:
         ComputeShotFiredWhizzedByResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
+    case CEventTypes::EVENT_FIRE_NEARBY:
+        ComputeFireNearbyResponse(pEvent, pTaskActive, pTaskActiveSimplest);
+        break;
     case CEventTypes::EVENT_SEEN_PANICKED_PED:
         ComputeSeenPanickedPedResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
     case CEventTypes::EVENT_AREA_CODES:
         ComputeAreaCodesResponse(pEvent, pTaskActive, pTaskActiveSimplest);
-        break;
-    case CEventTypes::EVENT_FIRE_NEARBY:
-        ComputeFireNearbyResponse(pEvent, pTaskActive, pTaskActiveSimplest);
-        break;
-    case CEventTypes::EVENT_SEEN_COP:
-        ComputeSeenCopResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
     case CEventTypes::EVENT_ON_ESCALATOR:
         ComputeOnEscalatorResponse(pEvent, pTaskActive, pTaskActiveSimplest);
@@ -1506,8 +1480,8 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
             }
         }
 
-        CTaskComplexFollowLeaderInFormation *pTaskFollowLeader = (CTaskComplexFollowLeaderInFormation *)pTaskActive;
-        if ((bOtherPedCanSeePed && pOtherPed == pTaskFollowLeader->GetLeader()) || sameGang)
+        bPedShouldAvoidOtherPed = sameGang;
+        if (bOtherPedCanSeePed && pOtherPed == ((CTaskComplexFollowLeaderInFormation *)pTaskActive)->GetLeader())
         {
             bPedShouldAvoidOtherPed = true;
         }
@@ -1526,7 +1500,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 {
                     pTaskAvoidPed->SetQuitFlag();
                 }
-                if (pTaskGoTo)
+                else if (pTaskGoTo)
                 {
                     pTaskGoTo->SetTargetRadius(fDist + 0.1f);
                 }
@@ -1537,11 +1511,14 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 }
                 bPedShouldAvoidOtherPed = true;
             }
-            else if (pTaskGangFollower && sameGang && !(bBudgeOutOfWayOfPlayer && pTaskActiveSimplest))
-            {
-                bPedShouldAvoidOtherPed = true;
-            }
-            else if (pTaskActiveSimplest && CTask::IsGoToTask(pTaskActiveSimplest))
+            // FAKEMATCH: one condition for two statements of the original (issue #1064): its line table has
+            // 'pTaskGangFollower && sameGang' on one line and an if whose condition starts with
+            // 'pTaskActiveSimplest && CTask::IsGoToTask(...)' five lines further down, with the tst of
+            // 'bBudgeOutOfWayOfPlayer & pTaskActiveSimplest != NULL' at the first line's condition start. This shape
+            // gives the original's code (the tst after the gang test, the true edge straight to the IsGoToTask call);
+            // the two-statement forms tried don't (see the file's first comment).
+            else if ((pTaskGangFollower && sameGang ? bBudgeOutOfWayOfPlayer : true) && pTaskActiveSimplest &&
+                     CTask::IsGoToTask(pTaskActiveSimplest))
             {
                 const CTaskSimpleGoTo *pTaskSimpleGoTo = (const CTaskSimpleGoTo *)pTaskActiveSimplest;
                 const CVector &vTarget = pTaskSimpleGoTo->GetTarget();
@@ -1606,7 +1583,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 {
                     pTaskAvoidPed->SetQuitFlag();
                 }
-                if (pTaskGoTo)
+                else if (pTaskGoTo)
                 {
                     pTaskGoTo->SetTargetRadius(fDist + 0.1f);
                 }
@@ -1617,11 +1594,14 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 }
                 bPedShouldAvoidOtherPed = true;
             }
-            else if (pTaskGangFollower && sameGang && !(bBudgeOutOfWayOfPlayer && pTaskActiveSimplest))
-            {
-                bPedShouldAvoidOtherPed = true;
-            }
-            else if (pTaskActiveSimplest && CTask::IsGoToTask(pTaskActiveSimplest))
+            // FAKEMATCH: one condition for two statements of the original (issue #1064): its line table has
+            // 'pTaskGangFollower && sameGang' on one line and an if whose condition starts with
+            // 'pTaskActiveSimplest && CTask::IsGoToTask(...)' five lines further down, with the tst of
+            // 'bBudgeOutOfWayOfPlayer & pTaskActiveSimplest != NULL' at the first line's condition start. This shape
+            // gives the original's code (the tst after the gang test, the true edge straight to the IsGoToTask call);
+            // the two-statement forms tried don't (see the file's first comment).
+            else if ((pTaskGangFollower && sameGang ? bBudgeOutOfWayOfPlayer : true) && pTaskActiveSimplest &&
+                     CTask::IsGoToTask(pTaskActiveSimplest))
             {
                 const CTaskSimpleGoTo *pTaskSimpleGoTo = (const CTaskSimpleGoTo *)pTaskActiveSimplest;
                 const CVector &vTarget = pTaskSimpleGoTo->GetTarget();
@@ -1656,9 +1636,9 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
             }
         }
     }
-    else if (sameGang)
+    else
     {
-        bPedShouldAvoidOtherPed = true;
+        bPedShouldAvoidOtherPed = sameGang;
     }
 
     if (bPedShouldAvoidOtherPed)
@@ -1672,7 +1652,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
             {
                 pTaskAvoidPed->SetQuitFlag();
             }
-            if (pTaskGoTo)
+            else if (pTaskGoTo)
             {
                 pTaskGoTo->SetTargetRadius(fDist + 0.1f);
             }
@@ -2152,6 +2132,7 @@ void CEventHandler::ComputePersonalityResponseToDamage(CEventDamage *pEventDamag
                 CTaskComplexSmartFleeEntity::ms_iFleeTime, CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
                 CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
         }
+        m_pPed->Say(178, 0, 1.0f, false, false, false);
         break;
     case CTaskTypes::TASK_COMPLEX_FLEE_ENTITY:
         if (m_pPed->m_nPedFlags.bWantedByPolice)
@@ -2168,8 +2149,8 @@ void CEventHandler::ComputePersonalityResponseToDamage(CEventDamage *pEventDamag
             m_pTaskEventResponse = new CTaskComplexFleeEntity(
                 pInflictor, false, CTaskComplexFleeEntity::ms_fSafeDistance, CTaskComplexFleeEntity::ms_iFleeTime,
                 CTaskComplexFleeEntity::ms_iEntityPosCheckPeriod, CTaskComplexFleeEntity::ms_fEntityPosChangeThreshold);
-            m_pPed->Say(178, 0, 1.0f, false, false, false);
         }
+        m_pPed->Say(178, 0, 1.0f, false, false, false);
         break;
     case CTaskTypes::TASK_COMPLEX_DIVE_FROM_ATTACHED_ENTITY_AND_GET_UP:
         m_pTaskEventResponse = new CTaskComplexDiveFromAttachedEntityAndGetUp(0);
@@ -2196,6 +2177,7 @@ void CEventHandler::ComputePersonalityResponseToDamage(CEventDamage *pEventDamag
             CTaskComplexFleeAnyMeans::ms_iShootTime, CTaskComplexFleeAnyMeans::ms_iShootRecoverTime,
             CTaskComplexFleeAnyMeans::ms_fStealCarDist, CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
             CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
+        m_pPed->Say(178, 0, 1.0f, false, false, false);
         break;
     case CTaskTypes::TASK_COMPLEX_CAR_DRIVE_MISSION_FLEE_SCENE:
         if (m_pPed->m_pMyVehicle && m_pPed->m_pMyVehicle->IsDriver(m_pPed))
