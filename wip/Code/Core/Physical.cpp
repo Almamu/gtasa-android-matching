@@ -1570,17 +1570,17 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
     {
         switch (count)
         {
-        case 3:
-            pList = &rsector.GetOverlapObjectPtrList();
-            break;
-        case 2:
-            pList = &rsector.GetOverlapPedPtrList();
+        case 0:
+            pList = &sector.GetOverlapBuildingPtrList();
             break;
         case 1:
             pList = &rsector.GetOverlapVehiclePtrList();
             break;
-        case 0:
-            pList = &sector.GetOverlapBuildingPtrList();
+        case 2:
+            pList = &rsector.GetOverlapPedPtrList();
+            break;
+        case 3:
+            pList = &rsector.GetOverlapObjectPtrList();
             break;
         }
 
@@ -1602,7 +1602,7 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
                 bTreatAsBuilding = false;
 
             if (pEntity != this && pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
-                pEntity->GetUsesCollision() && (bTreatAsBuilding || !GetHasHitWall()) &&
+                pEntity->GetUsesCollision() && (!GetHasHitWall() || bTreatAsBuilding) &&
                 pEntity->GetIsTouching(centre, radius))
             {
                 if (pEntity->GetIsTypeBuilding())
@@ -1619,9 +1619,8 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
                         bSkipTest = true;
                     else if (m_nPhysicalFlags.bPoolBallPhysics && !m_nPhysicalFlags.bDoGravity)
                         bSkipTest = true;
-                    else if (m_nPhysicalFlags.bFlyer &&
-                             (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_PLAYER_REMOTE) &&
-                             pEntity->DoesNotCollideWithFlyers())
+                    else if (m_nPhysicalFlags.bFlyer && GetStatus() != STATUS_PLAYER &&
+                             GetStatus() != STATUS_PLAYER_REMOTE && pEntity->DoesNotCollideWithFlyers())
                         bSkipTest = true;
                 }
                 else
@@ -1631,32 +1630,32 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
                 if (GetIsTypePed())
                     m_nPhysicalFlags.bSkipLineCol = true;
 
-                if (bSwitchOffCol || bSkipTest)
-                    continue;
-
-                pEntity->SetScanCode(CWorld::GetCurrentScanCode());
-                int32 nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
-
-                if (nNoOfCollisions > 0)
+                if (!bSwitchOffCol && !bSkipTest)
                 {
-                    for (int32 i = 0; i < nNoOfCollisions; i++)
+                    pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+                    int32 nNoOfCollisions = ProcessEntityCollision(pEntity, aColPoints);
+
+                    if (nNoOfCollisions > 0)
                     {
-                        if (aColPoints[i].GetDepth() > 0.0f &&
-                            !(aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                        for (int32 i = 0; i < nNoOfCollisions; i++)
                         {
-                            nNumNormals++;
+                            if (aColPoints[i].GetDepth() > 0.0f &&
+                                !(aColPoints[i].GetPieceTypeB() >= 13 && aColPoints[i].GetPieceTypeB() <= 16))
+                            {
+                                nNumNormals++;
 
-                            if (GetIsTypeVehicle() && pEntity->GetIsTypePed() && aColPoints[i].GetNormal().z < 0.0f)
-                                vecAveNormal += aColPoints[i].GetNormal() * CVector(1.0f, 1.0f, 0.0f);
-                            else if (GetIsTypePed() && pEntity->GetIsTypeObject() &&
-                                     ((CPhysical *)pEntity)->m_nPhysicalFlags.bDoorPhysics &&
-                                     CMaths::Abs(aColPoints[i].GetNormal().z) > 0.1f)
-                                continue;
-                            else
-                                vecAveNormal += aColPoints[i].GetNormal();
+                                if (GetIsTypeVehicle() && pEntity->GetIsTypePed() && aColPoints[i].GetNormal().z < 0.0f)
+                                    vecAveNormal += aColPoints[i].GetNormal() * CVector(1.0f, 1.0f, 0.0f);
+                                else if (GetIsTypePed() && pEntity->GetIsTypeObject() &&
+                                         ((CPhysical *)pEntity)->m_nPhysicalFlags.bDoorPhysics &&
+                                         CMaths::Abs(aColPoints[i].GetNormal().z) > 0.1f)
+                                    continue;
+                                else
+                                    vecAveNormal += aColPoints[i].GetNormal();
 
-                            if (aColPoints[i].GetDepth() > fDeepestCol)
-                                fDeepestCol = aColPoints[i].GetDepth();
+                                if (aColPoints[i].GetDepth() > fDeepestCol)
+                                    fDeepestCol = aColPoints[i].GetDepth();
+                            }
                         }
                     }
                 }
