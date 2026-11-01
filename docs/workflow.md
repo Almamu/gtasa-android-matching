@@ -148,7 +148,8 @@ on later runs after they merge into the base branch.
 **Locally: `tools/verify-pr.sh`.** The same checks without GitHub Actions (the fallback while it can't run, and a
 way to check a branch before opening a pull request): `direnv exec . tools/verify-pr.sh 42` for pull request #42, or
 `--ref BRANCH`. It keeps a worktree of `origin/main` at `../gtasa-verify` (`VERIFY_DIR`) and follows `verify.yml`'s
-order: the pull request's `src/`, `wip/` and `config/nonmatching.csv` come in as data (`tools/ci-pr-files.sh`), then
+order: the pull request's `src/`, `wip/` and `config/nonmatching.csv` come in as data (from the local clone, with the
+refusals of CI's `tools/ci-pr-files.sh`, which checks a separate checkout against the GitHub API and needs a token), then
 `make compile` runs inside a [bubblewrap](https://github.com/containers/bubblewrap) sandbox, and only then do `main`'s
 tools link, compare, report and run `tools/wipcheck.py` against a build of `main` (made once per `main` commit,
 outside the sandbox: it's `main`'s own code). It prints a verdict per check: compile, match, format, regressions.
