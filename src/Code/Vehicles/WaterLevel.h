@@ -71,8 +71,8 @@ public:
 
     static CRenPar Interpolate(CRenPar Par1, CRenPar Par2, float I)
     {
-        return CRenPar((1.0f - I) * Par1.m_Z + I * Par2.m_Z, (1.0f - I) * Par1.m_BigWaves + I * Par2.m_BigWaves,
-                       (1.0f - I) * Par1.m_SmallWaves + I * Par2.m_SmallWaves, (Int8)0, (Int8)0);
+        return CRenPar(Par1.m_Z * (1.0f - I) + Par2.m_Z * I, Par1.m_BigWaves * (1.0f - I) + Par2.m_BigWaves * I,
+                       Par1.m_SmallWaves * (1.0f - I) + Par2.m_SmallWaves * I, (Int8)0, (Int8)0);
     }
 
     static CRenPar InterpolateAll(CRenPar Par1, CRenPar Par2, float I)
