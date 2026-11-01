@@ -1,38 +1,44 @@
-// Work in progress: every function is drafted; 18 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 19 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
 // RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
 // _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost,
-// RpTriStripMeshTunnel, _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip). Left:
-// - Same code but for a local call's offset (they match once the functions before the callee have their sizes):
-//   _rpTriListMeshGenerate (SortPolygons' pc-relative address) and the b.w wrappers (Preprocess,
-//   DefaultIgnoreWinding, ...).
-// - TriStripMeshGenerate (ours 3240 bytes, the original 3184, idiff 0.82) and BuildMeshGenerateExhaustiveTriStrip
+// RpTriStripMeshTunnel, _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip,
+// _rpTriListMeshGenerate). Left:
+// - Same code but for a local call's offset (they match once the functions between caller and callee have their
+//   sizes): _rpTriStripMeshCreateOutput (its bl to _rpTriStripGetStrip crosses TriStripFollow, 6 bytes short) and the
+//   b.w wrappers (Preprocess, DefaultIgnoreWinding, ...).
+// - _rpTriStripMeshCreateOutput is rebuilt from the line table and is otherwise byte-identical: the joining passes
+//   are plain loops (the tail blocks before the loop head are only their last statements, placed there); the first
+//   pass flips the winding and joins (`*indices = indices[-1]; indices++;` then `*indices++ = index1;`, the columns'
+//   two styles) inside the found branch; `NULL == polygon2 ||` / `NULL == polygon3 ||` (the `||` columns); the
+//   third StripIndex takes (indices[-3], index, testIndex); the index1 == indices[-2] / index2 == indices[-1] search
+//   emits index1 / index2 (the old draft swapped them); `if (curr == end && winding)` and
+//   `if (winding && curr == end)` (columns: the second operand's branch takes the condition's column); the last
+//   pass flips the winding before emitting the index twice. _rpTriStripPolygonStripIndex starts with
+//   `*index = index1;`: the original's inlined loops start the found-vertex phi from the index1 argument (an
+//   uninitialised out value made testIndex live around the whole outer loop: 1936 bytes, idiff 0.24 -> 1834,
+//   matching). The helpers' compares are written `index1 == polygon->vertIndex[i]` (columns).
+// - TriStripMeshGenerate (ours 3200 bytes, the original 3184, idiff 0.72) and BuildMeshGenerateExhaustiveTriStrip
 //   (2680 against 2668, idiff 0.71) are rebuilt from the line tables' columns and have every DWARF local (dwcmp
-//   OK): the output meshes go through meshEl and bytes, numMats is reused as the counter while splitting the
-//   materials, indexSize in both header loops, stripList.head cleared once before the material loop. In
-//   TriStripStripTris the single-triangle strip is newStrip and the working strips buildStrip/revBuildStrip, the
-//   start edge goes to bestOffset, the attempts are `while (currentAttempt < 4)` with `switch (currentAttempt++)`
-//   (the `++`'s column), `trisUsed += TriStripFollow(...)` (column of the call) restored from trisUsedTemp at the
-//   top of each attempt (its dbg.values are dropped, so the DWARF's `const 0` is reproduced), and the last attempt's
-//   strip is built after `if (currentAttempt < 4) continue;` (same column as the if: not inside it). Memcpy sizes
-//   are `stripLen * sizeof(RwUInt32)` as in the original. Left: register allocation and spill slots (the
-//   original's frame is 8 bytes larger) and the start-edge choice's block layout; initialising nextEdge/firstEdge
-//   (the DWARF's nextEdge starts as r10 = 0 at the inlined body's start) lowers TriStripMeshGenerate to 0.72.
-// - _rpTriStripMeshCreateOutput (1690 against 1834, idiff 0.38), unchanged: a draft from the code. Read so far from
-//   the binary: `else if (!polygon2 || StripIndex(polygon2, ...))` (a NULL polygon2 takes the body), its winding
-//   fix-up writes indices[2], [3], [1], [-1] and `indices += 4` (3225-3229) before `*indices++ = index`; the
-//   third case is `if (!polygon3 || StripIndex(polygon3, ...))` with `index1 = indices[-3]` on both arms; the
-//   joining passes after the strip end are: remove curr; search index1 == indices[-1] (with the winding test, then
-//   `winding ^= 3` if winding); `if (winding)` search index1 == indices[-1] (emit index1); `if (curr == end)`
-//   search index1 == indices[-2] / index2 == indices[-1] with WindingCorrect(..., winding ^ 3) (emit index1 /
-//   index2); then, if winding and still none, search index1 == indices[-2] / index2 == indices[-1] emitting the
-//   index twice and flipping the winding. The original shares those tails as blocks before the loop head.
-// - TriStripFollow (590 against 596, idiff 0.93): the structure is the line table's (bestTri = NULL and the
-//   `currentAttempt <= 3` if/else on 874, `if (!bestTri) break;`, addedTris++ on 906, the EDGEFREE macros on
-//   942/947/981/986, turnResult FALSE/TRUE as the DWARF has them, the two v3 store tails merged at line 0) and the
-//   DWARF's locals match. Left: the latch's nextEdge phi: the original keeps it in r0 and copies it to the header's
-//   r1 in the latch; ours coalesces it with the header phi (register coalescer order: the latch has more edges than
-//   the not-last path's block). Phi orders in the header and the latch (IR surgery, all 144) change nothing.
+//   OK). TriStripStripTris initialises trisUsed, trisUsedTemp, nextEdge, firstEdge and bestSize at their
+//   declarations: the DWARF's nextEdge starts as the shared zero register (r10) at the inlined body's start, and
+//   the DWARF's listing order (binListArray, bestSize, edgelist, trisUsed, trisUsedTemp, nextEdge, firstEdge,
+//   meshOpFreeLists, i, binEntryArray, bestOffset, ...) is what these initialisers give (ours lists currentAttempt
+//   second and has no buildStrip location; the original lists them last). This moves nextEdge/firstEdge into
+//   loop-carried stack slots as in the original (3240 -> 3200 bytes); the idiff ratio falls (0.82 -> 0.72) because
+//   every stack offset now differs: the original's frame is still 8 bytes larger (0xe0 against 0xd8), one more
+//   GOT value hoisted out of the material loop. In TriStripStripTris the single-triangle strip is newStrip and the
+//   working strips buildStrip/revBuildStrip, the start edge goes to bestOffset, the attempts are
+//   `while (currentAttempt < 4)` with `switch (currentAttempt++)`, `trisUsed += TriStripFollow(...)` restored from
+//   trisUsedTemp at the top of each attempt, and the last attempt's strip is built after
+//   `if (currentAttempt < 4) continue;`. Memcpy sizes are `stripLen * sizeof(RwUInt32)` as in the original.
+// - TriStripFollow (590 against 596, idiff 0.93): the structure is the line table's and the DWARF's locals match.
+//   What's left is the register coalescer's order: the original joins the not-last path's copy of nextEdge
+//   (TriStripGetTriEdge's result) into the latch phi first, so the latch ends with `mov r1, r0` and the turn path
+//   does `mov r0, r3`; ours joins the latch phi with the header phi first (the latch block has 3 CFG edges, the
+//   copy-only not-last block 2, and RegisterCoalescer's compareMBBPriority takes the more connected block first).
+//   `-mllvm -join-splitedges` (copy-only blocks first) gives 596 bytes and idiff 0.99, confirming it; the source
+//   shape that gives that order is still unknown (moving `nextEdge = otherEdge` or sharing the v3 store don't).
 // - _rpTriStripMeshCreate matches with the degenerate test as one IR branch, `(v0 != v1) & (v1 != v2) & (v2 != v0)`
 //   (one column, 2971:13, and isel splits it into the original's branches in the v2/v0, v0/v1, v1/v2 order): its
 //   50% probability (against 25% for an `&&` chain's two branches) raises the edge search's frequency so that
@@ -832,16 +838,16 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
     Edge *edgelist = NULL;
     TriStripListEntry *newStrip, *buildStrip, *revBuildStrip;
     RwUInt32 i, j;
-    RwUInt32 trisUsed;
-    RwUInt32 trisUsedTemp;
+    RwUInt32 trisUsed = 0;
+    RwUInt32 trisUsedTemp = 0;
     TriBinList binListArray[4];
     TriBinEntry **binEntryArray;
-    Edge *nextEdge;
-    Edge *firstEdge;
+    Edge *nextEdge = NULL;
+    Edge *firstEdge = NULL;
     RwUInt32 offset, cacheOffset;
     MeshOpFreeLists meshOpFreeLists;
     RwInt32 bestOffset, currentAttempt;
-    RwUInt32 bestSize;
+    RwUInt32 bestSize = 0;
     RwBool testResult;
 
     binListArray[0].head = NULL;
@@ -875,10 +881,7 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
     revBuildStrip->stripLen = 0;
     revBuildStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * revBuildStrip->stripSize, 0);
 
-    trisUsed = 0;
     bestOffset = 0;
-    bestSize = 0;
-    trisUsedTemp = 0;
     while (trisUsed < numTris)
     {
         if (binListArray[0].head)
@@ -1627,26 +1630,32 @@ static RwBool _rpTriStripPolygonWindingCorrect(RpTriStripPolygon *polygon, RxVer
 
     for (i = 0; i < polygon->numEdges; i++)
     {
-        if (polygon->vertIndex[i] == index1)
+        if (index1 == polygon->vertIndex[i])
         {
             break;
         }
     }
 
-    return (polygon->vertIndex[(i + 1) % polygon->numEdges] == index2 ? 1 : 2) == winding;
+    if (index2 == polygon->vertIndex[(i + 1) % polygon->numEdges])
+    {
+        return (winding == 1);
+    }
+
+    return (winding == 2);
 }
 
 static RwBool _rpTriStripPolygonStripIndex(RpTriStripPolygon *polygon, RxVertexIndex index1, RxVertexIndex index2,
                                            RxVertexIndex index3, RxVertexIndex *index)
 {
-    RwBool tristrip = FALSE;
     RwUInt32 i;
+    RwBool tristrip = FALSE;
 
+    *index = index1;
     for (i = 0; i < polygon->numEdges; i++)
     {
-        if (polygon->vertIndex[i] == index1 || polygon->vertIndex[i] == index2 || polygon->vertIndex[i] == index3)
+        if (index1 == polygon->vertIndex[i] || index2 == polygon->vertIndex[i] || index3 == polygon->vertIndex[i])
         {
-            if (polygon->vertIndex[i] == index2)
+            if (index2 == polygon->vertIndex[i])
             {
                 tristrip = TRUE;
             }
@@ -1896,8 +1905,7 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
 
     winding = data->ignoreWinding ? 0 : 1;
     indices = outMesh->indices;
-    end = rwLinkListGetTerminator(&inMesh->polygonEndList);
-    curr = end;
+    curr = end = rwLinkListGetTerminator(&inMesh->polygonEndList);
 
     for (;;)
     {
@@ -1908,22 +1916,19 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
                 _rpTriStripGetStrip(curr, &polygon1, &polygon2, &polygon3, &index1, &index2, &index3);
                 if (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding))
                 {
+                    if (winding)
+                    {
+                        winding ^= 3;
+                    }
+
+                    if (indices != outMesh->indices)
+                    {
+                        *indices = indices[-1];
+                        indices++;
+                        *indices++ = index1;
+                    }
+
                     break;
-                }
-            }
-
-            if (curr != end)
-            {
-                if (winding)
-                {
-                    winding ^= 3;
-                }
-
-                if (indices != outMesh->indices)
-                {
-                    indices[0] = indices[-1];
-                    indices[1] = index1;
-                    indices += 2;
                 }
             }
         }
@@ -1937,22 +1942,20 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
             }
 
             _rpTriStripGetStrip(curr, &polygon1, &polygon2, &polygon3, &index1, &index2, &index3);
-
             if (indices != outMesh->indices)
             {
-                indices[0] = indices[-1];
-                indices[1] = index1;
-                indices += 2;
+                *indices = indices[-1];
+                indices++;
+                *indices++ = index1;
             }
             *indices++ = index1;
         }
 
-        indices[0] = index1;
-        indices[1] = index2;
-        indices[2] = index3;
-        indices += 3;
+        *indices++ = index1;
+        *indices++ = index2;
+        *indices++ = index3;
 
-        while (polygon2)
+        while (NULL != polygon2)
         {
             polygon1 = polygon2;
             polygon2 = polygon3;
@@ -1974,68 +1977,76 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
                     }
                     else
                     {
-                        indices[0] = indices[-2];
-                        indices[1] = indices[-2];
-                        indices[2] = indices[-1];
-                        indices += 3;
+                        *indices = indices[-2];
+                        indices++;
+                        *indices = indices[-1];
+                        indices++;
+                        *indices = indices[-3];
+                        indices++;
                     }
                 }
                 *indices++ = index;
             }
-            else if (polygon2 && _rpTriStripPolygonStripIndex(polygon2, indices[-3], indices[-1], index, &testIndex))
+            else if (NULL == polygon2 ||
+                     _rpTriStripPolygonStripIndex(polygon2, indices[-3], indices[-1], index, &testIndex))
             {
-                RxVertexIndex last = indices[-1];
-
-                indices[0] = last;
+                indices[0] = indices[-1];
                 indices[-1] = indices[-3];
                 indices++;
-                if (winding && !_rpTriStripPolygonWindingCorrect(polygon1, indices[-2], last, winding ^ 3))
+                if (winding)
                 {
-                    winding ^= 3;
-                    indices[-2] = last;
-                    indices[0] = last;
-                    indices[1] = indices[-3];
-                    indices[2] = last;
-                    indices += 3;
+                    if (!_rpTriStripPolygonWindingCorrect(polygon1, indices[-2], indices[-1], winding ^ 3))
+                    {
+                        indices[1] = indices[-2];
+                        indices[2] = indices[-1];
+                        indices[0] = indices[-1];
+                        indices[-2] = indices[-1];
+                        indices += 3;
+                        winding ^= 3;
+                    }
                 }
+                *indices++ = index;
+            }
+            else if (NULL == polygon3 ||
+                     _rpTriStripPolygonStripIndex(polygon3, indices[-3], index, testIndex, &testIndex))
+            {
+                index1 = indices[-3];
+                *indices = indices[-1];
+                indices++;
+                if (winding)
+                {
+                    if (_rpTriStripPolygonWindingCorrect(polygon1, indices[-1], index1, winding))
+                    {
+                        winding ^= 3;
+                    }
+                    else
+                    {
+                        *indices = indices[-1];
+                        indices++;
+                    }
+                }
+                *indices++ = index1;
                 *indices++ = index;
             }
             else
             {
-                RxVertexIndex last = indices[-1];
-
                 index1 = indices[-3];
-                indices[0] = last;
-                if (!polygon3 || _rpTriStripPolygonStripIndex(polygon3, index, index1, testIndex, &testIndex))
+                *indices = indices[-1];
+                indices++;
+                if (winding)
                 {
-                    if (winding && !_rpTriStripPolygonWindingCorrect(polygon1, last, index1, winding))
-                    {
-                        indices[1] = last;
-                        indices += 1;
-                    }
-                    else if (winding)
+                    if (_rpTriStripPolygonWindingCorrect(polygon1, indices[-1], index, winding))
                     {
                         winding ^= 3;
                     }
-                    indices[1] = index1;
-                    indices[2] = index;
-                    indices += 3;
-                }
-                else
-                {
-                    if (winding && !_rpTriStripPolygonWindingCorrect(polygon1, last, index, winding))
+                    else
                     {
-                        indices[1] = last;
-                        indices += 1;
+                        *indices = indices[-1];
+                        indices++;
                     }
-                    else if (winding)
-                    {
-                        winding ^= 3;
-                    }
-                    indices[1] = index;
-                    indices[2] = index1;
-                    indices += 3;
                 }
+                *indices++ = index;
+                *indices++ = index1;
             }
         }
 
@@ -2045,23 +2056,21 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
         for (curr = rwLinkListGetFirstLLLink(&inMesh->polygonEndList); curr != end; curr = rwLLLinkGetNext(curr))
         {
             _rpTriStripGetStrip(curr, &polygon1, &polygon2, &polygon3, &index1, &index2, &index3);
-            if (index1 == indices[-1] &&
-                (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding)))
+            if (index1 == indices[-1])
             {
-                break;
+                if (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding))
+                {
+                    if (winding)
+                    {
+                        winding ^= 3;
+                    }
+
+                    break;
+                }
             }
         }
 
-        if (curr != end)
-        {
-            if (winding)
-            {
-                winding ^= 3;
-            }
-            continue;
-        }
-
-        if (winding)
+        if (curr == end && winding)
         {
             for (curr = rwLinkListGetFirstLLLink(&inMesh->polygonEndList); curr != end; curr = rwLLLinkGetNext(curr))
             {
@@ -2072,26 +2081,53 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
                     break;
                 }
             }
-            if (curr != end)
+        }
+
+        if (curr == end)
+        {
+            for (curr = rwLinkListGetFirstLLLink(&inMesh->polygonEndList); curr != end; curr = rwLLLinkGetNext(curr))
             {
-                continue;
+                _rpTriStripGetStrip(curr, &polygon1, &polygon2, &polygon3, &index1, &index2, &index3);
+                if (index1 == indices[-2])
+                {
+                    if (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding ^ 3))
+                    {
+                        *indices++ = index1;
+                        break;
+                    }
+                }
+
+                if (index2 == indices[-1])
+                {
+                    if (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding ^ 3))
+                    {
+                        *indices++ = index2;
+                        break;
+                    }
+                }
             }
         }
 
-        for (curr = rwLinkListGetFirstLLLink(&inMesh->polygonEndList); curr != end; curr = rwLLLinkGetNext(curr))
+        if (winding && curr == end)
         {
-            _rpTriStripGetStrip(curr, &polygon1, &polygon2, &polygon3, &index1, &index2, &index3);
-            if (index1 == indices[-2] &&
-                (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding ^ 3)))
+            for (curr = rwLinkListGetFirstLLLink(&inMesh->polygonEndList); curr != end; curr = rwLLLinkGetNext(curr))
             {
-                *indices++ = index2;
-                break;
-            }
-            if (index2 == indices[-1] &&
-                (!winding || _rpTriStripPolygonWindingCorrect(polygon1, index1, index2, winding ^ 3)))
-            {
-                *indices++ = index1;
-                break;
+                _rpTriStripGetStrip(curr, &polygon1, &polygon2, &polygon3, &index1, &index2, &index3);
+                if (index1 == indices[-2])
+                {
+                    winding ^= 3;
+                    *indices++ = index1;
+                    *indices++ = index1;
+                    break;
+                }
+
+                if (index2 == indices[-1])
+                {
+                    winding ^= 3;
+                    *indices++ = index2;
+                    *indices++ = index2;
+                    break;
+                }
             }
         }
     }
