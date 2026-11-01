@@ -1,18 +1,8 @@
-// Work in progress: the whole unit is drafted; 11 of 15 functions match. Left:
-// - dxtSwizzler_DecodeDXTColorBlock8888 (inline, emitted weak): 420 bytes against 466. The line table's columns
-//   give From16To32 as one return expression over lines 258-260 (the red and blue lines fit
-//   `(((src & 0xF800) | ((src & 0xF800) >> 5)) >> 8) |` and `((((src & 0x001F) << 3) | ((src & 0x001F) >> 2)) << 16)`
-//   exactly; the green line, with columns 19, 35, 58, 64 and 100, isn't reconstructed), the colours as
-//   `dxtBlock[1] * 256 + dxtBlock[0]` (lines 290, 291 and the test on 293), and the alpha section with a constant
-//   alphaConst (0xFF000000 in the DWARF) and `if (!hasAlpha)` nested in `if (colorTable[3] == 0)` (lines 318-329).
-//   What's left: the original never materialises the 16-bit colour (each channel masks the two bytes separately:
-//   (hi << 8) & 0x700, (lo >> 3) & 0x1c for green) and recomputes it for the compare after testing doColorCompare;
-//   ours keeps `hi << 8 | lo` and shares it with the compare, which it tests first.
-// - dxtSwizzler_CreateUncompressedTexture32: 1362 bytes against 1900. The original inlines DecodeDXTColorBlock8888
-//   into its DXT5 and DXT3 loops (the DXT1 loop calls it); ours inlines none. Forced inline (always_inline, only to
-//   measure) gives 1816, so the rest is DecodeDXTColorBlock8888's own difference.
+// Work in progress: the whole unit is drafted; 13 of 15 functions match. Left:
 // - dxtSwizzler_CreateUncompressedTexture16: 1260 bytes against 1216, frame 0x64 against 0x6c. Register
-//   allocation: the original keeps the newFormat reference in r10 and spills width * 2, ours the other way round.
+//   allocation: the original keeps the newFormat reference in r10 and spills width * 2 (sp+0xc) and pitch (sp+0x50,
+//   in both branches of the `(width | height) & 3` test), ours keeps pitch in fp. Both Max calls are inlined at line
+//   551 (the malloc's), none on the pitch line; writing them in one malloc expression, in any order, changes nothing.
 // - wrapped_glCompressedTexImage2D(RQTexture *&, ...) is the original's size: it allocates internalformat and height
 //   the other way round, and the UNC format choice (a switch: line 984's row is at the statement's column) is
 //   (internalformat | 1) == DXT5 with a select in ours, two compares and branches in the original; the cases split,
@@ -20,6 +10,11 @@
 //   the if's then-branch, line 1086, so the test is newFormat != GL_UNSIGNED_SHORT_5_6_5.)
 // Matched shapes worth knowing: the Or/AssignBlockToPixels templates index the colour table mask-then-shift
 // (`(b & 0x0C) >> 2`); the u16 decoder tests `!doColorCompare || colorTable[0] >= colorTable[1]` in that order.
+// From16To32's green is three terms, `(src & 0x0700) >> 3 | (src & 0x00E0) >> 3 | (src & 0x0700) >> 9` (the columns
+// 19, 35, 58, 64 and 100 of line 259 fit it exactly): a mask per byte lets the 16-bit colour be split into its bytes,
+// so it is never materialised and the compare recomputes it. DecodeDXTColorBlock8888's colorTable[3] puts the doubled
+// colorTable[1] term first (line 299's column 9 is `2 * c1`'s, line 295's `2 * c0`'s). The DXT3 alpha multiplier is
+// 0x11000000 (its DW_AT_const_value), with no `<< 24`: a multiply the DAG expands to an add, not an or.
 // The DXT-to-ATC index table (lut) comes out 4-aligned in .rodata.cst16 here too, with every function drafted; the
 // original's is 8-aligned (see wip/RWMBR/SDK/rq/es2/RQES2ATCConversion.cpp). Unconfirmed where the 8 comes from.
 #include <stdlib.h>
@@ -227,7 +222,7 @@ inline void dxtSwizzler_DecodeDXTColorBlock(const u1 *dxtBlock, u2 *pixels, u4 p
 inline u4 From16To32(u2 srcColor)
 {
     return (((srcColor & 0xF800) | ((srcColor & 0xF800) >> 5)) >> 8) |
-           ((((srcColor & 0x07E0) >> 3) | ((srcColor & 0x07E0) >> 9)) << 8) |
+           ((((srcColor & 0x0700) >> 3) | ((srcColor & 0x00E0) >> 3) | ((srcColor & 0x0700) >> 9)) << 8) |
            ((((srcColor & 0x001F) << 3) | ((srcColor & 0x001F) >> 2)) << 16);
 }
 
@@ -241,17 +236,17 @@ inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels, 
 
     if (!doColorCompare || (dxtBlock[1] * 256 + dxtBlock[0]) >= (dxtBlock[3] * 256 + dxtBlock[2]))
     {
-        colorTable[2] = ((2 * (colorTable[0] & 0xFF) + (colorTable[1] & 0xFF)) / 3) |
+        colorTable[2] = (((2 * (colorTable[0] & 0xFF) + (colorTable[1] & 0xFF)) / 3) << 0) |
                         (((2 * ((colorTable[0] >> 8) & 0xFF) + ((colorTable[1] >> 8) & 0xFF)) / 3) << 8) |
                         (((2 * ((colorTable[0] >> 16) & 0xFF) + ((colorTable[1] >> 16) & 0xFF)) / 3) << 16);
 
-        colorTable[3] = (((colorTable[0] & 0xFF) + 2 * (colorTable[1] & 0xFF)) / 3) |
-                        (((((colorTable[0] >> 8) & 0xFF) + 2 * ((colorTable[1] >> 8) & 0xFF)) / 3) << 8) |
-                        (((((colorTable[0] >> 16) & 0xFF) + 2 * ((colorTable[1] >> 16) & 0xFF)) / 3) << 16);
+        colorTable[3] = (((2 * (colorTable[1] & 0xFF) + (colorTable[0] & 0xFF)) / 3) << 0) |
+                        (((2 * ((colorTable[1] >> 8) & 0xFF) + ((colorTable[0] >> 8) & 0xFF)) / 3) << 8) |
+                        (((2 * ((colorTable[1] >> 16) & 0xFF) + ((colorTable[0] >> 16) & 0xFF)) / 3) << 16);
     }
     else
     {
-        colorTable[2] = (((colorTable[0] & 0xFF) + (colorTable[1] & 0xFF)) / 2) |
+        colorTable[2] = ((((colorTable[0] & 0xFF) + (colorTable[1] & 0xFF)) / 2) << 0) |
                         (((((colorTable[0] >> 8) & 0xFF) + ((colorTable[1] >> 8) & 0xFF)) / 2) << 8) |
                         (((((colorTable[0] >> 16) & 0xFF) + ((colorTable[1] >> 16) & 0xFF)) / 2) << 16);
         colorTable[3] = 0;
@@ -674,27 +669,27 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width, u
     case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
         for (u4 i = 0; i < numBlocks; i++)
         {
-            const u4 alphaMult = 0x11;
+            const u4 alphaMult = 0x11000000;
 
-            newPixel[0] = ((curBlock[0] & 0xF) * alphaMult) << 24;
-            newPixel[1] = ((curBlock[0] >> 4) * alphaMult) << 24;
-            newPixel[2] = ((curBlock[1] & 0xF) * alphaMult) << 24;
-            newPixel[3] = ((curBlock[1] >> 4) * alphaMult) << 24;
+            newPixel[0] = (curBlock[0] & 0xF) * alphaMult;
+            newPixel[1] = (curBlock[0] >> 4) * alphaMult;
+            newPixel[2] = (curBlock[1] & 0xF) * alphaMult;
+            newPixel[3] = (curBlock[1] >> 4) * alphaMult;
 
-            newPixel[pitch + 0] = ((curBlock[2] & 0xF) * alphaMult) << 24;
-            newPixel[pitch + 1] = ((curBlock[2] >> 4) * alphaMult) << 24;
-            newPixel[pitch + 2] = ((curBlock[3] & 0xF) * alphaMult) << 24;
-            newPixel[pitch + 3] = ((curBlock[3] >> 4) * alphaMult) << 24;
+            newPixel[pitch + 0] = (curBlock[2] & 0xF) * alphaMult;
+            newPixel[pitch + 1] = (curBlock[2] >> 4) * alphaMult;
+            newPixel[pitch + 2] = (curBlock[3] & 0xF) * alphaMult;
+            newPixel[pitch + 3] = (curBlock[3] >> 4) * alphaMult;
 
-            newPixel[pitch2 + 0] = ((curBlock[4] & 0xF) * alphaMult) << 24;
-            newPixel[pitch2 + 1] = ((curBlock[4] >> 4) * alphaMult) << 24;
-            newPixel[pitch2 + 2] = ((curBlock[5] & 0xF) * alphaMult) << 24;
-            newPixel[pitch2 + 3] = ((curBlock[5] >> 4) * alphaMult) << 24;
+            newPixel[pitch2 + 0] = (curBlock[4] & 0xF) * alphaMult;
+            newPixel[pitch2 + 1] = (curBlock[4] >> 4) * alphaMult;
+            newPixel[pitch2 + 2] = (curBlock[5] & 0xF) * alphaMult;
+            newPixel[pitch2 + 3] = (curBlock[5] >> 4) * alphaMult;
 
-            newPixel[pitch3 + 0] = ((curBlock[6] & 0xF) * alphaMult) << 24;
-            newPixel[pitch3 + 1] = ((curBlock[6] >> 4) * alphaMult) << 24;
-            newPixel[pitch3 + 2] = ((curBlock[7] & 0xF) * alphaMult) << 24;
-            newPixel[pitch3 + 3] = ((curBlock[7] >> 4) * alphaMult) << 24;
+            newPixel[pitch3 + 0] = (curBlock[6] & 0xF) * alphaMult;
+            newPixel[pitch3 + 1] = (curBlock[6] >> 4) * alphaMult;
+            newPixel[pitch3 + 2] = (curBlock[7] & 0xF) * alphaMult;
+            newPixel[pitch3 + 3] = (curBlock[7] >> 4) * alphaMult;
 
             dxtSwizzler_DecodeDXTColorBlock8888(curBlock + 8, newPixel, pitch, false, true);
 

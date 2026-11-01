@@ -1,8 +1,9 @@
 // TaskAttack.cpp, first pass (chunk #165): most functions match; what's left:
-// - Not drafted: CTaskSimpleFight::ProcessPed, StartAnim, ChooseAttackPlayer, FightStrike, FightHitPed,
+// - Not drafted: CTaskSimpleFight::ProcessPed, StartAnim, FightStrike, FightHitPed,
 //   FindTargetOnGround; CTaskSimpleUseGun::ProcessPed, AimGun; CTaskSimpleGunControl::ProcessPed;
 //   CTaskComplexKillPedOnFootArmed::CreateNextSubTask, ControlSubTask (it inlines ChangeFiringTask, ControlGunMove and CTaskSimpleDuck's
 //   PassiveControlDuck).
+// - ChooseAttackPlayer matches with marked target-scan/register workarounds; cleanup #1072 tracks its natural form.
 // - Drafted, not matching yet: each has a `// TODO:` or `// NONMATCHING:` line above it (mostly block layout and
 //   register allocation; DestroyCarMelee::CreateFirstSubTask only differs by the alignment padding before its
 //   tail-call target, which follows once the unit's layout is complete).
@@ -71,7 +72,7 @@
 #include "../Control/gamelogic.h"
 
 // defined in this unit (.data); the merged draft must define these with the original values
-extern uint32 CHAIN_COUNT_LIMIT;
+extern int CHAIN_COUNT_LIMIT;
 extern float FIGHT_CONTROL_TIME_TO_IDLE;
 extern float FIGHT_CONTROL_BLOCK_CHANCE;
 extern uint32 FIGHT_CONTROL_BLOCK_MINTIME;
@@ -483,6 +484,123 @@ void CTaskSimpleFight::FightSetUpCol(float fRadius)
     m_sStrikeColModel.SetBoundOffset(CVector(0.0f, 0.0f, 0.0f));
     m_sStrikeColModel.SetBoundBoxMin(CVector(-fRadius, -fRadius, -fRadius));
     m_sStrikeColModel.SetBoundBoxMax(CVector(fRadius, fRadius, fRadius));
+}
+
+int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
+{
+    int16 nChosenMove;
+    bool bLookForTarget = true;
+    if (m_pTargetEntity)
+        bLookForTarget = false;  // FAKEMATCH: original DWARF reports const true; flag shape unconfirmed; #1072.
+    if (m_nNextCommand < MCOMMAND_ATTACK_1 || m_nNextCommand > MCOMMAND_ATTACK_4 || m_nComboSet < MCOMBO_UNARMED_1)
+        nChosenMove = MATTACK_2;
+    else
+        nChosenMove = -1;
+
+    uint8 nCurrentComboFlags = m_nComboSet < MCOMBO_UNARMED_1 ? 0 : m_aComboData[m_nComboSet - MCOMBO_UNARMED_1].nFlags;
+    if (m_nComboSet >= MCOMBO_UNARMED_2 && m_nComboSet <= MCOMBO_UNARMED_4)
+        nCurrentComboFlags &= pPed->m_nExtraMeleeComboFlags;
+
+    if (nChosenMove == -1)
+    {
+        nChosenMove = -1;
+        if (m_pAnim && m_nCurrentMove != MATTACK_GROUND && m_nCurrentMove != MATTACK_MOVING)
+        {
+            pPed->SetMoveState(PEDMOVE_STILL);
+            int16 nMaxMove = 0;
+            if (nCurrentComboFlags & 2)
+                nMaxMove = MATTACK_3;
+            else if (nCurrentComboFlags & 1)
+                nMaxMove = MATTACK_2;
+            if (!FindTargetOnGround(pPed))
+            {
+                if (m_nNextCommand != m_nLastCommand && m_nChainCounter <= CHAIN_COUNT_LIMIT)
+                {
+                    m_nChainCounter++;
+                    int nSumStuff = m_nNextCommand - m_nLastCommand + m_nCurrentMove;
+                    if (nSumStuff & 1)
+                        nChosenMove = MATTACK_1;
+                    else if (nSumStuff & 2)
+                        nChosenMove = MATTACK_2;
+                    else
+                        nChosenMove = MATTACK_3;
+                    if (nChosenMove > nMaxMove)
+                        nChosenMove = MATTACK_1;
+                }
+                else if (m_nCurrentMove < nMaxMove)
+                    nChosenMove = m_nCurrentMove + 1;
+            }
+        }
+        else
+        {
+            if (pPed->GetMoveState() >= PEDMOVE_JOG)
+            {
+                nChosenMove = MATTACK_MOVING;
+                if (!(nCurrentComboFlags & 8))
+                    m_nComboSet = MCOMBO_UNARMED_1;
+            }
+            else if (FindTargetOnGround(pPed) == true)
+            {
+                bLookForTarget = false;  // FAKEMATCH: ground path skips the scan; original flag form unknown; #1072.
+                if (m_pAnim && m_nNextCommand != m_nLastCommand)
+                    nChosenMove = -1;
+                else
+                {
+                    if (nCurrentComboFlags & 4)
+                    {
+                        if (m_pTargetEntity && m_pTargetEntity->GetIsTypePed() &&
+                            ((CPed *)m_pTargetEntity)->m_nPedFlags.bIsDucking)
+                            m_nComboSet = MCOMBO_UNARMED_1;
+                        nChosenMove = MATTACK_GROUND;
+                    }
+                    else
+                    {
+                        m_nComboSet = MCOMBO_UNARMED_1;
+                        nChosenMove = MATTACK_GROUND;
+                    }
+                }
+            }
+            else
+            {
+                nChosenMove = MATTACK_1;
+                m_nChainCounter = 0;
+            }
+        }
+    }
+
+    float PLAYER_MELEE_SNAP_DISTANCE = 2.0f;
+    float PLAYER_MELEE_SNAP_HEADING;  // Original local; its optimized-away initializer is unconfirmed.
+    if (bLookForTarget)
+    {
+        float fBestHeading = -1000.0f, fHeading;
+        float fBestHeadingDiff = 1000.0f, fHeadingDiff;
+        // FAKEMATCH: keep the array in r5 and the index in r6; the natural draft swaps them (cleanup #1072).
+        register CEntity **ppClosePeds __asm__("r5") = pPed->GetPedIntelligence()->GetNearbyPeds();
+        for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
+        {
+            __asm__ volatile("" : : "r"(ppClosePeds));  // FAKEMATCH: read-only binding, no emitted code; #1072.
+            if (ppClosePeds[i] && ((CPed *)ppClosePeds[i])->IsAlive() == true &&
+                (ppClosePeds[i]->GetPosition() - pPed->GetPosition()).MagnitudeSqr() <
+                    PLAYER_MELEE_SNAP_DISTANCE * PLAYER_MELEE_SNAP_DISTANCE)
+            {
+                fHeading = CMaths::ATan2(-(ppClosePeds[i]->GetPosition().x - pPed->GetPosition().x),
+                                         ppClosePeds[i]->GetPosition().y - pPed->GetPosition().y);
+                fHeadingDiff = fHeading - pPed->GetCurrentHeading();
+                if (fHeadingDiff > PI)
+                    fHeadingDiff -= TWOPI;
+                else if (fHeadingDiff < -PI)
+                    fHeadingDiff += TWOPI;
+                if (CMaths::Abs(fHeadingDiff) < fBestHeadingDiff)
+                {
+                    fBestHeading = fHeading;
+                    fBestHeadingDiff = CMaths::Abs(fHeadingDiff);
+                }
+            }
+        }
+        if (fBestHeading > -10.0f)
+            pPed->m_fDesiredHeading = fBestHeading;
+    }
+    return nChosenMove;
 }
 
 int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
