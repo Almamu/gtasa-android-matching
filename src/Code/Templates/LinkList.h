@@ -61,15 +61,16 @@ public:
             pLink = m_firstLink.m_pNext;
         }
     }
+    // its copies record the local pNewLink (LinkList.h:140) and no GetNext (CPed::Render)
     CLink<T> *Insert(const T &item)
     {
-        CLink<T> *pLink = m_firstFreeLink.GetNext();
-        if (pLink == &m_lastFreeLink)
+        CLink<T> *pNewLink = m_firstFreeLink.m_pNext;
+        if (pNewLink == &m_lastFreeLink)
             return NULL;
-        pLink->item = item;
-        pLink->Remove();
-        m_firstLink.Insert(pLink);
-        return pLink;
+        pNewLink->item = item;
+        pNewLink->Remove();
+        m_firstLink.Insert(pNewLink);
+        return pNewLink;
     }
     CLink<T> *InsertSorted(const T &item)
     {

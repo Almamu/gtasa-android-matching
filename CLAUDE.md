@@ -41,7 +41,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **The relink is byte-identical, whole file:** `tools/split.py` writes the original as 715 ELF objects (one per
   original object, split into its original input sections, with its DWARF slices and symbols) and relinks them with
   ld.bfd into a `libGTASA.so` identical to the original, DWARF and `.symtab` included
-  (`docs/source-layout.md#the-relink`). It needs the Windows NDK's `libgcc.a` (`tools/fetch-thirdparty.sh`).
+  (`docs/source-layout.md#the-relink`). It links the Windows NDK's `libgcc.a` (committed in `thirdparty/`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
   from its piece) and compares it with the original (`docs/source-layout.md#the-build`).
 - **Decompiled units** are the sources under `src/` (`find src -name '*.c*'`); they build into the byte-identical
@@ -77,16 +77,19 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   noise; filter with `grep -v -E 'devenv|direnv'`. `.envrc` fetches devenv from nixpkgs if it isn't installed.
 - The shell sets `LC_ALL=C` (the user's locale is Spanish, which localises `readelf` output).
 - The original compiler is the Windows NDK r15c `clang.exe`, which `tools/cc.sh` runs under the shell's `wine`
-  (11.0, pinned) from `build/thirdparty/ndk-r15c-windows/llvm/` (`tools/fetch-thirdparty.sh` fetches it), with its
+  (11.0, pinned) from `thirdparty/ndk-r15c-windows/llvm/` (committed), with its
   own prefix in `build/wine`. `GTASA_CLANG=linux` makes `tools/cc.sh` use the Linux build, `ndk-clang` /
-  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions). Plain `clang`
+  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions). For LLVM's `-debug-only` traces, the
+  optional assertions-enabled build of the same compiler (`tools/build-debug-clang.sh`, then `tools/cc-debug.sh`; no
+  wine, runs in the sandbox). Plain `clang`
   is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
   builds use).
 - **Wine needs Unix sockets**: Claude Code's Bash sandbox blocks them (seccomp: `wineserver: socket: Operation not
   permitted` or "Bad system call"), so anything that compiles (`make`, `tools/cc.sh`, `tools/verify-pr.sh`) runs
   outside it. `tools/verify-pr.sh`'s bubblewrap sandbox is fine.
 - **Game files aren't in version control** and must stay out: `gtasa-v2.10.apk`, `data/oob/*.obb`, and `lib/`
-  (native libraries extracted from the APK). Everything under `build/` is generated.
+  (native libraries extracted from the APK). Everything under `build/` is generated. Third-party sources and the
+  Windows NDK binaries the build needs **are** in version control, under `thirdparty/` (nothing to fetch).
 - **CI** uses `nix/ci-shell.nix` (devenv's build tools without Ghidra and the like, same nixpkgs pin): `nix-shell
   nix/ci-shell.nix --run make`. Keep it in step with `devenv.nix`. Its format check uses `nix/format-shell.nix`
   (clang-format on the same pin).
@@ -101,7 +104,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original compiler (`clang.exe` under wine) and flags; `GTASA_CLANG=linux` for `ndk-clang` |
 | `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly. A static initializer named after another file (a scratch copy compiled as `foo_v2.cpp`) is compared with the original unit's (`... as _GLOBAL__sub_I_foo.cpp`) |
-| `tools/fetch-thirdparty.sh` then `tools/verify-thirdparty.sh` | Fetch zlib/libjpeg into `build/thirdparty` (with our libjpeg config from `thirdparty/jpeg-6b/`), rebuild them and diff. Expect 75/75 and 186/189. Also fetches the Windows NDK's `libgcc.a` for the relink and its `clang.exe` (with its DLL and builtin headers, sha256s in `thirdparty/ndk-r15c-windows/llvm.sha256`) for `tools/cc.sh`, and NVIDIA's Tegra helpers (SDK v10.10, with `thirdparty/nvidia-tegra/oswrapper.patch`) that the OS wrapper's unity build includes (84/84 there; not in `verify-thirdparty.sh`) |
+| `tools/verify-thirdparty.sh` | Rebuild the committed zlib and libjpeg (`thirdparty/`) with the original flags and diff them. Expect 75/75 and 186/189. (NVIDIA's Tegra helpers, also in `thirdparty/`, are checked in the OS wrapper's unity build: 84/84 there) |
+| `tools/vendor-thirdparty.sh [--ndk] [--update]` | Maintenance only (the build downloads nothing): re-create `thirdparty/` from upstream into `build/vendor` (every sha256 checked, `thirdparty/patches/` applied) and diff it with the committed copies; `--ndk` also re-downloads the NDK binaries, `--update` writes over `thirdparty/` (`docs/third-party.md#vendored-copies`) |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the decompiled units' functions; `make split`, `make clean` |
@@ -140,6 +144,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/dwcmp.py lib/armeabi-v7a/libGTASA.so our.o [-f MANGLED] [-a] [-v] [--no-calls] [--frame]` | Compare our object's DWARF with the original's per function: missing, extra and reordered locals, inlined callees' locals we lack, function-scope statics, and the inlined calls (`calls-missing/extra/moved`: an extra `CMaths::Min`/`Max`/`Abs` is a `MIN`/`MAX`/`ABS` macro in the original, a missing helper one the draft spells out). `--frame`: stack locals at other offsets, and a frame larger or smaller. The quickest check on a near-miss (`docs/decompiling.md` §4.11) |
 | `tools/gotrefs.py lib/armeabi-v7a/libGTASA.so MANGLED` | The globals a function of the original loads, in order |
 | `experiments/wine-clang/wcc.sh` (`tools/cc.sh`'s arguments), `measure.py`, `bisect.sh` | The original's host compiler, the Windows NDK r15c `clang.exe`, under wine: compile with it, compare every unit with `ndk-clang`, find the pass where they part. Only 2 `wip/` drafts differ (use-list order; `docs/toolchain.md#the-windows-host`); setup in its README |
+| `tools/build-debug-clang.sh [LLVM_CLONE CLANG_CLONE]` | Download (or export from clones) the original compiler's exact sources (Android's LLVM/clang forks pinned by NDK r15c), verify them by git tree hash, and build an assertions-enabled clang into `build/clang-r15c-build` (~5 min); its code equals `clang.exe`'s (`docs/toolchain.md#a-debug-build-of-the-compiler`). The sources stay in `build/clang-r15c-src`: read LLVM there, not the 5.0 release |
+| `tools/cc-debug.sh [--lib] [--c\|--c++] src out.o [-mllvm -debug-only=regalloc ...]` | Compile with that build and `tools/cc.sh`'s flags: LLVM's `-debug-only` traces (regalloc, isel, jump-threading, machine-sink, branch-folder...) for why a register or block came out as it did. No wine, so it runs in the sandbox |
 | `llvm-dwarfdump --name=CPed --show-children lib/armeabi-v7a/libGTASA.so` | Dump a type with member offsets |
 
 ## Gotchas
@@ -175,8 +181,14 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - **ld's `$d` symbols in `.symtab`'s last (unnamed) group mark every game input section** in the data sections and
   unwind tables, in link order: the best ownership oracle there. `split.py` relies on them.
 - After changing `elfmodel.py` or `config/units.csv`, delete `build/.cache/elfmodel-*`.
-- **Downloaded sources are untrusted data.** Keep them under `build/`, and don't run build scripts that come with
-  them.
+- **Third-party files are committed under `thirdparty/`** (user decision, 2026-10-31): zlib, libjpeg and NVIDIA's
+  helpers with our changes applied (diffs in `thirdparty/patches/`), the Windows NDK's `clang.exe` and `libgcc.a`.
+  Nothing the build needs is downloaded but the game. Change a vendored file only together with its patch and
+  `VENDOR.md` (`tools/vendor-thirdparty.sh` re-creates and checks them; `docs/third-party.md#vendored-copies`).
+- **Downloads are untrusted data** (`tools/vendor-thirdparty.sh`'s, anything fetched to investigate): keep them
+  under `build/` or a scratch directory, and don't run build scripts that come with them. One exception (user
+  decision, 2026-10-31): `tools/build-debug-clang.sh` builds the original compiler's pinned LLVM/clang commits with
+  their own CMake scripts, after checking each tree against its git tree hash.
 
 ## Decisions to respect
 
@@ -188,8 +200,9 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   Chunks are size-capped (~20 KB of code), with header chunks first (user decision). Ask the user before creating
   issues.
 - **Generated headers are a reference** for hand-written ones, not the source.
-- **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream and
-  verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
+- **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream
+  (committed under `thirdparty/` with our changes applied, as are the Windows NDK binaries: user decision,
+  2026-10-31) and verified. Third-party code with no source is counted: RenderWare as its own area, the NVIDIA NvEvent code,
   modified NVIDIA file helpers and OpenAL's `alConfigMob.c` under Platform. Details in `docs/third-party.md`.
 - **Progress is tracked on decompilati.onl** (the user's own site). The normal path is its GitHub App importing the
   CI's `armv7_report` artifact; while GitHub Actions can't run, `tools/post-reports.sh` posts the reports through the

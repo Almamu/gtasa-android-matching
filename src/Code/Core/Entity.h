@@ -170,6 +170,8 @@ public:
     void SetIplIndex(uint8 index) { m_iplIndex = index; }
     // CIplStore reads m_iplIndex directly (no inline accessor in its DWARF)
     friend class CIplStore;
+    // CStreaming::DeleteLeastUsedEntityRwObject walks m_pLod directly (no inlined GetLod in its LOD loop)
+    friend class CStreaming;
     uint8 GetIplIndex() { return m_iplIndex; }
     virtual void SetModelIndex(uint32 index);  // vtable 6
     virtual void SetModelIndexNoCreate(uint32 index);  // vtable 7
@@ -271,6 +273,15 @@ public:
     void CalculateBBProjection(CVector *pPoint1, CVector *pPoint2, CVector *pPoint3, CVector *pPoint4);
     C2dEffect *GetRandom2dEffect(int32 effectType, bool8 mustBeFree);
 };
+
+// Clears a reference registered with RegisterReference. The original's line table puts the test and the call (and
+// what the expansion reads after it) on one row at the statement's column (gamelogic.cpp, remote.cpp), as a macro
+// does; the `if` matters: its join lets GVN PRE the next statement's loads (CGameLogic::Update). Name unconfirmed.
+#define CLEAR_REFERENCE(p) \
+    if (p) \
+    { \
+        (p)->CleanUpOldReference((CEntity **)&(p)); \
+    }
 
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/BaseModelInfo.h"

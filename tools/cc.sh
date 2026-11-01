@@ -55,13 +55,13 @@ case ${GTASA_CLANG:-windows} in
 esac
 
 # The Windows build of the same clang: the Linux one gives the same code but where LLVM's result depends on the order
-# in which the host's unstable sorts leave equal elements (msvcrt's qsort, libstdc++'s std::sort). Fetched by
-# tools/fetch-thirdparty.sh with its DLL and builtin headers (found next to it, as -resource-dir); the rest of the NDK
-# (sysroot, libc++) is the Linux one's, the same files, through wine's Z: drive. clang.exe compiles C++ too: the
-# language comes from -x.
+# in which the host's unstable sorts leave equal elements (msvcrt's qsort, libstdc++'s std::sort). Committed under
+# thirdparty/ndk-r15c-windows (docs/third-party.md#vendored-copies) with its DLL and builtin headers, in the NDK's
+# layout, so it finds them itself (as its -resource-dir); the rest of the NDK (sysroot, libc++) is the Linux one's, the
+# same files, through wine's Z: drive. clang.exe compiles C++ too: the language comes from -x.
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-clang=$repo/build/thirdparty/ndk-r15c-windows/llvm/bin/clang.exe
-[[ -f $clang ]] || { echo "tools/cc.sh: no $clang: run tools/fetch-thirdparty.sh (or set GTASA_CLANG=linux)" >&2; exit 2; }
+clang=$repo/thirdparty/ndk-r15c-windows/llvm/bin/clang.exe
+[[ -f $clang ]] || { echo "tools/cc.sh: no $clang: it's committed; is the checkout complete?" >&2; exit 2; }
 command -v wine >/dev/null || { echo "tools/cc.sh: wine isn't on PATH: run it in the devenv shell" >&2; exit 2; }
 
 # The build's own wine prefix, made by the first compile (quietly: no Mono or Gecko, no window), the others wait

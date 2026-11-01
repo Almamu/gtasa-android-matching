@@ -42,7 +42,13 @@ public:
         }
         return false;
     }
-    int32 GetTimeLeft() const { return m_iStartTime + m_iDuration - CTimer::GetTimeInMilliseconds(); }
+    int32 GetTimeLeft() const
+    {
+        // the original's copies test m_bIsActive first (TaskTimer.h:70; 0 when not set: CTaskComplexSunbathe)
+        if (m_bIsActive)
+            return m_iStartTime + m_iDuration - CTimer::GetTimeInMilliseconds();
+        return 0;
+    }
     int32 GetTimeElapsed() const { return CTimer::GetTimeInMilliseconds() - m_iStartTime; }
     void Stop()
     {
