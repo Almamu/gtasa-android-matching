@@ -1,9 +1,11 @@
 // WIP (chunk #159): every function of the unit is drafted (with the inline event classes' members), in the
 // original's function order. Left: the data order (statics are defined up front, not where the original did) and:
-// - CPedStuckChecker::TestPedStuck (4 bytes short): one tail-duplicated `movs r0, #2; b` (see its comment); the
-//   selects match.
+// - CPedStuckChecker::TestPedStuck (4 bytes short): one tail-duplicated `movs r0, #2; b` (see its comment). IR
+//   surgery shows it is the block order: with the m_nStuck = 2 block moved after the m_nStuck == 0 test's block in
+//   the optimised IR, the function matches; no source shape found that gives that order.
 // - CCollisionEventScanner::ScanForCollisionEvents: the player's fHitSpeed if/else chain only (idiff 0.966): the first
-//   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; one phi each). Swapping one
+//   SimplifyCFG after inlining sinks the three DotProducts' z term (load, fmul, fadd; one phi each). With
+//   -mllvm -simplifycfg-sink-common=false the function matches, so that sink is the only difference. Swapping one
 //   DotProduct's arguments (A or C) blocks the sinking (2888 bytes, the original's size) but puts the fmul operands
 //   the other way round (0.95). The DWARF puts the third DotProduct at line 3353, eight lines after the second (3345),
 //   and has nForceStep (uint16, const 0, line 3338, declared here but unused): what sat between them is unknown.
@@ -123,13 +125,18 @@ CPedStuckChecker::CPedStuckChecker()
 }
 
 // NONMATCHING (4 bytes short): the original tail-duplicates the `m_nStuck = 2` block (movs r0, #2; b) into
-// SetOrientation's matrix path; ours keeps one copy, because the block falls through into the common m_nStuck store
-// before block placement (the post-RA tail duplicator only duplicates blocks ending in a branch), so in the original
-// some block sat between them in IR order; not found. The fZ1/fZ2 selects match: the z is read through
-// CColPoint::GetPosition() (line 160's `.z` is at column 31 either way), a call the pre-inline SimplifyCFG can't
-// speculate, so the diamond survives until the else block has two predecessors (then only one instruction may be
-// speculated, and GEP + load are two) and is if-converted late to ite eq / vldreq / vldrne. Line 217
-// (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92) and line 87's nSolution
+// SetOrientation's matrix path; ours keeps one copy. Branch folding gives the merged `strh` tail to the block that
+// falls through to the m_nStuck == 0 test (PredBB), here the m_nStuck = 2 block, which then falls through and isn't
+// tail-duplicated (the post-RA tail duplicator skips blocks that fall through, MBP skips single-successor ones). Moving
+// that block after the test's block in the optimised IR (IR surgery) matches the whole function; no source shape found
+// that gives that order. Two more clues: the original's `movs r0, #1` (m_nStuck = 1) and the test's `ldrh` have no
+// location (line 0), ours have lines. Line 117's columns (8, 12, 14, 31, 33) give the negated frame test with the
+// 3 first; line 138 (the merged 32-bit store's, m_nStuckCounter's) after SetIsStanding at 136 puts m_nStuck = 0
+// first; the columns put nPlaceOnGround in the else-if body (no inner block). The fZ1/fZ2 selects match: the z is
+// read through CColPoint::GetPosition() (line 160's `.z` is at column 31 either way), a call the pre-inline
+// SimplifyCFG can't speculate, so the diamond survives until the else block has two predecessors (then only one
+// instruction may be speculated, and GEP + load are two) and is if-converted late to ite eq / vldreq / vldrne. Line
+// 217 (a CEntity flag-byte read the original merged into the GetIsStuck test at line 92) and line 87's nSolution
 // (unused, no location) aren't recovered beyond the declaration.
 bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
 {
@@ -180,9 +187,7 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
              m_nStuckCounter > 50.0f / (MAX(CTimer::GetTimeStep(), 0.01f) * 2.0f) &&
              CMaths::Abs(vecMoveDelta.z) < m_nStuckCounter * 0.004f))
         {
-            if ((CTimer::m_FrameCounter + pPed->RandomSeed + 3) & 7)
-                m_nStuck = 1;
-            else
+            if (!((3 + pPed->RandomSeed + CTimer::m_FrameCounter) & 7))
             {
                 vecCheckDelta = pPed->GetPosition();
                 vecCheckDelta.z += 1.0f;
@@ -205,10 +210,12 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
                     }
 
                     pPed->SetIsStanding(true);
-                    m_nStuckCounter = 0;
                     m_nStuck = 0;
+                    m_nStuckCounter = 0;
                 }
             }
+            else
+                m_nStuck = 1;
         }
         else if (pPed->m_nNoOfCollisionRecords == 1 && pPed->m_aCollisionRecordPtrs[0] &&
                  pPed->m_aCollisionRecordPtrs[0]->GetIsTypeBuilding() &&
@@ -236,45 +243,42 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup)
             else
                 fZ2 = 5002.0f;
 
+            int16 nPlaceOnGround = 0;
+            if (fZ1 > 5000.0f && fZ2 > 5000.0f)
+                nPlaceOnGround = -1;
+            else if (fZ1 > pPed->GetPosition().z - 1.0f && fZ1 < 5000.0f && (fZ2 < 5001.0f || fZ1 < fZ2))
+                nPlaceOnGround = 1;
+            else if (fZ2 < 5001.0f && fZ2 > pPed->GetPosition().z - 1.0f)
+                nPlaceOnGround = 2;
+
+            if (nPlaceOnGround > 0 && !pPed->m_nPedFlags.bHeadStuckInCollision &&
+                !(pPed->GetDamageImpulseMagnitude() > 0.0f && pPed->GetDamageEntity() &&
+                  pPed->GetDamageEntity()->GetIsTypePed() && pPed->m_vecDamageNormal.z > 0.3f))
             {
-                int16 nPlaceOnGround = 0;
-                if (fZ1 > 5000.0f && fZ2 > 5000.0f)
-                    nPlaceOnGround = -1;
-                else if (fZ1 > pPed->GetPosition().z - 1.0f && fZ1 < 5000.0f && (fZ2 < 5001.0f || fZ1 < fZ2))
-                    nPlaceOnGround = 1;
-                else if (fZ2 < 5001.0f && fZ2 > pPed->GetPosition().z - 1.0f)
-                    nPlaceOnGround = 2;
+                if (nPlaceOnGround == 2)
+                    pPed->SetPosition(cCol2.m_vecPosition);
+                else
+                    pPed->SetPosition(cCol1.m_vecPosition);
 
-                if (nPlaceOnGround > 0 && !pPed->m_nPedFlags.bHeadStuckInCollision &&
-                    !(pPed->GetDamageImpulseMagnitude() > 0.0f && pPed->GetDamageEntity() &&
-                      pPed->GetDamageEntity()->GetIsTypePed() && pPed->m_vecDamageNormal.z > 0.3f))
-                {
-                    if (nPlaceOnGround == 2)
-                        pPed->SetPosition(cCol2.m_vecPosition);
-                    else
-                        pPed->SetPosition(cCol1.m_vecPosition);
-
-                    pPed->GetPosition().z += 1.0f;
-                }
-
-                if (fZ1 < fZ2)
-                    vecCheckDelta = -1.0f * vecCheckDelta;
-
-                vecCheckDelta.z = 1.0f;
-                pPed->ApplyMoveForce(4.0f * vecCheckDelta);
-
-                if (nPlaceOnGround >= 0)
-                {
-                    pPed->SetPosition(pPed->GetPosition() + 0.25f * vecCheckDelta);
-                    pPed->m_fCurrentHeading =
-                        CGeneral::GetRadianAngleBetweenPoints(vecCheckDelta.x, vecCheckDelta.y, 0.0f, 0.0f);
-                    pPed->m_fDesiredHeading = pPed->m_fCurrentHeading =
-                        CGeneral::LimitRadianAngle(pPed->m_fCurrentHeading);
-                    pPed->SetOrientation(0.0f, 0.0f, pPed->m_fCurrentHeading);
-                }
-
-                m_nStuck = 2;
+                pPed->GetPosition().z += 1.0f;
             }
+
+            if (fZ1 < fZ2)
+                vecCheckDelta = -1.0f * vecCheckDelta;
+
+            vecCheckDelta.z = 1.0f;
+            pPed->ApplyMoveForce(4.0f * vecCheckDelta);
+
+            if (nPlaceOnGround >= 0)
+            {
+                pPed->SetPosition(pPed->GetPosition() + 0.25f * vecCheckDelta);
+                pPed->m_fCurrentHeading =
+                    CGeneral::GetRadianAngleBetweenPoints(vecCheckDelta.x, vecCheckDelta.y, 0.0f, 0.0f);
+                pPed->m_fDesiredHeading = pPed->m_fCurrentHeading = CGeneral::LimitRadianAngle(pPed->m_fCurrentHeading);
+                pPed->SetOrientation(0.0f, 0.0f, pPed->m_fCurrentHeading);
+            }
+
+            m_nStuck = 2;
         }
     }
 
@@ -2096,7 +2100,8 @@ void CMentalState::Process(const CPed &ped)
 
 // NONMATCHING: only the player's fHitSpeed if/else chain differs (ratio 0.966 in idiff): clang sinks the three
 // DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block, the original keeps three separate
-// blocks (and folds the -1.0f * GetRight() negation into vsub). Comparing in each branch instead (three
+// blocks (and folds the -1.0f * GetRight() negation into vsub). Compiled with -mllvm -simplifycfg-sink-common=false
+// the function matches byte for byte, so that sink is the only difference. Comparing in each branch instead (three
 // KillPedWithCar calls, tail-merged) gets 0.996 but contradicts the line table (one compare at 3360, the clamp
 // at 3306 sunk to a single call).
 void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEventGroup)
@@ -2128,7 +2133,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                     {
                         float fPedVelAlongCol = DotProduct(CVector2D(ped.m_vecDamageNormal), ped.m_vecCurrentVelocity);
                         if (fPedVelAlongCol < 0.0f)
-                            fImpMag = CMaths::Max(fImpMag + fPedVelAlongCol * ped.m_fMass, 0.0f);
+                            fImpMag = MAX(fImpMag + fPedVelAlongCol * ped.m_fMass, 0.0f);
                     }
 
                     if (ped.IsPlayer())
@@ -2180,8 +2185,8 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                 {
                     if (!ped.IsPlayer())
                     {
-                        CEventVehicleCollision event(ped.m_nDamagedPieceType, ped.GetDamageImpulseMagnitude(),
-                                                     (CVehicle *)ped.GetDamageEntity(), ped.m_vecDamageNormal,
+                        CEventVehicleCollision event(ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
+                                                     (CVehicle *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
                                                      ped.m_vecDamagePos,
                                                      ped.GetPedIntelligence()->GetMoveStateFromGoToTask());
                         pEventGroup->Add(event, false);
@@ -2234,7 +2239,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                 pEventGroup->Add(event, false);
             }
 
-            if (!pOtherPed->GetDamageEntity())
+            if (!pOtherPed->m_pDamageEntity)
             {
                 CVector vOtherNorm = ped.m_vecDamageNormal;
                 vOtherNorm *= -1.0f;
@@ -2270,7 +2275,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
         case ENTITY_TYPE_OBJECT:
         {
             CObject *pDamageObj = (CObject *)ped.GetDamageEntity();
-            float fTempDamageImpuse = ped.GetDamageImpulseMagnitude();
+            float fTempDamageImpuse = ped.m_fDamageImpulseMagnitude;
             if (ped.GetIsStanding() && !pDamageObj->GetIsStatic())
             {
                 float fPedVelAlongCol = DotProduct(CVector2D(ped.m_vecDamageNormal), ped.m_vecCurrentVelocity);
@@ -2292,9 +2297,9 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                 fTempDamageImpuse *= OBJECT_COLLISION_DAMAGE_MULTIPLIER / fCollisionDamageThreshold;
 
                 int32 dir = ped.GetLocalDirection(-CVector2D::ConvertTo2D(ped.m_vecDamageNormal));
-                CWeapon::GenerateDamageEvent(&ped, ped.GetDamageEntity(), WEAPONTYPE_FALL, (int32)fTempDamageImpuse,
+                CWeapon::GenerateDamageEvent(&ped, ped.m_pDamageEntity, WEAPONTYPE_FALL, (int32)fTempDamageImpuse,
                                              PED_SPHERE_CHEST, dir);
-                ped.m_pNOCollisionVehicle = ped.GetDamageEntity();
+                ped.m_pNOCollisionVehicle = ped.m_pDamageEntity;
             }
             else
             {
@@ -3211,9 +3216,12 @@ bool CPedIntelligence::IsPedGoingSomewhereOnFoot() const
 
 int CPedIntelligence::GetMoveStateFromGoToTask() const
 {
-    CTask *pTask = GetTaskActiveSimplest();
-    if (pTask && CTask::IsGoToTask(pTask))
-        return ((CTaskSimpleGoTo *)pTask)->GetMoveState();
+    CTask *pSimplestTask = GetTaskActiveSimplest();
+    if (pSimplestTask && CTask::IsGoToTask(pSimplestTask))
+    {
+        CTaskSimpleGoTo *taskGoTo = (CTaskSimpleGoTo *)pSimplestTask;
+        return taskGoTo->GetMoveState();
+    }
     return PEDMOVE_STILL;
 }
 
