@@ -1,14 +1,15 @@
-// Work in progress: 46 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
-// - Layout-only: LoadLevel and AddTexDictionaries differ only in the pc-relative offset to MoveTexturesCB, which
-//   comes right once every function between them matches.
-// - LoadScene: 1796 bytes against 1740. The `path` keyword sets LOADING_IGNORE, which ends the file, so the
-//   statuses are an if-chain here with a break; a switch with a goto (1792 bytes) and `while` loops (1656 and
-//   1756 bytes) didn't match either. The original splits the keyword tests into two jump tables (c..z, then
-//   e..p) and masks nothing, where ours masks the status with 0xf.
-// - Load2dEffect: 1836 bytes against 1840. The frame is 0x28 bytes smaller, and the copy loops for the light's
-//   two quoted names are guessed (the DWARF has no index local for them).
-// - MatchAllModelStrings: 4460 bytes against 4488. Ours promotes "wong_dish" into the literal pool, where the
-//   original keeps it in .rodata. The original has no call on line 3823, so something there may use it.
+// Work in progress: 50 of the unit's 55 functions match, and all of them are drafted (Init2 behind a macro). Left:
+// - LoadScene: the original's size; two moves swapped after the path header's sscanf (`movs r0, #0` for pathNode
+//   and `mov.w r8, #7` for status). Swapping the loop latch's two phis (pathNode, status) in the optimised IR
+//   matches the whole function, and SROA's mem2reg already gives that order: tools/m2rorder.py finds no small change
+//   to the alloca population that puts status's phi first (it needs four more non-quick-path allocas declared before
+//   status). ReloadPaths has the same pair the other way round in both its preheader and latch copies.
+//   The source shape is from the line table: the keyword tests are `if(` for "inst" (2266) and an `else if(` chain
+//   from "mult" on (2269...), at three tabs inside `if(status == LOADING_NOTHING)`; the "end" test and a
+//   `switch(status)` (2318:5) sit in its `else` (the independent "inst" `if` is what removes ours' `and #0xf` on the
+//   switch condition and splits the keyword tests into the original's two jump tables). LOADING_IGNORE leaves the
+//   loop (the jump table sends it to CloseFile): written as a `goto` (unconfirmed; no flag local in the DWARF). The
+//   empty-line test's instructions are all at 2256:6, so it is probably a macro (cosmetic).
 // - CObjectData::Initialise: the original's size. The search loop's pointer is based at entry + 0x28 where ours
 //   uses entry + 0x50, and the CamAvoid test before SetDynamicIndex(2 or 3) is if-converted in the original. The
 //   pointer base is Loop Strength Reduction's choice: its trace (-debug-only=loop-reduce) finds 25 uses, calls the
@@ -16,8 +17,9 @@
 //   the increment); the original's base 40 bytes lower (offsets +40, then -36..+36) has smaller immediates, so
 //   its narrowing kept another register: its uses or their order differ somewhere (the increment is at 3574:32).
 // - CStreaming::Init2 (under DRAFT_STREAMING_INIT2, see there): 4 bytes over. The original's SetFlag(2) in the
-//   model-info loop is a plain store of 2 (as in one of RequestModel's copies), where ours loads and ORs the flags;
-//   the zone/gang globals' GOT loads may also come in another order.
+//   model-info loop is a plain store of 2 (`strb r8, [r6, #-10]` right after the AsAtomicModelInfoPtr virtual
+//   call, the whole of the inlined SetFlag's range; streaming.h:160:36 like every other copy, which do load and
+//   OR), where ours loads and ORs the flags. Nothing in the DWARF explains a known-zero flags byte there.
 // - LoadObjectTypes and ReloadPaths: the original's size; the "end" test compares pLine[0] and pLine[1] in one
 //   it-block and pLine[2] after it, where ours does pLine[0] alone and then the other two (ReloadPaths's
 //   registers also differ). strncmp and the for loop changed nothing; the while loop is needed for the size. The
@@ -25,7 +27,9 @@
 //   (-debug-only=ifcvt) shows ours converting the second and third terms' blocks (Triangle false, head = the
 //   pLine[1] block) where the original converts the first two. ReloadPaths also misses the '\0'/'#' test's
 //   if-conversion (cmp; it ne; cmpne): before ifcvt, ours has two copy blocks (mov r5, r9 for pathNode's phi), one
-//   per critical edge, where the original's two branches reach one.
+//   per critical edge, where the original's two branches reach one. In LoadObjectTypes the case bodies' calls sit
+//   at column 14 (five tabs plus eight characters), so something precedes each call (not `index = `: the DWARF
+//   has index as const -1); `int32 pathNode = -1, pathId;` fixes ReloadPaths's preheader copies but not the rest.
 #include "FileLoader.h"
 #include "Debug.h"
 #include "fileMgr.h"
@@ -1060,27 +1064,27 @@ void CFileLoader::Load2dEffect(const char *pLine)
         char coronaName[32];
         char shadowName[32];
         char *pName;
-        int32 flashiness, shadowAlpha, lensFlareType, reflectionType, flags;
-        int32 colR, colG, colB, colA, lightDirX, lightDirY, lightDirZ, shadowDepth;
+        int32 shadowAlpha, flashiness, reflectionType, lensFlareType, flags;
+        int32 colR, colG, colB, colA, shadowDepth, lightDirX, lightDirY, lightDirZ;
 
         sscanf(pLine, "%d %f %f %f %d %d %d %d %d", &id, &x, &y, &z, &type, &colR, &colG, &colB, &colA);
 
-        pName = (char *)pLine;
-        while (*pName++ != '"')
+        while (*pLine++ != '"')
             ;
-        int32 i;
-        for (i = 0; *pName != '"'; i++)
-            coronaName[i] = *pName++;
-        coronaName[i] = '\0';
-        while (*++pName != '"')
+        pName = coronaName;
+        while (*pLine != '"')
+            *pName++ = *pLine++;
+        *pName = '\0';
+        pLine++;
+        while (*pLine++ != '"')
             ;
-        pName++;
-        for (i = 0; *pName != '"'; i++)
-            shadowName[i] = *pName++;
-        shadowName[i] = '\0';
-        pName += 2;
+        pName = shadowName;
+        while (*pLine != '"')
+            *pName++ = *pLine++;
+        *pName = '\0';
+        pLine++;
 
-        sscanf(pName, "%f %f %f %f %d %d %d %d %d %d %d %d %d", &pEffect->attr.l.m_lodDistance, &pEffect->attr.l.m_size,
+        sscanf(pLine, "%f %f %f %f %d %d %d %d %d %d %d %d %d", &pEffect->attr.l.m_lodDistance, &pEffect->attr.l.m_size,
                &pEffect->attr.l.m_coronaSize, &pEffect->attr.l.m_shadowSize, &shadowAlpha, &flashiness, &reflectionType,
                &lensFlareType, &flags, &shadowDepth, &lightDirX, &lightDirY, &lightDirZ);
 
@@ -1129,7 +1133,7 @@ void CFileLoader::Load2dEffect(const char *pLine)
     }
     case ET_INTERIOR:
     {
-        float width, height, depth;
+        float width, depth, height;
         int32 seed, door;
         int32 group = -1;
         int32 status = 50;
@@ -1217,6 +1221,10 @@ void CFileLoader::Load2dEffect(const char *pLine)
         strncpy(pEffect->attr.e.cTitle, name, 8);
         break;
     }
+    // An empty label here (2 or ET_SUNGLARE, both go to the end in the jump table; which one is unconfirmed): SimplifyCFG
+    // drops it and moves the last case (escalator) into its slot, which gives the original's literal pool order.
+    case ET_SUNGLARE:
+        break;
     case ET_TRIGGERPOINT:
         Int32 ArgIndex;
         sscanf(pLine, "%d %f %f %f %d %d", &id, &x, &y, &z, &type, &ArgIndex);
@@ -1245,6 +1253,10 @@ void CFileLoader::Load2dEffect(const char *pLine)
         pEffect->attr.es.Coors3Y = Crs3Y;
         pEffect->attr.es.Coors3Z = Crs3Z;
         pEffect->attr.es.bGoingUp = GoingUp != 0;
+        break;
+    // A label after the escalator case: without it the case's locals aren't bypassed by any jump, get lifetime
+    // markers and share stack slots with other cases' (a frame 0x28 bytes smaller than the original's).
+    default:
         break;
     }
 
@@ -1286,95 +1298,112 @@ void CFileLoader::LoadScene(const char *pFilename)
 
     id = CFileMgr::OpenFile(pFilename, "rb");
 
-    for (pLine = LoadLine(id); pLine; pLine = LoadLine(id))
+    while ((pLine = LoadLine(id)) != NULL)
     {
         if (*pLine == '\0' || *pLine == '#')
             continue;
 
         if (status == LOADING_NOTHING)
         {
-            if (pLine[0] == 'i' && pLine[1] == 'n' && pLine[2] == 's' && pLine[3] == 't')
+            if (*pLine == 'i' && *(pLine + 1) == 'n' && *(pLine + 2) == 's' && *(pLine + 3) == 't')
                 status = LOADING_INSTANCES;
-            else if (pLine[0] == 'm' && pLine[1] == 'u' && pLine[2] == 'l' && pLine[3] == 't')
+
+            if (*pLine == 'm' && *(pLine + 1) == 'u' && *(pLine + 2) == 'l' && *(pLine + 3) == 't')
                 status = LOADING_MULTIBUILDINGS;
-            else if (pLine[0] == 'z' && pLine[1] == 'o' && pLine[2] == 'n' && pLine[3] == 'e')
+            else if (*pLine == 'z' && *(pLine + 1) == 'o' && *(pLine + 2) == 'n' && *(pLine + 3) == 'e')
                 status = LOADING_ZONES;
-            else if (pLine[0] == 'c' && pLine[1] == 'u' && pLine[2] == 'l' && pLine[3] == 'l')
+            else if (*pLine == 'c' && *(pLine + 1) == 'u' && *(pLine + 2) == 'l' && *(pLine + 3) == 'l')
                 status = LOADING_CULLZONES;
-            else if (pLine[0] == 'p' && pLine[1] == 'a' && pLine[2] == 't' && pLine[3] == 'h')
+            else if (*pLine == 'p' && *(pLine + 1) == 'a' && *(pLine + 2) == 't' && *(pLine + 3) == 'h')
                 status = LOADING_IGNORE;
-            else if (pLine[0] == 'o' && pLine[1] == 'c' && pLine[2] == 'c' && pLine[3] == 'l')
+            else if (*pLine == 'o' && *(pLine + 1) == 'c' && *(pLine + 2) == 'c' && *(pLine + 3) == 'l')
                 status = LOADING_OCCLUSION;
-            else if (pLine[0] == 'g' && pLine[1] == 'r' && pLine[2] == 'g' && pLine[3] == 'e')
+            else if (*pLine == 'g' && *(pLine + 1) == 'r' && *(pLine + 2) == 'g' && *(pLine + 3) == 'e')
                 status = LOADING_GARAGE;
-            else if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'e' && pLine[3] == 'x')
+            else if (*pLine == 'e' && *(pLine + 1) == 'n' && *(pLine + 2) == 'e' && *(pLine + 3) == 'x')
                 status = LOADING_ENTRYEXIT;
-            else if (pLine[0] == 'p' && pLine[1] == 'i' && pLine[2] == 'c' && pLine[3] == 'k')
+            else if (*pLine == 'p' && *(pLine + 1) == 'i' && *(pLine + 2) == 'c' && *(pLine + 3) == 'k')
                 status = LOADING_PICKUPS;
-            else if (pLine[0] == 'c' && pLine[1] == 'a' && pLine[2] == 'r' && pLine[3] == 's')
+            else if (*pLine == 'c' && *(pLine + 1) == 'a' && *(pLine + 2) == 'r' && *(pLine + 3) == 's')
                 status = LOADING_CARGENERATORS;
-            else if (pLine[0] == 'j' && pLine[1] == 'u' && pLine[2] == 'm' && pLine[3] == 'p')
+            else if (*pLine == 'j' && *(pLine + 1) == 'u' && *(pLine + 2) == 'm' && *(pLine + 3) == 'p')
                 status = LOADING_STUNTJUMPS;
-            else if (pLine[0] == 't' && pLine[1] == 'c' && pLine[2] == 'y' && pLine[3] == 'c')
+            else if (*pLine == 't' && *(pLine + 1) == 'c' && *(pLine + 2) == 'y' && *(pLine + 3) == 'c')
                 status = LOADING_TIMECYCLEMODS;
-            else if (pLine[0] == 'a' && pLine[1] == 'u' && pLine[2] == 'z' && pLine[3] == 'o')
+            else if (*pLine == 'a' && *(pLine + 1) == 'u' && *(pLine + 2) == 'z' && *(pLine + 3) == 'o')
                 status = LOADING_AUDIOZONES;
         }
-        else if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'd')
+        else
         {
-            status = LOADING_NOTHING;
-        }
-        else if (status == LOADING_IGNORE)
-            break;
-        else if (status == LOADING_INSTANCES)
-        {
-            pEntity = LoadObjectInstance(pLine);
-            gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;
-        }
-        else if (status == LOADING_MULTIBUILDINGS)
-        {
-        }
-        else if (status == LOADING_ZONES)
-            LoadZone(pLine);
-        else if (status == LOADING_CULLZONES)
-            LoadCullZone(pLine);
-        else if (status == LOADING_OCCLUSION)
-            LoadOcclusionVolume(pLine, pFilename);
-        else if (status == LOADING_AUDIOZONES)
-            LoadAudioZone(pLine);
-        else if (status == LOADING_ENTRYEXIT)
-            LoadEntryExit(pLine);
-        else if (status == LOADING_GARAGE)
-            LoadGarage(pLine);
-        else if (status == LOADING_PATHS)
-        {
-            if (pathNode == -1)
-            {
-                LoadPathHeader(pLine, pathType);
-                pathNode = 0;
-            }
+            if (*pLine == 'e' && *(pLine + 1) == 'n' && *(pLine + 2) == 'd')
+                status = LOADING_NOTHING;
             else
             {
-                if (pathType == 0)
-                    LoadPedPathNode(pLine, -1, pathNode);
-                else if (pathType == 1)
-                    LoadCarPathNode(pLine, -1, pathNode, false);
-                else if (pathType == 2)
-                    LoadCarPathNode(pLine, -1, pathNode, true);
-                pathNode++;
-                if (pathNode == 12)
-                    pathNode = -1;
+                switch (status)
+                {
+                case LOADING_IGNORE:
+                    // leaves the loop (the jump table sends it to CloseFile); the goto is a reconstruction
+                    goto done;
+                case LOADING_INSTANCES:
+                    pEntity = LoadObjectInstance(pLine);
+                    gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;
+                    break;
+                case LOADING_MULTIBUILDINGS:
+                    break;
+                case LOADING_ZONES:
+                    LoadZone(pLine);
+                    break;
+                case LOADING_CULLZONES:
+                    LoadCullZone(pLine);
+                    break;
+                case LOADING_OCCLUSION:
+                    LoadOcclusionVolume(pLine, pFilename);
+                    break;
+                case LOADING_AUDIOZONES:
+                    LoadAudioZone(pLine);
+                    break;
+                case LOADING_ENTRYEXIT:
+                    LoadEntryExit(pLine);
+                    break;
+                case LOADING_GARAGE:
+                    LoadGarage(pLine);
+                    break;
+                case LOADING_PATHS:
+                    if (pathNode == -1)
+                    {
+                        LoadPathHeader(pLine, pathType);
+                        pathNode = 0;
+                    }
+                    else
+                    {
+                        if (pathType == 0)
+                            LoadPedPathNode(pLine, -1, pathNode);
+                        else if (pathType == 1)
+                            LoadCarPathNode(pLine, -1, pathNode, false);
+                        else if (pathType == 2)
+                            LoadCarPathNode(pLine, -1, pathNode, true);
+                        pathNode++;
+                        if (pathNode == 12)
+                            pathNode = -1;
+                    }
+                    break;
+                case LOADING_PICKUPS:
+                    LoadPickup(pLine);
+                    break;
+                case LOADING_CARGENERATORS:
+                    LoadCarGenerator(pLine, 0);
+                    break;
+                case LOADING_STUNTJUMPS:
+                    LoadStuntJump(pLine);
+                    break;
+                case LOADING_TIMECYCLEMODS:
+                    LoadTimeCyclesModifier(pLine);
+                    break;
+                }
             }
         }
-        else if (status == LOADING_PICKUPS)
-            LoadPickup(pLine);
-        else if (status == LOADING_CARGENERATORS)
-            LoadCarGenerator(pLine, 0);
-        else if (status == LOADING_STUNTJUMPS)
-            LoadStuntJump(pLine);
-        else if (status == LOADING_TIMECYCLEMODS)
-            LoadTimeCyclesModifier(pLine);
     }
+done:
 
     CFileMgr::CloseFile(id);
 
@@ -1913,7 +1942,7 @@ static void AddBuildingInstancesToWorld(uint32 extra)
 
     for (i = 0; i < gNumLoadedBuildings + extra; i++)
     {
-        if (CColAccel::isCacheLoading() || i < gNumLoadedBuildings)
+        if (!CColAccel::isCacheLoading() || i < gNumLoadedBuildings)
         {
             if (i >= gNumLoadedBuildings)
                 CColAccel::addIPLEntity(gpLoadedBuildings, gNumLoadedBuildings, i);
@@ -1928,11 +1957,10 @@ static void AddBuildingInstancesToWorld(uint32 extra)
             if (pLod)
             {
                 CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+                CBaseModelInfo *pLodModelInfo = CModelInfo::GetModelInfo(pLod->GetModelIndex());
 
                 if (pLod->GetNumLodChildren() == 1)
                 {
-                    CBaseModelInfo *pLodModelInfo = CModelInfo::GetModelInfo(pLod->GetModelIndex());
-
                     if (pEntity->m_nFlags.bUnderwater)
                         pLod->m_nFlags.bUnderwater = true;
 
@@ -2140,6 +2168,7 @@ void MatchAllModelStrings()
     CModelInfo::GetModelInfoUInt16("BBALL_COL", &MI_BASKETBALL);
     CModelInfo::GetModelInfoUInt16("k_poolballcue", &MI_POOL_CUE_BALL);
     CModelInfo::GetModelInfoUInt16("punchbagnu", &MI_PUNCHBAG);
+    CModelInfo::GetModelInfoUInt16("imy_bbox", &MI_IMY_GRAY_CRATE);
 }
 
 void MatchModelStringUint16(char *pName, UInt16 ModelIndex)
