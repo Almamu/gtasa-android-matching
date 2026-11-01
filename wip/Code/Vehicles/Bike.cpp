@@ -14,13 +14,22 @@
 // - SetupSuspensionLines: the switch's phi defaults come from case 0, not case 2 as in the original, and two spill
 //   slots swap. Case order 2, 3, 0, 1 gets case 2's values before the tbb (ratio 0.945 to 0.959) but swaps the frame
 //   and scale address registers; the case blocks have no line of their own, so the source order is unconfirmed.
-// - DamageKnockOffRider: the skill scaling isn't tail-merged as in the original (1.0f - skill * k with k 0.5 or
-//   0.6, one GetBikeRidingSkill call at line 706): ours sinks only the call, after InstCombine has turned each
-//   arm into skill * -k + 1.0f, and the stack frame and scaling constants are laid out differently.
-// - ProcessAI (same size): the wrecked case loads the vehicle flags two instructions later than ours; its
-//   SetBrakePedal/SetIsHandbrakeOn/SetSteerAngle/SetGasPedal order is the DWARF's (lines 3549-3552), so the
-//   difference is elsewhere (no permutation of the four helps).
-// - ProcessEntityCollision (same size): the wheel loop's induction variables take each other's registers.
+// - DamageKnockOffRider (1148 bytes, the original 1180; idiff ratio 0.71): the skill scaling is now tail-merged as
+//   in the original (one GetBikeRidingSkill call at line 706, `1.0f - skill * k` with k 0.5 or 0.6 from a phi).
+//   SimplifyCFG's SinkThenElseCodeToEnd only sinks into a join with at most one conditional predecessor; with line
+//   710's condition in the order its columns give (`pDriver && GetPedState()==PED_DRIVING && fFallImpulse > 10.0f`:
+//   `&&` at 23 and 72, `>` at 88) JumpThreading sends the two no-driver arcs straight to the `return false` first,
+//   as the original does. Left: the original's frame is 8 bytes larger and it spills the forward vector's x
+//   (`vstr s6, [sp, #0x2c]` after the first dot product) where ours keeps it in a register; the float registers
+//   differ from there on. The quad arm's `fScaledFront *= 0.65f` is line 740 (between the other two assignments,
+//   whose order is unconfirmed; no code change).
+// - ProcessEntityCollision (same size): the wheel loop's induction variables take each other's registers (the
+//   stride-4 one is r11 in the original, r9 in ours; the stride-12 one the other way round). The instructions are
+//   the same; -debug-only=regalloc shows the stride-12 IV evicting &aOldWheelRatios from r11 before the stride-4 one
+//   is queued (queue order follows the IVs' preheader definitions, which are in the same order in both). Line
+//   4519's columns fit `if ((m_aWheelRatios[i] < X) && (m_aWheelRatios[i] < aOldWheelRatios[i]))` with X a
+//   21-character name for 1.0f (no code change); the `if (pEntity->GetIsTypeVehicle())` of line 4532 has the same
+//   column as line 4526's if, but writing it after that block costs 24 bytes.
 // - PreRender (3080 bytes, the original 3100): bDoFrontSkidSmoke starts false (the DWARF's const 0),
 //   nExtendToLine = -1 is declared before nUseWheelLine and each wheel-line choice is one || test (its operands'
 //   columns), as in the original. Left: the original hoists the 4/0 skid-smoke flag value out of the wheel loop and
@@ -452,7 +461,9 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
             fFallImpulse *= 1.0f - pVehicle->pDriver->GetBikeRidingSkill() * 0.6f;
     }
 
-    if (pVehicle->pDriver && fFallImpulse > 10.0f && pVehicle->pDriver->GetPedState() == PED_DRIVING &&
+    // The columns' order (`&&` at 23 and 72, `>` at 88); it lets JumpThreading take the no-driver arcs above to the
+    // return before SimplifyCFG sinks the two skill scalings into one
+    if (pVehicle->pDriver && pVehicle->pDriver->GetPedState() == PED_DRIVING && fFallImpulse > 10.0f &&
         (!pVehicle->pDriver->GetPedIntelligence()->GetTaskActive() ||
          pVehicle->pDriver->GetPedIntelligence()->GetTaskActive()->GetTaskType() != 1022 ||
          pVehicle->pDriver->GetPedType() == PEDTYPE_COP))
@@ -480,8 +491,8 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
         else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
         {
             fScaledBottom = 3.0f;
+            fScaledFront *= 0.65f;  // line 740, between the two others
             fScaledTop = 0.0375f;
-            fScaledFront *= 0.65f;
         }
 
         if (pVehicle->pDriver && fFrontDotProd > 0.0f)
@@ -1874,7 +1885,7 @@ bool CBike::ProcessAI(uint32 &nProcContFlags)
                     fLeanForce =
                         RideAnimData.m_fLeanFwd * m_fTurnMass * pBikeHandling->fLeanFwdForceMult * fMoveSpeedMult;
                     fLeanForce *= 0.5f * GetBrakePedal() + 0.5f * CMaths::Max(fMoveSpeedMult / 0.1f, GetBrakePedal());
-                    fLeanForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_BALANCE_DAMPING);
+                    fLeanForce *= CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BIKE_WHEELIE_MULT);
                     ApplyTurnForce(-fLeanForce * CTimer::GetTimeStep() * GetMatrix().GetUp(),
                                    m_vecCOM + GetMatrix().GetForward());
                 }
@@ -1964,17 +1975,7 @@ bool CBike::ProcessAI(uint32 &nProcContFlags)
             SetIsHandbrakeOn(true);
         }
         break;
-    case STATUS_WRECKED:
-        SetBrakePedal(0.05f);
-        SetIsHandbrakeOn(true);
-        SetSteerAngle(0.0f);
-        SetGasPedal(0.0f);
-        m_cHorn = 0;
-        m_nBikeFlags.bWheelieForCamera = false;
-        RideAnimData.m_fAnimLeanLeft = 0.0f;
-        RideAnimData.m_fAnimLeanFwd = 0.0f;
-        break;
-    case 9:
+    case 9:  // before STATUS_WRECKED (line 3531, the wrecked case's setters are 3549-3552)
         if (m_vecMoveSpeed.MagnitudeSqr() < 0.01f)
         {
             SetBrakePedal(1.0f);
@@ -1990,6 +1991,16 @@ bool CBike::ProcessAI(uint32 &nProcContFlags)
         m_cHorn = 0;
         nProcContFlags += 2;
         m_nBikeFlags.bWheelieForCamera = false;
+        break;
+    case STATUS_WRECKED:
+        SetBrakePedal(0.05f);
+        SetIsHandbrakeOn(true);
+        SetSteerAngle(0.0f);
+        SetGasPedal(0.0f);
+        m_cHorn = 0;
+        m_nBikeFlags.bWheelieForCamera = false;
+        RideAnimData.m_fAnimLeanLeft = 0.0f;
+        RideAnimData.m_fAnimLeanFwd = 0.0f;
         break;
     }
 
@@ -2345,7 +2356,7 @@ int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 
     CColModel &colModel = GetColModel();
     CCollisionData *pColData = colModel.GetCollisionData();
-    int32 nNoOfCollisions;
+    int32 nNoOfCollisions = 0;  // const 0 from the start in the DWARF
     int32 nNoOfWheelCollisions = 0;
 
     float aOldWheelRatios[4] = {m_aWheelRatios[0], m_aWheelRatios[1], m_aWheelRatios[2], m_aWheelRatios[3]};
@@ -2401,7 +2412,8 @@ int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 
                 m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
 
-                if (pEntity->GetIsTypeObject() || pEntity->GetIsTypeVehicle())
+                // Vehicle first: the `||` is at column 38 (the inlined GetIsTypeVehicle is line 4526's)
+                if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
                 {
                     m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
                     pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
