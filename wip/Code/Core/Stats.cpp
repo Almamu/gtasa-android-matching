@@ -17,7 +17,7 @@
 //   SafeToShowThisStat test (inlined; its weight is lost to jump threading), the stat_num < 10/100 tests and the
 //   loop exit test don't flip it; `!details` 4:1 only narrows it (1.019). The source shape behind a 50/50 `show`
 //   test isn't found: the original tests it with ldrb/cbnz at 930:34 (the `||`), so it's compared with 0 like ours.
-// LoadActionReactionStats matches through a FAKEMATCH (an inner while for '#' lines; see there).
+// LoadActionReactionStats matches with a dead `c_num++` at the end of its loop (see there).
 #include "Stats.h"
 #include "StatsDisplayList.h"
 #include "Timer.h"
@@ -1508,22 +1508,15 @@ void CStats::LoadActionReactionStats()
     uint32 c_num = 0;
     while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
     {
-        // FAKEMATCH: the line table has one LoadLine call (line 2062) and the '#'/'\0' test on one line (2064),
-        // but the original's '#' edge is an inner loop's (branch weights put '#' first and the body above the
-        // test); a source variable whose value differs on the '\0' path (LoopSimplify's separateNestedLoop) is
-        // the likely cause, not found (#675)
-        while (*pLine == '#')
-        {
-            pLine = CFileLoader::LoadLine(fid);
-            if (pLine == NULL)
-                goto done;
-        }
-        if (*pLine == '\0')
+        if (*pLine == '#' || *pLine == '\0')
             continue;
         sscanf(pLine, "%d %s %f", &num, name, &value);
         StatReactionValue[num] = value;
+
+        // the DWARF has c_num as a constant 0: the increment is dead, but it gives the passes that don't
+        // `continue` one tail (lines 2071-2074 have no code), which puts the loop's latch after the '#'/'\0' test
+        c_num++;
     }
-done:
     CFileMgr::CloseFile(fid);
 }
 
