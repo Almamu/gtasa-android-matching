@@ -119,9 +119,10 @@ treated as untrusted all the same: nothing a pull request brings may run where t
 
 - **`verify.yml`** runs on `pull_request_target`, which uses the base branch's copy of the workflow. This means a PR
   cannot replace the workflow steps that run on the self-hosted runner. Its jobs use the repository's
-  `[self-hosted, Linux, X64]` runner labels; the worker has Nix installed already and provides build tools through
-  `nix-shell`. Status updates use the GitHub API, and the draft baseline uses `actions/download-artifact`, so these
-  workflows don't need the `gh` CLI or elevated install permissions. Two jobs, each on a checkout of `main` (the Makefile, the tools, `config/units.csv`,
+  `[self-hosted, Linux, X64]` runner labels. They set up pinned rootless Nix Portable and static Git because the worker
+  has neither `sudo`, Nix nor Git; build tools come from the pinned `nix-shell`. Status updates use the GitHub API, and the draft baseline uses
+  `actions/download-artifact`, so these workflows don't need the `gh` CLI. Two jobs, each on a checkout of `main`
+  (the Makefile, the tools, `config/units.csv`,
   `.clang-format`) that takes from the pull request only `src/`, `wip/` and `config/nonmatching.csv`, as data
   (`tools/ci-pr-files.sh`, which refuses symlinks, submodules and unusual file names; `tools/configure.py` checks
   `nonmatching.csv`'s rows, which end up in recipes):

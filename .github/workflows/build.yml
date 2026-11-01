@@ -26,8 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the runner's Nix installation
-        run: nix-shell --version
+      - name: Set up rootless Nix
+        run: tools/setup-nix-portable.sh
 
       - name: Fetch the original's libraries
         env:
@@ -38,7 +38,7 @@ jobs:
           if [ -z "$APK_URL" ]; then echo "::error::the APK_URL, APK_USER and APK_PASSWORD secrets aren't set"; exit 1; fi
           mkdir -p build lib/armeabi-v7a
           curl -fsSL --retry 3 -u "$APK_USER:$APK_PASSWORD" -o build/game.apk "$APK_URL"
-          unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a
+          nix-shell nix/ci-shell.nix --run "unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a"
           rm build/game.apk
           ls -l lib/armeabi-v7a
 
