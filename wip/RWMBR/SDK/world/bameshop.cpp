@@ -1,13 +1,13 @@
-// Work in progress: every function is drafted; 19 of the 31 out-of-line functions match (_rpMeshOptimise,
+// Work in progress: every function is drafted; 21 of the 31 out-of-line functions match (_rpMeshOptimise,
 // RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
 // RpBuildMeshGenerateExhaustiveTriStrip, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed,
 // _rpTriStripEdgeFindNext, TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost,
 // RpTriStripMeshTunnel, _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip,
-// _rpTriListMeshGenerate). Left:
+// _rpTriListMeshGenerate, TriStripFollow (FAKEMATCH loop condition), _rpTriStripMeshCreateOutput). Left:
 // - Same code but for a local call's offset (they match once the functions between caller and callee have their
-//   sizes): _rpTriStripMeshCreateOutput (its bl to _rpTriStripGetStrip crosses TriStripFollow, 6 bytes short) and the
-//   b.w wrappers (Preprocess, DefaultIgnoreWinding, ...).
-// - _rpTriStripMeshCreateOutput is rebuilt from the line table and is otherwise byte-identical: the joining passes
+//   sizes): the b.w wrappers (Preprocess, DefaultIgnoreWinding, ...), behind TriStripMeshGenerate and
+//   BuildMeshGenerateExhaustiveTriStrip.
+// - _rpTriStripMeshCreateOutput is rebuilt from the line table and matches: the joining passes
 //   are plain loops (the tail blocks before the loop head are only their last statements, placed there); the first
 //   pass flips the winding and joins (`*indices = indices[-1]; indices++;` then `*indices++ = index1;`, the columns'
 //   two styles) inside the found branch; `NULL == polygon2 ||` / `NULL == polygon3 ||` (the `||` columns); the
@@ -26,8 +26,10 @@
 //   meshOpFreeLists, i, binEntryArray, bestOffset, ...) is what these initialisers give (ours lists currentAttempt
 //   second and has no buildStrip location; the original lists them last). This moves nextEdge/firstEdge into
 //   loop-carried stack slots as in the original (3240 -> 3200 bytes); the idiff ratio falls (0.82 -> 0.72) because
-//   every stack offset now differs: the original's frame is still 8 bytes larger (0xe0 against 0xd8), one more
-//   GOT value hoisted out of the material loop. In TriStripStripTris the single-triangle strip is newStrip and the
+//   every stack offset now differs: the original's frame is still 8 bytes larger (0xe0 against 0xd8). Both
+//   hoist the same 17 RwEngineInstance/meshModule loads out of the material loop; the original keeps the
+//   material's triangle count in r0 and spills it around TriStripBinEntryArrayCreate ([sp, #0xa8]), ours keeps it
+//   in r8 (and the shared zero in r6, the original's r10). In TriStripStripTris the single-triangle strip is newStrip and the
 //   working strips buildStrip/revBuildStrip, the start edge goes to bestOffset, the attempts are
 //   `while (currentAttempt < 4)` with `switch (currentAttempt++)`, `trisUsed += TriStripFollow(...)` restored from
 //   trisUsedTemp at the top of each attempt, and the last attempt's strip is built after
@@ -35,13 +37,20 @@
 //   TriStripStripTrisExhaustive initialises trisUsed, nextEdge, firstEdge, offset and bestLength (0: the DWARF's
 //   first range for it is const 0) at their declarations: that gives the DWARF's listing order exactly
 //   (binListArray, bestLength, trisUsed, firstEdge, nextEdge, edgelist, offset, meshOpFreeLists, ...); same code.
-// - TriStripFollow (590 against 596, idiff 0.93): the structure is the line table's and the DWARF's locals match.
-//   What's left is the register coalescer's order: the original joins the not-last path's copy of nextEdge
-//   (TriStripGetTriEdge's result) into the latch phi first, so the latch ends with `mov r1, r0` and the turn path
-//   does `mov r0, r3`; ours joins the latch phi with the header phi first (the latch block has 3 CFG edges, the
-//   copy-only not-last block 2, and RegisterCoalescer's compareMBBPriority takes the more connected block first).
-//   `-mllvm -join-splitedges` (copy-only blocks first) gives 596 bytes and idiff 0.99, confirming it; the source
-//   shape that gives that order is still unknown (moving `nextEdge = otherEdge` or sharing the v3 store don't).
+// - TriStripFollow matches, but through a FAKEMATCH: `while (!nextIsLast && nextEdge)` with `nextIsLast = FALSE;`
+//   on the turn path. The 6 missing bytes were the register coalescer's order: the original joins the not-last
+//   path's copy of nextEdge (TriStripGetTriEdge's result) into the latch phi first, so the latch ends with
+//   `mov r1, r0` and the turn path does `mov r0, r3`; with a plain `while (nextEdge)` the latch (3 CFG edges) is
+//   joined before the copy-only not-last block (2 edges; RegisterCoalescer's compareMBBPriority takes the more
+//   connected block first). Any shape that gives the not-last block a second predecessor (a tie at 3 edges, its
+//   lower block number then wins) matches: IR surgery splitting the sunk `nextIsLast` compare back into its two
+//   currentAttempt arms does too, and so does the loop condition. Neither is confirmed: the original's
+//   `if (nextIsLast)` and `if (!otherIsLast)` compare-and-branch rows are line 0 (ours carry the ifs' lines, before
+//   and after), and turnResult's TRUE location starts before the otherIsLast compare (+0x206, ours +0x20a), so the
+//   real control structure around those tests is still unread (turnResult read in the loop condition matches too,
+//   but gives it a const 1 range at the loop head that the original lacks). The v3 search compares
+//   `vertIndex[k] != v1 && vertIndex[k] != v2`: written v2 first, v1 and v2 swapped registers (r9/r8), the rest
+//   unchanged.
 // - _rpTriStripMeshCreate matches with the degenerate test as one IR branch, `(v0 != v1) & (v1 != v2) & (v2 != v0)`
 //   (one column, 2971:13, and isel splits it into the original's branches in the v2/v0, v0/v1, v1/v2 order): its
 //   50% probability (against 25% for an `&&` chain's two branches) raises the edge search's frequency so that
@@ -565,7 +574,11 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     nextIsLast = FALSE;
     otherIsLast = FALSE;
 
-    while (nextEdge)
+    // FAKEMATCH: the nextIsLast test in the loop condition (and its reset on the turn path below) is unconfirmed:
+    // it gives the not-last path's copy block the CFG edges the original's register coalescer order needs (see the
+    // first comment), but the original's `if (nextIsLast)`/`if (!otherIsLast)` tests have line-0 rows, which this
+    // shape doesn't reproduce either (#1068).
+    while (!nextIsLast && nextEdge)
     {
         TriBinEntry *bestTri;
         RwUInt16 v1;
@@ -617,15 +630,15 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
         TriStripMarkTriUsed(bestTri, binListArray, currentAttempt);
 
         v3 = 0;
-        if (triList[bestTri->tri].vertIndex[0] != v2 && triList[bestTri->tri].vertIndex[0] != v1)
+        if (triList[bestTri->tri].vertIndex[0] != v1 && triList[bestTri->tri].vertIndex[0] != v2)
         {
             v3 = triList[bestTri->tri].vertIndex[0];
         }
-        if (triList[bestTri->tri].vertIndex[1] != v2 && triList[bestTri->tri].vertIndex[1] != v1)
+        if (triList[bestTri->tri].vertIndex[1] != v1 && triList[bestTri->tri].vertIndex[1] != v2)
         {
             v3 = triList[bestTri->tri].vertIndex[1];
         }
-        if (triList[bestTri->tri].vertIndex[2] != v2 && triList[bestTri->tri].vertIndex[2] != v1)
+        if (triList[bestTri->tri].vertIndex[2] != v1 && triList[bestTri->tri].vertIndex[2] != v2)
         {
             v3 = triList[bestTri->tri].vertIndex[2];
         }
@@ -685,6 +698,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
                     strip->strip[strip->stripLen] = v3;
                     strip->stripLen++;
                     nextEdge = otherEdge;
+                    nextIsLast = FALSE;  // FAKEMATCH: see the loop condition
                 }
             }
             else
