@@ -440,7 +440,8 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
             {
                 const float _1_8_rad = 16.0f / PI;
                 CBike *pBike = (CBike *)pVehicle;
-                float scale = CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad + 1.0f;
+                float scale = 1.0f;
+                scale += CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad;
                 // status 4: the original's value; its name is unconfirmed
                 if (pVehicle->GetStatus() == 4)
                 {

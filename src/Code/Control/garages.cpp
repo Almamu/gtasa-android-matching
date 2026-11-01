@@ -2409,7 +2409,7 @@ void CGarage::TidyUpGarageClose()
             {
                 bRemove = false;
 
-                if (GetState() != GSTATE_CLOSED)
+                if (State != GSTATE_CLOSED)
                 {
                     CColModel *pColModel = &pVeh->GetColModel();
                     CCollisionData *pColData = pColModel->GetCollisionData();

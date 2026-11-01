@@ -1,11 +1,5 @@
-// CPopulation::AddToPopulation doesn't match (config/nonmatching.csv): same size, idiff 0.999; only the order of two
-// `mov #-1` differs (the couple occupations' values on the cop path, r11 and r8, line 0). Those values are phis GVN
-// creates when it forwards the occupations' loads (they live in memory: ChooseCivilianCoupleOccupations takes them by
-// reference); its SSAUpdater puts each new phi first in its block, so the order follows the order GVN meets the loads.
-// The original has the female phi first in the join after line 1389 and the male one first in the cop path's join
-// before line 1461, which no single order of the loads at line 1479 gives (testing the female occupation first there
-// fixes the cop path and swaps the other). The loop's exit test after SetClumpAlpha (NumPedsInGroup <= 1) is a guess
-// with no source line: see the function.
+// CPopulation::AddToPopulation: the loop's exit test after SetClumpAlpha (NumPedsInGroup <= 1) is a guess with no
+// source line: see the function.
 #include "population.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Control/darkel.h"
@@ -723,8 +717,10 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy)
     return true;
 }
 
-// NONMATCHING: the cop path sets the couple occupations' registers to -1 in the other order; the gang size needs
-// ComputeRandomisedGangSize to call GetRandomNumberInRange (see the file's first comment)
+// The gang size and radius tests come after the cop/civilian if/else (lines 1407 and 1431 share their column, one
+// tab less than the else arm's), so the cop path goes through both (jump-threaded); fMinR..fMaxRClose are copies of
+// the radii (the DWARF has fMaxR, fMinRClose and fMaxRClose in the radii's registers and the closer radii's
+// parameters with no location after the adds), and the four adds' columns (9, 9, 14, 14) are those names' `+=`.
 bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClose, float fMaxRadClose)
 {
     ePedType NewPedType;
@@ -817,7 +813,6 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
     {
         NewPedType = PEDTYPE_COP;
         NewPedOccupation = ChoosePolicePedOccupation();
-        NumPedsInGroup = 1;
     }
     else
     {
@@ -838,28 +833,28 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
 
         if (m_AllRandomPedsThisType > 0)
             NewPedType = (ePedType)m_AllRandomPedsThisType;
+    }
 
-        if (NewPedType >= PEDTYPE_GANG1 && NewPedType <= PEDTYPE_GANG10)
-            NumPedsInGroup = CPedGroupPlacer::ComputeRandomisedGangSize();
-        else
-            NumPedsInGroup = 1;
+    if (NewPedType >= PEDTYPE_GANG1 && NewPedType <= PEDTYPE_GANG10)
+        NumPedsInGroup = CPedGroupPlacer::ComputeRandomisedGangSize();
+    else
+        NumPedsInGroup = 1;
 
-        float fMinR = 30.0f;
-        float fMaxR = 30.0f;
-        float fMinRClose = 0.0f;
-        float fMaxRClose = 0.0f;
-        if (NewPedType >= PEDTYPE_GANG1 && NewPedType <= PEDTYPE_GANG10)
-        {
-            fMinRad += fMinR;
-            fMaxRad += fMaxR;
-            fMinRadClose += fMinRClose;
-            fMaxRadClose += fMaxRClose;
-        }
+    float fMinR = fMinRad;
+    float fMaxR = fMaxRad;
+    float fMinRClose = fMinRadClose;
+    float fMaxRClose = fMaxRadClose;
+    if (NewPedType >= PEDTYPE_GANG1 && NewPedType <= PEDTYPE_GANG10)
+    {
+        fMinR += 30.0f;
+        fMaxR += 30.0f;
+        fMinRClose += 0.0f;
+        fMaxRClose += 0.0f;
     }
 
     bResult = ThePaths.GeneratePedCreationCoors(
-        PlayerPos.x, PlayerPos.y, fMinRad, fMaxRad, fMinRadClose, fMaxRadClose, &vecResult, &FromNode, &ToNode,
-        &fFraction, NewPedType == PEDTYPE_COP && FindPlayerWanted(-1)->m_WantedLevel > 0, NULL);
+        PlayerPos.x, PlayerPos.y, fMinR, fMaxR, fMinRClose, fMaxRClose, &vecResult, &FromNode, &ToNode, &fFraction,
+        NewPedType == PEDTYPE_COP && FindPlayerWanted(-1)->m_WantedLevel > 0, NULL);
 
     if (!bResult)
         return bMorePedsNeeded;
@@ -1689,11 +1684,11 @@ bool CPopulation::IsSecurityGuard(const ePedType pedType)
 bool CPopulation::IsSkateable(const CVector &vPos)
 {
     CColPoint colPoint;
-    CEntity *pEntity = NULL;
+    CEntity *pColEntity = NULL;
 
-    CWorld::ProcessVerticalLine(vPos + CVector(0.0f, 0.0f, 2.0f), vPos.z - 2.0f, colPoint, pEntity, true, false, false,
-                                false, false, false, NULL);
-    if (pEntity)
+    CWorld::ProcessVerticalLine(vPos + CVector(0.0f, 0.0f, 2.0f), vPos.z - 2.0f, colPoint, pColEntity, true, false,
+                                false, false, false, false, NULL);
+    if (pColEntity)
     {
         return g_surfaceInfos.IsSkateable(colPoint.GetSurfaceTypeB());
     }
@@ -2072,8 +2067,8 @@ float CPopulation::PedCreationDistMultiplier()
 
 bool CPopulation::IsSunbather(const Int32 iModelID)
 {
-    if (((CPedModelInfo *)CModelInfo::GetModelInfo(iModelID))->GetDefaultPedStats() == PEDSTAT_BEACH_GUY ||
-        ((CPedModelInfo *)CModelInfo::GetModelInfo(iModelID))->GetDefaultPedStats() == PEDSTAT_BEACH_GIRL)
+    CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModelID);
+    if (pModelInfo->GetDefaultPedStats() == PEDSTAT_BEACH_GUY || pModelInfo->GetDefaultPedStats() == PEDSTAT_BEACH_GIRL)
     {
         return true;
     }
@@ -2097,8 +2092,8 @@ bool CPopulation::CanJeerAtStripper(const Int32 iModelID)
 
 void CPopulation::PlaceGangMembers(const ePedType eGangPedType, const int iNoOfGangMembers, const CVector &vCentrePos)
 {
-    CPedGroupPlacer placer;
-    placer.PlaceGroup(eGangPedType, iNoOfGangMembers, vCentrePos, 5);
+    CPedGroupPlacer groupPlacer;
+    groupPlacer.PlaceGroup(eGangPedType, iNoOfGangMembers, vCentrePos, 5);
 }
 
 void CPopulation::PlaceMallPedsAsStationaryGroup(const CVector &vCentrePos, const Int32 iPedGroup)

@@ -410,6 +410,9 @@ bool CCover::ShouldThisBuildingHaveItsCoverPointsCreated(CBuilding *pBuilding)
     return false;
 }
 
+// The line table puts the non-attack test (895) before the attack one (903) and leaves lines 890-891 between the
+// range test and the bForAttack test: the two target distances are computed there (PedToTarget first, the DWARF's
+// order) and sunk into the attack arm; the macro ABS (no CMaths::Abs in the DWARF) at 884
 CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, bool bForAttack)
 {
     CVector PointCoors;
@@ -439,17 +442,17 @@ CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, 
             if (m_aPoints[C].m_Type != 3 ||
                 DotProduct(FindVectorFromDir(m_aPoints[C].m_CoverDirection), TargetCoors - m_aPoints[C].m_Coors) > 0.0f)
             {
-                if (CMaths::Abs(pPed->GetPosition().z - PointCoors.z) < 4.0f)
+                if (ABS(pPed->GetPosition().z - PointCoors.z) < 4.0f)
                 {
                     Distance_PointToPed = (pPed->GetPosition() - PointCoors).Magnitude2D();
                     if (Distance_PointToPed < 15.0f)
                     {
-                        if (bForAttack)
+                        Distance_PedToTarget = (pPed->GetPosition() - TargetCoors).Magnitude2D();
+                        Distance_PointToTarget = (PointCoors - TargetCoors).Magnitude2D();
+
+                        if (!bForAttack)
                         {
-                            Distance_PointToTarget = (PointCoors - TargetCoors).Magnitude2D();
-                            Distance_PedToTarget = (pPed->GetPosition() - TargetCoors).Magnitude2D();
-                            if (Distance_PointToPed < ClosestDist &&
-                                Distance_PointToTarget < Distance_PedToTarget + 4.0f)
+                            if (Distance_PointToPed < ClosestDist)
                             {
                                 ClosestDist = Distance_PointToPed;
                                 BestCoverPoint = C;
@@ -457,7 +460,8 @@ CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors, 
                         }
                         else
                         {
-                            if (Distance_PointToPed < ClosestDist)
+                            if (Distance_PointToPed < ClosestDist &&
+                                (Distance_PointToTarget < Distance_PedToTarget + 4.0f))
                             {
                                 ClosestDist = Distance_PointToPed;
                                 BestCoverPoint = C;

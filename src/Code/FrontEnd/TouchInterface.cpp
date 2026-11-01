@@ -1078,9 +1078,9 @@ void CTouchInterface::Clear()
                 if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
                     m_pWidgets[ndx] == CWidget::GetInitialTouchWidget(ndxTouch))
                 {
-                    if (CMaths::Abs(GetTouchPosition(ndxTouch).x - CWidget::GetTouchAnchor(ndxTouch).x) >
+                    if (ABS(GetTouchPosition(ndxTouch).x - CWidget::GetTouchAnchor(ndxTouch).x) >
                             CWidget::SWIPE_DISTANCE ||
-                        CMaths::Abs(GetTouchPosition(ndxTouch).y - CWidget::GetTouchAnchor(ndxTouch).y) >
+                        ABS(GetTouchPosition(ndxTouch).y - CWidget::GetTouchAnchor(ndxTouch).y) >
                             CWidget::SWIPE_DISTANCE)
                     {
                         CWidget::SetSwipedWidget(ndxTouch, m_pWidgets[ndx]);

@@ -116,15 +116,22 @@ const CScriptedEffectPairs &CScripted2dEffects::GetEffectPairs(const C2dEffect *
     return ms_effectPairs[GetIndex(pEffect)];
 }
 
+// index is a constant -1 in the DWARF: the found arm's "index = i" folds into the select that merges the two exits
 int CScripted2dEffects::GetIndex(const C2dEffect *pEffect)
 {
-    for (int8 i = 0; i < 64; i++)
+    int index = -1;
+    int i;
+    for (i = 0; i < 64; i++)
     {
-        if (pEffect == &ms_effects[i])
-            return i;
+        const C2dEffect *p = &ms_effects[i];
+        if (p == pEffect)
+        {
+            index = i;
+            break;
+        }
     }
 
-    return -1;
+    return index;
 }
 
 typedef struct

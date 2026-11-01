@@ -1464,11 +1464,10 @@ int16 CPad::GetHandBrake()
 
     if (CTouchInterface::IsTouched(CTouchInterface::WIDGET_HANDBRAKE, NULL, 1) == true)
     {
-        float fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(CVector(0.0f, 0.0f, 0.0f)),
+        float fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(0.0f, 0.0f, 0.0f),
                                          FindPlayerVehicle(-1, false)->GetMatrix().GetForward()) /
                               0.0055555557f;
-        if (ABS(fVehicleSpeed) < 0.42)
-            fVehicleSpeed = 0.0f;
+        fVehicleSpeed = (ABS(fVehicleSpeed) < 0.42) ? 0.0f : fVehicleSpeed;
 
         bool bIsFrontWheelDrive =
             (FindPlayerVehicle(-1, false)->hFlagsLocal & HF_HANDBRAKE_REARWHEELSTEER) &&
