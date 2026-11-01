@@ -1221,38 +1221,47 @@ CPedAttractor *CPedAttractorManager::RegisterPed(CPed *pPed, C2dEffect *pEffect,
         {
         case 0:
             pAttractor = new CPedAtmAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 1:
             pAttractor = new CPedSeatAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 2:
             pAttractor = new CPedStopAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 3:
             pAttractor = new CPedPizzaAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 4:
             pAttractor = new CPedShelterAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 5:
             pAttractor = new CPedTriggerScriptAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 6:
             pAttractor = new CPedLookAtAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 7:
             pAttractor = new CPedScriptedAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 8:
             pAttractor = new CPedParkAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         case 9:
             pAttractor = new CPedStepAttractor(pEffect, pEntity, iMoveState);
+            attractors.Add(pAttractor);
             break;
         default:
-            return NULL;
+            break;
         }
-        attractors.Add(pAttractor);
     }
 
     if (pAttractor)
