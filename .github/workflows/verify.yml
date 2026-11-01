@@ -46,10 +46,8 @@ jobs:
 
       - uses: actions/checkout@v4  # pull_request_target checks out the trusted base branch (main)
 
-      - uses: cachix/install-nix-action@v30
-        with:
-          install_options: --no-daemon
-          enable_kvm: false
+      - name: Set up rootless Nix
+        run: tools/setup-nix-portable.sh
 
       - name: Take the pull request's sources
         run: nix-shell nix/ci-shell.nix --run "tools/ci-pr-files.sh $HEAD_SHA"
@@ -165,10 +163,8 @@ jobs:
 
       - uses: actions/checkout@v4  # the default branch: main's .clang-format and tools/format.sh
 
-      - uses: cachix/install-nix-action@v30
-        with:
-          install_options: --no-daemon
-          enable_kvm: false
+      - name: Set up rootless Nix
+        run: tools/setup-nix-portable.sh
 
       - name: Take the pull request's sources
         run: nix-shell nix/format-shell.nix --run "tools/ci-pr-files.sh $HEAD_SHA"
