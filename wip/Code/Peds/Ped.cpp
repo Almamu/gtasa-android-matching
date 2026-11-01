@@ -1,11 +1,12 @@
 // Draft of Code/Peds/Ped.cpp (chunk #154): every function of the unit is drafted, in the original's function order
 // (definitions follow the original's DWARF lines, and the order the functions are first referenced in matches its
 // .text order). Not matching yet (`// NONMATCHING` comments above the new ones say what's left):
-// - Size differs: ProcessEntityCollision (~0.93, 12 bytes short): block-placement ties in the blocked-position loop
-//   (the original rotates it with the train block on top) and the GetIsStuck test's successor order; nudging the
-//   bInfiniteMass branch and one blocked-flag branch by a 15:16 weight in the IR gives the original's size (0.993).
-// - Same size: PositionAnyPedOutOfCollision (~0.95: the 0 and 1 argument registers swapped, two spill stores in the
-//   other order; the original's first GetPosition().y load is the dead vecOldPosition copy's, 1379:17, ours 1381's).
+// - Size differs: ProcessEntityCollision (~0.93, 12 bytes short; its DWARF agrees with dwcmp --loclists): three
+//   block-placement ties that break the other way in the original (the GetIsStuck test's successor order, the blocked-
+//   position loop's rotation with the train block on top, the MIDSECTION block); a 12:20 weight on the stuck test,
+//   the bInfiniteMass test and the MIDSECTION test in the IR gives the original's size (0.998).
+// - Same size: PositionAnyPedOutOfCollision (~0.95, its DWARF agrees: the 0 and 1 argument registers swapped, two
+//   spill stores in the other order).
 // - GetWeaponSkill, GiveDelayedWeapon and ClearWeapons differ only in branches to other functions of this unit
 //   (offsets that follow ProcessEntityCollision's size).
 #include "Ped.h"
@@ -772,6 +773,7 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
 // component); the non-car test (1403) and the car test (1413) are at five tabs with their bodies at six, under
 // `if(pCar == NULL)`/`else`; the tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Left: the
 // constant 0 and 1 arguments get sb/fp the other way round, and the undefined x/y spill stores come in the other order.
+// Line 1381 reads vecOldPosition.y: no GetPosition is inlined at 1381 in the DWARF and the load carries 1379:17.
 bool CPed::PositionAnyPedOutOfCollision()
 {
     CVector vecPosition, vecOldPosition, vecDiff;
@@ -785,7 +787,7 @@ bool CPed::PositionAnyPedOutOfCollision()
 
     vecOldPosition = GetPosition();
 
-    vecPosition.y = GetPosition().y - 3.5f;
+    vecPosition.y = vecOldPosition.y - 3.5f;
     vecPosition.z = GetPosition().z;
 
     for (int y = 0; y < nSteps; y++)
@@ -1916,9 +1918,13 @@ void CPed::ProcessControl()
 // through GetNormal(). Left: block placement. In the blocked-position loop, the train test's block takes the latch as
 // its layout successor in the original (ours: a "CFG conflict" with the bInfiniteMass branch's edge to the latch, at
 // exactly a quarter of its own edge's frequency), so the original's loop is rotated with the train block on top; the
-// GetIsStuck test keeps its chain as first successor in the original (ours: InstCombine's `ne` -> `eq` swap). A 15:16
-// weight on the bInfiniteMass branch and on one blocked-flag branch in the IR gives 3944 bytes (0.993); no source
-// change tried so far moves them (the columns match the draft's terms throughout).
+// GetIsStuck test keeps its chain as first successor in the original (ours: InstCombine's `ne` -> `eq` swap, and the
+// frequency check against the bInfiniteMass edge is an exact tie), and the original tail-duplicates the flag stores'
+// `movs r5, #0x2c` with the MIDSECTION block in line. 12:20 weights in the IR on the stuck test, the bInfiniteMass
+// test (or the train test) and the MIDSECTION test give 3944 bytes (0.998; left: r6 around 3865/3905). Single
+// nudges upstream (`z > fOldZPos + 0.1f`, IsPlayer) also flip the MIDSECTION tie, through the loop's integer block
+// frequencies: the cause may be anywhere before the loop. PLAYER_LIGHTING_CHANGE_RATE is a `static float` (DWARF:
+// type float, no location, at function scope), mag2d starts at const 0, GetNormal() is inlined at 3985.
 int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 {
     float aLegLineRatios[2] = {1.0f, 1.0f};
@@ -2031,7 +2037,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
 
                 if (IsPlayer())
                 {
-                    const float PLAYER_LIGHTING_CHANGE_RATE = 0.1f;
+                    static float PLAYER_LIGHTING_CHANGE_RATE = 0.1f;
                     float fChangeRate = PLAYER_LIGHTING_CHANGE_RATE * CTimer::GetTimeStep();
                     m_lightingFromCollision =
                         (1.0f - fChangeRate) * m_lightingFromCollision +
@@ -2232,7 +2238,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
         else if (pEntity->GetIsTypeVehicle() && ((CVehicle *)pEntity)->GetVehicleType() == VEHICLE_TYPE_TRAIN &&
                  ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)
         {
-            if (aColPoints[i].m_vecNormal.z < 0.0f)
+            if (aColPoints[i].GetNormal().z < 0.0f)
             {
                 aColPoints[i].m_vecNormal.z = 0.0f;
                 aColPoints[i].GetNormal().Normalise();
@@ -2248,7 +2254,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
         for (int32 i = 0; i < nNoOfCollisions; i++)
         {
             CVector vecNormal = aColPoints[i].m_vecNormal;
-            float mag2d;
+            float mag2d = 0.0f;
             if (vecNormal.z < -0.99f && aColPoints[i].GetPieceTypeA() == PED_COL_SPHERE_HEAD && IsPlayer())
             {
                 mag2d = CMaths::Sqrt(m_vecMoveSpeed.x * m_vecMoveSpeed.x + m_vecMoveSpeed.y * m_vecMoveSpeed.y);
