@@ -1,7 +1,15 @@
 // Work in progress: 3 of 4 functions match. Left:
-// - DecodeDXTColorBlock (inline, emitted weak): 938 bytes against 874. Ours precomputes the dxtBlock + 4..7 and
+// - DecodeDXTColorBlock (inline, emitted weak): 932 bytes against 874. Ours precomputes the dxtBlock + 4..7 and
 //   pixels + pitch * k addresses before the 3/4-colour split and keeps them on the stack (frame 0x24 against 0x18);
-//   the original recomputes them in the shared OR section. Writing the OR section's rows as (pixels + pitch * k)[x]
+//   the original recomputes them in the shared OR section. That is GVN's scalar PRE: the OR section's GEPs are
+//   available in the 3-colour block (the alpha stores use the same ones) and missing in the 4-colour one, so GVN
+//   inserts them there and joins them with phis, which CodeGenPrepare can't sink into addressing modes. With
+//   `-mllvm -enable-pre=false` (a diagnostic only) ours is 872 bytes, first difference at +0x2de. PRE gives up when
+//   the value is missing in more than one predecessor of the OR section (or available in none), so the original's
+//   CFG or GEPs differ there; unconfirmed how. The colour mixes now read colorTable[0]/[1] through masks,
+//   `(colorTable[0] & 0x0000FF00) >> 8` with `1 *` coefficients: the original's mixes reuse the channel ands of the
+//   colorTable computation (r8-r11), and lines 112-113's columns fit (c0's `>>` at 39, the `+` at 46, c1's `>>` at
+//   81); the colour section is now the original's but for registers. Writing the OR section's rows as (pixels + pitch * k)[x]
 //   took it from 1066 to 940 (938 with the colour indices written mask-then-shift); other address forms (both
 //   sections, x first, shifts, (dxtBlock + 4)[i], pixels[pitch * k + x] (1058)) didn't help, nor if/else stores for
 //   the alpha section. The colours as `dxtBlock[1] * 256 + dxtBlock[0]` (columns 20, 38, 40 on lines 86, 87), the
@@ -72,18 +80,21 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
 
     if (!doColorCompare || colorTable[0] > colorTable[1])
     {
-        colorTable[2] = ((2 * ((color1 >> 8) & 0xF8) + ((color2 >> 8) & 0xF8)) / 3) |
-                        (((2 * ((color1 >> 3) & 0xFC) + ((color2 >> 3) & 0xFC)) / 3) << 8) |
-                        (((2 * ((color1 << 3) & 0xF8) + ((color2 << 3) & 0xF8)) / 3) << 16);
-        colorTable[3] = ((((color1 >> 8) & 0xF8) + 2 * ((color2 >> 8) & 0xF8)) / 3) |
-                        (((((color1 >> 3) & 0xFC) + 2 * ((color2 >> 3) & 0xFC)) / 3) << 8) |
-                        (((((color1 << 3) & 0xF8) + 2 * ((color2 << 3) & 0xF8)) / 3) << 16);
+        colorTable[2] =
+            (((2 * (colorTable[0] & 0x000000FF) + 1 * (colorTable[1] & 0x000000FF)) / 3) << 0) |
+            (((2 * ((colorTable[0] & 0x0000FF00) >> 8) + 1 * ((colorTable[1] & 0x0000FF00) >> 8)) / 3) << 8) |
+            (((2 * ((colorTable[0] & 0x00FF0000) >> 16) + 1 * ((colorTable[1] & 0x00FF0000) >> 16)) / 3) << 16);
+        colorTable[3] =
+            (((1 * (colorTable[0] & 0x000000FF) + 2 * (colorTable[1] & 0x000000FF)) / 3) << 0) |
+            (((1 * ((colorTable[0] & 0x0000FF00) >> 8) + 2 * ((colorTable[1] & 0x0000FF00) >> 8)) / 3) << 8) |
+            (((1 * ((colorTable[0] & 0x00FF0000) >> 16) + 2 * ((colorTable[1] & 0x00FF0000) >> 16)) / 3) << 16);
     }
     else
     {
-        colorTable[2] = colorTable[3] = ((((color1 >> 8) & 0xF8) + ((color2 >> 8) & 0xF8)) / 2) |
-                                        (((((color1 >> 3) & 0xFC) + ((color2 >> 3) & 0xFC)) / 2) << 8) |
-                                        (((((color1 << 3) & 0xF8) + ((color2 << 3) & 0xF8)) / 2) << 16);
+        colorTable[2] = colorTable[3] =
+            (((1 * (colorTable[0] & 0x000000FF) + 1 * (colorTable[1] & 0x000000FF)) / 2) << 0) |
+            (((1 * ((colorTable[0] & 0x0000FF00) >> 8) + 1 * ((colorTable[1] & 0x0000FF00) >> 8)) / 2) << 8) |
+            (((1 * ((colorTable[0] & 0x00FF0000) >> 16) + 1 * ((colorTable[1] & 0x00FF0000) >> 16)) / 2) << 16);
 
         {
             const int fullAlpha = 0xFF000000;
