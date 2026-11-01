@@ -4,9 +4,12 @@
 //   folded function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...
 //   MaxPlayerToCameraDist, whose values aren't recoverable; what's left is block layout: the original places the
 //   jump-cut/transition code and the function's tail before the FOLLOWPED arm and the car zoom input after the ped
-//   garage code, ours the other way round, which also puts a literal pool mid-function), Process_FollowPed_SA (8384 vs 8304, ~80%), Process_FollowCar_SA (same size,
-//   idiff 0.90: register allocation from line 4336 on, its Beta load scheduled earlier), Process_AimWeapon (same
-//   size, idiff 0.993: only the fight-aim angles' registers swapped), CCam::Process (3744 vs 3804, idiff 0.951: the
+//   garage code, ours the other way round, which also puts a literal pool mid-function; the block-placement trace shows the first
+//   split at the `&& pTargetEntity->GetIsTypePed()` test of the jump-cut mode list (line 10521/10527): a 50/50
+//   branch whose tie goes to its first successor, the true block, where the original falls through to the else-if
+//   chain; inverting that branch in the IR gives 13376 bytes, idiff 0.671; the source shape that does it isn't
+//   found), Process_FollowPed_SA (8384 vs 8304, ~80%), Process_FollowCar_SA (same size,
+//   idiff 0.90: register allocation from line 4336 on, its Beta load scheduled earlier), CCam::Process (3744 vs 3804, idiff 0.951: the
 //   look-left/right chain keeps bLookLeft where the original keeps its negation, and the blocks' layout, which also
 //   makes the Mode switch's table tbb instead of tbh).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
@@ -85,6 +88,10 @@
 #include "../Task/TaskPlayer.h"
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskTypes.h"
+
+// Process_AimWeapon's lines 1961-1962 put every operation of `x * PI / 180.0f` at the expression's first column: a macro
+// (its name is unconfirmed; PedIK.cpp's has the same body)
+#define DEGTORAD(x) ((x) * PI / 180.0f)
 
 // defined further down (Camera.cpp:16228-16229), used earlier
 extern uint8 gCurCamColVars;
@@ -1301,11 +1308,8 @@ static TweakFloat AIMWEAPON_EXTRA_MELEE_FIGHTING_BETA = 70.0f;
 
 static TweakFloat AIMWEAPON_EXTRA_MELEE_ANGLE_RATE = 0.96f;
 
-// NONMATCHING: same size, idiff 0.993: only the fight-aim angles' registers are swapped (fDesFightAimAngleAlpha and
-// FIGHT_AIM_ANGLE_ALPHA in s16, the beta ones in s18; the original has them the other way round) although every
-// instruction lines up; swapping the IR's phis of the two (or of the statics' merged values) changes nothing, so it
-// comes from the allocator's order. Line 2255 is its own `if` with an empty body (its test re-reads m_pMyVehicle and
-// line 2259's columns repeat bInVehicle: `else if (bInVehicle && m_pMyVehicle && ...->pDriver == pPed)`).
+// Line 2255 is its own `if` with an empty body (its test re-reads m_pMyVehicle and line 2259's columns repeat
+// bInVehicle: `else if (bInVehicle && m_pMyVehicle && ...->pDriver == pPed)`).
 void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                              float SpeedVarDesired)
 {
@@ -1424,8 +1428,14 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
             FIGHT_AIM_TOWARD_TARGET = fRate * FIGHT_AIM_TOWARD_TARGET + (1.0f - fRate) * fDesFightAimTowardTarget;
         }
 
-        fAimAngleBeta = FIGHT_AIM_ANGLE_BETA * PI / 180.0f;
-        fAimAngleAlpha = FIGHT_AIM_ANGLE_ALPHA * PI / 180.0f;
+        // the statics are read into the locals first, alpha first (the DWARF has fAimAngleBeta in the static's register
+        // from the merge block's start, and alpha's load must come first for GVN to insert its reload on the
+        // ResetStatics-false, transition path first: that sets the merged values' register order), then converted
+        fAimAngleAlpha = FIGHT_AIM_ANGLE_ALPHA;
+        fAimAngleBeta = FIGHT_AIM_ANGLE_BETA;
+
+        fAimAngleBeta = DEGTORAD(fAimAngleBeta);
+        fAimAngleAlpha = DEGTORAD(fAimAngleAlpha);
     }
     else
     {
