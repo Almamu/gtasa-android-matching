@@ -36,7 +36,8 @@
   unit, so it's defined at the top (its `.data` before the vtable's `.data.rel.ro`).
 - Planes' yaw: `lerp-operand-order-decides-what-simplifycfg-hoists.md`.
 - `DoPlaneGenerationAndRemoval`'s extra tail merge happens in MachineBlockPlacement's post-placement tail merge (the
-  final layout already equals the original's); restructuring the LaRiots/weather tests as sibling ifs (columns 11 on
+  final layout already equals the original's) (**corrected** 2026-11-01: it was the first Control Flow Optimizer run,
+  fixed by inverting case 1's `HasModelLoaded` test; see `2026-11-01-0109-planes-closes-189.md`); restructuring the LaRiots/weather tests as sibling ifs (columns 11 on
   lines 2057/2067) and the case-0 condition as an `&&` chain didn't change it.
 
 **Next:** Planes: `DoPlaneGenerationAndRemoval` (find why the first placement differs: `-debug-only=block-placement`
