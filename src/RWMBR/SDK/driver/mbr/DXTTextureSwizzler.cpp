@@ -1,20 +1,3 @@
-// Work in progress: the whole unit is drafted; 13 of 15 functions match. Left:
-// - dxtSwizzler_CreateUncompressedTexture16: 1260 bytes against 1216, frame 0x64 against 0x6c. Register
-//   allocation: the original keeps the newFormat reference in r10 and spills width * 2 (sp+0xc) and pitch (sp+0x50,
-//   in both branches of the `(width | height) & 3` test), ours keeps pitch in fp. Both Max calls are inlined at line
-//   551 (the malloc's), none on the pitch line; writing them in one malloc expression, in any order, changes nothing.
-//   Also: the original's DXT1 loop calls the decoder once before the loop with the newFormat value just stored and
-//   reloads it at the bottom (GVN load PRE across the back edge), ours reloads it each iteration and rematerialises
-//   the newFormat reference (the original keeps it in r10); the newData malloc is `width * height * sizeof(u2)` by
-//   its columns (537:35, 537:44; reassociation gives width * 2 first), and `width % 4 != 0 || height % 4 != 0` fits
-//   line 546's `||` at column 21: neither changes 16's or 32's code.
-// - wrapped_glCompressedTexImage2D(RQTexture *&, ...) is the original's size: it allocates internalformat and height
-//   the other way round, and the UNC format choice (a switch: line 984's row is at the statement's column) is
-//   (internalformat | 1) == DXT5 with a select in ours, two compares and branches in the original; the cases split,
-//   reordered, or with the DXT1 formats listed give the same code (a `goto` from the UNC default to the outer default
-//   gives a branch instead of the select, but `(internalformat >> 1) == 0x41f9`, not two compares). (The GLenum
-//   overload matches: its RGBA call is the if's then-branch, line 1086, so the test is newFormat !=
-//   GL_UNSIGNED_SHORT_5_6_5.)
 // Matched shapes worth knowing: the Or/AssignBlockToPixels templates index the colour table mask-then-shift
 // (`(b & 0x0C) >> 2`); the u16 decoder tests `!doColorCompare || colorTable[0] >= colorTable[1]` in that order.
 // From16To32's green is three terms, `(src & 0x0700) >> 3 | (src & 0x00E0) >> 3 | (src & 0x0700) >> 9` (the columns
@@ -22,8 +5,16 @@
 // so it is never materialised and the compare recomputes it. DecodeDXTColorBlock8888's colorTable[3] puts the doubled
 // colorTable[1] term first (line 299's column 9 is `2 * c1`'s, line 295's `2 * c0`'s). The DXT3 alpha multiplier is
 // 0x11000000 (its DW_AT_const_value), with no `<< 24`: a multiply the DAG expands to an add, not an or.
-// The DXT-to-ATC index table (lut) comes out 4-aligned in .rodata.cst16 here too, with every function drafted; the
-// original's is 8-aligned (see wip/RWMBR/SDK/rq/es2/RQES2ATCConversion.cpp). Unconfirmed where the 8 comes from.
+// CreateUncompressedTexture16 returns NULL for an unknown format (the original's out-of-range switch branch goes
+// straight to the return with 0), and its 4-bit DXT5 alphas are one division each, `(6 * a0 + 1 * a1) / (7 * 16)`:
+// the division's instructions sit at the `/` of `/ 7` (column 62), where `/ 7 / 16` puts them at the second `/`, and
+// `/ 7 >> 4` divides by 7 with the add fixup and shifts after (44 bytes longer). The constant's spelling (112, 7 * 16,
+// 7 << 4) isn't visible. Both texture creators test `width % 4 != 0 || height % 4 != 0` (the `||` at column 21 of
+// lines 546/685 and 717/908) and allocate `width * height * sizeof(T)` (537:35, 537:44).
+// The RQTexture overload's format starts at TF_RGB_565 (its location list is const 2 from the block's start) and the
+// UNC switch lists DXT5 then DXT3 as separate cases with no default: two case blocks SimplifyCFG can't fold into the
+// switch (the switch block already reaches the join with 2), so they stay two compares, DXT3's first, tail-merged and
+// if-converted into the original's `cmp`/`cmpne`; one shared case block becomes a range test and a select.
 #include <stdlib.h>
 #include <string.h>
 
@@ -111,7 +102,7 @@ inline ValueIn Max(ValueIn x, ValueIn y)
     return x < y ? y : x;
 }
 
-inline void dxtSwizzler_GetNativeFormat()
+void dxtSwizzler_GetNativeFormat()
 {
     if (RQHasCap(RQC_DXT))
     {
@@ -288,7 +279,7 @@ inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels, 
 // DXT's 2-bit colour indices to ATC's (DXT orders the colours 0, 1, 2/3 and 1/3; ATC 0, 1/3, 2/3, 1)
 inline u4 dxtSwizzler_DXTbitstoATCbits(u4 bits)
 {
-    const u4 lut[4] = {0, 3, 1, 2};
+    u4 lut[4] = {0, 3, 1, 2};
 
     u4 a = lut[bits & 3];
     u4 b = lut[(bits >> 2) & 3];
@@ -358,7 +349,7 @@ void dxtSwizzler_InlineSwizzleATC(GLenum format, GLuint width, GLuint height, co
 
 inline u4 dxtSwizzler_DXTbitstoPVRbits(u4 bits)
 {
-    const u4 lut[4] = {0, 3, 1, 2};
+    u4 lut[4] = {0, 3, 1, 2};
 
     u4 a = lut[bits & 3];
     u4 b = lut[(bits >> 2) & 3];
@@ -419,7 +410,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
                                             GLenum &newFormat)
 {
     const u1 *curBlock = (const u1 *)data;
-    u2 *newData = (u2 *)malloc(width * sizeof(u2) * height);
+    u2 *newData = (u2 *)malloc(width * height * sizeof(u2));
 
     u4 pitch, pitch2, pitch3;
 
@@ -428,7 +419,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
 
     u4 numBlocks = ((width + 3) / 4) * ((height + 3) / 4);
 
-    if ((width | height) & 3)
+    if (width % 4 != 0 || height % 4 != 0)
     {
         pitch = Max<unsigned int>(width, 4);
         startPixel = (u2 *)malloc(Max<unsigned int>(height, 4) * pitch * sizeof(u2));
@@ -458,19 +449,19 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
             alphaTable[1] = curBlock[1];
             if (alphaTable[0] > alphaTable[1])
             {
-                alphaTable[2] = ((6 * alphaTable[0] + 1 * alphaTable[1]) / 7) >> 4;
-                alphaTable[3] = ((5 * alphaTable[0] + 2 * alphaTable[1]) / 7) >> 4;
-                alphaTable[4] = ((4 * alphaTable[0] + 3 * alphaTable[1]) / 7) >> 4;
-                alphaTable[5] = ((3 * alphaTable[0] + 4 * alphaTable[1]) / 7) >> 4;
-                alphaTable[6] = ((2 * alphaTable[0] + 5 * alphaTable[1]) / 7) >> 4;
-                alphaTable[7] = ((1 * alphaTable[0] + 6 * alphaTable[1]) / 7) >> 4;
+                alphaTable[2] = (6 * alphaTable[0] + 1 * alphaTable[1]) / (7 * 16);
+                alphaTable[3] = (5 * alphaTable[0] + 2 * alphaTable[1]) / (7 * 16);
+                alphaTable[4] = (4 * alphaTable[0] + 3 * alphaTable[1]) / (7 * 16);
+                alphaTable[5] = (3 * alphaTable[0] + 4 * alphaTable[1]) / (7 * 16);
+                alphaTable[6] = (2 * alphaTable[0] + 5 * alphaTable[1]) / (7 * 16);
+                alphaTable[7] = (1 * alphaTable[0] + 6 * alphaTable[1]) / (7 * 16);
             }
             else
             {
-                alphaTable[2] = ((4 * alphaTable[0] + 1 * alphaTable[1]) / 5) >> 4;
-                alphaTable[3] = ((3 * alphaTable[0] + 2 * alphaTable[1]) / 5) >> 4;
-                alphaTable[4] = ((2 * alphaTable[0] + 3 * alphaTable[1]) / 5) >> 4;
-                alphaTable[5] = ((1 * alphaTable[0] + 4 * alphaTable[1]) / 5) >> 4;
+                alphaTable[2] = (4 * alphaTable[0] + 1 * alphaTable[1]) / (5 * 16);
+                alphaTable[3] = (3 * alphaTable[0] + 2 * alphaTable[1]) / (5 * 16);
+                alphaTable[4] = (2 * alphaTable[0] + 3 * alphaTable[1]) / (5 * 16);
+                alphaTable[5] = (1 * alphaTable[0] + 4 * alphaTable[1]) / (5 * 16);
                 alphaTable[6] = 0;
                 alphaTable[7] = 0xF;
             }
@@ -561,9 +552,12 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width, u
             }
         }
         break;
+
+    default:
+        return NULL;
     }
 
-    if ((width | height) & 3)
+    if (width % 4 != 0 || height % 4 != 0)
     {
         for (u4 y = 0; y < height; y++)
         {
@@ -583,7 +577,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width, u
                                             GLenum &newFormat)
 {
     const u1 *curBlock = (const u1 *)data;
-    u4 *newData = (u4 *)malloc(width * sizeof(u4) * height);
+    u4 *newData = (u4 *)malloc(width * height * sizeof(u4));
     newFormat = GL_UNSIGNED_BYTE;
 
     u4 pitch, pitch2, pitch3;
@@ -593,7 +587,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width, u
 
     u4 numBlocks = ((width + 3) / 4) * ((height + 3) / 4);
 
-    if ((width | height) & 3)
+    if (width % 4 != 0 || height % 4 != 0)
     {
         pitch = Max<unsigned int>(width, 4);
         startPixel = (u4 *)malloc(Max<unsigned int>(height, 4) * pitch * sizeof(u4));
@@ -729,7 +723,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width, u
         return NULL;
     }
 
-    if ((width | height) & 3)
+    if (width % 4 != 0 || height % 4 != 0)
     {
         for (u4 y = 0; y < height; y++)
         {
@@ -755,7 +749,7 @@ void wrapped_glCompressedTexImage2D(RQTexture *&target, GLint level, GLenum inte
 
     if (target == NULL)
     {
-        RQTextureFormat format;
+        RQTextureFormat format = TF_RGB_565;
 
         switch (NativeFormat)
         {
@@ -810,12 +804,11 @@ void wrapped_glCompressedTexImage2D(RQTexture *&target, GLint level, GLenum inte
         case STF_UNC:
             switch (internalformat)
             {
-            case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
             case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
                 format = TF_RGBA_4444;
                 break;
-            default:
-                format = TF_RGB_565;
+            case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
+                format = TF_RGBA_4444;
                 break;
             }
             break;

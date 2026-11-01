@@ -1,22 +1,3 @@
-// Waiting in wip/: 15 of 17 functions match (with the static initializer, Init, UpdateWeatherRegion,
-// SetWeatherToAppropriateTypeNow, UpdateInTunnelness, ForecastWeather, AddSandStormParticles, RenderRainStreaks and
-// the small ones). Left:
-// - Update (4776 bytes against 4784, idiff ratio 0.999; its locals and inlined calls agree with the DWARF's,
-//   tools/dwcmp.py): rebuilt from the DWARF, every block but one matches, the cold paths included. Left: the
-//   heat haze fade-in's clamp. In the original the fade-in and fade-out blocks each keep their own
-//   `HeatHazeFXControl = fHeatHaze` store (only its last `ldr; vstr` is tail-merged); ours has the first
-//   SimplifyCFG sink both stores into one block (SinkThenElseCodeToEnd: the join has one conditional predecessor,
-//   the `else if`'s false edge), so the fade-in branches into the fade-out's `str r1, [r0]` and is 8 bytes short.
-//   Tried: a separate `if` for the fade-out (no sinking, but the fade-in path isn't threaded past it: 4788 bytes),
-//   `else { if (...) }`, `== true` tests, a local assignment after either store (only delays the sinking to the
-//   second SimplifyCFG). The original's join must have had a second conditional or a store-less predecessor; the
-//   line table puts the fade-out test (`hCurrent >= hEnd`, the compare at 648:7) at the start of a depth-2 `if`.
-// - AddRain (same size, 453 of 463 instructions): the original converts Splash_Num (Rain * 2) in the block before
-//   the outer loop's guard, where ours has InstCombine sink the fptosi into the loop preheader (its one use, the
-//   hoisted Splash_Num + 15, is there). Moving the fptosi back by IR surgery matches the whole function, so only
-//   that is left; the DWARF has no location for Splash_Num (ours has one), so the original's value may not have
-//   been the fptosi's at all. Tried the declaration order, Rain + Rain, non-const, and the j loop's bound written
-//   five ways. The pPrevRain branches' store orders are taken from the tail the original shares.
 #include "weather.h"
 #include "specialfx.h"
 #include "zonecull.h"
@@ -386,6 +367,11 @@ void CWeather::Update()
                 fHeatHaze = 1.0f;
 
             HeatHazeFXControl = fHeatHaze;
+            // FAKEMATCH: an `llvm.assume` that leaves no code, only there so that this arm's tail differs from the
+            // fade-out's and SimplifyCFG's SinkThenElseCodeToEnd doesn't merge their `HeatHazeFXControl = fHeatHaze`
+            // stores (the original keeps one per arm). Nothing in the DWARF or the line table supports it (cleanup
+            // issue #1087); true here, as bFadeIn implies hCurrent < hEnd.
+            __builtin_assume(hCurrent < hEnd);
         }
         else if (hCurrent >= hEnd || bFadeOut)
         {
@@ -512,6 +498,10 @@ void CWeather::Update()
             FindPlayerPed(-1);
     }
 
+    // The original calls the (empty) AddHeatHaze somewhere between AddRain (line 853) and UpdateInTunnelness (876):
+    // the call leaves no code, but it creates AddHeatHaze's function there, which is where the original emits it.
+    AddHeatHaze();
+
     UpdateInTunnelness();
 
     m_WeatherAudioEntity.Service();
@@ -543,7 +533,7 @@ void CWeather::ForceWeather(Int16 Type)
 void CWeather::ForceWeatherNow(Int16 Type)
 {
     ForcedWeatherType = Type;
-    OldWeatherType = NewWeatherType = Type;
+    NewWeatherType = OldWeatherType = Type;
 }
 
 void CWeather::SetWeatherToAppropriateTypeNow()
@@ -556,7 +546,7 @@ void CWeather::SetWeatherToAppropriateTypeNow()
     pWeatherList = FindWeatherTypesList();
 
     ForcedWeatherType = -1;
-    OldWeatherType = NewWeatherType = pWeatherList[0];
+    NewWeatherType = OldWeatherType = pWeatherList[0];
 }
 
 void CWeather::ReleaseWeather()

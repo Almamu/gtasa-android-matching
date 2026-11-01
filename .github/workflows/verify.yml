@@ -1,38 +1,34 @@
 # Check a pull request's decompiled units against the original and report the result on it as the "verify / match"
-# commit status, and its sources' format as "verify / format" (docs/workflow.md#ci). It starts when pr.yml finishes and runs main's copy of this workflow, the
-# Makefile and the tools; from the pull request it takes only src/, wip/ and config/nonmatching.csv, as data
-# (tools/ci-pr-files.sh). Nothing from the pull request runs here, and the order keeps its files away from what's
-# worth protecting:
+# commit status, and its sources' format as "verify / format" (docs/workflow.md#ci). pull_request_target uses the
+# base branch's workflow, so this trusted copy runs on the self-hosted runner. It takes only src/, wip/ and
+# config/nonmatching.csv from the pull request, as data (tools/ci-pr-files.sh). Nothing from the pull request's
+# workflow or scripts runs here, and the order keeps its files away from what's worth protecting:
 #
 #   1. main's Makefile compiles the pull request's src/ while the runner has no original and no secrets, and the
 #      checkout's token is gone (the compiler only reads the sources)
 #   2. only then are the original's libraries fetched, and main's Makefile links the compiled objects with its pieces
 #      and compares (nothing is compiled any more)
 #
-# workflow_run only uses the copy of this file on the default branch: changes to it take effect once merged.
+# pull_request_target only uses the copy of this file on the base branch: changes to it take effect once merged.
 name: verify
 
 on:
-  workflow_run:
-    workflows: [pr]
-    types: [completed]
+  pull_request_target:
 
 permissions: {}
 
 concurrency:
-  group: verify-${{ github.event.workflow_run.head_sha }}
+  group: verify-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
 env:
   NIX_BUILD_SHELL: bash  # else nix-shell fetches a whole nixpkgs channel for bashInteractive
-  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
   match:
-    # a cancelled trigger was superseded by a newer push, which gets its own run
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     permissions:
       contents: read
@@ -43,10 +39,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=pending -f context="verify / match" \
-            -f description="compiling and comparing" -f target_url="$RUN_URL"
+          curl -fsSL -X POST "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -d "{\"state\":\"pending\",\"context\":\"verify / match\",\"description\":\"compiling and comparing\",\"target_url\":\"$RUN_URL\"}"
 
-      - uses: actions/checkout@v4  # the default branch: main's Makefile and tools
+      - uses: actions/checkout@v4  # pull_request_target checks out the trusted base branch (main)
 
       - name: Take the pull request's sources
         run: tools/ci-pr-files.sh "$HEAD_SHA"
@@ -55,7 +53,8 @@ jobs:
       - name: Drop the checkout's credentials
         run: git config --local --unset-all http.https://github.com/.extraheader || true
 
-      - uses: cachix/install-nix-action@v30
+      - name: Check the runner's Nix installation
+        run: nix-shell --version
 
       # before the original and the secrets are anywhere on the runner. The compiler and the third-party sources are
       # main's, committed under thirdparty/ (the pull request's thirdparty/ isn't taken). The header dependency files
@@ -88,18 +87,49 @@ jobs:
       - name: Check the wip drafts
         env:
           GH_TOKEN: ${{ github.token }}
+        id: wip-baseline
         run: |
-          run=$(gh run list -R "${{ github.repository }}" --workflow build.yml --branch main --status success -L 1 \
-            --json databaseId -q '.[0].databaseId')
-          if [ -z "$run" ] || ! gh run download "$run" -R "${{ github.repository }}" -n wip_matching -D ../base; then
-            echo "::warning::no baseline from main's build: the wip drafts weren't checked"; exit 0
+          run=$(curl -fsSL "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            | nix-shell nix/ci-shell.nix --run "python3 -c 'import json,sys; runs=json.load(sys.stdin)[\"workflow_runs\"]; print(runs[0][\"id\"] if runs else \"\")'")
+          echo "run_id=$run" >> "$GITHUB_OUTPUT"
+          if [ -z "$run" ]; then echo "::warning::no baseline from main's build: the wip drafts weren't checked"; fi
+
+      - name: Find the drafts' baseline artifact
+        if: steps.wip-baseline.outputs.run_id != ''
+        id: wip-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifacts=$(curl -fsSL "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/${{ steps.wip-baseline.outputs.run_id }}/artifacts?name=wip_matching" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            | nix-shell nix/ci-shell.nix --run "python3 -c 'import json,sys; items=json.load(sys.stdin)[\"artifacts\"]; print(items[0][\"id\"] if items else \"\")'")
+          echo "artifact_id=$artifacts" >> "$GITHUB_OUTPUT"
+          if [ -z "$artifacts" ]; then echo "::warning::no baseline artifact from main's build: the wip drafts weren't checked"; fi
+
+      - name: Download the drafts' baseline
+        if: steps.wip-artifact.outputs.artifact_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.wip-artifact.outputs.artifact_id }}
+          path: ../base
+          run-id: ${{ steps.wip-baseline.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the drafts against the baseline
+        if: steps.wip-artifact.outputs.artifact_id != ''
+        run: |
+          if [ ! -f ../base/build/wip-matching.csv ]; then
+            echo "::warning::no baseline artifact from main's build: the wip drafts weren't checked"; exit 0
           fi
-          python3 tools/wipcheck.py ../base/build/wip-matching.csv build/wip-matching.csv --base-tree ../base
+          nix-shell nix/ci-shell.nix --run 'python3 tools/wipcheck.py ../base/build/wip-matching.csv build/wip-matching.csv --base-tree ../base'
 
       - name: Summary
         if: always()
         continue-on-error: true
-        run: if [ -f build/report.json ]; then python3 tools/ci-summary.py >> "$GITHUB_STEP_SUMMARY"; fi
+        run: if [ -f build/report.json ]; then nix-shell nix/ci-shell.nix --run 'python3 tools/ci-summary.py' >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Report the result
         if: ${{ !cancelled() }}  # a cancelled run was superseded; the newer one owns the status
@@ -109,13 +139,14 @@ jobs:
         run: |
           if [ "$RESULT" = success ]; then state=success desc="byte-identical to the original"
           else state=failure desc="doesn't build or doesn't match; see the run"; fi
-          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=$state -f context="verify / match" \
-            -f description="$desc" -f target_url="$RUN_URL"
+          printf '{"state":"%s","context":"verify / match","description":"%s","target_url":"%s"}' "$state" "$desc" "$RUN_URL" \
+            | curl -fsSL -X POST "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" -H "Content-Type: application/json" --data-binary @-
 
   format:
     # main's .clang-format and tools/format.sh on the pull request's src/ and wip/; clang-format only reads them
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -125,8 +156,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=pending -f context="verify / format" \
-            -f description="checking the format" -f target_url="$RUN_URL"
+          curl -fsSL -X POST "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -d "{\"state\":\"pending\",\"context\":\"verify / format\",\"description\":\"checking the format\",\"target_url\":\"$RUN_URL\"}"
 
       - uses: actions/checkout@v4  # the default branch: main's .clang-format and tools/format.sh
 
@@ -136,7 +169,8 @@ jobs:
       - name: Drop the checkout's credentials
         run: git config --local --unset-all http.https://github.com/.extraheader || true
 
-      - uses: cachix/install-nix-action@v30
+      - name: Check the runner's Nix installation
+        run: nix-shell --version
 
       - name: Check the format
         run: |
@@ -155,5 +189,7 @@ jobs:
         run: |
           if [ "$RESULT" = success ]; then state=success desc="formatted"
           else state=failure desc="files aren't formatted: run tools/format.sh; see the run"; fi
-          gh api "repos/${{ github.repository }}/statuses/$HEAD_SHA" -f state=$state -f context="verify / format" \
-            -f description="$desc" -f target_url="$RUN_URL"
+          printf '{"state":"%s","context":"verify / format","description":"%s","target_url":"%s"}' "$state" "$desc" "$RUN_URL" \
+            | curl -fsSL -X POST "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" -H "Content-Type: application/json" --data-binary @-

@@ -21,12 +21,13 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - uses: cachix/install-nix-action@v30
+      - name: Check the runner's Nix installation
+        run: nix-shell --version
 
       - name: Fetch the original's libraries
         env:
@@ -47,7 +48,7 @@ jobs:
       - name: Summary
         if: always()
         continue-on-error: true  # cosmetic: never block the report upload
-        run: if [ -f build/report.json ]; then python3 tools/ci-summary.py >> "$GITHUB_STEP_SUMMARY"; fi
+        run: if [ -f build/report.json ]; then nix-shell nix/ci-shell.nix --run 'python3 tools/ci-summary.py' >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Upload the progress report
         if: github.ref == 'refs/heads/main'
