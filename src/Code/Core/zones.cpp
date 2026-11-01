@@ -486,9 +486,9 @@ void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
             Int32 StrengthOfThisGang = ZoneInfoArray[I].aGangStrengths[Gang];
 
             TotalGangStrength += StrengthOfThisGang;
-            ResultR += gaGangColoursR[Gang] * StrengthOfThisGang;
-            ResultG += gaGangColoursG[Gang] * StrengthOfThisGang;
-            ResultB += gaGangColoursB[Gang] * StrengthOfThisGang;
+            ResultR += StrengthOfThisGang * gaGangColoursR[Gang];
+            ResultG += StrengthOfThisGang * gaGangColoursG[Gang];
+            ResultB += StrengthOfThisGang * gaGangColoursB[Gang];
         }
 
         if (TotalGangStrength != 0 && !bSwitchOff && CGangWars::CanPlayerStartAGangWarHere(&ZoneInfoArray[I]) == true)
@@ -496,12 +496,10 @@ void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
         else
             ZoneInfoArray[I].RadarMode = 0;
 
-        ZoneInfoArray[I].RadarAlpha = TotalGangStrength * 3 < 120 ? TotalGangStrength * 3 : 120;
-        if (TotalGangStrength != 0 && ZoneInfoArray[I].RadarAlpha < 55)
-            ZoneInfoArray[I].RadarAlpha = 55;
-
-        if (TotalGangStrength < 1)
-            TotalGangStrength = 1;
+        ZoneInfoArray[I].RadarAlpha = MIN(TotalGangStrength * 3, 120);
+        if (TotalGangStrength)
+            ZoneInfoArray[I].RadarAlpha = MAX(ZoneInfoArray[I].RadarAlpha, 55);
+        TotalGangStrength = MAX(TotalGangStrength, 1);
         ZoneInfoArray[I].RadarRed = ResultR / TotalGangStrength;
         ZoneInfoArray[I].RadarGreen = ResultG / TotalGangStrength;
         ZoneInfoArray[I].RadarBlue = ResultB / TotalGangStrength;
