@@ -1,14 +1,22 @@
-// Not matching yet: 27 of 28 functions match. What's left:
-// - RxLockedPipeUnlock: 1384 bytes against 1368. Its shape now follows the line table: the parameter checks' errors
-//   come after the body (lines 1995 and 1999, one level in), `pipeline->locked = FALSE; return pipeline;` (1988, two
-//   levels in) is shared by the numNodes == 0 and success paths, and the failures after the second
-//   ReallocAndFixupSuperBlock (1873) and the node termination loop (1957) jump to a LockPipelineExpandData call at the
-//   end of the function (inlined at line 2009, after the error blocks: a `goto`). That made it 4 bytes longer than the
-//   earlier nested shape (1380); the registers from the start still differ (numNodes in r8, nodes in lr in the
-//   original's PipelineCalcNumUniqueClusters loop; ours swap them). CalcNodesOutputsCompactedMemSize (inlined) has the
-//   DWARF's `i, size` locals (line 397) and a loop over the nodes (the original's distributed arithmetic).
-// Findings: RxLockedPipeAddFragment matched with its errors in an `else` after the body (`if (pipeline == NULL)`
-// NULLP, else UNLOCKEDPIPE: lines 2529 and 2533) and its clean-up as `while (n--)` (line 2511, columns 24/25).
+// RxLockedPipeUnlock is the same size as the original but not identical (config/nonmatching.csv): the operands of one
+// add in the block-size sums (line 1767) are swapped, and the nodeTerm call after a failed pipelineNodeInit (line 1920)
+// is if-converted in ours (a cbz/blx in the original). Its shape follows the line table's columns: the parameter
+// checks are one `pipeline && pipeline->locked` test (the body is two levels in, line 1707's numNodes test one), the
+// locals are declared inside the numNodes block (their DWARF block starts after that test), the errors come after
+// the body (1995 and 1999), and the failures after the second ReallocAndFixupSuperBlock (1873) and the termination
+// loop (1957) reach LockPipelineExpandData at the end of the function (inlined at 2009: a `goto`). error and doneNodes
+// are initialised where declared (both are const 0 from the block's start in the DWARF). doneNodes is computed after
+// the init loop from i (`pipeline->numNodes - 1 - i`): the original has no code for a doneNodes++ and reloads numNodes
+// for it, and a doneNodes++ in the loop makes LSR keep it as the IV (8 bytes longer). Unconfirmed: the original's
+// rows there are line 0, column 33, ours carry that statement's line. The nodeInit and nodeTerm tests are written
+// `NULL != ...` (columns 54 and 62; the other method-pointer tests are plain).
+// PipelineTallyInputs (inlined) walks a `nodes` pointer (its DWARF locals: nodes, i; `nodes->topSortData` at
+// column 20, `nodes++` at 823:14) and counts the outputs down in a do-while under `if (nodes->numOutputs != 0)`.
+// CalcNodesOutputsCompactedMemSize (inlined) has the DWARF's `i, size` locals (line 397) and a loop over the nodes
+// (the original's distributed arithmetic). CalcUnlockPersistentMemSize's DWARF also has a `node` local (line 420)
+// that ours lacks: a node-pointer loop changes nothing or makes it worse.
+// RxLockedPipeAddFragment matched with its errors in an `else` after the body (`if (pipeline == NULL)` NULLP, else
+// UNLOCKEDPIPE: lines 2529 and 2533) and its clean-up as `while (n--)` (line 2511, columns 24/25).
 // RxPipelineInsertDebugNode matched with the `before == NULL` and `after == NULL` cases first (lines 3032-3034,
 // 3052-3054), outputNum/afterNum/debugNum initialised where declared, PipelineNode2Index returning early, and the
 // cluster search's "found" value `numClustersToRequest + 1` (the original's `addeq r3, r11, #1` before the loop's
@@ -153,7 +161,7 @@ static RwBool LockPipelineExpandData(RxPipeline *dstPipe, RxPipeline *srcPipe)
 {
     RwInt32 i;
     RwUInt32 *outputs;
-    RxPipelineNodeTopSortData *topSortData;
+    RxPipelineNodeTopSortData *topSortArray;
 
     if (dstPipe != srcPipe)
     {
@@ -194,14 +202,14 @@ static RwBool LockPipelineExpandData(RxPipeline *dstPipe, RxPipeline *srcPipe)
         }
     }
 
-    topSortData = (RxPipelineNodeTopSortData *)&outputs[RXPIPELINEGLOBAL(maxNodesPerPipe) * RXNODEMAXOUTPUTS];
+    topSortArray = (RxPipelineNodeTopSortData *)&outputs[RXPIPELINEGLOBAL(maxNodesPerPipe) * RXNODEMAXOUTPUTS];
 
     for (i = 0; (RwUInt32)i < srcPipe->numNodes; i++)
     {
-        topSortData[i].numIns = 0;
-        topSortData[i].numInsVisited = 0;
-        topSortData[i].req = NULL;
-        dstPipe->nodes[i].topSortData = &topSortData[i];
+        topSortArray[i].numIns = 0;
+        topSortArray[i].numInsVisited = 0;
+        topSortArray[i].req = NULL;
+        dstPipe->nodes[i].topSortData = &topSortArray[i];
     }
 
     return TRUE;
@@ -446,35 +454,43 @@ static RwBool _NodeCreate(RxPipeline *pipeline, RxPipelineNode *node, RxNodeDefi
 
 static void PipelineTallyInputs(RxPipeline *pipeline)
 {
+    RxPipelineNode *nodes;
     RwUInt32 i;
-    RxPipelineNode *nodes = pipeline->nodes;
 
+    nodes = pipeline->nodes;
     for (i = 0; i < pipeline->numNodes; i++)
     {
-        if (pipeline->nodes[i].nodeDef != NULL)
+        if (nodes->nodeDef != NULL)
         {
-            pipeline->nodes[i].topSortData->numInsVisited = 0;
+            nodes->topSortData->numInsVisited = 0;
 
-            pipeline->nodes[i].topSortData->numIns = 0;
+            nodes->topSortData->numIns = 0;
         }
+        nodes++;
     }
 
+    nodes = pipeline->nodes;
     for (i = 0; i < pipeline->numNodes; i++)
     {
-        if (pipeline->nodes[i].nodeDef != NULL)
+        if (nodes->nodeDef != NULL)
         {
-            RwUInt32 j = pipeline->nodes[i].numOutputs;
-            RwUInt32 *outputs = pipeline->nodes[i].outputs;
-
-            while (j--)
+            if (nodes->numOutputs != 0)
             {
-                if (*outputs != (RwUInt32)-1)
+                int j;
+                RwUInt32 *outputs = nodes->outputs;
+
+                j = nodes->numOutputs;
+                do
                 {
-                    pipeline->nodes[*outputs].topSortData->numIns++;
-                }
-                outputs++;
+                    if (*outputs != (RwUInt32)-1)
+                    {
+                        pipeline->nodes[*outputs].topSortData->numIns++;
+                    }
+                    outputs++;
+                } while (--j);
             }
         }
+        nodes++;
     }
 }
 
@@ -766,9 +782,9 @@ void *RxPipelineNodeGetInitData(RxPipelineNode *node)
 
 RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 {
-    if (pipeline != NULL)
+    if (pipeline != NULL && pipeline->locked)
     {
-        if (pipeline->locked)
+        if (pipeline->numNodes != 0)
         {
             RxPipelineNodeTopSortData *newTopSortData;
             RxPipelineNodeTopSortData *topSortData;
@@ -780,200 +796,191 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             RwUInt32 totalOutputs;
             RwUInt32 *newOutputs;
             RwUInt32 *outputs;
-            RwBool error;
-            RwUInt32 doneNodes;
+            RwBool error = FALSE;
+            RwUInt32 doneNodes = 0;
             RwInt32 i;
 
-            if (pipeline->numNodes != 0)
+            if (pipeline->entryPoint >= pipeline->numNodes || pipeline->nodes[pipeline->entryPoint].nodeDef == NULL)
             {
-                if (pipeline->entryPoint >= pipeline->numNodes || pipeline->nodes[pipeline->entryPoint].nodeDef == NULL)
-                {
-                    RWERROR((E_RX_INVALIDENTRYPOINT));
-                    return NULL;
-                }
+                RWERROR((E_RX_INVALIDENTRYPOINT));
+                return NULL;
+            }
 
-                numUniqueClusters = PipelineCalcNumUniqueClusters(pipeline);
+            numUniqueClusters = PipelineCalcNumUniqueClusters(pipeline);
 
-                unlockStartBlockSize =
-                    RXPIPELINEGLOBAL(maxNodesPerPipe) *
-                    (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));
+            unlockStartBlockSize =
+                RXPIPELINEGLOBAL(maxNodesPerPipe) *
+                (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));
 
-                unlockEndBlockSize = CalcNodesOutputsCompactedMemSize(pipeline);
+            unlockEndBlockSize = CalcNodesOutputsCompactedMemSize(pipeline);
 
-                topSortBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
+            topSortBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
 
-                depChaseBlockSize = pipeline->numNodes * sizeof(rxReq);
-                unlockEndBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters);
+            depChaseBlockSize = pipeline->numNodes * sizeof(rxReq);
+            unlockEndBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters);
 
-                depChaseBlockSize +=
-                    pipeline->numNodes * numUniqueClusters * (sizeof(RwReqEntry) + sizeof(RwScopeTrace));
+            depChaseBlockSize += pipeline->numNodes * numUniqueClusters * (sizeof(RwReqEntry) + sizeof(RwScopeTrace));
 
-                if (unlockEndBlockSize + topSortBlockSize + depChaseBlockSize > unlockStartBlockSize)
-                {
-                    unlockStartBlockSize = unlockEndBlockSize + topSortBlockSize + depChaseBlockSize;
-                }
+            if (unlockEndBlockSize + topSortBlockSize + depChaseBlockSize > unlockStartBlockSize)
+            {
+                unlockStartBlockSize = unlockEndBlockSize + topSortBlockSize + depChaseBlockSize;
+            }
 
-                if (unlockStartBlockSize > pipeline->superBlockSize)
-                {
-                    if (!ReallocAndFixupSuperBlock(pipeline, unlockStartBlockSize))
-                    {
-                        return NULL;
-                    }
-                }
-
-                gMemoryLimits.StalacTiteBase = (RwUInt8 *)pipeline->superBlock + unlockStartBlockSize;
-                gMemoryLimits.StalacMiteBase = NULL;
-
-                if (!PipelineUnlockTopSort(pipeline))
+            if (unlockStartBlockSize > pipeline->superBlockSize)
+            {
+                if (!ReallocAndFixupSuperBlock(pipeline, unlockStartBlockSize))
                 {
                     return NULL;
                 }
+            }
 
-                outputs = (RwUInt32 *)&pipeline->nodes[RXPIPELINEGLOBAL(maxNodesPerPipe)];
-                topSortData =
-                    (RxPipelineNodeTopSortData *)&outputs[RXPIPELINEGLOBAL(maxNodesPerPipe) * RXNODEMAXOUTPUTS];
-                topSortData += pipeline->numNodes - 1;
+            gMemoryLimits.StalacTiteBase = (RwUInt8 *)pipeline->superBlock + unlockStartBlockSize;
+            gMemoryLimits.StalacMiteBase = NULL;
 
-                newTopSortData = (RxPipelineNodeTopSortData *)((RwUInt8 *)pipeline->superBlock + unlockStartBlockSize);
-                newTopSortData -= 1;
+            if (!PipelineUnlockTopSort(pipeline))
+            {
+                return NULL;
+            }
 
-                for (i = pipeline->numNodes - 1; i >= 0; i--)
+            outputs = (RwUInt32 *)&pipeline->nodes[RXPIPELINEGLOBAL(maxNodesPerPipe)];
+            topSortData = (RxPipelineNodeTopSortData *)&outputs[RXPIPELINEGLOBAL(maxNodesPerPipe) * RXNODEMAXOUTPUTS];
+            topSortData += pipeline->numNodes - 1;
+
+            newTopSortData = (RxPipelineNodeTopSortData *)((RwUInt8 *)pipeline->superBlock + unlockStartBlockSize);
+            newTopSortData -= 1;
+
+            for (i = pipeline->numNodes - 1; i >= 0; i--)
+            {
+                *newTopSortData = *topSortData;
+
+                pipeline->nodes[i].topSortData = newTopSortData;
+
+                topSortData--;
+                newTopSortData--;
+            }
+
+            newOutputs = (RwUInt32 *)&pipeline->nodes[pipeline->numNodes];
+            totalOutputs = 0;
+            for (i = 0; (RwUInt32)i < pipeline->numNodes; i++)
+            {
+                if (pipeline->nodes[i].numOutputs != 0)
                 {
-                    *newTopSortData = *topSortData;
-
-                    pipeline->nodes[i].topSortData = newTopSortData;
-
-                    topSortData--;
-                    newTopSortData--;
+                    memcpy(newOutputs, outputs, pipeline->nodes[i].numOutputs * sizeof(RwUInt32));
+                    pipeline->nodes[i].outputs = newOutputs;
+                }
+                else
+                {
+                    pipeline->nodes[i].outputs = NULL;
                 }
 
-                newOutputs = (RwUInt32 *)&pipeline->nodes[pipeline->numNodes];
-                totalOutputs = 0;
-                for (i = 0; (RwUInt32)i < pipeline->numNodes; i++)
+                outputs += RXNODEMAXOUTPUTS;
+                newOutputs += pipeline->nodes[i].numOutputs;
+                totalOutputs += pipeline->nodes[i].numOutputs;
+            }
+
+            gMemoryLimits.StalacMiteBase = (RwUInt8 *)&outputs[totalOutputs];
+            gMemoryLimits.StalacTiteBase = (RwUInt8 *)topSortData;
+
+            if (_rxChaseDependencies(pipeline))
+            {
+                return NULL;
+            }
+
+            if (!ReallocAndFixupSuperBlock(pipeline, gMemoryLimits.StalacMiteBase - (RwUInt8 *)pipeline->superBlock))
+            {
+                goto failed;
+            }
+
+            for (i = 0; (RwUInt32)i < pipeline->numNodes; i++)
+            {
+                pipeline->nodes[i].topSortData = NULL;
+            }
+
+            for (i = pipeline->numNodes - 1; i >= 0; i--)
+            {
+                RxNodeDefinition *nodeDef = pipeline->nodes[i].nodeDef;
+                RxPipelineNode *node = &pipeline->nodes[i];
+
+                if (nodeDef->InputPipesCnt++ == 0)
                 {
-                    if (pipeline->nodes[i].numOutputs != 0)
+                    if (NULL != nodeDef->nodeMethods.nodeInit)
                     {
-                        memcpy(newOutputs, outputs, pipeline->nodes[i].numOutputs * sizeof(RwUInt32));
-                        pipeline->nodes[i].outputs = newOutputs;
+                        if (!nodeDef->nodeMethods.nodeInit(nodeDef))
+                        {
+                            error = TRUE;
+                            break;
+                        }
                     }
-                    else
+                }
+
+                if (nodeDef->nodeMethods.pipelineNodeInit != NULL)
+                {
+                    if (!nodeDef->nodeMethods.pipelineNodeInit(node))
                     {
-                        pipeline->nodes[i].outputs = NULL;
+                        nodeDef->InputPipesCnt--;
+                        if (nodeDef->InputPipesCnt == 0)
+                        {
+                            if (NULL != nodeDef->nodeMethods.nodeTerm)
+                            {
+                                nodeDef->nodeMethods.nodeTerm(nodeDef);
+                            }
+                        }
+
+                        error = TRUE;
+                        break;
                     }
-
-                    outputs += RXNODEMAXOUTPUTS;
-                    newOutputs += pipeline->nodes[i].numOutputs;
-                    totalOutputs += pipeline->nodes[i].numOutputs;
                 }
+            }
 
-                gMemoryLimits.StalacMiteBase = (RwUInt8 *)&outputs[totalOutputs];
-                gMemoryLimits.StalacTiteBase = (RwUInt8 *)topSortData;
+            doneNodes = pipeline->numNodes - 1 - i;
 
-                if (_rxChaseDependencies(pipeline))
-                {
-                    return NULL;
-                }
-
-                if (!ReallocAndFixupSuperBlock(pipeline,
-                                               gMemoryLimits.StalacMiteBase - (RwUInt8 *)pipeline->superBlock))
-                {
-                    goto failed;
-                }
-
-                for (i = 0; (RwUInt32)i < pipeline->numNodes; i++)
-                {
-                    pipeline->nodes[i].topSortData = NULL;
-                }
-
-                error = FALSE;
-                doneNodes = 0;
-
+            if (!error)
+            {
                 for (i = pipeline->numNodes - 1; i >= 0; i--)
                 {
                     RxNodeDefinition *nodeDef = pipeline->nodes[i].nodeDef;
                     RxPipelineNode *node = &pipeline->nodes[i];
 
-                    if (nodeDef->InputPipesCnt++ == 0)
+                    if (nodeDef->nodeMethods.pipelineNodeConfig != NULL)
                     {
-                        if (nodeDef->nodeMethods.nodeInit != NULL)
+                        if (!nodeDef->nodeMethods.pipelineNodeConfig(node, pipeline))
                         {
-                            if (!nodeDef->nodeMethods.nodeInit(nodeDef))
-                            {
-                                error = TRUE;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (nodeDef->nodeMethods.pipelineNodeInit != NULL)
-                    {
-                        if (!nodeDef->nodeMethods.pipelineNodeInit(node))
-                        {
-                            nodeDef->InputPipesCnt--;
-                            if (nodeDef->InputPipesCnt == 0)
-                            {
-                                if (nodeDef->nodeMethods.nodeTerm != NULL)
-                                {
-                                    nodeDef->nodeMethods.nodeTerm(nodeDef);
-                                }
-                            }
-
                             error = TRUE;
+                            doneNodes = pipeline->numNodes;
                             break;
                         }
                     }
-
-                    doneNodes++;
-                }
-
-                if (!error)
-                {
-                    for (i = pipeline->numNodes - 1; i >= 0; i--)
-                    {
-                        RxNodeDefinition *nodeDef = pipeline->nodes[i].nodeDef;
-                        RxPipelineNode *node = &pipeline->nodes[i];
-
-                        if (nodeDef->nodeMethods.pipelineNodeConfig != NULL)
-                        {
-                            if (!nodeDef->nodeMethods.pipelineNodeConfig(node, pipeline))
-                            {
-                                error = TRUE;
-                                doneNodes = pipeline->numNodes;
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                if (error)
-                {
-                    for (i = pipeline->numNodes - doneNodes; (RwUInt32)i < pipeline->numNodes; i++)
-                    {
-                        RxNodeDefinition *nodeDef = pipeline->nodes[i].nodeDef;
-                        RxPipelineNode *node = &pipeline->nodes[i];
-
-                        if (nodeDef->nodeMethods.pipelineNodeTerm != NULL)
-                        {
-                            nodeDef->nodeMethods.pipelineNodeTerm(node);
-                        }
-
-                        nodeDef->InputPipesCnt--;
-                        if (nodeDef->InputPipesCnt == 0)
-                        {
-                            if (nodeDef->nodeMethods.nodeTerm != NULL)
-                            {
-                                nodeDef->nodeMethods.nodeTerm(nodeDef);
-                            }
-                        }
-                    }
-                    goto failed;
                 }
             }
 
-            pipeline->locked = FALSE;
+            if (error)
+            {
+                for (i = pipeline->numNodes - doneNodes; (RwUInt32)i < pipeline->numNodes; i++)
+                {
+                    RxNodeDefinition *nodeDef = pipeline->nodes[i].nodeDef;
+                    RxPipelineNode *node = &pipeline->nodes[i];
 
-            return pipeline;
+                    if (nodeDef->nodeMethods.pipelineNodeTerm != NULL)
+                    {
+                        nodeDef->nodeMethods.pipelineNodeTerm(node);
+                    }
+
+                    nodeDef->InputPipesCnt--;
+                    if (nodeDef->InputPipesCnt == 0)
+                    {
+                        if (NULL != nodeDef->nodeMethods.nodeTerm)
+                        {
+                            nodeDef->nodeMethods.nodeTerm(nodeDef);
+                        }
+                    }
+                }
+                goto failed;
+            }
         }
+
+        pipeline->locked = FALSE;
+
+        return pipeline;
     }
 
     if (pipeline == NULL)
