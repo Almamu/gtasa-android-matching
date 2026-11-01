@@ -2533,13 +2533,15 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle, floa
     }
 }
 
-// NONMATCHING: the clamp `if (MaxValN >= 1.0f) MaxValN = 1.0f;` of each axis's first branch is tail-merged into the second branch's in ours (the original keeps both, the second if-converted); a machine-level BranchFolder difference: tried >, >=, !(<), MIN/ternary (selects change regalloc), mixed forms per branch, inverted inner/outer ifs, defaults set before the chain. Branch weights on the IR (every
-// conditional branch alone and with the second branch's inner tests weighted, both directions) only move which clamp gets
-// merged into which (best: 205/215 aligned with the "< -OurBBHalfWidth" branch's inner tests unlikely), never keep both
-// apart, so block frequencies alone don't explain it; the clamp blocks must differ at BranchFolder time in the original.
-// The line table (the clamp's test on its own line 3750, the subtraction on 3749 at the column right after `MaxVal1`, two
-// code-less lines between it and `if (MinVal1 < 1.0f)`, and the else-if on 3765) fits `MaxVal1 = MinVal1;` followed by
-// `MaxVal1 -= ...;` and the clamp without braces; that shape is written here, but it gives the same bytes
+// NONMATCHING: the clamp `if (MaxValN >= 1.0f) MaxValN = 1.0f;` of each axis's first branch is tail-merged into the
+// second branch's in ours (the original keeps both, the second if-converted): BranchFolder merges the two clamp blocks
+// before the if-converter runs. Tried >, >=, !(<), MIN/ternary (selects give vmin.f32), mixed forms per branch, inverted
+// inner/outer ifs, branch weights on every IR branch (they only move which clamp is merged). The location lists fixed
+// the shape around it: MinValN/MaxValN start each axis as constants 0 and 1 before DistFromCentralLine (the DWARF lists
+// them before it), so they are defaults set there and the middle case doesn't set MinValN; MaxValN never holds MinValN's
+// register, so it is computed in one statement (`MaxValN = MinValN - ...`), not copied first. Left: the original's
+// MaxValN has no constant location in the clamp's then-block (ours has `=1` there), so its clamp block may differ from
+// ours in a way that also stops the merge (unknown)
 float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs, float HisSpeedX, float HisSpeedY,
                                                  CVector *pOurFront, CVector *pHisFront)
 {
@@ -2575,6 +2577,9 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
             break;
         }
 
+        MinVal1 = 0.0f;
+        MaxVal1 = 1.0f;
+
         // sideways
         DistFromCentralLine = LineStart.x * pOurFront->y - LineStart.y * pOurFront->x;
         CrossVal = HisSpeedX * pOurFront->y - HisSpeedY * pOurFront->x;
@@ -2586,13 +2591,9 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 MinVal1 = -(DistFromCentralLine - OurBBHalfWidth) / CrossVal;
                 if (MinVal1 < 1.0f)
                 {
-                    MaxVal1 = MinVal1;
-
-                    MaxVal1 -= (2.0f * OurBBHalfWidth) / CrossVal;
+                    MaxVal1 = MinVal1 - (2.0f * OurBBHalfWidth) / CrossVal;
                     if (MaxVal1 >= 1.0f)
-                    {
                         MaxVal1 = 1.0f;
-                    }
                 }
                 else
                 {
@@ -2613,13 +2614,9 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 MinVal1 = -(DistFromCentralLine + OurBBHalfWidth) / CrossVal;
                 if (MinVal1 < 1.0f)
                 {
-                    MaxVal1 = MinVal1;
-
-                    MaxVal1 += (2.0f * OurBBHalfWidth) / CrossVal;
+                    MaxVal1 = MinVal1 + (2.0f * OurBBHalfWidth) / CrossVal;
                     if (MaxVal1 >= 1.0f)
-                    {
                         MaxVal1 = 1.0f;
-                    }
                 }
                 else
                 {
@@ -2635,7 +2632,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
         }
         else
         {
-            MinVal1 = 0.0f;
             if (CrossVal > 0.0f)
             {
                 MaxVal1 = (OurBBHalfWidth - DistFromCentralLine) / CrossVal;
@@ -2644,11 +2640,10 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
             {
                 MaxVal1 = -(DistFromCentralLine + OurBBHalfWidth) / CrossVal;
             }
-            else
-            {
-                MaxVal1 = 1.0f;
-            }
         }
+
+        MinVal2 = 0.0f;
+        MaxVal2 = 1.0f;
 
         // lengthways
         DistFromCentralLine = LineStart.x * pOurFront->x + LineStart.y * pOurFront->y;
@@ -2661,13 +2656,9 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 MinVal2 = -(DistFromCentralLine - OurBBHalfLengthPos) / ChangeInDist;
                 if (MinVal2 < 1.0f)
                 {
-                    MaxVal2 = MinVal2;
-
-                    MaxVal2 -= (OurBBHalfLengthPos + OurBBHalfLengthNeg) / ChangeInDist;
+                    MaxVal2 = MinVal2 - (OurBBHalfLengthPos + OurBBHalfLengthNeg) / ChangeInDist;
                     if (MaxVal2 >= 1.0f)
-                    {
                         MaxVal2 = 1.0f;
-                    }
                 }
                 else
                 {
@@ -2688,13 +2679,9 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
                 MinVal2 = -(DistFromCentralLine + OurBBHalfLengthNeg) / ChangeInDist;
                 if (MinVal2 < 1.0f)
                 {
-                    MaxVal2 = MinVal2;
-
-                    MaxVal2 += (OurBBHalfLengthPos + OurBBHalfLengthNeg) / ChangeInDist;
+                    MaxVal2 = MinVal2 + (OurBBHalfLengthPos + OurBBHalfLengthNeg) / ChangeInDist;
                     if (MaxVal2 >= 1.0f)
-                    {
                         MaxVal2 = 1.0f;
-                    }
                 }
                 else
                 {
@@ -2710,7 +2697,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
         }
         else
         {
-            MinVal2 = 0.0f;
             if (ChangeInDist > 0.0f)
             {
                 MaxVal2 = (OurBBHalfLengthPos - DistFromCentralLine) / ChangeInDist;
@@ -2718,10 +2704,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(CVehicle *pHis, CVehicle *pOurs
             else if (ChangeInDist < 0.0f)
             {
                 MaxVal2 = -(DistFromCentralLine + OurBBHalfLengthNeg) / ChangeInDist;
-            }
-            else
-            {
-                MaxVal2 = 1.0f;
             }
         }
 
@@ -6252,7 +6234,11 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 // loads above the stores (IR experiment, same instructions) gives 0.991 and fixes the whole function's register allocation
 // (the left differences: the InvertDirOldLink store one slot later, r4/r8 swapped in the DealWithBend_Racing argument
 // setup, a missing alignment nop). No source shape tried gives that IR: any statement order, loop forms for Link,
-// branch weights on every conditional branch
+// branch weights on every conditional branch.
+// The location lists gave two logic fixes without moving bytes: the steering clamps set bDontAccellerate (=1 from the
+// clamp, and it is the flag the gas test reads) while bTurningIsUrgent is set when DealWithBend_Racing finds a bend; the
+// loop clipping to the links ahead counts C from 5 down to 2 (C's constants are 5 and 4, ours were 3 and 2). By
+// mnemonic the two have the same instructions (0.984 aligned); the rest is registers and the five loads' order
 void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float *pSteerAngle, float *pGasPedal,
                                                       float *pBrakePedal, bool *pHandBrake)
 {
@@ -6437,6 +6423,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
                                 &TargetOrientation, &SpeedMultiplierBend, &BendAngle, &DistToBend, &InPoint))
         {
             TurnLink = Links[TurnsAhead];
+            bTurningIsUrgent = true;
             break;
         }
     }
@@ -6448,13 +6435,13 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
         // no bend ahead: keep pointing the way we go, clipped to the links ahead
         TargetOrientation = CarOrientation;
 
-        for (Int32 C = 3; C >= 0; C--)
+        for (Int32 C = 5; C >= 2; C--)
         {
-            if (!Links[C + 2].IsEmpty())
+            if (!Links[C].IsEmpty())
             {
-                ClipTargetOrientationToLink(pVehicle, Links[C + 2], InvertDirLinks[C + 2], &TargetOrientation,
-                                            ThePaths.FindLinkPointer(Links[C + 2])->GetCoorsX(),
-                                            ThePaths.FindLinkPointer(Links[C + 2])->GetCoorsY());
+                ClipTargetOrientationToLink(pVehicle, Links[C], InvertDirLinks[C], &TargetOrientation,
+                                            ThePaths.FindLinkPointer(Links[C])->GetCoorsX(),
+                                            ThePaths.FindLinkPointer(Links[C])->GetCoorsY());
             }
         }
 
@@ -6503,13 +6490,13 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
     if (AngleDiff < -MaxSteerAngle)
     {
         AngleDiff = -MaxSteerAngle;
-        bTurningIsUrgent = true;
+        bDontAccellerate = true;
     }
 
     if (AngleDiff > MaxSteerAngle)
     {
         AngleDiff = MaxSteerAngle;
-        bTurningIsUrgent = true;
+        bDontAccellerate = true;
     }
 
     SpeedMultiplierTraffic = 1.0f;
@@ -6535,7 +6522,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
     }
     else if (SpeedDiff > 0.0f)
     {
-        if (bTurningIsUrgent && Speed > 7.0f)
+        if (bDontAccellerate && Speed > 7.0f)
         {
             *pGasPedal = 0.0f;
         }
@@ -9786,7 +9773,10 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating, CNodeAddres
 // them (SelectionDAG emits a dbg.value of a cross-block value that nothing else in the block uses after the cmp; seen in
 // DragCarToPoint). Which dbg.value is unknown: DWARF locations and inlined calls are identical to ours. Tried a switch
 // (either case order), if car / else if bike, IR with a dbg.value before the switch or between an icmp and its br.
-// The line table (cmps on 13049, bike call 13050, car call 13052) fits this if / else if.
+// The line table (cmps on 13049, bike call 13050, car call 13052) fits this if / else if..
+// The only DWARF difference: the leader's inlined SetMoveSpeed has `this` in r11 for its range in the original, undef in
+// ours (the CPhysical* bitcast dies in InstCombine); IR surgery restoring it gives the original's DWARF but not the cmp.
+// A constant dbg.value just before the switch lands before the type load, not between the cmp and the branch
 bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating)
 {
     int32 numVehiclesInConvoy;
