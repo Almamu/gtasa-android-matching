@@ -1741,7 +1741,7 @@ bool CPools::SavePedTasks()
                 CGenericGameStorage::SaveDataToWorkBuffer(&IndexNo, sizeof(IndexNo));
                 if (pPed->GetCharCreatedBy() == MISSION_CHAR)
                 {
-                    UInt8 saveTask;
+                    UInt8 saveTask = 0;  // unused
                     CPedIntelligence *pedInt = pPed->GetPedIntelligence();
                     if (pedInt)
                         pedInt->Save();

@@ -1267,6 +1267,7 @@ void CVehicle::ProcessBikeWheel(CVector &vecForward, CVector &vecRight, CVector 
 
 UInt32 CVehicle::FindTyreNearestPoint(float PointX, float PointY)
 {
+    UInt32 ReturnVal = 13;  // DWARF: const 13, unused (each branch returns its tyre)
     CVector vecDelta;
     vecDelta.x = PointX - GetPosition().x;
     vecDelta.y = PointY - GetPosition().y;

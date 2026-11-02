@@ -130,7 +130,7 @@ void C3dMarkers::User3dMarkerDeleteAll()
 
 void C3dMarkers::User3dMarkersDraw()
 {
-    float fSize;
+    float fSize = 0.8f;  // DWARF: 0.8f, unused
 
     bool bRenderStatesWereChanged = false;
 

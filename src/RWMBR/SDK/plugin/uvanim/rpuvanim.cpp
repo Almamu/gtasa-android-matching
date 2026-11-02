@@ -450,7 +450,8 @@ const _rpUVAnimCustomData *_rpUVAnimCustomDataStreamWrite(const _rpUVAnimCustomD
 
 RwUInt32 _rpUVAnimCustomDataStreamGetSize(const _rpUVAnimCustomData *customData)
 {
-    return sizeof(customData->name) + sizeof(customData->nodeToUVChannelMap);
+    RwUInt32 size = sizeof(customData->name) + sizeof(customData->nodeToUVChannelMap);
+    return size;
 }
 
 static RpUVAnim *_rpUVAnimInit(RpUVAnim *anim, const RwChar *name, RwUInt32 numNodes, RwUInt32 *nodeToUVChannelMap)

@@ -423,7 +423,7 @@ void CBoat::Render()
         }
     }
 
-    bool bDoSecondPoly;
+    bool bDoSecondPoly = false;  // unused
     if (GetModelIndex() == 472)
     {
         RwIm3DVertexSetPos(&KeepWaterOutVertices[0], -1.087f, 0.831f, 0.381f);
@@ -761,7 +761,7 @@ void CBoat::Teleport(CVector NewCoors, Bool8 bClearOrientation)
 void CBoat::DisplayHandlingData()
 {
     char szBuffer[64];
-    int x, y;
+    int x = 1, y = 3;  // unused (the DWARF: x const 1, y 3 then 4)
 
     sprintf(szBuffer, "Thrust %3.2f", pHandling->Transmission.m_fEngineAcceleration * pHandling->fMass);
 
@@ -771,7 +771,7 @@ void CBoat::DisplayHandlingData()
 void CBoat::ModifyHandlingValue(const bool &bPlus)
 {
     float fSign;
-    int nSign;
+    int nSign = 1;  // unused
 
     if (bPlus)
         fSign = 1.0f;

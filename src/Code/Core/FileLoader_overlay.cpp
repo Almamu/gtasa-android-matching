@@ -692,7 +692,7 @@ int32 CFileLoader::LoadClumpObject(const char *pLine)
     char txdname[24];
     char animFileName[16];
     CClumpModelInfo *pModel;
-    float lodDistance;
+    float lodDistance = 2000.0f;  // DWARF: 2000.0f, unused
 
     if (sscanf(pLine, "%d %s %s", &id, name, txdname) == 3)
     {

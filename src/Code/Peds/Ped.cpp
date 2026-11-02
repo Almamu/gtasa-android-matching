@@ -1186,7 +1186,7 @@ void CPed::CalculateNewVelocity()
     {
         float fBestHeading, fHeadingDiff;
         float fMaxHeadingChange;
-        bool bReverseDir;
+        bool bReverseDir = false;  // unused
 
         fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
 
@@ -1315,8 +1315,8 @@ void CPed::CalculateNewVelocity()
 
 float CPed::WorkOutHeadingForMovingFirstPerson(float CurrentHeading)
 {
-    bool WalkingForwards;
-    bool WalkingBackWards;
+    bool WalkingForwards = false;  // unused
+    bool WalkingBackWards = false;  // unused
 
     if (IsPlayer() && GetPlayerData())
     {
@@ -3992,7 +3992,7 @@ void CPed::SetPedPositionInCar()
     CVector vecLocalSeatPosition;
     CVector vecFinalPosition;
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_pMyVehicle->GetModelIndex());
-    bool bFoundOldAnim;
+    bool bFoundOldAnim = false;  // unused
 
     CMatrix Matrix(m_pMyVehicle->GetMatrix());
     CMatrix Matrix2;

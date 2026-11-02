@@ -1125,7 +1125,7 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
     CHeli *pNewHeli;
     CVector Coors;
     float Angle;
-    Int8 PotentialHeliNumber;
+    Int8 PotentialHeliNumber = 0;  // unused
 
     if (bNewsHeli)
         pNewHeli = new CHeli(488, 4);

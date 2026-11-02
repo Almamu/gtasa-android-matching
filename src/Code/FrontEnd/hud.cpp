@@ -263,7 +263,7 @@ void CHud::SetBigMessage(GxtChar *pMessage, UInt16 Row)
 {
     if (BigMessageInUse[Row] == 0.0f)
     {
-        UInt16 loop = 0, Changed;
+        UInt16 loop = 0, Changed = 0;  // Changed unused
 
         if (Row == 5)
         {

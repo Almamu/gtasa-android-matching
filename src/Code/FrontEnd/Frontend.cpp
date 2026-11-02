@@ -150,10 +150,10 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::LoadTxd(txdSlot, "MODELS\\FRONTEN1.TXD");
     CTxdStore::AddRef(txdSlot);
     CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int i = 0; i < 13; i++)
+    for (int Counter = 0; Counter < 13; Counter++)
     {
-        FrontEndSprites[i].SetTexture(FrontEndFilenames[i][0], FrontEndFilenames[i][1]);
-        FrontEndSprites[i].SetAddressing(rwTEXTUREADDRESSCLAMP);
+        FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
+        FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
     }
     CTxdStore::PopCurrentTxd();
     CStreaming::IHaveUsedStreamingMemory();
@@ -168,10 +168,10 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN_pc.TXD");
     CTxdStore::AddRef(txdSlot);
     CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int i = 23; i < 25; i++)
+    for (int Counter = 23; Counter < 25; Counter++)
     {
-        FrontEndSprites[i].SetTexture(FrontEndFilenames[i][0], FrontEndFilenames[i][1]);
-        FrontEndSprites[i].SetAddressing(rwTEXTUREADDRESSCLAMP);
+        FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
+        FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
     }
     CTxdStore::PopCurrentTxd();
     CStreaming::IHaveUsedStreamingMemory();
@@ -185,10 +185,10 @@ void CMenuManager::LoadAllTextures()
     CTxdStore::LoadTxd(txdSlot, "MODELS\\FRONTEN2.TXD");
     CTxdStore::AddRef(txdSlot);
     CTxdStore::SetCurrentTxd(txdSlot, NULL);
-    for (int i = 13; i < 21; i++)
+    for (int Counter = 13; Counter < 21; Counter++)
     {
-        FrontEndSprites[i].SetTexture(FrontEndFilenames[i][0], FrontEndFilenames[i][1]);
-        FrontEndSprites[i].SetAddressing(rwTEXTUREADDRESSCLAMP);
+        FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
+        FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
     }
     CTxdStore::PopCurrentTxd();
     CStreaming::IHaveUsedStreamingMemory();
@@ -204,18 +204,18 @@ void CMenuManager::UnloadTextures()
 
     SwapTexturesRound(false);
     int32 txdSlot = CTxdStore::FindTxdSlot("frontend1");
-    for (int i = 0; i < 13; i++)
-        FrontEndSprites[i].Delete();
+    for (int Counter = 0; Counter < 13; Counter++)
+        FrontEndSprites[Counter].Delete();
     CTxdStore::RemoveTxd(txdSlot);
 
     txdSlot = CTxdStore::FindTxdSlot("frontend_pc");
-    for (int i = 23; i < 25; i++)
-        FrontEndSprites[i].Delete();
+    for (int Counter = 23; Counter < 25; Counter++)
+        FrontEndSprites[Counter].Delete();
     CTxdStore::RemoveTxd(txdSlot);
 
     txdSlot = CTxdStore::FindTxdSlot("frontend2");
-    for (int i = 13; i < 21; i++)
-        FrontEndSprites[i].Delete();
+    for (int Counter = 13; Counter < 21; Counter++)
+        FrontEndSprites[Counter].Delete();
     CTxdStore::RemoveTxd(txdSlot);
 
     TexturesLoaded = false;
@@ -231,8 +231,8 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
     if (loadMap || !CTxdStore::FindTxdSlot("frontend3"))
     {
         int32 txdSlot = CTxdStore::FindTxdSlot("frontend2");
-        for (int i = 13; i < 21; i++)
-            FrontEndSprites[i].Delete();
+        for (int Counter = 13; Counter < 21; Counter++)
+            FrontEndSprites[Counter].Delete();
         CTxdStore::RemoveTxd(txdSlot);
 
         CStreaming::MakeSpaceFor(0x6800);
@@ -244,17 +244,17 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN3.TXD");
         CTxdStore::AddRef(txdSlot);
         CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int i = 21; i < 23; i++)
+        for (int Counter = 21; Counter < 23; Counter++)
         {
-            FrontEndSprites[i].SetTexture(FrontEndFilenames[i][0], FrontEndFilenames[i][1]);
-            FrontEndSprites[i].SetAddressing(rwTEXTUREADDRESSCLAMP);
+            FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
+            FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
         }
     }
     else
     {
         int32 txdSlot = CTxdStore::FindTxdSlot("frontend3");
-        for (int i = 21; i < 23; i++)
-            FrontEndSprites[i].Delete();
+        for (int Counter = 21; Counter < 23; Counter++)
+            FrontEndSprites[Counter].Delete();
         CTxdStore::RemoveTxd(txdSlot);
 
         CStreaming::MakeSpaceFor(0x4c000);
@@ -266,10 +266,10 @@ void CMenuManager::SwapTexturesRound(bool8 loadMap)
         CTxdStore::LoadTxd(txdSlot, "MODELS/FRONTEN2.TXD");
         CTxdStore::AddRef(txdSlot);
         CTxdStore::SetCurrentTxd(txdSlot, NULL);
-        for (int i = 13; i < 21; i++)
+        for (int Counter = 13; Counter < 21; Counter++)
         {
-            FrontEndSprites[i].SetTexture(FrontEndFilenames[i][0], FrontEndFilenames[i][1]);
-            FrontEndSprites[i].SetAddressing(rwTEXTUREADDRESSCLAMP);
+            FrontEndSprites[Counter].SetTexture(FrontEndFilenames[Counter][0], FrontEndFilenames[Counter][1]);
+            FrontEndSprites[Counter].SetAddressing(rwTEXTUREADDRESSCLAMP);
         }
     }
     CTxdStore::PopCurrentTxd();

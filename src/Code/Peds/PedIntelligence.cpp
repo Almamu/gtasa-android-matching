@@ -1567,7 +1567,7 @@ void CDecision::MakeDecision(const int iEventSourceType, const bool bInVehicle, 
     }
 
     iTask = CTaskTypes::TASK_NONE;
-    int index;
+    int index = -1;
     if (iApplicable > 0)
     {
         decision.Set(tasks, probs, 6);

@@ -1549,15 +1549,18 @@ public:
         if (!hasBack && CHID::Implements(HID_MAPPING_MENU_ACCEPT) == true &&
             CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         {
-            float right =
+            float virtualX =
                 ScreenToMenu(CVector2D(RsGlobal.screenWidth - CMaths::Max(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
-            CVector2D textPos = DrawText("FEH_SEL", TA_Right, 0, CRGBA(255, 255, 255, 255), true,
-                                         CVector2D(right - 120.0f, 431.0f), CVector2D(120.0f, 27.0f), false);
-            CVector2D uv1(0.0f, 0.0f), uv2(1.0f, 1.0f);
-            CSprite2d *sprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &uv1, &uv2);
-            if (sprite)
-                DrawSprite(sprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(textPos.x - 25.0f, 436.0f),
-                           CVector2D(textPos.x - 5.0f, 456.0f), uv1, uv2);
+            // The DWARF gives atY 456.0f (as FlowScreen::Render's); the offsets from it are a guess
+            float atY = 456.0f;
+            CVector2D lr = DrawText("FEH_SEL", TA_Right, 0, CRGBA(255, 255, 255, 255), true,
+                                    CVector2D(virtualX - 120.0f, atY - 25.0f), CVector2D(120.0f, 27.0f), false);
+            CVector2D vecUVul(0.0f, 0.0f);
+            CVector2D vecUVlr(1.0f, 1.0f);
+            CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &vecUVul, &vecUVlr);
+            if (pSprite)
+                DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, atY - 20.0f),
+                           CVector2D(lr.x - 5.0f, atY), vecUVul, vecUVlr);
         }
     }
 };
@@ -1788,22 +1791,22 @@ public:
 
     void WhitelistAdd(HIDMapping Mapping0, HIDMapping Mapping1)
     {
-        int nIndex0 = -1;
-        int nIndex1 = -1;
+        int nMappingIndex0 = -1;
+        int nMappingIndex1 = -1;
 
         for (unsigned int i = 0; i < m_MappingStructs.n(); i++)
         {
             if (m_MappingStructs[i].m_Mapping == Mapping0)
-                nIndex0 = i;
+                nMappingIndex0 = i;
             if (m_MappingStructs[i].m_Mapping == Mapping1)
-                nIndex1 = i;
+                nMappingIndex1 = i;
         }
 
-        if (nIndex0 == -1 || nIndex1 == -1)
+        if (nMappingIndex0 == -1 || nMappingIndex1 == -1)
             return;
 
-        m_MappingStructs[nIndex0].m_Whitelist.Add(nIndex1);
-        m_MappingStructs[nIndex1].m_Whitelist.Add(nIndex0);
+        m_MappingStructs[nMappingIndex0].m_Whitelist.Add(nMappingIndex1);
+        m_MappingStructs[nMappingIndex1].m_Whitelist.Add(nMappingIndex0);
     }
 
     void DoVehicleMappings()

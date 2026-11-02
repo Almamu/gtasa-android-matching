@@ -164,7 +164,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
     Int32 nLeft, nTop, nRight, nBottom;
     Int32 LoopX, LoopY;
     UInt32 CurrentTime, Difference;
-    Bool8 ResetTaxiTimer;
+    Bool8 ResetTaxiTimer = true;  // unused
 
     pPad = CPad::GetPad(PlayerNumber);
 
