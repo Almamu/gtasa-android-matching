@@ -1,69 +1,40 @@
-// Work in progress: 19 of 20 functions match. Left: CRope::Update, drafted in full: ours 5484 bytes, the original
-// 5468 (5464 before deep190's FAKEMATCH below, 5432 before 2026-11-01). `tools/idiff.py -m` (registers ignored):
-// 0.938 (0.933 before); with registers 0.826 (0.715). Everything up to the pickup switch (line 785) agrees
-// instruction for instruction with registers ignored; what is left is register allocation, which is global here
-// (`this` is r11 in the original, r9 in ours, r10 before).
-// 2026-11-01 (deep190): the reloads of m_pWinchCarriedObject in case 2's ped test and case 7's objects test come from
-// the first JumpThreading NOT threading a merge after the switch: then at GVN the ped/objects loads have several
-// unavailable predecessors (the vehicle code's exits), no load PRE, and the second JumpThreading (after GVN) threads
-// the merges, leaving case 2 -> ped test and case 7 -> objects load with a reload, as in the original. A dead
-// statement costing more than 6 instructions at JumpThreading time (deleted by the InstCombine after it) does that:
-// after the switch (5476 bytes, `this` in r10, -m 0.937) or after the vehicle block (5484, `this` in r9, -m 0.938,
-// pre-switch register differences 204 -> 127: kept, marked FAKEMATCH). Which statement it is changes nothing (any
-// with cost >= 7 gives the same object); after the ped block, or at the end of the vehicle or ped block, it doesn't
-// give the reloads (the latter two tail-merge the GapZ code: 5408). The original keeps ConstantHoisting's base -2566
-// in r12 from the switch block through the ped loop (saved in r8 around IsPlayer) and the vehicle loop and the flags
-// on the stack; ours rematerialises -2566 (its interval has the lowest spill weight) and keeps two flags in r12/lr,
-// which also moves the vehicle pickup block after the objects code. Not it on top of the reloads (same object):
-// case 3 falling through into case 1, `default: break;`, no `case 5`, the vehicle type tests reordered, `i = 0`
-// instead of break. bCheckController = false now comes before the fMoveDistance assignment (the DWARF's
-// bCheckController location list =1 =0 =1 =0 now matches; same code).
-// 2026-11-01 (deep165): the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) ||
-// (bPickUpObjects6 && KMB_PLANK) || (bPickUpObjects7 && KMB_BOMB)`, one flag per model: lines 917-920 each hold one
-// model test (its MI_ global at column 60, as on 915), only 917 has a flag test (column 28: 5-7 equal 4 and fold), and
-// one branch sense changes to the original's (`cmp #1; bne` instead of `cmp #0; beq`); before, 5-7 only appeared in the
-// outer test. `pVehicle->WinchType == 0` (834:24 is 10 columns after the condition start: no `!`; same code). The
-// columns also show the original's spacing (`while(i--)`, `if(pVehicle`, `if ( (bPickUpObjects1 || ...)`, `if ( (
-// !bPickUpRCTiger) || (...) )`, `(!pPed->IsPlayer())`), which doesn't change code. On the reloads: a compiler barrier
-// (experiment only) right after the switch reloads the member in case 2 and lifts the register-blind agreement from
-// 0.920 to 0.926, with -2566 then kept in a register through the vehicle loop as in the original, so the reload drives
-// much of the register allocation; JumpThreading traces show the first pass threads the switch's merge (cost 0) and
-// the merge after the vehicle block (cost 0) in ours, so the original must differ there. Not it either: case 3
-// falling through into `case 1: bPickUpCars = true;` (same bytes; the DWARF's bPickUpCars range does then start in
-// case 4's block, as the original's starts in the case 4/6 tail), `bPickUpCars && !m_pWinchCarriedObject` (adds a
-// test), -memdep-block-scan-limit=4..40.
-// 2026-11-01 (deep159): the hook-follows-the-carried-object block (`if (m_pWinchCarriedObject) { hook matrix, speed,
-// position }`, lines 725-729) sits inside `if (pWeightPhys)`, after the UpdateWeightInRope block: 725:9 is an `if (`
-// condition four tabs deep, one deeper than 676:8 (`if (pWeightPhys)`) and 738:8, and the original's null-pWeightPhys
-// path branches straight to line 738's load (0x412e9a beq.w 0x413236). Ours had it at the outer level, so that path
-// re-tested m_pWinchCarriedObject and GVN turned line 738's load into a phi. Line 981 negates (`GetUp() = -Temp`): the
-// DWARF's inlined operator-(CVector) is at 981 and Temp (979) is a plain copy of GetRight(); same bytes.
-// What still differs is register allocation in the pickup code:
-// - the original reloads m_pWinchCarriedObject (through &m_pWinchCarriedObject spilled to sp+0x74) for case 2's ped
-//   test and case 7's objects test; ours still uses line 738's value, because the first JumpThreading threads case 2
-//   through `if (bPickUpCars)` to the ped test before GVN, which then forwards the load. The original's reloads mean
-//   the merge block after the switch wasn't threaded before GVN there (JumpThreading refuses a loop header or a block
-//   of more than 6 instructions), so with the vehicle code's three exits the load had several unavailable
-//   predecessors and no PRE. Forcing the reloads (a volatile read, experiment only) gives 5476 bytes and 0.871
-//   register-blind: the reloads are real but not the whole story. What source shape stops that threading is open;
-//   not it: `default: break;`, no `case 5`, `bPickUpCars == true`, `m_pWinchCarriedObject == NULL`, the vehicle type
-//   tests reordered as `CAR || (BIKE && !pDriver) || MONSTERTRUCK` (which the columns 71/137/146 of line 829 fit:
-//   `pDriver` at 137, the `||` after its `)` at 146; same code, the three type tests become one switch either way);
-// - the original keeps the vehicle loop's flags (bPickUpRCTiger, bPickUpObjects1/3) on the stack across the vehicle
-//   loop and holds -2566 (0xfffff5fa, ConstantHoisting's base, materialised in the switch block in both) in r12 from
-//   the switch through the ped loop and the vehicle loop, the model-info table in lr and ~0x172 in r2; ours keeps two
-//   flags in ip/lr (greedy's region split finds R12/LR free in the loop: costs 0.0615 against 0.087 for R3, a tie
-//   between R12 and LR) and rematerialises the rest. The vehicle pickup block's placement follows from that (the
-//   original's loop exit needs restores, so the pickup block is laid out after it).
-// Earlier notes (2026-10-31): case 3 also sets bPickUpObjects5..7 (location lists like bPickUpObjects4's, const 0 for
-// bPickUpObjects1/2); the static locals RelHookWeightHook/RelHookWeightCar (lines 653-654) in
+// CRope::Update doesn't match: it is the original's size (5468 bytes) and listed in config/nonmatching.csv, so the
+// build takes the original's bytes. `tools/idiff.py`: 0.685 with registers, 0.926 with `-m` (registers ignored).
+// Everything before the pickup switch (line 785) agrees instruction for instruction with registers ignored; what is
+// left is register allocation, which is global here (`this` is r11 in the original, r9 in ours), and the reloads
+// below. The switch's cases are in the order 3, 1, 2, 4..7: nothing in the DWARF records the case order (the case
+// lines leave no code), and only orders with case 3 before the other bPickUpCars cases (1, 4, 6) give the original's
+// size without the dead statement below; with it no case order does (720 tried: 5444-5492 bytes).
+// What the best draft so far (5484 bytes, 0.826 / 0.938) had, and what the original's code still shows:
+// - case 2's ped test and case 7's objects test reload m_pWinchCarriedObject (through &m_pWinchCarriedObject spilled
+//   to sp+0x74). That needs the first JumpThreading not to thread the merge after the vehicle block (the ped test),
+//   so that at GVN the ped/objects loads have several unavailable predecessors and no PRE; the second JumpThreading
+//   then threads it. A dead computation of at least 7 instructions there does it (e.g. `EndOfRopeSpeed = aSpeeds[31]
+//   * CTimer::GetTimeStep();` after the vehicle block, a FAKEMATCH: EarlyCSE keeps its loads, which it visited while
+//   they still had a user, and InstCombine deletes them after JumpThreading). The original has two lines with no code
+//   there (865-866) and three CVector locals nothing uses (EndOfRopeSpeed, EndOfRopeCoorsLittleHigher, ObjUp), so a
+//   dead statement is plausible, but which one is open: any that only loads aSpeeds/aCoors/CTimer gives the same
+//   object; ones that load m_RopeLength or m_SegmentLength (used again by the GapZ code) put `this` in r11 as in the
+//   original (before the switch everything then matches with registers) but GVN keeps the load: 5488-5528 bytes,
+//   0.877 with registers when placed after the switch as well. Placements: after the switch 5476, after the vehicle
+//   block 5484, before the objects test 5440, both of the latter 5484; elsewhere no reloads (5464).
+// - the original keeps ConstantHoisting's base -2566 in r12 from the switch through the ped loop (saved in r8 around
+//   IsPlayer) and the vehicle loop, with the vehicle loop's flags on the stack; ours rematerialises -2566 and keeps
+//   flags in r12/lr, which also lays the vehicle pickup block out after the objects code.
+// - the DWARF has no location at all for bPickUpObjects1/2 in the original (ours: 1 from case 4's block).
+// Settled (same object or further): case 3 falling through into case 1, `default: break;`, no `case 5`, the vehicle
+// type tests reordered, `i = 0` instead of break, `bPickUpCars == true`, `m_pWinchCarriedObject == NULL`, the ped
+// test's operand order, `bPickUpCars && !m_pWinchCarriedObject` (adds a test), for loops instead of `while (i--)`
+// (also against the line table: 825/826 and 871/872 are separate lines), -jump-threading-threshold=0..4,
+// -memdep-block-scan-limit=4..40, `!prof` weights, the objects if in a bare block or the ped if's else.
+// Shapes the DWARF fixed: the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) || ...`
+// one flag per model (lines 917-920); `pVehicle->WinchType == 0` (834:24); the hook-follows-the-carried-object block
+// (725-729) sits inside `if (pWeightPhys)`; line 981 negates (`GetUp() = -Temp`, Temp a copy of GetRight()); case 3
+// also sets bPickUpObjects5..7; the static locals RelHookWeightHook/RelHookWeightCar (653-654) in
 // `Min(0.5f, RelHookWeightHook + LoadMass * RelHookWeightCar)` with LoadMass = 750 for model 428; the clamp as Max then
-// Min (lines 649/650); the vehicle code computes RoofCoors (837:21, 837:45); the three pool loops as nested positive
-// ifs (`pVehicle &&` at 829:20, `pObject &&` at 912:19); `else { if (m_WinchDisabled) ... else { ... } }` (768:9,
-// 770:21); line 545 is the `MAX` macro and line 702 `RelHookWeight * SpeedChange` (debug info only). Not closer:
-// case 3's assignments in other orders, the objects if in a bare block or the ped if's else,
-// -jump-threading-threshold=0..4, `!prof` weights 1:2000 on any single branch, the winch clamp as an if, the vehicle
-// and object loops as one if instead of continues, i = 0 instead of break, the ped test's operand order.
+// Min (649/650); the vehicle code computes RoofCoors (837); the three pool loops as nested positive ifs; `else { if
+// (m_WinchDisabled) ... else { ... } }` (768/770); bCheckController = false before the fMoveDistance assignment (its
+// location list); line 545 is the `MAX` macro and 702 `RelHookWeight * SpeedChange` (debug info only).
 #include "ropes.h"
 #include "Camera.h"
 #include "General.h"
@@ -613,12 +584,6 @@ void CRope::Update()
 
                     switch (RopeType)
                     {
-                    case 1:
-                        bPickUpCars = true;
-                        break;
-                    case 2:
-                        bPickUpPeds = true;
-                        break;
                     case 3:
                         bPickUpCars = true;
                         bPickUpRCTiger = true;
@@ -626,6 +591,12 @@ void CRope::Update()
                         bPickUpObjects5 = true;
                         bPickUpObjects6 = true;
                         bPickUpObjects7 = true;
+                        break;
+                    case 1:
+                        bPickUpCars = true;
+                        break;
+                    case 2:
+                        bPickUpPeds = true;
                         break;
                     case 4:
                         bPickUpCars = true;
@@ -691,12 +662,6 @@ void CRope::Update()
                             }
                         }
                     }
-
-                    // FAKEMATCH: a dead statement (InstCombine deletes it) that keeps the first JumpThreading from
-                    // threading this merge, so case 2's ped test and case 7's objects test reload
-                    // m_pWinchCarriedObject as in the original; the statement itself is a guess (EndOfRopeSpeed is a
-                    // DWARF local nothing else uses; the original has two lines with no code here, 865-866)
-                    EndOfRopeSpeed = aSpeeds[31] * CTimer::GetTimeStep();
 
                     if (bPickUpPeds && !m_pWinchCarriedObject)
                     {

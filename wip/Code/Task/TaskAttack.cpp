@@ -1,7 +1,7 @@
 // TaskAttack.cpp (chunk #165): most functions match; what's left:
-// - Every function has the original's size; four differ (CTaskSimpleFight::ProcessPed: register rotation,
-//   ChooseAttackAI: the order of line 1661's merged tests, GangDriveBy::ProcessPed: an AimGun block-placement tie,
-//   BeHitWhileMoving::StartAnim: case 2's fall test): at most two may go to config/nonmatching.csv for the move.
+// - Every function has the original's size; three differ (CTaskSimpleFight::ProcessPed: register rotation,
+//   ChooseAttackAI: the order of line 1661's merged tests, GangDriveBy::ProcessPed: an AimGun block-placement tie):
+//   one more must match before the move, as at most two may go to config/nonmatching.csv.
 // - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
 //   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
@@ -1276,7 +1276,10 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
 // operands in IR built from a variant with `int nTmp = nCurrentComboFlags;` before the test gives the original's
 // bytes. In ours the zext is shared with the `& 0x40` test, so FoldBranchToCommonDest can't move it (two bonus
 // instructions) and the tests stay apart; with a dominating zext they merge early and Reassociate puts the
-// lower-ranked `& 2` test first. The source that merges them in fcmp-first order isn't found.
+// lower-ranked `& 2` test first. Any `and i1` that exists when Reassociate runs gets that order (its rank chain starts
+// at the flags phi, above rand() in the same block), so the original merges them in a SimplifyCFG after Reassociate
+// (the one after GVN and InstCombine, or the late one): something blocks FoldBranchToCommonDest until then. The source
+// that does that isn't found.
 // nCurrentComboFlags is one statement (line 1653, no location in the DWARF: a ternary, not `= 0` and an `if`)
 int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
 {
@@ -3373,11 +3376,6 @@ void CTaskSimpleBeHitWhileMoving::FinishAnimBeHitWhileMovingCB(CAnimBlendAssocia
     pTask->m_bIsFinished = true;
 }
 
-// TODO: same size; the original compares m_nDirn as 1, 3, 2 and lays out case 2 first, its case 2 branching on the
-// rand() & 1 test itself (`ands`, then nAnim = 26 + 8 * bit): the fall test (line 4431, depth 2) was resolved into
-// that select's condition, ours compares nAnim (cmp #0x1f). The DWARF has no bFall local (only nAnim and
-// iCurrentAnimId), so line 4431 tests nAnim; `< ANIM_STD_HIT_FRONT` and `<= ANIM_STD_HIGHIMPACT_RIGHT` give the same
-// code, the three `!=` tests and an `==` chain are longer, and an if/else for case 2 is 36 bytes short
 void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed)
 {
     AnimationId nAnim;
@@ -3385,13 +3383,20 @@ void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed)
     if ((m_nHitLevel == MHIT_LEVEL_HIGH_LONG || m_nHitLevel == MHIT_LEVEL_GROUND) &&
         ((!pPed->IsPlayer() && (CGeneral::GetRandomNumber() & 1)) || (CGeneral::GetRandomNumber() & 7) == 0))
     {
+        bool bFall = true;
         switch (m_nDirn)
         {
         case 1:
             nAnim = ANIM_STD_HIGHIMPACT_LEFT;
             break;
         case 2:
-            nAnim = (CGeneral::GetRandomNumber() & 1) ? ANIM_STD_HIT_BACK : ANIM_STD_HIGHIMPACT_BACK;
+            if (CGeneral::GetRandomNumber() & 1)
+            {
+                nAnim = ANIM_STD_HIT_BACK;
+                bFall = false;
+            }
+            else
+                nAnim = ANIM_STD_HIGHIMPACT_BACK;
             break;
         case 3:
             nAnim = ANIM_STD_HIGHIMPACT_RIGHT;
@@ -3400,12 +3405,20 @@ void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed)
             if (m_nHitLevel == MHIT_LEVEL_GROUND)
                 nAnim = ANIM_STD_KO_SHOT_STOMACH;
             else if (CGeneral::GetRandomNumber() & 1)
+            {
                 nAnim = ANIM_STD_HIT_WALK;
+                bFall = false;
+            }
+            else if (CGeneral::GetRandomNumber() & 1)
+            {
+                nAnim = ANIM_STD_HIT_FRONT;
+                bFall = false;
+            }
             else
-                nAnim = (CGeneral::GetRandomNumber() & 1) ? ANIM_STD_HIT_FRONT : ANIM_STD_KO_SHOT_FACE;
+                nAnim = ANIM_STD_KO_SHOT_FACE;
             break;
         }
-        if (nAnim < ANIM_STD_HIT_FRONT)
+        if (bFall)
         {
             if (pPed->m_pAttachToEntity == NULL)
             {
@@ -3450,8 +3463,8 @@ void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed)
     }
     else if (!pPed->IsPlayer() && (CGeneral::GetRandomNumber() & 1) == 0)
     {
-        // the range is a guess: nTime is never used, so only the rand() call is left
-        uint32 nTime = CGeneral::GetRandomNumberInRange(0, 1000);
+        // nTime is never used, so only the rand() call is left (the DWARF gives the range)
+        uint32 nTime = CGeneral::GetRandomNumberInRange(1000, 3000);
     }
     else
     {
@@ -5401,7 +5414,10 @@ bool CTaskSimpleGangDriveBy::MakeAbortable(CPed *pPed, const int iPriority, cons
 // GetHealth() is the field (no inlined call in the DWARF), nGroup isn't a local and nDoor starts at 0 (its location
 // list), with no byte change.
 // TODO: same size; the AimGun call is laid out after the flag test instead of after the blend test: an exact tie in
-// MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >= freq(P1->AimGun) * 0.2, 0.1 both)
+// MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >= freq(P1->AimGun) * 0.2, 0.1 both). In integers
+// (-debug-only=block-freq: the rarest block, case 1's `m_nAttackTimer = 2 * ...`, is 6.212e-5 = 8) the edges are 557
+// and 139, 111 both; the original's layout needs the flag-test block's 278.6 to fall in [277.5, 278) or [282.5, 284)
+// (the rarest block 0.2-0.4% more or 1.4-1.9% less frequent). Term-order swaps and switch shapes don't move it
 bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
 {
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
@@ -5555,8 +5571,13 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
     }
     else if (m_nNextCommand == 0)
     {
+        // case 0 comes first: case 1's test is line 8105, seven lines after the switch (line 8098)
         switch (m_nLastCommand)
         {
+        case 0:
+            if (m_bInWeaponRange)
+                m_nNextCommand = 1;
+            break;
         case 1:
             if (m_nFrequencyPercentage == 0 && m_bInWeaponRange)
                 m_nNextCommand = 1;
@@ -5569,10 +5590,6 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         case 7:
             m_nNextCommand = 7;
             break;
-        case 0:
-            if (m_bInWeaponRange)
-                m_nNextCommand = 1;
-            break;
         case 2:
         case 3:
         case 4:
@@ -5580,7 +5597,7 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
             if (m_bInWeaponRange)
                 m_nNextCommand = 1;
             break;
-        default:  // FAKEMATCH (#728): copies of the same code in case 0, cases 2-5 and default, so that the switch keeps a table
+        default:  // FAKEMATCH (#728): the same code in case 0, cases 2-5 and default keeps the switch's 8-entry table
             if (m_bInWeaponRange)
                 m_nNextCommand = 1;
             break;

@@ -1,11 +1,11 @@
-// Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes short (3368 against 3388) and laid out differently.
-// The original keeps `this` in r9 (ours: r5) and rematerialises &OutVec/&Dir (sp+0xe0) where it's used, where ours
-// keeps that address in r10 across the loop; with the registers shifted, our coordinate-update and fog paths get extra
-// copy blocks, and the on-version corona block is placed before the loop latch instead of after it, so the loop isn't
-// rotated with it at the top. The light-flag chain, the flashiness switch and the riot switch match the original's code
-// and line-table columns, and every local's location list matches but LightFade's and ColourMult's (layout order).
-// CCoronas::RenderSunReflection is the same size and differs only in the order of two loop counter increments.
-// Everything else matches.
+// Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes short (3368 against 3388): register allocation only.
+// The original keeps `this` in r9 and `this+4` in r10 and rematerialises &OutVec/&Dir (sp+0xe0) where it's used; ours
+// has `this` in r5 and `this+4` in r9, so the greedy allocator's region split gives the hoisted sp+0xe0 to the free r10
+// across the loop. The shifted registers add copy blocks on the coordinate-update and fog paths, branch folding then
+// tail-merges the AddLight(0, ...) and AddLight(3, ...) calls, and the on-version corona block is placed before the
+// loop latch instead of after it. The light-flag chain, the flashiness and riot switches and the early returns match
+// the original's code and line-table columns, and every local's location list matches but LightFade's and
+// ColourMult's (layout order). Everything else matches.
 
 #include "Coronas.h"
 #include "2DEffect.h"
@@ -113,19 +113,19 @@ void CRegisteredCorona::Update()
     {
         if (Intensity > FadedIntensity)
         {
-            FadedIntensity = CMaths::Min(FadedIntensity + CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
+            FadedIntensity = MIN(FadedIntensity + CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
             if (CCoronas::bChangeBrightnessImmediately)
                 FadedIntensity = Intensity;
         }
         else if (Intensity < FadedIntensity)
         {
-            FadedIntensity = CMaths::Max(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
+            FadedIntensity = MAX(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
             if (CCoronas::bChangeBrightnessImmediately)
                 FadedIntensity = Intensity;
         }
 
         if (Identifier == 2)
-            CCoronas::ScreenMult = CMaths::Max(CCoronas::ScreenMult - CTimer::GetTimeStep() * 0.06f, 0.6f);
+            CCoronas::ScreenMult = MAX(CCoronas::ScreenMult - CTimer::GetTimeStep() * 0.06f, 0.6f);
     }
 
     if (FadedIntensity == 0 && !JustCreated)
@@ -144,7 +144,7 @@ void CCoronas::Update()
     static Int32 LastCamLook = 0;
     Int32 CamLook;
 
-    ScreenMult = CMaths::Min(ScreenMult + CTimer::GetTimeStep() * 0.03f, 1.0f);
+    ScreenMult = MIN(ScreenMult + CTimer::GetTimeStep() * 0.03f, 1.0f);
 
     CamLook = 0;
     if (TheCamera.Cams[TheCamera.ActiveCam].LookingLeft)
@@ -265,8 +265,7 @@ void CCoronas::Render()
 
                         if (aCoronas[Index].pTex)
                         {
-                            float FogEffect =
-                                CWeather::Foggyness * CMaths::Min(ShinyDudeScreen.z, 40.0f) / 40.0f + 1.0f;
+                            float FogEffect = CWeather::Foggyness * MIN(ShinyDudeScreen.z, 40.0f) / 40.0f + 1.0f;
 
                             if (aCoronas[Index].Identifier == 1)
                                 ShinyDudeScreen.z = RwCameraGetFarClipPlane(Scene.camera) * 0.95f;
@@ -471,7 +470,7 @@ void CCoronas::RenderReflections()
                             if (CSprite::CalcScreenCoors(TempVec, &ShinyDudeScreenR, &ScaleRX, &ScaleRY, true, true) ==
                                 true)
                             {
-                                RangeDist = CMaths::Min(aCoronas[Index].Range * 0.75f, 55.0f);
+                                RangeDist = MIN(aCoronas[Index].Range * 0.75f, 55.0f);
                                 if (ShinyDudeScreenR.z < RangeDist)
                                 {
                                     if (ShinyDudeScreenR.z < RangeDist * 0.5f)
@@ -481,8 +480,8 @@ void CCoronas::RenderReflections()
                                     else
                                     {
                                         Intensity = 1.0f - (ShinyDudeScreenR.z - RangeDist * 0.5f) / (RangeDist * 0.5f);
-                                        Intensity = CMaths::Min(Intensity, 1.0f);
-                                        Intensity = CMaths::Max(Intensity, 0.0f);
+                                        Intensity = MIN(Intensity, 1.0f);
+                                        Intensity = MAX(Intensity, 0.0f);
                                     }
 
                                     Intensity *= CWeather::WetRoads;
@@ -551,8 +550,7 @@ void CCoronas::RenderSunReflection()
         CVector CamFront, CamRight;
         float Distance, SideDistance;
         UInt8 Red, Green, Blue;
-        float Strength =
-            (0.3f - CMaths::Abs(CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z - 0.25f)) * 3.333f;
+        float Strength = (0.3f - ABS(CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z - 0.25f)) * 3.333f;
         Int32 Segment;
 
         Strength *= 1.0f - CWeather::CloudCoverage;
@@ -621,9 +619,13 @@ void CCoronas::RenderSunReflection()
             for (Segment = 0; Segment < 20; Segment++)
             {
                 Distance = 60 + Segment * 72;
-                SideDistance = 30 + Segment * 970 / 20;
+                // The original's first operand is 11 characters long (the add is at column 32, the expression starts at
+                // 20): a macro for 30, maybe. 970 * Segment, the constant first: with Segment * 970, Segment's use list
+                // has the two multiplies in the other order, LSR expands its IVs in that order and the 970 and 900
+                // increments are scheduled the other way round.
+                SideDistance = 30 + 970 * Segment / 20;
                 SideDistance +=
-                    CMaths::Sin(((CTimer::m_snTimeInMilliseconds + Segment * 900) & 2047) * (TWOPI / 2048.0f)) * 10.0f;
+                    10.0f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + Segment * 900) & 2047) * (TWOPI / 2048.0f));
 
                 TempBufferRenderIndexList[TempBufferIndicesStored + 0] = TempBufferVerticesStored + 0;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 1] = TempBufferVerticesStored - 1;
@@ -679,22 +681,25 @@ void CCoronas::RenderSunReflection()
 
 void CCoronas::Init()
 {
+    UInt16 CoronaNum, C;
+
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"), NULL);
 
-    for (int32 i = 0; i < 10; i++)
+    for (CoronaNum = 0; CoronaNum < 10; CoronaNum++)
     {
-        if (gpCoronaTexture[i] == NULL)
+        if (gpCoronaTexture[CoronaNum] == NULL)
         {
-            if (aCoronaSpriteNames[i][0])
-                gpCoronaTexture[i] = RwTextureRead(aCoronaSpriteNames[i], aCoronaSpriteNamesm[i]);
+            if (aCoronaSpriteNames[CoronaNum][0])
+                gpCoronaTexture[CoronaNum] =
+                    RwTextureRead(aCoronaSpriteNames[CoronaNum], aCoronaSpriteNamesm[CoronaNum]);
         }
     }
 
     CTxdStore::PopCurrentTxd();
 
-    for (Int32 Index = 0; Index < 64; Index++)
-        aCoronas[Index].Identifier = 0;
+    for (C = 0; C < 64; C++)
+        aCoronas[C].Identifier = 0;
 
     NumCoronas = 0;
 }
@@ -873,21 +878,31 @@ void CCoronas::DoSunAndMoon()
 
 float GetDayNightBalance()
 {
-    float Minutes = CClock::GetMinutesSinceMidnight();
+    float fBDN = 0.0f;
+    const float minutes = CClock::GetMinutesSinceMidnight();
 
-    if (Minutes < 360.0f)
-        return 1.0f;
+    if (minutes < 360.0f)
+    {
+        fBDN = 1.0f;
+    }
+    else if (minutes < 420.0f)
+    {
+        fBDN = (420.0f - minutes) / 60.0f;
+    }
+    else if (minutes < 1200.0f)
+    {
+        fBDN = 0.0f;
+    }
+    else if (minutes < 1260.0f)
+    {
+        fBDN = (1260.0f - minutes) / -60.0f + 1.0f;
+    }
+    else
+    {
+        fBDN = 1.0f;
+    }
 
-    if (Minutes < 420.0f)
-        return (420.0f - Minutes) / 60.0f;
-
-    if (Minutes < 1200.0f)
-        return 0.0f;
-
-    if (Minutes < 1260.0f)
-        return (1260.0f - Minutes) / -60.0f + 1.0f;
-
-    return 1.0f;
+    return fBDN;
 }
 
 void CEntity::ProcessLightsForEntity()
@@ -898,26 +913,20 @@ void CEntity::ProcessLightsForEntity()
     bool ApplyOffVersion;
     bool UpdateCoors;
     UInt32 WindowIndex = 0;
-    float TimeFade;
+    float TimeFade = GetDayNightBalance();
     float LightFade;
-
-    TimeFade = GetDayNightBalance();
 
     if (m_nFlags.bRenderDamaged || !m_nFlags.bIsVisible)
         return;
 
-    if (GetIsTypeVehicle())
-    {
-        if (((CVehicle *)this)->m_nPhysicalFlags.bRenderScorched)
-            return;
-    }
-    else
-    {
-        if (m_pMat && m_pMat->GetUp().z < 0.96f)
-            return;
-    }
+    if (!GetIsTypeVehicle() && m_pMat && m_pMat->GetUp().z < 0.96f)
+        return;
+    if (GetIsTypeVehicle() && ((CVehicle *)this)->m_nPhysicalFlags.bRenderScorched)
+        return;
 
-    CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(GetModelIndex());
+    CBaseModelInfo *pBaseModel;
+
+    pBaseModel = CModelInfo::GetModelInfo(GetModelIndex());
 
     for (C = 0; C < pBaseModel->GetNum2dEffects(); C++)
     {
@@ -1064,7 +1073,6 @@ void CEntity::ProcessLightsForEntity()
                 case FL_CYCLE_1:
                 case FL_CYCLE_2:
                 case FL_CYCLE_3:
-                {
                     Int32 TimeInCycle =
                         CTimer::GetTimeInMilliseconds() + (pEffect->attr.l.m_flashiness - FL_CYCLE_1) * 3333;
                     TimeInCycle += GetPosition().x * 20.0f;
@@ -1090,7 +1098,6 @@ void CEntity::ProcessLightsForEntity()
                         break;
                     }
                     break;
-                }
                 }
             }
 
