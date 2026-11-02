@@ -258,6 +258,16 @@ typedef struct
     uint32 isAudioTile : 1;
 } SurfaceInfo_t;
 
+// The surfaces' bullet effects (GetBulletFx), from the DWARF: an anonymous enum in the original's SurfaceTable.h:259
+enum
+{
+    BULLETFX_NONE,
+    BULLETFX_SPARKS,
+    BULLETFX_SAND,
+    BULLETFX_WOOD,
+    BULLETFX_DUST,
+};
+
 class SurfaceInfos_c
 {
     float m_adhesiveLimitTable[36];
