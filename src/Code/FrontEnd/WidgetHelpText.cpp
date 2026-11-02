@@ -4,6 +4,7 @@
 #include "WidgetInfoFrame.h"
 #include "hud_colour.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Core/Debug.h"
 #include "../Core/Stats.h"
 #include "../Core/player.h"
@@ -110,7 +111,7 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         {
             m_nState = STATE_ANIMATING_IN;
             m_fStateTime = 0.0f;
-            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_DISPLAY_INFO, 0.0f, 1.0f);
         }
         break;
 
@@ -160,7 +161,7 @@ void CWidgetHelpText::ProcessMidScreenStyle()
 
             m_messages[9].Clear();
 
-            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_DISPLAY_INFO, 0.0f, 1.0f);
         }
         break;
 
@@ -253,7 +254,7 @@ void CWidgetHelpText::ProcessTopStyle()
         {
             m_nState = STATE_ANIMATING_IN;
             m_fStateTime = 0.0f;
-            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_DISPLAY_INFO, 0.0f, 1.0f);
         }
         break;
 
@@ -306,7 +307,7 @@ void CWidgetHelpText::ProcessTopStyle()
 
             m_messages[9].Clear();
 
-            AudioEngine.ReportFrontendAudioEvent(32, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_DISPLAY_INFO, 0.0f, 1.0f);
         }
         break;
 
@@ -414,7 +415,7 @@ void CWidgetHelpText::RenderStat(float fX, float fY, bool bMidScreenStyle, float
     CSprite2d::DrawBarChart(fBarChartX, fBarChartY, fBarChartWidth, m_fTextHeight * 0.7f,
                             CMaths::Max(fStatValue / m_messages[0].m_fStatMaxValue * 100.0f, 2.0f),
                             CMaths::Max(m_messages[0].m_fStatRate / m_messages[0].m_fStatMaxValue, 3.0f), false, true,
-                            HudColour.GetRGB(5, m_fTextAlpha * 255.0f),
+                            HudColour.GetRGB(HUD_COLOUR_WHITE, m_fTextAlpha * 255.0f),
                             HudColour.GetRGB(bPlusSign, m_fTextAlpha * 255.0f));
 
     CFont::PrintString(fBarChartX + fBarChartWidth + RsGlobal.screenWidth / 640.0f * 2.0f, fBarChartY,
