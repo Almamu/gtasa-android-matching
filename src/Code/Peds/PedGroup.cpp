@@ -3,8 +3,11 @@
 //   computes the sequence-ID test's `ands` after the CTaskSimpleNone vtable loads) and the second latch compare
 //   (`cmp sl,#5; ble` against the original's `cmp sl,#6; blt`). The latch compare is ISel's: loop-simplify's
 //   SeparateNestedLoop splits the while loop on iSeat's phi and placeSplitBlockCarefully puts the new outer header
-//   after if.end161, so ISel sees the latch's exit as the layout successor and inverts the compare. Which source
-//   shape keeps the original's block order is unconfirmed.
+//   after if.end161, so ISel sees the latch's exit as the layout successor and inverts the compare. It lands there
+//   because the block before while.cond is the third for loop's latch (its empty for.end is gone after the first
+//   SimplifyCFG), so neither the preheader nor the new outer header is "well placed"; the original must have had an
+//   outside predecessor just before while.cond. `else continue;` on either if, `if (!pFollower) continue;`, a
+//   `continue` after either branch, a for loop and `orderedMembership[iMember++]` all give the same IR (2026-11-02).
 // - CGroupEventHandler::ComputeResponseLeaderExitedCar: same size; one extra `uxtb` after the AnimGroup range test.
 //   The original's range test is on i32, which only a single evaluation of AnimGroup gives (`switch`: the early
 //   SimplifyCFG turns it into the range before InstCombine narrows the compares; the `||`/`&&` forms load it twice,
@@ -1397,8 +1400,8 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
                         pIntelligence->SetDefaultTask(pFollower, taskSequence);
                     }
                 }
-                iSeat++;
                 pLastFollower = pFollower;
+                iSeat++;
             }
             else
             {
