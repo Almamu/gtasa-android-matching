@@ -2,3 +2,4 @@ source,path,flags
 RWMBR/SDK/tool/png/zlib113/,zlib-1.1.3/,
 Code/jpeg/,jpeg-6b/,
 RWMBR/SDK/tool/png/lpng1012/,libpng-1.6.34/,-Ithirdparty/zlib-1.1.3 -ffinite-math-only -DPNG_ARM_NEON_OPT=0
+Code/Android/MPG123.c,mpg123-1.13.3/MPG123.c,-Ithirdparty/mpg123-1.13.3/Mobile -ffinite-math-only
