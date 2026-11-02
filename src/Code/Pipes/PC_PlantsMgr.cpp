@@ -286,9 +286,9 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
         {
             for (int32 X = nLeft; X <= nRight; X++)
             {
-                CSector *Sector = &CWorld::GetSector(X, Y);
-                CPtrList *List = &Sector->GetOverlapBuildingPtrList();
-                CPtrNode *pNode = List->GetHeadPtr();
+                CSector &Sector = CWorld::GetSector(X, Y);
+                CPtrList &List = Sector.GetOverlapBuildingPtrList();
+                CPtrNode *pNode = List.GetHeadPtr();
 
                 while (pNode)
                 {

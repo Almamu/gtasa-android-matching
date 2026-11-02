@@ -76,20 +76,20 @@ static RwInt32 BMPWriteFileHeader(RwStream *stream, RwInt32 category, RwUInt32 b
         RwStreamWrite(stream, &v, sizeof(v));
     }
     {
-        RwInt32 v = BMPLenFile(category, bitcount, x, y);
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = BMPLenFile(category, bitcount, x, y);
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt16 v = 0;
+        RwUInt16 v = 0;
         RwStreamWrite(stream, &v, sizeof(v));
     }
     {
-        RwInt16 v = 0;
+        RwUInt16 v = 0;
         RwStreamWrite(stream, &v, sizeof(v));
     }
     {
-        RwInt32 v = BMPFILEHEADERSIZE + BMPINFOHEADERSIZE;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = BMPFILEHEADERSIZE + BMPINFOHEADERSIZE;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
 
     return 0;
@@ -97,51 +97,51 @@ static RwInt32 BMPWriteFileHeader(RwStream *stream, RwInt32 category, RwUInt32 b
 
 static RwInt32 BMPWriteInfoHeader(RwStream *stream, RwInt32 category, RwUInt32 bitcount, RwUInt32 x, RwUInt32 y)
 {
-    RwUInt32 cbFix = BMPINFOHEADERSIZE;
+    RwInt32 cbFix = BMPINFOHEADERSIZE;
 
     {
-        RwInt32 v = cbFix;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = cbFix;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = x;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = x;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = y;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = y;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt16 v = 1;
+        RwUInt16 v = 1;
         RwStreamWrite(stream, &v, sizeof(v));
     }
     {
-        RwInt16 v = bitcount;
+        RwUInt16 v = bitcount;
         RwStreamWrite(stream, &v, sizeof(v));
     }
     {
-        RwInt32 v = 0;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = 0;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = 0;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = 0;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = 0;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = 0;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = 0;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = 0;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = 0;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = 0;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
     {
-        RwInt32 v = 0;
-        RwStreamWriteInt32(stream, &v, sizeof(v));
+        RwUInt32 v = 0;
+        RwStreamWriteInt32(stream, (RwInt32 *)&v, sizeof(v));
     }
 
     return 0;
@@ -219,7 +219,7 @@ static RwInt32 BMPWriteRow(RwStream *stream, RwImage *image, RwInt32 y, RwUInt32
 static RwInt32 BMPWriteBits(RwStream *stream, RwUInt32 cx, RwUInt32 cy, RwUInt32 cBitCount, RwImage *image)
 {
     RwInt32 y;
-    RwUInt32 nbyte;
+    RwInt32 nbyte;
     RwPixel24 *packed;
 
     nbyte = cx * sizeof(RwPixel24);

@@ -595,18 +595,21 @@ void CObject::RemoveLighting(bool reset)
 
 inline bool CRenderer::SetupVehiclePedLights(CPhysical *pEntity)
 {
+    float LightMult;
+
     CCarFXRenderer::SetFxEnvMapLightMult(1.0f);
     if (pEntity->m_nPhysicalFlags.bRenderScorched)
     {
         WorldReplaceNormalLightsWithScorched(Scene.world, 0.18f);
         return false;
     }
-
-    CVector posn = pEntity->GetPosition();
-    pEntity->m_lightingFromPointLights = 0.0f;
-    float LightMult = CPointLights::GenerateLightsAffectingObject(&posn, &pEntity->m_lightingFromPointLights, pEntity);
-    float Temp = CMaths::MultNorm(pEntity->GetLightingFromCol(true), 0.95f) + 0.05f;
-    LightMult = CMaths::MultNorm(LightMult, Temp);
+    else
+    {
+        CVector Temp = pEntity->GetPosition();
+        pEntity->m_lightingFromPointLights = 0.0f;
+        LightMult = CPointLights::GenerateLightsAffectingObject(&Temp, &pEntity->m_lightingFromPointLights, pEntity);
+        LightMult = CMaths::MultNorm(LightMult, CMaths::MultNorm(pEntity->GetLightingFromCol(true), 0.95f) + 0.05f);
+    }
 
     CCarFXRenderer::SetFxEnvMapLightMult(LightMult);
     SetLightColoursForPedsCarsAndObjects(LightMult);
@@ -1455,7 +1458,7 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn, flo
     if (!pEntity->IsInCurrentArea())
         return false;
 
-    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+    CAtomicModelInfo *pModelInfo = (CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
     CTimeInfo *pTimeInfo = pModelInfo->GetTimeInfo();
     if (pTimeInfo && CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(), pTimeInfo->GetTimeOff()) != true)
         return false;

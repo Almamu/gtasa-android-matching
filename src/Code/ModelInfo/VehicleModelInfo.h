@@ -280,7 +280,7 @@ public:
     void SetFlags(int32 flags) { m_flags = flags; }
     void SetFlag(int32);
     void ClearFlag(int32);
-    bool GetFlag(int32 flag) { return (m_flags & flag) != 0; }
+    bool GetFlag(int32 flag) { return (m_flags & (1 << flag)) != 0; }
     void SetComponentRulesMask(uint32 rules) { m_compRules = rules; }
     int32 ChooseComponent();
     int32 ChooseSecondComponent();

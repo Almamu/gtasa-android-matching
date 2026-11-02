@@ -1359,13 +1359,13 @@ void CObject::Teleport(CVector NewCoors, Bool8 bClearOrientation)
 void CObject::TryToFreeUpTempObjects(int32 num)
 {
     CObject *pObj;
-    CObjectPool *pObjPool = &CPools::GetObjectPool();
-    int32 i = pObjPool->GetSize();
+    CObjectPool &pObjPool = CPools::GetObjectPool();
+    int32 i = pObjPool.GetSize();
 
     while (num > 0 && i)
     {
         i--;
-        pObj = pObjPool->GetSlot(i);
+        pObj = pObjPool.GetSlot(i);
         if (pObj && pObj->ObjectCreatedBy == TEMP_OBJECT && pObj->IsVisible() == false)
         {
             CWorld::Remove(pObj);

@@ -123,19 +123,19 @@ void CCover::Update()
     }
     else if ((CTimer::m_FrameCounter & 7) == 5)
     {
-        CPtrNodeDoubleLink *pNode = m_ListOfProcessedBuildings.GetHeadPtr();
+        CPtrNode *pNode = m_ListOfProcessedBuildings.GetHeadPtr();
         while (pNode)
         {
-            CBuilding *pBuilding = (CBuilding *)pNode->GetPtr();
-            CPtrNodeDoubleLink *pNext = (CPtrNodeDoubleLink *)pNode->GetNextPtr();
+            CPtrNode *pNextNode = pNode->GetNextPtr();
+            CEntity *pBuilding = (CEntity *)pNode->GetPtr();
 
-            if (!ShouldThisBuildingHaveItsCoverPointsCreated(pBuilding))
+            if (!ShouldThisBuildingHaveItsCoverPointsCreated((CBuilding *)pBuilding))
             {
                 RemoveCoverPointsForThisEntity(pBuilding);
-                pNode->Remove(m_ListOfProcessedBuildings);
-                delete pNode;
+                ((CPtrNodeDoubleLink *)pNode)->Remove(m_ListOfProcessedBuildings);
+                delete (CPtrNodeDoubleLink *)pNode;
             }
-            pNode = pNext;
+            pNode = pNextNode;
         }
 
         if (FindPlayerVehicle(-1, false))
@@ -284,16 +284,16 @@ void CCover::FindCoverPointsForThisBuilding(CBuilding *pBuilding)
     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pBuilding->GetModelIndex());
 
     Int32 NumEffects = pModelInfo->GetNum2dEffects();
-    for (Int32 C = 0; C < NumEffects; C++)
+    for (int32 C = 0; C < NumEffects; C++)
     {
         C2dEffect *pEffect = pModelInfo->Get2dEffect(C);
 
         if (pEffect->m_type == ET_COVERPOINT)
         {
-            CVector Dir(pEffect->attr.c.DirOfCoverX, pEffect->attr.c.DirOfCoverY, 0.0f);
-            UInt8 CoverDir = FindDirFromVector(Multiply3x3(pBuilding->GetMatrix(), Dir));
+            CVector Temp(pEffect->attr.c.DirOfCoverX, pEffect->attr.c.DirOfCoverY, 0.0f);
+            UInt8 Dir = FindDirFromVector(Multiply3x3(pBuilding->GetMatrix(), Temp));
             CVector Coors = pBuilding->GetMatrix() * pEffect->m_posn;
-            AddCoverPoint(3, pBuilding, &Coors, pEffect->attr.c.Usage, CoverDir);
+            AddCoverPoint(3, pBuilding, &Coors, pEffect->attr.c.Usage, Dir);
         }
     }
 }

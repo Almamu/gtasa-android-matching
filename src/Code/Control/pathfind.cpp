@@ -888,7 +888,7 @@ float CPathFind::CalcRoadDensity(float TestX, float TestY)
 {
     float DensityCount = 0.0f;
     Int32 Region, Node, Link;
-    Int32 DbgNodesInArea;
+    Int32 DbgNodesInArea = 0;  // unused
     float DeltaX, DeltaY, Length;
     CPathNode *pNode, *pOtherNode;
     CNodeAddress OtherNode;
@@ -1281,8 +1281,8 @@ Int32 CPathFind::RecordNodesInCircle(const CVector &Centre, const float Radius, 
                                      CNodeAddress *Nodes, bool bIgnoreSwitchedOff, bool bIgnoreBetweenLevels,
                                      bool bIgnoreAlreadyFound, bool bBoatNodes, bool bIgnoreInteriors)
 {
-    Int32 Region, ClosestNode, Node;
-    float ClosestDist;
+    Int32 Region, ClosestNode = 0, Node;
+    float ClosestDist = 10000.0f;  // DWARF: ClosestNode const 0, ClosestDist 10000.0f, both unused
     Int32 StartNode, EndNode;
     Int32 iNoOfNodes = 0;
 

@@ -157,7 +157,7 @@ static RwImage *CharsetImageSet(RwImage *image)
 {
     RtCharsetDesc desc;
     RwInt32 rasSize;
-    RwInt32 stride;
+    RwUInt32 stride;
     const RtGlyphRow *charBitsIn;
     RwInt32 column, row, j;
     RwUInt8 *charBase;

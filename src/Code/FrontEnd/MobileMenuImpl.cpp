@@ -181,7 +181,7 @@ void Menu_LoadSettings()
 {
     FxQuality_e SavedfxQuality;
     u_native fid;
-    bool check_controls;
+    bool check_controls = false;  // unused
 
     CFileMgr::SetDirMyDocuments();
 

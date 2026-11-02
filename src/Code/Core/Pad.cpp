@@ -802,8 +802,9 @@ void CPad::Update(Int16 PadNum)
     if (CWidgetButton *pWidget = (CWidgetButton *)CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT))
         bRhythm = pWidget->GetEnabled();
 
-    for (Int32 C = 9; C > 0; C--)
-        SteeringLeftRightBuffer[C] = SteeringLeftRightBuffer[C - 1];
+    // The DWARF's C counts down from 8
+    for (Int32 C = 8; C >= 0; C--)
+        SteeringLeftRightBuffer[C + 1] = SteeringLeftRightBuffer[C];
 
     if (JustOutOfFrontEnd)
         JustOutOfFrontEnd--;

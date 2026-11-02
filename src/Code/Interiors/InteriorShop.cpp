@@ -365,7 +365,7 @@ void Interior_c::Shop_FurnishCeiling()
     int32 left;
     int32 right;
 
-    int32 bottom;
+    int32 bottom = 0;  // unused
     int32 top;
 }
 

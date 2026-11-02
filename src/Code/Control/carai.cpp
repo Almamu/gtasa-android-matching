@@ -1182,7 +1182,7 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle)
                 new CTaskComplexLeaveCar(pVehicle, 0, 0, true, false), false);
     }
 
-    int iTime = 0;
+    int iTime = 100;
     for (int i = 0; i < pVehicle->m_nMaxPassengers; i++)
     {
         if (pVehicle->pPassengers[i])
@@ -1196,7 +1196,7 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle)
             {
                 pVehicle->pPassengers[i]->GetPedIntelligence()->AddTaskPrimary(
                     new CTaskComplexLeaveCar(pVehicle, 0, 0, true, false), false);
-                iTime += CGeneral::GetRandomNumberInRange(500, 1000);
+                iTime += CGeneral::GetRandomNumberInRange(200, 400);
             }
         }
     }
