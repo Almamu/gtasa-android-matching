@@ -192,9 +192,10 @@ void CFireManager::Update()
             }
         }
 
-        // The original reads m_Fires[BiggestFire].m_vLocation in the loop below (its loads aren't hoisted), so this
-        // copy is dead (GroupCenter keeps no location).
-        GroupCenter = m_Fires[BiggestFire].m_vLocation;
+        // GroupCenter is never read (it keeps no location). Zeroed through a CVector temporary, not copied from
+        // m_Fires[BiggestFire] (which reorders the loops' phis); summing the weighted positions into it on the blank
+        // line 359 (between Weight and TotalWeight) gives the same code.
+        GroupCenter = CVector(0.0f, 0.0f, 0.0f);
         TotalWeight = 0;
         float TotalStrength = 0.0f;
 
@@ -213,10 +214,11 @@ void CFireManager::Update()
 
         if (TotalWeight != 0 && TotalStrength > 4.0f)
         {
-            // Declared on lines 371-373 of the original but unused: the colours are computed in the call (line 379).
-            UInt8 R2;
-            UInt8 G2;
-            UInt8 B2;
+            // Unused (the colours are computed in the call). The DWARF has them at function scope with no location, as a
+            // function-local static's debug info is: no allocas, so the loops' phis keep the original's order.
+            static UInt8 R2;
+            static UInt8 G2;
+            static UInt8 B2;
             float Size = MIN(TotalStrength - 6.0f + 3.0f, 7.0f);
             float Random = CGeneral::GetRandomNumberInRange(0.6f, 1.0f);
             CVector TempCoors = m_Fires[BiggestFire].m_vLocation;
