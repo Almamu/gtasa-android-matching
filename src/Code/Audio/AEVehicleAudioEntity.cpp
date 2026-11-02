@@ -6403,25 +6403,22 @@ void CAEVehicleAudioEntity::ProcessDummyTrainEngine(cVehicleParams &VehicleParam
     fCosAngle = DotProduct(pTrain->GetMatrix().GetForward(), vUp);
     PitchWithHeightAdj = fPitchOnHill * MIN(MAX(fCosAngle, -0.3), 0.3);
 
-    // FAKEMATCH (#732): the original's line table has one copy of the direction and clamp lines (the load right after the
-    // bDerailed test); the compiler duplicated them into the derailed path. Only this source-level duplication (with
-    // the derailed branch first) reproduces that block layout.
-    if (pTrain->m_nTrainFlags.bDerailed)
-    {
-        fLinearSpeed = 0.0f;
-        if (!pTrain->m_nTrainFlags.bDirection)
-            fLinearSpeed = -fLinearSpeed;
-        fRatio = 0.0f;
-    }
-    else
-    {
+    // The derailed test is made twice (the second leaves no code; the clamp, 9325, is at two tabs and in one column, a
+    // macro): jump threading duplicates the direction line (9321) into the derailed path, where it folds to +-0 and
+    // the clamp to 0 (`fRatio` is only ever d9 in the location list). Which way round the second test reads is
+    // undecidable from the binary (`if (bDerailed) fRatio = 0.0f; else ...` gives the same code and DWARF).
+    if (!pTrain->m_nTrainFlags.bDerailed)
         fLinearSpeed = pTrain->LinearSpeed;
-        if (!pTrain->m_nTrainFlags.bDirection)
-            fLinearSpeed = -fLinearSpeed;
-        fRatio = (ABS(fLinearSpeed) > 1.0f ? 1.0f : ABS(fLinearSpeed)) < 0.0f
-                     ? 0.0f
-                     : (ABS(fLinearSpeed) > 1.0f ? 1.0f : ABS(fLinearSpeed));
-    }
+    else
+        fLinearSpeed = 0.0f;
+
+    if (pTrain->m_nTrainFlags.bDirection == 0)
+        fLinearSpeed *= -1;
+
+    if (!pTrain->m_nTrainFlags.bDerailed)
+        fRatio = MAX(0.0f, MIN(1.0f, ABS(fLinearSpeed)));
+    else
+        fRatio = 0.0f;
 
     if (m_DummyEngineBank == 133)
         fVolume = fMinEngineVolume + CAEAudioUtility::AudioLog10(fRatio) * 20.0f;
