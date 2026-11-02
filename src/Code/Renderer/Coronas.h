@@ -56,6 +56,28 @@ public:
 class CCoronas
 {
 public:
+    // The DWARF's (anonymous, in the original's Coronas.h at lines 92 and 94)
+    enum
+    {
+        CORONATYPE_SHINYSTAR,
+        CORONATYPE_HEADLIGHT,
+        CORONATYPE_MOON,
+        CORONATYPE_REFLECTION,
+        CORONATYPE_HEADLIGHTLINE,
+        CORONATYPE_HEX,
+        CORONATYPE_CIRCLE,
+        CORONATYPE_RING,
+        CORONATYPE_STREAK,
+        CORONATYPE_TORUS,
+        CORONATYPE_NONE,
+    };
+    enum
+    {
+        FLARETYPE_NONE,
+        FLARETYPE_SUN,
+        FLARETYPE_HEADLIGHTS,
+    };
+
     static float LightsMult;
     static float ScreenMult;
     static float SunScreenX;
