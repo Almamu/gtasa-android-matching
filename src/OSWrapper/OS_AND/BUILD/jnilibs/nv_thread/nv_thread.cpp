@@ -41,7 +41,7 @@ JNIEnv *NVThreadGetCurrentJNIEnv()
 
         int error = s_vm->AttachCurrentThread(&env, NULL);
         __android_log_print(ANDROID_LOG_DEBUG, "OSWrapper", "AttachCurrentThread: %d, 0x%p", error, env);
-        if (error || (env == NULL))
+        if (error || !env)
         {
             __android_log_print(ANDROID_LOG_DEBUG, "OSWrapper", "Error - could not attach thread to JVM!");
             return NULL;
