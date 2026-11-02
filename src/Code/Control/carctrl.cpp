@@ -1,20 +1,10 @@
-// Not matching yet (chunk #83): all 122 functions are drafted from the binary; 134 of the object's 138 functions
-// (with the weak copies it emits) match. Not matching (1), with a `// NONMATCHING:` note above it:
-//   SteerAICarWithPhysicsFollowPath_Racing (3416/3420): register allocation. The size gap is one `orr` (16-bit with r4,
-//     32-bit with r8): the coerced CLinkAddress arguments of DealWithBend_Racing for Links[TurnsAhead] and
-//     Links[TurnsAhead + 2] get r8/r4 in ours, r4/r8 in the original (greedy allocates the second one first, its live
-//     range is larger; their loop phis' order decides it, see the note), plus the order of the five loads after
-//     RemoveOnePathNode (post-RA scheduling).
-// The unit can only move to src/ once that function has its original size (the three below follow it).
+// CCarCtrl: the 122 functions of carctrl.cpp (138 with the weak copies the object emits), drafted from the binary.
+// FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
+// FAKEMATCH: DragCarToPoint's ThisRoadObjectCouldMove call (layout; see its note).
+// SteerAICarWithPhysicsFollowPath_Racing has the dead OldDirX..NewDirY computations the original has (see its note).
 // FindMaxSteerAngle (inlined everywhere) has the DWARF's locals (Speed, MaxForSpeed, BaseVal; MIN as a macro: no
 // CMaths::Min is inlined in the original); same bytes either way.
-// FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
-// Three more differ only in a tail call's b/b.w offset, which the assembler resolves inside the unit: they match once
-// every function before them has its original size (GetAIHeliToFlyInDirection, SteerAIHeliTowardsTargetCoors,
-// SteerAICarWithPhysics_OnlyMission).
-// Layout: ThisRoadObjectCouldMove sits after FindGhostRoadHeight in the original, so some function there (probably
-// DragCarToPoint) called it in a way IPSCCP folded away before inlining (no inlined-subroutine record); ours is laid
-// out at its definition. Data: the globals keep their .data values; CDebug::DebugLog's weak copy comes from Debug.h.
+// Data: the globals keep their .data values; CDebug::DebugLog's weak copy comes from Debug.h.
 #include "carctrl.h"
 #include "autopilot.h"
 #include "carai.h"
@@ -122,7 +112,7 @@ void CCarCtrl::Init()
     Int32 C;
 
     CarDensityMultiplier = 1.0f;
-    NumRandomCars = NumLawEnforcerCars = 0;
+    NumLawEnforcerCars = NumRandomCars = 0;
     NumMissionCars = 0;
     NumParkedCars = 0;
     NumPermanentVehicles = 0;
@@ -155,7 +145,7 @@ void CCarCtrl::ReInit()
     Int32 C;
 
     CarDensityMultiplier = 1.0f;
-    NumRandomCars = NumLawEnforcerCars = 0;
+    NumLawEnforcerCars = NumRandomCars = 0;
     NumMissionCars = 0;
     NumParkedCars = 0;
     NumPermanentVehicles = 0;
@@ -567,7 +557,7 @@ void CCarCtrl::GenerateOneRandomCar()
 
     {
         Int32 TotalCarsOnMap =
-            NumLawEnforcerCars + NumRandomCars + NumMissionCars + NumAmbulancesOnDuty + NumFireTrucksOnDuty;
+            NumRandomCars + NumLawEnforcerCars + NumMissionCars + NumAmbulancesOnDuty + NumFireTrucksOnDuty;
 
         float LocalCarDensityMultiplier = CarDensityMultiplier;
         if (CCullZones::FewerCars())
@@ -4670,6 +4660,13 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     float HeightSampleRangeUp = 3.0f;
     float HeightSampleRangeDown = 3.0f;
 
+    // FAKEMATCH: a stand-in for a use of ThisRoadObjectCouldMove that the original's DragCarToPoint has and that folds
+    // away (it returns false). The layout shows it: ThisRoadObjectCouldMove (defined near the end of the file) sits
+    // right after FindGhostRoadHeight, where clang appends a function first referenced while emitting DragCarToPoint
+    // (whose own position comes from an earlier caller). Where and how it was used isn't known: the ten lines the
+    // line table has nothing for before the FramesFloating test are a guess.
+    ThisRoadObjectCouldMove(pVehicle->GetModelIndex());
+
     if (pVehicle->AutoPilot.FramesFloating > 16)
     {
         HeightSampleRangeUp = 100.0f;
@@ -6230,26 +6227,15 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
     }
 }
 
-// NONMATCHING: idiff ratio 0.914 (the BMX test written type first, as in SteerAICarWithPhysicsFollowPath, took it from 0.89
-// and fixed the block layout and the duplicated final stores). What's left is scheduling: after the node advance's
-// RemoveOnePathNode call the original loads all five fields (OldLink, NewLink, InvertDirOldLink, InvertDirNewLink, NewLane)
-// before the five stores, in source order, and stores them in source order; ours stores them in reverse. Moving the five IR
-// loads above the stores (IR experiment, same instructions) gives 0.991 and fixes the whole function's register allocation
-// (the left differences: the InvertDirOldLink store one slot later, r4/r8 swapped in the DealWithBend_Racing argument
-// setup, a missing alignment nop). No source shape tried gives that IR: any statement order, loop forms for Link,
-// branch weights on every conditional branch.
-// The location lists gave two logic fixes without moving bytes: the steering clamps set bDontAccellerate (=1 from the
-// clamp, and it is the flag the gas test reads) while bTurningIsUrgent is set when DealWithBend_Racing finds a bend; the
-// loop clipping to the links ahead counts C from 5 down to 2 (C's constants are 5 and 4, ours were 3 and 2). By
-// mnemonic the two have the same instructions (0.984 aligned); the rest is registers and the five loads' order.
-// The 4 bytes: the DealWithBend_Racing call's coerced CLinkAddress arguments are loop-carried registers whose low half
-// each iteration replaces (bfc/bic + orr). Greedy (-debug-only=regalloc) takes Links[TurnsAhead + 2]'s (bfc) before
-// Links[TurnsAhead]'s (bic, its live range has a gap at the bic) and gives them r4 and r8; the original has them the
-// other way round, and `orr r4` is 16-bit where `orr.w r8` isn't. The four are phis of the coerce temporaries (tmp312..318
-// in -O2 IR) in the TurnsAhead loop's header, in the order 318, 316, 314, 312 (last argument first); reversing them by IR
-// surgery gives the original's 3420 bytes. Their order comes from SROA/mem2reg's processing of the second batch of
-// allocas (tools/m2rorder.py doesn't model it): some temporary or local the original has elsewhere in the function
-// and the draft lacks (or the reverse) is the likely source
+// The racing version of SteerAICarWithPhysicsFollowPath ignores the lanes, but it still works out the links' directions
+// (OldDirX..NewDirY) as the other one does, twice, and never uses them (dead code: the DWARF lists the four locals with no
+// location). The first set leaves inlined FindLinkPointer calls on lines 8281 and 8284 (three lines apart, like the other
+// function's OldDirX/NewDirX) whose loads the link coordinates below reuse; the second (after the node advance, in the
+// 24 lines the line table has nothing for after `if (OldNode < NewNode)`, where PickNextNodeToFollowPath recomputes them)
+// leaves nothing. Both are needed: assigned twice, the four locals and the FindLinkPointer calls' coerce temporaries
+// stay off mem2reg's quick path, which sets the TurnsAhead loop's phi order and with it the DealWithBend_Racing
+// arguments' registers (docs/symptoms/dead-code-allocas-set-mem2reg-phi-order.md). The second set's place is a
+// reconstruction.
 void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float *pSteerAngle, float *pGasPedal,
                                                       float *pBrakePedal, bool *pHandBrake)
 {
@@ -6284,6 +6270,16 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
     {
         CarDirX = 1.0f;
     }
+
+    OldDirX =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+    OldDirY =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+
+    NewDirX =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+    NewDirY =
+        ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
 
     // racing cars drive through the middle of the links
     OldLinkCoorsX = ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX();
@@ -6370,6 +6366,15 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float 
         {
             pVehicle->AutoPilot.InvertDirNewLink = 1;
         }
+
+        OldDirX =
+            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+        OldDirY =
+            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
+        NewDirX =
+            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
+        NewDirY =
+            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
     }
 
     // the links ahead of us, to look for bends
