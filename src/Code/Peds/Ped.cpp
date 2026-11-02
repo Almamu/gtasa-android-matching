@@ -4982,20 +4982,22 @@ void CPed::GetHeadAndFootPositions(CVector &vecPedHead, CVector &vecPedFeet, boo
 
     if (bOffset)
     {
-        // FAKEMATCH (#706): the DWARF declares vecOffsetHead/vecOffsetFeet (lines 9488-9489) before tempVectorHead/
-        // tempVectorFeet (9491-9492); declared in that order, the two pairs swap stack slots
-        CVector tempVectorHead(0.0f, 0.0f, 0.0f);
-        CVector tempVectorFeet(0.0f, 0.0f, 0.0f);
-        CVector vecOffsetHead(0.5f, 0.0f, 0.2f);
-        CVector vecOffsetFeet(-0.5f, 0.0f, -0.2f);
+        // The offsets receive the transformed vectors and the temporaries hold the constants: the DWARF puts
+        // vecOffsetHead at sp+0x28 (the first call's output, which is added to vecPedHead) and its inlined
+        // constructor (line 9488) stores the zeros there; tempVectorHead's (9491) stores 0.5, 0, 0.2 at sp+0x10
+        CVector vecOffsetHead(0.0f, 0.0f, 0.0f);
+        CVector vecOffsetFeet(0.0f, 0.0f, 0.0f);
 
-        RwV3dTransformVectors((RwV3d *)&tempVectorHead, (RwV3d *)&vecOffsetHead, 1,
+        CVector tempVectorHead(0.5f, 0.0f, 0.2f);
+        CVector tempVectorFeet(-0.5f, 0.0f, -0.2f);
+
+        RwV3dTransformVectors((RwV3d *)&vecOffsetHead, (RwV3d *)&tempVectorHead, 1,
                               (RwMatrix *)&TheCamera.m_cameraMatrix);
-        RwV3dTransformVectors((RwV3d *)&tempVectorFeet, (RwV3d *)&vecOffsetFeet, 1,
+        RwV3dTransformVectors((RwV3d *)&vecOffsetFeet, (RwV3d *)&tempVectorFeet, 1,
                               (RwMatrix *)&TheCamera.m_cameraMatrix);
 
-        vecPedHead += tempVectorHead;
-        vecPedFeet += tempVectorFeet;
+        vecPedHead += vecOffsetHead;
+        vecPedFeet += vecOffsetFeet;
     }
 }
 
