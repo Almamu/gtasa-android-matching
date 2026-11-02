@@ -212,23 +212,16 @@ void CPhoneInfo::Update()
     {
         if (ms_aPhone[i].bNearBy)
         {
-            // FAKEMATCH: the line table puts the ringing cases (4-6) first, then 8, then 9, but only this case order
-            // (with the quiet states listed first) gives the original's literal pool and hoisted GOT loads
+            // FAKEMATCH: the cases' bodies follow the line table (4-6 on 295-368, 8 on 404, 9 on 416-457), but the
+            // original's case list starts with 8 (its literal pool and hoisted GOT loads need it). Two empty cases
+            // give that: `case VACANT: break;` (dropped by the first SimplifyCFG, moving the last case, 9, into its
+            // slot) and a first case whose body only empties after SROA (dropped by a later SimplifyCFG, moving 8 to
+            // the front). Their values and that body (here a store to the dead local bIsRinging, which the DWARF lists
+            // without a location) are guesses: any such pair matches
             switch (ms_aPhone[i].nState)
             {
-            case VACANT:
-            case OCCUPIED:
-            case DESTROYED:
             case SCRIPT_DISABLED:
-                break;
-            case SCRIPT_RINGING_NOMESSAGE:
-                if ((CTimer::GetTimeInMilliseconds() / 1880) & 1)
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z =
-                        1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
-                else
-                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f;
-                ms_aPhone[i].pEntity->UpdateRwMatrix();
-                ms_aPhone[i].pEntity->UpdateRwFrame();
+                bIsRinging = false;
                 break;
             case SCRIPT_RINGING_MESSAGEONCE:
             case SCRIPT_RINGING_MESSAGEREPEATEDLY:
@@ -272,9 +265,20 @@ void CPhoneInfo::Update()
                     }
                 }
                 break;
+            case VACANT:
+                break;
             case SCRIPT_QUIET_MESSAGEREPEATEDLY:
                 if (CTimer::GetTimeInMilliseconds() - ms_aPhone[i].TimeStuffHappened > 60000)
                     ms_aPhone[i].nState = SCRIPT_RINGING_MESSAGEREPEATEDLY_ALREADY;
+                break;
+            case SCRIPT_RINGING_NOMESSAGE:
+                if ((CTimer::GetTimeInMilliseconds() / 1880) & 1)
+                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z =
+                        1.0f + (CGeneral::GetRandomNumber() & 1023) / 16000.0f;
+                else
+                    ms_aPhone[i].pEntity->GetMatrix().GetUp().z = 1.0f;
+                ms_aPhone[i].pEntity->UpdateRwMatrix();
+                ms_aPhone[i].pEntity->UpdateRwFrame();
                 break;
             }
 
