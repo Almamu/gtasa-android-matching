@@ -12,5 +12,9 @@ still in memory at that InstCombine, the final test's `trunc i8 -> i1` is canoni
 first, and the phis the late SROA builds after inlining have a non-trunc user and stay i8. Shown in
 `CStuntJumpManager::Update` (stuntjump.cpp, #1162): `bool bRestore` matches when one assignment goes through an
 inline `static void SetTrue(bool &b) { b = true; }` (the address escapes until the inliner; a helper that only stores
-a constant leaves no inlined-subroutine DIE). What the original had there is still unknown; look for a by-reference
-use of the local that inlining removes.
+a constant leaves no inlined-subroutine DIE). Any one of the four assignments through the helper is enough, and so are
+all four. What the original had there is still unknown, but the DWARF narrows it: the original's compile unit has no
+`bool &` or `bool *` type at all (a compiled helper of ours leaves none either), so it wasn't a member function of a
+class the unit describes (class definitions list every method's declaration with its parameter types). A free inline
+function or template taking the local by reference or pointer fits; the draft now spells it as such a helper (still a
+FAKEMATCH, but with the DWARF's `bool`).

@@ -55,6 +55,12 @@ void CStuntJumpManager::ShutdownForRestart()
     m_iNumCompleted = 0;
 }
 
+// See the FAKEMATCH in Update.
+static inline void SetRestore(bool &bRestore)
+{
+    bRestore = true;
+}
+
 void CStuntJumpManager::Update()
 {
     if (mp_poolStuntJumps == NULL)
@@ -131,33 +137,33 @@ void CStuntJumpManager::Update()
             return;
         }
 
-        // FAKEMATCH (#1162): the DWARF says bool. As a bool, InstCombine slices its i8 phis into i1 ones (all their
-        // users are truncs), and the bInVehicle test becomes lsls/moveq instead of the original's `orn`/`and #1` with a
-        // final `cbz`; as a uint8 the phis stay i8 and everything matches. The bool spelling that keeps them i8 isn't
-        // found. What it needs: the local promoted only after the first InstCombine, which then canonicalises the
-        // final `trunc` of its load to `icmp ne` (a non-trunc user, so the phis aren't sliced). A bool matches when
-        // one of its assignments goes through an inline helper taking `bool &` (the address escapes until the
-        // inliner, past the early SROA and mem2reg; such a helper leaves no inlined-subroutine DIE). The original's
-        // construct is unknown.
-        uint8 bRestore = false;
+        // FAKEMATCH (#1162): the restore flag is set through SetRestore (a `bool &` helper inlined away), which isn't
+        // known to be the original's construct. Plainly assigned, a bool's i8 phis are sliced into i1 ones by the first
+        // InstCombine (all their users are truncs) and the bInVehicle test becomes lsls/moveq instead of the original's
+        // `orn`/`and #1` with a final `cbz`. Taking the address keeps the local in memory until the inliner, past the
+        // first InstCombine, which canonicalises the final test's trunc to `icmp ne` so the phis stay i8. Any one of the
+        // four assignments through the helper is enough. The DWARF can't tell: the helper leaves no inlined-subroutine
+        // DIE and no `bool &` type (the original's CU has none either, so it wasn't a member function of a class the
+        // CU describes). A `uint8 bRestore` matched too, but the DWARF says bool.
+        bool bRestore = false;
 
         if (pVehicle->m_nNoOfCollisionRecords != 0 && m_iTimer >= 100)
         {
-            bRestore = true;
+            SetRestore(bRestore);
         }
         else
         {
             if (pPlayerInfo->PlayerState != 0)
-                bRestore = true;
+                SetRestore(bRestore);
 
             // The null test leaves no code (pVehicle was dereferenced on every path here), but the columns have it:
             // the load at the flag's column, the `orn` at the `||`'s, as in the JUMP_INACTIVE case.
             if (!(pPlayerPed->m_nPedFlags.bInVehicle) || pVehicle == NULL)
-                bRestore = true;
+                SetRestore(bRestore);
 
             if (pVehicle->GetStatus() == STATUS_WRECKED || pVehicle->m_nVehicleFlags.bIsDrowning ||
                 pVehicle->m_nPhysicalFlags.bIsInWater)
-                bRestore = true;
+                SetRestore(bRestore);
 
             if (mp_Active->m_bbEnd.IsPointWithin(pVehicle->GetPosition()))
                 m_bHitReward = true;

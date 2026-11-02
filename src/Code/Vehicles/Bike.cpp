@@ -2097,15 +2097,21 @@ void CBike::PreRender()
                     nUseWheelLine = 3;
             }
 
+            // Before the wheel position: nWheelParticleFlags's location list is `=4` then the final value (set after the
+            // position, it's the other way round). The flag is compared with `true` (`!= false` matches too): with a
+            // plain test both conditions fold into one select of their `and`, and the flag's 4/0 select isn't hoisted
+            // out of the loop.
+            nWheelParticleFlags = 0;
+            if (i == 0 && bDoFrontSkidSmoke == true)
+                nWheelParticleFlags |= 4;
+
             float fTyreTouchSide = GetColModel().GetBoundBoxMin().z * 0.8f * CMaths::Sin(RideAnimData.m_fLeanAngle);
             CVector vecRearWheelColPoint = m_aWheelColPoints[nUseWheelLine].GetPosition();
             vecRearWheelColPoint += fTyreTouchSide * GetMatrix().GetRight();
 
-            nWheelParticleFlags = bWheelBloody[i];
-            if (i == 0)
-                // FAKEMATCH: the inverted ternary keeps InstCombine from folding the hoisted 4/0 select into
-                // select(and) (#1046)
-                nWheelParticleFlags |= !bDoFrontSkidSmoke ? 0 : 4;
+            if (bWheelBloody[i])
+                nWheelParticleFlags |= 1;
+
             if (bMoreSkidMarks[i])
                 nWheelParticleFlags |= 2;
 
