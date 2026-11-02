@@ -682,7 +682,37 @@ public:
     virtual bool ProcessPed(CPed *pPed);  // vtable 9
     void UpdateChoke(CPed *pPed, CPed *pAttacker, bool8 isTeargas);
     static void DeleteAnimChokeCB(CAnimBlendAssociation *pAnim, void *pData);
-    virtual void Serialize();  // vtable 8
+    virtual void Serialize()  // vtable 8
+    {
+        {
+            int taskType = GetTaskType();
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&taskType, 4);
+        }
+        if (GetTaskType() == CTaskTypes::TASK_SIMPLE_CHOKING)
+        {
+            if (m_pAttacker)
+            {
+                int ref = GettPoolPedRef(m_pAttacker);
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+            }
+            else
+            {
+                int ref = -1;
+                if (UseDataFence)
+                    AddDataFence();
+                CGenericGameStorage::SaveDataToWorkBuffer(&ref, 4);
+            }
+            if (UseDataFence)
+                AddDataFence();
+            CGenericGameStorage::SaveDataToWorkBuffer(&m_bIsTeargas, 1);
+        }
+        else
+            ClassSerializeError(CTaskTypes::TASK_SIMPLE_CHOKING, GetTaskType());
+    }
     static CTask *CreateTask()
     {
         CPed *m_pAttacker;

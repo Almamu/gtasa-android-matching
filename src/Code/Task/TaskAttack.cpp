@@ -1,20 +1,13 @@
-// TaskAttack.cpp (chunk #165): most functions match; what's left:
-// - Every function has the original's size; three differ (CTaskSimpleFight::ProcessPed: register rotation,
-//   ChooseAttackAI: the order of line 1661's merged tests, GangDriveBy::ProcessPed: an AimGun block-placement tie):
-//   one more must match before the move, as at most two may go to config/nonmatching.csv.
+// TaskAttack.cpp (chunk #165): builds from src/; two same-size functions are taken from the original
+// (config/nonmatching.csv): CTaskSimpleFight::ProcessPed (register rotation) and CTaskSimpleGangDriveBy::ProcessPed
+// (an AimGun block-placement tie), each with a NONMATCHING comment saying what was tried.
 // - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
 //   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
 //   the table into that function's literal pool (adr) and FightHitPed stops matching.
 // - ChooseAttackPlayer matches with marked target-scan/register workarounds; cleanup #1072 tracks its natural form.
-// - Drafted, not matching yet: each has a `// TODO:` or `// NONMATCHING:` line above it (mostly block layout and
-//   register allocation).
-// - The globals CHAIN_COUNT_LIMIT (2), FIGHT_CONTROL_TIME_TO_IDLE (60000.0f), FIGHT_CONTROL_BLOCK_CHANCE (2.0f),
-//   FIGHT_CONTROL_BLOCK_MINTIME (500), FIGHT_CONTROL_BLOCK_MAXTIME (2000), FIGHTING_MAX_HEADING_DIFF
-//   (0.2617994f), ARM_IK_AIM_RATE (0.5f) and ARM_IK_AIM_BLEND_TIME (250) are only declared here;
-//   CTaskSimpleUseGun::WEAPON_RE_AIM_RATE (0.96f), CTaskSimpleGunControl::DEFAULT_GUN_ATTACK_PERIOD and
-//   CTaskSimpleFightingControl::DEFAULT_FIGHT_ATTACK_PERIOD (2000) aren't defined yet (types unconfirmed; check the
-//   DWARF and the .data order before moving the unit to src/).
+// - Globals are defined where the compile unit's variable DIEs put them (their .data order); the header's
+//   COLMISSION* statics come first in .bss.
 // - `inline` on a CreateSubTask the DWARF calls inline breaks the tail calls (COMDAT, b.w): leave it off.
 #include "TaskAttack.h"
 #include "../Animation/AnimBlendAssocGroup.h"
@@ -78,19 +71,13 @@
 #include "../Core/Camera.h"
 #include "../Control/gamelogic.h"
 
-// defined in this unit (.data); the merged draft must define these with the original values
 static const UInt32 AE_DOUBLE_HIT_DELAYS_MS[3] = {300, 400, 500};
-extern int CHAIN_COUNT_LIMIT;
-extern float FIGHT_CONTROL_TIME_TO_IDLE;
-extern float FIGHT_CONTROL_BLOCK_CHANCE;
-extern uint32 FIGHT_CONTROL_BLOCK_MINTIME;
-extern uint32 FIGHT_CONTROL_BLOCK_MAXTIME;
-extern float FIGHTING_MAX_HEADING_DIFF;
-extern float ARM_IK_AIM_RATE;
-extern int32 ARM_IK_AIM_BLEND_TIME;
 
+tMeleeComboSet CTaskSimpleFight::m_aComboData[13];
+CVector CTaskSimpleFight::m_aHitOffset[7];
 CColModel CTaskSimpleFight::m_sStrikeColModel;
 CCollisionData CTaskSimpleFight::m_sStrikeColData;
+CColSphere CTaskSimpleFight::m_sStrikeSpheres[1];
 
 CTaskSimpleFight::CTaskSimpleFight(CEntity *pTargetEntity, int nCommand, uint32 nIdlePeriod)
     : CTaskSimple(),
@@ -169,10 +156,12 @@ bool CTaskSimpleFight::MakeAbortable(CPed *pPed, const int iPriority, const CEve
     return false;
 }
 
-// TODO: doesn't match yet (same size and shape; m_nComboSet and m_nLastCommand loaded at line 361 get r3/r0
-// instead of r0/r1, and the rotation carries through the block and attack paths). The greedy allocator's trace:
+// NONMATCHING (config/nonmatching.csv): same size and shape; m_nComboSet and m_nLastCommand loaded at line 361 get
+// r3/r0 instead of r0/r1, and the rotation carries through the block and attack paths). The greedy allocator's trace:
 // m_nComboSet's live range (624) is queued after the block path's m_pAnim (1088), flags and m_nNextCommand ranges,
-// which take r0-r2; the original must give it a longer range (or them shorter ones) so it gets r0 first
+// which take r0-r2; the original must give it a longer range (or them shorter ones) so it gets r0 first. The
+// m_pAnim == NULL arm comes first (its calls are on lines 329-345, FightStrike's on 439: that sets the unit's function
+// order), which doesn't change the allocation.
 bool CTaskSimpleFight::ProcessPed(CPed *pPed)
 {
     if (m_bIsFinished)
@@ -218,7 +207,27 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
     if (m_nRequiredAnimGroup != ANIM_MELEE_UNARMED_1 && !m_bAnimsReferenced)
         GetAvailableComboSet(pPed, -1);
 
-    if (m_pAnim)
+    if (m_pAnim == NULL)
+    {
+        if (pPed->IsPlayer() && m_nIdleCounter > m_nIdlePeriod && m_nNextCommand == MCOMMAND_IDLE &&
+            m_nComboSet == MCOMBO_IDLE)
+            m_nNextCommand = MCOMMAND_END_SLOW;
+
+        if ((m_nNextCommand != MCOMMAND_IDLE || m_nComboSet != MCOMBO_IDLE) && m_nLastCommand != MCOMMAND_END_RUNAWAY)
+        {
+            m_nComboSet = GetAvailableComboSet(pPed, m_nNextCommand);
+            if (pPed->IsPlayer())
+            {
+                if (m_nNextCommand >= MCOMMAND_MOVE_FWD && m_nNextCommand <= MCOMMAND_MOVE_RIGHT)
+                    SetPlayerMoveAnim((CPlayerPed *)pPed);
+                else
+                    StartAnim(pPed, ChooseAttackPlayer(pPed));
+            }
+            else
+                StartAnim(pPed, ChooseAttackAI(pPed));
+        }
+    }
+    else
     {
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_CHAINSAW)
             pPed->m_PedWeaponAudioEntity.AddAudioEvent(154);
@@ -326,26 +335,6 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
                     }
                 }
             }
-        }
-    }
-    else
-    {
-        if (pPed->IsPlayer() && m_nIdleCounter > m_nIdlePeriod && m_nNextCommand == MCOMMAND_IDLE &&
-            m_nComboSet == MCOMBO_IDLE)
-            m_nNextCommand = MCOMMAND_END_SLOW;
-
-        if ((m_nNextCommand != MCOMMAND_IDLE || m_nComboSet != MCOMBO_IDLE) && m_nLastCommand != MCOMMAND_END_RUNAWAY)
-        {
-            m_nComboSet = GetAvailableComboSet(pPed, m_nNextCommand);
-            if (pPed->IsPlayer())
-            {
-                if (m_nNextCommand >= MCOMMAND_MOVE_FWD && m_nNextCommand <= MCOMMAND_MOVE_RIGHT)
-                    SetPlayerMoveAnim((CPlayerPed *)pPed);
-                else
-                    StartAnim(pPed, ChooseAttackPlayer(pPed));
-            }
-            else
-                StartAnim(pPed, ChooseAttackAI(pPed));
         }
     }
 
@@ -1154,6 +1143,8 @@ void CTaskSimpleFight::FightSetUpCol(float fRadius)
     m_sStrikeColModel.SetBoundBoxMax(CVector(fRadius, fRadius, fRadius));
 }
 
+int CHAIN_COUNT_LIMIT = 2;
+
 int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
 {
     int16 nChosenMove;
@@ -1271,15 +1262,10 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
     return nChosenMove;
 }
 
-// TODO: same size. IR surgery: the original's line 1661 is one block, `or i1 %fcmp, %tobool` (fRandAttack's test
-// first, the `& 2` test on the i8 flags) with the flags' zext above it in the rand() block; swapping that `or`'s
-// operands in IR built from a variant with `int nTmp = nCurrentComboFlags;` before the test gives the original's
-// bytes. In ours the zext is shared with the `& 0x40` test, so FoldBranchToCommonDest can't move it (two bonus
-// instructions) and the tests stay apart; with a dominating zext they merge early and Reassociate puts the
-// lower-ranked `& 2` test first. Any `and i1` that exists when Reassociate runs gets that order (its rank chain starts
-// at the flags phi, above rand() in the same block), so the original merges them in a SimplifyCFG after Reassociate
-// (the one after GVN and InstCombine, or the late one): something blocks FoldBranchToCommonDest until then. The source
-// that does that isn't found.
+// The inner test's body repeats the final `fRandAttack > 0.5f` test (lines 1669-1677 have no rows of their own; the
+// final test's code is at line 0, the two copies sunk into one). The copy keeps the flags' zext used on both sides of
+// line 1661, so GVN's PRE moves it up, and only the late SimplifyCFG merges the `& 2` test into the rand() block,
+// after Reassociate: fRandAttack's test stays first.
 // nCurrentComboFlags is one statement (line 1653, no location in the DWARF: a ternary, not `= 0` and an `if`)
 int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
 {
@@ -1294,6 +1280,9 @@ int16 CTaskSimpleFight::ChooseAttackAI(CPed *pPed)
             ((CPed *)m_pTargetEntity)->GetPlayerData() && ((CPlayerPed *)m_pTargetEntity)->GetWantedLevel() > 0 &&
             ((CPed *)m_pTargetEntity)->m_nHealth > 20.0f)
         {
+            if (fRandAttack > 0.5f && (nCurrentComboFlags & 1))
+                return MATTACK_2;
+            return MATTACK_1;
         }
         else
             return MATTACK_3;
@@ -1446,6 +1435,13 @@ eMeleeCombo CTaskSimpleFight::GetComboType(char *pComboName)
     return MCOMBO_UNARMED_1;
 }
 
+uint32 CTaskSimpleFightingControl::DEFAULT_FIGHT_ATTACK_PERIOD = 2000;
+
+float FIGHT_CONTROL_TIME_TO_IDLE = 60000.0f;
+float FIGHT_CONTROL_BLOCK_CHANCE = 2.0f;
+int FIGHT_CONTROL_BLOCK_MINTIME = 500;
+int FIGHT_CONTROL_BLOCK_MAXTIME = 2000;
+
 CTaskSimpleFightingControl::CTaskSimpleFightingControl(CEntity *pTargetEntity, float fAngle, float fRange)
     : CTaskSimple(),
       m_bIsFinished(false),
@@ -1565,6 +1561,8 @@ bool CTaskSimpleFightingControl::ProcessPed(CPed *pPed)
 }
 
 // The DWARF has no result local: each branch returns its command
+float FIGHTING_MAX_HEADING_DIFF = PI / 12.0f;
+
 int16 CTaskSimpleFightingControl::CalcMoveCommand(CPed *pPed)
 {
     if (m_pTargetEntity)
@@ -1618,6 +1616,8 @@ int16 CTaskSimpleFightingControl::CalcMoveCommand(CPed *pPed)
     }
     return -1;
 }
+
+float CTaskSimpleUseGun::WEAPON_RE_AIM_RATE = 0.96f;
 
 CTaskSimpleUseGun::CTaskSimpleUseGun(CEntity *pTargetEntity, CVector vecTarget, int8 nCommand, int16 nBurstLength,
                                      bool8 bAimImmediate)
@@ -2622,6 +2622,9 @@ void CTaskSimpleUseGun::FireGun(CPed *pPed, bool bLHand)
     }
 }
 
+float ARM_IK_AIM_RATE = 0.5f;
+int32 ARM_IK_AIM_BLEND_TIME = 250;
+
 void CTaskSimpleUseGun::AimGun(CPed *pPed)
 {
     float armIKAimRate = ARM_IK_AIM_RATE;
@@ -2776,6 +2779,8 @@ void CTaskSimpleUseGun::FinishGunAnimCB(CAnimBlendAssociation *pAnim, void *pDat
     if (pTask->m_pAnim == pAnim)
         pTask->m_pAnim = NULL;
 }
+
+uint32 CTaskSimpleGunControl::DEFAULT_GUN_ATTACK_PERIOD = 2000;
 
 CTaskSimpleGunControl::CTaskSimpleGunControl(CEntity *pTargetEntity, const CVector *pTargetPos,
                                              const CVector *pMoveTarget, int8 nFiringTask, int16 nBurstLength,
@@ -5328,6 +5333,10 @@ bool CTaskComplexKillPedOnFootArmed::LineOfSightClearForAttack(CPed *pPed)
 
 // ---- CTaskSimpleGangDriveBy (TaskAttack.cpp:7764)
 
+float CTaskSimpleGangDriveBy::ANIM_LOOP_START = 0.2667f;
+float CTaskSimpleGangDriveBy::ANIM_LOOP_END = 0.4333f;
+float CTaskSimpleGangDriveBy::ANIM_LOOP_FIRE = 0.3f;
+
 CTaskSimpleGangDriveBy::CTaskSimpleGangDriveBy(CEntity *pTargetEntity, const CVector *pVecTarget, float fAbortRange,
                                                int8 nFrequencyPercentage, int8 nDrivebyStyle, bool bSeatRHS)
     : CTaskSimple(),
@@ -5413,8 +5422,9 @@ bool CTaskSimpleGangDriveBy::MakeAbortable(CPed *pPed, const int iPriority, cons
 
 // GetHealth() is the field (no inlined call in the DWARF), nGroup isn't a local and nDoor starts at 0 (its location
 // list), with no byte change.
-// TODO: same size; the AimGun call is laid out after the flag test instead of after the blend test: an exact tie in
-// MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >= freq(P1->AimGun) * 0.2, 0.1 both). In integers
+// NONMATCHING (config/nonmatching.csv): same size; the AimGun call is laid out after the flag test instead of after
+// the blend test: an exact tie in MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >=
+// freq(P1->AimGun) * 0.2, 0.1 both). In integers
 // (-debug-only=block-freq: the rarest block, case 1's `m_nAttackTimer = 2 * ...`, is 6.212e-5 = 8) the edges are 557
 // and 139, 111 both; the original's layout needs the flag-test block's 278.6 to fall in [277.5, 278) or [282.5, 284)
 // (the rarest block 0.2-0.4% more or 1.4-1.9% less frequent). Term-order swaps and switch shapes don't move it
@@ -6757,7 +6767,7 @@ CTask *CTaskComplexKillAllThreats::CreateFirstSubTask(CPed *pPed)
     return new CTaskSimpleStandStill(0, false, false, 8.0f);
 }
 
-inline CPed *CTaskComplexKillAllThreats::GetNextThreatPed(CPed &ped) const
+CPed *CTaskComplexKillAllThreats::GetNextThreatPed(CPed &ped) const
 {
     const int iMaxNumPeds = 16;
     CPedIntelligence *pPedIntelligence = ped.GetPedIntelligence();
