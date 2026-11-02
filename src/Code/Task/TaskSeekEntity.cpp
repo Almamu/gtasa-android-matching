@@ -629,8 +629,10 @@ CTask *CTaskComplexFollowPedFootsteps::CreateNextSubTask(CPed *pPed)
         float d2 = vDiff.MagnitudeSqr();
         if (d2 > ms_fKeepWithinRadius)
             return CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
-        return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
     }
+        // vDiff's scope closes before this return: inside it, both returns share the scope's cleanup block and
+        // SimplifyCFG sinks the two calls into one with a select
+        return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
         if (m_PointRoute && m_PointRoute->GetSize() != 0)
