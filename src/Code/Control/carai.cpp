@@ -542,10 +542,12 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                         CTask *pTaskPrimary = pVehicle->pDriver->GetPedIntelligence()->GetTaskPrimary();
                         if (pTaskPrimary)
                         {
-                            if (pTaskPrimary->GetTaskType() == 244)
+                            if (pTaskPrimary->GetTaskType() == CTaskTypes::TASK_COMPLEX_SEQUENCE)
                             {
-                                if (((CTaskComplexSequence *)pTaskPrimary)->Contains(701) ||
-                                    ((CTaskComplexSequence *)pTaskPrimary)->Contains(1022))
+                                if (((CTaskComplexSequence *)pTaskPrimary)
+                                        ->Contains(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER) ||
+                                    ((CTaskComplexSequence *)pTaskPrimary)
+                                        ->Contains(CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY))
                                     bAddNewTask = false;
                             }
                         }
