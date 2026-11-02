@@ -1,6 +1,7 @@
 #include "Frontend.h"
 #include "Menus.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Core/Debug.h"
 #include "../Core/Game.h"
 #include "../Effects/fx.h"
@@ -116,7 +117,7 @@ void CMenuManager::UserInput()
             CurrentMouseOption++;
         }
 
-        AudioEngine.ReportFrontendAudioEvent(3, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
     }
 
     oldMousePosX = MousePosX;
@@ -217,13 +218,13 @@ void CMenuManager::UserInput()
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {
             case 29:
-                AudioEngine.ReportFrontendAudioEvent(5, 0.0f, 1.0f);
+                AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_NOISE_TEST, 0.0f, 1.0f);
                 break;
             case 27:
             case 28:
             case 64:
             case 65:
-                AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+                AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
                 break;
             }
         }
@@ -431,7 +432,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
     {
         if (MouseInBounds == 4)
         {
-            AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
             MouseInBounds = 5;
         }
     }
@@ -1192,7 +1193,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
         switch (*pControlEdit)
         {
         case rsESC:
-            AudioEngine.ReportFrontendAudioEvent(4, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f, 1.0f);
             EscapeKeyPressed = true;
             break;
         case 0:
@@ -1203,11 +1204,11 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
         case rsRALT:
         case rsLEFT_WINDOW_KEY:
         case rsRIGHT_WINDOW_KEY:
-            AudioEngine.ReportFrontendAudioEvent(4, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f, 1.0f);
             RestrictedKeyPressed = true;
             break;
         default:
-            AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
             EnterSettingPart = true;
             ArrayToEnter = KEYBOARD;
 
@@ -1222,13 +1223,13 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
     }
     else if (WhereInputHasCameFrom == MOUSE)
     {
-        AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
         EnterSettingPart = true;
         ArrayToEnter = MOUSE;
     }
     else if (WhereInputHasCameFrom == JOY_STICK)
     {
-        AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
         EnterSettingPart = true;
         ArrayToEnter = JOY_STICK;
     }
@@ -1929,7 +1930,7 @@ bool8 CMenuManager::CheckRedefineControlInput()
             {
                 if (m_DeleteAllBoundControls)
                 {
-                    AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+                    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
 
                     int ArraytoClear = 0;  // from the DWARF (line 2289, constant 0): its use isn't in the code
 
