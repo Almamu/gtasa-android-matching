@@ -187,7 +187,7 @@ make                        # -> "build/libGTASA.so: identical to the original",
   ("src", "thirdparty" or "piece"), rewritten only when it changes, so adding or removing a source file rebuilds only
   that unit. It's regenerated when `units.csv`, `config/thirdparty.csv` or the set of files under `src/`, `wip/` or
   `thirdparty/` changes.
-- **Third-party libraries with source** (2026-11-02, zlib first) are built the same way from the upstream copies
+- **Third-party libraries with source** (2026-11-02: zlib, then libjpeg) are built the same way from the upstream copies
   committed under `thirdparty/`: `config/thirdparty.csv` maps a unit's source in the original tree to its file there
   (a directory row maps a whole library: `RWMBR/SDK/tool/png/zlib113/` to `zlib-1.1.3/`; file names match ignoring
   case, as on the original's Windows host; a file row maps one file, for a unity build's wrapper), with extra flags

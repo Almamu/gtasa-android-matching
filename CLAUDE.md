@@ -28,7 +28,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). C++ compiles get libc++'s
   include paths (`docs/toolchain.md`). Everything gets
   `-fno-math-errno` (unconfirmed for the libraries) and API 24's headers (`-D__ANDROID_API__=24`).
-- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 186/189, and flag samples in `experiments/flags/`:
+- **Matching so far:** zlib 1.1.3 75/75 functions, libjpeg 6b 189/189 (with three game changes), and flag samples in `experiments/flags/`:
   `CGeneral` angle helpers, `CMatrix`/`CVector`, `CTaskSimpleNone` (vtables), RenderWare `RwBBox*` and OS wrapper
   mutexes/semaphores/files (47/49 game-side functions).
 - **Headers from DWARF:** `tools/dwarf2h.py` generates them into `build/dwarf-headers/` (not committed); 99% compile
@@ -44,7 +44,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   ld.bfd into a `libGTASA.so` identical to the original, DWARF and `.symtab` included
   (`docs/source-layout.md#the-relink`). It links the Windows NDK's `libgcc.a` (committed in `thirdparty/`).
 - **The build:** `direnv exec . make` builds `build/libGTASA.so` (each unit from `src/<source>` if that exists, else
-  from its piece; third-party units `config/thirdparty.csv` maps, so far zlib, from their upstream copies under
+  from its piece; third-party units `config/thirdparty.csv` maps, so far zlib and libjpeg, from their upstream copies under
   `thirdparty/`, not counted in progress) and compares it with the original (`docs/source-layout.md#the-build`).
 - **Decompiled units** are the sources under `src/` (`find src -name '*.c*'`); they build into the byte-identical
   library (compiled, then given their pieces' debug info by `tools/graft.py`; the pieces carry COMDAT groups, so
@@ -107,7 +107,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original compiler (`clang.exe` under wine) and flags; `GTASA_CLANG=linux` for `ndk-clang` |
 | `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
 | `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly. A static initializer named after another file (a scratch copy compiled as `foo_v2.cpp`) is compared with the original unit's (`... as _GLOBAL__sub_I_foo.cpp`) |
-| `tools/verify-thirdparty.sh` | Rebuild the committed zlib and libjpeg (`thirdparty/`) with the original flags and diff them. Expect 75/75 and 186/189. (NVIDIA's Tegra helpers, also in `thirdparty/`, are checked in the OS wrapper's unity build: 84/84 there) |
+| `tools/verify-thirdparty.sh` | Rebuild the committed zlib and libjpeg (`thirdparty/`) with the original flags and diff them. Expect 75/75 and 189/189 (calls to another function only show in `make`). (NVIDIA's Tegra helpers, also in `thirdparty/`, are checked in the OS wrapper's unity build: 84/84 there) |
 | `tools/vendor-thirdparty.sh [--ndk] [--update]` | Maintenance only (the build downloads nothing): re-create `thirdparty/` from upstream into `build/vendor` (every sha256 checked, `thirdparty/patches/` applied) and diff it with the committed copies; `--ndk` also re-downloads the NDK binaries, `--update` writes over `thirdparty/` (`docs/third-party.md#vendored-copies`) |
 | `tools/cu_coverage.py lib/armeabi-v7a/libGTASA.so` | Assign every function to its DWARF compile unit (TSV). Takes minutes |
 | `tools/elfmodel.py lib/armeabi-v7a/libGTASA.so` | Model of the original for splitting (sections, symbols, which object owns each address, calls, GOT references); cached in `build/.cache` |

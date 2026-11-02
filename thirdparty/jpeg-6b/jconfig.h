@@ -11,3 +11,4 @@
 #undef INCOMPLETE_TYPES_BROKEN
 #define HAVE_BOOLEAN
 typedef unsigned char boolean;
+#define INLINE			/* empty, not __inline__: changes the inlining of jchuff.c's emit_bits */

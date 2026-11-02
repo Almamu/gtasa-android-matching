@@ -130,8 +130,8 @@ built from the samples pack's files; `nv_thread` is decompiled (below).
 ## libjpeg 6b configuration
 
 Recovered by building with every combination of the `jmorecfg.h` switches and keeping whatever matched more code
-(the source files missing from the binary gave the starting point). With these settings (and `__ANDROID_API__=24`, see [toolchain.md](toolchain.md#confirmed)) 186 of 189 functions
-match.
+(the source files with no code in the binary gave the starting point). With these settings (and `__ANDROID_API__=24`, see [toolchain.md](toolchain.md#confirmed)) and
+the game's changes below, all 189 functions match, and `make` links the library from source.
 
 `jconfig.h` (ours: 6b's `configure` makes one; committed in `thirdparty/jpeg-6b/`):
 
@@ -143,7 +143,13 @@ match.
 #define HAVE_STDLIB_H
 #define HAVE_BOOLEAN
 typedef unsigned char boolean;  /* stock 6b uses int; the original structs have 1-byte booleans */
+#define INLINE                  /* empty; jmorecfg.h would make it __inline__ (clang defines __GNUC__) */
 ```
+
+`INLINE` is only used on `jchuff.c`'s `emit_bits`. With `__inline__` clang still inlines it everywhere, but
+`encode_mcu_huff` (where it's inlined through `encode_one_block` eight times) comes out 8 bytes longer, with other
+registers; `start_pass_huff` then differed too, by the PC-relative offset of `encode_mcu_huff`'s successor. Both
+match with an empty `INLINE` (clang's `DW_AT_inline` is `DW_INL_inlined` either way, so the DWARF doesn't tell).
 
 `jmorecfg.h` changes from stock 6b (applied in `thirdparty/jpeg-6b/`; the diff is
 `thirdparty/patches/jpeg-6b/jmorecfg.h.patch`):
@@ -165,16 +171,27 @@ typedef unsigned char boolean;  /* stock 6b uses int; the original structs have 
 
 `BLOCK_SMOOTHING_SUPPORTED` makes no difference, since it only matters for progressive JPEG.
 
-Files compiled: all of 6b's library files except `jcphuff.c`, `jdphuff.c`, `jdmerge.c`, `jquant1.c`, `jquant2.c`,
-`jfdctint.c`, `jfdctfst.c`, `jidctint.c`, `jidctfst.c`, `jidctred.c` and the memory managers other than
-`jmemnobs.c`.
+Files compiled: all of 6b's library files, with `jmemnobs.c` the only memory manager. `jcphuff.c`, `jdphuff.c`,
+`jdmerge.c`, `jquant1.c`, `jquant2.c`, `jfdctint.c`, `jfdctfst.c`, `jidctint.c`, `jidctfst.c` and `jidctred.c` are
+compiled too (the original has their objects, with debug info only), but the switches above leave them empty.
+(`output_message` matched once the headers were API 24's, where `stderr` is a symbol.)
 
-Remaining 3 mismatches, which look like source changes rather than configuration (`output_message` matched once the
-headers were API 24's, where `stderr` is a symbol):
+The game's changes to libjpeg (diffs in `thirdparty/patches/jpeg-6b/`). The DWARF line table places them: each
+file's functions sit at the upstream lines plus a constant offset from the change on.
 
-- `jpeg_std_error`: the message table was cut down. `last_jpeg_message` is 1 instead of 123, and
-  none of libjpeg's message strings are in the binary.
-- `encode_mcu_huff`, `start_pass_huff` (`jchuff.c`): not investigated yet.
+- **`jerror.c`:** the message table is `{ "No errors", NULL }` (the table, `const char *const[2]`, is still
+  declared at line 50, and the functions after it are 4 lines further down than upstream's), and
+  `jpeg_std_error` sets `last_jpeg_message` to 1 instead of `JMSG_LASTMSGCODE - 1` (123), with 4 more lines there
+  (its last statements are 8 lines down). `jerror.h` is stock: the other files' `ERREXIT` codes and the DWARF's
+  `J_MESSAGE_CODE` (up to `JMSG_LASTMSGCODE` = 124) are upstream's. Ours keeps upstream's lines in `#if 0` with the
+  game's in `#else`, which gives every line of the original's line table; that the original was spelled this way is
+  unconfirmed.
+- **`jmemnobs.c`:** `jpeg_get_small`/`jpeg_get_large` call `CMemoryMgr::Malloc(unsigned int)` and
+  `jpeg_free_small`/`jpeg_free_large` `CMemoryMgr::Free(void *)` (the game's allocator), not `malloc`/`free`. Its
+  functions are 5 lines earlier than upstream's. The DWARF has no trace of how `CMemoryMgr` was declared (no game
+  include directory, no type): ours is a one-line class declaration in place of upstream's `#ifndef HAVE_STDLIB_H`
+  block, which keeps the line numbers (unconfirmed). `tools/funcdiff.py` (and so `tools/verify-thirdparty.sh`)
+  can't see this one, since it ignores the bytes relocations fill in; `make`'s compare of the linked library did.
 
 ## Verifying a library
 
@@ -195,13 +212,13 @@ Status:
 | libpng 1.6.34 | ✅ | ⬜ | ⬜ |
 | zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream; **linked from source** by `make` |
 | mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
-| libjpeg 6b | ✅ | ✅ | 🚧 186/189, with the configuration above |
+| libjpeg 6b | ✅ | ✅ | ✅ 189/189, with the configuration and the game's changes above; **linked from source** by `make` |
 | NVIDIA helpers (math, DDS, images, shaders, log, threads) | ✅ SDK v10.10 | ✅ (not `nv_thread`: decompiled) | ✅ 84/84 with the changes below, in the OS wrapper's unity build |
 
 ### Linked from source
 
-Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib since
-2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
+Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib and libjpeg
+since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
 `tools/configure.py` compiles them with `tools/cc.sh --lib` and grafts them like decompiled units
 ([source-layout.md](source-layout.md#the-build)). A row is either a directory (`source` and `path` ending in `/`;
 the unit's file name is looked up under `thirdparty/<path>`, ignoring case: libjpeg's `JCAPISTD.C` is `jcapistd.c`)
@@ -209,7 +226,10 @@ or one file (a unity build's wrapper such as `Code/Android/MPG123.c`); `flags` a
 directories, defines). Only `thirdparty`-area units are mapped, so these are never counted in progress
 (`tools/report.py` leaves the area out); `make diff` checks their functions with the decompiled ones'. A unit whose
 file isn't found stays its piece. `tools/verify-thirdparty.sh` still builds and diffs each library on its own (for
-libraries not linked yet, or not fully matching: libjpeg's 3 functions).
+libraries not linked yet), but only `make` checks which functions they call (libjpeg's `jmemnobs.c` matched
+funcdiff while still calling `malloc`). libjpeg's row (`Code/jpeg/,jpeg-6b/,`) maps all 46 of its units,
+also the 10 with no code, whose debug info comes from their pieces through the graft like everyone else's; the game's
+`Code/jpeg/jpeg.cpp` isn't in the `thirdparty` area, so it builds from `src/`.
 In CI they compile in `make compile`'s sandboxed step with the decompiled units, from `main`'s `thirdparty/` and
 `config/thirdparty.csv` (a pull request's copies aren't taken).
 
@@ -225,7 +245,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
 | Directory | What | Upstream | Our changes |
 |---|---|---|---|
 | `thirdparty/zlib-1.1.3/` | the 14 sources the original has, their headers, `README` | `zlib-1.1.3.tar.gz` from zlib.net/fossils | none |
-| `thirdparty/jpeg-6b/` | the 37 library sources the original has, their headers, `README` | `jpegsrc.v6b.tar.gz` from ijg.org | our `jconfig.h`; `jmorecfg.h` ([configuration](#libjpeg-6b-configuration)) |
+| `thirdparty/jpeg-6b/` | the 47 library sources the original has (10 compile to nothing), their headers, `README` | `jpegsrc.v6b.tar.gz` from ijg.org | our `jconfig.h`; `jmorecfg.h`; the game's `jerror.c` and `jmemnobs.c` ([configuration](#libjpeg-6b-configuration)) |
 | `thirdparty/nvidia-tegra/` | the 17 samples pack files the OS wrapper's unity build includes | amitahire/Tegra_NDK_HeightMap at `726c780` | the game's ([NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
 | `thirdparty/ndk-r15c-windows/` | `llvm/bin/clang.exe`, `libwinpthread-1.dll`, `llvm/lib64/clang/5.0.300080/include/` (the original's compiler, [toolchain.md](toolchain.md#the-windows-host)) and `libgcc.a` (the relink's, [source-layout.md](source-layout.md#the-relink)), ~67 MB | `android-ndk-r15c-windows-x86_64.zip` (dl.google.com) | none |
 
@@ -233,11 +253,11 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   files were taken and which were left out. The NDK files' sha256s are in `thirdparty/ndk-r15c-windows/llvm.sha256`
   and its `VENDOR.md`.
 - **Our changes are applied in place;** `thirdparty/patches/` keeps them as diffs against upstream
-  (`jpeg-6b/jmorecfg.h.patch`, `nvidia-tegra/oswrapper.patch`), the record of what differs. Change a vendored file
+  (`jpeg-6b/jmorecfg.h.patch`, `jpeg-6b/jerror.c.patch`, `jpeg-6b/jmemnobs.c.patch`, `nvidia-tegra/oswrapper.patch`), the record of what differs. Change a vendored file
   and its patch together.
 - **Left out:** whatever the build doesn't use: build scripts and makefiles (none of upstream's build scripts are
   run), example programs, applications, test data and most documentation; the library sources the original doesn't
-  have (libjpeg's integer DCTs, progressive Huffman, quantisers, other memory managers); the rest of the samples
+  have (libjpeg's other memory managers); the rest of the samples
   pack; the rest of the NDK. Each `VENDOR.md` lists them.
 - **Licences:** zlib's licence (`thirdparty/zlib-1.1.3/README`, `zlib.h`) and the IJG licence
   (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") allow redistribution with their notices, which are kept. The NDK
