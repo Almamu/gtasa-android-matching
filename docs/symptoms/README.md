@@ -250,7 +250,6 @@ below (search the table for the function it names):
 | `accumulators-swapped-read-order.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
 | `address-kept-across-opaque-calls-means-a-local.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
 | `address-taken-locals-at-function-scope.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
-| `address-taken-locals-scope-moves-a-reload.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
 | `and-chain-order-sets-select-polarity.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
 | `and-chain-register-test-hoisted-above-a-load-test.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
 | `and-chain-second-test-evaluated-first-with-a-repeated-subexpression.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
@@ -626,7 +625,6 @@ below (search the table for the function it names):
 | `latch-copy-left-by-the-coalescer-block-order.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
 | `lerp-operand-order-decides-what-simplifycfg-hoists.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
 | `lerp-written-delta-first.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
-| `lexical-block-depth-shows-a-misplaced-scope.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
 | `licm-hoist-order-shows-a-statements-nesting.md` | [4.5 Loops](../decompiling.md#45-loops) |
 | `line-columns-give-nesting-depth.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
 | `line-zero-call-after-a-branch-is-the-other-branchs-too.md` | [4.4 Calls, inlining and what's inline in headers](../decompiling.md#44-calls-inlining-and-whats-inline-in-headers) |
