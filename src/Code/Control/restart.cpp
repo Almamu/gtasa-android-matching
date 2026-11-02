@@ -107,7 +107,7 @@ void CRestart::FindClosestHospitalRestartPoint(CVector TestPoint, CVector *Close
     ClosestIndex = -1;
     for (loop = 0; loop < NumberOfHospitalRestarts; loop++)
     {
-        if (HospitalRestartWhenToUse[loop] <= CStats::GetStatValue(181))
+        if (HospitalRestartWhenToUse[loop] <= CStats::GetStatValue(CITIES_PASSED))
         {
             DiffDist = (TestPoint - HospitalRestartPoints[loop]).Magnitude();
 
@@ -165,7 +165,7 @@ void CRestart::FindClosestPoliceRestartPoint(CVector TestPoint, CVector *Closest
     ClosestIndex = -1;
     for (loop = 0; loop < NumberOfPoliceRestarts; loop++)
     {
-        if (PoliceRestartWhenToUse[loop] <= CStats::GetStatValue(181))
+        if (PoliceRestartWhenToUse[loop] <= CStats::GetStatValue(CITIES_PASSED))
         {
             DiffDist = (TestPoint - PoliceRestartPoints[loop]).Magnitude();
 
