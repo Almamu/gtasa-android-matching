@@ -60,12 +60,12 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 - **libjpeg configuration:** see [libjpeg 6b configuration](#libjpeg-6b-configuration) below. The `.C` files were
   compiled as C++, so their symbols are C++-mangled.
 - **mpg123 configuration:** see [mpg123 1.13.3 configuration](#mpg123-1133-configuration) below.
-- **Headers game code includes:** the game's audio units include hand-written, partial copies at the original paths,
-  `src/OSWrapper/OAL/Soft/AL/al.h` (types and enums from the DWARF, constants and prototypes from OpenAL 1.1) and
-  `src/OSWrapper/MPG123/mpg123/Mobile/mpg123.h.in`; replace each with the real header once its library builds from
-  `thirdparty/`, in a pull request of its own after the one that vendors the library: CI compiles a pull request's
-  `src/` against `main`'s `thirdparty/`. mpg123's is next: `src/Code/Audio/AEMP3Decoder.h` would include
-  `thirdparty/mpg123-1.13.3/Mobile/mpg123.h` by a relative path (so the header check finds it too), and the copy goes.
+- **Headers game code includes:** mpg123's real header since 2026-11-02: `src/Code/Audio/AEMP3Decoder.h` includes
+  `thirdparty/mpg123-1.13.3/Mobile/mpg123.h` by a relative path (so the header check finds it too). OpenAL's is still a
+  hand-written, partial copy at its original path, `src/OSWrapper/OAL/Soft/AL/al.h` (types and enums from the DWARF,
+  constants and prototypes from OpenAL 1.1); replace it with the real header once the library builds from
+  `thirdparty/`, in a pull request of its own after the one that vendors it: CI compiles a pull request's `src/`
+  against `main`'s `thirdparty/`.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
   are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
   since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `thirdparty/jpeg-6b`

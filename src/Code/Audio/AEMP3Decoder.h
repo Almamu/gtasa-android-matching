@@ -1,7 +1,7 @@
 #pragma once
 
 #include "AEStreamingDecoder.h"
-#include "../../OSWrapper/MPG123/mpg123/Mobile/mpg123.h.in"
+#include "../../../thirdparty/mpg123-1.13.3/Mobile/mpg123.h"
 
 class CAEDataStream;
 
