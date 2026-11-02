@@ -277,7 +277,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, CAnimBlendH
                     (pAnim->GetAnimHierarchy()->GetAnimBlock() &&
                      pAnim->GetAnimHierarchy()->GetAnimBlock() == pHier->GetAnimBlock()))
                 {
-                    pAnim->SetBlendDelta(CMaths::Min(-delta * pAnim->GetBlendAmount(), -0.05f));
+                    pAnim->SetBlendDelta(CMaths::Min(-0.05f, -delta * pAnim->GetBlendAmount()));
                 }
             }
             else
@@ -349,7 +349,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, AssocGroupI
             if (pAnim->GetBlendAmount() > 0.0f)
             {
                 if (-delta * pAnim->GetBlendAmount() < pAnim->GetBlendDelta() || !isPartial)
-                    pAnim->SetBlendDelta(CMaths::Min(-delta * pAnim->GetBlendAmount(), -0.05f));
+                    pAnim->SetBlendDelta(CMaths::Min(-0.05f, -delta * pAnim->GetBlendAmount()));
             }
             else
             {

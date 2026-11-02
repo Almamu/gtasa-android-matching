@@ -635,7 +635,7 @@ void CClothesBuilder::StoreBoneArray(RpClump *pClump, int32 num)
 
     for (i = 0; i < pHier->numNodes; i++)
     {
-        int32 boneId = pHier->pNodeInfo[i].nodeID;
+        uint32 boneId = pHier->pNodeInfo[i].nodeID;
         gBoneIndices[num][i] = boneId;
     }
     if (i < 64)
@@ -1059,7 +1059,7 @@ void CClothesBuilder::BuildBoneIndexConversionTable(uint8 *pTable, RpHAnimHierar
 {
     for (int32 i = 0; i < 64; i++)
     {
-        int32 boneId = gBoneIndices[index][i];
+        uint32 boneId = gBoneIndices[index][i];
         if (boneId == -1)
             break;
         uint8 index = RpHAnimIDGetIndex(pSkinHier, boneId);

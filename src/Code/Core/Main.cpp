@@ -309,7 +309,7 @@ void DoFade()
     if (CDraw::FadeValue != 0)
     {
         CRGBA FadeColour;
-        Int32 FadeVal32;
+        Int32 FadeVal32 = 0;  // unused
         CRect ScreenRect;
 
         if (TheCamera.m_FadeTargetIsSplashScreen)
@@ -600,7 +600,7 @@ void LoadingScreen(const char *pMsg, const char *pMsg2, const char *pSplashName)
 
 void PrintRwUsageInfo()
 {
-    int32 line;
+    int32 line = 3;  // DWARF: const 3, unused
 }
 
 void MemoryCardVersionCheck()
@@ -628,10 +628,10 @@ void RenderScene(bool setCamPos)
     float smallestZUnit;
 
     {
-        float zFix;
+        float zFix = 1.0f / 16384.0f;
         float clipNearOld = RwCameraGetNearClipPlane(Scene.camera);
         float clipFarOld = RwCameraGetFarClipPlane(Scene.camera);
-        float n = (clipFarOld - clipNearOld) * (1.0f / 16384.0f);
+        float n = (clipFarOld - clipNearOld) * zFix;
 
         RwCameraEndUpdate(Scene.camera);
         RwCameraSetNearClipPlane(Scene.camera, clipNearOld + n);

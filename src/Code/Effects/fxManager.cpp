@@ -109,12 +109,12 @@ FxFrustumInfo_c *FxManager_c::GetFrustumInfo()
 
 void FxManager_c::CalcFrustumInfo(RwCamera *camPtr)
 {
-    RwV2d *pVw = &camPtr->viewWindow;
+    const RwV2d *pVw = &camPtr->viewWindow;
     RwMatrix *camMatPtr = RwFrameGetMatrix(RwCameraGetFrame(camPtr));
 
     float dy = CMaths::Sqrt(pVw->x * pVw->x + pVw->y * pVw->y);
     float farPlane = camPtr->farPlane;
-    float c = farPlane * CMaths::Sqrt(dy * dy + 1.0f);
+    float dw = farPlane * CMaths::Sqrt(dy * dy + 1.0f);
 
     float alpha = CMaths::ATan2(dy, 1.0f) * (180.0f / 3.14159f);
     float beta = 180.0f - 2.0f * alpha;
@@ -122,14 +122,14 @@ void FxManager_c::CalcFrustumInfo(RwCamera *camPtr)
     float sb = beta * (3.14159f / 180.0f);
     float sa = alpha * (3.14159f / 180.0f);
 
-    float x = c / CMaths::Sin(sb) * CMaths::Sin(sa);
+    float x = dw / CMaths::Sin(sb) * CMaths::Sin(sa);
 
-    RwV3d dw;
-    RwV3dScale(&dw, &camMatPtr->at, x);
+    RwV3d c;
+    RwV3dScale(&c, &camMatPtr->at, x);
 
-    RwV3dAdd(&dw, &dw, &camMatPtr->pos);
+    RwV3dAdd(&c, &c, &camMatPtr->pos);
 
-    m_frustumInfo.m_boundingSphere.m_center = dw;
+    m_frustumInfo.m_boundingSphere.m_center = c;
     m_frustumInfo.m_boundingSphere.m_radius = x;
 
     for (int32 i = 0; i < 4; i++)

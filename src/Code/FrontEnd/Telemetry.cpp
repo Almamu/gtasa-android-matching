@@ -415,7 +415,7 @@ void LoadTelemetry()
         }
         else if (strncmp(str, "telemv", 6) == 0)
         {
-            int version;
+            int version = 0;  // unused
             OS_FileRead(statsFile, &lastUpdateTime, 4);
             LoadMenuStats(statsFile);
             LoadUsage(statsFile);

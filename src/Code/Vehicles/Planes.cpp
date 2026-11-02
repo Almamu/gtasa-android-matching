@@ -1120,8 +1120,8 @@ void CPlane::PreRender()
             pModelInfo->GetWheelPosn(0, wheelPosn, false);
             matrix.Attach(RwFrameGetMatrix(m_aCarNodes[23]), false);
 
-            const float SKIRT_DRAG_SHEAR_MULT = 2.0f;
-            const float SKIRT_DRAG_SHEAR_LIMIT = 0.3f;
+            static const float SKIRT_DRAG_SHEAR_MULT = 2.0f;
+            static const float SKIRT_DRAG_SHEAR_LIMIT = 0.3f;
             matrix.GetUp().y = MAX(-SKIRT_DRAG_SHEAR_LIMIT,
                                    MIN(SKIRT_DRAG_SHEAR_LIMIT,
                                        SKIRT_DRAG_SHEAR_MULT * DotProduct(m_vecMoveSpeed, GetMatrix().GetForward())));
@@ -1129,7 +1129,7 @@ void CPlane::PreRender()
                                    MIN(SKIRT_DRAG_SHEAR_LIMIT,
                                        SKIRT_DRAG_SHEAR_MULT * DotProduct(m_vecMoveSpeed, GetMatrix().GetRight())));
 
-            const float SKIRT_LEAN_BLEND_RATE = 0.9f;
+            static const float SKIRT_LEAN_BLEND_RATE = 0.9f;
             float fRate = CMaths::Pow(SKIRT_LEAN_BLEND_RATE, CTimer::GetTimeStep());
 
             float fAveFwdDiffZ = ((m_aWheelSuspensionHeights[0] - m_aWheelSuspensionHeights[1]) +
@@ -1137,7 +1137,7 @@ void CPlane::PreRender()
                                  0.5f;
             fAveFwdDiffZ /= pColData->m_pLineArray[0].m_vecStart.y - pColData->m_pLineArray[1].m_vecStart.y;
 
-            const float SKIRT_LEAN_SHEAR_FWD_LIMIT = 0.1f;
+            static const float SKIRT_LEAN_SHEAR_FWD_LIMIT = 0.1f;
             if (fAveFwdDiffZ > SKIRT_LEAN_SHEAR_FWD_LIMIT)
                 fAveFwdDiffZ = SKIRT_LEAN_SHEAR_FWD_LIMIT;
             else if (fAveFwdDiffZ < -SKIRT_LEAN_SHEAR_FWD_LIMIT)
@@ -1150,7 +1150,7 @@ void CPlane::PreRender()
                                    0.5f;
             fAveRightDiffZ /= pColData->m_pLineArray[3].m_vecStart.x - pColData->m_pLineArray[1].m_vecStart.x;
 
-            const float SKIRT_LEAN_SHEAR_SIDE_LIMIT = 0.1f;
+            static const float SKIRT_LEAN_SHEAR_SIDE_LIMIT = 0.1f;
             if (fAveRightDiffZ > SKIRT_LEAN_SHEAR_SIDE_LIMIT)
                 fAveRightDiffZ = SKIRT_LEAN_SHEAR_SIDE_LIMIT;
             else if (fAveRightDiffZ < -SKIRT_LEAN_SHEAR_SIDE_LIMIT)
@@ -1163,7 +1163,7 @@ void CPlane::PreRender()
                                0.25f;
             fAveWheelZ = 1.0f + (fAveWheelZ - wheelPosn.z) / (pModelInfo->m_wheelScale * -0.5f);
 
-            const float SKIRT_SCALE_Z_MAX_LIMIT = 1.3f;
+            static const float SKIRT_SCALE_Z_MAX_LIMIT = 1.3f;
             fAveWheelZ = MIN(fAveWheelZ, SKIRT_SCALE_Z_MAX_LIMIT);
 
             matrix.GetUp().z = fRate * matrix.GetUp().z + (1.0f - fRate) * fAveWheelZ;

@@ -833,7 +833,7 @@ void CBmx::PreRender()
         float fTempSpeed = m_vecMoveSpeed.Magnitude();
         float fOutsideVector;
         uint32 nWheelParticleFlags;
-        int32 nUseWheelLine, nExtendToLine;
+        int32 nUseWheelLine, nExtendToLine = -1;  // nExtendToLine unused
         CVector vecWheelColPoint;
 
         for (int32 i = 0; i < 2; i++)

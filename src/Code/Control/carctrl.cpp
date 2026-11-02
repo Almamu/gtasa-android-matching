@@ -8348,7 +8348,7 @@ void CCarCtrl::FlyAIHeliInCertainDirection(CHeli *pHeli, float Orientation, floa
 
     float ThrottleExtra = pHeli->m_fThrottleControl - 0.5f;
 
-    pHeli->m_fThrottleControl = CMaths::Max(CMaths::Min(pHeli->m_fThrottleControl, 1.0f), -0.3f);
+    pHeli->m_fThrottleControl = CMaths::Max(-0.3f, CMaths::Min(pHeli->m_fThrottleControl, 1.0f));
 
     float OrientationDiff = Orientation - HeliOrientation;
 
@@ -9129,7 +9129,7 @@ void CCarCtrl::FindLinksToGoWithTheseNodes(CVehicle *pVehicle)
 
 void CCarCtrl::GenerateEmergencyServicesCar()
 {
-    float SearchDist;
+    float SearchDist = 30.0f;  // DWARF: 30.0f, unused
     CAccident *pAccident;
     CFire *pFire;
 

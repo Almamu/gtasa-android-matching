@@ -233,7 +233,7 @@ void CAEAudioHardware::GetChannelPlayTimes(Int16 ClientHandle, Int16 *pPlayTimes
 {
     UInt32 firstChannel = ClientHandle;
     UInt32 numChannels = m_ClientChannelAllocationList[ClientHandle];
-    UInt32 idx;
+    UInt32 idx = 0;  // unused
 
     if (pPlayTimes)
     {

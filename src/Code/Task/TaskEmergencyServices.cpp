@@ -167,7 +167,7 @@ CTask *CTaskComplexTreatAccident::CreateSubTask(const int iSubTaskType, const CP
     {
     case CTaskTypes::TASK_SIMPLE_ACHIEVE_HEADING:
     {
-        float fDesiredHeading = ComputeHeading(*pPed);
+        const float fDesiredHeading = ComputeHeading(*pPed);
         pSubTask = new CTaskSimpleAchieveHeading(fDesiredHeading, CTaskSimpleAchieveHeading::ms_fHeadingChangeRateFrac,
                                                  CTaskSimpleAchieveHeading::ms_fHeadingTolerance);
         break;
@@ -704,26 +704,27 @@ CTask *CTaskComplexDriveFireTruck::CreateFirstSubTask(CPed *pPed)
 
 CTask *CTaskComplexDriveFireTruck::ControlSubTask(CPed *pPed)
 {
-    CTask *pSubTask = m_pSubTask;
+    CTask *pReturnTask = m_pSubTask;
     if (!pPed->m_nPedFlags.bInVehicle || !pPed->m_pMyVehicle)
     {
         return CreateFirstSubTask(pPed);
     }
-    if (pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT)
+    if (pReturnTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_CAR_DRIVE_TO_POINT)
     {
         if (m_bIsDriver)
         {
             if (m_pNearestFire->m_bBeingExtinguished)
             {
-                CFire *pFire = gFireManager.FindNearestFire(m_pVehicle->GetPosition(), true, true);
-                if (pFire == NULL)
+                CFire *pNearestFire = gFireManager.FindNearestFire(m_pVehicle->GetPosition(), true, true);
+                if (pNearestFire == NULL)
                 {
-                    pSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER, pPed);
+                    pReturnTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER, pPed);
                 }
-                else if (pFire != m_pNearestFire)
+                else if (pNearestFire != m_pNearestFire)
                 {
-                    m_pNearestFire = pFire;
-                    ((CTaskComplexDriveToPoint *)m_pSubTask)->SetTarget(pFire->m_vLocation);
+                    m_pNearestFire = pNearestFire;
+                    CTaskComplexDriveToPoint *pSubTask = (CTaskComplexDriveToPoint *)m_pSubTask;
+                    pSubTask->SetTarget(pNearestFire->m_vLocation);
                 }
             }
         }
@@ -732,14 +733,14 @@ CTask *CTaskComplexDriveFireTruck::ControlSubTask(CPed *pPed)
     {
         if (m_bIsDriver)
         {
-            CFire *pFire = gFireManager.FindNearestFire(m_pVehicle->GetPosition(), true, true);
-            if (pFire)
+            CFire *pNearestFire = gFireManager.FindNearestFire(m_pVehicle->GetPosition(), true, true);
+            if (pNearestFire)
             {
-                pSubTask = CreateFirstSubTask(pPed);
+                pReturnTask = CreateFirstSubTask(pPed);
             }
         }
     }
-    return pSubTask;
+    return pReturnTask;
 }
 
 CTask *CTaskComplexDriveFireTruck::CreateSubTask(const int iSubTaskType, CPed *pPed) const
@@ -1015,7 +1016,7 @@ CFire *CTaskComplexExtinguishFireOnFoot::FindNearestFire(CPed *pPed)
     if (pFire)
     {
         CVector vDiff = pPed->GetPosition() - pFire->m_vLocation;
-        float f2 = vDiff.MagnitudeSqr();
+        const float f2 = vDiff.MagnitudeSqr();
         if (f2 >= 10.0f * 10.0f)
             pFire = NULL;
     }

@@ -467,6 +467,8 @@ void CAEPoliceScannerAudioEntity::PlayLoadedDialogue()
 
 void CAEPoliceScannerAudioEntity::FinishedPlayingScannerDialogue()
 {
+    Int16 i;
+
     AudioEngine.ReportFrontendAudioEvent(48, 0.0f, 1.0f);
 
     s_NextNewScannerDialogueTime = CTimer::GetTimeInMilliseconds() + 10000;
@@ -476,7 +478,7 @@ void CAEPoliceScannerAudioEntity::FinishedPlayingScannerDialogue()
     s_bStoppingScanner = false;
     s_fVolumeOffset = 0.0f;
 
-    for (int i = 0; i < 5; i++)
+    for (i = 0; i < 5; i++)
     {
         s_ScannerSlotFirst[i].BankID = s_ScannerSlotFirst[i].SoundID = -1;
         s_ScannerSlotSecond[i].BankID = s_ScannerSlotSecond[i].SoundID = -1;
