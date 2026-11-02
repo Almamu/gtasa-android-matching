@@ -1,8 +1,22 @@
 // Not matching yet (38 of 41 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
-// - CTaskUtilityLineUpPedWithCar::ProcessPed: 4164 bytes against 4252. Everything up to the getout branch (lines
-//   2734-2772) matches; there the slerp blend comes out as NEON vector code (vld1.32 {d16,d17}, vmul q8) where the
-//   original is scalar, and its before-start/after-end copies are scalar loads. The getin branch, written the same
-//   way, matches. Declaration and argument orders didn't change it.
+// - CTaskUtilityLineUpPedWithCar::ProcessPed: same size now (4252 bytes), three spots differ: the moves that rotate
+//   r5/r8/r10 around the cosf/sinf calls of GetRight's no-matrix path (+0x79a, +0x7ac: the cycle goes the other way)
+//   and, in both slerp branches, the order of the translate stores after UpdateMatrix (the original has the x/y strd
+//   before the z reload; the pre-RA order is the same in both: z, y, x). The getout slerp (lines 2734-2772) was vector
+//   code because the SLP vectorizer turned the merge block's four rwQuatSlerp phis (x, y, z, real) into one <4 x
+//   float> phi; the original's phis there come in another order (its sin pair has rSclFrom first, the getin pair
+//   rSclTo first), which SLP can't vectorize. That order is mem2reg's: SROA's first run hands it the allocas from the
+//   last declared to the first, and each quick-path one is replaced by the list's last entry, so the getout group
+//   (positions 19-24 after the 19 quick-path locals of its RtQuatConvertToMatrix and sin macros) keeps its own order
+//   only if at least ~4 more allocas declared before it take the phi path. The DWARF's four flags bBlendUpToGround ...
+//   bBlendToPosition (lines 2109-2112, all const 0) do that once they are stored to outside the entry block: the
+//   FAKEMATCH stores in `if (pAnim)`. Where the original stored them is unknown; any block but the entry gives the
+//   same bytes (a placement sweep, 2026-11-02). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
+//   (line 2118's columns fit `if(pVehicle->GetMatrix().GetUp().z <= -0.8f)`, 2122 tests it), fTotalTime holds 600
+//   (`= 600.0f;` before the division), and the bike branch's getin blend is `MIN(1.0f, 2.0f * t)` (one location,
+//   `vmovle`). Left in the DWARF: fGravityZStep has a location (d1, the sum movespeed.z + step) in the original and
+//   none in ours; line 2467:27 is `pPed->m_vecMoveSpeed.z = <that sum>`, 2454:37 reads the ped's z and 2457 holds
+//   the sum (40/41/64), so the original likely assigns the sum to fGravityZStep; not decoded.
 // - CCarEnterExit::GetNearestCarPassengerDoor: 1092 bytes against 1008. The structure follows the line table (the
 //   rear doors are checked after the tandem/front if-else, pModelInfo at function scope); ours spends the extra
 //   bytes normalising bFreeDoor (cmp/movne) at several merges and placing the 999.0 defaults. The first InstCombine
@@ -34,8 +48,9 @@
 //   but not the selects; 15 shapes of the iOffsetType chain (else-if with the explicit rear test, default 2,
 //   ternary, switch, nested) all stay at 904, and so do the chain in a bare `{ int iOffsetType; ... }` block (912
 //   with iOffsetType left unset on the 101 path, 916 with `iOffsetType = 1` there: the original's 101 path does go
-//   through the rear select). bRearDoor's DW_AT_const_value 0 comes out of the draft as it is. Columns: iOffsetType
-//   (line 893) is in a lexical block that covers the whole non-bike branch from line 883's first instruction
+//   through the rear select). bRearDoor's DW_AT_const_value 0 and fWideVehicleXBlendOffset's leading `=0` location
+//   entry need `= false` / `= 0.0f` on their declarations (dwcmp --loclists is clean with them; no byte change).
+//   Columns: iOffsetType (line 893) is in a lexical block that covers the whole non-bike branch from line 883's first instruction
 //   ([0x507d26,0x507d86) and [0x507ec6,0x508056)); line 890's fSeatOffsetDist (col 50) is one tab deeper than 883
 //   (the else's statement); 894's `||` is at 29 and 898's at 34, which fit `if (iDoor == CAR_DOOR_RF || iDoor ==
 //   CAR_DOOR_LF)` and `else if (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR)` (the explicit rear test) one tab
@@ -620,8 +635,8 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
     CVector vecAnimationOffset;
     CVector vecPositionToRunAnim;
     CVector vecPositionOfCar;
-    float fWideVehicleXBlendOffset;
-    bool bRearDoor;
+    float fWideVehicleXBlendOffset = 0.0f;
+    bool bRearDoor = false;
     CVehicle *pVehicle = (CVehicle *)&vehicle;
 
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(vehicle.GetModelIndex());
@@ -1317,11 +1332,19 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
     float fTotalTime, fCurrTime;
     float fTimeleft, fBlendDelta, fTimeStep;
     float fXBlend = 0.0f, fZBlend = 0.0f;
+    bool bBlendUpToGround = false;
+    bool bBlendUpFromGround = false;
+    bool bBlendDownToSeat = false;
+    bool bBlendToPosition = false;
+    bool bIsUpsideDown = false;
 
     if (m_nZFlag == 0)
         pPed->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
 
-    const bool bIsUpsideDown = pVehicle->GetMatrix().GetUp().z <= -0.8f;
+    if (pVehicle->GetMatrix().GetUp().z <= -0.8f)
+    {
+        bIsUpsideDown = true;
+    }
 
     if (bIsUpsideDown)
     {
@@ -1341,6 +1364,13 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
 
     if (pAnim)
     {
+        // FAKEMATCH (#1277): the DWARF has these four flags (const 0) but no use of them; stores in a block other than
+        // the entry take them off mem2reg's quick path, which is what leaves the getout branch's slerp scalar. Where
+        // the original stored them is unknown.
+        bBlendUpToGround = false;
+        bBlendUpFromGround = false;
+        bBlendDownToSeat = false;
+        bBlendToPosition = false;
         switch (pAnim->GetAnimId())
         {
         case ANIM_VEH_ALIGN_LHS:
@@ -1548,9 +1578,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
             else if (pAnim->GetAnimId() == ANIM_VEH_GETIN_FRONT_LHS || pAnim->GetAnimId() == ANIM_VEH_GETIN_FRONT_RHS ||
                      pAnim->GetAnimId() == ANIM_VEH_GETIN_REAR_LHS || pAnim->GetAnimId() == ANIM_VEH_GETIN_REAR_RHS)
             {
-                fBlendDelta = 1.0f;
-                if (2.0f * pAnim->GetCurrentTime() / pAnim->GetTotalTime() <= 1.0f)
-                    fBlendDelta = 2.0f * pAnim->GetCurrentTime() / pAnim->GetTotalTime();
+                fBlendDelta = MIN(1.0f, 2.0f * pAnim->GetCurrentTime() / pAnim->GetTotalTime());
             }
             float fFlatRoadHeight = pVehicle->GetPosition().z - pVehicle->GetHeightAboveRoad() + 1.0f;
             vecOffset.z = m_fGroundZCoord + fBlendDelta * (fFlatRoadHeight - m_fGroundZCoord);
@@ -1568,7 +1596,8 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
         float fCurrentHeading = pPed->m_fCurrentHeading;
 
         fTimeleft = m_iBlendTime - CTimer::GetTimeInMilliseconds();
-        fBlendDelta = fTimeleft / 600.0f;
+        fTotalTime = 600.0f;
+        fBlendDelta = fTimeleft / fTotalTime;
 
         if (fBlendDelta <= 0.0f)
         {
