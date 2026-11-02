@@ -1,28 +1,5 @@
-// Left: CEntity::ProcessLightsForEntity is decoded but 16 bytes short (3372 against 3388): register allocation only.
-// The original keeps `this` in r9 (spilled to sp+0xbc, `this+4` in r10) and rematerialises sp+0xe0 at its uses; ours
-// keeps `this` in r5 (16-bit loads where the original's are 32-bit: most of the size) and gives the hoisted sp+0xe0 a
-// register. The on-version corona block is laid out elsewhere (the original rotates it to the loop's top), the
-// FL_RANDOM_FLASHINESS tail isn't tail-merged into FL_RANDOM's, and the flashiness cases get other registers.
-// The lever is the phi order in the merge block after the `if (ApplyLight)` switch: ours is ColourMult, UpdateCoors,
-// ApplyOffVersion, ApplyOnVersion (mem2reg's, first SROA); swapping UpdateCoors's and ApplyOffVersion's in the
-// optimised IR gives the original's layout and LightFade/ColourMult location lists, 0.862 (0.944 by mnemonic), 3380
-// bytes; with `else if (UpdateCoors)` weighted likely as well, 3388. No source found gives that order:
-// - mem2reg's first batch can't. Phi-path allocas pulled in from the end of its list are processed in declaration
-//   order, so two of them declared on consecutive lines always get the later one's phi first, whatever the other
-//   allocas (quick path, dead, temporaries); only reaching both in place would reverse them, which needs all but
-//   about three of the ~14 quick-path locals declared after them gone.
-// - ColourMult and ApplyOffVersion escaping until the inliner (second SROA batch; probed with an empty inline taking
-//   `T &`) gives exactly the order, but ApplyOffVersion's phis then stay i8 and are shrunk later: 0.72, 3384 bytes.
-//   Any escape of ApplyOffVersion, UpdateCoors or ApplyOnVersion is worse; ColourMult's alone changes nothing.
-// - Equivalent rewrites (case and statement orders, `== 0` / `== true` spellings, the riots switch, nested or merged
-//   `if`s, the WindowIndex test removed) all give the same object; the DWARF's locals, types and scopes agree.
-// Branch weights alone (sweep over the optimised IR): `else if (UpdateCoors)` likely or the inlined
-// UpdateCoronaCoors's range test unlikely gives 0.885, the riots test unlikely 0.851. The original's bool tests are on
-// i1 (`cmp rN, #1`), so not the zero heuristic of i8 phis.
-// The original has lines with no code the draft lacks (comments or code optimised away): 13 before
-// `if (GetIsTypeObject())`, ~58 between the flashiness switch and the riots test, 14 after the m_flags test at 2629,
-// 1 in the Dir test, 1 each before `if (GetModelIndex() == 464)` and the on-version RegisterCorona. SizeMult's
-// location list has an extra const 2.0 range in ours (DWARF only).
+// Matches. DWARF only: the inlined RegisterCorona (CoronaType overload) in ProcessLightsForEntity and DoSunAndMoon
+// lacks the original's `UsesTrails = const 0` entry, and SizeMult's location list has an extra const 2.0 range.
 
 #include "Coronas.h"
 #include "2DEffect.h"
@@ -96,12 +73,6 @@ static char aCoronaSpriteNames[10][26] = {
 };
 static char aCoronaSpriteNamesm[10][26] = {
     "", "", "", "coronareflectm", "", "", "", "", "", "",
-};
-UInt16 RandomWindowVals[64] = {
-    2984,  38394, 49320, 292,   10295, 29434, 40292, 65304, 55555, 30249, 59303, 10234, 13405, 24949, 52045, 49624,
-    22984, 34394, 320,   10292, 20295, 39434, 20292, 63304, 46555, 20249, 9303,  50234, 28405, 14949, 59045, 62624,
-    12984, 34394, 55320, 12292, 14295, 39434, 30292, 55304, 15555, 60249, 51303, 19234, 19405, 44949, 52045, 59624,
-    42984, 64394, 50320, 30292, 295,   19434, 54292, 43304, 56555, 60249, 39303, 10234, 39405, 19949, 19045, 32624,
 };
 
 void CRegisteredCorona::Update()
@@ -893,6 +864,14 @@ void CCoronas::DoSunAndMoon()
     }
 }
 
+// defined here (2258 in the DWARF): after the sprite-name statics in .data
+UInt16 RandomWindowVals[64] = {
+    2984,  38394, 49320, 292,   10295, 29434, 40292, 65304, 55555, 30249, 59303, 10234, 13405, 24949, 52045, 49624,
+    22984, 34394, 320,   10292, 20295, 39434, 20292, 63304, 46555, 20249, 9303,  50234, 28405, 14949, 59045, 62624,
+    12984, 34394, 55320, 12292, 14295, 39434, 30292, 55304, 15555, 60249, 51303, 19234, 19405, 44949, 52045, 59624,
+    42984, 64394, 50320, 30292, 295,   19434, 54292, 43304, 56555, 60249, 39303, 10234, 39405, 19949, 19045, 32624,
+};
+
 float GetDayNightBalance()
 {
     float fBDN = 0.0f;
@@ -1065,6 +1044,11 @@ void CEntity::ProcessLightsForEntity()
                         ApplyOnVersion = true;
                     }
                     break;
+                // no code, but the original lists it here: SimplifyCFG drops it (it goes where the default does) and
+                // moves the last case (FL_CYCLE_3) into its slot, so the cycle block comes before the bridge's in
+                // ISel's block order, which orders the literal pool
+                case FL_OFF:
+                    break;
                 case FL_RED_LIGHTS_FOR_BRIDGE:
                     if (GetIsTypeObject())
                     {
@@ -1205,8 +1189,9 @@ void CEntity::ProcessLightsForEntity()
 
                 ColourMult *= CTimeCycle::GetSpriteBrightness();
 
+                // not attached to the entity (the original passes 0 in r1 in both calls): Pos is already in world space
                 CCoronas::RegisterCorona(
-                    (u_native)this + C, this, ColourMult * pEffect->attr.l.m_colour.red,
+                    (u_native)this + C, NULL, ColourMult * pEffect->attr.l.m_colour.red,
                     ColourMult * pEffect->attr.l.m_colour.green, ColourMult * pEffect->attr.l.m_colour.blue,
                     LightFade * 255.0f, Pos, SizeMult * pEffect->attr.l.m_coronaSize, pEffect->attr.l.m_lodDistance,
                     pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
@@ -1215,7 +1200,7 @@ void CEntity::ProcessLightsForEntity()
             }
             else if (ApplyOffVersion)
             {
-                CCoronas::RegisterCorona((u_native)this + C, this, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
+                CCoronas::RegisterCorona((u_native)this + C, NULL, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
                                          pEffect->attr.l.m_lodDistance, pEffect->attr.l.m_pCoronaTex,
                                          pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
                                          pEffect->attr.l.m_flags & 1, 0, 0.0f, (pEffect->attr.l.m_flags & 0x10) != 0,
@@ -1229,7 +1214,9 @@ void CEntity::ProcessLightsForEntity()
             {
                 bool bFogEffectDone = false;
 
-                if (ApplyOnVersion && pEffect->attr.l.m_size != 0.0f)
+                // m_size first: the address stays live in r5 into the `m_size == 0.0f` test below (0xbd2), which keeps
+                // `this` out of r5 (r9 in the original) and sp+0xe0 rematerialised
+                if (pEffect->attr.l.m_size != 0.0f && ApplyOnVersion)
                 {
                     if (pEffect->attr.l.m_colour.red || pEffect->attr.l.m_colour.green || pEffect->attr.l.m_colour.blue)
                     {
