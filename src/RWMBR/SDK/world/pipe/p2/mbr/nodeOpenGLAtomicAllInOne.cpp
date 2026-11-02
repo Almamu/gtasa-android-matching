@@ -269,56 +269,54 @@ void _rxOpenGLAllInOneAtomicInstanceVertexArray(RxOpenGLMeshInstanceData *instan
         instanceData->vertexAlpha = FALSE;
     }
 
-    if (numTexCoords)
+    // One condition over lines 360-362, as the columns have it: the numTexCoords test at the &&'s column, then the
+    // `!=` at 361:14 and the `==` at 362:18 (with `x & mask || !reinstance` it doesn't match)
+    if ((0 != numTexCoords) &&
+        ((0 != (geometry->lockedSinceLastInst & rpGEOMETRYLOCKTEXCOORDSALL)) || (FALSE == reinstance)))
     {
-        // FAKEMATCH: a bitwise | of the two tests; with || (in either order, or as a ternary) clang branches
-        // on each instead of or-ing both results (#254).
-        if ((0 != (geometry->lockedSinceLastInst & rpGEOMETRYLOCKTEXCOORDSALL)) | (FALSE == reinstance))
+        RwInt32 idx;
+
+        for (idx = 0; idx < numTexCoords; idx++)
         {
-            RwInt32 idx;
-
-            for (idx = 0; idx < numTexCoords; idx++)
+            if ((geometry->lockedSinceLastInst & (rpGEOMETRYLOCKTEXCOORDS1 << idx)) || !reinstance)
             {
-                if ((geometry->lockedSinceLastInst & (rpGEOMETRYLOCKTEXCOORDS1 << idx)) || !reinstance)
+                const RwTexCoords *texCoord;
+
+                RwUInt8 *vertexData;
+
+                RwUInt32 numVertices;
+
+                texCoord = geometry->texCoords[idx] + instanceData->minVertexIdx;
+
+                vertexData = baseVertexMem + offset;
+                numVertices = instanceData->numVertices;
+
+                if (RwHackNoCompressedTexCoords)
                 {
-                    const RwTexCoords *texCoord;
-
-                    RwUInt8 *vertexData;
-
-                    RwUInt32 numVertices;
-
-                    texCoord = geometry->texCoords[idx] + instanceData->minVertexIdx;
-
-                    vertexData = baseVertexMem + offset;
-                    numVertices = instanceData->numVertices;
-
-                    if (RwHackNoCompressedTexCoords)
+                    while (numVertices--)
                     {
-                        while (numVertices--)
-                        {
-                            *((RwTexCoords *)vertexData) = *texCoord;
+                        *((RwTexCoords *)vertexData) = *texCoord;
 
-                            texCoord++;
+                        texCoord++;
 
-                            vertexData += instanceData->vertexStride;
-                        }
-                    }
-                    else
-                    {
-                        while (numVertices--)
-                        {
-                            ((RwInt16 *)vertexData)[0] = (RwInt16)(texCoord->u * 512.0f);
-                            ((RwInt16 *)vertexData)[1] = (RwInt16)(texCoord->v * 512.0f);
-
-                            texCoord++;
-
-                            vertexData += instanceData->vertexStride;
-                        }
+                        vertexData += instanceData->vertexStride;
                     }
                 }
+                else
+                {
+                    while (numVertices--)
+                    {
+                        ((RwInt16 *)vertexData)[0] = (RwInt16)(texCoord->u * 512.0f);
+                        ((RwInt16 *)vertexData)[1] = (RwInt16)(texCoord->v * 512.0f);
 
-                offset += sizeof(RwTexCoords);
+                        texCoord++;
+
+                        vertexData += instanceData->vertexStride;
+                    }
+                }
             }
+
+            offset += sizeof(RwTexCoords);
         }
     }
 }
