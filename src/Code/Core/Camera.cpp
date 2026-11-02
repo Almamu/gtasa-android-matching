@@ -8424,7 +8424,7 @@ void CCamera::CamControl()
             }
         }
 
-        if ((m_uiTransitionState == 0 || NeedToDoAJumpCutForGameCam) && ReqMode != Cams[ActiveCam].Mode)
+        if (ReqMode != Cams[ActiveCam].Mode && (m_uiTransitionState == 0 || NeedToDoAJumpCutForGameCam))
         {
             if (NeedToDoAJumpCutForGameCam)
             {
