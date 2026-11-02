@@ -1,11 +1,16 @@
 // Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes short (3368 against 3388): register allocation only.
 // The original keeps `this` in r9 and `this+4` in r10 and rematerialises &OutVec/&Dir (sp+0xe0) where it's used; ours
 // has `this` in r5 and `this+4` in r9, so the greedy allocator's region split gives the hoisted sp+0xe0 to the free r10
-// across the loop. The shifted registers add copy blocks on the coordinate-update and fog paths, branch folding then
-// tail-merges the AddLight(0, ...) and AddLight(3, ...) calls, and the on-version corona block is placed before the
-// loop latch instead of after it. The light-flag chain, the flashiness and riot switches and the early returns match
-// the original's code and line-table columns, and every local's location list matches but LightFade's and
-// ColourMult's (layout order). Everything else matches.
+// across the loop. The flashiness cases then get other registers (the original: ApplyOnVersion r9, ApplyOffVersion
+// r10, UpdateCoors r4, LocalRandomSeed r5; ours spills LocalRandomSeed), branch folding tail-merges the AddLight(0, ...)
+// and AddLight(3, ...) calls, and the on-version corona block is placed before the loop latch instead of after it.
+// IR surgery (the optimised IR's phis reordered, compiled with -disable-llvm-passes): the phis of the `if (ApplyLight)`
+// switch's merge block (ColourMult, UpdateCoors, ApplyOffVersion, ApplyOnVersion) decide most of it. With
+// ApplyOffVersion's phi before UpdateCoors's the function goes from 0.77 to 0.86 similar (0.94 by mnemonic; 3388
+// bytes with ApplyOffVersion, UpdateCoors, ColourMult, ApplyOnVersion), though `this` stays in r5. mem2reg can't give
+// that order from the first SROA batch with the DWARF's declaration order (it needs ten quick-path locals taken off
+// the quick path), and ApplyOffVersion promoted in a later batch (passed by reference to an empty inline) doesn't
+// match either: the source shape that gives it is unknown. Everything else matches the original's code and columns.
 
 #include "Coronas.h"
 #include "2DEffect.h"
@@ -961,14 +966,21 @@ void CEntity::ProcessLightsForEntity()
                 ApplyLight = true;
                 LightFade = 1.0f - TimeFade;
             }
-            else if ((pEffect->attr.l.m_flags & 0x40) != 0 && TimeFade > 0.0f)
+            // no `!= 0`: the bool conversion carries the condition's first column (2385:14); its `&&` is 7 columns later
+            // than this spelling gives (unconfirmed what's longer)
+            else if ((pEffect->attr.l.m_flags & 0x40) && TimeFade > 0.0f)
             {
                 ApplyLight = true;
                 LightFade = TimeFade;
             }
 
-            if (pEffect->attr.l.m_flashiness == FL_RANDOM_OVERRIDE_IF_WET && CWeather::WetRoads > 0.5f)
-                ApplyLight = true;
+            if (pEffect->attr.l.m_flashiness == FL_RANDOM_OVERRIDE_IF_WET)
+            {
+                if (CWeather::WetRoads > 0.5f)
+                {
+                    ApplyLight = true;
+                }
+            }
 
             if (ApplyLight)
             {
@@ -1242,23 +1254,25 @@ void CEntity::ProcessLightsForEntity()
 
                 CVector ToCamVector = TheCamera.GetPosition() - Pos;
                 float DistToPoint = ToCamVector.Magnitude();
-                ToCamVector *= 2.0f / DistToPoint;
+                ToCamVector *= (2.0f / DistToPoint);
                 OutVec += ToCamVector;
                 OutVec.Normalise();
 
                 float DotP = -DotProduct(OutVec, CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue]);
                 if (DotP > 0.0f)
                 {
-                    DotP = CMaths::Sqrt(DotP) * CWeather::SunGlare;
+                    DotP = CMaths::Sqrt(DotP);
 
-                    UInt8 ColourR = DotP * (CTimeCycle::GetSunCoreRed() + 2 * 255) / 3.0f;
-                    UInt8 ColourG = DotP * (CTimeCycle::GetSunCoreGreen() + 2 * 255) / 3.0f;
-                    UInt8 ColourB = DotP * (CTimeCycle::GetSunCoreBlue() + 2 * 255) / 3.0f;
+                    DotP *= CWeather::SunGlare;
 
                     Pos += ToCamVector;
+                    UInt8 ColourR = DotP * (510 + CTimeCycle::GetSunCoreRed()) / 3.0f;
+                    UInt8 ColourG = DotP * (510 + CTimeCycle::GetSunCoreGreen()) / 3.0f;
+                    UInt8 ColourB = DotP * (510 + CTimeCycle::GetSunCoreBlue()) / 3.0f;
 
+                    // one line in the original: the size's `*`s at columns 117 and 124, `0.5f` between them
                     CCoronas::RegisterCorona((u_native)this + C + 33, NULL, ColourR, ColourG, ColourB, 255, Pos,
-                                             CMaths::Sqrt(DistToPoint) * CWeather::SunGlare * 0.5f, 120.0f, (UInt8)0, 0,
+                                             CWeather::SunGlare * 0.5f * CMaths::Sqrt(DistToPoint), 120.0f, (UInt8)0, 0,
                                              0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
                 }
             }
