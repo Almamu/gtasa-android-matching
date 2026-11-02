@@ -2353,9 +2353,9 @@ public:
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_iProgress2, sizeof(m_iProgress2));
-        CTaskComplexUseSequence *task = new CTaskComplexUseSequence(m_id);
-        task->m_iProgress1 = m_iProgress1;
-        task->m_iProgress2 = m_iProgress2;
+        CTask *task = new CTaskComplexUseSequence(m_id);
+        ((CTaskComplexUseSequence *)task)->m_iProgress1 = m_iProgress1;
+        ((CTaskComplexUseSequence *)task)->m_iProgress2 = m_iProgress2;
         return task;
     }
 };

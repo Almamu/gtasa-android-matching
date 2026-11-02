@@ -112,9 +112,9 @@ public:
     }
     T *New(int32 index)
     {
-        T *pT = (T *)&m_aStorage[index >> 8];
+        StorageType *pT = &m_aStorage[index >> 8];
         SetNotFreeAt(index);
-        return pT;
+        return (T *)pT;
     }
     void Delete(T *pT)
     {

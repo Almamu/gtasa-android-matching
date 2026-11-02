@@ -230,12 +230,12 @@ RwBool RwImageDestroy(RwImage *image)
 
 RwImage *RwImageAllocatePixels(RwImage *image)
 {
-    const RwInt32 imageDepth = image->depth;
+    RwUInt32 imageDepth = image->depth;
     RwUInt32 paletteSize;
     RwUInt32 pixelsSize;
     RwUInt32 totalSize;
 
-    image->stride = ((image->width * ((imageDepth + 7) >> 3)) + 3) & ~3;
+    image->stride = ((image->width * ((image->depth + 7) >> 3)) + 3) & ~3;
 
     paletteSize = 0;
     if (imageDepth == 4)

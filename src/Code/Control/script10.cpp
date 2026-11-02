@@ -558,7 +558,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 {
     Int16 FreeSlot = -1;
 
-    for (Int32 loop = 0; loop < 150; loop++)
+    for (Int16 loop = 0; loop < 150; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == NULL)
             FreeSlot = loop;
@@ -576,7 +576,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 
 void CTheScripts::RemoveFromWaitingForScriptBrainArray(CEntity *pEntity, Int16 ScriptBrainIndex)
 {
-    for (Int32 loop = 0; loop < 150; loop++)
+    for (Int16 loop = 0; loop < 150; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == pEntity)
         {

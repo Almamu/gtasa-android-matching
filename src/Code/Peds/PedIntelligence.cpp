@@ -803,7 +803,7 @@ void CPedPotentialCollisionScanner::ScanForPedPotentialCollisionEvents(const CPe
     if (iMoveState == PEDMOVE_STILL)
         return;
 
-    CTaskSimpleGoTo *pTaskGoTo = (CTaskSimpleGoTo *)pTaskActiveSimplest;
+    CTaskSimpleGoToPoint *pTaskGoTo = (CTaskSimpleGoToPoint *)pTaskActiveSimplest;
     const CVector &vTarget = pTaskGoTo->GetTarget();
 
     int i;
@@ -947,10 +947,10 @@ void CObjectPotentialCollisionScanner::ScanForObjectPotentialCollisionEvents(con
                 objectScanner.ScanForObjectsInRange(ped);
 
                 CObject *pObject = objectScanner.GetClosestObjectInRange();
-                CEntity &entity = *pObject;
+                CEntity *entity = pObject;
 
                 if (pObject && !pObject->m_nObjectFlags.bIsPickUp && !pObject->m_nObjectFlags.bHasBeenShattered &&
-                    entity.GetUsesCollision())
+                    entity->GetUsesCollision())
                 {
                     CVector vDiff;
                     vDiff.FromSubtract(ped.GetPosition(), pObject->GetPosition());
@@ -967,12 +967,12 @@ void CObjectPotentialCollisionScanner::ScanForObjectPotentialCollisionEvents(con
                         if (fPedMinZ <= fObjMaxZ && fPedMaxZ >= fObjMinZ)
                         {
                             float fIntersectionLength = 0.0f;
-                            if (!CPedGeometryAnalyser::GetIsLineOfSightClear(ped, vTarget, entity,
+                            if (!CPedGeometryAnalyser::GetIsLineOfSightClear(ped, vTarget, *entity,
                                                                              fIntersectionLength) &&
                                 fIntersectionLength > ms_fMinIntersectionLength)
                             {
                                 if (!CPedGeometryAnalyser::GetIsLineOfSightClear(
-                                        ped.GetPosition() - CVector(0.0f, 0.0f, 0.75f), vTarget, entity))
+                                        ped.GetPosition() - CVector(0.0f, 0.0f, 0.75f), vTarget, *entity))
                                 {
                                     CEventPotentialWalkIntoObject event(pObject, iMoveState);
                                     ped.GetPedIntelligence()->AddEvent(event, false);
@@ -1787,8 +1787,8 @@ int CDecisionMakerTypes::AddDecisionMaker(const CDecisionMaker &decisionMaker, c
 {
     int iDecisionMakerID = -1;
     int i;
-    int StartIndex;
-    int EndIndex;
+    UInt16 StartIndex;
+    UInt16 EndIndex;
     if (bDecisionMakerForMission)
     {
         StartIndex = 15;

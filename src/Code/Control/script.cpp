@@ -212,7 +212,7 @@ CMissionCleanup::CMissionCleanup()
 
 void CMissionCleanup::Init()
 {
-    UInt32 loop;
+    UInt16 loop;
 
     Count = 0;
 
@@ -746,7 +746,7 @@ Bool8 CUpsideDownCarCheck::IsCarUpsideDown(Int32 CarToCheckID)
 
 Bool8 CUpsideDownCarCheck::IsCarUpsideDown(const CVehicle *pVehicleToCheck)
 {
-    Int32 nNumWheelsOnGround = 0;
+    uint32 nNumWheelsOnGround = 0;
 
     if (pVehicleToCheck->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
         nNumWheelsOnGround = ((const CAutomobile *)pVehicleToCheck)->nNoOfContactWheels;
@@ -1599,7 +1599,7 @@ Int32 *CRunningScript::GetPointerToScriptVariable(UInt8 VariableScope)
 
 void CRunningScript::Init()
 {
-    Int32 loop;
+    UInt16 loop;
 
     strcpy(ScriptName, "noname");
 
@@ -1639,7 +1639,7 @@ void CRunningScript::Init()
 
 void CTheScripts::RemoveScriptTextureDictionary()
 {
-    Int32 loop;
+    UInt16 loop;
     Int32 txdIndex;
 
     for (loop = 0; loop < 128; loop++)
@@ -2024,7 +2024,7 @@ void CTheScripts::Init()
 
 void CTheScripts::WipeLocalVariableMemoryForMissionScript()
 {
-    Int32 loop;
+    UInt32 loop;
 
     for (loop = 0; loop < 1024; loop++)
     {

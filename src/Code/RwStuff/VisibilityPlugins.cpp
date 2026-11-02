@@ -446,7 +446,7 @@ RpAtomic *CVisibilityPlugins::RenderVehicleReallyLowDetailCB(RpAtomic *pAtomic)
     {
         SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
-        int32 alpha = GetClumpAlpha(RpAtomicGetClump(pAtomic));
+        uint32 alpha = GetClumpAlpha(RpAtomicGetClump(pAtomic));
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -746,7 +746,7 @@ RpAtomic *CVisibilityPlugins::RenderVehicleLoDetailCB_Boat(RpAtomic *pAtomic)
         SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
         RpClump *pClump = RpAtomicGetClump(pAtomic);
-        int32 alpha = GetClumpAlpha(pClump);
+        uint32 alpha = GetClumpAlpha(pClump);
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -812,7 +812,7 @@ RpAtomic *CVisibilityPlugins::RenderPedCB(RpAtomic *pAtomic)
 
     if (dist < ms_pedLodDist)
     {
-        int32 alpha = GetClumpAlpha(pClump);
+        uint32 alpha = GetClumpAlpha(pClump);
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -826,7 +826,7 @@ RpAtomic *CVisibilityPlugins::RenderPedCB(RpAtomic *pAtomic)
 RpAtomic *CVisibilityPlugins::RenderFadingClumpCB(RpAtomic *pAtomic)
 {
     RpClump *pClump = RpAtomicGetClump(pAtomic);
-    int32 alpha = GetClumpAlpha(pClump);
+    uint32 alpha = GetClumpAlpha(pClump);
 
     if (alpha == 255)
         AtomicDefaultRenderCallBack(pAtomic);

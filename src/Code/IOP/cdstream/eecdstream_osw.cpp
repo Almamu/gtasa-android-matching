@@ -79,7 +79,7 @@ void CdStreamInitThread()
 
 void CdStreamInit(int numChannels)
 {
-    void *pTempBuffer;
+    char *pTempBuffer;
     int rt;
 
     {
@@ -230,7 +230,7 @@ void RemoveFirstInQueue(Queue *pQ)
 unsigned int CdStreamThread(void *data)
 {
     volatile CdStreamReadInfo *pReadInfo;
-    int BytesRead;
+    unsigned long BytesRead;
     int rtn;
     int i;
 

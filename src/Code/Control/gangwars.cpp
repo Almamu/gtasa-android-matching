@@ -549,12 +549,12 @@ void CGangWars::EndGangWar(const bool bMakePedsWanderAway)
 
 void CGangWars::ClearTheStreets()
 {
-    CPedPool *pool = &CPools::GetPedPool();
+    CPedPool &pool = CPools::GetPedPool();
     CPed *pPed;
-    Int32 i = pool->GetSize();
+    int32 i = pool.GetSize();
     while (i--)
     {
-        pPed = pool->GetSlot(i);
+        pPed = pool.GetSlot(i);
         if (pPed && !pPed->IsPlayer())
         {
             if (pPed->GetPedType() == PEDTYPE_CIVMALE || pPed->GetPedType() == PEDTYPE_CIVFEMALE)

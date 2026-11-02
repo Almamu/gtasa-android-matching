@@ -3133,7 +3133,7 @@ bool CIplStore::Save()
 {
     UInt32 poolSize, loop;
     IplDef *pIplDef;
-    bool bSave;
+    bool8 bSave;
 
     // the pool's size is a constant here: the original stores 256 and loops up to it
     poolSize = 256;
@@ -3151,7 +3151,7 @@ bool CIplStore::Load()
 {
     UInt32 poolSize, loop;
     IplDef *pIplDef;
-    bool bLoad;
+    bool8 bLoad;
 
     CGenericGameStorage::LoadDataFromWorkBuffer(&poolSize, 4);
     for (loop = 1; loop < 256; loop++)

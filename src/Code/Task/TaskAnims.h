@@ -1018,11 +1018,11 @@ public:
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_fBlendDelta, sizeof(m_fBlendDelta));
-        bool8 m_useFatHands;
+        bool m_useFatHands;
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_useFatHands, sizeof(m_useFatHands));
-        bool8 m_bHoldLastFrame;
+        int8 m_bHoldLastFrame;
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_bHoldLastFrame, sizeof(m_bHoldLastFrame));
