@@ -356,7 +356,7 @@ void CPlayerPed::ProcessControl()
         Clear3rdPersonMouseTarget();
 
         CVector vecDrawTargetPos(0.0f, 0.0f, 0.0f);
-        float targetHealth;
+        float targetHealth = 1.0f;
         if (GetWeaponLockOnTarget()->GetIsTypePed())
         {
             CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->GetWeaponType(), GetWeaponSkill());
@@ -410,7 +410,6 @@ void CPlayerPed::ProcessControl()
         }
         else
         {
-            targetHealth = 1.0f;
             vecDrawTargetPos = GetWeaponLockOnTarget()->GetPosition();
         }
 
@@ -465,88 +464,93 @@ void CPlayerPed::ProcessControl()
         return;
     }
 
-    if (pPad)
+    // One block from here to the end of vec2DMoveSpeed's if/else: the DWARF's scope for vec2DMoveSpeed (line 992)
+    // starts at line 917's test and encloses WepType's and fCamHeading's
     {
-        if (pPad->WeaponJustDown(this, true, false) == true)
+        if (pPad)
         {
-            eWeaponType WepType = GetWeapon()->GetWeaponType();
-
-            if ((TheCamera.Using1stPersonWeaponMode() != true || GetWeapon()->m_eState == WEAPONSTATE_OUT_OF_AMMO) &&
-                !GetPedIntelligence()->GetTaskSwim())
+            if (pPad->WeaponJustDown(this, true, false) == true)
             {
-                if (WepType == WEAPONTYPE_SNIPERRIFLE)
+                eWeaponType WepType = GetWeapon()->GetWeaponType();
+
+                if ((TheCamera.Using1stPersonWeaponMode() != true ||
+                     GetWeapon()->m_eState == WEAPONSTATE_OUT_OF_AMMO) &&
+                    !GetPedIntelligence()->GetTaskSwim())
                 {
-                    AudioEngine.ReportFrontendAudioEvent(41, 0.0f, 1.0f);
+                    if (WepType == WEAPONTYPE_SNIPERRIFLE)
+                    {
+                        AudioEngine.ReportFrontendAudioEvent(41, 0.0f, 1.0f);
+                    }
+                    else if (WepType == WEAPONTYPE_ROCKETLAUNCHER || WepType == WEAPONTYPE_ROCKETLAUNCHER_HS)
+                    {
+                        AudioEngine.ReportFrontendAudioEvent(42, 0.0f, 1.0f);
+                    }
                 }
-                else if (WepType == WEAPONTYPE_ROCKETLAUNCHER || WepType == WEAPONTYPE_ROCKETLAUNCHER_HS)
+            }
+
+            if (IsPedShootable() == true && GetPedState() != PED_ANSWER_MOBILE &&
+                CWorld::Players[CWorld::FindPlayerSlotWithPedPointer(this)].pRemoteVehicle == NULL)
+                ProcessWeaponSwitch(pPad);
+        }
+
+        ProcessAnimGroups();
+
+        if (pPad && TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FOLLOWPED &&
+            TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 0)
+        {
+            m_nLookTimer = 0;
+            float fCamHeading = CMaths::ATan2(-TheCamera.Cams[TheCamera.ActiveCam].Front.x,
+                                              TheCamera.Cams[TheCamera.ActiveCam].Front.y);
+            fCamHeading = CGeneral::LimitRadianAngle(fCamHeading);
+
+            float fAbsDiff = CMaths::Abs(fCamHeading - m_fCurrentHeading);
+
+            if (GetPedState() == PED_ATTACK)
+                ClearLookFlag();
+            else if (fAbsDiff <= (PI / 6.0f) || fAbsDiff >= (PI * 11.0f / 6.0f))
+                ClearLookFlag();
+            else
+            {
+                if (fAbsDiff > (PI * 5.0f / 6.0f) && fAbsDiff < (PI * 7.0f / 6.0f))
                 {
-                    AudioEngine.ReportFrontendAudioEvent(42, 0.0f, 1.0f);
+                    float fLimitAngle1 = CGeneral::LimitRadianAngle(m_fCurrentHeading - (PI * 5.0f / 6.0f));
+                    float fLimitAngle2 = CGeneral::LimitRadianAngle(m_fCurrentHeading + (PI * 5.0f / 6.0f));
+
+                    if (m_fLookHeading != 999999.0f && !m_nPedFlags.bIsDucking)
+                    {
+                        if (CMaths::Abs(fLimitAngle1 - m_fLookHeading) < CMaths::Abs(fLimitAngle2 - m_fLookHeading))
+                            fCamHeading = fLimitAngle1;
+                        else
+                            fCamHeading = fLimitAngle2;
+                    }
+                    else
+                        fCamHeading = fLimitAngle1;
                 }
+
+                SetLookFlag(fCamHeading, true, false);
+                SetLookTimer(CTimer::GetTimeElapsedInMilliseconds() * 5.0f);
             }
         }
 
-        if (IsPedShootable() == true && GetPedState() != PED_ANSWER_MOBILE &&
-            CWorld::Players[CWorld::FindPlayerSlotWithPedPointer(this)].pRemoteVehicle == NULL)
-            ProcessWeaponSwitch(pPad);
-    }
-
-    ProcessAnimGroups();
-
-    if (pPad && TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FOLLOWPED &&
-        TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == 0)
-    {
-        m_nLookTimer = 0;
-        float fCamHeading =
-            CMaths::ATan2(-TheCamera.Cams[TheCamera.ActiveCam].Front.x, TheCamera.Cams[TheCamera.ActiveCam].Front.y);
-        fCamHeading = CGeneral::LimitRadianAngle(fCamHeading);
-
-        float fAbsDiff = CMaths::Abs(fCamHeading - m_fCurrentHeading);
-
-        if (GetPedState() == PED_ATTACK)
+        if (GetMoveState() == PEDMOVE_SPRINT && m_nPedFlags.bIsLooking)
+        {
             ClearLookFlag();
-        else if (fAbsDiff <= (PI / 6.0f) || fAbsDiff >= (PI * 11.0f / 6.0f))
-            ClearLookFlag();
+            SetLookTimer(250);
+        }
+
+        CVector2D vec2DMoveSpeed = CVector2D::ConvertTo2D(m_vecMoveSpeed);
+        if (vec2DMoveSpeed.Magnitude() < 0.1f)
+        {
+            if (GetPlayerData()->m_nStandStillTimer == 0)
+                GetPlayerData()->m_nStandStillTimer = CTimer::GetTimeInMilliseconds() + 500;
+            else if (CTimer::GetTimeInMilliseconds() > (UInt32)GetPlayerData()->m_nStandStillTimer)
+                GetPlayerData()->m_bStoppedMoving = true;
+        }
         else
         {
-            if (fAbsDiff > (PI * 5.0f / 6.0f) && fAbsDiff < (PI * 7.0f / 6.0f))
-            {
-                float fLimitAngle1 = CGeneral::LimitRadianAngle(m_fCurrentHeading - (PI * 5.0f / 6.0f));
-                float fLimitAngle2 = CGeneral::LimitRadianAngle(m_fCurrentHeading + (PI * 5.0f / 6.0f));
-
-                if (m_fLookHeading != 999999.0f && !m_nPedFlags.bIsDucking)
-                {
-                    if (CMaths::Abs(fLimitAngle1 - m_fLookHeading) < CMaths::Abs(fLimitAngle2 - m_fLookHeading))
-                        fCamHeading = fLimitAngle1;
-                    else
-                        fCamHeading = fLimitAngle2;
-                }
-                else
-                    fCamHeading = fLimitAngle1;
-            }
-
-            SetLookFlag(fCamHeading, true, false);
-            SetLookTimer(CTimer::GetTimeElapsedInMilliseconds() * 5.0f);
+            GetPlayerData()->m_nStandStillTimer = 0;
+            GetPlayerData()->m_bStoppedMoving = false;
         }
-    }
-
-    if (GetMoveState() == PEDMOVE_SPRINT && m_nPedFlags.bIsLooking)
-    {
-        ClearLookFlag();
-        SetLookTimer(250);
-    }
-
-    CVector2D vec2DMoveSpeed = CVector2D::ConvertTo2D(m_vecMoveSpeed);
-    if (vec2DMoveSpeed.Magnitude() < 0.1f)
-    {
-        if (GetPlayerData()->m_nStandStillTimer == 0)
-            GetPlayerData()->m_nStandStillTimer = CTimer::GetTimeInMilliseconds() + 500;
-        else if (CTimer::GetTimeInMilliseconds() > (UInt32)GetPlayerData()->m_nStandStillTimer)
-            GetPlayerData()->m_bStoppedMoving = true;
-    }
-    else
-    {
-        GetPlayerData()->m_nStandStillTimer = 0;
-        GetPlayerData()->m_bStoppedMoving = false;
     }
 
     if (GetPlayerData()->m_bDontAllowWeaponChange && IsPlayer() == true)
