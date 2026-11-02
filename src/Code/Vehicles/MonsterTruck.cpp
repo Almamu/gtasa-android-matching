@@ -312,83 +312,86 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoi
         m_nVehicleFlags.bVehicleColProcessed = true;
     }
 
-    int32 i;
-    CColModel &colModel = GetColModel();
-    CCollisionData *pColData = colModel.GetCollisionData();
-    int32 nNoOfCollisions;
-    int32 nNoOfWheelCollisions;
-    float aTempWheelRatios[4];
-
-    for (i = 0; i < 4; i++)
-        aTempWheelRatios[i] = m_aWheelSuspensionHeights[i];
-
-    if (m_nPhysicalFlags.bSkipLineCol || m_nPhysicalFlags.bHalfSpeedCollision || pEntity->GetIsTypePed())
     {
-        pColData->m_nNoOfDisks = 0;
-    }
+        int32 i;
+        CColModel &colModel = GetColModel();
+        CCollisionData *pColData = colModel.GetCollisionData();
+        int32 nNoOfCollisions;
+        int32 nNoOfWheelCollisions;
+        float aTempWheelRatios[4];
 
-    nNoOfCollisions = CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(), pEntity->GetColModel(),
-                                                   aColPoints, m_aWheelColPoints, aTempWheelRatios, false);
-
-    nNoOfWheelCollisions = 0;
-
-    if (pColData->m_nNoOfDisks)
-    {
         for (i = 0; i < 4; i++)
+            aTempWheelRatios[i] = m_aWheelSuspensionHeights[i];
+
+        if (m_nPhysicalFlags.bSkipLineCol || m_nPhysicalFlags.bHalfSpeedCollision || pEntity->GetIsTypePed())
         {
-            if ((GetUsesCollision() || nNoOfCollisions == 0) && aTempWheelRatios[i] > m_aWheelSuspensionHeights[i])
+            pColData->m_nNoOfDisks = 0;
+        }
+
+        nNoOfCollisions =
+            CCollision::ProcessColModels(GetMatrix(), colModel, pEntity->GetMatrix(), pEntity->GetColModel(),
+                                         aColPoints, m_aWheelColPoints, aTempWheelRatios, false);
+
+        nNoOfWheelCollisions = 0;
+
+        if (pColData->m_nNoOfDisks)
+        {
+            for (i = 0; i < 4; i++)
             {
-                nNoOfWheelCollisions++;
-
-                m_aWheelRatios[i] = 0.0f;
-                m_aWheelSuspensionHeights[i] = aTempWheelRatios[i];
-                m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
-
-                if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
+                if ((GetUsesCollision() || nNoOfCollisions == 0) && aTempWheelRatios[i] > m_aWheelSuspensionHeights[i])
                 {
-                    m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-                    pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
+                    nNoOfWheelCollisions++;
 
-                    m_aGroundOffsets[i] = m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
+                    m_aWheelRatios[i] = 0.0f;
+                    m_aWheelSuspensionHeights[i] = aTempWheelRatios[i];
+                    m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
 
-                    if (pEntity->GetIsTypeVehicle())
-                        m_storedCollisionLighting[i] = ((CVehicle *)pEntity)->m_storedCollisionLighting[i];
-                }
+                    if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject())
+                    {
+                        m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
+                        pEntity->RegisterReference((CEntity **)&m_aGroundPhysicalPtrs[i]);
 
-                m_LastMaterialToHaveBeenStandingOn = m_aWheelColPoints[i].GetSurfaceTypeB();
+                        m_aGroundOffsets[i] = m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
 
-                if (pEntity->GetIsTypeBuilding())
-                {
-                    pEntityWeAreOnForVisibilityCheck = pEntity;
-                    m_nFlags.bTunnel = pEntity->m_nFlags.bTunnel;
-                    m_nFlags.bTunnelTransition = pEntity->m_nFlags.bTunnelTransition;
+                        if (pEntity->GetIsTypeVehicle())
+                            m_storedCollisionLighting[i] = ((CVehicle *)pEntity)->m_storedCollisionLighting[i];
+                    }
+
+                    m_LastMaterialToHaveBeenStandingOn = m_aWheelColPoints[i].GetSurfaceTypeB();
+
+                    if (pEntity->GetIsTypeBuilding())
+                    {
+                        pEntityWeAreOnForVisibilityCheck = pEntity;
+                        m_nFlags.bTunnel = pEntity->m_nFlags.bTunnel;
+                        m_nFlags.bTunnelTransition = pEntity->m_nFlags.bTunnelTransition;
+                    }
                 }
             }
         }
-    }
-    else
-    {
-        pColData->m_nNoOfDisks = 4;
-    }
-
-    if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0)
-    {
-        AddCollisionRecord(pEntity);
-
-        if (!pEntity->GetIsTypeBuilding())
+        else
         {
-            ((CPhysical *)pEntity)->AddCollisionRecord(this);
+            pColData->m_nNoOfDisks = 4;
         }
 
-        if (nNoOfCollisions > 0)
+        if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0)
         {
-            if (pEntity->GetIsTypeBuilding() ||
-                (pEntity->GetIsTypeObject() && ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass))
+            AddCollisionRecord(pEntity);
+
+            if (!pEntity->GetIsTypeBuilding())
             {
-                SetHasHitWall(true);
+                ((CPhysical *)pEntity)->AddCollisionRecord(this);
+            }
+
+            if (nNoOfCollisions > 0)
+            {
+                if (pEntity->GetIsTypeBuilding() ||
+                    (pEntity->GetIsTypeObject() && ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass))
+                {
+                    SetHasHitWall(true);
+                }
             }
         }
-    }
 
-    return nNoOfCollisions;
+        return nNoOfCollisions;
+    }
 }

@@ -1,14 +1,11 @@
 // GetIsLineOfSightClear(const CPed &, ...) is the original's (config/nonmatching.csv): same size; six vadds of
-// `FromAdd(v1, wt)` come out wt + v1. Reassociate orders a commutative float op's operands by rank (lower rank on the
-// left; a load's rank is its position among its block's memory instructions), so the source's argument order makes
-// no difference: v1's loads rank after `t`'s fdiv in the branch. ComputeRouteRoundEntityBoundingBox's two t's had the
-// same symptom, fixed by loading normals[i] before ds[i] (`DotProduct(...) + ds[i]` in fSide1/fSide2). The DWARF
-// disagrees with this loop in ways that may be the lead: bIntersection, bStartIsInside and bEndIsInside are constant
-// locals with value 1 (DW_AT_const_value: initialised true, never changed in code that survived; the draft has false /
-// uninitialised and returns bIntersection, while the original returns 0 at the end), i is a constant 0, and the loop
-// body spans lines 1451-1502 with gaps (1452 -> 1460, 1464, 1469, 1473, 1478, 1484, 1487, 1490, 1496, 1499, 1502)
-// the draft's statements don't fill; the iSide1 test's branch sits at the '>' column (1460:9) where iSide2's sits at
-// the if's (1469:6).
+// `FromAdd(v1, wt)` come out wt + v1. Reassociate puts the lower-ranked operand of a commutative op on the left, and
+// arithmetic ranks are capped at their block's base rank while a load ranks above it, so v1's components, loaded
+// again in the branch (v1 is in memory: IntersectRay takes it by reference), always rank after wt. The original's
+// v1 operands must come from an earlier block (CSE'd with the loop header's loads for f1, or values in registers),
+// which EarlyCSE can't do across the iSide joins. ComputeRouteRoundEntityBoundingBox's two t's had the same symptom,
+// fixed by loading normals[i] before ds[i]. bIntersection, bStartIsInside and bEndIsInside are the DWARF's constant
+// locals (DW_AT_const_value 1) and i is at function scope, as in the DWARF (dwcmp is clean).
 // Functions are defined in source-line order: clang then places them in the original's order (first reference).
 #include "PedGeometryAnalyser.h"
 #include <float.h>
@@ -931,12 +928,14 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed &ped, const CVector 
     float ds[4];
     ComputeEntityBoundingBoxPlanes(ped.GetPosition().z, entity, normals, ds);
 
-    bool bIntersection = false;
+    bool bIntersection = true;
     fIntersectionLength = 0.0f;
     const float fTolerance = ms_fPedNominalRadius;
-    bool bStartIsInside;
-    bool bEndIsInside;
-    for (int i = 0; i < 4; i++)
+    bool bStartIsInside = true;
+    bool bEndIsInside = true;
+
+    int i;
+    for (i = 0; i < 4; i++)
     {
         const float f1 = DotProduct(v1, normals[i]) + ds[i];
         const float f2 = DotProduct(v2, normals[i]) + ds[i];
@@ -982,7 +981,7 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed &ped, const CVector 
 
     w.FromSubtract(v2, v1);
     fIntersectionLength = w.Magnitude();
-    return bIntersection;
+    return !bIntersection;
 }
 
 bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CVector &vStart, const CVector &vTarget, CEntity &entity)

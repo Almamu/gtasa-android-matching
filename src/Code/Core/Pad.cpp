@@ -1,4 +1,3 @@
-// CPad::GetHandBrake doesn't match (config/nonmatching.csv): see the TODO above it.
 // CHID::IsPressed is called with one argument on lines 2269-2270 (the columns), so the original header likely
 // declares `float *pfValueOut = NULL`; our header has no default, so the calls pass NULL.
 #include "Pad.h"
@@ -1433,11 +1432,9 @@ bool CPad::UseRocket()
 
 static bool8 bUsingOverride;
 
-// TODO: same size; the original tests fVehicleSpeed == 0.0f before bIsFrontWheelDrive (vcmp, then cmpeq) where ours
-// tests the bool first, and it keeps ABS(fVehicleSpeed) in s18 across the line 2804 call (ours compares before it).
-// Reassociate orders the `and` by rank (ours: and(bool phi, and(speed, type))). Tried: swapping/grouping the
-// three tests (bool before speed lets jump threading duplicate the type test), nested ifs, `!b`, `!= true`,
-// `0.0f == f`, `!(f != 0.0f)`, int/double zero, the zeroing as a ternary, the bool as `!A || !IsFrontWheelDrive`.
+// The override test is written type, bool, speed: the `and` tree SimplifyCFG builds is then canonicalised by
+// Reassociate (lower rank on the left) into and(speed, and(!bool, type)), the original's test order; with the
+// speed test second it comes out and(!bool, and(speed, type)). The line table only has the first && (2808:64).
 int16 CPad::GetHandBrake()
 {
     if (DisablePlayerControls)
@@ -1466,15 +1463,15 @@ int16 CPad::GetHandBrake()
     {
         float fVehicleSpeed = DotProduct(FindPlayerVehicle(-1, false)->GetSpeed(0.0f, 0.0f, 0.0f),
                                          FindPlayerVehicle(-1, false)->GetMatrix().GetForward()) /
-                              0.0055555557f;
+                              0.00555556f;
         fVehicleSpeed = (ABS(fVehicleSpeed) < 0.42) ? 0.0f : fVehicleSpeed;
 
         bool bIsFrontWheelDrive =
             (FindPlayerVehicle(-1, false)->hFlagsLocal & HF_HANDBRAKE_REARWHEELSTEER) &&
             mod_HandlingManager.IsFrontWheelDrive(FindPlayerVehicle(-1, false)->pHandling->nVehicleID);
 
-        if (FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX && fVehicleSpeed == 0.0f &&
-            bIsFrontWheelDrive == false)
+        if (FindPlayerVehicle(-1, false)->GetVehicleType() != VEHICLE_TYPE_BMX && !bIsFrontWheelDrive &&
+            fVehicleSpeed == 0.0f)
         {
             bApplyGas = true;
             bApplyBrake = true;

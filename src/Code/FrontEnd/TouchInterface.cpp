@@ -1034,7 +1034,8 @@ void CTouchInterface::Clear()
         invalidDelta = LIB_PointerGetButton(ndx, 0) == OSPS_ButtonPressed;
         LIB_PointerGetCoordinates(ndx, &x, &y, NULL);
         CVector2D curPos((float)x, (float)y);
-        if (!(m_vecCachedPos[ndx].x == 0.0f && m_vecCachedPos[ndx].y == 0.0f) && !invalidDelta && !(x == 0 && y == 0))
+        if (!(m_vecCachedPos[ndx].x == 0.0f && m_vecCachedPos[ndx].y == 0.0f) &&
+            !(curPos.x == 0.0f && curPos.y == 0.0f) && !invalidDelta)
             m_vecCachedDelta[ndx] = curPos - m_vecCachedPos[ndx];
         else
         {
@@ -1054,20 +1055,13 @@ void CTouchInterface::Clear()
             for (int ndx = 0; ndx < NUM_WIDGETS; ndx++)
             {
                 if (m_pWidgets[ndx] && m_pWidgets[ndx]->m_bEnabled &&
-                    m_pWidgets[ndx] == CWidget::GetInitialTouchWidget(ndxTouch))
+                    m_pWidgets[ndx] == CWidget::GetInitialTouchWidget(ndxTouch) &&
+                    (m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(ndxTouch), true) == true ||
+                     m_pWidgets[ndx]->m_nFlags & 0x100))
                 {
-                    if (m_pWidgets[ndx]->CoordsAreInsideWidget(GetTouchPosition(ndxTouch), true) == true)
-                    {
-                        CWidget::SetReleasedWidget(ndxTouch, m_pWidgets[ndx]);
-                        if (!(m_pWidgets[ndx]->m_nFlags & 8))
-                            break;
-                    }
-                    else if (m_pWidgets[ndx]->m_nFlags & 0x100)
-                    {
-                        CWidget::SetReleasedWidget(ndxTouch, m_pWidgets[ndx]);
-                        if (!(m_pWidgets[ndx]->m_nFlags & 8))
-                            break;
-                    }
+                    CWidget::SetReleasedWidget(ndxTouch, m_pWidgets[ndx]);
+                    if (!(m_pWidgets[ndx]->m_nFlags & 8))
+                        break;
                 }
             }
 

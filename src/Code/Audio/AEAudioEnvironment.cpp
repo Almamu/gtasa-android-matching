@@ -35,8 +35,10 @@ float CAEAudioEnvironment::GetDopplerRelativeFrequency(float fOldDistance, float
 
     fDistanceChange = fNewDistance - fOldDistance;
 
-    if (TheCamera.Get_Just_Switched_Status() || TimeNewDistanceUpdated <= TimeOldDistanceUpdated ||
-        fDistanceChange == 0.0f || fDopplerScale == 0.0f)
+    // All four tests end up in one or-tree, the call's last (its rank), only with the time test last: its two
+    // loads keep it out of the early SimplifyCFG's merges (the line table has only the merged branch, at line 64)
+    if (TheCamera.Get_Just_Switched_Status() || fDopplerScale == 0.0f || fDistanceChange == 0.0f ||
+        TimeNewDistanceUpdated <= TimeOldDistanceUpdated)
         return 1.0f;
 
     TimeStep = TimeNewDistanceUpdated - TimeOldDistanceUpdated;
@@ -48,11 +50,15 @@ float CAEAudioEnvironment::GetDopplerRelativeFrequency(float fOldDistance, float
         return 1.0f;
 
     if (fRelativeVelocityMpS >= 0.0f)
-        fRelativeVelocityMpS = CMaths::Min(fRelativeVelocityMpS, 35.0f);
+    {
+        fRelativeVelocityMpS = MIN(fRelativeVelocityMpS, 35.0f);
+        return 340.0f / (fRelativeVelocityMpS + 340.0f);
+    }
     else
-        fRelativeVelocityMpS = CMaths::Max(fRelativeVelocityMpS, -35.0f);
-
-    return 340.0f / (fRelativeVelocityMpS + 340.0f);
+    {
+        fRelativeVelocityMpS = MAX(fRelativeVelocityMpS, -35.0f);
+        return 340.0f / (fRelativeVelocityMpS + 340.0f);
+    }
 }
 
 void CAEAudioEnvironment::GetPositionRelativeToCamera(CVector *pRelativePosition, CVector *pOriginalPosition)
