@@ -51,7 +51,7 @@ extern "C"
 
 RQTextureFormat GetRQFormatForRaster(RwRaster *raster)
 {
-    RwInt32 format = RwRasterGetFormat(raster) & rwRASTERFORMATPIXELFORMATMASK;
+    RwRasterFormat format = (RwRasterFormat)(RwRasterGetFormat(raster) & rwRASTERFORMATPIXELFORMATMASK);
 
     switch (format)
     {

@@ -123,9 +123,9 @@ size_t NvFSize(NvFile *stream)
     NvFileHandle *handle = (NvFileHandle *)stream;
     if (handle->type == 1)
     {
-        long pos = ftell(handle->handle);
+        int pos = ftell(handle->handle);
         fseek(handle->handle, 0, SEEK_END);
-        long size = ftell(handle->handle);
+        int size = ftell(handle->handle);
         fseek(handle->handle, pos, SEEK_SET);
         return size;
     }

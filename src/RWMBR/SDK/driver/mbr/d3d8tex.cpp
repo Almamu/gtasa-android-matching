@@ -34,7 +34,7 @@ struct _rwD3D8NativeRaster
 
 RwInt32 _rwD3D8FindCorrectRasterFormat(RwRasterType type, RwInt32 flags)
 {
-    RwInt32 format = flags & rwRASTERFORMATMASK;
+    RwUInt32 format = flags & rwRASTERFORMATMASK;
 
     switch (type)
     {

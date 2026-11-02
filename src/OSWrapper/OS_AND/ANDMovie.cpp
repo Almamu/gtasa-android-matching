@@ -10,8 +10,8 @@ void OS_MoviePlay(const char *MovieName, bool skippable, bool loop, float volume
     int zipIndex = ZIPFile::FindFromStorage(MovieName, &zipFile);
     if (zipIndex != -1)
     {
-        int offset = zipFile->GetEntryOffset(zipIndex);
-        int length = zipFile->GetEntryLength(zipIndex);
+        unsigned int offset = zipFile->GetEntryOffset(zipIndex);
+        unsigned int length = zipFile->GetEntryLength(zipIndex);
         AND_PlayMovie(zipFile->GetFilename(), skippable, loop, offset, length, volume);
     }
     else
@@ -26,8 +26,8 @@ void OS_MoviePlayinWindow(const char *MovieName, int x, int y, int width, int he
     int zipIndex = ZIPFile::FindFromStorage(MovieName, &zipFile);
     if (zipIndex != -1)
     {
-        int offset = zipFile->GetEntryOffset(zipIndex);
-        int length = zipFile->GetEntryLength(zipIndex);
+        unsigned int offset = zipFile->GetEntryOffset(zipIndex);
+        unsigned int length = zipFile->GetEntryLength(zipIndex);
         AND_MoviePlayInWindow(zipFile->GetFilename(), x, y, width, height, skippable, loop, offset, length, volume);
     }
     else

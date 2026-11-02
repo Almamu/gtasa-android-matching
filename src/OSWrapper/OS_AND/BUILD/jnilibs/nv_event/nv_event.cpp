@@ -527,13 +527,14 @@ void NVEventUnhandledEvent(NVEvent *ev)
 
 bool NVEventEGLInit()
 {
-    JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    if (!env || !s_event_globalThiz)
+    JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
+    int EGLVersion = 2;
+    if (!jniEnv || !s_event_globalThiz)
     {
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: No valid JNI env in MakeCurrent");
         return false;
     }
-    return env->CallBooleanMethod(s_event_globalThiz, s_initEGL, 2);
+    return jniEnv->CallBooleanMethod(s_event_globalThiz, s_initEGL, EGLVersion);
 }
 
 void NVEventEGLMakeCurrent()

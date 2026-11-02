@@ -1927,7 +1927,7 @@ bool CWeapon::FireM16_1stPerson(CPed *pEntity)
 
     DoBulletImpact(pEntity, pHitEntity, &vecShotOrigin, &vecShotTarget, &colPoint, 0);
 
-    int32 nHeliDamage;
+    int32 nHeliDamage = 4;  // unused: the value is the DWARF's; where the original used it isn't known
 
     if (pEntity->GetPedType() == PEDTYPE_PLAYER1 || pEntity->GetPedType() == PEDTYPE_PLAYER2)
     {
@@ -2536,7 +2536,7 @@ void FireOneInstantHitRound(CVector *pStartCoors, CVector *pEndCoors, Int32 Dama
                 CVector2D vec2DPedDist(pStartCoors->x - vecTarget.x, pStartCoors->y - vecTarget.y);
                 int32 dir = pHitPed->GetLocalDirection(vec2DPedDist);
                 CAnimBlendAssociation *pNewAnim;
-                AnimationId koBaseAnim;
+                AnimationId koBaseAnim = ANIM_STD_KO_FRONT;  // unused: the value is the DWARF's (15)
 
                 pNewAnim = CAnimManager::AddAnimation((RpClump *)pHitPed->GetRwObject(), ANIM_STD_PED,
                                                       (AnimationId)(ANIM_STD_HITBYGUN_FRONT + dir));

@@ -189,6 +189,7 @@ int TouchSense::getEffectIndexFromName(const char *effectName)
 
 bool TouchSense::startContinuousBuiltinEffect(int level, int effectIndex, int delay, int priority)
 {
+    VibeStatus st = -4;  // unused: the value is the DWARF's (VIBE_E_FAIL in ImmVibe's SDK, unconfirmed)
     if (!UseTouchSense)
         return true;
     if (getHapticsLevel() < level)
@@ -212,6 +213,7 @@ bool TouchSense::startContinuousBuiltinEffect(int level, int effectIndex, int de
 
 void TouchSense::stopContinuousEffect()
 {
+    VibeStatus st = -4;  // unused: the value is the DWARF's (VIBE_E_FAIL in ImmVibe's SDK, unconfirmed)
     if (UseTouchSense && m_continuousEffect != -1)
     {
         ImmVibeStopPlayingEffect(m_deviceHandle, m_continuousEffect);
@@ -238,6 +240,7 @@ bool TouchSense::playBuiltinEffect(int level, int effectIndex, int delay, int pr
 
 bool TouchSense::playBuiltinEffectInternal(int effectIndex, int priority)
 {
+    VibeStatus st = -4;  // unused: the value is the DWARF's (VIBE_E_FAIL in ImmVibe's SDK, unconfirmed)
     if (!UseTouchSense)
         return true;
     if (!hapticsEnabled())
@@ -261,6 +264,7 @@ bool TouchSense::playBuiltinEffectInternal(int effectIndex, int priority)
 
 void TouchSense::stopAllEffects()
 {
+    VibeStatus st = -4;  // unused: the value is the DWARF's (VIBE_E_FAIL in ImmVibe's SDK, unconfirmed)
     if (!UseTouchSense || !hapticsEnabled())
         return;
     stopContinuousEffect();
