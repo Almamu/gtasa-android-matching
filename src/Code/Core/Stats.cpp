@@ -1,14 +1,17 @@
-// Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; its
-// best attempt stays here, at the original's size, with a NONMATCHING note in place):
-// - ConstructStatLine: the post-RA scheduler places case 327's AudioEngine GOT address two instructions later.
+// Every function of the unit matches.
 // Shapes found from the binary that a reviewer may want to know about (ConstructStatLine):
+// - FindLeastFavoriteRadioStation's loop starts at 1, comparing List[1] with itself (folded away): the DWARF's `i` has
+//   the constants 1 and 2, and LeastFavouriteStation is const 1. Starting at 2 gives the same standalone code, but
+//   inlined into case 327 its extra dbg.value of LeastFavouriteStation moves the AudioEngine GOT address's
+//   `add r0, pc` two instructions later. Both Find loops count with a plain `int` (DW_OP_consts in the DWARF; Int32,
+//   a typedef, gives DW_OP_constu).
 // - The STAT_*_LINE macros end in `Index++`, so a conditional one needs braces: the original only counts the line
 //   when the condition holds (cases 252-257 and 173).
 // - FindPlayerPed has a default argument (-1): the line table's columns fit `FindPlayerPed()`, not `(-1)` (lines 1351
 //   and 1363). Case 328 initialises CurrentWeaponType with a `?:` (both calls on its declaration's line), which
 //   gives the original's ldrh; an if/else assignment loads the full word.
-// - Case 329's loop condition reads `lwt + 1 <= 10` (`+` at 1383:33; `lwt + 1 < 11` gives the same code: a free
-//   choice). With `lwt < 10` GVN shares it with the `lwt + 1 < 10` test inside, which no longer becomes `lwt != 9`.
+// - Case 329's loop counts lwt from 1 to 10: the DWARF gives lwt a DW_AT_const_value of 1 (its first value; counting
+//   from 0 with `lwt + 1` everywhere gives the same code but const 0). 1383:33 is its `<=`.
 // LoadActionReactionStats matches with a dead `c_num++` at the end of its loop (see there); it isn't a FAKEMATCH:
 // c_num is in the DWARF (const 0, which our increment gives too) and lines 2071-2074 have no code. Line 2068 loads
 // num at column 7 with no compare: an `if (num ...)` whose body leaves no code (unconfirmed, not reproduced).
@@ -363,7 +366,7 @@ Int32 CStats::FindMostFavoriteRadioStation()
     Int32 MaxListenTime = 0;
     Int32 FavouriteStation = 1;
 
-    for (Int32 i = 1; i < 13; i++)
+    for (int i = 1; i < 13; i++)
     {
         if (FavoriteRadioStationList[i] > MaxListenTime)
         {
@@ -604,10 +607,6 @@ float CStats::GetPercentageProgress()
     } \
     Index++
 
-// NONMATCHING: same size (11920 bytes), idiff 0.999: in case 327, the post-RA scheduler puts the AudioEngine GOT
-// address's `add r0, pc` after the first unrolled compare of FindLeastFavoriteRadioStation (the original: right after
-// its literal load). Statement order, the comparison's direction, the loop bound's spelling and IR moves of the
-// block's lifetime marker and Index increment don't move it; case 326 (FindMostFavoriteRadioStation) matches.
 Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
 {
     Int32 Index = 0;
@@ -1031,16 +1030,16 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                     }
                     case 329:
                         STAT_HEADING_LINE();
-                        for (uint16 lwt = 0; lwt + 1 <= 10; lwt++)
+                        for (uint16 lwt = 1; lwt <= 10; lwt++)
                         {
-                            if (lwt + 1 < 10)
-                                sprintf(gString, "STWE00%d", lwt + 1);
+                            if (lwt < 10)
+                                sprintf(gString, "STWE00%d", lwt);
                             else
-                                sprintf(gString, "STWE0%d", lwt + 1);
+                                sprintf(gString, "STWE0%d", lwt);
 
                             if (FindPlayerPed(-1))
                             {
-                                switch (FindPlayerPed(-1)->GetWeaponSkill((eWeaponType)(lwt + WEAPONTYPE_PISTOL)))
+                                switch (FindPlayerPed(-1)->GetWeaponSkill((eWeaponType)(lwt + WEAPONTYPE_PISTOL - 1)))
                                 {
                                 case WEAPONSKILL_STD:
                                     strcpy(gString2, "WS_STD");

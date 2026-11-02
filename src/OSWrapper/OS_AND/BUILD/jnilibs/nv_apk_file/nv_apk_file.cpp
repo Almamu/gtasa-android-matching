@@ -56,7 +56,7 @@ void NvAPKInit(jobject assetManager)
 
 const char *FindFileName(const char *path)
 {
-    for (unsigned int i = 0; i < assetsFiles.numEntries; i++)
+    for (int i = 0; i < assetsFiles.n(); i++)
     {
         if (!strcasecmp(path, assetsFiles[i]))
             return assetsFiles[i];
@@ -66,8 +66,9 @@ const char *FindFileName(const char *path)
 
 NvAPKFile *NvAPKOpen(const char *path)
 {
-    const char *name = FindFileName(path);
-    return AAssetManager_open(s_manager, name, AASSET_MODE_UNKNOWN);
+    const char *newPath = FindFileName(path);
+    NvAPKFile *file = (NvAPKFile *)AAssetManager_open(s_manager, newPath, AASSET_MODE_UNKNOWN);
+    return file;
 }
 
 void NvAPKClose(NvAPKFile *file)
