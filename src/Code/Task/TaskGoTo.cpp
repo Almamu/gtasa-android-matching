@@ -2619,12 +2619,10 @@ void CTaskComplexWanderStandard::ScanForEffects(CPed *pPed)
 {
 }
 
-// Same size, in config/nonmatching.csv: the original materialises the result's 0 in IsVeryBusy's block (before the
-// compare) and both IsVeryBusy and LaRiotsActiveHere branch straight to the return. Ours materialises one per block at
-// isel; MachineCSE won't merge LaRiotsActiveHere's (its only use is the phi copy) but merges the line-of-sight call's
-// hoisted zero arguments into it (the preheader's immediate predecessor), so IsVeryBusy's single-use zero is sunk onto
-// its split edge and tail-merged with the loop exit's. Not changed by: the speed test as its own if or nested, the
-// two calls as separate ifs, `== true` tests, the speed compare reversed, a bFound flag and break.
+// A while loop, not a for: the loop compare's column (the `<` 7 columns after the loop keyword) fits `while(i<N)`.
+// With a for, for.inc and the loop exit's 0 come right before the return block, so the control-flow optimiser
+// tail-merges IsVeryBusy's sunk 0 into the exit's (the block falling through into the return); with the while the
+// return-true cleanup precedes the return, the 0 blocks stay apart and IsVeryBusy's is hoisted above its compare.
 bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
 {
     if (!g_surfaceInfos.IsPavement(pPed->m_LastMaterialToHaveBeenStandingOn))
@@ -2640,8 +2638,8 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
     const CVector &vPedPos = pPed->GetPosition();
     CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
     const int N = 16;
-    int i;
-    for (i = 0; i < N; i++)
+    int i = 0;
+    while (i < N)
     {
         CEntity *pEntity = ppEntitiesInRange[i];
         if (pEntity)
@@ -2676,6 +2674,7 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
                 }
             }
         }
+        i++;
     }
     return false;
 }
