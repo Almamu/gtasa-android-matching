@@ -90,6 +90,43 @@ for p in compat.c frame.c icy2utf8.c index.c readers.c; do
   patch -s --no-backup-if-mismatch -d "$mp" -p1 < "thirdparty/patches/mpg123-1.13.3/$p.patch"
 done
 
+# OpenAL Soft 1.15.1: the sources the original's unity build (Code/Android/OpenALSoftInt.c) includes, the headers they
+# include, README and COPYING (the LGPL), plus Apportable's Android AudioTrack backend (android.c, audiotrack.c,
+# apportable_openal_funcs.h) from apportable/openal-soft at a pinned commit, fetched file by file; our config.h and our
+# reconstruction of the unity build's wrapper (OpenALSoftInt.c); the game's changes (thirdparty/patches/openal-soft-1.15.1/,
+# the backend ported to 1.15.1's API among them)
+fetch_tar https://openal-soft.org/openal-releases/openal-soft-1.15.1.tar.bz2 0e29a162f0841ccb4135ce76e92e8a704589b680a85eddf76f898de5236eb056 openal-soft-1.15.1
+take "$up/openal-soft-1.15.1" "$out/openal-soft-1.15.1" README COPYING Alc/ALc.c Alc/ALu.c Alc/alcConfig.c \
+  Alc/alcDedicated.c Alc/alcEcho.c Alc/alcModulator.c Alc/alcReverb.c Alc/alcRing.c Alc/alcThread.c Alc/bs2b.c \
+  Alc/helpers.c Alc/hrtf.c Alc/hrtf_tables.inc Alc/mixer.c Alc/mixer_c.c Alc/mixer_defs.h Alc/mixer_inc.c \
+  Alc/panning.c Alc/backends/loopback.c Alc/backends/null.c Alc/backends/opensl.c OpenAL32/alAuxEffectSlot.c \
+  OpenAL32/alBuffer.c OpenAL32/alEffect.c OpenAL32/alError.c OpenAL32/alExtension.c OpenAL32/alFilter.c \
+  OpenAL32/alListener.c OpenAL32/alSource.c OpenAL32/alState.c OpenAL32/alThunk.c OpenAL32/Include/alAuxEffectSlot.h \
+  OpenAL32/Include/alBuffer.h OpenAL32/Include/alEffect.h OpenAL32/Include/alError.h OpenAL32/Include/alFilter.h \
+  OpenAL32/Include/alListener.h OpenAL32/Include/alMain.h OpenAL32/Include/alSource.h OpenAL32/Include/alThunk.h \
+  OpenAL32/Include/alu.h OpenAL32/Include/bs2b.h include/AL/al.h include/AL/alc.h include/AL/alext.h \
+  include/AL/efx.h include/AL/efx-presets.h
+ap=$up/apportable-openal-soft-9658f0d
+apurl=https://raw.githubusercontent.com/apportable/openal-soft/9658f0dc274eafa596dc55dd83f5decbf85f1497/jni/OpenAL/Alc
+while read -r sum file to; do
+  if [[ ! -f $ap/$file ]]; then
+    mkdir -p "$ap"
+    curl -sfL -o "$ap/$file.tmp" "$apurl/$file"
+    mv "$ap/$file.tmp" "$ap/$file"
+  fi
+  echo "$sum  $ap/$file" | sha256sum -c --quiet
+  mkdir -p "$out/openal-soft-1.15.1/$to"
+  cp "$ap/$file" "$out/openal-soft-1.15.1/$to/"
+done <<'END'
+667e3ce3a92623d489661b39a9a4c6f5eaaab13ba9ebba1c9ac1a18277d1eb30 android.c Alc/backends
+4c1101e5c5a440ddf33fe3ed330d70a99c2f85b4156093889a104d5729c4a7d5 audiotrack.c Alc/backends
+f1e2d59ac07eb6ad2433eee9c0ca0a98d8dc0583f4821142513912ab1092ab6c apportable_openal_funcs.h OpenAL32/Include
+END
+cp thirdparty/openal-soft-1.15.1/config.h thirdparty/openal-soft-1.15.1/OpenALSoftInt.c "$out/openal-soft-1.15.1/"
+for p in thirdparty/patches/openal-soft-1.15.1/*.patch; do
+  patch -s --no-backup-if-mismatch -d "$out/openal-soft-1.15.1" -p1 < "$p"
+done
+
 # NVIDIA's Tegra Android samples pack helpers (libs/jni, SDK v10.10). NVIDIA no longer offers the pack;
 # amitahire/Tegra_NDK_HeightMap has its libs/jni, fetched file by file at a pinned commit (the files the OS wrapper's
 # unity build includes), with the game's changes (thirdparty/patches/nvidia-tegra/oswrapper.patch)
@@ -154,7 +191,7 @@ echo "$libgcc_sum  thirdparty/ndk-r15c-windows/libgcc.a" | sha256sum -c --quiet
   [[ $(find . -type f | wc -l) == $(wc -l < "$sums") ]]) || { echo "thirdparty/ndk-r15c-windows/llvm has extra files" >&2; exit 1; }
 
 status=0
-for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 mpg123-1.13.3 nvidia-tegra "${ndkdirs[@]}"; do
+for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 mpg123-1.13.3 openal-soft-1.15.1 nvidia-tegra "${ndkdirs[@]}"; do
   if ((update)); then
     mkdir -p "thirdparty/$d"
     find "thirdparty/$d" -mindepth 1 -maxdepth 1 ! -name VENDOR.md -exec rm -rf {} +

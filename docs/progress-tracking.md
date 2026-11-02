@@ -74,8 +74,9 @@ format instead, with the full three-level tree, for the API. What it counts:
   original object whose code ranges hold it (`config/units.csv`), and through it to an area.
 - **The two unity builds:** `OSWrapperInt.cpp` and `OpenALSoftInt.c` are split by the file the DWARF says each
   function was defined in. The DWARF pass takes ~15 s.
-- **Matching:** a function is `matching` when its unit builds from `src/` and it isn't listed in
-  `config/nonmatching.csv`. The listed ones are `non_matching`: decompiled, same size, taken from the original.
+- **Matching:** a function is `matching` when its unit builds from `src/` (or, for `OpenALSoftInt.c`, from
+  `thirdparty/` through `config/thirdparty.csv`: its wrapper includes the decompiled `alConfigMob.c` from `src/`) and
+  it isn't listed in `config/nonmatching.csv`. The listed ones are `non_matching`: decompiled, same size, taken from the original.
   This is only true after `make` reported the library identical, so `make report` depends on the compare.
 - **Drafts in `wip/`:** a unit still linked from its piece counts the functions of its `wip/` draft that match the
   original's (user decision, 2026-10-26). `make compile` compiles each draft into `build/cc/wip` with the unit's flags

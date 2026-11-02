@@ -5,8 +5,9 @@
 
 Counts every function of the original by its symbol size (unique addresses, Thumb bit cleared) and assigns it to
 the original object whose code ranges hold it (config/units.csv). A function is matching when its unit builds from
-src/ and it isn't listed in config/nonmatching.csv; the listed ones are non-matching (same size, decompiled, taken
-from the original). Only run it after `make` reported the library identical: that's what makes "builds from src/"
+src/ (or, for OpenALSoftInt.c, whose alConfigMob.c is counted, from thirdparty/: config/thirdparty.csv) and it isn't
+listed in config/nonmatching.csv; the listed ones are non-matching (same size, decompiled, taken from the
+original). Only run it after `make` reported the library identical: that's what makes "builds from src/"
 mean "matches". A unit still linked from its piece counts the functions of its wip/ draft that match the original's
 (--wip-matching, from tools/funcdiff.py --matching); they never count as linked.
 
@@ -210,8 +211,18 @@ def main():
     funcs = functions(args.binary)
     files = defining_files(args.binary) if any(u["source"] in MIXED for u in units) else {}
 
+    # third-party units linked from thirdparty/ (config/thirdparty.csv): only a mixed one has counted functions
+    # (OpenALSoftInt.c's alConfigMob.c, whose source is under src/ and included by the unity build's wrapper)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import configure
+    vendored = configure.thirdparty_sources(os.path.join(os.path.dirname(args.units), "thirdparty.csv"))
+
     def built(u):
-        return bool(u["source"]) and os.path.isfile(os.path.join(args.src, u["source"]))
+        if not u["source"]:
+            return False
+        if u["area"] == "thirdparty" and configure.thirdparty_source(vendored, u["source"]):
+            return True
+        return os.path.isfile(os.path.join(args.src, u["source"]))
 
     # (area path, unit, size, name) for every counted function
     counted = []
