@@ -40,12 +40,12 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
 
     fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
 
-    // The case order is the original's IR block order, which its last literal pool gives away (the pool is in
-    // reverse constant-pool order): 46, 50, 49, 48, 47, 101, 45, 27, and 51 between 38 and 41. The line table has
-    // 45, 101, 47, 48, 49, 50, 51 last, after 44: in that order case 50's second request is scheduled as in the
-    // original and every instruction aligns, but the pool order changes, which makes the function 12 bytes shorter
-    // (ldr for ldr.w, two nops fewer). Something moved those case blocks in the original (as if inserted one by one
-    // after case 46, hence reversed); unexplained.
+    // The cases are in the line table's order. The empty cases 21-26 and 39 leave no code, but they reorder the
+    // switch's case list, which the last literal pool gives away (ISel takes the blocks in that order): the original's
+    // list is 46, 50, 49, 48, 47, 101, 45, 27, ..., 38, 51, 41. SimplifyCFG's first visit of the switch drops 39 (a
+    // lone `case 39: break;` goes straight to the end, which is the default) and moves the last case, 51, into its
+    // slot. 21-26 share an empty block that is only folded later; then they go too, each slot taking the list's last
+    // case (50, 49, 48, 47, 101, 45). Separate `case 21: break;` labels would be dropped first, with 39.
     switch (AudioEvent)
     {
     case 0:
@@ -227,81 +227,12 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
-    case 50:
-        if (AEAudioHardware.IsSoundLoaded(82, m_nLoadingTrackIndex * 2, 2) &&
-            AEAudioHardware.IsSoundLoaded(82, m_nLoadingTrackIndex * 2 + 1, 5))
-        {
-            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(50, this))
-            {
-                newSound.Initialise(2, m_nLoadingTrackIndex * 2, this, vLeft, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0,
-                                    0.0f, 0);
-                newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
-                newSound.SetAudioEvent(50);
-                AESoundManager.RequestNewSound(&newSound);
-                newSound.Initialise(5, m_nLoadingTrackIndex * 2 + 1, this, vRight, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0,
-                                    0.0f, 0);
-                newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x111b);
-                newSound.SetAudioEvent(50);
-                AESoundManager.RequestNewSound(&newSound);
-            }
-        }
-        break;
-    case 49:
-        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
-        {
-            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(49, this))
-            {
-                newSound.Initialise(0, 24, this, vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-                newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x103);
-                newSound.SetAudioEvent(49);
-                AESoundManager.RequestNewSound(&newSound);
-            }
-        }
-        break;
-    case 48:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(47, this);
-        break;
-    case 47:
-        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
-        {
-            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(47, this))
-            {
-                newSound.Initialise(0, 3, this, vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-                newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x103);
-                newSound.SetAudioEvent(47);
-                AESoundManager.RequestNewSound(&newSound);
-            }
-        }
-        break;
-    case 101:
-        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
-        {
-            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(101, this))
-            {
-                newSound.Initialise(0, 13, this, vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-                newSound.SetRelativeFrequency(fFrequencyScaling);
-                newSound.SetEnvironment(0x101);
-                newSound.SetAudioEvent(101);
-                AESoundManager.RequestNewSound(&newSound);
-            }
-        }
-        break;
-    case 45:
-        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
-        {
-            newSound.Initialise(0, 12, this, vLeft, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
-            AESoundManager.RequestNewSound(&newSound);
-            newSound.Initialise(0, 13, this, vRight, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
-            newSound.SetRelativeFrequency(fFrequencyScaling);
-            newSound.SetEnvironment(0x151b);
-            AESoundManager.RequestNewSound(&newSound);
-        }
+    case 21:
+    case 22:
+    case 23:
+    case 24:
+    case 25:
+    case 26:
         break;
     case 27:
         if (AEAudioHardware.IsSoundBankLoaded(m_BulletPassBank, 42))
@@ -507,8 +438,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             AESoundManager.RequestNewSound(&newSound);
         }
         break;
-    case 51:
-        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(50, this);
+    case 39:
         break;
     case 41:
         if (AEAudioHardware.IsSoundBankLoaded(59, 0))
@@ -559,6 +489,85 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
             newSound.SetEnvironment(0x151b);
             AESoundManager.RequestNewSound(&newSound);
         }
+        break;
+    case 45:
+        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
+        {
+            newSound.Initialise(0, 12, this, vLeft, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+            newSound.SetRelativeFrequency(fFrequencyScaling);
+            newSound.SetEnvironment(0x151b);
+            AESoundManager.RequestNewSound(&newSound);
+            newSound.Initialise(0, 13, this, vRight, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+            newSound.SetRelativeFrequency(fFrequencyScaling);
+            newSound.SetEnvironment(0x151b);
+            AESoundManager.RequestNewSound(&newSound);
+        }
+        break;
+    case 101:
+        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
+        {
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(101, this))
+            {
+                newSound.Initialise(0, 13, this, vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+                newSound.SetRelativeFrequency(fFrequencyScaling);
+                newSound.SetEnvironment(0x101);
+                newSound.SetAudioEvent(101);
+                AESoundManager.RequestNewSound(&newSound);
+            }
+        }
+        break;
+    case 47:
+        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
+        {
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(47, this))
+            {
+                newSound.Initialise(0, 3, this, vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+                newSound.SetRelativeFrequency(fFrequencyScaling);
+                newSound.SetEnvironment(0x103);
+                newSound.SetAudioEvent(47);
+                AESoundManager.RequestNewSound(&newSound);
+            }
+        }
+        break;
+    case 48:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(47, this);
+        break;
+    case 49:
+        if (AEAudioHardware.IsSoundBankLoaded(59, 0))
+        {
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(49, this))
+            {
+                newSound.Initialise(0, 24, this, vFront, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0, 0.0f, 0);
+                newSound.SetRelativeFrequency(fFrequencyScaling);
+                newSound.SetEnvironment(0x103);
+                newSound.SetAudioEvent(49);
+                AESoundManager.RequestNewSound(&newSound);
+            }
+        }
+        break;
+    case 50:
+        if (AEAudioHardware.IsSoundLoaded(82, m_nLoadingTrackIndex * 2, 2) &&
+            AEAudioHardware.IsSoundLoaded(82, m_nLoadingTrackIndex * 2 + 1, 5))
+        {
+            if (!AESoundManager.AreSoundsOfThisEventPlayingForThisEntity(50, this))
+            {
+                newSound.Initialise(2, m_nLoadingTrackIndex * 2, this, vLeft, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0,
+                                    0.0f, 0);
+                newSound.SetRelativeFrequency(fFrequencyScaling);
+                newSound.SetEnvironment(0x111b);
+                newSound.SetAudioEvent(50);
+                AESoundManager.RequestNewSound(&newSound);
+                newSound.Initialise(5, m_nLoadingTrackIndex * 2 + 1, this, vRight, fEventVolume, 1.0f, 1.0f, 1.0f, 0, 0,
+                                    0.0f, 0);
+                newSound.SetRelativeFrequency(fFrequencyScaling);
+                newSound.SetEnvironment(0x111b);
+                newSound.SetAudioEvent(50);
+                AESoundManager.RequestNewSound(&newSound);
+            }
+        }
+        break;
+    case 51:
+        AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(50, this);
         break;
     }
 }

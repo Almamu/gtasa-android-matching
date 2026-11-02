@@ -45,7 +45,9 @@ them.
   instead of an `ldr.w`, two `nop`s fewer). The original's pool lists the constant-pool entries in reverse order: it
   gives the IR block order at ISel as 16, 46, 50, 49, 48, 47, 101, 45, 27, ... 38, 51, 41. That is the draft's source
   order. So in the original something moved those case blocks after source order: 45 to 50 come out reversed, as if
-  each was inserted after case 46 in turn. Which pass does that is unknown.
+  each was inserted after case 46 in turn. Which pass does that is unknown. (Corrected 2026-11-02 06:36: the pool
+  follows the switch's case list, not the block order; SimplifyCFG's `removeCase` reorders the list when it drops
+  the empty cases 21-26 and 39. See `2026-11-02-0636-aefrontend-case-list.md`.)
 - dwcmp `--inlined` leads in matching functions that this PR didn't touch:
   - `CPedGroups::Process`: the DWARF gives `iDecisionMakerType`'s sentinel as 20, the draft's is -2. The comparison
     is threaded away, so the code doesn't show it.
