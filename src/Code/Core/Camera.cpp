@@ -1,5 +1,4 @@
-// Every function of the unit matches. CamControl (13356 bytes) only through a FAKEMATCH at 9983 (#1360, at
-// AlwaysTrue()'s definition); what led to the match:
+// Every function of the unit matches. Notes on CamControl (13356 bytes):
 // - CamControl (its locals' scopes,
 //   initial values, stack frame and location lists (but DoorWeAreUnder's) follow the DWARF, except five folded
 //   function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist,
@@ -17,7 +16,9 @@
 //   `if (m_bWaitForInterpolToFinish) SafeToInterpolate = false;` and 10736 tests SafeToInterpolate alone (its branch at
 //   the condition's start column, the load from 10731): the extra block keeps the early JumpThreading's available-
 //   load scan (6 instructions) from threading the !m_bLookingAtPlayer edge, so GVN doesn't PRE ReqMode into a phi
-//   (the original's sxth at 10706 and ldrsh at 10738); SafeToInterpolate stays const_value 1 in the DWARF. 9983's test order needs something between the two tests that blocks the early fold (FAKEMATCH #1360).
+//   (the original's sxth at 10706 and ldrsh at 10738); SafeToInterpolate stays const_value 1 in the DWARF.
+//   At 9983, `PretendPlayerInAGarage == false` and the redundant inner garage guard keep the tests separate until
+//   after inlining and EarlyCSE. See docs/journal/2026-11-02-camcontrol-early-fold-investigation.md.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -7081,15 +7082,6 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
 
 extern bool gbModelViewer;
 
-// FAKEMATCH (#1360): AlwaysTrue() stands for whatever sat between 9983's two tests in the original (an inline that
-// leaves no code, or something else that blocks the module-level SimplifyCFG's fold of the flag test into the mode
-// test and is gone after inlining): with the early fold, Reassociate puts the flag test first; the original's tests
-// merge after Early CSE as or(mode == 0, not flag), which keeps the mode test first. Parentheses, `== false` or
-// `== 0`, a ternary and braces on the 9977 body give the same code as without it.
-static inline bool AlwaysTrue()
-{
-    return true;
-}
 void CCamera::CamControl()
 {
     static Int16 ReqMode;
@@ -7925,8 +7917,7 @@ void CCamera::CamControl()
                 if (m_PlayerMode.Mode != CCam::MODE_NONE)
                     ReqMode = m_PlayerMode.Mode;
 
-                // FAKEMATCH (#1360): AlwaysTrue(), see its definition
-                if (PlayerWeaponMode.Mode != CCam::MODE_NONE && AlwaysTrue() && !PretendPlayerInAGarage)
+                if (PlayerWeaponMode.Mode != CCam::MODE_NONE && PretendPlayerInAGarage == false)
                 {
                     if (PlayerWeaponMode.Mode == CCam::MODE_SNIPER ||
                         PlayerWeaponMode.Mode == CCam::MODE_ROCKETLAUNCHER ||
@@ -7955,6 +7946,7 @@ void CCamera::CamControl()
                         CVector PlayerPos = pTargetEntity->GetPosition();
                         CVector PlayerToCrimVector = m_cvecAimingTargetCoors - PlayerPos;
                         CVector PlayerToCamVector = Cams[ActiveCam].Source - PlayerPos;
+                        if (!m_bPlayerIsInGarage || !PretendPlayerInAGarage)
                         {
                             float DistToUseRePedStatus = 0.0f;
                             CPed *pTarget = FindPlayerPed(-1)->GetWeaponLockOnTarget() &&
