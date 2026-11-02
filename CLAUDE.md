@@ -22,7 +22,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   DWARF paths say `android-ndk-r15c`), its **Windows build**: `tools/cc.sh` runs the Windows NDK's `clang.exe` under
   wine, as the original was compiled on Windows (user decision, 2026-10-31). The Linux build (`ndk-clang`) differs
   only where LLVM's result depends on the host's unstable sorts (`msvcrt`'s `qsort`, libstdc++'s `std::sort`):
-  `Automobile.cpp`'s `UpdateWheelMatrix` needs `clang.exe` (`docs/toolchain.md#the-windows-host`).
+  `Automobile.cpp`'s `UpdateWheelMatrix` and `TaskCarAccessories.cpp`'s `CTaskComplexGoToCarDoorAndStandStill::
+  CreateFirstSubTask` need `clang.exe` (`docs/toolchain.md#the-windows-host`).
 - **Flags are recovered** (`docs/toolchain.md#compile-flags`) and baked into `tools/cc.sh`. Game code and
   RenderWare use `-ffinite-math-only`, third-party libraries don't (`tools/cc.sh --lib`). C++ compiles get libc++'s
   include paths (`docs/toolchain.md`). Everything gets
@@ -80,7 +81,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 - The original compiler is the Windows NDK r15c `clang.exe`, which `tools/cc.sh` runs under the shell's `wine`
   (11.0, pinned) from `thirdparty/ndk-r15c-windows/llvm/` (committed), with its
   own prefix in `build/wine`. `GTASA_CLANG=linux` makes `tools/cc.sh` use the Linux build, `ndk-clang` /
-  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions). For LLVM's `-debug-only` traces, the
+  `ndk-clang++` (faster, no wine; `Automobile.cpp` then misses 3 functions, `TaskCarAccessories.cpp` 1). For LLVM's `-debug-only` traces, the
   optional assertions-enabled build of the same compiler (`tools/build-debug-clang.sh`, then `tools/cc-debug.sh`; no
   wine, runs in the sandbox). Plain `clang`
   is host LLVM 21, for inspection only. `$ANDROID_NDK_HOME` points at NDK r15c (the sysroot and libc++ headers both
