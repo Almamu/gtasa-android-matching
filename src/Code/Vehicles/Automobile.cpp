@@ -1201,11 +1201,14 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRat
     CMatrix matrix(RwFrameGetMatrix(m_aCarNodes[index]), false);
     CVector posn = matrix.GetTranslate();
     float orien[3] = {0.0f, 0.0f, 0.0f};
-    bool bClosedAtStart = Door[DoorID].IsClosed();
+    // false, then set after the call: the DWARF gives bClosedAtStart DW_AT_const_value 0 (the true's dbg.value is
+    // lost), and the IsClosed call is the condition at line 1594's start
+    bool bClosedAtStart = false;
 
-    if (bClosedAtStart == true)
+    if (Door[DoorID].IsClosed())
     {
         RwFrameForAllObjects(m_aCarNodes[index], CVehicleModelInfo::ClearAtomicFlagCB, (void *)0x400);
+        bClosedAtStart = true;
     }
 
     Door[DoorID].Open(timeRatio);
