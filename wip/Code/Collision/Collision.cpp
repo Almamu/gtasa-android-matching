@@ -1,19 +1,20 @@
 // Work in progress (chunk #81). All 61 functions drafted, 60 match. Not matching yet:
-// - ProcessColModels: drafted from the binary (all calls in the original's order), 6240 bytes against 6340, ratio
-//   0.60 (0.85 by mnemonic): what's left is mostly spill code (the original's frame is 8 bytes bigger; it keeps
-//   pColDataB in r9 and spills matB/colModelB, where ours keeps those two and spills pColDataB). Matched from the
-//   line table's columns and the location lists (2026-11-01): the disk loops subtract the disc centre from
-//   vecTempColPt in place, the first one inside a bare block; the bReturnAllCollisions tests (`nNoOfCollisions + 1
-//   < 32`, the `+ 1` spelling unconfirmed); the `if (n < 31) ... else break;` shapes and bCollided's assignments;
-//   the four nests the location lists say count with j outside and i inside (6270, 6595, 6710, 6756); the disk
-//   loop's `pSphere = &pColDataA->m_pDiskArray[i];` (line 6396, column 27: a lone load ahead of the declarations)
-//   and its SetDataA(pSphere->m_data) calls (the original keeps &disk.m_data across opaque calls; the three
-//   distance locals' DWARF order now agrees). Left: the original tests nNoOfSphereIndicesA == 0 (line 6152, column
-//   28) on its own branch to an out-of-line block that tests B and the line count (`itt eq`, all at column 58),
-//   where ours merges A and B into an `orr`: `B <= 0` or `A < 1` keep them apart (6276-6292 bytes, ratio 0.62) but
-//   lay the tests out inline and the columns don't support them; the triangle sections loop's
-//   GetNoOfColModelSections() goes through branches in the original because its load block also reloads pColDataB
-//   (a spill), so ifcvt finds it too long: a register-allocation effect, not a source shape.
+// - ProcessColModels: drafted from the binary (all calls in the original's order), 6344 bytes against 6340, ratio
+//   0.92 by mnemonic (was 6240 and 0.85 before `CColTrianglePlane *pPlanesA = NULL;`, 2026-11-01: pPlanesA's only
+//   other store is dead, as TestSphereTriangle's plane argument is (the original leaves r3 unset at that call), so
+//   the NULL initialiser's only effect is to take pPlanesA off mem2reg's single-store path; it leaves no DWARF
+//   location, as the original's `[no location]`). What's left is spill code and block layout: the original spills
+//   the sphere-B count inside its counting loop (sp+0x54, like A's) where ours keeps it in r6, and tests
+//   nNoOfSphereIndicesA == 0 (line 6152, column 28) on its own branch to an out-of-line block testing B and the line
+//   count (`cmp; itt eq; ldrbeq; cmpeq`, all at column 58), where ours merges A and B into an `orr`. That block is
+//   what ISel makes of ONE IR branch on `B == 0 & L == 0` (the load then takes the branch's column, as in the
+//   original): IR surgery reproduces it exactly, but no spelling found gives columns 28/58, and the `&` spelling
+//   (6304 bytes on top of the pPlanesA fix) costs more than it gains. Earlier (same day): the disk loops subtract the
+//   disc centre from vecTempColPt in place, the first one inside a bare block; `nNoOfCollisions + 1 < 32` (the `+ 1`
+//   spelling unconfirmed); the four nests counting with j outside and i inside (6270, 6595, 6710, 6756); the disk
+//   loop's `pSphere = &pColDataA->m_pDiskArray[i];` (line 6396, column 27) and its SetDataA(pSphere->m_data) calls.
+//   The location lists that show pColDataB "in r9" for the whole function don't mean it: the original reloads it
+//   from sp+0x6c around the early loops and has the constant 0x2c in r9 in the disk loop.
 // - .bss (once in src/): gbTryDoubleSidedCollision has to be defined before SphereCastVsEntity, which emits it before
 //   CheckCameraCollisionVehicles' statics; the original has it at 0x3110, after gpVehicleGettingInto.
 #include "Collision.h"
@@ -2290,7 +2291,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
         sphereBoundB.m_fRadius = colModelB.GetBoundSphere().m_fRadius;
         sphereBoundB.m_vecCentre = matBA * colModelB.GetBoundSphere().m_vecCentre;
 
-        CColTrianglePlane *pPlanesA;
+        CColTrianglePlane *pPlanesA = NULL;
         if (pColDataA->m_nNoOfTriangles)
         {
             CalculateTrianglePlanes(&colModelA);
