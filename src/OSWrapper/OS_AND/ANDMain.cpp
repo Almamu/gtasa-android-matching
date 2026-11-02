@@ -11,6 +11,7 @@
 #include "OSWrapper/OS_BASE/OS/OSEvent.h"
 #include "OSWrapper/OS_BASE/OS/OSMutex.h"
 #include "OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "OSWrapper/OS_BASE/OS/OSThread.h"
 
 // defined in other files of the unity build; where the original declared them is unknown
 void AND_KeyboardEvent(bool pressed, int keyCode, int metaState, bool forceHandle);
@@ -18,6 +19,7 @@ void AND_TouchEvent(int actionType, int trackNum, int x, int y);
 void AND_GamepadUpdateAccelerometer(float x, float y, float z);
 void AND_KeyboardInitialize();
 void AND_GamepadInitialize();
+void AND_TouchInitialize();
 void AND_GamepadUpdate();
 void AND_TimeInitialize();
 double OS_TimeAccurate();
@@ -267,6 +269,7 @@ int32_t NVEventAppMain(int32_t argc, char **argv)
 
     AND_KeyboardInitialize();
     AND_GamepadInitialize();
+    AND_TouchInitialize();
     AND_TimeInitialize();
     AND_ThreadInitialize();
     AND_FileInitialize();
@@ -374,11 +377,11 @@ bool OS_SystemCheckPause(int sleepTime)
     {
         if (sleepTime >= 0)
         {
-            usleep(sleepTime);
+            OS_ThreadSleep(sleepTime);
             return IsAndroidPaused != 0;
         }
         while (IsAndroidPaused && !IsAndroidInMultiplayer)
-            usleep(100000);
+            OS_ThreadSleep(100000);
     }
     return false;
 }

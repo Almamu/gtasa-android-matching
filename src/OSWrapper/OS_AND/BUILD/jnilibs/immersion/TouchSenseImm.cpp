@@ -6,11 +6,11 @@
 #include <stddef.h>
 #include <sys/time.h>
 #include "OSWrapper/OS_AND/BUILD/jnilibs/immersion/TouchSenseImm.h"
+#include "OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_file/nv_file.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
 
 // defined in nv_event.cpp (later in the unity build; nv_event.h doesn't declare it)
-extern JavaVM *globalVM;
 
 bool UseTouchSense = true;
 TouchSense *g_touchSense;
@@ -74,16 +74,17 @@ TouchSense::TouchSense()
     m_continuousEffect = -1;
     if (UseTouchSense)
     {
-        NVThreadGetCurrentJNIEnv();
-        VibeStatus status = ImmVibeInitialize2(0, globalVM, GetThiz());
-        if (status < 0)
+        JNIEnv *jniEnv = NVThreadGetCurrentJNIEnv();
+        jobject activity = NVEventGetPlatformAppHandle();
+        VibeStatus st = ImmVibeInitialize2(0, GetJavaVM(), activity);
+        if (st < 0)
         {
             __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "FAILED TO INITIALIZE TOUCHSENSE!");
             m_hapticsLevel = 0;
             return;
         }
-        status = ImmVibeOpenDevice(0, &m_deviceHandle);
-        if (status < 0)
+        st = ImmVibeOpenDevice(0, &m_deviceHandle);
+        if (st < 0)
         {
             __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "FAILED TO OPEN TOUCHSENSE DEVICE!");
             m_hapticsLevel = 0;
@@ -166,7 +167,7 @@ bool TouchSense::playEffect(int level, const char *effectName, int delay, int pr
 {
     if (!UseTouchSense)
         return true;
-    if (m_hapticsLevel < level)
+    if (getHapticsLevel() < level)
         return false;
     int effectIndex = getEffectIndexFromName(effectName);
     if (effectIndex < 0)
@@ -190,7 +191,7 @@ bool TouchSense::startContinuousBuiltinEffect(int level, int effectIndex, int de
 {
     if (!UseTouchSense)
         return true;
-    if (m_hapticsLevel < level)
+    if (getHapticsLevel() < level)
         return false;
     if (m_continuousEffect != -1)
     {
@@ -222,7 +223,7 @@ bool TouchSense::playBuiltinEffect(int level, int effectIndex, int delay, int pr
 {
     if (!UseTouchSense)
         return true;
-    if (m_hapticsLevel < level)
+    if (getHapticsLevel() < level)
         return false;
     if (m_delayedBuiltinEffect != -1)
         return false;
@@ -239,7 +240,7 @@ bool TouchSense::playBuiltinEffectInternal(int effectIndex, int priority)
 {
     if (!UseTouchSense)
         return true;
-    if (m_hapticsLevel < 1)
+    if (!hapticsEnabled())
         return false;
     if (m_currentEffect != -1)
     {
@@ -260,7 +261,7 @@ bool TouchSense::playBuiltinEffectInternal(int effectIndex, int priority)
 
 void TouchSense::stopAllEffects()
 {
-    if (!UseTouchSense || m_hapticsLevel < 1)
+    if (!UseTouchSense || !hapticsEnabled())
         return;
     stopContinuousEffect();
     if (m_currentEffect != -1)

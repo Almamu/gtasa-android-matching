@@ -45,8 +45,8 @@ void AND_BillingShutdown()
     if (items)
     {
         free(items);
-        numItems = 0;
         items = NULL;
+        numItems = 0;
     }
     OS_MutexDelete(billingMutex);
     billingMutex = NULL;
@@ -140,9 +140,9 @@ void OS_BillingRestorePurchases()
 
 bool OS_BillingPurchaseRequest(const char *identifier)
 {
-    ANDBillingItem *item = AND_BillingGetItem(identifier);
-    if (item && item->purchased)
+    if (OS_BillingIsPurchased(identifier))
         return false;
+    ANDBillingItem *curItem;
     if (!appUsesBilling || appDenied)
         return false;
     return WarBilling_RequestPurchase(identifier);
@@ -150,9 +150,9 @@ bool OS_BillingPurchaseRequest(const char *identifier)
 
 bool OS_BillingIsPurchased(const char *identifier)
 {
-    ANDBillingItem *item = AND_BillingGetItem(identifier);
-    if (item)
-        return item->purchased;
+    ANDBillingItem *curItem = AND_BillingGetItem(identifier);
+    if (curItem)
+        return curItem->purchased;
     return false;
 }
 

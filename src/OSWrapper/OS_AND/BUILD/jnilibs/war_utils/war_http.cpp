@@ -1,10 +1,10 @@
 // OSWrapper/OS_AND/BUILD/jnilibs/war_utils/war_http.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
-// s_event_globalThiz is nv_event.cpp's static (included before this file in the unity build).
 #include <android/log.h>
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
+#include "OSWrapper/OS_AND/BUILD/jnilibs/war_gamepad/war_gamepad.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_utils/war_http.h"
 
 // the original logs __LINE__ (lines 49, 81, 103 and 126 of war_http.cpp): the line is passed explicitly here, so
@@ -40,7 +40,7 @@ void WarHttp_EnsureInitialized()
     if (s_warHttp == NULL)
     {
         JNIEnv *env = NVThreadGetCurrentJNIEnv();
-        s_warHttp = env->NewObject(s_warHttp_class, s_warHttp_ctor, s_event_globalThiz);
+        s_warHttp = env->NewObject(s_warHttp_class, s_warHttp_ctor, GetThiz());
         s_warHttp = env->NewGlobalRef(s_warHttp);
         CHECK_JNI_EXCEPTION(env, 49)
     }

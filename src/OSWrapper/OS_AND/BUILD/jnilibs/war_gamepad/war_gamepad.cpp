@@ -12,7 +12,7 @@ jmethodID s_getGamepadTrack;
 
 jobject GetThiz()
 {
-    return s_event_globalThiz;
+    return NVEventGetPlatformAppHandle();
 }
 
 jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject viewRoot, jboolean processTouchpad);
@@ -38,24 +38,24 @@ void WarGamepadShutdown()
 
 int WarGamepad_GetGamepadType(int padId)
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(NVEventGetPlatformAppHandle(), s_getGamepadType, padId);
+    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_getGamepadType, padId);
 }
 
 int WarGamepad_GetGamepadButtons(int padId)
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(NVEventGetPlatformAppHandle(), s_getGamepadButtons, padId);
+    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_getGamepadButtons, padId);
 }
 
 float WarGamepad_GetGamepadAxis(int padId, int axisID)
 {
-    return NVThreadGetCurrentJNIEnv()->CallFloatMethod(NVEventGetPlatformAppHandle(), s_getGamepadAxis, padId, axisID);
+    return NVThreadGetCurrentJNIEnv()->CallFloatMethod(GetThiz(), s_getGamepadAxis, padId, axisID);
 }
 
 void WarGamepad_GetGamepadTrack(int padId, int trackId, int *x, int *y)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    *x = env->CallIntMethod(NVEventGetPlatformAppHandle(), s_getGamepadTrack, padId, trackId, 0);
-    *y = env->CallIntMethod(NVEventGetPlatformAppHandle(), s_getGamepadTrack, padId, trackId, 1);
+    *x = env->CallIntMethod(GetThiz(), s_getGamepadTrack, padId, trackId, 0);
+    *y = env->CallIntMethod(GetThiz(), s_getGamepadTrack, padId, trackId, 1);
 }
 
 jboolean WarGamepad_ProcessTouchpadAsPointer(JNIEnv *env, jobject clazz, jobject viewRoot, jboolean processTouchpad)
