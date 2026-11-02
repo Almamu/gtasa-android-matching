@@ -1939,26 +1939,22 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
 
         pTagEntity = CTagManager::GetNearestTag(CVector(NewX, NewY, NewZ));
 
-        // FAKEMATCH (#970): the original's store block has no line row, so the stores were written in both arms
-        // and sunk with merged locations (that part is evidence). Their order (z first) and the else arm's field
-        // assignments between its z store and its x/y stores are not: they keep the z stores apart until after the
-        // SROA that runs after inlining, so z's merge phi is made last and goes in front of x's and y's, which
-        // mem2reg can't do for three slices of one alloca (docs/symptoms/merge-phi-order-from-late-store-sinking.md).
+        // The stores are written in both arms (the original's store block has no line row: SimplifyCFG sank them with
+        // merged locations). The default goes through one float (tempfloat, no location in the DWARF, as here): with
+        // three separate fields of TempCoors the merge's phis come out x, y, z instead of the original's z, x, y.
         if (pTagEntity)
         {
             TempCoors = pTagEntity->GetPosition();
-            ScriptParams[2] = *(Int32 *)&TempCoors.z;
             ScriptParams[0] = *(Int32 *)&TempCoors.x;
             ScriptParams[1] = *(Int32 *)&TempCoors.y;
+            ScriptParams[2] = *(Int32 *)&TempCoors.z;
         }
         else
         {
-            TempCoors.z = -4000.0f;
-            ScriptParams[2] = *(Int32 *)&TempCoors.z;
-            TempCoors.x = -4000.0f;
-            TempCoors.y = -4000.0f;
-            ScriptParams[0] = *(Int32 *)&TempCoors.x;
-            ScriptParams[1] = *(Int32 *)&TempCoors.y;
+            tempfloat = -4000.0f;
+            ScriptParams[0] = *(Int32 *)&tempfloat;
+            ScriptParams[1] = *(Int32 *)&tempfloat;
+            ScriptParams[2] = *(Int32 *)&tempfloat;
         }
         StoreParameters(3);
         return 0;

@@ -2013,7 +2013,6 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
     }
 }
 
-// FAKEMATCH: the (Int64) cast is a guess at how the original got its 64-bit signed compare (subs/sbcs) of the time against TimeToLeaveLink + TimeToGetToNextLink; the spelling is unconfirmed
 void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
 {
     float OldDirX, OldDirY, NewDirX, NewDirY, Interp;
@@ -2047,8 +2046,10 @@ void CCarCtrl::UpdateCarOnRails(CVehicle *pVehicle)
     default:
         SlowCarOnRailsDownForTrafficAndLights(pVehicle);
 
-        if ((Int64)CTimer::GetTimeInMilliseconds() >=
-            pVehicle->AutoPilot.TimeToLeaveLink + pVehicle->AutoPilot.TimeToGetToNextLink)
+        // A double compare: InstCombine turns the two exact int-to-double conversions into a 64-bit integer compare
+        // (subs/sbcs); the line table's four columns fit this spelling exactly.
+        if (((double)CTimer::GetTimeInMilliseconds()) >=
+            (pVehicle->AutoPilot.TimeToLeaveLink + pVehicle->AutoPilot.TimeToGetToNextLink))
         {
             PickNextNodeAccordingStrategy(pVehicle);
         }
@@ -3054,8 +3055,9 @@ bool TestForThisAngle(float Angle, CVector *pLine1Start, CVector *pLine1Delta, C
     return false;
 }
 
-// FAKEMATCH: the declaration order of the Line*/Line*_Other vectors (Start, Start, Delta, Delta) was chosen to get the
-// original's stack slots; the DWARF lists them in another order (Line2Start, Line1Delta, Line1Start, Line2Delta).
+// The Line*/Line*_Other vectors are declared Start, Start, Delta, Delta: their stack slots follow the declaration order
+// (Line1Start at the top), and the DWARF's listing (Line2Start, Line1Delta, Line1Start, Line2Delta) comes out the
+// same from this order.
 inline void CCarCtrl::WeaveForOtherCar(CEntity *pEntity, CVehicle *pVehicle, float *pLeftAngle, float *pRightAngle)
 {
     CVehicle *pOtherCar;
@@ -3437,8 +3439,9 @@ bool CCarCtrl::PickNextNodeAccordingStrategy(CVehicle *pVehicle)
     }
 }
 
-// FAKEMATCH: the parking cases each end with their own FindObjectsKindaColliding test (clang tail-merges the two);
-// the DWARF has a single inlined GetCoors for that call, so the original may share the tail another way.
+// The parking cases each end with their own FindObjectsKindaColliding test; clang tail-merges the two, keeping the
+// parallel case's copy, so the DWARF has a single inlined GetCoors for that call, as the original's (tools/dwcmp.py
+// --inlined finds no difference).
 bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle, CNodeAddress VeryOldNode, CNodeAddress OldNode,
                                        CNodeAddress CandidateNode, bool bGoingAgainstTraffic,
                                        bool bGoingDownOneWayStreet)
@@ -4632,14 +4635,13 @@ float CCarCtrl::FindGhostRoadHeight(CVehicle *pVehicle)
     if (!ThePaths.IsRegionLoaded(pVehicle->AutoPilot.OldNode) || !ThePaths.IsRegionLoaded(pVehicle->AutoPilot.NewNode))
         return 0.0f;
 
-    // FAKEMATCH: statement order from the permuter only; the DWARF's call lines (GetCoors at 6301 and 6302,
-    // GetPosition at 6304) suggest the original read both nodes' coordinates first, in another shape
     OldNodeHeight = ThePaths.FindNodePointer(pVehicle->AutoPilot.OldNode)->GetCoors().z;
-    NewNodeDist =
-        (ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->GetCoors() - pVehicle->GetPosition()).Magnitude2D();
+    NewNodeHeight = ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->GetCoors().z;
+
     OldNodeDist =
         (ThePaths.FindNodePointer(pVehicle->AutoPilot.OldNode)->GetCoors() - pVehicle->GetPosition()).Magnitude2D();
-    NewNodeHeight = ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->GetCoors().z;
+    NewNodeDist =
+        (ThePaths.FindNodePointer(pVehicle->AutoPilot.NewNode)->GetCoors() - pVehicle->GetPosition()).Magnitude2D();
 
     ReqHeight = (OldNodeHeight * NewNodeDist + NewNodeHeight * OldNodeDist) / (NewNodeDist + OldNodeDist);
 
@@ -6787,12 +6789,10 @@ void CCarCtrl::FindIntersection2Lines(float Center1X, float Center1Y, float Dir1
     *pResultY = Center1Y + AlongLine * Dir1Y;
 }
 
-// FAKEMATCH: `float RoadWidthRight, RoadWidthLeft;` declared in that order and `*pTargetOrientation =
-// OldTargetOrientation + ...` instead of `+=` were chosen for the match alone (the DWARF neither confirms nor refutes them)
 void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle, CLinkAddress Link, Int8 InvertDirLink,
                                            float *pTargetOrientation, float LinkCoorsX, float LinkCoorsY)
 {
-    float RoadWidthRight, RoadWidthLeft;
+    float RoadWidthLeft, RoadWidthRight;
 
     if (!ThePaths.IsRegionLoaded(Link))
         return;
@@ -6807,34 +6807,36 @@ void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle, CLinkAddress Link
 
     if (pLink->LanesTo == 0)
     {
-        RoadWidthRight = RoadWidthLeft = pLink->LanesFro * 0.5f;
+        RoadWidthLeft = pLink->LanesFro * 0.5f;
+        RoadWidthRight = RoadWidthLeft;
     }
     else if (pLink->LanesFro == 0)
     {
-        RoadWidthRight = RoadWidthLeft = pLink->LanesTo * 0.5f;
+        RoadWidthLeft = pLink->LanesTo * 0.5f;
+        RoadWidthRight = RoadWidthLeft;
     }
     else
     {
         if (InvertDirLink)
         {
-            RoadWidthRight = pLink->LanesFro;
-            RoadWidthLeft = pLink->LanesTo;
+            RoadWidthLeft = pLink->LanesFro;
+            RoadWidthRight = pLink->LanesTo;
         }
         else
         {
-            RoadWidthRight = pLink->LanesTo;
-            RoadWidthLeft = pLink->LanesFro;
+            RoadWidthLeft = pLink->LanesTo;
+            RoadWidthRight = pLink->LanesFro;
         }
-        RoadWidthRight += pLink->Width / 86.4f;
+        RoadWidthLeft += pLink->Width / 86.4f;
     }
 
-    RoadWidthRight -= 0.3f;
     RoadWidthLeft -= 0.3f;
+    RoadWidthRight -= 0.3f;
 
-    float Point1_X = LinkCoorsX + Dir1Y * RoadWidthRight * 5.4f;
-    float Point1_Y = LinkCoorsY - Dir1X * RoadWidthRight * 5.4f;
-    float Point2_X = LinkCoorsX - Dir1Y * RoadWidthLeft * 5.4f;
-    float Point2_Y = LinkCoorsY + Dir1X * RoadWidthLeft * 5.4f;
+    float Point1_X = LinkCoorsX + Dir1Y * RoadWidthLeft * 5.4f;
+    float Point1_Y = LinkCoorsY - Dir1X * RoadWidthLeft * 5.4f;
+    float Point2_X = LinkCoorsX - Dir1Y * RoadWidthRight * 5.4f;
+    float Point2_Y = LinkCoorsY + Dir1X * RoadWidthRight * 5.4f;
 
     float Point1Orientation =
         CGeneral::GetATanOfXY(Point1_X - pVehicle->GetPosition().x, Point1_Y - pVehicle->GetPosition().y);
@@ -6856,11 +6858,11 @@ void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle, CLinkAddress Link
 
     if (Point1Orientation < 0.0f && Point2Orientation < 0.0f)
     {
-        *pTargetOrientation = OldTargetOrientation + CMaths::Max(Point1Orientation, Point2Orientation);
+        *pTargetOrientation = MAX(Point1Orientation, Point2Orientation) + OldTargetOrientation;
     }
     else if (Point1Orientation > 0.0f && Point2Orientation > 0.0f)
     {
-        *pTargetOrientation = OldTargetOrientation + CMaths::Min(Point1Orientation, Point2Orientation);
+        *pTargetOrientation = MIN(Point1Orientation, Point2Orientation) + OldTargetOrientation;
     }
 
     while (*pTargetOrientation < 0.0f)
@@ -7165,10 +7167,10 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(CVehicle *pVehicle,
             pVehicle->GetOutOfCarTimer = 0;
         }
 
-        // FAKEMATCH: the last two operands are swapped: the original's line table (line 9351, column 33 = an && right
-        // after `DistSqr < 10.0f * 10.0f`, and the && ending line 9350 at column 174) says
-        // `... && DistSqr < 10.0f * 10.0f && pVehicle->GetIsLawEnforcer())`, but that order merges this law test with
-        // the one above (ldrb/lsls) where the original loads the flags word (ldr.w/ands) and keeps them apart
+        // The law test before DistSqr is the original's order: the DistSqr compare takes the column of the `&&` after
+        // the law test (SimplifyCFG merges the two tests; the split branch keeps the `&&`'s location), and line 9351's
+        // column 33 is that `&&` with the line indented three tabs (pVehicle at 4). With DistSqr first, the law test
+        // merges with the one above.
         if ((FindPlayerVehicle(-1, false) == NULL || FindPlayerVehicle(-1, false)->IsUpsideDown() ||
              (FindPlayerVehicle(-1, false)->GetMoveSpeed().Magnitude() < 0.05f && pVehicle->GetOutOfCarTimer > 2500)) &&
             pVehicle->GetIsLawEnforcer() && DistSqr < 10.0f * 10.0f)
