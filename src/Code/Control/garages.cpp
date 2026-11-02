@@ -2431,6 +2431,11 @@ void CGarage::TidyUpGarageClose()
                 {
                     CWorld::Remove(pVeh);
                     delete pVeh;
+                    // The original has a line here its closing braces don't need, and tests the call above with
+                    // `cmp r0, #1; bne`: SelectionDAG inverts a branch whose true successor comes next in the IR. This
+                    // continue's edge is the loop's oldest backedge, so LoopSimplify puts the backedge block after the
+                    // remove block rather than after the call's block.
+                    continue;
                 }
             }
         }
@@ -2589,7 +2594,9 @@ void CGarage::FindDoorsWithGarage(CObject **ppDoor1, CObject **ppDoor2)
                     *ppDoor1 = pObj;
                     Dist1 = Dist;
                 }
-                else if (Dist < Dist2 || *ppDoor2 == NULL)
+                // The null test comes first: line 5229's load is at the condition's start, its || 16 columns on (17 here:
+                // the exact spelling is unconfirmed).
+                else if (*ppDoor2 == NULL || Dist < Dist2)
                 {
                     *ppDoor2 = pObj;
                     Dist2 = Dist;
