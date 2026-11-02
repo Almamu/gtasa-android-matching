@@ -2036,12 +2036,12 @@ bool CStreaming::RemoveLeastUsedModel(uint32 ignoreFlags)
 
 void CStreaming::MakeSpaceFor(int32 bytes)
 {
-    bool deleted;
+    // never assigned: the DWARF has it constant 0 over the whole function, and the test calls RemoveLeastUsedModel
+    bool deleted = false;
 
     while (ms_memoryUsed >= ms_memoryAvailable - bytes)
     {
-        deleted = RemoveLeastUsedModel(0x20);
-        if (!deleted)
+        if (!RemoveLeastUsedModel(0x20))
         {
             DeleteRwObjectsBehindCamera(ms_memoryAvailable - bytes);
             return;
@@ -3493,7 +3493,7 @@ void CStreaming::PossiblyStreamCarOutAfterCreation(Int32 MI)
 {
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(MI);
 
-    if (pModelInfo->GetFlag(1))
+    if (pModelInfo->GetFlag(0))
     {
         if (CGeneral::GetRandomNumber() & 1)
         {

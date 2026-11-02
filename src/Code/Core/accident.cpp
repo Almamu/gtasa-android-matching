@@ -81,21 +81,21 @@ CAccident *CAccidentManager::GetNearestFreeAccidentExceptThisOne(const CVector &
     int i = 0;
     while (i < 16)
     {
-        CAccident *accident = &m_accidents[i];
+        CAccident &accident = m_accidents[i];
         i++;
-        if (accident->IsFree())
+        if (accident.IsFree())
         {
-            if (bCorpseMustHaveHead && accident->m_pInjuredPed->m_nPedFlags.bRemoveHead)
+            if (bCorpseMustHaveHead && accident.m_pInjuredPed->m_nPedFlags.bRemoveHead)
                 continue;
-            if (exclude && accident == exclude)
+            if (exclude && &accident == exclude)
                 continue;
             CVector vDiff;
-            vDiff.FromSubtract(vPos, accident->m_pInjuredPed->GetPosition());
-            float fDistSquared = vDiff.MagnitudeSqr();
+            vDiff.FromSubtract(vPos, accident.m_pInjuredPed->GetPosition());
+            const float fDistSquared = vDiff.MagnitudeSqr();
             if (fDistSquared < fMinDistSquared)
             {
                 fMinDistSquared = fDistSquared;
-                pNearestAccident = accident;
+                pNearestAccident = &accident;
             }
         }
     }

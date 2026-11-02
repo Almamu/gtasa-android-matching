@@ -238,7 +238,7 @@ bool CDamageManager::ProgressEngineDamage(float fDamageMultiplier)
 bool CDamageManager::ProgressPanelDamage(uint8 ComponentNumber)
 {
     ePanels PanelID = (ePanels)ComponentNumber;
-    uint32 Status = GetPanelStatus(PanelID);
+    uint8 Status = GetPanelStatus(PanelID);
 
     if (Status == 3)
         return false;

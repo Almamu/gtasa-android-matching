@@ -148,7 +148,7 @@ void Interior_c::FurnishLounge()
 
     PlaceFurniture(pFurn, lightX, lightY, 0.0f, 0, 0, &w, &d, false);
 
-    int32 numFloorInfos;
+    int32 numFloorInfos = 0;  // unused
     for (int32 i = 0; i < m_box->m_width - 1; i++)
     {
         int32 timeStatusBottom = GetTileStatus(i, 0);
@@ -271,8 +271,8 @@ void Interior_c::Lounge_AddHifi(int32 wallId, int32 x, int32 y, int32 d)
 void Interior_c::Lounge_AddChairInfo(int32 wallId, int32 pos, CEntity *pChairEntity)
 {
     int32 dir = (wallId + 2) & 3;
-    int32 tileX;
-    int32 tileY;
+    int32 tileX = -1;  // the DWARF's const -1; unused (each case declares its own)
+    int32 tileY = -1;
     float offset;
 
     switch (wallId)
@@ -314,9 +314,9 @@ void Interior_c::Lounge_AddChairInfo(int32 wallId, int32 pos, CEntity *pChairEnt
 void Interior_c::Lounge_AddSofaInfo(int32 wallId, int32 pos, CEntity *pSofaEntity)
 {
     int32 dir = (wallId + 2) & 3;
-    int32 tileX;
-    int32 tileY;
-    float offset;
+    int32 tileX = -1;  // the DWARF's const -1; unused (each case declares its own)
+    int32 tileY = -1;
+    float offset = 1.0f;  // the DWARF's 1.0f; the second tile's step (a guess)
 
     switch (wallId)
     {
@@ -325,7 +325,7 @@ void Interior_c::Lounge_AddSofaInfo(int32 wallId, int32 pos, CEntity *pSofaEntit
         float tileX = pos + 0.5f;
         float tileY = m_box->m_depth - 2;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
-        tileX += 1.0f;
+        tileX += offset;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
         break;
     }
@@ -335,7 +335,7 @@ void Interior_c::Lounge_AddSofaInfo(int32 wallId, int32 pos, CEntity *pSofaEntit
         float tileX = pos + 0.5f;
         float tileY = 1.0f;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
-        tileX += 1.0f;
+        tileX += offset;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
         break;
     }
@@ -345,7 +345,7 @@ void Interior_c::Lounge_AddSofaInfo(int32 wallId, int32 pos, CEntity *pSofaEntit
         float tileX = 1.0f;
         float tileY = pos + 0.5f;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
-        tileY += 1.0f;
+        tileY += offset;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
         break;
     }
@@ -355,7 +355,7 @@ void Interior_c::Lounge_AddSofaInfo(int32 wallId, int32 pos, CEntity *pSofaEntit
         float tileX = m_box->m_width - 2;
         float tileY = pos + 0.5f;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
-        tileY += 1.0f;
+        tileY += offset;
         AddInteriorInfo(1, tileX, tileY, dir, pSofaEntity);
         break;
     }

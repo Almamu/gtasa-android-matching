@@ -1526,7 +1526,13 @@ CTask *CTaskComplexEnterCarAsPassengerWait::CreateFirstSubTask(CPed *pPed)
                              pPed);
     // Not matching (config/nonmatching.csv): the original selects with ite (both constants after the compare), ours
     // sets FINISHED first. The line table puts everything after the first if on one line (4065) and the call on 4076:
-    // one statement setting a sub task type, then the call? About 40 shapes tried
+    // one statement setting a sub task type, then the call? About 40 shapes tried. Its columns (tab-indented, `if(`
+    // without a space as on line 4060) fit `\telse if(m_pTargetVehicle && m_pWaitForPed)` exactly: the target test
+    // at the condition's start (10), the wait test at the `&&` (27), and the final return at depth 2 (`\t\treturn
+    // CreateSubTask`, 10). The original loads both members at once (ldrd) and tests m_pWaitForPed first, i.e. the
+    // `&&` became a speculated `and` split wait-first; in ours `this` isn't dereferenceable, so `else if
+    // (m_pTargetVehicle && m_pWaitForPed) ... else if (m_pTargetVehicle) ... else ...` keeps the wait load
+    // conditional (84 bytes, target tested first)
     return CreateSubTask(
         m_pTargetVehicle ? CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED : CTaskTypes::TASK_FINISHED, pPed);
 }
@@ -2057,12 +2063,10 @@ bool CTaskComplexLeaveCar::MakeAbortable(CPed *pPed, const int iPriority, const 
     return false;
 }
 
-// Not matching (config/nonmatching.csv): same size and every instruction aligned, cases in the line table's order;
-// only the literal pool order differs: the original has the CTaskComplexLeaveBoat vtable before CTaskSimplePause's,
-// ours the reverse (writing the pause case before the boat case puts the layout differences back). An empty case
-// (`case CTaskTypes::TASK_FINISHED: break;`, value unknown) after the wait-to-slow-down case gives the original's
-// order: SimplifyCFG removes it and moves the last case into its slot, and the pool follows the reverse case-list
-// order. The line table has a gap with no code at 4919-4926 that would fit it; not used, it's a guess
+// The TASK_FINISHED case sits in the line table's gap after the wait-to-slow-down case (4919-4926 hold no code, where
+// every other case takes three lines); it leaves no code, but SimplifyCFG's removeCase moves the last case (the pause)
+// into its slot, which gives the original's literal pool order (CTaskComplexLeaveBoat's vtable before
+// CTaskSimplePause's). The functions above pass TASK_FINISHED to CreateSubTask
 CTask *CTaskComplexLeaveCar::CreateSubTask(const int iSubTaskType, CPed *pPed)
 {
     CTask *pSubTask = NULL;
@@ -2086,6 +2090,9 @@ CTask *CTaskComplexLeaveCar::CreateSubTask(const int iSubTaskType, CPed *pPed)
         }
         else
             pSubTask = new CTaskSimpleCarWaitToSlowDown(m_pTargetVehicle, 2);
+        break;
+    case CTaskTypes::TASK_FINISHED:
+        pSubTask = NULL;
         break;
     case CTaskTypes::TASK_SIMPLE_CAR_FORCE_PED_OUT:
         pSubTask = new CTaskSimpleCarForcePedOut(m_pTargetVehicle, m_iTargetDoor);

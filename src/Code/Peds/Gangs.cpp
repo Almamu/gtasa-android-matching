@@ -66,7 +66,7 @@ void CGangs::SetGangPedModelOverride(Int16 GangIndex, int8 PedModOverride)
 uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
 {
     CGangInfo *pGang = &Gang[GangIndex];
-    int8 override = pGang->PedModelOverride;
+    int32 override = pGang->PedModelOverride;
     if (override != -1)
         return CPopulation::GetPedGroupPed(GangIndex + 18, 0, CPopulation::CurrentWorldZone);
     CCarCtrl::InitSequence(CPopulation::GetNumPedsInGroup(GangIndex + 18, 0));

@@ -7,11 +7,11 @@ char obrstr2[128];
 
 void IntToStr(Int32 InNum, char *pString)
 {
-    int16 Index = 0;
-    int16 Digits;
-    int16 Digit;
-    Int32 Num;
-    int16 Test;
+    Int16 Index = 0;
+    Int16 Digits;
+    Int16 Digit;
+    Int16 Num;
+    Int16 Test;
 
     if (InNum < 0)
     {

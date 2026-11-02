@@ -3290,7 +3290,7 @@ bool CTaskSimpleWaitUntilPedIsInCar::ProcessPed(CPed *pPed)
 
 bool SayJacked(CPed *pJackee, CVehicle *pVehicle, uint32 StartTimeDelay)
 {
-    uint16 nSpeechVariant;
+    Int16 nSpeechVariant;
     if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == 0)
         nSpeechVariant = 0x76;
     else
@@ -3300,7 +3300,7 @@ bool SayJacked(CPed *pJackee, CVehicle *pVehicle, uint32 StartTimeDelay)
 
 bool SayJacking(CPed *pJacker, CPed *pJackee, CVehicle *pVehicle, uint32 StartTimeDelay)
 {
-    uint16 nSpeechVariant;
+    Int16 nSpeechVariant;
     if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == 1)
         nSpeechVariant = 0x79;
     else if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == 0)

@@ -174,14 +174,14 @@ void MobileSettings::Initialize()
         settings[MS_Resolution].value = 70;
         settings[MS_DrawDistance].value = 55;
         settings[MS_Shadows].value = 1;
-        desiredResolution = 16000;
+        desiredResolution = 800;
         break;
     case OSDC_UnknownAndroid:
         settings[MS_Visuals].value = 2;
         settings[MS_Resolution].value = 70;
         settings[MS_DrawDistance].value = 55;
         settings[MS_Shadows].value = 1;
-        desiredResolution = 32000;
+        desiredResolution = 960;
         break;
     case OSDC_Tegra3:
         settings[MS_Visuals].value = 2;
@@ -189,7 +189,7 @@ void MobileSettings::Initialize()
         settings[MS_DrawDistance].value = 80;
         settings[MS_Shadows].value = 1;
         settings[MS_CarReflections].value = 2;
-        desiredResolution = 48000;
+        desiredResolution = 1120;
         break;
     case OSDC_Tegra4:
     case OSDC_TegraK1:
@@ -199,7 +199,7 @@ void MobileSettings::Initialize()
         settings[MS_DrawDistance].value = 60;
         settings[MS_Shadows].value = 2;
         settings[MS_CarReflections].value = 3;
-        desiredResolution = 64000;
+        desiredResolution = 1280;
         break;
     case OSDC_AmazonFire:
         settings[MS_Visuals].value = 1;
@@ -212,7 +212,9 @@ void MobileSettings::Initialize()
 
     if (desiredResolution)
     {
-        int resPercent = desiredResolution / (GetMaxResWidth() - 640);
+        // The DWARF gives desiredResolution as a width (800, 960, 1120, 1280); the code only has
+        // (width - 640) * 100, so how it was spelled here is a guess
+        int resPercent = (desiredResolution - 640) * 100 / (GetMaxResWidth() - 640);
         if (resPercent > 100)
             resPercent = 100;
         else if (resPercent < 0)

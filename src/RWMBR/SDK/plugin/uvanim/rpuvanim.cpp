@@ -450,7 +450,8 @@ const _rpUVAnimCustomData *_rpUVAnimCustomDataStreamWrite(const _rpUVAnimCustomD
 
 RwUInt32 _rpUVAnimCustomDataStreamGetSize(const _rpUVAnimCustomData *customData)
 {
-    return sizeof(customData->name) + sizeof(customData->nodeToUVChannelMap);
+    RwUInt32 size = sizeof(customData->name) + sizeof(customData->nodeToUVChannelMap);
+    return size;
 }
 
 static RpUVAnim *_rpUVAnimInit(RpUVAnim *anim, const RwChar *name, RwUInt32 numNodes, RwUInt32 *nodeToUVChannelMap)
@@ -672,7 +673,7 @@ RpMaterial *RpMaterialUVAnimSetCurrentTime(RpMaterial *material, RwReal time)
 {
     RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMMATERIAL(material);
 
-    for (RwInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
+    for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
         if (matExt->interp[i])
             RtAnimInterpolatorSetCurrentTime(matExt->interp[i], time);
@@ -685,7 +686,7 @@ RpMaterial *RpMaterialUVAnimAddAnimTime(RpMaterial *material, RwReal deltaTime)
 {
     RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMMATERIAL(material);
 
-    for (RwInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
+    for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
         if (matExt->interp[i])
             RtAnimInterpolatorAddAnimTime(matExt->interp[i], deltaTime);
@@ -698,7 +699,7 @@ RpMaterial *RpMaterialUVAnimSubAnimTime(RpMaterial *material, RwReal deltaTime)
 {
     RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMMATERIAL(material);
 
-    for (RwInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
+    for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
         if (matExt->interp[i])
             RtAnimInterpolatorSubAnimTime(matExt->interp[i], deltaTime);
@@ -711,7 +712,7 @@ RwBool RpMaterialUVAnimExists(const RpMaterial *material)
 {
     const RpUVAnimMaterialExtension *matExt = MATERIALUVANIMEXTFROMCONSTMATERIAL(material);
 
-    for (RwInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
+    for (RwUInt32 i = 0; i < RP_UVANIM_MAXSLOTS; i++)
     {
         if (matExt->interp[i])
             return TRUE;

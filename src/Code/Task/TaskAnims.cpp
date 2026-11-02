@@ -176,9 +176,9 @@ bool CTaskSimpleRunNamedAnim::ProcessPed(CPed *pPed)
         {
             CAnimBlendAssociation *pAnim =
                 RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, true, m_pAnimHierarchy);
-            CVector BonePos(0.0f, 0.0f, 0.0f);
-            pPed->GetBonePosition((RwV3d &)BonePos, 3, false);
-            if (pAnim && m_fBlendDelta > 100.0f && (pPed->GetPosition() - BonePos).Magnitude() > 1.0f)
+            CVector vec(0.0f, 0.0f, 0.0f);
+            pPed->GetBonePosition((RwV3d &)vec, 3, false);
+            if (m_fBlendDelta > 100.0f && pAnim && (pPed->GetPosition() - vec).Magnitude() > 1.0f)
             {
                 pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
                 pAnim->SetBlendDelta(-m_fBlendDelta);

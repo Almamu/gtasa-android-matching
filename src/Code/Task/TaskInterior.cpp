@@ -1027,7 +1027,7 @@ void CTaskInteriorSitAtDesk::StartRandomOneOffAnim(CPed *pPed)
     if (m_pAnim)
         m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
 
-    AnimationId animId;
+    int32 animId;
     int32 randNum = CGeneral::GetRandomNumberInRange(0, 100);
     if (randNum > 60)
         animId = ANIM_INT_OFFICE_DESK_READ;
@@ -1038,7 +1038,8 @@ void CTaskInteriorSitAtDesk::StartRandomOneOffAnim(CPed *pPed)
     else
         animId = ANIM_INT_OFFICE_DESK_CRASH;
 
-    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_PED, animId, 4.0f);
+    m_pAnim =
+        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_PED, (AnimationId)animId, 4.0f);
     m_pAnim->SetFinishCallback(FinishAnimCB, this);
 }
 
