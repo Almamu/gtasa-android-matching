@@ -928,7 +928,7 @@ bool CCam::LookBehind()
         LookingBehind = true;
 
         bool ViewNotClear = false;
-        float GroundDistance;
+        float GroundDistance = 0.0f;
 
         if (Mode == MODE_CAM_ON_A_STRING)
             GroundDistance = CA_MAX_DISTANCE;
@@ -1094,31 +1094,36 @@ bool CCam::LookRight(bool bIsRight)
         CVector TargetCoors;
         CColPoint colPoint;
 
-        float Offset;
+        float Offset = HALFPI;
 
         bool ViewNotClear = false;
         TargetCoors = CamTargetEntity->GetPosition();
 
-        float GroundDistance = 9.0f;
+        float GroundDistance = 0.0f;
         if (Mode == MODE_CAM_ON_A_STRING)
         {
             GroundDistance = CA_MAX_DISTANCE;
         }
         else if (Mode == MODE_BEHINDBOAT)
         {
-            float BoatLookLeftAndRightOffset;
+            GroundDistance = 9.0f;
+            float BoatLookLeftAndRightOffset = 0.0f;
             if (GetBoatLook_L_R_HeightOffset(BoatLookLeftAndRightOffset) && !CCullZones::Cam1stPersonForPlayer())
             {
                 Source.z = TargetCoors.z + BoatLookLeftAndRightOffset;
             }
+        }
+        else
+        {
+            GroundDistance = 9.0f;
         }
 
         CVector CarForward = CamTargetEntity->GetMatrix().GetForward();
         CarForward.Normalise();
         float CarAngle = CGeneral::GetATanOfXY(CarForward.x, CarForward.y);
 
-        // the DWARF has Offset as HALFPI times the sign; where the original computed it is a guess
-        Offset = signForLeftRightSwitch * HALFPI;
+        // Offset's location list is HALFPI (its initial value) and then the product
+        Offset *= signForLeftRightSwitch;
         CarAngle += Offset;
 
         Source.x = TargetCoors.x + GroundDistance * CMaths::Cos(CarAngle);
@@ -2769,7 +2774,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget, float TargetOrien
     fTargetDiff = 0.0f;
     if (fForceCamAlphaMult != 0.0f || (gForceCamBehindPlayer && pPed->GetIsStanding()))
     {
-        float fGroundAlpha;
+        float fGroundAlpha = 0.0f;
         if (pIntelligence->GetTaskJetPack())
             fGroundAlpha = JETPACK_CAM_ALPHA_EXTRA;
         else if (pIntelligence->GetTaskSwim())
@@ -3762,18 +3767,19 @@ void CCam::Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientat
     gbFirstPersonRunThisFrame = true;
 
     CVector TargetCoors;
-    float MaxHorizontalAngle;
-    float MaxVerticalRotation;
-    float MaxRotationUp;
-    float MaxRotationDown;
-    float fStickX;
-    float fStickY;
-    float StickBetaOffset;
-    float StickAlphaOffset;
-    float DistBack;
-    float HeightToNose;
-    float DistToNose;
-    float AlphaStep, AlphaMultiplier, BetaStep, BetaMultiplier, ReqSpeed, DeltaAlpha, DeltaBeta;
+    float MaxHorizontalAngle = DEGTORAD(70.0f);
+    float MaxVerticalRotation = DEGTORAD(89.5f);
+    float MaxRotationUp = DEGTORAD(60.0f);
+    float MaxRotationDown = DEGTORAD(89.5f);
+    float fStickX = 0.0f;
+    float fStickY = 0.0f;
+    float StickBetaOffset = 0.0f;
+    float StickAlphaOffset = 0.0f;
+    float DistBack = 0.3f;
+    float HeightToNose = 0.1f;
+    float DistToNose = 0.19f;
+    float AlphaStep = 0.015f, AlphaMultiplier = 0.1f, BetaStep = 0.015f, BetaMultiplier = 0.1f, ReqSpeed = 0.0f,
+          DeltaAlpha = 0.0f, DeltaBeta = 0.0f;
     static float DontLookThroughWorldFixer = 0.0f;
 
     FOV = 70.0f;
@@ -3845,8 +3851,8 @@ void CCam::Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientat
         }
 
         CVector TempRight;
-        float HeightOffSet;
-        float DoorDepthOffSet;
+        float HeightOffSet = 0.62f;
+        float DoorDepthOffSet = 0.08f;
         CVehicle *pVehicle;
         CVector vecDoorPosition;
 
@@ -3861,8 +3867,8 @@ void CCam::Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientat
         vecDoorPosition = pModelInfo->GetFrontSeatPosn();
 
         vecDoorPosition.x = 0.0f;
-        vecDoorPosition.y += 0.08f;
-        vecDoorPosition.z += 0.62f;
+        vecDoorPosition.y += DoorDepthOffSet;
+        vecDoorPosition.z += HeightOffSet;
         FOV = 60.0f;
 
         Source = Multiply3x3(*pTargetMatrix, vecDoorPosition);
@@ -3893,8 +3899,7 @@ void CCam::Process_1stPerson(const CVector &ThisCamsTarget, float TargetOrientat
             }
         }
 
-        pVehicle = (CVehicle *)CamTargetEntity;
-        if (pVehicle->IsUpsideDown())
+        if (((CVehicle *)CamTargetEntity)->IsUpsideDown())
         {
             if (DontLookThroughWorldFixer < 0.5f)
                 DontLookThroughWorldFixer += 0.03f;
@@ -3959,19 +3964,19 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
                                      float SpeedVarDesired)
 {
     CVector TargetCoors;
-    float MaxHorizontalAngle;
-    float MaxVerticalRotation;
-    float MaxRotationUp;
-    float MaxRotationDown;
-    float fStickX;
-    float fStickY;
-    float StickBetaOffset;
-    float StickAlphaOffset;
-    float DistBack;
+    float MaxHorizontalAngle = DEGTORAD(70.0f);
+    float MaxVerticalRotation = DEGTORAD(89.5f);
+    float MaxRotationUp = DEGTORAD(60.0f);
+    float MaxRotationDown = DEGTORAD(89.5f);
+    float fStickX = 0.0f;
+    float fStickY = 0.0f;
+    float StickBetaOffset = 0.0f;
+    float StickAlphaOffset = 0.0f;
+    float DistBack = 0.13f;
     const float CloseDistCamToWall = 0.75f;  // unused: the value is the DWARF's location
     float AlphaStep, AlphaMultiplier, BetaStep, BetaMultiplier, ReqSpeed, DeltaAlpha, DeltaBeta;
     static float DontLookThroughWorldFixer = 0.0f;
-    float HeadToWallDist;
+    float HeadToWallDist = 0.0f;
     CColPoint colPoint;
     static CVector InitialHeadPos;
 
@@ -4171,11 +4176,11 @@ extern bool gbBigWhiteDebugLightSwitchedOn;
 
 void CCam::Process_Editor(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired)
 {
-    float Distance;
+    float Distance = 7.0f;
     static float Speed = 0.0f;
     int16 XValues;
     int16 YValues;
-    bool ChangeHeight;
+    bool ChangeHeight = true;
     CVector TargetCoors;
 
     if (ResetStatics)
@@ -4361,8 +4366,8 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
     float MaxRotationUp = PI / 4.0f;
     float MaxRotationDown = 89.5f * PI / 180.0f;
     float fStickX, fStickY;
-    float StickAlphaOffset;
-    float StickBetaOffset;
+    float StickAlphaOffset = 0.0f;
+    float StickBetaOffset = 0.0f;
     bool HackPlayerOnStoppingTrain = false;
     bool bUsingMouse = false;
 
@@ -4396,7 +4401,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
     {
         CVector vecCam2Target = Source - vecTargetCoords;
         vecCam2Target.Normalise();
-        float fNewBeta;
+        float fNewBeta = 0.0f;
         if (vecCam2Target.z < -0.9f)
             fNewBeta = TargetOrientation + PI;
         else
@@ -4595,8 +4600,8 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget, float TargetOrie
 
     float MaxRotationUp = 1.04719758f;
     float MaxRotationDown = 1.49225652f;
-    float StickBetaOffset;
-    float StickAlphaOffset;
+    float StickBetaOffset = 0.0f;
+    float StickAlphaOffset = 0.0f;
     float HeightToNose = 0.1f;
     float DistBack;
 
@@ -5273,7 +5278,7 @@ bool CCam::Process_WheelCam(const CVector &ThisCamsTarget, float TargetOrientati
                             float SpeedVarDesired)
 {
     CVector TempRight, TempUp, ColBoxOffset;
-    float Angle;
+    float Angle = 0.0f;
     FOV = 70.0f;
     if (CamTargetEntity->GetIsTypePed())
     {
@@ -5565,7 +5570,7 @@ bool CCam::ProcessDWBustedCam1(CPed *pHandyCopPointer, bool bIsFirstTime)
 
 bool CCam::ProcessArrestCamOne()
 {
-    bool DoNotAssert;
+    bool DoNotAssert = true;
     bool bGotCameraPos = false;
     CVector ArrestCamPos;
     CVector PlayerPosition;
@@ -6340,7 +6345,7 @@ void CCam::Process_Cam_TwoPlayer_InCarAndShooting()
     CVehicle *pVehicle = CWorld::Players[0].pPed->m_pMyVehicle;
 
     CVector VecDistance;
-    float DistMagnitude;
+    float DistMagnitude = 0.0f;
 
     CVector TargetCoors = pVehicle->GetPosition();
     float TargetOrientation = pVehicle->GetHeading() - HALFPI;
@@ -6781,9 +6786,9 @@ CEntity *CCam::Get_TwoPlayer_AimVector(CVector &vecFront)
 bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors, float TargetOrientation)
 {
     Bool GoingForward;
-    float AcceptableRange;
-    float DistMagnitude, DeltaBeta, ReqSpeed;
-    float ForwardResult;
+    float AcceptableRange = DEGTORAD(160.0f);
+    float DistMagnitude = 0.0f, DeltaBeta = 0.0f, ReqSpeed = 0.0f;
+    float ForwardResult = 0.0f;
     float BetaTopSpeed;
     float BetaSpeedStep;
     CVector VecDistance, FrontVect;
@@ -6919,10 +6924,10 @@ bool bAvoidTest1;
 void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTargetPos, CVector &ResultantCameraPos,
                                float fFOV)
 {
-    float TempBeta;
-    float TempAlpha;
-    float fDefaultDistFromPlayer;
-    float fGroundDistance;
+    float TempBeta = 0.0f;
+    float TempAlpha = 0.0f;
+    float fDefaultDistFromPlayer = 0.0f;
+    float fGroundDistance = 0.0f;
 
     CVector PlayerToCam = TheTargetPos - TheCamPos;
     m_vecClearGeometryVec = CVector(0.0f, 0.0f, 0.0f);
@@ -6988,7 +6993,7 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
         }
     }
 
-    int32 nCountLoop;
+    int32 nCountLoop = 0;
     CVector vecTest;
     float fTanFOV = CMaths::Tan(fFOV * PI / 180.0f * 0.5f);
     fTanFOV *= fAvoidTweakFOV * CDraw::GetAspectRatio();
@@ -8605,8 +8610,8 @@ void CamShakeNoPos(CCamera *pCam, float Power)
 void CCamera::CamShake(float Power, float xCoor, float yCoor, float zCoor)
 {
     CVector WorkingDist;
-    float DistOnGround;
-    float DistFromCam;
+    float DistOnGround = 0.0f;
+    float DistFromCam = 0.0f;
     WorkingDist.x = Cams[ActiveCam].Source.x - xCoor;
     WorkingDist.y = Cams[ActiveCam].Source.y - yCoor;
     WorkingDist.z = Cams[ActiveCam].Source.z - zCoor;
@@ -8616,7 +8621,7 @@ void CCamera::CamShake(float Power, float xCoor, float yCoor, float zCoor)
 
     DistFromCam = MIN(DistFromCam, 100.0f);
 
-    float CurrentShakeForce;
+    float CurrentShakeForce = 0.0f;
     float DistanceFactor = 1.0 - DistFromCam * 0.01;
 
     CurrentShakeForce = m_fCamShakeForce - (CTimer::GetTimeInMilliseconds() - m_uiCamShakeStart) * 0.001f;
@@ -9240,13 +9245,13 @@ void CCamera::Process()
     CVector TempTargetWhenInterPol;
     UInt16 Random;
     UInt32 TimeInInterpolation;
-    float InterValue, CurrentShakeForce;
-    float FinalFOV = 1.0f, DebugFinalFOV;
+    float InterValue = 0.0f, CurrentShakeForce = 0.0f;
+    float FinalFOV = 1.0f, DebugFinalFOV = 1.0f;
     float BetaBefore = 0.0f;
     float BetaAfter = 0.0f;
-    float BetaDiff;
+    float BetaDiff = 0.0f;
     float MinDistCamAwayFromPlayWhenInter = 1.3f;
-    float Length;
+    float Length = 0.0f;
     bool WasDoingACarLookThingy = false;
     bool WasPreviouslyInterSyhonFollowPed = false;
 
@@ -9347,10 +9352,10 @@ void CCamera::Process()
     }
     else
     {
-        float InterFraction;
-        float TargetInterFraction;
-        float TempBeta;
-        float TemporaryDistanceGround;
+        float InterFraction = 0.0f;
+        float TargetInterFraction = 0.0f;
+        float TempBeta = 0.0f;
+        float TemporaryDistanceGround = 0.0f;
         CVector TempDistanceVec;
 
         TimeInInterpolation = CTimer::GetTimeInMilliseconds() - m_uiTimeTransitionStart;
@@ -11330,7 +11335,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
 
         {
             CVector TempSource, TempFront;
-            float Angle;
+            float Angle = 0.0f;
             TempSource = Multiply3x3(FindPlayerVehicle(-1, false)->GetMatrix(), CVector(-1.4f, -2.3f, 0.3f));
             TempSource += FindPlayerVehicle(-1, false)->GetPosition();
             // a statement whose only trace is this call (its result is unused)
@@ -11554,7 +11559,7 @@ bool CCamera::TryToStartNewCamMode(Int32 MovieCamMode)
                             0.8f)
                         {
                             CVector TempSource, TempFront;
-                            float Angle;
+                            float Angle = 0.0f;
                             TempSource = Multiply3x3(pVeh->GetMatrix(), CVector(-1.4f, -2.3f, 0.3f));
                             TempSource += pVeh->GetPosition();
 
@@ -11893,7 +11898,7 @@ bool CCam::GetLookOverShoulderPos(CEntity *pTargetEntity, CPed *pCopPed, CVector
     if (pTargetEntity == NULL || pCopPed == NULL)
         return false;
 
-    float fTempMagnitude;
+    float fTempMagnitude = 0.0f;
     CVector CopPosition = pCopPed->GetPosition();
     CVector CopToPlayer = vecTarget - CopPosition;
 
@@ -11938,7 +11943,7 @@ bool CCam::GetLookAlongGroundPos(CEntity *pTargetEntity, CPed *pCopPed, CVector 
     if (pTargetEntity == NULL || pCopPed == NULL)
         return false;
 
-    float fTempMagnitude;
+    float fTempMagnitude = 0.0f;
     CVector CopPosition = pCopPed->GetPosition();
     CVector CopToPlayer = vecTarget - CopPosition;
     CopToPlayer.z = 0.0f;
