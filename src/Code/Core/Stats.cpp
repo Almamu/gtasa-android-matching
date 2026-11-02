@@ -380,7 +380,7 @@ Int32 CStats::FindLeastFavoriteRadioStation()
     Int32 MinListenTime = FavoriteRadioStationList[1];
     Int32 LeastFavouriteStation = 1;
 
-    for (Int32 i = 2; i < 12; i++)
+    for (int i = 1; i < 12; i++)
     {
         if (FavoriteRadioStationList[i] < MinListenTime)
         {

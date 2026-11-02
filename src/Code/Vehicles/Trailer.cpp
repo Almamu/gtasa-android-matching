@@ -666,14 +666,15 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints)
             }
         }
 
-        for (int i = 4; i < 6; i++)
+        // The DWARF's i starts at 0 (the support lines are 4 and 5)
+        for (int i = 0; i < 2; i++)
         {
-            if (aWheelRatios[i] < 1.0f && aWheelRatios[i] < m_aSupportRatios[i - 4])
+            if (aWheelRatios[i + 4] < 1.0f && aWheelRatios[i + 4] < m_aSupportRatios[i])
             {
                 nNoOfWheelCollisions++;
 
-                m_aSupportRatios[i - 4] = aWheelRatios[i];
-                m_aSupportColPoints[i - 4] = aWheelColPoints[i];
+                m_aSupportRatios[i] = aWheelRatios[i + 4];
+                m_aSupportColPoints[i] = aWheelColPoints[i + 4];
             }
         }
     }

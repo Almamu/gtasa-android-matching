@@ -43,7 +43,7 @@ void CColAccel::startCache()
         return;
     }
 
-    int32 readSize;
+    int32 readSize = 13312;  // DWARF: const 13312, unused
     int32 inputSize;
 
     CFileMgr::ReadEndian(fd, &m_iNumColItems, 1);

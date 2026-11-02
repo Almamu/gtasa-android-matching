@@ -18,9 +18,9 @@ void CCamera::LoadPathSplines(u_native fid)
     char FloatHolder[15];
     char ExponentialHolder[15];
     float ExponentialAsFloat;
-    int ExponentialPosition;
-    int FloatPosition;
-    int SplineType;
+    int ExponentialPosition = 0;  // unused
+    int FloatPosition = 0;  // unused
+    int SplineType = 0;  // unused
 
     DeleteCutSceneCamDataMemory();
 

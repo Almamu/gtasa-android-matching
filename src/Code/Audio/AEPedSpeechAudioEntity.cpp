@@ -1061,7 +1061,8 @@ void CAEPedSpeechAudioEntity::StopCurrentSpeech()
 
 Bool8 CAEPedSpeechAudioEntity::CanPedHoldConversation()
 {
-    return CanPedSayGlobalContext(169);
+    Int16 SampleConversationGlobalContext = 169;
+    return CanPedSayGlobalContext(SampleConversationGlobalContext);
 }
 
 Int16 CAEPedSpeechAudioEntity::GetAllocatedVoice()
@@ -1105,33 +1106,33 @@ Bool8 CAEPedSpeechAudioEntity::CanPedSayGlobalContext(Int16 GlobalContext)
 
 Bool8 CAEPedSpeechAudioEntity::WillPedChatAboutTopic(Int16 ConversationTopic)
 {
-    Int16 GlobalContext;
+    Int16 SampleGlobalSpeechContext;
 
     switch (ConversationTopic)
     {
     case 0:
-        GlobalContext = 48;
+        SampleGlobalSpeechContext = 48;
         break;
     case 1:
-        GlobalContext = 49;
+        SampleGlobalSpeechContext = 49;
         break;
     case 2:
-        GlobalContext = 50;
+        SampleGlobalSpeechContext = 50;
         break;
     case 3:
-        GlobalContext = 51;
+        SampleGlobalSpeechContext = 51;
         break;
     case 4:
-        GlobalContext = 52;
+        SampleGlobalSpeechContext = 52;
         break;
     case 5:
-        GlobalContext = 53;
+        SampleGlobalSpeechContext = 53;
         break;
     case 6:
-        GlobalContext = 54;
+        SampleGlobalSpeechContext = 54;
         break;
     case 7:
-        GlobalContext = 55;
+        SampleGlobalSpeechContext = 55;
         break;
     case 8:
     case 9:
@@ -1140,7 +1141,7 @@ Bool8 CAEPedSpeechAudioEntity::WillPedChatAboutTopic(Int16 ConversationTopic)
         return false;
     }
 
-    return CanPedSayGlobalContext(GlobalContext);
+    return CanPedSayGlobalContext(SampleGlobalSpeechContext);
 }
 
 Int16 CAEPedSpeechAudioEntity::GetPedType()

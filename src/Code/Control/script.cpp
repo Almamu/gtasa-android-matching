@@ -1799,7 +1799,7 @@ void CTheScripts::Init()
 
     if (!CGame::bMissionPackGame)
     {
-        UInt32 fpos;
+        UInt32 fpos = 0;  // unused
 
         CFileMgr::SetDir("data\\script");
         u_native id = CFileMgr::OpenFile("mainV1.scm", "rb");

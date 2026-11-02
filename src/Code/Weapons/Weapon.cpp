@@ -976,7 +976,7 @@ void CWeapon::AddGunshell(CEntity *pEntity, const CVector &posGunshell, const CV
     gunshellSpeed.y = dirGunshell.y * 20.0f * 0.05f;
     gunshellSpeed.z = CGeneral::GetRandomNumberInRange(0.02f, 0.08f) * 20.0f;
 
-    const int32 rot_spd = CGeneral::GetRandomNumberInRange(-10, 10);
+    const int32 rot_spd = CGeneral::GetRandomNumberInRange(-20, 20);
 
     FxPrtMult_c fxMults(0.5f, 0.5f, 0.5f, 1.0f, fGunshellSize, 1.0f, 1.0f);
     if (m_eWeaponType == WEAPONTYPE_SHOTGUN || m_eWeaponType == WEAPONTYPE_SPAS12_SHOTGUN)

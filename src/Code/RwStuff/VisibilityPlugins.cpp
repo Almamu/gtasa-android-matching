@@ -147,6 +147,8 @@ void *CVisibilityPlugins::ClumpDestructor(void *pClump, RwInt32 offset, RwInt32 
 
 RwBool CVisibilityPlugins::PluginAttach()
 {
+    int plugInSize = 4;  // DWARF: const 4; where (or whether) it's used is unknown
+
     ms_atomicPluginOffset = RpAtomicRegisterPlugin(sizeof(AtomicVisibilityPlugin), rwID_VISIBILITYATOMIC,
                                                    AtomicConstructor, AtomicDestructor, AtomicCopyConstructor);
 
@@ -480,11 +482,13 @@ float CVisibilityPlugins::GetDotProductWithCameraVector(RwMatrix *pMatrix, RwMat
     if (atomicId & VEHICLE_ATOMIC_TOP)
     {
         float dotProduct3 = RwV3dDotProduct(&camToObj, RwMatrixGetAt(pCarMatrix));
+        const float tailgatMul = 2.5f;
+        const float doorsMul = 0.25f;
 
         if (doorFlags)
-            dotProduct1 += dotProduct3 * 0.25f;
+            dotProduct1 += dotProduct3 * doorsMul;
         else
-            return dotProduct1 + dotProduct3 * 2.5f;
+            return dotProduct1 + dotProduct3 * tailgatMul;
     }
 
     if (doorFlags)

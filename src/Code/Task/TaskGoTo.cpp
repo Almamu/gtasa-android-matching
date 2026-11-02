@@ -188,8 +188,10 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed)
         vDir.Normalise();
         if (pPed->GetPedIntelligence()->GetTaskDuck(false))
         {
-            float fSpeed = m_iMoveState == PEDMOVE_WALK ? -0.75f : -1.1f;
-            pPed->GetPedIntelligence()->GetTaskDuck(false)->ControlDuckMove(CVector2D(0.0f, fSpeed));
+            float fSpeed = 1.1f;
+            if (m_iMoveState == PEDMOVE_WALK)
+                fSpeed = 0.75f;
+            pPed->GetPedIntelligence()->GetTaskDuck(false)->ControlDuckMove(CVector2D(0.0f, -fSpeed));
         }
         else
         {

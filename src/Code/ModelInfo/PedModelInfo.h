@@ -74,7 +74,7 @@ public:
     ePedStats GetDefaultPedStats() { return m_defaultPedStats; }
     void AddXtraAtomics(RpClump *pClump);
     void SetCanDriveCars(uint32 drives) { m_drivesWhichCars = drives; }
-    bool CanPedDriveCars(uint32 type) { return (m_drivesWhichCars & type) != 0; }
+    bool CanPedDriveCars(uint32 type) { return (m_drivesWhichCars & (1 << type)) != 0; }
     void SetRace(UInt8 Race) { m_Race = Race; }
     UInt8 GetRace() { return m_Race; }
     void SetFlags(uint32 flags) { m_flags = flags; }

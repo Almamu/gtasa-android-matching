@@ -2820,7 +2820,9 @@ bool CTaskSimpleGunControl::MakeAbortable(CPed *pPed, const int iPriority, const
         return false;
     if (pPed->GetPedIntelligence()->GetTaskUseGun())
     {
-        uint8 nFrames = iPriority == ABORT_PRIORITY_URGENT ? 2 : 10;
+        uint8 nFrames = 10;
+        if (iPriority == ABORT_PRIORITY_URGENT)
+            nFrames = 2;
         ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()->GetTaskSecondaryAttack())->StartCountDown(nFrames, false);
     }
     if (pPed->m_nPedFlags.bIsDucking && pPed->GetPedIntelligence()->GetTaskDuck(true))
@@ -5782,7 +5784,7 @@ void CTaskSimpleGangDriveBy::PlayerTarget(CPed *pPed)
     {
         m_bInRangeToShoot = true;
         m_bInWeaponRange = true;
-        int8 nChosenFireDirection;
+        int8 nChosenFireDirection = -1;
         CVector vecFront = TheCamera.Cams[TheCamera.ActiveCam].Front;
         if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING)
             TheCamera.Cams[TheCamera.ActiveCam].Get_TwoPlayer_AimVector(vecFront);

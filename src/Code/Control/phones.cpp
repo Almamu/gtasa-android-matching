@@ -298,7 +298,7 @@ void CPhoneInfo::Update()
 
 bool CPhoneInfo::PhoneAtThisPosition(CVector vecPos)
 {
-    Int32 i, nNearestPhoneIndex;
+    Int32 i, nNearestPhoneIndex = -1;  // nNearestPhoneIndex unused
     CVector vecOffset;
 
     for (i = 0; i < nNumPhones; i++)

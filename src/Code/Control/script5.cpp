@@ -2461,8 +2461,8 @@ void CTheScripts::ReadObjectNamesFromScript()
 
 void CTheScripts::UpdateObjectIndices()
 {
-    UInt16 ObjectLoop, ModelLoop;
-    Bool8 Found;
+    UInt16 ObjectLoop, ModelLoop = 0;  // ModelLoop unused
+    Bool8 Found = false;  // unused
 
     for (ObjectLoop = 1; ObjectLoop < NumberOfUsedObjects; ObjectLoop++)
     {

@@ -184,6 +184,8 @@ void BreakableTransfer(RpAtomic *one, RpAtomic *two)
 
 RwBool BreakablePluginAttach()
 {
+    int iSize = 52;  // DWARF: const 52, unused
+
     g_BreakablePlugin =
         RpGeometryRegisterPlugin(sizeof(BreakInfo_t *), 0x253F2FD, BreakableConstructor, BreakableDestructor, NULL);
 
