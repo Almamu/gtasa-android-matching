@@ -759,14 +759,12 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle, bool bUseNod
     return bDone;
 }
 
-// In config/nonmatching.csv (same size, ~0.95). From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar
-// starts at 0 (R9), line 1379 is `vecOldPosition = GetPosition();`, the (int) casts at 1405:23/1415:26. The best
-// positions are uninitialised (the original never sets vecBestPositionCar.z, and one zero register fills every spilled
-// undefined component); the non-car test (1403) and the car test (1413) are at five tabs with their bodies at six,
-// under `if(pCar == NULL)`/`else`; the tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Left: the
-// constant 0 and 1 arguments get sb/fp the other way round (greedy assigns the 0, the heavier, first and evicts it into
-// r11), and the undefined x/y spill stores come in the other order. Line 1381 reads vecOldPosition.y: no GetPosition is
-// inlined at 1381 in the DWARF and the load carries 1379:17.
+// From the DWARF: fAmount is `= const 0.5`, nSteps `= const 15`, pCar starts at 0 (R9), line 1379 is
+// `vecOldPosition = GetPosition();`, the (int) casts at 1405:23/1415:26. The best positions are uninitialised (the
+// original never sets vecBestPositionCar.z, and one zero register fills every spilled undefined component); the non-car
+// test (1403) and the car test (1413) are at five tabs with their bodies at six, under `if(pCar == NULL)`/`else`; the
+// tail is `if(bFound || bFoundCar)` (1429:12) with its body at two tabs. Line 1381 reads vecOldPosition.y: no
+// GetPosition is inlined at 1381 in the DWARF and the load carries 1379:17.
 bool CPed::PositionAnyPedOutOfCollision()
 {
     CVector vecPosition, vecOldPosition, vecDiff;
@@ -829,7 +827,13 @@ bool CPed::PositionAnyPedOutOfCollision()
         {
             CVector bBoxVMax = pCar->GetColModel().GetBoundBox().m_vecMax;
             vecBestPositionCar.z += bBoxVMax.z;
-            SetPosition(vecBestPositionCar);
+            // FAKEMATCH (#1319): the original had at least two more quick-path slices in SROA's second (post-inlining) batch
+            // than ours, handed to mem2reg before vecBestPositionCar's: a CVector temporary bound to an inline's const
+            // reference survives the first SROA, and with it the header phis come out pos z/y/x, car z/y/x (IR surgery
+            // confirms that order is the whole difference; without it greedy swaps the 0 and 1 TestSphereAgainstWorld
+            // flags' registers and the car's undefined x/y spill stores). The copy's place is a guess: the same
+            // temporary in SetPosition(vecBestPosition), or a dead `vecDiff = CVector(...)`, gives the same object.
+            SetPosition(CVector(vecBestPositionCar));
         }
         return true;
     }
