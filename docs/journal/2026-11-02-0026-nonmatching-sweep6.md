@@ -28,7 +28,7 @@ DWARF-backed change that doesn't match yet (`make` identical, dwcmp clean where 
   condition and the local stays `const_value` 0), one condition at line 1108 and the zero delta stored as `.x`/`.y`
   floats (the original inlines no `CVector2D` constructor there; ours had selected the delta in integer registers).
   Left: the original tests cached x, cached y, the int x, the button, then y; every order of the three terms
-  (positive or negated, `if`/`else` or `?:`, `x == 0 && y == 0` or `x != 0 || y != 0`: 48 variants) merges x and y
+  (positive or negated, `if`/`else` or `?:`, `x == 0 && y == 0` or `x != 0 || y != 0`) merges x and y
   into one `orrs`. The release loop's `m_pWidgets` loads (lines 1131/1132) differ too.
 
 ## Tried, no match
