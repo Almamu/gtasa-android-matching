@@ -1,6 +1,6 @@
 // Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; it
 // keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
-// - CamControl (13356 bytes, idiff 0.962, 0.994 by mnemonic: 20 instructions only in the original, 25 only in ours;
+// - CamControl (13356 bytes, idiff 0.993, 0.995 by mnemonic: 16 instructions only in the original, 20 only in ours;
 //   its locals' scopes, initial values, stack frame and location lists (but DoorWeAreUnder's) follow the DWARF, except
 //   five folded function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...
 //   MaxPlayerToCameraDist, whose values aren't recoverable). `if (m_bIdleOn == false)` gives the block at 10112:3 that
@@ -11,9 +11,10 @@
 //   original never reads pDoor2's position (CenterOfDoorTwo keeps only z), copies x and y of a door/entity position
 //   into CenterOfDoorOne as integers (ldrd), sets the garage centre with CVector(x, y, 0) (columns 35/64/96), holds
 //   the player's position as the vehicle zone path's garage centre, and shares one `CenterOfDoorOne = vecTestExitPos`
-//   between both line-of-sight tests. Left: the early sb/sl swap (the target entity and task pointers), the weapon-
-//   mode block (9991-9993), 10421, 10622, 10671, 10706, 14902 and the vehicle garage's first line-of-sight test
-//   (cbnz in the original, cmp/bne in ours).
+//   between both line-of-sight tests. The vehicle garage tests pZoneLikeAGarage, not PretendPlayerInAGarage, at 9236
+//   and 9435 (cmp r8): that keeps it in r8 and gives the early sb/sl and the first line-of-sight test's cbnz. Left:
+//   the weapon-mode block (9991-9993), the 9101/9995 tail-merge tie (BranchFolding keeps the lower-numbered block's
+//   copy on equal cost; the original keeps 9995's), 10622, 10671, 10706 and 14902.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -7261,7 +7262,7 @@ void CCamera::CamControl()
                             CObject *pDoor1 = NULL, *pDoor2 = NULL;
                             if ((!m_bGarageFixedCamPositionSet && m_bLookingAtPlayer) || WhoIsInControlOfTheCamera == 2)
                             {
-                                if (pToGarageWeAreIn || PretendPlayerInAGarage)
+                                if (pToGarageWeAreIn || pZoneLikeAGarage)
                                 {
                                     PlayerPosition = pTargetEntity->GetPosition();
                                     // the original holds the player's position (z included, loaded here) as the
@@ -7409,7 +7410,7 @@ void CCamera::CamControl()
                             if ((CGarages::CameraShouldBeOutside() || PretendPlayerInAGarage) &&
                                 m_bGarageFixedCamPositionSet && (m_bLookingAtPlayer || WhoIsInControlOfTheCamera == 2))
                             {
-                                if (pToGarageWeAreIn || PretendPlayerInAGarage)
+                                if (pToGarageWeAreIn || pZoneLikeAGarage)
                                 {
                                     ReqMode = CCam::MODE_FIXED;
                                     m_bPlayerIsInGarage = true;
@@ -8237,9 +8238,12 @@ void CCamera::CamControl()
     else
     {
         CanTryObbeCam = false;
+        // before the call (inlined from 10432, after this test at 10421): the original reads m_bPlayerIsInGarage
+        // ahead of the call's store; nested ifs give the `ands` the outer condition's column
+        if (m_bPlayerIsInGarage)
+            if (m_bObbeCinematicCarCamOn)
+                NeedToDoAJumpCutForGameCam = true;
         DontProcessObbeCinemaCamera();
-        if (m_bPlayerIsInGarage && m_bObbeCinematicCarCamOn)
-            NeedToDoAJumpCutForGameCam = true;
     }
 
     if (m_bLookingAtPlayer)
