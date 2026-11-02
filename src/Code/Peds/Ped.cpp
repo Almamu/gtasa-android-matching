@@ -2925,7 +2925,8 @@ void CPed::RemoveWeaponWhenEnteringVehicle(int32 nVehicleType)
     if (m_eStoredWeapon != WEAPONTYPE_UNIDENTIFIED)
         return;
 
-    int32 nDoDrivebySlot = -1;
+    // The DWARF's first value is 55 (WEAPONTYPE_UNIDENTIFIED), not -1
+    int32 nDoDrivebySlot = WEAPONTYPE_UNIDENTIFIED;
 
     if (IsPlayer())
     {
@@ -2950,7 +2951,7 @@ void CPed::RemoveWeaponWhenEnteringVehicle(int32 nVehicleType)
         }
     }
 
-    if (nDoDrivebySlot != -1)
+    if (nDoDrivebySlot != WEAPONTYPE_UNIDENTIFIED)
     {
         if (m_eStoredWeapon == WEAPONTYPE_UNIDENTIFIED)
             m_eStoredWeapon = GetWeapon()->GetWeaponType();

@@ -3315,11 +3315,13 @@ public:
 
         if (!Menu_IsPlayingGame(true) || gMobileMenu.InitializedForSignOut)
         {
-            float fTop = 0.0f;
-            float fHeight = 360.0f;
+            // The DWARF gives fTop 7.0f and fHeight 12.0f: the sprite's top and height (where they're used is a
+            // guess; the pieces below are drawn from 0 to 360)
+            float fTop = 7.0f;
+            float fHeight = 12.0f;
 
-            DrawSprite(presentsTex, CRGBA(255, 255, 255, 255), CVector2D(230.0f, 7.0f), CVector2D(410.0f, 19.0f),
-                       stackPos > 0);
+            DrawSprite(presentsTex, CRGBA(255, 255, 255, 255), CVector2D(230.0f, fTop),
+                       CVector2D(410.0f, fTop + fHeight), stackPos > 0);
 
             float pieceAlphas[3][6] = {
                 {
@@ -3355,8 +3357,8 @@ public:
 
             float fPaddingY = 0.0f;
             float fPaddingX = 0.0f;
-            CVector2D startXY(fPaddingX, fTop + fPaddingY);
-            CVector2D sizeXY(640.0f - fPaddingX * 2.0f, fHeight);
+            CVector2D startXY(fPaddingX, fPaddingY);
+            CVector2D sizeXY(640.0f - fPaddingX * 2.0f, 360.0f);
 
             for (int i = 0; i < 6; i++)
             {
@@ -3395,15 +3397,16 @@ public:
         {
             float virtualX =
                 ScreenToMenu(CVector2D(RsGlobal.screenWidth - MAX(RsGlobal.screenWidth * 0.0f, 12.5f), 0.0f)).x;
-            float atY = 431.0f;
+            // The DWARF gives atY 456.0f; the offsets from it are a guess
+            float atY = 456.0f;
             CVector2D lr = DrawText("FEH_SEL", TA_Right, 0, CRGBA(255, 255, 255, 255), true,
-                                    CVector2D(virtualX - 120.0f, atY), CVector2D(120.0f, 27.0f), false);
+                                    CVector2D(virtualX - 120.0f, atY - 25.0f), CVector2D(120.0f, 27.0f), false);
             CVector2D vecUVul(0.0f, 0.0f);
             CVector2D vecUVlr(1.0f, 1.0f);
             CSprite2d *pSprite = CHID::GetHelpSprite(NULL, HID_MAPPING_MENU_ACCEPT, &vecUVul, &vecUVlr);
             if (pSprite)
-                DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, atY + 5.0f),
-                           CVector2D(lr.x - 5.0f, atY + 25.0f), vecUVul, vecUVlr);
+                DrawSprite(pSprite->mpTexture, CRGBA(255, 255, 255, 255), CVector2D(lr.x - 25.0f, atY - 20.0f),
+                           CVector2D(lr.x - 5.0f, atY), vecUVul, vecUVlr);
         }
 
         for (int i = 0; i < items.n(); i++)

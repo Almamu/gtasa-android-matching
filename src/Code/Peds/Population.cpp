@@ -1841,7 +1841,7 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
     bool assumePedIsAvailable = true;
     CVector vecDriverPosition;
     int32 defaultPed = 7;
-    int door = 0;
+    int door = -1;
     CVector posn = FindPlayerCoors(-1);
 
     vecDriverPosition = pVehicle->GetPosition();
@@ -1929,7 +1929,10 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
 
     CPed *pPed = AddPed(NewPedType, NewPedOccupation, vecDriverPosition, false);
 
-    if (seat_num >= 0)
+    // The DWARF's door starts at -1; where the 0 the code passes for a driver is set is a guess
+    if (seat_num < 0)
+        door = 0;
+    else
         door = CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(*pVehicle, seat_num);
 
     CCarEnterExit::SetPedInCarDirect(pPed, pVehicle, door, bDriver);

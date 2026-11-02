@@ -2568,10 +2568,12 @@ void CAutomobile::ProcessBuoyancy()
     bool bMessingAboutInWater = false;
 
     const CRGBA dummyColor(0, 0, 0, 0);
-    const float COLOR_SCALE = 0.5f;
-    uint8 Red = (CTimeCycle::GetAmbientRed_Obj() + CTimeCycle::GetDirectionalRed() * COLOR_SCALE) * 114.75f;
-    uint8 Green = (CTimeCycle::GetAmbientGreen_Obj() + CTimeCycle::GetDirectionalGreen() * COLOR_SCALE) * 114.75f;
-    uint8 Blue = (CTimeCycle::GetAmbientBlue_Obj() + CTimeCycle::GetDirectionalBlue() * COLOR_SCALE) * 114.75f;
+    // The DWARF gives COLOR_SCALE 0.45f (114.75f is 0.45f * 255); where it's used is a guess
+    const float COLOR_SCALE = 0.45f;
+    uint8 Red = (CTimeCycle::GetAmbientRed_Obj() + CTimeCycle::GetDirectionalRed() * 0.5f) * (COLOR_SCALE * 255.0f);
+    uint8 Green =
+        (CTimeCycle::GetAmbientGreen_Obj() + CTimeCycle::GetDirectionalGreen() * 0.5f) * (COLOR_SCALE * 255.0f);
+    uint8 Blue = (CTimeCycle::GetAmbientBlue_Obj() + CTimeCycle::GetDirectionalBlue() * 0.5f) * (COLOR_SCALE * 255.0f);
 
     uint8 Alpha = CGeneral::GetRandomNumberInRange(128, 160);
     const CRGBA rgbaSplashWaterColor(Red, Green, Blue, Alpha);

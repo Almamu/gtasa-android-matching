@@ -5909,7 +5909,7 @@ void CVehicle::FirePlaneGuns()
     {
         eWeaponType iWeaponType = WEAPONTYPE_MINIGUN;
         bool bDualCannons = false;
-        bool bSimultaneousFire = false;
+        bool bSimultaneousFire = true;  // unused; the DWARF gives it 1
         int iShakeFreq = 160;
 
         switch (GetModelIndex())
