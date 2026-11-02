@@ -103,14 +103,14 @@ void CHoldEffect::SetVertices(int32 number, float *pVert, float *pTc, const CRGB
 {
     float fNearScreenZ = CSprite2d::NearScreenZ;
 
-    for (int i = 0; i < number; i++)
+    for (int32 i = 0; i < number; i++)
     {
-        RwIm2DVertexSetScreenX(&maVertices[i], pVert[i * 2]);
-        RwIm2DVertexSetScreenY(&maVertices[i], pVert[i * 2 + 1]);
+        RwIm2DVertexSetScreenX(&maVertices[i], *(pVert + i * 2));
+        RwIm2DVertexSetScreenY(&maVertices[i], *(pVert + i * 2 + 1));
         RwIm2DVertexSetScreenZ(&maVertices[i], fNearScreenZ + 1.0f);
         RwIm2DVertexSetRecipCameraZ(&maVertices[i], CSprite2d::RecipNearClip);
-        RwIm2DVertexSetU(&maVertices[i], pTc[i * 2], CSprite2d::RecipNearClip);
-        RwIm2DVertexSetV(&maVertices[i], pTc[i * 2 + 1], CSprite2d::RecipNearClip);
+        RwIm2DVertexSetU(&maVertices[i], *(pTc + i * 2), CSprite2d::RecipNearClip);
+        RwIm2DVertexSetV(&maVertices[i], *(pTc + i * 2 + 1), CSprite2d::RecipNearClip);
         RwIm2DVertexSetIntRGBA(&maVertices[i], rgba.red, rgba.green, rgba.blue, rgba.alpha);
     }
 }
