@@ -22,9 +22,10 @@ now has the original's size. Four differ (`CTaskSimpleFight::ProcessPed`, `Choos
   the tests apart (the zext is shared with the `& 0x40` test: two bonus instructions for FoldBranchToCommonDest); a
   variant with a dominating zext merges them before Reassociate, which ranks the `& 2` test lower and puts it first.
   The source that merges them fcmp-first isn't found.
-- StartAnim: the DWARF has no `bFall` (only nAnim and iCurrentAnimId), so line 4431 tests nAnim (`< ANIM_STD_HIT_FRONT`
-  gives the same code as the flag did). The original's case 2 branches on its `rand() & 1` test (the select's
-  condition); ours compares nAnim with 31.
+- StartAnim: the DWARF has no `bFall` (only nAnim and iCurrentAnimId) (**corrected** in 2026-11-02-0039: it lists
+  `bFall` at line 4395, a constant in the high-impact block, and line 4431 tests it), so line 4431 tests nAnim
+  (`< ANIM_STD_HIT_FRONT` gives the same code as the flag did). The original's case 2 branches on its `rand() & 1`
+  test (the select's condition); ours compares nAnim with 31.
 - DWARF-led, no byte change: GangDriveBy reads `m_nHealth` (no inlined GetHealth), has no `nGroup` local and starts
   `nDoor` at 0; ProcessPed's SHUFFLE_SIDE_END_TIME is `static const` (no location, as in the original).
 

@@ -1031,18 +1031,16 @@ void CTouchInterface::Clear()
 
         int x = 0;
         int y = 0;
-        if (LIB_PointerGetButton(ndx, 0) == OSPS_ButtonPressed)
-            invalidDelta = true;
+        invalidDelta = LIB_PointerGetButton(ndx, 0) == OSPS_ButtonPressed;
         LIB_PointerGetCoordinates(ndx, &x, &y, NULL);
         CVector2D curPos((float)x, (float)y);
-        if (m_vecCachedPos[ndx].x == 0.0f && m_vecCachedPos[ndx].y == 0.0f)
-            invalidDelta = true;
-        if (x == 0 && y == 0)
-            invalidDelta = true;
-        if (invalidDelta)
-            m_vecCachedDelta[ndx] = CVector2D(0.0f, 0.0f);
-        else
+        if (!(m_vecCachedPos[ndx].x == 0.0f && m_vecCachedPos[ndx].y == 0.0f) && !invalidDelta && !(x == 0 && y == 0))
             m_vecCachedDelta[ndx] = curPos - m_vecCachedPos[ndx];
+        else
+        {
+            m_vecCachedDelta[ndx].x = 0.0f;
+            m_vecCachedDelta[ndx].y = 0.0f;
+        }
         m_vecCachedPos[ndx] = curPos;
     }
 

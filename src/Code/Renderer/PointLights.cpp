@@ -213,7 +213,7 @@ void CPointLights::RemoveLightsAffectingObject()
 void CPointLights::RenderFogEffect()
 {
     Int32 Light, X, Y, Index;
-    float Strength, Size, Intensity, RecipZ;
+    float Strength, Size, Intensity;
     float MinX, MaxX, MinY, MaxY;
     RwV3d ScreenPos;
     CColPoint TestColPoint;
@@ -292,7 +292,6 @@ void CPointLights::RenderFogEffect()
                                     if (DistSq < 25.0f)
                                     {
                                         CVector FogPos(X, Y, aLights[Light].Coors.z + 10.0f);
-                                        float ScaleX, ScaleY;
                                         if (CWorld::ProcessVerticalLine(FogPos, FogPos.z - 20.0f, TestColPoint,
                                                                         TestEntity, true, false, false, false, true,
                                                                         false, NULL))
@@ -316,10 +315,13 @@ void CPointLights::RenderFogEffect()
                                                     Intensity *= 1.0f - (CMaths::Sqrt(PerpSq) / 5.0f) *
                                                                             (CMaths::Sqrt(PerpSq) / 5.0f);
 
+                                                    // Declared here, as the DWARF's scope for them (line 524) says: their lifetime
+                                                    // markers decide where the light pointers are reloaded.
+                                                    float ScaleX, ScaleY;
                                                     if (CSprite::CalcScreenCoors(CVector(X, Y, FogPos.z), &ScreenPos,
                                                                                  &ScaleX, &ScaleY, true, true))
                                                     {
-                                                        RecipZ = 1.0f / ScreenPos.z;
+                                                        const float RecipZ = 1.0f / ScreenPos.z;
                                                         CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
                                                             ScreenPos.x, ScreenPos.y, ScreenPos.z,
                                                             FogSizes[Index] * ScaleX, FogSizes[Index] * ScaleY,
@@ -383,7 +385,7 @@ void CPointLights::RenderFogEffect()
                                             if (CSprite::CalcScreenCoors(FogPos, &ScreenPos, &ScaleX, &ScaleY, true,
                                                                          true))
                                             {
-                                                RecipZ = 1.0f / ScreenPos.z;
+                                                const float RecipZ = 1.0f / ScreenPos.z;
                                                 CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
                                                     ScreenPos.x, ScreenPos.y, ScreenPos.z, FogSizes[Index] * ScaleX,
                                                     FogSizes[Index] * ScaleY * 0.7f, Intensity * aLights[Light].Red,
