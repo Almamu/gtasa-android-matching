@@ -236,8 +236,8 @@ void CWeaponEffects::Render()
                 }
                 else
                 {
-                    gCrossHair[C].m_fScale = CMaths::Min(1.2f, gCrossHair[C].m_fScale);
-                    gCrossHair[C].m_fScale = CMaths::Max(0.3f, gCrossHair[C].m_fScale);
+                    gCrossHair[C].m_fScale = CMaths::Min(gCrossHair[C].m_fScale, 1.2f);
+                    gCrossHair[C].m_fScale = CMaths::Max(gCrossHair[C].m_fScale, 0.3f);
                     float fInnerRadius = gCrossHair[C].m_fScale * 5.0f;
                     float fOuterRadius = gCrossHair[C].m_fScale * 25.0f;
                     if (ScreenCoords.z < 2.5f)

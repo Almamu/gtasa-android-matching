@@ -1134,7 +1134,7 @@ CRealTimeShadow *CRealTimeShadowManager::GetRealTimeShadow(CPhysical *pPhysical)
 
 void CRealTimeShadowManager::ReturnRealTimeShadow(CRealTimeShadow *pRealTimeShadow)
 {
-    bool8 isPlayer;
+    bool8 isPlayer = false;  // unused
 
     if (m_initialised)
     {

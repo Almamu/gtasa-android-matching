@@ -858,7 +858,7 @@ void CRadar::AddBlipToLegendList(bool8 ArrowBlip, int32 BlipIndex)
 {
     if (gMobileMenu.DisplayingMap)
     {
-        Int8 type_of_blip;
+        int8 type_of_blip;
         if (ArrowBlip)
         {
             switch (ms_RadarTrace[BlipIndex].BlipType)
@@ -888,7 +888,7 @@ void CRadar::AddBlipToLegendList(bool8 ArrowBlip, int32 BlipIndex)
 
         {
             bool8 IsFound = false;
-            for (int32 c = 0; c < 250; c++)
+            for (UInt16 c = 0; c < 250; c++)
             {
                 if (type_of_blip == MapLegendList[c])
                     IsFound = true;
@@ -1151,7 +1151,7 @@ void CRadar::LimitToMap(float *pXPos, float *pYPos)
     if (CHID::GetInputType() == HID_INPUT_TYPE_JOYPAD)
         return;
 
-    float limit_amount = gMobileMenu.IsActive() ? (int32)gMobileMenu.NEW_MAP_SCALE : 140.0f;
+    int16 limit_amount = gMobileMenu.IsActive() ? (int16)gMobileMenu.NEW_MAP_SCALE : 140;
 
     if (*pXPos < (gMobileMenu.MAP_OFFSET_X - limit_amount) * (RsGlobal.screenWidth / 640.0f))
         *pXPos = (gMobileMenu.MAP_OFFSET_X - limit_amount) * (RsGlobal.screenWidth / 640.0f);

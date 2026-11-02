@@ -685,7 +685,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
     {
         x_pos = StretchX(240.0f);
         GxtChar *NoOptionSetText;
-        UInt32 TimeForFlash;
+        UInt32 TimeForFlash = 1500;  // DWARF: const 1500, unused
         int8 OptionOrderToDisplay;
         int8 NumOfOptionsFoundWithOrder;
 

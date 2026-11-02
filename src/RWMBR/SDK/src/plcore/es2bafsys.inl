@@ -54,37 +54,33 @@ RwChar *_rwES2fgets(RwChar *buffer, int maxLen, void *fptr)
     RwChar charRead;
     int numRead = 0;
 
-    if (maxLen > 1)
+    while (numRead < maxLen - 1)
     {
-        for (;;)
+        if (!_rwES2fread(&buffer[numRead], 1, 1, fptr))
         {
-            if (!_rwES2fread(&buffer[numRead], 1, 1, fptr))
+            break;
+        }
+
+        charRead = buffer[numRead];
+        numRead++;
+
+        if (charRead != '\r')
+        {
+            if (charRead == '\n')
             {
                 break;
             }
-
-            charRead = buffer[numRead];
-            if (charRead != '\r')
-            {
-                numRead++;
-
-                if (charRead == '\n')
-                {
-                    break;
-                }
-
-                if (numRead >= maxLen - 1)
-                {
-                    break;
-                }
-            }
         }
-
-        if (numRead > 0)
+        else
         {
-            buffer[numRead] = '\0';
-            return buffer;
+            numRead--;
         }
+    }
+
+    if (numRead > 0)
+    {
+        buffer[numRead] = '\0';
+        return buffer;
     }
 
     return NULL;

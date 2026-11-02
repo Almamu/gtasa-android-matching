@@ -530,7 +530,7 @@ void RpMTEffectDestroy(RpMTEffect *effect)
 
 RwUInt32 RpMTEffectStreamGetSize(const RpMTEffect *effect)
 {
-    RwUInt32 size;
+    RwInt32 size;
     EffectRegEntry *regEntry;
 
     regEntry = &EffectRegEntries[effect->platformID];

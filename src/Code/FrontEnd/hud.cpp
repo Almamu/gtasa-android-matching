@@ -263,7 +263,7 @@ void CHud::SetBigMessage(GxtChar *pMessage, UInt16 Row)
 {
     if (BigMessageInUse[Row] == 0.0f)
     {
-        UInt16 loop = 0, Changed;
+        UInt16 loop = 0, Changed = 0;  // Changed unused
 
         if (Row == 5)
         {
@@ -536,7 +536,7 @@ void CHud::DrawRadar()
                 float fY = pWidgetRadar->GetScreenRect().GetCenter().y;
                 float fSizeX = pWidgetRadar->GetScreenRect().Width() * 0.5f;
                 float fSizeY = pWidgetRadar->GetScreenRect().Height() * 0.5f;
-                uint8 nAlpha = FrontEndMenuManager.GetCurrentScreen() == 5 ? 255 : pWidgetRadar->GetAlpha();
+                int nAlpha = FrontEndMenuManager.GetCurrentScreen() == 5 ? 255 : pWidgetRadar->GetAlpha();
 
                 if (pPlayerVehicle && pPlayerVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE &&
                     pPlayerVehicle->GetModelIndex() != 539)

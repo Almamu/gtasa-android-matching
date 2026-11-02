@@ -4,6 +4,10 @@
 // in the first SimplifyCFG and Reassociate moves it ahead); ResolvePalette's declaration order (k before next) sets
 // the maxvar loop's registers; InitBranch isn't part of CreateCube; nVol clears origin before InitLeaf; the splice
 // table is a 32-entry loop with a shifting mask that clang folds into constants.
+// _rwPalQuantMatchImage: with the line table's `height = img->height; while (height--)` the function is 8 bytes long
+// but aligns with the original at 0.91 (`tools/idiff.py -m`; 0.69 with the FAKEMATCH for loops): what's left is
+// register allocation (the original spills dstpixels at entry and updates it in its slot, keeps the width in r11 and
+// reloads pq from its stack slot; ours keeps dstpixels in a register and spills the width).
 #include "palquant.h"
 #include "../../src/plcore/badevice.h"
 #include "../../src/plcore/balibtyp.h"
@@ -517,12 +521,22 @@ RwInt32 _rwPalQuantResolvePalette(RwRGBA *palette, RwInt32 maxcols, rwPalQuant *
     return numcols;
 }
 
+// GetIndex keeps the DWARF's `result` local (line 913; the leaf case at 920, the recursion at 924); the code is the
+// same as with two returns.
 static RwUInt8 GetIndex(OctNode *root, OctantMap Octs, int depth)
 {
-    if (depth == 0)
-        return root->Leaf.palIndex;
+    RwUInt8 result;
 
-    return GetIndex(root->Branch.dir[Octs & 15], Octs >> 4, depth - 1);
+    if (depth == 0)
+    {
+        result = root->Leaf.palIndex;
+    }
+    else
+    {
+        result = GetIndex(root->Branch.dir[Octs & 15], Octs >> 4, depth - 1);
+    }
+
+    return result;
 }
 
 #define MATCHPACKED(_color) \

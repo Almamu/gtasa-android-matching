@@ -154,7 +154,7 @@ static RwBool SectorsInFrustumDeinitialise(RpWorldCameraExt *cameraExt)
 
 static RwBool SectorsInFrustumAddSpace(RpWorldCameraExt *cameraExt, RwInt32 nNum)
 {
-    RwUInt32 memSize;
+    RwInt32 memSize;
     RpWorldSector **newFrustumSectors;
 
     memSize = (cameraExt->space + nNum) * sizeof(RpWorldSector *);

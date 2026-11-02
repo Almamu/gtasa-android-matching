@@ -132,23 +132,23 @@ void CMemoryHeap::Shutdown()
 
 inline HeapFreeBlockDesc *CMemoryHeap::AppendFreeBlocks(HeapFreeBlockDesc *pBlock)
 {
-    HeapFreeBlockDesc *pNextBlock = (HeapFreeBlockDesc *)GetNextHeapBlock(&pBlock->hb);
-    HeapFreeBlockDesc *pPrevBlock = (HeapFreeBlockDesc *)pBlock->hb.m_pPrevBlock;
+    HeapBlockDesc *pNextBlock = GetNextHeapBlock(&pBlock->hb);
+    HeapBlockDesc *pPrevBlock = pBlock->hb.m_pPrevBlock;
 
-    if (pNextBlock->hb.isAllocated == false)
+    if (pNextBlock->isAllocated == false)
     {
-        pNextBlock->RemoveHeapFreeBlock();
-        pNextBlock = (HeapFreeBlockDesc *)GetNextHeapBlock(&pNextBlock->hb);
+        ((HeapFreeBlockDesc *)pNextBlock)->RemoveHeapFreeBlock();
+        pNextBlock = GetNextHeapBlock(pNextBlock);
     }
 
-    if (pPrevBlock && pPrevBlock->hb.isAllocated == false)
+    if (pPrevBlock && pPrevBlock->isAllocated == false)
     {
-        pPrevBlock->RemoveHeapFreeBlock();
-        pBlock = pPrevBlock;
+        ((HeapFreeBlockDesc *)pPrevBlock)->RemoveHeapFreeBlock();
+        pBlock = (HeapFreeBlockDesc *)pPrevBlock;
     }
 
     pBlock->hb.blockSize = (uint8 *)pNextBlock - (uint8 *)pBlock - sizeof(HeapBlockDesc);
-    pNextBlock->hb.m_pPrevBlock = &pBlock->hb;
+    pNextBlock->m_pPrevBlock = &pBlock->hb;
     return pBlock;
 }
 

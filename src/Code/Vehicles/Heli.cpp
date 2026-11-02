@@ -201,7 +201,7 @@ void CHeli::ProcessControl()
             }
             else
             {
-                TargetPos = GetPosition() + GetForward() * 10.0f - GetUp() * 30.0f;
+                TargetPos = GetPosition() + GetForward() * 10.0f + GetUp() * -30.0f;
                 TargetSpeed = m_vecMoveSpeed;
             }
 
@@ -1125,7 +1125,7 @@ CHeli *CHeli::GenerateHeli(CPed *pTargetPed, bool bNewsHeli)
     CHeli *pNewHeli;
     CVector Coors;
     float Angle;
-    Int8 PotentialHeliNumber;
+    Int8 PotentialHeliNumber = 0;  // unused
 
     if (bNewsHeli)
         pNewHeli = new CHeli(488, 4);

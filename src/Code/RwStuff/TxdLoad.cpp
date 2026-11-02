@@ -235,7 +235,7 @@ void WriteVideoCardCapsFile()
 
 void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg)
 {
-    float y;
+    float y = 80.0f;  // DWARF: 80.0f, unused
 
     if (DoRWStuffStartOfFrame(0, 0, 0, 0, 0, 0, 255) == true)
     {

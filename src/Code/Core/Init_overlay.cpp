@@ -2019,7 +2019,7 @@ void CAnimManager::ReadAnimAssociationDefinitions()
     CFileMgr::SetDir("");
     fid = CFileMgr::OpenFile("DATA\\ANIMGRP.DAT", "rb");
 
-    int32 j;
+    int32 j = 0;  // unused
     while ((pLine = CFileLoader::LoadLine(fid)) != NULL)
     {
         if (*pLine == '#' || *pLine == '\0')
