@@ -794,7 +794,7 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
             RxPipelineNodeTopSortData *topSortData;
             RwUInt32 numUniqueClusters;
             RwUInt32 unlockStartBlockSize;
-            RwUInt32 unlockEndBlockSize;
+            RwUInt32 unlockEndBlockSize = 0;
             RwUInt32 topSortBlockSize;
             RwUInt32 depChaseBlockSize;
             RwUInt32 totalOutputs;
@@ -812,31 +812,29 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 
             numUniqueClusters = PipelineCalcNumUniqueClusters(pipeline);
 
-            // FAKEMATCH (#1298): the DWARF's location lists name these values otherwise: topSortBlockSize is
-            // maxNodes * 180 (r11, like unlockStartBlockSize until the max), depChaseBlockSize starts as maxNodes * 12
-            // (r4) and unlockEndBlockSize only holds the final realloc size (r1 at that call), so the original
-            // accumulates the compacted size (line 1766), numNodes * sizeof(rxReq) (1767) and the persistent size
-            // (1769) into depChaseBlockSize. Written that way (depChaseBlockSize = maxNodes * 12; += compacted;
-            // += numNodes * sizeof(rxReq); += persistent + the per-cluster requirements; unlockStartBlockSize =
-            // topSortBlockSize, raised to depChaseBlockSize) every location list matches but two registers of the
-            // outputs-compaction loop swap (i in r6, the offset in r4); about 40 other groupings and orders of those
-            // are further off. This naming gives the original's code.
-            unlockStartBlockSize =
+            // FAKEMATCH (#1298): unlockEndBlockSize's `= 0` above. These statements agree with the DWARF's location
+            // lists (topSortBlockSize is maxNodes * 180 in r11, depChaseBlockSize starts as maxNodes * 12 in r4 and
+            // accumulates the rest, unlockEndBlockSize only holds the final realloc size), but without the initialiser
+            // unlockEndBlockSize has a single store, so mem2reg promotes it on its quick path; that moves totalOutputs
+            // into its slot of the alloca list and changes the outputs-compaction loop's phi order (i, outputs,
+            // newOutputs, totalOutputs in the original), which swaps i and the offset (r4/r6) there
+            // (docs/decompiling.md §4.9, tools/m2rorder.py). The initialiser takes it off the quick path but
+            // leaves a constant 0 in its location list that the original lacks (numUniqueClusters = 0 or
+            // topSortBlockSize = 0 work the same way, with the same kind of trace).
+            topSortBlockSize =
                 RXPIPELINEGLOBAL(maxNodesPerPipe) *
                 (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));
 
-            topSortBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
+            depChaseBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
+            depChaseBlockSize += CalcNodesOutputsCompactedMemSize(pipeline);
+            depChaseBlockSize += pipeline->numNodes * sizeof(rxReq);
+            depChaseBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters) +
+                                 pipeline->numNodes * numUniqueClusters * (sizeof(RwReqEntry) + sizeof(RwScopeTrace));
 
-            unlockEndBlockSize = CalcNodesOutputsCompactedMemSize(pipeline);
-
-            depChaseBlockSize = pipeline->numNodes * sizeof(rxReq);
-            unlockEndBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters);
-
-            depChaseBlockSize += pipeline->numNodes * numUniqueClusters * (sizeof(RwReqEntry) + sizeof(RwScopeTrace));
-
-            if (unlockEndBlockSize + topSortBlockSize + depChaseBlockSize > unlockStartBlockSize)
+            unlockStartBlockSize = topSortBlockSize;
+            if (depChaseBlockSize > unlockStartBlockSize)
             {
-                unlockStartBlockSize = unlockEndBlockSize + topSortBlockSize + depChaseBlockSize;
+                unlockStartBlockSize = depChaseBlockSize;
             }
 
             if (unlockStartBlockSize > pipeline->superBlockSize)

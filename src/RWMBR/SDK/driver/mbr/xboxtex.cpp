@@ -83,7 +83,10 @@ inline void DecodeDXTColorBlock(const RwUInt8 *dxtBlock, RwUInt32 *pixels, RwUIn
         // 4-colour arm and joins them with phis (932 bytes against 874); a branch around the alpha stores gives
         // the OR section a third predecessor, so PRE gives up. The DWARF has fullAlpha in a nested lexical block
         // that excludes the colour mix above (as here), but the alpha stores' columns put them at the else's
-        // depth, and the condition is unknown.
+        // depth, and the condition is unknown. A second top-level `if (doColorCompare && colorTable[0] <=
+        // colorTable[1])` after the if/else fits the columns and the scope but gives 892 bytes: the 4-colour arm keeps
+        // the second compare, an icmp identical to the first one's but in a block the first doesn't dominate, so GVN
+        // doesn't merge them and LazyValueInfo (which only compares against constants) can't thread it.
         if (doColorCompare)
         {
             const int fullAlpha = 0xFF000000;
