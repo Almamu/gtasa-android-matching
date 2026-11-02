@@ -276,9 +276,9 @@ void CLoadingScreen::RenderLoadingBar()
 {
     CRGBA BarColor;
 
-    BarColor.red = HudColour.GetRGBA(5).red;
-    BarColor.green = HudColour.GetRGBA(5).green;
-    BarColor.blue = HudColour.GetRGBA(5).blue;
+    BarColor.red = HudColour.GetRGBA(HUD_COLOUR_WHITE).red;
+    BarColor.green = HudColour.GetRGBA(HUD_COLOUR_WHITE).green;
+    BarColor.blue = HudColour.GetRGBA(HUD_COLOUR_WHITE).blue;
     BarColor.alpha = 255;
 
     float barXPos = RsGlobal.screenWidth * 0.0f + RsGlobal.screenHeight / 448.0f * 10.0f;

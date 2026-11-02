@@ -3,6 +3,7 @@
 #include "HID.h"
 #include "hud_colour.h"
 #include "../Audio/AudioEngine.h"
+#include "../Audio/PC/GameAudioEvents.h"
 #include "../Core/Pad.h"
 #include "../Core/Timer.h"
 #include "../Maths/Rect.h"
@@ -197,14 +198,14 @@ void CMenuSystem::InputStandardMenu(uint8 id)
     if (CPad::GetPad(0)->ButtonTriangleJustDown())
     {
         if (!CTimer::m_UserPause && !CTimer::m_CodePause)
-            AudioEngine.ReportFrontendAudioEvent(2, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BACK, 0.0f, 1.0f);
     }
 
     if (CPad::GetPad(0)->ButtonCrossJustDown() ||
         ((CTimer::m_UserPause || CTimer::m_CodePause) && LIB_KeyboardPressed(KK_ENTER)))
     {
         if (!CTimer::m_UserPause && !CTimer::m_CodePause)
-            AudioEngine.ReportFrontendAudioEvent(1, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
 
         if (MenuNumber[id]->ItemActive[MenuNumber[id]->CurrentSelectedItem])
             MenuNumber[id]->CurrentOptionInUse = MenuNumber[id]->CurrentSelectedItem;
@@ -223,7 +224,7 @@ void CMenuSystem::InputStandardMenu(uint8 id)
         {
             m_fLastAnalogTime = OS_TimeAccurate();
 
-            AudioEngine.ReportFrontendAudioEvent(3, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
             do
             {
                 MenuNumber[id]->CurrentSelectedItem--;
@@ -237,7 +238,7 @@ void CMenuSystem::InputStandardMenu(uint8 id)
         {
             m_fLastAnalogTime = OS_TimeAccurate();
 
-            AudioEngine.ReportFrontendAudioEvent(3, 0.0f, 1.0f);
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
             do
             {
                 MenuNumber[id]->CurrentSelectedItem++;
