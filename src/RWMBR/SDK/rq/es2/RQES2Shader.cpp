@@ -357,92 +357,106 @@ void RQ_Command_rqSelectShader(char *&qData)
     shad->SetActive();
 
     RQConstantType ct = (RQConstantType)RQ_PopFromQueue<unsigned int>(qData);
-    if (ct != RQCT_MAX)
-        do
-        {
-            GLint uniformID;
-            unsigned int uniformIndex = -1;
-            if (ct == RQCT_Bones)
-                uniformID = shad->bonesLocation;
-            else
-            {
-                uniformIndex = RQ_PopFromQueue<unsigned int>(qData);
-                if (ct == RQCT_Mat33 || ct == RQCT_Mat44)
-                    uniformID = shad->mBindings[uniformIndex].uniformID;
-                else if (ct != RQCT_Attribute)
-                    uniformID = shad->vBindings[uniformIndex].uniformID;
-            }
+    // A while with a pop before it and one at the body's end: SimplifyCFG sinks both pops into the loop header (the
+    // DWARF has one inlined pop, call line 469, covering the pop before the first test and the latch's), and loop
+    // rotation clones it back in front of the loop. uniformID's initialiser is a real load at the body's top, so the
+    // header's exit test and the RQCT_Bones test aren't merged into a switch (which would stop the rotation); its
+    // location list starts as [r5+0], the salvaged load, as in the original
+    while (ct != RQCT_MAX)
+    {
+        GLint uniformID = shad->bonesLocation;
+        unsigned int uniformIndex = -1;
 
-            if (ct == RQCT_Attribute || uniformID >= 0)
+        if (ct != RQCT_Bones)
+        {
+            uniformIndex = RQ_PopFromQueue<unsigned int>(qData);
+
+            // Braced chain: the line table puts 400's test at column 15 (`} else if (ct`) and the vBindings load
+            // on 403, two lines after it. The attribute's constant makes the test below true, so jump threading
+            // sends it straight to its case (the original's 400 test branches to glVertexAttrib4fv)
+            if (ct == RQCT_Mat33 || ct == RQCT_Mat44)
             {
-                switch (ct)
-                {
-                case RQCT_Float:
-                    glUniform1fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float)));
-                    break;
-                case RQCT_Vec2:
-                    glUniform2fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 2));
-                    break;
-                case RQCT_Vec3:
-                    glUniform3fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 3));
-                    break;
-                case RQCT_Vec4:
-                    glUniform4fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 4));
-                    break;
-                case RQCT_Mat33:
-                {
-                    const GLfloat *mat44 = (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 16);
-                    const GLfloat mat33[9] = {mat44[0], mat44[1], mat44[2], mat44[4], mat44[5],
-                                              mat44[6], mat44[8], mat44[9], mat44[10]};
-                    glUniformMatrix3fv(uniformID, 1, GL_FALSE, mat33);
-                    break;
-                }
-                case RQCT_Mat44:
-                    glUniformMatrix4fv(uniformID, 1, GL_FALSE,
-                                       (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 16));
-                    break;
-                case RQCT_Bones:
-                {
-                    int boneCount = RQ_PopFromQueue<int>(qData);
-                    glUniform4fv(uniformID, boneCount,
-                                 (const GLfloat *)RQ_GetDataQueue(qData, boneCount * 4 * sizeof(float)));
-                    break;
-                }
-                case RQCT_Attribute:
-                    glVertexAttrib4fv(VAT_Color, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 4));
-                    break;
-                }
+                uniformID = shad->mBindings[uniformIndex].uniformID;
+            }
+            else if (ct == RQCT_Attribute)
+            {
+                uniformID = 0;
             }
             else
             {
-                switch (ct)
-                {
-                case RQCT_Float:
-                    RQ_GetDataQueue(qData, sizeof(float));
-                    break;
-                case RQCT_Vec2:
-                    RQ_GetDataQueue(qData, sizeof(float) * 2);
-                    break;
-                case RQCT_Vec3:
-                    RQ_GetDataQueue(qData, sizeof(float) * 3);
-                    break;
-                case RQCT_Vec4:
-                    RQ_GetDataQueue(qData, sizeof(float) * 4);
-                    break;
-                case RQCT_Mat33:
-                case RQCT_Mat44:
-                    RQ_GetDataQueue(qData, sizeof(float) * 16);
-                    break;
-                case RQCT_Bones:
-                {
-                    int boneCount = RQ_PopFromQueue<int>(qData);
-                    RQ_GetDataQueue(qData, boneCount * 4 * sizeof(float));
-                    break;
-                }
-                }
+                uniformID = shad->vBindings[uniformIndex].uniformID;
             }
-            ct = (RQConstantType)RQ_PopFromQueue<unsigned int>(qData);
-        } while (ct != RQCT_MAX);
+        }
+
+        if (uniformID >= 0)
+        {
+            switch (ct)
+            {
+            case RQCT_Float:
+                glUniform1fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float)));
+                break;
+            case RQCT_Vec2:
+                glUniform2fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 2));
+                break;
+            case RQCT_Vec3:
+                glUniform3fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 3));
+                break;
+            case RQCT_Vec4:
+                glUniform4fv(uniformID, 1, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 4));
+                break;
+            case RQCT_Mat33:
+            {
+                const GLfloat *mat44 = (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 16);
+                const GLfloat mat33[9] = {mat44[0], mat44[1], mat44[2], mat44[4], mat44[5],
+                                          mat44[6], mat44[8], mat44[9], mat44[10]};
+                glUniformMatrix3fv(uniformID, 1, GL_FALSE, mat33);
+                break;
+            }
+            case RQCT_Mat44:
+                glUniformMatrix4fv(uniformID, 1, GL_FALSE, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 16));
+                break;
+            case RQCT_Bones:
+            {
+                int boneCount = RQ_PopFromQueue<int>(qData);
+                glUniform4fv(uniformID, boneCount,
+                             (const GLfloat *)RQ_GetDataQueue(qData, boneCount * 4 * sizeof(float)));
+                break;
+            }
+            case RQCT_Attribute:
+                glVertexAttrib4fv(VAT_Color, (const GLfloat *)RQ_GetDataQueue(qData, sizeof(float) * 4));
+                break;
+            }
+        }
+        else
+        {
+            switch (ct)
+            {
+            case RQCT_Float:
+                RQ_GetDataQueue(qData, sizeof(float));
+                break;
+            case RQCT_Vec2:
+                RQ_GetDataQueue(qData, sizeof(float) * 2);
+                break;
+            case RQCT_Vec3:
+                RQ_GetDataQueue(qData, sizeof(float) * 3);
+                break;
+            case RQCT_Vec4:
+                RQ_GetDataQueue(qData, sizeof(float) * 4);
+                break;
+            case RQCT_Mat33:
+            case RQCT_Mat44:
+                RQ_GetDataQueue(qData, sizeof(float) * 16);
+                break;
+            case RQCT_Bones:
+            {
+                int boneCount = RQ_PopFromQueue<int>(qData);
+                RQ_GetDataQueue(qData, boneCount * 4 * sizeof(float));
+                break;
+            }
+            }
+        }
+        ct = (RQConstantType)RQ_PopFromQueue<unsigned int>(qData);
+    }
 }
 
 void RQ_Command_rqDeleteShader(char *&qData)

@@ -69,23 +69,25 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
     srHeader.mapType = 1;
     srHeader.mapLength = 0;
 
-    // The magic number isn't swapped: it's set after the loop (line 236 against the swap's 230), already big-endian.
-    // npData's block and the swap's caTmp/cTmp are the DWARF's (the swap is one line, 230: a macro, unconfirmed)
+    // The magic number is set after the loop (line 236 against the swap's 230), already big-endian: its swap is a dead
+    // store. npData's block and the swap's caTmp/cTmp are the DWARF's (the swap is one line, 230: a macro,
+    // unconfirmed). The loop counts down from the word count: i's location list is =8 =7 =8 (its first value and its
+    // first decrement), as here; counting up gives =1 =2 =1. The same code either way
     {
         RwInt32 *npData = (RwInt32 *)&srHeader;
 
-        for (i = 1; i < (RwInt32)(sizeof(srHeader) / sizeof(RwInt32)); i++)
+        for (i = sizeof(srHeader) / sizeof(RwInt32); i > 0; i--, npData++)
         {
             RwUInt8 caTmp[4], cTmp;
 
-            *(RwInt32 *)caTmp = npData[i];
+            *(RwInt32 *)caTmp = *npData;
             cTmp = caTmp[0];
             caTmp[0] = caTmp[3];
             caTmp[3] = cTmp;
             cTmp = caTmp[1];
             caTmp[1] = caTmp[2];
             caTmp[2] = cTmp;
-            npData[i] = *(RwInt32 *)caTmp;
+            *npData = *(RwInt32 *)caTmp;
         }
     }
 

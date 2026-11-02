@@ -365,9 +365,15 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             }
         }
 
-        if (useEnvMap & (pEnvMatData != NULL))
+        // The original clears useEnvMap here (its location list is two constants, =1 at this merge then =0) and
+        // tests it with carLodLerp in one condition on line 623 (`useEnvMap` at column 7, the `&&` at 17,
+        // carLodLerp at 20), as again on line 713. The pointer test, a separate branch until GVN removes the
+        // second compare, is merged into the and late, after Reassociate, so the and keeps useEnvMap first
+        if (pEnvMatData == NULL)
+            useEnvMap = false;
+
+        if (useEnvMap && carLodLerp < 1.0f)
         {
-            if (carLodLerp < 1.0f)
             {
                 RwV2d envOffset;
                 _rpMatFXSyncEnvMap1Data(pAtomic, pEnvMatData, &envOffset);
@@ -469,7 +475,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             emu_DisableAlphaModulate();
         }
 
-        if ((carLodLerp < 1.0f) & (useEnvMap & (pEnvMatData != NULL)))
+        if (useEnvMap && carLodLerp < 1.0f)
             ResetEnvMap();
     }
 }
