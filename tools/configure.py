@@ -7,8 +7,17 @@ Every game object of the original link becomes build/obj/<its original path>
 (ARM-Android-NVIDIA/OSWFinalRelease/General.o): compiled with tools/cc.sh when its source exists under src/
 (src/Code/Core/General.cpp) into build/cc and given its piece's debug info by tools/graft.py, copied from its piece in
 build/split/obj otherwise. Each object depends on a mode file
-(build/units/<object>.mode, "src" or "piece") that's only rewritten when the mode changes, so adding or removing a
-source rebuilds just that object.
+(build/units/<object>.mode, "src", "thirdparty" or "piece") that's only rewritten when the mode changes, so adding or
+removing a source rebuilds just that object.
+
+Third-party libraries with source (docs/third-party.md) are built the same way from the upstream copies committed
+under thirdparty/, with the library flags (tools/cc.sh --lib): config/thirdparty.csv maps a unit's source to its
+file there. A row's `source` ending in "/" is a directory of the original tree and its `path` a directory under
+thirdparty/: the unit RWMBR/SDK/tool/png/zlib113/adler32.c is thirdparty/zlib-1.1.3/adler32.c. File names are
+matched ignoring case, as the original was built on Windows (libjpeg's JCAPISTD.C is jcapistd.c). Otherwise the row
+names one file and `path` one file. `flags` are extra compile flags (include directories). These units are compiled
+and grafted like src/ ones and checked by `make diff`, but they aren't decompiled and the progress report doesn't
+count them (tools/report.py leaves the thirdparty area out).
 
 A unit with no source under src/ but one under wip/ (code that doesn't match yet) is also compiled, into
 build/cc/wip, for the progress report: its functions that match count as matching, though the unit is still linked
@@ -56,6 +65,38 @@ def write_if_changed(path, text):
         f.write(text)
 
 
+def thirdparty_sources(path):
+    """[(source prefix or file, file or directory under thirdparty/, [flags])] from config/thirdparty.csv."""
+    rows = []
+    with open(path) as f:
+        for r in csv.DictReader(f):
+            if r["source"].endswith("/") != r["path"].endswith("/"):
+                sys.exit(f"{path}: {r['source']}: a directory maps to a directory, a file to a file")
+            rows.append((r["source"], f"{THIRDPARTY}/{r['path']}", r["flags"].split()))
+    return rows
+
+
+def thirdparty_source(rows, source):
+    """(thirdparty/ file, extra flags) of a unit's source, or None: the file's name matched ignoring case."""
+    for prefix, path, flags in rows:
+        if prefix.endswith("/"):
+            if not source.startswith(prefix):
+                continue
+            want = os.path.join(path, source[len(prefix):])
+        elif source == prefix:
+            want = path
+        else:
+            continue
+        if os.path.isfile(want):
+            return want, flags
+        d, name = os.path.split(want)
+        found = [f for f in (os.listdir(d) if os.path.isdir(d) else ()) if f.lower() == name.lower()]
+        if len(found) == 1:
+            return os.path.join(d, found[0]), flags
+        return None
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("units", nargs="?", default="config/units.csv")
@@ -69,12 +110,13 @@ def main():
     with open(os.path.join(os.path.dirname(args.units), "nonmatching.csv")) as f:
         for r in csv.DictReader(f):
             nonmatching.setdefault(r["object"], []).append(r["function"])
+    thirdparty = thirdparty_sources(os.path.join(os.path.dirname(args.units), "thirdparty.csv"))
     known = {u["object"] for u in units}
     for obj, funcs in nonmatching.items():
         bad = [f for f in funcs if not re.fullmatch(r"[A-Za-z0-9_]+", f)]
         if obj not in known or bad:
             sys.exit(f"config/nonmatching.csv: {obj}: unknown object or bad function name {bad}")
-    objs, rules, decompiled, ccobjs, wip = [], [], [], [], []
+    objs, rules, decompiled, ccobjs, wip, vendored = [], [], [], [], [], []
     for u in units:
         obj = f"{BUILD}/obj/{u['object']}"
         mode_file = f"{BUILD}/units/{u['object']}.mode"
@@ -82,7 +124,23 @@ def main():
         src = f"{SRC}/{u['source']}" if u["source"] else None
         opts = (["--lib"] if u["area"] == "thirdparty" else []) + ([f"--{u['language']}"] if u["language"] else [])
         incs = "".join(f" {f}" for prefix, flags in FLAGS.items() if u["source"].startswith(prefix) for f in flags)
-        if src and os.path.isfile(src):
+        # an upstream source under thirdparty/ (config/thirdparty.csv), only for third-party units
+        lib = thirdparty_source(thirdparty, u["source"]) if u["area"] == "thirdparty" and u["source"] else None
+        if lib and src and os.path.isfile(src):
+            sys.exit(f"{u['source']}: both {src} and {lib[0]}; third-party units build from thirdparty/")
+        if lib:
+            # upstream's warnings aren't ours to fix: -w (it changes no code)
+            vendored.append(u["object"])
+            decompiled.append(esc(obj))
+            write_if_changed(mode_file, "thirdparty\n")
+            compiled = f"{BUILD}/cc/{u['object']}"
+            ccobjs.append(esc(compiled))
+            extra = "".join(f" {f}" for f in lib[1])
+            rules.append(f"{esc(compiled)}: {esc(lib[0])} {esc(mode_file)} tools/cc.sh config/thirdparty.csv\n"
+                         f"\ttools/cc.sh {' '.join(opts)} '$<' '$@'{extra} -w -MMD -MP -MF '$@.d' -MQ '$@'\n")
+            rules.append(f"{esc(obj)}: {esc(compiled)} tools/graft.py config/nonmatching.csv $(SPLIT_STAMP)\n"
+                         f"\t$(PY) tools/graft.py '$<' '$(SPLIT)/obj/{u['object']}' '$@'\n")
+        elif src and os.path.isfile(src):
             decompiled.append(esc(obj))
             write_if_changed(mode_file, "src\n")
             compiled = f"{BUILD}/cc/{u['object']}"
@@ -119,14 +177,17 @@ def main():
             "WIP_OBJS := \\\n" + "".join(f"  {esc(o)} \\\n" for o, _ in wip) + "\n",
             *rules]
     write_if_changed(args.out, "\n".join(text))
-    # the compiled objects, for tools/funcdiff.py --list when the library doesn't match
+    # the compiled objects (decompiled and third-party), for tools/funcdiff.py --list when the library doesn't match
+    built = set(vendored) | {u["object"] for u in units if u["source"] and u["object"] not in vendored
+                             and os.path.isfile(f"{SRC}/{u['source']}")}
     write_if_changed(os.path.join(os.path.dirname(args.out), "decompiled.txt"),
                      "".join(f"{BUILD}/cc/{u['object']}\t{' '.join(nonmatching.get(u['object'], ()))}\n"
-                             for u in units if u["source"] and os.path.isfile(f"{SRC}/{u['source']}")))
+                             for u in units if u["object"] in built))
     # the compiled wip/ drafts and their objects, for the progress report (tools/funcdiff.py --matching)
     write_if_changed(os.path.join(os.path.dirname(args.out), "wip.txt"),
                      "".join(f"{o}\t{obj}\n" for o, obj in wip))
-    print(f"{args.out}: {len(objs)} units, {len(decompiled)} from source, {len(wip)} drafts in {WIP}/")
+    print(f"{args.out}: {len(objs)} units, {len(decompiled) - len(vendored)} from {SRC}/, {len(vendored)} from"
+          f" {THIRDPARTY}/, {len(wip)} drafts in {WIP}/")
 
 
 if __name__ == "__main__":

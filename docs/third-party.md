@@ -193,10 +193,28 @@ Status:
 |---|---|---|---|
 | OpenAL Soft 1.15.1 + Apportable backend | ✅ | ⬜ | ⬜ |
 | libpng 1.6.34 | ✅ | ⬜ | ⬜ |
-| zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream |
+| zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream; **linked from source** by `make` |
 | mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
 | libjpeg 6b | ✅ | ✅ | 🚧 186/189, with the configuration above |
 | NVIDIA helpers (math, DDS, images, shaders, log, threads) | ✅ SDK v10.10 | ✅ (not `nv_thread`: decompiled) | ✅ 84/84 with the changes below, in the OS wrapper's unity build |
+
+### Linked from source
+
+Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib since
+2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
+`tools/configure.py` compiles them with `tools/cc.sh --lib` and grafts them like decompiled units
+([source-layout.md](source-layout.md#the-build)). A row is either a directory (`source` and `path` ending in `/`;
+the unit's file name is looked up under `thirdparty/<path>`, ignoring case: libjpeg's `JCAPISTD.C` is `jcapistd.c`)
+or one file (a unity build's wrapper such as `Code/Android/MPG123.c`); `flags` adds compile flags (include
+directories, defines). Only `thirdparty`-area units are mapped, so these are never counted in progress
+(`tools/report.py` leaves the area out); `make diff` checks their functions with the decompiled ones'. A unit whose
+file isn't found stays its piece. `tools/verify-thirdparty.sh` still builds and diffs each library on its own (for
+libraries not linked yet, or not fully matching: libjpeg's 3 functions).
+In CI they compile in `make compile`'s sandboxed step with the decompiled units, from `main`'s `thirdparty/` and
+`config/thirdparty.csv` (a pull request's copies aren't taken).
+
+To link the next library: vendor it (above), add its row, run `make`; a unit that doesn't match yet makes the
+library differ, so map only what matches (file rows) or fix it first.
 
 ## Vendored copies
 

@@ -183,9 +183,18 @@ make                        # -> "build/libGTASA.so: identical to the original",
   (`--lib` for third-party, the unit's language, `-Isrc`, header dependencies; the game sources that include a
   third-party library's headers also get its configured tree under `thirdparty/` (committed), from `FLAGS` in
   `configure.py`: `Code/jpeg/` gets libjpeg's, the OS wrapper's unity build NVIDIA's helpers) into `build/cc/` and grafts it (below)
-  when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode` ("src" or "piece"), rewritten only when it
-  changes, so adding or removing a source file rebuilds only that unit. It's regenerated when `units.csv` or the
-  set of files under `src/` changes.
+  when that file exists, and copies the piece otherwise. Each object also depends on `build/units/<object>.mode`
+  ("src", "thirdparty" or "piece"), rewritten only when it changes, so adding or removing a source file rebuilds only
+  that unit. It's regenerated when `units.csv`, `config/thirdparty.csv` or the set of files under `src/`, `wip/` or
+  `thirdparty/` changes.
+- **Third-party libraries with source** (2026-11-02, zlib first) are built the same way from the upstream copies
+  committed under `thirdparty/`: `config/thirdparty.csv` maps a unit's source in the original tree to its file there
+  (a directory row maps a whole library: `RWMBR/SDK/tool/png/zlib113/` to `zlib-1.1.3/`; file names match ignoring
+  case, as on the original's Windows host; a file row maps one file, for a unity build's wrapper), with extra flags
+  per row. Only units of the `thirdparty` area are looked up; one with no file there stays its piece, and one with a
+  file under both `src/` and `thirdparty/` is an error. They compile with `--lib` and `-w` (no `-Isrc`), are grafted
+  like decompiled units and are in `make diff`, but the progress report doesn't count them
+  ([third-party.md](third-party.md#linked-from-source)).
 - Compiling and grafting are separate rules: `make compile` builds only `build/cc/` and needs neither the original nor
   the pieces (CI compiles a pull request before the original is on the runner, [workflow.md](workflow.md#ci)).
 - One original file name has a space: `Code/FrontEnd/WidgetButtonVCShoot .cpp`. The rules escape it.

@@ -1,9 +1,11 @@
-# The matching build: every unit of the original link, from its source under src/ when there is one and from its
-# piece (the original's bytes, split by tools/split.py) otherwise, linked as the original was and compared with it.
+# The matching build: every unit of the original link, from its source under src/ when there is one (or, for the
+# third-party libraries config/thirdparty.csv maps, under thirdparty/) and from its piece (the original's bytes, split
+# by tools/split.py) otherwise, linked as the original was and compared with it.
 #
 #   make            build build/libGTASA.so and compare it with the original
-#   make compile    only compile the decompiled units into build/cc (needs src/ and the NDK, not the original)
-#   make diff       check the decompiled units' functions against the original's
+#   make compile    only compile the decompiled and third-party units into build/cc (needs src/, thirdparty/ and the
+#                   NDK, not the original)
+#   make diff       check the compiled units' functions (decompiled and third-party) against the original's
 #   make fakematches  list the workarounds marked FAKEMATCH in src/
 #   make report     after the compare, write build/report.json for decompilati.onl (docs/progress-tracking.md);
 #                   the wip/ drafts' functions that match count too
@@ -24,11 +26,11 @@ OUT   := build/libGTASA.so
 all: compare
 
 # per-unit rules; regenerated when the units or the set of source files change
-SOURCES := $(shell find src wip -type f 2>/dev/null | sort)
+SOURCES := $(shell find src wip thirdparty -type f 2>/dev/null | sort)
 build/.sources: FORCE
 	@mkdir -p $(@D)
 	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
-build/units.mk: config/units.csv config/nonmatching.csv tools/configure.py build/.sources
+build/units.mk: config/units.csv config/nonmatching.csv config/thirdparty.csv tools/configure.py build/.sources
 	$(PY) tools/configure.py config/units.csv -o $@
 	@touch $@
 include build/units.mk
@@ -62,7 +64,7 @@ report: compare build/wip-matching.csv
 fakematches:
 	@grep -rn "FAKEMATCH" src || echo "none"
 
-# the decompiled units' functions against the original's
+# the compiled units' functions against the original's
 diff: build/units.mk $(DECOMPILED)
 	$(PY) tools/funcdiff.py $(BIN) --list build/decompiled.txt
 
