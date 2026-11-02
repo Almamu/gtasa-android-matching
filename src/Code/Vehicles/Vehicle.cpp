@@ -1774,16 +1774,13 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating, bool bMustBeMale
                 for (int k = 0; k < seat_num; k++)
                 {
                     CPed *pk = pPassengers[k];
-                    // FAKEMATCH (#735): the line table has both tests on line 2711; written as one && chain, LLVM tests
-                    // pk == NULL (or pNewPassenger == NULL) first instead of pk == pNewPassenger
-                    if (pk != pNewPassenger)
+                    // One condition (line 2711): the model compare sits at the condition's start and the pointer
+                    // compare 3 columns on, at the first `&&` (`pk && ...`), as this order gives
+                    if (pk && pNewPassenger && pk != pNewPassenger && pk->GetModelIndex() == iModelIndex)
                     {
-                        if (pNewPassenger && pk && pk->GetModelIndex() == iModelIndex)
-                        {
-                            RemovePassenger(pNewPassenger);
-                            CPopulation::RemovePed(pNewPassenger);
-                            pNewPassenger = NULL;
-                        }
+                        RemovePassenger(pNewPassenger);
+                        CPopulation::RemovePed(pNewPassenger);
+                        pNewPassenger = NULL;
                     }
                 }
             }
@@ -4893,31 +4890,24 @@ void CVehicle::AddUpgrade(int32 modelId, int32 upgrade)
     if (pUpgradeDesc->parentCompId == 1)
         return;
 
-    // FAKEMATCH (#735): BONNET_LEFT's case is written first so that its constant is the one set before the jump table, as
-    // in the original; the line table has no lines for the cases to show their order
-    switch (upgrade)
-    {
-    case VEH_UPGRADE_BONNET_LEFT:
-        upgrade = VEH_UPGRADE_BONNET_LEFT_DAMAGED;
-        break;
-    case VEH_UPGRADE_BONNET:
-        upgrade = VEH_UPGRADE_BONNET_DAMAGED;
-        break;
-    case VEH_UPGRADE_BONNET_RIGHT:
-        upgrade = VEH_UPGRADE_BONNET_RIGHT_DAMAGED;
-        break;
-    case VEH_UPGRADE_SPOILER:
-        upgrade = VEH_UPGRADE_SPOILER_DAMAGED;
-        break;
-    case VEH_UPGRADE_FRONTLIGHTS:
-        upgrade = VEH_UPGRADE_FRONTLIGHTS_DAMAGED;
-        break;
-    default:
-        upgrade = -1;
-        break;
-    }
-    if (upgrade != -1 && pModelInfo->GetUpgradeDescriptor((VehicleUpgradePosn)upgrade).parentCompId != -1)
-        pUpgradeDesc = &pModelInfo->GetUpgradeDescriptor((VehicleUpgradePosn)upgrade);
+    // Each part tests its own damaged descriptor (the line table's switch compare sits at line 8178's `&&`, column 35
+    // after `\tif(upgrade == VEH_UPGRADE_BONNET `, and the one inlined GetUpgradeDescriptor left, line 8179, has the
+    // constant BONNET_DAMAGED): SimplifyCFG turns the tests into a switch and sinks the five lookups into one
+    if (upgrade == VEH_UPGRADE_BONNET &&
+        pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_BONNET_DAMAGED).parentCompId != -1)
+        pUpgradeDesc = &pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_BONNET_DAMAGED);
+    else if (upgrade == VEH_UPGRADE_BONNET_LEFT &&
+             pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_BONNET_LEFT_DAMAGED).parentCompId != -1)
+        pUpgradeDesc = &pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_BONNET_LEFT_DAMAGED);
+    else if (upgrade == VEH_UPGRADE_BONNET_RIGHT &&
+             pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_BONNET_RIGHT_DAMAGED).parentCompId != -1)
+        pUpgradeDesc = &pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_BONNET_RIGHT_DAMAGED);
+    else if (upgrade == VEH_UPGRADE_SPOILER &&
+             pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_SPOILER_DAMAGED).parentCompId != -1)
+        pUpgradeDesc = &pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_SPOILER_DAMAGED);
+    else if (upgrade == VEH_UPGRADE_FRONTLIGHTS &&
+             pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_FRONTLIGHTS_DAMAGED).parentCompId != -1)
+        pUpgradeDesc = &pModelInfo->GetUpgradeDescriptor(VEH_UPGRADE_FRONTLIGHTS_DAMAGED);
     CreateUpgradeAtomic(pUpgradeModel, pUpgradeDesc, pParentFrame, true);
 
     if (pParentFrame)
@@ -5497,7 +5487,10 @@ float CVehicle::GetFiringRateMultiplier()
 // FAKEMATCH: the case order is one tools/permuter.py --cases found (nothing in the line table orders the cases: they
 // span lines 9270-9301, ten groups of three lines, so every model is its own case with the default among them);
 // sorted, reversed, alphabetical or grouped orders give the right size or 44-48 bytes more but not the original's
-// compare branches and literal pool order (#735).
+// compare branches and literal pool order (#735). Mechanism: ConstantFoldTerminator removes the cases that give the
+// default's 60 (497, 425, 487) by swapping the last case into their slot, so the code depends on the case list left
+// ([548, 447, 464, 576, 520, 476]) together with the case blocks' source order; only 24 of the 9! orders of ten
+// separate cases give both, none of them a natural one (ascending, descending, helis/planes, the gun-position order).
 uint32 CVehicle::GetPlaneGunsRateOfFire()
 {
     float fMultiplier = GetFiringRateMultiplier();

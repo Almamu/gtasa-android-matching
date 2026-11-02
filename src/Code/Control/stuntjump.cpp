@@ -133,7 +133,9 @@ void CStuntJumpManager::Update()
 
         // FAKEMATCH (#1162): the DWARF says bool. As a bool, InstCombine slices its i8 phis into i1 ones (all their users are
         // truncs), and the bInVehicle test becomes lsls/moveq instead of the original's `orn`/`and #1` with a final
-        // `cbz`; as a uint8 the phis stay i8 and everything matches. The bool spelling that keeps them i8 isn't found.
+        // `cbz`; as a uint8 the phis stay i8 and everything matches. The bool spelling that keeps them i8 isn't found
+        // (a bool's final `trunc` only becomes `icmp ne` if InstCombine visits it before the phis, i.e. if the local
+        // were promoted after the first InstCombine; the `|| pVehicle == NULL` below doesn't do it).
         uint8 bRestore = false;
 
         if (pVehicle->m_nNoOfCollisionRecords != 0 && m_iTimer >= 100)
@@ -145,7 +147,9 @@ void CStuntJumpManager::Update()
             if (pPlayerInfo->PlayerState != 0)
                 bRestore = true;
 
-            if (!pPlayerPed->m_nPedFlags.bInVehicle)
+            // The null test leaves no code (pVehicle was dereferenced on every path here), but the columns have it:
+            // the load at the flag's column, the `orn` at the `||`'s, as in the JUMP_INACTIVE case.
+            if (!(pPlayerPed->m_nPedFlags.bInVehicle) || pVehicle == NULL)
                 bRestore = true;
 
             if (pVehicle->GetStatus() == STATUS_WRECKED || pVehicle->m_nVehicleFlags.bIsDrowning ||
