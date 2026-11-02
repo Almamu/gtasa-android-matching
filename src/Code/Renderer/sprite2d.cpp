@@ -473,8 +473,8 @@ void CSprite2d::SetVertices(int32 number, float *pVert, CRGBA *pRGBA)
 
     for (int32 i = 0; i < number; i++)
     {
-        RwIm2DVertexSetScreenX(&maVertices[i], pVert[i * 2]);
-        RwIm2DVertexSetScreenY(&maVertices[i], pVert[i * 2 + 1]);
+        RwIm2DVertexSetScreenX(&maVertices[i], *(pVert + i * 2));
+        RwIm2DVertexSetScreenY(&maVertices[i], *(pVert + i * 2 + 1));
         RwIm2DVertexSetScreenZ(&maVertices[i], fNearScreenZ);
         RwIm2DVertexSetRecipCameraZ(&maVertices[i], RecipNearClip);
         RwIm2DVertexSetU(&maVertices[i], 1.0f, RecipNearClip);
