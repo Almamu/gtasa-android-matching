@@ -2654,8 +2654,8 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         }
 
         int32 CarPoolIndex = CPools::GetVehiclePool().GetSize();
-        // FAKEMATCH (#1014): the hit is accumulated in a bool (an i1 `orr` and a final `and #1`), but the DWARF gives
-        // bFound only `DW_AT_const_value(1)`; the shape that sets it in the original is unknown.
+        // A bool set to true in the loop (an i1 `orr` and a final `and #1`): the DWARF's `DW_AT_const_value(1)` for
+        // bFound is what this gives too (the initial false's DBG_VALUE is dropped).
         bool bFound = false;
         CVector VehiclePos;
 
