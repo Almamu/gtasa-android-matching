@@ -1,6 +1,8 @@
 // CEventHandler (chunk #116). Notes:
-// - ComputeEventResponseTask(CEvent *, CTask *) is in config/nonmatching.csv: same size, two identical tail-call case
-//   blocks (ComputeSpecialResponse, ComputeGotKnockedOverByCarResponse) are laid out in swapped places.
+// - ComputeEventResponseTask(CEvent *, CTask *): the two attractor labels share one body (the line table has one
+//   ComputeAttractorResponse call, five lines after the previous case's call where the others are four apart);
+//   separate bodies give the machine block frequencies another rounding and swap the layout of the
+//   ComputeSpecialResponse and ComputeGotKnockedOverByCarResponse tail-call blocks.
 // - FAKEMATCH: ComputeVehiclePotentialCollisionResponse (FakeRefGet, issue #995).
 // - a guess, marked where it is: ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
@@ -560,8 +562,6 @@ void CEventHandler::ComputeEventResponseTask(CEvent *pEvent, CTask *pAbortedTask
         ComputePedToFleeResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
     case CEventTypes::EVENT_ATTRACTOR:
-        ComputeAttractorResponse(pEvent, pTaskActive, pTaskActiveSimplest);
-        break;
     case CEventTypes::EVENT_SCRIPTED_ATTRACTOR:
         ComputeAttractorResponse(pEvent, pTaskActive, pTaskActiveSimplest);
         break;
