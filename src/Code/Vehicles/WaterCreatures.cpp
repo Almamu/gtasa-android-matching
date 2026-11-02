@@ -155,7 +155,7 @@ void WaterCreature_c::Update(float deltaTime)
         }
 
         CVector pos = m_pObject->GetPosition();
-        float distToTravel = CMaths::Min(speed * deltaTime, CMaths::Max(dist - 0.01f, 0.0f));
+        float distToTravel = MIN(speed * deltaTime, MAX(dist - 0.01f, 0.0f));
         pos += m_pObject->GetForward() * distToTravel;
         m_pObject->SetPosition(pos);
 
@@ -204,7 +204,7 @@ void WaterCreature_c::Update(float deltaTime)
             m_targetHeading += TWOPI;
 
         float headingChange = m_targetHeading - currHeading;
-        if (CMaths::Abs(headingChange) > creatureInfo.maxTurnAngle)
+        if (ABS(headingChange) > creatureInfo.maxTurnAngle)
         {
             if (headingChange >= 0.0f)
                 currHeading += creatureInfo.maxTurnAngle;
@@ -244,18 +244,12 @@ void WaterCreature_c::Update(float deltaTime)
         {
             m_speedBurstTime += (uint16)(deltaTime * 1000.0f);
             float burstRatio = 1.0f - m_speedBurstTime / (float)m_speedBurstLength;
-            // FAKEMATCH: the speed update is written out in both branches so the compare keeps the burst time first
+            // The macro, not CMaths::Max (the DWARF has no inlined call here): before inlining, a call would stop
+            // EarlyCSE forwarding the stored burst time to the compare below, which InstCombine then narrows to i16
+            burstRatio = MAX(burstRatio, 0.0f);
+            speed += speed * (m_speedBurstMult * 0.1f * burstRatio);
             if (m_speedBurstTime >= m_speedBurstLength)
-            {
-                burstRatio = CMaths::Max(burstRatio, 0.0f);
-                speed += speed * (m_speedBurstMult * 0.1f * burstRatio);
                 m_speedBurstMult = 0;
-            }
-            else
-            {
-                burstRatio = CMaths::Max(burstRatio, 0.0f);
-                speed += speed * (m_speedBurstMult * 0.1f * burstRatio);
-            }
             m_speedBurst = speed;
         }
 
