@@ -1392,12 +1392,12 @@ void CFileLoader::LoadScene(const char *pFilename)
                 case LOADING_TIMECYCLEMODS:
                     LoadTimeCyclesModifier(pLine);
                     break;
+                // unconfirmed (it leaves no code), but needed: the default's own block, until SimplifyCFG folds it,
+                // puts the loop latch's status and pathNode phis in the original's order (as a dead statement after
+                // the switch does, #1142)
+                default:
+                    break;
                 }
-                // FAKEMATCH: a dead statement after the switch (#1142). Some statement here keeps a join block every
-                // handled line passes through until SimplifyCFG folds it, which puts the loop latch's status and
-                // pathNode phis in the original's order (as ReloadPaths' dead lineNum++ does); any one matches and
-                // leaves the DWARF as the original's, but this function has no unused local to show which it was.
-                pEntity = NULL;
             }
         }
     }

@@ -1,8 +1,7 @@
 // Matches: every function this unit links, with the statics and data as in the original. Its COMDAT copies of the
 // task headers' ::Serialize bodies inline AddDataFence (defined here), as the original's discarded copies did (the
 // DWARF has 44 inlined AddDataFence ranges at address 0), so funcdiff reports them against the linked copies from
-// other units, which call it. Two FAKEMATCHes: PassengerNumber/PassengerFound's declaration order in
-// CPools::SaveVehiclePool (#809), and the unhandled first case label in CTask::CreateTask's switch (#810).
+// other units, which call it.
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"
 #include "../Audio/AudioEngine.h"
@@ -1019,10 +1018,8 @@ bool CPools::SaveVehiclePool()
     int32 ModelIndex;
     UInt32 NoOfSlots;
     CVehicle *pVehicle;
-    // FAKEMATCH (#809): the DWARF puts PassengerFound on line 1231 and PassengerNumber on 1232, but only this order
-    // matches (it sets the order the loop's PHIs are materialised in); the DWARF lists them in this order
-    int PassengerNumber;
     bool PassengerFound;
+    int PassengerNumber;
 
     NoOfSlots = GetVehiclePool().GetSize();
 
@@ -1035,13 +1032,12 @@ bool CPools::SaveVehiclePool()
         {
             PassengerFound = false;
             PassengerNumber = 0;
-            while (PassengerNumber < 8)
+            // the line table puts the exit test on the `while` keyword (1246:4), as this two-term condition does
+            while (PassengerNumber < 8 && !PassengerFound)
             {
                 if (pVehicle->pPassengers[PassengerNumber])
                     PassengerFound = true;
                 PassengerNumber++;
-                if (PassengerFound)
-                    break;
             }
             if ((pVehicle->pDriver == NULL && !PassengerFound) ||
                 (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) || IsMissionSave)
@@ -1059,13 +1055,11 @@ bool CPools::SaveVehiclePool()
         {
             PassengerFound = false;
             PassengerNumber = 0;
-            while (PassengerNumber < 8)
+            while (PassengerNumber < 8 && !PassengerFound)
             {
                 if (pVehicle->pPassengers[PassengerNumber])
                     PassengerFound = true;
                 PassengerNumber++;
-                if (PassengerFound)
-                    break;
             }
             if ((pVehicle->pDriver == NULL && !PassengerFound) ||
                 (pVehicle->pDriver && pVehicle->pDriver->IsPlayer()) || IsMissionSave)
@@ -1086,20 +1080,16 @@ bool CPools::SaveVehiclePool()
                                                                   sizeof(CTrain::bDisableRandomTrains));
                 }
 
-                int IndexNo;
+                int IndexNo = -1;
                 if (pVehicle->pDriver)
                     IndexNo = GetPedRef(pVehicle->pDriver);
-                else
-                    IndexNo = -1;
                 CGenericGameStorage::SaveDataToWorkBuffer(&IndexNo, sizeof(IndexNo));
 
                 for (int PassengerNumber = 0; PassengerNumber < 8; PassengerNumber++)
                 {
-                    int IndexNo;
+                    int IndexNo = -1;
                     if (pVehicle->pPassengers[PassengerNumber])
                         IndexNo = GetPedRef(pVehicle->pPassengers[PassengerNumber]);
-                    else
-                        IndexNo = -1;
                     CGenericGameStorage::SaveDataToWorkBuffer(&IndexNo, sizeof(IndexNo));
                 }
             }
@@ -3673,11 +3663,12 @@ CTask *CTask::CreateTask()
 
     switch (iTaskType)
     {
-    // FAKEMATCH (#810): which label is unconfirmed. An unhandled label (the line table has a line for every enum value, so the original lists them, most
-    // probably commented out): SimplifyCFG drops it and moves the last case (FINISH_BRAIN) into its slot, which
-    // changes the selection order of the case blocks; without it the Pause/AttractorRun/Sprint tails aren't
-    // shared and the literal pool differs. Unconfirmed which value it was (0 or 1 both match; every unhandled
-    // value as a label doesn't).
+    // The original lists the enum one value per line (its line table: values 100-110 on lines 4661-4671, 208-218
+    // on 4681-4691, so 0 and 1 on the two lines before), the unhandled values commented out but at least one left as
+    // an empty label: SimplifyCFG drops it and moves the last case (FINISH_BRAIN) into its slot, which the case
+    // blocks' selection order needs (the Pause/AttractorRun/AttractorSprint tails and the literal pool). Which value is
+    // unknown: one empty label for any unhandled value up to TASK_SIMPLE_DEAD's line matches
+    // (tools/emptycases.py); 0 is the first such line.
     case CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT:
         break;
     case CTaskTypes::TASK_COMPLEX_MEDIC_TREAT_INJURED_PED:

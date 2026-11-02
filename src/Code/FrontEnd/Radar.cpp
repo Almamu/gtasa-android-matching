@@ -1,13 +1,11 @@
-// Unconfirmed: the colour values (8 for coord blips, 7 for the coord-blip appearance colour, 1 for entity blips), the
-// sprite ids (4 north, 41 waypoint, 56 runway light, 57 runway, the contact sprites in DrawBlips), the camera mode 1
-// and the model ids (539, 553) are literals, since the DWARF has no enum for them. DrawCoordBlip passes false as
-// GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0 there, so it can't read
-// bFriendly); the else branch's form is unconfirmed. Three shapes rest on indirect evidence: the empty cases in
-// Draw3dMarkers, the toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see their
-// comments). DrawEntityBlip's `if(pEntity || pSearchLight || pPickup || bAirStrip)`: the order of the last two terms
-// is unconfirmed (both match). Locals that still differ from the DWARF (tools/dwcmp.py): CalculateCachedSinCos
-// (OriginalFrontVect, OriginalHeadingAngle), DrawMap (speed), SetRadarMarkerState (pVehicle, pPed, pObj), and the
-// inlined calls in DrawCoordBlip and InitFrontEndMap (#1031).
+// Unconfirmed: the colour values (8 for coord blips, 1 for entity blips, the HUD colours 14 and 0 for friend and
+// enemy coord blips), the sprite ids (4 north, 41 waypoint, 56 runway light, 57 runway, the contact sprites in
+// DrawBlips), the camera mode 1 and the model ids (539, 553) are literals, since the DWARF has no enum for them.
+// DrawCoordBlip passes false as GetRadarTraceColour's bFriend for normal coord blips (the original's case 7 gives 0
+// there, so it can't read bFriendly). Three shapes rest on indirect evidence: the empty cases in Draw3dMarkers, the
+// toggle in DrawYouAreHereSprite and the SetRadarMarkerState call in ClearActualBlip (see their comments).
+// DrawEntityBlip's `if(pEntity || pSearchLight || pPickup || bAirStrip)`: the order of the last two terms is
+// unconfirmed (both match).
 #include "Radar.h"
 #include "hud.h"
 #include "Frontend.h"
@@ -226,24 +224,26 @@ void CRadar::DrawMap()
 
     if (FindPlayerVehicle(-1, false) && !CWorld::Players[CWorld::PlayerInFocus].IsPlayerInRemoteMode())
     {
+        float speed;
+
         if (FindPlayerVehicle(-1, false) && FindPlayerVehicle(-1, false)->GetVehicleType() == VEHICLE_TYPE_PLANE &&
             FindPlayerVehicle(-1, false)->GetModelIndex() != 539)
         {
-            float fHeight = FindPlayerVehicle(-1, false)->GetPosition().z / 200.0f;
-            if (fHeight < 0.3f)
+            speed = FindPlayerVehicle(-1, false)->GetPosition().z / 200.0f;
+            if (speed < 0.3f)
                 m_radarRange = 340.0f;
-            else if (fHeight < 0.9f)
-                m_radarRange = (fHeight - 0.3f) * 10.0f / (0.9f - 0.3f) + 340.0f;
+            else if (speed < 0.9f)
+                m_radarRange = (speed - 0.3f) * 10.0f / (0.9f - 0.3f) + 340.0f;
             else
                 m_radarRange = 350.0f;
         }
         else
         {
-            float fSpeed = FindPlayerSpeed(-1).Magnitude();
-            if (fSpeed < 0.3f)
+            speed = FindPlayerSpeed(-1).Magnitude();
+            if (speed < 0.3f)
                 m_radarRange = 180.0f;
-            else if (fSpeed < 0.9f)
-                m_radarRange = (fSpeed - 0.3f) * 170.0f / (0.9f - 0.3f) + 180.0f;
+            else if (speed < 0.9f)
+                m_radarRange = (speed - 0.3f) * 170.0f / (0.9f - 0.3f) + 180.0f;
             else
                 m_radarRange = 350.0f;
         }
@@ -258,20 +258,21 @@ void CRadar::DrawMap()
 
     if (!CGameLogic::IsCoopGameGoingOn())
     {
-        vec2DRadarOrigin = FindPlayerCentreOfWorldForMap(0);
+        vec2DRadarOrigin = CVector2D::ConvertTo2D(FindPlayerCentreOfWorldForMap(0));
     }
     else
     {
         switch (CGameLogic::n2PlayerPedInFocus)
         {
         case 0:
-            vec2DRadarOrigin = FindPlayerCentreOfWorldForMap(0);
+            vec2DRadarOrigin = CVector2D::ConvertTo2D(FindPlayerCentreOfWorldForMap(0));
             break;
         case 1:
-            vec2DRadarOrigin = FindPlayerCentreOfWorldForMap(1);
+            vec2DRadarOrigin = CVector2D::ConvertTo2D(FindPlayerCentreOfWorldForMap(1));
             break;
         default:
-            vec2DRadarOrigin = (FindPlayerCentreOfWorldForMap(0) + FindPlayerCentreOfWorldForMap(1)) * 0.5f;
+            vec2DRadarOrigin =
+                CVector2D::ConvertTo2D((FindPlayerCentreOfWorldForMap(0) + FindPlayerCentreOfWorldForMap(1)) * 0.5f);
             break;
         }
     }
@@ -284,7 +285,7 @@ void CRadar::InitFrontEndMap()
 {
     CalculateCachedSinCos();
 
-    vec2DRadarOrigin = CVector2D(0.0f, 0.0f);
+    vec2DRadarOrigin.x = vec2DRadarOrigin.y = 0.0f;
 
     m_radarRange = 2990.0f;
 
@@ -478,9 +479,9 @@ void CRadar::DrawCoordBlip(int32 BlipIndex, bool8 bDrawSpriteBlip, int nWidgetAl
     UInt32 BlipColour;
     if (p_RadarTrace->nCoordBlipAppearance == COORD_BLIP_APPEARANCE_NORMAL)
         BlipColour = GetRadarTraceColour(p_RadarTrace->nColour, p_RadarTrace->bBright, false);
-    else
-        BlipColour = GetRadarTraceColour(7, p_RadarTrace->bBright,
-                                         p_RadarTrace->nCoordBlipAppearance == COORD_BLIP_APPEARANCE_FRIEND);
+    else  // the original's line table puts this select at its line 931, column 2 (ours: the condition's column)
+        BlipColour =
+            HudColour.GetIntColour(p_RadarTrace->nCoordBlipAppearance == COORD_BLIP_APPEARANCE_FRIEND ? 14 : 0);
 
     if (p_RadarTrace->nBlipDisplayFlag == BLIPDISPLAY_BOTH || p_RadarTrace->nBlipDisplayFlag == BLIPDISPLAY_MARKERONLY)
     {
@@ -1234,6 +1235,9 @@ void CRadar::TransformRealWorldToTexCoordSpace(CVector2D &texCoord, const CVecto
 
 void CRadar::CalculateCachedSinCos()
 {
+    CVector OriginalFrontVect;
+    float OriginalHeadingAngle = 0.0f;
+
     if (gMobileMenu.DisplayingMap)
     {
         gTransformSin = 0.0f;
@@ -1241,28 +1245,27 @@ void CRadar::CalculateCachedSinCos()
     }
     else if (TheCamera.GetLookDirection() != 3)
     {
-        CVector vecTemp;
-        CEntity *pTarget = TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity;
         if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 16)
         {
-            vecTemp = pTarget->GetMatrix().GetForward();
-            vecTemp.Normalise();
+            OriginalFrontVect = TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity->GetMatrix().GetForward();
+            OriginalFrontVect.Normalise();
         }
         else
         {
-            vecTemp = pTarget->GetPosition() - TheCamera.Cams[TheCamera.ActiveCam].SourceBeforeLookBehind;
+            OriginalFrontVect = TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity->GetPosition() -
+                                TheCamera.Cams[TheCamera.ActiveCam].SourceBeforeLookBehind;
         }
 
         if (TheCamera.GetLookDirection() == 0)
         {
-            vecTemp = TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity->GetMatrix().GetForward();
-            vecTemp.Normalise();
+            OriginalFrontVect = TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity->GetMatrix().GetForward();
+            OriginalFrontVect.Normalise();
         }
 
-        float fHeading = CMaths::ATan2(-vecTemp.x, vecTemp.y);
-        gTransformSin = CMaths::Sin(fHeading);
-        gTransformCos = CMaths::Cos(fHeading);
-        gTransformHeading = fHeading;
+        OriginalHeadingAngle = CMaths::ATan2(-OriginalFrontVect.x, OriginalFrontVect.y);
+        gTransformSin = CMaths::Sin(OriginalHeadingAngle);
+        gTransformCos = CMaths::Cos(OriginalHeadingAngle);
+        gTransformHeading = OriginalHeadingAngle;
     }
     else
     {
@@ -1681,9 +1684,26 @@ UInt32 CRadar::GetRadarTraceColour(UInt32 nColourIndex, bool8 bBrightness, bool8
     }
 }
 
+// The original compiles to a bare return: only the three locals and an inlined CPool<CVehicle>::GetAt (line 2936) are
+// left in its DWARF, so whatever used the entities is gone (unconfirmed: the switch's form and the other lookups)
 void CRadar::SetRadarMarkerState(int32 ActualIndex, Bool8 NewState)
 {
-    // the original's body compiled to nothing (its only line is an inlined pool lookup)
+    CVehicle *pVehicle;
+    CPed *pPed;
+    CObject *pObj;
+
+    switch (ms_RadarTrace[ActualIndex].BlipType)
+    {
+    case BLIPTYPE_CAR:
+        pVehicle = CPools::GetVehiclePool().GetAt(ms_RadarTrace[ActualIndex].PoolIndex);
+        break;
+    case BLIPTYPE_CHAR:
+        pPed = CPools::GetPedPool().GetAt(ms_RadarTrace[ActualIndex].PoolIndex);
+        break;
+    case BLIPTYPE_OBJECT:
+        pObj = CPools::GetObjectPool().GetAt(ms_RadarTrace[ActualIndex].PoolIndex);
+        break;
+    }
 }
 
 void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos, float fYPos, float angle, float fScalingFactor,
