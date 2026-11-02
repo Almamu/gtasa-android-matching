@@ -996,10 +996,9 @@ bool CCreepingFire::TryToStartFireAtCoors(CVector NewFireCoors, Int8 NewNumGener
         {
             m_aFireStatus[X][Y] = 6;
 
-            NewFireCoors.z = TestColPoint.GetPosition().z;
+            TestCoors.z = TestColPoint.GetPosition().z;
 
-            CFire *pFire =
-                gFireManager.StartFire(NewFireCoors, 0.8f, false, NULL, 20000, NewNumGenerationsAllowed, false);
+            CFire *pFire = gFireManager.StartFire(TestCoors, 0.8f, false, NULL, 20000, NewNumGenerationsAllowed, false);
             if (pFire)
             {
                 pFire->m_bFirstGeneration = false;
