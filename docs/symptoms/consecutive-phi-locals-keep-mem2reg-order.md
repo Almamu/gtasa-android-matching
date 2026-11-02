@@ -11,6 +11,8 @@ replaces each quick-path (or dead) alloca by the list's last entry, and the list
 locals, so phi-path locals pulled in from the end are processed in declaration order and each later one's phis go
 in front. Only the walk reaching both in place reverses them, which needs almost every quick-path local declared
 after them gone. Look for a later origin of the phis instead: a later SROA batch (escaping until the inliner gives
-the order but changes the early passes), or a pass that rebuilds the block's phis. `CEntity::ProcessLightsForEntity`
-(Coronas.cpp, #69): ApplyOffVersion (2327) and UpdateCoors (2328) in the `if (ApplyLight)` merge block; swapping
-them gives 0.944 by mnemonic, and no source has been found.
+the order but changes the early passes), or a pass that rebuilds the block's phis. But first check that the swap
+really is the original's: compare the registers the phis get, not just the ratio. In `CEntity::ProcessLightsForEntity`
+(Coronas.cpp, #69), swapping ApplyOffVersion's (2327) and UpdateCoors's (2328) phis gave the original's loop layout
+(0.944 by mnemonic) but scrambled the bools' registers, which the draft's order already had right. The function
+matched with the draft's phi order (`and-operand-order-keeps-an-address-in-a-low-register.md`).
