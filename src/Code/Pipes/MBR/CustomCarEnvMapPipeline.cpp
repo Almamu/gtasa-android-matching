@@ -227,21 +227,19 @@ static RwBool _rpMatFXSyncEnvMap1Data(RpAtomic *pAtomic, CustomEnvMapPipeMateria
     const float DEPTH_OF_SECTOR = pEnvMatData->GetfEnvTransSclY() * 50.0f;
 
     RpClump *currentClump = RpAtomicGetClump(pAtomic);
-    const RwMatrix *atomicLtm;
+    RwMatrix *atomicLtm;
 
     if (currentClump)
         atomicLtm = RwFrameGetLTM(RpClumpGetFrame(currentClump));
     else
         atomicLtm = RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
 
-    RwV2d MapPos;
-    MapPos.x = atomicLtm->pos.x;
-    MapPos.y = atomicLtm->pos.y;
-    MapPos.x = (MapPos.x - WIDTH_OF_SECTOR * (int)(MapPos.x / WIDTH_OF_SECTOR)) / WIDTH_OF_SECTOR;
-    MapPos.y = (MapPos.y - DEPTH_OF_SECTOR * (int)(MapPos.y / DEPTH_OF_SECTOR)) / DEPTH_OF_SECTOR;
+    const RwV3d MapPos = atomicLtm->pos;
+    float CoordU = (MapPos.x - WIDTH_OF_SECTOR * (int)(MapPos.x / WIDTH_OF_SECTOR)) / WIDTH_OF_SECTOR;
+    float CoordV = (MapPos.y - DEPTH_OF_SECTOR * (int)(MapPos.y / DEPTH_OF_SECTOR)) / DEPTH_OF_SECTOR;
 
-    outVec->x = -MapPos.x;
-    outVec->y = -MapPos.y;
+    outVec->x = -CoordU;
+    outVec->y = -CoordV;
 
     return TRUE;
 }
