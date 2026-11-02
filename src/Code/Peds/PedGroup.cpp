@@ -246,7 +246,9 @@ bool CPedGroupMembership::IsFollower(const CPed *pFollower) const
     if (pFollower == NULL)
         return false;
 
-    for (int i = 0; i < 7; i++)
+    bool b;
+    int i;
+    for (i = 0; i < 7; i++)
     {
         if (m_pMembers[i] == pFollower)
             return true;
