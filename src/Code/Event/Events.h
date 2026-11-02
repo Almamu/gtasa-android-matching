@@ -978,7 +978,7 @@ public:
     }  // vtable 17
     virtual bool AffectsPed(CPed *pPed) const;  // vtable 6
     virtual bool CanBeInterruptedBySameEvent() const { return true; }  // vtable 16
-    int GetTimeSpotted() const;
+    int GetTimeSpotted() const { return m_iTimeSpotted; }
     const CVector &GetTargetPosAtSpotTime() const { return m_vTargetPosAtSpotTime; }
 };
 

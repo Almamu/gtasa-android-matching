@@ -238,11 +238,8 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
     const float SCALE_X = 1.0f;
     const float SCALE_Y = 1.0f;
     const float SCALE_Z = 1.0f;
-    CVector vtab[4];
-    vtab[0] = CVector(0.0f, 0.0f, 0.0f);
-    vtab[1] = CVector(1.0f, 0.0f, 0.0f);
-    vtab[2] = CVector(1.0f, 1.0f, 0.0f);
-    vtab[3] = CVector(0.0f, 1.0f, 0.0f);
+    CVector vtab[4] = {CVector(0.0f, 0.0f, 0.0f), CVector(1.0f, 0.0f, 0.0f), CVector(1.0f, 1.0f, 0.0f),
+                       CVector(0.0f, 1.0f, 0.0f)};
 
     const float LineHeight = fRsHeight / nNumLines;
     const RwV3d scale = {fRsWidth * SCALE_X, LineHeight * 0.95f * SCALE_Y, SCALE_Z};
@@ -273,8 +270,8 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
         currVerts[3].x *= scale.x;
         currVerts[3].y *= scale.y;
 
-        RwV3d trans;
-        float TRANS_Y = 0.0f;
+        RwV3d trans = {fRsWidth * -0.5f, 0.0f, 0.0f};
+        const float TRANS_Y = -0.5f;
 
         switch (nNumLines)
         {
@@ -282,16 +279,16 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
             switch (i)
             {
             case 0:
-                TRANS_Y = LineHeight * 1.0f;
+                trans.y = LineHeight * 1.0f;
                 break;
             case 1:
-                TRANS_Y = LineHeight * 0.0f;
+                trans.y = LineHeight * 0.0f;
                 break;
             case 2:
-                TRANS_Y = LineHeight * -1.0f;
+                trans.y = LineHeight * -1.0f;
                 break;
             case 3:
-                TRANS_Y = LineHeight * -2.0f;
+                trans.y = LineHeight * -2.0f;
                 break;
             }
             break;
@@ -301,7 +298,7 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
             case 0:
             case 1:
             case 2:
-                TRANS_Y = LineHeight * TransY3[i];
+                trans.y = LineHeight * TransY3[i];
                 break;
             }
             break;
@@ -309,21 +306,17 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
             switch (i)
             {
             case 0:
-                TRANS_Y = LineHeight * 0.0f;
+                trans.y = LineHeight * 0.0f;
                 break;
             case 1:
-                TRANS_Y = LineHeight * -1.0f;
+                trans.y = LineHeight * -1.0f;
                 break;
             }
             break;
         case 1:
-            TRANS_Y = LineHeight * -0.5f;
+            trans.y = LineHeight * TRANS_Y;
             break;
         }
-
-        trans.x = fRsWidth * -0.5f;
-        trans.y = TRANS_Y;
-        trans.z = 0.0f;
 
         RwV3dAdd(&currVerts[0], &trans, &currVerts[0]);
         RwV3dAdd(&currVerts[1], &trans, &currVerts[1]);
@@ -351,13 +344,22 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
     {
         RwRGBA *currCol = &prelitColors[i * 4];
 
-        for (int32 k = 0; k < 4; k++)
-        {
-            currCol[k].red = 255;
-            currCol[k].green = 255;
-            currCol[k].blue = 255;
-            currCol[k].alpha = 255;
-        }
+        currCol[0].red = 255;
+        currCol[0].green = 255;
+        currCol[0].blue = 255;
+        currCol[0].alpha = 255;
+        currCol[1].red = 255;
+        currCol[1].green = 255;
+        currCol[1].blue = 255;
+        currCol[1].alpha = 255;
+        currCol[2].red = 255;
+        currCol[2].green = 255;
+        currCol[2].blue = 255;
+        currCol[2].alpha = 255;
+        currCol[3].red = 255;
+        currCol[3].green = 255;
+        currCol[3].blue = 255;
+        currCol[3].alpha = 255;
     }
 
     RpTriangle *tlist = RpGeometryGetTriangles(pGeometry);
