@@ -3064,18 +3064,19 @@ CTask *CTaskSimpleIKChain::Clone() const
 {
     // FAKEMATCH: the ignored idString is a guessed literal (cleanup #1021): the original module created one more
     // uniquely named global (a string literal, as in OSWrapperInt.cpp) before ms_entries's array destructor, which is
-    // __cxx_global_array_dtor.16 in the original and .15 without it. Where that literal was isn't known.
-    CTaskSimpleIKChain *pClone =
+    // __cxx_global_array_dtor.16 in the original and .15 without it. Where that literal was isn't known: an unused
+    // parameter of an inlined callee gets no DIE whether it is passed NULL or a literal, so the DWARF can't place it.
+    CTaskSimpleIKChain *pTask =
         new CTaskSimpleIKChain("Clone", m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity, m_offsetBoneTag,
                                m_offsetPos, m_speed, m_time, m_blendTime);
     if (m_pIKChain)
     {
-        pClone->m_blend = m_blend;
-        pClone->m_endTime = m_endTime;
-        pClone->m_targetBlend = m_targetBlend;
-        pClone->m_targetTime = m_targetTime;
+        pTask->m_blend = m_blend;
+        pTask->m_endTime = m_endTime;
+        pTask->m_targetBlend = m_targetBlend;
+        pTask->m_targetTime = m_targetTime;
     }
-    return pClone;
+    return pTask;
 }
 
 bool CTaskSimpleIKChain::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
@@ -3194,18 +3195,18 @@ CTaskSimpleIKLookAt::~CTaskSimpleIKLookAt()
 
 CTask *CTaskSimpleIKLookAt::Clone() const
 {
-    CTaskSimpleIKLookAt *pClone = new CTaskSimpleIKLookAt(NULL, m_pEntity, m_time, m_offsetBoneTag, m_offsetPos,
-                                                          m_useTorso, m_speed, m_blendTime, m_priority);
+    CTaskSimpleIKLookAt *pTask = new CTaskSimpleIKLookAt(NULL, m_pEntity, m_time, m_offsetBoneTag, m_offsetPos,
+                                                         m_useTorso, m_speed, m_blendTime, m_priority);
     if (m_pIKChain)
     {
-        pClone->m_blend = m_blend;
-        pClone->m_endTime = m_endTime;
-        pClone->m_targetBlend = m_targetBlend;
-        pClone->m_targetTime = m_targetTime;
-        pClone->m_pivotBoneTag = m_pivotBoneTag;
+        pTask->m_blend = m_blend;
+        pTask->m_endTime = m_endTime;
+        pTask->m_targetBlend = m_targetBlend;
+        pTask->m_targetTime = m_targetTime;
+        pTask->m_pivotBoneTag = m_pivotBoneTag;
     }
 
-    return pClone;
+    return pTask;
 }
 
 bool8 CTaskSimpleIKLookAt::CreateIKChain(CPed *pPed)
@@ -3302,16 +3303,16 @@ CTaskSimpleIKPointArm::~CTaskSimpleIKPointArm()
 
 CTask *CTaskSimpleIKPointArm::Clone() const
 {
-    CTaskSimpleIKPointArm *pClone =
+    CTaskSimpleIKPointArm *pTask =
         new CTaskSimpleIKPointArm(NULL, m_armId, m_pEntity, m_offsetBoneTag, m_offsetPos, m_speed, m_blendTime);
     if (m_pIKChain)
     {
-        pClone->m_blend = m_blend;
-        pClone->m_endTime = m_endTime;
-        pClone->m_targetBlend = m_targetBlend;
-        pClone->m_targetTime = m_targetTime;
+        pTask->m_blend = m_blend;
+        pTask->m_endTime = m_endTime;
+        pTask->m_targetBlend = m_targetBlend;
+        pTask->m_targetTime = m_targetTime;
     }
-    return pClone;
+    return pTask;
 }
 
 bool8 CTaskSimpleIKPointArm::CreateIKChain(CPed *pPed)
