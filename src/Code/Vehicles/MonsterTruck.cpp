@@ -316,7 +316,7 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoi
         int32 i;
         CColModel &colModel = GetColModel();
         CCollisionData *pColData = colModel.GetCollisionData();
-        int32 nNoOfCollisions;
+        int32 nNoOfCollisions = 0;
         int32 nNoOfWheelCollisions;
         float aTempWheelRatios[4];
 
@@ -334,11 +334,15 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoi
 
         nNoOfWheelCollisions = 0;
 
-        if (pColData->m_nNoOfDisks)
+        if (pColData->m_nNoOfDisks == 0)
+        {
+            pColData->m_nNoOfDisks = 4;
+        }
+        else
         {
             for (i = 0; i < 4; i++)
             {
-                if ((GetUsesCollision() || nNoOfCollisions == 0) && aTempWheelRatios[i] > m_aWheelSuspensionHeights[i])
+                if (aTempWheelRatios[i] > m_aWheelSuspensionHeights[i] && (GetUsesCollision() || nNoOfCollisions == 0))
                 {
                     nNoOfWheelCollisions++;
 
@@ -367,10 +371,6 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoi
                     }
                 }
             }
-        }
-        else
-        {
-            pColData->m_nNoOfDisks = 4;
         }
 
         if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0)

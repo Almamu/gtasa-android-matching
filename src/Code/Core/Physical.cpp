@@ -1361,13 +1361,9 @@ bool CPhysical::GetHasCollidedWithAnyObject()
     return false;
 }
 
-// NONMATCHING: same size (776 bytes), idiff 0.955: the two ReportCollision calls' argument set-up is scheduled
-// differently (the original divides early in the non-ped branch, late in the ped one; ours the other way round). The
-// line table nests the vehicle test (1935 `if (GetIsTypeVehicle())`, 1938 `if (vecCollisionNormal.z < 0.7f)`);
-// nesting it didn't change the code. The report's division is at column 152 of 1901/1949 (the call at 16), so its
-// arguments are spelt 26 characters shorter than ours, with no inlined getter. Getters for the surface types, moving
-// the fdiv first in the IR, and branch weights on any of the five branches don't move it. The final order is the
-// post-RA scheduler's (the call block is tail-merged before it runs).
+// Each branch ends in its own `return false;`: with a shared one after the if/else, the ped branch's block falls
+// through to the return block when branch folding tail-merges the two ReportCollision calls, so the merged tail is
+// laid out after it and the post-RA scheduler moves the other call's divide (now live-out across a branch) late.
 bool CPhysical::ApplyCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude)
 {
     if (m_nPhysicalFlags.bPedPhysics)
@@ -1386,6 +1382,7 @@ bool CPhysical::ApplyCollision(CEntity *pEntity, CColPoint &colPoint, float &fIm
                                         1.0f, false, false);
             return true;
         }
+        return false;
     }
     else
     {
@@ -1412,9 +1409,8 @@ bool CPhysical::ApplyCollision(CEntity *pEntity, CColPoint &colPoint, float &fIm
                                         false, false);
             return true;
         }
+        return false;
     }
-
-    return false;
 }
 
 bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float &fImpulseMagnitudeA,
@@ -1996,16 +1992,10 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint, float 
     return false;
 }
 
-// NONMATCHING: same size (1664 bytes), idiff 0.959: the greedy allocator gives the 1.0 constant (shared with
-// fSpeedForAudio) S16 and fMass S18, the original the other way round (`-debug-only=regalloc`: the constant's live
-// range is the longer one, so it is allocated first); the ped branch's ReportCollision divides early, as in
-// ApplyCollision(CEntity*). nMaybeDoLessBouncyCollision's =2/=3 debug values are lost at the first SimplifyCFG after
-// inlining: the JumpThreading before it threads `== 2 || == 3`, so the `*= 1.7f`/`*= 1.4f` blocks are the only
-// predecessors of the Abs tests and SinkCommonCodeFromPredecessors sinks the fmul (phi of the constants), emptying
-// the blocks. In the original the constants are loaded at 2764:18/2774:18 (the `*=`), so those blocks kept their fmul
-// to ISel and the shared vmul (0:18) is the machine tail merge. Not found what keeps it (tried `== 3 || == 2`, the
-// `*=` before the assignment, fSpeedForAudio declared earlier); branch weights on any of its 32 branches don't help.
-
+// The (2 or 3) less-bouncy test is two arms (the original's lines 2785-2796): with one `== 2 || == 3` arm, jump
+// threading sends the `*= 1.7f`/`*= 1.4f` blocks to one join and SimplifyCFG sinks their fmul, losing the =2/=3
+// debug values and swapping the 1.0 constant's and fMass's registers. Each branch returns false on its own, as in
+// ApplyCollision(CEntity *, ...).
 bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude, CVector &vecMoveInc,
                                   CVector &vecTurnInc)
 {
@@ -2033,6 +2023,7 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
                                         1.0f, false, false);
             return true;
         }
+        return false;
     }
     else
     {
@@ -2099,9 +2090,14 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
                 fSpeedForAudio = 0.0f;
             }
 
-            if ((nMaybeDoLessBouncyCollision == 2 || nMaybeDoLessBouncyCollision == 3) &&
-                CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit &&
-                CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
+            if (nMaybeDoLessBouncyCollision == 2 && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
+                CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
+            {
+                fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
+                fSpeedForAudio = 0.0f;
+            }
+            else if (nMaybeDoLessBouncyCollision == 3 && CMaths::Abs(m_vecMoveSpeed.x) < fSpeedLimit &&
+                     CMaths::Abs(m_vecMoveSpeed.y) < fSpeedLimit && CMaths::Abs(m_vecMoveSpeed.z) < 2.0f * fSpeedLimit)
             {
                 fImpulseMagnitude = -0.95f * fSpeedAlongNormal * fMass;
                 fSpeedForAudio = 0.0f;
@@ -2155,9 +2151,8 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint, float &
                                         fSpeedForAudio, false, false);
             return true;
         }
+        return false;
     }
-
-    return false;
 }
 
 bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float &fImpulseMagnitude)
