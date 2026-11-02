@@ -1,6 +1,6 @@
-// TaskAttack.cpp (chunk #165): builds from src/; two same-size functions are taken from the original
-// (config/nonmatching.csv): CTaskSimpleFight::ProcessPed (register rotation) and CTaskSimpleGangDriveBy::ProcessPed
-// (an AimGun block-placement tie), each with a NONMATCHING comment saying what was tried.
+// TaskAttack.cpp (chunk #165): builds from src/; one same-size function is taken from the original
+// (config/nonmatching.csv): CTaskSimpleFight::ProcessPed (register rotation), with a NONMATCHING comment saying what
+// was tried.
 // - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
 //   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
@@ -160,7 +160,8 @@ bool CTaskSimpleFight::MakeAbortable(CPed *pPed, const int iPriority, const CEve
 // m_nComboSet's live range (624) is queued after the block path's m_pAnim (1088), flags and m_nNextCommand ranges,
 // which take r0-r2; the original must give it a longer range (or them shorter ones) so it gets r0 first. The
 // m_pAnim == NULL arm comes first (its calls are on lines 329-345, FightStrike's on 439: that sets the unit's function
-// order), which doesn't change the allocation.
+// order), which doesn't change the allocation. Neither do the two loads' order (swapped in the IR), `< UNARMED_1` for
+// `<= MCOMBO_END` or SHUFFLE_SIDE_END_TIME's type (`static float`, as in the DWARF).
 bool CTaskSimpleFight::ProcessPed(CPed *pPed)
 {
     if (m_bIsFinished)
@@ -235,7 +236,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
 
         if (m_nComboSet <= MCOMBO_END)
         {
-            static const float SHUFFLE_SIDE_END_TIME = 0.4f;
+            static float SHUFFLE_SIDE_END_TIME = 0.4f;
             if ((m_nLastCommand == MCOMMAND_SHUFFLE_LEFT || m_nLastCommand == MCOMMAND_SHUFFLE_RIGHT) &&
                 m_pAnim->GetCurrentTime() / m_pAnim->GetTotalTime() > SHUFFLE_SIDE_END_TIME &&
                 m_pAnim->GetBlendDelta() > -4.0f)
@@ -5423,12 +5424,6 @@ bool CTaskSimpleGangDriveBy::MakeAbortable(CPed *pPed, const int iPriority, cons
 
 // GetHealth() is the field (no inlined call in the DWARF), nGroup isn't a local and nDoor starts at 0 (its location
 // list), with no byte change.
-// NONMATCHING (config/nonmatching.csv): same size; the AimGun call is laid out after the flag test instead of after
-// the blend test: an exact tie in MachineBlockPlacement's CFG-conflict test (freq(P3->AimGun) * 0.8 >=
-// freq(P1->AimGun) * 0.2, 0.1 both). In integers
-// (-debug-only=block-freq: the rarest block, case 1's `m_nAttackTimer = 2 * ...`, is 6.212e-5 = 8) the edges are 557
-// and 139, 111 both; the original's layout needs the flag-test block's 278.6 to fall in [277.5, 278) or [282.5, 284)
-// (the rarest block 0.2-0.4% more or 1.4-1.9% less frequent). Term-order swaps and switch shapes don't move it
 bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
 {
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
@@ -5601,14 +5596,18 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         case 7:
             m_nNextCommand = 7;
             break;
-        // Three copies of the same body (case 0, cases 2-5, default), as in the original (#728): their shared block
-        // has line 0 (tail-merged copies); case 0's copy is its own (lines 8100-8103, case 1's test at 8105); with
-        // one copy for cases 2-5 and default (a default alone, or the labels stacked on it) the function is 1704
-        // bytes, with case 0 stacked on cases 2-5 1720; three copies give the original's 1708
+        // Three copies of the same body (case 0, the fire/reload cases, default), as in the original (#728): their
+        // shared block has line 0 (tail-merged copies); case 0's copy is its own (lines 8100-8103, case 1's test at
+        // 8105); with one copy for cases 2-5 and default (a default alone, or the labels stacked on it) the function
+        // is 1704 bytes, with case 0 stacked on cases 2-5 1720; three copies give the original's 1708.
+        // Value 5 (eGunCommand's GCOMMAND_PISTOLWHIP) has no label and goes to default: the switch has 8 successors,
+        // so case 1 gets 1/8, which scales the integer block frequencies (the rarest block is case 1's timer
+        // store) so that the AimGun call is laid out after the blend test. With all of 2-5 labelled (9 successors)
+        // the two edges into AimGun tie and it follows the flag test; 6 successors (one of 2-5 labelled) also
+        // works, 7 doesn't. Which value is unlabelled isn't in the binary
         case 2:
         case 3:
         case 4:
-        case 5:
             if (m_bInWeaponRange)
                 m_nNextCommand = 1;
             break;
