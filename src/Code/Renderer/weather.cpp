@@ -350,6 +350,8 @@ void CWeather::Update()
 
         if (hCurrent >= hStart && hCurrent < hEnd)
             bFadeIn = true;
+        else if (hCurrent >= hEnd)
+            bFadeOut = true;
 
         if (CGame::currArea != AREA_MAIN_MAP || FindPlayerPed(-1)->GetAreaCode() != AREA_MAIN_MAP ||
             CCullZones::CamNoRain() || CCullZones::PlayerNoRain())
@@ -368,15 +370,13 @@ void CWeather::Update()
                 fHeatHaze = 1.0f;
 
             HeatHazeFXControl = fHeatHaze;
-            // FAKEMATCH: an `llvm.assume` that leaves no code, only there so that this arm's tail differs from the
-            // fade-out's and SimplifyCFG's SinkThenElseCodeToEnd doesn't merge their `HeatHazeFXControl = fHeatHaze`
-            // stores (the original keeps one per arm). Nothing in the DWARF or the line table supports it (cleanup
-            // issue #1087); true here, as bFadeIn implies hCurrent < hEnd. SimplifyCFG's SinkThenElseCodeToEnd gives
-            // up when the join has two conditional predecessors (or a terminator that isn't a branch or switch), so
-            // the original's join probably had a second conditional edge that no SimplifyCFG run folded.
-            __builtin_assume(hCurrent < hEnd);
         }
-        else if (hCurrent >= hEnd || bFadeOut)
+
+        // A separate `if` at two tabs (648:7, the condition's start: one term), not an `else`: on the fade-in path,
+        // bFadeOut is false and jump threading skips the test; inside buildings it's true and the building block goes
+        // straight to the fade-out arm, so only the hCurrent >= hEnd compare (624's, re-emitted) is left at 648.
+        // (`if (hCurrent >= hEnd) bFadeOut = true;` without the `else` gives the same code and DWARF.)
+        if (bFadeOut)
         {
             if (bMinuteUpdate)
                 fHeatHaze -= fFadeSpeed;

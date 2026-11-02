@@ -2417,11 +2417,13 @@ public:
     };
 };
 
-// FAKEMATCH (#807): the original's constructor has a code-less if/else around everything after English (lines
-// 3299-3301 leave no code, and French..Russian are a tab deeper than English) whose dead arm references Japenese
-// first (the original emits it right after English). The condition is invented: it must survive the front end (a
-// literal or const false is folded there and emits nothing) and leave nothing in the DWARF (a file-scope flag would
-// keep a variable entry, a local a const_value, a member a declaration), which an inline free function satisfies.
+// The original's constructor has a code-less if/else around everything after English (lines 3299-3301 leave no code,
+// and French..Russian are a tab deeper than English) whose dead arm references Japenese first (the original emits it
+// right after English). The condition's name is a placeholder, undecidable from the binary (#807): it must survive
+// the front end (a literal or const false is folded there and emits nothing) and leave nothing in the DWARF (a
+// file-scope flag would keep a variable entry, a local a const_value, a new member a declaration). Any inline free
+// function that folds to false satisfies that and leaves no DIE at all, and the original's CU has no language or
+// region getter (no CLocalisation anywhere in the binary), so nothing names the real one.
 inline bool IsJapaneseBuild()
 {
     return false;
