@@ -60,12 +60,13 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
 - **libjpeg configuration:** see [libjpeg 6b configuration](#libjpeg-6b-configuration) below. The `.C` files were
   compiled as C++, so their symbols are C++-mangled.
 - **mpg123 configuration:** see [mpg123 1.13.3 configuration](#mpg123-1133-configuration) below.
+- **OpenAL Soft is built from source** since 2026-11-02, see [OpenAL Soft](#openal-soft) below.
 - **Headers game code includes:** mpg123's real header since 2026-11-02: `src/Code/Audio/AEMP3Decoder.h` includes
   `thirdparty/mpg123-1.13.3/Mobile/mpg123.h` by a relative path (so the header check finds it too). OpenAL's is still a
   hand-written, partial copy at its original path, `src/OSWrapper/OAL/Soft/AL/al.h` (types and enums from the DWARF,
-  constants and prototypes from OpenAL 1.1); replace it with the real header once the library builds from
-  `thirdparty/`, in a pull request of its own after the one that vendors it: CI compiles a pull request's `src/`
-  against `main`'s `thirdparty/`.
+  constants and prototypes from OpenAL 1.1); now that the library builds from `thirdparty/`, the game's OpenAL users
+  can include `thirdparty/openal-soft-1.15.1/include/AL/` the same way, in a pull request of its own after the one
+  that vendored it (CI compiles a pull request's `src/` against `main`'s `thirdparty/`), and the copy goes.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
   are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
   since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `thirdparty/jpeg-6b`
@@ -276,6 +277,48 @@ The game's changes (diffs in `thirdparty/patches/mpg123-1.13.3/`, except `layer3
   fewer before `align_the_pointer`; every line after is shifted by as much. What the lines were is unknown (the
   DWARF has nothing there); ours are comments, and a blank line removed from `frame.c`, which keep the line numbers.
 
+## OpenAL Soft
+
+Upstream 1.15.1 with Apportable's Android AudioTrack backend and the game's changes, built as the original's unity
+build, plus War Drum's `alConfigMob.c`, decompiled. All 424 functions of `Code/Android/OpenALSoftInt.c` match and
+`make` links the unit from source (`config/thirdparty.csv`); provenance and the list of changes are in
+`thirdparty/openal-soft-1.15.1/VENDOR.md`, the diffs in `thirdparty/patches/openal-soft-1.15.1/`.
+
+- **The wrapper** (`thirdparty/openal-soft-1.15.1/OpenALSoftInt.c`, ours, reconstructed): the original included the
+  sources from a flattened copy, `C:/Projects/OSWrapper/OAL/Soft/` (the CU's file table: the sources there, the
+  `OpenAL32/Include` headers in `Include/`, `include/AL` in `AL/`), with `C:/Projects/OSWrapper` on the include path
+  (`#include "OAL/Soft/ALc.c"`; clang.exe joins the two with a backslash). The include order is the order of the
+  functions in `.text`: clang creates a function where it is first defined or referenced, so the first function of a
+  file that nothing referenced earlier places the file (`ReverbDestroy` after `alcModulator.c`'s functions puts
+  `alcReverb.c` there, `FreeHrtfs` after `alConfigMob.c`'s puts `hrtf.c` after it). `mixer.c`'s place is a guess
+  (nothing places it). The wrapper includes `mixer_inc.c` itself once more after `mixer_c.c`, without `SUFFIX`,
+  which gives the original's `MixDirect_Hrtf_SUFFIX` (the file table has `mixer_inc.c` twice).
+- **`__FILE__`:** three files' asserts survive (`alAuxEffectSlot.c`, `mixer_c.c`, `helpers.c`'s critical section
+  helpers, inlined everywhere): `C:/Projects/OSWrapper\OAL/Soft/helpers.c`. The wrapper redefines `__FILE__` before
+  each include, and their `__LINE__`s are upstream's (`alAuxEffectSlot.c` has one line less above its assert).
+- **Configuration** (our `config.h`, with `-DANDROID` and `AL_ALEXT_PROTOTYPES`): default visibility (every function
+  is in `.dynsym`); no `lrintf` (`fastf2i` is a plain conversion: `EchoDeviceUpdate`), no `dlfcn.h` (no
+  `LoadLib`/`GetSymbol`), no SSE or Neon mixers, no `posix_memalign` (`al_malloc` aligns by hand); `fesetround`,
+  `pthread_setschedparam`, GCC's constructor/destructor and format attributes; the OpenSL and AudioTrack backends.
+- **Flags:** the game's `-ffinite-math-only` (268 functions match without it, 301 with it before the game's changes)
+  and `-fno-math-errno` (321 of 424 with `-fmath-errno`): so OpenAL Soft, which calls libm (`powf`, `asinf`,
+  `atan2f`, ...), was built with the game's flags, not the libraries' (`tools/cc.sh --lib` plus `-ffinite-math-only`
+  in its row).
+- **The game's changes** (each from the original's code; the DWARF's line numbers show where): the backend ported
+  to 1.15.1, HRTF switchable at run time (`alcDeviceEnableHrtfMOB`, `AudioSetHRTF`, a device field
+  `ex.HrtfEnabled` the mixers follow), OpenSL pausing (`PauseOpenSLES`), `alcGetDeviceReferenceCount`, the
+  configuration read through `alConfigMob.c` instead of alsoftrc files, `al_print` to logcat, two renames for the
+  unity build. Listed in `VENDOR.md`. Our patches put the code where it belongs but don't reproduce War Drum's line
+  numbers (the graft takes the debug info from the piece, so they don't affect the build).
+- **`alConfigMob.c`** (`src/OSWrapper/OAL/Soft/alConfigMob.c`, `Include/alConfigMob.h`; 13 functions, 708 bytes):
+  the game passes its settings as a key/value list (`alSetConfigMOB`); `MOB_ConfigGetEnumByName` maps alsoftrc's
+  block and key names to the keys. Decompiled from the binary, all 13 match; the wrapper includes it from `src/`
+  (`-Isrc/OSWrapper`, `#include "OAL/Soft/alConfigMob.c"` as the original), and `tools/report.py` counts it
+  (Platform, `OpenAL/alConfigMob.c`) because the unit is mapped in `config/thirdparty.csv`.
+- **Commons:** `RTPrioLevel` and `DisabledEffects` are tentative definitions here as in the original, whose link
+  resolved them to `libOpenAL32.so`'s (`tools/split.py`'s `PATCHED_LIBS`, `LATE_COMMONS`); the relink does the same
+  with our object.
+
 ## Verifying a library
 
 For the libraries done so far, this is scripted: `tools/verify-thirdparty.sh` builds the copies committed in
@@ -291,7 +334,7 @@ Status:
 
 | Library | Version confirmed | Source obtained | Matches |
 |---|---|---|---|
-| OpenAL Soft 1.15.1 + Apportable backend | ✅ | ⬜ | ⬜ |
+| OpenAL Soft 1.15.1 + Apportable backend | ✅ | ✅ | ✅ 424/424 (with `alConfigMob.c`), with the configuration and the game's changes ([OpenAL Soft](#openal-soft)); **linked from source** by `make` |
 | libpng 1.6.34 | ✅ | ✅ | ✅ 438/438, unmodified upstream with the [configuration](#libpng-1634-configuration) above; **linked from source** by `make` |
 | zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream; **linked from source** by `make` |
 | mpg123 1.13.3 | ✅ (`layer3.c` from 1.25.3) | ✅ | ✅ 272/272, with the configuration and the game's changes below; **linked from source** by `make` |
@@ -301,7 +344,8 @@ Status:
 ### Linked from source
 
 Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib, libjpeg,
-libpng and mpg123 since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
+libpng, mpg123 and OpenAL Soft since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original
+tree to the vendored files, and
 `tools/configure.py` compiles them with `tools/cc.sh --lib` and grafts them like decompiled units
 ([source-layout.md](source-layout.md#the-build)). A row is either a directory (`source` and `path` ending in `/`;
 the unit's file name is looked up under `thirdparty/<path>`, ignoring case: libjpeg's `JCAPISTD.C` is `jcapistd.c`)
@@ -318,7 +362,10 @@ maps its 15 units; RenderWare's `RWMBR/SDK/tool/png/rtpng.cpp` next to them is c
 mpg123's row is a file row,
 `Code/Android/MPG123.c,mpg123-1.13.3/MPG123.c,-Ithirdparty/mpg123-1.13.3/Mobile -ffinite-math-only`: the unity file
 is ours, its configuration directory goes on the include path, and the library needs the game's
-`-ffinite-math-only`, which `--lib` leaves out.
+`-ffinite-math-only`, which `--lib` leaves out. OpenAL Soft's row maps the unity
+build's wrapper (`Code/Android/OpenALSoftInt.c,openal-soft-1.15.1/OpenALSoftInt.c,...`) with its include directories,
+`-DANDROID` and `-ffinite-math-only`; the wrapper includes the decompiled `alConfigMob.c` from `src/`, the one part
+of a mapped unit `tools/report.py` counts (it treats a mapped unit as built from source).
 In CI they compile in `make compile`'s sandboxed step with the decompiled units, from `main`'s `thirdparty/` and
 `config/thirdparty.csv` (a pull request's copies aren't taken).
 
@@ -337,6 +384,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
 | `thirdparty/jpeg-6b/` | the 47 library sources the original has (10 compile to nothing), their headers, `README` | `jpegsrc.v6b.tar.gz` from ijg.org | our `jconfig.h`; `jmorecfg.h`; the game's `jerror.c` and `jmemnobs.c` ([configuration](#libjpeg-6b-configuration)) |
 | `thirdparty/libpng-1.6.34/` | the 15 sources the original has, their headers, `pnglibconf.h` (upstream's `scripts/pnglibconf.h.prebuilt`), `LICENSE` | `libpng-1.6.34.tar.gz` from download.sourceforge.net | none ([configuration](#libpng-1634-configuration)) |
 | `thirdparty/mpg123-1.13.3/` | the 24 sources the unity build includes (`src/libmpg123/`), the headers they include, `COPYING`, `AUTHORS` | `mpg123-1.13.3.tar.bz2`, `layer3.c` from `mpg123-1.25.3.tar.bz2` (sourceforge) | our `MPG123.c` (the unity file), `Mobile/config.h` and `Mobile/mpg123.h` (`Mobile/mpg123.h.in` is upstream's); 1.25.3's `layer3.c`; line shifts in five files ([configuration](#mpg123-1133-configuration)) |
+| `thirdparty/openal-soft-1.15.1/` | the sources and headers the unity build includes (upstream's layout), Apportable's `android.c`, `audiotrack.c` (in `Alc/backends/`) and `apportable_openal_funcs.h`, `README`, `COPYING` | `openal-soft-1.15.1.tar.bz2` from openal-soft.org; apportable/openal-soft at `9658f0d` | our `config.h` and unity build wrapper `OpenALSoftInt.c`; the game's ([OpenAL Soft](#openal-soft)) |
 | `thirdparty/nvidia-tegra/` | the 17 samples pack files the OS wrapper's unity build includes | amitahire/Tegra_NDK_HeightMap at `726c780` | the game's ([NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
 | `thirdparty/ndk-r15c-windows/` | `llvm/bin/clang.exe`, `libwinpthread-1.dll`, `llvm/lib64/clang/5.0.300080/include/` (the original's compiler, [toolchain.md](toolchain.md#the-windows-host)) and `libgcc.a` (the relink's, [source-layout.md](source-layout.md#the-relink)), ~67 MB | `android-ndk-r15c-windows-x86_64.zip` (dl.google.com) | none |
 
@@ -345,16 +393,18 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   and its `VENDOR.md`.
 - **Our changes are applied in place;** `thirdparty/patches/` keeps them as diffs against upstream
   (`jpeg-6b/jmorecfg.h.patch`, `jpeg-6b/jerror.c.patch`, `jpeg-6b/jmemnobs.c.patch`,
-  `mpg123-1.13.3/<file>.patch` for five files, `nvidia-tegra/oswrapper.patch`), the record of what differs. Change a vendored file
+  `mpg123-1.13.3/<file>.patch` for five files, `nvidia-tegra/oswrapper.patch`, `openal-soft-1.15.1/*.patch`, one per
+  file), the record of what differs. Change a vendored file
   and its patch together.
 - **Left out:** whatever the build doesn't use: build scripts and makefiles (none of upstream's build scripts are
   run), example programs, applications, test data and most documentation; the library sources the original doesn't
   have (libjpeg's other memory managers); the rest of the samples
   pack; the rest of the NDK. Each `VENDOR.md` lists them.
-- **Licences:** mpg123 is under the GNU LGPL 2.1 (`thirdparty/mpg123-1.13.3/COPYING`), which allows redistributing
-  the source with its notices. zlib's licence (`thirdparty/zlib-1.1.3/README`, `zlib.h`), the IJG licence
-  (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") and libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow
-  redistribution with their notices, which are kept. The NDK
+- **Licences:** mpg123 is under the GNU LGPL 2.1 (`thirdparty/mpg123-1.13.3/COPYING`) and OpenAL Soft under the GNU
+  LGPL (version 2 or later; `thirdparty/openal-soft-1.15.1/COPYING`), which allow redistributing their source,
+  changed or not, with its notices; Apportable's backend files are from the same LGPL project. zlib's licence
+  (`thirdparty/zlib-1.1.3/README`, `zlib.h`), the IJG licence (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") and
+  libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow redistribution with their notices, which are kept. The NDK
   binaries are under the NDK's licences: LLVM/Clang's University of Illinois/NCSA licence, the GPL with the GCC
   Runtime Library Exception for `libgcc.a`, MinGW-w64 winpthreads' MIT-style licence for `libwinpthread-1.dll`, and
   the Android SDK terms the NDK zip comes under. **The NVIDIA helpers' licence is unconfirmed:** their headers say
@@ -363,7 +413,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   without the pack's licence agreement. Check it (the pack's EULA) before the repository is published.
 - **Updating or checking them:** `tools/vendor-thirdparty.sh` (maintenance only; the build never runs it) downloads
   the upstream files into `build/vendor/` (checking every sha256), applies `thirdparty/patches/` (and copies our
-  `jconfig.h`), takes the files the build uses and diffs the result with `thirdparty/`; the NDK binaries are checked
+  `jconfig.h` and OpenAL Soft's `config.h` and `OpenALSoftInt.c`), takes the files the build uses and diffs the result with `thirdparty/`; the NDK binaries are checked
   against their sha256s, and downloaded again only with `--ndk` (~62 MB of range reads, `tools/zipmember.py`).
   `--update` writes the result over `thirdparty/` instead (keeping the `VENDOR.md` files): to move to another
   version, change the URL, sha256 or file list there, run it with `--update`, update the `VENDOR.md` and check with
