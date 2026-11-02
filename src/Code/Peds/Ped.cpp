@@ -1186,7 +1186,7 @@ void CPed::CalculateNewVelocity()
     {
         float fBestHeading, fHeadingDiff;
         float fMaxHeadingChange;
-        bool bReverseDir;
+        bool bReverseDir = false;  // unused
 
         fMaxHeadingChange = DEGTORAD(m_fHeadingChangeRate) * CTimer::GetTimeStep();
 
@@ -1315,8 +1315,8 @@ void CPed::CalculateNewVelocity()
 
 float CPed::WorkOutHeadingForMovingFirstPerson(float CurrentHeading)
 {
-    bool WalkingForwards;
-    bool WalkingBackWards;
+    bool WalkingForwards = false;  // unused
+    bool WalkingBackWards = false;  // unused
 
     if (IsPlayer() && GetPlayerData())
     {
@@ -2925,7 +2925,8 @@ void CPed::RemoveWeaponWhenEnteringVehicle(int32 nVehicleType)
     if (m_eStoredWeapon != WEAPONTYPE_UNIDENTIFIED)
         return;
 
-    int32 nDoDrivebySlot = -1;
+    // The DWARF's first value is 55 (WEAPONTYPE_UNIDENTIFIED), not -1
+    int32 nDoDrivebySlot = WEAPONTYPE_UNIDENTIFIED;
 
     if (IsPlayer())
     {
@@ -2950,7 +2951,7 @@ void CPed::RemoveWeaponWhenEnteringVehicle(int32 nVehicleType)
         }
     }
 
-    if (nDoDrivebySlot != -1)
+    if (nDoDrivebySlot != WEAPONTYPE_UNIDENTIFIED)
     {
         if (m_eStoredWeapon == WEAPONTYPE_UNIDENTIFIED)
             m_eStoredWeapon = GetWeapon()->GetWeaponType();
@@ -3991,7 +3992,7 @@ void CPed::SetPedPositionInCar()
     CVector vecLocalSeatPosition;
     CVector vecFinalPosition;
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_pMyVehicle->GetModelIndex());
-    bool bFoundOldAnim;
+    bool bFoundOldAnim = false;  // unused
 
     CMatrix Matrix(m_pMyVehicle->GetMatrix());
     CMatrix Matrix2;

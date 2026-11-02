@@ -111,9 +111,9 @@ void *CAEMP3Decoder::DecodeEntireFile(unsigned char *data, unsigned int size, un
 
 long CAEMP3Decoder::FillBuffer(void *dest, unsigned long destSize, int *done)
 {
-    long readThisTime;
+    long readThisTime = 0;  // unused
     unsigned long readSoFar;
-    int bs;
+    int bs = -1;  // unused
     unsigned char *destBuffer = (unsigned char *)dest;
 
     int startTime = OS_TimeMS();

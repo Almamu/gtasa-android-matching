@@ -331,9 +331,9 @@ static const rpGeometryList *GeometryListStreamWrite(const rpGeometryList *geomL
 static rpGeometryList *GeometryListStreamRead(RwStream *stream, rpGeometryList *geomList)
 {
     RwInt32 gl;
+    RwInt32 i;
     RwUInt32 size;
     RwUInt32 version;
-    RwInt32 i;
 
     if (!RwStreamFindChunk(stream, rwID_STRUCT, &size, &version))
     {
@@ -1504,7 +1504,8 @@ RpClump *RpClumpStreamRead(RwStream *stream)
     RwUInt32 size;
     RwUInt32 version;
 
-    if (!RwStreamFindChunk(stream, rwID_STRUCT, &size, &version))
+    status = RwStreamFindChunk(stream, rwID_STRUCT, &size, &version);
+    if (!status)
     {
         RWERROR((E_RW_READ));
         return NULL;
@@ -1534,7 +1535,8 @@ RpClump *RpClumpStreamRead(RwStream *stream)
             return NULL;
         }
 
-        if (!RwStreamFindChunk(stream, rwID_FRAMELIST, NULL, &chunkversion))
+        status = RwStreamFindChunk(stream, rwID_FRAMELIST, NULL, &chunkversion);
+        if (!status)
         {
             RpClumpDestroy(clump);
             RWERROR((E_RW_READ));
@@ -1548,7 +1550,8 @@ RpClump *RpClumpStreamRead(RwStream *stream)
             return NULL;
         }
 
-        if (!RwStreamFindChunk(stream, rwID_GEOMETRYLIST, NULL, &chunkversion))
+        status = RwStreamFindChunk(stream, rwID_GEOMETRYLIST, NULL, &chunkversion);
+        if (!status)
         {
             RWERROR((E_RW_READ));
             return NULL;
@@ -1590,14 +1593,12 @@ RpClump *RpClumpStreamRead(RwStream *stream)
             RpLight *light;
             RwInt32 frameIndex;
 
-            status = RwStreamFindChunk(stream, rwID_STRUCT, NULL, NULL);
+            status = (RwStreamFindChunk(stream, rwID_STRUCT, NULL, NULL) &&
+                      RwStreamReadInt32(stream, &frameIndex, sizeof(RwInt32)));
+
             if (status)
             {
-                status = (RwStreamReadInt32(stream, &frameIndex, sizeof(RwInt32)) != NULL);
-                if (status)
-                {
-                    status = RwStreamFindChunk(stream, rwID_LIGHT, NULL, NULL);
-                }
+                status = RwStreamFindChunk(stream, rwID_LIGHT, NULL, NULL);
             }
 
             if (status)
@@ -1624,14 +1625,12 @@ RpClump *RpClumpStreamRead(RwStream *stream)
             RwCamera *camera;
             RwInt32 frameIndex;
 
-            status = RwStreamFindChunk(stream, rwID_STRUCT, NULL, NULL);
+            status = (RwStreamFindChunk(stream, rwID_STRUCT, NULL, NULL) &&
+                      RwStreamReadInt32(stream, &frameIndex, sizeof(RwInt32)));
+
             if (status)
             {
-                status = (RwStreamReadInt32(stream, &frameIndex, sizeof(RwInt32)) != NULL);
-                if (status)
-                {
-                    status = RwStreamFindChunk(stream, rwID_CAMERA, NULL, NULL);
-                }
+                status = RwStreamFindChunk(stream, rwID_CAMERA, NULL, NULL);
             }
 
             if (status)

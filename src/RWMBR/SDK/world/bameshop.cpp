@@ -2873,14 +2873,14 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data __attribute
 RpTriStripPolygon *RpTriStripPolygonFollowStrip(RpTriStripPolygon *curr, RpTriStripPolygon *prev)
 {
     RwUInt32 i;
+    RpTriStripPolygon *next;
 
     for (i = 0; i < curr->numEdges; i++)
     {
-        RpTriStripEdge *next = curr->edges[i];
-
-        if (next->strip && next->poly1 != prev && next->poly2 != prev)
+        if (curr->edges[i]->strip && curr->edges[i]->poly1 != prev && curr->edges[i]->poly2 != prev)
         {
-            return next->poly1 == curr ? next->poly2 : next->poly1;
+            next = curr->edges[i]->poly1 == curr ? curr->edges[i]->poly2 : curr->edges[i]->poly1;
+            return next;
         }
     }
 

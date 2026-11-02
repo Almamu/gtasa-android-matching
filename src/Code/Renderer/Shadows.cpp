@@ -1625,7 +1625,7 @@ static CVector *IntersectEntityRenderTriangleCB(CVector *collTriangle, CVector *
         return collTriangle;
 
     RwV3d vShad[3];
-    CVector adj = *collNormal * -0.028f;
+    CVector adj = -*collNormal * 0.028f;
     RwV3d newVerts[3];
     RwV3dAdd(&newVerts[0], &collVerts[0], &adj);
     RwV3dAdd(&newVerts[1], &collVerts[1], &adj);
@@ -1742,7 +1742,7 @@ inline void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
             param.fade = FALSE;
             param.shadowValue = Brightness;
 
-            const float MAX_COLL_DIST = 10.0f;
+            const float MAX_COLL_DIST = 2.0f;
             const float MAX_COLL_DIST_SQR = MAX_COLL_DIST * MAX_COLL_DIST;
 
             RwMatrix LTMmatrix;
@@ -2025,12 +2025,13 @@ void CShadows::CalcPedShadowValues(CVector UnitVecToLight, float *pShadowFrontX,
     *pShadowSideY = UnitVecToLight.x / Length;
     *pShadowDisplacementX = -UnitVecToLight.x;
     *pShadowDisplacementY = -UnitVecToLight.y;
-    *pShadowFrontX *= 0.5f;
-    *pShadowFrontY *= 0.5f;
-    *pShadowSideX *= 0.5f;
-    *pShadowSideY *= 0.5f;
-    *pShadowDisplacementX *= 0.5f;
-    *pShadowDisplacementY *= 0.5f;
+    const float SHADOW_SCALE_FACTOR = 0.5f;
+    *pShadowFrontX *= SHADOW_SCALE_FACTOR;
+    *pShadowFrontY *= SHADOW_SCALE_FACTOR;
+    *pShadowSideX *= SHADOW_SCALE_FACTOR;
+    *pShadowSideY *= SHADOW_SCALE_FACTOR;
+    *pShadowDisplacementX *= SHADOW_SCALE_FACTOR;
+    *pShadowDisplacementY *= SHADOW_SCALE_FACTOR;
 }
 
 // model 441's name isn't confirmed
@@ -2166,12 +2167,13 @@ void CShadows::RenderIndicatorShadow(u_native ID, UInt8 Type, RwTexture *pTextur
 {
     float Size = MAX(ForwardX, -SideY);
     CVector Pos = *pCoors;
+    Int32 alpha = 255;  // the DWARF's const 255 (line 4446); passing it to the three markers is a guess
     C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.8f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
-                               COLMISSIONMARKER.blue, 255, 2048, 0.2f, 0);
+                               COLMISSIONMARKER.blue, alpha, 2048, 0.2f, 0);
     C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size * 0.9f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
-                               COLMISSIONMARKER.blue, 255, 2048, 0.2f, 0);
+                               COLMISSIONMARKER.blue, alpha, 2048, 0.2f, 0);
     C3dMarkers::PlaceMarkerSet(ID, 1, Pos, Size, COLMISSIONMARKER.red, COLMISSIONMARKER.green, COLMISSIONMARKER.blue,
-                               255, 2048, 0.2f, 0);
+                               alpha, 2048, 0.2f, 0);
 }
 
 void CShadows::AffectColourWithLighting(uint8 shadowType, uint8 lightingMult, uint8 origR, uint8 origG, uint8 origB,

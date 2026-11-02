@@ -200,7 +200,7 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
 
                 if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD && CMaths::Abs(fStickX) < 0.05f)
                 {
-                    fStickX = CMaths::Min(CMaths::Max(pPad->GetAmountMouseMoved().x * 0.01f, -1.5f), 1.5f);
+                    fStickX = CMaths::Min(1.5f, CMaths::Max(-1.5f, pPad->GetAmountMouseMoved().x * 0.01f));
                 }
 
                 if (GetIsHandbrakeOn())

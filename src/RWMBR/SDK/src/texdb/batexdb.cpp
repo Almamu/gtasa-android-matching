@@ -47,18 +47,17 @@ unsigned int HashStringNoCase(const char *str)
 unsigned int HashFile(const char *filename)
 {
     OSFile file;
+    OSFileError err = OS_FileOpen(OSFDA_Storage, &file, filename, OSFAT_Read);
 
-    OS_FileOpen(OSFDA_Storage, &file, filename, OSFAT_Read);
+    int size = OS_FileSize(file);
+    void *buffer = malloc(size);
 
-    unsigned int size = OS_FileSize(file);
-    unsigned char *data = (unsigned char *)malloc(size);
-
-    OS_FileRead(file, data, size);
+    OS_FileRead(file, buffer, size);
     OS_FileClose(file);
 
-    unsigned int hash = HashMem(data, size);
+    unsigned int hash = HashMem((const unsigned char *)buffer, size);
 
-    free(data);
+    free(buffer);
 
     return hash;
 }
@@ -160,8 +159,8 @@ unsigned int TextureListing::GetMipCount() const
         return 1;
 
     unsigned int curMipCount = 1;
-    unsigned int curWidth = width;
-    unsigned int curHeight = height;
+    int curWidth = width;
+    int curHeight = height;
 
     while (curWidth + curHeight > 2)
     {
@@ -305,7 +304,7 @@ TextureListingContainer::~TextureListingContainer()
 
 inline bool ParseIntParam(const char *str, const char *start, unsigned int *var)
 {
-    unsigned int length = strlen(start);
+    const int length = strlen(start);
 
     if (!strncmp(str, start, length))
     {

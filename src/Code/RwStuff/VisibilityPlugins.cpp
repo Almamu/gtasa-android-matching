@@ -147,6 +147,8 @@ void *CVisibilityPlugins::ClumpDestructor(void *pClump, RwInt32 offset, RwInt32 
 
 RwBool CVisibilityPlugins::PluginAttach()
 {
+    int plugInSize = 4;  // DWARF: const 4; where (or whether) it's used is unknown
+
     ms_atomicPluginOffset = RpAtomicRegisterPlugin(sizeof(AtomicVisibilityPlugin), rwID_VISIBILITYATOMIC,
                                                    AtomicConstructor, AtomicDestructor, AtomicCopyConstructor);
 
@@ -446,7 +448,7 @@ RpAtomic *CVisibilityPlugins::RenderVehicleReallyLowDetailCB(RpAtomic *pAtomic)
     {
         SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
-        int32 alpha = GetClumpAlpha(RpAtomicGetClump(pAtomic));
+        uint32 alpha = GetClumpAlpha(RpAtomicGetClump(pAtomic));
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -480,11 +482,13 @@ float CVisibilityPlugins::GetDotProductWithCameraVector(RwMatrix *pMatrix, RwMat
     if (atomicId & VEHICLE_ATOMIC_TOP)
     {
         float dotProduct3 = RwV3dDotProduct(&camToObj, RwMatrixGetAt(pCarMatrix));
+        const float tailgatMul = 2.5f;
+        const float doorsMul = 0.25f;
 
         if (doorFlags)
-            dotProduct1 += dotProduct3 * 0.25f;
+            dotProduct1 += dotProduct3 * doorsMul;
         else
-            return dotProduct1 + dotProduct3 * 2.5f;
+            return dotProduct1 + dotProduct3 * tailgatMul;
     }
 
     if (doorFlags)
@@ -746,7 +750,7 @@ RpAtomic *CVisibilityPlugins::RenderVehicleLoDetailCB_Boat(RpAtomic *pAtomic)
         SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
         RpClump *pClump = RpAtomicGetClump(pAtomic);
-        int32 alpha = GetClumpAlpha(pClump);
+        uint32 alpha = GetClumpAlpha(pClump);
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -812,7 +816,7 @@ RpAtomic *CVisibilityPlugins::RenderPedCB(RpAtomic *pAtomic)
 
     if (dist < ms_pedLodDist)
     {
-        int32 alpha = GetClumpAlpha(pClump);
+        uint32 alpha = GetClumpAlpha(pClump);
 
         if (alpha == 255)
             AtomicDefaultRenderCallBack(pAtomic);
@@ -826,7 +830,7 @@ RpAtomic *CVisibilityPlugins::RenderPedCB(RpAtomic *pAtomic)
 RpAtomic *CVisibilityPlugins::RenderFadingClumpCB(RpAtomic *pAtomic)
 {
     RpClump *pClump = RpAtomicGetClump(pAtomic);
-    int32 alpha = GetClumpAlpha(pClump);
+    uint32 alpha = GetClumpAlpha(pClump);
 
     if (alpha == 255)
         AtomicDefaultRenderCallBack(pAtomic);

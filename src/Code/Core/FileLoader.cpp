@@ -869,8 +869,8 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel, const char *
 {
     int32 i;
     int32 index;
-    int32 numDodgyTris;
-    int32 numDodgyTris2;
+    int32 numDodgyTris = 0;  // unused
+    int32 numDodgyTris2 = 0;  // unused
 
     colModel.SetBoundRadius(*(float *)p);
     p += sizeof(float);

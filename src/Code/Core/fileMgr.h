@@ -23,16 +23,16 @@ public:
     template <typename T>
     static int32 ReadEndian(u_native id, T *pData, int32 count)
     {
-        int32 err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
-        if (err != 0)
+        OSFileError err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
+        if (err != OSFE_NoError)
             return 0;
         return sizeof(T) * count;
     }
     template <typename T>
     static int32 ReadNoEndian(u_native id, T *pData, int32 count)
     {
-        int32 err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
-        if (err != 0)
+        OSFileError err = OS_FileRead((OSFile)id, pData, sizeof(T) * count);
+        if (err != OSFE_NoError)
             return 0;
         return sizeof(T) * count;
     }

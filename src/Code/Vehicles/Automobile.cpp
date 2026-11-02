@@ -398,7 +398,7 @@ void CAutomobile::SetupSuspensionLines()
     }
 
     int16 i;
-    bool bFrontWheel;
+    bool bFrontWheel = true;  // unused
     for (i = 0; i < 4; i++)
     {
         CVector posn;
@@ -531,7 +531,7 @@ void CAutomobile::HydraulicControl()
     float fStdUpper, fStdLower, fStdLength;
     float fJackedUpper, fJackedLower, fJackedLength;
     uint16 i;
-    uint16 setting;
+    uint16 setting = 0;  // unused
     CVector posn;
 
     CPlayerPed *pPlayerPed = NULL;
@@ -2568,10 +2568,12 @@ void CAutomobile::ProcessBuoyancy()
     bool bMessingAboutInWater = false;
 
     const CRGBA dummyColor(0, 0, 0, 0);
-    const float COLOR_SCALE = 0.5f;
-    uint8 Red = (CTimeCycle::GetAmbientRed_Obj() + CTimeCycle::GetDirectionalRed() * COLOR_SCALE) * 114.75f;
-    uint8 Green = (CTimeCycle::GetAmbientGreen_Obj() + CTimeCycle::GetDirectionalGreen() * COLOR_SCALE) * 114.75f;
-    uint8 Blue = (CTimeCycle::GetAmbientBlue_Obj() + CTimeCycle::GetDirectionalBlue() * COLOR_SCALE) * 114.75f;
+    // The DWARF gives COLOR_SCALE 0.45f (114.75f is 0.45f * 255); where it's used is a guess
+    const float COLOR_SCALE = 0.45f;
+    uint8 Red = (CTimeCycle::GetAmbientRed_Obj() + CTimeCycle::GetDirectionalRed() * 0.5f) * (COLOR_SCALE * 255.0f);
+    uint8 Green =
+        (CTimeCycle::GetAmbientGreen_Obj() + CTimeCycle::GetDirectionalGreen() * 0.5f) * (COLOR_SCALE * 255.0f);
+    uint8 Blue = (CTimeCycle::GetAmbientBlue_Obj() + CTimeCycle::GetDirectionalBlue() * 0.5f) * (COLOR_SCALE * 255.0f);
 
     uint8 Alpha = CGeneral::GetRandomNumberInRange(128, 160);
     const CRGBA rgbaSplashWaterColor(Red, Green, Blue, Alpha);
@@ -3769,8 +3771,8 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
             if (CHID::GetInputType() == HID_INPUT_TYPE_KEYBOARD && CMaths::Abs(fStickX) < 0.05f &&
                 CMaths::Abs(fStickY) < 0.05f)
             {
-                fStickX = CMaths::Min(CMaths::Max(pPad->GetAmountMouseMoved().x * CAR_INAIR_MOUSE_MULT, -1.5f), 1.5f);
-                fStickY = CMaths::Min(CMaths::Max(pPad->GetAmountMouseMoved().y * CAR_INAIR_MOUSE_MULT, -1.5f), 1.5f);
+                fStickX = CMaths::Min(1.5f, CMaths::Max(-1.5f, pPad->GetAmountMouseMoved().x * CAR_INAIR_MOUSE_MULT));
+                fStickY = CMaths::Min(1.5f, CMaths::Max(-1.5f, pPad->GetAmountMouseMoved().y * CAR_INAIR_MOUSE_MULT));
             }
 
             if (pPad->GetHandBrake())
@@ -7747,7 +7749,7 @@ void CAutomobile::ProcessSuspension()
     float fForwardSpeed = CMaths::Abs(DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()));
 
     int32 nLoops = 1;
-    bool bRealWheel;
+    bool bRealWheel = true;  // unused
     if (GetModelIndex() == 432)
         nLoops = 3;
 
@@ -8191,7 +8193,7 @@ void CAutomobile::DoHeliDustEffect(float power, float radiusMult)
     if (GetVehicleType() == VEHICLE_TYPE_PLANE ||
         (GetVehicleType() == VEHICLE_TYPE_HELI && m_aWheelAngularVelocity[1] > 0.15f * 0.75f))
     {
-        bool bGround;
+        bool bGround = false;  // unused
         float waterlevel = -1000.0f;
 
         CColPoint testColPoint;

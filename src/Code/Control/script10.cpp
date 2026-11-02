@@ -284,7 +284,7 @@ void CScriptsForBrains::AddNewScriptBrain(Int16 StreamedScriptIndex, Int16 PedMo
 {
     Bool8 bFound;
     UInt8 loop;
-    UInt8 TotalPercentage;
+    UInt8 TotalPercentage = 0;  // unused
 
     bFound = false;
     loop = 0;
@@ -558,7 +558,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 {
     Int16 FreeSlot = -1;
 
-    for (Int32 loop = 0; loop < 150; loop++)
+    for (Int16 loop = 0; loop < 150; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == NULL)
             FreeSlot = loop;
@@ -576,7 +576,7 @@ void CTheScripts::AddToWaitingForScriptBrainArray(CEntity *pEntity, Int16 Script
 
 void CTheScripts::RemoveFromWaitingForScriptBrainArray(CEntity *pEntity, Int16 ScriptBrainIndex)
 {
-    for (Int32 loop = 0; loop < 150; loop++)
+    for (Int16 loop = 0; loop < 150; loop++)
     {
         if (EntitiesWaitingForScriptBrain[loop].pEntity == pEntity)
         {
@@ -661,7 +661,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
     float MaxX, MaxY;
     Int32 RandomCarIndex, CarPoolIndex;
     float fHeading;
-    Int32 loop, test_total;
+    Int32 loop, test_total = 0;  // test_total unused
     Int32 ModelIndex, ArrayIndex;
     CTask *pTask;
     float fMinHeightAboveTerrain, fLowestFlightHeight;

@@ -3817,7 +3817,7 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y)
         if (vecAveNormal.z < -0.5f)
             vecShiftIncrement = vecAveNormal * fDeepestCol * SHIFT_DOWN_DEPTH_MULT;
         else if (GetIsTypePed())
-            vecShiftIncrement = vecAveNormal * CMaths::Min(CMaths::Max(fDeepestCol * SHIFT_DEPTH_MULT, 0.005f), 0.3f);
+            vecShiftIncrement = vecAveNormal * CMaths::Min(0.3f, CMaths::Max(0.005f, fDeepestCol * SHIFT_DEPTH_MULT));
         else
             vecShiftIncrement = vecAveNormal * fDeepestCol * SHIFT_DEPTH_MULT;
 

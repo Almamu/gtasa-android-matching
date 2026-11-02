@@ -5,8 +5,8 @@
 // computed before `new` keep its result in r0 through the constructor. The WalkRoundCar functions and
 // KillPedWithCar::ProcessPed follow the DWARF's locals and the line table's columns (the operand order of each
 // condition); a switch lookup table's holes hold its first case's value (KillPedWithCar's hit zones list case 5 first).
-// In ComputeCrapRoute, crapRouteMag = 0.7f and crapRouteHalfMag = crapRouteMag * 0.5f are unconfirmed (only 0.35f is
-// in the code).
+// In ComputeCrapRoute, the DWARF gives crapRouteMag 2.0f and crapRouteHalfMag 1.0f; where the original uses them is
+// unconfirmed (the code only has the random ranges' 1.0f and a literal 0.35f).
 #include "TaskCollisionResponse.h"
 #include "TaskAnims.h"
 #include "TaskBasic.h"
@@ -1284,7 +1284,7 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeCrapRoute(const CPed &ped)
     CVector v1, vTangent, vMoveDir;
     const CVector vHeightOffset(0.0f, 0.0f, 0.5f);
 
-    const float crapRouteMag = 0.7f;
+    const float crapRouteMag = 2.0f;
     const float crapRouteHalfMag = crapRouteMag * 0.5f;
 
     r1 = CGeneral::GetRandomNumberInRange(0.0f, 1.0f) + 1.0f;
@@ -1311,10 +1311,10 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeCrapRoute(const CPed &ped)
     {
         CVector vec = cp.GetPosition() - pedPos;
         float m = vec.NormaliseAndMag();
-        if (m >= crapRouteHalfMag)
+        if (m >= 0.35f)
         {
             v1 = cp.GetPosition();
-            v1 -= vec * crapRouteHalfMag;
+            v1 -= vec * 0.35f;
             m_pCrapRoute->Add(v1);
             m_bCrapRouteComplete = true;
         }

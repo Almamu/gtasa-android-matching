@@ -5,7 +5,8 @@
 #include "../Renderer/2DEffect.h"
 
 // The type, formation, pedChance and wall arguments the callees don't use are passed as undefined values in the
-// original (LLVM's dead argument elimination), so what the source passed for them is unknown.
+// original (LLVM's dead argument elimination), so what the source passed for them is unknown, except where the DWARF
+// keeps a local's value (pedChance's 70 in Office_PlaceEdgeDesks and Office_PlaceDeskQuad).
 
 void Interior_c::FurnishOffice()
 {
@@ -40,7 +41,7 @@ int32 Interior_c::Office_PlaceEdgeDesks(int32 type, int32 x, int32 y, int32 dir,
     if (space < 2)
         return 1;
 
-    int32 pedChance = 0;
+    int32 pedChance = 70;
     int32 maxDesks = space / 2;
     int32 numDesks = MIN(maxDesks, CGeneral::GetRandomNumberInRange(2, 4));
     int32 len = 0;
@@ -266,7 +267,7 @@ void Interior_c::Office_FurnishCenter()
 
 int32 Interior_c::Office_PlaceDeskQuad(int32 formation, int32 tileX, int32 tileY, int32 type)
 {
-    int32 pedChance = 0;
+    int32 pedChance = 70;
 
     Office_PlaceDesk(tileX, tileY - 2, 2, pedChance, false, type);
     Office_PlaceDesk(tileX, tileY, 0, pedChance, false, type);

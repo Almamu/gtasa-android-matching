@@ -252,8 +252,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand)
         pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
         if (ScriptParams[1] == 0)
         {
-            CTaskComplexDie *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f,
-                                                         0.0f, false, false, 0, false);
+            CTask *pTask = new CTaskComplexDie(WEAPONTYPE_UNARMED, ANIM_STD_PED, ANIM_STD_KO_FRONT, 4.0f, 0.0f, false,
+                                               false, 0, false);
             CEventScriptCommand Event(3, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(Event, false);
         }

@@ -1,20 +1,22 @@
-// RxLockedPipeUnlock is the same size as the original but not identical (config/nonmatching.csv): the operands of one
-// add in the block-size sums (line 1767) are swapped, and the nodeTerm call after a failed pipelineNodeInit (line 1920)
-// is if-converted in ours (a cbz/blx in the original). Its shape follows the line table's columns: the parameter
-// checks are one `pipeline && pipeline->locked` test (the body is two levels in, line 1707's numNodes test one), the
-// locals are declared inside the numNodes block (their DWARF block starts after that test), the errors come after
-// the body (1995 and 1999), and the failures after the second ReallocAndFixupSuperBlock (1873) and the termination
-// loop (1957) reach LockPipelineExpandData at the end of the function (inlined at 2009: a `goto`). error and doneNodes
-// are initialised where declared (both are const 0 from the block's start in the DWARF). doneNodes is computed after
-// the init loop from i (`pipeline->numNodes - 1 - i`): the original has no code for a doneNodes++ and reloads numNodes
-// for it, and a doneNodes++ in the loop makes LSR keep it as the IV (8 bytes longer). Unconfirmed: the original's
-// rows there are line 0, column 33, ours carry that statement's line. The nodeInit and nodeTerm tests are written
-// `NULL != ...` (columns 54 and 62; the other method-pointer tests are plain).
+// RxLockedPipeUnlock matches (with a FAKEMATCH in its block sizes, see there). Its shape follows the line table's
+// columns: the parameter checks are one `pipeline && pipeline->locked` test (the body is two levels in, line 1707's
+// numNodes test one), the locals are declared inside the numNodes block (their DWARF block starts after that test),
+// the errors come after the body (1995 and 1999), and the failures after the second ReallocAndFixupSuperBlock (1873)
+// and the termination loop (1957) reach LockPipelineExpandData at the end of the function (inlined at 2009: a
+// `goto`). error and doneNodes are initialised where declared (both are const 0 from the block's start in the DWARF).
+// Each init failure sets doneNodes itself (`pipeline->numNodes - 1 - i`) before its break: BranchFolding merges the
+// two copies (the original's rows there are line 0, column 33), and with one assignment after the loop the nodeTerm
+// call after a failed pipelineNodeInit (line 1920) was if-converted (a cbz/blx in the original) and error's location
+// list had two more ranges. A doneNodes++ in the loop makes LSR keep it as the IV (8 bytes longer). The nodeInit and
+// nodeTerm tests are written `NULL != ...` (columns 54 and 62; the other method-pointer tests are plain).
+// The final ReallocAndFixupSuperBlock's size goes through unlockEndBlockSize (r1 at the call in the DWARF).
 // PipelineTallyInputs (inlined) walks a `nodes` pointer (its DWARF locals: nodes, i; `nodes->topSortData` at
 // column 20, `nodes++` at 823:14) and counts the outputs down in a do-while under `if (nodes->numOutputs != 0)`.
 // CalcNodesOutputsCompactedMemSize (inlined) has the DWARF's `i, size` locals (line 397) and a loop over the nodes
-// (the original's distributed arithmetic). CalcUnlockPersistentMemSize's DWARF also has a `node` local (line 420)
-// that ours lacks: a node-pointer loop changes nothing or makes it worse.
+// (the original's distributed arithmetic). CalcUnlockPersistentMemSize's blockSize starts at 0 (`=0` in its inlined
+// location list; the first sum has no line of its own in the original); its DWARF also has a `node` local (line 420)
+// that ours lacks: a node-pointer loop changes nothing or makes it worse. PipelineCalcNumUniqueClusters' addresses
+// are RxClusterDefinition pointers (their DWARF type; a pointer constant gets a register location, not a const).
 // RxLockedPipeAddFragment matched with its errors in an `else` after the body (`if (pipeline == NULL)` NULLP, else
 // UNLOCKEDPIPE: lines 2529 and 2533) and its clean-up as `while (n--)` (line 2511, columns 24/25).
 // RxPipelineInsertDebugNode matched with the `before == NULL` and `after == NULL` cases first (lines 3032-3034,
@@ -70,16 +72,16 @@ void *StalacMiteAlloc(RwUInt32 size)
 
 RwUInt32 PipelineCalcNumUniqueClusters(RxPipeline *pipeline)
 {
-    RwUInt32 newAddress, lastAddress;
+    RxClusterDefinition *newAddress, *lastAddress;
     RwUInt32 numUniqueClusters;
     RwUInt32 i, j;
 
     numUniqueClusters = 0;
-    lastAddress = 0;
+    lastAddress = NULL;
 
     for (;;)
     {
-        newAddress = 0xFFFFFFFF;
+        newAddress = (RxClusterDefinition *)0xFFFFFFFF;
 
         for (i = 0; i < pipeline->numNodes; i++)
         {
@@ -87,7 +89,7 @@ RwUInt32 PipelineCalcNumUniqueClusters(RxPipeline *pipeline)
 
             for (j = 0; j < nodeDef->io.numClustersOfInterest; j++)
             {
-                RwUInt32 address = (RwUInt32)nodeDef->io.clustersOfInterest[j].clusterDef;
+                RxClusterDefinition *address = nodeDef->io.clustersOfInterest[j].clusterDef;
 
                 if (address > lastAddress && address < newAddress)
                 {
@@ -96,7 +98,7 @@ RwUInt32 PipelineCalcNumUniqueClusters(RxPipeline *pipeline)
             }
         }
 
-        if (newAddress == 0xFFFFFFFF)
+        if (newAddress == (RxClusterDefinition *)0xFFFFFFFF)
         {
             break;
         }
@@ -233,7 +235,9 @@ static RwUInt32 CalcUnlockPersistentMemSize(RxPipeline *pipeline, RwUInt32 numCl
     RwUInt32 i;
     RwUInt32 blockSize;
 
-    blockSize =
+    blockSize = 0;
+
+    blockSize +=
         pipeline->numNodes * (numClusters * (sizeof(RxPipelineCluster *) + sizeof(RwUInt32)) + sizeof(RwUInt32));
 
     blockSize += numClusters * sizeof(RxPipelineCluster);
@@ -808,13 +812,22 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
 
             numUniqueClusters = PipelineCalcNumUniqueClusters(pipeline);
 
+            // FAKEMATCH (#1298): the DWARF's location lists name these values otherwise: topSortBlockSize is
+            // maxNodes * 180 (r11, like unlockStartBlockSize until the max), depChaseBlockSize starts as maxNodes * 12
+            // (r4) and unlockEndBlockSize only holds the final realloc size (r1 at that call), so the original
+            // accumulates the compacted size (line 1766), numNodes * sizeof(rxReq) (1767) and the persistent size
+            // (1769) into depChaseBlockSize. Written that way (depChaseBlockSize = maxNodes * 12; += compacted;
+            // += numNodes * sizeof(rxReq); += persistent + the per-cluster requirements; unlockStartBlockSize =
+            // topSortBlockSize, raised to depChaseBlockSize) every location list matches but two registers of the
+            // outputs-compaction loop swap (i in r6, the offset in r4); about 40 other groupings and orders of those
+            // are further off. This naming gives the original's code.
             unlockStartBlockSize =
                 RXPIPELINEGLOBAL(maxNodesPerPipe) *
                 (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32) + sizeof(RxPipelineNodeTopSortData));
 
-            unlockEndBlockSize = CalcNodesOutputsCompactedMemSize(pipeline);
-
             topSortBlockSize = RXPIPELINEGLOBAL(maxNodesPerPipe) * sizeof(RxPipelineNodeTopSortData);
+
+            unlockEndBlockSize = CalcNodesOutputsCompactedMemSize(pipeline);
 
             depChaseBlockSize = pipeline->numNodes * sizeof(rxReq);
             unlockEndBlockSize += CalcUnlockPersistentMemSize(pipeline, numUniqueClusters);
@@ -886,7 +899,9 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
                 return NULL;
             }
 
-            if (!ReallocAndFixupSuperBlock(pipeline, gMemoryLimits.StalacMiteBase - (RwUInt8 *)pipeline->superBlock))
+            unlockEndBlockSize = gMemoryLimits.StalacMiteBase - (RwUInt8 *)pipeline->superBlock;
+
+            if (!ReallocAndFixupSuperBlock(pipeline, unlockEndBlockSize))
             {
                 goto failed;
             }
@@ -908,6 +923,7 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
                         if (!nodeDef->nodeMethods.nodeInit(nodeDef))
                         {
                             error = TRUE;
+                            doneNodes = pipeline->numNodes - 1 - i;
                             break;
                         }
                     }
@@ -927,12 +943,11 @@ RxPipeline *RxLockedPipeUnlock(RxPipeline *pipeline)
                         }
 
                         error = TRUE;
+                        doneNodes = pipeline->numNodes - 1 - i;
                         break;
                     }
                 }
             }
-
-            doneNodes = pipeline->numNodes - 1 - i;
 
             if (!error)
             {

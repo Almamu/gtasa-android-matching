@@ -111,7 +111,7 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
     CColSphere *pColSpheres;
     CVector zero;
     CVector posn;
-    int32 nBone;
+    int32 nBone = -1;  // unused
 
     RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
     RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;

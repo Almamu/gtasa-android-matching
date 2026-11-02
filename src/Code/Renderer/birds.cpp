@@ -141,7 +141,8 @@ void CBirds::Update()
         }
     }
 
-    CVector DesiredSpeed, CandidateCoors;
+    CVector CamPos;
+    CVector CandidateCoors, DesiredSpeed;
     float SpeedChange;
 
     for (Bird = 0; Bird < 6; Bird++)

@@ -105,21 +105,21 @@ void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData *pHand)
 
     pHand->fCollisionDamageMultiplier = pHand->fCollisionDamageMultiplier * 2000.0f / pHand->fMass;
 
-    float fVelocity = pHand->Transmission.m_fMaxVelocity;
-    float fForce = pHand->Transmission.m_fEngineAcceleration * (1.0 - 5.0 / 6.0);
-    float fDrag;
+    uint16 nCount = 0;  // unused: the DWARF has it as the constant 0
 
-    if (fVelocity > 0.0f)
+    float fThrust = 0.0f;
+    float fDrag = 100.0f;
+    float fSpeed = pHand->Transmission.m_fMaxVelocity;
+    while (fSpeed > 0.0f && fDrag > fThrust)
     {
-        do
-        {
-            fVelocity -= 0.01;
+        // fThrust's assignment is in the loop (hoisted, it has no line of its own; 404 or 406), its first value is 0
+        fThrust = pHand->Transmission.m_fEngineAcceleration * (1.0 - 5.0 / 6.0);
+        fSpeed -= 0.01;
 
-            if (pHand->fDragCoeff < 0.01f)
-                fDrag = -fVelocity * (1.0f / (pHand->fDragCoeff * fVelocity * fVelocity + 1.0f) - 1.0f);
-            else
-                fDrag = fVelocity * fVelocity * (0.5f * pHand->fDragCoeff / 1000.0f);
-        } while (fDrag > fForce && fVelocity > 0.0f);
+        if (pHand->fDragCoeff < 0.01f)
+            fDrag = -fSpeed * (1.0f / (pHand->fDragCoeff * fSpeed * fSpeed + 1.0f) - 1.0f);
+        else
+            fDrag = fSpeed * fSpeed * (0.5f * pHand->fDragCoeff / 1000.0f);
     }
 
     if (pHand->nVehicleID == VT_RCBANDIT)
@@ -130,17 +130,17 @@ void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData *pHand)
     else if (pHand->hFlags & HF_USE_TOPSPEED_LIMIT)
     {
         pHand->Transmission.m_fMaxFlatVelocity = pHand->Transmission.m_fMaxVelocity / 1.2f;
-        pHand->Transmission.m_fMaxReverseVelocity = CMaths::Min(pHand->Transmission.m_fMaxFlatVelocity * -0.25f, -0.2f);
+        pHand->Transmission.m_fMaxReverseVelocity = MIN(pHand->Transmission.m_fMaxFlatVelocity * -0.25f, -0.2f);
     }
     else
     {
-        pHand->Transmission.m_fMaxVelocity = fVelocity * 1.2f;
-        pHand->Transmission.m_fMaxFlatVelocity = fVelocity;
+        pHand->Transmission.m_fMaxVelocity = fSpeed * 1.2f;
+        pHand->Transmission.m_fMaxFlatVelocity = fSpeed;
 
         if (pHand->nVehicleID >= VT_BIKE && pHand->nVehicleID < VT_PREDATOR)
             pHand->Transmission.m_fMaxReverseVelocity = -0.05f;
         else
-            pHand->Transmission.m_fMaxReverseVelocity = CMaths::Min(fVelocity * -0.3f, -0.2f);
+            pHand->Transmission.m_fMaxReverseVelocity = MIN(fSpeed * -0.3f, -0.2f);
     }
 
     if (pHand->Transmission.m_nDriveType == '4')

@@ -16,10 +16,9 @@
 // - CPedGroupMembership::CPedGroupMembership has a FAKEMATCH reference to CPedGroups::ms_groups (#1268).
 // - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
 //   original's is savegame_overlay.o's, with its inline helpers) and the CTaskComplexSeekEntity<Standard> copies.
-// - guesses, marked where they are: CPedGroups::Process's iDecisionMakerType sentinel, the d of ComputeDoDealResponse
-//   and ComputeGreetResponse, ComputeFleePedResponse's random range and PlaceChatGroup's radius formula. The leader
-//   slot is written as 7 where the columns suggest a named constant (`CPedGroupMembership::LEADER`-like, 27
-//   characters; the name isn't in the DWARF).
+// - guesses, marked where they are: the d of ComputeDoDealResponse and ComputeGreetResponse, ComputeFleePedResponse's
+//   random range and PlaceChatGroup's radius formula. The leader slot is written as 7 where the columns suggest a
+//   named constant (`CPedGroupMembership::LEADER`-like, 27 characters; the name isn't in the DWARF).
 // The globals are defined where the compile unit's DWARF puts them (allocators before
 // CPedGroupDefaultTaskAllocators::Get, CPedGroups' statics before AddGroup, the gang sizes before PlaceGroup): that
 // gives the original's .ARM.extab order and the static initialiser's numbering (`__cxx_global_var_init.7` for
@@ -246,7 +245,9 @@ bool CPedGroupMembership::IsFollower(const CPed *pFollower) const
     if (pFollower == NULL)
         return false;
 
-    for (int i = 0; i < 7; i++)
+    bool b;
+    int i;
+    for (i = 0; i < 7; i++)
     {
         if (m_pMembers[i] == pFollower)
             return true;
@@ -1486,7 +1487,9 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                 {
                     if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
-                        const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                        // the range is the DWARF's (the inlined call's min and max are constants); the code adds
+                        // i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500 compile alike
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
                         CTaskComplexSequence task;
                         task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
                         task.AddTask(new CTaskComplexSmartFleeEntity(
@@ -1497,7 +1500,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                     }
                     else
                     {
-                        const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
                         CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
                         pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                     }
@@ -1549,7 +1552,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsLeaderQuitEnteringCar(const CE
 
                 if (pVeh)
                 {
-                    const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                    const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
                     CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
                     pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                 }
@@ -2819,28 +2822,29 @@ void CPedGroups::Process()
         }
     }
 
-    // the sentinel is unconfirmed: the compiler threads it away
-    int iDecisionMakerType = -2;
+    // the compiler threads the sentinel away; the DWARF gives its value (iDecisionMakerType's location list and the
+    // inlined SetGroupDecisionMakerType's iDecisionMaker: 20, MAX_NUM_DECISION_MAKER_TYPES)
+    int iDecisionMakerType = CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES;
     if (CTheScripts::IsPlayerOnAMission() && !ms_bIsPlayerOnAMission)
     {
         ms_iNoOfPlayerKills = 0;
-        iDecisionMakerType = 9;
+        iDecisionMakerType = CDecisionMakerTypes::DECISION_MAKER_GROUP_RANDOM_PASSIVE;
     }
     else if (!CTheScripts::IsPlayerOnAMission() && ms_bIsPlayerOnAMission)
     {
         ms_iNoOfPlayerKills = 0;
-        iDecisionMakerType = -1;
+        iDecisionMakerType = CDecisionMakerTypes::DEFAULT_DECISION_MAKER;
     }
     else if (CTheScripts::IsPlayerOnAMission() && ms_iNoOfPlayerKills == 8)
     {
-        iDecisionMakerType = -1;
+        iDecisionMakerType = CDecisionMakerTypes::DEFAULT_DECISION_MAKER;
     }
     else if (CTheScripts::IsPlayerOnAMission())
     {
-        iDecisionMakerType = 9;
+        iDecisionMakerType = CDecisionMakerTypes::DECISION_MAKER_GROUP_RANDOM_PASSIVE;
     }
 
-    if (iDecisionMakerType != -2)
+    if (iDecisionMakerType != CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES)
     {
         for (i = 0; i < 8; i++)
         {

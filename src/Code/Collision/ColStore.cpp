@@ -144,9 +144,9 @@ void CColStore::RemoveCol(int32 index)
         {
             if (pModelInfo->HasColModel() && pModelInfo->DoesItOwnTheColModel())
             {
-                CColModel *pColModel = &pModelInfo->GetColModel();
-                if (pColModel->m_level == index)
-                    pColModel->RemoveCollisionVolumes();
+                CColModel &pColModel = pModelInfo->GetColModel();
+                if (pColModel.m_level == index)
+                    pColModel.RemoveCollisionVolumes();
             }
         }
     }

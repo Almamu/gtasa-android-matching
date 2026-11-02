@@ -319,7 +319,7 @@ void RQDeleteShader(RQShader *toDelete)
 void strreplace(char *str, const char *find, const char *with)
 {
     char *result = str;
-    int length = strlen(with);
+    unsigned int length = strlen(with);
     while ((result = strstr(result, find)) != NULL)
         memcpy(result, with, length);
 }
