@@ -342,7 +342,7 @@ void CPopCycle::UpdatePercentages()
 Int32 CPopCycle::PickPedMIToStreamInForCurrentZone()
 {
     Int32 GroupTry, i, MI;
-    bool bHappy;
+    bool bHappy = false;
 
     for (GroupTry = 0; GroupTry < 10; GroupTry++)
     {
@@ -358,8 +358,10 @@ Int32 CPopCycle::PickPedMIToStreamInForCurrentZone()
             TypeGroup++;
         }
 
-        Int32 Tries;
-        for (Tries = 0; Tries < CPopulation::GetNumPedsInGroup(TypeGroup, CPopulation::CurrentWorldZone); Tries++)
+        // A while loop (Tries++ is a statement of its own, line 869); the bHappy test's column (848:20) is the
+        // `&&` after a parenthesised `(!bHappy)`.
+        Int32 Tries = 0;
+        while ((!bHappy) && Tries < CPopulation::GetNumPedsInGroup(TypeGroup, CPopulation::CurrentWorldZone))
         {
             CStreaming::ms_NextPedToLoadFromGroup[TypeGroup] =
                 (CStreaming::ms_NextPedToLoadFromGroup[TypeGroup] + 1) %
@@ -378,9 +380,11 @@ Int32 CPopCycle::PickPedMIToStreamInForCurrentZone()
             if (PedRace != 0 && !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
                 bHappy = false;
 
-            if (bHappy)
-                return MI;
+            Tries++;
         }
+
+        if (bHappy)
+            return MI;
     }
 
     return -1;
