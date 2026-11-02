@@ -1,20 +1,19 @@
 // Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; it
 // keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
-// - CamControl (13356 bytes, idiff 0.894, 0.965 by mnemonic; its locals' scopes, initial values, stack frame and
-//   location lists (but DoorWeAreUnder's) follow the DWARF, except five folded function-scope statics at the original's
-//   lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist, whose values aren't recoverable). Two
-//   changes the DWARF supports are left out because the function must keep the original's size for the build (graft.py)
-//   and they don't yet add up to it (marked NOT APPLIED below): `if (m_bIdleOn == false)` (13372 bytes, 0.909) and the
-//   vehicle garage's `vecTestExitDirn = pTargetEntity->GetPosition() - PlayerPosition` (with it 13360 bytes, 0.911).
-//   The first is the block at 10112:3 (the `}` of the idle `if`) that normalises PretendPlayerInAGarage (`cmp r10, #0;
-//   movne r10, #1`) and that the train path, the no-ped-no-vehicle path and the ped weapon-mode paths go through:
-//   InstCombine's DFS worklist pops the last successor first, so with `== false` it visits the code after the idle `if`
-//   (PretendPlayerInAGarage's last use) before the vehicle and ped blocks; that use's trunc becomes an `icmp ne i8`,
-//   folds into the phi (FoldOpIntoPhi puts it in the 10112 block) and the i8 phi is never sliced
-//   (SliceUpIllegalIntegerPHI, which `!m_bIdleOn` lets run). What's left is block layout and registers in the vehicle
-//   garage (9286-9387) and ped garage (9740-9881) code, where the original keeps both inlined `operator-` of `DoorFront
-//   = ... - CenterOfGarage` and lays the ped `else if (pZoneLikeAGarage)` chain (9769-9782) out differently; the
-//   SetCameraDirectlyBehindForFollowPed_CamOnAString copy at 10887 differs too.
+// - CamControl (13356 bytes, idiff 0.962, 0.994 by mnemonic: 20 instructions only in the original, 25 only in ours;
+//   its locals' scopes, initial values, stack frame and location lists (but DoorWeAreUnder's) follow the DWARF, except
+//   five folded function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...
+//   MaxPlayerToCameraDist, whose values aren't recoverable). `if (m_bIdleOn == false)` gives the block at 10112:3 that
+//   normalises PretendPlayerInAGarage (`cmp r10, #0; movne r10, #1`): InstCombine's DFS worklist pops the last
+//   successor first, so it visits the code after the idle `if` (PretendPlayerInAGarage's last use) before the vehicle
+//   and ped blocks; that use's trunc becomes an `icmp ne i8`, folds into the phi (FoldOpIntoPhi) and the i8 phi is
+//   never sliced (SliceUpIllegalIntegerPHI, which `!m_bIdleOn` lets run). The garage cameras follow the binary: the
+//   original never reads pDoor2's position (CenterOfDoorTwo keeps only z), copies x and y of a door/entity position
+//   into CenterOfDoorOne as integers (ldrd), sets the garage centre with CVector(x, y, 0) (columns 35/64/96), holds
+//   the player's position as the vehicle zone path's garage centre, and shares one `CenterOfDoorOne = vecTestExitPos`
+//   between both line-of-sight tests. Left: the early sb/sl swap (the target entity and task pointers), the weapon-
+//   mode block (9991-9993), 10421, 10622, 10671, 10706, 14902 and the vehicle garage's first line-of-sight test
+//   (cbnz in the original, cmp/bne in ours).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -7073,8 +7072,7 @@ void CCamera::AvoidTheGeometry(const CVector &TheCamPos, const CVector &TheTarge
 
 extern bool gbModelViewer;
 
-// NONMATCHING: same size (13356 bytes), idiff 0.890: block layout and register allocation differ (the file's first
-// comment)
+// NONMATCHING: same size (13356 bytes), idiff 0.962: registers and a few blocks differ (the file's first comment)
 void CCamera::CamControl()
 {
     static Int16 ReqMode;
@@ -7122,10 +7120,9 @@ void CCamera::CamControl()
 
     if (!(CTimer::m_UserPause || CTimer::m_CodePause))
     {
-        // NOT APPLIED (size, see the top): `m_bIdleOn == false`; the original's load, compare and branch are all at
-        // the condition's first column (9051:7), as `m_bIdleOn == false` gives and `!m_bIdleOn` doesn't (load one
-        // column later)
-        if (!m_bIdleOn)
+        // the original's load, compare and branch are all at the condition's first column (9051:7), as
+        // `m_bIdleOn == false` gives and `!m_bIdleOn` doesn't (load one column later)
+        if (m_bIdleOn == false)
         {
             float CarTargetCloseHeightOffset = 0.0f;
             float PedTargetCloseHeightOffset;
@@ -7262,22 +7259,33 @@ void CCamera::CamControl()
                                 if (pToGarageWeAreIn || PretendPlayerInAGarage)
                                 {
                                     PlayerPosition = pTargetEntity->GetPosition();
+                                    // the original holds the player's position (z included, loaded here) as the
+                                    // garage centre on the zone path below, and vecTestExitDirn folds to zero
+                                    CenterOfGarage = PlayerPosition;
                                     if (pToGarageWeAreIn)
                                     {
                                         pToGarageWeAreIn->FindDoorsWithGarage(&pDoor1, &pDoor2);
                                         if (pDoor1)
                                         {
-                                            CenterOfDoorOne = pDoor1->GetPosition();
+                                            // x and y only, as integer copies (ldrd; CenterOfDoorOne's x and y
+                                            // stay i32 through SROA), with z = 0 here and not on the last path
+                                            CenterOfDoorOne.x = pDoor1->GetPosition().x;
+                                            CenterOfDoorOne.y = pDoor1->GetPosition().y;
+                                            CenterOfDoorOne.z = 0.0f;
                                             DoorWeAreUnder = 1;
                                         }
                                         else if (pDoor2)
                                         {
-                                            CenterOfDoorTwo = pDoor2->GetPosition();
+                                            // the original never reads pDoor2's position: CenterOfDoorTwo's
+                                            // x and y stay unset (DoorFront takes undefined values on this path;
+                                            // only z, 0, is selected) in both garage cameras
+                                            CenterOfDoorTwo.z = 0.0f;
                                             DoorWeAreUnder = 2;
                                         }
                                         else
                                         {
-                                            CenterOfDoorOne = pTargetEntity->GetPosition();
+                                            CenterOfDoorOne.x = pTargetEntity->GetPosition().x;
+                                            CenterOfDoorOne.y = pTargetEntity->GetPosition().y;
                                             DoorWeAreUnder = 1;
                                         }
                                     }
@@ -7287,10 +7295,9 @@ void CCamera::CamControl()
                                         if ((PlayerPosition - CenterOfDoorOne).Magnitude2D() > 15.0f)
                                         {
                                             bool bFoundExitDirn = true;
-                                            // NOT APPLIED (size, see the top): the original stores (0, 0, 0):
-                                            // `pTargetEntity->GetPosition() - PlayerPosition` (its operator-'s
-                                            // v1 is the GetPosition() reference, r3); CenterOfGarage is unset here
-                                            CVector vecTestExitDirn = PlayerPosition - CenterOfGarage;
+                                            // the original stores (0, 0, 0): its operator-'s v1 is the
+                                            // GetPosition() reference (r3) and CenterOfGarage is PlayerPosition
+                                            CVector vecTestExitDirn = pTargetEntity->GetPosition() - CenterOfGarage;
                                             vecTestExitDirn.z = 0.0f;
                                             vecTestExitDirn.Normalise();
                                             float fMaxZoneDim = MAX(ABS(pZoneLikeAGarage->ZoneDef.Vec1X) +
@@ -7299,21 +7306,21 @@ void CCamera::CamControl()
                                                                         ABS(pZoneLikeAGarage->ZoneDef.Vec2Y));
                                             CVector vecTestExitPos =
                                                 pTargetEntity->GetPosition() + (2.0f * fMaxZoneDim) * vecTestExitDirn;
-                                            if (CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(),
-                                                                              vecTestExitPos, true, false, false, false,
-                                                                              false, false, true))
-                                            {
-                                                CenterOfDoorOne = vecTestExitPos;
-                                            }
-                                            else
+                                            // one assignment for both tests (9317, the first test's cbnz jumps to it); bFoundExitDirn's DWARF is
+                                            // const 1: the threaded `= false` leaves no location
+                                            if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(),
+                                                                               vecTestExitPos, true, false, false,
+                                                                               false, false, false, true))
                                             {
                                                 vecTestExitPos = pTargetEntity->GetPosition() -
                                                                  (2.0f * fMaxZoneDim) * vecTestExitDirn;
-                                                if (CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(),
-                                                                                  vecTestExitPos, true, false, false,
-                                                                                  false, false, false, true))
-                                                    CenterOfDoorOne = vecTestExitPos;
+                                                if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(),
+                                                                                   vecTestExitPos, true, false, false,
+                                                                                   false, false, false, true))
+                                                    bFoundExitDirn = false;
                                             }
+                                            if (bFoundExitDirn)
+                                                CenterOfDoorOne = vecTestExitPos;
                                         }
                                         DoorWeAreUnder = 1;
                                     }
@@ -7331,8 +7338,8 @@ void CCamera::CamControl()
                                     else
                                     {
                                         CenterOfDoorOne.z = 0.0f;
-                                        CenterOfGarage = pTargetEntity->GetPosition();
-                                        CenterOfGarage.z = 0.0f;
+                                        CenterOfGarage = CVector(pTargetEntity->GetPosition().x,
+                                                                 pTargetEntity->GetPosition().y, 0.0f);
                                     }
 
                                     if (DoorWeAreUnder == 1)
@@ -7659,7 +7666,7 @@ void CCamera::CamControl()
                                 }
                                 else if (pDoor2)
                                 {
-                                    CenterOfDoorTwo = pDoor2->GetPosition();
+                                    CenterOfDoorTwo.z = 0.0f;
                                     DoorWeAreUnder = 2;
                                 }
                                 else
@@ -7667,6 +7674,7 @@ void CCamera::CamControl()
                                     CenterOfDoorOne = pTargetEntity->GetPosition();
                                     DoorWeAreUnder = 1;
                                 }
+                                CenterOfDoorOne.z = 0.0f;
                             }
                             else
                             {
@@ -7683,20 +7691,18 @@ void CCamera::CamControl()
                                         ABS(pZoneLikeAGarage->ZoneDef.Vec1Y) + ABS(pZoneLikeAGarage->ZoneDef.Vec2Y));
                                     CVector vecTestExitPos =
                                         pTargetEntity->GetPosition() + (2.0f * fMaxZoneDim) * vecTestExitDirn;
-                                    if (CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), vecTestExitPos,
-                                                                      true, false, false, false, false, false, true))
-                                    {
-                                        CenterOfDoorOne = vecTestExitPos;
-                                    }
-                                    else
+                                    if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), vecTestExitPos,
+                                                                       true, false, false, false, false, false, true))
                                     {
                                         vecTestExitPos =
                                             pTargetEntity->GetPosition() - (2.0f * fMaxZoneDim) * vecTestExitDirn;
-                                        if (CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), vecTestExitPos,
-                                                                          true, false, false, false, false, false,
-                                                                          true))
-                                            CenterOfDoorOne = vecTestExitPos;
+                                        if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), vecTestExitPos,
+                                                                           true, false, false, false, false, false,
+                                                                           true))
+                                            bFoundExitDirn = false;
                                     }
+                                    if (bFoundExitDirn)
+                                        CenterOfDoorOne = vecTestExitPos;
                                 }
                                 DoorWeAreUnder = 1;
                             }
@@ -7714,8 +7720,8 @@ void CCamera::CamControl()
                             else
                             {
                                 CenterOfDoorOne.z = 0.0f;
-                                CenterOfGarage = pTargetEntity->GetPosition();
-                                CenterOfGarage.z = 0.0f;
+                                CenterOfGarage =
+                                    CVector(pTargetEntity->GetPosition().x, pTargetEntity->GetPosition().y, 0.0f);
                             }
 
                             if (DoorWeAreUnder == 1)
