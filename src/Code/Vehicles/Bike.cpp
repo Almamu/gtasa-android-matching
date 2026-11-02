@@ -378,7 +378,7 @@ void CBike::SetupSuspensionLines()
             {
                 if (pColData->m_pSphereArray[i].m_fRadius > 0.4f)
                     pColData->m_pSphereArray[i].m_fRadius =
-                        CMaths::Max(pColData->m_pSphereArray[i].m_vecCentre.z - fMinPos, 0.4f);
+                        CMaths::Max(0.4f, pColData->m_pSphereArray[i].m_vecCentre.z - fMinPos);
 
                 pColData->m_pSphereArray[i].m_vecCentre.z = fMinPos + pColData->m_pSphereArray[i].m_fRadius;
             }

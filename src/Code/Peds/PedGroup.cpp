@@ -1486,7 +1486,9 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                 {
                     if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
-                        const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                        // the range is the DWARF's (the inlined call's min and max are constants); the code adds
+                        // i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500 compile alike
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
                         CTaskComplexSequence task;
                         task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
                         task.AddTask(new CTaskComplexSmartFleeEntity(
@@ -1497,7 +1499,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                     }
                     else
                     {
-                        const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
                         CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
                         pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                     }
@@ -1549,7 +1551,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsLeaderQuitEnteringCar(const CE
 
                 if (pVeh)
                 {
-                    const int iDelay = i * 500 + CGeneral::GetRandomNumberInRange(250, 750);
+                    const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
                     CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
                     pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                 }
