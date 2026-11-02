@@ -1,22 +1,28 @@
 // Left: CEntity::ProcessLightsForEntity is decoded but 16 bytes short (3372 against 3388): register allocation only.
-// The original keeps `this` in r9 (spilled to sp+0xbc, `this+4` at sp+0xb8) and never hoists sp+0xe0 (the transform
-// result / Dir); ours keeps `this` in r5 (16-bit loads where the original's are 32-bit: most of the size) and hoists
-// sp+0xe0 into a free register. The flashiness cases then get other registers (ours spills LocalRandomSeed), the
-// FL_RANDOM_FLASHINESS tail isn't tail-merged into FL_RANDOM's, and the on-version corona block is placed elsewhere.
-// Two IR-level levers, neither with a known source shape:
-// - the phi order in the `if (ApplyLight)` switch's merge block (ColourMult, UpdateCoors, ApplyOffVersion,
-//   ApplyOnVersion; mem2reg's): ApplyOffVersion's before UpdateCoors's gives 0.86 (0.94 by mnemonic). mem2reg can't
-//   give it from the first SROA batch with the DWARF's locals (no population change of one or two allocas does, nor
-//   moving the cleanup slot; tools/m2rorder.py and a brute force); ApplyOffVersion (or it and UpdateCoors) escaping
-//   into a later batch through an inline taking `bool &` changes the early passes and is much worse.
-// - branch weights (sweep over the optimised IR): `else if (UpdateCoors)` likely, or the inlined UpdateCoronaCoors's
-//   range test unlikely, gives 0.885; with the phi order above as well, exactly 3388 bytes at 0.845 (0.956 by
-//   mnemonic). Zero-heuristic weights (20:12) on the ApplyOffVersion/UpdateCoors tests give 0.85, as if their phis
-//   weren't sliced to i1 in the original (docs/symptoms/not-vs-eq-false-decides-bool-phi-slicing.md); `== true`,
-//   `!= false` and `== false` spellings of the bool tests change nothing.
-// The original has lines with no code the draft lacks (comments or dead code): 13 before `if (GetIsTypeObject())`,
-// ~58 between the flashiness switch and the riots test, 14 after the m_flags test at 2629, 1 in the Dir test.
-// Everything else matches the original's code and columns.
+// The original keeps `this` in r9 (spilled to sp+0xbc, `this+4` in r10) and rematerialises sp+0xe0 at its uses; ours
+// keeps `this` in r5 (16-bit loads where the original's are 32-bit: most of the size) and gives the hoisted sp+0xe0 a
+// register. The on-version corona block is laid out elsewhere (the original rotates it to the loop's top), the
+// FL_RANDOM_FLASHINESS tail isn't tail-merged into FL_RANDOM's, and the flashiness cases get other registers.
+// The lever is the phi order in the merge block after the `if (ApplyLight)` switch: ours is ColourMult, UpdateCoors,
+// ApplyOffVersion, ApplyOnVersion (mem2reg's, first SROA); swapping UpdateCoors's and ApplyOffVersion's in the
+// optimised IR gives the original's layout and LightFade/ColourMult location lists, 0.862 (0.944 by mnemonic), 3380
+// bytes; with `else if (UpdateCoors)` weighted likely as well, 3388. No source found gives that order:
+// - mem2reg's first batch can't. Phi-path allocas pulled in from the end of its list are processed in declaration
+//   order, so two of them declared on consecutive lines always get the later one's phi first, whatever the other
+//   allocas (quick path, dead, temporaries); only reaching both in place would reverse them, which needs all but
+//   about three of the ~14 quick-path locals declared after them gone.
+// - ColourMult and ApplyOffVersion escaping until the inliner (second SROA batch; probed with an empty inline taking
+//   `T &`) gives exactly the order, but ApplyOffVersion's phis then stay i8 and are shrunk later: 0.72, 3384 bytes.
+//   Any escape of ApplyOffVersion, UpdateCoors or ApplyOnVersion is worse; ColourMult's alone changes nothing.
+// - Equivalent rewrites (case and statement orders, `== 0` / `== true` spellings, the riots switch, nested or merged
+//   `if`s, the WindowIndex test removed) all give the same object; the DWARF's locals, types and scopes agree.
+// Branch weights alone (sweep over the optimised IR): `else if (UpdateCoors)` likely or the inlined
+// UpdateCoronaCoors's range test unlikely gives 0.885, the riots test unlikely 0.851. The original's bool tests are on
+// i1 (`cmp rN, #1`), so not the zero heuristic of i8 phis.
+// The original has lines with no code the draft lacks (comments or code optimised away): 13 before
+// `if (GetIsTypeObject())`, ~58 between the flashiness switch and the riots test, 14 after the m_flags test at 2629,
+// 1 in the Dir test, 1 each before `if (GetModelIndex() == 464)` and the on-version RegisterCorona. SizeMult's
+// location list has an extra const 2.0 range in ours (DWARF only).
 
 #include "Coronas.h"
 #include "2DEffect.h"
@@ -943,7 +949,8 @@ void CEntity::ProcessLightsForEntity()
     {
         CVector Pos;
         C2dEffect *pEffect = pBaseModel->Get2dEffect(C);
-        float ColourMult;
+        // initialised here, not in the light case: the original's const 1.0 location starts at the m_type switch
+        float ColourMult = 1.0f;
 
         static const UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
 
@@ -953,7 +960,6 @@ void CEntity::ProcessLightsForEntity()
         switch (pEffect->m_type)
         {
         case ET_LIGHT:
-            ColourMult = 1.0f;
 
             TransformIntoWorldSpace(Pos, pEffect->m_posn);
 
@@ -1101,8 +1107,10 @@ void CEntity::ProcessLightsForEntity()
                 case FL_CYCLE_1:
                 case FL_CYCLE_2:
                 case FL_CYCLE_3:
-                    Int32 TimeInCycle =
-                        CTimer::GetTimeInMilliseconds() + (pEffect->attr.l.m_flashiness - FL_CYCLE_1) * 3333;
+                    // two statements: the call is inlined at the declaration's line and TimeInCycle's location list
+                    // starts with the time alone (r2)
+                    Int32 TimeInCycle = CTimer::GetTimeInMilliseconds();
+                    TimeInCycle += (pEffect->attr.l.m_flashiness - FL_CYCLE_1) * 3333;
                     TimeInCycle += GetPosition().x * 20.0f;
                     TimeInCycle += GetPosition().y * 10.0f;
                     TimeInCycle = TimeInCycle % 10000;
