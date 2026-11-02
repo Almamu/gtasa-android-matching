@@ -304,7 +304,12 @@ RxPipeline *RwIm3DGetRenderPipeline(RwPrimitiveType primType)
 RxPipeline *RwIm3DSetTransformPipeline(RxPipeline *pipeline)
 {
     // FAKEMATCH (#484): the DWARF has no local here; through the macro, the store's address is only computed after
-    // the branch (12 bytes more)
+    // the branch (12 bytes more). The line table fits RenderWare's if/else with a store in each arm (the store and
+    // the address have no row: merged locations), but at -O0 the `pipeline` arm starts with the load of its
+    // parameter (the right-hand side comes first), so SimplifyCFG can't hoist the common address and sinks it with
+    // the stores instead; forms that keep the stores apart (`pipeline = X = P` in the other arm, a return in each
+    // arm) let it hoist the address later, but InstCombine has made the other arm's copy an i32 store by then, so the
+    // stores stay apart and the return's loads come after them
     rwImmediGlobals *globals = RWPLUGINOFFSET(rwImmediGlobals, RwEngineInstance, _rwIm3DModule.globalsOffset);
 
     if (pipeline == NULL)
