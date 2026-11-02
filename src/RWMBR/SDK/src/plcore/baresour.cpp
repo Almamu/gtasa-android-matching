@@ -121,28 +121,38 @@ RwResEntry *RwResourcesAllocateResEntry(void *owner, RwResEntry **ownerRef, RwIn
     {
         RwLLLink *end, *cur;
 
-        if ((RWRESOURCESGLOBAL(res.currentSize) + size) <= RWRESOURCESGLOBAL(res.maxSize))
+        // FAKEMATCH: the scope and its unused local aren't in the original's DWARF (#1304). The original's loop
+        // body recomputes the globals' base (engine + offset) from the engine pointer and offset kept in two registers
+        // instead of carrying the test's base across the latch: its free-list code was reached through a block with
+        // several predecessors, so neither EarlyCSE run reused the test's loads there and GVN only merged them into
+        // phis after LoopRotate. A scope with a local around the test and the allocation gives that: the returns and
+        // the scope's normal exit meet in a cleanup dispatch that JumpThreading only removes after the second EarlyCSE
         {
-            entry = (RwResEntry *)RwMalloc(sizeof(RwResEntry) + size, 0);
-            if (!entry)
+            RwBool cleanupScope;
+
+            if ((RWRESOURCESGLOBAL(res.currentSize) + size) <= RWRESOURCESGLOBAL(res.maxSize))
             {
-                RWERROR((E_RW_NOMEM, sizeof(RwResEntry) + size));
-                return NULL;
+                entry = (RwResEntry *)RwMalloc(sizeof(RwResEntry) + size, 0);
+                if (!entry)
+                {
+                    RWERROR((E_RW_NOMEM, sizeof(RwResEntry) + size));
+                    return NULL;
+                }
+
+                rwLinkListAddLLLink(RWRESOURCESGLOBAL(res.usedEntries), &entry->link);
+                entry->owner = owner;
+                entry->size = size;
+                entry->ownerRef = ownerRef;
+                entry->destroyNotify = destroyNotify;
+                RWRESOURCESGLOBAL(res.currentSize) += size;
+
+                if (ownerRef)
+                {
+                    *ownerRef = entry;
+                }
+
+                return entry;
             }
-
-            rwLinkListAddLLLink(RWRESOURCESGLOBAL(res.usedEntries), &entry->link);
-            entry->owner = owner;
-            entry->size = size;
-            entry->ownerRef = ownerRef;
-            entry->destroyNotify = destroyNotify;
-            RWRESOURCESGLOBAL(res.currentSize) += size;
-
-            if (ownerRef)
-            {
-                *ownerRef = entry;
-            }
-
-            return entry;
         }
 
         cur = rwLinkListGetLastLLLink(RWRESOURCESGLOBAL(res.freeEntries));
