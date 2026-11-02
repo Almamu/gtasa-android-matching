@@ -686,8 +686,8 @@ static jboolean NVEventKeyEvent(JNIEnv *env, jobject thiz, jint action, jint key
     static jclass KeyCode_class = env->FindClass("android/view/KeyEvent");
     static jfieldID ACTION_UP_id = env->GetStaticFieldID(KeyCode_class, "ACTION_UP", "I");
     static int ACTION_UP = env->GetStaticIntField(KeyCode_class, ACTION_UP_id);
-    static int lastKeyCode;
     static int lastKeyAction;
+    static int lastKeyCode;
 
     NVEvent ev;
     if (keycode < 256)

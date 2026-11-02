@@ -7,6 +7,7 @@
 #include "OSWrapper/OS_BASE/LIB/LIBInput.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/nv_thread.h"
 #include "OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.h"
+#include "OSWrapper/OS_AND/BUILD/jnilibs/war_gamepad/war_gamepad.h"
 
 // defined in ANDGamepad.cpp (no header of it declares it)
 extern int lastGamepadType[4];
@@ -188,7 +189,7 @@ void OS_KeyboardRequest(int show)
     bool visible = OS_KeyboardIsSoftVisible();
     if (visible != show)
     {
-        NVThreadGetCurrentJNIEnv()->CallVoidMethod(NVEventGetPlatformAppHandle(), s_ShowKeyboard, show);
+        NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_ShowKeyboard, show);
         OS_KeyboardSoftEventInfo info;
         info.visible = visible;
         KeyboardWasVisible = visible;
@@ -198,7 +199,7 @@ void OS_KeyboardRequest(int show)
 
 bool OS_KeyboardIsSoftVisible()
 {
-    int shown = NVThreadGetCurrentJNIEnv()->CallBooleanMethod(NVEventGetPlatformAppHandle(), s_IsKeyboardShown);
+    int shown = NVThreadGetCurrentJNIEnv()->CallBooleanMethod(GetThiz(), s_IsKeyboardShown);
     if (!shown && KeyboardWasVisible)
     {
         OS_KeyboardSoftEventInfo info;

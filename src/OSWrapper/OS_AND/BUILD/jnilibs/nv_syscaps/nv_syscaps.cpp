@@ -13,7 +13,7 @@ typedef khronos_uint64_t EGLuint64NV;
 typedef EGLuint64NV (*PFNEGLGETSYSTEMTIMEFREQUENCYNVPROC)();
 typedef EGLuint64NV (*PFNEGLGETSYSTEMTIMENVPROC)();
 
-char separators[6] = {' ', '\t', '\n', '\r', ',', '\0'};
+char separators[6] = {' ', '\t', '\n', '\r', '\0', ':'};
 
 bool charIsSeparator(char c)
 {
@@ -171,8 +171,7 @@ static void logExtensionsStrings(const char *exts)
     }
 }
 
-// Same code as the original; only its calls to logExtensionsStrings differ, waiting for the unit's layout (the draft's
-// first comment). The shapes come from the DWARF's locals and the line table's columns: the cpuinfo block's findstr
+// The shapes come from the DWARF's locals and the line table's columns: the cpuinfo block's findstr
 // (432) holds each findDataStringEOL result (calls at 435, 439 and 444, tests at 440:8 and, one level deeper, 445:9;
 // 436:33 is the "!=" after NULL), tmparch/tmppart (461, 465 at column 25: declarations) are reassigned by the two
 // findDataNextToken calls (462, 463), and the meminfo block declares mts and findstr (488, 489: the call at 489:25),

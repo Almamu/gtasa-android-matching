@@ -213,50 +213,50 @@ void LIB_InputEvent(OSEventType type, void *data)
 {
     switch (type)
     {
+    case OSET_PointerButton:
+    {
+        const OS_PointerButtonEventInfo *info = (const OS_PointerButtonEventInfo *)data;
+        ButtonContainer<3> &pointer = pointers[info->deviceId];
+        pointer.HandleButton(info->state, info->buttonId, info->time, info->force);
+        pointer.HandleMove(info->x, info->y, info->force);
+        break;
+    }
+    case OSET_PointerMove:
+    {
+        const OS_PointerMoveEventInfo *info = (const OS_PointerMoveEventInfo *)data;
+        ButtonContainer<3> &pointer = pointers[info->deviceId];
+        pointer.HandleMove(info->x, info->y, info->force);
+        break;
+    }
+    case OSET_PointerWheel:
+    {
+        const OS_PointerWheelInfo *info = (const OS_PointerWheelInfo *)data;
+        ButtonContainer<3> &pointer = pointers[info->deviceId];
+        pointer.AccumulatedWheelDelta += info->fWheelDelta;
+        break;
+    }
     case OSET_KeyboardDown:
     {
-        OS_KeyboardEventInfo *info = (OS_KeyboardEventInfo *)data;
+        const OS_KeyboardEventInfo *info = (const OS_KeyboardEventInfo *)data;
         keys.HandleButton(OSPS_ButtonPressed, info->key, OS_TimeAccurate(), 0.0f);
         break;
     }
     case OSET_KeyboardUp:
     {
-        OS_KeyboardEventInfo *info = (OS_KeyboardEventInfo *)data;
+        const OS_KeyboardEventInfo *info = (const OS_KeyboardEventInfo *)data;
         keys.HandleButton(OSPS_ButtonReleased, info->key, OS_TimeAccurate(), 0.0f);
-        break;
-    }
-    case OSET_PointerMove:
-    {
-        OS_PointerMoveEventInfo *info = (OS_PointerMoveEventInfo *)data;
-        ButtonContainer<3> *pointer = &pointers[info->deviceId];
-        pointer->HandleMove(info->x, info->y, info->force);
-        break;
-    }
-    case OSET_PointerButton:
-    {
-        OS_PointerButtonEventInfo *info = (OS_PointerButtonEventInfo *)data;
-        ButtonContainer<3> *pointer = &pointers[info->deviceId];
-        pointer->HandleButton(info->state, info->buttonId, info->time, info->force);
-        pointer->HandleMove(info->x, info->y, info->force);
         break;
     }
     case OSET_GamepadButtonDown:
     {
-        OS_GamepadButtonEventInfo *info = (OS_GamepadButtonEventInfo *)data;
+        const OS_GamepadButtonEventInfo *info = (const OS_GamepadButtonEventInfo *)data;
         gamepads[info->padId].HandleButton(OSPS_ButtonPressed, info->buttonId, OS_TimeAccurate(), 0.0f);
         break;
     }
     case OSET_GamepadButtonUp:
     {
-        OS_GamepadButtonEventInfo *info = (OS_GamepadButtonEventInfo *)data;
+        const OS_GamepadButtonEventInfo *info = (const OS_GamepadButtonEventInfo *)data;
         gamepads[info->padId].HandleButton(OSPS_ButtonReleased, info->buttonId, OS_TimeAccurate(), 0.0f);
-        break;
-    }
-    case OSET_PointerWheel:
-    {
-        OS_PointerWheelInfo *info = (OS_PointerWheelInfo *)data;
-        ButtonContainer<3> *pointer = &pointers[info->deviceId];
-        pointer->AccumulatedWheelDelta += info->fWheelDelta;
         break;
     }
     default:

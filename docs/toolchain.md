@@ -115,8 +115,8 @@ memory of the CRT's sort, where `clang.exe` is the original's own program. How i
   `tools/verify-pr.sh` uses it) is fine.
 - `GTASA_CLANG=linux tools/cc.sh ...` (or `GTASA_CLANG=linux make`, after touching what should rebuild) uses the
   Linux `ndk-clang`/`ndk-clang++` instead: faster and without wine, for experiments and to tell a host difference
-  from a source one. `Automobile.cpp` gets 130 of its 133 functions with it, so with that unit in `src/` the library
-  isn't identical.
+  from a source one. `Automobile.cpp` gets 130 of its 133 functions with it and `TaskCarAccessories.cpp` 372 of its
+  373, so with those units in `src/` the library isn't identical.
 
 A function stuck on a use-list order (a `nonnull` on some calls but not others, uses rewritten in another order,
 tails merged differently) is now compiled by the original's compiler, so look in the source first. The switch

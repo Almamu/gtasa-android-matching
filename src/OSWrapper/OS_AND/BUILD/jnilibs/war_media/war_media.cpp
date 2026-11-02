@@ -1,6 +1,6 @@
 // OSWrapper/OS_AND/BUILD/jnilibs/war_media/war_media.cpp: part of the Code/Android/OSWrapperInt.cpp unity build (see its first comment).
-// s_event_globalThiz is nv_event.cpp's static (included before this file in the unity build); the DWARF shows
-// which functions go through war_gamepad.cpp's GetThiz() instead (its inlined copies' call lines).
+// Every call passes war_gamepad.cpp's GetThiz() (the DWARF's inlined copies of it, which inline
+// NVEventGetPlatformAppHandle in turn), none reads nv_event.cpp's s_event_globalThiz directly.
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,7 +68,7 @@ void *AND_GetJNI()
 }
 void *AND_GetObj()
 {
-    return s_event_globalThiz;
+    return GetThiz();
 }
 
 void AND_MovieInit(JNIEnv *env)
@@ -148,7 +148,7 @@ bool AND_IsAppInstalled(const char *app)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring japp = env->NewStringUTF(app);
-    bool result = env->CallBooleanMethod(s_event_globalThiz, s_IsAppInstalled, japp);
+    bool result = env->CallBooleanMethod(GetThiz(), s_IsAppInstalled, japp);
     env->DeleteLocalRef(japp);
     return result;
 }
@@ -157,7 +157,7 @@ void AND_OpenLink(const char *link)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jlink = env->NewStringUTF(link);
-    env->CallVoidMethod(s_event_globalThiz, s_OpenLink, jlink);
+    env->CallVoidMethod(GetThiz(), s_OpenLink, jlink);
     env->DeleteLocalRef(jlink);
 }
 
@@ -168,11 +168,11 @@ const char *AND_GetAppId()
     if (staticAppId[0] == 0)
     {
         JNIEnv *env = NVThreadGetCurrentJNIEnv();
-        jstring str = (jstring)env->CallObjectMethod(s_event_globalThiz, s_GetAppId);
-        jboolean isCopy;
-        const char *chars = env->GetStringUTFChars(str, &isCopy);
-        strcpy(staticAppId, chars);
-        env->ReleaseStringUTFChars(str, chars);
+        jstring str = (jstring)env->CallObjectMethod(GetThiz(), s_GetAppId);
+        jboolean boolRet;
+        const char *stringData = env->GetStringUTFChars(str, &boolRet);
+        strcpy(staticAppId, stringData);
+        env->ReleaseStringUTFChars(str, stringData);
         env->DeleteLocalRef(str);
     }
     return staticAppId;
@@ -203,8 +203,8 @@ void AND_PlayMovie(const char *filename, bool skippable, bool looping, float vol
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jfilename = env->NewStringUTF(filename);
-    env->CallVoidMethod(s_event_globalThiz, s_PlayMovieInWindow, jfilename, 0, 0, windowSize[0], windowSize[1], volume,
-                        0, 0, looping, false);
+    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, jfilename, 0, 0, windowSize[0], windowSize[1], volume, 0, 0,
+                        looping, false);
     env->DeleteLocalRef(jfilename);
 }
 
@@ -212,9 +212,9 @@ void AND_PlayMovie(const char *filename, bool skippable, bool looping, int offse
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jfilename = env->NewStringUTF(filename);
-    env->CallVoidMethod(s_event_globalThiz, s_PlayMovieInWindow, jfilename, 0, 0, windowSize[0], windowSize[1], volume,
-                        offset, length, looping, false);
-    env->CallVoidMethod(s_event_globalThiz, s_MovieIsSkippable, skippable);
+    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, jfilename, 0, 0, windowSize[0], windowSize[1], volume, offset,
+                        length, looping, false);
+    env->CallVoidMethod(GetThiz(), s_MovieIsSkippable, skippable);
     env->DeleteLocalRef(jfilename);
 }
 
@@ -223,58 +223,58 @@ void AND_MoviePlayInWindow(const char *filename, int x, int y, int width, int he
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jfilename = env->NewStringUTF(filename);
-    env->CallVoidMethod(s_event_globalThiz, s_PlayMovieInWindow, jfilename, x, y, width, height, volume, offset, length,
-                        looping, true);
-    env->CallVoidMethod(s_event_globalThiz, s_MovieIsSkippable, skippable);
+    env->CallVoidMethod(GetThiz(), s_PlayMovieInWindow, jfilename, x, y, width, height, volume, offset, length, looping,
+                        true);
+    env->CallVoidMethod(GetThiz(), s_MovieIsSkippable, skippable);
     env->DeleteLocalRef(jfilename);
 }
 
 void AND_MovieIsSkippable(bool bSkippable)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_MovieIsSkippable, bSkippable);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_MovieIsSkippable, bSkippable);
 }
 
 void AND_StopMovie()
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_StopMovie);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_StopMovie);
 }
 
 int AND_IsMoviePlaying()
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(s_event_globalThiz, s_IsMoviePlaying);
+    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_IsMoviePlaying);
 }
 
 void AND_MovieSetText(const char *text, bool DisplayNow, bool isSubtitle)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jtext = env->NewStringUTF(text);
-    env->CallVoidMethod(s_event_globalThiz, s_MovieSetText, jtext, DisplayNow, isSubtitle);
+    env->CallVoidMethod(GetThiz(), s_MovieSetText, jtext, DisplayNow, isSubtitle);
     env->DeleteLocalRef(jtext);
 }
 
 void AND_MovieClearText(bool isSubtitle)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_MovieClearText);  // isSubtitle isn't passed
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_MovieClearText);  // isSubtitle isn't passed
 }
 
 void AND_MovieDisplayText(bool disp)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_MovieDisplayText);  // disp isn't passed
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_MovieDisplayText);  // disp isn't passed
 }
 
 void AND_MovieTextScale(int textScale)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_MovieTextScale, textScale);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_MovieTextScale, textScale);
 }
 
 int AND_DeviceLocale()
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(s_event_globalThiz, s_GetDeviceLocale);
+    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_GetDeviceLocale);
 }
 
 int AND_GetDeviceInfo(int index)
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(s_event_globalThiz, s_GetDeviceInfo, index);
+    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_GetDeviceInfo, index);
 }
 
 int AND_DeviceType()
@@ -290,7 +290,7 @@ const char *AND_GetAndroidBuildinfo(int index)
     if (index < 0 || index > 2)
         return "UNKNOWN";
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = (jstring)env->CallObjectMethod(s_event_globalThiz, s_GetAndroidBuildinfo, index);
+    jstring str = (jstring)env->CallObjectMethod(GetThiz(), s_GetAndroidBuildinfo, index);
     jboolean isCopy;
     const char *chars = env->GetStringUTFChars(str, &isCopy);
     strcpy(staticBuildinfo[index], chars);
@@ -304,25 +304,25 @@ char staticDeviceID[256];
 const char *AND_GetDeviceID()
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring str = (jstring)env->CallObjectMethod(s_event_globalThiz, s_GetDeviceID);
-    jboolean isCopy;
-    const char *chars = env->GetStringUTFChars(str, &isCopy);
-    strncpy(staticDeviceID, chars, 128);
-    env->ReleaseStringUTFChars(str, chars);
+    jstring str = (jstring)env->CallObjectMethod(GetThiz(), s_GetDeviceID);
+    jboolean boolRet;
+    const char *stringData = env->GetStringUTFChars(str, &boolRet);
+    strncpy(staticDeviceID, stringData, 128);
+    env->ReleaseStringUTFChars(str, stringData);
     env->DeleteLocalRef(str);
     return staticDeviceID;
 }
 
 int AND_GetSpecialBuildType()
 {
-    return NVThreadGetCurrentJNIEnv()->CallIntMethod(s_event_globalThiz, s_GetSpecialBuildType);
+    return NVThreadGetCurrentJNIEnv()->CallIntMethod(GetThiz(), s_GetSpecialBuildType);
 }
 
 void OS_SendStatEvent(const char *eventId, bool timedEvent)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jeventId = env->NewStringUTF(eventId);
-    env->CallVoidMethod(s_event_globalThiz, s_SendStatEvent, jeventId, timedEvent);
+    env->CallVoidMethod(GetThiz(), s_SendStatEvent, jeventId, timedEvent);
     env->DeleteLocalRef(jeventId);
 }
 
@@ -330,7 +330,7 @@ void OS_SendTimedStatEventEnd(const char *eventId)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jeventId = env->NewStringUTF(eventId);
-    env->CallVoidMethod(s_event_globalThiz, s_SendTimedStatEventEnd, jeventId);
+    env->CallVoidMethod(GetThiz(), s_SendTimedStatEventEnd, jeventId);
     env->DeleteLocalRef(jeventId);
 }
 
@@ -340,7 +340,7 @@ void OS_SendStatEventValue(const char *eventId, const char *pName, const char *p
     jstring jeventId = env->NewStringUTF(eventId);
     jstring jname = env->NewStringUTF(pName);
     jstring jvalue = env->NewStringUTF(pValue);
-    env->CallVoidMethod(s_event_globalThiz, s_SendStatEventParam, jeventId, jname, jvalue, timedEvent);
+    env->CallVoidMethod(GetThiz(), s_SendStatEventParam, jeventId, jname, jvalue, timedEvent);
     env->DeleteLocalRef(jvalue);
     env->DeleteLocalRef(jname);
     env->DeleteLocalRef(jeventId);
@@ -355,7 +355,7 @@ bool OS_ServiceAppCommand(const char *cmd, const char *args)
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jcmd = env->NewStringUTF(cmd);
     jstring jargs = env->NewStringUTF(args);
-    bool result = env->CallBooleanMethod(s_event_globalThiz, s_ServiceAppCommand, jcmd, jargs);
+    bool result = env->CallBooleanMethod(GetThiz(), s_ServiceAppCommand, jcmd, jargs);
     env->DeleteLocalRef(jcmd);
     env->DeleteLocalRef(jargs);
     return result;
@@ -366,7 +366,7 @@ int OS_ServiceAppCommandValue(const char *cmd, const char *args)
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jcmd = env->NewStringUTF(cmd);
     jstring jargs = env->NewStringUTF(args);
-    int result = env->CallIntMethod(s_event_globalThiz, s_ServiceAppCommandValue, jcmd, jargs);
+    int result = env->CallIntMethod(GetThiz(), s_ServiceAppCommandValue, jcmd, jargs);
     env->DeleteLocalRef(jcmd);
     env->DeleteLocalRef(jargs);
     return result;
@@ -376,7 +376,7 @@ bool OS_ServiceAppCommandInt(const char *cmd, int args)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring jcmd = env->NewStringUTF(cmd);
-    bool result = env->CallBooleanMethod(s_event_globalThiz, s_ServiceAppCommandInt, jcmd, args);
+    bool result = env->CallBooleanMethod(GetThiz(), s_ServiceAppCommandInt, jcmd, args);
     env->DeleteLocalRef(jcmd);
     return result;
 }
@@ -384,18 +384,18 @@ bool OS_ServiceAppCommandInt(const char *cmd, int args)
 void OS_SystemMemoryStats(int *AvailableMemory, int *TotalMemory, int *LowThreashhold)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    int available = env->CallIntMethod(s_event_globalThiz, s_getAvailableMemory);
+    int available = env->CallIntMethod(GetThiz(), s_getAvailableMemory);
     if (AvailableMemory)
         *AvailableMemory = available;
     if (TotalMemory)
-        *TotalMemory = env->CallIntMethod(s_event_globalThiz, s_getTotalMemory);
+        *TotalMemory = env->CallIntMethod(GetThiz(), s_getTotalMemory);
     if (LowThreashhold)
-        *LowThreashhold = env->CallIntMethod(s_event_globalThiz, s_getLowThreshhold);
+        *LowThreashhold = env->CallIntMethod(GetThiz(), s_getLowThreshhold);
 }
 
 float OS_ScreenGetInches()
 {
-    return NVThreadGetCurrentJNIEnv()->CallFloatMethod(s_event_globalThiz, s_getScreenWidthInches);
+    return NVThreadGetCurrentJNIEnv()->CallFloatMethod(GetThiz(), s_getScreenWidthInches);
 }
 
 void LoadAllGamesFromCloud()
@@ -424,22 +424,22 @@ bool NewCloudSaveAvailable(int nIndex)
 
 void OS_MovieKeepAspectRatio(bool keep)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_MovieKeepAspectRatio, keep);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_MovieKeepAspectRatio, keep);
 }
 
 void AND_ScreenSetWakeLock(bool enabled)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_ScreenSetWakeLock, enabled);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_ScreenSetWakeLock, enabled);
 }
 
 bool AND_DeviceIsTV()
 {
-    return NVThreadGetCurrentJNIEnv()->CallBooleanMethod(s_event_globalThiz, s_IsTV);
+    return NVThreadGetCurrentJNIEnv()->CallBooleanMethod(GetThiz(), s_IsTV);
 }
 
 void AND_CreateTextBox(int id, int x, int y, int x2, int y2)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_CreateTextBox, id, x, y, x2, y2);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_CreateTextBox, id, x, y, x2, y2);
 }
 
 bool AND_CreateBitmap(char *bytes, int length)
@@ -447,7 +447,7 @@ bool AND_CreateBitmap(char *bytes, int length)
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jbyteArray array = env->NewByteArray(length);
     env->SetByteArrayRegion(array, 0, length, (jbyte *)bytes);
-    bool result = env->CallBooleanMethod(s_event_globalThiz, s_ConvertToBitmap, array, length);
+    bool result = env->CallBooleanMethod(GetThiz(), s_ConvertToBitmap, array, length);
     env->DeleteLocalRef(array);
     return result;
 }
@@ -455,12 +455,12 @@ bool AND_CreateBitmap(char *bytes, int length)
 // the original calls ConvertToBitmap here, not VibratePhone
 void AND_VibratePhone(int length)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_ConvertToBitmap, length);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_ConvertToBitmap, length);
 }
 
 void AND_VibratePhoneEffect(int effect)
 {
-    NVThreadGetCurrentJNIEnv()->CallVoidMethod(s_event_globalThiz, s_VibratePhoneEffect, effect);
+    NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_VibratePhoneEffect, effect);
 }
 
 bool OS_ServiceIsNetworkAvailable()
