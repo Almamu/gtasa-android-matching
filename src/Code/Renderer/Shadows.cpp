@@ -358,25 +358,29 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
         case VEHICLE_SHADOW_RCBARON:
             fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
             break;
-        case VEHICLE_SHADOW_HELI:
-            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
-            break;
         case VEHICLE_SHADOW_HUGEPLANE:
             fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 512.0f : 288.0f;
             break;
+        case VEHICLE_SHADOW_HELI:
+            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 256.0f : 144.0f;
+            break;
         default:
-            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f;
-            if (DistSqr >= fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
+            // the line table has the setting's test and the distance test on one line (a macro, perhaps), and no
+            // location for fMAX_SHADOW_DISTANCE before the advanced shadows test: it's set after it
+            if (DistSqr >= (MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f) *
+                               (MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f))
                 return;
             if (UseAdvancedShadows(pVehicle->GetVehicleType()))
             {
                 g_realTimeShadowMan.DoShadowThisFrame(pVehicle);
                 return;
             }
+            fMAX_SHADOW_DISTANCE = MobileSettings::Get(MS_Shadows) == 2 ? 32.0f : 18.0f;
+            bDrawShadow = true;
             break;
         }
 
-        if (DistSqr < fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
+        if (bDrawShadow || DistSqr < fMAX_SHADOW_DISTANCE * fMAX_SHADOW_DISTANCE)
         {
             const float Dist = CMaths::Sqrt(DistSqr);
             Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
@@ -392,16 +396,11 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
 
             switch (ModelIndex)
             {
-            case 448:
-            case 461:
-            case 462:
-            case 481:
-            case 509:
-            case 510:
-            case 521:
-            case 522:
-                ShadowLength *= 1.2f;
-                DisplaceScale = 0.05f;
+            case 465:
+            case 501:
+                ShadowLength *= 1.5f;
+                ShadowWidth *= 2.0f;
+                DisplaceScale = 0.2f;
                 break;
             case 417:
             case 425:
@@ -413,17 +412,22 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
                 ShadowLength *= 1.4f;
                 DisplaceScale = 0.5f;
                 break;
+            case 448:
+            case 461:
+            case 462:
+            case 481:
+            case 509:
+            case 510:
+            case 521:
+            case 522:
+                ShadowLength *= 1.2f;
+                DisplaceScale = 0.05f;
+                break;
             case 463:
             case 468:
             case 523:
                 ShadowLength *= 1.5f;
                 DisplaceScale = 0.03f;
-                break;
-            case 465:
-            case 501:
-                ShadowWidth *= 2.0f;
-                ShadowLength *= 1.5f;
-                DisplaceScale = 0.2f;
                 break;
             case 539:
                 return;
@@ -466,9 +470,9 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
                     ShadowDepth = 50.0f;
                 break;
             case VEHICLE_SHADOW_RCBARON:
-                ShadowWidth *= 2.2f;
-                ShadowLength *= 1.5f;
                 pShadowTexture = gpShadowBaronTex;
+                ShadowLength *= 1.5f;
+                ShadowWidth *= 2.2f;
                 break;
             case VEHICLE_SHADOW_CAR:
                 pShadowTexture = gpShadowCarTex;
