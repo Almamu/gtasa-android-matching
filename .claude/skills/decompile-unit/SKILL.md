@@ -31,7 +31,8 @@ first for the environment (NixOS: run everything through `direnv exec .`).
    `// FAKEMATCH: <why>` and a `cleanup`-labelled issue: declaration lines, statement order, case order, an extra
    local, a cast, a type, duplicated code. Tag every one; it's easy to under-report them. Units that don't match go
    to `wip/` (with a first comment saying what's left); one or two stubborn same-size functions can go in
-   `config/nonmatching.csv`. `wip/` drafts are compiled and their matching functions count toward progress, so a
+   `config/nonmatching.csv` (each object with rows gets a `nonmatching` issue, `tools/nonmatching.py --create`,
+   once the pull request merges; say in your report that it's needed rather than opening it yourself). `wip/` drafts are compiled and their matching functions count toward progress, so a
    draft must compile.
 7. **Pace yourself**: keep the tree buildable as you go (the draft compiles, `make` stays identical), save copies
    of working states, and stop drafting new functions about 30 turns before your turn limit, to leave room for the

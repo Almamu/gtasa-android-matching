@@ -65,10 +65,17 @@ python tools/chunks.py --create    # create the missing issues with gh (asks not
   (`#29: RWMBR/SDK/world bameshop to src/`), say `Part of #N` until every unit is in `src/`, and `Closes #N` with the
   last one.
 - **Cleanup issues** (label `cleanup`, FAKEMATCH workarounds) are claimed the same way.
+- **Nonmatching issues** (label `nonmatching`, titled `Nonmatching: <source>`): one per object with functions in
+  `config/nonmatching.csv`, listing them with their notes (user decision, 2026-11-02). Their unit builds from `src/`
+  and its chunk is usually closed, so this is what keeps those functions visible. They're claimed, parked
+  (`tools/release.py` lists the object's rows left) and listed by `tools/claims.py` like chunks; a pull request that
+  makes one match removes its row and says `Part of #N`, or `Closes #N` when it removes the object's last row.
 - **Keeping them current**: the maintainer runs `tools/claims.py` now and then. It lists the claimed chunk issues
   with their claimant and last activity (comments, and pull requests titled `#N: ...`), and flags the stale ones;
-  `--stale` shows only those, to ask on. `--available` lists the open chunks nobody holds,
+  `--stale` shows only those, to ask on. `--available` lists the open chunks and nonmatching issues nobody holds,
   parked ones first (their last comment says where each unit stands): the place to pick work from.
+  `tools/nonmatching.py` checks that every object in `config/nonmatching.csv` has an open nonmatching issue and that
+  no open one has run out of rows (`--create` opens the missing ones).
 
 New contributors working with agents: start with [contributing-with-agents.md](contributing-with-agents.md).
 
@@ -81,7 +88,9 @@ New contributors working with agents: start with [contributing-with-agents.md](c
 - **A unit with one or two stubborn functions can go in anyway**: list each in `config/nonmatching.csv` (object,
   mangled name, why). The build takes that function's bytes, relocations, mapping symbols and unwind entry from the
   original (`tools/graft.py --from-piece`); the source keeps the best attempt, which must compile to the original's
-  size. `make diff` reports these functions as taken from the original, and they don't count as decompiled.
+  size. `make diff` reports these functions as taken from the original, and they don't count as decompiled. Each
+  object with rows has a `nonmatching` issue ([Claims](#claims)): after the pull request that adds an object's first
+  row merges, run `tools/nonmatching.py --create` (the maintainer does if you can't create issues).
 - **Workarounds are marked**: code that matches but probably isn't what the original said (an order found with
   `tools/permuter.py`, an empty `__asm__` barrier, an odd copy) gets a `// FAKEMATCH: <why>` comment, and an issue
   labelled `cleanup` to find the natural form. `make fakematches` lists them. They're fine to merge: the unit counts
