@@ -322,70 +322,79 @@ void CMatrix::SetRotate(const CQuaternion &q)
 
 void CMatrix::RotateX(float a)
 {
-    float c = CMaths::Cos(a);
-    float s = CMaths::Sin(a);
-    float oyx = yx;
-    float oyy = yy;
-    float oyz = yz;
-    float oty = ty;
-    float ozx = zx;
-    float ozy = zy;
-    float ozz = zz;
-    float otz = tz;
-    yx = c * oyx - s * ozx;
-    zx = c * ozx + s * oyx;
-    yy = c * oyy - s * ozy;
-    zy = c * ozy + s * oyy;
-    yz = c * oyz - s * ozz;
-    zz = c * ozz + s * oyz;
-    ty = c * oty - s * otz;
-    tz = c * otz + s * oty;
+    float ca = CMaths::Cos(a);
+    float sa = CMaths::Sin(a);
+
+    float tmp[8];
+    tmp[0] = ca * yx - sa * zx;
+    tmp[1] = ca * zx + sa * yx;
+    tmp[2] = ca * yy - sa * zy;
+    tmp[3] = ca * zy + sa * yy;
+    tmp[4] = ca * yz - sa * zz;
+    tmp[5] = ca * zz + sa * yz;
+    tmp[6] = ca * ty - sa * tz;
+    tmp[7] = ca * tz + sa * ty;
+
+    yx = tmp[0];
+    zx = tmp[1];
+    yy = tmp[2];
+    zy = tmp[3];
+    yz = tmp[4];
+    zz = tmp[5];
+    ty = tmp[6];
+    tz = tmp[7];
 }
 
 void CMatrix::RotateY(float a)
 {
-    // FAKEMATCH: reading the x components between the Cos and Sin calls gives the original's operand order (see
-    // docs/headers.md, Reassociate ranks); RotateX and RotateZ read everything after both calls
-    float c = CMaths::Cos(a);
-    float oxx = xx;
-    float oxy = xy;
-    float oxz = xz;
-    float otx = tx;
-    float s = CMaths::Sin(a);
-    float ozx = zx;
-    float ozy = zy;
-    float ozz = zz;
-    float otz = tz;
-    xx = c * oxx + s * ozx;
-    zx = c * ozx - s * oxx;
-    xy = c * oxy + s * ozy;
-    zy = c * ozy - s * oxy;
-    xz = c * oxz + s * ozz;
-    zz = c * ozz - s * oxz;
-    tx = c * otx + s * otz;
-    tz = c * otz - s * otx;
+    float ca = CMaths::Cos(a);
+    float sa = CMaths::Sin(a);
+
+    // The original wrote two statements per line (424-427); the columns put a unary minus before the second one's
+    // sa (its operators sit one column further right than RotateX's), which gives Reassociate the xx * sa order
+    float tmp[8];
+    tmp[0] = ca * xx + sa * zx;
+    tmp[1] = -sa * xx + ca * zx;
+    tmp[2] = ca * xy + sa * zy;
+    tmp[3] = -sa * xy + ca * zy;
+    tmp[4] = ca * xz + sa * zz;
+    tmp[5] = -sa * xz + ca * zz;
+    tmp[6] = ca * tx + sa * tz;
+    tmp[7] = -sa * tx + ca * tz;
+
+    xx = tmp[0];
+    zx = tmp[1];
+    xy = tmp[2];
+    zy = tmp[3];
+    xz = tmp[4];
+    zz = tmp[5];
+    tx = tmp[6];
+    tz = tmp[7];
 }
 
 void CMatrix::RotateZ(float a)
 {
-    float c = CMaths::Cos(a);
-    float s = CMaths::Sin(a);
-    float oxx = xx;
-    float oxy = xy;
-    float oxz = xz;
-    float otx = tx;
-    float oyx = yx;
-    float oyy = yy;
-    float oyz = yz;
-    float oty = ty;
-    xx = c * oxx - s * oyx;
-    yx = c * oyx + s * oxx;
-    xy = c * oxy - s * oyy;
-    yy = c * oyy + s * oxy;
-    xz = c * oxz - s * oyz;
-    yz = c * oyz + s * oxz;
-    tx = c * otx - s * oty;
-    ty = c * oty + s * otx;
+    float ca = CMaths::Cos(a);
+    float sa = CMaths::Sin(a);
+
+    float tmp[8];
+    tmp[0] = ca * xx - sa * yx;
+    tmp[1] = ca * yx + sa * xx;
+    tmp[2] = ca * xy - sa * yy;
+    tmp[3] = ca * yy + sa * xy;
+    tmp[4] = ca * xz - sa * yz;
+    tmp[5] = ca * yz + sa * xz;
+    tmp[6] = ca * tx - sa * ty;
+    tmp[7] = ca * ty + sa * tx;
+
+    xx = tmp[0];
+    yx = tmp[1];
+    xy = tmp[2];
+    yy = tmp[3];
+    xz = tmp[4];
+    yz = tmp[5];
+    tx = tmp[6];
+    ty = tmp[7];
 }
 
 void CMatrix::Rotate(float ax, float ay, float az)
