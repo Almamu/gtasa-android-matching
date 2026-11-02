@@ -16,4 +16,8 @@ enclosing one (one less): moving it out let GroundFound share its slot, gave the
 offset, and took the function from 13412 to 13376 bytes. Three explicit `{}` blocks around `pZoneLikeAGarage`
 and `iVehicleType` were wrong the same way (the original declares them directly in the `else` blocks, which then
 enclose the zoom and weapon-mode locals one level deeper). `locals.py` prints the original's nesting as indentation;
-for an object, parse `llvm-dwarfdump --debug-info` (one level per nested DIE).
+`tools/dwcmp.py --scopes` compares it with an object's. On the draft before these fixes it prints four `nest!`
+groups for `CamControl` and nothing after them: the original's `iVehicleType` and `pZoneLikeAGarage` blocks enclose
+the zoom and weapon-mode locals and ours (the `{}` blocks) don't, and the garage code's two blocks are nested the
+other way round (`original {9691 ...} (depth 4: GroundFound,HeightUp,GroundZ) doesn't` enclose `player`... where
+`ours {7628 ...} (depth 3: GroundFound,GroundZ,HeightUp) encloses them`).
