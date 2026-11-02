@@ -549,13 +549,11 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(const CPed &ped, co
     if (iPlane1 < 0 || iPlane2 < 0)
         return 0;
 
-    // FAKEMATCH: the DWARF declares iTargetCorner1 on line 926 and iTargetCorner2 on 927 (the original computes the
-    // +3 remainder first); declared in that order, the remainders are scheduled the other way round and the function
-    // is 4 bytes longer (Thumb register encodings). Only this order gives the original's IR order.
-    // Cleanup: #943.
+    // `+ 4 - 1`: the line table puts each `+ 4` add on the line before its own (the `- 1`'s line, two columns before
+    // it), as EarlyCSE keeps that copy of `iPlane + 4`; the `- 1` folds into a `+ 3` (#943).
+    const int iTargetCorner1 = (iPlane2 + 4 - 1) % 4;
     const int iTargetCorner2 = (iPlane2 + 4) % 4;
-    const int iTargetCorner1 = (iPlane2 + 3) % 4;
-    const int iStartCorner1 = (iPlane1 + 3) % 4;
+    const int iStartCorner1 = (iPlane1 + 4 - 1) % 4;
     const int iStartCorner2 = (iPlane1 + 4) % 4;
 
     CVector vPath1[5];

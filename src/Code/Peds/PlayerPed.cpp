@@ -741,22 +741,18 @@ void CPlayerPed::SetRealMoveAnim()
             const float PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT = 1.0f / 128.0f;
             if (GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL) < 0.0f)
             {
-                // FAKEMATCH (#1042): `&` for `&&`. The original's amount compare has no row of its own (line 0 at
-                // its block start): CodeGenPrepare split an `and` there, as it does this `&`'s. But the line table
-                // gives the `delta <= 0` branch the `&&`'s column, which `&` doesn't.
+                // The amount test is `&&`'s first operand: the delta compare is the `< 0.0f` one's, so it is free to
+                // speculate, SimplifyCFG folds it in front as an `and` and CodeGenPrepare splits it back (#1042).
                 if (pLeft == NULL || pLeft->GetBlendDelta() < 0.0f ||
-                    (pLeft->GetBlendDelta() <= 0.0f & pLeft->GetBlendAmount() < 1.0f))
+                    (pLeft->GetBlendAmount() < 1.0f && pLeft->GetBlendDelta() <= 0.0f))
                     pLeft = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_L, 16.0f);
                 pLeft->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
                                 PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT);
             }
             else
             {
-                // FAKEMATCH (#1042): `&` for `&&`. The original's amount compare has no row of its own (line 0 at
-                // its block start): CodeGenPrepare split an `and` there, as it does this `&`'s. But the line table
-                // gives the `delta <= 0` branch the `&&`'s column, which `&` doesn't.
                 if (pRight == NULL || pRight->GetBlendDelta() < 0.0f ||
-                    (pRight->GetBlendDelta() <= 0.0f & pRight->GetBlendAmount() < 1.0f))
+                    (pRight->GetBlendAmount() < 1.0f && pRight->GetBlendDelta() <= 0.0f))
                     pRight = CAnimManager::BlendAnimation((RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_R, 16.0f);
                 pRight->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL, NULL)) *
                                  PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT);
