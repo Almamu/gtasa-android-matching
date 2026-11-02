@@ -2626,8 +2626,10 @@ void CEventHandler::ComputeDeadPedResponse(CEvent *pEvent, CTask *pTaskActive, C
 // FAKEMATCH: the original's fDiveChance phi comes before the other three chances' (it reaches the loads of
 // ComputeVehiclePotentialCollisionResponse's chance constants last, which decides the s0/s2 allocation of randNum and
 // |fForwardSpeed|): fDiveChance is promoted in a later SROA batch than fCentreWidth/fStepChance/fNoAvoidChance, as
-// when it is passed by reference to an inline function. No such function is known (an inlined call that leaves no
-// instructions leaves no DWARF), so this helper stands in for it (cleanup issue #995).
+// when its address is taken by a call in a branch that is only dead once bAchieveHeading is promoted (an out-of-line
+// call does it too). The dead `if (!bAchieveHeading)` accounts for the line table (the chance chain starts with an
+// `else if (` at 4151, after two lines that leave no code) and for bAchieveHeading itself (DWARF: const 1, used nowhere
+// else); what its body was is unknown, so this helper stands in for it (cleanup issue #995).
 static inline float FakeRefGet(const float &f)
 {
     return f;
@@ -2654,7 +2656,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
     const bool bCanPedSeeCar =
         DotProduct(pVehicle->GetPosition() - m_pPed->GetPosition(), m_pPed->GetMatrix().GetForward()) > 0.0f;
 
-    bool bAchieveHeading = true;  // the DWARF has it as a constant 1
+    bool bAchieveHeading = true;  // the DWARF has it as a constant 1; only tested by the dead branch below
     const float sEdgeClipDist = 0.25f;
 
     CVector corners[4];
@@ -2707,12 +2709,15 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
              CMaths::Abs(fForwardSpeed * 50.0f * CVehiclePotentialCollisionScanner::ms_fVehicleThreatMultiplier))
     {
         randNum = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
-        float fCentreWidth;
-        float fDiveChance;
-        float fStepChance;
-        float fNoAvoidChance;
+        // The DWARF's location lists start each chance at these values, at the declarations.
+        float fCentreWidth = -100.0f;
+        float fDiveChance = 0.05f;
+        float fStepChance = 0.1f;
+        float fNoAvoidChance = 0.2f;
 
-        if (CMaths::Abs(fForwardSpeed) > CVehiclePotentialCollisionScanner::ms_fMinAvoidScaredSpeed)
+        if (!bAchieveHeading)
+            randNum = FakeRefGet(fDiveChance);  // the body is unknown: see FakeRefGet (#995)
+        else if (CMaths::Abs(fForwardSpeed) > CVehiclePotentialCollisionScanner::ms_fMinAvoidScaredSpeed)
         {
             fCentreWidth = 0.175f;
             fDiveChance = 0.2f;
@@ -2751,7 +2756,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEvent *pEvent, CTa
             }
             else
             {
-                if (randNum < FakeRefGet(fDiveChance))
+                if (randNum < fDiveChance)
                 {
                     float fHeading =
                         CGeneral::GetRadianAngleBetweenPoints(pVehicle->GetPosition().x, pVehicle->GetPosition().y,

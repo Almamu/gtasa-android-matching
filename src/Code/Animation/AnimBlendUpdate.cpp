@@ -664,12 +664,14 @@ static void FrameUpdateCallBackNonSkinned(AnimBlendFrameData *pFrameData, void *
     CAnimBlendNode **ppAnimBlendNode;
     bool partial = false;
     float partialBlend = 0.0f;
-    CVector vec(0.0f, 0.0f, 0.0f);
-    // FAKEMATCH: the DWARF declares vec, quat, tempTrans, tempQuat (one per line); tempQuat first gives the original's
-    // stack slots (it shares its slot with the inlined velocity function's quat)
-    CQuaternion tempQuat;
-    CQuaternion quat(0.0f, 0.0f, 0.0f, 0.0f);
-    CVector tempTrans;
+    // The DWARF's names and order (#804): vec and quat take each node's output (vec has the stack slot, quat
+    // shares one with the inlined velocity function's tempQuat), tempTrans and tempQuat are the zero-initialised sums
+    // (the inlined CQuaternion constructor's call line is tempQuat's declaration). The velocity functions use the
+    // same names.
+    CVector vec;
+    CQuaternion quat;
+    CVector tempTrans(0.0f, 0.0f, 0.0f);
+    CQuaternion tempQuat(0.0f, 0.0f, 0.0f, 0.0f);
     float blendWithTrans = 0.0f;
 
     if (((AnimBlendUpdateData *)pData)->includePartial)
@@ -686,13 +688,13 @@ static void FrameUpdateCallBackNonSkinned(AnimBlendFrameData *pFrameData, void *
     {
         if ((*ppAnimBlendNode)->GetSequence())
         {
-            (*ppAnimBlendNode)->Update(tempTrans, tempQuat, 1.0f - partialBlend);
+            (*ppAnimBlendNode)->Update(vec, quat, 1.0f - partialBlend);
             if ((*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
             {
-                vec += tempTrans;
+                tempTrans += vec;
                 blendWithTrans += (*ppAnimBlendNode)->GetAssociation()->GetBlendAmount();
             }
-            quat += tempQuat;
+            tempQuat += quat;
         }
         ++*ppAnimBlendNode;
     }
@@ -700,13 +702,13 @@ static void FrameUpdateCallBackNonSkinned(AnimBlendFrameData *pFrameData, void *
     if (!(pFrameData->Flags & 2))
     {
         RwMatrixSetIdentityMacro(pMatrix);
-        quat.Normalise();
-        quat.Get(pMatrix);
+        tempQuat.Normalise();
+        tempQuat.Get(pMatrix);
     }
 
     if (!(pFrameData->Flags & 4))
     {
-        *RwMatrixGetPos(pMatrix) = vec;
+        *RwMatrixGetPos(pMatrix) = tempTrans;
         pMatrix->pos.x += (1.0f - blendWithTrans) * pFrameData->posn.x;
         pMatrix->pos.y += (1.0f - blendWithTrans) * pFrameData->posn.y;
         pMatrix->pos.z += (1.0f - blendWithTrans) * pFrameData->posn.z;
@@ -722,15 +724,13 @@ static void FrameUpdateCallBackWithVelocityExtractionNonSkinned(AnimBlendFrameDa
     CAnimBlendNode **ppAnimBlendNode;
     bool partial = false;
     float partialBlend = 0.0f;
-    // FAKEMATCH: the DWARF declares translationBefore, translationAfter, tempTrans, endTrans, tempQuat, vec, quat (one
-    // per line); vec before endTrans and quat before tempQuat give the original's registers and stack slots
     CVector translationBefore(0.0f, 0.0f, 0.0f);
     CVector translationAfter(0.0f, 0.0f, 0.0f);
-    CVector tempTrans;
-    CVector vec(0.0f, 0.0f, 0.0f);
+    CVector tempTrans(0.0f, 0.0f, 0.0f);
     CVector endTrans(0.0f, 0.0f, 0.0f);
-    CQuaternion quat(0.0f, 0.0f, 0.0f, 0.0f);
-    CQuaternion tempQuat;
+    CQuaternion tempQuat(0.0f, 0.0f, 0.0f, 0.0f);
+    CVector vec;
+    CQuaternion quat;
     bool hasLooped = false;
 
     if (((AnimBlendUpdateData *)pData)->includePartial)
@@ -750,10 +750,10 @@ static void FrameUpdateCallBackWithVelocityExtractionNonSkinned(AnimBlendFrameDa
             (*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x40) &&
             !(*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x2000))
         {
-            (*ppAnimBlendNode)->GetCurrentTranslation(tempTrans, 1.0f - partialBlend);
-            translationBefore.y += tempTrans.y;
+            (*ppAnimBlendNode)->GetCurrentTranslation(vec, 1.0f - partialBlend);
+            translationBefore.y += vec.y;
             if ((*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x80))
-                translationBefore.x += tempTrans.x;
+                translationBefore.x += vec.x;
         }
     }
 
@@ -762,24 +762,24 @@ static void FrameUpdateCallBackWithVelocityExtractionNonSkinned(AnimBlendFrameDa
         bool animHasLooped = false;
         if ((*ppAnimBlendNode)->GetSequence())
         {
-            animHasLooped = (*ppAnimBlendNode)->Update(tempTrans, tempQuat, 1.0f - partialBlend);
-            quat += tempQuat;
+            animHasLooped = (*ppAnimBlendNode)->Update(vec, quat, 1.0f - partialBlend);
+            tempQuat += quat;
             if ((*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION) &&
                 !(*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x2000))
             {
-                vec += tempTrans;
+                tempTrans += vec;
                 if ((*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x40))
                 {
-                    translationAfter.y += tempTrans.y;
+                    translationAfter.y += vec.y;
                     if ((*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x80))
-                        translationAfter.x += tempTrans.x;
+                        translationAfter.x += vec.x;
                     hasLooped |= animHasLooped;
                     if (animHasLooped)
                     {
-                        (*ppAnimBlendNode)->GetEndTranslation(tempTrans, 1.0f - partialBlend);
-                        endTrans.y += tempTrans.y;
+                        (*ppAnimBlendNode)->GetEndTranslation(vec, 1.0f - partialBlend);
+                        endTrans.y += vec.y;
                         if ((*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x80))
-                            endTrans.x += tempTrans.x;
+                            endTrans.x += vec.x;
                     }
                 }
             }
@@ -790,8 +790,8 @@ static void FrameUpdateCallBackWithVelocityExtractionNonSkinned(AnimBlendFrameDa
     if (!(pFrameData->Flags & 2))
     {
         RwMatrixSetIdentityMacro(pMatrix);
-        quat.Normalise();
-        quat.Get(pMatrix);
+        tempQuat.Normalise();
+        tempQuat.Get(pMatrix);
     }
 
     if (!(pFrameData->Flags & 4))
@@ -804,9 +804,9 @@ static void FrameUpdateCallBackWithVelocityExtractionNonSkinned(AnimBlendFrameDa
             gpAnimBlendClump->GetVelocityPtr()[1] += endTrans.y;
         }
 
-        vec.x -= translationAfter.x;
-        vec.y -= translationAfter.y;
-        *RwMatrixGetPos(pMatrix) = vec;
+        tempTrans.x -= translationAfter.x;
+        tempTrans.y -= translationAfter.y;
+        *RwMatrixGetPos(pMatrix) = tempTrans;
     }
 
     RwMatrixUpdate(pMatrix);
@@ -822,12 +822,10 @@ static void FrameUpdateCallBackWith3dVelocityExtractionNonSkinned(AnimBlendFrame
     CVector translationBefore(0.0f, 0.0f, 0.0f);
     CVector translationAfter(0.0f, 0.0f, 0.0f);
     CVector endTrans(0.0f, 0.0f, 0.0f);
-    // FAKEMATCH: the DWARF declares quat last (after tempTrans, tempQuat and vec); declared here it gets the
-    // original's stack slots
-    CQuaternion quat(0.0f, 0.0f, 0.0f, 0.0f);
-    CVector tempTrans;
-    CQuaternion tempQuat;
-    CVector vec(0.0f, 0.0f, 0.0f);
+    CVector tempTrans(0.0f, 0.0f, 0.0f);
+    CQuaternion tempQuat(0.0f, 0.0f, 0.0f, 0.0f);
+    CVector vec;
+    CQuaternion quat;
     bool hasLooped = false;
 
     if (((AnimBlendUpdateData *)pData)->includePartial)
@@ -847,8 +845,8 @@ static void FrameUpdateCallBackWith3dVelocityExtractionNonSkinned(AnimBlendFrame
             (*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION) &&
             (*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x40))
         {
-            (*ppAnimBlendNode)->GetCurrentTranslation(tempTrans, 1.0f - partialBlend);
-            translationBefore += tempTrans;
+            (*ppAnimBlendNode)->GetCurrentTranslation(vec, 1.0f - partialBlend);
+            translationBefore += vec;
         }
     } while (*++ppAnimBlendNode);
 
@@ -858,19 +856,19 @@ static void FrameUpdateCallBackWith3dVelocityExtractionNonSkinned(AnimBlendFrame
         bool animHasLooped = false;
         if ((*ppAnimBlendNode)->GetSequence())
         {
-            animHasLooped = (*ppAnimBlendNode)->Update(tempTrans, tempQuat, 1.0f - partialBlend);
-            quat += tempQuat;
+            animHasLooped = (*ppAnimBlendNode)->Update(vec, quat, 1.0f - partialBlend);
+            tempQuat += quat;
             if ((*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
             {
-                vec += tempTrans;
+                tempTrans += vec;
                 if ((*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x40))
                 {
-                    translationAfter += tempTrans;
+                    translationAfter += vec;
                     hasLooped |= animHasLooped;
                     if (animHasLooped)
                     {
-                        (*ppAnimBlendNode)->GetEndTranslation(tempTrans, 1.0f - partialBlend);
-                        endTrans += tempTrans;
+                        (*ppAnimBlendNode)->GetEndTranslation(vec, 1.0f - partialBlend);
+                        endTrans += vec;
                     }
                 }
             }
@@ -881,8 +879,8 @@ static void FrameUpdateCallBackWith3dVelocityExtractionNonSkinned(AnimBlendFrame
     if (!(pFrameData->Flags & 2))
     {
         RwMatrixSetIdentityMacro(pMatrix);
-        quat.Normalise();
-        quat.Get(pMatrix);
+        tempQuat.Normalise();
+        tempQuat.Get(pMatrix);
     }
 
     if (!(pFrameData->Flags & 4))
@@ -891,8 +889,8 @@ static void FrameUpdateCallBackWith3dVelocityExtractionNonSkinned(AnimBlendFrame
         if (hasLooped)
             *(CVector *)gpAnimBlendClump->GetVelocityPtr() += endTrans;
 
-        vec -= translationAfter;
-        *RwMatrixGetPos(pMatrix) = vec;
+        tempTrans -= translationAfter;
+        *RwMatrixGetPos(pMatrix) = tempTrans;
         pMatrix->pos.x += pFrameData->posn.x;
         pMatrix->pos.y += pFrameData->posn.y;
         pMatrix->pos.z += pFrameData->posn.z;
@@ -914,12 +912,10 @@ static void FrameUpdateCallBackCompressedNonSkinned(AnimBlendFrameData *pFrameDa
     CAnimBlendNode **ppAnimBlendNode;
     bool partial = false;
     float partialBlend = 0.0f;
-    CVector vec(0.0f, 0.0f, 0.0f);
-    // FAKEMATCH: the DWARF declares vec, quat, tempTrans, tempQuat (one per line); tempQuat first gives the original's
-    // stack slots (it shares its slot with the inlined velocity function's quat)
-    CQuaternion tempQuat;
-    CQuaternion quat(0.0f, 0.0f, 0.0f, 0.0f);
-    CVector tempTrans;
+    CVector vec;
+    CQuaternion quat;
+    CVector tempTrans(0.0f, 0.0f, 0.0f);
+    CQuaternion tempQuat(0.0f, 0.0f, 0.0f, 0.0f);
     float blendWithTrans = 0.0f;
 
     if (((AnimBlendUpdateData *)pData)->includePartial)
@@ -936,13 +932,13 @@ static void FrameUpdateCallBackCompressedNonSkinned(AnimBlendFrameData *pFrameDa
     {
         if ((*ppAnimBlendNode)->GetSequence())
         {
-            (*ppAnimBlendNode)->UpdateCompressed(tempTrans, tempQuat, 1.0f - partialBlend);
+            (*ppAnimBlendNode)->UpdateCompressed(vec, quat, 1.0f - partialBlend);
             if ((*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
             {
-                vec += tempTrans;
+                tempTrans += vec;
                 blendWithTrans += (*ppAnimBlendNode)->GetAssociation()->GetBlendAmount();
             }
-            quat += tempQuat;
+            tempQuat += quat;
         }
         ++*ppAnimBlendNode;
     }
@@ -950,13 +946,13 @@ static void FrameUpdateCallBackCompressedNonSkinned(AnimBlendFrameData *pFrameDa
     if (!(pFrameData->Flags & 2))
     {
         RwMatrixSetIdentityMacro(pMatrix);
-        quat.Normalise();
-        quat.Get(pMatrix);
+        tempQuat.Normalise();
+        tempQuat.Get(pMatrix);
     }
 
     if (!(pFrameData->Flags & 4))
     {
-        *RwMatrixGetPos(pMatrix) = vec;
+        *RwMatrixGetPos(pMatrix) = tempTrans;
         pMatrix->pos.x += (1.0f - blendWithTrans) * pFrameData->posn.x;
         pMatrix->pos.y += (1.0f - blendWithTrans) * pFrameData->posn.y;
         pMatrix->pos.z += (1.0f - blendWithTrans) * pFrameData->posn.z;
@@ -975,12 +971,10 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedNonSkinned(AnimBl
     CVector translationBefore(0.0f, 0.0f, 0.0f);
     CVector translationAfter(0.0f, 0.0f, 0.0f);
     CVector endTrans(0.0f, 0.0f, 0.0f);
-    // FAKEMATCH: the DWARF declares quat last (after tempTrans, tempQuat and vec); declared here it gets the
-    // original's stack slots
-    CQuaternion quat(0.0f, 0.0f, 0.0f, 0.0f);
-    CVector tempTrans;
-    CQuaternion tempQuat;
-    CVector vec(0.0f, 0.0f, 0.0f);
+    CVector tempTrans(0.0f, 0.0f, 0.0f);
+    CQuaternion tempQuat(0.0f, 0.0f, 0.0f, 0.0f);
+    CVector vec;
+    CQuaternion quat;
     bool hasLooped = false;
 
     if (((AnimBlendUpdateData *)pData)->includePartial)
@@ -1000,8 +994,8 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedNonSkinned(AnimBl
             (*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION) &&
             (*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x40))
         {
-            (*ppAnimBlendNode)->GetCurrentTranslationCompressed(tempTrans, 1.0f - partialBlend);
-            translationBefore += tempTrans;
+            (*ppAnimBlendNode)->GetCurrentTranslationCompressed(vec, 1.0f - partialBlend);
+            translationBefore += vec;
         }
     } while (*++ppAnimBlendNode);
 
@@ -1011,19 +1005,19 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedNonSkinned(AnimBl
         bool animHasLooped = false;
         if ((*ppAnimBlendNode)->GetSequence())
         {
-            animHasLooped = (*ppAnimBlendNode)->UpdateCompressed(tempTrans, tempQuat, 1.0f - partialBlend);
-            quat += tempQuat;
+            animHasLooped = (*ppAnimBlendNode)->UpdateCompressed(vec, quat, 1.0f - partialBlend);
+            tempQuat += quat;
             if ((*ppAnimBlendNode)->GetSequence()->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
             {
-                vec += tempTrans;
+                tempTrans += vec;
                 if ((*ppAnimBlendNode)->GetAssociation()->IsFlagSet(0x40))
                 {
-                    translationAfter += tempTrans;
+                    translationAfter += vec;
                     hasLooped |= animHasLooped;
                     if (animHasLooped)
                     {
-                        (*ppAnimBlendNode)->GetEndTranslationCompressed(tempTrans, 1.0f - partialBlend);
-                        endTrans += tempTrans;
+                        (*ppAnimBlendNode)->GetEndTranslationCompressed(vec, 1.0f - partialBlend);
+                        endTrans += vec;
                     }
                 }
             }
@@ -1034,8 +1028,8 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedNonSkinned(AnimBl
     if (!(pFrameData->Flags & 2))
     {
         RwMatrixSetIdentityMacro(pMatrix);
-        quat.Normalise();
-        quat.Get(pMatrix);
+        tempQuat.Normalise();
+        tempQuat.Get(pMatrix);
     }
 
     if (!(pFrameData->Flags & 4))
@@ -1044,8 +1038,8 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedNonSkinned(AnimBl
         if (hasLooped)
             *(CVector *)gpAnimBlendClump->GetVelocityPtr() += endTrans;
 
-        vec -= translationAfter;
-        *RwMatrixGetPos(pMatrix) = vec;
+        tempTrans -= translationAfter;
+        *RwMatrixGetPos(pMatrix) = tempTrans;
         pMatrix->pos.x += pFrameData->posn.x;
         pMatrix->pos.y += pFrameData->posn.y;
         pMatrix->pos.z += pFrameData->posn.z;
