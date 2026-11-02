@@ -502,11 +502,14 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     nextIsLast = FALSE;
     otherIsLast = FALSE;
 
-    // FAKEMATCH: the nextIsLast test in the loop condition (and its reset on the turn path below) is unconfirmed:
-    // it gives the not-last path's copy block a second predecessor, so the register coalescer joins its copy of
-    // nextEdge into the latch phi first, as in the original (`mov r1, r0` at the latch); with a plain
-    // `while (nextEdge)` the latch is joined first and 6 bytes differ. The original's `if (nextIsLast)` and
-    // `if (!otherIsLast)` tests have line-0 rows, which this shape doesn't reproduce either (#1068).
+    // FAKEMATCH: the nextIsLast test in the loop condition is unconfirmed (every path that reaches it has
+    // nextIsLast FALSE). With the turn path's `nextIsLast = otherIsLast` it gives the not-last path's copy block a
+    // second predecessor, so the register coalescer joins its copy of nextEdge into the latch phi first, as in the
+    // original (`mov r1, r0` at the latch); with a plain `while (nextEdge)` 4 to 6 bytes differ, and so does
+    // `nextIsLast = FALSE` in its place. The original's `if (nextIsLast)` and `if (turnResult)` tests have line-0 rows
+    // (no location on the branch), which this shape doesn't reproduce either (#1068). `if (!otherIsLast)
+    // turnResult = TRUE;` is evidenced: SimplifyCFG speculates it, which puts turnResult's const-1 range at the
+    // otherIsLast compare (+0x206) as in the original.
     while (!nextIsLast && nextEdge)
     {
         TriBinEntry *bestTri;
@@ -612,6 +615,11 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
 
             if (!otherIsLast)
             {
+                turnResult = TRUE;
+            }
+
+            if (turnResult)
+            {
                 if (strip->stripLen & 1)
                 {
                     strip->strip[strip->stripLen] = v3;
@@ -620,14 +628,13 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
                 }
                 else
                 {
-                    turnResult = TRUE;
                     strip->strip[strip->stripLen] = strip->strip[strip->stripLen - 2];
                     strip->stripLen++;
 
                     strip->strip[strip->stripLen] = v3;
                     strip->stripLen++;
                     nextEdge = otherEdge;
-                    nextIsLast = FALSE;  // FAKEMATCH: see the loop condition
+                    nextIsLast = otherIsLast;
                 }
             }
             else
