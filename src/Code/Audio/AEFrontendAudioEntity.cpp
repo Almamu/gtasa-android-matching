@@ -40,6 +40,12 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, float fVolume
 
     fEventVolume = m_pAudioEventVolumes[AudioEvent] + fVolumeOffsetdB;
 
+    // The case order is the original's IR block order, which its last literal pool gives away (the pool is in
+    // reverse constant-pool order): 46, 50, 49, 48, 47, 101, 45, 27, and 51 between 38 and 41. The line table has
+    // 45, 101, 47, 48, 49, 50, 51 last, after 44: in that order case 50's second request is scheduled as in the
+    // original and every instruction aligns, but the pool order changes, which makes the function 12 bytes shorter
+    // (ldr for ldr.w, two nops fewer). Something moved those case blocks in the original (as if inserted one by one
+    // after case 46, hence reversed); unexplained.
     switch (AudioEvent)
     {
     case 0:
