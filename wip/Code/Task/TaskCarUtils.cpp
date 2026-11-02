@@ -1,4 +1,4 @@
-// Not matching yet (38 of 41 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
+// Not matching yet (39 of 41 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
 // - CTaskUtilityLineUpPedWithCar::ProcessPed: same size now (4252 bytes), three spots differ: the moves that rotate
 //   r5/r8/r10 around the cosf/sinf calls of GetRight's no-matrix path (+0x79a, +0x7ac: the cycle goes the other way)
 //   and, in both slerp branches, the order of the translate stores after UpdateMatrix (the original has the x/y strd
@@ -17,25 +17,6 @@
 //   `vmovle`). Left in the DWARF: fGravityZStep has a location (d1, the sum movespeed.z + step) in the original and
 //   none in ours; line 2467:27 is `pPed->m_vecMoveSpeed.z = <that sum>`, 2454:37 reads the ped's z and 2457 holds
 //   the sum (40/41/64), so the original likely assigns the sum to fGravityZStep; not decoded.
-// - CCarEnterExit::GetNearestCarPassengerDoor: 1092 bytes against 1008. The structure follows the line table (the
-//   rear doors are checked after the tandem/front if-else, pModelInfo at function scope); ours spends the extra
-//   bytes normalising bFreeDoor (cmp/movne) at several merges and placing the 999.0 defaults. The first InstCombine
-//   (cc-debug.sh -debug-only=instcombine) slices the i8 phi web from bFreeDoor.1 (the merge after the tandem/front
-//   if-else) and leaves bFreeDoor.0 (after the tandem's first door) an i8 phi read through `extract.t` truncs. The
-//   original does the same (corrected 2026-10-31): it also normalises bFreeDoor.0 once, `cmp r5, #0; it ne; movne r5,
-//   #1` at 0x507768, but in one block reached only by the tandem's second door's three failing tests (and the
-//   threaded passenger test of the first door), which also sets that door's 999.0 defaults. Ours puts a trunc in
-//   each of the three tests' blocks (the incoming blocks of bFreeDoor.1), so the cmp/movne runs before each branch
-//   and moves bFreeDoor to another register. IR surgery (a non-empty block joining the three failing edges before
-//   SROA, the success path going past it) gives 1012; so does writing that door as one `if (A && B && C) {...}
-//   else {...}` whose else only stores to promoted locals (`v2DToBackRight.x = 999.0f; ...` or even `bFreeDoor =
-//   bFreeDoor;`): the else block survives the first SimplifyCFG and holds the single trunc. Not used: the line table
-//   has that door's three tests on lines 109, 111 and 113 (each line's first operand at the `||` column of a nested
-//   if, as for lines 95-99 and 125-129), and their last branches at 109:68, 111:71, 113:88, past the end of the
-//   draft's lines, where clang puts an `&&`'s column (the RHS of an `||` that is the LHS of an `&&` branches at the
-//   `&&`'s column); the same columns at lines 78/80 (the AnimGroup 15/16 case) are unexplained, and an `&&` chain
-//   puts its last operand's branch at the condition's start, not at 113:88. `int bFreeDoor` (diagnostic, the DWARF
-//   says bool) gives 1020.
 // - CCarEnterExit::GetPositionToOpenCarDoor: 904 bytes against 908. The original keeps the front-door test of
 //   iOffsetType a branch that the `bRearDoor && AnimGroup == 101` path jumps past; ours turns it into selects, and
 //   GVN's load PRE makes a phi [AnimGroup, 101] because the AnimGroup load sits behind the rear-door test. The result
@@ -56,7 +37,16 @@
 //   CAR_DOOR_LF)` and `else if (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR)` (the explicit rear test) one tab
 //   deeper than the draft's chain (tab-indented draft: 28). Line 883's ldrb (39) and cmp (49) are AnimGroup's and
 //   `==`'s columns of `if (bRearDoor && vehicle.pHandling->AnimGroup == 101)`, where ours puts the merged test at the
-//   `&&` (17); its orr (the rear test) at 883:75 is past the end of that text: unexplained.
+//   `&&` (17); its orr (the rear test) at 883:75 is past the end of that text: unexplained. 2026-11-02: with the
+//   883 test written AnimGroup first (`vehicle.pHandling->AnimGroup == 101 && (iDoor == CAR_DOOR_RR || iDoor ==
+//   CAR_DOOR_LR)`, no bRearDoor) and the rear test spelt out at 898, `-mllvm -phi-node-folding-threshold=1`
+//   (diagnostic) keeps the front test a branch and the whole iOffsetType part comes out as the original's (idiff -m
+//   ratio 0.96; left: line 951's monster/big test and the r4/r5, s2/s4 swaps), still 904 bytes. So the original's
+//   front-test diamond costs one more instruction than ours at the module-level SimplifyCFG (pass 13 in
+//   -print-after-all, after the first InstCombine); which source shape does that is not found (`= 2` default,
+//   nested else, the `!(...)` forms of 883 and a ternary for fWideVehicleXBlendOffset all stay at 904).
+// CCarEnterExit::GetNearestCarPassengerDoor matched (2026-11-02) with else branches on the tandem's second door that
+//   re-store the 999.0 default and its innermost test inverted: a FAKEMATCH, #1285 (the reasons are there).
 // CCarEnterExit::IsVehicleStealable matched with the DWARF's locals: the parameter is `vehicleToSteal` with a local
 // `CVehicle &vehicle` (line 1259), and upsideDownCarChecker (1264) and pPedGroup (1278) in nested blocks: two nested
 // ifs whose conditions chain the tests, `return true` innermost and one `return false` at the end.
@@ -159,11 +149,17 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
             }
         }
 
+        // FAKEMATCH: the else branches (re-storing the 999.0 default) and the inverted innermost test (#1285).
         if (!bRequireSeatNotBeingUsed || !vehicle.pPassengers[0])
         {
             if (!bRequireDoorNotBeingUsed || !(vehicle.m_nGettingInFlags & 8))
             {
-                if (!bRequireDoorNotBlocked || IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RR, NULL))
+                if (bRequireDoorNotBlocked && !IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RR, NULL))
+                {
+                    v2DToBackRight.x = 999.0f;
+                    v2DToBackRight.y = 999.0f;
+                }
+                else
                 {
                     vDoorPositionBackRight = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_RR);
                     v2DToBackRight.x = vDoorPositionBackRight.x - ped.GetPosition().x;
@@ -171,6 +167,16 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
                     bFreeDoor = true;
                 }
             }
+            else
+            {
+                v2DToBackRight.x = 999.0f;
+                v2DToBackRight.y = 999.0f;
+            }
+        }
+        else
+        {
+            v2DToBackRight.x = 999.0f;
+            v2DToBackRight.y = 999.0f;
         }
     }
     else
