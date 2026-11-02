@@ -34,15 +34,15 @@ void CWaterCannon::Init()
     PointClosestToOrigin = 0;
     LastTimeElementStored = CTimer::GetTimeInMilliseconds();
 
-    for (Int32 i = 0; i < 32; i++)
+    for (Int16 i = 0; i < 32; i++)
     {
         aPointsUsed[i] = false;
     }
 
-    for (Int32 i = 0; i < 3; i++)
+    for (int32 i = 0; i < 3; i++)
     {
-        Int32 indexOff = i * 6;
-        Int32 vertexOff = i * 4;
+        int32 indexOff = i * 6;
+        int32 vertexOff = i * 4;
 
         WaterCannonIndexList[indexOff + 0] = vertexOff + 0;
         WaterCannonIndexList[indexOff + 1] = vertexOff + 1;

@@ -106,15 +106,15 @@ void CTheZones::Init()
 
 void CTheZones::InitZonesPopulationSettings()
 {
-    for (UInt16 C = 0; C < 380; C++)
+    for (Int32 loop = 0; loop < 380; loop++)
     {
-        ZoneInfoArray[C].ZonePopulationType = 5;
-        ZoneInfoArray[C].RadarMode = 0;
-        ZoneInfoArray[C].bNoCops = false;
-        for (int32 Gang = 0; Gang < 10; Gang++)
-            ZoneInfoArray[C].aGangStrengths[Gang] = 0;
-        ZoneInfoArray[C].DealerStrength = 0;
-        ZoneInfoArray[C].ZonePopulationRace = 15;
+        ZoneInfoArray[loop].ZonePopulationType = 5;
+        ZoneInfoArray[loop].RadarMode = 0;
+        ZoneInfoArray[loop].bNoCops = false;
+        for (Int32 C = 0; C < 10; C++)
+            ZoneInfoArray[loop].aGangStrengths[C] = 0;
+        ZoneInfoArray[loop].DealerStrength = 0;
+        ZoneInfoArray[loop].ZonePopulationRace = 15;
     }
 }
 

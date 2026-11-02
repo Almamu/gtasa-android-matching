@@ -643,7 +643,7 @@ bool CEventVehicleCollision::AffectsPed(CPed *pPed) const
     CTask *pTaskActiveSimplest = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
     if (pTaskActiveSimplest && CTask::IsGoToTask(pTaskActiveSimplest))
     {
-        CTaskSimpleGoTo *pTaskGoTo = (CTaskSimpleGoTo *)pTaskActiveSimplest;
+        CTaskSimpleGoToPoint *pTaskGoTo = (CTaskSimpleGoToPoint *)pTaskActiveSimplest;
         const CVector &vTargetPos = pTaskGoTo->GetTarget();
         const int iSide = CPedGeometryAnalyser::ComputeEntityHitSide(*pPed, *m_pVehicle);
         const int iTargetSide = CPedGeometryAnalyser::ComputeEntityHitSide(vTargetPos, *m_pVehicle);
@@ -898,9 +898,8 @@ bool CEventBuildingCollision::CanTreatBuildingAsObject(const CBuilding &building
 {
     if (building.m_nFlags.bIsTempBuilding)
         return true;
-    const CColModel &colModel = CModelInfo::GetColModel(building.GetModelIndex());
-    const CVector &vMin = colModel.GetBoundBoxMin();
-    const CVector &vMax = colModel.GetBoundBoxMax();
+    const CVector vMin = CModelInfo::GetColModel(building.GetModelIndex()).GetBoundBoxMin();
+    const CVector vMax = CModelInfo::GetColModel(building.GetModelIndex()).GetBoundBoxMax();
     CVector vDiff;
     vDiff.FromSubtract(vMax, vMin);
     const float dx = CMaths::Abs(vDiff.x);
@@ -1825,7 +1824,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
         m_nAnimId = ANIM_STD_NUM;
         return;
     }
-    const int moveState = pPed->GetMoveState();
+    eMoveState moveState = pPed->GetMoveState();
     bool bShotgun = false;
     if (m_eWeaponUsed == WEAPONTYPE_SPAS12_SHOTGUN || m_eWeaponUsed == WEAPONTYPE_SHOTGUN ||
         m_eWeaponUsed == WEAPONTYPE_SAWNOFF_SHOTGUN || m_eWeaponUsed == WEAPONTYPE_DESERT_EAGLE ||
@@ -1960,7 +1959,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage)
             {
                 if (m_eWeaponUsed >= WEAPONTYPE_PISTOL && m_eWeaponUsed <= WEAPONTYPE_LAST_WEAPONTYPE)
                 {
-                    int currAnimId = -1;
+                    AnimationId currAnimId = (AnimationId)-1;
                     CEvent *pCurrEvent = pPed->GetPedIntelligence()->GetCurrentEvent();
                     if (pCurrEvent && pCurrEvent->GetEventType() == CEventTypes::EVENT_DAMAGE)
                         currAnimId = ((CEventDamage *)pCurrEvent)->m_nAnimId;
@@ -2212,8 +2211,8 @@ CEventPotentialWalkIntoVehicle::~CEventPotentialWalkIntoVehicle()
 
 bool CEventPotentialWalkIntoVehicle::AffectsPed(CPed *pPed) const
 {
-    CTaskComplexEnterCar *pTaskEnterCar = (CTaskComplexEnterCar *)pPed->GetPedIntelligence()->FindTaskActiveByType(
-        CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
+    CTask *pTaskEnterCar =
+        pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
     CTask *pTaskSimplest = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
     if (pPed->IsPlayer() && !pTaskEnterCar && !CTask::IsGoToTask(pTaskSimplest))
         return false;
@@ -2257,10 +2256,10 @@ bool CEventPotentialWalkIntoVehicle::AffectsPed(CPed *pPed) const
     }
     if (pTaskEnterCar)
     {
-        if (m_pThreatVehicle == pTaskEnterCar->GetTargetVehicle() &&
+        if (m_pThreatVehicle == ((CTaskComplexEnterCar *)pTaskEnterCar)->GetTargetVehicle() &&
             m_pThreatVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE)
             return false;
-        vTarget = pTaskEnterCar->GetTargetPos();
+        vTarget = ((CTaskComplexEnterCar *)pTaskEnterCar)->GetTargetPos();
         bTestTargetSide = true;
     }
     if (bTestTargetSide)
@@ -2884,7 +2883,7 @@ AnimationId CEventKnockOffBike::CalcForcesAndAnims(CPed *pPed)
 {
     AnimationId nAnim = ANIM_STD_KO_FRONT;
     const float fColForceMult = pPed->m_fMass / m_pVehicle->m_fMass;
-    int nContactWheels = 0;
+    int8 nContactWheels = 0;
     switch (m_pVehicle->GetBaseVehicleType())
     {
     case VEHICLE_TYPE_BIKE:

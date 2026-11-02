@@ -86,7 +86,7 @@ void CTheScripts::InitialiseSpecialAnimGroup(UInt16 ArrayIndex)
 
 void CTheScripts::InitialiseSpecialAnimGroupsAttachedToCharModels()
 {
-    for (Int32 loop = 0; loop < 8; loop++)
+    for (UInt16 loop = 0; loop < 8; loop++)
         InitialiseSpecialAnimGroup(loop);
 }
 

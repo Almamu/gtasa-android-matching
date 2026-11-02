@@ -13,7 +13,7 @@
 
 void CAEScriptAudioEntity::Reset()
 {
-    for (UInt8 i = 0; i < 4; i++)
+    for (int i = 0; i < 4; i++)
         ClearMissionAudio(i);
 
     m_fMissionSoundEnvelopePhase = 2.0f;

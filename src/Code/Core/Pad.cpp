@@ -475,7 +475,7 @@ void CPad::StartShake_Distance(Int16 Duration, UInt8 Frequency, float X, float Y
 
 void CPad::UpdatePads()
 {
-    static bool8 bLastLock;
+    static bool bLastLock;
 
     bool bRhythmExit = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT) &&
                        CTouchInterface::GetWidget(CTouchInterface::WIDGET_RHYTHM_EXIT)->GetEnabled();
@@ -490,16 +490,16 @@ void CPad::UpdatePads()
         int X = 0;
         int Y = 0;
         LIB_PointerGetCoordinates(0, &X, &Y, NULL);
-        if (bLastLock == TRUE)
+        if (bLastLock)
             vecMouseDelta = CVector2D(X, Y) - vecLastMouse;
         else
             vecMouseDelta = CVector2D(0.0f, 0.0f);
-        bLastLock = TRUE;
+        bLastLock = true;
     }
     else
     {
         OS_PointerLock(false);
-        bLastLock = FALSE;
+        bLastLock = false;
         vecMouseDelta = CVector2D(0.0f, 0.0f);
     }
 
@@ -684,7 +684,7 @@ void CPad::Update(Int16 PadNum)
                 TheCamera.SetNewPlayerWeaponMode(45, 0, 0);
         }
 
-        static bool8 DisplayReleaseLog;
+        static bool DisplayReleaseLog;
         if (!bHasCheated && FindPlayerVehicle(-1, false) &&
             FindPlayerVehicle(-1, false)->IsDriver(FindPlayerPed(-1)) == true && !TheCamera.m_WideScreenOn &&
             bSetSteeringMode && CHID::GetInputType() != HID_INPUT_TYPE_KEYBOARD)
@@ -742,7 +742,7 @@ void CPad::Update(Int16 PadNum)
 
         if (FindPlayerPed(-1))
         {
-            static bool8 bStopWantedForGangWars;
+            static bool bStopWantedForGangWars;
             if (CGangWars::GangWarGoingOn() == true)
             {
                 if (!bStopWantedForGangWars)
@@ -777,7 +777,7 @@ void CPad::Update(Int16 PadNum)
             }
         }
 
-        static bool8 bIsMTBikerActive;
+        static bool bIsMTBikerActive;
         if (CTheScripts::pActiveScripts && strcmp(CTheScripts::pActiveScripts->ScriptName, "mtbiker") == 0)
         {
             bIsMTBikerActive = true;
@@ -2773,7 +2773,7 @@ bool CPad::GroupControlBackJustDown(bool bCheckWidget)
 
 void LittleTest()
 {
-    static int32 Cunt;
+    static UInt32 Cunt;
     Cunt++;
 }
 
@@ -2788,8 +2788,8 @@ RwInt32 *CPad::EditCodesForControls(RwInt32 *pRwKeyCode, Int32 MaxCodeLength)
 
     for (Int32 C = 0; C < 255; C++)
     {
-        OSKeyboardKey Key = RsKeyToOSWKey((RsKeyCodes)C);
-        if (Key != KK_MAX && LIB_KeyboardPressed(Key))
+        Int32 Key = RsKeyToOSWKey((RsKeyCodes)C);
+        if (Key != KK_MAX && LIB_KeyboardPressed((OSKeyboardKey)Key))
             *pRwKeyCode = C;
     }
 

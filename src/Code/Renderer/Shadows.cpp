@@ -608,35 +608,37 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
     ((CPed *)pPed)->GetBonePosition(ShadowPos, 0, false);
     float DistSqr = (ShadowPos.x - TheCamera.GetPosition().x) * (ShadowPos.x - TheCamera.GetPosition().x) +
                     (ShadowPos.y - TheCamera.GetPosition().y) * (ShadowPos.y - TheCamera.GetPosition().y);
-    if (DistSqr >= MAX_DISTANCE_PED_SHADOWS_SQR)
-        return;
-
-    CPlayerPed *pPlayer = FindPlayerPed(-1);
-    if (pPlayer != pPed && !TheCamera.IsSphereVisible(pPed->GetPosition(), 2.0f))
-        return;
-
-    float Dist = CMaths::Sqrt(DistSqr);
-    Int16 Brightness = CTimeCycle::GetShadowStrength();
-    if (Dist >= MAX_DISTANCE_PED_SHADOWS * 0.5f)
-        Brightness = (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f)) * Brightness;
-
-    if (CGame::currArea != 0)
+    if (DistSqr < MAX_DISTANCE_PED_SHADOWS_SQR)
     {
-        Brightness = Brightness * 0.65f;
-        ShadowDisplacementX *= 0.5f;
-        ShadowDisplacementY *= 0.5f;
-        ShadowFrontX *= 0.75f;
-        ShadowFrontY *= 0.75f;
-        ShadowSideX *= 0.75f;
-        ShadowSideY *= 0.75f;
+        CEntity *pPlayer = FindPlayerPed(-1);
+        bool bIsPlayer = pPlayer == pPed;
+        if (bIsPlayer || TheCamera.IsSphereVisible(pPed->GetPosition(), 2.0f))
+        {
+            float Dist = CMaths::Sqrt(DistSqr);
+            Int16 ShadowStrength = CTimeCycle::GetShadowStrength();
+            if (Dist >= MAX_DISTANCE_PED_SHADOWS * 0.5f)
+                ShadowStrength = (1.0f - (Dist - MAX_DISTANCE_PED_SHADOWS * 0.5f) / (MAX_DISTANCE_PED_SHADOWS * 0.5f)) *
+                                 ShadowStrength;
+
+            if (CGame::currArea != 0)
+            {
+                ShadowStrength = ShadowStrength * 0.65f;
+                ShadowDisplacementX *= 0.5f;
+                ShadowDisplacementY *= 0.5f;
+                ShadowFrontX *= 0.75f;
+                ShadowFrontY *= 0.75f;
+                ShadowSideX *= 0.75f;
+                ShadowSideY *= 0.75f;
+            }
+
+            ShadowPos.x += ShadowDisplacementX;
+            ShadowPos.y += ShadowDisplacementY;
+
+            StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowPedTex, &ShadowPos, ShadowFrontX, ShadowFrontY, ShadowSideX,
+                                    ShadowSideY, ShadowStrength, ShadowStrength, ShadowStrength, ShadowStrength, 4.0f,
+                                    false, 1.0f, NULL, bIsPlayer);
+        }
     }
-
-    ShadowPos.x += ShadowDisplacementX;
-    ShadowPos.y += ShadowDisplacementY;
-
-    StoreShadowToBeRendered(SHAD_TYPE_DARK, gpShadowPedTex, &ShadowPos, ShadowFrontX, ShadowFrontY, ShadowSideX,
-                            ShadowSideY, Brightness, Brightness, Brightness, Brightness, 4.0f, false, 1.0f, NULL,
-                            pPlayer == pPed);
 }
 
 bool CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacementX, float ShadowDisplacementY,
