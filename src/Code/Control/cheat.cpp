@@ -1481,7 +1481,7 @@ void CCheat::CountrysideInvasionCheat()
 void CCheat::StaminaCheat()
 {
     CStats::SetStatValue(22, 1000.0f);
-    CStats::SetStatValue(225, 1000.0f);
+    CStats::SetStatValue(UNDERWATER_BREATH_STAMINA, 1000.0f);
 }
 
 void CCheat::WeaponSkillsCheat()
@@ -1501,10 +1501,10 @@ void CCheat::WeaponSkillsCheat()
 
 void CCheat::VehicleSkillsCheat()
 {
-    CStats::SetStatValue(160, 1000.0f);
-    CStats::SetStatValue(223, 1000.0f);
-    CStats::SetStatValue(229, 1000.0f);
-    CStats::SetStatValue(230, 1000.0f);
+    CStats::SetStatValue(DRIVING_SKILL, 1000.0f);
+    CStats::SetStatValue(FLYING_SKILL, 1000.0f);
+    CStats::SetStatValue(BIKE_SKILL, 1000.0f);
+    CStats::SetStatValue(CYCLE_SKILL, 1000.0f);
 }
 
 void CCheat::ApacheCheat()
@@ -1644,9 +1644,9 @@ void CCheat::WeaponSlotCheat()
 
 void CCheat::xboxHelperCheat()
 {
-    CStats::SetStatValue(133, 49.0f);
+    CStats::SetStatValue(TIMES_ARRESTED, 49.0f);
     CStats::SetStatValue(30, 6968.0f);
-    CStats::SetStatValue(121, 3999.0f);
+    CStats::SetStatValue(PEOPLE_KILLED_BY_PLAYER, 3999.0f);
 }
 
 extern int missionReplaySetting;
