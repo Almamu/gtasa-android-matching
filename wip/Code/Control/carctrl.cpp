@@ -2,9 +2,9 @@
 // (with the weak copies it emits) match. Not matching (1), with a `// NONMATCHING:` note above it:
 //   SteerAICarWithPhysicsFollowPath_Racing (3416/3420): register allocation. The size gap is one `orr` (16-bit with r4,
 //     32-bit with r8): the coerced CLinkAddress arguments of DealWithBend_Racing for Links[TurnsAhead] and
-//     Links[TurnsAhead + 2] get r8/r4 in ours, r4/r8 in the original (greedy allocates the second one first, its live
-//     range is larger; their loop phis' order decides it, see the note), plus the order of the five loads after
-//     RemoveOnePathNode (post-RA scheduling).
+//     Links[TurnsAhead + 2] get r8/r4 in ours, r4/r8 in the original. Their loop phis' order decides it, and SROA/mem2reg
+//     always gives the coerce temporaries of one call last argument first (see the note), plus the order of the five
+//     loads after RemoveOnePathNode (post-RA scheduling).
 // The unit can only move to src/ once that function has its original size (the three below follow it).
 // FindMaxSteerAngle (inlined everywhere) has the DWARF's locals (Speed, MaxForSpeed, BaseVal; MIN as a macro: no
 // CMaths::Min is inlined in the original); same bytes either way.
@@ -6243,13 +6243,18 @@ void CCarCtrl::SteerPlayerWhilstCruising(CVehicle *pVehicle, float *pSteerAngle,
 // loop clipping to the links ahead counts C from 5 down to 2 (C's constants are 5 and 4, ours were 3 and 2). By
 // mnemonic the two have the same instructions (0.984 aligned); the rest is registers and the five loads' order.
 // The 4 bytes: the DealWithBend_Racing call's coerced CLinkAddress arguments are loop-carried registers whose low half
-// each iteration replaces (bfc/bic + orr). Greedy (-debug-only=regalloc) takes Links[TurnsAhead + 2]'s (bfc) before
-// Links[TurnsAhead]'s (bic, its live range has a gap at the bic) and gives them r4 and r8; the original has them the
-// other way round, and `orr r4` is 16-bit where `orr.w r8` isn't. The four are phis of the coerce temporaries (tmp312..318
-// in -O2 IR) in the TurnsAhead loop's header, in the order 318, 316, 314, 312 (last argument first); reversing them by IR
-// surgery gives the original's 3420 bytes. Their order comes from SROA/mem2reg's processing of the second batch of
-// allocas (tools/m2rorder.py doesn't model it): some temporary or local the original has elsewhere in the function
-// and the draft lacks (or the reverse) is the likely source
+// each iteration replaces (bfc/bic + orr). Their phis (coerce temporaries tmp312..318 of -O2 IR, Links[TurnsAhead] to
+// Links[TurnsAhead + 3]) are in the loop header as 318, 316, 314, 312; their order sets the preheader IMPLICIT_DEFs and
+// latch copies, so greedy's priority (global ranges, longest first) gives Links[TurnsAhead + 2] r4 before
+// Links[TurnsAhead] (shorter by its gap at the bic) gets r8, and `orr r4` is 16-bit where the original's `orr.w r8`
+// isn't. IR surgery on all 24 orders: 3420 bytes exactly when 312's phi precedes 314's or 316's (TurnsAhead's phi doesn't
+// matter); none matches (the five loads after RemoveOnePathNode stay). No source reaches it through SROA: the four are
+// promoted in SROA's first batch and mem2reg pulls them from the back of its list in reverse alloca order, so they
+// always come out last argument first (simulated from -debug-only=sroa: it would take ~31 more phi-carrying allocas
+// before them, or ~31 fewer allocas after the loop). Tried without effect: same-line declaration orders,
+// bTurningIsUrgent before TurnLink, `if (!DealWithBend_Racing(...)) continue;`, TurnLink assigned before the call;
+// `TurnsAhead = 4` for the break gives 3388, `&& TurnLink.IsEmpty()` in the loop condition 3412. Some later pass that
+// recreates these phis (none found) would be the way
 void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle, float *pSteerAngle, float *pGasPedal,
                                                       float *pBrakePedal, bool *pHandBrake)
 {
