@@ -148,7 +148,7 @@ UInt8 CTrafficLights::LightForCars1()
 {
     UInt32 Time;
 
-    if (CGameLogic::LaRiotsActiveHere() || CCheat::IsCheatActive(37))
+    if (CGameLogic::LaRiotsActiveHere() || CCheat::IsCheatActive(CCheat::TRAFFICLIGHTS_CHEAT))
         return LIGHT_GREEN;
 
     Time = (CTimer::GetTimeInMilliseconds() / 2) & 16383;
@@ -163,7 +163,7 @@ UInt8 CTrafficLights::LightForCars2()
 {
     UInt32 Time;
 
-    if (CGameLogic::LaRiotsActiveHere() || CCheat::IsCheatActive(37))
+    if (CGameLogic::LaRiotsActiveHere() || CCheat::IsCheatActive(CCheat::TRAFFICLIGHTS_CHEAT))
         return LIGHT_GREEN;
 
     Time = (CTimer::GetTimeInMilliseconds() / 2) & 16383;
@@ -266,8 +266,8 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                         CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursR[LightState],
                         CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursG[LightState],
                         CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursB[LightState], 255, LightCoors,
-                        CTimeCycle::GetSpriteSize() * 1.75f, 50.0f, (UInt8)0, 0, 1, 0, 0, 0.0f, false, 1.5f, false,
-                        15.0f, false, false);
+                        CTimeCycle::GetSpriteSize() * 1.75f, 50.0f, CCoronas::CORONATYPE_SHINYSTAR,
+                        CCoronas::FLARETYPE_NONE, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
                     CBrightLights::RegisterOne(LightCoors, pEntity->GetMatrix().GetUp(),
                                                pEntity->GetMatrix().GetRight(), CVector(0.0f, 0.0f, 0.0f),
                                                LightState + BrightLightBase, 0, 0, 0);
@@ -293,8 +293,8 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
 
             if (CWeather::TrafficLightsBrightness > 0.05f)
             {
-                CShadows::StoreStaticShadow((u_native)pEntity, 2, gpShadowExplosionTex, &CentralCoors, 8.0f, 0.0f, 0.0f,
-                                            -8.0f, 128,
+                CShadows::StoreStaticShadow((u_native)pEntity, SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &CentralCoors,
+                                            8.0f, 0.0f, 0.0f, -8.0f, 128,
                                             aTrafficLightColoursR[LightState] * CWeather::TrafficLightsBrightness *
                                                 CTimeCycle::GetLightsOnGroundBrightness() / 8.0f,
                                             aTrafficLightColoursG[LightState] * CWeather::TrafficLightsBrightness *
