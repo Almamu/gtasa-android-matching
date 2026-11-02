@@ -1,5 +1,4 @@
-// Every function matches. CGroupEventHandler::ComputeResponseLeaderExitedCar has a FAKEMATCH (#1422; see the `default:` of
-// its AnimGroup switch). ComputeResponseLeaderEnteredCar's `pLastFollower = membership.GetLeader()` re-reads the
+// Every function matches. ComputeResponseLeaderEnteredCar's `pLastFollower = membership.GetLeader()` re-reads the
 // leader (GVN removes the load only after LoopSimplify; the non-empty block before the while loop places the split
 // outer header so the latch compares `cmp #6; blt`).
 // Also left:
@@ -1482,33 +1481,31 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                 }
                 break;
                 default:
-                    // FAKEMATCH (#1422): the redundant `if (pVeh)` (pVeh is known non-null here) only keeps the first
-                    // SimplifyCFG from hoisting the two fire tests' `icmp ne` into the range block before
-                    // InstCombine canonicalises each to `eq` (that orientation sets MachineLICM's order for the four
-                    // CTaskSimpleNone vtable spills). EarlyCSE folds it, so it leaves no code or row; nothing in the
-                    // DWARF supports it, and the range test's row is at 1932:71 where a switch gives its keyword.
-                    if (pVeh)
+                    // the redundant `pVeh &&` (pVeh is known non-null here) gives the default arm its own test: it
+                    // keeps the first SimplifyCFG from hoisting the two arms' fire tests (`icmp ne`) into the range
+                    // block before InstCombine turns each into `eq`, which sets the order of the four CTaskSimpleNone
+                    // vtable spills. EarlyCSE folds it, so it leaves no code or row (unconfirmed, but no FAKEMATCH: a
+                    // plain null check the DWARF can't tell apart). The range test's row is still unexplained: the
+                    // original has it at 1932:71, after the loads at :11/:17, where a switch gives its keyword.
+                    if (pVeh && pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
-                        if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
-                        {
-                            // the range is the DWARF's (the inlined call's min and max are constants); the code
-                            // adds i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500
-                            // compile alike
-                            const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
-                            CTaskComplexSequence task;
-                            task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
-                            task.AddTask(new CTaskComplexSmartFleeEntity(
-                                pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
-                                CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
-                                CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
-                            pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
-                        }
-                        else
-                        {
-                            const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
-                            CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
-                            pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
-                        }
+                        // the range is the DWARF's (the inlined call's min and max are constants); the code
+                        // adds i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500
+                        // compile alike
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                        CTaskComplexSequence task;
+                        task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
+                        task.AddTask(new CTaskComplexSmartFleeEntity(
+                            pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
+                            CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
+                            CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                    }
+                    else
+                    {
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                        CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                     }
                     break;
                 }
