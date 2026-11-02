@@ -7012,10 +7012,6 @@ void CAEVehicleAudioEntity::ProcessDummyHovercraft(cVehicleParams &vp)
 
     if (pPlane->GetStatus() == STATUS_PLAYER)
     {
-        // FAKEMATCH (#733): the shared Gas/Brake tests after the if/else (with Gas and Brake zero-initialised) are what
-        // keep the original's sxth: the test then compares a phi, folded to an i16 compare before the sext could
-        // become lsls #16. The original's line table puts branch 1's compare on the line after its assignment
-        // (and its FreqAdd location list has no 0.1/-0.05 values there), so it may have had its own test there.
         if (vp.fSpeed < 0.001f)
         {
             Gas = pPad->GetAccelerate() - pPad->GetBrake();
@@ -7025,13 +7021,15 @@ void CAEVehicleAudioEntity::ProcessDummyHovercraft(cVehicleParams &vp)
             Brake = pPad->GetBrake();
             Gas = pPad->GetAccelerate();
         }
-
-        if (Gas > 0)
-            FreqAdd = 0.1f;
-
-        if (Brake > 0)
-            FreqAdd = -0.05f;
     }
+
+    // After the status test, at one tab (the line table's columns: 10208:5 and 10210:5, `\tif(Gas`; #733). Jump
+    // threading copies the Gas test into the stationary branch, which takes that branch's closing brace (10200:3)
+    if (Gas > 0)
+        FreqAdd = 0.1f;
+
+    if (Brake > 0)
+        FreqAdd = -0.05f;
 
     fSpinNorm = pPlane->m_fEngineSpeed / 0.34f;
 
