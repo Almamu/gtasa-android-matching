@@ -129,7 +129,8 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     posSrc = (RwV3d **)RwMalloc(source->numMorphTargets * sizeof(RwV3d *), 0);
     posDest = (RwV3d **)RwMalloc(source->numMorphTargets * sizeof(RwV3d *), 0);
     sortVerts = (SortVert *)RwMalloc(source->numTriangles * 3 * sizeof(SortVert), 0);
-    if (((flags & rpGEOMETRYNORMALS) && (!normalsSrc || !normalsDest)) || !posSrc || !posDest || !sortVerts)
+    if (((flags & rpGEOMETRYNORMALS) && ((normalsSrc == NULL) || (normalsDest == NULL))) || (posSrc == NULL) ||
+        (posDest == NULL) || (sortVerts == NULL))
     {
         if (sortVerts)
         {
@@ -185,7 +186,7 @@ RpGeometry *RpGeometrySortByMaterial(const RpGeometry *source, RpGeometrySortByM
     newGeom = RpGeometryCreate(numNewVerts, source->numTriangles, format);
     newGeom = RpGeometryLock(newGeom, rpGEOMETRYLOCKALL);
 
-    if (!vertexMap || !newGeom)
+    if ((vertexMap == NULL) || (newGeom == NULL))
     {
         RwFree(sortVerts);
         RwFree(posDest);

@@ -193,13 +193,15 @@ RwInt32 _rwPluginRegistryGetSize(const RwPluginRegistry *reg, const void *object
 
     while (entry)
     {
+        RwInt32 thisSize;
+
         if (entry->getSizeCB)
         {
-            RwInt32 thisSize = entry->getSizeCB(object, entry->offset, entry->size);
+            thisSize = entry->getSizeCB(object, entry->offset, entry->size);
 
             if (thisSize > 0)
             {
-                size += thisSize + rwCHUNKHEADERSIZE;
+                size += (thisSize + rwCHUNKHEADERSIZE);
             }
         }
 
