@@ -460,7 +460,8 @@ bool8 FxSystem_c::Update(RwCamera *camPtr, float deltaTime)
     }
     else if (m_playStatus == 1)
     {
-        if (prevDistToCam >= cullDist && m_distToCam < cullDist)
+        // m_distToCam's test first (line 964: its load at column 8, the `&&` at 31)
+        if (m_distToCam < cullDist && prevDistToCam >= cullDist)
         {
             if (m_bpPtr->m_playMode == 3)
                 Play();
