@@ -102,7 +102,10 @@ memory of the CRT's sort, where `clang.exe` is the original's own program. How i
   `tools/cc.sh` keeps the build's own prefix in `build/wine` (made by the first compile: `wineboot`, without Mono,
   Gecko or a window, serialised with `flock`), with `WINEDEBUG=-all`. The `-MF` dependency file and the object go
   to a short temporary directory first: `clang.exe` can't write a path longer than Windows' 260-character
-  `MAX_PATH` (`unable to open output file ...: 'Invalid argument'`).
+  `MAX_PATH` (`unable to open output file ...: 'Invalid argument'`). Long *input* paths fail too, more quietly:
+  a source under a deep directory (an agent's scratch directory under `/tmp/claude-.../scratchpad/...`) stops
+  resolving its `#include`s. Compile experimental copies of `src/` from a short path, e.g. a copy of the tree under
+  the worktree's `build/` (seen 2026-11-02, `docs/journal/2026-11-02-1320-fakematch-cleanup-r6.md`).
 - Deterministic: three runs gave identical objects, and objects compiled inside `tools/verify-pr.sh`'s bubblewrap
   sandbox (another prefix, another `/tmp`) are byte-identical to ones compiled outside. Wine's `msvcrt.dll` is
   Wine's own implementation, not Microsoft's; that its `qsort` orders equal elements as the original's host did is
