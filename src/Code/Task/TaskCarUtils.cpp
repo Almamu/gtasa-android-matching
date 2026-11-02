@@ -1286,10 +1286,9 @@ CTaskUtilityLineUpPedWithCar::~CTaskUtilityLineUpPedWithCar()
 {
 }
 
-// Same size as the original (config/nonmatching.csv); three spots differ: the moves that rotate
-// r5/r8/r10 around the cosf/sinf calls of GetRight's no-matrix path (+0x79a, +0x7ac: the cycle goes the other way)
-// and, in both slerp branches, the order of the translate stores after UpdateMatrix (the original has the x/y strd
-// before the z reload; the pre-RA order is the same in both: z, y, x). The getout slerp (lines 2734-2772) was vector
+// Matches. Both slerp branches copy the translate as one vector (`matNew.GetTranslate() = vecOffset;`): written
+// member by member, the x/y strd came after the z reload and the moves around GetRight's cosf/sinf calls (+0x79a,
+// +0x7ac) rotated r5/r8/r10 the other way. The getout slerp (lines 2734-2772) was vector
 // code because the SLP vectorizer turned the merge block's four rwQuatSlerp phis (x, y, z, real) into one <4 x
 // float> phi; the original's phis there come in another order (its sin pair has rSclFrom first, the getin pair
 // rSclTo first), which SLP can't vectorize. That order is mem2reg's: SROA's first run hands it the allocas from the
@@ -1631,9 +1630,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
         RwMatrix rwNewMatrix;
         RtQuatConvertToMatrix(&rwQuatSlerp, &rwNewMatrix);
         matNew.UpdateMatrix(&rwNewMatrix);
-        matNew.GetTranslate().x = vecOffset.x;
-        matNew.GetTranslate().y = vecOffset.y;
-        matNew.GetTranslate().z = vecOffset.z;
+        matNew.GetTranslate() = vecOffset;
         pPed->SetMatrix(matNew);
     }
     else if (pAnim &&
@@ -1664,9 +1661,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
         RwMatrix rwNewMatrix;
         RtQuatConvertToMatrix(&rwQuatSlerp, &rwNewMatrix);
         matNew.UpdateMatrix(&rwNewMatrix);
-        matNew.GetTranslate().x = vecOffset.x;
-        matNew.GetTranslate().y = vecOffset.y;
-        matNew.GetTranslate().z = vecOffset.z;
+        matNew.GetTranslate() = vecOffset;
         pPed->SetMatrix(matNew);
     }
     else if (fXBlend <= 0.2f && !bIsUpsideDown && pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BIKE &&
