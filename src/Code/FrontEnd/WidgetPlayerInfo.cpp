@@ -171,7 +171,7 @@ void CWidgetPlayerInfo::Draw()
         CFont::SetEdge(1);
         CFont::SetScale(m_RectScreen.Width() * 0.006);
         CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
-        CFont::SetColor(HudColour.GetRGB(5, m_Color.alpha));
+        CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_WHITE, m_Color.alpha));
 
         sprintf(TempString, "%02d:%02d", CClock::GetGameClockHours(), CClock::GetGameClockMinutes());
         AsciiToGxtChar(TempString, GxtTempString);
@@ -191,11 +191,11 @@ void CWidgetPlayerInfo::Draw()
 
         if (CWorld::Players[CWorld::PlayerInFocus].DisplayScore >= 0)
         {
-            CFont::SetColor(HudColour.GetRGB(1, m_Color.alpha));
+            CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_GREEN, m_Color.alpha));
         }
         else
         {
-            CFont::SetColor(HudColour.GetRGB(0, m_Color.alpha));
+            CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_RED, m_Color.alpha));
         }
 
         sprintf(TempString, "$%d", CWorld::Players[CWorld::PlayerInFocus].DisplayScore);
@@ -339,7 +339,7 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
     CFont::SetProportional(true);
     CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 1 : 6);
     CFont::SetEdge(1);
-    CFont::SetColor(HudColour.GetRGB(3, fWeaponAlpha));
+    CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_LIGHTBLUE, fWeaponAlpha));
     CFont::SetDropColor(CRGBA(0, 0, 0, fWeaponAlpha));
 
     float fTextScale = m_RectScreen.Width() * 0.0055;
@@ -374,7 +374,7 @@ void CWidgetPlayerInfo::RenderHealthBar(Int32 Player, float fTop)
 
         CSprite2d::DrawBarChart((int)(m_RectScreen.left + m_RectScreen.Width() * 0.55f - nHealthBarSize), (int)fTop,
                                 nHealthBarSize, (int)(m_RectScreen.Height() * 0.095f), fHealthBarValue, 0, false, true,
-                                HudColour.GetRGB(0, m_Color.alpha), CRGBA(0, 0, 0, 0));
+                                HudColour.GetRGB(HUD_COLOUR_RED, m_Color.alpha), CRGBA(0, 0, 0, 0));
     }
 }
 
@@ -406,7 +406,7 @@ void CWidgetPlayerInfo::RenderArmorBar(Int32 Player, float fTop)
 
         CSprite2d::DrawBarChart((int)(m_RectScreen.left + m_RectScreen.Width() * 0.55f - nArmorBarSize), (int)fTop,
                                 nArmorBarSize, (int)(m_RectScreen.Height() * 0.095f), fArmorPct * 100.0f, 0, false,
-                                true, HudColour.GetRGB(5, m_Color.alpha), CRGBA(0, 0, 0, 0));
+                                true, HudColour.GetRGB(HUD_COLOUR_WHITE, m_Color.alpha), CRGBA(0, 0, 0, 0));
     }
 }
 
@@ -452,7 +452,7 @@ void CWidgetPlayerInfo::DrawWanted()
                 (CTimer::GetTimeInMilliseconds() > FindPlayerWanted(-1)->m_LastTimeWantedLevelChanged + 2000 ||
                  CTimer::GetTimeInMilliseconds() % 350 > 150))
             {
-                CFont::SetColor(HudColour.GetRGB(7, m_Color.alpha));
+                CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_YELLOW, m_Color.alpha));
                 CFont::PrintString(fTextX, WantedStartY, GxtTempString);
                 CFont::RenderFontBuffer();
             }
