@@ -23,7 +23,10 @@ bool8 FxManager_c::LoadFxProject(char *filename)
     strcpy(txdFilename, filename);
     int32 len = strlen(txdFilename);
 
-    // FAKEMATCH (#372): only the first store written as pointer arithmetic gives the original's merged 'P', 'C' store
+    // FAKEMATCH (#372): only the first store written as pointer arithmetic gives the original's merged 'P', 'C' store.
+    // The columns say `txdFilename[len-4] = 'P';`, but indexed, the first store's address is (add FI, (add len, -4))
+    // until the DAG combiner reassociates it, which it does after checking it against the 'C' store's (may alias), so
+    // the two never share a chain to merge on (docs/symptoms/indexed-byte-stores-not-merged-from-an-unreassociated-...)
     *(txdFilename + len - 4) = 'P';
     txdFilename[len - 3] = 'C';
     txdFilename[len - 2] = '.';

@@ -321,29 +321,24 @@ bool CWidget::IsSwipedUp()
 
 bool CWidget::CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPaddingScale)
 {
-    bool bInside = false;
-
+    // no result local and no inlined CVector2D operator- in the DWARF: each branch returns, and the distance is built
+    // from its components on one line (346)
     if (m_nFlags & 1)
     {
-        CVector2D vecClickDistance =
-            CVector2D(m_fOriginX * (RsGlobal.screenWidth / 640.0f), m_fOriginY * (RsGlobal.screenHeight / 448.0f)) -
-            vecCoords;
+        CVector2D vecClickDistance(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - vecCoords.x,
+                                   m_fOriginY * (RsGlobal.screenHeight / 448.0f) - vecCoords.y);
 
-        if (vecClickDistance.Magnitude() <
-            (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) *
-                (RsGlobal.screenWidth / 640.0f))
-            bInside = true;
+        return vecClickDistance.Magnitude() <
+               (bUseExtraPaddingScale == true ? m_fScaleX * m_fExtraPaddingScale : m_fScaleX) *
+                   (RsGlobal.screenWidth / 640.0f);
     }
-    // FAKEMATCH: the copies of vecCoords make both coordinates load before the branch, as in the original (#275)
-    else if (bUseExtraPaddingScale == true)
-    {
-        if (m_RectPaddedScreen.IsInside(CVector2D(vecCoords.x, vecCoords.y)))
-            bInside = true;
-    }
-    else if (m_RectScreen.IsInside(CVector2D(vecCoords.x, vecCoords.y)))
-        bInside = true;
-
-    return bInside;
+    // a temporary copy of vecCoords: the DWARF's inlined IsInside copies have no location for their parameter v, which
+    // passing vecCoords itself gives one (r1); the copy is what loads both coordinates before the branch (#275).
+    // CVector2D(vecCoords) gives the same code and DWARF
+    else if (bUseExtraPaddingScale)
+        return m_RectPaddedScreen.IsInside(CVector2D(vecCoords.x, vecCoords.y));
+    else
+        return m_RectScreen.IsInside(CVector2D(vecCoords.x, vecCoords.y));
 }
 
 void CWidget::SetInitialTouchWidget(int nTouchIndex, CWidget *pInitialTouchWidget)

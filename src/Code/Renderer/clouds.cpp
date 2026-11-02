@@ -216,8 +216,9 @@ void CClouds::Render()
                 }
             }
 
-            // FAKEMATCH: -0.0f is the only form found that makes the compiler drop the y + 0 (likely 0.0f plus some
-            // other shape in the original)
+            // y is -0.0f in the original: the DWARF gives the inlined constructor's y (line 517) the constant 0x80000000,
+            // where the loop's (line 485) has 0x0, so -0.0f + the camera's y folds away (#454). Whether it was written
+            // -0.0f or as an expression that folds to it can't be told from the binary
             CVector Coors(100.0f, -0.0f, 10.0f);
             Coors += TheCamera.GetPosition();
             Coors.y += -90.0f;
