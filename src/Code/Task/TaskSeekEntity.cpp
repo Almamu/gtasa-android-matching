@@ -1,25 +1,3 @@
-// Not matching yet (67 of 72 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
-// - CFollowLeaderOffSets::CFollowLeaderOffSets (and _GLOBAL__sub_I, which inlines it): 240 bytes against 192. The
-//   original vectorises fewer of the 33 constant stores (four 16-byte stores, at +0x00, +0x44, +0x54, +0x6c).
-//   The SLP vectorizer takes a block's stores to one object in chunks of 16, in program order, and vectorises each
-//   chunk's runs of consecutive addresses four at a time from the run's start. That model gives ours exactly (fScale,
-//   then the 32 floats in order: chunks {fScale, f0-f14}, {f15-f30}, {f31}). No order of 33 stores in x/y pairs gives
-//   the original's four: f16|f17 and f26|f27 (moving[0] and moving[5]) must each straddle a chunk start. One store
-//   order that does give it: fScale, f0-f6, f8-f10, f12-f14, f16, f26 | f11, f15, f17-f25, f27-f31 | f7 (fN = the
-//   float at +4N), so the original likely has more or differently ordered stores than one x/y pair per statement.
-//   The DWARF has a float local `offset` (line 119, in a lexical block, constant 0.25f) and the assignments on
-//   lines 132-154 through CVector2D::operator= (12 call sites left code: 132, 135-137, 139-141, 145, 148, 150, 152,
-//   154); rewriting them as `m_offsets[i] = CVector2D(...)` with `offset` (1.0f + offset = 1.25f) changes nothing.
-// - CTaskComplexFollowPedFootsteps::CreateNextSubTask: same size, the SEEK_ENTITY case's two tail calls merge into
-//   a select where the original branches to the shared STAND_STILL call (12 lines differ). Falling through from
-//   SEEK_ENTITY into a HIT_HEAD case gets that branch but loads the callee in the shared block (188 bytes).
-// - CTaskComplexFollowPedFootsteps::ControlSubTask: same size, one instruction placed differently: in the jump-threaded
-//   Add(pos) for an empty route the original materialises the new size (movs r1, #1) before the three point stores,
-//   ours after the first. The locals follow the DWARF (no vLastDir, no `vec = diff` copies): `vec` is only written by
-//   FromSubtract(lastpos, last_but_one) on line 1159 (its location is sp+24 there), `diff` (sp+36) is the one
-//   normalised on 1162 and `d2` takes the second MagnitudeSqr (its location moves to s12 at the 1152 compare), so the
-//   `Abs(...) > 2` test reads `diff.z`; with these locals it comes out in the original's order too (the earlier draft
-//   needed `Abs(vec.z)` with vec a copy of diff for that). Same bytes as the earlier draft.
 #include "TaskSeekEntity.h"
 #include "../Collision/ColModel.h"
 #include "../Core/World.h"
@@ -119,27 +97,33 @@ void CEntitySeekPosCalculatorFixedPos::ComputeEntitySeekPos(const CPed &ped, con
 CFollowLeaderOffSets::CFollowLeaderOffSets()
 {
     m_fScale = 1.0f;
+    float offset = 0.25f;
 
-    m_offsets[0].Set(-1.0f, 1.0f);
-    m_offsets[1].Set(1.0f, 1.0f);
-    m_offsets[2].Set(0.0f, 1.0f);
-    m_offsets[3].Set(-1.0f, 0.0f);
-    m_offsets[4].Set(1.0f, 0.0f);
-    m_offsets[5].Set(-1.0f, -1.0f);
-    m_offsets[6].Set(0.0f, -1.0f);
-    m_offsets[7].Set(1.0f, -1.0f);
+    // Every non-zero coordinate is written in terms of m_fScale (the zeros as literals): the original's stores of
+    // m_fScale-based values stay float stores until GVN folds them, the literal ones become i32 stores (the copy in
+    // CVector2D::operator=), and the SLP vectorizer only chains stores of one type, which gives the original's
+    // four vector stores (docs/symptoms/slp-store-chains-split-by-type.md).
+    m_offsets[0] = CVector2D(-m_fScale, m_fScale);
+    m_offsets[1] = CVector2D(m_fScale, m_fScale);
+    m_offsets[2] = CVector2D(0.0f, m_fScale);
+    m_offsets[3] = CVector2D(-m_fScale, 0.0f);
+    m_offsets[4] = CVector2D(m_fScale, 0.0f);
+    m_offsets[5] = CVector2D(-m_fScale, -m_fScale);
+    m_offsets[6] = CVector2D(0.0f, -m_fScale);
+    m_offsets[7] = CVector2D(m_fScale, -m_fScale);
 
-    m_movingOffsets[0].Set(-1.0f, 0.0f);
-    m_movingOffsets[1].Set(1.0f, 0.0f);
-    m_movingOffsets[2].Set(0.0f, -1.25f);
-    m_movingOffsets[3].Set(-1.25f, -1.25f);
-    m_movingOffsets[4].Set(1.25f, -1.25f);
-    m_movingOffsets[5].Set(0.0f, -2.5f);
-    m_movingOffsets[6].Set(-1.0f, -2.5f);
-    m_movingOffsets[7].Set(1.0f, -2.5f);
+    m_movingOffsets[0] = CVector2D(-m_fScale, 0.0f);
+    m_movingOffsets[1] = CVector2D(m_fScale, 0.0f);
+    m_movingOffsets[2] = CVector2D(0.0f, -(m_fScale + offset));
+    m_movingOffsets[3] = CVector2D(-(m_fScale + offset), -(m_fScale + offset));
+    m_movingOffsets[4] = CVector2D(m_fScale + offset, -(m_fScale + offset));
+    m_movingOffsets[5] = CVector2D(0.0f, -2.0f * (m_fScale + offset));
+    m_movingOffsets[6] = CVector2D(-m_fScale, -2.0f * (m_fScale + offset));
+    m_movingOffsets[7] = CVector2D(m_fScale, -2.0f * (m_fScale + offset));
 }
 
 const CFollowLeaderOffSets CTaskComplexFollowLeaderInFormation::ms_offsets;
+const float CTaskComplexFollowLeaderInFormation::ms_fMaxDistanceToLeader = -1.0f;
 
 CTaskComplexFollowLeaderInFormation::CTaskComplexFollowLeaderInFormation(CPedGroup *pPedGroup, CPed *pLeader,
                                                                          const int x, const int y,
