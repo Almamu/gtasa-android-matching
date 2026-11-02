@@ -652,7 +652,7 @@ void CWeather::AddRain()
         CRGBA dummyCol(0, 0, 0, 0);
         const int32 NumOfRainDrop = Rain * 5.0f;
         const float range = WEATHER_MAX(Rain * 10.0f, 40.0f);
-        const int32 Splash_Num = Rain * 2.0f;
+        const int32 Splash_Num = 15 + (int32)(CWeather::Rain * 2.0f);
         Int32 i, j;
         Int16 Random;
         float Distance, Angle;
@@ -682,7 +682,7 @@ void CWeather::AddRain()
             {
                 Pos.z = TestColPoint.GetPosition().z + 0.1f;
 
-                for (j = 0; j < Splash_Num + 15; j++)
+                for (j = 0; j < Splash_Num; j++)
                 {
                     SplashPos = Pos;
                     SplashPos.x += CGeneral::GetRandomNumberInRange(-15.0f, 15.0f);
