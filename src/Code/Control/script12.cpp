@@ -936,6 +936,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
 // 2332's pNearestEffect at sp+0x18) and gives CentreVec no location; 2361's position is copied as a struct (an
 // integer ldm/stm at line 3376, '=' at column 16). Passing `*(CVector *)&ScriptParams[2]` straight to
 // AttachEntityToEntity fixes 2361's store order but not the slots (and drops the copy, 8 bytes short).
+// Declaring `CVector TempVec, CentreVec;` (TempVec first) fixes 2332's and 2361's slots, but swaps the same two slots
+// in 2376, 2384 and 2396 instead (the vectors there land where the original has the other one), so those cases may use
+// another object than TempVec/CentreVec in the original.
 Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
 {
     Bool8 LatestCmpFlagResult;
@@ -1153,7 +1156,11 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         if (ModelIndex == 0)
             ModelIndex = -1;
         else if (ModelIndex < 0)
-            ModelIndex = CTheScripts::UsedObjectArray[-ModelIndex].Index;
+        {
+            ArrayIndex = -ModelIndex;
+
+            ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+        }
         {
             C2dEffect *pNearestEffect = NULL;
             CEntity *pNearestEntity = NULL;
@@ -1309,7 +1316,11 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         ScriptParams[0] = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript(ScriptParams[0]);
         ModelIndex = ScriptParams[1];
         if (ModelIndex < 0)
-            ModelIndex = CTheScripts::UsedObjectArray[-ModelIndex].Index;
+        {
+            ArrayIndex = -ModelIndex;
+
+            ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+        }
         fRadius = *(float *)&ScriptParams[3];
         CTheScripts::ScriptsForBrains.AddNewScriptBrain(ScriptParams[0], ModelIndex, ScriptParams[2], 1,
                                                         ScriptParams[4], fRadius);

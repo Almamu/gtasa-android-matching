@@ -414,14 +414,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
 
     switch (Event)
     {
-    case 1036:
-    case 1154:
-    case 1166:
-        if (pPhysical)
-            m_DoorAudioEntity.AddAudioEvent(160, pPhysical->GetPosition(), 0.0f, 1.0f);
-        else
-            m_DoorAudioEntity.AddAudioEvent(160, vPosition, 0.0f, 1.0f);
-        break;
     case 1000:
         CAEVehicleAudioEntity::DisableHelicoptors();
         break;
@@ -513,12 +505,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case 1158:
         PlayMissionBankSound(1158, vPosition, pPhysical, 3, 3, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1159:
-        if (pPhysical)
-            m_ExplosionAudioEntity.AddAudioEvent(129, pPhysical->GetPosition(), 0.0f);
-        else
-            m_ExplosionAudioEntity.AddAudioEvent(129, vPosition, 0.0f);
-        break;
     case 1142:
         AEAmbienceTrackManager.PlaySpecialMissionAmbienceTrack(160);
         break;
@@ -596,6 +582,21 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case 1182:
         AEAmbienceTrackManager.StopSpecialMissionAmbienceTrack();
         break;
+    case 1035:
+    case 1153:
+        if (pPhysical)
+            m_DoorAudioEntity.AddAudioEvent(159, pPhysical->GetPosition(), 0.0f, 1.0f);
+        else
+            m_DoorAudioEntity.AddAudioEvent(159, vPosition, 0.0f, 1.0f);
+        break;
+    case 1036:
+    case 1154:
+    case 1166:
+        if (pPhysical)
+            m_DoorAudioEntity.AddAudioEvent(160, pPhysical->GetPosition(), 0.0f, 1.0f);
+        else
+            m_DoorAudioEntity.AddAudioEvent(160, vPosition, 0.0f, 1.0f);
+        break;
     case 1157:
         if (pPhysical)
             AudioEngine.ReportWeaponEvent(145, (eWeaponType)31, pPhysical);
@@ -605,6 +606,12 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
             AudioEngine.ReportWeaponEvent(145, (eWeaponType)43, pPhysical);
         else
             PlayResidentSoundEvent(5, 143, 45, 1132, vPosition, NULL, 0.0f, 1.0f, 0, 1.0f);
+        break;
+    case 1159:
+        if (pPhysical)
+            m_ExplosionAudioEntity.AddAudioEvent(129, pPhysical->GetPosition(), 0.0f);
+        else
+            m_ExplosionAudioEntity.AddAudioEvent(129, vPosition, 0.0f);
         break;
     case 1145:
         PlayResidentSoundEvent(2, 39, 19, 1145, vPosition, pPhysical, 0.0f, 1.0f, 65, 1.0f);
@@ -633,13 +640,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case 1136:
         PlayResidentSoundEvent(5, 143, 82, 1136, vPosition, pPhysical, -3.0f, 1.0f, 0, 1.0f);
-        break;
-    case 1035:
-    case 1153:
-        if (pPhysical)
-            m_DoorAudioEntity.AddAudioEvent(159, pPhysical->GetPosition(), 0.0f, 1.0f);
-        else
-            m_DoorAudioEntity.AddAudioEvent(159, vPosition, 0.0f, 1.0f);
         break;
     case 1009:
     case 1148:
@@ -871,10 +871,6 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case 1125:
         PlayMissionBankSound(1125, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
         break;
-    case 1126:
-        PlayMissionBankSound(1126, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
-        PlayMissionBankSound(1126, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
-        break;
     case 1104:
         PlayMissionBankSound(1104, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
         break;
@@ -883,6 +879,10 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         break;
     case 1156:
         PlayMissionBankSound(1156, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+        break;
+    case 1126:
+        PlayMissionBankSound(1126, vPosition, pPhysical, 1, 2, false, 0.0f, 2.0f, 1.0f);
+        PlayMissionBankSound(1126, vPosition, pPhysical, 0, 2, false, 0.0f, 2.0f, 1.0f);
         break;
     case 1127:
         AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1126, this);
@@ -924,12 +924,12 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
     case 1080:
         PlayMissionBankSound(1080, vPosition, pPhysical, 1, 2, true, 0.0f, 3.0f, 1.0f);
         break;
+    case 1079:
+        PlayMissionBankSound(1079, vPosition, pPhysical, 2, 2, true, 0.0f, 3.0f, 1.0f);
+        break;
     case 1081:
         PlayMissionBankSound(1081, vPosition, pPhysical, 3, 2, true, 0.0f, 3.0f, 1.0f);
         PlayMissionBankSound(1081, vPosition, pPhysical, 0, 2, false, 0.0f, 3.0f, 1.0f);
-        break;
-    case 1079:
-        PlayMissionBankSound(1079, vPosition, pPhysical, 2, 2, true, 0.0f, 3.0f, 1.0f);
         break;
     case 1082:
         AESoundManager.CancelSoundsOfThisEventPlayingForThisEntity(1081, this);
