@@ -2,27 +2,28 @@
 #include "emuinternal.h"
 #include "../rq/RenderQueue.h"
 
-// Queues a command and its arguments (one line in the original; its name is unknown)
+// Queues a command and its arguments (one line in the original; its name is unknown). The DWARF types the first
+// four sends const unsigned int and the last const void *
 #define RQ_QUEUE5(cmd, a, b, c, d, e) \
     renderQueue->QueueCommand(cmd); \
     { \
-        auto send = a; \
+        const unsigned int send = a; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = b; \
+        const unsigned int send = b; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = c; \
+        const unsigned int send = c; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = d; \
+        const unsigned int send = d; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     { \
-        auto send = e; \
+        const void *send = e; \
         renderQueue->QueueData(&send, sizeof(send)); \
     } \
     renderQueue->ApplyQueued();

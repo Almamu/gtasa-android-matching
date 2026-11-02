@@ -137,7 +137,7 @@ static RwInt32 CharsetProcessString(const RwChar *string, RwUInt32 length, RtCha
 
 static RtCharset *CharsetPrintNoSubRaster(RtCharset *charSet, const RwChar *string, RwInt32 x, RwInt32 y)
 {
-    RwInt32 numChars;
+    RwUInt32 numChars;
     RtCharset *result = charSet;
     RwInt32 numDrawn;
     RwBool zTestEnable, zWriteEnable;

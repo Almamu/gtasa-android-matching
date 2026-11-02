@@ -253,7 +253,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
                     read -= 2;
                 }
 
-                unsigned long toRead = dwSize - read;
+                unsigned int toRead = dwSize - read;
                 if (toRead >= 0x480)
                 {
                     toRead = toRead / 0x480 * 0x480;

@@ -698,7 +698,7 @@ void CAEPedSpeechAudioEntity::SetUpConversation()
 
 Int16 CAEPedSpeechAudioEntity::GetAudioPedType(char *pString)
 {
-    for (Int16 i = 0; i < 6; i++)
+    for (int i = 0; i < 6; i++)
     {
         if (!strcmp(pString, aAudioPedTypeNames[i]))
             return i;

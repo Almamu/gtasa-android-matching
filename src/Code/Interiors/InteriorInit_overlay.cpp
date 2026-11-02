@@ -448,17 +448,17 @@ bool8 FurnitureSubGroup_c::AddFurniture(uint16 modelIndex, int16 refId, uint8 mi
             float objWidthF = bbMax.x - bbMin.x;
             float objDepthF = bbMax.y - bbMin.y;
 
-            float castWidthF = (int32)objWidthF;
+            Int32 castWidthF = (Int32)objWidthF;
             if (objWidthF - castWidthF >= 0.02f)
-                pFurn->m_width = (int32)objWidthF + 1;
+                pFurn->m_width = castWidthF + 1;
             else
-                pFurn->m_width = (int32)objWidthF;
+                pFurn->m_width = castWidthF;
 
-            float castDepthF = (int32)objDepthF;
+            Int32 castDepthF = (Int32)objDepthF;
             if (objDepthF - castDepthF >= 0.02f)
-                pFurn->m_depth = (int32)objDepthF + 1;
+                pFurn->m_depth = castDepthF + 1;
             else
-                pFurn->m_depth = (int32)objDepthF;
+                pFurn->m_depth = castDepthF;
         }
         else
         {
@@ -469,17 +469,17 @@ bool8 FurnitureSubGroup_c::AddFurniture(uint16 modelIndex, int16 refId, uint8 mi
             float objWidthF = bbMax.x + 0.5f;
             float objDepthF = bbMax.y + 0.5f;
 
-            float castWidthF = (int32)objWidthF;
+            Int32 castWidthF = (Int32)objWidthF;
             if (objWidthF - castWidthF >= 0.02f)
-                pFurn->m_width = (int32)objWidthF + 1;
+                pFurn->m_width = castWidthF + 1;
             else
-                pFurn->m_width = (int32)objWidthF;
+                pFurn->m_width = castWidthF;
 
-            float castDepthF = (int32)objDepthF;
+            Int32 castDepthF = (Int32)objDepthF;
             if (objDepthF - castDepthF >= 0.02f)
-                pFurn->m_depth = (int32)objDepthF + 1;
+                pFurn->m_depth = castDepthF + 1;
             else
-                pFurn->m_depth = (int32)objDepthF;
+                pFurn->m_depth = castDepthF;
         }
 
         pFurn->m_ratingMin = minRating;

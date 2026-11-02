@@ -26,7 +26,7 @@ struct PreallocatedBuffers
 
     PreallocatedBuffers()
     {
-        for (int i = 0; i < 16; i++)
+        for (unsigned int i = 0; i < 16; i++)
         {
             indexBuffers[i] = RQIndexBuffer::Create(IBF_16bit, NULL, 0);
             vertexBuffers[i] = RQVertexBuffer::Create(NULL, 0);
@@ -47,7 +47,7 @@ struct PreallocatedBuffers
         numDeallocated++;
         if (numDeallocated == curVHandout)
         {
-            for (int i = 0; i < 16; i++)
+            for (unsigned int i = 0; i < 16; i++)
             {
                 if (indexBuffers[i])
                 {
@@ -69,7 +69,7 @@ struct PreallocatedBuffers
     {
         if (Deallocate())
             return true;
-        for (int i = 0; i < 16; i++)
+        for (unsigned int i = 0; i < 16; i++)
         {
             if (indexBuffers[i] == iBuffer)
             {

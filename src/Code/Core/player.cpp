@@ -1227,7 +1227,7 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
     if (CCheat::IsCheatActive(76))
         return;
 
-    static bool message_displayed = false;
+    static bool8 message_displayed = false;
     static UInt8 lastGameClockHours = CClock::ms_nGameClockHours;
     static UInt8 time_start_muscle_dec = 0;
 

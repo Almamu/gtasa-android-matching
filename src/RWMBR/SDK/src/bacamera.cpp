@@ -44,7 +44,8 @@ static RwCamera *CameraUpdateZShiftScale(RwCamera *camera)
     }
 
     {
-        RwReal zOutWid, zDelta, zInWid, zScale, zShift;
+        RwReal zOutWid, zDelta, zScale, zShift;
+        RwSplitBits zInWid;
 
         zDelta = (zOutSup - zOutInf) * 0.0001f;
 
@@ -53,9 +54,9 @@ static RwCamera *CameraUpdateZShiftScale(RwCamera *camera)
 
         zOutWid = zOutSup - zOutInf;
 
-        zInWid = zInSup - zInInf;
+        zInWid.nReal = zInSup - zInInf;
 
-        zScale = zOutWid / zInWid;
+        zScale = zOutWid / zInWid.nReal;
         zShift = 0.5f * ((zOutSup + zOutInf) - (zScale * (zInSup + zInInf)));
 
         camera->zScale = zScale;

@@ -101,7 +101,7 @@ void ES2ResourceContainer::PutResource(GLuint id, unsigned int size)
 void ES2ResourceContainer::Cleanup()
 {
     curSize = 0;
-    for (unsigned int i = 0; i < availableResources.n(); i++)
+    for (int i = 0; i < availableResources.n(); i++)
         DeleteResource(availableResources[i].id);
     availableResources.Clear();
 }
@@ -172,7 +172,7 @@ public:
         {
             renderQueue->QueueCommand(rqTextureMip);
             {
-                const ES2Texture *send = this;
+                const ES2Shader *send = (const ES2Shader *)this;
                 renderQueue->QueueData(&send, sizeof(send));
             }
             {

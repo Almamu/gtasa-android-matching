@@ -1341,8 +1341,8 @@ bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed)
 
     if (m_pTargetEntity == NULL && pPed->IsPlayer())
     {
-        bool bDeadPed = false;
-        bool bLivePed = false;
+        bool8 bDeadPed = false;
+        bool8 bLivePed = false;
         float fHeading;
         float fHeadingDiff;
         CVector vecDelta;
@@ -5175,7 +5175,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(const int iSubTaskType, CPe
             pSubTask = new CTaskSimpleThrowControl(m_pTargetPed, NULL);
         else
         {
-            int8 nTask = LineOfSightClearForAttack(pPed) ? FTASK_FIRE_RANDOM_BURSTS : FTASK_AIM;
+            uint8 nTask = LineOfSightClearForAttack(pPed) ? FTASK_FIRE_RANDOM_BURSTS : FTASK_AIM;
             pSubTask = new CTaskSimpleGunControl(m_pTargetPed, NULL, NULL, nTask, 5, -1);
             ((CTaskSimpleGunControl *)pSubTask)->SetAimImmediate(m_bAimImmediate);
             m_bAimImmediate = false;
