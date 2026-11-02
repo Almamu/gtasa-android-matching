@@ -232,9 +232,11 @@ void _rxSelectionSort(void *elements, RwUInt32 numElements, RwUInt32 elementSize
             RwUInt8 *scan = elem;
             RwUInt32 n;
 
-            // FAKEMATCH: `n < numElements - 1` fits the line table's column for `-` (41), but makes IndVarSimplify
-            // add an IV for numElements - 1 (298 bytes); `!=` needs no LFTR and gives the original's code (#1023).
-            for (n = 0; n != numElements - 1; n++)
+            // Counts down: the DWARF's location list for n starts in the register holding numElements - 1 (then its
+            // spill slot), and the line table's columns fit `=` at 20 and `>` at 41. An up-counting
+            // `n < numElements - 1` can't give this code: IndVarSimplify's LFTR expands its limit (an IV of the outer
+            // loop) literally, as a second outer IV, since its rewriter runs with canonical mode off (#1023).
+            for (n = numElements - 1; n > 0; n--)
             {
                 RwUInt32 key;
 
