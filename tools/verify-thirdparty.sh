@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build the confirmed third-party libraries with the original flags and diff them against libGTASA.so.
 # The sources are the copies committed under thirdparty/. Expected: zlib 75/75, libjpeg 186/189 (docs/third-party.md).
+# zlib is also linked from source by `make` (config/thirdparty.csv); this checks each library on its own, also those
+# not linked yet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=thirdparty out=build/obj/thirdparty orig=lib/armeabi-v7a/libGTASA.so
