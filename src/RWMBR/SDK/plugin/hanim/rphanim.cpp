@@ -317,15 +317,19 @@ static RwStream *HAnimRead(RwStream *stream, RwInt32 binaryLength, void *object,
 
         if (pHierarchy)
         {
+            // Declared here, as the DWARF has it (line 737, the if's block): its lifetime's cleanup on the loop's error
+            // returns decides the block order, and with it whether the numNodes <= 0 exit shares the final copy
+            void *ptr;
+
             pHierarchy->currentAnim = RtAnimInterpolatorCreate(numNodes, maxInterpKeyFrameSize);
             pHierarchy->flags = flags;
-            pHierarchy->numNodes = numNodes;
             pHierarchy->parentFrame = (RwFrame *)object;
+            pHierarchy->numNodes = numNodes;
             pHierarchy->parentHierarchy = pHierarchy;
 
             if (!(pHierarchy->flags & rpHANIMHIERARCHYNOMATRICES))
             {
-                void *ptr = RwMalloc(sizeof(RwMatrix) * numNodes + 15, 0);
+                ptr = RwMalloc(sizeof(RwMatrix) * numNodes + 15, 0);
 
                 memset(ptr, 0, sizeof(RwMatrix) * numNodes + 15);
                 pHierarchy->pMatrixArray = (RwMatrix *)(((RwUInt32)ptr + 15) & ~15);
@@ -365,11 +369,6 @@ static RwStream *HAnimRead(RwStream *stream, RwInt32 binaryLength, void *object,
         }
 
         frameExt->hierarchy = pHierarchy;
-    }
-    else
-    {
-        // FAKEMATCH (#501): the same return as below; without it the numNodes <= 0 exit gets its own block in the middle
-        return stream;
     }
 
     return stream;
