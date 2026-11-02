@@ -4,22 +4,22 @@ CHudColours HudColour;
 
 CHudColours::CHudColours()
 {
-    SetRGBAValue(0, 180, 25, 29, 255);
-    SetRGBAValue(1, 54, 104, 44, 255);
-    SetRGBAValue(2, 50, 60, 127, 255);
-    SetRGBAValue(3, 172, 203, 241, 255);
-    SetRGBAValue(4, 100, 156, 204, 255);
-    SetRGBAValue(5, 255, 255, 255, 255);
-    SetRGBAValue(6, 0, 0, 0, 255);
-    SetRGBAValue(7, 144, 98, 16, 255);
-    SetRGBAValue(8, 168, 110, 252, 255);
-    SetRGBAValue(9, 150, 150, 150, 255);
-    SetRGBAValue(10, 104, 15, 17, 255);
-    SetRGBAValue(11, 38, 71, 31, 255);
-    SetRGBAValue(12, 226, 192, 99, 255);
-    SetRGBAValue(13, 74, 90, 107, 255);
-    SetRGBAValue(14, 20, 25, 200, 255);
-    SetRGBAValue(15, 255, 255, 0, 255);
+    SetRGBAValue(HUD_COLOUR_RED, 180, 25, 29, 255);
+    SetRGBAValue(HUD_COLOUR_GREEN, 54, 104, 44, 255);
+    SetRGBAValue(HUD_COLOUR_DARKBLUE, 50, 60, 127, 255);
+    SetRGBAValue(HUD_COLOUR_LIGHTBLUE, 172, 203, 241, 255);
+    SetRGBAValue(HUD_COLOUR_NEWBLUE, 100, 156, 204, 255);
+    SetRGBAValue(HUD_COLOUR_WHITE, 255, 255, 255, 255);
+    SetRGBAValue(HUD_COLOUR_BLACK, 0, 0, 0, 255);
+    SetRGBAValue(HUD_COLOUR_YELLOW, 144, 98, 16, 255);
+    SetRGBAValue(HUD_COLOUR_PURPLE, 168, 110, 252, 255);
+    SetRGBAValue(HUD_COLOUR_GREY, 150, 150, 150, 255);
+    SetRGBAValue(HUD_COLOUR_DARKRED, 104, 15, 17, 255);
+    SetRGBAValue(HUD_COLOUR_DARKGREEN, 38, 71, 31, 255);
+    SetRGBAValue(HUD_COLOUR_LIGHTYELLOW, 226, 192, 99, 255);
+    SetRGBAValue(HUD_COLOUR_DARKBLUE_FRONTEND, 74, 90, 107, 255);
+    SetRGBAValue(HUD_COLOUR_DARKBLUE_RADAR, 20, 25, 200, 255);
+    SetRGBAValue(HUD_COLOUR_ENTRYEXIT_YELLOW, 255, 255, 0, 255);
 }
 
 void CHudColours::SetRGBAValue(uint8 colour_id, uint8 r, uint8 g, uint8 b, uint8 a)

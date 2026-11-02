@@ -723,7 +723,7 @@ void CHud::DrawAreaName()
                     CFont::SetColor(CRGBA(CPopCycle::m_pCurrZoneInfo->RadarRed, CPopCycle::m_pCurrZoneInfo->RadarGreen,
                                           CPopCycle::m_pCurrZoneInfo->RadarBlue, ZoneTextAlpha));
                 else
-                    CFont::SetColor(HudColour.GetRGB(3, ZoneTextAlpha));
+                    CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_LIGHTBLUE, ZoneTextAlpha));
 
                 CFont::PrintString(
                     CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 10.0f,
@@ -838,7 +838,7 @@ void CHud::DrawVehicleName()
                 CFont::SetRightJustifyWrap(0.0f);
                 CFont::SetFontStyle(2);
                 CFont::SetEdge(1);
-                CFont::SetColor(HudColour.GetRGB(1, VehicleNameTextAlpha));
+                CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_GREEN, VehicleNameTextAlpha));
                 CFont::SetDropColor(CRGBA(0, 0, 0, VehicleNameTextAlpha));
 
                 if (CTheScripts::bDisplayHud)
@@ -1050,7 +1050,7 @@ void CHud::DrawSuccessFailedMessage()
             CFont::SetFontStyle(3);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[0]));
-            CFont::SetColor(HudColour.GetRGB(7, BigMessageAlpha[0]));
+            CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_YELLOW, BigMessageAlpha[0]));
 
             if (BigMessageX[0] < RsGlobal.screenWidth - 20)
             {
@@ -1133,7 +1133,7 @@ void CHud::DrawBustedWastedMessage()
             CFont::SetFontStyle(0);
             CFont::SetEdge(3);
             CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[2]));
-            CFont::SetColor(HudColour.GetRGB(5, BigMessageAlpha[2]));
+            CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_WHITE, BigMessageAlpha[2]));
 
             CFont::PrintStringFromBottom(RsGlobal.screenWidth / 2, wasted_y_position, m_BigMessage[2]);
         }
@@ -1157,7 +1157,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetFontStyle(2);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
-            CFont::SetColor(HudColour.GetRGBA(7));
+            CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
             CFont::PrintStringFromBottom(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 140.0f,
                                          m_BigMessage[4]);
         }
@@ -1176,7 +1176,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetFontStyle(3);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
-            CFont::SetColor(HudColour.GetRGBA(3));
+            CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
             CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 60.0f, m_BigMessage[6]);
         }
 
@@ -1191,7 +1191,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetFontStyle(3);
             CFont::SetEdge(0);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
-            CFont::SetColor(HudColour.GetRGBA(3));
+            CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
             CFont::PrintString(RsGlobal.screenWidth / 2,
                                CMaths::Max(RsGlobal.screenHeight * 0.025f, RsGlobal.screenHeight * 0.0f),
                                m_BigMessage[7]);
@@ -1208,7 +1208,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
             CFont::SetFontStyle(2);
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, 255));
-            CFont::SetColor(HudColour.GetRGBA(7));
+            CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_YELLOW));
             CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 155.0f, m_BigMessage[3]);
         }
 
@@ -1269,7 +1269,7 @@ void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
                 CFont::SetEdge(2);
                 CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 
-                CFont::SetColor(HudColour.GetRGBA(5));
+                CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_WHITE));
                 CFont::PrintString(RsGlobal.screenWidth / 2, RsGlobal.screenHeight / 448.0f * 217.0f, m_BigMessage[5]);
             }
         }
@@ -1328,7 +1328,7 @@ void CHud::DrawMissionTitle()
             CFont::SetEdge(2);
             CFont::SetDropColor(CRGBA(0, 0, 0, BigMessageAlpha[1]));
 
-            CFont::SetColor(HudColour.GetRGB(7, BigMessageAlpha[1]));
+            CFont::SetColor(HudColour.GetRGB(HUD_COLOUR_YELLOW, BigMessageAlpha[1]));
 
             CFont::PrintStringFromBottom(CMaths::Min(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 20.0f,
                                                      RsGlobal.screenWidth - RsGlobal.screenWidth * 0.0f),
