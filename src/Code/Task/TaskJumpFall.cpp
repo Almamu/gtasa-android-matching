@@ -4,7 +4,11 @@
 // cleanup-destination dispatch (`movs r0, #5` and a test of it) the original lacks, the loop-invariant
 // bLaunch/nFatPed flags are hoisted in the inverse sense (the original keeps `bLaunch && nFatPed < 1` and
 // `(nFatPed == 1 && bLaunch) || nFatPed < 1`), the frame is 8 bytes smaller and pPed lives in another register:
-// the original likely has no gotos (#1153). 3277/3278 is one `if` over two lines (GetPieceTypeA at 3277, the range check
+// the original likely has no gotos (#1153). The dispatch is the `goto restore`s leaving fChangeInForwardPos's scope:
+// a `restore:;` label just before the `if (nNumCols > 0)` block's closing brace removes it (16 bytes too long, though).
+// The original's 2/3 test reaches the 3363 switch unthreaded (a range test, `subs`/`cmp #2`), which a source
+// `switch` with `case 2: case 3: break;` reproduces (with the original's 0x90 frame), and it lays CanClimb's block out
+// of line where ours loses that choice on a non-cold CFG conflict (-debug-only=block-placement). 3277/3278 is one `if` over two lines (GetPieceTypeA at 3277, the range check
 // at 3278 column 7), 3284 and 3286 are at seven and six tabs.
 // CTaskSimpleClimb::ProcessPed's vehicle test after the abort is `m_pClimbEnt && m_pClimbEnt->GetIsTypeVehicle()`
 // (2498): the redundant null test makes jump threading split the block before GVN, so the type load's address is a
