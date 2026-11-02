@@ -227,7 +227,6 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
     _rwD3D8NativeTexture nativeTexture;
     _rwD3D8NativeRaster nativeRaster;
     RwRaster *raster;
-    RwInt32 rasFormat;
     RwTexture *texture;
 
     nativeTexture.id = rwID_PCD3D8;
@@ -264,20 +263,19 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
         return FALSE;
     }
 
-    rasFormat = RwRasterGetFormat(raster);
+    RwInt32 rasFormat = RwRasterGetFormat(raster);
     if ((rasFormat == nativeRaster.format) && (raster->width == nativeRaster.width) &&
         (raster->height == nativeRaster.height))
     {
         RwUInt32 autoMipmap;
         _rwGlRasterExt *ext;
-        RwInt32 i;
 
         autoMipmap = raster->cFormat & (rwRASTERFORMATAUTOMIPMAP >> 8);
         raster->cFormat &= ~autoMipmap;
 
         ext = RASTEREXTFROMRASTER(raster);
 
-        for (i = 0; i < nativeRaster.numMipLevels; i++)
+        for (RwInt32 i = 0; i < nativeRaster.numMipLevels; i++)
         {
             RwUInt8 *pixels;
             RwUInt32 size;
@@ -307,11 +305,15 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
                 {
                     int x;
 
+                    // pointer increments (lines 417-419: each store at column 17, its load at 19), which LSR turns
+                    // into the original's x-indexed addressing; indexing with x * 3 and x * 4 gives pointer IVs
                     for (x = 0; x < raster->width * raster->height; x++)
                     {
-                        pixels[x * 3 + 0] = garbage[x * 4 + 2];
-                        pixels[x * 3 + 1] = garbage[x * 4 + 1];
-                        pixels[x * 3 + 2] = garbage[x * 4 + 0];
+                        pixels[0] = garbage[2];
+                        pixels[1] = garbage[1];
+                        pixels[2] = garbage[0];
+                        pixels += 3;
+                        garbage += 4;
                     }
                 }
 
@@ -359,11 +361,13 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
                     height = 1;
                 }
 
-                image =
-                    RwImageCreate(width, height,
-                                  nativeRaster.dxtFormat
-                                      ? 32
-                                      : ((nativeRaster.format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) ? 8 : 32));
+                // the original selects 8 by default and 32 on no palette bits (`movs #8; it eq; moveq #32`); the line
+                // table (one row at 544:10) can't tell `== 0` from `!(...)`, both match
+                image = RwImageCreate(
+                    width, height,
+                    nativeRaster.dxtFormat
+                        ? 32
+                        : ((nativeRaster.format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) == 0 ? 32 : 8));
                 if (image == NULL)
                 {
                     RwRasterDestroy(raster);
@@ -404,10 +408,11 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture)
                                 {
                                     const RwUInt32 pixIn = *srcPixel++;
 
+                                    // alpha first: line 612, before red (613)
+                                    dstPixel->alpha = 0xFF;
                                     dstPixel->red = (RwUInt8)(pixIn >> 16);
                                     dstPixel->green = (RwUInt8)(pixIn >> 8);
                                     dstPixel->blue = (RwUInt8)(pixIn);
-                                    dstPixel->alpha = 0xFF;
                                     dstPixel++;
                                 }
                             }
