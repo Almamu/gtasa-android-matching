@@ -525,8 +525,8 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle, VEH_SHD_TYPE VehicleSha
             bool bIsPlayerVehicle = false;
             if (pVehicle->m_nVehicleFlags.bIsRCVehicle)
                 bIsPlayerVehicle = true;
-            else if (FindPlayerVehicle(-1, false) == pVehicle)
-                bIsPlayerVehicle = true;
+            else
+                bIsPlayerVehicle = (FindPlayerVehicle(-1, false) == pVehicle);
 
             if (pVehicle->m_vecMoveSpeed.Magnitude() * CTimer::GetTimeStep() > 0.1f || bIsPlayerVehicle)
             {
