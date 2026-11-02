@@ -34,4 +34,4 @@
 - MobileMenu's CU still differs in full types: the original has `CPtrList`, `CPtrNode`, `TextureCategory`,
   `WidgetPosition` and not `CPreviousMessage` (ours includes `messages.h`, the original's file list doesn't).
 - `RS_MP3` in `AudioScreen` and `RadioSelection::HandleInput` is **unconfirmed**: the CU only says some
-  `eRadioStations` enumerator was used; `<= RS_MP3` could be `< RS_OFF` (same code).
+  `eRadioStations` enumerator was used; `<= RS_MP3` could be `< RS_OFF` (which should give the same code; untested).
