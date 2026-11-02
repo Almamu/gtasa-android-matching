@@ -5,7 +5,6 @@
 //   pool's order (cleanup #1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
 //   the table into that function's literal pool (adr) and FightHitPed stops matching.
-// - ChooseAttackPlayer matches with marked target-scan/register workarounds; cleanup #1072 tracks its natural form.
 // - Globals are defined where the compile unit's variable DIEs put them (their .data order); the header's
 //   COLMISSION* statics come first in .bss.
 // - `inline` on a CreateSubTask the DWARF calls inline breaks the tail calls (COMDAT, b.w): leave it off.
@@ -1149,8 +1148,10 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
 {
     int16 nChosenMove;
     bool bLookForTarget = true;
+    // The DWARF's constant 1 for bLookForTarget: this then block holds only the false's dbg.value after SROA, and
+    // SimplifyCFG deletes it as empty (#1072); the ground-target path returns early instead of clearing the flag.
     if (m_pTargetEntity)
-        bLookForTarget = false;  // FAKEMATCH: original DWARF reports const true; flag shape unconfirmed; #1072.
+        bLookForTarget = false;
     if (m_nNextCommand < MCOMMAND_ATTACK_1 || m_nNextCommand > MCOMMAND_ATTACK_4 || m_nComboSet < MCOMBO_UNARMED_1)
         nChosenMove = MATTACK_2;
     else
@@ -1200,7 +1201,6 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
             }
             else if (FindTargetOnGround(pPed) == true)
             {
-                bLookForTarget = false;  // FAKEMATCH: ground path skips the scan; original flag form unknown; #1072.
                 if (m_pAnim && m_nNextCommand != m_nLastCommand)
                     nChosenMove = -1;
                 else
@@ -1218,6 +1218,7 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
                         nChosenMove = MATTACK_GROUND;
                     }
                 }
+                return nChosenMove;
             }
             else
             {
@@ -1233,11 +1234,9 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed)
     {
         float fBestHeading = -1000.0f, fHeading;
         float fBestHeadingDiff = 1000.0f, fHeadingDiff;
-        // FAKEMATCH: keep the array in r5 and the index in r6; the natural draft swaps them (cleanup #1072).
-        register CEntity **ppClosePeds __asm__("r5") = pPed->GetPedIntelligence()->GetNearbyPeds();
+        CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
         for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++)
         {
-            __asm__ volatile("" : : "r"(ppClosePeds));  // FAKEMATCH: read-only binding, no emitted code; #1072.
             if (ppClosePeds[i] && ((CPed *)ppClosePeds[i])->IsAlive() == true &&
                 (ppClosePeds[i]->GetPosition() - pPed->GetPosition()).MagnitudeSqr() <
                     PLAYER_MELEE_SNAP_DISTANCE * PLAYER_MELEE_SNAP_DISTANCE)
@@ -1829,9 +1828,9 @@ bool CTaskSimpleUseGun::ProcessPed(CPed *pPed)
     }
     else
     {
-        // FAKEMATCH (#1129): the original's line table has the pistol-whip compare (line 2441) before the reload
-        // anim test (2444), but only this order (reload first) gives its compares (5, then 4) and shares the reload's
-        // SetBlendDelta with the GCOMMAND_NONE case below
+        // Reload first, as in the original (#1129): SimplifyCFG turns the == RELOAD / == PISTOLWHIP tests into a
+        // switch that keeps the first if's location, and its lowering compares 5 first; so the pistol-whip compare
+        // carries the reload if's line (2441, three lines before the reload anim test), the 4 compare line 0, here too.
         if (m_nLastCommand == GCOMMAND_RELOAD)
         {
             if (m_pAnim->GetAnimId() != ANIM_WEAPON_RELOAD && m_pAnim->GetAnimId() != ANIM_WEAPON_RELOAD_CROUCH &&

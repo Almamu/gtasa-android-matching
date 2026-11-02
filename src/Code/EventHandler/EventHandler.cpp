@@ -1,8 +1,7 @@
 // CEventHandler (chunk #116). Notes:
 // - ComputeEventResponseTask(CEvent *, CTask *) is in config/nonmatching.csv: same size, two identical tail-call case
 //   blocks (ComputeSpecialResponse, ComputeGotKnockedOverByCarResponse) are laid out in swapped places.
-// - FAKEMATCHes: ComputeVehiclePotentialCollisionResponse (FakeRefGet, issue #995); ComputePedCollisionWithPlayerResponse's
-//   IsGoToTask else-if is one condition where the line table has two statements (issue #1064).
+// - FAKEMATCH: ComputeVehiclePotentialCollisionResponse (FakeRefGet, issue #995).
 // - a guess, marked where it is: ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
 //   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md).
@@ -1490,6 +1489,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
     {
         if (ePedMoveState == PEDMOVE_WALK || ePedMoveState == PEDMOVE_RUN || ePedMoveState == PEDMOVE_SPRINT)
         {
+            bPedShouldAvoidOtherPed = sameGang;
             if (pTaskGangFollower && pTaskSeekEntity && (pTaskAvoidPed || pTaskGoTo) && sameGang &&
                 !bBudgeOutOfWayOfPlayer)
             {
@@ -1511,14 +1511,13 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 }
                 bPedShouldAvoidOtherPed = true;
             }
-            // FAKEMATCH: one condition for two statements of the original (issue #1064): its line table has
-            // 'pTaskGangFollower && sameGang' on one line and an if whose condition starts with
-            // 'pTaskActiveSimplest && CTask::IsGoToTask(...)' five lines further down, with the tst of
-            // 'bBudgeOutOfWayOfPlayer & pTaskActiveSimplest != NULL' at the first line's condition start. This shape
-            // gives the original's code (the tst after the gang test, the true edge straight to the IsGoToTask call);
-            // the two-statement forms tried don't (see the file's first comment).
-            else if ((pTaskGangFollower && sameGang ? bBudgeOutOfWayOfPlayer : true) && pTaskActiveSimplest &&
-                     CTask::IsGoToTask(pTaskActiveSimplest))
+            else if (pTaskGangFollower && sameGang && !bBudgeOutOfWayOfPlayer)
+            {
+                // Empty, as in the original (#1064): with the default set before the chain, this test's failing edge
+                // and the next one's reach the same block, so SimplifyCFG folds the pTaskActiveSimplest test into
+                // this one's (the tst of bBudgeOutOfWayOfPlayer and pTaskActiveSimplest != NULL).
+            }
+            else if (pTaskActiveSimplest && CTask::IsGoToTask(pTaskActiveSimplest))
             {
                 const CTaskSimpleGoTo *pTaskSimpleGoTo = (const CTaskSimpleGoTo *)pTaskActiveSimplest;
                 const CVector &vTarget = pTaskSimpleGoTo->GetTarget();
@@ -1527,10 +1526,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 pPhysicalResponse = new CTaskComplexFollowPointRoute(
                     PEDMOVE_WALK, pointRoute, 0, CTaskComplexFollowPointRoute::ms_fTargetRadius,
                     CTaskComplexFollowPointRoute::ms_fSlowDownDistance, false, true, true);
-            }
-            else
-            {
-                bPedShouldAvoidOtherPed = sameGang;
+                bPedShouldAvoidOtherPed = false;
             }
 
             m_pTaskSecondarySay = new CTaskSimpleSay(28, -1);
@@ -1573,6 +1569,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
     {
         if (ePedMoveState == PEDMOVE_WALK || ePedMoveState == PEDMOVE_RUN || ePedMoveState == PEDMOVE_SPRINT)
         {
+            bPedShouldAvoidOtherPed = sameGang;
             if (pTaskGangFollower && pTaskSeekEntity && (pTaskAvoidPed || pTaskGoTo) && sameGang &&
                 !bBudgeOutOfWayOfPlayer)
             {
@@ -1594,14 +1591,13 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 }
                 bPedShouldAvoidOtherPed = true;
             }
-            // FAKEMATCH: one condition for two statements of the original (issue #1064): its line table has
-            // 'pTaskGangFollower && sameGang' on one line and an if whose condition starts with
-            // 'pTaskActiveSimplest && CTask::IsGoToTask(...)' five lines further down, with the tst of
-            // 'bBudgeOutOfWayOfPlayer & pTaskActiveSimplest != NULL' at the first line's condition start. This shape
-            // gives the original's code (the tst after the gang test, the true edge straight to the IsGoToTask call);
-            // the two-statement forms tried don't (see the file's first comment).
-            else if ((pTaskGangFollower && sameGang ? bBudgeOutOfWayOfPlayer : true) && pTaskActiveSimplest &&
-                     CTask::IsGoToTask(pTaskActiveSimplest))
+            else if (pTaskGangFollower && sameGang && !bBudgeOutOfWayOfPlayer)
+            {
+                // Empty, as in the original (#1064): with the default set before the chain, this test's failing edge
+                // and the next one's reach the same block, so SimplifyCFG folds the pTaskActiveSimplest test into
+                // this one's (the tst of bBudgeOutOfWayOfPlayer and pTaskActiveSimplest != NULL).
+            }
+            else if (pTaskActiveSimplest && CTask::IsGoToTask(pTaskActiveSimplest))
             {
                 const CTaskSimpleGoTo *pTaskSimpleGoTo = (const CTaskSimpleGoTo *)pTaskActiveSimplest;
                 const CVector &vTarget = pTaskSimpleGoTo->GetTarget();
@@ -1610,10 +1606,7 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent *pEvent, CTask 
                 pPhysicalResponse = new CTaskComplexFollowPointRoute(
                     PEDMOVE_WALK, pointRoute, 0, CTaskComplexFollowPointRoute::ms_fTargetRadius,
                     CTaskComplexFollowPointRoute::ms_fSlowDownDistance, false, true, true);
-            }
-            else
-            {
-                bPedShouldAvoidOtherPed = sameGang;
+                bPedShouldAvoidOtherPed = false;
             }
 
             m_pTaskSecondarySay = new CTaskSimpleSay(28, -1);
