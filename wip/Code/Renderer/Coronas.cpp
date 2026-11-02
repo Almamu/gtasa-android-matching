@@ -1,16 +1,22 @@
-// Left: CEntity::ProcessLightsForEntity is decoded but 20 bytes short (3368 against 3388): register allocation only.
-// The original keeps `this` in r9 and `this+4` in r10 and rematerialises &OutVec/&Dir (sp+0xe0) where it's used; ours
-// has `this` in r5 and `this+4` in r9, so the greedy allocator's region split gives the hoisted sp+0xe0 to the free r10
-// across the loop. The flashiness cases then get other registers (the original: ApplyOnVersion r9, ApplyOffVersion
-// r10, UpdateCoors r4, LocalRandomSeed r5; ours spills LocalRandomSeed), branch folding tail-merges the AddLight(0, ...)
-// and AddLight(3, ...) calls, and the on-version corona block is placed before the loop latch instead of after it.
-// IR surgery (the optimised IR's phis reordered, compiled with -disable-llvm-passes): the phis of the `if (ApplyLight)`
-// switch's merge block (ColourMult, UpdateCoors, ApplyOffVersion, ApplyOnVersion) decide most of it. With
-// ApplyOffVersion's phi before UpdateCoors's the function goes from 0.77 to 0.86 similar (0.94 by mnemonic; 3388
-// bytes with ApplyOffVersion, UpdateCoors, ColourMult, ApplyOnVersion), though `this` stays in r5. mem2reg can't give
-// that order from the first SROA batch with the DWARF's declaration order (it needs ten quick-path locals taken off
-// the quick path), and ApplyOffVersion promoted in a later batch (passed by reference to an empty inline) doesn't
-// match either: the source shape that gives it is unknown. Everything else matches the original's code and columns.
+// Left: CEntity::ProcessLightsForEntity is decoded but 16 bytes short (3372 against 3388): register allocation only.
+// The original keeps `this` in r9 (spilled to sp+0xbc, `this+4` at sp+0xb8) and never hoists sp+0xe0 (the transform
+// result / Dir); ours keeps `this` in r5 (16-bit loads where the original's are 32-bit: most of the size) and hoists
+// sp+0xe0 into a free register. The flashiness cases then get other registers (ours spills LocalRandomSeed), the
+// FL_RANDOM_FLASHINESS tail isn't tail-merged into FL_RANDOM's, and the on-version corona block is placed elsewhere.
+// Two IR-level levers, neither with a known source shape:
+// - the phi order in the `if (ApplyLight)` switch's merge block (ColourMult, UpdateCoors, ApplyOffVersion,
+//   ApplyOnVersion; mem2reg's): ApplyOffVersion's before UpdateCoors's gives 0.86 (0.94 by mnemonic). mem2reg can't
+//   give it from the first SROA batch with the DWARF's locals (no population change of one or two allocas does, nor
+//   moving the cleanup slot; tools/m2rorder.py and a brute force); ApplyOffVersion (or it and UpdateCoors) escaping
+//   into a later batch through an inline taking `bool &` changes the early passes and is much worse.
+// - branch weights (sweep over the optimised IR): `else if (UpdateCoors)` likely, or the inlined UpdateCoronaCoors's
+//   range test unlikely, gives 0.885; with the phi order above as well, exactly 3388 bytes at 0.845 (0.956 by
+//   mnemonic). Zero-heuristic weights (20:12) on the ApplyOffVersion/UpdateCoors tests give 0.85, as if their phis
+//   weren't sliced to i1 in the original (docs/symptoms/not-vs-eq-false-decides-bool-phi-slicing.md); `== true`,
+//   `!= false` and `== false` spellings of the bool tests change nothing.
+// The original has lines with no code the draft lacks (comments or dead code): 13 before `if (GetIsTypeObject())`,
+// ~58 between the flashiness switch and the riots test, 14 after the m_flags test at 2629, 1 in the Dir test.
+// Everything else matches the original's code and columns.
 
 #include "Coronas.h"
 #include "2DEffect.h"
@@ -1059,8 +1065,18 @@ void CEntity::ProcessLightsForEntity()
                         CObject *pObj = (CObject *)this;
                         if (pObj->m_nObjectFlags.bTrainNearby)
                         {
-                            if (((CTimer::GetTimeInMilliseconds() >> 10) ^ C) & 1)
+                            // two tests (the call on 2491, the eor/and on the second test's condition column at
+                            // 2496, then 2502 for `C >= 4`): the toggle keeps the merge's bool phi from being
+                            // narrowed, so the original normalises it (`cmp r0, #0; movne r0, #1`) before the `and`
+                            if ((CTimer::GetTimeInMilliseconds() >> 10) & 1)
+                            {
                                 ApplyOnVersion = true;
+                            }
+
+                            if (C & 1)
+                            {
+                                ApplyOnVersion = !ApplyOnVersion;
+                            }
                         }
                     }
                     if (C >= 4)
