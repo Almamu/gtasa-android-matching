@@ -1,12 +1,11 @@
-// Builds from src/. Two same-size functions are taken from the original (config/nonmatching.csv):
+// Builds from src/. One same-size function is taken from the original (config/nonmatching.csv):
 // - ProcessLoadingChannel: the error branch stores `error` before `status` in the original, but the line table has the
 //   status store first (line 2324, then 2325); written first, the GEP of `ms_channel[ch].status` starts both arms of
 //   `if (status == 0)` and SimplifyCFG hoists it above the branch. The success loop's preheader also loads the
 //   ms_memoryUsed GOT entry first in ours (MachineLICM order), after the bufferOffset row's GEP in the original.
-// - CompareRequest: the original tests a < sorted, b > end, b < sorted, a > end; ours a < sorted, then a > end,
-//   b < sorted, b > end: Reassociate sorts the merged `or` of the last three by rank and b > end ties with a > end.
-//   Not it: any order of the four terms (24), void/pointer casts on each (81), nested ifs, a local end,
-//   `&sorted[numberOfEntries]`.
+// CompareRequest matches with bitwise `|` for its last three range tests (FAKEMATCH, #1381): with `||` throughout,
+// SimplifyCFG's top-down merge leaves a > end as the direct leaf of the `or`'s root, and Reassociate breaks its rank
+// tie with b > end that way (the original tests a < sorted, b > end, b < sorted, a > end).
 // Names the DWARF doesn't have are commented literals: the 0x20 streaming flag (LoadScene), model 7, car group 29
 // (boats), ped groups 18-32, special characters at 290, the emergency and taxi models.
 #include "Streaming.h"
@@ -1518,8 +1517,11 @@ int CompareRequest(const void *a, const void *b)
     CStreamingInfo *A = (CStreamingInfo *)a;
     CStreamingInfo *B = (CStreamingInfo *)b;
 
-    if ((CStreamingInfo **)a < sorted || (CStreamingInfo **)b > sorted + numberOfEntries ||
-        (CStreamingInfo **)b < sorted || (CStreamingInfo **)a > sorted + numberOfEntries)
+    // FAKEMATCH: `|` builds or(b > end, or(b < sorted, a > end)) before Reassociate, so its rank tie between
+    // b > end and a > end goes the original's way; the `||` chain merges the other way round (#1381)
+    if ((CStreamingInfo **)a < sorted ||
+        (((CStreamingInfo **)b > sorted + numberOfEntries) |
+         (((CStreamingInfo **)b < sorted) | ((CStreamingInfo **)a > sorted + numberOfEntries))))
     {
         hasSortError = true;
         return 0;
