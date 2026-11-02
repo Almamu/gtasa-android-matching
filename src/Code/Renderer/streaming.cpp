@@ -1424,11 +1424,13 @@ void CStreaming::RequestModelStream(int32 ch)
             ms_channel[ch].currentLoading[i] = index;
             ms_channel[ch].bufferOffset[i] = totalSize;
 
-            // FAKEMATCH: dead PS2 hard-drive code (folded away after mem2reg). The original's loop phi order
-            // (index, totalSize, bIsLoadingLargeFile, bIsLoadingPed, i) needs bOnHardDrive, bCopyToHardDrive and
-            // numIndex (all DW_AT_const_value 0) each stored in a second block, so that mem2reg takes the phi path
-            // for them before reaching i (docs/symptoms/dead-stores-to-const-locals-reorder-loop-phis.md); the
-            // statements themselves are a guess (the line gaps 2744-2748 hold something that left no code; #1105).
+            // Unconfirmed: dead PS2 hard-drive code (folded away after mem2reg). The DWARF declares the locals it used
+            // (bOnHardDrive, bCopyToHardDrive and numIndex as constant 0, aIndex without a location), and the
+            // original's loop phi order (index, totalSize, bIsLoadingLargeFile, bIsLoadingPed, i) needs each of the
+            // three stored in a block of its own, so that mem2reg takes the phi path for them before reaching i
+            // (docs/decompiling.md §4.9, dead stores to const locals). What the statements were and where they stood
+            // can't be recovered: this block before the outer `if`, before or after the loop, or at the top, middle
+            // or end of its body all give the same code and the same DWARF (#1105).
             if (bCopyToHardDrive)
             {
                 aIndex[numIndex++] = index;
