@@ -1921,7 +1921,8 @@ bool8 CMenuManager::CheckRedefineControlInput()
             else
                 ControllerTypeJustUsed = MOUSE;
 
-            if (*pControlEdit != rsNULL)
+            // the parentheses are from the line table: the compare, the dereference and the load are a column apart
+            if ((*pControlEdit) != rsNULL)
                 ControllerTypeJustUsed = KEYBOARD;
 
             if (CanBeDefined)
@@ -1938,9 +1939,12 @@ bool8 CMenuManager::CheckRedefineControlInput()
                 }
                 else
                 {
-                    // FAKEMATCH (#847): MouseButtonJustClicked tested before JoyButtonJustClicked (or *pControlEdit
-                    // first) gives the original's orrs of the two; the line's one column (2301:35) doesn't say the
-                    // operand order.
+                    // FAKEMATCH (#847): the operand order isn't settled. The or's column (2301:35) is the first `||`'s,
+                    // so the first operand and a space take 25 columns: none of the plain spellings does
+                    // (MouseButtonJustClicked 22+1, `*pControlEdit != rsNULL` 23+1, `(*pControlEdit) != rsNULL` as on
+                    // line 2277 25+1); Joy first doesn't match. `if((*pControlEdit) != rsNULL || ...)` or
+                    // `((*pControlEdit != rsNULL || ...) || ...)` would fit; with *pControlEdit first both orders of
+                    // the other two match.
                     if (MouseButtonJustClicked || JoyButtonJustClicked || *pControlEdit != rsNULL)
                         CheckCodesForControls(ControllerTypeJustUsed);
 

@@ -18,7 +18,6 @@
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
-// FAKEMATCH: IsItTimeForNewcam's case order (literal pool order only).
 #include "Camera.h"
 #include "Entity.h"
 #include "General.h"
@@ -8926,9 +8925,6 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         gRightStickCinematicCameraSwitchReturnedToZero = false;
     }
 
-    // FAKEMATCH: the cases are in this order only to reproduce the original's literal pool order (found with
-    // tools/permuter.py --cases); the line table has them in numeric order 0-8, 15-29 (9-14 fall to the default),
-    // which builds the same code with only the pool entries after +0xabc in another order
     switch (MovieCamMode)
     {
     case 0:
@@ -8955,6 +8951,25 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         RwCameraSetNearClipPlane(Scene.camera, 0.15f);
         break;
     }
+    case 1:
+        if (tExpired > aNewReasonableMaxTimeForSomeCams)
+            return true;
+        if (FindPlayerVehicle(-1, false))
+        {
+            if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == 5)
+            {
+                if (pTargetEntity->GetModelIndex() != 460)
+                    return true;
+            }
+        }
+        if (!CWorld::GetIsLineOfSightClear(FindPlayerCoors(-1), m_vecFixedModeSource, true, false, false, false, false,
+                                           false, false))
+            return true;
+        Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
+        Diff.z = 0.0f;
+        if ((Diff.Magnitude() > 40.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 4.5f)
+            return true;
+        break;
     case 2:
         if (tExpired > aNewReasonableMaxTimeForSomeCams)
             return true;
@@ -9024,6 +9039,34 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 2000 && !FindPlayerVehicle(-1, false)->GetIsOnScreen())
             return true;
         break;
+    case 8:
+        if (tExpired > aNewReasonableMaxTimeForSomeCams)
+            return true;
+        if (FindPlayerVehicle(-1, false))
+        {
+            if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == 5)
+            {
+                if (pTargetEntity->GetModelIndex() != 460)
+                    return true;
+            }
+        }
+        if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), Cams[ActiveCam].Source, true, false, false,
+                                           false, false, false, false))
+            return true;
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 1000)
+            return true;
+        SetNearClipScript(NearClipWheelCam);
+        break;
+    // five empty labels, from the line table's gap between case 8 and case 15 (the values are unknowable; any five
+    // the switch doesn't handle do): SimplifyCFG drops them and moves cases 29..25 into their slots, which puts case
+    // 24 (its inlined TheCamera load) first in instruction selection's order, as the literal pool has it. Six labels
+    // would move 24 too.
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+        break;
     case 15:
         if (tExpired > aNewReasonableMaxTimeForSomeCams)
             return true;
@@ -9049,33 +9092,6 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         Diff.z = 0.0f;
         if (Diff.Magnitude() > 50.0f || Diff.Magnitude() < 3.0f)
             return true;
-        break;
-    case 21:
-        if (!Cams[ActiveCam].Process_DW_CamManCam(false))
-            return true;
-        break;
-    case 22:
-        if (!Cams[ActiveCam].Process_DW_BirdyCam(false))
-            return true;
-        break;
-    case 23:
-        if (!Cams[ActiveCam].Process_DW_PlaneSpotterCam(false))
-            return true;
-        break;
-    case 27:
-        if (!Cams[ActiveCam].Process_DW_PlaneCam2(false))
-            return true;
-        break;
-    case 28:
-        if (!Cams[ActiveCam].Process_DW_PlaneCam3(false))
-            return true;
-        break;
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-    case 13:
-    case 14:
         break;
     case 17:
         if (tExpired > aNewReasonableMaxTimeForSomeCams)
@@ -9111,6 +9127,22 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         if (Diff.Magnitude() > 36.0f || Diff.Magnitude() < 2.0f)
             return true;
         break;
+    case 20:
+        if (!Cams[ActiveCam].Process_DW_HeliChaseCam(false))
+            return true;
+        break;
+    case 21:
+        if (!Cams[ActiveCam].Process_DW_CamManCam(false))
+            return true;
+        break;
+    case 22:
+        if (!Cams[ActiveCam].Process_DW_BirdyCam(false))
+            return true;
+        break;
+    case 23:
+        if (!Cams[ActiveCam].Process_DW_PlaneSpotterCam(false))
+            return true;
+        break;
     case 24:
         if (!Cams[ActiveCam].Process_DW_DogFightCam(false))
             return true;
@@ -9119,53 +9151,20 @@ bool CCamera::IsItTimeForNewcam(Int32 MovieCamMode, Int32 TimeWhenStarted)
         if (!Cams[ActiveCam].Process_DW_FishCam(false))
             return true;
         break;
-    case 29:
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 5000)
-            return true;
-        break;
-    case 20:
-        if (!Cams[ActiveCam].Process_DW_HeliChaseCam(false))
-            return true;
-        break;
-    case 8:
-        if (tExpired > aNewReasonableMaxTimeForSomeCams)
-            return true;
-        if (FindPlayerVehicle(-1, false))
-        {
-            if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == 5)
-            {
-                if (pTargetEntity->GetModelIndex() != 460)
-                    return true;
-            }
-        }
-        if (!CWorld::GetIsLineOfSightClear(pTargetEntity->GetPosition(), Cams[ActiveCam].Source, true, false, false,
-                                           false, false, false, false))
-            return true;
-        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 1000)
-            return true;
-        SetNearClipScript(NearClipWheelCam);
-        break;
     case 26:
         if (!Cams[ActiveCam].Process_DW_PlaneCam1(false))
             return true;
         break;
-    case 1:
-        if (tExpired > aNewReasonableMaxTimeForSomeCams)
+    case 27:
+        if (!Cams[ActiveCam].Process_DW_PlaneCam2(false))
             return true;
-        if (FindPlayerVehicle(-1, false))
-        {
-            if (FindPlayerVehicle(-1, false)->GetBaseVehicleType() == 5)
-            {
-                if (pTargetEntity->GetModelIndex() != 460)
-                    return true;
-            }
-        }
-        if (!CWorld::GetIsLineOfSightClear(FindPlayerCoors(-1), m_vecFixedModeSource, true, false, false, false, false,
-                                           false, false))
+        break;
+    case 28:
+        if (!Cams[ActiveCam].Process_DW_PlaneCam3(false))
             return true;
-        Diff = FindPlayerCoors(-1) - m_vecFixedModeSource;
-        Diff.z = 0.0f;
-        if ((Diff.Magnitude() > 40.0f && DotProduct(Diff, FindPlayerSpeed(-1)) > 0.0f) || Diff.Magnitude() < 4.5f)
+        break;
+    case 29:
+        if (CTimer::GetTimeInMilliseconds() > TimeWhenStarted + 5000)
             return true;
         break;
     }

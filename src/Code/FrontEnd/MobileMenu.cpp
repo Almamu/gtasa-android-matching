@@ -2417,6 +2417,16 @@ public:
     };
 };
 
+// FAKEMATCH (#807): the original's constructor has a code-less if/else around everything after English (lines
+// 3299-3301 leave no code, and French..Russian are a tab deeper than English) whose dead arm references Japenese
+// first (the original emits it right after English). The condition is invented: it must survive the front end (a
+// literal or const false is folded there and emits nothing) and leave nothing in the DWARF (a file-scope flag would
+// keep a variable entry, a local a const_value, a member a declaration), which an inline free function satisfies.
+inline bool IsJapaneseBuild()
+{
+    return false;
+}
+
 class LanguageScreen : public CharSelectScreen
 {
 public:
@@ -2473,20 +2483,22 @@ public:
         : CharSelectScreen("FEH_LAN", true)
     {
         AddItem(new ActionSelection("FEL_ENG", English, 0));
-        // FAKEMATCH: the original emits Japenese right after English (function order), so something referenced it
-        // here before French without leaving code; this no-op reference is a stand-in for whatever that was
-        (void)Japenese;
-        if (!ForceGermanBuild)
-        {
-            AddItem(new ActionSelection("FEL_FRE", French, 0));
-            AddItem(new ActionSelection("FEL_ITA", Italian, 0));
-        }
-        AddItem(new ActionSelection("FEL_GER", German, 0));
-        if (!ForceGermanBuild)
-        {
-            AddItem(new ActionSelection("FEL_SPA", Spanish, 0));
+        if (IsJapaneseBuild())
             AddItem(new ActionSelection("FEL_JPN", Japenese, 0));
-            AddItem(new ActionSelection("FEL_RUS", Russian, 0));
+        else
+        {
+            if (!ForceGermanBuild)
+            {
+                AddItem(new ActionSelection("FEL_FRE", French, 0));
+                AddItem(new ActionSelection("FEL_ITA", Italian, 0));
+            }
+            AddItem(new ActionSelection("FEL_GER", German, 0));
+            if (!ForceGermanBuild)
+            {
+                AddItem(new ActionSelection("FEL_SPA", Spanish, 0));
+                AddItem(new ActionSelection("FEL_JPN", Japenese, 0));
+                AddItem(new ActionSelection("FEL_RUS", Russian, 0));
+            }
         }
     }
 };
