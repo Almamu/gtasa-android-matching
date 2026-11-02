@@ -1,5 +1,3 @@
-// FAKEMATCH (#643): selects RQVector's storing default constructor (see RQVector.h)
-#define RQVECTOR_DEFAULT_IDENTITY
 #include "TimeCycle.h"
 #include "Camera.h"
 #include "Clock.h"

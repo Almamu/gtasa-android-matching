@@ -181,11 +181,13 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
     oldWindow.x = oldView->x;
     oldWindow.y = oldView->y;
 
-    // FAKEMATCH (#707): the line table has the code from here on one indent deeper (lines 365 on, against 343-359)
-    // after five lines without code, and the original jump-threads the rasWidth/rasHeight failure past
-    // `if (tileCamera)`, which LazyValueInfo only does if RwCameraCreate's call and the first dereference of
-    // tileCamera are in different blocks: so an `if` on something the compiler proves true. Which condition is a
-    // guess (camera was checked above; `tkGlobals.tileRenderType == rtTILERENDERSCALE` gives the same code).
+    // A block the compiler proves taken (#707): the line table has the code from here on one indent deeper (lines 365
+    // on, against 343-359) after five lines without code, and the original jump-threads the rasWidth/rasHeight
+    // failure past `if (tileCamera)`, which LazyValueInfo only does if RwCameraCreate's call and the first
+    // dereference of tileCamera are in different blocks. Its condition can't be recovered from the binary: `camera`
+    // (checked above), `tkGlobals.tileRenderType == rtTILERENDERSCALE` and `tkGlobals.imageStream == NULL` give the
+    // same code and DWARF; `tileCamera` keeps its test (4 bytes more); the parameter `tileRenderType ==
+    // rtTILERENDERSCALE`, `if (1)` and `do { } while (0)` fold before jump threading (other code).
     if (camera)
     {
         tileCamera->beginUpdate = camera->beginUpdate;
