@@ -193,6 +193,34 @@ file's functions sit at the upstream lines plus a constant offset from the chang
   block, which keeps the line numbers (unconfirmed). `tools/funcdiff.py` (and so `tools/verify-thirdparty.sh`)
   can't see this one, since it ignores the bytes relocations fill in; `make`'s compare of the linked library did.
 
+## libpng 1.6.34 configuration
+
+Upstream 1.6.34, **unmodified**: all 438 functions match and `make` links the library from source
+(`thirdparty/libpng-1.6.34/`). The configuration:
+
+- **`pnglibconf.h` is the tarball's `scripts/pnglibconf.h.prebuilt`**, unchanged (libpng's build normally makes the
+  file). It gives exactly the original's 438 functions, static ones included: the symbol sets are the same, so no
+  `PNG_*_SUPPORTED` option differs in a way that adds or removes a function. `PNG_ALIGNED_MEMORY_SUPPORTED` is on
+  (`png_read_start_row`'s buffer alignment matches with it).
+- **`-DPNG_ARM_NEON_OPT=0`:** with `-mfpu=neon` (so `__ARM_NEON`) and aligned memory, `pngpriv.h` turns the NEON
+  filters on, and `png_read_filter_row` then calls `png_init_filter_functions_neon` (`arm/`), which the original
+  doesn't have: its `png_init_filter_functions` is inlined with no such call. Whether the original passed the
+  define or its own `pnglibconf.h` set it can't be told apart (unconfirmed; libpng documents the define).
+- **`-ffinite-math-only`, the game's flag** (`-fno-honor-nans` gives the same code), unlike libjpeg: without it 16
+  floating-point functions differ (`png_fixed`, `png_muldiv`, `png_reciprocal`, `png_colorspace_*`,
+  `png_build_gamma_table`, ...: NaN-aware `it pl` where the original has `it ge`). The library sits under
+  `RWMBR/SDK`, which is built with RenderWare's flags; zlib next to it has no floating point to tell.
+  `-fno-honor-infinities` alone doesn't match.
+- **`-fno-math-errno` is still unconfirmed:** libpng calls `floor`, `frexp`, `modf` and `pow`, but the code is the
+  same with `-fmath-errno`.
+- **API 24's headers:** with API 21's, `png_warning`'s default handler (`fprintf(stderr, ...)`, `stderr` as
+  `__sF[2]`) is 4 bytes longer, as libjpeg's `output_message` was.
+- zlib's headers come from `thirdparty/zlib-1.1.3` (`-Ithirdparty/zlib-1.1.3`), as the original's line tables say
+  (`../../RWMBR/SDK/tool/png/zlib113`).
+
+No game changes: every function's and variable's declaration line, and all 15 files' line tables (lines and
+columns, row by row), are the same as upstream's.
+
 ## Verifying a library
 
 For the libraries done so far, this is scripted: `tools/verify-thirdparty.sh` builds the copies committed in
@@ -209,7 +237,7 @@ Status:
 | Library | Version confirmed | Source obtained | Matches |
 |---|---|---|---|
 | OpenAL Soft 1.15.1 + Apportable backend | ✅ | ⬜ | ⬜ |
-| libpng 1.6.34 | ✅ | ⬜ | ⬜ |
+| libpng 1.6.34 | ✅ | ✅ | ✅ 438/438, unmodified upstream with the [configuration](#libpng-1634-configuration) above; **linked from source** by `make` |
 | zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream; **linked from source** by `make` |
 | mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
 | libjpeg 6b | ✅ | ✅ | ✅ 189/189, with the configuration and the game's changes above; **linked from source** by `make` |
@@ -217,8 +245,8 @@ Status:
 
 ### Linked from source
 
-Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib and libjpeg
-since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
+Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib, libjpeg and
+libpng since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
 `tools/configure.py` compiles them with `tools/cc.sh --lib` and grafts them like decompiled units
 ([source-layout.md](source-layout.md#the-build)). A row is either a directory (`source` and `path` ending in `/`;
 the unit's file name is looked up under `thirdparty/<path>`, ignoring case: libjpeg's `JCAPISTD.C` is `jcapistd.c`)
@@ -229,7 +257,9 @@ file isn't found stays its piece. `tools/verify-thirdparty.sh` still builds and 
 libraries not linked yet), but only `make` checks which functions they call (libjpeg's `jmemnobs.c` matched
 funcdiff while still calling `malloc`). libjpeg's row (`Code/jpeg/,jpeg-6b/,`) maps all 46 of its units,
 also the 10 with no code, whose debug info comes from their pieces through the graft like everyone else's; the game's
-`Code/jpeg/jpeg.cpp` isn't in the `thirdparty` area, so it builds from `src/`.
+`Code/jpeg/jpeg.cpp` isn't in the `thirdparty` area, so it builds from `src/`. libpng's row
+(`RWMBR/SDK/tool/png/lpng1012/,libpng-1.6.34/,-Ithirdparty/zlib-1.1.3 -ffinite-math-only -DPNG_ARM_NEON_OPT=0`)
+maps its 15 units; RenderWare's `RWMBR/SDK/tool/png/rtpng.cpp` next to them is counted and builds from `src/`.
 In CI they compile in `make compile`'s sandboxed step with the decompiled units, from `main`'s `thirdparty/` and
 `config/thirdparty.csv` (a pull request's copies aren't taken).
 
@@ -246,6 +276,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
 |---|---|---|---|
 | `thirdparty/zlib-1.1.3/` | the 14 sources the original has, their headers, `README` | `zlib-1.1.3.tar.gz` from zlib.net/fossils | none |
 | `thirdparty/jpeg-6b/` | the 47 library sources the original has (10 compile to nothing), their headers, `README` | `jpegsrc.v6b.tar.gz` from ijg.org | our `jconfig.h`; `jmorecfg.h`; the game's `jerror.c` and `jmemnobs.c` ([configuration](#libjpeg-6b-configuration)) |
+| `thirdparty/libpng-1.6.34/` | the 15 sources the original has, their headers, `pnglibconf.h` (upstream's `scripts/pnglibconf.h.prebuilt`), `LICENSE` | `libpng-1.6.34.tar.gz` from download.sourceforge.net | none ([configuration](#libpng-1634-configuration)) |
 | `thirdparty/nvidia-tegra/` | the 17 samples pack files the OS wrapper's unity build includes | amitahire/Tegra_NDK_HeightMap at `726c780` | the game's ([NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
 | `thirdparty/ndk-r15c-windows/` | `llvm/bin/clang.exe`, `libwinpthread-1.dll`, `llvm/lib64/clang/5.0.300080/include/` (the original's compiler, [toolchain.md](toolchain.md#the-windows-host)) and `libgcc.a` (the relink's, [source-layout.md](source-layout.md#the-relink)), ~67 MB | `android-ndk-r15c-windows-x86_64.zip` (dl.google.com) | none |
 
@@ -260,7 +291,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   have (libjpeg's other memory managers); the rest of the samples
   pack; the rest of the NDK. Each `VENDOR.md` lists them.
 - **Licences:** zlib's licence (`thirdparty/zlib-1.1.3/README`, `zlib.h`) and the IJG licence
-  (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") allow redistribution with their notices, which are kept. The NDK
+  (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") and libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow redistribution with their notices, which are kept. The NDK
   binaries are under the NDK's licences: LLVM/Clang's University of Illinois/NCSA licence, the GPL with the GCC
   Runtime Library Exception for `libgcc.a`, MinGW-w64 winpthreads' MIT-style licence for `libwinpthread-1.dll`, and
   the Android SDK terms the NDK zip comes under. **The NVIDIA helpers' licence is unconfirmed:** their headers say

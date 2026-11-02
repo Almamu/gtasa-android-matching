@@ -57,6 +57,14 @@ for p in jmorecfg.h jerror.c jmemnobs.c; do
   patch -s --no-backup-if-mismatch -d "$out/jpeg-6b" -p1 < "thirdparty/patches/jpeg-6b/$p.patch"
 done
 
+# libpng 1.6.34, unmodified: the 15 files the original's DWARF has, the headers they include, LICENSE, and
+# pnglibconf.h (made by its build; the shipped scripts/pnglibconf.h.prebuilt is the original's configuration)
+fetch_tar https://download.sourceforge.net/libpng/libpng-1.6.34.tar.gz 574623a4901a9969080ab4a2df9437026c8a87150dfd5c235e28c94b212964a7 libpng-1.6.34
+take "$up/libpng-1.6.34" "$out/libpng-1.6.34" LICENSE png.c pngerror.c pngget.c pngmem.c pngpread.c pngread.c pngrio.c \
+  pngrtran.c pngrutil.c pngset.c pngtrans.c pngwio.c pngwrite.c pngwtran.c pngwutil.c png.h pngconf.h pngdebug.h \
+  pnginfo.h pngpriv.h pngstruct.h
+cp "$up/libpng-1.6.34/scripts/pnglibconf.h.prebuilt" "$out/libpng-1.6.34/pnglibconf.h"
+
 # NVIDIA's Tegra Android samples pack helpers (libs/jni, SDK v10.10). NVIDIA no longer offers the pack;
 # amitahire/Tegra_NDK_HeightMap has its libs/jni, fetched file by file at a pinned commit (the files the OS wrapper's
 # unity build includes), with the game's changes (thirdparty/patches/nvidia-tegra/oswrapper.patch)
@@ -121,7 +129,7 @@ echo "$libgcc_sum  thirdparty/ndk-r15c-windows/libgcc.a" | sha256sum -c --quiet
   [[ $(find . -type f | wc -l) == $(wc -l < "$sums") ]]) || { echo "thirdparty/ndk-r15c-windows/llvm has extra files" >&2; exit 1; }
 
 status=0
-for d in zlib-1.1.3 jpeg-6b nvidia-tegra "${ndkdirs[@]}"; do
+for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 nvidia-tegra "${ndkdirs[@]}"; do
   if ((update)); then
     mkdir -p "thirdparty/$d"
     find "thirdparty/$d" -mindepth 1 -maxdepth 1 ! -name VENDOR.md -exec rm -rf {} +
