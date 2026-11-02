@@ -1,20 +1,25 @@
 // Work in progress (chunk #81). All 61 functions drafted, 60 match. Not matching yet:
-// - ProcessColModels: drafted from the binary (all calls in the original's order), 6344 bytes against 6340, ratio
-//   0.92 by mnemonic (was 6240 and 0.85 before `CColTrianglePlane *pPlanesA = NULL;`, 2026-11-01: pPlanesA's only
-//   other store is dead, as TestSphereTriangle's plane argument is (the original leaves r3 unset at that call), so
-//   the NULL initialiser's only effect is to take pPlanesA off mem2reg's single-store path; it leaves no DWARF
-//   location, as the original's `[no location]`). What's left is spill code and block layout: the original spills
-//   the sphere-B count inside its counting loop (sp+0x54, like A's) where ours keeps it in r6, and tests
-//   nNoOfSphereIndicesA == 0 (line 6152, column 28) on its own branch to an out-of-line block testing B and the line
-//   count (`cmp; itt eq; ldrbeq; cmpeq`, all at column 58), where ours merges A and B into an `orr`. That block is
-//   what ISel makes of ONE IR branch on `B == 0 & L == 0` (the load then takes the branch's column, as in the
-//   original): IR surgery reproduces it exactly, but no spelling found gives columns 28/58, and the `&` spelling
-//   (6304 bytes on top of the pPlanesA fix) costs more than it gains. Earlier (same day): the disk loops subtract the
-//   disc centre from vecTempColPt in place, the first one inside a bare block; `nNoOfCollisions + 1 < 32` (the `+ 1`
-//   spelling unconfirmed); the four nests counting with j outside and i inside (6270, 6595, 6710, 6756); the disk
-//   loop's `pSphere = &pColDataA->m_pDiskArray[i];` (line 6396, column 27) and its SetDataA(pSphere->m_data) calls.
-//   The location lists that show pColDataB "in r9" for the whole function don't mean it: the original reloads it
-//   from sp+0x6c around the early loops and has the constant 0x2c in r9 in the disk loop.
+// - ProcessColModels: drafted from the binary (all calls in the original's order), 6304 bytes against 6340, ratio
+//   0.85 by mnemonic. The DWARF matches (locals, scopes, inlined calls); what's left is register allocation and the
+//   spill code and block layout that follow from it. 2026-11-02: line 6152's terms are in the line table's order,
+//   `A == 0 && pColDataA->m_nNoOfLines == 0 && B == 0` (spelled `if(A==0 && L==0 && B==0)` in the original: the A
+//   branch at column 28, the B/L block at 58, the second `&&`). That reproduces the original's code there exactly
+//   (A tested alone, then an out-of-line `cmp B; itt eq; ldrbeq L; cmpeq` block, from one IR `and(B == 0, L == 0)`)
+//   but the allocation of the whole function moves away from the original's (6344 bytes and ratio 0.92 with the
+//   former order `A, B, L`, which merged A and B into an `orr` the original doesn't have). Also from the line table,
+//   no code change: line 6158 tests `pColDataB->m_nNoOfDisks > 0` after m_useDisksNotLines (the disk loop's guard is
+//   at the condition's start, column 5, with the m_nNoOfDisks load at 49; `> 0` vs `!= 0` unconfirmed, same code),
+//   and line 6263's first term is nNoOfTriangleIndicesB (the merged test at column 33; the other two in either
+//   order). Differences that remain: the original keeps pColDataB in r9 through the first loops and spills colModelB
+//   and matB at once (ours spills pColDataB at its definition), spills both sphere counts inside their counting loops
+//   (ours only A's), keeps nNoOfDiskIndicesB in r10 in the disk loop and j in registers in the 6270 nest. Earlier:
+//   `CColTrianglePlane *pPlanesA = NULL;` (pPlanesA's only other store is dead, as TestSphereTriangle's plane
+//   argument is; the NULL takes it off mem2reg's single-store path and leaves no DWARF location, as the original's);
+//   the disk loops subtract the disc centre from vecTempColPt in place, the first one inside a bare block;
+//   `nNoOfCollisions + 1 < 32` (the `+ 1` spelling unconfirmed); the four nests counting with j outside and i inside
+//   (6270, 6595, 6710, 6756); the disk loop's `pSphere = &pColDataA->m_pDiskArray[i];` (line 6396, column 27) and
+//   its SetDataA(pSphere->m_data) calls. The location lists that show pColDataB "in r9" for the whole function don't
+//   mean it: the original reloads it from sp+0x6c around the early loops.
 // - .bss (once in src/): gbTryDoubleSidedCollision has to be defined before SphereCastVsEntity, which emits it before
 //   CheckCameraCollisionVehicles' statics; the original has it at 0x3110, after gpVehicleGettingInto.
 #include "Collision.h"
@@ -1920,11 +1925,11 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
         }
     }
 
-    if (nNoOfSphereIndicesA == 0 && nNoOfSphereIndicesB == 0 && pColDataA->m_nNoOfLines == 0)
+    if (nNoOfSphereIndicesA == 0 && pColDataA->m_nNoOfLines == 0 && nNoOfSphereIndicesB == 0)
         return 0;
 
     int32 nNoOfDiskIndicesB = 0;
-    if (pColDataB->m_useDisksNotLines)
+    if (pColDataB->m_useDisksNotLines && pColDataB->m_nNoOfDisks > 0)
     {
         for (i = 0; i < pColDataB->m_nNoOfDisks; i++)
         {
@@ -2006,7 +2011,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA, co
         }
     }
 
-    if (nNoOfSphereIndicesB == 0 && nNoOfBoxIndicesB == 0 && nNoOfTriangleIndicesB == 0)
+    if (nNoOfTriangleIndicesB == 0 && nNoOfSphereIndicesB == 0 && nNoOfBoxIndicesB == 0)
         return 0;
 
     int32 nNoOfCollisions = 0;

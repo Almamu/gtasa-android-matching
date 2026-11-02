@@ -63,6 +63,9 @@ Comment on the issue before starting ([claims](workflow.md#claims)). Good first 
   `wip/Code/Pipes/MBR/CustomCarEnvMapPipeline.cpp` (46 of 47), `wip/Code/Vehicles/Floater.cpp` (10 of 11).
   Find more with `head -3 wip/**/*.cpp`. A function that ends up the original's size but still differs can go in
   `config/nonmatching.csv` (one or two per unit), which moves the unit to `src/`.
+- **A function in `config/nonmatching.csv`**: each object with rows there has an open issue labelled `nonmatching`
+  (`Nonmatching: <source>`), listing its functions with what differs and what was tried. They're the original's size
+  already, so the work is codegen: register allocation, scheduling, block order. Claim the issue like a chunk.
 - **A parked or unclaimed chunk**: `tools/claims.py --available` lists the open chunks nobody holds, parked ones
   first; a parked chunk's last comment (from `tools/release.py`) says where each unit stands and what's left.
   Unclaimed ones are open `decomp` issues with no claim comment. Chunks under 2 KB are labelled

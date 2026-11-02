@@ -2,7 +2,7 @@
 """Compare the locals and inlined calls in our object's DWARF with the original's, function by function.
 
     python tools/dwcmp.py lib/armeabi-v7a/libGTASA.so our.o [-f MANGLED]... [-a] [-v] [--no-calls] [--frame]
-        [--loclists]
+        [--loclists] [--scopes]
 
 Our objects are compiled with `-g`, so they carry the same kind of DWARF as the original: every function's locals
 with their declaration lines and blocks. Where the two lists differ, the draft declares something the source
@@ -52,6 +52,26 @@ function of `our.o` (or each `-f` name) this prints what differs:
   or writes again). Register against stack slot is register allocation, often a consequence of the rest. `-v`
   prints every local's shapes. Matching units show such differences too (the code can come out the same from another
   source), so read them as hints.
+- `--scopes`: the lexical blocks (`DW_TAG_lexical_block`) the function's own locals are declared in, against the
+  original's (inlined callees' blocks are their header's, the same in every user, and aren't compared). LLVM emits a
+  block only for a scope that declares a local (one that only holds other scopes is flattened), so a local's depth
+  counts the scopes around it that declare something. The original's blocks are paired with ours one to one: by
+  the locals both declare in them (over all the locals either declares there) plus twice the share of code their
+  ranges have in common (from each function's start; a block that shares no local needs 80% of its code in
+  common), best pairs first. `scopes:NAMES` lists the locals declared somewhere else, `blocks-missing:N` and
+  `blocks-extra:N` the blocks with no pair; a line below says how:
+  `scope!` a local whose block isn't paired with the original's, with both sides' block paths (`depth N` then
+  each block outermost first as `{LINE +lo..+hi}`: its first line, the first line-table row in its code from the
+  function's own file (else the row at its start, `file:line`), and its first code range from the function's start,
+  `+N` more ranges; ours are our lines); `nest!` the locals (each in a paired block) that a block on one side
+  encloses and its pair on the other doesn't: a scope opened too early or too late, or a block nested in its
+  sibling (`CCamera::CamControl`'s ped garage block inside the `GroundFound` one); `block missing`/`block extra`
+  a block with no pair, with its locals. Blocks only one side has around a local (a draft's named temporary opens
+  a scope where the original's declares nothing) change its depth without flagging it. Address-taken locals'
+  scopes decide where clang puts their lifetime markers, so a scope differing around one changes the frame (stack
+  colouring) or moves a reload. Locals the draft named differently can't pair their blocks by name (fix
+  `missing:`/`extra:` first), and matching units show some differences (a register local declared in an outer
+  scope changes no code), so these are hints too. `-v` prints every local's paths.
 
 Names are compared, not types or lines (our lines aren't the original's). A local the draft named differently
 shows up as one missing and one extra: renaming it changes no code, but the DWARF's name is the source's. Functions
@@ -59,6 +79,7 @@ that agree print nothing (`-a` prints them as `OK`); `-v` adds both lists of loc
 no DWARF in the original (or not in our object) print `no DWARF`.
 """
 import argparse
+import bisect
 import os
 import re
 import struct
@@ -430,6 +451,180 @@ def loc_text(side):
     return " ".join(shows) + (f"  [{ranges}]" if ranges is not None else "")
 
 
+class Block:
+    """A lexical block of a function (`DW_TAG_lexical_block`), or the function itself (`die` None, depth 0). `code`
+    are the concrete DIEs with its code ranges (for a function that was also inlined somewhere, the abstract tree
+    gives the blocks and the concrete one their ranges; a block that kept no code has none)."""
+
+    def __init__(self, die, parent, code):
+        self.die, self.parent, self.code = die, parent, code
+        self.depth = parent.depth + 1 if parent else 0
+        self.names = []  # the locals declared directly in it
+
+    def ranges(self):
+        out = []
+        for c in self.code:
+            out += [(int(a, 16), int(b, 16)) for a, b in re.findall(r"\[(0x[0-9a-f]+), (0x[0-9a-f]+)\)",
+                                                                     c.attrs.get("ranges", ""))]
+            if "low_pc" in c.attrs and "high_pc" in c.attrs:
+                out.append((int(first_line(c.attrs["low_pc"]), 16), int(first_line(c.attrs["high_pc"]), 16)))
+        return sorted(out)
+
+
+def block_origin(d, c):
+    """The abstract block a concrete one stands for: its own origin, or the parent of its variables' origins
+    (as `tools/locals.py` finds it). None for a block without variables."""
+    o = d.get(c.ref("abstract_origin"))
+    if o is not None:
+        return o
+    for v in c.children:
+        if v.tag in VARS:
+            o = d.get(v.ref("abstract_origin"))
+            if o is not None and o.parent is not None:
+                return o.parent
+    return None
+
+
+def scopes(d, die):
+    """The function's own locals (not its parameters, not its inlined calls') as (name, declaration line, rank,
+    Block), in declaration order, and its blocks (the function first). With an abstract DIE, its tree has every
+    declared local and block, and the concrete blocks only give the code ranges."""
+    abstract = d.origin(die)
+    code = {}
+
+    def concrete(node):
+        for c in node.children:
+            if c.tag == "lexical_block":
+                o = block_origin(d, c)
+                if o is not None:
+                    code.setdefault(o.off, []).append(c)
+                concrete(c)
+
+    if abstract is not None:
+        concrete(die)
+    root = Block(None, None, [])
+    out, blocks = [], [root]
+
+    def walk(node, block):
+        rank = 0
+        for c in node.children:
+            if c.tag == "variable":
+                rank += 1
+                s = first_line(d.attr(c, "decl_line"))
+                out.append((d.name(c), int(s) if s.isdigit() else 0, rank, block))
+                block.names.append(d.name(c))
+            elif c.tag == "lexical_block":
+                b = Block(c, block, code.get(c.off, []) if abstract is not None else [c])
+                blocks.append(b)
+                walk(c, b)
+
+    walk(abstract if abstract is not None else die, root)
+    out.sort(key=lambda v: (v[1], v[2]))
+    return out, blocks
+
+
+def path(b):
+    """The blocks from the function's outermost one down to `b`."""
+    out = []
+    while b is not None and b.die is not None:
+        out.append(b)
+        b = b.parent
+    return out[::-1]
+
+
+def overlap(x, xstart, y, ystart):
+    """How much two blocks' code ranges overlap, from their functions' starts: the shared bytes over all of
+    either's (0 to 1)."""
+    rx = [(lo - xstart, hi - xstart) for lo, hi in x.ranges()]
+    ry = [(lo - ystart, hi - ystart) for lo, hi in y.ranges()]
+    both = sum(max(0, min(a1, b1) - max(a0, b0)) for a0, a1 in rx for b0, b1 in ry)
+    total = sum(hi - lo for lo, hi in rx) + sum(hi - lo for lo, hi in ry) - both
+    return both / total if total > 0 else 0
+
+
+def compare_scopes(orig, odie, ours, udie):
+    """Where each local both sides have is declared. The original's blocks are paired with ours, one to one: by the
+    locals both declare in them first (most shared first), then a block that shares none (its locals renamed, or
+    only one side's) by its code range, when at least half of the two blocks' code is shared (relative to the
+    functions' starts). A local is misplaced when its block isn't paired with the original's, or a block that
+    encloses it on one side is paired with one that doesn't on the other; blocks only one side has around it
+    (a draft's named temporary opens one where the original's scope declares nothing) only change the depth.
+    Returns the locals as (name, the original's (line, Block), ours, misplaced), in the original's order (locals of
+    one name paired in order; one only one side has is `missing:`/`extra:` already), and the blocks with no pair on
+    each side (the original's, ours)."""
+    a, ablocks = scopes(orig, odie)
+    b, bblocks = scopes(ours, udie)
+    pairs, used = [], set()
+    for name, line, _, block in a:
+        j = next((j for j, v in enumerate(b) if v[0] == name and j not in used), None)
+        if j is not None:
+            used.add(j)
+            pairs.append((name, (line, block), (b[j][1], b[j][3])))
+    shared = Counter((o[1], u[1]) for _, o, u in pairs)
+    ostart, ustart = min(Dwarf.lows(odie)), min(Dwarf.lows(udie))
+    cands = []
+    for i, x in enumerate(ablocks[1:]):
+        for y in bblocks[1:]:
+            s, r = shared.get((x, y), 0), overlap(x, ostart, y, ustart)
+            if s or r >= 0.8:
+                cands.append((-(s / len(set(x.names) | set(y.names)) + 2 * r), i, x, y))
+    pair = {ablocks[0]: bblocks[0]}
+    for _, _, x, y in sorted(cands, key=lambda c: c[:2]):
+        if x not in pair and y not in pair.values():
+            pair[x] = y
+    back = {y: x for x, y in pair.items()}
+    rows, nests = [], {}
+    for name, (oline, ob), (uline, ub) in pairs:
+        po, pu = path(ob), path(ub)
+        own = pair.get(ob) is not ub
+        around = [("original", x, pair[x]) for x in po if x in pair and pair[x] not in pu] + \
+            [("ours", back[y], y) for y in pu if y in back and back[y] not in po]
+        for k in around if not own else []:  # a local in another block prints its own paths
+            nests.setdefault(k, []).append(name)
+        rows.append((name, (oline, ob), (uline, ub), own, own or bool(around)))
+    return rows, nests, [x for x in ablocks if x not in pair], [y for y in bblocks if y not in back]
+
+
+class LineTable:
+    """The lines of a function's addresses, from its line table rows (the original's, or `symbol`'s in our
+    object), read when first needed."""
+
+    def __init__(self, path, start=None, stop=None, symbol=None):
+        self.args, self.rows = (path, start, stop, symbol), None
+
+    def first(self, ranges):
+        """The first line of some code ranges: the first row in them from the function's main file (`line`), or
+        failing that the row covering their first address (`file:line` outside the main file: an inline body)."""
+        if self.rows is None:
+            import lines
+            self.rows = [(a, loc.rsplit(":", 2)) for a, loc in lines.row_list(*self.args)]
+            self.addrs = [a for a, _ in self.rows]
+            self.main = Counter(f for _, (f, _, _) in self.rows).most_common(1)[0][0] if self.rows else ""
+        rows = sorted((a, loc) for lo, hi in ranges for a, loc in self.rows if lo <= a < hi)
+        line = next((loc[1] for _, loc in rows if loc[0] == self.main and loc[1] != "0"), None)
+        if line is not None:
+            return line
+        k = bisect.bisect_right(self.addrs, ranges[0][0]) - 1
+        if k < 0:
+            return "?"
+        f, line, _ = self.rows[k][1]
+        return line if f == self.main else f"{f}:{line}"
+
+
+def block_text(b, start, table):
+    """A block as `{LINE +lo..+hi}`: its first line (`LineTable.first`) and its first code range from the
+    function's start (`+N` more ranges), `{no code}` for an abstract block that kept none."""
+    rs = b.ranges()
+    if not rs:
+        return "{no code}"
+    more = f" +{len(rs) - 1}" if len(rs) > 1 else ""
+    return f"{{{table.first(rs)} +{rs[0][0] - start:#x}..+{rs[0][1] - start:#x}{more}}}"
+
+
+def scope_text(b, start, table):
+    return f"depth {b.depth}  " + (" > ".join(block_text(x, start, table) for x in path(b)) or "(function)")
+
+
 def demangle(names):
     """Names demangled without their parameters, for printing."""
     names = sorted(set(names))
@@ -489,9 +684,12 @@ def main():
     ap.add_argument("--frame", action="store_true", help="also compare the locals' stack offsets")
     ap.add_argument("--loclists", action="store_true",
                     help="also compare the shapes of the locals' location lists (constants, registers, slots)")
+    ap.add_argument("--scopes", action="store_true",
+                    help="also compare the lexical blocks the locals are declared in (depth, which block)")
     args = ap.parse_args()
     m = elfmodel.load(args.binary)
     addr = {s.name: s.value & ~1 for s in m.symtab if s.type == "FUNC" and s.size}
+    size = {s.name: s.size for s in m.symtab if s.type == "FUNC" and s.size}
     orig = Dwarf(args.binary)
     ours, funcs = our_functions(args.obj)
     for n in args.names or sorted(funcs):
@@ -512,6 +710,13 @@ def main():
         locs = compare_loclists(orig, odie, ours, funcs[n]) if args.loclists else []
         if any(r[3] for r in locs):
             notes.append("loclists:" + ",".join(r[0] for r in locs if r[3]))
+        scs, nests, bmiss, bextra = compare_scopes(orig, odie, ours, funcs[n]) if args.scopes else ([], {}, [], [])
+        if any(r[4] for r in scs):
+            notes.append("scopes:" + ",".join(r[0] for r in scs if r[4]))
+        if bmiss:
+            notes.append(f"blocks-missing:{len(bmiss)}")
+        if bextra:
+            notes.append(f"blocks-extra:{len(bextra)}")
         if not notes and not args.all:
             continue
         print(f"{n}\t" + ("\t".join(notes) if notes else "OK"))
@@ -527,6 +732,27 @@ def main():
                 line = f":{o[0]}" if o and o[0] else ""
                 print(f"    loc{'!' if differs else ' '} {name}{line}\n          original {loc_text(o)}\n"
                       f"          ours     {loc_text(u)}")
+        if args.scopes and (args.verbose or any(r[4] for r in scs) or bmiss or bextra):
+            ostart, ustart = addr[n], min(Dwarf.lows(funcs[n]))
+            ot, ut = LineTable(args.binary, ostart, ostart + size[n]), LineTable(args.obj, symbol=n)
+
+            def block(b, side):
+                start, t = (ostart, ot) if side == "original" else (ustart, ut)
+                return f"{block_text(b, start, t)} (depth {b.depth}: {','.join(b.names)})"
+
+            for name, o, u, own, _ in scs:
+                if own or args.verbose:
+                    print(f"    scope{'!' if own else ' '} {name}:{o[0]}\n"
+                          f"          original {scope_text(o[1], ostart, ot)}\n"
+                          f"          ours     {scope_text(u[1], ustart, ut)}")
+            for (side, x, y), names in nests.items():
+                says = ("encloses them", "doesn't") if side == "original" else ("doesn't", "encloses them")
+                print(f"    nest!  {','.join(names)}\n          original {block(x, 'original')} {says[0]}\n"
+                      f"          ours     {block(y, 'ours')} {says[1]}")
+            for kind, blocks, start, t in (("missing", bmiss, ostart, ot), ("extra", bextra, ustart, ut)):
+                for b in blocks:
+                    print(f"    block {kind:7}  {'' if kind == 'missing' else 'ours '}depth {b.depth}  "
+                          f"{block_text(b, start, t)}: {','.join(b.names)}")
 
 
 if __name__ == "__main__":

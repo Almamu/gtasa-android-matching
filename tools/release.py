@@ -7,7 +7,8 @@ Run it whenever you stop working on chunk issue N with work left: out of turns, 
 (docs/workflow.md#claims). It reads the issue's unit table and, for each unit, says whether it builds from `src/`
 (with its `config/nonmatching.csv` functions), waits in `wip/` (with the first comment of the draft, which says
 what's left, and its matching function count from `build/wip-matching.csv` if `make report` has run) or isn't
-started. Without --post it prints the comment; with --post it posts it on the issue, which ends the claim: anyone
+started. For a nonmatching issue (`Nonmatching: <source>`, tools/nonmatching.py) it lists the object's rows left in
+`config/nonmatching.csv` with their notes instead. Without --post it prints the comment; with --post it posts it on the issue, which ends the claim: anyone
 may claim the chunk right away. Run it from an up-to-date checkout of main, after the last pull request merged.
 """
 import argparse
@@ -20,6 +21,7 @@ import sys
 
 REPO = "Almamu/gtasa-android-matching"
 UNIT = re.compile(r"^\|[^|]*\|\s*`([^`]+)`\s*\|")
+OBJECT = re.compile(r"^Object: `([^`]+)`", re.M)
 MAX_COMMENT_LINES = 12
 
 
@@ -51,6 +53,8 @@ def main():
     args = ap.parse_args()
 
     issue = gh("issue", "view", str(args.issue), "--json", "title,body,state")
+    if issue["title"].startswith("Nonmatching: "):
+        return release_nonmatching(args, issue)
     if not issue["title"].startswith("Decompile"):
         sys.exit(f"#{args.issue} isn't a chunk issue: {issue['title']}")
     units = [m.group(1) for line in issue["body"].splitlines() if (m := UNIT.match(line))]
@@ -96,6 +100,31 @@ def main():
     body = "\n".join(out) + "\n"
     if not left:
         print(f"#{args.issue}: every unit builds from src/; close the issue instead of releasing it", file=sys.stderr)
+    if args.post:
+        print(gh("issue", "comment", str(args.issue), "--body", body, json_out=False).strip())
+    else:
+        sys.stdout.write(body)
+
+
+def release_nonmatching(args, issue):
+    m = OBJECT.search(issue["body"] or "")
+    if not m:
+        sys.exit(f"#{args.issue}: no Object line in the issue body")
+    with open("config/nonmatching.csv") as f:
+        rows = [r for r in csv.DictReader(f) if r["object"] == m.group(1)]
+    out = ["Released.", ""]
+    if args.note:
+        out += [args.note.strip(), ""]
+    if rows:
+        out.append(f"Functions still in `config/nonmatching.csv` for `{m.group(1)}` (anyone may claim this issue now):")
+        out.append("")
+        out += [f"- `{r['function']}`: {r['note'].strip()}" for r in rows]
+        out += ["", f"To continue: claim the issue and say `Part of #{args.issue}` in the pull request "
+                "(docs/workflow.md#claims)."]
+    else:
+        print(f"#{args.issue}: no rows left in config/nonmatching.csv; close the issue instead of releasing it",
+              file=sys.stderr)
+    body = "\n".join(out) + "\n"
     if args.post:
         print(gh("issue", "comment", str(args.issue), "--body", body, json_out=False).strip())
     else:
