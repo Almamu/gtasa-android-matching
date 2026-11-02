@@ -5484,39 +5484,42 @@ float CVehicle::GetFiringRateMultiplier()
     return 1.0f;
 }
 
-// FAKEMATCH: the case order is one tools/permuter.py --cases found (nothing in the line table orders the cases: they
-// span lines 9270-9301, ten groups of three lines, so every model is its own case with the default among them);
-// sorted, reversed, alphabetical or grouped orders give the right size or 44-48 bytes more but not the original's
-// compare branches and literal pool order (#735). Mechanism: ConstantFoldTerminator removes the cases that give the
-// default's 60 (497, 425, 487) by swapping the last case into their slot, so the code depends on the case list left
-// ([548, 447, 464, 576, 520, 476]) together with the case blocks' source order; only 24 of the 9! orders of ten
-// separate cases give both, none of them a natural one (ascending, descending, helis/planes, the gun-position order).
+// The case order can't be recovered from the binary: the case bodies leave no rows (the line table only says lines
+// 9270-9301 hold ten groups of three lines, every model its own case with the default among them), and about 9,700 of
+// the 10! orders of those ten cases give the same code and DWARF (counted with a model of the rules below; the five
+// orders it predicted that were compiled all matched). What the code fixes (#735):
+// - The first label's value is the one the switch block passes to the join directly: SimplifyCFG folds the first
+//   empty case block into the phi, and the other values then keep their blocks. It has to be 60, preloaded before the
+//   compares, so the default or a 60 case comes first.
+// - The 60 cases (425, 487, 497) are then removed with SwitchInst::removeCase, which moves the last case into each
+//   one's slot. Instruction selection visits the cases in reverse case-list order and numbers the literal pool in that
+//   order (80, 45, 40, 100), so in the list left over, 548 comes before the later 40 case, which comes before 576,
+//   which comes before 476.
+// - The case blocks keep the source order (40, then 17, then 100 at the end). The first one after the switch isn't
+//   520's or 548's: lowering moves the cluster whose block follows its compare block to the end of its chain, which
+//   decides the if-converted case (548 then 576 in the original). 447 and 464 aren't adjacent, or their compares merge
+//   into `it ne; cmpne` (seen once).
+// Ascending, descending and the orders of the other model switches in this file all break the pool rule (and
+// helis-then-planes didn't match when compiled). This order is ascending with two cases moved (520 and 576), the fewest
+// moves of any that match. It isn't evidence.
+// iMillisecs is an `int` (the DWARF's type, not int32), and its location list ends with the converted result in r0,
+// so the result is assigned back to it before the return (line 9303 is the return, at column 2). The columns of line
+// 9302 (the conversion at 15, the division at 36: 21 apart) don't fit `(int)(iMillisecs / fMultiplier)` (12 apart)
+// or the implicit conversion (11 apart), so the original wrote the conversion some other way (unknown).
 uint32 CVehicle::GetPlaneGunsRateOfFire()
 {
     float fMultiplier = GetFiringRateMultiplier();
-    int32 iMillisecs;
+    int iMillisecs;
     switch (GetModelIndex())
     {
     default:
         iMillisecs = 60;
         break;
-    case 497:
+    case 425:
         iMillisecs = 60;
         break;
     case 447:
         iMillisecs = 40;
-        break;
-    case 425:
-        iMillisecs = 60;
-        break;
-    case 576:
-        iMillisecs = 45;
-        break;
-    case 487:
-        iMillisecs = 60;
-        break;
-    case 476:
-        iMillisecs = 80;
         break;
     case 520:
         iMillisecs = 17;
@@ -5524,11 +5527,24 @@ uint32 CVehicle::GetPlaneGunsRateOfFire()
     case 464:
         iMillisecs = 40;
         break;
+    case 576:
+        iMillisecs = 45;
+        break;
+    case 476:
+        iMillisecs = 80;
+        break;
+    case 487:
+        iMillisecs = 60;
+        break;
+    case 497:
+        iMillisecs = 60;
+        break;
     case 548:
         iMillisecs = 100;
         break;
     }
-    return (int32)(iMillisecs / fMultiplier);
+    iMillisecs = (int)(iMillisecs / fMultiplier);
+    return iMillisecs;
 }
 
 static const CVector s_HunterGunPos(0.0f, 4.41f, -1.27f);
