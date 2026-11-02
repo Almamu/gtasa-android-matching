@@ -200,7 +200,8 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   units). Pieces are written as ELF objects directly.
 - **Work is tracked as GitHub issues, one per chunk** (`docs/workflow.md`): claim it with a comment, deliver a PR.
   Chunks are size-capped (~20 KB of code), with header chunks first (user decision). Ask the user before creating
-  issues.
+  issues, except FAKEMATCH `cleanup` issues and the `Nonmatching:` issues `tools/nonmatching.py --create` opens
+  (user decision, 2026-11-02).
 - **Generated headers are a reference** for hand-written ones, not the source.
 - **Third-party code with available source isn't decompiled or counted** in progress; it's built from upstream
   (committed under `thirdparty/` with our changes applied, as are the Windows NDK binaries: user decision,
