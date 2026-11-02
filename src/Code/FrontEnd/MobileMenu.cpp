@@ -1733,8 +1733,8 @@ public:
     KeyboardControlsScreen()
         : SelectScreen("", true)
     {
-        m_fAnchorY = m_fScrollY = 0.0f;
         bInputDialogActive = false;
+        m_fAnchorY = m_fScrollY = 0.0f;
         m_nInitialTouchID = -1;
         m_bAutoScroll = false;
         m_fHelpOpacityTop = m_fHelpOpacityBottom = m_fConflictedOpacity = 0.0f;
