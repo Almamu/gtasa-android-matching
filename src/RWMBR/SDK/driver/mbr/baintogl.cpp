@@ -695,18 +695,21 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
             format |= rwRASTERFORMAT8888;
             raster->depth = 32;
         }
-        else if (flags & rwRASTERFORMAT888)
-        {
-            raster->depth = 24;
-        }
-        else if (flags & rwRASTERFORMAT8888)
-        {
-            raster->depth = 32;
-        }
         else
         {
-            RWERROR((E_RW_INVRASTERFORMAT));
-            return FALSE;
+            if (flags & rwRASTERFORMAT888)
+            {
+                raster->depth = 24;
+            }
+            else if (flags & rwRASTERFORMAT8888)
+            {
+                raster->depth = 32;
+            }
+            else
+            {
+                RWERROR((E_RW_INVRASTERFORMAT));
+                return FALSE;
+            }
         }
         break;
 
@@ -747,10 +750,15 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
                 return FALSE;
             }
         }
-        else if ((format != rwRASTERFORMAT16) || (zdepth != 16))
+        else
         {
-            RWERROR((E_RW_INVRASTERFORMAT));
-            return FALSE;
+            // Nested one level deeper, as the 1048/1052 tests above: the original's columns put both a level below the
+            // if they follow (1123's && at column 52 is this spelling's, at that depth)
+            if (!((format == rwRASTERFORMAT16) && (zdepth == 16)))
+            {
+                RWERROR((E_RW_INVRASTERFORMAT));
+                return FALSE;
+            }
         }
 
         raster->depth = zdepth;

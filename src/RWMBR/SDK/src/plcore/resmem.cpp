@@ -216,45 +216,21 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size)
     else
     {
         RwUInt32 sizeAfter;
-        RwUInt32 sizeNeeded = size - block->size;
+        RwUInt32 sizeNeeded;
+
+        sizeNeeded = size - block->size;
+        sizeAfter = 0;
 
         if (block->next && !(block->next->flags & rwRESHEAP_BLOCKUSED))
         {
             sizeAfter = block->next->size + sizeof(rwResHeapBlockHeader);
-        }
-        else
-        {
-            sizeAfter = 0;
         }
 
         if (sizeAfter >= sizeNeeded)
         {
             rwResHeapHeader *heap = block->heap;
 
-            if (sizeNeeded + 2 * sizeof(rwResHeapBlockHeader) < sizeAfter)
-            {
-                rwResHeapBlockHeader *newBlock = (rwResHeapBlockHeader *)((RwUInt8 *)memory + size);
-
-                newBlock->next = block->next->next;
-                newBlock->prev = block;
-                newBlock->size = sizeAfter - sizeNeeded - sizeof(rwResHeapBlockHeader);
-                newBlock->heap = block->heap;
-                newBlock->flags = (rwResHeapBlockFlags)0;
-
-                if (block->next == heap->firstFreeBlock)
-                {
-                    heap->firstFreeBlock = newBlock;
-                }
-
-                block->next = newBlock;
-                block->size = size;
-
-                if (newBlock->next)
-                {
-                    newBlock->next->prev = newBlock;
-                }
-            }
-            else
+            if (sizeNeeded + 2 * sizeof(rwResHeapBlockHeader) >= sizeAfter)
             {
                 if (block->next == heap->firstFreeBlock)
                 {
@@ -273,6 +249,39 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size)
 
                 block->size += sizeAfter;
             }
+            else
+            {
+                rwResHeapBlockHeader *newBlock;
+
+                newBlock = (rwResHeapBlockHeader *)((RwUInt8 *)memory + size);
+
+                newBlock->next = block->next->next;
+                newBlock->prev = block;
+                newBlock->size = sizeAfter - sizeNeeded - sizeof(rwResHeapBlockHeader);
+                newBlock->heap = block->heap;
+                newBlock->flags = (rwResHeapBlockFlags)0;
+
+                if (block->next == heap->firstFreeBlock)
+                {
+                    heap->firstFreeBlock = newBlock;
+                }
+
+                block->next = newBlock;
+
+                if (newBlock->next)
+                {
+                    newBlock->next->prev = newBlock;
+                }
+
+                /* Last in each branch: InstCombine merges the two stores into one at the join (the split path's has
+                 * no line row of its own). The return here places that join right after this branch in the IR, as
+                 * in the original; without it the join is the cleanup block at the end of the function, BranchFolder
+                 * moves it after the other branch and the newBlock->next test isn't if-converted (2 bytes short).
+                 * `memory = newMem;` in place of the copy path's `return newMem;` gives the same code and DWARF. */
+                block->size = size;
+            }
+
+            return memory;
         }
         else
         {
