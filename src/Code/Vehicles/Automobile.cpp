@@ -871,8 +871,11 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl)
 
     if (GetStatus() != STATUS_PLAYER)
     {
-        // FAKEMATCH: operand order chosen by the bytes only (the code still tests fScriptControl first, as the
-        // original does; the other order keeps the r5 = 0 for the returns in a block of its own)
+        // VehicleCreatedBy first, although the code tests fScriptControl first (the other order keeps the r5 = 0
+        // for the returns in a block of its own). The columns agree: the whole test is at 1229:40, the "||", and
+        // with "if(" at two tabs (line 1226's merged test is at its condition's column 5, so "if(" without a space)
+        // that puts the "||" 34 characters into the condition, "VehicleCreatedBy!=MISSION_VEHICLE " and not
+        // "fScriptControl < 0.0f "
         if (VehicleCreatedBy != MISSION_VEHICLE || fScriptControl < 0.0f)
         {
             return false;
@@ -1198,11 +1201,14 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRat
     CMatrix matrix(RwFrameGetMatrix(m_aCarNodes[index]), false);
     CVector posn = matrix.GetTranslate();
     float orien[3] = {0.0f, 0.0f, 0.0f};
-    bool bClosedAtStart = Door[DoorID].IsClosed();
+    // false, then set after the call: the DWARF gives bClosedAtStart DW_AT_const_value 0 (the true's dbg.value is
+    // lost), and the IsClosed call is the condition at line 1594's start
+    bool bClosedAtStart = false;
 
-    if (bClosedAtStart == true)
+    if (Door[DoorID].IsClosed())
     {
         RwFrameForAllObjects(m_aCarNodes[index], CVehicleModelInfo::ClearAtomicFlagCB, (void *)0x400);
+        bClosedAtStart = true;
     }
 
     Door[DoorID].Open(timeRatio);
@@ -3526,11 +3532,17 @@ void CAutomobile::ProcessControl()
             {
                 if (!m_nPhysicalFlags.bIsInWater)
                 {
-                    // FAKEMATCH: != and || (fcmp une) chosen by the bytes only (the columns fit == and && better): the
-                    // original's branch weights; with == and && the z test is if-converted
-                    if (!m_pTowingVehicle ||
-                        !(m_pTowingVehicle->m_vecMoveSpeed.x != 0.0f || m_pTowingVehicle->m_vecMoveSpeed.y != 0.0f ||
-                          m_pTowingVehicle->m_vecMoveSpeed.z != 0.0f))
+                    // A moving tractor skips the rest, with an empty then-arm: line 6016's columns have the
+                    // m_pTowingVehicle load at the condition's start (no "!"), its branch at the operator one space
+                    // after the name, the x load one "(" after the next operator, and each component's branch 8
+                    // columns after its load ("x!=0.0f ||"). Written as "!m_pTowingVehicle || (x == 0 && ...)" the
+                    // z test is if-converted (other branch weights)
+                    if (m_pTowingVehicle &&
+                        (m_pTowingVehicle->m_vecMoveSpeed.x != 0.0f || m_pTowingVehicle->m_vecMoveSpeed.y != 0.0f ||
+                         m_pTowingVehicle->m_vecMoveSpeed.z != 0.0f))
+                    {
+                    }
+                    else
                     {
                         if (m_aRatioHistory[0] < 1.0f || m_aRatioHistory[1] < 1.0f || m_aRatioHistory[2] < 1.0f ||
                             m_aRatioHistory[3] < 1.0f)
@@ -5348,11 +5360,8 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
         pColData->m_nNoOfLines = 0;
     }
 
-    // FAKEMATCH: the DWARF declares nNoOfTris first (line 8181, nOtherNoOfTris 8182), but only this order gives the
-    // original's order of the two "mov #-1" (the join block's phi order follows the allocas'); no initialisation in an
-    // else, "= nNoOfTris" or either assignment order in an else changes it
-    int32 nOtherNoOfTris = -1;
     int32 nNoOfTris = -1;
+    int32 nOtherNoOfTris = -1;
     if (m_pTowingVehicle == pEntity || m_pVehicleBeingTowed == pEntity)
     {
         nNoOfTris = pColData->m_nNoOfTriangles;
@@ -5473,10 +5482,13 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
 
     if (nNoOfWheelCollisions > 0 && pEntity->GetIsTypeBuilding() && pHandling->fSuspensionHighSpdComDamp > 0.0f)
     {
-        const float TEST_CAR_LINE_COL_MIN_CHANGE = 0.1f;
-        const float TEST_CAR_LINE_COL_SUB_CHANGE = 0.3f;
-        const float TEST_CAR_LINE_COL_MAX_CHANGE = 0.2f;
-        const float TEST_CAR_LINE_COL_DEPTH_MULT = 1.0f;
+        // static: the DWARF has these at the function's scope with no location, where LLVM 5 puts a block's static
+        // locals (an automatic one would be in its block); as locals their four allocas change mem2reg's processing
+        // order, and nNoOfTris/nOtherNoOfTris's phis then need the declarations swapped against the DWARF's lines
+        static const float TEST_CAR_LINE_COL_MIN_CHANGE = 0.1f;
+        static const float TEST_CAR_LINE_COL_SUB_CHANGE = 0.3f;
+        static const float TEST_CAR_LINE_COL_MAX_CHANGE = 0.2f;
+        static const float TEST_CAR_LINE_COL_DEPTH_MULT = 1.0f;
 
         for (int32 i = 0; i < 4; i++)
         {
@@ -5656,9 +5668,10 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
     {
         // HB_REARSTEER_TURN_FRAC's value is inferred: the original multiplies m_fSteerAngle by -0.100000024f, which is
         // -1.0f * (1.0f - 0.9f) folded in float
-        // (the DWARF types both as plain float)
-        float HB_REARSTEER_TURN_FRAC = -1.0f;
-        float HB_REARSTEER_RETURN_FRAC = 0.9f;
+        // (the DWARF types both as plain float). Static: the DWARF has both at the function's scope with no location,
+        // where LLVM 5 puts a block's static locals
+        static float HB_REARSTEER_TURN_FRAC = -1.0f;
+        static float HB_REARSTEER_RETURN_FRAC = 0.9f;
 
         // FAKEMATCH: the getters are inferred from the mechanism, not seen in the DWARF (neither leaves an inlined
         // copy, in the original or here, so the DWARF doesn't contradict them either). The original's select is
@@ -7282,9 +7295,10 @@ bool CAutomobile::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
 
         if (bWarpPosition == true)
         {
-            // FAKEMATCH: the DWARF lists vecTowHitchPos before vecTowBarPos (both line 10777), but the original's
-            // stack has the hitch below the bar, which only this order gives (checked with a non-empty
-            // PlaceOnRoadProperly; the empty stub here is inlined and shortens this function)
+            // Bar first: the original's stack has the hitch below the bar, which only this order gives (checked with a
+            // non-empty PlaceOnRoadProperly; the empty stub here is inlined and shortens this function). The DWARF's
+            // listing (hitch first, both line 10777) doesn't record the order on a shared line: either declaration
+            // order gives that same listing here
             CVector vecTowBarPos(0.0f, 0.0f, 0.0f), vecTowHitchPos(0.0f, 0.0f, 0.0f);
 
             if (pTractor->GetModelIndex() == 531 || pTractor->GetModelIndex() == 525)
