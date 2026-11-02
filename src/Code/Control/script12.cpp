@@ -1452,7 +1452,9 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         CollectParameters(8);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
         pObject = CPools::GetObjectPool().GetAt(ScriptParams[1]);
-        CentreVec = CVector(*(float *)&ScriptParams[2], *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]);
+        CentreVec.x = *(float *)&ScriptParams[2];
+        CentreVec.y = *(float *)&ScriptParams[3];
+        CentreVec.z = *(float *)&ScriptParams[4];
         TempVec.x = *(float *)&ScriptParams[5] * PI / 180.0f;
         TempVec.y = *(float *)&ScriptParams[6] * PI / 180.0f;
         TempVec.z = *(float *)&ScriptParams[7] * PI / 180.0f;
