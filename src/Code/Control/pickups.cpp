@@ -1,9 +1,12 @@
-// CPickups::CreatePickupCoorsCloseToCoors doesn't match (config/nonmatching.csv): one operand order, `vadd s6, s6,
-// s10` (x*x + y*y first) where ours adds z*z first. Reassociate ranks z*z one below x*x + y*y because
-// FindGroundZFor3DCoord directly follows cosf; IR surgery shows that one more unmovable instruction between the two
-// calls (a load or a lifetime marker) gives the original's order, but no source shape tried leaves one there. Its
-// x/y are `+=` on a copy of StartCoors (the line table puts the add and the store at the `+=`, the multiply at
-// `1.5f *`); the loop's `++` column suggests a 5-character bound, maybe a macro.
+// CPickups::CreatePickupCoorsCloseToCoors: the original adds z*z last in the Magnitude (`vadd s6, s6, s10`), which
+// takes a write to memory between `Temp.z += 0.3f` and Temp2's line: the dead `Temp2 = PickUpCoors;` (DSE deletes
+// it after Reassociate, so it leaves no code or line rows, as the original's lines 3763-3764 have none). Without it
+// EarlyCSE forwards the `+=` store into the Magnitude's Temp.z read while Temp.x/y stay loads (the copy from
+// StartCoors stores them as i32), so z*z ranks below x*x + y*y and Reassociate swaps the add; with it all three
+// stay loads and the ranks tie. Any write there gives the same code (`Temp2 = Temp;` or `= StartCoors;` too): which
+// one the original had is unconfirmed. Its x/y are `+=` on a copy of StartCoors (the line table puts the add and
+// the store at the `+=`, the multiply at `1.5f *`); the loop's `++` column suggests a 5-character bound, maybe a
+// macro.
 // CPickup::Update's shapes from the binary and the line table: the tests after line 1100 use the DWARF's
 // `ModelIndex` (the sign-extended model index kept in a register), the frenzy test is `weaponType >= 0 && ...`
 // (unsigned compare; its `&&` at column 27), the empty-ammo slot test is the slots *other* than 1/3/4/5, the
@@ -1455,6 +1458,7 @@ void CPickups::CreatePickupCoorsCloseToCoors(float InX, float InY, float InZ, fl
             Temp = StartCoors;
             Temp.z += 0.3f;
 
+            Temp2 = PickUpCoors;
             Temp2 = Temp + (PickUpCoors - Temp) *
                                (((PickUpCoors - Temp).Magnitude() + 0.4f) / (PickUpCoors - Temp).Magnitude());
 
