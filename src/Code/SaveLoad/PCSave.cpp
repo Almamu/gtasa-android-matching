@@ -143,8 +143,8 @@ bool C_PcSave::DeleteSlot(int8 SlotNumber)
 
     char FileToUse[260];
     u_native FileHandle;
-    int AmountWritten;
-    int AmountToGo;
+    int AmountWritten = 0;  // DWARF: const 0, unused
+    int AmountToGo = 300000;  // DWARF: const 300000, unused
 
     if (FrontEndMenuManager.m_UseDebugScripts)
     {

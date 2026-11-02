@@ -441,7 +441,7 @@ public:
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_nLengthOfDuck, sizeof(m_nLengthOfDuck));
-        int16 m_nShotWhizzingCounter;
+        uint16 m_nShotWhizzingCounter;
         if (UseDataFence)
             ReadDataFence();
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_nShotWhizzingCounter, sizeof(m_nShotWhizzingCounter));

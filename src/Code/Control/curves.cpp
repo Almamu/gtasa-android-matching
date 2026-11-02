@@ -65,7 +65,7 @@ float CCurves::CalcSpeedScaleFactor(const CVector &startCoors, const CVector &en
     if (DistToPoint1 > 0.0f && DistToPoint2 > 0.0f)
     {
         BendDistOneSegment = CMaths::Min(DistToPoint1, DistToPoint2);
-        BendDistOneSegment = CMaths::Min(BendDistOneSegment, 5.0f);
+        BendDistOneSegment = CMaths::Min(5.0f, BendDistOneSegment);
         StraightDist1 = DistToPoint1 - BendDistOneSegment;
         StraightDist2 = DistToPoint2 - BendDistOneSegment;
         BendDist = BendDistOneSegment * 2.0f;
@@ -106,7 +106,7 @@ void CCurves::CalcCurvePoint(const CVector &startCoors, const CVector &endCoors,
     if (DistToPoint1 > 0.0f && DistToPoint2 > 0.0f)
     {
         BendDistOneSegment = CMaths::Min(DistToPoint1, DistToPoint2);
-        BendDistOneSegment = CMaths::Min(BendDistOneSegment, 5.0f);
+        BendDistOneSegment = CMaths::Min(5.0f, BendDistOneSegment);
         StraightDist1 = DistToPoint1 - BendDistOneSegment;
         StraightDist2 = DistToPoint2 - BendDistOneSegment;
 

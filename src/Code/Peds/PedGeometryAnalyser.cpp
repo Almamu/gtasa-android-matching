@@ -130,8 +130,8 @@ int CPedGeometryAnalyser::ComputeEntityHitSide(const CVector &vPos, const CVecto
 
 void CPedGeometryAnalyser::ComputeEntityDirs(const CEntity &entity, CVector *dirs)
 {
-    const CVector vEntityForward = entity.GetForward();
-    const CVector vEntityRight = entity.GetRight();
+    const CVector &vEntityForward = entity.GetForward();
+    const CVector &vEntityRight = entity.GetRight();
     dirs[0] = vEntityForward;
     dirs[1].FromMultiply(vEntityRight, -1.0f);
     dirs[2].FromMultiply(vEntityForward, -1.0f);

@@ -1109,25 +1109,28 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain)
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
-    r = colour.red;
-    g = colour.green;
-    b = colour.blue;
+    // The DWARF gives r, g and b single values (255, 64, 255): the last quad's colour, not the filter's (which
+    // quad uses them is a guess)
+    r = 255;
+    g = 64;
+    b = 255;
     a = 255;
 
-    for (Int32 i = 1; i < 5; i++)
+    // The DWARF's i starts at 0
+    for (Int32 i = 0; i < 4; i++)
     {
         DrawQuadSetUVs(ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV1, ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV1,
                        ms_imf.fFrontBufferU2, ms_imf.fFrontBufferV2, ms_imf.fFrontBufferU1, ms_imf.fFrontBufferV2);
-        float n = i;
+        float n = i + 1;
         float m = shift;
-        DrawQuad(-m * n, -m * n, m * n * 2.0f + RsGlobal.screenWidth, m * n * 2.0f + RsGlobal.screenHeight, r, g, b, a,
-                 ms_imf.pRasterDrawBuffer);
+        DrawQuad(-m * n, -m * n, m * n * 2.0f + RsGlobal.screenWidth, m * n * 2.0f + RsGlobal.screenHeight, colour.red,
+                 colour.green, colour.blue, a, ms_imf.pRasterDrawBuffer);
     }
 
     DrawQuadSetDefaultUVs();
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDSRCCOLOR);
-    DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 255, 64, 255, 255, NULL);
+    DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, r, g, b, a, NULL);
     ImmediateModeRenderStatesReStore();
 
     SetFilterMainColour(pRasterFrontBuffer, colourMain);

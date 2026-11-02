@@ -164,7 +164,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
     Int32 nLeft, nTop, nRight, nBottom;
     Int32 LoopX, LoopY;
     UInt32 CurrentTime, Difference;
-    Bool8 ResetTaxiTimer;
+    Bool8 ResetTaxiTimer = true;  // unused
 
     pPad = CPad::GetPad(PlayerNumber);
 
@@ -1227,7 +1227,7 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
     if (CCheat::IsCheatActive(76))
         return;
 
-    static bool message_displayed = false;
+    static bool8 message_displayed = false;
     static UInt8 lastGameClockHours = CClock::ms_nGameClockHours;
     static UInt8 time_start_muscle_dec = 0;
 

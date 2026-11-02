@@ -8,7 +8,8 @@ void Interior_c::FurnishKitchen()
 {
     SetTilesStatus(m_box->m_door - 1, 0, 2, 1, 7, false);
 
-    int32 bottom = 1;
+    // the DWARF gives bottom 0 (and left 1); where the original uses bottom is unconfirmed
+    int32 bottom = 0;
     int32 top = m_box->m_depth - 2;
 
     int32 left = 1;
@@ -17,18 +18,18 @@ void Interior_c::FurnishKitchen()
     for (int32 j = left; j <= right; j++)
     {
         SetTilesStatus(j, top, 1, 1, 3, false);
-        SetTilesStatus(j, 0, 1, 1, 3, false);
+        SetTilesStatus(j, bottom, 1, 1, 3, false);
     }
 
-    for (int32 j = 0; j <= top; j++)
+    for (int32 j = bottom; j <= top; j++)
     {
         SetTilesStatus(left, j, 1, 1, 3, false);
         SetTilesStatus(right, j, 1, 1, 3, false);
     }
 
-    AddGotoPt(left, bottom, 0.0f, 0.0f);
+    AddGotoPt(left, bottom + 1, 0.0f, 0.0f);
     AddGotoPt(left, top, 0.0f, 0.0f);
-    AddGotoPt(right, bottom, 0.0f, 0.0f);
+    AddGotoPt(right, bottom + 1, 0.0f, 0.0f);
     AddGotoPt(right, top, 0.0f, 0.0f);
 
     m_style = g_furnitureMan.GetRandomId(4, 0, m_box->m_status);

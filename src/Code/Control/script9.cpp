@@ -1873,8 +1873,9 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand)
         {
             if (pVehicle->pPassengers[loop])
             {
-                const int iDelay = CGeneral::GetRandomNumberInRange(loop * 500 + 250, loop * 500 + 750);
-                pTask = new CTaskComplexLeaveAnyCar(iDelay, true, false);
+                // the DWARF has the random range as -250..250; the (loop + 1) * 500 it's added to is a guess
+                const int iDelay = CGeneral::GetRandomNumberInRange(-250, 250);
+                pTask = new CTaskComplexLeaveAnyCar((loop + 1) * 500 + iDelay, true, false);
                 const int iPedID = CPools::GetPedPool().GetIndex(pVehicle->pPassengers[loop]);
                 GivePedScriptedTask(iPedID, pTask, 1675);
             }

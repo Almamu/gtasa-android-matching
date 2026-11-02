@@ -2049,35 +2049,32 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors, CEntity *pEnt
 void CTheScripts::HighlightImportantArea(u_native AreaID, float X1, float Y1, float X2, float Y2, float CentreZ)
 {
     float MinX, MaxX, MinY, MaxY;
-    float Temp;
-    CVector Coors;
+    CVector Temp;
 
     MinX = X1;
     MaxX = X2;
-    if (MinX > MaxX)
+    if (X1 > X2)
     {
-        Temp = MinX;
-        MinX = MaxX;
-        MaxX = Temp;
+        MinX = X2;
+        MaxX = X1;
     }
 
     MinY = Y1;
     MaxY = Y2;
-    if (MinY > MaxY)
+    if (Y1 > Y2)
     {
-        Temp = MinY;
-        MinY = MaxY;
-        MaxY = Temp;
+        MinY = Y2;
+        MaxY = Y1;
     }
 
-    Coors.x = (MinX + MaxX) * 0.5f;
-    Coors.y = (MinY + MaxY) * 0.5f;
+    Temp.x = (MinX + MaxX) * 0.5f;
+    Temp.y = (MinY + MaxY) * 0.5f;
 
     if (CentreZ <= -100.0f)
-        CentreZ = CWorld::FindGroundZForCoord(Coors.x, Coors.y) + 2.0f;
-    Coors.z = CentreZ;
+        CentreZ = CWorld::FindGroundZForCoord(Temp.x, Temp.y) + 2.0f;
+    Temp.z = CentreZ;
 
-    CShadows::RenderIndicatorShadow(AreaID, 2, NULL, &Coors, MaxX - Coors.x, 0.0f, 0.0f, Coors.y - MaxY, 0);
+    CShadows::RenderIndicatorShadow(AreaID, 2, NULL, &Temp, MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY, 0);
 }
 
 void CTheScripts::HighlightImportantAngledArea(u_native AreaID, float X1, float Y1, float X2, float Y2, float X3,
@@ -2464,8 +2461,8 @@ void CTheScripts::ReadObjectNamesFromScript()
 
 void CTheScripts::UpdateObjectIndices()
 {
-    UInt16 ObjectLoop, ModelLoop;
-    Bool8 Found;
+    UInt16 ObjectLoop, ModelLoop = 0;  // ModelLoop unused
+    Bool8 Found = false;  // unused
 
     for (ObjectLoop = 1; ObjectLoop < NumberOfUsedObjects; ObjectLoop++)
     {

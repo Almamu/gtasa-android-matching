@@ -309,7 +309,8 @@ void CCarGenerator::DoInternalProcessing()
     pNewVehicle->SetStatus(STATUS_ABANDONED);
     pNewVehicle->m_nVehicleFlags.bHasBeenOwnedByPlayer = bPlayerHasAlreadyOwnedCar;
 
-    int32 iSetDriver = 0;
+    // The DWARF gives iSetDriver -1 and 4: the occupants' setting passed below, not a flag
+    int32 iSetDriver = -1;
 
     if (!bAtNight && (pNewVehicle->GetModelIndex() == 531 || pNewVehicle->GetModelIndex() == 532))
     {
@@ -333,7 +334,7 @@ void CCarGenerator::DoInternalProcessing()
                     pNewVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
                     pNewVehicle->ExtendedRemovalRange = 255;
                     bWaitUntilFarFromPlayer = true;
-                    iSetDriver = 1;
+                    iSetDriver = 4;
                 }
             }
         }
@@ -341,9 +342,9 @@ void CCarGenerator::DoInternalProcessing()
 
     CWorld::Add(pNewVehicle);
 
-    if (iSetDriver)
+    if (iSetDriver != -1)
     {
-        CCarCtrl::SetUpDriverAndPassengersForVehicle(pNewVehicle, 4, 0, false, false, 99);
+        CCarCtrl::SetUpDriverAndPassengersForVehicle(pNewVehicle, iSetDriver, 0, false, false, 99);
     }
 
     if (CarModelToUse == 588 && VisibleModel == 588 && CStreaming::HasModelLoaded(168))

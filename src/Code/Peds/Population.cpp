@@ -1109,7 +1109,7 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc, const CVector &vecPos
     case PEDTYPE_CIVMALE:
     case PEDTYPE_CIVFEMALE:
         pPed = new CCivilianPed(PedType, PedOcc);
-        if (CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT) || CCheat::IsCheatActive(CCheat::WEAPONSFORALL_CHEAT))
+        if (CCheat::IsCheatActive(CCheat::WEAPONSFORALL_CHEAT) || CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT))
         {
             // the weapon types are literals, as the original's table has them
             switch (CGeneral::GetRandomNumber() % 5)
@@ -1530,7 +1530,7 @@ int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale
                 MI != AvoidThisOccupation)
             {
                 if ((CPopCycle::PedIsAcceptableInCurrentZone(MI) || CGame::currArea) &&
-                    (bOnlyOnFoots == false || ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(0x1000)))
+                    (bOnlyOnFoots == false || ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(12)))
                 {
                     if (bMustBeMale == false || IsMale(MI))
                     {
@@ -1636,7 +1636,7 @@ int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale, CVehicle
                     {
                         if (CCheat::IsPopulationCheatActive() ||
                             (CPopCycle::PedIsAcceptableInCurrentZone(MI) == true &&
-                             ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(1 << VehicleList)))
+                             ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(VehicleList)))
                         {
                             if (bMustBeMale == true && !IsMale(MI))
                                 continue;
@@ -1841,7 +1841,7 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
     bool assumePedIsAvailable = true;
     CVector vecDriverPosition;
     int32 defaultPed = 7;
-    int door = 0;
+    int door = -1;
     CVector posn = FindPlayerCoors(-1);
 
     vecDriverPosition = pVehicle->GetPosition();
@@ -1929,7 +1929,10 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver, Int32 CarRating
 
     CPed *pPed = AddPed(NewPedType, NewPedOccupation, vecDriverPosition, false);
 
-    if (seat_num >= 0)
+    // The DWARF's door starts at -1; where the 0 the code passes for a driver is set is a guess
+    if (seat_num < 0)
+        door = 0;
+    else
         door = CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(*pVehicle, seat_num);
 
     CCarEnterExit::SetPedInCarDirect(pPed, pVehicle, door, bDriver);

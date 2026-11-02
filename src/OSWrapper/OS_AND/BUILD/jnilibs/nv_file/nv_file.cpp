@@ -16,11 +16,10 @@ void NvFInit()
 {
 }
 
-// Not matching (config/nonmatching.csv: the build takes the original's bytes), same size (524 bytes): the original
-// loads ReadApkAsZip (an i1 after GlobalOpt, with no debug location, so it sits in line 87's row) before the appPrefix
-// branch's sprintf and stores handle->type = 0 after it; ours loads it after the store. The line table puts
-// handle->type = 0 (90) and the APK test (91, its first "&&" at column 29: no parentheses around the condition) after
-// the if/else.
+// ReadApkAsZip is read before the first if: the original loads it (an i1 after GlobalOpt, no debug location) at the
+// start of the appPrefix branch, before its sprintf, which only an entry-block load sunk by InstCombine gives (moving
+// the load above the sprintf in our IR matches). Lines 59-61 of the original have no rows, so a statement there that
+// leaves no code of its own fits; `checkAPK = checkAPK && !ReadApkAsZip;` gives the same code (a free choice).
 NvFile *NvFOpen(const char *appPrefix, const char *path, bool userOnly, bool checkAPK)
 {
     NvFileHandle *handle = (NvFileHandle *)malloc(sizeof(NvFileHandle));
@@ -28,6 +27,8 @@ NvFile *NvFOpen(const char *appPrefix, const char *path, bool userOnly, bool che
     static char baseRoot[128];
     static bool ReadApkAsZip = false;
     char buf[512];
+    if (ReadApkAsZip)
+        checkAPK = false;
     if (!appPrefix)
     {
         if (path[0] == '/')
@@ -65,7 +66,7 @@ NvFile *NvFOpen(const char *appPrefix, const char *path, bool userOnly, bool che
     else
         sprintf(buf, "%s/%s%s", StorageRootBuffer, appPrefix, path);
     handle->type = 0;
-    handle->handle = (appPrefix && !ReadApkAsZip && checkAPK && !userOnly) ? (FILE *)NvAPKOpen(path) : NULL;
+    handle->handle = (appPrefix && checkAPK && !userOnly) ? (FILE *)NvAPKOpen(path) : NULL;
     if (!handle->handle)
     {
         FILE *fp = fopen(buf, "rb");

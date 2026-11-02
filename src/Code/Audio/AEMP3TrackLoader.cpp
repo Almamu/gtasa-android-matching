@@ -85,7 +85,7 @@ bool CAEMP3TrackLoader::LoadTrackLookupTable()
 
     m_pTrackLookupTable = (tTrackLookup *)CMemoryMgr::Malloc(dwSize);
 
-    int read = OS_FileRead(file, m_pTrackLookupTable, dwSize);
+    DWORD read = OS_FileRead(file, m_pTrackLookupTable, dwSize);
 
     OS_FileClose(file);
 

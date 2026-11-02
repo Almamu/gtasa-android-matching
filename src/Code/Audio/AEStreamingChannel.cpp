@@ -147,13 +147,14 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream, Int8 SoundFl
 
     m_isSmallStream = stream->GetDataSize() < 0x12000;
 
-    unsigned long dwBytes = FillBuffer(writeBuf, 0x24000);
-    if (dwBytes != 0x24000)
-        memset((char *)writeBuf + dwBytes, 0, 0x24000 - dwBytes);
+    // the DWARF declares writeBufSize (0x24000) and read on one line; which sizes below use writeBufSize is a guess
+    unsigned int writeBufSize = 0x24000, read = FillBuffer(writeBuf, writeBufSize);
+    if (read != writeBufSize)
+        memset((char *)writeBuf + read, 0, writeBufSize - read);
 
     m_bNeedToFinish = false;
 
-    OALBuffer *pBuffer = new OALBuffer(writeBuf, 0x24000, m_pCurrentStream->GetSampleRate(), 1);
+    OALBuffer *pBuffer = new OALBuffer(writeBuf, writeBufSize, m_pCurrentStream->GetSampleRate(), 1);
     oalSource->QueueBuffer(pBuffer);
     pBuffer->Release();
 
@@ -253,7 +254,7 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf, unsigned long dwSize)
                     read -= 2;
                 }
 
-                unsigned long toRead = dwSize - read;
+                unsigned int toRead = dwSize - read;
                 if (toRead >= 0x480)
                 {
                     toRead = toRead / 0x480 * 0x480;

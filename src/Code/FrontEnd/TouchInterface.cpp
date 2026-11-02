@@ -739,9 +739,10 @@ void CTouchInterface::CreateAll()
     m_pWidgets[WIDGET_RHYTHM_RIGHT] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_RIGHT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_RIGHT], 1,
                           4, HID_MAPPING_RHYTHM_RIGHT);
+    HIDMapping rhythmExitEnum = HID_MAPPING_MISSION_START_AND_CANCEL;  // the DWARF's const 22 (line 822)
     m_pWidgets[WIDGET_RHYTHM_EXIT] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_RHYTHM_EXIT], m_WidgetPosition[WIDGET_POSITION_RHYTHM_EXIT], 1,
-                          0x2c04, HID_MAPPING_MISSION_START_AND_CANCEL);
+                          0x2c04, rhythmExitEnum);
     m_pWidgets[WIDGET_PLAYER_SCORE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
                                                            m_WidgetPosition[WIDGET_POSITION_PLAYER_SCORE]);
     m_pWidgets[WIDGET_OPPOSITION_SCORE] = new CWidgetInfoFrame(m_pszWidgetTextures[WIDGET_SCHOOL_FRAME_ONE],
@@ -779,27 +780,29 @@ void CTouchInterface::CreateAll()
     m_pWidgets[WIDGET_WOF_SIXTH_BET] =
         new CWidgetButton(m_pszWidgetTextures[WIDGET_WOF_SIXTH_BET], m_WidgetPosition[WIDGET_POSITION_WOF_SIXTH_BET], 0,
                           4, HID_MAPPING_UNKNOWN);
+    // the DWARF's const 7188 (line 854); which poker widgets use it is a guess (those with these flags)
+    unsigned int nVideoPokerFlags = 0x1c14;
     m_pWidgets[WIDGET_VIDEO_POKER_ADD_COIN] = new CWidgetButtonAnimated(
-        "ArrowRight", "ArrowRightPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_ADD_COIN], 0, 0x1c14, "",
-        HID_MAPPING_ACCEPT);
+        "ArrowRight", "ArrowRightPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_ADD_COIN], 0, nVideoPokerFlags,
+        "", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_REMOVE_COIN] = new CWidgetButtonAnimated(
-        "ArrowLeft", "ArrowLeftPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_REMOVE_COIN], 0, 0x1c14, "",
-        HID_MAPPING_ACCEPT);
+        "ArrowLeft", "ArrowLeftPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_REMOVE_COIN], 0, nVideoPokerFlags,
+        "", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD] = new CWidgetButtonAnimated(
-        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD], 0, 0x1c14,
-        "VP19", HID_MAPPING_ACCEPT);
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD], 0,
+        nVideoPokerFlags, "VP19", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD] = new CWidgetButtonAnimated(
-        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_SECOND_CARD], 0, 0x1c14,
-        "VP19", HID_MAPPING_ACCEPT);
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_SECOND_CARD], 0,
+        nVideoPokerFlags, "VP19", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_THIRD_CARD] = new CWidgetButtonAnimated(
-        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_THIRD_CARD], 0, 0x1c14,
-        "VP19", HID_MAPPING_ACCEPT);
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_THIRD_CARD], 0,
+        nVideoPokerFlags, "VP19", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FOURTH_CARD] = new CWidgetButtonAnimated(
-        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FOURTH_CARD], 0, 0x1c14,
-        "VP19", HID_MAPPING_ACCEPT);
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FOURTH_CARD], 0,
+        nVideoPokerFlags, "VP19", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIFTH_CARD] = new CWidgetButtonAnimated(
-        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD], 0, 0x1c14,
-        "VP19", HID_MAPPING_ACCEPT);
+        "HoldButton", "HoldButtonPressed", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIFTH_CARD], 0,
+        nVideoPokerFlags, "VP19", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD_REGION] = new CWidgetRegion(
         "", m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_HOLD_FIRST_CARD_REGION], 0x1014, HID_MAPPING_UNKNOWN);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_SECOND_CARD_REGION] = new CWidgetRegion(
@@ -815,7 +818,7 @@ void CTouchInterface::CreateAll()
                                                                     0, 0x3c14, "EXIT", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_DEAL] = new CWidgetButtonAnimated("PokerButton", "PokerButtonPressed",
                                                                     m_WidgetPosition[WIDGET_POSITION_VIDEO_POKER_DEAL],
-                                                                    0, 0x1c14, "VP21", HID_MAPPING_ACCEPT);
+                                                                    0, nVideoPokerFlags, "VP21", HID_MAPPING_ACCEPT);
     m_pWidgets[WIDGET_VIDEO_POKER_ADD_COIN]->SetFadeRate(9999.9f);
     m_pWidgets[WIDGET_VIDEO_POKER_REMOVE_COIN]->SetFadeRate(9999.9f);
     m_pWidgets[WIDGET_VIDEO_POKER_HOLD_FIRST_CARD]->SetFadeRate(9999.9f);

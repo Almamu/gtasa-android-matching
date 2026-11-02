@@ -1051,14 +1051,14 @@ bool CTrain::FindMaximumSpeedToStopAtStations(float *pMaxSpeed)
 
 Int32 CTrain::FindNumCarriagesPulled()
 {
+    Int32 Number = 0;
     CTrain *pTrain = this;
-    Int32 Number = -1;
 
-    do
+    while (pTrain->pLinkedToBackward)
     {
         Number++;
         pTrain = pTrain->pLinkedToBackward;
-    } while (pTrain);
+    }
     return Number;
 }
 
