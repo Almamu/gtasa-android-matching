@@ -62,7 +62,7 @@ void CPlaceName::Process()
     }
 
     CZone *CurrNavZone = CTheZones::FindSmallestZoneForPosition(&PlayerPos, false);
-    bool bNewZone;
+    Bool8 bNewZone;
 
     if (!CurrNavZone)
         Init();
@@ -111,9 +111,9 @@ void CCurrentVehicle::Init()
 
 void CCurrentVehicle::Process()
 {
-    CPed *pLocalPlayer = CWorld::Players[CWorld::PlayerInFocus].pPed;
-    if (pLocalPlayer->m_nPedFlags.bInVehicle)
-        pCurrentVehicle = pLocalPlayer->m_pMyVehicle;
+    CPlayerInfo *pLocalPlayer = &CWorld::Players[CWorld::PlayerInFocus];
+    if (pLocalPlayer->pPed->m_nPedFlags.bInVehicle)
+        pCurrentVehicle = pLocalPlayer->pPed->m_pMyVehicle;
     else
         pCurrentVehicle = NULL;
     Display();

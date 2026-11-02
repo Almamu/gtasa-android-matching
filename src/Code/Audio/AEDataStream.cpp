@@ -55,7 +55,7 @@ long CAEDataStream::GetCurrentPosition()
 
 int CAEDataStream::Seek(long pos, int whence)
 {
-    long p = pos;
+    int p = pos;
 
     switch (whence)
     {

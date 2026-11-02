@@ -85,7 +85,7 @@ int32 CShopping::GetItemIndex(uint32 key)
 
 uint32 CShopping::GetKey(const char *pTag, int32 section)
 {
-    int32 key;
+    uint32 key;
 
     switch (section)
     {
@@ -101,7 +101,7 @@ uint32 CShopping::GetKey(const char *pTag, int32 section)
         break;
     default:
         key = -1;
-        CModelInfo::GetModelInfo(pTag, &key);
+        CModelInfo::GetModelInfo(pTag, (int32 *)&key);
         break;
     }
 
@@ -397,7 +397,7 @@ void CShopping::RemoveLoadedPrices()
 
 void CShopping::AddPriceModifier(const char *pName, const char *pSection, int32 price)
 {
-    uint32 key = GetKey(pName, GetPriceSectionFromName(pSection));
+    int32 key = GetKey(pName, GetPriceSectionFromName(pSection));
 
     AddPriceModifier(key, price);
 }
@@ -429,7 +429,7 @@ void CShopping::AddPriceModifier(uint32 key, int32 price)
 
 void CShopping::RemovePriceModifier(const char *pName, const char *pSection)
 {
-    uint32 key = GetKey(pName, GetPriceSectionFromName(pSection));
+    int32 key = GetKey(pName, GetPriceSectionFromName(pSection));
 
     RemovePriceModifier(key);
 }

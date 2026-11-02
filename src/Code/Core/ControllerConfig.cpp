@@ -700,10 +700,11 @@ void CControllerConfigManager::InitialiseControllerActionNameArray()
         "widget_sprint",
     };
 
-    for (int ndx = 0; ndx < 123; ndx++)
+    // The DWARF's ndx starts at widget_camera (59)
+    for (int ndx = widget_camera; ndx < NUM_OF_CONTROLLER_ACTIONS; ndx++)
     {
-        AsciiToGxtChar(pszNames[ndx], TempGxtString);
-        CMessages::GxtStringCopy(m_arrControllerActionName[widget_camera + ndx], TempGxtString, 40);
+        AsciiToGxtChar(pszNames[ndx - widget_camera], TempGxtString);
+        CMessages::GxtStringCopy(m_arrControllerActionName[ndx], TempGxtString, 40);
     }
 }
 

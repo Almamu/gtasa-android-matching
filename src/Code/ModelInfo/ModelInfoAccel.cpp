@@ -25,17 +25,19 @@ void CModelInfoAccelerator::Init()
 
 bool CModelInfoAccelerator::GetModelInfoIdFile()
 {
-    u_native fid = CFileMgr::OpenFile(m_FileName, "rb");
+    u_native fd = CFileMgr::OpenFile(m_FileName, "rb");
 
-    m_bFileFound = (fid != 0);
+    m_bFileFound = (fd != 0);
 
     AllocModelInfoIds();
 
-    if (fid)
+    if (fd)
     {
-        CFileMgr::ReadEndian(fid, m_pArrayModelInfoIds, 20550);
+        // the DWARF has sizeRead (41100) and an unused readSize; the count passed is 20550
+        int32 sizeRead = 20550 * sizeof(uint16);
+        int32 readSize = CFileMgr::ReadEndian(fd, m_pArrayModelInfoIds, sizeRead / sizeof(uint16));
 
-        CFileMgr::CloseFile(fid);
+        CFileMgr::CloseFile(fd);
     }
 
     return m_bFileFound;
@@ -45,13 +47,15 @@ void CModelInfoAccelerator::EndOfLoadPhase()
 {
     if (!m_bFileFound)
     {
-        u_native fid = CFileMgr::OpenFileForWriting(m_FileName);
+        u_native fd = CFileMgr::OpenFileForWriting(m_FileName);
 
-        if (fid)
+        if (fd)
         {
-            CFileMgr::Write(fid, (char *)m_pArrayModelInfoIds, 20550 * sizeof(uint16));
+            // the DWARF has sizeWrite (41100) and an unused writeSize
+            int32 sizeWrite = 20550 * sizeof(uint16);
+            int32 writeSize = CFileMgr::Write(fd, (char *)m_pArrayModelInfoIds, sizeWrite);
 
-            CFileMgr::CloseFile(fid);
+            CFileMgr::CloseFile(fd);
         }
     }
 

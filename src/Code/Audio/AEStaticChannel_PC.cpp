@@ -132,7 +132,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
 Bool8 CAEStaticChannel::SetAudioBuffer(OALBuffer *buffer, UInt16 SoundID, Int16 BankSlotID, Int16 loopStartOffset,
                                        UInt16 SampleRate)
 {
-    UInt32 offset, minSize;
+    UInt32 offset = 0, minSize;  // offset unused
 
     if (SampleRate == 0)
         return false;

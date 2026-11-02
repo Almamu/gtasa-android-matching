@@ -273,12 +273,9 @@ void CPlayerPed::ProcessControl()
     CWeapon::StaticUpdate();
 
     if (GetPlayerData()->m_nCarDangerCounter)
-    {
         GetPlayerData()->m_nCarDangerCounter--;
-        if (GetPlayerData()->m_nCarDangerCounter == 0)
-            GetPlayerData()->m_pDangerCar = NULL;
-    }
-    else
+
+    if (GetPlayerData()->m_nCarDangerCounter == 0)
         GetPlayerData()->m_pDangerCar = NULL;
 
     if (bDebugPlayerInvincible && FindPlayerVehicle(-1, false))
@@ -442,12 +439,12 @@ void CPlayerPed::ProcessControl()
     default:
         HandleSprintEnergy(false, 1.0f);
         break;
+    case PEDMOVE_RUN:
+        HandleSprintEnergy(false, 0.3f);
+        break;
     case PEDMOVE_NONE:
         if (m_nPedFlags.bInVehicle && m_pMyVehicle && m_pMyVehicle->GetVehicleType() != VEHICLE_TYPE_BMX)
             HandleSprintEnergy(false, 1.0f);
-        break;
-    case PEDMOVE_RUN:
-        HandleSprintEnergy(false, 0.3f);
         break;
     case PEDMOVE_SPRINT:
         break;
@@ -1269,7 +1266,7 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill());
     GetWeapon()->m_nAmmoInClip = MIN(GetWeapon()->m_nAmmoTotal, (int32)pWeaponInfo->m_nAmmo);
 
-    if (!(pWeaponInfo->m_nFlags & WEAPONINFO_CANAIM))
+    if (!pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM))
         ClearWeaponTarget();
 
     if (!(pWeaponInfo->m_nFlags & WEAPONINFO_ONLYFREEAIM))
@@ -1277,7 +1274,10 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
 
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_WEAPON_ATTACK);
     if (pAnim)
-        pAnim->SetFlag(ASSOC_FADEOUTWHENDONE | ASSOC_RUNNING);
+    {
+        pAnim->SetFlag(ASSOC_RUNNING);
+        pAnim->SetFlag(ASSOC_FADEOUTWHENDONE);
+    }
 
     TheCamera.ClearPlayerWeaponMode();
 }

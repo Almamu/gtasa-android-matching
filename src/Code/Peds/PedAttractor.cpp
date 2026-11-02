@@ -523,8 +523,8 @@ void CPedAttractor::AbortPedTasks()
 
 void *CPedAttractor::operator new(size_t nSize)
 {
-    CPedAttractor *n = CPools::GetPedAttractorPool().New();
-    return n;
+    int n;
+    return CPools::GetPedAttractorPool().New();
 }
 
 void CPedAttractor::operator delete(void *pVoid)

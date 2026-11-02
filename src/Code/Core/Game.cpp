@@ -936,8 +936,8 @@ bool TidyUpModelInfo2(CEntity *pEntity, bool bQuit)
 void CGame::DrasticTidyUpMemory(bool bWait)
 {
     static bool bInside = false;
-    bool bRemoveCollision;
-    bool bRemoveBigBuildings;
+    bool bRemoveCollision = false;  // unused
+    bool bRemoveBigBuildings = false;  // unused
 
     if (bInside)
         return;
@@ -993,7 +993,7 @@ void CGame::ProcessTidyUpMemory()
     CAnimBlendHierarchy *pAnim;
     RwTexDictionary *pTxd;
     int32 i, j;
-    bool hasMoved;
+    bool hasMoved = false;  // unused
 
     gNumMemMoved = 0;
 

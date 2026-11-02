@@ -309,7 +309,7 @@ RwBool RwFrameDestroyHierarchy(RwFrame *frame)
 
 RwFrame *RwFrameUpdateObjects(RwFrame *frame)
 {
-    RwUInt8 oldFlags;
+    RwUInt32 oldFlags;
 
     oldFlags = rwObjectGetPrivateFlags(RwFrameGetRootMacro(frame));
     if (!(oldFlags & (rwFRAMEPRIVATEHIERARCHYSYNCLTM | rwFRAMEPRIVATEHIERARCHYSYNCOBJ)))
@@ -496,11 +496,11 @@ RwFrame *RwFrameForAllObjects(RwFrame *frame, RwObjectCallBack callBack, void *d
 
     while (current != end)
     {
-        RwObjectHasFrame *object = rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
+        RwObject *object = (RwObject *)rwLLLinkGetData(current, RwObjectHasFrame, lFrame);
 
         next = rwLLLinkGetNext(current);
 
-        if (!callBack((RwObject *)object, data))
+        if (!callBack(object, data))
         {
             break;
         }

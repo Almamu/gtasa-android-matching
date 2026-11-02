@@ -1001,7 +1001,8 @@ void CEntryExit::GenerateAmbientPeds(const CVector &spawn)
             !strcasecmp("POLICE4", cTitle))
             CPopulation::bInPoliceStation = true;
 
-        Int32 PedsToSpawn;
+        // The DWARF gives PedsToSpawn a first value of 5, which both branches below overwrite
+        Int32 PedsToSpawn = 5;
 
         if (pLink)
             PedsToSpawn = pLink->NumRandomPedsToCreate;

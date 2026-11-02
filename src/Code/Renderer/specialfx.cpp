@@ -130,7 +130,7 @@ void C3dMarkers::User3dMarkerDeleteAll()
 
 void C3dMarkers::User3dMarkersDraw()
 {
-    float fSize;
+    float fSize = 0.8f;  // DWARF: 0.8f, unused
 
     bool bRenderStatesWereChanged = false;
 
@@ -2165,7 +2165,7 @@ CCheckpoint *CCheckpoints::PlaceMarker(uint32 nIdentifier, uint16 nType, CVector
                                        float fSize, uint8 r, uint8 g, uint8 b, uint8 a, uint16 nPeriod,
                                        float fPulseFrac, int16 nRotRate)
 {
-    const CVector &vecTempPlayerPos = FindPlayerCentreOfWorld(0);
+    const CVector vecTempPlayerPos = FindPlayerCentreOfWorld(0);
     CCheckpoint *pCP = NULL;
     float dist;
     int32 i;

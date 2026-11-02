@@ -1125,38 +1125,38 @@ void CAEPedAudioEntity::HandlePedJacked(tAudioEvent AudioEvent)
     switch (AudioEvent)
     {
     case 69:
-        AttackingSoundID = CAEAudioUtility::GetRandomNumberInRange(40, 43);
-        AttackedSoundID = 58;
+        AttackedSoundID = CAEAudioUtility::GetRandomNumberInRange(40, 43);
+        AttackingSoundID = 58;
         HitTimeMs += 500;
         LandTimeMs += 2133;
         break;
     case 70:
-        AttackingSoundID = CAEAudioUtility::GetRandomNumberInRange(36, 39);
-        AttackedSoundID = 50;
+        AttackedSoundID = CAEAudioUtility::GetRandomNumberInRange(36, 39);
+        AttackingSoundID = 50;
         HitTimeMs += 933;
         LandTimeMs += 2633;
         break;
     case 71:
-        AttackingSoundID = CAEAudioUtility::GetRandomNumberInRange(40, 43);
+        AttackedSoundID = CAEAudioUtility::GetRandomNumberInRange(40, 43);
         HitTimeMs += 900;
         LandTimeMs += 2800;
         break;
     case 72:
-        AttackingSoundID = CAEAudioUtility::GetRandomNumberInRange(40, 43);
-        AttackedSoundID = 58;
+        AttackedSoundID = CAEAudioUtility::GetRandomNumberInRange(40, 43);
+        AttackingSoundID = 58;
         HitTimeMs += 33;
         LandTimeMs += 366;
         break;
     case 73:
-        AttackingSoundID = CAEAudioUtility::GetRandomNumberInRange(36, 39);
+        AttackedSoundID = CAEAudioUtility::GetRandomNumberInRange(36, 39);
         HitTimeMs += 266;
         LandTimeMs += 833;
         break;
     }
 
-    if (AttackedSoundID >= 0)
+    if (AttackingSoundID >= 0)
     {
-        ScratchSound.Initialise(5, AttackedSoundID, this, m_pParentPed->GetPosition(), fEventVolume, 2.0f, 0.0f, 1.0f,
+        ScratchSound.Initialise(5, AttackingSoundID, this, m_pParentPed->GetPosition(), fEventVolume, 2.0f, 0.0f, 1.0f,
                                 0, 132, 0.0f, 0);
         ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
         ScratchSound.SetAudioEvent(AudioEvent);
@@ -1164,9 +1164,9 @@ void CAEPedAudioEntity::HandlePedJacked(tAudioEvent AudioEvent)
         AESoundManager.RequestNewSound(&ScratchSound);
     }
 
-    if (AttackingSoundID >= 0)
+    if (AttackedSoundID >= 0)
     {
-        ScratchSound.Initialise(5, AttackingSoundID, this, m_pParentPed->GetPosition(), fEventVolume, 2.0f, 0.0f, 1.0f,
+        ScratchSound.Initialise(5, AttackedSoundID, this, m_pParentPed->GetPosition(), fEventVolume, 2.0f, 0.0f, 1.0f,
                                 0, 132, 0.0f, 0);
         ScratchSound.RegisterWithPhysicalEntity(m_pParentPed);
         ScratchSound.SetAudioEvent(AudioEvent);

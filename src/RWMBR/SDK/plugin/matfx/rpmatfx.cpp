@@ -56,7 +56,7 @@ static RwInt32 MatFXWorldSectorDataOffset = 0;
 static MatFXEffectUnion *MatFXGetData(RpMaterial *material, RpMatFXMaterialFlags flags)
 {
     rpMatFXMaterialData *materialData;
-    RwUInt32 pass;
+    RwUInt8 pass;
 
     materialData = *MATFXMATERIALGETDATA(material);
 
@@ -72,7 +72,7 @@ static MatFXEffectUnion *MatFXGetData(RpMaterial *material, RpMatFXMaterialFlags
 static const MatFXEffectUnion *MatFXGetConstData(const RpMaterial *material, RpMatFXMaterialFlags flags)
 {
     const rpMatFXMaterialData *materialData;
-    RwUInt32 pass;
+    RwUInt8 pass;
 
     materialData = *MATFXMATERIALGETCONSTDATA(material);
 

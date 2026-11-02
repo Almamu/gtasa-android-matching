@@ -387,8 +387,8 @@ void CEscalator::Update()
 
     if (bActive)
     {
-        float StepShiftSpeed;
-        float StepShiftChange = CTimer::GetTimeStep() * 0.04f;
+        float StepShiftSpeed = 0.04f;
+        float StepShiftChange = CTimer::GetTimeStep() * StepShiftSpeed;
 
         if (bGoingDown)
         {

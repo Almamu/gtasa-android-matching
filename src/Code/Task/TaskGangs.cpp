@@ -636,13 +636,13 @@ CTask *CTaskComplexGangFollower::CreateNextSubTask(CPed *pPed)
 
     if (m_followLeader)
     {
-        CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset> *pSubTask =
-            new CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset>(m_pLeader, 50000, 1000, 0.5f, 5.0f, 2.0f,
-                                                                         false, false);
+        CTask *pSubTask = new CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset>(m_pLeader, 50000, 1000, 0.5f,
+                                                                                       5.0f, 2.0f, false, false);
         CEntitySeekPosCalculatorXYOffset seekPosCalculator(m_offsetPos);
-        pSubTask->SetEntitySeekPosCalculator(seekPosCalculator);
-        pSubTask->SetTrackingEntity(true);
-        pSubTask->SetMaximumMoveState(PEDMOVE_SPRINT);
+        ((CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset> *)pSubTask)
+            ->SetEntitySeekPosCalculator(seekPosCalculator);
+        ((CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset> *)pSubTask)->SetTrackingEntity(true);
+        ((CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset> *)pSubTask)->SetMaximumMoveState(PEDMOVE_SPRINT);
         return pSubTask;
     }
     return new CTaskSimpleStandStill(500, false, false, 8.0f);

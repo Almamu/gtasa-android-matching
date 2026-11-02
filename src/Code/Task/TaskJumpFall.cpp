@@ -3331,7 +3331,7 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
             {
                 fXRot = fHeadingRotate + RADTODEG(m_fThrustAngle);
                 fYRot = m_fThrustStrafe * 45.0f;
-                fXRot = CMaths::Max(CMaths::Min(fXRot, 90.0f), -90.0f);
+                fXRot = CMaths::Max(-90.0f, CMaths::Min(90.0f, fXRot));
                 fYRot = CMaths::Max(fYRot, 0.0f);
             }
             RwMatrixRotate(pNozzleMatrix, &CPedIK::XaxisIK, fXRot, rwCOMBINEREPLACE);
@@ -3355,7 +3355,7 @@ void CTaskSimpleJetPack::RenderJetPack(CPed *pPed)
             {
                 fXRot = RADTODEG(m_fThrustAngle) - fHeadingRotate;
                 fYRot = m_fThrustStrafe * 45.0f;
-                fXRot = CMaths::Max(CMaths::Min(fXRot, 90.0f), -90.0f);
+                fXRot = CMaths::Max(-90.0f, CMaths::Min(90.0f, fXRot));
                 fYRot = CMaths::Min(fYRot, 0.0f);
             }
             RwMatrixRotate(pNozzleMatrix, &CPedIK::XaxisIK, fXRot, rwCOMBINEREPLACE);
