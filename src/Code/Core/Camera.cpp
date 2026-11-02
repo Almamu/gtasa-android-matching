@@ -3168,7 +3168,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     if (pVehicle->pDriver && pVehicle->pDriver->GetPedType() == PEDTYPE_PLAYER2)
         pPad = CPad::GetPad(1);
 
-    int32 nType;
+    int32 nType = 0;
 
     TheCamera.ApplyVehicleCameraTweaks(pVehicle);
 
@@ -3190,8 +3190,6 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     }
     else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BOAT)
         nType = 4;
-    else
-        nType = 0;
 
     float fCamDistance = TheCamera.m_fCarZoomSmoothed + CARCAM_SET[nType].fBaseCamDist;
 
@@ -3352,9 +3350,11 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     if (fTargetBeta < -PI)
         fTargetBeta += TWOPI;
 
-    float fHeadingBeta = fTargetBeta;
+    float fHeadingBeta = 0.0f;
     if (pVehicle->GetMoveSpeed().Magnitude2D() > 0.02f)
         fHeadingBeta = CMaths::ATan2(-pVehicle->GetMoveSpeed().x, pVehicle->GetMoveSpeed().y) - HALFPI;
+    else
+        fHeadingBeta = fTargetBeta;
 
     if (fHeadingBeta > fTargetBeta + PI)
         fHeadingBeta -= TWOPI;
