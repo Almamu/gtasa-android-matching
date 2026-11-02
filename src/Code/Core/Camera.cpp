@@ -1,17 +1,20 @@
 // Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; it
 // keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
-// - CamControl (13356 bytes, idiff 0.890, 0.965 by mnemonic; its locals' scopes, initial values, stack
-//   frame and every location list follow the DWARF, except five folded function-scope statics at the original's
-//   lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist, whose values aren't recoverable; it makes
-//   the same calls and reads the same globals; what's left is block layout and an r9/r10 swap: the train path's
-//   `ReqMode = MODE_BEHINDCAR` (9101) and the "neither ped nor vehicle" path jump straight to the cooperative-cam test
-//   here, where the original sends them (and its ped weapon-mode paths, with PretendPlayerInAGarage materialised as
-//   `mov r10, #0`) through one block at 10112:3 (the `}` of `if (!m_bIdleOn)`) that normalises PretendPlayerInAGarage
-//   (`cmp r10, #0; movne r10, #1`): there the i8 phi of the flag survives at the vehicle/ped chain's end until GVN,
-//   here InstCombine's SliceUpIllegalIntegerPHI puts the `icmp ne` in the ped block's last block (7984's `}`) and
-//   the chain's end block folds away; no source shape for it found yet. The rest follows from that placement: the
-//   ped weapon-mode block (9999 on) and the ped garage code (9740-9790) are laid out elsewhere, and PretendPlayerInAGarage
-//   and NeedToDoAJumpCutForGameCam are in r9 here, r10 there).
+// - CamControl (13356 bytes, idiff 0.894, 0.965 by mnemonic; its locals' scopes, initial values, stack frame and
+//   location lists (but DoorWeAreUnder's) follow the DWARF, except five folded function-scope statics at the original's
+//   lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist, whose values aren't recoverable). Two
+//   changes the DWARF supports are left out because the function must keep the original's size for the build (graft.py)
+//   and they don't yet add up to it (marked NOT APPLIED below): `if (m_bIdleOn == false)` (13372 bytes, 0.909) and the
+//   vehicle garage's `vecTestExitDirn = pTargetEntity->GetPosition() - PlayerPosition` (with it 13360 bytes, 0.911).
+//   The first is the block at 10112:3 (the `}` of the idle `if`) that normalises PretendPlayerInAGarage (`cmp r10, #0;
+//   movne r10, #1`) and that the train path, the no-ped-no-vehicle path and the ped weapon-mode paths go through:
+//   InstCombine's DFS worklist pops the last successor first, so with `== false` it visits the code after the idle `if`
+//   (PretendPlayerInAGarage's last use) before the vehicle and ped blocks; that use's trunc becomes an `icmp ne i8`,
+//   folds into the phi (FoldOpIntoPhi puts it in the 10112 block) and the i8 phi is never sliced
+//   (SliceUpIllegalIntegerPHI, which `!m_bIdleOn` lets run). What's left is block layout and registers in the vehicle
+//   garage (9286-9387) and ped garage (9740-9881) code, where the original keeps both inlined `operator-` of `DoorFront
+//   = ... - CenterOfGarage` and lays the ped `else if (pZoneLikeAGarage)` chain (9769-9782) out differently; the
+//   SetCameraDirectlyBehindForFollowPed_CamOnAString copy at 10887 differs too.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -737,7 +740,10 @@ bool bIsLampPost(int32 idx)
 void WellBufferMe(float TheTarget, float *TheValueToChange, float *ValueSpeedSoFar, float TopSpeed, float SpeedStep,
                   bool IsAnAngle)
 {
-    float DeltaChange = TheTarget - *TheValueToChange;
+    float DeltaChange = 0.0f;
+    float ReqSpeed;
+
+    DeltaChange = TheTarget - *TheValueToChange;
 
     if (IsAnAngle)
     {
@@ -747,7 +753,7 @@ void WellBufferMe(float TheTarget, float *TheValueToChange, float *ValueSpeedSoF
             DeltaChange += TWOPI;
     }
 
-    float ReqSpeed = DeltaChange * TopSpeed;
+    ReqSpeed = DeltaChange * TopSpeed;
 
     if (ReqSpeed - *ValueSpeedSoFar > 0.0f)
         *ValueSpeedSoFar += SpeedStep * CMaths::Abs(ReqSpeed - *ValueSpeedSoFar) * CTimer::GetTimeStep();
@@ -7115,6 +7121,9 @@ void CCamera::CamControl()
 
     if (!(CTimer::m_UserPause || CTimer::m_CodePause))
     {
+        // NOT APPLIED (size, see the top): `m_bIdleOn == false`; the original's load, compare and branch are all at
+        // the condition's first column (9051:7), as `m_bIdleOn == false` gives and `!m_bIdleOn` doesn't (load one
+        // column later)
         if (!m_bIdleOn)
         {
             float CarTargetCloseHeightOffset = 0.0f;
@@ -7277,6 +7286,9 @@ void CCamera::CamControl()
                                         if ((PlayerPosition - CenterOfDoorOne).Magnitude2D() > 15.0f)
                                         {
                                             bool bFoundExitDirn = true;
+                                            // NOT APPLIED (size, see the top): the original stores (0, 0, 0):
+                                            // `pTargetEntity->GetPosition() - PlayerPosition` (its operator-'s
+                                            // v1 is the GetPosition() reference, r3); CenterOfGarage is unset here
                                             CVector vecTestExitDirn = PlayerPosition - CenterOfGarage;
                                             vecTestExitDirn.z = 0.0f;
                                             vecTestExitDirn.Normalise();
@@ -7374,7 +7386,7 @@ void CCamera::CamControl()
                                     }
                                     static float gLenFromDoor = 10.0f;
                                     static float gHeightFromDoor = 2.0f;
-                                    posForCamera = posForCamera - doorDir * gLenFromDoor;
+                                    posForCamera += doorDir * -gLenFromDoor;
                                     posForCamera.z += gHeightFromDoor;
                                     SetCamPositionForFixedMode(posForCamera, CVector(0.0f, 0.0f, 0.0f));
                                     m_bGarageFixedCamPositionSet = true;
@@ -7817,7 +7829,7 @@ void CCamera::CamControl()
                             }
                             static float gLenFromDoor = 10.0f;
                             static float gHeightFromDoor = 2.0f;
-                            posForCamera = posForCamera - doorDir * gLenFromDoor;
+                            posForCamera += doorDir * -gLenFromDoor;
                             posForCamera.z += gHeightFromDoor;
                             SetCamPositionForFixedMode(posForCamera, CVector(0.0f, 0.0f, 0.0f));
                             m_bGarageFixedCamPositionSet = true;
@@ -7916,12 +7928,9 @@ void CCamera::CamControl()
                         float PlayerToCrimAngle = 0.0f;
                         float PlayerToCamAngle = 0.0f;
                         bool TargetDyingOrDead;
-                        CVector PlayerPos;
-                        CVector PlayerToCrimVector;
-                        CVector PlayerToCamVector;
-                        PlayerPos = pTargetEntity->GetPosition();
-                        PlayerToCamVector = Cams[ActiveCam].Source - PlayerPos;
-                        PlayerToCrimVector = m_cvecAimingTargetCoors - PlayerPos;
+                        CVector PlayerPos = pTargetEntity->GetPosition();
+                        CVector PlayerToCrimVector = m_cvecAimingTargetCoors - PlayerPos;
+                        CVector PlayerToCamVector = Cams[ActiveCam].Source - PlayerPos;
                         {
                             float DistToUseRePedStatus = 0.0f;
                             CPed *pTarget = FindPlayerPed(-1)->GetWeaponLockOnTarget() &&
