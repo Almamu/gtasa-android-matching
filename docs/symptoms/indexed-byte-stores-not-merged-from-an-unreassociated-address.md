@@ -8,7 +8,7 @@ run follows the unchaining rule (`tools/storeruns.py`). Writing only the first s
 (`*(buf + len - 4) = 'P';`) matches, but puts the base `add` on that statement's line where the original has it on
 the `buf[len]` statement's (`FxManager_c::LoadFxProject`, #372, still open).
 
-**Why (LLVM 5's DAGCombiner, traced with `tools/cc-debug.sh -mllvm -debug-only=dagcombine`):** an indexed store's
+**Try:** Why (LLVM 5's DAGCombiner, traced with `tools/cc-debug.sh -mllvm -debug-only=dagcombine`): an indexed store's
 address starts as `(add FrameIndex, (add len, -4))`, and the pointer form's as `(add (add FrameIndex, len), -4)`.
 `isAlias` (through `FindBaseOffset`) only sees a base and offset in an `add` with a constant right operand, so until
 the first form is reassociated the two stores look like they may alias, and `findBetterNeighborChains` leaves the

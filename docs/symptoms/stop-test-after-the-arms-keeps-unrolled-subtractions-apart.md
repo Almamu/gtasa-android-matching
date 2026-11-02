@@ -8,7 +8,7 @@ longer) where the original has two `vsub.f32` with their own lines. InstCombine'
 `phi(Gap - W, Gap - L)` into `Gap - phi(W, L)` before the loop is unrolled; jump threading splits the copies again,
 but not the last one, whose successor is the loop exit.
 
-**Try (partial, still a FAKEMATCH):** no `break` in the arms and a stop test after them, `if (NumCars == Num) break;`
+**Try:** (partial, still a FAKEMATCH) no `break` in the arms and a stop test after them, `if (NumCars == Num) break;`
 (or `<=`): the merge phi then has four inputs (both arms also pass `Gap` unchanged) and nothing folds; jump threading
 removes the test, and the bytes and the counter's location list match. The original's vsubs in iterations 1-4 have
 line 0 (merged after unrolling, then split), ours keep their lines, so the original blocks the fold before the unroll
