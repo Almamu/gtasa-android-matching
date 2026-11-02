@@ -583,6 +583,9 @@ bool CCarEnterExit::IsDriverDoorFlag(const CVehicle &vehicle, const uint8 flag, 
 // - Line 951 starts with the `||` (the monster truck compare's column is 3) and its operands are in the order
 //   pHandling (15), mFlags (26), `&` (33), then the plane test: the flags test written first is what keeps mFlags & 8
 //   a word load and `ands` (the original's `ittt ne`).
+// - Lines 957 and 961 are `vecPositionOfCar = ...GetPosition();` (the `=` at column 20), then the `+=` takes
+//   vecPositionOfCar (the inlined operator+='s v has no location): this made every instruction align. The windscreen
+//   branch's negations are on lines 794-795, before the seat position (796); no code change.
 CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const int iDoor)
 {
     CVector vecLocalSeatPosition;
@@ -600,9 +603,9 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
         if (iDoor == CAR_WINDSCREEN)
         {
             vecAnimationOffset = CVehicleAnimGroupData::ComputeAnimDoorOffsets(vehicle.pHandling->AnimGroup, 2);
-            vecLocalSeatPosition = pModelInfo->GetFrontSeatPosn();
             vecAnimationOffset.x = -vecAnimationOffset.x;
             vecAnimationOffset.z = -vecAnimationOffset.z;
+            vecLocalSeatPosition = pModelInfo->GetFrontSeatPosn();
             vecPositionToRunAnim = vecAnimationOffset + vecLocalSeatPosition;
         }
         else
@@ -686,10 +689,12 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
             vecPositionToRunAnim.z = 0.95f - vehicle.GetHeightAboveRoad();
 
         vecPositionToRunAnim = Multiply3x3(vehicle.GetMatrix(), vecPositionToRunAnim);
-        vecPositionToRunAnim += vehicle.GetPosition();
+        vecPositionOfCar = vehicle.GetPosition();
+        vecPositionToRunAnim += vecPositionOfCar;
 
         vecLocalSeatPosition = Multiply3x3(vehicle.GetMatrix(), vecLocalSeatPosition);
-        vecLocalSeatPosition += vehicle.GetPosition();
+        vecPositionOfCar = vehicle.GetPosition();
+        vecLocalSeatPosition += vecPositionOfCar;
     }
 
     return vecPositionToRunAnim;
@@ -1296,9 +1301,9 @@ CTaskUtilityLineUpPedWithCar::~CTaskUtilityLineUpPedWithCar()
 // same bytes (a placement sweep, 2026-11-02). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
 // (line 2118's columns fit `if(pVehicle->GetMatrix().GetUp().z <= -0.8f)`, 2122 tests it), fTotalTime holds 600
 // (`= 600.0f;` before the division), and the bike branch's getin blend is `MIN(1.0f, 2.0f * t)` (one location,
-// `vmovle`). Left in the DWARF: fGravityZStep has a location (d1, the sum movespeed.z + step) in the original and
-// none in ours; line 2467:27 is `pPed->m_vecMoveSpeed.z = <that sum>`, 2454:37 reads the ped's z and 2457 holds
-// the sum (40/41/64), so the original likely assigns the sum to fGravityZStep; not decoded.
+// `vmovle`), and fGravityZStep holds the sum movespeed.z + step (its location list, d1; line 2467:27 stores it to
+// the move speed). The original reads the ped's z on line 2454, before the sum (2457) and the test (2460), with no
+// local for it (a `float fPedZ` gives the same code but a local the DWARF lacks).
 bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CAnimBlendAssociation *pAnim)
 {
     CVector vecOffset;
@@ -1527,15 +1532,15 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
 
     if (m_nZFlag == 1 || m_nZFlag == 2)
     {
-        float fGravityZStep = CTimer::GetTimeStep() * -0.008f;
-        if (pPed->GetPosition().z + (pPed->m_vecMoveSpeed.z + fGravityZStep) < m_fGroundZCoord)
+        float fGravityZStep = pPed->m_vecMoveSpeed.z + CTimer::GetTimeStep() * -0.008f;
+        if (pPed->GetPosition().z + fGravityZStep < m_fGroundZCoord)
         {
             vecOffset.z = m_fGroundZCoord;
             pPed->SetMoveSpeed(CVector(0.0f, 0.0f, 0.0f));
         }
         else
         {
-            pPed->m_vecMoveSpeed.z += fGravityZStep;
+            pPed->m_vecMoveSpeed.z = fGravityZStep;
             vecOffset.z = pPed->GetPosition().z;
         }
     }
