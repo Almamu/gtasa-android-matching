@@ -12,6 +12,9 @@
   them no location); dwcmp is clean. The row stays (literal pool order).
 - **#1198 script12.cpp**: cases 2332 and 2345 go through `ArrayIndex = -ModelIndex;` as the location list shows.
   The row stays (stack slots).
+- **#1193 AEScriptAudioEntity.cpp**: `ProcessMissionAudioEvent`'s cases follow the original's order now. Each
+  case's Event constants and inlined `GetPosition` call lines show it: the door cases after 1181/1182, 1159 after
+  1132, 1126 after 1156, 1079 after 1080. dwcmp is clean. The bytes, and the pool-order difference, don't change.
 - Notes updated for `FillZonesWithGangColours` (#1205) and `BlendAnimation` (#1189).
 
 ## Learned
