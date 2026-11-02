@@ -1866,18 +1866,15 @@ bool CControllerConfigManager::GetIsKeyBlank(RwInt32 KeyToBeChecked, eController
 
 eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
 {
-    // FAKEMATCH: the case groups' order was picked for the literal pool of DeleteMatchingActionInitiators, which
-    // inlines this switch (5 of 120 orders match; IN_CAR_THIRD_PERSON can go anywhere); the out-of-line copy is a
-    // lookup table, so nothing in the binary confirms the order (#678).
+    // The case groups are in DeleteMatchingActionInitiators' order (its line table has them), after one label
+    // that returns NO_ACTION_TYPE: SimplifyCFG drops that case with removeCase, which moves the last case
+    // (COMMON_CONTROLS's) into its slot, and the inlined switch's case order sets that function's literal pool.
+    // The label's value can't be told from the binary (this copy is a lookup table): any action without a type
+    // gives the same code (#678).
     switch (Action)
     {
-    case CAMERA_CHANGE_VIEW_ALL_SITUATIONS:
-    case NETWORK_TALK:
-    case TOGGLE_DPAD:
-    case SWITCH_DEBUG_CAM_ON:
-    case TAKE_SCREEN_SHOT:
-    case SHOW_MOUSE_POINTER_TOGGLE:
-        return COMMON_CONTROLS;
+    case NUM_OF_1STPERSON_ACTIONS:
+        return NO_ACTION_TYPE;
     case PED_CYCLE_WEAPON_RIGHT:
     case PED_CYCLE_WEAPON_LEFT:
     case PED_JUMPING:
@@ -1894,8 +1891,6 @@ eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
     case GROUP_CONTROL_FWD:
     case GROUP_CONTROL_BWD:
         return THIRD_PERSON;
-    case VEHICLE_ENTER_EXIT:
-        return IN_CAR_THIRD_PERSON;
     case VEHICLE_FIREWEAPON:
     case VEHICLE_FIREWEAPON_ALT:
     case VEHICLE_STEER_LEFT:
@@ -1919,6 +1914,8 @@ eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
     case VEHICLE_TURRETUP:
     case VEHICLE_TURRETDOWN:
         return IN_CAR;
+    case VEHICLE_ENTER_EXIT:
+        return IN_CAR_THIRD_PERSON;
     case PED_FIREWEAPON:
     case PED_FIREWEAPON_ALT:
     case GO_FORWARD:
@@ -1933,6 +1930,13 @@ eACTION_TYPE CControllerConfigManager::GetActionType(e_ControllerAction Action)
     case PED_1RST_PERSON_LOOK_UP:
     case PED_1RST_PERSON_LOOK_DOWN:
         return FIRST_THIRD_PERSON;
+    case CAMERA_CHANGE_VIEW_ALL_SITUATIONS:
+    case NETWORK_TALK:
+    case TOGGLE_DPAD:
+    case SWITCH_DEBUG_CAM_ON:
+    case TAKE_SCREEN_SHOT:
+    case SHOW_MOUSE_POINTER_TOGGLE:
+        return COMMON_CONTROLS;
     default:
         return NO_ACTION_TYPE;
     }
