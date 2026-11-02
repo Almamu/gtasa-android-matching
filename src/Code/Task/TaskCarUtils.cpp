@@ -1,57 +1,3 @@
-// Not matching yet (39 of 41 functions match with `tools/funcdiff.py`; build it from `src/Code/Task/` to check):
-// - CTaskUtilityLineUpPedWithCar::ProcessPed: same size now (4252 bytes), three spots differ: the moves that rotate
-//   r5/r8/r10 around the cosf/sinf calls of GetRight's no-matrix path (+0x79a, +0x7ac: the cycle goes the other way)
-//   and, in both slerp branches, the order of the translate stores after UpdateMatrix (the original has the x/y strd
-//   before the z reload; the pre-RA order is the same in both: z, y, x). The getout slerp (lines 2734-2772) was vector
-//   code because the SLP vectorizer turned the merge block's four rwQuatSlerp phis (x, y, z, real) into one <4 x
-//   float> phi; the original's phis there come in another order (its sin pair has rSclFrom first, the getin pair
-//   rSclTo first), which SLP can't vectorize. That order is mem2reg's: SROA's first run hands it the allocas from the
-//   last declared to the first, and each quick-path one is replaced by the list's last entry, so the getout group
-//   (positions 19-24 after the 19 quick-path locals of its RtQuatConvertToMatrix and sin macros) keeps its own order
-//   only if at least ~4 more allocas declared before it take the phi path. The DWARF's four flags bBlendUpToGround ...
-//   bBlendToPosition (lines 2109-2112, all const 0) do that once they are stored to outside the entry block: the
-//   FAKEMATCH stores in `if (pAnim)`. Where the original stored them is unknown; any block but the entry gives the
-//   same bytes (a placement sweep, 2026-11-02). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
-//   (line 2118's columns fit `if(pVehicle->GetMatrix().GetUp().z <= -0.8f)`, 2122 tests it), fTotalTime holds 600
-//   (`= 600.0f;` before the division), and the bike branch's getin blend is `MIN(1.0f, 2.0f * t)` (one location,
-//   `vmovle`). Left in the DWARF: fGravityZStep has a location (d1, the sum movespeed.z + step) in the original and
-//   none in ours; line 2467:27 is `pPed->m_vecMoveSpeed.z = <that sum>`, 2454:37 reads the ped's z and 2457 holds
-//   the sum (40/41/64), so the original likely assigns the sum to fGravityZStep; not decoded.
-// - CCarEnterExit::GetPositionToOpenCarDoor: 904 bytes against 908. The original keeps the front-door test of
-//   iOffsetType a branch that the `bRearDoor && AnimGroup == 101` path jumps past; ours turns it into selects, and
-//   GVN's load PRE makes a phi [AnimGroup, 101] because the AnimGroup load sits behind the rear-door test. The result
-//   and pModelInfo also swap r4/r5. Traced (2026-10-31, -print-after-all, -debug-only=simplifycfg): the pre-inliner
-//   SimplifyCFG folds the rear test (FoldTwoEntryPHINode) and then the front test into selects; the original's front
-//   test is still a branch at JumpThreading (LVI knows (iDoor|2)==11 on the `&& AnimGroup == 101` true edge and
-//   threads it to the rear select). The `movs r1, #0x65` is GVN: the 907 AnimGroup load is PRE'd into a phi and the
-//   second iteration's propagateEquality rewrites its true-edge incoming to 101; in the original the 883 load
-//   dominates the 907 one before GVN (no phi). `bRearDoor & (AnimGroup == 101)` (non-short-circuit) removes the 101
-//   but not the selects; 15 shapes of the iOffsetType chain (else-if with the explicit rear test, default 2,
-//   ternary, switch, nested) all stay at 904, and so do the chain in a bare `{ int iOffsetType; ... }` block (912
-//   with iOffsetType left unset on the 101 path, 916 with `iOffsetType = 1` there: the original's 101 path does go
-//   through the rear select). bRearDoor's DW_AT_const_value 0 and fWideVehicleXBlendOffset's leading `=0` location
-//   entry need `= false` / `= 0.0f` on their declarations (dwcmp --loclists is clean with them; no byte change).
-//   Columns: iOffsetType (line 893) is in a lexical block that covers the whole non-bike branch from line 883's first instruction
-//   ([0x507d26,0x507d86) and [0x507ec6,0x508056)); line 890's fSeatOffsetDist (col 50) is one tab deeper than 883
-//   (the else's statement); 894's `||` is at 29 and 898's at 34, which fit `if (iDoor == CAR_DOOR_RF || iDoor ==
-//   CAR_DOOR_LF)` and `else if (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR)` (the explicit rear test) one tab
-//   deeper than the draft's chain (tab-indented draft: 28). Line 883's ldrb (39) and cmp (49) are AnimGroup's and
-//   `==`'s columns of `if (bRearDoor && vehicle.pHandling->AnimGroup == 101)`, where ours puts the merged test at the
-//   `&&` (17); its orr (the rear test) at 883:75 is past the end of that text: unexplained. 2026-11-02: with the
-//   883 test written AnimGroup first (`vehicle.pHandling->AnimGroup == 101 && (iDoor == CAR_DOOR_RR || iDoor ==
-//   CAR_DOOR_LR)`, no bRearDoor) and the rear test spelt out at 898, `-mllvm -phi-node-folding-threshold=1`
-//   (diagnostic) keeps the front test a branch and the whole iOffsetType part comes out as the original's (idiff -m
-//   ratio 0.96; left: line 951's monster/big test and the r4/r5, s2/s4 swaps), still 904 bytes. So the original's
-//   front-test diamond costs one more instruction than ours at the module-level SimplifyCFG (pass 13 in
-//   -print-after-all, after the first InstCombine); which source shape does that is not found (`= 2` default,
-//   nested else, the `!(...)` forms of 883 and a ternary for fWideVehicleXBlendOffset all stay at 904).
-// CCarEnterExit::GetNearestCarPassengerDoor matched (2026-11-02) with else branches on the tandem's second door that
-//   re-store the 999.0 default and its innermost test inverted: a FAKEMATCH, #1285 (the reasons are there).
-// CCarEnterExit::IsVehicleStealable matched with the DWARF's locals: the parameter is `vehicleToSteal` with a local
-// `CVehicle &vehicle` (line 1259), and upsideDownCarChecker (1264) and pPedGroup (1278) in nested blocks: two nested
-// ifs whose conditions chain the tests, `return true` innermost and one `return false` at the end.
-// IsClearToDriveAway matched with the line table's declaration order: `const CVector &vCentre =
-// vehicle.GetPosition();` (line 1305) before vDir, colPoint and `pColEntity = NULL` after the scale (1309-1310).
 #include "TaskCarUtils.h"
 #include "../Collision/ColModel.h"
 #include "../Collision/ColLine.h"
@@ -635,6 +581,19 @@ bool CCarEnterExit::IsDriverDoorFlag(const CVehicle &vehicle, const uint8 flag, 
     return bIsDriverDoor;
 }
 
+// Same size as the original (config/nonmatching.csv): the result pointer and pModelInfo swap r4/r5, and the bike
+// branch's sums put y and z in each other's registers (s2/s4). From the DWARF and the line table (2026-11-02):
+// - bRearDoor is const 0 (never assigned) and line 883's test is AnimGroup == 101 and the rear-door test (the orr's
+//   column, 75, is the rear test's `||`; the AnimGroup load at 39 would fit a `bRearDoor && ` prefix, unexplained).
+// - iOffsetType's location list starts with `consts 2` right after the 898 select's `movs r2, #2`: the 2 is assigned
+//   before the rear test, on the front test's false path. That dbg.value at the head of the block also keeps
+//   SimplifyCFG's FoldBranchToCommonDest from CSE'ing the rear test's `or iDoor, 2` with the front test's (it stops
+//   at the first instruction it can't remove), so the block costs 3 and the front test stays a branch, as in the
+//   original. 898's `||` is at column 34, which fits `else if (` at the front test's depth (894's `||` is at 29),
+//   not this nested `if`: the original's exact form is unknown.
+// - Line 951 starts with the `||` (the monster truck compare's column is 3) and its operands are in the order
+//   pHandling (15), mFlags (26), `&` (33), then the plane test: the flags test written first is what keeps mFlags & 8
+//   a word load and `ands` (the original's `ittt ne`).
 CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const int iDoor)
 {
     CVector vecLocalSeatPosition;
@@ -689,8 +648,7 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
     }
     else
     {
-        bRearDoor = iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR;
-        if (bRearDoor && vehicle.pHandling->AnimGroup == 101)
+        if (vehicle.pHandling->AnimGroup == 101 && (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR))
             fWideVehicleXBlendOffset = 0.0f;
         else
             fWideVehicleXBlendOffset = vehicle.pHandling->fSeatOffsetDist;
@@ -698,10 +656,12 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
         int iOffsetType;
         if (iDoor == CAR_DOOR_RF || iDoor == CAR_DOOR_LF)
             iOffsetType = 0;
-        else if (bRearDoor)
-            iOffsetType = 1;
         else
+        {
             iOffsetType = 2;
+            if (iDoor == CAR_DOOR_RR || iDoor == CAR_DOOR_LR)
+                iOffsetType = 1;
+        }
         vecAnimationOffset = CVehicleAnimGroupData::ComputeAnimDoorOffsets(vehicle.pHandling->AnimGroup, iOffsetType);
 
         switch (iDoor)
@@ -733,7 +693,7 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
         vecPositionToRunAnim = vecLocalSeatPosition - vecAnimationOffset;
 
         if (vehicle.GetVehicleType() == VEHICLE_TYPE_MONSTERTRUCK ||
-            (vehicle.GetVehicleType() != VEHICLE_TYPE_PLANE && (vehicle.pHandling->mFlags & MF_IS_BIG)))
+            (vehicle.pHandling->mFlags & MF_IS_BIG && vehicle.GetVehicleType() != VEHICLE_TYPE_PLANE))
             vecPositionToRunAnim.z = 0.95f - vehicle.GetHeightAboveRoad();
 
         vecPositionToRunAnim = Multiply3x3(vehicle.GetMatrix(), vecPositionToRunAnim);
@@ -1332,6 +1292,24 @@ CTaskUtilityLineUpPedWithCar::~CTaskUtilityLineUpPedWithCar()
 {
 }
 
+// Same size as the original (config/nonmatching.csv); three spots differ: the moves that rotate
+// r5/r8/r10 around the cosf/sinf calls of GetRight's no-matrix path (+0x79a, +0x7ac: the cycle goes the other way)
+// and, in both slerp branches, the order of the translate stores after UpdateMatrix (the original has the x/y strd
+// before the z reload; the pre-RA order is the same in both: z, y, x). The getout slerp (lines 2734-2772) was vector
+// code because the SLP vectorizer turned the merge block's four rwQuatSlerp phis (x, y, z, real) into one <4 x
+// float> phi; the original's phis there come in another order (its sin pair has rSclFrom first, the getin pair
+// rSclTo first), which SLP can't vectorize. That order is mem2reg's: SROA's first run hands it the allocas from the
+// last declared to the first, and each quick-path one is replaced by the list's last entry, so the getout group
+// (positions 19-24 after the 19 quick-path locals of its RtQuatConvertToMatrix and sin macros) keeps its own order
+// only if at least ~4 more allocas declared before it take the phi path. The DWARF's four flags bBlendUpToGround ...
+// bBlendToPosition (lines 2109-2112, all const 0) do that once they are stored to outside the entry block: the
+// FAKEMATCH stores in `if (pAnim)`. Where the original stored them is unknown; any block but the entry gives the
+// same bytes (a placement sweep, 2026-11-02). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
+// (line 2118's columns fit `if(pVehicle->GetMatrix().GetUp().z <= -0.8f)`, 2122 tests it), fTotalTime holds 600
+// (`= 600.0f;` before the division), and the bike branch's getin blend is `MIN(1.0f, 2.0f * t)` (one location,
+// `vmovle`). Left in the DWARF: fGravityZStep has a location (d1, the sum movespeed.z + step) in the original and
+// none in ours; line 2467:27 is `pPed->m_vecMoveSpeed.z = <that sum>`, 2454:37 reads the ped's z and 2457 holds
+// the sum (40/41/64), so the original likely assigns the sum to fGravityZStep; not decoded.
 bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CAnimBlendAssociation *pAnim)
 {
     CVector vecOffset;
