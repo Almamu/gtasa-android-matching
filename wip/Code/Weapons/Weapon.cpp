@@ -1,62 +1,43 @@
-// Not matching yet (chunk #196). All 47 of the unit's functions are drafted; 43 match. Left (all codegen so far;
-// FireInstantHitFromCar and FireProjectile are same-size candidates for config/nonmatching.csv once Fire and
-// FireInstantHit reach the original's sizes). Fire's grenade force clamp is `MAX` then `if (fForce > 1.0f) fForce =
-// 1.0f;` (fForce's location list ends with the constant 1.0, as in the original; same code):
-// - Fire: 32 bytes short (ratio 0.77); the code lines up except registers. The original keeps pWeaponInfo in
-//   registers (r4, then r6 from the switch dispatch) and spills bUseTimer to [sp, #0x14] (a store on each path into
-//   the post-switch block); ours keeps bUseTimer (the post-switch phi, 17 defs, weight 1.17e-4 against
-//   pWeaponInfo's 8.2e-5 in -debug-only=regalloc) in r4 and spills pWeaponInfo. FireInstantHit and FireAreaEffect
-//   always return true, so IPSCCP drops their results' tests in both builds. Settled: the Say line's test is
-//   `bPlayerFired && pTargetEnt && ...` (the draft's `pTargetEnt && bPlayerFired` let SimplifyCFG fold the two tests
-//   into one or; this order gives the original's cbz/cmp #1 pair and makes the post-switch part identical but for
-//   registers; the columns, first && at 23 and third at 79 from a condition at 8, still say the first two operands
-//   are 2 and 12 characters longer than written: unconfirmed); bWeaponFired is declared without a value and set
-//   before the switch (the original's only DBG_VALUE for it comes after offset's: DWARF order bUseTimer, pThisPed,
-//   pWeaponInfo, offset, bWeaponFired; setting it in the detonator and default cases instead gives the same).
-//   The pistol case's test is one line in the original (349: `if(pThisPed && (!...bInVehicle || (...GetTaskActive()
-//   && ...GetTaskType()==TASK_SIMPLE_GANG_DRIVEBY)))`, columns 24/57/109/161/174 fit it exactly).
-//   bUseTimer's DW_AT_const_value 1 (no DBG_VALUE 0 at all, where ours has one in the pistol case's then-block and
-//   one after FireAreaEffect) is still unexplained: `if (FireAreaEffect(...)) bUseTimer = false;` and
-//   `bUseTimer = !(pistol test)` don't remove ours (the second reaches 1928 bytes but turns the pistol test into an
-//   eor, not the original's branches; `bUseTimer = !pThisPed || (bInVehicle && (!GetTaskActive() || type !=
-//   DRIVEBY));` keeps the branches and the size but changes nothing else). DBG_VALUEs don't change this function's
-//   code: deleting ours from the IR changes nothing. The deciding step in the greedy trace (pass 7): the interval
-//   loaded in the switch dispatch (`ldrd` of pTargetPosn/pAltPosn, weight 1.41e-4) finds r4 held by bUseTimer's
-//   phi (1.17e-4) and r9 by pWeaponInfo (8.2e-5) and evicts the cheaper, pWeaponInfo; the original splits
-//   pWeaponInfo into r6 around the switch instead and spills bUseTimer. Before that, the sin/cos argument held
-//   across sinf (line 283) evicts `this` from r4 (ours: this r8, the original r9). Not it (same 1896 bytes): the
-//   reload test as `&&` of both counts, `> 0 ... else return false`, `< 1`, `&& total > 0 ... else if`.
-// - FireInstantHit: 24 bytes short (ratio 0.72). The original places the player-camera branch's pTargetPosn == NULL
-//   part (Find3rdPersonCamTargetVector, line 930) and the IK branch's ped/vehicle targeting (833-910) after the
-//   function's return block, and spills pWeaponInfo to [sp, #0x4c] (and nNumPellets to [sp, #0x40]); pTargetEnt has
-//   a register location in the original's DWARF, none in ours. There is no second copy of lines 934-938; the
-//   Find3rd block falls through into the shared 934-938 tail and the pTargetPosn != NULL block (932) jumps into it
-//   (b.w), as in ours; only the chain's position differs (ours +0x668, the original +0xc0c), so it's block
-//   placement's chain order. 8 of the bytes: in the TargetWeaponRangeMultiplier copy inlined at line 861 the
-//   original keeps pTargetEnt in r2, so its `ldr r0, [r2, #0x5a0]` (4413) and the attached vehicle's
-//   `ldr r0, [r0, #0x5a0]` (4435) stay apart; ours reloads pTargetEnt from [r7, #8] each time, both become
-//   `ldr r0, [r0, #0x5a0]` and branch folding merges them (dwcmp: "call missing GetBaseVehicleType line 4435").
-//   Settled by the DWARF (pass 5): fAccuracy/pThisPed/pUseGunTask are declared with their null values and the if
-//   has no else (lines 771-788 leave no room for one); both `CVector vecRight, vecUp;` pairs are declared in that
-//   order (the frame offsets: 874's vecRight at +152, 943's vecUp at +272); bDoGunFlash starts true and is cleared
-//   (its location list is 1 then 0; gives the original's it eq/moveq); the gun-shell switch starts with the AK case
-//   (its static counter is declared at 1177, 7 lines after the switch), then the Uzi case (whose constants the
-//   original hoists above the tbb), pistols, shotguns; both floats start at 0, every case sets both, and the AK
-//   case sets them after its counter test (the location lists then equal the original's: 0, 0.25/0.2, 0.45/0.3).
-//   The pellet retrace condition and the water test's ternary are unconfirmed shapes.
-//   `if (pTargetPosn) copy; else Find3rd...;` gives the same code. In the original pTargetEnt is loaded into r2 in
-//   the GetSkipAim test's block (line 794) and kept to the IK test (825); ours reloads it there with pTargetPosn
-//   (one ldrd).
+// Not matching yet (chunk #196). 45 of the unit's 47 functions match; the two left are same-size candidates for
+// config/nonmatching.csv. What blocks the move to src/ is the link, not the code (`make` with the unit in src/ and
+// both in nonmatching.csv: .text 8 bytes longer, .bss 0x49 against the piece's 0x4c):
+// - Function order (first references): the original has FireInstantHit before FireSniper (ours: FireSniper first,
+//   from the sniper case's `if ... FireSniper else FireInstantHit`, lines 320-323 in the original too), and
+//   FireFromCar and FireInstantHitFromCar right after TakePhotograph, before FireInstantHit's callees
+//   (ProcessLineOfSight, TargetWeaponRangeMultiplier, ...), then FireInstantHitFromCar2 after LaserScopeDot. So
+//   something referenced FireInstantHit before line 321 (Fire's 9 code-less lines 289-297 after the state test?) and
+//   FireFromCar/FireInstantHitFromCar near FireInstantHit's start, in code the optimiser removed
+//   (docs/symptoms/callee-placed-by-a-call-in-folded-code.md): unconfirmed, nothing in the DWARF shows it.
+// - .bss: the statics' definition order (ours 0x49 bytes, the piece 0x4c): compare `llvm-nm -n` of both objects.
+// - The 8 extra .text bytes: compare the unit's .text against the piece function by function once the order is
+//   right (every function's own bytes match but the two below).
 // - FireInstantHitFromCar: same size (ratio 0.99), scheduling only. The bike-with-driver block's += after
 //   RwV3dTransformPoints: the original loads origin.y and .z, then the time step, multiplies y, z, x and loads x last;
 //   ours loads z, the time step, multiplies y, x, z, loads x, then y. The non-bike block's end (two ldr/ldrd of the
 //   saved pointers before the vstr's in the original, after them in ours) follows. In ours the loads are one cluster
 //   (ScheduleDAGSDNodes::ClusterNeighboringLoads); the original's x load is outside the y/z cluster (a different chain
 //   or base for x). Not GVN PRE's pointer phis after the 1.8f branch: removing or reordering them in the IR changes
-//   nothing.
-// - FireProjectile: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after the
-//   grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
-//   split; the != chain written either way and as !(== || ==) changes nothing);
+//   nothing. The pMatrix lines are `+ nBone`, not `&[nBone]` (the add's column, 43 after the call's).
+// - FireProjectile: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after the grenade/satchel
+//   test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's split; the !=
+//   chain written either way and as !(== || ==) changes nothing; the columns of every line match the draft's shape).
+// How the others were settled, from the registers and the line table's columns:
+// - Fire: FireSniper and FireM16_1stPerson get `(CPed *)pEntity`, not pThisPed (the original passes r8, pEntity's
+//   register); with that the entry's registers (this in r9, pEntity in r8, pThisPed in r11) follow.
+// - FireInstantHit: TargetWeaponRangeMultiplier gets pThisPed as pOwner in the IK and camera branches (the original
+//   tests a second phi of pThisPed's values, r8, for NULL in both inlined copies: the CPed * to CEntity * cast gets a
+//   phi of its own, as in symptoms/bitcast-phi-chain-lowers-call-arg-pressure.md); the skip-aim bone index reads
+//   `((CPed *)pEntity)->m_aPedFrames` (r5); the water test's player half allows STATUS_PLAYER_REMOTE too (the same
+//   `orr ..., lsr #3; cmp #8` as the vehicle branch's status test, at the || column); the IK branch's aim test is
+//   `GetPlayerData() && fAccuracy != 0.0f` (the vcmp at the && column, the branch at GetPlayerData's line: the terms
+//   are merged and split; the other order puts the else-if's constants after the if's in the literal pool); the
+//   target's speed is read as `m_vecMoveSpeed` (the same columns as `GetMoveSpeed()`, whose inlined `this` dbg.value
+//   dangles into the water test and turns its cbz into cmp/beq).
+// - Fire's grenade force clamp is `MAX` then `if (fForce > 1.0f) fForce = 1.0f;` (fForce's location list ends with
+//   the constant 1.0, as in the original). FireInstantHit: fAccuracy/pThisPed/pUseGunTask are declared with their
+//   null values and the if has no else; both `CVector vecRight, vecUp;` pairs are declared in that order (frame
+//   offsets); bDoGunFlash starts true and is cleared; the gun-shell switch starts with the AK case (its static counter
+//   is declared at 1177, 7 lines after the switch), then the Uzi case, pistols, shotguns.
 #include "Weapon.h"
 #include "BulletInfo.h"
 #include "explosion.h"
@@ -270,7 +251,7 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
 
         if (pThisPed && pThisPed->GetPedType() == PEDTYPE_PLAYER1 &&
             TheCamera.PlayerWeaponMode.Mode == CCam::MODE_SNIPER)
-            bWeaponFired = FireSniper(pThisPed, pTargetEnt, pTargetPosn);
+            bWeaponFired = FireSniper((CPed *)pEntity, pTargetEnt, pTargetPosn);
         else
             bWeaponFired = FireInstantHit(pEntity, pStartPosn, pBarrelPosn, pTargetEnt, pTargetPosn, NULL, false, true);
         break;
@@ -287,7 +268,7 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn, 
         if (pThisPed && pThisPed->GetPedType() == PEDTYPE_PLAYER1 &&
             (TheCamera.PlayerWeaponMode.Mode == CCam::MODE_M16_1STPERSON ||
              TheCamera.PlayerWeaponMode.Mode == CCam::MODE_HELICANNON_1STPERSON))
-            bWeaponFired = FireM16_1stPerson(pThisPed);
+            bWeaponFired = FireM16_1stPerson((CPed *)pEntity);
         else
         {
             bWeaponFired =
@@ -554,7 +535,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
         vecShotVector = CVector(pWeaponInfo->GetWeaponRange(), 0.0f, 0.0f);
 
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pEntity->m_pRwObject);
-        int32 nBone = RpHAnimIDGetIndex(pHierarchy, pThisPed->m_aPedFrames[6]->boneTag);
+        int32 nBone = RpHAnimIDGetIndex(pHierarchy, ((CPed *)pEntity)->m_aPedFrames[6]->boneTag);
         RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + nBone;
 
         RwV3dTransformPoints(&vecShotVector, &vecShotVector, 1, pMatrix);
@@ -597,12 +578,12 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
         fxShotVector = vecShotVector;
 
         float WeaponRange = pWeaponInfo->GetWeaponRange();
-        WeaponRange *= TargetWeaponRangeMultiplier(pTargetEnt, pEntity);
+        WeaponRange *= TargetWeaponRangeMultiplier(pTargetEnt, pThisPed);
         vecShotVector *= WeaponRange;
 
         vecShotVector += vecShotOrigin;
 
-        if (fAccuracy != 0.0f && pThisPed->GetPlayerData())
+        if (pThisPed->GetPlayerData() && fAccuracy != 0.0f)
         {
             fAccuracy *= MIN(1.0f, fPlayerAimScaleDist / pWeaponInfo->GetWeaponRange());
             fAccuracy *= fPlayerAimScale * pThisPed->GetPlayerData()->m_fAttackButtonCounter;
@@ -633,7 +614,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
         else if (fAccuracy > 0.0f)
         {
             if (pTargetEnt && pTargetEnt->GetIsTypePed() && ((CPed *)pTargetEnt)->IsPlayer())
-                fAccuracy *= 0.8f + 0.3f * MIN(((CPed *)pTargetEnt)->GetMoveSpeed().Magnitude(), 0.33f) / 0.33f;
+                fAccuracy *= 0.8f + 0.3f * MIN(((CPed *)pTargetEnt)->m_vecMoveSpeed.Magnitude(), 0.33f) / 0.33f;
 
             vecShotVector += fAccuracy * CVector(CGeneral::GetRandomNumberInRange(-0.2f, 0.2f),
                                                  CGeneral::GetRandomNumberInRange(-0.2f, 0.2f),
@@ -722,7 +703,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
         if (pHitEntity)
         {
             if ((colPoint.GetPosition() - vecStartPos).Magnitude2D() >
-                TargetWeaponRangeMultiplier(pHitEntity, pEntity) * pWeaponInfo->GetWeaponRange())
+                TargetWeaponRangeMultiplier(pHitEntity, pThisPed) * pWeaponInfo->GetWeaponRange())
                 pHitEntity = NULL;
         }
 
@@ -865,7 +846,8 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn, CVector *pBa
 
     if (pTargetEnt ? (pTargetEnt->GetIsPhysical() && ((CPhysical *)pTargetEnt)->m_nPhysicalFlags.bIsInWater)
                    : ((pThisPed && pThisPed->IsPlayer() && vecShotVector.z < vecShotOrigin.z) ||
-                      (pEntity->GetStatus() == STATUS_PLAYER && vecShotVector.z < vecShotOrigin.z)))
+                      ((pEntity->GetStatus() == STATUS_PLAYER || pEntity->GetStatus() == STATUS_PLAYER_REMOTE) &&
+                       vecShotVector.z < vecShotOrigin.z)))
     {
         CVector waterPos;
         if ((pHitEntity && CWaterLevel::TestLineAgainstWater(vecShotOrigin, colPoint.GetPosition(), &waterPos)) ||
@@ -1012,7 +994,7 @@ bool CWeapon::FireInstantHitFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsR
             // ped frame 6: no name in the DWARF
             int32 nBone = RpHAnimIDGetIndex(pHierarchy, pVehicle->pDriver->m_aPedFrames[6]->boneTag);
 
-            RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
+            RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + nBone;
 
             RwV3dTransformPoints(&vecShotOrigin, &vecShotOrigin, 1, pMatrix);
             vecShotOrigin += pVehicle->m_vecMoveSpeed * CTimer::GetTimeStep();
@@ -1073,7 +1055,7 @@ bool CWeapon::FireInstantHitFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsR
         RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)pVehicle->pDriver->m_pRwObject);
         const int32 nBone = RpHAnimIDGetIndex(pHierarchy, pVehicle->pDriver->m_aPedFrames[6]->boneTag);
 
-        RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
+        RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + nBone;
 
         RwV3dTransformPoints(&vecShotOrigin, &vecShotOrigin, 1, pMatrix);
         vecShotOrigin += pVehicle->m_vecMoveSpeed * CTimer::GetTimeStep();
