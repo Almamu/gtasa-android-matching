@@ -12,3 +12,8 @@ draft's logic against it before hunting for shapes: these were bugs in the draft
 441/594/564 cases (their `bSkipCol` store branches into the flag's block); `AttachPedToEntity` gives the weapon only
 when it isn't unarmed but sets the chosen weapon and calls `MakeChangesForNewWeapon` regardless, and only the player
 gets `SetPedState(PED_SNIPER_MODE)`; `SetModelIndex` tests `!CanUseTorsoWhenLooking()`. Each matched once fixed.
+
+In a large function, `tools/idiff.py -m` hides these (it compares mnemonics, not targets): map each aligned branch's
+target through the alignment (`idiff.py --all -m`, then compare our target's aligned original address with the
+original's target). `CPhysical::ProcessCollisionSectorList`'s `if (nDone)` `beq` goes to the next list node in the
+original, so the ObjectDamage call and the bSecondShift return after it belong inside that `if` (pass 9).
