@@ -1,6 +1,6 @@
 // CCarCtrl: the 122 functions of carctrl.cpp (138 with the weak copies the object emits), drafted from the binary.
 // FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
-// FAKEMATCH: DragCarToPoint's ThisRoadObjectCouldMove call (layout; see its note).
+// FAKEMATCH: DragCarToPoint's ThisRoadObjectCouldMove call (layout; see its note; #1184).
 // SteerAICarWithPhysicsFollowPath_Racing has the dead OldDirX..NewDirY computations the original has (see its note).
 // FindMaxSteerAngle (inlined everywhere) has the DWARF's locals (Speed, MaxForSpeed, BaseVal; MIN as a macro: no
 // CMaths::Min is inlined in the original); same bytes either way.
@@ -4664,7 +4664,7 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     // away (it returns false). The layout shows it: ThisRoadObjectCouldMove (defined near the end of the file) sits
     // right after FindGhostRoadHeight, where clang appends a function first referenced while emitting DragCarToPoint
     // (whose own position comes from an earlier caller). Where and how it was used isn't known: the ten lines the
-    // line table has nothing for before the FramesFloating test are a guess.
+    // line table has nothing for before the FramesFloating test are a guess (#1184).
     ThisRoadObjectCouldMove(pVehicle->GetModelIndex());
 
     if (pVehicle->AutoPilot.FramesFloating > 16)
