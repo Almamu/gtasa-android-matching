@@ -42,16 +42,20 @@ take "$up/zlib-1.1.3" "$out/zlib-1.1.3" README adler32.c compress.c crc32.c defl
   infblock.h infcodes.c infcodes.h inffast.c inffast.h inffixed.h inflate.c inftrees.c inftrees.h infutil.c infutil.h \
   trees.c trees.h uncompr.c zconf.h zlib.h zutil.c zutil.h
 
-# libjpeg 6b: the 37 files the original's DWARF has, the headers they include, README (the licence), our jconfig.h
-# (6b ships none: it's made by its configure script) and our jmorecfg.h changes
+# libjpeg 6b: the 47 files the original's DWARF has (10 of them compile to nothing with this configuration), the
+# headers they include, README (the licence), our jconfig.h (6b ships none: it's made by its configure script), our
+# jmorecfg.h changes and the game's jerror.c and jmemnobs.c changes
 fetch_tar https://www.ijg.org/files/jpegsrc.v6b.tar.gz 75c3ec241e9996504fe02a9ed4d12f16b74ade713972f3db9e65ce95cd27e35d jpeg-6b
 take "$up/jpeg-6b" "$out/jpeg-6b" README jcapimin.c jcapistd.c jccoefct.c jccolor.c jcdctmgr.c jchuff.c jchuff.h \
   jcinit.c jcmainct.c jcmarker.c jcmaster.c jcomapi.c jcparam.c jcprepct.c jcsample.c jctrans.c jdapimin.c jdapistd.c \
   jdatadst.c jdatasrc.c jdcoefct.c jdcolor.c jdct.h jddctmgr.c jdhuff.c jdhuff.h jdinput.c jdmainct.c jdmarker.c \
   jdmaster.c jdpostct.c jdsample.c jdtrans.c jerror.c jerror.h jfdctflt.c jidctflt.c jinclude.h jmemmgr.c jmemnobs.c \
-  jmemsys.h jmorecfg.h jpegint.h jpeglib.h jutils.c jversion.h
+  jmemsys.h jmorecfg.h jpegint.h jpeglib.h jutils.c jversion.h jcphuff.c jdmerge.c jdphuff.c jfdctfst.c jfdctint.c \
+  jidctfst.c jidctint.c jidctred.c jquant1.c jquant2.c
 cp thirdparty/jpeg-6b/jconfig.h "$out/jpeg-6b/"
-patch -s --no-backup-if-mismatch -d "$out/jpeg-6b" -p1 < thirdparty/patches/jpeg-6b/jmorecfg.h.patch
+for p in jmorecfg.h jerror.c jmemnobs.c; do
+  patch -s --no-backup-if-mismatch -d "$out/jpeg-6b" -p1 < "thirdparty/patches/jpeg-6b/$p.patch"
+done
 
 # NVIDIA's Tegra Android samples pack helpers (libs/jni, SDK v10.10). NVIDIA no longer offers the pack;
 # amitahire/Tegra_NDK_HeightMap has its libs/jni, fetched file by file at a pinned commit (the files the OS wrapper's

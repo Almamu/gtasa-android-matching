@@ -183,8 +183,8 @@ Recovered by compiling known source and diffing it against the original with `to
 
 ### Confirmed
 
-These flags reproduce **zlib 1.1.3 exactly (75/75 functions)**, libjpeg 6b to 186/189 (the rest are local source
-changes, see [third-party.md](third-party.md)), and 47 of 49 game, RenderWare and OS wrapper sample functions in
+These flags reproduce **zlib 1.1.3 exactly (75/75 functions)**, libjpeg 6b to 186/189 (the other 3 needed the game's
+source changes and an empty `INLINE`, see [third-party.md](third-party.md#libjpeg-6b-configuration)), and 47 of 49 game, RenderWare and OS wrapper sample functions in
 `experiments/flags/` (the two misses are load scheduling in an inlined 64-byte copy, a source-shape issue).
 
 | Flag | Applies to | Evidence |

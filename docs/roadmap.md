@@ -17,7 +17,7 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 
 | | Milestone | Notes |
 |---|---|---|
-| ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 186/189; game C++ (classes, vtables), RenderWare and OS wrapper samples match 47/49. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
+| ✅ | Recover the exact compile flags | zlib matches 75/75, libjpeg 189/189 (with the game's source changes); game C++ (classes, vtables), RenderWare and OS wrapper samples match 47/49. C++ standard and defines still unknown. See [toolchain.md](toolchain.md#compile-flags) |
 | 🚧 | Source and verify third-party libraries | Versions confirmed; zlib, libjpeg and the NVIDIA helpers (SDK v10.10, in the OS wrapper unity build) built from upstream; next: OpenAL Soft, libpng, mpg123. Not counted in progress. See [third-party.md](third-party.md#verifying-a-library) |
 | ✅ | Generate headers from DWARF | `tools/dwarf2h.py`: 1,167/1,179 headers compile on their own (all game headers but one), 13,878 layout asserts pass, all 12 templates rebuilt and their 101 instances match. Missing: inline bodies, macros. A reference for hand-written headers, not the source. See [headers.md](headers.md) |
 | ✅ | Split the original binary into per-unit objects | `tools/split.py`: 715 pieces (ELF objects with their original input sections, symbols and DWARF slices) relink into a **byte-identical** `libGTASA.so`, the whole file. See [source-layout.md](source-layout.md#the-relink) |
