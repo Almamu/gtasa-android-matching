@@ -1,3 +1,7 @@
+// CBirds::Update: the flight update copies the bird's DesiredSpeed into the DWARF's function-scope local first (the
+// original's line 922 loads DesiredSpeed.z): its loads then come before ms_fTimeStep's, so 1 - SpeedChange ranks
+// above Speed.z and Reassociate keeps Speed.z * (1 - SpeedChange). The circling rotation is GetTimeStep() * 0.002f
+// (the literal pool's 0x3b03126f).
 #include "birds.h"
 #include "clouds.h"
 #include "Sprite.h"
@@ -153,17 +157,18 @@ void CBirds::Update()
         {
             if (pBird->bCircle)
             {
-                float Rotation = CTimer::GetTimeStep() * 0.003f;
+                float Rotation = CTimer::GetTimeStep() * 0.002f;
                 float OldSpeedX = pBird->DesiredSpeed.x;
                 float OldSpeedY = pBird->DesiredSpeed.y;
                 pBird->DesiredSpeed.x = OldSpeedX * CMaths::Cos(Rotation) + OldSpeedY * CMaths::Sin(Rotation);
                 pBird->DesiredSpeed.y = OldSpeedY * CMaths::Cos(Rotation) - OldSpeedX * CMaths::Sin(Rotation);
             }
 
+            DesiredSpeed = pBird->DesiredSpeed;
             SpeedChange = CMaths::Min(CTimer::GetTimeStepInSeconds() * 0.5f, 1.0f);
-            pBird->Speed = pBird->DesiredSpeed * SpeedChange + pBird->Speed * (1.0f - SpeedChange);
+            pBird->Speed = DesiredSpeed * SpeedChange + pBird->Speed * (1.0f - SpeedChange);
             pBird->Coors += pBird->Speed * CTimer::GetTimeStepInSeconds();
-            pBird->Orientation = CMaths::ATan2(pBird->DesiredSpeed.x, pBird->DesiredSpeed.y);
+            pBird->Orientation = CMaths::ATan2(DesiredSpeed.x, DesiredSpeed.y);
         }
     }
 }
