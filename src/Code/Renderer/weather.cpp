@@ -492,7 +492,8 @@ void CWeather::Update()
     AddRain();
 
     bool bPlayerInAir = FindPlayerPed(-1)->GetPedIntelligence()->GetTaskActiveSimplest() == NULL ||
-                        FindPlayerPed(-1)->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() != 254;
+                        FindPlayerPed(-1)->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() !=
+                            CTaskTypes::TASK_SIMPLE_CLIMB;
 
     if ((IsSunny(NewWeatherType) || IsExtraSunny(NewWeatherType)) && CGame::currArea == AREA_MAIN_MAP &&
         !CCutsceneMgr::IsCutsceneRunning())
