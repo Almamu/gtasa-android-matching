@@ -83,7 +83,7 @@ void JPegCompressScreenToBuffer(RwCamera *pCamera, char **buffer, unsigned int *
 
 boolean BufferFillInputBuffer(j_decompress_ptr cinfo)
 {
-    int32 bytes;
+    int32 bytes = sizeof(jpegBuffer);  // DWARF: const 204800, unused
 
     memcpy(jpegBuffer, FrontEndMenuManager.gallery_image_buffer + gBufferId, sizeof(jpegBuffer));
 
@@ -108,7 +108,7 @@ bool8 JPegDecompressToVramFromBuffer(RwRaster *pRaster, char **buffer)
 
     gBufferId = 0;
 
-    int32 bytes;
+    int32 bytes = sizeof(jpegBuffer);  // DWARF: const 204800, unused
     memcpy(jpegBuffer, FrontEndMenuManager.gallery_image_buffer, sizeof(jpegBuffer));
 
     src_mgr.init_source = InitSource;

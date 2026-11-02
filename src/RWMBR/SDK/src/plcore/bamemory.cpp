@@ -336,7 +336,7 @@ RwFreeList *_rwFreeListFreeReal(RwFreeList *freeList, void *entry)
 
 RwInt32 RwFreeListPurge(RwFreeList *freeList)
 {
-    RwInt32 blocksFreed = 0;
+    RwUInt32 blocksFreed = 0;
     RwLLLink *link, *lastLink;
     RwUInt32 heapEntries;
     RwLLLink *nextLink;

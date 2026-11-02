@@ -501,7 +501,7 @@ RwInt32 _rpGeometryNativeSize(const RpGeometry *geometry)
         return 0;
     }
 
-    RwInt32 size = geometry->numVertices * sizeof(RwV3d);
+    RwUInt32 size = geometry->numVertices * sizeof(RwV3d);
     int numStreams = 1;
 
     if (geometry->numTexCoordSets > 0)

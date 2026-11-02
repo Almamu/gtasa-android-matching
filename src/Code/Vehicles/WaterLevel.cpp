@@ -1465,9 +1465,10 @@ void CWaterLevel::CalculateWavesForCoordinate(Int32 X, Int32 Y, float BigWavesAm
 
     *pResultShading = CMaths::Max(DotProduct(*pNormal, CVector(0.577f, 0.577f, 0.577f)), 0.0f) * 0.65f + 0.27f;
     *pResultHighLight = DotProduct(*pNormal, CVector(0.577f, 0.577f, 0.577f));
-    const float Val1 = 0.0f;
-    const float Val2 = 0.99f;
-    *pResultHighLight = CWeather::SunGlare * MAX(Val1, MIN(Val2, *pResultHighLight * 8.0f - 5.0f));
+    // The DWARF gives Val1 8.0f and Val2 5.0f: the scale and offset (where they're used is a guess)
+    const float Val1 = 8.0f;
+    const float Val2 = 5.0f;
+    *pResultHighLight = CWeather::SunGlare * MAX(0.0f, MIN(0.99f, *pResultHighLight * Val1 - Val2));
 }
 
 void CWaterLevel::CalculateWavesOnlyForCoordinate(Int32 X, Int32 Y, float BigWavesAmpl, float SmallWavesAmpl,

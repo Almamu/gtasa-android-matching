@@ -63,12 +63,13 @@ RwBool _rpSkinPipelinesDestroy()
     {
         RwUInt32 pipeline;
 
-        for (pipeline = 0; pipeline < rpSKINOPENGLPIPELINEMAX - 1; pipeline++)
+        // The DWARF's pipeline counts from 1 (=1 =2)
+        for (pipeline = rpSKINOPENGLPIPELINEGENERIC; pipeline < rpSKINOPENGLPIPELINEMAX; pipeline++)
         {
-            if (_rpSkinGlobals.platform.pipelines[pipeline])
+            if (_rpSkinGlobals.platform.pipelines[pipeline - 1])
             {
-                _rxPipelineDestroy(_rpSkinGlobals.platform.pipelines[pipeline]);
-                _rpSkinGlobals.platform.pipelines[pipeline] = NULL;
+                _rxPipelineDestroy(_rpSkinGlobals.platform.pipelines[pipeline - 1]);
+                _rpSkinGlobals.platform.pipelines[pipeline - 1] = NULL;
             }
         }
     }

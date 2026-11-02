@@ -15,7 +15,7 @@ void CAEWaterCannonAudioEntity::Initialise(CWaterCannon *pWaterCannon)
 void CAEWaterCannonAudioEntity::Terminate()
 {
     for (Int16 i = 0; i < 4; i++)
-        UpdateGenericWaterCannonSound(false, i, 0, 0, 1.0f, 1.0f, m_vSplashPosition, 1.0f);
+        UpdateGenericWaterCannonSound(false, i, -1, -1, 1.0f, -100.0f, m_vSplashPosition, 1.0f);
 }
 
 void CAEWaterCannonAudioEntity::AddAudioEvent(tAudioEvent AudioEvent, CVector &vPosition)

@@ -363,7 +363,7 @@ unsigned int MainGameFunc(void *unused)
     RwV2d pos;
     RwInt32 argc, i;
     RwChar **argv;
-    RwBool padOK;
+    RwBool padOK = TRUE;  // unused
     RwBool initMPEGFlag;
 
     u_native seed = (u_native)(OS_TimeAccurate() * 1234234234.0);

@@ -445,7 +445,7 @@ unsigned int TextureDatabaseRuntime::UpdateTextureStreaming(unsigned int toStrea
 
     while (workArray->n())
     {
-        unsigned int index;
+        int index;
 
         if (priorityClass == 2)
         {

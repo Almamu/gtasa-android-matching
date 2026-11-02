@@ -3,7 +3,7 @@
 //   blocks (ComputeSpecialResponse, ComputeGotKnockedOverByCarResponse) are laid out in swapped places.
 // - FAKEMATCHes: ComputeVehiclePotentialCollisionResponse (FakeRefGet, issue #995); ComputePedCollisionWithPlayerResponse's
 //   IsGoToTask else-if is one condition where the line table has two statements (issue #1064).
-// - guesses, marked where they are: ComputeChatPartnerResponse's numLoops range, ComputeDeadPedResponse's range.
+// - a guess, marked where it is: ComputeDeadPedResponse's range.
 // - the move-state tests "<= PEDMOVE_STILL" are written "== PEDMOVE_NONE || == PEDMOVE_STILL" (the original loads the
 //   int16 states ldrh and tests them unsigned; docs/symptoms/int16-compare-chain-loads-unsigned.md).
 #include "EventHandler.h"
@@ -2996,8 +2996,8 @@ void CEventHandler::ComputeChatPartnerResponse(CEvent *pEvent, CTask *pTaskActiv
         const bool bIsLeader = pEventChatPartner->IsLeader();
         if (pOtherPed && m_pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_PARTNER_CHAT) == NULL)
         {
-            // the range is a guess: only the rand() call is left
-            int numLoops = CGeneral::GetRandomNumberInRange(2, 5);
+            // only the rand() call is left; the range is the DWARF's (the inlined call's min and max are constants)
+            int numLoops = CGeneral::GetRandomNumberInRange(3, 7);
             m_pTaskEventResponse = new CTaskComplexPartnerChat("EventChatPartnerResponse", pOtherPed, bIsLeader, 0.5f,
                                                                4, true, false, CVector(0.0f, 0.0f, 0.0f));
         }

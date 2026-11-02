@@ -11,8 +11,9 @@ RwBool _rpSkinPipelinesCreate(RwUInt32 pipes)
     {
         RwUInt32 pipeline;
 
-        for (pipeline = 0; pipeline < rpSKINOPENGLPIPELINEMAX - 1; pipeline++)
-            _rpSkinGlobals.platform.pipelines[pipeline] = NULL;
+        // The DWARF's pipeline is 1 (the loop is unrolled)
+        for (pipeline = rpSKINOPENGLPIPELINEGENERIC; pipeline < rpSKINOPENGLPIPELINEMAX; pipeline++)
+            _rpSkinGlobals.platform.pipelines[pipeline - 1] = NULL;
     }
 
     _rpSkinGlobals.platform.pipelines[rpSKINOPENGLPIPELINEGENERIC - 1] =

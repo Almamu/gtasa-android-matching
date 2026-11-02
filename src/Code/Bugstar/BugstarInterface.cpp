@@ -19,7 +19,7 @@ void CBug::AppendData(void *data, unsigned int size)
 
 void CBug::SetField(int id, void *data, unsigned int size)
 {
-    unsigned int new_size = size + 8;
+    int new_size = size + 8;
     char *tmp = new char[new_size];
 
     memcpy(tmp, &id, sizeof(id));
@@ -135,7 +135,7 @@ void CBug::BeginCustomFieldData()
 
 void CBug::EndCustomFieldData()
 {
-    unsigned int tmp = 0;
+    int tmp = 0;
 
     AppendData(&tmp, sizeof(tmp));
 }

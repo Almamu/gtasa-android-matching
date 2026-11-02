@@ -89,7 +89,7 @@ void emu_glBegin(GLenum mode)
 void QueueImmCPUData()
 {
     renderQueue->QueueAlign();
-    for (int i = 0; i < 4; i++)
+    for (unsigned int i = 0; i < 4; i++)
     {
         if (Imm.Arrays[i].GetNum() > 0)
             renderQueue->QueueData(Imm.Arrays[i].GetData(), Imm.Arrays[i].GetSize());
@@ -100,14 +100,14 @@ void QueueImmCPUData()
 void emu_glEndInternal()
 {
     curEmulatorStateFlags &= ~0x40000000;
-    int totalSize = 0;
-    for (int i = 0; i < 4; i++)
+    unsigned int totalSize = 0;
+    for (unsigned int i = 0; i < 4; i++)
     {
         if (Imm.Arrays[i].GetNum() > 0)
         {
             desc.SetAttribute((RQVertexAttributeType)i, Imm.Arrays[i].GetValuesPerConstant(), Imm.Arrays[i].GetType(),
                               Imm.Arrays[i].ShouldNormalize(), Imm.Arrays[i].GetTypeSize(), totalSize);
-            int curSize = Imm.Arrays[i].GetSize();
+            const unsigned int curSize = Imm.Arrays[i].GetSize();
             totalSize += curSize;
         }
         else

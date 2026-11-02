@@ -187,38 +187,38 @@ void CBoat::PreRender()
     SetComponentRotation(m_aBoatNodes[7], 2, -m_fSteerAngle, true);
 
     int nPropAlpha = (1.0f - MIN(2.0f * m_fEngineSpeed / (PI / 8.0f), 1.0f)) * 255.0f;
-    int32 nCompStatic = 9;
-    int32 nCompMoving = 8;
+    int32 nCompStatic = 8;
+    int32 nCompMoving = 9;
     float fRotationDirn = 1.0f;
 
     m_fPropellerAngle += m_fEngineSpeed * CTimer::GetTimeStep();
     while (m_fPropellerAngle > TWOPI)
         m_fPropellerAngle -= TWOPI;
 
-    while (nCompMoving <= 10)
+    while (nCompStatic <= 10)
     {
-        if (m_aBoatNodes[nCompMoving])
-        {
-            SetComponentRotation(m_aBoatNodes[nCompMoving], 1, 2.0f * fRotationDirn * m_fPropellerAngle, true);
-
-            pRotorAtomic = NULL;
-            RwFrameForAllObjects(m_aBoatNodes[nCompMoving], GetCurrentAtomicObjectCB, ppAtomicData);
-            if (pRotorAtomic)
-                SetComponentAtomicAlpha(pRotorAtomic, nPropAlpha);
-        }
-
         if (m_aBoatNodes[nCompStatic])
         {
-            SetComponentRotation(m_aBoatNodes[nCompStatic], 1, -fRotationDirn * m_fPropellerAngle, true);
+            SetComponentRotation(m_aBoatNodes[nCompStatic], 1, 2.0f * fRotationDirn * m_fPropellerAngle, true);
 
             pRotorAtomic = NULL;
             RwFrameForAllObjects(m_aBoatNodes[nCompStatic], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
+                SetComponentAtomicAlpha(pRotorAtomic, nPropAlpha);
+        }
+
+        if (m_aBoatNodes[nCompMoving])
+        {
+            SetComponentRotation(m_aBoatNodes[nCompMoving], 1, -fRotationDirn * m_fPropellerAngle, true);
+
+            pRotorAtomic = NULL;
+            RwFrameForAllObjects(m_aBoatNodes[nCompMoving], GetCurrentAtomicObjectCB, ppAtomicData);
+            if (pRotorAtomic)
                 SetComponentAtomicAlpha(pRotorAtomic, MAX(150 - nPropAlpha, 0));
         }
 
-        nCompMoving += 2;
         nCompStatic += 2;
+        nCompMoving += 2;
         fRotationDirn = -1.0f;
     }
 
@@ -423,7 +423,7 @@ void CBoat::Render()
         }
     }
 
-    bool bDoSecondPoly;
+    bool bDoSecondPoly = false;  // unused
     if (GetModelIndex() == 472)
     {
         RwIm3DVertexSetPos(&KeepWaterOutVertices[0], -1.087f, 0.831f, 0.381f);
@@ -761,7 +761,7 @@ void CBoat::Teleport(CVector NewCoors, Bool8 bClearOrientation)
 void CBoat::DisplayHandlingData()
 {
     char szBuffer[64];
-    int x, y;
+    int x = 1, y = 3;  // unused (the DWARF: x const 1, y 3 then 4)
 
     sprintf(szBuffer, "Thrust %3.2f", pHandling->Transmission.m_fEngineAcceleration * pHandling->fMass);
 
@@ -771,7 +771,7 @@ void CBoat::DisplayHandlingData()
 void CBoat::ModifyHandlingValue(const bool &bPlus)
 {
     float fSign;
-    int nSign;
+    int nSign = 1;  // unused
 
     if (bPlus)
         fSign = 1.0f;

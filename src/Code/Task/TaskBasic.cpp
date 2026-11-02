@@ -2037,8 +2037,9 @@ CTaskSimpleWaitForBus::~CTaskSimpleWaitForBus()
 bool CTaskSimpleWaitForBus::ProcessPed(CPed *pPed)
 {
     CEntity **ppEntities = pPed->GetPedIntelligence()->GetNearbyVehicles();
-    int i;
-    for (i = 0; i < 16; i++)
+    const int N = 16;
+    int i = 0;
+    for (i = 0; i < N; i++)
     {
         CVehicle *pVehicle = (CVehicle *)ppEntities[i];
         if (pVehicle && pVehicle->m_nVehicleFlags.bIsBus &&
