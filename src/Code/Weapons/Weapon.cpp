@@ -1413,6 +1413,11 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
 // In config/nonmatching.csv: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after
 // the grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
 // split; the != chain written either way and as !(== || ==) changes nothing; the columns of every line match).
+// Both vecDirn sites are an if/else with the subtraction in each branch: the original's line table has the
+// pTargetEnt test, GetPosition() on the next line and the one inlined operator- two lines further (SimplifyCFG sank
+// the two subtractions into one), and that operator-'s v1/v2 have no locations, as ours now (a ?: kept them in r0).
+// The second site's statements are at one tab more than the function body (Normalise's column), so it's an
+// else if, not an if inside the else.
 bool CWeapon::FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetEnt, CVector *pTargetPosn,
                              float fThrowForce)
 {
@@ -1488,7 +1493,11 @@ bool CWeapon::FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetE
             else if (pTargetEnt || pTargetPosn)
             {
                 CVector vecDirn;
-                vecDirn = (pTargetEnt ? pTargetEnt->GetPosition() : *pTargetPosn) - vecStart;
+                if (pTargetEnt)
+                    vecDirn = pTargetEnt->GetPosition() - vecStart;
+                else
+                    vecDirn = *pTargetPosn - vecStart;
+
                 vecDirn.Normalise();
                 vecDirn *= 8.0f;
                 vecDirn += vecStart;
@@ -1537,17 +1546,20 @@ bool CWeapon::FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetE
                 CProjectileInfo::RemoveNotAdd(pEntity, FireWeaponType, *pPosn);
         }
     }
+    else if (FireWeaponType == WEAPONTYPE_ROCKET && (pTargetEnt || pTargetPosn))
+    {
+        CVector vecDirn;
+        if (pTargetEnt)
+            vecDirn = pTargetEnt->GetPosition() - vecStart;
+        else
+            vecDirn = *pTargetPosn - vecStart;
+
+        vecDirn.Normalise();
+        CProjectileInfo::AddProjectile(pEntity, WEAPONTYPE_ROCKET, *pPosn, fThrowForce, &vecDirn, pTargetEnt);
+    }
     else
     {
-        if (FireWeaponType == WEAPONTYPE_ROCKET && (pTargetEnt || pTargetPosn))
-        {
-            CVector vecDirn;
-            vecDirn = (pTargetEnt ? pTargetEnt->GetPosition() : *pTargetPosn) - vecStart;
-            vecDirn.Normalise();
-            CProjectileInfo::AddProjectile(pEntity, WEAPONTYPE_ROCKET, *pPosn, fThrowForce, &vecDirn, pTargetEnt);
-        }
-        else
-            CProjectileInfo::AddProjectile(pEntity, FireWeaponType, *pPosn, fThrowForce, NULL, pTargetEnt);
+        CProjectileInfo::AddProjectile(pEntity, FireWeaponType, *pPosn, fThrowForce, NULL, pTargetEnt);
     }
 
     CWorld::pIgnoreEntity = NULL;
