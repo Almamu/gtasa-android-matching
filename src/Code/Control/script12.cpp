@@ -931,14 +931,13 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
     return -1;
 }
 
-// Same size, in config/nonmatching.csv: cases 2332 and 2361 have TempVec's slot and the 4-byte/position slot swapped
-// (sp+0x18 and sp+0x24), and 2361 stores the rotation's x after its y. The DWARF puts TempVec at sp+0x24 (with
-// 2332's pNearestEffect at sp+0x18) and gives CentreVec no location; 2361's position is copied as a struct (an
-// integer ldm/stm at line 3376, '=' at column 16). Passing `*(CVector *)&ScriptParams[2]` straight to
-// AttachEntityToEntity fixes 2361's store order but not the slots (and drops the copy, 8 bytes short).
-// Declaring `CVector TempVec, CentreVec;` (TempVec first) fixes 2332's and 2361's slots, but swaps the same two slots
-// in 2376, 2384 and 2396 instead (the vectors there land where the original has the other one), so those cases may use
-// another object than TempVec/CentreVec in the original.
+// Same size, in config/nonmatching.csv: 2361 stores the rotation's x after its y (the two vstr to sp+0x24/0x28); the
+// rest matches. The DWARF puts TempVec at sp+0x24 and gives CentreVec no location, but the original's code keeps one
+// vector at sp+0x18 in every case that uses one (sharing the slot with 2332's pNearestEffect): 2361's position, the
+// vectors 2376 and 2384 build, and 2396's particle position (its velocity is at sp+0x24). Those are CentreVec, so
+// TempVec is declared first. 2361's multiply and divide share one column in the line table (a DEGTORAD-like macro),
+// which changes nothing; nor does any order of the three rotation statements, or copying the position as
+// `*(CVector *)&ScriptParams[2]` (8 bytes long).
 Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
 {
     Bool8 LatestCmpFlagResult;
@@ -949,7 +948,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
 
     Int32 ModelIndex, ArrayIndex;
 
-    CVector CentreVec, TempVec;
+    CVector TempVec, CentreVec;
 
     Char ScriptBrainName[10];
 
@@ -1533,11 +1532,11 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         return 0;
     case 2376:
         CollectParameters(5);
-        TempVec.x = *(float *)&ScriptParams[0];
-        TempVec.y = *(float *)&ScriptParams[1];
-        TempVec.z = *(float *)&ScriptParams[2];
+        CentreVec.x = *(float *)&ScriptParams[0];
+        CentreVec.y = *(float *)&ScriptParams[1];
+        CentreVec.z = *(float *)&ScriptParams[2];
         fRadius = *(float *)&ScriptParams[4];
-        CExplosion::AddExplosion(NULL, NULL, (eExplosionType)ScriptParams[3], TempVec, 0, true, fRadius, false);
+        CExplosion::AddExplosion(NULL, NULL, (eExplosionType)ScriptParams[3], CentreVec, 0, true, fRadius, false);
         return 0;
     case 2377:
         CollectParameters(2);
@@ -1600,10 +1599,10 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         return 0;
     case 2384:
         CollectParameters(4);
-        TempVec.x = *(float *)&ScriptParams[0];
-        TempVec.y = *(float *)&ScriptParams[1];
-        TempVec.z = *(float *)&ScriptParams[2];
-        CGameLogic::SetUpSkip(TempVec, *(float *)&ScriptParams[3], false, NULL, false);
+        CentreVec.x = *(float *)&ScriptParams[0];
+        CentreVec.y = *(float *)&ScriptParams[1];
+        CentreVec.z = *(float *)&ScriptParams[2];
+        CGameLogic::SetUpSkip(CentreVec, *(float *)&ScriptParams[3], false, NULL, false);
         return 0;
     case 2385:
         CGameLogic::ClearSkip(false);
@@ -1675,13 +1674,13 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
         return 0;
     case 2396:
         CollectParameters(12);
-        TempVec.x = *(float *)&ScriptParams[0];
-        TempVec.y = *(float *)&ScriptParams[1];
-        TempVec.z = *(float *)&ScriptParams[2];
+        CentreVec.x = *(float *)&ScriptParams[0];
+        CentreVec.y = *(float *)&ScriptParams[1];
+        CentreVec.z = *(float *)&ScriptParams[2];
 
-        CentreVec.x = *(float *)&ScriptParams[3];
-        CentreVec.y = *(float *)&ScriptParams[4];
-        CentreVec.z = *(float *)&ScriptParams[5];
+        TempVec.x = *(float *)&ScriptParams[3];
+        TempVec.y = *(float *)&ScriptParams[4];
+        TempVec.z = *(float *)&ScriptParams[5];
         {
             float r = *(float *)&ScriptParams[6];
             float g = *(float *)&ScriptParams[7];
@@ -1691,7 +1690,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand)
             float life = *(float *)&ScriptParams[11];
 
             FxPrtMult_c fxMults(r, g, b, a, size, 1.0f, life);
-            g_fx.m_fxSysSmokeHuge->AddParticle((RwV3d *)&TempVec, (RwV3d *)&CentreVec, 0.0f, &fxMults, -1.0f, 1.2f,
+            g_fx.m_fxSysSmokeHuge->AddParticle((RwV3d *)&CentreVec, (RwV3d *)&TempVec, 0.0f, &fxMults, -1.0f, 1.2f,
                                                0.6f, 0);
         }
         return 0;

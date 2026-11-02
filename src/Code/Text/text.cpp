@@ -35,6 +35,10 @@ static const GxtChar UpperCaseTable[128] = {
 
 bool8 CKeyArray::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard)
 {
+    Int32 C;
+    Int32 SizeRead;
+    Char CharacterFromFile;
+
     Count = Bytes / sizeof(CKeyEntry);
 
     pBuffer = new CKeyEntry[Count];
@@ -109,6 +113,10 @@ CKeyEntry *CKeyArray::BinarySearch(const UInt32 hash_key, CKeyEntry *pBuffer, In
 
 bool8 CData::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard)
 {
+    Int32 C;
+    Int32 SizeRead;
+    Char CharacterFromFile;
+
     Count = Bytes / sizeof(GxtChar);
 
     pBuffer = new GxtChar[Count];
@@ -261,6 +269,10 @@ void TextCopy(GxtChar *pOutStr, const GxtChar *pInStr)
 
 bool8 CText::ReadChunkHeader(ChunkHeader *pHead, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard)
 {
+    Char CharacterFromFile;
+    UInt16 loop;
+    Int32 SizeRead;
+
     CFileMgr::ReadBytes(FileId, (char *)pHead, sizeof(ChunkHeader));
     *pNumCharsRead += sizeof(ChunkHeader);
 
@@ -379,7 +391,10 @@ void CText::LoadMissionPackText()
     Bool8 Found;
     // FAKEMATCH: declared Text-first only to reach the original's size for config/nonmatching.csv; Load and
     // LoadMissionText match with Key-first, which here is 4 bytes long (the TKEY body's flag copy block is placed
-    // before the body instead of falling into the loop header).
+    // before the body instead of falling into the loop header). With Key-first everything else matches (ratio 0.98):
+    // block placement (-debug-only=block-placement) picks that copy block as the chunk loop's top, being the chunk
+    // header block's only single-successor predecessor in the loop; the original lays out the TKEY body first.
+    // The helpers' unused locals (C, SizeRead, CharacterFromFile, loop, from the DWARF) change nothing here.
     Bool8 bReadTextChunk, bReadKeyChunk;
     Char Filename[50];
     Int16 MissionTextIndexToLoad;
