@@ -1,13 +1,12 @@
-// Octree palette quantiser shared by the drivers. All functions match except _rwPalQuantMatchImage (same size, in
-// config/nonmatching.csv). Shapes that mattered: AllocateToLeaf is tail-recursive (TRE turns it into a loop that
-// inlines and unrolls); assignindex/addvolume test depth in a nested if (in the && chain it merges with the da test
-// in the first SimplifyCFG and Reassociate moves it ahead); ResolvePalette's declaration order (k before next) sets
-// the maxvar loop's registers; InitBranch isn't part of CreateCube; nVol clears origin before InitLeaf; the splice
-// table is a 32-entry loop with a shifting mask that clang folds into constants.
-// _rwPalQuantMatchImage: with the line table's `height = img->height; while (height--)` the function is 8 bytes long
-// but aligns with the original at 0.91 (`tools/idiff.py -m`; 0.69 with the FAKEMATCH for loops): what's left is
-// register allocation (the original spills dstpixels at entry and updates it in its slot, keeps the width in r11 and
-// reloads pq from its stack slot; ours keeps dstpixels in a register and spills the width).
+// Octree palette quantiser shared by the drivers. Shapes that mattered: AllocateToLeaf is tail-recursive (TRE turns
+// it into a loop that inlines and unrolls); assignindex/addvolume test depth in a nested if (in the && chain it merges
+// with the da test in the first SimplifyCFG and Reassociate moves it ahead); ResolvePalette's declaration order (k
+// before next) sets the maxvar loop's registers; InitBranch isn't part of CreateCube; nVol clears origin before
+// InitLeaf; the splice table is a 32-entry loop with a shifting mask that clang folds into constants.
+// _rwPalQuantMatchImage walks the source rows with a pointer (`*srcLinePixels++`, which leaves srcLinePixels without
+// a location in the packed loops, as in the DWARF); the unpacked loops count `while (width--)` with no x (the DWARF's
+// x only has locations in the packed loops, and their increment is at the width column); dstLinePixels is set before
+// the width (its location list starts in dstpixels' spill slot).
 #include "palquant.h"
 #include "../../src/plcore/badevice.h"
 #include "../../src/plcore/balibtyp.h"
@@ -42,7 +41,7 @@ static OctNode *CreateCube(RwFreeList *fl)
 
 static OctantMap GetOctAdr(RwRGBA *c)
 {
-    RwInt32 cs = 8 - 5;
+    int cs = 8 - 5;
 
     return (splice[c->red >> cs] << 3) | (splice[c->green >> cs] << 2) | (splice[c->blue >> cs] << 1) |
            splice[c->alpha >> cs];
@@ -576,16 +575,15 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         {
             RwRGBA *palette = img->palette;
 
-            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
-            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
-            for (height = img->height; height; height--)
+            height = img->height;
+            while (height--)
             {
                 RwUInt8 *srcLinePixels = pixels;
 
-                width = img->width;
                 dstLinePixels = dstpixels;
+                width = img->width;
                 for (x = 0; x < width; x++)
-                    MATCHPACKED(&palette[srcLinePixels[x]]);
+                    MATCHPACKED(&palette[*srcLinePixels++]);
 
                 pixels += stride;
                 dstpixels += dststride;
@@ -594,16 +592,15 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         }
         case 32:
         {
-            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
-            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
-            for (height = img->height; height; height--)
+            height = img->height;
+            while (height--)
             {
                 RwRGBA *srcLinePixels = (RwRGBA *)pixels;
 
-                width = img->width;
                 dstLinePixels = dstpixels;
+                width = img->width;
                 for (x = 0; x < width; x++)
-                    MATCHPACKED(&srcLinePixels[x]);
+                    MATCHPACKED(srcLinePixels++);
 
                 pixels += stride;
                 dstpixels += dststride;
@@ -621,21 +618,20 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         {
             RwRGBA *palette = img->palette;
 
-            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
-            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
-            for (height = img->height; height; height--)
+            height = img->height;
+            while (height--)
             {
                 RwUInt8 *srcLinePixels = pixels;
 
-                width = img->width;
                 dstLinePixels = dstpixels;
-                for (x = 0; x < width; x++)
+                width = img->width;
+                while (width--)
                 {
-                    RwRGBA *color = &palette[srcLinePixels[x]];
+                    RwRGBA *color = &palette[*srcLinePixels++];
 
                     Octs = GetOctAdr(color);
                     nodeIndex = GetIndex(pq->root, Octs, 5);
-                    dstLinePixels[x] = nodeIndex;
+                    *dstLinePixels++ = nodeIndex;
                 }
 
                 pixels += stride;
@@ -645,21 +641,20 @@ void _rwPalQuantMatchImage(RwUInt8 *dstpixels, RwInt32 dststride, RwInt32 dstdep
         }
         case 32:
         {
-            // FAKEMATCH (#712): the line table has `height = img->height; while (height--)` here (959:30 is the --), 8
-            // bytes longer in all; this for loop only gives the original's size so the function comes from the original.
-            for (height = img->height; height; height--)
+            height = img->height;
+            while (height--)
             {
                 RwRGBA *srcLinePixels = (RwRGBA *)pixels;
 
-                width = img->width;
                 dstLinePixels = dstpixels;
-                for (x = 0; x < width; x++)
+                width = img->width;
+                while (width--)
                 {
-                    RwRGBA *color = &srcLinePixels[x];
+                    RwRGBA *color = srcLinePixels++;
 
                     Octs = GetOctAdr(color);
                     nodeIndex = GetIndex(pq->root, Octs, 5);
-                    dstLinePixels[x] = nodeIndex;
+                    *dstLinePixels++ = nodeIndex;
                 }
 
                 pixels += stride;
