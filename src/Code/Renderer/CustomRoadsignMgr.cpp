@@ -12,9 +12,6 @@
 RwTexture *CCustomRoadsignMgr::pCharsetTex;
 
 static uint8 *pLockedCharsetRaster;
-// FAKEMATCH (#362): the original's three-line offsets are a switch table clang made itself (no symbol); written as an
-// array, clang promotes it into the literal pool like the original, and the .L label keeps its name out of .symtab
-static const float TransY3[3] __asm__(".LTransY3") = {0.5f, -0.5f, -1.5f};
 
 static bool8 drawPlateTextEE(char *TheText, int32 nNumLetters, RwRaster *pCharsetRaster, uint16 *pPalette1555,
                              RwRaster *pPlateRaster);
@@ -296,9 +293,13 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomicA(float fRsWidth, float fRsHei
             switch (i)
             {
             case 0:
+                trans.y = LineHeight * 0.5f;
+                break;
             case 1:
+                trans.y = LineHeight * -0.5f;
+                break;
             case 2:
-                trans.y = LineHeight * TransY3[i];
+                trans.y = LineHeight * -1.5f;
                 break;
             }
             break;
