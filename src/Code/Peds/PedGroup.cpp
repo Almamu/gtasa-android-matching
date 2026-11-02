@@ -1,4 +1,5 @@
-// Every function matches. ComputeResponseLeaderEnteredCar's `pLastFollower = membership.GetLeader()` re-reads the
+// Every function matches. CGroupEventHandler::ComputeResponseLeaderExitedCar has a FAKEMATCH (#1422; see the `default:` of
+// its AnimGroup switch). ComputeResponseLeaderEnteredCar's `pLastFollower = membership.GetLeader()` re-reads the
 // leader (GVN removes the load only after LoopSimplify; the non-empty block before the while loop places the split
 // outer header so the latch compares `cmp #6; blt`).
 // Also left:
@@ -1481,12 +1482,14 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                 }
                 break;
                 default:
-                    // the redundant `pVeh &&` (pVeh is known non-null here) gives the default arm its own test: it
-                    // keeps the first SimplifyCFG from hoisting the two arms' fire tests (`icmp ne`) into the range
-                    // block before InstCombine turns each into `eq`, which sets the order of the four CTaskSimpleNone
-                    // vtable spills. EarlyCSE folds it, so it leaves no code or row (unconfirmed, but no FAKEMATCH: a
-                    // plain null check the DWARF can't tell apart). The range test's row is still unexplained: the
-                    // original has it at 1932:71, after the loads at :11/:17, where a switch gives its keyword.
+                    // FAKEMATCH (#1422): the redundant `pVeh &&` (pVeh is known non-null here) gives the default arm
+                    // its own test: it keeps the first SimplifyCFG from hoisting the two arms' fire tests (`icmp ne`)
+                    // into the range block before InstCombine turns each into `eq`, which sets the order of the four
+                    // CTaskSimpleNone vtable spills. EarlyCSE folds it, so it leaves no code, but the line table
+                    // contradicts it: the original's two fire tests (1934, 1949) have their rows at the same offsets
+                    // from the `if` (+21, +46), so they're written alike; here the default's are 8 further. The range
+                    // test's row (1932:71, right of the condition's loads at :11/:17) is unexplained too: a switch puts
+                    // it at its keyword, even with labels or the arm's `if` on its line.
                     if (pVeh && pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
                         // the range is the DWARF's (the inlined call's min and max are constants); the code
