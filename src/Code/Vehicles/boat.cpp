@@ -187,38 +187,38 @@ void CBoat::PreRender()
     SetComponentRotation(m_aBoatNodes[7], 2, -m_fSteerAngle, true);
 
     int nPropAlpha = (1.0f - MIN(2.0f * m_fEngineSpeed / (PI / 8.0f), 1.0f)) * 255.0f;
-    int32 nCompStatic = 9;
-    int32 nCompMoving = 8;
+    int32 nCompStatic = 8;
+    int32 nCompMoving = 9;
     float fRotationDirn = 1.0f;
 
     m_fPropellerAngle += m_fEngineSpeed * CTimer::GetTimeStep();
     while (m_fPropellerAngle > TWOPI)
         m_fPropellerAngle -= TWOPI;
 
-    while (nCompMoving <= 10)
+    while (nCompStatic <= 10)
     {
-        if (m_aBoatNodes[nCompMoving])
-        {
-            SetComponentRotation(m_aBoatNodes[nCompMoving], 1, 2.0f * fRotationDirn * m_fPropellerAngle, true);
-
-            pRotorAtomic = NULL;
-            RwFrameForAllObjects(m_aBoatNodes[nCompMoving], GetCurrentAtomicObjectCB, ppAtomicData);
-            if (pRotorAtomic)
-                SetComponentAtomicAlpha(pRotorAtomic, nPropAlpha);
-        }
-
         if (m_aBoatNodes[nCompStatic])
         {
-            SetComponentRotation(m_aBoatNodes[nCompStatic], 1, -fRotationDirn * m_fPropellerAngle, true);
+            SetComponentRotation(m_aBoatNodes[nCompStatic], 1, 2.0f * fRotationDirn * m_fPropellerAngle, true);
 
             pRotorAtomic = NULL;
             RwFrameForAllObjects(m_aBoatNodes[nCompStatic], GetCurrentAtomicObjectCB, ppAtomicData);
             if (pRotorAtomic)
+                SetComponentAtomicAlpha(pRotorAtomic, nPropAlpha);
+        }
+
+        if (m_aBoatNodes[nCompMoving])
+        {
+            SetComponentRotation(m_aBoatNodes[nCompMoving], 1, -fRotationDirn * m_fPropellerAngle, true);
+
+            pRotorAtomic = NULL;
+            RwFrameForAllObjects(m_aBoatNodes[nCompMoving], GetCurrentAtomicObjectCB, ppAtomicData);
+            if (pRotorAtomic)
                 SetComponentAtomicAlpha(pRotorAtomic, MAX(150 - nPropAlpha, 0));
         }
 
-        nCompMoving += 2;
         nCompStatic += 2;
+        nCompMoving += 2;
         fRotationDirn = -1.0f;
     }
 

@@ -1269,7 +1269,7 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
     CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(GetWeapon()->m_eWeaponType, GetWeaponSkill());
     GetWeapon()->m_nAmmoInClip = MIN(GetWeapon()->m_nAmmoTotal, (int32)pWeaponInfo->m_nAmmo);
 
-    if (!(pWeaponInfo->m_nFlags & WEAPONINFO_CANAIM))
+    if (!pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM))
         ClearWeaponTarget();
 
     if (!(pWeaponInfo->m_nFlags & WEAPONINFO_ONLYFREEAIM))
@@ -1277,7 +1277,10 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType)
 
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject, ANIM_WEAPON_ATTACK);
     if (pAnim)
-        pAnim->SetFlag(ASSOC_FADEOUTWHENDONE | ASSOC_RUNNING);
+    {
+        pAnim->SetFlag(ASSOC_RUNNING);
+        pAnim->SetFlag(ASSOC_FADEOUTWHENDONE);
+    }
 
     TheCamera.ClearPlayerWeaponMode();
 }

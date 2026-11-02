@@ -201,7 +201,7 @@ void CHeli::ProcessControl()
             }
             else
             {
-                TargetPos = GetPosition() + GetForward() * 10.0f - GetUp() * 30.0f;
+                TargetPos = GetPosition() + GetForward() * 10.0f + GetUp() * -30.0f;
                 TargetSpeed = m_vecMoveSpeed;
             }
 

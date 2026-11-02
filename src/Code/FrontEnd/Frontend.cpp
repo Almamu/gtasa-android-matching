@@ -80,7 +80,7 @@ CMenuManager::CMenuManager()
     m_DeleteAllBoundControls = false;
     m_DeleteAllNextDefine = false;
     m_PrefsSubSystem = 0;
-    SetDefaultPreferences(4);
+    SetDefaultPreferences(27);
     SetDefaultPreferences(37);
     pControlEdit = NULL;
     OS_Language = 0;
@@ -95,7 +95,7 @@ CMenuManager::CMenuManager()
     MouseInBounds = 16;
     bPauseWhenInWidescreen = false;
     SetDefaultPreferences(3);
-    SetDefaultPreferences(27);
+    SetDefaultPreferences(4);
     m_PrefsRadioStation = CAEAudioUtility::GetRandomNumberInRange(1, 13);
     m_KeyPressedCode = -1;
     bFrontEnd_ReloadObrTxtGxt = false;

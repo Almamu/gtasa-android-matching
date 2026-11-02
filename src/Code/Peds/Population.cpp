@@ -1109,7 +1109,7 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc, const CVector &vecPos
     case PEDTYPE_CIVMALE:
     case PEDTYPE_CIVFEMALE:
         pPed = new CCivilianPed(PedType, PedOcc);
-        if (CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT) || CCheat::IsCheatActive(CCheat::WEAPONSFORALL_CHEAT))
+        if (CCheat::IsCheatActive(CCheat::WEAPONSFORALL_CHEAT) || CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT))
         {
             // the weapon types are literals, as the original's table has them
             switch (CGeneral::GetRandomNumber() % 5)
@@ -1530,7 +1530,7 @@ int32 CPopulation::ChooseCivilianOccupation(bool bMustBeMale, bool bMustBeFemale
                 MI != AvoidThisOccupation)
             {
                 if ((CPopCycle::PedIsAcceptableInCurrentZone(MI) || CGame::currArea) &&
-                    (bOnlyOnFoots == false || ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(0x1000)))
+                    (bOnlyOnFoots == false || ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(12)))
                 {
                     if (bMustBeMale == false || IsMale(MI))
                     {
@@ -1636,7 +1636,7 @@ int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale, CVehicle
                     {
                         if (CCheat::IsPopulationCheatActive() ||
                             (CPopCycle::PedIsAcceptableInCurrentZone(MI) == true &&
-                             ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(1 << VehicleList)))
+                             ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->CanPedDriveCars(VehicleList)))
                         {
                             if (bMustBeMale == true && !IsMale(MI))
                                 continue;

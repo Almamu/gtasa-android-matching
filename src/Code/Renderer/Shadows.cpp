@@ -1625,7 +1625,7 @@ static CVector *IntersectEntityRenderTriangleCB(CVector *collTriangle, CVector *
         return collTriangle;
 
     RwV3d vShad[3];
-    CVector adj = *collNormal * -0.028f;
+    CVector adj = -*collNormal * 0.028f;
     RwV3d newVerts[3];
     RwV3dAdd(&newVerts[0], &collVerts[0], &adj);
     RwV3dAdd(&newVerts[1], &collVerts[1], &adj);
@@ -1742,7 +1742,7 @@ inline void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
             param.fade = FALSE;
             param.shadowValue = Brightness;
 
-            const float MAX_COLL_DIST = 10.0f;
+            const float MAX_COLL_DIST = 2.0f;
             const float MAX_COLL_DIST_SQR = MAX_COLL_DIST * MAX_COLL_DIST;
 
             RwMatrix LTMmatrix;
