@@ -3365,23 +3365,25 @@ void CEventHandler::ComputePedThreatResponse(CEvent *pEvent, CTask *pTaskActive,
 
 void CEventHandler::ComputePedThreatBadlyLitResponse(CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest)
 {
-    CEventAcquaintancePedHateBadlyLit *pPedAcquaintanceEvent = (CEventAcquaintancePedHateBadlyLit *)pEvent;
+    const CEventAcquaintancePedHateBadlyLit *pPedAcquaintanceEvent = (const CEventAcquaintancePedHateBadlyLit *)pEvent;
     CPed *pAcquaintancePed = pPedAcquaintanceEvent->GetAcquaintancePed();
-    if (pAcquaintancePed)
+    if (!pAcquaintancePed)
     {
-        const int iTaskType = pPedAcquaintanceEvent->GetResponseTaskType();
-        switch (iTaskType)
-        {
-        case CTaskTypes::TASK_COMPLEX_INVESTIGATE_DISTURBANCE:
-        {
-            const CVector &vTargetPos = pPedAcquaintanceEvent->GetTargetPosAtSpotTime();
-            m_pTaskEventResponse = new CTaskComplexInvestigateDisturbance(vTargetPos, pAcquaintancePed);
-            break;
-        }
-        case CTaskTypes::TASK_NONE:
-            m_pTaskEventResponse = NULL;
-            break;
-        }
+        return;
+    }
+
+    const int iSpotTime = pPedAcquaintanceEvent->GetTimeSpotted();
+    const CVector &vTargetPos = pPedAcquaintanceEvent->GetTargetPosAtSpotTime();
+
+    const int iTaskType = pPedAcquaintanceEvent->GetResponseTaskType();
+    switch (iTaskType)
+    {
+    case CTaskTypes::TASK_COMPLEX_INVESTIGATE_DISTURBANCE:
+        m_pTaskEventResponse = new CTaskComplexInvestigateDisturbance(vTargetPos, pAcquaintancePed);
+        break;
+    case CTaskTypes::TASK_NONE:
+        m_pTaskEventResponse = NULL;
+        break;
     }
 }
 
