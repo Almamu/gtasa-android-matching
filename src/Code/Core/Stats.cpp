@@ -1,23 +1,17 @@
-// Not matching yet (chunk #133): every function is drafted; 50 of the 51 match (tools/funcdiff.py against the piece).
-// Left:
-// - ConstructStatLine: 11824 against 11920; register allocation: the original keeps Index in its stack slot (co in
-//   r9, -99 in r8, rematerialised after r8's other uses) and tail-duplicates the `Index += 2; store` blocks, ours
-//   keeps Index in r9 and rematerialises -99 at its uses. The loop's text matches the line table's columns
-//   (`while (pCurrent_category[co].stat_num != -99)`); co is DW_AT_const_value 0 in both.
-//   Greedy's trace (cc-debug.sh -debug-only=regalloc, 2026-10-31): the -99 (t2MOVi16 65437, hoisted to the entry in
-//   both) has spill weight 2.325e-4 (halved for rematerialisation), Index (coalesced with the return value, so every
-//   `return 0` is a def) 2.387e-4: 2.6% apart. A heavier interval (w 3.3e-3) takes the -99's R8, the -99 can't evict
-//   Index and is split and rematerialised; the original's outcome needs Index lighter than the -99. The inlined
-//   helpers follow the DWARF (dwcmp clean); the weights didn't move.
-//   Branch weights (IR surgery: `!prof` on the frontend IR's branches, then the full pipeline, 2026-10-31): only the
-//   loop body's first test moves the weights much. `show` is a bool8 (unsigned char), so BranchProbabilityInfo's zero
-//   heuristic makes `show != 0` 20:12 likely; at 16:16 (or the GetStatValue test at 1:4) Index's weight drops below
-//   the -99's (ratio 0.96) and the function comes out at the original's 3344 instructions (11908 bytes, idiff 0.80
-//   against 0.65 now; the rest is stack-slot order). 18:14 through 12:20 give 11904-11964, none 11920. The
-//   SafeToShowThisStat test (inlined; its weight is lost to jump threading), the stat_num < 10/100 tests and the
-//   loop exit test don't flip it; `!details` 4:1 only narrows it (1.019). The source shape behind a 50/50 `show`
-//   test isn't found: the original tests it with ldrb/cbnz at 930:34 (the `||`), so it's compared with 0 like ours.
-// LoadActionReactionStats matches with a dead `c_num++` at the end of its loop (see there).
+// Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; its
+// best attempt stays here, at the original's size, with a NONMATCHING note in place):
+// - ConstructStatLine: the post-RA scheduler places case 327's AudioEngine GOT address two instructions later.
+// Shapes found from the binary that a reviewer may want to know about (ConstructStatLine):
+// - The STAT_*_LINE macros end in `Index++`, so a conditional one needs braces: the original only counts the line
+//   when the condition holds (cases 252-257 and 173).
+// - FindPlayerPed has a default argument (-1): the line table's columns fit `FindPlayerPed()`, not `(-1)` (lines 1351
+//   and 1363). Case 328 initialises CurrentWeaponType with a `?:` (both calls on its declaration's line), which
+//   gives the original's ldrh; an if/else assignment loads the full word.
+// - Case 329's loop condition reads `lwt + 1 <= 10` (`+` at 1383:33; `lwt + 1 < 11` gives the same code: a free
+//   choice). With `lwt < 10` GVN shares it with the `lwt + 1 < 10` test inside, which no longer becomes `lwt != 9`.
+// LoadActionReactionStats matches with a dead `c_num++` at the end of its loop (see there); it isn't a FAKEMATCH:
+// c_num is in the DWARF (const 0, which our increment gives too) and lines 2071-2074 have no code. Line 2068 loads
+// num at column 7 with no compare: an `if (num ...)` whose body leaves no code (unconfirmed, not reproduced).
 #include "Stats.h"
 #include "StatsDisplayList.h"
 #include "Timer.h"
@@ -610,6 +604,10 @@ float CStats::GetPercentageProgress()
     } \
     Index++
 
+// NONMATCHING: same size (11920 bytes), idiff 0.999: in case 327, the post-RA scheduler puts the AudioEngine GOT
+// address's `add r0, pc` after the first unrolled compare of FindLeastFavoriteRadioStation (the original: right after
+// its literal load). Statement order, the comparison's direction, the loop bound's spelling and IR moves of the
+// block's lifetime marker and Index increment don't move it; case 326 (FindMostFavoriteRadioStation) matches.
 Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
 {
     Int32 Index = 0;
@@ -714,7 +712,9 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                     case 256:
                     case 257:
                         if (GetStatValue(stat_num) > 0.0f)
+                        {
                             STAT_NUMBER_LINE(float, GetStatValue(stat_num), 2);
+                        }
                         break;
                     case 164:
                         STAT_NUMBER_LINE(int32, CWorld::Players[0].pPed->m_nArmour, 0);
@@ -878,7 +878,9 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                         FlightHours = FlightMinutes / 60;
                         FlightMinutes = FlightMinutes % 60;
                         if (FlightHours > 0 || FlightMinutes > 0)
+                        {
                             STAT_TWO_NUMBER_LINE(FlightHours, FlightMinutes, 1);
+                        }
                         break;
                     }
                     case 330:
@@ -1004,11 +1006,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                     }
                     case 328:
                     {
-                        uint16 CurrentWeaponType;
-                        if (FindPlayerPed(-1))
-                            CurrentWeaponType = FindPlayerPed(-1)->GetWeapon()->GetWeaponType();
-                        else
-                            CurrentWeaponType = 0;
+                        uint16 CurrentWeaponType = FindPlayerPed() ? FindPlayerPed()->GetWeapon()->GetWeaponType() : 0;
 
                         if (CurrentWeaponType == WEAPONTYPE_TEC9)
                             CurrentWeaponType = WEAPONTYPE_MICRO_UZI;
@@ -1018,7 +1016,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                             uint8 CurrentWeaponTypeDisplay = CurrentWeaponType - WEAPONTYPE_PISTOL + 1;
                             STAT_NUMBER_LINE(int32, GetStatValue(CurrentWeaponTypeDisplay + 68), 0);
 
-                            if (FindPlayerPed(-1) && FindPlayerPed(-1)->GetWeapon()->GetWeaponType() == WEAPONTYPE_TEC9)
+                            if (FindPlayerPed() && FindPlayerPed()->GetWeapon()->GetWeaponType() == WEAPONTYPE_TEC9)
                                 CurrentWeaponTypeDisplay = 11;
 
                             if (CurrentWeaponTypeDisplay < 10)
@@ -1033,7 +1031,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory)
                     }
                     case 329:
                         STAT_HEADING_LINE();
-                        for (uint16 lwt = 0; lwt < 10; lwt++)
+                        for (uint16 lwt = 0; lwt + 1 <= 10; lwt++)
                         {
                             if (lwt + 1 < 10)
                                 sprintf(gString, "STWE00%d", lwt + 1);
