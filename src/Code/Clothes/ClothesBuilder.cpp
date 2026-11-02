@@ -102,26 +102,38 @@ void CClothesBuilder::RequestGeometry(int32 index, uint32 key)
 
 static void WorkOutRatios(CPedClothesDesc &clothesDesc, float &normal, float &fatness, float &strength)
 {
-    // FAKEMATCH (#1083): the original has no inlined CMaths::Max/Min here. Its line table says: fatStat from GetFatStat()
-    // and muscleStat from GetStatValue(23) on two lines, then `fatStat -= 200.0f`, two if-clamps to 0, fatness from
-    // an if/else on `fatStat < 0.0f` (/ 1600 or / 800, the vdiv merged on line 0), `strength = muscleStat / 1000`,
-    // two if-clamps to 1, `normal = 1.0f - (fatness + strength)` and `if (fatness + strength > 1.0f)` with a block
-    // declaring `total`. Written that way, LLVM folds the `fatStat < 0.0f` test after the clamp (the original keeps it).
-    float fatStat = CMaths::Max(clothesDesc.GetFatStat() + -200.0f, 0.0f);
-    float muscleStat = CMaths::Max(CStats::GetStatValue(23), 0.0f);
+    float fatStat = clothesDesc.GetFatStat();
+    float muscleStat = CStats::GetStatValue(23);
 
-    normal = 0.0f;
-    fatness = CMaths::Min(fatStat / (fatStat < 0.0f ? 1600.0f : 800.0f), 1.0f);
-    strength = CMaths::Min(muscleStat / 1000.0f, 1.0f);
+    fatStat -= 200.0f;
+
+    if (muscleStat < 0.0f)
+        muscleStat = 0.0f;
+
+    if (fatStat < 0.0f)
+        fatStat = 0.0f;
+
+    // `>= 0.0f`, not `< 0.0f` with the arms swapped: InstSimplify threads a `fatStat < 0.0f` through the clamp's select
+    // (the same compare as its condition) and folds it, so only 800 would be left; the original keeps the test.
+    if (fatStat >= 0.0f)
+        fatness = fatStat / 800.0f;
+    else
+        fatness = fatStat / 1600.0f;
+    strength = muscleStat / 1000.0f;
+
+    if (fatness > 1.0f)
+        fatness = 1.0f;
+
+    if (strength > 1.0f)
+        strength = 1.0f;
+
+    normal = 1.0f - (fatness + strength);
+    if (fatness + strength > 1.0f)
     {
-        float total = strength + fatness;
-        if (total > 1.0f)
-        {
-            fatness /= total;
-            strength /= total;
-        }
-        else
-            normal = 1.0f - total;
+        float total = fatness + strength;
+        fatness /= total;
+        strength /= total;
+        normal = 0.0f;
     }
 }
 
