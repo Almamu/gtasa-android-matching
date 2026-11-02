@@ -68,18 +68,20 @@ function of `our.o` (or each `-f` name) this prints what differs:
   `v1` in `CWeapon::FireProjectile`), and a loop counter's constants where the inlined loop starts
   (`FindLeastFavoriteRadioStation`'s `i`, `=+2 =+1` against `=3 =2`: the loop starts at 1, not 2). Hints as well:
   a callee's `this` in a register on one side only is often register allocation.
-- `--types`: the types of the parameters and locals both sides have (by name), the function's own and those of
-  its inlined calls (nested ones too, paired as `--inlined` pairs them), as the source spelled them: typedefs by
-  name (`Int32`, `RwUInt8`), pointers, references, `const`/`volatile`, arrays with their bounds, function types,
-  and structs, classes, unions and enums by their qualified name (compared by name: the two files' DIEs differ;
-  an anonymous one is its kind and its members' or enumerators' names, `struct{x,y,z}`). `types:NAMES` lists the
-  locals whose types differ once typedefs are resolved (another width, signedness, struct or pointer: that changes
-  code, `MatFXGetData`'s `RwUInt8 pass` where the draft had `RwUInt32`), `typedefs:NAMES` those that differ only
-  in how a typedef spells one type (`int` against `Int32`, `int32` against `Int32`, `bool8` against `Bool8`:
-  the code is the same, but the original's spelling is the source's, and a constant of a plain `int` is
-  `DW_OP_consts` where a typedef's is `DW_OP_constu`). One line each (`type!`) with the callee and its call lines
-  for an inlined call's (`Outer > Inner@91>94`; the same difference in several copies is printed once), both
-  types, and `(typedef only)` for the second kind.
+- `--types`: the types of the parameters and locals both sides have (by name; of several with one name, those of
+  one type are paired first), the function's own and those of its inlined calls (nested ones too, paired as
+  `--inlined` pairs them), as the source spelled them: typedefs by name (`Int32`, `RwUInt8`), pointers,
+  references, `const`/`volatile`, arrays with their bounds, function types, and structs, classes, unions and enums
+  by their qualified name (compared by name: the two files' DIEs differ; an anonymous one is its kind and its
+  members' or enumerators' names, `struct{x,y,z}`). `types:NAMES` lists the locals whose types differ once
+  typedefs are resolved (another width, signedness, struct, pointer or reference: that changes code or logic,
+  `MatFXGetData`'s `RwUInt8 pass` where the draft had `RwUInt32`), `consts:NAMES` those that differ only in
+  `const` (`float` against `const float`: rarely code, but the source's spelling), `typedefs:NAMES` those that
+  differ only in how a typedef spells one type (`int` against `Int32`, `int32` against `Int32`: the code is the
+  same, but the original's spelling is the source's, and a constant of a plain `int` is `DW_OP_consts` where a
+  typedef's is `DW_OP_constu`). One line each (`type!`) with the callee and its call lines for an inlined call's
+  (`Outer > Inner@91>94`; the same difference in several copies is printed once), both types, and
+  `(const only)` or `(typedef only)` for the last two kinds.
 - `--scopes`: the lexical blocks (`DW_TAG_lexical_block`) the function's own locals are declared in, against the
   original's (inlined callees' blocks are their header's, the same in every user, and aren't compared). LLVM emits a
   block only for a scope that declares a local (one that only holds other scopes is flattened), so a local's depth
@@ -631,19 +633,23 @@ def var_types(d, die):
 
 
 def compare_types(orig, odie, ours, udie, paired):
-    """The parameters and locals both sides have (by name, those of one name in order) whose types differ, the
+    """The parameters and locals both sides have (by name; of several with one name, those of one type first, then
+    the rest in order) whose types differ, the
     function's own and those of each pair of inlined calls (from `pair_calls`): (chain, name, the original's
     type, ours, kind), the chain () for the function's own; the kind is `typedefs` when they differ only in how
     typedefs spell them, `consts` when only in `const` (and typedefs), `types` otherwise."""
     out = []
     for chain, x, y in [((), odie, udie)] + list(paired):
-        a, b, used = var_types(orig, x), var_types(ours, y), set()
-        for name, _, t in a:
-            j = next((j for j, v in enumerate(b) if v[0] == name and j not in used), None)
-            if j is None:
-                continue
-            used.add(j)
-            u = b[j][2]
+        a, b = var_types(orig, x), var_types(ours, y)
+        pairs = {}
+        for same in (True, False):  # locals of one name in several blocks: those of one type first
+            for i, (name, _, t) in enumerate(a):
+                j = next((j for j, v in enumerate(b) if v[0] == name and j not in pairs.values()
+                          and (not same or v[2][0] == t[0])), None)
+                if i not in pairs and j is not None:
+                    pairs[i] = j
+        for i, j in sorted(pairs.items()):
+            name, t, u = a[i][0], a[i][2], b[j][2]
             if t[0] != u[0]:
                 kind = "typedefs" if t[1] == u[1] else "consts" if t[2] == u[2] else "types"
                 out.append((chain, name, t[0], u[0], kind))
