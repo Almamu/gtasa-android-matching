@@ -16,10 +16,9 @@
 // - CPedGroupMembership::CPedGroupMembership has a FAKEMATCH reference to CPedGroups::ms_groups (#1268).
 // - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
 //   original's is savegame_overlay.o's, with its inline helpers) and the CTaskComplexSeekEntity<Standard> copies.
-// - guesses, marked where they are: CPedGroups::Process's iDecisionMakerType sentinel, the d of ComputeDoDealResponse
-//   and ComputeGreetResponse, ComputeFleePedResponse's random range and PlaceChatGroup's radius formula. The leader
-//   slot is written as 7 where the columns suggest a named constant (`CPedGroupMembership::LEADER`-like, 27
-//   characters; the name isn't in the DWARF).
+// - guesses, marked where they are: the d of ComputeDoDealResponse and ComputeGreetResponse, ComputeFleePedResponse's
+//   random range and PlaceChatGroup's radius formula. The leader slot is written as 7 where the columns suggest a
+//   named constant (`CPedGroupMembership::LEADER`-like, 27 characters; the name isn't in the DWARF).
 // The globals are defined where the compile unit's DWARF puts them (allocators before
 // CPedGroupDefaultTaskAllocators::Get, CPedGroups' statics before AddGroup, the gang sizes before PlaceGroup): that
 // gives the original's .ARM.extab order and the static initialiser's numbering (`__cxx_global_var_init.7` for
@@ -2819,28 +2818,29 @@ void CPedGroups::Process()
         }
     }
 
-    // the sentinel is unconfirmed: the compiler threads it away
-    int iDecisionMakerType = -2;
+    // the compiler threads the sentinel away; the DWARF gives its value (iDecisionMakerType's location list and the
+    // inlined SetGroupDecisionMakerType's iDecisionMaker: 20, MAX_NUM_DECISION_MAKER_TYPES)
+    int iDecisionMakerType = CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES;
     if (CTheScripts::IsPlayerOnAMission() && !ms_bIsPlayerOnAMission)
     {
         ms_iNoOfPlayerKills = 0;
-        iDecisionMakerType = 9;
+        iDecisionMakerType = CDecisionMakerTypes::DECISION_MAKER_GROUP_RANDOM_PASSIVE;
     }
     else if (!CTheScripts::IsPlayerOnAMission() && ms_bIsPlayerOnAMission)
     {
         ms_iNoOfPlayerKills = 0;
-        iDecisionMakerType = -1;
+        iDecisionMakerType = CDecisionMakerTypes::DEFAULT_DECISION_MAKER;
     }
     else if (CTheScripts::IsPlayerOnAMission() && ms_iNoOfPlayerKills == 8)
     {
-        iDecisionMakerType = -1;
+        iDecisionMakerType = CDecisionMakerTypes::DEFAULT_DECISION_MAKER;
     }
     else if (CTheScripts::IsPlayerOnAMission())
     {
-        iDecisionMakerType = 9;
+        iDecisionMakerType = CDecisionMakerTypes::DECISION_MAKER_GROUP_RANDOM_PASSIVE;
     }
 
-    if (iDecisionMakerType != -2)
+    if (iDecisionMakerType != CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES)
     {
         for (i = 0; i < 8; i++)
         {

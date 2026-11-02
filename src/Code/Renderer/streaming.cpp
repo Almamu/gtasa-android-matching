@@ -3493,7 +3493,7 @@ void CStreaming::PossiblyStreamCarOutAfterCreation(Int32 MI)
 {
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(MI);
 
-    if (pModelInfo->GetFlag(1))
+    if (pModelInfo->GetFlag(0))
     {
         if (CGeneral::GetRandomNumber() & 1)
         {

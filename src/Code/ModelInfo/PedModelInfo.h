@@ -78,7 +78,7 @@ public:
     void SetRace(UInt8 Race) { m_Race = Race; }
     UInt8 GetRace() { return m_Race; }
     void SetFlags(uint32 flags) { m_flags = flags; }
-    bool GetFlag(uint32 type) { return (m_flags & type) != 0; }
+    bool GetFlag(uint32 type) { return (m_flags & (1 << type)) != 0; }
     static RwTexture *GetLastFaceTexture();
     void SetFaceTexture(RwTexture *pTexture);
     CColModel *GetHitColModel() { return m_pHitColModel; }

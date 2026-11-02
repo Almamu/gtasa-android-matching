@@ -210,7 +210,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
                     if (pPed->GetCharCreatedBy() == RANDOM_CHAR && !pPed->m_nFlags.bRemoveFromWorld &&
                         !pPed->m_nPedFlags.bFadeOut && !IsPedDead(pPed))
                     {
-                        if (((CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex()))->GetFlag(1))
+                        if (((CPedModelInfo *)CModelInfo::GetModelInfo(pPed->GetModelIndex()))->GetFlag(0))
                         {
                             if (CPedGroups::GetPedsGroup(pPed) == NULL)
                             {
