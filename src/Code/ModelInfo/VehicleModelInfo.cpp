@@ -1094,9 +1094,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
 
         if (pVehicle->pAssocArray[i].flags & 0x2)
         {
-            RpAtomic *pAtomics[2];
-
-            pAtomics[0] = pAtomics[1] = NULL;
+            RpAtomic *pAtomics[2] = {NULL, NULL};
 
             RwFrameForAllChildren((RwFrame *)assoc.pObject, CollapseFramesCB, assoc.pObject);
             RwFrameUpdateObjects((RwFrame *)assoc.pObject);
@@ -1140,7 +1138,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
                         RwFrameAddChild((RwFrame *)assoc.pObject, pExtraFrame);
                         RwMatrix *pExtraMatrix = RwFrameGetMatrix(pExtraFrame);
                         RwMatrixSetIdentityMacro(pExtraMatrix);
-                        const float DOUBLE_WHEEL_POS_MULT = 1.15f;
+                        static float DOUBLE_WHEEL_POS_MULT = 1.15f;
                         pExtraMatrix->pos.x = -0.25f * DOUBLE_WHEEL_POS_MULT;
 
                         RpClumpAddAtomic((RpClump *)m_pRwObject, pAtomic);
@@ -1155,7 +1153,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
             pAtomic = RpAtomicClone(pParentCloneAtomic);
             RpAtomicSetFrame(pAtomic, (RwFrame *)assoc.pObject);
             RpClumpAddAtomic((RpClump *)m_pRwObject, pAtomic);
-            CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, AtomicDefaultRenderCallBack);
+            CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, CVisibilityPlugins::RenderWheelAtomicCB);
         }
     }
 }

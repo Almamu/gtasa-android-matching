@@ -367,7 +367,7 @@ void CGlass::GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CV
                     pNewPane->Matrix.GetUp().y = UpVec.y * UpScale / UpLength;
                     pNewPane->Matrix.GetUp().z = UpVec.z * UpScale / UpLength;
 
-                    Temp = CrossProduct(pNewPane->Matrix.GetUp(), pNewPane->Matrix.GetRight());
+                    Temp = CrossProduct(pNewPane->Matrix.GetRight(), pNewPane->Matrix.GetUp());
                     Temp.Normalise();
 
                     pNewPane->Matrix.GetForward().x = Temp.x;
