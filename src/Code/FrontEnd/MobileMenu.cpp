@@ -12,10 +12,12 @@
 #include "Telemetry.h"
 #include "TouchInterface.h"
 #include "Widget.h"
+#include "../Animation/AnimManager.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Audio/AEAudioHardware.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/RadioStations.h"
 #include "../Control/entryexits.h"
 #include "../Control/script.h"
 #include "../Core/Camera.h"
@@ -75,7 +77,7 @@ void Menu_ApplyLanguage();
 bool Menu_DeleteSlot(int slot);
 void Menu_PopulateSaves(bool ForceUpdate);
 extern "C" bool ForceGermanBuild;
-extern int SaveGameStateType;
+extern eSaveTypes SaveGameStateType;
 extern "C" int skipFrame;
 bool Menu_LoadSlot(int slot);
 bool Menu_IsPlayingGame(bool);
@@ -2307,7 +2309,7 @@ public:
         AddItem(new RadioSelection);
         AddItem(new ActionSelection("MOB_RTD", OnRestoreDefaults, 0));
         renderLastAtBottom = true;
-        if (MobileSettings::Get(MS_DefaultStation) <= 12)
+        if (MobileSettings::Get(MS_DefaultStation) <= RS_MP3)
         {
             AudioEngine.StartRadio(MobileSettings::Get(MS_DefaultStation), 0);
             AudioEngine.Service();
@@ -2416,7 +2418,7 @@ public:
             if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], ul, lr))
             {
                 int station = (int)((gMobileMenu.pointerCoords[lastDevice].x - ul.x) * 12.0f / (lr.x - ul.x)) + 1;
-                if (station != 12 && station != MobileSettings::Get(MS_DefaultStation))
+                if (station != RS_MP3 && station != MobileSettings::Get(MS_DefaultStation))
                 {
                     MobileSettings::Set(MS_DefaultStation, station);
                     AudioEngine.RetuneRadio(station);
@@ -2605,7 +2607,7 @@ public:
 
         void Save()
         {
-            SaveGameStateType = 6;
+            SaveGameStateType = eNormalSave;
             int8 result = PcSaveHelper.SaveSlot(slotNum, false);
             if (IsCloudSlot(slotNum))
                 PushScreen(new CloudWaitScreen("FET_SG", "FESZ_WR", SaveDone, &slotNum), false);
