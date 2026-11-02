@@ -804,16 +804,14 @@ float fRotRamp = 1.03f;
 
 void CHeli::UpdateHelis()
 {
-    Int32 NumRandomHelis, ReqNumHelis, Allowed;
+    Int32 NumRandomHelis = 0, ReqNumHelis, Allowed;
     CHeli *pNewHeli;
-    bool bWeHaveAPoliceHeli;
+    bool bWeHaveAPoliceHeli = false;
 
     NumberOfSearchLights = 0;
 
     ReqNumHelis = FindPlayerWanted(-1)->NumOfHelisRequired();
 
-    NumRandomHelis = 0;
-    bWeHaveAPoliceHeli = false;
     for (Int32 C = 0; C < 2; C++)
     {
         if (pHelis[C])
@@ -869,8 +867,11 @@ void CHeli::UpdateHelis()
             // or after RegisterReference) has no line-table row: GVN's load PRE inserted it (GVN gives it no DebugLoc,
             // JumpThreading's PRE copies the load's line). GVN does that only with one unavailable predecessor, a
             // block joining the three paths here; LoopDeletion leaves a deleted loop's preheader as that block until
-            // GVN. Some loop that left no code was here (lines 1184-1193 have no rows); its counter, bound and body
-            // are unknown.
+            // GVN. Some loop that left no code was here (lines 1184-1190 have no rows; 1194 is the removal loop's
+            // `for`); its counter, bound and body are unknown. It must be inside this `if`, after the slot tests: in an
+            // `else` (both slots full) or after the timer test it gives the 1080-byte code, after this `if` 1040 bytes
+            // that differ. The DWARF shows no
+            // other local changing here (no location-list entry of any local starts in this block).
             for (Int32 C = 0; C < 2; C++)
             {
             }
@@ -896,13 +897,17 @@ void CHeli::UpdateHelis()
         }
     }
 
+    // The DWARF's Allowed holds the count from the zeroing tests on (r9, decremented below) and ReqNumHelis's last
+    // location is the hoisted 0. Where the copy stood is unconfirmed: anywhere after the tests gives the same code and
+    // location lists (no code, so no row).
+    Allowed = ReqNumHelis;
     for (int32 C = 0; C < 2; C++)
     {
         if (pHelis[C] && pHelis[C]->AutoPilot.Mission != 42)
         {
-            if (ReqNumHelis > 0)
+            if (Allowed > 0)
             {
-                ReqNumHelis--;
+                Allowed--;
             }
             else
             {
