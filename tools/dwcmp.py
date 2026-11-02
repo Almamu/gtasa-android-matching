@@ -2,7 +2,7 @@
 """Compare the locals and inlined calls in our object's DWARF with the original's, function by function.
 
     python tools/dwcmp.py lib/armeabi-v7a/libGTASA.so our.o [-f MANGLED]... [-a] [-v] [--no-calls] [--frame]
-        [--loclists] [--inlined] [--scopes]
+        [--loclists] [--inlined] [--types] [--scopes]
 
 Our objects are compiled with `-g`, so they carry the same kind of DWARF as the original: every function's locals
 with their declaration lines and blocks. Where the two lists differ, the draft declares something the source
@@ -68,6 +68,18 @@ function of `our.o` (or each `-f` name) this prints what differs:
   `v1` in `CWeapon::FireProjectile`), and a loop counter's constants where the inlined loop starts
   (`FindLeastFavoriteRadioStation`'s `i`, `=+2 =+1` against `=3 =2`: the loop starts at 1, not 2). Hints as well:
   a callee's `this` in a register on one side only is often register allocation.
+- `--types`: the types of the parameters and locals both sides have (by name), the function's own and those of
+  its inlined calls (nested ones too, paired as `--inlined` pairs them), as the source spelled them: typedefs by
+  name (`Int32`, `RwUInt8`), pointers, references, `const`/`volatile`, arrays with their bounds, function types,
+  and structs, classes, unions and enums by their qualified name (compared by name: the two files' DIEs differ;
+  an anonymous one is its kind and its members' or enumerators' names, `struct{x,y,z}`). `types:NAMES` lists the
+  locals whose types differ once typedefs are resolved (another width, signedness, struct or pointer: that changes
+  code, `MatFXGetData`'s `RwUInt8 pass` where the draft had `RwUInt32`), `typedefs:NAMES` those that differ only
+  in how a typedef spells one type (`int` against `Int32`, `int32` against `Int32`, `bool8` against `Bool8`:
+  the code is the same, but the original's spelling is the source's, and a constant of a plain `int` is
+  `DW_OP_consts` where a typedef's is `DW_OP_constu`). One line each (`type!`) with the callee and its call lines
+  for an inlined call's (`Outer > Inner@91>94`; the same difference in several copies is printed once), both
+  types, and `(typedef only)` for the second kind.
 - `--scopes`: the lexical blocks (`DW_TAG_lexical_block`) the function's own locals are declared in, against the
   original's (inlined callees' blocks are their header's, the same in every user, and aren't compared). LLVM emits a
   block only for a scope that declares a local (one that only holds other scopes is flattened), so a local's depth
@@ -89,7 +101,7 @@ function of `our.o` (or each `-f` name) this prints what differs:
   `missing:`/`extra:` first), and matching units show some differences (a register local declared in an outer
   scope changes no code), so these are hints too. `-v` prints every local's paths.
 
-Names are compared, not types or lines (our lines aren't the original's). A local the draft named differently
+Names are compared, not lines (our lines aren't the original's), and types only with `--types`. A local the draft named differently
 shows up as one missing and one extra: renaming it changes no code, but the DWARF's name is the source's. Functions
 that agree print nothing (`-a` prints them as `OK`); `-v` adds both lists of locals with their lines. Functions with
 no DWARF in the original (or not in our object) print `no DWARF`.
@@ -517,6 +529,139 @@ def inlined_loc_groups(rows, dm):
             for k, lines in groups.items()]
 
 
+QUALS = {"const_type": "const", "volatile_type": "volatile", "restrict_type": "restrict"}
+SCOPES = ("namespace", "class_type", "structure_type", "union_type", "enumeration_type")
+ANON = {"class_type": "class", "structure_type": "struct", "union_type": "union", "enumeration_type": "enum"}
+
+
+def type_text(d, off, strip=0, depth=0):
+    """The type at DIE offset `off` as text: typedefs by their name (`Int32` and `int` differ: the source's
+    spelling), or with `strip` 1 by what they name (to tell a spelling from another type), with 2 also without
+    `const` (to tell a qualifier from another type); pointers, references,
+    `const`/`volatile`, arrays with their bounds and function types spelled out; structs, classes, unions and enums
+    by their qualified name (namespaces and enclosing classes). An anonymous one is its kind with its members'
+    (enumerators') names, `struct{x,y,z}`: the DIEs of the two files differ, so types are compared by this text."""
+    t = d.get(off)
+    if t is None:
+        return "void"
+    if depth > 20:
+        return "..."
+
+    def inner():
+        return type_text(d, t.ref("type"), strip, depth + 1) if t.ref("type") is not None else "void"
+
+    if t.tag == "typedef":
+        return inner() if strip else qualified(d, t)
+    if t.tag in QUALS:
+        x = inner()
+        if strip >= 2 and t.tag == "const_type":
+            return x
+        return f"{x} {QUALS[t.tag]}" if x.endswith(("*", "&", ")")) else f"{QUALS[t.tag]} {x}"
+    if t.tag == "pointer_type":
+        return inner() + "*"
+    if t.tag == "reference_type":
+        return inner() + "&"
+    if t.tag == "rvalue_reference_type":
+        return inner() + "&&"
+    if t.tag == "ptr_to_member_type":
+        return f"{inner()} {type_text(d, t.ref('containing_type'), strip, depth + 1)}::*"
+    if t.tag == "array_type":
+        dims = ""
+        for c in t.children:
+            if c.tag == "subrange_type":
+                n = first_line(c.attrs.get("count") or "")
+                u = first_line(c.attrs.get("upper_bound") or "")
+                dims += f"[{int(n, 0)}]" if n else f"[{int(u, 0) + 1}]" if u else "[]"
+        return inner() + dims
+    if t.tag == "subroutine_type":
+        args = [type_text(d, c.ref("type"), strip, depth + 1) for c in t.children if c.tag == "formal_parameter"]
+        args += ["..."] if any(c.tag == "unspecified_parameters" for c in t.children) else []
+        return f"{inner()}({', '.join(args)})"
+    if t.tag in ANON and not d.name(t):
+        kids = [d.name(c) for c in t.children if c.tag in ("member", "enumerator") and d.name(c)]
+        return f"{ANON[t.tag]}{{{','.join(kids)}}}"
+    return qualified(d, t) or t.tag
+
+
+def qualified(d, t):
+    """A named type's name with its enclosing namespaces and classes (`CPools::Foo`); `DW_AT_name` only, as a
+    linkage name would be mangled."""
+    m = re.search(r'"(.*)"', t.attrs.get("name", ""))
+    name = m.group(1) if m else ""
+    p = t.parent
+    while p is not None and p.tag in SCOPES:
+        m = re.search(r'"(.*)"', p.attrs.get("name", ""))
+        name = (m.group(1) if m else "(anonymous)") + "::" + name
+        p = p.parent
+    return name
+
+
+def var_types(d, die):
+    """The parameters and locals directly in a function or inlined call (in its blocks, not its inlined calls'),
+    as (name, declaration line, (type, without typedefs, without typedefs and `const`)), parameters first, then in
+    declaration order;
+    the type from the variable or its abstract origin."""
+    out, seen = [], set()
+
+    def walk(node):
+        if node is None:
+            return
+        rank = 0
+        for c in node.children:
+            if c.tag in VARS:
+                o = c.ref("abstract_origin")
+                key = o if o is not None else c.off
+                rank += 1
+                if key in seen:
+                    continue
+                seen.add(key)
+                s = first_line(d.attr(c, "decl_line"))
+                m = re.match(r"(0x[0-9a-f]+)", d.attr(c, "type") or "")
+                off = int(m.group(1), 16) if m else None
+                out.append((d.name(c), int(s) if s.isdigit() else 0, rank, c.tag,
+                            tuple(type_text(d, off, strip) for strip in (0, 1, 2))))
+            elif c.tag == "lexical_block":
+                walk(c)
+                walk(d.origin(c))
+
+    walk(die)
+    walk(d.origin(die))
+    out.sort(key=lambda v: (v[3] != "formal_parameter", v[1], v[2]))
+    return [(n, line, t) for n, line, _, _, t in out]
+
+
+def compare_types(orig, odie, ours, udie, paired):
+    """The parameters and locals both sides have (by name, those of one name in order) whose types differ, the
+    function's own and those of each pair of inlined calls (from `pair_calls`): (chain, name, the original's
+    type, ours, kind), the chain () for the function's own; the kind is `typedefs` when they differ only in how
+    typedefs spell them, `consts` when only in `const` (and typedefs), `types` otherwise."""
+    out = []
+    for chain, x, y in [((), odie, udie)] + list(paired):
+        a, b, used = var_types(orig, x), var_types(ours, y), set()
+        for name, _, t in a:
+            j = next((j for j, v in enumerate(b) if v[0] == name and j not in used), None)
+            if j is None:
+                continue
+            used.add(j)
+            u = b[j][2]
+            if t[0] != u[0]:
+                kind = "typedefs" if t[1] == u[1] else "consts" if t[2] == u[2] else "types"
+                out.append((chain, name, t[0], u[0], kind))
+    return out
+
+
+def type_groups(rows, dm):
+    """The differences of `compare_types` grouped by callee chain, name and both types (the same difference in
+    every copy of an inline body is one), in order of first appearance: (label, name, the call lines of each copy
+    (empty for the function's own), the original's type, ours, kind)."""
+    groups = {}
+    for chain, name, t, u, kind in rows:
+        key = (tuple(c[0] for c in chain), name, t, u, kind)
+        groups.setdefault(key, []).append(">".join(str(c[1]) for c in chain))
+    return [(" > ".join(dm[c] for c in k[0]), k[1], [x for x in lines if x], k[2], k[3], k[4])
+            for k, lines in groups.items()]
+
+
 def loc_text(side):
     if side is None:
         return "(none)"
@@ -759,6 +904,8 @@ def main():
                     help="also compare the shapes of the locals' location lists (constants, registers, slots)")
     ap.add_argument("--inlined", action="store_true",
                     help="also compare the location-list shapes of the inlined calls' parameters and locals")
+    ap.add_argument("--types", action="store_true",
+                    help="also compare the types of the parameters and locals, the inlined calls' included")
     ap.add_argument("--scopes", action="store_true",
                     help="also compare the lexical blocks the locals are declared in (depth, which block)")
     args = ap.parse_args()
@@ -774,14 +921,17 @@ def main():
             continue
         notes, ua, ub = compare(orig, odie, ours, funcs[n])
         cs = compare_calls(orig, odie, ours, funcs[n]) if args.calls else []
-        ilocs = []
-        if args.inlined:
+        ilocs, paired = [], []
+        if args.inlined or args.types:
             bases = (addr[n], min(Dwarf.lows(funcs[n])))
-            ilocs = compare_inlined_loclists(orig, ours, pair_calls(orig, odie, ours, funcs[n], bases))
+            paired = pair_calls(orig, odie, ours, funcs[n], bases)
+        if args.inlined:
+            ilocs = compare_inlined_loclists(orig, ours, paired)
+        tys = compare_types(orig, odie, ours, funcs[n], paired) if args.types else []
         rows, shift = compare_frame(orig, odie, ours, funcs[n]) if args.frame else ([], 0)
         moved = [r for r in rows if r[4] and {o + shift for o in r[2]} != r[3]]
         dm = demangle([c[2] for c in cs] + [p for c in cs for p in c[1]] + [s for r in rows for s in r[0]]
-                      + [c[0] for r in ilocs for c in r[0]])
+                      + [c[0] for r in ilocs + tys for c in r[0]])
         notes += call_notes(cs, dm)
         if shift:
             notes.append(f"frame-shift:{shift:+d}")
@@ -794,6 +944,11 @@ def main():
         if igroups:
             notes.append("inlined-loclists:" + ",".join(dict.fromkeys(f"{g[0].split(' > ')[-1]}.{g[1]}"
                                                                       for g in igroups)))
+        tgroups = type_groups(tys, dm)
+        for kind in ("types", "consts", "typedefs"):
+            ns = [f"{g[0].split(' > ')[-1]}.{g[1]}" if g[0] else g[1] for g in tgroups if g[5] == kind]
+            if ns:
+                notes.append(f"{kind}:" + ",".join(dict.fromkeys(ns)))
         scs, nests, bmiss, bextra = compare_scopes(orig, odie, ours, funcs[n]) if args.scopes else ([], {}, [], [])
         if any(r[4] for r in scs):
             notes.append("scopes:" + ",".join(r[0] for r in scs if r[4]))
@@ -818,6 +973,10 @@ def main():
                       f"          ours     {loc_text(u)}")
         for label, name, lines, o, u in igroups:
             print(f"    inl!  {label}@{','.join(lines)}: {name}\n          original {o}\n          ours     {u}")
+        for label, name, lines, o, u, kind in tgroups:
+            where = f"{label}@{','.join(lines)}: " if label else ""
+            only = {"typedefs": "  (typedef only)", "consts": "  (const only)"}.get(kind, "")
+            print(f"    type!  {where}{name}: original {o} / ours {u}{only}")
         if args.scopes and (args.verbose or any(r[4] for r in scs) or bmiss or bextra):
             ostart, ustart = addr[n], min(Dwarf.lows(funcs[n]))
             ot, ut = LineTable(args.binary, ostart, ostart + size[n]), LineTable(args.obj, symbol=n)
