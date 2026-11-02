@@ -1,20 +1,25 @@
 // Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; it
 // keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
-// - CamControl (13356 bytes, idiff 0.993, 0.995 by mnemonic: 16 instructions only in the original, 20 only in ours;
-//   its locals' scopes, initial values, stack frame and location lists (but DoorWeAreUnder's) follow the DWARF, except
-//   five folded function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...
-//   MaxPlayerToCameraDist, whose values aren't recoverable). `if (m_bIdleOn == false)` gives the block at 10112:3 that
-//   normalises PretendPlayerInAGarage (`cmp r10, #0; movne r10, #1`): InstCombine's DFS worklist pops the last
-//   successor first, so it visits the code after the idle `if` (PretendPlayerInAGarage's last use) before the vehicle
-//   and ped blocks; that use's trunc becomes an `icmp ne i8`, folds into the phi (FoldOpIntoPhi) and the i8 phi is
-//   never sliced (SliceUpIllegalIntegerPHI, which `!m_bIdleOn` lets run). The garage cameras follow the binary: the
-//   original never reads pDoor2's position (CenterOfDoorTwo keeps only z), copies x and y of a door/entity position
-//   into CenterOfDoorOne as integers (ldrd), sets the garage centre with CVector(x, y, 0) (columns 35/64/96), holds
-//   the player's position as the vehicle zone path's garage centre, and shares one `CenterOfDoorOne = vecTestExitPos`
+// - CamControl (13356 bytes, idiff 0.999: 2 instructions only in the original, 2 only in ours; its locals' scopes,
+//   initial values, stack frame and location lists (but DoorWeAreUnder's) follow the DWARF, except five folded
+//   function-scope statics at the original's lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist,
+//   whose values aren't recoverable). `if (m_bIdleOn == false)` gives the block at 10112:3 that normalises
+//   PretendPlayerInAGarage (`cmp r10, #0; movne r10, #1`): InstCombine's DFS worklist pops the last successor first, so
+//   it visits the code after the idle `if` (PretendPlayerInAGarage's last use) before the vehicle and ped blocks; that
+//   use's trunc becomes an `icmp ne i8`, folds into the phi (FoldOpIntoPhi) and the i8 phi is never sliced
+//   (SliceUpIllegalIntegerPHI, which `!m_bIdleOn` lets run). The garage cameras follow the binary: the original never
+//   reads pDoor2's position (CenterOfDoorTwo keeps only z), copies x and y of a door/entity position into
+//   CenterOfDoorOne as integers (ldrd), sets the garage centre with CVector(x, y, 0) (columns 35/64/96), holds the
+//   player's position as the vehicle zone path's garage centre, and shares one `CenterOfDoorOne = vecTestExitPos`
 //   between both line-of-sight tests. The vehicle garage tests pZoneLikeAGarage, not PretendPlayerInAGarage, at 9236
-//   and 9435 (cmp r8): that keeps it in r8 and gives the early sb/sl and the first line-of-sight test's cbnz. Left:
-//   the weapon-mode block (9991-9993), the 9101/9995 tail-merge tie (BranchFolding keeps the lower-numbered block's
-//   copy on equal cost; the original keeps 9995's), 10622, 10671, 10706 and 14902.
+//   and 9435 (cmp r8). 9993 tests the ped state before ReqMode (columns: PlayerInFocus at +16, the first `&&` at +75),
+//   which makes it one block with the `mov.w sl, #0` at its top and settles the 9101/9995 tail merge. 10731 is
+//   `if (m_bWaitForInterpolToFinish) SafeToInterpolate = false;` and 10736 tests SafeToInterpolate alone (its branch at
+//   the condition's start column, the load from 10731): the extra block keeps the early JumpThreading's available-
+//   load scan (6 instructions) from threading the !m_bLookingAtPlayer edge, so GVN doesn't PRE ReqMode into a phi
+//   (the original's sxth at 10706 and ldrsh at 10738); SafeToInterpolate stays const_value 1 in the DWARF. Left: the
+//   order of 9983's two tests (the original tests PlayerWeaponMode.Mode first; ours, after Reassociate's rank order,
+//   tests PretendPlayerInAGarage first: the original's `and` must form after Reassociate; unconfirmed why), same size.
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -7925,9 +7930,8 @@ void CCamera::CamControl()
                         Cams[ActiveCam].GetWeaponFirstPersonOn())
                     {
                         ReqMode = PlayerWeaponMode.Mode;
-                        if (ReqMode != CCam::MODE_TOP_DOWN_PED &&
-                            CWorld::Players[CWorld::PlayerInFocus].pPed->GetPedState() == PED_SEEK_CAR &&
-                            !Cams[ActiveCam].GetWeaponFirstPersonOn())
+                        if (CWorld::Players[CWorld::PlayerInFocus].pPed->GetPedState() == PED_SEEK_CAR &&
+                            ReqMode != CCam::MODE_TOP_DOWN_PED && !Cams[ActiveCam].GetWeaponFirstPersonOn())
                             ReqMode = CCam::MODE_FOLLOWPED;
                     }
                     else if (ReqMode != CCam::MODE_TOP_DOWN_PED)
@@ -8299,7 +8303,7 @@ void CCamera::CamControl()
             if (Cams[ActiveCam].Mode == CCam::MODE_TOP_DOWN_PED || Cams[ActiveCam].Mode == CCam::MODE_PED_DEAD_BABY)
                 NeedToDoAJumpCutForGameCam = false;
         }
-        if (ReqMode == CCam::MODE_TOP_DOWN_PED)
+        else if (ReqMode == CCam::MODE_TOP_DOWN_PED)
         {
             if (Cams[ActiveCam].Mode == CCam::MODE_PED_DEAD_BABY || Cams[ActiveCam].Mode == CCam::MODE_TOPDOWN)
                 NeedToDoAJumpCutForGameCam = false;
@@ -8486,7 +8490,9 @@ void CCamera::CamControl()
                         (ReqMode == CCam::MODE_SYPHON || ReqMode == CCam::MODE_SYPHON_CRIM_IN_FRONT))
                         m_bWaitForInterpolToFinish = true;
                 }
-                if (SafeToInterpolate && !m_bWaitForInterpolToFinish)
+                if (m_bWaitForInterpolToFinish)
+                    SafeToInterpolate = false;
+                if (SafeToInterpolate)
                     StartTransitionWhenNotFinishedInter(ReqMode);
             }
         }
