@@ -1,4 +1,5 @@
 #include "cheat.h"
+#include "commands.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Core/KeyGen.h"
 #include "../Core/Pad.h"
@@ -462,65 +463,67 @@ void CCheat::ResetCheats()
 
 void DebugHelpSystem(const char *pszcmd, const char *pszString, int nFlags)
 {
-    // the script commands' ids
     int nCurrCommand = 0;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_TOUCH"))
-        nCurrCommand = 2680;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_HID"))
-        nCurrCommand = 2681;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_HID;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_CLASSIC"))
-        nCurrCommand = 2682;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_CLASSIC;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_ADAPTED"))
-        nCurrCommand = 2683;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_ADAPTED;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_HID_JOYPAD"))
-        nCurrCommand = 2684;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_HID_JOYPAD;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_HID_KEYBOARD"))
-        nCurrCommand = 2685;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_HID_KEYBOARD;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_ANALOG"))
-        nCurrCommand = 2686;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_ANALOG;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_DIGITAL"))
-        nCurrCommand = 2687;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_DIGITAL;
     if (!strcasecmp(pszcmd, "PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_FLICK"))
-        nCurrCommand = 2688;
+        nCurrCommand = COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_FLICK;
 
     switch (nCurrCommand)
     {
-    case 2680:
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH:
         if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH)
             return;
         break;
-    case 2681:
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_HID:
         if (CHID::GetInputType() != HID_INPUT_TYPE_JOYPAD && CHID::GetInputType() != HID_INPUT_TYPE_KEYBOARD)
             return;
         break;
-    case 2682:
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_CLASSIC:
         if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH ||
             MobileSettings::Get(MS_TouchLayout) != MobileSettings::TL_CLASSIC)
             return;
         break;
-    case 2683:
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_ADAPTED:
         if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH ||
             MobileSettings::Get(MS_TouchLayout) != MobileSettings::TL_ADAPTED)
             return;
         break;
-    case 2684:
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_HID_JOYPAD:
         if (CHID::GetInputType() != HID_INPUT_TYPE_JOYPAD)
             return;
         break;
-    case 2685:
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_HID_KEYBOARD:
         if (CHID::GetInputType() != HID_INPUT_TYPE_KEYBOARD)
             return;
         break;
-    case 2686:
-        if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH || MobileSettings::Get(MS_SteerType) != 0)
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_ANALOG:
+        if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH ||
+            MobileSettings::Get(MS_SteerType) != MobileSettings::SM_ANALOG)
             return;
         break;
-    case 2687:
-        if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH || MobileSettings::Get(MS_SteerType) != 1)
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_DIGITAL:
+        if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH ||
+            MobileSettings::Get(MS_SteerType) != MobileSettings::SM_DIGITAL)
             return;
         break;
-    case 2688:
-        if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH || MobileSettings::Get(MS_SteerType) != 2)
+    case COMMAND_PRINT_HELP_FOREVER_CONDITIONAL_TOUCH_FLICK:
+        if (CHID::GetInputType() != HID_INPUT_TYPE_TOUCH ||
+            MobileSettings::Get(MS_SteerType) != MobileSettings::SM_FLICK)
             return;
         break;
     }
@@ -581,7 +584,7 @@ void CCheat::AddToCheatString(char NewChar)
                     }
 
                     // the times cheated stat
-                    CStats::IncrementStat(137, 1.0f);
+                    CStats::IncrementStat(TIMES_CHEATED, 1.0f);
 
                     m_bHasPlayerCheated = true;
                     ActivateCheat(i);
