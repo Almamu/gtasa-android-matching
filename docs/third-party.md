@@ -40,7 +40,10 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
   `png_colorspace_*` are present.
 - **zlib 1.1.3:** `deflate 1.1.3` / `inflate 1.1.3` copyright strings, and the old `inflate_blocks` / `inflate_codes`
   internals that zlib 1.2 removed.
-- **mpg123 1.13.3:** the version is in the source path.
+- **mpg123 1.13.3:** the version is in the source path, and every file but one is 1.13.3's (1.13.4 already changes
+  `parse.c`'s `read_frame`, a line the original's line table doesn't have). The exception, `layer3.c`, is **1.25.3**'s (the same file as
+  1.25.4 to 1.25.6): the DWARF's line for each of its functions and tables is that file's (`pretab_choice` at 690,
+  which no 1.13 has), and its code matches ([configuration](#mpg123-1133-configuration)).
 - **libjpeg 6b:** the `jpeg_compress_struct` layout is pre-v7 (has `script_space`, lacks v7's `scale_num`,
   `jpeg_width`, ...). It has `jpeg_write_m_header` and `jpeg_write_m_byte`, which 6a doesn't, and every libjpeg function
   in the binary exists in 6b. (Version 6 itself is no longer downloadable, but it predates 6a.)
@@ -56,12 +59,13 @@ Sizes are for the armv7 build, from `tools/cu_coverage.py`.
   the library sources. We should do the same, because it affects inlining and function order.
 - **libjpeg configuration:** see [libjpeg 6b configuration](#libjpeg-6b-configuration) below. The `.C` files were
   compiled as C++, so their symbols are C++-mangled.
-- **mpg123 configuration:** built with a custom `Mobile/mpg123.h.in`.
-- **Headers game code includes:** until OpenAL Soft and mpg123 are fetched and built, the game's audio units include
-  hand-written, partial copies at the original paths: `src/OSWrapper/OAL/Soft/AL/al.h` and
-  `src/OSWrapper/MPG123/mpg123/Mobile/mpg123.h.in`. Their types and enums are from the DWARF; the constants and
-  prototypes are from the libraries' public APIs (OpenAL 1.1, mpg123 1.13.3). Replace them with the real headers
-  once the libraries are built from upstream.
+- **mpg123 configuration:** see [mpg123 1.13.3 configuration](#mpg123-1133-configuration) below.
+- **Headers game code includes:** the game's audio units include hand-written, partial copies at the original paths,
+  `src/OSWrapper/OAL/Soft/AL/al.h` (types and enums from the DWARF, constants and prototypes from OpenAL 1.1) and
+  `src/OSWrapper/MPG123/mpg123/Mobile/mpg123.h.in`; replace each with the real header once its library builds from
+  `thirdparty/`, in a pull request of its own after the one that vendors the library: CI compiles a pull request's
+  `src/` against `main`'s `thirdparty/`. mpg123's is next: `src/Code/Audio/AEMP3Decoder.h` would include
+  `thirdparty/mpg123-1.13.3/Mobile/mpg123.h` by a relative path (so the header check finds it too), and the copy goes.
 - **Glue code isn't library code:** `jpeg/jpeg.cpp` (18 functions) and `RWMBR/SDK/tool/png/rtpng.cpp` (7 functions)
   are game and RenderWare code around the libraries, so they're decompiled and counted. `jpeg.cpp` (from source
   since 2026-10-19) includes libjpeg's own `jpeglib.h`, configured as below, from `thirdparty/jpeg-6b`
@@ -221,6 +225,57 @@ Upstream 1.6.34, **unmodified**: all 438 functions match and `make` links the li
 No game changes: every function's and variable's declaration line, and all 15 files' line tables (lines and
 columns, row by row), are the same as upstream's.
 
+## mpg123 1.13.3 configuration
+
+The original builds libmpg123 as one C unit, `Code/Android/MPG123.c` (compile directory `Code/AndNSight`), with two
+include directories the DWARF names: `C:/Projects/OSWrapper` (the sources are included as
+`MPG123/mpg123-1.13.3/src/libmpg123/<file>.c`) and `C:/Projects/OSWrapper/MPG123/mpg123/Mobile` (the game's
+configuration). All 272 functions match, and `make` links it from `thirdparty/mpg123-1.13.3/`.
+
+- **The unity file** (`thirdparty/mpg123-1.13.3/MPG123.c`, ours): the DWARF has its file table (24 sources and the
+  headers with declarations) but not the file. It includes `compat.c`, `dct64.c`, `equalizer.c`, `feature.c`,
+  `format.c`, `frame.c`, `icy.c`, `icy2utf8.c`, `id3.c`, `index.c`, `layer1.c`, `layer2.c`, `layer3.c`,
+  `libmpg123.c`, `ntom.c`, `optimize.c`, `parse.c`, `readers.c`, `stringbuf.c`, `synth.c`, `synth_8bit.c`,
+  `synth_real.c`, `synth_s32.c`, `tabinit.c`: alphabetical, which reproduces the original's function order (clang
+  places a function where it's first defined or referenced, statics after; the first non-static function of each file
+  appears in this order). `dither.c` (only with `OPT_DITHER`), `lfs_alias.c`, `lfs_wrap.c` and the CPU-specific
+  decoders aren't included (the original has nothing of theirs). Our file table comes out the same as the
+  original's, file for file.
+- **`__FILE__`:** the error and warning messages are compiled in (`NO_ERROR` and `NO_WARNING` undefined) and carry
+  `__FILE__`: `[C:/Projects/OSWrapper\MPG123/mpg123-1.13.3/src/libmpg123/parse.c:%i] error: ...` (clang.exe joins the
+  include directory and the name with a backslash). `MPG123.c` redefines `__FILE__` to that before each file, which
+  gives the same strings with either clang.
+- **`__LINE__`:** the messages pass `__LINE__`, so each file's line numbers are part of the code, and the game's
+  line shifts below had to be reproduced (`tools/lines.py`, or pairing every function's line rows with ours).
+- **`Mobile/`** (ours, after upstream's `ports/MSVC++/`): `mpg123.h` defines `MPG123_NO_CONFIGURE` and includes the
+  configure template `mpg123.h.in` (upstream's, unmodified: the DWARF's declarations in `Mobile/mpg123.h.in` are at
+  upstream's lines), and `config.h` holds the settings. Game code includes `Mobile/mpg123.h`.
+- **`config.h`**, from the original's code:
+  - `real` is **`double`**: no `REAL_IS_FLOAT` (`mpg123_handle`'s layout: `hybrid_block` is 0x4800 bytes).
+  - **`OPT_GENERIC`** only, no `OPT_MULTI` (`INT123_check_decoders` is empty; no NEON or ARM assembly synths).
+  - `FRAME_INDEX`, `ACCURATE_ROUNDING` and `TIMEOUT_READ` undefined: `mpg123_feature`'s table has 0 for them (and 1
+    for 8/16/32-bit output, ID3v2, layers 1-3, downsampling, NtoM and ICY: no `NO_*` switch is set). `GAPLESS`
+    undefined (with it, 159/275 match).
+  - `HAVE_STRERROR` defined, `HAVE_STRDUP` not: the library has `compat.c`'s `strdup` (exported from
+    `libGTASA.so`) but no `strerror`.
+  - The `HAVE_*_H` header switches are **unconfirmed**: none of them changes the code (bionic's headers include each
+    other).
+- **Flags:** the game's, not the libraries': **`-ffinite-math-only`** (254/272 without it: float compares such as
+  `make_decode_tables`' `lastscale < 0` are `it lt` in the original, `it mi` without it) and `-fno-math-errno`
+  (268/272 with `-fmath-errno`: `init_layer3`'s `sqrt` is a bare `vsqrt.f64`). See
+  [toolchain.md](toolchain.md#compile-flags).
+
+The game's changes (diffs in `thirdparty/patches/mpg123-1.13.3/`, except `layer3.c`):
+
+- **`layer3.c` is mpg123 1.25.3's** (to 1.25.6's, the same file), unmodified, in the 1.13.3 library: every
+  declaration line in the DWARF is that file's, and with it `INT123_init_layer3`, `INT123_do_layer3`,
+  `III_dequantize_sample` and the rest match. It builds against 1.13.3's headers as it is. Why War Drum took it
+  (layer 3 fixes from 2017?) is unknown.
+- **Line shifts with no code:** `compat.c` has 2 more lines before `safe_realloc` than 1.13.3's, `index.c` 4 more
+  before `fi_next`, `readers.c` 4 more before `posix_read`, `icy2utf8.c` 4 more before `is_utf8`, and `frame.c` one
+  fewer before `align_the_pointer`; every line after is shifted by as much. What the lines were is unknown (the
+  DWARF has nothing there); ours are comments, and a blank line removed from `frame.c`, which keep the line numbers.
+
 ## Verifying a library
 
 For the libraries done so far, this is scripted: `tools/verify-thirdparty.sh` builds the copies committed in
@@ -239,14 +294,14 @@ Status:
 | OpenAL Soft 1.15.1 + Apportable backend | ✅ | ⬜ | ⬜ |
 | libpng 1.6.34 | ✅ | ✅ | ✅ 438/438, unmodified upstream with the [configuration](#libpng-1634-configuration) above; **linked from source** by `make` |
 | zlib 1.1.3 | ✅ | ✅ | ✅ 75/75, unmodified upstream; **linked from source** by `make` |
-| mpg123 1.13.3 | ✅ | ⬜ | ⬜ |
+| mpg123 1.13.3 | ✅ (`layer3.c` from 1.25.3) | ✅ | ✅ 272/272, with the configuration and the game's changes below; **linked from source** by `make` |
 | libjpeg 6b | ✅ | ✅ | ✅ 189/189, with the configuration and the game's changes above; **linked from source** by `make` |
 | NVIDIA helpers (math, DDS, images, shaders, log, threads) | ✅ SDK v10.10 | ✅ (not `nv_thread`: decompiled) | ✅ 84/84 with the changes below, in the OS wrapper's unity build |
 
 ### Linked from source
 
-Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib, libjpeg and
-libpng since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
+Once a library matches, the build links it from `thirdparty/` instead of the original's pieces (zlib, libjpeg,
+libpng and mpg123 since 2026-11-02): `config/thirdparty.csv` maps the units' sources in the original tree to the vendored files, and
 `tools/configure.py` compiles them with `tools/cc.sh --lib` and grafts them like decompiled units
 ([source-layout.md](source-layout.md#the-build)). A row is either a directory (`source` and `path` ending in `/`;
 the unit's file name is looked up under `thirdparty/<path>`, ignoring case: libjpeg's `JCAPISTD.C` is `jcapistd.c`)
@@ -260,6 +315,10 @@ also the 10 with no code, whose debug info comes from their pieces through the g
 `Code/jpeg/jpeg.cpp` isn't in the `thirdparty` area, so it builds from `src/`. libpng's row
 (`RWMBR/SDK/tool/png/lpng1012/,libpng-1.6.34/,-Ithirdparty/zlib-1.1.3 -ffinite-math-only -DPNG_ARM_NEON_OPT=0`)
 maps its 15 units; RenderWare's `RWMBR/SDK/tool/png/rtpng.cpp` next to them is counted and builds from `src/`.
+mpg123's row is a file row,
+`Code/Android/MPG123.c,mpg123-1.13.3/MPG123.c,-Ithirdparty/mpg123-1.13.3/Mobile -ffinite-math-only`: the unity file
+is ours, its configuration directory goes on the include path, and the library needs the game's
+`-ffinite-math-only`, which `--lib` leaves out.
 In CI they compile in `make compile`'s sandboxed step with the decompiled units, from `main`'s `thirdparty/` and
 `config/thirdparty.csv` (a pull request's copies aren't taken).
 
@@ -277,6 +336,7 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
 | `thirdparty/zlib-1.1.3/` | the 14 sources the original has, their headers, `README` | `zlib-1.1.3.tar.gz` from zlib.net/fossils | none |
 | `thirdparty/jpeg-6b/` | the 47 library sources the original has (10 compile to nothing), their headers, `README` | `jpegsrc.v6b.tar.gz` from ijg.org | our `jconfig.h`; `jmorecfg.h`; the game's `jerror.c` and `jmemnobs.c` ([configuration](#libjpeg-6b-configuration)) |
 | `thirdparty/libpng-1.6.34/` | the 15 sources the original has, their headers, `pnglibconf.h` (upstream's `scripts/pnglibconf.h.prebuilt`), `LICENSE` | `libpng-1.6.34.tar.gz` from download.sourceforge.net | none ([configuration](#libpng-1634-configuration)) |
+| `thirdparty/mpg123-1.13.3/` | the 24 sources the unity build includes (`src/libmpg123/`), the headers they include, `COPYING`, `AUTHORS` | `mpg123-1.13.3.tar.bz2`, `layer3.c` from `mpg123-1.25.3.tar.bz2` (sourceforge) | our `MPG123.c` (the unity file), `Mobile/config.h` and `Mobile/mpg123.h` (`Mobile/mpg123.h.in` is upstream's); 1.25.3's `layer3.c`; line shifts in five files ([configuration](#mpg123-1133-configuration)) |
 | `thirdparty/nvidia-tegra/` | the 17 samples pack files the OS wrapper's unity build includes | amitahire/Tegra_NDK_HeightMap at `726c780` | the game's ([NVIDIA Tegra helpers](#nvidia-tegra-helpers)) |
 | `thirdparty/ndk-r15c-windows/` | `llvm/bin/clang.exe`, `libwinpthread-1.dll`, `llvm/lib64/clang/5.0.300080/include/` (the original's compiler, [toolchain.md](toolchain.md#the-windows-host)) and `libgcc.a` (the relink's, [source-layout.md](source-layout.md#the-relink)), ~67 MB | `android-ndk-r15c-windows-x86_64.zip` (dl.google.com) | none |
 
@@ -284,14 +344,17 @@ with nothing but the game's `lib/`; CI fetches only the APK. The layout is the o
   files were taken and which were left out. The NDK files' sha256s are in `thirdparty/ndk-r15c-windows/llvm.sha256`
   and its `VENDOR.md`.
 - **Our changes are applied in place;** `thirdparty/patches/` keeps them as diffs against upstream
-  (`jpeg-6b/jmorecfg.h.patch`, `jpeg-6b/jerror.c.patch`, `jpeg-6b/jmemnobs.c.patch`, `nvidia-tegra/oswrapper.patch`), the record of what differs. Change a vendored file
+  (`jpeg-6b/jmorecfg.h.patch`, `jpeg-6b/jerror.c.patch`, `jpeg-6b/jmemnobs.c.patch`,
+  `mpg123-1.13.3/<file>.patch` for five files, `nvidia-tegra/oswrapper.patch`), the record of what differs. Change a vendored file
   and its patch together.
 - **Left out:** whatever the build doesn't use: build scripts and makefiles (none of upstream's build scripts are
   run), example programs, applications, test data and most documentation; the library sources the original doesn't
   have (libjpeg's other memory managers); the rest of the samples
   pack; the rest of the NDK. Each `VENDOR.md` lists them.
-- **Licences:** zlib's licence (`thirdparty/zlib-1.1.3/README`, `zlib.h`) and the IJG licence
-  (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") and libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow redistribution with their notices, which are kept. The NDK
+- **Licences:** mpg123 is under the GNU LGPL 2.1 (`thirdparty/mpg123-1.13.3/COPYING`), which allows redistributing
+  the source with its notices. zlib's licence (`thirdparty/zlib-1.1.3/README`, `zlib.h`), the IJG licence
+  (`thirdparty/jpeg-6b/README`, "LEGAL ISSUES") and libpng's (`thirdparty/libpng-1.6.34/LICENSE`) allow
+  redistribution with their notices, which are kept. The NDK
   binaries are under the NDK's licences: LLVM/Clang's University of Illinois/NCSA licence, the GPL with the GCC
   Runtime Library Exception for `libgcc.a`, MinGW-w64 winpthreads' MIT-style licence for `libwinpthread-1.dll`, and
   the Android SDK terms the NDK zip comes under. **The NVIDIA helpers' licence is unconfirmed:** their headers say
