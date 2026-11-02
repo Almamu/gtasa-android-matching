@@ -16,9 +16,11 @@ void NvFInit()
 {
 }
 
-// TODO: same size (524 bytes); the original loads ReadApkAsZip before the appPrefix sprintf (the load is on its
-// line, 87) and stores handle->type = 0 between the load and the test; the line table puts handle->type = 0 (90) and
-// the APK test (91) after the if/else
+// Not matching (config/nonmatching.csv: the build takes the original's bytes), same size (524 bytes): the original
+// loads ReadApkAsZip (an i1 after GlobalOpt, with no debug location, so it sits in line 87's row) before the appPrefix
+// branch's sprintf and stores handle->type = 0 after it; ours loads it after the store. The line table puts
+// handle->type = 0 (90) and the APK test (91, its first "&&" at column 29: no parentheses around the condition) after
+// the if/else.
 NvFile *NvFOpen(const char *appPrefix, const char *path, bool userOnly, bool checkAPK)
 {
     NvFileHandle *handle = (NvFileHandle *)malloc(sizeof(NvFileHandle));
@@ -106,15 +108,13 @@ int NvFGetc(NvFile *stream)
         return NvAPKGetc(handle->handle);
 }
 
-// TODO: same size; the original makes the NvAPKGets tail call the conditional one (bne.w) and fgets the
-// unconditional one, ours the other way round (if/else, either order, and a ?: all give the same)
 char *NvFGets(char *s, int size, NvFile *stream)
 {
     NvFileHandle *handle = (NvFileHandle *)stream;
-    if (handle->type != 1)
-        return NvAPKGets(s, size, handle->handle);
-    else
+    if (handle->type == 1)
         return fgets(s, size, handle->handle);
+    else
+        return NvAPKGets(s, size, handle->handle);
 }
 
 size_t NvFSize(NvFile *stream)

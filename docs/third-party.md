@@ -117,14 +117,15 @@ built from the samples pack's files; `nv_thread` is decompiled (below).
   - The mirror's own changes to `nv_shader.cpp` undone: `nv_load_program` logs the vertex shader too and binds no
     attribute names (`position`, `colour`, ...: the student project's), and `nv_load_program_from_strings` isn't
     there. The original has none of them.
-- **`nv_thread.cpp` is decompiled** (`wip/OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/`): the pack's `nv_thread.c` is C
+- **`nv_thread.cpp` is decompiled** (`src/OSWrapper/OS_AND/BUILD/jnilibs/nv_thread/`): the pack's `nv_thread.c` is C
   (JNI calls through `(*vm)->`), and War Drum rewrote it as C++, with the `OSWrapper` log tag and thread naming in
-  `NVThreadSpawnProc`. Its `__sleep` is the pack's.
+  `NVThreadSpawnProc`. Its `__sleep` is the pack's. `NVThreadGetCurrentJNIEnv` doesn't match (its literal pool is in
+  another order) and is taken from the original (`config/nonmatching.csv`).
 - **C++14:** four `new[]` calls in `nv_hhdds.cpp` take an `int` count, and only `-std=gnu++14` (not `gnu++11`)
   leaves out clang's negative-count check the original doesn't have (`docs/toolchain.md`).
 - **Not in `tools/verify-thirdparty.sh`:** the helpers only build inside the unity build, with War Drum's `nv_file`
-  inlined into them, so they're checked with it (`make compile`, `make report`'s `wip/` count, `tools/funcdiff.py` on
-  the compiled unit).
+  inlined into them, so they're checked with it (the unit builds from `src/`: `make`, `tools/funcdiff.py` on the
+  compiled unit).
 
 ## libjpeg 6b configuration
 

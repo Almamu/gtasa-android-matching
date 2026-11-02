@@ -22,7 +22,7 @@ static LIB_GameServiceConflictHandler *s_conflictHandler;
 OSMutex gameServiceMutex;
 void *screenshotData;
 int screenshotSize;
-bool ScreenshotIsDone;
+bool ScreenshotIsDone = true;
 
 struct ANDAchievementItem
 {
@@ -54,8 +54,8 @@ void AND_ClearAchievementData(bool needMutex)
             achievements[i].id = NULL;
         }
         delete[] achievements;
-        achievementCount = 0;
         achievements = NULL;
+        achievementCount = 0;
     }
     if (needMutex)
         OS_MutexRelease(gameServiceMutex);

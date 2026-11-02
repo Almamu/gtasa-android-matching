@@ -8,8 +8,6 @@
 #include "OSWrapper/OS_AND/BUILD/jnilibs/war_media/war_media.h"
 
 // defined in war_media.cpp (later in the unity build; war_media.h doesn't declare them)
-extern jmethodID s_GetAppId;
-extern char staticAppId[256];
 
 OSDeviceChip deviceChip = OSDC_UnknownAndroid;
 OSDeviceForm deviceForm = OSDF_Phone;
@@ -100,17 +98,7 @@ const char *OS_SystemGetBuildinfo(int index)
 
 const char *OS_SystemGetAppId()
 {
-    if (staticAppId[0] == '\0')
-    {
-        JNIEnv *env = NVThreadGetCurrentJNIEnv();
-        jstring str = (jstring)env->CallObjectMethod(NVEventGetPlatformAppHandle(), s_GetAppId);
-        jboolean isCopy;
-        const char *chars = env->GetStringUTFChars(str, &isCopy);
-        strcpy(staticAppId, chars);
-        env->ReleaseStringUTFChars(str, chars);
-        env->DeleteLocalRef(str);
-    }
-    return staticAppId;
+    return AND_GetAppId();
 }
 
 bool OS_DeviceIsTV()

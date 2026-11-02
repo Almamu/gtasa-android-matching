@@ -1,26 +1,22 @@
-// Draft of Code/Android/OSWrapperInt.cpp (chunk #32), the OS wrapper's unity build: one compile unit that includes
-// War Drum's OS wrapper sources and the NVIDIA helpers (docs/third-party.md). The order of the includes is the
-// original's, recovered from the order of the first definitions in the code (the DWARF's decl_file of each function,
-// by address); a function called before its definition sits where it's first called, as clang creates it there.
-// Layout: each included file is at its original path under OSWrapper/ (wip/OSWrapper/... while the unit is a draft,
-// src/OSWrapper/... once it matches), included relative to this file; their headers are under src/OSWrapper/ and
-// are included as "OSWrapper/..." (the original's include paths -IC:/Projects/OSWrapper, OS_BASE/OS and OS_BASE/LIB
-// aren't set for this unit; OS_AND/BUILD/jnilibs is, for NVIDIA's helpers: tools/configure.py).
+// Code/Android/OSWrapperInt.cpp (chunk #32), the OS wrapper's unity build: one compile unit that includes War Drum's
+// OS wrapper sources and the NVIDIA helpers (docs/third-party.md). The order of the includes is the original's,
+// recovered from the order of the first definitions in the code (the DWARF's decl_file of each function, by address).
+// A function referenced before its definition sits where it's first referenced, as clang creates it there, even when
+// the call is inlined away (AND_TouchInitialize, called empty from NVEventAppMain; GetThiz, first called from
+// OS_KeyboardRequest): the order of .text depends on which function each caller names (the DWARF's inlined calls say,
+// tools/dwcmp.py's calls-missing).
+// Layout: each included file is at its original path under src/OSWrapper/, included relative to this file; their
+// headers are under src/OSWrapper/ too and are included as "OSWrapper/..." (the original's include paths
+// -IC:/Projects/OSWrapper, OS_BASE/OS and OS_BASE/LIB aren't set for this unit; OS_AND/BUILD/jnilibs is, for NVIDIA's
+// helpers: tools/configure.py).
 //
-// What's left (2026-10-31: 419/455 functions match; each file's TODO comments say more):
-// - NVIDIA's third-party helpers (not counted; docs/third-party.md): nv_glesutil/nv_images, nv_hhdds, nv_log,
-//   nv_math (nv_math, nv_matrix, nv_quat) and nv_shader are the samples pack's files (SDK v10.10) with the game's
-//   changes, committed in thirdparty/nvidia-tegra; all 84 functions match. nv_thread.cpp
-//   is decompiled, 4 of 5 (NVThreadGetCurrentJNIEnv's literal pool is in another order).
-// - Calls to local functions across the unit only match once the whole layout does: the nv_event JNI callbacks
-//   (NVEventJNIInit, Touch/Key/Accelerometer/Pause/Resume, QuitAndWait, SetWindowSize, NVLowMemory,
-//   MultiTouchEvent), NvUtilInit, OS_ThreadLaunch, the TouchSense constructor, LIB_InputEvent, NvFGets,
-//   ZIPFile::ReadExisting, OS_BillingUpdate, NVThreadSpawnJNIThread, AND_GetJNI, LoadAllGamesFromCloud and
-//   nvGetSystemCapabilities (its calls to logExtensionsStrings) are otherwise identical, waiting for the codegen
-//   differences below (the helpers have the original's sizes now).
-// - Codegen left: NvFOpen (where the ReadApkAsZip load sits) and OS_ConvertUTF16toUTF8 (the 3-byte case's middle
-//   byte isn't narrowed to 8 bits).
-// - FAKEMATCH: TouchSense::run's loop (TouchSenseImm.cpp).
+// NVIDIA's third-party helpers (not counted; docs/third-party.md): nv_glesutil/nv_images, nv_hhdds, nv_log, nv_math
+// (nv_math, nv_matrix, nv_quat) and nv_shader are the samples pack's files (SDK v10.10) with the game's changes,
+// committed in thirdparty/nvidia-tegra. nv_thread.cpp is decompiled.
+// Not matching, same size (config/nonmatching.csv; the build takes the original's bytes): NvFOpen (nv_file.cpp,
+// where the ReadApkAsZip load sits) and NVThreadGetCurrentJNIEnv (nv_thread.cpp, not counted: its literal pool is in
+// another order). FAKEMATCH: TouchSense::run's loop (TouchSenseImm.cpp, #806), OS_ConvertUTF16toUTF8's 2-byte lead
+// byte (LIBStringUtils.cpp, #1266).
 #include "../../OSWrapper/OS_AND/ANDDebug.cpp"
 #include "../../OSWrapper/OS_AND/ANDFile.cpp"
 #include "../../OSWrapper/OS_AND/ANDGamepad.cpp"

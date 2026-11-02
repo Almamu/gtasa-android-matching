@@ -20,14 +20,12 @@ struct ANDThreadData
     unsigned int (*func)(void *);
     void *functionData;
     void *tlsData;
-    static void Destroy(void *toDestroy);
+    static void Destroy(void *toDestroy)
+    {
+        if (toDestroy)
+            free(toDestroy);
+    }
 };
-
-void ANDThreadData::Destroy(void *toDestroy)
-{
-    if (toDestroy)
-        free(toDestroy);
-}
 
 struct ANDThread
 {
