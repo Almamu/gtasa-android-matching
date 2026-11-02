@@ -1208,21 +1208,22 @@ bool CPedDamageResponseCalculator::IsBleedingWeapon(CPed *pVictim)
 CEventDamage::CEventDamage(CEntity *pInflictor, const uint32 nTime, const eWeaponType eWeaponUsed,
                            const ePedPieceTypes eHitZone, const uint8 iPedHitDir, const bool bJumpedOutOfMovingCar,
                            const bool bDamagedInVehicle)
+    : CEventEditableResponse(),
+      m_pInflictor(pInflictor),
+      m_nDamageTime(nTime),
+      m_eWeaponUsed(eWeaponUsed),
+      m_eHitZone(eHitZone),
+      m_iPedHitDir(iPedHitDir),
+      m_bJumpedOutOfMovingCar(bJumpedOutOfMovingCar),
+      m_bFallDown(false),
+      m_bAnimAdded(false),
+      m_nAnimGroup((AssocGroupId)0),
+      m_nAnimId((AnimationId)191),
+      m_fAnimBlendSpeed(8.0f),
+      m_fAnimPlaySpeed(1.0f),
+      m_bWitnessedInVehicle(bDamagedInVehicle),
+      m_bStealthMode(false)
 {
-    m_pInflictor = pInflictor;
-    m_nDamageTime = nTime;
-    m_eWeaponUsed = eWeaponUsed;
-    m_eHitZone = eHitZone;
-    m_iPedHitDir = iPedHitDir;
-    m_bJumpedOutOfMovingCar = bJumpedOutOfMovingCar;
-    m_bFallDown = false;
-    m_bAnimAdded = false;
-    m_bWitnessedInVehicle = bDamagedInVehicle;
-    m_bStealthMode = false;
-    m_nAnimGroup = (AssocGroupId)0;
-    m_nAnimId = (AnimationId)191;
-    m_fAnimBlendSpeed = 8.0f;
-    m_fAnimPlaySpeed = 1.0f;
     if (m_pInflictor)
         m_pInflictor->RegisterReference(&m_pInflictor);
     m_bWitnessedInVehicle = true;
