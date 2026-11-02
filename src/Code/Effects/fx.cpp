@@ -253,14 +253,14 @@ void Fx_c::AddBulletImpact(CVector &pos, CVector &dir, int32 surfaceId, int32 nu
     CVector vec = TheCamera.GetPosition() - pos;
     float magSqr = vec.MagnitudeSqr();
 
-    if (bulletFx == 0 || magSqr > 150.0f * 150.0f)
+    if (bulletFx == BULLETFX_NONE || magSqr > 150.0f * 150.0f)
     {
         return;
     }
 
     switch (bulletFx)
     {
-    case 1:
+    case BULLETFX_SPARKS:
     {
         CVector vecMoveSpeed(0.0f, 0.0f, 0.0f);
         float sparkSpeed = 3.0f;
@@ -281,12 +281,12 @@ void Fx_c::AddBulletImpact(CVector &pos, CVector &dir, int32 surfaceId, int32 nu
         }
         break;
     }
-    case 2:
-    case 4:
+    case BULLETFX_SAND:
+    case BULLETFX_DUST:
     {
         FxPrtMult_c fxMultsDust(0.81f, 0.67f, 0.57f, 0.15f, 0.4f, 0.0f, 0.3f);
 
-        if (bulletFx == 4)
+        if (bulletFx == BULLETFX_DUST)
         {
             fxMultsDust.m_red = fxMultsDust.m_green = fxMultsDust.m_blue = 0.6f;
         }
@@ -305,7 +305,7 @@ void Fx_c::AddBulletImpact(CVector &pos, CVector &dir, int32 surfaceId, int32 nu
         }
         break;
     }
-    case 3:
+    case BULLETFX_WOOD:
         AddWood(pos, dir, num * 0.5f, 1.0f);
         break;
     }
