@@ -1444,12 +1444,22 @@ void CControllerConfigManager::AffectPadFromKeyBoard()
     for (ActionNumber = 0; ActionNumber < NUM_OF_CONTROLLER_ACTIONS; ActionNumber++)
     {
         KeyFromArrayZero = GetControllerKeyAssociatedWithAction((e_ControllerAction)ActionNumber, KEYBOARD);
-        if (GetIsKeyboardKeyDown((RsKeyCodes)KeyFromArrayZero) && ProcessKeyDown)
-            AffectControllerStateOn_ButtonDown(KeyFromArrayZero, KEYBOARD);
+        if (GetIsKeyboardKeyDown((RsKeyCodes)KeyFromArrayZero))
+        {
+            if (ProcessKeyDown == false)
+                ks.keyCharCode = KeyFromArrayZero;
+            else
+                AffectControllerStateOn_ButtonDown(KeyFromArrayZero, KEYBOARD);
+        }
 
         KeyFromArrayOne = GetControllerKeyAssociatedWithAction((e_ControllerAction)ActionNumber, OPTIONAL_EXTRA_KEY);
-        if (GetIsKeyboardKeyDown((RsKeyCodes)KeyFromArrayOne) && ProcessKeyDown)
-            AffectControllerStateOn_ButtonDown(KeyFromArrayOne, OPTIONAL_EXTRA_KEY);
+        if (GetIsKeyboardKeyDown((RsKeyCodes)KeyFromArrayOne))
+        {
+            if (ProcessKeyDown == false)
+                ks.keyCharCode = KeyFromArrayOne;
+            else
+                AffectControllerStateOn_ButtonDown(KeyFromArrayOne, OPTIONAL_EXTRA_KEY);
+        }
 
         if (!GetIsKeyboardKeyDown((RsKeyCodes)KeyFromArrayZero))
             AffectControllerStateOn_ButtonUp(KeyFromArrayZero, KEYBOARD);
