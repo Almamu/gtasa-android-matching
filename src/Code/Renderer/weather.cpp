@@ -691,31 +691,35 @@ void CWeather::AddRain()
             }
         }
 
-        if (rainAlpha < Rain * 0.2f)
-            rainAlpha += 0.0025f;
-        if (rainAlpha > Rain * 0.2f)
-            rainAlpha -= 0.0025f;
-        rainAlpha = WEATHER_MAX(rainAlpha, 0.0f);
-
-        float rainAlphaMult = 1.0f;
-        rainAlpha = WEATHER_MIN(rainAlpha * rainAlphaMult, 1.0f);
-
-        FxPrtMult_c fxMults(0.9f, 0.9f, 1.0f, rainAlpha, 1.0f, 0.0f, 0.2f);
-
-        CVector RoughPos = TheCamera.GetPosition();
-        RoughPos.x += TheCamera.GetMatrix().GetForward().x * 10.0f;
-        RoughPos.y += TheCamera.GetMatrix().GetForward().y * 10.0f;
-
-        if (CGeneral::GetRandomNumber() % 3 == 0)
         {
-            Pos = RoughPos;
-            Pos.x += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
-            Pos.y += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
-            Pos.z += CGeneral::GetRandomNumberInRange(-2.0f, 5.0f);
+            if (rainAlpha < Rain * 0.2f)
+                rainAlpha += 0.0025f;
+            if (rainAlpha > Rain * 0.2f)
+                rainAlpha -= 0.0025f;
+            rainAlpha = WEATHER_MAX(rainAlpha, 0.0f);
 
-            CVector vel = WindDir * 15.0f;
+            // The DWARF has a block from the rainAlpha updates to the end, and rainAlphaMult at function scope
+            // with no location: a block-scope static.
+            static float rainAlphaMult = 1.0f;
+            rainAlpha = WEATHER_MIN(rainAlpha * rainAlphaMult, 1.0f);
 
-            g_fx.m_fxSysSand2->AddParticle(&Pos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
+            FxPrtMult_c fxMults(0.9f, 0.9f, 1.0f, rainAlpha, 1.0f, 0.0f, 0.2f);
+
+            CVector RoughPos = TheCamera.GetPosition();
+            RoughPos.x += TheCamera.GetMatrix().GetForward().x * 10.0f;
+            RoughPos.y += TheCamera.GetMatrix().GetForward().y * 10.0f;
+
+            if (CGeneral::GetRandomNumber() % 3 == 0)
+            {
+                Pos = RoughPos;
+                Pos.x += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
+                Pos.y += CGeneral::GetRandomNumberInRange(-20.0f, 20.0f);
+                Pos.z += CGeneral::GetRandomNumberInRange(-2.0f, 5.0f);
+
+                CVector vel = WindDir * 15.0f;
+
+                g_fx.m_fxSysSand2->AddParticle(&Pos, &vel, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f, 0);
+            }
         }
     }
 }

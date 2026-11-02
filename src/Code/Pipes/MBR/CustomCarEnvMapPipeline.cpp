@@ -431,7 +431,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
             {
                 RwRaster *matRaster;
 
-                int i;
+                // Unused; the DWARF lists it at function scope with no location: a block-scope static.
+                static int i;
 
                 matRaster = RwTextureGetRaster(matTexture);
 
