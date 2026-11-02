@@ -223,7 +223,7 @@ void CGenericGameStorage::DoGameSpecificStuffBeforeSave()
     CPickups::RemovePickupObjects();
     CWorld::Players[0].pPed->m_nHealth = CWorld::Players[0].MaxHealth;
     CGangWars::EndGangWar(false);
-    CStats::IncrementStat(136, 1.0f);
+    CStats::IncrementStat(TIMES_SAVED, 1.0f);
     CGameLogic::PassTime(360);
     CWorld::Players[CWorld::PlayerInFocus].TimeLastEaten = 0;
     FindPlayerPed(-1)->ResetSprintEnergy();
