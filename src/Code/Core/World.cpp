@@ -3250,35 +3250,35 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors, floa
         CEntity *pEntity = (CEntity *)pNode->GetPtr();
         pNode = pNode->GetNextPtr();
 
-        // FAKEMATCH (#639): the empty then-block with "else continue" (twice); the plain nested ifs and the
-        // early continues each lay out the scan-code/flag tests differently
         if (pEntity->GetScanCode() != GetCurrentScanCode())
         {
             pEntity->SetScanCode(GetCurrentScanCode());
-            if (pEntity != pException && pEntity->GetUsesCollision())
+
+            // One condition over two lines, the body one level deeper (the line table's `&&` columns, the camera
+            // test on the next line, the final branch at the condition's start). The original has lines its
+            // closing braces don't need after this block, and puts the loop's latch right after the scan-code
+            // test: the `else continue;` (through pEntity's lifetime cleanup) makes this test's false edge the
+            // loop header's oldest one, so LoopSimplify puts the backedge block after it (#639)
+            if (pEntity != pException && pEntity->GetUsesCollision() &&
+                !(bCamIgnoreCertainObjects && CameraToIgnoreThisObject(pEntity)))
             {
+                Diff = Coors - pEntity->GetBoundCentre();
+                Distance = Diff.Magnitude();
+
+                if (Distance < pEntity->GetBoundRadius() + Radius)
+                {
+                    NumCols =
+                        CCollision::ProcessColModels(OurMat, OurColModel, pEntity->GetMatrix(), pEntity->GetColModel(),
+                                                     gaTempSphereColPoints, NULL, NULL, false);
+                    if (NumCols)
+                    {
+                        OurColModel.m_pColData = NULL;
+                        return pEntity;
+                    }
+                }
             }
             else
                 continue;
-        }
-        else
-            continue;
-
-        if (bCamIgnoreCertainObjects && CameraToIgnoreThisObject(pEntity))
-            continue;
-
-        Diff = Coors - pEntity->GetBoundCentre();
-        Distance = Diff.Magnitude();
-
-        if (Distance < pEntity->GetBoundRadius() + Radius)
-        {
-            NumCols = CCollision::ProcessColModels(OurMat, OurColModel, pEntity->GetMatrix(), pEntity->GetColModel(),
-                                                   gaTempSphereColPoints, NULL, NULL, false);
-            if (NumCols)
-            {
-                OurColModel.m_pColData = NULL;
-                return pEntity;
-            }
         }
     }
 

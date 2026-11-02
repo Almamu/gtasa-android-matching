@@ -2687,7 +2687,7 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany, const bool bOnlyPickNorma
     if (Num == 0)
         return -1;
 
-    Int32 TotalFreq;
+    Int32 TotalFreq = 0;
     Int32 C;
     Int16 aNormalMembers[23];
     Int32 NumberOfNormalCars;
@@ -2695,8 +2695,10 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany, const bool bOnlyPickNorma
 
     if (bOnlyPickNormalCars == true)
     {
-        memset(aNormalMembers, 0xff, sizeof(aNormalMembers));
-        TotalFreq = 0;
+        for (C = 0; C < 23; C++)
+        {
+            aNormalMembers[C] = -1;
+        }
         NumberOfNormalCars = 0;
         for (C = 0; C < Num; C++)
         {
@@ -2714,11 +2716,8 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany, const bool bOnlyPickNorma
             }
         }
     }
-    // FAKEMATCH: a second if rather than an else (#690); with an else, LoopSimplify places the plain loop's preheader
-    // right after the test, and the original's cmp #1 / bne on bOnlyPickNormalCars becomes cbz
-    if (bOnlyPickNormalCars == false)
+    else
     {
-        TotalFreq = 0;
         for (C = 0; C < Num; C++)
         {
             TotalFreq += ((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C]))->GetVehicleFreq();
@@ -2728,16 +2727,24 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany, const bool bOnlyPickNorma
     if (TotalFreq == 0)
         return -1;
 
-    for (Int32 Tries = 0; Tries < 10; Tries++)
+    for (C = 0; C < 10; C++)
     {
-        Int32 Rand = CGeneral::GetRandomNumberInRange(0, TotalFreq);
-        C = 0;
-        Int32 MI = bOnlyPickNormalCars ? aNormalMembers[C] : aMembers[C];
-        while (Rand > ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq())
+        Int32 Member = 0, MI;
+        Int32 FreqRandom = CGeneral::GetRandomNumberInRange(0, TotalFreq);
+
+        if (bOnlyPickNormalCars)
+            MI = aNormalMembers[Member];
+        else
+            MI = aMembers[Member];
+
+        while (FreqRandom > ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq())
         {
-            Rand -= ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq();
-            C++;
-            MI = bOnlyPickNormalCars ? aNormalMembers[C] : aMembers[C];
+            FreqRandom -= ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq();
+            Member++;
+            if (bOnlyPickNormalCars)
+                MI = aNormalMembers[Member];
+            else
+                MI = aMembers[Member];
         }
 
         if (!CTheScripts::HasCarModelBeenSuppressed(MI) && !CTheScripts::HasVehicleModelBeenBlockedByScript(MI))

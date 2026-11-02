@@ -523,45 +523,13 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
     NumCars = 0;
     Gap = Width;
 
-    // FAKEMATCH: the original is one loop, for (Num = 0; Num < 5; Num++) (the line table reuses the same lines for
-    // all five unrolled iterations). Written so, InstCombine folds the two Gap subtractions into the loop's merge phi
-    // before the loop is unrolled, and the last iteration's two vsub.f32 come out as vmov.f32 s0 + one vsub (4 bytes
-    // longer); the original only merged them after unrolling (its last ones keep their own lines, 668 and 681).
-    // Peeling the fifth iteration keeps its two subtractions apart (#662).
-    for (Num = 0; Num < 4; Num++)
-    {
-        if (bGangRoadBlock || ModelIndex == 433)
-        {
-            aCarsFacingPlayer[Num] = false;
-        }
-        else
-        {
-            aCarsFacingPlayer[Num] = CGeneral::GetRandomNumber() & 1;
-        }
-
-        if (aCarsFacingPlayer[Num])
-        {
-            if (Gap < CarWidth)
-            {
-                break;
-            }
-
-            Gap -= CarWidth;
-            NumCars++;
-        }
-        else
-        {
-            if (Gap < CarLength)
-            {
-                break;
-            }
-
-            Gap -= CarLength;
-            NumCars++;
-        }
-    }
-
-    if (Num == 4)
+    // FAKEMATCH: one loop, as the line table has it (lines 659-681 for all five unrolled iterations), but the stop
+    // test after the if/else is invented: with a break where a car doesn't fit, InstCombine folds the two Gap
+    // subtractions into one at the loop's merge phi before the loop is unrolled, and the last iteration keeps the
+    // merged vsub (4 bytes longer). With the test, the merge phi has four inputs and nothing folds; jump threading
+    // removes the test. Num's location list now agrees with the original's (=0, then r11), but the original's vsubs
+    // in iterations 1-4 have line 0 (merged after unrolling) where ours keep their lines (#662).
+    for (Num = 0; Num < 5; Num++)
     {
         if (bGangRoadBlock || ModelIndex == 433)
         {
@@ -588,6 +556,9 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2, 
                 NumCars++;
             }
         }
+
+        if (NumCars == Num)
+            break;
     }
 
     Gap /= NumCars + 1;

@@ -1637,9 +1637,11 @@ void CMenuManager::ProcessFileActions()
             }
             if (SaveSucessFull == 0 && (found_pack || !CGame::bMissionPackGame))
                 SwitchToNewScreen(19);
-            // FAKEMATCH: `!= 0` instead of a truth test only puts this branch's aScreens entry (FES_NIM) first in
-            // the literal pool, as in the original; nothing in the line table or the DWARF confirms the spelling (#702)
-            else if (found_pack == false && CGame::bMissionPackGame != 0)
+            // The pack test first and `!found_pack` (as on the line above) put FES_NIM's aScreens entry first in the
+            // literal pool; `found_pack == false && ...` swaps them unless bMissionPackGame is spelt `!= 0`. The
+            // original's `&&` is at column 39 (the found_pack test's row; the pack test has line 0), which fits a
+            // 23-character left operand better than `found_pack == false` (#702)
+            else if (CGame::bMissionPackGame && !found_pack)
                 JumpToGenericMessageScreen(21, "FET_SG", "FES_NIM");
             else
                 JumpToGenericMessageScreen(21, "FET_SG", "FES_CMP");
