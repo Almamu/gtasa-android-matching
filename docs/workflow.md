@@ -90,7 +90,8 @@ New contributors working with agents: start with [contributing-with-agents.md](c
   original (`tools/graft.py --from-piece`); the source keeps the best attempt, which must compile to the original's
   size. `make diff` reports these functions as taken from the original, and they don't count as decompiled. Each
   object with rows has a `nonmatching` issue ([Claims](#claims)): after the pull request that adds an object's first
-  row merges, run `tools/nonmatching.py --create` (the maintainer does if you can't create issues).
+  row merges, run `tools/nonmatching.py --create` (agents may run it without asking, like opening a `cleanup` issue;
+  the maintainer does if you can't create issues).
 - **Workarounds are marked**: code that matches but probably isn't what the original said (an order found with
   `tools/permuter.py`, an empty `__asm__` barrier, an odd copy) gets a `// FAKEMATCH: <why>` comment, and an issue
   labelled `cleanup` to find the natural form. `make fakematches` lists them. They're fine to merge: the unit counts

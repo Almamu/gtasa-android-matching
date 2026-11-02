@@ -9,7 +9,8 @@ Follow `docs/decompiling.md` (the playbook) and `docs/workflow.md` (claiming, br
 first for the environment (NixOS: run everything through `direnv exec .`).
 
 1. **Claim**: comment on the chunk issue (`gh issue comment N -R Almamu/gtasa-android-matching`), branch from `main`
-   as `chunk-<N>-<name>`. Ask the user before creating new issues other than FAKEMATCH cleanup ones. If a draft of
+   as `chunk-<N>-<name>`. Ask the user before creating new issues other than FAKEMATCH cleanup ones and the `Nonmatching:` issues
+   `tools/nonmatching.py --create` opens. If a draft of
    the unit is already in `wip/`, start from it: its first comment says what's left.
 2. **Know the unit**: its row in `config/units.csv`, its piece in `build/split/obj/` (run `make` once if missing),
    its functions in source order with `tools/defsites.py`, reference headers in `build/dwarf-headers`.
