@@ -371,10 +371,10 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = nStartX;
-            int32 EndTileX = nEndX;
-            int32 CurrentYTile = nStartY;
-            int32 LastYTile = nEndY;
+            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
 
             float YWithThisX = vecStart.y + ((StartTileX + 1 - 60) * 50.0f - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
@@ -406,7 +406,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
 
             for (int32 LoopXTile = StartTileX + 1; LoopXTile < EndTileX; LoopXTile++)
             {
-                YWithThisX = vecStart.y + DiCo * ((LoopXTile + 1 - 60) * 50.0f - vecStart.x);
+                YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
 
                 if (CurrentYTile < NextYTile)
@@ -462,10 +462,10 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = nStartX;
-            int32 EndTileX = nEndX;
-            int32 CurrentYTile = nStartY;
-            int32 LastYTile = nEndY;
+            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
 
             float YWithThisX = vecStart.y + ((StartTileX - 60) * 50.0f - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
@@ -497,7 +497,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
 
             for (int32 LoopXTile = StartTileX - 1; LoopXTile > EndTileX; LoopXTile--)
             {
-                YWithThisX = vecStart.y + DiCo * ((LoopXTile - 60) * 50.0f - vecStart.x);
+                YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
 
                 if (CurrentYTile < NextYTile)
@@ -631,10 +631,10 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = nStartX;
-            int32 EndTileX = nEndX;
-            int32 CurrentYTile = nStartY;
-            int32 LastYTile = nEndY;
+            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
 
             float YWithThisX = vecStart.y + ((StartTileX + 1 - 60) * 50.0f - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
@@ -664,7 +664,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
 
             for (int32 LoopXTile = StartTileX + 1; LoopXTile < EndTileX; LoopXTile++)
             {
-                YWithThisX = vecStart.y + DiCo * ((LoopXTile + 1 - 60) * 50.0f - vecStart.x);
+                YWithThisX = vecStart.y + ((LoopXTile + 1 - 60) * 50.0f - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
 
                 if (CurrentYTile < NextYTile)
@@ -718,10 +718,10 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
         {
             float DiCo = (vecEnd.y - vecStart.y) / (vecEnd.x - vecStart.x);
 
-            int32 StartTileX = nStartX;
-            int32 EndTileX = nEndX;
-            int32 CurrentYTile = nStartY;
-            int32 LastYTile = nEndY;
+            int32 StartTileX = CMaths::Floor(vecStart.x / 50.0f + 60.0f);
+            int32 EndTileX = CMaths::Floor(vecEnd.x / 50.0f + 60.0f);
+            int32 CurrentYTile = CMaths::Floor(vecStart.y / 50.0f + 60.0f);
+            int32 LastYTile = CMaths::Floor(vecEnd.y / 50.0f + 60.0f);
 
             float YWithThisX = vecStart.y + ((StartTileX - 60) * 50.0f - vecStart.x) * DiCo;
             int32 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
@@ -751,7 +751,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
 
             for (int32 LoopXTile = StartTileX - 1; LoopXTile > EndTileX; LoopXTile--)
             {
-                YWithThisX = vecStart.y + DiCo * ((LoopXTile - 60) * 50.0f - vecStart.x);
+                YWithThisX = vecStart.y + ((LoopXTile - 60) * 50.0f - vecStart.x) * DiCo;
                 NextYTile = CMaths::Floor(YWithThisX / 50.0f + 60.0f);
 
                 if (CurrentYTile < NextYTile)
