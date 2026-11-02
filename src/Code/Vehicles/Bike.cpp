@@ -8,8 +8,8 @@
 // switch's case blocks differ. pFrame is the frame the switch picks and pParentFrame the clump's root (the location
 // lists say so), and case 2 comes first (pFrame's first location is case 2's slot, sp+12, and case 2's values are
 // the ones set before the tbb). Left: the original's case 0 jumps into case 1's block, which takes the +-0.25 through
-// a phi (s2), and pFrame has no location in either; ours gives each case its own copies, and the frame and scale
-// address phis take each other's registers (IR surgery putting the frame phi first fixes the registers only).
+// a phi (s2), and pFrame has no location in either; ours sinks all four cases at once. The target IR (proven by IR
+// surgery) and the shapes tried are in config/nonmatching.csv and the 2026-11-02 bike journal entries.
 #include "Bike.h"
 #include "../Control/cheat.h"
 #include "../Core/Entity.h"
