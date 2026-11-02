@@ -52,30 +52,44 @@ struct RtTileGlobalVars
 static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, RwInt32 iWidth, RwInt32 iHeight,
                                                   RwInt32 tWidth, RwInt32 tHeight, void *pData)
 {
-    RwSunRasterHeader header;
-    RwInt32 i;
-    RwInt32 stride;
+    RtTileGlobalVars *results;
+    RwSunRasterHeader srHeader;
+    RwInt32 i, stride;
+
+    results = tkGlobals;
 
     stride = ((iWidth * 24) + 7) / 8;
     stride = (stride + 1) & ~1;
 
-    header.width = iWidth;
-    header.height = iHeight;
-    header.bitsPerPixel = 24;
-    header.imageLength = stride * iHeight;
-    header.type = 1;
-    header.mapType = 1;
-    header.mapLength = 0;
+    srHeader.width = iWidth;
+    srHeader.height = iHeight;
+    srHeader.bitsPerPixel = 24;
+    srHeader.imageLength = stride * iHeight;
+    srHeader.type = 1;
+    srHeader.mapType = 1;
+    srHeader.mapLength = 0;
 
-    // The magic number isn't swapped: it's set after the loop (line 236 against the swap's 230), already big-endian
-    for (i = 1; i < (RwInt32)(sizeof(header) / sizeof(RwUInt32)); i++)
+    // The magic number isn't swapped: it's set after the loop (line 236 against the swap's 230), already big-endian.
+    // npData's block and the swap's caTmp/cTmp are the DWARF's (the swap is one line, 230: a macro, unconfirmed)
     {
-        RwUInt32 value = ((RwUInt32 *)&header)[i];
+        RwInt32 *npData = (RwInt32 *)&srHeader;
 
-        ((RwUInt32 *)&header)[i] = (value >> 24) | ((value >> 8) & 0xff00) | ((value << 8) & 0xff0000) | (value << 24);
+        for (i = 1; i < (RwInt32)(sizeof(srHeader) / sizeof(RwInt32)); i++)
+        {
+            RwUInt8 caTmp[4], cTmp;
+
+            *(RwInt32 *)caTmp = npData[i];
+            cTmp = caTmp[0];
+            caTmp[0] = caTmp[3];
+            caTmp[3] = cTmp;
+            cTmp = caTmp[1];
+            caTmp[1] = caTmp[2];
+            caTmp[2] = cTmp;
+            npData[i] = *(RwInt32 *)caTmp;
+        }
     }
 
-    header.magic = 0x956aa659;
+    srHeader.magic = 0x956aa659;
 
     tkGlobals->imageWidth = iWidth;
     tkGlobals->imageHeight = iHeight;
@@ -90,7 +104,7 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
 
     if (tkGlobals->imageStream)
     {
-        RwStreamWrite(tkGlobals->imageStream, &header, sizeof(header));
+        RwStreamWrite(tkGlobals->imageStream, &srHeader, sizeof(srHeader));
 
         tkGlobals->imageBufferSize = tWidth * tHeight * tkGlobals->imageTileX * 3;
 
@@ -104,7 +118,7 @@ static RtTileGlobalVars *_tkImageTileSetUpGlobals(RtTileGlobalVars *tkGlobals, R
         tkGlobals->imageBuffer = NULL;
     }
 
-    return tkGlobals;
+    return results;
 }
 
 static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight, RwInt32 tWidth, RwInt32 tHeight,
