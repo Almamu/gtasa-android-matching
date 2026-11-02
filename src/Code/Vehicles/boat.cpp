@@ -952,30 +952,33 @@ void CBoat::FillBoatList()
     for (int32 i = 0; i < 4; i++)
         apFrameWakeGeneratingBoats[i] = NULL;
 
+    float fBoatCamDistSqr, fBoatOffsetX, fBoatOffsetY, fBoatCamDotProd;
     float fCamX = TheCamera.GetPosition().x;
     float fCamY = TheCamera.GetPosition().y;
 
-    float fFwdX = TheCamera.m_cameraMatrix.GetForward().x;
-    float fFwdY = TheCamera.m_cameraMatrix.GetForward().y;
-    float fFwdLen = CMaths::Sqrt(fFwdX * fFwdX + fFwdY * fFwdY);
-    if (fFwdLen > 0.0f)
+    float fCamForwardX = TheCamera.m_cameraMatrix.GetForward().x;
+    float fCamForwardY = TheCamera.m_cameraMatrix.GetForward().y;
+    float fCamForwardMag = CMaths::Sqrt(fCamForwardX * fCamForwardX + fCamForwardY * fCamForwardY);
+    if (fCamForwardMag > 0.0f)
     {
-        fFwdX /= fFwdLen;
-        fFwdY /= fFwdLen;
+        fCamForwardX /= fCamForwardMag;
+        fCamForwardY /= fCamForwardMag;
     }
 
-    int32 i = CPools::GetVehiclePool().GetSize();
+    CVehiclePool &VehPool = CPools::GetVehiclePool();
+    CVehicle *pVehicle;
+    int32 i = VehPool.GetSize();
     while (i--)
     {
-        CVehicle *pVehicle = CPools::GetVehiclePool().GetSlot(i);
+        pVehicle = VehPool.GetSlot(i);
 
         if (pVehicle && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT && ((CBoat *)pVehicle)->m_nNumWakeCoords)
         {
-            float dx = pVehicle->GetPosition().x - fCamX;
-            float dy = pVehicle->GetPosition().y - fCamY;
-            float fDot = fFwdX * dx + fFwdY * dy;
-
-            if (fDot <= 100.0f && fDot >= -15.0f && dx * dx + dy * dy <= 6400.0f)
+            fBoatOffsetX = pVehicle->GetPosition().x - fCamX;
+            fBoatOffsetY = pVehicle->GetPosition().y - fCamY;
+            fBoatCamDotProd = fCamForwardX * fBoatOffsetX + fCamForwardY * fBoatOffsetY;
+            if (fBoatCamDotProd <= 100.0f && fBoatCamDotProd >= -15.0f &&
+                (fBoatCamDistSqr = fBoatOffsetX * fBoatOffsetX + fBoatOffsetY * fBoatOffsetY) <= 6400.0f)
             {
                 if (nBoats < 4)
                 {
@@ -984,23 +987,26 @@ void CBoat::FillBoatList()
                 }
                 else
                 {
-                    int32 nClosest = -1;
-                    float fClosest = 999999.9f;
+                    int16 nClosestBoat = -1;
+                    float fClosestBoatDistSqr = 999999.9f;
+                    float fBoatDistSqr;
+                    float fTestBoatOffsetX, fTestBoatOffsetY;
 
-                    for (int32 j = 0; j < 4; j++)
+                    for (int16 j = 0; j < 4; j++)
                     {
-                        float dxj = apFrameWakeGeneratingBoats[j]->GetPosition().x - fCamX;
-                        float dyj = apFrameWakeGeneratingBoats[j]->GetPosition().y - fCamY;
-                        float fDist = dxj * dxj + dyj * dyj;
-                        if (fDist < fClosest)
+                        fTestBoatOffsetX = apFrameWakeGeneratingBoats[j]->GetPosition().x - fCamX;
+                        fTestBoatOffsetY = apFrameWakeGeneratingBoats[j]->GetPosition().y - fCamY;
+                        if ((fBoatDistSqr = fTestBoatOffsetX * fTestBoatOffsetX + fTestBoatOffsetY * fTestBoatOffsetY) <
+                            fClosestBoatDistSqr)
                         {
-                            fClosest = fDist;
-                            nClosest = j;
+                            fClosestBoatDistSqr = fBoatDistSqr;
+                            nClosestBoat = j;
                         }
                     }
 
-                    if (nClosest != -1 && (dx * dx + dy * dy < fClosest || pVehicle->GetStatus() == STATUS_PLAYER))
-                        apFrameWakeGeneratingBoats[nClosest] = (CBoat *)pVehicle;
+                    if (nClosestBoat != -1 &&
+                        (fBoatCamDistSqr < fClosestBoatDistSqr || pVehicle->GetStatus() == STATUS_PLAYER))
+                        apFrameWakeGeneratingBoats[nClosestBoat] = (CBoat *)pVehicle;
                 }
             }
         }

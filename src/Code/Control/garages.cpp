@@ -111,7 +111,7 @@ void CGarages::Shutdown()
 
 void CGarages::Init_AfterRestart()
 {
-    for (UInt32 Garage = 0; Garage < NumGarages; Garage++)
+    for (Int32 Garage = 0; Garage < NumGarages; Garage++)
     {
         aGarages[Garage].Type = aGarages[Garage].OriginalType;
         aGarages[Garage].InitDoorsAtStart();

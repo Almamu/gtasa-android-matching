@@ -12,10 +12,12 @@
 #include "Telemetry.h"
 #include "TouchInterface.h"
 #include "Widget.h"
+#include "../Animation/AnimManager.h"
 #include "../Animation/CutsceneMgr.h"
 #include "../Audio/AEAudioHardware.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
+#include "../Audio/RadioStations.h"
 #include "../Control/entryexits.h"
 #include "../Control/script.h"
 #include "../Core/Camera.h"
@@ -75,7 +77,7 @@ void Menu_ApplyLanguage();
 bool Menu_DeleteSlot(int slot);
 void Menu_PopulateSaves(bool ForceUpdate);
 extern "C" bool ForceGermanBuild;
-extern int SaveGameStateType;
+extern eSaveTypes SaveGameStateType;
 extern "C" int skipFrame;
 bool Menu_LoadSlot(int slot);
 bool Menu_IsPlayingGame(bool);
@@ -1023,7 +1025,7 @@ protected:
         else if (!strcmp(screen->titleTag, "FEH_AUD"))
             AddMenuStat(eAudioRestoreDefaults, 1);
 
-        for (unsigned int i = 0; i < screen->items.n(); i++)
+        for (int i = 0; i < screen->items.n(); i++)
             screen->items[i]->SetDefault();
     }
 
@@ -1060,48 +1062,48 @@ public:
             if (selectedItem != -1)
                 selected[selectedItem] += deltaTime * 2.0f;
 
-            for (unsigned int i = 0; i < selected.n(); i++)
+            for (int i = 0; i < selected.n(); i++)
                 selected[i] = Clamp(selected[i] - deltaTime * 0.5f, 0.0f, 0.4f);
 
             if (gMobileMenu.pointerMode && gMobileMenu.pointerState[lastDevice] != OSPS_ButtonDown)
             {
-                float y = GetStartY() + GetScrollY();
-                int newSelection = -1;
+                int highlighted = -1;
+                float yCoord = GetStartY() + GetScrollY();
                 for (int i = 0; i < items.n(); i++)
                 {
-                    float size = GetYSize(i);
+                    float ySize = GetYSize(i);
 
                     if (i == items.n() - 1 && renderLastAtBottom && i < 8)
-                        y = GetEndY() - size * 1.5f;
+                        yCoord = GetEndY() - ySize * 1.5f;
 
                     bool bInsideScissor = true;
 
                     CRect RectScissor = GetScissorRect();
                     if (RectScissor != CRect(0.0f, 0.0f, 0.0f, 0.0f))
                     {
-                        if (y + GetYSize(i) * 0.5f < RectScissor.bottom * (480.0f / OS_ScreenGetHeight()) ||
-                            y + GetYSize(i) * 0.5f > RectScissor.top * (480.0f / OS_ScreenGetHeight()))
+                        if (yCoord + GetYSize(i) * 0.5f < RectScissor.bottom * (480.0f / OS_ScreenGetHeight()) ||
+                            yCoord + GetYSize(i) * 0.5f > RectScissor.top * (480.0f / OS_ScreenGetHeight()))
                             bInsideScissor = false;
                     }
 
                     if (!IsScrolling() && bInsideScissor)
                     {
-                        if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], CVector2D(GetMenuLeft(), y),
-                                        CVector2D(GetMenuRight(), y + size)))
-                            newSelection = i;
+                        if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], CVector2D(GetMenuLeft(), yCoord),
+                                        CVector2D(GetMenuRight(), yCoord + ySize)))
+                            highlighted = i;
                     }
-                    y += size;
+                    yCoord += ySize;
                 }
 
-                if (gMobileMenu.pointerMode && selectedItem != newSelection)
+                if (gMobileMenu.pointerMode && selectedItem != highlighted)
                 {
-                    if (newSelection != -1)
+                    if (highlighted != -1)
                     {
                         PlayNavSound();
                         if (selectedItem != -1)
                             items[selectedItem]->Deselected();
                     }
-                    selectedItem = newSelection;
+                    selectedItem = highlighted;
 
                     if (gMobileMenu.pointerState[lastDevice] == OSPS_ButtonReleased)
                         gMobileMenu.pointerState[lastDevice] = OSPS_ButtonUp;
@@ -1873,15 +1875,24 @@ public:
 
     bool IsConflictedControl(const char *pszTag)
     {
-        for (unsigned int i = 0; i < items.n(); i++)
+        for (int i = 0; i < items.n(); i++)
         {
             if (strcasecmp(items[i]->tag, pszTag) == 0)
             {
-                for (unsigned int j = 0; j < items.n(); j++)
+                for (int inner = 0; inner < items.n(); inner++)
                 {
-                    if (i != j && GetMappingFromTag(pszTag) == GetMappingFromTag(m_MappingStructs[j].m_szTag))
+                    if (i != inner && GetMappingFromTag(pszTag) == GetMappingFromTag(m_MappingStructs[inner].m_szTag))
                     {
-                        if (m_MappingStructs[i].m_Whitelist.Find(j) == -1)
+                        bool bInWhitelist = false;
+                        for (int whitelist = 0; whitelist < m_MappingStructs[i].m_Whitelist.n(); whitelist++)
+                        {
+                            if (m_MappingStructs[i].m_Whitelist[whitelist] == inner)
+                            {
+                                bInWhitelist = true;
+                                break;
+                            }
+                        }
+                        if (!bInWhitelist)
                         {
                             m_bConflicts = true;
                             return true;
@@ -2298,7 +2309,7 @@ public:
         AddItem(new RadioSelection);
         AddItem(new ActionSelection("MOB_RTD", OnRestoreDefaults, 0));
         renderLastAtBottom = true;
-        if (MobileSettings::Get(MS_DefaultStation) <= 12)
+        if (MobileSettings::Get(MS_DefaultStation) <= RS_MP3)
         {
             AudioEngine.StartRadio(MobileSettings::Get(MS_DefaultStation), 0);
             AudioEngine.Service();
@@ -2351,7 +2362,7 @@ public:
 
         virtual ~RadioSelection()
         {
-            for (int i = 0; i < 12; i++)
+            for (unsigned int i = 0; i < 12; i++)
                 DestroyTexture(radioTex[i]);
         }
 
@@ -2407,7 +2418,7 @@ public:
             if (VectorInBox(gMobileMenu.pointerCoords[lastDevice], ul, lr))
             {
                 int station = (int)((gMobileMenu.pointerCoords[lastDevice].x - ul.x) * 12.0f / (lr.x - ul.x)) + 1;
-                if (station != 12 && station != MobileSettings::Get(MS_DefaultStation))
+                if (station != RS_MP3 && station != MobileSettings::Get(MS_DefaultStation))
                 {
                     MobileSettings::Set(MS_DefaultStation, station);
                     AudioEngine.RetuneRadio(station);
@@ -2596,7 +2607,7 @@ public:
 
         void Save()
         {
-            SaveGameStateType = 6;
+            SaveGameStateType = eNormalSave;
             int8 result = PcSaveHelper.SaveSlot(slotNum, false);
             if (IsCloudSlot(slotNum))
                 PushScreen(new CloudWaitScreen("FET_SG", "FESZ_WR", SaveDone, &slotNum), false);

@@ -369,10 +369,10 @@ int OS_FileSize(OSFile file)
     {
         if (aFile->justCreated)
             return 0;
-        long pos = ftell(aFile->writeFileHandle);
+        int curPos = ftell(aFile->writeFileHandle);
         fseek(aFile->writeFileHandle, 0, SEEK_END);
-        long size = ftell(aFile->writeFileHandle);
-        fseek(aFile->writeFileHandle, pos, SEEK_SET);
+        int size = ftell(aFile->writeFileHandle);
+        fseek(aFile->writeFileHandle, curPos, SEEK_SET);
         return size;
     }
     if (!aFile->readFileHandle)

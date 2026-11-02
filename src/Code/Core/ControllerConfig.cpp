@@ -2287,9 +2287,9 @@ Int32 CControllerConfigManager::GetMouseButtonAssociatedWithAction(e_ControllerA
 
 void CControllerConfigManager::SetMouseButtonAssociatedWithAction(e_ControllerAction Action, Int32 MouseAction)
 {
-    Int32 SetOrder = GetNumOfSettingsForAction(Action);
+    UInt32 SetOrder = GetNumOfSettingsForAction(Action) + 1;
     ConfigurationForAction[Action][MOUSE].m_uiActionInitiator = MouseAction;
-    ConfigurationForAction[Action][MOUSE].m_uiSetOrder = (eContSetOrder)(SetOrder + 1);
+    ConfigurationForAction[Action][MOUSE].m_uiSetOrder = (eContSetOrder)SetOrder;
 }
 
 void CControllerConfigManager::ResetSettingOrder(e_ControllerAction Action)

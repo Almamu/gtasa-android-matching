@@ -205,7 +205,7 @@ void LIB_InputUpdate(int fromApp)
     if (clearInputNextUpdate && clear)
         clearInputNextUpdate = false;
     keys.Update(false);
-    for (int i = 0; i < 4; i++)
+    for (unsigned int i = 0; i < 4; i++)
         gamepads[i].Update(false);
 }
 

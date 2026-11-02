@@ -4825,7 +4825,7 @@ RwObject *FindReplacementUpgradeCB(RwObject *pObject, void *pData)
         !(CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & VEHICLE_ATOMIC_UPGRADE) &&
         CVisibilityPlugins::GetModelInfoIndex((RpAtomic *)pObject) != -1)
     {
-        ((RwObject **)pData)[1] = pObject;
+        ((RwObjectIdAssoc *)pData)->pObject = pObject;
         return NULL;
     }
     return pObject;
@@ -4925,16 +4925,12 @@ void CVehicle::RemoveUpgrade(int32 upgrade)
 
 int32 CVehicle::GetUpgrade(int32 upgrade)
 {
-    struct
-    {
-        int32 upgrade;
-        RpAtomic *pAtomic;
-    } upgradeAssoc;
-    upgradeAssoc.upgrade = upgrade;
-    upgradeAssoc.pAtomic = NULL;
+    RwObjectIdAssoc upgradeAssoc;
+    upgradeAssoc.id = upgrade;
+    upgradeAssoc.pObject = NULL;
     RpClumpForAllAtomics((RpClump *)m_pRwObject, FindUpgradeCB, &upgradeAssoc);
-    if (upgradeAssoc.pAtomic)
-        return CVisibilityPlugins::GetModelInfoIndex(upgradeAssoc.pAtomic);
+    if (upgradeAssoc.pObject)
+        return CVisibilityPlugins::GetModelInfoIndex((RpAtomic *)upgradeAssoc.pObject);
     switch (upgrade)
     {
     case VEH_UPGRADE_HYDRAULICS:
@@ -5038,12 +5034,8 @@ void CVehicle::RemoveReplacementUpgrade(int32 component)
 int32 CVehicle::GetReplacementUpgrade(int32 component)
 {
     RwFrame *pParentFrame = CClumpModelInfo::GetFrameFromId((RpClump *)m_pRwObject, component);
-    struct
-    {
-        int32 component;
-        RwObject *pObject;
-    } upgradeAssoc;
-    upgradeAssoc.component = component;
+    RwObjectIdAssoc upgradeAssoc;
+    upgradeAssoc.id = component;
     upgradeAssoc.pObject = NULL;
     RwFrameForAllObjects(pParentFrame, FindReplacementUpgradeCB, &upgradeAssoc);
     if (upgradeAssoc.pObject)
