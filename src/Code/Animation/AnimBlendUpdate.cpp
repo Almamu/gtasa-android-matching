@@ -60,40 +60,37 @@ bool CAnimBlendAssociation::UpdateTime(float fTimeStep, float oneOverTotalTime)
 
 bool CAnimBlendAssociation::UpdateBlend(float fTimeStep)
 {
-    float fBlendStep = m_fBlendDelta * fTimeStep;
-    m_fBlendAmount += fBlendStep;
-
-    if (m_fBlendAmount <= 0.0f && m_fBlendDelta < 0.0f)
+    // The DWARF puts fBlendStep in a block that ends before the final return (+0xa..+0xa8 without the return's
+    // +0x8a..+0x90): the clamp's store then branches out of it to its own return.
     {
-        m_fBlendAmount = 0.0f;
-        m_fBlendDelta = 0.0f;
-        if (IsFlagSet(ASSOC_DELETEFADEDOUT))
+        float fBlendStep = m_fBlendDelta * fTimeStep;
+        m_fBlendAmount += fBlendStep;
+
+        if (m_fBlendAmount <= 0.0f && m_fBlendDelta < 0.0f)
         {
-            if (m_cbType == ABCB_FINISH || m_cbType == ABCB_DELETE)
-            {
-                m_cb(this, m_pCBData);
-                if (m_cbType == ABCB_DELETE)
-                    SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
-                else
-                    SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
-            }
-            delete this;
-            return false;
-        }
-    }
-
-    // FAKEMATCH: the __builtin_expect only brings the function to the original's size (180 bytes) so that
-    // config/nonmatching.csv can take the original's code; nothing says the source had one. Plain
-    // `if (m_fBlendAmount > 1.0f)` gives the original's code but for the clamp's `m_fBlendDelta = 0.0f`, which ours
-    // if-converts (`itt gt`) where the original branches to a block with its own `movs r0, #1; pop` (4 bytes
-    // longer). An IR experiment gives the original's tail when that store's block isn't laid out right before the
-    // return block (so tail duplication copies the return into it before if-conversion); no source shape tried does
-    // that (see the cleanup issue).
-    if (__builtin_expect(m_fBlendAmount > 1.0f, 0))
-    {
-        m_fBlendAmount = 1.0f;
-        if (m_fBlendDelta > 0.0f)
+            m_fBlendAmount = 0.0f;
             m_fBlendDelta = 0.0f;
+            if (IsFlagSet(ASSOC_DELETEFADEDOUT))
+            {
+                if (m_cbType == ABCB_FINISH || m_cbType == ABCB_DELETE)
+                {
+                    m_cb(this, m_pCBData);
+                    if (m_cbType == ABCB_DELETE)
+                        SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+                    else
+                        SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+                }
+                delete this;
+                return false;
+            }
+        }
+
+        if (m_fBlendAmount > 1.0f)
+        {
+            m_fBlendAmount = 1.0f;
+            if (m_fBlendDelta > 0.0f)
+                m_fBlendDelta = 0.0f;
+        }
     }
     return true;
 }
