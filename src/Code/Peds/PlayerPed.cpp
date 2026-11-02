@@ -273,12 +273,9 @@ void CPlayerPed::ProcessControl()
     CWeapon::StaticUpdate();
 
     if (GetPlayerData()->m_nCarDangerCounter)
-    {
         GetPlayerData()->m_nCarDangerCounter--;
-        if (GetPlayerData()->m_nCarDangerCounter == 0)
-            GetPlayerData()->m_pDangerCar = NULL;
-    }
-    else
+
+    if (GetPlayerData()->m_nCarDangerCounter == 0)
         GetPlayerData()->m_pDangerCar = NULL;
 
     if (bDebugPlayerInvincible && FindPlayerVehicle(-1, false))
@@ -442,12 +439,12 @@ void CPlayerPed::ProcessControl()
     default:
         HandleSprintEnergy(false, 1.0f);
         break;
+    case PEDMOVE_RUN:
+        HandleSprintEnergy(false, 0.3f);
+        break;
     case PEDMOVE_NONE:
         if (m_nPedFlags.bInVehicle && m_pMyVehicle && m_pMyVehicle->GetVehicleType() != VEHICLE_TYPE_BMX)
             HandleSprintEnergy(false, 1.0f);
-        break;
-    case PEDMOVE_RUN:
-        HandleSprintEnergy(false, 0.3f);
         break;
     case PEDMOVE_SPRINT:
         break;
