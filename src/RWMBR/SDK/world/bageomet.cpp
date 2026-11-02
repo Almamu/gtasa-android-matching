@@ -209,6 +209,9 @@ RwInt32 RpGeometryAddMorphTargets(RpGeometry *geometry, RwInt32 mtcount)
 
     if (geometry->morphTarget)
     {
+        RwUInt8 *src, *dst;
+        RwInt32 len;
+
         morphTarget = (RpMorphTarget *)RwRealloc(geometry->morphTarget, bytes, rwID_GEOMETRY);
         if (!morphTarget)
         {
@@ -216,18 +219,13 @@ RwInt32 RpGeometryAddMorphTargets(RpGeometry *geometry, RwInt32 mtcount)
             return -1;
         }
 
+        src = (RwUInt8 *)morphTarget + (mtsize * geometry->numMorphTargets) - 1;
+        dst = src + (sizeof(RpMorphTarget) * mtcount);
+        len = (mtsize * geometry->numMorphTargets) - (sizeof(RpMorphTarget) * geometry->numMorphTargets);
+
+        while (len--)
         {
-            RwUInt8 *src, *dst;
-            RwInt32 len;
-
-            src = ((RwUInt8 *)morphTarget) + (geometry->numMorphTargets * mtsize);
-            dst = src + (mtcount * sizeof(RpMorphTarget));
-            len = (geometry->numMorphTargets * mtsize) - (geometry->numMorphTargets * sizeof(RpMorphTarget));
-
-            while (len--)
-            {
-                *--dst = *--src;
-            }
+            *dst-- = *src--;
         }
     }
     else
