@@ -437,21 +437,21 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
             fScaledFront = 0.6f + 7.0f * fScaledFront * fScaledFront;
         }
 
-        float fScaledTop = 0.05f;
+        float fScaledTop = 1.5f;
         if (pVehicle->GetMatrix().GetUp().z < 0.0f)
             fScaledFront = 5.0f;
 
-        float fScaledBottom = 1.5f;
+        float fScaledBottom = 0.05f;
         if (pVehicle->GetModelIndex() == 468)
         {
             fScaledFront *= 0.65f;
-            fScaledTop = 0.0375f;
+            fScaledBottom = 0.0375f;
         }
         else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
         {
-            fScaledBottom = 3.0f;
+            fScaledTop = 3.0f;
             fScaledFront *= 0.65f;  // line 740, between the two others
-            fScaledTop = 0.0375f;
+            fScaledBottom = 0.0375f;
         }
 
         if (pVehicle->pDriver && DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetForward()) > 0.0f)
@@ -459,8 +459,8 @@ bool CBike::DamageKnockOffRider(CVehicle *pVehicle, float fImpulse, uint16 nPiec
 
         fFallImpulse *= fScaledFront * CMaths::Abs(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetForward())) +
                         CMaths::Abs(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetRight())) * 0.45f +
-                        fScaledTop * MAX(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f) -
-                        fScaledBottom * MIN(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f);
+                        fScaledBottom * MAX(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f) -
+                        fScaledTop * MIN(DotProduct(vecDamageNormal, pVehicle->GetMatrix().GetUp()), 0.0f);
 
         if (pVehicle->pDriver->IsPlayer() && CCullZones::CamStairsForPlayer() &&
             CCullZones::FindZoneWithStairsAttributeForPlayer())

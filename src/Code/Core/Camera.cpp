@@ -1078,12 +1078,12 @@ bool CCam::LookRight(bool bIsRight)
 
     if (!bIsRight)
     {
-        signForLeftRightSwitch = -HALFPI;
+        signForLeftRightSwitch = -1.0f;
         LookingLeft = true;
     }
     else
     {
-        signForLeftRightSwitch = HALFPI;
+        signForLeftRightSwitch = 1.0f;
         LookingRight = true;
     }
 
@@ -1118,7 +1118,9 @@ bool CCam::LookRight(bool bIsRight)
         CarForward.Normalise();
         float CarAngle = CGeneral::GetATanOfXY(CarForward.x, CarForward.y);
 
-        CarAngle += signForLeftRightSwitch;
+        // the DWARF has Offset as HALFPI times the sign; where the original computed it is a guess
+        Offset = signForLeftRightSwitch * HALFPI;
+        CarAngle += Offset;
 
         Source.x = TargetCoors.x + GroundDistance * CMaths::Cos(CarAngle);
         Source.y = TargetCoors.y + GroundDistance * CMaths::Sin(CarAngle);
@@ -1893,7 +1895,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget, float TargetOrientat
     if ((!(pWeaponInfo->m_nFlags & WEAPONINFO_AIMWITHARM) || pPed->m_nPedFlags.bIsDucking) &&
         pWeaponInfo->GetWeaponFireType() != FIRETYPE_MELEE && !pPed->m_nPedFlags.bInVehicle)
     {
-        float CamDirection = -1000.0f;
+        float CamDirection = -101.0f;
         if (pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_SPRAYCAN)
             CamDirection = CMaths::ATan2(-Front.x, Front.y) - fAimAngleBeta;
         else if (pPed->GetWeaponLockOnTarget())
@@ -2443,7 +2445,7 @@ void CIdleCam::SetTargetPlayer()
 {
     float time = CTimer::GetTimeInMilliseconds();
 
-    CPed *pPlayer = FindPlayerPed(-1);
+    CEntity *pPlayer = FindPlayerPed(-1);
 
     SetTarget(pPlayer);
 
@@ -3967,7 +3969,7 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget, float Target
     float StickBetaOffset;
     float StickAlphaOffset;
     float DistBack;
-    const float CloseDistCamToWall = 0.0f;  // value unknown: unused, and the DWARF has no const_value
+    const float CloseDistCamToWall = 0.75f;  // unused: the value is the DWARF's location
     float AlphaStep, AlphaMultiplier, BetaStep, BetaMultiplier, ReqSpeed, DeltaAlpha, DeltaBeta;
     static float DontLookThroughWorldFixer = 0.0f;
     float HeadToWallDist;
@@ -4358,7 +4360,7 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
 {
     CVector vecTargetCoords, vecIdealSource;
     float MaxRotationUp = PI / 4.0f;
-    float MaxRotationDown = -89.5f * PI / 180.0f;
+    float MaxRotationDown = 89.5f * PI / 180.0f;
     float fStickX, fStickY;
     float StickAlphaOffset;
     float StickBetaOffset;
@@ -4448,8 +4450,8 @@ void CCam::Process_FollowPedWithMouse(const CVector &ThisCamsTarget, float Targe
 
     if (Alpha > MaxRotationUp)
         Alpha = MaxRotationUp;
-    else if (Alpha < MaxRotationDown)
-        Alpha = MaxRotationDown;
+    else if (Alpha < -MaxRotationDown)
+        Alpha = -MaxRotationDown;
 
     float fDefaultDistFromPed;
     if (Alpha > 0.0f)
@@ -5172,12 +5174,12 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation
         ClipBeta();
 
         float MaxRotationUp = 60.0f * PI / 180.0f;
-        float MaxRotationDown = -89.5f * PI / 180.0f;
+        float MaxRotationDown = 89.5f * PI / 180.0f;
 
         if (Alpha > MaxRotationUp)
             Alpha = MaxRotationUp;
-        else if (Alpha < MaxRotationDown)
-            Alpha = MaxRotationDown;
+        else if (Alpha < -MaxRotationDown)
+            Alpha = -MaxRotationDown;
 
         Front.x = -CMaths::Cos(Beta) * CMaths::Cos(Alpha);
         Front.y = -CMaths::Cos(Alpha) * CMaths::Sin(Beta);
@@ -12361,7 +12363,7 @@ void CCamera::CameraVehicleModeSpecialCases(CVehicle *pVehicle)
         CCollision::bCamCollideWithObjects = true;
     }
 
-    CVehicle *pTrailer = pVehicle->m_pVehicleBeingTowed;
+    CEntity *pTrailer = pVehicle->m_pVehicleBeingTowed;
     if (pTrailer)
     {
         m_pExtrasEntitysToIgnore[m_numExtrasEntitysToIgnore++] = pTrailer;

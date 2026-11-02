@@ -1288,10 +1288,10 @@ int32 ChooseComponent(int32 rule, int32 comps)
         return (comps >> (4 * rnd)) & 0xf;
     case 3:
         numComps = CountCompsInRule(comps);
-        rnd = CGeneral::GetRandomNumberInRange(0, numComps + 1);
-        if (rnd == 0)
+        rnd = CGeneral::GetRandomNumberInRange(-1, numComps);
+        if (rnd == -1)
             return -1;
-        return (comps >> (4 * rnd - 4)) & 0xf;
+        return (comps >> (4 * rnd)) & 0xf;
     case 4:
         return CGeneral::GetRandomNumberInRange(0, 5);
     }

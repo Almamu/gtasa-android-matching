@@ -2231,8 +2231,8 @@ CTaskAllocator *CGroupEventHandler::ComputeFleePedResponse(CPedGroup *pPedGroup,
         CPed *pMember = membership.GetMember(i);
         if (pMember)
         {
-            // the range is unconfirmed: the result isn't used
-            const int32 time = CGeneral::GetRandomNumberInRange(0, 1000);
+            // the result isn't used (the DWARF gives the range: 3000, 6000)
+            const int32 time = CGeneral::GetRandomNumberInRange(3000, 6000);
             CTaskComplexSmartFleeEntity task(pThreatPed, false, 60.0f, 10000,
                                              CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
                                              CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);

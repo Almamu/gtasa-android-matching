@@ -3296,10 +3296,10 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(CPtrList &list, co
     CColLine LocalLine = Line;
     bool KeepUsingThisEntity = false;
     CEntity *pEntity9 = NULL;
-    int Sign = 1;
+    int Sign = -1;
 
-    if (LocalLine.m_vecEnd.z - LocalLine.m_vecStart.z < 0.0f)
-        Sign = -1;
+    if (LocalLine.m_vecEnd.z - LocalLine.m_vecStart.z >= 0.0f)
+        Sign = 1;
 
     while (pNode || KeepUsingThisEntity)
     {

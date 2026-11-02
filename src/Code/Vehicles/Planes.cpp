@@ -103,19 +103,19 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     case 512:
     case 520:
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(PI * 0.6f, 0.0f, 0x13, 1, 0);
+        Door[2].Init(PI * 0.6f, 0.0f, 3, 1, 16);
         break;
     case 519:
     {
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(-PI * 0.75f, 0.0f, 0x12, 1, 0);
+        Door[2].Init(-PI * 0.75f, 0.0f, 2, 1, 16);
         RwObject *pRwObject = GetFirstObject(m_aCarNodes[5]);
         pRwObject->flags = 0;
         break;
     }
     case 553:
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(-PI * 0.4f, 0.0f, 0x14, 2, 0);
+        Door[2].Init(-PI * 0.4f, 0.0f, 4, 2, 16);
         break;
     case 539:
         if (BouncingPanels[0].GetCompIndex() == -1)
@@ -124,7 +124,7 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     case 513:
     {
         Damage.SetDoorStatus((eDoors)2, 0);
-        Door[2].Init(PI * 0.6f, 0.0f, 0x13, 1, 0);
+        Door[2].Init(PI * 0.6f, 0.0f, 3, 1, 16);
         RwObject *pRwObject = GetFirstObject(m_aCarNodes[7]);
         pRwObject->flags = 0;
         pRwObject = GetFirstObject(m_aCarNodes[4]);
@@ -1375,16 +1375,16 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDamageEn
         float fComponentDist;
         float fClosestDist = 1000.0f;
         int nClosestComponent = -1;
-        for (int i = 0; i < 13; i++)
+        for (int i = 12; i < 25; i++)
         {
-            if (m_aCarNodes[i + 12])
+            if (m_aCarNodes[i])
             {
-                vecComponentPos = CVector(RwFrameGetMatrix(m_aCarNodes[i + 12])->pos);
+                vecComponentPos = CVector(RwFrameGetMatrix(m_aCarNodes[i])->pos);
                 fComponentDist = (vecComponentPos - vecDamageLocal).MagnitudeSqr();
                 if (fComponentDist < fClosestDist * fClosestDist)
                 {
                     fClosestDist = CMaths::Sqrt(fComponentDist);
-                    nClosestComponent = i + 12;
+                    nClosestComponent = i;
                 }
             }
         }

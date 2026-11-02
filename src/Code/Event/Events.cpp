@@ -309,24 +309,32 @@ void CEventEditableResponse::ComputeResponseTaskType(CPed *pPed, const bool bUse
 {
     if (m_iTaskType == CTaskTypes::TASK_NONE)
     {
-        int iEventType = GetEventType();
-        int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
-        bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+        const int iEventType = GetEventType();
+        const int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
+        const bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+        const int iTaskTypeToAvoid1 = CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS;
+        const int iTaskTypeToAvoid2 = CTaskTypes::TASK_SIMPLE_INFORM_GROUP;
+        const int iTaskTypeToAvoid3 = CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD;
+        const int iTaskTypeToSeek = -1;
         CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(
-            *pPed, iEventType, iEventSourceType, bInVehicle, CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS,
-            CTaskTypes::TASK_SIMPLE_INFORM_GROUP, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD, -1,
-            bUseInGroupDecisionMaker, m_iTaskType, m_iFacialTaskType);
+            *pPed, iEventType, iEventSourceType, bInVehicle, iTaskTypeToAvoid1, iTaskTypeToAvoid2, iTaskTypeToAvoid3,
+            iTaskTypeToSeek, bUseInGroupDecisionMaker, m_iTaskType, m_iFacialTaskType);
     }
 }
 
 bool CEventEditableResponse::ComputeResponseTaskOfType(CPed *pPed, const int iTaskTypeToSeek) const
 {
-    int iEventType = GetEventType();
-    int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
-    bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+    const int iEventType = GetEventType();
+    const int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
+    const bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+    const int iTaskTypeToAvoid1 = -1;
+    const int iTaskTypeToAvoid2 = -1;
+    const int iTaskTypeToAvoid3 = -1;
+
     int16 iTaskType, iFacialTaskType;
-    CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(*pPed, iEventType, iEventSourceType, bInVehicle, -1, -1,
-                                                               -1, iTaskTypeToSeek, false, iTaskType, iFacialTaskType);
+    CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(*pPed, iEventType, iEventSourceType, bInVehicle,
+                                                               iTaskTypeToAvoid1, iTaskTypeToAvoid2, iTaskTypeToAvoid3,
+                                                               iTaskTypeToSeek, false, iTaskType, iFacialTaskType);
     return iTaskType == iTaskTypeToSeek;
 }
 
@@ -347,9 +355,13 @@ void CEventEditableResponse::ComputeResponseTaskType(CPedGroup *pPedGroup)
         {
             int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pPed);
             bool bInVehicle = pPed->m_nPedFlags.bInVehicle;
+            const int iTaskTypeToAvoid1 = CTaskTypes::TASK_SIMPLE_INFORM_GROUP;
+            const int iTaskTypeToAvoid2 = CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS;
+            const int iTaskTypeToAvoid3 = CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD;
+            const int iTaskTypeToSeek = -1;
             m_iTaskType = CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(
-                *pPedGroup, iEventType, iEventSourceType, bInVehicle, CTaskTypes::TASK_SIMPLE_INFORM_GROUP,
-                CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD, -1);
+                *pPedGroup, iEventType, iEventSourceType, bInVehicle, iTaskTypeToAvoid1, iTaskTypeToAvoid2,
+                iTaskTypeToAvoid3, iTaskTypeToSeek);
         }
         else
             m_iTaskType = CTaskTypes::TASK_NONE;
@@ -358,9 +370,13 @@ void CEventEditableResponse::ComputeResponseTaskType(CPedGroup *pPedGroup)
             CPed *pLeader = pMembership->GetLeader();
             int iEventSourceType = CEventSource::ComputeEventSourceType(*this, *pLeader);
             bool bInVehicle = pLeader->m_nPedFlags.bInVehicle;
+            const int iTaskTypeToAvoid1 = CTaskTypes::TASK_SIMPLE_INFORM_GROUP;
+            const int iTaskTypeToAvoid2 = CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS;
+            const int iTaskTypeToAvoid3 = CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD;
+            const int iTaskTypeToSeek = -1;
             m_iTaskType = CDecisionMakerTypes::GetDecisionMakerTypes()->MakeDecision(
-                *pPedGroup, iEventType, iEventSourceType, bInVehicle, CTaskTypes::TASK_SIMPLE_INFORM_GROUP,
-                CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS, CTaskTypes::TASK_SIMPLE_LOOK_AT_ENTITY_OR_COORD, -1);
+                *pPedGroup, iEventType, iEventSourceType, bInVehicle, iTaskTypeToAvoid1, iTaskTypeToAvoid2,
+                iTaskTypeToAvoid3, iTaskTypeToSeek);
         }
     }
 }

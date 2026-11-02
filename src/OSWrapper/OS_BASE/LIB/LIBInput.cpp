@@ -194,7 +194,7 @@ void LIB_InputUpdate(int fromApp)
         return;
     inputUpdateFromApp = fromApp != 0;
     bool clear = clearInputNextUpdate;
-    for (int i = 0; i < 4; i++)
+    for (unsigned int i = 0; i < 4; i++)
     {
         testIndex = i;
         pointers[i].Update(clear);
@@ -292,7 +292,7 @@ float LIB_PointerGetWheel(int deviceIndex)
 
 void LIB_PointerSetDoubleClickDelay(float seconds)
 {
-    for (int i = 0; i < 4; i++)
+    for (unsigned int i = 0; i < 4; i++)
         pointers[i].doubleClickDelay = seconds;
 }
 
