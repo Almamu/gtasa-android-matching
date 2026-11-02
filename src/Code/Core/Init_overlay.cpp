@@ -1808,35 +1808,27 @@ void CCamera::Init()
     Cams[2].Init();
     Cams[0].Mode = 4;
     Cams[1].Mode = 4;
-
-    m_bAllowShootingWith2PlayersInCar = true;
-
-    m_bVehicleSuspenHigh = false;
+    // Lines 3981-3999 (#576): the four bools at 0x3e-0x41 are one merged store at m_bVehicleSuspenHigh's line (3988,
+    // two below m_bAllowShootingWith2PlayersInCar's, two above m_fMinRealGroundDist's), so at most one of the other
+    // three follows it; the four Z extras are one vst1 at m_fTargetZoomOneZExtra's line (3995), the other three on
+    // 3996-3998. Every placement of the three bools and order of the three Z extras the line table allows gives the
+    // same code (144 tried); with all three bools after m_bVehicleSuspenHigh the DAG merges 0x224-0x230 instead
     m_bEnable1rstPersonCamCntrlsScript = false;
     m_bAllow1rstPersonWeaponsCamera = false;
     m_bCooperativeCamMode = false;
+    m_bAllowShootingWith2PlayersInCar = true;
 
-    // FAKEMATCH (#576): the line table has these in the order MinRealGroundDist, TargetCloseInDist, the three
-    // TargetZoomGround, the four Z extras, TargetZoomZCloseIn (lines 3990-3999); only this order (found by
-    // tools/permuter.py) vectorises the four Z extras into one store as the original does
-    // Ruled out (2026-10-28): the line-table order with each of the 24 orders of the four Z extras (one vst1 carries
-    // one line): ours vectorises GroundOne..OneZExtra at 0x224 instead of the four Z extras at 0x230. A chained
-    // assignment can't apply (different values).
-    // Found (2026-10-31): the vst1 at 0x230 is the DAG's merge of the four Z extras (MergeConsecutiveStores): it only
-    // merges stores that hang off the same chain, sorted by offset from the lowest, so in the original the three
-    // TargetZoomGround stores (0x224-0x22c) weren't on the Z extras' chain when it merged. Lines 3996-3998 have no code,
-    // so only TargetZoomOneZExtra's line is known (3995, the merged store's). With the three other Z extras after
-    // TargetZoomZCloseIn the store sequence comes out as the original's, but merged from 0x224 (vst1) with the three
-    // as an stm at 0x234 (docs/symptoms/store-order-from-unchained-stores.md)
+    m_bVehicleSuspenHigh = false;
+
     Cams[0].m_fMinRealGroundDist = 1.85f;
-    Cams[0].m_fTargetZoomOneZExtra = 0.06f;
-    Cams[0].m_fTargetZoomTwoZExtra = -0.1f;
     Cams[0].m_fTargetCloseInDist = 0.233780026f;
     Cams[0].m_fTargetZoomGroundOne = -0.55f;
     Cams[0].m_fTargetZoomGroundTwo = 1.5f;
+    Cams[0].m_fTargetZoomGroundThree = 3.6f;
+    Cams[0].m_fTargetZoomOneZExtra = 0.06f;
+    Cams[0].m_fTargetZoomTwoZExtra = -0.1f;
     Cams[0].m_fTargetZoomTwoInteriorZExtra = 0.0f;
     Cams[0].m_fTargetZoomThreeZExtra = -0.07f;
-    Cams[0].m_fTargetZoomGroundThree = 3.6f;
     Cams[0].m_fTargetZoomZCloseIn = 0.90040702f;
 
     m_bMoveCamToAvoidGeom = false;

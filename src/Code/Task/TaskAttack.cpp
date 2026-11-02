@@ -5601,6 +5601,10 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
         case 7:
             m_nNextCommand = 7;
             break;
+        // Three copies of the same body (case 0, cases 2-5, default), as in the original (#728): their shared block
+        // has line 0 (tail-merged copies); case 0's copy is its own (lines 8100-8103, case 1's test at 8105); with
+        // one copy for cases 2-5 and default (a default alone, or the labels stacked on it) the function is 1704
+        // bytes, with case 0 stacked on cases 2-5 1720; three copies give the original's 1708
         case 2:
         case 3:
         case 4:
@@ -5608,7 +5612,7 @@ bool CTaskSimpleGangDriveBy::ProcessPed(CPed *pPed)
             if (m_bInWeaponRange)
                 m_nNextCommand = 1;
             break;
-        default:  // FAKEMATCH (#728): the same code in case 0, cases 2-5 and default keeps the switch's 8-entry table
+        default:
             if (m_bInWeaponRange)
                 m_nNextCommand = 1;
             break;
@@ -5990,11 +5994,9 @@ void CTaskSimpleGangDriveBy::AimGun(CPed *pPed)
             float fRange = 20.0f;
             if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING)
                 fRange += (pPed->GetPosition() - TheCamera.Cams[TheCamera.ActiveCam].Source).Magnitude();
-            // FAKEMATCH (#728): vecSource isn't in the DWARF (the camera's source out-parameter has no named local there); declared
-            // before vecStart, it puts the literal pool in the original's order
-            CVector vecSource;
-            CVector vecStart = pPed->GetPosition() + CVector(0.0f, 0.0f, 0.7f);
-            TheCamera.Find3rdPersonCamTargetVector(fRange, vecStart, vecSource, vecAimAt);
+            CVector vecStart;
+            TheCamera.Find3rdPersonCamTargetVector(fRange, pPed->GetPosition() + CVector(0.0f, 0.0f, 0.7f), vecStart,
+                                                   vecAimAt);
         }
         else
             return;

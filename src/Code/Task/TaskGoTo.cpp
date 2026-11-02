@@ -3750,8 +3750,11 @@ CTask *CTaskComplexUseEntryExit::CreateNextSubTask(CPed *pPed)
     }
     else
     {
-        // FAKEMATCH (#724): the UseEntryExit call is written in both branches (the DWARF has one inlined copy, which may
-        // just be the two tail-merged); with one call after the if, `this` ends up in another register
+        // UseEntryExit is called in both branches in the original too (#724): the two calls are inlined separately and
+        // the Control Flow Optimizer (BranchFolding) tail-merges the copies, leaving this one (the DWARF's single
+        // inlined copy is at line 6758, eleven lines below the return, at function scope). One call after the if
+        // can't give the original's code: GVN's PRE turns the inlined body's loads of this+0xc and this+0x10 into
+        // phis and the function comes out 252 bytes (236)
         UseEntryExit(pPed);
     }
     return NULL;

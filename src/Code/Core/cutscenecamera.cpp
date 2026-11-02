@@ -11,13 +11,13 @@ extern "C" float MAX_CUTJUMP_TIME = 32.0f;
 
 void CCamera::LoadPathSplines(u_native fid)
 {
-    bool isLoading = false;
+    bool isLoading = true;
     int32 filePosn = 0;
     int32 fileSize = 0;
     int32 PathPosn = 0;
     char FloatHolder[15];
     char ExponentialHolder[15];
-    float ExponentialAsFloat;
+    float ExponentialAsFloat = 0.0f;
     int ExponentialPosition = 0;  // unused
     int FloatPosition = 0;  // unused
     int SplineType = 0;  // unused
@@ -46,16 +46,16 @@ void CCamera::LoadPathSplines(u_native fid)
                     break;
 
                 sscanf(pLine, "%d", &num);
+                // Two allocations: SimplifyCFG sinks the two new[] calls and their stores into one (the store has
+                // line 0, the call the else's line 70), and the sunk store is what makes the original reload
+                // m_arr_PathData below; numTokens has no location in the DWARF
                 if (loading == 0 || loading == 1)
-                    numTokens = num * 4;
+                    m_arrPathArray[loading].m_arr_PathData = new float[num * 4 + 1];
                 else
-                    numTokens = num * 10;
-                m_arrPathArray[loading].m_arr_PathData = new float[numTokens + 1];
+                    m_arrPathArray[loading].m_arr_PathData = new float[num * 10 + 1];
 
                 m_arrPathArray[loading].m_arr_PathData[0] = num;
-                // FAKEMATCH (#423): the original reloads m_arr_PathData after the store above; nothing natural found
-                // so far makes clang do that
-                pData = &(*(float *volatile *)&m_arrPathArray[loading].m_arr_PathData)[1];
+                pData = &m_arrPathArray[loading].m_arr_PathData[1];
                 finished = false;
             }
             else

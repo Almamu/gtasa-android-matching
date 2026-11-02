@@ -2893,8 +2893,12 @@ void CPlayerPed::MakeThisPedJoinOurGroup(CPed *pCandidate)
         if (CStats::GetStatValue(181) == 1.0f || CStats::GetStatValue(181) == 2.0f)
             NumThatCanJoin = 0;
 
-        // FAKEMATCH (#609): the original counts the members twice against NumThatCanJoin (two calls, two compares); the
-        // source's second test is unknown
+        // The member count is compared with NumThatCanJoin twice in the original too (#609). The columns say so: the
+        // first < NumThatCanJoin test is at line 5115's && (col 128, the && after "< NumThatCanJoin"; an &&'s left
+        // side carries the operator's column), the second count is on line 5116 one column left of 5115's (no
+        // opening parenthesis) and its compare carries the condition's start (5114:7, the second parenthesis), as
+        // the last test of an if does. The < 7 test is at line 5114's || (col 179), 26 columns right of where a
+        // plain 7 puts it: probably a named constant (unconfirmed)
         if ((CCheat::IsRecruitCheatActive() &&
              CPedGroups::ms_groups[GetPlayerData()->m_PlayerGroup].GetGroupMembership()->CountMembersExcludingLeader() <
                  7) ||
