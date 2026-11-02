@@ -252,7 +252,7 @@ CVehicle *FindPlayerVehicle(Int32 Player, bool bReturnRemoteVehicle);
 bool IsPlayerRemotePlane();
 CEntity *FindPlayerEntity(Int32 Player);
 CVehicle *FindPlayerTrain(Int32 Player);
-CPlayerPed *FindPlayerPed(Int32 Player);
+CPlayerPed *FindPlayerPed(Int32 Player = -1);
 CWanted *FindPlayerWanted(Int32 Player);
 const CVector &FindPlayerCentreOfWorld(Int32 Player);
 const CVector &FindPlayerCentreOfWorld_NoSniperShift(Int32 Player);
