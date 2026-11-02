@@ -27,7 +27,13 @@ public:
     };
     // One line in the original (RQVector.h:29): its inlined stores carry columns 15 and 33, the x and z initialisers of
     // a tab-indented `RQVector() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}`
-    RQVector() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
+    RQVector()
+        : x(0.0f),
+          y(0.0f),
+          z(0.0f),
+          w(1.0f)
+    {
+    }
     RQVector(float X, float Y, float Z, float W)
     {
         x = X;
