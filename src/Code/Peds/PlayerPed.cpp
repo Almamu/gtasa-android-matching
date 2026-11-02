@@ -433,10 +433,16 @@ void CPlayerPed::ProcessControl()
         CWeaponEffects::MarkTarget(GetPedType(), vecDrawTargetPos, Red, Green, Blue, 255, dist, 0);
     }
 
+    // The STILL label (SimplifyCFG drops a case that goes to the default and moves the last case into its slot) and
+    // SPRINT before RUN give the original's case order, which sets the order of the copies' GOT entries in the
+    // literal pool. The lines fit it: default's call 4 lines after the switch, RUN's 3 later, NONE's test 2 later.
     switch (GetMoveState())
     {
+    case PEDMOVE_STILL:
     default:
         HandleSprintEnergy(false, 1.0f);
+        break;
+    case PEDMOVE_SPRINT:
         break;
     case PEDMOVE_RUN:
         HandleSprintEnergy(false, 0.3f);
@@ -444,8 +450,6 @@ void CPlayerPed::ProcessControl()
     case PEDMOVE_NONE:
         if (m_nPedFlags.bInVehicle && m_pMyVehicle && m_pMyVehicle->GetVehicleType() != VEHICLE_TYPE_BMX)
             HandleSprintEnergy(false, 1.0f);
-        break;
-    case PEDMOVE_SPRINT:
         break;
     }
 
@@ -467,31 +471,28 @@ void CPlayerPed::ProcessControl()
     // One block from here to the end of vec2DMoveSpeed's if/else: the DWARF's scope for vec2DMoveSpeed (line 992)
     // starts at line 917's test and encloses WepType's and fCamHeading's
     {
-        if (pPad)
+        // `pPad &&` in each test, as the columns of lines 917 and 944 show
+        if (pPad && pPad->WeaponJustDown(this, true, false) == true)
         {
-            if (pPad->WeaponJustDown(this, true, false) == true)
-            {
-                eWeaponType WepType = GetWeapon()->GetWeaponType();
+            eWeaponType WepType = GetWeapon()->GetWeaponType();
 
-                if ((TheCamera.Using1stPersonWeaponMode() != true ||
-                     GetWeapon()->m_eState == WEAPONSTATE_OUT_OF_AMMO) &&
-                    !GetPedIntelligence()->GetTaskSwim())
+            if ((TheCamera.Using1stPersonWeaponMode() != true || GetWeapon()->m_eState == WEAPONSTATE_OUT_OF_AMMO) &&
+                !GetPedIntelligence()->GetTaskSwim())
+            {
+                if (WepType == WEAPONTYPE_SNIPERRIFLE)
                 {
-                    if (WepType == WEAPONTYPE_SNIPERRIFLE)
-                    {
-                        AudioEngine.ReportFrontendAudioEvent(41, 0.0f, 1.0f);
-                    }
-                    else if (WepType == WEAPONTYPE_ROCKETLAUNCHER || WepType == WEAPONTYPE_ROCKETLAUNCHER_HS)
-                    {
-                        AudioEngine.ReportFrontendAudioEvent(42, 0.0f, 1.0f);
-                    }
+                    AudioEngine.ReportFrontendAudioEvent(41, 0.0f, 1.0f);
+                }
+                else if (WepType == WEAPONTYPE_ROCKETLAUNCHER || WepType == WEAPONTYPE_ROCKETLAUNCHER_HS)
+                {
+                    AudioEngine.ReportFrontendAudioEvent(42, 0.0f, 1.0f);
                 }
             }
-
-            if (IsPedShootable() == true && GetPedState() != PED_ANSWER_MOBILE &&
-                CWorld::Players[CWorld::FindPlayerSlotWithPedPointer(this)].pRemoteVehicle == NULL)
-                ProcessWeaponSwitch(pPad);
         }
+
+        if (pPad && IsPedShootable() == true && GetPedState() != PED_ANSWER_MOBILE &&
+            CWorld::Players[CWorld::FindPlayerSlotWithPedPointer(this)].pRemoteVehicle == NULL)
+            ProcessWeaponSwitch(pPad);
 
         ProcessAnimGroups();
 
@@ -516,15 +517,14 @@ void CPlayerPed::ProcessControl()
                     float fLimitAngle1 = CGeneral::LimitRadianAngle(m_fCurrentHeading - (PI * 5.0f / 6.0f));
                     float fLimitAngle2 = CGeneral::LimitRadianAngle(m_fCurrentHeading + (PI * 5.0f / 6.0f));
 
-                    if (m_fLookHeading != 999999.0f && !m_nPedFlags.bIsDucking)
-                    {
-                        if (CMaths::Abs(fLimitAngle1 - m_fLookHeading) < CMaths::Abs(fLimitAngle2 - m_fLookHeading))
-                            fCamHeading = fLimitAngle1;
-                        else
-                            fCamHeading = fLimitAngle2;
-                    }
-                    else
+                    // An `||` (column 69 is the flag with no `!`), with the original's lines: the select is on the
+                    // line after the Abs compare. As `!= && !` the block frequencies tied the ClearLookFlag layout.
+                    if (m_fLookHeading == 999999.0f || m_nPedFlags.bIsDucking)
                         fCamHeading = fLimitAngle1;
+                    else if (CMaths::Abs(fLimitAngle1 - m_fLookHeading) < CMaths::Abs(fLimitAngle2 - m_fLookHeading))
+                        fCamHeading = fLimitAngle1;
+                    else
+                        fCamHeading = fLimitAngle2;
                 }
 
                 SetLookFlag(fCamHeading, true, false);
