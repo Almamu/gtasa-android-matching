@@ -436,7 +436,11 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
         // swapCounts and swapOffsets: an endian swap of each stream, a no-op on little-endian Android. The original
         // needs a loop that writes memory (so it survives until GVN and dead store elimination remove it): with an
         // empty body the loop is deleted early and the nightBoost loop's guard isn't folded into line 453's test.
-        for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+        // Bounds on the real body: it fits in the original's lines 439-452 (the header's columns give
+        // `for (unsigned v = 0; v < geometry->numVertices; v++)`, as for the two loops below); it doesn't call
+        // RwMemLittleEndian32/16 (out of line in the original, so a call would remain) nor the empty
+        // SwapEndianness<T> helpers (an empty inline body doesn't keep the loop alive).
+        for (unsigned v = 0; v < geometry->numVertices; v++)
         {
             for (unsigned int s = 0; s < swapSizes.n(); s++)
             {
@@ -462,7 +466,7 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
         {
             unsigned char *baseData = (unsigned char *)vertexData;
 
-            for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+            for (unsigned v = 0; v < geometry->numVertices; v++)
             {
                 RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
 
@@ -477,7 +481,7 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
         {
             unsigned char *baseData = (unsigned char *)vertexData;
 
-            for (unsigned int v = 0; v < (unsigned int)geometry->numVertices; v++)
+            for (unsigned v = 0; v < geometry->numVertices; v++)
             {
                 RwRGBA *nightColor = (RwRGBA *)(baseData + nightOffset);
                 nightColor->alpha = 255;
