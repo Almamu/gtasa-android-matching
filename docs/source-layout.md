@@ -187,10 +187,10 @@ make                        # -> "build/libGTASA.so: identical to the original",
   ("src", "thirdparty" or "piece"), rewritten only when it changes, so adding or removing a source file rebuilds only
   that unit. It's regenerated when `units.csv`, `config/thirdparty.csv` or the set of files under `src/`, `wip/` or
   `thirdparty/` changes.
-- **Third-party libraries with source** (2026-11-02: zlib, then libjpeg and libpng) are built the same way from the upstream copies
+- **Third-party libraries with source** (2026-11-02: zlib, then libjpeg, libpng and mpg123) are built the same way from the upstream copies
   committed under `thirdparty/`: `config/thirdparty.csv` maps a unit's source in the original tree to its file there
   (a directory row maps a whole library: `RWMBR/SDK/tool/png/zlib113/` to `zlib-1.1.3/`; file names match ignoring
-  case, as on the original's Windows host; a file row maps one file, for a unity build's wrapper), with extra flags
+  case, as on the original's Windows host; a file row maps one file, for a unity build's wrapper: `Code/Android/MPG123.c` to `mpg123-1.13.3/MPG123.c`), with extra flags
   per row. Only units of the `thirdparty` area are looked up; one with no file there stays its piece, and one with a
   file under both `src/` and `thirdparty/` is an error. They compile with `--lib` and `-w` (no `-Isrc`), are grafted
   like decompiled units and are in `make diff`, but the progress report doesn't count them

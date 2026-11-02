@@ -29,7 +29,7 @@ fetch_tar() {  # url sha256 dir
   [[ -f $archive ]] || { curl -sfL -o "$archive.tmp" "$1" && mv "$archive.tmp" "$archive"; }
   echo "$2  $archive" | sha256sum -c --quiet
   rm -rf "${up:?}/$3"; mkdir -p "$up/$3"
-  tar xzf "$archive" -C "$up/$3" --strip-components=1
+  tar xf "$archive" -C "$up/$3" --strip-components=1
 }
 take() {  # from to file...
   local from=$1 to=$2; shift 2
@@ -64,6 +64,31 @@ take "$up/libpng-1.6.34" "$out/libpng-1.6.34" LICENSE png.c pngerror.c pngget.c 
   pngrtran.c pngrutil.c pngset.c pngtrans.c pngwio.c pngwrite.c pngwtran.c pngwutil.c png.h pngconf.h pngdebug.h \
   pnginfo.h pngpriv.h pngstruct.h
 cp "$up/libpng-1.6.34/scripts/pnglibconf.h.prebuilt" "$out/libpng-1.6.34/pnglibconf.h"
+
+# libmpg123 1.13.3, built as one unit through the game's Code/Android/MPG123.c: the 24 sources the original's unity
+# build includes, the headers they include, COPYING and AUTHORS (the licence), with mpg123 1.25.3's layer3.c in place
+# of 1.13.3's (the game's: its line numbers are 1.25.3's to 1.25.6's, which have the same file) and the game's changes
+# to five files (thirdparty/patches/mpg123-1.13.3/). Mobile/ is the game's configuration directory: our config.h and
+# mpg123.h (after upstream's ports/MSVC++/) next to upstream's mpg123.h.in, and MPG123.c is our reconstruction of the
+# unity file (docs/third-party.md#mpg123-1133-configuration)
+fetch_tar https://downloads.sourceforge.net/project/mpg123/mpg123/1.13.3/mpg123-1.13.3.tar.bz2 \
+  6d7b3394e837b1c79854efe64ec2800f88d115d108ec53c3fa384182cc1d9a27 mpg123-1.13.3
+fetch_tar https://downloads.sourceforge.net/project/mpg123/mpg123/1.25.3/mpg123-1.25.3.tar.bz2 \
+  c24848dd1fcaf6900a2b1f5549996904f75fe6e05de982da655f8c626b375644 mpg123-1.25.3
+mp=$out/mpg123-1.13.3
+take "$up/mpg123-1.13.3" "$mp" COPYING AUTHORS
+take "$up/mpg123-1.13.3/src/libmpg123" "$mp/src/libmpg123" compat.c dct64.c equalizer.c feature.c format.c frame.c \
+  icy.c icy2utf8.c id3.c index.c layer1.c layer2.c libmpg123.c ntom.c optimize.c parse.c readers.c stringbuf.c \
+  synth.c synth_8bit.c synth_real.c synth_s32.c tabinit.c compat.h debug.h decode.h frame.h getbits.h getcpuflags.h \
+  huffman.h icy.h icy2utf8.h id3.h index.h intsym.h l2tables.h mpg123lib_intern.h optimize.h parse.h reader.h \
+  sample.h synth.h synth_8bit.h synth_mono.h synth_ntom.h synths.h true.h
+take "$up/mpg123-1.25.3/src/libmpg123" "$mp/src/libmpg123" layer3.c
+take "$up/mpg123-1.13.3/src/libmpg123" "$mp/Mobile" mpg123.h.in
+cp thirdparty/mpg123-1.13.3/MPG123.c "$mp/"
+cp thirdparty/mpg123-1.13.3/Mobile/config.h thirdparty/mpg123-1.13.3/Mobile/mpg123.h "$mp/Mobile/"
+for p in compat.c frame.c icy2utf8.c index.c readers.c; do
+  patch -s --no-backup-if-mismatch -d "$mp" -p1 < "thirdparty/patches/mpg123-1.13.3/$p.patch"
+done
 
 # NVIDIA's Tegra Android samples pack helpers (libs/jni, SDK v10.10). NVIDIA no longer offers the pack;
 # amitahire/Tegra_NDK_HeightMap has its libs/jni, fetched file by file at a pinned commit (the files the OS wrapper's
@@ -129,7 +154,7 @@ echo "$libgcc_sum  thirdparty/ndk-r15c-windows/libgcc.a" | sha256sum -c --quiet
   [[ $(find . -type f | wc -l) == $(wc -l < "$sums") ]]) || { echo "thirdparty/ndk-r15c-windows/llvm has extra files" >&2; exit 1; }
 
 status=0
-for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 nvidia-tegra "${ndkdirs[@]}"; do
+for d in zlib-1.1.3 jpeg-6b libpng-1.6.34 mpg123-1.13.3 nvidia-tegra "${ndkdirs[@]}"; do
   if ((update)); then
     mkdir -p "thirdparty/$d"
     find "thirdparty/$d" -mindepth 1 -maxdepth 1 ! -name VENDOR.md -exec rm -rf {} +
