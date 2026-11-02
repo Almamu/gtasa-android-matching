@@ -57,7 +57,7 @@ void CLoadMonitor::EndTimer(ELoadType type)
 void CLoadMonitor::EndFrame()
 {
     int32 t;
-    CPed *ped = FindPlayerPed(-1);
+    CPlayerPed *ped = FindPlayerPed(-1);
     CVector movevec;
     float movespeed;
 

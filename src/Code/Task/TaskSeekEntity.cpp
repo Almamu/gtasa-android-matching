@@ -586,32 +586,32 @@ CTask *CTaskComplexFollowPedFootsteps::CreateSubTask(const int iTaskType, const 
     if (m_pTargetPed == NULL || m_PointRoute == NULL)
         return NULL;
 
-    CTask *pSubTask = NULL;
+    CTask *p = NULL;
     switch (iTaskType)
     {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-        pSubTask = new CTaskSimpleStandStill(10000, false, false, 8.0f);
+        p = new CTaskSimpleStandStill(10000, false, false, 8.0f);
         break;
     case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
     {
-        const float fTargetRadius = m_pTargetPed->m_nPedFlags.bInVehicle ? 4.0f : 1.0f;
-        pSubTask = new TTaskComplexSeekEntityStandard(m_pTargetPed, 50000, 1000, fTargetRadius, 2.0f, 2.0f, true, true);
+        const float seek_radius = m_pTargetPed->m_nPedFlags.bInVehicle ? 4.0f : 1.0f;
+        p = new TTaskComplexSeekEntityStandard(m_pTargetPed, 50000, 1000, seek_radius, 2.0f, 2.0f, true, true);
         break;
     }
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
     {
-        CVector vTarget = m_PointRoute->Get(0);
+        CVector pos = m_PointRoute->Get(0);
         m_PointRoute->Remove(0);
-        pSubTask = new CTaskSimpleGoToPoint(m_MoveState, vTarget, ms_fGotoPointRadius, false, false);
+        p = new CTaskSimpleGoToPoint(m_MoveState, pos, ms_fGotoPointRadius, false, false);
         break;
     }
     case CTaskTypes::TASK_SIMPLE_HIT_HEAD:
-        pSubTask = new CTaskSimpleHitHead();
+        p = new CTaskSimpleHitHead();
         break;
     default:
         break;
     }
-    return pSubTask;
+    return p;
 }
 
 CTask *CTaskComplexFollowPedFootsteps::CreateNextSubTask(CPed *pPed)
@@ -648,14 +648,15 @@ CTask *CTaskComplexFollowPedFootsteps::CreateFirstSubTask(CPed *pPed)
         return CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
 
     CVector vDiff = m_pTargetPed->GetPosition() - pPed->GetPosition();
-    if (vDiff.MagnitudeSqr() > ms_fKeepWithinRadius)
+    float d2 = vDiff.MagnitudeSqr();
+    if (d2 > ms_fKeepWithinRadius)
         return CreateSubTask(CTaskTypes::TASK_COMPLEX_SEEK_ENTITY, pPed);
     return CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
 }
 
 CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
 {
-    int32 newTaskType = CTaskTypes::TASK_FINISHED;
+    int32 newTaskType = CTaskTypes::TASK_NONE;
     CTask *pNewSubTask = m_pSubTask;
 
     if (m_pTargetPed == NULL || m_PointRoute == NULL || !m_pTargetPed->IsAlive())
@@ -725,11 +726,7 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
             if (deltatime >= ms_iMsecsInterval && m_PointRoute->GetSize() < 8)
             {
                 m_LastTime = CTimer::GetTimeInMilliseconds();
-                if (m_PointRoute->GetSize() == 0)
-                {
-                    m_PointRoute->Add(pos);
-                }
-                else
+                if (m_PointRoute->GetSize())
                 {
                     lastpos = m_PointRoute->Get(m_PointRoute->GetSize() - 1);
                     diff = pos - lastpos;
@@ -748,6 +745,8 @@ CTask *CTaskComplexFollowPedFootsteps::ControlSubTask(CPed *pPed)
                         m_PointRoute->Add(pos);
                     }
                 }
+                else
+                    m_PointRoute->Add(pos);
 
                 total_length = 0.0f;
                 lastpos = m_PointRoute->Get(0);

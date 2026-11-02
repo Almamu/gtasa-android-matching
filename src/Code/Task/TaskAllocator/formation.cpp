@@ -263,9 +263,9 @@ void CFormation::GenerateGatherDestinations(CPedList *pPedList, CPed *pLeader)
 void CFormation::GenerateGatherDestinations_AroundCar(CPedList *pPedList, CVehicle *pLeaderVehicle)
 {
     Int32 i;
-    CColModel &ColModel = CModelInfo::GetColModel(pLeaderVehicle->GetModelIndex());
-    float SideDist = ColModel.GetBoundBoxMax().x + 1.5f;
-    float CarLength = ColModel.GetBoundBoxMax().y - ColModel.GetBoundBoxMin().y;
+    float SideDist = CModelInfo::GetColModel(pLeaderVehicle->GetModelIndex()).GetBoundBoxMax().x + 1.5f;
+    float CarLength = CModelInfo::GetColModel(pLeaderVehicle->GetModelIndex()).GetBoundBoxMax().y -
+                      CModelInfo::GetColModel(pLeaderVehicle->GetModelIndex()).GetBoundBoxMin().y;
     Int32 PeopleRight, PeopleLeft;
     CVector NewPoint;
     CVector CarRight = pLeaderVehicle->GetMatrix().GetRight();
@@ -273,27 +273,32 @@ void CFormation::GenerateGatherDestinations_AroundCar(CPedList *pPedList, CVehic
     CVector CarFront = pLeaderVehicle->GetMatrix().GetForward();
     CarFront.Normalise();
 
+    CVector vOffset;
+
     m_Destinations.Empty();
 
-    PeopleRight = pPedList->m_nMembers / 2;
-    PeopleLeft = pPedList->m_nMembers - PeopleRight;
-
-    for (i = 0; i < PeopleRight; i++)
-    {
-        NewPoint = pLeaderVehicle->GetPosition();
-        NewPoint -= CarRight * SideDist;
-        if (PeopleRight != 0)
-        {
-            NewPoint += CarFront * CarLength * (0.5f - (float)i / PeopleRight);
-        }
-        m_Destinations.AddPoint(NewPoint);
-    }
+    PeopleLeft = pPedList->m_nMembers / 2;
+    PeopleRight = pPedList->m_nMembers - PeopleLeft;
 
     for (i = 0; i < PeopleLeft; i++)
     {
         NewPoint = pLeaderVehicle->GetPosition();
+        NewPoint -= CarRight * SideDist;
+        if (PeopleLeft != 0)
+        {
+            NewPoint += CarFront * CarLength * (0.5f - (float)i / PeopleLeft);
+        }
+        m_Destinations.AddPoint(NewPoint);
+    }
+
+    for (i = 0; i < PeopleRight; i++)
+    {
+        NewPoint = pLeaderVehicle->GetPosition();
         NewPoint += CarRight * SideDist;
-        NewPoint += CarFront * CarLength * (0.5f - (float)i / PeopleLeft);
+        if (PeopleRight != 0)
+        {
+            NewPoint += CarFront * CarLength * (0.5f - (float)i / PeopleRight);
+        }
         m_Destinations.AddPoint(NewPoint);
     }
 }

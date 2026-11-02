@@ -50,9 +50,9 @@ void CTxdStore::Initialise()
 
 bool CTxdStore::PluginAttach()
 {
-    ms_txdPluginOffset =
-        RwTexDictionaryRegisterPlugin(sizeof(RwTexDictionary *), rwID_TXDPARENTPLUGIN, TxdParentConstructor,
-                                      TxdParentDestructor, TxdParentCopyConstructor);
+    int plugInSize = sizeof(RwTexDictionary *);
+    ms_txdPluginOffset = RwTexDictionaryRegisterPlugin(plugInSize, rwID_TXDPARENTPLUGIN, TxdParentConstructor,
+                                                       TxdParentDestructor, TxdParentCopyConstructor);
 
     return ms_txdPluginOffset != -1;
 }

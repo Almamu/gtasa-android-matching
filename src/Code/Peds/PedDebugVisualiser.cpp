@@ -204,7 +204,7 @@ void CPedDebugVisualiser::VisualiseTextViaMenu(const CPed &ped) const
 
 void CPedDebugVisualiser::VisualiseBoundingVolumes(CPed &ped) const
 {
-    int i;
+    int i = 0;  // unused
     CVector corners[4];
     CPedGeometryAnalyser::ComputeEntityBoundingBoxCorners(ped.GetPosition().z, ped, corners);
     CVector vCentre;

@@ -105,7 +105,7 @@ void CLoadingScreen::NewChunkLoaded()
 
     m_chunkBarAppeared = 1;
 
-    int TotalChunckCount;
+    int TotalChunckCount = 139;  // DWARF: const 139, unused
 
     m_PercentLoaded = (m_numChunksLoaded - 1) * 99.999f / m_nChunksToLoad;
 

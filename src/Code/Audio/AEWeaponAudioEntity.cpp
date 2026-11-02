@@ -778,10 +778,11 @@ void CAEWeaponAudioEntity::PlayMiniGunFireSounds(CPhysical *pParentPhysical, tAu
             }
 
             fEventVolume = m_pAudioEventVolumes[151];
-            fRolloffFactor = 0.66f;
+            // The DWARF gives fRolloffFactor 1.0f; 0.66f * fRolloffFactor as in PlayGunSounds is a guess
+            fRolloffFactor = 1.0f;
             fFrequencyScalingFactor = 1.0f;
 
-            ScratchSound.Initialise(5, 14, this, pParentPhysical->GetPosition(), fEventVolume, fRolloffFactor,
+            ScratchSound.Initialise(5, 14, this, pParentPhysical->GetPosition(), fEventVolume, 0.66f * fRolloffFactor,
                                     fFrequencyScalingFactor, 0.0f, 0, 0x84, 0.0f, 0);
             ScratchSound.RegisterWithPhysicalEntity(pParentPhysical);
             ScratchSound.SetAudioEvent(AE_WEAPON_SOUND_CAT_MINIGUN_SPIN);

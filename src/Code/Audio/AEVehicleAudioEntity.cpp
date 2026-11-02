@@ -1341,8 +1341,8 @@ void CAEVehicleAudioEntity::Terminate()
         }
     }
 
-    PlaySkidSound(-1, 0.0f, 0.0f);
-    PlayTrainBrakeSound(-1, 0.0f, 0.0f);
+    PlaySkidSound(-1, 1.0f, -100.0f);
+    PlayTrainBrakeSound(-1, 1.0f, -100.0f);
 
     if (m_SurfaceSoundPtr)
     {
@@ -3083,7 +3083,7 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
             }
         }
 
-        PlayReverseSound(-1, 0.0f, 0.0f);
+        PlayReverseSound(-1, 1.0f, -100.0f);
         m_AudioGear = 0;
     }
     else if (m_VehicleAudioSetting.VehicleAudioType == 4 || m_VehicleAudioSetting.VehicleAudioType == 5 ||
@@ -3103,7 +3103,7 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver()
     }
     else if (m_VehicleAudioSetting.VehicleAudioType == 8)
     {
-        PlayTrainBrakeSound(-1, 0.0f, 0.0f);
+        PlayTrainBrakeSound(-1, 1.0f, -100.0f);
     }
 
     s_pPlayerDriver = NULL;
@@ -3199,7 +3199,7 @@ void CAEVehicleAudioEntity::JustWreckedVehicle()
         break;
     }
 
-    PlaySkidSound(-1, 0.0f, 0.0f);
+    PlaySkidSound(-1, 1.0f, -100.0f);
 
     if (m_SurfaceSoundPtr)
     {
@@ -6618,13 +6618,13 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(cVehicleParams &VehiclePara
 
     if (pTrain->m_nTrainFlags.bDerailed)
     {
-        PlayTrainBrakeSound(-1, 0.0f, 0.0f);
+        PlayTrainBrakeSound(-1, 1.0f, -100.0f);
         return;
     }
 
     if (!pTrain->m_nTrainFlags.bEngine)
     {
-        PlayTrainBrakeSound(-1, 0.0f, 0.0f);
+        PlayTrainBrakeSound(-1, 1.0f, -100.0f);
         return;
     }
 
@@ -6635,7 +6635,7 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(cVehicleParams &VehiclePara
 
     if (fLinearVolume < -100.0f)
     {
-        PlayTrainBrakeSound(-1, 0.0f, 0.0f);
+        PlayTrainBrakeSound(-1, fFrequency, -100.0f);
     }
     else
     {

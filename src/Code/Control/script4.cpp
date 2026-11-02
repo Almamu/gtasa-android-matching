@@ -1367,8 +1367,8 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
         return 0;
     case 963:
     {
-        Int32 VarIndex = GetIndexOfGlobalVariable();
-        Bool8 Countdown;
+        UInt16 VarIndex = GetIndexOfGlobalVariable();
+        Bool Countdown;
 
         CollectParameters(1);
         Countdown = ScriptParams[0] != 0;
@@ -1379,7 +1379,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     }
     case 964:
     {
-        Int32 VarIndex = GetIndexOfGlobalVariable();
+        UInt16 VarIndex = GetIndexOfGlobalVariable();
 
         CollectParameters(1);
         ReadTextLabelFromScript(TextLabel, 8);
@@ -1746,14 +1746,14 @@ int32 CTheScripts::GetNewUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToU
 
 int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse)
 {
-    UInt16 ReferenceIndexOfThisThing;
+    UInt32 ReferenceIndexOfThisThing;
     Int32 ArrayIndex;
 
     if (Index == -1)
         return -1;
 
     ArrayIndex = Index & 0xFFFF;
-    ReferenceIndexOfThisThing = Index >> 16;
+    ReferenceIndexOfThisThing = (UInt32)Index >> 16;
 
     switch (ArrayToUse)
     {

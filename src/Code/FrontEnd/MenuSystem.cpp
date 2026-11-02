@@ -517,7 +517,7 @@ void CMenuSystem::DisplayGridMenu(uint8 id, bool8 selected)
 
     if (MenuNumber[id]->border)
     {
-        uint8 adjust_value;
+        uint8 adjust_value = 50;  // DWARF: const 50, unused
 
         FrontEndMenuManager.DrawWindow(
             CRect(MenuNumber[id]->x_pos, MenuNumber[id]->y_pos,

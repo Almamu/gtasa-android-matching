@@ -12,7 +12,7 @@ CAECutsceneTrackManager AECutsceneTrackManager;
 
 void CAECutsceneTrackManager::Service(int TrackPlayTime)
 {
-    int StreamIndex;
+    int StreamIndex = 0;  // unused
     int OldPlayTime;
 
     m_ActiveSettings.PlayTime = TrackPlayTime;

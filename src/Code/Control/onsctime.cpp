@@ -51,7 +51,7 @@ void COnscreenTimerEntry::Process()
     if (ClockIndex == 0)
         return;
 
-    UInt32 TimeStep = CTimer::GetTimeElapsedInMilliseconds();
+    Int32 TimeStep = CTimer::GetTimeElapsedInMilliseconds();
     Int32 OldTimeInSeconds = *(Int32 *)&CTheScripts::ScriptSpace[ClockIndex] / 1000;
 
     if (bCountDown)
