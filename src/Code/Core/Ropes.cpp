@@ -2,9 +2,15 @@
 // build takes the original's bytes. `tools/idiff.py`: 0.685 with registers, 0.926 with `-m` (registers ignored).
 // Everything before the pickup switch (line 785) agrees instruction for instruction with registers ignored; what is
 // left is register allocation, which is global here (`this` is r11 in the original, r9 in ours), and the reloads
-// below. The switch's cases are in the order 3, 1, 2, 4..7: nothing in the DWARF records the case order (the case
-// lines leave no code), and only orders with case 3 before the other bPickUpCars cases (1, 4, 6) give the original's
-// size without the dead statement below; with it no case order does (720 tried: 5444-5492 bytes).
+// below. The switch's cases are in the order 3, 1, 2, 4..7 only to keep the original's size, and that order
+// contradicts the DWARF: the flags' location lists (`tools/dwcmp.py --loclists`) record which case blocks survived.
+// The original's bPickUpRCTiger/bPickUpObjects4..7 are `=0 =1` (case 3 has its own block), bPickUpObjects1 is
+// `const=0` (case 4's block tail-merged into case 6's, losing its DBG_VALUE) and case 1 has no block (folded into
+// the switch). All 240 orders with case 1 first and case 3 after cases 4 and 6 (e.g. 1, 2, 4, 5, 6, 3, 7) reproduce
+// every location list, and all 720 orders with case 1 first give 5464 bytes (4 short) without the reloads below
+// (5484 with the dead statement). So the real order is one of those, and the 4 bytes belong to the missing reloads.
+// The CMaths::Min/Max clamps of m_fWinchHeight take the constant first and DotPr is DotProduct(Diff, WeightSpeed),
+// as the inlined calls' parameters in the DWARF say (`dwcmp.py --inlined`; same code either way).
 // What the best draft so far (5484 bytes, 0.826 / 0.938) had, and what the original's code still shows:
 // - case 2's ped test and case 7's objects test reload m_pWinchCarriedObject (through &m_pWinchCarriedObject spilled
 //   to sp+0x74). That needs the first JumpThreading not to thread the merge after the vehicle block (the ped test),
@@ -432,7 +438,7 @@ void CRope::Update()
                     if ((PadPosition < 0 && CTheScripts::bEnableCraneRaise) ||
                         (PadPosition > 0 && CTheScripts::bEnableCraneLower))
                         m_fWinchHeight += CTimer::GetTimeStep() * PadPosition * -0.00001f;
-                    m_fWinchHeight = CMaths::Min(m_fWinchHeight, 0.84f);
+                    m_fWinchHeight = CMaths::Min(0.84f, m_fWinchHeight);
                 }
                 else
                 {
@@ -472,8 +478,8 @@ void CRope::Update()
                     }
                 }
             }
-            m_fWinchHeight = CMaths::Max(m_fWinchHeight, 0.01f);
-            m_fWinchHeight = CMaths::Min(m_fWinchHeight, 0.9f);
+            m_fWinchHeight = CMaths::Max(0.01f, m_fWinchHeight);
+            m_fWinchHeight = CMaths::Min(0.9f, m_fWinchHeight);
 
             static float RelHookWeightHook = 0.06f;
             static float RelHookWeightCar = 0.13f / 1200.0f;
@@ -506,7 +512,7 @@ void CRope::Update()
                     WeightSpeed -= RopeBaseSpeed;
                     CVector Diff = pWeightPhys->GetPosition() - aCoors[0];
                     Diff.Normalise();
-                    float DotPr = DotProduct(WeightSpeed, Diff);
+                    float DotPr = DotProduct(Diff, WeightSpeed);
                     if (DotPr > 0.0f)
                         WeightSpeed -= DotPr * Diff;
                     WeightSpeed += RopeBaseSpeed;
