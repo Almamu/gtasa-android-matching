@@ -406,52 +406,55 @@ bool CEventEditableResponse::InformRespectedFriends(CPed *pPed) const
 {
     if (!m_bWitnessedFirstHand)
         return false;
-    int iMaxNumToInform = pPed->GetPedIntelligence()->GetMaxNumRespectedFriendsToInform();
-    if (!iMaxNumToInform)
+    const int iMaxNumToInform = pPed->GetPedIntelligence()->GetMaxNumRespectedFriendsToInform();
+    const float fMaxDist = pPed->GetPedIntelligence()->GetMaxInformRespectedFriendDistance();
+    if (iMaxNumToInform == 0)
         return false;
-    float fMaxDist = pPed->GetPedIntelligence()->GetMaxInformRespectedFriendDistance();
-    const uint32 nRespected = pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
     int iNumInformed = 0;
-    CEntity **ppNearbyPeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+    const int32 nRespected = pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
     int i = 0;
-    while (iNumInformed < iMaxNumToInform && i < 16)
+    const int N = 16;
+    CEntity **ppNearbyPeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+    while (i < N && iNumInformed < iMaxNumToInform)
     {
-        // FAKEMATCH: the index through a second variable; the DWARF has no such local (i, N, ppNearbyPeds, pNextPed)
-        int iSlot = i++;
-        CPed *pNextPed = (CPed *)ppNearbyPeds[iSlot];
-        if (!pNextPed)
-            continue;
-        if (pPed->GetPedType() == PEDTYPE_COP)
+        CPed *pNextPed = (CPed *)ppNearbyPeds[i];
+        if (pNextPed)
         {
-            if (pNextPed->GetPedType() != PEDTYPE_COP || FindPlayerPed(0)->GetPlayerData()->m_Wanted->GetWantedLevel())
-                continue;
-        }
-        else
-        {
-            uint32 acquaintances;
-            int32 iPedType;
-            if (pPed->IsPlayer())
+            int32 informFriends = false;
+            if (pPed->GetPedType() == PEDTYPE_COP)
             {
-                acquaintances = pNextPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
-                iPedType = pPed->GetPedType();
+                if (pNextPed->GetPedType() == PEDTYPE_COP)
+                {
+                    if (FindPlayerPed(0)->GetWantedLevel() == 0)
+                        informFriends = true;
+                }
+            }
+            else if (pPed->IsPlayer())
+            {
+                const int32 nRespectedNext = pNextPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
+                informFriends = CPedType::GetPedFlag(pPed->GetPedType()) & nRespectedNext;
             }
             else
             {
-                acquaintances = nRespected;
-                iPedType = pNextPed->GetPedType();
+                informFriends = CPedType::GetPedFlag(pNextPed->GetPedType()) & nRespected;
             }
-            if (!(CPedType::GetPedFlag(iPedType) & acquaintances))
-                continue;
+            if (informFriends)
+            {
+                CVector vDiff;
+                vDiff.FromSubtract(pPed->GetPosition(), pNextPed->GetPosition());
+                if (vDiff.MagnitudeSqr() < fMaxDist * fMaxDist)
+                {
+                    CEventEditableResponse *pCopy = (CEventEditableResponse *)Clone();
+                    pCopy->m_iTaskType = CTaskTypes::TASK_NONE;
+                    pCopy->m_bWitnessedFirstHand = false;
+                    if (CInformFriendsEventQueue::Add(pNextPed, pCopy))
+                        iNumInformed++;
+                    else
+                        delete pCopy;
+                }
+            }
         }
-        if ((pPed->GetPosition() - pNextPed->GetPosition()).MagnitudeSqr() >= fMaxDist * fMaxDist)
-            continue;
-        CEventEditableResponse *pClone = (CEventEditableResponse *)Clone();
-        pClone->m_iTaskType = CTaskTypes::TASK_NONE;
-        pClone->m_bWitnessedFirstHand = false;
-        if (CInformFriendsEventQueue::Add(pNextPed, pClone))
-            iNumInformed++;
-        else
-            delete pClone;
+        i++;
     }
     return iNumInformed != 0;
 }
