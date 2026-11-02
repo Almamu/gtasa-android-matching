@@ -369,7 +369,7 @@ below (search the table for the function it names):
 | `cmp-1-when-the-true-successor-is-the-next-block.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
 | `cmp-beq-instead-of-cbz-from-a-debug-value.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
 | `cmp-bne-from-locals-declared-after-an-inner-loop.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
-| `coerce-temporary-phis-last-argument-first.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `coerce-temporary-phis-last-argument-first.md` (superseded by `coerce-temporary-phis-follow-the-quick-path-count.md`) | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
 | `colour-macro-masks-the-original-lacks.md` | [4.7 Signedness, narrow loads and integer shapes](../decompiling.md#47-signedness-narrow-loads-and-integer-shapes) |
 | `columns-of-space-aligned-operators.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
 | `columns-that-dont-fit-are-unspaced-operators.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
@@ -1034,3 +1034,4 @@ below (search the table for the function it names):
 | `zeroed-member-added-into-keeps-zero-add.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
 | `zeroed-pointer-register-in-an-error-path.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
 | `zeroing-store-order-decides-early-store-forwarding.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `coerce-temporary-phis-follow-the-quick-path-count.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
