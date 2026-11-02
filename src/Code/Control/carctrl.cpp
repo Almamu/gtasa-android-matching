@@ -4686,7 +4686,7 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
 
     CColLine Line;
     Line.m_vecStart = CVector(RearPoint.x, RearPoint.y, 0.0f);
-    Line.m_vecEnd = CVector((RearPoint + 1.5f * VecAlongLength).x, (RearPoint + 1.5f * VecAlongLength).y, 0.0f);
+    Line.m_vecEnd = Line.m_vecStart + 1.5f * CVector(VecAlongLength.x, VecAlongLength.y, 0.0f);
     CColSphere Sphere;
     Sphere.m_vecCentre = CVector(FrontPoint.x, FrontPoint.y, 0.0f);
     Sphere.m_fRadius = CarLength;
@@ -4793,15 +4793,15 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     pVehicle->LastRearHeight = ResultCoors.z;
 
     Elevation = CMaths::ATan((FrontPoint.z - ResultCoors.z) / CarLength);
+    CosElevation = CMaths::Cos(Elevation);
+    SinElevation = CMaths::Sin(Elevation);
 
     pVehicle->GetMatrix().GetRight().x = (FrontPoint.y - ResultCoors.y) / CarLength;
     pVehicle->GetMatrix().GetRight().y = -(FrontPoint.x - ResultCoors.x) / CarLength;
     pVehicle->GetMatrix().GetRight().z = 0.0f;
 
-    CosElevation = CMaths::Cos(Elevation);
     pVehicle->GetMatrix().GetForward().x = -CosElevation * pVehicle->GetMatrix().GetRight().y;
     pVehicle->GetMatrix().GetForward().y = CosElevation * pVehicle->GetMatrix().GetRight().x;
-    SinElevation = CMaths::Sin(Elevation);
     pVehicle->GetMatrix().GetForward().z = SinElevation;
 
     Up = CrossProduct(pVehicle->GetMatrix().GetRight(), pVehicle->GetMatrix().GetForward());
@@ -4818,8 +4818,8 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
 
     CVector CrossP = CrossProduct(pVehicle->GetMatrix().GetForward(), OldForward);
     float SteerAngle = CrossP.z * -10.0f;
-    SteerAngle = CMaths::Min(SteerAngle, 0.5f);
-    SteerAngle = CMaths::Max(SteerAngle, -0.5f);
+    SteerAngle = MIN(SteerAngle, 0.5f);
+    SteerAngle = MAX(SteerAngle, -0.5f);
     pVehicle->SetSteerAngle(SteerAngle);
 }
 
