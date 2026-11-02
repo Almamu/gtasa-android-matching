@@ -131,11 +131,14 @@ void CStuntJumpManager::Update()
             return;
         }
 
-        // FAKEMATCH (#1162): the DWARF says bool. As a bool, InstCombine slices its i8 phis into i1 ones (all their users are
-        // truncs), and the bInVehicle test becomes lsls/moveq instead of the original's `orn`/`and #1` with a final
-        // `cbz`; as a uint8 the phis stay i8 and everything matches. The bool spelling that keeps them i8 isn't found
-        // (a bool's final `trunc` only becomes `icmp ne` if InstCombine visits it before the phis, i.e. if the local
-        // were promoted after the first InstCombine; the `|| pVehicle == NULL` below doesn't do it).
+        // FAKEMATCH (#1162): the DWARF says bool. As a bool, InstCombine slices its i8 phis into i1 ones (all their
+        // users are truncs), and the bInVehicle test becomes lsls/moveq instead of the original's `orn`/`and #1` with a
+        // final `cbz`; as a uint8 the phis stay i8 and everything matches. The bool spelling that keeps them i8 isn't
+        // found. What it needs: the local promoted only after the first InstCombine, which then canonicalises the
+        // final `trunc` of its load to `icmp ne` (a non-trunc user, so the phis aren't sliced). A bool matches when
+        // one of its assignments goes through an inline helper taking `bool &` (the address escapes until the
+        // inliner, past the early SROA and mem2reg; such a helper leaves no inlined-subroutine DIE). The original's
+        // construct is unknown.
         uint8 bRestore = false;
 
         if (pVehicle->m_nNoOfCollisionRecords != 0 && m_iTimer >= 100)
