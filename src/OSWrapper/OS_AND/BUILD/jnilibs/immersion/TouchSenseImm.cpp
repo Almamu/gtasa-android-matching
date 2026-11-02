@@ -300,55 +300,49 @@ void TouchSense::run()
     if (!UseTouchSense)
         return;
     pthread_mutex_lock(&g_accessMutex);
-    if (!m_stopThread)
+    // The paths that only store to fields other than m_stopThread (no delayed effect left, m_delayedEffect played)
+    // go back to waiting without testing it again: GVN knows it's still false there (#806)
+    while (!m_stopThread)
     {
-        // FAKEMATCH: the loop is written as for (;;) with a stop check after the built-in effect only, so that the
-        // other paths go back to waiting without one, as in the original
-        for (;;)
+        pthread_cond_wait(&g_cond, &g_accessMutex);
+        if (m_delayedEffect >= 0 || m_delayedBuiltinEffect >= 0)
         {
-            pthread_cond_wait(&g_cond, &g_accessMutex);
             int rv;
-            if (m_delayedEffect >= 0 || m_delayedBuiltinEffect >= 0)
+            do
             {
-                do
+                gettimeofday(&tv, NULL);
+                time.tv_sec = tv.tv_sec;
+                time.tv_nsec = tv.tv_usec * 1000 + m_delayLength * 1000000;
+                if (time.tv_nsec >= 1000000000)
                 {
-                    gettimeofday(&tv, NULL);
-                    time.tv_sec = tv.tv_sec;
-                    time.tv_nsec = tv.tv_usec * 1000 + m_delayLength * 1000000;
-                    if (time.tv_nsec >= 1000000000)
-                    {
-                        time.tv_sec++;
-                        time.tv_nsec -= 1000000000;
-                    }
-                    rv = pthread_cond_timedwait(&g_cond, &g_accessMutex, &time);
-                } while (rv == 0);
+                    time.tv_sec++;
+                    time.tv_nsec -= 1000000000;
+                }
+                rv = pthread_cond_timedwait(&g_cond, &g_accessMutex, &time);
+            } while (rv == 0);
+            if (m_stopThread)
+                break;
+            if (rv == ETIMEDOUT)
+            {
+                if (m_delayedEffect >= 0)
+                {
+                    playEffectInternal(m_delayedEffect, 20);
+                    m_delayedEffect = -1;
+                }
+                else if (m_delayedBuiltinEffect >= 0)
+                {
+                    playBuiltinEffectInternal(m_delayedBuiltinEffect, 20);
+                    m_delayedBuiltinEffect = -1;
+                }
             }
             else
             {
-                m_stopThread = true;
-                break;
-            }
-            if (m_stopThread)
-                break;
-            if (rv != ETIMEDOUT)
-            {
                 __android_log_print(ANDROID_LOG_ERROR, "TouchSense-GTA3", "pthread_cond_timedwait error %d", rv);
                 m_stopThread = true;
-                break;
-            }
-            if (m_delayedEffect >= 0)
-            {
-                playEffectInternal(m_delayedEffect, 20);
-                m_delayedEffect = -1;
-            }
-            else if (m_delayedBuiltinEffect >= 0)
-            {
-                playBuiltinEffectInternal(m_delayedBuiltinEffect, 20);
-                m_delayedBuiltinEffect = -1;
-                if (m_stopThread)
-                    break;
             }
         }
+        else
+            m_stopThread = true;
     }
     __android_log_print(ANDROID_LOG_DEBUG, "TouchSense-GTA3", "haptics thread exiting");
     pthread_mutex_unlock(&g_accessMutex);
