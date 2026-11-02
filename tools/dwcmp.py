@@ -2,7 +2,7 @@
 """Compare the locals and inlined calls in our object's DWARF with the original's, function by function.
 
     python tools/dwcmp.py lib/armeabi-v7a/libGTASA.so our.o [-f MANGLED]... [-a] [-v] [--no-calls] [--frame]
-        [--loclists] [--scopes]
+        [--loclists] [--inlined] [--scopes]
 
 Our objects are compiled with `-g`, so they carry the same kind of DWARF as the original: every function's locals
 with their declaration lines and blocks. Where the two lists differ, the draft declares something the source
@@ -40,7 +40,9 @@ function of `our.o` (or each `-f` name) this prints what differs:
 - `--loclists`: `loclists:NAMES` for the function's own parameters and locals (not its inlined calls') whose
   location has another shape than the original's, two lines each (`loc!`) with both shapes. A shape is the
   location list's entries in address order with runs of one kind folded: `=N` a constant (`DW_OP_constu N,
-  DW_OP_stack_value`; a float's bits also as `(1.0f)`), a register (`r4`, `d8`; `r1/r2` for a run over several),
+  DW_OP_stack_value`; a float's bits also as `(1.0f)`), `=+N`/`=-N` a signed one (`DW_OP_consts`, which LLVM
+  emits only for a local whose type is a signed basic type itself: `int i`, where `Int32 i`, a typedef, gives
+  `DW_OP_constu`), a register (`r4`, `d8`; `r1/r2` for a run over several),
   a stack slot (`sp+0x14`), `{...}` a composite of pieces (`_` for a piece with no location), `expr` anything
   computed, followed by the number of ranges in `[N]`; `const=N` is a `DW_AT_const_value` (one value over the
   whole scope) and `-` no location at all. The kinds are compared (constants by value, registers and slots by
@@ -52,6 +54,20 @@ function of `our.o` (or each `-f` name) this prints what differs:
   or writes again). Register against stack slot is register allocation, often a consequence of the rest. `-v`
   prints every local's shapes. Matching units show such differences too (the code can come out the same from another
   source), so read them as hints.
+- `--inlined`: `inlined-loclists:CALLEE.NAMES` for the parameters and locals of inlined calls (nested ones too) whose
+  location has another shape than in the original's copy of that call, compared as `--loclists` compares the
+  function's own; one line per difference (`inl!`) with the callee (`Outer > Inner` for a nested one), the
+  original's call lines (`@1290`; `@91>94` the outer and the inner call's), then both shapes. The same difference
+  in several copies of one inline body is printed once, with every copy's call line (`operator-@2077,2142`). Each
+  side's calls are paired by callee and the offset from the function's start first (where the code matches, two
+  calls at one offset are the same call), then in source order as for `calls-*`. A parameter's `const=N` is the
+  argument the call passed, even where its code folded away: a guessed `GetRandomNumberInRange(2, 5)` whose DWARF
+  says `min const=3`, `max const=7`. A constant in `v1` on one side and `v2` on the other is a call's arguments
+  the other way round (`CMaths::Min(1.0f, x)`, not `Min(x, 1.0f)`), `-` against a register a parameter only one
+  side's copy kept (an argument passed as a temporary on one side and a named value on the other: `operator-`'s
+  `v1` in `CWeapon::FireProjectile`), and a loop counter's constants where the inlined loop starts
+  (`FindLeastFavoriteRadioStation`'s `i`, `=+2 =+1` against `=3 =2`: the loop starts at 1, not 2). Hints as well:
+  a callee's `this` in a register on one side only is often register allocation.
 - `--scopes`: the lexical blocks (`DW_TAG_lexical_block`) the function's own locals are declared in, against the
   original's (inlined callees' blocks are their header's, the same in every user, and aren't compared). LLVM emits a
   block only for a scope that declares a local (one that only holds other scopes is flattened), so a local's depth
@@ -296,6 +312,37 @@ def compare_calls(orig, onode, ours, unode, path=()):
     return out
 
 
+def pair_calls(orig, onode, ours, unode, bases, chain=()):
+    """Every inlined call both sides have, nested ones too, as (chain, the original's DIE, ours), the chain being
+    the (callee, the original's call line) of each call from the outermost one down. Calls to one callee at the
+    same offset from each function's start (`bases`: the original's start, ours) are paired first: where the code
+    matches, that's the same call whatever the lines say (two calls to one helper in other branches, whose order
+    by line differs). The rest are paired by callee in source order, as `compare_calls` does, then any left over
+    to one callee in order."""
+    a, b = calls(orig, onode), calls(ours, unode)
+    at = {(c.name, c.low - bases[0]): i for i, c in enumerate(a)}
+    pairs = [(at[(c.name, c.low - bases[1])], j) for j, c in enumerate(b) if (c.name, c.low - bases[1]) in at]
+    if len({i for i, _ in pairs}) != len(pairs):
+        pairs = []  # two calls at one offset: leave it to the order
+    ra = [i for i in range(len(a)) if i not in {i for i, _ in pairs}]
+    rb = [j for j in range(len(b)) if j not in {j for _, j in pairs}]
+    for i, j in lcs([a[i].name for i in ra], [b[j].name for j in rb]):
+        pairs.append((ra[i], rb[j]))
+    ra = [i for i in ra if i not in {i for i, _ in pairs}]
+    rb = [j for j in rb if j not in {j for _, j in pairs}]
+    for i in ra:
+        j = next((j for j in rb if b[j].name == a[i].name), None)
+        if j is not None:
+            rb.remove(j)
+            pairs.append((i, j))
+    out = []
+    for i, j in sorted(pairs):
+        sub = chain + ((a[i].name, a[i].line),)
+        out.append((sub, a[i].die, b[j].die))
+        out += pair_calls(orig, a[i].die, ours, b[j].die, bases, sub)
+    return out
+
+
 def frame(d, die):
     """Each parameter's and local's stack offsets (`DW_OP_breg13 SP+N` in its location), by (scope, name), with
     or without any (an empty set: kept in registers or optimised out); the scope is the chain of inlined calls
@@ -334,19 +381,22 @@ PIECE = re.compile(r",?\s*DW_OP_(?:bit_)?piece 0x[0-9a-f]+(?: 0x[0-9a-f]+)?\s*,?
 
 def loc_piece(expr):
     """One piece of a location expression as (kind, what it shows): `=N` for a constant (`DW_OP_constu N,
-    DW_OP_stack_value`), `reg` for a register (r5, d8), `sp` for a stack slot (sp+24), `addr` for a static,
+    DW_OP_stack_value`), `=+N`/`=-N` for a signed one (`DW_OP_consts`: LLVM emits those only for a local whose
+    type is a signed basic type itself, `int` and not a typedef of it such as `Int32`), `reg` for a register (r5, d8), `sp` for a stack slot (sp+24), `addr` for a static,
     `expr` for anything computed (`r4+0x30`: an address into an object), `_` for a piece with no location."""
     e = expr.strip().strip(",").strip()
     if not e:
         return "_", "_"
-    m = re.fullmatch(r"DW_OP_(?:const[0-9]?[su]|lit)\s*(-?(?:0x[0-9a-f]+|\d+))?(?:, DW_OP_stack_value)?", e)
+    m = re.fullmatch(r"DW_OP_(?:const[0-9]?[su]|lit)\s*([+-]?(?:0x[0-9a-f]+|\d+))?(?:, DW_OP_stack_value)?", e)
     if m and "stack_value" in e:
         v = int(m.group(1), 0) if m.group(1) else int(re.search(r"lit(\d+)", e).group(1))
+        if e.startswith("DW_OP_consts"):  # a local whose type is a signed basic type itself, not a typedef
+            return f"={v:+d}", f"={v:+d}"
         s = f"={v}" if -0x10000 < v < 0x10000 else f"={v:#x}"
         if 0x10000 <= v <= 0xFFFFFFFF:  # a float's bits, most likely
             return s, f"{s}({struct.unpack('<f', struct.pack('<I', v))[0]:.7g}f)"
         return s, s
-    m = re.fullmatch(r"DW_OP_regx? (\w+)", e)
+    m = re.fullmatch(r"DW_OP_reg(?:x|\d+) (\w+)", e)
     if m:
         return "reg", m.group(1).lower()
     m = re.fullmatch(r"DW_OP_breg13 SP([+-]\d+)", e)
@@ -442,6 +492,29 @@ def compare_loclists(orig, odie, ours, udie):
         rows.append((name, (line, k, s, r), b[j][1:], k != b[j][2]))
     rows += [(v[0], None, v[1:], False) for j, v in enumerate(b) if j not in used]
     return rows
+
+
+def compare_inlined_loclists(orig, ours, paired):
+    """The parameters and locals of each pair of inlined calls (from `pair_calls`) whose location lists have
+    another shape on the two sides, compared as `compare_loclists` does for the function's own: (chain, name,
+    the original's (line, kinds, shows, ranges), ours), in the original's call order. A parameter neither side's
+    inlined copy kept a location for is `-` on both, from the callee's abstract DIE."""
+    out = []
+    for chain, x, y in paired:
+        out += [(chain, name, o, u) for name, o, u, differs in compare_loclists(orig, x, ours, y) if differs]
+    return out
+
+
+def inlined_loc_groups(rows, dm):
+    """The differences of `compare_inlined_loclists` grouped by callee chain, name and both shapes (the same
+    difference in every copy of an inline body is one), in order of first appearance: (label, name, the call
+    lines of each copy, the original's shapes, ours)."""
+    groups = {}
+    for chain, name, o, u in rows:
+        key = (tuple(c[0] for c in chain), name, tuple(o[2]), tuple(u[2]))
+        groups.setdefault(key, []).append(">".join(str(c[1]) for c in chain))
+    return [(" > ".join(dm[c] for c in k[0]), k[1], lines, " ".join(k[2]), " ".join(k[3]))
+            for k, lines in groups.items()]
 
 
 def loc_text(side):
@@ -684,6 +757,8 @@ def main():
     ap.add_argument("--frame", action="store_true", help="also compare the locals' stack offsets")
     ap.add_argument("--loclists", action="store_true",
                     help="also compare the shapes of the locals' location lists (constants, registers, slots)")
+    ap.add_argument("--inlined", action="store_true",
+                    help="also compare the location-list shapes of the inlined calls' parameters and locals")
     ap.add_argument("--scopes", action="store_true",
                     help="also compare the lexical blocks the locals are declared in (depth, which block)")
     args = ap.parse_args()
@@ -699,9 +774,14 @@ def main():
             continue
         notes, ua, ub = compare(orig, odie, ours, funcs[n])
         cs = compare_calls(orig, odie, ours, funcs[n]) if args.calls else []
+        ilocs = []
+        if args.inlined:
+            bases = (addr[n], min(Dwarf.lows(funcs[n])))
+            ilocs = compare_inlined_loclists(orig, ours, pair_calls(orig, odie, ours, funcs[n], bases))
         rows, shift = compare_frame(orig, odie, ours, funcs[n]) if args.frame else ([], 0)
         moved = [r for r in rows if r[4] and {o + shift for o in r[2]} != r[3]]
-        dm = demangle([c[2] for c in cs] + [p for c in cs for p in c[1]] + [s for r in rows for s in r[0]])
+        dm = demangle([c[2] for c in cs] + [p for c in cs for p in c[1]] + [s for r in rows for s in r[0]]
+                      + [c[0] for r in ilocs for c in r[0]])
         notes += call_notes(cs, dm)
         if shift:
             notes.append(f"frame-shift:{shift:+d}")
@@ -710,6 +790,10 @@ def main():
         locs = compare_loclists(orig, odie, ours, funcs[n]) if args.loclists else []
         if any(r[3] for r in locs):
             notes.append("loclists:" + ",".join(r[0] for r in locs if r[3]))
+        igroups = inlined_loc_groups(ilocs, dm)
+        if igroups:
+            notes.append("inlined-loclists:" + ",".join(dict.fromkeys(f"{g[0].split(' > ')[-1]}.{g[1]}"
+                                                                      for g in igroups)))
         scs, nests, bmiss, bextra = compare_scopes(orig, odie, ours, funcs[n]) if args.scopes else ([], {}, [], [])
         if any(r[4] for r in scs):
             notes.append("scopes:" + ",".join(r[0] for r in scs if r[4]))
@@ -732,6 +816,8 @@ def main():
                 line = f":{o[0]}" if o and o[0] else ""
                 print(f"    loc{'!' if differs else ' '} {name}{line}\n          original {loc_text(o)}\n"
                       f"          ours     {loc_text(u)}")
+        for label, name, lines, o, u in igroups:
+            print(f"    inl!  {label}@{','.join(lines)}: {name}\n          original {o}\n          ours     {u}")
         if args.scopes and (args.verbose or any(r[4] for r in scs) or bmiss or bextra):
             ostart, ustart = addr[n], min(Dwarf.lows(funcs[n]))
             ot, ut = LineTable(args.binary, ostart, ostart + size[n]), LineTable(args.obj, symbol=n)
