@@ -1,36 +1,29 @@
-// Not matching yet (chunk #157). Every function is drafted. Left:
-// - CGroupEventHandler::ComputeResponseLeaderEnteredCar: same size now (bForceFront computed from the bike/quad
-//   test, then tested in its own if with the passenger check negated, as line 1811's columns 10/35/124/127 spell
-//   it). Left: the loop preheader's schedule (the original computes the sequence-ID test's `ands` after the
-//   CTaskSimpleNone vtable loads) and the second latch compare (`cmp sl,#5; ble` against the original's
-//   `cmp sl,#6; blt`); ++iMember, += 1, `for (; iMember < 7;)`, orderedMembership[iMember++] and the seat test
-//   reversed change nothing. The latch compare is ISel's: the debug compiler's loop-simplify trace shows
-//   SeparateNestedLoop splitting the while loop on iSeat's phi (outer preds: the preheader for.cond25 and the
-//   seated path's if.end161), and placeSplitBlockCarefully moves the new while.cond.outer after if.end161 (the
-//   first outer pred whose next block, if.else163, is in the loop), so ISel sees the latch's exit as the layout
-//   successor and inverts the compare. The original's outer header must have stayed elsewhere (a block before
-//   the header that is an outer pred, or no outer pred followed by a loop block); which source shape does that
-//   is unconfirmed.
-// - ComputeResponseLeaderExitedCar: with an if the AnimGroup range test gets a uxtb the original lacks; with a
-//   switch (the columns at line 1932 fit `switch(pVeh->pHandling->AnimGroup)` at three tabs) the test matches but
-//   the four hoisted CTaskSimpleNone vtable addresses and the loop counter take other stack slots and registers.
-//   `== 15 || == 16` is the same as the range test. IR surgery on the `== 15 || == 16` form's optimised IR
-//   (only `add i8`/`icmp ult i8` replaced by a zext and the same in i32) matches all 716 bytes, so the original
-//   formed the range on i32 (before InstCombine narrowed the compares) but kept the `||` form's two-branch CFG
-//   (the switch and `(UInt32)(A - 15) <= 1` forms give one branch, and the inner fire tests' branches then
-//   canonicalise the other way, which reorders the hoisted values' spills). `A - 15 == 0 || A - 15 == 1` matches
-//   too, but its columns don't: the original's subs/cmp/bhi share one column (1932:71, an `||`/`&&` like the
-//   merged compare's) with the load at 1932:11 and pHandling at 1932:17.
+// Two functions don't match yet and are taken from the original (config/nonmatching.csv):
+// - CGroupEventHandler::ComputeResponseLeaderEnteredCar: same size; the loop preheader's schedule (the original
+//   computes the sequence-ID test's `ands` after the CTaskSimpleNone vtable loads) and the second latch compare
+//   (`cmp sl,#5; ble` against the original's `cmp sl,#6; blt`). The latch compare is ISel's: loop-simplify's
+//   SeparateNestedLoop splits the while loop on iSeat's phi and placeSplitBlockCarefully puts the new outer header
+//   after if.end161, so ISel sees the latch's exit as the layout successor and inverts the compare. Which source
+//   shape keeps the original's block order is unconfirmed.
+// - CGroupEventHandler::ComputeResponseLeaderExitedCar: same size; one extra `uxtb` after the AnimGroup range test.
+//   The original's range test is on i32, which only a single evaluation of AnimGroup gives (`switch`: the early
+//   SimplifyCFG turns it into the range before InstCombine narrows the compares; the `||`/`&&` forms load it twice,
+//   InstCombine narrows each compare to i8 first). The switch form matches that test and the line table's load
+//   columns (1932:11/17, `switch(` at three tabs) but hoists the four CTaskSimpleNone vtable addresses into other
+//   stack slots (ratio 0.904 against 0.996), and its range check sits at the `switch` keyword's column where the
+//   original's is at 1932:71 (unexplained).
+// Also left:
+// - CPedGroupMembership::CPedGroupMembership has a FAKEMATCH reference to CPedGroups::ms_groups (#1268).
 // - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
 //   original's is savegame_overlay.o's, with its inline helpers) and the CTaskComplexSeekEntity<Standard> copies.
-// - the static initialiser: where the statics are defined is unconfirmed (the original initialises the allocators
-//   before ms_groups, yet puts ms_groups first in .bss).
-// - only the tail calls or branches the assembler resolves inside this draft's .text differ (they follow once the
-//   sizes above match): CGroupEventHandler::ComputeEventResponseTasks.
 // - guesses, marked where they are: CPedGroups::Process's iDecisionMakerType sentinel, the d of ComputeDoDealResponse
 //   and ComputeGreetResponse, ComputeFleePedResponse's random range and PlaceChatGroup's radius formula. The leader
 //   slot is written as 7 where the columns suggest a named constant (`CPedGroupMembership::LEADER`-like, 27
 //   characters; the name isn't in the DWARF).
+// The globals are defined where the compile unit's DWARF puts them (allocators before
+// CPedGroupDefaultTaskAllocators::Get, CPedGroups' statics before AddGroup, the gang sizes before PlaceGroup): that
+// gives the original's .ARM.extab order and the static initialiser's numbering (`__cxx_global_var_init.7` for
+// ms_groups: `.6` is the second string literal, "CompGreetResp", which takes the same counter).
 #include "PedGroup.h"
 #include "../Core/General.h"
 #include "../Core/player.h"
@@ -69,23 +62,14 @@
 
 const float CPedGroupMembership::ms_fMaxSeparation = 60.0f;
 const float CPedGroupMembership::ms_fPlayerGroupMaxSeparation = 120.0f;
-const int CPedGroupPlacer::ms_minGangSize = 1;
-const int CPedGroupPlacer::ms_maxGangSize = 5;
-
-CPedGroupDefaultTaskAllocatorFollowAnyMeans CPedGroupDefaultTaskAllocators::ms_followAnyMeansAllocator;
-CPedGroupDefaultTaskAllocatorFollowLimited CPedGroupDefaultTaskAllocators::ms_followLimitedAllocator;
-CPedGroupDefaultTaskAllocatorStandStill CPedGroupDefaultTaskAllocators::ms_standStillAllocator;
-CPedGroupDefaultTaskAllocatorChat CPedGroupDefaultTaskAllocators::ms_chatAllocator;
-CPedGroupDefaultTaskAllocatorRandom CPedGroupDefaultTaskAllocators::ms_randomAllocator;
-CPedGroupDefaultTaskAllocatorSitInLeaderCar CPedGroupDefaultTaskAllocators::ms_sitInLeaderCarAllocator;
-CPedGroup CPedGroups::ms_groups[8];
-bool CPedGroups::ms_activeGroups[8];
-UInt16 CPedGroups::ScriptReferenceIndex[8];
-bool CPedGroups::ms_bIsPlayerOnAMission;
-int CPedGroups::ms_iNoOfPlayerKills;
 
 CPedGroupMembership::CPedGroupMembership()
 {
+    // FAKEMATCH: a reference to CPedGroups::ms_groups that leaves no code, only so that clang creates the global
+    // before the allocators (defined further down, where the DWARF puts them): the original's .bss has ms_groups
+    // first, so some function before the allocators referenced it in code the optimiser removed. Which one, and
+    // how, is unknown (nothing in the DWARF or the line table shows it). Cleanup: #1268.
+    (void)CPedGroups::ms_groups;
     for (int i = 0; i < 8; i++)
     {
         m_pMembers[i] = NULL;
@@ -613,6 +597,13 @@ void CPedGroupDefaultTaskAllocatorSitInLeaderCar::AllocateDefaultTasks(CPedGroup
         }
     }
 }
+
+CPedGroupDefaultTaskAllocatorFollowAnyMeans CPedGroupDefaultTaskAllocators::ms_followAnyMeansAllocator;
+CPedGroupDefaultTaskAllocatorFollowLimited CPedGroupDefaultTaskAllocators::ms_followLimitedAllocator;
+CPedGroupDefaultTaskAllocatorStandStill CPedGroupDefaultTaskAllocators::ms_standStillAllocator;
+CPedGroupDefaultTaskAllocatorChat CPedGroupDefaultTaskAllocators::ms_chatAllocator;
+CPedGroupDefaultTaskAllocatorRandom CPedGroupDefaultTaskAllocators::ms_randomAllocator;
+CPedGroupDefaultTaskAllocatorSitInLeaderCar CPedGroupDefaultTaskAllocators::ms_sitInLeaderCarAllocator;
 
 const CPedGroupDefaultTaskAllocator *CPedGroupDefaultTaskAllocators::Get(const int iType)
 {
@@ -2763,6 +2754,12 @@ float CPedGroup::FindDistanceToNearestMember(CPed **ppNearestPed)
     return SmallestDistance;
 }
 
+CPedGroup CPedGroups::ms_groups[8];
+bool CPedGroups::ms_activeGroups[8];
+UInt16 CPedGroups::ScriptReferenceIndex[8];
+bool CPedGroups::ms_bIsPlayerOnAMission;
+int CPedGroups::ms_iNoOfPlayerKills;
+
 int32 CPedGroups::AddGroup()
 {
     int iGroupID = -1;
@@ -2957,6 +2954,9 @@ bool CPedGroups::AreInSameGroup(const CPed *pPed1, const CPed *pPed2)
     }
     return false;
 }
+
+const int CPedGroupPlacer::ms_minGangSize = 1;
+const int CPedGroupPlacer::ms_maxGangSize = 5;
 
 bool CPedGroupPlacer::PlaceGroup(const ePedType eGroupType, const int iGroupSize, const CVector &vLeaderPos,
                                  const int iDefaultTaskAllocatorType) const
