@@ -380,10 +380,16 @@ GxtChar *GxtCharMakeUpperCase(GxtChar *Dest, const GxtChar *Src)
     GxtChar *src = (GxtChar *)Src;
     while (*src)
     {
-        // FAKEMATCH: the range test as one unsigned short compare; `*src >= 'a' && *src <= 'z'` compares in int
-        // (cmp #0x1a, lo) where the original compares the 16-bit difference (cmp #0x19, ls, and uxtah for the store); #465
+        // FAKEMATCH: the range test as one unsigned short compare. The original's columns (tab-indented: the test's
+        // sub, uxth and cmp, and the loop's set-up, all at 554:21) point at `if ((*src >= 'a') && (*src <= 'z'))`,
+        // the `&&` at column 21, but `&&` makes EarlyCSE share the test's zext with the store's sum, so SimplifyCFG
+        // speculates the one-instruction then-block into a select (cmp #0x1a, addlo). `&` keeps the then-block and
+        // matches, but its cmp takes the condition's column (7); this cast puts all four at 7. The store's `-` at
+        // 556:27 fits `*dest = (GxtChar)(*src - 32);` (#465)
         if ((GxtChar)(*src - 'a') <= 'z' - 'a')
-            *dest = *src - ('a' - 'A');
+        {
+            *dest = (GxtChar)(*src - 32);
+        }
         else
             *dest = *src;
         dest++;
@@ -471,7 +477,10 @@ float CFont::GetCharacterSize(GxtChar Character, bool fromRenderState)
     {
         // FAKEMATCH: two statements; the original's line table has one line and one column for the whole branch (a
         // macro, most likely). The scale has to be loaded after the call and before the edge, so that Reassociate
-        // ranks it below the sum and the multiply is scale * sum like the other two branches' (one shared vmul); #669
+        // ranks it below the sum and the multiply is scale * sum like the other two branches' (one shared vmul). No
+        // single expression gives that order (clang evaluates `*`'s and `+`'s left side first): `(call + edge) *
+        // scale`, `scale * (call + edge)`, the edge first, and `fromRenderState ?` around the whole formula or as an
+        // if/else all differ (300 to 364 bytes). So the macro, if it is one, sequences the call first too; #669
         Width = GetJapaneseWidth(Character + 32, UsingJapaneseLanguage);
         Width = (fromRenderState ? RenderState.ScaleX : Details.ScaleX) *
                 (Width + (fromRenderState ? RenderState.EdgeAmount : Details.EdgeAmount));

@@ -2,18 +2,17 @@
 
 void CAEStreamTransformer::Initialise()
 {
-    unsigned char temp[16] = {0xea, 0x3a, 0xc4, 0xa1, 0x9a, 0xa8, 0x14, 0xf3,
-                              0x48, 0xb0, 0xd7, 0x23, 0x9d, 0xe8, 0xff, 0xf1};
+    // The key, last byte first. The original's copy loop was vectorized into one 16-byte iteration (the DWARF's `i` is
+    // 0, then 1 after the store), so its load and store can't share a stride: a same-stride copy (`key[i] = temp[i]`)
+    // becomes a memcpy in loop idiom, loaded from .rodata. A reversed copy is one form that fits, with the store at
+    // the `=`'s column (20:10); the binary can't tell it from another transform of `temp[i]` or from this file built
+    // with -fno-builtin, which give the same code and DWARF.
+    unsigned char temp[16] = {0xf1, 0xff, 0xe8, 0x9d, 0x23, 0xd7, 0xb0, 0x48,
+                              0xf3, 0x14, 0xa8, 0x9a, 0xa1, 0xc4, 0x3a, 0xea};
 
-    // FAKEMATCH: a plain `key[i] = temp[i]` loop becomes a memcpy from the initialiser's constant global (a load from
-    // .rodata); the original stores the 16 bytes as one vector constant from the literal pool, which this unrolled
-    // copy reproduces. The DWARF has one loop (`int i`, line 18) with a one-line body (line 20).
-    for (int i = 0; i < 16; i += 4)
+    for (int i = 0; i < 16; i++)
     {
-        key[i] = temp[i];
-        key[i + 1] = temp[i + 1];
-        key[i + 2] = temp[i + 2];
-        key[i + 3] = temp[i + 3];
+        key[i] = temp[15 - i];
     }
 }
 
