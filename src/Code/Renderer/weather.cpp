@@ -354,9 +354,10 @@ void CWeather::Update()
         if (CGame::currArea != AREA_MAIN_MAP || FindPlayerPed(-1)->GetAreaCode() != AREA_MAIN_MAP ||
             CCullZones::CamNoRain() || CCullZones::PlayerNoRain())
         {
-            fFadeSpeed = CPostEffects::m_fHeatHazeFXInsideBuildingFadeSpeed;
+            // in this order: bFadeOut's location list has its `true` from this block's first instruction
             bFadeIn = false;
             bFadeOut = true;
+            fFadeSpeed = CPostEffects::m_fHeatHazeFXInsideBuildingFadeSpeed;
         }
 
         if (bFadeIn)
@@ -370,7 +371,9 @@ void CWeather::Update()
             // FAKEMATCH: an `llvm.assume` that leaves no code, only there so that this arm's tail differs from the
             // fade-out's and SimplifyCFG's SinkThenElseCodeToEnd doesn't merge their `HeatHazeFXControl = fHeatHaze`
             // stores (the original keeps one per arm). Nothing in the DWARF or the line table supports it (cleanup
-            // issue #1087); true here, as bFadeIn implies hCurrent < hEnd.
+            // issue #1087); true here, as bFadeIn implies hCurrent < hEnd. SimplifyCFG's SinkThenElseCodeToEnd gives
+            // up when the join has two conditional predecessors (or a terminator that isn't a branch or switch), so
+            // the original's join probably had a second conditional edge that no SimplifyCFG run folded.
             __builtin_assume(hCurrent < hEnd);
         }
         else if (hCurrent >= hEnd || bFadeOut)
