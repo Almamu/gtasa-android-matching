@@ -30,7 +30,8 @@ RQRenderTarget *hackTarget;
 RQRenderTarget *shadowTarget;
 static GLvoid *contrastShader;
 RQVector contrastMult(1.0f, 1.0f, 1.0f, 1.0f);
-RQVector contrastAdd;
+// Explicitly zero: the default constructor is the identity, and contrastAdd is in .bss
+RQVector contrastAdd(0.0f, 0.0f, 0.0f, 0.0f);
 static GLvoid *gradingShader;
 static GLvoid *blurShader;
 static RQVector redGrade(1.0f, 0.0f, 0.0f, 0.0f);

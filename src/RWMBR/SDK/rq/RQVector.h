@@ -25,21 +25,9 @@ public:
             float a;
         };
     };
-    // FAKEMATCH (#643): the original's TimeCycle.cpp inlines an RQVector() (line 29) that stores (0, 0, 0, 1), while
-    // EmuRenderTarget.cpp's contrastAdd stays uninitialised in .bss, which an initialising constructor would turn into
-    // .data. How the original gave the units different constructors is unconfirmed; a unit that needs the storing one
-    // defines RQVECTOR_DEFAULT_IDENTITY before its includes (TimeCycle.cpp).
-#ifdef RQVECTOR_DEFAULT_IDENTITY
-    RQVector()
-    {
-        x = 0.0f;
-        y = 0.0f;
-        z = 0.0f;
-        w = 1.0f;
-    }
-#else
-    RQVector() {}
-#endif
+    // One line in the original (RQVector.h:29): its inlined stores carry columns 15 and 33, the x and z initialisers of
+    // a tab-indented `RQVector() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}`
+    RQVector() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
     RQVector(float X, float Y, float Z, float W)
     {
         x = X;
