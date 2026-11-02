@@ -1,5 +1,5 @@
-// Every function of the unit matches but two, in config/nonmatching.csv (the build takes those from the original;
-// each keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
+// Every function of the unit matches but one, in config/nonmatching.csv (the build takes it from the original; it
+// keeps its best attempt here, at the original's size, with a NONMATCHING note in place):
 // - CamControl (13356 bytes, idiff 0.890, 0.965 by mnemonic; its locals' scopes, initial values, stack
 //   frame and every location list follow the DWARF, except five folded function-scope statics at the original's
 //   lines 10007-10011, MinDistBetweenPlayerDeadCrim...MaxPlayerToCameraDist, whose values aren't recoverable; it makes
@@ -11,9 +11,7 @@
 //   here InstCombine's SliceUpIllegalIntegerPHI puts the `icmp ne` in the ped block's last block (7984's `}`) and
 //   the chain's end block folds away; no source shape for it found yet. The rest follows from that placement: the
 //   ped weapon-mode block (9999 on) and the ped garage code (9740-9790) are laid out elsewhere, and PretendPlayerInAGarage
-//   and NeedToDoAJumpCutForGameCam are in r9 here, r10 there),
-// - Process_FollowCar_SA (8044 bytes, idiff 0.90: register allocation from line 4336 on, its Beta load scheduled
-//   earlier; the frame is 0x90 here, 0x88 there: 8 more bytes of spill slots, which shift the vector locals).
+//   and NeedToDoAJumpCutForGameCam are in r9 here, r10 there).
 // Nearly every function only matches with its same-unit callees' bodies in the file: dead argument elimination
 // passes undef for parameters and `this` they don't use, and readonly/nocapture inference changes the callers. Statics
 // that nothing writes fold away, so measure a function in the whole file, not alone.
@@ -3146,10 +3144,6 @@ CamFollowPedData CARCAM_SET[7] = {
 
 extern bool gTopSphereCastTest;
 
-// NONMATCHING: same size (8044 bytes, once CameraColDetAndReact, which never reads `this`, is in the unit), idiff
-// ratio 0.90: same calls, globals, members and constants in the same order; the rest is register allocation (s19-s25
-// assigned differently from 4336 on: the original loads Beta for line 4336 after the fAltSpeed arithmetic, we load it
-// before) and stack slots (frame 0x90 vs 0x88)
 void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar,
                                 float SpeedVarDesired, bool bScriptSetAngles)
 {
@@ -3222,7 +3216,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     if (pVehicle->m_pVehicleBeingTowed)
     {
         if (sBlendExtraPos < 1.0f)
-            sBlendExtraPos = CMaths::Min(sBlendExtraPos + BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep(), 1.0f);
+            sBlendExtraPos = CMaths::Min(1.0f, sBlendExtraPos + BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep());
 
         static TweakFloat TRAILER_CAMDIST_MULT = 0.5f;
         CarLength += sBlendExtraPos * TRAILER_CAMDIST_MULT *
@@ -3241,10 +3235,10 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
         if (pVehicle->pPassengers[0])
         {
             if (sBlendExtraPos < 1.0f)
-                sBlendExtraPos = CMaths::Min(sBlendExtraPos + BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep(), 1.0f);
+                sBlendExtraPos = CMaths::Min(1.0f, sBlendExtraPos + BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep());
         }
         else if (sBlendExtraPos > 0.0f)
-            sBlendExtraPos = CMaths::Max(sBlendExtraPos - BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep(), 0.0f);
+            sBlendExtraPos = CMaths::Max(0.0f, sBlendExtraPos - BLEND_EXTRA_POS_RATE * CTimer::GetTimeStep());
 
         static TweakFloat BIKE_WITH_PASSENGER_HEIGHT_ADD = 0.4f;
         CarHeight += sBlendExtraPos * BIKE_WITH_PASSENGER_HEIGHT_ADD;
@@ -3367,7 +3361,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
         float fAltSpeed = DotProduct(Front, pVehicle->GetMoveSpeed());
         fAltSpeed = (pVehicle->GetMoveSpeed() - fAltSpeed * Front).Magnitude();
-        fDiffMult = CMaths::Min(fDiffMult * fAltSpeed, 1.0f);
+        fDiffMult = CMaths::Min(1.0f, fDiffMult * fAltSpeed);
     }
 
     fTargetDiff = CMaths::Max(CMaths::Min(fDiffMult * (fHeadingBeta - fTargetBeta), fDiffCap), -fDiffCap);
@@ -3379,7 +3373,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
     else if (fTargetBeta < Beta - PI)
         fTargetBeta += TWOPI;
 
-    float fCamControlBetaSpeed = (fTargetBeta - Beta) / CMaths::Max(CTimer::GetTimeStep(), 1.0f);
+    float fCamControlBetaSpeed = (fTargetBeta - Beta) / CMaths::Max(1.0f, CTimer::GetTimeStep());
 
     float fTargetAlpha = CMaths::ASin(MAX(-1.0f, MIN(1.0f, Front.z)));
 
@@ -3414,7 +3408,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
             float fVehicleDist;
             if (fBetaDiff > fCornerAngle)
                 fVehicleDist = (vehCol.GetBoundBoxMax().x + STICK_DOWN_WIDTH_ADD) /
-                               CMaths::Cos(CMaths::Max(HALFPI - fBetaDiff, 0.0f));
+                               CMaths::Cos(CMaths::Max(0.0f, HALFPI - fBetaDiff));
             else
                 fVehicleDist = (STICK_DOWN_LENGTH_ADD - vehCol.GetBoundBoxMin().y) / CMaths::Cos(fBetaDiff);
 
@@ -3594,7 +3588,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget, float TargetOrien
 
     ClipBeta();
 
-    if ((nType == 0 || nType == 1) && fTempLength >= fCamDistance && fTargetAlpha < Alpha)
+    if ((nType == 0 || nType == 1) && fTargetAlpha < Alpha && fTempLength >= fCamDistance)
     {
         int nWheelsOnGround = 0;
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
