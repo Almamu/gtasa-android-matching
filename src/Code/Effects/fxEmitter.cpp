@@ -27,7 +27,7 @@ int g_numVertices;
 
 void RenderBegin(RwRaster *pRaster, RwMatrix *pMatrix, UInt32 rwFlags)
 {
-    RwRaster *currRaster;
+    void *currRaster;
 
     g_pRaster = pRaster;
     g_pMatrix = pMatrix;
@@ -481,140 +481,142 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
         float blue = renderInfo.colour.blue;
         float alpha = renderInfo.colour.alpha * multAlpha;
 
-        if (alpha >= 0.0f)
+        if (alpha < 0.0f)
         {
-            if (renderInfo.colId == 1)
-            {
-                red += (renderInfo.colour2.red - red) * (prtPtr->m_randR / 255.0f);
-                green += (renderInfo.colour2.green - green) * (prtPtr->m_randG / 255.0f);
-                blue += (renderInfo.colour2.blue - blue) * (prtPtr->m_randB / 255.0f);
-            }
-            else if (renderInfo.colId == 2)
-            {
-                float rand = prtPtr->m_randR / 128.0f - 1.0f;
-                float offset = rand * renderInfo.colour2.alpha;
-                red += offset;
-                green += offset;
-                blue += offset;
+            prtPtr = (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
+            continue;
+        }
 
-                red = red > 0.0f ? red : 0.0f;
-                green = green > 0.0f ? green : 0.0f;
-                blue = blue > 0.0f ? blue : 0.0f;
-                red = red < 255.0f ? red : 255.0f;
-                green = green < 255.0f ? green : 255.0f;
-                blue = blue < 255.0f ? blue : 255.0f;
-            }
+        if (renderInfo.colId == 1)
+        {
+            red += (renderInfo.colour2.red - red) * (prtPtr->m_randR / 255.0f);
+            green += (renderInfo.colour2.green - green) * (prtPtr->m_randG / 255.0f);
+            blue += (renderInfo.colour2.blue - blue) * (prtPtr->m_randB / 255.0f);
+        }
+        else if (renderInfo.colId == 2)
+        {
+            float rand = prtPtr->m_randR / 128.0f - 1.0f;
+            float offset = rand * renderInfo.colour2.alpha;
+            red += offset;
+            green += offset;
+            blue += offset;
 
-            if (prtPtr->m_multR != 255)
+            red = red > 0.0f ? red : 0.0f;
+            green = green > 0.0f ? green : 0.0f;
+            blue = blue > 0.0f ? blue : 0.0f;
+            red = red < 255.0f ? red : 255.0f;
+            green = green < 255.0f ? green : 255.0f;
+            blue = blue < 255.0f ? blue : 255.0f;
+        }
+
+        if (prtPtr->m_multR != 255)
+        {
+            red *= prtPtr->m_multR / 255.0f;
+        }
+
+        if (prtPtr->m_multG != 255)
+        {
+            green *= prtPtr->m_multG / 255.0f;
+        }
+
+        if (prtPtr->m_multB != 255)
+        {
+            blue *= prtPtr->m_multB / 255.0f;
+        }
+
+        if (prtPtr->m_multA != 255)
+        {
+            alpha *= prtPtr->m_multA / 255.0f;
+        }
+
+        if (renderInfo.isSelfLit)
+        {
+            renderInfo.colour.red = red;
+            renderInfo.colour.green = green;
+            renderInfo.colour.blue = blue;
+        }
+        else
+        {
+            if (prtPtr->m_brightness <= 100)
             {
-                red *= prtPtr->m_multR / 255.0f;
+                brightness = prtPtr->m_brightness * 0.01f;
             }
 
-            if (prtPtr->m_multG != 255)
-            {
-                green *= prtPtr->m_multG / 255.0f;
-            }
+            renderInfo.colour.red = red * brightness;
+            renderInfo.colour.green = green * brightness;
+            renderInfo.colour.blue = blue * brightness;
+        }
 
-            if (prtPtr->m_multB != 255)
-            {
-                blue *= prtPtr->m_multB / 255.0f;
-            }
+        renderInfo.colour.alpha = alpha;
 
-            if (prtPtr->m_multA != 255)
-            {
-                alpha *= prtPtr->m_multA / 255.0f;
-            }
-
-            if (renderInfo.isSelfLit)
-            {
-                renderInfo.colour.red = red;
-                renderInfo.colour.green = green;
-                renderInfo.colour.blue = blue;
-            }
-            else
-            {
-                if (prtPtr->m_brightness <= 100)
-                {
-                    brightness = prtPtr->m_brightness * 0.01f;
-                }
-
-                renderInfo.colour.red = red * brightness;
-                renderInfo.colour.green = green * brightness;
-                renderInfo.colour.blue = blue * brightness;
-            }
-
-            renderInfo.colour.alpha = alpha;
-
-            if (renderInfo.hasAnimTextures)
-            {
-                if (renderInfo.currTexId == 1)
-                {
-                    pNewRaster = RwTextureGetRaster(m_texturePtr);
-                }
-                else if (renderInfo.currTexId == 2)
-                {
-                    if (m_texturePtr2)
-                        pNewRaster = RwTextureGetRaster(m_texturePtr2);
-                    else
-                        pNewRaster = RwTextureGetRaster(m_texturePtr);
-                }
-                else if (renderInfo.currTexId == 3)
-                {
-                    if (m_texturePtr3)
-                        pNewRaster = RwTextureGetRaster(m_texturePtr3);
-                    else
-                        pNewRaster = RwTextureGetRaster(m_texturePtr);
-                }
-                else if (renderInfo.currTexId == 4)
-                {
-                    if (m_texturePtr4)
-                        pNewRaster = RwTextureGetRaster(m_texturePtr4);
-                    else
-                        pNewRaster = RwTextureGetRaster(m_texturePtr);
-                }
-            }
-            else
+        if (renderInfo.hasAnimTextures)
+        {
+            if (renderInfo.currTexId == 1)
             {
                 pNewRaster = RwTextureGetRaster(m_texturePtr);
             }
-
-            if (pRaster != pNewRaster)
+            else if (renderInfo.currTexId == 2)
             {
-                RenderEnd();
-                RenderBegin(pNewRaster, NULL, rwIM3D_VERTEXUV);
-                pRaster = pNewRaster;
+                if (m_texturePtr2)
+                    pNewRaster = RwTextureGetRaster(m_texturePtr2);
+                else
+                    pNewRaster = RwTextureGetRaster(m_texturePtr);
             }
-
-            if (renderInfo.trailId > 0)
+            else if (renderInfo.currTexId == 3)
             {
-                float distToPrev = RwV3dLength(&prevToCurrVec);
-                renderInfo.spriteRect.x = distToPrev;
-                renderInfo.spriteRect.y = 0.0f;
+                if (m_texturePtr3)
+                    pNewRaster = RwTextureGetRaster(m_texturePtr3);
+                else
+                    pNewRaster = RwTextureGetRaster(m_texturePtr);
             }
-
-            RwV3d left, right, top, bottom;
-            RwV3dScale(&top, &prtUp, renderInfo.size.y * renderInfo.spriteRect.x);
-            RwV3dScale(&bottom, &prtUp, renderInfo.size.y * renderInfo.spriteRect.y);
-            RwV3dScale(&left, &prtRight, renderInfo.size.x * renderInfo.spriteRect.z);
-            RwV3dScale(&right, &prtRight, renderInfo.size.x * renderInfo.spriteRect.w);
-
-            RenderAddTri(prtPos.x + top.x + left.x, prtPos.y + top.y + left.y, prtPos.z + top.z + left.z,
-                         prtPos.x + bottom.x + right.x, prtPos.y + bottom.y + right.y, prtPos.z + bottom.z + right.z,
-                         prtPos.x + top.x + right.x, prtPos.y + top.y + right.y, prtPos.z + top.z + right.z, 0.0f, 0.0f,
-                         1.0f, 1.0f, 1.0f, 0.0f, renderInfo.colour.red, renderInfo.colour.green, renderInfo.colour.blue,
-                         renderInfo.colour.alpha, renderInfo.colour.red, renderInfo.colour.green,
-                         renderInfo.colour.blue, renderInfo.colour.alpha, renderInfo.colour.red,
-                         renderInfo.colour.green, renderInfo.colour.blue, renderInfo.colour.alpha);
-
-            RenderAddTri(prtPos.x + bottom.x + right.x, prtPos.y + bottom.y + right.y, prtPos.z + bottom.z + right.z,
-                         prtPos.x + top.x + left.x, prtPos.y + top.y + left.y, prtPos.z + top.z + left.z,
-                         prtPos.x + bottom.x + left.x, prtPos.y + bottom.y + left.y, prtPos.z + bottom.z + left.z, 1.0f,
-                         1.0f, 0.0f, 0.0f, 0.0f, 1.0f, renderInfo.colour.red, renderInfo.colour.green,
-                         renderInfo.colour.blue, renderInfo.colour.alpha, renderInfo.colour.red,
-                         renderInfo.colour.green, renderInfo.colour.blue, renderInfo.colour.alpha,
-                         renderInfo.colour.red, renderInfo.colour.green, renderInfo.colour.blue,
-                         renderInfo.colour.alpha);
+            else if (renderInfo.currTexId == 4)
+            {
+                if (m_texturePtr4)
+                    pNewRaster = RwTextureGetRaster(m_texturePtr4);
+                else
+                    pNewRaster = RwTextureGetRaster(m_texturePtr);
+            }
         }
+        else
+        {
+            pNewRaster = RwTextureGetRaster(m_texturePtr);
+        }
+
+        if (pRaster != pNewRaster)
+        {
+            RenderEnd();
+            RenderBegin(pNewRaster, NULL, rwIM3D_VERTEXUV);
+            pRaster = pNewRaster;
+        }
+
+        if (renderInfo.trailId > 0)
+        {
+            float distToPrev = RwV3dLength(&prevToCurrVec);
+            renderInfo.spriteRect.x = distToPrev;
+            renderInfo.spriteRect.y = 0.0f;
+        }
+
+        RwV3d left, right, top, bottom;
+        RwV3dScale(&top, &prtUp, renderInfo.size.y * renderInfo.spriteRect.x);
+        RwV3dScale(&bottom, &prtUp, renderInfo.size.y * renderInfo.spriteRect.y);
+        RwV3dScale(&left, &prtRight, renderInfo.size.x * renderInfo.spriteRect.z);
+        RwV3dScale(&right, &prtRight, renderInfo.size.x * renderInfo.spriteRect.w);
+
+        RenderAddTri(prtPos.x + top.x + left.x, prtPos.y + top.y + left.y, prtPos.z + top.z + left.z,
+                     prtPos.x + bottom.x + right.x, prtPos.y + bottom.y + right.y, prtPos.z + bottom.z + right.z,
+                     prtPos.x + top.x + right.x, prtPos.y + top.y + right.y, prtPos.z + top.z + right.z, 0.0f, 0.0f,
+                     1.0f, 1.0f, 1.0f, 0.0f, renderInfo.colour.red, renderInfo.colour.green, renderInfo.colour.blue,
+                     renderInfo.colour.alpha, renderInfo.colour.red, renderInfo.colour.green, renderInfo.colour.blue,
+                     renderInfo.colour.alpha, renderInfo.colour.red, renderInfo.colour.green, renderInfo.colour.blue,
+                     renderInfo.colour.alpha);
+
+        RenderAddTri(prtPos.x + bottom.x + right.x, prtPos.y + bottom.y + right.y, prtPos.z + bottom.z + right.z,
+                     prtPos.x + top.x + left.x, prtPos.y + top.y + left.y, prtPos.z + top.z + left.z,
+                     prtPos.x + bottom.x + left.x, prtPos.y + bottom.y + left.y, prtPos.z + bottom.z + left.z, 1.0f,
+                     1.0f, 0.0f, 0.0f, 0.0f, 1.0f, renderInfo.colour.red, renderInfo.colour.green,
+                     renderInfo.colour.blue, renderInfo.colour.alpha, renderInfo.colour.red, renderInfo.colour.green,
+                     renderInfo.colour.blue, renderInfo.colour.alpha, renderInfo.colour.red, renderInfo.colour.green,
+                     renderInfo.colour.blue, renderInfo.colour.alpha);
 
         prtPtr = (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
     }
@@ -849,7 +851,7 @@ bool8 FxEmitterBP_c::UpdateParticle(float deltaTime, FxEmitterPrt_c *prtPtr)
         bool8 waterFound =
             CWaterLevel::GetWaterLevel(prtPtr->m_pos.x, prtPtr->m_pos.y, prtPtr->m_pos.z, &waterLevel, true, NULL);
 
-        if (waterFound == true && movementInfo.hasFloatInfo)
+        if (movementInfo.hasFloatInfo && waterFound)
         {
             if (prtPtr->m_pos.z < waterLevel)
             {
@@ -869,7 +871,7 @@ bool8 FxEmitterBP_c::UpdateParticle(float deltaTime, FxEmitterPrt_c *prtPtr)
     if ((movementInfo.rot[0] > 0.0f || movementInfo.rot[1] > 0.0f) &&
         (movementInfo.rot[2] > 0.0f || movementInfo.rot[3] > 0.0f))
     {
-        if (prtPtr->m_randR < 128)
+        if (prtPtr->m_randR < 128.0f)
         {
             float d = prtPtr->m_randR / 128.0f;
             float rotSpeed = movementInfo.rot[0] + d * (movementInfo.rot[1] - movementInfo.rot[0]);
@@ -878,7 +880,7 @@ bool8 FxEmitterBP_c::UpdateParticle(float deltaTime, FxEmitterPrt_c *prtPtr)
         }
         else
         {
-            float d = (prtPtr->m_randR - 128) / 128.0f;
+            float d = (prtPtr->m_randR - 128.0f) / 128.0f;
             float rotSpeed = movementInfo.rot[2] + d * (movementInfo.rot[3] - movementInfo.rot[2]);
             float rotFrame = deltaTime * rotSpeed * prtPtr->m_multRot / 255.0f;
             prtPtr->m_currRot -= rotFrame;
