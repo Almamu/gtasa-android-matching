@@ -1,80 +1,3 @@
-// Work in progress: every function is drafted; 24 of the 31 out-of-line functions match (_rpMeshOptimise,
-// RpMeshGet/SetTriStripMethod, RpTriStripPolygonFollowStrip, RpBuildMeshGenerateDefaultTriStrip,
-// RpBuildMeshGenerateExhaustiveTriStrip, the Preprocess, DefaultIgnoreWinding and PreprocessIgnoreWinding
-// wrappers, SortPolygons, SortPolygonsInTriListMesh, TriStripMarkTriUsed, _rpTriStripEdgeFindNext,
-// TriStripBinEntryArrayCreate, _rpTriStripGetStrip, TriStripJoin, RpTriStripDefaultCost, RpTriStripMeshTunnel,
-// _rpTriStripMeshCreate, RpTriStripMeshQuick, RpBuildMeshGenerateTriStrip, _rpTriListMeshGenerate, TriStripFollow
-// (FAKEMATCH loop condition), _rpTriStripMeshCreateOutput). Left:
-// - BuildMeshGenerateExhaustiveTriStrip (ours 2680 bytes, the original 2668, idiff 0.71): the only size left.
-//   TriStripMeshGenerate (3184 bytes) is the original's code but for its calls to the static functions after
-//   BuildMeshGenerateExhaustiveTriStrip (12 bytes off), and so is ExhaustiveIgnoreWinding's b.w.
-// - _rpTriStripMeshCreateOutput is rebuilt from the line table and matches: the joining passes
-//   are plain loops (the tail blocks before the loop head are only their last statements, placed there); the first
-//   pass flips the winding and joins (`*indices = indices[-1]; indices++;` then `*indices++ = index1;`, the columns'
-//   two styles) inside the found branch; `NULL == polygon2 ||` / `NULL == polygon3 ||` (the `||` columns); the
-//   third StripIndex takes (indices[-3], index, testIndex); the index1 == indices[-2] / index2 == indices[-1] search
-//   emits index1 / index2 (the old draft swapped them); `if (curr == end && winding)` and
-//   `if (winding && curr == end)` (columns: the second operand's branch takes the condition's column); the last
-//   pass flips the winding before emitting the index twice. _rpTriStripPolygonStripIndex starts with
-//   `*index = index1;`: the original's inlined loops start the found-vertex phi from the index1 argument (an
-//   uninitialised out value made testIndex live around the whole outer loop: 1936 bytes, idiff 0.24 -> 1834,
-//   matching). The helpers' compares are written `index1 == polygon->vertIndex[i]` (columns).
-// - TriStripMeshGenerate matches (but for the call offsets above). Its attempts loop is a label and two
-//   `goto nextAttempt;`: the line table puts the loop body (`for (j = 0; ...)` 1231:13, `switch (currentAttempt++)`
-//   1237:13) at the else block's depth, where a while or do loop would indent it; the while loop gave 3200 bytes
-//   (an 8-byte larger frame in the original). The label's place (before `trisUsed = trisUsedTemp;`) isn't pinned
-//   down: that statement leaves no row. The rest of the size and the frame slots came from DWARF evidence shared
-//   with BuildMeshGenerateExhaustiveTriStrip: `RpMesh *outMeshInfo = NULL;` (the original's only location for it is
-//   r10 at `outMeshes[i] = NULL`: a null pointer's dbg.value left dangling until the next use of that constant),
-//   `triList = NULL;` after its RwFree and `x = NULL;` after the last three (the line gaps; they flip these allocas
-//   off mem2reg's quick path, which puts tempTriPtr's phi before i's and swaps their spill slots as in the
-//   original), numOutMeshes/numAllocatedOutMeshes initialised at their declarations and `triPointerIndex = 0;`
-//   before the material loop (the DWARF's listing order), the last loop's memcpy size in meshSize (its r2 range;
-//   the original has no second indexSize), `newStrip->stripSize = buildStrip->stripLen + revBuildStrip->stripLen
-//   - 2` and `sizeof(RwUInt32) * buildStrip->stripLen` (columns), `**tempTriPtr++` (column 27) and
-//   `while (NULL != stripList.head)` (column 34). Still unexplained there: cacheOffset has a location in ours and
-//   none in the original (whose second bestOffset slot, sp+0x84, holds the cached value).
-// - BuildMeshGenerateExhaustiveTriStrip: TriStripStripTrisExhaustive initialises trisUsed, nextEdge, firstEdge,
-//   offset and bestLength (0: the DWARF's first range for it is const 0) at their declarations (the DWARF's listing
-//   order). The 12 bytes are register allocation: the original keeps numTris in sl and spills bestLength, bestTri
-//   and offset around the search loop's compare; ours gives sl to bestLength (the regalloc trace: offset, weight
-//   0.98, evicts numTris, 0.58, from r10). No change to the search loop's statements moved it (the six orders of
-//   the best-update, `bestLength < length`, `length` written four ways, `startTrisUsed = trisUsed;`,
-//   `while (NULL != entry)`, `buildStrip = NULL;`/`revBuildStrip = NULL;` after the frees: all 2680). Unread
-//   columns: TriStripFollow's call is at 1581:33 and the `+ 1` at 1590:43 (`length` spans more lines than ours).
-// - TriStripFollow matches, but through a FAKEMATCH: `while (!nextIsLast && nextEdge)` with `nextIsLast = FALSE;`
-//   on the turn path. The 6 missing bytes were the register coalescer's order: the original joins the not-last
-//   path's copy of nextEdge (TriStripGetTriEdge's result) into the latch phi first, so the latch ends with
-//   `mov r1, r0` and the turn path does `mov r0, r3`; with a plain `while (nextEdge)` the latch (3 CFG edges) is
-//   joined before the copy-only not-last block (2 edges; RegisterCoalescer's compareMBBPriority takes the more
-//   connected block first). Any shape that gives the not-last block a second predecessor (a tie at 3 edges, its
-//   lower block number then wins) matches: IR surgery splitting the sunk `nextIsLast` compare back into its two
-//   currentAttempt arms does too, and so does the loop condition. Neither is confirmed: the original's
-//   `if (nextIsLast)` and `if (!otherIsLast)` compare-and-branch rows are line 0 (ours carry the ifs' lines, before
-//   and after), and turnResult's TRUE location starts before the otherIsLast compare (+0x206, ours +0x20a), so the
-//   real control structure around those tests is still unread (turnResult read in the loop condition matches too,
-//   but gives it a const 1 range at the loop head that the original lacks). The v3 search compares
-//   `vertIndex[k] != v1 && vertIndex[k] != v2`: written v2 first, v1 and v2 swapped registers (r9/r8), the rest
-//   unchanged.
-// - _rpTriStripMeshCreate matches with the degenerate test as one IR branch, `(v0 != v1) & (v1 != v2) & (v2 != v0)`
-//   (one column, 2971:13, and isel splits it into the original's branches in the v2/v0, v0/v1, v1/v2 order): its
-//   50% probability (against 25% for an `&&` chain's two branches) raises the edge search's frequency so that
-//   testEdge evicts i rather than vertices (r8, not r6). RpTriStripMeshQuick matches with `if (!testFrame)` (a
-//   select with the constant as the tied operand, so `length`'s 1 is CSE'd into it and hoisted between the j loop's
-//   two tests), and the backward strip walk carrying curr and prev (`next = curr; curr = prev; prev = curr ?
-//   RpTriStripPolygonFollowStrip(curr, next) : NULL;`, no `next = prev;`, declared `*prev, *curr, *next`), which
-//   gives the forward walk's rotated loop the original's phi order.
-// - Same size, register allocation only: RpBuildMeshGenerateTrivialTriStrip (the triangle pointer and the counter
-//   swap registers). The loop is `while (--numStrips >= 0)`: the original's IV start has the `--`'s column (12).
-//   Neither the phi order nor the use-list order of the triangle pointer's phi or of numTriangles (IR surgery,
-//   every permutation) changes the allocation. The vertIndex loads have column 29 (ours 28): the right-hand side
-//   starts one column later than `*FillStripInds++ = meshTriangles->...` puts it.
-// - The single-exit vertex helpers: _rpTriStripPolygonSharedVertex2/3 and OtherSharedVertex2 jump to one return
-//   (`goto found`) and OtherVertex breaks out of its loop: the original loads the returned vertIndex[i] again at a
-//   single return point (one load after the phi of the addresses in _rpTriStripGetStrip), which an early `return`
-//   inside the loops doesn't give (the found load is the compare's); a break-and-test form doesn't match either.
-// - SortPolygonsInTriListMesh matches with maxVertex declared before i on line 335 (`maxVertex, i, numTriangles`,
-//   `maxVertex, numTriangles, i` and `numTriangles, maxVertex, i` all match; nothing tells them apart).
 #include "bameshop.h"
 #include <math.h>
 #include <stdlib.h>
@@ -580,9 +503,10 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     otherIsLast = FALSE;
 
     // FAKEMATCH: the nextIsLast test in the loop condition (and its reset on the turn path below) is unconfirmed:
-    // it gives the not-last path's copy block the CFG edges the original's register coalescer order needs (see the
-    // first comment), but the original's `if (nextIsLast)`/`if (!otherIsLast)` tests have line-0 rows, which this
-    // shape doesn't reproduce either (#1068).
+    // it gives the not-last path's copy block a second predecessor, so the register coalescer joins its copy of
+    // nextEdge into the latch phi first, as in the original (`mov r1, r0` at the latch); with a plain
+    // `while (nextEdge)` the latch is joined first and 6 bytes differ. The original's `if (nextIsLast)` and
+    // `if (!otherIsLast)` tests have line-0 rows, which this shape doesn't reproduce either (#1068).
     while (!nextIsLast && nextEdge)
     {
         TriBinEntry *bestTri;
@@ -903,9 +827,9 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
     revBuildStrip->stripLen = 0;
     revBuildStrip->strip = (RwUInt16 *)RwMalloc(sizeof(RwUInt32) * revBuildStrip->stripSize, 0);
 
-    bestOffset = 0;
     while (trisUsed < numTris)
     {
+        bestOffset = 0;
         if (binListArray[0].head)
         {
             RwUInt32 tri = binListArray[0].head->tri;
@@ -987,6 +911,7 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
             {
                 currentAttempt = 3;
             }
+        /* A goto loop: the line table puts its body (the j loop, the switch) at this block's depth */
         nextAttempt:
             trisUsed = trisUsedTemp;
             for (j = 0; j < numTris; j++)
@@ -1113,9 +1038,14 @@ static RwBool TriStripStripTris(RpBuildMeshTriangle *triList, RwUInt32 numTris, 
     RwFree(revBuildStrip->strip);
     revBuildStrip->strip = NULL;
     RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), revBuildStrip);
+    /* The NULL stores fill the line table's gaps; buildStrip's only location is the next use of a null
+     * TriStripListEntry pointer in the caller, where its dangling null dbg.value lands */
+    revBuildStrip = NULL;
+
     RwFree(buildStrip->strip);
     buildStrip->strip = NULL;
     RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), buildStrip);
+    buildStrip = NULL;
 
     TriStripBinEntryArrayDestroy(numTris, &meshOpFreeLists, edgelist, binEntryArray);
 
@@ -1238,6 +1168,7 @@ static RpMeshHeader *TriStripMeshGenerate(RpBuildMesh *mesh, RwBool preprocess, 
             RwFree(stripPtr->strip);
             stripPtr->strip = NULL;
             RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), stripPtr);
+            stripPtr = NULL;
         }
 
         RwFree(triList);
@@ -2158,7 +2089,9 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
 
 RpMeshHeader *RpBuildMeshGenerateTrivialTriStrip(RpBuildMesh *buildMesh, void *data __attribute__((unused)))
 {
-    RpMeshHeader *result;
+    /* Two stores take result off mem2reg's quick path, which puts numStrips' loop phi before meshTriangles' (the
+     * original's register order); the DWARF lists no other local that could */
+    RpMeshHeader *result = NULL;
     RpBuildMeshTriangle *meshTriangles;
     RwUInt32 numIndices;
     RwUInt32 numTriangles;
@@ -2296,6 +2229,8 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
             RwInt32 startTrisUsed;
 
             bestLength = -0x7FFFFFFF - 1;
+            /* bestTri's first location is the register holding the null stored to binListArray[0].head here */
+            bestTri = NULL;
             for (i = 1; i < 4; i++)
             {
                 TriBinEntry *entry = binListArray[i].head;
@@ -2340,8 +2275,8 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
                             buildStrip->stripLen = 3;
 
                             TriStripMarkTriUsed(entry, binListArray, 1);
-                            length = TriStripFollow(buildStrip, nextEdge, binListArray, triList, 1) + 1;
-                            length = length + (length - buildStrip->stripLen);
+                            length = TriStripFollow(buildStrip, nextEdge, binListArray, triList, 1);
+                            length = (length + 1) - (buildStrip->stripLen - (length + 1));
 
                             if (length > bestLength)
                             {
@@ -2428,9 +2363,14 @@ static RwBool TriStripStripTrisExhaustive(RpBuildMeshTriangle *triList, RwUInt32
     RwFree(revBuildStrip->strip);
     revBuildStrip->strip = NULL;
     RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), revBuildStrip);
+    /* The NULL stores fill the line table's gaps; buildStrip's only location is the next use of a null
+     * TriStripListEntry pointer in the caller, where its dangling null dbg.value lands */
+    revBuildStrip = NULL;
+
     RwFree(buildStrip->strip);
     buildStrip->strip = NULL;
     RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), buildStrip);
+    buildStrip = NULL;
 
     TriStripBinEntryArrayDestroy(numTris, &meshOpFreeLists, edgelist, binEntryArray);
 
@@ -2554,6 +2494,7 @@ static RpMeshHeader *BuildMeshGenerateExhaustiveTriStrip(RpBuildMesh *buildMesh,
             RwFree(stripPtr->strip);
             stripPtr->strip = NULL;
             RwFreeListFree(RWMESHGLOBAL(triStripListEntryFreeList), stripPtr);
+            stripPtr = NULL;
         }
 
         RwFree(triList);

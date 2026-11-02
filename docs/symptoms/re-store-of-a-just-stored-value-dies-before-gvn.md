@@ -11,16 +11,12 @@ no store.
 when the load is within 6 instructions before the store in its block (`InstCombineLoadStoreAlloca.cpp`), which also
 catches anything it first reduces to the load (`* 1.0f`, `(UInt8)(float)x`, an integer MIN/MAX of a `UInt8`, a clamp
 of a converted `UInt8` to 0..255); and DSE (block-local, after GVN) deletes the *first* store when both are in one
-block with no read between. So the original's second right-hand side only became the stored value after GVN (GVN
-forwards the load across blocks; EarlyCSE and InstCombine don't), and something kept the two stores apart at DSE
-time and went away after it (ADCE, the last SimplifyCFG/InstCombine). A form InstCombine can't reduce, like
-`(UInt8)MIN((float)col.red, 255.0f)`, shows the middle step: GVN forwards it, the earlier stores in other blocks
-survive, but its code stays. Open in `CPostEffects::Render` 2711-2716 and `MobileRender` 3222-3227 (the draft's first
-comment lists the spellings tried).
-
-Nearest spelling found (2026-11-01): `col.red = (UInt8)PE_CLAMP((float)col.red, 0.0f, 255.0f);` (the draft's
-clamp macro) keeps every store, the clamps' and the re-stores': its `> 0` half becomes `icmp eq x, 0` and stays a
-branch until GVN because its arm (load, uitofp, the MIN select) costs more than SimplifyCFG's threshold of 2. But
-`vcvt; vmin` stay: by then the MIN is a select of the fcmp's own operands, and `visitFCmpInst` leaves an fcmp that
-feeds a min/max select alone, so `uitofp(x) < 255.0f` never becomes `x != 255` and the select never folds. With a
-`prefsMultiplier *` inside, the MIN folds before GVN and the re-store dies again.
+block with no read between. So the second right-hand side must stay a branch until GVN has forwarded the first
+store's value and DSE has run, then fold away (the SimplifyCFG/InstCombine after DSE). A min/max select of an `fcmp`'s
+own operands won't fold (`visitFCmpInst` and `FoldOpIntoSelect` leave an `fcmp` with one use that feeds such a select
+alone), so `(UInt8)MIN((float)x, 255.0f)` keeps a `vmin`. What worked in `CPostEffects::Render` 2711-2716 and
+`MobileRender` 3222-3227 (2026-11-01): the same clamp as the first assignment, `col.red = PE_CLAMP(col.red, 0.0f,
+255.0f)`, with the clamp macro wrapping every use of `x` in an identity inline (`peid(x)`, a FAKEMATCH already needed
+by the first clamps): the calls keep the branches apart until inlining, and after GVN the compares are no longer a
+min/max idiom of one use, so everything folds and only the stores of the first clamp's registers are left. A repro of
+the clamps plus the re-stores in a 40-line file compiles in a second and counts `strb`/`vmin` to test spellings.

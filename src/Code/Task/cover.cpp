@@ -361,36 +361,38 @@ void CCover::Find2HighestPoints(CColTriangle *pTriangle, CVector *pVertices, Int
 bool CCover::DoLineCheckWithinObject(CColTriangle *pTriangles, Int32 NumTriangles, CVector *pVertices,
                                      CVector *pNormals, CVector Point1, CVector Point2)
 {
+    CVector Point, Cross1, Cross2, Cross3;
+    float Dot1, Dot2, W, Side1, Side2, Side3;
+    CColTriangle *pTriangle;
+
     for (Int32 C = 0; C < NumTriangles; C++)
     {
-        float Dist1 = DotProduct(Point1 - pVertices[pTriangles[C].m_nIndex1], pNormals[C]);
-        float Dist2 = DotProduct(Point2 - pVertices[pTriangles[C].m_nIndex1], pNormals[C]);
+        pTriangle = &pTriangles[C];
 
-        if (Dist1 * Dist2 < 0.0f)
+        Dot1 = DotProduct(Point1 - pVertices[pTriangle->m_nIndex1], pNormals[C]);
+        Dot2 = DotProduct(Point2 - pVertices[pTriangle->m_nIndex1], pNormals[C]);
+
+        if (Dot1 * Dot2 < 0.0f)
         {
-            float Ratio = CMaths::Abs(Dist1) / (CMaths::Abs(Dist1) + CMaths::Abs(Dist2));
-            CVector Intersection = Ratio * Point2 + (1.0f - Ratio) * Point1;
+            W = ABS(Dot1) / (ABS(Dot1) + ABS(Dot2));
+            Point = (Point2 * W) + (Point1 * (1.0f - W));
 
-            float Dot1 =
-                DotProduct(CrossProduct(Intersection - pVertices[pTriangles[C].m_nIndex1],
-                                        pVertices[pTriangles[C].m_nIndex2] - pVertices[pTriangles[C].m_nIndex1]),
-                           pNormals[C]);
-            float Dot2 =
-                DotProduct(CrossProduct(Intersection - pVertices[pTriangles[C].m_nIndex2],
-                                        pVertices[pTriangles[C].m_nIndex3] - pVertices[pTriangles[C].m_nIndex2]),
-                           pNormals[C]);
+            Cross1 = CrossProduct(Point - pVertices[pTriangle->m_nIndex1],
+                                  pVertices[pTriangle->m_nIndex2] - pVertices[pTriangle->m_nIndex1]);
+            Side1 = DotProduct(Cross1, pNormals[C]);
 
-            if (Dot1 * Dot2 > 0.0f)
+            Cross2 = CrossProduct(Point - pVertices[pTriangle->m_nIndex2],
+                                  pVertices[pTriangle->m_nIndex3] - pVertices[pTriangle->m_nIndex2]);
+            Side2 = DotProduct(Cross2, pNormals[C]);
+
+            if (Side1 * Side2 > 0.0f)
             {
-                float Dot3 =
-                    DotProduct(CrossProduct(Intersection - pVertices[pTriangles[C].m_nIndex3],
-                                            pVertices[pTriangles[C].m_nIndex1] - pVertices[pTriangles[C].m_nIndex3]),
-                               pNormals[C]);
+                Cross3 = CrossProduct(Point - pVertices[pTriangle->m_nIndex3],
+                                      pVertices[pTriangle->m_nIndex1] - pVertices[pTriangle->m_nIndex3]);
+                Side3 = DotProduct(Cross3, pNormals[C]);
 
-                if (Dot1 * Dot3 > 0.0f)
-                {
+                if (Side1 * Side3 > 0.0f)
                     return true;
-                }
             }
         }
     }

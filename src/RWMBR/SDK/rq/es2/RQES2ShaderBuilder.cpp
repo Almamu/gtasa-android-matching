@@ -57,7 +57,11 @@ void BuildPixelSource(unsigned int flags)
         PXL("varying mediump float Out_FogAmt;");
         PXL("uniform lowp vec3 FogColor;");
     }
-    if (flags & 0x12)
+    // Two tests, as the line table has them: the compare is on the `||` (column 45 here, 46 a level deeper, 39 characters
+    // into the condition), and BuildVertexSource reuses the first test's `flags & 0x10` (column 13). EarlyCSE merges only
+    // the single-compare spellings, so with `flags & 0x12` the else arm's branch below keeps its successor order and
+    // the literal pool its entries' order the other way round.
+    if ((flags & 0x10) || (flags & 0x2))
         PXL("varying lowp vec4 Out_Color;");
     if ((flags & 0x2000) && (flags & 0x10001c0))
         PXL("varying lowp vec3 Out_Spec;");
@@ -69,6 +73,9 @@ void BuildPixelSource(unsigned int flags)
         PXL("varying mediump vec2 Out_WaterDetail2;");
         PXL("varying mediump float Out_WaterAlphaBlend;");
     }
+
+    // Unused (the DWARF has it, a constant 0 from here on)
+    float doAlphaDisacrd = 0.0f;
 
     PXL("void main()");
     PXL("{");
@@ -82,7 +89,7 @@ void BuildPixelSource(unsigned int flags)
         else
             PXL("lowp vec4 diffuseColor = texture2D(Diffuse, Out_Tex0, -0.5);")
         PXL("fcolor = diffuseColor;");
-        if (flags & 0x12)
+        if ((flags & 0x10) || (flags & 0x2))
         {
             if (flags & 0x10000)
             {
@@ -106,7 +113,7 @@ void BuildPixelSource(unsigned int flags)
     }
     else
     {
-        if (flags & 0x12)
+        if ((flags & 0x10) || (flags & 0x2))
             PXL("fcolor = Out_Color;")
         else
             PXL("fcolor = 0.0;")
@@ -244,7 +251,8 @@ void BuildVertexSource(unsigned int flags)
         VTX("attribute vec4 Color2;");
         VTX("uniform lowp float ColorInterp;");
     }
-    if (flags & 0x12)
+    // `(flags & 0x10) || (flags & 0x2)` as in BuildPixelSource: the original's line 509 test reuses its `flags & 0x10`
+    if ((flags & 0x10) || (flags & 0x2))
         VTX("varying lowp vec4 Out_Color;");
     if ((flags & 0x2000) && (flags & 0x10001c0))
         VTX("varying lowp vec3 Out_Spec;");
@@ -368,7 +376,7 @@ void BuildVertexSource(unsigned int flags)
             }
         }
 
-        if (flags & 0x12)
+        if ((flags & 0x10) || (flags & 0x2))
         {
             if (flags & 0x2)
             {
