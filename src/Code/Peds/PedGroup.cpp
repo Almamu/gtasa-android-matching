@@ -1,20 +1,7 @@
-// Two functions don't match yet and are taken from the original (config/nonmatching.csv):
-// - CGroupEventHandler::ComputeResponseLeaderEnteredCar: same size; the loop preheader's schedule (the original
-//   computes the sequence-ID test's `ands` after the CTaskSimpleNone vtable loads) and the second latch compare
-//   (`cmp sl,#5; ble` against the original's `cmp sl,#6; blt`). The latch compare is ISel's: loop-simplify's
-//   SeparateNestedLoop splits the while loop on iSeat's phi and placeSplitBlockCarefully puts the new outer header
-//   after if.end161, so ISel sees the latch's exit as the layout successor and inverts the compare. It lands there
-//   because the block before while.cond is the third for loop's latch (its empty for.end is gone after the first
-//   SimplifyCFG), so neither the preheader nor the new outer header is "well placed"; the original must have had an
-//   outside predecessor just before while.cond. `else continue;` on either if, `if (!pFollower) continue;`, a
-//   `continue` after either branch, a for loop and `orderedMembership[iMember++]` all give the same IR (2026-11-02).
-// - CGroupEventHandler::ComputeResponseLeaderExitedCar: same size; one extra `uxtb` after the AnimGroup range test.
-//   The original's range test is on i32, which only a single evaluation of AnimGroup gives (`switch`: the early
-//   SimplifyCFG turns it into the range before InstCombine narrows the compares; the `||`/`&&` forms load it twice,
-//   InstCombine narrows each compare to i8 first). The switch form matches that test and the line table's load
-//   columns (1932:11/17, `switch(` at three tabs) but hoists the four CTaskSimpleNone vtable addresses into other
-//   stack slots (ratio 0.904 against 0.996), and its range check sits at the `switch` keyword's column where the
-//   original's is at 1932:71 (unexplained).
+// Every function matches. CGroupEventHandler::ComputeResponseLeaderExitedCar has a FAKEMATCH (#1422; see the `default:` of
+// its AnimGroup switch). ComputeResponseLeaderEnteredCar's `pLastFollower = membership.GetLeader()` re-reads the
+// leader (GVN removes the load only after LoopSimplify; the non-empty block before the while loop places the split
+// outer header so the latch compares `cmp #6; blt`).
 // Also left:
 // - CPedGroupMembership::CPedGroupMembership has a FAKEMATCH reference to CPedGroups::ms_groups (#1268).
 // - weak copies the linker takes from other units (not this one's to match): CTaskSimpleChat::Serialize (the
@@ -1330,7 +1317,9 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
 
     int iSeat = 0;
     int iMember = 0;
-    CPed *pLastFollower = pLeader;
+    // a second GetLeader(), not pLeader: GVN removes the load only after LoopSimplify, and the block it keeps
+    // before the while loop places the split outer header where the original's latch compares `cmp #6; blt`
+    CPed *pLastFollower = membership.GetLeader();
     while (iMember < 7)
     {
         CPed *pFollower = orderedMembership[iMember];
@@ -1468,7 +1457,12 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
 
             if (pVeh)
             {
-                if (pVeh->pHandling->AnimGroup >= 15 && pVeh->pHandling->AnimGroup <= 16)
+                // one evaluation of AnimGroup: the first SimplifyCFG makes the range test on i32 (an `&&` of two
+                // compares is narrowed to i8 by InstCombine first, leaving a uxtb); the loads' columns are a switch's
+                switch (pVeh->pHandling->AnimGroup)
+                {
+                case 15:
+                case 16:
                 {
                     if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
@@ -1486,27 +1480,37 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                         pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                     }
                 }
-                else
-                {
-                    if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
+                break;
+                default:
+                    // FAKEMATCH (#1422): the redundant `if (pVeh)` (pVeh is known non-null here) only keeps the first
+                    // SimplifyCFG from hoisting the two fire tests' `icmp ne` into the range block before
+                    // InstCombine canonicalises each to `eq` (that orientation sets MachineLICM's order for the four
+                    // CTaskSimpleNone vtable spills). EarlyCSE folds it, so it leaves no code or row; nothing in the
+                    // DWARF supports it, and the range test's row is at 1932:71 where a switch gives its keyword.
+                    if (pVeh)
                     {
-                        // the range is the DWARF's (the inlined call's min and max are constants); the code adds
-                        // i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500 compile alike
-                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
-                        CTaskComplexSequence task;
-                        task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
-                        task.AddTask(new CTaskComplexSmartFleeEntity(
-                            pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
-                            CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
-                            CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
-                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                        if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
+                        {
+                            // the range is the DWARF's (the inlined call's min and max are constants); the code
+                            // adds i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500
+                            // compile alike
+                            const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                            CTaskComplexSequence task;
+                            task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
+                            task.AddTask(new CTaskComplexSmartFleeEntity(
+                                pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
+                                CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
+                                CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
+                            pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                        }
+                        else
+                        {
+                            const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                            CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
+                            pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                        }
                     }
-                    else
-                    {
-                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
-                        CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
-                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
-                    }
+                    break;
                 }
             }
         }
