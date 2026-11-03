@@ -29,6 +29,8 @@ class CVector;
 // from CHandObject's constructor; the name is unconfirmed
 #define HAND_OBJECT 5
 
+// Packed to 4 bytes: the arm64 DWARF has m_pObjectInfo at 452 and a 504-byte CObject (no change on armv7)
+#pragma pack(push, 4)
 class CObject : public CPhysical
 {
 public:
@@ -169,6 +171,7 @@ public:
     bool Save();
     bool Load();
 };
+#pragma pack(pop)
 
 #pragma pack(push, 2)
 class CObjectSaveStructure

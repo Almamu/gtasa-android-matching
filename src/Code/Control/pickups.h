@@ -50,6 +50,8 @@ enum
     PICKUP_STATE_OFF
 };
 
+// Packed to 4 bytes: the arm64 DWARF has pObject at 4 and a 36-byte CPickup (no change on armv7)
+#pragma pack(push, 4)
 class CPickup
 {
 public:
@@ -93,6 +95,7 @@ public:
     static Int32 FindTextIndexForString(char *pString);
     static char *FindStringForTextIndex(Int32 TextIndex);
 };
+#pragma pack(pop)
 
 struct CPickupMessage
 {

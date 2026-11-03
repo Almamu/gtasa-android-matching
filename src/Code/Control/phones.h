@@ -21,6 +21,8 @@ typedef enum
     SCRIPT_RINGING_NOMESSAGE,
 } ePhoneState;
 
+// Packed to 4 bytes: the arm64 DWARF has apMessages at 12 and pEntity at 64 (no change on armv7)
+#pragma pack(push, 4)
 class CPhone
 {
 public:
@@ -33,6 +35,7 @@ public:
     CPhone();
     ~CPhone();
 };
+#pragma pack(pop)
 
 class CPhoneInfo
 {
