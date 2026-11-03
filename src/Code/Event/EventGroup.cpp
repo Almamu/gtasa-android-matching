@@ -16,6 +16,8 @@ CEventGroup::~CEventGroup()
     Flush(false);
 }
 
+// Delete every event, but with bKeepJoinGroupScriptCommands keep the first script command that tells the ped to
+// join a group (TASK_COMPLEX_BE_IN_GROUP), which ends up alone at slot 0
 void CEventGroup::Flush(const bool bKeepJoinGroupScriptCommands)
 {
     CEvent *pJoinGroupEvent = NULL;
@@ -52,6 +54,9 @@ void CEventGroup::Flush(const bool bKeepJoinGroupScriptCommands)
     }
 }
 
+// Run the event's side effects on the ped (informing its group, respected friends and vehicle occupants, the look-at,
+// the script record) when it affects the ped, then store a clone if the ped will respond to it and there's room.
+// Without a ped (the global group) the event is always stored
 CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
 {
     bool bAdd = true;
@@ -106,6 +111,7 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
     return NULL;
 }
 
+// Leaves a NULL hole in m_events (m_iNoOfEvents is unchanged); Reorganise packs the list again
 void CEventGroup::Remove(CEvent *pEvent)
 {
     if (pEvent)
@@ -196,6 +202,7 @@ void CEventGroup::RemoveInvalidEvents(bool bEverythingButScriptEvents)
     }
 }
 
+// On equal priorities the later event wins, except that a script command has to be strictly higher to take over
 CEvent *CEventGroup::GetHighestPriorityEvent() const
 {
     CEvent *pHighestPriorityEvent = NULL;
