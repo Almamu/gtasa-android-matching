@@ -21,8 +21,7 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft)
     m_pOwner = pPed;
     pPed->UpdateRpHAnim();
 
-    // the bone tags aren't in the DWARF: 33 is the left hand's, 23 the right's
-    m_boneIndex = RpHAnimIDGetIndex(pHierarchy, bLeft ? 33 : 23);
+    m_boneIndex = RpHAnimIDGetIndex(pHierarchy, bLeft ? BONETAG_L_FOREARM : BONETAG_R_FOREARM);
 
     SetModelIndex(modelId);
 
