@@ -6,6 +6,8 @@
     python tools/chunks.py --create        # create the issues that don't exist yet with gh, record their numbers
     python tools/chunks.py --naming --show N    # print chunk N's naming issue
     python tools/chunks.py --naming --create    # create the naming issues of chunks with a decompiled unit
+    python tools/chunks.py --intent --show N    # print chunk N's intent issue
+    python tools/chunks.py --intent --create    # create the intent issues of chunks with a decompiled unit
 
 Units of the counted areas (game, RenderWare, platform; config/units.csv) are grouped by directory, in link order,
 into chunks of up to CAP bytes of code, so each fits one pull request. A unit bigger than that is a chunk of its own.
@@ -13,7 +15,9 @@ Units without code count as MIN_WEIGHT. Header chunks (HEADER_CHUNKS) come first
 need, so unit pull requests don't all edit the same headers.
 
 Each unit chunk also gets a naming issue (--naming): replacing the magic numbers of its decompiled units with names,
-once at least one of them builds from src/. Its number goes in the naming_issue column.
+once at least one of them builds from src/. Its number goes in the naming_issue column. Likewise an intent issue
+(--intent): reviewing the decompiled units so the code says what it means without changing a byte, in the
+intent_issue column.
 """
 import argparse
 import csv
@@ -148,6 +152,48 @@ Only units under `src/` (ticked) can be named yet; this issue stays open until t
 {WORKFLOW}"""
 
 
+def intent_title(title):
+    return "Clean up for intent: " + title.removeprefix("Decompile ")
+
+
+def intent_body(issue, part):
+    rows = "\n".join(f"| {'x' if done(u) else ' '} | `{u['source']}` |" for u in part)
+    return f"""Review the decompiled units of chunk #{issue} so the code says what it means. Matching source can still
+read like a translation of the assembly; make it read like the original program, without changing a byte.
+
+| Decompiled | Source |
+|---|---|
+{rows}
+
+Only units under `src/` (ticked) can be reviewed yet; this issue stays open until the chunk is decompiled and reviewed.
+
+What to look for:
+- **Unions and variant fields used by their meaning.** `CCutsceneObject` keeps `m_boneIndex` or `m_pFrame` in one
+  union, and `m_pObj` says which: a bone of `m_pObj` when it's set, a frame when it isn't. Code that tests
+  `if (m_boneIndex)` to mean "attached to something", or reads one member where the other is meant, should use the
+  one the logic means (or the class's accessor, such as `IsAttachedToMatrix()`).
+- **Accessors and inline helpers where the class has them**, instead of raw member pokes, casts to `uint8 *` or
+  offset arithmetic (`*(int32 *)((uint8 *)p + 0x40)` becomes the member).
+- **Types that say what a value is**: `bool` for flags, the enum type for enum values, a pointer type instead of an
+  integer holding an address.
+- **Control flow that reads naturally**: no leftover `goto`s, double negations or inverted tests the bytes don't
+  need.
+- **Short comments** on logic that isn't obvious (what a state machine's cases mean, why a flag is set). Bugs in the
+  original stay, with `// original bug: ...`.
+
+Rules:
+- **Bytes and DWARF don't change**: `make` must still report the library identical, and the DWARF's names and types
+  of locals and parameters stay (`tools/dwcmp.py`). Many spellings compile the same on armv7 but not on arm64 (an
+  `int32` and a pointer in one union have different widths there): when two spellings tie, check them against the
+  arm64 build (`lib/arm64-v8a/libGTASA.so`, with DWARF) and keep the one it agrees with.
+- **Shape evidence wins**: don't undo a shape the line table or DWARF backs (operand order, statement order, a
+  local's scope) to make the code read better. `// FAKEMATCH` code belongs to its `cleanup` issue; leave it here.
+- Magic numbers have their own `naming` issue, and the original's identifiers (the DWARF's) aren't renamed.
+- Not from gta-reversed or re3: intent comes from the binary, its DWARF and the code itself (`CLAUDE.md`).
+
+{WORKFLOW}"""
+
+
 WORKFLOW = """**Workflow** (`docs/workflow.md`): comment on this issue to claim it, then open a pull request that references
 it. Partial progress is welcome as a draft PR: a unit only goes under `src/` once it matches. See `CLAUDE.md` and
 `docs/source-layout.md#the-build` for the build."""
@@ -177,6 +223,7 @@ def main():
     ap.add_argument("--show", metavar="ID")
     ap.add_argument("--create", action="store_true")
     ap.add_argument("--naming", action="store_true", help="the naming issues instead of the decompilation ones")
+    ap.add_argument("--intent", action="store_true", help="the intent issues instead of the decompilation ones")
     args = ap.parse_args()
     with open(args.units) as f:
         units = list(csv.DictReader(f))
@@ -186,36 +233,43 @@ def main():
     for r in rows:
         r["issue"] = existing.get(r["title"], {}).get("issue", "")
         r["naming_issue"] = existing.get(r["title"], {}).get("naming_issue", "")
+        r["intent_issue"] = existing.get(r["title"], {}).get("intent_issue", "")
 
     def render(r):
         part = [by_order[o] for o in r["units"].split()]
         return body(r["title"], r["directory"], part, r["header"] or None)
 
-    def naming_render(r):
-        return naming_body(r["issue"], [by_order[o] for o in r["units"].split()])
+    kind = "naming" if args.naming else "intent" if args.intent else None
+    if kind:
+        title_of, body_of = (naming_title, naming_body) if kind == "naming" else (intent_title, intent_body)
+        color, desc = (("5319e7", "Give magic numbers their names") if kind == "naming" else
+                       ("bfd4f2", "Make decompiled code say what it means, bytes unchanged"))
+        col = kind + "_issue"
 
-    if args.naming:
+        def kind_render(r):
+            return body_of(r["issue"], [by_order[o] for o in r["units"].split()])
+
         if args.show:
             r = next(r for r in rows if r["id"] == args.show)
-            print(naming_title(r["title"]) + "\n\n" + naming_render(r))
+            print(title_of(r["title"]) + "\n\n" + kind_render(r))
             return 0
         if args.create:
-            subprocess.run(["gh", "label", "create", "naming", "-R", REPO, "--color", "5319e7", "--description",
-                            "Give magic numbers their names", "--force"], check=True, capture_output=True)
+            subprocess.run(["gh", "label", "create", kind, "-R", REPO, "--color", color, "--description", desc,
+                            "--force"], check=True, capture_output=True)
             for r in rows:
-                if r["header"] or r["naming_issue"] or not any(done(by_order[o]) for o in r["units"].split()):
+                if r["header"] or r[col] or not any(done(by_order[o]) for o in r["units"].split()):
                     continue
                 area = by_order[r["units"].split()[0]]["area"]
-                out = subprocess.run(["gh", "issue", "create", "-R", REPO, "--title", naming_title(r["title"]),
-                                      "--body", naming_render(r), "--label", "naming", "--label", f"area: {area}"],
+                out = subprocess.run(["gh", "issue", "create", "-R", REPO, "--title", title_of(r["title"]),
+                                      "--body", kind_render(r), "--label", kind, "--label", f"area: {area}"],
                                      check=True, capture_output=True, text=True).stdout.strip()
-                r["naming_issue"] = out.rsplit("/", 1)[-1]
-                print(f"{r['id']}: #{r['naming_issue']} {naming_title(r['title'])}")
+                r[col] = out.rsplit("/", 1)[-1]
+                print(f"{r['id']}: #{r[col]} {title_of(r['title'])}")
                 write(rows)
         write(rows)
-        n = sum(1 for r in rows if r["naming_issue"])
+        n = sum(1 for r in rows if r[col])
         ready = sum(1 for r in rows if not r["header"] and any(done(by_order[o]) for o in r["units"].split()))
-        print(f"{CHUNKS}: {n} naming issues, {ready} chunks with a decompiled unit")
+        print(f"{CHUNKS}: {n} {kind} issues, {ready} chunks with a decompiled unit")
         return 0
 
     if args.show:
@@ -251,7 +305,8 @@ def main():
 
 def write(rows):
     with open(CHUNKS, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["id", "title", "directory", "units", "code_bytes", "issue", "naming_issue"],
+        w = csv.DictWriter(f, fieldnames=["id", "title", "directory", "units", "code_bytes", "issue", "naming_issue",
+                                           "intent_issue"],
                            extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
