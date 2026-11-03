@@ -57,7 +57,8 @@ round still shows as matching: only `make` catches that (two stores to globals w
 
 ## 4. When a function won't match
 
-The rows are grouped by family, roughly most likely first within each; each row names a function where the fix worked. Search them: `grep -i <instruction or word> docs/decompiling.md` (`vmin`, `strd`, `ldrsb`, `literal pool`, `tail call`, `bitfield`...). New findings go in [symptoms/](symptoms/) first, one file each with a `Family: 4.x` line naming the section below they belong to (see its README); `tools/foldsymptoms.py` folds them in here from time to time.
+The rows are grouped by family, roughly most likely first within each; each row names a function where the fix worked. Search them: `grep -i <instruction or word> docs/decompiling.md` (`vmin`, `strd`, `ldrsb`, `literal pool`, `tail call`, `bitfield`...). New findings go in [symptoms/](symptoms/) first, one file each with a `Family: 4.x` line naming the section below they belong to (see its README); `tools/foldsymptoms.py` folds them in here from time to time. When the rows that fit have been tried and the function
+is still stuck (often on register allocation), switch to [working from the IR](#5-working-from-the-ir).
 
 - [4.1 Switches, case order and literal pools](#41-switches-case-order-and-literal-pools)
 - [4.2 Conditions, branch layout and early returns](#42-conditions-branch-layout-and-early-returns)
@@ -1528,10 +1529,58 @@ IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-pri
 optimisation pass that drops or reshapes something, pass `-mllvm -print-after-all -mllvm
 -filter-print-funcs=MANGLED` to `tools/cc.sh` with the source and follow the block across the dumps (loop passes
 print only their loop). To test what IR the original must have had, edit the `.ll` and compile it back with
-`tools/cc.sh --c f.ll f.o`, then `tools/funcdiff.py`: that runs the whole `-O2` pipeline again, so the edit has to
-survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s first comment).
+`tools/cc.sh --ir f.ll f.o`, then `tools/funcdiff.py`: that runs the whole `-O2` pipeline again, so the edit has to
+survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s first comment). §5 turns this into a
+method.
 
-## 5. Workarounds and exceptions
+## 5. Working from the IR
+
+When a function is the original's size (or nearly) and stays stuck after the §4 rows that fit, typically on register
+allocation, a reload, a copy or a tail merge, stop guessing source and work top-down: first find **any IR** that
+gives the original's bytes, then the source that gives that IR. This matched `CRope::Update` (#1203) after five
+source-guessing passes and `FxEmitterBP_c::RenderHeatHaze` (#1206) after four; their journal entries
+(`docs/journal/2026-11-03-2112-ropes-ir-match.md`, `2026-11-03-2202-heathaze-ir-match.md`) show the method at work.
+
+1. **Round trip.** Reproduce our object from IR, byte for byte, before changing anything:
+
+   ```sh
+   tools/cc.sh SRC.cpp opt.ll -Isrc -S -emit-llvm -Xclang -emit-llvm-uselists   # optimised IR
+   tools/cc.sh --ir opt.ll rt.o -Xclang -disable-llvm-passes                     # code generation only
+   tools/funcdiff.py lib/armeabi-v7a/libGTASA.so rt.o -f MANGLED                 # the same result as SRC.cpp's
+   ```
+
+   For the frontend's IR (what the optimiser starts from), add `-Xclang -disable-llvm-passes` to the first command
+   and leave it out of the second, which then runs the whole `-O2` pipeline. Without `-emit-llvm-uselists` the round
+   trip can differ (use-list order steers some passes). `GTASA_CLANG=linux` or `tools/cc-debug.sh --ir` are faster
+   and give the same code but where the host's sorts decide it (`docs/toolchain.md#the-windows-host`).
+2. **A fast loop.** `tools/irfunc.py opt.ll MANGLED one.ll` keeps only that function's definition (the others become
+   declarations); `one.ll` compiles in tens of milliseconds, so a script can try thousands of edits, several at a
+   time. Check once that `one.o`'s function equals `rt.o`'s: it doesn't when the function tail-calls another
+   function of the same file.
+3. **Find the IR change.** Edit the optimised IR to find what code generation needs, and the frontend IR (full
+   pipeline) to find what the optimiser must have been given. In the order they have paid off:
+   - **The order of a block's phis** (all permutations of each block's). `CRope::Update`: reversing the vehicle
+     preheader's three flag phis gave the original on armv7 and arm64.
+   - **Branch weights** (`!prof` on each branch, a hill climb then a fine sweep). A weight that fixes the allocation
+     shows where it sits on a tie, not the cause: `RenderHeatHaze`'s raster test sat exactly on one (any probability
+     below 0.375 gave the original's loop), and the real cause was elsewhere.
+   - **Instruction order in a block**, the position of `llvm.lifetime.start`/`end` markers and the order of an inlined
+     copy's stores. `RenderHeatHaze`: the first inlined `RenderBegin`'s `lifetime.start` after its stores gave the whole
+     function, tie included.
+   - Use-list order (the `uselistorder` lines), block order, and which of two equal values is used.
+4. **Map it back to source.** Find which pass builds the shape you need (`-mllvm -print-after-all -mllvm
+   -filter-print-funcs=MANGLED`, `-mllvm -debug-only=...` with `tools/cc-debug.sh`), then what source makes that pass
+   do it, and check it against the line table and the DWARF (§4.11; anything they contradict is a FAKEMATCH, §6).
+   Two mappings so far: phis in the reverse of mem2reg's order are SSAUpdater's (JumpThreading's), kept when the
+   block keeps a second predecessor while the test is threaded, which an `||` did (`docs/symptoms/
+   or-in-a-threaded-test-reverses-the-join-phis.md`); a lifetime marker's position is a local's declaration line, also
+   in an inlined callee, whose out-of-line copy may match either way (`tools/locals.py` on the callee;
+   `docs/symptoms/inlined-callee-local-declared-late-sets-caller-allocation.md`).
+5. **Use arm64 as a second oracle.** `GTASA_CLANG=linux tools/cc.sh --arch arm64` and a comparison with
+   `lib/arm64-v8a` (`llvm-objdump -d -l`): a difference in the IR usually shows on both builds, one in armv7's
+   register allocation only on armv7. A candidate IR (and then source) has to give both originals.
+
+## 6. Workarounds and exceptions
 
 - **FAKEMATCH**: code that matches but probably isn't what the original said (a permuter-found order, an empty
   `__asm__` barrier, an odd copy) gets `// FAKEMATCH: <why>` and an issue labelled `cleanup`. `make fakematches`
@@ -1541,7 +1590,7 @@ survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s fir
   same-size functions resist, list them in `config/nonmatching.csv`: the build takes those from the original, and
   they don't count as decompiled.
 
-## 6. Done
+## 7. Done
 
 - `make` reports `build/libGTASA.so` identical to the original, with the unit under `src/`.
 - `python tools/dwarf2h.py ... --check-src src` passes.
