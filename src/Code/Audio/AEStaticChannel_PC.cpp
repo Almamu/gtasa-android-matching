@@ -2,6 +2,7 @@
 #include "AESmoothFadeThread.h"
 #include "OALManagement.h"
 #include "../Core/Timer.h"
+#include "../../OSWrapper/arch64define.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -98,7 +99,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
     {
         memcpy(buf, m_pAudioData, numBytes);
         if (m_dwBufSize > numBytes)
-            memset((void *)((UInt32)buf + numBytes), 0, m_dwBufSize - numBytes);
+            memset((void *)((u_native)buf + numBytes), 0, m_dwBufSize - numBytes);
         offset = 0;
         m_bNeedData = false;
     }
@@ -106,13 +107,13 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes, UInt16 Sound
     {
         offset = m_dwTotalBufferBytes - m_dwLoopStart;
 
-        memcpy((void *)((UInt32)buf + offset), m_pAudioData, m_dwLoopStart);
+        memcpy((void *)((u_native)buf + offset), m_pAudioData, m_dwLoopStart);
 
         m_preLoopSlots = m_dwLoopStart / m_dwLoopLength + 1;
         m_plOffset = m_dwTotalBufferBytes - m_preLoopSlots * m_dwLoopLength;
 
         for (UInt16 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
-            memcpy((void *)((UInt32)buf + c * m_dwLoopLength), (void *)((UInt32)m_pAudioData + m_dwLoopStart),
+            memcpy((void *)((u_native)buf + c * m_dwLoopLength), (void *)((u_native)m_pAudioData + m_dwLoopStart),
                    m_dwLoopLength);
 
         m_dwPreLoopTime = ConvertFromBytesToMS(m_dwLoopStart);

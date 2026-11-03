@@ -893,16 +893,16 @@ RpGeometry *MoveGeometryMemory(RpGeometry *pGeom)
 
     if (pNewGeom != pGeom)
     {
-        offset = (int32)pNewGeom - (int32)pGeom;
+        offset = (u_native)pNewGeom - (u_native)pGeom;
 
         if (pNewGeom->triangles)
-            pNewGeom->triangles = (RpTriangle *)((int32)pNewGeom->triangles + offset);
+            pNewGeom->triangles = (RpTriangle *)((u_native)pNewGeom->triangles + offset);
         if (pNewGeom->preLitLum)
-            pNewGeom->preLitLum = (RwRGBA *)((int32)pNewGeom->preLitLum + offset);
+            pNewGeom->preLitLum = (RwRGBA *)((u_native)pNewGeom->preLitLum + offset);
         if (pNewGeom->texCoords[0])
-            pNewGeom->texCoords[0] = (RwTexCoords *)((int32)pNewGeom->texCoords[0] + offset);
+            pNewGeom->texCoords[0] = (RwTexCoords *)((u_native)pNewGeom->texCoords[0] + offset);
         if (pNewGeom->texCoords[1])
-            pNewGeom->texCoords[1] = (RwTexCoords *)((int32)pNewGeom->texCoords[1] + offset);
+            pNewGeom->texCoords[1] = (RwTexCoords *)((u_native)pNewGeom->texCoords[1] + offset);
         pNewGeom->morphTarget->parentGeom = pNewGeom;
         return pNewGeom;
     }

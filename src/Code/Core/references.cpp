@@ -7,6 +7,7 @@
 #include "../Peds/PedGroup.h"
 #include "../Peds/PlayerPed.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 
 CReference *CReferences::pEmptyList;
 CReference CReferences::aRefs[3000];

@@ -400,9 +400,9 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
     switch (state)
     {
     case rwRENDERSTATEFOGENABLE:
-        if (RenderState.fogOn != (RwBool)(RwInt32)param)
+        if (RenderState.fogOn != (RwBool)(RwInt32)(u_native)param)
         {
-            RenderState.fogOn = (RwBool)(RwInt32)param;
+            RenderState.fogOn = (RwBool)(RwInt32)(u_native)param;
 
             if (RenderState.fogOn && AllowDistanceFog() == true)
             {
@@ -419,12 +419,12 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
         break;
 
     case rwRENDERSTATEFOGCOLOR:
-        *(RwUInt32 *)&RenderState.fogColor = (RwUInt32)param;
+        *(RwUInt32 *)&RenderState.fogColor = (RwUInt32)(u_native)param;
         break;
 
     case rwRENDERSTATETEXTUREADDRESS:
     {
-        RwTextureAddressMode addressMode = (RwTextureAddressMode)(RwInt32)param;
+        RwTextureAddressMode addressMode = (RwTextureAddressMode)(RwInt32)(u_native)param;
 
         RenderState.texAddressModeU[RenderState.activeTexUnit] = addressMode;
         RenderState.texAddressModeV[RenderState.activeTexUnit] = addressMode;
@@ -529,7 +529,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
 
     case rwRENDERSTATESRCBLEND:
     {
-        RwBlendFunction blendFunc = (RwBlendFunction)(RwInt32)param;
+        RwBlendFunction blendFunc = (RwBlendFunction)(RwInt32)(u_native)param;
 
         if (blendFunc < rwBLENDZERO || blendFunc > rwBLENDSRCALPHASAT)
             return FALSE;
@@ -547,7 +547,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
 
     case rwRENDERSTATEDESTBLEND:
     {
-        RwBlendFunction blendFunc = (RwBlendFunction)(RwInt32)param;
+        RwBlendFunction blendFunc = (RwBlendFunction)(RwInt32)(u_native)param;
 
         if (blendFunc < rwBLENDZERO || blendFunc > rwBLENDINVDESTALPHA)
             return FALSE;
@@ -562,9 +562,9 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
     }
 
     case rwRENDERSTATEZWRITEENABLE:
-        if (RenderState.depthWriteOn != (RwBool)(RwInt32)param)
+        if (RenderState.depthWriteOn != (RwBool)(RwInt32)(u_native)param)
         {
-            RenderState.depthWriteOn = (RwBool)(RwInt32)param;
+            RenderState.depthWriteOn = (RwBool)(RwInt32)(u_native)param;
             EMU_QUEUE1(rqEnableDepthWrite, unsigned int, RenderState.depthWriteOn);
 
             _rwOpenGLIm2DSetVertexFuncs(RenderState.depthTestOn, RenderState.depthWriteOn, RenderState.alphaBlendingOn);
@@ -572,9 +572,9 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
         break;
 
     case rwRENDERSTATEZTESTENABLE:
-        if (RenderState.depthTestOn != (RwBool)(RwInt32)param)
+        if (RenderState.depthTestOn != (RwBool)(RwInt32)(u_native)param)
         {
-            RenderState.depthTestOn = (RwBool)(RwInt32)param;
+            RenderState.depthTestOn = (RwBool)(RwInt32)(u_native)param;
 
             if (RenderState.depthTestOn)
             {
@@ -591,7 +591,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
 
     case rwRENDERSTATETEXTUREFILTER:
     {
-        RwTextureFilterMode filter = (RwTextureFilterMode)(RwInt32)param;
+        RwTextureFilterMode filter = (RwTextureFilterMode)(RwInt32)(u_native)param;
 
         if (RenderState.texRaster[RenderState.activeTexUnit])
         {
@@ -629,7 +629,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param)
 
     case rwRENDERSTATECULLMODE:
     {
-        const RwCullMode cParam = (RwCullMode)(RwInt32)param;
+        const RwCullMode cParam = (RwCullMode)(RwInt32)(u_native)param;
 
         if (RenderState.cullMode != cParam)
         {

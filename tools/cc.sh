@@ -2,8 +2,10 @@
 # Compile one file for armv7 with the original game's flags (docs/toolchain.md#compile-flags), with the original's
 # compiler: the Windows NDK r15c clang.exe, under wine (docs/toolchain.md#the-windows-host).
 #
-#   tools/cc.sh [--lib] [--c|--c++] <source> <output.o> [extra flags...]
+#   tools/cc.sh [--arch armv7|arm64] [--lib] [--c|--c++] <source> <output.o> [extra flags...]
 #
+# --arch  the target: armv7 (the default, lib/armeabi-v7a) or arm64 (lib/arm64-v8a; docs/toolchain.md#arm64-flags).
+#         GTASA_ARCH=arm64 does the same
 # --lib   third-party library flags (no -ffinite-math-only)
 # --c     compile as C (default: by extension, .c is C, everything else C++)
 # --c++   compile as C++ (libjpeg's .C files were compiled as C++)
@@ -12,9 +14,10 @@
 # same code except where the host's unstable sorts decide it (a few functions; docs/toolchain.md#the-windows-host).
 set -euo pipefail
 
-lib=0 lang=
+lib=0 lang= arch=${GTASA_ARCH:-armv7}
 while [[ $# -gt 0 && $1 == --* ]]; do
   case $1 in
+    --arch) arch=$2; shift ;;
     --lib) lib=1 ;;
     --c) lang=c ;;
     --c++) lang=c++ ;;
@@ -25,15 +28,29 @@ done
 src=$1 out=$2; shift 2
 [[ -z $lang ]] && { [[ $src == *.c ]] && lang=c || lang=c++; }
 
-flags=(
-  -target armv7-none-linux-androideabi
-  -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
-  --sysroot="$ANDROID_NDK_HOME/sysroot"
-  -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
-  -D__ANDROID_API__=24
-  -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
-  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
-)
+case $arch in
+  armv7)
+    flags=(
+      -target armv7-none-linux-androideabi
+      -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64"
+      --sysroot="$ANDROID_NDK_HOME/sysroot"
+      -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/arm-linux-androideabi"
+      -D__ANDROID_API__=24
+      -march=armv7-a -mthumb -mfpu=neon -mfloat-abi=softfp
+      -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno
+    ) ;;
+  arm64)
+    # docs/toolchain.md#arm64-flags: armv7's flags but for the target, plus -ffp-contract=fast (fused fmadd/fmsub)
+    flags=(
+      -target aarch64-none-linux-android
+      -gcc-toolchain "$ANDROID_NDK_HOME/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64"
+      --sysroot="$ANDROID_NDK_HOME/sysroot"
+      -isystem "$ANDROID_NDK_HOME/sysroot/usr/include/aarch64-linux-android"
+      -D__ANDROID_API__=24
+      -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno -ffp-contract=fast
+    ) ;;
+  *) echo "tools/cc.sh: --arch is armv7 or arm64" >&2; exit 2 ;;
+esac
 if [[ $lang == c++ ]]; then
   compiler=ndk-clang++
   # libc++ (docs/toolchain.md), as ndk-build adds it for APP_STL := c++_static: its <math.h> has the float overloads

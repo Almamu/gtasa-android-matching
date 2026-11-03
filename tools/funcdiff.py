@@ -7,11 +7,13 @@ filled in at link time. Everything else must be identical for a function to matc
     funcdiff.py lib/armeabi-v7a/libGTASA.so build/foo.o [build/bar.o ...] [-f name ...] [-v] [-q]
     funcdiff.py lib/armeabi-v7a/libGTASA.so --matching build/wip.txt > build/wip-matching.csv
     funcdiff.py lib/arm64-v8a/libGTASA.so build/arm64/cc/foo.o [-f name ...] [-v]
+    funcdiff.py lib/arm64-v8a/libGTASA.so --counts build/arm64/decompiled.txt > build/arm64/counts.csv
 
 The original's architecture (ARM or AArch64) picks how relocations are masked and how -v disassembles. On ARM a
 relocated word or halfword is masked whole; on AArch64 only the instruction's field the relocation fills in (an
 ADRP's page, an ADD's or LDR's low 12 bits, a BL's or B's target, a GOT slot), so the opcode and registers still
-count (tools/report.py's arm64 report uses this comparison).
+count (tools/report.py's arm64 report uses this comparison). On AArch64 a B or BL that leaves the function with no
+relocation is masked too (see object_functions).
 
 The original's function table is cached in build/.cache, since parsing it takes a while.
 
@@ -179,6 +181,18 @@ def object_functions(elf):
             for k, i in enumerate(range(offset, offset + width)):
                 if start <= i < start + size:
                     mask[i - start] |= (bits >> (8 * k)) & 0xFF
+        if a64:
+            # The assembler resolves a call or tail call to a local function of the same section itself (no
+            # relocation), so its offset depends on the size of the functions between them, which an earlier
+            # mismatch in the object changes: a B/BL whose target is outside the function is masked like a relocated
+            # one. Its target isn't checked, so a call to the wrong local function would still match
+            for i in range(0, size - 3, 4):
+                word = int.from_bytes(data[start + i:start + i + 4], "little")
+                if word & 0x7C000000 == 0x14000000 and not mask[i]:
+                    imm = word & _IMM26
+                    if not 0 <= i + 4 * (imm - (1 << 26) if imm & (1 << 25) else imm) < size:
+                        for k in range(4):
+                            mask[i + k] |= (_IMM26 >> (8 * k)) & 0xFF
         funcs[sym.name] = (data[start:start + size], mask)
     return funcs
 
@@ -273,6 +287,34 @@ def matching(theirs, lines):
     return 0
 
 
+def counts(theirs, lines):
+    """For a list of objects (one path per line; a tab and anything after it ignored), print a CSV row per object:
+    its sized functions, how many match, how many have no function of that name in the original (a parameter type
+    that mangles differently, `j` against `y` for a u_native), and the same in bytes; the total goes to stderr."""
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["object", "functions", "matching", "not_in_original", "bytes", "matching_bytes"])
+    tot = [0] * 5
+    for line in lines:
+        path = line.partition("\t")[0]
+        if not os.path.getsize(path):
+            continue
+        with open(path, "rb") as f:
+            ours = object_functions(ELFFile(f))
+        row = [len(ours), 0, 0, 0, 0]
+        for n, (code, mask) in ours.items():
+            row[3] += len(code)
+            if not theirs.get(n):
+                row[2] += 1
+            elif compare_function(code, mask, theirs[n]) is None:
+                row[1] += 1
+                row[4] += len(code)
+        out.writerow([path] + row)
+        tot = [a + b for a, b in zip(tot, row)]
+    print(f"{tot[1]}/{tot[0]} functions match ({tot[4]}/{tot[3]} bytes); {tot[2]} not in the original",
+          file=sys.stderr)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("original", help="original linked binary (libGTASA.so)")
@@ -280,6 +322,8 @@ def main():
     parser.add_argument("--list", help="a file naming one object per line: report per object (used by make)")
     parser.add_argument("--matching", help="a file of compiled wip/ drafts (build/wip.txt): print their matching "
                         "functions as CSV (used by make report)")
+    parser.add_argument("--counts", help="a file naming one object per line: print each object's function and "
+                        "matching counts as CSV, and the total")
     parser.add_argument("-f", "--function", action="append", help="only compare these functions (mangled names)")
     parser.add_argument("-v", "--verbose", action="store_true", help="show a disassembly diff for mismatches")
     parser.add_argument("-q", "--quiet", action="store_true", help="only print mismatches and the summary")
@@ -289,6 +333,8 @@ def main():
     with open(args.original, "rb") as f:
         ARM64 = is_aarch64(ELFFile(f))
     theirs = load_original(args.original)
+    if args.counts:
+        return counts(theirs, [x for x in open(args.counts).read().splitlines() if x])
     if args.matching:
         return matching(theirs, [x for x in open(args.matching).read().splitlines() if x])
     if args.list:

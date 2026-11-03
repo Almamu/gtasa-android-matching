@@ -27,6 +27,7 @@
 #include "../FrontEnd/MobileSettings.h"
 #include "../Objects/CutsceneObject.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../../RWMBR/SDK/src/pipe/p2/baim3d.h"
 #include "../../RWMBR/SDK/src/plcore/baimmedi.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"

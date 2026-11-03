@@ -25,6 +25,7 @@
 #include "../Task/TaskPolice.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 
 const float CCarAI::ms_fAchievePointRadius = 3.0f;

@@ -226,6 +226,11 @@ them, with the generated ones ([headers.md](headers.md)) as the reference. What'
 be an empty inline constructor, or `CColLine`'s constructor calls it. `tools/funcdiff.py` checks a unit's code
 when the file doesn't match.
 
+`make compile ARCH=arm64` compiles the same units (`src/` and `thirdparty/`, from `config/units.csv`) for the arm64
+build into `build/arm64/cc` (`tools/configure.py --arch arm64` writes `build/arm64/units.mk` and
+`build/arm64/decompiled.txt`), and `make diff ARCH=arm64` compares their functions with `lib/arm64-v8a`. There are no
+arm64 pieces, graft or link yet (#1680); flags in [toolchain.md](toolchain.md#arm64-flags).
+
 ## Next
 
 - **Replacing a piece with compiled code**: the compiled object must produce the same bytes and the same symbols in

@@ -2823,7 +2823,7 @@ void CopyToRadarTraceSerialize(sRadarTraceSerialize *pRadarTrace, sRadarTrace &r
     pRadarTrace->ReferenceIndex = radarTrace.ReferenceIndex;
     pRadarTrace->fBlipMarkerScale = radarTrace.fBlipMarkerScale;
     pRadarTrace->nBlipScale = radarTrace.nBlipScale;
-    pRadarTrace->pEntryExit = (fakePtr)radarTrace.pEntryExit;
+    pRadarTrace->pEntryExit = (fakePtr)(u_native)radarTrace.pEntryExit;
     pRadarTrace->nBlipSprite = radarTrace.nBlipSprite;
     pRadarTrace->bBright = radarTrace.bBright;
     pRadarTrace->bTrackingBlip = radarTrace.bTrackingBlip;
@@ -2905,7 +2905,7 @@ bool CRadar::Load()
         CGenericGameStorage::LoadDataFromWorkBuffer(&ms_RadarTrace[loop], sizeof(sRadarTrace));
         if (ms_RadarTrace[loop].pEntryExit)
             ms_RadarTrace[loop].pEntryExit =
-                CEntryExitManager::GetEntryExitPool().GetSlot((int32)ms_RadarTrace[loop].pEntryExit - 1);
+                CEntryExitManager::GetEntryExitPool().GetSlot((int32)(u_native)ms_RadarTrace[loop].pEntryExit - 1);
     }
     return true;
 }

@@ -6,6 +6,7 @@
 #include "train.h"
 #include "handlingMgr.h"
 #include "Heli.h"
+#include "Planes.h"
 #include "../Collision/ColPoint.h"
 #include "../Collision/ColTriangle.h"
 #include "../Core/Debug.h"

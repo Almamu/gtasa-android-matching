@@ -244,7 +244,7 @@ void CCarGenerator::DoInternalProcessing()
         NewZ = TestColPoint.GetPosition().z;
 
         {
-            uint32 nIndex = ((uint32)this - (uint32)CTheCarGenerators::CarGeneratorArray) / sizeof(CCarGenerator);
+            uint32 nIndex = ((u_native)this - (u_native)CTheCarGenerators::CarGeneratorArray) / sizeof(CCarGenerator);
             char str[9];
             CTheCarGenerators::m_SpecialPlateHandler.Find(nIndex, str);
             if (str[0])

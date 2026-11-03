@@ -48,6 +48,7 @@
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskSeekEntity.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 #include <string.h>
 

@@ -46,6 +46,7 @@
 #include "../Text/text.h"
 #include "../Vehicles/Automobile.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 
 Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand)

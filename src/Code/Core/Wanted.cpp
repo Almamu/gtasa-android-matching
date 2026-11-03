@@ -15,6 +15,7 @@
 #include "../Peds/copped.h"
 #include "../Renderer/weather.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 
 eWantedLevel CWanted::MaximumWantedLevel = WANTED_LEVEL6;

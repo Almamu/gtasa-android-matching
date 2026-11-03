@@ -3072,7 +3072,7 @@ RwObject *SetVehicleAtomicVisibilityCB(RwObject *pObject, void *data)
 {
     if (CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & 3)
     {
-        if ((CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & 3) == (int32)data)
+        if ((CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) & 3) == (u_native)data)
             RpAtomicSetFlags(pObject, rpATOMICRENDER);
         else
             RpAtomicSetFlags(pObject, 0);
@@ -3617,7 +3617,7 @@ void CVehicle::DoBoatSplashes(float fForceMag)
 
 RpMaterial *SetCompAlphaCB(RpMaterial *pMaterial, void *data)
 {
-    pMaterial->color.alpha = (RwUInt8)(int32)data;
+    pMaterial->color.alpha = (RwUInt8)(u_native)data;
     return pMaterial;
 }
 
@@ -4750,7 +4750,7 @@ RpAtomic *RemoveUpgradeCB(RpAtomic *pAtomic, void *data)
     {
         CAtomicModelInfo *pUpgradeInfo = (CAtomicModelInfo *)CVisibilityPlugins::GetModelInfo(pAtomic);
         int32 upgrade = pUpgradeInfo->GetUpgradeId();
-        if (!pUpgradeInfo->GetIsReplacementUpgrade() && upgrade == (int32)data)
+        if (!pUpgradeInfo->GetIsReplacementUpgrade() && upgrade == (u_native)data)
         {
             CBaseModelInfo *pModel = CVisibilityPlugins::GetModelInfo(pAtomic);
             RwFrame *pFrame = RpAtomicGetFrame(pAtomic);

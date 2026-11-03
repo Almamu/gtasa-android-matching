@@ -11,6 +11,7 @@ class CDummy;
 class CEntryInfoNode;
 class CEvent;
 class CHeli;
+class CPlane;
 class CNodeRoute;
 class CObject;
 class CPatrolRoute;
@@ -35,7 +36,14 @@ typedef class CPool<CEntryInfoNode, CEntryInfoNode> CEntryInfoNodePool;
 
 typedef class CPool<CPed, CCopPed> CPedPool;
 
+// Each pool's second argument is its largest class, which the arm64 build's 8-byte pointers change. The original has
+// these typedefs on the same lines in both builds (57, 91 and 92), so it chose them elsewhere, by a macro or an
+// earlier conditional; which one, and the macro it tested, is unconfirmed (here __aarch64__)
+#if !defined(__aarch64__)
 typedef class CPool<CVehicle, CHeli> CVehiclePool;
+#else
+typedef class CPool<CVehicle, CPlane> CVehiclePool;
+#endif
 
 typedef class CPool<CBuilding, CBuilding> CBuildingPool;
 
@@ -45,9 +53,15 @@ typedef class CPool<CDummy, CDummy> CDummyPool;
 
 typedef class CPool<CColModel, CColModel> CColModelPool;
 
+#if !defined(__aarch64__)
 typedef class CPool<CTask, char[128]> CTaskPool;
 
 typedef class CPool<CEvent, char[68]> CEventPool;
+#else
+typedef class CPool<CTask, char[168]> CTaskPool;
+
+typedef class CPool<CEvent, char[88]> CEventPool;
+#endif
 
 typedef class CPool<CPointRoute, CPointRoute> CPointRoutePool;
 

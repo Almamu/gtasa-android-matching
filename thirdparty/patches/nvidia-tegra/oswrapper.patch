@@ -12,6 +12,9 @@ docs/third-party.md); kept as the record of what differs from upstream:
   the function's local r 3 lines closer to the function's start than the pack's source does.
 - nv_shader.cpp: the mirror's own changes undone (it's a student project's copy): nv_load_program logs the vertex
   shader too and binds no attribute names, and there's no nv_load_program_from_strings (the original has neither).
+- nv_hhdds.cpp: NVHHDDSAllocData's mip pointers add the sizes through a pointer-sized integer (NvOffset, long), not
+  NvS32, which doesn't hold an address on arm64: the arm64 build adds them in 64 bits (saddw), the armv7 code is
+  the same either way.
 
 --- a/nv_hhdds/nv_hhdds.cpp
 +++ b/nv_hhdds/nv_hhdds.cpp
@@ -24,6 +27,15 @@ docs/third-party.md); kept as the record of what differs from upstream:
      if (fp == NV_NULL) 
      {
          NVLogWarn(__FUNCTION__, "Could not open file: %s", filename);
+@@ -851,7 +851,7 @@
+ 
+         for (i = 1; i < planes; i++) // account for base plus each mip
+         {
+-            image->data[i] = (void*)(((NvS32)(image->data[i - 1]))
++            image->data[i] = (void*)(((NvOffset)(image->data[i - 1]))
+                 + image->size[i - 1]);
+         }
+ 
 --- a/nv_hhdds/nv_hhdds.h
 +++ b/nv_hhdds/nv_hhdds.h
 @@ -24,9 +24,6 @@

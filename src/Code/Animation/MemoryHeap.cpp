@@ -534,7 +534,7 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align)
         memcpy(GetMemPtrFromHeapBlock(&pNewBlock->hb), pMem, unalignedSize);
 
         pNewMem = (uint8 *)GetMemPtrFromHeapBlock(&pNewBlock->hb) + pBlock->blockSize - alignedSize;
-        pNewMem = (uint8 *)((int32)pNewMem & -align);
+        pNewMem = (uint8 *)((u_native)pNewMem & -align);
         memcpy(pNewMem, *ppMemAlign, alignedSize);
 
         *ppMemAlign = pNewMem;

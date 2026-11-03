@@ -74,6 +74,7 @@
 #include "../Peds/copped.h"
 #include "../Objects/CutsceneObject.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "player.h"
 #include "../Audio/AudioEngine.h"
 #include "../Control/script.h"
