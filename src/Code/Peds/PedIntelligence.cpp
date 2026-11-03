@@ -2076,12 +2076,11 @@ void CMentalState::Process(const CPed &ped)
     m_iLastAngerAtPlayer = m_iAngerAtPlayer;
 }
 
-// NONMATCHING: only the player's fHitSpeed if/else chain differs (ratio 0.966 in idiff): clang sinks the three
-// DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block, the original keeps three separate
-// blocks (and folds the -1.0f * GetRight() negation into vsub). Compiled with -mllvm -simplifycfg-sink-common=false
-// the function matches byte for byte, so that sink is the only difference. Comparing in each branch instead (three
-// KillPedWithCar calls, tail-merged) gets 0.996 but contradicts the line table (one compare at 3360, the clamp
-// at 3306 sunk to a single call).
+// ScanForCollisionEvents matches only with the FAKEMATCH in the player's fHitSpeed chain (cleanup #1126): without
+// it clang sinks the three DotProducts' common z term (load, fmul, fadd) into the 0.1f compare block (ratio 0.966);
+// with -mllvm -simplifycfg-sink-common=false the function matches byte for byte. A compare and KillPedWithCar call
+// in each arm (tail-merged) gets 0.997, but the 3306 clamp then stays before the chain (the original's sits at the
+// one call) and the line table has one compare (3360).
 const float CCollisionEventScanner::ms_fMinVelToDamagePedSqr = 0.05f * 0.05f;
 const float CCollisionEventScanner::ms_fTrailerMinVelToDamagePedSqr = 0.05f * 0.05f;
 
@@ -2144,12 +2143,14 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped, CEventGroup *pEve
                         else
                         {
                             fHitSpeed = DotProduct(pVehicle->GetMatrix().GetRight(), pVehicle->m_vecMoveSpeed);
-                            // FAKEMATCH (cleanup #1126): stops the first SimplifyCFG after inlining from sinking
-                            // the three DotProducts' z term into the join (the function matches with
-                            // -simplifycfg-sink-common=false); the following InstCombine makes the -1 arm end in an
-                            // fsub, so nothing sinks later. The DWARF puts this DotProduct at line 3353, eight lines
-                            // after the second, with no code between: what stopped the sink is unknown.
-                            __builtin_assume(fHitSpeed < FLT_MAX);
+                            // FAKEMATCH (cleanup #1126): an llvm.assume as this arm's last instruction stops the
+                            // first SimplifyCFG after inlining from sinking the z term (the following InstCombine
+                            // makes the -1 arm end in an fsub, so nothing sinks later). It must not use fHitSpeed:
+                            // the arm64 build (lib/arm64-v8a) then SLP-vectorizes this arm, the original doesn't.
+                            // With this assume, or a lifetime.end put here in the IR, both builds match, so the
+                            // original's blocker didn't use the sum either. What it was (line 3353 is eight lines
+                            // after the second DotProduct, with no code between) is unknown.
+                            __builtin_assume(theta2 <= 0.0f);
                         }
 
                         if (fHitSpeed > 0.1f)
