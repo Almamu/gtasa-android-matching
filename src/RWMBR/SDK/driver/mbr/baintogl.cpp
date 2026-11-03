@@ -713,9 +713,25 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
         }
         break;
 
+    // Two identical cases, not one with three labels (the original's lines leave about 50 for them between the
+    // texture case's 1052 and the z-buffer case's 1106). Their copies of the format = 8888 block are only tail-merged
+    // inside block placement, which then redoes the layout and leaves the z-buffer test's branch as bne to the error
+    // (one case gives beq to the 16 block). Which labels go in which copy is unconfirmed: every split matches
+    case rwRASTERTYPECAMERATEXTURE:
+        if (format == rwRASTERFORMATDEFAULT)
+        {
+            format = rwRASTERFORMAT8888;
+        }
+        else if (format != rwRASTERFORMAT8888)
+        {
+            RWERROR((E_RW_INVRASTERFORMAT));
+            return FALSE;
+        }
+        raster->depth = 32;
+        break;
+
     case rwRASTERTYPENORMAL:
     case rwRASTERTYPECAMERA:
-    case rwRASTERTYPECAMERATEXTURE:
         if (format == rwRASTERFORMATDEFAULT)
         {
             format = rwRASTERFORMAT8888;
@@ -752,8 +768,7 @@ RwBool _rwOpenGLGetRasterFormat(void *inOut, void *ras, RwInt32 flags)
         }
         else
         {
-            // Nested one level deeper, as the 1048/1052 tests above: the original's columns put both a level below the
-            // if they follow (1123's && at column 52 is this spelling's, at that depth)
+            // 1123's && at column 52 fits this spelling here (the original's case bodies sit 4 columns further right)
             if (!((format == rwRASTERFORMAT16) && (zdepth == 16)))
             {
                 RWERROR((E_RW_INVRASTERFORMAT));
