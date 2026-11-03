@@ -283,14 +283,14 @@ void CQuadBike::PreRender()
     CVector wheelPosn, posn;
 
     pModelInfo->GetWheelPosn(1, wheelPosn, false);
-    SetTransmissionRotation(m_aCarNodes[16], m_aWheelSuspensionHeights[1], m_aWheelSuspensionHeights[3], wheelPosn,
-                            false);
+    SetTransmissionRotation(m_aCarNodes[QUAD_REAR_AXLE], m_aWheelSuspensionHeights[1], m_aWheelSuspensionHeights[3],
+                            wheelPosn, false);
 
     pModelInfo->GetWheelPosn(0, wheelPosn, false);
 
-    if (m_aCarNodes[15])
+    if (m_aCarNodes[QUAD_SUSPENSION_LF])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[15]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[QUAD_SUSPENSION_LF]), false);
         posn = matrix.GetTranslate();
 
         fDiffWheelZ = m_aWheelSuspensionHeights[0] - wheelPosn.z;
@@ -302,9 +302,9 @@ void CQuadBike::PreRender()
         matrix.UpdateRW();
     }
 
-    if (m_aCarNodes[14])
+    if (m_aCarNodes[QUAD_SUSPENSION_RF])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[14]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[QUAD_SUSPENSION_RF]), false);
         posn = matrix.GetTranslate();
 
         fDiffWheelZ = m_aWheelSuspensionHeights[2] - wheelPosn.z;
@@ -316,9 +316,9 @@ void CQuadBike::PreRender()
         matrix.UpdateRW();
     }
 
-    if (m_aCarNodes[17])
+    if (m_aCarNodes[QUAD_HANDLEBARS])
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[17]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[QUAD_HANDLEBARS]), false);
         posn = matrix.GetTranslate();
 
         matrix.SetRotateZ(QUAD_HBSTEER_ANIM_MULT * RideAnimData.m_fAnimLeanLeft);
@@ -348,12 +348,12 @@ void CQuadBike::Fix()
 
 void CQuadBike::SetupDamageAfterLoad()
 {
-    if (m_aCarNodes[12])
+    if (m_aCarNodes[QUAD_BODY_F])
     {
         SetBumperDamage(FRONT_BUMPER, false);
     }
 
-    if (m_aCarNodes[13])
+    if (m_aCarNodes[QUAD_BODY_R])
     {
         SetDoorDamage(BONNET, false);
     }
