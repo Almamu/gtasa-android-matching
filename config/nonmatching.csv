@@ -1,2 +1,1 @@
 object,function,note
-ARM-Android-NVIDIA/OSWFinalRelease/TaskAttack.o,_ZN16CTaskSimpleFight10ProcessPedEP4CPed,"Same size and every instruction aligned; register allocation: m_nComboSet and m_nLastCommand, loaded together after the haptics call, get r3/r0 where the original has r0/r1, and the rotation carries through the block and attack paths (the greedy allocator queues m_nComboSet's range after the block path's m_pAnim, flags and m_nNextCommand ranges)"

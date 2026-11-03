@@ -1538,8 +1538,9 @@ method.
 When a function is the original's size (or nearly) and stays stuck after the §4 rows that fit, typically on register
 allocation, a reload, a copy or a tail merge, stop guessing source and work top-down: first find **any IR** that
 gives the original's bytes, then the source that gives that IR. This matched `CRope::Update` (#1203) after five
-source-guessing passes and `FxEmitterBP_c::RenderHeatHaze` (#1206) after four; their journal entries
-(`docs/journal/2026-11-03-2112-ropes-ir-match.md`, `2026-11-03-2202-heathaze-ir-match.md`) show the method at work.
+source-guessing passes, `FxEmitterBP_c::RenderHeatHaze` (#1206) after four and `CTaskSimpleFight::ProcessPed`
+(#1261); their journal entries (`docs/journal/2026-11-03-2112-ropes-ir-match.md`, `2026-11-03-2202-heathaze-ir-match.md`,
+`2026-11-03-2227-taskattack-fight-processped-match.md`) show the method at work.
 
 1. **Round trip.** Reproduce our object from IR, byte for byte, before changing anything:
 
@@ -1556,7 +1557,9 @@ source-guessing passes and `FxEmitterBP_c::RenderHeatHaze` (#1206) after four; t
 2. **A fast loop.** `tools/irfunc.py opt.ll MANGLED one.ll` keeps only that function's definition (the others become
    declarations); `one.ll` compiles in tens of milliseconds, so a script can try thousands of edits, several at a
    time. Check once that `one.o`'s function equals `rt.o`'s: it doesn't when the function tail-calls another
-   function of the same file.
+   function of the same file, or when it's the only user left of a global constant the file's other functions share
+   (the ARM backend then promotes the constant into the function's literal pool: keep a sharing function defined,
+   as `CTaskSimpleFight::ProcessPed` needed `FightHitPed` for `AE_DOUBLE_HIT_DELAYS_MS`).
 3. **Find the IR change.** Edit the optimised IR to find what code generation needs, and the frontend IR (full
    pipeline) to find what the optimiser must have been given. In the order they have paid off:
    - **The order of a block's phis** (all permutations of each block's). `CRope::Update`: reversing the vehicle
@@ -1568,6 +1571,14 @@ source-guessing passes and `FxEmitterBP_c::RenderHeatHaze` (#1206) after four; t
      copy's stores. `RenderHeatHaze`: the first inlined `RenderBegin`'s `lifetime.start` after its stores gave the whole
      function, tie included.
    - Use-list order (the `uselistorder` lines), block order, and which of two equal values is used.
+   - **If no edit of this kind gets there, suspect the logic.** When sweeps of weights, instruction and block moves
+     all fail, the allocation isn't on a tie: a value's live range is really different, so the source most likely
+     uses another value somewhere, one the code can't tell apart. `CTaskSimpleFight::ProcessPed`'s moving-attack test
+     compared `m_nNextCommand` with `MCOMMAND_ATTACK_2` where the original compares `m_nComboSet` with
+     `MCOMBO_CHAINSAW` (both 12): every instruction aligned, but the original's compare reads the register still
+     holding `m_nComboSet` from an earlier load, which keeps that value live and changes the whole rotation
+     (`docs/symptoms/compare-on-the-wrong-member-shortens-a-live-range.md`). For each compare or use, check which
+     load its register comes from in the original.
 4. **Map it back to source.** Find which pass builds the shape you need (`-mllvm -print-after-all -mllvm
    -filter-print-funcs=MANGLED`, `-mllvm -debug-only=...` with `tools/cc-debug.sh`), then what source makes that pass
    do it, and check it against the line table and the DWARF (§4.11; anything they contradict is a FAKEMATCH, §6).
@@ -1578,7 +1589,10 @@ source-guessing passes and `FxEmitterBP_c::RenderHeatHaze` (#1206) after four; t
    `docs/symptoms/inlined-callee-local-declared-late-sets-caller-allocation.md`).
 5. **Use arm64 as a second oracle.** `GTASA_CLANG=linux tools/cc.sh --arch arm64` and a comparison with
    `lib/arm64-v8a` (`llvm-objdump -d -l`): a difference in the IR usually shows on both builds, one in armv7's
-   register allocation only on armv7. A candidate IR (and then source) has to give both originals.
+   register allocation only on armv7. A candidate IR (and then source) has to give both originals. arm64's
+   allocation can also show plainly what armv7's rotation hides (`ProcessPed`'s compare on the earlier load's `w8`).
+   Where the arm64 original calls something else (its `CHaptics` calls are empty, only `FindPlayerPed(-1)` is left),
+   stub that call out in a scratch copy of the header to compare the rest.
 
 ## 6. Workarounds and exceptions
 
