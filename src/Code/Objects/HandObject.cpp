@@ -40,7 +40,7 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft)
 
     m_nFlags.bStreamingDontDelete = true;
     m_nFlags.bLightObject = true;
-    SetStatus(2);
+    SetStatus(STATUS_SIMPLE);
     SetUsesCollision(false);
     ObjectCreatedBy = HAND_OBJECT;
     SetIsStatic(false);
