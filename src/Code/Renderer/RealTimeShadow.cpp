@@ -222,9 +222,9 @@ RwCamera *CShadowCamera::Update(RpClump *pClump, bool isVehicle, CPed *playerPed
 
             if (gunClump)
             {
-                int32 boneTag = 24;
+                int32 boneTag = BONETAG_R_HAND;
                 if (playerPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE)
-                    boneTag = 3;
+                    boneTag = BONETAG_SPINE1;
 
                 RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump((RpClump *)playerPed->m_pRwObject);
                 RwMatrix *pNodeMatrix =
