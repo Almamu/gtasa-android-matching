@@ -58,7 +58,12 @@
 // (also against the line table: 825/826 and 871/872 are separate lines), -jump-threading-threshold=0..4,
 // -memdep-block-scan-limit=4..40, `!prof` weights, the objects if in a bare block or the ped if's else; after the
 // switch (with the DWARF's order), `!m_pWinchCarriedObject && bPickUpCars` (5456) and 16 more dead statements on
-// aSpeeds, aCoors, m_pWinchHookObject and pConnectedTo (none past 5476/0.877; arm64 none past 0.991).
+// aSpeeds, aCoors, m_pWinchHookObject and pConnectedTo (none past 5476/0.877; arm64 none past 0.991). Code-less
+// lines inside the switch (the original's is ~5 lines longer) change nothing: explicit `= false` stores, `default:`
+// in any position or with stores, case 5 merged with it, braced cases, case 3's (or 4's, 6's) store order, flags
+// copied from bPickUpRCTiger or `= (RopeType == 3)` all give the identical arm64 object. The aSpeeds dead statement
+// in case 1's body (any other cases with it, none after the switch) keeps the pickup tails apart on arm64 (5588
+// bytes, 8 fdiv, but 0.984 and no reloads; armv7 5484, 0.778/0.924); in every case but 5, arm64 0.994 at 5620.
 // Shapes the DWARF fixed: the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) || ...`
 // one flag per model (lines 917-920); `pVehicle->WinchType == 0` (834:24); the hook-follows-the-carried-object block
 // (725-729) sits inside `if (pWeightPhys)`; line 981 negates (`GetUp() = -Temp`, Temp a copy of GetRight()); case 3
