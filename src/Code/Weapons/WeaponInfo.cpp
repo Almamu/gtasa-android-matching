@@ -54,7 +54,7 @@ int32 CWeaponInfo::GetSkillStatIndex(eWeaponType WeaponType)
     if (WeaponType < WEAPONTYPE_PISTOL || WeaponType > WEAPONTYPE_TEC9)
         return -1;
 
-    // 69 and 75: the pistol and micro uzi skill stats (defines, not in the DWARF)
+    // 69 and 75: the pistol and micro uzi skill stats (defines, not in the DWARF); the TEC9 shares the micro uzi's
     if (WeaponType > WEAPONTYPE_M4)
         return 75;
 

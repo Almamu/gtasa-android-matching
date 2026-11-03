@@ -65,6 +65,8 @@ bool8 CWeaponEffects::IsLockedOn(Int32 Index)
     return gCrossHair[Index].m_bLockedOn;
 }
 
+// Show player Index's crosshair on vecTargetPos. clearTargetTimer is -1 while a target is marked, the time to hide it
+// after ClearCrossHair (a 400 ms fade-out), and 0 once hidden
 void CWeaponEffects::MarkTarget(Int32 Index, CVector vecTargetPos, uint8 red, uint8 green, uint8 blue, uint8 alpha,
                                 float fScale, uint8 type)
 {
@@ -129,6 +131,8 @@ void CWeaponEffects::Render()
             gCrossHair[C].m_bRender = false;
         if (gCrossHair[C].m_bRender)
         {
+            // type 1: the flight lock-on. A spinning marker closes in on the target box and m_bLockedOn is set once
+            // it reaches the centre
             if (gCrossHair[C].m_type == 1)
             {
                 CVector targetPos3d = gCrossHair[C].m_vecTargetPos;
@@ -197,6 +201,8 @@ void CWeaponEffects::Render()
                 RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
                 CSprite::CalcScreenCoors(gCrossHair[C].m_vecTargetPos, &ScreenCoords, &ScaleX, &ScaleY,
                                          !CGameLogic::IsCoopGameGoingOn(), !CGameLogic::IsCoopGameGoingOn());
+                // the three-triangle crosshair; with the target off screen in a co-op game, an arrow at the screen's
+                // edge points from the player towards it instead
                 if (ScreenCoords.x > RsGlobal.screenWidth || ScreenCoords.x < 0.0f ||
                     ScreenCoords.y > RsGlobal.screenHeight || ScreenCoords.y < 0.0f)
                 {
@@ -290,6 +296,7 @@ void CWeaponEffects::Render()
                                                              gCrossHair[C].m_red, gCrossHair[C].m_green,
                                                              gCrossHair[C].m_blue, 255, 1.0f, gCrossHair[C].m_alpha);
                     }
+                    // fading out (a clear time is set): spin faster, fly apart and shrink; otherwise turn slowly
                     if (gCrossHair[C].clearTargetTimer != 0 && gCrossHair[C].clearTargetTimer != (uint32)-1)
                     {
                         gCrossHair[C].m_fRotate += 0.75f;
@@ -330,10 +337,13 @@ void CWeaponEffects::Render()
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCrossHairTex));
+        // the crosshair of the player shooting from the passenger seat, and a lock-on box that shrinks and brightens
+        // on the nearest target
         CPed *p2ndPed = CWorld::Players[1].pPed;
         if (CWorld::Players[0].pPed->m_pMyVehicle &&
             CWorld::Players[0].pPed->m_pMyVehicle->pDriver != CWorld::Players[0].pPed)
             p2ndPed = CWorld::Players[0].pPed;
+        // original bug: p2ndPed is dereferenced here before the NULL check below
         if (p2ndPed->GetWeapon()->GetWeaponAmmoTotal())
         {
             CSprite::RenderOneXLUSprite_Rotate_Aspect(
