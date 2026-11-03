@@ -24,6 +24,8 @@ OSArray<MappingPair> CHID::m_MappingPairs;
 int CHID::currentInstanceIndex;
 bool CHID::bAllowKeyboardInstance = true;
 
+// The mappings' names, in HIDMapping's order: GetMappingByName returns a name's index as the mapping. A few of the
+// later names keep the HID_ prefix, as the original spells them
 CHID::CHID()
 {
     m_nDeadFrames = 0;
@@ -178,6 +180,7 @@ bool CHID::Use360ClassicVitalStatsHack()
     return false;
 }
 
+// m_nDeadFrames counts down the frames for which every press and release query answers false
 void CHID::Update()
 {
     m_nDeadFrames--;
@@ -291,6 +294,12 @@ void CHID::RemoveQueuedText()
         GetInstance()->InternalRemoveQueuedText();
 }
 
+// Switch the input device to whatever was used last (m_GamepadType -1 means no gamepad):
+//   a touch on any pointer but the first drops the current instance (back to touch);
+//   a mouse click or any key but Escape, F1 and Backspace makes it the PC keyboard;
+//   F11/F12 toggles the keyboard by hand and turns the touch/keyboard switching above off for good;
+//   a connected gamepad gets its own instance on its first button or a stick past 0.75 (or when its type changes),
+//   and loses it when disconnected
 void CHID::CheckForInputChange()
 {
     if (GetInputType() != HID_INPUT_TYPE_TOUCH && bAllowKeyboardInstance)
