@@ -128,11 +128,16 @@ void CWidgetPlayerInfo::Draw()
             !CDarkel::FrenzyOnGoing() && !pPlayer->m_pAttachToEntity &&
             !pPlayer->GetPedIntelligence()->GetTaskJetPack() && !pPlayer->GetWeaponLockOnTarget() &&
             !pPlayer->GetPlayerData()->m_bFreeAiming && !pPlayer->GetPlayerData()->m_bDontAllowWeaponChange &&
-            !pPlayer->GetPlayerData()->m_bInVehicleDontAllowWeaponChange && TheCamera.PlayerWeaponMode.Mode != 7 &&
-            TheCamera.PlayerWeaponMode.Mode != 8 && TheCamera.PlayerWeaponMode.Mode != 34 &&
-            TheCamera.PlayerWeaponMode.Mode != 39 && TheCamera.PlayerWeaponMode.Mode != 40 &&
-            TheCamera.PlayerWeaponMode.Mode != 42 && TheCamera.PlayerWeaponMode.Mode != 46 &&
-            TheCamera.PlayerWeaponMode.Mode != 51 && TheCamera.PlayerWeaponMode.Mode != 52)
+            !pPlayer->GetPlayerData()->m_bInVehicleDontAllowWeaponChange &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_SNIPER &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_SNIPER_RUNABOUT &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_RUNABOUT &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON_RUNABOUT &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_CAMERA &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_HS &&
+            TheCamera.PlayerWeaponMode.Mode != CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS)
             bRed = false;
     }
 
