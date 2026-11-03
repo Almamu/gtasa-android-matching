@@ -25,10 +25,11 @@ uint32 g_rwFlags;
 int g_numTris;
 int g_numVertices;
 
+// currRaster is declared after the stores (DWARF: line 123, the stores on 109-119): its lifetime.start then follows
+// them, which changes how RenderHeatHaze's first inlined copy is scheduled and, through a register allocation tie, the
+// allocation of its whole loop. RenderBegin itself is the same either way
 void RenderBegin(RwRaster *pRaster, RwMatrix *pMatrix, UInt32 rwFlags)
 {
-    void *currRaster;
-
     g_pRaster = pRaster;
     g_pMatrix = pMatrix;
     g_rwFlags = rwFlags;
@@ -38,6 +39,7 @@ void RenderBegin(RwRaster *pRaster, RwMatrix *pMatrix, UInt32 rwFlags)
 
     g_pVertex3d = TempVertexBuffer.m_3d;
 
+    void *currRaster;
     RwRenderStateGet(rwRENDERSTATETEXTURERASTER, &currRaster);
 
     if (currRaster != pRaster)
@@ -624,10 +626,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
     RenderEnd();
 }
 
-// NONMATCHING (config/nonmatching.csv, #1206): same size; the register allocation of the raster values (pRaster, the
-// i8* copy of pNewRaster, the hoisted zero) differs. The arm64 build's code is identical to ours (the raster test's
-// operand order comes from it), so what's left shows on armv7 only. The line table's columns agree with this text (the
-// `(float)` on m_zRot comes from them). The note there lists what was tried
+// The raster test's operand order comes from the arm64 build (`cmp x21, x24`, the loaded raster second); the `(float)`
+// on m_zRot from the line table's columns
 void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float brightness)
 {
     if (m_particleList.GetNumItems() == 0)
