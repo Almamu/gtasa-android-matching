@@ -46,6 +46,7 @@ void emu_SetWater(GLboolean enabled)
         curShaderStateFlags &= ~0x80000;
 }
 
+// The water shader's constants: the animation time, and two fixed factors (1/90 and 0.65)
 void emu_SetWaterTime(float val)
 {
     waterVars.x = val;
@@ -66,6 +67,8 @@ void emu_SetSecondVertexColor(GLboolean enabled, GLfloat interpAmt)
         curShaderStateFlags &= ~0x100000;
 }
 
+// values is a column-major 4x4 GL matrix. Only its 2D affine part goes into the current texture matrix: the x and y
+// rows of the first two columns and of the translation (values[12], values[13]); the rest stays the identity
 void emu_SetTextureMatrixEnabled(float *values, GLboolean with)
 {
     if (with)

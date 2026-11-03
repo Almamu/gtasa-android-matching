@@ -30,6 +30,7 @@ void emu_DebugAlphaTestEnabled(GLboolean enable)
     EmuShader::RecompileShaders();
 }
 
+// Also turns draw calls back on, as if emu_DebugDrawCallsEnabled(true)
 void emu_DebugDrawWhenBlendEnabled(GLboolean enable)
 {
     debug_BlendDrawing = enable;
