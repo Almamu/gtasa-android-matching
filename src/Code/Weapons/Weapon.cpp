@@ -1411,12 +1411,6 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
     }
 }
 
-// In config/nonmatching.csv: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after
-// the grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
-// split; the != chain written either way and as !(== || ==) changes nothing; the original's columns differ only by
-// its compact spelling, `if(a!=b && ...`). It's a near-tie in greedy's spill placement (a reload at the test's block
-// costs what reloads in its two successors do): branch weights, block order in the region and extra join blocks
-// (IR-level experiments) don't give the original's choice.
 // Both vecDirn sites are an if/else with the subtraction in each branch: the original's line table has the
 // pTargetEnt test, GetPosition() on the next line and the one inlined operator- two lines further (SimplifyCFG sank
 // the two subtractions into one), and that operator-'s v1/v2 have no locations, as ours now (a ?: kept them in r0).
@@ -1453,7 +1447,6 @@ bool CWeapon::FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetE
                   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER_RUNABOUT ||
                   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT ||
                   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_M16_1STPERSON_RUNABOUT ||
-                  TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA ||
                   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_HS ||
                   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS))
                 return false;
