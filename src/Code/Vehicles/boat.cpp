@@ -859,14 +859,22 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene)
         pComponent->m_nEndOfLifeTime = CTimer::GetTimeInMilliseconds() + 20000;
 
         pComponent->m_vecMoveSpeed = m_vecMoveSpeed;
-        pComponent->m_vecMoveSpeed.z = GetMatrix().GetUp().z > 0.0f ? 0.3f : 0.0f;
+        // An if/else (the line table: the merged store has no location, and 1434-1436 sit before the next statement)
+        if (GetMatrix().zz > 0.0f)
+            pComponent->m_vecMoveSpeed.z = 0.3f;
+        else
+            pComponent->m_vecMoveSpeed.z = 0.0f;
 
         pComponent->m_vecTurnSpeed = m_vecTurnSpeed * 2.0f;
         pComponent->m_vecTurnSpeed.x = 0.5f;
 
         CVector vecTemp = pComponent->GetPosition() - GetPosition();
         vecTemp.Normalise();
-        if (GetMatrix().GetUp().z > 0.0f)
+        // The tests read the up vector's z as a member: the line table puts the load 12 columns after the condition's
+        // start (GetMatrix().zz). With GetUp().z, the if-block's GetUp() address is CSE'd with the test's and
+        // CodeGenPrepare sinks it as a non-inbounds GEP, so the ARM pre-RA load/store optimiser can't prove up.y and
+        // vecTemp.x apart and leaves the up.y load after the vecTemp.x store
+        if (GetMatrix().zz > 0.0f)
             vecTemp += GetMatrix().GetUp();
         pComponent->GetMatrix().Translate(vecTemp);
 
