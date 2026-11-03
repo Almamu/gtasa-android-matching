@@ -121,6 +121,23 @@ after decompiling the first unit of a chunk).
 - Enums and defines go in the header that owns the type or the function taking them.
 - Names don't change code: `make` stays identical.
 
+## Intent
+
+Matching code can also read like a translation of the assembly: a union member tested where its other member is
+meant, raw offsets or casts where the class has members and accessors, an `int` holding a flag. Cleaning that up is
+tracked the same way: every unit chunk with a decompiled unit gets an **intent issue** ("Clean up for intent: ...",
+label `intent`), created with `tools/chunks.py --intent --create` (its number in `config/chunks.csv`'s
+`intent_issue` column; run it again after decompiling the first unit of a chunk). User decision, 2026-11-03: one per
+chunk.
+
+- The code must say what it means: e.g. `CCutsceneObject`'s union holds a bone index when `m_pObj` is set and an
+  `RwFrame *` when it isn't, so each use names the member its branch means.
+- Bytes and DWARF don't change: `make` stays identical and the DWARF's local names and types stay. Where two
+  spellings compile the same on armv7, the arm64 build (`lib/arm64-v8a/libGTASA.so`) often tells them apart (an
+  `int32` and a pointer have different widths there).
+- A shape the line table or DWARF backs stays even if another reads better; FAKEMATCH code belongs to its `cleanup`
+  issue, magic numbers to the `naming` issue. Bugs in the original stay, marked `// original bug: ...`.
+
 ## CI
 
 The original can't be in the repository (it's copyrighted), so CI fetches it with secrets (`APK_URL`, `APK_USER`,
