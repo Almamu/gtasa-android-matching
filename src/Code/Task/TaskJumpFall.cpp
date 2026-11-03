@@ -1,15 +1,10 @@
-// Every function matches but CTaskSimpleClimb::ScanToGrabSectorList, which is the original's size and taken from the
-// original (config/nonmatching.csv): its piece-type tests are switches (the line table's branches at column 7 of
-// 3289, 3294 and 3299 and column 8 of 3363 are `switch` keywords), but our gotos out of the switches leave a
-// cleanup-destination dispatch (`movs r0, #5` and a test of it) the original lacks, the loop-invariant
-// bLaunch/nFatPed flags are hoisted in the inverse sense (the original keeps `bLaunch && nFatPed < 1` and
-// `(nFatPed == 1 && bLaunch) || nFatPed < 1`), the frame is 8 bytes smaller and pPed lives in another register:
-// the original likely has no gotos (#1153). The dispatch is the `goto restore`s leaving fChangeInForwardPos's scope:
-// a `restore:;` label just before the `if (nNumCols > 0)` block's closing brace removes it (16 bytes too long, though).
-// The original's 2/3 test reaches the 3363 switch unthreaded (a range test, `subs`/`cmp #2`), which a source
-// `switch` with `case 2: case 3: break;` reproduces (with the original's 0x90 frame), and it lays CanClimb's block out
-// of line where ours loses that choice on a non-cold CFG conflict (-debug-only=block-placement). 3277/3278 is one `if` over two lines (GetPieceTypeA at 3277, the range check
-// at 3278 column 7), 3284 and 3286 are at seven and six tabs.
+// Every function matches. CTaskSimpleClimb::ScanToGrabSectorList has no gotos: the line table's column-7 branches
+// (3278, 3288, 3289, 3294, 3299) are `&&`s starting the continuation lines of one `if` (3277-3300) whose else (at
+// seven tabs) holds the 3363 switch; SimplifyCFG turns its `!=` chains into switches and folds them into the else's
+// switch (cases 16, 4, 10, 0, 1, 6, 12, 18 go straight to the restore or the return). The restores are written
+// `GetIsTypeVehicle() && nNoOfSpheres > -1` (3267/3371/3379: the && at column 39/40/37), nNumCols starts at 0 (its
+// location list) and the edge test's matrix takes the col point's position (a GOT load of m_aTempColPts, not
+// vecTargetPos).
 // CTaskSimpleClimb::ProcessPed's vehicle test after the abort is `m_pClimbEnt && m_pClimbEnt->GetIsTypeVehicle()`
 // (2498): the redundant null test makes jump threading split the block before GVN, so the type load's address is a
 // phi GVN can't translate and the original's reload stays. Its offsets switch follows the original's two pointer
@@ -2533,7 +2528,7 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
     CEntity *pFoundEntity = NULL;
     CVector vecCoords, vecDiff, vecNormal;
     float fRadius, fDistance;
-    int32 nNumCols;
+    int32 nNumCols = 0;
     bool bSwimming = pPed->GetPedIntelligence()->GetTaskSwim() != NULL;
 
     int32 nFatPed = 0;
@@ -2591,58 +2586,63 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                     {
                         if (bTestStandup || bTestDropOtherSide)
                         {
-                            if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
+                            if (pEntity->GetIsTypeVehicle() && nNoOfSpheres > -1)
                                 pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
                             return pEntity;
                         }
 
                         float fChangeInForwardPos = DotProduct(CWorld::m_aTempColPts[0].GetPosition() - vecTargetPos,
                                                                pPed->GetMatrix().GetForward());
-                        if (CWorld::m_aTempColPts[0].GetPieceTypeA() == 2 ||
-                            CWorld::m_aTempColPts[0].GetPieceTypeA() == 3)
+                        if (CWorld::m_aTempColPts[0].GetPieceTypeA() != 0 &&
+                            CWorld::m_aTempColPts[0].GetPieceTypeA() != 1 &&
+                            CWorld::m_aTempColPts[0].GetPieceTypeA() != 2 &&
+                            CWorld::m_aTempColPts[0].GetPieceTypeA() != 3 &&
+                            ((CWorld::m_aTempColPts[0].GetPosition().z > vecTargetPos.z) ||
+                             fChangeInForwardPos < 0.0f) &&
+                            g_surfaceInfos.CanClimb(CWorld::m_aTempColPts[0].GetSurfaceTypeB()) &&
+                            CWorld::m_aTempColPts[0].GetPieceTypeA() != 16 &&
+                            CWorld::m_aTempColPts[0].GetPieceTypeA() != 4 &&
+                            CWorld::m_aTempColPts[0].GetPieceTypeA() != 10 &&
+                            ((bLaunch && nFatPed < 1) || (CWorld::m_aTempColPts[0].GetPieceTypeA() != 5 &&
+                                                          CWorld::m_aTempColPts[0].GetPieceTypeA() != 11 &&
+                                                          CWorld::m_aTempColPts[0].GetPieceTypeA() != 17)) &&
+                            (nFatPed < 1 || (nFatPed == 1 && bLaunch) ||
+                             (CWorld::m_aTempColPts[0].GetPieceTypeA() != 6 &&
+                              CWorld::m_aTempColPts[0].GetPieceTypeA() != 12 &&
+                              CWorld::m_aTempColPts[0].GetPieceTypeA() != 18)))
                         {
-                        }
-                        else if (CWorld::m_aTempColPts[0].GetPieceTypeA() < 2)
-                        {
-                            if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
-                                pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
-                            return (CEntity *)1;
-                        }
-                        else if (CWorld::m_aTempColPts[0].GetPosition().z > vecTargetPos.z ||
-                                 fChangeInForwardPos < 0.0f)
-                        {
-                            if (g_surfaceInfos.CanClimb(CWorld::m_aTempColPts[0].GetSurfaceTypeB()))
+                            vecNormal = CWorld::m_aTempColPts[0].GetNormal();
+                            if (vecNormal.x > 0.05f || vecNormal.x < -0.05f || vecNormal.y > 0.05f ||
+                                vecNormal.y < -0.05f)
                             {
-                                switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
+                                vecDiff = CWorld::m_aTempColPts[0].GetPosition() - pPed->GetPosition();
+                                vecDiff.z = 0.0f;
+                                if (DotProduct(vecNormal, vecDiff) < 0.0f)
+                                    vecNormal *= -1.0f;
+
+                                if (DotProduct(vecNormal, pPed->GetMatrix().GetForward()) > 0.3f)
                                 {
-                                case 16:
-                                    goto restore;
-                                case 4:
-                                case 10:
-                                    if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
-                                        pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
-                                    return (CEntity *)1;
+                                    vecTargetPos = CWorld::m_aTempColPts[0].GetPosition();
+                                    fGrabHeading = CMaths::ATan2(-vecNormal.x, vecNormal.y);
+                                    nSurfaceType = CWorld::m_aTempColPts[0].GetSurfaceTypeB();
+                                    pFoundEntity = pEntity;
                                 }
+                            }
+                            else
+                            {
+                                vecTargetPos = CWorld::m_aTempColPts[0].GetPosition();
+                                fGrabHeading = pPed->m_fCurrentHeading;
+                                nSurfaceType = CWorld::m_aTempColPts[0].GetSurfaceTypeB();
+                                pFoundEntity = pEntity;
+                            }
 
-                                if (!bLaunch || nFatPed > 0)
-                                    switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
-                                    {
-                                    case 5:
-                                    case 11:
-                                    case 17:
-                                        goto test;
-                                    }
-                                // FAKEMATCH: spelled to reach the original's size (2000 bytes) for nonmatching.csv; the original
-                                // hoists `(nFatPed == 1 && bLaunch) || nFatPed < 1`, which only the || at column 22 supports (#1153)
-                                if (!(nFatPed < 1 || (bLaunch && nFatPed == 1)))
-                                    switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
-                                    {
-                                    case 6:
-                                    case 12:
-                                    case 18:
-                                        goto restore;
-                                    }
-
+                            matTestForEdge = pPed->GetMatrix();
+                            matTestForEdge.SetTranslateOnly(CWorld::m_aTempColPts[0].GetPosition());
+                            nNumCols = CCollision::ProcessColModels(matTestForEdge, ms_FindEdgeColModel,
+                                                                    pEntity->GetMatrix(), pEntity->GetColModel(),
+                                                                    CWorld::m_aTempColPts, NULL, NULL, false);
+                            if (nNumCols > 0)
+                            {
                                 vecNormal = CWorld::m_aTempColPts[0].GetNormal();
                                 if (vecNormal.x > 0.05f || vecNormal.x < -0.05f || vecNormal.y > 0.05f ||
                                     vecNormal.y < -0.05f)
@@ -2663,60 +2663,27 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed, CVec
                                 else
                                 {
                                     vecTargetPos = CWorld::m_aTempColPts[0].GetPosition();
-                                    fGrabHeading = pPed->m_fCurrentHeading;
                                     nSurfaceType = CWorld::m_aTempColPts[0].GetSurfaceTypeB();
-                                    pFoundEntity = pEntity;
                                 }
-
-                                matTestForEdge = pPed->GetMatrix();
-                                matTestForEdge.SetTranslateOnly(vecTargetPos);
-                                nNumCols = CCollision::ProcessColModels(matTestForEdge, ms_FindEdgeColModel,
-                                                                        pEntity->GetMatrix(), pEntity->GetColModel(),
-                                                                        CWorld::m_aTempColPts, NULL, NULL, false);
-                                if (nNumCols > 0)
-                                {
-                                    vecNormal = CWorld::m_aTempColPts[0].GetNormal();
-                                    if (vecNormal.x > 0.05f || vecNormal.x < -0.05f || vecNormal.y > 0.05f ||
-                                        vecNormal.y < -0.05f)
-                                    {
-                                        vecDiff = CWorld::m_aTempColPts[0].GetPosition() - pPed->GetPosition();
-                                        vecDiff.z = 0.0f;
-                                        if (DotProduct(vecNormal, vecDiff) < 0.0f)
-                                            vecNormal *= -1.0f;
-
-                                        if (DotProduct(vecNormal, pPed->GetMatrix().GetForward()) > 0.3f)
-                                        {
-                                            vecTargetPos = CWorld::m_aTempColPts[0].GetPosition();
-                                            fGrabHeading = CMaths::ATan2(-vecNormal.x, vecNormal.y);
-                                            nSurfaceType = CWorld::m_aTempColPts[0].GetSurfaceTypeB();
-                                            pFoundEntity = pEntity;
-                                        }
-                                    }
-                                    else
-                                    {
-                                        vecTargetPos = CWorld::m_aTempColPts[0].GetPosition();
-                                        nSurfaceType = CWorld::m_aTempColPts[0].GetSurfaceTypeB();
-                                    }
-                                }
-                                goto restore;
                             }
                         }
-                    test:
-                        switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
+                        else
                         {
-                        case 0:
-                        case 1:
-                        case 2:
-                        case 3:
-                        case 4:
-                        case 10:
-                            if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
-                                pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
-                            return (CEntity *)1;
+                            switch (CWorld::m_aTempColPts[0].GetPieceTypeA())
+                            {
+                            case 0:
+                            case 1:
+                            case 2:
+                            case 3:
+                            case 4:
+                            case 10:
+                                if (pEntity->GetIsTypeVehicle() && nNoOfSpheres > -1)
+                                    pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
+                                return (CEntity *)1;
+                            }
                         }
                     }
-                restore:
-                    if (nNoOfSpheres > -1 && pEntity->GetIsTypeVehicle())
+                    if (pEntity->GetIsTypeVehicle() && nNoOfSpheres > -1)
                         pEntity->GetColModel().GetCollisionData()->m_nNoOfSpheres = nNoOfSpheres;
                 }
             }
