@@ -263,9 +263,9 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                 pFogHorn->StopSound();
             State = 3;
         }
-        // FAKEMATCH: the empty path merges the pFogHorn load before instruction selection, preserving
-        // the original literal pool order (#1387). The inactive fade-path source is not established.
-        else if (pFogHorn)
+        // The fade window after AE_FOG_HORN_FULL_VOLUME_LENGTH: its body left no code (the original's lines after
+        // the expiry block have no rows until the next case), but the test keeps the pFogHorn load (#1387)
+        else if (pFogHorn && CTimer::GetTimeInMilliseconds() > LastTime + AE_FOG_HORN_FULL_VOLUME_LENGTH)
         {
         }
         break;
@@ -293,9 +293,9 @@ void CAEGlobalWeaponAudioEntity::ServiceAmbientGunFire()
                 pFogHorn->StopSound();
             State = 0;
         }
-        // FAKEMATCH: the empty path merges the pFogHorn load before instruction selection, preserving
-        // the original literal pool order (#1387). The inactive fade-path source is not established.
-        else if (pFogHorn)
+        // The fade window after AE_FOG_HORN_FULL_VOLUME_LENGTH: its body left no code (the original's lines after
+        // the expiry block have no rows until the next case), but the test keeps the pFogHorn load (#1387)
+        else if (pFogHorn && CTimer::GetTimeInMilliseconds() > LastTime + AE_FOG_HORN_FULL_VOLUME_LENGTH)
         {
         }
         break;
