@@ -284,10 +284,10 @@ void CCoronas::Render()
 
                             switch (aCoronas[Index].FlareType)
                             {
-                            case 1:
+                            case FLARETYPE_SUN:
                                 pFlareDef = SunFlareDef;
                                 break;
-                            case 2:
+                            case FLARETYPE_HEADLIGHTS:
                                 pFlareDef = HeadLightsFlareDef;
                                 break;
                             default:
@@ -298,7 +298,8 @@ void CCoronas::Render()
                             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
                             float Mult = aCoronas[Index].FadedIntensity * CGeneral::GetRandomNumberInRange(0.7f, 1.0f) /
                                          65536.0f;
-                            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[0]));
+                            RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
+                                             RwTextureGetRaster(gpCoronaTexture[CORONATYPE_SHINYSTAR]));
 
                             while (pFlareDef->Sprite)
                             {
@@ -326,8 +327,8 @@ void CCoronas::Render()
 
                             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
 
-                            if (aCoronas[Index].FlareType == 2 && CWeather::HeadLightsSpectrum != 0.0f &&
-                                CGame::currArea == 0)
+                            if (aCoronas[Index].FlareType == FLARETYPE_HEADLIGHTS &&
+                                CWeather::HeadLightsSpectrum != 0.0f && CGame::currArea == 0)
                             {
                                 pFlareDef = HeadLightsFlareDef;
                                 while (pFlareDef->Sprite)
@@ -405,7 +406,7 @@ void CCoronas::RenderReflections()
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[3]));
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[CORONATYPE_REFLECTION]));
 
     for (int32 Index = 0; Index < 64; Index++)
     {
@@ -646,7 +647,7 @@ void CCoronas::RenderSunReflection()
             RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
             RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
             RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[4]));
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpCoronaTexture[CORONATYPE_HEADLIGHTLINE]));
 
             if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL, rwIM3D_VERTEXUV))
             {
@@ -711,8 +712,8 @@ void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, 
                               bool bWhiteCore)
 {
     RegisterCorona(ID, pAttachedToEntity, R, G, B, Intensity, Coors, Size, Range, gpCoronaTexture[CoronaType],
-                   FlareType, ReflType, LOSCheck, 0, fNormalAngle, bNeonFade, ArgPullTowardsCam, bFullBrightAtStart,
-                   FadeSpeed, bOnlyFromBelow, bWhiteCore);
+                   FlareType, ReflType, LOSCheck, TRAIL_OFF, fNormalAngle, bNeonFade, ArgPullTowardsCam,
+                   bFullBrightAtStart, FadeSpeed, bOnlyFromBelow, bWhiteCore);
 }
 
 void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity,
@@ -842,13 +843,15 @@ void CCoronas::DoSunAndMoon()
         {
             RegisterCorona(1, NULL, CTimeCycle::GetSunCoreRed(), CTimeCycle::GetSunCoreGreen(),
                            CTimeCycle::GetSunCoreBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 27.335f,
-                           999999.88f, (UInt8)0, 0, 0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+                           999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_NONE, 0, LOSCHECK_OFF, TRAIL_OFF, 0.0f, false,
+                           1.5f, false, 15.0f, false, false);
 
             if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > 0.0f && !CGame::currArea)
             {
                 RegisterCorona(2, NULL, CTimeCycle::GetSunCoronaRed(), CTimeCycle::GetSunCoronaGreen(),
                                CTimeCycle::GetSunCoronaBlue(), 255, SunOffset, CTimeCycle::GetSunSize() / 10.0f * 60.0f,
-                               999999.88f, (UInt8)0, 1, 0, 1, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+                               999999.88f, CORONATYPE_SHINYSTAR, FLARETYPE_SUN, 0, LOSCHECK_ON, TRAIL_OFF, 0.0f, false,
+                               1.5f, false, 15.0f, false, false);
             }
         }
 
@@ -1195,16 +1198,16 @@ void CEntity::ProcessLightsForEntity()
                     ColourMult * pEffect->attr.l.m_colour.green, ColourMult * pEffect->attr.l.m_colour.blue,
                     LightFade * 255.0f, Pos, SizeMult * pEffect->attr.l.m_coronaSize, pEffect->attr.l.m_lodDistance,
                     pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
-                    pEffect->attr.l.m_flags & 1, 0, 0.0f, (pEffect->attr.l.m_flags & 0x10) != 0, 0.8f, false, 15.0f,
-                    (pEffect->attr.l.m_flags & 0x100) != 0, (pEffect->attr.l.m_flags & 0x400) != 0);
+                    pEffect->attr.l.m_flags & 1, CCoronas::TRAIL_OFF, 0.0f, (pEffect->attr.l.m_flags & 0x10) != 0, 0.8f,
+                    false, 15.0f, (pEffect->attr.l.m_flags & 0x100) != 0, (pEffect->attr.l.m_flags & 0x400) != 0);
             }
             else if (ApplyOffVersion)
             {
                 CCoronas::RegisterCorona((u_native)this + C, NULL, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
                                          pEffect->attr.l.m_lodDistance, pEffect->attr.l.m_pCoronaTex,
                                          pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
-                                         pEffect->attr.l.m_flags & 1, 0, 0.0f, (pEffect->attr.l.m_flags & 0x10) != 0,
-                                         1.5f, false, 15.0f, false, false);
+                                         pEffect->attr.l.m_flags & 1, CCoronas::TRAIL_OFF, 0.0f,
+                                         (pEffect->attr.l.m_flags & 0x10) != 0, 1.5f, false, 15.0f, false, false);
             }
             else if (UpdateCoors)
             {
@@ -1283,8 +1286,10 @@ void CEntity::ProcessLightsForEntity()
 
                     // one line in the original: the size's `*`s at columns 117 and 124, `0.5f` between them
                     CCoronas::RegisterCorona((u_native)this + C + 33, NULL, ColourR, ColourG, ColourB, 255, Pos,
-                                             CWeather::SunGlare * 0.5f * CMaths::Sqrt(DistToPoint), 120.0f, (UInt8)0, 0,
-                                             0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+                                             CWeather::SunGlare * 0.5f * CMaths::Sqrt(DistToPoint), 120.0f,
+                                             CCoronas::CORONATYPE_SHINYSTAR, CCoronas::FLARETYPE_NONE, 0,
+                                             CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f, false,
+                                             15.0f, false, false);
                 }
             }
             break;
