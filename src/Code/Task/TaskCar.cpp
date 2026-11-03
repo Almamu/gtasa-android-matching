@@ -1519,32 +1519,24 @@ CTask *CTaskComplexEnterCarAsPassengerWait::CreateFirstSubTask(CPed *pPed)
 {
     if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle && pPed->m_pMyVehicle == m_pTargetVehicle &&
         m_pTargetVehicle->IsPassenger(pPed))
+    {
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED, pPed);
-    if (m_pWaitForPed)
+    }
+    // The line table puts both tests on one line (4065): the wait test at the `&&` (27), the target test at the
+    // condition's start (10), as `\telse if(0==m_pWaitForPed && m_pTargetVehicle)` gives (by the columns the file
+    // writes `0==`: CreateNextSubTask's 3992:5/8). The no-wait, no-target path falls into the ternary's block, so that
+    // block has two predecessors and SimplifyCFG can't fold the target test into a select: it reaches codegen as a
+    // branch and is if-converted into the original's `ite eq; movweq; movne`.
+    else if (NULL == m_pWaitForPed && m_pTargetVehicle)
+    {
+        return CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED, pPed);
+    }
+    else
+    {
         return CreateSubTask(NULL == m_pTargetVehicle ? CTaskTypes::TASK_FINISHED
                                                       : CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL,
                              pPed);
-    // Not matching (config/nonmatching.csv): the original selects with ite (both constants after the compare), ours
-    // sets FINISHED first. The line table puts everything after the first if on one line (4065) and the call on 4076:
-    // one statement setting a sub task type, then the call? About 40 shapes tried. Its columns (tab-indented, `if(`
-    // without a space as on line 4060) fit `\telse if(m_pTargetVehicle && m_pWaitForPed)` exactly: the target test
-    // at the condition's start (10), the wait test at the `&&` (27), and the final return at depth 2 (`\t\treturn
-    // CreateSubTask`, 10). The original loads both members at once (ldrd) and tests m_pWaitForPed first, i.e. the
-    // `&&` became a speculated `and` split wait-first; in ours `this` isn't dereferenceable, so `else if
-    // (m_pTargetVehicle && m_pWaitForPed) ... else if (m_pTargetVehicle) ... else ...` keeps the wait load
-    // conditional (84 bytes, target tested first).
-    // The original's `ite eq; movweq; movne` (no line-table rows of its own, so phi copies, not call arguments) is a
-    // machine-level diamond the IfConverter predicated, never an IR select (a select keeps one move unpredicated).
-    // Editing our final IR proves it: `if (wait) select(target null, FINISHED, GO_TO_POINT); else br target null, FIN,
-    // ret(ENTER_TIMED); FIN: ret(FINISHED)` gives all 86 bytes, but only with -mllvm -arm-atomic-cfg-tidy=0: the
-    // SimplifyCFG ARM runs before ISel folds a diamond of empty single-predecessor blocks back into a select (a FINISHED
-    // block shared with the wait side survives it, but MachineSink then splits both edges: 80 bytes, nothing
-    // if-converted). So the IR reaching codegen needs a branch that pass can't fold. Tried without success
-    // (docs/journal/2026-11-02-1815-taskcar.md): `else if (target && wait)` with the other cases as ternaries, nested
-    // ifs, `if (wait) FINISHED` / `if (!wait)` arms (those load both members with ldrd, via GVN load PRE) and
-    // `!wait && !target` chains
-    return CreateSubTask(
-        m_pTargetVehicle ? CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_TIMED : CTaskTypes::TASK_FINISHED, pPed);
+    }
 }
 
 CTask *CTaskComplexEnterCarAsPassengerWait::ControlSubTask(CPed *pPed)
