@@ -267,7 +267,8 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                         CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursG[LightState],
                         CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursB[LightState], 255, LightCoors,
                         CTimeCycle::GetSpriteSize() * 1.75f, 50.0f, CCoronas::CORONATYPE_SHINYSTAR,
-                        CCoronas::FLARETYPE_NONE, 1, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+                        CCoronas::FLARETYPE_NONE, 1, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF, 0.0f, false, 1.5f,
+                        false, 15.0f, false, false);
                     CBrightLights::RegisterOne(LightCoors, pEntity->GetMatrix().GetUp(),
                                                pEntity->GetMatrix().GetRight(), CVector(0.0f, 0.0f, 0.0f),
                                                LightState + BrightLightBase, 0, 0, 0);
