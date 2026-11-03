@@ -1,15 +1,13 @@
-// 68 of 69 functions match. Absolute values are CMaths::Abs and model infos are looked up with m_nModelIndex where
+// Absolute values are CMaths::Abs and model infos are looked up with m_nModelIndex where
 // the DWARF says so (no change in code). Conditions follow the line table's columns (a compare's constant sits at its
 // operator's column, the last leaf at the condition's start; game code is tab-indented): several `&&` orders that
 // compile swapped came from them. Constants the original folds from float expressions are written as such (their
 // bits are one ulp off the plain literal): 0.2f * 0.2f, 0.1f * 0.1f, 0.003f * 0.3f and 0.02f / 5.0f; which factors
 // the original used is unconfirmed (columns: line 2512's has 10 characters).
-// SetupSuspensionLines doesn't match yet (same size; config/nonmatching.csv takes the original's bytes): the
-// switch's case blocks differ. pFrame is the frame the switch picks and pParentFrame the clump's root (the location
-// lists say so), and case 2 comes first (pFrame's first location is case 2's slot, sp+12, and case 2's values are
-// the ones set before the tbb). Left: the original's case 0 jumps into case 1's block, which takes the +-0.25 through
-// a phi (s2), and pFrame has no location in either; ours sinks all four cases at once. The target IR (proven by IR
-// surgery) and the shapes tried are in config/nonmatching.csv and the 2026-11-02 bike journal entries.
+// SetupSuspensionLines: the switch's cases read the wheel scale through GetWheelScale (the arm64 build's DWARF keeps
+// one of its inlined copies, bFrontWheel = false, in the merged case block); with the members read directly, all four
+// cases sink into one block at once. pFrame = NULL before the switch (no default) gives pFrame's r0 location in the
+// default edge, and the pFrame assignments in the later blocks give its r0/r10 locations there.
 #include "Bike.h"
 #include "../Control/cheat.h"
 #include "../Core/Entity.h"
@@ -252,26 +250,24 @@ void CBike::SetupSuspensionLines()
         }
         else
         {
+            pFrame = NULL;
             switch (i)
             {
-            case 2:
-                pFrame = m_aBikeNodes[5];
-                fYOffset = 0.25f * pModelInfo->m_wheelScaleRear;
-                break;
-            case 3:
-                pFrame = m_aBikeNodes[5];
-                fYOffset = -0.25f * pModelInfo->m_wheelScaleRear;
-                break;
             case 0:
                 pFrame = m_aBikeNodes[4];
-                fYOffset = 0.25f * pModelInfo->m_wheelScale;
+                fYOffset = 0.25f * pModelInfo->GetWheelScale(true);
                 break;
             case 1:
                 pFrame = m_aBikeNodes[4];
-                fYOffset = -0.25f * pModelInfo->m_wheelScale;
+                fYOffset = -0.25f * pModelInfo->GetWheelScale(true);
                 break;
-            default:
-                pFrame = NULL;
+            case 2:
+                pFrame = m_aBikeNodes[5];
+                fYOffset = 0.25f * pModelInfo->GetWheelScale(false);
+                break;
+            case 3:
+                pFrame = m_aBikeNodes[5];
+                fYOffset = -0.25f * pModelInfo->GetWheelScale(false);
                 break;
             }
 
@@ -294,10 +290,10 @@ void CBike::SetupSuspensionLines()
             {
                 m_aWheelOrigHeights[1] = posn.z;
 
-                if (m_aBikeNodes[3])
+                if ((pFrame = m_aBikeNodes[3]))
                 {
-                    tempNodeMatrx = *RwFrameGetMatrix(m_aBikeNodes[3]);
-                    pFrame = RwFrameGetParent(m_aBikeNodes[3]);
+                    tempNodeMatrx = *RwFrameGetMatrix(pFrame);
+                    pFrame = RwFrameGetParent(pFrame);
                     while (pFrame)
                     {
                         RwMatrixTransform(&tempNodeMatrx, RwFrameGetMatrix(pFrame), rwCOMBINEPOSTCONCAT);
@@ -329,10 +325,10 @@ void CBike::SetupSuspensionLines()
 
     if (!bResetSuspension)
     {
-        pParentFrame = m_aBikeNodes[2];
-
-        tempNodeMatrx = *RwFrameGetMatrix(pParentFrame);
-        pFrame = RwFrameGetParent(pParentFrame);
+        pFrame = m_aBikeNodes[2];
+        pParentFrame = pFrame;
+        tempNodeMatrx = *RwFrameGetMatrix(pFrame);
+        pFrame = RwFrameGetParent(pFrame);
         while (pFrame)
         {
             RwMatrixTransform(&tempNodeMatrx, RwFrameGetMatrix(pFrame), rwCOMBINEPOSTCONCAT);
@@ -370,7 +366,7 @@ void CBike::SetupSuspensionLines()
 
     if ((pHandling->mFlags & MF_FORCE_GRND_CLEARANCE) && bFirstTime)
     {
-        const float MIN_CLEARANCE_ON_MODEL = 0.25f;
+        float MIN_CLEARANCE_ON_MODEL = 0.25f;
         float fMinPos = MIN_CLEARANCE_ON_MODEL - m_fHeightAboveRoad;
         for (int i = 0; i < pColData->m_nNoOfSpheres; i++)
         {

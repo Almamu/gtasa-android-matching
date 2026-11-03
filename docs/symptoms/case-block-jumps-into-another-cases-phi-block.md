@@ -8,14 +8,16 @@ the other case's constant is set before the `tbb`. So the IR had a phi in the se
 branches to case B's block, and case B comes straight from the switch. Ours gives every case its own copies, sunk into
 one block with four-way phis, and BranchFolder tail-merges them. Reordering the case labels doesn't change it.
 
-**Try:** First prove the shape with IR surgery: add the extra block and its phi to the `-S -emit-llvm -Xclang
--emit-llvm-uselists` output, drop the `uselistorder` lines it breaks, and compile with `-x ir -Xclang
--disable-llvm-optzns`. Then find source that makes the inner selection fold into the outer switch
-(`FoldValueComparisonIntoPredecessors`). An `if (i == 0)` inside the grouped `case 0: case 1:` doesn't fold. With
-an `int16` `i`, InstCombine shrinks the compare to `i16` while the switch is on the `i32` `sext`, and the next
-SimplifyCFG turns the diamond into a select. A nested `switch (i)` with three or more successors keeps the `i32` value
-and folds. The fold appends the inner cases after the outer ones, and removing a case moves the last one into its
-slot, so the case order changes too. Also check the location lists (`tools/dwcmp.py --loclists`): if a named local
-holds the constant in the nested form, the original's list shows it. In `CBike::SetupSuspensionLines` the nested
-switch gave the shape but put a `0.25f` range in `fYOffset`, which the original doesn't have, so it stays
-non-matching (2026-11-02).
+**Try:** look for an inline accessor the cases call with different constant arguments: in `CBike::SetupSuspensionLines`
+the cases read the wheel scale through `GetWheelScale(true)` / `GetWheelScale(false)`, not the members (the arm64
+build's DWARF, `lib/arm64-v8a/libGTASA.so`, kept one inlined `GetWheelScale` with `bFrontWheel = 0` in the merged
+case block; the armv7 one dropped it). The SimplifyCFG right after mem2reg runs before the inliner, so the cases
+still hold calls, and it sinks only the cases whose calls are identical: cases 0 and 1 go to a `sw.epilog.sink.split`
+block, the rest later (`-print-after-all -filter-print-funcs=...` shows the switch's successors change in that pass).
+With the members read directly all four cases sink at once. The case order then sets which constant is set before
+the `tbb` (there, source order 0, 1, 2, 3). Proving the target shape with IR surgery first helps: add the extra block
+and its phi to the `-S -emit-llvm -Xclang -emit-llvm-uselists` output, drop the `uselistorder` lines it breaks, and
+compile with `-x ir -Xclang -disable-llvm-optzns`. A nested `switch (i)` that sets the constant also gives the shape,
+but check the location lists (`tools/dwcmp.py --loclists`): there it put a `0.25f` range in `fYOffset` the original
+lacks. An `if (i == 0)` inside `case 0: case 1:` doesn't fold into the switch: InstCombine shrinks the compare of an
+`int16` to `i16` and the diamond becomes a select.
