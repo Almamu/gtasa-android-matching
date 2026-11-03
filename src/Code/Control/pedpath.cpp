@@ -8,6 +8,11 @@
 #include "../Maths/Vector.h"
 #include "../ModelInfo/ModelInfo.h"
 
+// A route for a ped round vehicles and objects (not with Flag 1) over a 40x40 grid of 0.7 m cells, centred halfway
+// between the two points; the target has to be within 85% of the grid's 28 m. aNodes[x][y]: a node pointer's
+// +-40 is the next cell in x and +-1 in y. The search spreads out from the target with a queue bucketed by distance
+// (aDistList; a straight step costs 5, a diagonal 7) until it reaches the start, then walks back down the distances
+// from the start, writing up to NumNodesRequested points
 UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors, CVector *pCoorsList,
                              Int16 *pNumNodesGiven, Int16 NumNodesRequested)
 {
@@ -164,6 +169,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors, CVector TargetCoors
     return true;
 }
 
+// Move an unblocked node into the bucket for Distance if that's shorter than what it has (32767: not reached yet)
 inline void CPedPath::PossiblyAddThisNode(CPedPathNode *pNode, Int16 Distance, CPedPathNode *pDistList)
 {
     if (!pNode->BlockedState && pNode->DistanceToTarget > Distance)
