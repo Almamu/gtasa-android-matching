@@ -85,10 +85,10 @@ void CTrailer::SetupSuspensionLines()
         colModel.SetBoundRadius(fMaxDist);
     }
 
-    if (m_aCarNodes[20])
+    if (m_aCarNodes[CAR_MISC_A])
     {
         RwMatrix tempNodeMatrx;
-        RwFrame *pFrame = m_aCarNodes[20];
+        RwFrame *pFrame = m_aCarNodes[CAR_MISC_A];
         RwFrame *pParentFrame;
 
         tempNodeMatrx = *RwFrameGetMatrix(pFrame);
@@ -188,7 +188,7 @@ void CTrailer::ProcessControl()
         m_nNoOfStaticFrames = 0;
     }
 
-    if (GetStatus() == 10 || GetStatus() == 11)
+    if (GetStatus() == STATUS_TRAILER || GetStatus() == STATUS_SIMPLE_TRAILER)
     {
         m_fSupportMinRatio = MAX(TRAILER_TOWED_MINRATIO, m_fSupportExtension);
     }
@@ -209,7 +209,7 @@ bool CTrailer::ProcessAI(uint32 &nProcContFlags)
     {
         ScanForTowLink();
     }
-    else if (GetStatus() == 10 && m_pTowingVehicle)
+    else if (GetStatus() == STATUS_TRAILER && m_pTowingVehicle)
     {
         if (m_fSupportExtension == -1000.0f)
         {
@@ -295,7 +295,7 @@ void CTrailer::ProcessSuspension()
         }
     }
 
-    if (GetStatus() != 10 && GetStatus() != 11)
+    if (GetStatus() != STATUS_TRAILER && GetStatus() != STATUS_SIMPLE_TRAILER)
     {
         uint8 tempWheelState[2];
 
@@ -332,11 +332,11 @@ void CTrailer::PreRender()
     CMatrix matrix;
     CVector posn;
 
-    if (m_aCarNodes[20] && pColData->m_nNoOfLines >= 5 &&
+    if (m_aCarNodes[CAR_MISC_A] && pColData->m_nNoOfLines >= 5 &&
         (m_vecMoveSpeed.x != 0.0f || m_vecMoveSpeed.y != 0.0f || m_vecMoveSpeed.z != 0.0f || m_vecTurnSpeed.x != 0.0f ||
          m_vecTurnSpeed.y != 0.0f || m_vecTurnSpeed.z != 0.0f || !m_nNoOfStaticFrames))
     {
-        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[20]), false);
+        matrix.Attach(RwFrameGetMatrix(m_aCarNodes[CAR_MISC_A]), false);
 
         posn = matrix.GetTranslate();
 
@@ -366,7 +366,7 @@ void CTrailer::PreRender()
 
         PropRotate -= fRotCarbAngle * CTimer::GetTimeStep();
 
-        SetComponentRotation(m_aCarNodes[21], 0, PropRotate, true);
+        SetComponentRotation(m_aCarNodes[CAR_MISC_B], 0, PropRotate, true);
     }
 }
 
@@ -442,12 +442,12 @@ bool CTrailer::SetTowLink(CVehicle *pTractor, bool bWarpPosition)
         return false;
     }
 
-    if (GetStatus() != STATUS_PHYSICS && GetStatus() != STATUS_ABANDONED && GetStatus() != 10)
+    if (GetStatus() != STATUS_PHYSICS && GetStatus() != STATUS_ABANDONED && GetStatus() != STATUS_TRAILER)
     {
         return false;
     }
 
-    SetStatus(10);
+    SetStatus(STATUS_TRAILER);
 
     m_pTowingVehicle = pTractor;
     m_pTowingVehicle->RegisterReference((CEntity **)&m_pTowingVehicle);
@@ -520,7 +520,7 @@ bool CTrailer::BreakTowLink()
         }
     }
 
-    if (GetStatus() == 10 || GetStatus() == 11)
+    if (GetStatus() == STATUS_TRAILER || GetStatus() == STATUS_SIMPLE_TRAILER)
     {
         SetStatus(STATUS_ABANDONED);
 
