@@ -102,7 +102,9 @@ def frame_entries(data, off, size):
 
 def layout(binary):
     st = os.stat(binary)
-    cache = os.path.join("build", ".cache", f"dwarflayout-{os.path.basename(binary)}-{st.st_size}-{int(st.st_mtime)}.pickle")
+    arch = os.path.basename(os.path.dirname(os.path.abspath(binary)))  # armeabi-v7a, arm64-v8a: one cache each
+    cache = os.path.join("build", ".cache", f"dwarflayout-{arch}-{os.path.basename(binary)}-{st.st_size}-"
+                                            f"{int(st.st_mtime)}.pickle")
     try:
         with open(cache, "rb") as f:
             return pickle.load(f)

@@ -1113,6 +1113,11 @@ def clang_object_parts():
 
 
 def main():
+    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+        with open(sys.argv[1], "rb") as f:
+            if f.read(5) == b"\x7fELF\x02":  # the arm64 original: tools/split64.py
+                import split64
+                return split64.main(sys.argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("binary")
     ap.add_argument("-o", "--out", default="build/split")

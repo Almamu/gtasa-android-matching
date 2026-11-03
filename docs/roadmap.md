@@ -29,7 +29,14 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | ⬜ | Fully matching `libGTASA.so` | |
 
 Why armv7 first: it's 32-bit like the PC executable, so struct layouts, pointer sizes and padding carry over to phase 2.
-arm64 may be matched later from the same source.
+arm64 is matched alongside from the same source:
+
+| | Milestone | Notes |
+|---|---|---|
+| ✅ | arm64 compile and report | Every unit compiles for arm64 (`make compile ARCH=arm64`); its own report version. See [toolchain.md](toolchain.md#arm64-flags), [progress-tracking.md](progress-tracking.md#arm64) |
+| ✅ | Split and relink the arm64 binary | `tools/split64.py`: 715 pieces relink into a **byte-identical** arm64 `libGTASA.so`. See [source-layout.md](source-layout.md#the-arm64-relink) |
+| ✅ | arm64 build from source | `make ARCH=arm64`: the units that link from source and the pieces, byte-identical (`config/nonmatching-arm64.csv` lists the others). See [source-layout.md](source-layout.md#the-arm64-build) |
+| ⬜ | arm64 pull request checks | `verify.yml` checks armv7 only (#1681) |
 
 ## Phase 2: PC build
 

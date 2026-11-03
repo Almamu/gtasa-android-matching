@@ -249,6 +249,155 @@ def graft(compiled, piece, out, from_piece=()):
     w.write(out)
 
 
+# -- arm64 (ELF64, AArch64) -----------------------------------------------------------------------------------------
+
+PAD = ".note.GNU-stack"  # tools/split64.py pads pieces with these: empty, and excluded from the output by ld
+
+
+def counted(sections):
+    """The sections ld numbers (bfd sections): not the symbol and string tables, nor relocations."""
+    return [s for s in sections if s.type not in (ew.SHT_NULL, ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_RELA, ew.SHT_REL)]
+
+
+def output_of(name):
+    """The output section an input section goes to (the arm64 link's)."""
+    for out in (".text", ".rodata", ".eh_frame", ".init_array", ".fini_array", ".data.rel.ro", ".data", ".bss"):
+        if name == out or name.startswith(out + "."):
+            return out
+    return name
+
+
+def mapping_names64(c_secs, c_syms, p_secs, p_syms):
+    """{compiled mapping symbol index: the original's name}. LLVM numbers an object's mapping symbols ($x.N, $d.N) in
+    the order it first emits into each section, so they say how many sections came before, discarded COMDAT copies
+    included: a unit that leaves out an inline function the original emitted (and ld discarded) numbers the rest
+    differently. Within each output section, the kept sections' symbols in number order are paired with the
+    original's (the piece's, in number order too); COMDAT groups the piece doesn't have are discarded copies, whose
+    symbols don't reach the output."""
+    def num(name):
+        tail = name[3:]
+        return int(tail) if name[:3] in ("$x.", "$d.") and tail.isdigit() else None
+    kept_groups = set()
+    for sec in p_secs:
+        if sec.type == ew.SHT_GROUP:
+            kept_groups.add(p_syms[sec.info].name)
+    discarded = set()
+    for sec in c_secs:
+        if sec.type == ew.SHT_GROUP and c_syms[sec.info].name not in kept_groups:
+            words = [int.from_bytes(sec.data[i:i + 4], "little") for i in range(4, len(sec.data), 4)]
+            discarded.update(words)
+
+    def by_output(secs, syms, skip):
+        out = {}
+        for s in syms:
+            n = num(s.name)
+            if n is None or s.bind != ew.STB_LOCAL or not 0 < s.shndx < ew.SHN_ABS or s.shndx in skip:
+                continue
+            sec = secs[s.shndx]
+            if not sec.flags & ew.SHF_ALLOC:
+                continue
+            out.setdefault(output_of(sec.name), []).append((n, s))
+        return {k: [s for _, s in sorted(v, key=lambda x: x[0])] for k, v in out.items()}
+    c = by_output(c_secs, c_syms, discarded)
+    p = by_output(p_secs, p_syms, set())
+    names = {}
+    for out, lst in c.items():
+        theirs = p.get(out, [])
+        if len(theirs) != len(lst):
+            continue  # not the original's sections: leave the names (the build will tell)
+        for mine, orig in zip(lst, theirs):
+            names[mine.index] = orig.name
+    return names
+
+
+def graft64(compiled, piece, out):
+    """The arm64 graft (tools/split64.py's pieces): the compiled object's code, data, unwind table and symbols, the
+    piece's debug sections and their mapping symbols, its FILE symbol (the original's source name, which ld keeps)
+    and .comment, the locals sorted by name as LLVM writes them, and the piece's section count: ld numbers every
+    section it reads and names the erratum 843419 veneers after those numbers, so the object is padded to the
+    original's count (which counts the discarded COMDAT copies the compiled object may lack)."""
+    c_flags, c_secs, c_syms, c_relocs = ew.read_object64(compiled)
+    _, p_secs, p_syms, _ = ew.read_object64(piece)
+    w = ew.ObjectWriter(c_flags, elf64=True, machine=183)
+
+    def keep(sec):
+        return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_RELA) and not is_debug(sec.name) \
+            and sec.name != ".comment"
+
+    made, groups = {}, []
+    for sec in c_secs:
+        if not keep(sec):
+            continue
+        if sec.type == ew.SHT_GROUP:
+            words = [int.from_bytes(sec.data[i:i + 4], "little") for i in range(0, len(sec.data), 4)]
+            groups.append((w.group_section(None, words[0], [], sec.name), sec, words[1:]))
+            continue
+        made[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size, align=sec.align,
+                                    entsize=sec.entsize, info=sec.info)
+    for sec in c_secs:
+        if sec.index in made and sec.link:
+            made[sec.index].link = made[sec.link]
+    piece_secs = {}
+    for sec in p_secs:
+        if is_debug(sec.name) or sec.name == ".comment":
+            piece_secs[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size,
+                                              align=sec.align, entsize=sec.entsize)
+
+    # locals: the piece's FILE, then by name: the compiled object's (but in its debug sections) and the piece's in
+    # its debug sections and .comment; section symbols after them
+    file_sym = next((s for s in p_syms if s.type == ew.STT_FILE), None)
+    if file_sym is not None:
+        w.symbol(file_sym.name, 0, 0, ew.STT_FILE, ew.STB_LOCAL, 0, ew.SHN_ABS)
+    renamed = mapping_names64(c_secs, c_syms, p_secs, p_syms)
+    named = []
+    for s in c_syms[1:]:
+        if s.bind == ew.STB_LOCAL and s.type not in (ew.STT_FILE, ew.STT_SECTION) and \
+                (s.shndx in made or s.shndx == ew.SHN_ABS):
+            named.append((renamed.get(s.index, s.name), "c", s))
+    for s in p_syms[1:]:
+        if s.bind == ew.STB_LOCAL and s.type not in (ew.STT_FILE, ew.STT_SECTION) and s.shndx in piece_secs:
+            named.append((s.name, "p", s))
+    syms = {}
+    for name, side, s in sorted(named, key=lambda x: x[0]):
+        sec = made[s.shndx] if side == "c" and s.shndx in made else piece_secs.get(s.shndx, s.shndx)
+        new = w.symbol(name, s.value, s.size, s.type, s.bind, s.other, sec)
+        if side == "c":
+            syms[s.index] = new
+    for s in c_syms[1:]:
+        if s.bind == ew.STB_LOCAL and s.type == ew.STT_SECTION and s.shndx in made:
+            syms[s.index] = w.section_symbol(made[s.shndx])
+    for s in c_syms[1:]:
+        if s.bind == ew.STB_LOCAL:
+            continue
+        sec = s.shndx if s.shndx in (ew.SHN_UNDEF, ew.SHN_ABS, ew.SHN_COMMON) else made.get(s.shndx)
+        if sec is None:
+            continue
+        syms[s.index] = w.symbol(s.name, s.value, s.size, s.type, s.bind, s.other, sec)
+    for group, sec, members in groups:
+        group.group = (syms[sec.info], group.group[1], [made[i] for i in members if i in made])
+    for target, relocs in c_relocs.items():
+        if target not in made:
+            continue
+        for off, typ, sym, addend in relocs:
+            if sym not in syms:
+                raise ValueError(f"{compiled}: a relocation in {c_secs[target].name} uses a dropped symbol")
+            w.reloc(made[target], off, typ, syms[sym], addend)
+    want = len(counted(p_secs))
+    have = len(counted(w.sections))
+    if have > want:
+        print(f"{out}: {have} sections, the original object had {want}: the veneers' names will differ",
+              file=sys.stderr)
+    while len(counted(w.sections)) < want:
+        w.section(PAD, ew.SHT_PROGBITS, 0, b"")
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    w.write(out)
+
+
+def is_elf64(path):
+    with open(path, "rb") as f:
+        return f.read(5) == b"\x7fELF\x02"
+
+
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -257,4 +406,9 @@ if __name__ == "__main__":
     ap.add_argument("out")
     ap.add_argument("--from-piece", action="append", default=[], metavar="MANGLED")
     args = ap.parse_args()
-    graft(args.compiled, args.piece, args.out, args.from_piece)
+    if is_elf64(args.compiled):
+        if args.from_piece:
+            sys.exit("--from-piece isn't supported for arm64 objects yet")
+        graft64(args.compiled, args.piece, args.out)
+    else:
+        graft(args.compiled, args.piece, args.out, args.from_piece)

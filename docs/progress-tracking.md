@@ -11,7 +11,8 @@ the project is [grand-theft-auto-san-andreas-android-v2-10](https://decompilati.
 
 There are two versions: **`armv7`**, the primary target (`lib/armeabi-v7a/libGTASA.so`, `make report`, artifact
 `armv7_report`), and **`arm64`** (`lib/arm64-v8a/libGTASA.so`, `make report-arm64`, artifact `arm64_report`), the
-same game code for AArch64, counted per function until there's an arm64 relink ([below](#arm64)).
+same game code for AArch64: the units the arm64 build links from source count whole, the others per function
+([below](#arm64)).
 
 ## What we measure
 
@@ -133,20 +134,27 @@ functions and code sizes (baseline: 4,405,532 bytes in 15,644 functions, [binari
 - **Functions to units:** `config/units.csv`'s code ranges are armv7's, so each arm64 function goes to the unit whose
   source is the arm64 DWARF compile unit holding it (both binaries have the same 715 compile units, one per source).
   The areas, the unity builds' split by defining file and the exclusions are armv7's.
-- **Matching is per function**, unlike armv7: a function is `matching` when its unit's arm64 object
+- **Linked units count whole**, as on armv7: `make report-arm64` runs the arm64 build (`make ARCH=arm64`,
+  [source-layout.md](source-layout.md#the-arm64-build)) and, when `build/arm64/libGTASA.so` is identical to the
+  original, passes `--linked build/arm64/linked.txt`: the units linked from source (every unit with an arm64 object
+  but `config/nonmatching-arm64.csv`'s). All their functions count as matching, and their code as `linked`
+  (`complete_code`). When the build isn't identical, nothing counts as linked and every unit is counted per
+  function (the report is still written). First run (2026-11-03, #1680): 288 units linked from source, 255,084 bytes
+  linked; 14,266 of 15,644 functions and 3,229,428 of 4,405,532 bytes matching.
+- **Elsewhere matching is per function**: a function is `matching` when its unit's arm64 object
   (`build/arm64/cc/<object>`, compiled by `GTASA_ARCH=arm64 tools/cc.sh`, #1677) has a function of one of its names
   whose bytes equal the original's but for what the linker fills in. That's `tools/funcdiff.py`'s comparison, which
   masks only the field each AArch64 relocation fills in (ADRP pages, the low 12 bits of an ADD or LDR, branch and BL
   targets, GOT slots), also masks a B or BL that leaves the function with no relocation (a call to a local function,
   resolved by the assembler, whose offset moves with the sizes of the functions in between; its target isn't
   checked), and puts back the 27 instructions ld moved into Cortex-A53 erratum veneers
-  ([binaries.md](binaries.md#code-size-arm64)). armv7 instead counts a whole unit once it builds from `src/` and the
-  relinked library is identical; there's no arm64 relink yet (#1680), so arm64 can't make that claim. Until then
-  `non_matching` and `linked` stay 0, and `config/nonmatching.csv` and the `wip/` drafts (armv7's) aren't used.
-  With no arm64 objects, everything is unmatched, and the report is still written.
+  ([binaries.md](binaries.md#code-size-arm64)). `non_matching` stays 0, and `config/nonmatching.csv` and the `wip/`
+  drafts (armv7's) aren't used. With no arm64 objects, everything is unmatched, and the report is still written.
 - **`make report-arm64` compiles first**: it runs `make -k compile ARCH=arm64` (every unit with a source, into
-  `build/arm64/cc`; with all cores unless make already runs in parallel), then the report. A unit that doesn't
-  compile is only warned about, and its functions count as unmatched. It doesn't depend on armv7's compare. First
+  `build/arm64/cc`; with all cores unless make already runs in parallel), then the arm64 build and compare, then the
+  report. A unit that doesn't compile is only warned about, and its functions count as unmatched. It doesn't depend
+  on armv7's compare; the arm64 build needs `lib/arm64-v8a`'s `libSCAnd.so` and `libOpenAL64.so` too (CI extracts
+  them). First
   run (2026-11-03, #1677): 14,265 of 15,644 functions and 3,229,420 of 4,405,532 bytes matching (Game 2,882,928 of
   3,891,856 bytes, RenderWare 282,416 of 429,784, Platform 64,076 of 83,892); a clean compile under wine takes about
   a minute on 24 cores.

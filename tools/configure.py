@@ -27,12 +27,14 @@ Compiling (build/cc, `make compile`) needs only src/ and the NDK; grafting and l
 CI compiles a pull request's src/ before the original is on the runner (docs/workflow.md#ci).
 config/nonmatching.csv may come from a pull request too, so its rows are checked before they reach a recipe.
 
-    python tools/configure.py --arch arm64 [-o build/arm64/units.mk]
+    python tools/configure.py --arch arm64 [config/units-arm64.csv] [-o build/arm64/units.mk]
 
-The arm64 build (lib/arm64-v8a; docs/toolchain.md#arm64-flags) only compiles, for now: the same src/ and
-thirdparty/ units with tools/cc.sh --arch arm64 into build/arm64/cc (ARM64_CC_OBJS, `make compile ARCH=arm64`), and
-build/arm64/decompiled.txt lists them for tools/funcdiff.py --list (`make diff ARCH=arm64`). There are no pieces or
-link yet, and config/nonmatching.csv (armv7's functions taken from the original) doesn't apply.
+The arm64 build (lib/arm64-v8a; docs/toolchain.md#arm64-flags, docs/source-layout.md#the-arm64-build): the same
+src/ and thirdparty/ units compiled with tools/cc.sh --arch arm64 into build/arm64/cc (ARM64_CC_OBJS,
+`make compile ARCH=arm64`; build/arm64/decompiled.txt lists them for tools/funcdiff.py --list), grafted onto the
+arm64 pieces into build/arm64/obj and linked (`make ARCH=arm64`). A unit config/nonmatching-arm64.csv lists (whole,
+with an empty function) is linked from its piece instead: its arm64 code doesn't match yet (tools/arm64link.py
+finds them). config/nonmatching.csv is armv7's.
 """
 import argparse
 import csv
@@ -201,13 +203,35 @@ def main():
           f" {THIRDPARTY}/, {len(wip)} drafts in {WIP}/")
 
 
+def nonmatching_arm64(path, known):
+    """{object: [functions]} from config/nonmatching-arm64.csv; an empty function means the whole unit."""
+    out = {}
+    if not os.path.isfile(path):
+        return out
+    with open(path) as f:
+        for r in csv.DictReader(f):
+            if r["object"] not in known or (r["function"] and not re.fullmatch(r"[A-Za-z0-9_]+", r["function"])):
+                sys.exit(f"{path}: {r['object']}: unknown object or bad function name {r['function']!r}")
+            out.setdefault(r["object"], []).append(r["function"])
+    return out
+
+
 def arm64(units_csv, out):
-    """The arm64 build's compile rules: every unit with a source under src/ or thirdparty/, compiled only."""
+    """The arm64 build's rules (lib/arm64-v8a, docs/source-layout.md#the-arm64-build): every unit with a source under
+    src/ or thirdparty/ compiled into build/arm64/cc (ARM64_CC_OBJS), and every object of the original link in
+    build/arm64/obj (ARM64_OBJS): grafted onto its piece (build/arm64/split/obj, tools/split64.py) when it compiles
+    and config/nonmatching-arm64.csv doesn't send it back to its piece, copied from its piece otherwise.
+    build/arm64/decompiled.txt lists the compiled objects (tools/funcdiff.py --list) and build/arm64/linked.txt the
+    ones linked from source (tools/report.py --linked)."""
+    if os.path.basename(units_csv) == "units.csv" and os.path.isfile(units_csv.replace("units.csv", "units-arm64.csv")):
+        units_csv = units_csv.replace("units.csv", "units-arm64.csv")
     with open(units_csv) as f:
         units = [u for u in csv.DictReader(f) if u["area"] != "ndk"]
-    thirdparty = thirdparty_sources(os.path.join(os.path.dirname(units_csv), "thirdparty.csv"))
-    cc = f"{BUILD}/arm64/cc"
-    rules, ccobjs, listed = [], [], []
+    config = os.path.dirname(units_csv)
+    thirdparty = thirdparty_sources(os.path.join(config, "thirdparty.csv"))
+    pieces = nonmatching_arm64(os.path.join(config, "nonmatching-arm64.csv"), {u["object"] for u in units})
+    cc, objdir, modes = f"{BUILD}/arm64/cc", f"{BUILD}/arm64/obj", f"{BUILD}/arm64/units"
+    rules, ccobjs, objs, listed, linked = [], [], [], [], []
     for u in units:
         opts = ["--arch arm64"] + (["--lib"] if u["area"] == "thirdparty" else []) + \
             ([f"--{u['language']}"] if u["language"] else [])
@@ -215,6 +239,9 @@ def arm64(units_csv, out):
         src = f"{SRC}/{u['source']}" if u["source"] else None
         lib = thirdparty_source(thirdparty, u["source"]) if u["area"] == "thirdparty" and u["source"] else None
         compiled = f"{cc}/{u['object']}"
+        obj = f"{objdir}/{u['object']}"
+        mode_file = f"{modes}/{u['object']}.mode"
+        objs.append(esc(obj))
         if lib:
             extra = "".join(f" {f}" for f in lib[1])
             rules.append(f"{esc(compiled)}: {esc(lib[0])} tools/cc.sh config/thirdparty.csv\n"
@@ -223,14 +250,32 @@ def arm64(units_csv, out):
             rules.append(f"{esc(compiled)}: {esc(src)} tools/cc.sh\n"
                          f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n")
         else:
-            continue
-        ccobjs.append(esc(compiled))
-        listed.append(compiled)
-    text = ["# Written by tools/configure.py --arch arm64 from config/units.csv; don't edit.\n",
-            "ARM64_CC_OBJS := \\\n" + "".join(f"  {o} \\\n" for o in ccobjs) + "\n", *rules]
+            compiled = None
+        if compiled:
+            ccobjs.append(esc(compiled))
+            listed.append(compiled)
+        if compiled and "" not in pieces.get(u["object"], ()):
+            if pieces.get(u["object"]):
+                sys.exit(f"config/nonmatching-arm64.csv: {u['object']}: taking functions from the piece isn't "
+                         f"supported for arm64 yet")
+            write_if_changed(mode_file, "src\n")
+            linked.append(u["object"])
+            rules.append(f"{esc(obj)}: {esc(compiled)} tools/graft.py config/nonmatching-arm64.csv "
+                         f"$(SPLIT64_STAMP) {esc(mode_file)}\n"
+                         f"\t$(PY) tools/graft.py '$<' '$(SPLIT64)/obj/{u['object']}' '$@'\n")
+        else:
+            write_if_changed(mode_file, "piece\n")
+            rules.append(f"{esc(obj)}: $(SPLIT64_STAMP) {esc(mode_file)}\n\t@mkdir -p '$(@D)'\n"
+                         f"\tcp '$(SPLIT64)/obj/{u['object']}' '$@'\n")
+    late = f"{objdir}/late_commons.o"
+    rules.append(f"{late}: $(SPLIT64_STAMP)\n\t@mkdir -p $(@D)\n\tcp $(SPLIT64)/obj/late_commons.o $@\n")
+    text = [f"# Written by tools/configure.py --arch arm64 from {units_csv}; don't edit.\n",
+            "ARM64_CC_OBJS := \\\n" + "".join(f"  {o} \\\n" for o in ccobjs) + "\n",
+            "ARM64_OBJS := \\\n" + "".join(f"  {o} \\\n" for o in objs + [late]) + "\n", *rules]
     write_if_changed(out, "\n".join(text))
     write_if_changed(os.path.join(os.path.dirname(out), "decompiled.txt"), "".join(f"{c}\n" for c in listed))
-    print(f"{out}: {len(ccobjs)} units to compile for arm64")
+    write_if_changed(os.path.join(os.path.dirname(out), "linked.txt"), "".join(f"{o}\n" for o in linked))
+    print(f"{out}: {len(ccobjs)} units to compile for arm64, {len(linked)} linked from source")
 
 
 if __name__ == "__main__":
