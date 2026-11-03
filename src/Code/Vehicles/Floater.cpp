@@ -411,82 +411,76 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst, CVecto
 {
     CVector vec = pVehicle->GetPosition();
 
-    // FAKEMATCH: the original gives this branch more than ~60% to the body (any weight from 3:2 up gives its register
-    // allocation, where ApplyTurnForce's offset vector is copied with ldm/stm r0, r5, r6; at 50/50 its words land in
-    // r0, r6, r5 and are copied with ldrd/ldr). Nothing in the source as the line table shows it (the call starts the
-    // condition, column 6) gives an i1 call result a branch weight in LLVM 5's heuristics (journal
-    // 2026-10-31, chunk #187's close).
-    if (__builtin_expect(CWaterLevel::GetWaterLevel(vec.x, vec.y, vec.z, &fWaterLevel,
-                                                    pVehicle->m_nPhysicalFlags.bForceFullWaterCheck, NULL),
-                         1))
+    // The locals are declared straight in the if's body, not in a block of their own: the original's lexical block
+    // runs from `mat = ...` to the returns (+0x4c..+0x364), and the returns leaving their scope keep a cleanup block
+    // that gives the original's register allocation (issue #886).
+    if (CWaterLevel::GetWaterLevel(vec.x, vec.y, vec.z, &fWaterLevel, pVehicle->m_nPhysicalFlags.bForceFullWaterCheck,
+                                   NULL))
     {
         mat = pVehicle->GetMatrix();
 
         PreCalcSetup(pVehicle, fBouyConst);
 
+        tWaterLevel WaterLevelStatus;
+        CVector vecWaterLoc, vecWaterNorm;
+        float x, y;
+        int16 i, j;
+        float fCurrentVolume = 0.0f;
+        float fVolumeMult = 1.0f / ((MaxLimits.z - MinLimits.z) * 9.0f);
+
+        for (x = MinLimits.x, i = 0; i < 3; i++, x += xstep)
         {
-            tWaterLevel WaterLevelStatus;
-            CVector vecWaterLoc, vecWaterNorm;
-            float x, y;
-            int16 i, j;
-            float fCurrentVolume = 0.0f;
-            float fVolumeMult = 1.0f / ((MaxLimits.z - MinLimits.z) * 9.0f);
-
-            for (x = MinLimits.x, i = 0; i < 3; i++, x += xstep)
+            for (j = 0, y = MinLimits.y; j < 3; j++, y += ystep)
             {
-                for (j = 0, y = MinLimits.y; j < 3; j++, y += ystep)
+                vecWaterLoc = CVector(x, y, 0.0f);
+                vecWaterNorm = CVector(0.0f, 0.0f, 1.0f);
+
+                FindWaterLevelNorm(ShipPos, &vecWaterLoc, &WaterLevelStatus, &vecWaterNorm);
+
+                static float MellowNormal = 2.0f;
+                vecWaterNorm = (vecWaterNorm + CVector(0.0f, 0.0f, MellowNormal)) / (MellowNormal + 1.0f);
+
+                switch (pVehicle->GetModelIndex())
                 {
-                    vecWaterLoc = CVector(x, y, 0.0f);
-                    vecWaterNorm = CVector(0.0f, 0.0f, 1.0f);
+                case 484:
+                    fVolMultiplier = fBoatVolumeDistributionSail[j][i];
+                    break;
+                case 472:
+                case 473:
+                    fVolMultiplier = fBoatVolumeDistributionDinghy[j][i];
+                    break;
+                case 446:
+                case 452:
+                case 493:
+                case 595:
+                    fVolMultiplier = fBoatVolumeDistributionSpeed[j][i];
+                    break;
+                default:
+                    fVolMultiplier = fBoatVolumeDistribution[j][i];
+                    break;
+                }
 
-                    FindWaterLevelNorm(ShipPos, &vecWaterLoc, &WaterLevelStatus, &vecWaterNorm);
+                if (WaterLevelStatus != HIGH_N_DRY)
+                {
+                    fCurrentVolume = fVolumeMult * SimpleSumBuoyancyData(vecWaterLoc, WaterLevelStatus);
+                    fCurrentVolume = fCurrentVolume * BuoyancyConstant * CTimer::GetTimeStep();
 
-                    static const float MellowNormal = 2.0f;
-                    vecWaterNorm = (vecWaterNorm + CVector(0.0f, 0.0f, MellowNormal)) / (MellowNormal + 1.0f);
+                    CVector vecPointSpeed(x, y, 0.0f);
+                    vecPointSpeed = Multiply3x3(pVehicle->GetMatrix(), vecPointSpeed);
+                    vecPointSpeed = pVehicle->GetSpeed(vecPointSpeed);
 
-                    switch (pVehicle->GetModelIndex())
-                    {
-                    case 484:
-                        fVolMultiplier = fBoatVolumeDistributionSail[j][i];
-                        break;
-                    case 472:
-                    case 473:
-                        fVolMultiplier = fBoatVolumeDistributionDinghy[j][i];
-                        break;
-                    case 446:
-                    case 452:
-                    case 493:
-                    case 595:
-                        fVolMultiplier = fBoatVolumeDistributionSpeed[j][i];
-                        break;
-                    default:
-                        fVolMultiplier = fBoatVolumeDistribution[j][i];
-                        break;
-                    }
+                    float fNormalSpeed = DotProduct(vecPointSpeed, vecWaterNorm);
+                    fCurrentVolume *= MAX(1.0f - pVehicle->pHandling->fSuspensionDamping * fNormalSpeed, 0.0f);
 
-                    if (WaterLevelStatus != HIGH_N_DRY)
-                    {
-                        fCurrentVolume = fVolumeMult * SimpleSumBuoyancyData(vecWaterLoc, WaterLevelStatus);
-                        fCurrentVolume = fCurrentVolume * BuoyancyConstant * CTimer::GetTimeStep();
+                    pBuoyancyForce->z += fCurrentVolume;
 
-                        CVector vecPointSpeed(x, y, 0.0f);
-                        vecPointSpeed = Multiply3x3(pVehicle->GetMatrix(), vecPointSpeed);
-                        vecPointSpeed = pVehicle->GetSpeed(vecPointSpeed);
-
-                        float fNormalSpeed = DotProduct(vecPointSpeed, vecWaterNorm);
-                        fCurrentVolume *=
-                            CMaths::Max(1.0f - pVehicle->pHandling->fSuspensionDamping * fNormalSpeed, 0.0f);
-
-                        pBuoyancyForce->z += fCurrentVolume;
-
-                        if (!bCollidingWithMap)
-                            pVehicle->ApplyTurnForce(fCurrentVolume * vecWaterNorm, Multiply3x3(mat, vecWaterLoc));
-                    }
+                    if (!bCollidingWithMap)
+                        pVehicle->ApplyTurnForce(fCurrentVolume * vecWaterNorm, Multiply3x3(mat, vecWaterLoc));
                 }
             }
-
-            VolumeUnderWater = fVolumeMult * VolumeUnderWater;
         }
+
+        VolumeUnderWater = fVolumeMult * VolumeUnderWater;
 
         *pCentreOfBuoyancy = Multiply3x3(mat, CentreOfBuoyancy);
 
