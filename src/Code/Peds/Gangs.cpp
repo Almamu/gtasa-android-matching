@@ -1,4 +1,5 @@
 #include "Gangs.h"
+#include "PopCycle.h"
 #include "population.h"
 #include "../Control/carctrl.h"
 #include "../Renderer/Streaming.h"
@@ -62,18 +63,18 @@ void CGangs::SetGangPedModelOverride(Int16 GangIndex, int8 PedModOverride)
     Gang[GangIndex].PedModelOverride = PedModOverride;
 }
 
-// the gangs' ped groups start at group 18 (a name isn't in the DWARF)
 uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
 {
     CGangInfo *pGang = &Gang[GangIndex];
     int32 override = pGang->PedModelOverride;
     if (override != -1)
-        return CPopulation::GetPedGroupPed(GangIndex + 18, 0, CPopulation::CurrentWorldZone);
-    CCarCtrl::InitSequence(CPopulation::GetNumPedsInGroup(GangIndex + 18, 0));
-    for (Int32 i = 0; i < CPopulation::GetNumPedsInGroup(GangIndex + 18, 0); i++)
+        return CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, 0, CPopulation::CurrentWorldZone);
+    CCarCtrl::InitSequence(CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0));
+    for (Int32 i = 0; i < CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0); i++)
     {
         Int32 ModelInArray = CCarCtrl::FindSequenceElement(i);
-        Int32 MI = CPopulation::GetPedGroupPed(GangIndex + 18, ModelInArray, CPopulation::CurrentWorldZone);
+        Int32 MI =
+            CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, ModelInArray, CPopulation::CurrentWorldZone);
         if (CStreaming::HasModelLoaded(MI))
             return MI;
     }
