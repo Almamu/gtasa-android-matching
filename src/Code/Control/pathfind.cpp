@@ -596,22 +596,18 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNo
             *pDirectionFound = 0;
             return;
         }
-
-        // FAKEMATCH: the near path must reach the IsEmpty test below without passing a test of StartNode and with a
-        // value jump threading can't relate to the test above (else it threads the near path past that test and
-        // StartNode ends up as two halves, spilled: 8 more bytes of frame), so a goto skips the call. The original's
-        // call is at depth 2 (2407:15), one tab deeper than here; no structured form found (#1075).
-        if ((CurrentCoors - FindNodePointer(*pCurrentNode)->GetCoors()).Magnitude() <=
-            CMaths::Max(7.0f, FindNodePointer(*pCurrentNode)->Width / 8.0f))
-        {
-            StartNode = *pCurrentNode;
-            goto StartNodeFound;
-        }
     }
 
-    StartNode = FindNodeClosestToCoors(CurrentCoors, GraphType, 999999.9f, false, false, false, false, false);
+    // One test for both ways of needing the nearest node, as the original's line table has it: the call is at depth 2
+    // (2407:15) under a one-line condition at depth 1 (2405) whose ->Width operand starts 32 columns before Width
+    // (#1075). The re-tests of pCurrentNode are threaded away, so the near path reaches the IsEmpty test below directly
+    if (!pCurrentNode || pCurrentNode->IsEmpty() ||
+        (CurrentCoors - FindNodePointer(*pCurrentNode)->GetCoors()).Magnitude() >
+            CMaths::Max(7.0f, FindNodePointer(*pCurrentNode)->Width / 8.0f))
+        StartNode = FindNodeClosestToCoors(CurrentCoors, GraphType, 999999.9f, false, false, false, false, false);
+    else
+        StartNode = *pCurrentNode;
 
-StartNodeFound:
     if (StartNode.IsEmpty() || !IsRegionLoaded(StartNode))
     {
         pResultNode->SetEmpty();
