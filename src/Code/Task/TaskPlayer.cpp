@@ -152,11 +152,14 @@ void CheckForTargetToPutHandsUp(CPlayerPed *pPlayerPed, CPed *pTargetPed)
     }
 }
 
-// Same size as the original, taken from it (config/nonmatching.csv); the code of every block matches. Left: block
-// placement. The original lays out the else-else after line 712 (`!ONLYFREEAIM || ...`) after the 533-536 blocks, and
-// the `IsLockOnMode()` false path of line 626 after the 533 task-use-gun call; ours places both first, as their block
-// frequencies come out a few percent higher than the blocks the original picks (0.00198 against 0.00191:
-// `-debug-only=block-placement`), which also turns line 712's CANAIM retest (`cmp r0, #0; beq`) into a `cbz`.
+// The aiming condition's `(fire type != MELEE || WeaponType == KNIFE)` (line 603) is in the original's order, though
+// the code tests the weapon type first: the early SimplifyCFG merges the knife test into the fire-type branch (an
+// `or i1`: the knife block has no load), Reassociate puts the knife compare first, and instruction selection splits it
+// back into two branches, the second without a debug location (the original's fire-type compare has no row of its
+// own, and the knife compare sits at the `||` column). Written the other way round the two stay separate branches with
+// their own heuristic probabilities, the targeting blocks' frequencies come out about 4% higher, and block placement
+// puts the else-else after line 712 and line 626's `IsLockOnMode()` false path before the blocks the original lays
+// out first.
 // Unconfirmed: the stealth kill's nAttackCombo value (-1: jump threading removed the test at line 380, leaving only the
 // sign extension the CTaskSimpleFight constructor shares), and the look-at condition's grouping (line 854: one line,
 // with columns that fit `currTarget && (A) || (B)`, which keeps a NULL-target path the original doesn't have;
@@ -521,7 +524,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
         WeaponType != WEAPONTYPE_DETONATOR && WeaponType != WEAPONTYPE_NIGHTVISION &&
         WeaponType != WEAPONTYPE_INFRARED && !TheCamera.Using1stPersonWeaponMode() &&
         (TheCamera.IsTargetingActive(pPlayerPed) ||
-         ((WeaponType == WEAPONTYPE_KNIFE || pWeaponInfo->GetWeaponFireType() != FIRETYPE_MELEE) &&
+         ((pWeaponInfo->GetWeaponFireType() != FIRETYPE_MELEE || WeaponType == WEAPONTYPE_KNIFE) &&
           pPad->GetEnterTargeting())))
     {
         CheckForTargetToPutHandsUp(pPlayerPed, pTargetPed);
