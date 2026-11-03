@@ -1,6 +1,7 @@
 #include "PedModelInfo.h"
 #include "../Core/General.h"
 #include "../Core/Game.h"
+#include "../Core/SurfaceTable.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/handy.h"
 #include "../../RWMBR/SDK/plugin/hanim/rphanim.h"
@@ -15,12 +16,18 @@ RwObjectNameIdAssocation CPedModelInfo::m_pPedIds[] = {
 };
 
 colModelNodeInfo CPedModelInfo::m_pColNodeInfos[] = {
-    {NULL, 5, 9, 0.05f, 0.0f, 0.0f, 0.15f},   {NULL, 3, 3, 0.2f, 0.0f, 0.0f, 0.2f},
-    {NULL, 3, 3, 0.0f, 0.0f, 0.0f, 0.2f},     {NULL, 2, 4, -0.1f, 0.0f, 0.0f, 0.2f},
-    {NULL, 32, 5, 0.06f, 0.0f, 0.0f, 0.14f},  {NULL, 22, 6, 0.06f, 0.0f, 0.0f, 0.14f},
-    {NULL, 33, 5, 0.05f, 0.0f, 0.0f, 0.14f},  {NULL, 23, 6, 0.05f, 0.0f, 0.0f, 0.14f},
-    {NULL, 42, 7, -0.1f, 0.0f, 0.0f, 0.18f},  {NULL, 52, 8, -0.1f, 0.0f, 0.0f, 0.18f},
-    {NULL, 43, 7, -0.18f, 0.0f, 0.0f, 0.16f}, {NULL, 53, 8, -0.18f, 0.0f, 0.0f, 0.16f},
+    {NULL, BONETAG_HEAD, PED_SPHERE_HEAD, 0.05f, 0.0f, 0.0f, 0.15f},
+    {NULL, BONETAG_SPINE1, PED_SPHERE_CHEST, 0.2f, 0.0f, 0.0f, 0.2f},
+    {NULL, BONETAG_SPINE1, PED_SPHERE_CHEST, 0.0f, 0.0f, 0.0f, 0.2f},
+    {NULL, BONETAG_SPINE, PED_SPHERE_MIDSECTION, -0.1f, 0.0f, 0.0f, 0.2f},
+    {NULL, BONETAG_L_UPPERARM, PED_SPHERE_UPPERARM_L, 0.06f, 0.0f, 0.0f, 0.14f},
+    {NULL, BONETAG_R_UPPERARM, PED_SPHERE_UPPERARM_R, 0.06f, 0.0f, 0.0f, 0.14f},
+    {NULL, BONETAG_L_FOREARM, PED_SPHERE_UPPERARM_L, 0.05f, 0.0f, 0.0f, 0.14f},
+    {NULL, BONETAG_R_FOREARM, PED_SPHERE_UPPERARM_R, 0.05f, 0.0f, 0.0f, 0.14f},
+    {NULL, BONETAG_L_CALF, PED_SPHERE_LEG_L, -0.1f, 0.0f, 0.0f, 0.18f},
+    {NULL, BONETAG_R_CALF, PED_SPHERE_LEG_R, -0.1f, 0.0f, 0.0f, 0.18f},
+    {NULL, BONETAG_L_FOOT, PED_SPHERE_LEG_L, -0.18f, 0.0f, 0.0f, 0.16f},
+    {NULL, BONETAG_R_FOOT, PED_SPHERE_LEG_R, -0.18f, 0.0f, 0.0f, 0.16f},
 };
 
 void CPedModelInfo::SetClump(RpClump *pClump)
@@ -139,7 +146,7 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
         pColSpheres[i].m_vecCentre = posn;
         pColSpheres[i].m_fRadius = m_pColNodeInfos[i].fRadius;
 
-        pColSpheres[i].m_data.m_nSurfaceType = 62;
+        pColSpheres[i].m_data.m_nSurfaceType = SURFACE_TYPE_PED;
         pColSpheres[i].m_data.m_nPieceType = m_pColNodeInfos[i].nPieceType;
     }
 
@@ -188,7 +195,7 @@ CColModel *CPedModelInfo::AnimatePedColModelSkinned(RpClump *pClump)
 
     posn = zero;
     *pResultantMatrix = *pInvertMatrix;
-    nBone = RpHAnimIDGetIndex(pHierarchy, 3);
+    nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_SPINE1);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
     RwMatrixTransform(pResultantMatrix, pMatrix, rwCOMBINEPRECONCAT);
 
@@ -228,7 +235,7 @@ CColModel *CPedModelInfo::AnimatePedColModelSkinnedWorld(RpClump *pClump)
     }
 
     posn = zero;
-    nBone = RpHAnimIDGetIndex(pHierarchy, 3);
+    nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_SPINE1);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
 
     RwV3dTransformPoints(&posn, &posn, 1, pMatrix);
