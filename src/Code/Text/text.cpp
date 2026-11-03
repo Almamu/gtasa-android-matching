@@ -389,11 +389,18 @@ void CText::LoadMissionPackText()
     ChunkHeader Head;
     UInt16 loop;
     Bool8 Found;
-    // FAKEMATCH: declared Text-first only to reach the original's size for config/nonmatching.csv; Load and
-    // LoadMissionText match with Key-first, which here is 4 bytes long (the TKEY body's flag copy block is placed
-    // before the body instead of falling into the loop header). With Key-first everything else matches (ratio 0.98):
-    // block placement (-debug-only=block-placement) picks that copy block as the chunk loop's top, being the chunk
-    // header block's only single-successor predecessor in the loop; the original lays out the TKEY body first.
+    // FAKEMATCH (#1233): declared Text-first, with bReadTextChunk = false assigned first below, only to reach the
+    // original's size for config/nonmatching.csv (the chunk loop's blocks then come out in another order). The DWARF
+    // lists bReadTextChunk before bReadKeyChunk, which is what assigning bReadKeyChunk = false first gives (our
+    // listing follows the assignments in reverse); with that, either declaration order is 4 bytes long and otherwise
+    // matches (ratio 0.98): the TKEY body's flag copy block (str r0, [sp, #0xc]) comes before the TKEY body instead of
+    // after it. Why (-debug-only=block-placement,branchfolding): block placement's first layout is the original's
+    // (-mllvm -branch-fold-placement=false gives the original's chunk loop), but the BranchFolder it runs afterwards
+    // tail-merges the two ReadEndian failures' movs r6, #0 blocks into the ignore loop's, which that layout put right
+    // before the return block, so placement lays everything out again from the new order: the copy block is again the
+    // inner loop's top, but now the TKEY body precedes the header in function order and is force-placed after it.
+    // The original's placement ran once, so its three failure copies were one block before placement, or its first
+    // layout differed; no source shape found gives either.
     // The helpers' unused locals (C, SizeRead, CharacterFromFile, loop, from the DWARF) change nothing here.
     Bool8 bReadTextChunk, bReadKeyChunk;
     Char Filename[50];
