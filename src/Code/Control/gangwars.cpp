@@ -33,6 +33,7 @@
 #include "../Text/text.h"
 #include "../Vehicles/Automobile.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 #include "carctrl.h"
 #include "gamelogic.h"

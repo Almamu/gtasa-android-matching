@@ -168,7 +168,8 @@ void CEntryExitManager::Update()
                     if (camToEE.MagnitudeSqr() < 40.0f * 40.0f)
                     {
                         posn.z += 1.0f;
-                        C3dMarkers::PlaceMarkerCone((uint32)pEntryExit, posn, 2.0f, 255, 255, 0, 255, 1024, 1.0f, 5, 0);
+                        C3dMarkers::PlaceMarkerCone((u_native)pEntryExit, posn, 2.0f, 255, 255, 0, 255, 1024, 1.0f, 5,
+                                                    0);
                     }
                 }
             }

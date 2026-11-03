@@ -332,7 +332,7 @@ static RwStream *HAnimRead(RwStream *stream, RwInt32 binaryLength, void *object,
                 ptr = RwMalloc(sizeof(RwMatrix) * numNodes + 15, 0);
 
                 memset(ptr, 0, sizeof(RwMatrix) * numNodes + 15);
-                pHierarchy->pMatrixArray = (RwMatrix *)(((RwUInt32)ptr + 15) & ~15);
+                pHierarchy->pMatrixArray = (RwMatrix *)(((uintptr_t)ptr + 15) & ~15);
                 pHierarchy->pMatrixArrayUnaligned = ptr;
             }
             else
@@ -440,7 +440,7 @@ RpHAnimHierarchy *RpHAnimHierarchyCreate(RwInt32 numNodes, RwUInt32 *nodeFlags, 
     if (!(flags & rpHANIMHIERARCHYNOMATRICES))
     {
         ptr = RwMalloc(sizeof(RwMatrix) * numNodes + 15, 0);
-        pHierarchy->pMatrixArray = (RwMatrix *)(((RwUInt32)ptr + 15) & ~15);
+        pHierarchy->pMatrixArray = (RwMatrix *)(((uintptr_t)ptr + 15) & ~15);
         pHierarchy->pMatrixArrayUnaligned = ptr;
     }
     else

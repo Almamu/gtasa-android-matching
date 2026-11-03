@@ -121,7 +121,7 @@ RpAtomic *CCustomRoadsignMgr::SetupRoadsignAtomic(RpAtomic *pAtomic, char *Roads
 
 static RpMaterial *SetMaterialAlphaCB(RpMaterial *pMaterial, void *data)
 {
-    uint32 alpha = (uint32)data;
+    uint32 alpha = (uint32)(u_native)data;
     RwRGBA *matCol = RpMaterialGetColor(pMaterial);
 
     RwRGBA color = *matCol;

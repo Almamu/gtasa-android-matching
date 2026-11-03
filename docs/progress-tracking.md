@@ -137,13 +137,23 @@ functions and code sizes (baseline: 4,405,532 bytes in 15,644 functions, [binari
   (`build/arm64/cc/<object>`, compiled by `GTASA_ARCH=arm64 tools/cc.sh`, #1677) has a function of one of its names
   whose bytes equal the original's but for what the linker fills in. That's `tools/funcdiff.py`'s comparison, which
   masks only the field each AArch64 relocation fills in (ADRP pages, the low 12 bits of an ADD or LDR, branch and BL
-  targets, GOT slots) and puts back the 27 instructions ld moved into Cortex-A53 erratum veneers
+  targets, GOT slots), also masks a B or BL that leaves the function with no relocation (a call to a local function,
+  resolved by the assembler, whose offset moves with the sizes of the functions in between; its target isn't
+  checked), and puts back the 27 instructions ld moved into Cortex-A53 erratum veneers
   ([binaries.md](binaries.md#code-size-arm64)). armv7 instead counts a whole unit once it builds from `src/` and the
   relinked library is identical; there's no arm64 relink yet (#1680), so arm64 can't make that claim. Until then
   `non_matching` and `linked` stay 0, and `config/nonmatching.csv` and the `wip/` drafts (armv7's) aren't used.
   With no arm64 objects, everything is unmatched, and the report is still written.
-- **`make report-arm64` doesn't compile anything** or depend on armv7's compare: it reads whatever objects are in
-  `build/arm64/cc`. Once the arm64 compile exists, the target should depend on it.
+- **`make report-arm64` compiles first**: it runs `make -k compile ARCH=arm64` (every unit with a source, into
+  `build/arm64/cc`; with all cores unless make already runs in parallel), then the report. A unit that doesn't
+  compile is only warned about, and its functions count as unmatched. It doesn't depend on armv7's compare. First
+  run (2026-11-03, #1677): 14,265 of 15,644 functions and 3,229,420 of 4,405,532 bytes matching (Game 2,882,928 of
+  3,891,856 bytes, RenderWare 282,416 of 429,784, Platform 64,076 of 83,892); a clean compile under wine takes about
+  a minute on 24 cores.
+- `tools/funcdiff.py lib/arm64-v8a/libGTASA.so --counts build/arm64/decompiled.txt` counts per compiled object
+  instead (19,130 of 20,575): every function symbol of our objects, so third-party units (1,400 of 1,402 matching)
+  and each object's own copy of an inline or template function count, where the report counts each of the
+  original's functions once and leaves third-party code out.
 - `tools/funcdiff.py lib/arm64-v8a/libGTASA.so build/arm64/cc/<object> [-v]` checks one arm64 object by hand (`-v`
   disassembles AArch64).
 

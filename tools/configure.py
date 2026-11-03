@@ -26,6 +26,13 @@ from its piece (build/wip.txt, `make report`). A wip/ source that doesn't compil
 Compiling (build/cc, `make compile`) needs only src/ and the NDK; grafting and linking need the original's pieces.
 CI compiles a pull request's src/ before the original is on the runner (docs/workflow.md#ci).
 config/nonmatching.csv may come from a pull request too, so its rows are checked before they reach a recipe.
+
+    python tools/configure.py --arch arm64 [-o build/arm64/units.mk]
+
+The arm64 build (lib/arm64-v8a; docs/toolchain.md#arm64-flags) only compiles, for now: the same src/ and
+thirdparty/ units with tools/cc.sh --arch arm64 into build/arm64/cc (ARM64_CC_OBJS, `make compile ARCH=arm64`), and
+build/arm64/decompiled.txt lists them for tools/funcdiff.py --list (`make diff ARCH=arm64`). There are no pieces or
+link yet, and config/nonmatching.csv (armv7's functions taken from the original) doesn't apply.
 """
 import argparse
 import csv
@@ -100,8 +107,12 @@ def thirdparty_source(rows, source):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("units", nargs="?", default="config/units.csv")
-    ap.add_argument("-o", "--out", default=f"{BUILD}/units.mk")
+    ap.add_argument("-o", "--out")
+    ap.add_argument("--arch", choices=("armv7", "arm64"), default="armv7")
     args = ap.parse_args()
+    if args.arch == "arm64":
+        return arm64(args.units, args.out or f"{BUILD}/arm64/units.mk")
+    args.out = args.out or f"{BUILD}/units.mk"
 
     with open(args.units) as f:
         units = [u for u in csv.DictReader(f) if u["area"] != "ndk"]
@@ -188,6 +199,38 @@ def main():
                      "".join(f"{o}\t{obj}\n" for o, obj in wip))
     print(f"{args.out}: {len(objs)} units, {len(decompiled) - len(vendored)} from {SRC}/, {len(vendored)} from"
           f" {THIRDPARTY}/, {len(wip)} drafts in {WIP}/")
+
+
+def arm64(units_csv, out):
+    """The arm64 build's compile rules: every unit with a source under src/ or thirdparty/, compiled only."""
+    with open(units_csv) as f:
+        units = [u for u in csv.DictReader(f) if u["area"] != "ndk"]
+    thirdparty = thirdparty_sources(os.path.join(os.path.dirname(units_csv), "thirdparty.csv"))
+    cc = f"{BUILD}/arm64/cc"
+    rules, ccobjs, listed = [], [], []
+    for u in units:
+        opts = ["--arch arm64"] + (["--lib"] if u["area"] == "thirdparty" else []) + \
+            ([f"--{u['language']}"] if u["language"] else [])
+        incs = "".join(f" {f}" for prefix, flags in FLAGS.items() if u["source"].startswith(prefix) for f in flags)
+        src = f"{SRC}/{u['source']}" if u["source"] else None
+        lib = thirdparty_source(thirdparty, u["source"]) if u["area"] == "thirdparty" and u["source"] else None
+        compiled = f"{cc}/{u['object']}"
+        if lib:
+            extra = "".join(f" {f}" for f in lib[1])
+            rules.append(f"{esc(compiled)}: {esc(lib[0])} tools/cc.sh config/thirdparty.csv\n"
+                         f"\ttools/cc.sh {' '.join(opts)} '$<' '$@'{extra} -w -MMD -MP -MF '$@.d' -MQ '$@'\n")
+        elif src and os.path.isfile(src):
+            rules.append(f"{esc(compiled)}: {esc(src)} tools/cc.sh\n"
+                         f"\ttools/cc.sh {' '.join(opts)} '$<' '$@' -I{SRC}{incs} -MMD -MP -MF '$@.d' -MQ '$@'\n")
+        else:
+            continue
+        ccobjs.append(esc(compiled))
+        listed.append(compiled)
+    text = ["# Written by tools/configure.py --arch arm64 from config/units.csv; don't edit.\n",
+            "ARM64_CC_OBJS := \\\n" + "".join(f"  {o} \\\n" for o in ccobjs) + "\n", *rules]
+    write_if_changed(out, "\n".join(text))
+    write_if_changed(os.path.join(os.path.dirname(out), "decompiled.txt"), "".join(f"{c}\n" for c in listed))
+    print(f"{out}: {len(ccobjs)} units to compile for arm64")
 
 
 if __name__ == "__main__":

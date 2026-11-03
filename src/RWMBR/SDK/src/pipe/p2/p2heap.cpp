@@ -68,7 +68,7 @@ static rxHeapSuperBlockDescriptor *HeapSuperBlockCreate(RwUInt32 size)
 
     if (superBlock != NULL)
     {
-        superBlock->start = (void *)(((RwUInt32)(superBlock + 1) + 127) & ~127);
+        superBlock->start = (void *)(((uintptr_t)(superBlock + 1) + 127) & ~127);
         superBlock->size = size;
         superBlock->next = NULL;
     }

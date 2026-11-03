@@ -57,14 +57,14 @@ static void FrameFindByHashKeyCBskin(AnimBlendFrameData *pFrameData, void *pData
 
     if (animName)
     {
-        if (CKeyGen::GetUppercaseKey(animName) == (uint32)pData)
+        if (CKeyGen::GetUppercaseKey(animName) == (uint32)(u_native)pData)
             pFrameDataFound = pFrameData;
     }
 }
 
 static void FrameFindByHashKeyCBnonskin(AnimBlendFrameData *pFrameData, void *pData)
 {
-    if (CKeyGen::GetUppercaseKey(GetFrameNodeName(pFrameData->pFrame)) == (uint32)pData)
+    if (CKeyGen::GetUppercaseKey(GetFrameNodeName(pFrameData->pFrame)) == (uint32)(u_native)pData)
         pFrameDataFound = pFrameData;
 }
 
@@ -84,7 +84,7 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrameFromHashKey(RpClump *pClump, uint32
 
 static void FrameFindByBoneCB(AnimBlendFrameData *pFrameData, void *pData)
 {
-    if (pFrameData->boneTag == (int32)pData)
+    if (pFrameData->boneTag == (int32)(u_native)pData)
         pFrameDataFound = pFrameData;
 }
 

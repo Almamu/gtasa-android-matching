@@ -689,7 +689,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed)
 
 LOOK_AT:
     // The original stores the pointer's lowest bit (an integer cast to the 1-bit field), not a != NULL test
-    pPlayerPed->GetPlayerData()->m_bHaveTargetSelected = (uint32)pPlayerPed->GetWeaponLockOnTarget();
+    pPlayerPed->GetPlayerData()->m_bHaveTargetSelected = (uint32)(u_native)pPlayerPed->GetWeaponLockOnTarget();
 
     CEntity *currTarget = pPlayerPed->GetWeaponLockOnTarget();
     bool8 targetOnGround = false;

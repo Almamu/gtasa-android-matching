@@ -24,6 +24,7 @@
 #include "../Peds/PedIntelligence.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Objects/CutsceneObject.h"
 #include "../Peds/copped.h"
 #include "Timer.h"

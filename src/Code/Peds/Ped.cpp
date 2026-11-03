@@ -2522,7 +2522,7 @@ bool CPed::CanStrafeOrMouseControl()
 
 RwObject *SetAtomicVisibilityCB(RwObject *pObject, void *data)
 {
-    if (CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) == (int32)data)
+    if (CVisibilityPlugins::GetAtomicId((RpAtomic *)pObject) == (int32)(u_native)data)
         RpAtomicSetFlags((RpAtomic *)pObject, rpATOMICRENDER);
     else
         RpAtomicSetFlags((RpAtomic *)pObject, 0);

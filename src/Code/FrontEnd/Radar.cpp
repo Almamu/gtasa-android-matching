@@ -33,6 +33,7 @@
 #include "../Objects/CutsceneObject.h"
 #include "../Peds/copped.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Vehicles/Vehicle.h"
 #include "../ModelInfo/VehicleModelInfo.h"

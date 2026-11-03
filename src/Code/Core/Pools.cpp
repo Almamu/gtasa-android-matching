@@ -12,6 +12,7 @@
 #include "../Task/Task.h"
 #include "../Task/TaskAllocator/taskallocator.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Weapons/ProjectileInfo.h"
 #include "Dummy.h"
 #include "../Control/Route.h"

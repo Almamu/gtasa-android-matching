@@ -247,6 +247,77 @@ Drop `-ffinite-math-only` for third-party libraries, and use `ndk-clang` for C f
 with the Windows NDK's `clang.exe` under wine instead of `ndk-clang++` ([the Windows host](#the-windows-host)), or with
 `ndk-clang`/`ndk-clang++` when `GTASA_CLANG=linux`.
 
+### arm64 flags
+
+The arm64 build (`lib/arm64-v8a/libGTASA.so`) was compiled by the same compiler (same `.comment` and
+`DW_AT_producer`, the same `C:/NVPACK/android-ndk-r15c` paths) from the same source tree (the coordinator's
+declaration comparison, 2026-11-03: 89,197 of 89,274 declarations present in both DWARFs sit on the same line; the
+rest are per-architecture conditionals, below). `tools/cc.sh --arch arm64` (or `GTASA_ARCH=arm64`) compiles for it:
+
+```sh
+clang.exe -target aarch64-none-linux-android \
+  -gcc-toolchain $ANDROID_NDK_HOME/toolchains/aarch64-linux-android-4.9/prebuilt/linux-x86_64 \
+  --sysroot=$ANDROID_NDK_HOME/sysroot -isystem $ANDROID_NDK_HOME/sysroot/usr/include/aarch64-linux-android \
+  -D__ANDROID_API__=24 \
+  -O2 -g -fpic -fno-strict-aliasing -fstack-protector -funwind-tables -fno-math-errno -ffp-contract=fast \
+  [C++: -std=gnu++14 -fno-exceptions -fno-rtti + libc++'s include paths] [game code: -ffinite-math-only]
+```
+
+armv7's flags, for the other target (no `-march`/`-mcpu`), plus `-ffp-contract=fast`. **Measured** (2026-11-03) by
+compiling every unit with a source (711: `src/` and `thirdparty/`, the tree as of #1677) once per variant and
+counting the functions that match `lib/arm64-v8a` byte for byte (`tools/funcdiff.py --counts`):
+
+| Variant (added to the flags above) | Matching functions of 20,575 | |
+|---|---|---|
+| none (the flags above) | **18,505** | before the pool typedefs (below) and the local-branch masking |
+| `-ffp-contract=on` | 17,133 | on the current tree 17,279 against 18,671 (and 17,991 against 19,113 with the masking below); no object gains |
+| `-ffp-contract=off` | 16,652 | so `fast`: the original fuses `fmul`+`fadd` into `fmadd`/`fmsub`, also across statements |
+| `-fno-finite-math-only` | 16,951 | game code uses it as on armv7 |
+| `-fmath-errno` | 17,688 | |
+| `-fstrict-aliasing` | 16,901 | |
+| `-fstack-protector-strong` / `-fno-stack-protector` | 15,879 / 17,777 | plain `-fstack-protector`, as armv7 |
+| `-O3` / `-Os` | 16,435 / 13,240 | |
+| `-g0` | 18,205 | `-g` changes code here too |
+| `-mcpu=cortex-a53` / `-mcpu=cortex-a57` | 7,297 / 8,180 | generic scheduling |
+| `-ffast-math` | 16,140 | |
+| `-D__ANDROID_API__=21` / `23` | 18,413 / same as 24 | headers of API 23 or later (`stderr` is a symbol, as on armv7); 23 and 24 give the same code, 24 kept from armv7 (**unconfirmed**) |
+| `-fno-unwind-tables` | same | no code change; the original's `.eh_frame` covers game code, so kept (**unconfirmed** whether clang adds it by default for aarch64) |
+
+No variant makes any object match more functions than the flags above, except a handful of 1–2-function noise
+(`-ffp-contract=off` in `TouchInterface.o` and `bameshop.o`, `-fmath-errno` in `fxEmitter.o`, `-fno-stack-protector`
+in `WidgetListShop.o`), so there's no sign of per-file overrides. The API level from the binary: it imports `stderr`
+(API 23 and later in the unified headers) and no `LIBC_N` symbol (armv7's `LIBC_N` imports are all `__aeabi_*`, which
+arm64 doesn't have), and no import is declared only from API 24 on, so 23 vs 24 can't be told apart.
+
+`tools/funcdiff.py` handles AArch64 objects: a relocation masks only the bits it fills (a `bl`'s imm26, an `adrp`'s
+page, an `add`/`ldr`'s low 12 bits), and a `b`/`bl` to outside the function with no relocation (the assembler
+resolves calls to local functions of the same section itself, so their offsets depend on the sizes in between) is
+masked too. That last mask doesn't check the target, so a call to the wrong local function would pass.
+
+**Open:** `CMatrix::SetRotateZOnly` (and the other `SetRotate*`) call `cosf` before `sinf` in the arm64 original and
+`sinf` first in ours and on armv7, with the same source lines (`Maths.h:49` then `:48`); with `-fno-math-errno` both
+are unchained `FSIN`/`FCOS` libcalls, so the DAG scheduler orders them. No variant above reproduces it.
+
+**Per-architecture conditionals in the original** (same source tree, so arm64 differences go in as the original's
+conditionals, not as rewrites). The macro the original tested is unknown; ours test `__aarch64__` (**unconfirmed**):
+
+- `OSWrapper/arch64define.h`: `u_native` (and `s_native`) is `uint32_t` at line 19 in the armv7 DWARF and
+  `unsigned long long` at line 25 in the arm64 one.
+- `Code/Core/Pools.h`: the same lines name other pool element sizes: `CVehiclePool` is `CPool<CVehicle, CHeli>` on
+  armv7 and `CPool<CVehicle, CPlane>` on arm64, `CTaskPool`'s `char[128]` is `char[168]`, `CEventPool`'s `char[68]`
+  is `char[88]` (lines 57, 91, 92 in both). Units that use the vehicle pool include `Planes.h` beside `Heli.h`.
+- `Code/Core/Arch64Serialize.h`: the save-game `*Serialize` structs; armv7 compiles 18 declarations from it, arm64
+  120, so most of it is inside a 64-bit conditional. Not reproduced yet (#1678): the `Save`/`Load`/`Serialize`
+  functions of `savegame_overlay.cpp` don't match on arm64.
+- The vendored NVIDIA `nv_hhdds.cpp` adds its mip offsets in a pointer-sized integer (`NvOffset`; the arm64 code is a
+  64-bit `saddw`), recorded in its patch.
+
+Pointer-to-integer casts in `src/` that arm64 rejects (`cast from pointer to smaller type`) are written with
+`u_native` (`uintptr_t` in RenderWare's own core and plugins): `(u_native)p & 3`, `(int32)(u_native)data` where the
+arm64 code compares 32 bits, `(u_native)data` where it compares 64 (`SetVehicleAtomicVisibilityCB`,
+`RemoveUpgradeCB`). armv7's code is the same either way (`make` stays identical); the spellings themselves are
+guesses.
+
 ## Checking a match
 
 `tools/funcdiff.py` compares every function in one or more of our objects with the same-named function in the

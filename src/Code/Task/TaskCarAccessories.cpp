@@ -41,6 +41,7 @@
 #include "../Weapons/WeaponInfo.h"
 #include "../Vehicles/Bike.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/DamageMgr.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/VehicleAnimGroupData.h"

@@ -9,10 +9,13 @@
 #   make fakematches  list the workarounds marked FAKEMATCH in src/
 #   make report     after the compare, write build/report.json for decompilati.onl (docs/progress-tracking.md);
 #                   the wip/ drafts' functions that match count too
-#   make report-arm64  write build/arm64/report.json, the arm64 version's report: per function, the arm64 objects
-#                   in build/arm64/cc against lib/arm64-v8a/libGTASA.so (none yet: 0 matching)
+#   make report-arm64  compile the arm64 objects (make compile ARCH=arm64), then write build/arm64/report.json, the
+#                   arm64 version's report: per function, build/arm64/cc against lib/arm64-v8a/libGTASA.so
 #   make split      (re)write the pieces into build/split
 #   make clean      remove the build's objects and output (not the pieces)
+#
+#   make compile ARCH=arm64   compile the same units for arm64 (lib/arm64-v8a) into build/arm64/cc
+#   make diff ARCH=arm64      their functions against the arm64 original's (docs/toolchain.md#arm64-flags)
 #
 # Run inside the devenv shell (direnv exec . make). See docs/source-layout.md.
 
@@ -24,6 +27,29 @@ OUT   := build/libGTASA.so
 
 .PHONY: all compile compare diff fakematches report report-arm64 split clean FORCE
 .DELETE_ON_ERROR:
+
+ARCH ?= armv7
+ifeq ($(ARCH),arm64)
+# the arm64 build only compiles so far (tools/configure.py --arch arm64)
+all: compile
+BIN64 := lib/arm64-v8a/libGTASA.so
+SOURCES := $(shell find src thirdparty -type f 2>/dev/null | sort)
+build/arm64/.sources: FORCE
+	@mkdir -p $(@D)
+	@echo '$(SOURCES)' | cmp -s - $@ || echo '$(SOURCES)' > $@
+build/arm64/units.mk: config/units.csv config/thirdparty.csv tools/configure.py build/arm64/.sources
+	$(PY) tools/configure.py --arch arm64 config/units.csv -o $@
+	@touch $@
+include build/arm64/units.mk
+-include $(ARM64_CC_OBJS:=.d)
+compile: $(ARM64_CC_OBJS)
+diff: build/arm64/units.mk $(ARM64_CC_OBJS)
+	$(PY) tools/funcdiff.py $(BIN64) --list build/arm64/decompiled.txt
+clean:
+	rm -rf build/arm64/cc build/arm64/units.mk build/arm64/decompiled.txt build/arm64/.sources
+else ifneq ($(ARCH),armv7)
+$(error ARCH is armv7 or arm64)
+else
 
 all: compare
 
@@ -64,7 +90,11 @@ report: compare build/wip-matching.csv
 
 # arm64's progress for decompilati.onl (version arm64): no arm64 relink yet (#1680), so it doesn't depend on the
 # compare; each function of a unit with an arm64 object in build/arm64/cc counts when its bytes match the original's
+# the arm64 objects first (all jobs unless make already runs in parallel); a unit that doesn't compile is left out of
+# the report rather than failing it
 report-arm64:
+	$(MAKE) -k ARCH=arm64 compile $(if $(filter -j% --jobserver%,$(MAKEFLAGS)),,-j$(shell nproc)) || \
+	  echo "report-arm64: some arm64 objects didn't compile; their functions count as unmatched" >&2
 	$(PY) tools/report.py lib/arm64-v8a/libGTASA.so -o build/arm64/report.json --objects build/arm64/cc --summary
 
 # workarounds that match but probably aren't the original's code (docs/workflow.md)
@@ -77,3 +107,4 @@ diff: build/units.mk $(DECOMPILED)
 
 clean:
 	rm -rf build/obj build/cc build/units build/units.mk build/decompiled.txt build/wip.txt build/wip-matching.csv build/.sources $(OUT) $(OUT).map
+endif

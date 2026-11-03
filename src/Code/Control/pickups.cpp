@@ -66,6 +66,7 @@
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterLevel.h"
 #include "../Weapons/explosion.h"

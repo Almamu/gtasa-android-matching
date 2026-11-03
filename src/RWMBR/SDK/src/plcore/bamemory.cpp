@@ -225,7 +225,7 @@ void *_rwFreeListAllocReal(RwFreeList *freeList)
                         heap[i] = heapElement | mask;
 
                         {
-                            RwUInt8 *aligned = (RwUInt8 *)(((RwUInt32)(heap + heapEntries + freeList->alignment - 1)) &
+                            RwUInt8 *aligned = (RwUInt8 *)(((uintptr_t)(heap + heapEntries + freeList->alignment - 1)) &
                                                            ~(freeList->alignment - 1));
 
                             freeEntry = aligned + ((i << 3) + j) * freeList->entrySize;
@@ -268,7 +268,7 @@ void *_rwFreeListAllocReal(RwFreeList *freeList)
 
         {
             RwUInt8 *aligned =
-                (RwUInt8 *)(((RwUInt32)(heap + heapEntries + freeList->alignment - 1)) & ~(freeList->alignment - 1));
+                (RwUInt8 *)(((uintptr_t)(heap + heapEntries + freeList->alignment - 1)) & ~(freeList->alignment - 1));
 
             return aligned;
         }
@@ -412,7 +412,7 @@ RwFreeList *RwFreeListForAllUsed(RwFreeList *freeList, RwFreeListCallBack fpCall
                 {
                     if (heapElement & mask)
                     {
-                        RwUInt8 *aligned = (RwUInt8 *)(((RwUInt32)(heap + heapEntries + freeList->alignment - 1)) &
+                        RwUInt8 *aligned = (RwUInt8 *)(((uintptr_t)(heap + heapEntries + freeList->alignment - 1)) &
                                                        ~(freeList->alignment - 1));
                         RwUInt8 *entry = aligned + ((i << 3) + j) * freeList->entrySize;
 

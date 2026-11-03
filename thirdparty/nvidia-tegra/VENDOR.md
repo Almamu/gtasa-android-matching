@@ -13,7 +13,8 @@ includes them through placeholders under `src/OSWrapper/OS_AND/BUILD/jnilibs` (`
 - **Our changes** (the game's, as the original's code shows them): `../patches/nvidia-tegra/oswrapper.patch`, applied
   to the files here. War Drum's `NvFOpen` signature in `nv_hhdds.cpp` and `nv_shader.cpp`, an empty
   `nv_shader_init()`, no `extern "C"` in `nv_hhdds.h`/`nv_log.h`/`nv_log.cpp`, `NvMultRotRadMatf` writing its result
-  directly, and the mirror's own `nv_shader.cpp` changes undone. The patch's header explains each.
+  directly, the mirror's own `nv_shader.cpp` changes undone, and `NVHHDDSAllocData`'s mip pointers added in a
+  pointer-sized `NvOffset` (the arm64 build's 64-bit add). The patch's header explains each.
 - **Taken:** the 17 files the unit includes. **Left out:** the rest of the pack (`nv_file`, `nv_apk_file`,
   `nv_event`, `nv_thread`, `nv_util`, ...: War Drum's versions are decompiled under `src/` and `wip/`).
 - **Licence: unconfirmed.** Each file says "Copyright (c) 2007-2012, NVIDIA CORPORATION. All rights reserved." with

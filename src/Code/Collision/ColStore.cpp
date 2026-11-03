@@ -19,6 +19,7 @@
 #include "../Peds/copped.h"
 #include "../Renderer/Streaming.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 
 #include <strings.h>

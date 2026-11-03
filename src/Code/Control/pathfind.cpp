@@ -9,6 +9,7 @@
 #include "../Renderer/Streaming.h"
 #include "../Vehicles/Automobile.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Peds/Ped.h"
 #include "../Core/Pools.h"
 #include "../Core/World.h"

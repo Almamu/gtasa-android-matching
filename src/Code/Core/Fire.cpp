@@ -22,6 +22,7 @@
 #include "../Renderer/pointlights.h"
 #include "../Vehicles/Automobile.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterLevel.h"
 #include <string.h>

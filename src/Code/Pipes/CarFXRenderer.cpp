@@ -131,7 +131,7 @@ RwBool CCarFXRenderer::InitialiseDirtTexture()
 
 RpMaterial *CCarFXRenderer::MaterialRemapDirtCB(RpMaterial *pMaterial, void *pData)
 {
-    UInt32 dirtLevel = (UInt32)pData;
+    UInt32 dirtLevel = (UInt32)(u_native)pData;
     RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
 
     if (pTexture && !rwstrcmp(RwTextureGetName(pTexture), "vehiclegrunge256"))

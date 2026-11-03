@@ -80,6 +80,7 @@
 #include "../Vehicles/Automobile.h"
 #include "../skeleton/skeleton.h"
 #include "../Vehicles/Heli.h"
+#include "../Vehicles/Planes.h"
 #include "../Vehicles/WaterLevel.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Objects/ObjectData.h"

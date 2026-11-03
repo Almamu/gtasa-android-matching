@@ -67,7 +67,7 @@ void CKeyArray::Update(GxtChar *pDataBuffer)
     CKeyEntry *p = pBuffer;
     for (I = 0; I < Count; I++)
     {
-        p[I].pData = (GxtChar *)((UInt32)p[I].pData + (UInt32)pDataBuffer);
+        p[I].pData = (GxtChar *)((u_native)p[I].pData + (u_native)pDataBuffer);
     }
 }
 
