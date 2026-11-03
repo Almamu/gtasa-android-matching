@@ -22,7 +22,8 @@ import sys
 
 REPO = "Almamu/gtasa-android-matching"
 KINDS = ("Decompile ", "Nonmatching: ")
-CLAIM = re.compile(r"\bclaim(ed|ing)\b", re.I)
+# "Not claiming" / "not claimed" notes (ruled-out findings left on an issue) aren't claims
+CLAIM = re.compile(r"(?<!\bnot )(?<!\bno )\bclaim(ed|ing)\b", re.I)
 RELEASE = re.compile(r"\breleas(ed|ing)\b", re.I)
 
 
