@@ -359,30 +359,30 @@ void CGlass::GeneratePanesForWindow(UInt32 TypeOfAccident, CVector BaseCoors, CV
                 {
                     pNewPane->TriangleType = Segment;
 
-                    pNewPane->Matrix.GetRight().x = SideVec.x * SideScale / SideLength;
-                    pNewPane->Matrix.GetRight().y = SideVec.y * SideScale / SideLength;
-                    pNewPane->Matrix.GetRight().z = SideVec.z * SideScale / SideLength;
+                    pNewPane->Matrix.xx = SideVec.x * SideScale / SideLength;
+                    pNewPane->Matrix.yx = SideVec.y * SideScale / SideLength;
+                    pNewPane->Matrix.zx = SideVec.z * SideScale / SideLength;
 
-                    pNewPane->Matrix.GetUp().x = UpVec.x * UpScale / UpLength;
-                    pNewPane->Matrix.GetUp().y = UpVec.y * UpScale / UpLength;
-                    pNewPane->Matrix.GetUp().z = UpVec.z * UpScale / UpLength;
+                    pNewPane->Matrix.xz = UpVec.x * UpScale / UpLength;
+                    pNewPane->Matrix.yz = UpVec.y * UpScale / UpLength;
+                    pNewPane->Matrix.zz = UpVec.z * UpScale / UpLength;
 
                     Temp = CrossProduct(pNewPane->Matrix.GetRight(), pNewPane->Matrix.GetUp());
                     Temp.Normalise();
 
-                    pNewPane->Matrix.GetForward().x = Temp.x;
-                    pNewPane->Matrix.GetForward().y = Temp.y;
-                    pNewPane->Matrix.GetForward().z = Temp.z;
+                    pNewPane->Matrix.xy = Temp.x;
+                    pNewPane->Matrix.yy = Temp.y;
+                    pNewPane->Matrix.zy = Temp.z;
 
-                    pNewPane->Matrix.GetTranslate().x =
+                    pNewPane->Matrix.tx =
                         BaseCoors.x +
                         UpVec.x / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
                         SideVec.x / SideLength * (SideAlongVector + SideScale * CentersWithTriangle[Segment * 2]);
-                    pNewPane->Matrix.GetTranslate().y =
+                    pNewPane->Matrix.ty =
                         BaseCoors.y +
                         UpVec.y / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
                         SideVec.y / SideLength * (SideAlongVector + SideScale * CentersWithTriangle[Segment * 2]);
-                    pNewPane->Matrix.GetTranslate().z =
+                    pNewPane->Matrix.tz =
                         BaseCoors.z +
                         UpVec.z / UpLength * (UpAlongVector + UpScale * CentersWithTriangle[Segment * 2 + 1]) +
                         SideVec.z / SideLength * (SideAlongVector + SideScale * CentersWithTriangle[Segment * 2]);
