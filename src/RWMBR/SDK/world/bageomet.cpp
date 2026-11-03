@@ -543,7 +543,7 @@ RpGeometry *RpGeometryCreate(RwInt32 numVerts, RwInt32 numTriangles, RwUInt32 fo
                           ? ((format & 0xff0000) >> 16)
                           : ((format & rpGEOMETRYTEXTURED2) ? 2 : ((format & rpGEOMETRYTEXTURED) ? 1 : 0));
 
-    flags = (format & ~(rpGEOMETRYTEXTURED | rpGEOMETRYTEXTURED2) & (rpGEOMETRYFLAGSMASK | rpGEOMETRYNATIVEFLAGSMASK)) |
+    flags = (format & ~(rpGEOMETRYTEXTURED | rpGEOMETRYTEXTURED2) & rpGEOMETRYFLAGSMASK) |
             ((numTexCoordSets == 1) ? rpGEOMETRYTEXTURED : ((numTexCoordSets > 1) ? rpGEOMETRYTEXTURED2 : 0));
 
     if (!(format & rpGEOMETRYNATIVE))
@@ -572,36 +572,23 @@ RpGeometry *RpGeometryCreate(RwInt32 numVerts, RwInt32 numTriangles, RwUInt32 fo
         return NULL;
     }
 
+    geometry->morphTarget = NULL;
     geometry->numMorphTargets = 0;
 
     rwObjectInitialize(geometry, rpGEOMETRY, 0);
-
-    geometry->morphTarget = NULL;
-
+    geometry->repEntry = NULL;
     geometry->lockedSinceLastInst = 0;
-
     geometry->refCount = 1;
 
-    {
-        RwInt32 i;
-
-        geometry->numTexCoordSets = numTexCoordSets;
-        for (i = 0; i < 8; i++)
-        {
-            geometry->texCoords[i] = NULL;
-        }
-    }
-
+    geometry->mesh = NULL;
+    geometry->numTexCoordSets = numTexCoordSets;
+    memset(geometry->texCoords, 0, sizeof(geometry->texCoords));
     geometry->preLitLum = NULL;
     geometry->triangles = NULL;
     geometry->numTriangles = numTriangles;
-    geometry->numVertices = numVerts;
-
     geometry->vertexBuffer = 0;
-    geometry->mesh = NULL;
-    geometry->repEntry = NULL;
-
-    RpGeometrySetFlags(geometry, flags);
+    RpGeometrySetFlags(geometry, flags | (format & rpGEOMETRYNATIVEFLAGSMASK));
+    geometry->numVertices = numVerts;
 
     if (!(format & rpGEOMETRYNATIVE))
     {
