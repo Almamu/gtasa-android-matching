@@ -32,10 +32,16 @@
 //   targets: case 1 straight into the vehicle code, case 2 the ped test with its reload, case 5 the objects flags
 //   test, case 7 its reload; that test reads three flag values, as the original's r4/lr/sp+0x7c): what is left is
 //   register allocation and the vehicle pickup block's placement (`idiff -m` 0.937, `this` in r10, frame 0x130).
-// - the vehicle pickup block is hotter in the original: `__builtin_expect(Dist < 2.5f, 1)` on the vehicle loop's
-//   test (probe only) gives `idiff -m` 0.964, frame 0x138, the block laid out after the loop and not tail-merged;
-//   expects on the RCTiger, WinchType and loop tests don't. BPI gives that `break` edge the loop-exit 4/128, so
-//   whatever the original has there makes it likelier (`i = 0` instead of break is threaded away: same object).
+// - `__builtin_expect(Dist < 2.5f, 1)` on the vehicle loop's test (probe only) gives `idiff -m` 0.964 and frame
+//   0x138, but it isn't the original's IR: the arm64 build (`GTASA_CLANG=linux tools/cc.sh --arch arm64`, compared
+//   with lib/arm64-v8a by mnemonics) drops from 0.991 to 0.876 with it, and the original's arm64 lays the pickup
+//   block out late like ours. With the aSpeeds statement and the DWARF's case order, arm64 is 5564 bytes (original
+//   5588), mnemonics 0.991 (0.989, 5548 without the statement); what is left there is flag phi copies: the original
+//   keeps bPickUpRCTiger in w22 through the vehicle loop and copies it to w21 at the loop exits, and moves
+//   bPickUpObjects1 from w21 to w12 in the vehicle preheader. Letting case 4 or 6 fall into case 1 gives arm64
+//   0.995 (5600/5596) but armv7 5436-5484 in every order (2160 shapes); all 720 orders with case 1 first give one
+//   object on arm64 too; the objects test's `||` order changes nothing.
+// - the loops are written `while(i--)` (826/872: rows at 7, the `while`, and 13, the `i`), so they test nothing else.
 // - line 829's columns (`lines.py --cols`, one line with six tabs: 11 pVehicle, 20 &&, 71 ||, 137 pDriver, 146 ||,
 //   257 the 539/473 `||`, 341/358/361 the flags) put the bike clause second, `CAR || (BIKE && !pDriver) || ...`,
 //   with 75 characters between it and the model tests (MONSTERTRUCK's alternative is 59); that order gives the
@@ -50,7 +56,9 @@
 // type tests reordered, `i = 0` instead of break, `bPickUpCars == true`, `m_pWinchCarriedObject == NULL`, the ped
 // test's operand order, `bPickUpCars && !m_pWinchCarriedObject` (adds a test), for loops instead of `while (i--)`
 // (also against the line table: 825/826 and 871/872 are separate lines), -jump-threading-threshold=0..4,
-// -memdep-block-scan-limit=4..40, `!prof` weights, the objects if in a bare block or the ped if's else.
+// -memdep-block-scan-limit=4..40, `!prof` weights, the objects if in a bare block or the ped if's else; after the
+// switch (with the DWARF's order), `!m_pWinchCarriedObject && bPickUpCars` (5456) and 16 more dead statements on
+// aSpeeds, aCoors, m_pWinchHookObject and pConnectedTo (none past 5476/0.877; arm64 none past 0.991).
 // Shapes the DWARF fixed: the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) || ...`
 // one flag per model (lines 917-920); `pVehicle->WinchType == 0` (834:24); the hook-follows-the-carried-object block
 // (725-729) sits inside `if (pWeightPhys)`; line 981 negates (`GetUp() = -Temp`, Temp a copy of GetRight()); case 3
