@@ -625,7 +625,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
 }
 
 // NONMATCHING (config/nonmatching.csv, #1206): same size; the register allocation of the raster values (pRaster, the
-// i8* copy of pNewRaster, the hoisted zero) differs. The note there lists what was tried
+// i8* copy of pNewRaster, the hoisted zero) differs. The arm64 build's code is identical to ours (the raster test's
+// operand order comes from it), so what's left shows on armv7 only. The note there lists what was tried
 void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float brightness)
 {
     if (m_particleList.GetNumItems() == 0)
@@ -788,7 +789,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
             pNewRaster = RwTextureGetRaster(m_texturePtr);
         }
 
-        if (pNewRaster != pRaster)
+        if (pRaster != pNewRaster)
         {
             RenderEnd();
             pRaster = pNewRaster;
