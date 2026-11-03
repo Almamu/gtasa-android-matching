@@ -192,7 +192,9 @@ void COcclusion::AddOne(float X, float Y, float Z, float ArgWidth, float ArgLeng
 bool IsPointInsideLine(float LineBaseX, float LineBaseY, float LineDeltaX, float LineDeltaY, float TestPointX,
                        float TestPointY, float Radius)
 {
-    return (TestPointX - LineBaseX) * LineDeltaY - (TestPointY - LineBaseY) * LineDeltaX >= Radius;
+    if ((TestPointX - LineBaseX) * LineDeltaY - (TestPointY - LineBaseY) * LineDeltaX < Radius)
+        return false;
+    return true;
 }
 
 void COcclusion::ProcessBeforeRendering()
