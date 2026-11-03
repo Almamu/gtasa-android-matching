@@ -116,3 +116,38 @@ Split by origin, from `tools/cu_coverage.py` (which assigns every function to th
 
 Largest game directories: `Control` (528 KB), `Core` (514 KB), `Task` (485 KB), `FrontEnd` (386 KB),
 `Vehicles` (324 KB), `Renderer` (282 KB), `Peds` (213 KB), `Audio` (200 KB).
+
+## Code size (arm64)
+
+The baseline of the `arm64` progress report (`make report-arm64`, [progress-tracking.md](progress-tracking.md#arm64)),
+counted the same way from `lib/arm64-v8a/libGTASA.so`:
+
+| | Value |
+|---|---|
+| `.text` section | `0x4DA2E4` (5,088,996 bytes) |
+| Functions (`STT_FUNC`, unique addresses) | 17,152 |
+| Function code (sum of symbol sizes) | 4,993,980 bytes |
+| `.rodata` | `0x5A97C` (371,068 bytes) |
+| `.data` | `0x3D891` (252,049 bytes) |
+| `.data.rel.ro` | `0x1B760` (112,480 bytes) |
+| `.bss` | `0x4AE5D0` (4,908,496 bytes) |
+
+It has the same 715 compile units as armv7, one for each of `config/units.csv`'s sources, so each function is given
+to a unit through the compile unit whose ranges hold it (`tools/report.py`; `config/units.csv`'s code ranges are
+armv7's). Split by origin:
+
+| Origin | Functions | Bytes | Counted in progress |
+|---|---|---|---|
+| Game | 13,301 | 3,891,856 | Yes |
+| RenderWare mobile (without libpng/zlib) | 1,905 | 429,784 | Yes, as its own area |
+| Platform (as armv7's) | 438 | 83,892 | Yes |
+| Third-party libraries with available source (of which the NVIDIA helpers in `OSWrapperInt.cpp`: 89, 28,264 bytes) | 1,478 | 588,172 | No |
+| No compile unit: CRT stubs (3, 60 bytes) and ld's 27 Cortex-A53 erratum 843419 veneers (`e843419@...`, 8 bytes each) | 30 | 276 | No |
+| **Total** | **17,152** | **4,993,980** | |
+
+**Counted: 15,644 functions, 4,405,532 bytes** (armv7: 15,682, 3,979,688): about as many functions, 11% more code.
+No NDK library code has a compile unit here (armv7's 39 functions from libandroid_support and libgcc).
+
+The erratum veneers matter for matching: ld.bfd moved the instruction after an affected ADRP into a veneer (that
+instruction, then a branch back) and branched to it, in 27 places. `tools/funcdiff.py` (`a64_erratum_fixes`) puts
+those instructions back before comparing, as our objects have them in place.

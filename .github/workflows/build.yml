@@ -1,7 +1,8 @@
 # Build libGTASA.so from src/ and the original's pieces, check it's byte-identical, and publish the progress report
-# for decompilati.onl: its GitHub App imports the armv7_report artifact of every successful run on the default
-# branch (docs/progress-tracking.md). Runs on main only: pull requests are checked by verify.yml, which never runs a
-# pull request's own scripts where the secrets are (docs/workflow.md#ci).
+# for decompilati.onl: its GitHub App imports the armv7_report and arm64_report artifacts of every successful run on
+# the default branch (docs/progress-tracking.md). arm64's report comes last and never fails the run. Runs on main
+# only: pull requests are checked by verify.yml, which never runs a pull request's own scripts where the secrets are
+# (docs/workflow.md#ci).
 #
 # The game's files aren't in the repository. The APK is downloaded from a password-protected location given by
 # three secrets (APK_URL, APK_USER, APK_PASSWORD); only its native libraries are kept, and only for the run.
@@ -39,8 +40,12 @@ jobs:
           mkdir -p build lib/armeabi-v7a
           curl -fsSL --retry 3 -u "$APK_USER:$APK_PASSWORD" -o build/game.apk "$APK_URL"
           nix-shell nix/ci-shell.nix --run "unzip -o -j build/game.apk 'lib/armeabi-v7a/*.so' -d lib/armeabi-v7a"
+          # arm64's libGTASA.so, for its report only (no arm64 relink yet); a failure here leaves armv7's untouched
+          mkdir -p lib/arm64-v8a
+          nix-shell nix/ci-shell.nix --run "unzip -o -j build/game.apk 'lib/arm64-v8a/libGTASA.so' -d lib/arm64-v8a" ||
+            echo "::warning::couldn't extract lib/arm64-v8a/libGTASA.so: no arm64 report"
           rm build/game.apk
-          ls -l lib/armeabi-v7a
+          ls -l lib/armeabi-v7a lib/arm64-v8a
 
       - name: Build and compare
         run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report'
@@ -67,3 +72,20 @@ jobs:
           path: |
             build/wip-matching.csv
             wip/
+
+      # arm64's progress (version arm64): per function against lib/arm64-v8a/libGTASA.so until the arm64 relink
+      # exists (docs/progress-tracking.md#arm64). Runs only once armv7's build, compare and uploads succeeded, and
+      # never fails the run
+      - name: arm64 progress report
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: nix-shell nix/ci-shell.nix --run 'make report-arm64'
+
+      - name: Upload the arm64 progress report
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64_report
+          path: build/arm64/report.json
+          if-no-files-found: warn

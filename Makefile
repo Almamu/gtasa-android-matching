@@ -9,6 +9,8 @@
 #   make fakematches  list the workarounds marked FAKEMATCH in src/
 #   make report     after the compare, write build/report.json for decompilati.onl (docs/progress-tracking.md);
 #                   the wip/ drafts' functions that match count too
+#   make report-arm64  write build/arm64/report.json, the arm64 version's report: per function, the arm64 objects
+#                   in build/arm64/cc against lib/arm64-v8a/libGTASA.so (none yet: 0 matching)
 #   make split      (re)write the pieces into build/split
 #   make clean      remove the build's objects and output (not the pieces)
 #
@@ -20,7 +22,7 @@ SPLIT := build/split
 SPLIT_STAMP := $(SPLIT)/.stamp
 OUT   := build/libGTASA.so
 
-.PHONY: all compile compare diff fakematches report split clean FORCE
+.PHONY: all compile compare diff fakematches report report-arm64 split clean FORCE
 .DELETE_ON_ERROR:
 
 all: compare
@@ -59,6 +61,11 @@ build/wip-matching.csv: build/units.mk $(WIP_OBJS) tools/funcdiff.py
 
 report: compare build/wip-matching.csv
 	$(PY) tools/report.py $(BIN) -o build/report.json --wip-matching build/wip-matching.csv --summary
+
+# arm64's progress for decompilati.onl (version arm64): no arm64 relink yet (#1680), so it doesn't depend on the
+# compare; each function of a unit with an arm64 object in build/arm64/cc counts when its bytes match the original's
+report-arm64:
+	$(PY) tools/report.py lib/arm64-v8a/libGTASA.so -o build/arm64/report.json --objects build/arm64/cc --summary
 
 # workarounds that match but probably aren't the original's code (docs/workflow.md)
 fakematches:

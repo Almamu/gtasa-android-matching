@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Post decompilati.onl progress reports for main's commits that no CI run reported, from a local worktree (the
 # fallback while GitHub Actions can't run; docs/progress-tracking.md). Each commit gets `make report` in the worktree
-# and its report.json is sent to the API as version armv7, with the commit's hash, subject and date.
+# and its report.json is sent to the API as version armv7, with the commit's hash, subject and date. Then, best effort,
+# `make report-arm64`'s build/arm64/report.json is sent the same way as version arm64: a commit from before that
+# target existed, or a failure there, only skips arm64 (the commit still counts as posted).
 #
 #   tools/post-reports.sh [-n]      -n: only list the commits that would be posted
 #
@@ -68,4 +70,17 @@ for sha in "${pending[@]}"; do
     echo "HTTP $status: $(head -c 300 "$wt/build/post-response.txt")"
     [[ $status == 2* ]] || exit 1
     echo "$sha" >>"$posted_file"
+
+    # arm64 (version arm64), never stopping armv7's posting
+    rm -f "$wt/build/arm64/report.json"
+    (cd "$wt" && direnv exec "$repo" make report-arm64 2>&1 | grep -v -E 'devenv|direnv' | tail -3) || true
+    if [[ -s $wt/build/arm64/report.json ]]; then
+        query=${query/version=armv7/version=arm64}
+        status=$(curl -sS -o "$wt/build/post-response.txt" -w '%{http_code}' -X POST "$api?$query" \
+            -H "Authorization: Bearer $(cat "$key_file")" -H 'Content-Type: application/json' \
+            --data-binary @"$wt/build/arm64/report.json") || status=000
+        echo "arm64: HTTP $status: $(head -c 300 "$wt/build/post-response.txt" 2>/dev/null)"
+    else
+        echo "arm64: no report for ${sha:0:7}"
+    fi
 done
