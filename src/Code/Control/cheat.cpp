@@ -947,33 +947,33 @@ CVehicle *CCheat::VehicleCheat(int32 modelId)
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(modelId))->GetVehicleClass())
         {
         case VEHICLE_TYPE_MONSTERTRUCK:
-            pNewVehicle = new CMonsterTruck(modelId, 1);
+            pNewVehicle = new CMonsterTruck(modelId, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_QUADBIKE:
-            pNewVehicle = new CQuadBike(modelId, 1);
+            pNewVehicle = new CQuadBike(modelId, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_HELI:
-            pNewVehicle = new CHeli(modelId, 1);
+            pNewVehicle = new CHeli(modelId, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_PLANE:
-            pNewVehicle = new CPlane(modelId, 1);
+            pNewVehicle = new CPlane(modelId, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_BIKE:
-            pNewVehicle = new CBike(modelId, 1);
+            pNewVehicle = new CBike(modelId, RANDOM_VEHICLE);
             ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
             break;
         case VEHICLE_TYPE_BMX:
-            pNewVehicle = new CBmx(modelId, 1);
+            pNewVehicle = new CBmx(modelId, RANDOM_VEHICLE);
             ((CBmx *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
             break;
         case VEHICLE_TYPE_TRAILER:
-            pNewVehicle = new CTrailer(modelId, 1);
+            pNewVehicle = new CTrailer(modelId, RANDOM_VEHICLE);
             break;
         case VEHICLE_TYPE_BOAT:
-            pNewVehicle = new CBoat(modelId, 1);
+            pNewVehicle = new CBoat(modelId, RANDOM_VEHICLE);
             break;
         default:
-            pNewVehicle = new CAutomobile(modelId, 1, true);
+            pNewVehicle = new CAutomobile(modelId, RANDOM_VEHICLE, true);
             break;
         }
 
@@ -1528,7 +1528,7 @@ void CCheat::TankerCheat()
 
         if (CStreaming::HasModelLoaded(584))
         {
-            CVehicle *pNewVehicle = new CTrailer(584, 1);
+            CVehicle *pNewVehicle = new CTrailer(584, RANDOM_VEHICLE);
 
             if (pNewVehicle)
             {
