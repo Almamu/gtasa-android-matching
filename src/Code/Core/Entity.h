@@ -24,7 +24,8 @@ typedef const uint32 TweakUInt32;
 
 typedef const int32 TweakInt32;
 
-// entity types (m_info.nType) and statuses (m_info.nStatus): not in the DWARF (defines?); values from the code
+// entity types (m_info.nType) and statuses (m_info.nStatus): the DWARF's anonymous enums (the original's Entity.h,
+// lines 52 and 32), names and values as here
 enum
 {
     ENTITY_TYPE_NOTHING,
@@ -33,17 +34,17 @@ enum
     ENTITY_TYPE_PED,
     ENTITY_TYPE_OBJECT,
     ENTITY_TYPE_DUMMY,
-    ENTITY_TYPE_NOTINPOOLS,  // 6: IsEntityPointerValid takes it as valid; the name is re3's, unconfirmed
+    ENTITY_TYPE_NOTINPOOLS,  // 6: IsEntityPointerValid takes it as valid
 };
 enum
 {
     STATUS_PLAYER,
     STATUS_PLAYER_PLAYBACKFROMBUFFER,
-    STATUS_SIMPLE,  // 2 confirmed by CPhysical::SkipPhysics; the rest from re3, unconfirmed
+    STATUS_SIMPLE,
     STATUS_PHYSICS,
     STATUS_ABANDONED,
     STATUS_WRECKED,
-    STATUS_TRAIN_MOVING,  // 6 and 7 are the trains' statuses (train.cpp); the names are unconfirmed
+    STATUS_TRAIN_MOVING,  // 6 and 7 are the trains' statuses (train.cpp)
     STATUS_TRAIN_NOT_MOVING,
     STATUS_PLAYER_REMOTE,
     STATUS_PLAYER_DISABLED,
