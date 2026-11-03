@@ -63,6 +63,8 @@ void CGangs::SetGangPedModelOverride(Int16 GangIndex, int8 PedModOverride)
     Gang[GangIndex].PedModelOverride = PedModOverride;
 }
 
+// A ped model of the gang's ped group that is loaded, tried in a random order (CCarCtrl's sequence), or -1. With an
+// override set, the override's value isn't used: the group's first ped is returned
 uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
 {
     CGangInfo *pGang = &Gang[GangIndex];

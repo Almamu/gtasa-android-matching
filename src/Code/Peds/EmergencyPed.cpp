@@ -18,6 +18,7 @@ void CEmergencyPed::ProcessControl()
     GetWeapon()->Update(NULL);
     if (GetPedState() == PED_DIE)
         return;
+    // the original updates the weapon a second time here
     GetWeapon()->Update(NULL);
 }
 

@@ -117,6 +117,8 @@ void CCopPed::ProcessControl()
         return;
     if (GetWeaponLockOnTarget())
         Say(220, 0, 1.0f, false, false, false);
+    // A cop flagged to go when unseen is removed once off screen, or (checked every 32 frames) once something blocks
+    // the camera's line of sight to it
     if (m_bRemoveIfNonVisible)
     {
         bool bRemove = false;
@@ -149,6 +151,8 @@ void CCopPed::SetPartner(CCopPed *pPed)
         m_pPartner->RegisterReference((CEntity **)&m_pPartner);
 }
 
+// Add a ped to the (up to 5) criminals this cop and its partner hunt, and return its slot, or -1. Players, cops,
+// medics, firemen, ped types after PEDTYPE_SPECIAL and mission chars aren't taken; dead criminals are dropped first
 int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
 {
     int32 index = -1;
@@ -185,6 +189,7 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal)
     pCriminal->RegisterReference((CEntity **)&m_aCriminalsImAfter[index]);
     // The line table's order (620, 623, 624, 625): the two flags share one bitfield word pair, so the first flag's line
     // keeps the loads and the second's the stores; the columns (42 and 44, the `=`) say bWantedByPolice comes first
+    // keep the criminal (and its car) in the world while it's chased: no smaller removal range for 5 minutes
     pCriminal->m_nPedFlags.bWantedByPolice = true;
     pCriminal->DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 300000;
     pCriminal->m_nPedFlags.bCullExtraFarAway = true;
@@ -208,6 +213,7 @@ void CCopPed::RemoveCriminalToKill(CPed *pCriminal, int32 i)
     }
 }
 
+// Drop every criminal, putting their removal ranges back to normal
 void CCopPed::ClearCriminalsToKill()
 {
     for (int i = 0; i < 5; i++)
