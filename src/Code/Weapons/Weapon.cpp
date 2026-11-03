@@ -18,7 +18,7 @@
 //   null values and the if has no else; both `CVector vecRight, vecUp;` pairs are declared in that order (frame
 //   offsets); bDoGunFlash starts true and is cleared; the gun-shell switch starts with the AK case (its static counter
 //   is declared at 1177, 7 lines after the switch), then the Uzi case, pistols, shotguns.
-// FireInstantHitFromCar and FireProjectile are same-size and in config/nonmatching.csv (see the notes above them).
+// FireProjectile is same-size and in config/nonmatching.csv (see the note above it).
 #include "Weapon.h"
 #include "BulletInfo.h"
 #include "explosion.h"
@@ -2025,13 +2025,12 @@ void CWeapon::SetUpPelletCol(int nNumPellets, CEntity *pEntity, CEntity *pHitEnt
         testMat.GetTranslate() += -fRad * testMat.GetForward() * DotProduct(testMat.GetForward(), colPoint.GetNormal());
 }
 
-// In config/nonmatching.csv: same size (ratio 0.95), scheduling only. The non-bike block's += after
-// RwV3dTransformPoints (the original's line 2882): the original loads origin.y and .z, then the time step, multiplies y, z, x and loads x last;
-// ours loads z, the time step, multiplies y, x, z, loads x, then y. The non-bike block's end (two ldr/ldrd of the
-// saved pointers before the vstr's in the original, after them in ours) follows. In ours the loads are one cluster
-// (ScheduleDAGSDNodes::ClusterNeighboringLoads); the original's x load is outside the y/z cluster (a different chain
-// or base for x). Not GVN PRE's pointer phis after the 1.8f branch: removing or reordering them in the IR changes
-// nothing. The pMatrix lines are `+ nBone`, not `&[nBone]` (the add's column, 43 after the call's).
+// The non-bike block ends with `vecFlashOrigin = vecShotOrigin;` (the DWARF's vecFlashOrigin has no location: the
+// copy leaves no code). It keeps the end of the vecShotVector if/else-if/else from being an empty block, which changes
+// the order the branches compute x, y and z in, hence which of vecShotOrigin's components the register allocator
+// takes first (x in s0, y in s2, z in s4) and the += before it. The bike block has no such statement (with it the
+// bike block no longer matches). The pMatrix lines are `+ nBone`, not `&[nBone]` (the add's column, 43 after the
+// call's).
 bool CWeapon::FireInstantHitFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight, bool RightIsTrue_ForceForBikes)
 {
     // vecShotVector first: the original has vecShotOrigin at sp+0x40 and vecShotVector at sp+0x50 (location lists)
@@ -2121,6 +2120,8 @@ bool CWeapon::FireInstantHitFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsR
             vecShotVector = vecShotOrigin + pWeaponInfo->GetWeaponRange() * pVehicle->GetMatrix().GetRight();
         else
             vecShotVector = vecShotOrigin + pWeaponInfo->GetWeaponRange() * pVehicle->GetMatrix().GetForward();
+
+        vecFlashOrigin = vecShotOrigin;
     }
 
     vecShotVector += CVector((CGeneral::GetRandomNumber() & 255) * 0.01f - 1.28f,
