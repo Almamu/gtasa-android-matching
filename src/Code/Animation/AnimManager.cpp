@@ -329,8 +329,13 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, AssocGroupI
     bool isPartial = GetAnimAssociation(groupId, animId)->IsFlagSet(ASSOC_PARTIAL);
     bool isFacial = GetAnimAssociation(groupId, animId)->IsFlagSet(ASSOC_FACIAL);
 
-    ListLink *pList = pAnimBlendClump->GetList();
-    while ((pList = pList->pNext) != NULL)
+    // A for loop, not the other BlendAnimation's while: its for.inc block (never empty before SimplifyCFG's second
+    // run) keeps the loop's backedges in the order that puts the latch after the facial test; a while gives the
+    // partial test an eor+lsls and builds 20 bytes short. The pNext loads then come out on line 0 as the original's
+    // do, and pList's location list matches. The facial test's nested ifs leave the original's compare of the facial
+    // bit with !isFacial; blendOut's location list (=1, then =0 from the teq) and lexical block match too.
+    ListLink *pList;
+    for (pList = pAnimBlendClump->GetList()->pNext; pList != NULL; pList = pList->pNext)
     {
         pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
 
@@ -343,20 +348,31 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump, AssocGroupI
         }
         else if (pAnim->IsFlagSet(ASSOC_PARTIAL) == isPartial)
         {
-            if (pAnim->IsFlagSet(ASSOC_FACIAL) != isFacial)
-                continue;
-
-            if (pAnim->GetBlendAmount() > 0.0f)
+            bool8 blendOut = TRUE;
+            if (isFacial)
             {
-                if (-delta * pAnim->GetBlendAmount() < pAnim->GetBlendDelta() || !isPartial)
-                    pAnim->SetBlendDelta(CMaths::Min(-0.05f, -delta * pAnim->GetBlendAmount()));
+                if (!pAnim->IsFlagSet(ASSOC_FACIAL))
+                    blendOut = FALSE;
             }
             else
             {
-                pAnim->SetBlendDelta(-1.0f);
+                if (pAnim->IsFlagSet(ASSOC_FACIAL))
+                    blendOut = FALSE;
             }
-            pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
-            numAnims = 1;
+            if (blendOut)
+            {
+                if (pAnim->GetBlendAmount() > 0.0f)
+                {
+                    if (-delta * pAnim->GetBlendAmount() < pAnim->GetBlendDelta() || !isPartial)
+                        pAnim->SetBlendDelta(CMaths::Min(-0.05f, -delta * pAnim->GetBlendAmount()));
+                }
+                else
+                {
+                    pAnim->SetBlendDelta(-1.0f);
+                }
+                pAnim->SetFlag(ASSOC_DELETEFADEDOUT);
+                numAnims = 1;
+            }
         }
     }
 
