@@ -302,11 +302,14 @@ static RwCamera *_tkTileRender(RwCamera *camera, RwInt32 iWidth, RwInt32 iHeight
 
                                 for (nX = 0; nX < tileScaleX; nX++)
                                 {
+                                    // Declared in the loop body, not in the `if` below (the DWARF has them on the
+                                    // two lines after the `for`): both breaks then leave their scope through one
+                                    // shared cleanup block (lifetime.end), and tileScaleX is reloaded before the beq
+                                    RwV2d tmpV2d;
+                                    RwV3d tmpV3d;
+
                                     if ((tmpWindow.y > 0.0f) && (tmpWindow.x > 0.0f))
                                     {
-                                        RwV2d tmpV2d;
-                                        RwV3d tmpV3d;
-
                                         RwV3dScale(&tmpV3d, &oldLTM->right, newOffset.x);
                                         RwV3dAdd(&newMatrix->pos, &tmpV3d, &oldLTM->pos);
 
