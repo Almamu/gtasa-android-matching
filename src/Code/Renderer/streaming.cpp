@@ -1,8 +1,10 @@
-// Builds from src/. One same-size function is taken from the original (config/nonmatching.csv):
-// - ProcessLoadingChannel: the error branch stores `error` before `status` in the original, but the line table has the
-//   status store first (line 2324, then 2325); written first, the GEP of `ms_channel[ch].status` starts both arms of
-//   `if (status == 0)` and SimplifyCFG hoists it above the branch. The success loop's preheader also loads the
-//   ms_memoryUsed GOT entry first in ours (MachineLICM order), after the bufferOffset row's GEP in the original.
+// Builds from src/, every function matching.
+// ProcessLoadingChannel's error code sits in its own `if (status != 0)` after the success block (an `else if` matches
+// too): it adds no code, but with a plain `else` both arms start with `ms_channel[ch]` and SimplifyCFG hoists that GEP
+// above `if (status == 0)`. The line table places the status store first and leaves lines 2317-2323 without code.
+// Its MakeSpaceFor test is `!(index >= IPL && index < DAT)` (row column 10, the parenthesis), which gives the
+// original's register order in the loop; the 255 and 250 tests are two ifs (their row is the first condition's start,
+// not the `||`), and the -1 stores are two copies InstCombine merges (the store has no row of its own).
 // CompareRequest matches with bitwise `|` for its last three range tests (FAKEMATCH, #1381): with `||` throughout,
 // SimplifyCFG's top-down merge leaves a > end as the direct leaf of the `or`'s root, and Reassociate breaks its rank
 // tie with b > end that way (the original tests a < sorted, b > end, b < sorted, a > end).
@@ -1132,7 +1134,9 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
     int32 size;
     int32 txd;
 
-    if (status == 255 || status == 250)
+    if (status == 255)
+        return false;
+    if (status == 250)
         return false;
 
     if (status == 0)
@@ -1149,38 +1153,40 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
             ms_channel[ch].status = STATUS_IDLE;
             for (i = 0; i < 16; i++)
             {
-                index = ms_channel[ch].currentLoading[i];
-                if (index == -1)
-                    continue;
-
-                size = ms_aInfoForModel[index].GetCdSize();
-
-                if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE &&
-                    ms_vehiclesLoaded.CountMembers() >= desiredNumVehiclesLoaded && !RemoveLoadedVehicle() &&
-                    !ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                if (ms_channel[ch].currentLoading[i] != -1)
                 {
-                    RemoveModel(index);
-                    if (ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
-                        RequestModel(index, ms_aInfoForModel[index].GetFlags());
-                    continue;
-                }
+                    index = ms_channel[ch].currentLoading[i];
 
-                if (index < RESOURCE_ID_IPL || index >= RESOURCE_ID_DAT)
-                    MakeSpaceFor(size * 2048);
+                    size = ms_aInfoForModel[index].GetCdSize();
 
-                emu_ArraysShareResource(1);
-                ConvertBufferToObject(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * 2048], index, ch);
-                emu_ArraysShareResource(0);
-
-                if (ms_aInfoForModel[index].GetStatus() == STREAMING_BIGFILE)
-                {
-                    ms_channel[ch].status = STATUS_LOADING_LARGEFILE;
-                    ms_channel[ch].bufferOffset[0] = ms_channel[ch].bufferOffset[i];
-                    ms_channel[ch].currentLoading[0] = index;
-                    if (i == 0)
+                    if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE &&
+                        ms_vehiclesLoaded.CountMembers() >= desiredNumVehiclesLoaded && !RemoveLoadedVehicle() &&
+                        !ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                    {
+                        RemoveModel(index);
+                        if (ms_aInfoForModel[index].IsFlagSet(STREAMING_GAME_REQUIRED | STREAMING_MISSION_REQUIRED))
+                            RequestModel(index, ms_aInfoForModel[index].GetFlags());
                         continue;
+                    }
+
+                    if (!(index >= RESOURCE_ID_IPL && index < RESOURCE_ID_DAT))
+                        MakeSpaceFor(size * 2048);
+
+                    emu_ArraysShareResource(1);
+                    ConvertBufferToObject(&ms_pStreamingBuffer[ch][ms_channel[ch].bufferOffset[i] * 2048], index, ch);
+                    emu_ArraysShareResource(0);
+
+                    if (ms_aInfoForModel[index].GetStatus() == STREAMING_BIGFILE)
+                    {
+                        ms_channel[ch].status = STATUS_LOADING_LARGEFILE;
+                        ms_channel[ch].bufferOffset[0] = ms_channel[ch].bufferOffset[i];
+                        ms_channel[ch].currentLoading[0] = index;
+                        if (i != 0)
+                            ms_channel[ch].currentLoading[i] = -1;
+                    }
+                    else
+                        ms_channel[ch].currentLoading[i] = -1;
                 }
-                ms_channel[ch].currentLoading[i] = -1;
             }
         }
 
@@ -1191,10 +1197,11 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
                 ms_channel[1].currentLoading[i] = -1;
         }
     }
-    else
+
+    if (status != 0)
     {
-        ms_channel[ch].error = status;
         ms_channel[ch].status = STATUS_ERROR;
+        ms_channel[ch].error = status;
         if (ms_channelError != -1)
             return false;
         ms_channelError = ch;
