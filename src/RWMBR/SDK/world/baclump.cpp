@@ -372,12 +372,14 @@ static rpGeometryList *GeometryListStreamRead(RwStream *stream, rpGeometryList *
                 return NULL;
             }
 
-            if ((version < rwLIBRARYBASEVERSION) || (version > rwLIBRARYCURRENTVERSION))
+            if ((version >= rwLIBRARYBASEVERSION) && (version <= rwLIBRARYCURRENTVERSION))
             {
-                return NULL;
+                if (!(geomList->geometries[i] = RpGeometryStreamRead(stream)))
+                {
+                    return NULL;
+                }
             }
-
-            if (!(geomList->geometries[i] = RpGeometryStreamRead(stream)))
+            else
             {
                 return NULL;
             }
