@@ -1412,12 +1412,16 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity, CVector *pSh
 
 // In config/nonmatching.csv: same size, two instructions apart: the original reloads pTargetEnt ([sp, #0x24]) after
 // the grenade/satchel test and after the RemoveNotAdd call, ours once before the test (greedy register allocation's
-// split; the != chain written either way and as !(== || ==) changes nothing; the columns of every line match).
+// split; the != chain written either way and as !(== || ==) changes nothing; the original's columns differ only by
+// its compact spelling, `if(a!=b && ...`). It's a near-tie in greedy's spill placement (a reload at the test's block
+// costs what reloads in its two successors do): branch weights, block order in the region and extra join blocks
+// (IR-level experiments) don't give the original's choice.
 // Both vecDirn sites are an if/else with the subtraction in each branch: the original's line table has the
 // pTargetEnt test, GetPosition() on the next line and the one inlined operator- two lines further (SimplifyCFG sank
 // the two subtractions into one), and that operator-'s v1/v2 have no locations, as ours now (a ?: kept them in r0).
 // The second site's statements are at one tab more than the function body (Normalise's column), so it's an
-// else if, not an if inside the else.
+// else if, not an if inside the else. The rocket type's if/else is braced: the original's select is at the then
+// block's closing brace (1998:3), five lines after vecStart's copy.
 bool CWeapon::FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetEnt, CVector *pTargetPosn,
                              float fThrowForce)
 {
@@ -1432,9 +1436,13 @@ bool CWeapon::FireProjectile(CEntity *pEntity, CVector *pPosn, CEntity *pTargetE
         vecStart = *pPosn;
 
         if (m_eWeaponType == WEAPONTYPE_ROCKETLAUNCHER_HS)
+        {
             FireWeaponType = WEAPONTYPE_ROCKET_HS;
+        }
         else
+        {
             FireWeaponType = WEAPONTYPE_ROCKET;
+        }
 
         if (pEntity->GetIsTypePed() && ((CPed *)pEntity)->IsPlayer())
         {
