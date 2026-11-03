@@ -209,13 +209,13 @@ void CCarGenerator::DoInternalProcessing()
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))->GetVehicleClass())
         {
         case VEHICLE_TYPE_HELI:
-            pNewVehicle = new CHeli(CarModelToUse, 3);
+            pNewVehicle = new CHeli(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_PLANE:
-            pNewVehicle = new CPlane(CarModelToUse, 3);
+            pNewVehicle = new CPlane(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_BOAT:
-            pNewVehicle = new CBoat(CarModelToUse, 3);
+            pNewVehicle = new CBoat(CarModelToUse, PARKED_VEHICLE);
             break;
         default:
             pNewVehicle = NULL;
@@ -261,33 +261,33 @@ void CCarGenerator::DoInternalProcessing()
         switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))->GetVehicleClass())
         {
         case VEHICLE_TYPE_MONSTERTRUCK:
-            pNewVehicle = new CMonsterTruck(CarModelToUse, 3);
+            pNewVehicle = new CMonsterTruck(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_QUADBIKE:
-            pNewVehicle = new CQuadBike(CarModelToUse, 3);
+            pNewVehicle = new CQuadBike(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_HELI:
-            pNewVehicle = new CHeli(CarModelToUse, 3);
+            pNewVehicle = new CHeli(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_PLANE:
-            pNewVehicle = new CPlane(CarModelToUse, 3);
+            pNewVehicle = new CPlane(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_BIKE:
-            pNewVehicle = new CBike(CarModelToUse, 3);
+            pNewVehicle = new CBike(CarModelToUse, PARKED_VEHICLE);
             ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
             break;
         case VEHICLE_TYPE_BMX:
-            pNewVehicle = new CBmx(CarModelToUse, 3);
+            pNewVehicle = new CBmx(CarModelToUse, PARKED_VEHICLE);
             ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
             break;
         case VEHICLE_TYPE_TRAILER:
-            pNewVehicle = new CTrailer(CarModelToUse, 3);
+            pNewVehicle = new CTrailer(CarModelToUse, PARKED_VEHICLE);
             break;
         case VEHICLE_TYPE_TRAIN:
-            pNewVehicle = new CTrain(CarModelToUse, 3);
+            pNewVehicle = new CTrain(CarModelToUse, PARKED_VEHICLE);
             break;
         default:
-            pNewVehicle = new CAutomobile(CarModelToUse, 3, true);
+            pNewVehicle = new CAutomobile(CarModelToUse, PARKED_VEHICLE, true);
             break;
         }
 
@@ -324,10 +324,10 @@ void CCarGenerator::DoInternalProcessing()
                 CNodeAddress OtherNode = ThePaths.pAdjacentNodes[NearestNode.GetRegion()][pNode->IndexAdjacentNodes];
                 if (ThePaths.IsRegionLoaded(OtherNode))
                 {
-                    pNewVehicle->SetVehicleCreatedBy(1, false);
+                    pNewVehicle->SetVehicleCreatedBy(RANDOM_VEHICLE, false);
 
                     pNewVehicle->AutoPilot.CruiseSpeed = 7;
-                    pNewVehicle->AutoPilot.Mission = 1;
+                    pNewVehicle->AutoPilot.Mission = MISSION_CRUISE;
                     pNewVehicle->SetStatus(STATUS_PHYSICS);
                     pNewVehicle->AutoPilot.OldNode = NearestNode;
                     pNewVehicle->AutoPilot.NewNode = OtherNode;
