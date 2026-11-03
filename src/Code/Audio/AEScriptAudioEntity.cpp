@@ -607,6 +607,14 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event, CVector &vPosi
         else
             PlayResidentSoundEvent(5, 143, 45, 1132, vPosition, NULL, 0.0f, 1.0f, 0, 1.0f);
         break;
+    // Two events the switch ignores (they go to the default in the original's jump table): SimplifyCFG drops the
+    // labels, moving the last two cases (1150 and 1190) into their slots, which gives the original's literal pool
+    // (the shared ReportFrontendAudioEvent block's AudioEngine entry). The values and the place are unconfirmed:
+    // any two unused values here or a few cases later match, and the original's line table has one line with no
+    // code between case 1132's break (line 745) and case 1159 (747).
+    case 1037:
+    case 1038:
+        break;
     case 1159:
         if (pPhysical)
             m_ExplosionAudioEntity.AddAudioEvent(129, pPhysical->GetPosition(), 0.0f);
