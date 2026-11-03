@@ -389,20 +389,6 @@ void CText::LoadMissionPackText()
     ChunkHeader Head;
     UInt16 loop;
     Bool8 Found;
-    // FAKEMATCH (#1233): the two ReadEndian failures below return without the original's bMissionTextIsLoaded = false
-    // (already false), only to reach its size for config/nonmatching.csv; then only the end differs (ratio 0.93): those
-    // failures skip the store, and the others store from r0 instead of the original's phi in r6. With the stores the
-    // function is 4 bytes long and otherwise matches (ratio 0.98): the TKEY body's flag copy block (str r0, [sp, #0xc])
-    // comes before the TKEY body instead of after it. Why (-debug-only=block-placement,branchfolding): MachineSink
-    // splits each failure edge for its movs r6, #0 phi copy, and nothing merges the three copies before placement (one
-    // instruction plus the branch is under tail-merge-size 3, and none falls through into the return block). Placement's
-    // first layout is the original's (the inner loop rotated so the TKEY body comes first); then its BranchFolder merges
-    // the copies into the ignore loop's, now right before the return block, so placement runs again on that order: the
-    // copy block is the inner loop's top and the TKEY body, now first in function order, is force-placed after it. So
-    // the original's copies were one block before placement. Not it: goto to one shared failure (at the end, in the
-    // FileId test, in the ignore loop), a dead if (ReadTextDataFromMemoryCard) CloseFile in the failure bodies, the
-    // success store before strcpy or Update, for (;;), dropping the FileId or ignore-loop store instead.
-    // The helpers' unused locals (C, SizeRead, CharacterFromFile, loop, from the DWARF) change nothing here.
     Bool8 bReadKeyChunk, bReadTextChunk;
     Char Filename[50];
     Int16 MissionTextIndexToLoad;
@@ -445,11 +431,17 @@ void CText::LoadMissionPackText()
     NumOfCharactersRead = 0;
 
     if (CFileMgr::ReadEndian(FileId, &TempUInt16, 1) == 0)
+    {
+        bMissionTextIsLoaded = false;
         return;
+    }
     NumOfCharactersRead += sizeof(UInt16);
 
     if (CFileMgr::ReadEndian(FileId, &TempUInt16, 1) == 0)
+    {
+        bMissionTextIsLoaded = false;
         return;
+    }
 
     while (!bReadKeyChunk || !bReadTextChunk)
     {
@@ -472,6 +464,7 @@ void CText::LoadMissionPackText()
                 for (IgnoreLoop = 0; IgnoreLoop < Head.Size; IgnoreLoop++)
                 {
                     SizeRead = CFileMgr::ReadBytes(FileId, &CharacterFromFile, 1);
+                    NumOfCharactersRead += SizeRead;
                     if (SizeRead != 1)
                     {
                         bMissionTextIsLoaded = false;
