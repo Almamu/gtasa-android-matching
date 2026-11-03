@@ -570,8 +570,11 @@ bool CCarEnterExit::IsDriverDoorFlag(const CVehicle &vehicle, const uint8 flag, 
     return bIsDriverDoor;
 }
 
-// Same size as the original (config/nonmatching.csv): the result pointer and pModelInfo swap r4/r5, and the bike
-// branch's sums put y and z in each other's registers (s2/s4). From the DWARF and the line table (2026-11-02):
+// From the DWARF and the line table:
+// - Both branches of the windscreen test end in their own `vecPositionToRunAnim = vehicle.GetMatrix() * ...;` (the
+//   inlined GetMatrix is at line 859, right after the else's 858 sum, and the shared tail's operator* call and copy
+//   have no row: locations merged from two lines). Written once after the if/else, the result pointer and pModelInfo
+//   swapped r4/r5 and the sums' y and z swapped s2/s4.
 // - bRearDoor is const 0 (never assigned) and line 883's test is AnimGroup == 101 and the rear-door test (the orr's
 //   column, 75, is the rear test's `||`; the AnimGroup load at 39 would fit a `bRearDoor && ` prefix, unexplained).
 // - iOffsetType's location list starts with `consts 2` right after the 898 select's `movs r2, #2`: the 2 is assigned
@@ -607,6 +610,7 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
             vecAnimationOffset.z = -vecAnimationOffset.z;
             vecLocalSeatPosition = pModelInfo->GetFrontSeatPosn();
             vecPositionToRunAnim = vecAnimationOffset + vecLocalSeatPosition;
+            vecPositionToRunAnim = vehicle.GetMatrix() * vecPositionToRunAnim;
         }
         else
         {
@@ -635,8 +639,8 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle, const i
                 vecLocalSeatPosition.x -= fWideVehicleXBlendOffset;
 
             vecPositionToRunAnim = vecLocalSeatPosition - vecAnimationOffset;
+            vecPositionToRunAnim = vehicle.GetMatrix() * vecPositionToRunAnim;
         }
-        vecPositionToRunAnim = vehicle.GetMatrix() * vecPositionToRunAnim;
     }
     else
     {
