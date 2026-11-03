@@ -7,7 +7,7 @@
 #include "../Vehicles/Vehicle.h"
 
 CWidgetButtonHydraulics::CWidgetButtonHydraulics(const char *pszSprite, const WidgetPosition &WidgetPos)
-    : CWidgetButton(pszSprite, WidgetPos, 1, 0, HID_MAPPING_LOCK_HYDRAULICS)
+    : CWidgetButton(pszSprite, WidgetPos, BUTTON_FLAGS_TURNS_RED, 0, HID_MAPPING_LOCK_HYDRAULICS)
 {
     m_eHydraulicState = INACTIVE;
     m_bLocked = false;

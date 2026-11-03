@@ -4,7 +4,8 @@
 #include "../Vehicles/Vehicle.h"
 
 CWidgetButtonAutoHydraulics::CWidgetButtonAutoHydraulics(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetButton(pszSprite, Position, 1, 0xc00, HID_MAPPING_AUTO_HYDRAULICS)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED,
+                    WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON, HID_MAPPING_AUTO_HYDRAULICS)
 {
     m_bIsPlayerOnAMission = false;
 }

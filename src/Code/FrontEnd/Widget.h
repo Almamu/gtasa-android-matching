@@ -66,6 +66,22 @@ struct WidgetPosition
     }
 };
 
+// The widget flags, from the DWARF: const unsigned ints at the original's Widget.h:61-74 (line 70, 0x200, isn't in
+// the DWARF: nothing uses it).
+const unsigned int WIDGET_FLAG_CIRCULAR = 1;
+const unsigned int WIDGET_FLAG_PRESERVE_ASPECT = 2;
+const unsigned int WIDGET_FLAG_ENABLED_IN_CUTSCENE = 4;
+const unsigned int WIDGET_FLAG_INPUT_FALLS_THROUGH = 8;
+const unsigned int WIDGET_FLAG_DRAW_AFTER_FADE = 16;
+const unsigned int WIDGET_FLAG_ALLOW_EARLY_TOUCH = 32;
+const unsigned int WIDGET_FLAG_ALLLOW_SLIDING_TOUCH = 64;
+const unsigned int WIDGET_FLAG_PULSATE = 128;
+const unsigned int WIDGET_FLAG_NOTIFY_ON_RELEASE = 256;
+const unsigned int WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID = 1024;
+const unsigned int WIDGET_FLAG_DRAW_HELP_ICON = 2048;
+const unsigned int WIDGET_FLAG_640_448_ASPECT = 4096;
+const unsigned int WIDGET_FLAG_ALT_INPUT_BACK = 8192;
+
 class CWidget
 {
     // CPad reads the hold-effect timers, CTouchInterface the flags and frame counts (friends: the DWARF records none)

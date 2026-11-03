@@ -116,7 +116,7 @@ void CWidget::Update()
         m_fTapHoldTime = 0.0f;
     }
 
-    if (m_nFlags & 0x1000)
+    if (m_nFlags & WIDGET_FLAG_640_448_ASPECT)
     {
         float fScaleX = m_fScaleX;
         float fScaleY = m_fScaleY;
@@ -134,7 +134,8 @@ void CWidget::Update()
     else
     {
         float fScaleX = m_fScaleX * (RsGlobal.screenWidth / 640.0f);
-        float fScaleY = m_fScaleY * ((m_nFlags & 2) ? RsGlobal.screenWidth / 640.0f : RsGlobal.screenHeight / 448.0f);
+        float fScaleY = m_fScaleY * ((m_nFlags & WIDGET_FLAG_PRESERVE_ASPECT) ? RsGlobal.screenWidth / 640.0f
+                                                                              : RsGlobal.screenHeight / 448.0f);
 
         m_RectScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - fScaleX,
                              m_fOriginY * (RsGlobal.screenHeight / 448.0f) - fScaleY,
@@ -147,7 +148,7 @@ void CWidget::Update()
                                    m_fOriginY * (RsGlobal.screenHeight / 448.0f) + fScaleY * m_fExtraPaddingScale);
     }
 
-    if (m_nFlags & 0x40)
+    if (m_nFlags & WIDGET_FLAG_ALLLOW_SLIDING_TOUCH)
     {
         for (int ndx = 0; ndx < 4; ndx++)
         {
@@ -157,7 +158,7 @@ void CWidget::Update()
         }
     }
 
-    if (m_nFlags & 0x80)
+    if (m_nFlags & WIDGET_FLAG_PULSATE)
         Pulsate();
 
     if (m_pHoldEffect)
@@ -176,7 +177,7 @@ void CWidget::Update()
 
 void CWidget::Visualize()
 {
-    if (m_nFlags & 1)
+    if (m_nFlags & WIDGET_FLAG_CIRCULAR)
     {
         if (m_fExtraPaddingScale > 1.0f)
         {
@@ -222,7 +223,8 @@ void CWidget::Visualize()
 bool CWidget::AndroidBackEnabled()
 {
     CWidget *pWidgetRadar = CTouchInterface::GetWidget(CTouchInterface::WIDGET_RADAR);
-    return GetEnabled() && (m_nFlags & 0x2000) && (pWidgetRadar == NULL || !pWidgetRadar->GetEnabled());
+    return GetEnabled() && (m_nFlags & WIDGET_FLAG_ALT_INPUT_BACK) &&
+           (pWidgetRadar == NULL || !pWidgetRadar->GetEnabled());
 }
 
 bool CWidget::IsTouched(CVector2D *pVecOut)
@@ -238,14 +240,14 @@ bool CWidget::IsTouched(CVector2D *pVecOut)
     if (CHID::Implements(m_HIDMapping) == true && CHID::IsPressed(m_HIDMapping, NULL))
         return true;
 
-    if (m_nFlags & 0x40)
+    if (m_nFlags & WIDGET_FLAG_ALLLOW_SLIDING_TOUCH)
     {
         if (CTouchInterface::IsTouchDown(m_nTouchIndex) == true &&
             CoordsAreInsideWidget(CTouchInterface::GetTouchPosition(m_nTouchIndex), true))
             return true;
     }
 
-    if (m_nFlags & 0x20)
+    if (m_nFlags & WIDGET_FLAG_ALLOW_EARLY_TOUCH)
     {
         if (GetInitialTouchWidget(m_nTouchIndex) && GetInitialTouchWidget(m_nTouchIndex)->IsButton())
             return false;
@@ -323,7 +325,7 @@ bool CWidget::CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPa
 {
     // no result local and no inlined CVector2D operator- in the DWARF: each branch returns, and the distance is built
     // from its components on one line (346)
-    if (m_nFlags & 1)
+    if (m_nFlags & WIDGET_FLAG_CIRCULAR)
     {
         CVector2D vecClickDistance(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - vecCoords.x,
                                    m_fOriginY * (RsGlobal.screenHeight / 448.0f) - vecCoords.y);
@@ -482,7 +484,7 @@ void CWidget::SetScreenRect(const CRect &Rect)
     m_fScaleX = m_RectScreen.Width() / (RsGlobal.screenWidth / 640.0f) * 0.5f;
     m_fScaleY = m_RectScreen.Height() / (RsGlobal.screenHeight / 448.0f) * 0.5f;
 
-    if (m_nFlags & 2)
+    if (m_nFlags & WIDGET_FLAG_PRESERVE_ASPECT)
         m_fScaleY = m_fScaleX;
 
     m_RectPaddedScreen = CRect(m_fOriginX * (RsGlobal.screenWidth / 640.0f) - m_fScaleX * m_fExtraPaddingScale,

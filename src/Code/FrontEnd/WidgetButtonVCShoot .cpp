@@ -4,7 +4,7 @@
 #include "../Peds/PlayerPed.h"
 
 CWidgetButtonVCShoot::CWidgetButtonVCShoot(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetButton(pszSprite, Position, 1, 0x100, HID_MAPPING_ATTACK)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_NOTIFY_ON_RELEASE, HID_MAPPING_ATTACK)
 {
 }
 

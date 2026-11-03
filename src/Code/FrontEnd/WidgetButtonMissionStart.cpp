@@ -3,7 +3,8 @@
 
 CWidgetButtonMissionStart::CWidgetButtonMissionStart(const char *pszSprite, const WidgetPosition &Position,
                                                      HIDMapping Mapping)
-    : CWidgetButton(pszSprite, Position, 1, 0xc80, Mapping)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED,
+                    WIDGET_FLAG_PULSATE | WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON, Mapping)
 {
 }
 
