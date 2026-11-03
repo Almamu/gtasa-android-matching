@@ -9,6 +9,10 @@ password-protected copy. The workflow sets up pinned, rootless Nix Portable and 
 the project is [grand-theft-auto-san-andreas-android-v2-10](https://decompilati.onl/projects/grand-theft-auto-san-andreas-android-v2-10), fed by the GitHub App from `main`'s runs; its badges are at the top of the
 [README](../README.md) (`https://decompilati.onl/badge/grand-theft-auto-san-andreas-android-v2-10.svg`, and `/matching.svg`, `/functions.svg`, `/linked.svg`).
 
+There are two versions: **`armv7`**, the primary target (`lib/armeabi-v7a/libGTASA.so`, `make report`, artifact
+`armv7_report`), and **`arm64`** (`lib/arm64-v8a/libGTASA.so`, `make report-arm64`, artifact `arm64_report`), the
+same game code for AArch64, counted per function until there's an arm64 relink ([below](#arm64)).
+
 ## What we measure
 
 Primary target: `lib/armeabi-v7a/libGTASA.so`. Measured in **bytes of code**, using each function's symbol size.
@@ -26,10 +30,6 @@ Third-party libraries we can build from upstream source (OpenAL Soft 1.15.1, lib
 mpg123 1.13.3, libjpeg 6b and part of the NVIDIA samples code: 1,477 functions, 491,788 bytes) are **excluded** from
 every figure. See [third-party.md](third-party.md). They still have to match for a matching `libGTASA.so`, but that's
 tracked in that document, not on decompilati.onl. Third-party code with no available source is counted.
-
-Open questions:
-
-- arm64 could be reported as a second `version` later, once armv7 is under way.
 
 ## Areas
 
@@ -100,13 +100,19 @@ which the site turns back into bytes exactly.
 3. It runs `make report` in `nix/ci-shell.nix`: devenv's tools without Ghidra and the like, on devenv's pinned
    nixpkgs.
 4. On `main` (a push or a manual run), it uploads `build/report.json` as the `armv7_report` artifact.
+5. Then, still on `main`, it runs `make report-arm64` and uploads `build/arm64/report.json` as the `arm64_report`
+   artifact ([arm64](#arm64)). Both steps are `continue-on-error` and come after everything armv7 does, so a failure
+   there never costs armv7's report (the APK step also extracts `lib/arm64-v8a/libGTASA.so`, with only a warning if
+   it can't).
 
 **Fallback, from a local tree:** use this if the self-hosted runner is unavailable,
 `tools/post-reports.sh` posts the reports through the API instead (`POST https://decompilati.onl/api/v1/progress`
 with `Authorization: Bearer` and the key from `~/.config/gtadecomp-key`, never in the repository; user decision). It
 takes `main`'s commits newer than the last successful `build.yml` run, builds each with `make report` in a worktree
 (`../gtasa-report`, with its own `build/`) and posts it as version `armv7` with the commit's hash, subject and date
-(`timestamp`, so the history lines up). Posted commits are kept in `~/.config/gtadecomp-posted`; `-n` lists what it
+(`timestamp`, so the history lines up). Then, best effort, it runs `make report-arm64` in the worktree and posts
+`build/arm64/report.json` the same way as version `arm64`; a commit from before that target existed, or any failure
+there, only skips arm64 (armv7's posting and the record of posted commits are as before). Posted commits are kept in `~/.config/gtadecomp-posted`; `-n` lists what it
 would post. Run it after each merge until CI is back; the GitHub App then takes over again.
 
 It runs on `main` only. Pull requests are checked by `verify.yml` instead, which never runs a pull
@@ -116,6 +122,30 @@ GitHub Actions") while GitHub keeps their artifacts (90 days).
 
 Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([report format](https://decompilati.onl/docs/report-format),
 [objdiff & GitHub App](https://decompilati.onl/docs/objdiff)).
+
+## arm64
+
+The second version, `arm64`, reports the same units and areas from `lib/arm64-v8a/libGTASA.so`, with its own
+functions and code sizes (baseline: 4,405,532 bytes in 15,644 functions, [binaries.md](binaries.md#code-size-arm64)).
+`tools/report.py` switches to it when the binary is AArch64; `make report-arm64` writes `build/arm64/report.json`
+(objdiff's format; `--format native` works too).
+
+- **Functions to units:** `config/units.csv`'s code ranges are armv7's, so each arm64 function goes to the unit whose
+  source is the arm64 DWARF compile unit holding it (both binaries have the same 715 compile units, one per source).
+  The areas, the unity builds' split by defining file and the exclusions are armv7's.
+- **Matching is per function**, unlike armv7: a function is `matching` when its unit's arm64 object
+  (`build/arm64/cc/<object>`, compiled by `GTASA_ARCH=arm64 tools/cc.sh`, #1677) has a function of one of its names
+  whose bytes equal the original's but for what the linker fills in. That's `tools/funcdiff.py`'s comparison, which
+  masks only the field each AArch64 relocation fills in (ADRP pages, the low 12 bits of an ADD or LDR, branch and BL
+  targets, GOT slots) and puts back the 27 instructions ld moved into Cortex-A53 erratum veneers
+  ([binaries.md](binaries.md#code-size-arm64)). armv7 instead counts a whole unit once it builds from `src/` and the
+  relinked library is identical; there's no arm64 relink yet (#1680), so arm64 can't make that claim. Until then
+  `non_matching` and `linked` stay 0, and `config/nonmatching.csv` and the `wip/` drafts (armv7's) aren't used.
+  With no arm64 objects, everything is unmatched, and the report is still written.
+- **`make report-arm64` doesn't compile anything** or depend on armv7's compare: it reads whatever objects are in
+  `build/arm64/cc`. Once the arm64 compile exists, the target should depend on it.
+- `tools/funcdiff.py lib/arm64-v8a/libGTASA.so build/arm64/cc/<object> [-v]` checks one arm64 object by hand (`-v`
+  disassembles AArch64).
 
 ## Setup checklist
 
@@ -127,3 +157,6 @@ Reference: [decompilati.onl docs](https://decompilati.onl/docs) ([report format]
   name once the GitHub App is installed on it
 - [x] Install the GitHub App on the repository, set the project's artifact setting on the dashboard to
   `armv7_report` (or `*`; empty imports nothing), and check that a run on `main` gets imported
+- [ ] arm64: set the project's artifact setting on the dashboard to `*` (or list both `armv7_report` and
+  `arm64_report`) so the GitHub App imports the second version too, and check that a run on `main` shows both
+  versions with armv7's history unchanged (a maintainer's dashboard change)

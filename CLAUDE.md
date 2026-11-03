@@ -63,7 +63,10 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   (`.github/workflows/build.yml`) builds `main`, compares and uploads it as the `armv7_report` artifact for
   decompilati.onl's GitHub App. CI fetches the APK from a password-protected copy at
   `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Live on decompilati.onl as
-  `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`).
+  `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`). A
+  second version, `arm64` (`make report-arm64`, artifact `arm64_report`, also posted by `tools/post-reports.sh`),
+  counts per function against `lib/arm64-v8a/libGTASA.so` until the arm64 relink exists; the dashboard's artifact
+  setting must be `*` (or list both) for the GitHub App to import it.
 - **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `verify.yml`
   uses `pull_request_target` so main's trusted workflow runs on the self-hosted runner. It compiles the pull request's
   `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match`.
@@ -110,7 +113,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 |---|---|
 | `tools/cc.sh [--lib] [--c\|--c++] src out.o` | Compile with the original compiler (`clang.exe` under wine) and flags; `GTASA_CLANG=linux` for `ndk-clang` |
 | `tools/format.sh [--check] [FILE...]` | Format `src/` and `wip/` with `.clang-format` (only whitespace changes); `--check` lists what isn't formatted, as CI does |
-| `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly. A static initializer named after another file (a scratch copy compiled as `foo_v2.cpp`) is compared with the original unit's (`... as _GLOBAL__sub_I_foo.cpp`) |
+| `tools/funcdiff.py lib/armeabi-v7a/libGTASA.so a.o [b.o ...] [-q] [-v] [-f mangled_name]` | Compare our functions with the original, ignoring bytes the linker fills in. `-v` shows a side-by-side disassembly. Given `lib/arm64-v8a/libGTASA.so`, it compares arm64 objects (only each AArch64 relocation's field masked, ld's erratum 843419 veneers undone) A static initializer named after another file (a scratch copy compiled as `foo_v2.cpp`) is compared with the original unit's (`... as _GLOBAL__sub_I_foo.cpp`) |
   2. Small open flag questions: a virtual call site. (`-ffinite-math-only` on the OS wrapper and C++14 are
      confirmed, `docs/toolchain.md`; mpg123 and OpenAL Soft, which call libm, were built with the game's
      `-ffinite-math-only` and `-fno-math-errno`: 272/272 and 424/424, against 268/272 and 321/424 with
@@ -121,6 +124,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the compiled units' functions (decompiled and third-party); `make split`, `make clean` |
 | `tools/chunks.py [--naming \| --intent] [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. `--naming`: the chunks' naming issues (magic numbers to name); `--intent`: their intent issues (code made to say what it means, bytes unchanged); both created once a chunk has a decompiled unit. See `docs/workflow.md` |
 | `make report` / `tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format native] --summary` | The decompilati.onl progress report, in objdiff's format (what its GitHub App imports) or the site's own: functions by size, per area, matching when their unit builds from `src/` (only valid after `make` is identical) |
+| `make report-arm64` / `tools/report.py lib/arm64-v8a/libGTASA.so [-o build/arm64/report.json] [--objects build/arm64/cc]` | The `arm64` version's report: the same units and areas from the arm64 binary (functions to units through its DWARF compile units), matching per function against the arm64 objects in `build/arm64/cc` (none yet: 0); no relink needed (`docs/progress-tracking.md#arm64`) |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`; `make compile` only compiles, without the original) |
 | `tools/post-reports.sh [-n]` | Post decompilati.onl reports for `main`'s commits CI didn't report (API key in `~/.config/gtadecomp-key`), built in a worktree; the fallback while Actions can't run (`docs/progress-tracking.md`) |
 | `tools/ci-pr-files.sh PR_CHECKOUT SHA` | CI: take a pull request's `src/`, `wip/` and `config/nonmatching.csv` as data from a separate checkout, checked against the GitHub API's tree (`verify.yml`; needs `GH_TOKEN`). `tools/verify-pr.sh` takes them from the local clone instead |

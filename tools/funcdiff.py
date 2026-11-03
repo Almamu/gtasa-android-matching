@@ -6,6 +6,12 @@ filled in at link time. Everything else must be identical for a function to matc
 
     funcdiff.py lib/armeabi-v7a/libGTASA.so build/foo.o [build/bar.o ...] [-f name ...] [-v] [-q]
     funcdiff.py lib/armeabi-v7a/libGTASA.so --matching build/wip.txt > build/wip-matching.csv
+    funcdiff.py lib/arm64-v8a/libGTASA.so build/arm64/cc/foo.o [-f name ...] [-v]
+
+The original's architecture (ARM or AArch64) picks how relocations are masked and how -v disassembles. On ARM a
+relocated word or halfword is masked whole; on AArch64 only the instruction's field the relocation fills in (an
+ADRP's page, an ADD's or LDR's low 12 bits, a BL's or B's target, a GOT slot), so the opcode and registers still
+count (tools/report.py's arm64 report uses this comparison).
 
 The original's function table is cached in build/.cache, since parsing it takes a while.
 
@@ -23,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from capstone import CS_ARCH_ARM, CS_MODE_THUMB, Cs
+from capstone import CS_ARCH_ARM, CS_ARCH_ARM64, CS_MODE_ARM, CS_MODE_THUMB, Cs
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 from elftools.elf.sections import SymbolTableSection
@@ -31,6 +37,61 @@ from elftools.elf.sections import SymbolTableSection
 # ARM relocation types that only patch 2 bytes; everything else we see in code patches 4
 NARROW_RELOCS = {102, 103}  # R_ARM_THM_JUMP11, R_ARM_THM_JUMP8
 SINIT = "_GLOBAL__sub_I_"
+
+EM_AARCH64 = 183
+# AArch64 relocation types -> (bytes patched, the bits of that little-endian field the linker fills in). Any other
+# type in code is masked as a whole 4-byte word.
+_ADRP, _LO12, _IMM26, _IMM19, _IMM14, _IMM16 = 0x60FFFFE0, 0x003FFC00, 0x03FFFFFF, 0x00FFFFE0, 0x0007FFE0, 0x001FFFE0
+A64_RELOCS = {
+    257: (8, (1 << 64) - 1), 258: (4, 0xFFFFFFFF), 259: (2, 0xFFFF),   # R_AARCH64_ABS64/32/16
+    260: (8, (1 << 64) - 1), 261: (4, 0xFFFFFFFF), 262: (2, 0xFFFF),   # R_AARCH64_PREL64/32/16
+    **{t: (4, _IMM16) for t in range(263, 273)},                        # R_AARCH64_MOVW_UABS/SABS_G*
+    273: (4, _IMM19),                                                   # LD_PREL_LO19
+    274: (4, _ADRP), 275: (4, _ADRP), 276: (4, _ADRP),                  # ADR_PREL_LO21, ADR_PREL_PG_HI21(_NC)
+    277: (4, _LO12), 278: (4, _LO12),                                   # ADD_ABS_LO12_NC, LDST8_ABS_LO12_NC
+    279: (4, _IMM14), 280: (4, _IMM19),                                 # TSTBR14, CONDBR19
+    282: (4, _IMM26), 283: (4, _IMM26),                                 # JUMP26, CALL26
+    284: (4, _LO12), 285: (4, _LO12), 286: (4, _LO12), 299: (4, _LO12),  # LDST16/32/64/128_ABS_LO12_NC
+    309: (4, _IMM19),                                                   # GOT_LD_PREL19
+    311: (4, _ADRP), 312: (4, _LO12),                                   # ADR_GOT_PAGE, LD64_GOT_LO12_NC
+}
+
+
+def is_aarch64(elf):
+    return elf["e_machine"] in ("EM_AARCH64", EM_AARCH64)
+
+
+A64_VENEER = "e843419@"
+
+
+def a64_erratum_fixes(veneers, word_at):
+    """{address: the instruction word the original had there} for ld.bfd's Cortex-A53 erratum 843419 fixes: the linker
+    moved an instruction after an ADRP into a veneer (an `e843419@...` symbol: that instruction, then a branch back)
+    and put a branch to the veneer in its place. Our objects have the instruction in place, so the original's code is
+    compared with it put back. veneers: the veneers' addresses; word_at(address): the 32-bit word there."""
+    def target(at, word):
+        if word >> 26 != 0b000101:  # B imm26
+            return None
+        off = word & 0x3FFFFFF
+        return at + 4 * (off - (1 << 26) if off & (1 << 25) else off)
+
+    out = {}
+    for v in veneers:
+        back = target(v + 4, word_at(v + 4))
+        if back is not None and target(back - 4, word_at(back - 4)) == v:
+            out[back - 4] = word_at(v)
+    return out
+
+
+def apply_fixes(code, addr, fixes):
+    """code (the original's bytes at addr) with a64_erratum_fixes' instructions put back."""
+    hits = [a for a in fixes if addr <= a < addr + len(code)]
+    if not hits:
+        return code
+    code = bytearray(code)
+    for a in hits:
+        code[a - addr:a - addr + 4] = fixes[a].to_bytes(4, "little")
+    return bytes(code)
 
 
 def symbols(elf):
@@ -42,6 +103,17 @@ def symbols(elf):
 def original_functions(elf):
     """name -> list of bytes for every sized function symbol in the linked binary."""
     sections = [s for s in elf.iter_sections() if s["sh_addr"] and s["sh_type"] == "SHT_PROGBITS"]
+    fixes = {}
+    if is_aarch64(elf):
+        datas = [(s["sh_addr"], s.data()) for s in sections]
+
+        def word_at(a):
+            for base, d in datas:
+                if base <= a < base + len(d):
+                    return int.from_bytes(d[a - base:a - base + 4], "little")
+            return 0
+        fixes = a64_erratum_fixes([sym["st_value"] for sym in symbols(elf) if sym.name.startswith(A64_VENEER)],
+                                  word_at)
     funcs = {}
     seen = set()
     for sym in symbols(elf):
@@ -54,14 +126,18 @@ def original_functions(elf):
         for s in sections:
             if s["sh_addr"] <= addr < s["sh_addr"] + s["sh_size"]:
                 start = addr - s["sh_addr"]
-                funcs.setdefault(sym.name, []).append(s.data()[start:start + sym["st_size"]])
+                code = s.data()[start:start + sym["st_size"]]
+                funcs.setdefault(sym.name, []).append(apply_fixes(code, addr, fixes) if fixes else code)
                 break
     return funcs
 
 
 def load_original(path):
     st = os.stat(path)
-    cache = os.path.join("build", ".cache", f"{os.path.basename(path)}-{st.st_size}-{int(st.st_mtime)}.pickle")
+    with open(path, "rb") as f:
+        a64 = f.read(20)[18:20] == EM_AARCH64.to_bytes(2, "little")
+    tag = "-a64v1" if a64 else ""  # the AArch64 table has the erratum fixes undone (a64_erratum_fixes)
+    cache = os.path.join("build", ".cache", f"{os.path.basename(path)}-{st.st_size}-{int(st.st_mtime)}{tag}.pickle")
     try:
         with open(cache, "rb") as f:
             return pickle.load(f)
@@ -76,14 +152,20 @@ def load_original(path):
 
 
 def object_functions(elf):
-    """name -> (bytes, mask) for every sized function symbol in a relocatable object."""
+    """name -> (bytes, mask) for every sized function symbol in a relocatable object. The mask holds, per byte, the
+    bits the linker fills in (0xff for a byte it overwrites whole); first_difference ignores them."""
+    a64 = is_aarch64(elf)
     relocs = {}
     for section in elf.iter_sections():
         if isinstance(section, RelocationSection):
             target = section["sh_info"]
             for r in section.iter_relocations():
-                width = 2 if r["r_info_type"] in NARROW_RELOCS else 4
-                relocs.setdefault(target, []).append((r["r_offset"], width))
+                if a64:
+                    width, bits = A64_RELOCS.get(r["r_info_type"], (4, 0xFFFFFFFF))
+                else:
+                    width = 2 if r["r_info_type"] in NARROW_RELOCS else 4
+                    bits = (1 << (8 * width)) - 1
+                relocs.setdefault(target, []).append((r["r_offset"], width, bits))
 
     funcs = {}
     for sym in symbols(elf):
@@ -93,10 +175,10 @@ def object_functions(elf):
         start = sym["st_value"] & ~1
         size = sym["st_size"]
         mask = bytearray(size)
-        for offset, width in relocs.get(sym["st_shndx"], []):
-            for i in range(offset, offset + width):
+        for offset, width, bits in relocs.get(sym["st_shndx"], []):
+            for k, i in enumerate(range(offset, offset + width)):
                 if start <= i < start + size:
-                    mask[i - start] = 1
+                    mask[i - start] |= (bits >> (8 * k)) & 0xFF
         funcs[sym.name] = (data[start:start + size], mask)
     return funcs
 
@@ -115,13 +197,16 @@ def renamed_initializers(original, names, theirs):
 
 def first_difference(ours, mask, theirs):
     for i in range(min(len(ours), len(theirs))):
-        if not mask[i] and ours[i] != theirs[i]:
+        if (ours[i] ^ theirs[i]) & ~mask[i] & 0xFF:
             return i
     return None if len(ours) == len(theirs) else min(len(ours), len(theirs))
 
 
+ARM64 = False  # main() sets it from the original's machine: how show_diff disassembles
+
+
 def disassemble(code):
-    cs = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+    cs = Cs(CS_ARCH_ARM64, CS_MODE_ARM) if ARM64 else Cs(CS_ARCH_ARM, CS_MODE_THUMB)
     cs.skipdata = True  # literal pools: without it, capstone stops at the first one
     return [f"{i.address:5x}: {i.bytes.hex():<9} {i.mnemonic} {i.op_str}" for i in cs.disasm(bytes(code), 0)]
 
@@ -200,6 +285,9 @@ def main():
     parser.add_argument("-q", "--quiet", action="store_true", help="only print mismatches and the summary")
     args = parser.parse_args()
 
+    global ARM64
+    with open(args.original, "rb") as f:
+        ARM64 = is_aarch64(ELFFile(f))
     theirs = load_original(args.original)
     if args.matching:
         return matching(theirs, [x for x in open(args.matching).read().splitlines() if x])

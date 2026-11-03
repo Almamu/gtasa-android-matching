@@ -2,6 +2,7 @@
 """Write the progress report for decompilati.onl (docs/progress-tracking.md).
 
     python tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format objdiff|native] [--summary]
+    python tools/report.py lib/arm64-v8a/libGTASA.so -o build/arm64/report.json [--objects build/arm64/cc] [--summary]
 
 Counts every function of the original by its symbol size (unique addresses, Thumb bit cleared) and assigns it to
 the original object whose code ranges hold it (config/units.csv). A function is matching when its unit builds from
@@ -20,6 +21,14 @@ Two formats. "objdiff" (the default) is objdiff's report JSON, the only one deco
 workflow artifact: one category per top-level area, one unit per file (named by its path in the area), and the
 non-matching bytes as the fuzzy-match percentage above the matched code. "native" is decompilati.onl's own format, for
 its API: the full area tree (area, directory, file).
+
+arm64 (the binary is AArch64; decompilati.onl's version "arm64", next to "armv7"): the same units and areas, with the
+arm64 binary's own functions and sizes. config/units.csv's code ranges are armv7's, so each function goes to the unit
+whose source is its arm64 DWARF compile unit's (the two binaries have the same 715 compile units). There's no arm64
+relink yet, so matching is per function: a function matches when its unit's arm64 object (--objects, from
+`GTASA_ARCH=arm64 tools/cc.sh`) has a function of one of its names whose bytes equal the original's but for what the
+linker fills in (tools/funcdiff.py's comparison). config/nonmatching.csv and the wip/ drafts are armv7's and
+aren't used; nothing counts as non-matching or linked. With no objects, everything is unmatched.
 """
 import argparse
 import bisect
@@ -108,6 +117,85 @@ def defining_files(binary):
     return out
 
 
+def is_aarch64(binary):
+    with open(binary, "rb") as f:
+        head = f.read(20)
+    return int.from_bytes(head[18:20], "little") == 183  # e_machine: EM_AARCH64
+
+
+def names_by_address(binary):
+    """{address: [names]} of every sized function symbol in .symtab."""
+    out = collections.defaultdict(list)
+    for line in run("readelf", "-sW", binary).splitlines():
+        f = line.split()
+        if len(f) < 8 or f[3] != "FUNC" or f[6] == "UND" or f[2] in ("0", "0x0"):
+            continue
+        out[int(f[1], 16) & ~1].append(f[7])
+    return out
+
+
+def code_reader(binary, names):
+    """A function (address, size) -> the binary's bytes there, from its executable sections, with the linker's
+    Cortex-A53 erratum fixes undone (tools/funcdiff.py's a64_erratum_fixes). names: names_by_address's."""
+    import funcdiff
+    secs = []
+    for line in run("readelf", "-SW", binary).splitlines():
+        m = re.match(r"\s*\[\s*\d+\]\s+\S+\s+PROGBITS\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+\S+\s+\S*X", line)
+        if m:
+            secs.append(tuple(int(m.group(i), 16) for i in (1, 2, 3)))
+    data = open(binary, "rb").read()
+
+    def raw(addr, size):
+        for base, off, n in secs:
+            if base <= addr < base + n:
+                return data[off + addr - base:off + addr - base + size]
+        return b""
+    fixes = funcdiff.a64_erratum_fixes(
+        [a for a, ns in names.items() if any(n.startswith(funcdiff.A64_VENEER) for n in ns)],
+        lambda a: int.from_bytes(raw(a, 4), "little"))
+    return lambda addr, size: funcdiff.apply_fixes(raw(addr, size), addr, fixes)
+
+
+def cu_owners(binary, units):
+    """Sorted (start, end, unit) code ranges for a binary whose code ranges config/units.csv doesn't have (arm64):
+    each DWARF compile unit's ranges, given to the unit with that source."""
+    import units as unitlist
+    by_source = {u["source"]: u for u in units if u["source"]}
+    ranges = []
+    for cu in unitlist.compile_units(binary):
+        u = by_source.get(unitlist.tree_path(cu["name"]))
+        if u is None:
+            continue  # not one of ours (none in this binary)
+        ranges += [(lo, hi, u) for lo, hi in cu["ranges"] if hi > lo]
+    ranges.sort(key=lambda r: r[0])
+    return ranges
+
+
+def object_matches(objects, binary, counted):
+    """{(object, name)} of the counted functions whose unit's object under `objects` (build/arm64/cc/<object>) has
+    them matching the original: funcdiff's comparison, by the function's address in the original."""
+    import funcdiff
+    from elftools.elf.elffile import ELFFile
+    names, out = names_by_address(binary), set()
+    read = code_reader(binary, names)
+    by_object = collections.defaultdict(list)
+    for _, u, size, name, addr in counted:
+        by_object[u["object"]].append((addr, size, name))
+    for obj, funcs in sorted(by_object.items()):
+        path = os.path.join(objects, obj)
+        if not os.path.isfile(path) or not os.path.getsize(path):
+            continue
+        with open(path, "rb") as f:
+            ours = funcdiff.object_functions(ELFFile(f))
+        for addr, size, name in funcs:
+            original = read(addr, size)
+            for n in names.get(addr, [name]):
+                if n in ours and funcdiff.first_difference(*ours[n], original) is None:
+                    out.add((obj, name))
+                    break
+    return out
+
+
 def owners(units):
     """Sorted (start, end, unit) code ranges."""
     ranges = []
@@ -188,25 +276,33 @@ def objdiff_report(leaf, linked, order):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("binary")
-    ap.add_argument("-o", "--output", default="build/report.json")
+    ap.add_argument("-o", "--output", help="default: build/report.json, or build/arm64/report.json for arm64")
     ap.add_argument("--units", default="config/units.csv")
     ap.add_argument("--nonmatching", default="config/nonmatching.csv")
     ap.add_argument("--src", default="src")
     ap.add_argument("--wip-matching", help="CSV of the wip/ drafts' matching functions (object, function)")
+    ap.add_argument("--objects", default="build/arm64/cc",
+                    help="arm64 only: where the units' arm64 objects are (<objects>/<object>; default: build/arm64/cc)")
     ap.add_argument("--summary", action="store_true", help="also print the totals per top-level area")
     ap.add_argument("--format", choices=("objdiff", "native"), default="objdiff",
                     help="objdiff's report (what the GitHub App imports) or decompilati.onl's own (default: objdiff)")
     args = ap.parse_args()
+    arm64 = is_aarch64(args.binary)
+    if args.output is None:
+        args.output = "build/arm64/report.json" if arm64 else "build/report.json"
 
     with open(args.units) as f:
         units = list(csv.DictReader(f))
-    with open(args.nonmatching) as f:
-        nonmatching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
+    nonmatching = set()
+    if not arm64:  # armv7's: functions the armv7 build takes from the original
+        with open(args.nonmatching) as f:
+            nonmatching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
     wip_matching = set()
-    if args.wip_matching:
+    if args.wip_matching and not arm64:
         with open(args.wip_matching) as f:
             wip_matching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
-    ranges = owners(units)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    ranges = cu_owners(args.binary, units) if arm64 else owners(units)
     starts = [r[0] for r in ranges]
     funcs = functions(args.binary)
     files = defining_files(args.binary) if any(u["source"] in MIXED for u in units) else {}
@@ -218,6 +314,8 @@ def main():
     vendored = configure.thirdparty_sources(os.path.join(os.path.dirname(args.units), "thirdparty.csv"))
 
     def built(u):
+        if arm64:
+            return False  # no arm64 relink yet: matching is per function (object_matches)
         if not u["source"]:
             return False
         if u["area"] == "thirdparty" and configure.thirdparty_source(vendored, u["source"]):
@@ -233,12 +331,14 @@ def main():
         u = ranges[i][2]
         path = area_path(u, files.get(addr))
         if path is not None:
-            counted.append((path, u, size, name))
+            counted.append((path, u, size, name, addr))
+    if arm64:
+        wip_matching = object_matches(args.objects, args.binary, counted)
     # a unit is linked when it builds from src/ with nothing taken from the original
-    partial = {u["object"] for _, u, _, name in counted if (u["object"], name) in nonmatching}
+    partial = {u["object"] for _, u, _, name, _ in counted if (u["object"], name) in nonmatching}
     leaf = collections.defaultdict(collections.Counter)
     linked = collections.Counter()
-    for path, u, size, name in counted:
+    for path, u, size, name, _ in counted:
         c = leaf[path]
         c["total"] += size
         c["functions"] += 1
