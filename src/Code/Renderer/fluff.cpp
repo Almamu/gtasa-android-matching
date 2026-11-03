@@ -77,6 +77,8 @@ void CPlaneTrail::Init()
         aTimeWhenAdded[C] = 0;
 }
 
+// A trail is the last 16 positions of a distant plane, drawn as a line: a point lives 30 s and fades out over its
+// last 10 s
 void CPlaneTrail::Render(float WeatherAlpha)
 {
     Int32 Segment;
@@ -118,6 +120,7 @@ void CPlaneTrail::Render(float WeatherAlpha)
     }
 }
 
+// The newest point follows the plane; every 2 s the points shift down one and a new one starts
 void CPlaneTrail::RegisterPoint(CVector Coors)
 {
     bool bShifted = false;
@@ -143,6 +146,7 @@ void CPlaneTrails::Init()
         aArray[Trail].Init();
 }
 
+// The trails fade with clouds, fog and rain, and with a dark sky
 void CPlaneTrails::Render()
 {
     Int32 Trail;
@@ -166,6 +170,8 @@ void CPlaneTrails::RegisterPoint(CVector Coors, UInt32 ID)
     aArray[ID].RegisterPoint(Coors);
 }
 
+// Three planes fly ellipses round the map at a fixed height, once every 0x20000 ms (about 131 s), each with a
+// blinking light (coronas 101-103) at night
 void CPlaneTrails::Update()
 {
     if (MobileSettings::Get(MS_Visuals) < 2)
@@ -300,6 +306,9 @@ void CEscalators::AddOne(const CVector &Point1, const CVector &Point2, const CVe
     }
 }
 
+// An escalator runs Point1 -> Point2 -> Point3 -> Point4 (lowered by a step's height): single 0.4 m steps along
+// Point2-Point3, and bigger pieces (MI_ESCALATORSTEP8, 3.2 m: eight steps) along the two end runs. StepMatrix faces the
+// steps along the escalator
 void CEscalator::AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, const CVector &ArgPoint3,
                             const CVector &ArgPoint4, bool ArgGoingDown, CEntity *pOwner)
 {
@@ -353,6 +362,8 @@ void CEscalator::AddThisOne(const CVector &ArgPoint1, const CVector &ArgPoint2, 
     pOwner->RegisterReference(&pOwnerEntity);
 }
 
+// The steps exist only near the camera: created within 20 m of the escalator (if the object pool has room) and
+// removed past 23 m. StepShift is how far, in steps (0-1), they have moved; they're placed along the runs every frame
 void CEscalator::Update()
 {
     Int32 C;
