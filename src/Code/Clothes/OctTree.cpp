@@ -121,12 +121,14 @@ void COctTree::ReduceTree()
     ms_level--;
 }
 
+// Each level takes the next bit down of r, g and b (from the top) as a 3-bit child index
 bool COctTree::InsertTree(UInt8 r, UInt8 g, UInt8 b)
 {
     Int32 branch = (((r << ms_level) >> 5) & 4) | (((g << ms_level) >> 6) & 2) | (((b << ms_level) >> 7) & 1);
 
     ms_level++;
 
+    // red/green/blue are the sums of every colour inserted below this node and cc their count
     red += r;
     green += g;
     blue += b;
@@ -167,6 +169,9 @@ bool COctTree::InsertTree(UInt8 r, UInt8 g, UInt8 b)
     }
 }
 
+// Write each leaf's average colour as an RGBA palette entry. ms_level is the next free entry while filling, and a
+// leaf's cc becomes its entry's index (what FindNearestColour returns). The entries stay pointer sums:
+// pPalette[ms_level * 4 + n] compiles differently
 void COctTree::FillPalette(UInt8 *pPalette)
 {
     if (leaf)
@@ -257,6 +262,7 @@ bool COctTreeBase::Insert(UInt8 r, UInt8 g, UInt8 b)
     return false;
 }
 
+// Merge the tree's smallest reducible nodes until it fits in num colours (one more with the transparent entry)
 void COctTreeBase::ReduceBranches(Int32 num)
 {
     if (includeAlpha)
@@ -276,6 +282,7 @@ void COctTreeBase::FillPalette(UInt8 *pPalette)
     ms_level = 0;
     if (includeAlpha)
     {
+        // entry 0 is kept for the fully transparent colour
         *(UInt32 *)pPalette = 0;
         ms_level = 1;
     }
