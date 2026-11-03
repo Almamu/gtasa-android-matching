@@ -1,6 +1,8 @@
 #include "AtomicModelInfo.h"
 #include "ModelInfo.h"
 #include "TimeModelInfo.h"
+#include "VehicleModelInfo.h"
+#include "../Renderer/HierarchyIds.h"
 #include "../Animation/AnimManager.h"
 #include "../Control/tag.h"
 #include "../Core/KeyGen.h"
@@ -121,12 +123,18 @@ struct UpgradePrefix
 void CAtomicModelInfo::SetupVehicleUpgradeFlags(const char *pName)
 {
     static const UpgradePrefix pUpgradePrefixes[14] = {
-        {"bnt_", 0},  {"bntl_", 1}, {"bntr_", 2}, {"spl_", 6},  {"wg_l_", 8},      {"wg_r_", 9},   {"fbb_", 10},
-        {"bbb_", 11}, {"lgt_", 12}, {"rf_", 14},  {"nto_", 15}, {"hydralics", 16}, {"stereo", 17}, {NULL, 0},
+        {"bnt_", VEH_UPGRADE_BONNET},        {"bntl_", VEH_UPGRADE_BONNET_LEFT},
+        {"bntr_", VEH_UPGRADE_BONNET_RIGHT}, {"spl_", VEH_UPGRADE_SPOILER},
+        {"wg_l_", VEH_UPGRADE_WING_LEFT},    {"wg_r_", VEH_UPGRADE_WING_RIGHT},
+        {"fbb_", VEH_UPGRADE_FRONTBULLBAR},  {"bbb_", VEH_UPGRADE_BACKBULLBAR},
+        {"lgt_", VEH_UPGRADE_FRONTLIGHTS},   {"rf_", VEH_UPGRADE_ROOF},
+        {"nto_", VEH_UPGRADE_NITRO},         {"hydralics", VEH_UPGRADE_HYDRAULICS},
+        {"stereo", VEH_UPGRADE_STEREO},      {NULL, 0},
     };
     static const UpgradePrefix pReplacementPrefixes[9] = {
-        {"chss_", 1},    {"wheel_", 2},   {"exh_", 19},    {"fbmp_", 12}, {"rbmp_", 13},
-        {"misc_a_", 20}, {"misc_b_", 21}, {"misc_c_", 22}, {NULL, 0},
+        {"chss_", CAR_CHASSIS},   {"wheel_", CAR_WHEEL_RF}, {"exh_", CAR_EXHAUST},
+        {"fbmp_", CAR_BUMPFRONT}, {"rbmp_", CAR_BUMPREAR},  {"misc_a_", CAR_MISC_A},
+        {"misc_b_", CAR_MISC_B},  {"misc_c_", CAR_MISC_C},  {NULL, 0},
     };
 
     if (GetIsUpgrade())
