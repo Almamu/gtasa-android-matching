@@ -17,7 +17,7 @@ CQuadBike::CQuadBike(int nModelIndex, UInt8 CreatedBy)
 {
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
 
-    RideAnimData.m_animGroup = (AssocGroupId)10;
+    RideAnimData.m_animGroup = ANIM_QUAD_PED;
 
     int32 nHandlingIndex = pModelInfo->GetHandlingId();
     pBikeHandling = mod_HandlingManager.GetBikePointer(nHandlingIndex);
@@ -232,7 +232,7 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags)
 
             DoDriveByShootings();
 
-            if (CCheat::IsCheatActive(41))
+            if (CCheat::IsCheatActive(CCheat::BACKTOTHEFUTURE_CHEAT))
             {
                 DoHoverSuspensionRatios();
             }
@@ -331,10 +331,10 @@ void CQuadBike::Fix()
 {
     Damage.ResetDamageStatus();
 
-    Damage.SetDoorStatus(FRONT_LEFT_DOOR, 4);
-    Damage.SetDoorStatus(FRONT_RIGHT_DOOR, 4);
-    Damage.SetDoorStatus(REAR_LEFT_DOOR, 4);
-    Damage.SetDoorStatus(REAR_RIGHT_DOOR, 4);
+    Damage.SetDoorStatus(FRONT_LEFT_DOOR, DT_DOOR_MISSING);
+    Damage.SetDoorStatus(FRONT_RIGHT_DOOR, DT_DOOR_MISSING);
+    Damage.SetDoorStatus(REAR_LEFT_DOOR, DT_DOOR_MISSING);
+    Damage.SetDoorStatus(REAR_RIGHT_DOOR, DT_DOOR_MISSING);
 
     m_nVehicleFlags.bIsDamaged = false;
 
