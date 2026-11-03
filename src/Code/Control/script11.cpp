@@ -885,10 +885,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand)
         CObjectPool &ObjPool = CPools::GetObjectPool();
         CObject *pObject;
         i = ObjPool.GetSize();
-        // FAKEMATCH (#1006): the original ends the loop on a match, but how is unclear: with `while (i--)` and a
-        // `break`, the dead test of `i--` takes R5 instead of R0. The line table has the loop's decrement at column
-        // 12 and its test at 18 (tab layout), which neither form reproduces exactly.
-        while (i-- && !LatestCmpFlagResult)
+        // The parenthesised (i--) is the original's: its line table has the loop's decrement six columns before the
+        // && (1702:12 and 1702:18), the width of "(i--) ". A `break` in place of the flag test gives other code (#1006)
+        while ((i--) && !LatestCmpFlagResult)
         {
             pObject = ObjPool.GetSlot(i);
             if (pObject && pObject->m_nObjectFlags.bHasBeenShattered && pObject->GetModelIndex() == ModelIndex)
