@@ -39,7 +39,9 @@ def relocs(obj, mangled):
     found, on = [], False
     for line in out.split("\n"):
         m = re.match(r"^[0-9a-f]+ <(.*)>:$", line)
-        if m:
+        # older llvm-objdumps (LLVM 14) print ARM mapping symbols as labels (`<$t.N>:`, `<$d.N>:` for a literal
+        # pool): they're inside the function, so they mustn't end it
+        if m and not m.group(1).startswith("$"):
             on = m.group(1) == mangled
         elif on and "R_ARM_" in line:
             f = line.split()
