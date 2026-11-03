@@ -65,21 +65,27 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   `gtasa.alma.mu` (secrets `APK_URL`, `APK_USER`, `APK_PASSWORD`). Live on decompilati.onl as
   `grand-theft-auto-san-andreas-android-v2-10`; the badges are in `README.md` (`docs/progress-tracking.md`). A
   second version, `arm64` (`make report-arm64`, artifact `arm64_report`, also posted by `tools/post-reports.sh`),
-  counts per function against `lib/arm64-v8a/libGTASA.so` until the arm64 relink exists; the dashboard's artifact
-  setting must be `*` (or list both) for the GitHub App to import it.
+  counts the units the arm64 build links from source whole (and linked) when that build is identical, the others
+  per function against `lib/arm64-v8a/libGTASA.so`; the dashboard's artifact setting must be `*` (or list both) for
+  the GitHub App to import it.
 - **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `verify.yml`
   uses `pull_request_target` so main's trusted workflow runs on the self-hosted runner. It compiles the pull request's
   `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match`.
   `.github/CODEOWNERS` covers everything else.
   Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap
   sandbox; both also fail a change that costs other `wip/` drafts matching functions (`tools/wipcheck.py`).
-- **arm64 (#1677):** every unit with a source compiles for arm64 with the original's compiler: `make compile
+- **arm64 (#1677, #1680):** every unit with a source compiles for arm64 with the original's compiler: `make compile
   ARCH=arm64` (`tools/cc.sh --arch arm64`: armv7's flags plus `-ffp-contract=fast`, measured over the whole tree,
   `docs/toolchain.md#arm64-flags`); `make diff ARCH=arm64` or `tools/funcdiff.py lib/arm64-v8a/libGTASA.so --counts
-  build/arm64/decompiled.txt` counts what matches `lib/arm64-v8a` (no pieces or link yet). Both builds come from the
-  same source tree: arm64 differences go in as the original's per-architecture conditionals (`u_native`,
-  `Pools.h`'s pool sizes, `Arch64Serialize.h`; `#if defined(__aarch64__)`, the original's macro unconfirmed), and
-  armv7's `make` must stay identical.
+  build/arm64/decompiled.txt` counts what matches `lib/arm64-v8a`. **The arm64 relink is byte-identical too**
+  (`tools/split64.py`, through `tools/split.py lib/arm64-v8a/libGTASA.so`; `docs/source-layout.md#the-arm64-relink`),
+  and `make ARCH=arm64` builds `build/arm64/libGTASA.so` identical to the original from the arm64 pieces and the
+  units that link from source: every unit with an arm64 object but those `config/nonmatching-arm64.csv` lists
+  (whole units, from their pieces; `tools/arm64link.py --write` finds them by linking each unit alone). Both builds
+  come from the same source tree: arm64 differences go in as the original's per-architecture conditionals
+  (`u_native`, `Pools.h`'s pool sizes, `Arch64Serialize.h`; `#if defined(__aarch64__)`, the original's macro
+  unconfirmed), and armv7's `make` must stay identical. A change that breaks an arm64 unit shows in `make ARCH=arm64`
+  (CI's arm64 step; `verify.yml` doesn't check arm64 yet, #1681): rerun `tools/arm64link.py --write`.
 - **Not started:** the PC port. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).
 - **Next steps** (from the roadmap and journal):
@@ -131,11 +137,15 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
 | `make` (in the devenv shell) | Build `build/libGTASA.so` from `src/` and the pieces, compare with the original (on a mismatch, also per decompiled unit). `make diff` checks the compiled units' functions (decompiled and third-party); `make split`, `make clean`. `make compile ARCH=arm64` compiles the same units for arm64 into `build/arm64/cc`, `make diff ARCH=arm64` compares them with `lib/arm64-v8a` |
 | `tools/chunks.py [--naming \| --intent] [--show ID] [--create]` | The chunk plan (`config/chunks.csv`): header chunks, then units by directory up to ~20 KB of code; `--create` opens the missing GitHub issues. `--naming`: the chunks' naming issues (magic numbers to name); `--intent`: their intent issues (code made to say what it means, bytes unchanged); both created once a chunk has a decompiled unit. See `docs/workflow.md` |
 | `make report` / `tools/report.py lib/armeabi-v7a/libGTASA.so -o build/report.json [--format native] --summary` | The decompilati.onl progress report, in objdiff's format (what its GitHub App imports) or the site's own: functions by size, per area, matching when their unit builds from `src/` (only valid after `make` is identical) |
-| `make report-arm64` / `tools/report.py lib/arm64-v8a/libGTASA.so [-o build/arm64/report.json] [--objects build/arm64/cc]` | The `arm64` version's report: the same units and areas from the arm64 binary (functions to units through its DWARF compile units), matching per function against the arm64 objects in `build/arm64/cc`, which `make report-arm64` compiles first (`make compile ARCH=arm64`); no relink needed (`docs/progress-tracking.md#arm64`) |
+| `make report-arm64` / `tools/report.py lib/arm64-v8a/libGTASA.so [-o build/arm64/report.json] [--objects build/arm64/cc] [--linked build/arm64/linked.txt]` | The `arm64` version's report: the same units and areas from the arm64 binary (functions to units through its DWARF compile units), matching per function against the arm64 objects in `build/arm64/cc`, which `make report-arm64` compiles first (`make compile ARCH=arm64`); the units `make ARCH=arm64` links from source count whole and linked when that build is identical (`docs/progress-tracking.md#arm64`) |
+| `make ARCH=arm64` | The arm64 build: `build/arm64/libGTASA.so` from the arm64 pieces (`build/arm64/split`, `make split ARCH=arm64`) and the units linked from source (`build/arm64/linked.txt`), compared with `lib/arm64-v8a/libGTASA.so` (`docs/source-layout.md#the-arm64-build`) |
+| `tools/split.py lib/arm64-v8a/libGTASA.so [-o build/arm64/split] --link --compare` | The arm64 split and relink (`tools/split64.py`, ELF64 read by `tools/elf64.py`, written by `tools/elfwriter.py`'s ELF64 mode): one piece per original object from its own FILE and numbered mapping symbols, mergeable constant pools and strings again, padded to the original's section counts (the erratum veneers' names); ~15 s, cached in `build/.cache/elfmodel64-*` |
+| `tools/arm64link.py [OBJECT...] [-j N] [--write]` | Link each arm64 unit alone from source (grafted, the rest pieces) and compare with the original: which units the arm64 build can link; `--write` rewrites `config/nonmatching-arm64.csv` with the others (needs `make split ARCH=arm64` and `make compile ARCH=arm64`; about a minute) |
+| `tools/units.py lib/arm64-v8a/libGTASA.so` | Regenerate `config/units-arm64.csv`: `config/units.csv`'s objects with their arm64 code ranges, link order checked against the arm64 `.debug_info` |
 | `tools/configure.py` | Write `build/units.mk`, the Makefile's per-unit rules (run by `make`; `make compile` only compiles, without the original) |
 | `tools/post-reports.sh [-n]` | Post decompilati.onl reports for `main`'s commits CI didn't report (API key in `~/.config/gtadecomp-key`), built in a worktree; the fallback while Actions can't run (`docs/progress-tracking.md`) |
 | `tools/ci-pr-files.sh PR_CHECKOUT SHA` | CI: take a pull request's `src/`, `wip/` and `config/nonmatching.csv` as data from a separate checkout, checked against the GitHub API's tree (`verify.yml`; needs `GH_TOKEN`). `tools/verify-pr.sh` takes them from the local clone instead |
-| `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`) |
+| `tools/graft.py compiled.o piece.o out.o [--from-piece MANGLED]` | Give a compiled unit its piece's debug info (run by `make` for units under `src/`); `--from-piece` takes a same-size function that doesn't match yet from the original (`config/nonmatching.csv`). arm64 objects too (the piece's FILE symbol and section count, mapping symbols renamed after the original's; no `--from-piece` yet) |
 | `tools/split.py lib/armeabi-v7a/libGTASA.so --link --compare` | Write the original as one ELF object per original object (`build/split/obj`, via `tools/elfwriter.py`) and `build/split/link.sh`, relink with ld.bfd, compare every section and the whole file (~1 min). `--diff LIB` only compares |
 | `tools/dwarflayout.py lib/armeabi-v7a/libGTASA.so` | Each compile unit's slice of every debug section (used by `split.py`); cached in `build/.cache` |
 | `tools/zipmember.py URL MEMBER OUT` / `URL --tree PREFIX OUTDIR` | Fetch one file (or a directory) from a remote zip with HTTP range reads |

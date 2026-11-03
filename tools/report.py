@@ -24,11 +24,13 @@ its API: the full area tree (area, directory, file).
 
 arm64 (the binary is AArch64; decompilati.onl's version "arm64", next to "armv7"): the same units and areas, with the
 arm64 binary's own functions and sizes. config/units.csv's code ranges are armv7's, so each function goes to the unit
-whose source is its arm64 DWARF compile unit's (the two binaries have the same 715 compile units). There's no arm64
-relink yet, so matching is per function: a function matches when its unit's arm64 object (--objects, from
-`GTASA_ARCH=arm64 tools/cc.sh`) has a function of one of its names whose bytes equal the original's but for what the
-linker fills in (tools/funcdiff.py's comparison). config/nonmatching.csv and the wip/ drafts are armv7's and
-aren't used; nothing counts as non-matching or linked. With no objects, everything is unmatched.
+whose source is its arm64 DWARF compile unit's (the two binaries have the same 715 compile units). A unit the arm64
+build links from source (--linked, build/arm64/linked.txt; `make report-arm64` passes it only when that build is
+identical to the original) counts whole, and linked, as armv7's do. Elsewhere matching is per function: a function
+matches when its unit's arm64 object (--objects, from `GTASA_ARCH=arm64 tools/cc.sh`) has a function of one of its
+names whose bytes equal the original's but for what the linker fills in (tools/funcdiff.py's comparison).
+config/nonmatching.csv and the wip/ drafts are armv7's and aren't used; nothing counts as non-matching. With no
+objects, everything is unmatched.
 """
 import argparse
 import bisect
@@ -283,6 +285,8 @@ def main():
     ap.add_argument("--wip-matching", help="CSV of the wip/ drafts' matching functions (object, function)")
     ap.add_argument("--objects", default="build/arm64/cc",
                     help="arm64 only: where the units' arm64 objects are (<objects>/<object>; default: build/arm64/cc)")
+    ap.add_argument("--linked", help="arm64 only: the objects the arm64 build links from source (build/arm64/"
+                                     "linked.txt), given when that build is identical to the original")
     ap.add_argument("--summary", action="store_true", help="also print the totals per top-level area")
     ap.add_argument("--format", choices=("objdiff", "native"), default="objdiff",
                     help="objdiff's report (what the GitHub App imports) or decompilati.onl's own (default: objdiff)")
@@ -313,9 +317,14 @@ def main():
     import configure
     vendored = configure.thirdparty_sources(os.path.join(os.path.dirname(args.units), "thirdparty.csv"))
 
+    linked_objects = set()
+    if args.linked and arm64:
+        with open(args.linked) as f:
+            linked_objects = {line.strip() for line in f if line.strip()}
+
     def built(u):
-        if arm64:
-            return False  # no arm64 relink yet: matching is per function (object_matches)
+        if arm64:  # linked from source in the identical arm64 build; the others per function (object_matches)
+            return u["object"] in linked_objects
         if not u["source"]:
             return False
         if u["area"] == "thirdparty" and configure.thirdparty_source(vendored, u["source"]):

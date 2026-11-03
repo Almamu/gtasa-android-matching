@@ -10,6 +10,10 @@ repeat, by which compile unit's address ranges hold the object's code.
 
 Columns: order, object, source (in the mirrored tree, see docs/source-layout.md), language, area, text_ranges
 (start-end, end exclusive; an object can have two: its .text.startup and its .text), text_bytes, and flags.
+
+    units.py lib/arm64-v8a/libGTASA.so [-o config/units-arm64.csv]
+
+The arm64 binary has the same objects in the same order; this writes their arm64 code ranges (see arm64()).
 """
 import argparse
 import bisect
@@ -160,11 +164,78 @@ def area(path):
     return "other"
 
 
+def arm64(binary, out, units_csv="config/units.csv"):
+    """config/units-arm64.csv: armv7's objects (the same 715 compile units, in the same link order), with the arm64
+    binary's code ranges. The arm64 symbol table keeps every object's own FILE symbol (its source as the compiler was
+    given it) and LLVM's numbered mapping symbols ($x.N) at the start of each of its code sections, so an object's
+    code ranges are the runs of its $x symbols, cut by the other objects' and by ld's erratum veneer sections (its
+    own unnumbered $x). The link order is checked against .debug_info's (each object's $d there)."""
+    import elf64
+    f = elf64.ElfFile(binary)
+    with open(units_csv) as fh:
+        rows = list(csv.DictReader(fh))
+    by_src = {r["source"]: r for r in rows if r["source"]}
+    secname = {s.index: s.name for s in f.sections}
+    files = [s for s in f.symtab if s.type == 4]
+    owner, problems = {}, []
+    for k, s in enumerate(files):
+        if s.name == "crtbegin_so.c":
+            owner[k] = rows[0]
+        elif s.name:
+            src = tree_path(s.name)
+            if src not in by_src:
+                problems.append(f"FILE {s.name}: no unit for {src}")
+            else:
+                owner[k] = by_src[src]
+    marks, info = [], []
+    for s in f.symtab:
+        if s.obj is None or s.bind != 0 or not s.name.startswith("$"):
+            continue
+        name = secname.get(s.shndx)
+        r = owner.get(s.obj)
+        if name == ".text":
+            marks.append((s.value, r["order"] if r else None))  # None: ld's veneer sections
+        elif name == ".debug_info" and r:
+            info.append((s.value, int(r["order"])))
+    info.sort()
+    if [o for _, o in info] != sorted(o for _, o in info):
+        problems.append(".debug_info's order isn't config/units.csv's")
+    text = f.sec[".text"]
+    marks.sort(key=lambda x: x[0])
+    runs = []
+    for a, o in marks:
+        if not runs or runs[-1][1] != o:
+            runs.append([a, o])
+    ranges = collections.defaultdict(list)
+    for (a, o), nxt in zip(runs, runs[1:] + [[text.end, None]]):
+        if o is not None:
+            ranges[o].append((a, nxt[0]))
+    present = {r["order"] for r in owner.values()}
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    n = 0
+    with open(out, "w", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["order", "object", "source", "language", "area", "text_ranges", "text_bytes", "flags"])
+        for r in rows:
+            if r["area"] == "ndk" and r["order"] not in present:
+                continue  # no NDK library code in the arm64 link (crtend_so.o has no symbols of its own)
+            rs = sorted(ranges.get(r["order"], []))
+            w.writerow([r["order"], r["object"], r["source"], r["language"], r["area"],
+                        " ".join(f"{a:#x}-{b:#x}" for a, b in rs), sum(b - a for a, b in rs), r["flags"]])
+            n += 1
+    print(f"{n} objects -> {out}")
+    for p in problems:
+        print("  " + p)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("binary")
     ap.add_argument("-o", "--out", default="config/units.csv")
     args = ap.parse_args()
+    with open(args.binary, "rb") as fh:
+        if fh.read(5) == b"\x7fELF\x02":
+            return arm64(args.binary, args.out if args.out != "config/units.csv" else "config/units-arm64.csv")
 
     objs = objects(args.binary)
     cus = compile_units(args.binary)

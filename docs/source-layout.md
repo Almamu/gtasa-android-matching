@@ -226,10 +226,84 @@ them, with the generated ones ([headers.md](headers.md)) as the reference. What'
 be an empty inline constructor, or `CColLine`'s constructor calls it. `tools/funcdiff.py` checks a unit's code
 when the file doesn't match.
 
-`make compile ARCH=arm64` compiles the same units (`src/` and `thirdparty/`, from `config/units.csv`) for the arm64
-build into `build/arm64/cc` (`tools/configure.py --arch arm64` writes `build/arm64/units.mk` and
-`build/arm64/decompiled.txt`), and `make diff ARCH=arm64` compares their functions with `lib/arm64-v8a`. There are no
-arm64 pieces, graft or link yet (#1680); flags in [toolchain.md](toolchain.md#arm64-flags).
+`make compile ARCH=arm64` compiles the same units (`src/` and `thirdparty/`) for the arm64 build into
+`build/arm64/cc` (`tools/configure.py --arch arm64` writes `build/arm64/units.mk` and `build/arm64/decompiled.txt`),
+and `make diff ARCH=arm64` compares their functions with `lib/arm64-v8a`; flags in
+[toolchain.md](toolchain.md#arm64-flags). `make ARCH=arm64` links them ([below](#the-arm64-build)).
+
+## The arm64 relink
+
+**Done (2026-11-03, #1680): `tools/split.py lib/arm64-v8a/libGTASA.so --link --compare` splits the arm64 original
+into its 715 game objects and relinks them byte-identically**: all 49,784,160 bytes, DWARF, `.symtab` and section
+headers included. `tools/split.py` hands an ELF64 binary to `tools/split64.py` (the armv7 path is untouched; its
+pieces, `make` and `make report` are byte-identical before and after). About 15 seconds (the model is cached in
+`build/.cache/elfmodel64-*`), the link itself under a second.
+
+```sh
+python tools/split.py lib/arm64-v8a/libGTASA.so --link --compare   # build/arm64/split/obj, libGTASA.so, link.sh
+```
+
+The arm64 binary tells more than armv7's. Its `.symtab` keeps **every object's own `FILE` symbol** (the source as
+the compiler was given it, `../Core/General.cpp`) and **LLVM's numbered mapping symbols** (`$x.N`, `$d.N`): the
+AArch64 streamer puts one at the start of every section it emits into, debug sections, `.comment` and `.eh_frame`
+included, numbered in the order it first emits into each. So:
+
+- **Objects and link order:** the `FILE` symbols name each object's source (all 715 map to `config/units.csv`'s by
+  `units.tree_path`), and the objects' `.debug_info` mapping symbols come in `config/units.csv`'s order: the same
+  objects in the same link order as armv7. `config/units-arm64.csv` (`tools/units.py lib/arm64-v8a/libGTASA.so`) is
+  `config/units.csv` with the arm64 code ranges. The `FILE` order in `.symtab` isn't link order: ld writes an
+  object's locals when it first meets one of its sections, so the objects with a `.text.startup` come first.
+- **Input sections:** each mapping symbol in `.text`, `.rodata`, `.init_array`, `.fini_array`, `.data.rel.ro` and
+  `.data` starts an input section of its object, but one: a mergeable section whose first entry an earlier object
+  had (a float constant, a string) gets its symbol where the earlier copy is. Those point backwards, so the longest
+  run of points whose owners don't decrease in link order are the starts. `.bss` is cut from the objects' variables
+  (local symbols, their mapping symbols, the DWARF's variable addresses), one section per object, and ends with
+  the C units' commons (below).
+- **Debug sections:** each object's slice of every debug section starts at its mapping symbol there; `.debug_str`
+  gets the strings its DIEs use, its mapping symbol's first.
+- **No `.debug_frame` or `.ARM.exidx`:** unwind information is `.eh_frame`. Each piece has clang's CIE and its
+  functions' FDEs, with `R_AARCH64_PREL32` to their code; ld merges every object's CIE into the first (the original
+  has one) and builds `.eh_frame_hdr` again (`--eh-frame-hdr`).
+
+What else it took:
+
+| Detail | Why |
+|---|---|
+| The pieces keep their `FILE` symbol, and the link has no `-X` | ld 2.25 writes an object's own `FILE` symbol, but with `-X` it writes one named after the object's path instead |
+| No NDK library on the link line but the shared ones, no `libgcc.a` | No NDK library code is linked in (no compile unit, no symbol of theirs): `LINK_LIBS` is `DT_NEEDED`'s order, and nothing needs vendoring. Only `crtbegin_so.o` and `crtend_so.o` come from the NDK (`platforms/android-24/arch-arm64`) |
+| `--fix-cortex-a53-843419` | The original has 27 erratum veneers (`e843419@...`): ld moved the instruction after an `adrp` at page offset `0xff8`/`0xffc` into an 8-byte veneer in a 4 KB stub section after the input section, and branched to it. The pieces get the instruction back; ld makes the same veneers at the same places (without the flag nothing matches after `.dynsym`). `--fix-cortex-a53-835769` changes nothing (the code has no such site), so whether the original link had it is **unconfirmed** |
+| The pieces have the original objects' section counts | ld names a veneer `e843419@<bfd id>_<section id>_<offset>`: the owner's bfd number (object order + 2) and the global number of the input section (every section ld has read so far, from `0x10`). So the sum of the objects' section counts before each veneer's object is fixed, discarded COMDAT copies included. `plan_counts` estimates each object's count (the highest mapping symbol number gives the sections with contents, discarded ones included: they're the missing numbers, each with a group; then the empty ones: `.text`, `.debug_loc`, `.debug_ranges`, `.note.GNU-stack`, `.bss`) and corrects it at each of the 27 veneers; pieces are padded with empty `.note.GNU-stack` sections (ld drops them from the output). A C unit with commons also gets ld's `COMMON` section. Two veneers sit in COMDAT sections (`MobileMenu.o`, `Events.o`): their sections are placed at the index the veneer gives |
+| Calls through the PLT and GOT loads need relocations, data pointers too | `R_AARCH64_CALL26`/`JUMP26` for `bl`/`b` into the PLT (entry `i` is `.rela.plt`'s `i`th symbol), `R_AARCH64_ADR_GOT_PAGE` and `LD64_GOT_LO12_NC` for an `adrp` to a GOT page and its load (the post-RA scheduler moves the load up to ~30 instructions down), `R_AARCH64_ABS64` for `.rela.dyn`'s `RELATIVE` (against the piece's section) and `ABS64` (against the symbol) |
+| `DisabledEffects` is a common after the libraries | As on armv7: the only defined symbol with version index 0, so its common comes after `libOpenAL64.so` on the link line (`late_commons.o`); the APK's library is fine (its `.bss` alignment, 16, is the original's) |
+| Constant pools and string literals are mergeable sections again | ld merged clang's `.rodata.cst4/8/16` and `.rodata.str1.1` in place: each object keeps the entries no earlier object had. As plain `.rodata` the relink is identical too, but a unit built from source would keep its copies. `_constant_pools` cuts them out of the pieces' `.rodata`: runs of entries the code loads whole into a SIMD&FP register (one size; never inside named data) by entry size and alignment (floats and doubles aligned to their size, small arrays copied with one load to 4; an entry goes to the first class that doesn't have it yet), and sections of non-empty ASCII strings that the code or a pointer in data each uses. A string section whose first string was merged away as another's suffix starts where that string does. Sections whose strings would merge (one a suffix of another) stay plain. Where the extra sections don't fit an object's count, it goes without (3 objects) |
+| A mapping symbol that pointed into an earlier object's merged copy stays there | It's written relative to one of the piece's plain `.rodata` sections (or an empty one, which ld puts right after the previous object's), never a mergeable one (ld would map it through the merge) |
+
+## The arm64 build
+
+**Done (2026-11-03, #1680).** `make ARCH=arm64` builds `build/arm64/libGTASA.so` from the arm64 pieces
+(`build/arm64/split/obj`, `make split ARCH=arm64`) and the units that link from source, and compares it with
+`lib/arm64-v8a/libGTASA.so`, like armv7's:
+
+- `tools/configure.py --arch arm64` writes the rules (`build/arm64/units.mk`): every unit with an arm64 object
+  (`src/` or `thirdparty/`, compiled into `build/arm64/cc`) is grafted onto its piece into `build/arm64/obj`, but
+  those `config/nonmatching-arm64.csv` lists, which come from their pieces. `build/arm64/linked.txt` lists the units
+  linked from source; `make report-arm64` counts them whole, and linked, when the build is identical.
+- `tools/graft.py` grafts AArch64 objects too: the compiled object's code, data, `.eh_frame` and symbols; the
+  piece's debug sections, `.comment` and `FILE` symbol; the locals sorted by name (as LLVM writes them); and the
+  piece's section count (padded; a compiled object with more sections than the original's is reported, and its
+  veneers' names will differ). Its mapping symbols are renamed after the original's: LLVM numbers them in emission
+  order, discarded COMDAT copies included, so a unit that doesn't emit an inline function the original did (and ld
+  discarded) numbers the rest differently. Within each output section the kept sections' symbols, in number
+  order, take the original's names in number order (armv7's graft renames its mapping symbols after the original's
+  too). `--from-piece` isn't supported for AArch64 yet: a unit with a non-matching function is listed whole.
+- `config/nonmatching-arm64.csv` (`object,function,note`; an empty function means the whole unit) is written by
+  `tools/arm64link.py --write`: it grafts each compiled unit and links it alone with the other pieces (a directory
+  of links per worker, about a minute for all 711), and lists the ones whose library differs, with the sections
+  that do. Units that only fail together would show in `make ARCH=arm64`. A source change that breaks an arm64 unit
+  needs the list rewritten (CI's arm64 step reports it; pull requests aren't checked for arm64 yet, #1681).
+- First run: **288 of the 711 compiled units link from source** and the build is identical. Of the 423 others, 155
+  have code of another size (everything after them moves), 64 differ only in `.text`, and most of the rest in
+  `.rodata` (constants or strings the split still writes as plain `.rodata`, or that the unit emits differently).
 
 ## Next
 
