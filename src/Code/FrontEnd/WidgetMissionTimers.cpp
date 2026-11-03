@@ -215,8 +215,8 @@ void CWidgetMissionTimers::Draw()
         else
         {
             CSprite2d::DrawBarChart((int)(m_RectScreen.right - fPadding * 0.5f - m_RectScreen.Width() * 0.39),
-                                    (int)(fCellHeight * 0.225f + fTop), m_RectScreen.Width() * 0.39,
-                                    fCellHeight * 0.575f, nBarValue[ndx], 0, false, true, BarColor[ndx],
+                                    (int)(fCellHeight * 0.225f + fTop), (int)(m_RectScreen.Width() * 0.39),
+                                    (int)(fCellHeight * 0.575f), nBarValue[ndx], 0, false, true, BarColor[ndx],
                                     CRGBA(0, 0, 0, 0));
         }
 
