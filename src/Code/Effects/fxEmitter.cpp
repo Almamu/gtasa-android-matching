@@ -624,6 +624,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
     RenderEnd();
 }
 
+// NONMATCHING (config/nonmatching.csv, #1206): same size; the register allocation of the raster values (pRaster, the
+// i8* copy of pNewRaster, the hoisted zero) differs. The note there lists what was tried
 void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float brightness)
 {
     if (m_particleList.GetNumItems() == 0)
@@ -740,13 +742,13 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey, float br
 
         g_fxMan.FxRwMatrixDestroy(pPrtMat);
 
-        renderInfo.size.x += renderInfo.sizeBias.x * (prtPtr->m_randR / 255.0f - 0.5f);
-        renderInfo.size.y += renderInfo.sizeBias.y * (prtPtr->m_randG / 255.0f - 0.5f);
+        renderInfo.size.x = renderInfo.size.x + ((prtPtr->m_randR / 255.0f) - 0.5f) * renderInfo.sizeBias.x;
+        renderInfo.size.y = renderInfo.size.y + ((prtPtr->m_randG / 255.0f) - 0.5f) * renderInfo.sizeBias.y;
 
         if (prtPtr->m_multSize != 255)
         {
-            renderInfo.size.x = (prtPtr->m_multSize / 255.0f) * renderInfo.size.x;
-            renderInfo.size.y *= prtPtr->m_multSize / 255.0f;
+            renderInfo.size.x = renderInfo.size.x * (prtPtr->m_multSize / 255.0f);
+            renderInfo.size.y = renderInfo.size.y * (prtPtr->m_multSize / 255.0f);
         }
 
         renderInfo.colour.red = 0;
