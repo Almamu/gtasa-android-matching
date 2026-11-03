@@ -198,11 +198,10 @@ void CPathFind::ComputeRoute(const UInt8 GraphType, const CVector &StartCoors, c
         route.Add(NodesFound[C]);
 }
 
-// In config/nonmatching.csv (same size, registers). Four shapes here lag the original's (see the note): the group
-// test's operand order, the lanes test through pCandidateLink, the NodeToAvoid/water tests as separate ifs setting
-// bDontConsiderThisNeighbour, and `DistanceToTarget == 0x7ffe && NumNodesToBeCleared < 5000`. With all four the code
-// has the original's instructions and layout but is 8 bytes short (register allocation: a block-frequency difference
-// in the backtracking loop), so this same-size draft keeps the older shapes.
+// The backtracking while tests the node count first (line 1983: the count's load and branch at column 11, the `&&` at
+// 50, the target test after it); the other way round, the loop's block frequencies change and StartCoors, this and
+// pNumNodesGiven get other registers. pNumNodesGiven[0] after the search: the columns of lines 1973, 1979 and 2000.
+// `pCurrNode == pStartNode`: the cmp's operand order (the `==` at column 19 needs one more character before it).
 void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress StartNode, CVector TargetCoors,
                              CNodeAddress *pNodeList, Int16 *pNumNodesGiven, Int32 NumNodesRequested, float *pDistance,
                              float CutoffDistForNodeSearch, CNodeAddress *pGivenTargetNode, float MaxSearchDistance,
@@ -266,7 +265,7 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
     CPathNode *pTargetNode = FindNodePointer(TargetNode);
     CPathNode *pStartNode = FindNodePointer(StartNode);
 
-    if (pStartNode->Group != pTargetNode->Group)
+    if (pTargetNode->Group != pStartNode->Group)
     {
         *pNumNodesGiven = 0;
         if (pDistance)
@@ -293,7 +292,7 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 
         while (pCurrNode)
         {
-            if (pStartNode == pCurrNode)
+            if (pCurrNode == pStartNode)
             {
                 bStartNodeFound = true;
             }
@@ -320,13 +319,15 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
 
                         if (IsRegionLoaded(pLinkAddress[iNeighbourIndex]))
                         {
-                            if (FindLinkPointer(pLinkAddress[iNeighbourIndex])->Node1 == CandidateNode)
+                            pCandidateLink = FindLinkPointer(pLinkAddress[iNeighbourIndex]);
+
+                            if (pCandidateLink->Node1 == CandidateNode)
                             {
-                                LanesGoingOurWay = FindLinkPointer(pLinkAddress[iNeighbourIndex])->LanesFro;
+                                LanesGoingOurWay = pCandidateLink->LanesFro;
                             }
                             else
                             {
-                                LanesGoingOurWay = FindLinkPointer(pLinkAddress[iNeighbourIndex])->LanesTo;
+                                LanesGoingOurWay = pCandidateLink->LanesTo;
                             }
 
                             if (LanesGoingOurWay == 0)
@@ -334,8 +335,13 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                         }
                     }
 
-                    if (!(CandidateNode == NodeToAvoid) && !bDontConsiderThisNeighbour &&
-                        (pCandidateNode->WaterNode == pCurrNode->WaterNode || bAmphibiousVehicle))
+                    if (CandidateNode == NodeToAvoid)
+                        bDontConsiderThisNeighbour = true;
+
+                    if (pCandidateNode->WaterNode != pCurrNode->WaterNode && !bAmphibiousVehicle)
+                        bDontConsiderThisNeighbour = true;
+
+                    if (!bDontConsiderThisNeighbour)
                     {
                         CandidateDist = pCurrNode->DistanceToTarget + pAdjacentNodesDist[iRegionIndex][iNeighbourIndex];
 
@@ -346,7 +352,7 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                                 RemoveNodeFromList(pCandidateNode);
                             }
 
-                            if (NumNodesToBeCleared < 5000 && pCandidateNode->DistanceToTarget == 0x7ffe)
+                            if (pCandidateNode->DistanceToTarget == 0x7ffe && NumNodesToBeCleared < 5000)
                             {
                                 aNodesToBeCleared[NumNodesToBeCleared++] = pCandidateNode->Address;
                             }
@@ -376,17 +382,17 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
         }
     }
 
-    *pNumNodesGiven = 0;
+    pNumNodesGiven[0] = 0;
     if (pDistance)
         *pDistance = pStartNode->DistanceToTarget;
 
     if (pNodeList)
     {
-        pNodeList[(*pNumNodesGiven)++] = pStartNode->Address;
+        pNodeList[(pNumNodesGiven[0])++] = pStartNode->Address;
     }
 
     pBacktrackNode = pStartNode;
-    while (pBacktrackNode != pTargetNode && *pNumNodesGiven < NumNodesRequested)
+    while ((pNumNodesGiven[0] < NumNodesRequested) && (pBacktrackNode != pTargetNode))
     {
         for (Neighbours = 0; Neighbours < pBacktrackNode->NumberAdjNodes; Neighbours++)
         {
@@ -403,7 +409,7 @@ void CPathFind::DoPathSearch(UInt8 GraphType, CVector StartCoors, CNodeAddress S
                     pNeighbourNode->DistanceToTarget)
                 {
                     pBacktrackNode = pNeighbourNode;
-                    pNodeList[(*pNumNodesGiven)++] = pBacktrackNode->Address;
+                    pNodeList[(pNumNodesGiven[0])++] = pBacktrackNode->Address;
                     Neighbours = 29030;
                 }
             }
