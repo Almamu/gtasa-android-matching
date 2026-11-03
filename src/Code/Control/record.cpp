@@ -103,7 +103,7 @@ void CVehicleRecording::StartPlaybackRecordedCar(CVehicle *pCar, UInt32 FileNum,
 
     if (bArgUseCarAI == true)
     {
-        pVehicleForPlayback[C]->AutoPilot.Mission = 34;
+        pVehicleForPlayback[C]->AutoPilot.Mission = MISSION_FOLLOW_RECORDED_PATH;
         SetRecordingToPointClosestToCoors(C, pCar->GetPosition());
     }
     else
@@ -243,7 +243,7 @@ void CVehicleRecording::ChangeCarPlaybackToUseAI(CVehicle *pVeh)
     }
 
     bUseCarAI[C] = true;
-    pVeh->AutoPilot.Mission = 34;
+    pVeh->AutoPilot.Mission = MISSION_FOLLOW_RECORDED_PATH;
     SetRecordingToPointClosestToCoors(C, pVeh->GetPosition());
     pVeh->m_nPhysicalFlags.bInfiniteMass = false;
     pVeh->ProcessControlCollisionCheck(false);
@@ -331,7 +331,7 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame()
                                           (pVehNextState->TimeInRecording - pVehState->TimeInRecording);
                     InterpolateInfoForCar(pVehicleForPlayback[C], pVehNextState, Interpolation);
 
-                    if (pVehicleForPlayback[C]->GetVehicleType() == 6)
+                    if (pVehicleForPlayback[C]->GetVehicleType() == VEHICLE_TYPE_TRAIN)
                     {
                         ((CTrain *)pVehicleForPlayback[C])->FindPositionOnTrackFromCoors();
                     }
@@ -409,7 +409,7 @@ void CVehicleRecording::RestoreInfoForCar(CVehicle *pCar, CVehicleStateEachFrame
         pCar->m_nVehicleFlags.bIsHandbrakeOn = false;
     }
 
-    if (pCar->GetBaseVehicleType() == 9)
+    if (pCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
     {
         ((CBike *)pCar)->m_nBikeFlags.bGettingPickedUp = false;
         ((CBike *)pCar)->m_nBikeFlags.bOnSideStand = false;
