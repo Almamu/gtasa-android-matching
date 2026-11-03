@@ -229,11 +229,12 @@ void updateUsage(bool background)
             currentDayindex = index;
         }
 
-        // No local for the difference in the DWARF, and its division is on line 0 (merged from both branches)
+        // No local for the difference in the DWARF, and its division is on line 0 (merged from both branches). The
+        // (int) is the arm64 build's: its add takes the loaded value first, which an i64 add would swap
         if (background)
-            TimeInBackground[index] += (curTime - lastTime) / 1000;
+            TimeInBackground[index] += (int)((curTime - lastTime) / 1000);
         else
-            DailyUse[index] += (curTime - lastTime) / 1000;
+            DailyUse[index] += (int)((curTime - lastTime) / 1000);
 
         UpdateTelemetry();
     }
@@ -311,7 +312,9 @@ void UpdateTelemetry()
         DoProfileStats();
         lastUpdateProfilestatsTime = curTime;
     }
-    else if (lastUpdateTime == 0 || curTime < lastUpdateTime || lastUpdateTime + DelayBetweenSends < curTime ||
+    // This order (the line table's columns) gives the same code as any other, but other block frequencies:
+    // updateUsage, which inlines this, only allocates as the original with it
+    else if (lastUpdateTime + DelayBetweenSends < curTime || curTime < lastUpdateTime || lastUpdateTime == 0 ||
              (curTime > OneTimeSend && lastUpdateTime < OneTimeSend))
     {
         Telemetry::SendTelemetry();
