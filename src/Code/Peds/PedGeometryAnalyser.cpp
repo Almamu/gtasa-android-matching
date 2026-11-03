@@ -1,11 +1,3 @@
-// GetIsLineOfSightClear(const CPed &, ...) is the original's (config/nonmatching.csv): same size; six vadds of
-// `FromAdd(v1, wt)` come out wt + v1. Reassociate puts the lower-ranked operand of a commutative op on the left, and
-// arithmetic ranks are capped at their block's base rank while a load ranks above it, so v1's components, loaded
-// again in the branch (v1 is in memory: IntersectRay takes it by reference), always rank after wt. The original's
-// v1 operands must come from an earlier block (CSE'd with the loop header's loads for f1, or values in registers),
-// which EarlyCSE can't do across the iSide joins. ComputeRouteRoundEntityBoundingBox's two t's had the same symptom,
-// fixed by loading normals[i] before ds[i]. bIntersection, bStartIsInside and bEndIsInside are the DWARF's constant
-// locals (DW_AT_const_value 1) and i is at function scope, as in the DWARF (dwcmp is clean).
 // Functions are defined in source-line order: clang then places them in the original's order (first reference).
 #include "PedGeometryAnalyser.h"
 #include <float.h>
@@ -958,7 +950,7 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed &ped, const CVector 
             const float fDot = DotProduct(normals[i], w);
             if (fDot > 0.001f)
             {
-                const float t = -f1 / fDot;
+                const float t = -(DotProduct(v1, normals[i]) + ds[i]) / fDot;
                 CVector wt = w;
                 wt *= t;
                 v1.FromAdd(v1, wt);
@@ -969,7 +961,7 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed &ped, const CVector 
             const float fDot = DotProduct(normals[i], w);
             if (fDot > 0.001f)
             {
-                const float t = -f1 / fDot;
+                const float t = -(DotProduct(v1, normals[i]) + ds[i]) / fDot;
                 CVector wt = w;
                 wt *= t;
                 v2.FromAdd(v1, wt);

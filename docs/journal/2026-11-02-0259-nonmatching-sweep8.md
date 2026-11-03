@@ -53,3 +53,9 @@ Kept without a match (dwcmp cleaner, `make` identical; notes updated):
 4. The function-scope statics: `CTaskSimplePlayerOnFoot::ProcessPlayerWeapon`, `CCustomCarEnvMapPipeline::CustomPipeRenderCB`.
 5. `CPlayerPed::ProcessControl` (block placement tie), `RQ_Command_rqSelectShader`, `KeyboardControlsScreen`,
    `CWeather::AddRain`, `RtTileRender`, `CShadows::StoreShadowForVehicle`.
+
+**Correction (2026-11-03):** The conclusion that the line-of-sight routine's `v1`
+operands must come from an earlier block was too strong. Recomputing the plane
+distance in `t` makes `wt` depend on fresh loads and rank after `v1`; GVN merges
+the repeated expression later. Both branches now match. See
+[the matching investigation](2026-11-03-1044-pedgeometry-los-match.md).
