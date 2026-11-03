@@ -56,7 +56,7 @@ public:
 class CCoronas
 {
 public:
-    // The DWARF's (anonymous, in the original's Coronas.h at lines 92 and 94)
+    // The DWARF's (anonymous, in the original's Coronas.h at lines 92, 94, 95 and 104)
     enum
     {
         CORONATYPE_SHINYSTAR,
@@ -76,6 +76,16 @@ public:
         FLARETYPE_NONE,
         FLARETYPE_SUN,
         FLARETYPE_HEADLIGHTS,
+    };
+    enum
+    {
+        LOSCHECK_OFF,
+        LOSCHECK_ON,
+    };
+    enum
+    {
+        TRAIL_OFF,
+        TRAIL_ON,
     };
 
     static float LightsMult;
