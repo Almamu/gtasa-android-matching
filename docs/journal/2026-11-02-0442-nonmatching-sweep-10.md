@@ -42,3 +42,9 @@
 ## Next
 
 - The leads above, for `ServiceAmbientGunFire`, `ProcessLineOfSight` and `ProcessCommands2300To2399`'s slots.
+
+**Correction (2026-11-03):** The extra gang-loop level was a useful lead beyond
+bare braces: iterating ten entries with a conditional selecting gang indices 0, 1
+and 2 matches `FillZonesWithGangColours`. The condition folds away but changes
+block order before register allocation. See
+[the matching investigation](2026-11-03-1349-zone-gang-colours-match.md).

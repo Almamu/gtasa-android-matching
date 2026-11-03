@@ -481,14 +481,17 @@ void CTheZones::FillZonesWithGangColours(bool bSwitchOff)
         Int32 ResultR = 0, ResultG = 0, ResultB = 0;
         Int32 TotalGangStrength = 0;
 
-        for (Int32 Gang = 0; Gang < 3; Gang++)
+        for (Int32 Gang = 0; Gang < 10; Gang++)
         {
-            Int32 StrengthOfThisGang = ZoneInfoArray[I].aGangStrengths[Gang];
+            if (Gang == 0 || Gang == 1 || Gang == 2)
+            {
+                Int32 StrengthOfThisGang = ZoneInfoArray[I].aGangStrengths[Gang];
 
-            TotalGangStrength += StrengthOfThisGang;
-            ResultR += StrengthOfThisGang * gaGangColoursR[Gang];
-            ResultG += StrengthOfThisGang * gaGangColoursG[Gang];
-            ResultB += StrengthOfThisGang * gaGangColoursB[Gang];
+                TotalGangStrength += StrengthOfThisGang;
+                ResultR += StrengthOfThisGang * gaGangColoursR[Gang];
+                ResultG += StrengthOfThisGang * gaGangColoursG[Gang];
+                ResultB += StrengthOfThisGang * gaGangColoursB[Gang];
+            }
         }
 
         if (TotalGangStrength != 0 && !bSwitchOff && CGangWars::CanPlayerStartAGangWarHere(&ZoneInfoArray[I]) == true)
