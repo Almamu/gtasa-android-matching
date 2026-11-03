@@ -25,7 +25,21 @@
 //   `this` in r11, the frame is the original's (0x138) and all code before the switch matches with registers, but
 //   the GEP &m_RopeLength (fp+0x308) is then shared with the GapZ code and spilled, which the original doesn't have.
 //   Which real code costs 7 there and leaves nothing is open (the line table has no rows between 785 and 826). After
-//   the vehicle block is unlikely: its two code-less lines (865-866) mirror 902-903 after the ped block.
+//   the vehicle block is unlikely: its two code-less lines (865-866) mirror 902-903 after the ped block. The
+//   unused locals EndOfRopeSpeed, EndOfRopeCoorsLittleHigher and ObjUp (501) fit a dead statement there, but no
+//   candidate tried (about 50: aSpeeds/aCoors/member arithmetic into them or GapZ) gives more than 5476 or 0.877.
+//   With the aSpeeds statement and the DWARF's case order 1, 2, 4, 5, 6, 3, 7 the dispatch is the original's (tbh
+//   targets: case 1 straight into the vehicle code, case 2 the ped test with its reload, case 5 the objects flags
+//   test, case 7 its reload; that test reads three flag values, as the original's r4/lr/sp+0x7c): what is left is
+//   register allocation and the vehicle pickup block's placement (`idiff -m` 0.937, `this` in r10, frame 0x130).
+// - the vehicle pickup block is hotter in the original: `__builtin_expect(Dist < 2.5f, 1)` on the vehicle loop's
+//   test (probe only) gives `idiff -m` 0.964, frame 0x138, the block laid out after the loop and not tail-merged;
+//   expects on the RCTiger, WinchType and loop tests don't. BPI gives that `break` edge the loop-exit 4/128, so
+//   whatever the original has there makes it likelier (`i = 0` instead of break is threaded away: same object).
+// - line 829's columns (`lines.py --cols`, one line with six tabs: 11 pVehicle, 20 &&, 71 ||, 137 pDriver, 146 ||,
+//   257 the 539/473 `||`, 341/358/361 the flags) put the bike clause second, `CAR || (BIKE && !pDriver) || ...`,
+//   with 75 characters between it and the model tests (MONSTERTRUCK's alternative is 59); that order gives the
+//   same object.
 // - the original keeps ConstantHoisting's base -2566 in r12 from the switch through the ped loop (saved in r8 around
 //   IsPlayer) and the vehicle loop, with the vehicle loop's flags on the stack; ours rematerialises -2566 and keeps
 //   flags in r12/lr. The original lays the vehicle pickup block out right after the vehicle loop; ours (and the
