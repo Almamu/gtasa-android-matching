@@ -73,7 +73,8 @@ uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
     for (Int32 i = 0; i < CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0); i++)
     {
         Int32 ModelInArray = CCarCtrl::FindSequenceElement(i);
-        Int32 MI = CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, ModelInArray, CPopulation::CurrentWorldZone);
+        Int32 MI =
+            CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, ModelInArray, CPopulation::CurrentWorldZone);
         if (CStreaming::HasModelLoaded(MI))
             return MI;
     }
