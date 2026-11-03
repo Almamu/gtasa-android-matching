@@ -4,7 +4,7 @@
 
 CWidgetButtonVehicleShoot::CWidgetButtonVehicleShoot(const char *pszSprite, const WidgetPosition &Position,
                                                      HIDMapping Mapping)
-    : CWidgetButton(pszSprite, Position, 1, 0, Mapping)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED, 0, Mapping)
 {
 }
 

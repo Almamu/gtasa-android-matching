@@ -5,11 +5,11 @@
 
 CWidgetButtonSchool::CWidgetButtonSchool(const char *pszSprite, const WidgetPosition &Position, const char *pszText,
                                          int nFlags, HIDMapping Mapping)
-    : CWidgetButton(pszSprite, Position, 1, nFlags, Mapping)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED, nFlags, Mapping)
 {
     strcpy(m_szText, pszText ? pszText : "");
     SetFadeRate(2560.0f);
-    m_nFlags &= ~1;
+    m_nFlags &= ~WIDGET_FLAG_CIRCULAR;
 }
 
 void CWidgetButtonSchool::Draw()

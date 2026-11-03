@@ -7,7 +7,7 @@ CSprite2d CWidgetButton::m_StaticSprite;
 
 CWidgetButton::CWidgetButton(const char *pszSprite, const WidgetPosition &Position, unsigned int nButtonFlags,
                              unsigned int nFlags, HIDMapping Mapping)
-    : CWidget(pszSprite, Position, nFlags | 3, Mapping)
+    : CWidget(pszSprite, Position, nFlags | WIDGET_FLAG_CIRCULAR | WIDGET_FLAG_PRESERVE_ASPECT, Mapping)
 {
     m_nButtonFlags = nButtonFlags;
     m_fPulssateTime = 0.0f;
@@ -59,7 +59,7 @@ void CWidgetButton::Draw()
                           0.0f, 1.0f, 1.0f, 1.0f);
     }
 
-    if (CHID::Implements(m_HIDMapping) == true && ((m_nFlags & 0x800) || CCheat::m_bShowMappings))
+    if (CHID::Implements(m_HIDMapping) == true && ((m_nFlags & WIDGET_FLAG_DRAW_HELP_ICON) || CCheat::m_bShowMappings))
     {
         float fSize = m_RectScreen.Height() * 0.375f;
         CHID::DrawHelpIcon(NULL, m_HIDMapping, m_RectScreen.right - fSize, m_RectScreen.top - fSize, fSize,

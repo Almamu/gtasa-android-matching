@@ -3,7 +3,8 @@
 #include "../Core/Timer.h"
 
 CWidgetButtonBasketballShoot::CWidgetButtonBasketballShoot(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetButton(pszSprite, Position, 1, 4, HID_MAPPING_BASKETBALL_SHOOT)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ENABLED_IN_CUTSCENE,
+                    HID_MAPPING_BASKETBALL_SHOOT)
 {
 }
 

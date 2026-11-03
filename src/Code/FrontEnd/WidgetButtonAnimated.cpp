@@ -11,7 +11,8 @@ CWidgetButtonAnimated *CWidgetButtonAnimated::m_pChainTail;
 CWidgetButtonAnimated::CWidgetButtonAnimated(const char *pszSprite, const char *pszSpriteDepressed,
                                              const WidgetPosition &Position, unsigned int nButtonFlags,
                                              unsigned int nFlags, const char *pszText, HIDMapping Mapping)
-    : CWidgetButton(pszSprite, Position, nButtonFlags, nFlags | 3, Mapping)
+    : CWidgetButton(pszSprite, Position, nButtonFlags, nFlags | WIDGET_FLAG_CIRCULAR | WIDGET_FLAG_PRESERVE_ASPECT,
+                    Mapping)
 {
     m_HIDMappingInitial = m_HIDMapping;
 
@@ -25,7 +26,7 @@ CWidgetButtonAnimated::CWidgetButtonAnimated(const char *pszSprite, const char *
 
     m_pChainTail = this;
 
-    m_nFlags &= ~1;
+    m_nFlags &= ~WIDGET_FLAG_CIRCULAR;
 
     if (pszSpriteDepressed)
         SetTexture(m_SpriteDepressed, (char *)pszSpriteDepressed, true);
@@ -124,7 +125,7 @@ void CWidgetButtonAnimated::Draw()
                                TheText.Get(m_szText));
     }
 
-    if (CHID::Implements(m_HIDMapping) == true && ((m_nFlags & 0x800) || CCheat::m_bShowMappings))
+    if (CHID::Implements(m_HIDMapping) == true && ((m_nFlags & WIDGET_FLAG_DRAW_HELP_ICON) || CCheat::m_bShowMappings))
     {
         float fScale = RsGlobal.screenWidth / 640.0f * 18.0f;
         CHID::DrawHelpIcon(NULL, m_HIDMapping, m_RectScreen.right - fScale, m_RectScreen.top - fScale, fScale,

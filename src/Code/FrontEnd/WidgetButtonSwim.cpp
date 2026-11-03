@@ -5,7 +5,7 @@
 #include "../Peds/PlayerPed.h"
 
 CWidgetButtonSwim::CWidgetButtonSwim(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetButton(pszSprite, Position, 1, 0x40, HID_MAPPING_SPRINT)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED, WIDGET_FLAG_ALLLOW_SLIDING_TOUCH, HID_MAPPING_SPRINT)
 {
     SetFillSprite("hud_swim", 0.25f, 0.8f);
 }

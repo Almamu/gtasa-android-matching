@@ -3,7 +3,9 @@
 #include "../Control/gamelogic.h"
 
 CWidgetButtonSwapWeapons::CWidgetButtonSwapWeapons(const char *pszSprite, const WidgetPosition &Position)
-    : CWidgetButton(pszSprite, Position, 1, 0xc00, HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE)
+    : CWidgetButton(pszSprite, Position, BUTTON_FLAGS_TURNS_RED,
+                    WIDGET_FLAG_RENDER_WHEN_IMPLEMENT_HID | WIDGET_FLAG_DRAW_HELP_ICON,
+                    HID_MAPPING_SWAP_WEAPONS_AND_PURCHASE)
 {
 }
 
