@@ -1,7 +1,0 @@
-# A global first in .bss though the DWARF defines it later
-
-Family: 4.10
-
-**Symptom:** a unit's globals are defined where its DWARF puts them: the compile unit's variable DIEs are in order and the `__cxx_global_var_init.N` call lines agree. `.text` and the unwind tables match. Even so, `.bss` has one global in front of others that were defined before it (`PedGroup.cpp`: `CPedGroups::ms_groups`, defined at line 3768, comes before the six task allocators defined at 714-719). No function before the earlier definitions references it in the original's code.
-
-**Try:** clang creates a global at its definition or at its first reference, whichever comes first. So some function before those definitions referenced it in code the optimiser removed: a discarded expression, a dead comparison, an `ARRAY_SIZE`-like template helper. Look for a dead local in the DWARF of the earlier functions (`tools/locals.py`, `[no location]`). If nothing shows which function it was, `(void)Global;` in the first function reproduces the order. That is a FAKEMATCH (PedGroup: #1268). Check first that the other ordering evidence is already right. A `__cxx_global_var_init` number one higher than yours is usually a string literal sharing the counter (§4.10, "compiler-generated local function"), not a missing initialiser. In PedGroup, `.7` for `ms_groups` came from `.str.6` ("CompGreetResp"), once the globals sat at their DWARF lines.
