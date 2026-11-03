@@ -22,6 +22,8 @@ static CPhone *pPhoneDisplayingMessages;
 static bool bPickingUpPhone;
 static CPed *pCallBackPed;
 
+// The player has picked up: queue the phone's messages (3 s each, controls stay off until they're done), and leave
+// the phone quiet for good (message once) or quiet until Update rings it again 60 s later (repeatedly)
 void PhonePickUpCB(CAnimBlendAssociation *pAnim, void *pData)
 {
     CPhone *pPhone = (CPhone *)pData;
@@ -223,6 +225,8 @@ void CPhoneInfo::Update()
             case SCRIPT_DISABLED:
                 bIsRinging = false;
                 break;
+            // ringing: the phone wobbles in alternate 1.88 s spells, and a player on foot within 1 m of it, roughly
+            // along the reverse of its forward axis, answers it
             case SCRIPT_RINGING_MESSAGEONCE:
             case SCRIPT_RINGING_MESSAGEREPEATEDLY:
             case SCRIPT_RINGING_MESSAGEREPEATEDLY_ALREADY:
@@ -289,6 +293,7 @@ void CPhoneInfo::Update()
         }
         else
         {
+            // a phone counts as nearby within 80 m of the camera (checked every 16 frames) and stops past 100 m
             if (((ms_aPhone[i].pEntity->RandomSeed + CTimer::m_FrameCounter) & 15) == 0)
             {
                 vecDiff = TheCamera.GetPosition() - ms_aPhone[i].vecPosition;
