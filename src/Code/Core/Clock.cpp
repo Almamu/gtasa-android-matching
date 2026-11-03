@@ -30,9 +30,11 @@ void CClock::Initialise(uint32 nMillisecondsPerGameMinute)
     ms_nGameClockSeconds = 0;
     bClockHasBeenStored = false;
 
+    // CurrentDay is the day of the week, 1 to 7
     CurrentDay = 4;
 }
 
+// Set the time; a nonzero nDay also sets the day of the week and moves the date on by a day
 void CClock::SetGameClock(uint8 nHours, uint8 nMinutes, uint8 nDay)
 {
     ms_nLastClockTick = CTimer::GetTimeInMilliseconds();
@@ -47,6 +49,7 @@ void CClock::SetGameClock(uint8 nHours, uint8 nMinutes, uint8 nDay)
     NormaliseGameClock();
 }
 
+// Carry overflowing seconds, minutes and hours upwards; the month rolls over after day 31 whatever its length
 void CClock::NormaliseGameClock()
 {
     while (ms_nGameClockSeconds >= 60)
@@ -97,6 +100,8 @@ bool CClock::GetIsTimeInRange(uint8 nStartHour, uint8 nEndHour)
     return false;
 }
 
+// One game minute per ms_nMillisecondsPerGameMinute of real time: one per frame with the fast weather cheat, and none
+// with the midnight or dusk cheats (the clock stays where they set it)
 void CClock::Update()
 {
     if ((int32)(CTimer::GetTimeInMilliseconds() - ms_nLastClockTick) > (int32)ms_nMillisecondsPerGameMinute ||
@@ -121,6 +126,8 @@ void CClock::Update()
                     else
                         CurrentDay++;
                     CStats::IncrementStat(DAYS_PASSED, 1.0f);
+                    // original bug: >= rolls the month over on its last day, so that day is never reached here
+                    // (OffsetClockByADay uses >)
                     if (ms_nGameClockDays >= daysInMonth[ms_nGameClockMonths - 1])
                     {
                         ms_nGameClockDays = 1;

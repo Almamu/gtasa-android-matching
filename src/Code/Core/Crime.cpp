@@ -8,6 +8,10 @@
 #include "../Text/messages.h"
 #include "../Text/text.h"
 
+// Only players commit crimes. Hitting a ped the police are chasing while not wanted earns the GOODBOY reward instead.
+// Otherwise a crime the police see (within FindImmediateDetectionRange; shootings and burnings always in the German
+// game) counts at once and gives at least one star; others are registered without the star.
+// Attacking a cop sets a minimum wanted level as well
 void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim, CPed *pCommitedby)
 {
     bool bPoliceDontCare;
