@@ -502,12 +502,14 @@ void CPlane::ProcessFlyingCarStuff()
             float fDamageRatio = 0.0f;
             int nDamageLevel = Damage.GetAeroplaneCompStatus(nComp);
 
-            if (nDamageLevel > 0 && m_aCarNodes[nComp])
+            // node test first: LLVM still tests the level first, but the greedy allocator then gives the loop the
+            // original's registers (fDamageRatio in s19); the line table has the node load at the condition's start
+            if (m_aCarNodes[nComp] && nDamageLevel > 0)
             {
                 int nBounceIndex = -1;
                 for (int i = 0; i < 4; i++)  // reads past BouncingPanels[2] into ChassisDoor, as the original does
                 {
-                    if (nComp == BouncingPanels[i].m_nComponentIndex)
+                    if (BouncingPanels[i].m_nComponentIndex == nComp)
                     {
                         nBounceIndex = i;
                         break;
@@ -625,30 +627,30 @@ void CPlane::ProcessFlyingCarStuff()
                     break;
                 }
                 }
+            }
 
-                if (fDamageRatio > 0.0f && !m_nVehicleFlags.bIsDrowning &&
-                    (fDamageControlSpeed > 0.3f || (CGeneral::GetRandomNumber() & 7) == 0))
+            if (fDamageRatio > 0.0f && !m_nVehicleFlags.bIsDrowning &&
+                (fDamageControlSpeed > 0.3f || (CGeneral::GetRandomNumber() & 7) == 0))
+            {
+                CVector camToVeh = GetPosition() - TheCamera.GetPosition();
+                float distToVehSqr = camToVeh.MagnitudeSqr();
+
+                if ((distToVehSqr < 6400.0f || GetStatus() == STATUS_PLAYER) && m_aCarNodes[nComp])
                 {
-                    CVector camToVeh = GetPosition() - TheCamera.GetPosition();
-                    float distToVehSqr = camToVeh.MagnitudeSqr();
+                    vecSmokePosn = CVector(RwFrameGetMatrix(m_aCarNodes[nComp])->pos);
+                    vecSmokePosn = GetMatrix() * vecSmokePosn;
 
-                    if ((distToVehSqr < 6400.0f || GetStatus() == STATUS_PLAYER) && m_aCarNodes[nComp])
-                    {
-                        vecSmokePosn = CVector(RwFrameGetMatrix(m_aCarNodes[nComp])->pos);
-                        vecSmokePosn = GetMatrix() * vecSmokePosn;
-
-                        FxPrtMult_c fxMults(0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 1.0f, fDamageRatio);
-                        RwV3d velAdd = 0.25f * m_vecMoveSpeed * 50.0f;
-                        velAdd.x *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
-                        velAdd.y *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
-                        velAdd.z *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
-                        fxMults.m_life = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
-                        vecSmokePosn.x += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
-                        vecSmokePosn.y += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
-                        vecSmokePosn.z += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
-                        g_fx.m_fxSysSmokeHuge->AddParticle(&vecSmokePosn, &velAdd, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f,
-                                                           false);
-                    }
+                    FxPrtMult_c fxMults(0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 1.0f, fDamageRatio);
+                    RwV3d velAdd = 0.25f * m_vecMoveSpeed * 50.0f;
+                    velAdd.x *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
+                    velAdd.y *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
+                    velAdd.z *= CGeneral::GetRandomNumberInRange(0.9f, 1.1f);
+                    fxMults.m_life = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
+                    vecSmokePosn.x += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
+                    vecSmokePosn.y += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
+                    vecSmokePosn.z += CGeneral::GetRandomNumberInRange(-fDamageRatio, fDamageRatio);
+                    g_fx.m_fxSysSmokeHuge->AddParticle(&vecSmokePosn, &velAdd, 0.0f, &fxMults, -1.0f, 1.2f, 0.6f,
+                                                       false);
                 }
             }
         }
@@ -982,17 +984,18 @@ void CPlane::PreRender()
         fSecondRetractAngleL = -80.0f * PI / 180.0f;
         fSecondRetractAngleR = 130.0f * PI / 180.0f;
         break;
-    case 553:
-        nMainGearAxis = 0;
-        fRetractAngleL = 75.0f * PI / 180.0f;
-        fRetractAngleR = 75.0f * PI / 180.0f;
-        break;
+    // 592 before 553 (476 first, 553 last): the case blocks' order sets the coalescing of the phi copies
     case 592:
         nMainGearAxis = 0;
         fRetractAngleL = 130.0f * PI / 180.0f;
         fRetractAngleR = 130.0f * PI / 180.0f;
         nSecondaryGearAxis = 0;
         fSecondRetractAngleL = -130.0f * PI / 180.0f;
+        break;
+    case 553:
+        nMainGearAxis = 0;
+        fRetractAngleL = 75.0f * PI / 180.0f;
+        fRetractAngleR = 75.0f * PI / 180.0f;
         break;
     }
 
