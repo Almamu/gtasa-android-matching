@@ -2,13 +2,15 @@
 # Compile one file for armv7 with the original game's flags (docs/toolchain.md#compile-flags), with the original's
 # compiler: the Windows NDK r15c clang.exe, under wine (docs/toolchain.md#the-windows-host).
 #
-#   tools/cc.sh [--arch armv7|arm64] [--lib] [--c|--c++] <source> <output.o> [extra flags...]
+#   tools/cc.sh [--arch armv7|arm64] [--lib] [--c|--c++|--ir] <source> <output.o> [extra flags...]
 #
 # --arch  the target: armv7 (the default, lib/armeabi-v7a) or arm64 (lib/arm64-v8a; docs/toolchain.md#arm64-flags).
 #         GTASA_ARCH=arm64 does the same
 # --lib   third-party library flags (no -ffinite-math-only)
 # --c     compile as C (default: by extension, .c is C, everything else C++)
 # --c++   compile as C++ (libjpeg's .C files were compiled as C++)
+# --ir    compile LLVM IR (a .ll from -S -emit-llvm) with the same target and code generation flags; add
+#         -Xclang -disable-llvm-passes for code generation only (docs/decompiling.md#5-working-from-the-ir)
 #
 # GTASA_CLANG=linux compiles with the Linux NDK's ndk-clang/ndk-clang++ instead: about twice as fast, no wine, and the
 # same code except where the host's unstable sorts decide it (a few functions; docs/toolchain.md#the-windows-host).
@@ -21,6 +23,7 @@ while [[ $# -gt 0 && $1 == --* ]]; do
     --lib) lib=1 ;;
     --c) lang=c ;;
     --c++) lang=c++ ;;
+    --ir) lang=ir ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -59,6 +62,9 @@ if [[ $lang == c++ ]]; then
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++/include"
     -isystem "$ANDROID_NDK_HOME/sources/android/support/include"
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++abi/include")
+elif [[ $lang == ir ]]; then
+  compiler=ndk-clang
+  flags+=(-x ir -Wno-unused-command-line-argument)
 else
   compiler=ndk-clang
 fi
