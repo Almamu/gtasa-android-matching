@@ -2,6 +2,8 @@
 #include "Events.h"
 #include "../Peds/PedIntelligence.h"
 
+// Who the event's source is to the ped it acts on: 3 a ped threatening it, 2 a friendly ped, 1 any other player,
+// 0 any other ped or no ped at all
 int CEventSource::ComputeEventSourceType(const CEvent &event, const CPed &pedActedOnByEvent)
 {
     CEntity *pSource = event.GetSourceEntity();

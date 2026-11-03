@@ -44,6 +44,9 @@ bool DoesLineSegmentIntersect(float A1X, float A1Y, float A2X, float A2Y, float 
     return true;
 }
 
+// The car stops when one of its links (old, new, and very old while it's driven by physics) has traffic lights on
+// the car's side (the Node1 test), they aren't green for the link's direction (or bDontCheckLights), and the car is
+// less than 12 m short of them along the link (6 m on the very old link)
 UInt8 CTrafficLights::ShouldCarStopForLight(CVehicle *pCar, bool bDontCheckLights)
 {
     float Offset;
@@ -144,6 +147,10 @@ UInt8 CTrafficLights::ShouldCarStopForLight(CVehicle *pCar, bool bDontCheckLight
     return false;
 }
 
+// All the lights share one cycle of 16384 ticks of 2 ms (about 33 s):
+//   north-south cars: green 0-5000, yellow to 6000, red to the end
+//   west-east cars:   red to 6000, green to 11000, yellow to 12000, red to the end
+//   pedestrians:      red to 12000 (while either car direction can move), walk to 15384, flashing to the end
 UInt8 CTrafficLights::LightForCars1()
 {
     UInt32 Time;
@@ -176,6 +183,7 @@ UInt8 CTrafficLights::LightForCars2()
     return LIGHT_RED;
 }
 
+// What the lights show: during the LA riots they blink yellow, about once a second
 UInt8 CTrafficLights::LightForCars1_Visual()
 {
     if (CGameLogic::LaRiotsActiveHere())
@@ -261,6 +269,7 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
             {
                 if (ThisLight == LightState)
                 {
+                    // the entity's address plus the effect index gives each light its own corona id
                     CCoronas::RegisterCorona(
                         (u_native)pEntity + C, NULL,
                         CTimeCycle::GetSpriteBrightness() * 0.7f * aTrafficLightColoursR[LightState],
@@ -344,6 +353,7 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                                      0.5f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, 1, 255, 0, 0, 60.0f);
             break;
         default:
+            // yellow: the walk sign flashes, falling through to green's draw every other 256 ms
             if (!(CTimer::GetTimeInMilliseconds() & 0x100))
                 break;
         case LIGHT_GREEN:
