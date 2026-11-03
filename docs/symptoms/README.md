@@ -1033,3 +1033,157 @@ below (search the table for the function it names):
 | `zeroed-pointer-register-in-an-error-path.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
 | `zeroing-store-order-decides-early-store-forwarding.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
 | `coerce-temporary-phis-follow-the-quick-path-count.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `add-row-on-the-line-before-is-a-cse-copy.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `address-taken-locals-scope-moves-a-reload.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `aggregate-initialised-array-gets-an-8-aligned-slot.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `and-formed-after-reassociate-keeps-the-source-order.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `and-operand-order-keeps-an-address-in-a-low-register.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `and-order-set-by-when-the-tests-merge.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `and-range-test-speculated-into-a-select.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `and-term-order-sets-literal-pool-order.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `and-term-order-sets-spill-slot-order.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `and-tree-order-from-fold-order.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `block-ending-before-the-final-return.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `bool-call-cmp1-from-the-loop-backedge-block-placement.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `bool-false-then-true-gives-const-value-one.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `bool-flag-set-beside-a-choice-threads-a-case-on-its-own-bit-test.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `bool-promoted-after-the-first-instcombine-keeps-i8-phis.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `boolean-phi-inversion-after-reassociate.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `byte-copy-columns-show-the-pointer-form.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `call-line-and-test-line-apart-is-two-statements.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `callee-order-shows-the-if-else-arm-order.md` | [4.10 Data, sections, symbols and link order](../decompiling.md#410-data-sections-symbols-and-link-order) |
+| `case-block-jumps-into-another-cases-phi-block.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `case-flag-location-lists-pin-the-case-order.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `case-list-from-a-case-emptied-after-sroa.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `case-returning-the-default-value-works-as-an-empty-label.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `chained-assignment-from-two-operator-columns.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `char-cast-narrows-byte-arithmetic-to-i8.md` | [4.7 Signedness, narrow loads and integer shapes](../decompiling.md#47-signedness-narrow-loads-and-integer-shapes) |
+| `columns-show-swapped-variable-names.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `compound-assignment-operand-is-a-named-copy.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `consecutive-phi-locals-keep-mem2reg-order.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `const-flag-in-the-dwarf-with-a-skipped-block.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `const-local-in-the-dwarf-is-not-the-switch-result.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `constant-range-starting-at-the-test-is-a-speculated-assignment.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `copy-loop-vectorized-not-a-memcpy.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `counter-location-list-shows-a-down-counting-loop.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `counter-missing-from-some-loops-location-list.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `cu-type-lists.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `dbg-value-at-block-head-keeps-an-if-a-branch.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `dead-copy-keeps-a-join-block-for-sunk-stores.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `dead-store-keeps-loads-for-reassociate-rank.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `default-argument-shortens-the-columns.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `default-before-the-chain-shares-the-failing-edges.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `double-compare-becomes-64-bit-integer-compare.md` | [4.7 Signedness, narrow loads and integer shapes](../decompiling.md#47-signedness-narrow-loads-and-integer-shapes) |
+| `each-branch-returns-on-its-own-for-the-tail-merged-call.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `early-continue-shows-as-shallower-blocks.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `else-decrement-after-unconditional-increment.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `escaped-temporary-reorders-second-sroa-phis.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `flag-load-before-pointer-test-folds-the-branch.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `flag-location-list-from-a-blocks-first-instruction.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `flag-set-from-a-compare-tested-by-a-separate-if.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `flag-test-first-keeps-a-word-load-and-ands.md` | [4.7 Signedness, narrow loads and integer shapes](../decompiling.md#47-signedness-narrow-loads-and-integer-shapes) |
+| `flag-tested-with-equals-true-keeps-its-select-hoisted.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `for-or-while-sets-which-return-zero-is-tail-merged.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `getter-on-a-parameter-dangles-into-a-later-null-test.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `global-first-in-bss-from-a-removed-reference.md` | [4.10 Data, sections, symbols and link order](../decompiling.md#410-data-sections-symbols-and-link-order) |
+| `global-read-early-sinks-above-a-call.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `group-last-branch-at-the-enclosing-and-column.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `if-chain-on-one-variable-becomes-the-switch.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `if-converted-triangle-branches-to-the-early-exit.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `indexed-byte-stores-not-merged-from-an-unreassociated-address.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `init-loop-the-compiler-made-a-memset.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `initializer-stores-cross-the-prera-rescheduling-window.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `inline-call-stops-store-forwarding-icmp-narrowed.md` | [4.7 Signedness, narrow loads and integer shapes](../decompiling.md#47-signedness-narrow-loads-and-integer-shapes) |
+| `inline-helper-local-type-picks-the-phi-copy.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `inlined-away-calls-still-set-function-order.md` | [4.10 Data, sections, symbols and link order](../decompiling.md#410-data-sections-symbols-and-link-order) |
+| `inlined-loop-start-moves-post-ra-scheduling.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `inlined-operator-arguments-without-locations-from-sunk-branches.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `inlined-parameter-constant-shows-a-literals-sign.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `inlined-reference-parameter-without-a-location-is-a-temporary.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `int-test-written-on-the-converted-float.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `integer-member-compared-with-a-float-constant.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `ite-with-both-constants-is-a-diamond-not-a-select.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `lexical-block-depth-shows-a-misplaced-scope.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `line-zero-rows-keep-the-previous-column.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `literal-pool-order-counts-the-empty-labels.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `load-test-first-lets-gvn-pre-the-reload.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `local-copied-from-an-earlier-value-instead-of-recomputed.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `local-copy-passed-after-a-member-store.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `local-scope-orders-the-cleanup-blocks.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `location-list-names-a-copy-of-a-local.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `location-list-order-places-a-codeless-statement.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `locationless-global-store-reorders-a-constructors-stores.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `loop-base-carried-as-one-sum.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `loop-bound-offset-belongs-in-the-initializer.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `loop-condition-shared-with-a-body-test.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `loop-counter-type-from-an-inlined-copys-location-list.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `loop-exit-test-column-at-the-while-keyword.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `loop-guard-at-the-enclosing-ifs-column.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `loop-invariant-assignment-with-no-line-row.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `loop-latch-after-the-first-test-from-an-else-continue.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `loop-local-declared-in-the-if-speculates-the-add.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `machinecse-shares-a-zero-across-blocks.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `macro-body-of-a-braceless-if.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `member-wise-vector-fixes-neighbour-store-order.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `merged-and-tests-take-the-and-column.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `merged-byte-stores-fill-line-gaps.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `merged-store-hides-the-other-stores-lines.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `merged-store-join-placed-by-the-return.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `min-max-arms-with-a-return-each.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `negated-range-test-sets-loop-invariant-registers.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `no-location-local-shares-another-locals-slot.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `not-flag-second-sets-the-arms-pool-order.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `not-pointer-swaps-the-branch-successors.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `not-pointer-test-swaps-the-failure-blocks-pool-order.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `not-vs-eq-false-decides-bool-phi-slicing.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `null-paths-into-a-switch-block-stop-load-pre.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `null-test-hoisted-early-keeps-ne-and-flips-spill-order.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `one-assignment-per-break-keeps-a-call-branched.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `one-inlined-pop-for-the-pre-loop-and-latch-pops.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `one-temp-default-orders-merge-phis.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `or-arm-split-keeps-predecessor-fmuls-apart.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `or-chain-tie-broken-by-merge-order.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `or-with-swapped-arms-rescales-a-placement-tie.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `pointer-increments-give-indexed-addressing.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `pointer-offset-expression-orders-loop-setup.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `pointer-reload-after-store-is-sunk-allocations.md` | [4.4 Calls, inlining and what's inline in headers](../decompiling.md#44-calls-inlining-and-whats-inline-in-headers) |
+| `pointer-typed-local-has-no-const-location.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `positive-version-arm-fixes-inlined-reader-registers.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `register-test-on-a-load-tests-column.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `reload-row-on-the-decrement-line-splits-an-if.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `repeated-tail-test-keeps-a-zext-for-a-late-merge.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `reread-getter-before-a-loop-places-the-split-outer-header.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `retested-condition-duplicates-the-code-between.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `same-pointer-passed-as-parameter-or-typed-local.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `separate-flag-assignment-stops-jumpthreading-load-pre.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `separate-if-instead-of-else-blocks-the-hoist.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `signed-constant-location-shows-int-not-typedef.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `slp-store-chains-split-by-type.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `slp-vectorised-phis-from-mem2reg-order.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `stacked-case-labels-reround-case-block-frequencies.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `stacked-empty-labels-dropped-after-lone-ones.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `static-const-locals-have-no-location.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `static-local-at-function-scope-shifts-mem2reg-order.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `stop-flag-loop-retested-only-after-calls.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `stop-test-after-the-arms-keeps-unrolled-subtractions-apart.md` | [4.5 Loops](../decompiling.md#45-loops) |
+| `storing-default-constructor-with-a-bss-global.md` | [4.10 Data, sections, symbols and link order](../decompiling.md#410-data-sections-symbols-and-link-order) |
+| `sunk-call-line-names-the-first-written-copy.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `swapped-local-names-make-the-dwarf-order-look-wrong.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `swapped-local-roles-look-like-swapped-slots.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `switch-chain-order-from-the-block-after-the-compare.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `switch-successor-count-rescales-a-placement-tie.md` | [4.1 Switches, case order and literal pools](../decompiling.md#41-switches-case-order-and-literal-pools) |
+| `tail-merged-case-call-sets-function-order.md` | [4.10 Data, sections, symbols and link order](../decompiling.md#410-data-sections-symbols-and-link-order) |
+| `ternary-initialiser-narrows-the-load.md` | [4.7 Signedness, narrow loads and integer shapes](../decompiling.md#47-signedness-narrow-loads-and-integer-shapes) |
+| `test-after-a-block-copied-into-one-branch.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `test-of-a-clamped-value-folded-through-the-select.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `translate-member-stores-vs-vector-copy.md` | [4.3 Statement and store order](../decompiling.md#43-statement-and-store-order) |
+| `two-load-or-term-merges-late.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `two-returns-in-a-locals-scope-sink-into-one-call.md` | [4.2 Conditions, branch layout and early returns](../decompiling.md#42-conditions-branch-layout-and-early-returns) |
+| `unary-minus-in-the-columns-sets-reassociate-order.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `unnamed-stack-object-is-a-by-value-temporary.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `unused-block-locals-at-function-scope-are-statics.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
+| `unused-dwarf-local-copy-reorders-loads-for-rank.md` | [4.6 Floats: operand order, constants, conversions, clamps](../decompiling.md#46-floats-operand-order-constants-conversions-clamps) |
+| `unused-looking-flag-skips-a-later-retest.md` | [4.8 Bools, flags and bitfields](../decompiling.md#48-bools-flags-and-bitfields) |
+| `vector-xy-as-integers-from-a-componentwise-copy.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `zero-initialiser-off-quick-path-leaves-a-location.md` | [4.9 Registers, locals, stack slots and copies](../decompiling.md#49-registers-locals-stack-slots-and-copies) |
+| `zeroing-row-at-statement-start-is-a-call.md` | [4.11 Reading the DWARF and the line table](../decompiling.md#411-reading-the-dwarf-and-the-line-table) |
