@@ -40,6 +40,8 @@ void BufferInitDestination(j_compress_ptr cinfo)
     cinfo->dest->free_in_buffer = sizeof(jpegBuffer);
 }
 
+// The buffer destination appends each full jpegBuffer to *g_tmp_buffer; once the caller's buffer would overflow,
+// the data is dropped (the JPEG comes out truncated) rather than failing
 boolean BufferEmptyOutputBuffer(j_compress_ptr cinfo)
 {
     if (g_tmp_buffer_offset + sizeof(jpegBuffer) < g_tmp_buffer_size)
@@ -60,6 +62,8 @@ void BufferTermDestination(j_compress_ptr cinfo)
     if (g_tmp_buffer_offset + size < g_tmp_buffer_size)
     {
         memcpy(*g_tmp_buffer + g_tmp_buffer_offset, jpegBuffer, size);
+        // original bug: advances by the whole buffer, not the size bytes copied, so the size the caller gets back
+        // is rounded up to a multiple of sizeof(jpegBuffer)
         g_tmp_buffer_offset += sizeof(jpegBuffer);
     }
 }
@@ -99,6 +103,8 @@ void BufferSkipInputData(j_decompress_ptr cinfo, long int numBytes)
 {
 }
 
+// Decodes the menu's gallery image: buffer is only checked for NULL, the data comes from
+// FrontEndMenuManager.gallery_image_buffer, read sizeof(jpegBuffer) at a time
 bool8 JPegDecompressToVramFromBuffer(RwRaster *pRaster, char **buffer)
 {
     jpeg_source_mgr src_mgr;
@@ -275,6 +281,7 @@ bool8 JPegDecompressToRaster(RwRaster *pRaster, jpeg_source_mgr &src_mgr)
             success = false;
             break;
         }
+        // only columns 64-576 of each scanline go into the raster (pDst advances 512 pixels a line)
         CopyCameraRasterScanlineToTexture(pRaster, scanline, 64, 576);
         scanline++;
         success = true;
