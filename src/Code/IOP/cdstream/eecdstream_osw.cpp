@@ -28,6 +28,8 @@ typedef struct
     OSFile hImgFile;
 } CdStreamReadInfo;
 
+// A ring buffer of channel ids waiting for the stream thread; one slot more than the channels, so first == last
+// always means empty
 typedef struct
 {
     int *pMem;
@@ -128,6 +130,8 @@ void CdStreamShutdown()
 
 void AddToQueue(Queue *pQ, int value);
 
+// Queue a read on channel cid. posn holds the image (the CdStreamOpen handle) in its top 8 bits and the start
+// sector in the low 24; posn and size count 2048-byte sectors. Returns 0 if the channel is still busy
 int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size)
 {
     volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
@@ -155,6 +159,8 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size)
     return 1;
 }
 
+// 255 while the thread is reading, 250 while queued, else the last read's error once (254 for a failed read), 0 when
+// idle
 int CdStreamGetStatus(int cid)
 {
     volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
@@ -181,6 +187,8 @@ int CdStreamGetLastPosn()
     return lastPosnRead;
 }
 
+// Wait for the channel's read to finish (the stream thread posts its semaphore when sync is set) and return its
+// error
 int CdStreamSync(int cid)
 {
     volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
@@ -288,6 +296,7 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive)
             break;
     }
 
+    // original bug: with all 32 slots in use, i is 32 and this writes past the end of gImgHandleArray
     OSFileError err = OS_FileOpen(OSFDA_Storage, &gImgHandleArray[i], pFilename, OSFAT_Read);
 
     if (gImgHandleArray[i] == NULL)
@@ -295,6 +304,7 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive)
 
     strcpy(gCdImageNames[i], pFilename);
 
+    // the handle is the image's index in the top 8 bits of a stream position
     return i << 24;
 }
 
