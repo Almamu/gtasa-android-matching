@@ -386,7 +386,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
 
     if (this == FindPlayerVehicle(-1, false))
     {
-        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == 18)
+        if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAM_ON_A_STRING)
         {
             CVector vecForward = TheCamera.Cams[TheCamera.ActiveCam].Front;
             vecForward = Multiply3x3(vecForward, GetMatrix());
@@ -479,9 +479,9 @@ void CAutomobile::FireTruckControl(CFire *pFire)
     {
         CVector Offset, XFormed, Speed;
 
-        if (m_aCarNodes[20])
+        if (m_aCarNodes[CAR_MISC_A])
         {
-            XFormed = RwFrameGetLTM(m_aCarNodes[20])->pos;
+            XFormed = RwFrameGetLTM(m_aCarNodes[CAR_MISC_A])->pos;
         }
         else
         {
@@ -493,7 +493,7 @@ void CAutomobile::FireTruckControl(CFire *pFire)
                          CMaths::Cos(GunOrientation) * CMaths::Cos(GunElevation), CMaths::Sin(GunElevation));
         Speed = Multiply3x3(GetMatrix(), Offset);
 
-        if (m_aCarNodes[20])
+        if (m_aCarNodes[CAR_MISC_A])
         {
             if (GetModelIndex() == 601)
                 XFormed += 2.0f * Speed;
