@@ -41,6 +41,7 @@ void CDirectory::AddItem(const CDirectory::DirectoryInfo &dirInfo)
         printf("Too many objects without modelinfo structures\n");
 }
 
+// A .dir/.img directory: a 4-byte tag, the entry count, then the entries
 void CDirectory::ReadDirFile(const char *pFilename)
 {
     u_native fid = CFileMgr::OpenFile(pFilename, "rb");

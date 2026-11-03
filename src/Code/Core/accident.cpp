@@ -2,6 +2,8 @@
 #include "../Peds/Ped.h"
 #include <float.h>
 
+// An accident is free for a medic while its injured ped is still there, nobody is dealing with it, it hasn't been
+// healed and the ped isn't in water
 bool CAccident::IsFree() const
 {
     return m_pInjuredPed && !m_bBeingDealtWith && !m_bHealed && !m_pInjuredPed->m_nPhysicalFlags.bIsInWater;

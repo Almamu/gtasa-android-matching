@@ -20,6 +20,7 @@ void CDummy::operator delete(void *pVoid)
     CPools::GetDummyPool().Delete((CDummy *)pVoid);
 }
 
+// original bug: both checks accept GetSize() itself, one slot past the pool (<= rather than <)
 bool IsDummyPointerValid(CDummy *pDummy)
 {
     bool bValid = false;
