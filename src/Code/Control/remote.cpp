@@ -18,11 +18,11 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
     bool bFoundGround;
 
     if (CModelInfo::IsHeliModel(nModelIndex))
-        pNewCar = new CHeli(nModelIndex, 2);
+        pNewCar = new CHeli(nModelIndex, MISSION_VEHICLE);
     else if (CModelInfo::IsPlaneModel(nModelIndex))
-        pNewCar = new CPlane(nModelIndex, 2);
+        pNewCar = new CPlane(nModelIndex, MISSION_VEHICLE);
     else
-        pNewCar = new CAutomobile(nModelIndex, 2, true);
+        pNewCar = new CAutomobile(nModelIndex, MISSION_VEHICLE, true);
 
     CoorZ = CWorld::FindGroundZFor3DCoord(CoorX, CoorY, CoorZ + 2.0f, &bFoundGround, NULL);
 
@@ -31,7 +31,7 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
     pNewCar->GetMatrix().SetRotateZOnly(Orientation);
     pNewCar->SetPosition(CoorX, CoorY, CoorZ);
 
-    pNewCar->SetStatus(8);
+    pNewCar->SetStatus(STATUS_PLAYER_REMOTE);
     pNewCar->m_nVehicleFlags.bIsLocked = true;
 
     CCarCtrl::JoinCarWithRoadSystem(pNewCar);
@@ -49,13 +49,13 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY, float Coor
 
     if (FindPlayerVehicle(-1, false))
     {
-        FindPlayerVehicle(-1, false)->SetStatus(9);
+        FindPlayerVehicle(-1, false)->SetStatus(STATUS_PLAYER_DISABLED);
     }
 
     CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = pNewCar;
     pNewCar->RegisterReference((CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
-    TheCamera.TakeControl(pNewCar, 18, 1, 1);
+    TheCamera.TakeControl(pNewCar, CCam::MODE_CAM_ON_A_STRING, 1, 1);
     TheCamera.SetZoomValueCamStringScript(1);
 }
 
@@ -63,11 +63,11 @@ void CRemote::TakeRemoteControlledCarFromPlayer(bool bCreateExplosion)
 {
     Int32 VehiclePoolIndex;
 
-    if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->GetVehicleCreatedBy() == 2)
+    if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE)
     {
-        CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->SetVehicleCreatedBy(1, false);
+        CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->SetVehicleCreatedBy(RANDOM_VEHICLE, false);
         VehiclePoolIndex = CPools::GetVehiclePool().GetIndex(CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
-        CTheScripts::MissionCleanUp.RemoveEntityFromList(VehiclePoolIndex, 1);
+        CTheScripts::MissionCleanUp.RemoveEntityFromList(VehiclePoolIndex, CLEANUP_CAR);
     }
 
     CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle->m_nVehicleFlags.bIsLocked = false;
@@ -90,7 +90,7 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
             bJumpFromCarToCar = true;
     }
 
-    pVehicle->SetStatus(8);
+    pVehicle->SetStatus(STATUS_PLAYER_REMOTE);
     pVehicle->m_nVehicleFlags.bIsLocked = true;
 
     pVehicle->AutoPilot.TempAction = 0;
@@ -104,7 +104,7 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
 
     if (FindPlayerVehicle(-1, false))
     {
-        FindPlayerVehicle(-1, false)->SetStatus(9);
+        FindPlayerVehicle(-1, false)->SetStatus(STATUS_PLAYER_DISABLED);
     }
 
     if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle)
@@ -115,9 +115,9 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle)
     pVehicle->RegisterReference((CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
     if (bJumpFromCarToCar == true)
-        TheCamera.TakeControl(pVehicle, 18, 2, 1);
+        TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, 2, 1);
     else
-        TheCamera.TakeControl(pVehicle, 18, 1, 1);
+        TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING, 1, 1);
 
     TheCamera.SetZoomValueCamStringScript(1);
 }
