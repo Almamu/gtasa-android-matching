@@ -937,7 +937,7 @@ void CEntity::ProcessLightsForEntity()
         // initialised here, not in the light case: the original's const 1.0 location starts at the m_type switch
         float ColourMult = 1.0f;
 
-        static const UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
+        static UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
 
         UInt16 LocalRandomSeed = RandomSeed;
         LocalRandomSeed ^= RandomSeedRandomiser[C & 7];
