@@ -5,6 +5,7 @@
 #include "dma.h"
 #include "../Maths/Vector.h"
 #include "../Maths/matrix.h"
+#include "../Control/pathfind.h"
 
 typedef struct
 {
@@ -102,4 +103,30 @@ struct CIPLFileBinaryHeaderSerialize
     fakePtr pStuntJumps;
     fakePtr pTimeCyclesMods;
     fakePtr pPaths;
+};
+
+// CPathNode as stored in a nodes*.dat file (arm64 DWARF, Arch64Serialize.h:1291): the list pointers stored as plain
+// 32-bit values
+struct CPathNodeSerialize
+{
+    fakePtr pNext, pPrevious;
+    Int16 CoorsX, CoorsY, CoorsZ;
+    Int16 DistanceToTarget;
+    Int16 IndexAdjacentNodes;
+    CNodeAddress Address;
+    UInt8 Width;
+    UInt8 Group;
+    UInt8 NumberAdjNodes : 4;
+    UInt8 OnDeadEnd : 1;
+    UInt8 SwitchedOff : 1;
+    UInt8 RoadBlock : 1;
+    UInt8 WaterNode : 1;
+    UInt8 SwitchedOffOriginal : 1;
+    UInt8 AlreadyFound : 1;
+    UInt8 DontWanderHere : 1;
+    UInt8 InteriorNode : 1;
+    UInt8 Speed : 2;
+    UInt8 Dummy : 2;
+    UInt8 Density : 4;
+    UInt8 SpecialFunction : 4;
 };

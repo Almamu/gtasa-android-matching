@@ -302,7 +302,7 @@ void CAEWeatherAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
         case 3:
             if (CGame::currArea == 0)
             {
-                fEventVolume = m_pAudioEventVolumes[144];
+                fMaxCityNoiseVolume = m_pAudioEventVolumes[144];
 
                 CVector vCentre = TheCamera.GetPosition();
                 CPlayerPed *pPlayerPed = FindPlayerPed(-1);
@@ -352,32 +352,28 @@ void CAEWeatherAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
                         }
                     }
 
-                    fMaxCityNoiseVolume = fEventVolume + fCityNoiseVolumeBoost;
-                    if (pSound->GetEmittedVolume() < fMaxCityNoiseVolume)
+                    fOldEmittedVolume = pSound->GetEmittedVolume();
+                    if (fOldEmittedVolume < fMaxCityNoiseVolume + fCityNoiseVolumeBoost)
                     {
-                        fOldEmittedVolume = pSound->GetEmittedVolume() + 0.3f;
-                        pSound->SetEmittedVolume(fCityNoiseVolumeBoost + fOldEmittedVolume < fMaxCityNoiseVolume
-                                                     ? fCityNoiseVolumeBoost + fOldEmittedVolume
-                                                     : fMaxCityNoiseVolume);
+                        pSound->SetEmittedVolume(MIN(fCityNoiseVolumeBoost + (fOldEmittedVolume + 0.3f),
+                                                     fMaxCityNoiseVolume + fCityNoiseVolumeBoost));
                         fCityNoiseVolumeBoostResidueLeft = fCityNoiseVolumeBoost;
                     }
-                    else if (pSound->GetEmittedVolume() > fMaxCityNoiseVolume)
+                    else if (fOldEmittedVolume > fMaxCityNoiseVolume + fCityNoiseVolumeBoost)
                     {
-                        fOldEmittedVolume = pSound->GetEmittedVolume() - 0.3f;
                         if (fCityNoiseVolumeBoostResidueLeft > 0.0f)
                         {
-                            fCityNoiseVolumeBoost =
-                                fCityNoiseVolumeBoostResidueLeft < 1.3f ? fCityNoiseVolumeBoostResidueLeft : 1.3f;
+                            fOldEmittedVolume -= 0.3f;
+                            fCityNoiseVolumeBoost = MIN(fCityNoiseVolumeBoostResidueLeft, 1.3f);
                             pSound->SetEmittedVolume(
-                                (fOldEmittedVolume - fCityNoiseVolumeBoost > fEventVolume - fCityNoiseVolumeBoost
+                                (fOldEmittedVolume - fCityNoiseVolumeBoost > fMaxCityNoiseVolume - fCityNoiseVolumeBoost
                                      ? fOldEmittedVolume
-                                     : fEventVolume) -
+                                     : fMaxCityNoiseVolume) -
                                 fCityNoiseVolumeBoost);
                             fCityNoiseVolumeBoostResidueLeft -= fCityNoiseVolumeBoost;
                         }
                         else
-                            pSound->SetEmittedVolume(fOldEmittedVolume > fEventVolume ? fOldEmittedVolume
-                                                                                      : fEventVolume);
+                            pSound->SetEmittedVolume(MAX(fOldEmittedVolume - 0.3f, fMaxCityNoiseVolume));
                     }
                     pLastEntityLeft = pEntity;
                     pSound->SetRelativeFrequency(fCityNoiseFrequencyScaling);
@@ -418,32 +414,28 @@ void CAEWeatherAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime)
                         }
                     }
 
-                    fMaxCityNoiseVolume = fEventVolume + fCityNoiseVolumeBoost;
-                    if (pSound->GetEmittedVolume() < fMaxCityNoiseVolume)
+                    fOldEmittedVolume = pSound->GetEmittedVolume();
+                    if (fOldEmittedVolume < fMaxCityNoiseVolume + fCityNoiseVolumeBoost)
                     {
-                        fOldEmittedVolume = pSound->GetEmittedVolume() + 0.3f;
-                        pSound->SetEmittedVolume(fCityNoiseVolumeBoost + fOldEmittedVolume < fMaxCityNoiseVolume
-                                                     ? fCityNoiseVolumeBoost + fOldEmittedVolume
-                                                     : fMaxCityNoiseVolume);
+                        pSound->SetEmittedVolume(MIN(fCityNoiseVolumeBoost + (fOldEmittedVolume + 0.3f),
+                                                     fMaxCityNoiseVolume + fCityNoiseVolumeBoost));
                         fCityNoiseVolumeBoostResidueRight = fCityNoiseVolumeBoost;
                     }
-                    else if (pSound->GetEmittedVolume() > fMaxCityNoiseVolume)
+                    else if (fOldEmittedVolume > fMaxCityNoiseVolume + fCityNoiseVolumeBoost)
                     {
-                        fOldEmittedVolume = pSound->GetEmittedVolume() - 0.3f;
                         if (fCityNoiseVolumeBoostResidueRight > 0.0f)
                         {
-                            fCityNoiseVolumeBoost =
-                                fCityNoiseVolumeBoostResidueRight < 1.3f ? fCityNoiseVolumeBoostResidueRight : 1.3f;
+                            fOldEmittedVolume -= 0.3f;
+                            fCityNoiseVolumeBoost = MIN(fCityNoiseVolumeBoostResidueRight, 1.3f);
                             pSound->SetEmittedVolume(
-                                (fOldEmittedVolume - fCityNoiseVolumeBoost > fEventVolume - fCityNoiseVolumeBoost
+                                (fOldEmittedVolume - fCityNoiseVolumeBoost > fMaxCityNoiseVolume - fCityNoiseVolumeBoost
                                      ? fOldEmittedVolume
-                                     : fEventVolume) -
+                                     : fMaxCityNoiseVolume) -
                                 fCityNoiseVolumeBoost);
                             fCityNoiseVolumeBoostResidueRight -= fCityNoiseVolumeBoost;
                         }
                         else
-                            pSound->SetEmittedVolume(fOldEmittedVolume > fEventVolume ? fOldEmittedVolume
-                                                                                      : fEventVolume);
+                            pSound->SetEmittedVolume(MAX(fOldEmittedVolume - 0.3f, fMaxCityNoiseVolume));
                     }
                     pLastEntityRight = pEntity;
                     pSound->SetRelativeFrequency(fCityNoiseFrequencyScaling);

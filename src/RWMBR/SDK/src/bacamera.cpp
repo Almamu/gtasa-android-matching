@@ -94,8 +94,8 @@ static void CameraBuildPerspClipPlanes(RwCamera *camera)
     RwV3d vTmp, vCOP, vTmp2;
     RwReal recip;
 
-    RwV3dScale(&vCOP, &cameraLTM->up, camera->viewOffset.y);
-    RwV3dIncrementScaled(&vCOP, &cameraLTM->right, -camera->viewOffset.x);
+    RwV3dScale(&vCOP, &cameraLTM->right, -camera->viewOffset.x);
+    RwV3dIncrementScaled(&vCOP, &cameraLTM->up, camera->viewOffset.y);
 
     RwV3dScale(&vRight, &cameraLTM->right, camera->viewWindow.x);
     RwV3dAdd(&vTmp, &cameraLTM->at, &vRight);
@@ -204,7 +204,7 @@ static void CameraBuildParallelClipPlanes(RwCamera *camera)
     RwReal farPlane, nearPlane;
     RwReal width, height;
     const RwMatrix *cameraLTM;
-    RwReal offset, offsety;
+    RwReal offsetx, offsety;
     RwV3d vTmp, vTmp2;
     RwReal recip;
     RwV3d *frustumVerts;
@@ -219,20 +219,20 @@ static void CameraBuildParallelClipPlanes(RwCamera *camera)
     nearPlane = camera->nearPlane;
     farPlane = camera->farPlane;
 
-    offset = camera->viewOffset.x;
+    offsetx = -camera->viewOffset.x;
     offsety = camera->viewOffset.y;
 
     frustumVerts[0].z = frustumVerts[1].z = frustumVerts[2].z = frustumVerts[3].z = nearPlane;
     frustumVerts[4].z = frustumVerts[5].z = frustumVerts[6].z = frustumVerts[7].z = farPlane;
 
     {
-        RwReal xOff = -offset * (1.0f - nearPlane);
+        RwReal xOff = offsetx * (1.0f - nearPlane);
 
         frustumVerts[0].x = frustumVerts[3].x = width + xOff;
         frustumVerts[1].x = frustumVerts[2].x = xOff - width;
     }
     {
-        RwReal xOff = -offset * (1.0f - farPlane);
+        RwReal xOff = offsetx * (1.0f - farPlane);
 
         frustumVerts[4].x = frustumVerts[7].x = width + xOff;
         frustumVerts[5].x = frustumVerts[6].x = xOff - width;

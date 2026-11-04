@@ -376,17 +376,16 @@ RwBool RtAnimInterpolatorSetCurrentAnim(RtAnimInterpolator *animI, RtAnimAnimati
 
     for (i = 0; i < animI->numNodes; i++)
     {
-        interpFrame = rtANIMGETINTERPFRAME(animI, i);
-        kf1 = (RwUInt8 *)anim->pFrames + i * animI->currentAnimKeyFrameSize;
-        kf2 = (RwUInt8 *)anim->pFrames + (i + animI->numNodes) * animI->currentAnimKeyFrameSize;
-        animI->keyFrameInterpolateCB(interpFrame, kf1, kf2, 0.0f, anim->customData);
+        animI->keyFrameInterpolateCB(
+            rtANIMGETINTERPFRAME(animI, i), (RwUInt8 *)anim->pFrames + i * animI->currentAnimKeyFrameSize,
+            (RwUInt8 *)anim->pFrames + (i + animI->numNodes) * animI->currentAnimKeyFrameSize, 0.0f, anim->customData);
     }
 
     if (RunUVAnim)
     {
+        interpFrame = rtANIMGETINTERPFRAME(animI, 0);
         kf1 = anim->pFrames;
         kf2 = (RwUInt8 *)anim->pFrames + animI->numNodes * animI->currentAnimKeyFrameSize;
-        interpFrame = rtANIMGETINTERPFRAME(animI, 0);
 
         for (i = 0; i < animI->numNodes; i++)
         {
@@ -395,9 +394,9 @@ RwBool RtAnimInterpolatorSetCurrentAnim(RtAnimInterpolator *animI, RtAnimAnimati
             hdr->keyFrame1 = (RtAnimKeyFrameHeader *)kf1;
             hdr->keyFrame2 = (RtAnimKeyFrameHeader *)kf2;
 
+            interpFrame = (RwUInt8 *)interpFrame + animI->currentInterpKeyFrameSize;
             kf1 = (RwUInt8 *)kf1 + animI->currentAnimKeyFrameSize;
             kf2 = (RwUInt8 *)kf2 + animI->currentAnimKeyFrameSize;
-            interpFrame = (RwUInt8 *)interpFrame + animI->currentInterpKeyFrameSize;
         }
     }
 
@@ -757,7 +756,7 @@ RwBool RtAnimInterpolatorBlendSubInterpolator(RtAnimInterpolator *outAnim, RtAni
         RwInt32 in1Offset = inAnim1->offsetInParent;
         RwInt32 in2Offset = inAnim2->offsetInParent;
 
-        for (i = outOffset; i < outAnim->offsetInParent + outAnim->numNodes; i++)
+        for (i = outOffset; i < outAnim->numNodes + outAnim->offsetInParent; i++)
         {
             outAnim->keyFrameBlendCB(rtANIMGETINTERPFRAME(outAnim, i - outOffset),
                                      rtANIMGETINTERPFRAME(inAnim1, i - in1Offset),

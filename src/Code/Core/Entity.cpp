@@ -647,7 +647,7 @@ void CEntity::PreRender()
         ModifyMatrixForTreeInWind();
     }
 
-    switch (GetType())
+    switch (m_info.nType)
     {
     case ENTITY_TYPE_BUILDING:
         if (pAtomicModel && pAtomicModel->GetIsCrane())

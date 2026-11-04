@@ -117,9 +117,20 @@ static RwV3d *VectorMultPoints(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32 
         RwReal scale;
         RwReal imageX, imageY, imageZ;
 
-        imageX = pointsIn->x * matrix->right.x + pointsIn->y * matrix->up.x + pointsIn->z * matrix->at.x;
-        imageY = pointsIn->x * matrix->right.y + pointsIn->y * matrix->up.y + pointsIn->z * matrix->at.y;
-        imageZ = pointsIn->x * matrix->right.z + pointsIn->y * matrix->up.z + pointsIn->z * matrix->at.z;
+        scale = pointsIn->x;
+        imageX = scale * matrix->right.x;
+        imageY = scale * matrix->right.y;
+        imageZ = scale * matrix->right.z;
+
+        scale = pointsIn->y;
+        imageX += scale * matrix->up.x;
+        imageY += scale * matrix->up.y;
+        imageZ += scale * matrix->up.z;
+
+        scale = pointsIn->z;
+        imageX += scale * matrix->at.x;
+        imageY += scale * matrix->at.y;
+        imageZ += scale * matrix->at.z;
 
         pointsOut->x = imageX + matrix->pos.x;
         pointsOut->y = imageY + matrix->pos.y;
@@ -139,9 +150,20 @@ static RwV3d *VectorMultPoint(RwV3d *pointOut, const RwV3d *pointIn, const RwMat
     RwReal imageY;
     RwReal imageZ;
 
-    imageX = pointIn->x * matrix->right.x + pointIn->y * matrix->up.x + pointIn->z * matrix->at.x;
-    imageY = pointIn->x * matrix->right.y + pointIn->y * matrix->up.y + pointIn->z * matrix->at.y;
-    imageZ = pointIn->x * matrix->right.z + pointIn->y * matrix->up.z + pointIn->z * matrix->at.z;
+    scale = pointIn->x;
+    imageX = scale * matrix->right.x;
+    imageY = scale * matrix->right.y;
+    imageZ = scale * matrix->right.z;
+
+    scale = pointIn->y;
+    imageX += scale * matrix->up.x;
+    imageY += scale * matrix->up.y;
+    imageZ += scale * matrix->up.z;
+
+    scale = pointIn->z;
+    imageX += scale * matrix->at.x;
+    imageY += scale * matrix->at.y;
+    imageZ += scale * matrix->at.z;
 
     pointOut->x = imageX + matrix->pos.x;
     pointOut->y = imageY + matrix->pos.y;
@@ -159,9 +181,16 @@ static RwV3d *VectorMultVectors(RwV3d *pointsOut, const RwV3d *pointsIn, RwInt32
         RwReal scale;
         RwReal imageX, imageY, imageZ;
 
-        imageX = pointsIn->x * matrix->right.x + pointsIn->y * matrix->up.x;
-        imageY = pointsIn->x * matrix->right.y + pointsIn->y * matrix->up.y;
-        imageZ = pointsIn->x * matrix->right.z + pointsIn->y * matrix->up.z;
+        scale = pointsIn->x;
+        imageX = scale * matrix->right.x;
+        imageY = scale * matrix->right.y;
+        imageZ = scale * matrix->right.z;
+
+        scale = pointsIn->y;
+        imageX += scale * matrix->up.x;
+        imageY += scale * matrix->up.y;
+        imageZ += scale * matrix->up.z;
+
         scale = pointsIn->z;
 
         pointsOut->x = imageX + scale * matrix->at.x;
@@ -182,9 +211,16 @@ static RwV3d *VectorMultVector(RwV3d *pointOut, const RwV3d *pointIn, const RwMa
     RwReal imageY;
     RwReal imageZ;
 
-    imageX = pointIn->x * matrix->right.x + pointIn->y * matrix->up.x;
-    imageY = pointIn->x * matrix->right.y + pointIn->y * matrix->up.y;
-    imageZ = pointIn->x * matrix->right.z + pointIn->y * matrix->up.z;
+    scale = pointIn->x;
+    imageX = scale * matrix->right.x;
+    imageY = scale * matrix->right.y;
+    imageZ = scale * matrix->right.z;
+
+    scale = pointIn->y;
+    imageX += scale * matrix->up.x;
+    imageY += scale * matrix->up.y;
+    imageZ += scale * matrix->up.z;
+
     scale = pointIn->z;
 
     pointOut->x = imageX + scale * matrix->at.x;
@@ -278,7 +314,7 @@ RwReal _rwSqrt(const RwReal num)
         const RwSplitBits *const SqrtTab = RWVECTORGLOBAL(SqrtTab);
 
         result.nInt += 1 << 11;
-        result.nInt = SqrtTab[(result.nUInt >> 12) & 0xFFF].nInt + ((result.nUInt >> 1) & 0x3FC00000);
+        result.nInt = SqrtTab[(result.nUInt & 0xFFF000UL) >> 12].nInt + ((result.nUInt >> 1) & 0x3FC00000);
     }
     else
     {
@@ -299,7 +335,7 @@ RwReal _rwInvSqrt(const RwReal num)
         const RwSplitBits *const InvSqrtTab = RWVECTORGLOBAL(InvSqrtTab);
 
         result.nInt += 1 << 11;
-        result.nInt = InvSqrtTab[(result.nUInt >> 12) & 0xFFF].nInt + ((~result.nUInt >> 1) & 0x3FC00000);
+        result.nInt = InvSqrtTab[(result.nUInt & 0xFFF000UL) >> 12].nInt + ((~result.nUInt >> 1) & 0x3FC00000);
     }
     else
     {

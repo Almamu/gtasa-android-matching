@@ -227,8 +227,8 @@ bool CFileMgr::ReadLine(u_native id, char *pLine, int32 maxLen)
         }
         else
         {
-            curChar++;
             curPos++;
+            curChar++;  // its own line after curPos's (column 11 at line 566)
         }
     }
 

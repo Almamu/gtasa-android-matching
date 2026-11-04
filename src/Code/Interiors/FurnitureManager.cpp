@@ -95,9 +95,9 @@ int32 FurnitureSubGroup_c::GetRandomId(uint8 rating)
             }
             pFurn = (Furniture_c *)m_furnitureList.GetNext(pFurn);
         }
-    }
 
-    return -1;
+        return -1;
+    }
 }
 
 int32 FurnitureGroup_c::Init()

@@ -90,7 +90,10 @@ public:
     // the body is from its inlined copies (CQuadTreeNode::InSector)
     bool DoesIntersect(const CRect &r) const
     {
-        return left <= r.right && right >= r.left && bottom <= r.top && top >= r.bottom;
+        // one line in the original (Rect.h:169): the columns show the negated tests joined by ||
+        if (left > r.right || right < r.left || bottom > r.top || top < r.bottom)
+            return false;
+        return true;
     }
 
     void GetCentre(float &x, float &y) const

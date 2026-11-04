@@ -989,10 +989,10 @@ bool CGameLogic::IsPointWithinLineArea(CVector *pPointArray, Int32 NumPoints, CV
 
     for (Int32 C = 0; C < NumPoints; C++)
     {
-        NumTimesLineCrossed += CCollision::Test2DLineAgainst2DLine(
-            TestPoint.x, TestPoint.y, 1000000.0f, 0.0f, pPointArray[C].x, pPointArray[C].y,
-            pPointArray[(C + 1 == NumPoints) ? 0 : C + 1].x - pPointArray[C].x,
-            pPointArray[(C + 1 == NumPoints) ? 0 : C + 1].y - pPointArray[C].y);
+        if (CCollision::Test2DLineAgainst2DLine(TestPoint.x, TestPoint.y, 1000000.0f, 0.0f, pPointArray[C].x,
+                                                pPointArray[C].y, pPointArray[(C + 1) % NumPoints].x - pPointArray[C].x,
+                                                pPointArray[(C + 1) % NumPoints].y - pPointArray[C].y))
+            NumTimesLineCrossed++;
     }
 
     return NumTimesLineCrossed & 1;
