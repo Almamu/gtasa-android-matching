@@ -427,8 +427,8 @@ Bool8 CAEPedSpeechAudioEntity::ReservePlayerConversationSpeechSlot()
     if (FreeSlot == -1)
         return false;
 
-    s_PedSpeechSlots[FreeSlot].SetInUse(4);
     s_PedSpeechSlots[FreeSlot].SetReservedForPlayerConversation(true);
+    s_PedSpeechSlots[FreeSlot].SetInUse(4);
     s_pConversationPedSlot1 = FreeSlot;
     return true;
 }
@@ -1434,8 +1434,8 @@ Bool8 CAEPedSpeechAudioEntity::GetSoundAndBankIDsForScriptedSpeech(tAudioEvent S
 
     m_BankID = -1;
     m_SoundID = -1;
-    SoundID = -1;
     BankID = -1;
+    SoundID = -1;
 
     CAEAudioUtility::GetBankAndSoundFromScriptSlotAudioEvent(&ScriptID, &BankID, &SoundID, -1);
 
