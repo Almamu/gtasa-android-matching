@@ -29,6 +29,10 @@ class CVector;
 // from CHandObject's constructor; the name is unconfirmed
 #define HAND_OBJECT 5
 
+// arm64 lays CObject's own members out with 4-byte alignment (its DWARF: m_pObjectInfo at 0x1c4, m_pFire at 0x1cc,
+// 0x1f8 bytes), so the header packs it, as phones.h does CPhone; armv7 is the same either way. The classes deriving
+// from it aren't packed (CHandObject::m_pTexture at 0x208).
+#pragma pack(push, 4)
 class CObject : public CPhysical
 {
 public:
@@ -169,6 +173,7 @@ public:
     bool Save();
     bool Load();
 };
+#pragma pack(pop)
 
 #pragma pack(push, 2)
 class CObjectSaveStructure
