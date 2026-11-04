@@ -109,8 +109,8 @@ int CPedGeometryAnalyser::ComputeEntityHitSide(const CVector &vPos, const CVecto
     {
         const int i0 = (i + 3) % 4;
         const int i1 = i;
-        const float f0 = segmentplane_ds[i0] + DotProduct(vPos, segmentplane_normals[i0]);
-        const float f1 = segmentplane_ds[i1] + DotProduct(vPos, segmentplane_normals[i1]);
+        const float f0 = DotProduct(vPos, segmentplane_normals[i0]) + segmentplane_ds[i0];
+        const float f1 = DotProduct(vPos, segmentplane_normals[i1]) + segmentplane_ds[i1];
         if (f0 >= 0.0f && f1 < 0.0f)
         {
             iDir = i;
@@ -1324,8 +1324,9 @@ bool CPedGeometryAnalyser::IsEntityBlockingTarget(CEntity *pEntity, const CVecto
     CVector normals[4];
     float dists[4];
     float dot;
-    ComputeEntityBoundingBoxPlanes(pEntity->GetPosition().z, *pEntity, normals, dists);
+
     float obscVal = radius * 0.5f;
+    ComputeEntityBoundingBoxPlanes(pEntity->GetPosition().z, *pEntity, normals, dists);
     for (int s = 0; s < 4; s++)
     {
         dot = DotProduct(normals[s], pos) + dists[s];
