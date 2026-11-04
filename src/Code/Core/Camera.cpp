@@ -12095,7 +12095,7 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
 
     // the camera's radius grows with its distance from the target
     float len = delta.Magnitude();
-    float radius = gpCamColVars->camRad * (gRadiusScalarForLengthToVehicle * len);
+    float radius = gRadiusScalarForLengthToVehicle * len * gpCamColVars->camRad;
 
     // stay out of the entity the camera ignores (the player's vehicle)
     if (gCurCamColVars >= 10)
@@ -12105,7 +12105,7 @@ bool CCamera::CameraColDetAndReact(CVector *pSource, CVector *pVecTargetCoords)
         {
             static uint32 DIST_LOWEST_Z_STORED;
             static float DIST_LOWEST_Z;
-            if (DIST_LOWEST_Z_STORED != pEntity->GetModelIndex())
+            if (pEntity->GetModelIndex() != DIST_LOWEST_Z_STORED)
             {
                 CColModel &colModel = pEntity->GetColModel();
                 CCollisionData *pColData = colModel.GetCollisionData();
