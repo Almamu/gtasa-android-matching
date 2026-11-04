@@ -136,13 +136,29 @@ RtAnimAnimation *RpHAnimKeyFrameStreamRead(RwStream *stream, RtAnimAnimation *pA
 
     for (i = 0; i < pAnimation->numFrames; i++)
     {
+        // per architecture: the arm64 line table reads time (line 347) and q and t (350) apart, around the padding
+        // only its RpHAnimKeyFrame has, and divides the offset by the stream's 36 bytes, signed (367); armv7's reads
+        // the 8 reals at once (354) and divides by the frame's size (369). Which macro the original tested is
+        // unconfirmed
+#if defined(__aarch64__)
+        if (!RwStreamReadReal(stream, &pFrames[i].time, sizeof(RwReal)))
+            return NULL;
+
+        if (!RwStreamReadReal(stream, (RwReal *)&pFrames[i].q, sizeof(RwReal) * 7))
+            return NULL;
+#else
         if (!RwStreamReadReal(stream, (RwReal *)&pFrames[i].time, sizeof(RwReal) * 8))
             return NULL;
+#endif
 
         if (!RwStreamReadInt32(stream, &temp, sizeof(RwInt32)))
             return NULL;
 
+#if defined(__aarch64__)
+        pFrames[i].prevFrame = &pFrames[temp / 36];
+#else
         pFrames[i].prevFrame = &pFrames[temp / sizeof(RpHAnimKeyFrame)];
+#endif
     }
 
     return pAnimation;
@@ -175,7 +191,9 @@ RwInt32 RpHAnimKeyFrameStreamGetSize(const RtAnimAnimation *animation)
 {
     RwInt32 size;
 
-    size = animation->numFrames * sizeof(RpHAnimKeyFrame);
+    // what RpHAnimKeyFrameStreamWrite writes per frame (8 reals and the previous frame's offset): 36 bytes on both
+    // architectures, although arm64's RpHAnimKeyFrame is 48
+    size = animation->numFrames * (sizeof(RwReal) * 8 + sizeof(RwInt32));
 
     return size;
 }

@@ -90,7 +90,7 @@ RwFrame *FindPedFrameFromNameCB(RwFrame *pFrame, void *pData)
 
     RwFrameForAllChildren(pFrame, FindPedFrameFromNameCB, pData);
 
-    return pAssoc->pObject ? NULL : pFrame;
+    return pAssoc->pObject == NULL ? pFrame : NULL;
 }
 
 void CPedModelInfo::AddXtraAtomics(RpClump *pClump)
@@ -120,8 +120,8 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump)
     CVector posn;
     int32 nBone = -1;  // unused
 
-    RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
     RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;
+    RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
 
     pColModel->AllocateData(12, 0, 0, 0, 0, false);
 

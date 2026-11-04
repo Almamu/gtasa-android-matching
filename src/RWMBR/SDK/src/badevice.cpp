@@ -49,19 +49,22 @@ static RwBool CorePluginAttach()
     RwInt32 status;
 
     status = RwEngineRegisterPlugin(sizeof(rwErrorGlobals), rwID_ERRORMODULE, _rwErrorOpen, _rwErrorClose);
-    status |= RwEngineRegisterPlugin(0x18, rwID_VECTORMODULE, _rwVectorOpen, _rwVectorClose);
+    status |= RwEngineRegisterPlugin(sizeof(rwVectorGlobals), rwID_VECTORMODULE, _rwVectorOpen, _rwVectorClose);
     status |= RwEngineRegisterPlugin(0, rwID_COLORMODULE, _rwColorOpen, _rwColorClose);
     status |= RwEngineRegisterPlugin(sizeof(rwMatrixGlobals), rwID_MATRIXMODULE, _rwMatrixOpen, _rwMatrixClose);
     status |= RwEngineRegisterPlugin(sizeof(rwFrameGlobals), rwID_FRAMEMODULE, _rwFrameOpen, _rwFrameClose);
-    status |= RwEngineRegisterPlugin(4, rwID_STREAMMODULE, _rwStreamModuleOpen, _rwStreamModuleClose);
+    status |=
+        RwEngineRegisterPlugin(sizeof(rwStreamGlobals), rwID_STREAMMODULE, _rwStreamModuleOpen, _rwStreamModuleClose);
     status |= RwEngineRegisterPlugin(sizeof(rwCameraGlobals), rwID_CAMERAMODULE, _rwCameraOpen, _rwCameraClose);
-    status |= RwEngineRegisterPlugin(0x220, rwID_IMAGEMODULE, _rwImageOpen, _rwImageClose);
-    status |= RwEngineRegisterPlugin(0x64, rwID_RASTERMODULE, _rwRasterOpen, _rwRasterClose);
-    status |= RwEngineRegisterPlugin(0x34, rwID_TEXTUREMODULE, _rwTextureOpen, _rwTextureClose);
-    status |= RwEngineRegisterPlugin(0x60, rwID_PIPEMODULE, _rwRenderPipelineOpen, _rwRenderPipelineClose);
+    status |= RwEngineRegisterPlugin(sizeof(rwImageGlobals), rwID_IMAGEMODULE, _rwImageOpen, _rwImageClose);
+    status |= RwEngineRegisterPlugin(sizeof(rwRasterGlobals), rwID_RASTERMODULE, _rwRasterOpen, _rwRasterClose);
+    status |= RwEngineRegisterPlugin(sizeof(rwTextureGlobals), rwID_TEXTUREMODULE, _rwTextureOpen, _rwTextureClose);
+    status |=
+        RwEngineRegisterPlugin(sizeof(rwPipeGlobals), rwID_PIPEMODULE, _rwRenderPipelineOpen, _rwRenderPipelineClose);
     status |= _rwPipeAttach();
-    status |= RwEngineRegisterPlugin(0x74, rwID_IMMEDIATEMODULE, _rwIm3DOpen, _rwIm3DClose);
-    status |= RwEngineRegisterPlugin(0x28, rwID_RESOURCESMODULE, _rwResourcesOpen, _rwResourcesClose);
+    status |= RwEngineRegisterPlugin(sizeof(rwImmediGlobals), rwID_IMMEDIATEMODULE, _rwIm3DOpen, _rwIm3DClose);
+    status |=
+        RwEngineRegisterPlugin(sizeof(rwResourcesGlobals), rwID_RESOURCESMODULE, _rwResourcesOpen, _rwResourcesClose);
 
     return status >= 0;
 }
