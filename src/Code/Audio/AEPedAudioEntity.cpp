@@ -219,8 +219,8 @@ void CAEPedAudioEntity::Initialise(CEntity *pPed)
     m_nLastSwimWakeTriggerTimeMs = 0;
     m_bJetPackOn = false;
     m_pJetPackThrustSound = NULL;
-    m_pJetPackGasSound = NULL;
     m_fCurrentJetPackThrustVolume = -100.0f;
+    m_pJetPackGasSound = NULL;
     m_fCurrentJetPackGasVolume = -100.0f;
     m_pWindRushSound = NULL;
     m_fCurrentWindRushVolume = -100.0f;
