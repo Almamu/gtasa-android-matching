@@ -18,16 +18,19 @@ CCutsceneObject::CCutsceneObject()
     : m_vecInitialPos(0.0f, 0.0f, 0.0f),
       m_vecAddPos(0.0f, 0.0f, 0.0f)
 {
-    ObjectCreatedBy = CUTSCENE_OBJECT;
-    m_boneIndex = 0;
-    m_pObj = NULL;
     SetStatus(STATUS_SIMPLE);
     SetUsesCollision(false);
+
+    ObjectCreatedBy = CUTSCENE_OBJECT;
+    m_pFrame = NULL;  // the whole union: arm64 zeroes 8 bytes with m_pObj (one stp)
+    m_pObj = NULL;
+
     m_nFlags.bStreamingDontDelete = true;
     m_nFlags.bLightObject = true;
     SetIsStatic(false);
-    m_lightingFromCollision = 0.5f;
     SetIsBackfaceCulled(false);
+
+    m_lightingFromCollision = 0.5f;
 }
 
 CCutsceneObject::~CCutsceneObject()
@@ -83,7 +86,7 @@ void CCutsceneObject::SetModelIndex(uint32 index)
 
 void CCutsceneObject::ProcessControl()
 {
-    if (m_boneIndex && m_pObj && !GetWasPostponed())
+    if (m_pFrame && m_pObj && !GetWasPostponed())
     {
         SetWasPostponed(true);
         return;
@@ -91,7 +94,7 @@ void CCutsceneObject::ProcessControl()
 
     CPhysical::ProcessControl();
 
-    if (m_boneIndex)
+    if (m_pFrame)
     {
         if (m_pObj)
         {
@@ -114,7 +117,7 @@ void CCutsceneObject::ProcessControl()
 
         if (m_nPhysicalFlags.bDoorPhysics || m_nPhysicalFlags.bCoorsFrozenByScript)
         {
-            m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
+            m_vecMoveSpeed.x = m_vecMoveSpeed.y = m_vecMoveSpeed.z = 0.0f;
         }
         else
         {
@@ -129,7 +132,7 @@ void CCutsceneObject::ProcessControl()
 
 void CCutsceneObject::PreRender()
 {
-    if (m_boneIndex)
+    if (m_pFrame)
     {
         if (m_pObj)
         {
@@ -189,6 +192,6 @@ void CCutsceneObject::PreRender()
         uint8 lighting = TestColPoint.GetLightingB();
         float fLighting = CColTriangle::CalculateLighting(lighting, 0.5f);
         float fChangeRate = CTimer::GetTimeStep() * 0.1f;
-        m_lightingFromCollision = m_lightingFromCollision * (1.0f - fChangeRate) + fChangeRate * fLighting;
+        m_lightingFromCollision = fChangeRate * fLighting + (1.0f - fChangeRate) * m_lightingFromCollision;
     }
 }

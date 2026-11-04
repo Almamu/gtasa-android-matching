@@ -107,7 +107,14 @@ RpAtomic *CCustomBuildingDNPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic)
 
 RwBool CCustomBuildingDNPipeline::UsesThisPipeline(RpAtomic *pAtomic)
 {
-    return ObjPipeline == pAtomic->pipeline;
+    RxPipeline *pPipeline;
+
+    // RpAtomicGetPipeline in the original (unconfirmed): the load has the statement's column 2, a macro's
+    pPipeline = pAtomic->pipeline;
+    if (ObjPipeline == pPipeline)
+        return TRUE;
+
+    return FALSE;
 }
 
 RwBool CCustomBuildingDNPipeline::CustomPipeInstanceCB(void *object, RxOpenGLMeshInstanceData *instanceData,
@@ -439,7 +446,7 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamWriteCB(RwStream
     RpGeometry *pGeom = (RpGeometry *)pData;
     uint8 *pInfo = *(uint8 **)((uint8 *)pGeom + ms_extraVertColourPluginOffset);
 
-    RwStreamWrite(pStream, pInfo, sizeof(uint32));
+    RwStreamWrite(pStream, pInfo, sizeof(pInfo));
 
     if (pInfo)
         RwStreamWrite(pStream, pInfo, pGeom->numVertices * sizeof(RwRGBA));
@@ -464,19 +471,15 @@ void SwapColors(RpAtomic *at)
     RpGeometry *geom = RpAtomicGetGeometry(at);
 
     uint32 *nightColors = (uint32 *)DNGEOMEXTENSION(geom)->m_pNightColTable;
-    if (!nightColors)
-        return;
-
     uint32 *dayColors = (uint32 *)geom->preLitLum;
-    if (!dayColors)
-        return;
 
-    for (uint32 i = 0; i < geom->numVertices; i++)
-    {
-        uint32 cur = dayColors[i];
-        dayColors[i] = nightColors[i];
-        nightColors[i] = cur;
-    }
+    if (nightColors && dayColors)
+        for (uint32 i = 0; i < geom->numVertices; i++)
+        {
+            uint32 cur = dayColors[i];
+            dayColors[i] = nightColors[i];
+            nightColors[i] = cur;
+        }
 }
 
 RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(RwStream *pStream, RwInt32 len, void *pData,

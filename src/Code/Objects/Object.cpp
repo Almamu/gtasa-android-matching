@@ -195,8 +195,9 @@ CObject *CObject::Create(CDummyObject *pDummy)
 
 void CObject::Init()
 {
+    SetTypeObject();
+
     m_pObjectInfo = &CObjectData::ms_aObjectInfo[0];
-    SetType(ENTITY_TYPE_OBJECT);
     m_nCollisionDamageEffect = 0;
     m_nStoredCollisionDamageEffect = 0;
 
@@ -245,7 +246,7 @@ void CObject::Init()
         if (pAtomicModelInfo && pAtomicModelInfo->GetIsAnyTree() && !m_nPhysicalFlags.bInfiniteMass)
         {
             m_vecCOM.z =
-                colModel.GetBoundBoxMin().z + (colModel.GetBoundBoxMax().z - colModel.GetBoundBoxMin().z) * 0.2f;
+                (colModel.GetBoundBoxMax().z - colModel.GetBoundBoxMin().z) * 0.2f + colModel.GetBoundBoxMin().z;
         }
     }
     else

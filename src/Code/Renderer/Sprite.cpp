@@ -55,7 +55,10 @@ void CSprite::Draw3DSprite(float x, float y, float z, float sizeX, float sizeY, 
 bool CSprite::CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, float *pScaleY, bool ClipFarPlane,
                               bool ClipNearPlane)
 {
-    RwReal farClip = CDraw::GetFarClipZ(), nearClip = CDraw::GetNearClipZ();
+    RwReal nearClip, farClip;
+
+    nearClip = CDraw::GetNearClipZ();
+    farClip = CDraw::GetFarClipZ();
 
     *pResult = TheCamera.m_viewMatrix * *(CVector *)&In;
 
@@ -462,10 +465,10 @@ void CSprite::RenderOneXLUSprite_Triangle(float ScreenX1, float ScreenY1, float 
             return;
 
         Multiplier = (ScreenZ - 1.3f) * 255.0f;
-        R = R * Multiplier >> 8;
-        G = G * Multiplier >> 8;
-        B = B * Multiplier >> 8;
-        Intensity16 = Intensity16 * Multiplier >> 8;
+        R = (Multiplier * R) >> 8;
+        G = (Multiplier * G) >> 8;
+        B = (Multiplier * B) >> 8;
+        Intensity16 = (Multiplier * Intensity16) >> 8;
     }
 
     RwIm2DVertexSetScreenX(&verts[0], ScreenX1);
