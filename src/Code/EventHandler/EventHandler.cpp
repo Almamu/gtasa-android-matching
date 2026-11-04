@@ -244,8 +244,8 @@ bool CEventHandlerHistory::TakesPriorityOverCurrentEvent(const CEvent &newEvent)
 }
 
 CEventHandler::CEventHandler(CPed *pPed)
+    : m_pPed(pPed)
 {
-    m_pPed = pPed;
     ResetResponse();
 }
 
@@ -334,7 +334,7 @@ void CEventHandler::HandleEvents()
         }
         else if (pAbortedTaskEventResponse == pTaskEventResponse)
         {
-            m_history.RecordAbortedTask(pAbortedTaskEventResponse);
+            m_history.RecordAbortedTask(pTaskEventResponse);
         }
         else
         {
@@ -4115,8 +4115,10 @@ void CEventHandler::ComputeCreatePartnerTaskResponse(CEvent *pEvent, CTask *pTas
     if (pPartnerEvent->m_pPartner == NULL)
     {
         m_pTaskEventResponse = NULL;
+        return;
     }
-    else if (pPartnerEvent->m_type == 0)
+
+    if (pPartnerEvent->m_type == 0)
     {
         m_pTaskEventResponse =
             new CTaskComplexPartnerDeal("CompPartnerTaskResp", pPartnerEvent->m_pPartner, pPartnerEvent->m_isLeader,

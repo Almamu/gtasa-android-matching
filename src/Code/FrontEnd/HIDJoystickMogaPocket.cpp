@@ -85,10 +85,19 @@ CRect CHIDJoystickMogaPocket::FindUVsFromMapping(const char *pszCharacters, HIDM
             switch (m_Mappings[i].nButtonID)
             {
             case 0:
+                nCellX = 0;
+                nCellY = 1;
+                break;
             case 1:
+                nCellX = 1;
+                nCellY = 1;
+                break;
             case 2:
+                nCellX = 2;
+                nCellY = 1;
+                break;
             case 3:
-                nCellX = m_Mappings[i].nButtonID;
+                nCellX = 3;
                 nCellY = 1;
                 break;
             case 4:

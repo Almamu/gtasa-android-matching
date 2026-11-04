@@ -353,16 +353,12 @@ void CBike::SetupSuspensionLines()
     if (pColData->m_pLineArray[0].m_vecEnd.z < colModel.GetBoundBox().m_vecMin.z)
         colModel.GetBoundBox().m_vecMin.z = pColData->m_pLineArray[0].m_vecEnd.z;
 
-    if (colModel.GetBoundSphere().m_fRadius <
-        (colModel.GetBoundBox().m_vecMin.Magnitude() > colModel.GetBoundBox().m_vecMax.Magnitude()
-             ? colModel.GetBoundBox().m_vecMin
-             : colModel.GetBoundBox().m_vecMax)
-            .Magnitude())
-        colModel.GetBoundSphere().m_fRadius =
-            (colModel.GetBoundBox().m_vecMin.Magnitude() > colModel.GetBoundBox().m_vecMax.Magnitude()
-                 ? colModel.GetBoundBox().m_vecMin
-                 : colModel.GetBoundBox().m_vecMax)
-                .Magnitude();
+    fLength = (colModel.GetBoundBox().m_vecMin.Magnitude() > colModel.GetBoundBox().m_vecMax.Magnitude()
+                   ? colModel.GetBoundBox().m_vecMin
+                   : colModel.GetBoundBox().m_vecMax)
+                  .Magnitude();
+    if (colModel.GetBoundSphere().m_fRadius < fLength)
+        colModel.GetBoundSphere().m_fRadius = fLength;
 
     if ((pHandling->mFlags & MF_FORCE_GRND_CLEARANCE) && bFirstTime)
     {
@@ -883,7 +879,7 @@ void CBike::ProcessControl()
     {
         bool bForceStatic = false;
         if (!m_nVehicleFlags.bVehicleColProcessed && m_vecMoveSpeed.x == 0.0f && m_vecMoveSpeed.y == 0.0f &&
-            m_vecMoveSpeed.z == 0.0f && m_aRatioHistory[3] != 1.0f)
+            m_vecMoveSpeed.z == 0.0f && !(m_aRatioHistory[3] == 1.0f))
             bForceStatic = true;
 
         float fMoveSpeedLimit, fTurnSpeedLimit, fDistanceLimit;
@@ -1013,7 +1009,7 @@ void CBike::ProcessControl()
 
                 if (GetGasPedal() > 0.5f && DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()) > 0.25f)
                 {
-                    ApplyMoveForce(CTimer::GetTimeStep() * (m_fMass * 0.2f * 0.008f) * GetMatrix().GetForward());
+                    ApplyMoveForce(0.2f * m_fMass * 0.008f * CTimer::GetTimeStep() * GetMatrix().GetForward());
                     m_nBikeFlags.bPlayerBoost = true;
                 }
             }
@@ -2251,10 +2247,10 @@ void CBike::PreRender()
 
     if (m_aBikeNodes[3])
     {
-        float fRotateAng = CMaths::ASin((m_aWheelSuspensionHeights[1] - m_aWheelOrigHeights[1]) / m_fSwingArmLength);
+        float fRotateAng = -CMaths::ASin((m_aWheelSuspensionHeights[1] - m_aWheelOrigHeights[1]) / m_fSwingArmLength);
         matrix.Attach(RwFrameGetMatrix(m_aBikeNodes[3]), false);
         posn = matrix.GetTranslate();
-        matrix.SetRotate(-fRotateAng, 0.0f, 0.0f);
+        matrix.SetRotate(fRotateAng, 0.0f, 0.0f);
         matrix.Translate(posn);
         matrix.UpdateRW();
     }
@@ -2486,8 +2482,8 @@ void CBike::ProcessControlInputs(uint8 CtrlNum)
         }
         else
         {
-            SetBrakePedal(0.0f);
             SetGasPedal(fSpeed);
+            SetBrakePedal(0.0f);
         }
     }
     else if (Forwardness >= 0.0f)
@@ -2528,7 +2524,10 @@ void CBike::ProcessControlInputs(uint8 CtrlNum)
             SetBrakePedal(0.0f);
         SetIsHandbrakeOn(false);
 
-        m_fSteerAngle += (CTimer::GetTimeInMilliseconds() & 2048) ? 0.08f : -0.03f;
+        if (CTimer::GetTimeInMilliseconds() & 2048)
+            m_fSteerAngle += 0.08f;
+        else
+            m_fSteerAngle += -0.03f;
     }
 
     if (CPad::GetPad(0)->DisablePlayerControls && CGameLogic::SkipState != 2)
@@ -2732,7 +2731,7 @@ void CBike::DoBurstAndSoftGroundRatios()
             aWheelOk[nWheelLine2] = false;
             break;
         case 1:
-            if (CGeneral::GetRandomNumberInRange(0, (uint32)(fForwardSpeed * 40.0f) + 98) < 100)
+            if (CGeneral::GetRandomNumberInRange(0, (uint8)(fForwardSpeed * 40.0f) + 98) < 100)
             {
                 float fWheelRatioAdd =
                     0.2f * (m_fLineLength[nWheelLine1] - m_fSuspensionLength[nWheelLine1]) / m_fLineLength[nWheelLine1];
@@ -2786,10 +2785,9 @@ void CBike::DoBurstAndSoftGroundRatios()
             else if (hFlagsLocal & HF_OFFROAD_ABILITIES)
                 fSinkRatio = 0.15f;
 
-            m_aWheelRatios[i] +=
-                (m_fLineLength[i] - m_fSuspensionLength[i]) *
-                (fSinkRatio * CMaths::Max(0.4f, 1.0f - 0.7f * fForwardSpeed / 0.3f - 0.7f * CWeather::WetRoads)) /
-                m_fLineLength[i];
+            m_aWheelRatios[i] += fSinkRatio *
+                                 CMaths::Max(0.4f, 1.0f - 0.7f * fForwardSpeed / 0.3f - 0.7f * CWeather::WetRoads) *
+                                 (m_fLineLength[i] - m_fSuspensionLength[i]) / m_fLineLength[i];
             m_aWheelRatios[i] = CMaths::Min(m_aWheelRatios[i], 1.0f);
         }
     }
@@ -2936,14 +2934,14 @@ void CBike::PlaceOnRoadProperly()
     }
 
     Elevation = CMaths::ATan((FrontPoint.z - RearPoint.z) / (CarLengthFront + CarLengthRear));
+    CosElevation = CMaths::Cos(Elevation);
+    SinElevation = CMaths::Sin(Elevation);
 
     GetMatrix().xx = (FrontPoint.y - RearPoint.y) / (CarLengthFront + CarLengthRear);
     GetMatrix().yx = -(FrontPoint.x - RearPoint.x) / (CarLengthFront + CarLengthRear);
     GetMatrix().zx = 0.0f;
-    CosElevation = CMaths::Cos(Elevation);
     GetMatrix().xy = -CosElevation * GetMatrix().yx;
     GetMatrix().yy = CosElevation * GetMatrix().xx;
-    SinElevation = CMaths::Sin(Elevation);
     GetMatrix().zy = SinElevation;
 
     Up = CrossProduct(GetMatrix().GetRight(), GetMatrix().GetForward());
@@ -3109,7 +3107,7 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
             }
         }
         else if (pVehicle->GetGasPedal() < 0.0f &&
-                 pVehicle->pHandling->Transmission.m_fMaxReverseVelocity * 1.5 < fForwardSpeed)
+                 fForwardSpeed > pVehicle->pHandling->Transmission.m_fMaxReverseVelocity * 1.5)
         {
             if (pAnimWalkBack == NULL ||
                 (pAnimWalkBack->GetBlendAmount() < 1.0f && pAnimWalkBack->GetBlendDelta() <= 0.0f))
@@ -3118,7 +3116,7 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
         }
         else
         {
-            if (bIsPlayer && pVehicle->pHandling->Transmission.m_fMaxReverseVelocity * 1.5 > fForwardSpeed)
+            if (bIsPlayer && fForwardSpeed < pVehicle->pHandling->Transmission.m_fMaxReverseVelocity * 1.5)
                 fReqLeanFwd = -1.0f;
 
             if (pAnimStop && pAnimStop->GetBlendDelta() >= 0.0f)
@@ -3231,7 +3229,7 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle, CRideAnimData *pRi
     else
         pRideData->m_fAnimLeanFwd = 0.0f;
 
-    float fLeanLeftBlend, fLeanFwdBlend;
+    float fLeanFwdBlend, fLeanLeftBlend;
     if (CMaths::Abs(pRideData->m_fAnimLeanLeft) > 0.56f || !bIsPlayer)
     {
         fLeanLeftBlend = 1.0f;

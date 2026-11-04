@@ -177,11 +177,11 @@ Bool8 CAERadioTrackManager::Initialise(int HardwareClientHandle)
     m_nLastVehicleExitTimeMs = 0;
     m_nLastVehicleExitGameClockDays = -1;
     m_nLastVehicleExitGameClockHours = -1;
-    m_nRetuneTimeMs = 0;
     m_nLastVehicleStationID = -1;
-    m_nRetuneStationID = -1;
-    m_nLastPlayStartTimeMs = 0;
     m_bReadyToRetune = false;
+    m_nLastPlayStartTimeMs = 0;
+    m_nRetuneTimeMs = 0;
+    m_nRetuneStationID = -1;
     m_bPlayRadioDuringPause = false;
     m_nScriptRetuneStationID = -1;
     m_bUseRadioAutoRetune = true;
@@ -423,12 +423,12 @@ void CAEScriptAudioEntity::Initialise()
 {
     for (int i = 0; i < 4; i++)
     {
+        m_MissionSlotSettings[i].AudioEvent = -1;
         m_MissionSlotSettings[i].BankID = -1;
         m_MissionSlotSettings[i].SoundID = -1;
         m_MissionSlotSettings[i].vAudioPosition = CVector(-1000.0f, -1000.0f, -1000.0f);
         m_MissionSlotSettings[i].pAttachedPhysical = NULL;
         m_MissionSlotSettings[i].pSound = NULL;
-        m_MissionSlotSettings[i].AudioEvent = -1;
     }
 }
 
