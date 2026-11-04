@@ -11,10 +11,17 @@ class CVector;
 
 class CEventGroup
 {
+public:
+    // The DWARF's anonymous enum in CEventGroup (EventGroup.h:23)
+    enum
+    {
+        MAX_NUM_EVENTS = 16,
+    };
+
 protected:
     CPed *m_pPed;
     int m_iNoOfEvents;
-    CEvent *m_events[16];
+    CEvent *m_events[MAX_NUM_EVENTS];
 public:
     CEventGroup(CPed *);
     virtual ~CEventGroup();  // vtable 0

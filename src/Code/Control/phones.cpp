@@ -146,7 +146,8 @@ int32 CPhoneInfo::FindNearestFreePhone(CVector *vecPos)
     {
         if (gPhoneInfo.ms_aPhone[i].nState == VACANT)
         {
-            vecOffset = ms_aPhone[i].vecPosition - *vecPos;
+            vecOffset.x = ms_aPhone[i].vecPosition.x - vecPos->x;
+            vecOffset.y = ms_aPhone[i].vecPosition.y - vecPos->y;
             vecOffset.z = 0.0f;
             fDistance = vecOffset.Magnitude();
             if (fDistance < fNearest)

@@ -320,6 +320,8 @@ What else it took:
   of `.text`: veneer names, a section number off. An `adrp`/`add` pair at another address, in several units with the
   same `add`: a string's tail merge host is in a piece as plain `.rodata`. `.dynsym .text .rodata .eh_frame_hdr
   .eh_frame`: `.rodata`'s size changed, a mergeable entry in the wrong piece or not mergeable there.
+  `.rodata`'s mapping symbols say which: another object's inside a section is a mergeable entry
+  (`docs/symptoms/arm64-mapping-symbol-marks-a-merged-entry.md`).
 
 ## Next
 

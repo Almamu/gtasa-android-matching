@@ -26,3 +26,49 @@ typedef struct
     UInt8 nBlipDisplayFlag : 2;
     UInt8 BlipType : 4;
 } sRadarTraceSerialize;
+
+// CPickup as saved (arm64 DWARF, Arch64Serialize.h:1080): the object pointer stored as a plain 32-bit value
+class CPickupSerialize
+{
+public:
+    float CurrentValue;
+    fakePtr pObject;
+    Int32 MonetaryValue;
+    UInt32 RegenerationTime;
+    Int16 CoorsX, CoorsY, CoorsZ;
+    UInt16 MoneyPerDay;
+    UInt16 MI;
+    UInt16 ReferenceIndex;
+    UInt8 Type;
+    UInt8 State : 1;
+    UInt8 bNoAmmo : 1;
+    UInt8 bHelpMessageDisplayed : 1;
+    UInt8 bIsPickupNearby : 1;
+    UInt8 TextIndex : 3;
+};
+
+// CRunningScript as saved (arm64 DWARF, Arch64Serialize.h:1356): the pointers stored as plain 32-bit values
+class CRunningScriptSerialize
+{
+public:
+    fakePtr pNext, pPrevious;
+    Char ScriptName[8];
+    fakePtr BaseAddressOfThisScript;
+    fakePtr PCPointer;
+    fakePtr PCStack[8];
+    UInt16 StackDepth;
+    Int32 Locals[42];
+    Bool8 bActive;
+    Bool8 CmpFlag;
+    Bool8 IsThisAMissionScript;
+    Bool8 bIsThisAStreamedScript;
+    Bool8 bIsThisAMiniGameScript;
+    Int8 ScriptBrainType;
+    UInt32 ActivateTime;
+    UInt16 AndOrState;
+    Bool8 NotForLatestExpression;
+    Bool8 DeatharrestCheckEnabled;
+    Bool8 DoneDeatharrest;
+    Int32 EndOfScriptedCutscenePC;
+    Bool8 ThisMustBeTheOnlyMissionRunning;
+};

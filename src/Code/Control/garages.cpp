@@ -2943,16 +2943,17 @@ void CObject::ProcessGarageDoorBehaviour()
 
 bool CGarages::IsModelIndexADoor(Int32 MI)
 {
-    if (MI < 0)
-        return false;
-
+    if (MI >= 0)
     {
         CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(MI);
-        if (!pModelInfo)
-            return false;
 
-        if (pModelInfo->AsAtomicModelInfoPtr() && pModelInfo->AsAtomicModelInfoPtr()->GetIsGarageDoor())
-            return true;
+        if (pModelInfo)
+        {
+            if (pModelInfo->AsAtomicModelInfoPtr() && pModelInfo->AsAtomicModelInfoPtr()->GetIsGarageDoor())
+            {
+                return true;
+            }
+        }
     }
     return false;
 }

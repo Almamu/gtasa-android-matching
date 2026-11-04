@@ -7,7 +7,7 @@ CEventGroup::CEventGroup(CPed *pPed)
 {
     m_pPed = pPed;
     m_iNoOfEvents = 0;
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < MAX_NUM_EVENTS; i++)
         m_events[i] = NULL;
 }
 
@@ -98,7 +98,7 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence)
             m_pPed->GetPedIntelligence()->RecordEventForScript(rEvent.GetEventType(), rEvent.GetEventPriority());
         }
     }
-    if (bAdd && m_iNoOfEvents < 16)
+    if (bAdd && m_iNoOfEvents < MAX_NUM_EVENTS)
     {
         CEvent *pClone = rEvent.Clone();
         pClone->ForcePersistence(bForcePersistence);
@@ -168,7 +168,7 @@ void CEventGroup::TickEvents()
 
 void CEventGroup::Reorganise()
 {
-    CEvent *events[16];
+    CEvent *events[MAX_NUM_EVENTS];
     int i;
     int iNoOfEvents = 0;
     for (i = 0; i < m_iNoOfEvents; i++)
