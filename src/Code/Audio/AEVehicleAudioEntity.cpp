@@ -1859,11 +1859,12 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp)
     float fVol;
     Bool8 bBackwards;
 
-    // FAKEMATCH (#731): the original loads m_DummyEngineBank before m_DummySlot for this call; only reading the slot
-    // first (a local the DWARF doesn't have) gives that order. arm64 agrees (the natural form loads
-    // the slot first there too): the original's IR loads the slot first
-    Int16 DummySlot = m_DummySlot;
-    if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, DummySlot))
+    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree). A dead
+    // read of the slot before the call gives that without the local the DWARF doesn't have: EarlyCSE reuses its load
+    // for the call's argument before the compare is deleted, and the load takes the call's row. What the original's
+    // read was (an assertion that evaluates its condition?) is unknown
+    (void)(m_DummySlot != -1);
+    if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
         return;
 
     GetAccelAndBrake(vp);
@@ -5670,11 +5671,12 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp)
     static float s_VolumeSprintIncrease = 0.0f;
     float FreqShift, LeanAngle;
 
-    // FAKEMATCH (#731): the original loads m_DummyEngineBank before m_DummySlot for this call; only reading the slot
-    // first (a local the DWARF doesn't have) gives that order. arm64 agrees (the natural form loads
-    // the slot first there too): the original's IR loads the slot first
-    Int16 DummySlot = m_DummySlot;
-    if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, DummySlot))
+    // FAKEMATCH (#731): the original's IR reads m_DummySlot before m_DummyEngineBank (armv7 and arm64 agree). A dead
+    // read of the slot before the call gives that without the local the DWARF doesn't have: EarlyCSE reuses its load
+    // for the call's argument before the compare is deleted, and the load takes the call's row. What the original's
+    // read was (an assertion that evaluates its condition?) is unknown
+    (void)(m_DummySlot != -1);
+    if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
         return;
 
     if (((CBmx *)vp.pVehicle)->m_fControlPedaling > 5.0f)
