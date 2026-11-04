@@ -36,7 +36,7 @@ public:
     static bool GetIsTimeInRange(uint8 nStartHour, uint8 nEndHour);
     static float GetMinutesSinceMidnight()
     {
-        return ms_nGameClockHours * 60 + ms_nGameClockMinutes + ms_nGameClockSeconds / 60.0f;
+        return ms_nGameClockMinutes + ms_nGameClockHours * 60 + ms_nGameClockSeconds / 60.0f;
     }
     static void StoreClock();
     static void RestoreClock();
