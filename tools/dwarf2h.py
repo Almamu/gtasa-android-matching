@@ -1792,6 +1792,12 @@ def main():
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count())
     args = ap.parse_args()
 
+    # the checks compile for the binary's architecture (tools/cc.sh's GTASA_ARCH): arm64 for an ELF64
+    # (lib/arm64-v8a), armv7 otherwise, unless GTASA_ARCH is set
+    with open(args.binary, "rb") as f:
+        elf64 = f.read(5)[4:5] == b"\x02"
+    os.environ.setdefault("GTASA_ARCH", "arm64" if elf64 else "armv7")
+
     model = build_model(args.binary)
     em = Emitter(model)
     if args.check_src:
