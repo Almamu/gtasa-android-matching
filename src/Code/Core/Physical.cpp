@@ -82,6 +82,13 @@ CPhysical::CPhysical()
         m_aCollisionRecordPtrs[loop] = NULL;
     }
 
+    // FAKEMATCH: arm64 needs a bitfield write (or any store of another value) between the collision record loop and
+    // m_fDamageImpulseMagnitude (lines 126-129 of the original, which the line table leaves empty): its load ends
+    // MemCpyOpt's run of zero stores there, so the damage fields' memset starts after the vectors' memset call and
+    // their address isn't kept across it. Which statement the original has there is unknown; this flag is moved here
+    // from the group below (the flag word's final store covers it on both builds). Cleanup: #2009
+    m_nPhysicalFlags.bUsesCollisionRecords = false;
+
     m_fDamageImpulseMagnitude = 0.0f;
     m_pDamageEntity = NULL;
     m_vecDamageNormal = CVector(0.0f, 0.0f, 0.0f);
@@ -121,7 +128,6 @@ CPhysical::CPhysical()
     m_nPhysicalFlags.bNeverGoStatic = false;
     m_nPhysicalFlags.bUsingSpecialColModel = false;
     m_nPhysicalFlags.bForceFullWaterCheck = false;
-    m_nPhysicalFlags.bUsesCollisionRecords = false;
     m_nPhysicalFlags.bRenderScorched = false;
     m_nPhysicalFlags.bDoorHitEndStop = false;
     m_nPhysicalFlags.bCarriedByRope = false;
@@ -148,10 +154,10 @@ CRect CPhysical::GetBoundRect() const
     float fRadius = GetBoundRadius();
 
     CRect rect;
-    rect.right = vecCentre.x + fRadius;
     rect.left = vecCentre.x - fRadius;
-    rect.top = vecCentre.y + fRadius;
     rect.bottom = vecCentre.y - fRadius;
+    rect.right = vecCentre.x + fRadius;
+    rect.top = vecCentre.y + fRadius;
     return rect;
 }
 
@@ -399,9 +405,7 @@ void CPhysical::ApplyForce(CVector vecForce, CVector vecOffset, bool bValidTorqu
         if (m_nPhysicalFlags.bHangingPhysics)
         {
             fTurnMass += m_fMass * 0.5f * m_vecCOM.z * m_vecCOM.z;
-            vecCOM.x = 0.0f;
-            vecCOM.y = 0.0f;
-            vecCOM.z = 0.0f;
+            vecCOM.x = vecCOM.y = vecCOM.z = 0.0f;
         }
         else
             vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
@@ -432,9 +436,7 @@ void CPhysical::ApplyMoveSpeed()
 {
     if (m_nPhysicalFlags.bDoorPhysics || m_nPhysicalFlags.bCoorsFrozenByScript)
     {
-        m_vecMoveSpeed.x = 0.0f;
-        m_vecMoveSpeed.y = 0.0f;
-        m_vecMoveSpeed.z = 0.0f;
+        m_vecMoveSpeed.x = m_vecMoveSpeed.y = m_vecMoveSpeed.z = 0.0f;
     }
     else
     {
@@ -448,9 +450,7 @@ void CPhysical::ApplyTurnSpeed()
 {
     if (m_nPhysicalFlags.bCoorsFrozenByScript)
     {
-        m_vecTurnSpeed.x = 0.0f;
-        m_vecTurnSpeed.y = 0.0f;
-        m_vecTurnSpeed.z = 0.0f;
+        m_vecTurnSpeed.x = m_vecTurnSpeed.y = m_vecTurnSpeed.z = 0.0f;
     }
     else
     {
@@ -797,9 +797,7 @@ void CPhysical::ApplyFrictionForce(CVector vecForce, CVector vecOffset)
         if (m_nPhysicalFlags.bHangingPhysics)
         {
             fTurnMass += m_fMass * 0.5f * m_vecCOM.z * m_vecCOM.z;
-            vecCOM.x = 0.0f;
-            vecCOM.y = 0.0f;
-            vecCOM.z = 0.0f;
+            vecCOM.x = vecCOM.y = vecCOM.z = 0.0f;
         }
         else
             vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
@@ -2205,7 +2203,7 @@ bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint, float 
     else
     {
         fImpulseMagnitude =
-            SOFTCOL_DEPTH_MULT * MIN(SOFTCOL_DEPTH_MIN, colPoint.GetDepth()) * fMass * 0.008f * CTimer::GetTimeStep();
+            MIN(SOFTCOL_DEPTH_MIN, colPoint.GetDepth()) * SOFTCOL_DEPTH_MULT * fMass * 0.008f * CTimer::GetTimeStep();
         if (fSpeedAlongNormal < 0.0f)
             fImpulseMagnitude -= SPEED_MULT * fSpeedAlongNormal * fMass;
         else
@@ -4092,11 +4090,11 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector vecPos, CVector 
         m_vecAttachTiltOffset = GetPosition();
     else
         m_vecAttachTiltOffset = vecTilt;
-    m_pNOCollisionVehicle = m_pAttachToEntity;
     m_AttachQuat.imag.x = 0.0f;
     m_AttachQuat.imag.y = 0.0f;
     m_AttachQuat.imag.z = 0.0f;
     m_AttachQuat.real = 0.0f;
+    m_pNOCollisionVehicle = m_pAttachToEntity;
 
     if (m_nPhysicalFlags.bInfiniteMass)
         m_nPhysicalFlags.bInfiniteMassFixed = false;
@@ -4456,13 +4454,13 @@ float CPhysical::GetLightingFromCol(bool bLightForRender) const
 
     if (!bLightForRender)
     {
-        fLight *=
-            (1.0f - TEST_ADD_AMBIENT_LIGHT_FRAC) +
-            TEST_ADD_AMBIENT_LIGHT_FRAC *
-                ((CTimeCycle::GetPostFx1Red() + CTimeCycle::GetPostFx1Green() + CTimeCycle::GetPostFx1Blue()) / 765.0f);
-        fLight +=
-            TEST_ADD_AMBIENT_LIGHT_FRAC *
-            ((CTimeCycle::GetPostFx2Red() + CTimeCycle::GetPostFx2Green() + CTimeCycle::GetPostFx2Blue()) / 765.0f);
+        fAmbientLight =
+            (CTimeCycle::GetPostFx1Red() + CTimeCycle::GetPostFx1Green() + CTimeCycle::GetPostFx1Blue()) / 765.0f;
+        fLight *= (1.0f - TEST_ADD_AMBIENT_LIGHT_FRAC) + TEST_ADD_AMBIENT_LIGHT_FRAC * fAmbientLight;
+
+        fAmbientLight =
+            (CTimeCycle::GetPostFx2Red() + CTimeCycle::GetPostFx2Green() + CTimeCycle::GetPostFx2Blue()) / 765.0f;
+        fLight += TEST_ADD_AMBIENT_LIGHT_FRAC * fAmbientLight;
     }
 
     return fLight;

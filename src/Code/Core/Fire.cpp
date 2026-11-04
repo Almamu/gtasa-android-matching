@@ -592,21 +592,22 @@ void CFire::ProcessFire()
         Int32 RandomFire = CGeneral::GetRandomNumberInRange(0, 60);
 
         if (&gFireManager.m_Fires[RandomFire] != this && gFireManager.m_Fires[RandomFire].m_bActive &&
-            !gFireManager.m_Fires[RandomFire].m_bCreatedByScript &&
-            gFireManager.m_Fires[RandomFire].m_Strength <= 1.0f &&
-            (m_vLocation - gFireManager.m_Fires[RandomFire].m_vLocation).Magnitude() < 3.5f)
+            !gFireManager.m_Fires[RandomFire].m_bCreatedByScript && gFireManager.m_Fires[RandomFire].m_Strength <= 1.0f)
         {
-            m_vLocation = 0.7f * m_vLocation + 0.3f * gFireManager.m_Fires[RandomFire].m_vLocation;
-            m_Strength += 1.0f;
-            m_nTimeToBurn = m_nTimeToBurn > CTimer::GetTimeInMilliseconds() + 7000
-                                ? m_nTimeToBurn
-                                : CTimer::GetTimeInMilliseconds() + 7000;
-            CreateFxSysForStrength(&m_vLocation, NULL);
-            m_nNumGenerationsAllowed =
-                m_nNumGenerationsAllowed < gFireManager.m_Fires[RandomFire].m_nNumGenerationsAllowed
-                    ? m_nNumGenerationsAllowed
-                    : gFireManager.m_Fires[RandomFire].m_nNumGenerationsAllowed;
-            gFireManager.m_Fires[RandomFire].Extinguish();
+            if ((m_vLocation - gFireManager.m_Fires[RandomFire].m_vLocation).Magnitude() < 3.5f)
+            {
+                m_vLocation = 0.7f * m_vLocation + 0.3f * gFireManager.m_Fires[RandomFire].m_vLocation;
+                m_Strength += 1.0f;
+                m_nTimeToBurn = m_nTimeToBurn > CTimer::GetTimeInMilliseconds() + 7000
+                                    ? m_nTimeToBurn
+                                    : CTimer::GetTimeInMilliseconds() + 7000;
+                CreateFxSysForStrength(&m_vLocation, NULL);
+                m_nNumGenerationsAllowed =
+                    m_nNumGenerationsAllowed < gFireManager.m_Fires[RandomFire].m_nNumGenerationsAllowed
+                        ? m_nNumGenerationsAllowed
+                        : gFireManager.m_Fires[RandomFire].m_nNumGenerationsAllowed;
+                gFireManager.m_Fires[RandomFire].Extinguish();
+            }
         }
     }
 

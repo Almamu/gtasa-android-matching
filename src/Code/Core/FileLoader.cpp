@@ -30,9 +30,10 @@ const char *GetFrameNodeName(RwFrame *pFrame);
 void BitfieldError(char *str, char *file, int line);
 
 // unconfirmed: the macro's name and shape are guesses; the error strings are "Bitfield Error:(%s %d) " and the
-// expression, given the file and line
+// expression, given the file and line. The field is read before the value (arm64's LoadCollisionModelVer3 extracts
+// the field's bit first)
 #define SET_BITFIELD(bf, val) \
-    if ((val) != bf) \
+    if (bf != (val)) \
         BitfieldError((char *)"Bitfield Error:(%s %d) " #val, (char *)__FILE__, __LINE__); \
     bf = (val);
 
