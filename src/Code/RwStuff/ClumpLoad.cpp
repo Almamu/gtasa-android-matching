@@ -203,9 +203,9 @@ static RpAtomic *ClumpAtomicGtaStreamRead(RwStream *pStream, rwFrameList *fl, rp
 
             RpGeometryDestroy(geom);
         }
-    }
 
-    return pAtomic;
+        return pAtomic;
+    }
 }
 
 static rpGeometryList *GeometryListDeinitialize(rpGeometryList *geomList)
