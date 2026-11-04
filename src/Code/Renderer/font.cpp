@@ -470,20 +470,23 @@ inline float CFont::GetCharacterSizeFromScript(GxtChar Character)
     return (edge + (float)Size[new_font].NonProportionalWidth) * scale;
 }
 
+// The Japanese branch of GetCharacterSize is a macro: the original's line table gives the whole branch one row
+// (696:60), call included, which only a macro expansion does (LLVM 5 merges differing locations to line 0). Its name
+// and text are ours. Its order is the original's on armv7 and arm64: the call, then the scale, then the edge, so that
+// Reassociate ranks the scale below the sum and the multiply is scale * sum like the other two branches' (one shared
+// vmul). Single expressions (`(call + edge) * scale`, `scale * (call + edge)`, the edge first, `+=`/`*=`) differ on
+// both builds (#669).
+#define JAPANESE_CHAR_WIDTH(Character) \
+    Width = GetJapaneseWidth((Character) + 32, UsingJapaneseLanguage); \
+    Width = (fromRenderState ? RenderState.ScaleX : Details.ScaleX) * \
+            (Width + (fromRenderState ? RenderState.EdgeAmount : Details.EdgeAmount))
+
 float CFont::GetCharacterSize(GxtChar Character, bool fromRenderState)
 {
     float Width;
     if (Details.Style == 2 && (UsingRussianLanguage || UsingJapaneseLanguage || UsingKoreanLanguage))
     {
-        // FAKEMATCH: two statements; the original's line table has one line and one column for the whole branch (a
-        // macro, most likely). The scale has to be loaded after the call and before the edge, so that Reassociate
-        // ranks it below the sum and the multiply is scale * sum like the other two branches' (one shared vmul). No
-        // single expression gives that order (clang evaluates `*`'s and `+`'s left side first): `(call + edge) *
-        // scale`, `scale * (call + edge)`, the edge first, and `fromRenderState ?` around the whole formula or as an
-        // if/else all differ (300 to 364 bytes). So the macro, if it is one, sequences the call first too; #669
-        Width = GetJapaneseWidth(Character + 32, UsingJapaneseLanguage);
-        Width = (fromRenderState ? RenderState.ScaleX : Details.ScaleX) *
-                (Width + (fromRenderState ? RenderState.EdgeAmount : Details.EdgeAmount));
+        JAPANESE_CHAR_WIDTH(Character);
     }
     else
     {
