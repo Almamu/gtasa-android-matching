@@ -43,6 +43,8 @@ RwUInt32 GetMipSize(const RwRaster *raster, RwInt32 format, RwUInt8 dxtFormat, R
 {
     if (dxtFormat)
     {
+        // arm64 tests dxtFormat == 1 before the product: the product in each arm (line 70's columns 7 and 17 suggest a
+        // macro; unconfirmed)
         return (dxtFormat == 1) ? (((width > 4) ? width : 4) * ((height > 4) ? height : 4)) >> 1
                                 : (((width > 4) ? width : 4) * ((height > 4) ? height : 4));
     }
