@@ -502,25 +502,21 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     nextIsLast = FALSE;
     otherIsLast = FALSE;
 
-    // FAKEMATCH: the nextIsLast test in the loop condition is unconfirmed (every path that reaches it has
-    // nextIsLast FALSE). With the turn path's `nextIsLast = otherIsLast` it gives the not-last path's copy block a
-    // second predecessor, so the register coalescer joins its copy of nextEdge into the latch phi first, as in the
-    // original (`mov r1, r0` at the latch); with a plain `while (nextEdge)` 4 to 6 bytes differ, and so does
-    // `nextIsLast = FALSE` in its place. The original's `if (nextIsLast)` and `if (turnResult)` tests have line-0 rows
-    // (no location on the branch), which this shape doesn't reproduce either (#1068). `if (!otherIsLast)
-    // turnResult = TRUE;` is evidenced: SimplifyCFG speculates it, which puts turnResult's const-1 range at the
-    // otherIsLast compare (+0x206) as in the original. arm64 (#1068): this shape is 812 bytes against 804 there; the
-    // arm64 original appends v3 in one block shared by all four paths and loops on `cbnz nextEdge`, with nextEdge
-    // NULL (`mov x12, xzr`, no row of its own) on the turn-odd and no-turn paths. `nextEdge = NULL;` in place of
-    // those two returns, `return addedTris;` in place of the !bestTri break and `while (nextEdge)` give that (804
-    // bytes, only addedTris/currentAttempt swapped in w19/w20 and one mov's order), but 592 bytes on armv7.
-    // Those two arm64 differences are the loop header's phi order (the original's is stripLen, nextEdge, otherEdge,
-    // addedTris): mem2reg processes nextEdge's alloca before otherEdge's only if two more locals declared after
-    // otherEdge take its quick path (a single store dominating every load), as nextIsLast and otherIsLast would if
-    // they were only ever set to FALSE (their DWARF is const 0). With that the arm64 shape matches arm64 exactly, and
-    // armv7 is 590 bytes: nextEdge's header phi and the entry match, only the not-last path's copy block is left
-    // (`mov r1, r0` there instead of at the latch; phi orders, branch weights and block order don't move it) (#1068).
-    while (!nextIsLast && nextEdge)
+    // FAKEMATCH (#1068): the two "is last" tests are written as `?:` conditions of their `if`s. This matches armv7 and
+    // arm64, and dwcmp (--loclists --scopes --inlined --types --frame) is clean: nextIsLast and otherIsLast are const 0,
+    // only these FALSE stores, which also gives mem2reg's quick path the header phi order arm64 needs. The line table
+    // disagrees: rows 942:36/942:40 and 947:36/947:40 fit `nextIsLast = !nextEdge || !EDGEFREE2(nextEdge);` at depth 3
+    // in an `if (currentAttempt <= 3)`/`else` (940:13), and the original's tests have line-0 rows where this form
+    // gives them the `?:`'s. Trace: written as assignments, the arms' compares reach one merge block and the first
+    // module-level SimplifyCFG sinks them into it (SinkThenElseCodeToEnd, once FoldCondBranchOnPHI has threaded the
+    // `!nextEdge` edges away), so the not-last block has one predecessor. RegisterCoalescer::joinAllIntervals then
+    // visits the latch first (compareMBBPriority: same loop depth, pred+succ 3 against 2), joins the latch's nextEdge
+    // into the header phi, and the not-last block keeps a `mov r1, r0` (590 bytes). With one test per arm (this form,
+    // or the sunk test split back in the IR) the not-last block has two predecessors, ties the latch at 3 and wins on
+    // block number: its copy joins first and the latch keeps the original's `mov r1, r0`. The assignment form needs
+    // something that stops the sinking: each arm's value used twice, or a merge block FoldCondBranchOnPHI can't thread
+    // (BlockIsSimpleEnoughToThreadThrough: a value used outside it), as the old `while (!nextIsLast && nextEdge)` did.
+    while (nextEdge)
     {
         TriBinEntry *bestTri;
         RwUInt16 v1;
@@ -564,7 +560,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
 
         if (!bestTri)
         {
-            break;
+            return addedTris;
         }
 
         addedTris++;
@@ -588,16 +584,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
         prevEdge = nextEdge;
         nextEdge = TriStripGetTriEdge(bestTri, strip->strip[strip->stripLen - 1], v3);
 
-        if (currentAttempt <= 3)
-        {
-            nextIsLast = !nextEdge || !EDGEFREE2(nextEdge);
-        }
-        else
-        {
-            nextIsLast = !nextEdge || !EDGEFREE(nextEdge);
-        }
-
-        if (nextIsLast)
+        if ((currentAttempt <= 3) ? (!nextEdge || !EDGEFREE2(nextEdge)) : (!nextEdge || !EDGEFREE(nextEdge)))
         {
             turnResult = FALSE;
 
@@ -614,16 +601,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
                 otherEdge = bestTri->edge[2];
             }
 
-            if (currentAttempt <= 3)
-            {
-                otherIsLast = !otherEdge || !EDGEFREE2(otherEdge);
-            }
-            else
-            {
-                otherIsLast = !otherEdge || !EDGEFREE(otherEdge);
-            }
-
-            if (!otherIsLast)
+            if (!((currentAttempt <= 3) ? (!otherEdge || !EDGEFREE2(otherEdge)) : (!otherEdge || !EDGEFREE(otherEdge))))
             {
                 turnResult = TRUE;
             }
@@ -634,7 +612,7 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
                 {
                     strip->strip[strip->stripLen] = v3;
                     strip->stripLen++;
-                    return addedTris;
+                    nextEdge = NULL;
                 }
                 else
                 {
@@ -644,14 +622,13 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
                     strip->strip[strip->stripLen] = v3;
                     strip->stripLen++;
                     nextEdge = otherEdge;
-                    nextIsLast = otherIsLast;
                 }
             }
             else
             {
                 strip->strip[strip->stripLen] = v3;
                 strip->stripLen++;
-                return addedTris;
+                nextEdge = NULL;
             }
         }
         else
