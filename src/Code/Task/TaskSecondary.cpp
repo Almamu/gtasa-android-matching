@@ -1052,13 +1052,17 @@ CTask *CTaskComplexGoPickUpEntity::ControlSubTask(CPed *pPed)
 const uint16 CTaskSimpleDuck::ms_nLengthOfDuck = 20000;
 
 CTaskSimpleDuck::CTaskSimpleDuck(uint8 nDuckControlType, uint16 nLengthOfDuck, int16 nShotWhizzingCounter)
-    : CTaskSimple(),
-      m_bIsFinished(false),
-      m_bIsAborting(false),
-      m_bNeedToSetDuckFlag(true),
-      m_bIsInControl(true),
-      m_vecMoveCommand(0.0f, 0.0f)
+    : CTaskSimple()
 {
+    // body assignments, not mem-initializers: the arm64 line table gives each the column of its '=' (lines 1646-1661)
+    // and an inlined CVector2D::operator= (line 1651); inlined into Clone, arm64 merges the bools with
+    // m_vecMoveCommand.x into one 8-byte store as the original does
+    m_bIsFinished = false;
+    m_bIsAborting = false;
+    m_bNeedToSetDuckFlag = true;
+    m_bIsInControl = true;
+    m_vecMoveCommand = CVector2D(0.0f, 0.0f);
+
     m_nCountDownFrames = 0xff;
     m_nDuckControlType = nDuckControlType;
     m_nStartTime = CTimer::GetTimeInMilliseconds();
