@@ -1,5 +1,6 @@
-// Every function matches. CGroupEventHandler::ComputeResponseLeaderExitedCar has a FAKEMATCH (#1422; see the `default:` of
-// its AnimGroup switch). ComputeResponseLeaderEnteredCar's `pLastFollower = membership.GetLeader()` re-reads the
+// Every function matches. CGroupEventHandler::ComputeResponseLeaderExitedCar has a FAKEMATCH (#1422: the two inline
+// helpers its anim group test calls are invented; see above the function). ComputeResponseLeaderEnteredCar's
+// `pLastFollower = membership.GetLeader()` re-reads the
 // leader (GVN removes the load only after LoopSimplify; the non-empty block before the while loop places the split
 // outer header so the latch compares `cmp #6; blt`).
 // Also left:
@@ -57,7 +58,10 @@ CPedGroupMembership::CPedGroupMembership()
     // FAKEMATCH: a reference to CPedGroups::ms_groups that leaves no code, only so that clang creates the global
     // before the allocators (defined further down, where the DWARF puts them): the original's .bss has ms_groups
     // first, so some function before the allocators referenced it in code the optimiser removed. Which one, and
-    // how, is unknown (nothing in the DWARF or the line table shows it). Cleanup: #1268.
+    // how, is unknown (nothing in the DWARF or the line table shows it). Cleanup: #1268. The .bss order is the
+    // module's global list order: clang's GetOrCreateLLVMGlobal appends a global at its first reference or definition
+    // (and appends it again at its definition if the initializer's type differs from the declaration's), and the
+    // AsmPrinter emits the globals in that order. Deferred bodies (inline, static, template) are emitted at the end.
     (void)CPedGroups::ms_groups;
     for (int i = 0; i < 8; i++)
     {
@@ -1417,6 +1421,27 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
     return NULL;
 }
 
+// FAKEMATCH (#1422): these two helpers are invented; the original compared AnimGroup with something that was a
+// constant only after inlining, of a narrow type. The line table puts the range test (`subs; cmp; bhi`) at 1932:71,
+// the `||` (a switch would put it at its keyword), so the first compare's right side is 29 characters long, not a
+// literal; and only a non-constant right side keeps the compares 32-bit: InstCombine's first run (the module
+// pipeline's, before inlining) narrows `icmp eq (zext i8 X), 15` to i8 (foldICmpWithCastAndCast,
+// InstCombineCompares.cpp) and the SimplifyCFG right after it merges the chain on i8 (a `uxtb`), while
+// `icmp eq (zext i8 X), (sext i8 call)` is neither narrowed nor swapped (both casts, equal complexity), becomes
+// `icmp eq i32 X, 15` after the inliner and EarlyCSE, and the post-inline SimplifyCFG merges it on i32. An int-returning
+// helper doesn't do it (InstCombine moves the call to the left, and SimplifyCFG only gathers a constant on the right).
+// An inline call that leaves no code leaves no DWARF either, so the helpers' names and types (any signed char or short,
+// or unsigned short) aren't recoverable. They aren't `static`: IPSCCP (before that InstCombine) replaces an internal
+// function's calls with its constant return value, and the compares are narrowed again.
+inline Int8 FirstWaitingAnimGroup()
+{
+    return 15;
+}
+inline Int8 SecondWaitingAnimGroup()
+{
+    return 16;
+}
+
 CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent &rEvent, CPedGroup *pPedGroup,
                                                                    CPed *pOriginatorPed)
 {
@@ -1457,12 +1482,8 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
 
             if (pVeh)
             {
-                // one evaluation of AnimGroup: the first SimplifyCFG makes the range test on i32 (an `&&` of two
-                // compares is narrowed to i8 by InstCombine first, leaving a uxtb); the loads' columns are a switch's
-                switch (pVeh->pHandling->AnimGroup)
-                {
-                case 15:
-                case 16:
+                if (pVeh->pHandling->AnimGroup == FirstWaitingAnimGroup() ||
+                    pVeh->pHandling->AnimGroup == SecondWaitingAnimGroup())
                 {
                     if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
@@ -1480,37 +1501,28 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(const CEvent 
                         pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                     }
                 }
-                break;
-                default:
-                    // FAKEMATCH (#1422): the redundant `if (pVeh)` (pVeh is known non-null here) only keeps the first
-                    // SimplifyCFG from hoisting the two fire tests' `icmp ne` into the range block before
-                    // InstCombine canonicalises each to `eq` (that orientation sets MachineLICM's order for the four
-                    // CTaskSimpleNone vtable spills). EarlyCSE folds it, so it leaves no code or row; nothing in the
-                    // DWARF supports it, and the range test's row is at 1932:71 where a switch gives its keyword.
-                    if (pVeh)
+                else
+                {
+                    if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
                     {
-                        if (pVeh->m_fxSysEngFire && pVeh->m_fxSysEngFire->GetPlayStatus() == 0)
-                        {
-                            // the range is the DWARF's (the inlined call's min and max are constants); the code
-                            // adds i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500
-                            // compile alike
-                            const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
-                            CTaskComplexSequence task;
-                            task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
-                            task.AddTask(new CTaskComplexSmartFleeEntity(
-                                pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
-                                CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
-                                CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
-                            pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
-                        }
-                        else
-                        {
-                            const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
-                            CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
-                            pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
-                        }
+                        // the range is the DWARF's (the inlined call's min and max are constants); the code
+                        // adds i * 500 + 250, so the other 500 is unconfirmed: (i + 1) * 500 and i * 500 + 500
+                        // compile alike
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                        CTaskComplexSequence task;
+                        task.AddTask(new CTaskComplexLeaveCar(pVeh, 0, iDelay, false, false));
+                        task.AddTask(new CTaskComplexSmartFleeEntity(
+                            pVeh, false, 15.0f, CTaskComplexSmartFleeEntity::ms_iFleeTime,
+                            CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,
+                            CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold));
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
                     }
-                    break;
+                    else
+                    {
+                        const int iDelay = (i + 1) * 500 + CGeneral::GetRandomNumberInRange(-250, 250);
+                        CTaskComplexLeaveCar task(pVeh, 0, iDelay, false, false);
+                        pIntelligence->SetEventResponseTask(pFollower, true, task, false, CTaskSimpleNone(), -1);
+                    }
                 }
             }
         }

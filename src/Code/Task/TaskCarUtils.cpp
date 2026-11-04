@@ -100,6 +100,15 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
         // left side under the operator's location). This door's lines (109/111/113) have the same columns, but as a
         // chain it is 1092 bytes. The last group's branch is past its text too (113:88, as 99:88 and 80:88), so
         // something that leaves no code follows it on that line; what is unknown.
+        // Trace (#1285): the first InstCombine (the module pipeline's, before inlining) narrows the join's i8 bFreeDoor
+        // phi to i1 (SliceUpIllegalIntegerPHI, InstCombinePHI.cpp) and puts a `trunc`/`icmp ne i8 bFreeDoor.0, 0` at
+        // the end of each block that brings bFreeDoor.0 in. Here those are three else blocks, kept alive through the
+        // first two SimplifyCFGs by their stores to v2DToBackRight (memory until MagnitudeSqr is inlined and the second
+        // SROA promotes it); the backend tail-merges them into the original's one fail block with one normalisation.
+        // As a chain, the door's empty end block is removed by the first SimplifyCFG (before SROA), the failing tests
+        // branch straight to the join and get one `icmp ne` each (1092 bytes). With one shared else block bFreeDoor.0
+        // has a single use, so InstCombine narrows that phi to i1 as well and the normalisation is gone (1012). The
+        // original therefore brought bFreeDoor.0 into the join through two or more separate, non-empty blocks.
         if (!bRequireSeatNotBeingUsed || !vehicle.pPassengers[0])
         {
             if (!bRequireDoorNotBeingUsed || !(vehicle.m_nGettingInFlags & 8))
