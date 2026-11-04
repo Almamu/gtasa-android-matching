@@ -1391,10 +1391,14 @@ void CTaskComplexTrackEntity::CalcMoveRatio(CPed *pPed)
 
     float diff = ratio - m_moveBlendRatio;
     if (diff > 0.2f)
-        m_moveBlendRatio = m_moveBlendRatio + 0.2f;
+    {
+        m_targetBlendRatio = ratio;
+        m_moveBlendRatio += 0.2f;
+    }
     else
-        m_moveBlendRatio = ratio;
-    m_targetBlendRatio = ratio;
+    {
+        m_moveBlendRatio = m_targetBlendRatio = ratio;
+    }
 }
 
 void CTaskComplexTrackEntity::SetOffsetPos(CVector offsetPos)
@@ -1746,7 +1750,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed)
 
 void CTaskGangHassleVehicle::CalcTargetOffset()
 {
-    m_entityOffset = CVector(0.0f, 0.0f, 0.0f);
+    m_entityOffset.x = m_entityOffset.y = m_entityOffset.z = 0.0f;
     CVector forward(0.0f, 1.0f, 0.0f);
     CVector right(1.0f, 0.0f, 0.0f);
 
@@ -2224,13 +2228,24 @@ CTaskGoToVehicleAndLean::~CTaskGoToVehicleAndLean()
 
 bool CTaskGoToVehicleAndLean::MakeAbortable(CPed *pPed, const int iPriority, const CEvent *pEvent)
 {
-    bool8 aborted = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
-    if (iPriority == ABORT_PRIORITY_IMMEDIATE || aborted)
+    if (iPriority == ABORT_PRIORITY_IMMEDIATE)
     {
+        m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
         DoTidyUp(pPed);
         return true;
     }
-    return false;
+    else
+    {
+        if (m_pSubTask->MakeAbortable(pPed, iPriority, pEvent))
+        {
+            DoTidyUp(pPed);
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
 }
 
 void CTaskGoToVehicleAndLean::DoTidyUp(CPed *pPed)

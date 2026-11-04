@@ -141,33 +141,41 @@ int readDataFile(const char *fname, char *outbuf, size_t buflen)
     return count;
 }
 
+// The DWARF's locals (databuf, efinish, estart, len, c) and the line table: len++ on its own line (250:6),
+// "if (len>0)" at 253 (the compare at column 11), estart = efinish after the print. efinish and len are two induction
+// variables that arm64's LSR merges (neither keeps a location there; len is const 0 from its initialiser).
 static void logExtensionsStrings(const char *exts)
 {
     if (!exts)
         return;
-    char buffer[4096];
-    const char *tok = exts;
+
+    char databuf[4096];
+    const char *efinish = exts;
+    const char *estart = exts;
     int len = 0;
-    while (tok[len])
+    while (*efinish)
     {
-        if (charIsSeparator(tok[len++]))
+        const char c = *efinish++;
+
+        len++;
+        if (charIsSeparator(c))
         {
-            const char *start = tok;
-            tok += len;
             if (len > 0)
             {
-                strncpy(buffer, start, len);
-                buffer[len] = '\0';
-                __android_log_print(ANDROID_LOG_VERBOSE, "nv_syscaps", "..> %s", buffer);
+                strncpy(databuf, estart, len);
+                databuf[len] = '\0';
+                __android_log_print(ANDROID_LOG_VERBOSE, "nv_syscaps", "..> %s", databuf);
             }
+            estart = efinish;
             len = 0;
         }
     }
+
     if (len > 0)
     {
-        strncpy(buffer, tok, len);
-        buffer[len] = '\0';
-        __android_log_print(ANDROID_LOG_VERBOSE, "nv_syscaps", "..> %s", buffer);
+        strncpy(databuf, estart, len);
+        databuf[len] = '\0';
+        __android_log_print(ANDROID_LOG_VERBOSE, "nv_syscaps", "..> %s", databuf);
     }
 }
 

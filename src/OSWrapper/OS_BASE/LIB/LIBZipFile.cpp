@@ -11,8 +11,6 @@
 
 bool UseAssetFile;
 
-OSArray<ZIPFile *> ZIPFile::storageFiles;
-
 inline ZIPFile::ZIPFile()
 {
     filename[0] = 0;
@@ -264,6 +262,11 @@ ZIPFile *ZIP_FileCreate(const char *path)
     }
     return zip;
 }
+
+// Defined here, not at the top: arm64's function order (its .eh_frame) puts ~OSArray<ZIPFile *>, which this
+// definition's atexit registration first references, after ZIP_FileCreate. .bss keeps UseAssetFile, storageFiles,
+// storageMutex either way.
+OSArray<ZIPFile *> ZIPFile::storageFiles;
 
 OSMutex storageMutex;
 

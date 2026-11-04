@@ -2222,7 +2222,7 @@ void CWeapon::DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin, CVector *pSho
             if (ppResults[BestOne]->GetIsTypePed() && ((CPed *)ppResults[BestOne])->m_nPedFlags.bIsDucking)
                 TargetZ -= 0.8f;
 
-            pShotTarget->z = pShotOrigin->z + ShotDist / TargetDist * (TargetZ - pShotOrigin->z);
+            pShotTarget->z = pShotOrigin->z + (TargetZ - pShotOrigin->z) * (ShotDist / TargetDist);
         }
     }
 }
