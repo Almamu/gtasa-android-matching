@@ -254,7 +254,11 @@ unsigned int CdStreamThread(void *data)
         {
             OS_FileSetPosition(pReadInfo->hImgFile, pReadInfo->posn * 2048);
             OSFileError err = OS_FileRead(pReadInfo->hImgFile, pReadInfo->pBuffer, pReadInfo->size * 2048);
-            pReadInfo->error = err != OSFE_NoError ? 254 : 0;
+
+            if (err == OSFE_NoError)
+                pReadInfo->error = 0;
+            else
+                pReadInfo->error = 254;
         }
 
         RemoveFirstInQueue(&gChannelRequestQ);
