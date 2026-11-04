@@ -70,7 +70,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   the GitHub App to import it.
 - **Pull request CI** is ready for invited contributors' pull requests (the repository stays private) (`docs/workflow.md#ci`): `verify.yml`
   uses `pull_request_target` so main's trusted workflow runs on the self-hosted runner. It compiles the pull request's
-  `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match`.
+  `src/` with main's tools before the original is fetched, then links, compares and posts `verify / match` (armv7) and `verify / match arm64`.
   `.github/CODEOWNERS` covers everything else.
   Locally (and while Actions can't run), `tools/verify-pr.sh` runs the same checks with the compile in a bubblewrap
   sandbox; both also fail a change that costs other `wip/` drafts matching functions (`tools/wipcheck.py`).
@@ -85,7 +85,7 @@ Reverse engineering GTA: San Andreas for Android (v2.10). **Goal 1:** a byte-mat
   come from the same source tree: arm64 differences go in as the original's per-architecture conditionals
   (`u_native`, `Pools.h`'s pool sizes, `Arch64Serialize.h`; `#if defined(__aarch64__)`, the original's macro
   unconfirmed), and armv7's `make` must stay identical. A change that breaks an arm64 unit shows in `make ARCH=arm64`
-  (`verify / match` runs it on pull requests): rerun `tools/arm64link.py --write`.
+  (`verify / match arm64` runs it on pull requests): rerun `tools/arm64link.py --write`.
 - **Linux port:** a native i386 build under `port/linux` (SDL2, the game's GLES2 renderer, system OpenAL), from the
   same `src/`, which it doesn't edit; see its README. The Windows PC port isn't started. The 1.0 executable was built with Visual Studio .NET 2002 RTM (`cl` 13.00.9466,
   `link` 7.00.9466, no service pack; `docs/toolchain.md`).

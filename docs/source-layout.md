@@ -317,7 +317,7 @@ What else it took:
   `tools/arm64link.py --write`: it grafts each compiled unit and links it alone with the other pieces (a directory
   of links per worker, about a minute for all 711), and lists the ones whose library differs, with the sections
   that do. Units that only fail together would show in `make ARCH=arm64`. A source change that breaks an arm64 unit
-  needs the list rewritten (`verify / match` reports it on pull requests).
+  needs the list rewritten (`verify / match arm64` reports it on pull requests).
 - First run: **288 of the 711 compiled units link from source** and the build is identical. Of the 423 others, 155
   have code of another size (everything after them moves), 64 differ only in `.text`, and most of the rest in
   `.rodata` (constants or strings the split still writes as plain `.rodata`, or that the unit emits differently).
