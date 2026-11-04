@@ -2011,6 +2011,10 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     // that form's optimised IR gives the original once the 5-byte bool memset is replaced by `store i32 0` then
     // `store i8 0` at its location (arm64 matches with the memset or byte-then-word stores, not word-then-byte). So the
     // source order is the natural one, and the armv7 IR differs in how the bools reach the DAG: unknown how.
+    // Ruled out (2026-11-04, wave 7): all 5040 orders of the seven statements (none matches both builds: 24 match
+    // armv7, 120 arm64), the five bools as one chained assignment in every order (none), and the Windows clang.exe
+    // for the natural order. The natural order's IR is the same on both targets but for offsets, so the difference
+    // is in something that leaves no code (docs/journal/2026-11-04-2132-arm64-audio-w7.md).
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;
