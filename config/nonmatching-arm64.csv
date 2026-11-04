@@ -39,8 +39,6 @@ ARM-Android-NVIDIA/OSWFinalRelease/native.o,,differs: .dynsym .rela.dyn .rela.pl
 ARM-Android-NVIDIA/OSWFinalRelease/OSWrapperInt.o,,differs: .hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/AEMP3BankLoader.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/AEMP3Decoder.o,,differs: .dynsym .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
-ARM-Android-NVIDIA/OSWFinalRelease/HIDJoystickIOSExtended.o,,differs: .text
-ARM-Android-NVIDIA/OSWFinalRelease/HIDJoystickMogaPocket.o,,differs: .text
 ARM-Android-NVIDIA/OSWFinalRelease/MobileMenu.o,,differs: .dynsym .rela.dyn .text .rodata .eh_frame_hdr .eh_frame .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Telemetry.o,,differs: .dynsym .rela.dyn .rela.plt .plt .text .rodata .eh_frame_hdr .eh_frame .init_array .fini_array .data.rel.ro .dynamic .got .data .bss .comment .debug_pubnames .debug_info .debug_abbrev .debug_line .debug_str .debug_loc .debug_macinfo .debug_pubtypes .debug_ranges .shstrtab .symtab .strtab
 ARM-Android-NVIDIA/OSWFinalRelease/Widget.o,,differs: .text .rodata .symtab
