@@ -283,7 +283,9 @@ def piece_name64(sec):
 def spare_groups64(c_secs, c_syms, p_groups, excess):
     """The sections of the last COMDAT groups the original's object doesn't have, enough for `excess` sections: copies
     ld discarded, so they don't reach the output and only take section numbers. A compiled object can have more of
-    them than the original's did, and more sections than the piece, whose number is what keeps the veneers' names."""
+    them than the original's did, and more sections than the piece, whose number is what keeps the veneers' names.
+    p_groups: the piece's groups and the symbols it defines (its COMDAT .bss variables are in its plain .bss, not in
+    groups, and aren't discarded copies: MobileMenu.o's GetTitle()::chars, 0x200 bytes)."""
     dropped = set()
     for sec in reversed(c_secs):
         if excess <= 0:
@@ -381,7 +383,8 @@ def graft64(compiled, piece, out):
 
     want = len(counted(p_secs))
     debug = [s for s in p_secs if is_debug(s.name) or s.name == ".comment"]
-    p_groups = {p_syms[s.info].name for s in p_secs if s.type == ew.SHT_GROUP}
+    p_groups = {p_syms[s.info].name for s in p_secs if s.type == ew.SHT_GROUP} | \
+        {s.name for s in p_syms if s.bind != ew.STB_LOCAL and s.shndx != ew.SHN_UNDEF}
     dropped = spare_groups64(c_secs, c_syms, p_groups,
                              len([s for s in counted(c_secs) if keep(s)]) + len(debug) - want)
     drop_fdes64(c_secs, c_syms, c_relocs, dropped)
