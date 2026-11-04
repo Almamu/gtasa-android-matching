@@ -6,6 +6,17 @@
 
 #include <string.h>
 
+// The DWARF's anonymous enum (VehicleAnimGroupData.h:32): ComputeProcessDoorTimes' process types, indexing
+// m_processDoorStartTimes and m_processDoorStopTimes
+enum
+{
+    DOOR_TIME_OPEN_OUTSIDE,
+    DOOR_TIME_CLOSE_INSIDE,
+    DOOR_TIME_OPEN_INSIDE,
+    DOOR_TIME_CLOSE_OUTSIDE,
+    MAX_DOOR_TIMES,
+};
+
 // The DWARF's anonymous enum (VehicleAnimGroupData.h:41): ComputeAnimDoorOffsets' offset types, indexing m_offsets
 enum
 {
@@ -26,8 +37,8 @@ class CVehicleAnimGroup
     int m_flags;
     int m_specialFlags;
     float m_criticalBlendTimes[5];
-    float m_processDoorStartTimes[4];
-    float m_processDoorStopTimes[4];
+    float m_processDoorStartTimes[MAX_DOOR_TIMES];
+    float m_processDoorStopTimes[MAX_DOOR_TIMES];
     CVector m_offsets[MAX_ANIM_OFFSETS];
 
 public:
@@ -53,9 +64,9 @@ public:
         m_specialFlags = other.m_specialFlags;
         for (i = 0; i < 5; i++)
             m_criticalBlendTimes[i] = other.m_criticalBlendTimes[i];
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
             m_processDoorStartTimes[i] = other.m_processDoorStartTimes[i];
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
             m_processDoorStopTimes[i] = other.m_processDoorStopTimes[i];
     }
     int GetGroup(const int index);
@@ -69,9 +80,9 @@ public:
         m_specialFlags = specialFlags;
         for (i = 0; i < 5; i++)
             m_criticalBlendTimes[i] = pCriticalBlendTimes[i];
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
             m_processDoorStartTimes[i] = pProcessDoorStartTimes[i];
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < MAX_DOOR_TIMES; i++)
             m_processDoorStopTimes[i] = pProcessDoorStopTimes[i];
     }
     float ComputeCriticalBlendTime(const int index);
