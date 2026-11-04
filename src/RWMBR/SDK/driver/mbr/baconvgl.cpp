@@ -60,10 +60,11 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
                 {
                     RwUInt8 *nIn = rasterPixels;
 
-                    imageRGBAs[x].alpha = 0xff;
-                    imageRGBAs[x].red = nIn[0];
-                    imageRGBAs[x].green = nIn[1];
-                    imageRGBAs[x].blue = nIn[2];
+                    imageRGBAs->alpha = 0xff;
+                    imageRGBAs->red = nIn[0];
+                    imageRGBAs->green = nIn[1];
+                    imageRGBAs->blue = nIn[2];
+                    imageRGBAs++;
                     rasterPixels += 3;
                 }
 
@@ -109,7 +110,9 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        imagePixels[x] = rasterPixels[x];
+                        *imagePixels = *rasterPixels;
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -127,12 +130,14 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        RwUInt8 *rasterPixel = &rasterPalette[rasterPixels[x] * 3];
+                        RwUInt8 *rasterPixel = &rasterPalette[*rasterPixels * 3];
 
-                        imagePixels[x].red = rasterPixel[0];
-                        imagePixels[x].green = rasterPixel[1];
-                        imagePixels[x].blue = rasterPixel[2];
-                        imagePixels[x].alpha = 0xff;
+                        imagePixels->red = rasterPixel[0];
+                        imagePixels->green = rasterPixel[1];
+                        imagePixels->blue = rasterPixel[2];
+                        imagePixels->alpha = 0xff;
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -167,7 +172,9 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        imagePixels[x] = rasterPixels[x];
+                        *imagePixels = *rasterPixels;
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -185,7 +192,9 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        imagePixels[x] = rasterPalette[rasterPixels[x]];
+                        *imagePixels = rasterPalette[*rasterPixels];
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -221,7 +230,9 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        imagePixels[x] = rasterPixels[x];
+                        *imagePixels = *rasterPixels;
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -239,12 +250,14 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        RwUInt8 *rasterPixel = &rasterPalette[rasterPixels[x] * 3];
+                        RwUInt8 *rasterPixel = &rasterPalette[*rasterPixels * 3];
 
-                        imagePixels[x].red = rasterPixel[0];
-                        imagePixels[x].green = rasterPixel[1];
-                        imagePixels[x].blue = rasterPixel[2];
-                        imagePixels[x].alpha = 0xff;
+                        imagePixels->red = rasterPixel[0];
+                        imagePixels->green = rasterPixel[1];
+                        imagePixels->blue = rasterPixel[2];
+                        imagePixels->alpha = 0xff;
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -279,7 +292,9 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        imagePixels[x] = rasterPixels[x];
+                        *imagePixels = *rasterPixels;
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -297,7 +312,9 @@ RwBool _rwOpenGLImageSetRaster(void *inImage, void *inRaster, RwInt32 num)
 
                     for (x = 0; x < raster->width; x++)
                     {
-                        imagePixels[x] = rasterPalette[rasterPixels[x]];
+                        *imagePixels = rasterPalette[*rasterPixels];
+                        imagePixels++;
+                        rasterPixels++;
                     }
 
                     dstPixels += image->stride;
@@ -463,16 +480,13 @@ static RwBool OpenGLRasterNormalSetImage(RwRaster *raster, RwImage *image)
 
 static RwBool OpenGLRasterPalettisedSetFromImage(RwRaster *raster, RwImage *image)
 {
-    RwInt32 imageDepth = image->depth;
-    RwUInt8 *OGLpal;
     RwRasterFormat format;
-    RwInt32 rasterPalSize;
-    RwUInt8 *imgPixels;
-    RwInt32 i;
+    RwInt32 imageDepth, rasterPalSize, i;
+    RwUInt8 *OGLpal = raster->palette;
+    RwUInt8 *imgPixels = image->cpPixels;
 
     format = (RwRasterFormat)RwRasterGetFormat(raster);
-    OGLpal = raster->palette;
-    imgPixels = image->cpPixels;
+    imageDepth = image->depth;
     if (format & rwRASTERFORMATPAL4)
         rasterPalSize = 16;
     else
@@ -553,7 +567,7 @@ static RwBool OpenGLRasterPalettisedSetFromImage(RwRaster *raster, RwImage *imag
         }
         }
 
-        memcpy(raster->cpPixels, imgPixels, image->width * image->height);
+        memcpy(raster->cpPixels, imgPixels, image->height * image->width);
     }
 
     return TRUE;

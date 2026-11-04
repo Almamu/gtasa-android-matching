@@ -238,10 +238,10 @@ RwInt32 RpGeometryAddMorphTargets(RpGeometry *geometry, RwInt32 mtcount)
         }
     }
 
-    geometry->morphTarget = morphTarget;
     geometry->numMorphTargets += mtcount;
+    geometry->morphTarget = morphTarget;
 
-    vertexData = (RwV3d *)(morphTarget + geometry->numMorphTargets);
+    vertexData = (RwV3d *)((RwUInt8 *)morphTarget + (sizeof(RpMorphTarget) * geometry->numMorphTargets));
 
     for (i = 0; i < geometry->numMorphTargets; i++)
     {
@@ -315,8 +315,8 @@ RpGeometry *RpGeometryRemoveMorphTarget(RpGeometry *geometry, RwInt32 morphTarge
         }
     }
 
-    srcData = (RwUInt8 *)(geometry->morphTarget + geometry->numMorphTargets);
-    dstData = (RwUInt8 *)(morphTarget + numMorphs);
+    srcData = (RwUInt8 *)geometry->morphTarget + (sizeof(RpMorphTarget) * geometry->numMorphTargets);
+    dstData = (RwUInt8 *)morphTarget + (sizeof(RpMorphTarget) * numMorphs);
     for (i = 0; i < geometry->numMorphTargets; i++)
     {
         if (i != morphTargetIndex)
@@ -331,7 +331,7 @@ RpGeometry *RpGeometryRemoveMorphTarget(RpGeometry *geometry, RwInt32 morphTarge
     geometry->morphTarget = morphTarget;
     geometry->numMorphTargets--;
 
-    vertexData = (RwV3d *)(morphTarget + geometry->numMorphTargets);
+    vertexData = (RwV3d *)((RwUInt8 *)morphTarget + (sizeof(RpMorphTarget) * geometry->numMorphTargets));
 
     for (i = 0; i < geometry->numMorphTargets; i++)
     {

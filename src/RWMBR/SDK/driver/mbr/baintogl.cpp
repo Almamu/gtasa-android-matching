@@ -90,7 +90,7 @@ static RwBool OpenGLRasterAllocatePixelsAndPalette(RwRaster *raster, RwBool allo
 
         if (raster->cpPixels == NULL)
         {
-            RWERROR((E_RW_NOMEM, raster->height * raster->stride));
+            RWERROR((E_RW_NOMEM, raster->stride * raster->height));
             return FALSE;
         }
     }
@@ -188,12 +188,12 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in)
         RwReal x, y;
         RwReal xoffset, yoffset;
 
-        xoffset = nearClip * voffset->x;
-        yoffset = nearClip * voffset->y;
-        x = nearClip * vw->x;
-        y = nearClip * vw->y;
+        xoffset = -voffset->x * nearClip;
+        yoffset = -voffset->y * nearClip;
+        x = vw->x * nearClip;
+        y = vw->y * nearClip;
 
-        emu_glFrustum(-xoffset - x, x - xoffset, -yoffset - y, y - yoffset, nearClip, farClip);
+        emu_glFrustum(-x + xoffset, x + xoffset, -y + yoffset, y + yoffset, nearClip, farClip);
     }
 
     emu_glMatrixMode(0x1703);
@@ -374,7 +374,8 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode)
                 RwInt32 y;
                 RwUInt8 *dstPixels;
 
-                rasterParent->cpPixels = (RwUInt8 *)RwDriverMalloc(rasterParent->stride * rasterParent->height);
+                // size_t: the sign extensions come before the multiply, and arm64 loads stride first
+                rasterParent->cpPixels = (RwUInt8 *)RwDriverMalloc((size_t)rasterParent->stride * rasterParent->height);
 
                 dstPixels = rasterParent->cpPixels;
                 for (y = rasterParent->height - 1; y >= 0; y--)
@@ -613,7 +614,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                             {
                                 for (int x = 0; x < nextWidth; x++)
                                 {
-                                    const int srcPixel = (y * stride + x * 3) * 2;
+                                    const int srcPixel = (y * lastWidth * 3 + x * 3) * 2;
                                     RwUInt32 newColor;
 
                                     newColor = ((data[srcPixel + 0] + data[srcPixel + 3] + data[srcPixel + stride + 0] +
@@ -628,9 +629,12 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags)
                                                  2)
                                                 << 16);
 
-                                    data[y * nextWidth * 3 + x * 3 + 0] = (RwUInt8)(newColor);
-                                    data[y * nextWidth * 3 + x * 3 + 1] = (RwUInt8)(newColor >> 8);
-                                    data[y * nextWidth * 3 + x * 3 + 2] = (RwUInt8)(newColor >> 16);
+                                    // FAKEMATCH: the columns (913:38, 914:42, 915:42) say all three indices are
+                                    // spelled alike, but only this mix gives both builds: all (y * nextWidth + x) * 3
+                                    // fails armv7 (a 64-bit store stride), all of this first form fails arm64
+                                    data[y * nextWidth * 3 + x * 3] = (RwUInt8)(newColor);
+                                    data[(y * nextWidth + x) * 3 + 1] = (RwUInt8)(newColor >> 8);
+                                    data[(y * nextWidth + x) * 3 + 2] = (RwUInt8)(newColor >> 16);
                                 }
                             }
                         }
@@ -865,13 +869,13 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags)
             case rwRASTERFORMAT8888:
                 raster->depth = 32;
                 raster->stride =
-                    (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) ? raster->width : raster->width * 4;
+                    (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) == 0 ? raster->width * 4 : raster->width;
                 break;
 
             case rwRASTERFORMAT888:
                 raster->depth = 24;
                 raster->stride =
-                    (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) ? raster->width : raster->width * 3;
+                    (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) == 0 ? raster->width * 3 : raster->width;
                 break;
 
             default:

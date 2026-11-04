@@ -179,7 +179,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect, RwB
 
 static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstRect, RwBool scaled, RwBool ignoreAlpha)
 {
-    GLfloat blity, blitx, blith, blitw, xdelta, ydelta, xorig, yorig;
+    GLfloat yorig, ydelta, xdelta, xorig, blity, blitx, blitw, blith;
 
     GLfloat parActualHeight, parActualWidth;
 
@@ -294,13 +294,11 @@ static RwBool OpenGLRasterRenderAsTexturedQuad(RwRaster *srcRaster, RwRect *dstR
 
 static RwBool OpenGLRasterRenderFunc(RwRaster *srcRaster, RwRect *dstRect, RwBool scaled, RwBool ignoreAlpha)
 {
-    RwRaster *dstRaster;
+    RwRaster *dstRaster = CurrRasterTarget;
     RwRaster *dstParentRaster;
-    RwBool renderToSubRaster;
-    RwBool success;
-    GLint savedViewport[4];
-
-    dstRaster = CurrRasterTarget;
+    RwBool renderToSubRaster = FALSE;
+    RwBool success = FALSE;
+    GLint savedViewport[4] = {0, 0, 0, 0};
 
     dstParentRaster = dstRaster;
     while (dstParentRaster != dstParentRaster->parent)
