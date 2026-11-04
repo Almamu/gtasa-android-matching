@@ -110,9 +110,9 @@ CWeapon::CWeapon(eWeaponType WeaponType, int32 nAmmoTotal)
     m_nAmmoInClip = 0;
     Reload(NULL);
     m_nTimer = 0;
-    m_bDontPlaceInHand = false;
-    m_pWeaponFxSys = NULL;
     SetFirstPersonWeaponMode(false);
+    m_pWeaponFxSys = NULL;
+    m_bDontPlaceInHand = false;
 }
 
 void CWeapon::InitialiseWeapons()
@@ -2376,8 +2376,11 @@ void CWeapon::Reload(CPed *pOwnerPed)
 
 void CWeapon::Update(CPed *pOwnerPed)
 {
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-        m_eWeaponType, pOwnerPed ? pOwnerPed->GetWeaponSkill(m_eWeaponType) : WEAPONSKILL_STD);
+    CWeaponInfo *pWeaponInfo;
+    if (pOwnerPed)
+        pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, pOwnerPed->GetWeaponSkill(m_eWeaponType));
+    else
+        pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, WEAPONSKILL_STD);
 
     switch (m_eState)
     {

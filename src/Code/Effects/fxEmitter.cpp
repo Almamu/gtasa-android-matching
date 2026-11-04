@@ -461,8 +461,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey, float brightness
 
         g_fxMan.FxRwMatrixDestroy(pPrtMat);
 
-        renderInfo.size.x += renderInfo.sizeBias.x * (prtPtr->m_randR / 255.0f - 0.5f);
-        renderInfo.size.y += renderInfo.sizeBias.y * (prtPtr->m_randG / 255.0f - 0.5f);
+        renderInfo.size.x = renderInfo.size.x + (prtPtr->m_randR / 255.0f - 0.5f) * renderInfo.sizeBias.x;
+        renderInfo.size.y = renderInfo.size.y + (prtPtr->m_randG / 255.0f - 0.5f) * renderInfo.sizeBias.y;
 
         const float fadeAreaStart = 2.0f;
         const float fadeAreaEnd = 4.0f;
@@ -1182,11 +1182,15 @@ FxEmitterPrt_c *FxEmitter_c::CreateParticle(EmissionInfo_t *emissionInfo, RwMatr
             randX = (rand() % 10000) * 0.0002f - 1.0f;
             randY = (rand() % 10000) * 0.0002f - 1.0f;
             randZ = (rand() % 10000) * 0.0002f - 1.0f;
-            scale = 1.0f / sqrt(randX * randX + randY * randY + randZ * randZ);
 
-            if (emissionInfo->radius >= 0.0f)
+            if (emissionInfo->radius < 0.0f)
             {
-                scale *= 0.0f + (rand() % 10000) * 0.0001f;
+                scale = 1.0f / sqrt(randX * randX + randY * randY + randZ * randZ);
+            }
+            else
+            {
+                scale =
+                    1.0f / sqrt(randX * randX + randY * randY + randZ * randZ) * (0.0f + (rand() % 10000) * 0.0001f);
             }
 
             randX *= scale * emissionInfo->radius;

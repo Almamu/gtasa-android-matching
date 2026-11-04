@@ -1043,10 +1043,10 @@ void CRadar::Draw3dMarkers()
                             ((ms_RadarTrace[nTrace].pEntryExit && FindPlayerPed(-1)->GetAreaCode() != AREA_MAIN_MAP) ||
                              (!ms_RadarTrace[nTrace].pEntryExit && FindPlayerPed(-1)->GetAreaCode() == AREA_MAIN_MAP)))
                         {
-                            C3dMarkers::PlaceMarkerSet(nTrace | (ms_RadarTrace[nTrace].ReferenceIndex << 16), 1,
-                                                       ms_RadarTrace[nTrace].position, 2.0f, COLMISSIONMARKER.red,
-                                                       COLMISSIONMARKER.green, COLMISSIONMARKER.blue, 228, 2048, 0.2f,
-                                                       0);
+                            C3dMarkers::PlaceMarkerSet(
+                                (u_native)nTrace | ((u_native)ms_RadarTrace[nTrace].ReferenceIndex << 16), 1,
+                                ms_RadarTrace[nTrace].position, 2.0f, COLMISSIONMARKER.red, COLMISSIONMARKER.green,
+                                COLMISSIONMARKER.blue, 228, 2048, 0.2f, 0);
                         }
                     }
                 }
@@ -1325,26 +1325,27 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool, UInt32 nColour
     UInt32 Index = 0;
     while (ms_RadarTrace[Index].bTrackingBlip && Index < 250)
         Index++;
-    if (Index >= 250)
-        return -1;
-
-    ms_RadarTrace[Index].BlipType = BlpType;
-    // the colour argument is ignored: cars and peds get colour 7, everything else 1
-    ms_RadarTrace[Index].nColour = (BlpType == BLIPTYPE_CAR || BlpType == BLIPTYPE_CHAR) ? 7 : 1;
-    ms_RadarTrace[Index].bBright = true;
-    ms_RadarTrace[Index].bTrackingBlip = true;
-    ms_RadarTrace[Index].bShortRange = false;
-    ms_RadarTrace[Index].bFriendly = false;
-    ms_RadarTrace[Index].bBlipRemain = false;
-    ms_RadarTrace[Index].bBlipFade = false;
-    ms_RadarTrace[Index].nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
-    ms_RadarTrace[Index].fBlipMarkerScale = 1.0f;
-    ms_RadarTrace[Index].PoolIndex = IndexInPool;
-    ms_RadarTrace[Index].nBlipScale = 1;
-    ms_RadarTrace[Index].nBlipDisplayFlag = DispFlag;
-    ms_RadarTrace[Index].nBlipSprite = 0;
-    ms_RadarTrace[Index].pEntryExit = NULL;
-    return GetNewUniqueBlipIndex(Index);
+    if (Index < 250)
+    {
+        ms_RadarTrace[Index].BlipType = BlpType;
+        // the colour argument is ignored: cars and peds get colour 7, everything else 1
+        ms_RadarTrace[Index].nColour = (BlpType == BLIPTYPE_CAR || BlpType == BLIPTYPE_CHAR) ? 7 : 1;
+        ms_RadarTrace[Index].bBright = true;
+        ms_RadarTrace[Index].bTrackingBlip = true;
+        ms_RadarTrace[Index].bShortRange = false;
+        ms_RadarTrace[Index].bFriendly = false;
+        ms_RadarTrace[Index].bBlipRemain = false;
+        ms_RadarTrace[Index].bBlipFade = false;
+        ms_RadarTrace[Index].nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
+        ms_RadarTrace[Index].fBlipMarkerScale = 1.0f;
+        ms_RadarTrace[Index].PoolIndex = IndexInPool;
+        ms_RadarTrace[Index].nBlipScale = 1;
+        ms_RadarTrace[Index].nBlipDisplayFlag = DispFlag;
+        ms_RadarTrace[Index].nBlipSprite = 0;
+        ms_RadarTrace[Index].pEntryExit = NULL;
+        return GetNewUniqueBlipIndex(Index);
+    }
+    return -1;
 }
 
 void CRadar::ClearActualBlip(int32 ActualIndex)
@@ -1808,9 +1809,9 @@ void CRadar::SetupRadarRect(int32 x, int32 y)
     ty = 11 - y;
 
     m_radarRect.left = (tx - 1) * 500 - 3000;
-    m_radarRect.top = (ty + 2) * 500 - 3000;
     m_radarRect.right = (tx + 2) * 500 - 3000;
     m_radarRect.bottom = (ty - 1) * 500 - 3000;
+    m_radarRect.top = (ty + 2) * 500 - 3000;
 }
 
 bool ClipRadarTileCoords(int32 &x, int32 &y)
@@ -2225,13 +2226,13 @@ void CRadar::DrawRadarGangOverlay(bool bFullMap)
                     UInt8 FlashingAlpha;
                     if (gMobileMenu.DisplayingMap)
                         FlashingAlpha =
+                            CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha *
                             (CMaths::Sin((CTimer::m_snTimeInMillisecondsPauseMode & 1023) * (TWOPI / 1024.0f)) * 0.5f +
-                             0.5f) *
-                            CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha;
+                             0.5f);
                     else
                         FlashingAlpha =
-                            (CMaths::Sin((CTimer::m_snTimeInMilliseconds & 1023) * (TWOPI / 1024.0f)) * 0.5f + 0.5f) *
-                            CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha;
+                            CTheZones::ZoneInfoArray[ZoneInfoI].RadarAlpha *
+                            (CMaths::Sin((CTimer::m_snTimeInMilliseconds & 1023) * (TWOPI / 1024.0f)) * 0.5f + 0.5f);
                     DrawAreaOnRadar(rect,
                                     CRGBA(CTheZones::ZoneInfoArray[ZoneInfoI].RadarRed,
                                           CTheZones::ZoneInfoArray[ZoneInfoI].RadarGreen,

@@ -146,15 +146,11 @@ const char *GetNextLine(const char *p_cSource, char *p_cTarget, uint32 uMax)
     if (*p_cSource == '\0')
         return NULL;
 
-    uint32 i = 0;
-    while (p_cSource[i] != '\0' && p_cSource[i] != '\n' && p_cSource[i] != '\r')
-    {
-        p_cTarget[i] = p_cSource[i];
-        i++;
-    }
-    p_cTarget[i] = '\0';
+    for (; *p_cSource != '\0' && *p_cSource != '\n' && *p_cSource != '\r'; p_cSource++, p_cTarget++)
+        *p_cTarget = *p_cSource;
+    *p_cTarget = '\0';
 
-    return p_cSource + i;
+    return p_cSource;
 }
 
 void CCutsceneMgr::LoadCutsceneData_preload()
@@ -192,8 +188,6 @@ void CCutsceneMgr::LoadCutsceneData_preload()
     m_fPrevPedDensity = CPopulation::PedDensityMultiplier;
     m_fPrevCarDensity = CCarCtrl::CarDensityMultiplier;
 
-    g_bCutSceneFinishing = false;
-
     ms_cutsceneOffset = CVector(0.0f, 0.0f, 0.0f);
 
     ms_numTextOutput = 0;
@@ -203,6 +197,7 @@ void CCutsceneMgr::LoadCutsceneData_preload()
     ms_numAttachObjectToBones = 0;
     ms_iNumHiddenEntities = 0;
     ms_iNumParticleEffects = 0;
+    g_bCutSceneFinishing = false;
 
     for (i = 0; i < 8; i++)
         ms_aUncompressedCutsceneAnims[i][0] = '\0';
