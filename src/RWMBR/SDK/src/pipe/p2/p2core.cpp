@@ -155,9 +155,8 @@ RxPipelineNode *PipelineNodeDestroy(RxPipelineNode *node, RxPipeline *pipeline)
 
             // The original starts at the first node's sort data, not nodeIndex's
             topSortData =
-                (RxPipelineNodeTopSortData *)((RwUInt8 *)pipeline->nodes +
-                                              RXPIPELINEGLOBAL(maxNodesPerPipe) *
-                                                  (sizeof(RxPipelineNode) + RXNODEMAXOUTPUTS * sizeof(RwUInt32)));
+                (RxPipelineNodeTopSortData *)((RwUInt32 *)&pipeline->nodes[RXPIPELINEGLOBAL(maxNodesPerPipe)] +
+                                              RXPIPELINEGLOBAL(maxNodesPerPipe) * RXNODEMAXOUTPUTS);
             nextTopSortData = topSortData + 1;
             for (i = nodeIndex; i < pipeline->numNodes - 1; i++)
             {
@@ -169,7 +168,7 @@ RxPipelineNode *PipelineNodeDestroy(RxPipelineNode *node, RxPipeline *pipeline)
 
             for (i = nodeIndex; i < pipeline->numNodes - 1; i++)
             {
-                pipeline->nodes[i] = pipeline->nodes[i + 1];
+                memcpy(&(pipeline->nodes[i]), &(pipeline->nodes[i + 1]), sizeof(RxPipelineNode));
 
                 pipeline->nodes[i].outputs -= RXNODEMAXOUTPUTS;
                 pipeline->nodes[i].topSortData -= 1;
@@ -205,18 +204,21 @@ RxHeap *RxHeapGetGlobalHeap()
     return _rxHeapGlobal;
 }
 
-RxPacket *RxPacketCreate(RxPipelineNode *node)
+// Takes the pipeline's embedded packet: one macro in the original (RxPacketCreate's first statement, every row line 793,
+// column 21), which marks the packet in use before reading it (arm64's store before the load). The name is ours.
+#define RXEMBEDDEDPACKETTAKE(_pipeline) ((_pipeline)->embeddedPacketState = rxPKST_INUSE, (_pipeline)->embeddedPacket)
+
+RxPacket *RxPacketCreate(RxPipelineNode *self)
 {
-    RxPacket *packet;
+    RxPacket *createdPacket;
 
-    packet = _rxExecCtxGlobal.pipeline->embeddedPacket;
-    _rxExecCtxGlobal.pipeline->embeddedPacketState = rxPKST_INUSE;
+    createdPacket = RXEMBEDDEDPACKETTAKE(_rxExecCtxGlobal.pipeline);
 
-    packet->inputToClusterSlot = node->inputToClusterSlot;
-    packet->slotsContinue = node->slotsContinue;
-    packet->slotClusterRefs = node->slotClusterRefs;
+    createdPacket->inputToClusterSlot = self->inputToClusterSlot;
+    createdPacket->slotsContinue = self->slotsContinue;
+    createdPacket->slotClusterRefs = self->slotClusterRefs;
 
-    return packet;
+    return createdPacket;
 }
 
 RxCluster *RxClusterSetStride(RxCluster *cluster, RwInt32 stride)
