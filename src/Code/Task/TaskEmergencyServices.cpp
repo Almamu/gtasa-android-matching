@@ -140,8 +140,8 @@ CTask *CTaskComplexTreatAccident::CreateNextSubTask(CPed *pPed)
             m_pAccident->m_pInjuredPed->m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
             pNextSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_GIVE_CPR, pPed);
             float fHeading = ComputeHeading(*pPed);
-            pPed->SetDesiredHeading(fHeading);
             pPed->SetCurrentHeading(fHeading);
+            pPed->SetDesiredHeading(fHeading);
         }
     }
     return pNextSubTask;
@@ -781,10 +781,10 @@ CTaskComplexUseSwatRope::CTaskComplexUseSwatRope(const int iRopeID)
 
 CTaskComplexUseSwatRope::CTaskComplexUseSwatRope(const int iRopeID, CHeli *pHeli)
     : m_iRopeID(iRopeID),
-      m_fPositionAlongRope(0.0f),
-      m_pHeli(pHeli)
+      m_fPositionAlongRope(0.0f)
 {
     m_bAbseilingFromHeli = true;
+    m_pHeli = pHeli;
     m_pHeli->RegisterReference((CEntity **)&m_pHeli);
 }
 
@@ -807,9 +807,9 @@ bool CTaskComplexUseSwatRope::MakeAbortable(CPed *pPed, const int iPriority, con
     {
         if (m_pSubTask->MakeAbortable(pPed, iPriority, pEvent) == true)
         {
+            pPed->SetUsesCollision(true);
             pPed->SetIsStanding(false);
             pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
-            pPed->SetUsesCollision(true);
             return true;
         }
     }
@@ -845,9 +845,9 @@ CTask *CTaskComplexUseSwatRope::ControlSubTask(CPed *pPed)
         {
             if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) == true)
             {
+                pPed->SetUsesCollision(true);
                 pPed->SetIsStanding(false);
                 pPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
-                pPed->SetUsesCollision(true);
                 return NULL;
             }
         }
