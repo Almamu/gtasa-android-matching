@@ -309,7 +309,10 @@ RxPipeline *RwIm3DSetTransformPipeline(RxPipeline *pipeline)
     // parameter (the right-hand side comes first), so SimplifyCFG can't hoist the common address and sinks it with
     // the stores instead; forms that keep the stores apart (`pipeline = X = P` in the other arm, a return in each
     // arm) let it hoist the address later, but InstCombine has made the other arm's copy an i32 store by then, so the
-    // stores stay apart and the return's loads come after them
+    // stores stay apart and the return's loads come after them. The original's hoisted loads have no row of their own
+    // (ours carry this local's line), and its frontend IR must have had each arm's address computation before the
+    // stored value: moving the `pipeline` arm's parameter load after it, or using the compare's load, gives the
+    // original exactly (64 bytes, location-less hoist). arm64 also needs the single address (#484)
     rwImmediGlobals *globals = RWPLUGINOFFSET(rwImmediGlobals, RwEngineInstance, _rwIm3DModule.globalsOffset);
 
     if (pipeline == NULL)
