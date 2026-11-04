@@ -227,7 +227,7 @@ OSFileError OS_FileOpen(OSFileDataArea area, OSFile *intoFile, const char *filen
         BasePath = strdup("");
     int strSize = strlen(filename) + strlen(BasePath);
     int basepathLen = strlen(BasePath);
-    char *newPath = (char *)malloc(strSize + strlen(StorageRootBuffer) + 10);
+    char *newPath = (char *)malloc(strlen(filename) + strlen(BasePath) + strlen(StorageRootBuffer) + 10);
     if (useStorage)
     {
         basepathLen = strlen(StorageRootBuffer) + basepathLen + 1;
@@ -477,26 +477,27 @@ bool OS_FileCreateDirectory(OSFileDataArea area, const char *filepath)
 
 const char **OS_FileListUserFiles()
 {
-    char path[512];
-    sprintf(path, "%s/%s", StorageRootBuffer, BasePath);
-    DIR *dir = opendir(path);
-    char **list = (char **)malloc(0x10400);
-    memset(list, 0, 0x400);
+    char newPath[512];
+    sprintf(newPath, "%s/%s", StorageRootBuffer, BasePath);
+    DIR *dir = opendir(newPath);
+    const char **ret = (const char **)malloc(256 * sizeof(char *) + 0x10000);
+    memset(ret, 0, 256 * sizeof(char *));
+    char *retBuffer = (char *)(ret + 256);
+    int found = 0;
     if (dir)
     {
-        char *strPtr = (char *)(list + 256);
-        int count = 0;
-        struct dirent *ent;
-        while ((ent = readdir(dir)))
+        struct dirent *dp;
+        while ((dp = readdir(dir)))
         {
-            if (ent->d_name[0] != '.' && strncmp(ent->d_name, "fs_", 3))
+            if (dp->d_name[0] != '.' && strncmp(dp->d_name, "fs_", 3))
             {
-                strcpy(strPtr, ent->d_name);
-                list[count++] = strPtr;
-                strPtr += strlen(strPtr) + 1;
+                strcpy(retBuffer, dp->d_name);
+                ret[found] = retBuffer;
+                retBuffer += strlen(retBuffer) + 1;
+                found++;
             }
         }
         closedir(dir);
     }
-    return (const char **)list;
+    return ret;
 }

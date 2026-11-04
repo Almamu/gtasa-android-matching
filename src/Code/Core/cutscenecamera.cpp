@@ -138,12 +138,9 @@ void FindSplinePathPositionVector(CVector *pResult, float *pPath, float Timer, U
     VP3.y = pPath[ArrayMarker + 5];
     VP3.z = pPath[ArrayMarker + 6];
 
-    bool UseConstantVelocity = false;
+    bool UseConstantVelocity = VP2.x == VPrev.x && VP2.y == VPrev.y && VP2.z == VPrev.z;
 
     float t = TimerFraction;
-
-    if (VP2.x == VPrev.x && VP2.y == VPrev.y && VP2.z == VPrev.z)
-        UseConstantVelocity = true;
 
     if (UseConstantVelocity == false)
     {
