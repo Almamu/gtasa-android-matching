@@ -1494,9 +1494,9 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
 
         CTheScripts::ClearSpaceForMissionEntity(vecPosition, pNewBoat);
 
+        pNewBoat->SetStatus(STATUS_ABANDONED);
         pNewBoat->m_nVehicleFlags.bIsLocked = true;
         pNewBoat->m_nVehicleFlags.bEngineOn = false;
-        pNewBoat->SetStatus(STATUS_ABANDONED);
         JoinCarWithRoadSystem(pNewBoat);
         pNewBoat->AutoPilot.Mission = 0;
         pNewBoat->AutoPilot.TempAction = 0;
@@ -1554,15 +1554,15 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
 
         CTheScripts::ClearSpaceForMissionEntity(vecPosition, pNewVehicle);
 
-        pNewVehicle->m_nVehicleFlags.bIsLocked = true;
         pNewVehicle->SetStatus(STATUS_ABANDONED);
+        pNewVehicle->m_nVehicleFlags.bIsLocked = true;
         JoinCarWithRoadSystem(pNewVehicle);
 
         pNewVehicle->AutoPilot.TempAction = 0;
-        pNewVehicle->AutoPilot.OldLane = pNewVehicle->AutoPilot.NewLane = 0;
-        pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.ActualSpeed = 13;
         pNewVehicle->AutoPilot.DrivingMode = 0;
+        pNewVehicle->AutoPilot.CruiseSpeed = pNewVehicle->AutoPilot.ActualSpeed = 13;
         pNewVehicle->AutoPilot.Mission = 0;
+        pNewVehicle->AutoPilot.OldLane = pNewVehicle->AutoPilot.NewLane = 0;
 
         pNewVehicle->m_nVehicleFlags.bEngineOn = false;
         pNewVehicle->m_nVehicleFlags.bHasBeenOwnedByPlayer = true;
@@ -4867,7 +4867,7 @@ float CCarCtrl::FindSpeedMultiplier(float Angle, float MaxAngle, float MinAngle,
 
     Angle = CMaths::Abs(Angle);
     Angle = CMaths::Max(Angle - MaxAngle, 0.0f);
-    Result = 1.0f - (1.0f - MinSpeed) * (Angle / (MinAngle - MaxAngle));
+    Result = 1.0f - (Angle / (MinAngle - MaxAngle)) * (1.0f - MinSpeed);
     if (Angle > MinAngle - MaxAngle)
         Result = MinSpeed;
 

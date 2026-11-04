@@ -13,13 +13,13 @@ void CBug::AppendData(void *data, unsigned int size)
     if (m_buff)
         delete[] (char *)m_buff;
 
-    m_buff = tmp;
     m_buff_size += size;
+    m_buff = tmp;
 }
 
 void CBug::SetField(int id, void *data, unsigned int size)
 {
-    int new_size = size + 8;
+    int new_size = size + 2 * sizeof(int);
     char *tmp = new char[new_size];
 
     memcpy(tmp, &id, sizeof(id));
@@ -104,11 +104,14 @@ void CBug::SetComponent(unsigned int val)
 
 void CBug::BeginField(const char *name, const char *dtype)
 {
-    int name_len = strlen(name);
-    int type_len = strlen(dtype);
+    int name_len = 0;
+    int type_len = 0;
     int offset;
 
-    int size = name_len + type_len + 8;
+    name_len = strlen(name);
+    type_len = strlen(dtype);
+
+    int size = name_len + type_len + 2 * sizeof(int);
     char *tmp = new char[size];
 
     offset = 0;
@@ -142,12 +145,12 @@ void CBug::EndCustomFieldData()
 
 void CBug::AddCustomFieldData(void *data, unsigned int size)
 {
-    char *tmp = new char[size + 4];
+    char *tmp = new char[size + sizeof(size)];
 
     memcpy(tmp, &size, sizeof(size));
-    memcpy(tmp + 4, data, size);
+    memcpy(tmp + sizeof(size), data, size);
 
-    AppendData(tmp, size + 4);
+    AppendData(tmp, size + sizeof(size));
 
     delete[] tmp;
 }

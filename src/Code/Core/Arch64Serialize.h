@@ -72,3 +72,34 @@ public:
     Int32 EndOfScriptedCutscenePC;
     Bool8 ThisMustBeTheOnlyMissionRunning;
 };
+
+// CIPLFileBinaryHeader as stored in a binary IPL file (arm64 DWARF, Arch64Serialize.h:1326): the offsets stored as
+// plain 32-bit values
+struct CIPLFileBinaryHeaderSerialize
+{
+    int16 iNumObjectInstance;
+    int16 iNumMultiBuilding;
+    int16 iNumZone;
+    int16 iNumCullZone;
+    int16 iNumOcclusionVolume;
+    int16 iNumEntryExit;
+    int16 iNumGarage;
+    int16 iNumPickup;
+    int16 iNumCarGenerator;
+    int16 iNumStuntJump;
+    int16 iNumTimeCyclesMod;
+    int16 iNumPath;
+
+    fakePtr pObjectInstances;
+    fakePtr pMultiBuildings;
+    fakePtr pZones;
+    fakePtr pCullZones;
+    fakePtr pOcclusionVolumes;
+    fakePtr pEntryExits;
+    fakePtr pGarages;
+    fakePtr pPickups;
+    fakePtr pCarGenerators;
+    fakePtr pStuntJumps;
+    fakePtr pTimeCyclesMods;
+    fakePtr pPaths;
+};
