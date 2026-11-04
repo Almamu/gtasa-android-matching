@@ -6,6 +6,9 @@
 PIC code reaches a global through a literal word holding the distance from an `add rX, pc` to the global's GOT
 entry (or to the global itself, for file-static data). This prints the symbol behind each such pair, which names
 the statics a function stores to (and in what order) when reproducing it.
+
+On the arm64 library (lib/arm64-v8a), it resolves each `adrp xN, page` ... `ldr xD, [xN, #lo12]` (a GOT slot) or
+`add xD, xN, #lo12` (the global itself) instead.
 """
 import argparse
 import os
@@ -30,7 +33,7 @@ def main():
     start = sym.value & ~1
     out = subprocess.run(["llvm-objdump", "-d", "--no-show-raw-insn", f"--start-address={start}",
                           f"--stop-address={start + sym.size}", args.binary], capture_output=True, text=True).stdout
-    got = {off: name for off, typ, name, _ in m.relocs[".rel.dyn"] if name}
+    got = {off: name for off, typ, name, _ in m.relocs[m.dynrel] if name}
     by_addr = {s.value & ~1: s.name for s in m.symtab if s.name and s.size}
     pending = {}
     for line in out.splitlines():
@@ -38,6 +41,17 @@ def main():
         if not ins:
             continue
         addr, op, operands = int(ins.group(1), 16), ins.group(2), ins.group(3)
+        if m.arm64:
+            page = re.match(r"(x\d+), 0x([0-9a-f]+)", operands)
+            if op == "adrp" and page:
+                pending[page.group(1)] = int(page.group(2), 16)
+                continue
+            use = re.match(r"([xw]\d+), \[?(x\d+), #(0x[0-9a-f]+|\d+)\]?$", operands)
+            if op in ("ldr", "add") and use and use.group(2) in pending:
+                target = pending[use.group(2)] + int(use.group(3), 0)
+                name = got.get(target) if op == "ldr" else None
+                print(f"{addr:x} {use.group(1)}: " + (name if name else f"{by_addr.get(target, hex(target))} (direct)"))
+            continue
         lit = re.match(r"(r\d+|r12|lr), \[pc, #0x[0-9a-f]+\]\s+@ (0x[0-9a-f]+)", operands)
         if op.startswith("ldr") and lit:
             pending[lit.group(1)] = int(lit.group(2), 16)
