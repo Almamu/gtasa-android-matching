@@ -5776,7 +5776,11 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun, eOrdnanceType &iFi
                 // at ISel, which inverts `ugt 1500` in the DAG and canonicalises it to `cmp 1501; blo`. The original
                 // branched `bhi` to the success block (reversed to `bls` by block placement), so its fail block came
                 // first; only this early-return form does that. Confirmed in the IR: the positive form's optimised IR
-                // with its fail block moved before the success block gives the original's bytes.
+                // with its fail block moved before the success block gives the original's bytes. The decision is
+                // SelectionDAGBuilder::visitSwitchCase (ISel): the second CaseBlock of the split `and` inverts its
+                // condition when its true block is the next IR block. In the positive form the success block follows
+                // the compare from clang's emission on (no pass moves it); any other block there gives the original's
+                // compare (moving an unrelated block between them does), the fail block gives the whole function.
                 if (!pTarget || pTarget != plane->m_pLastMissileTarget || delta_ms <= 1500)
                 {
                     iFireOrdnance = ORDNANCE_TYPE_PRIMARY;
