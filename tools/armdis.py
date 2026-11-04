@@ -278,6 +278,13 @@ class Original:
                 pages.pop(dest, None)
         return start, size, items
 
+    def jump_table(self, name, adrp, add, count):
+        """The targets of the A64 jump table of `count` entries an `adrp` and `add` of function `name` point at:
+        32-bit offsets from the table's start."""
+        table = int(adrp.op_str.split("#")[1], 0) + int(add.op_str.split("#")[1], 0)
+        entries = struct.unpack(f"<{count}i", self.m.read(table, 4 * count))
+        return [table + e for e in entries]
+
     def _value(self, reg, t):
         """A note for a load of register `reg` from address `t`: the GOT slot's symbol, a float constant, or what the
         address is."""
@@ -338,6 +345,12 @@ class Object:
         """read(offset, size) over the section holding function `name` (offsets as in its items)."""
         data = self.elf.get_section(self.symbol(name)["st_shndx"]).data()
         return lambda a, n: data[a:a + n]
+
+    def jump_table(self, name, adrp, add, count):
+        """Original.jump_table: the relocations of the `add` and of the table's entries say where they point (an
+        entry's R_AARCH64_PREL32 is target - table, so its addend has the entry's offset in the table added)."""
+        sec, table = self.targets[self.symbol(name)["st_shndx"]][add.addr]
+        return [self.targets[sec][table + 4 * i][1] - 4 * i for i in range(count)]
 
     def function(self, name):
         sym = self.symbol(name)
