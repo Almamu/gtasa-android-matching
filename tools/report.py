@@ -29,7 +29,8 @@ build links from source (--linked, build/arm64/linked.txt; `make report-arm64` p
 identical to the original) counts whole, and linked, as armv7's do. Elsewhere matching is per function: a function
 matches when its unit's arm64 object (--objects, from `GTASA_ARCH=arm64 tools/cc.sh`) has a function of one of its
 names whose bytes equal the original's but for what the linker fills in (tools/funcdiff.py's comparison).
-config/nonmatching.csv and the wip/ drafts are armv7's and aren't used; nothing counts as non-matching. With no
+A function the object has with other bytes is non-matching. config/nonmatching.csv and the wip/ drafts are armv7's and
+aren't used. With no
 objects, everything is unmatched.
 """
 import argparse
@@ -174,11 +175,12 @@ def cu_owners(binary, units):
 
 
 def object_matches(objects, binary, counted):
-    """{(object, name)} of the counted functions whose unit's object under `objects` (build/arm64/cc/<object>) has
-    them matching the original: funcdiff's comparison, by the function's address in the original."""
+    """Two sets of (object, name) from the counted functions: those whose unit's object under `objects`
+    (build/arm64/cc/<object>) has them matching the original (funcdiff's comparison, by the function's address in the
+    original), and those it has but differing."""
     import funcdiff
     from elftools.elf.elffile import ELFFile
-    names, out = names_by_address(binary), set()
+    names, matching, differing = names_by_address(binary), set(), set()
     read = code_reader(binary, names)
     by_object = collections.defaultdict(list)
     for _, u, size, name, addr in counted:
@@ -191,11 +193,12 @@ def object_matches(objects, binary, counted):
             ours = funcdiff.object_functions(ELFFile(f))
         for addr, size, name in funcs:
             original = read(addr, size)
-            for n in names.get(addr, [name]):
-                if n in ours and funcdiff.first_difference(*ours[n], original) is None:
-                    out.add((obj, name))
-                    break
-    return out
+            present = [n for n in names.get(addr, [name]) if n in ours]
+            if any(funcdiff.first_difference(*ours[n], original) is None for n in present):
+                matching.add((obj, name))
+            elif present:
+                differing.add((obj, name))
+    return matching, differing
 
 
 def owners(units):
@@ -301,7 +304,7 @@ def main():
     if not arm64:  # armv7's: functions the armv7 build takes from the original
         with open(args.nonmatching) as f:
             nonmatching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
-    wip_matching = set()
+    wip_matching, differing = set(), set()
     if args.wip_matching and not arm64:
         with open(args.wip_matching) as f:
             wip_matching = {(r["object"], r["function"]) for r in csv.DictReader(f)}
@@ -342,7 +345,7 @@ def main():
         if path is not None:
             counted.append((path, u, size, name, addr))
     if arm64:
-        wip_matching = object_matches(args.objects, args.binary, counted)
+        wip_matching, differing = object_matches(args.objects, args.binary, counted)
     # a unit is linked when it builds from src/ with nothing taken from the original
     partial = {u["object"] for _, u, _, name, _ in counted if (u["object"], name) in nonmatching}
     leaf = collections.defaultdict(collections.Counter)
@@ -355,6 +358,8 @@ def main():
             if (u["object"], name) in wip_matching:
                 c["matching"] += size
                 c["functions_matching"] += 1
+            elif (u["object"], name) in differing:
+                c["non_matching"] += size
             continue
         if (u["object"], name) in nonmatching:
             c["non_matching"] += size

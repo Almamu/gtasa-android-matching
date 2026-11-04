@@ -286,10 +286,8 @@ void CBirds::Render()
             BirdMat.SetTranslate(pBird->Coors);
 
             if (pBird->Activity == 1 || pBird->Activity == 2)
-                BirdMat.GetTranslate().z +=
-                    CMaths::Sin(6.28f / pBird->FlapTime *
-                                ((CTimer::GetTimeInMilliseconds() + Bird * 100) % pBird->FlapTime)) *
-                    0.1f;
+                BirdMat.tz += 0.1f * CMaths::Sin(((CTimer::GetTimeInMilliseconds() + Bird * 100) % (pBird->FlapTime)) *
+                                                 (6.28f / (pBird->FlapTime)));
 
             RwV3d ScreenCoors;
             if (CSprite::CalcScreenCoors(BirdMat.GetTranslate(), &ScreenCoors, &ScaleX, &ScaleY, false, true))
@@ -297,17 +295,17 @@ void CBirds::Render()
                 float DisplayOrientation = pBird->Orientation;
                 BirdMat.xz = BirdMat.yz = 0.0f;
                 BirdMat.zz = pBird->Scale;
-                BirdMat.xx = CMaths::Cos(DisplayOrientation) * pBird->Scale;
-                BirdMat.yx = -CMaths::Sin(DisplayOrientation) * pBird->Scale;
+                BirdMat.xx = pBird->Scale * CMaths::Cos(DisplayOrientation);
+                BirdMat.yx = -pBird->Scale * CMaths::Sin(DisplayOrientation);
                 BirdMat.zx = 0.0f;
-                BirdMat.xy = CMaths::Sin(DisplayOrientation) * pBird->Scale;
-                BirdMat.yy = CMaths::Cos(DisplayOrientation) * pBird->Scale;
+                BirdMat.xy = pBird->Scale * CMaths::Sin(DisplayOrientation);
+                BirdMat.yy = pBird->Scale * CMaths::Cos(DisplayOrientation);
                 BirdMat.zy = 0.0f;
 
                 if (pBird->Activity == 1 || pBird->Activity == 2)
                 {
-                    UInt32 BirdIndices[30] = {0, 3, 1, 0, 2, 3, 2, 4, 5, 2, 5, 3, 0, 1, 3,
-                                              0, 3, 2, 2, 5, 4, 2, 3, 5, 0, 6, 7, 0, 7, 6};
+                    static UInt32 BirdIndices[30] = {0, 3, 1, 0, 2, 3, 2, 4, 5, 2, 5, 3, 0, 1, 3,
+                                                     0, 3, 2, 2, 5, 4, 2, 3, 5, 0, 6, 7, 0, 7, 6};
 
                     for (Int32 C = 0; C < 30; C++)
                     {
@@ -317,38 +315,38 @@ void CBirds::Render()
                             TempBufferVerticesStored + 8 + BirdIndices[C];
                     }
 
+                    Scale = 0.5f;
+
                     float Angle1 = -CMaths::Sin(
-                        6.28f / pBird->FlapTime *
-                        ((CTimer::GetTimeInMilliseconds() + Bird * 100 + pBird->FlapTime / 6) % pBird->FlapTime));
-                    float Angle2 = -CMaths::Sin(6.28f / pBird->FlapTime *
-                                                ((CTimer::GetTimeInMilliseconds() + Bird * 100) % pBird->FlapTime));
+                        (((CTimer::GetTimeInMilliseconds() + Bird * 100) + (pBird->FlapTime / 6)) % (pBird->FlapTime)) *
+                        (6.28f / (pBird->FlapTime)));
+                    float Angle2 = -CMaths::Sin(((CTimer::GetTimeInMilliseconds() + Bird * 100) % (pBird->FlapTime)) *
+                                                (6.28f / (pBird->FlapTime)));
 
-                    Angle1 /= CMaths::Max(pBird->Scale, 1.0f);
-                    Angle2 /= CMaths::Max(pBird->Scale, 1.0f);
+                    Angle1 /= MAX(pBird->Scale, 1.0f);
+                    Angle2 /= MAX(pBird->Scale, 1.0f);
 
-                    float Segment1X = CMaths::Cos(Angle1) * 0.5f;
-                    float Segment1Z = CMaths::Sin(Angle1) * 0.5f;
-                    float Segment2X = CMaths::Cos(Angle2) * 0.5f;
-                    float Segment2Z = CMaths::Sin(Angle2) * 0.5f;
+                    float Segment1X = Scale * CMaths::Cos(Angle1);
+                    float Segment1Z = Scale * CMaths::Sin(Angle1);
+                    float Segment2X = Scale * CMaths::Cos(Angle2);
+                    float Segment2Z = Scale * CMaths::Sin(Angle2);
 
-                    static const float YCoors[8] = {0.25f, -0.25f, 0.25f, -0.25f, 0.0f, -0.25f, -0.35f, -0.35f};
-                    static const float UCoors[8] = {0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.5f};
-                    static const float VCoors[8] = {0.5f, 0.5f, 0.75f, 0.75f, 1.0f, 1.0f, 1.0f, 0.5f};
+                    static float YCoors[8] = {0.25f, -0.25f, 0.25f, -0.25f, 0.0f, -0.25f, -0.35f, -0.35f};
+                    static float UCoors[8] = {0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.5f};
+                    static float VCoors[8] = {0.5f, 0.5f, 0.75f, 0.75f, 1.0f, 1.0f, 1.0f, 0.5f};
 
                     CVector Diff = pBird->Coors - TheCamera.GetPosition();
                     float Dist = Diff.Magnitude();
-                    UInt32 Opaqueness;
+                    UInt32 Opaqueness = 255;
 
                     if (Dist > pBird->Range * 0.7f)
                         Opaqueness =
-                            CMaths::Max((Dist - pBird->Range * 0.7f) / (pBird->Range * -0.3f) + 1.0f, 0.0f) * 255.0f;
-                    else
-                        Opaqueness = 255;
+                            255.0f * CMaths::Max(0.0f, 1.0f + (Dist - pBird->Range * 0.7f) / (pBird->Range * -0.3f));
 
                     for (Int32 Vertex = 0; Vertex < 8; Vertex++)
                     {
                         CVector VtxCoorsOrg, VtxCoors;
-                        UInt8 VertB, VertG, VertR;
+                        UInt8 VertR, VertG, VertB;
 
                         switch (Vertex)
                         {
@@ -398,9 +396,9 @@ void CBirds::Render()
 
                         VtxCoorsOrg.x = -VtxCoorsOrg.x;
                         VtxCoors = BirdMat * VtxCoorsOrg;
-                        VertR = VertR * 0.8f;
-                        VertG = VertG * 0.8f;
-                        VertB = VertB * 0.8f;
+                        VertR *= 0.8f;
+                        VertG *= 0.8f;
+                        VertB *= 0.8f;
 
                         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + Vertex + 8], VertR, VertG,
                                             VertB, Opaqueness);

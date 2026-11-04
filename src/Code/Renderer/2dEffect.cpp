@@ -399,7 +399,7 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len, vo
                 entryexit.openTime = 0;
                 entryexit.shutTime = 24;
 
-                if (effectFileSize == 0x2c || effectFileSize == 0x28)
+                if (effectFileSize == sizeof(CEntryExitAttr) || effectFileSize == sizeof(CEntryExitAttr) - 4)
                 {
                     RwStreamRead(pStream, &entryexit, effectFileSize);
 
