@@ -23,8 +23,9 @@ struct RpHAnimKeyFrame
 {
     RpHAnimKeyFrame *prevFrame;
     RwReal time;
+    // only in the 64-bit build: the arm64 DWARF has padding on line 116, between time (114) and q (118), which armv7's
+    // lacks; which macro the original tested is unconfirmed
 #if defined(__aarch64__)
-    // Only the arm64 DWARF has it (q at 0x10, size 0x30); the armv7 one doesn't (q at 8, size 0x24)
     RwUInt32 padding;
 #endif
     RtQuat q;

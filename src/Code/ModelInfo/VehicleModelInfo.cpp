@@ -1158,7 +1158,7 @@ void CVehicleModelInfo::PreprocessHierarchy()
     }
 }
 
-static const int32 wheelIds[4] = {5, 7, 2, 4};
+static int32 wheelIds[4] = {5, 7, 2, 4};
 
 void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransforms)
 {
@@ -1172,7 +1172,7 @@ void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn, bool bSkipTransfo
         for (pFrame = RwFrameGetParent(pFrame); pFrame; pFrame = RwFrameGetParent(pFrame))
             RwMatrixTransform(pNodeLTM, RwFrameGetMatrix(pFrame), rwCOMBINEPOSTCONCAT);
 
-        posn = *(CVector *)&pNodeLTM->pos;
+        posn = pNodeLTM->pos;
 
         RwMatrixDestroy(pNodeLTM);
     }
@@ -1392,7 +1392,7 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
 
         *(*ppData)++ = (u_native)RpMaterialGetColor(pMat);
         *(*ppData)++ = 4;
-        *(*ppData)++ = *(u_native *)RpMaterialGetColor(pMat);
+        *(*ppData)++ = *(uint32 *)RpMaterialGetColor(pMat);
 
         *(uint32 *)RpMaterialGetColor(pMat) |= 0xffffff;
 
@@ -1430,7 +1430,7 @@ RpMaterial *CVehicleModelInfo::SetEditableMaterialsCB(RpMaterial *pMat, void *pD
 
         *(*ppData)++ = (u_native)RpMaterialGetColor(pMat);
         *(*ppData)++ = 4;
-        *(*ppData)++ = *(u_native *)RpMaterialGetColor(pMat);
+        *(*ppData)++ = *(uint32 *)RpMaterialGetColor(pMat);
         RpMaterialGetColor(pMat)->red = ms_vehicleColourTable[index].red;
         RpMaterialGetColor(pMat)->green = ms_vehicleColourTable[index].green;
         RpMaterialGetColor(pMat)->blue = ms_vehicleColourTable[index].blue;
@@ -1447,7 +1447,7 @@ RpMaterial *RemoveWindowAlphaCB(RpMaterial *pMat, void *pData)
     {
         *(*ppData)++ = (u_native)RpMaterialGetColor(pMat);
         *(*ppData)++ = 4;
-        *(*ppData)++ = *(u_native *)RpMaterialGetColor(pMat);
+        *(*ppData)++ = *(uint32 *)RpMaterialGetColor(pMat);
         *(uint32 *)RpMaterialGetColor(pMat) = 0;
     }
 
@@ -1478,8 +1478,17 @@ void CVehicleModelInfo::SetEditableMaterials(RpClump *pClump)
 
 void CVehicleModelInfo::ResetEditableMaterials(RpClump *pClump)
 {
-    for (u_native *pData = gStoredMaterials; pData[0]; pData += 3)
-        *(u_native *)pData[0] = pData[2];
+    u_native *pData = gStoredMaterials;
+
+    for (; pData[0]; pData += 3)
+    {
+        u_native *pValue = (u_native *)pData[0];
+        int T = pData[1];
+        if (T == 8)
+            *pValue = pData[2];
+        else
+            *(uint32 *)pValue = pData[2];
+    }
 }
 
 RpMaterial *CVehicleModelInfo::GetEditableMaterialListCB(RpMaterial *pMaterial, void *pData)
@@ -1707,8 +1716,10 @@ RpAtomic *CVehicleModelInfo::SetEnvMapCoeffAtomicCB(RpAtomic *pAtomic, void *pDa
 
 RpMaterial *CVehicleModelInfo::SetEnvMapCoeffCB(RpMaterial *pMaterial, void *pData)
 {
+    UInt32 coeff = (u_native)pData;
+
     if (RpMatFXMaterialGetEffects(pMaterial) == rpMATFXEFFECTENVMAP)
-        RpMatFXMaterialSetEnvMapCoefficient(pMaterial, (u_native)pData / 1000.0f);
+        RpMatFXMaterialSetEnvMapCoefficient(pMaterial, coeff / 1000.0f);
 
     return pMaterial;
 }

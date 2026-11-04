@@ -55,9 +55,9 @@ bool WarBilling_RequestPurchase(const char *id)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
     jstring idString = env->NewStringUTF(id);
-    jboolean ret = env->CallBooleanMethod(GetThiz(), s_requestPurchase, idString);
+    bool ret = env->CallBooleanMethod(GetThiz(), s_requestPurchase, idString) == JNI_TRUE;
     env->DeleteLocalRef(idString);
-    return ret == JNI_TRUE;
+    return ret;
 }
 
 char priceBuffer[128];

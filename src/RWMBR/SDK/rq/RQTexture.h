@@ -65,12 +65,14 @@ protected:
           height(h),
           hasMips(mips),
           format(f),
-          xWrap(WM_Clamp),
-          yWrap(WM_Clamp),
-          mipMode(MM_None),
-          anisoMode(AM_Normal),
           target(NULL)
     {
+        // assigned in the body: the original's line table has the initialisers on the constructor's line (65) and
+        // these from line 67 (arm64 stores the four as one 16-byte constant)
+        xWrap = WM_Clamp;
+        yWrap = WM_Clamp;
+        mipMode = MM_None;
+        anisoMode = AM_Normal;
     }
 public:
     virtual ~RQTexture() {}  // vtable 0

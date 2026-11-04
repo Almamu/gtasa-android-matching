@@ -93,7 +93,7 @@ GlobalScene Scene;
 
 RwUInt8 RsKeyFromScanCode(RwUInt8 scan, RwBool shiftKeyDown)
 {
-    return (shiftKeyDown ? KeysShifted : KeysNormal)[scan];
+    return shiftKeyDown ? KeysShifted[scan] : KeysNormal[scan];
 }
 
 RwUInt32 RsTimer()

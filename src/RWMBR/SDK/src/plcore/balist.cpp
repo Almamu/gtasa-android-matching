@@ -44,7 +44,7 @@ void *_rwSListGetNewEntry(RwSList *sList, RwUInt32 hint)
         RwUInt8 *newElements;
 
         newElements = (RwUInt8 *)RwRealloc(
-            sList->listElements, sList->entrySize * (sList->numElementsAlloced + (sList->numElementsAlloced / 4)),
+            sList->listElements, (sList->numElementsAlloced + (sList->numElementsAlloced / 4)) * sList->entrySize,
             hint);
         if (newElements == NULL)
         {
@@ -72,7 +72,7 @@ void *_rwSListGetNewEntries(RwSList *sList, RwInt32 count, RwUInt32 hint)
 
         newElements = (RwUInt8 *)RwRealloc(
             sList->listElements,
-            sList->entrySize * (sList->numElementsAlloced + count + (sList->numElementsAlloced / 4)), hint);
+            (sList->numElementsAlloced + count + (sList->numElementsAlloced / 4)) * sList->entrySize, hint);
         if (newElements == NULL)
         {
             RWERROR(
