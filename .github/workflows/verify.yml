@@ -94,13 +94,19 @@ jobs:
           nix-shell nix/ci-shell.nix --run "unzip -o -j build/game.apk 'lib/arm64-v8a/*.so' -d lib/arm64-v8a"
           rm build/game.apk
 
-      # the objects are up to date (checked above), so this only splits the original, grafts, links and compares
+      # the objects are up to date (checked above), so this only splits the original, grafts, links and compares, for
+      # both architectures at once. arm64 links the units config/nonmatching-arm64.csv doesn't list, from source: a
+      # change that breaks one fails here. Its log comes after armv7's, so the two don't interleave
       - name: Link and compare
-        run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report'
-
-      # the units config/nonmatching-arm64.csv doesn't list, linked from source: a change that breaks one fails here
-      - name: Link and compare arm64
-        run: nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" ARCH=arm64'
+        run: |
+          nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" ARCH=arm64' > build/arm64-link.log 2>&1 &
+          arm64=$!
+          status=0
+          nix-shell nix/ci-shell.nix --run 'make -j"$(nproc)" report' || status=$?
+          wait "$arm64" || { status=1; echo "::error::the arm64 build failed; see its log below"; }
+          echo "== arm64"
+          cat build/arm64-link.log
+          exit "$status"
 
       # did the pull request cost wip/ drafts it didn't touch their matches (a header change)? Against main's last
       # successful build: build.yml's wip_matching artifact holds its build/wip-matching.csv and wip/

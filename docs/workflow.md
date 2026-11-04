@@ -164,8 +164,8 @@ treated as untrusted all the same: nothing a pull request brings may run where t
        original and no secrets: the compiler only reads the pull request's files. It then deletes the compiler's
        dependency files (Makefile fragments written from those sources) and checks with `make -q compile`, for both
        architectures, that nothing is left to compile;
-    2. fetches the originals and runs `make report`, then `make ARCH=arm64`, which only split, graft, link and
-       compare. A unit the change breaks on arm64 fails here, unless the pull request adds its row to
+    2. fetches the originals and runs `make report` and `make ARCH=arm64` at the same time, which only split, graft,
+       link and compare. A unit the change breaks on arm64 fails here, unless the pull request adds its row to
        `config/nonmatching-arm64.csv`, which shows in the diff. Functions lost in a unit that's already listed aren't
        caught (#1681);
     3. checks with `tools/wipcheck.py` that no `wip/` draft the pull request didn't touch lost a matching function,
