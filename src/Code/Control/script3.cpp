@@ -903,9 +903,9 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand)
             LatestCmpFlagResult = false;
         UpdateCompareFlag(LatestCmpFlagResult);
         if (ScriptParams[5])
-            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer, *(float *)&ScriptParams[1],
-                                                *(float *)&ScriptParams[2], *(float *)&ScriptParams[3],
-                                                *(float *)&ScriptParams[4], -100.0f);
+            CTheScripts::HighlightImportantArea((UInt32)(u_native)this + (u_native)PCPointer,
+                                                *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
+                                                *(float *)&ScriptParams[3], *(float *)&ScriptParams[4], -100.0f);
         if (CTheScripts::DbgFlag)
             CTheScripts::DrawDebugSquare(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
                                          *(float *)&ScriptParams[3], *(float *)&ScriptParams[4]);
