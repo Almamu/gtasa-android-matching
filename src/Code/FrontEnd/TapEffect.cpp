@@ -42,7 +42,7 @@ CTapEffect::~CTapEffect()
 
 void CTapEffect::Update()
 {
-    m_fScale += m_fRate * CWidget::GetElapsedTime();
+    m_fScale += CWidget::GetElapsedTime() * m_fRate;
     m_fRate = CMaths::Max(m_fRate - 250.0 * CWidget::GetElapsedTime(), 25.0f);
 
     float fScale = RsGlobal.screenWidth / 640.0f * m_fScale;

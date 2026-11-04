@@ -217,7 +217,7 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         {
             int nLines = CFont::GetNumberLines(m_RectClient.left, m_RectClient.bottom, m_messages[0].m_GxtString);
 
-            if (CFont::GetHeight(false) * nLines < m_RectClient.Height())
+            if (nLines * CFont::GetHeight(false) < m_RectClient.Height())
             {
                 m_RectClient.top = m_RectClient.bottom + nLines * CFont::GetHeight(false);
                 m_RectScreen.top = fPadding + m_RectClient.top;
@@ -262,7 +262,7 @@ void CWidgetHelpText::ProcessTopStyle()
         m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
         m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
         m_fBackdropAlpha = m_fTextAlpha;
-        fTargetYOffset = m_fTextHeight * nLines;
+        fTargetYOffset = nLines * m_fTextHeight;
 
         if (m_fTextAlpha == 1.0f && m_fYOffset == fTargetYOffset)
         {
@@ -275,7 +275,7 @@ void CWidgetHelpText::ProcessTopStyle()
         m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
         m_fTextAlpha = 1.0f;
         m_fBackdropAlpha = 1.0f;
-        fTargetYOffset = m_fTextHeight * nLines;
+        fTargetYOffset = nLines * m_fTextHeight;
 
         if (CTouchInterface::IsReleased(CTouchInterface::WIDGET_HELP_TEXT, NULL, 1))
             m_fStateTime = m_messages[0].m_fDisplayPeriod;
@@ -295,7 +295,7 @@ void CWidgetHelpText::ProcessTopStyle()
         m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
         m_fTextAlpha = 1.0f - CMaths::Min(m_fStateTime / 0.325f, 1.0f);
         m_fBackdropAlpha = 1.0f;
-        fTargetYOffset = m_fTextHeight * nLines;
+        fTargetYOffset = nLines * m_fTextHeight;
 
         if (m_fTextAlpha == 0.0f && m_fYOffset == fTargetYOffset)
         {
@@ -315,7 +315,7 @@ void CWidgetHelpText::ProcessTopStyle()
         m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, 0.325f);
         m_fTextAlpha = CMaths::Min(m_fStateTime / 0.325f, 1.0f);
         m_fBackdropAlpha = 1.0f;
-        fTargetYOffset = m_fTextHeight * nLines;
+        fTargetYOffset = nLines * m_fTextHeight;
 
         if (m_fTextAlpha == 1.0f && m_fYOffset == fTargetYOffset)
         {
@@ -356,7 +356,7 @@ void CWidgetHelpText::RenderTopStyle()
 
     int nLines = SetFontProps(m_messages[0].m_GxtString);
 
-    float fY = m_RectScreen.top - CFont::GetHeight(false) * nLines * 1.2f;
+    float fY = m_RectScreen.top - nLines * CFont::GetHeight(false) * 1.2f;
     float fX = m_RectScreen.left + m_RectScreen.Width() * 0.0125f;
 
     if (m_messages[0].m_nStatID)

@@ -155,11 +155,11 @@ void TryTattoo(const char *pTex, const char *pTattoo)
     if (!strcmp(pTex, "-"))
         pTex = NULL;
     int32 tattoo = atoi(pTattoo);
-    if (tattoo >= 1 && tattoo <= 8)
-    {
-        pData->m_pClothes->SetTextureAndModel(pTex, NULL, tattoo + CLOTHES_TEX_TATTOOS1 - 1);
-        CClothes::RebuildPlayer(CWorld::Players[0].pPed, false);
-    }
+    if (tattoo < 1 || tattoo > 8)
+        return;
+
+    pData->m_pClothes->SetTextureAndModel(pTex, NULL, tattoo + CLOTHES_TEX_TATTOOS1 - 1);
+    CClothes::RebuildPlayer(CWorld::Players[0].pPed, false);
 }
 
 int32 GetClothesModelFromName(const char *pName)
