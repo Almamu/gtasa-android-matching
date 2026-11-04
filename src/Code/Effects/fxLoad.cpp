@@ -27,6 +27,8 @@ bool8 FxManager_c::LoadFxProject(char *filename)
     // The columns say `txdFilename[len-4] = 'P';`, but indexed, the first store's address is (add FI, (add len, -4))
     // until the DAG combiner reassociates it, which it does after checking it against the 'C' store's (may alias), so
     // the two never share a chain to merge on (docs/symptoms/indexed-byte-stores-not-merged-from-an-unreassociated-...)
+    // arm64 confirms the index: its 'P' address is sext(len - 4) (lsl, add, asr), not this form's [x, #-4]. All seven
+    // indexed give arm64's instructions in another schedule, so both builds differ in how the stores are chained.
     *(txdFilename + len - 4) = 'P';
     txdFilename[len - 3] = 'C';
     txdFilename[len - 2] = '.';
