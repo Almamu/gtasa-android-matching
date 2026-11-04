@@ -130,6 +130,14 @@ python tools/virtcheck.py lib/armeabi-v7a/libGTASA.so src/Code/Event/Events.h   
 
 - `--check-src` compiles each header in `src/` on its own and asserts the DWARF's sizes and member offsets for the
   types it defines.
+- **Both architectures:** run it on `lib/arm64-v8a/libGTASA.so` too. It compiles the checks for the binary's
+  architecture (an ELF64 makes it set `GTASA_ARCH=arm64` for `tools/cc.sh`), and both must pass.
+  - Where the layouts differ, the original's own per-architecture source shows in the two DWARFs:
+    - a member or typedef declared on another line (`DWORD`, `CVehicleSaveStructure::m_Matrix`)
+    - a member only the arm64 DWARF has (`RpHAnimKeyFrame::padding`, `RtAnimKeyFrameHeader::padding`)
+    - pointers at 4-aligned offsets, which means a class packed to 4 (`CObject`, `CPickup`, `CPhone`, `CGarage`;
+      `#pragma pack(push, 4)`, which changes nothing on armv7)
+  - Conditionals are written `#if defined(__aarch64__)`; the original's macro is unconfirmed.
 - **Where a function was defined** is in the DWARF: a definition DIE that points at its declaration
   (`DW_AT_specification`) carries its own file and line when they differ, and none when it was defined in the class
   body. So `defsites.py` tells inline-in-the-header (and the line) from out-of-line in a `.cpp`, which decides what

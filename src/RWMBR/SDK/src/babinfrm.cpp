@@ -64,8 +64,8 @@ rwFrameList *_rwFrameListInitialize(rwFrameList *frameList, RwFrame *frame)
     fppCur = fppFrames;
     rwFrameListMakeBreadthFirst(&fppCur, frame);
 
-    frameList->frames = fppFrames;
     frameList->numFrames = numFrames;
+    frameList->frames = fppFrames;
 
     return frameList;
 }

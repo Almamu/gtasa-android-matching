@@ -31,7 +31,11 @@
 #include "../../OSWrapper/OS_BASE/LIB/LIBZipFile.cpp"
 #include "../../OSWrapper/OS_BASE/LIB/LIBInput.cpp"
 #include "../../OSWrapper/OS_BASE/LIB/LIBStringUtils.cpp"
+// Immersion's TouchSense isn't in the arm64 build: its DWARF has neither TouchSenseImm.cpp nor its functions, and
+// NVEventShutdown has no line 476 (delete g_touchSense)
+#if !defined(__aarch64__)
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/immersion/TouchSenseImm.cpp"
+#endif
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_apk_file/nv_apk_file.cpp"
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_event/nv_event.cpp"
 #include "../../OSWrapper/OS_AND/BUILD/jnilibs/nv_file/nv_file.cpp"

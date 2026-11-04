@@ -248,6 +248,11 @@ configuration). All 272 functions match, and `make` links it from `thirdparty/mp
   gives the same strings with either clang.
 - **`__LINE__`:** the messages pass `__LINE__`, so each file's line numbers are part of the code, and the game's
   line shifts below had to be reproduced (`tools/lines.py`, or pairing every function's line rows with ours).
+- **arm64** (#1928): the same `config.h` (`OPT_GENERIC`, `real` as `double`) and flags match all 272 functions and
+  give the original object's sections. The unit doesn't link only because ld tail-merged two of its strings into
+  other objects' (`TLE` into FileLoader_overlay's `CJ_BEAR_BOTTLE`, `TEXT` into OpenAL Soft's
+  `ALC_INVALID_CONTEXT`), whose pieces `tools/split64.py` leaves without mergeable string sections (journal
+  `2026-11-04-1558-arm64-openal-mpg123.md`).
 - **`Mobile/`** (ours, after upstream's `ports/MSVC++/`): `mpg123.h` defines `MPG123_NO_CONFIGURE` and includes the
   configure template `mpg123.h.in` (upstream's, unmodified: the DWARF's declarations in `Mobile/mpg123.h.in` are at
   upstream's lines), and `config.h` holds the settings. Game code includes `Mobile/mpg123.h`.
@@ -318,6 +323,15 @@ build, plus War Drum's `alConfigMob.c`, decompiled. All 424 functions of `Code/A
 - **Commons:** `RTPrioLevel` and `DisabledEffects` are tentative definitions here as in the original, whose link
   resolved them to `libOpenAL32.so`'s (`tools/split.py`'s `PATCHED_LIBS`, `LATE_COMMONS`); the relink does the same
   with our object.
+- **arm64** (#1929): the same source, flags and `config.h` match all 424 functions and give the original object's
+  sections (its numbered mapping symbols); `MOB_ConfigGetEnumByName`'s `blockName == NULL ? "root" : blockName` is
+  arm64's `csel ..., eq` (armv7 matches either spelling). The unit still doesn't link, for two reasons in
+  `tools/split64.py`'s model: it splits the object's constant pools into more sections than clang made (named 8- and
+  16-byte tables and select pairs it doesn't count as pool entries), so its piece goes without them ("objects
+  without their constant pools split out") with 22 sections where ours has 24, and the veneers' names differ; and ld
+  tail-merged three of its strings into other objects' (`channels` into pngread's `lost/gained channels`, `pause`
+  into OSWrapperInt's, `release` into TouchInterface's `crane_release`), whose pieces have no mergeable string
+  sections (journal `2026-11-04-1558-arm64-openal-mpg123.md`).
 
 ## Verifying a library
 
