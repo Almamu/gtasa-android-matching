@@ -309,7 +309,7 @@ void Interior_c::CalcExitPts()
                     break;
             }
 
-            // FAKEMATCH: the test is inverted so the else branch comes first. The arm64 line table has the
+            // FAKEMATCH (#1959): the test is inverted so the else branch comes first. The arm64 line table has the
             // `m_numGotoPts - 1` branch first (line 503, `i - 2` at 510), as `i == m_numGotoPts` would give; written
             // that way arm64 computes `i - 2` before `m_numGotoPts - 1` (FoldTwoEntryPHINode hoists the phi's first
             // incoming block first). armv7 matches either way. Swapping the stores in either branch doesn't help.

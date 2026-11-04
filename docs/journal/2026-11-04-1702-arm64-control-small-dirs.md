@@ -23,7 +23,7 @@ named most of them:
   same value, but arm64 reloads it.
 
 **FAKEMATCH:** `Interior_c::CalcExitPts` exit point 4: the test is written inverted (`i != m_numGotoPts`), against the
-line table's order; see the comment there and the cleanup issue.
+line table's order; see the comment there and #1959.
 
 **Open (not done):** `cheat.cpp` (`SetStatus` before `SetCarDoorLocks` in `VehicleCheat` matches both builds) and
 the other units #1811/#1813/#1815/#1818 are claimed by the maintainer, so untouched. `FurnitureManager`
