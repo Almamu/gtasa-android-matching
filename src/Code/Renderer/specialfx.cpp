@@ -216,8 +216,9 @@ void C3dMarkers::DirectionArrowSet(CVector pos, float fSize, Int32 r, Int32 g, I
     if (n == -1)
         return;
 
-    pos.z += 3.0f;
-    ms_directionArrows[n].pos = pos;
+    ms_directionArrows[n].pos.x = pos.x;
+    ms_directionArrows[n].pos.y = pos.y;
+    ms_directionArrows[n].pos.z = pos.z + 3.0f;
 
     ms_directionArrows[n].fSize = fSize;
 
@@ -757,7 +758,9 @@ void CBulletTraces::Render()
             RwIm3DVertexSetRGBA(&traceVertices[0], 255, 255, 128, 0);
             RwIm3DVertexSetRGBA(&traceVertices[1], 255, 255, 128, 0);
             RwIm3DVertexSetRGBA(&traceVertices[2], 255, 255, 128, 0);
-            RwIm3DVertexSetRGBA(&traceVertices[3], 255, 255, 128, traceAlpha);
+            // A direct float-to-byte conversion: arm64 converts it signed (fcvtzs), armv7 unsigned (vcvt.u32), as the
+            // original does; the macro's own conversion through RwUInt32 is unsigned on both (the cast's spelling is ours)
+            RwIm3DVertexSetRGBA(&traceVertices[3], 255, 255, 128, (RwUInt8)traceAlpha);
             RwIm3DVertexSetRGBA(&traceVertices[4], 255, 255, 128, 0);
             RwIm3DVertexSetRGBA(&traceVertices[5], 255, 255, 128, 0);
 
