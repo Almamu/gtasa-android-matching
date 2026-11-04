@@ -720,7 +720,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                 pVehicle->AutoPilot.LastTimeWeStartedTempActReverse = CTimer::GetTimeInMilliseconds();
 
                 if ((pVehicle->AutoPilot.Mission == MISSION_NONE || pVehicle->AutoPilot.Mission == MISSION_CRUISE) &&
-                    pVehicle->GetVehicleCreatedBy() != 2 && !pVehicle->m_nVehicleFlags.bMadDriver)
+                    pVehicle->GetVehicleCreatedBy() != MISSION_VEHICLE && !pVehicle->m_nVehicleFlags.bMadDriver)
                 {
                     pVehicle->AutoPilot.TempActionFinish = CTimer::GetTimeInMilliseconds() + 700;
                     pVehicle->AutoPilot.TempAction = TEMPACT_REVERSE;
@@ -749,7 +749,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
                 }
                 pVehicle->AutoPilot.LastTimeNotStuck = CTimer::GetTimeInMilliseconds();
 
-                if (pVehicle->GetVehicleCreatedBy() == 1)
+                if (pVehicle->GetVehicleCreatedBy() == RANDOM_VEHICLE)
                 {
                     switch (pVehicle->AutoPilot.DrivingMode)
                     {
@@ -1432,7 +1432,7 @@ void CCarAI::MakeWayForCarWithSiren(CVehicle *pVehicleWithSiren)
             (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
              pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) &&
             (pVehicle->GetStatus() == STATUS_SIMPLE || pVehicle->GetStatus() == STATUS_PHYSICS) &&
-            pVehicle->GetVehicleCreatedBy() == 1 && !pVehicle->GetIsLawEnforcer() &&
+            pVehicle->GetVehicleCreatedBy() == RANDOM_VEHICLE && !pVehicle->GetIsLawEnforcer() &&
             (!pVehicle->pDriver || pVehicle->pDriver->GetCharCreatedBy() == RANDOM_CHAR) &&
             pVehicle != pVehicleWithSiren && !pVehicle->m_nVehicleFlags.bIsAmbulanceOnDuty &&
             !pVehicle->m_nVehicleFlags.bIsFireTruckOnDuty && !pVehicle->m_nVehicleFlags.bMadDriver &&
