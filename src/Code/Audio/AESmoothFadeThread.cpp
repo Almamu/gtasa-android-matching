@@ -227,8 +227,8 @@ void CAESmoothFadeThread::Service()
 
                     // The fade's progress comes first, on lines 484-485 of its own, and the DWARF has no local
                     // for it: currentVol is reused (unconfirmed; armv7 can't tell, arm64 loads startVol after it)
-                    currentVol = (float)(m_currentTime - m_fadeRequests[i].timeRequested) /
-                                 (float)m_fadeRequests[i].duration;
+                    currentVol =
+                        (float)(m_currentTime - m_fadeRequests[i].timeRequested) / (float)m_fadeRequests[i].duration;
                     m_fadeRequests[i].currentVol =
                         m_fadeRequests[i].startVol + CMaths::Log10(currentVol * LinearVolDiff + 1.0f) * 20.0f;
                     m_fadeRequests[i].oalSource->SetVolume(m_fadeRequests[i].currentVol);

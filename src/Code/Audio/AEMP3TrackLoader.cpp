@@ -111,6 +111,7 @@ CAEDataStream *CAEMP3TrackLoader::GetDataStream(unsigned int TrackID)
     if (lookup.PackFile > m_numPacks)
         return NULL;
 
+    // The DWARF's `int len` (line 149): arm64 sign-extends `len + 25` for new[]
     len = strlen(m_pStreamPackTable[lookup.PackFile].BaseFilename);
     fileName = new char[len + 25];
     strcpy(fileName, "AUDIO\\STREAMS\\");

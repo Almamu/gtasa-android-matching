@@ -410,7 +410,8 @@ void CAEMP3BankLoader::LoadRequest(ZIPFile *inFile, int bankId, int soundId, int
     if (HasLoadTask(inFile, bankId, soundId, intoSlot))
         return;
 
-    LoadTask *newTask = new LoadTask;
+    // Value-initialised: arm64 zeroes the task's fields before the OSArray constructor runs
+    LoadTask *newTask = new LoadTask();
     newTask->fromZIP = inFile;
     newTask->bankId = bankId;
     newTask->soundId = soundId;

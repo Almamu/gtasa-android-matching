@@ -53,6 +53,7 @@ Bool8 CAEBankLoader::LoadBankSlotFile()
 
     m_pBankSlotData = new tBankSlot[m_nBankSlotCount];
 
+    // `sizeof(Int16)` (the count's size; the columns leave 13 characters for it) makes the size 64-bit on arm64
     dwBytesRead = CFileMgr::ReadEndian(hFile, m_pBankSlotData, (dwFileSize - sizeof(Int16)) / sizeof(tBankSlot));
 
     if ((dwFileSize - sizeof(Int16)) != dwBytesRead)

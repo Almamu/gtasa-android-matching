@@ -135,6 +135,8 @@ Bool8 CAEStaticChannel::SetAudioBuffer(OALBuffer *buffer, UInt16 SoundID, Int16 
 {
     UInt32 offset = 0, minSize;  // offset unused
 
+    // `!SampleRate` tests the 16-bit value; `SampleRate == 0` promotes it, and arm64 then keeps the zero-extended copy
+    // for the store below instead of extending it again there
     if (!SampleRate)
         return false;
 
