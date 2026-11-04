@@ -186,7 +186,7 @@ void CPopulation::Update(bool bAddPeds)
         {
             ms_nTotalGangPeds += ms_nNumGang[C];
         }
-        ms_nTotalPeds = ms_nTotalGangPeds + ms_nTotalCivPeds + ms_nNumCop + ms_nNumEmergency;
+        ms_nTotalPeds = ms_nTotalCivPeds + ms_nTotalGangPeds + ms_nNumCop + ms_nNumEmergency;
 
         if (!CCutsceneMgr::IsCutsceneProcessing() && bAddPeds)
         {
@@ -501,7 +501,7 @@ void CPopulation::ManagePopulation()
 Int32 CPopulation::FindNumberOfPedsWeCanPlaceOnBenches()
 {
     Int32 ReturnVal;
-    Int32 MaxNumCivilians = MIN(CPopCycle::m_NumOther_Peds, MaxNumberOfPedsInUse);
+    Int32 MaxNumCivilians = MIN(MaxNumberOfPedsInUse, CPopCycle::m_NumOther_Peds);
     MaxNumCivilians *= CPopulation::PedDensityMultiplier * CPopulation::FindPedMultiplierMotorway() *
                        CPopulation::FindPedDensityMultiplierCullZone();
 
@@ -765,7 +765,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
         !pPlayer->pPed->m_nPedFlags.bInVehicle &&
         (CCarCtrl::NumLawEnforcerCars >= pPlayer->pPed->GetPlayerWanted()->m_nMaxCopCarsInPursuit ||
          CCarCtrl::NumRandomCars >=
-             CCarCtrl::CarDensityMultiplier * CWorld::Players[PlayerForGeneration].CarDensityForCurrentZone ||
+             CWorld::Players[PlayerForGeneration].CarDensityForCurrentZone * CCarCtrl::CarDensityMultiplier ||
          CCarCtrl::NumLawEnforcerCars + CCarCtrl::NumRandomCars + CCarCtrl::NumMissionCars + CCarCtrl::NumParkedCars +
                  CCarCtrl::NumAmbulancesOnDuty + CCarCtrl::NumFireTrucksOnDuty >=
              CCarCtrl::MaxNumberOfCarsInUse))
@@ -1239,17 +1239,22 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc, const CVector &vecPos
 
         if (CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT))
         {
-            CPedPool &pool = CPools::GetPedPool();
             CPed *pClosest = NULL;
             float closestDist;
-            int i = pool.GetSize();
+
+            CPedPool &pool = CPools::GetPedPool();
+            CPed *pTestPed;
+            int i;
+            CVector dir;
+            float dist;
+            i = pool.GetSize();
             while (i--)
             {
-                CPed *pTestPed = pool.GetSlot(i);
+                pTestPed = pool.GetSlot(i);
                 if (pTestPed && pTestPed != pPed)
                 {
-                    CVector dir = pPed->GetPosition() - pTestPed->GetPosition();
-                    float dist = dir.MagnitudeSqr();
+                    dir = pPed->GetPosition() - pTestPed->GetPosition();
+                    dist = dir.MagnitudeSqr();
                     if (!pClosest || dist < closestDist)
                     {
                         closestDist = dist;
@@ -2427,7 +2432,7 @@ Int32 CPopulation::GeneratePedsAtAttractors(CVector Coors, float minRad, float m
             if (!pNearEntities[i]->GetRwObject())
                 continue;
 
-            if (pNearEntities[i]->GetAreaCode() != CGame::currArea)
+            if (CGame::currArea != pNearEntities[i]->GetAreaCode())
                 continue;
 
             C2dEffect *pEffect = pNearEntities[i]->GetRandom2dEffect(3, true);
