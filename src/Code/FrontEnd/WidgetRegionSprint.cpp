@@ -92,7 +92,8 @@ void CWidgetRegionSprint::Draw()
         CVector2D vPos(RsGlobal.screenWidth - RsGlobal.screenWidth * 0.015f,
                        RsGlobal.screenHeight - RsGlobal.screenHeight * 0.02f);
 
-        icon.top = vPos.y - (1.0 - m_fSprintEnergyPercentage) * fWidth;
+        icon.top = vPos.y;
+        icon.top -= fWidth * (1.0 - m_fSprintEnergyPercentage);
         icon.bottom = icon.top - fWidth * m_fSprintEnergyPercentage;
         icon.right = vPos.x;
         icon.left = vPos.x - fWidth;

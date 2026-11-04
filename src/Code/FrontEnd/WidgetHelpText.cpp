@@ -128,7 +128,7 @@ void CWidgetHelpText::ProcessMidScreenStyle()
         break;
 
     case STATE_WAITING:
-        m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, m_messages[0].m_fDisplayPeriod);
         m_fTextAlpha = 1.0f;
         m_fBackdropAlpha = 1.0f;
 
@@ -272,7 +272,7 @@ void CWidgetHelpText::ProcessTopStyle()
         break;
 
     case STATE_WAITING:
-        m_fStateTime = CMaths::Min(m_messages[0].m_fDisplayPeriod, m_fStateTime + m_fElapsedTime);
+        m_fStateTime = CMaths::Min(m_fStateTime + m_fElapsedTime, m_messages[0].m_fDisplayPeriod);
         m_fTextAlpha = 1.0f;
         m_fBackdropAlpha = 1.0f;
         fTargetYOffset = nLines * m_fTextHeight;
