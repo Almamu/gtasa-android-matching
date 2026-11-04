@@ -795,20 +795,18 @@ void CWeather::RenderRainStreaks()
             rainAlpha[i] = CurrentRainParticleStrength * 0.6f;
         }
 
-        x = xCoor[i];
-
         if (i & 1)
         {
-            vec = CVector(0.1f * Wind * WindDir.x, 0.1f * Wind * WindDir.y, 0.1f * Wind * WindDir.z);
+            x = xCoor[i] - 0.1f * Wind * WindDir.x;
+            y = yCoor[i] - 0.1f * Wind * WindDir.y;
+            z = zCoor[i] - 0.1f * Wind * WindDir.z;
         }
         else
         {
-            vec =
-                CVector(Rain * 0.1f * Wind * WindDir.x, Rain * 0.1f * Wind * WindDir.y, Rain * 0.1f * Wind * WindDir.z);
+            x = xCoor[i] - 0.1f * Rain * Wind * WindDir.x;
+            y = yCoor[i] - 0.1f * Rain * Wind * WindDir.y;
+            z = zCoor[i] - 0.1f * Rain * Wind * WindDir.z;
         }
-
-        y = yCoor[i];
-        z = zCoor[i];
 
         ySize = CGeneral::GetRandomNumberInRange(0.1f, 0.5f);
 
@@ -825,8 +823,8 @@ void CWeather::RenderRainStreaks()
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored], ShiftRandom.x + xCoor[i],
                            ShiftRandom.y + yCoor[i], ShiftRandom.z + zCoor[i]);
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], 210, 210, 230, rainAlpha[i] / 2);
-        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], x - vec.x + ShiftRandom.x,
-                           y - vec.y + ShiftRandom.y, z - vec.z + ySize + ShiftRandom.z);
+        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], x + ShiftRandom.x, y + ShiftRandom.y,
+                           z + ySize + ShiftRandom.z);
 
         TempBufferVerticesStored += 2;
         TempBufferIndicesStored += 2;

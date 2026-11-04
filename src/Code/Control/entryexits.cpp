@@ -798,10 +798,10 @@ bool CEntryExit::TransitionFinished(CPed *pPed)
     if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
         pPed->m_pMyVehicle->SetAreaCode(CGame::currArea);
 
-    if (CGame::currArea)
-        pPed->m_pLastEntryExit = this;
-    else
+    if (CGame::currArea == 0)
         pPed->m_pLastEntryExit = NULL;
+    else
+        pPed->m_pLastEntryExit = this;
 
     CEntryExitManager::AddEntryExitToStack(this);
 
