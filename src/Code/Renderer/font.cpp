@@ -626,6 +626,13 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
             // FAKEMATCH: the DWARF has no `h` (its HeightBase and styleScale are the constants 32 and 1). Computing the
             // height here puts an instruction before the inlined GetJIndex's language loads, so JumpThreading's
             // six-instruction scan doesn't PRE UsingRussianLanguage's load; the original had something else there (#865).
+            // Traced: without `h`, the block at the first JumpThreading after inlining is zext, add, trunc, load J,
+            // load K, or, load R: exactly 6 non-debug instructions above R, so FindAvailableLoadedValue (Loads.cpp,
+            // `available-load-scan-limit`, default 6; only debug intrinsics are skipped) reaches the block's top and
+            // SimplifyPartiallyRedundantLoad makes R a phi. Without `h` the function matches byte for byte with
+            // -mllvm -available-load-scan-limit=5 (or 4, 3, 2): the original had at least one more non-debug
+            // instruction in that block at that point, gone by the end (`h`'s ScaleY load is GVN'd with the inlined
+            // GetHeight's at the entry, s22 = ScaleY * 32 * 0.5).
             float h = RenderState.ScaleY * HeightBase * styleScale * 0.5f;
             int JIndex = GetJIndex(Character + 32);
             CSprite2d::AddToBuffer(
@@ -648,6 +655,8 @@ void CFont::PrintChar(float x, float y, GxtChar Character)
         case 1:
         case 2:
             Texy = Texy / 12.8;
+            // no code: the DWARF has Width as the constant 1 from this case's `if` to the end of the function
+            Width = 1.0f;
             if (!CharacterIsSpace && RenderState.Slope == 0.0f)
             {
                 if (Character >= 192)

@@ -50,6 +50,11 @@
 // tell: an identity inline leaves no instructions, so no inlined-subroutine entry). The real spelling is unknown:
 // every operand order of MAX(MIN()) and MIN(MAX()), and the nested-ternary clamps, miss on armv7 and arm64, and so
 // does peid() around the MIN instead of x. Cleanup: #956.
+// Traced (round 5): what peid() supplies is an unknown call (not yet known readnone) between the loads of the escaped
+// col's fields, until the CGSCC inliner: the pre-inliner EarlyCSE can't CSE a field load across a may-write call, so
+// each use of x keeps its own load and the module InstCombine can't merge the MIN compares. Opaque bounds don't do it
+// (peid(hi), peid(lo), both: 3856/3860/3676 bytes); `multiplier * peid(col.red)` with peid(col.red) in the re-clamps
+// matches, and so does peid(multiplier) in the first group, but the re-clamps (x = col.red) need it on the field.
 static inline float peid(float v)
 {
     return v;
