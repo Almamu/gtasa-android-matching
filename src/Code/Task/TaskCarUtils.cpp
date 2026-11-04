@@ -91,12 +91,24 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(const CPed &ped, const CVehicle &
             bFreeDoor = true;
         }
 
-        // FAKEMATCH: the else branches (re-storing the 999.0 default) and the inverted innermost test (#1285).
+        // FAKEMATCH: the else branches (re-storing the 999.0 default) and the inverted innermost test (#1285). This
+        // form matches arm64 too and the `&&` chain doesn't (an IR difference): the original's IR has one forwarding
+        // block per failing test (each with its own bFreeDoor test), and the innermost test's fail block comes before
+        // the body in block order (with the test written the natural way round, only `cmp r0, #1; bne` differs).
         // The other doors are `&&` chains of three bracketed groups, one per line: the line table puts each group's
         // last branch past the group's text (95:68, 97:71), at the `&&` that ends the line (clang emits an `&&`'s
         // left side under the operator's location). This door's lines (109/111/113) have the same columns, but as a
         // chain it is 1092 bytes. The last group's branch is past its text too (113:88, as 99:88 and 80:88), so
         // something that leaves no code follows it on that line; what is unknown.
+        // Trace (#1285): the first InstCombine (the module pipeline's, before inlining) narrows the join's i8 bFreeDoor
+        // phi to i1 (SliceUpIllegalIntegerPHI, InstCombinePHI.cpp) and puts a `trunc`/`icmp ne i8 bFreeDoor.0, 0` at
+        // the end of each block that brings bFreeDoor.0 in. Here those are three else blocks, kept alive through the
+        // first two SimplifyCFGs by their stores to v2DToBackRight (memory until MagnitudeSqr is inlined and the second
+        // SROA promotes it); the backend tail-merges them into the original's one fail block with one normalisation.
+        // As a chain, the door's empty end block is removed by the first SimplifyCFG (before SROA), the failing tests
+        // branch straight to the join and get one `icmp ne` each (1092 bytes). With one shared else block bFreeDoor.0
+        // has a single use, so InstCombine narrows that phi to i1 as well and the normalisation is gone (1012). The
+        // original therefore brought bFreeDoor.0 into the join through two or more separate, non-empty blocks.
         if (!bRequireSeatNotBeingUsed || !vehicle.pPassengers[0])
         {
             if (!bRequireDoorNotBeingUsed || !(vehicle.m_nGettingInFlags & 8))
@@ -1300,8 +1312,9 @@ CTaskUtilityLineUpPedWithCar::~CTaskUtilityLineUpPedWithCar()
 // (positions 19-24 after the 19 quick-path locals of its RtQuatConvertToMatrix and sin macros) keeps its own order
 // only if at least ~4 more allocas declared before it take the phi path. The DWARF's four flags bBlendUpToGround ...
 // bBlendToPosition (lines 2109-2112, all const 0) do that once they are stored to outside the entry block: the
-// FAKEMATCH stores in `if (pAnim)`. Where the original stored them is unknown; any block but the entry gives the
-// same bytes (a placement sweep, 2026-11-02). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
+// stores in `if (pAnim)`. Where the original stored them is undecidable (#1277): any block but the entry gives the
+// same bytes (a placement sweep, 2026-11-02), and arm64 can't tell either (its copy differs from ours elsewhere, the
+// same with or without the stores). Also from the DWARF: bIsUpsideDown is `= false` and set in an `if`
 // (line 2118's columns fit `if(pVehicle->GetMatrix().GetUp().z <= -0.8f)`, 2122 tests it), fTotalTime holds 600
 // (`= 600.0f;` before the division), and the bike branch's getin blend is `MIN(1.0f, 2.0f * t)` (one location,
 // `vmovle`), and fGravityZStep holds the sum movespeed.z + step (its location list, d1; line 2467:27 stores it to
@@ -1345,9 +1358,9 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle, CA
 
     if (pAnim)
     {
-        // FAKEMATCH (#1277): the DWARF has these four flags (const 0) but no use of them; stores in a block other than
-        // the entry take them off mem2reg's quick path, which is what leaves the getout branch's slerp scalar. Where
-        // the original stored them is unknown.
+        // The DWARF has these four flags (const 0) but no use of them; stores in a block other than the entry take
+        // them off mem2reg's quick path, which is what leaves the getout branch's slerp scalar. Where the original
+        // stored them is undecidable from both binaries (#1277).
         bBlendUpToGround = false;
         bBlendUpFromGround = false;
         bBlendDownToSeat = false;

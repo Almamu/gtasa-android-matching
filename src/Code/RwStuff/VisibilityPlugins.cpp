@@ -902,17 +902,23 @@ RwBool CVisibilityPlugins::DefaultVisibilityCB(RpClump *pClump)
 
 RwBool CVisibilityPlugins::FrustumSphereCB(RpClump *pClump)
 {
-    // FAKEMATCH: the original's sphere is 16-aligned on the stack (the copy stores with :128 after realigning sp);
-    // the DWARF only says RwSphere
-    RwSphere sphere __attribute__((aligned(16)));
+    // The original's sphere is 16-aligned on the stack (the copy stores with :128 after realigning sp): the four
+    // scalar copies are SLP-vectorised into a <4 x float> store, and InstCombine raises the alloca to the vector's
+    // 16-byte preferred alignment. The radius comes first: GetColModel's surviving copy is on the line before
+    // GetBoundOffset's (1575, 1576), GetBoundRadius leaves no code (its load joins the vector load), and the vector
+    // store and load take the x copy's '=' and `.x` columns (1576:18, 1576:61), which the parentheses give
+    RwSphere sphere;
     RwFrame *pFrame = RpClumpGetFrame(pClump);
     CClumpModelInfo *pModel = (CClumpModelInfo *)GetFrameHierarchyId(pFrame);
 
-    sphere = *(RwSphere *)&pModel->GetColModel().GetBoundOffset();
+    sphere.radius = pModel->GetColModel().GetBoundRadius();
+    sphere.center.x = (pModel->GetColModel().GetBoundOffset()).x;
+    sphere.center.y = (pModel->GetColModel().GetBoundOffset()).y;
+    sphere.center.z = (pModel->GetColModel().GetBoundOffset()).z;
 
     RwV3dTransformPoints(&sphere.center, &sphere.center, 1, RwFrameGetLTM(pFrame));
 
-    return RwCameraFrustumTestSphere(ms_pCamera, &sphere) != rwSPHEREOUTSIDE;
+    return (RwCameraFrustumTestSphere(ms_pCamera, &sphere) != rwSPHEREOUTSIDE);
 }
 
 RwBool CVisibilityPlugins::VehicleVisibilityCB(RpClump *pClump)

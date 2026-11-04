@@ -30,4 +30,18 @@ enum
     CAR_MISC_D,
     CAR_MISC_E,
     MAX_CAR_NODES,
+
+    // the quad bike's frames, a later group of the same enum (the DWARF has plane, heli and truck groups in
+    // between; each group restarts at its own value, 11 here: how the original spelled it is unconfirmed)
+    QUAD_NULL = 11,
+    QUAD_BODY_F,
+    QUAD_BODY_R,
+    QUAD_SUSPENSION_RF,
+    QUAD_SUSPENSION_LF,
+    QUAD_REAR_AXLE,
+    QUAD_HANDLEBARS,
+    QUAD_MISC_A,
+    QUAD_MISC_B,
+    QUAD_MISC_C,
+    MAX_QUAD_NODES,
 };

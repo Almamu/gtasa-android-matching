@@ -157,7 +157,7 @@ void CDarkel::DrawMessages()
 
             CFont::SetBackground(false, false);
             CFont::SetProportional(true);
-            CFont::SetFontStyle(2);
+            CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
             CFont::SetRightJustifyWrap(0.0f);
             CFont::SetEdge(0);
             CFont::SetWrapx(RsGlobal.screenWidth);
@@ -165,12 +165,12 @@ void CDarkel::DrawMessages()
             CFont::SetColor(HudColour.GetRGBA(5));
             CFont::SetScale(fCellHeight * 0.0325f);
 
-            CFont::SetOrientation(1);
+            CFont::SetOrientation(FO_LEFT);
             float fPadding = RectScreen.Width() * 0.03f;
             CFont::PrintString(RectScreen.left + fPadding, fTop + fCellHeight * 0.5f - CFont::GetHeight(false) * 0.5f,
                                TheText.Get("RAC_TIM"));
 
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
             UInt32 TimeLeft = TimeLimit - (CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart);
             sprintf(gString, "%d:%02d", TimeLeft / 60000, TimeLeft % 60000 / 1000);
             AsciiToGxtChar(gString, gGxtString);
@@ -182,11 +182,11 @@ void CDarkel::DrawMessages()
 
             fTop += fCellHeight + fGap;
 
-            CFont::SetOrientation(1);
+            CFont::SetOrientation(FO_LEFT);
             CFont::PrintString(RectScreen.left + fPadding, fTop + fCellHeight * 0.5f - CFont::GetHeight(false) * 0.5f,
                                TheText.Get("COOPKIL"));
 
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
             sprintf(gString, "%d", KillsNeeded > 0 ? KillsNeeded : 0);
             AsciiToGxtChar(gString, gGxtString);
             CFont::PrintString(RectScreen.right - fPadding, fTop + fCellHeight * 0.5f - CFont::GetHeight(false) * 0.5f,

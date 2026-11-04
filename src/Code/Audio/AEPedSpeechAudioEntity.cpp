@@ -515,10 +515,14 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1, CPed *pPed2)
     if (pPed2->m_PedSpeechAudioEntity.IsSpeechDisabled())
         return false;
 
-    // FAKEMATCH (#891): every ret of the original carries line 890 column 34, inside this block: a conditional branch
-    // whose two sides only become the same `return false` once the dead store to RelativePosition (the DWARF's local
-    // with no location) is gone, which SimplifyCFG then folds into an early ret that the other returns share (so the
-    // reservation's failures branch back to it). What the original tested and stored here is invented.
+    // The original's shape, its contents undecidable (#891): every ret of the original carries line 890 column 34, a
+    // conditional branch inside this block. SimplifyCFG's SimplifyCondBranchToTwoReturns (from SimplifyReturn, in the
+    // SimplifyCFG after TailCallElim) makes that ret: once the then-side is empty it is merged into the return block,
+    // leaving `br %c, %cleanup, %cleanup`, and the new `ret` takes the branch's location. The then-side must empty only
+    // after inlining (dead code through an inline helper; an empty block folds before inlining: 608 bytes), and the
+    // return block must be pure by then (RelativePosition's lifetime markers gone). Any such dead computation under
+    // any test gives the same code on armv7 and arm64, so what the original tested and computed here is unknown.
+    // Column 34 is the test's first `&&`/`||` (a chain's surviving branch keeps its first operator's column).
     if (s_bPedConversationHappening)
     {
         if (s_pConversationPed1 == pPed1 && s_pConversationPed2 == pPed2)
@@ -801,14 +805,16 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood()
             {
                 if (pMember->GetPedType() == PEDTYPE_GANG2)
                     bGangBanging = true;
-                // FAKEMATCH (#533): a single conditional expression preserves the loop and the original's
-                // one-line test shape, but the operator and voice ordering remain unconfirmed.
-                else if (pMember->m_PedSpeechAudioEntity.m_VoiceID == 26
-                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
-                         : pMember->m_PedSpeechAudioEntity.m_VoiceID == 37
-                             ? pMember->m_PedSpeechAudioEntity.m_PedType == 3
-                             : pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
-                                   pMember->m_PedSpeechAudioEntity.m_PedType == 3)
+                // The voice pairs start on line 1292, column 7, in the original, and the first pair's `&&` is at
+                // column 66, which leaves 13 columns for its voice: a named voice the DWARF has no enumerator for.
+                // Only voice 26 first gives the original's code (armv7 and arm64); the other two pairs' order can't
+                // be told apart (their compares are on line 0 in both).
+                else if ((pMember->m_PedSpeechAudioEntity.m_VoiceID == 26 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 32 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3) ||
+                         (pMember->m_PedSpeechAudioEntity.m_VoiceID == 37 &&
+                          pMember->m_PedSpeechAudioEntity.m_PedType == 3))
                     bGangBanging = true;
             }
         }
@@ -1995,6 +2001,11 @@ void CAEPedlessSpeechAudioEntity::Initialise()
     // the line of the second store it merged, the first bool after that memset: m_bPlayingSpeech = false on its own
     // line 3089 (1-tab indent, `=` at 19). Every order of the bools gives the same code; what's left is m_bFemale
     // (3098) stored before m_PedType (3096) (docs/symptoms/store-order-from-unchained-stores.md)
+    // Found (2026-11-04): the natural order (Int16 i declared at the top, the five bools from m_bPlayingSpeech, then
+    // m_PedType = 4, m_bFemale = false, b_Initialised = true) matches arm64 exactly, and this order doesn't. On armv7,
+    // that form's optimised IR gives the original once the 5-byte bool memset is replaced by `store i32 0` then
+    // `store i8 0` at its location (arm64 matches with the memset or byte-then-word stores, not word-then-byte). So the
+    // source order is the natural one, and the armv7 IR differs in how the bools reach the DAG: unknown how.
     m_bForceAudible = false;
     m_bFemale = false;
     m_PedType = 4;

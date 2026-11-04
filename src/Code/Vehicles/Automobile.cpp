@@ -1264,9 +1264,9 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRat
     matrix.Translate(posn);
     matrix.UpdateRW();
 
-    // FAKEMATCH: the original lays HideAllComps and ShowAllComps out right after OpenDoor (functions are emitted in
-    // order of first reference), so OpenDoor calls them (they're empty, so the calls leave no code); where in the
-    // body is unknown
+    // The original lays HideAllComps and ShowAllComps out right after OpenDoor on armv7 and arm64 alike (functions are
+    // emitted in order of first reference), so OpenDoor calls them; they're empty, so the calls leave no code. Where
+    // in the body is undecidable: calls at the start or the end give the same code and line table on both builds
     HideAllComps();
     ShowAllComps();
 }
@@ -1863,13 +1863,15 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType, CEntity *pDam
             {
                 CEntity *pEnt = GetDamageEntity();
 
-                // FAKEMATCH: the pEnt test must not be the same compare as line 3215's "&& pEnt", or jump threading
-                // copies 3215's FindPlayerVehicle call into the pEnt == NULL path; "pEnt && pDriver" does that, and
-                // "pDriver && pEnt" also matches but puts pDriver first, against the columns (pEnt 9, pDriver 15).
-                // The original's form is unknown
-                if (!(pEnt == NULL || pDriver == NULL))
+                // The original tests this->pDriver alone first (3186: the merged branch at the condition's start,
+                // col 9, pDriver's load at col 15) and pEnt in the inner if (or on the same line: the code and line
+                // table are the same). SimplifyCFG folds the two tests into one `and` branch before the first
+                // JumpThreading, so the edge to line 3215's block carries no known pEnt and its FindPlayerVehicle
+                // call isn't copied; with "pEnt && pDriver" that edge is pEnt's own test, and the block's cost, 6,
+                // is the threshold
+                if (this->pDriver)
                 {
-                    if (pEnt->GetIsTypeVehicle())
+                    if (pEnt && pEnt->GetIsTypeVehicle())
                     {
                         if (!(FindPlayerVehicle(-1, false) == this && ((CVehicle *)pEnt)->GetVehicleCreatedBy() == 2))
                         {
@@ -2514,8 +2516,10 @@ CPhysical *CAutomobile::SpawnFlyingComponent(int32 index, uint32 type)
     if (index == CAR_WINDSCREEN || type == 3 || type == 4)
     {
         vecTemp += GetMatrix().GetUp();
-        // FAKEMATCH: zz rather than GetUp().z, inferred from the rank arithmetic: through another address, EarlyCSE doesn't merge this load with the Translate's
-        // up.z, so Reassociate ranks that one after fTemp and puts fTemp first in its product (vmul s0, s6, s0)
+        // zz rather than GetUp().z (both are CMatrix members in the DWARF): through another address, EarlyCSE doesn't
+        // merge this load with the Translate's up.z, so Reassociate ranks that one after fTemp and puts fTemp first in
+        // its product (vmul s0, s6, s0). arm64 agrees: GetUp().z swaps that product's operands there too (fmadd), zz
+        // gives the original's (#811)
         if (GetMatrix().zz > 0.0f)
         {
             float fTemp = CMaths::Sqrt(m_vecMoveSpeed.x * m_vecMoveSpeed.x + m_vecMoveSpeed.y * m_vecMoveSpeed.y);
@@ -5349,11 +5353,11 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoint
 
     // bHalfSpeedCollision first: the flags load is at column 43, the first "||" after its 36 characters (and the line's
     // last "||", the branch, at column 103, fits "\tif (" and these names exactly).
-    // FAKEMATCH: the model test before the type test on line 8178 is picked by the code: written the other way round
-    // the "&&" is folded into the flags test's branch and the compare becomes "(flags & 0x9000) == 0", whose
-    // zero-compare heuristic lays the pEntity type tests out of line. Some support from the line table: the original's
-    // type-and-model compare sequence is all at 8178:39, a single location as this order gives (the "&&"), while the
-    // other order puts it at the model "==", 46 columns after the "(", which can't be column 39
+    // The model test before the type test on line 8178 is picked by the code: written the other way round the "&&" is
+    // folded into the flags test's branch and the compare becomes "(flags & 0x9000) == 0", whose zero-compare
+    // heuristic lays the pEntity type tests out of line (8 bytes over on armv7, 4 on arm64: both builds pick this
+    // order). The line table agrees: the original's type-and-model compare sequence is all at 8178:39, a single
+    // location as this order gives (the "&&"), where the other order spreads it over the model "==" (#811)
     if (m_nPhysicalFlags.bHalfSpeedCollision || m_nPhysicalFlags.bSkipLineCol || pEntity->GetIsTypePed() ||
         (m_nModelIndex == -2 && pEntity->GetIsTypeVehicle()))
     {
@@ -5679,7 +5683,9 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum)
         // branch compare. GetIsHandbrakeOn() keeps the test a call result until inlining, and GetSteerAngle() reads
         // m_fSteerAngle through CVehicle, as SetSteerAngle() stored it, so EarlyCSE forwards it and the arms can be
         // speculated by the SimplifyCFG that runs right after inlining, before instcombine. Either one alone, the
-        // bitfield read directly, a ternary, an inverted if, "== true" or "!= 0" keep the inverted (icmp eq) select
+        // bitfield read directly, a ternary, an inverted if, "== true" or "!= 0" keep the inverted (icmp eq) select.
+        // arm64 can't tell: all four getter/direct combinations give the same arm64 code (its own difference is
+        // elsewhere, around IsPlayerAllowedToGoInThisDirection)
         if (GetIsHandbrakeOn())
         {
             Set2ndSteerAngle(Get2ndSteerAngle() * HB_REARSTEER_RETURN_FRAC +
@@ -6509,7 +6515,9 @@ void CPed::DeadPedMakesTyresBloody()
 // variable. Separate locals reproduce that exactly; declared before pCar/pBike in this reverse order they match
 // byte for byte (other orders: same size, ratio 0.94-0.995). No natural shape found: moving the allocas out of
 // SROA's reach (GVN load PRE), the type test as if/else-if chains, continue forms, while loops and the switch as an
-// if chain all give one copy. pEntity is declared but never assigned: the original has no location for it, and
+// if chain all give one copy. arm64 has the copies too: a single pCar/pBike is 1336 bytes there against the
+// original's 1492 (this form is 1492, with the copies in another register order). pEntity is declared but never
+// assigned: the original has no location for it, and
 // pVehicle takes the node's pointer directly.
 void CPed::MakeTyresMuddySectorList(CPtrList &list)
 {

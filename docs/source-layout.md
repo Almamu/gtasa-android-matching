@@ -239,6 +239,10 @@ headers included. `tools/split.py` hands an ELF64 binary to `tools/split64.py` (
 pieces, `make` and `make report` are byte-identical before and after). About 15 seconds (the model is cached in
 `build/.cache/elfmodel64-*`), the link itself under a second.
 
+A mapping symbol doesn't always mark the start of its input section: a variable that's all one byte value is emitted
+as a fill, which makes none (`VehicleModelInfo.o`'s `.data` starts with `ms_compsToUse`, `{-1, -1}`, and its `$d.16` is
+4 bytes in). `Model._unmarked_starts` moves such a `.data` start back to the variable, from the compile unit's DWARF.
+
 ```sh
 python tools/split.py lib/arm64-v8a/libGTASA.so --link --compare   # build/arm64/split/obj, libGTASA.so, link.sh
 ```
@@ -300,7 +304,7 @@ What else it took:
   `tools/arm64link.py --write`: it grafts each compiled unit and links it alone with the other pieces (a directory
   of links per worker, about a minute for all 711), and lists the ones whose library differs, with the sections
   that do. Units that only fail together would show in `make ARCH=arm64`. A source change that breaks an arm64 unit
-  needs the list rewritten (CI's arm64 step reports it; pull requests aren't checked for arm64 yet, #1681).
+  needs the list rewritten (`verify / match` reports it on pull requests).
 - First run: **288 of the 711 compiled units link from source** and the build is identical. Of the 423 others, 155
   have code of another size (everything after them moves), 64 differ only in `.text`, and most of the rest in
   `.rodata` (constants or strings the split still writes as plain `.rodata`, or that the unit emits differently).

@@ -1,4 +1,5 @@
 #include "BoneNode.h"
+#include "../Animation/AnimManagerData.h"
 #include "../Animation/RpAnimBlend.h"
 #include "../Maths/Maths.h"
 #include "../../RWMBR/SDK/include/mbr/rtquat.h"
@@ -147,7 +148,7 @@ void BoneNode_c::Limit(float blend)
     fTempMinZ = m_minLimit.z;
     fTempMaxZ = m_maxLimit.z;
 
-    if (m_boneTag == 5)
+    if (m_boneTag == BONETAG_HEAD)
     {
         BoneInfo_t boneInfo = BoneNodeManager_c::ms_boneInfos[GetIdFromBoneTag(m_boneTag)];
         float fLimitRange = CMaths::Max(1.0f - CMaths::Abs(angles.x) / 45.0f, 0.0f);
@@ -299,38 +300,38 @@ void BoneNode_c::EulerToQuat(RwV3d *euler, RtQuat *quat)
 }
 
 BoneInfo_t BoneNodeManager_c::ms_boneInfos[32] = {
-    {0, -1, {-0.2f, 0.4f, 87.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {1, 0, {-1.8e+02f, -88.5f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {2, 1, {2.1f, 0.0f, -0.8f}, {3e+01f, 3e+01f}, {2e+01f, 2e+01f}, {5.0f, 6e+01f}},
-    {3, 2, {2.6f, 0.4f, 6.1f}, {1e+01f, 1e+01f}, {1e+01f, 1e+01f}, {15.0f, 1e+01f}},
-    {4, 3, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {5, 4, {-1.8f, -0.5f, -7.3f}, {65.0f, 65.0f}, {15.0f, 15.0f}, {45.0f, 45.0f}},
-    {6, 5, {-1.4f, -9.0f, 81.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {7, 5, {3.2f, 6.7f, 81.7f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {8, 5, {0.0f, 0.0f, 111.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {21, 4, {22.0f, 80.6f, -166.7f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {22, 21, {-5.4f, -45.0f, -13.0f}, {0.0f, 0.0f}, {0.0f, 115.0f}, {9e+01f, 45.0f}},
-    {23, 22, {0.0f, 0.0f, -13.6f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {135.0f, 13.0f}},
-    {24, 23, {113.4f, -4.0f, 6.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {25, 24, {0.0f, 0.0f, 19.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {26, 25, {0.0f, 0.0f, 13.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {31, 4, {-22.0f, -80.6f, -166.7f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {32, 31, {5.4f, 45.6f, -13.0f}, {0.0f, 0.0f}, {115.0f, 0.0f}, {9e+01f, 45.0f}},
-    {33, 32, {0.0f, 0.0f, -13.6f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {135.0f, 13.0f}},
-    {34, 33, {-113.4f, 4.0f, 6.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {35, 34, {0.0f, 0.0f, 19.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {36, 35, {0.0f, 0.0f, 13.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {41, 1, {176.0f, -7.7f, 165.9f}, {0.0f, 0.0f}, {2e+01f, 5.0f}, {3e+01f, 0.0f}},
-    {42, 41, {0.0f, 0.0f, -24.4f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {1.1e+02f, 0.0f}},
-    {43, 42, {-1.4f, -5.0f, 1e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {44, 43, {0.0f, 0.0f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {51, 1, {-176.0f, 7.7f, 165.9f}, {0.0f, 0.0f}, {5.0f, 2e+01f}, {3e+01f, 0.0f}},
-    {52, 51, {0.0f, 0.0f, -24.4f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {1.1e+02f, 0.0f}},
-    {53, 52, {1.4f, 5.0f, 1e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {54, 53, {0.0f, 0.0f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {302, 3, {15.1f, -1.9f, 81.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {301, 3, {-6.0f, 2.0f, 84.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-    {201, 2, {0.0f, 0.0f, 88.1f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_ROOT, -1, {-0.2f, 0.4f, 87.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_PELVIS, BONETAG_ROOT, {-1.8e+02f, -88.5f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_SPINE, BONETAG_PELVIS, {2.1f, 0.0f, -0.8f}, {3e+01f, 3e+01f}, {2e+01f, 2e+01f}, {5.0f, 6e+01f}},
+    {BONETAG_SPINE1, BONETAG_SPINE, {2.6f, 0.4f, 6.1f}, {1e+01f, 1e+01f}, {1e+01f, 1e+01f}, {15.0f, 1e+01f}},
+    {BONETAG_NECK, BONETAG_SPINE1, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_HEAD, BONETAG_NECK, {-1.8f, -0.5f, -7.3f}, {65.0f, 65.0f}, {15.0f, 15.0f}, {45.0f, 45.0f}},
+    {BONETAG_L_BROW, BONETAG_HEAD, {-1.4f, -9.0f, 81.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_BROW, BONETAG_HEAD, {3.2f, 6.7f, 81.7f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_JAW, BONETAG_HEAD, {0.0f, 0.0f, 111.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_CLAVICLE, BONETAG_NECK, {22.0f, 80.6f, -166.7f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_UPPERARM, BONETAG_R_CLAVICLE, {-5.4f, -45.0f, -13.0f}, {0.0f, 0.0f}, {0.0f, 115.0f}, {9e+01f, 45.0f}},
+    {BONETAG_R_FOREARM, BONETAG_R_UPPERARM, {0.0f, 0.0f, -13.6f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {135.0f, 13.0f}},
+    {BONETAG_R_HAND, BONETAG_R_FOREARM, {113.4f, -4.0f, 6.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_FINGERS, BONETAG_R_HAND, {0.0f, 0.0f, 19.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_FINGER01, BONETAG_R_FINGERS, {0.0f, 0.0f, 13.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_CLAVICLE, BONETAG_NECK, {-22.0f, -80.6f, -166.7f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_UPPERARM, BONETAG_L_CLAVICLE, {5.4f, 45.6f, -13.0f}, {0.0f, 0.0f}, {115.0f, 0.0f}, {9e+01f, 45.0f}},
+    {BONETAG_L_FOREARM, BONETAG_L_UPPERARM, {0.0f, 0.0f, -13.6f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {135.0f, 13.0f}},
+    {BONETAG_L_HAND, BONETAG_L_FOREARM, {-113.4f, 4.0f, 6.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_FINGERS, BONETAG_L_HAND, {0.0f, 0.0f, 19.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_FINGER01, BONETAG_L_FINGERS, {0.0f, 0.0f, 13.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_THIGH, BONETAG_PELVIS, {176.0f, -7.7f, 165.9f}, {0.0f, 0.0f}, {2e+01f, 5.0f}, {3e+01f, 0.0f}},
+    {BONETAG_L_CALF, BONETAG_L_THIGH, {0.0f, 0.0f, -24.4f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {1.1e+02f, 0.0f}},
+    {BONETAG_L_FOOT, BONETAG_L_CALF, {-1.4f, -5.0f, 1e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_TOE, BONETAG_L_FOOT, {0.0f, 0.0f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_THIGH, BONETAG_PELVIS, {-176.0f, 7.7f, 165.9f}, {0.0f, 0.0f}, {5.0f, 2e+01f}, {3e+01f, 0.0f}},
+    {BONETAG_R_CALF, BONETAG_R_THIGH, {0.0f, 0.0f, -24.4f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {1.1e+02f, 0.0f}},
+    {BONETAG_R_FOOT, BONETAG_R_CALF, {1.4f, 5.0f, 1e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_TOE, BONETAG_R_FOOT, {0.0f, 0.0f, 9e+01f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_L_BREAST, BONETAG_SPINE1, {15.1f, -1.9f, 81.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_R_BREAST, BONETAG_SPINE1, {-6.0f, 2.0f, 84.3f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
+    {BONETAG_BELLY, BONETAG_SPINE, {0.0f, 0.0f, 88.1f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
 };
 
 BoneNodeManager_c g_boneNodeMan;

@@ -101,7 +101,7 @@ void CWanted::Update()
     if (CTimer::GetTimeInMilliseconds() - m_LastTimeWantedDecreased > 1000)
     {
         bool bInCountrySide =
-            CWeather::WeatherRegion == WEATHER_REGION_DEFAULT || CWeather::WeatherRegion == WEATHER_REGION_DESERT;
+            CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT;
 
         if ((GetWantedLevel() <= WANTED_LEVEL1 || (bInCountrySide && CGame::currArea == 0)) &&
             (FindPlayerVehicle(-1, false) == NULL ||

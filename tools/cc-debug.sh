@@ -4,7 +4,7 @@
 # and the like work. Its code is clang.exe's (docs/toolchain.md#a-debug-build-of-the-compiler); a trace doesn't
 # change the object.
 #
-#   tools/cc-debug.sh [--lib] [--c|--c++] <source> <output.o> [extra flags...]
+#   tools/cc-debug.sh [--lib] [--c|--c++|--ir] <source> <output.o> [extra flags...]
 #
 # Same options as tools/cc.sh; everything after <output.o> goes to clang, e.g.
 #   cc-debug.sh src/Code/Maths/General.cpp /tmp/g.o -Isrc -mllvm -debug-only=regalloc 2> trace.txt
@@ -23,6 +23,7 @@ while [[ $# -gt 0 && $1 == --* ]]; do
     --lib) lib=1 ;;
     --c) lang=c ;;
     --c++) lang=c++ ;;
+    --ir) lang=ir ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -45,6 +46,8 @@ if [[ $lang == c++ ]]; then
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++/include"
     -isystem "$ANDROID_NDK_HOME/sources/android/support/include"
     -isystem "$ANDROID_NDK_HOME/sources/cxx-stl/llvm-libc++abi/include")
+elif [[ $lang == ir ]]; then
+  flags+=(-x ir -Wno-unused-command-line-argument)
 fi
 [[ $lib == 0 ]] && flags+=(-ffinite-math-only)
 

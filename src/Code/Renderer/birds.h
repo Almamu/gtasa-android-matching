@@ -29,6 +29,13 @@ public:
 class CBirds
 {
 public:
+    // The DWARF's anonymous enum in CBirds (birds.h:117): the bird types
+    enum
+    {
+        SEAGULL,
+        VULTURE,
+        PIGEON,
+    };
     static Int32 NumberOfBirds;
     static bool bHasBirdBeenShot;
     static CVector BirdShotAt;

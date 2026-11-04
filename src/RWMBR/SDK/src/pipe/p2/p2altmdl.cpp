@@ -7,8 +7,15 @@
 // _rxEmbeddedPacketBetweenNodes: its whole body is one macro in the original (every row is line 212, column 5; the
 // DWARF's blocks hold outputIndex, nodeTo, packet, outputMask and n, no cluster pointer). Its clearing loop's base
 // register (the cluster's numAlloced) comes from LSR's tie-break on the use-list order of `n - 1`
-// (docs/symptoms/lsr-base-register-from-use-list-order.md); the macro's one-word flags/stride clear gets it and is a
-// FAKEMATCH (#1062).
+// (docs/symptoms/lsr-base-register-from-use-list-order.md); the macro's one-word flags/stride clear gets it, and is
+// the original's shape (#1062): both builds clear the two halfwords with one 4-byte store at the cluster-index base
+// (arm64 `str wzr` at +0x28, next to a separate `data` store), and that store must already be one i32 store (or a
+// 4-byte memset) in the frontend's IR. LSR picks the base from the stores it sees, and nothing between the frontend
+// and LSR turns two i16 stores into one: InstCombine doesn't merge stores, MemCpyOpt's MemsetRange::
+// isProfitableToUseMemset declines a pair ("the code generator is capable of merging pairs") and with `data`'s store
+// next to them makes an 8-byte memset (arm64 `str xzr`, 292 bytes), and DAGCombiner's MergeConsecutiveStores runs
+// after LSR. Its spelling can't be decided: memset((_cl), 0, 4) gives the same object as this cast on armv7 (every
+// function) and the same code on arm64 (memset isn't declared by this unit's headers).
 #include "p2altmdl.h"
 #include "p2heap.h"
 
@@ -21,7 +28,7 @@
             { \
                 RxHeapFree(_rxHeapGlobal, (_cl)->data); \
             } \
-            /* FAKEMATCH: flags and stride cleared as one word (#1062) */ \
+            /* flags and stride cleared as one word: the original's one 4-byte store (#1062) */ \
             *(RwUInt32 *)&(_cl)->flags = 0; \
             (_cl)->data = NULL; \
             (_cl)->numAlloced = 0; \

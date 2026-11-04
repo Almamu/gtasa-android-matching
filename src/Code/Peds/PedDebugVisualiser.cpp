@@ -162,10 +162,10 @@ void CPedDebugVisualiser::SetRenderStates()
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION, (void *)rwALPHATESTFUNCTIONGREATER);
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)2);
 
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetBackground(false, false);
     CFont::SetWrapx(640.0f);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetProportional(true);
     CFont::SetColor(CRGBA(255, 255, 0, 200));
     CFont::SetEdge(1);

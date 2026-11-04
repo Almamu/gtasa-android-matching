@@ -561,14 +561,15 @@ void CPathFind::CheckGrid()
     {
         for (Node = 0; Node < NumNodesCarNodes[Region] + NumNodesPedNodes[Region]; Node++)
         {
-            // FAKEMATCH: the original's checks (lines 2220-2363) compiled to nothing but kept this loop. Something
-            // with a side effect that only folds after LoopDeletion keeps it (a test IndVars proves false): this one
-            // is invented. The DWARF agrees (IsolatedNodes and bAssertAtEnd constant 0, in that order; Neighbours,
-            // Node1 and Node2 never live). #697
+            // A stand-in (#697): the original's checks here (lines 2220-2363) compiled to nothing but kept this loop,
+            // and used Node as an index (arm64 widens the counter to 64 bits: ldrsw, sxtw). Any side effect that
+            // indexes with Node behind a test only IndVars folds (after LoopDeletion) gives both originals' code and
+            // DWARF (IsolatedNodes and bAssertAtEnd constant 0, in that order; Neighbours, Node1 and Node2 never
+            // live), so the binary can't tell what the checks were.
             if (Node < 0)
             {
                 IsolatedNodes++;
-                printf("CheckGrid: node %d %d\n", Region, Node);
+                printf("CheckGrid: isolated node %d %d (%d)\n", Region, Node, pNodes[Region][Node].NumberAdjNodes);
             }
         }
     }

@@ -20,8 +20,8 @@ void CWidgetButtonSchool::Draw()
     {
         CFont::SetBackground(false, false);
         CFont::SetProportional(true);
-        CFont::SetFontStyle(2);
-        CFont::SetOrientation(0);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+        CFont::SetOrientation(FO_CENTRE);
         CFont::SetEdge(0);
         CFont::SetDropColor(CRGBA(0, 0, 0, m_Color.alpha));
 

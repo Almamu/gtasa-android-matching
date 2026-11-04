@@ -1,56 +1,20 @@
-// CRope::Update doesn't match: it is the original's size (5468 bytes) and listed in config/nonmatching.csv, so the
-// build takes the original's bytes. `tools/idiff.py`: 0.685 with registers, 0.926 with `-m` (registers ignored).
-// Everything before the pickup switch (line 785) agrees instruction for instruction with registers ignored; what is
-// left is register allocation, which is global here (`this` is r11 in the original, r9 in ours), and the reloads
-// below. The switch's cases are in the order 3, 1, 2, 4..7 only to keep the original's size, and that order
-// contradicts the DWARF: the flags' location lists (`tools/dwcmp.py --loclists`) record which case blocks survived.
-// The original's bPickUpRCTiger/bPickUpObjects4..7 are `=0 =1` (case 3 has its own block), bPickUpObjects1 is
-// `const=0` (case 4's block tail-merged into case 6's, losing its DBG_VALUE) and case 1 has no block (folded into
-// the switch). All 240 orders with case 1 first and case 3 after cases 4 and 6 (e.g. 1, 2, 4, 5, 6, 3, 7) reproduce
-// every location list, and all 720 orders with case 1 first give 5464 bytes (4 short) without the reloads below
-// (with them, 5476 in any order). So the real order is one of those, and switching to it waits for the reloads.
-// The CMaths::Min/Max clamps of m_fWinchHeight take the constant first and DotPr is DotProduct(Diff, WeightSpeed),
-// as the inlined calls' parameters in the DWARF say (`dwcmp.py --inlined`; same code either way).
-// What the original's code still shows:
-// - case 2's ped test and case 7's objects test reload m_pWinchCarriedObject (through &m_pWinchCarriedObject spilled
-//   to sp+0x74; the arm64 build reloads it too, so it is the IR). Ours reuses the value line 738 loaded. Mechanism
-//   (`-debug-only=jump-threading,gvn`): the first JumpThreading threads the `if (bPickUpCars)` block after the switch
-//   (cost 0), which makes bPickUpPeds and the objects flags constants on the vehicle paths, so it then threads the
-//   vehicle exits past the ped test and case 7 past the objects flags' `or` block (cost 3). GVN then finds the ped
-//   load fully available (case 2 only) and PREs the objects load. If that first `if (bPickUpCars)` block costs 7 or
-//   more, nothing after it is threaded until the second JumpThreading, after GVN gave up on both loads: both reloads
-//   appear, in every case order (5476 bytes, 0.730). A dead statement after the switch does it (a FAKEMATCH, e.g.
-//   `EndOfRopeSpeed = aSpeeds[31] * CTimer::GetTimeStep();`: EarlyCSE keeps the loads it visited while they still had
-//   a user; InstCombine deletes them after JumpThreading). With m_RopeLength in it instead it is 5488 bytes, 0.877:
-//   `this` in r11, the frame is the original's (0x138) and all code before the switch matches with registers, but
-//   the GEP &m_RopeLength (fp+0x308) is then shared with the GapZ code and spilled, which the original doesn't have.
-//   Which real code costs 7 there and leaves nothing is open (the line table has no rows between 785 and 826). After
-//   the vehicle block is unlikely: its two code-less lines (865-866) mirror 902-903 after the ped block. The
-//   unused locals EndOfRopeSpeed, EndOfRopeCoorsLittleHigher and ObjUp (501) fit a dead statement there, but no
-//   candidate tried (about 50: aSpeeds/aCoors/member arithmetic into them or GapZ) gives more than 5476 or 0.877.
-//   With the aSpeeds statement and the DWARF's case order 1, 2, 4, 5, 6, 3, 7 the dispatch is the original's (tbh
-//   targets: case 1 straight into the vehicle code, case 2 the ped test with its reload, case 5 the objects flags
-//   test, case 7 its reload; that test reads three flag values, as the original's r4/lr/sp+0x7c): what is left is
-//   register allocation and the vehicle pickup block's placement (`idiff -m` 0.937, `this` in r10, frame 0x130).
-// - the vehicle pickup block is hotter in the original: `__builtin_expect(Dist < 2.5f, 1)` on the vehicle loop's
-//   test (probe only) gives `idiff -m` 0.964, frame 0x138, the block laid out after the loop and not tail-merged;
-//   expects on the RCTiger, WinchType and loop tests don't. BPI gives that `break` edge the loop-exit 4/128, so
-//   whatever the original has there makes it likelier (`i = 0` instead of break is threaded away: same object).
-// - line 829's columns (`lines.py --cols`, one line with six tabs: 11 pVehicle, 20 &&, 71 ||, 137 pDriver, 146 ||,
-//   257 the 539/473 `||`, 341/358/361 the flags) put the bike clause second, `CAR || (BIKE && !pDriver) || ...`,
-//   with 75 characters between it and the model tests (MONSTERTRUCK's alternative is 59); that order gives the
-//   same object.
-// - the original keeps ConstantHoisting's base -2566 in r12 from the switch through the ped loop (saved in r8 around
-//   IsPlayer) and the vehicle loop, with the vehicle loop's flags on the stack; ours rematerialises -2566 and keeps
-//   flags in r12/lr. The original lays the vehicle pickup block out right after the vehicle loop; ours (and the
-//   original's arm64 build) late: ours tail-merges its SetPosition/SetUsesCollision tail with the objects' pickup
-//   block, which the original's reload of lr inside it prevents (register allocation again).
-// - the DWARF has no location at all for bPickUpObjects1/2 in the original (ours: 1 from case 4's block).
-// Settled (same object or further): case 3 falling through into case 1, `default: break;`, no `case 5`, the vehicle
-// type tests reordered, `i = 0` instead of break, `bPickUpCars == true`, `m_pWinchCarriedObject == NULL`, the ped
-// test's operand order, `bPickUpCars && !m_pWinchCarriedObject` (adds a test), for loops instead of `while (i--)`
-// (also against the line table: 825/826 and 871/872 are separate lines), -jump-threading-threshold=0..4,
-// -memdep-block-scan-limit=4..40, `!prof` weights, the objects if in a bare block or the ped if's else.
+// CRope::Update matches. What decided the pickup code after the switch (785), all of it confirmed on both builds
+// (armv7 byte for byte, the arm64 build lib/arm64-v8a instruction for instruction):
+// - The vehicle test is `if (bPickUpCars || bPickUpRCTiger)` and case 3 doesn't set bPickUpCars. The `||` gives the
+//   vehicle block a second predecessor (the bPickUpRCTiger test), so when JumpThreading threads the switch's
+//   vehicle cases past the test, the phis SSAUpdater puts in the vehicle block survive and absorb the factored
+//   `.thr_comm` block's phis: the block's flag phis come out in the reverse of mem2reg's order (armv7 bPickUpObjects3,
+//   bPickUpObjects1, bPickUpRCTiger; arm64 bPickUpObjects1, bPickUpObjects3, bPickUpObjects7), which sets the
+//   registers from the switch on, the case 2/7 reloads of m_pWinchCarriedObject and the separate GapZ tails.
+//   With `if (bPickUpCars)` the test folds as soon as it's threaded and the factored block's phis (mem2reg's order)
+//   win. `bPickUpCars = true` in case 3 as well gives the same code (and the same location lists): the test is
+//   redundant then, so the shape with case 3 not setting it is the likelier source.
+// - The switch's cases are in the order 1, 2, 4, 5, 6, 3, 7, as the flags' location lists (`tools/dwcmp.py
+//   --loclists`) need: case 1 first, case 3 after cases 4 and 6.
+// - The CMaths::Min/Max clamps of m_fWinchHeight take the constant first and DotPr is DotProduct(Diff, WeightSpeed),
+//   as the inlined calls' parameters in the DWARF say (`dwcmp.py --inlined`; same code either way).
+// - the loops are written `while(i--)` (826/872: rows at 7, the `while`, and 13, the `i`).
+// - line 829's columns put the bike clause second, `CAR || (BIKE && !pDriver) || ...`.
 // Shapes the DWARF fixed: the objects test is `(bPickUpObjects4 && WONG_DISH) || (bPickUpObjects5 && KMB_ROCK) || ...`
 // one flag per model (lines 917-920); `pVehicle->WinchType == 0` (834:24); the hook-follows-the-carried-object block
 // (725-729) sits inside `if (pWeightPhys)`; line 981 negates (`GetUp() = -Temp`, Temp a copy of GetRight()); case 3
@@ -609,14 +573,6 @@ void CRope::Update()
 
                     switch (RopeType)
                     {
-                    case 3:
-                        bPickUpCars = true;
-                        bPickUpRCTiger = true;
-                        bPickUpObjects4 = true;
-                        bPickUpObjects5 = true;
-                        bPickUpObjects6 = true;
-                        bPickUpObjects7 = true;
-                        break;
                     case 1:
                         bPickUpCars = true;
                         break;
@@ -633,12 +589,19 @@ void CRope::Update()
                         bPickUpCars = true;
                         bPickUpObjects3 = true;
                         break;
+                    case 3:
+                        bPickUpRCTiger = true;
+                        bPickUpObjects4 = true;
+                        bPickUpObjects5 = true;
+                        bPickUpObjects6 = true;
+                        bPickUpObjects7 = true;
+                        break;
                     case 7:
                         bPickUpObjects2 = true;
                         break;
                     }
 
-                    if (bPickUpCars)
+                    if (bPickUpCars || bPickUpRCTiger)
                     {
                         CVehiclePool &VehPool = CPools::GetVehiclePool();
                         CVehicle *pVehicle;

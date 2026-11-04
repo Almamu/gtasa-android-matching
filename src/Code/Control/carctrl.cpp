@@ -1,6 +1,6 @@
 // CCarCtrl: the 122 functions of carctrl.cpp (138 with the weak copies the object emits), drafted from the binary.
 // FAKEMATCH: GenerateCarCreationCoors2 (FindNodePointer before the IsRegionLoaded test; see its note; #819).
-// FAKEMATCH: DragCarToPoint's ThisRoadObjectCouldMove call (layout; see its note; #1184).
+// DragCarToPoint's ThisRoadObjectCouldMove call is a stand-in for a use only the layout shows (see its note; #1184).
 // SteerAICarWithPhysicsFollowPath_Racing has the dead OldDirX..NewDirY computations the original has (see its note).
 // FindMaxSteerAngle (inlined everywhere) has the DWARF's locals (Speed, MaxForSpeed, BaseVal; MIN as a macro: no
 // CMaths::Min is inlined in the original); same bytes either way.
@@ -330,7 +330,19 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
             // loop's first block (then the index*28 isn't folded differently in the two blocks and MachineCSE keeps one
             // pointer, as the original does). The DWARF contradicts this order: the original has an inlined
             // IsRegionLoaded record here (whose load survives) and no FindNodePointer record; the pointer arithmetic is
-            // on the NumNeighbours line. The real shape is unknown (CurrentNode = NewNode at the loop's end: 0.78).
+            // on the NumNeighbours line. The line table has no row for this assignment (the loop's first row, 427, is
+            // the region test) and a free line between the DistanceAlongRoad and aNodesFoundSoFar lines at the end, so
+            // the original most likely wrote `CurrentNode = NewNode;` there: with that and the region test first, arm64
+            // matches (2928 bytes, either order) but armv7 is 12 bytes long. Trace (#819): the post-inline SROA splits
+            // CurrentNode into region [0,2) and index [2,4) slices (the IsEmpty/GetRegion loads and SetEmpty's store
+            // are i16 slices). The first InstCombine after it folds the region phi to an i32 phi, but the index phi of
+            // `lshr X, 16`s stays: InstCombiner::visitPHINode/FoldPHIArgOpIntoPHI (InstCombinePHI.cpp:891, 526) need
+            // every incoming lshr to have one use, and the latch's is EarlyCSE's merged copy of the extract of the
+            // inlined FindNodePointer(NewNode)'s by-value argument, which also feeds pNewNode's GEP. IR edit confirmed:
+            // one i32 phi with `lshr phi, 16` in the header (no line, as PHIArgMergedDebugLoc gives) and CurrentNode's
+            // whole copies taken from that phi gives 2924/2924. So the original's latch lshr had one use at that
+            // InstCombine; no source found. This order gets the same code from GVN's PRE of the loop-top load instead,
+            // with the lshr on this load's line.
             pCurrentNode = ThePaths.FindNodePointer(CurrentNode);
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
@@ -1578,10 +1590,12 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition, Bo
     }
 }
 
-// FAKEMATCH: __builtin_expect on bAddOffset. Without it the stack arg bClearCarOrientation is loaded into the
-// bAddOffset-test block and kept in r10 (288 bytes); the original reloads it at the Teleport call. An IR sweep of !prof
-// weights shows it matches for any probability of skipping the add below 50% except exactly the default 37.5% (12:20 of
-// the zero heuristic), so the original most likely had a different block frequency there, from a source shape not found.
+// The trailer has a case of its own with its own CAutomobile call: the original's CAutomobile call has no line-table
+// row (a line-0 run from the switch's compares to its branch), which is what branch folding leaves when it merges two
+// identical call blocks, and the switch's four separate successors give register allocation the block frequencies
+// that reload bClearCarOrientation at the Teleport call (with CAR and TRAILER sharing one block it stays in r10 from
+// the bAddOffset test, 288 bytes). The rows put the bike call 7 lines below the switch and ClearSpaceForMissionEntity
+// 15: CAR, BIKE, TRAILER with a blank line between the cases and no default fits; CAR, TRAILER, BIKE compiles alike.
 void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, float NewZ, Bool8 bClearCarOrientation,
                                     Bool8 bAddOffset)
 {
@@ -1592,7 +1606,7 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
         NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
     }
 
-    if (__builtin_expect(bAddOffset, TRUE))
+    if (bAddOffset)
     {
         NewZ += pVehicle->GetDistanceFromCentreOfMassToBaseOfModel();
     }
@@ -1614,13 +1628,15 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY, 
         switch (pVehicle->GetBaseVehicleType())
         {
         case VEHICLE_TYPE_CAR:
-        case VEHICLE_TYPE_TRAILER:
             ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
             break;
+
         case VEHICLE_TYPE_BIKE:
             ((CBike *)pVehicle)->PlaceOnRoadProperly();
             break;
-        default:
+
+        case VEHICLE_TYPE_TRAILER:
+            ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
             break;
         }
 
@@ -4273,10 +4289,11 @@ UInt8 CCarCtrl::FindPathDirection(CNodeAddress OldNode, CNodeAddress CurrentNode
         return 2;
 }
 
-// FAKEMATCH: the dead `(void)(LanesToChooseFrom - 1);` after the lanes if/else and the (Int8) cast in the slow-lane
-// MAX have no evidence in the DWARF/line table. The original needs the int-promoted LanesToChooseFrom in the merge
-// block (else the Int16 value crossing blocks gets a uxtah/uxth) and a slow-lane LanesToChooseFrom - 1 not shared
-// with the MIN (else the clamp's cmov ties to the other register and the slow lane is not a conditional add)
+// The lane-change test and the clamps are in a block of their own: the line table's columns put them one level
+// deeper than the fast-lane test (the clamps' MIN/MAX at column 33, the fast lane's member at 26). The block's test
+// uses LanesToChooseFrom (int-promoted at the join, which the code needs: a plain block gives a uxth there and shares
+// the slow lane's LanesToChooseFrom - 1 with the MIN) and is always true for a 3-bit field, so it folds away: the
+// binary can't tell `>= 0` from `> -1`, `< 8` or `<= 7` (all give both builds' code; #808).
 bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY, float CarZ, CVehicle *pCarWeChase)
 {
     Int16 NeighLoop;
@@ -4295,7 +4312,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     FromNode = pVehicle->AutoPilot.OldNode;
     CurrNode = pVehicle->AutoPilot.NewNode;
 
-    if (CWeather::WeatherRegion != WEATHER_REGION_DEFAULT && CWeather::WeatherRegion != WEATHER_REGION_DESERT)
+    if (CWeather::WeatherRegion != WEATHERREGION_DEFAULT && CWeather::WeatherRegion != WEATHERREGION_DESERT)
         NodeSearchDist = 999999.9f;
     else
         NodeSearchDist = 50.0f;
@@ -4304,7 +4321,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
                           NodeList, &NodesGiven, 2, &Dist, NodeSearchDist, NULL, 999999.9f, false, EmptyNodeAddress,
                           pVehicle->GetModelIndex() == 539, false);  // vortex
 
-    if (CWeather::WeatherRegion == WEATHER_REGION_DEFAULT || CWeather::WeatherRegion == WEATHER_REGION_DESERT)
+    if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT || CWeather::WeatherRegion == WEATHERREGION_DESERT)
     {
         if (NodesGiven == 0)
             return true;
@@ -4400,38 +4417,41 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
         pVehicle->AutoPilot.InvertDirNewLink = 1;
         LanesToChooseFrom = ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->LanesFro;
     }
-    (void)(LanesToChooseFrom - 1);  // FAKEMATCH
 
-    if ((ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
-         ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) *
-                (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
-                 ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) +
-            (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
-             ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) *
-                (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
-                 ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) >
-        16.0f * 16.0f)
+    if (LanesToChooseFrom >= 0)
     {
-        if (pVehicle->AutoPilot.Mission != 2 && pVehicle->AutoPilot.Mission != 4 && pVehicle->AutoPilot.Mission != 15 &&
-            pVehicle->AutoPilot.Mission != 17 && pVehicle->AutoPilot.Mission != 43 &&
-            pVehicle->AutoPilot.Mission != 52 && pVehicle->AutoPilot.Mission != 54 && pVehicle->AutoPilot.Mission != 61)
+        if ((ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
+             ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) *
+                    (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
+                     ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) +
+                (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
+                 ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) *
+                    (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
+                     ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) >
+            16.0f * 16.0f)
         {
-            pVehicle->AutoPilot.LaneChangeCounter--;
-            if (pVehicle->AutoPilot.LaneChangeCounter == 0)
+            if (pVehicle->AutoPilot.Mission != 2 && pVehicle->AutoPilot.Mission != 4 &&
+                pVehicle->AutoPilot.Mission != 15 && pVehicle->AutoPilot.Mission != 17 &&
+                pVehicle->AutoPilot.Mission != 43 && pVehicle->AutoPilot.Mission != 52 &&
+                pVehicle->AutoPilot.Mission != 54 && pVehicle->AutoPilot.Mission != 61)
             {
-                pVehicle->AutoPilot.LaneChangeCounter = (CGeneral::GetRandomNumber() & 3) + 4;
-                pVehicle->AutoPilot.NewLane += CGeneral::GetRandomTrueFalse() ? 1 : -1;
+                pVehicle->AutoPilot.LaneChangeCounter--;
+                if (pVehicle->AutoPilot.LaneChangeCounter == 0)
+                {
+                    pVehicle->AutoPilot.LaneChangeCounter = (CGeneral::GetRandomNumber() & 3) + 4;
+                    pVehicle->AutoPilot.NewLane += CGeneral::GetRandomTrueFalse() ? 1 : -1;
+                }
             }
         }
-    }
 
-    pVehicle->AutoPilot.NewLane = MIN(pVehicle->AutoPilot.NewLane, LanesToChooseFrom - 1);
-    pVehicle->AutoPilot.NewLane = MAX(pVehicle->AutoPilot.NewLane, 0);
+        pVehicle->AutoPilot.NewLane = MIN(pVehicle->AutoPilot.NewLane, LanesToChooseFrom - 1);
+        pVehicle->AutoPilot.NewLane = MAX(pVehicle->AutoPilot.NewLane, 0);
+    }
 
     if (pVehicle->AutoPilot.bAlwaysInFastLane)
         pVehicle->AutoPilot.NewLane = 0;
     else if (pVehicle->AutoPilot.bAlwaysInSlowLane || pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
-        pVehicle->AutoPilot.NewLane = MAX(0, (Int8)(LanesToChooseFrom - 1));  // FAKEMATCH: (Int8)
+        pVehicle->AutoPilot.NewLane = MAX(0, LanesToChooseFrom - 1);
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
@@ -4443,10 +4463,11 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX, float CarY
     return false;
 }
 
-// FAKEMATCH: the dead `(void)(LanesToChooseFrom - 1);` after the lanes if/else and the (Int8) cast in the slow-lane
-// MAX have no evidence in the DWARF/line table. The original needs the int-promoted LanesToChooseFrom in the merge
-// block (else the Int16 value crossing blocks gets a uxtah/uxth) and a slow-lane LanesToChooseFrom - 1 not shared
-// with the MIN (else the clamp's cmov ties to the other register and the slow lane is not a conditional add)
+// The lane-change test and the clamps are in a block of their own: the line table's columns put them one level
+// deeper than the fast-lane test (the clamps' MIN/MAX at column 33, the fast lane's member at 26). The block's test
+// uses LanesToChooseFrom (int-promoted at the join, which the code needs: a plain block gives a uxth there and shares
+// the slow lane's LanesToChooseFrom - 1 with the MIN) and is always true for a 3-bit field, so it folds away: the
+// binary can't tell `>= 0` from `> -1`, `< 8` or `<= 7` (all give both builds' code; #808).
 bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
 {
     Int16 Link;
@@ -4515,7 +4536,6 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
         pVehicle->AutoPilot.InvertDirNewLink = 1;
         LanesToChooseFrom = ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->LanesTo;
     }
-    (void)(LanesToChooseFrom - 1);  // FAKEMATCH
 
     OldDirX =
         ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb * 0.01f * pVehicle->AutoPilot.InvertDirOldLink;
@@ -4526,29 +4546,32 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle)
     NewDirY =
         ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb * 0.01f * pVehicle->AutoPilot.InvertDirNewLink;
 
-    if ((ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
-         ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) *
-                (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
-                 ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) +
-            (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
-             ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) *
-                (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
-                 ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) >
-        16.0f * 16.0f)
+    if (LanesToChooseFrom >= 0)
     {
-        if ((CGeneral::GetRandomNumber() & 0x600) == 0)
+        if ((ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
+             ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) *
+                    (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsX() -
+                     ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsX()) +
+                (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
+                 ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) *
+                    (ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->GetCoorsY() -
+                     ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->GetCoorsY()) >
+            16.0f * 16.0f)
         {
-            pVehicle->AutoPilot.NewLane += CGeneral::GetRandomTrueFalse() ? 1 : -1;
+            if ((CGeneral::GetRandomNumber() & 0x600) == 0)
+            {
+                pVehicle->AutoPilot.NewLane += CGeneral::GetRandomTrueFalse() ? 1 : -1;
+            }
         }
-    }
 
-    pVehicle->AutoPilot.NewLane = MIN(pVehicle->AutoPilot.NewLane, LanesToChooseFrom - 1);
-    pVehicle->AutoPilot.NewLane = MAX(pVehicle->AutoPilot.NewLane, 0);
+        pVehicle->AutoPilot.NewLane = MIN(pVehicle->AutoPilot.NewLane, LanesToChooseFrom - 1);
+        pVehicle->AutoPilot.NewLane = MAX(pVehicle->AutoPilot.NewLane, 0);
+    }
 
     if (pVehicle->AutoPilot.bAlwaysInFastLane)
         pVehicle->AutoPilot.NewLane = 0;
     else if (pVehicle->AutoPilot.bAlwaysInSlowLane)
-        pVehicle->AutoPilot.NewLane = MAX(0, (Int8)(LanesToChooseFrom - 1));  // FAKEMATCH: (Int8)
+        pVehicle->AutoPilot.NewLane = MAX(0, LanesToChooseFrom - 1);
 
     OldLaneOffset =
         (pVehicle->AutoPilot.OldLane + ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->OneWayLaneOffset()) *
@@ -4662,11 +4685,12 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     float HeightSampleRangeUp = 3.0f;
     float HeightSampleRangeDown = 3.0f;
 
-    // FAKEMATCH: a stand-in for a use of ThisRoadObjectCouldMove that the original's DragCarToPoint has and that folds
-    // away (it returns false). The layout shows it: ThisRoadObjectCouldMove (defined near the end of the file) sits
-    // right after FindGhostRoadHeight, where clang appends a function first referenced while emitting DragCarToPoint
-    // (whose own position comes from an earlier caller). Where and how it was used isn't known: the ten lines the
-    // line table has nothing for before the FramesFloating test are a guess (#1184).
+    // A stand-in (#1184) for a use of ThisRoadObjectCouldMove that the original's DragCarToPoint has and that folds
+    // away (it returns false). Only the layout shows it: ThisRoadObjectCouldMove (defined near the end of the file)
+    // sits right after FindGhostRoadHeight, where clang appends a function first referenced while emitting
+    // DragCarToPoint (whose own position comes from an earlier caller). The binary can't tell where or how it was
+    // used: this call, none, or `if (ThisRoadObjectCouldMove(...)) return;` after FrontPoint (the line table's other
+    // gap, 6369-6385) give the same code on armv7 and arm64 and the same DWARF (no inlined record is left).
     ThisRoadObjectCouldMove(pVehicle->GetModelIndex());
 
     if (pVehicle->AutoPilot.FramesFloating > 16)
@@ -4695,30 +4719,37 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
 
     if (CCollision::ProcessLineSphere(Line, Sphere, Result, Ratio))
     {
-        ResultCoors.x = Result.m_vecPosition.x;
-        ResultCoors.y = Result.m_vecPosition.y;
+        RearPoint.x = Result.m_vecPosition.x;
+        RearPoint.y = Result.m_vecPosition.y;
     }
     else
     {
         float Length = CMaths::Sqrt((FrontPoint.x - RearPoint.x) * (FrontPoint.x - RearPoint.x) +
                                     (FrontPoint.y - RearPoint.y) * (FrontPoint.y - RearPoint.y));
 
-        ResultCoors.x = (RearPoint.x - FrontPoint.x) * (CarLength / Length) + FrontPoint.x;
-        ResultCoors.y = (RearPoint.y - FrontPoint.y) * (CarLength / Length) + FrontPoint.y;
+        RearPoint.x = (RearPoint.x - FrontPoint.x) * (CarLength / Length) + FrontPoint.x;
+        RearPoint.y = (RearPoint.y - FrontPoint.y) * (CarLength / Length) + FrontPoint.y;
     }
 
+    // The rear point is RearPoint from here on, and each vertical line's low end is stored in the point's z before
+    // the test: the line table's columns say so (RearPoint.x = Result.m_vecPosition.x at 6397:38, FrontPoint.z =
+    // TestHeight - 2.0f at 6420:29 and RearPoint.z at 6477:28, ATan's `/` at 6528:56), and only this form gives
+    // arm64's code. HighPoint's x and y copy has the column of `HighPoint = FrontPoint;` (6413:12), but a struct copy
+    // loads FrontPoint as floats on both builds.
     float TestHeight = CarLength * VecAlongLength.z * 0.5f + pVehicle->GetPosition().z;
+    FrontPoint.z = TestHeight - HeightSampleRangeDown;
     HighPoint.x = FrontPoint.x;
     HighPoint.y = FrontPoint.y;
-    HighPoint.z = HeightSampleRangeUp + TestHeight;
+    HighPoint.z = TestHeight + HeightSampleRangeUp;
     pVehicle->AutoPilot.FramesFloating++;
 
-    if (!CCollision::IsStoredPolyStillValidVerticalLine(HighPoint, TestHeight - HeightSampleRangeDown, TestColPoint,
+    if (!CCollision::IsStoredPolyStillValidVerticalLine(HighPoint, FrontPoint.z, TestColPoint,
                                                         &pVehicle->StoredCollPolys[0]))
     {
         HighPoint.z = TestHeight + 1.5f;
-        if (CWorld::ProcessVerticalLine(HighPoint, TestHeight - 2.0f, TestColPoint, TestEntity, true, false, false,
-                                        false, false, false, &pVehicle->StoredCollPolys[0]))
+        FrontPoint.z = TestHeight - 2.0f;
+        if (CWorld::ProcessVerticalLine(HighPoint, FrontPoint.z, TestColPoint, TestEntity, true, false, false, false,
+                                        false, false, &pVehicle->StoredCollPolys[0]))
         {
             FrontPoint.z = TestColPoint.m_vecPosition.z;
             pVehicle->pEntityWeAreOnForVisibilityCheck = TestEntity;
@@ -4751,18 +4782,20 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     pVehicle->LastFrontHeight = FrontPoint.z;
 
     TestHeight = pVehicle->GetPosition().z - CarLength * VecAlongLength.z * 0.5f;
-    HighPoint.x = ResultCoors.x;
-    HighPoint.y = ResultCoors.y;
-    HighPoint.z = HeightSampleRangeUp + TestHeight;
+    RearPoint.z = TestHeight - HeightSampleRangeDown;
+    HighPoint.x = RearPoint.x;
+    HighPoint.y = RearPoint.y;
+    HighPoint.z = TestHeight + HeightSampleRangeUp;
 
-    if (!CCollision::IsStoredPolyStillValidVerticalLine(HighPoint, TestHeight - HeightSampleRangeDown, TestColPoint,
+    if (!CCollision::IsStoredPolyStillValidVerticalLine(HighPoint, RearPoint.z, TestColPoint,
                                                         &pVehicle->StoredCollPolys[1]))
     {
+        RearPoint.z = TestHeight - 2.0f;
         HighPoint.z = TestHeight + 1.5f;
-        if (CWorld::ProcessVerticalLine(HighPoint, TestHeight - 2.0f, TestColPoint, TestEntity, true, false, false,
-                                        false, false, false, &pVehicle->StoredCollPolys[1]))
+        if (CWorld::ProcessVerticalLine(HighPoint, RearPoint.z, TestColPoint, TestEntity, true, false, false, false,
+                                        false, false, &pVehicle->StoredCollPolys[1]))
         {
-            ResultCoors.z = TestColPoint.m_vecPosition.z;
+            RearPoint.z = TestColPoint.m_vecPosition.z;
             pVehicle->pEntityWeAreOnForVisibilityCheck = TestEntity;
             pVehicle->m_nFlags.bTunnel = TestEntity->m_nFlags.bTunnel;
             pVehicle->m_nFlags.bTunnelTransition = TestEntity->m_nFlags.bTunnelTransition;
@@ -4774,7 +4807,7 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
             if (CWorld::ProcessVerticalLine(HighPoint, TestHeight - HeightSampleRangeDown, TestColPoint, TestEntity,
                                             true, false, false, false, false, false, &pVehicle->StoredCollPolys[1]))
             {
-                ResultCoors.z = TestColPoint.m_vecPosition.z;
+                RearPoint.z = TestColPoint.m_vecPosition.z;
                 pVehicle->pEntityWeAreOnForVisibilityCheck = TestEntity;
                 pVehicle->m_nFlags.bTunnel = TestEntity->m_nFlags.bTunnel;
                 pVehicle->m_nFlags.bTunnelTransition = TestEntity->m_nFlags.bTunnelTransition;
@@ -4782,22 +4815,22 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
             }
             else
             {
-                ResultCoors.z = pVehicle->LastRearHeight;
+                RearPoint.z = pVehicle->LastRearHeight;
             }
         }
     }
     else
     {
-        ResultCoors.z = TestColPoint.m_vecPosition.z;
+        RearPoint.z = TestColPoint.m_vecPosition.z;
     }
-    pVehicle->LastRearHeight = ResultCoors.z;
+    pVehicle->LastRearHeight = RearPoint.z;
 
-    Elevation = CMaths::ATan((FrontPoint.z - ResultCoors.z) / CarLength);
+    Elevation = CMaths::ATan((FrontPoint.z - RearPoint.z) / CarLength);
     CosElevation = CMaths::Cos(Elevation);
     SinElevation = CMaths::Sin(Elevation);
 
-    pVehicle->GetMatrix().GetRight().x = (FrontPoint.y - ResultCoors.y) / CarLength;
-    pVehicle->GetMatrix().GetRight().y = -(FrontPoint.x - ResultCoors.x) / CarLength;
+    pVehicle->GetMatrix().GetRight().x = (FrontPoint.y - RearPoint.y) / CarLength;
+    pVehicle->GetMatrix().GetRight().y = -(FrontPoint.x - RearPoint.x) / CarLength;
     pVehicle->GetMatrix().GetRight().z = 0.0f;
 
     pVehicle->GetMatrix().GetForward().x = -CosElevation * pVehicle->GetMatrix().GetRight().y;
@@ -4809,7 +4842,7 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors)
     pVehicle->GetMatrix().GetUp().y = Up.y;
     pVehicle->GetMatrix().GetUp().z = Up.z;
 
-    ResultCoors = (ResultCoors + FrontPoint) * 0.5f;
+    ResultCoors = (RearPoint + FrontPoint) * 0.5f;
     ResultCoors.z += pVehicle->GetHeightAboveRoad();
 
     pVehicle->UpdateLightingFromStoredPolys();

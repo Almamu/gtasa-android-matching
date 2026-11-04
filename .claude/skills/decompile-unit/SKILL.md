@@ -27,7 +27,10 @@ first for the environment (NixOS: run everything through `direnv exec .`).
    order, `--exhaustive` for every order). Never trust a result from a compile that failed: check funcdiff's
    `OK`/`XX` line, not just a count. `funcdiff` ignores relocated bytes, so only `make` catches a wrong call target.
    The DWARF lists a scope's locals out of declaration order, but each local's declaration line is right
-   (`docs/decompiling.md` §4.11).
+   (`docs/decompiling.md` §4.11). When a function stays stuck after the §4 rows that fit (register allocation, a
+   reload, a copy), work from the IR (`docs/decompiling.md` §5): reproduce the object from `-emit-llvm` IR
+   (`tools/cc.sh --ir`), cut it to the function (`tools/irfunc.py`), find the IR edit that gives the original's
+   bytes (phi order, branch weights, lifetime markers, instruction order), then the source that gives that IR.
 6. **Workarounds**: anything that matches but contradicts the DWARF or the line table gets
    `// FAKEMATCH: <why>` and a `cleanup`-labelled issue: declaration lines, statement order, case order, an extra
    local, a cast, a type, duplicated code. Tag every one; it's easy to under-report them. Units that don't match go

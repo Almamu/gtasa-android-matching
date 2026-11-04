@@ -36,22 +36,20 @@ class CAEScriptAudioEntity : public CAEAudioEntity
     CAEDoorAudioEntity m_DoorAudioEntity;
     CAEExplosionAudioEntity m_ExplosionAudioEntity;
 public:
-    // FAKEMATCH (#442): the statement order is the one that gives the original's store order in _GLOBAL__sub_I; the
-    // DWARF puts these on AEScriptAudioEntity.h lines 65 (mesh gate, mini game time, crane volume), 66 (the two flags)
-    // and 67 (crane frequency, envelope phase, crane)
-    // Ruled out (2026-10-31): all 180 orders that keep that line grouping (each line's statements in every order, the
-    // flags chained either way or as two statements); every one differs only by the m_pCrane store, which comes out
-    // after the second strd instead of between the mesh gate and the flags. These stores all go to one object (the
-    // AudioEngine global), so the DAG unchains them (docs/symptoms/store-order-from-unchained-stores.md) and their
-    // order is the scheduler's: look for a difference in the stores before them (the other members' constructors)
+    // The order of the stores in AudioEngine's _GLOBAL__sub_I (#442): this one matches armv7 and arm64, and keeps the
+    // line table's order of the stores it shows (65:61 time, 65:88 mesh gate, 66:38 the one-shot flag, 67:35
+    // frequency, 67:50 crane). m_bInACrane comes after the crane: with the two flags together (one statement or two)
+    // no order matches armv7. Where the crane volume, envelope phase and m_bInACrane sit can't be told apart: 8 orders
+    // match both builds, all with these five in this order and m_bInACrane after the crane
     CAEScriptAudioEntity()
     {
-        m_nMeshGateTriggerCount = 0;
         m_nLastMiniGameLoopTriggerTimeMs = 0;
+        m_nMeshGateTriggerCount = 0;
         m_fCraneVolume = 0.0f;
+        m_bMiniGameOneShotTriggered = false;
         m_fCraneFrequencyScaling = 1.0f;
         m_pCrane = NULL;
-        m_bMiniGameOneShotTriggered = m_bInACrane = false;
+        m_bInACrane = false;
         m_fMissionSoundEnvelopePhase = 0.0f;
     }
     ~CAEScriptAudioEntity() {}

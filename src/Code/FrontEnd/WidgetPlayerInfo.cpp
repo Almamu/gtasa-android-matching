@@ -171,7 +171,7 @@ void CWidgetPlayerInfo::Draw()
         CFont::SetBackground(false, false);
         CFont::SetProportional(false);
         CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 3 : 5);
-        CFont::SetOrientation(2);
+        CFont::SetOrientation(FO_RIGHT);
         CFont::SetRightJustifyWrap(0.0f);
         CFont::SetEdge(1);
         CFont::SetScale(m_RectScreen.Width() * 0.006);
@@ -186,7 +186,7 @@ void CWidgetPlayerInfo::Draw()
 
         CFont::SetProportional(false);
         CFont::SetBackground(false, false);
-        CFont::SetOrientation(2);
+        CFont::SetOrientation(FO_RIGHT);
         CFont::SetRightJustifyWrap(0.0f);
         CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 3 : 5);
         CFont::SetDropShadowPosition(0);
@@ -339,7 +339,7 @@ void CWidgetPlayerInfo::DrawAmmo(CPed *pPlayerPed, CRect RectWeapon, float fWeap
     AsciiToGxtChar(gString, gGxtString);
 
     CFont::SetBackground(false, false);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
     CFont::SetProportional(true);
     CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 1 : 6);
@@ -431,7 +431,7 @@ void CWidgetPlayerInfo::DrawWanted()
     if ((nWantedLevel > 0 && wait_frame) || nWantedParole > 0)
     {
         CFont::SetBackground(false, false);
-        CFont::SetOrientation(2);
+        CFont::SetOrientation(FO_RIGHT);
         CFont::SetProportional(true);
         CFont::SetFontStyle(CFont::UsingEFIGSLanguage ? 0 : 4);
 

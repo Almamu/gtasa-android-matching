@@ -839,13 +839,13 @@ void CAERadioTrackManager::DisplayRadioStationName()
                 Int8 Station = nStation;
 
                 GxtChar *pName = GetRadioStationName(Station);
-                CFont::SetFontStyle(2);
+                CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
                 CFont::SetJustify(false);
                 CFont::SetBackground(false, false);
                 CFont::SetWrapx(RsGlobal.screenWidth);
                 CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.9f);
                 CFont::SetProportional(true);
-                CFont::SetOrientation(1);
+                CFont::SetOrientation(FO_LEFT);
                 CFont::SetRightJustifyWrap(0.0f);
                 CFont::SetEdge(1);
                 CFont::SetDropColor(CRGBA(0, 0, 0, 255));

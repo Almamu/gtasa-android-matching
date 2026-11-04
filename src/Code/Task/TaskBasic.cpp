@@ -1,7 +1,6 @@
 // Code/Task/TaskBasic.cpp, functions in the original's source order.
-// - CTaskComplexUseSequence::CreateFirstSubTask matches with a FAKEMATCH test order (see there; cleanup #1000), and
-//   CTaskComplexSunbathe::CreateFirstSubTask with a FAKEMATCH second `return NULL` (cleanup #1008).
-// - CTaskSimpleIKChain::Clone passes a guessed string literal for the module's name counter (FAKEMATCH, cleanup #1021).
+// - CTaskSimpleIKChain::Clone passes a string literal for the module's name counter; which literal the original had
+//   (and where) can't be told from the armv7 or the arm64 binary (#1021).
 // - The CTaskSimpleHitFrom*/HitByGunFrom* Serialize copies the original keeps are savegame_overlay.o's (they inline
 //   AddDataFence); this unit's own copies are discarded as COMDATs.
 #include "TaskBasic.h"
@@ -1652,9 +1651,10 @@ CTask *CTaskComplexSunbathe::CreateFirstSubTask(CPed *pPed)
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_PAUSE, pPed);
     }
 
-    // FAKEMATCH: line 2849 is four tabs deep in the original (columns 9/39/58), and the second `return NULL` below
-    // is a guess: with only one, SimplifyCFG sinks the three CreateSubTask calls into one before inlining and the
-    // 428 call isn't inlined. See cleanup #1008.
+    // Line 2849's columns are this condition's at four tabs (the test at 9, m_pBeachAnimBlock at 39 = 9 +
+    // len("!bShouldLoadSunbatheAnims && "), m_loaded at 58), so this return is the original's even though the block
+    // below repeats it; without either return NULL (or with the PAUSE test merged into one condition) the three
+    // CreateSubTask calls are sunk before inlining, on armv7 and arm64 alike (#1008).
     if (!bShouldLoadSunbatheAnims && !m_pBeachAnimBlock->m_loaded)
         return NULL;
 
@@ -3062,10 +3062,11 @@ CTaskSimpleIKChain::~CTaskSimpleIKChain()
 
 CTask *CTaskSimpleIKChain::Clone() const
 {
-    // FAKEMATCH: the ignored idString is a guessed literal (cleanup #1021): the original module created one more
-    // uniquely named global (a string literal, as in OSWrapperInt.cpp) before ms_entries's array destructor, which is
-    // __cxx_global_array_dtor.16 in the original and .15 without it. Where that literal was isn't known: an unused
-    // parameter of an inlined callee gets no DIE whether it is passed NULL or a literal, so the DWARF can't place it.
+    // The ignored idString's literal is a stand-in (#1021, undecidable): the original module created one more uniquely
+    // named global (a string literal, as in OSWrapperInt.cpp) before ms_entries's array destructor, which is
+    // __cxx_global_array_dtor.16 in both originals (armv7 and arm64) and .15 without it. Where that literal was can't
+    // be told: an unused parameter of an inlined callee gets no DIE whether it is passed NULL or a literal, a dead
+    // literal leaves no code or data on either architecture, and the name counter only says that there was one.
     CTaskSimpleIKChain *pTask =
         new CTaskSimpleIKChain("Clone", m_effectorBoneTag, m_effectorVec, m_pivotBoneTag, m_pEntity, m_offsetBoneTag,
                                m_offsetPos, m_speed, m_time, m_blendTime);
@@ -3826,11 +3827,12 @@ CTask *CTaskComplexUseSequence::CreateFirstSubTask(CPed *pPed)
         return NULL;
 
     CTask *p = CTaskSequences::ms_taskSequence[m_id].CreateFirstSubTask(pPed, m_iProgress1, m_iRepeatProgress);
-    // FAKEMATCH: the line table puts the original's `cmp p, #0` at 6368:5 (p first in the condition, as in
-    // `if(p && m_iProgress2!=-1)`), but only this order matches: the p test (no bonus instructions) then folds
-    // into the m_iProgress2 test's block as one `or` (FoldBranchToCommonDest), so Value Propagation can't send
-    // the `p == NULL` edge to the `return NULL` block; the DAG splits the `or` again, p first. Cleanup: #1000.
-    if (m_iProgress2 != -1 && p)
+    // A bitwise `&`, m_iProgress2 first: the original's line 6368 is one row at the condition's start (col 5): the
+    // p compare, the predicated m_iProgress2 load and its compare. `&` gives that (the branch, which the DAG splits p
+    // first, has the condition's location, and m_iProgress2 starts it); `m_iProgress2 != -1 && p` puts the p compare
+    // at the `&&`'s column, and `p && ...` lets Value Propagation fold p's failing edge to a separate `return NULL`
+    // (88 bytes). `m_iProgress2 != -1 ? p != NULL : false` gives the same code and rows. arm64 matches every form.
+    if (m_iProgress2 != -1 & p != NULL)
     {
         if (p->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_SEQUENCE)
         {

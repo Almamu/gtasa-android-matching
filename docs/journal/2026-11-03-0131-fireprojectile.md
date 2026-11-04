@@ -1,5 +1,9 @@
 # 2026-11-03: FireProjectile's pTargetEnt reload stays (#1265)
 
+**Correction (2026-11-03):** the spill tie described below was downstream of an incorrect camera-mode
+case list. The source also accepted MODE_CAMERA (46), which the original's jump table rejects. Removing
+that extra case matches the entire function; see [2026-11-03-1546-fireprojectile-camera-switch.md](2026-11-03-1546-fireprojectile-camera-switch.md).
+
 **Done**
 - `CWeapon::FireProjectile` still doesn't match; its row in `config/nonmatching.csv` stays, with a new note.
 - One DWARF-backed change that leaves the code identical: the rocket type's if/else

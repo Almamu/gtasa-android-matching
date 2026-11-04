@@ -833,6 +833,13 @@ bool CPed::PositionAnyPedOutOfCollision()
             // confirms that order is the whole difference; without it greedy swaps the 0 and 1 TestSphereAgainstWorld
             // flags' registers and the car's undefined x/y spill stores). The copy's place is a guess: the same
             // temporary in SetPosition(vecBestPosition), or a dead `vecDiff = CVector(...)`, gives the same object.
+            // Decision: SROA::runImpl pops the entry block's allocas from the back of its worklist and
+            // PromoteMem2Reg::QueuePhiNode inserts each phi at its block's front, so the header's phi order is the
+            // reverse of the promotion order, and each extra alloca reaching the post-inlining SROA shifts it (every
+            // CVector local does: CVector() is still a call before inlining). Undecidable from the binary: a dead
+            // `vecDiff = CVector(0.0f, 0.0f, 0.0f);` (before vecOldPosition's assignment, in the outer loop, before
+            // the += or before this call) or `vecDiff = vecPosition - GetPosition();` after fDistance's line give
+            // the same code on armv7 and arm64, the same line rows and a clean tools/dwcmp.py; the copy here too.
             SetPosition(CVector(vecBestPositionCar));
         }
         return true;

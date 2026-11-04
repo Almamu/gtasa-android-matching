@@ -46,8 +46,8 @@ void CWidgetWager::Draw()
 
         CFont::SetBackground(false, false);
         CFont::SetProportional(true);
-        CFont::SetFontStyle(2);
-        CFont::SetOrientation(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetRightJustifyWrap(0.0f);
         CFont::SetEdge(0);
         CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
@@ -184,7 +184,7 @@ void CWidgetWager::Draw()
 
 void CWidgetWager::RenderTitleText(CRect RectCell, float fAlpha)
 {
-    CFont::SetFontStyle(0);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
 
     float fTextScale = RectCell.Height() * 0.0325f;

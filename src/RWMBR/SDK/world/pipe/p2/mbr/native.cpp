@@ -431,12 +431,15 @@ RpGeometry *_rpGeometryNativeRead(RwStream *stream, RpGeometry *geometry)
 
         unsigned char *baseData = (unsigned char *)vertexData;
 
-        // FAKEMATCH (#798): the body of this loop is a reconstruction. The DWARF keeps only its counter (v, line
-        // 438) and the loop left nothing but its numVertices load, yet the arrays filled above are named swapSizes,
-        // swapCounts and swapOffsets: an endian swap of each stream, a no-op on little-endian Android. The original
-        // needs a loop that writes memory (so it survives until GVN and dead store elimination remove it): with an
-        // empty body the loop is deleted early and the nightBoost loop's guard isn't folded into line 453's test.
-        // Bounds on the real body: it fits in the original's lines 439-452 (the header's columns give
+        // The body of this loop is a reconstruction, undecidable from the binary (#798). The DWARF keeps only its
+        // counter (v, line 438) and the loop left nothing but its numVertices load, yet the arrays filled above are
+        // named swapSizes, swapCounts and swapOffsets: an endian swap of each stream, a no-op on little-endian
+        // Android. What's evidenced: the loop writes memory, so it survives until GVN and dead store elimination
+        // remove it (with an empty body it is deleted early and the nightBoost loop's guard isn't folded into line
+        // 453's test: 1372 bytes against 1384 on armv7, 1884 against 1904 on arm64). Any body that writes memory
+        // matches both builds (this one, one `*p = *p` per stream, a per-element or per-byte copy of each stream),
+        // and its nested scopes leave no code, so the DWARF drops them with their locals either way. Bounds: the
+        // body fits in the original's lines 439-452 (the header's columns give
         // `for (unsigned v = 0; v < geometry->numVertices; v++)`, as for the two loops below); it doesn't call
         // RwMemLittleEndian32/16 (out of line in the original, so a call would remain) nor the empty
         // SwapEndianness<T> helpers (an empty inline body doesn't keep the loop alive).

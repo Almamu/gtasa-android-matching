@@ -50,7 +50,8 @@ enum
     PICKUP_STATE_OFF
 };
 
-// Packed to 4 bytes: the arm64 DWARF has pObject at 4 and a 36-byte CPickup (no change on armv7)
+// arm64 lays CPickup out with 4-byte alignment (its DWARF: pObject at 0x04, MonetaryValue at 0x0c, 0x24 bytes), so the
+// header packs it, as phones.h does CPhone; armv7 is the same either way.
 #pragma pack(push, 4)
 class CPickup
 {

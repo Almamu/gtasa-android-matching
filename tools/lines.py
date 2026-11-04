@@ -122,7 +122,7 @@ def row_list(path, start, stop, symbol=None):
             start, stop = fn["st_value"] & ~1, (fn["st_value"] & ~1) + fn["st_size"]
             relocs = {}
             for sec in elf.iter_sections():
-                if isinstance(sec, RelocationSection) and sec.name == ".rel.debug_line":
+                if isinstance(sec, RelocationSection) and sec.name in (".rel.debug_line", ".rela.debug_line"):
                     for r in sec.iter_relocations():
                         s = symtab.get_symbol(r["r_info_sym"])
                         base = s["st_value"] & ~1 if s["st_info"]["type"] != "STT_SECTION" else 0

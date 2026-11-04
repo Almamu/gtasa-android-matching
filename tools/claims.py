@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 REPO = "Almamu/gtasa-android-matching"
-KINDS = ("Decompile ", "Nonmatching: ")
+KINDS = ("Decompile ", "Nonmatching: ", "Match on arm64: ")
 CLAIM = re.compile(r"\bclaim(ed|ing)\b", re.I)
 RELEASE = re.compile(r"\breleas(ed|ing)\b", re.I)
 
@@ -47,6 +47,8 @@ def main():
     issues = gh("issue", "list", "--state", "open", "--search", "Decompile in:title", "-L", "1000",
                 "--json", "number,title,comments")
     issues += gh("issue", "list", "--state", "open", "--label", "nonmatching", "-L", "1000",
+                 "--json", "number,title,comments")
+    issues += gh("issue", "list", "--state", "open", "--label", "arm64", "-L", "1000",
                  "--json", "number,title,comments")
     prs = gh("pr", "list", "--state", "all", "-L", "2000", "--json", "number,title,state,updatedAt,mergedAt")
     by_issue = {}
@@ -89,7 +91,7 @@ def main():
         for n, released, title in free:
             print(f"{'#' + str(n):>6}  {released:%Y-%m-%d}  {title[:70]}" if released else
                   f"{'#' + str(n):>6}  {'-':<10}  {title[:70]}")
-        print(f"{len(free)} open chunk or nonmatching issue(s) nobody holds: {sum(r[1] is not None for r in free)} parked (their last "
+        print(f"{len(free)} open chunk, nonmatching or arm64 issue(s) nobody holds: {sum(r[1] is not None for r in free)} parked (their last "
               "comment says where each unit stands), the rest never claimed or released without a note")
         return 0
     rows.sort(key=lambda r: (not r[5], -r[3]))

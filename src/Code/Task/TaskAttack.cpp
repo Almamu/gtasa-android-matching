@@ -1,8 +1,6 @@
-// TaskAttack.cpp (chunk #165): builds from src/; one same-size function is taken from the original
-// (config/nonmatching.csv): CTaskSimpleFight::ProcessPed (register rotation), with a NONMATCHING comment saying what
-// was tried.
-// - KillPedOnFootArmed::ControlSubTask's switch has a FAKEMATCH empty case (label unknown) that fixes the literal
-//   pool's order (cleanup #1122).
+// TaskAttack.cpp (chunk #165): builds from src/; every function matches.
+// - KillPedOnFootArmed::ControlSubTask's switch has an empty case (its label can't be told from the binaries) that
+//   fixes the literal pool's order (#1122).
 // - AE_DOUBLE_HIT_DELAYS_MS has two users (FightHitPed, CTaskSimpleFight::ProcessPed): with only one, clang promotes
 //   the table into that function's literal pool (adr) and FightHitPed stops matching.
 // - Globals are defined where the compile unit's variable DIEs put them (their .data order); the header's
@@ -155,13 +153,8 @@ bool CTaskSimpleFight::MakeAbortable(CPed *pPed, const int iPriority, const CEve
     return false;
 }
 
-// NONMATCHING (config/nonmatching.csv): same size and shape; m_nComboSet and m_nLastCommand loaded at line 361 get
-// r3/r0 instead of r0/r1, and the rotation carries through the block and attack paths). The greedy allocator's trace:
-// m_nComboSet's live range (624) is queued after the block path's m_pAnim (1088), flags and m_nNextCommand ranges,
-// which take r0-r2; the original must give it a longer range (or them shorter ones) so it gets r0 first. The
-// m_pAnim == NULL arm comes first (its calls are on lines 329-345, FightStrike's on 439: that sets the unit's function
-// order), which doesn't change the allocation. Neither do the two loads' order (swapped in the IR), `< UNARMED_1` for
-// `<= MCOMBO_END` or SHUFFLE_SIDE_END_TIME's type (`static float`, as in the DWARF).
+// The m_pAnim == NULL arm comes first (its calls are on lines 329-345, FightStrike's on 439: that sets the unit's
+// function order).
 bool CTaskSimpleFight::ProcessPed(CPed *pPed)
 {
     if (m_bIsFinished)
@@ -323,7 +316,10 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed)
                 }
                 else if (m_nCurrentMove == MATTACK_MOVING)
                 {
-                    if (m_nNextCommand == MCOMMAND_ATTACK_2 && pPed->IsPlayer())
+                    // The original compares the m_nComboSet loaded at line 361 (still in r0 here) with 12, and line
+                    // 463's columns fit `m_nComboSet==MCOMBO_CHAINSAW` exactly: that use is what keeps m_nComboSet
+                    // live through the attack path and gives it its register first
+                    if (m_nComboSet == MCOMBO_CHAINSAW && pPed->IsPlayer())
                         m_pAnim->SetCurrentTime(currentCombo.aFireTime[m_nCurrentMove] - 0.01f);
                     else
                     {
@@ -5055,9 +5051,10 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed)
             return pNewSubtask;
         switch (pNewSubtask->GetTaskType())
         {
-        // FAKEMATCH (#1122): an empty case before the seek-entity case puts line 7359's CTimer word third in the literal pool
+        // An empty case before the seek-entity case (#1122) puts line 7359's CTimer word third in the literal pool
         // (SimplifyCFG drops it and moves the last case into its slot, so ISel's reverse post-order visits the
-        // seek-entity case first); the line table has room for it (7340-7348), but its label is a guess.
+        // seek-entity case first); the line table has room for it (7340-7348). Its label is undecidable: any value gives
+        // the same bytes and DWARF on armv7, and arm64 (no literal pool) matches with or without the empty case.
         case CTaskTypes::TASK_SIMPLE_PAUSE:
             break;
         case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:

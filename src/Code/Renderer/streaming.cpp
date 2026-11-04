@@ -1525,7 +1525,13 @@ int CompareRequest(const void *a, const void *b)
     CStreamingInfo *B = (CStreamingInfo *)b;
 
     // FAKEMATCH: `|` builds or(b > end, or(b < sorted, a > end)) before Reassociate, so its rank tie between
-    // b > end and a > end goes the original's way; the `||` chain merges the other way round (#1381)
+    // b > end and a > end goes the original's way; the `||` chain merges the other way round (#1381). Reassociate
+    // (BuildRankMap/getRank) ranks b > end and a > end alike (the end GEP's rank + 1; ranks are structural except for
+    // loads, numbered by position) and b < sorted lower; LinearizeExprTree lists the root's direct leaf first and
+    // stable_sort keeps that order, so B must be the root's direct leaf (or C, with B before D below it). SimplifyCFG's
+    // FoldBranchToCommonDest only builds or(or(B, C), D) from a `||` chain (top-down, one bonus instruction), which
+    // lists D first. `A || B | (C || D)` also matches both builds; but the original's merged branch sits on the `||`
+    // after B (2903:85), which only a `||` chain gives, so the source shape is still unknown
     if ((CStreamingInfo **)a < sorted ||
         (((CStreamingInfo **)b > sorted + numberOfEntries) |
          (((CStreamingInfo **)b < sorted) | ((CStreamingInfo **)a > sorted + numberOfEntries))))
@@ -3446,7 +3452,7 @@ void CStreaming::StreamVehiclesAndPeds()
     Int32 WhichDealer = -1;
     if (CPopCycle::ShouldDealerBeStreamedIn())
     {
-        if (CWeather::WeatherRegion == WEATHER_REGION_SF)
+        if (CWeather::WeatherRegion == WEATHERREGION_SF)
             WhichDealer = 3;
         else if (CPopCycle::m_pCurrZoneInfo)
         {

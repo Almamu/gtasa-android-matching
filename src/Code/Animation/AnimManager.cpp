@@ -732,6 +732,11 @@ void CAnimManager::LoadAnimFile(RwStream *pStream, bool bLoadCompressed, const c
                     // const 0 either way); its constant dbg.value is the last thing in the first-node (peeled) copy
                     // of this case, which gives the original's 'cmp r0, #0; bne' instead of 'cbnz'. The original's
                     // source of a constant dbg.value there is unknown (cleanup issue #1085)
+                    // Traced: the store also gives bFirstNode a phi with 0 from case 4 at the switch's end (EarlyCSE's
+                    // dump on), folded later; what survives to isel is `call RwStreamRead; dbg.value(i8 0); br` in the
+                    // peeled case 4. EmitSchedule (ScheduleDAGSDNodes.cpp, "Add trailing DbgValue's before the
+                    // terminator") puts that DBG_VALUE between the compare and the branch, and ARMConstantIslands'
+                    // optimizeThumb2Branches only folds a tCMPi8 #0 that is the instruction right before the tBcc.
                     bFirstNode = false;
                     if (bBlockAllocInfo)
                         pPreAlloc += iNumKeys * sizeof(CCompressedAnimBlendKeyFrame);

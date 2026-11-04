@@ -36,7 +36,7 @@ arm64 is matched alongside from the same source:
 | ✅ | arm64 compile and report | Every unit compiles for arm64 (`make compile ARCH=arm64`); its own report version. See [toolchain.md](toolchain.md#arm64-flags), [progress-tracking.md](progress-tracking.md#arm64) |
 | ✅ | Split and relink the arm64 binary | `tools/split64.py`: 715 pieces relink into a **byte-identical** arm64 `libGTASA.so`. See [source-layout.md](source-layout.md#the-arm64-relink) |
 | ✅ | arm64 build from source | `make ARCH=arm64`: the units that link from source and the pieces, byte-identical (`config/nonmatching-arm64.csv` lists the others). See [source-layout.md](source-layout.md#the-arm64-build) |
-| ⬜ | arm64 pull request checks | `verify.yml` checks armv7 only (#1681) |
+| ✅ | arm64 pull request checks | `verify / match` compiles the pull request for arm64 and checks `make ARCH=arm64` stays identical. Functions lost in units that don't link yet aren't caught (#1681) |
 
 ## Phase 2: PC build
 
@@ -44,6 +44,7 @@ arm64 is matched alongside from the same source:
 |---|---|---|
 | ⬜ | Compare the matched source against the PC executable | Identify shared code and PC-specific behaviour |
 | ⬜ | Plan the platform layer | Renderer (RWMBR on desktop GL vs RW 3.6 D3D9), input, audio, OS wrapper |
+| 🚧 | Native Linux build | i386, SDL2 and the game's GLES2 renderer, in `port/linux` (its [README](../port/linux/README.md)); movies and online services are stubs, 64-bit doesn't compile yet |
 | ⬜ | Working PC build | |
 
 See the [PC port notes](../README.md#notes-on-the-pc-port) in the main README.

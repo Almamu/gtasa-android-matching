@@ -38,7 +38,7 @@ void CWidgetRaceResults::Draw()
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetRightJustifyWrap(0.0f);
     CFont::SetEdge(0);
     CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
@@ -54,7 +54,7 @@ void CWidgetRaceResults::Draw()
     char szTempString[256];
     GxtChar GxtTempString[256];
 
-    CFont::SetFontStyle(2);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
 
     float fTextScale = fCellHeight * 0.021f;
     CFont::SetScale(fTextScale);
@@ -101,7 +101,7 @@ void CWidgetRaceResults::Draw()
         CSprite2d::DrawRect(RectCell, CRGBA(0, 0, 0, fAlpha * 128.0f), CRGBA(0, 0, 0, fAlpha * 128.0f),
                             CRGBA(0, 0, 0, fAlpha * 255.0f), CRGBA(0, 0, 0, fAlpha * 255.0f));
 
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
         CFont::PrintString(RectCell.left + RectCell.Width() * 0.03f,
                            RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
@@ -126,7 +126,7 @@ void CWidgetRaceResults::Draw()
 
         AsciiToGxtChar(szTempString, GxtTempString);
 
-        CFont::SetOrientation(2);
+        CFont::SetOrientation(FO_RIGHT);
         CFont::PrintString(RectCell.right - RectCell.Width() * 0.03f,
                            RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f, GxtTempString);
         CFont::RenderFontBuffer();
@@ -137,8 +137,8 @@ void CWidgetRaceResults::Draw()
 
 void CWidgetRaceResults::RenderTitleText(CRect RectCell, float fAlpha)
 {
-    CFont::SetOrientation(0);
-    CFont::SetFontStyle(0);
+    CFont::SetOrientation(FO_CENTRE);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
 
     float fTextScale = RectCell.Height() * 0.0325f;

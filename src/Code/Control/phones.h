@@ -21,7 +21,8 @@ typedef enum
     SCRIPT_RINGING_NOMESSAGE,
 } ePhoneState;
 
-// Packed to 4 bytes: the arm64 DWARF has apMessages at 12 and pEntity at 64 (no change on armv7)
+// arm64 lays CPhone out with 4-byte alignment (its DWARF: apMessages at 0x0c, pEntity at 0x40, 0x50 bytes), so the
+// header packs it; armv7 is the same either way.
 #pragma pack(push, 4)
 class CPhone
 {

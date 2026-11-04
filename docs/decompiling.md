@@ -57,7 +57,8 @@ round still shows as matching: only `make` catches that (two stores to globals w
 
 ## 4. When a function won't match
 
-The rows are grouped by family, roughly most likely first within each; each row names a function where the fix worked. Search them: `grep -i <instruction or word> docs/decompiling.md` (`vmin`, `strd`, `ldrsb`, `literal pool`, `tail call`, `bitfield`...). New findings go in [symptoms/](symptoms/) first, one file each with a `Family: 4.x` line naming the section below they belong to (see its README); `tools/foldsymptoms.py` folds them in here from time to time.
+The rows are grouped by family, roughly most likely first within each; each row names a function where the fix worked. Search them: `grep -i <instruction or word> docs/decompiling.md` (`vmin`, `strd`, `ldrsb`, `literal pool`, `tail call`, `bitfield`...). New findings go in [symptoms/](symptoms/) first, one file each with a `Family: 4.x` line naming the section below they belong to (see its README); `tools/foldsymptoms.py` folds them in here from time to time. When the rows that fit have been tried and the function
+is still stuck (often on register allocation), switch to [working from the IR](#5-working-from-the-ir).
 
 - [4.1 Switches, case order and literal pools](#41-switches-case-order-and-literal-pools)
 - [4.2 Conditions, branch layout and early returns](#42-conditions-branch-layout-and-early-returns)
@@ -407,7 +408,7 @@ The same tests can come out in another block order, with other branch polarities
 | The original seems to test the same thing twice (two lane-count sums against 4); written twice, ours merges them into one test and is shorter. | The second test reads another object. `CCarCtrl::DealWithBend_Racing` tests `pLink2->LanesTo + pLink2->LanesFro >= 4 && pLink1->LanesTo + pLink1->LanesFro >= 4`; check each load's base register before assuming a redundant test. |
 | A function tests the same condition twice in a row (`if (Item[Column][count][0]) { pick a colour }`, then `if (Item[Column][count][0]) { print it }`) and ours matches but for registers all over a later stretch: a value that the original keeps in a callee-saved register from the entry through a loop is split and spilled early, another register is spilled around a block instead, and the hoisted GOT loads come out in another order. Two tells in the original: the first test's false edge goes straight to the loop latch (ours goes to the second test), and the line table puts the second `if` one tab deeper than the first (`if (` at tabs+5: column 9 against 8). | Put the second `if` inside the first one's block (`CMenuSystem::DisplayStandardMenu`, lines 557 and 594: 2384 against 2388 bytes until then, matching with it). Written after the block, clang makes the first test's false edge a predecessor of the second test, so the shared colour tail is sunk and the re-test only threaded later, and the block frequencies and live ranges the allocator sees differ. Hoisted GOT loads in another order (MachineLICM walks the loop's dominator tree, last child first) are a hint that the CFG, not the allocator, differs. |
 | The original ends with a small block like `vmov s28, s18; b <join>` (a jump-threaded assignment) and uses a conditional `vldr` where ours keeps a member load alive across a branch and forms a select; registers differ around it, sometimes the size too. | Move an assignment from the end of an `if (flag) { ... if (!other) x = 0; }` block to after it, as `if (!flag \|\| !other) x = 0;` (the same logic when `x` is already 0 without the flag). The join block gets a three-way phi and the IfConverter makes the original's code. `CAEVehicleAudioEntity::ProcessPlayerJet` (760 to 752 bytes), `ProcessPlayerProp` and `ProcessDummyProp` (the stall volume reset). |
-| Every `ret` of the original carries a line inside the function (and a column of an operator), not its closing brace, and its failure branches go to an early `return false` block where ours branch to the final return block (a few `.w` branches, a few bytes). A function with several `return`s gets the closing brace's line on its `ret`; a mid-function one is what SimplifyCFG's `SimplifyCondBranchToTwoReturns` leaves when a conditional branch has a `return` on both sides (the new `ret` takes the branch's location). That early `ret` becomes the function's first return block, the other returns merge into it, and tail merging then picks it. IR surgery that moves our return block to where the line says confirms it. | A dead conditional at that line whose two sides both `return false`, inside the block the line table puts it in. If the DWARF also has a local with no location, a declared-but-unused local's lifetime cleanup keeps the return block impure until inlining and the dead condition is folded away first; a dead store to that local on one side keeps the sides apart until SROA removes it. `CAEPedSpeechAudioEntity::RequestPedConversation` (ret at 890:34 inside `if (s_bPedConversationHappening)`, `CVector RelativePosition` with no location; FAKEMATCH #891, as the condition itself is unknown). |
+| Every `ret` of the original carries a line inside the function (and a column of an operator), not its closing brace, and its failure branches go to an early `return false` block where ours branch to the final return block (a few `.w` branches, a few bytes). A function with several `return`s gets the closing brace's line on its `ret`; a mid-function one is what SimplifyCFG's `SimplifyCondBranchToTwoReturns` leaves when a conditional branch has a `return` on both sides (the new `ret` takes the branch's location). That early `ret` becomes the function's first return block, the other returns merge into it, and tail merging then picks it. IR surgery that moves our return block to where the line says confirms it. | A dead conditional at that line whose two sides both `return false`, inside the block the line table puts it in. If the DWARF also has a local with no location, a declared-but-unused local's lifetime cleanup keeps the return block impure until inlining and the dead condition is folded away first; a dead store to that local on one side keeps the sides apart until SROA removes it. `CAEPedSpeechAudioEntity::RequestPedConversation` (ret at 890:34 inside `if (s_bPedConversationHappening)`, `CVector RelativePosition` with no location; #891). Any then-side that only empties after inlining (dead code through an inline helper) gives the same code on armv7 and arm64, so the condition and contents are undecidable; the ret's column is the condition's first `&&`/`\|\|` (the folded chain keeps its first branch's location). |
 | After a two-term test, the original falls into the shared `movs r0, #0; pop` block and branches to the next test; ours if-converts the second term (`ittt ne; ...; cmpne`) and branches to a return block at the end of the function. Swapping the `&&` operands or IR branch weights moves the block but leaves the if-conversion. | Read the branch targets before the layout: in `CRenderer::SetupEntityVisibility` (Renderer.cpp) the original returns when the entity is *not* in the current area *and is* a vehicle (`cmp r0, #2; bne next`, then the return), while the draft had `!pEntity->GetIsTypeVehicle()`. With the condition fixed the whole function matched. The same function had two more slips the line table showed: `else if(pEntity->m_nFlags.bDontStream)` (condition at column 10 with one tab, so an `else if` chained to the model-type tests) and `GetBaseVehicleType() != VEHICLE_TYPE_BOAT` (`cmp r0, #5; bne store`). |
 | Ours sets the return value in a callee-saved register on each path (`movs r4, #0; b`, `movs r4, #1`) and returns through one epilogue (`mov r0, r4`); the original has two return blocks, each `movs r0, #N` (line 0) before its own epilogue, and paths branch to the one with the right constant. A few bytes apart. | Move the returns between branches until each constant has its own: `CTaskSimpleDoHandSignal::ProcessPed` matched with the not-initialised branch falling through to a final `return false`, `return true` in its `else if`, and the initialised branch as `if (pTask) { if (type != X) return true; } else return true;`. Returning `false` inside the `if (pTask)` (with `return true` after it) and a `bool` result variable both kept the register. The columns (`if(!m_initialised)` at one tab, `if (pTask)` at two, the type test at three) gave the nesting. |
 | A bool function's last `else` arm (`if (CLocalisation::PedsOnFire()) pPed->Say(...);`) sets the register that carries the return value (`movs r6, #0`) in a block of its own after the call (the `cbz` jumps to it and the call falls into it), and the call's zero arguments get their own `movs r0, #0`; ours sets `r6 = 0` before the test and reuses r6 for the call's arguments. Same size. | Look for a lexical block in the DWARF around a local of that function (`tools/locals.py`): in `CTaskSimplePlayerOnFire::ProcessPed` the `CPedDamageResponse damageResponse` sits in a block (`+0x88..+0x18e`) that ends right before the original's `movs r6, #0`. The arm falls out of that scope, so its end of scope (a `lifetime.end`) is a block both paths join before the return block, and the return value's 0 is materialised there. Here the scope was an `else { ... }` after `if (Players[0].pPed == pPed && FireProof) return false;`, and the other arm needed an explicit `return false;` inside the `CEventDamage` scope (the line between the last statement and the destructor's `}` in the line table): without it, that arm also joins the scope end and no longer sets the 0 itself. Putting the body in `if (!(...)) { ... }` instead gives the same scope but a smaller function (the early `return false` then goes through the end). |
@@ -1528,10 +1529,73 @@ IR with `-Xclang -disable-llvm-passes -mllvm -print-after-all -mllvm -filter-pri
 optimisation pass that drops or reshapes something, pass `-mllvm -print-after-all -mllvm
 -filter-print-funcs=MANGLED` to `tools/cc.sh` with the source and follow the block across the dumps (loop passes
 print only their loop). To test what IR the original must have had, edit the `.ll` and compile it back with
-`tools/cc.sh --c f.ll f.o`, then `tools/funcdiff.py`: that runs the whole `-O2` pipeline again, so the edit has to
-survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s first comment).
+`tools/cc.sh --ir f.ll f.o`, then `tools/funcdiff.py`: that runs the whole `-O2` pipeline again, so the edit has to
+survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s first comment). §5 turns this into a
+method.
 
-## 5. Workarounds and exceptions
+## 5. Working from the IR
+
+When a function is the original's size (or nearly) and stays stuck after the §4 rows that fit, typically on register
+allocation, a reload, a copy or a tail merge, stop guessing source and work top-down: first find **any IR** that
+gives the original's bytes, then the source that gives that IR. This matched `CRope::Update` (#1203) after five
+source-guessing passes, `FxEmitterBP_c::RenderHeatHaze` (#1206) after four and `CTaskSimpleFight::ProcessPed`
+(#1261); their journal entries (`docs/journal/2026-11-03-2112-ropes-ir-match.md`, `2026-11-03-2202-heathaze-ir-match.md`,
+`2026-11-03-2227-taskattack-fight-processped-match.md`) show the method at work.
+
+1. **Round trip.** Reproduce our object from IR, byte for byte, before changing anything:
+
+   ```sh
+   tools/cc.sh SRC.cpp opt.ll -Isrc -S -emit-llvm -Xclang -emit-llvm-uselists   # optimised IR
+   tools/cc.sh --ir opt.ll rt.o -Xclang -disable-llvm-passes                     # code generation only
+   tools/funcdiff.py lib/armeabi-v7a/libGTASA.so rt.o -f MANGLED                 # the same result as SRC.cpp's
+   ```
+
+   For the frontend's IR (what the optimiser starts from), add `-Xclang -disable-llvm-passes` to the first command
+   and leave it out of the second, which then runs the whole `-O2` pipeline. Without `-emit-llvm-uselists` the round
+   trip can differ (use-list order steers some passes). `GTASA_CLANG=linux` or `tools/cc-debug.sh --ir` are faster
+   and give the same code but where the host's sorts decide it (`docs/toolchain.md#the-windows-host`).
+2. **A fast loop.** `tools/irfunc.py opt.ll MANGLED one.ll` keeps only that function's definition (the others become
+   declarations); `one.ll` compiles in tens of milliseconds, so a script can try thousands of edits, several at a
+   time. Check once that `one.o`'s function equals `rt.o`'s: it doesn't when the function tail-calls another
+   function of the same file, or when it's the only user left of a global constant the file's other functions share
+   (the ARM backend then promotes the constant into the function's literal pool: keep a sharing function defined,
+   as `CTaskSimpleFight::ProcessPed` needed `FightHitPed` for `AE_DOUBLE_HIT_DELAYS_MS`).
+3. **Find the IR change.** Edit the optimised IR to find what code generation needs, and the frontend IR (full
+   pipeline) to find what the optimiser must have been given. In the order they have paid off:
+   - **The order of a block's phis** (all permutations of each block's). `CRope::Update`: reversing the vehicle
+     preheader's three flag phis gave the original on armv7 and arm64.
+   - **Branch weights** (`!prof` on each branch, a hill climb then a fine sweep). A weight that fixes the allocation
+     shows where it sits on a tie, not the cause: `RenderHeatHaze`'s raster test sat exactly on one (any probability
+     below 0.375 gave the original's loop), and the real cause was elsewhere.
+   - **Instruction order in a block**, the position of `llvm.lifetime.start`/`end` markers and the order of an inlined
+     copy's stores. `RenderHeatHaze`: the first inlined `RenderBegin`'s `lifetime.start` after its stores gave the whole
+     function, tie included.
+   - Use-list order (the `uselistorder` lines), block order, and which of two equal values is used.
+   - **If no edit of this kind gets there, suspect the logic.** When sweeps of weights, instruction and block moves
+     all fail, the allocation isn't on a tie: a value's live range is really different, so the source most likely
+     uses another value somewhere, one the code can't tell apart. `CTaskSimpleFight::ProcessPed`'s moving-attack test
+     compared `m_nNextCommand` with `MCOMMAND_ATTACK_2` where the original compares `m_nComboSet` with
+     `MCOMBO_CHAINSAW` (both 12): every instruction aligned, but the original's compare reads the register still
+     holding `m_nComboSet` from an earlier load, which keeps that value live and changes the whole rotation
+     (`docs/symptoms/compare-on-the-wrong-member-shortens-a-live-range.md`). For each compare or use, check which
+     load its register comes from in the original.
+4. **Map it back to source.** Find which pass builds the shape you need (`-mllvm -print-after-all -mllvm
+   -filter-print-funcs=MANGLED`, `-mllvm -debug-only=...` with `tools/cc-debug.sh`), then what source makes that pass
+   do it, and check it against the line table and the DWARF (§4.11; anything they contradict is a FAKEMATCH, §6).
+   Two mappings so far: phis in the reverse of mem2reg's order are SSAUpdater's (JumpThreading's), kept when the
+   block keeps a second predecessor while the test is threaded, which an `||` did (`docs/symptoms/
+   or-in-a-threaded-test-reverses-the-join-phis.md`); a lifetime marker's position is a local's declaration line, also
+   in an inlined callee, whose out-of-line copy may match either way (`tools/locals.py` on the callee;
+   `docs/symptoms/inlined-callee-local-declared-late-sets-caller-allocation.md`).
+5. **Use arm64 as a second oracle.** `GTASA_CLANG=linux tools/cc.sh --arch arm64` and a comparison with
+   `lib/arm64-v8a` (`tools/idiff.py lib/arm64-v8a/libGTASA.so our.o MANGLED -m -b`, `tools/anno.py -l`, as on
+   armv7): a difference in the IR usually shows on both builds, one in armv7's register allocation only on armv7.
+   A candidate IR (and then source) has to give both originals. arm64's allocation can also show plainly what
+   armv7's rotation hides (`ProcessPed`'s compare on the earlier load's `w8`).
+   Where the arm64 original calls something else (its `CHaptics` calls are empty, only `FindPlayerPed(-1)` is left),
+   stub that call out in a scratch copy of the header to compare the rest.
+
+## 6. Workarounds and exceptions
 
 - **FAKEMATCH**: code that matches but probably isn't what the original said (a permuter-found order, an empty
   `__asm__` barrier, an odd copy) gets `// FAKEMATCH: <why>` and an issue labelled `cleanup`. `make fakematches`
@@ -1541,7 +1605,7 @@ survive it (`Shop_FurnishAisles`, in `wip/Code/Interiors/InteriorShop.cpp`'s fir
   same-size functions resist, list them in `config/nonmatching.csv`: the build takes those from the original, and
   they don't count as decompiled.
 
-## 6. Done
+## 7. Done
 
 - `make` reports `build/libGTASA.so` identical to the original, with the unit under `src/`.
 - `python tools/dwarf2h.py ... --check-src src` passes.

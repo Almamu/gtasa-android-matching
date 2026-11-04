@@ -262,9 +262,9 @@ void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg)
         CFont::SetProportional(true);
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 0.7);
         CFont::SetWrapx(RsGlobal.screenWidth - RsGlobal.screenWidth / 640.0f * 170.0f);
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetColor(CRGBA(255, 217, 106, 255));
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
 
         CFont::PrintString(RsGlobal.screenWidth / 640.0f * 170.0f, RsGlobal.screenHeight / 448.0f * 160.0f,
                            TheText.Get(pMsg));

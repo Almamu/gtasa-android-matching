@@ -11,6 +11,10 @@ tools/anno.py's (call targets, GOT slots, constants). `--all` prints the whole a
 summary line per function. A static initializer named after another file than the original's (a scratch copy
 compiled as foo_v2.cpp) is compared with the original object's, as in tools/funcdiff.py.
 
+Given the arm64 library (lib/arm64-v8a) and an AArch64 object, it compares A64 code (tools/armdis.py): the
+immediates the linker fills in (`adrp`, the `:lo12:` offset of the `add`/`ldr`/`str` after it, a relocated
+instruction's) are ignored like PC-relative offsets, and ld's erratum 843419 veneers are undone in the original.
+
 `-m` (`--mnemonics`) aligns by mnemonic only: registers, immediates and offsets are ignored, narrow and wide
 encodings (`.n`/`.w`) and the flag-setting `s` of data-processing instructions (`movs`/`mov.w`, which follows from
 whether the registers are low) are folded, `nop`s (alignment padding) left out, and calls compare by callee. Where
@@ -23,8 +27,9 @@ only that table. Register-dependent forms still differ: `cbz rN` (low registers,
 `cmp rN, #0; beq`, and a spill or reload.
 
 `-b` (`--branches`) then checks where the aligned branches go: for every pair of aligned conditional or
-unconditional branches inside the function (`b`, `bxx`, `cbz`/`cbnz`, and each case of an aligned `tbb`/`tbh`
-jump table), it maps the original's target to our instruction aligned with it and lists the branches whose targets
+unconditional branches inside the function (`b`, `bxx`, `cbz`/`cbnz`, `tbz`/`tbnz` and `b.xx` on arm64, and each
+case of an aligned `tbb`/`tbh` jump table; arm64's jump tables, `br` through a table in `.rodata`, aren't
+followed), it maps the original's target to our instruction aligned with it and lists the branches whose targets
 don't correspond, each with its source line and both targets' (and where the original's target is in ours). A
 target that falls on an instruction only one side has counts as the first aligned instruction after it. Identical
 instructions that jump elsewhere are a logic slip (statements inside or outside the wrong `if`, an `else` that
@@ -45,6 +50,7 @@ import elfmodel  # noqa: E402
 import switchcases  # noqa: E402
 
 IMM = re.compile(r"#-?(0x[0-9a-f]+|\d+)")
+LO12 = re.compile(r"\[(x\d+|sp)\]")
 CONDS = ("eq", "ne", "cs", "hs", "cc", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le")
 # data-processing instructions whose 16-bit encodings set the flags (`movs r0, r1`) where a high register makes
 # them 32-bit and flagless (`mov.w r8, r1`, `mov r8, r1`)
@@ -59,6 +65,8 @@ def key(it):
     if ops.startswith("#") and (mn.startswith("blx") or mn == "bl" or (len(mn) == 4 and mn[2:] in CONDS)):
         # a call in an object is BL until the linker makes it BLX (ARM PLT entries), conditional ones too
         return ("bl" + mn[3:] if mn.startswith("blx") else mn) + " #N"
+    if it.pcrel:  # A64: the linker's immediate; `[x8]` in an object is `[x8, #0x5e8]` once linked
+        return mn + " " + LO12.sub(r"[\1, #N]", IMM.sub("#N", ops))
     if it.is_branch() or "[pc" in ops or mn in ("adr", "tbb", "tbh") or ", pc," in ops:
         ops = IMM.sub("#N", ops)
         mn = mn[:-2] if mn.endswith(".w") else mn  # narrow/wide encodings follow the offset
@@ -82,7 +90,8 @@ def mkey(it):
         mn = mn[:-2]
     if mn.startswith("blx") and it.op_str.startswith("#"):
         mn = "bl" + mn[3:]
-    mn = FLAGS.sub(r"\1", mn)
+    if not isinstance(it, armdis.Item64):  # A64's flag-setting forms are their own instructions
+        mn = FLAGS.sub(r"\1", mn)
     if it.is_branch() and it.note:
         return f"{mn} {callee(it.note)}"  # a call, or a tail call (a branch out of the function)
     if mn == "addw" and ", pc," in it.op_str:

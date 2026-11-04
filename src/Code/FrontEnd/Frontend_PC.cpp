@@ -522,18 +522,18 @@ void CMenuManager::DrawControllerSetupScreen()
     ControllerList[42] = TheText.Get("FEC_CEN");
     ControllerList[43] = NULL;
 
-    CFont::SetFontStyle(0);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     CFont::SetScale(StretchY(1.7f));
     CFont::SetEdge(0);
     CFont::SetColor(HudColour.GetRGBA(3));
-    CFont::SetOrientation(2);
+    CFont::SetOrientation(FO_RIGHT);
 
     if (m_ControlMethod == 0)
         CFont::PrintString(RsGlobal.screenWidth - StretchX(48.0f), StretchY(11.0f), TheText.Get("FET_SCN"));
     else
         CFont::PrintString(RsGlobal.screenWidth - StretchX(48.0f), StretchY(11.0f), TheText.Get("FET_CCN"));
 
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
 
     uint8 NewLineSize;
 
@@ -607,7 +607,7 @@ void CMenuManager::DrawControllerSetupScreen()
             CFont::SetColor(CRGBA(74, 90, 107, 255));
 
         CFont::SetScale(StretchY(0.6f));
-        CFont::SetFontStyle(2);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetWrapx(RsGlobal.screenWidth + StretchX(100.0f));
 
         switch (RedefiningControls)
@@ -642,9 +642,9 @@ void CMenuManager::DrawControllerSetupScreen()
             MouseInBounds = 16;
     }
 
-    CFont::SetFontStyle(2);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
     CFont::SetScale(StretchY(1.0f));
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetEdge(0);
     CFont::SetColor(CRGBA(74, 90, 107, 255));
     CFont::PrintString(StretchX(33.0f), RsGlobal.screenHeight - StretchY(38.0f), TheText.Get("FEDS_TB"));
@@ -1068,9 +1068,9 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
         textcolour = 0;
 
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::SetScale(StretchY(0.6f));
-        CFont::SetFontStyle(1);
+        CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
         CFont::SetWrapx(RsGlobal.screenWidth + StretchX(100.0f));
 
         NumOfOptionsFoundWithOrder = 0;
@@ -1540,8 +1540,8 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
     else
         CFont::SetScale(StretchY(0.5f));
 
-    CFont::SetFontStyle(2);
-    CFont::SetOrientation(2);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+    CFont::SetOrientation(FO_RIGHT);
     CFont::SetEdge(0);
 
     if (passedHelper)
@@ -1940,13 +1940,11 @@ bool8 CMenuManager::CheckRedefineControlInput()
                 }
                 else
                 {
-                    // FAKEMATCH (#847): the operand order isn't settled. The or's column (2301:35) is the first `||`'s,
-                    // so the first operand and a space take 25 columns: none of the plain spellings does
-                    // (MouseButtonJustClicked 22+1, `*pControlEdit != rsNULL` 23+1, `(*pControlEdit) != rsNULL` as on
-                    // line 2277 25+1); Joy first doesn't match. `if((*pControlEdit) != rsNULL || ...)` or
-                    // `((*pControlEdit != rsNULL || ...) || ...)` would fit; with *pControlEdit first both orders of
-                    // the other two match.
-                    if (MouseButtonJustClicked || JoyButtonJustClicked || *pControlEdit != rsNULL)
+                    // The or's column (2301:35) is the first `||`'s, 25 columns after the condition's start (column
+                    // 10): the first operand is 24 characters, which only `(MouseButtonJustClicked)` gives, in the
+                    // parenthesised style of line 2277's `if ((*pControlEdit) != rsNULL)`; Joy first doesn't match.
+                    // The order of the other two is undecidable: both give the same code on armv7 and arm64 (#847).
+                    if ((MouseButtonJustClicked) || (JoyButtonJustClicked) || ((*pControlEdit) != rsNULL))
                         CheckCodesForControls(ControllerTypeJustUsed);
 
                     JustExitedRedefine = true;
