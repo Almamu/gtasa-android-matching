@@ -132,10 +132,10 @@ RtAnimAnimation *RtAnimAnimationCreate(RwInt32 typeID, RwInt32 numFrames, RwInt3
                                                  interpInfo->customDataSize,
                                              rwID_ANIMANIMATION);
 
+    pAnimation->numFrames = numFrames;
     pAnimation->duration = duration;
     pAnimation->flags = flags;
     pAnimation->interpInfo = interpInfo;
-    pAnimation->numFrames = numFrames;
     pAnimation->pFrames = pAnimation + 1;
 
     if (interpInfo->customDataSize > 0)
@@ -320,32 +320,34 @@ RwUInt32 RtAnimAnimationGetNumNodes(const RtAnimAnimation *animation)
 
 RtAnimInterpolator *RtAnimInterpolatorCreate(RwInt32 numNodes, RwInt32 maxInterpKeyFrameSize)
 {
+    void *ptr;
     RtAnimInterpolator *anim;
 
-    anim = (RtAnimInterpolator *)RwMalloc(sizeof(RtAnimInterpolator) + numNodes * maxInterpKeyFrameSize,
-                                          rwID_ANIMANIMATION);
+    ptr = RwMalloc(sizeof(RtAnimInterpolator) + numNodes * maxInterpKeyFrameSize, rwID_ANIMANIMATION);
+    anim = (RtAnimInterpolator *)ptr;
 
     anim->numNodes = numNodes;
 
     anim->pCurrentAnim = NULL;
-    anim->currentTime = 0.0f;
     anim->pNextFrame = NULL;
+    anim->currentTime = 0.0f;
     anim->pAnimCallBack = NULL;
     anim->animCallBackTime = -1.0f;
     anim->pAnimCallBackData = NULL;
     anim->pAnimLoopCallBack = NULL;
     anim->pAnimLoopCallBackData = NULL;
-    anim->maxInterpKeyFrameSize = maxInterpKeyFrameSize;
+
     anim->currentInterpKeyFrameSize = maxInterpKeyFrameSize;
     anim->currentAnimKeyFrameSize = -1;
+    anim->maxInterpKeyFrameSize = maxInterpKeyFrameSize;
 
     anim->isSubInterpolator = FALSE;
     anim->offsetInParent = 0;
     anim->parentAnimation = anim;
 
     anim->keyFrameApplyCB = NULL;
-    anim->keyFrameBlendCB = NULL;
     anim->keyFrameInterpolateCB = NULL;
+    anim->keyFrameBlendCB = NULL;
     anim->keyFrameAddCB = NULL;
 
     return anim;
@@ -376,17 +378,16 @@ RwBool RtAnimInterpolatorSetCurrentAnim(RtAnimInterpolator *animI, RtAnimAnimati
 
     for (i = 0; i < animI->numNodes; i++)
     {
-        interpFrame = rtANIMGETINTERPFRAME(animI, i);
-        kf1 = (RwUInt8 *)anim->pFrames + i * animI->currentAnimKeyFrameSize;
-        kf2 = (RwUInt8 *)anim->pFrames + (i + animI->numNodes) * animI->currentAnimKeyFrameSize;
-        animI->keyFrameInterpolateCB(interpFrame, kf1, kf2, 0.0f, anim->customData);
+        animI->keyFrameInterpolateCB(
+            rtANIMGETINTERPFRAME(animI, i), (RwUInt8 *)anim->pFrames + i * animI->currentAnimKeyFrameSize,
+            (RwUInt8 *)anim->pFrames + (i + animI->numNodes) * animI->currentAnimKeyFrameSize, 0.0f, anim->customData);
     }
 
     if (RunUVAnim)
     {
+        interpFrame = rtANIMGETINTERPFRAME(animI, 0);
         kf1 = anim->pFrames;
         kf2 = (RwUInt8 *)anim->pFrames + animI->numNodes * animI->currentAnimKeyFrameSize;
-        interpFrame = rtANIMGETINTERPFRAME(animI, 0);
 
         for (i = 0; i < animI->numNodes; i++)
         {
@@ -395,9 +396,9 @@ RwBool RtAnimInterpolatorSetCurrentAnim(RtAnimInterpolator *animI, RtAnimAnimati
             hdr->keyFrame1 = (RtAnimKeyFrameHeader *)kf1;
             hdr->keyFrame2 = (RtAnimKeyFrameHeader *)kf2;
 
+            interpFrame = (RwUInt8 *)interpFrame + animI->currentInterpKeyFrameSize;
             kf1 = (RwUInt8 *)kf1 + animI->currentAnimKeyFrameSize;
             kf2 = (RwUInt8 *)kf2 + animI->currentAnimKeyFrameSize;
-            interpFrame = (RwUInt8 *)interpFrame + animI->currentInterpKeyFrameSize;
         }
     }
 
@@ -433,8 +434,8 @@ void RtAnimInterpolatorSetAnimLoopCallBack(RtAnimInterpolator *anim, RtAnimCallB
 void RtAnimInterpolatorSetAnimCallBack(RtAnimInterpolator *anim, RtAnimCallBack callBack, RwReal time, void *data)
 {
     anim->pAnimCallBack = callBack;
-    anim->pAnimCallBackData = data;
     anim->animCallBackTime = time;
+    anim->pAnimCallBackData = data;
 }
 
 RwBool RtAnimInterpolatorCopy(RtAnimInterpolator *outAnim, RtAnimInterpolator *inAnim)
@@ -739,8 +740,8 @@ RtAnimInterpolator *RtAnimInterpolatorCreateSubInterpolator(RtAnimInterpolator *
 
     anim = RtAnimInterpolatorCreate(numNodes, maxInterpKeyFrameSize);
 
-    anim->offsetInParent = startNode;
     anim->parentAnimation = parentAnim;
+    anim->offsetInParent = startNode;
     anim->isSubInterpolator = TRUE;
 
     return anim;
@@ -757,7 +758,7 @@ RwBool RtAnimInterpolatorBlendSubInterpolator(RtAnimInterpolator *outAnim, RtAni
         RwInt32 in1Offset = inAnim1->offsetInParent;
         RwInt32 in2Offset = inAnim2->offsetInParent;
 
-        for (i = outOffset; i < outAnim->offsetInParent + outAnim->numNodes; i++)
+        for (i = outOffset; i < outAnim->numNodes + outAnim->offsetInParent; i++)
         {
             outAnim->keyFrameBlendCB(rtANIMGETINTERPFRAME(outAnim, i - outOffset),
                                      rtANIMGETINTERPFRAME(inAnim1, i - in1Offset),

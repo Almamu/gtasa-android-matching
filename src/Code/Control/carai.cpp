@@ -247,17 +247,26 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             }
             break;
         case MISSION_GOTOCOORDINATES:
-            Distance = (pVehicle->AutoPilot.TargetCoors - pVehicle->GetPosition()).Magnitude2D();
+            Distance = CMaths::Sqrt((pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) *
+                                        (pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) +
+                                    (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y) *
+                                        (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y));
             if (Distance < FindSwitchDistanceClose(pVehicle))
                 pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE;
             break;
         case MISSION_GOTOCOORDINATES_ACCURATE:
-            Distance = (pVehicle->AutoPilot.TargetCoors - pVehicle->GetPosition()).Magnitude2D();
+            Distance = CMaths::Sqrt((pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) *
+                                        (pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) +
+                                    (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y) *
+                                        (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y));
             if (Distance < FindSwitchDistanceClose(pVehicle))
                 pVehicle->AutoPilot.Mission = MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE;
             break;
         case MISSION_GOTOCOORDINATES_STRAIGHTLINE:
-            Distance = (pVehicle->AutoPilot.TargetCoors - pVehicle->GetPosition()).Magnitude2D();
+            Distance = CMaths::Sqrt((pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) *
+                                        (pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) +
+                                    (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y) *
+                                        (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y));
             if (Distance < ms_fAchievePointRadius)
             {
                 pVehicle->AutoPilot.Mission = MISSION_NONE;
@@ -273,7 +282,10 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             }
             break;
         case MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE:
-            Distance = (pVehicle->AutoPilot.TargetCoors - pVehicle->GetPosition()).Magnitude2D();
+            Distance = CMaths::Sqrt((pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) *
+                                        (pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) +
+                                    (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y) *
+                                        (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y));
             if (Distance < ms_fAccurateAchievePointRadius)
             {
                 pVehicle->AutoPilot.Mission = MISSION_NONE;
@@ -294,18 +306,20 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             }
             break;
         case MISSION_RAMCAR_FARAWAY:
-            if (!pVehicle->AutoPilot.pTargetEntity)
+            if (pVehicle->AutoPilot.pTargetEntity)
+            {
+                Distance =
+                    CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
+                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
+                if (Distance < FindSwitchDistanceClose(pVehicle))
+                    pVehicle->AutoPilot.Mission = MISSION_RAMCAR_CLOSE;
+            }
+            else
             {
                 pVehicle->AutoPilot.Mission = MISSION_NONE;
-                break;
             }
-            Distance =
-                CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
-                             (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
-            if (Distance < FindSwitchDistanceClose(pVehicle))
-                pVehicle->AutoPilot.Mission = MISSION_RAMCAR_CLOSE;
             break;
         case MISSION_RAMCAR_CLOSE:
             if (pVehicle->AutoPilot.pTargetEntity)
@@ -374,18 +388,20 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             }
             break;
         case MISSION_FOLLOWCAR_FARAWAY:
-            if (!pVehicle->AutoPilot.pTargetEntity)
+            if (pVehicle->AutoPilot.pTargetEntity)
+            {
+                Distance =
+                    CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
+                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
+                if (Distance < FindSwitchDistanceClose(pVehicle))
+                    pVehicle->AutoPilot.Mission = MISSION_FOLLOWCAR_CLOSE;
+            }
+            else
             {
                 pVehicle->AutoPilot.Mission = MISSION_NONE;
-                break;
             }
-            Distance =
-                CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
-                             (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
-            if (Distance < FindSwitchDistanceClose(pVehicle))
-                pVehicle->AutoPilot.Mission = MISSION_FOLLOWCAR_CLOSE;
             break;
         case MISSION_FOLLOWCAR_CLOSE:
             if (!pVehicle->AutoPilot.pTargetEntity)
@@ -405,7 +421,10 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             }
             break;
         case MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1:
-            Distance = (pVehicle->AutoPilot.TargetCoors - pVehicle->GetPosition()).Magnitude2D();
+            Distance = CMaths::Sqrt((pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) *
+                                        (pVehicle->AutoPilot.TargetCoors.x - pVehicle->GetPosition().x) +
+                                    (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y) *
+                                        (pVehicle->AutoPilot.TargetCoors.y - pVehicle->GetPosition().y));
             if (Distance < 1.5f)
                 pVehicle->AutoPilot.Mission = MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_2;
             BackToCruisingIfNoWantedLevel(pVehicle);
@@ -464,18 +483,20 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             }
             break;
         case MISSION_KILLPED_FARAWAY:
-            if (!pVehicle->AutoPilot.pTargetEntity)
+            if (pVehicle->AutoPilot.pTargetEntity)
+            {
+                Distance =
+                    CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
+                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
+                if (Distance < FindSwitchDistanceClose(pVehicle))
+                    pVehicle->AutoPilot.Mission = MISSION_KILLPED_CLOSE;
+            }
+            else
             {
                 pVehicle->AutoPilot.Mission = MISSION_NONE;
-                break;
             }
-            Distance =
-                CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
-                             (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
-            if (Distance < FindSwitchDistanceClose(pVehicle))
-                pVehicle->AutoPilot.Mission = MISSION_KILLPED_CLOSE;
             break;
         case MISSION_KILLPED_CLOSE:
             if (!pVehicle->AutoPilot.pTargetEntity)
@@ -577,18 +598,20 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle)
             break;
         }
         case MISSION_DO_DRIVEBY_FARAWAY:
-            if (!pVehicle->AutoPilot.pTargetEntity)
+            if (pVehicle->AutoPilot.pTargetEntity)
+            {
+                Distance =
+                    CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
+                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
+                                     (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
+                if (Distance < FindSwitchDistanceClose(pVehicle))
+                    pVehicle->AutoPilot.Mission = MISSION_DO_DRIVEBY_CLOSE;
+            }
+            else
             {
                 pVehicle->AutoPilot.Mission = MISSION_NONE;
-                break;
             }
-            Distance =
-                CMaths::Sqrt((pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().x - pVehicle->GetPosition().x) +
-                             (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y) *
-                                 (pVehicle->AutoPilot.pTargetEntity->GetPosition().y - pVehicle->GetPosition().y));
-            if (Distance < FindSwitchDistanceClose(pVehicle))
-                pVehicle->AutoPilot.Mission = MISSION_DO_DRIVEBY_CLOSE;
             break;
         case MISSION_DO_DRIVEBY_CLOSE:
             if (!pVehicle->AutoPilot.pTargetEntity)
@@ -1226,8 +1249,8 @@ void CCarAI::TellCarToRamOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicl
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = MISSION_RAMCAR_FARAWAY;
 
-    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->SetEngineOn(true);
+    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
 }
 
 void CCarAI::TellCarToBlockOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle)
@@ -1238,8 +1261,8 @@ void CCarAI::TellCarToBlockOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehi
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = MISSION_BLOCKCAR_FARAWAY;
 
-    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->SetEngineOn(true);
+    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
 }
 
 void CCarAI::TellCarToFollowOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVehicle, float FollowDistance)
@@ -1250,8 +1273,8 @@ void CCarAI::TellCarToFollowOtherCar(CVehicle *pOurVehicle, CVehicle *pTargetVeh
     CCarCtrl::JoinCarWithRoadSystem(pOurVehicle);
     pOurVehicle->AutoPilot.Mission = MISSION_FOLLOWCAR_FARAWAY;
 
-    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->SetEngineOn(true);
+    pOurVehicle->AutoPilot.CruiseSpeed = MAX(6, pOurVehicle->AutoPilot.CruiseSpeed);
     pOurVehicle->AutoPilot.FollowCarDistance = FollowDistance;
 }
 
@@ -1287,6 +1310,10 @@ Int8 CCarAI::FindPoliceBoatMissionForWantedLevel()
 {
     switch (FindPlayerWanted(-1)->m_WantedLevel)
     {
+    default:
+        if (FindPlayerVehicle(-1, false))
+            return 4;
+        return 64;
     case WANTED_LEVEL2:
     case WANTED_LEVEL3:
     case WANTED_LEVEL4:
@@ -1294,10 +1321,6 @@ Int8 CCarAI::FindPoliceBoatMissionForWantedLevel()
     case WANTED_LEVEL6:
         if (FindPlayerVehicle(-1, false))
             return 21;
-        return 64;
-    default:
-        if (FindPlayerVehicle(-1, false))
-            return 4;
         return 64;
     }
 }

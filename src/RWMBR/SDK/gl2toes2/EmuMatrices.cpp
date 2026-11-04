@@ -24,8 +24,8 @@ struct EmulatedMatrixStack
     void PushMatrix()
     {
         curDepth++;
-        mat[curDepth] = mat[curDepth - 1];
-        mat[curDepth].dirty = true;
+        *GetCurMatrix() = GetCurMatrix()[-1];
+        GetCurMatrix()->dirty = true;
     }
 
     void PopMatrix()

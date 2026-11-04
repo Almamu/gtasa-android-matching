@@ -195,8 +195,9 @@ CObject *CObject::Create(CDummyObject *pDummy)
 
 void CObject::Init()
 {
+    SetTypeObject();
+
     m_pObjectInfo = &CObjectData::ms_aObjectInfo[0];
-    SetType(ENTITY_TYPE_OBJECT);
     m_nCollisionDamageEffect = 0;
     m_nStoredCollisionDamageEffect = 0;
 
@@ -245,7 +246,7 @@ void CObject::Init()
         if (pAtomicModelInfo && pAtomicModelInfo->GetIsAnyTree() && !m_nPhysicalFlags.bInfiniteMass)
         {
             m_vecCOM.z =
-                colModel.GetBoundBoxMin().z + (colModel.GetBoundBoxMax().z - colModel.GetBoundBoxMin().z) * 0.2f;
+                (colModel.GetBoundBoxMax().z - colModel.GetBoundBoxMin().z) * 0.2f + colModel.GetBoundBoxMin().z;
         }
     }
     else
@@ -785,8 +786,10 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
 
     if (m_nPhysicalFlags.bPoolBallPhysics || m_pObjectInfo->m_nCollisionSpecial == 5)
     {
-        fStepDistSqr = CTimer::GetTimeStep() * (CTimer::GetTimeStep() * m_vecMoveSpeed.MagnitudeSqr());
-        if (fStepDistSqr < CMaths::Sqr(GetBoundRadius()))
+        // the speed first, then the time steps: arm64's columns put the two multiplications 22 apart (1276:52,
+        // 1276:74), and the radius is squared by a plain `*` (1276:117)
+        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
+        if (fStepDistSqr < GetBoundRadius() * GetBoundRadius())
             return 1;
 
         return CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / GetBoundRadius());
@@ -812,7 +815,7 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
     {
         CVector vecSpeed = Multiply3x3(GetMatrix(), GetColModel().GetBoundBoxMin());
         vecSpeed = GetSpeed(vecSpeed);
-        fStepDistSqr = CTimer::GetTimeStep() * (CTimer::GetTimeStep() * vecSpeed.MagnitudeSqr());
+        fStepDistSqr = vecSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
         if (fStepDistSqr < 0.0225f)
             return 1;
 
@@ -834,9 +837,8 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
         vecTemp = GetSpeed(vecTemp);
         vecTemp2 = GetSpeed(vecTemp2);
 
-        fStepDistSqr = CTimer::GetTimeStep() *
-                       (CTimer::GetTimeStep() *
-                        (vecTemp.MagnitudeSqr() > vecTemp2.MagnitudeSqr() ? vecTemp : vecTemp2).MagnitudeSqr());
+        fStepDistSqr = (vecTemp.MagnitudeSqr() > vecTemp2.MagnitudeSqr() ? vecTemp : vecTemp2).MagnitudeSqr() *
+                       CTimer::GetTimeStep() * CTimer::GetTimeStep();
         if (fStepDistSqr < 0.09f)
             return 1;
 
@@ -854,7 +856,7 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
         const float TEST_STEALABLE_SPEED_LIMIT_MULT = 0.5f;
         fStepDist = fMinDimension * TEST_STEALABLE_SPEED_LIMIT_MULT;
 
-        fStepDistSqr = CTimer::GetTimeStep() * (CTimer::GetTimeStep() * m_vecMoveSpeed.MagnitudeSqr());
+        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
         if (fStepDistSqr < CMaths::Sqr(fStepDist))
             return 1;
 
@@ -863,7 +865,7 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed, boo
     }
     else
     {
-        fStepDistSqr = CTimer::GetTimeStep() * (CTimer::GetTimeStep() * m_vecMoveSpeed.MagnitudeSqr());
+        fStepDistSqr = m_vecMoveSpeed.MagnitudeSqr() * CTimer::GetTimeStep() * CTimer::GetTimeStep();
         if (fStepDistSqr < 0.09f)
             return 1;
 
@@ -1017,18 +1019,14 @@ void CObject::ProcessTrainCrossingBehaviour()
     {
         float Angle = CMaths::ACos(GetMatrix().zz);
 
+        // MAX and MIN: arm64's line table has each branch on one line, at the macro's column (1530:11, 1534:11)
         if (m_nObjectFlags.bTrainNearby)
         {
-            Angle -= CTimer::GetTimeStep() * 0.005f;
-            if (Angle <= 0.0f)
-                Angle = 0.0f;
+            Angle = MAX(Angle - CTimer::GetTimeStep() * 0.005f, 0.0f);
         }
         else
         {
-            if (Angle + CTimer::GetTimeStep() * 0.005f < 1.3508849f)
-                Angle += CTimer::GetTimeStep() * 0.005f;
-            else
-                Angle = 1.3508849f;
+            Angle = MIN(Angle + CTimer::GetTimeStep() * 0.005f, 1.3508849f);
         }
 
         SetMatrixForTrainCrossing(&GetMatrix(), Angle);

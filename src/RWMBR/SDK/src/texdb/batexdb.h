@@ -143,7 +143,7 @@ struct TDBArray
 
     void Remove(unsigned int index)
     {
-        memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - 1 - index) * sizeof(T));
+        memmove(&dataPtr[index], &dataPtr[index] + 1, (numEntries - 1 - index) * sizeof(T));
         numEntries--;
     }
 
@@ -157,7 +157,7 @@ struct TDBArray
 
     void RemoveUnordered(unsigned int index)
     {
-        dataPtr[index] = dataPtr[numEntries - 1];
+        dataPtr[index] = *(dataPtr + numEntries - 1);
         numEntries--;
     }
 

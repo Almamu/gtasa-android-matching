@@ -6,6 +6,7 @@
 #include "../Core/fileMgr.h"
 #include "../FrontEnd/Frontend.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern "C" char anytimeMissionScript[8];
@@ -35,6 +36,30 @@ static const GxtChar UpperCaseTable[128] = {
 
 bool8 CKeyArray::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard)
 {
+    // the file's entries are 8 bytes (a 32-bit offset and the key), CKeyEntry is 16 on arm64: the arm64 DWARF has its
+    // own locals (tmpBuffer, pTempMem, the loop's C) and lines 76-92 against armv7's 95-114, so the original chose by
+    // target, arm64's first
+#if defined(__aarch64__)
+    Int32 C;
+    Int32 SizeRead;
+    Char CharacterFromFile;
+
+    Count = Bytes / 8;
+
+    pBuffer = new CKeyEntry[Count];
+
+    char *tmpBuffer = (char *)malloc(Bytes);
+    CFileMgr::Read_old(FileId, tmpBuffer, Bytes);
+    char *pTempMem = tmpBuffer;
+    for (Int32 C = 0; C < Count; C++)
+    {
+        pBuffer[C].pData = (GxtChar *)(u_native) * (UInt32 *)(pTempMem + C * 8);
+        pBuffer[C].TextHashKey = *(UInt32 *)(pTempMem + C * 8 + 4);
+    }
+
+    *pNumCharsRead += Bytes;
+    free(tmpBuffer);
+#else
     Int32 C;
     Int32 SizeRead;
     Char CharacterFromFile;
@@ -45,6 +70,7 @@ bool8 CKeyArray::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead
 
     CFileMgr::Read_old(FileId, (char *)pBuffer, Bytes);
     *pNumCharsRead += Bytes;
+#endif
 
     return true;
 }
@@ -62,12 +88,12 @@ void CKeyArray::Unload()
 
 void CKeyArray::Update(GxtChar *pDataBuffer)
 {
-    UInt32 I;
+    UInt32 I = 0;
 
-    CKeyEntry *p = pBuffer;
-    for (I = 0; I < Count; I++)
+    CKeyEntry *p;
+    for (p = pBuffer; I < Count; I++, p++)
     {
-        p[I].pData = (GxtChar *)((u_native)p[I].pData + (u_native)pDataBuffer);
+        p->pData = (GxtChar *)((u_native)pDataBuffer + (u_native)p->pData);
     }
 }
 
@@ -89,26 +115,31 @@ GxtChar *CKeyArray::Search(const Char *pSearchKey, Bool8 *bFoundTheText)
 CKeyEntry *CKeyArray::BinarySearch(const UInt32 hash_key, CKeyEntry *pBuffer, Int16 StartIndex, Int16 EndIndex)
 {
     UInt16 MiddleIndex;
+    Int32 CompareResult;
 
-    while (StartIndex <= EndIndex)
+    if (StartIndex > EndIndex)
     {
-        MiddleIndex = (StartIndex + EndIndex) / 2;
-
-        if (pBuffer[MiddleIndex].TextHashKey == hash_key)
-        {
-            return &pBuffer[MiddleIndex];
-        }
-        else if (hash_key <= pBuffer[MiddleIndex].TextHashKey)
-        {
-            EndIndex = MiddleIndex - 1;
-        }
-        else
-        {
-            StartIndex = MiddleIndex + 1;
-        }
+        return NULL;
     }
 
-    return NULL;
+    MiddleIndex = (StartIndex + EndIndex) / 2;
+    CompareResult = pBuffer[MiddleIndex].TextHashKey - hash_key;
+
+    // Recursive (columns 55 and 67 of lines 378 and 386 are its arguments), and the found case leaves the chain: on
+    // arm64 its block then falls through into the shared return. The empty arm's spelling is a guess
+    if (CompareResult == 0)
+    {
+    }
+    else if (hash_key <= pBuffer[MiddleIndex].TextHashKey)
+    {
+        return BinarySearch(hash_key, pBuffer, StartIndex, MiddleIndex - 1);
+    }
+    else
+    {
+        return BinarySearch(hash_key, pBuffer, MiddleIndex + 1, EndIndex);
+    }
+
+    return &pBuffer[MiddleIndex];
 }
 
 bool8 CData::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard)
@@ -140,12 +171,19 @@ void CData::Unload()
 
 void CMissionTextOffsets::Load(const UInt32 Bytes, u_native FileId, UInt32 *pNumCharsRead, int32 ActualFileSize)
 {
-    UInt32 NumOfEntries = Bytes / sizeof(MissionTextOffset);
+    UInt16 loop, loop2;
+    UInt32 NumOfEntries, check_value;
+    UInt8 UInt32AsCharacters[4];
+    Int32 SizeRead;
+    Char CharacterFromFile;
+
+    NumOfEntries = Bytes / sizeof(MissionTextOffset);
 
     CFileMgr::Read_old(FileId, (char *)OffsetEntries, NumOfEntries * sizeof(MissionTextOffset));
-    *pNumCharsRead += NumOfEntries * sizeof(MissionTextOffset);
-
-    for (UInt16 loop = 0; loop < NumOfEntries; loop++)
+    // a 32-bit product: with sizeof's 64-bit one arm64 adds the operands the other way round (how the source spelled
+    // it is unconfirmed: a cast to UInt32 gives the same code)
+    *pNumCharsRead += NumOfEntries * 12;
+    for (loop = 0; loop < NumOfEntries; loop++)
     {
     }
 

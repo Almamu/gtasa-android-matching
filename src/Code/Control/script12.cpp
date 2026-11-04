@@ -391,10 +391,10 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
             }
 
             pPed->SetAreaCode(pSpawnEE->areacode);
-            if (pSpawnEE->areacode)
-                pPed->m_pLastEntryExit = pEntryExit;
-            else
+            if (pSpawnEE->areacode == 0)
                 pPed->m_pLastEntryExit = NULL;
+            else
+                pPed->m_pLastEntryExit = pEntryExit;
 
             if (pPed->IsPlayer() == true)
             {
@@ -693,17 +693,31 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
         return 0;
     case 2271:
         CollectParameters(5);
-        CentreVec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
+        fRadius = *(float *)&ScriptParams[3];
+        fHeading = *(float *)&ScriptParams[4];
+
+        CentreVec = CVector(NewX, NewY, NewZ);
+
         CRestart::ExtraHospitalRestartCoors = CentreVec;
-        CRestart::ExtraHospitalRestartRadius = *(float *)&ScriptParams[3];
-        CRestart::ExtraHospitalRestartHeading = *(float *)&ScriptParams[4];
+        CRestart::ExtraHospitalRestartRadius = fRadius;
+        CRestart::ExtraHospitalRestartHeading = fHeading;
         return 0;
     case 2272:
         CollectParameters(5);
-        CentreVec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+        NewX = *(float *)&ScriptParams[0];
+        NewY = *(float *)&ScriptParams[1];
+        NewZ = *(float *)&ScriptParams[2];
+        fRadius = *(float *)&ScriptParams[3];
+        fHeading = *(float *)&ScriptParams[4];
+
+        CentreVec = CVector(NewX, NewY, NewZ);
+
         CRestart::ExtraPoliceStationRestartCoors = CentreVec;
-        CRestart::ExtraPoliceStationRestartRadius = *(float *)&ScriptParams[3];
-        CRestart::ExtraPoliceStationRestartHeading = *(float *)&ScriptParams[4];
+        CRestart::ExtraPoliceStationRestartRadius = fRadius;
+        CRestart::ExtraPoliceStationRestartHeading = fHeading;
         return 0;
     case 2273:
         ScriptParams[0] = CTagManager::GetNumTagged();
@@ -800,7 +814,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand)
         return 0;
     case 2283:
         CollectParameters(7);
-        CentreVec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
+        CentreVec.x = *(float *)&ScriptParams[0];
+        CentreVec.y = *(float *)&ScriptParams[1];
+        CentreVec.z = *(float *)&ScriptParams[2];
         TempVec.x = *(float *)&ScriptParams[3];
         TempVec.y = *(float *)&ScriptParams[4];
         TempVec.z = *(float *)&ScriptParams[5];
@@ -2311,7 +2327,10 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         return 0;
     case 2460:
         CollectParameters(3);
-        TheCamera.AddShakeSimple(*(float *)&ScriptParams[1], ScriptParams[0], *(float *)&ScriptParams[2]);
+        temp_float = *(float *)&ScriptParams[1];
+        temp_float2 = *(float *)&ScriptParams[2];
+
+        TheCamera.AddShakeSimple(temp_float, ScriptParams[0], temp_float2);
         return 0;
     case 2461:
         UpdateCompareFlag(CPostEffects::m_bNightVision);
@@ -2464,8 +2483,13 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand)
         return 0;
     case 2479:
         CollectParameters(4);
-        CentreVec = CVector(*(float *)&ScriptParams[0], *(float *)&ScriptParams[1], *(float *)&ScriptParams[2]);
-        CGameLogic::SetUpSkip(CentreVec, *(float *)&ScriptParams[3], TRUE, NULL, FALSE);
+        CentreVec.x = *(float *)&ScriptParams[0];
+        CentreVec.y = *(float *)&ScriptParams[1];
+        CentreVec.z = *(float *)&ScriptParams[2];
+
+        NewX = *(float *)&ScriptParams[3];
+
+        CGameLogic::SetUpSkip(CentreVec, NewX, TRUE, NULL, FALSE);
         return 0;
     case 2480:
         CollectParameters(2);

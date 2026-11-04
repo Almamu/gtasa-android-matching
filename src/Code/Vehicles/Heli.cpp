@@ -64,9 +64,7 @@ CHeli::CHeli(int MI, UInt8 CreatedBy)
     m_fYawControl = m_fPitchControl = m_fRollControl = m_fThrottleControl = 0.0f;
     m_fEngineSpeed = m_fMainRotorAngle = m_fRearRotorAngle = 0.0f;
 
-    m_LowestFlightHeight = 10.0f;
-    m_DesiredHeight = 10.0f;
-    m_MinHeightAboveTerrain = 10.0f;
+    m_LowestFlightHeight = m_DesiredHeight = m_MinHeightAboveTerrain = 10.0f;
     m_FlightDirection = 0.0f;
 
     m_nHeliFlags.bStopFlyingForAWhile = false;
@@ -476,10 +474,10 @@ void CHeli::ProcessControlInputs(uint8 CtrlNum)
                                      : (DotProduct(m_vecMoveSpeed, vecTemp) * pFlyingHandling->fRollStabilise)));
     }
 
-    SetIsHandbrakeOn(false);
-    SetBrakePedal(1.0f);
     SetSteerAngle(0.0f);
+    SetBrakePedal(1.0f);
     SetGasPedal(0.0f);
+    SetIsHandbrakeOn(false);
 
     if (pPad->DisablePlayerControls)
     {

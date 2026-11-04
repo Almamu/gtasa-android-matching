@@ -71,7 +71,7 @@ void AND_CurrentThreadAffinityMask(const char *name, int cpuNo)
         do
         {
             curBit++;
-            if (!(curMask & (1 << curBit)))
+            if (!((1 << curBit) & curMask))
                 curBit = 0;
             cpuNo--;
         } while (cpuNo);

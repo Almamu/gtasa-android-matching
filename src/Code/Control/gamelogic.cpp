@@ -823,10 +823,10 @@ void CGameLogic::PassTime(UInt32 GameMinutes)
     while (Hours >= 24)
     {
         Hours -= 24;
-        CStats::IncrementStat(134, 1.0f);
         Days++;
         if (Days > 7)
             Days = 1;
+        CStats::IncrementStat(134, 1.0f);
     }
 
     CClock::SetGameClock(Hours, Minutes, Days);
@@ -841,8 +841,8 @@ void CGameLogic::SetUpSkip(CVector DestCoors, float DestOrientation, bool bAfter
     SkipState = bAfterMission ? 4 : 1;
     SkipDestination = DestCoors;
     SkipDestinationOrientation = DestOrientation;
-    SkipVehicle = pSpecificVehicle;
     SkipTimer = CTimer::GetTimeInMilliseconds();
+    SkipVehicle = pSpecificVehicle;
     if (pSpecificVehicle)
         pSpecificVehicle->RegisterReference((CEntity **)&SkipVehicle);
     SkipToBeFinishedByScript = bScriptToFinish;
@@ -989,10 +989,10 @@ bool CGameLogic::IsPointWithinLineArea(CVector *pPointArray, Int32 NumPoints, CV
 
     for (Int32 C = 0; C < NumPoints; C++)
     {
-        NumTimesLineCrossed += CCollision::Test2DLineAgainst2DLine(
-            TestPoint.x, TestPoint.y, 1000000.0f, 0.0f, pPointArray[C].x, pPointArray[C].y,
-            pPointArray[(C + 1 == NumPoints) ? 0 : C + 1].x - pPointArray[C].x,
-            pPointArray[(C + 1 == NumPoints) ? 0 : C + 1].y - pPointArray[C].y);
+        if (CCollision::Test2DLineAgainst2DLine(TestPoint.x, TestPoint.y, 1000000.0f, 0.0f, pPointArray[C].x,
+                                                pPointArray[C].y, pPointArray[(C + 1) % NumPoints].x - pPointArray[C].x,
+                                                pPointArray[(C + 1) % NumPoints].y - pPointArray[C].y))
+            NumTimesLineCrossed++;
     }
 
     return NumTimesLineCrossed & 1;

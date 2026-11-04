@@ -133,8 +133,8 @@ void CAEStreamThread::PlayTrack(unsigned int TrackID, int NextTrackID, unsigned 
         m_pStreamingChannel->Stop();
 
     m_trackID = TrackID;
-    m_startOffsetMs = StartOffsetMs;
     m_nextTrackID = NextTrackID;
+    m_startOffsetMs = StartOffsetMs;
     m_trackFlags = TrackFlags;
     m_bUserTrack = bUserTrack;
     m_bUserNextTrack = bUserNextTrack;
@@ -175,12 +175,15 @@ void CAEStreamThread::Service()
         return;
     }
 
+    // The order of the original's lines: TrackID 333, NextTrackID 334, TrackFlags 337 (their loads); the unused flags
+    // fit 335-336 and StartOffsetMs, whose load is paired with NextTrackID's, 338. Loading StartOffsetMs before
+    // TrackFlags schedules TrackID's load between them on arm64
     TrackID = m_trackID;
-    StartOffsetMs = m_startOffsetMs;
     NextTrackID = m_nextTrackID;
-    TrackFlags = m_trackFlags;
     bUserTrack = m_bUserTrack;
     bUserNextTrack = m_bUserNextTrack;
+    TrackFlags = m_trackFlags;
+    StartOffsetMs = m_startOffsetMs;
 
     m_bNeedService = false;
 

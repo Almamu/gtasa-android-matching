@@ -3627,7 +3627,8 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
 
     if ((nProcContFlags & 1) || CCheat::IsCheatActive(CCheat::STRONGGRIP_CHEAT))
     {
-        m_vecCOM.z = 0.3f * m_fSuspensionLength[0] - m_fHeightAboveRoad;
+        // arm64 loads m_fHeightAboveRoad first (column 22, the product at 47-48); armv7 matches either way
+        m_vecCOM.z = -m_fHeightAboveRoad + 0.3f * m_fSuspensionLength[0];
     }
     else if (GetStatus() == STATUS_PHYSICS)
     {
@@ -3954,10 +3955,11 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags)
             m_cHorn = 0;
         break;
     case STATUS_TRAILER:
-        SetIsHandbrakeOn(false);
-        SetGasPedal(0.0f);
+        // the order of the inlined setters' lines in the arm64 DWARF (6537-6540)
         SetBrakePedal(0.0f);
+        SetIsHandbrakeOn(false);
         SetSteerAngle(0.0f);
+        SetGasPedal(0.0f);
 
         if (m_pTowingVehicle == NULL)
             BreakTowLink();
@@ -4210,7 +4212,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID)
             matrix.Translate(posn);
             matrix.UpdateRW();
 
-            if (DoorID == BONNET && Door[BONNET].m_nDoorState == 1 &&
+            if (DoorID == BONNET && Door[DoorID].m_nDoorState == 1 &&
                 DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()) > 0.4f)
             {
                 CPhysical *pBonnet = SpawnFlyingComponent(CAR_BONNET, 2);
@@ -6691,15 +6693,15 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list)
 
 void CAutomobile::SetBusDoorTimer(uint32 nTime, uint8 nStatus)
 {
-    uint32 nStartTime = CTimer::GetTimeInMilliseconds();
     if (nTime < 1000)
         nTime = 1000;
 
-    if (nStatus)
-        nStartTime -= 500;
+    if (nStatus == 0)
+        m_nBusDoorStart = CTimer::GetTimeInMilliseconds();
+    else
+        m_nBusDoorStart = CTimer::GetTimeInMilliseconds() - 500;
 
-    m_nBusDoorTimer = nStartTime + nTime;
-    m_nBusDoorStart = nStartTime;
+    m_nBusDoorTimer = m_nBusDoorStart + nTime;
 }
 
 void CAutomobile::ProcessAutoBusDoors()
@@ -7624,10 +7626,11 @@ void CAutomobile::DoHoverSuspensionRatios()
             else
                 m_aWheelRatios[i] = (vecLineStartPos.z - fWaterLevel) / (vecLineStartPos.z - vecLineEndPos.z);
 
-            m_aWheelColPoints[i].SetPosition(vecLineStartPos + m_aWheelRatios[i] * (vecLineEndPos - vecLineStartPos));
+            vecLineEndPos = vecLineStartPos + m_aWheelRatios[i] * (vecLineEndPos - vecLineStartPos);
+            vecLineEndPos.z = fWaterLevel;
+            m_aWheelColPoints[i].SetPosition(vecLineEndPos);
             m_aWheelColPoints[i].SetNormal(0.0f, 0.0f, 1.0f);
             m_aWheelColPoints[i].SetSurfaceTypeB(SURFACE_TYPE_WATER_SHALLOW);
-            m_aWheelColPoints[i].GetPosition().z = fWaterLevel;
         }
     }
 }
@@ -7654,7 +7657,7 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
         }
         else if (Damage.GetWheelStatus(i) == DT_WHEEL_BURST)
         {
-            if (CGeneral::GetRandomNumberInRange(0, 98 + (uint32)(40.0f * fForwardSpeed)) < 100)
+            if (CGeneral::GetRandomNumberInRange(0, 98 + (uint8)(40.0f * fForwardSpeed)) < 100)
             {
                 m_aWheelRatios[i] +=
                     WHEEL_RATIO_BURST_MULT * (m_fLineLength[i] - m_fSuspensionLength[i]) / m_fLineLength[i];

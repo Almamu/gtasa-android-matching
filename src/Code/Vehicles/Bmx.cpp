@@ -28,7 +28,7 @@ CBmx::CBmx(int nModelIndex, UInt8 CreatedBy)
 
     m_vehicleType = VEHICLE_TYPE_BMX;
 
-    RideAnimData.m_animGroup = CAnimManager::ms_aAnimBlocks[pModelInfo->GetAnimFileIndex()].m_firstAssocGroup;
+    RideAnimData.m_animGroup = CAnimManager::GetAnimationBlock(pModelInfo->GetAnimFileIndex())->m_firstAssocGroup;
 
     if (RideAnimData.m_animGroup < ANIM_BMX_PED || RideAnimData.m_animGroup > ANIM_CHOPPA_PED)
         RideAnimData.m_animGroup = ANIM_BMX_PED;
@@ -609,10 +609,10 @@ void CBmx::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
 
             if (pAnimPedal || pAnimSprint)
             {
-                if (pAnimPedal)
-                    pAnimSprint = pAnimPedal;
+                if (pAnimPedal == NULL)
+                    pAnimPedal = pAnimSprint;
 
-                m_fCrankAngle = pAnimSprint->GetCurrentTime() * -TWOPI / pAnimSprint->GetTotalTime() + 0.0f;
+                m_fCrankAngle = pAnimPedal->GetCurrentTime() * -TWOPI / pAnimPedal->GetTotalTime() + 0.0f;
             }
             else
             {
@@ -960,10 +960,10 @@ void CBmx::PreRender()
 
     if (m_aBikeNodes[3])
     {
-        float fRotateAng = CMaths::ASin((m_aWheelSuspensionHeights[1] - m_aWheelOrigHeights[1]) / m_fSwingArmLength);
+        float fRotateAng = -CMaths::ASin((m_aWheelSuspensionHeights[1] - m_aWheelOrigHeights[1]) / m_fSwingArmLength);
         matrix.Attach(RwFrameGetMatrix(m_aBikeNodes[3]), false);
         posn = matrix.GetTranslate();
-        matrix.SetRotate(-fRotateAng, 0.0f, 0.0f);
+        matrix.SetRotate(fRotateAng, 0.0f, 0.0f);
         matrix.Translate(posn);
         matrix.UpdateRW();
     }

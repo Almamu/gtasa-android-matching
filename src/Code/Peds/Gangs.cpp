@@ -19,9 +19,9 @@ void CGangs::SetWillAttackPlayerWithCops(ePedType pedType, bool b)
 
 bool CGangs::GetWillAttackPlayerWithCops(ePedType pedType)
 {
-    if (pedType >= PEDTYPE_GANG1 && pedType <= PEDTYPE_GANG10)
-        return GangAttackWithCops[pedType - PEDTYPE_GANG1];
-    return false;
+    if (pedType < PEDTYPE_GANG1 || pedType > PEDTYPE_GANG10)
+        return false;
+    return GangAttackWithCops[pedType - PEDTYPE_GANG1];
 }
 
 CGangInfo::CGangInfo()
@@ -67,18 +67,27 @@ void CGangs::SetGangPedModelOverride(Int16 GangIndex, int8 PedModOverride)
 // override set, the override's value isn't used: the group's first ped is returned
 uint32 CGangs::ChooseGangPedModel(Int16 GangIndex)
 {
-    CGangInfo *pGang = &Gang[GangIndex];
-    int32 override = pGang->PedModelOverride;
-    if (override != -1)
-        return CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, 0, CPopulation::CurrentWorldZone);
-    CCarCtrl::InitSequence(CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0));
-    for (Int32 i = 0; i < CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0); i++)
+    CGangInfo *pGang;
+    int32 override;
+
+    pGang = &Gang[GangIndex];
+    override = pGang->PedModelOverride;
+
+    if (override == -1)
     {
-        Int32 ModelInArray = CCarCtrl::FindSequenceElement(i);
-        Int32 MI =
-            CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, ModelInArray, CPopulation::CurrentWorldZone);
-        if (CStreaming::HasModelLoaded(MI))
-            return MI;
+        CCarCtrl::InitSequence(CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0));
+        for (Int32 i = 0; i < CPopulation::GetNumPedsInGroup(GangIndex + POPCYCLE_TYPEGROUPS, 0); i++)
+        {
+            Int32 ModelInArray = CCarCtrl::FindSequenceElement(i);
+            Int32 MI = CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, ModelInArray,
+                                                   CPopulation::CurrentWorldZone);
+            if (CStreaming::HasModelLoaded(MI))
+                return MI;
+        }
+        return -1;
     }
-    return -1;
+    else
+    {
+        return CPopulation::GetPedGroupPed(GangIndex + POPCYCLE_TYPEGROUPS, 0, CPopulation::CurrentWorldZone);
+    }
 }

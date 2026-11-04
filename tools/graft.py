@@ -267,6 +267,61 @@ def output_of(name):
     return name
 
 
+def piece_name64(sec):
+    """The name tools/split64.py's pieces give a compiled section: a COMDAT variable's section (.data.rel.ro._ZTV1A)
+    goes by its output section's. ld makes one section per input section name with dynamic relocations
+    (.rela.data.rel.ro._ZTV1A, in the dynamic object, while reading the object), and it takes the next section number:
+    a name the piece doesn't have would move every later section's, and with them the erratum veneers' names and
+    their order. The original's objects did have these names; the pieces' padding counts those numbers."""
+    out = output_of(sec.name)
+    if sec.flags & ew.SHF_GROUP and not sec.flags & ew.SHF_MERGE and \
+            out in (".rodata", ".data.rel.ro", ".data", ".bss"):
+        return out
+    return sec.name
+
+
+def spare_groups64(c_secs, c_syms, p_groups, excess):
+    """The sections of the last COMDAT groups the original's object doesn't have, enough for `excess` sections: copies
+    ld discarded, so they don't reach the output and only take section numbers. A compiled object can have more of
+    them than the original's did, and more sections than the piece, whose number is what keeps the veneers' names.
+    p_groups: the piece's groups and the symbols it defines (its COMDAT .bss variables are in its plain .bss, not in
+    groups, and aren't discarded copies: MobileMenu.o's GetTitle()::chars, 0x200 bytes)."""
+    dropped = set()
+    for sec in reversed(c_secs):
+        if excess <= 0:
+            break
+        if sec.type != ew.SHT_GROUP or c_syms[sec.info].name in p_groups:
+            continue
+        members = [int.from_bytes(sec.data[i:i + 4], "little") for i in range(4, len(sec.data), 4)]
+        members = [i for i in members if c_secs[i].type != ew.SHT_RELA]
+        dropped.update([sec.index] + members)
+        excess -= 1 + len(members)
+    return dropped
+
+
+def drop_fdes64(c_secs, c_syms, c_relocs, dropped):
+    """Take the unwind entries of dropped sections out of .eh_frame (one CIE first, as clang writes it)."""
+    for sec in c_secs:
+        if sec.name != ".eh_frame" or sec.index not in c_relocs:
+            continue
+        pc = {off: sym for off, _, sym, _ in c_relocs[sec.index]}
+        data, out, moved, pos = bytes(sec.data), bytearray(), {}, 0
+        while pos < len(data):
+            size = 4 + int.from_bytes(data[pos:pos + 4], "little")
+            cie = int.from_bytes(data[pos + 4:pos + 8], "little") == 0
+            if cie or c_syms[pc[pos + 8]].shndx not in dropped:
+                at = len(out)
+                entry = bytearray(data[pos:pos + size])
+                if not cie:
+                    entry[4:8] = (at + 4).to_bytes(4, "little")
+                out += entry
+                moved.update((pos + k, at + k) for k in range(size))
+            pos += size
+        c_relocs[sec.index] = [(moved[off], typ, sym, addend) for off, typ, sym, addend in c_relocs[sec.index]
+                               if off in moved]
+        sec.data, sec.size = bytes(out), len(out)
+
+
 def mapping_names64(c_secs, c_syms, p_secs, p_syms):
     """{compiled mapping symbol index: the original's name}. LLVM numbers an object's mapping symbols ($x.N, $d.N) in
     the order it first emits into each section, so they say how many sections came before, discarded COMDAT copies
@@ -313,9 +368,11 @@ def mapping_names64(c_secs, c_syms, p_secs, p_syms):
 def graft64(compiled, piece, out):
     """The arm64 graft (tools/split64.py's pieces): the compiled object's code, data, unwind table and symbols, the
     piece's debug sections and their mapping symbols, its FILE symbol (the original's source name, which ld keeps)
-    and .comment, the locals sorted by name as LLVM writes them, and the piece's section count: ld numbers every
-    section it reads and names the erratum 843419 veneers after those numbers, so the object is padded to the
-    original's count (which counts the discarded COMDAT copies the compiled object may lack)."""
+    and .comment, the locals sorted by name as LLVM writes them, the piece's section names for COMDAT data
+    (piece_name64) and its section count: ld numbers every section it reads and names the erratum 843419 veneers
+    after those numbers (and lays them out in the hash order of those names), so the object is padded to the
+    original's count (which counts the discarded COMDAT copies the compiled object may lack), or gives up discarded
+    copies it has more of (spare_groups64)."""
     c_flags, c_secs, c_syms, c_relocs = ew.read_object64(compiled)
     _, p_secs, p_syms, _ = ew.read_object64(piece)
     w = ew.ObjectWriter(c_flags, elf64=True, machine=183)
@@ -324,15 +381,22 @@ def graft64(compiled, piece, out):
         return sec.index and sec.type not in (ew.SHT_SYMTAB, ew.SHT_STRTAB, ew.SHT_RELA) and not is_debug(sec.name) \
             and sec.name != ".comment"
 
+    want = len(counted(p_secs))
+    debug = [s for s in p_secs if is_debug(s.name) or s.name == ".comment"]
+    p_groups = {p_syms[s.info].name for s in p_secs if s.type == ew.SHT_GROUP} | \
+        {s.name for s in p_syms if s.bind != ew.STB_LOCAL and s.shndx != ew.SHN_UNDEF}
+    dropped = spare_groups64(c_secs, c_syms, p_groups,
+                             len([s for s in counted(c_secs) if keep(s)]) + len(debug) - want)
+    drop_fdes64(c_secs, c_syms, c_relocs, dropped)
     made, groups = {}, []
     for sec in c_secs:
-        if not keep(sec):
+        if not keep(sec) or sec.index in dropped:
             continue
         if sec.type == ew.SHT_GROUP:
             words = [int.from_bytes(sec.data[i:i + 4], "little") for i in range(0, len(sec.data), 4)]
             groups.append((w.group_section(None, words[0], [], sec.name), sec, words[1:]))
             continue
-        made[sec.index] = w.section(sec.name, sec.type, sec.flags, sec.data, size=sec.size, align=sec.align,
+        made[sec.index] = w.section(piece_name64(sec), sec.type, sec.flags, sec.data, size=sec.size, align=sec.align,
                                     entsize=sec.entsize, info=sec.info)
     for sec in c_secs:
         if sec.index in made and sec.link:
@@ -369,6 +433,9 @@ def graft64(compiled, piece, out):
     for s in c_syms[1:]:
         if s.bind == ew.STB_LOCAL:
             continue
+        if s.shndx in dropped:  # an earlier object's definition, which won
+            syms[s.index] = w.symbol(s.name, 0, 0, ew.STT_NOTYPE, s.bind, s.other, ew.SHN_UNDEF)
+            continue
         sec = s.shndx if s.shndx in (ew.SHN_UNDEF, ew.SHN_ABS, ew.SHN_COMMON) else made.get(s.shndx)
         if sec is None:
             continue
@@ -382,7 +449,6 @@ def graft64(compiled, piece, out):
             if sym not in syms:
                 raise ValueError(f"{compiled}: a relocation in {c_secs[target].name} uses a dropped symbol")
             w.reloc(made[target], off, typ, syms[sym], addend)
-    want = len(counted(p_secs))
     have = len(counted(w.sections))
     if have > want:
         print(f"{out}: {have} sections, the original object had {want}: the veneers' names will differ",

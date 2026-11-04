@@ -721,7 +721,7 @@ static RwInt32 GeometryStreamGetSizeActual(const RpGeometry *geometry)
                 size += geometry->numVertices * sizeof(RwRGBA);
             }
 
-            size += geometry->numVertices * geometry->numTexCoordSets * sizeof(RwTexCoords);
+            size += sizeof(RwTexCoords) * geometry->numVertices * geometry->numTexCoordSets;
             size += geometry->numTriangles * sizeof(_rpTriangle);
         }
 

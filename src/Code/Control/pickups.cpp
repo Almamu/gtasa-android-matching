@@ -733,20 +733,27 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle, Int32 Pla
 
                             if (weaponType != WEAPONTYPE_UNARMED)
                             {
-                                if (MonetaryValue == 0)
+                                if (MonetaryValue != 0)
+                                {
+                                    pPlayerPed->GiveDelayedWeapon(weaponType, MonetaryValue);
+
+                                    if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
+                                        pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
+                                        pPlayerPed->GetPlayerData()->m_nChosenWeapon =
+                                            pPlayerPed->GetWeaponSlot(weaponType);
+                                }
+                                else
                                 {
                                     if (!bNoAmmo)
                                         pPlayerPed->GiveDelayedWeapon(weaponType, AmmoForWeapon_OnStreet[weaponType]);
                                     else
                                         pPlayerPed->GiveDelayedWeapon(weaponType, 0);
-                                }
-                                else
-                                    pPlayerPed->GiveDelayedWeapon(weaponType, MonetaryValue);
 
-                                if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
-                                    pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
-                                    pPlayerPed->GetPlayerData()->m_nChosenWeapon =
-                                        pPlayerPed->GetWeaponSlot(weaponType);
+                                    if (pPlayerPed->GetPlayerData()->m_nChosenWeapon ==
+                                        pPlayerPed->GetWeaponSlot(WEAPONTYPE_UNARMED))
+                                        pPlayerPed->GetPlayerData()->m_nChosenWeapon =
+                                            pPlayerPed->GetWeaponSlot(weaponType);
+                                }
 
                                 AudioEngine.ReportFrontendAudioEvent(6, 0.0f, 1.0f);
                             }
@@ -1019,9 +1026,9 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
             {
                 Int32 Colour = CGeneral::GetRandomNumberInRange(0, 50) + 100;
                 float Size = (CMaths::Sin((CTimer::GetTimeInMilliseconds() & 8191) * (6.28f / 8192.0f)) + 1.7f) * 3.7f;
-                CCoronas::RegisterCorona((u_native)&pPickUp + 29, NULL, Colour, Colour * 0.7f, Colour * 0.7f, 255,
-                                         pEntity->GetPosition(), Size, 100.0f, 1, 0, 0, 0, 0, 0.0f, false, 1.5f, false,
-                                         15.0f, false, false);
+                CCoronas::RegisterCorona((UInt32)(u_native)&pPickUp + 29, NULL, Colour, Colour * 0.7f, Colour * 0.7f,
+                                         255, pEntity->GetPosition(), Size, 100.0f, 1, 0, 0, 0, 0, 0.0f, false, 1.5f,
+                                         false, 15.0f, false, false);
             }
         }
     }
@@ -1176,25 +1183,32 @@ void CPickups::DoPickUpEffects(CEntity *pEntity)
 
 void CPickups::DoCollectableEffects(CEntity *pEntity)
 {
-    CVector Coors = pEntity->GetPosition();
-    float DistToPlayer = (TheCamera.GetPosition() - Coors).Magnitude();
+    CVector Coors;
+    float Brightness, ColourMult, a, ca, sa;
+    float DistToPlayer;
+
+    Coors = pEntity->GetPosition();
+
+    DistToPlayer = (TheCamera.GetPosition() - Coors).Magnitude();
 
     if (DistToPlayer < 14.0f)
     {
-        float Brightness =
-            CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)pEntity) & 2047) * (6.28f / 2048.0f)) * 0.5f +
+        Brightness =
+            CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 2047) * (6.28f / 2048.0f)) *
+                0.5f +
             0.5f;
-        float ColourMult = (14.0f - DistToPlayer) * Brightness / 14.0f;
-        UInt8 Colour = ColourMult * 255.0f;
-        CShadows::StoreStaticShadow((u_native)pEntity, 2, gpShadowExplosionTex, &Coors, 2.0f, 0.0f, 0.0f, -2.0f, 0,
-                                    Colour, Colour, Colour, 4.0f, 1.0f, 40.0f, false, 0.0f);
-        CCoronas::RegisterCorona((u_native)pEntity, NULL, Colour, Colour, Colour, 255, Coors, 0.6f, 40.0f, 9, 0, 0, 0,
-                                 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
+        ColourMult = (14.0f - DistToPlayer) * Brightness / 14.0f;
+        CShadows::StoreStaticShadow((UInt32)(u_native)pEntity, 2, gpShadowExplosionTex, &Coors, 2.0f, 0.0f, 0.0f, -2.0f,
+                                    0, (UInt8)(ColourMult * 255.0f), (UInt8)(ColourMult * 255.0f),
+                                    (UInt8)(ColourMult * 255.0f), 4.0f, 1.0f, 40.0f, false, 0.0f);
+        CCoronas::RegisterCorona((UInt32)(u_native)pEntity, NULL, (UInt8)(ColourMult * 255.0f),
+                                 (UInt8)(ColourMult * 255.0f), (UInt8)(ColourMult * 255.0f), 255, Coors, 0.6f, 40.0f, 9,
+                                 0, 0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
     }
 
-    float a = (CTimer::GetTimeInMilliseconds() & 4095) * (6.26f / 4096.0f);
-    float ca = CMaths::Cos(a);
-    float sa = CMaths::Sin(a);
+    a = (CTimer::GetTimeInMilliseconds() & 4095) * (6.26f / 4096.0f);
+    ca = CMaths::Cos(a);
+    sa = CMaths::Sin(a);
 
     pEntity->GetMatrix().GetRight().x = ca;
     pEntity->GetMatrix().GetRight().y = sa;
@@ -1226,24 +1240,30 @@ void CPickups::DoMoneyEffects(CEntity *pEntity)
 
 void CPickups::DoMineEffects(CEntity *pEntity)
 {
-    CVector Coors = pEntity->GetPosition();
-    float DistToPlayer = (TheCamera.GetPosition() - Coors).Magnitude();
+    CVector Coors;
+    float Brightness, ColourMult, a, ca, sa;
+    float DistToPlayer;
+
+    Coors = pEntity->GetPosition();
+
+    DistToPlayer = (TheCamera.GetPosition() - Coors).Magnitude();
 
     if (DistToPlayer < 20.0f)
     {
-        float Brightness =
-            CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (u_native)pEntity) & 511) * (6.28f / 512.0f)) * 0.5f + 0.5f;
-        float ColourMult = (20.0f - DistToPlayer) * Brightness / 20.0f;
-        UInt8 Colour = ColourMult * 64.0f;
-        CShadows::StoreStaticShadow((u_native)pEntity, 2, gpShadowExplosionTex, &Coors, 2.0f, 0.0f, 0.0f, -2.0f, 0,
-                                    Colour, 0, 0, 4.0f, 1.0f, 40.0f, false, 0.0f);
-        CCoronas::RegisterCorona((u_native)pEntity, NULL, Colour, 0, 0, 255, Coors, 0.6f, 60.0f, 9, 0, 0, 0, 0, 0.0f,
-                                 false, 1.5f, false, 15.0f, false, false);
+        Brightness =
+            CMaths::Sin(((CTimer::GetTimeInMilliseconds() + (UInt32)(u_native)pEntity) & 511) * (6.28f / 512.0f)) *
+                0.5f +
+            0.5f;
+        ColourMult = (20.0f - DistToPlayer) * Brightness / 20.0f;
+        CShadows::StoreStaticShadow((UInt32)(u_native)pEntity, 2, gpShadowExplosionTex, &Coors, 2.0f, 0.0f, 0.0f, -2.0f,
+                                    0, (UInt8)(ColourMult * 64.0f), 0, 0, 4.0f, 1.0f, 40.0f, false, 0.0f);
+        CCoronas::RegisterCorona((UInt32)(u_native)pEntity, NULL, (UInt8)(ColourMult * 64.0f), 0, 0, 255, Coors, 0.6f,
+                                 60.0f, 9, 0, 0, 0, 0, 0.0f, false, 1.5f, false, 15.0f, false, false);
     }
 
-    float a = (CTimer::GetTimeInMilliseconds() & 1023) * (6.26f / 1024.0f);
-    float ca = CMaths::Cos(a);
-    float sa = CMaths::Sin(a);
+    a = (CTimer::GetTimeInMilliseconds() & 1023) * (6.26f / 1024.0f);
+    ca = CMaths::Cos(a);
+    sa = CMaths::Sin(a);
 
     pEntity->GetMatrix().GetRight().x = ca;
     pEntity->GetMatrix().GetRight().y = sa;
@@ -1287,7 +1307,7 @@ void CPickups::RenderPickUpText()
 
             CFont::SetProportional(true);
             CFont::SetBackground(false, false);
-            CFont::SetScale(MIN(pPickUpMsg->ScaleY / 30.0f, (float)(RsGlobal.screenWidth / 640)));
+            CFont::SetScale(MIN((float)(RsGlobal.screenWidth / 640), pPickUpMsg->ScaleY / 30.0f));
             CFont::SetOrientation(FO_CENTRE);
             CFont::SetCentreSize(RsGlobal.screenWidth);
             CFont::SetColor(CRGBA(pPickUpMsg->R, pPickUpMsg->G, pPickUpMsg->B, pPickUpMsg->A));
@@ -1691,21 +1711,21 @@ int32 CPickups::GetActualPickupIndex(int32 Index)
 
 void CPickups::PictureTaken()
 {
-    float ToBeRemovedDist = 999999.9f;
     Int32 PickUpToBeRemoved = -1;
+    float ToBeRemovedDist = 999999.9f, Dist;
 
-    for (Int32 C = 0; C < NUMPICKUPS; C++)
+    for (Int32 Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
     {
-        if (aPickUps[C].Type == PICKUP_SNAPSHOT)
+        if (aPickUps[Pickup].Type == PICKUP_SNAPSHOT)
         {
-            float Dist = (aPickUps[C].GetCoors() - TheCamera.GetPosition()).Magnitude();
+            Dist = (aPickUps[Pickup].GetCoors() - TheCamera.GetPosition()).Magnitude();
             if (Dist < 90.0f / TheCamera.FindCamFOV() * 20.0f)
             {
-                if (TheCamera.IsSphereVisible(aPickUps[C].GetCoors(), 0.2f))
+                if (TheCamera.IsSphereVisible(aPickUps[Pickup].GetCoors(), 0.2f))
                     if (Dist < ToBeRemovedDist)
                     {
                         ToBeRemovedDist = Dist;
-                        PickUpToBeRemoved = C;
+                        PickUpToBeRemoved = Pickup;
                     }
             }
         }

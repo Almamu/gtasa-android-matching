@@ -267,13 +267,15 @@ void LIB_InputEvent(OSEventType type, void *data)
 
 int LIB_PointerGetCoordinates(int deviceIndex, int *x, int *y, float *force)
 {
-    if (deviceIndex > 1)
-        return 0;
-    *x = pointers[deviceIndex].curX;
-    *y = pointers[deviceIndex].curY;
-    if (force)
-        *force = pointers[deviceIndex].curForce;
-    return 1;
+    if (deviceIndex < 2)
+    {
+        *x = pointers[deviceIndex].curX;
+        *y = pointers[deviceIndex].curY;
+        if (force)
+            *force = pointers[deviceIndex].curForce;
+        return 1;
+    }
+    return 0;
 }
 
 OSPointerState LIB_PointerGetButton(int deviceIndex, int buttonIndex)

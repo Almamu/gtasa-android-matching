@@ -96,7 +96,7 @@ void CMemoryHeap::Init(void *pBuffer, size_t size, bool bIncludeCommonSizes)
     m_pHeap = (uint8 *)pBuffer;
 
     // the end marker block
-    m_pHeapEnd = (HeapBlockDesc *)((uint8 *)pBuffer + size - sizeof(HeapBlockDesc));
+    m_pHeapEnd = (HeapBlockDesc *)(m_pHeap + (size - sizeof(HeapBlockDesc)));
     m_pHeapEnd->isAllocated = true;
     m_pHeapEnd->refId = -1;
     m_pHeapEnd->blockSize = 0;
@@ -201,8 +201,8 @@ void *CMemoryHeap::Malloc(size_t size)
 
     if (size <= 1024 && m_pCommonSizes)
     {
-        int32 index = (size >> 4) - 1;
-        for (; index < 64; index++)
+        int32 index = (int32)(size >> 4);
+        for (index = index - 1; index < 64; index++)
         {
             HeapBlockDesc *pSmallBlock = m_pCommonSizes[index].Malloc();
             if (pSmallBlock)
@@ -340,7 +340,7 @@ void CMemoryHeap::IntegrityCheck() const
             allocatedSize += size;
             numBlocks++;
             if (pBlock->refId != -1)
-                blockMemUsed[pBlock->refId] += size;
+                blockMemUsed[pBlock->refId] += pBlock->blockSize + sizeof(HeapBlockDesc);
         }
         else
             count++;
@@ -483,13 +483,13 @@ char *CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc *pNewBlock, HeapBlockDesc *pO
 HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem)
 {
     HeapBlockDesc *pBlock = (HeapBlockDesc *)pMem - 1;
-    int32 totalSize = pBlock->blockSize;
+    int32 totalSize = (int32)pBlock->blockSize;
     HeapFreeBlockDesc *pNewBlock;
     HeapBlockDesc *pNextBlock = GetNextHeapBlock(pBlock);
 
-    if (pNextBlock->isAllocated == false)
+    if (!pNextBlock->isAllocated)
         totalSize += pNextBlock->blockSize + sizeof(HeapBlockDesc);
-    if (pBlock->m_pPrevBlock->isAllocated == false)
+    if (!pBlock->m_pPrevBlock->isAllocated)
         totalSize += pBlock->m_pPrevBlock->blockSize + sizeof(HeapBlockDesc);
 
     if (totalSize == pBlock->blockSize)
@@ -497,7 +497,7 @@ HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem)
 
     pNewBlock = m_startFreeBlock.FindSmallestFreeBlock(pBlock->blockSize);
     if (pNewBlock->hb.blockSize < totalSize - sizeof(HeapBlockDesc) &&
-        (m_restrictMemoryMove == false || pNewBlock->hb.blockSize < pBlock->blockSize * 1.25f + 16.0f))
+        (m_restrictMemoryMove == false || pNewBlock->hb.blockSize < pBlock->blockSize * 1.25f + sizeof(HeapBlockDesc)))
         return pNewBlock;
 
     return NULL;
@@ -523,7 +523,7 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align)
         int32 alignedSize = (uint8 *)pMem - (uint8 *)pMemAlign + pBlock->blockSize;
         uint8 *pNewMem;
 
-        alignedSize = alignedSize & -align;
+        alignedSize &= -align;
 
         int32 id = m_id;
         m_id = pBlock->refId;
@@ -534,7 +534,7 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align)
         memcpy(GetMemPtrFromHeapBlock(&pNewBlock->hb), pMem, unalignedSize);
 
         pNewMem = (uint8 *)GetMemPtrFromHeapBlock(&pNewBlock->hb) + pBlock->blockSize - alignedSize;
-        pNewMem = (uint8 *)((u_native)pNewMem & -align);
+        pNewMem = (uint8 *)((u_native)pNewMem & -(u_native)align);
         memcpy(pNewMem, *ppMemAlign, alignedSize);
 
         *ppMemAlign = pNewMem;

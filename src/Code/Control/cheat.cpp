@@ -986,8 +986,8 @@ CVehicle *CCheat::VehicleCheat(int32 modelId)
 
             pNewVehicle->SetPosition(vecSpawnPos);
             pNewVehicle->SetOrientation(0.0f, 0.0f, FindPlayerPed(-1)->m_fCurrentHeading + HALFPI);
-            pNewVehicle->SetCarDoorLocks(CARLOCK_UNLOCKED);
             pNewVehicle->SetStatus(STATUS_ABANDONED);
+            pNewVehicle->SetCarDoorLocks(CARLOCK_UNLOCKED);
 
             CWorld::Add(pNewVehicle);
 

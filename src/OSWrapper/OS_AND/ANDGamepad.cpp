@@ -30,7 +30,7 @@ void AND_GamepadUpdate()
             OS_GamepadConnectionEventInfo info;
             info.padId = 0;
             info.isConnected = type != -1;
-            info.padType = (OSGamepadType)(type != -1 ? type : lastGamepadType[i]);
+            info.padType = (OSGamepadType)(type == -1 ? lastGamepadType[i] : type);
             lastGamepadType[i] = WarGamepad_GetGamepadType(i);
             OS_ApplicationEvent(OSET_GamepadConnection, &info);
         }
@@ -74,9 +74,9 @@ bool OS_GamepadIsConnected(unsigned int padId, OSGamepadType *setType)
 
 bool OS_GamepadButton(unsigned int padId, unsigned int buttonId)
 {
-    if (buttonId >= 32 || lastGamepadType[padId] == -1)
-        return false;
-    return (lastGamepadMask[padId] & (1 << buttonId)) != 0;
+    if (buttonId < 32 && lastGamepadType[padId] != -1)
+        return (lastGamepadMask[padId] & (1 << buttonId)) != 0;
+    return false;
 }
 
 float OS_GamepadAxis(unsigned int padId, unsigned int axisId)

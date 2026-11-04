@@ -8,11 +8,14 @@
 
 unsigned int HashMem(const unsigned char *mem, unsigned int size)
 {
-    unsigned int h = 0;
+    // end and p are the DWARF's locals (end on the line after the signature, h and p three and four lines later);
+    // the arm64 loop counts a 64-bit trip count down, from the pointer compare
+    const unsigned char *end = mem + size;
 
-    for (const unsigned char *p = mem; size; size--)
+    unsigned int h = 0;
+    for (const unsigned char *p = mem; p != end; p++)
     {
-        h = h * 33 + *p++;
+        h = h * 33 + *p;
     }
 
     return h + (h >> 5);
@@ -69,7 +72,9 @@ void RLEDecompress(unsigned char *dest, unsigned int destSize, const unsigned ch
 
     while (dest < end)
     {
-        if (*source == token)
+        const unsigned char tokenChar = *source;
+
+        if (tokenChar == token)
         {
             unsigned int runs = source[1];
 
@@ -173,16 +178,12 @@ unsigned int TextureListing::GetMipCount() const
     return curMipCount;
 }
 
+#define TEXDB_MAX(a, b) ((a) > (b) ? (a) : (b))
+
 unsigned int TextureListing::GetMipSize(unsigned int mip) const
 {
-    int mipWidth = width >> mip;
-    int mipHeight = height >> mip;
-
-    if (mipWidth < 1)
-        mipWidth = 1;
-
-    if (mipHeight < 1)
-        mipHeight = 1;
+    const int mipWidth = TEXDB_MAX(width >> mip, 1);
+    const int mipHeight = TEXDB_MAX(height >> mip, 1);
 
     switch (format)
     {
@@ -198,32 +199,16 @@ unsigned int TextureListing::GetMipSize(unsigned int mip) const
     case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
     case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
     case GL_ETC1_RGB8_OES:
-        if (mipWidth < 4)
-            mipWidth = 4;
-        if (mipHeight < 4)
-            mipHeight = 4;
-        return mipWidth * mipHeight / 2u;
+        return TEXDB_MAX(mipWidth, 4) * TEXDB_MAX(mipHeight, 4) / 2u;
     case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
     case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
-        if (mipWidth < 4)
-            mipWidth = 4;
-        if (mipHeight < 4)
-            mipHeight = 4;
-        return mipWidth * mipHeight;
+        return TEXDB_MAX(mipWidth, 4) * TEXDB_MAX(mipHeight, 4);
     case GL_COMPRESSED_RGB_PVRTC_4BPPV1_IMG:
     case GL_COMPRESSED_RGBA_PVRTC_4BPPV1_IMG:
-        if (mipWidth < 8)
-            mipWidth = 8;
-        if (mipHeight < 8)
-            mipHeight = 8;
-        return (mipWidth * mipHeight * 4 + 7) / 8u;
+        return (TEXDB_MAX(mipWidth, 8) * TEXDB_MAX(mipHeight, 8) * 4 + 7) / 8u;
     case GL_COMPRESSED_RGB_PVRTC_2BPPV1_IMG:
     case GL_COMPRESSED_RGBA_PVRTC_2BPPV1_IMG:
-        if (mipWidth < 16)
-            mipWidth = 16;
-        if (mipHeight < 8)
-            mipHeight = 8;
-        return (mipWidth * mipHeight * 2 + 7) / 8u;
+        return (TEXDB_MAX(mipWidth, 16) * TEXDB_MAX(mipHeight, 8) * 2 + 7) / 8u;
     }
 
     return 0;
@@ -671,13 +656,16 @@ bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListing
         cont.listing = *(TextureListing *)dataPos;
         cont.dataSize = cont.listing.GetTotalSize();
 
-        unsigned int entrySize = *(unsigned int *)(dataPos + 8) - 4;
-        unsigned int rleToken = *(unsigned int *)(dataPos + 12);
+        unsigned int entrySize;
+        unsigned int rleToken = 0;
 
-        sizeLeft -= 16;
+        entrySize = *(unsigned int *)(dataPos + 8);
+        rleToken = *(unsigned int *)(dataPos + 12);
+
         dataPos += 16;
+        sizeLeft -= 16;
 
-        if (sizeLeft < entrySize)
+        if (sizeLeft < entrySize - 4)
         {
             intoArray.Dealloc();
             free(fileData);
@@ -699,8 +687,8 @@ bool TextureDatabase::LoadDataFile(const char *filename, TDBArray<TextureListing
             cont.data = dataPos;
         }
 
-        dataPos += entrySize;
-        sizeLeft -= entrySize;
+        dataPos += entrySize - 4;
+        sizeLeft -= entrySize - 4;
     }
 
     toFree.Add(fileData);

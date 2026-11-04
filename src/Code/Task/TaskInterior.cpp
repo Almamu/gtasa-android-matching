@@ -323,8 +323,8 @@ CTask *CTaskInteriorGoToInfo::CreateFirstSubTask(CPed *pPed)
         CVector dir = m_pInteriorInfo->dir;
         pPed->SetPosition(m_pInteriorInfo->pos);
         float heading = CGeneral::LimitRadianAngle(CGeneral::GetRadianAngleBetweenPoints(dir.x, dir.y, 0.0f, 0.0f));
-        pPed->SetCurrentHeading(heading);
         pPed->SetDesiredHeading(heading);
+        pPed->SetCurrentHeading(heading);
         pPed->SetHeading(heading);
         return NULL;
     }
@@ -541,8 +541,8 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed)
             {
                 pedPos = pPed->GetMatrix() * CCarEnterExit::ms_vecPedChairAnimOffset;
                 float heading = CGeneral::LimitRadianAngle(pPed->GetCurrentHeading() + PI);
-                pPed->SetCurrentHeading(heading);
                 pPed->SetDesiredHeading(heading);
+                pPed->SetCurrentHeading(heading);
                 pPed->SetHeading(heading);
             }
             else if (currAnimId == ANIM_INT_LOUNGE_CHAIR_OUT)
@@ -658,10 +658,13 @@ CTaskInteriorLieInBed::CTaskInteriorLieInBed(int32 duration, InteriorInfo_t *pIn
     m_doInstantly = doInstantly;
     m_pAnim = NULL;
     m_prevAnimId = (AnimationId)-1;
-    m_animOffset = rightHandSide ? ANIM_INT_BEDRM_BED_IN_R : ANIM_INT_BEDRM_BED_IN_L;
     m_updatePedPos = false;
     m_taskFinished = false;
     m_taskAborting = false;
+    if (rightHandSide)
+        m_animOffset = ANIM_INT_BEDRM_BED_IN_R;
+    else
+        m_animOffset = ANIM_INT_BEDRM_BED_IN_L;
 }
 
 CTaskInteriorLieInBed::~CTaskInteriorLieInBed()
@@ -782,8 +785,8 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed)
             if (currAnimId == m_animOffset + 1)
             {
                 float heading = CGeneral::LimitRadianAngle(pPed->GetCurrentHeading() + PI);
-                pPed->SetCurrentHeading(heading);
                 pPed->SetDesiredHeading(heading);
+                pPed->SetCurrentHeading(heading);
                 pPed->SetHeading(heading);
             }
         }
@@ -881,8 +884,8 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed)
     if (m_taskFinished && !RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_DESK_OUT))
     {
         float heading = CGeneral::LimitRadianAngle(pPed->GetCurrentHeading() + PI);
-        pPed->SetCurrentHeading(heading);
         pPed->SetDesiredHeading(heading);
+        pPed->SetCurrentHeading(heading);
         pPed->SetHeading(heading);
         return true;
     }

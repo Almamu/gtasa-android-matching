@@ -891,7 +891,7 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(RwInt32 Button
 
         if (pPad0)
         {
-            eWhatThePedIsDoing CurrentPedState;
+            eWhatThePedIsDoing CurrentPedState = NO_STATE_YET;
             if (PlayerDriving == true)
             {
                 AffectControllerStateOn_ButtonDown_Driving(ButtonPress, ControllerType, *ControllerToUpdate);

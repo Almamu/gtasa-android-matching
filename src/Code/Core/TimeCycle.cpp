@@ -353,8 +353,8 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
 
     nSample2 = (nSample1 + 1) % 8;
 
-    TimeInt = (TimeFloat - aTimeSamples[nSample1]) / (aTimeSamples[nSample1 + 1] - aTimeSamples[nSample1]);
-    TimeInt2 = 1.0f - TimeInt;
+    TimeInt2 = (TimeFloat - aTimeSamples[nSample1]) / (aTimeSamples[nSample1 + 1] - aTimeSamples[nSample1]);
+    TimeInt = 1.0f - TimeInt2;
 
     WInt = CWeather::InterpolationValue;
 
@@ -420,8 +420,8 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
         }
     }
 
-    OldWeather.Interpolate(&OldWeatherOldTime, &OldWeatherNewTime, TimeInt2, TimeInt, false);
-    NewWeather.Interpolate(&NewWeatherOldTime, &NewWeatherNewTime, TimeInt2, TimeInt, false);
+    OldWeather.Interpolate(&OldWeatherOldTime, &OldWeatherNewTime, TimeInt, TimeInt2, false);
+    NewWeather.Interpolate(&NewWeatherOldTime, &NewWeatherNewTime, TimeInt, TimeInt2, false);
     pResult->Interpolate(&OldWeather, &NewWeather, WInt2, WInt, false);
 
     const float SkyLightsMult = (1.0f / CCoronas::LightsMult + 3.0f) * 0.25f;
@@ -444,9 +444,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
     m_CurrentStoredValue = (m_CurrentStoredValue + 1) & 15;
     {
         const float Angle = CClock::GetMinutesSinceMidnight() * (6.2831855f / 1440.0f);
-        m_VectorToSun[m_CurrentStoredValue].x = 0.7f + CMaths::Sin(Angle);
-        m_VectorToSun[m_CurrentStoredValue].y = -0.7f;
-        m_VectorToSun[m_CurrentStoredValue].z = 0.2f - CMaths::Cos(Angle);
+        m_VectorToSun[m_CurrentStoredValue] = CVector(0.7f + CMaths::Sin(Angle), -0.7f, 0.2f - CMaths::Cos(Angle));
     }
     m_VectorToSun[m_CurrentStoredValue].Normalise();
 
@@ -568,9 +566,9 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
 
     if (m_ExtraColourInter > 0.0f)
     {
-        const float Inter = m_ExtraColourInter;
+        const float Inter = 1.0f - m_ExtraColourInter;
         CColourSet Temp(m_ExtraColour, m_ExtraColourWeatherType);
-        pResult->Interpolate(pResult, &Temp, 1.0f - Inter, m_ExtraColourInter,
+        pResult->Interpolate(pResult, &Temp, Inter, m_ExtraColourInter,
                              !(m_nSkyTopRed[m_ExtraColour][m_ExtraColourWeatherType] ||
                                m_nSkyTopGreen[m_ExtraColour][m_ExtraColourWeatherType] ||
                                m_nSkyTopBlue[m_ExtraColour][m_ExtraColourWeatherType]));
@@ -581,21 +579,22 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
         CColourSet UnderWater1(nSample1, WEATHER_UNDERWATER);
         CColourSet UnderWater2(nSample2, WEATHER_UNDERWATER);
         CColourSet UnderWater;
-        UnderWater.Interpolate(&UnderWater1, &UnderWater2, TimeInt2, TimeInt, false);
+        UnderWater.Interpolate(&UnderWater1, &UnderWater2, TimeInt, TimeInt2, false);
+        const float DarknessMult = 1.0f;
         pResult->Interpolate(pResult, &UnderWater, 1.0f - CWeather::UnderWaterness, CWeather::UnderWaterness, false);
     }
 
     const Int32 TUNNEL_EXTRA_COLOUR = 9;
     if (CWeather::InTunnelness > 0.0f)
     {
-        const float Inter = CWeather::InTunnelness;
+        const float Inter = 1.0f - CWeather::InTunnelness;
         Int32 ExtraColour = TUNNEL_EXTRA_COLOUR % 8;
         Int32 ExtraColourWeather = TUNNEL_EXTRA_COLOUR / 8 + WEATHER_EXTRACOLOURS_1;
         CColourSet Temp(ExtraColour, ExtraColourWeather);
-        pResult->Interpolate(pResult, &Temp, 1.0f - Inter, CWeather::InTunnelness,
-                             m_nSkyTopRed[ExtraColour][ExtraColourWeather] == 0 &&
-                                 m_nSkyTopGreen[ExtraColour][ExtraColourWeather] == 0 &&
-                                 m_nSkyTopBlue[ExtraColour][ExtraColourWeather] == 0);
+        pResult->Interpolate(pResult, &Temp, Inter, CWeather::InTunnelness,
+                             !(m_nSkyTopRed[ExtraColour][ExtraColourWeather] ||
+                               m_nSkyTopGreen[ExtraColour][ExtraColourWeather] ||
+                               m_nSkyTopBlue[ExtraColour][ExtraColourWeather]));
     }
 
     pResult->m_fAmbientRed = (Int32)pResult->m_fAmbientRed;
@@ -642,7 +641,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
     }
 
     static const uint8 GreyValuesDuringDay[8] = {30, 30, 30, 50, 60, 60, 50, 35};
-    const uint8 bhg = InterpValInt(GreyValuesDuringDay[nSample1], TimeInt2, GreyValuesDuringDay[nSample2], TimeInt);
+    const uint8 bhg = InterpValInt(GreyValuesDuringDay[nSample1], TimeInt, GreyValuesDuringDay[nSample2], TimeInt2);
     // seeded with bhg and read back: red converts bhg as a signed int (vcvt.f32.s32), green and blue as an unsigned
     // one (vcvt.f32.u32, sharing one product), which only comes out when their values go through memory
     m_BelowHorizonGrey.red = bhg;
@@ -659,7 +658,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
     pResult->m_fAmbientGreen_BeforeBrightness = pResult->m_fAmbientGreen;
     pResult->m_fAmbientBlue_BeforeBrightness = pResult->m_fAmbientBlue;
 
-    float AmbientMult;
+    float AmbientMult = 1.0f;
     int brightnessSetting = MobileSettings::Get(MS_Brightness);
     if (brightnessSetting < 60)
     {
@@ -689,9 +688,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult)
         float OldAmbientBlue = pResult->m_fAmbientBlue;
         if (MaxColour == 0.0f)
         {
-            pResult->m_fAmbientRed = 0.001f;
-            pResult->m_fAmbientGreen = 0.001f;
-            pResult->m_fAmbientBlue = 0.001f;
+            pResult->m_fAmbientRed = pResult->m_fAmbientGreen = pResult->m_fAmbientBlue = 0.001f;
             MaxColour = 0.001f;
         }
         if (MinAmbientVal > MaxColour)
@@ -754,14 +751,16 @@ void CTimeCycle::StopExtraColour(bool bFade)
 
 void CTimeCycle::AddOne(CBox &bBox, Int16 farClip, Int32 index, float percentage, float range, float LODMult)
 {
+    // the LOD multiplier last: arm64's line table has the box, far clip, index, percentage and range at 1442-1446 and
+    // the multiplier from 1449 on (how its lines 1449-1458 are laid out is unconfirmed)
     m_aBoxes[m_NumBoxes].m_bBox = bBox;
     m_aBoxes[m_NumBoxes].m_farClip = farClip;
-    m_aBoxes[m_NumBoxes].m_lodMult = LODMult * 32.0f;
-    if (LODMult > 4.0f)
-        m_aBoxes[m_NumBoxes].m_lodMult = 128;
     m_aBoxes[m_NumBoxes].m_index = index;
     m_aBoxes[m_NumBoxes].m_percentage = percentage * 0.01f;
     m_aBoxes[m_NumBoxes].m_range = range;
+    m_aBoxes[m_NumBoxes].m_lodMult = LODMult * 32.0f;
+    if (LODMult > 4.0f)
+        m_aBoxes[m_NumBoxes].m_lodMult = 128;
     m_NumBoxes++;
 }
 

@@ -195,8 +195,8 @@ static void *HeapAllocFrom(RxHeap *heap, rxHeapFreeBlock *freeEntry, RwUInt32 si
         newBlock->next = blockHdr->next;
         newBlock->freeEntry = freeEntry;
 
-        blockHdr->next = newBlock;
         blockHdr->size = size;
+        blockHdr->next = newBlock;
 
         if (newBlock->next != NULL)
         {
@@ -217,7 +217,7 @@ static void *HeapReallocLarger(RxHeap *heap, void *block, RwUInt32 newSize, rxHe
     if (blockHdr->next != NULL && blockHdr->next->freeEntry != NULL &&
         blockHdr->next->size + sizeof(rxHeapBlockHeader) >= (RwUInt32)delta)
     {
-        RwUInt32 newBlockSize = blockHdr->size + (blockHdr->next->size + sizeof(rxHeapBlockHeader));
+        RwUInt32 newBlockSize = blockHdr->size + blockHdr->next->size + sizeof(rxHeapBlockHeader);
         RwUInt32 xs = newBlockSize - newSize;
 
         if (xs < 256)
@@ -246,8 +246,8 @@ static void *HeapReallocLarger(RxHeap *heap, void *block, RwUInt32 newSize, rxHe
                 shiftedPartition->next->prev = shiftedPartition;
             }
 
-            blockHdr->next = shiftedPartition;
             blockHdr->size = newSize;
+            blockHdr->next = shiftedPartition;
 
             shiftedPartition->freeEntry->ptr = shiftedPartition;
             shiftedPartition->freeEntry->size = shiftedPartition->size;
@@ -288,8 +288,8 @@ static void *HeapReallocSmaller(RxHeap *heap, void *block, RwUInt32 newSize, rxH
             newBlock->next = blockHdr->next;
             newBlock->freeEntry = freeEntry;
 
-            blockHdr->next = newBlock;
             blockHdr->size = newSize;
+            blockHdr->next = newBlock;
 
             if (newBlock->next != NULL)
             {
@@ -511,9 +511,11 @@ RxHeap *RxHeapCreate(RwUInt32 size)
 
         size = (size + 31) & ~31;
 
-        if (size < 128)
+        // 128 on armv7, 176 on arm64: three block headers (HeapSuperBlockReset's begin, principal and end) and the
+        // smallest allocation. The spelling is ours; it's the one that gives both builds' numbers.
+        if (size < 3 * sizeof(rxHeapBlockHeader) + 32)
         {
-            size = 128;
+            size = 3 * sizeof(rxHeapBlockHeader) + 32;
         }
 
         superBlock = HeapSuperBlockCreate(size);

@@ -257,15 +257,15 @@ int NVEventGetOrientation()
 char *NVEventLoadFile(const char *file)
 {
     JNIEnv *env = NVThreadGetCurrentJNIEnv();
-    jstring s = env->NewStringUTF(file);
-    jobject rawData = env->CallObjectMethod(s_event_globalThiz, s_loadFile, s);
+    jstring test = env->NewStringUTF(file);
+    jobject rawData = env->CallObjectMethod(s_event_globalThiz, s_loadFile, test);
     jbyteArray data = (jbyteArray)env->GetObjectField(rawData, s_event_dataId);
-    unsigned int length = env->GetIntField(rawData, s_event_lengthId);
-    jbyte *bytes = env->GetByteArrayElements(data, NULL);
-    char *buffer = new char[length + 1];
-    memcpy(buffer, bytes, length);
-    buffer[length] = '\0';
-    env->ReleaseByteArrayElements(data, bytes, 0);
+    int size = env->GetIntField(rawData, s_event_lengthId);
+    unsigned char *data2 = (unsigned char *)env->GetByteArrayElements(data, NULL);
+    char *buffer = new char[size + 1];
+    memcpy(buffer, data2, size);
+    buffer[size] = '\0';
+    env->ReleaseByteArrayElements(data, (jbyte *)data2, 0);
     env->DeleteLocalRef(rawData);
     return buffer;
 }
@@ -330,9 +330,9 @@ static void NVEventInit(JNIEnv *env, jobject thiz)
     pthread_mutex_init(&q->m_mutex, NULL);
     syncInit(&q->m_nativeSync);
     syncInit(&q->m_javaSync);
-    q->m_waitEventTypes = NULL;
-    q->m_waitEventTypeCount = 0;
     q->m_processingPause = false;
+    q->m_waitEventTypeCount = 0;
+    q->m_waitEventTypes = NULL;
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Leave NVEventInit");
 
     WarGamepadInit(env);
@@ -348,8 +348,10 @@ static void NVEventShutdown()
     if (!env || !s_event_globalThiz)
         __android_log_print(ANDROID_LOG_DEBUG, MODULE, "Error: DestroyingRegisteredObjectInstance no TLS data!");
 
+#if !defined(__aarch64__)
     delete g_touchSense;
     g_touchSense = NULL;
+#endif
 
     env->DeleteGlobalRef(s_event_globalThiz);
     s_event_globalThiz = NULL;
@@ -649,9 +651,9 @@ static jboolean NVEventMultiTouchEvent(JNIEnv *env, jobject thiz, jint action, j
     static int ACTION_POINTER_INDEX_MASK = env->GetStaticIntField(KeyCode_class, ACTION_POINTER_INDEX_MASK_id);
 
     NVEvent ev;
-    ev.m_type = NV_EVENT_MULTITOUCH;
-    int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
     int actionOnly = action & ~ACTION_POINTER_INDEX_MASK;
+    int maskOnly = ((count > 1) ? 3 : (count ? 1 : 0)) << NV_MULTITOUCH_POINTER_SHIFT;
+    ev.m_type = NV_EVENT_MULTITOUCH;
     if (actionOnly == ACTION_UP)
         ev.m_data.m_multi.m_action = NV_MULTITOUCH_UP;
     else if (actionOnly == ACTION_DOWN)
@@ -816,8 +818,8 @@ void android_sigaction(int signal, siginfo_t *info, void *reserved)
 extern "C" jint JNI_OnLoad(JavaVM *vm, void *reserved)
 {
     JNIEnv *env;
-    NVThreadInit(vm);
     globalVM = vm;
+    NVThreadInit(vm);
     __android_log_print(ANDROID_LOG_DEBUG, MODULE, "JNI_OnLoad called");
     if (vm->GetEnv((void **)&env, JNI_VERSION_1_4) != JNI_OK)
     {

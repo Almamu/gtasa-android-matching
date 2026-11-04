@@ -31,11 +31,12 @@
 #include "../../RWMBR/SDK/src/plcore/bamemory.h"
 #include "../../RWMBR/SDK/src/plcore/rwstring.h"
 
-// defined in OS_AND (no header of theirs is known; the return types the calls test as integers are int here)
+// defined in OS_AND (no header of theirs is known; the return types are the DWARF's: OS_GamepadIsConnected and
+// OS_SystemCheckPause return bool, which arm64's code shows where armv7's doesn't)
 OSLanguageCode OS_LanguageUserSelected();
 bool OS_ServiceAppCommand(const char *cmd, const char *args);
 void OS_ScreenSetResolution(unsigned int width, unsigned int height);
-int OS_SystemCheckPause(int sleepTime);
+bool OS_SystemCheckPause(int sleepTime);
 void OS_ThreadMakeCurrent();
 void OS_ThreadUnmakeCurrent();
 bool OS_ThreadIsRunning(OSThreadHandle thread);
@@ -43,7 +44,7 @@ void OS_ThreadWait(OSThreadHandle untilFinished);
 void OS_ThreadSleep(int uS);
 unsigned int OS_TimeMS();
 double OS_TimeAccurate();
-int OS_GamepadIsConnected(unsigned int padId, OSGamepadType *setType);
+bool OS_GamepadIsConnected(unsigned int padId, OSGamepadType *setType);
 bool OS_GamepadButton(unsigned int padId, unsigned int buttonId);
 float OS_GamepadAxis(unsigned int padId, unsigned int axisId);
 void LIB_InputUpdate(int fromApp);
@@ -230,10 +231,10 @@ void InitialiseLanguage();
 
 RwBool psInitialize()
 {
-    RsGlobal.ps = &PsGlobal;
-
     PsGlobal.lastMousePos.x = PsGlobal.lastMousePos.y = 0.0f;
     PsGlobal.fullScreen = FALSE;
+
+    RsGlobal.ps = &PsGlobal;
 
     InitialiseLanguage();
 
@@ -302,39 +303,39 @@ void InitialiseLanguage()
     {
     case OSLC_French_Canada:
     case OSLC_French_France:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_FRENCH;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_FRENCH;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_FRENCH;
         break;
 
     case OSLC_Spanish_LatAm:
     case OSLC_Spanish_Spain:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_SPANISH;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_SPANISH;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_SPANISH;
         break;
 
     case OSLC_German:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_GERMAN;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_GERMAN;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_GERMAN;
         break;
 
     default:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ENGLISH;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ENGLISH;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ENGLISH;
         break;
 
     case OSLC_Italian:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ITALIAN;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_ITALIAN;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ITALIAN;
         break;
 
     case OSLC_Russian:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_RUSSIAN;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_RUSSIAN;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_RUSSIAN;
         break;
 
     case OSLC_Japanese:
-        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_JAPANESE;
         FrontEndMenuManager.m_PrefsKeyboardLanguage = LANGUAGE_JAPANESE;
+        FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_JAPANESE;
         break;
     }
 

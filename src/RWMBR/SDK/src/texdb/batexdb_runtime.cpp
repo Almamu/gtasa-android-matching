@@ -56,21 +56,11 @@ void CheckForPump()
     }
 }
 
-TDBArray<TextureDatabaseRuntime *> TextureDatabaseRuntime::registered;
-TDBArray<TextureDatabaseRuntime *> TextureDatabaseRuntime::loaded;
-unsigned int TextureDatabaseRuntime::storedTexels;
-char TextureDatabaseRuntime::curParentName[64];
-TDBArray<RwTexture *> TextureDatabaseRuntime::detailTextures;
-bool TextureDatabaseRuntime::isWriteMode;
-
 RwRaster *TextureListingContainer::CreateRaster(const TextureDatabaseEntry &forEntry) const
 {
     unsigned int flags = rwRASTERTYPETEXTURE | rwRASTERFORMAT888;
 
-    if (forEntry.format == F_RUNTIME)
-        flags = rwRASTERTYPETEXTURE | rwRASTERFORMAT8888;
-
-    if (forEntry.alphaFormat != AF_None)
+    if (forEntry.alphaFormat != AF_None || forEntry.format == F_RUNTIME)
         flags = rwRASTERTYPETEXTURE | rwRASTERFORMAT8888;
 
     if (forEntry.flags & 1)
@@ -210,6 +200,13 @@ unsigned int TextureDatabaseEntry::Delete()
     return 0;
 }
 
+TDBArray<TextureDatabaseRuntime *> TextureDatabaseRuntime::registered;
+TDBArray<TextureDatabaseRuntime *> TextureDatabaseRuntime::loaded;
+unsigned int TextureDatabaseRuntime::storedTexels;
+char TextureDatabaseRuntime::curParentName[64];
+TDBArray<RwTexture *> TextureDatabaseRuntime::detailTextures;
+bool TextureDatabaseRuntime::isWriteMode;
+
 int TextureDatabaseRuntime::GetEntry(const char *name, bool &hasSibling)
 {
     unsigned int nameHash = HashString(name);
@@ -282,7 +279,7 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
 
         if (!rleToken)
         {
-            int mallocSize = (cont.dataSize + 3) & ~3;
+            int mallocSize = (cont.dataSize + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
 
             cont.data = malloc(mallocSize);
             memset(cont.data, 0, mallocSize);
@@ -296,7 +293,7 @@ unsigned int TextureDatabaseRuntime::LoadFullTexture(unsigned int entryIndex)
 
             const unsigned int segSize = cont.listing.GetRLESegSize();
             const unsigned int toMalloc = (cont.dataSize + segSize - 1) & -segSize;
-            int mallocSize = (toMalloc + 3) & ~3;
+            int mallocSize = (toMalloc + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
 
             cont.data = malloc(mallocSize);
             memset(cont.data, 0, mallocSize);

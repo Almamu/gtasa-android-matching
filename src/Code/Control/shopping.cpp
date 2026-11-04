@@ -68,8 +68,8 @@ void CShopping::ShutdownForRestart()
 {
     RemoveLoadedShop();
     ms_numPriceModifiers = 0;
-
-    memset(ms_bHasBought, 0, sizeof(ms_bHasBought));
+    for (int32 i = 0; i < 560; i++)
+        ms_bHasBought[i] = false;
 }
 
 int32 CShopping::GetItemIndex(uint32 key)

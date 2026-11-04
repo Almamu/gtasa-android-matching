@@ -85,9 +85,9 @@ static void dxtSwizzler_DXTCtoATCC(colorblock *block)
 {
     // ATC's first colour is 555
     u32 color0b = block->color0 & 0x1f;
-    u32 color0g = (block->color0 >> 6) & 0x1f;
-    u32 color0r = (block->color0 >> 11) & 0x1f;
-    block->color0 = (((color0r << 5) | color0g) << 5) | color0b;
+    u32 color0g = (block->color0 & 0x7c0) >> 1;
+    u32 color0r = (block->color0 & 0xf800) >> 1;
+    block->color0 = color0r | color0g | color0b;
 
     block->d_c_b_a = dxtSwizzler_DXTbitstoATCbits(block->d_c_b_a);
     block->h_g_f_e = dxtSwizzler_DXTbitstoATCbits(block->h_g_f_e);

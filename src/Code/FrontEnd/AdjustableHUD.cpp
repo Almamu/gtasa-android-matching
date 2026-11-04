@@ -194,27 +194,27 @@ void CAdjustableHUD::Update()
             CRect RectScreen = m_AdjustableButtons[m_nSelectedButton].m_RectScreen;
             if (LIB_KeyboardPressed(KK_ARROWLEFT) || LIB_KeyboardPressed(KK_A))
             {
-                bUsedKeyboard = true;
                 RectScreen.left -= 1.0f;
                 RectScreen.right -= 1.0f;
+                bUsedKeyboard = true;
             }
             if (LIB_KeyboardPressed(KK_ARROWRIGHT) || LIB_KeyboardPressed(KK_D))
             {
-                bUsedKeyboard = true;
                 RectScreen.left += 1.0f;
                 RectScreen.right += 1.0f;
+                bUsedKeyboard = true;
             }
             if (LIB_KeyboardPressed(KK_ARROWUP) || LIB_KeyboardPressed(KK_W))
             {
-                bUsedKeyboard = true;
                 RectScreen.top -= 1.0f;
                 RectScreen.bottom -= 1.0f;
+                bUsedKeyboard = true;
             }
             if (LIB_KeyboardPressed(KK_ARROWDOWN) || LIB_KeyboardPressed(KK_S))
             {
-                bUsedKeyboard = true;
                 RectScreen.top += 1.0f;
                 RectScreen.bottom += 1.0f;
+                bUsedKeyboard = true;
             }
             if (bUsedKeyboard == true)
             {
@@ -244,7 +244,7 @@ void CAdjustableHUD::Update()
                     {
                         CVector2D vecAngle = m_vecCoords + m_vecDragOffset - vecObstruction;
                         vecAngle.Normalise();
-                        float fDistance = RsGlobal.screenWidth * 0.002f * ndx;
+                        float fDistance = ndx * (RsGlobal.screenWidth * 0.002f);
                         CVector2D vecLerp = vecObstruction + vecAngle * fDistance;
                         ConstrainToDraggableRegion(vecLerp, fSize);
                         if (IsValidPosition(vecLerp, m_AdjustableButtons[m_nSelectedButton].m_RectScreen.Width(), NULL))
@@ -335,7 +335,7 @@ void CAdjustableHUD::Update()
                     vecAngle.Normalise();
                     for (int ndx = 0; ndx < 100; ndx++)
                     {
-                        float fDistance = RsGlobal.screenWidth * 0.002f * ndx;
+                        float fDistance = ndx * (RsGlobal.screenWidth * 0.002f);
                         CVector2D vecLerp = vecObstruction + vecAngle * fDistance;
                         ConstrainToDraggableRegion(vecLerp, fNewScale);
                         if (IsValidPosition(vecLerp, RectCandidate.Width(), &vecObstruction))

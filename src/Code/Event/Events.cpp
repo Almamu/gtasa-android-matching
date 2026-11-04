@@ -655,18 +655,15 @@ bool CEventVehicleCollision::AffectsPed(CPed *pPed) const
             float dists[4];
             CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(pPed->GetPosition().z, *m_pVehicle, normals, dists);
             int s;
-            int p1 = 0, t1 = 0;
-            for (s = 0; s < 4; s++)
-            {
-                if (DotProduct(normals[s], pPed->GetPosition()) + dists[s] < 0.0f)
-                    p1++;
-            }
+            int t1 = 0, p1 = 0;
             for (s = 0; s < 4; s++)
             {
                 if (DotProduct(vTargetPos, normals[s]) + dists[s] < 0.0f)
                     t1++;
+                if (DotProduct(pPed->GetPosition(), normals[s]) + dists[s] < 0.0f)
+                    p1++;
             }
-            if (p1 != 4 && t1 != 4)
+            if (t1 != 4 && p1 != 4)
                 return false;
         }
     }
@@ -1107,7 +1104,7 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(CPed *pVictim, CPedDamageR
     {
         damageResponse.m_bKilled = false;
         damageResponse.m_fHealthLost = m_fRawDamage;
-        pVictim->m_nHealth = pVictim->m_nHealth - m_fRawDamage;
+        pVictim->m_nHealth -= m_fRawDamage;
         if (bTriggerPainAudio)
         {
             if (m_eWeaponUsed == WEAPONTYPE_DROWNING)
@@ -2354,29 +2351,24 @@ bool CEventPotentialWalkIntoPed::AffectsPed(CPed *pPed) const
         pTask = pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
     if (pTask)
     {
-        CTask *pOtherTask =
-            m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_DEAL);
-        if (!pOtherTask)
-            pOtherTask = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_BE_IN_COUPLE);
-        if (!pOtherTask)
-            pOtherTask =
-                m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
-        if (pOtherTask && pTask->GetTaskType() == pOtherTask->GetTaskType())
+        CTask *pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_DEAL);
+        if (!pTask2)
+            pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_BE_IN_COUPLE);
+        if (!pTask2)
+            pTask2 = m_pOtherPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_PARTNER_GREET);
+        if (pTask2 && pTask->GetTaskType() == pTask2->GetTaskType())
             return false;
     }
-    CTaskComplexFollowPedFootsteps *pFollowTask =
-        (CTaskComplexFollowPedFootsteps *)pPed->GetPedIntelligence()->FindTaskActiveByType(
-            CTaskTypes::TASK_COMPLEX_FOLLOW_PED_FOOTSTEPS);
-    if (pFollowTask && pFollowTask->GetTargetPed() == m_pOtherPed)
+    pTask = pPed->GetPedIntelligence()->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_FOLLOW_PED_FOOTSTEPS);
+    if (pTask && ((CTaskComplexFollowPedFootsteps *)pTask)->GetTargetPed() == m_pOtherPed)
         return false;
-    CTaskComplexKillPedOnFoot *pKillTask = (CTaskComplexKillPedOnFoot *)pPed->GetPedIntelligence()->FindTaskByType(
-        CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
-    if (pKillTask && pKillTask->GetTargetPed() == m_pOtherPed)
+    const CTask *killTask = pPed->GetPedIntelligence()->FindTaskByType(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+    if (killTask && ((CTaskComplexKillPedOnFoot *)killTask)->GetTargetPed() == m_pOtherPed)
         return false;
-    CTask *pSimplestTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
-    if (!pSimplestTask)
+    pTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
+    if (pTask == NULL || !CTask::IsGoToTask(pTask))
         return false;
-    return CTask::IsGoToTask(pSimplestTask);
+    return true;
 }
 
 bool CEventPotentialWalkIntoPed::TakesPriorityOver(const CEvent &otherEvent) const
@@ -3713,11 +3705,13 @@ bool CEventPotentialWalkIntoFire::AffectsPed(CPed *pPed) const
         CTask *pTask = pPed->GetPedIntelligence()->GetTaskActiveSimplest();
         if (pTask && CTask::IsGoToTask(pTask))
         {
+            CTaskSimpleGoToPoint *pTaskGoTo = (CTaskSimpleGoToPoint *)pTask;
+            const CVector &vTarget = pTaskGoTo->GetTarget();
             CColSphere sphere;
             sphere.Set(m_fFireRadius, m_vFirePos, 0, 0, 255);
-            CVector vIntersect1, vIntersect2;
-            return sphere.IntersectEdge(pPed->GetPosition(), ((CTaskSimpleGoTo *)pTask)->GetTarget(), vIntersect1,
-                                        vIntersect2);
+            CVector v1;
+            CVector v2;
+            return sphere.IntersectEdge(pPed->GetPosition(), vTarget, v1, v2);
         }
     }
     return false;
@@ -3790,7 +3784,10 @@ bool CEventSoundQuiet::AffectsPed(CPed *pPed) const
             w.FromSubtract(m_vTargetPosAtHeardTime, pCurrentEventSoundQuiet->m_vTargetPosAtHeardTime);
             const float f2 = w.MagnitudeSqr();
             if (dt < 2000 || f2 < 1.0f)
-                return fNewSoundLevel - pCurrentEventSoundQuiet->GetSoundLevel(NULL, pPed->GetPosition()) >= 3.0f;
+            {
+                if (fNewSoundLevel - pCurrentEventSoundQuiet->GetSoundLevel(NULL, pPed->GetPosition()) < 3.0f)
+                    return false;
+            }
         }
     }
     return true;

@@ -555,7 +555,7 @@ public:
     CVector GetGasTankPosition();
     static CEntity *GetTappedGasTankVehicle() { return m_pTappedGasTankVehicle; }
     static void SetTappedGasTankVehicle(CEntity *pTappedGasTankVehicle);
-    uint8 GetBodyDirtLevelUInt8() { return (uint8)nBodyDirtLevel; }
+    uint8 GetBodyDirtLevelUInt8() { return (uint32)nBodyDirtLevel; }
     float GetBodyDirtLevel() { return nBodyDirtLevel; }
     void SetBodyDirtLevel(float dirtLevel) { nBodyDirtLevel = dirtLevel; }
     void SetMatrixForOrientation(float Orientation)

@@ -1298,13 +1298,16 @@ UInt32 CVehicle::FindTyreNearestPoint(float PointX, float PointY)
 
 void CVehicle::ReduceVehicleDamage(float &fDamage)
 {
-    if (GetStatus() == STATUS_PLAYER)
-    {
-        if (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "strap3"))
-            fDamage *= 0.25f;
+    if (GetStatus() != STATUS_PLAYER)
+        return;
 
-        fDamage *= CStats::GetPercentageProgress() < 100.0f ? 0.95f : 0.42f;
-    }
+    if (CTheScripts::pActiveScripts && !strcmp(CTheScripts::pActiveScripts->ScriptName, "strap3"))
+        fDamage *= 0.25f;
+
+    if (CStats::GetPercentageProgress() < 100.0f)
+        fDamage *= 0.95f;
+    else
+        fDamage *= 0.42f;
 }
 
 // Two `if (...) return false;` tests (the line table's columns are the first `||` of each condition, 2056:29 and
@@ -1935,8 +1938,13 @@ Bool8 CVehicle::CanDoorsBeDamaged() const
 
 bool CVehicle::CanPedEnterCar() const
 {
-    if (GetMatrix().GetUp().z >= -0.1f && GetMatrix().GetUp().z <= 0.1f && GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
-        return false;
+    CVector vecCarUp = GetMatrix().GetUp();
+
+    if (GetBaseVehicleType() != VEHICLE_TYPE_BIKE)
+    {
+        if (vecCarUp.z <= 0.1f && vecCarUp.z >= -0.1f)
+            return false;
+    }
     if (m_vecMoveSpeed.MagnitudeSqr() > 0.2f * 0.2f)
         return false;
     if (m_vecTurnSpeed.MagnitudeSqr() > 0.2f * 0.2f)
@@ -2209,7 +2217,9 @@ bool8 CVehicle::CarHasRoof() const
 {
     if (pHandling->mFlags & MF_CONVERTIBLE)
     {
-        return m_comp1 == 0 || m_comp2 == 0;
+        if (m_comp1 == 0 || m_comp2 == 0)
+            return true;
+        return false;
     }
     return true;
 }
@@ -2539,7 +2549,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             else
             {
                 CAutomobile *pThisCar = (CAutomobile *)this;
-                fSpeedThroRotor = CMaths::Min(CMaths::Max(fSpeedThroRotor, -AUTOGYRO_ROTORSPIN_MULTLIMIT), 0.0f);
+                // macros: the DWARF has no inlined CMaths::Min/Max on this line
+                fSpeedThroRotor = MIN(MAX(fSpeedThroRotor, -AUTOGYRO_ROTORSPIN_MULTLIMIT), 0.0f);
                 pThisCar->m_aWheelAngularVelocity[1] -=
                     CTimer::GetTimeStep() * (AUTOGYRO_ROTORSPIN_MULT * fSpeedThroRotor);
                 pThisCar->m_aWheelAngularVelocity[1] *= CMaths::Pow(AUTOGYRO_ROTORSPIN_DAMP, CTimer::GetTimeStep());
@@ -2587,8 +2598,10 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl, float fPitch
             }
 
             fThrottleMult = fThrottleControl * pFlyingHandling->fThrust + 0.45f;
-            ApplyMoveForce(CTimer::GetTimeStep() *
-                           (m_fMass * ((0.5f - m_vecMoveSpeed.z) * CVector(0.0f, 0.0f, 1.0f) * 0.008f)));
+            // one product, the mass and time step last (arm64 loads m_fMass after the subtraction); the columns (the
+            // subtraction at 51, m_fMass at 93) suggest more text before it: unconfirmed
+            ApplyMoveForce((0.5f - m_vecMoveSpeed.z) * CVector(0.0f, 0.0f, 1.0f) * 0.008f * m_fMass *
+                           CTimer::GetTimeStep());
             fThrottleMult -= fSpeedThroRotor * pFlyingHandling->fThrustFallOff;
             if (HeightAboveCeiling(GetPosition().z, nType) > 0.0f)
                 fThrottleMult *= 10.0f / (HeightAboveCeiling(GetPosition().z, nType) + 10.0f);
@@ -3496,7 +3509,8 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float 
 {
     CVector vecDeltaV;
 
-    float fWaterResistance = m_fMass * (pHandling->fSuspensionForce * 0.001f * fVolumeUnderWater * fVolumeUnderWater);
+    // m_fMass last: its load and the last product are at columns 98 and 97
+    float fWaterResistance = pHandling->fSuspensionForce * 0.001f * fVolumeUnderWater * fVolumeUnderWater * m_fMass;
 
     if (GetModelIndex() == 460)
         fWaterResistance *= 30.0f;
@@ -3504,7 +3518,9 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData *pBoatHandling, float 
     float fDragDv = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
     fDragDv = fWaterResistance * (fDragDv * fDragDv + 0.05f);
 
-    fDragDv = 1.0f / CMaths::Abs(1.0f + fDragDv);
+    // the macro (no inlined CMaths::Abs in the DWARF): its compare is what lets the SLP vectoriser pair the dot
+    // product's y and z products on arm64
+    fDragDv = 1.0f / ABS(1.0f + fDragDv);
 
     vecDeltaV.x = CMaths::Pow(pBoatHandling->vecMoveResistance.x * fDragDv, 0.5f * CTimer::GetTimeStep());
     vecDeltaV.y = CMaths::Pow(pBoatHandling->vecMoveResistance.y * fDragDv, 0.5f * CTimer::GetTimeStep());
@@ -4165,8 +4181,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
             sparkVel = GetGasPedal() * GetMatrix().GetForward() * -12.0f;
             numParticles = 10.0f;
         }
-        CVector sparkDir = sparkVel;
-        sparkDir.z += 2.5f;
+        CVector sparkDir = CVector(sparkVel.x, sparkVel.y, sparkVel.z + 2.5f);
         float sparkSpeed = sparkDir.NormaliseAndMag();
         CVector vecMoveSpeed = m_vecMoveSpeed;
         g_fx.AddSparks(*pVecPos, sparkDir, sparkSpeed, (int32)numParticles, vecMoveSpeed, true, 0.1f, 0.3f);
@@ -4470,54 +4485,55 @@ void CVehicle::ProcessDrivingAnims(CPed *pPed, bool8 playRadioAnim)
     }
     else
     {
-        if (m_fSteerAngle != 0.0f && pAnimDriveBy == NULL)
-        {
-            if (m_fSteerAngle > 0.0f)
-            {
-                fBlendAmount = m_fSteerAngle / 0.61f;
-                fBlendAmount = CMaths::Max(fBlendAmount, 0.0f);
-                fBlendAmount = CMaths::Min(fBlendAmount, 1.0f);
-                if (pAnimRight)
-                {
-                    pAnimRight->SetBlendAmount(0.0f);
-                    pAnimRight->SetBlendDelta(0.0f);
-                }
-                if (pAnimLeft)
-                {
-                    pAnimLeft->SetBlendAmount(fBlendAmount);
-                    pAnimLeft->SetBlendDelta(0.0f);
-                }
-                else
-                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, pAnimIds[1], 4.0f);
-            }
-            else
-            {
-                fBlendAmount = m_fSteerAngle / -0.61f;
-                fBlendAmount = CMaths::Max(fBlendAmount, 0.0f);
-                fBlendAmount = CMaths::Min(fBlendAmount, 1.0f);
-                if (pAnimLeft)
-                {
-                    pAnimLeft->SetBlendAmount(0.0f);
-                    pAnimLeft->SetBlendDelta(0.0f);
-                }
-                if (pAnimRight)
-                {
-                    pAnimRight->SetBlendAmount(fBlendAmount);
-                    pAnimRight->SetBlendDelta(0.0f);
-                }
-                else
-                    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, pAnimIds[2], 4.0f);
-            }
-        }
-        else
+        if (m_fSteerAngle == 0.0f || pAnimDriveBy)
         {
             if (pAnimLeft)
                 pAnimLeft->SetBlendDelta(-4.0f);
             if (pAnimRight)
                 pAnimRight->SetBlendDelta(-4.0f);
+            if (pAnimRev)
+                pAnimRev->SetBlendDelta(-4.0f);
         }
-        if (pAnimRev)
-            pAnimRev->SetBlendDelta(-4.0f);
+        else if (m_fSteerAngle > 0.0f)
+        {
+            fBlendAmount = m_fSteerAngle / 0.61f;
+            fBlendAmount = CMaths::Max(fBlendAmount, 0.0f);
+            fBlendAmount = CMaths::Min(fBlendAmount, 1.0f);
+            if (pAnimRight)
+            {
+                pAnimRight->SetBlendAmount(0.0f);
+                pAnimRight->SetBlendDelta(0.0f);
+            }
+            if (pAnimLeft)
+            {
+                pAnimLeft->SetBlendAmount(fBlendAmount);
+                pAnimLeft->SetBlendDelta(0.0f);
+            }
+            else
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, pAnimIds[1], 4.0f);
+            if (pAnimRev)
+                pAnimRev->SetBlendDelta(-4.0f);
+        }
+        else
+        {
+            fBlendAmount = m_fSteerAngle / -0.61f;
+            fBlendAmount = CMaths::Max(fBlendAmount, 0.0f);
+            fBlendAmount = CMaths::Min(fBlendAmount, 1.0f);
+            if (pAnimLeft)
+            {
+                pAnimLeft->SetBlendAmount(0.0f);
+                pAnimLeft->SetBlendDelta(0.0f);
+            }
+            if (pAnimRight)
+            {
+                pAnimRight->SetBlendAmount(fBlendAmount);
+                pAnimRight->SetBlendDelta(0.0f);
+            }
+            else
+                CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED, pAnimIds[2], 4.0f);
+            if (pAnimRev)
+                pAnimRev->SetBlendDelta(-4.0f);
+        }
     }
 }
 
@@ -4771,7 +4787,7 @@ RpAtomic *FindUpgradeCB(RpAtomic *pAtomic, void *data)
         RwObjectIdAssoc *pAssoc = (RwObjectIdAssoc *)data;
         CAtomicModelInfo *pUpgradeInfo = (CAtomicModelInfo *)CVisibilityPlugins::GetModelInfo(pAtomic);
         int32 upgrade = pUpgradeInfo->GetUpgradeId();
-        if (upgrade == pAssoc->id)
+        if (pAssoc->id == upgrade)
         {
             pAssoc->pObject = (RwObject *)pAtomic;
             return NULL;
@@ -5102,22 +5118,28 @@ void CVehicle::InitWinch(Int32 ArgWinchType)
 
 void CVehicle::UpdateWinch()
 {
-    if (WinchType)
+    if (WinchType == 0)
+        return;
+
+    u_native RopeID = (u_native)this + 29;
+    UInt32 FixedAtNode = 0;
+
+    float RopeZOffset;
+    if (WinchType == 3)
+        RopeZOffset = -0.2f;
+    else
+        RopeZOffset = -0.6f;
+
+    Int32 RopeIndex = CRopes::FindRope(RopeID);
+    if (RopeIndex >= 0)
     {
-        u_native RopeID = (u_native)this + 29;
-        UInt32 FixedAtNode = 0;
-        float RopeZOffset = WinchType == 3 ? -0.2f : -0.6f;
-        Int32 RopeIndex = CRopes::FindRope(RopeID);
-        if (RopeIndex >= 0)
-        {
-            CRope &rope = CRopes::aRopes[RopeIndex];
-            FixedAtNode = (UInt32)(rope.m_fWinchHeight * 32.0f);
-            RopeZOffset +=
-                rope.m_RopeLength * rope.m_fWinchHeight - rope.m_SegmentLength * (Int32)(rope.m_fWinchHeight * 32.0f);
-        }
-        CVector RopeBase = GetMatrix() * CVector(0.0f, 0.0f, RopeZOffset);
-        CRopes::RegisterRope(RopeID, WinchType, RopeBase, false, FixedAtNode, true, this, 20000);
+        RopeZOffset += CRopes::aRopes[RopeIndex].m_fWinchHeight * CRopes::aRopes[RopeIndex].m_RopeLength -
+                       (float)((Int32)(CRopes::aRopes[RopeIndex].m_fWinchHeight * 32.0f)) *
+                           CRopes::aRopes[RopeIndex].m_SegmentLength;
+        FixedAtNode = (UInt32)(CRopes::aRopes[RopeIndex].m_fWinchHeight * 32.0f);
     }
+    CVector RopeBase = GetMatrix() * CVector(0.0f, 0.0f, RopeZOffset);
+    CRopes::RegisterRope(RopeID, WinchType, RopeBase, false, FixedAtNode, true, this, 20000);
 }
 
 void CVehicle::RemoveWinch()
@@ -6320,7 +6342,7 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
 
         float lightIntensity = dotProd * 0.5f + 0.3f;
         float lightSizeMult = dotProd;
-        float lightSize = (lightToCamDist / -150.0f + 1.0f) * (dotProd * 0.4f);
+        float lightSize = (dotProd * 0.4f) * (lightToCamDist / -150.0f + 1.0f);
         if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
         {
             lightIntensity = CMaths::Min(lightIntensity * 2.0f, 1.0f);
@@ -6551,7 +6573,7 @@ bool8 CVehicle::DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
         int32 colR, colG, colB;
         float lightIntensity = dotProd * 0.5f + 0.2f;
         float lightSizeMult;
-        float lightSize = (lightToCamDist / -150.0f + 1.0f) * (dotProd * 0.2f);
+        float lightSize = (dotProd * 0.2f) * (lightToCamDist / -150.0f + 1.0f);
         if (GetVehicleType() == VEHICLE_TYPE_TRAIN && GetModelIndex() != 449)
         {
             lightIntensity = CMaths::Min(lightIntensity * 3.0f, 1.0f);
@@ -6767,17 +6789,17 @@ void CVehicle::FillVehicleWithPeds(bool bBigPeds)
     }
     else
         MI = 95;
-    for (i = 0; i <= m_nMaxPassengers; i++)
+    for (i = -1; i < m_nMaxPassengers; i++)
     {
         bAddOne = true;
-        if (i == 0 && pDriver && pDriver == pPlayer)
+        if (i == -1 && pDriver && pDriver == pPlayer)
             bAddOne = false;
         if (bAddOne)
         {
             if (CStreaming::HasModelLoaded(MI))
             {
                 pNewPed = CPopulation::AddPed(PEDTYPE_CIVFEMALE, MI, GetPosition(), false);
-                if (i == 0)
+                if (i == -1)
                 {
                     if (pDriver)
                         delete pDriver;
@@ -6785,9 +6807,9 @@ void CVehicle::FillVehicleWithPeds(bool bBigPeds)
                 }
                 else
                 {
-                    if (pPassengers[i - 1])
-                        delete pPassengers[i - 1];
-                    int door = CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(*this, i - 1);
+                    if (pPassengers[i])
+                        delete pPassengers[i];
+                    int door = CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(*this, i);
                     CCarEnterExit::SetPedInCarDirect(pNewPed, this, door, false);
                 }
             }

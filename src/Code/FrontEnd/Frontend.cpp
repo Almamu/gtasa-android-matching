@@ -123,10 +123,10 @@ void CMenuManager::Initialise()
     gMobileMenu.SelectedSlot = 0;
     BriefDisplay = 3;
     CPad::StopPadsShaking();
-    // one chained assignment over two lines: oldMousePosX's store has line 274, oldMousePosY's 275
-    oldMousePosX = oldMousePosY = 0;
-    InOptionsMenu = true;
     CurrentScreen = 43;
+    InOptionsMenu = true;
+    oldMousePosX = 0;
+    oldMousePosY = 0;
     DisplayTheMouse = false;
     m_PrefsRadioStation = AudioEngine.GetCurrentRadioStationID();
     CFileMgr::SetDir("");
@@ -1172,10 +1172,15 @@ Int32 CMenuManager::DisplaySlider(float ScreenX, float ScreenY, float StartHeigh
 void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen, const char *HeadingText, const char *ErrorText)
 {
     SwitchToNewScreen(NewScreen);
-    if (NewScreen == 20)
+    switch (NewScreen)
+    {
+    case 20:
         aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = 1;
-    else if (NewScreen == 21)
+        break;
+    case 21:
         aScreens[CurrentScreen].m_aEntries[1].m_nTargetMenu = 16;
+        break;
+    }
     strncpy(aScreens[CurrentScreen].m_szTitle, HeadingText, 8);
     strncpy(aScreens[CurrentScreen].m_aEntries[0].m_szName, ErrorText, 8);
 }
@@ -1342,7 +1347,6 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         ScrollRadioStations(LeftRight);
         break;
     case 36:
-        bFrontEnd_ReloadObrTxtGxt = true;
         m_previousLanguage = -99;
         if (LeftRight > 0)
         {
@@ -1358,6 +1362,8 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
             else
                 m_PrefsLanguage--;
         }
+        // after the new language: arm64's line table stores it at 2094, just before the call (2095)
+        bFrontEnd_ReloadObrTxtGxt = true;
         InitialiseChangedLanguageSettings(false);
         SaveSettings();
         break;
@@ -1764,6 +1770,8 @@ uint8 CMenuManager::GetNumberOfMenuOptions()
 void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount, CRGBA colour, uint8 swirls,
                               bool8 background)
 {
+    float pos;
+
     if (background)
         CSprite2d::DrawRect(Rectangle, colour);
     if (Header && Header[0])
@@ -1776,9 +1784,13 @@ void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedA
         CFont::SetFontStyle(FO_FONT_STYLE_BANK);
         CFont::SetScale(RsGlobal.screenHeight / 448.0f * 1.4f);
         CFont::SetProportional(true);
+        // the DWARF's `pos` (2756); the test is on its own line (2777:17, the bottom's column)
+        if (Rectangle.bottom < Rectangle.top)
+            pos = Rectangle.bottom;
+        else
+            pos = Rectangle.top;
         CFont::PrintString(Rectangle.left + RsGlobal.screenWidth / 640.0f * 10.0f,
-                           MIN(Rectangle.bottom, Rectangle.top) + RsGlobal.screenHeight / 448.0f * -16.0f,
-                           TheText.Get(Header));
+                           pos + RsGlobal.screenHeight / 448.0f * -16.0f, TheText.Get(Header));
     }
 }
 

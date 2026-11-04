@@ -131,9 +131,17 @@ void CControllerState::Clear()
 
 bool CControllerState::CheckForInput()
 {
-    return RightStickX || RightStickY || LeftStickX || LeftStickY || DPadUp || DPadDown || DPadLeft || DPadRight ||
-           ButtonTriangle || ButtonCross || ButtonCircle || ButtonSquare || Start || Select || LeftShoulder1 ||
-           LeftShoulder2 || RightShoulder1 || RightShoulder2 || ShockButtonL || ShockButtonR;
+    // an if over six lines (the arm64 line table: 206-211, the function ends at 214)
+    // clang-format off
+    if (RightStickX || RightStickY || LeftStickX || LeftStickY ||
+        DPadUp || DPadDown || DPadLeft || DPadRight ||
+        ButtonTriangle || ButtonCross || ButtonCircle || ButtonSquare ||
+        Start || Select ||
+        LeftShoulder1 || LeftShoulder2 || RightShoulder1 || RightShoulder2 ||
+        ShockButtonL || ShockButtonR)
+        return true;
+    // clang-format on
+    return false;
 }
 
 void CKeyboardState::Clear()
@@ -235,9 +243,13 @@ void CPad::Clear(bool bOkToClearTheDisableFlag, bool bReinit)
 
     if (!bReinit)
     {
-        // chained assignments over two lines each: bDoorsLocked's store (line 330) comes before bHasCheated's (329)
-        bHasCheated = bDoorsLocked = false;
-        bDisableForbiddenTerr = bRegainControl = false;
+        // separate statements (columns 15 and 16 at lines 329-330); arm64 merges each pair of adjacent flags into one
+        // store, placed where the pair's later flag is set: bRegainControl before bDisableForbiddenTerr (unconfirmed:
+        // both merged) puts bHasCheated's pair first on arm64 and bDoorsLocked's first on armv7, as in the originals
+        bHasCheated = false;
+        bDoorsLocked = false;
+        bRegainControl = false;
+        bDisableForbiddenTerr = false;
         bHasJetPack = false;
         bRocketLocked = false;
         bTrainPassenger = false;
@@ -451,14 +463,17 @@ void CPad::StartShake(Int16 Duration, UInt8 Frequency, UInt32 DelayAfterThisOne)
 
 void CPad::StartShake_Distance(Int16 Duration, UInt8 Frequency, float X, float Y, float Z)
 {
+    // the DWARF: one local, Distance (line 842); the sum spans three lines (847-849), the test is on 851
+    float Distance;
+
     if (!MobileSettings::Get(MS_VibrationFeedback) || CCutsceneMgr::IsCutsceneRunning())
         return;
 
-    float DiffX = TheCamera.GetPosition().x - X;
-    float DiffY = TheCamera.GetPosition().y - Y;
-    float DiffZ = TheCamera.GetPosition().z - Z;
+    Distance = CMaths::Sqrt((TheCamera.GetPosition().x - X) * (TheCamera.GetPosition().x - X) +
+                            (TheCamera.GetPosition().y - Y) * (TheCamera.GetPosition().y - Y) +
+                            (TheCamera.GetPosition().z - Z) * (TheCamera.GetPosition().z - Z));
 
-    if (CMaths::Sqrt(DiffX * DiffX + DiffY * DiffY + DiffZ * DiffZ) < 70.0f)
+    if (Distance < 70.0f)
     {
         if (Frequency == 0)
         {
@@ -499,8 +514,8 @@ void CPad::UpdatePads()
     else
     {
         OS_PointerLock(false);
-        bLastLock = false;
         vecMouseDelta = CVector2D(0.0f, 0.0f);
+        bLastLock = false;
     }
 
     GetPad(0)->UpdateMouse();
@@ -869,11 +884,13 @@ void CPad::StopShaking(Int16 PadNum)
 
 bool CPad::IsFlyingRCVehicle()
 {
-    CVehicle *pRemoteVehicle = CWorld::Players[0].pRemoteVehicle;
-
-    if (pRemoteVehicle && (pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_HELI ||
-                           pRemoteVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE))
-        return true;
+    // the DWARF: a block with nVehicleType at line 2009, under the null test
+    if (CWorld::Players[0].pRemoteVehicle)
+    {
+        int nVehicleType = CWorld::Players[0].pRemoteVehicle->GetVehicleType();
+        if (nVehicleType == VEHICLE_TYPE_HELI || nVehicleType == VEHICLE_TYPE_PLANE)
+            return true;
+    }
 
     return false;
 }
@@ -2662,8 +2679,9 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed, bool *pbTouchInputY)
         CHID::IsPressed(HID_MAPPING_PED_MOVE_Y, NULL) == true)
         CTouchInterface::IsTouched(CTouchInterface::WIDGET_PED_MOVE, &vecTouch, 1);
 
-    return (MobileSettings::Get(MS_InvertLook) ? vecTouch.y : -vecTouch.y) *
-           (MobileSettings::Get(MS_JoypadLookY) / 100.0f + 0.3f);
+    float fSensitivity = MobileSettings::Get(MS_JoypadLookY) / 100.0f + 0.3f;
+
+    return (MobileSettings::Get(MS_InvertLook) ? vecTouch.y : -vecTouch.y) * fSensitivity;
 }
 
 void CPad::DebugFreeAim()

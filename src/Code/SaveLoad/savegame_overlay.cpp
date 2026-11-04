@@ -518,7 +518,15 @@ void CPedSaveStructure::Construct(CPed *pPed)
             m_lastEntryExit = CEntryExitManager::GetEntryExitPool().GetJustIndex(pEE);
     }
 
+    // per architecture: the arm64 DWARF has a loop (a block-scoped `int i` on line 640, the copy on 641) where armv7's
+    // has one copy on line 645 (CWeapon is 32 bytes on arm64, 28 on armv7, as CWeaponSaveStructure); which macro the
+    // original tested is unconfirmed
+#if defined(__aarch64__)
+    for (int i = 0; i < 13; i++)
+        memcpy(&m_WeaponSlots[i], &pPed->m_WeaponSlots[i], sizeof(CWeaponSaveStructure));
+#else
     memcpy(m_WeaponSlots, pPed->m_WeaponSlots, sizeof(m_WeaponSlots));
+#endif
 }
 
 void CPedSaveStructure::Extract(CPed *pPed)
@@ -1438,7 +1446,10 @@ bool CPools::LoadObjectPool()
 
         if (NumOfObjectsLoaded == 0)
         {
-            objectsLoaded[objectsLoadedSize++] = pNewObject;
+            // the increment is its own statement (the store's '=' is at column 37 in the arm64 line table; the two
+            // increments are merged there, line 0)
+            objectsLoaded[objectsLoadedSize] = pNewObject;
+            objectsLoadedSize++;
         }
         else if (!isDup)
         {
@@ -1457,7 +1468,10 @@ bool CPools::LoadObjectPool()
                 }
             }
             if (!shared)
-                objectsLoaded[objectsLoadedSize++] = pNewObject;
+            {
+                objectsLoaded[objectsLoadedSize] = pNewObject;
+                objectsLoadedSize++;
+            }
         }
 
         CWorld::Add(pNewObject);
@@ -1802,8 +1816,8 @@ bool CPools::SavePedPool()
                      pPed->m_nPedType == PEDTYPE_PLAYER1 || IsMissionSave))
         {
             IndexNo = GetPedRef(pPed);
-            PedType = pPed->GetPedType();
             ModelIndex = pPed->GetModelIndex();
+            PedType = pPed->GetPedType();
             CGenericGameStorage::SaveDataToWorkBuffer(&IndexNo, sizeof(IndexNo));
             CGenericGameStorage::SaveDataToWorkBuffer(&ModelIndex, sizeof(ModelIndex));
             CGenericGameStorage::SaveDataToWorkBuffer(&PedType, sizeof(PedType));
@@ -2248,14 +2262,35 @@ void CTheScripts::SaveAfter()
     }
 }
 
+// arm64 only (the armv7 build has neither): a script is saved as a CRunningScriptSerialize, its name and everything
+// from StackDepth on (lines 2478-2486; CopyFromSerializedScript's body is indented with spaces, its columns say)
+#if defined(__aarch64__)
+void CopyFromSerializedScript(CRunningScript *pNewScript, CRunningScriptSerialize &pNewScriptSerialize)
+{
+    memcpy(pNewScript->ScriptName, pNewScriptSerialize.ScriptName, 8);
+    memcpy(&pNewScript->StackDepth, &pNewScriptSerialize.StackDepth,
+           sizeof(CRunningScriptSerialize) - offsetof(CRunningScriptSerialize, StackDepth));
+}
+
+void CopyToSerializedScript(CRunningScript *pNewScript, CRunningScriptSerialize &pNewScriptSerialize)
+{
+    memcpy(pNewScriptSerialize.ScriptName, pNewScript->ScriptName, 8);
+    memcpy(&pNewScriptSerialize.StackDepth, &pNewScript->StackDepth,
+           sizeof(CRunningScriptSerialize) - offsetof(CRunningScriptSerialize, StackDepth));
+}
+#endif
+
 void CTheScripts::Save()
 {
     Int32 NumberOfBytesForGlobalVariables, NumberOfActiveScripts;
-    UInt32 loop, EntityIndex, EntType, BuildingIndex;
+    UInt32 loop, EntType, BuildingIndex, EntityIndex;
     UInt8 *pTempProgramCounter;
+    Int8 TempInt8;
+    Int16 TempInt16;
     CRunningScript *pCurrActiveScript;
     UInt32 StackPointer;
     UInt16 ScriptIndex;
+    UInt16 number_of_scripts_written = 0;
     Int32 ScriptSpaceIndex, BytesToSave;
 
     pTempProgramCounter = &ScriptSpace[3];
@@ -2390,12 +2425,12 @@ void CTheScripts::Save()
             }
             CGenericGameStorage::SaveDataToWorkBuffer(&ScriptIndex, sizeof(ScriptIndex));
 
-            int StreamedScriptIndex;
+            // initialised, then an if with no else: the line table has the save on 2697 and baseStackSpace on 2699.
+            // Its two stores keep it off mem2reg's quick path, which sets the invisibility loop's phi order on arm64
+            int StreamedScriptIndex = -1;
             if (pCurrActiveScript->bIsThisAStreamedScript)
                 StreamedScriptIndex =
                     StreamedScripts.GetStreamedScriptWithThisStartAddress(pCurrActiveScript->BaseAddressOfThisScript);
-            else
-                StreamedScriptIndex = -1;
             CGenericGameStorage::SaveDataToWorkBuffer(&StreamedScriptIndex, sizeof(StreamedScriptIndex));
 
             UInt8 *baseStackSpace = ScriptSpace;
@@ -2407,7 +2442,14 @@ void CTheScripts::Save()
                                                           sizeof(LocalVariablesForCurrentMission));
                 SaveMissionArea = true;
             }
+            // per architecture: arm64 saves a CRunningScriptSerialize (lines 2717-2719), armv7 the script (2721)
+#if defined(__aarch64__)
+            CRunningScriptSerialize pNewScriptSerialize;
+            CopyToSerializedScript(pCurrActiveScript, pNewScriptSerialize);
+            CGenericGameStorage::SaveDataToWorkBuffer(&pNewScriptSerialize, sizeof(CRunningScriptSerialize));
+#else
             CGenericGameStorage::SaveDataToWorkBuffer(pCurrActiveScript, sizeof(CRunningScript));
+#endif
 
             StackPointer = pCurrActiveScript->PCPointer - baseStackSpace;
             CGenericGameStorage::SaveDataToWorkBuffer(&StackPointer, sizeof(StackPointer));
@@ -2610,7 +2652,14 @@ void CTheScripts::Load()
 
         pTempNext = pNewScript->pNext;
         pTempPrevious = pNewScript->pPrevious;
+        // per architecture: arm64 loads a CRunningScriptSerialize (lines 3070-3072), armv7 the script (3077)
+#if defined(__aarch64__)
+        CRunningScriptSerialize pNewScriptSerialize;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&pNewScriptSerialize, sizeof(CRunningScriptSerialize));
+        CopyFromSerializedScript(pNewScript, pNewScriptSerialize);
+#else
         CGenericGameStorage::LoadDataFromWorkBuffer(pNewScript, sizeof(CRunningScript));
+#endif
 
         if (pNewScript->IsThisAMissionScript)
         {
@@ -2628,7 +2677,11 @@ void CTheScripts::Load()
         for (loop2 = 0; loop2 < 8; loop2++)
         {
             CGenericGameStorage::LoadDataFromWorkBuffer(&StackPointer, sizeof(StackPointer));
-            pNewScript->PCStack[loop2] = StackPointer ? baseStackSpace + StackPointer : NULL;
+            // an if/else: the arm64 line table has the test on its own line (3126, column 8) and the sum on 3129
+            if (StackPointer == 0)
+                pNewScript->PCStack[loop2] = NULL;
+            else
+                pNewScript->PCStack[loop2] = baseStackSpace + StackPointer;
         }
     }
 
@@ -2719,7 +2772,21 @@ bool CPickups::Save()
     CObject *pObject, *pObject2;
 
     for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
+    {
+        // per architecture: the arm64 DWARF saves a local CPickupSerialize (lines 3273-3277: the value, the object
+        // pointer cut to 32 bits, the rest copied in one go), armv7's the pickup itself (line 3279); which macro the
+        // original tested is unconfirmed
+#if defined(__aarch64__)
+        CPickupSerialize pickupSerialize;
+        pickupSerialize.CurrentValue = aPickUps[Pickup].CurrentValue;
+        pickupSerialize.pObject = (fakePtr)(u_native)aPickUps[Pickup].pObject;
+        memcpy(&pickupSerialize.MonetaryValue, &aPickUps[Pickup].MonetaryValue,
+               sizeof(CPickupSerialize) - offsetof(CPickupSerialize, MonetaryValue));
+        CGenericGameStorage::SaveDataToWorkBuffer(&pickupSerialize, sizeof(CPickupSerialize));
+#else
         CGenericGameStorage::SaveDataToWorkBuffer(&aPickUps[Pickup], sizeof(CPickup));
+#endif
+    }
     CGenericGameStorage::SaveDataToWorkBuffer(&CollectedPickUpIndex, 2);
     CGenericGameStorage::SaveDataToWorkBuffer(&DisplayHelpMessage, 1);
     for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
@@ -2734,7 +2801,15 @@ bool CPickups::Load()
 
     for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++)
     {
+        // per architecture: on arm64 the saved CPickupSerialize is read into the pickup and its tail moved up past the
+        // wider pointer (lines 3317-3318, the DWARF's size 32); which macro the original tested is unconfirmed
+#if defined(__aarch64__)
+        CGenericGameStorage::LoadDataFromWorkBuffer(&aPickUps[Pickup], sizeof(CPickupSerialize));
+        memmove(&aPickUps[Pickup].MonetaryValue, (UInt8 *)&aPickUps[Pickup] + offsetof(CPickupSerialize, MonetaryValue),
+                sizeof(CPickupSerialize) - offsetof(CPickupSerialize, MonetaryValue));
+#else
         CGenericGameStorage::LoadDataFromWorkBuffer(&aPickUps[Pickup], sizeof(CPickup));
+#endif
         if (aPickUps[Pickup].Type != 0)
         {
             if (aPickUps[Pickup].pObject)
@@ -2883,7 +2958,15 @@ bool CRadar::Save()
                 bRestoreTheTrackingFlag = true;
             }
         }
+        // per architecture: the arm64 DWARF saves a local sRadarTraceSerialize (lines 3576-3578), armv7's the trace
+        // itself (line 3580); which macro the original tested is unconfirmed
+#if defined(__aarch64__)
+        sRadarTraceSerialize radarTrace;
+        CopyToRadarTraceSerialize(&radarTrace, ms_RadarTrace[loop]);
+        CGenericGameStorage::SaveDataToWorkBuffer(&radarTrace, sizeof(sRadarTraceSerialize));
+#else
         CGenericGameStorage::SaveDataToWorkBuffer(&ms_RadarTrace[loop], sizeof(sRadarTrace));
+#endif
         if (pEntryExit)
             ms_RadarTrace[loop].pEntryExit = pEntryExit;
         if (bRestoreTheTrackingFlag == true)
@@ -2902,7 +2985,15 @@ bool CRadar::Load()
         MaxRadarBlips = 175;
     for (loop = 0; loop < MaxRadarBlips; loop++)
     {
+        // per architecture: the arm64 DWARF loads a local sRadarTraceSerialize (lines 3611-3613), armv7's the trace
+        // itself (line 3615); which macro the original tested is unconfirmed
+#if defined(__aarch64__)
+        sRadarTraceSerialize radarTrace;
+        CGenericGameStorage::LoadDataFromWorkBuffer(&radarTrace, sizeof(sRadarTraceSerialize));
+        CopyFromRadarTraceSerialize(&ms_RadarTrace[loop], radarTrace);
+#else
         CGenericGameStorage::LoadDataFromWorkBuffer(&ms_RadarTrace[loop], sizeof(sRadarTrace));
+#endif
         if (ms_RadarTrace[loop].pEntryExit)
             ms_RadarTrace[loop].pEntryExit =
                 CEntryExitManager::GetEntryExitPool().GetSlot((int32)(u_native)ms_RadarTrace[loop].pEntryExit - 1);
@@ -2998,7 +3089,10 @@ void CAudioEngine::Load()
         tMissionSlotSettings mission_settings;
         CGenericGameStorage::LoadDataFromWorkBuffer(&mission_settings, sizeof(tMissionSlotSettings));
         tMissionSlotSettings *mset = AudioEngine.m_ScriptAudioEntity.GetMissionSettings(i);
-        *mset = mission_settings;
+        // FAKEMATCH (#1955): arm64 copies all 48 bytes, tail padding included; an assignment copies only the 44 bytes of data,
+        // as the struct (CVector has a user-provided constructor) isn't POD. Either the original copied it this way or
+        // its tMissionSlotSettings/CVector was POD (armv7 can't tell: no tail padding there)
+        memcpy(mset, &mission_settings, sizeof(tMissionSlotSettings));
     }
 }
 

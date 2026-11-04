@@ -444,7 +444,7 @@ RpMaterial *RpMaterialCreateMultiTexture(RpMaterial *material, RwPlatformID plat
 
     ext->multiTexture = MultiTextureCreate(regEntry, numTextures);
 
-    return ext->multiTexture ? material : NULL;
+    return ext->multiTexture == NULL ? NULL : material;
 }
 
 RpMaterial *RpMaterialDestroyMultiTexture(RpMaterial *material, RwPlatformID platformID)

@@ -77,10 +77,11 @@ RpMaterial *CCustomCarEnvMapPipeline::CustomPipeMaterialSetup(RpMaterial *pMater
         RwTexture *pEnvMapTex = GetFxEnvTexture(pMaterial);
         if (pEnvMapTex)
         {
-            if (IsTextureUsingEnvMap2FX(pEnvMapTex))
-                passMask = 2;
-            else
-                passMask = 1;
+            // arm64 also skips a texture pointer of 0xCCCCCCCCCCCCCCCC (MSVC's fill for uninitialised memory); armv7
+            // has no such test, so the original's comparison is a 64-bit one a 32-bit pointer can't equal. The
+            // spelling (the cast, the literal) is ours (unconfirmed); the one-line ?: is armv7's line table (no
+            // lines between the condition and the inlined IsTextureUsingEnvMap2FX)
+            passMask = ((u_native)pEnvMapTex != 0xCCCCCCCCCCCCCCCCULL && IsTextureUsingEnvMap2FX(pEnvMapTex)) ? 2 : 1;
         }
     }
 
@@ -250,9 +251,9 @@ void CCustomCarEnvMapPipeline::PreRenderUpdate()
 
 void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *object, RwUInt8 type, RwUInt32 flags)
 {
-    RxOpenGLResEntryHeader *resEntryHeader;
+    RxOpenGLResEntryHeader *resEntryHeader = (RxOpenGLResEntryHeader *)(repEntry + 1);
 
-    RxOpenGLMeshInstanceData *instanceData;
+    RxOpenGLMeshInstanceData *instanceData = (RxOpenGLMeshInstanceData *)(resEntryHeader + 1);
 
     RpAtomic *pAtomic = (RpAtomic *)object;
 
@@ -282,10 +283,6 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry, void *ob
 
     RwRGBA oldColor;
     float oldDiff, oldAmb;
-
-    resEntryHeader = (RxOpenGLResEntryHeader *)(repEntry + 1);
-
-    instanceData = (RxOpenGLMeshInstanceData *)(resEntryHeader + 1);
 
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes--)

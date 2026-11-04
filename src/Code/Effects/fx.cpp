@@ -625,7 +625,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
                 {
@@ -640,7 +640,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 7)
                 {
@@ -717,7 +717,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 3)
                 {
@@ -732,7 +732,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning, floa
                 return;
             }
 
-            if (pPlayerVehicle == NULL || distSqr > 8.0f * 8.0f)
+            if (distSqr > 8.0f * 8.0f || pPlayerVehicle == NULL)
             {
                 if ((CTimer::m_FrameCounter + pVeh->GetModelIndex()) & 7)
                 {

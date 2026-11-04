@@ -121,8 +121,7 @@ void CPlayerInfo::Clear()
     DoesNotGetTired = false;
     FastReload = false;
     FireProof = false;
-    MaxHealth = 100;
-    MaxArmour = 100;
+    MaxHealth = MaxArmour = 100;
     bGetOutOfJailFree = false;
     bFreeHealthCare = false;
     bCanDoDriveBy = true;
@@ -175,13 +174,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber)
     {
         CurrentTime = CTimer::GetTimeInMilliseconds();
         Difference = CurrentTime - TaxiTimer;
-        if (Difference >= 1000)
+        while (Difference >= 1000)
         {
-            while (CurrentTime - TaxiTimer >= 1000)
-            {
-                TaxiTimer += 1000;
-                Score++;
-            }
+            Score++;
+            TaxiTimer += 1000;
+            Difference -= 1000;
         }
     }
     else
@@ -961,8 +958,9 @@ void CPlayerInfo::EvaluateCarPosition(CEntity *pEntity, CPed *pPed, float Distan
         AngleDiff -= TWOPI;
     while (AngleDiff < -PI)
         AngleDiff += TWOPI;
+    AngleDiff = ABS(AngleDiff);
 
-    Closeness = (10.0f - Distance) * (1.0f - CMaths::Abs(AngleDiff) / TWOPI);
+    Closeness = (10.0f - Distance) * (1.0f - AngleDiff / TWOPI);
 
     if (Closeness >= *pCloseness)
     {
@@ -982,11 +980,8 @@ CObject *CPlayerInfo::FindObjectToSteal(CPed *pPed)
     CObject *pBestObject = NULL;
     float fBestValue = 1000.0f;
 
-    CVector vecTargetPos;
+    CVector vecTargetPos = pPed->GetPosition() + 0.5f * pPed->m_pMat->GetForward() * 1.5f;
     CVector vecTempOffset;
-
-    vecTempOffset = 0.5f * pPed->GetMatrix().GetForward();
-    vecTargetPos = vecTempOffset * 1.5f + pPed->GetPosition();
 
     float MinX = vecTargetPos.x - 1.5f;
     float MaxX = vecTargetPos.x + 1.5f;
@@ -1033,8 +1028,8 @@ CObject *CPlayerInfo::FindObjectToSteal(CPed *pPed)
 CVector CPlayerInfo::GetSpeed()
 {
     if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
-        return pPed->m_pMyVehicle->m_vecMoveSpeed;
-    return pPed->m_vecMoveSpeed;
+        return pPed->m_pMyVehicle->GetMoveSpeed();
+    return pPed->GetMoveSpeed();
 }
 
 CVector CPlayerInfo::GetPos()
@@ -1049,9 +1044,12 @@ CVector FindPlayerCoors(Int32 Player)
     if (Player < 0)
         Player = CWorld::PlayerInFocus;
 
-    CPlayerPed *pPed = CWorld::Players[Player].pPed;
-    if (pPed)
-        return CWorld::Players[Player].GetPos();
+    if (CWorld::Players[Player].pPed)
+    {
+        if (CWorld::Players[Player].pPed->m_nPedFlags.bInVehicle && CWorld::Players[Player].pPed->m_pMyVehicle)
+            return CWorld::Players[Player].pPed->m_pMyVehicle->GetPosition();
+        return CWorld::Players[Player].pPed->GetPosition();
+    }
     return CVector(0.0f, 0.0f, 0.0f);
 }
 
@@ -1261,14 +1259,14 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
             }
             else
             {
-                bool bFatReduced = false;
+                bool8 stat_changed = false;
                 if (CStats::GetStatValue(21) > 0.0f)
                 {
                     CStats::DecrementStat(21, 25.0f);
                     CStats::DisplayScriptStatUpdateMessage(false, 21, 25.0f);
                     if (!time_start_muscle_dec)
                         time_start_muscle_dec = TimeLastEaten + 24;
-                    bFatReduced = true;
+                    stat_changed = true;
                 }
 
                 if (CStats::GetStatValue(23) > 0 &&
@@ -1276,9 +1274,9 @@ void CPlayerInfo::WorkOutEnergyFromHunger()
                 {
                     CStats::DecrementStat(23, 20.0f);
                     CStats::DisplayScriptStatUpdateMessage(false, 23, 25.0f);
-                    bFatReduced = true;
+                    stat_changed = true;
                 }
-                if (!bFatReduced)
+                if (!stat_changed)
                     pPed->m_nHealth -= 1.6;
             }
         }
@@ -1583,12 +1581,12 @@ void CPlayerPedData::SetInitialState()
     m_nStandStillTimer = 0;
     m_bStoppedMoving = false;
     m_bAdrenaline = false;
-    m_bHaveTargetSelected = false;
-    m_bFreeAiming = false;
     m_nCarDangerCounter = 0;
+    m_pDangerCar = NULL;
+    m_bHaveTargetSelected = false;
     m_nHitAnimDelayTimer = 0;
     m_fAttackButtonCounter = 0.0f;
-    m_pDangerCar = NULL;
+    m_bFreeAiming = false;
     m_AdrenalineEndTime = 0;
     m_nDrunkenness = 0;
     m_bFadeDrunkenness = false;

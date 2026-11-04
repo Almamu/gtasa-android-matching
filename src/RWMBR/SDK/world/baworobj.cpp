@@ -332,7 +332,7 @@ static void WorldAttachAtomicSphere(RpWorld *world, RpAtomic *atomic)
     spSect = world->rootSector;
     nStack = 0;
 
-    while (nStack >= 0)
+    do
     {
         if (spSect->type < 0)
         {
@@ -375,7 +375,7 @@ static void WorldAttachAtomicSphere(RpWorld *world, RpAtomic *atomic)
                 spSect = spaStack[nStack--];
             }
         }
-    }
+    } while (nStack >= 0);
 }
 
 static RwObjectHasFrame *WorldAtomicSync(RwObjectHasFrame *type)
@@ -510,7 +510,7 @@ static RwObjectHasFrame *WorldLightSync(RwObjectHasFrame *object)
                 sect = world->rootSector;
                 nStack = 0;
 
-                while (nStack >= 0)
+                do
                 {
                     if (sect->type < 0)
                     {
@@ -545,7 +545,7 @@ static RwObjectHasFrame *WorldLightSync(RwObjectHasFrame *object)
                             sect = spaStack[nStack--];
                         }
                     }
-                }
+                } while (nStack >= 0);
             }
         }
 
@@ -1354,9 +1354,9 @@ RwCamera *RwCameraForAllClumpsNotInFrustum(RwCamera *camera, RwInt32 numClumps, 
             numClumps = world->numClumpsInWorld;
         }
 
+        renderFrame = camera->renderFrame;
         cur = world->currentClumpLink;
         end = rwLinkListGetTerminator(&world->clumpList);
-        renderFrame = camera->renderFrame;
 
         while (numClumps--)
         {

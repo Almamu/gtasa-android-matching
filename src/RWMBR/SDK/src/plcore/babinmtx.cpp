@@ -132,12 +132,9 @@ RwMatrix *RwMatrixStreamRead(RwStream *stream, RwMatrix *matrix)
             if (!matrix)
             {
                 matrix = RwMatrixCreate();
-                if (!matrix)
-                {
-                    return NULL;
-                }
             }
 
+            if (matrix)
             {
                 const RwUInt32 flags = mat.type & rwMATRIXTYPEMASK;
 

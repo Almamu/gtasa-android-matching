@@ -178,7 +178,7 @@ void AND_KeyboardEvent(bool pressed, int keyCode, int metaState, bool forceHandl
     OS_KeyboardEventInfo info;
     info.key = key;
     info.keyChar = AND_KeyboardGetChar(key, metaState);
-    KKDown[key] = pressed;
+    KKDown[key] = pressed ? 1 : 0;
     LIB_InputEvent(pressed ? OSET_KeyboardDown : OSET_KeyboardUp, &info);
 }
 
@@ -191,8 +191,8 @@ void OS_KeyboardRequest(int show)
     {
         NVThreadGetCurrentJNIEnv()->CallVoidMethod(GetThiz(), s_ShowKeyboard, show);
         OS_KeyboardSoftEventInfo info;
-        info.visible = visible;
         KeyboardWasVisible = visible;
+        info.visible = visible;
         OS_ApplicationEvent(OSET_KeyboardSoft, &info);
     }
 }

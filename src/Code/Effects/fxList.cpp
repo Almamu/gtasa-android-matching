@@ -47,7 +47,7 @@ int32 List_c::RemoveItem(ListItem_c *item)
     if (nextItem)
         nextItem->m_prev = prevItem;
     else
-        m_tail = prevItem;
+        m_tail = item->m_prev;
 
     if (prevItem)
         prevItem->m_next = nextItem;

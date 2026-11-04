@@ -56,9 +56,10 @@ void LoadMissionScript(int scriptIndex)
 
     if (CTheScripts::NumberOfExclusiveMissionScripts > 0)
     {
-        if (scriptIndex < 65533)
+        if (scriptIndex >= 65533)
+            scriptIndex = 65535 - scriptIndex;
+        else
             return;
-        scriptIndex = 65535 - scriptIndex;
     }
 
     CTimer::Suspend();
@@ -1042,10 +1043,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
             if (ScriptParams[1] == 4)
             {
                 LatestCmpFlagResult = FALSE;
-                if (((CBike *)pVehicle)->m_nWheelStatus[1] == 1)
-                    LatestCmpFlagResult = TRUE;
-                if (((CBike *)pVehicle)->m_nWheelStatus[0] == 1)
-                    LatestCmpFlagResult = TRUE;
+                for (loop = 0; loop < 2; loop++)
+                {
+                    if (((CBike *)pVehicle)->m_nWheelStatus[loop] == 1)
+                        LatestCmpFlagResult = TRUE;
+                }
             }
             else
             {
@@ -1061,14 +1063,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand)
             if (ScriptParams[1] == 4)
             {
                 LatestCmpFlagResult = FALSE;
-                if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(0) == 1)
-                    LatestCmpFlagResult = TRUE;
-                if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(1) == 1)
-                    LatestCmpFlagResult = TRUE;
-                if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(2) == 1)
-                    LatestCmpFlagResult = TRUE;
-                if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(3) == 1)
-                    LatestCmpFlagResult = TRUE;
+                for (loop = 0; loop < 4; loop++)
+                {
+                    if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(loop) == 1)
+                        LatestCmpFlagResult = TRUE;
+                }
             }
             else
                 LatestCmpFlagResult = ((CAutomobile *)pVehicle)->Damage.GetWheelStatus(ScriptParams[1]) == 1;

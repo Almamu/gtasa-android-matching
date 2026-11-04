@@ -48,11 +48,12 @@ void CAudioZones::Update(bool bForceUpdate, CVector TestCoors)
     {
         if (m_aBoxes[b].m_bActive)
         {
-            if (m_aBoxes[b].GetMinX() < TestCoors.x && m_aBoxes[b].GetMaxX() > TestCoors.x)
+            // The coordinate first in each test: arm64 compares `fcmp x, min` and branches on `le`
+            if (TestCoors.x > m_aBoxes[b].GetMinX() && TestCoors.x < m_aBoxes[b].GetMaxX())
             {
-                if (m_aBoxes[b].GetMinY() < TestCoors.y && m_aBoxes[b].GetMaxY() > TestCoors.y)
+                if (TestCoors.y > m_aBoxes[b].GetMinY() && TestCoors.y < m_aBoxes[b].GetMaxY())
                 {
-                    if (m_aBoxes[b].GetMinZ() < TestCoors.z && m_aBoxes[b].GetMaxZ() > TestCoors.z &&
+                    if (TestCoors.z > m_aBoxes[b].GetMinZ() && TestCoors.z < m_aBoxes[b].GetMaxZ() &&
                         m_NumActiveBoxes < 10)
                     {
                         m_aActiveBoxes[m_NumActiveBoxes++] = b;

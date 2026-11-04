@@ -101,13 +101,13 @@ void CRegisteredCorona::Update()
     {
         if (Intensity > FadedIntensity)
         {
-            FadedIntensity = MIN(FadedIntensity + CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
+            FadedIntensity = MIN((float)Intensity, FadedIntensity + CTimer::GetTimeStep() * FadeSpeed);
             if (CCoronas::bChangeBrightnessImmediately)
                 FadedIntensity = Intensity;
         }
         else if (Intensity < FadedIntensity)
         {
-            FadedIntensity = MAX(FadedIntensity - CTimer::GetTimeStep() * FadeSpeed, (float)Intensity);
+            FadedIntensity = MAX((float)Intensity, FadedIntensity - CTimer::GetTimeStep() * FadeSpeed);
             if (CCoronas::bChangeBrightnessImmediately)
                 FadedIntensity = Intensity;
         }
@@ -762,7 +762,10 @@ void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, 
         if (Index == 64)
             return;
 
-        aCoronas[Index].FadedIntensity = bFullBrightAtStart ? 255 : 0;
+        if (bFullBrightAtStart)
+            aCoronas[Index].FadedIntensity = 255;
+        else
+            aCoronas[Index].FadedIntensity = 0;
         aCoronas[Index].OffScreen = true;
         aCoronas[Index].JustCreated = true;
         aCoronas[Index].bHasValidHeightAboveGround = false;
@@ -934,7 +937,7 @@ void CEntity::ProcessLightsForEntity()
         // initialised here, not in the light case: the original's const 1.0 location starts at the m_type switch
         float ColourMult = 1.0f;
 
-        static const UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
+        static UInt16 RandomSeedRandomiser[8] = {0, 27034, 43861, 52326, 64495, 38437, 21930, 39117};
 
         UInt16 LocalRandomSeed = RandomSeed;
         LocalRandomSeed ^= RandomSeedRandomiser[C & 7];

@@ -74,13 +74,14 @@ extern const float DAMAGE_THESHOLD;
 
 void CorrectAspect(float &x, float &y, float &width, float &height)
 {
-    OS_ScreenGetWidth();
-    OS_ScreenGetHeight();
+    // f's values are never used (the DWARF lists it at the first line, with no location)
+    float f = OS_ScreenGetWidth();
+    f = OS_ScreenGetHeight();
+
     float widthAdjust = (4.0f / 3.0f) / ((float)OS_ScreenGetWidth() / (float)OS_ScreenGetHeight());
     width *= (RsGlobal.screenWidth / 640.0f) * widthAdjust;
     height *= RsGlobal.screenHeight / 448.0f;
-    float f = (RsGlobal.screenWidth / 640.0f);
-    x = widthAdjust * x * f + (float)(OS_ScreenGetWidth() - OS_ScreenGetHeight() * 4 / 3) * 0.5f;
+    x = x * widthAdjust * (RsGlobal.screenWidth / 640.0f) + (OS_ScreenGetWidth() - OS_ScreenGetHeight() * 4 / 3) * 0.5f;
     y *= RsGlobal.screenHeight / 448.0f;
 }
 
@@ -362,7 +363,7 @@ void CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity *pNewEntity, Int8 Br
     {
         bMatch = false;
         if ((ScriptBrainArray[loop].TypeOfBrain == BrainType) &&
-            (pNewEntity->GetModelIndex() == ScriptBrainArray[loop].RandomPedData.PedModelOrPedGeneratorIndex))
+            (ScriptBrainArray[loop].RandomPedData.PedModelOrPedGeneratorIndex == pNewEntity->GetModelIndex()))
         {
             bMatch = true;
         }
@@ -545,11 +546,18 @@ void CScriptsForBrains::StartAttractorScriptBrainWithThisName(const Char *pScrip
 
 Bool8 CScriptsForBrains::IsObjectWithinBrainActivationRange(CObject *pObject, const CVector &vecCentrePoint)
 {
-    if (ScriptBrainArray[pObject->StreamedScriptBrainToLoad].TypeOfBrain == 1)
+    Int16 ScriptBrainIndex = pObject->StreamedScriptBrainToLoad;
+
+    if (ScriptBrainArray[ScriptBrainIndex].TypeOfBrain == 1)
     {
-        if ((vecCentrePoint - pObject->GetPosition()).Magnitude() <
-            ScriptBrainArray[pObject->StreamedScriptBrainToLoad].ObjectBrainActivationRange)
+        const CVector ObjectPos = pObject->GetPosition();
+
+        float distance_to_player = (vecCentrePoint - ObjectPos).Magnitude();
+
+        if (distance_to_player < ScriptBrainArray[ScriptBrainIndex].ObjectBrainActivationRange)
+        {
             return true;
+        }
     }
     return false;
 }
@@ -769,9 +777,10 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         const int iPedID = ScriptParams[0];
         const int iOtherPedID = ScriptParams[1];
         const int iTargetVehicleID = ScriptParams[2];
-        TempVec.x = *(float *)&ScriptParams[3];
-        TempVec.y = *(float *)&ScriptParams[4];
-        TempVec.z = *(float *)&ScriptParams[5];
+        NewX = *(float *)&ScriptParams[3];
+        NewY = *(float *)&ScriptParams[4];
+        NewZ = *(float *)&ScriptParams[5];
+        TempVec = CVector(NewX, NewY, NewZ);
         const float fAbortRange = *(float *)&ScriptParams[6];
         const int8 DrivebyStyle = ScriptParams[7];
         bool bSeatRHS = ScriptParams[8] != 0;
@@ -1013,11 +1022,25 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         FlameInAngledAreaCheckCommand(CurrCommand);
         return 0;
     case 1839:
+    {
         CollectParameters(7);
-        CTheScripts::StuckCars.AddCarToCheck(ScriptParams[0], *(float *)&ScriptParams[1], ScriptParams[2], true,
-                                             ScriptParams[3] != 0, ScriptParams[4] != 0, ScriptParams[5] != 0,
-                                             ScriptParams[6]);
+
+        Bool8 bStuckFlag = FALSE, bUpsideDownFlag = FALSE, bInWaterFlag = FALSE;
+        Int32 NumberOfNodesToCheck;
+
+        if (ScriptParams[3])
+            bStuckFlag = TRUE;
+        if (ScriptParams[4])
+            bUpsideDownFlag = TRUE;
+        if (ScriptParams[5])
+            bInWaterFlag = TRUE;
+
+        NumberOfNodesToCheck = ScriptParams[6];
+
+        CTheScripts::StuckCars.AddCarToCheck(ScriptParams[0], *(float *)&ScriptParams[1], ScriptParams[2], TRUE,
+                                             bStuckFlag, bUpsideDownFlag, bInWaterFlag, NumberOfNodesToCheck);
         return 0;
+    }
     case 1840:
         CollectParameters(2);
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
@@ -1406,7 +1429,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand)
         CAnimBlendHierarchy *pAnimHierarchy = CAnimManager::GetAnimation(AnimName, pAnimBlock);
         Int32 Flags = 0;
         if (ScriptParams[1])
-            Flags = 2;
+            Flags |= 2;
         if (ScriptParams[2] == 0)
             Flags |= 8;
         if (pObj->m_pRwObject)
@@ -1718,12 +1741,36 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand)
         return 0;
     case 1926:
         CollectParameters(6);
-        ScriptParams[0] = gFireManager.GetNumFiresInArea(MIN(*(float *)&ScriptParams[0], *(float *)&ScriptParams[3]),
-                                                         MIN(*(float *)&ScriptParams[1], *(float *)&ScriptParams[4]),
-                                                         MIN(*(float *)&ScriptParams[2], *(float *)&ScriptParams[5]),
-                                                         MAX(*(float *)&ScriptParams[0], *(float *)&ScriptParams[3]),
-                                                         MAX(*(float *)&ScriptParams[1], *(float *)&ScriptParams[4]),
-                                                         MAX(*(float *)&ScriptParams[2], *(float *)&ScriptParams[5]));
+        MinX = *(float *)&ScriptParams[0];
+        MinY = *(float *)&ScriptParams[1];
+        MinZ = *(float *)&ScriptParams[2];
+
+        MaxX = *(float *)&ScriptParams[3];
+        MaxY = *(float *)&ScriptParams[4];
+        MaxZ = *(float *)&ScriptParams[5];
+
+        if (MinX > MaxX)
+        {
+            tempfloat = MinX;
+            MinX = MaxX;
+            MaxX = tempfloat;
+        }
+
+        if (MinY > MaxY)
+        {
+            tempfloat = MinY;
+            MinY = MaxY;
+            MaxY = tempfloat;
+        }
+
+        if (MinZ > MaxZ)
+        {
+            tempfloat = MinZ;
+            MinZ = MaxZ;
+            MaxZ = tempfloat;
+        }
+
+        ScriptParams[0] = gFireManager.GetNumFiresInArea(MinX, MinY, MinZ, MaxX, MaxY, MaxZ);
         StoreParameters(1);
         return 0;
     case 1928:

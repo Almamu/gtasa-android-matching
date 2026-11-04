@@ -128,23 +128,21 @@ const RtGlyphRow *_rtCharsetAtariFontGet(RtCharsetDesc *desc, RwInt32 *rasSize)
 static const RtGlyphRow *CharsetGlyphSet(const RtGlyphRow *charBitsIn, RtCharsetDesc *desc, RwUInt8 *charRow,
                                          RwInt32 stride)
 {
+    RtGlyphRow charPixels;
+    RwUInt8 *target;
     RwInt32 i;
-    const RwInt32 width_internal = desc->width_internal;
     const RwInt32 height_internal = desc->height_internal;
+    const RwInt32 width_internal = desc->width_internal;
 
     for (i = 0; i < height_internal; i++)
     {
-        RwUInt8 *target = charRow;
-        RwUInt8 bits;
-
+        target = charRow;
         charRow += stride;
         memset(target, 0, width_internal);
-        bits = *charBitsIn;
 
-        while (bits)
+        for (charPixels = *charBitsIn; charPixels; charPixels >>= 1)
         {
-            *target++ = bits & 1;
-            bits >>= 1;
+            *target++ = charPixels & 1;
         }
 
         charBitsIn++;
@@ -155,19 +153,14 @@ static const RtGlyphRow *CharsetGlyphSet(const RtGlyphRow *charBitsIn, RtCharset
 
 static RwImage *CharsetImageSet(RwImage *image)
 {
+    RwUInt8 *const charBase = image->cpPixels;
+    const RwUInt32 stride = image->stride;
     RtCharsetDesc desc;
-    RwInt32 rasSize;
-    RwUInt32 stride;
-    const RtGlyphRow *charBitsIn;
-    RwInt32 column, row, j;
-    RwUInt8 *charBase;
+    RwInt32 j, i;
+    const RtGlyphRow *charBitsIn = _rtCharsetAtariFontGet(&desc, &i);
+    RwInt32 row = 0;
+    RwInt32 column = 0;
 
-    charBitsIn = _rtCharsetAtariFontGet(&desc, &rasSize);
-    charBase = image->cpPixels;
-    stride = image->stride;
-
-    column = 0;
-    row = 0;
     for (j = 1; j <= desc.count; j++)
     {
         RwUInt8 *charRow = charBase + (row * stride * desc.height_internal + column * desc.width_internal);

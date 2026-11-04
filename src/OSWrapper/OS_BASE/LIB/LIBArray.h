@@ -56,8 +56,10 @@ OSArray<Type>::OSArray(const OSArray<Type> &other)
     numEntries = 0;
     dataPtr = NULL;
     Reserve(other.numEntries);
+    // other[i]: the DWARF has operator[] const inlined here (line 30); it gives arm64's loop (MobileMenu's
+    // OSArray<int> copy)
     for (unsigned int i = 0; i < other.numEntries; i++)
-        Add(other.dataPtr[i]);
+        Add(other[i]);
 }
 
 template <typename Type>
@@ -113,7 +115,9 @@ unsigned int OSArray<Type>::AddZeroed(unsigned int numToAdd)
 template <typename Type>
 void OSArray<Type>::Remove(unsigned int index)
 {
-    memmove(&dataPtr[index], &dataPtr[index + 1], (numEntries - 1 - index) * sizeof(Type));
+    // The source as `dataPtr + index + 1` (unconfirmed spelling): arm64's OALSource::UnqueueBuffers adds 8 to the first
+    // address rather than indexing with a 32-bit `index + 1`
+    memmove(&dataPtr[index], dataPtr + index + 1, (numEntries - 1 - index) * sizeof(Type));
     numEntries--;
 }
 
@@ -128,7 +132,7 @@ void OSArray<Type>::Remove(unsigned int index, unsigned int count)
 template <typename Type>
 void OSArray<Type>::RemoveUnordered(unsigned int index)
 {
-    dataPtr[index] = dataPtr[numEntries - 1];
+    dataPtr[index] = *(dataPtr + numEntries - 1);
     numEntries--;
 }
 

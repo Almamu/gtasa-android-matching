@@ -8,9 +8,9 @@ void CAnimBlendNode::Init()
 {
     m_pSequence = NULL;
     m_pAssociation = NULL;
+    m_fTimeRemaining = 0.0f;
     m_iCurrentFrame = -1;
     m_iPreviousFrame = -1;
-    m_fTimeRemaining = 0.0f;
 }
 
 bool CAnimBlendNode::UpdateTime()
@@ -211,7 +211,8 @@ void CAnimBlendNode::GetEndTranslation(CVector &translation, float partialScale)
 
         if (m_pSequence->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
         {
-            pKeyFrame1 = (CAnimBlendKeyFrame *)m_pSequence->m_pKeyFrames + m_pSequence->GetNumKeyFrames() - 1;
+            // The count before the pointer: arm64 loads the count first
+            pKeyFrame1 = m_pSequence->GetNumKeyFrames() - 1 + (CAnimBlendKeyFrame *)m_pSequence->m_pKeyFrames;
             translation = pKeyFrame1->m_vecTranslation * blendAmount;
         }
     }
@@ -446,8 +447,8 @@ void CAnimBlendNode::GetEndTranslationCompressed(CVector &translation, float par
     {
         if (m_pSequence->IsFlagSet(SEQ_KEYFRAMES_HAVE_TRANSLATION))
         {
-            DecompressAnimTranslationVector(translation, ((CCompressedAnimBlendKeyFrame *)m_pSequence->m_pKeyFrames +
-                                                          m_pSequence->GetNumKeyFrames() - 1)
+            DecompressAnimTranslationVector(translation, (m_pSequence->GetNumKeyFrames() - 1 +
+                                                          (CCompressedAnimBlendKeyFrame *)m_pSequence->m_pKeyFrames)
                                                              ->m_vecTranslation);
             translation *= blendAmount;
         }

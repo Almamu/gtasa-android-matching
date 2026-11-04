@@ -355,7 +355,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent, float fVolum
 
     PlayPercentage = 0;
 
-    if (FindPlayerPed(-1) == m_pParentPed)
+    if (FindPlayerPed(-1) == (CPlayerPed *)m_pParentPed)
     {
         if (g_surfaceInfos.IsAudioWater(ForcedSurfaceType) ||
             g_surfaceInfos.IsAudioWater(m_pParentPed->m_LastMaterialToHaveBeenStandingOn))
@@ -847,7 +847,32 @@ void CAEPedAudioEntity::HandlePedHit(tAudioEvent AudioEvent, CPhysical *pTargetP
     case WEAPONTYPE_UNARMED:
         AttackingSoundID = 58;
         break;
+    // One group for every 44: arm64 leaves a block of its own for a second group with the same body (the grouping
+    // and its place are unconfirmed: the case blocks have no lines)
     case WEAPONTYPE_BRASSKNUCKLE:
+    case WEAPONTYPE_GRENADE:
+    case WEAPONTYPE_TEARGAS:
+    case WEAPONTYPE_MOLOTOV:
+    case WEAPONTYPE_PISTOL:
+    case WEAPONTYPE_PISTOL_SILENCED:
+    case WEAPONTYPE_DESERT_EAGLE:
+    case WEAPONTYPE_SHOTGUN:
+    case WEAPONTYPE_SAWNOFF_SHOTGUN:
+    case WEAPONTYPE_SPAS12_SHOTGUN:
+    case WEAPONTYPE_MICRO_UZI:
+    case WEAPONTYPE_MP5:
+    case WEAPONTYPE_AK47:
+    case WEAPONTYPE_M4:
+    case WEAPONTYPE_TEC9:
+    case WEAPONTYPE_COUNTRYRIFLE:
+    case WEAPONTYPE_SNIPERRIFLE:
+    case WEAPONTYPE_FLAMETHROWER:
+    case WEAPONTYPE_MINIGUN:
+    case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
+    case WEAPONTYPE_DETONATOR:
+    case WEAPONTYPE_SPRAYCAN:
+    case WEAPONTYPE_EXTINGUISHER:
+    case WEAPONTYPE_CAMERA:
         AttackingSoundID = 44;
         break;
     case WEAPONTYPE_GOLFCLUB:
@@ -884,35 +909,6 @@ void CAEPedAudioEntity::HandlePedHit(tAudioEvent AudioEvent, CPhysical *pTargetP
         break;
     case WEAPONTYPE_CANE:
         AttackingSoundID = 46;
-        break;
-    case WEAPONTYPE_GRENADE:
-    case WEAPONTYPE_TEARGAS:
-    case WEAPONTYPE_MOLOTOV:
-        AttackingSoundID = 44;
-        break;
-    case WEAPONTYPE_PISTOL:
-    case WEAPONTYPE_PISTOL_SILENCED:
-    case WEAPONTYPE_DESERT_EAGLE:
-    case WEAPONTYPE_SHOTGUN:
-    case WEAPONTYPE_SAWNOFF_SHOTGUN:
-    case WEAPONTYPE_SPAS12_SHOTGUN:
-    case WEAPONTYPE_MICRO_UZI:
-    case WEAPONTYPE_MP5:
-    case WEAPONTYPE_AK47:
-    case WEAPONTYPE_M4:
-    case WEAPONTYPE_TEC9:
-    case WEAPONTYPE_COUNTRYRIFLE:
-    case WEAPONTYPE_SNIPERRIFLE:
-        AttackingSoundID = 44;
-        break;
-    case WEAPONTYPE_FLAMETHROWER:
-    case WEAPONTYPE_MINIGUN:
-    case WEAPONTYPE_REMOTE_SATCHEL_CHARGE:
-    case WEAPONTYPE_DETONATOR:
-    case WEAPONTYPE_SPRAYCAN:
-    case WEAPONTYPE_EXTINGUISHER:
-    case WEAPONTYPE_CAMERA:
-        AttackingSoundID = 44;
         break;
     case WEAPONTYPE_NIGHTVISION:
     case WEAPONTYPE_INFRARED:

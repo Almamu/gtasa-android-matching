@@ -785,16 +785,16 @@ void CAESoundManager::Service()
                     float freq = pSoundPlaying->GetRelativePlaybackFrequencyWithDoppler() *
                                  pSoundPlaying->GetSlowMoFrequencyScalingFactor();
 
+                    // The getters' Bool16 results, shifted: arm64's `and w8, w8, #0xffff` after the first eight terms is
+                    // their zext of an i16 `or`. The columns leave more room after each getter than `<< n)`, so the
+                    // shift's spelling (a named flag, `* n`, which gives the same code) is unconfirmed.
                     AEAudioHardware.PlaySound(
                         m_AudioHardwareHandle, NextPotentialPhysicalSlot, pSoundPlaying->GetSoundID(),
                         pSoundPlaying->m_BankSlotID, pSoundPlaying->m_nPlayTime,
-                        pSoundPlaying->GetFrontEnd() | ((pSoundPlaying->m_Environment & SOUND_START_PERCENTAGE) >> 2) |
-                            ((pSoundPlaying->m_Environment & SOUND_MUSIC_MASTERED) >> 2) |
-                            ((pSoundPlaying->m_Environment & SOUND_UNDUCKABLE) >> 6) |
-                            ((pSoundPlaying->m_Environment & SOUND_UNCOMPRESSABLE) >> 8) |
-                            ((pSoundPlaying->m_Environment & SOUND_ROLLED_OFF) >> 4) |
-                            ((pSoundPlaying->m_Environment & SOUND_SMOOTH_DUCKING) >> 4) |
-                            ((pSoundPlaying->m_Environment & SOUND_FORCED_FRONT) >> 4) |
+                        pSoundPlaying->GetFrontEnd() | (pSoundPlaying->GetStartPercentage() << 3) |
+                            (pSoundPlaying->GetMusicMastered() << 4) | (pSoundPlaying->GetUnduckable() << 2) |
+                            (pSoundPlaying->GetUncompressable() << 1) | (pSoundPlaying->GetRolledOff() << 6) |
+                            (pSoundPlaying->GetSmoothDucking() << 7) | (pSoundPlaying->GetForcedFront() << 8) |
                             (((pSoundPlaying->m_Environment & (SOUND_FRONT_END | SOUND_UNPAUSABLE)) ==
                               (SOUND_FRONT_END | SOUND_UNPAUSABLE))
                              << 9),

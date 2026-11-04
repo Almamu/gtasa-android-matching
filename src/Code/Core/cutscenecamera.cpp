@@ -138,12 +138,9 @@ void FindSplinePathPositionVector(CVector *pResult, float *pPath, float Timer, U
     VP3.y = pPath[ArrayMarker + 5];
     VP3.z = pPath[ArrayMarker + 6];
 
-    bool UseConstantVelocity = false;
+    bool UseConstantVelocity = VP2.x == VPrev.x && VP2.y == VPrev.y && VP2.z == VPrev.z;
 
     float t = TimerFraction;
-
-    if (VP2.x == VPrev.x && VP2.y == VPrev.y && VP2.z == VPrev.z)
-        UseConstantVelocity = true;
 
     if (UseConstantVelocity == false)
     {
@@ -250,7 +247,9 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
         {
             m_fTimeElapsedFloat = 0.0f;
             NoOfPoints = TheCamera.m_arrPathArray[2].m_arr_PathData[0];
-            m_uiFinishTime = TheCamera.m_arrPathArray[2].m_arr_PathData[NoOfPoints * 10 - 9] * 1000.0f;
+            // an unsigned index (arm64's uxtw): the original's operand after the * is about 29 characters long (the line
+            // table's columns), an unsigned named constant (unconfirmed)
+            m_uiFinishTime = TheCamera.m_arrPathArray[2].m_arr_PathData[NoOfPoints * 10u - 9] * 1000.0f;
             TheCamera.m_bStartingSpline = true;
             ArrayMarkerSource = 11;
             ArrayMarkerFront = 11;

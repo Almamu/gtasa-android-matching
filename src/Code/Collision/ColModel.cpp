@@ -15,14 +15,16 @@ CBoundingBox::CBoundingBox()
 
 CCollisionData::CCollisionData()
 {
-    m_useDisksNotLines = false;
-    m_useColModelSections = false;
-    m_hasShadowTris = false;
-
     m_nNoOfSpheres = 0;
     m_nNoOfBoxes = 0;
     m_nNoOfTriangles = 0;
     m_nNoOfLines = 0;
+    // FAKEMATCH: the line table has these three at lines 34-36, after the first pointers' memset (line 29), but with
+    // the load of their byte before the run of NULL stores MemCpyOpt stops short of one 72-byte memset; only this order
+    // gives the original's code on both builds
+    m_useDisksNotLines = false;
+    m_useColModelSections = false;
+    m_hasShadowTris = false;
     m_pSphereArray = NULL;
     m_pBoxArray = NULL;
     m_pLineArray = NULL;
@@ -288,11 +290,19 @@ void CCollisionData::RemoveTrianglePlanes()
     m_pTrianglePlaneArray = NULL;
 }
 
+// the link pointer is aligned to 4 on armv7 and to 8 on arm64, from per-architecture lines: arm64's DWARF has the
+// rounding at line 380 (GetLinkPtr's at 396), armv7's two lines later, so the original had a conditional with the
+// arm64 line first (its macro is unconfirmed, here __aarch64__ as in Pools.h); the arm64 line's columns (the + at 16,
+// not 13) say its spelling differs a little
 void CCollisionData::SetLinkPtr(CLink<CCollisionData *> *pLink)
 {
     u_native ptr = (u_native)&m_pTrianglePlaneArray[m_nNoOfTriangles];
 
+#if defined(__aarch64__)
+    ptr = (ptr + 7) & ~7;
+#else
     ptr = (ptr + 3) & ~3;
+#endif
 
     *(CLink<CCollisionData *> **)ptr = pLink;
 }
@@ -301,7 +311,11 @@ CLink<CCollisionData *> *CCollisionData::GetLinkPtr()
 {
     u_native ptr = (u_native)&m_pTrianglePlaneArray[m_nNoOfTriangles];
 
+#if defined(__aarch64__)
+    ptr = (ptr + 7) & ~7;
+#else
     ptr = (ptr + 3) & ~3;
+#endif
 
     return *(CLink<CCollisionData *> **)ptr;
 }
@@ -419,14 +433,15 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines, i
     m_useSingleAlloc = true;
     m_deleteUncompressed = false;
 
-    size = sizeof(CCollisionData) + numSpheres * sizeof(CColSphere);
+    size = sizeof(CCollisionData);
+    size += sizeof(CColSphere) * numSpheres;
     if (bUseDisksNotLines)
-        size += numLines * sizeof(CColDisk);
+        size += sizeof(CColDisk) * numLines;
     else
-        size += numLines * sizeof(CColLine);
-    size += numBoxes * sizeof(CColBox);
-    size += numVertices * sizeof(CollisionVector);
-    size += numTriangles * sizeof(CColTriangle);
+        size += sizeof(CColLine) * numLines;
+    size += sizeof(CColBox) * numBoxes;
+    size += sizeof(CollisionVector) * numVertices;
+    size += sizeof(CColTriangle) * numTriangles;
 
     m_pColData = (CCollisionData *)CMemoryMgr::Malloc(size);
     m_pColData->m_nNoOfSpheres = numSpheres;

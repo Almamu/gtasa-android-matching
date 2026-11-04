@@ -55,7 +55,7 @@ void CBirds::Update()
         float Range, HeightOffset, Angle;
         CVector FlightDir;
 
-        NumBirdsToBeCreated = CGeneral::GetRandomNumberInRange(1, 7 - NumberOfBirds);
+        NumBirdsToBeCreated = CGeneral::GetRandomNumberInRange(0, 6 - NumberOfBirds) + 1;
 
         if (TheCamera.DistanceToWater < 30.0f)
         {

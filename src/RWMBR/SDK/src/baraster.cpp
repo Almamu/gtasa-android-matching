@@ -257,9 +257,9 @@ RwRaster *RwRasterCreate(RwInt32 width, RwInt32 height, RwInt32 depth, RwInt32 f
         raster->cFlags = 0;
         raster->width = width;
         raster->height = height;
-        raster->depth = depth;
         raster->nOffsetX = 0;
         raster->nOffsetY = 0;
+        raster->depth = depth;
         raster->parent = raster;
         raster->cpPixels = NULL;
         raster->palette = NULL;

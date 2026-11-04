@@ -297,19 +297,20 @@ CTaskSimpleAffectSecondaryBehaviour::~CTaskSimpleAffectSecondaryBehaviour()
 
 bool CTaskSimpleAffectSecondaryBehaviour::ProcessPed(CPed *pPed)
 {
-    CTask *pTask = pPed->GetPedIntelligence()->GetTaskManager()->GetTaskSecondary(m_iType);
+    CTask *pTask = pPed->GetPedIntelligence()->GetTaskSecondary(m_iType);
+    bool bReturn = false;
     if (m_bAdd)
     {
         if (pTask && !pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-            return false;
-        pPed->GetPedIntelligence()->GetTaskManager()->SetTaskSecondary(m_pTask->Clone(), m_iType);
+            return bReturn;
+        pPed->GetPedIntelligence()->AddTaskSecondary(m_pTask->Clone(), m_iType);
         return true;
     }
 
     if (pTask)
     {
         pTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, NULL);
-        return false;
+        return bReturn;
     }
     return true;
 }

@@ -212,8 +212,10 @@ void CPointLights::RemoveLightsAffectingObject()
 
 void CPointLights::RenderFogEffect()
 {
-    Int32 Light, X, Y, Index;
-    float Strength, Size, Intensity;
+    Int32 Light, X, Y;
+    Int16 Index;
+    // FAKEMATCH: the DWARF declares Size after Strength (lines 378 and 372); this order gives arm64 the original's select order
+    float Size, Strength, Intensity, LengthRel;
     float MinX, MaxX, MinY, MaxY;
     RwV3d ScreenPos;
     CColPoint TestColPoint;
@@ -255,8 +257,16 @@ void CPointLights::RenderFogEffect()
                 {
                     CVector LightEnd = aLights[Light].Coors + aLights[Light].Dir * 12.0f;
 
-                    MinX = CMaths::Min(LightEnd.x, aLights[Light].Coors.x);
-                    MaxX = CMaths::Max(LightEnd.x, aLights[Light].Coors.x);
+                    if (LightEnd.x < aLights[Light].Coors.x)
+                    {
+                        MinX = LightEnd.x;
+                        MaxX = aLights[Light].Coors.x;
+                    }
+                    else
+                    {
+                        MinX = aLights[Light].Coors.x;
+                        MaxX = LightEnd.x;
+                    }
                     if (LightEnd.y < aLights[Light].Coors.y)
                     {
                         MinY = LightEnd.y;
@@ -310,7 +320,8 @@ void CPointLights::RenderFogEffect()
 
                                                 if (PerpSq < 25.0f)
                                                 {
-                                                    Intensity = Strength * 50.0f * DotP2 / CMaths::Sqrt(LenSq);
+                                                    LengthRel = CMaths::Sqrt(LenSq);
+                                                    Intensity = Strength * 50.0f * DotP2 / LengthRel;
                                                     Intensity *= 1.0f - (DotP2 / 12.0f) * (DotP2 / 12.0f);
                                                     Intensity *= 1.0f - (CMaths::Sqrt(PerpSq) / 5.0f) *
                                                                             (CMaths::Sqrt(PerpSq) / 5.0f);

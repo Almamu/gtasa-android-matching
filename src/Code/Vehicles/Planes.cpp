@@ -307,7 +307,7 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
 
     m_fYawControl = MIN(MAX(m_fYawControl, -1.0f), 1.0f);
 
-    SetSteerAngle(CMaths::Max(1.0f - fSpeed, 0.1f) * (m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f)));
+    SetSteerAngle(m_fYawControl * (pHandling->fSteeringLock * -PI / 180.0f) * CMaths::Max(1.0f - fSpeed, 0.1f));
 
     if (GetModelIndex() == 539 && CPad::GetPad(CtrlNum)->GetHandBrake())
     {
@@ -411,17 +411,9 @@ void CPlane::ProcessControlInputs(uint8 CtrlNum)
         else if (CHID::GetInputType() == 2)
         {
             m_nSuspensionHydraulics =
-                ((CTimer::GetTimeStep() * (HARRIER_NOZZLE_ROTATERATE * nKeyboardSuspensionDirection) +
-                  m_nSuspensionHydraulics) < 0.0f
-                     ? 0.0f
-                     : (CTimer::GetTimeStep() * (HARRIER_NOZZLE_ROTATERATE * nKeyboardSuspensionDirection) +
-                        m_nSuspensionHydraulics)) < HARRIER_NOZZLE_ROTATE_LIMIT
-                    ? ((CTimer::GetTimeStep() * (HARRIER_NOZZLE_ROTATERATE * nKeyboardSuspensionDirection) +
-                        m_nSuspensionHydraulics) < 0.0f
-                           ? 0.0f
-                           : (CTimer::GetTimeStep() * (HARRIER_NOZZLE_ROTATERATE * nKeyboardSuspensionDirection) +
-                              m_nSuspensionHydraulics))
-                    : HARRIER_NOZZLE_ROTATE_LIMIT;
+                MIN(MAX(0.0f, m_nSuspensionHydraulics +
+                                  CTimer::GetTimeStep() * (HARRIER_NOZZLE_ROTATERATE * nKeyboardSuspensionDirection)),
+                    HARRIER_NOZZLE_ROTATE_LIMIT);
 
             if (CHID::IsReleased((HIDMapping)87) == true)
                 nKeyboardSuspensionDirection *= -1.0f;
@@ -1725,9 +1717,9 @@ void CPlane::DoPlaneGenerationAndRemoval()
                     pHeli->SetMoveSpeed(CMaths::Cos(PlaneOrientation) * FlightSpeed,
                                         CMaths::Sin(PlaneOrientation) * FlightSpeed, 0.0f);
                     pHeli->m_nVehicleFlags.bNeverUseSmallerRemovalRange = true;
-                    pHeli->SetEngineOn(true);
                     pHeli->ExtendedRemovalRange = 255;
                     pHeli->AutoPilot.CruiseSpeed = 50;
+                    pHeli->SetEngineOn(true);
 
                     Int32 Random = CGeneral::GetRandomNumber() % 2;
                     switch (Random)

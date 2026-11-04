@@ -14,6 +14,7 @@
 // CPedGroupDefaultTaskAllocators::Get, CPedGroups' statics before AddGroup, the gang sizes before PlaceGroup): that
 // gives the original's .ARM.extab order and the static initialiser's numbering (`__cxx_global_var_init.7` for
 // ms_groups: `.6` is the second string literal, "CompGreetResp", which takes the same counter).
+#include "../Event/Events.h"
 #include "PedGroup.h"
 #include "../Core/General.h"
 #include "../Core/player.h"
@@ -25,7 +26,6 @@
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Effects/fxSystem.h"
 #include "../Control/script.h"
-#include "../Event/Events.h"
 #include "../Event/EventTypes.h"
 #include "../EventHandler/EventHandler.h"
 #include "../Core/ModelIndices.h"
