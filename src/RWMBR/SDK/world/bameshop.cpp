@@ -207,14 +207,14 @@ static int SortPolygons(const void *pA, const void *pB)
         pipelineB = NULL;
     }
 
-    orderA |= (materialA > materialB) ? matBIT : 0;
-    orderB |= (materialA < materialB) ? matBIT : 0;
     orderA |= (rasterA > rasterB) ? rastBIT : 0;
     orderB |= (rasterA < rasterB) ? rastBIT : 0;
     orderA |= (pipelineA > pipelineB) ? pipeBIT : 0;
     orderB |= (pipelineA < pipelineB) ? pipeBIT : 0;
     orderA |= (textureA > textureB) ? texBIT : 0;
     orderB |= (textureA < textureB) ? texBIT : 0;
+    orderA |= (materialA > materialB) ? matBIT : 0;
+    orderB |= (materialA < materialB) ? matBIT : 0;
 
     return orderA - orderB;
 }
@@ -1493,12 +1493,11 @@ static RwBool _rpTriStripTunnelValid(RpTriStripTunnel *tunnel, RpTriStripTunnelD
 static RwBool _rpTriStripTunnelFind(RpTriStripTunnel *tunnel, RpTriStripTunnelData *tunnelData,
                                     _rpTriStripTunnelStack *stack)
 {
-    RwUInt32 i;
-    RpTriStripEdge *edge;
-    RpTriStripPolygon *polygon;
     _rpTriStripTunnelStack *top;
-    RwUInt32 j;
+    RpTriStripPolygon *polygon;
+    RpTriStripEdge *edge;
     RwBool strip;
+    RwUInt32 i, j;
 
     top = stack;
     for (i = 0; i < tunnel->polygons[0]->numEdges; i++)
@@ -2634,7 +2633,7 @@ RpTriStripMesh *RpTriStripMeshTunnel(RpTriStripMesh *mesh, void *data)
         tunnel->polygons = (RpTriStripPolygon **)(tunnel->edges + tunnelData->lengthLimit);
         tunnel->length = 0;
         tunnel->maxLength = 1;
-        stack = (_rpTriStripTunnelStack *)RwMalloc(sizeof(_rpTriStripTunnelStack) * 3 * tunnelData->lengthLimit, 0);
+        stack = (_rpTriStripTunnelStack *)RwMalloc(3 * tunnelData->lengthLimit * sizeof(_rpTriStripTunnelStack), 0);
 
         minCoeff = pow(0.001f, tunnelData->quality);
         coeff = 0.0f;

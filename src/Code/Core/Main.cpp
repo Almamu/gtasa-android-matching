@@ -459,23 +459,32 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y, void *data)
     }
     else
     {
-        gColourBottom.alpha = 255;
-        gColourTop.alpha = 255;
-        gColourTop.red = CTimeCycle::GetSkyTopRed();
-        gColourTop.green = CTimeCycle::GetSkyTopGreen();
-        gColourTop.blue = CTimeCycle::GetSkyTopBlue();
-        gColourBottom.red = CTimeCycle::GetSkyBottomRed();
-        gColourBottom.green = CTimeCycle::GetSkyBottomGreen();
-        gColourBottom.blue = CTimeCycle::GetSkyBottomBlue();
-
         if (y == 1)
         {
+            gColourTop.red = CTimeCycle::GetSkyTopRed();
+            gColourTop.green = CTimeCycle::GetSkyTopGreen();
+            gColourTop.blue = CTimeCycle::GetSkyTopBlue();
+            gColourTop.alpha = 255;
+            gColourBottom.red = CTimeCycle::GetSkyBottomRed();
+            gColourBottom.green = CTimeCycle::GetSkyBottomGreen();
+            gColourBottom.blue = CTimeCycle::GetSkyBottomBlue();
+            gColourBottom.alpha = 255;
+
             CSprite2d::DrawRect(CRect(0.0f, -RsGlobal.screenHeight, RsGlobal.screenWidth,
                                       gHorZ + 4.0f < RsGlobal.screenWidth ? gHorZ + 4.0f : RsGlobal.screenWidth),
                                 gColourBottom, gColourBottom, gColourTop, gColourTop);
         }
         else
         {
+            gColourTop.red = CTimeCycle::GetSkyTopRed();
+            gColourTop.green = CTimeCycle::GetSkyTopGreen();
+            gColourTop.blue = CTimeCycle::GetSkyTopBlue();
+            gColourTop.alpha = 255;
+            gColourBottom.red = CTimeCycle::GetSkyBottomRed();
+            gColourBottom.green = CTimeCycle::GetSkyBottomGreen();
+            gColourBottom.blue = CTimeCycle::GetSkyBottomBlue();
+            gColourBottom.alpha = 255;
+
             CSprite2d::DrawRect(CRect(0.0f, 0.0f, RsGlobal.screenWidth,
                                       gHorZ + 4.0f < RsGlobal.screenWidth ? gHorZ + 4.0f : RsGlobal.screenWidth),
                                 gColourBottom, gColourBottom, gColourTop, gColourTop);
@@ -898,7 +907,7 @@ void Idle(void *param, bool firstFrame)
 
     SetLightsWithTimeOfDayColour(Scene.world);
 
-    if (param == NULL)
+    if ((int32)(u_native)param == 0)
         return;
 
     {
