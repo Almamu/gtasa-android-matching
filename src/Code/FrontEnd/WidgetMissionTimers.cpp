@@ -155,7 +155,7 @@ void CWidgetMissionTimers::Draw()
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetFontStyle(2);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
     CFont::SetRightJustifyWrap(0.0f);
     CFont::SetEdge(0);
     CFont::SetWrapx(RsGlobal.screenWidth);
@@ -201,13 +201,13 @@ void CWidgetMissionTimers::Draw()
         CFont::SetColor(CRGBA(RowTextColor[ndx].red, RowTextColor[ndx].green, RowTextColor[ndx].blue,
                               fAlpha * RowTextColor[ndx].alpha));
         CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
-        CFont::SetOrientation(1);
+        CFont::SetOrientation(FO_LEFT);
         CFont::PrintString(fPadding + m_RectScreen.left, fCellHeight * 0.5f + fTop - CFont::GetHeight(false) * 0.5f,
                            GxtLeftRowString[ndx]);
 
         if (GxtRightRowString[ndx][0])
         {
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
             CFont::SetColor(CRGBA(93, 142, 190, fAlpha * 255.0f));
             CFont::PrintString(m_RectScreen.right - fPadding,
                                fCellHeight * 0.5f + fTop - CFont::GetHeight(false) * 0.5f, GxtRightRowString[ndx]);

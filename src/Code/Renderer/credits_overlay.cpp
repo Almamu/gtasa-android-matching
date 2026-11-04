@@ -32,9 +32,9 @@ void CCredits::RenderCredits()
     float PixelsScrolled = (CTimer::GetTimeInMilliseconds() - CreditsStartTime) / 23.0f;
     CFont::SetBackground(false, false);
     CFont::SetCentreSize(RsGlobal.screenWidth * 0.92f);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetProportional(true);
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetEdge(0);
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
 

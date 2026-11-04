@@ -2183,11 +2183,11 @@ public:
         float fCenterSize = m_RectOnFoot.Width() * 0.95f;
 
         CFont::SetBackground(false, false);
-        CFont::SetOrientation(0);
+        CFont::SetOrientation(FO_CENTRE);
         CFont::SetCentreSize(fCenterSize);
         CFont::SetProportional(true);
         CFont::SetEdge(1);
-        CFont::SetFontStyle(2);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetWrapx(SCREEN_WIDTH);
         CFont::SetColor(CRGBA(255, 255, 255, opacity * 255.0f));
         CFont::SetDropColor(CRGBA(0, 0, 0, opacity * 255.0f));
@@ -4295,7 +4295,7 @@ void MobileMenu::PrepareToRender()
     CFont::InitPerFrame();
     CFont::SetBackground(false, false);
     CFont::SetWrapx(RsGlobal.screenWidth);
-    CFont::SetOrientation(1);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetCentreSize(RsGlobal.screenWidth);
     CFont::SetProportional(true);
     DefinedState2d();

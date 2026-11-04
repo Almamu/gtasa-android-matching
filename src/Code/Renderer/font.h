@@ -65,6 +65,27 @@ struct CFontRenderState
     Int8 EdgeAmount;
 };
 
+// The DWARF's anonymous enums (font.h:141 and font.h:155): CFont::SetFontStyle's styles (FO_FONT_STYLE_JAPAN is the
+// same style as SPACEAGE) and CFont::SetOrientation's alignments
+enum
+{
+    FO_FONT_STYLE_BANK,
+    FO_FONT_STYLE_STANDARD,
+    FO_FONT_STYLE_SPACEAGE,
+    FO_FONT_STYLE_HEADING,
+    FO_FONT_STYLE_JAPAN_BANK,
+    FO_FONT_STYLE_HEADING_JAPAN,
+    FO_FONT_STYLE_STANDARD_JAPAN,
+    FO_FONT_STYLE_JAPAN = 2,
+};
+
+enum
+{
+    FO_CENTRE,
+    FO_LEFT,
+    FO_RIGHT,
+};
+
 class CFont
 {
 protected:

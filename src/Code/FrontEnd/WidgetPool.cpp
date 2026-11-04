@@ -36,8 +36,8 @@ void CWidgetPool::Draw()
 
     CFont::SetBackground(false, false);
     CFont::SetProportional(true);
-    CFont::SetFontStyle(2);
-    CFont::SetOrientation(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
+    CFont::SetOrientation(FO_LEFT);
     CFont::SetRightJustifyWrap(0.0f);
     CFont::SetEdge(0);
     CFont::SetDropColor(CRGBA(0, 0, 0, fAlpha * 255.0f));
@@ -87,13 +87,13 @@ void CWidgetPool::Draw()
 
         if (strlen(m_DataCell[ndx].m_szText) && strcasecmp(m_DataCell[ndx].m_szText, "DUMMY"))
         {
-            CFont::SetOrientation(1);
+            CFont::SetOrientation(FO_LEFT);
             CFont::SetColor(CRGBA(255, 255, 255, fAlpha * 255.0f));
             CFont::PrintString(RectCell.left + RectCell.Width() * 0.03f,
                                RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
                                TheText.Get(m_DataCell[ndx].m_szLabel));
 
-            CFont::SetOrientation(2);
+            CFont::SetOrientation(FO_RIGHT);
             CFont::SetColor(CRGBA(93, 142, 190, fAlpha * 255.0f));
             CFont::PrintString(RectCell.right - RectCell.Width() * 0.03f,
                                RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
@@ -102,7 +102,7 @@ void CWidgetPool::Draw()
         }
         else
         {
-            CFont::SetOrientation(0);
+            CFont::SetOrientation(FO_CENTRE);
             CFont::SetColor(CRGBA(93, 142, 190, fAlpha * 255.0f));
             CFont::PrintString(RectCell.GetCenter().x, RectCell.GetCenter().y - CFont::GetHeight(false) * 0.5f,
                                TheText.Get(m_DataCell[ndx].m_szLabel));

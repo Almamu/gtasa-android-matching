@@ -368,11 +368,11 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected)
             MenuNumber[id]->MainHeader, colour_fade, CRGBA(0, 0, 0, 190), false, true);
     }
 
-    CFont::SetFontStyle(1);
+    CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
     CFont::SetScale(RsGlobal.screenHeight / 448.0f);
     CFont::SetDropShadowPosition(2);
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
 
     for (uint8 Column = 0; Column < MenuNumber[id]->TotalColumnsInThisMenu; Column++)
     {

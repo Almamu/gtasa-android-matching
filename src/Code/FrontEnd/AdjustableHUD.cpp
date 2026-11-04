@@ -405,11 +405,11 @@ void CAdjustableHUD::Draw()
     CWidget::DrawTitleSafeArea();
 
     CFont::SetBackground(false, false);
-    CFont::SetOrientation(0);
+    CFont::SetOrientation(FO_CENTRE);
     CFont::SetCentreSize(m_RectOnFoot.Width() * 0.875f);
     CFont::SetProportional(true);
     CFont::SetEdge(1);
-    CFont::SetFontStyle(2);
+    CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
 
     float fTextScale = m_RectOnFoot.Height() * 0.03f;
     CFont::SetScale(fTextScale);
@@ -459,7 +459,7 @@ void CAdjustableHUD::Draw()
         CRect(RsGlobal.screenWidth - RsGlobal.screenWidth * 0.1f,
               RsGlobal.screenHeight - RsGlobal.screenHeight * 0.067f, RsGlobal.screenWidth, RsGlobal.screenHeight);
 
-    CFont::SetFontStyle(0);
+    CFont::SetFontStyle(FO_FONT_STYLE_BANK);
     fTextScale = m_RectSave.Height() * 0.0375f;
     CFont::SetScale(fTextScale);
     if (GxtChar *pString = TheText.Get("HUD_SAV"))
@@ -526,7 +526,7 @@ void CAdjustableHUD::Draw()
         CSprite2d::DrawRect(m_RectOverlapDialog, CRGBA(0, 0, 0, 64), CRGBA(0, 0, 0, 64), CRGBA(0, 0, 0, 192),
                             CRGBA(0, 0, 0, 192));
 
-        CFont::SetFontStyle(2);
+        CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetCentreSize(m_RectOverlapDialog.Width() * 0.875f);
         CFont::SetColor(CRGBA(240, 240, 240, 255));
         CFont::SetDropColor(CRGBA(0, 0, 0, 255));

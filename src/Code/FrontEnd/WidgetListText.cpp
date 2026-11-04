@@ -35,10 +35,10 @@ void CWidgetListText::Draw()
             float fAlpha = GetAlphaAtIndex(ndx);
 
             CFont::SetWrapx(RsGlobal.screenWidth);
-            CFont::SetFontStyle(1);
+            CFont::SetFontStyle(FO_FONT_STYLE_STANDARD);
             CFont::SetBackground(false, false);
             CFont::SetScale(m_fTextScale);
-            CFont::SetOrientation(1);
+            CFont::SetOrientation(FO_LEFT);
             CFont::SetCentreSize(RsGlobal.screenWidth / 640.0f * 640.0f);
             CFont::SetProportional(true);
             CFont::SetColor(CRGBA(255, 255, 255, fAlpha * m_Color.alpha));
