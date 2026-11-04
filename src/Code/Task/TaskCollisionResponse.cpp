@@ -1483,24 +1483,29 @@ CTask *CTaskComplexWalkRoundObject::CreateFirstSubTask(CPed *pPed)
     if (!m_pObject)
         return NULL;
     m_pPointRoute->Clear();
-    float fDist = ComputeRoute(pPed);
+    float distToClosestSide = ComputeRoute(pPed);
     if (!m_pPointRoute->GetSize())
         return NULL;
 
-    m_timer.Set(CTimer::GetTimeInMilliseconds(),
-                m_iMoveState == PEDMOVE_WALK ? ms_iWalkRoundTimeWalking : ms_iWalkRoundTimeRunning);
+    int iDuration;
+    if (m_iMoveState == PEDMOVE_WALK)
+        iDuration = ms_iWalkRoundTimeWalking;
+    else
+        iDuration = ms_iWalkRoundTimeRunning;
+    m_timer.Set(CTimer::GetTimeInMilliseconds(), iDuration);
     m_ObjectPos = m_pObject->GetPosition();
     m_ObjectForwardsVec = m_pObject->GetMatrix().GetForward();
     m_ObjectRightVec = m_pObject->GetMatrix().GetRight();
 
-    CVector vDir = m_pPointRoute->Get(0) - pPed->GetPosition();
-    float fDistToFirst = vDir.NormaliseAndMag();
-    float fMinDist = 6.0f;
+    CVector vecToFirst = m_pPointRoute->Get(0) - pPed->GetPosition();
+    float l = vecToFirst.NormaliseAndMag();
+    float dot = DotProduct(vecToFirst, pPed->GetMatrix().GetForward());
+    float mindist = 6.0f;
     if (m_iMoveState == PEDMOVE_RUN)
-        fMinDist = 4.0f;
+        mindist = 4.0f;
     if (m_iMoveState == PEDMOVE_WALK)
-        fMinDist = 2.0f;
-    if (fDistToFirst > fMinDist && fDist > fMinDist && DotProduct(vDir, pPed->m_pMat->GetForward()) > 0.0f)
+        mindist = 2.0f;
+    if (l > mindist && distToClosestSide > mindist && dot > 0.0f)
         return CreateRouteTask(pPed);
 
     CVector vToFirst = m_pPointRoute->Get(0) - pPed->GetPosition();
