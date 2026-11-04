@@ -24,6 +24,17 @@ struct tagTopSortData
 // RenderWare's (a macro, not in the DWARF)
 #define RXNODEMAXCLUSTERSOFINTEREST 32
 
+// The stalactite/stalagmite allocator's unit: allocations round up to a pointer's size, and _rxChaseDependencies sizes
+// the nodes' RwUInt32 slot arrays (slotsContinue, inputToClusterSlot) at a pointer's size per entry: arm64's
+// `(size + 7) & ~7` and `n << 3` where armv7 has 3 and `n << 2`. The original's spelling is unknown (a macro, not in
+// the DWARF); the line tables' columns (the same on both builds) leave 8 characters for the mask in
+// `(size + MASK) & ~MASK`. The name here is ours.
+#define rxSTALACUNIT sizeof(void *)
+#define rxSTALACMASK (rxSTALACUNIT - 1)
+// _NodeClone's block parts are rounded the same way (each part one row of the line table: a function-like macro; the
+// name is ours)
+#define rxP2ALIGN(_size) (((_size) + rxSTALACMASK) & ~rxSTALACMASK)
+
 // functions (defined in p2define.cpp)
 void *StalacTiteAlloc(RwUInt32 size);
 void *StalacMiteAlloc(RwUInt32 size);
