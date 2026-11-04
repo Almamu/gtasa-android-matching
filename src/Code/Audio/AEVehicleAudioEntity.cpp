@@ -6226,7 +6226,11 @@ void CAEVehicleAudioEntity::ProcessBoatEngine(cVehicleParams &VehicleParams)
 
 void CAEVehicleAudioEntity::UpdateBoatSound(Int16 SoundType, Int16 SlotID, Int16 SoundID, float Frequency, float Volume)
 {
-    if (SoundType != AE_SOUND_PLAYER_REVERSE && m_VehicleAudioSetting.VehicleAudioType != 6)
+    // The cast: this test mustn't share the switch's sign extension of SoundType (arm64 compares the switch's first
+    // case on the zero-extended 16 bits and only sign-extends for the later cases, so the switch's own `sext` sat in
+    // its block). Any unsigned 16-bit spelling gives that; the original's is unconfirmed (its `&&` is at column 71,
+    // a first operand about 64 characters long).
+    if ((UInt16)SoundType != AE_SOUND_PLAYER_REVERSE && m_VehicleAudioSetting.VehicleAudioType != 6)
     {
         if (m_DummySlot == -1)
             return;

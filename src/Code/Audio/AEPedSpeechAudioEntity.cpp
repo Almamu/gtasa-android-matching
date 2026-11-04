@@ -1875,11 +1875,15 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
                                                CEntity *pEntityAttachedTo, UInt32 StartTimeDelay, float Probability,
                                                Bool8 OverideSilence, Bool8 bForceAudible, Bool8 bFrontEnd)
 {
-    Int16 PedTypeSpecificSpeechContext;
     Int16 FreeSlot;
+    Int16 PedTypeSpecificSpeechContext;
     Int16 SoundVariation;
 
-    if (!pEntityAttachedTo || !b_Initialised)
+    // `|`, not `||`: both tests are in the entry block, so the -1 for their early returns is set once before them
+    // (arm64's `mov w24, #0xffff` ahead of the first `cbz`, and its two tests branch straight to the return); with
+    // `||` the second test gets its own block and its own copy of the -1. The original's spelling is unconfirmed
+    // (its line table puts both tests at the `if`'s column).
+    if (!pEntityAttachedTo | !b_Initialised)
         return -1;
 
     if (s_bAllSpeechDisabled)
@@ -1919,7 +1923,8 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(tAudioEvent AudioEvent, Int16 Glo
     if (CStreaming::GetNumberModelsRequested() >= 16 && CAEVehicleAudioEntity::s_pPlayerAttachedForRadio)
         return -1;
 
-    if ((pEntityAttachedTo->GetPosition() - TheCamera.GetPosition()).MagnitudeSqr() > 3600.0f)
+    CVector RelativePosition = pEntityAttachedTo->GetPosition() - TheCamera.GetPosition();
+    if (RelativePosition.MagnitudeSqr() > 3600.0f)
         return -1;
 
     FreeSlot = CanWePlayGlobalSpeechContext(GlobalSpeechContext);
