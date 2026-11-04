@@ -830,12 +830,12 @@ void CTaskComplexFollowPointRoute::SetRoute(const CPointRoute &route, const floa
         m_bNewRoute = true;
         if (m_bUseBlending)
         {
-            m_bSlowingDown = false;
-            m_bSpeedingUp = true;
             m_SpeedDecreaseDistance = 0.0f;
             m_SpeedIncreaseDistance = 0.0f;
             m_SpeedDecreaseAmt = 0.0f;
             m_SpeedIncreaseAmt = 0.0f;
+            m_bSlowingDown = false;
+            m_bSpeedingUp = true;
         }
     }
 }
@@ -1112,8 +1112,8 @@ float CTaskComplexFollowPointRoute::CalcBlendRatio(CPed *ped, bool slowing)
     else if (s > 1.0f)
         s = 1.0f;
     m = (CMaths::Cos(s * PI) * 0.5f + 0.5f) * (slowing ? m_SpeedDecreaseAmt : m_SpeedIncreaseAmt);
-    a = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState) - m;
-    return CMaths::Max(CTaskSimpleGoToPointFine::BaseRatio(PEDMOVE_WALK), a);
+    a = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState);
+    return CMaths::Max(CTaskSimpleGoToPointFine::BaseRatio(PEDMOVE_WALK), a - m);
 }
 
 CVector CTaskComplexFollowPointRoute::GetLastWaypoint(CPed *ped)
@@ -1308,12 +1308,12 @@ void CTaskComplexFollowNodeRoute::SetTarget(const CPed *pPed, const CVector &vTa
         m_fFollowNodeThresholdHeightChange = fFollowNodeThresholdHeightChange;
         if (m_bUseBlending)
         {
-            m_bSlowingDown = false;
-            m_bSpeedingUp = true;
             m_SpeedDecreaseDistance = 0.0f;
             m_SpeedIncreaseDistance = 0.0f;
             m_SpeedDecreaseAmt = 0.0f;
             m_SpeedIncreaseAmt = 0.0f;
+            m_bSlowingDown = false;
+            m_bSpeedingUp = true;
         }
         ComputePathNodes(pPed);
         ComputeRoute();
@@ -1581,26 +1581,26 @@ float CTaskComplexFollowNodeRoute::CalcBlendRatio(CPed *ped, bool slowing)
     else if (s > 1.0f)
         s = 1.0f;
     m = (CMaths::Cos(s * PI) * 0.5f + 0.5f) * (slowing ? m_SpeedDecreaseAmt : m_SpeedIncreaseAmt);
-    a = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState) - m;
-    return CMaths::Max(CTaskSimpleGoToPointFine::BaseRatio(PEDMOVE_WALK) + 0.75f, a);
+    a = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState);
+    return CMaths::Max(CTaskSimpleGoToPointFine::BaseRatio(PEDMOVE_WALK) + 0.75f, a - m);
 }
 
 CVector CTaskComplexFollowNodeRoute::GetLastWaypoint(CPed *ped)
 {
     if (m_pPointRoute->GetSize() == 1)
         return m_pPointRoute->Get(0);
-    if (m_iProgress != 0)
-        return m_pPointRoute->Get(m_iProgress - 1);
-    return ped->GetPosition();
+    if (m_iProgress == 0)
+        return ped->GetPosition();
+    return m_pPointRoute->Get(m_iProgress - 1);
 }
 
 CVector CTaskComplexFollowNodeRoute::GetNextWaypoint(CPed *ped)
 {
     if (m_pPointRoute->GetSize() == 1)
         return m_pPointRoute->Get(0);
-    if (m_iProgress + 1 < m_pPointRoute->GetSize())
-        return m_pPointRoute->Get(m_iProgress + 1);
-    return m_pPointRoute->Get(m_iProgress - 1);
+    if (m_iProgress + 1 >= m_pPointRoute->GetSize())
+        return m_pPointRoute->Get(m_iProgress - 1);
+    return m_pPointRoute->Get(m_iProgress + 1);
 }
 
 bool CTaskComplexFollowNodeRoute::CanGoStraightThere(const CPed &ped, const CVector &vStart, const CVector &vTarget,
@@ -4023,8 +4023,8 @@ CTask *CTaskComplexFollowNodeRouteShooting::ControlSubTask(CPed *pPed)
                      ->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
         {
             m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootTime);
-            pPed->GetPedIntelligence()->GetTaskManager()->SetTaskSecondary(
-                new CTaskSimpleUseGun(m_pTargetPed, CVector(0.0f, 0.0f, 0.0f), 3, 3, false), TASK_SECONDARY_ATTACK);
+            pPed->GetPedIntelligence()->AddTaskSecondaryAttack(
+                new CTaskSimpleUseGun(m_pTargetPed, CVector(0.0f, 0.0f, 0.0f), 3, 3, false));
         }
     }
     return CTaskComplexFollowNodeRoute::ControlSubTask(pPed);

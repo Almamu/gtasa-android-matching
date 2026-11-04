@@ -2,9 +2,11 @@
 """Compare a big `switch` (a script command handler, say) of ours with the original's, case by case.
 
     python tools/casediff.py lib/armeabi-v7a/libGTASA.so our.o MANGLED [--cases 1602-1650,1660] [-v CASE] [-a]
+    python tools/casediff.py lib/arm64-v8a/libGTASA.so our.o MANGLED [...]
 
 A handler of a few KB that differs somewhere tells little through tools/idiff.py, whose alignment drifts across the
-cases. This splits both copies' jump tables (`tbb`/`tbh`, decoded as tools/switchcases.py does) and, for every case
+cases. This splits both copies' jump tables (`tbb`/`tbh`, or A64's `br` through a table in `.rodata`, decoded as
+tools/switchcases.py does) and, for every case
 value, takes the blocks reachable from its target that fewer than `--shared` targets reach (a case's own code, with
 what it jumps to below the table), aligns ours with the original's (tools/idiff.py's key: registers kept, branch
 offsets ignored) and prints one line per case that differs: the similarity ratio and both instruction counts. The
@@ -24,9 +26,9 @@ import idiff  # noqa: E402
 import switchcases  # noqa: E402
 
 
-def per_case(items, read, nth, shared):
+def per_case(side, name, items, nth, shared):
     """{case value (or 'default', 'shared'): [items]} for the nth switch, and (base, count), or None."""
-    sw = switchcases.switches(items, read)
+    sw = switchcases.find(side, name, items)
     if len(sw) <= nth:
         return None, None
     _, base, count, targets, default = sw[nth]
@@ -73,8 +75,8 @@ def main():
         _, _, ours = obj.function(args.name)
     except KeyError as e:
         sys.exit(e.args[0])
-    oc, otab = per_case(theirs, orig.m.read, args.nth, args.shared)
-    rc, rtab = per_case(ours, obj.reader(args.name), args.nth, args.shared)
+    oc, otab = per_case(orig, args.name, theirs, args.nth, args.shared)
+    rc, rtab = per_case(obj, args.name, ours, args.nth, args.shared)
     if oc is None or rc is None:
         sys.exit(f"{args.name}: no switch #{args.nth} in the " + ("original" if oc is None else "object"))
     show = set(args.v)

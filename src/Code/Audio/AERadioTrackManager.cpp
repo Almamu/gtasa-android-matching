@@ -1816,8 +1816,7 @@ Int8 CAERadioTrackManager::ChooseMusicTrackIndex(Int8 Station)
     {
         MusicTrackIndex = CAEAudioUtility::GetRandomNumberInRange(0, gRadioNumMusicTracksPerStation[Station] - 1);
         bDuplicateTrack = FALSE;
-        if (DuplicateCheckCount++ < gRadioNumMusicTracksPerStation[Station] &&
-            gRadioNumMusicTracksPerStation[Station] >= 3)
+        if (DuplicateCheckCount++ < gRadioNumMusicTracksPerStation[Station])
         {
             for (i = 0; i < MIN(20, gRadioNumMusicTracksPerStation[Station] - 2); i++)
             {
@@ -1838,104 +1837,197 @@ Int8 CAERadioTrackManager::ChooseMusicTrackIndex(Int8 Station)
 Int8 CAERadioTrackManager::ChooseTalkRadioShow()
 {
     Bool8 bDuplicateTrack;
-    Int8 AvailableShows[NUM_TALK_SHOWS], i, nShows = 0, Index;
+    Int8 ShowHotList[NUM_TALK_SHOWS], i, ShowIndex = 0, SelectedShow;
 
     for (i = 0; i < NUM_TALK_SHOWS; i++)
-        AvailableShows[i] = -1;
+        ShowHotList[i] = -1;
 
     if (CStats::GetStatValue(310) && !CStats::GetStatValue(311))
-        AvailableShows[nShows++] = TALK_SHOW_MAURICE_SHOW1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_SHOW1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(312))
-        AvailableShows[nShows++] = TALK_SHOW_MAURICE_SHOW2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_SHOW2;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(313))
-        AvailableShows[nShows++] = TALK_SHOW_MAURICE_PROMO1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_PROMO1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(313) && !CStats::GetStatValue(312))
-        AvailableShows[nShows++] = TALK_SHOW_MAURICE_PROMO2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_MAURICE_PROMO2;
+        ShowIndex++;
+    }
 
     if (CStats::GetStatValue(315) && !CStats::GetStatValue(316))
-        AvailableShows[nShows++] = TALK_SHOW_ENTERTAIN_LAZ_PROMO;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_LAZ_PROMO;
+        ShowIndex++;
+    }
 
     if (CStats::GetStatValue(302) && !CStats::GetStatValue(314))
-        AvailableShows[nShows++] = TALK_SHOW_ENTERTAIN_1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(316) && !CStats::GetStatValue(317))
-        AvailableShows[nShows++] = TALK_SHOW_ENTERTAIN_2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_2;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(317))
-        AvailableShows[nShows++] = TALK_SHOW_ENTERTAIN_3;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_ENTERTAIN_3;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(318))
-        AvailableShows[nShows++] = TALK_SHOW_I_SAY_U_SAY1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_I_SAY_U_SAY1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(318))
-        AvailableShows[nShows++] = TALK_SHOW_I_SAY_U_SAY2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_I_SAY_U_SAY2;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(319))
-        AvailableShows[nShows++] = TALK_SHOW_LONELY_HEARTS1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_LONELY_HEARTS1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(319) && !CStats::GetStatValue(304) && !CStats::GetStatValue(320))
-        AvailableShows[nShows++] = TALK_SHOW_LONELY_HEARTS2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_LONELY_HEARTS2;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(320))
-        AvailableShows[nShows++] = TALK_SHOW_LONELY_HEARTS3;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_LONELY_HEARTS3;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(321))
-        AvailableShows[nShows++] = TALK_SHOW_TIGHT_END1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_TIGHT_END1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(321))
-        AvailableShows[nShows++] = TALK_SHOW_TIGHT_END2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_TIGHT_END2;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(322))
-        AvailableShows[nShows++] = TALK_SHOW_TRAVELLER1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_TRAVELLER1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(322))
-        AvailableShows[nShows++] = TALK_SHOW_TRAVELLER2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_TRAVELLER2;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(323))
-        AvailableShows[nShows++] = TALK_SHOW_AREA53_1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_AREA53_1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(324) && !CStats::GetStatValue(325))
-        AvailableShows[nShows++] = TALK_SHOW_AREA53_2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_AREA53_2;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(326))
-        AvailableShows[nShows++] = TALK_SHOW_AREA53_3;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_AREA53_3;
+        ShowIndex++;
+    }
 
     if (!CStats::GetStatValue(302))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_1;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_1;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(302) && !CStats::GetStatValue(303))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_2;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_2;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(303) && !CStats::GetStatValue(323))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_3;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_3;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(323) && !CStats::GetStatValue(304))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_4;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_4;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(304) && !CStats::GetStatValue(305))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_5;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_5;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(305) && !CStats::GetStatValue(306))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_6;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_6;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(306) && !CStats::GetStatValue(307))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_7;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_7;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(307) && !CStats::GetStatValue(308))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_8;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_8;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(308) && !CStats::GetStatValue(309))
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_9;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_9;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(309) && CStats::GetStatValue(181) != 4.0f)
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_10;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_10;
+        ShowIndex++;
+    }
     else if (CStats::GetStatValue(181) == 4.0f)
-        AvailableShows[nShows++] = TALK_SHOW_NEWS_11;
+    {
+        ShowHotList[ShowIndex] = TALK_SHOW_NEWS_11;
+        ShowIndex++;
+    }
 
-    int nTries = 0;
+    int DuplicateCheckCount = 0;
     do
     {
-        Index = AvailableShows[CAEAudioUtility::GetRandomNumberInRange(0, nShows - 1)];
+        SelectedShow = ShowHotList[CAEAudioUtility::GetRandomNumberInRange(0, ShowIndex - 1)];
         bDuplicateTrack = FALSE;
-        if (nTries++ < gRadioNumMusicTracksPerStation[nShows] && nShows >= 2)
+        if (DuplicateCheckCount++ < gRadioNumMusicTracksPerStation[ShowIndex] && ShowIndex >= 2)
         {
-            for (i = 0; i < nShows - 1; i++)
+            for (i = 0; i < ShowIndex - 1; i++)
             {
-                if (Index == m_nMusicTrackIndexHistory[RS_TALK][i])
+                if (SelectedShow == m_nMusicTrackIndexHistory[RS_TALK][i])
                 {
                     bDuplicateTrack = TRUE;
                     break;
                 }
             }
         }
-        if (IsRemovedTrack(Index))
+        if (IsRemovedTrack(SelectedShow))
             bDuplicateTrack = TRUE;
     } while (bDuplicateTrack);
 
-    return Index;
+    return SelectedShow;
 }
 
 Int32 CAERadioTrackManager::ChooseIdentIndex(Int8 Station)

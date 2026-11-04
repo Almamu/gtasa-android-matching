@@ -834,9 +834,11 @@ CVector2D MenuScreen::DrawTextDirect(GxtChar *text, TextAlign alignment, int sty
     if (color.alpha)
         CFont::PrintString(convertedPos.x, convertedPos.y, text);
 
-    CVector2D convBackLeft = ScreenToMenu(convertedPos);
-    CVector2D convBackRight = ScreenToMenu(CVector2D(convertedPos.x + width, convertedPos.y));
-    return CVector2D(convBackLeft.x, convBackRight.x);
+    // Both ScreenToMenu calls are inlined at the return's line, after the two locals' (the arm64 DWARF)
+    CVector2D convBackLeft(convertedPos);
+    CVector2D convBackRight(convertedPos.x + width, convertedPos.y);
+
+    return CVector2D(ScreenToMenu(convBackLeft).x, ScreenToMenu(convBackRight).x);
 }
 
 CVector2D MenuScreen::DrawText(const char *tag, TextAlign alignment, int style, CRGBA color, bool shadow,
@@ -1628,7 +1630,11 @@ public:
         AddItem(new SettingSelection(MS_Traffic));
         AddItem(new SettingSelection(MS_Targeting));
         AddItem(new SettingSelection(MS_CamHeight));
+        // Not in the arm64 build: its line table has no line 2219 (this AddItem) between 2214 and 2229, as it has no
+        // Immersion TouchSense (OSWrapperInt.cpp)
+#if !defined(__aarch64__)
         AddItem(new SettingSelection(MS_VibrationFeedback));
+#endif
         AddItem(new SettingSelection(MS_FrameLimiter));
         if (hasTouchScreen)
             AddItem(new ActionSelection("MOB_SCI", OnSocialClub, 0));
@@ -1787,8 +1793,8 @@ public:
         WhitelistAdd(HID_MAPPING_PHONE, HID_MAPPING_GANG_RECRUIT);
         WhitelistAdd(HID_MAPPING_MISSION_START_AND_CANCEL, HID_MAPPING_GANG_IGNORE);
 
-        for (unsigned int i = 0; i < m_MappingStructs.n(); i++)
-            AddItem(new KeyboardMappingSelection(m_MappingStructs[i].m_szTag, OnSelectKey, 0));
+        for (int ndx = 0; ndx < m_MappingStructs.n(); ndx++)
+            AddItem(new KeyboardMappingSelection(m_MappingStructs[ndx].m_szTag, OnSelectKey, 0));
     }
 
     void WhitelistAdd(HIDMapping Mapping0, HIDMapping Mapping1)
@@ -1854,8 +1860,8 @@ public:
         WhitelistAdd(HID_MAPPING_AUTO_HYDRAULICS, HID_MAPPING_CRANE_UP);
         WhitelistAdd(HID_MAPPING_FLIGHT_PRIMARY_ATTACK, HID_MAPPING_DROP_CRANE);
 
-        for (unsigned int i = 0; i < m_MappingStructs.n(); i++)
-            AddItem(new KeyboardMappingSelection(m_MappingStructs[i].m_szTag, OnSelectKey, 0));
+        for (int ndx = 0; ndx < m_MappingStructs.n(); ndx++)
+            AddItem(new KeyboardMappingSelection(m_MappingStructs[ndx].m_szTag, OnSelectKey, 0));
     }
 
     GxtChar *GetMappingFromTag(const char *pszTag)
@@ -1950,15 +1956,13 @@ public:
     virtual CRect GetScissorRect()
     {
         float fTop = GetStartY() / 480.0f * OS_ScreenGetHeight();
-        float fHeight = (GetEndY() - GetStartY()) / 480.0f * OS_ScreenGetHeight();
-        return CRect(0.0f, fTop, OS_ScreenGetWidth(), fTop + fHeight);
+        float fBottom = fTop + (GetEndY() - GetStartY()) / 480.0f * OS_ScreenGetHeight();
+        return CRect(0.0f, fTop, OS_ScreenGetWidth(), fBottom);
     }
 
     virtual bool IsScrolling()
     {
-        if (m_fAnchorY == 0.0f)
-            return false;
-        return fabsf(gMobileMenu.pointerCoords[lastDevice].y - m_fAnchorY) > GetYSize(0) * 0.5f;
+        return m_fAnchorY != 0.0f && fabsf(gMobileMenu.pointerCoords[lastDevice].y - m_fAnchorY) > GetYSize(0) * 0.5f;
     }
 
     virtual void OnBack()
@@ -2026,7 +2030,7 @@ public:
     {
         static float LastSelectedItem = -1.0f;
 
-        if (LastSelectedItem != selectedItem)
+        if (selectedItem != LastSelectedItem)
         {
             strcpy(m_szHelpBottom, m_szHelpTop);
             m_fHelpOpacityBottom = m_fHelpOpacityTop;
@@ -2518,7 +2522,7 @@ public:
 
 bool IsCloudSlot(int slotNum)
 {
-    return (slotNum == 6 || slotNum == 7) && UseCloudSaves;
+    return UseCloudSaves && (slotNum == 6 || slotNum == 7);
 }
 
 class SaveSelectScreen : public CharSelectScreen
@@ -2976,9 +2980,10 @@ public:
                                CVector2D(currentCategory == 0 ? 210.0f : 240.0f, 17.0f), false, NULL);
                 if (CStats::m_ThisStatIsABarChart)
                 {
-                    float percent = CStats::GetStatValue(CStats::m_ThisStatIsABarChart) / 1000.0f;
-                    DrawSlider(CVector2D(460.0f, OnScreenY + 8.5f), CVector2D(610.0f, OnScreenY + 25.5f),
-                               Clamp(percent, 0.0f, 1.0f), false, ColourMult, false);
+                    // Clamp is inlined at percent's line (3957), not at DrawSlider's (the arm64 DWARF)
+                    float percent = Clamp(CStats::GetStatValue(CStats::m_ThisStatIsABarChart) / 1000.0f, 0.0f, 1.0f);
+                    DrawSlider(CVector2D(460.0f, OnScreenY + 8.5f), CVector2D(610.0f, OnScreenY + 25.5f), percent,
+                               false, ColourMult, false);
                 }
                 else
                 {
@@ -3735,7 +3740,7 @@ public:
             lastSaveForResume = 8;
             if (autoFileTime == 0 && cpFileTime == 0)
                 lastSaveForResume = 9;
-            if (autoFileTime < cpFileTime)
+            if (cpFileTime > autoFileTime)
                 lastSaveForResume = 9;
         }
         return CGenericGameStorage::CheckSlotDataValid(lastSaveForResume, true);
@@ -3796,7 +3801,7 @@ void MobileMenu::Initialize()
     bgUVSize = CalcBGUVSize();
     do
     {
-        bgCurCoords = bgStartCoords = GetRandomBGCoords();
+        bgStartCoords = bgCurCoords = GetRandomBGCoords();
         bgTargetCoords = GetRandomBGCoords();
     } while ((bgStartCoords - bgTargetCoords).Magnitude() < 0.35f);
     CVector2D dir = bgTargetCoords - bgCurCoords;
@@ -3960,8 +3965,10 @@ void MobileMenu::Update()
     static double lastTime;
     double curTime = OS_TimeAccurate();
     double elapsed = curTime - lastTime;
+    if (elapsed > 0.1f || elapsed < 0.0)
+        elapsed = 0.0;
     lastTime = curTime;
-    float deltaTime = (elapsed > 0.1f || elapsed < 0.0) ? 0.0f : elapsed;
+    float deltaTime = elapsed;
 
     bgUVSize = CalcBGUVSize();
     ClampBGCoords(bgCurCoords);
@@ -3973,7 +3980,7 @@ void MobileMenu::Update()
     {
         do
         {
-            bgCurCoords = bgStartCoords = GetRandomBGCoords();
+            bgStartCoords = bgCurCoords = GetRandomBGCoords();
             bgTargetCoords = GetRandomBGCoords();
         } while ((bgStartCoords - bgTargetCoords).Magnitude() < 0.35f);
     }
@@ -3994,6 +4001,7 @@ void MobileMenu::Update()
             {
                 pointerCoords[i] = coords;
                 mouseMoved = true;
+                pointerState[i] = LIB_PointerGetButton(i, 0);
             }
             else
             {
@@ -4002,8 +4010,10 @@ void MobileMenu::Update()
             }
         }
         else
+        {
             pointerCoords[i] = coords;
-        pointerState[i] = LIB_PointerGetButton(i, 0);
+            pointerState[i] = LIB_PointerGetButton(i, 0);
+        }
         if (pointerState[i] == OSPS_ButtonPressed)
             pointerPress[i] = OS_TimeMS();
     }

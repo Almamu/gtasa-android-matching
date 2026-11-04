@@ -926,8 +926,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
     int32 size;
     bool fail, rt;
 
-    memInfo.start = (RwUInt8 *)pBuffer;
     size = pHasLoaded->GetCdSize() * 2048;
+    memInfo.start = (RwUInt8 *)pBuffer;
     memInfo.length = size;
 
     RwStream *pStream = _rwStreamInitialize(&gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
@@ -1221,13 +1221,17 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
     int32 index;
     uint32 posn;
 
-    for (pRequest = ms_pStartRequestedList->GetNext(); pRequest != ms_pEndRequestedList; pRequest = pNextRequest)
+    pRequest = ms_pStartRequestedList->GetNext();
+    while (pRequest != ms_pEndRequestedList)
     {
-        index = pRequest - ms_aInfoForModel;
+        index = (int32)(pRequest - ms_aInfoForModel);
         pNextRequest = pRequest->GetNext();
 
         if (bUsePriority && ms_numPriorityRequests != 0 && !pRequest->IsFlagSet(STREAMING_PRIORITY_REQUEST))
+        {
+            pRequest = pNextRequest;
             continue;
+        }
 
         if (index < RESOURCE_ID_TXD)
         {
@@ -1240,6 +1244,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
                 if (status != STREAMING_LOADED && status != STREAMING_READING)
                 {
                     RequestModel(animIndex + RESOURCE_ID_IFP, STREAMING_KEEP_IN_MEMORY);
+                    pRequest = pNextRequest;
                     continue;
                 }
             }
@@ -1253,6 +1258,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
                 if (status != STREAMING_LOADED && status != STREAMING_READING)
                 {
                     RequestModel(parentTxd + RESOURCE_ID_TXD, STREAMING_KEEP_IN_MEMORY);
+                    pRequest = pNextRequest;
                     continue;
                 }
             }
@@ -1261,7 +1267,10 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
         {
             // model 7: its anims wait for it (unnamed)
             if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[7].GetStatus() != STREAMING_LOADED)
+            {
+                pRequest = pNextRequest;
                 continue;
+            }
         }
 
         posn = ms_aInfoForModel[index].GetCdPosn();
@@ -1275,6 +1284,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
             nextPosnOnCd = posn;
             nextOnCdIndex = index;
         }
+        pRequest = pNextRequest;
     }
 
     if (nextOnCdIndex == -1)
@@ -2424,9 +2434,10 @@ bool CStreaming::AreAnimsUsedByRequestedModels(int32 index)
 
     while (pRequest != ms_pEndRequestedList)
     {
-        if (pRequest - ms_aInfoForModel < RESOURCE_ID_TXD)
+        i = pRequest - ms_aInfoForModel;
+        if (i < RESOURCE_ID_TXD)
         {
-            pModelInfo = CModelInfo::GetModelInfo(pRequest - ms_aInfoForModel);
+            pModelInfo = CModelInfo::GetModelInfo(i);
             if (pModelInfo->GetAnimFileIndex() == index)
                 return true;
         }
@@ -2664,7 +2675,8 @@ void CStreaming::LoadInitialWeapons()
 
 int32 CStreaming::GetDefaultCopModel()
 {
-    int32 desiredCop = gCopList[CTheZones::GetLevelPlayerIsIn()];
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    int32 desiredCop = gCopList[level];
 
     if (HasModelLoaded(desiredCop))
         return desiredCop;
@@ -2749,17 +2761,20 @@ void CStreaming::DisableCopBikes(bool disable)
 
 int32 CStreaming::GetDefaultMedicModel()
 {
-    return gMedicList[CTheZones::GetLevelPlayerIsIn()];
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    return gMedicList[level];
 }
 
 int32 CStreaming::GetDefaultAmbulanceModel()
 {
-    return gAmbulanceList[CTheZones::GetLevelPlayerIsIn()];
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    return gAmbulanceList[level];
 }
 
 int32 CStreaming::GetDefaultFiremanModel()
 {
-    return gFiremanList[CTheZones::GetLevelPlayerIsIn()];
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    return gFiremanList[level];
 }
 
 int32 CStreaming::GetDefaultCabDriverModel()
@@ -2780,7 +2795,8 @@ int32 CStreaming::GetDefaultCabDriverModel()
 
 int32 CStreaming::GetDefaultFireEngineModel()
 {
-    return gFireEngineList[CTheZones::GetLevelPlayerIsIn()];
+    int32 level = CTheZones::GetLevelPlayerIsIn();
+    return gFireEngineList[level];
 }
 
 bool CStreaming::StreamAmbulanceAndMedic(bool bInMemory)
@@ -2849,7 +2865,7 @@ void CStreaming::StreamZoneModels(const CVector &posn)
     if (CCheat::IsPopulationCheatActive())
         return;
 
-    if (ms_currentZoneType != CPopCycle::m_pCurrZoneInfo->ZonePopulationType)
+    if (CPopCycle::m_pCurrZoneInfo->ZonePopulationType != ms_currentZoneType)
     {
         int32 pedsLoaded = ms_numPedsLoaded;
 
@@ -3362,7 +3378,7 @@ void CStreaming::StreamVehiclesAndPeds_Always(const CVector &posn)
     StreamZoneModels_Gangs(posn);
 
     static Int32 LoadCarPopType;
-    if (CPopCycle::m_pCurrZoneInfo && LoadCarPopType != CPopCycle::m_pCurrZoneInfo->ZonePopulationType)
+    if (CPopCycle::m_pCurrZoneInfo && CPopCycle::m_pCurrZoneInfo->ZonePopulationType != LoadCarPopType)
     {
         ReclassifyLoadedCars();
         LoadCarPopType = CPopCycle::m_pCurrZoneInfo->ZonePopulationType;
@@ -3547,7 +3563,7 @@ void CStreaming::StreamPedsForInterior(Int32 InteriorType)
     case 0:
     {
         Int32 IndexHusband = CGeneral::GetRandomNumber() % CPopulation::GetNumPedsInGroup(31, 0);
-        Int32 IndexWife = IndexHusband + 3 - CGeneral::GetRandomNumberInRange(0, 6);
+        Int32 IndexWife = IndexHusband - CGeneral::GetRandomNumberInRange(-3, 3);
         if (IndexWife < 0)
             IndexWife = 0;
         if (IndexWife >= CPopulation::GetNumPedsInGroup(32, 0))

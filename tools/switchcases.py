@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Split one of the original's jump-table switches (`tbb`/`tbh`) into its cases, to draft big command handlers.
+"""Split one of the original's jump-table switches (`tbb`/`tbh`, or A64's `br` through a table in `.rodata`) into its
+cases, to draft big command handlers.
 
     python tools/switchcases.py lib/armeabi-v7a/libGTASA.so MANGLED [--nth 0] [--shared 4] [-l] [--list]
+    python tools/switchcases.py lib/arm64-v8a/libGTASA.so MANGLED [...]
 
 Finds the function's switches (`--list` shows them all; `--nth` picks one), reads the case base from the `sub`
 before the table and the case count from the `cmp`, and maps each table entry to its target. For each target it
@@ -19,7 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import armdis  # noqa: E402
 
-ENDS = re.compile(r"^(b|b\.w|bx|tbb|tbh)$")
+ENDS = re.compile(r"^(b|b\.w|bx|tbb|tbh|br|ret)$")
 
 
 def is_end(it):
@@ -77,6 +79,49 @@ def switches(items, read):
             targets.setdefault(it.addr + 4 + 2 * e, []).append(base + i)
         out.append((k, base, count, targets, default))
     return out
+
+
+def switches64(items, table):
+    """switches() for A64: `adrp xB; add xB, xB, #lo; ldrsw xT, [xB, index, ...]; add xT, xT, xB; br xT`, after a `cmp`
+    and a `b.hi` to the default (the scheduler spreads them out). `table(adrp, add, count)` gives the targets of the
+    table those two instructions point at."""
+    out = []
+    for k, it in enumerate(items):
+        if it.mnemonic != "br":
+            continue
+        back = items[max(0, k - 32):k][::-1]
+        load = next((b for b in back if b.mnemonic == "ldrsw" and b.op_str.startswith(it.op_str + ", [x")), None)
+        if load is None:
+            continue
+        reg = re.match(r"x\d+, \[(x\d+),", load.op_str).group(1)
+        add = next((b for b in back if b.mnemonic == "add" and re.match(rf"{reg}, x\d+, #", b.op_str)), None)
+        adrp = None
+        if add is not None:
+            page = add.op_str.split(", ")[1]
+            adrp = next((b for b in back if b.mnemonic == "adrp" and b.op_str.startswith(page + ",")), None)
+        jump = next((n for n, b in enumerate(back) if b.mnemonic in ("b.hi", "b.hs")), None)
+        cmp_ = None
+        if jump is not None:
+            cmp_ = next((b for b in back[jump:] if b.mnemonic == "cmp" and re.match(r"[wx]\d+, #", b.op_str)), None)
+        if adrp is None or cmp_ is None:
+            continue
+        index, limit = cmp_.op_str.split(", #")
+        count = int(limit, 0) + (back[jump].mnemonic == "b.hi")
+        sub = next((b for b in back if b.mnemonic == "sub" and re.match(rf"{index}, [wx]\d+, #", b.op_str)), None)
+        base = int(sub.op_str.split("#")[1].split(",")[0], 0) if sub else 0
+        targets = {}
+        for i, t in enumerate(table(adrp, add, count)):
+            targets.setdefault(t, []).append(base + i)
+        out.append((k, base, count, targets, back[jump].target))
+    return out
+
+
+def find(side, name, items):
+    """The switches of function `name`'s `items`, of an armdis.Original or armdis.Object."""
+    original = isinstance(side, armdis.Original)
+    if side.m.arm64 if original else side.arm64:
+        return switches64(items, lambda *a: side.jump_table(name, *a))
+    return switches(items, side.m.read if original else side.reader(name))
 
 
 def cases(items, targets, default):
@@ -141,9 +186,9 @@ def main():
 
     orig = armdis.Original(args.binary)
     start, size, items = orig.function(args.name)
-    sw = switches(items, orig.m.read)
+    sw = find(orig, args.name, items)
     if not sw:
-        sys.exit(f"{args.name}: no tbb/tbh switch found")
+        sys.exit(f"{args.name}: no jump-table switch found")
     if args.list:
         for n, (k, base, count, targets, default) in enumerate(sw):
             print(f"[{n}] {items[k].mnemonic} at +{items[k].offset:#x}: cases {base}..{base + count - 1}, "
