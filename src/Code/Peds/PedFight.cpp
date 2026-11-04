@@ -38,7 +38,9 @@ float gArse2 = 30.0f;
 
 RwObject *SetPedAtomicVisibilityCB(RwObject *pObject, void *pData)
 {
-    if (pData == NULL)
+    // pData is a flag passed as a pointer: the arm64 original tests its low 32 bits (cbz w1); the spelling of the
+    // cast is unconfirmed
+    if ((RwBool)(uintptr_t)pData == FALSE)
         rwObjectSetFlags(pObject, 0);
     return pObject;
 }
