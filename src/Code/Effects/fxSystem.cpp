@@ -564,12 +564,8 @@ void FxSystem_c::UpdateBoundingBoxCB(Particle_c *prtPtr, int32 type, void **user
 
 void FxSystem_c::GetBoundingBox(FxBox_c *bBox)
 {
-    bBox->minX = 999999.0f;
-    bBox->maxX = -999999.0f;
-    bBox->minY = 999999.0f;
-    bBox->maxY = -999999.0f;
-    bBox->minZ = 999999.0f;
-    bBox->maxZ = -999999.0f;
+    bBox->minX = bBox->minY = bBox->minZ = 999999.0f;
+    bBox->maxX = bBox->maxY = bBox->maxZ = -999999.0f;
 
     int32 numPrt = ForAllParticles(UpdateBoundingBoxCB, bBox);
 

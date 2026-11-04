@@ -724,9 +724,11 @@ void _rpAtomicResyncInterpolatedSphere(RpAtomic *atomic)
 
             scale = interpolator->recipTime * interpolator->position;
 
+            // The line table puts the end radius first (1502), the subtraction on the next line (1503:22), then the start
+            // radius and the multiply-add (1504)
             atomic->boundingSphere.radius =
-                startMorphTarget->boundingSphere.radius +
-                scale * (endMorphTarget->boundingSphere.radius - startMorphTarget->boundingSphere.radius);
+                (endMorphTarget->boundingSphere.radius - startMorphTarget->boundingSphere.radius) * scale +
+                startMorphTarget->boundingSphere.radius;
 
             RwV3dSub(&atomic->boundingSphere.center, &endMorphTarget->boundingSphere.center,
                      &startMorphTarget->boundingSphere.center);

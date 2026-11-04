@@ -208,7 +208,7 @@ void SharedGPUResource::Construct()
     }
 
     char *vertexToCreate = (char *)malloc(totalVertexDataSize);
-    GLushort *indexToCreate = (GLushort *)malloc((totalIndexCount + (totalIndexCount & 1)) * sizeof(GLushort));
+    GLushort *indexToCreate = (GLushort *)malloc((totalIndexCount + (totalIndexCount & 1)) * 2);
 
     int curVertexSize = totalVertexDataSize;
     int curIndexSize = totalIndexCount;
@@ -228,8 +228,8 @@ void SharedGPUResource::Construct()
 
         if (curArray->indexPtr)
         {
-            memcpy(indexToCreate + curIndexSize, curArray->indexPtr, curArray->indexCount * sizeof(GLushort));
-            curArray->indexGPUOffset = curIndexSize * sizeof(GLushort);
+            memcpy(indexToCreate + curIndexSize, curArray->indexPtr, curArray->indexCount * 2);
+            curArray->indexGPUOffset = curIndexSize * 2;
         }
 
         if (curArray->desc.attributes[0].stride == 0)
@@ -306,14 +306,9 @@ void emu_ArraysVertex(GLvoid *vertexData, GLuint bufferSize, GLuint vertexCount,
 void emu_ArraysVertexAttrib(GLuint attributeIndex, GLint numComponents, GLenum type, GLboolean normalize,
                             GLsizei offset)
 {
-    RQVertexAttributeFormat format = GLTypeToRQ(type);
-    RQVertexAttributeDescription &attrib = staticState.desc.attributes[attributeIndex];
-    attrib.enabled = true;
-    attrib.normalized = normalize;
-    attrib.count = numComponents;
-    attrib.stride = 0;
-    attrib.offset = offset;
-    attrib.format = format;
+    // One SetAttribute call (inlined at line 374), its arguments a line each (GLTypeToRQ at 376, normalize at 377)
+    staticState.desc.SetAttribute((RQVertexAttributeType)attributeIndex, numComponents, GLTypeToRQ(type), normalize, 0,
+                                  offset);
 }
 
 u_native emu_ArraysStore(GLboolean cpuSide, GLboolean claimCPUPtr)
@@ -396,12 +391,12 @@ ArrayState::ArrayState(const ArrayState &other, GLboolean isCPU, GLboolean claim
         if (indexType == GL_UNSIGNED_INT)
         {
             unsigned int *oldPtr = (unsigned int *)indexPtr;
-            unsigned short *newPtr = (unsigned short *)malloc(indexCount * sizeof(unsigned short));
+            unsigned short *newPtr = (unsigned short *)malloc(indexCount * 2);
             for (unsigned int i = 0; i < indexCount; i++)
                 newPtr[i] = oldPtr[i];
 
             indexPtr = newPtr;
-            indexSize = indexCount * sizeof(unsigned short);
+            indexSize = indexCount * 2;
         }
         else
         {
@@ -475,19 +470,20 @@ ArrayState::~ArrayState()
             RQVertexState::Delete(state);
         if (curGPUResource)
         {
-            ArrayState *prev = NULL;
-            ArrayState *cur = curGPUResource->firstArray;
-            while (cur && cur != this)
+            // curArray is declared first (lines 632, 633)
+            ArrayState *curArray = curGPUResource->firstArray;
+            ArrayState *lastArray = NULL;
+            while (curArray && curArray != this)
             {
-                prev = cur;
-                cur = cur->nextGPUArray;
+                lastArray = curArray;
+                curArray = curArray->nextGPUArray;
             }
-            if (cur == this)
+            if (curArray == this)
             {
-                if (prev)
-                    prev->nextGPUArray = nextGPUArray;
-                else
+                if (lastArray == NULL)
                     curGPUResource->firstArray = nextGPUArray;
+                else
+                    lastArray->nextGPUArray = nextGPUArray;
             }
         }
     }
@@ -544,7 +540,7 @@ bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices)
     }
     else
     {
-        RQVertexBuffer::Set(vertexPtr, vertexCount * vertexStride, NULL);
+        RQVertexBuffer::Set(vertexPtr, vertexStride * vertexCount, NULL);
         if (!separateIndices && indexPtr)
             RQIndexBuffer::Set(indexPtr, indexCount * 2);
     }

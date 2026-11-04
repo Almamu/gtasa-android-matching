@@ -610,8 +610,8 @@ void CDarkel::StartFrenzy(eWeaponType ArgWeaponType, Int32 ArgTimeLimit, UInt16 
 
     bStandardSoundAndMessages = ArgStandardSoundAndMessages;
     bNeedHeadShot = bArgNeedHeadShot;
-    TimeOfFrenzyStart = CTimer::GetTimeInMilliseconds();
     TimeLimit = ArgTimeLimit;
+    TimeOfFrenzyStart = CTimer::GetTimeInMilliseconds();
     PreviousTime = ArgTimeLimit / 1000;
 
     if (RealWeaponType < WEAPONTYPE_LAST_WEAPONTYPE)

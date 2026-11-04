@@ -19,7 +19,8 @@ void CTagManager::Init()
 
 void CTagManager::ShutdownForRestart()
 {
-    for (int32 i = ms_numTags; i--;)
+    int32 i = ms_numTags;
+    while (i--)
     {
         ms_tagDesc[i].m_alpha = 0;
     }

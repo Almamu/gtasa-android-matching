@@ -87,10 +87,7 @@ void CWidgetPlayerInfo::Update()
 
 bool CWidgetPlayerInfo::CoordsAreInsideWidget(const CVector2D &vecCoords, bool bUseExtraPaddingScale)
 {
-    if (m_RectWeapon.IsInside(vecCoords))
-        return true;
-
-    return false;
+    return m_RectWeapon.IsInside(vecCoords);
 }
 
 void CWidgetPlayerInfo::Draw()

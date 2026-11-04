@@ -1037,8 +1037,8 @@ void CTouchInterface::Clear()
         invalidDelta = LIB_PointerGetButton(ndx, 0) == OSPS_ButtonPressed;
         LIB_PointerGetCoordinates(ndx, &x, &y, NULL);
         CVector2D curPos((float)x, (float)y);
-        if (!(m_vecCachedPos[ndx].x == 0.0f && m_vecCachedPos[ndx].y == 0.0f) &&
-            !(curPos.x == 0.0f && curPos.y == 0.0f) && !invalidDelta)
+        if ((m_vecCachedPos[ndx].x != 0.0f || m_vecCachedPos[ndx].y != 0.0f) &&
+            (curPos.x != 0.0f || curPos.y != 0.0f) && !invalidDelta)
             m_vecCachedDelta[ndx] = curPos - m_vecCachedPos[ndx];
         else
         {

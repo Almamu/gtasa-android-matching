@@ -76,5 +76,10 @@ int CGridRef::GetArtistBugstarID(uint8 grid_pos_x, uint8 grid_pos_y)
         return 0;
     }
 
+    if (grid_pos_x == 255 || grid_pos_y == 255)
+    {
+        return 0;
+    }
+
     return atoi(GridRefList[grid_pos_x].grid[grid_pos_y].Name);
 }

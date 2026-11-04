@@ -1570,7 +1570,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand)
     case 983:
         CollectParameters(4);
         {
-            CVector vPosition(*(float *)&ScriptParams[1], *(float *)&ScriptParams[2], *(float *)&ScriptParams[3]);
+            CVector vPosition;
+            vPosition.x = *(float *)&ScriptParams[1];
+            vPosition.y = *(float *)&ScriptParams[2];
+            vPosition.z = *(float *)&ScriptParams[3];
 
             AudioEngine.SetMissionAudioPosition(ScriptParams[0] - 1, vPosition);
         }

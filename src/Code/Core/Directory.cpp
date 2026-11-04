@@ -27,9 +27,10 @@ CDirectory::~CDirectory()
 
 void CDirectory::Init(int32 size, void *pBuffer)
 {
-    m_pDirInfo = (DirectoryInfo *)pBuffer;
-    m_size = size;
+    // in the order of the line table's columns (lines 44 to 47 in both builds)
     m_number = 0;
+    m_size = size;
+    m_pDirInfo = (DirectoryInfo *)pBuffer;
     m_bOwnBuffer = false;
 }
 

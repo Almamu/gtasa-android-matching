@@ -754,14 +754,16 @@ void CTimeCycle::StopExtraColour(bool bFade)
 
 void CTimeCycle::AddOne(CBox &bBox, Int16 farClip, Int32 index, float percentage, float range, float LODMult)
 {
+    // the LOD multiplier last: arm64's line table has the box, far clip, index, percentage and range at 1442-1446 and
+    // the multiplier from 1449 on (how its lines 1449-1458 are laid out is unconfirmed)
     m_aBoxes[m_NumBoxes].m_bBox = bBox;
     m_aBoxes[m_NumBoxes].m_farClip = farClip;
-    m_aBoxes[m_NumBoxes].m_lodMult = LODMult * 32.0f;
-    if (LODMult > 4.0f)
-        m_aBoxes[m_NumBoxes].m_lodMult = 128;
     m_aBoxes[m_NumBoxes].m_index = index;
     m_aBoxes[m_NumBoxes].m_percentage = percentage * 0.01f;
     m_aBoxes[m_NumBoxes].m_range = range;
+    m_aBoxes[m_NumBoxes].m_lodMult = LODMult * 32.0f;
+    if (LODMult > 4.0f)
+        m_aBoxes[m_NumBoxes].m_lodMult = 128;
     m_NumBoxes++;
 }
 

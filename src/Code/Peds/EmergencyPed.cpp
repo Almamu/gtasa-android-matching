@@ -24,9 +24,10 @@ void CEmergencyPed::ProcessControl()
 
 bool CEmergencyPed::InRange(CPed *pInjuredPed)
 {
+    CVector vecToAmbulance;
     if (m_pMyVehicle)
     {
-        CVector vecToAmbulance = m_pMyVehicle->GetPosition() - pInjuredPed->GetPosition();
+        vecToAmbulance = m_pMyVehicle->GetPosition() - pInjuredPed->GetPosition();
         if (vecToAmbulance.Magnitude() > 30.0f)
             return false;
     }

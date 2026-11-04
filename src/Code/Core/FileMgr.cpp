@@ -6,7 +6,7 @@
 // defined in OS_AND and Code/FrontEnd/MobileMenu.cpp; which headers declare them isn't in the DWARF. The call's
 // result is compared with 1, so it's an int here (unconfirmed)
 char *OS_FileGetArchiveName(OSFileArchive type);
-int OS_ServiceAppCommand(const char *cmd, const char *args);
+bool OS_ServiceAppCommand(const char *cmd, const char *args);
 void AddAmazonFiles(bool loadTexdb);
 
 OSFileDataArea CFileMgr::fileDataArea;
@@ -36,7 +36,7 @@ void CFileMgr::Initialise()
 
     free(zipFileName);
 
-    if (OS_ServiceAppCommand("IsAmazonBuild", "") == 1)
+    if (OS_ServiceAppCommand("IsAmazonBuild", ""))
         AddAmazonFiles(false);
 
     fileDataArea = OSFDA_Storage;
@@ -100,15 +100,17 @@ u_native CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer, int32 bufferS
 
     unsigned int readSize = OS_FileSize(toLoad);
 
-    if (readSize < (unsigned int)bufferSize)
-        bufferSize = readSize;
+    // readSize is clamped and returned: arm64 indexes pBuffer with it unextended (unsigned), and the line table's
+    // column for the store (375:20) is `\tpBuffer[readSize] = 0;`'s =
+    if (readSize >= (unsigned int)bufferSize)
+        readSize = bufferSize;
 
-    OS_FileRead(toLoad, pBuffer, bufferSize);
-    pBuffer[bufferSize] = 0;
+    OS_FileRead(toLoad, pBuffer, readSize);
+    pBuffer[readSize] = 0;
 
     OS_FileClose(toLoad);
 
-    return bufferSize;
+    return readSize;
 }
 
 u_native CFileMgr::OpenFile(const char *pFilename, const char *pReadString)
