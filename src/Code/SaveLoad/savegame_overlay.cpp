@@ -2,6 +2,9 @@
 // task headers' ::Serialize bodies inline AddDataFence (defined here), as the original's discarded copies did (the
 // DWARF has 44 inlined AddDataFence ranges at address 0), so funcdiff reports them against the linked copies from
 // other units, which call it.
+// arm64: every owned function matches but CTheScripts::Save, where two zeroing movs in the invisibility loop's else
+// block come out in the other order (a phi order: declaring EntType before EntityIndex fixes arm64 and breaks
+// armv7, every order of the four UInt32s was tried; work it from the IR, docs/decompiling.md §5).
 #include "GenericGameStorage.h"
 #include "../Audio/AERadioTrackManager.h"
 #include "../Audio/AudioEngine.h"
@@ -3086,7 +3089,7 @@ void CAudioEngine::Load()
         tMissionSlotSettings mission_settings;
         CGenericGameStorage::LoadDataFromWorkBuffer(&mission_settings, sizeof(tMissionSlotSettings));
         tMissionSlotSettings *mset = AudioEngine.m_ScriptAudioEntity.GetMissionSettings(i);
-        // FAKEMATCH: arm64 copies all 48 bytes, tail padding included; an assignment copies only the 44 bytes of data,
+        // FAKEMATCH (#1955): arm64 copies all 48 bytes, tail padding included; an assignment copies only the 44 bytes of data,
         // as the struct (CVector has a user-provided constructor) isn't POD. Either the original copied it this way or
         // its tMissionSlotSettings/CVector was POD (armv7 can't tell: no tail padding there)
         memcpy(mset, &mission_settings, sizeof(tMissionSlotSettings));
