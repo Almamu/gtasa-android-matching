@@ -902,8 +902,11 @@ RwBool CVisibilityPlugins::DefaultVisibilityCB(RpClump *pClump)
 
 RwBool CVisibilityPlugins::FrustumSphereCB(RpClump *pClump)
 {
-    // FAKEMATCH: the original's sphere is 16-aligned on the stack (the copy stores with :128 after realigning sp);
-    // the DWARF only says RwSphere
+    // FAKEMATCH (#1713): the original's sphere is 16-aligned on the stack (the copy stores with :128 after
+    // realigning sp); the DWARF only says RwSphere. Four scalar float copies give that without the attribute (SLP
+    // makes them a <4 x float> store, and InstCombine raises the alloca to the vector's 16-byte preferred
+    // alignment), but the original's spelling of them (lines 1575-1576, only GetColModel and GetBoundOffset inlined)
+    // is unknown
     RwSphere sphere __attribute__((aligned(16)));
     RwFrame *pFrame = RpClumpGetFrame(pClump);
     CClumpModelInfo *pModel = (CClumpModelInfo *)GetFrameHierarchyId(pFrame);
