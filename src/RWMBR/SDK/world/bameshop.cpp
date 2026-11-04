@@ -514,6 +514,12 @@ static RwUInt32 TriStripFollow(TriStripListEntry *strip, Edge *nextEdge, TriBinL
     // NULL (`mov x12, xzr`, no row of its own) on the turn-odd and no-turn paths. `nextEdge = NULL;` in place of
     // those two returns, `return addedTris;` in place of the !bestTri break and `while (nextEdge)` give that (804
     // bytes, only addedTris/currentAttempt swapped in w19/w20 and one mov's order), but 592 bytes on armv7.
+    // Those two arm64 differences are the loop header's phi order (the original's is stripLen, nextEdge, otherEdge,
+    // addedTris): mem2reg processes nextEdge's alloca before otherEdge's only if two more locals declared after
+    // otherEdge take its quick path (a single store dominating every load), as nextIsLast and otherIsLast would if
+    // they were only ever set to FALSE (their DWARF is const 0). With that the arm64 shape matches arm64 exactly, and
+    // armv7 is 590 bytes: nextEdge's header phi and the entry match, only the not-last path's copy block is left
+    // (`mov r1, r0` there instead of at the latch; phi orders, branch weights and block order don't move it) (#1068).
     while (!nextIsLast && nextEdge)
     {
         TriBinEntry *bestTri;
